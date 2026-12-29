@@ -544,8 +544,8 @@ export type FolderKind = "code" | "fde";
  */
 export type FolderShape = {
 /**
- * Any note with a `kind:` outside `wiki/`, `organization/` and `deliverables/`; the vault's
- * own README is none.
+ * Any note with a `kind:` outside `wiki/`, `organization/`, `deliverables/` and
+ * `automations/`; the vault's own README is none.
  */
 map: boolean,
 /**

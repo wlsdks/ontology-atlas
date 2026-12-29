@@ -37,12 +37,13 @@
     "import": "导入 概念",
     "connectors": "mcp 服务器 连接 服务",
     "schedules": "计划 定时检查 自动化 运行",
-    "git": "git 仓库 远程 分支",
-    "projectSources": "代码文件夹 源码 仓库"
+    "git": "git 仓库 远程 分支 历史 自动 提交 作者 邮箱 pull email",
+    "projectSources": "代码文件夹 源码 仓库",
+    "commitAuthor": "提交 作者 名字 邮箱 账号 git"
   },
   "kept": {
     "title": "保存在此文件夹中的文件",
-    "caption": "MCP 服务器、自动化和代码文件夹连接存放在文件夹内的 .ontology-atlas/ 中；它们随文件夹一起移动，Git 默认不纳入。Git 自己的历史保存在 .git/ 中。",
+    "caption": "在此文件夹中，MCP 服务器和代码文件夹连接存放在 .ontology-atlas/，自动化存放在 automations/。它们随文件夹一起移动，Git 默认只排除 .ontology-atlas/。Git 自己的历史保存在 .git/ 中。",
     "connectors": "为应用内对话添加的 MCP 服务器",
     "connectorsCount": "{count, plural, =0 {没有添加服务器} other {此文件夹中有 # 个}}",
     "connectorsAllowed": "此文件夹中有 {total} 个 · 此处已允许 {count} 个",

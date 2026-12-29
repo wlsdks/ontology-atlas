@@ -1,8 +1,6 @@
-import type { LoadGroup, LoadRead, LoadTool, SessionLoad } from '@/shared/lib/work-status/tauri-work-status';
+import type { LoadGroup, LoadRead, SessionLoad } from '@/shared/lib/work-status/tauri-work-status';
 
 export const GB = 1024 ** 3;
-
-export const group = (tool: LoadTool, count: number, gb: number, cpuCores: number | null): LoadGroup => ({ tool, count, memoryBytes: gb * GB, cpuCores });
 
 export const holds = (cpuCores: number | null, gb: number, groups: LoadGroup[] = []): SessionLoad => ({ cpuCores, memoryBytes: gb * GB, groups, stepCpuCores: null });
 

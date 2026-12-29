@@ -20,7 +20,7 @@ export interface NewWorktreeDialogProps extends DeskFormProps {
 export function NewWorktreeDialog({ isOpen, onExited, ...parts }: NewWorktreeDialogProps) {
   const titleId = useId();
   return (
-    <Dialog open={isOpen} onClose={newWorktreeWindow.close} size="form" labelledBy={titleId} initialFocus="none" testId="new-worktree" onExited={onExited} className="border-[color:var(--color-border-strong)] p-0">
+    <Dialog open={isOpen} onClose={newWorktreeWindow.close} size="form" labelledBy={titleId} initialFocus="none" testId="new-worktree" onExited={onExited} className="border-[color:var(--color-border-strong)] p-7">
       <Opened titleId={titleId} {...parts} />
     </Dialog>
   );

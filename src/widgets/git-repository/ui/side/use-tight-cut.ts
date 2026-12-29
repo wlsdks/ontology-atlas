@@ -45,7 +45,8 @@ function tighten(start: HTMLElement) {
 /**
  * For the start of a name whose end stands after it. CSS cuts at a whole character and leaves the rest of
  * the room empty, which reads as a space inside the name: the start is made as narrow as what it shows.
- * The ref goes on the start; its parent gives the room.
+ * The ref goes on the start; its parent gives the room, and is itself only as wide as what stands in it,
+ * so a line that grows is heard from the parent's own parent.
  */
 export function useTightCut(name: string, className: string | undefined) {
   const ref = useRef<HTMLSpanElement | null>(null);
@@ -56,6 +57,7 @@ export function useTightCut(name: string, className: string | undefined) {
     tighten(start);
     const observer = new ResizeObserver(() => tighten(start));
     observer.observe(room);
+    if (room.parentElement) observer.observe(room.parentElement);
     return () => observer.disconnect();
   }, [name, className]);
   return ref;

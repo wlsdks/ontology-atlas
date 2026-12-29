@@ -16,11 +16,11 @@ const PATCH = `diff --git a/x.sql b/x.sql
 
 it('tells the lines of a patch without its headers, a change that looks like a header among them', () => {
   expect(patchLines(PATCH)).toEqual([
-    { kind: 'same', text: 'keep' },
-    { kind: 'removed', text: '-- a comment that was removed' },
-    { kind: 'added', text: '++ added' },
+    { kind: 'same', text: 'keep', number: 1 },
+    { kind: 'removed', text: '-- a comment that was removed', number: 2 },
+    { kind: 'added', text: '++ added', number: 2 },
     { kind: 'gap', text: 'context' },
-    { kind: 'removed', text: 'last' },
+    { kind: 'removed', text: 'last', number: 9 },
   ]);
 });
 

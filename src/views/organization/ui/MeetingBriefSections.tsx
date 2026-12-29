@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { useDayWords } from '@/shared/lib/organization/use-day-words';
 import type {
   MeetingBrief,
   MeetingPerson,
@@ -71,13 +72,14 @@ function ThroughUnit({ unit }: { unit: MeetingRef | null }) {
 
 /** A place's standing answers, the unequal sign between them, each with the claims behind it. */
 function Sides({ sides, says, context }: { sides: readonly MeetingSide[]; says: string; context: BriefContext }) {
+  const dayWords = useDayWords();
   return (
     <div className={cn('grid min-w-0 gap-x-6 gap-y-3 pl-2', sides.length === 2 && '@[36rem]/brief:grid-cols-2')}>
       {sides.map((side, index) => (
         <div key={`${side.to ?? side.answer}\u0000${index}`} data-testid="organization-brief-side" className="flex min-w-0 flex-col gap-1.5">
           <span className="flex min-w-0 items-baseline gap-2 text-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
             {index > 0 ? <span aria-hidden className="flex-none text-[color:var(--color-text-quaternary)]">≠</span> : null}
-            <span className="min-w-0 break-words">{context.answerLabel(says, side.answer)}</span>
+            <span className="min-w-0 break-words">{context.answerLabel(says, dayWords(side.answer))}</span>
           </span>
           <ul className="flex min-w-0 flex-col gap-1.5">
             {side.claims.map((claim, claimIndex) => (
@@ -104,12 +106,13 @@ function Section({ heading, count, testId, children }: { heading: ReactNode; cou
 }
 
 function PromiseLine({ promise, says, context }: { promise: MeetingPromise; says: string; context: BriefContext }) {
+  const dayWords = useDayWords();
   const t = useTranslations('organization');
   return (
     <LineButton target={{ slug: promise.slug, relation: says, questions: false }} context={context}>
       <DocumentName slug={promise.slug} title={promise.title} context={context} />
       <span className={cn('flex min-w-0 flex-wrap items-center gap-x-2', DIM)}>
-        {promise.due ? <span className="tabular-nums">{t('due', { date: promise.due })}</span> : null}
+        {promise.due ? <span className="tabular-nums">{t('due', { date: dayWords(promise.due) })}</span> : null}
         {promise.state ? <span>{context.answerLabel('state', promise.state)}</span> : null}
         {promise.pastDue ? <span data-testid="organization-brief-past-due" className="text-[color:var(--color-organization-past-due)]">{t('meeting.pastDue')}</span> : null}
         <ThroughUnit unit={promise.throughUnit} />
@@ -122,6 +125,7 @@ function PromiseLine({ promise, says, context }: { promise: MeetingPromise; says
 const LAST_WORDS_SHOWN = 5;
 
 function PersonBrief({ person, seat, seatHeading, context }: { person: MeetingPerson; seat: MeetingSeat | undefined; seatHeading: boolean; context: BriefContext }) {
+  const dayWords = useDayWords();
   const t = useTranslations('organization');
   const nothing = hasNothingOnFile(person);
   const [everyWord, setEveryWord] = useState(false);
@@ -205,7 +209,7 @@ function PersonBrief({ person, seat, seatHeading, context }: { person: MeetingPe
                 after={(
                   <>
                     <span className={cn('flex-none', DIM)}>{context.relationLabel(word.says)}</span>
-                    <span className="min-w-0 truncate text-[color:var(--color-text-primary)]">{context.answerLabel(word.says, word.answer)}</span>
+                    <span className="min-w-0 truncate text-[color:var(--color-text-primary)]">{context.answerLabel(word.says, dayWords(word.answer))}</span>
                     {word.alsoBacks > 0 ? (
                       <span data-testid="organization-brief-also-backs" title={t('meeting.alsoBacks', { count: word.alsoBacks })} className={cn('flex-none tabular-nums', DIM)}>
                         <span aria-hidden>+{word.alsoBacks}</span>

@@ -51,7 +51,7 @@ export function useMoru({ view, isOnShow, screens }: { view: TalkView; isOnShow:
 
   const press = useCallback(() => screens.press('flies'), [screens]);
   const host = useMemo<AgentDockHost | null>(
-    () => (standsForIt ? { name: t('name'), foldLabel: `${t('hide')} ${commandKey()}J`, onFold: press } : null),
+    () => (standsForIt ? { foldLabel: `${t('hide')} ${commandKey()}J`, onFold: press } : null),
     [standsForIt, press, t],
   );
   return { moruRef, talk, host, isHere, press, sentOff };

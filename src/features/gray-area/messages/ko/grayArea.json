@@ -145,6 +145,7 @@
   "checkingFor": "검사하는 중… {elapsed}",
   "noneTitle": "{set, select, none {다시 볼 곳이 없어요} other {{name}에 다시 볼 곳이 없어요}}",
   "datesTitle": "{set, select, none {바뀐 코드를 비교하지 못했어요} other {{name}의 바뀐 코드를 비교하지 못했어요}}",
+  "noImportsTitle": "{set, select, none {바뀐 코드에는 다시 볼 곳이 없어요} other {{name}의 바뀐 코드에는 다시 볼 곳이 없어요}}",
   "noneWhat": "코드 파일 {count, number}개를 문서와 비교했어요. 문서를 쓴 뒤에 바뀐 코드와 문서에 없는 관계를 찾지 못했어요.",
   "noneNot": "실행해야 정해지는 호출과 이 폴더 밖의 코드는 보지 않았어요.",
   "onlyRelations": "코드 파일 {count, number}개에서 문서에 없는 관계만 찾아봤어요. 찾은 관계는 없어요.",

@@ -162,6 +162,7 @@ const vaultAgentSetupCopySources = [
   .map(readText)
   .join("\n");
 const appSettingsMenu = readText("src/widgets/app-settings-menu/ui/AppSettingsMenu.tsx");
+const settingsSectionPane = readText("src/widgets/app-settings-menu/ui/panes/SectionPane.tsx");
 const workspacePane = readText("src/widgets/app-settings-menu/ui/panes/WorkspacePane.tsx");
 // The settings sheet's workspace group carries recent-vault recovery, copy path and open in Finder.
 const localFsHandleStore = readText("src/entities/local-fs-handle/api/store.ts");
@@ -1652,7 +1653,8 @@ if (
   vaultSidecars.includes("codexConfigValid: looksLikeOmotCodexToml(codexConfigText, { expectedVault: '.' })") &&
   vaultChoiceHook.includes("openRecent") &&
   vaultChoiceHook.includes("forgetRecent") &&
-  appSettingsMenu.includes("<WorkspacePane") &&
+  appSettingsMenu.includes("<SectionPane") &&
+  settingsSectionPane.includes("<WorkspacePane") &&
   workspacePane.includes("localVault.recentVaults") &&
   workspacePane.includes("void openRecent(record)") &&
   // The shared removal names in a toast each folder that stayed on the list.

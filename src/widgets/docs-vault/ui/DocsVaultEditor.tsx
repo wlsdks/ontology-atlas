@@ -59,6 +59,8 @@ import { holdFor, afterRest } from '@/shared/lib/scheduling/delays';
 
 
 /** What names another document on the screens that open one: Documents' own key, and the Wiki's. */
+/** Stands for a text a stored draft does not name: no file but an empty one equals it, so a save asks first. */
+const UNKNOWN_TEXT = '';
 const REPLACED_BY = ['slug', 'page', 'source', 'view'];
 
 interface Props {
@@ -152,6 +154,10 @@ export function DocsVaultEditor({
   const loadedMtimeRef = useRef<number | undefined>(doc.mtime);
   // The file's exact text, line endings and all; what is on screen is its words in line feeds.
   const baseTextRef = useRef<string | undefined>(undefined);
+  /** The file's text as last read. */
+  const fileTextRef = useRef<string | undefined>(undefined);
+  /** The file's text each text put aside was made from. */
+  const asideMadeFromRef = useRef(new Map<string, string>());
   const heldDraftRef = useRef<EditorDraft | null>(null);
   const pendingDraftRef = useRef<{ vaultScope: string; draft: EditorDraft } | null>(null);
 
@@ -376,6 +382,7 @@ export function DocsVaultEditor({
       const left = aside.filter((text) => text !== content);
       setAside(left);
       baseTextRef.current = written;
+      fileTextRef.current = written;
       setSavedContent(shown);
       showWritten(content, shown);
       // The person may have typed on, or left, while the file was written: only the text now in it is let go of.
@@ -422,11 +429,15 @@ export function DocsVaultEditor({
     const mine = content;
     try {
       const text = await getDocContent(doc.slug);
-      if (mine !== null && dirty) setAside((texts) => [mine, ...texts.filter((other) => other !== mine)]);
+      if (mine !== null && dirty) {
+        asideMadeFromRef.current.set(mine, baseTextRef.current ?? UNKNOWN_TEXT);
+        setAside((texts) => [mine, ...texts.filter((other) => other !== mine)]);
+      }
       const shown = inLineFeeds(text);
       showOtherText(mine ?? '', shown);
       setSavedContent(shown);
       baseTextRef.current = text;
+      fileTextRef.current = text;
       setLegacyDraftConflict(false);
       setConflict(false);
       setError(null);
@@ -434,13 +445,17 @@ export function DocsVaultEditor({
       setError(failureSentence(caughtError, t('loadFailed')));
     }
   }, [content, dirty, doc.slug, failureSentence, getDocContent, showOtherText, t]);
-  // Made from the text on screen until now, so it saves over that and nothing newer. Words typed over
-  // that text take the place of the one that comes back.
+  // It is still an edit of the text it was made from: to have looked at the file's newer text is no
+  // word to save over it. Words typed over that text take the place of the one that comes back.
   const showAside = () => {
     const [back, ...rest] = aside;
     if (back === undefined || content === null) return;
+    const madeFrom = asideMadeFromRef.current.get(back) ?? UNKNOWN_TEXT;
+    if (dirty) asideMadeFromRef.current.set(content, baseTextRef.current ?? UNKNOWN_TEXT);
     showOtherText(content, back);
     setAside(dirty ? [...rest, content] : rest);
+    baseTextRef.current = madeFrom;
+    setConflict(madeFrom !== fileTextRef.current);
   };
   const discardAside = () => {
     setAside((texts) => texts.slice(1));
@@ -485,6 +500,7 @@ export function DocsVaultEditor({
   const onFileRead = useEffectEvent((text: string) => {
     // A save under way answers for the file itself.
     if (savingRef.current || baseTextRef.current === undefined) return;
+    fileTextRef.current = text;
     const isChanged = text !== baseTextRef.current;
     const shown = inLineFeeds(text);
     if (dirtyRef.current && shown !== contentNowRef.current) {
@@ -517,6 +533,7 @@ export function DocsVaultEditor({
         setLoadedSlug(doc.slug);
         loadedMtimeRef.current = opened.loadedMtime;
         baseTextRef.current = opened.loadedText;
+        fileTextRef.current = text;
         setDebounced(opened.content);
         setLegacyDraftConflict(opened.legacyDraftConflict);
         setError(null);

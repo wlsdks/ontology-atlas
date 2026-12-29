@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslations } from 'use-intl';
 
@@ -8,24 +8,26 @@ import { writeLoadRead } from '@/shared/lib/preferences/work-status-preferences'
 import { computerPanel, useIsComputerPanelOpen } from '@/shared/lib/work-status/computer-panel';
 import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 import { Button } from '@/shared/ui';
+import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { Surface } from '@/shared/ui/surfaces/surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 
 import type { Monitor } from '../../model/monitor-view';
 import type { SessionListLine } from '../../model/session-list-line';
-import { useLastSamples } from '../bar/use-last-samples';
+import { useShownReading } from '../bar/use-shown-reading';
 import { CleanupSeat } from '../CleanupSeat';
 import { WorkStatusReads } from '../WorkStatusReads';
+import { factsOf, type Facts } from './computer-use';
 import { DiskBlock, DiskMeter } from './DiskBlock';
 import { useDiskRun } from './disk-run';
 import { HeldParts, Meter } from './Meter';
 import { portLinesOf } from './port-lines';
 import { PortList } from './PortList';
 import { ProgramList } from './ProgramList';
-import { coresBarOf, memoryBarOf } from './resource-bars';
 import { SMALL_BUTTON_CLASS } from './small-button';
 import { leaveQuestion } from './stop-run';
 import { gigabytes } from './units';
+import { useToldFacts } from './use-told-facts';
 import { usedFigure } from './used-figure';
 
 /** A press on the bar toggles by itself, and what opened from inside the panel is a part of it. */
@@ -72,7 +74,7 @@ export function ComputerPanel({ monitor, readsLine, onChooseFolder, onExited }: 
         data-testid="monitor-resources"
         data-over-sheet=""
         {...transientSurface('anchored')}
-        className="topology-ui-scale fixed bottom-[calc(var(--app-status-bar-height,0px)+8px)] right-2 z-[var(--z-dialog)] flex max-h-[calc(100dvh-var(--app-status-bar-height,0px)-64px)] w-[min(57.5rem,calc(100vw-1rem))] flex-col rounded-panel border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] text-[color:var(--color-text-primary)] shadow-[var(--shadow-elevation-3)] outline-hidden [clip-path:inset(-104px_-8px_-8px_-104px)]"
+        className="topology-ui-scale fixed bottom-[calc(var(--app-status-bar-height,0px)+8px)] right-2 z-[var(--z-dialog)] flex max-h-[calc(100dvh-var(--app-status-bar-height,0px)-64px)] w-[min(37.5rem,calc(100vw-1rem))] flex-col rounded-panel border border-[color:var(--color-divider)] bg-[color:var(--color-panel)] text-[color:var(--color-text-primary)] shadow-[var(--shadow-elevation-3)] outline-hidden [clip-path:inset(-104px_-8px_-8px_-104px)]"
       >
         <header className="flex h-12 flex-none items-center gap-3 pl-5 pr-3">
           <h2 className="text-body-lg leading-body-lg font-[var(--font-weight-emphasis)]">{t('startWork.computer')}</h2>
@@ -85,45 +87,40 @@ export function ComputerPanel({ monitor, readsLine, onChooseFolder, onExited }: 
               {t('resources.seeAll')}
             </Button>
           ) : null}
-          {readsLine ? <WorkStatusReads line={readsLine} choices={monitor.switches} /> : null}
+          {readsLine ? <WorkStatusReads line={readsLine} choices={monitor.switches} opens="over-panel" /> : null}
         </header>
-        <div className="min-h-0 overflow-y-auto overscroll-contain px-5 pb-5">
           {isRead && onChooseFolder ? (
-            <div className="flex items-center justify-between gap-6 text-body leading-body">
+            <div className="flex px-5 pb-5 items-center justify-between gap-6 text-body leading-body">
               <p className="text-[color:var(--color-text-secondary)]">{t('resources.needsFolder')}</p>
               <Button size="sm" className="flex-none" onClick={onChooseFolder}>{connect('pickerTitle')}</Button>
             </div>
-          ) : isRead ? <ThisComputer monitor={monitor} isOpen={isOpen} /> : <p data-testid="monitor-platform" className="max-w-prose text-body leading-body text-[color:var(--color-text-secondary)]">{t(`platform.${monitor.platform as 'windows' | 'linux'}`)}</p>}
-        </div>
+          ) : isRead ? <ThisComputer monitor={monitor} isOpen={isOpen} /> : <p data-testid="monitor-platform" className="max-w-prose px-5 pb-5 text-body leading-body text-[color:var(--color-text-secondary)]">{t(`platform.${monitor.platform as 'windows' | 'linux'}`)}</p>}
       </Surface>
       {isOpen ? <CleanupSeat /> : null}
     </>
   );
 }
 
-/** Why the computer is short of cores or of memory, under the meter it concerns. */
-function useCause({ judgement: { verdict, cause, queueTimes } }: Monitor['load'], latest: LoadRead | null) {
+/** Why the computer is short of cores or of memory. */
+function useCause({ judgement: { verdict, cause, queueTimes } }: Monitor['load'], latest: LoadRead | null): ReactNode {
   const t = useTranslations('workStatus.computer.cause');
   if (cause === null || (verdict !== 'busy' && verdict !== 'over')) return null;
   const values = { times: (queueTimes ?? 0).toFixed(1), used: (latest?.mac?.cpuCores ?? 0).toFixed(1), total: latest?.mac?.coreCount ?? 0 };
-  return {
-    of: cause === 'pressureHigh' || cause === 'pressureCritical' ? ('memory' as const) : ('cpu' as const),
-    words: <span data-testid="monitor-cause" className={verdict === 'over' ? 'text-[color:var(--workshop-act-text)]' : 'text-[color:var(--color-text-secondary)]'}>{t(cause, values)}</span>,
-  };
+  return <span data-testid="monitor-cause" className={verdict === 'over' ? 'text-[color:var(--workshop-act-text)]' : undefined}>{t(cause, values)}</span>;
 }
 
-/** The height of what was read last, before that of a computer with a few sessions. */
-let heightWhenRead = 480;
-const keepHeight = (read: HTMLElement | null) => {
-  if (read) heightWhenRead = read.offsetHeight;
-};
+/** Who uses this computer, or which ports are open. */
+type Tab = 'who' | 'ports';
 
 /** What holds this computer's cores, memory, disk and ports now, a clear of build output, and a stop for a server a session started. */
 function ThisComputer({ monitor, isOpen }: { monitor: Monitor; isOpen: boolean }) {
   const t = useTranslations('workStatus');
   const { load, root, selected, nowMs, go } = monitor;
-  const { namesGone } = load;
-  const { latest, withCores, isStale, offersStand } = useLastSamples(monitor);
+  const [tab, setTab] = useState<Tab>('who');
+  const { shown, latest, withCores, isStale, offersStand, leftReadAtMs } = useShownReading(monitor);
+  const told = useToldFacts();
+  const facts = useMemo(() => shown && factsOf(shown.sample, shown.sessions), [shown]);
+  const withRates = useMemo(() => (shown && withCores ? factsOf(withCores, shown.sessions) : null), [shown, withCores]);
   const cause = useCause(load, latest);
   // While it leaves it asks no more, so one opened again before it was gone reads the disk anew.
   const disk = useDiskRun(root, monitor.visible && isOpen);
@@ -131,42 +128,59 @@ function ThisComputer({ monitor, isOpen }: { monitor: Monitor; isOpen: boolean }
 
   if (load.status === 'off') {
     return (
-      <div className="flex items-center justify-between gap-6 text-body leading-body">
+      <div className="flex items-center justify-between gap-6 px-5 pb-5 text-body leading-body">
         <p className="text-[color:var(--color-text-secondary)]">{t('load.off')}</p>
         <Button size="sm" data-testid="monitor-load-turn-on" className="flex-none" onClick={() => writeLoadRead(true)}>{t('reads.turnOn')}</Button>
       </div>
     );
   }
-  // As high as it was last, so it does not grow under the eye as the first reading comes.
-  if (!latest?.mac) return <p className="text-body leading-body text-[color:var(--color-text-tertiary)]" style={load.status === 'pending' ? { minHeight: heightWhenRead } : undefined}>{t(load.status === 'pending' ? 'computer.verdict.first' : 'tower.failed')}</p>;
-
-  const failed = load.status === 'failed' || isStale;
-  const dim = failed || namesGone;
-  const { coreCount, memoryTotalBytes } = latest.mac;
-  const sessions = monitor.sessions.filter(session => session.endedAtMs === null);
-  const cores = withCores && coresBarOf(withCores, sessions);
-  const memory = memoryBarOf(latest, sessions);
-  const totalGb = Math.round(gigabytes(memoryTotalBytes));
+  const failed = load.status === 'failed' || (isStale && leftReadAtMs === null);
+  const dim = shown !== null && (failed || load.namesGone || leftReadAtMs !== null);
   const reading = t('computer.verdict.first');
   const over = load.judgement.verdict !== 'over' ? null : load.judgement.cause === 'pressureCritical' || load.judgement.cause === 'pressureHigh' ? 'memory' : 'cpu';
-  const figureOf = (used: string, total: number, unit: string): ReactNode => t.rich('resources.usedOf', { used, total, unit, figure: usedFigure });
-  const leftOf = (left: string, unit: string) => t('resources.left', { left: `${left} ${unit}` });
+  const lineOf = (id: 'cpu' | 'memory', of: Facts | null) => {
+    const measure = id === 'cpu' ? 'cores' : 'gb';
+    const used = of && (id === 'cpu' ? of.mac.cpuCores : gigabytes(of.mac.memoryUsedBytes));
+    const total = of && Math.round(id === 'cpu' ? of.mac.coreCount : gigabytes(of.mac.memoryTotalBytes));
+    const isRead = of !== null && used !== null && total !== null;
+    return (
+      <Meter id={id} name={t(`resources.${id}`)} isOver={over === id} dim={dim}
+        figure={isRead ? t.rich('resources.usedOf', { used: used.toFixed(1), total, unit: t(`resources.${measure}`), figure: usedFigure }) : reading}
+        bar={isRead ? <HeldParts facts={of} measure={measure} selected={selected} /> : null}
+        left={isRead ? t('resources.left', { left: Math.max(0, total - Number(used.toFixed(1))).toFixed(1) }) : null} />
+    );
+  };
+  const choose = (next: Tab) => {
+    leaveQuestion();
+    setTab(next);
+  };
+  const lines = !shown?.sample.ports || load.namesGone ? null : portLinesOf(shown.sample.ports, shown.sessions);
+  const portCount = lines && new Set(lines.flatMap(({ ports }) => ports)).size;
+  const notRead = load.namesGone || (shown === null && !failed) ? reading : t('bar.unread', { what: t('resources.ports') });
+  const said = failed ? t('tower.failed') : cause;
   return (
-    <div ref={keepHeight}>
-      <div className="grid auto-cols-fr grid-flow-col gap-x-8">
-        <Meter id="cpu" name={t('resources.cpu')} isOver={over === 'cpu'} dim={dim} bar={<HeldParts bar={cores} selected={selected} />}
-          figure={cores ? figureOf(cores.used.toFixed(1), coreCount, t('resources.cores')) : reading}
-          note={failed ? t('tower.failed') : cause?.of === 'cpu' ? cause.words : cores ? leftOf(Math.max(0, coreCount - Number(cores.used.toFixed(1))).toFixed(1), t('resources.cores')) : null} />
-        <Meter id="memory" name={t('resources.memory')} isOver={over === 'memory'} dim={dim} bar={<HeldParts bar={memory} selected={selected} />}
-          figure={memory ? figureOf(String(Math.round(memory.used)), totalGb, t('resources.gb')) : reading}
-          note={cause?.of === 'memory' ? cause.words : memory ? leftOf(String(totalGb - Math.round(memory.used)), t('resources.gb')) : null} />
+    <>
+      <div className="flex-none px-5 pb-3">
+        {lineOf('cpu', facts?.isWhole ? facts : (withRates ?? told))}
+        {lineOf('memory', facts ?? told)}
         <DiskMeter run={disk} />
+        {said ? <p className="truncate pl-39 text-label leading-label text-[color:var(--color-text-secondary)]">{said}</p> : null}
+        <div className="pl-39 pt-1 empty:hidden"><DiskBlock monitor={monitor} run={disk} /></div>
       </div>
-      <div className="mt-4 border-t border-[color:var(--color-divider)] pt-3 empty:hidden"><DiskBlock monitor={monitor} run={disk} /></div>
-      <div className={cn('mt-3 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-8 border-t border-[color:var(--color-divider)] pt-3')}>
-        <ProgramList sample={latest} sessions={sessions} selected={selected} areCoresPending={!withCores && !failed} namesGone={namesGone} dim={dim} onSelect={key => go.select(key === selected?.key ? null : key)} />
-        <PortList root={root} lines={namesGone || !latest.ports ? null : portLinesOf(latest.ports, sessions)} begunAfterMs={load.begunAfterMs} notRead={namesGone ? reading : t('bar.unread', { what: t('resources.ports') })} selected={selected} offersStand={offersStand} dim={dim} nowMs={nowMs} />
+      <div className="flex min-h-0 flex-col border-t border-[color:var(--color-divider)] pt-3">
+        <div className="flex-none px-5 pb-1">
+          <SegmentedControl ariaLabel={t('startWork.computer')} testId="monitor-computer-tab" value={tab} onChange={choose}
+            options={[{ value: 'who', label: t('resources.who') }, { value: 'ports', label: portCount === null ? t('resources.ports') : <>{t('resources.ports')} <span className="ml-1 tabular-nums text-[color:var(--color-text-tertiary)]">{portCount}</span></> }]} />
+        </div>
+        {/* One height for both, so that neither the tabs nor the bars move under the hand. */}
+        <div data-testid="monitor-computer-body" className="scrollbar-subtle relative h-98 min-h-0 overflow-y-auto overscroll-contain px-5 pb-4 pt-1 [@media(max-height:799px)]:h-75">
+          {tab === 'ports' ? (
+            <PortList root={root} lines={lines} begunAfterMs={load.begunAfterMs} notRead={notRead} selected={selected} offersStand={offersStand && leftReadAtMs === null} dim={dim} nowMs={nowMs} />
+          ) : facts ? (
+            <div className={cn(dim && 'opacity-55')}><ProgramList facts={facts} selected={selected} onSelect={key => go.select(key === selected?.key ? null : key)} /></div>
+          ) : failed ? null : <p role="status" className="flex h-7.5 items-center text-body leading-body text-[color:var(--color-text-secondary)]">{t('resources.reading')}</p>}
+        </div>
       </div>
-    </div>
+    </>
   );
 }

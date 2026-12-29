@@ -13,11 +13,11 @@ export function FromTickets({ root, map, place }: { root: string; map: AskedMap 
   const lines = useTicketLines(root, map, place);
   if (lines.length === 0) return null;
   return (
-    <section data-testid="wiki-tickets" className="ml-[calc(var(--wiki-code-w)+var(--wiki-join-w))] mt-6.5">
+    <section data-testid="wiki-tickets" className="ml-40 @max-[900px]/wiki:ml-35 mt-6.5">
       <h2 className="pb-2.5 text-title leading-title font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t('title')}</h2>
       <ul>
         {lines.map(({ kind, text, ticket }, at) => (
-          <li key={`${ticket} ${kind} ${at}`} className="border-t border-[color:var(--color-border-soft)]">
+          <li key={`${ticket} ${kind} ${at}`} className="border-t border-[color:var(--color-divider)]">
             <Link
               to="/$locale/tickets/"
               search={{ ticket }}

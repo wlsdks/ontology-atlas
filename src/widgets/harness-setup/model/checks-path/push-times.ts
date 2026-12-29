@@ -73,8 +73,6 @@ export interface PushTimesTable {
   lastPush: PushRun;
   /** Whole push first, then lanes by their range's high end, slowest first. */
   rows: PushTimesRow[];
-  /** One scale for every row's mark. */
-  scaleValues: number[];
   /** The last `RECENT_PUSHES` pushes, newest first. */
   recent: PushRun[];
 }
@@ -214,7 +212,6 @@ export function pushTimesTable(pushes: readonly PushRun[]): PushTimesTable {
   return {
     lastPush,
     rows,
-    scaleValues: rows.flatMap((row) => [row.dotSeconds, row.range?.high ?? null]).filter((value): value is number => value !== null),
     recent: pushes.slice(-RECENT_PUSHES).reverse(),
   };
 }

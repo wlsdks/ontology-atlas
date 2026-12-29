@@ -113,13 +113,30 @@ fn a_reading_is_shared_for_four_seconds_and_on_again_changes_nothing() {
         let (source, facts) = measured();
         facts.switch_load(LoadReader::Work, true).await;
         rated(&facts).await;
+        advance(LOAD_SHARED_FOR).await;
+        rated(&facts).await;
         for _ in 0..3 {
             advance(SECOND).await;
             facts.switch_load(LoadReader::Work, true).await;
-            assert_eq!(rated(&facts).await, Known::Yes(false));
+            assert_eq!(rated(&facts).await, Known::Yes(true));
         }
-        assert_eq!(source.reads().computers, 1);
+        assert_eq!(source.reads().computers, 2);
         advance(SECOND).await;
+        assert_eq!(rated(&facts).await, Known::Yes(true));
+        assert_eq!(source.reads().computers, 3);
+    });
+}
+
+#[test]
+fn a_reading_with_no_rates_is_shared_for_one_second_and_the_next_makes_them() {
+    on_a_paused_clock(async {
+        let (source, facts) = measured();
+        facts.switch_load(LoadReader::Work, true).await;
+        assert_eq!(rated(&facts).await, Known::Yes(false));
+        advance(SECOND / 2).await;
+        assert_eq!(rated(&facts).await, Known::Yes(false));
+        assert_eq!(source.reads().computers, 1);
+        advance(SECOND / 2).await;
         assert_eq!(rated(&facts).await, Known::Yes(true));
         assert_eq!(source.reads().computers, 2);
     });

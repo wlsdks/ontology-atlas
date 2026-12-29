@@ -8,11 +8,8 @@
   },
   "bar": {
     "elsewhere": "ほかのフォルダ",
-    "programs": "ほかのプログラム",
-    "system": "macOSなど",
     "left": "残り"
   },
-  "commands": "バックグラウンドのコマンド",
   "elsewhere": "ほかのフォルダのエージェント",
   "kind": {
     "test": "テスト",
@@ -29,11 +26,13 @@
   "heaviest": "いま最も多く使用中",
   "openSession": "セッションを開く",
   "morePrograms": "あと{count}個",
-  "programCount": "{count}個",
   "quietFor": "{age}動きなし",
-  "commandCount": "コマンド{count}",
-  "canClear": "{size} GB空けられます",
-  "moreSessions": "ほかのセッション{count}件",
+  "sessions": "セッション",
+  "quietSessions": "動きのないセッション",
+  "showAll": "すべて表示",
+  "showLess": "折りたたむ",
+  "readAgo": "{age}前の値です",
+  "runningFor": "{age}実行中",
   "ports": {
     "field": "ポート番号",
     "find": "ふさがっているポート番号を入力すると、使っている相手がわかります",

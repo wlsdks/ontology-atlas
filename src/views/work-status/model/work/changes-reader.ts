@@ -15,12 +15,12 @@ export type ChangesState = ReadonlyMap<string, StartedWorkChangesOutput | { kind
 /** What is known of one task's changes. */
 export type TaskChangesRead = TaskRead | { kind: 'unread'; why: Unread | 'failed' };
 
-/** `null` until an answer names the task. */
-export function changesOf(state: ChangesState, { id, repository }: Pick<StartedTask, 'id' | 'repository'>, root: string): TaskChangesRead | null {
+/** `null` until an answer names the task, and while the last one is from before its folder came back. */
+export function changesOf(state: ChangesState, { id, repository, place }: Pick<StartedTask, 'id' | 'repository' | 'place'>, root: string): TaskChangesRead | null {
   const answers = [...new Set([repository, root])].flatMap((at) => state.get(at) ?? []);
   for (const answer of answers) {
     const told = answer.kind === 'read' ? answer.tasks.find(({ task }) => task === id) : undefined;
-    if (told) return told.read;
+    if (told) return told.read.kind === 'not-read' && told.read.why === 'gone' && place?.is === 'there' ? null : told.read;
   }
   const [own] = answers;
   if (!own || own.kind === 'read') return null;

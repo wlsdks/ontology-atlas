@@ -1,9 +1,13 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
+import { ON_A_MAC } from "../browsers-of-each-system";
 import { chooseDesktopFolder, DESKTOP_VAULT_ROOT, dropOnApp, installDesktopRailRuntime, listDesktopFiles, mountDesktopVault, storefrontFiles, writeDesktopFile } from "../desktop-rail-arrival-harness";
 import { bridgeState, FIXTURE_OVERVIEW, setOverview, stubOrganizationBridge, FIXTURE_FLOW } from "./organization-bridge";
 import { AGENT_RUNTIME, openOrganization } from "./organization-screen-harness";
+
+// This computer stands on the rail on a Mac alone.
+test.use({ userAgent: ON_A_MAC });
 
 const TEMPLATE = readFileSync(path.resolve(import.meta.dirname, "../../../templates/organization/_template.md"), "utf8");
 

@@ -374,3 +374,7 @@ leftovers, its second gave them to the next agent. After trial 1 it advised agai
 - 2026-12-29: a condition is marked while the work goes on, by `checked` of `update_ticket`. The owner had to ask how far a ticket was:
   it showed 0 of 3 while all three had been seen, because results came only with the close. Each mark needs the words of how it was
   seen, may be taken back, and says how many files changed on the disk since; the close still says it of every condition.
+- 2026-12-30: the opened ticket is laid out anew, for whoever comes back asks whether it moves and whether the last edit was tested. The
+  steps left the first tab for one of their own, *Activity*; under the paper stands what was checked since the last edit. *Left* is no
+  tab any more. A trail tells only the first command of a line, so `pnpm test | tail` reads there as `pnpm test`: *passed* is said only
+  of a check whose whole command was seen in the row of its session, and which nothing hides behind.

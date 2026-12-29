@@ -253,7 +253,14 @@ export function useVaultChoice({
     async (record: LocalFsHandleRecord, options: VaultOpenOptions = {}): Promise<VaultOpenResult> => {
       if (hasUnsavedText() && !(await leaveUnsavedText())) return NOT_OPENED;
       if (!mountedRef.current) return NOT_OPENED;
-      pickerSequenceRef.current += 1;
+      const press = ++pickerSequenceRef.current;
+      const { status, handle: standing, example } = stateRef.current;
+      if (status === 'loaded' && standing && !example) {
+        // The folder that is open stays open, with its name and its switcher, when the other cannot be reached.
+        const reach = await tauriVaultRecordResolves(record).catch(() => 'ok' as const);
+        if (!mountedRef.current || pickerSequenceRef.current !== press) return NOT_OPENED;
+        if (reach !== 'ok') return { ...NOT_OPENED, refusal: reach === 'missing' ? 'path-missing' : reach };
+      }
       const session = beginVaultReadSession(record.handle);
       const isCurrent = () => mountedRef.current && vaultReadSessionRef.current === session;
       setState((s) => ({
@@ -312,7 +319,7 @@ export function useVaultChoice({
         return NOT_OPENED;
       }
     },
-    [beginVaultReadSession, load, refreshRecentVaults, mountedRef, pickerSequenceRef, setState, vaultReadSessionRef],
+    [beginVaultReadSession, load, refreshRecentVaults, mountedRef, pickerSequenceRef, setState, stateRef, vaultReadSessionRef],
   );
 
   const close = useCallback(async () => {

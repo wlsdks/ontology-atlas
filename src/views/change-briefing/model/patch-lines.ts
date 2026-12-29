@@ -2,6 +2,8 @@ export interface PatchLine {
   /** `gap` stands for lines left out before a shown one; its text is the heading the next lines stand under, or ''. */
   kind: 'same' | 'added' | 'removed' | 'gap';
   text: string;
+  /** Its number in the file now, or in the file before for a removed line; a gap has none. */
+  number?: number;
 }
 
 /** One changed part of a file. */
@@ -12,20 +14,25 @@ interface PatchPart {
 }
 
 const KINDS: Readonly<Record<string, PatchLine['kind']>> = { ' ': 'same', '+': 'added', '-': 'removed' };
-const PART_START = /^@@ .*? @@ ?(.*)$/;
+const PART_START = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@ ?(.*)$/;
 const gap = (heading: string): PatchLine => ({ kind: 'gap', text: heading.trim() });
 
 /** The parts of a unified diff of one file, without its headers. O(length). */
 function patchParts(patch: string): PatchPart[] {
   const parts: PatchPart[] = [];
+  let [before, now] = [1, 1];
   for (const line of patch.split('\n')) {
     const start = PART_START.exec(line);
     if (start) {
-      parts.push({ above: start[1] ?? '', lines: [] });
+      [before, now] = [Number(start[1]), Number(start[2])];
+      parts.push({ above: start[3] ?? '', lines: [] });
       continue;
     }
     const kind = KINDS[line.charAt(0)];
-    if (kind) parts.at(-1)?.lines.push({ kind, text: line.slice(1).replace(/\r$/, '') });
+    if (!kind) continue;
+    parts.at(-1)?.lines.push({ kind, text: line.slice(1).replace(/\r$/, ''), number: kind === 'removed' ? before : now });
+    if (kind !== 'added') before += 1;
+    if (kind !== 'removed') now += 1;
   }
   return parts;
 }

@@ -13,7 +13,6 @@ use repository_survey::names_written_code;
 
 use crate::at::At;
 use crate::said::Said;
-use crate::shape::{LineShape, shapes_of};
 
 /// Files of one part that are read, the largest first.
 pub const MOST_FILES: usize = 200;
@@ -76,9 +75,6 @@ pub struct Left {
     pub lines: u64,
     /// Where they are, the file with the most first.
     pub files: Vec<LinesIn>,
-    /// The form of those lines in the order of `files`, [`crate::MOST_SHAPES`] at most; none where the text
-    /// could not be read.
-    pub shapes: Vec<LineShape>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -184,9 +180,7 @@ pub(crate) fn lines_in(runs: &[Run]) -> u64 {
 /// Files with the commit behind each of their lines.
 pub(crate) struct ReadFiles {
     pub(crate) files: Vec<(RepoPath, Vec<StandingLines>)>,
-    /// In the order of the files. A picture alone is made of them, so none is no failure.
-    texts: Vec<Option<Vec<u8>>>,
-    /// Of each text, which of its lines have a letter or a digit.
+    /// Of each file's text, in the order of the files, which of its lines have a letter or a digit.
     worded: Vec<Option<Vec<bool>>>,
 }
 
@@ -228,7 +222,6 @@ impl ReadFiles {
         Ok(Self {
             worded: worded.collect(),
             files,
-            texts,
         })
     }
 
@@ -274,7 +267,6 @@ impl ReadFiles {
         Left {
             lines: lines_in(&runs),
             files: files.collect(),
-            shapes: shapes_of(&by_file, &self.texts),
         }
     }
 }

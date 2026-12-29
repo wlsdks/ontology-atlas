@@ -21,9 +21,6 @@
     "replayKeywords": "replay growth order history play"
   },
   "workshop": {
-    "openLabel": "Open Work",
-    "openCaption": "Open it here or with g w.",
-    "openKeywords": "open workshop worktrees sessions rooms shortcut g w",
     "readsGroup": "What Work reads",
     "readsCaption": "Read on this computer only; nothing is saved or sent.",
     "sessions": {
@@ -55,16 +52,10 @@
       "label": "Last request and answer",
       "caption": "When you open a session from another app, shows what you last asked and what the agent last answered.",
       "keywords": "last request answer message prompt conversation session workshop read"
-    },
-    "autoClear": {
-      "label": "Set auto-clear for build cache",
-      "caption": "In This computer, choose how low free space gets before Atlas clears build cache.",
-      "keywords": "disk space free storage build cache cargo target auto clear full"
     }
   },
   "library": {
-    "compileGroup": "Writing wiki pages",
-    "brainLabel": "Model",
+    "brainLabel": "Model that writes wiki pages",
     "brainCaption": "Used when this computer has both; otherwise the one it has writes the pages.",
     "brainAgent": "Coding agent",
     "brainLocal": "Local model",

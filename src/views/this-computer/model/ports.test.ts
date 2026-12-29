@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 
 import type { PortLine } from '@/widgets/work-monitor';
 
-import { appGroupsOf, evenRows, factOf, hourMarksOf, inTabOrder, packedRows, portOf, sinceOf } from './ports';
+import { appGroupsOf, evenRows, factOf, hourMarksOf, inTabOrder, portOf, sinceOf } from './ports';
 
 const line = (port: number, patch: Partial<PortLine> = {}): PortLine => ({ key: `${port}`, ports: [port], session: null, holder: 'outside', isServer: false, isAirplay: false, tool: 'other', name: 'Sample', app: null, script: null, folder: null, startedAtMs: null, memoryBytes: null, server: null, ...patch });
 
@@ -27,13 +27,6 @@ it('fills every row of the apps', () => {
   const sizes = (count: number, most: number) => evenRows(Array.from({ length: count }), most).map((row) => row.length);
   expect([5, 6, 7, 0].map((count) => sizes(count, 5))).toEqual([[5], [3, 3], [4, 3], []]);
   expect(sizes(7, 3)).toEqual([3, 2, 2]);
-});
-
-it('gives the apps a row of their own under the servers, and one place where there is one row', () => {
-  const packed = (servers: number, apps: number, rows: number, width = 275) =>
-    packedRows({ items: Array.from({ length: servers }), width: 66 }, { items: Array.from({ length: apps }), width: 44 }, { width, gap: 6, rows }).map(({ wide, slim }) => [wide.length, slim.length]);
-  expect([packed(3, 8, 2), packed(9, 8, 3), packed(9, 0, 1), packed(0, 2, 2), packed(0, 0, 2)]).toEqual([[[3, 0], [0, 5]], [[3, 0], [3, 0], [0, 5]], [[3, 0]], [[0, 2]], []]);
-  expect([packed(9, 8, 1), packed(1, 8, 1)]).toEqual([[[3, 1]], [[1, 4]]]);
 });
 
 it('marks the hours of the last day but none that lies on the word at an end', () => {

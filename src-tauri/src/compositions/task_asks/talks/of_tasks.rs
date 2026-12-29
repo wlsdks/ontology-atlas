@@ -83,14 +83,15 @@ fn gone_now() -> Heard {
     }
 }
 
-/// The conversation that this agent goes on with, as it says when it begins.
-fn goes_on_with(said: &[Heard]) -> Option<&KeptSession> {
-    let goes_on = |one: &Heard| matches!(one.said, Said::Open(Earlier::NotHeard));
-    said.iter().any(goes_on).then_some(())?;
-    said.iter().find_map(|one| match &one.said {
+/// The conversation that this agent goes on with, as it says when it begins, and when it began.
+fn goes_on_with(said: &[Heard]) -> Option<(&KeptSession, SaidAt)> {
+    let goes_on = |one: &&Heard| matches!(one.said, Said::Open(Earlier::NotHeard));
+    let began = said.iter().find(goes_on)?.at;
+    let session = said.iter().find_map(|one| match &one.said {
         Said::GoesOnAs { session } => session.as_ref(),
         _ => None,
-    })
+    })?;
+    Some((session, began))
 }
 
 impl Talks for OfTasks {
@@ -105,12 +106,14 @@ impl Talks for OfTasks {
         mut said: Vec<Heard>,
         now: Instant,
     ) -> Option<Instant> {
-        if let Some(session) = goes_on_with(&said)
+        if let Some((session, began)) = goes_on_with(&said)
             && let Some(folder) = self
                 .talks
                 .folder_of_unread(&OfTalk::new(Whose::Task(task), terminal))
             && let Some((mut before, _)) = self.app.said_in_task(session, &folder)
         {
+            // Its file may hold the first message of this run by now, which the run itself tells.
+            before.retain(|one| one.at < began);
             before.push(gone_now());
             before.append(&mut said);
             said = before;

@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use atlas_contract::{Budget, Count, Fetch, Fetches, Halt, Operation, Subject, Text, wire};
 use hardened_git::RepoPath;
-use standing_reasons::{Change, MOST_SHAPES, Part, Purpose, Standing};
+use standing_reasons::{Change, Part, Purpose, Standing};
 
 use crate::compositions::wiki::reads::{Asked, Reads};
 use crate::compositions::wiki::row::{LONGEST_PATH, WikiChange, WikiUnread, count};
@@ -14,9 +14,8 @@ pub(crate) struct WikiPart;
 /// Changes that open the page.
 const REASONS_SHOWN: usize = 5;
 const REPAIRS_SHOWN: usize = 3;
-/// Changes told beside them, and the lines drawn of each: together they are one gray picture.
+/// Changes told beside them.
 const REST_TOLD: usize = 200;
-const REST_SHAPES: usize = 60;
 
 #[wire(input)]
 pub(crate) struct WikiPartInput {
@@ -124,11 +123,11 @@ fn told(standing: &Standing) -> WikiPartOutput {
     let (mut reasons, mut repairs, mut rest) = (Vec::new(), Vec::new(), Vec::new());
     for change in &standing.changes {
         if reasons.len() < REASONS_SHOWN && is_reason(change) {
-            reasons.push(WikiChange::of(change, MOST_SHAPES));
+            reasons.push(WikiChange::of(change));
         } else if repairs.len() < REPAIRS_SHOWN && is_repair(change) {
-            repairs.push(WikiChange::of(change, MOST_SHAPES));
+            repairs.push(WikiChange::of(change));
         } else if rest.len() < REST_TOLD {
-            rest.push(WikiChange::of(change, REST_SHAPES));
+            rest.push(WikiChange::of(change));
         }
     }
     let shown = reasons.len() + repairs.len();

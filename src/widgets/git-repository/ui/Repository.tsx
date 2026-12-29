@@ -1,6 +1,7 @@
 import { useCallback, useImperativeHandle, useState, type Ref } from "react";
 import { useTranslations } from "use-intl";
 
+import { useCommitName } from "@/features/commit-author";
 import type { ListedRefs } from "@/shared/contract/git-history";
 import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
 import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
@@ -10,10 +11,10 @@ import type { AgentState } from "../lib/agents-on-branches";
 import { placeId, type GitPlace } from "../lib/git-place";
 import { commitAlone, lookedAt } from "../lib/looked-at";
 import { holderOf } from "../lib/tree/checked-out";
+import { useGithubAnswer } from "../model/github/use-github";
 import { useFork } from "../model/use-fork";
 import { useBranchInks } from "../model/tree/use-branch-inks";
 import { useBranchTree } from "../model/tree/use-branch-tree";
-import { useCommitName } from "../model/use-commit-name";
 import type { NameCommit, OpenedCommit } from "../model/use-opened-commit";
 import { useRepositoryChanges, type ReadBeside } from "../model/use-repository-changes";
 import { ChangesView } from "./ChangesView";
@@ -25,6 +26,7 @@ import { useMergeSaid } from "./acts/merge/use-merge-said";
 import { CommitsHead } from "./acts/CommitsHead";
 import { PoppedNotes, PoppedWords } from "./acts/PoppedWords";
 import { StashHead } from "./acts/StashHead";
+import { GithubView } from "./github/GithubView";
 import { PlaceHead } from "./PlaceHead";
 import { StashView } from "./StashView";
 
@@ -109,6 +111,7 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
   const inks = useBranchInks(vaultPath, agents);
   const isPlain = tree.isRefused && tree.read === null;
   const fork = useFork(vaultPath, isHere ? (isPlain ? (headNow ?? null) : null) : (commits?.start ?? null), refs);
+  const github = useGithubAnswer();
   const merged = useMergeSaid(vaultPath, branchActs, status);
   const { said } = branchActs;
   const result = said !== null && placeId(placeOfSaid(said)) === id ? said : null;
@@ -136,6 +139,7 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
       />
     );
   }
+  if (place.kind === "github") return github === null ? null : <GithubView key={vaultPath} vaultPath={vaultPath} github={github} inks={inks} commit={commit} nameCommit={nameCommit} listSeat={listSeat} />;
   if (place.kind === "stash") {
     const stash = looked?.kind === "stash" ? looked.stash : (branchActs.dropped.find((each) => each.stash.hash === place.hash)?.stash ?? null);
     return (

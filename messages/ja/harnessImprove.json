@@ -53,13 +53,12 @@
   },
   "proposal": {
     "more": "提案を適用するかスキップすると、順位の低い提案{count}件が順に表示されます。",
-    "scopePersonal": "自分にだけ適用されます。このMacのClaude Codeメモリで、コミットされません。"
+    "scopePersonal": "自分のClaude Codeメモリにだけ書き、コミットしません。"
   },
   "kinds": {
     "longSession": {
       "title": "新しい作業は新しいセッションで",
-      "problem": "{total}件のセッションのうち{count}件が、コンテキスト15万トークンかあなたのメッセージ15件を超えました。最大のものは{messages}件のメッセージでコンテキストが{context}トークンまで大きくなりました。回答のたびにコンテキスト全体を読み直すため、長いセッションで新しい作業をするほどコストが増えます。",
-      "limit": "メモでできるのは、エージェントに新しいセッションを勧めさせることだけです。新しいセッションを始めるのはあなたです。"
+      "problem": "{total}件のセッションのうち{count}件が、コンテキスト15万トークンかあなたのメッセージ15件を超えました。最大のものは{messages}件のメッセージでコンテキストが{context}トークンまで大きくなりました。回答のたびにコンテキスト全体を読み直すため、長いセッションで新しい作業をするほどコストが増えます。"
     },
     "bigOutput": {
       "title": "必要な部分だけ読む",
@@ -117,8 +116,8 @@
   },
   "units": {
     "tokens": "{tokens}トークン",
-    "calls": "{count}回",
-    "chars": "{count}文字"
+    "calls": "{count, number}回",
+    "chars": "{count, number}文字"
   },
   "action": {
     "keep": "適用",
@@ -130,19 +129,21 @@
     "neverHint": "{target}については今後提案しません",
     "undo": "元に戻す",
     "checkNow": "今すぐ点検",
-    "copy": "コピー"
+    "copy": "コピー",
+    "keeping": "適用中"
   },
   "kept": {
     "undone": "{file}を元に戻しました。",
     "beforeAvg": "{count, plural, =0 {適用前に比べるセッションがありません} other {適用前#セッションの平均}}",
-    "afterAvg": "適用後{count}セッションの平均",
+    "afterAvg": "適用後{count, number}セッションの平均",
     "exact": "セッション開始時 · 正確な値",
     "undoHint": "メモと目次の行をそのまま元に戻します",
     "lowerBetter": "{figure} · 低いほど良い",
     "date": "{date}に適用",
     "after": "適用後{value}",
     "range": "通常範囲",
-    "sessionsAfter": "適用後{count}セッション"
+    "sessionsAfter": "適用後{count, number}セッション",
+    "measure": "適用後の15セッションの「{figure}」を適用前のセッションと比べます。この問題が見つかった週は比較から除きます。"
   },
   "noticed": {
     "title": "見つかったが適用するものはない",
@@ -154,11 +155,11 @@
     "memory": "{path}のメモ{notes}件",
     "git": "コミット{commit}時点のGit履歴",
     "kept": "残さないもの：あなたやエージェントが書いた内容。数値は、Claude Codeがセッションを削除した後もこのMacに{days}日間残ります。",
-    "dismissed": "見送った提案{count}件",
+    "dismissed": "見送った提案{count, number}件",
     "restore": "戻す",
     "keptOff": "残さないもの：あなたやエージェントが書いた内容。数値は、Claude Codeがそのセッションを削除すると消えます。",
     "settings": "数値を残す期間と削除は、設定 › プライバシー・データにあります。",
-    "waitingSubagents": "実行中のサブエージェント実行{count}件は、終わってから30分後に読みます。",
+    "waitingSubagents": "実行中のサブエージェント実行{count, number}件は、終わってから30分後に読みます。",
     "skippedLongCommands": "セッションごとに新しい200件を超えた長いコマンド{count, plural, other {#件}}は、重なりを比べていません。"
   },
   "windows": {
@@ -342,16 +343,51 @@
     "off": "オフ"
   },
   "detail": {
-    "kicker": "提案{rank} · {unit}の{share}",
     "where": "どこで起きたか · {count}セッション",
     "whereSome": "どこで起きたか · {total}セッション中{count}",
-    "reads": "適用すると、エージェントが毎セッション読むメモ",
-    "newNote": "新しいメモ{lines}行",
-    "indexLine": "目次の末尾に1行",
-    "perSession": "セッションを始めるたびに",
-    "bytes": "+{bytes} · {from} → {to}",
+    "reads": "適用すると、エージェントがセッションごとに読みます",
     "raw": "ファイルをそのまま見る",
-    "measure": "適用後の15セッションの「{figure}」を適用前のセッションと比べます。この問題が見つかった週は比較から除きます。"
+    "see": "発生した場所を見る",
+    "files": "新しいファイル、目次に1行",
+    "lead": {
+      "wideSubagent": "1つのサブエージェントがツールを<b>{figure}回</b>呼び出しました。Atlasは{limit}回を超えると範囲が広すぎると見なします。",
+      "longSession": "1つのセッションのコンテキストが<b>{figure}トークン</b>まで増えました。Atlasは{limit}を超えると長いと見なします。",
+      "bigOutput": "{tool}の結果1件が<b>{figure}文字</b>でした。Atlasは{limit}文字を超えると大きいと見なします。",
+      "longCall": "1つのコマンドがセッションを<b>{figure}</b>占有しました。Atlasは{limit}を超えると長いと見なします。",
+      "waitTurns": "1つのセッションで、待機や確認だけのターンが<b>{figure}回</b>ありました。"
+    },
+    "week": {
+      "wideSubagent": "この7日間で{limit}回を超えたサブエージェントは{count}件、コンテキストの{share}を使いました。",
+      "longSession": "この7日間のセッション{total}件のうち{count}件が基準を超え、コンテキストの{share}を使いました。",
+      "bigOutput": "この7日間で{limit}文字を超えた結果は{count}件、コンテキストの{share}を使いました。",
+      "longCall": "この7日間で{limit}を超えた呼び出しは{count}件、超えた時間はターン時間の{share}でした。",
+      "waitTurns": "この7日間でそうしたターンは{sessions}件のセッションで{turns}回、コンテキストの{share}を使いました。",
+      "repeatCommand": "この7日間のターン時間の{share}を使いました。",
+      "overlap": "重なった時間は、この7日間のターン時間の{share}でした。"
+    },
+    "excess": {
+      "upTo": {
+        "wideSubagent": "{limit}回まで",
+        "longSession": "{limit}まで",
+        "bigOutput": "{limit}文字まで",
+        "longCall": "{limit}まで",
+        "waitTurns": "{limit}回まで"
+      },
+      "over": {
+        "wideSubagent": "超過分",
+        "longSession": "超過分",
+        "bigOutput": "超過分",
+        "longCall": "超過分",
+        "waitTurns": "超過分"
+      },
+      "dot": {
+        "wideSubagent": "1点 = {amount, number}回",
+        "longSession": "1点 = {amount, number}トークン",
+        "bigOutput": "1点 = {amount, number}文字",
+        "longCall": "1点 = {amount, number}秒",
+        "waitTurns": "1点 = {amount, number}回"
+      }
+    }
   },
   "last": {
     "kicker": "前回の点検",
@@ -362,42 +398,6 @@
     "startValue": "メモリと指示：{bytes}",
     "next": "次の点検",
     "nextValue": "約{hours}時間後、Macが空いているとき"
-  },
-  "facts": {
-    "wideSubagent": {
-      "count": "ツールを80回超えて呼んだサブエージェント",
-      "calls": "最も多く呼んだツール呼び出し",
-      "contextTokens": "そのときのコンテキストトークン"
-    },
-    "longCall": {
-      "count": "セッションを3分超えて止めた呼び出し",
-      "minutes": "合計時間",
-      "longestMinutes": "最も長い呼び出し"
-    },
-    "overlap": {
-      "sessions": "重なったセッション",
-      "minutes": "重なった時間",
-      "peak": "最も多いときに同時に動いたコマンド"
-    },
-    "longSession": {
-      "count": "基準を超えたセッション",
-      "messages": "最大のセッションでのあなたのメッセージ",
-      "contextTokens": "最大のセッションのコンテキストトークン"
-    },
-    "bigOutput": {
-      "count": "15,000文字を超えて読んだ結果",
-      "sessions": "その結果が出たセッション",
-      "sizeChars": "最大の結果の文字数"
-    },
-    "waitTurns": {
-      "turns": "待つか確認だけのターン",
-      "sessions": "そのターンが10回以上あったセッション",
-      "largest": "最も多いセッションのターン"
-    },
-    "repeatCommand": {
-      "sessions": "同じコマンドを3回以上実行したセッション",
-      "minutes": "2回目以降の実行時間"
-    }
   },
   "sub": {
     "wideSubagent": {

@@ -7,7 +7,7 @@ import { clippedText, SMALLEST_WINDOW, setTextSize } from "../page-fit";
 import { answerCommands, pastThePage } from "../pages-fold/narrow-page";
 
 /**
- * The agents tab is a block for each agent on this computer, Claude first and largest, over a list of every other one. A
+ * The agents tab is a plate for each agent on this computer, Claude first, over a list of every other one. A
  * MacBook's and a display's whole window come first: there the page of a new person fits without a scroll.
  */
 
@@ -94,15 +94,8 @@ for (const [width, height, columns] of [[1728, 1085, 6], [1920, 1050, 6], [1512,
     expect(at.here.bottom, "the agents here stand above the list").toBeLessThan(at.list.top);
     expect([at.list.left, at.list.right]).toEqual([at.here.left, at.here.right]);
     expect(at.marks[1], "the list starts where the blocks' words do").toBe(at.marks[0]);
-    if (width === 1040) {
-      expect([at.claude.left, at.claude.right], "Claude stands across").toEqual([at.here.left, at.here.right]);
-      expect(at.muse.top, "the others under it, side by side").toBe(at.codex.top);
-      expect(at.codex.right).toBeLessThan(at.muse.left);
-    } else {
-      expect([at.claude.top, at.claude.bottom], "Claude stands beside the others, as high as they are").toEqual([at.codex.top, at.muse.bottom]);
-      expect(at.muse.left).toBe(at.codex.left);
-      expect(at.claude.right).toBeLessThan(at.codex.left);
-    }
+    for (const plate of [at.claude, at.codex, at.muse]) expect([plate.left, plate.right], "each stands across the page").toEqual([at.here.left, at.here.right]);
+    expect([at.codex.top - at.claude.bottom, at.muse.top - at.codex.bottom], "one under the other").toEqual([12, 12]);
     if (width === 1728 || width === 1920) expect(at.hidden, "nothing is left to scroll to").toBeLessThanOrEqual(0);
 
     // A program's path may end in dots: its whole text is in its title.
@@ -220,24 +213,19 @@ for (const [width, height, chat] of [[1728, 1085, false], [1920, 1050, false], [
   }
 }
 
-test("a signed-out account beside another holds its hint level with the command", async ({ page }) => {
-  // The one page wide enough for the two limits beside each other: Claude across it, and the chat beside it.
-  await page.setViewportSize({ width: 1920, height: 1050 });
+test("a signed-out account holds what to do level with the command", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await openTheTab(page, "en", [account("computer", null), account("work", "sam@work.example", { name: "Work" })]);
-  await standChat(page, true);
+  await standChat(page, false);
   const middle = (one: Element) => { const { top, bottom } = one.getBoundingClientRect(); return (top + bottom) / 2; };
   const command = await page.getByTestId("agents-chat-command").evaluate(middle);
-  const hint = await page.evaluate(() => {
-    const words = document.createRange();
-    words.selectNodeContents(document.querySelector('[data-testid="agents-sign-in-hint"]')!);
-    const { top, bottom } = words.getBoundingClientRect();
-    return (top + bottom) / 2;
-  });
-  expect(Math.abs(command - hint)).toBeLessThanOrEqual(1);
+  const says = await page.locator('[data-account="computer"]').getByTestId("agents-sign-in-hint").locator("xpath=../..").evaluate(middle);
+  expect(Math.abs(command - says)).toBeLessThanOrEqual(1);
 });
 
 const NO_FIGURES = { usage: { is: "afterAnswer" } };
-const heightOf = (page: Page, block: string) => page.locator(block).evaluate((one) => one.getBoundingClientRect().height);
+const heightOf = (page: Page, block: string) => page.getByTestId("agents-here").locator(block).evaluate((one) => one.getBoundingClientRect().height);
+const ROW_HEIGHT = 76;
 
 /** What the program told last, which the next look at the list brings. */
 const tellFigures = (page: Page, accounts: unknown[]) => page.evaluate((now) => {
@@ -246,24 +234,92 @@ const tellFigures = (page: Page, accounts: unknown[]) => page.evaluate((now) => 
   internals.invoke = (command, args) => (command === "agent_accounts_list" ? Promise.resolve({ is: "done", value: { accounts: now, chosen: null } }) : below(command, args));
 }, accounts);
 
-for (const [width, height] of [[1728, 1085], [1920, 1050]] as const) {
-  for (const here of [HERE, HERE.slice(0, 2)]) {
-    test(`the first figures move no other agent (${width}, ${here.length} here)`, async ({ page }) => {
-      await page.setViewportSize({ width, height });
-      await openTheTab(page, "en", [account("computer", "sam@home.example", NO_FIGURES)], here);
-      await standChat(page, false);
-      await expect(page.locator(CLAUDE)).toContainText("Start a task with this account in Work");
-      await expect(page.getByTestId("agents-column-heads")).toHaveCount(0);
-      const places = () => page.evaluate(() => [...document.querySelectorAll('[data-testid="agents-here"] > li, [data-testid="agents-not-here"], [data-agent="codex-acp"] *')].map((one) => { const { x, y, width: w, height: h } = one.getBoundingClientRect(); return [x, y, w, h].join(" "); }));
-      const before = await places();
-      // Read before the program last said who is signed in, so they are this account's and show at once.
-      await tellFigures(page, [{ ...HOME, usage: { ...HOME.usage, readAt: Date.now() - 300_000 } }]);
-      await page.getByTestId("agents-find-again").click();
-      await expect(page.getByTestId("agents-account-limit")).toHaveCount(2);
-      expect(await places()).toEqual(before);
-    });
-  }
-}
+test("a row stays as high as it is when its first figures come, and says what the line on them is", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTheTab(page, "en", [account("computer", "sam@home.example", NO_FIGURES)], HERE.slice(0, 2));
+  const row = page.getByTestId("agents-here").locator('[data-account="computer"]');
+  await expect(row).toContainText("Start one task to see 5-hour and weekly use");
+  await expect(page.getByTestId("agents-time-line")).toHaveCount(0);
+  expect(await heightOf(page, '[data-account="computer"]')).toBe(ROW_HEIGHT);
+  // Read before the program last said who is signed in, so they are this account's and show at once.
+  await tellFigures(page, [{ ...HOME, usage: { ...HOME.usage, readAt: Date.now() - 300_000 } }]);
+  await page.getByTestId("agents-find-again").click();
+  await expect(page.getByTestId("agents-account-limit")).toHaveCount(2);
+  expect(await heightOf(page, '[data-account="computer"]')).toBe(ROW_HEIGHT);
+  await expect(page.getByTestId("agents-time-line")).toBeVisible();
+});
+
+test("the time line stands on each bar where the time stands", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTheTab(page, "en", [HOME]);
+  // 125 of the five hours' 300 minutes are left, and 300,000 of the week's 604,800 seconds.
+  const share = await page.getByTestId("agents-account-time").evaluateAll((all) => all.map((line) => {
+    const bar = line.parentElement!.getBoundingClientRect();
+    const { left, width } = line.getBoundingClientRect();
+    return (left + width / 2 - bar.left) / bar.width;
+  }));
+  expect(share[0]).toBeCloseTo(1 - 125 / 300, 1);
+  expect(share[1]).toBeCloseTo(1 - 300_000 / 604_800, 1);
+});
+
+test("the keyboard chooses an account, opens its menu and closes the dialog", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTheTab(page, "en", [HOME, account("work", "sam@work.example", { name: "Work" })]);
+  await page.evaluate(() => {
+    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, args?: { account?: string }): Promise<unknown> } }).__TAURI_INTERNALS__;
+    const below = internals.invoke.bind(internals);
+    const chosen: (string | undefined)[] = [];
+    Object.assign(window, { chosen });
+    internals.invoke = async (command, args) => {
+      if (command === "agent_accounts_open_new_tasks_on") { chosen.push(args?.account); return { is: "done", value: null }; }
+      if (command === "agent_accounts_find") return { is: "done", value: [] };
+      return below(command, args);
+    };
+  });
+  const radios = page.getByRole("radio");
+  await radios.first().focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(radios.nth(1)).toBeFocused();
+  expect(await page.evaluate(() => (window as unknown as { chosen: string[] }).chosen)).toEqual(["work"]);
+
+  await page.keyboard.press("Tab");
+  const menu = page.locator('[data-account="work"]').getByTestId("agents-account-menu");
+  await expect(menu).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("agents-account-check")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByTestId("agents-account-rename")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(menu).toBeFocused();
+
+  const add = page.getByTestId("agents-add-account");
+  await add.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("agents-add")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("agents-add")).toHaveCount(0);
+  await expect(add).toBeFocused();
+});
+
+test("a press anywhere on a row chooses its account, and its menu opens over the plate below", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openTheTab(page, "en", [HOME, account("work", "sam@work.example", { name: "Work" })]);
+  await page.evaluate(() => {
+    const internals = (window as unknown as { __TAURI_INTERNALS__: { invoke(command: string, args?: { account?: string }): Promise<unknown> } }).__TAURI_INTERNALS__;
+    const below = internals.invoke.bind(internals);
+    internals.invoke = async (command, args) => {
+      if (command === "agent_accounts_open_new_tasks_on") { Object.assign(window, { chosen: args?.account }); return { is: "done", value: null }; }
+      return below(command, args);
+    };
+  });
+  const work = page.locator('[data-account="work"]');
+  const bar = (await work.getByTestId("agents-account-limit").first().boundingBox())!;
+  await page.mouse.click(bar.x + bar.width / 2, bar.y + bar.height - 6);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { chosen?: string }).chosen)).toBe("work");
+  await work.getByTestId("agents-account-menu").click();
+  for (const item of await page.getByRole("menuitem").all()) await item.click({ trial: true });
+});
 
 for (const [width, height, chat] of [[1728, 1085, false], [1920, 1050, false], [1040, 720, true]] as const) {
   test(`an account is renamed in its own column, and nothing moves (${width}${chat ? " beside the chat" : ""})`, async ({ page }) => {
@@ -272,12 +328,14 @@ for (const [width, height, chat] of [[1728, 1085, false], [1920, 1050, false], [
     await standChat(page, chat);
     const places = (id: string) => page.evaluate((of) => {
       const row = document.querySelector(`[data-account="${of}"]`)!;
-      const parts = [row.querySelector(".rounded-full"), ...row.children, ...row.children[1]!.children, ...row.querySelectorAll('[data-testid="agents-account-address"]')];
+      const parts = [row.querySelector(".rounded-full"), ...[...row.children].slice(1), ...row.querySelectorAll('[data-testid="agents-account-address"]')];
       return [...parts, ...document.querySelectorAll("[data-account], [data-agent]")].map((one) => { const { x, y, width: w, height: h } = one!.getBoundingClientRect(); return [x, y, w, h].join(" "); });
     }, id);
     for (const id of ["computer", "work", "side"]) {
-      const before = await places(id);
       await page.locator(`[data-account="${id}"]`).getByTestId("agents-account-menu").click();
+      // A menu that opens under the page's foot is scrolled into view.
+      await page.getByTestId("agents-account-rename").scrollIntoViewIfNeeded();
+      const before = await places(id);
       await page.getByTestId("agents-account-rename").click();
       const field = page.getByTestId("agents-account-name");
       await expect(field).toBeFocused();
@@ -316,7 +374,7 @@ for (const [width, height, chat] of [[1728, 1085, false], [1920, 1050, false], [
 const signIn = (is: string, more: Record<string, unknown> = {}, before: string | null = null) => ({ signIn: { is, ...more }, before });
 const ROW_STATES: Record<string, { row?: Record<string, unknown>; told?: ReturnType<typeof signIn>; shows: string; press?: "check" | "takeOff"; isTakenOff?: true }> = {
   "with figures": { shows: "43%" },
-  "without figures": { row: NO_FIGURES, shows: "Start a task with this account" },
+  "without figures": { row: NO_FIGURES, shows: "Start " },
   "in use, without figures": { row: { ...NO_FIGURES, usedIn: ["/code/shop"] }, shows: "shop" },
   "a changed sign-in": { told: signIn("signedIn", { address: "new@else.example" }, "sam@old.example"), shows: "sam@old.example" },
   "signed out": { told: signIn("signedOut"), shows: "Not signed in" },
@@ -326,7 +384,7 @@ const ROW_STATES: Record<string, { row?: Record<string, unknown>; told?: ReturnT
   "not read": { row: NO_FIGURES, told: signIn("unclear"), shows: "Couldn't c" },
   "a folder that is gone": { row: { folderIsThere: false }, shows: "The folder is not there" },
   "checking": { shows: "43%", press: "check" },
-  "checking, without figures": { row: NO_FIGURES, shows: "Start a task with this account", press: "check" },
+  "checking, without figures": { row: NO_FIGURES, shows: "Start ", press: "check" },
   "taken off": { shows: "43%", press: "takeOff", isTakenOff: true },
   "taken off, without figures": { row: NO_FIGURES, shows: "Start a task with this account", press: "takeOff", isTakenOff: true },
   "a refusal": { shows: "43%", press: "takeOff" },
@@ -334,7 +392,7 @@ const ROW_STATES: Record<string, { row?: Record<string, unknown>; told?: ReturnT
 };
 
 for (const [width, height, chat] of [[1728, 1085, false], [1728, 1085, true], [1920, 1050, false], [1920, 1050, true], [1040, 720, true]] as const) {
-  test(`the block keeps its foot under every row (${width}${chat ? " beside the chat" : ""})`, async ({ page }) => {
+  test(`every state of an account stands within its row (${width}${chat ? " beside the chat" : ""})`, async ({ page }) => {
     test.setTimeout(180_000);
     await page.setViewportSize({ width, height });
     await openTheTab(page, "en", [HOME, account("work", "sam@work.example", { name: "Work" })]);
@@ -355,7 +413,7 @@ for (const [width, height, chat] of [[1728, 1085, false], [1728, 1085, true], [1
         return { is: "program", path: "/bin/x", version: "2.1.358", signIn: { is: "signedIn", address: row.address }, before: null, sameAs: null, ...row.told };
       };
     });
-    const tight: string[] = [];
+    const loose: string[] = [];
     for (const [state, { row, told, shows, press, isTakenOff }] of Object.entries(ROW_STATES)) {
       const one = { ...account("side", "sam@side.example", { name: "Side", ...row }), told };
       const alone = { ...account("computer", "sam@side.example", row), told };
@@ -379,42 +437,35 @@ for (const [width, height, chat] of [[1728, 1085, false], [1728, 1085, true], [1
           if (press === "check") await expect(its.getByTestId("agents-account-checking")).toBeVisible();
           else await expect(isTakenOff ? its.getByTestId("agents-account-put-back") : its.getByRole("alert")).toBeVisible();
         }
-        const air = await claude.evaluate((block) => {
-          // What is drawn: words, and what has a ground of its own. A figure stands as low as its bar.
-          const inks: DOMRect[] = [];
+        const stands = await claude.locator("[data-account]").evaluateAll((all, id) => {
+          const block = all.find((each) => each.getAttribute("data-account") === id)!;
+          const { left, right, top, bottom, height } = block.getBoundingClientRect();
+          const out: string[] = [];
           for (const each of block.querySelectorAll("*")) {
-            if (each.closest('.sr-only, [role="menu"]') || each.getClientRects().length === 0) continue;
-            const { backgroundColor, visibility } = getComputedStyle(each);
-            if (visibility === "visible" && backgroundColor !== "rgba(0, 0, 0, 0)") inks.push(each.getBoundingClientRect());
-            if (each.closest('[data-testid="agents-account-limit"]')) continue;
+            if (each.closest('.sr-only, [role="menu"]') || getComputedStyle(each).visibility !== "visible") continue;
             for (const node of each.childNodes) {
               if (node.nodeType !== Node.TEXT_NODE || !node.textContent!.trim()) continue;
-              const words = document.createRange();
-              words.selectNode(node);
-              inks.push(words.getBoundingClientRect());
+              const words = each.getBoundingClientRect();
+              if (words.top < top || words.bottom > bottom || words.left < left - 0.5 || words.right > right + 0.5) out.push(node.textContent!);
             }
           }
-          const heads = block.querySelector('[data-testid="agents-column-heads"]')?.getBoundingClientRect();
-          return {
-            under: block.getBoundingClientRect().bottom - Math.max(...inks.map(({ bottom }) => bottom)),
-            over: heads ? Math.min(...inks.filter(({ top }) => top >= heads.bottom).map(({ top }) => top)) - heads.bottom : null,
-          };
-        });
-        if (air.under < 23.5) tight.push(`${state}, ${place}: ${Math.round(air.under)} under it`);
-        if (width !== 1040 && air.over !== null && air.over < 11.5) tight.push(`${state}, ${place}: ${Math.round(air.over)} over it`);
+          return { height, out };
+        }, place === "only" ? "computer" : one.id);
+        if (stands.out.length > 0) loose.push(`${state}, ${place}: ${stands.out.join(" | ")}`);
+        const isRefused = press === "takeOff" && !isTakenOff;
+        if (!chat && !isRefused && stands.height !== ROW_HEIGHT) loose.push(`${state}, ${place}: ${stands.height} high`);
         if (press === "check") await expect(its.getByTestId("agents-account-checking")).toHaveCount(0);
         if (isTakenOff) await its.getByTestId("agents-account-put-back").click();
       }
     }
-    expect(tight).toEqual([]);
+    expect(loose).toEqual([]);
   });
 }
 
-test("beside the figures' column an ordinary address reads whole, and a row without figures stays low", async ({ page }) => {
+test("an ordinary address reads whole in the smallest window", async ({ page }) => {
   await page.setViewportSize({ width: 1040, height: 720 });
   await openTheTab(page, "ko", [account("computer", "claude@example.com", NO_FIGURES), account("work", "claude-work@example.com", NO_FIGURES), account("team", "sam@team.example")]);
   expect((await clippedText(page)).filter((line) => !line.includes("/fixture/"))).toEqual([]);
-  expect(await heightOf(page, '[data-account="work"]')).toBe(76);
   expect(await page.getByTestId("agents-chat").evaluate((one) => one.scrollWidth - one.clientWidth)).toBe(0);
 });
 
@@ -430,7 +481,7 @@ test("two agents to install stand clear of each other beside the chat", async ({
       return { top: Math.min(...boxes.map(({ top }) => top)), bottom: Math.max(...boxes.map(({ bottom }) => bottom)) };
     };
     return Math.round(ends("agents-plate-codex-acp").top - ends("agents-plate-claude-acp").bottom);
-  })).toBeGreaterThanOrEqual(16);
+  })).toBeGreaterThanOrEqual(12);
 });
 
 for (const [shape, accounts] of [["one without figures", [account("computer", "sam@home.example", NO_FIGURES)]], ["one with figures", [HOME]], ["two", [HOME, account("work", "sam@work.example")]]] as const) {

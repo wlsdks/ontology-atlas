@@ -14,52 +14,60 @@ routes: []
 
   | Group | Panes |
   |---|---|
-  | This computer | General, Map, Work, New worktree and Terminal (the app), Wiki, Notifications, Agents, Privacy · data |
+  | This computer | General, Agents, New task and Terminal (the app), Notifications, Map, Shortcuts, Privacy · data |
   | This folder | Ontology folder |
-  | App | About, Advanced |
+  | App | About |
 
   Each pane head is one short line naming what the pane holds; the group label already says where
   its values live (2026-12-08). Search results carry the scope word. Retired pane ids map forward
-  (`background`, `expand`, `footprint` → `map`; `update` → `about`). Group labels in the left list use secondary ink at weight 510 above a
+  (`background`, `expand`, `footprint` → `map`; `workshop` → `privacy`; `library` → `agents`; `update`, `advanced` → `about`). Group labels in the left list use secondary ink at weight 510 above a
   hairline, so they read apart from the rows they head.
 - Every pane keeps one start line: the head (title and sentence), group labels, card edges and
   any caption outside a card share the card's left edge; row text sits inside the card
   (`tests/e2e/settings/settings-reading.spec.ts`, at 1040 and 1440).
-- **Panes** (`ui/panes/`): General (language, each by its own name, when Atlas opens in the app — ask if several
-  folders exist (default), the last folder, or always ask — view mode, Developer or General, for
-  the open folder (each folder keeps its own, keyed by its absolute path; it is set
-  nowhere else), text size
-  Default / Large / Larger, Left menu — Icons only (default) or Icons and names, which widens the rail from 52 to 64px at once — Motion status); Map, opening on its Map view group
-  (the View menu's own choice, Flat · Hex · Neural, and the Hex relief row only while Hex
-  is the view, and Replay how it was built, which closes the sheet and plays on Flat), then Canvas
-  (background, drag and zoom speed, INDEX default only where the map injects it, and The path you
-  walked On · Off, on by default, kept on this computer as `ontology-atlas:walked-path:v1`);
-  Work (first, **Open Work** with its `g w` key; then a switch for each read it runs: session status, session names, what each agent is doing, file changes, and memory, CPU, GPU and ports);
-  New worktree and Terminal (see below);
-  Agents (Chat text size, one of three steps over the app's own; the key that sends a message, Enter or Command with Enter; Ask before every write, off by default; When an agent writes a wiki page, app only; door rows to Coding tools, Models · API
-  keys with the Keychain key count, Atlas Hand with how it stands, where the build has it, and MCP); Privacy · data (what can leave this computer
-  as aligned columns: when it happens, whether it carries folder content, whether Atlas records
-  it, and every destination host as a chip, with the audit log path once below the list;
-  allowances on this computer (MCP servers and automations per folder), recent folders with the count of folders Atlas may read that no list shows, or that it cannot tell, whose Clear all takes back every permission and deletes every undo store, and stays while either is left; each forget behind a two-press `ArmedChip`);
-  Ontology folder (folder, path, shape, documents, import from another folder with its Undo, which removes only the files it made and
-  keeps one changed since, last the one row that empties the concepts, and what the folder keeps: agent
-  connections (MCP), every automation the Automations screen lists, Git, project sources); About (current app or website version,
-  automatic update check On · Off, and when a version waits with its notice put away the
-  result line names it and carries the install, restart or show-notice action; what's new,
-  keyboard shortcuts, source, licences); Advanced (frame meter On · Off,
-  copy diagnostics, show log folder).
+- **Panes** (`ui/panes/`), in the list's order:
+  - **General**, three groups. *Display*: language, each by its own name; text size, Default / Large / Larger;
+    left menu, Icons only (default) or Icons and names, which widens the rail from 52 to 64px at once; Concept
+    detail, With code or Plain words, for the open folder (each folder keeps its own, keyed by its absolute
+    path; it is set nowhere else). *Opening and closing*, in the app: what opens at launch (ask if several folders exist, the last
+    folder, or always ask) and, on a Mac, closing the window, opening at login and plan use in the menu bar.
+    *Moru*: how he stands on the screen (Face only, Small, Medium, Large), one choice over the two
+    preferences his own menu writes, so Face only keeps the size he had; and Move while resting.
+  - **Agents**: the chat's text size and the key that sends a message; Ask before every write, off by default;
+    how an agent writes a wiki page and which model writes it; what new work starts on; doors to
+    Coding tools, Models · API keys with the Keychain key count, and Atlas Hand where the build has it.
+  - **New task**, **Terminal** and **Notifications**: see below.
+  - **Map**: its view (the View menu's own choice, Flat · Hex · Neural, the Hex relief row only while Hex is
+    the view, and Replay how it was built, which closes the sheet and plays on Flat), then Canvas (drag
+    and zoom speed, INDEX default only where the map injects it, and The path you walked On · Off, on by
+    default, kept on this computer as `ontology-atlas:walked-path:v1`).
+  - **Shortcuts**: the keys that work on the screens this folder shows, from the list the `?` sheet draws
+    (`src/shared/config/keyboard-shortcuts.ts`).
+  - **Privacy · data**: what can leave this computer as aligned columns (when it happens, whether it carries
+    folder content, whether Atlas records it, and every destination host as a chip, with the audit log path once
+    below the list); a switch for each read Work runs (session status, session names, what each agent is
+    doing, file changes, and memory, CPU, GPU and ports); allowances on this computer (MCP servers and
+    automations per folder); recent folders with the count of folders Atlas may read that no list shows, or that
+    it cannot tell, whose Clear all takes back every permission and deletes every undo store, and stays while
+    either is left; each forget behind a two-press `ArmedChip`.
+  - **Ontology folder**: folder, path, shape, documents, import from another folder with its Undo, which removes
+    only the files it made and keeps one changed since, last the one row that empties the concepts, and what
+    the folder keeps: agent connections (MCP), every automation the Automations screen lists, Git, project sources.
+  - **About**: current app or website version, automatic update check On · Off, and when a version waits with its
+    notice put away the result line names it and carries the install, restart or show-notice action; what's
+    new, source, licences; then Troubleshooting (copy diagnostics, show log folder, frame meter On · Off).
 - **Notifications** ends with what reaches you while Atlas is in the background. Under **Finished** stands
   *Only work longer than* (any length; 1, 5, 15 or 30 minutes), gone while Finished is off. Waits and failures
   are told of whatever their length. On a Mac its line says that a length adds Claude Code in terminals, or, while
-  Session status is off in Work, that it cannot ([the notice](../menu-bar.md)). *Moru on the screen*, on a Mac alone, has
-  [Moru come out](../menu-bar.md#moru-on-the-screen) for the moments that are on. Sound and quiet hours are left to
-  the system.
-- **New worktree** holds what the new worktrees of one project start with, chosen at the top and at first the one
+  Session status is off in Privacy · data, that it cannot ([the notice](../menu-bar.md)). *Moru from the menu bar*, on a Mac alone, has
+  [Moru come out](../menu-bar.md#moru-on-the-screen) for the moments that are on. Atlas's notices carry no sound, and
+  quiet hours are left to the system.
+- **New task** holds what the new worktrees of one project start with, chosen at the top and at first the one
   open in Work: starting point (automatic), branch prefix (none) and worktree location (beside the
   repository). A dot in that choice marks a project that holds a kept value. Each value shows the branch or
   folder Start would make of a fixed example, as Rust answers it, also while a prefix is typed. A prefix is
   kept with Return or on leaving the field, and Escape takes it back. **Changed**, its count, the dot in the
-  left list and every reset look at the project shown alone, and the Changed list names it (`New worktree · shop`).
+  left list and every reset look at the project shown alone, and the Changed list names it (`New task · shop`).
   A kept branch or folder that is gone, or a value that cannot be read, stays named under its step. Where the
   file cannot be read, the three controls are off and the pane's head says why; a damaged one waits for
   **Reset all projects**. One a newer Atlas saved waits for an update. The report switch holds for all projects and stands here alone. The pane is not listed
@@ -70,13 +78,13 @@ routes: []
   reaches every open terminal at once, also one that no screen shows, and sends its program nothing but the new number of
   rows and columns. Where a font is not on this computer the row says so and terminals use D2Coding. A value that cannot be
   read counts as its default, alone. A press that could not be saved says so under its row, and the old value stays. The
-  pane's code comes with the terminal's library when it is first opened. It is listed where New worktree is.
+  pane's code comes with the terminal's library when it is first opened. It is listed where New task is.
   **More**, folded each time the pane opens unless a search led into it, holds the line spacing, the cursor's shape and
   blinking, and the scrollback (1,000, 5,000 or 20,000 lines). An open terminal is never cut shorter: fewer lines hold from
   the next one, and the row says so. Where a font's letters fill the row already, *Tight* says that it changes nothing.
   A program that asks for a cursor of its own keeps it.
-- **Search** sits at the head of the left list. Typing replaces the pane with results grouped
-  by pane; ↑ ↓ move, Enter opens, Escape clears the query before it closes the sheet. A setting
+- **Search** sits at the head of the left list. Typing replaces the pane with one list,
+  best match first, each with its pane's name and, where the catalog can name it, the value it holds now; ↑ ↓ move, Enter opens, Escape clears the query before it closes the sheet. A setting
   result opens its pane, scrolls to the row and focuses its control; a door result leaves in one
   press (typing "API", or the Korean word for key, then Enter reaches Agents → Models). Ranking: label start, a word
   start in the label, the label anywhere, keywords, then the pane name; Hangul-aware, catalog
@@ -94,7 +102,7 @@ routes: []
    file under `.ontology-atlas/` through an entity store that calls `ensureSidecarIgnore`. A
    secret goes in Keychain through a `tauri-*` bridge. Never IndexedDB, which holds the folder
    handle only.
-   A value Rust obeys with no page open, such as those of New worktree, stays in Rust's own file: the page
+   A value Rust obeys with no page open, such as those of New task, stays in Rust's own file: the page
    caches the answer and announces it with `notifyPreferenceChange`.
 2. Register the key in `tests/contract/routes/scope-registry.contract.test.ts`.
 3. Render the row with `settingId` (it becomes `data-setting-id`) in its pane under `ui/panes/`,

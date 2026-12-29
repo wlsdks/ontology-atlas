@@ -59,11 +59,7 @@ files: Array<WikiFile>,
 /**
  * Files beside those named.
  */
-moreFiles: Count,
-/**
- * The form of those lines, two numbers for each: the letters before its first one and before its end.
- */
-shapes: Array<number>, };
+moreFiles: Count, };
 
 export type WikiFile = { path: string, lines: Count, };
 

@@ -41,6 +41,12 @@ parts: Count, };
  */
 export type Count = number;
 
+export type DayAgent = { agent: NamedAgent,
+/**
+ * Never zero.
+ */
+commits: Count, };
+
 /**
  * A duration or an age in milliseconds; its field ends in `Ms`.
  */
@@ -51,6 +57,11 @@ export type Millis = number;
  * in `At`.
  */
 export type Moment = string;
+
+/**
+ * An agent program by its product, never a version of its model.
+ */
+export type NamedAgent = "claude" | "codex" | "cursor" | "copilot" | "gemini";
 
 /**
  * What the main branch held at the end of the week, whoever wrote it: the project's counts, and not
@@ -125,6 +136,11 @@ export type WorkDay = { date: string,
  * author's time. A namesake in the same project is counted too.
  */
 commits: Count,
+/**
+ * Whose names those commits carry, in the order of `NamedAgent`. One that names two agents
+ * counts for each, so these may add up to more than `commits`.
+ */
+agents: Array<DayAgent>,
 /**
  * Main sessions that began on it.
  */

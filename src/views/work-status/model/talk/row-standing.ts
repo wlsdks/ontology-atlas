@@ -11,7 +11,8 @@ export type RowStanding =
   | { is: 'waits'; ask: RowAsk | null }
   | { is: 'done'; atMs: number }
   | { is: 'failed'; atMs: number | null }
-  | { is: 'stopped' };
+  /** `atMs`: `null` where nobody saw when. */
+  | { is: 'stopped'; atMs: number | null };
 
 function standing(stands: TalkStanding, endedAt: Moment | null, ask: RowAsk | null): RowStanding | null {
   const atMs = endedAt === null ? null : Date.parse(endedAt);
@@ -21,7 +22,7 @@ function standing(stands: TalkStanding, endedAt: Moment | null, ask: RowAsk | nu
     case 'asks-elsewhere': return { is: 'waits', ask };
     case 'answered': return atMs === null ? null : { is: 'done', atMs };
     case 'failed': return { is: 'failed', atMs };
-    case 'stopped': return { is: 'stopped' };
+    case 'stopped': return { is: 'stopped', atMs };
     case 'no-turn':
     case 'unknown':
     case 'ended': return null;

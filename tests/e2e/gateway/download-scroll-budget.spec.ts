@@ -126,9 +126,9 @@ async function parked(page: Page, viewport: { width: number; height: number }): 
       const target = document.querySelector(`[data-testid="${id}"]`)!;
       return target.getBoundingClientRect().top + host.scrollTop - 80;
     }, testId);
-  // The map, the heaviest scene, plays while the reader stays beside it.
-  const taskTop = await topOf("overview-map");
-  await wheelTo(page, (top) => top >= taskTop);
+  // The places are most of the pictures; the reader stays at them while the rail stands still.
+  const placesTop = await topOf("overview-places");
+  await wheelTo(page, (top) => top >= placesTop);
   // measurement window: part of the leg
   await page.waitForTimeout(4000);
   await wheelTo(page, () => false);

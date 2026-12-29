@@ -192,6 +192,7 @@ export function GlobalSearch({
   /** Asked once the dialog has let go of focus, or its focus return would take the caret from the message box. */
   const askOnCloseRef = useRef<string | null>(null);
   const keyboardInteractionRef = useRef(false);
+  const openedByRef = useRef<"pointer" | "keyboard">("keyboard");
   const contentRef = useRef<HTMLDivElement | null>(null);
   /*
    * Release focus as soon as `open` turns false so the next key reaches the page during the exit
@@ -506,7 +507,8 @@ export function GlobalSearch({
 
   const focusField = () => inputRef.current?.focus({ preventScroll: true });
   const pillKey = focusKey !== null && filterKeys.includes(focusKey) ? focusKey : (filterKeys[0] ?? "domain");
-  const openPill = (key: FilterKeyName) => {
+  const openPill = (key: FilterKeyName, by: "pointer" | "keyboard") => {
+    openedByRef.current = by;
     setFocusKey(key);
     setPick(null);
     setOpenKey((current) => (current === key ? null : key));
@@ -678,11 +680,12 @@ export function GlobalSearch({
     open,
     onEscape: () => {
       keyboardInteractionRef.current = true;
-      // The values close to the pill that opened them; a pill hands the key back to the field.
+      // The values close to the pill whose key opened them; a pill hands the key back to the field.
       if (openKey !== null) {
         const key = openKey;
         setOpenKey(null);
-        pillRefs.current.get(key)?.focus();
+        if (openedByRef.current === "keyboard") pillRefs.current.get(key)?.focus();
+        else focusField();
         return;
       }
       if (document.activeElement instanceof HTMLElement && document.activeElement.dataset.filterPillOpen !== undefined) {
@@ -1040,7 +1043,7 @@ export function GlobalSearch({
                   </button>
                 ) : null}
                 <span data-testid="global-search-shown-of-total" className="tabular-nums text-[color:var(--color-text-secondary)]">
-                  {shownOfTotal(tf("shownOfTotal", { shown: SHOWN_MARK, total: narrowed.conceptCount }), ontologyPage.total)}
+                  {shownOfTotal(tf("shownOfTotal", { shown: SHOWN_MARK, total: ontologySize }), ontologyPage.total)}
                 </span>
               </span>
             </div>
@@ -1096,7 +1099,7 @@ export function GlobalSearch({
             <Command.Group
               heading={filtersActive ? undefined :
                 <span className="px-2 pb-1 pt-2 font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">
-                  {isEmptyQuery ? t('groupConceptRecent') : t('groupConceptMatch')}
+                  {isEmptyQuery ? t('groupConcepts') : t('groupConceptMatch')}
                 </span>
               }
             >
@@ -1238,7 +1241,7 @@ export function GlobalSearch({
                   : projectsFailure !== null
                     ? `${t("matches", { count: totalMatches })}. ${t("projectsFailed")}`
                     : filtersActive && narrowed
-                    ? tf("shownOfTotal", { shown: ontologyPage.total, total: narrowed.conceptCount })
+                    ? tf("shownOfTotal", { shown: ontologyPage.total, total: ontologySize })
                     : listsNames || textResults.length > 0 || screenResults.length > 0
                     ? isEmptyQuery
                       ? t("indexed", { count: totalCorpus })

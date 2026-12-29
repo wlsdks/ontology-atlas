@@ -78,6 +78,16 @@ export const settleTaskEnd = (task: string, end: string, settled: SettledAs) =>
  */
 export const startedWorkChanges = (repositoryPath: string, map: AskedMap | null) => call('started_work_changes', { repositoryPath, map });
 
+/** Which of these concepts, by their slugs, a task can be meant for in the project: those with code there, each with its folder. */
+export const startedWorkPlaces = (repositoryPath: string, map: AskedMap, concepts: readonly string[]) =>
+  call('started_work_places', { repositoryPath, map, concepts: [...concepts] });
+
+/**
+ * Which tasks change one place of the map now, asked before another begins there. Only while `untold` is 0 does an
+ * empty list mean that no task Atlas started is there.
+ */
+export const startedWorkAtPlace = (repositoryPath: string, map: AskedMap, concept: string) => call('started_work_at_place', { repositoryPath, map, concept });
+
 /** What a task changed in one file of the list, line by line. The answer holds the file's own text: keep it in memory alone. */
 export const startedWorkFile = (repositoryPath: string, task: string, path: string) => call('started_work_file', { repositoryPath, task, path });
 

@@ -1,6 +1,7 @@
 {
   "keyProjectDomain": "プロジェクト・ドメイン",
   "keyCapability": "ケイパビリティ · 大きいほどコンポーネントが多い",
+  "keyCapabilityInDomain": "ケイパビリティ",
   "keyElement": "コンポーネント",
   "keyStale": "レビューするもの",
   "keyUnmarked": "うち{count, number}件はここに印なし",

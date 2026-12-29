@@ -1,6 +1,7 @@
 {
   "title": "{count} 对分支有冲突",
-  "lead": "每一对中的两个分支直接合并都会产生冲突。复制说明并粘贴到其中一个会话，这样在任何一方合并之前，它就能考虑到对方的更改。",
+  "lead": "{count, plural, =0 {后合并的一方需要修改。} other {后合并的一方需要修改。到达 {base} 的 # 个分支可以无冲突合并。}}",
+  "leadBase": "{count, plural, =0 {对方的更改已经在 {base} 中，需要在这个分支上修改。} other {对方的更改已经在 {base} 中，需要在这个分支上修改。到达 {base} 的 # 个分支可以无冲突合并。}}",
   "about": "Atlas 用这台电脑上的提交，在临时文件夹里试着合并。它不从远程获取任何内容，也不更改分支、工作树或文件。即使合并没有冲突，构建或测试仍可能失败。",
   "status": {
     "checked": "比较于 {time}",
@@ -8,15 +9,29 @@
     "reading": "正在比较分支",
     "again": "重新比较"
   },
+  "map": {
+    "conflicts": "分支之间的冲突",
+    "branches": "分支",
+    "clash": "{a} 和 {b} 在 {files} 冲突",
+    "clashBase": "在 <name>{file}</name> 与 {base} 冲突",
+    "clashBaseMore": "在 <name>{file}</name> 等 {count} 个文件与 {base} 冲突",
+    "more": "另有 {count} 个",
+    "idle": "7 天内没有提交",
+    "shared": "{count} 个相同文件",
+    "sharedName": "{a} 和 {b}：{count} 个相同文件",
+    "rest": "另外 {count} 个分支",
+    "fewer": "收起"
+  },
+  "shared": {
+    "head": "两个分支都改过的文件",
+    "line": "改的是不同的行，所以还没有冲突。继续修改时，这里最先可能冲突。"
+  },
   "pair": {
     "name": "{a} 和 {b}",
-    "files": "{count} 个文件",
-    "quiet": "7 天内没有提交：{branches}",
-    "quietTitle": "目前没有人在处理的分支"
+    "quiet": "7 天内没有提交：{branches}"
   },
   "holder": {
-    "live": "{tool} 正在这里工作",
-    "none": "这里没有智能体在工作"
+    "live": "{tool} 正在这里工作"
   },
   "side": {
     "base": "已经在这台电脑上次获取的 {base} 中。",
@@ -25,8 +40,7 @@
   },
   "hunk": {
     "line": "第 {line} 行",
-    "before": "双方更改之前",
-    "why": "{branch} 更改的原因"
+    "before": "双方更改之前"
   },
   "file": {
     "deleted": "{branch} 删除了此文件，{other} 修改了它。",
@@ -37,25 +51,25 @@
     "hidden": "双方都改了此文件。从名称看它可能含有机密，所以 Atlas 不显示其内容。"
   },
   "copy": {
+    "note": "复制说明",
     "action": "复制 {branch} 会话用的说明",
     "failed": "无法复制。请展开下面的说明，手动复制文字。",
     "done": "已复制。请粘贴到正在 {branch} 上工作的 {tool} 会话中。",
     "doneNoSession": "已复制。请在 {path} 中启动智能体，再粘贴进去。"
   },
-  "clean": {
-    "title": "另有 {count} 对分支改了相同的文件，但没有冲突"
-  },
   "untried": {
-    "title": "{count} 对分支未比较",
-    "uncommitted": "重叠的更改在 {branch} 上尚未提交。",
-    "limit": "还有 {count} 对分支等待比较。Atlas 每次最多比较 200 对，先比较改了相同文件的分支。点“重新比较”可继续比较其余的。",
-    "failed": "无法读取其中一个工作树文件夹，或 Git 未能完成这次合并。"
+    "count": "{count} 对分支未能比较。",
+    "uncommitted": "有未提交的更改，未能比较",
+    "uncommittedOn": "{branch} 有未提交的更改，未能比较",
+    "waiting": "还在等待比较",
+    "failed": "Git 未能完成这次合并，未能比较",
+    "limit": "还有 {count} 对分支等待比较。Atlas 每次最多比较 200 对，先比较改了相同文件的分支。点“重新比较”可继续比较其余的。"
   },
   "settled": "{a} 和 {b} 不再冲突。",
   "none": {
-    "title": "没有分支冲突",
+    "title": "目前没有冲突的分支",
     "soFar": "目前还没有发现冲突",
-    "body": "{count, plural, =1 {已将 1 个分支与 {base} 比较。只比较已提交的更改。} other {已将 # 个分支互相比较，也与 {base} 比较过。只比较已提交的更改。}}",
+    "body": "{count, plural, =1 {1 个分支能无冲突合并到 {base}。只比较了提交，没有检查构建和测试。} other {# 个分支都能无冲突合并到 {base}。只比较了提交，没有检查构建和测试。}}",
     "bodyPart": "{total} 对中已比较 {compared} 对，其余的和原因列在下面。只比较已提交的更改。"
   },
   "notCompared": {
@@ -63,10 +77,7 @@
     "body": "需要比较的 {total} 对分支一对也没有比较成，因此无法判断是否冲突。原因列在下面。"
   },
   "compared": {
-    "title": "已比较的分支",
-    "clean": "与 {base} 无冲突",
-    "notCompared": "尚未与 {base} 比较",
-    "ahead": "领先 {count} 个提交"
+    "clean": "与 {base} 无冲突"
   },
   "nothing": {
     "title": "没有可比较提交的分支",

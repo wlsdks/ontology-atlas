@@ -18,6 +18,8 @@ export interface SwitcherPlacementInput {
   viewport: { width: number; height: number };
   width: number;
   maxHeight: number;
+  /** The window's title bar, which the scrim never cuts, whatever the chip stands in. */
+  titleBarHeight?: number;
 }
 
 export interface SwitcherPlacement {
@@ -36,10 +38,11 @@ const SWITCHER_VIEWPORT_INSET = 16;
 
 /** The popover drops from the chip's left edge, one gap under the band it stands in. */
 export function placeSwitcher(input: SwitcherPlacementInput): SwitcherPlacement {
-  const { trigger, band, viewport, fromBandEdge = false } = input;
+  const { trigger, band, viewport, fromBandEdge = false, titleBarHeight = 0 } = input;
   const left = Math.round(fromBandEdge ? band.left : trigger.left);
-  const scrimTop = Math.round(Math.max(trigger.bottom, band.bottom));
-  const top = scrimTop + (fromBandEdge ? SWITCHER_BAR_GAP : SWITCHER_GAP);
+  const bandBottom = Math.round(Math.max(trigger.bottom, band.bottom));
+  const scrimTop = Math.max(bandBottom, titleBarHeight);
+  const top = bandBottom + (fromBandEdge ? SWITCHER_BAR_GAP : SWITCHER_GAP);
   const width = Math.max(0, Math.min(input.width, viewport.width - SWITCHER_VIEWPORT_INSET - left));
   const maxHeight = Math.max(0, Math.min(input.maxHeight, viewport.height - SWITCHER_VIEWPORT_INSET - top));
   return { left, top, width, maxHeight, scrimTop };
@@ -52,7 +55,9 @@ export function measureSwitcherPlacement(
   const triggerRect = trigger.getBoundingClientRect();
   const chromeBar = trigger.closest('[data-chrome-group]');
   const bandElement = chromeBar ?? trigger.closest('[data-page-header-bar]');
+  const titleBarHeight = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--app-title-bar-height')) || 0;
   return placeSwitcher({
+    titleBarHeight,
     trigger: triggerRect,
     band: bandElement ? bandElement.getBoundingClientRect() : triggerRect,
     fromBandEdge: chromeBar !== null,

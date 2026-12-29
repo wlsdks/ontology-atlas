@@ -16,6 +16,8 @@ const LINE_CHARACTERS = 400;
 
 export const clipLine = (line: string) => (line.length > LINE_CHARACTERS ? `${line.slice(0, LINE_CHARACTERS)}…` : line);
 
+export const fileName = (path: string) => path.slice(path.lastIndexOf('/') + 1);
+
 export function toolLabel(tool: AgentTool): string {
   return AGENT_TOOL_LABELS[tool === 'claudeCode' ? 'claude-code' : tool];
 }

@@ -36,8 +36,6 @@ async function stillWaits(row: ForYouRow, reads: ForYouSourceReads, rootPath: st
       return chatWaits.read().has(row.key);
     case 'session':
       return reads.sessions.status === 'ready' && reads.sessions.rows.some((candidate) => forYouRowKey(candidate) === key);
-    case 'harness':
-      return reads.harness.status === 'ready' && reads.harness.rows.some((proposal) => proposal.kind === row.proposal.kind);
     case 'autoPull':
       return reads.pulls?.some(({ branch, folders }) => branch === row.need.branch && folders.some((folder) => row.need.folders.includes(folder))) ?? false;
     case 'cutOff':
@@ -77,7 +75,7 @@ export function ForYouPage() {
   const [settledAt, setSettledAt] = useState(0);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [inHand, setInHand] = useState<InHand | null>(null);
-  const { reads, rootPath, harnessActions, turns } = useForYouSources(settledAt, inHand);
+  const { reads, rootPath, turns } = useForYouSources(settledAt, inHand);
   const nowMs = useNow();
 
   const latest = useRef({ reads, rootPath });
@@ -157,7 +155,6 @@ export function ForYouPage() {
       initialKey={initialKey}
       onSelect={onSelect}
       openFolder={<OpenVaultCta testId="for-you-open-vault" />}
-      harnessActions={harnessActions}
     />
   );
 }

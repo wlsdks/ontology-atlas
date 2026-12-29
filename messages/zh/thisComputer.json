@@ -8,11 +8,8 @@
   },
   "bar": {
     "elsewhere": "其他文件夹",
-    "programs": "其他程序",
-    "system": "macOS 等",
     "left": "剩余"
   },
-  "commands": "后台命令",
   "elsewhere": "其他文件夹中的智能体",
   "kind": {
     "test": "测试",
@@ -29,11 +26,13 @@
   "heaviest": "现在占用最多",
   "openSession": "打开会话",
   "morePrograms": "还有 {count} 个",
-  "programCount": "{count} 个",
   "quietFor": "{age} 没有动静",
-  "commandCount": "命令 {count}",
-  "canClear": "可清理 {size} GB",
-  "moreSessions": "还有 {count} 个会话",
+  "sessions": "会话",
+  "quietSessions": "没有动静的会话",
+  "showAll": "展开",
+  "showLess": "收起",
+  "readAgo": "{age} 前读取的数值",
+  "runningFor": "已运行 {age}",
   "ports": {
     "field": "端口号",
     "find": "输入被占用的端口号，看看是谁在用",

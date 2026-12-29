@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { ON_A_MAC } from "../browsers-of-each-system";
 import { waitForAnimationsDone, waitFrames } from "../settle";
 import {
   goToMap,
@@ -12,8 +13,11 @@ import {
   runReviewNow,
 } from "./scheduled-run-fixture";
 
+// This computer stands on the rail on a Mac alone.
+test.use({ userAgent: ON_A_MAC });
+
 /** Every top-level tab from the map, where the walk starts, and back; Automations is the run's own stage. */
-const WALK_TABS = ["library", "architecture", "forYou", "workStatus", "tickets", "changes", "git", "agents", "myConstellation", "map"] as const;
+const WALK_TABS = ["library", "architecture", "forYou", "workStatus", "tickets", "changes", "git", "agents", "thisComputer", "myConstellation", "map"] as const;
 
 interface CardFrame { t: number; path: string; card: number; opacity: number; documents: number; seconds: number }
 

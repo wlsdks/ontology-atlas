@@ -10,7 +10,7 @@ export const WEBSITE_SPECS = [
   "gateway/download-scroll-budget.spec.ts",
   "gateway/download-still.spec.ts",
   "gateway/gateway-layout-crossing.spec.ts",
-  "gateway/overview-scenes.spec.ts",
+  "gateway/overview.spec.ts",
   "gateway/public-surface-health.spec.ts",
   "gateway/site-prerender.spec.ts",
   "gateway/touch-target-contract.spec.ts",

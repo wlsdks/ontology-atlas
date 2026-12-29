@@ -4,12 +4,12 @@ import { useTranslations } from 'use-intl';
 import { useUntoldPhrase, type ToReviewCounts } from '@/features/vault-ontology';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
+import { withSearch, type AppAddress } from '@/shared/lib/navigation/app-address';
 import { buttonVariants } from '@/shared/ui';
-import { controlClass } from '@/shared/ui/control-class';
-import { StateDot } from '@/shared/ui/measure';
 import { Link } from '@/shared/ui/routing/link';
 
-import { PRIMARY, TERTIARY } from '../stage-parts';
+import { useMemoryProposalCount } from '../../model/use-memory-proposal-count';
+import { ACT_LINK, PRIMARY, SECONDARY, TERTIARY } from '../stage-parts';
 
 export interface CalmProps {
   /** Worktree names of the sessions working now; `null` when the list is not read. */
@@ -29,7 +29,7 @@ export function CalmWords({ toReview, notRead, size }: Omit<CalmProps, 'working'
   const line = cn('mt-1.5 break-keep text-body leading-body', TERTIARY);
   return (
     <>
-      <h2 data-testid="for-you-calm" className={cn('break-keep font-[var(--font-weight-strong)]', size === 'page' ? 'text-question' : 'text-title', PRIMARY)}>
+      <h2 data-testid="for-you-calm" className={cn('break-keep font-[var(--font-weight-emphasis)]', size === 'page' ? 'text-question' : 'text-title', PRIMARY)}>
         {left === null ? t('calm') : left.kind === 'due' ? t('toReview.title', { count: left.total }) : t('toReview.untold', { count: left.untold })}
       </h2>
       <p className={line}>{t(left ? 'toReview.body' : 'calmBody')}</p>
@@ -39,19 +39,35 @@ export function CalmWords({ toReview, notRead, size }: Omit<CalmProps, 'working'
   );
 }
 
-/** Nothing waits and nothing is chosen to read: small, in the middle of the sheet, with the way to what is still at work. */
+/** What goes on or waits on another screen, and the way there: two cells of the grid it stands in. */
+function Elsewhere({ testId, to, door, children }: { testId: string; to: AppAddress; door: string; children: ReactNode }) {
+  return (
+    <p data-testid={testId} className="contents">
+      <span className={cn('break-keep', SECONDARY)}>{children}</span>
+      <Link {...to} className={cn(ACT_LINK, 'justify-self-start')}>{door}</Link>
+    </p>
+  );
+}
+
+/** The one line that leads to the memory proposals, which wait in Harness and never here. */
+export function MemoryProposalsLine() {
+  const t = useTranslations('forYou');
+  const count = useMemoryProposalCount();
+  if (count === 0) return null;
+  return <Elsewhere testId="for-you-calm-improve" to={withSearch(DESTINATION_ADDRESS.architecture, { view: 'improve' })} door={t('action.improve')}>{t('calmImprove', { count })}</Elsewhere>;
+}
+
+/** Nothing waits and nothing is chosen to read: small, in the middle of the page, with the ways to what goes on elsewhere. */
 export function CalmStage({ working, ...words }: CalmProps) {
   const t = useTranslations('forYou');
   return (
-    <div data-testid="for-you-calm-page" className="flex h-full flex-col items-center px-8 text-center before:flex-[2_0_0] before:content-[''] after:flex-[3_0_0] after:content-['']">
-      <div className="max-w-md">
+    <div data-testid="for-you-calm-page" className="flex h-full flex-col items-center px-8 text-center before:flex-[3_0_0] before:content-[''] after:flex-[4_0_0] after:content-['']">
+      <div className="max-w-lg">
         <CalmWords size="page" {...words} />
-        {working?.length ? (
-          <p data-testid="for-you-calm-working" className="mt-5 flex items-center justify-center gap-4 text-body leading-body">
-            <StateDot tone="live" className={TERTIARY}>{t('calmWorking', { running: working.length })}</StateDot>
-            <Link {...DESTINATION_ADDRESS.workStatus} className={controlClass({ shape: 'link', size: 'md', tone: 'secondary', hoverInk: 'strong' })}>{t('seeWork')}</Link>
-          </p>
-        ) : null}
+        <div className="mt-6.5 grid grid-cols-[auto_auto] items-baseline justify-center gap-x-5 gap-y-1.5 text-left text-body leading-body empty:hidden">
+          {working?.length ? <Elsewhere testId="for-you-calm-working" to={DESTINATION_ADDRESS.workStatus} door={t('seeWork')}>{t('calmWorking', { running: working.length })}</Elsewhere> : null}
+          <MemoryProposalsLine />
+        </div>
       </div>
     </div>
   );

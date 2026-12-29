@@ -1,150 +1,127 @@
+import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
-import type { AgentElsewhere, LoadGroup, LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 
 import type { MonitorSession } from '../../model/monitor-view';
+import { sessionColour } from '../bar/session-colour';
 import { SessionTile } from '../SessionTile';
-import { elsewhereRowsOf, outsideRowsOf, programKindsOf, sessionProgramsOf, type Held, type SessionPrograms } from './program-rows';
-import { gigabytes } from './units';
+import { NOTHING, readsOneOrMore, shareOf, sumOf, type Facts, type SessionFacts, type Uses } from './computer-use';
 import { useProgramName } from './use-program-name';
 
 /** Programs named outside sessions, and agents named in other folders. */
 const NAMED_AT_MOST = 5;
-const NAME_CLASS = 'w-44 flex-none';
-const ROW_CLASS = 'flex h-7 items-center';
-const RULE_CLASS = 'my-1.5 border-0 border-t border-[color:var(--color-divider)]';
-const FIGURE_CLASS = 'flex-none w-14 text-right tabular-nums';
+/** Under this a session holds next to nothing; two or more of them are one row of tiles. */
+const SMALL = 0.1;
 
-function Figure({ value, unit, isFirstRead = false, className }: { value: number | null; unit: string; isFirstRead?: boolean; className?: string }) {
-  const t = useTranslations('workStatus');
-  if (value === null) return <span className={cn(FIGURE_CLASS, 'text-label leading-body text-[color:var(--color-text-tertiary)]', className)}>{t(isFirstRead ? 'computer.verdict.first' : 'computer.verdict.unread')}</span>;
+const COLUMNS = 'grid grid-cols-[minmax(0,1fr)_9.75rem_9.75rem] items-center gap-x-3';
+const UNHELD = 'var(--work-unheld-body)';
+
+const isSmall = ({ uses }: SessionFacts) => uses !== null && uses.cores !== null && uses.cores < SMALL && uses.gb < SMALL;
+
+/** Nothing stands for what was not read, and no bar for what reads 0.0. */
+function Amount({ value, share, unit, longest, ink }: { value: number | null; share: number | null; unit: string; longest: number; ink: string }) {
   return (
-    <span className={cn(FIGURE_CLASS, value < 0.05 ? 'text-[color:var(--color-text-tertiary)]' : 'text-[color:var(--color-text-primary)]', value >= 1 && 'font-[var(--font-weight-emphasis)]', className)}>
-      {value.toFixed(1)}
-      <span className="sr-only"> {unit}</span>
+    <span className="flex min-w-0 items-center gap-3">
+      {value === null ? null : (
+        <span className={cn('w-10 flex-none text-right tabular-nums', readsOneOrMore(value) ? 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-tertiary)]')}>
+          {value.toFixed(1)}<span className="sr-only"> {unit}</span>
+        </span>
+      )}
+      {value === null || share === null || value < NOTHING ? null : (
+        <span aria-hidden className="flex min-w-0 flex-1"><i className="block h-3 min-w-0.5 rounded-micro" style={{ width: `${Math.min(1, share / longest) * 100}%`, background: ink }} /></span>
+      )}
     </span>
   );
 }
 
-function Figures({ held, areCoresPending }: { held: { cores: number | null; gb: number | null }; areCoresPending: boolean }) {
+function Amounts({ uses, longest, ink = UNHELD }: { uses: Uses; longest: number; ink?: string }) {
   const t = useTranslations('workStatus.resources');
   return (
     <>
-      <Figure value={held.cores} unit={t('cores')} isFirstRead={areCoresPending} />
-      <Figure value={held.gb} unit={t('gb')} className="ml-2" />
+      <Amount value={uses.cores} share={uses.coresShare} unit={t('cores')} longest={longest} ink={ink} />
+      <Amount value={uses.gb} share={uses.gbShare} unit={t('gb')} longest={longest} ink={ink} />
     </>
   );
 }
 
-/** The largest kind of program an agent runs, by name. */
-function useKindWords() {
-  const t = useTranslations('workStatus');
-  return (groups: readonly LoadGroup[], agentTool: MonitorSession['agent']['tool']) => {
-    const [largest] = programKindsOf(groups, 1);
-    if (!largest) return '';
-    const what = largest.tool === 'agent' ? t(`tool.${agentTool}`) : t(`load.tool.${largest.tool}`);
-    return largest.count > 1 ? `${what} ${t('resources.count', { count: largest.count })}` : what;
-  };
-}
-
-const Kinds = ({ words }: { words: string }) => <span className="ml-4 min-w-0 flex-1 truncate text-label leading-label text-[color:var(--color-text-tertiary)]" title={words}>{words}</span>;
-
-function SessionRow({ row: { session, load }, areCoresPending, selected, onSelect }: { row: SessionPrograms; areCoresPending: boolean; selected: boolean; onSelect: () => void }) {
-  const kind = useKindWords()(load?.groups ?? [], session.agent.tool);
+function PlainRow({ name, kind, uses, longest, testId = 'monitor-programs-plain' }: { name: string; /** Beside the name, small. */ kind?: string; uses: Uses; longest: number; testId?: string }) {
   return (
-    <li>
-      <button type="button" data-testid="monitor-programs-row" data-session={session.key} data-marked={selected || undefined} aria-pressed={selected} onClick={onSelect}
-        className={cn('-mx-2 flex h-8 w-[calc(100%+16px)] items-center rounded-card px-2 text-left outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]', selected ? 'bg-[color:var(--color-overlay-3)]' : 'hover:bg-[color:var(--color-overlay-2)]')}>
-        <span className={cn(NAME_CLASS, 'flex items-center gap-2 pr-1.5')}>
-          <SessionTile number={session.number} hue={session.hue} />
-          <span className="min-w-0 truncate text-[color:var(--color-text-primary)]" title={session.name}>{session.name}</span>
-        </span>
-        <Figures held={load ? { cores: load.cpuCores, gb: gigabytes(load.memoryBytes) } : { cores: null, gb: null }} areCoresPending={areCoresPending} />
-        <Kinds words={kind} />
-      </button>
+    <li data-testid={testId} className={cn(COLUMNS, 'h-7.5 text-[color:var(--color-text-secondary)]')}>
+      <span className="flex min-w-0 items-baseline gap-2">
+        <span className="truncate" title={name}>{name}</span>
+        {kind ? <span className="flex-none text-label leading-label text-[color:var(--color-text-tertiary)]">{kind}</span> : null}
+      </span>
+      <Amounts uses={uses} longest={longest} />
     </li>
   );
 }
 
-/** An agent in another folder: its folder, what it holds and what it runs. No press: its session is not on this page. */
-function ElsewhereRow({ agent: { tool, folder, load }, areCoresPending }: { agent: AgentElsewhere; areCoresPending: boolean }) {
-  const t = useTranslations('workStatus');
-  const kind = useKindWords()(load.groups.filter(group => group.tool !== 'agent'), tool);
-  const name = folder.length > 0 ? folder.join('/') : t('resources.unnamedFolder');
-  return (
-    <li data-testid="monitor-programs-elsewhere" className={ROW_CLASS}>
-      <Name words={name} ink="text-[color:var(--color-text-primary)]" />
-      <Figures held={{ cores: load.cpuCores, gb: gigabytes(load.memoryBytes) }} areCoresPending={areCoresPending} />
-      <Kinds words={[t(`tool.${tool}`), kind].filter(Boolean).join(', ')} />
-    </li>
-  );
-}
+const Group = ({ name, children }: { name: string; children: ReactNode }) => <ul aria-label={name} className="mt-2">{children}</ul>;
 
-const Name = ({ words, ink = 'text-[color:var(--color-text-secondary)]' }: { words: string; ink?: string }) => <span className={cn(NAME_CLASS, 'truncate pr-1.5', ink)} title={words}>{words}</span>;
-
-function PlainRow({ name, held, areCoresPending }: { name: string; held: Held; areCoresPending: boolean }) {
-  return <li className={ROW_CLASS}><Name words={name} /><Figures held={held} areCoresPending={areCoresPending} /></li>;
-}
-
-const GROUP_CLASS = 'flex h-7 items-center text-label leading-label text-[color:var(--color-text-tertiary)]';
-
-/** Who holds what: a row a session, then the largest programs outside sessions and what is left of the computer, the larger of the two first. */
-export function ProgramList({ sample, sessions, selected, areCoresPending, namesGone, dim, onSelect }: {
-  sample: LoadRead;
-  sessions: readonly MonitorSession[];
-  selected: MonitorSession | null;
-  /** No sample has cores yet: they are a difference between two readings. */
-  areCoresPending: boolean;
-  /** The page was hidden too long to keep a program's name. */
-  namesGone: boolean;
-  dim: boolean;
-  onSelect: (key: string) => void;
-}) {
+/** Who holds the cores and the memory: sessions, agents of other folders, the programs that hold most, and what is left with macOS. Together they are what the bars above say. */
+export function ProgramList({ facts, selected, onSelect }: { facts: Facts; selected: MonitorSession | null; onSelect: (key: string) => void }) {
   const t = useTranslations('workStatus');
   const nameOf = useProgramName();
-  const { rows, small } = sessionProgramsOf(sample, sessions);
-  const elsewhere = elsewhereRowsOf(sample, NAMED_AT_MOST);
-  const outside = outsideRowsOf(sample, sessions, NAMED_AT_MOST);
-  const system = outside.system && !namesGone ? <PlainRow name={t('resources.system')} held={outside.system} areCoresPending={areCoresPending} /> : null;
+  const { sessions, agents, programs, rest, system, isWhole } = facts;
+  const tiny = sessions.filter(isSmall);
+  const small = tiny.length > 1 ? tiny : [];
+  const byShare = (programs ?? []).toSorted((a, b) => shareOf(b.uses) - shareOf(a.uses));
+  const named = byShare.slice(0, NAMED_AT_MOST);
+  const others = byShare.slice(NAMED_AT_MOST);
+  const othersCount = others.length + (rest?.programs ?? 0);
+  const together = (rows: readonly { uses: Uses | null }[]) => sumOf(rows.map(({ uses }) => uses), facts);
+  const othersUse = together(rest ? [...others, rest] : others);
+  const agentsMore = agents.slice(NAMED_AT_MOST);
+  const drawn = [...sessions, ...agents, ...named].map(({ uses }) => uses).concat(othersUse, together(agentsMore), together(small), system);
+  const longest = Math.max(Number.EPSILON, ...drawn.map((uses) => (uses ? shareOf(uses) : 0)));
   return (
-    <section data-testid="monitor-programs" aria-label={t('resources.programs')} className={cn('min-w-0 text-body leading-body', dim && 'opacity-55')}>
-      <div className="mb-1 flex h-7 items-center">
-        <h3 className={cn(NAME_CLASS, 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]')}>{t('resources.programs')}</h3>
-        <span className={cn(FIGURE_CLASS, 'text-label leading-label text-[color:var(--color-text-tertiary)]')}>{t('resources.cores')}</span>
-        <span className={cn(FIGURE_CLASS, 'ml-2 text-label leading-label text-[color:var(--color-text-tertiary)]')}>{t('resources.gb')}</span>
+    <section data-testid="monitor-programs" aria-label={t('resources.who')} className="text-body leading-body">
+      <div className={cn(COLUMNS, 'h-7.5 whitespace-nowrap text-[color:var(--color-text-tertiary)]')}>
+        <span>{t('resources.usedBy')}</span>
+        <span className="pl-13">{t(isWhole ? 'resources.cpuCores' : 'resources.measuringCpu')}</span>
+        <span className="pl-13">{t('resources.memoryGb')}</span>
       </div>
-      <ul>
-        {rows.map(row => <SessionRow key={row.session.key} row={row} areCoresPending={areCoresPending} selected={row.session.key === selected?.key} onSelect={() => onSelect(row.session.key)} />)}
-        {small.length > 0 ? (
-          <li data-testid="monitor-programs-small" className="flex min-h-8 items-center">
-            <span className={cn(NAME_CLASS, 'flex flex-wrap gap-1')}>{small.map(({ key, number, hue }) => <SessionTile key={key} number={number} hue={hue} />)}</span>
-            <span className="w-30 flex-none text-right tabular-nums text-[color:var(--color-text-tertiary)]">{t('resources.under', { value: '0.1' })}</span>
-            <Kinds words={small.map(({ name }) => name).join(', ')} />
-          </li>
-        ) : null}
-      </ul>
-      {sessions.length > 0 ? <hr className={RULE_CLASS} /> : null}
-      {elsewhere.named.length > 0 && !namesGone ? (
-        <>
-          <h4 className={GROUP_CLASS}>{t('resources.elsewhere')}</h4>
-          <ul aria-label={t('resources.elsewhere')}>
-            {elsewhere.named.map((agent, index) => <ElsewhereRow key={index} agent={agent} areCoresPending={areCoresPending} />)}
-            {elsewhere.more ? <PlainRow name={t('resources.rest', { count: elsewhere.more.count })} held={elsewhere.more} areCoresPending={areCoresPending} /> : null}
-          </ul>
-          <hr className={RULE_CLASS} />
-        </>
-      ) : null}
-      <h4 className={GROUP_CLASS}>
-        {t('resources.outsidePrograms')}
-        {outside.named === null || namesGone ? <span className="ml-2">{t(namesGone ? 'computer.verdict.first' : 'computer.verdict.unread')}</span> : null}
-      </h4>
-      <ul>
-        {outside.isSystemLargest ? system : null}
-        {namesGone ? null : outside.named?.map((program) => <PlainRow key={`${program.app}:${program.name}`} name={nameOf(program)} held={program} areCoresPending={areCoresPending} />)}
-        {outside.more && !namesGone ? <PlainRow name={t('resources.rest', { count: outside.more.count })} held={outside.more} areCoresPending={areCoresPending} /> : null}
-        {outside.isSystemLargest ? null : system}
-      </ul>
+      {sessions.length === 0 ? null : (
+        <ul>
+          {sessions.filter((each) => !small.includes(each)).map(({ session, uses }) => {
+            const isSelected = session.key === selected?.key;
+            return (
+              <li key={session.key}>
+                <button type="button" data-testid="monitor-programs-row" data-session={session.key} data-marked={isSelected || undefined} aria-pressed={isSelected} onClick={() => onSelect(session.key)}
+                  className={cn(COLUMNS, '-mx-2 h-7.5 w-[calc(100%+16px)] rounded-card px-2 text-left outline-hidden transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]', isSelected ? 'bg-[color:var(--color-overlay-3)]' : 'hover:bg-[color:var(--color-overlay-2)]')}>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <SessionTile number={session.number} hue={session.hue} />
+                    <span className="min-w-0 truncate font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]" title={session.name}>{session.name}</span>
+                  </span>
+                  {uses === null ? <span className="pl-13 text-[color:var(--color-text-tertiary)]">{t('computer.verdict.unread')}</span> : <Amounts uses={uses} longest={longest} ink={sessionColour(session.hue)} />}
+                </button>
+              </li>
+            );
+          })}
+          {small.length === 0 ? null : (
+            <li data-testid="monitor-programs-small" className={cn(COLUMNS, 'min-h-7.5')}>
+              <span className="flex flex-wrap gap-1 py-1">{small.map(({ session: { key, number, hue, name } }) => <span key={key} title={name} className="flex"><SessionTile number={number} hue={hue} /><span className="sr-only">{name}</span></span>)}</span>
+              <Amounts uses={together(small)} longest={longest} />
+            </li>
+          )}
+        </ul>
+      )}
+      {agents.length === 0 ? null : (
+        <Group name={t('resources.elsewhere')}>
+          {agents.slice(0, NAMED_AT_MOST).map(({ key, agent, uses }) => <PlainRow key={key} testId="monitor-programs-elsewhere" name={agent.folder.join('/') || t('resources.unnamedFolder')} kind={t(`tool.${agent.tool}`)} uses={uses} longest={longest} />)}
+          {agentsMore.length === 0 ? null : <PlainRow name={t('resources.rest', { count: agentsMore.length })} uses={together(agentsMore)} longest={longest} />}
+        </Group>
+      )}
+      {programs === null ? null : (
+        <Group name={t('resources.programs')}>
+          {named.map(({ key, program, uses }) => <PlainRow key={key} name={nameOf(program)} uses={uses} longest={longest} />)}
+          {othersCount === 0 ? null : <PlainRow name={t('resources.otherPrograms', { count: othersCount })} uses={othersUse} longest={longest} />}
+        </Group>
+      )}
+      <Group name={t('resources.system')}>
+        <PlainRow testId="monitor-programs-system" name={t(programs === null ? 'resources.system' : 'resources.macos')} uses={system} longest={longest} />
+      </Group>
     </section>
   );
 }

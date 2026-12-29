@@ -59,12 +59,10 @@
   "changedNotKnown": "Git 无法说明改动了什么",
   "scope": "范围",
   "widenedAt": "{time} 扩大的范围",
-  "outside": "范围外",
   "outsideWhy": "智能体没有写明原因",
   "topFolder": "顶层文件夹",
-  "lines": "+{added} −{removed}",
   "linesNotCounted": "不统计行数的文件",
-  "notCommitted": "{count} 个未提交",
+  "notCommitted": "{count} 个文件未提交",
   "mustNotPlaces": "不要动的地方",
   "mustNotWords": "不要改的事",
   "noneChanged": "没有改动的文件",
@@ -256,12 +254,16 @@
     "typecheck": "正在检查类型",
     "lint": "正在运行 lint",
     "install": "正在安装",
-    "still": "上次动作在 {time} 前"
+    "still": "已 {time} 没有动作",
+    "browserTest": "正在运行浏览器测试",
+    "rustTest": "正在运行 Rust 测试",
+    "rustBuild": "正在构建 Rust",
+    "preview": "界面预览开启中"
   },
   "tabs": {
     "label": "工单内容",
     "plan": "计划与结果",
-    "left": "遗留事项",
+    "activity": "活动",
     "history": "记录"
   },
   "history": {
@@ -280,7 +282,6 @@
   },
   "placesChanged": "改动的位置",
   "files": "{count} 个文件",
-  "fileCount": "{count} 个",
   "metOf": "{of} 个中已确认 {met} 个",
   "noConditions": "没有设定条件",
   "unchanged": "{places} 没有改动的文件",
@@ -295,5 +296,57 @@
     "merged": "已合并",
     "gone": "分支不存在",
     "not-known": "状态未知"
+  },
+  "started": "已开始 {time}",
+  "notInPlan": "计划之外",
+  "checks": {
+    "title": "上次修改后的检查",
+    "basis": "以 {time} 前修改的 <file></file> 为准",
+    "running": "运行中",
+    "passed": "{time} 前通过",
+    "failed": "{time} 前失败",
+    "outdated": "需要重新检查",
+    "outdatedWhy": "{time} 前运行之后代码有改动",
+    "notKnown": "已结束，结果未知",
+    "none": "上次修改后没有运行检查",
+    "noneLately": "最近 15 分钟没有运行检查",
+    "kind": {
+      "test": "测试",
+      "browserTest": "浏览器测试",
+      "rustTest": "Rust 测试",
+      "typecheck": "类型检查",
+      "lint": "代码检查"
+    }
+  },
+  "activity": {
+    "lately": "最近 15 分钟",
+    "now": "现在",
+    "steps": "最近 15 分钟做的事",
+    "strip": "按时间看最近 15 分钟",
+    "lane": {
+      "read": "读取",
+      "edit": "修改",
+      "check": "检查",
+      "command": "命令"
+    },
+    "outcome": {
+      "passed": "通过",
+      "failed": "失败",
+      "running": "运行中",
+      "notKnown": "结果未知"
+    },
+    "says": {
+      "nothing": "最近 15 分钟没有活动",
+      "failsAgain": "同一命令连续失败 {count} 次",
+      "still": "已有 {minutes} 分钟没有新动作",
+      "firstTestRuns": "正在运行测试",
+      "testPassed": "{before, plural, =0 {上次测试通过了} other {测试失败 # 次后通过了}}",
+      "testPassedRunsAgain": "{before, plural, =0 {上次测试通过了，现在正在重新运行} other {测试失败 # 次后通过了，现在正在重新运行}}",
+      "testFailed": "上次测试失败了",
+      "testFailedRunsAgain": "上次测试失败了，现在正在重新运行",
+      "testNotKnown": "上次测试已结束，但结果未知",
+      "testNotKnownRunsAgain": "上次测试的结果未知，现在正在重新运行",
+      "edited": "{files, plural, =0 {{minutes} 分钟内没有文件变化} other {{minutes} 分钟内有 # 个文件变化}}"
+    }
   }
 }

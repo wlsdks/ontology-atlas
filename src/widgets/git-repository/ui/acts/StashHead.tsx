@@ -120,8 +120,8 @@ export function StashHead({ stash, files, onBranch, acts, onSeeChanges }: {
               onCancel();
             }}
           >
-            <Button ref={cancel} size="sm" variant="ghost" onClick={onCancel}>{t("cancel")}</Button>
             <Button size="sm" variant="outline" data-testid="git-drop-yes" busy={acts.running === "drop"} onClick={() => { setAsking(false); void acts.drop(stash, files); }}>{t("dropYes")}</Button>
+            <Button ref={cancel} size="sm" variant="ghost" onClick={onCancel}>{t("cancel")}</Button>
           </span>
         }
       />

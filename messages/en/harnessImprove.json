@@ -53,13 +53,12 @@
   },
   "proposal": {
     "more": "{count, plural, one {Keep or skip one of these and the # lower-ranked proposal shows next.} other {Keep or skip one of these and the # lower-ranked proposals show next, one at a time.}}",
-    "scopePersonal": "Applies only to you. It is Claude Code memory on this Mac and is not committed."
+    "scopePersonal": "Written only to your Claude Code memory and never committed."
   },
   "kinds": {
     "longSession": {
       "title": "New task, new session",
-      "problem": "{count} of {total, plural, one {# session} other {# sessions}} grew past 150K tokens of context or 15 messages from you; the largest grew to {context} tokens of context over {messages, plural, one {# message} other {# messages}}. Every answer re-reads the whole context, so each new task in a long session costs more.",
-      "limit": "A note can only make the agent suggest a new session; starting one is up to you."
+      "problem": "{count} of {total, plural, one {# session} other {# sessions}} grew past 150K tokens of context or 15 messages from you; the largest grew to {context} tokens of context over {messages, plural, one {# message} other {# messages}}. Every answer re-reads the whole context, so each new task in a long session costs more."
     },
     "bigOutput": {
       "title": "Read only the part you need",
@@ -130,7 +129,8 @@
     "neverHint": "Not proposed again for {target}",
     "undo": "Undo",
     "checkNow": "Check now",
-    "copy": "Copy"
+    "copy": "Copy",
+    "keeping": "Keeping"
   },
   "kept": {
     "undone": "Put {file} back as it was.",
@@ -142,7 +142,8 @@
     "date": "Kept {date}",
     "after": "After {value}",
     "range": "Usual range",
-    "sessionsAfter": "{count, plural, one {# session} other {# sessions}} after"
+    "sessionsAfter": "{count, plural, one {# session} other {# sessions}} after",
+    "measure": "After Keep, Atlas compares ‘{figure}’ over 15 sessions with your sessions before it, leaving out the week this showed up in."
   },
   "noticed": {
     "title": "Noticed, nothing to keep",
@@ -342,16 +343,51 @@
     "off": "Off"
   },
   "detail": {
-    "kicker": "Proposal {rank} · {share} of {unit}",
     "where": "Where it happened · {count, plural, one {# session} other {# sessions}}",
     "whereSome": "Where it happened · {count} of {total} sessions",
-    "reads": "What your agent reads every session after Keep",
-    "newNote": "new note, {lines, plural, one {# line} other {# lines}}",
-    "indexLine": "1 line at the end of the index",
-    "perSession": "At every session start",
-    "bytes": "+{bytes} · {from} → {to}",
+    "reads": "After Keep, your agent reads this every session",
     "raw": "Show the files as written",
-    "measure": "After Keep, Atlas compares ‘{figure}’ over 15 sessions with your sessions before it, leaving out the week this showed up in."
+    "see": "See where it happened",
+    "files": "New file, one line in the index",
+    "lead": {
+      "wideSubagent": "One subagent made <b>{figure}</b> tool calls. Over {limit}, Atlas counts the task as too wide.",
+      "longSession": "One session's context grew to <b>{figure}</b> tokens. Over {limit}, Atlas counts it as long.",
+      "bigOutput": "One {tool} result was <b>{figure}</b> characters. Over {limit}, Atlas counts it as large.",
+      "longCall": "One command held a session for <b>{figure}</b>. Over {limit}, Atlas counts it as long.",
+      "waitTurns": "One session spent <b>{figure}</b> turns only waiting or checking."
+    },
+    "week": {
+      "wideSubagent": "In the last 7 days {count, plural, one {# subagent} other {# subagents}} went over {limit} and used {share} of the context.",
+      "longSession": "In the last 7 days {count} of {total, plural, one {# session} other {# sessions}} went over the bar and used {share} of the context.",
+      "bigOutput": "In the last 7 days {count, plural, one {# result} other {# results}} went over {limit} characters and used {share} of the context.",
+      "longCall": "In the last 7 days {count, plural, one {# call} other {# calls}} went over {limit}; the time past it was {share} of turn time.",
+      "waitTurns": "In the last 7 days {sessions, plural, one {# session} other {# sessions}} spent {turns, plural, one {# turn} other {# turns}} that way, using {share} of the context.",
+      "repeatCommand": "That was {share} of turn time in the last 7 days.",
+      "overlap": "The overlap was {share} of turn time in the last 7 days."
+    },
+    "excess": {
+      "upTo": {
+        "wideSubagent": "Up to {limit}",
+        "longSession": "Up to {limit}",
+        "bigOutput": "Up to {limit}",
+        "longCall": "Up to {limit}",
+        "waitTurns": "Up to {limit}"
+      },
+      "over": {
+        "wideSubagent": "Over",
+        "longSession": "Over",
+        "bigOutput": "Over",
+        "longCall": "Over",
+        "waitTurns": "Over"
+      },
+      "dot": {
+        "wideSubagent": "One dot is {amount, plural, =1 {one call} other {# calls}}",
+        "longSession": "One dot is {amount, number} tokens",
+        "bigOutput": "One dot is {amount, number} characters",
+        "longCall": "One dot is {amount, number} seconds",
+        "waitTurns": "One dot is {amount, plural, =1 {one turn} other {# turns}}"
+      }
+    }
   },
   "last": {
     "kicker": "Last check",
@@ -362,42 +398,6 @@
     "startValue": "Memory and instructions, {bytes}",
     "next": "Next check",
     "nextValue": "In about {hours} h, when your Mac is idle"
-  },
-  "facts": {
-    "wideSubagent": {
-      "count": "subagents past 80 tool calls",
-      "calls": "tool calls by the busiest",
-      "contextTokens": "its context tokens"
-    },
-    "longCall": {
-      "count": "calls that held a session past 3 minutes",
-      "minutes": "time in all",
-      "longestMinutes": "the longest call"
-    },
-    "overlap": {
-      "sessions": "sessions that overlapped",
-      "minutes": "time overlapped",
-      "peak": "commands at once at the peak"
-    },
-    "longSession": {
-      "count": "sessions past the bar",
-      "messages": "your messages in the largest",
-      "contextTokens": "context tokens in the largest"
-    },
-    "bigOutput": {
-      "count": "results read past 15,000 characters",
-      "sessions": "sessions they came in",
-      "sizeChars": "characters in the largest"
-    },
-    "waitTurns": {
-      "turns": "turns spent only waiting or checking",
-      "sessions": "sessions with 10 or more",
-      "largest": "turns in the busiest session"
-    },
-    "repeatCommand": {
-      "sessions": "sessions that ran one command three times or more",
-      "minutes": "time in the runs after the second"
-    }
   },
   "sub": {
     "wideSubagent": {

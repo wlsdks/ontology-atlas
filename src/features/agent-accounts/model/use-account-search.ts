@@ -8,8 +8,6 @@ import { askInTurn } from './ask-in-turn';
 export interface FoundAccount extends FoundFolder {
   /** Null where the tool names none. */
   address: string | null;
-  /** A folder with a name `~/.claude…` is the person's own; any other belongs to an app that may change or delete it. */
-  isAnotherApps: boolean;
 }
 
 export interface AccountSearch {
@@ -39,8 +37,6 @@ function nextAccountFolder(folders: readonly (string | null)[]): string {
   for (let next = 2; taken.has(name); next += 1) name = `.claude-work-${next}`;
   return name;
 }
-
-const isAnotherApps = (folder: string) => !(folder.split('/').findLast(Boolean) ?? '').startsWith('.claude');
 
 /**
  * The accounts that are signed in on this computer and not on the list, looked for while `open`: each folder starts
@@ -93,11 +89,11 @@ export function useAccountSearch({ open, listed, onAdded }: { open: boolean; /**
           if (answer === 'late') return;
           setAsked((last) => ({ left: (last?.left ?? 1) - 1 }));
           if (answer === 'failed' || answer.is !== 'program' || answer.signIn.is !== 'signedIn') return;
-          const { folder } = folders.get(id)!;
-          setInUse((last) => [...last, folder]);
+          const one = folders.get(id)!;
+          setInUse((last) => [...last, one.folder]);
           if (answer.sameAs !== null) return;
           const { address } = answer.signIn;
-          setFound((last) => last.some((one) => one.id === id) ? last : [...last, { id, folder, address, isAnotherApps: isAnotherApps(folder) }]);
+          setFound((last) => last.some((shown) => shown.id === id) ? last : [...last, { ...one, address }]);
         },
       );
     };

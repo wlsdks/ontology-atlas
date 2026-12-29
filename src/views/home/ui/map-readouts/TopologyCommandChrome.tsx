@@ -1,6 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
 import type { MapFeatureAction } from "@/shared/lib/features/map-seat";
-import { josa } from '@/shared/lib/locale-text/ko-josa';
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
 import { docsVaultAddress } from "@/entities/docs-vault";
 import { buildTopologyReturnMarker } from "@/entities/knowledge-graph";
@@ -8,7 +7,7 @@ import { AgentActivityChip } from "@/features/agent-activity";
 import { useProjectsDoorAddress } from "@/features/project-data-source";
 import { buildConstellationAgentPrompt, useSavedConstellations } from "@/features/saved-constellations";
 import { SwitcherHeaderFactContext } from "@/features/vault-switch";
-import { isFixConversation, seatConversation } from "@/features/workarounds-fix";
+import { seatConversation } from "@/features/workarounds-fix";
 import { SilentSuspense } from "@/shared/ui/fallbacks/silent-suspense";
 import { writeMapView } from "@/shared/lib/preferences/map-view-preferences";
 import { armMapLayoutMorph } from "@/shared/lib/map-canvas/map-layout-morph-store";
@@ -18,7 +17,6 @@ import { cn } from "@/shared/lib/cn";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import type { useToast } from "@/shared/ui";
 import { CHROME_GROUP_ON_BAR, ChromeGroup, ChromeSegment } from "@/shared/ui/controls/chrome-group";
-import { useWorkingConversation } from "@/widgets/agent-talk-panel";
 import { SavedConstellationsControl } from "@/widgets/saved-constellations";
 import { SearchHint } from "@/widgets/search-hint";
 import { ChevronDown, MessageCircle } from "lucide-react";
@@ -26,6 +24,7 @@ import { lazy, useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { canCopyTopologyPathPacket } from "../../lib/map-canvas/topology-path-chip-state";
 import type { useMoruOfMap } from "../../model/moru/use-moru-of-map";
+import type { AgentChangesWiring } from "../../model/agent/use-agent-changes";
 import type { useTopologyAgentActivity } from "../../model/agent/use-topology-agent-activity";
 import type { useTopologyAgentOrchestration } from "../../model/agent/use-topology-agent-orchestration";
 import type { useTopologyAuthoring } from "../../model/authoring/use-topology-authoring";
@@ -40,6 +39,7 @@ import type { useTopologyRouteControls } from "../../model/route-state/use-topol
 import type { useTopologySceneControls } from "../../model/map-canvas/use-topology-scene-controls";
 import type { useTopologyVaultReadModel } from "../../model/use-topology-vault-read-model";
 import type { MapAnalysisChipModel } from "../../lib/map-analysis/map-analysis-chip";
+import { AgentChangesChip } from "./AgentChangesChip";
 import { hasCoverageFact, MapCoverageFactLine } from "./MapCoverageFact";
 import { MapRecheckLine } from "./MapRecheckLine";
 import type { ProjectSourceReadiness } from "../../model/project-source/use-unbound-project-source";
@@ -48,7 +48,8 @@ import { useFolderCrumb } from "@/shared/ui/layout/folder-crumb";
 import { ToolTitleBar } from "@/shared/ui/layout/page-header-bar";
 import { TopologyPathChip } from "./TopologyPathChip";
 import { TopologyRealmChip } from "./TopologyRealmChip";
-import { TopologyTrailChip, type TrailOpener } from "./TopologyTrailChip";
+import type { VisitsPanelState } from "../../model/trail/use-visits-panel";
+import { TopologyTrailChip } from "./TopologyTrailChip";
 import { TopologyWorkaroundsChip, useKeptWorkaroundsChip } from "./TopologyWorkaroundsChip";
 import { SET_CHIP_FOLD_CLASS, useToolbarFold } from "./use-toolbar-fold";
 import type { WorkaroundsLensWiring } from "../../model/workarounds/use-workarounds-lens";
@@ -75,17 +76,13 @@ interface TopologyCommandChromeProps {
   toast: ReturnType<typeof useToast>;
   expandAllActive: boolean;
   analysisMode: import("@/views/home/model/route-state/url-state").TopologyAnalysisMode;
-  footprintTrailEntries: import("@/views/home/lib/trail/footprint-trail").FootprintTrailEntry[];
-  footprintTrailStepCaptions: (import("@/views/home/lib/trail/footprint-trail").TrailStepCaption | null)[];
-  footprintPacketCopied: boolean;
-  copyFootprintPacket: () => Promise<void>;
-  clearFootprintTrail: () => void;
-  handleFootprintLens: (active: boolean) => void;
-  handleFootprintBrush: (id: string | null) => void;
+  /** How many concepts the session's walk holds; one is only where the person stands. */
+  visitCount: number;
+  visits: VisitsPanelState;
   agentDockTouchedRef: React.RefObject<boolean>;
   restoreKnown: boolean;
   topologyAgentActivity: Pick<ReturnType<typeof useTopologyAgentActivity>, "agentLiveWork" | "workingConversation">;
-  moru: Pick<ReturnType<typeof useMoruOfMap>, "isHere" | "isInApp" | "isOff" | "ownTalk" | "facts" | "press" | "wasSentOff">;
+  moru: Pick<ReturnType<typeof useMoruOfMap>, "isHere" | "isInApp" | "isOff" | "facts" | "press" | "wasSentOff">;
   topologyNavigationActions: Pick<ReturnType<typeof useTopologyNavigationActions>, "handleSelect">;
   topologyRouteControls: Pick<ReturnType<typeof useTopologyRouteControls>, "handleExitRealm" | "indexPanelCollapsedStored" | "handleChangeIndexDefaultCollapsed">;
   topologySceneControls: Pick<
@@ -111,7 +108,6 @@ interface TopologyCommandChromeProps {
     | "spotlightNeedsVault"
     | "changedSlugs"
     | "ontologyInsight"
-    | "gitVaultPath"
   >;
   topologyCanvasFocus: Pick<ReturnType<typeof useTopologyCanvasFocus>, "selectedRelationActive" | "setSelectedRelationActive">;
   topologyAuthoring: Pick<ReturnType<typeof useTopologyAuthoring>, "createNodeOpen" | "setSelectedEdge">;
@@ -136,19 +132,18 @@ interface TopologyCommandChromeProps {
   topologyCreateIntent: Pick<ReturnType<typeof useTopologyCreateIntent>, "topologyBlockingOverlayState" | "createNodePending" | "topologyBlockingOverlayActive">;
   /** The workarounds lens's chip and View menu row. */
   workaroundsLens: Pick<WorkaroundsLensWiring, "open" | "toggle" | "chip" | "offered">;
+  agentChanges: Pick<AgentChangesWiring, "feed" | "isOffered" | "isOpen" | "toggle" | "close" | "toldElsewhere" | "keptAtWork">;
 }
 
 export function TopologyCommandChrome({
   projectSourceReadiness, mapAnalysis, coverageHidden, featureActions, selectedDocumentAddress,
   routeState, setRouteState, setVaultAgentPrefill, setOntologySearchOpen, setTopologyRelayoutToken,
   growthReplaying, toast,
-  expandAllActive, analysisMode, footprintTrailEntries,
-  footprintTrailStepCaptions, footprintPacketCopied, copyFootprintPacket, clearFootprintTrail,
-  handleFootprintLens, handleFootprintBrush, agentDockTouchedRef, restoreKnown,
+  expandAllActive, analysisMode, visitCount, visits, agentDockTouchedRef, restoreKnown,
   topologyPreferences, topologyInspectorState, topologyAuthoring, topologyCanvasFocus,
   topologyVaultReadModel, topologyGraphProjection, topologyAgentOrchestration, topologySceneControls,
   topologyRouteControls, topologyNavigationActions, topologyAgentActivity, moru,
-  topologyCreateIntent, topologyExplorationLenses, workaroundsLens
+  topologyCreateIntent, topologyExplorationLenses, workaroundsLens, agentChanges
 }: TopologyCommandChromeProps) {
   const { topologyBlockingOverlayState, createNodePending, topologyBlockingOverlayActive } = topologyCreateIntent;
   const { constellationCandidates, routedConstellation, setActiveConstellation, setConstellationFitToken } = topologyExplorationLenses;
@@ -163,7 +158,7 @@ export function TopologyCommandChrome({
   const { selectedRelationActive, setSelectedRelationActive } = topologyCanvasFocus;
   const {
     vault, tAgent, spotlightOn, recentChanges, handleToggleSpotlight,
-    spotlightNeedsVault, ontologyInsight, gitVaultPath
+    spotlightNeedsVault, ontologyInsight
   } = topologyVaultReadModel;
   const { canvasSelectedSlug, resolvedRealmSlug, realmTitle } = topologyGraphProjection;
   const { openVaultAgent, showTalk, agentDockOpen, hideTalk, agentChatUsesRuntime, directProvider } = topologyAgentOrchestration;
@@ -171,7 +166,7 @@ export function TopologyCommandChrome({
   const { handleExitRealm } = topologyRouteControls;
   const { handleSelect } = topologyNavigationActions;
   const { agentLiveWork, workingConversation } = topologyAgentActivity;
-  const keptAtWork = useWorkingConversation(gitVaultPath);
+  const { feed: agentFeed, keptAtWork, toldElsewhere } = agentChanges;
   const openConversationAtWork = () => {
     // Of two at work, the one the status speaks of; one that no map draws yet tells it nothing.
     seatConversation(workingConversation() ?? keptAtWork ?? "");
@@ -210,9 +205,8 @@ export function TopologyCommandChrome({
   const recentDisabled = !spotlightNeedsVault && !spotlightOn && !recentChanges.reading && recentChanges.recentNodeIds.size === 0;
   const [toolbarElement, setToolbarElement] = useState<HTMLDivElement | null>(null);
   useToolbarFold(toolbarElement);
-  const [trailOpener, setTrailOpener] = useState<TrailOpener | null>(null);
-  // A cleared history takes its list with it, so the next visit does not open it again.
-  if (trailOpener !== null && footprintTrailEntries.length === 0) setTrailOpener(null);
+  const hasVisits = visitCount > 1;
+  const isListOpen = workaroundsLens.open || agentChanges.isOpen || visits.isOpen;
   const workaroundsChip = useKeptWorkaroundsChip((vault.handle && getTauriVaultRootPath(vault.handle)) ?? null, workaroundsLens.chip);
 
   return (<SwitcherHeaderFactContext.Provider value={mapAnalysis && coverageHidden && hasCoverageFact(mapAnalysis) ? <MapCoverageFactLine model={mapAnalysis} /> : null}>
@@ -269,14 +263,13 @@ export function TopologyCommandChrome({
           <SearchHint
             folderSegment={folderSegment}
             recentSegment={
-              // The seat the Recent lens held: the lens is a View menu row, and this line answers what to recheck.
-              // The bundled example has no handle; the line still reads it, read only.
-              vault.status === 'loaded' ? (
-                <MapRecheckLine
-                  nodes={ontologyInsight?.nodes}
-                  vaultHandle={vault.handle ?? null}
-                  readiness={projectSourceReadiness}
-                  onSelectNode={(nodeId) => handleSelect(nodeId)}
+              vault.status === 'loaded' && agentChanges.isOffered ? (
+                <AgentChangesChip
+                  unseen={agentFeed.changes.unseen}
+                  isAwaited={agentFeed.changes.waiting !== null}
+                  isOpen={agentChanges.isOpen}
+                  mapPanelOpen={isListOpen}
+                  onToggle={agentChanges.toggle}
                 />
               ) : undefined
             }
@@ -296,10 +289,10 @@ export function TopologyCommandChrome({
                 blockedReason: recentDisabled ? t('controls.spotlightEmptyTooltip') : undefined,
                 onToggle: handleToggleSpotlight,
               },
-              history: footprintTrailEntries.length > 0 ? {
+              history: hasVisits ? {
                 label: t("footprint.heading"),
-                count: footprintTrailEntries.length,
-                onOpen: () => setTrailOpener("view"),
+                count: visitCount,
+                onOpen: visits.toggle,
               } : undefined,
               workarounds: workaroundsLens.offered ? { pressed: workaroundsLens.open, onToggle: workaroundsLens.toggle } : undefined,
               onOpenDocuments: () => void navigate(selectedDocumentAddress ?? docsVaultAddress({
@@ -350,11 +343,20 @@ export function TopologyCommandChrome({
                   data-testid={`${testId}-set-entry`}
                 >{label}</ChromeSegment>
               )) : null}
+              {/* Last: its count takes seconds, and one that comes before other chips moves them under the pointer. The bundled example has no handle and is counted, read only. */}
+              {vault.status === 'loaded' ? (
+                <MapRecheckLine
+                  nodes={ontologyInsight?.nodes}
+                  vaultHandle={vault.handle ?? null}
+                  readiness={projectSourceReadiness}
+                  onSelectNode={(nodeId) => handleSelect(nodeId)}
+                />
+              ) : null}
               </>
             )}
             lensChip={
               workaroundsChip ? (
-                <TopologyWorkaroundsChip chip={workaroundsChip} open={workaroundsLens.open} onToggle={workaroundsLens.toggle} />
+                <TopologyWorkaroundsChip chip={workaroundsChip} open={workaroundsLens.open} mapPanelOpen={isListOpen} onToggle={workaroundsLens.toggle} />
               ) : undefined
             }
             mapHasNoConcepts={topologyOverlayState.kind === "structural-empty" && topologyOverlayState.emptyReason === "no-projects"}
@@ -399,48 +401,26 @@ export function TopologyCommandChrome({
               ) : undefined
             }
             trailChip={
-              // Appears from one visit: the handoff packet and the way back matter most right
-              // after the first node.
-              footprintTrailEntries.length >= 1 ? (
+              hasVisits ? (
                 <TopologyTrailChip
-                  label={t("footprint.chipLabel", { count: footprintTrailEntries.length })}
+                  label={t("footprint.chipLabel", { count: visitCount })}
                   hint={t("footprint.hint")}
-                  opener={trailOpener}
-                  onOpenerChange={setTrailOpener}
+                  count={visitCount}
+                  open={visits.isOpen}
+                  onToggle={visits.toggle}
+                  mapPanelOpen={isListOpen}
                   viewSegmentRef={viewSegmentRef}
-                  entries={footprintTrailEntries}
-                  stepCaptions={footprintTrailStepCaptions}
-                  currentId={canvasSelectedSlug}
-                  copied={footprintPacketCopied}
-                  onFocusEntry={(id) => handleSelect(id)}
-                  onCopyPacket={copyFootprintPacket}
-                  onClear={clearFootprintTrail}
-                  onLensChange={handleFootprintLens}
-                  onHoverEntry={handleFootprintBrush}
-                  labels={{
-                    heading: t("footprint.heading"),
-                    currentLabel: t("footprint.currentLabel"),
-                    stepsAgoLabel: (count) => t("footprint.stepsAgoLabel", { count }),
-                    rowAriaLabel: (title) => t("footprint.rowAriaLabel", { title, josa: josa(title, "direction") }),
-                    stepUnrelatedLabel: t("footprint.stepUnrelated"),
-                    copyLabel: t("footprint.copyLabel"),
-                    copyAriaLabel: t("footprint.copyAriaLabel"),
-                    copyCopiedAriaLabel: t("footprint.copyCopiedAriaLabel"),
-                    clearLabel: t("footprint.clearLabel"),
-                    clearConfirmLabel: t("footprint.clearConfirmLabel"),
-                  }}
                 />
               ) : undefined
             }
           />
           <div data-toolbar-right-column data-testid="topology-utility-action-lane" className={cn("relative ml-auto flex shrink-0 items-center", restoreKnown ? "topology-chrome-in" : "invisible")}>
-                  {/* The activity group: the agent, then what it is doing and what it left. One
-                     component owns both feeds, outside click and Escape. */}
+                  {/* The activity group: the agent and what it is doing. */}
                   <AgentActivityChip
+                    feed={agentFeed}
                     className={CHROME_GROUP_ON_BAR}
                     groupLabel={t('controls.activityGroupAriaLabel')}
-                    // Moru tells of the map's own talk alone; a fix at work and an agent outside are the chip's.
-                    toldElsewhere={moru.isHere && !isFixConversation(keptAtWork) ? moru.ownTalk : null}
+                    toldElsewhere={toldElsewhere}
                     conversation={moru.isHere || moru.isOff ? undefined : (form) => (
                       <ChromeSegment
                         // The press closes what it opened.
@@ -475,7 +455,6 @@ export function TopologyCommandChrome({
                     compact={topologyUtilityChromeCompact}
                     onOpenChange={setActivityInboxOpen}
                     onOpenNode={handleSelect}
-                    onOpenConversation={openVaultAgent}
                     onOpenWork={keptAtWork === null ? undefined : openConversationAtWork}
                   />
           </div>

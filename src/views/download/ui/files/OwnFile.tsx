@@ -36,7 +36,7 @@ export function OwnFile({ release, thisComputer, noFile, testId, needsId, onFile
   const others = cn(INLINE_LINK_CLASS, 'text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] decoration-[color:var(--color-border-strong)]');
   const chooseLinux = (
     <>
-      <Download size={ICON_SIZE.lg} aria-hidden />
+      <Download size={ICON_SIZE.lg} aria-hidden className="shrink-0" />
       {t('linux.choose')}
     </>
   );
@@ -59,7 +59,7 @@ export function OwnFile({ release, thisComputer, noFile, testId, needsId, onFile
       ) : null}
       {file && file.platform !== 'linux' ? (
         <a href={file.downloadUrl} data-testid={`${testId}-file`} aria-describedby={needsId} className={cn(BIG_BUTTON, guessed)}>
-          <Download size={ICON_SIZE.lg} aria-hidden />
+          <Download size={ICON_SIZE.lg} aria-hidden className="shrink-0" />
           {t(`${file.platform}.get`)}
           {onFilesPage ? <span className="ml-1 text-body leading-body font-normal tabular-nums">{formatAssetSize(file.sizeBytes)}</span> : null}
         </a>

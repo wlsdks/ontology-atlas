@@ -16,6 +16,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { Surface } from '@/shared/ui/surfaces/surface';
 import { menuRow, menuRowNote, menuRule, menuSurface } from '@/shared/ui/surfaces/menu-surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
+import { useToast } from '@/shared/ui/toast/toast';
 import { passFocusToNextPane, takePassedFocus } from '../model/focus-across-panes';
 import { useForgetFolders } from '../model/use-forget-folders';
 import { recentVaultRowKey, type RecentVaultRow } from '../lib/recent-vault-row';
@@ -86,6 +87,8 @@ export const SwitcherHeaderFactContext = createContext<ReactNode>(null);
 export function VaultSwitchChip({ onNew, standIn }: { onNew?: () => void; standIn?: HTMLButtonElement | null }) {
   const t = useTranslations('vaultSwitch');
   const tExample = useTranslations('firstRun.example');
+  const tFolder = useTranslations('settingsFolder');
+  const toast = useToast();
   const vault = useLocalVault('example', 'handle', 'recentVaults', 'status');
   const { open: pickFolder, openRecent, forgetRecent, tellRemovals, close: closeFolder, status: vaultStatus } = vault;
   const navigate = useNavigate({ from: '/$locale' });
@@ -196,9 +199,11 @@ export function VaultSwitchChip({ onNew, standIn }: { onNew?: () => void; standI
     (record: LocalFsHandleRecord) => {
       switchingRef.current = true;
       setOpen(false);
-      void openRecent(record);
+      void openRecent(record).then(({ refusal }) => {
+        if (refusal) toast.show(refusal === 'path-missing' ? t('openGone', { name: record.name }) : tFolder(refusal === 'grant-needed' ? 'folderErrorGrantNeeded' : 'folderErrorNewerGrants'), 'error');
+      });
     },
-    [setOpen, openRecent],
+    [setOpen, openRecent, t, tFolder, toast],
   );
   const handleForget = useForgetFolders(forgetRecent);
   const handlePick = useCallback(() => {

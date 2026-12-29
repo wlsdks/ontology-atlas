@@ -1,4 +1,4 @@
-import type { WorkDay, WorkWeek, WorkYear } from "../../src/shared/contract/agent-harness";
+import type { DayAgent, WorkDay, WorkWeek, WorkYear } from "../../src/shared/contract/agent-harness";
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
@@ -11,6 +11,8 @@ const dayBefore = (days: number) => new Date(Date.parse(`${TODAY}T00:00:00Z`) - 
 /** The days so far of week `index` of 53, from its Monday. */
 const weekDates = (index: number) => Array.from({ length: 7 }, (_, day) => dayBefore((WEEKS - 1 - index) * 7 - day)).filter((date) => date <= TODAY);
 
+const agentsOf = (counts: Partial<Record<DayAgent["agent"], number>>) => (Object.entries(counts) as [DayAgent["agent"], number][]).flatMap(([agent, commits]) => (commits > 0 ? [{ agent, commits }] : []));
+
 const EMPTY: WorkYear = {
   firstDate: weekDates(0)[0]!,
   lastDate: TODAY,
@@ -22,7 +24,8 @@ const EMPTY: WorkYear = {
   sessionGaps: [],
 };
 
-/** A made-up year: a slow first half, a break in June, and more each week from July on. Conversations are known since July. */
+/** A made-up year: a slow first half, a break in June, and more each week from July on. Conversations are known since July.
+ * Claude on every day of it, Codex on some since then and Cursor on a few; now and then one commit names two. */
 function fullYear(): WorkYear {
   const FIRST_WEEK = 16;
   const SESSIONS_FROM = 27;
@@ -32,7 +35,11 @@ function fullYear(): WorkYear {
     const worked = weekDates(index).flatMap((date, day): WorkDay[] => {
       const beat = (index * 7 + day * 5) % 11;
       const rests = age < 0 || (index < SESSIONS_FROM ? beat > 3 : beat > 8);
-      return rests && date !== TODAY ? [] : [{ date, commits: 2 + beat * 3 + Math.max(0, index - 29) * (4 + day), sessions: index < SESSIONS_FROM ? 0 : 1 + (beat % 4) }];
+      const commits = 2 + beat * 3 + Math.max(0, index - 29) * (4 + day);
+      const codex = index >= SESSIONS_FROM && beat % 3 === 1 ? Math.ceil(commits / 3) : 0;
+      const cursor = beat === 7 && index % 4 === 0 ? 2 : 0;
+      const agents = agentsOf({ claude: commits - codex - cursor + (codex > 2 ? 1 : 0), codex, cursor });
+      return rests && date !== TODAY ? [] : [{ date, commits, agents, sessions: index < SESSIONS_FROM ? 0 : 1 + (beat % 4) }];
     });
     days.push(...worked);
     // The last week is one day old, so its counts are small; what stands in the project does not shrink.
@@ -67,8 +74,8 @@ function fullYear(): WorkYear {
 const SPARSE: WorkYear = {
   ...EMPTY,
   days: [
-    { date: dayBefore(3), commits: 4, sessions: 0 },
-    { date: dayBefore(0), commits: 1, sessions: 0 },
+    { date: dayBefore(3), commits: 4, agents: agentsOf({ claude: 4 }), sessions: 0 },
+    { date: dayBefore(0), commits: 1, agents: agentsOf({ claude: 1 }), sessions: 0 },
   ],
   weeks: EMPTY.weeks.map((week, index) => ({
     ...week,
@@ -85,7 +92,7 @@ export const WORK_YEARS = {
   full: fullYear(),
   sparse: SPARSE,
   gitOnly: { ...fullYear(), weeks: fullYear().weeks.map((week) => ({ ...week, sessions: null })), sessionsFromDate: null, sessionsCheckedAt: null, sessionGaps: ["never-checked"] },
-  tooSlow: { ...EMPTY, days: fullYear().days.flatMap((day) => (day.sessions > 0 ? [{ ...day, commits: 0 }] : [])), weeks: fullYear().weeks.map((week) => ({ ...week, commits: null, project: null })), sessionsFromDate: fullYear().sessionsFromDate, sessionsCheckedAt: fullYear().sessionsCheckedAt, commitGaps: ["too-slow"] },
+  tooSlow: { ...EMPTY, days: fullYear().days.flatMap((day) => (day.sessions > 0 ? [{ ...day, commits: 0, agents: [] }] : [])), weeks: fullYear().weeks.map((week) => ({ ...week, commits: null, project: null })), sessionsFromDate: fullYear().sessionsFromDate, sessionsCheckedAt: fullYear().sessionsCheckedAt, commitGaps: ["too-slow"] },
   empty: { ...EMPTY, commitGaps: ["no-person"], sessionGaps: ["never-checked"] },
   noDay: { ...EMPTY, weeks: EMPTY.weeks.map((week) => ({ ...week, commits: { commits: 0, days: 0, parts: 0 }, project: { conceptDocuments: 6, agentGuides: 0 } })), sessionGaps: ["unsupported"] },
 } satisfies Record<string, WorkYear>;

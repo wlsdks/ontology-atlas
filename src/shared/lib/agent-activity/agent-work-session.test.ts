@@ -4,9 +4,9 @@ import {
   AGENT_TASK_IDLE_MS,
   activeSession,
   deriveAgentWorkSessions,
-  entryWeight,
   hasWrites,
 } from "./agent-work-session";
+import { entryWeight } from "./turn-changes";
 
 const NOW = Date.parse("2026-08-01T12:00:00.000Z");
 
@@ -54,7 +54,7 @@ describe("deriveAgentWorkSessions", () => {
     );
     expect(sessions).toHaveLength(2);
     expect(sessions[0].startAt).toBe(NOW - 600_000);
-    expect(sessions[1].entryCount).toBe(2);
+    expect(sessions[1].entries).toHaveLength(2);
   });
 
   it("counts branches by tool name, so rename is an edit rather than a delete plus an add", () => {
@@ -67,7 +67,7 @@ describe("deriveAgentWorkSessions", () => {
       ],
       NOW,
     );
-    expect(session.counts).toEqual({ added: 1, edited: 1, removed: 2 });
+    expect(session.counts).toEqual({ concepts: { added: 0, edited: 1, removed: 1 }, relations: { added: 1, edited: 0, removed: 1 } });
   });
 
   it("a batch line counts as many as the rows in its summary", () => {
@@ -75,8 +75,8 @@ describe("deriveAgentWorkSessions", () => {
       [entry({ at: at(1_000), tool: "add_concepts", target: "(batch)", summary: "add_concepts 46 rows written" })],
       NOW,
     );
-    expect(session.counts.added).toBe(46);
-    expect(session.entryCount).toBe(1);
+    expect(session.counts.concepts.added).toBe(46);
+    expect(session.entries).toHaveLength(1);
   });
 
   it("when the summary wording changes the count falls to 1 instead of breaking", () => {
@@ -154,7 +154,8 @@ describe("deriveAgentWorkSessions", () => {
 
 describe("hasWrites", () => {
   it("all zeros is false, since a zero-added, zero-edited, zero-deleted summary is not information", () => {
-    expect(hasWrites({ added: 0, edited: 0, removed: 0 })).toBe(false);
-    expect(hasWrites({ added: 0, edited: 0, removed: 1 })).toBe(true);
+    const none = { added: 0, edited: 0, removed: 0 };
+    expect(hasWrites({ concepts: none, relations: none })).toBe(false);
+    expect(hasWrites({ concepts: none, relations: { ...none, removed: 1 } })).toBe(true);
   });
 });

@@ -12,15 +12,3 @@ export function paintedCanvas(className: string | undefined): HTMLCanvasElement 
   canvas.setAttribute('aria-hidden', 'true');
   return canvas;
 }
-
-/** Changes the words of an element only when they differ, so a frame lays out no text it already has. */
-export function say(target: HTMLElement, words: string): void {
-  if (target.textContent !== words) target.textContent = words;
-}
-
-/** What cannot be seen is hidden, so no reader or keyboard meets it either. */
-export function show(target: HTMLElement, opacity: number, down = 0, right = 0): void {
-  target.style.opacity = opacity.toFixed(3);
-  target.style.visibility = opacity <= 0 ? 'hidden' : '';
-  target.style.transform = down || right ? `translate(${right.toFixed(1)}px, ${down.toFixed(1)}px)` : 'none';
-}

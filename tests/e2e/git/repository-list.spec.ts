@@ -222,7 +222,7 @@ test("the history is what landed, and a merge opens in place to the commits it b
   await expect(row).toHaveCount(2);
   await expect(row.first()).toContainText("hold the stock");
   await expect(row.first()).toContainText("v1.2.0");
-  await expect(row.nth(1)).not.toContainText("fix");
+  await expect(row.nth(1).locator('[id$="-title"]')).toHaveText("round the price");
   await expect(row.first()).not.toContainText("Merge pull request");
   // One commit is the same change under another hash, so nothing opens.
   await expect(row.nth(1).getByTestId("git-merge-toggle")).toHaveCount(0);
@@ -231,7 +231,9 @@ test("the history is what landed, and a merge opens in place to the commits it b
   await row.first().getByTestId("git-merge-toggle").click();
   await expect(inside).toHaveCount(3);
   const heading = page.getByTestId("git-commit-heading");
-  await expect(heading, "opening it reads no other commit").toContainText("hold the stock");
+  await expect(heading, "opening it in place reads no commit").toHaveCount(0);
+  await row.first().locator("[data-row-index]").click({ position: { x: 90, y: 12 } });
+  await expect(heading).toContainText("hold the stock");
   await expect(heading, "what left the row stands on the page").toContainText("#7");
   await inside.nth(1).locator("[data-row-index]").click();
   await expect(page.getByTestId("git-commit-heading")).toContainText("change 2");
@@ -319,8 +321,8 @@ test("Back returns through the commits a person opened, and then to where they c
   await openRepository(page, { changes: [recordedChanges("nothing changed")], commits: commits(120) });
   const heading = page.getByTestId("git-commit-heading");
   const row = (words: string) => page.getByTestId("git-commit-row").filter({ hasText: words }).first();
-  await expect(heading).toBeVisible();
-  const newest = await heading.getByRole("heading").first().innerText();
+  await expect(row("change 120")).toBeVisible();
+  await expect(heading).toHaveCount(0);
   await row("change 117").getByRole("button").first().click();
   await expect(heading).toContainText("change 117");
   const column = page.getByTestId("git-column");
@@ -344,7 +346,7 @@ test("Back returns through the commits a person opened, and then to where they c
   await page.goBack();
   await expect(heading).toContainText("change 117");
   await page.goBack();
-  await expect(heading.getByRole("heading").first()).toHaveText(newest);
+  await expect(heading, "the list alone, as it was at first").toHaveCount(0);
   expect(new URL(page.url()).searchParams.get("commit")).toBeNull();
 });
 
@@ -375,6 +377,7 @@ test("a large merge says on its page what it was, commit by commit", async ({ pa
   const inner = commits(9);
   const whole = merge("d", "feat(shop): refund an order", inner);
   await openRepository(page, { changes: [recordedChanges("nothing changed")], commits: [whole], merged: { [whole.hash]: inner }, opened: [commitLike(whole.hash, whole)] });
+  await page.getByTestId("git-commit-row").locator("[data-row-index]").click();
   const brought = page.getByTestId("git-brought-commits");
   await expect(brought.getByRole("listitem"), "folded, so the lines start in sight").toHaveCount(0);
   await brought.getByRole("button", { expanded: false }).click();
@@ -388,6 +391,7 @@ test("the files of a large commit stand in their folders beside the lines, and e
   const past = commits(1);
   const paths = Array.from({ length: 60 }, (_, i) => ({ path: `src/part-${Math.floor(i / 10)}/file-${String(i).padStart(2, "0")}.ts`, oldPath: null, change: "modified" as const, added: 2, removed: 1, secret: false }));
   await openRepository(page, { changes: [recordedChanges("nothing changed")], commits: past, opened: [commitLike(past[0]!.hash, { ...past[0]!, paths })] });
+  await page.getByTestId("git-commit-row").locator("[data-row-index]").click();
   const files = page.getByTestId("git-commit-files");
   await expect(files).toContainText("60 files");
   await expect(files).toContainText("+120");
@@ -622,9 +626,9 @@ test("an opened commit that a terminal took off the branch closes", async ({ pag
   const amended = { ...past[0]!, hash: "b".repeat(40), subject: "other" };
   await nowStandsOn(page, at(amended.hash), [amended, ...past.slice(1)]);
   await comeToFront(page);
-  await expect(heading).toContainText("other");
-  await expect(heading).not.toContainText("change 3");
-  await expect(row("other").locator("[data-row-index]")).toHaveAttribute("aria-current", "true");
+  await expect(row("other")).toBeVisible();
+  await expect(heading).toHaveCount(0);
+  await expect(page.getByTestId("git-commit-row").locator("[aria-current]")).toHaveCount(0);
 });
 
 test("an opened commit stays open while a bisect stands on an older one", async ({ page }) => {

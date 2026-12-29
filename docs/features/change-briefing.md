@@ -126,20 +126,23 @@ the questions that can be told are still asked.
   shows its document in the same column. Its head has the way back to the asked one, the question stays at the
   column's foot, and the map holds still and marks what is read. It is one step in the address (`?read=<slug>`), so
   Back, Escape and the drawn way back return to the asked document at the line it was left on, and a visit elsewhere
-  comes back to what was read. Another question closes it. A question about code gives its comparison's place to the
-  document read until then.
-- **A question about code** (`ui/recheck/CodeQuestion.tsx`) stands over the code: the question, one sentence that counts
-  how many of the lines the document cites changed, with the commits that did it, three and then the rest, and the two
-  answers right of them. Then the cited lines as they were when the document was last checked beside what they are now
-  (`cited_code`, `src-tauri/crates/document-recheck/src/recheck/cited.rs`), the most changed place first, changed words
-  marked. The box is as high as its code up to the height the page leaves, at least 20rem; past that it scrolls and fades
-  at its foot. Lines that stayed the same open and close under one line that says so, and stand open when none of the
-  cited lines changed. A place that is withheld or unread says so in one line; one whose file or lines are gone has
-  nothing on the right and says why. The whole document follows, since it is what the person judges the code against.
-- **Not sure, next question** writes nothing and goes to the next row. The questions a press away are read ahead, so the
-  answers come to their place once.
-- The list and the question each scroll on their own and keep their place. Under 44rem of its own width, a question about
-  code is one column with the answers at its foot. On a page under 840px the list stands behind the button beside the
+  comes back to what was read. Another question closes it. A question about code gives its place to the document read
+  until then.
+- **A question about code** (`ui/recheck/CodeQuestion.tsx`) sets the description beside what changed: the question, one
+  sentence that counts how many of the lines the document cites changed, then the whole document on the left and the
+  evidence on the right, each scrolling alone and keeping its place, with no map. The paragraphs that cite the changed
+  places (all of them while none changed) stand on a ground of their own. The evidence (`ui/recheck/CitedEvidence.tsx`) comes in one order: the cited lines
+  that stayed the same, each place folded to one line; the commits that changed the code since, three and then the rest; then
+  the cited lines that changed, what they were over what they are now, the most changed place first, changed words marked
+  (`cited_code`, `src-tauri/crates/document-recheck/src/recheck/cited.rs`). From 90rem before and now stand beside each other. A
+  place that is withheld or unread says so in one line; one whose file or lines are gone says why. The answers stand
+  at the foot at every width, and what one opens (the correction, a name for the commit, the last answer's Undo) rises over them there, the
+  whole foot at most 40% of the window high, so the answers never move.
+- Under 60rem of its own width that question is one column in one scroller: the document's opening words, **Show the whole
+  description**, which unfolds the document in their place, and the evidence.
+- **Not sure, next question** writes nothing and goes to the next row. The questions a press away are read ahead, so an
+  answer waits less.
+- The list and the question each scroll on their own and keep their place. On a page under 840px the list stands behind the button beside the
   page's title, as on every page of a list and its content.
 
 The heaps, in the order they are asked (`model/review-queue.ts`): **To read again**, **Small change** (at most half of the cited
@@ -181,14 +184,15 @@ the first one added.
 A document that cites no line, or whose cited lines are the same while something else in its files changed, shows
 every changed line of those files instead (`ui/recheck/ChangedFiles.tsx`), from the commit it is compared from to
 `HEAD`, spacing ignored (`git_recheck_diffs`), under every name each file had. 24 lines show, starting at the first
-change outside the imports, and the rest at a press; of several files the first stands open. A file that may hold a
+change outside the imports, and the rest at a press; the first file stands open. A file that may hold a
 secret, one with no line of its own changed, a binary one and one Git could not read each say so, and a change past
 1,000 lines says that it is cut.
 
-An answer waits until the lines are read, or could not be. The two answers are **Still right** and **No longer
+In the read-only example one sentence in the place of both answers says that none can be saved. An answer waits until the
+lines are read, or could not be. The two answers are **Still right** and **No longer
 right**.
 
-- **No longer right** opens a field under both answers that asks what is right, and writes nothing by itself.
+- **No longer right** opens a field over both answers (under them inside a document) that asks what is right, and writes nothing by itself.
   Command+Enter or **Correct the document** sends the words, with the document and the lines it cites, to the
   person's agent through Needs you's conversation and under its guards (`useCorrection`). The card shows the
   agent at work, then the corrected passage as the document now says it, or that it was not found, and, where Still right
@@ -197,14 +201,14 @@ right**.
   **Still right** stays the person's press. Half-typed words wait for the person. With no agent the field
   offers **Connect an agent** and **Copy**. **Edit it myself** opens the document. The concept stays in the list
   until **Done** or **Still right**; a correction taken back or not written leaves its words in the field, which
-  **No longer right** closes and opens. **See the conversation** stands there once a correction ended, since
+  **No longer right** opens again; it and Escape close the field. **See the conversation** stands there once a correction ended, since
   why it did not go stands in the conversation alone. Decision `2026-12-28-answers-are-written-where-they-are-asked`.
 - **Still right where code moved** adds one line to the document and commits it, never on the remote's default
-  branch. With that branch checked out, or while Git can make no commit, the press is disabled and a line under it
-  says so; an answer that needs no commit shows no such line. Where only a name and email for the commit are
-  missing, the press opens the Git screen's two fields under it, and once they are set the same answer is given
+  branch. With that branch checked out **Ask an agent for a branch** stands in its place, and while Git can make no
+  commit the way to the Git screen does, each with the reason under it (`ui/recheck/HoldNote.tsx`); an answer that needs no commit shows no such line. Where only a name and email for the commit are
+  missing, the press opens the Git screen's two fields, and once they are set the same answer is given
   (`ui/recheck/NameForAnswer.tsx`). No screen switches a branch,
-  so on the default branch the line offers **Ask an agent for a branch**, which leaves a request in the map's
+  so **Ask an agent for a branch** leaves a request in the map's
   conversation for the person to read and send; a branch switched there or in a terminal is seen when the
   window is focused again, or within a minute.
 - **Still right where the document changed**, and **Right without the file** where the cited file is gone, is the Documents view's own press
@@ -223,7 +227,7 @@ it was checked, because nothing about the file is settled.
 
 For 0.6 seconds after the questions change no press there counts, so a second quick press never answers the
 question that has just come into the first one's place; the button keeps the keyboard's place meanwhile. The last
-answer stands under the buttons with its Undo. A settled row stays
+answer stands beside the buttons with its Undo. A settled row stays
 away only for the reason and the change it was settled for: a later change of its code lists the part again, and so does a branch without the mark: while a reading still names a
 settled part, Git is asked whether the mark holds. The presses are kept by the folder's path, so opening it again shows them. A mark names the
 commit the row was listed at (`src-tauri/crates/document-recheck/src/recheck/listed.rs`): when the document or a file the

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore, type KeyboardEvent, type RefObject } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { watchDroppedFiles } from '@/features/terminal';
@@ -8,17 +8,7 @@ import { Textarea } from '@/shared/ui';
 import { focusMessageField } from '@/shared/ui/agent-dock/focus-message-field';
 import { PicturesOfBox, usePicturePaste } from '@/shared/ui/agent-dock/message-pictures';
 
-const LINE = 24;
-const MOST_LINES = 12;
-/** What the window needs beside the lines: the part above it, the rest of the form, the field's own edge and the gap at the foot. */
-const ABOVE = 0.175;
-const REST = 316 + 28 + 24;
-
-const linesThatFit = () => Math.max(3, Math.min(MOST_LINES, Math.floor((window.innerHeight * (1 - ABOVE) - REST) / LINE)));
-const onResize = (listener: () => void) => {
-  window.addEventListener('resize', listener);
-  return () => window.removeEventListener('resize', listener);
-};
+const MOST_LINES = 6;
 
 export interface RequestFieldProps {
   field: RefObject<HTMLTextAreaElement | null>;
@@ -34,7 +24,6 @@ export interface RequestFieldProps {
 export function RequestField({ field, text, isLocked, isUnread, onWrite, onEnter }: RequestFieldProps) {
   const t = useTranslations('workStatus.startWork');
   const well = useRef<HTMLDivElement>(null);
-  const lines = useSyncExternalStore(onResize, linesThatFit, () => MOST_LINES);
   const latest = useRef(onWrite);
   useEffect(() => {
     latest.current = onWrite;
@@ -68,7 +57,7 @@ export function RequestField({ field, text, isLocked, isUnread, onWrite, onEnter
       ref={well}
       data-message-box
       onMouseDown={focusMessageField}
-      className="min-h-26 cursor-text rounded-card border border-[color:var(--color-border-strong)] bg-[color:var(--frame-panel)] px-3.75 py-3 transition-colors focus-within:border-[color:var(--color-indigo-focus-ring)] data-[file-over]:border-[color:var(--color-indigo-focus-ring)]"
+      className="min-h-21 cursor-text rounded-t-panel px-4.5 pb-2 pt-4 transition-colors data-[file-over]:bg-[color:var(--color-overlay-3)]"
     >
       <PicturesOfBox text={text} isLost={isLost} onWrite={writeUnlocked} />
       <Textarea
@@ -82,8 +71,8 @@ export function RequestField({ field, text, isLocked, isUnread, onWrite, onEnter
         data-testid="work-box-text"
         frame="bare"
         autoGrow
-        rows={3}
-        maxRows={lines}
+        rows={2}
+        maxRows={MOST_LINES}
         value={text}
         readOnly={isLocked}
         onChange={(event) => onWrite(event.target.value)}

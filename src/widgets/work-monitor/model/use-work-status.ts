@@ -16,6 +16,10 @@ export const WATCH_SLOWEST_MS = 4000;
  */
 const UNREAD_DIGEST = 'unread';
 
+/** By the folder asked for: the root of its repository, once read. */
+const repositories = new Map<string, string>();
+export const repositoryRootOf = (path: string): string => repositories.get(path) ?? path;
+
 /** How soon a read whose process list the system refused is asked for again, though its digest was taken. */
 const REFUSED_AGAIN_MS = 5000;
 
@@ -81,6 +85,7 @@ export function useWorkStatus(repositoryPath: string | null, attempt = 0): WorkS
         return;
       }
       const snapshot = reply.value;
+      if (snapshot?.status === 'ready' && snapshot.root) repositories.set(repositoryPath, snapshot.root);
       if (snapshot?.root && snapshot.root !== watchRoot) {
         watchRoot = snapshot.root;
         digest = await fingerprintOf(watchRoot);

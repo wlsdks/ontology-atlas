@@ -540,7 +540,7 @@ describe('a map with no code folder connected, by its own agent files', () => {
     const facts = document.querySelector('[data-harness-facts]')!;
     expect(within(facts as HTMLElement).getAllByRole('listitem')[0]).toHaveTextContent('Claude CodeCLAUDE.md를 거쳐 읽어요');
     const repository = screen.getByTestId('harness-code-repository');
-    expect(repository).toHaveTextContent('아직 연결한 코드 폴더가 없어요.');
+    expect(repository, 'nothing says there is no repository while one is looked for').toHaveTextContent('이 폴더가 들어 있는 코드 저장소를 찾고 있어요');
     expect(option(/^\.mcp\.json/).compareDocumentPosition(repository) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(state.improveRoot, 'nothing is checked in a folder that is no repository').toBeNull();
     expect(state.conflictsRoot).toBeNull();

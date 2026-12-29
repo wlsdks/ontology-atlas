@@ -1,6 +1,5 @@
 
 import { useRelationVocabulary } from "@/entities/knowledge-graph";
-import { useCanvasBackground } from "@/shared/lib/preferences/canvas-appearance-preferences";
 import {
   useMapDragSpeed,
   useMapZoomSpeed,
@@ -40,7 +39,6 @@ export function useTopologyPreferences() {
   // uses plain vocabulary and hides developer chrome. A shared store, because the shell's history
   // tile reads it too.
   const [audiencePlain, setAudiencePlain] = useAudiencePlain();
-  const canvasBackground = useCanvasBackground();
   const neural = useMapView() === "neural";
   const hexBoard = useHexBoard();
   const dragSpeed = useMapDragSpeed();
@@ -54,7 +52,7 @@ export function useTopologyPreferences() {
   return {
     t, audiencePlain, setAudiencePlain, reducedMotion, tMeaningEditor, relationVocabulary,
     relationRegister, siteT, relationLabelInRegister, activeLocale, neural, hexBoard, businessFlowRequestText,
-    tKinds, tWorkbench, kindCountsTitle, tTopologyKeyboardWalk, canvasBackground,
+    tKinds, tWorkbench, kindCountsTitle, tTopologyKeyboardWalk,
     navigationSpeed
   };
 }

@@ -129,6 +129,10 @@ fn session(session8: &str, ago: i64, turn_ms: u64) -> PastSession {
     }
 }
 
+fn claude(commits: u64) -> Value {
+    json!([{ "agent": "claude", "commits": commits }])
+}
+
 /// `part` of the last weeks, the one that holds today first.
 fn last_weeks(year: &Value, part: &str, count: usize) -> Vec<Value> {
     let weeks = year["weeks"].as_array().expect("weeks");
@@ -177,9 +181,9 @@ fn only_the_persons_commits_that_name_an_agent_count_on_the_day_the_reader_had()
     assert_eq!(
         year["days"],
         json!([
-            { "date": "2026-04-30", "commits": 1, "sessions": 0 },
-            { "date": "2026-12-27", "commits": 1, "sessions": 0 },
-            { "date": "2026-12-28", "commits": 2, "sessions": 0 },
+            { "date": "2026-04-30", "commits": 1, "agents": claude(1), "sessions": 0 },
+            { "date": "2026-12-27", "commits": 1, "agents": claude(1), "sessions": 0 },
+            { "date": "2026-12-28", "commits": 2, "agents": claude(2), "sessions": 0 },
         ])
     );
     // The 28th is a Monday.
@@ -194,6 +198,28 @@ fn only_the_persons_commits_that_name_an_agent_count_on_the_day_the_reader_had()
         !told.contains(MINE) && !told.contains("work-year-own"),
         "{told}"
     );
+}
+
+#[test]
+fn a_commit_that_names_two_agents_counts_for_each_and_once_in_the_day() {
+    let project = Project::new("work-year-agents");
+    let codex = "Co-Authored-By: Codex <codex@openai.com>";
+    let twice = "Co-Authored-By: Claude <noreply@anthropic.com>";
+    let person = "Co-Authored-By: Jean Claude <jean@example.invalid>";
+    let both = format!("both\n\n{CLAUDE}\n{twice}\n{codex}\n{person}");
+    project.commit(MINE, NOW, &both, &["one.ts"]);
+    project.commit(MINE, NOW, &format!("one\n\n{codex}"), &["two.ts"]);
+
+    let year = project.year("atlas");
+    let agents = json!([
+        { "agent": "claude", "commits": 1 },
+        { "agent": "codex", "commits": 2 },
+    ]);
+    let day = json!([{ "date": "2026-12-28", "commits": 2, "agents": agents, "sessions": 0 }]);
+    assert_eq!(year["days"], day);
+    assert_eq!(last_weeks(&year, "commits", 1)[0]["commits"], 2);
+    let told = year.to_string();
+    assert!(!told.contains("Jean") && !told.contains('@'), "{told}");
 }
 
 #[test]
@@ -333,7 +359,7 @@ fn two_worktrees_of_one_repository_tell_each_commit_and_session_once() {
     std::fs::create_dir_all(&map).expect("made");
     connect(&map, &[("app", &project.0), ("server", &second)]);
     let year = year_at(NOW, &map, &[&project.0, &second], &[session("a", 0, 1)]);
-    let day = json!([{ "date": "2026-12-28", "commits": 1, "sessions": 1 }]);
+    let day = json!([{ "date": "2026-12-28", "commits": 1, "agents": claude(1), "sessions": 1 }]);
     assert_eq!(year["days"], day);
     assert_eq!(last_weeks(&year, "sessions", 1)[0]["typedMessages"], 2);
 }

@@ -13,6 +13,7 @@ import { behindOf, type SideRow } from "../../lib/side-rows";
 import type { LaneInk } from "../../lib/tree/inks";
 import { ROW_MENU_KEYS, RowMenuPress, UNDER_ROW_MENU } from "../acts/RowMenuPress";
 import { BRANCH_INK } from "../branch-ink";
+import { CheckCounts } from "../github/CheckCounts";
 import { ListLine } from "../ListLine";
 import { PLACE_GLYPH, SECTION_GLYPH } from "./place-glyph";
 import { BESIDE, INK, LINE, LINE_CARD, LINE_OPEN, LINE_REST, LINE_STILL, MARK_SEAT, NAME_STEP } from "./side-class";
@@ -34,14 +35,22 @@ function useHeldWords() {
   return (commits: number, branch: string) => (commits === 0 ? t("inside", { branch }) : t("notHeld", { count: commits, branch }));
 }
 
-/** What an agent does on a branch, then how many of its commits the default branch does not have. */
+/** What an agent does on a branch and how many of its commits the default branch does not have. That files change comes last: it is what may be cut. */
 export function BranchFacts({ agent, commits, against, quiet = INK.quiet }: { agent: AgentState | null; commits: number | null; against: string; quiet?: string }) {
   const t = useTranslations("atlasGit");
   const heldWords = useHeldWords();
+  const count = commits === null ? null : heldWords(commits, against);
+  if (agent === "changing" && count !== null)
+    return (
+      <>
+        <span data-side-count="" className={cn("mr-2 max-w-full shrink-0 truncate", quiet)}>{count}</span>
+        <span data-side-agent={agent} className={cn("min-w-0 truncate font-[var(--font-weight-emphasis)]", INK.strong)}>{t("agent.row.changing")}</span>
+      </>
+    );
   return (
     <>
       {agent === null ? null : <span data-side-agent={agent} className={cn("mr-2 shrink-0 font-[var(--font-weight-emphasis)]", agent === "waiting" ? INK.waiting : INK.strong)}>{t(`agent.row.${agent}`)}</span>}
-      {commits === null ? null : <span data-side-count="" className={cn("truncate", quiet)}>{heldWords(commits, against)}</span>}
+      {count === null ? null : <span data-side-count="" className={cn("truncate", quiet)}>{count}</span>}
     </>
   );
 }
@@ -123,13 +132,14 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
   switch (row.kind) {
     case "place": {
       const Glyph = PLACE_GLYPH[row.place.kind];
-      const name = row.place.kind === "ontology" ? t(`tabs.${reading ?? "ontology"}`) : t(row.place.kind === "changes" ? "side.changes" : "side.history");
+      const name = row.place.kind === "ontology" ? t(`tabs.${reading ?? "ontology"}`) : row.place.kind === "github" ? t("github.place") : t(row.place.kind === "changes" ? "side.changes" : "side.history");
       return (
         <ListLine {...frame}>
           {press(INK.plain, "", <>
             <Mark ink={isOpen ? INK.strong : INK.quiet}><Glyph size={ICON_SIZE.md} /></Mark>
             <span className="min-w-0 flex-1 truncate">{name}</span>
             {row.count === null ? null : <span data-side-beside="" className={cn(BESIDE, INK.strong)}>{t("side.files", { count: row.count })}</span>}
+            {row.place.kind === "github" ? <CheckCounts /> : null}
           </>)}
         </ListLine>
       );

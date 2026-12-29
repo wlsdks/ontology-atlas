@@ -35,7 +35,7 @@ for (const [width, height] of [[1040, 720]] as const) {
       await waitForAnimationsDone(sheet);
       const close = (await page.getByRole('button', { name: '설정 닫기' }).boundingBox())!;
       const size = await sheet.boundingBox();
-      for (const section of ['screen', 'map', 'workshop', 'library', 'notify', 'agents', 'privacy', 'workspace', 'about', 'advanced']) {
+      for (const section of ['screen', 'agents', 'notify', 'map', 'shortcuts', 'privacy', 'workspace', 'about']) {
         await page.getByTestId(`app-settings-nav-${section}`).click();
         const pane = page.getByTestId(`app-settings-pane-${section}`);
         await expect(pane).toBeVisible();

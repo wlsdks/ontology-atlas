@@ -9,6 +9,8 @@ export type DiskLine =
   | { key: 'measuring' | 'clearing' | 'noGain' | 'failed' | 'partly' | 'nothing' | 'none' | 'ruleChecked' }
   | { key: 'ruleMissed'; sinceMs: number }
   | { key: 'line'; sizeGb: number }
+  /** More can go after this step: Clean up says the whole amount. */
+  | { key: 'firstOfMore'; sizeGb: number }
   | { key: 'result' | 'resultShort' | 'ruleResult'; sizeGb: number; endedAt: string };
 
 export type DiskNote = 'slower' | 'ruled' | 'startsOver' | 'stays' | 'inUse' | 'inUseMerged' | 'noGain';
@@ -31,6 +33,8 @@ export interface DiskFigures {
   freeGb: number;
   /** 0 to 1. */
   usedShare: number;
+  /** Of `usedShare`: what the next press would clear. */
+  clearableShare: number;
   tone: 'plain' | 'low' | 'full';
 }
 
@@ -46,10 +50,12 @@ const FULL_GB = 5;
 export function diskFiguresOf(disk: OfferedDisk): DiskFigures {
   const { freeBytes, diskBytes } = disk;
   const freeGb = diskGigabytes(freeBytes);
+  const usedShare = diskBytes > 0 ? Math.min(1, Math.max(0, 1 - freeBytes / diskBytes)) : 0;
   return {
     totalGb: Math.floor(diskGigabytes(diskBytes)),
     freeGb: Math.floor(freeGb),
-    usedShare: diskBytes > 0 ? Math.min(1, Math.max(0, 1 - freeBytes / diskBytes)) : 0,
+    usedShare,
+    clearableShare: diskBytes > 0 ? Math.min(usedShare, (nextStep(disk)?.sizeGb ?? 0) / diskGigabytes(diskBytes)) : 0,
     tone: freeGb < FULL_GB ? 'full' : disk.isLow ? 'low' : 'plain',
   };
 }
@@ -131,9 +137,7 @@ export function diskRowOf(disk: OfferedDisk, canCleanUp: boolean, nowMs = Date.n
   if (ended) return ended;
   if (figure === null) return { line: { key: 'measuring' }, note: 'slower', button: { kind: 'clear', step: 'incremental', isPrimary: disk.isLow } };
   const next = nextStep(disk);
-  if (next) return { line: { key: 'line', sizeGb: next.sizeGb }, note: costOf(next.step), button: { kind: 'clear', step: next.step, isPrimary: disk.isLow } };
+  const hasMore = next?.step === 'incremental' && clearableGb(figure.wholeProfileBytes) > next.sizeGb;
+  if (next) return { line: { key: hasMore ? 'firstOfMore' : 'line', sizeGb: next.sizeGb }, note: costOf(next.step), button: { kind: 'clear', step: next.step, isPrimary: disk.isLow } };
   return nothingRow(canCleanUp);
 }
-
-/** Whether the row of the rule stands: never where there is nothing the rule could clear and none is on. */
-export const offersRule = ({ rule }: OfferedDisk, row: DiskRow): boolean => rule !== null && (rule.keepsFree !== null || row.line.key !== 'none');

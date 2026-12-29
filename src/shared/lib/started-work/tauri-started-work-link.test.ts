@@ -18,7 +18,7 @@ import type { StartedWorkChangesOutput } from '@/shared/contract/work-changes';
 import { invokeOf } from '@/tests/helpers/fake-operations';
 import { plannedStart, startedTask } from './started-work.fixture';
 import {
-  keepNewTaskSetting, newTaskSettings, pickNewTaskPlace, projectsWithNewTaskSettings, showNewTaskSettingsFile, startedWorkChanges, startedWorkLink, startNewTaskSettingsOver,
+  keepNewTaskSetting, newTaskSettings, pickNewTaskPlace, projectsWithNewTaskSettings, showNewTaskSettingsFile, startedWorkAtPlace, startedWorkChanges, startedWorkLink, startedWorkPlaces, startNewTaskSettingsOver,
 } from './tauri-started-work-link';
 
 const request = { repositoryPath: '/code/shop', message: 'fix login', branch: null };
@@ -123,6 +123,17 @@ describe('startedWorkLink', () => {
     const map = { openId: 1, revision: 3, look: 0 };
     await expect(startedWorkChanges('/code/shop', map)).resolves.toEqual({ kind: 'ok', value: answer });
     expect(asked).toHaveBeenCalledWith({ repositoryPath: '/code/shop', map });
+  });
+
+  it('asks about a place before a task begins there', async () => {
+    const places = vi.fn(() => ({ kind: 'read' as const, places: [{ slug: 'capabilities/pay', folder: 'src/pay' }] }));
+    const there = vi.fn(() => ({ kind: 'read' as const, folder: 'src/pay', now: { tasks: [], untold: 1 } }));
+    native.invoke.mockImplementation(invokeOf({ started_work_places: places, started_work_at_place: there }));
+    const map = { openId: 1, revision: 3, look: 0 };
+    await expect(startedWorkPlaces('/code/shop', map, ['capabilities/pay'])).resolves.toMatchObject({ kind: 'ok', value: { places: [{ folder: 'src/pay' }] } });
+    expect(places).toHaveBeenCalledWith({ repositoryPath: '/code/shop', map, concepts: ['capabilities/pay'] });
+    await expect(startedWorkAtPlace('/code/shop', map, 'capabilities/pay')).resolves.toMatchObject({ kind: 'ok', value: { now: { untold: 1 } } });
+    expect(there).toHaveBeenCalledWith({ repositoryPath: '/code/shop', map, concept: 'capabilities/pay' });
   });
 
   it('answers outside the app that no work starts here', async () => {

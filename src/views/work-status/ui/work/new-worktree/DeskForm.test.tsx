@@ -28,6 +28,10 @@ vi.mock('@/shared/lib/git/repository/refs', () => ({
   },
 }));
 vi.mock('@/entities/vault-session', async (original) => ({ ...(await original<object>()), useLocalVaultState: () => ({ handle: null }) }));
+const accounts = vi.hoisted(() => ({ list: null as unknown }));
+vi.mock('./use-start-accounts', () => ({ useStartAccounts: () => accounts.list ?? { accounts: [], opensOn: null } }));
+// The map's places have their own tests.
+vi.mock('../start-place', () => ({ PlaceChoice: () => null, PlaceMeeting: () => null }));
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
 const link = vi.hoisted(() => ({ calls: {} as Partial<StartedWorkLink>, tasks: [] as StartedTask[] }));
 vi.mock('../desk', async () => {
@@ -64,6 +68,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   native.isApp = false;
+  accounts.list = null;
   cleanup();
   localStorage.clear();
 });
@@ -75,13 +80,18 @@ async function draw(parts: Partial<DeskFormProps & { task: StartedTask; onClose:
       <DeskForm repository="/code/shop" projects={null} waiting={new Set()} onTask={onTask} onOutside={onOutside} onClose={onClose} presses={1} nowMs={1_798_000_120_000} {...parts} />
     </IntlProvider>,
   );
-  await waitFor(() => expect(screen.getByRole('radio', { name: words.existingBranch })).toBeEnabled());
+  await screen.findByTestId('new-worktree-choose');
   return { onTask, onOutside, onClose, field: screen.getByTestId('work-box-text') };
 }
 const write = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
 const button = () => screen.getByTestId('work-box-start');
 const requestOf = () => start.mock.calls[0]![1];
-const planned = async () => waitFor(() => expect(screen.getByTestId('work-box-branch-field')).toHaveValue(plannedStart.branch));
+const planned = async () => waitFor(() => expect(screen.getByTestId('new-worktree-choose').title).toContain(plannedStart.branch));
+const openBranches = async () => {
+  fireEvent.click(screen.getByTestId('new-worktree-choose'));
+  await waitFor(() => expect(screen.getAllByTestId('new-worktree-branch-row').length).toBeGreaterThan(1));
+  return screen.getByTestId('new-worktree-find');
+};
 
 it('starts at Enter once something is written, and not at Shift+Enter, a held key, or the Enter that finishes a syllable', async () => {
   const { field, onClose } = await draw();
@@ -99,18 +109,21 @@ it('starts at Enter once something is written, and not at Shift+Enter, a held ke
   await waitFor(() => expect(onClose).toHaveBeenCalled());
 });
 
-it('starts an empty one with the button alone', async () => {
-  await draw();
+it('starts nothing without a sentence, save on a branch somebody named, and then with the button alone', async () => {
+  const { field } = await draw();
   await planned();
+  expect(button()).toBeDisabled();
+  act(() => workDesk.editBox(NEW_TASK, { branch: 'fix/own-name' }));
+  expect(screen.getByTestId('new-worktree-note'), 'an agent without a request is told before the press').toHaveTextContent(words.opensEmpty);
+  fireEvent.keyDown(field, { key: 'Enter' });
+  expect(start).not.toHaveBeenCalled();
   fireEvent.click(button());
   await waitFor(() => expect(start).toHaveBeenCalledOnce());
 });
 
 it('makes a worktree of a branch that is only on the remote, found by typing', async () => {
   const { field } = await draw();
-  fireEvent.click(screen.getByTestId('new-worktree-there'));
-  fireEvent.click(await screen.findByTestId('new-worktree-choose'));
-  write(screen.getByTestId('new-worktree-find'), 'theirs');
+  write(await openBranches(), 'theirs');
   expect(screen.getAllByTestId('new-worktree-branch-row')).toHaveLength(1);
   fireEvent.keyDown(screen.getByTestId('new-worktree-find'), { key: 'Enter' });
   expect(field).toHaveFocus();
@@ -121,9 +134,7 @@ it('makes a worktree of a branch that is only on the remote, found by typing', a
 
 it('fetches where no branch is found, and makes a new one of the name', async () => {
   await draw();
-  fireEvent.click(screen.getByTestId('new-worktree-there'));
-  fireEvent.click(await screen.findByTestId('new-worktree-choose'));
-  const find = screen.getByTestId('new-worktree-find');
+  const find = await openBranches();
   git.fetched = { ...git.refs!, branches: [...git.refs!.branches, branchLike('fix/late', at(9))] };
   write(find, 'late');
   await act(async () => fireEvent.click(screen.getAllByTestId('new-worktree-branch-row')[1]!));
@@ -132,7 +143,7 @@ it('fetches where no branch is found, and makes a new one of the name', async ()
   expect(screen.getByTestId('new-worktree-branch-row')).toHaveTextContent('fix/late');
   write(find, 'brand-new');
   fireEvent.keyDown(find, { key: 'Enter' });
-  expect(screen.getByTestId('work-box-branch-field')).toHaveValue('brand-new');
+  expect(screen.getByTestId('new-worktree-choose')).toHaveTextContent('brand-new');
 });
 
 it('leads to the task that works on a branch, and moves the words to its message box unsent', async () => {
@@ -167,15 +178,15 @@ it('says that a terminal alone reads no request', async () => {
   write(field, 'fix login');
   act(() => workDesk.editBox(NEW_TASK, { opensTerminalOnly: true }));
   expect(screen.getByTestId('new-worktree-note')).toHaveTextContent(words.terminalNames);
+  await openBranches();
   write(screen.getByTestId('work-box-branch-field'), 'fix/own-name');
   expect(screen.getByTestId('new-worktree-note')).toHaveTextContent(words.terminalTitles);
   write(field, '');
-  expect(screen.getByTestId('new-worktree-note')).toBeEmptyDOMElement();
+  expect(screen.queryByTestId('new-worktree-note')).toBeNull();
 });
 
 it('makes a worktree with a terminal alone at Enter with nothing written', async () => {
   const { field } = await draw();
-  expect(screen.getByTestId('new-worktree-note'), 'an agent without a request is told before the press').toHaveTextContent(words.opensEmpty);
   act(() => workDesk.editBox(NEW_TASK, { opensTerminalOnly: true }));
   await waitFor(() => expect(button()).toBeEnabled());
   fireEvent.keyDown(field, { key: 'Enter' });
@@ -195,9 +206,10 @@ it('waits for the count of changes in a worktree before it lets anyone start amo
   expect(screen.getByText('4 uncommitted changes')).toBeInTheDocument();
 });
 
-it('says of a name that is taken so under the name, and takes the free one at a press', async () => {
+it('says of a name that is taken so under the box, and takes the free one at a press', async () => {
   link.calls = { start, preview: vi.fn(async ({ branch }) => (branch === 'main-2' ? { ...plannedStart, branch } : { ...plannedStart, problem: { is: 'nameTaken' as const, free: 'main-2' } })) };
   await draw();
+  await openBranches();
   write(screen.getByTestId('work-box-branch-field'), 'main');
   expect(await screen.findByRole('alert')).toHaveTextContent(words.name.taken);
   expect(button()).toBeDisabled();
@@ -215,6 +227,7 @@ it('keeps the sentence where nothing can start, and says why', async () => {
   );
   expect(screen.getByTestId('work-box-text')).toHaveValue('fix login');
   expect(screen.getByRole('alert')).toHaveTextContent('plain is not a Git repository');
+  expect(screen.queryByText(words.start.lead), 'nothing promises a branch that cannot be made').toBeNull();
   expect(button()).toBeDisabled();
   fireEvent.keyDown(screen.getByTestId('work-box-text'), { key: 'Enter' });
   expect(start).not.toHaveBeenCalled();
@@ -227,7 +240,8 @@ it('keeps the window, the words and the reason where the account let nothing sta
   write(field, 'fix login');
   await planned();
   fireEvent.click(button());
-  expect(await screen.findByRole('alert')).toHaveTextContent(en.workStatus.taskAccount.folderGone);
+  expect(await screen.findByRole('alert')).toHaveTextContent(words.fail.start);
+  expect(screen.getByTestId('work-box-says')).toHaveTextContent(en.workStatus.taskAccount.folderGone);
   expect(field).toHaveValue('fix login');
   expect(screen.getByTestId('work-accounts')).toHaveAttribute('href', '/agents/');
   expect(onClose).not.toHaveBeenCalled();
@@ -235,8 +249,10 @@ it('keeps the window, the words and the reason where the account let nothing sta
 
 it('says before a press that Claude Code is missing, with the way to set it up, and can still be pressed', async () => {
   link.calls = { start, preview: vi.fn(async () => ({ ...plannedStart, agentMissing: true })) };
-  await draw();
+  const { field } = await draw();
+  write(field, 'fix login');
   await waitFor(() => expect(screen.getByTestId('new-worktree-note')).toHaveTextContent(words.agentMissing));
+  expect(screen.getByTestId('new-worktree-agent')).toHaveTextContent(words.start.setUp);
   expect(screen.getByTestId('work-set-up-agent')).toHaveAttribute('href', '/agents/?tab=agents');
   expect(button()).toBeEnabled();
 });
@@ -295,7 +311,6 @@ it('makes nothing before a project is chosen', async () => {
     </IntlProvider>,
   );
   expect(button()).toBeDisabled();
-  expect(screen.getByTestId('new-worktree-note')).toHaveTextContent(words.pickProject);
   fireEvent.keyDown(screen.getByTestId('work-box-text'), { key: 'Enter' });
   fireEvent.click(screen.getAllByTestId('work-box-project')[1]!);
   await waitFor(() => expect(button()).toBeEnabled());
@@ -307,7 +322,7 @@ it('makes nothing on a branch that is gone, and takes the one here for its names
   workDesk.editBox(NEW_TASK, { goesOnWith: 'refs/heads/deleted' });
   await draw();
   await waitFor(() => expect(workDesk.read().boxes[NEW_TASK]!.goesOnWith).toBeNull());
-  expect(screen.getByRole('radio', { name: words.newBranch })).toBeChecked();
+  expect(screen.getByTestId('new-worktree-choose')).toHaveTextContent(words.newBranch);
   cleanup();
   workDesk.editBox(NEW_TASK, { goesOnWith: 'refs/remotes/origin/feat/list' });
   await draw();
@@ -358,8 +373,8 @@ const said = en.ruleVersions;
 it('shows a person who never saved rules the window they had, and starts with what it started with', async () => {
   const { field } = await drawWith({ ...twoVersions, versions: [], next: 1 }, '/code/never-saved');
   write(field, 'fix login');
-  const foot = screen.getByTestId('work-box-start').parentElement!;
-  expect([foot.className, foot.children.length]).toEqual(['flex min-h-10 items-center mt-6 gap-4', 3]);
+  fireEvent.click(screen.getByTestId('new-worktree-agent'));
+  expect(await screen.findByTestId('new-worktree-terminal-only')).toBeVisible();
   expect(screen.queryByTestId('new-worktree-model')).toBeNull();
   expect(screen.queryByTestId('new-worktree-rules')).toBeNull();
   expect(screen.queryByText(said.guards)).toBeNull();
@@ -373,13 +388,15 @@ it('shows a person who never saved rules the window they had, and starts with wh
 it('starts on the model and the version picked, and takes the usual version of a model picked after', async () => {
   const { field } = await drawWith(twoVersions, '/code/two-versions');
   write(field, 'fix login');
+  fireEvent.click(screen.getByTestId('new-worktree-agent'));
   const rules = await screen.findByTestId('new-worktree-rules');
   expect(rules).toHaveTextContent(said.folder);
-  expect(screen.getByTestId('new-worktree-note'), 'Opus has a usual one that no model picked would miss').toHaveTextContent(said.pickModel);
+  expect(screen.getByTestId('new-worktree-rules-note'), 'Opus has a usual one that no model picked would miss').toHaveTextContent(said.pickModel);
   await pickIn('new-worktree-rules', 'Rules v1');
   await pickIn('new-worktree-model', 'Opus');
   expect(screen.getByTestId('new-worktree-rules'), 'the usual one of Opus').toHaveTextContent('Rules v2');
-  expect(screen.getByTestId('new-worktree-note')).toHaveTextContent(said.guards);
+  expect(screen.getByTestId('new-worktree-rules-note')).toHaveTextContent(said.guards);
+  expect(screen.getByTestId('new-worktree-agent')).toHaveTextContent('Opus');
   await pickIn('new-worktree-rules', 'Rules v1');
   await planned();
   fireEvent.click(button());
@@ -392,6 +409,7 @@ it.each([
   ['a worktree that is there', { goesOnWith: 'refs/heads/fix/login' }],
 ])('offers no model and no version for %s', async (_, box) => {
   await drawWith(twoVersions, '/code/two-versions');
+  fireEvent.click(screen.getByTestId('new-worktree-agent'));
   expect(await screen.findByTestId('new-worktree-rules')).toBeVisible();
   act(() => workDesk.editBox(NEW_TASK, box));
   await waitFor(() => expect(screen.queryByTestId('new-worktree-rules')).toBeNull());
@@ -403,6 +421,8 @@ it('says why a version could not be used, starts nothing, and keeps the words', 
   link.calls = { start };
   const { field, onClose } = await drawWith(twoVersions, '/code/two-versions');
   write(field, 'fix login');
+  fireEvent.click(screen.getByTestId('new-worktree-agent'));
+  await screen.findByTestId('new-worktree-rules');
   await pickIn('new-worktree-rules', 'Rules v1');
   await planned();
   fireEvent.click(button());
@@ -412,14 +432,16 @@ it('says why a version could not be used, starts nothing, and keeps the words', 
 });
 
 it('keeps what was picked where the versions can no longer be read, until the person takes the folder\'s', async () => {
-  act(() => workDesk.editBox(NEW_TASK, { model: 'opus', rules: { kind: 'version', number: 2 }, refusal: { is: 'rules', version: 0, why: 'unreadable' } }));
+  act(() => workDesk.editBox(NEW_TASK, { text: 'fix login', model: 'opus', rules: { kind: 'version', number: 2 }, refusal: { is: 'rules', version: 0, why: 'unreadable' } }));
   await drawWith(null, '/code/unread');
+  fireEvent.click(screen.getByTestId('new-worktree-agent'));
+  await screen.findByTestId('new-worktree-rules');
   expect(screen.getByText(said.listUnread)).toBeVisible();
   expect(screen.getByTestId('new-worktree-rules')).toHaveTextContent('Rules v2');
   expect(screen.getByTestId('new-worktree-note')).toHaveTextContent(said.pickFolder);
   await pickIn('new-worktree-rules', said.folder);
   expect(boxOf(workDesk.read().boxes, NEW_TASK)).toMatchObject({ model: 'opus', rules: { kind: 'folder' } });
-  expect(screen.getByTestId('new-worktree-note')).not.toHaveTextContent(said.pickFolder);
+  expect(screen.queryByText(said.pickFolder)).toBeNull();
   await planned();
   expect(button()).toBeEnabled();
 });
@@ -428,4 +450,71 @@ it('starts on no model picked for another project where this one saved no rules'
   act(() => workDesk.editBox(NEW_TASK, { model: 'opus', rules: null }));
   await drawWith({ ...twoVersions, versions: [], next: 1 }, '/code/saved-none');
   await waitFor(() => expect(boxOf(workDesk.read().boxes, NEW_TASK)).toMatchObject({ model: null, rules: null }));
+});
+
+it('starts this task alone on the account that was picked, and names none where nobody picked', async () => {
+  const account = (id: string, name: string, canOpen = true) => ({ id, name, canOpen, limits: [{ window: 'weekly', percent: 58, level: 'plain' }] });
+  accounts.list = { accounts: [account('computer', 'Home'), account('work', 'Work'), account('gone', 'Old', false)], opensOn: 'computer' };
+  const { field } = await draw();
+  write(field, 'fix login');
+  const agent = screen.getByTestId('new-worktree-agent');
+  expect(agent).toHaveTextContent('Home');
+  fireEvent.click(agent);
+  const offered = await screen.findAllByTestId('new-worktree-account');
+  expect(offered.map((one) => one.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false']);
+  expect(offered[2]).toBeDisabled();
+  fireEvent.click(offered[1]!);
+  expect(agent).toHaveTextContent('Work');
+  expect(field, 'the keys go on in the sentence').toHaveFocus();
+  await planned();
+  fireEvent.click(button());
+  await waitFor(() => expect(requestOf()).toMatchObject({ account: 'work' }));
+  await waitFor(() => expect(boxOf(workDesk.read().boxes, NEW_TASK).account, 'the next task opens on the usual one').toBeNull());
+});
+
+it('asks for an account where the one of the project left the list, which a start would be refused for', async () => {
+  const account = (id: string, name: string) => ({ id, name, canOpen: true, limits: [] });
+  accounts.list = { accounts: [account('computer', 'Home'), account('work', 'Work')], opensOn: null };
+  const { field } = await draw();
+  write(field, 'fix login');
+  await planned();
+  expect(screen.getByTestId('new-worktree-agent')).toHaveTextContent(words.start.chooseAccount);
+  expect(screen.getByTestId('new-worktree-note')).toHaveTextContent(words.start.chooseAccountFirst);
+  expect(button()).toBeDisabled();
+  fireEvent.click(screen.getByTestId('new-worktree-agent'));
+  fireEvent.click((await screen.findAllByTestId('new-worktree-account'))[1]!);
+  expect(screen.queryByTestId('new-worktree-note')).toBeNull();
+  fireEvent.click(button());
+  await waitFor(() => expect(requestOf()).toMatchObject({ account: 'work' }));
+});
+
+it('takes no branch at Enter before one was typed or reached with the keys', async () => {
+  await draw();
+  const find = await openBranches();
+  expect(find).not.toHaveAttribute('aria-activedescendant');
+  fireEvent.keyDown(find, { key: 'Enter' });
+  expect(workDesk.read().boxes[NEW_TASK]!.goesOnWith).toBeNull();
+  fireEvent.keyDown(find, { key: 'ArrowDown' });
+  expect(find).toHaveAttribute('aria-activedescendant', screen.getAllByTestId('new-worktree-branch-row').find((row) => !row.matches('[aria-disabled=true], [disabled]'))!.id);
+  fireEvent.keyDown(find, { key: 'Enter' });
+  expect(workDesk.read().boxes[NEW_TASK]!.goesOnWith).not.toBeNull();
+});
+
+it('tells of the files that a new branch leaves behind in the project folder, and of none on a branch that is there', async () => {
+  await draw({ uncommittedOf: (folder) => (folder === '/code/shop' ? 3 : 0) });
+  expect(screen.getByTestId('new-worktree-note')).toHaveTextContent('3 uncommitted files are not in the new task.');
+  act(() => workDesk.editBox(NEW_TASK, { goesOnWith: 'refs/heads/feat/list' }));
+  expect(screen.queryByText(/uncommitted files are not/)).toBeNull();
+});
+
+it.each([['notSaved', words.fail.start, words.fail.notSaved], ['callFailed', words.fail.startAgain, '']] as const)('says that a start did not happen and that the text stands, with the cause of %s where Rust tells one', async (is, says, cause) => {
+  start = vi.fn(async () => ({ is: 'refused' as const, why: { is } as never }));
+  link.calls = { start };
+  const { field } = await draw();
+  write(field, 'fix login');
+  await planned();
+  fireEvent.click(button());
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent(says);
+  expect(alert.parentElement!.textContent).toBe(`${says}${cause}`);
 });

@@ -1,10 +1,25 @@
 import { FitAddon } from '@xterm/addon-fit';
 import type { IMarker, Terminal } from '@xterm/xterm';
 
+import { terminalTextSize } from '@/shared/lib/preferences/terminal-preferences';
 import { afterPaint } from '@/shared/lib/scheduling/after-paint';
 
 /** Under this a pane is folding or not laid out yet, and wrapping every line for it would be for nothing. */
 const SMALLEST = { cols: 10, rows: 2 };
+
+const USUAL_SIZE = { cols: 100, rows: 30 };
+/** Wider than a letter of any font offered, over its size, and room for the insets: a count too low costs nothing. */
+const LETTER_SHARE = 0.65;
+const INSETS_PX = 40;
+
+/**
+ * The size for a shell started before its terminal is drawn in a place `widthPx` wide. A line written for more
+ * columns than the place holds wraps, and zsh's first one leaves its `%` standing over the prompt.
+ */
+export function sizeBeforeDrawn(widthPx: number): { cols: number; rows: number } {
+  const cols = Math.floor((widthPx - INSETS_PX) / (terminalTextSize.read() * LETTER_SHARE));
+  return cols < SMALLEST.cols ? USUAL_SIZE : { ...USUAL_SIZE, cols: Math.min(cols, USUAL_SIZE.cols) };
+}
 
 /** Gives the terminal as many columns and rows as its place holds, with the line a person scrolled up to still on top. */
 export function fitter(terminal: Terminal): () => void {

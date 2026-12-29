@@ -126,6 +126,18 @@ describe('turns', () => {
     expect(groups.map(({ id, opening, rows }) => [id, opening, rows.length])).toEqual([['p1', 'First', 2], ['p2', 'Second', 3]]);
   });
 
+  it('have an answer only once they are whole, and it is the last thing said', () => {
+    const [step, last] = [lineOf('s1', ran('ls'), 'one'), lineOf('w1', saidOf('Yes'), 'one')];
+    const answerOf = (ended: 'whole' | 'stopped' | null, lines = [step, last]) => {
+      const group = groupsOf(lines, [turnOf('one', { ended: ended && { kind: ended } })])[0]!;
+      return group.answer === null ? null : group.rows.find(({ id }) => id === group.answer);
+    };
+    expect(answerOf('whole')).toMatchObject({ kind: 'words', text: 'Yes' });
+    expect(answerOf(null)).toBeNull();
+    expect(answerOf('stopped')).toBeNull();
+    expect(answerOf('whole', [last, step]), 'a step came after the last words').toBeNull();
+  });
+
   it('stay the same objects while another one grows', () => {
     const fold = createTalkGroups();
     const before = fold(talkOf({ lines: two }));

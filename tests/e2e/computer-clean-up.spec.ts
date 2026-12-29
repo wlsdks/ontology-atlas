@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { Acts } from "../../src/shared/lib/atlas-client/call";
 
 import { MUCH, openCleanUp } from "./computer-clean-up-fixture";
-import { bridgeCalls, failOnConsoleNoise } from "./work-status-bridge";
+import { bridgeCalls, failOnConsoleNoise, sentTo } from "./work-status-bridge";
 
 /** Clean up, a view of This computer: one press removes what is merged, then clears the build cache. */
 
@@ -39,3 +39,30 @@ test("one press sends both acts once and in order, the rows become outlines, and
   await expect(page.locator('[data-testid="clean-up-row"][data-gone]')).toHaveCount(0);
   await expect(page.getByTestId("clean-up-put-back")).toBeVisible();
 });
+
+for (const [length, samples] of [["long", MUCH], ["short", MUCH.slice(0, 3)]] as const) {
+  test(`the rule that clears by itself stands under a ${length} list, is picked, kept and switched off again`, async ({ page }) => {
+    await openCleanUp(page, samples);
+    const rule = page.getByTestId("monitor-disk-rule");
+    const choice = page.getByTestId("monitor-disk-rule-select");
+    await expect(rule).toContainText("Auto-clear build cache when space is low");
+    await choice.click();
+    const list = page.getByTestId("monitor-disk-rule-select-listbox");
+    await expect(list).toContainText("without asking");
+    await list.getByRole("option", { name: "Below 200 GB" }).click();
+    await expect(choice).toHaveText("Below 200 GB");
+    const views = page.getByTestId("computer-views").getByRole("tab");
+    await views.nth(1).click();
+    await expect(rule).toHaveCount(0);
+    await views.last().click();
+    await expect(rule).toHaveAttribute("data-keeps-free", "gb200");
+    await choice.focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Home");
+    await page.keyboard.press("Enter");
+    await expect(rule).toHaveAttribute("data-keeps-free", "off");
+    await expect(choice).toBeFocused();
+    const asked = (await sentTo(page, "build_output_rule_set")) as { ask: string; input?: { amount: string | null } }[];
+    expect(asked.filter(({ ask }) => ask === "offer").map(({ input }) => input?.amount)).toEqual(["gb200", null]);
+  });
+}

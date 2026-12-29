@@ -5,7 +5,6 @@ export const rules = [
     reason: "the overview's scroll frame budget changed",
     matches: [
       /^src\/views\/download\/ui\/overview\/(?:[\w-]+\/)*(?![^/]*\.test\.)[\w.-]+\.(?:tsx?|css)$/,
-      /^src\/views\/download\/lib\/scene\/(?![^/]*\.test\.)[\w-]+\.ts$/,
     ],
   },
   {
@@ -14,17 +13,17 @@ export const rules = [
     reason: "the overview's reduced-motion and no-script stillness changed",
     matches: [
       /^src\/views\/download\/ui\/overview\/(?:[\w-]+\/)*(?![^/]*\.test\.)[\w.-]+\.(?:tsx?|css)$/,
-      /^src\/views\/download\/lib\/scene\/(?![^/]*\.test\.)[\w-]+\.ts$/,
     ],
   },
   {
     order: 5210,
-    command: 'pnpm exec playwright test tests/e2e/gateway/overview-scenes.spec.ts',
-    reason: "the overview's scenes, their buttons or their turns changed",
+    command: 'pnpm exec playwright test tests/e2e/gateway/overview.spec.ts',
+    reason: "the overview's places, its rail, its pictures or its old anchors changed",
     matches: [
       /^src\/views\/download\/ui\/overview\/(?:[\w-]+\/)*(?![^/]*\.test\.)[\w.-]+\.(?:tsx?|css)$/,
-      /^src\/views\/download\/lib\/scene\/(?![^/]*\.test\.)[\w-]+\.ts$/,
       /^src\/i18n\/boot-script\.ts$/,
+      /^src\/shared\/config\/destinations\.ts$/,
+      /^public\/gateway\/overview\//,
     ],
   },
   {

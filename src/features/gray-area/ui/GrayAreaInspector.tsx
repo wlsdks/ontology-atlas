@@ -281,7 +281,7 @@ function Panel({
     const set = selection.label;
     const named = { set: set ? 'yes' : 'none', name: set ?? '' };
     const nothing = rows.length === 0;
-    title = nothing ? t(snapshot.coverage.dates === 'compared' ? 'noneTitle' : 'datesTitle', named) : t('title', { ...named, count: rows.length });
+    title = nothing ? t(snapshot.coverage.dates !== 'compared' ? 'datesTitle' : snapshot.coverage.importsAvailable ? 'noneTitle' : 'noImportsTitle', named) : t('title', { ...named, count: rows.length });
     if (!nothing) subtitle = t(rows.every((row) => row.kind === 'changed-source') ? 'lead' : 'leadMixed');
     body = <>
       {nothing ? <NothingFound check={check} snapshot={snapshot} settled={all.length > 0} onAgain={checkAgain} /> : null}

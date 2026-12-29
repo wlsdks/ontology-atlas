@@ -9,10 +9,8 @@ const native = vi.hoisted(() => ({
   setSessionNamesRead: vi.fn(async () => undefined),
 }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
-const bound = vi.hoisted(() => ({ now: { root: null as string | null, goneProject: null, unread: false, settled: false } }));
-vi.mock('@/features/harness-report', () => ({ useBoundCodeFolder: () => bound.now }));
 
-import { useHarnessRows, useSessionRows } from './use-for-you-sources';
+import { useSessionRows } from './use-for-you-sources';
 import type { ReadOf } from '@/tests/helpers/late-read';
 import { boardAnswer } from '@/tests/helpers/work-status-answers';
 
@@ -36,18 +34,4 @@ it.each([
 
 it.each(['not-repository', 'git-missing', 'ungranted'] as const)('counts a folder with no repository to read (%s) as nothing waiting', async (status) => {
   expect(await sessionsAfter(async () => boardAnswer({ status }))).toEqual({ read: { status: 'ready', rows: [] }, working: null });
-});
-
-it('waits for Harness until it is known which code folder is connected, and counts none as nothing waiting', () => {
-  const { result, rerender } = renderHook(() => useHarnessRows(null, bound.now));
-  expect(result.current.read).toEqual({ status: 'pending' });
-  bound.now = { ...bound.now, settled: true };
-  rerender();
-  expect(result.current.read).toEqual({ status: 'ready', rows: [] });
-});
-
-it('says Harness was not read when the record of the connected code folder could not be', () => {
-  bound.now = { root: null, goneProject: null, unread: true, settled: true };
-  const { result } = renderHook(() => useHarnessRows(null, bound.now));
-  expect(result.current.read).toEqual({ status: 'failed' });
 });

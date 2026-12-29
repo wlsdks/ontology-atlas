@@ -320,3 +320,7 @@ stay in slice 1; the exception's When row changes with the build slice's code.
   read by Rust with the row (`documents` in `for_you_rows`). A proposal's evidence stands open. A
   short item is one centred card. The item stays beside the queue at every app width. Answering on
   this page is not built; it is the next slice and needs its own decision.
+- 2026-12-30: rebuilt around the one question at hand (decision `2026-12-30-needs-you-asks-one-thing-at-a-time`).
+  Memory proposals left the page, its count and its queue; the calm page keeps one line that leads to Improve. Every
+  item is one column: who asks, the ask, the answer, then what stands behind it. Rows are titled by their document or
+  worktree. The Korean label now means "things to answer".

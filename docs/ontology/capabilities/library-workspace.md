@@ -3,8 +3,8 @@ uid: b0b4b90f-453f-46e0-84c2-50c048b49d99
 slug: capabilities/library-workspace
 kind: capability
 title: Library workspace
-display_en: Library workspace
-display_ko: 라이브러리 작업대
+display_en: Wiki documents and sources
+display_ko: 위키 문서와 자료
 domain: domains/human-workbench
 elements: [elements/passage-ask-brief, elements/vault-source-import, elements/wiki-compile-brief, elements/wiki-lint-brief, elements/wiki-page-write-judge]
 path: src/views/library/ui/LibraryPage.tsx

@@ -1,11 +1,12 @@
 import { useEffect, useMemo } from 'react';
-import { useFormatter } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { MAP_PANEL_FRAME } from '@/shared/ui/surfaces/map-list-panel';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
-import { weekEndDay, type FixRecord, type PlaceId, type WorkaroundProgress, type WorkaroundReport, type WorkaroundWeek } from '@/shared/lib/workarounds';
+import { weeksBetween, type FixRecord, type PlaceId, type WorkaroundProgress, type WorkaroundReport, type WorkaroundWeek } from '@/shared/lib/workarounds';
 
 import {
+  changeOver,
   fixMarkOf,
   fixStateOf,
   fixedWaiting,
@@ -21,7 +22,6 @@ import {
 import { useWeekReplay } from '../model/use-week-replay';
 import type { FixAreaActions, LensAgent } from './FixArea';
 import { LensPanel } from './LensPanel';
-import { LENS_PANEL_FRAME } from './lens-frame';
 import { PlaceInspector } from './PlaceInspector';
 import { WeekStrip } from './WeekStrip';
 
@@ -57,7 +57,6 @@ export interface WorkaroundsLensProps extends FixAreaActions {
  */
 export function WorkaroundsLens(props: WorkaroundsLensProps) {
   const { report, progress, selectedPlaceId, placeReplacesList, onSelect, fixes, runs, onPutOnMap, onBack, agentReady, agent } = props;
-  const format = useFormatter();
   const weeks = useMemo(() => report?.weeks ?? [], [report]);
   const replay = useWeekReplay(weeks.length, weekOfLargestChange(weeks));
   const shownWeek = replay.shown === null ? null : (weeks[replay.shown] ?? null);
@@ -71,17 +70,16 @@ export function WorkaroundsLens(props: WorkaroundsLensProps) {
   const countingWeek = !counting ? null : progress?.kind === 'week' ? progress.index : 1;
   const ready = report?.status === 'ready';
   const rows: LensRow[] = !report || !ready ? [] : shownWeek ? rowsOfWeek(report, shownWeek) : rowsNow(report);
-  const calm = !report || isCalm(report);
+  const calm = report !== null && isCalm(report);
   const nameOf = (row: Pick<LensRow, 'conceptId' | 'folder'>) => (row.conceptId ? (props.conceptName?.(row.conceptId) ?? row.conceptId) : row.folder);
   const baseWeek = weeks.length > EIGHT_WEEKS && !counting ? weeks[weeks.length - 1 - EIGHT_WEEKS]! : null;
-  const eightWeeksAgo = baseWeek?.total ?? null;
-  /* The chip's words: a change dates from the day its baseline was counted. */
-  const since = baseWeek ? format.dateTime(new Date(`${weekEndDay(baseWeek.weekStart)}T00:00:00Z`), { month: 'short', day: 'numeric', timeZone: 'UTC' }) : null;
+  const compared = baseWeek ? weeksBetween(baseWeek.weekStart, weeks.at(-1)!.weekStart) : null;
+  const overall = ready && baseWeek ? changeOver(report.total, baseWeek.total) : null;
   const selected = ready ? (report.places.find((place) => place.id === selectedPlaceId) ?? null) : null;
 
   return (
     <div data-testid="workarounds-lens" data-calm={calm || undefined} className="pointer-events-none absolute inset-0">
-      <div className={cn('absolute left-[var(--topology-index-inset)] top-[var(--topology-index-top)]', selected && placeReplacesList && 'hidden')}>
+      <div className={cn('map-overlay-in absolute left-[var(--topology-index-inset)] top-[var(--topology-index-top)]', selected && placeReplacesList && 'hidden')}>
         <LensPanel
           report={report}
           countingWeek={countingWeek}
@@ -89,7 +87,7 @@ export function WorkaroundsLens(props: WorkaroundsLensProps) {
           // A past week is counted as it was, before any fix of today.
           markOf={(placeId) => (shownWeek ? null : fixMarkOf(fixStateOf(placeId, fixes, runs)))}
           shownWeek={shownWeek}
-          totalLine={ready && !calm && !counting ? { now: report.total, eightWeeksAgo, since } : null}
+          change={overall && compared !== null ? { ...overall, weeks: compared } : null}
           selectedPlaceId={selectedPlaceId}
           nameOf={nameOf}
           onSelect={onSelect}
@@ -103,7 +101,7 @@ export function WorkaroundsLens(props: WorkaroundsLensProps) {
           <div className={cn('right-0 top-0 flex min-h-0 flex-col self-end', calm ? '@min-[68.5rem]/beside:absolute' : '@min-[58.5rem]/beside:absolute')}>
             <PlaceInspector
               place={selected}
-              since={since}
+              weeksCompared={compared}
               name={nameOf(selected)}
               fixState={fixStateOf(selected.id, fixes, runs)}
               agentReady={agentReady}
@@ -114,12 +112,12 @@ export function WorkaroundsLens(props: WorkaroundsLensProps) {
             />
           </div>
         ) : null}
-        {report === null || ready ? (
+        {weeks.length > 0 && ready ? (
           <div
             // The lens's camera fit frames the ranked concepts above the strip.
             data-map-fit-obstacle="bottom"
             className={cn(
-              LENS_PANEL_FRAME,
+              MAP_PANEL_FRAME,
               // Twelve weeks need this much to be read; with less the list alone says the total and its change.
               'pointer-events-auto mt-auto hidden w-full shrink-0 px-[var(--map-panel-pad)] @min-[15rem]/beside:block',
               calm ? 'max-w-[720px] py-4' : 'max-w-[560px] py-3',

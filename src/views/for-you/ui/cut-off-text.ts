@@ -1,7 +1,10 @@
+import type { useTranslations } from 'use-intl';
+
 import type { CutOffAct } from '@/shared/lib/acts/tauri-cut-off-acts';
 
 import { cutOffWhere } from '../model/for-you-row-address';
-import type { ForYouT } from './harness-text';
+
+export type ForYouT = ReturnType<typeof useTranslations<'forYou'>>;
 
 /**
  * What is said of a change without an ending: only that Atlas has no record of how it ended. An act with

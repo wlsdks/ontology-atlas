@@ -464,7 +464,8 @@ describe('hooks from this computer’s own settings', () => {
 
   it('says a Checks hook runs after a file edit in a few words on its row and in one sentence in its detail', () => {
     renderSection('checks', null, WITH_USER);
-    const row = document.querySelector<HTMLElement>('[role=option][data-scope-hook="scope:claude-project:PostToolUse:1:0"]')!;
+    const row = document.querySelector<HTMLElement>('[data-option-key="scope:claude-project:PostToolUse:1:0"]')!;
+    expect(row).toHaveAttribute('aria-expanded', 'false');
     expect(row.querySelector('[data-hook-when]')).toHaveTextContent('파일 수정 후');
     expect(row).not.toHaveTextContent('PostToolUse');
     fireEvent.click(row);

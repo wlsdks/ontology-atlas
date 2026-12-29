@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { useTranslations } from "use-intl";
 
 import type { ListedRefs, PastDefault } from "@/shared/contract/git-history";
@@ -24,7 +24,7 @@ export interface Here {
 }
 
 /** The checked-out branch and the one thing to know of it: at the top of the sidebar, or first in the bar while that is folded. */
-export function HereBand({ status, refs, past, agents, said, picker, isOpen, fold }: Here & { isOpen: boolean; /** `null` in the bar. */ fold: SideFold | null }) {
+export function HereBand({ status, refs, past, agents, said, picker, isOpen, isInBar = false, fold, foldRef }: Here & { isOpen: boolean; isInBar?: boolean; fold: SideFold | null; foldRef?: Ref<HTMLButtonElement> }) {
   const t = useTranslations("atlasGit");
   const ageOf = useCommitAge();
   const here = refs?.branches.find((branch) => branch.isCurrent) ?? null;
@@ -39,7 +39,7 @@ export function HereBand({ status, refs, past, agents, said, picker, isOpen, fol
     if (said)
       return (
         <>
-          <BranchFacts agent={agent} commits={null} against="" />
+          {agent === "changing" ? null : <BranchFacts agent={agent} commits={null} against="" />}
           {said}
         </>
       );
@@ -62,7 +62,9 @@ export function HereBand({ status, refs, past, agents, said, picker, isOpen, fol
       picker={picker}
       isReady={refs !== null}
       isOpen={isOpen}
+      isInBar={isInBar}
       fold={fold}
+      foldRef={foldRef}
     />
   );
 }

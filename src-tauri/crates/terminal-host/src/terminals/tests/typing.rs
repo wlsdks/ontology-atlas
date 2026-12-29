@@ -10,7 +10,7 @@ use turn_engine::{LineBody, SentState, StopState, TalkStanding, TalkView};
 
 use super::*;
 use crate::talk::STANDS_FOR;
-use crate::{NotTyped, OwnMessage, Sent};
+use crate::{EnteredBy, NotTyped, OwnMessage, Sent};
 
 struct Folded(Mutex<turn_engine::Talk>);
 
@@ -139,6 +139,12 @@ impl Scene {
             until("its Return", is_read, || self.screen.text());
         }
         sent
+    }
+
+    /// Typed for the person to enter.
+    fn leaves(&self, message: &OwnMessage) -> Result<Sent, NotTyped> {
+        let message = message.clone().entered_by(EnteredBy::ThePerson);
+        self.desk.terminals.send(&self.id, &message)
     }
 
     fn refuses_a_question(&self) {
@@ -311,6 +317,107 @@ fn a_stop_never_reaches_the_turn_after_the_one_it_was_pressed_in() {
         "{stopped:?}"
     );
     assert_eq!(scene.keys(), ["entered WORKS"]);
+}
+
+const LEFT: Option<SentState> = Some(SentState::NotEntered {
+    why: WhyNotEntered::LeftToThePerson,
+});
+
+#[test]
+fn words_left_to_the_person_stand_once_with_no_return_until_they_press_it() {
+    let scene = Scene::resting();
+    let passed = Scene::message("From \"the fee\"\nthe limit is\r\n50,000");
+    let press = || scene.leaves(&passed);
+    let sent = thread::scope(|scope| {
+        let presses = [(); 2].map(|()| scope.spawn(press));
+        presses.map(|press| press.join().unwrap().unwrap())
+    });
+    assert!(
+        sent.contains(&Sent::TypedOnly) && sent.contains(&Sent::Known),
+        "{sent:?}"
+    );
+    scene.screen.wait_for("50,000");
+    scene.until_state(LEFT);
+    thread::sleep(Duration::from_millis(700));
+    assert_eq!(
+        scene.leaves(&Scene::message("more")),
+        Err(NotTyped::HalfTyped)
+    );
+    assert_eq!(scene.keys(), [""; 0]);
+    scene.types("\r");
+    scene.until("the person's Return", |talk| {
+        talk.sending
+            .as_ref()
+            .is_none_or(|sent| sent.state == SentState::Sent)
+    });
+    assert_eq!(
+        scene.did()[1..],
+        ["entered From \"the fee\"", "the limit is", "50,000"]
+    );
+}
+
+#[test]
+fn words_left_to_the_person_wait_beside_a_turn_and_go_from_the_view_once_the_line_is_cleared() {
+    let scene = Scene::working();
+    assert_eq!(scene.leaves(&Scene::message("ab")), Ok(Sent::TypedOnly));
+    scene.until_state(LEFT);
+    assert_eq!(scene.view().stands, TalkStanding::Works);
+    scene.types("\x7f\x7f");
+    scene.until_state(None);
+    assert_eq!(scene.keys(), ["entered WORKS"]);
+}
+
+#[test]
+fn words_left_to_the_person_are_told_as_never_entered_when_the_agent_leaves_with_them() {
+    let scene = Scene::resting();
+    assert_eq!(scene.leaves(&Scene::message("hello")), Ok(Sent::TypedOnly));
+    scene.does("asks");
+    scene.until("a question", |talk| talk.stands == TalkStanding::Asks);
+    scene.until_state(LEFT);
+    fs::write(scene.desk.account.home.join("does"), "leaves").unwrap();
+    scene.until("the end", |talk| talk.stands == TalkStanding::Ended);
+    scene.until_state(LEFT);
+    assert_eq!(scene.keys(), [""; 0]);
+}
+
+#[test]
+fn no_control_character_of_words_left_to_the_person_reaches_the_program() {
+    let scene = Scene::resting();
+    let planted = "read\x1b[201~\r/quit\r\x1b\x03\x04\u{9b}201~\x1b]0;x\x07 this";
+    assert_eq!(scene.leaves(&Scene::message(planted)), Ok(Sent::TypedOnly));
+    scene.screen.wait_for("/quit");
+    scene.until_state(LEFT);
+    assert_eq!(scene.keys(), [""; 0]);
+    scene.types("\r");
+    scene.until("sent", |talk| talk.stands == TalkStanding::Answered);
+    assert_eq!(
+        scene.did()[1..],
+        ["entered read[201~", "/quit", "201~]0;x this"]
+    );
+}
+
+#[test]
+fn words_are_left_to_the_person_only_in_an_empty_line_that_nothing_stands_before() {
+    let scene = Scene::resting();
+    let passed = Scene::message("hello");
+    scene.types("half a w");
+    assert_eq!(scene.leaves(&passed), Err(NotTyped::HalfTyped));
+    scene.does("clears");
+    for (shows, why) in [
+        ("menu", NotTyped::MenuStands),
+        ("new look", NotTyped::LineNotFound),
+    ] {
+        scene.does(shows);
+        assert_eq!(scene.leaves(&passed), Err(why), "{shows}");
+    }
+    scene.does("asks");
+    scene.until("a question", |talk| talk.stands == TalkStanding::Asks);
+    assert_eq!(scene.leaves(&passed), Err(NotTyped::Asks));
+    fs::write(scene.desk.account.home.join("does"), "leaves").unwrap();
+    scene.until("the end", |talk| talk.stands == TalkStanding::Ended);
+    assert_eq!(scene.leaves(&passed), Err(NotTyped::Gone));
+    assert_eq!(scene.keys(), [""; 0]);
+    assert!(scene.view().sending.is_none());
 }
 
 #[test]

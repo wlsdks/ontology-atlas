@@ -2,10 +2,10 @@ use serde::Serialize;
 use serde_json::Value;
 
 /// The rate-limit headers together may not exceed this.
-pub(super) const META_LIMIT: usize = 512;
+const META_LIMIT: usize = 512;
 
 /// The anonymous, read-only request every GitHub lookup sends.
-pub(super) fn github_headers() -> Vec<(String, String)> {
+pub(crate) fn github_headers() -> Vec<(String, String)> {
     vec![
         ("Accept".into(), "application/vnd.github+json".into()),
         ("X-GitHub-Api-Version".into(), "2022-11-28".into()),
@@ -14,7 +14,7 @@ pub(super) fn github_headers() -> Vec<(String, String)> {
 
 /// What a GitHub answer says besides its body.
 #[derive(Debug, Default)]
-pub(super) struct Meta<'a> {
+pub(crate) struct Meta<'a> {
     pub status: u16,
     pub remaining: &'a str,
     pub reset: &'a str,
@@ -30,7 +30,7 @@ pub(super) fn header<'h>(headers: &'h reqwest::header::HeaderMap, name: &str) ->
 }
 
 impl<'a> Meta<'a> {
-    pub(super) fn of(status: u16, headers: &'a reqwest::header::HeaderMap) -> Self {
+    pub(crate) fn of(status: u16, headers: &'a reqwest::header::HeaderMap) -> Self {
         Self {
             status,
             remaining: header(headers, "x-ratelimit-remaining"),
@@ -38,6 +38,20 @@ impl<'a> Meta<'a> {
             retry_after: header(headers, "retry-after"),
         }
     }
+
+    /// The requests that this internet address has left, told with every answer.
+    pub(crate) fn requests_left(&self) -> Option<u64> {
+        self.remaining.parse().ok()
+    }
+
+    /// When GitHub counts anew, in Unix seconds: a later moment, and within a day.
+    pub(crate) fn counts_anew_at(&self, now: i64) -> Option<i64> {
+        self.reset.parse().ok().filter(|at| is_soon(*at, now))
+    }
+}
+
+const fn is_soon(at: i64, now: i64) -> bool {
+    at > now && at <= now.saturating_add(86_400)
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -49,6 +63,8 @@ pub struct PullLookupFailure {
 
 #[derive(Debug)]
 pub(crate) enum FetchError {
+    /// It is private, or there is none: without a sign-in GitHub answers both alike.
+    NotFound,
     Unavailable,
     RateLimited(Option<String>),
 }
@@ -68,7 +84,7 @@ impl FetchError {
                 kind: "rate-limited",
                 retry_at,
             }),
-            Self::Unavailable => Some(PullLookupFailure {
+            Self::NotFound | Self::Unavailable => Some(PullLookupFailure {
                 kind: "unavailable",
                 retry_at: None,
             }),
@@ -77,7 +93,7 @@ impl FetchError {
 }
 
 /// `success` is false for any status from 400 up, whose body is not read as an answer.
-pub(super) fn parse(
+pub(crate) fn parse(
     meta: &Meta<'_>,
     body: &[u8],
     max: usize,
@@ -89,7 +105,7 @@ pub(super) fn parse(
         return Err(FetchError::Unavailable);
     }
     let status = meta.status;
-    let remaining = meta.remaining.parse::<u64>().ok();
+    let remaining = meta.requests_left();
     let retry_after = meta
         .retry_after
         .parse::<i64>()
@@ -104,11 +120,14 @@ pub(super) fn parse(
         let retry_at = reset
             .into_iter()
             .chain(retry_after.and_then(|v| now.checked_add(v)))
-            .filter(|v| *v > now && *v <= now.saturating_add(86_400))
+            .filter(|at| is_soon(*at, now))
             .max()
             .and_then(rfc3339_time::Timestamp::from_unix_seconds)
             .map(rfc3339_time::Timestamp::to_text);
         return Err(FetchError::RateLimited(retry_at));
+    }
+    if status == 404 {
+        return Err(FetchError::NotFound);
     }
     if !success || !(200..300).contains(&status) {
         return Err(FetchError::Unavailable);
@@ -152,16 +171,16 @@ mod tests {
                     .to_text()
             );
         }
-        for fields in [
-            "403\t58\t1790000060\t",
-            "404\t0\t1790000060\t",
-            "500\t0\t1790000060\t",
-        ] {
+        for fields in ["403\t58\t1790000060\t", "500\t0\t1790000060\t"] {
             assert!(matches!(
                 parse(&meta(fields), b"", 20, false, NOW),
                 Err(FetchError::Unavailable)
             ));
         }
+        assert!(matches!(
+            parse(&meta("404\t0\t1790000060\t"), b"", 20, false, NOW),
+            Err(FetchError::NotFound)
+        ));
         for reset in [
             "invalid",
             "1790000000",
@@ -204,5 +223,8 @@ mod tests {
             (read.remaining, read.reset, read.retry_after),
             ("0", "1790000060", "")
         );
+        assert_eq!(read.requests_left(), Some(0));
+        assert_eq!(read.counts_anew_at(NOW), Some(NOW + 60));
+        assert_eq!(read.counts_anew_at(NOW + 60), None);
     }
 }

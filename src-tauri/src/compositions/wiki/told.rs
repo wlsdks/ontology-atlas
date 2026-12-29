@@ -4,7 +4,7 @@ use std::cmp::Reverse;
 use std::collections::HashMap;
 
 use hardened_git::{CommitId, GitReadError, RepoPath};
-use standing_reasons::{MOST_SHAPES, RecentReason, folder_of, left_of};
+use standing_reasons::{RecentReason, folder_of, left_of};
 
 use super::reads::{Asked, Reads};
 use super::row::{RecentChange, WikiChange, WikiPlace};
@@ -58,7 +58,6 @@ impl Reads {
                 &reason.committed_at,
                 &reason.said,
                 left,
-                MOST_SHAPES,
             );
             Some(Told {
                 reason: stands.reason,

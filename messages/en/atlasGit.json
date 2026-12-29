@@ -389,7 +389,11 @@
     "noLines": "No lines to show for this file",
     "find": "Find by file name",
     "previous": "Previous file",
-    "next": "Next file"
+    "next": "Next file",
+    "foldFile": "Hide the lines of {name}",
+    "showFile": "Show the lines of {name}",
+    "foldAll": "Fold every file",
+    "unfoldAll": "Unfold every file"
   },
   "history": {
     "title": "Commit history",
@@ -446,7 +450,8 @@
     "copyHash": "Copy the full hash",
     "brought": "{count} merged commits",
     "moreBody": "More of the description",
-    "lessBody": "Less of the description"
+    "lessBody": "Less of the description",
+    "close": "Close the commit"
   },
   "messageLabel": "Commit subject",
   "confirmButton": "Commit",
@@ -623,7 +628,7 @@
       "staging-not-restored": "All files are back, but not what was staged. The stash stays in Stashes.",
       "not-dropped": "All files are back. The stash could not be taken off the list and is still in Stashes."
     },
-    "dropAsk": "{count, plural, =0 {Delete this stash?} one {Delete this stash of # file?} other {Delete this stash of # files?}}",
+    "dropAsk": "{count, plural, =0 {Delete it?} one {Delete it, with its # file?} other {Delete it, with its # files?}}",
     "dropAskNote": "You can put it back until you close Atlas.",
     "dropYes": "Delete",
     "dropped": "Stash deleted.",
@@ -995,5 +1000,102 @@
       "there": "Open {folder} and press Pull there to try it yourself.",
       "nowhere": "Switch to {branch} and press Pull to try it yourself."
     }
+  },
+  "github": {
+    "place": "GitHub",
+    "placeLead": "See which commits passed CI, and how far they are deployed",
+    "leaves": "Atlas asks only when you press. It sends the repository name {repository}, this computer's internet address and the Atlas version. It does not sign in, and keeps no answer on disk.",
+    "ask": "Ask GitHub",
+    "askAgain": "Ask again",
+    "asking": "Asking GitHub",
+    "costOne": "Uses 1 of the 60 questions GitHub answers each hour without a sign-in.",
+    "costLeft": "{left} left until {time}.",
+    "asked": "GitHub's answer from {when}",
+    "fewLeft": "{left} questions left until {time}",
+    "state": {
+      "waiting": "Needs approval",
+      "failed": "Failed",
+      "running": "Running",
+      "queued": "Queued",
+      "passed": "Passed",
+      "cancelled": "Cancelled",
+      "skipped": "Skipped"
+    },
+    "line": {
+      "title": "{count, plural, one {Last commit of {branch}} other {Last # commits of {branch}}}",
+      "noRun": "No run",
+      "unknown": "Not asked yet",
+      "notKnown": "Not known",
+      "commit": "{title}, {state}, {when}"
+    },
+    "deploy": {
+      "ask": "Ask how far it is deployed",
+      "behind": "{count} behind",
+      "same": "Newest commit",
+      "none": "No deployments",
+      "sent": "Sent to {environment} {when}",
+      "askState": "Ask whether it arrived",
+      "success": "Deployed",
+      "failure": "Deployment failed",
+      "pending": "Deploying",
+      "inactive": "Replaced by a newer one",
+      "more": "{count, plural, one {# more environment on GitHub} other {# more environments on GitHub}}",
+      "moreAtLeast": "{count, plural, one {At least # more environment on GitHub} other {At least # more environments on GitHub}}",
+      "elsewhere": "Not on {branch}",
+      "title": "Deployments"
+    },
+    "row": {
+      "othersPassed": "{count, plural, one {# other run passed} other {# other runs passed}}",
+      "allPassed": "{count, plural, one {Its run passed} other {All # runs passed}}",
+      "newerHere": "{count, plural, one {# newer commit here was not checked} other {# newer commits here were not checked}}",
+      "notHere": "This commit is not on this computer",
+      "more": "{count, plural, one {Show # more branch that passed} other {Show # more branches that passed}}"
+    },
+    "runs": {
+      "title": "{count, plural, one {# CI run} other {# CI runs}}",
+      "none": "No CI run for this commit",
+      "seen": "As of {time}"
+    },
+    "job": {
+      "failedAt": "Failed at step {at} of {total}",
+      "runningAt": "At step {at} of {total}",
+      "waits": "Waits for someone to approve it on GitHub",
+      "passed": "{count, plural, one {# job passed} other {# jobs passed}}"
+    },
+    "openOnGitHub": "Open on GitHub",
+    "limit": {
+      "title": "GitHub answers again at {time}",
+      "body": "Without a sign-in, GitHub answers 60 questions an hour for one internet address. Everyone on that address shares them, and so does Atlas when it reads pull requests."
+    },
+    "private": {
+      "title": "GitHub shows no public repository {repository}",
+      "body": "It is private, or not on GitHub. Atlas asked without signing in, so it cannot tell which. Fetch, Pull, Push and History work as before."
+    },
+    "offline": {
+      "title": "Could not reach GitHub",
+      "body": "Check this computer's internet connection, then ask again. Atlas does not try again by itself."
+    },
+    "other": {
+      "title": "origin is not on GitHub",
+      "body": "origin is at {host}. Atlas reads CI runs and deployments from GitHub alone."
+    },
+    "noRuns": {
+      "title": "GitHub has no CI runs for this repository"
+    },
+    "openLog": "Read the log on GitHub",
+    "run": {
+      "started": "Started {when}"
+    }
+  },
+  "account": {
+    "press": "Account",
+    "title": "Account for this repository",
+    "author": "Commit author",
+    "authorUse": "Written on every commit made here",
+    "from": "Set in <code>{file}</code>",
+    "change": "Change",
+    "unfamiliar": "None of the last 200 commits carries this email",
+    "fromHere": "Set for this repository",
+    "hint": "Commits as {name}"
   }
 }

@@ -88,7 +88,7 @@ for (const [width, height] of WIDTHS) {
       const shown = (el: Element) => el.getClientRects().length > 0;
       const parts = [
         document.querySelector("[data-page-title]")!,
-        document.querySelector('[data-testid="git-branch"]')!,
+        ...document.querySelectorAll('[data-testid="git-branch"] :is([data-side-name], [data-testid="git-band-facts"])'),
         ...document.querySelectorAll('[data-fact="skips-hook"]'),
         document.querySelector('[data-testid="git-sync"]')!,
         ...document.querySelectorAll('[data-testid="git-side-open"]'),

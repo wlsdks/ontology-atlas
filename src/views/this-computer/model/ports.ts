@@ -48,23 +48,6 @@ export function appGroupsOf(lines: readonly PortLine[]): AppGroup[] {
   return groups;
 }
 
-/** `wide` things, then `slim` ones on a row of their own where there is one, each row as full as it can be. */
-export function packedRows<W, S>(wide: { items: readonly W[]; width: number }, slim: { items: readonly S[]; width: number }, box: { width: number; gap: number; rows: number }): { wide: W[]; slim: S[] }[] {
-  const fit = (room: number, width: number) => Math.max(0, Math.floor((room + box.gap) / (width + box.gap)));
-  const inARow = fit(box.width, wide.width);
-  // One row for both keeps room for a slim one; with more, the last is theirs.
-  const hasRowOfTheirs = box.rows > 1 && slim.items.length > 0;
-  const wideRows = hasRowOfTheirs ? box.rows - 1 : 1;
-  const inTheirRow = !hasRowOfTheirs && slim.items.length > 0 ? fit(box.width - slim.width - box.gap, wide.width) : inARow;
-  const shown = wide.items.slice(0, hasRowOfTheirs ? wideRows * inARow : inTheirRow);
-  const rows: { wide: W[]; slim: S[] }[] = [];
-  for (let at = 0; at < shown.length; at += inARow) rows.push({ wide: shown.slice(at, at + inARow), slim: [] });
-  if (hasRowOfTheirs || rows.length === 0) rows.push({ wide: [], slim: [] });
-  const last = rows.at(-1)!;
-  last.slim = slim.items.slice(0, fit(box.width - last.wide.length * (wide.width + box.gap), slim.width));
-  return rows.filter((row) => row.wide.length + row.slim.length > 0);
-}
-
 /** Rows of at most `most`, as even as they can be, so that every row fills the width. */
 export function evenRows<T>(all: readonly T[], most: number): T[][] {
   const count = Math.ceil(all.length / most);

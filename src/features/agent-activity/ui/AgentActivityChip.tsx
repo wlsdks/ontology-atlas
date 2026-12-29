@@ -1,42 +1,38 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
-import { Bell } from 'lucide-react';
 
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { Link } from '@/shared/ui/routing/link';
 import { topologyFocusAddress } from '@/entities/project';
-import { CHROME_SEGMENT_COUNT_CLASS, ChromeDivider, ChromeGroup, ChromeSegment } from '@/shared/ui/controls/chrome-group';
+import { ChromeGroup, ChromeSegment } from '@/shared/ui/controls/chrome-group';
 import { controlClass } from '@/shared/ui/control-class';
 import { RowButton } from '@/shared/ui/controls/controls';
 import { Surface } from '@/shared/ui/surfaces/surface';
 import { cn } from '@/shared/lib/cn';
 import { elapsedParts } from '@/shared/lib/agent-activity/elapsed';
-import { AgentInboxPanel } from './AgentInboxPanel';
-import { MarkAllReadDoor } from './MarkAllReadDoor';
 import { AgentWorkFact } from './AgentWorkFact';
 import { AgentMascotPresence } from './AgentMascotPresence';
-import { deriveBellInbox } from '../model/bell-inbox';
-import { useAgentActivityFeed } from '../model/use-agent-activity-feed';
+import type { AgentActivityFeed } from '../model/use-agent-activity-feed';
 import type { AgentLiveWorkInput } from '../model/agent-work-projection';
 
 /**
- * The status segment and the bell share one feed (no separate hooks, to avoid duplicating disk polling and read criteria); this root owns the feed, outer click, Escape and focus return.
+ * The live status and the box it opens. The page holds the feed, which the agent changes read too.
  * Atlas does not claim the agent is "Connected": only fresh heartbeats are present tense, otherwise "Last task N minutes ago".
  */
 export function AgentActivityChip({
+  feed,
   conversation,
   groupLabel,
   className,
-  suppressed = false,
   liveWork = null,
   conversationOpen = false,
   toldElsewhere = null,
   compact = false,
   onOpenChange,
   onOpenNode,
-  onOpenConversation,
   onOpenWork,
 }: {
+  feed: AgentActivityFeed;
   /**
    * The way into the conversation, in the form the group needs: `entry` (the agent's word) while no
    * status is shown, else `caret`, the ▾ that ends the status segment, so the agent is named once.
@@ -45,7 +41,6 @@ export function AgentActivityChip({
   /** The activity group's accessible name. */
   groupLabel?: string;
   className?: string;
-  suppressed?: boolean;
   liveWork?: AgentLiveWorkInput | null;
   /**
    * The conversation panel is open beside the map and already streams the in-app turn, so an in-app
@@ -64,40 +59,27 @@ export function AgentActivityChip({
    */
   compact?: boolean;
   /**
-   * Reports when the notification box opens and closes. The utility lane is `z-20` and creates a
+   * Reports when the box opens and closes. The utility lane is `z-20` and creates a
    * stacking context, so the box's `z-30` only works inside it; the lane is raised only while open so
    * the scrim (`--z-map-scrim`, 25) can still cover it.
    */
   onOpenChange?: (open: boolean) => void;
   onOpenNode?: (slug: string) => void;
-  /** The todo tab's door for a waiting request: the panel of the talk holds the answer, and an ontology write is reviewed against a directional diff in the permission card, so a 352px popover is the wrong place to decide it. */
-  onOpenConversation?: () => void;
   /** Opens the conversation the status speaks of; not given for an agent at work outside this app. */
   onOpenWork?: () => void;
-} = {}) {
+}) {
   const t = useTranslations('agentActivity');
   const format = useFormatter();
-  const feed = useAgentActivityFeed(liveWork, toldElsewhere !== null);
-  // Derived here: the bell's badge must know whether anything waits on the person before the panel opens.
-  const inbox = useMemo(
-    () =>
-      deriveBellInbox({
-        sessions: feed.sessions,
-        notifications: feed.notifications,
-        receipts: feed.workReceipts,
-        work: feed.inboxWork,
-        readAt: feed.readAt,
-        nowMs: feed.nowMs,
-      }),
-    [feed.sessions, feed.notifications, feed.workReceipts, feed.inboxWork, feed.readAt, feed.nowMs],
-  );
-  const todoCount = inbox.todos.length;
-  // One badge, two grades: something waiting on the person wins, else unread results. Not `feed.unreadCount`, which counts raw notifications while a task's start and end fold into one row.
-  const badgeCount = todoCount > 0 ? todoCount : inbox.unreadResults;
-  const [openSurface, setOpenSurface] = useState<'status' | 'notifications' | null>(null);
-  /* Which view the box holds, kept through the exit: `openSurface` goes null as the box starts closing, so a child conditioned on it would unmount and the rounded box fade out empty. Set by the press that opens a view and never cleared. */
-  const [renderedSurface, setRenderedSurface] = useState<'status' | 'notifications'>('notifications');
-  const open = openSurface !== null;
+  // Only a session at work has a status; finished work is listed in the agent changes, and the surface reads as the entry.
+  const sessionAtWork = feed.work.mode === 'live' || feed.work.mode === 'recent-write';
+  const isToldElsewhere = toldElsewhere !== null && (toldElsewhere.isAtWork
+    // Our own turn writes the heartbeat too, so it is another's only under another name.
+    ? feed.work.mode !== 'live' || feed.work.rawAgentName === toldElsewhere.agent
+    : (feed.work.updatedAt ?? 0) <= (toldElsewhere.lastEndMs ?? 0));
+  const showStatus = !isToldElsewhere && feed.showStatus && sessionAtWork && !(toldElsewhere === null && liveWork !== null && conversationOpen);
+  const [open, setOpen] = useState(false);
+  // The box leaves with its status, and does not come back by itself with the next one.
+  if (open && !showStatus) setOpen(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLElement | null>(null);
   const [panelVersion, setPanelVersion] = useState(0);
@@ -106,8 +88,6 @@ export function AgentActivityChip({
     setPanelVersion(value => value + 1);
   }, []);
   const statusRef = useRef<HTMLButtonElement | null>(null);
-  const bellRef = useRef<HTMLButtonElement | null>(null);
-  const openTriggerRef = useRef<'status' | 'bell'>('status');
 
   useLayoutEffect(() => {
     const panel = panelRef.current;
@@ -139,18 +119,12 @@ export function AgentActivityChip({
   // lane freezes in its raised state.
   useEffect(() => () => onOpenChange?.(false), [onOpenChange]);
 
-  const close = useCallback(
-    (returnFocus: boolean) => {
-      setOpenSurface(null);
-      if (returnFocus) {
-        const trigger = openTriggerRef.current === 'bell' ? bellRef.current : statusRef.current;
-        trigger?.focus();
-      }
-    },
-    [],
-  );
+  const close = useCallback((returnFocus: boolean) => {
+    setOpen(false);
+    if (returnFocus) statusRef.current?.focus();
+  }, []);
 
-  // The transient-surface contract (same as the settings gear and the trail): a self-closing anchored
+  // The transient-surface contract (same as the settings gear): a self-closing anchored
   // popover with no dim.
   useEscapeLayer({ open, onEscape: () => close(true) });
   useEffect(() => {
@@ -164,28 +138,6 @@ export function AgentActivityChip({
       document.removeEventListener('mousedown', handlePointerDown);
     };
   }, [open, close]);
-
-  // The inbox behind the bell is the one place that says the activity log could not be read, or that a newer Atlas wrote some of the work.
-  const showBell =
-    (feed.notificationsEnabled && feed.notifications.length > 0) || feed.workReceipts.length > 0 || feed.newerWorkLines > 0 || feed.newerHeartbeat || feed.activityLogUnreadable;
-  // Only a session at work has a status; finished work is the bell's, and the surface reads as the entry.
-  const sessionAtWork = feed.work.mode === 'live' || feed.work.mode === 'recent-write';
-  const isToldElsewhere = toldElsewhere !== null && (toldElsewhere.isAtWork
-    // Our own turn writes the heartbeat too, so it is another's only under another name.
-    ? feed.work.mode !== 'live' || feed.work.rawAgentName === toldElsewhere.agent
-    : (feed.work.updatedAt ?? 0) <= (toldElsewhere.lastEndMs ?? 0));
-  const showStatus = !isToldElsewhere && feed.showStatus && sessionAtWork && !(toldElsewhere === null && liveWork !== null && conversationOpen);
-  // While the stack has receded (during a datasheet investigation) its segments **unmount** — the
-  // stack disappears by `opacity-0` alone, so leaving them makes an invisible but pressable control.
-  // With nothing to say and nothing to open, they take up no space; the conversation entry stays.
-  if ((suppressed || (!showStatus && !showBell)) && !conversation) return null;
-  if (suppressed || (!showStatus && !showBell)) {
-    return (
-      <ChromeGroup aria-label={groupLabel} data-testid="map-activity-group" data-chrome-group="agent-activity" className={className}>
-        {conversation?.('entry')}
-      </ChromeGroup>
-    );
-  }
 
   const relative = (at: number) => format.relativeTime(new Date(at), feed.nowMs);
   const phase = feed.work.phase ? t(`phase.${feed.work.phase}`) : null;
@@ -216,17 +168,6 @@ export function AgentActivityChip({
   const targetPrefix = feed.work.mode === 'live' ? t('currentTarget') : t('lastTarget');
   // What a folded status keeps beside its dot: who works, or the step when the name is unknown.
   const foldedName = feed.agentName ?? (feed.work.mode === 'live' ? phase : null);
-  const openPanel = (trigger: 'status' | 'bell') => {
-    const surface = trigger === 'status' ? 'status' : 'notifications';
-    if (openSurface === surface) {
-      close(false);
-      return;
-    }
-    openTriggerRef.current = trigger;
-    setRenderedSurface(surface);
-    setOpenSurface(surface);
-  };
-
   const currentWork = (
     <>
       <span className="flex min-w-0 items-center justify-between gap-2">
@@ -245,21 +186,34 @@ export function AgentActivityChip({
     </>
   );
 
-  const segments = (
-    <>
+  return (
+    <div
+      ref={rootRef}
+      className="contents"
+      data-testid="agent-activity-chip"
+      data-work-mode={feed.work.mode}
+    >
+      {/* Mounted through the end of the work, so he can show that it ended well. */}
+      <AgentMascotPresence feed={feed} />
       {showStatus ? (
-        <>
+      <ChromeGroup
+        aria-label={groupLabel}
+        data-testid="map-activity-group"
+        data-chrome-group="agent-activity"
+        className={className}
+      >
+        <div className="contents" data-testid="agent-activity-dock" data-agent-activity-status-slot="utility-row-segment">
           <ChromeSegment
             ref={statusRef}
             aria-haspopup="true"
-            aria-expanded={openSurface === 'status'}
+            aria-expanded={open}
             aria-label={t('statusAria', { status: statusLabel })}
             title={statusLabel}
             data-testid="agent-activity-status-trigger"
             data-writing={feed.writing ? 'true' : 'false'}
             data-status-fold={compact ? 'compact' : 'labelled'}
-            onClick={() => openPanel('status')}
-            active={openSurface === 'status'}
+            onClick={() => (open ? close(false) : setOpen(true))}
+            active={open}
             className="gap-2"
             icon={
               <span
@@ -310,91 +264,14 @@ export function AgentActivityChip({
             ) : null}
           </ChromeSegment>
           {conversation?.('caret')}
-        </>
-      ) : null}
-      {!showStatus ? conversation?.('entry') : null}
-      {showBell ? (
-        <>
-          {showStatus || conversation ? <ChromeDivider /> : null}
-          <ChromeSegment
-            ref={bellRef}
-            active={openSurface === 'notifications'}
-            onClick={() => openPanel('bell')}
-            aria-haspopup="true"
-            aria-expanded={openSurface === 'notifications'}
-            aria-label={
-              todoCount > 0
-                ? t('bellTodoAria', { count: todoCount })
-                : inbox.unreadResults > 0
-                  ? t('bellUnreadAria', { count: inbox.unreadResults })
-                  : t('bellAria')
-            }
-            data-testid="agent-activity-bell"
-            data-agent-activity-bell-slot="utility-row-end"
-            /* The bell carries its own state: the glyph fills and the ink lifts to primary, so unread survives a squint and does not rely on the count or colour alone. */
-            className={cn(badgeCount > 0 && 'text-[color:var(--color-text-primary)]')}
-            icon={<Bell aria-hidden fill={badgeCount > 0 ? 'currentColor' : 'none'} />}
-            badge={
-              badgeCount > 0 ? (
-                <span
-                  data-testid="agent-activity-unread"
-                  data-badge-grade={todoCount > 0 ? 'waiting' : 'unread'}
-                  className={cn(
-                    CHROME_SEGMENT_COUNT_CLASS,
-                    'motion-swap-in',
-                    todoCount > 0 && 'bg-[color:var(--color-indigo-brand)] text-[color:var(--color-text-on-accent)]',
-                  )}
-                >
-                  {badgeCount > 99 ? '99+' : badgeCount}
-                </span>
-              ) : null
-            }
-          >
-            {/* With a count to show, below 1200px or beside a docked panel the word folds into the
-               accessible name, so the agent surface keeps the command bar's row; without one it is the last
-               word the map's toolbar gives up (`data-toolbar-folded`). */}
-            <span className={cn('group-data-[toolbar-folded~=bell-word]/map-toolbar:sr-only', badgeCount > 0 && (compact ? 'sr-only' : 'max-[1199px]:sr-only'))}>
-              {t('notificationTitle')}
-            </span>
-          </ChromeSegment>
-        </>
-      ) : null}
-    </>
-  );
-
-  return (
-    <div
-      ref={rootRef}
-      className="contents"
-      data-testid="agent-activity-chip"
-      data-work-mode={feed.work.mode}
-    >
-      {!suppressed && <AgentMascotPresence feed={feed} />}
-      {/* One activity group: the agent, what it is doing, and what it left. */}
-      <ChromeGroup
-        aria-label={groupLabel}
-        data-testid="map-activity-group"
-        data-chrome-group="agent-activity"
-        className={className}
-      >
-        {showStatus || showBell ? (
-          <div
-            className="contents"
-            data-testid="agent-activity-dock"
-            data-agent-activity-status-slot={showStatus ? 'utility-row-segment' : undefined}
-          >
-            {segments}
-          </div>
-        ) : null}
-      <Surface
+        </div>
+        <Surface
         ref={attachPanel}
         open={open}
         origin="top right"
         role="group"
-        aria-label={t(renderedSurface === 'notifications' ? 'notificationTitle' : 'inboxTitle')}
+        aria-label={t('inboxTitle')}
         data-testid="agent-activity-inbox"
-        data-agent-activity-panel={openSurface ?? undefined}
-        data-agent-activity-rendered={renderedSurface}
         className={cn(
           /*
            * The viewport is the hard ceiling: height is the viewport minus this box's own anchor, since
@@ -407,26 +284,11 @@ export function AgentActivityChip({
       >
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[color:var(--topology-floating-panel-divider)] px-3 py-2 font-mono text-caption uppercase tracking-[var(--tracking-caps-14)] text-[color:var(--color-text-quaternary)]">
           <span className="min-w-0 flex-1 truncate">
-            {t(renderedSurface === 'notifications' ? 'notificationTitle' : 'inboxTitle')}
+            {t('inboxTitle')}
           </span>
-          {/* Moves the read boundary in one press; shown only with something unread behind it, since a control that can change nothing is noise. */}
-          {renderedSurface === 'notifications' && inbox.unreadResults > 0 ? (
-            <MarkAllReadDoor
-              onPress={feed.markAllRead}
-              label={t('markAllReadCount', { count: inbox.unreadResults })}
-            />
-          ) : null}
         </div>
 
-        {renderedSurface === 'notifications' ? (
-          <AgentInboxPanel
-            inbox={inbox}
-            feed={feed}
-            onOpenNode={onOpenNode}
-            onOpenConversation={onOpenConversation}
-            onClose={() => close(true)}
-          />
-        ) : feed.work.mode !== 'idle' ? (
+        {feed.work.mode !== 'idle' ? (
           <section
             data-testid="agent-activity-current-work"
             className="min-h-0 overflow-y-auto px-3 py-3"
@@ -503,11 +365,13 @@ export function AgentActivityChip({
           </section>
         ) : null}
 
-        <p className="shrink-0 border-t border-[color:var(--topology-floating-panel-divider)] px-3 py-2 text-caption leading-label text-[color:var(--color-text-quaternary)]">
-          {t('inboxFooter')}
-        </p>
-      </Surface>
+        </Surface>
       </ChromeGroup>
+      ) : conversation ? (
+        <ChromeGroup aria-label={groupLabel} data-testid="map-activity-group" data-chrome-group="agent-activity" className={className}>
+          {conversation('entry')}
+        </ChromeGroup>
+      ) : null}
     </div>
   );
 }

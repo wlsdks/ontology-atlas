@@ -23,6 +23,8 @@ export interface CodeFolderOffer {
   note: ReactNode;
   /** The connection failed, or the recorded folder cannot be read: what `note` then says. */
   trouble: ReactNode | null;
+  /** The repository around the open folder is still being looked for, so nothing yet says there is none. */
+  isLooking: boolean;
   /** Opens the folder picker, for a stage whose own action is another press. */
   pick: () => void;
 }
@@ -148,6 +150,7 @@ export function useCodeFolderOffer({ vaultHandle, projectSlugs, docs, nodes, onC
     connections,
     offer: {
       pick,
+      isLooking: !source.proposalSettled,
       trouble,
       folder: folder ? { name: folderName(folder), path: folder, testId: 'code-folder-found' } : undefined,
       action,

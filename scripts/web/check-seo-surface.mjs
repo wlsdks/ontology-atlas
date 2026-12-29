@@ -177,9 +177,9 @@ export function evaluateSeoSurface({ sitemapXml, pages, messages }) {
     const head = heads.get(`/${l}/`);
     if (!head) continue;
     const home = head.canonicals[0];
-    const headline = messages[l]?.overview?.sections?.start?.head1;
+    const headline = messages[l]?.overview?.first?.head1;
     if (typeof headline !== 'string' || headline.length === 0) {
-      fail('4-desktop-copy', `messages/${l}.json has no overview.sections.start.head1; the needle is unusable`);
+      fail('4-desktop-copy', `messages/${l}.json has no overview.first.head1; the needle is unusable`);
       continue;
     }
     if (!home || !byLoc.has(home)) {
@@ -188,7 +188,7 @@ export function evaluateSeoSurface({ sitemapXml, pages, messages }) {
     }
     const homePath = new URL(home).pathname;
     if (!headingNames(pages.get(homePath) ?? '').some((name) => name.includes(headline))) {
-      fail('4-desktop-copy', `${home} (canonical home of /${l}/) has no h1 carrying the gateway headline overview.sections.start.head1`);
+      fail('4-desktop-copy', `${home} (canonical home of /${l}/) has no h1 carrying the gateway headline overview.first.head1`);
     }
   }
 

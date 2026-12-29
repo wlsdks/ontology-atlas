@@ -217,6 +217,7 @@ describe('SavedConstellationsControl — opened by another control', () => {
       </IntlProvider>,
     );
     expect(screen.getByRole('region', { name: koMessages.constellations.listTitle })).toBeInTheDocument();
+    expect(screen.getByTestId('saved-constellations-control'), 'the title bar rises over the concept list by this mark').toHaveAttribute('data-lane-popover', 'open');
     // The View button opens its own menu there: a pointer press and a keyboard one both close the list.
     fireEvent.pointerDown(anchor);
     expect(onListOpenChange).toHaveBeenLastCalledWith(false);

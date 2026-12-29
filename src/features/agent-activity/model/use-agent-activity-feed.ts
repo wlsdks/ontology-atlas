@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocale } from 'use-intl';
 
-import { heldFolderOf, useLocalVaultState, useVaultIdentityScope } from '@/entities/vault-session';
+import { freshHeartbeat, heldFolderOf, useLocalVaultState, useVaultIdentityScope } from '@/entities/vault-session';
 import {
   forgetLegacyUnscopedReadAt,
   readReadAt,
@@ -14,17 +14,12 @@ import {
   AGENT_TASK_VISIBLE_WINDOW_MS,
   activeSession,
   deriveAgentWorkSessions,
-  type AgentWorkSession,
 } from '@/shared/lib/agent-activity/agent-work-session';
 import {
-  AGENT_NOTIFICATION_KINDS,
-  countUnread,
-  deriveTaskNotifications,
-  filterNotifications,
-  mergeNotifications,
+  mergeNotices,
   risenVaultProblems,
-  type AgentNotification,
   type AgentNotificationKind,
+  type FolderNotice,
   type VaultProblemCounts,
 } from '@/shared/lib/agent-activity/agent-notifications';
 import {
@@ -43,12 +38,12 @@ import {
   type AgentLiveWorkInput,
   type AgentWorkProjection,
 } from './agent-work-projection';
-import type { WorkDecision } from '@/shared/contract/vault';
 import { workDecisionsOf } from '@/shared/lib/agent-activity/agent-work';
+import { deriveAgentChanges, type AgentChanges } from './agent-changes';
 import { activityEntriesOf } from '@/shared/lib/agent-activity/agent-activity-log';
 
 /**
- * One derivation for "what is happening in my folder": the status chip and the bell read the same one, or one says "working" while the other is silent.
+ * One derivation for "what is happening in my folder": the status and the agent changes read the same one, or one says "working" while the other is silent.
  * Sources: `activity.jsonl` (start and end of work, survives a refresh), the manifest snapshot (domains and bridges, so a `(batch)` write is not missed) and the folder's health in Rust (dangling references and cycles).
  * Health reads every document, so it is asked only at work boundaries (once every few minutes), never per poll; the first piece of work only establishes the baseline and raises no problem notification.
  */
@@ -85,38 +80,40 @@ export interface AgentActivityFeed {
   writing: boolean;
   /** The work the status speaks of. */
   work: AgentWorkProjection;
-  /** The work the inbox lists, this app's own talk included. */
-  inboxWork: AgentWorkProjection;
   lastAt: number | null;
   /** The product name of the agent that identified itself in the last work; the raw id stays in `work.rawAgentName`. Null when unknown. */
   agentName: string | null;
   /** The last target — filled **only when the slug really exists in the manifest.** */
   lastNode: VaultShapeNode | null;
   lastTargetUnnamed: boolean;
-  notifications: AgentNotification[];
-  sessions: AgentWorkSession[];
-  /** The activity log is there but could not be read: `sessions` is empty for a failure, not for a quiet folder. */
-  activityLogUnreadable: boolean;
-  workReceipts: WorkDecision[];
-  /** Lines of the agent work log a newer Atlas wrote, which no row stands for. */
-  newerWorkLines: number;
-  /** A newer Atlas wrote the heartbeat, so an agent at work now may be missing here. */
-  newerHeartbeat: boolean;
-  unreadCount: number;
-  readAt: number;
-  notificationsEnabled: boolean;
-  markAllRead: () => void;
-  /** Moves the boundary to one row's own time: opening a row in a newest-first list means everything under it was seen. Never moves backwards. */
-  markReadUpTo: (at: number) => void;
+  /** The concepts of the open folder by their document, for a name and a kind. */
+  conceptOf: (slug: string) => VaultShapeNode | null;
+  changes: AgentChanges;
+  /** Why the changes may be short of one; empty when every record was read. */
+  gaps: AgentChangesGap[];
+  /** A person may turn the changes off in Settings. */
+  changesEnabled: boolean;
+  markAllSeen: () => void;
 }
+
+export type AgentChangesGap =
+  | { kind: 'unreadable' }
+  /** Lines of the agent work log a newer Atlas wrote, which no row stands for. */
+  | { kind: 'newerLines'; count: number }
+  /** A newer Atlas wrote the heartbeat, so an agent at work now may be missing. */
+  | { kind: 'newerHeartbeat' };
+
+/** Part of a record, or all of it, did not read. */
+const isShort = (record: { kind: 'read'; damaged: number } | { kind: 'absent' | 'unreadable' } | null | undefined): boolean =>
+  record?.kind === 'unreadable' || (record?.kind === 'read' && record.damaged > 0);
 
 /** `isOwnToldElsewhere`: the status leaves `liveWork` out and speaks of what the folder's files tell. */
 export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null, isOwnToldElsewhere = false): AgentActivityFeed {
   const { agentActivityLog, agentActivityStatus, agentWork, manifest, status } = useLocalVaultState('agentActivityLog', 'agentActivityStatus', 'agentWork', 'manifest', 'status');
   const locale = useLocale();
   const statusEnabled = useAgentActivityStatusEnabled();
-  const notificationsEnabled = useAgentNotificationsEnabled();
-  const mutedKinds = useMutedAgentNotificationKinds();
+  const changesEnabled = useAgentNotificationsEnabled();
+  const mutedKinds = useMutedAgentNotificationKinds() as ReadonlySet<AgentNotificationKind>;
 
   const vaultScope = useVaultIdentityScope();
   const nowMs = useVisibleClock(TICK_MS);
@@ -128,19 +125,15 @@ export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null,
   );
   // Clears the pre-scoping global key once; nobody reads it, but leaving it invites "what is this".
   useEffect(forgetLegacyUnscopedReadAt, []);
-  const [liveEvents, setLiveEvents] = useState<readonly AgentNotification[]>([]);
+  const [notices, setNotices] = useState<readonly FolderNotice[]>([]);
 
   const sessions = useMemo(
     () => deriveAgentWorkSessions(activityEntriesOf(agentActivityLog), nowMs),
     [agentActivityLog, nowMs],
   );
-  const inboxWork = useMemo(
-    () => deriveAgentWorkProjection(agentActivityStatus, sessions, nowMs, liveWork),
-    [agentActivityStatus, liveWork, sessions, nowMs],
-  );
   const work = useMemo(
-    () => (isOwnToldElsewhere && liveWork ? deriveAgentWorkProjection(agentActivityStatus, sessions, nowMs) : inboxWork),
-    [agentActivityStatus, inboxWork, isOwnToldElsewhere, liveWork, sessions, nowMs],
+    () => deriveAgentWorkProjection(agentActivityStatus, sessions, nowMs, isOwnToldElsewhere ? null : liveWork),
+    [agentActivityStatus, isOwnToldElsewhere, liveWork, sessions, nowMs],
   );
   const last = sessions.at(-1) ?? null;
   const busy = Boolean(activeSession(sessions));
@@ -179,16 +172,16 @@ export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null,
     reportedSessionRef.current = settledId;
     taskStartSnapshotRef.current = null;
 
-    const produced: AgentNotification[] = [];
+    const produced: FolderNotice[] = [];
     if (before) {
       const shape = diffVaultShape(before, snapshot);
       for (const node of shape.domainsAdded) {
-        produced.push({ id: `${settledId}:domain-added:${node.slug}`, kind: 'domain-added', at: settledEndAt, node });
+        produced.push({ taskId: settledId, id: `${settledId}:domain-added:${node.slug}`, kind: 'domain-added', at: settledEndAt, node });
       }
       for (const node of shape.domainsRemoved) {
         // You cannot fly to a node that is gone — state the name only, with no link.
         produced.push({
-          id: `${settledId}:domain-removed:${node.slug}`,
+          taskId: settledId, id: `${settledId}:domain-removed:${node.slug}`,
           kind: 'domain-removed',
           at: settledEndAt,
           node: null,
@@ -197,7 +190,7 @@ export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null,
       }
       for (const node of shape.bridges) {
         produced.push({
-          id: `${settledId}:bridge:${node.slug}`,
+          taskId: settledId, id: `${settledId}:bridge:${node.slug}`,
           kind: 'bridge-inserted',
           at: settledEndAt,
           node,
@@ -211,7 +204,7 @@ export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null,
       // value either (it needs the previous snapshot as state). The cascading render happens once, when
       // work ends — measured, once every few minutes.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setLiveEvents((current) => mergeNotifications(produced, current));
+      setNotices((current) => mergeNotices(produced, current));
     }
   }, [settledId, settledEndAt, snapshot, docs]);
 
@@ -230,8 +223,8 @@ export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null,
       // the end of every piece of work is nagging, not notification.
       const problems = baseline ? risenVaultProblems(baseline, health) : null;
       if (!problems) return;
-      setLiveEvents((events) =>
-        mergeNotifications([{ id: `${settledId}:problem`, kind: 'vault-problem', at: settledEndAt, node: null, problems }], events));
+      setNotices((events) =>
+        mergeNotices([{ taskId: settledId, id: `${settledId}:problem`, kind: 'vault-problem', at: settledEndAt, node: null, problems }], events));
     }, () => undefined);
     return () => {
       current = false;
@@ -243,28 +236,18 @@ export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null,
   const lastSlug = work.targetSlug;
   const lastNode = lastSlug ? (snapshot?.nodes.get(lastSlug) ?? null) : null;
 
-  const notifications = useMemo(() => {
-    const enabled = new Set(
-      AGENT_NOTIFICATION_KINDS.filter((kind) => !mutedKinds.has(kind)),
-    ) as ReadonlySet<AgentNotificationKind>;
-    const merged = mergeNotifications(deriveTaskNotifications(sessions), liveEvents);
-    return filterNotifications(merged, enabled).map((item) => {
-      if (!item.node) return item;
-      const resolved = snapshot?.nodes.get(item.node.slug) ?? null;
-      return resolved ? { ...item, node: resolved } : { ...item, node: null, label: item.label };
-    });
-  }, [sessions, liveEvents, mutedKinds, snapshot]);
+  const conceptOf = useCallback((slug: string) => snapshot?.nodes.get(slug) ?? null, [snapshot]);
+  const changes = useMemo(
+    () => deriveAgentChanges({ sessions, notices, decisions: workDecisionsOf(agentWork), heartbeat: freshHeartbeat(agentActivityStatus), mutedKinds, readAt }),
+    [sessions, notices, agentWork, agentActivityStatus, mutedKinds, readAt],
+  );
+  const gaps: AgentChangesGap[] = [];
+  if (isShort(agentActivityLog) || isShort(agentWork) || (agentActivityLog?.kind === 'read' && agentActivityLog.newer > 0)) gaps.push({ kind: 'unreadable' });
+  if (agentWork.kind === 'read' && agentWork.newer > 0) gaps.push({ kind: 'newerLines', count: agentWork.newer });
+  if (agentActivityStatus?.kind === 'newer') gaps.push({ kind: 'newerHeartbeat' });
 
-  const markReadUpTo = useCallback((at: number) => {
-    if (!Number.isFinite(at)) return;
-    const current = readReadAt(vaultScope);
-    if (at <= current) return;
-    writeReadAt(vaultScope, at);
-    window.dispatchEvent(new CustomEvent(READ_AT_EVENT));
-  }, [vaultScope]);
-
-  const markAllRead = useCallback(() => {
-    // Even if storing is refused, the event marks it read for the current session.
+  const markAllSeen = useCallback(() => {
+    // Even if storing is refused, the event marks it seen for the current session.
     writeReadAt(vaultScope, Date.now());
     window.dispatchEvent(new CustomEvent(READ_AT_EVENT));
   }, [vaultScope]);
@@ -274,21 +257,14 @@ export function useAgentActivityFeed(liveWork: AgentLiveWorkInput | null = null,
     nowMs,
     writing: work.mode === 'live',
     work,
-    inboxWork,
     lastAt,
     agentName: work.agentName,
     lastNode,
     lastTargetUnnamed: lastAt !== null && lastNode === null,
-    notifications: notificationsEnabled ? notifications : [],
-    sessions,
-    activityLogUnreadable: agentActivityLog?.kind === 'unreadable' || agentWork.kind === 'unreadable',
-    workReceipts: workDecisionsOf(agentWork),
-    newerWorkLines: agentWork.kind === 'read' ? agentWork.newer : 0,
-    newerHeartbeat: agentActivityStatus?.kind === 'newer',
-    unreadCount: notificationsEnabled ? countUnread(notifications, readAt) : 0,
-    readAt,
-    notificationsEnabled,
-    markAllRead,
-    markReadUpTo,
+    conceptOf,
+    changes,
+    gaps,
+    changesEnabled,
+    markAllSeen,
   };
 }

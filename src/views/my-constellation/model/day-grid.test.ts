@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { dayAfterKey, dayGridOf } from './day-grid';
 
-const day = (date: string, commits: number, sessions = 0) => ({ date, commits, sessions });
+const day = (date: string, commits: number, sessions = 0) => ({ date, commits, sessions, agents: commits > 0 ? [{ agent: 'claude' as const, commits }] : [] });
 
 describe('dayGridOf', () => {
   it.each([
@@ -27,6 +27,15 @@ describe('dayGridOf', () => {
 
   it('counts only the days it draws', () => {
     expect(dayGridOf({ lastDate: '2026-12-28', days: [day('2025-12-24', 5), day('2025-12-29', 5)] }).recorded).toBe(1);
+  });
+
+  it('counts the days of each agent, a day of two for both, and names none that has no day', () => {
+    const { agents, days } = dayGridOf({
+      lastDate: '2026-12-28',
+      days: [day('2026-12-26', 1), { ...day('2026-12-27', 2), agents: [{ agent: 'claude', commits: 2 }, { agent: 'codex', commits: 1 }] }, day('2026-12-28', 0, 1), day('2025-12-20', 4)],
+    });
+    expect(agents).toEqual([{ agent: 'claude', days: 2 }, { agent: 'codex', days: 1 }]);
+    expect(days.at(-2)).toMatchObject({ commits: 2, agents: [{ agent: 'claude', commits: 2 }, { agent: 'codex', commits: 1 }] });
   });
 
   it('names a month over the first week that begins in it', () => {

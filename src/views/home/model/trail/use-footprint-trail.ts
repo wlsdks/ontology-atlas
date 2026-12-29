@@ -10,6 +10,7 @@ import { COPY_FEEDBACK_RESET_MS } from "@/shared/lib/clipboard/use-copy-feedback
 import {
   buildTrailStepLinks,
   collapseFootprintTrail,
+  domainsAbove,
   formatFootprintTrailAgentPacket,
   TRAIL_STEP_UNRELATED,
   type FootprintTrailEntry,
@@ -19,7 +20,7 @@ import {
 import {
   adoptSessionTrailScope,
   clearSessionTrail,
-  useSessionTrailSteps,
+  useSessionTrail,
   visitSessionTrail,
 } from "./session-trail-store";
 import { holdFor } from "@/shared/lib/scheduling/delays";
@@ -46,7 +47,7 @@ export interface UseFootprintTrailArgs {
 
 export interface UseFootprintTrailResult {
   footprintTrailEntries: FootprintTrailEntry[];
-  footprintTrailStepCaptions: (TrailStepCaption | null)[];
+  footprintPacket: () => string;
   footprintVisitedIds: string[];
   footprintPacketCopied: boolean;
   copyFootprintPacket: () => Promise<void>;
@@ -66,7 +67,7 @@ export function useFootprintTrail({
   relationLabelOf,
 }: UseFootprintTrailArgs): UseFootprintTrailResult {
   const t = useTranslations("topology");
-  const walked = useSessionTrailSteps(trailScope);
+  const { steps: walked, visitedAt } = useSessionTrail(trailScope);
   // The walk is recorded while the path is off, so turning it on shows the whole of it.
   const footprintTrail = walkedPathPreference.use() ? walked : NO_STEPS;
   // The selection that arrives with a folder switch still names the old folder's concept.
@@ -87,43 +88,39 @@ export function useFootprintTrail({
     () => new Map((insightNodes ?? []).map((n) => [n.id, n])),
     [insightNodes],
   );
-  /**
-   * Only the last visit per concept, since repeating a concept in the packet is noise; the map
-   * keeps the raw steps.
-   */
-  const footprintTrailEntries = useMemo<FootprintTrailEntry[]>(() => {
-    const entries: FootprintTrailEntry[] = [];
-    for (const id of collapseFootprintTrail(footprintTrail)) {
-      const node = footprintNodeLookup.get(id);
-      if (!node) continue;
-      const target = resolveNodeAgentTarget(insightNodeById.get(id));
-      entries.push({
-        id,
-        title: node.label,
-        kind: node.kind,
-        slug: target.documented ? target.ref : null,
-      });
-    }
-    return entries;
-  }, [footprintTrail, footprintNodeLookup, insightNodeById]);
   const footprintVisitedIds = useMemo(
     () => footprintTrail.filter((id) => footprintNodeLookup.has(id)),
     [footprintTrail, footprintNodeLookup],
   );
+  /** Only the last visit per concept; the map keeps the raw steps. */
+  const footprintRowIds = useMemo(() => collapseFootprintTrail(footprintVisitedIds), [footprintVisitedIds]);
   /**
-   * How each row's last visit was reached (`relation_notes`), shared by the timeline and the
+   * How each row's last visit was reached (`relation_notes`), shared by the list and the
    * packet. The edge scan and the naming stay in two memos because `relationLabelOf` is a new
    * closure every render.
    */
   const footprintTrailStepLinks = useMemo(
-    () =>
-      buildTrailStepLinks(
-        footprintTrail,
-        footprintTrailEntries.map((entry) => entry.id),
-        insightEdges ?? [],
-      ),
-    [footprintTrail, footprintTrailEntries, insightEdges],
+    () => buildTrailStepLinks(footprintTrail, footprintRowIds, insightEdges ?? []),
+    [footprintTrail, footprintRowIds, insightEdges],
   );
+  const footprintTrailEntries = useMemo<FootprintTrailEntry[]>(() => {
+    const domains = domainsAbove(footprintRowIds, insightEdges ?? [], (id) => footprintNodeLookup.get(id));
+    return footprintRowIds.map((id, index) => {
+      const node = footprintNodeLookup.get(id)!;
+      const target = resolveNodeAgentTarget(insightNodeById.get(id));
+      const link = footprintTrailStepLinks[index];
+      return {
+        id,
+        title: node.label,
+        kind: node.kind,
+        slug: target.documented ? target.ref : null,
+        step: footprintVisitedIds.lastIndexOf(id) + 1,
+        at: visitedAt.get(id) ?? 0,
+        domain: node.kind === "domain" ? null : (domains.get(id) ?? null),
+        joinsPrevious: link !== null && link !== undefined && link !== TRAIL_STEP_UNRELATED,
+      };
+    });
+  }, [footprintNodeLookup, footprintRowIds, footprintTrailStepLinks, footprintVisitedIds, insightEdges, insightNodeById, visitedAt]);
   const footprintTrailStepCaptions = useMemo<(TrailStepCaption | null)[]>(
     () =>
       footprintTrailStepLinks.map((link) =>
@@ -139,9 +136,9 @@ export function useFootprintTrail({
     const timer = holdFor(() => setFootprintPacketCopied(false), COPY_FEEDBACK_RESET_MS);
     return () => timer();
   }, [footprintPacketCopied]);
-  const copyFootprintPacket = useCallback(async () => {
-    if (footprintTrailEntries.length === 0) return;
-    const ok = await copyText(
+  /** The walk as a prompt an agent can act on. */
+  const footprintPacket = useCallback(
+    () =>
       formatFootprintTrailAgentPacket(
         footprintTrailEntries,
         {
@@ -154,13 +151,14 @@ export function useFootprintTrail({
         },
         footprintTrailStepCaptions,
       ),
-    );
-    if (!ok) return;
-    setFootprintPacketCopied(true);
-  }, [footprintTrailEntries, footprintTrailStepCaptions, t]);
-  // Footprint lens: true while the popover is open, with no new mode or URL state. The map dims
-  // ego edges and keeps only visited nodes lit; no trail line is drawn, since a line means a
-  // relation. Refs, not state, because state re-rendered the page tree on every toggle and hover.
+    [footprintTrailEntries, footprintTrailStepCaptions, t],
+  );
+  const copyFootprintPacket = useCallback(async () => {
+    if (footprintTrailEntries.length === 0) return;
+    if (await copyText(footprintPacket())) setFootprintPacketCopied(true);
+  }, [footprintPacket, footprintTrailEntries]);
+  // Footprint lens: true while the list of visits is open. The map dims
+  // ego edges and keeps only visited nodes lit; a line is drawn only over a relation. Refs, not state, because state re-rendered the page tree on every toggle and hover.
   const footprintLensActiveRef = useRef(false);
   const footprintBrushNodeIdRef = useRef<string | null>(null);
   const handleFootprintLens = useCallback((active: boolean) => {
@@ -180,7 +178,7 @@ export function useFootprintTrail({
   }, []);
   return {
     footprintTrailEntries,
-    footprintTrailStepCaptions,
+    footprintPacket,
     footprintVisitedIds,
     footprintPacketCopied,
     copyFootprintPacket,

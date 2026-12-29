@@ -35,8 +35,6 @@ pub(crate) struct WikiChange {
     pub(crate) files: Vec<WikiFile>,
     /// Files beside those named.
     pub(crate) more_files: Count,
-    /// The form of those lines, two numbers for each: the letters before its first one and before its end.
-    pub(crate) shapes: Vec<u8>,
 }
 
 #[wire(output)]
@@ -47,25 +45,17 @@ pub(crate) struct WikiFile {
 }
 
 impl WikiChange {
-    pub(super) fn of(change: &Change, shapes: usize) -> Self {
+    pub(super) fn of(change: &Change) -> Self {
         Self::told(
             change.commit.as_str(),
             &change.committed_at,
             &change.said,
             &change.left,
-            shapes,
         )
     }
 
-    pub(super) fn told(
-        commit: &str,
-        committed_at: &str,
-        said: &Said,
-        left: &Left,
-        shapes: usize,
-    ) -> Self {
+    pub(super) fn told(commit: &str, committed_at: &str, said: &Said, left: &Left) -> Self {
         let files = left.files.iter().take(FILES_NAMED);
-        let shapes = left.shapes.iter().take(shapes);
         Self {
             commit: commit.to_string(),
             committed_at: Moment::parse(committed_at),
@@ -75,7 +65,6 @@ impl WikiChange {
             lines: Count::of(left.lines),
             files: files.map(WikiFile::of).collect(),
             more_files: count(left.files.len().saturating_sub(FILES_NAMED)),
-            shapes: shapes.flat_map(|one| [one.indent, one.length]).collect(),
         }
     }
 }

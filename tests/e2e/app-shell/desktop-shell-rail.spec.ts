@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { ON_A_MAC } from "../browsers-of-each-system";
 import { installDesktopRailRuntime } from "../desktop-rail-arrival-harness";
 import { waitForBoxStill } from "../settle";
+
+// This computer stands on the rail on a Mac alone.
+test.use({ userAgent: ON_A_MAC });
 
 /**
  * The rail is present and has stopped moving.
@@ -52,9 +56,9 @@ test.describe("left rail of the desktop shell", () => {
     await expect(page.locator("[data-page-title]").first()).toBeVisible({ timeout: 15_000 });
     await railSettled(page);
     const tiles = page.locator('[data-testid^="app-nav-rail-item-"]');
-    await expect(tiles).toHaveCount(4);
+    await expect(tiles).toHaveCount(5);
     const ids = await tiles.evaluateAll((elements) => elements.map((el) => el.getAttribute("data-testid")));
-    expect(ids).toEqual(["app-nav-rail-item-library", "app-nav-rail-item-workStatus", "app-nav-rail-item-changes", "app-nav-rail-item-agents"]);
+    expect(ids).toEqual(["app-nav-rail-item-library", "app-nav-rail-item-workStatus", "app-nav-rail-item-changes", "app-nav-rail-item-agents", "app-nav-rail-item-thisComputer"]);
     await expect(page.locator('[data-testid^="app-nav-rail-item-"][data-active="true"]')).toHaveAttribute("data-testid", "app-nav-rail-item-workStatus");
   });
 });

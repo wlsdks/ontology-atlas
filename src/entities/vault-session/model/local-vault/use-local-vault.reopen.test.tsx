@@ -216,6 +216,23 @@ describe('useLocalVaultInternal: reopening a recent vault on desktop', () => {
     expect(store.putLocalFsHandle).not.toHaveBeenCalled();
   });
 
+  it('leaves the open folder open, and answers why, when another one picked from the list is gone', async () => {
+    store.getLocalFsHandle.mockResolvedValue(desktopRecord());
+    store.verifyHandlePermission.mockResolvedValue('granted');
+    heldOpens.read.mockResolvedValue(successfulBuild());
+    const hook = await mountHook();
+    await waitFor(() => expect(hook.result.current.status).toBe('loaded'));
+    const { handle, manifest } = hook.result.current;
+    tauri.tauriVaultPathExists.mockResolvedValue(false);
+
+    const answer = await act(() => hook.result.current.openRecent({ ...desktopRecord(), desktopRootPath: '/Users/dana/gone' }));
+
+    expect(answer).toMatchObject({ opened: false, refusal: 'path-missing' });
+    expect(hook.result.current).toMatchObject({ status: 'loaded', errorCode: null });
+    expect(hook.result.current.handle).toBe(handle);
+    expect(hook.result.current.manifest).toBe(manifest);
+  });
+
   it('a present-but-ungranted vault after the access-scope update is grant-needed, not path-missing', async () => {
     // The desktop refuses a real folder the user has not re-granted with this code; the
     // folder is there, so the person must re-confirm access, not be told it is gone.

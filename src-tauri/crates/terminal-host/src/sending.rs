@@ -18,6 +18,17 @@ pub struct OwnMessage {
     pub(crate) text: String,
     pub(crate) limit: TurnLimit,
     pub(crate) by: Option<WrittenBy>,
+    pub(crate) entered_by: EnteredBy,
+}
+
+/// Who presses Return behind a message that stands in the input line.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum EnteredBy {
+    #[default]
+    Atlas,
+    /// Atlas types the words and leaves them there. They are the person's own from their Return on, so
+    /// they are held to no limit but the conversation's.
+    ThePerson,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -45,6 +56,7 @@ impl OwnMessage {
             text,
             limit,
             by: None,
+            entered_by: EnteredBy::default(),
         })
     }
 
@@ -59,6 +71,17 @@ impl OwnMessage {
     #[must_use]
     pub fn held_to(self, limit: TurnLimit) -> Self {
         Self { limit, ..self }
+    }
+
+    #[must_use]
+    pub fn entered_by(self, entered_by: EnteredBy) -> Self {
+        Self { entered_by, ..self }
+    }
+
+    /// Whether it begins with a sign that can have the program or a shell take it for a command.
+    #[must_use]
+    pub fn begins_as_a_command(&self) -> bool {
+        self.text.starts_with(['/', '!'])
     }
 
     /// Whether the agent runs it itself: it hands it to no model, and may tell nothing of it.
@@ -168,7 +191,7 @@ pub enum Sent {
     Entered,
     /// A command. What came of it stands in the terminal, and the agent need not say it back.
     CommandEntered,
-    /// A line for the shell: it stands in the input line, and the person enters it there.
+    /// A line for the shell, or words the person is to enter: it stands in the input line, and they enter it there.
     TypedOnly,
     /// It was given before.
     Known,

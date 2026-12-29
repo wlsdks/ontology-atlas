@@ -1,4 +1,3 @@
-import type { CanvasBackground } from "@/shared/lib/preferences/canvas-appearance-preferences";
 import type { OntologyMapProps } from "../OntologyMap";
 
 import {
@@ -13,7 +12,6 @@ import type { UseTopologyLoopArgs } from "./topology-loop-contract";
 interface Dependencies {
   relationCaptions: UseTopologyLoopArgs["relationCaptions"];
   previewEdge: NonNullable<OntologyMapProps["previewEdge"]> | null;
-  canvasBackground: CanvasBackground;
   ambientSleepDelayMs: number | undefined;
   visitedTrail: readonly string[];
   trailLensActiveRef: RefObject<boolean> | undefined;
@@ -31,7 +29,6 @@ interface Dependencies {
 export function useTopologyPresentationState({
   relationCaptions,
   previewEdge,
-  canvasBackground,
   ambientSleepDelayMs,
   visitedTrail,
   trailLensActiveRef,
@@ -72,7 +69,6 @@ export function useTopologyPresentationState({
     if (previewEdge) previewEdgeHeldRef.current = previewEdge;
   }, [previewEdge]);
 
-  const canvasBackgroundRef = useRef<CanvasBackground>(canvasBackground);
 
   const footprintStepColorRef = useRef<string>("#ececf0");
 
@@ -121,7 +117,7 @@ export function useTopologyPresentationState({
   const tierRevealRef = useRef<TierRevealConfig>(tierReveal);
   return {
     annotationRef, previewEdgePropRef, previewEdgeHeldRef, previewSignatureRef,
-    previewAlphaRef, previewCommitRef, previewTransitionRef, canvasBackgroundRef,
+    previewAlphaRef, previewCommitRef, previewTransitionRef,
     footprintStepColorRef, footprintTrailLengthRef, footprintAppearAtRef,
     ambientSleepDelayRef, visitedTrailRef, visitedTrailSetRef, drawnTrailLensRef, trailLensPropRef,
     trailBrushPropRef, panelHoverPropRef, agentFocusNodeIdRef, spotlightIdsRef,

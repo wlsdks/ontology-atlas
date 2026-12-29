@@ -163,7 +163,6 @@ const FIXTURE_VALUES: Record<string, string> = {
   "--map-radius-magnitude-k": "0.45",
   "--map-dust-parallax-min": "0.15",
   "--map-dust-parallax-max": "0.45",
-  "--map-canvas-bg-parallax": "0.82",
 
   "--map-safe-inset-left": "344",
   "--map-safe-inset-right": "120",

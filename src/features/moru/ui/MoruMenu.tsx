@@ -21,7 +21,8 @@ interface MoruMenuProps {
   /** His feet: the menu stands beside him, on the side with more room. */
   feet: Point;
   onOpenTalk: () => void;
-  onMove: () => void;
+  /** Null on a page that draws him: his size and his place are the page's there. */
+  onMove: (() => void) | null;
   /** Null while he stands where nobody has moved him. */
   onFirstPlace: (() => void) | null;
   onOff: () => void;
@@ -100,24 +101,28 @@ export function MoruMenu({ feet, onOpenTalk, onMove, onFirstPlace, onOff, onClos
         <span aria-hidden className={menuRowNote('map')}>{commandKey()}J</span>
       </button>
       <div role="separator" className={menuRule('map')} />
-      <div role="group" aria-label={t('menu.size.label')} className="grid grid-cols-3 gap-0.5">
-        {MORU_SIZE_NAMES.map((name) => (
-          <button
-            key={name}
-            type="button"
-            role="menuitemradio"
-            aria-checked={name === size}
-            tabIndex={-1}
-            className={controlClass({ shape: 'row', scope: 'panel', tone: 'strong', hoverSurface: 'lift', active: name === size, className: cn('min-h-8 justify-center px-0 py-1.5 leading-body', name === size && 'bg-[color:var(--map-panel-row-active)]') })}
-            onClick={() => moruSizePreference.write(name)}
-          >
-            {t(`menu.size.${name}`)}
+      {onMove ? (
+        <>
+          <div role="group" aria-label={t('menu.size.label')} className="grid grid-cols-3 gap-0.5">
+            {MORU_SIZE_NAMES.map((name) => (
+              <button
+                key={name}
+                type="button"
+                role="menuitemradio"
+                aria-checked={name === size}
+                tabIndex={-1}
+                className={controlClass({ shape: 'row', scope: 'panel', tone: 'strong', hoverSurface: 'lift', active: name === size, className: cn('min-h-8 justify-center px-0 py-1.5 leading-body', name === size && 'bg-[color:var(--map-panel-row-active)]') })}
+                onClick={() => moruSizePreference.write(name)}
+              >
+                {t(`menu.size.${name}`)}
+              </button>
+            ))}
+          </div>
+          <button type="button" role="menuitem" tabIndex={-1} className={menuRow('map')} onClick={does(onMove)}>
+            {t('menu.moveHim')}
           </button>
-        ))}
-      </div>
-      <button type="button" role="menuitem" tabIndex={-1} className={menuRow('map')} onClick={does(onMove)}>
-        {t('menu.moveHim')}
-      </button>
+        </>
+      ) : null}
       {onFirstPlace ? (
         <button type="button" role="menuitem" tabIndex={-1} className={menuRow('map')} onClick={does(onFirstPlace)}>
           {t('menu.firstPlace')}

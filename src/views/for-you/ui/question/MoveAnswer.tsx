@@ -5,7 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
 
 import { forYouRowKey, type ForYouQuestionRow } from '../../model/for-you-row';
-import { PRIMARY, QUIET_BUTTON, SECONDARY } from '../stage-parts';
+import { PRIMARY, SECONDARY } from '../stage-parts';
 
 /**
  * Where the words typed for a question its document no longer asks can go: what that document asks
@@ -26,7 +26,7 @@ export function MoveAnswer({ to, onMove, empty }: {
       {to.map((row, index) => (
         <li key={forYouRowKey(row)} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5 first:pt-0.5">
           <p id={`${id}-${index}`} className={cn('min-w-0 flex-1 basis-56 break-keep text-body leading-body [overflow-wrap:anywhere]', PRIMARY)}>{row.statement}</p>
-          <Button variant="outline" size="sm" className={cn('flex-none', QUIET_BUTTON)} data-testid="for-you-move" aria-describedby={`${id}-${index}`} onClick={() => onMove(row)}>
+          <Button variant="outline" size="sm" className="flex-none" data-testid="for-you-move" aria-describedby={`${id}-${index}`} onClick={() => onMove(row)}>
             {t(empty ? 'answer.answerThis' : 'answer.move')}
           </Button>
         </li>

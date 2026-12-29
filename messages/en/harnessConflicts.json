@@ -1,6 +1,7 @@
 {
-  "title": "{count, plural, one {# pair of branches collides} other {# pairs of branches collide}}",
-  "lead": "The two branches of each pair do not merge without a conflict. Copy the note for one of the two sessions, so it can plan for the other's change before either is merged.",
+  "title": "{count, plural, one {# pair of branches conflicts} other {# pairs of branches conflict}}",
+  "lead": "{count, plural, =0 {Whichever merges second has to fix it.} one {Whichever merges second has to fix it. The one that reaches {base} merges without a conflict.} other {Whichever merges second has to fix it. The # that reach {base} merge without a conflict.}}",
+  "leadBase": "{count, plural, =0 {{base} already has the other change, so the branch has to fix it.} one {{base} already has the other change, so the branch has to fix it. The one that reaches {base} merges without a conflict.} other {{base} already has the other change, so the branch has to fix it. The # that reach {base} merge without a conflict.}}",
   "about": "Atlas tries each merge in a temporary folder, using the commits on this computer. It fetches nothing and changes no branch, worktree or file. A merge without conflicts can still break a build or a test.",
   "status": {
     "checked": "Compared at {time}",
@@ -8,15 +9,29 @@
     "reading": "Comparing branches",
     "again": "Compare again"
   },
+  "map": {
+    "conflicts": "Conflicts between branches",
+    "branches": "Branches",
+    "clash": "{a} and {b} conflict in {files}",
+    "clashBase": "<name>{file}</name> conflicts with {base}",
+    "clashBaseMore": "<name>{file}</name> and {count} more conflict with {base}",
+    "more": "and {count} more",
+    "idle": "No commit for 7 days",
+    "shared": "{count, plural, one {# file in common} other {# files in common}}",
+    "sharedName": "{a} and {b}: {count, plural, one {# file in common} other {# files in common}}",
+    "rest": "{count, plural, one {# more branch} other {# more branches}}",
+    "fewer": "Show fewer"
+  },
+  "shared": {
+    "head": "Files both branches changed",
+    "line": "They changed different lines, so there is no conflict yet. More edits could conflict here first."
+  },
   "pair": {
     "name": "{a} and {b}",
-    "files": "{count, plural, one {# file} other {# files}}",
-    "quiet": "No commit for 7 days: {branches}",
-    "quietTitle": "No one is working on these"
+    "quiet": "No commit for 7 days: {branches}"
   },
   "holder": {
-    "live": "{tool} is at work here",
-    "none": "No agent at work here"
+    "live": "{tool} is at work here"
   },
   "side": {
     "base": "Already in {base}, as this computer last fetched it.",
@@ -25,48 +40,44 @@
   },
   "hunk": {
     "line": "Line {line}",
-    "before": "Before both",
-    "why": "Why {branch} changed it"
+    "before": "Before both"
   },
   "file": {
     "deleted": "{branch} deleted this file; {other} changed it.",
     "binary": "Both changed this file, and Git cannot compare it by line.",
     "otherName": "The two branches disagree on this file's name or place. One moved or renamed it or its folder, or made a folder with the same name.",
     "ownProgram": "A Git setting names its own program for merging this file. Atlas does not start that program to compare branches, so the real merge may not conflict.",
-    "tooLarge": "Both changes to this file collide. It is too large for Atlas to show the lines.",
+    "tooLarge": "Both changes to this file conflict. It is too large for Atlas to show the lines.",
     "hidden": "Both changed this file. Its name looks like it holds secrets, so Atlas does not show its text."
   },
   "copy": {
+    "note": "Copy note",
     "action": "Copy note for {branch}",
     "failed": "Could not copy. Open the note below and copy its text.",
     "done": "Copied. Paste it into the {tool} session working on {branch}.",
     "doneNoSession": "Copied. Start an agent in {path} and paste it there."
   },
-  "clean": {
-    "title": "{count, plural, one {# more pair changes the same files without a conflict} other {# more pairs change the same files without a conflict}}"
-  },
   "untried": {
-    "title": "{count, plural, one {# pair not compared} other {# pairs not compared}}",
-    "uncommitted": "The shared change is not committed yet on {branch}.",
-    "limit": "{count, plural, one {# pair waits} other {# pairs wait}} for a later comparison. Atlas compares 200 at a time, the ones that change the same files first. Compare again for the rest.",
-    "failed": "Atlas could not read one of the worktree folders, or Git could not finish this merge."
+    "count": "{count, plural, one {# pair was not compared.} other {# pairs were not compared.}}",
+    "uncommitted": "Not compared: it has uncommitted changes",
+    "uncommittedOn": "Not compared: {branch} has uncommitted changes",
+    "waiting": "Not compared yet: Compare again goes on with it",
+    "failed": "Not compared: Git could not finish this merge",
+    "limit": "{count, plural, one {# pair waits} other {# pairs wait}} for a later comparison. Atlas compares 200 at a time, the ones that change the same files first. Compare again for the rest."
   },
-  "settled": "{a} and {b} no longer collide.",
+  "settled": "{a} and {b} no longer conflict.",
   "none": {
-    "title": "No branches collide",
-    "soFar": "No collision found so far",
-    "body": "{count, plural, =1 {1 branch was compared with {base}. Only committed changes count.} other {# branches were compared with each other and with {base}. Only committed changes count.}}",
+    "title": "No branches conflict right now",
+    "soFar": "No conflict found so far",
+    "body": "{count, plural, one {The one branch merges into {base} without a conflict. Only commits were compared; builds and tests were not checked.} other {All # branches merge into {base} without a conflict. Only commits were compared; builds and tests were not checked.}}",
     "bodyPart": "{compared} of {total} pairs were compared. The rest are below, with the reason. Only committed changes count."
   },
   "notCompared": {
     "title": "The branches could not be compared",
-    "body": "{total, plural, one {The one pair to compare was not compared} other {None of the # pairs to compare was compared}}, so Atlas cannot say whether they collide. The reason is below."
+    "body": "{total, plural, one {The one pair to compare was not compared} other {None of the # pairs to compare was compared}}, so Atlas cannot say whether they conflict. The reason is below."
   },
   "compared": {
-    "title": "Branches compared",
-    "clean": "No conflict with {base}",
-    "notCompared": "Not compared with {base} yet",
-    "ahead": "{count, plural, one {# commit ahead} other {# commits ahead}}"
+    "clean": "No conflict with {base}"
   },
   "nothing": {
     "title": "No branch has commits to compare",

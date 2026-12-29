@@ -15,13 +15,16 @@ export interface WhatToAskWords {
   holderUnread: string;
   /** Said instead of `nobodySaid` where the last answer was ruled out on `date`. */
   ruledOut: (date: string) => string;
+  /** Said instead of `nobodySaid` where the last answer named documents that are gone. */
+  namesGone: (says: string, values: readonly string[]) => string;
   /** The heading over what the folder's statements disagree on. */
   saidDifferently: string;
   answerLabel: (says: string, answer: string) => string;
 }
 
-/** The line of a relation with no answer: its holder's file was not read, its answer was ruled out, or nobody has said. */
-export function missingLine(document: OverviewDocument | undefined, says: string, unread: boolean, words: Pick<WhatToAskWords, 'relationLabel' | 'nobodySaid' | 'holderUnread' | 'ruledOut'>): string {
+/** The line of a relation with no answer: it names documents that are gone, its holder's file was not read, its answer was ruled out, or nobody has said. */
+export function missingLine(document: OverviewDocument | undefined, { says, lastAnswerEnded }: { says: string; lastAnswerEnded: readonly string[] }, unread: boolean, words: Pick<WhatToAskWords, 'relationLabel' | 'nobodySaid' | 'holderUnread' | 'ruledOut' | 'namesGone'>): string {
+  if (lastAnswerEnded.length > 0) return words.namesGone(says, lastAnswerEnded);
   const named = (what: string) => `${words.relationLabel(says)}: ${what}`;
   if (unread && HOLDER_RELATIONS.has(says)) return named(words.holderUnread);
   const ruledOut = leftRuledOut(document?.relations.find((relation) => relation.says === says));
@@ -48,7 +51,7 @@ export function whatToAsk(overview: OrganizationOverview, words: WhatToAskWords)
       const items = group.rows.map((row) => {
         const where = words.titleOf(row.slug ?? '');
         if (row.kind === 'question') return `- [ ] ${where}: ${row.text.trim()}`;
-        if (row.kind === 'missing') return `- [ ] ${where}: ${missingLine(documents.get(row.slug), row.says, unread.has(row.slug), words)}`;
+        if (row.kind === 'missing') return `- [ ] ${where}: ${missingLine(documents.get(row.slug), row, unread.has(row.slug), words)}`;
         return null;
       }).filter((item): item is string => item !== null);
       return [`## ${heading}`, '', ...items].join('\n');

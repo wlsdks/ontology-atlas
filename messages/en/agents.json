@@ -376,23 +376,26 @@
     "inUse": "{count, plural, one {# task is} other {# tasks are}} running with this account. End {count, plural, one {it} other {them}}, then try again.",
     "add": {
       "action": "Add account",
-      "here": "Accounts already signed in on this computer.",
-      "elsewhereWhat": "Another app manages this folder. If you change the sign-in there, it changes here too.",
+      "elsewhereWhat": "Managed by another app. A sign-in changed there changes here too.",
       "looking": "Looking for accounts signed in on this computer…",
-      "none": "No other account was found on this computer.",
+      "none": "None yet. Sign in with the command above and the account appears here.",
       "use": "Add",
       "chooseFolder": "Choose another folder…",
       "notSignedIn": "There is no {agent} sign-in in this folder. Choose the folder you signed in with.",
       "listed": "This account is already on the list: {name}",
       "title": "Add a {agent} account",
       "useName": "Add {address}",
-      "hereWhat": "Atlas neither reads nor copies the sign-in.",
-      "signInElsewhere": "To sign in to another account, run this command in a terminal. Come back once you are signed in, and it shows here."
+      "newSignIn": "Sign in with a new account",
+      "runThere": "Run this in a terminal and sign in. It then appears below.",
+      "found": "{count, plural, =0 {Accounts found on this computer} one {# account found on this computer} other {# accounts found on this computer}}",
+      "ownWhat": "Signed in from a terminal",
+      "promise": "Atlas does not read your sign-in"
     },
     "usage": {
       "fiveHour": "5-hour",
       "weekly": "Weekly",
       "afterAnswer": "Start a task with this account in Work to see its usage",
+      "afterFirstTask": "Start one task to see 5-hour and weekly use",
       "none": "The last answer brought no usage. Atlas looks again at the next answer in Work",
       "codex": "Codex usage can't be shown yet",
       "codexInMenuBar": "See its usage in the menu bar",
@@ -413,12 +416,6 @@
       "listUnreadable": "The list of accounts could not be read.",
       "signInChanged": "The sign-in changed meanwhile. If the account shown now is right, press again."
     },
-    "column": {
-      "account": "Account",
-      "fiveHour": "5-hour usage",
-      "weekly": "Weekly usage",
-      "newTasks": "Account for new tasks and chats"
-    },
     "chatSentence": {
       "plain": "Chat with {agent} in this app."
     },
@@ -428,6 +425,8 @@
     "signInChanged": "This account's sign-in has changed",
     "shellNoUsage": "Your shell settings can change the account, so its usage isn't shown",
     "keyForAll": "<key></key> comes before every account",
-    "addAgain": "Add an account again to start a new list."
+    "addAgain": "Add an account again to start a new list.",
+    "chosenStarts": "New tasks start on the chosen account",
+    "timeLine": "The line marks the time gone by. A bar past it may run out before the reset."
   }
 }

@@ -1,11 +1,10 @@
-import { skippedLanes, type LastCell, type PushRun, type PushTimesRow } from '../../model/checks-path/push-times';
+import { skippedLanes, type LastCell, type PushRun } from '../../model/checks-path/push-times';
 import { visibleLine } from '@/shared/lib/agent-request/visible-text';
+import type { ChartRow } from './push-chart';
 
 type Say = (key: string, values?: Record<string, string | number>) => string;
 
 const MINUTE_SECONDS = 60;
-/** Stands in for one value so a sentence splits around it; translated copy never holds it. */
-const SLOT = '\u2063';
 
 /**
  * A recorded time in words: under 1 s for a run under a second, whole seconds under a minute,
@@ -18,52 +17,38 @@ export function timeWords(seconds: number, say: Say): string {
   return say('checks.push.time.minutes', { minutes: Math.floor(whole / MINUTE_SECONDS), seconds: whole % MINUTE_SECONDS });
 }
 
-/** A sentence split around one of its values, so that value can wear its own ink. */
-export function aroundSlot(say: Say, key: string, values: Record<string, string | number>, slot: string): [string, string] {
-  const [before = '', after = ''] = say(key, { ...values, [slot]: SLOT }).split(SLOT);
-  return [before, after];
-}
+export type ValueTone = 'time' | 'over' | 'failed' | 'quiet';
 
-/** The branches a push line names: the first, and the words for how many more; null for none. */
-export function branchWords(branches: readonly string[], say: Say): { first: string; more: [string, string] | null } | null {
-  const [first, ...rest] = branches.map(visibleLine);
-  if (first === undefined) return null;
-  return { first, more: rest.length === 0 ? null : aroundSlot(say, 'checks.push.branchMore', { count: rest.length }, 'branch') };
-}
-
-/** The same branches as one plain line, for a tooltip or a copy. */
-export function branchLine(branches: readonly string[], say: Say): string | null {
-  const words = branchWords(branches, say);
-  if (!words) return null;
-  return words.more ? words.more[0] + words.first + words.more[1] : words.first;
-}
-
-/** A lane row's Last cell; `tone` names the ink its words carry. */
-export function lastWords(cell: LastCell, say: Say): { text: string; tone: 'value' | 'error' | 'quiet' } {
+/** What stands at the end of a bar's row: its time, or the word for why it has none. */
+export function valueWords(cell: LastCell, say: Say): { text: string; tone: ValueTone } {
   switch (cell.kind) {
     case 'time':
+      return { text: timeWords(cell.seconds, say), tone: 'time' };
     case 'overBudget':
-      return { text: timeWords(cell.seconds, say), tone: 'value' };
+      return { text: timeWords(cell.seconds, say), tone: 'over' };
     case 'failed':
-      return { text: say('checks.push.status.failed', { time: timeWords(cell.seconds, say) }), tone: 'error' };
+      return { text: say('checks.push.value.failed'), tone: 'failed' };
     case 'skipped':
-      return { text: say('checks.push.status.skipped', { cause: cell.cause ?? 'none' }), tone: 'quiet' };
+      return { text: say('checks.push.value.skipped', { cause: cell.cause ?? 'none' }), tone: 'quiet' };
     case 'notRun':
       return { text: say('checks.push.status.notRun'), tone: 'quiet' };
   }
 }
 
-/**
- * A range cell: `{low}–{high}` over a band; one pass as its time (or the count alone when it is
- * the last push's own run) over a bare track; no pass as words with no track at all.
- */
-export function rangeWords(row: PushTimesRow, say: Say): { text: string; figure: boolean; track: boolean } {
-  if (row.range) return { text: say('checks.push.range', { low: timeWords(row.range.low, say), high: timeWords(row.range.high, say) }), figure: true, track: true };
-  if (row.onePass) {
-    const place = row.onePass.last ? 'last' : 'other';
-    return { text: say('checks.push.rangeOne', { place, time: timeWords(row.onePass.seconds, say) }), figure: false, track: true };
-  }
-  return { text: say('checks.push.rangeZero'), figure: false, track: false };
+/** The last run in full, with the time a failure took and the reason a lane was skipped. */
+function lastWords(cell: LastCell, say: Say): string {
+  if (cell.kind === 'failed') return say('checks.push.status.failed', { time: timeWords(cell.seconds, say) });
+  if (cell.kind === 'skipped') return say('checks.push.status.skipped', { cause: cell.cause ?? 'none' });
+  return valueWords(cell, say).text;
+}
+
+/** A row in words, for its tooltip and for a reader who sees no bar: the last run, then its recent passes. */
+export function rowWords({ last, passes }: ChartRow, say: Say): string {
+  if (!passes) return lastWords(last, say);
+  const low = timeWords(passes.low, say);
+  const high = timeWords(passes.high, say);
+  const range = passes.low === passes.high ? low : say('checks.push.range', { low, high });
+  return say('checks.push.rowWords', { last: lastWords(last, say), range });
 }
 
 /** Recent pushes' note for a push: what it skipped, each with its cause, or that nothing ran. */

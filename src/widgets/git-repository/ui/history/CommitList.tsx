@@ -171,7 +171,7 @@ export function CommitList({ ref, vaultPath, fork, upstream, past, ownName, open
         }
         const { commit } = row;
         const shared = { ...line, room, found: query, isOpen: commit.hash === opened, onOpen };
-        if (row.kind === "merged") return <MergedCommitRow key={key} {...shared} row={row} />;
+        if (row.kind === "merged") return <MergedCommitRow key={key} {...shared} row={row} otherAuthor={isOwn(row.commit.author) ? null : row.commit.author} />;
         return (
           <LandedCommitRow
             key={key}

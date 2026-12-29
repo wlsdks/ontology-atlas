@@ -14,6 +14,3 @@ export const easeOut = (k: number): number => 1 - (1 - k) ** 3;
 export const easeOutLong = (k: number): number => 1 - (1 - k) ** 5;
 
 export const smooth = (k: number): number => k * k * (3 - 2 * k);
-
-/** The size of something pressed while the press goes from 0 to 1: a little smaller, and back. */
-export const pressed = (k: number): number => 1 - 0.045 * Math.sin(Math.PI * k);

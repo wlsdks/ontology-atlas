@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { ON_A_MAC } from "../browsers-of-each-system";
 import { RAIL_WIDTH_PX, type RailNames } from "../../../src/shared/lib/preferences/rail-names";
 import { installDesktopRailRuntime, mountDesktopVault, NATIVE_LATENCY_MS } from "../desktop-rail-arrival-harness";
 import { installGitBridge } from "../git/git-bridge";
@@ -7,6 +8,9 @@ import { FIXTURE_OVERVIEW } from "../organization/organization-bridge";
 import { openToday } from "../organization/organization-screen-harness";
 import { setTextSize, SMALLEST_WINDOW } from "../page-fit";
 import { waitForPageSettled } from "../settle";
+
+// This computer stands on the rail on a Mac alone.
+test.use({ userAgent: ON_A_MAC });
 
 /** The left rail with icons alone, the default, and with names, which Settings keeps. */
 
@@ -171,10 +175,10 @@ for (const viewport of WINDOWS) {
 }
 
 const RAILS: Record<string, { open: (page: Page) => Promise<unknown>; tiles: number }> = {
-  codebase: { tiles: 10, open: async (page) => { await installDesktopRailRuntime(page); await mountDesktopVault(page); } },
-  wiki: { tiles: 5, open: async (page) => { await installDesktopRailRuntime(page, { "wiki/refunds.md": "# Refund rules\n\nRefunds take five days.\n" }, undefined, { replaceFixture: true }); await mountDesktopVault(page); } },
-  organization: { tiles: 10, open: (page) => openToday(page, FIXTURE_OVERVIEW) },
-  "no-folder": { tiles: 4, open: async (page) => { await installDesktopRailRuntime(page); await page.goto("/en/work-status/?guides=off"); } },
+  codebase: { tiles: 11, open: async (page) => { await installDesktopRailRuntime(page); await mountDesktopVault(page); } },
+  wiki: { tiles: 6, open: async (page) => { await installDesktopRailRuntime(page, { "wiki/refunds.md": "# Refund rules\n\nRefunds take five days.\n" }, undefined, { replaceFixture: true }); await mountDesktopVault(page); } },
+  organization: { tiles: 11, open: (page) => openToday(page, FIXTURE_OVERVIEW) },
+  "no-folder": { tiles: 5, open: async (page) => { await installDesktopRailRuntime(page); await page.goto("/en/work-status/?guides=off"); } },
 };
 
 for (const [kind, { open, tiles }] of Object.entries(RAILS)) {

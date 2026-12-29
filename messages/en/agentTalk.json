@@ -10,7 +10,7 @@
     "ask": {
       "review": "Pick what to look at first of the {count} to review",
       "changed": "Sum up the {count, plural, one {# concept} other {# concepts}} changed in the last {days, plural, =1 {day} other {# days}}",
-      "oddest": "Where does this map look most wrong right now?",
+      "oddest": "Where does this folder's map look most wrong right now?",
       "newFolder": "Tell me what is in this folder"
     },
     "foot": {
@@ -251,6 +251,7 @@
     "another": "Has its own chat",
     "anotherEnds": "Picking one stops this answer",
     "afterTurn": "Can change once this answer is done",
+    "newestOfEach": "Each is its newest version",
     "unnamed": "Default model",
     "default": "Default",
     "direct": "Direct to a model",

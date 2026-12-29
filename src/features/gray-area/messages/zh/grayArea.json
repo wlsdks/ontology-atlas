@@ -145,6 +145,7 @@
   "checkingFor": "正在检查… {elapsed}",
   "noneTitle": "{set, select, none {没有需要再看的地方} other {{name} 中没有需要再看的地方}}",
   "datesTitle": "{set, select, none {未能比较变化的代码} other {未能比较 {name} 中变化的代码}}",
+  "noImportsTitle": "{set, select, none {变化的代码中没有需要再看的地方} other {{name} 变化的代码中没有需要再看的地方}}",
   "noneWhat": "已将 {count, number} 个代码文件与文档比较。没有发现在文档之后变化的代码，也没有发现文档遗漏的关系。",
   "noneNot": "运行时才确定的调用和此文件夹之外的代码没有检查。",
   "onlyRelations": "只在 {count, number} 个代码文件中查找了文档遗漏的关系，没有发现。",

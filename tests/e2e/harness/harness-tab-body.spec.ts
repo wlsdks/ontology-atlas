@@ -73,7 +73,7 @@ const SCOPES = {
   localFileGit: { tracked: false, ignored: true },
 };
 
-/** Answers the scope read with `SCOPES` and the history settings with 68 kB in one repository. */
+/** Answers the scope read with `SCOPES` and the history settings with 68 kB in one repository; `pushTimes` is the record's text, or `missing`. */
 async function installBridges(page: Page, { scopes = false, pushTimes = null as string | null } = {}) {
   await page.addInitScript(
     ({ scopes, withScopes }) => {
@@ -89,7 +89,7 @@ async function installBridges(page: Page, { scopes = false, pushTimes = null as 
       };
     },
     {
-      scopes: pushTimes === null ? SCOPES : { ...SCOPES, pushTimes: { status: "read", path: `${HARNESS_SOURCE_ROOT}/.git/atlas-push-times.tsv`, failure: null, text: pushTimes } },
+      scopes: pushTimes === null ? SCOPES : { ...SCOPES, pushTimes: pushTimes === "missing" ? { status: "missing", path: null, failure: null, text: null } : { status: "read", path: `${HARNESS_SOURCE_ROOT}/.git/atlas-push-times.tsv`, failure: null, text: pushTimes } },
       withScopes: scopes || pushTimes !== null,
     },
   );
@@ -295,7 +295,7 @@ test.describe("the tab row and the rail", () => {
           await shot(page, `${id}-${width}`);
           expect(await innerScrollers(page), `${id} at ${width}`).toEqual([]);
           await scrollListToEnd(page);
-          // Checks' stage rows are buttons that select into the inspector, not options; every row carries its key.
+          // Checks' rows are buttons that open in place, not options; every row carries its key.
           await expect(section(page, id).locator(id === "checks" ? "[data-option-key]" : "[role=option]").last()).toBeInViewport();
         }
       }
@@ -306,13 +306,10 @@ test.describe("the tab row and the rail", () => {
     });
 
     for (const count of [0, 3]) {
-      test(`the Improve tab counts ${count} as the Needs you tile does`, async ({ page }) => {
+      test(`the Improve tab counts ${count}, and no rail tile repeats it`, async ({ page }) => {
         await open(page, improveState({ badgeCount: count }));
         await expect(tab(page, "improve")).toHaveText(count > 0 ? `개선 ${count}` : "개선");
-        // The Needs you tile carries Improve's proposals; Harness's own tile shows no count.
-        const needsInput = page.getByTestId("app-nav-rail-item-forYou");
-        if (count > 0) await expect(needsInput).toContainText(String(count));
-        else await expect(needsInput).not.toContainText(/\d/);
+        await expect(page.getByTestId("app-nav-rail-item-forYou")).not.toContainText(/\d/);
         await expect(page.getByTestId("app-nav-rail-item-architecture")).not.toContainText(/\d/);
       });
     }
@@ -383,7 +380,7 @@ test.describe("the Checks path", () => {
    *
    * The fixture repository gains a pre-push hook and a pull-request workflow; what a row says and
    * reads lives in `ChecksPathView.test.tsx`, so this keeps real layout only. `CHECKS_PATH_SHOTS=<dir>` also captures
-   * every stage, and a row's dialog, over this checkout's own hooks and workflows at 1440x900 and
+   * every stage, and an open row, over this checkout's own hooks and workflows at 1440x900 and
    * 1040x720.
    */
 
@@ -397,8 +394,14 @@ test.describe("the Checks path", () => {
     [CHECKS_YML]: readFileSync(path.join(FIXTURE, "checks.yml"), "utf8"),
   };
 
-  /** The gap a stage grid keeps between a row's cells (`CELL_GAP`, `gap-x-6`). */
-  const CELL_GAP_PX = 24;
+  /** The gap a row keeps between its cells (`CELL_GAP`, `gap-x-4`). */
+  const CELL_GAP_PX = 16;
+
+  /** A push of 24 s against a goal of 90, after one of 59: lanes that ran, one skipped, one that never passed. */
+  const PUSH_TIMES = [
+    "lane\ttypecheck\tpass\t31", "lane\tunit\tpass\t53", "lane\tunit\tpass\t4", "lane\tcrates\tpass\t36", "lane\tcrates\tpass\t31", "lane\tlint\tpass\t10", "push\t1797296400\tpass\t59\tfeat/a\t90",
+    "lane\ttypecheck\tpass\t22", "lane\tlint\tpass\t7", "lane\tdocs\tpass\t2", "lane\tunit\tskip\t0\tproven", "lane\tcrates\tskip\t0", "lane\trust-fmt\tskip\t0", "lane\tscripts\tskip\t0", "push\t1797300000\tpass\t24\tfeat/a\t90",
+  ].join("\n") + "\n";
 
   /** This repository's Git hooks, workflows, check programs and scripts, as Checks reads them. */
   function repositoryFiles(): Record<string, string> {
@@ -414,16 +417,27 @@ test.describe("the Checks path", () => {
 
   const section = (page: Page) => page.locator('[data-testid="harness-section"][data-harness-section="checks"]');
   const stage = (page: Page, id: string) => page.locator(`[role=tab][data-checks-stage="${id}"]`);
-  const dialog = (page: Page) => page.getByTestId("checks-detail-dialog");
-  const inspector = (page: Page) => page.getByTestId("checks-inspector");
+  /** How far an open row's surface stands past its column, inside what the stage clips. */
+  const ROW_REACH_PX = 12;
 
-  /** Selects a row with a click and checks the docked inspector shows it, with no dialog. */
-  async function select(page: Page, row: ReturnType<Page["locator"]>) {
+  const rows = (page: Page) => section(page).locator("[role=tabpanel] [data-option-key]");
+
+  /** Opens a row in place and waits for its facts. */
+  async function openRow(page: Page, row: Locator) {
     await row.click();
-    await expect(row).toHaveAttribute("aria-current", "true");
-    await expect(inspector(page).getByTestId("checks-detail")).toHaveAttribute("data-checks-row-id", (await row.getAttribute("data-option-key"))!);
-    await expect(dialog(page)).toHaveCount(0);
+    await expect(row).toHaveAttribute("aria-expanded", "true");
+    await expect(section(page).locator('[aria-expanded="true"][data-option-key]'), "one row is open at a time").toHaveCount(1);
+    await waitForAnimationsDone(page.locator("body"));
   }
+
+  /** What an element that scrolls or spills sideways reads as, for a failure's message. */
+  const sidewaysIn = (page: Page) =>
+    section(page).evaluate((root, reach) =>
+      [root, ...root.querySelectorAll("*")]
+        // A truncated name clips on purpose; what may not happen is a box that scrolls or spills sideways.
+        .filter((element) => ["auto", "scroll", "visible"].includes(getComputedStyle(element).overflowX) && !element.closest("[data-checks-stage-label], .sr-only"))
+        .filter((element) => getComputedStyle(element).display !== "inline" && element.scrollWidth > element.clientWidth + reach)
+        .map((element) => `${element.tagName.toLowerCase()}.${(element.getAttribute("class") ?? "").slice(0, 60)}`), ROW_REACH_PX);
 
   test.describe("harness checks path", () => {
     test.use({ colorScheme: "dark" });
@@ -451,24 +465,13 @@ test.describe("the Checks path", () => {
           return band.getBoundingClientRect().bottom - band.querySelector("[data-selection-indicator]")!.getBoundingClientRect().bottom;
         });
         expect(bandBottom, `${id}: the selection box touches the band's border`).toBeGreaterThanOrEqual(8);
-        const sideways = await page.evaluate(() =>
-          [document.querySelector('[data-harness-section="checks"]')!, ...document.querySelectorAll('[data-harness-section="checks"] *')]
-            // A truncated name clips on purpose; what may not happen is a box that scrolls or spills sideways.
-            .filter((element) => ["auto", "scroll", "visible"].includes(getComputedStyle(element).overflowX) && !element.closest("[data-checks-stage-label]"))
-            .filter((element) => element.scrollWidth > element.clientWidth + 1)
-            .map((element) => `${element.tagName.toLowerCase()}.${(element.getAttribute("class") ?? "").slice(0, 60)}`),
-        );
-        expect(sideways, `${id}: elements wider than their box`).toEqual([]);
+        expect(await sidewaysIn(page), `${id}: elements wider than their box`).toEqual([]);
         const scroller = await page.getByTestId("harness-scroll").evaluate((node) => node.scrollWidth - node.clientWidth);
         expect(scroller, `${id}: the page scrolls sideways`).toBeLessThanOrEqual(0);
       }
       await stage(page, "pullRequest").click();
-      await select(page, section(page).locator("[role=tabpanel] [data-option-key]").first());
-      const inspectorSideways = await inspector(page).evaluate((root) =>
-        [root, ...root.querySelectorAll("*")].filter((element) => element.scrollWidth > element.clientWidth + 1 && ["auto", "scroll", "visible"].includes(getComputedStyle(element).overflowX))
-          .map((element) => `${element.tagName.toLowerCase()}.${(element.getAttribute("class") ?? "").slice(0, 60)} ${element.scrollWidth}/${element.clientWidth}`),
-      );
-      expect(inspectorSideways, "the inspector scrolls sideways").toEqual([]);
+      await openRow(page, rows(page).first());
+      expect(await sidewaysIn(page), "an open row is wider than its box").toEqual([]);
     });
 
     test("a row's name and what it runs keep a gap, and the band clips nothing, on every stage of this repository in both languages at 1200 and 1440", async ({ page }) => {
@@ -500,36 +503,59 @@ test.describe("the Checks path", () => {
       }
     });
 
-    test("Push times' last push starts where the stage's commands start, whatever the names' widths", async ({ page }) => {
+    test("how long and what runs stand side by side where there is room, and every bar ends short of its time", async ({ page }) => {
+      await openChecks(page, SOURCE);
+      await installBridges(page, { pushTimes: PUSH_TIMES });
+      await mountHarnessVault(page);
+      for (const [width, height] of [[1440, 900], [1040, 720]] as const) {
+        await page.setViewportSize({ width, height });
+        await page.goto("/ko/architecture/?view=checks");
+        await stage(page, "push").click({ timeout: 30_000 });
+        const chart = page.getByTestId("checks-push-times-chart");
+        await expect(chart).toBeVisible();
+        await waitForAnimationsDone(page.locator("body"));
+        const times = (await section(page).locator("[data-checks-group=pushTimes]").boundingBox())!;
+        const commands = (await section(page).locator("[data-checks-group=commands]").boundingBox())!;
+        if (width === 1440) {
+          expect(commands.y).toBe(times.y);
+          expect(commands.x).toBeGreaterThan(times.x + times.width);
+        } else expect(commands.y).toBeGreaterThan(times.y + times.height);
+        await expect(section(page).locator("[data-push-never]")).toContainText("rust-fmt, scripts");
+        const drawn = await chart.evaluate((root) => {
+          const goal = root.querySelector("[data-push-goal]")!.getBoundingClientRect();
+          const lanes = [...root.querySelectorAll("[data-push-row]")];
+          return {
+            order: lanes.map((lane) => lane.firstElementChild!.textContent),
+            pastValue: lanes.filter((lane) => [...lane.querySelectorAll("[data-push-bar], [data-push-passes]")].some((bar) => bar.getBoundingClientRect().right > lane.querySelector("[data-push-last]")!.getBoundingClientRect().left)).length,
+            goalReachesLast: Math.abs(goal.bottom - lanes.at(-1)!.getBoundingClientRect().bottom) <= 1,
+          };
+        });
+        expect(drawn).toEqual({ order: ["Push 전체", "typecheck", "lint", "docs", "unit", "crates"], pastValue: 0, goalReachesLast: true });
+      }
+    });
+
+    test("the hook file's facts open beside its name, and one Escape puts them away", async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await openChecks(page, SOURCE);
-      await installBridges(page, { pushTimes: "lane\tunit\tpass\t6\npush\t1797296400\tpass\t23\tfeat/a\t90\n" });
       await mountHarnessVault(page);
       await page.goto("/ko/architecture/?view=checks");
-      await expect(section(page)).toBeVisible({ timeout: 30_000 });
-      await stage(page, "push").click();
-      await expect(page.getByTestId("checks-push-times-table")).toBeVisible();
-      const starts = await section(page).locator("[role=tabpanel]").evaluate((panel) => {
-        const left = (element: Element) => Math.round(element.getBoundingClientRect().left);
-        return {
-          commands: [...panel.querySelectorAll("[data-option-key]")].map((row) => left(row.children[1]!)),
-          lastPush: [...panel.querySelectorAll("[data-push-tail]")].map((tail) => left(tail.firstElementChild!)),
-          nameRoom: [...panel.querySelectorAll("[data-option-key]")].map((row) => row.children[1]!.getBoundingClientRect().left - row.children[0]!.getBoundingClientRect().left),
-        };
-      });
-      expect(starts.commands.length).toBeGreaterThan(0);
-      expect(starts.lastPush.length).toBeGreaterThan(1);
-      expect(new Set([...starts.commands, ...starts.lastPush]).size, JSON.stringify(starts)).toBe(1);
-      // The fixture's names are short: the name track takes their width, not its 15rem cap, so a command starts right after.
-      expect(Math.max(...starts.nameRoom)).toBeLessThan(200);
+      await stage(page, "push").click({ timeout: 30_000 });
+      const file = page.getByTestId("checks-hook-file");
+      await file.click();
+      const facts = page.getByTestId("checks-hook-popover");
+      await expect(facts.getByTestId("checks-copy-path")).toBeInViewport({ ratio: 1 });
+      await file.press("Escape");
+      await expect(facts).toHaveCount(0);
+      await expect(file).toBeFocused();
     });
 
     test("captures every stage over this repository", async ({ page }) => {
       test.skip(!SHOTS, "captures only when CHECKS_PATH_SHOTS names a folder");
       await openChecks(page, repositoryFiles());
+      await installBridges(page, { pushTimes: PUSH_TIMES });
       await mountHarnessVault(page);
       for (const locale of ["ko", "en"]) {
-        for (const [width, height] of [[1440, 900], [1040, 720]] as const) {
+        for (const [width, height] of [[1440, 900], [1040, 1240]] as const) {
           await page.setViewportSize({ width, height });
           await page.goto(`/${locale}/architecture/?view=checks`);
           await expect(section(page)).toBeVisible({ timeout: 30_000 });
@@ -537,18 +563,24 @@ test.describe("the Checks path", () => {
             await stage(page, id).click();
             await waitForAnimationsDone(page.locator("body"));
             await page.screenshot({ path: `${SHOTS}/${locale}-${id}-${width}.png` });
+            await openRow(page, rows(page).first());
+            await page.screenshot({ path: `${SHOTS}/${locale}-${id}-open-${width}.png` });
           }
-          await select(page, section(page).locator("[role=tabpanel] [data-option-key]").first());
-          await waitForAnimationsDone(page.locator("body"));
-          await page.screenshot({ path: `${SHOTS}/${locale}-merged-detail-${width}.png` });
-          await stage(page, "pullRequest").click();
-          await select(page, section(page).locator('[role=tabpanel] [data-option-key][data-checks-row="job"]').first());
-          await waitForAnimationsDone(page.locator("body"));
-          await page.screenshot({ path: `${SHOTS}/${locale}-pullRequest-detail-${width}.png` });
-          await select(page, section(page).locator('[data-checks-group="partlyLocal"] [data-option-key]').first());
-          await waitForAnimationsDone(page.locator("body"));
-          await page.screenshot({ path: `${SHOTS}/${locale}-partlyLocal-detail-${width}.png` });
         }
+      }
+    });
+
+    test("captures a Push stage with no push on record", async ({ page }) => {
+      test.skip(!SHOTS, "captures only when CHECKS_PATH_SHOTS names a folder");
+      await openChecks(page, repositoryFiles());
+      await installBridges(page, { pushTimes: "missing" });
+      await mountHarnessVault(page);
+      for (const [width, height] of [[1440, 900], [1040, 1240]] as const) {
+        await page.setViewportSize({ width, height });
+        await page.goto("/ko/architecture/?view=checks");
+        await stage(page, "push").click({ timeout: 30_000 });
+        await waitForAnimationsDone(page.locator("body"));
+        await page.screenshot({ path: `${SHOTS}/ko-push-none-${width}.png` });
       }
     });
   });

@@ -15,9 +15,11 @@ import { areaRowClass } from '@/shared/ui/surfaces/area';
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { findInWiki, keyOfPlace, listItems, type WikiPart } from '../model/parts';
+import { findInWiki, keyOfPlace, listItems, newestFirst, type WikiPart } from '../model/parts';
+import { recentDays } from '../model/recent-days';
 import { useFoundReasons } from '../model/use-wiki';
 import { Words } from './Words';
+import type { WikiWords } from './use-wiki-words';
 
 const ROW =
   'flex h-8 min-w-0 flex-none scroll-my-10 items-center gap-2.5 rounded-card pl-2.5 pr-2 text-left text-body leading-body text-[color:var(--color-text-secondary)] outline-none transition-colors hover:bg-[color:var(--color-overlay-1)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] aria-[current]:font-[var(--font-weight-emphasis)] aria-[current]:text-[color:var(--color-text-primary)]';
@@ -35,15 +37,24 @@ interface PartsListProps {
   map: AskedMap | null;
   /** The key of the opened part, `null` on the first screen. */
   opened: string | null;
+  nowMs: number;
+  words: WikiWords;
 }
 
+const NO_ORDER: ReadonlyMap<string, number> = new Map();
+
 /** Every part of the code beside its page, what came last above them, and the written pages and sources below. */
-export function PartsList({ parts, recent, documents, root, map, opened }: PartsListProps) {
+export function PartsList({ parts, recent, documents, root, map, opened, nowMs, words }: PartsListProps) {
   const t = useTranslations('wikiParts.list');
   const [query, setQuery] = useState('');
   const focus = useFocusIntent();
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
-  const items = useMemo(() => listItems(parts, recent, unfolded, opened), [parts, recent, unfolded, opened]);
+  // A commit made while the list is on screen gives its part a day and moves no row.
+  const [held, setHeld] = useState<{ root: string | null; order: ReadonlyMap<string, number> } | null>(null);
+  if (recent.length > 0 && held?.root !== root) setHeld({ root, order: newestFirst(recent) });
+  const order = held?.root === root ? held.order : NO_ORDER;
+  const items = useMemo(() => listItems(parts, order, unfolded, opened), [parts, order, unfolded, opened]);
+  const days = new Map(recentDays(recent, nowMs).flatMap((day) => day.changes.map(({ part }) => [keyOfPlace(part), words.dayHead(day)])));
   const found = useMemo(() => findInWiki(query, { parts: [...parts], ...documents }), [query, parts, documents]);
   const concepts = useMemo(() => parts.flatMap(({ key, place }) => (place.kind === 'concept' ? [key] : [])), [parts]);
   const { value: reasons, hasFailed } = useFoundReasons(root, map, concepts, query);
@@ -105,7 +116,7 @@ export function PartsList({ parts, recent, documents, root, map, opened }: Parts
             <li><ListRow search={{ tab: 'parts' }} isOpen={opened === null} testId="wiki-row-recent">{t('recent')}</ListRow></li>
             {items.map((item) =>
               item.kind === 'group' ? <GroupHead key={item.key} name={item.name} count={item.count} />
-              : item.kind === 'part' ? <li key={item.key}><ListRow ref={focus.target(item.key)} search={{ part: item.key }} isOpen={item.key === opened} testId="wiki-row-part" title={item.part.name}>{item.part.name}</ListRow></li>
+              : item.kind === 'part' ? <li key={item.key} className={item.isAfterDays ? 'pt-2.5' : undefined}><ListRow ref={focus.target(item.key)} search={{ part: item.key }} isOpen={item.key === opened} testId="wiki-row-part" title={item.part.name} day={days.get(item.key)}>{item.part.name}</ListRow></li>
               : (
                 <li key={item.key}>
                   <button
@@ -114,9 +125,8 @@ export function PartsList({ parts, recent, documents, root, map, opened }: Parts
                     data-testid="wiki-all"
                     className={cn(ROW, areaRowClass(false), 'text-label leading-label text-[color:var(--color-indigo-accent)]')}
                     onClick={() => {
-                      const first = parts.find(({ group, key }) => group === item.group && !items.some((shown) => shown.key === key));
                       setUnfolded(new Set([...unfolded, item.group]));
-                      if (first) focus.focus(first.key);
+                      focus.focus(item.next);
                     }}
                   >
                     {t('all', { count: item.count })}
@@ -138,17 +148,18 @@ export function PartsList({ parts, recent, documents, root, map, opened }: Parts
 function GroupHead({ name, count }: { name: string; count?: number }) {
   const format = useFormatter();
   return (
-    <li role="presentation" className="flex h-[38px] flex-none items-center justify-between gap-2 pl-2.5 pr-4.5 pt-2 text-label leading-label font-[var(--font-weight-emphasis)] tracking-label text-[color:var(--color-text-tertiary)]">
+    <li role="presentation" className="mt-3.5 flex h-8 flex-none items-center justify-between gap-2 pl-2.5 pr-4.5 text-body leading-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
       <h2 title={name} className="min-w-0 truncate">{name}</h2>
-      {count === undefined ? null : <span className="flex-none font-normal tabular-nums">{format.number(count)}</span>}
+      {count === undefined ? null : <span className="flex-none text-label leading-label font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{format.number(count)}</span>}
     </li>
   );
 }
 
-function ListRow({ ref, search, isOpen, testId, title, children }: { ref?: (element: HTMLElement | null) => void; search: LibrarySearch; isOpen: boolean; testId: string; title?: string; children: ReactNode }) {
+function ListRow({ ref, search, isOpen, testId, title, day, children }: { ref?: (element: HTMLElement | null) => void; search: LibrarySearch; isOpen: boolean; testId: string; title?: string; day?: string; children: ReactNode }) {
   return (
     <Link ref={ref} to="/$locale/library/" search={search} data-row data-testid={testId} aria-current={isOpen || undefined} title={title} className={cn(ROW, areaRowClass(isOpen))}>
-      <span className="min-w-0 truncate">{children}</span>
+      <span className="min-w-0 flex-1 truncate">{children}</span>
+      {day ? <span data-testid="wiki-row-day" className="flex-none text-label leading-label font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{day}</span> : null}
     </Link>
   );
 }

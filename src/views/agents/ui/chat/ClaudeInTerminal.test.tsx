@@ -87,7 +87,7 @@ describe('the chat of Claude in a terminal', () => {
     let isIn = false;
     await show(() => says(isIn ? { is: 'signedIn', address: 'sam@home.example' } : { is: 'signedOut' }), 'login-needed');
     const command = within(plate()).getByRole('button', { name: 'Copy command: claude' });
-    expect(chat()).toHaveTextContent('Sign in from a terminal; Atlas checks when you come back');
+    expect(within(plate()).getByTestId('agents-sign-in-hint')).toHaveTextContent('Sign in from a terminal; Atlas checks when you come back');
     expect(opens()).toBeNull();
     noSetUp();
     isIn = true;
@@ -96,7 +96,7 @@ describe('the chat of Claude in a terminal', () => {
     await settle();
     expect(opens()).not.toBeNull();
     expect(command).not.toBeInTheDocument();
-    expect(document.activeElement, 'the keyboard stays with the agent').toBe(within(plate()).getByTestId('agents-add-account'));
+    expect(document.activeElement, 'the keyboard stays with the agent').toBe(within(plate()).getByTestId('agents-account-menu'));
   });
 
   it('says aloud what copying the command came to', async () => {
@@ -144,9 +144,9 @@ describe('with several accounts', () => {
     { ...home, opensNewTasks: false }, { ...work, opensNewTasks: true },
   ]);
 
-  it('goes by the one that is chosen, whose choice is said to be of chats too', async () => {
+  it('goes by the one that is chosen, and says what the choice does', async () => {
     await showWith({ is: 'signedIn', address: 'sam@work.example' });
-    expect(plate()).toHaveTextContent('Account for new tasks and chats');
+    expect(plate()).toHaveTextContent('New tasks start on the chosen account');
     expect(opens()).toHaveAccessibleName('Open chat with Claude');
   });
 
@@ -214,7 +214,7 @@ describe('what an earlier Atlas installed or signed in', () => {
     atlasHolds({ program: true });
     await show(() => says({ is: 'signedOut' }), 'login-needed');
     fireEvent.click(within(plate()).getByTestId('agents-account-menu'));
-    expect(screen.getAllByRole('menuitem').map((item) => item.getAttribute('data-testid'))).toEqual(['agents-account-check', 'agent-setup-remove']);
+    expect(screen.getAllByRole('menuitem').map((item) => item.getAttribute('data-testid'))).toEqual(['agents-account-check', 'agents-account-rename', 'agent-setup-remove']);
   });
 
   it('names the folder of the chat that still works, and can be pressed again', async () => {

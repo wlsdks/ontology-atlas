@@ -2,9 +2,10 @@ import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo
 import { createPortal } from "react-dom";
 import { useFormatter, useTranslations } from "use-intl";
 
+import type { CommitName } from "@/features/commit-author";
 import { useTurnWait } from "@/shared/lib/git/repository/turn-wait";
 import { cn } from "@/shared/lib/cn";
-import { gitListColumn } from "@/shared/ui/tokens/git-frame";
+import { gitListColumn } from "@/shared/ui/surfaces/git-list-column";
 import { gitOpenInEditor, type GitChangedRow } from "@/shared/lib/git/repository/changes";
 import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
@@ -30,14 +31,13 @@ import { changeNextCommit, landRun, nextCommitOf, saidAfterAnEdit, useNextCommit
 import { useIsRemoteAhead } from "../model/push-branch";
 import { fileOfRow, type PaneFile } from "../model/pane-file";
 import { settleReadings } from "../model/read-files";
-import type { CommitName } from "../model/use-commit-name";
 import { useFileLines } from "../model/use-file-lines";
 import { NONE_MEANWHILE, type OpenedCommit } from "../model/use-opened-commit";
 import { usePastCommits } from "../model/use-past-commits";
 import type { RepositoryChanges } from "../model/use-repository-changes";
 import { FileList } from "./files/FileList";
 import { FilesHeading } from "./files/FilesHeading";
-import { HeadLine, useSideOpener } from "./HeadLine";
+import { HeadLine, useIsSideFolded } from "./HeadLine";
 import { ListNotice } from "./files/ListNotice";
 import type { ListHandle } from "./files/use-file-rows";
 import { NO_WORDS, useRowWords } from "./files/use-row-words";
@@ -361,7 +361,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
 
   const isAbortAsked = merge.onCancel !== null;
   const list = useFoldedList(files.length > 0, "[data-row-index]", { result });
-  const isSideFolded = useSideOpener() !== null;
+  const isSideFolded = useIsSideFolded();
   const listId = useId();
   const { showList, showContent } = list;
   const readRow = useCallback(
@@ -438,7 +438,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
           (discards.isAsking || conflicts.isAsking) && STEPS_BACK,
         )}
       >
-        <HeadLine name={t("side.changes")} className={cn(LIST_END, away)} />
+        <HeadLine kind="changes" name={t("side.changes")} className={cn(LIST_END, away)} />
         {operation !== null ? (
           <div ref={placeRef} className={cn("shrink-0 pt-3.5", LIST_END, !list.isShown && "@max-fold/page:px-[calc(var(--git-edge)-var(--area-gap))] @max-fold/page:pb-3")}>
             {merge.place}

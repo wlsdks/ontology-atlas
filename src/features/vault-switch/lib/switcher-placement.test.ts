@@ -19,6 +19,12 @@ describe('placeSwitcher', () => {
     expect(placed.scrimTop).toBe(60);
   });
 
+  it('dims nothing of the title bar a map\'s shorter band stands in', () => {
+    const placed = placeSwitcher({ trigger: chip, band: chip, titleBarHeight: 44, viewport: { width: 1512, height: 949 }, ...preferred });
+    expect(placed.top).toBe(36 + SWITCHER_GAP);
+    expect(placed.scrimTop).toBe(44);
+  });
+
   it('drops from the left edge of the chrome bar a segment stands in, one bar gap under it', () => {
     const segment = rect(54, 28, 164, 56);
     const commandBar = rect(50, 24, 820, 60);

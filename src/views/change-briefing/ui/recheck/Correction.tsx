@@ -36,15 +36,15 @@ function useEditByHand(docSlug: string) {
 }
 
 /** A description that no longer holds, put right where it is asked about: the person says what is right, the agent writes it. */
-export function Correction({ row, docSlug, code, mustCommit, className }: { row: RecheckRow; docSlug: string; code: CitedCode | null; /** Still right waits until the document is committed. */ mustCommit: boolean; className?: string }) {
+export function Correction({ row, docSlug, code, mustCommit, onLeave }: { row: RecheckRow; docSlug: string; code: CitedCode | null; /** Still right waits until the document is committed. */ mustCommit: boolean; /** Escape. */ onLeave: () => void }) {
   const t = useTranslations('changeBriefing.review');
   const byHand = useEditByHand(docSlug);
-  return <div data-testid="review-fix" data-opened="fix" className={className}>
-    {row.isKept ? <><p className={cn(LINE, QUIET)}>{t('fix.kept')}</p><div className={FOOT}>{byHand}</div></> : <Asked key={docSlug} row={row} docSlug={docSlug} code={code} mustCommit={mustCommit} />}
+  return <div data-testid="review-fix">
+    {row.isKept ? <><p className={cn(LINE, QUIET)}>{t('fix.kept')}</p><div className={FOOT}>{byHand}</div></> : <Asked key={docSlug} row={row} docSlug={docSlug} code={code} mustCommit={mustCommit} onLeave={onLeave} />}
   </div>;
 }
 
-function Asked({ row, docSlug, code, mustCommit }: { row: RecheckRow; docSlug: string; code: CitedCode | null; mustCommit: boolean }) {
+function Asked({ row, docSlug, code, mustCommit, onLeave }: { onLeave: () => void; row: RecheckRow; docSlug: string; code: CitedCode | null; mustCommit: boolean }) {
   const t = useTranslations('changeBriefing.review.fix');
   const id = useId();
   const rootPath = useOpenFolderRoot();
@@ -60,8 +60,9 @@ function Asked({ row, docSlug, code, mustCommit }: { row: RecheckRow; docSlug: s
   const sendKey = answerSendKey();
   return <>
     {turn ? <Caption turn={turn} /> : null}
-    <div className="flex">
-      <AnswerField value={draft} onChange={fix.onDraft} onSend={() => void fix.onSend()} canSend={canSend} label={t('label')} placeholder={t('label')} size="page" focusOnMount={turn === null && draft === ''} describedBy={`${id}-says`} />
+    <p aria-hidden className="mb-1.5 text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t('label')}</p>
+    <div className="flex max-w-190">
+      <AnswerField value={draft} onChange={fix.onDraft} onLeave={onLeave} onSend={() => void fix.onSend()} canSend={canSend} label={t('label')} placeholder="" size="page" focusOnMount={turn === null && draft === ''} describedBy={`${id}-says`} />
     </div>
     <div className={FOOT}>
       {agent === null && !fix.checking ? <>
@@ -71,10 +72,10 @@ function Asked({ row, docSlug, code, mustCommit }: { row: RecheckRow; docSlug: s
       {leftCommand && folder === 'free' ? <Button variant="outline" size="sm" data-testid="review-stop-command" onClick={leftCommand.stop}>{t('stop')}</Button> : null}
       {turn ? <SeeConversation fix={fix} /> : null}
       {byHand}
-    </div>
-    <div id={`${id}-says`} role="status" className={cn('mt-2', LINE, QUIET)}>
-      {agent === null && !fix.checking ? t('blocked.noAgent') : says}
-      {leftCommand && folder === 'free' ? <LeftCommands commands={leftCommand.commands} className="mt-1" /> : null}
+      <div id={`${id}-says`} role="status" className={cn('min-w-0 flex-1 basis-80', LINE, QUIET)}>
+        {agent === null && !fix.checking ? t('blocked.noAgent') : says}
+        {leftCommand && folder === 'free' ? <LeftCommands commands={leftCommand.commands} className="mt-1" /> : null}
+      </div>
     </div>
   </>;
 }

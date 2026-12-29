@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 
 import { LocalVaultProvider } from '@/entities/vault-session';
 import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
-import type { HarnessImproveKeptRow, HarnessImproveProposal } from '@/shared/lib/harness-improve/tauri-harness-improve';
 import { ToastProvider } from '@/shared/ui';
 import { waitFor } from '@/tests/helpers/wait-for';
 
@@ -16,7 +15,7 @@ import type { RowDocument } from '@/shared/lib/vault-folder/native-vault/tauri-f
 import type { AnswerTurn } from '@/widgets/agent-talk-panel';
 import { forYouRowKey, type ForYouAskRow, type ForYouQuestionRow, type ForYouRow } from '../model/for-you-row';
 import type { ComponentProps } from 'react';
-import type { ForYouHarnessActions, ForYouSourceReads } from '../model/use-for-you-sources';
+import type { ForYouSourceReads } from '../model/use-for-you-sources';
 import { QUESTIONS_FIRST } from './ForYouQueue';
 import { ForYouView } from './ForYouView';
 import type { KeptAnswers } from '../model/use-kept-answers';
@@ -24,6 +23,8 @@ import type { ForYouAnswers } from './question/QuestionStage';
 import { GROUP_PAGE } from './ForYouQueue';
 
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
+const proposals = vi.hoisted(() => ({ count: 0 }));
+vi.mock('../model/use-memory-proposal-count', () => ({ useMemoryProposalCount: () => proposals.count }));
 vi.mock('@tanstack/react-router', async (original) => ({ ...(await original<object>()), useNavigate: () => vi.fn() }));
 
 /** A wide page, which jsdom does not lay out: all of it stands but the button that brings the queue on a narrow one. */
@@ -44,36 +45,12 @@ const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const NOW = 30 * DAY + 12 * HOUR;
 
-/** Improve's proposal payload, field for field (`tauri-harness-improve.ts`). */
-function proposal(kind: HarnessImproveProposal['kind'], problem: Partial<HarnessImproveProposal['problem']>, overrides: Partial<HarnessImproveProposal> = {}): HarnessImproveProposal {
-  return {
-    kind,
-    netShare: 0.06,
-    cost: { tokens: 310_000, minutes: null, share: 0.06 },
-    problem: { count: null, total: null, sessions: null, messages: null, calls: null, contextTokens: null, sizeChars: null, tool: null, minutes: null, longestMinutes: null, ...problem },
-    evidence: [],
-    learning: null,
-    triggerAtMs: NOW - 7 * DAY,
-    file: `atlas-${kind}.md`,
-    bytesAdded: 132,
-    ...overrides,
-  };
-}
-
-const longSession = proposal('longSession', { count: 4, total: 12, messages: 21, contextTokens: 310_000 }, {
-  evidence: [{ session8: '3f2a9c01', atMs: NOW - 8 * DAY, agent: null, figure: 41_000 }],
-});
-const waitTurns = proposal('waitTurns', { sessions: 6, turns: 38, largest: 12 });
-const overlap = proposal('overlap', { sessions: 9, minutes: 14, peak: 4 });
-
 const calm: ForYouSourceReads = {
   asks: [],
   sessions: { status: 'ready', rows: [] },
   vault: { status: 'ready', rows: [] },
-  harness: { status: 'ready', rows: [] },
   cutOff: { status: 'ready', rows: [], project: { openFolder: null, codeFolder: null } },
   working: null,
-  ledger: null,
   toReview: { kind: 'none', raised: new Set() },
   settled: [],
 };
@@ -93,12 +70,11 @@ const cacheDocument: RowDocument = {
 const waiting: ForYouSourceReads = {
   ...calm,
   asks: [{ kind: 'ask', key: 's:1', agent: 'Claude', action: 'execute', target: 'pnpm checks:changed', command: 'pnpm checks:changed', cwd: '/repo/app', path: null, card: null, answer: 'there', request: 'Tidy the docs', since: NOW - 3_600_000, door: { to: '/$locale/topology/' } }],
-  sessions: { status: 'ready', rows: [{ kind: 'session', worktreeId: 'w', worktree: 'feat-a', branch: 'feat/a', path: '/repo/.claude/worktrees/feat-a', state: 'answer', firstSeenMs: NOW - 60_000 }] },
+  sessions: { status: 'ready', rows: [{ kind: 'session', worktreeId: 'w', worktree: 'feat-a', task: null, branch: 'feat/a', path: '/repo/.claude/worktrees/feat-a', state: 'answer', firstSeenMs: NOW - 60_000 }] },
   vault: {
     status: 'ready',
     rows: [question, { kind: 'kept', slug: 'capabilities/billing', note: null, questions: [{ line: 4, statement: 'Who owns refunds?' }, { line: 7, statement: 'Which currency?' }], name: 'Billing', domain: null, document: null }],
   },
-  harness: { status: 'ready', rows: [longSession] },
 };
 
 /** No answer under way, and an agent free to write one. */
@@ -111,12 +87,12 @@ const answersOf = (next: Partial<ForYouAnswers> = {}): ForYouAnswers => ({
   onUndo: vi.fn(), onOpenDocument: vi.fn(), conversationDoorOf: () => vi.fn(), onConnect: vi.fn(), ...next,
 });
 
-function renderView(reads: ForYouSourceReads, options: { onOpen?: (row: ForYouRow) => void; onDismiss?: (row: ForYouRow) => void; harnessActions?: ForYouHarnessActions; answers?: ForYouAnswers; initialKey?: ComponentProps<typeof ForYouView>['initialKey'] } = {}) {
+function renderView(reads: ForYouSourceReads, options: { onOpen?: (row: ForYouRow) => void; onDismiss?: (row: ForYouRow) => void; answers?: ForYouAnswers; initialKey?: ComponentProps<typeof ForYouView>['initialKey'] } = {}) {
   const view = (next: ForYouSourceReads, answers = options.answers ?? answersOf()) => (
     <IntlProvider locale="en" messages={enMessages} timeZone="UTC">
       <LocalVaultProvider>
       <ToastProvider>
-        <ForYouView state="ready" reads={next} nowMs={NOW} onOpen={options.onOpen ?? (() => undefined)} onDismiss={options.onDismiss ?? (() => undefined)} respond={chatWaits.respond} answers={answers} initialKey={options.initialKey} harnessActions={options.harnessActions} />
+        <ForYouView state="ready" reads={next} nowMs={NOW} onOpen={options.onOpen ?? (() => undefined)} onDismiss={options.onDismiss ?? (() => undefined)} respond={chatWaits.respond} answers={answers} initialKey={options.initialKey} />
       </ToastProvider>
       </LocalVaultProvider>
     </IntlProvider>
@@ -127,32 +103,31 @@ function renderView(reads: ForYouSourceReads, options: { onOpen?: (row: ForYouRo
 
 const shownRows = () => screen.getAllByTestId('for-you-row').filter((row) => row.closest('[data-row-phase="leave"]') === null);
 const rowTitles = () => shownRows().map((row) => row.querySelector('[data-row-title]')?.textContent);
+const rowSubs = () => shownRows().map((row) => row.querySelector('[data-row-title]')?.nextElementSibling?.textContent);
 const stage = () => screen.getByTestId('for-you-detail');
 
 describe('For you', () => {
-  it('heads the queue with what waits by kind: stopped agents, then questions, then what is to decide, then proposals', () => {
+  it('heads the queue with what waits by kind: stopped agents, then questions, then what is to decide', () => {
     renderView(waiting);
     // With agents stopped, the head names them first and leaves the decisions' age out.
-    expect(screen.getByTestId('for-you-head')).toHaveTextContent('2 agents are stopped · 1 question, 1 to decide and 1 memory proposal also waiting');
+    expect(screen.getByTestId('for-you-head')).toHaveTextContent('2 agents are stopped · 1 question and 1 to decide also waiting');
     expect(within(screen.getByTestId('for-you-group-stopped')).getByRole('heading', { level: 2 })).toHaveTextContent(`${enMessages.forYou.groupStopped}2`);
     expect(rowTitles()).toEqual([
       'Claude wants to run a command',
-      'Claude Code waits for your answer in feat-a',
-      'Is the cache shared?',
-      'Who owns refunds?',
-      enMessages.harnessImprove.kinds.longSession.title,
+      'feat-a',
+      'Cache',
+      'Billing',
     ]);
-    // A stopped agent is the strongest whatever its age; a week-old proposal leads its own group.
-    expect(shownRows().map((row) => row.dataset.waitWeight ?? null)).toEqual(['stopped', 'stopped', null, null, 'week']);
-    expect(screen.getAllByTestId('for-you-age').map((age) => age.querySelector('[data-age-tone]')?.getAttribute('data-age-tone'))).toEqual(['watch', 'watch', 'quiet']);
-    expect(within(stage()).getByTestId('for-you-stop-clock').querySelector('[data-age-tone]')).toHaveAttribute('data-age-tone', 'watch');
+    expect(rowSubs()).toEqual(['pnpm checks:changed', enMessages.forYou.session.row.answer, 'Is the cache shared?', 'Who owns refunds?']);
+    expect(shownRows().map((row) => row.dataset.waitWeight ?? null)).toEqual(['stopped', 'stopped', null, null]);
+    expect(screen.getAllByTestId('for-you-age').map((age) => age.querySelector('[data-age-tone]')?.getAttribute('data-age-tone'))).toEqual(['watch', 'watch']);
     expect(shownRows()[0]).toHaveAttribute('aria-current', 'true');
   });
 
   it("claims no more about a session's wait than Atlas saw: no age in its first minute, then over it", () => {
     const seen = (ago: number): ForYouSourceReads => ({
       ...calm,
-      sessions: { status: 'ready', rows: [{ kind: 'session', worktreeId: 'w', worktree: 'feat-a', branch: null, path: null, state: 'answer', firstSeenMs: ago }] },
+      sessions: { status: 'ready', rows: [{ kind: 'session', worktreeId: 'w', worktree: 'feat-a', task: null, branch: null, path: null, state: 'answer', firstSeenMs: ago }] },
     });
     const first = renderView(seen(NOW - 20_000));
     expect(screen.queryByTestId('for-you-age')).toBeNull();
@@ -164,9 +139,17 @@ describe('For you', () => {
     expect(screen.getByTestId('for-you-age')).toHaveTextContent('over 3 minutes');
   });
 
+  it('calls a waiting task Atlas started by its name in Work, in the list and on its item', () => {
+    renderView({ ...calm, sessions: { status: 'ready', rows: [{ kind: 'session', worktreeId: 'w', worktree: 'main-1f', task: 'Refund mail', branch: 'atlas/main-1f', path: '/repo/main-1f', state: 'approval', firstSeenMs: NOW - 180_000 }] } });
+    expect(rowTitles()).toEqual(['Refund mail']);
+    expect(within(stage()).getByTestId('for-you-who')).toHaveTextContent('Claude CodeRefund mail');
+    expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent(enMessages.forYou.session.row.approval);
+    expect(within(stage()).getByTestId('for-you-fact-folder')).toHaveTextContent('main-1f');
+  });
+
   it('opens the first row on Enter while the focus is on the title, where arriving leaves it', () => {
     const onOpen = vi.fn();
-    renderView({ ...calm, sessions: { status: 'ready', rows: [{ kind: 'session', worktreeId: 'w', worktree: 'feat-a', branch: null, path: null, state: 'answer', firstSeenMs: NOW - 180_000 }] } }, { onOpen });
+    renderView({ ...calm, sessions: { status: 'ready', rows: [{ kind: 'session', worktreeId: 'w', worktree: 'feat-a', task: null, branch: null, path: null, state: 'answer', firstSeenMs: NOW - 180_000 }] } }, { onOpen });
     const title = document.createElement('h1');
     title.dataset.pageTitle = 'true';
     document.body.append(title);
@@ -175,122 +158,51 @@ describe('For you', () => {
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['sessions', 'harness', 'vault'] as const)('says %s could not be read instead of saying nothing waits', (source) => {
+  it.each(['sessions', 'vault'] as const)('says %s could not be read instead of saying nothing waits', (source) => {
     renderView({ ...calm, [source]: { status: 'failed' } });
     expect(screen.getByTestId('for-you-head')).toHaveTextContent(enMessages.forYou.head.unread);
     expect(within(screen.getByTestId('for-you-not-read')).getByRole('listitem')).toHaveAttribute('data-source', source);
     expect(screen.queryByTestId('for-you-calm')).toBeNull();
   });
 
-  it.each(['sessions', 'harness'] as const)('says nothing waits only once %s have been read, and draws the rows it has meanwhile', (source) => {
-    const reading: ForYouSourceReads = { ...calm, [source]: { status: 'pending' } };
+  it('says nothing waits only once the sessions have been read, and draws the rows it has meanwhile', () => {
+    const reading: ForYouSourceReads = { ...calm, sessions: { status: 'pending' } };
     const { update } = renderView(reading);
     expect(screen.queryByTestId('for-you-calm')).toBeNull();
     expect(screen.getByTestId('for-you')).not.toHaveTextContent(enMessages.forYou.head.none);
     expect(screen.getByTestId('for-you')).toHaveAttribute('data-for-you-state', 'reading');
     update({ ...reading, vault: { status: 'ready', rows: [question] } });
-    expect(rowTitles()).toEqual([question.statement]);
+    expect(rowSubs()).toEqual([question.statement]);
     update(calm);
     expect(screen.getByTestId('for-you-calm')).toBeInTheDocument();
     expect(screen.getByTestId('for-you-head')).toHaveTextContent(enMessages.forYou.head.none);
   });
 
-  it('names three proposals by their own kind, each with its own fact, and says their shared age once', () => {
-    renderView({ ...calm, harness: { status: 'ready', rows: [longSession, waitTurns, overlap] } });
-    expect(rowTitles()).toEqual([
-      enMessages.harnessImprove.kinds.longSession.title,
-      enMessages.harnessImprove.kinds.waitTurns.title,
-      enMessages.harnessImprove.kinds.overlap.title,
-    ]);
-    const subs = shownRows().map((row) => row.querySelector('[data-row-title]')?.nextElementSibling?.textContent);
-    expect(subs).toEqual(['4 of 12 sessions grew too long', 'Waited by checking 38 times', 'Up to 4 heavy commands ran at once']);
-    expect(screen.queryAllByTestId('for-you-age')).toEqual([]);
-    expect(screen.getByTestId('for-you-group-age')).toHaveTextContent('All first proposed 7 days ago');
-    expect(within(screen.getByTestId('for-you-group-harness')).getByRole('heading', { level: 2 })).toHaveTextContent(`${enMessages.forYou.groupHarness}3`);
-    expect(screen.getByTestId('for-you-head')).toHaveTextContent('3 memory proposals waiting · the oldest from 7 days ago');
-  });
-
-  it('gives each proposal its own age when they were first proposed on different days', () => {
-    renderView({ ...calm, harness: { status: 'ready', rows: [longSession, { ...waitTurns, triggerAtMs: NOW - 2 * DAY }] } });
-    expect(screen.queryByTestId('for-you-group-age')).toBeNull();
-    expect(screen.getAllByTestId('for-you-age').map((age) => age.textContent)).toEqual(['7 days', '2 days']);
-  });
-
-  it('gives each proposal its own age when one day first proposed them hours apart', () => {
-    renderView({ ...calm, harness: { status: 'ready', rows: [{ ...longSession, triggerAtMs: NOW - 9 * HOUR }, { ...waitTurns, triggerAtMs: NOW - HOUR }] } });
-    expect(screen.queryByTestId('for-you-group-age')).toBeNull();
-    expect(screen.getAllByTestId('for-you-age').map((age) => age.textContent)).toEqual(['9 hours', '1 hour']);
-  });
-
-  it("puts a proposal's ask, its note as a new file, what keeping it does and its finding in a sentence on the stage", () => {
-    const memoryPath = '/Users/me/.claude/projects/repo/memory';
-    renderView({ ...calm, harness: { status: 'ready', rows: [longSession] }, ledger: { kept: [], dismissed: [], checkedAtMs: null, memoryPath, keepOffered: false } }, { harnessActions: { notNow: vi.fn(), restore: vi.fn(), keep: vi.fn(), undo: vi.fn() } });
-    expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent(`${enMessages.harnessImprove.kinds.longSession.title}: add this note to Claude Code's memory?`);
-    expect(within(stage()).getByTestId('for-you-rule')).toHaveTextContent(enMessages.harnessImprove.rules.newSession.body);
-    expect(within(stage()).getByTestId('for-you-new-file')).toHaveAttribute('title', memoryPath);
-    expect(within(stage()).getByTestId('for-you-yes')).toHaveTextContent(enMessages.forYou.consequence.improve);
-    expect(within(stage()).getByTestId('for-you-action')).toHaveTextContent(enMessages.forYou.action.improve);
-    expect(within(stage()).getByTestId('for-you-no')).toHaveTextContent('1.5 times');
-    // The finding is Improve's sentence; where it happened and what it costs stand open under it.
-    expect(within(stage()).getByTestId('for-you-evidence')).toHaveTextContent('the largest grew to 310K tokens of context over 21 messages.');
-    expect(within(stage()).getByTestId('for-you-evidence-count')).toHaveTextContent('1 of 4 sessions');
-    expect(within(stage()).getByTestId('for-you-evidence-sessions')).toHaveTextContent('3f2a9c01');
-    expect(within(stage()).getByTestId('for-you-fact-cost')).toHaveTextContent('Last 7 days6% of all context tokens · 310K tokens');
-    expect(within(stage()).getByTestId('for-you-bytes')).toHaveTextContent('MEMORY.md 1 line at the end of the index · every session start reads 132 bytes more');
-    expect(within(stage()).queryByTestId('for-you-fact-learning')).toBeNull();
-  });
-
-  it('draws no evidence heading over no evidence, and scales each bar to the largest listed', () => {
-    const row = (session8: string, figure: number) => ({ session8, atMs: NOW - DAY, agent: null, figure });
-    renderView({ ...calm, harness: { status: 'ready', rows: [{ ...longSession, evidence: [] }, { ...waitTurns, evidence: [row('a', 12), row('b', 6)] }] } });
-    expect(within(stage()).queryByText(enMessages.harnessImprove.evidence.title)).toBeNull();
-    expect(within(stage()).queryByTestId('for-you-evidence-sessions')).toBeNull();
-    fireEvent.keyDown(document.body, { key: 'j', code: 'KeyJ' });
-    expect([...stage().querySelectorAll<HTMLElement>('[data-evidence-bar]')].map((bar) => bar.style.width)).toEqual(['100%', '50%']);
-  });
-
-  it('sets a proposal aside with N, selects the next row, and brings it back with Undo', async () => {
-    const notNow = vi.fn(() => Promise.resolve());
-    const restore = vi.fn(() => Promise.resolve());
-    const { update } = renderView({ ...calm, harness: { status: 'ready', rows: [longSession, waitTurns] } }, { harnessActions: { notNow, restore, keep: vi.fn(), undo: vi.fn() } });
-    fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
-    expect(notNow).toHaveBeenCalledWith('longSession');
-    expect(rowTitles()).toEqual([enMessages.harnessImprove.kinds.waitTurns.title]);
-    expect(shownRows()[0]).toHaveAttribute('aria-current', 'true');
-
-    fireEvent.click(await screen.findByRole('button', { name: enMessages.forYou.undo }));
-    await act(() => Promise.resolve());
-    expect(restore).toHaveBeenCalledWith('longSession');
-    // Improve's read after the restore holds the proposal again.
-    update({ ...calm, harness: { status: 'ready', rows: [longSession, waitTurns] } });
-    expect(rowTitles()).toEqual([enMessages.harnessImprove.kinds.longSession.title, enMessages.harnessImprove.kinds.waitTurns.title]);
-  });
-
-  it('fires no key in a text field or during composition, and N only on a proposal', () => {
-    const notNow = vi.fn(() => Promise.resolve());
-    renderView({ ...calm, harness: { status: 'ready', rows: [longSession] } }, { harnessActions: { notNow, restore: vi.fn(), keep: vi.fn(), undo: vi.fn() } });
+  it('fires no key in a text field or during composition, and N only on a change to check', () => {
+    const cutOff = { id: 'o1', n: 0, act: 'work_status_cleanup', atMs: NOW - HOUR, on: 'feat/x', isOfANewerAtlas: false, inOpenFolder: true, inCodeFolder: true };
+    const onDismiss = vi.fn();
+    renderView({ ...calm, vault: { status: 'ready', rows: [question] }, cutOff: { status: 'ready', rows: [cutOff], project: { openFolder: '/repo', codeFolder: null } } }, { onDismiss });
     const field = document.createElement('input');
     document.body.append(field);
     fireEvent.keyDown(field, { key: 'n', code: 'KeyN' });
     fireEvent.keyDown(document.body, { key: 'ㅜ', code: 'KeyN', isComposing: true });
     fireEvent.keyDown(document.body, { key: 'Process', code: 'KeyN', keyCode: 229 });
-    expect(notNow).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN', repeat: true });
+    expect(onDismiss).not.toHaveBeenCalled();
     field.remove();
     fireEvent.keyDown(document.body, { key: 'ㅜ', code: 'KeyN' });
-    expect(notNow).toHaveBeenCalledWith('longSession');
-    cleanup();
-
-    const onQuestion = vi.fn(() => Promise.resolve());
-    renderView({ ...calm, vault: { status: 'ready', rows: [question] }, harness: { status: 'ready', rows: [longSession] } }, { harnessActions: { notNow: onQuestion, restore: vi.fn(), keep: vi.fn(), undo: vi.fn() } });
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(document.body, { key: 'j', code: 'KeyJ' });
     fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
-    expect(onQuestion).not.toHaveBeenCalled();
+    expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
   it('walks rows with J and K, shows each kind its own stage, and opens the row with Enter', () => {
     const onOpen = vi.fn();
     renderView(waiting, { onOpen });
     expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent('May it run this command?');
-    expect(within(stage()).getByTestId('for-you-artifact')).toHaveTextContent('/repo/app$pnpm checks:changed');
+    expect(within(stage()).getByTestId('for-you-artifact')).toHaveTextContent('$pnpm checks:changed');
+    expect(within(stage()).getByTestId('for-you-fact-folder')).toHaveTextContent('/repo/app');
     expect(within(stage()).getByTestId('for-you-fact-task')).toHaveTextContent('The taskTidy the docs');
     expect(within(stage()).getByTestId('for-you-fact-reject')).toHaveTextContent('Claude does not run this command.');
     expect(within(stage()).getByTestId('for-you-action')).toHaveTextContent(enMessages.forYou.action.conversation);
@@ -348,7 +260,7 @@ describe('For you', () => {
   it('names what is to decide in the words of the document, and says when it has none or was not read', () => {
     const kept = (rest: object) => ({ ...calm, vault: { status: 'ready' as const, rows: [{ kind: 'kept' as const, slug: 'capabilities/billing', note: null, questions: [], name: 'Billing', domain: 'Shop', document: cacheDocument, ...rest }] } });
     const { update } = renderView(kept({ note: 'The law decides how long.', questions: [{ line: 4, statement: 'Who owns refunds?' }] }));
-    expect(rowTitles()).toEqual(['The law decides how long.']);
+    expect(rowSubs()).toEqual(['The law decides how long.']);
     expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent('The law decides how long.');
     expect(within(stage()).getByTestId('for-you-others')).toHaveTextContent('Who owns refunds?');
     update(kept({}));
@@ -369,34 +281,24 @@ describe('For you', () => {
     await waitFor(() => expect(screen.queryByTestId('for-you-detail-leaving')).toBeNull());
   });
 
-  it('draws no stopped group with sessions only working, and says how many work', () => {
+  it('says how many sessions work under the queue, stopped agents or none', () => {
     renderView({ ...calm, working: ['main-4', 'feat-a', 'fix-b'], vault: { status: 'ready', rows: [question] } });
     expect(screen.queryByTestId('for-you-group-stopped')).toBeNull();
-    expect(screen.getByTestId('for-you-watch')).toHaveTextContent('3 Claude Code sessions working · none stopped');
-  });
-
-  it('draws the other rows with one line naming Harness while its read fails, and its proposals once it reads again', () => {
-    const { update } = renderView({ ...waiting, harness: { status: 'failed' } });
-    expect(screen.getByTestId('for-you-not-read')).toHaveTextContent('Harness proposals could not be read just now. Harness shows why.');
-    expect(screen.getByRole('link', { name: 'Harness shows why' })).toHaveAttribute('href', '/architecture/');
-    expect(shownRows()).toHaveLength(4);
-    expect(screen.queryByTestId('for-you-group-harness')).toBeNull();
-
-    update(waiting);
-    expect(screen.queryByTestId('for-you-not-read')).toBeNull();
-    expect(shownRows()).toHaveLength(5);
-    expect(screen.getByTestId('for-you-group-harness')).toBeInTheDocument();
+    expect(screen.getByTestId('for-you-watch')).toHaveTextContent('3 Claude Code sessions are working');
+    cleanup();
+    renderView({ ...waiting, working: ['main-4'] });
+    expect(screen.getByTestId('for-you-watch')).toHaveTextContent('1 Claude Code session is working');
   });
 
   it('keeps the waiting sessions of a late list under a line that says it was not read', () => {
     renderView({ ...waiting, sessions: { ...waiting.sessions, isLate: true } as ForYouSourceReads['sessions'] });
     expect(screen.getByTestId('for-you-not-read')).toHaveTextContent('Claude Code sessions could not be read just now.');
-    expect(shownRows()).toHaveLength(5);
+    expect(shownRows()).toHaveLength(4);
   });
 
   it.each([
-    ['none was read before', { status: 'failed', refused: true }, 4],
-    ['some are shown', { ...waiting.sessions, isLate: true, refused: true }, 5],
+    ['none was read before', { status: 'failed', refused: true }, 3],
+    ['some are shown', { ...waiting.sessions, isLate: true, refused: true }, 4],
   ])('says why the sessions were not read while the system refuses its processes and %s', (_, sessions, rows) => {
     renderView({ ...waiting, sessions: sessions as ForYouSourceReads['sessions'] });
     expect(screen.getByTestId('for-you-not-read')).toHaveTextContent('Claude Code sessions could not be read just now, because Atlas could not read which programs run. Open Work.');
@@ -407,7 +309,7 @@ describe('For you', () => {
   it('moves the selection to the next row when the selected one is settled', () => {
     const { update } = renderView(waiting);
     update({ ...waiting, asks: [] });
-    expect(shownRows()[0]).toHaveTextContent('Claude Code waits for your answer in feat-a');
+    expect(shownRows()[0]).toHaveTextContent('feat-a');
     expect(shownRows()[0]).toHaveAttribute('aria-current', 'true');
   });
 
@@ -424,9 +326,20 @@ describe('For you', () => {
 });
 
 describe('For you with nothing waiting', () => {
-  const kept = (overrides: Partial<HarnessImproveKeptRow>): HarnessImproveKeptRow => ({
-    keepId: 'k1', atMs: NOW - 9 * DAY, kind: 'waitTurns', file: 'atlas-wait.md', before: 6.3, beforeSessions: 12, after: 1.8, watching: null,
-    verdict: { kind: 'helped', low: 4, high: 8, sessions: 15 }, edited: false, bytesAdded: 120, ...overrides,
+  afterEach(() => {
+    proposals.count = 0;
+  });
+
+  it('leads to the memory proposals waiting in Harness in one line, and counts none of them', () => {
+    proposals.count = 3;
+    renderView(calm);
+    expect(screen.getByTestId('for-you-calm')).toHaveTextContent(enMessages.forYou.calm);
+    expect(screen.getByTestId('for-you-head')).toHaveTextContent(enMessages.forYou.head.none);
+    expect(screen.getByTestId('for-you-calm-improve')).toHaveTextContent('3 Claude Code memory proposals are in Harness');
+    expect(within(screen.getByTestId('for-you-calm-improve')).getByRole('link')).toHaveAttribute('href', expect.stringMatching(/architecture.*view=improve/));
+    cleanup();
+    renderView({ ...calm, vault: { status: 'ready', rows: [question] } });
+    expect(screen.queryByTestId('for-you-calm-improve')).toBeNull();
   });
 
   it('says so alone, with the way to what still works', () => {
@@ -474,185 +387,6 @@ describe('For you with nothing waiting', () => {
     update({ ...calm, toReview: { kind: 'due', total: 13, changed: 0, raised: new Set(), due: new Set(), untold: 46 } });
     expect(screen.getByTestId('for-you-calm')).toHaveTextContent('13 things are waiting in Review');
     expect(screen.getByTestId('for-you-untold')).toHaveTextContent('46 not compared with code');
-  });
-
-  it('says what came of each decision in a word and a sentence: judged, watched, put off', () => {
-    renderView({
-      ...calm,
-      ledger: {
-        kept: [kept({}), kept({ keepId: 'k2', atMs: NOW - DAY, kind: 'overlap', after: null, verdict: null, watching: 6 })],
-        dismissed: [{ kind: 'bigOutput', mode: 'notNow', atMs: NOW - 12 * DAY, bar: null }],
-        checkedAtMs: null,
-        memoryPath: null,
-        keepOffered: false,
-      },
-    });
-    const [watched, judged, putOff] = screen.getAllByTestId('for-you-recent-row');
-    expect(screen.getByTestId('for-you-recent')).toHaveTextContent(enMessages.forYou.recent);
-    expect(judged).toHaveTextContent(enMessages.harnessImprove.kinds.waitTurns.title);
-    expect(within(judged!).getByTestId('for-you-recent-outcome')).toHaveTextContent('It helped · Check-only turns fell from 6.3 to 1.8 per session');
-    expect(within(watched!).getByTestId('for-you-recent-outcome')).toHaveTextContent('Watching · Judged after 9 more sessions');
-    expect(within(putOff!).getByTestId('for-you-recent-outcome')).toHaveTextContent('Put off · Shown again if it grows');
-  });
-});
-
-describe("Keep from Needs you: Improve's own Keep, pressed on the stage", () => {
-  const keptRow = (keepId: string): HarnessImproveKeptRow => ({
-    keepId, atMs: NOW, kind: 'longSession', file: 'atlas-long-session.md', before: null, beforeSessions: 0, after: null, watching: 0, verdict: null, edited: false, bytesAdded: 132,
-  });
-  const offered = (rows: HarnessImproveProposal[], keepOffered = true): ForYouSourceReads => ({
-    ...calm,
-    harness: { status: 'ready', rows },
-    ledger: { kept: [], dismissed: [], checkedAtMs: NOW - 3_600_000, memoryPath: null, keepOffered },
-  });
-  const actions = (keep: ForYouHarnessActions['keep'], undo: ForYouHarnessActions['undo'] = vi.fn(() => Promise.resolve())): ForYouHarnessActions => ({
-    notNow: vi.fn(() => Promise.resolve()),
-    restore: vi.fn(() => Promise.resolve()),
-    keep,
-    undo,
-  });
-  const title = enMessages.harnessImprove.kinds.longSession.title;
-
-  it('keeps with Enter by kind and locale once, names the file in a toast, and Undo brings the row back', async () => {
-    const keep = vi.fn(() => Promise.resolve(keptRow('k9')));
-    const undo = vi.fn(() => Promise.resolve());
-    const { update } = renderView(offered([longSession, waitTurns]), { harnessActions: actions(keep, undo) });
-    expect(within(stage()).getByTestId('for-you-action')).toHaveTextContent(enMessages.forYou.action.keep);
-    expect(within(stage()).getByTestId('for-you-yes')).toHaveTextContent('You can undo it.');
-    fireEvent.keyDown(document.body, { key: 'Enter' });
-    // A second Enter while the first Keep writes presses nothing.
-    fireEvent.keyDown(document.body, { key: 'Enter' });
-    await act(() => Promise.resolve());
-    expect(keep).toHaveBeenCalledTimes(1);
-    expect(keep).toHaveBeenCalledWith('longSession', 'en');
-    expect(rowTitles()).toEqual([enMessages.harnessImprove.kinds.waitTurns.title]);
-    expect(await screen.findByText(`${title}: kept in atlas-long-session.md.`)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: enMessages.forYou.undo }));
-    await act(() => Promise.resolve());
-    expect(undo).toHaveBeenCalledWith('k9');
-    // Improve's read after the Undo holds the proposal again.
-    update(offered([longSession, waitTurns]));
-    expect(rowTitles()).toEqual([title, enMessages.harnessImprove.kinds.waitTurns.title]);
-  });
-
-  it('leaves the row and says why in one line when the file changed since it was read', async () => {
-    const keep = vi.fn(() => Promise.reject('changedSince'));
-    renderView(offered([longSession]), { harnessActions: actions(keep) });
-    fireEvent.click(within(stage()).getByTestId('for-you-action'));
-    await act(() => Promise.resolve());
-    expect(keep).toHaveBeenCalledWith('longSession', 'en');
-    expect(rowTitles()).toEqual([title]);
-    expect(within(stage()).getByTestId('for-you-refused')).toHaveTextContent(
-      enMessages.harnessImprove.error.changedSince.replace('{file}', longSession.file),
-    );
-    expect(screen.queryByRole('button', { name: enMessages.forYou.undo })).toBeNull();
-  });
-
-  it('offers Open in Improve and no Keep where Improve would not offer Keep, and Enter opens Improve', () => {
-    const keep = vi.fn(() => Promise.resolve(keptRow('k1')));
-    const onOpen = vi.fn();
-    renderView(offered([longSession], false), { harnessActions: actions(keep), onOpen });
-    expect(within(stage()).getByTestId('for-you-action')).toHaveTextContent(enMessages.forYou.action.improve);
-    expect(within(stage()).queryByRole('button', { name: new RegExp(`^${enMessages.forYou.action.keep}`) })).toBeNull();
-    fireEvent.keyDown(document.body, { key: 'Enter' });
-    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ kind: 'harness' }));
-    expect(keep).not.toHaveBeenCalled();
-  });
-
-  describe('one press keeps one proposal', () => {
-    let now = NOW;
-    beforeEach(() => {
-      now = NOW;
-      vi.spyOn(Date, 'now').mockImplementation(() => now);
-    });
-    afterEach(() => vi.restoreAllMocks());
-    const keepEach = () => vi.fn((kind: HarnessImproveProposal['kind']) => Promise.resolve({ ...keptRow(`k-${kind}`), kind }));
-    const three = () => offered([longSession, waitTurns, overlap]);
-    const enter = (init: { repeat?: boolean } = {}) => fireEvent.keyDown(document.body, { key: 'Enter', ...init });
-    const enterUp = () => fireEvent.keyUp(document.body, { key: 'Enter' });
-
-    it('keeps once for a held Enter, and the next proposal only on a fresh press', async () => {
-      const keep = keepEach();
-      renderView(three(), { harnessActions: actions(keep) });
-      enter();
-      enterUp();
-      await act(() => Promise.resolve());
-      now += 1_000;
-      enter({ repeat: true });
-      await act(() => Promise.resolve());
-      expect(keep).toHaveBeenCalledTimes(1);
-      enter();
-      await act(() => Promise.resolve());
-      expect(keep.mock.calls.map(([kind]) => kind)).toEqual(['longSession', 'waitTurns']);
-    });
-
-    it('keeps once for a second Enter after the first Keep ends, until Enter comes up and the pause passes', async () => {
-      const keep = keepEach();
-      renderView(three(), { harnessActions: actions(keep) });
-      enter();
-      await act(() => Promise.resolve());
-      now += 1_000;
-      enter();
-      await act(() => Promise.resolve());
-      expect(keep).toHaveBeenCalledTimes(1);
-      enterUp();
-      now += 100;
-      enter();
-      await act(() => Promise.resolve());
-      expect(keep).toHaveBeenCalledTimes(2);
-    });
-
-    it('keeps once for a double click, whose second press lands on the next proposal', async () => {
-      const keep = keepEach();
-      renderView(three(), { harnessActions: actions(keep) });
-      fireEvent.click(within(stage()).getByTestId('for-you-action'), { detail: 1 });
-      await act(() => Promise.resolve());
-      expect(within(stage()).getByTestId('for-you-action')).toHaveAttribute('data-kind', 'waitTurns');
-      fireEvent.click(within(stage()).getByTestId('for-you-action'), { detail: 2 });
-      // A single click inside the pause after a Keep keeps nothing either.
-      fireEvent.click(within(stage()).getByTestId('for-you-action'), { detail: 1 });
-      await act(() => Promise.resolve());
-      expect(keep).toHaveBeenCalledTimes(1);
-      now += 500;
-      fireEvent.click(within(stage()).getByTestId('for-you-action'), { detail: 1 });
-      await act(() => Promise.resolve());
-      expect(keep.mock.calls.map(([kind]) => kind)).toEqual(['longSession', 'waitTurns']);
-    });
-  });
-
-  it('sets nothing aside while a Keep writes, by N or by its button', async () => {
-    let finish: (row: HarnessImproveKeptRow) => void = () => undefined;
-    const keep = vi.fn(() => new Promise<HarnessImproveKeptRow>((resolve) => (finish = resolve)));
-    const harnessActions = actions(keep);
-    renderView(offered([longSession, waitTurns]), { harnessActions });
-    fireEvent.keyDown(document.body, { key: 'Enter' });
-    expect(within(stage()).getByTestId('for-you-not-now')).toBeDisabled();
-    fireEvent.keyDown(document.body, { key: 'n', code: 'KeyN' });
-    expect(harnessActions.notNow).not.toHaveBeenCalled();
-    await act(async () => finish(keptRow('k1')));
-  });
-
-  it("says an Undo left the edited note in place, in Improve's words, rather than that it was undone", async () => {
-    const undo = vi.fn(() => Promise.reject('noteEdited'));
-    renderView(offered([longSession, waitTurns]), { harnessActions: actions(vi.fn(() => Promise.resolve(keptRow('k3'))), undo) });
-    fireEvent.keyDown(document.body, { key: 'Enter' });
-    fireEvent.click(await screen.findByRole('button', { name: enMessages.forYou.undo }));
-    await act(() => Promise.resolve());
-    expect(undo).toHaveBeenCalledWith('k3');
-    expect(await screen.findByText(enMessages.harnessImprove.error.noteEdited.replace('{note}', 'atlas-long-session.md'))).toBeInTheDocument();
-  });
-
-  it('keeps nothing on Enter in a text field or while an input method composes', () => {
-    const keep = vi.fn(() => Promise.resolve(keptRow('k1')));
-    renderView(offered([longSession]), { harnessActions: actions(keep) });
-    const field = document.createElement('input');
-    document.body.append(field);
-    fireEvent.keyDown(field, { key: 'Enter' });
-    field.remove();
-    fireEvent.keyDown(document.body, { key: 'Enter', isComposing: true });
-    fireEvent.keyDown(document.body, { key: 'Process', code: 'Enter', keyCode: 229 });
-    expect(keep).not.toHaveBeenCalled();
   });
 });
 
@@ -785,16 +519,16 @@ describe('Allow and Deny on a request', () => {
 
   it('says where a command runs, or that the agent did not say, beside Allow once', () => {
     const { update } = renderView(asks(ask('a')));
-    expect(within(stage()).getByTestId('for-you-artifact')).toHaveTextContent('/repo');
+    expect(within(stage()).getByTestId('for-you-fact-folder')).toHaveTextContent('/repo');
     for (const answer of ['here', 'there'] as const) {
       update(asks(ask('a', { cwd: null, answer })));
-      expect(within(stage()).getByTestId('for-you-artifact')).toHaveTextContent(enMessages.forYou.ask.folderUnsaid);
+      expect(within(stage()).getByTestId('for-you-fact-folder')).toHaveTextContent(enMessages.forYou.ask.folderUnsaid);
     }
     // Nor does it hide where a command that cannot be read whole runs.
     update(asks(ask('a', { command: null, target: 'Run the build', answer: 'there' })));
-    expect(within(stage()).getByTestId('for-you-artifact')).toHaveTextContent('/repo');
+    expect(within(stage()).getByTestId('for-you-fact-folder')).toHaveTextContent('/repo');
     update(asks(ask('a', { command: null, target: 'Run the build', cwd: null, answer: 'there' })));
-    expect(within(stage()).getByTestId('for-you-artifact')).toHaveTextContent(enMessages.forYou.ask.folderUnsaid);
+    expect(within(stage()).getByTestId('for-you-fact-folder')).toHaveTextContent(enMessages.forYou.ask.folderUnsaid);
     // Not even where it names nothing at all.
     update(asks(ask('a', { command: null, target: null, answer: 'there' })));
     expect(stage()).toHaveTextContent('/repo');
@@ -1077,7 +811,7 @@ describe('Answering a question', () => {
     expect(screen.getByTestId('for-you-head')).toHaveTextContent(enMessages.forYou.head.none);
     // The row is still there, so the calm page waits.
     expect(screen.getByTestId('for-you')).toHaveAttribute('data-for-you-state', 'rows');
-    expect(within(screen.getByTestId('for-you-group-questions')).getByRole('heading', { level: 2 })).toHaveTextContent(new RegExp(`^${enMessages.forYou.groupAnswered}$`));
+    expect(within(screen.getByTestId('for-you-group-questions')).getByRole('heading', { level: 2 })).toHaveTextContent(new RegExp(`^${enMessages.forYou.groupQuestions}$`));
     // Enter on a sent answer types nothing and opens nothing.
     enter(row());
     expect(row()).toHaveFocus();
@@ -1316,7 +1050,7 @@ describe('Answering a question', () => {
     const heading = () => within(screen.getByTestId('for-you-group-questions')).getByRole('heading', { level: 2 });
     const answers = withTurn({ outcome: 'partly', undo: 'ready' });
     const { update } = renderView(reads(asked), { answers });
-    expect(heading()).toHaveTextContent(/^Questions to answer1$/);
+    expect(heading()).toHaveTextContent(/^Questions in documents1$/);
     expect(screen.getByTestId('for-you-head')).toHaveTextContent('1 question waiting');
     update(reads({ ...asked, asSent: asked, left: true }), answers);
     expect(heading()).toHaveTextContent(/^Questions to check$/);
@@ -1525,7 +1259,7 @@ describe('Answering a question', () => {
     const drafted = many[QUESTIONS_FIRST + 1]!;
     renderView(reads(...many), { answers: answersOf({ draftOf: (of) => (of.statement === drafted.statement ? typed : '') }) });
     expect(rowTitles()).toHaveLength(QUESTIONS_FIRST + 2);
-    expect(rowTitles().at(-1)).toContain(drafted.statement);
+    expect(rowSubs().at(-1)).toContain(drafted.statement);
   });
 
   it('holds Undo while an agent works or waits in the folder, and says what it waits for', () => {

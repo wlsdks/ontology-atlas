@@ -389,7 +389,11 @@
     "noLines": "此文件没有可显示的行",
     "find": "按文件名查找",
     "previous": "上一个文件",
-    "next": "下一个文件"
+    "next": "下一个文件",
+    "foldFile": "收起 {name}",
+    "showFile": "展开 {name}",
+    "foldAll": "收起所有文件",
+    "unfoldAll": "展开所有文件"
   },
   "history": {
     "title": "提交历史",
@@ -446,7 +450,8 @@
     "copyHash": "复制完整哈希",
     "brought": "{count} 个合并进来的提交",
     "moreBody": "查看更多说明",
-    "lessBody": "收起说明"
+    "lessBody": "收起说明",
+    "close": "关闭提交"
   },
   "messageLabel": "提交标题",
   "confirmButton": "提交",
@@ -619,7 +624,7 @@
       "staging-not-restored": "文件已全部恢复，但暂存状态没有恢复。贮藏仍在 Stashes 中。",
       "not-dropped": "文件已全部恢复。无法从列表中移除该贮藏，它仍在 Stashes 中。"
     },
-    "dropAsk": "{count, plural, =0 {要删除这个贮藏吗？} other {要删除这个包含 # 个文件的贮藏吗？}}",
+    "dropAsk": "{count, plural, =0 {要删除吗？} other {要删除吗？里面有 # 个文件}}",
     "dropAskNote": "关闭 Atlas 之前都可以放回。",
     "dropYes": "删除",
     "dropped": "贮藏已删除。",
@@ -995,5 +1000,102 @@
       "there": "请打开 {folder}，在那里按“拉取”自己试一次。",
       "nowhere": "请切换到 {branch}，再按“拉取”自己试一次。"
     }
+  },
+  "github": {
+    "place": "GitHub",
+    "placeLead": "查看哪些提交通过了 CI、部署到了哪里",
+    "leaves": "只在你点击时询问。会发送仓库名 {repository}、这台电脑的 IP 地址和 Atlas 版本。不登录，也不把结果存到磁盘。",
+    "ask": "询问 GitHub",
+    "askAgain": "再次询问",
+    "asking": "正在询问 GitHub",
+    "costOne": "不登录时每小时可向 GitHub 询问 60 次，这次用 1 次。",
+    "costLeft": "{time} 前还剩 {left} 次。",
+    "asked": "GitHub {when} 给出的状态",
+    "fewLeft": "{time} 前还能询问 {left} 次",
+    "state": {
+      "waiting": "等待批准",
+      "failed": "失败",
+      "running": "进行中",
+      "queued": "排队中",
+      "passed": "通过",
+      "cancelled": "已取消",
+      "skipped": "已跳过"
+    },
+    "line": {
+      "title": "{branch} 最近 {count} 个提交",
+      "noRun": "没有运行",
+      "unknown": "尚未询问",
+      "notKnown": "未知",
+      "commit": "{title}，{state}，{when}"
+    },
+    "deploy": {
+      "ask": "询问部署到了哪里",
+      "behind": "落后 {count} 个",
+      "same": "最新提交",
+      "none": "没有部署",
+      "sent": "{when} 发送到 {environment}",
+      "askState": "询问部署结果",
+      "success": "已部署",
+      "failure": "部署失败",
+      "pending": "部署中",
+      "inactive": "已被新的部署取代",
+      "more": "GitHub 上还有 {count} 个环境",
+      "moreAtLeast": "GitHub 上至少还有 {count} 个环境",
+      "elsewhere": "不在 {branch} 上",
+      "title": "部署"
+    },
+    "row": {
+      "othersPassed": "其他 {count} 次运行已通过",
+      "allPassed": "{count} 次运行全部通过",
+      "newerHere": "之后的 {count} 个提交未检查",
+      "notHere": "这台电脑上没有此提交",
+      "more": "再显示 {count} 个已通过的分支"
+    },
+    "runs": {
+      "title": "{count} 次 CI 运行",
+      "none": "此提交没有 CI 运行",
+      "seen": "{time} 时的状态"
+    },
+    "job": {
+      "failedAt": "在第 {at} 步失败，共 {total} 步",
+      "runningAt": "第 {at} 步，共 {total} 步",
+      "waits": "需要有人在 GitHub 上批准后才会继续",
+      "passed": "{count} 个作业已通过"
+    },
+    "openOnGitHub": "在 GitHub 上打开",
+    "limit": {
+      "title": "{time} 起可以再次询问 GitHub",
+      "body": "不登录时，一个 IP 地址每小时最多向 GitHub 询问 60 次。使用同一地址的人和 Atlas 读取 PR 都会占用这个次数。"
+    },
+    "private": {
+      "title": "GitHub 上没有公开仓库 {repository}",
+      "body": "仓库是私有的，或不在 GitHub 上。Atlas 未登录询问，无法区分。Fetch、Pull、Push 和 History 照常可用。"
+    },
+    "offline": {
+      "title": "无法连接 GitHub",
+      "body": "请检查网络连接后再次询问。Atlas 不会自动重试。"
+    },
+    "other": {
+      "title": "origin 不在 GitHub 上",
+      "body": "origin 位于 {host}。Atlas 只读取 GitHub 的 CI 和部署。"
+    },
+    "noRuns": {
+      "title": "GitHub 上没有此仓库的 CI 运行"
+    },
+    "openLog": "在 GitHub 上查看日志",
+    "run": {
+      "started": "{when} 开始"
+    }
+  },
+  "account": {
+    "press": "账号",
+    "title": "此仓库使用的账号",
+    "author": "提交作者",
+    "authorUse": "写入在此创建的提交",
+    "from": "在 <code>{file}</code> 中设置",
+    "change": "更改",
+    "unfamiliar": "最近 200 个提交中没有这个邮箱",
+    "fromHere": "在此仓库中设置",
+    "hint": "提交作者 {name}"
   }
 }

@@ -1,6 +1,7 @@
 //! Improve's state for one repository, built from the store and the check's progress alone: it
 //! never reads a config home, so the page can ask as often as it likes.
 
+use super::super::analysis::largest_allowed;
 use super::super::analysis::raise::shown;
 use super::super::analysis::units::mean;
 use super::super::contract::{
@@ -14,7 +15,8 @@ use confined_files::Kept;
 use std::io;
 use std::path::Path;
 
-/// The proposals that show, by net share as the findings ranked them, and how many wait after.
+/// The proposals that show, by net share as the findings ranked them, each with its kind's limit,
+/// and how many wait after.
 pub(crate) fn shown_proposals(
     proposals: &[Proposal],
     ledger: &Ledger,
@@ -22,12 +24,16 @@ pub(crate) fn shown_proposals(
     held: &[Kind],
 ) -> (Vec<Proposal>, u32) {
     let kept = kept_kinds(ledger);
-    shown(
+    let (mut open, more) = shown(
         proposals
             .iter()
             .filter(|proposal| !kept.contains(&proposal.kind) && !held.contains(&proposal.kind)),
         dismissed,
-    )
+    );
+    for proposal in &mut open {
+        proposal.problem.limit = largest_allowed(proposal.kind);
+    }
+    (open, more)
 }
 
 /// A kind's figure per session: main sessions, or subagent runs for subagent briefs, which no
@@ -225,6 +231,26 @@ mod tests {
             file: kind.note_file().into(),
             bytes_added: 0,
         }
+    }
+
+    #[test]
+    fn a_shown_proposal_carries_the_limit_its_kind_is_raised_from() {
+        let limit = |kind: Kind| {
+            shown_proposals(&[proposal(kind, 0.1)], &Ledger::default(), &[], &[]).0[0]
+                .problem
+                .limit
+        };
+        assert_eq!(
+            Kind::ALL.map(limit),
+            Kind::ALL.map(|kind| match kind {
+                Kind::LongSession => Some(150_000.0),
+                Kind::BigOutput => Some(15_000.0),
+                Kind::WideSubagent => Some(80.0),
+                Kind::LongCall => Some(3.0),
+                Kind::WaitTurns => Some(10.0),
+                Kind::RepeatCommand | Kind::Overlap => None,
+            })
+        );
     }
 
     #[test]

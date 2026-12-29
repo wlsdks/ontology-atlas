@@ -352,13 +352,13 @@ impl Phrase<'_> {
                     "{count} {} you",
                     of(count, "session needs", "sessions need")
                 ),
-                format!("내 차례인 세션 {count}개"),
+                format!("답을 기다리는 세션 {count}개"),
                 format!("確認待ちのセッション{count}件"),
                 format!("{count} 个会话等你决定"),
             ],
             Self::SpokenLost => same([
                 "cannot tell whether a session waits",
-                "내 차례인 세션이 있는지 알 수 없음",
+                "답을 기다리는 세션이 있는지 알 수 없음",
                 "確認待ちがあるか不明",
                 "无法知道是否有会话在等你",
             ]),
@@ -403,7 +403,7 @@ impl Phrase<'_> {
             ]),
             Self::Stays => same([
                 "Atlas stays here when you close its window, and shows when a session needs you. To quit it, click the compass, then Quit. Settings › General changes this.",
-                "창을 닫아도 Atlas는 여기 남아 내 차례를 알려 줘요. 끝내려면 나침반을 누르고 종료를 누르세요. 설정 › 일반에서 바꿀 수 있어요.",
+                "창을 닫아도 Atlas는 여기 남아, 답을 기다리는 세션이 있으면 알려 줘요. 끝내려면 나침반을 누르고 종료를 누르세요. 설정 › 일반에서 바꿀 수 있어요.",
                 "ウィンドウを閉じてもAtlasはここに残り、確認待ちをお知らせします。終了するには、コンパスをクリックして「終了」を押してください。設定 › 一般で変更できます。",
                 "关闭窗口后，Atlas 会留在这里，并在有会话等你决定时告诉你。要退出，请点按指南针，再按“退出”；也可以在 设置 › 通用 中更改。",
             ]),
@@ -422,7 +422,7 @@ impl Phrase<'_> {
             Self::GoesOn(kept) => goes_on(kept),
             Self::SpokenQuiet => same([
                 "no session needs you",
-                "내 차례인 세션 없음",
+                "답을 기다리는 세션 없음",
                 "確認待ちのセッションなし",
                 "没有等你决定的会话",
             ]),

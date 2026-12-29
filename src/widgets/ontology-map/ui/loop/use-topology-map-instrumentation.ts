@@ -29,6 +29,7 @@ import type {
 } from "../input/topology-pointer-types";
 import { describeLastDialFrame, lastDialFrame } from "../../dial/frame/frame";
 import { lastLensMarks, lastLensPlan } from "../frame-draw/lens/lens-frame";
+import { lastVisitTags } from "../frame-draw/lens/visit-tags";
 import type { DialProbe } from "../../dial/dial-shapes";
 import { lastAgentMarks } from "../../flat-graph/agent/agent-plan";
 import { lastArrivals } from "../../flat-graph/arrival/arrival-plan";
@@ -461,6 +462,8 @@ export function useTopologyMapInstrumentation({
             },
             /** The counts and ranks the last Flat frame drew for the lens; null when no lens drew. */
             lens: () => lastLensPlan(),
+            /** The numbers the last Flat frame drew on the walked concepts; null while the list of visits is closed. */
+            visits: () => lastVisitTags(),
             /** The agents' marks the last Flat frame drew: each coloured concept, the circles, and the rings on their way. */
             agentMarks: () => lastAgentMarks(),
             arrivals: () => lastArrivals(),

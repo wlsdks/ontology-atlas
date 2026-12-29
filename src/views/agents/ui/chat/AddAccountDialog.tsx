@@ -1,14 +1,15 @@
-import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useAccountSearch, useAccountWords, type AccountState } from '@/features/agent-accounts';
+import { cn } from '@/shared/lib/cn';
 import { displayFolderPath } from '@/shared/lib/vault-folder/display-folder-path';
+import { Button } from '@/shared/ui';
 import { TextPress } from '@/shared/ui/controls/text-press';
 
 import { AgentDialog } from './AgentDialogs';
 import { CommandLine } from './CommandLine';
 
-/** The Claude accounts already signed in on this computer, each a press away from the list. */
+/** The command that signs in to a new account, and the accounts already signed in on this computer, each a press away from the list. */
 export function AddAccountDialog({ open, accounts, nowMs, onAdded, onClose }: {
   open: boolean;
   accounts: readonly AccountState[];
@@ -26,51 +27,57 @@ export function AddAccountDialog({ open, accounts, nowMs, onAdded, onClose }: {
   });
   const { found, looking, adding, refusal } = search;
   return (
-    <AgentDialog open={open} title={t('title', { agent: 'Claude' })} testId="agents-add" onClose={onClose}>
-      <div>
-        <div className="mt-4 min-w-0 break-keep text-body leading-body text-[color:var(--color-text-secondary)]">
-          <p role="status">{found.length > 0 ? `${t('here')} ${t('hereWhat')}` : t(looking ? 'looking' : 'none')}</p>
-          {found.length > 0 ? (
-            <ul className="mt-1">
-              {found.map((account) => (
-                <li key={account.id} data-testid="agents-found-account" className="flex min-h-14 min-w-0 items-center gap-6 py-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{account.address ?? displayFolderPath(account.folder)}</p>
-                    {account.address === null ? null : <Folder>{account.folder}</Folder>}
-                    {account.isAnotherApps ? <p className="mt-1">{t('elsewhereWhat')}</p> : null}
-                  </div>
-                  <TextPress
-                    lead
-                    aria-label={t('useName', { address: account.address ?? account.folder })}
-                    data-testid="agents-add-found"
-                    busy={adding !== null}
-                    onClick={() => search.add(account.id)}
-                  >
-                    {t('use')}
-                  </TextPress>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {found.length > 0 && looking ? <p className="mt-1 text-[color:var(--color-text-tertiary)]">{t('looking')}</p> : null}
-          {refusal ? (
-            <p role="alert" data-testid="agents-add-refused" className="mt-2 text-[color:var(--color-status-warning)]">
-              {words.refusal(refusal.why, accounts, 'Claude')} {refusal.folder === null ? null : <Folder>{refusal.folder}</Folder>}
-            </p>
-          ) : null}
-        </div>
-        <div className="mt-4 grid gap-2 border-t border-[color:var(--color-divider)] pt-4 text-body leading-body break-keep text-[color:var(--color-text-secondary)]">
-          <p>{t('signInElsewhere')}</p>
-          <CommandLine inRow command={`CLAUDE_CONFIG_DIR=~/${search.nextFolder} claude`} />
-        </div>
-        <div className="mt-3 flex min-h-12 items-center border-t border-[color:var(--color-divider)] pt-2">
+    <AgentDialog open={open} title={t('title', { agent: 'Claude' })} testId="agents-add" onClose={onClose} className="pt-5.5 pb-3.5">
+      <div className="text-body leading-body break-keep text-[color:var(--color-text-secondary)]">
+        <h3 className={cn(HEADING, 'mt-4.5')}>{t('newSignIn')}</h3>
+        <p className="mt-1 mb-3">{t('runThere')}</p>
+        <CommandLine command={`CLAUDE_CONFIG_DIR=~/${search.nextFolder} claude`} />
+
+        <h3 className={cn(HEADING, 'mt-6.5 mb-2')}>{t('found', { count: found.length })}</h3>
+        <ul>
+          {found.map((account) => {
+            const folder = displayFolderPath(account.folder);
+            return (
+              <li key={account.id} data-testid="agents-found-account" className={cn('flex min-w-0 items-center gap-4 py-3', RULE)}>
+                <div className="min-w-0 flex-1">
+                  <p title={account.isAnotherApps ? folder : undefined} className="truncate text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{account.address ?? folder}</p>
+                  <p className="mt-0.5">
+                    {account.isAnotherApps ? t('elsewhereWhat') : <>{t('ownWhat')} {account.address === null ? null : <Folder className="ml-1.5">{folder}</Folder>}</>}
+                  </p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="xs"
+                  aria-label={t('useName', { address: account.address ?? account.folder })}
+                  data-testid="agents-add-found"
+                  busy={adding !== null}
+                  onClick={() => search.add(account.id)}
+                >
+                  {t('use')}
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+        <p role="status" className={cn((looking || found.length === 0) && cn('py-3', RULE))}>{looking ? t('looking') : found.length === 0 ? t('none') : null}</p>
+        {refusal ? (
+          <p role="alert" data-testid="agents-add-refused" className="pb-3 text-[color:var(--color-status-warning)]">
+            {words.refusal(refusal.why, accounts, 'Claude')} {refusal.folder === null ? null : <Folder>{displayFolderPath(refusal.folder)}</Folder>}
+          </p>
+        ) : null}
+
+        <div className={cn('mt-1 flex min-h-12 items-center justify-between gap-6 pt-2', RULE)}>
           <TextPress data-testid="agents-add-choose-folder" busy={adding !== null} onClick={() => search.chooseFolder(t('chooseFolder'))}>{t('chooseFolder')}</TextPress>
+          <p className="text-[color:var(--color-text-tertiary)]">{t('promise')}</p>
         </div>
       </div>
     </AgentDialog>
   );
 }
 
-function Folder({ children }: { children: string }): ReactNode {
-  return <span className="font-mono text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]">{displayFolderPath(children)}</span>;
+const HEADING = 'text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]';
+const RULE = 'border-t border-[color:var(--color-border-soft)]';
+
+function Folder({ className, children }: { className?: string; children: string }) {
+  return <span className={cn('font-mono text-label text-[color:var(--color-text-tertiary)] [overflow-wrap:anywhere]', className)}>{children}</span>;
 }

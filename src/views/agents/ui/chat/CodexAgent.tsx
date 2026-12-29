@@ -9,7 +9,8 @@ import { planUsePreference } from '@/shared/lib/preferences/plan-use-preference'
 
 import type { ChatAgentEntry } from '../../model/chat-agents';
 import { useListCatchesUp } from '../../model/use-list-catches-up';
-import { agentData, SmallAgent, type AgentView } from './agent-parts';
+import { AccountRow } from './AccountRow';
+import { agentData, LargeAgent, SmallAgent, type AgentView } from './agent-parts';
 import { Asking, InstallGuideLink, OpenChatPress } from './detail-parts';
 import { RowMenu } from './RowMenu';
 import { SignInPrompt } from './SignInPrompt';
@@ -63,7 +64,7 @@ export function useCodexAgent({ id, entry, accounts, hidden, onOpenChat }: {
   const menu = accounts && codex ? (
     <RowMenu label={t('accounts.menu', { name: entry.label })} testId="agents-account-menu" items={[{ label: t('accounts.checkSignIn'), testId: 'agents-account-check', onChoose: () => accounts.askAgain('codex') }]} />
   ) : null;
-  const isChecked = accounts?.checking.has('codex') ?? false;
+  const checking = accounts?.checking.has('codex') ? t('accounts.checking') : null;
   const canChat = lane.action === 'chat' && !signedOut;
   if (signedOut || isRefused) {
     return {
@@ -74,7 +75,8 @@ export function useCodexAgent({ id, entry, accounts, hidden, onOpenChat }: {
           {...place}
           key={place.key}
           chatReason={lane.reason}
-          state={t(isChecked ? 'accounts.checking' : signedOut ? 'accounts.signedOut' : 'accounts.signInAgain')}
+          state={t(signedOut ? 'accounts.signedOut' : 'accounts.signInAgain')}
+          checking={checking}
           command={command}
           // Only where Atlas asks Codex does it look again by itself.
           says={signedOut ? (codex === null ? t('chat.guideFirst', { agent: entry.label }) : t('chat.signInThenBack')) : t('chat.refusedThenBack')}
@@ -85,25 +87,30 @@ export function useCodexAgent({ id, entry, accounts, hidden, onOpenChat }: {
       ),
     };
   }
-  const said = codex ? words.signIn(codex.signIn, null, 'codex') : null;
-  const state = isChecked ? t('accounts.checking') : said
-    ? said.text ?? said.note
-    : isAsking
-      ? <Asking>{t(`board.chat.${lane.reason}`)}</Asking>
-      : lane.reason === 'ready' ? t('chat.signedIn') : t(`board.chat.${lane.reason}`);
+  const isSignedIn = now === 'signedIn' || (codex === null && lane.reason === 'ready');
+  const said = codex && !isSignedIn ? words.signIn(codex.signIn, null, 'codex') : null;
+  const usage = t(isInMenuBar ? 'accounts.usage.codexInMenuBar' : 'accounts.usage.codex');
+  const says = isSignedIn ? usage
+    : isAsking ? <Asking>{t(`board.chat.${lane.reason}`)}</Asking>
+    : lane.reason === 'loginUnconfirmed' ? t('chat.next.loginUnconfirmed.body') : usage;
   return {
     id: entry.id,
-    isLarge: false,
+    isLarge: true,
     view: (
-      <SmallAgent
-        {...place}
-        key={place.key}
-        chat={{ 'data-testid': 'agents-chat-state', 'data-chat-reason': lane.reason }}
-        state={<span role="status">{state}</span>}
-        press={canChat ? <OpenChatPress entry={entry} onOpenChat={onOpenChat} /> : null}
-        menu={menu}
-        fact={isAsking ? null : t(lane.reason === 'loginUnconfirmed' ? 'chat.next.loginUnconfirmed.body' : isInMenuBar ? 'accounts.usage.codexInMenuBar' : 'accounts.usage.codex')}
-      />
+      <LargeAgent {...place} key={place.key} presses={canChat ? <OpenChatPress entry={entry} onOpenChat={onOpenChat} /> : null}>
+        <div data-testid="agents-chat-state" data-chat-reason={lane.reason}>
+          <AccountRow
+            id={entry.id}
+            name={t('accounts.computer')}
+            signedIn={isSignedIn ? t('chat.signedIn') : null}
+            address={said ? said.text : isSignedIn || isAsking ? null : t(`board.chat.${lane.reason}`)}
+            checking={checking}
+            note={said?.note ?? null}
+            says={{ text: says }}
+            menu={menu}
+          />
+        </div>
+      </LargeAgent>
     ),
   };
 }

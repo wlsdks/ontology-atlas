@@ -21,7 +21,6 @@ import { newTabKeyWords } from './use-tab-keys';
 
 const WIDTH = 296;
 const WINDOW_EDGE = 12;
-const MOST_COMMANDS = 2;
 /** Longer than the read of a folder takes; the menu waits no longer for what it offers. */
 const OPENS_WITHIN_MS = 200;
 
@@ -57,7 +56,7 @@ export function AddMenu({ branch, name, place, agents, onOpen }: AddMenuProps) {
     };
     const cancelWait = deadline(show, OPENS_WITHIN_MS);
     void terminalPlace(place).then((read) => {
-      setNow(read && { branch: read.branch, commands: read.commands.slice(0, MOST_COMMANDS).map(startableCommand) });
+      setNow(read && { branch: read.branch, commands: read.commands.map(startableCommand) });
       show();
     }, show);
   };

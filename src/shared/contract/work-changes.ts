@@ -3,10 +3,14 @@
 
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
+    /** Which started tasks change one place of the map now, and how many could not be read, asked before another task begins there. */
+    started_work_at_place: { kind: 'fetch'; input: StartedWorkAtPlaceInput; output: StartedWorkAtPlaceOutput; code: never };
     /** Which files each started task of a repository changed, and which other task changes the same part. */
     started_work_changes: { kind: 'fetch'; input: StartedWorkChangesInput; output: StartedWorkChangesOutput; code: never };
     /** What a started task changed in one file, line by line, or why its text is not shown. */
     started_work_file: { kind: 'fetch'; input: StartedWorkFileInput; output: StartedWorkFileOutput; code: never };
+    /** Which concepts of the map have code in a repository, each with the folder it stands in. */
+    started_work_places: { kind: 'fetch'; input: StartedWorkPlacesInput; output: StartedWorkPlacesOutput; code: never };
   }
 }
 
@@ -18,6 +22,17 @@ export type AskedMap = { openId: number, revision: number,
  * The page's count of the times it had Git read again.
  */
 look: number, };
+
+export type AtPlace = {
+/**
+ * The one with the most files there first.
+ */
+tasks: Array<TaskAtPlace>,
+/**
+ * Tasks that could not be read, or not whole, and were not seen there. While there are any, nobody
+ * knows that no task is there.
+ */
+untold: Count, };
 
 /**
  * A size in bytes; its field ends in `Bytes`.
@@ -127,6 +142,13 @@ sharedWith: Array<SharedWith>, };
 
 export type PlaceOf = { "kind": "concept", concept: string, note: string, } | { "kind": "module-of", concept: string, note: string, folder: string, } | { "kind": "folder", folder: string, };
 
+export type PlaceToStart = { slug: string,
+/**
+ * From the top of the repository, `.` for that top: around the first file of the concept, where most
+ * of its code lies.
+ */
+folder: string, };
+
 export type Row = { "kind": "line", line: Line, } | { "kind": "gap", rows: Count, };
 
 export type SharedWith = { task: TaskId, shares: Shares, };
@@ -134,6 +156,22 @@ export type SharedWith = { task: TaskId, shares: Shares, };
 export type Shares = { "kind": "files", paths: Array<string>, } | { "kind": "part" };
 
 export type Shows = { "kind": "rows", rows: Array<Row>, added: Count, removed: Count, encoding: Encoding, } | { "kind": "empty" } | { "kind": "only-name" } | { "kind": "only-mode" } | { "kind": "image" } | { "kind": "binary" } | { "kind": "too-many-lines", changed: Count, limit: Count, } | { "kind": "too-large", limitBytes: ByteSize, } | { "kind": "withheld", why: Withheld, };
+
+export type StartedWorkAtPlaceInput = {
+/**
+ * Any folder of the repository the person opened.
+ */
+repositoryPath: string, map: AskedMap,
+/**
+ * The slug of the concept the next task is meant for.
+ */
+concept: string, };
+
+export type StartedWorkAtPlaceOutput = { "kind": "read",
+/**
+ * As `started_work_places` tells it.
+ */
+folder: string, now: AtPlace, } | { "kind": "no-such-place" } | { "kind": "map-moved" } | { "kind": "unread", why: Unread, };
 
 export type StartedWorkChangesInput = {
 /**
@@ -166,6 +204,28 @@ task: string,
 path: string, };
 
 export type StartedWorkFileOutput = { "kind": "asked", answer: FileRead, } | { "kind": "no-such-task" } | { "kind": "unread", why: Unread, };
+
+export type StartedWorkPlacesInput = {
+/**
+ * Any folder of the repository the person opened.
+ */
+repositoryPath: string, map: AskedMap,
+/**
+ * The slugs of the concepts a task may be meant for.
+ */
+concepts: Array<string>, };
+
+export type StartedWorkPlacesOutput = { "kind": "read",
+/**
+ * Those with code in this repository, in the order asked. None where the map is about another one.
+ */
+places: Array<PlaceToStart>, } | { "kind": "map-moved" } | { "kind": "unread", why: Unread, };
+
+export type TaskAtPlace = { task: TaskId,
+/**
+ * Its files that lie in the place.
+ */
+files: Count, };
 
 export type TaskChanges = { task: TaskId, read: TaskRead, };
 

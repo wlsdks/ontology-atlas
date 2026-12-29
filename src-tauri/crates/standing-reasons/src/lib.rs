@@ -6,13 +6,11 @@
 mod at;
 mod recent;
 mod said;
-mod shape;
 mod standing;
 
 pub use at::At;
 pub use recent::{RecentReason, left_of, reasons_saying, recent_reasons};
 pub use said::{Purpose, Said};
-pub use shape::{LineShape, MOST_SHAPES};
 pub use standing::{
     Change, Left, LinesIn, MOST_FILES, Part, Standing, folder_of, folders_of_code, standing_at,
 };

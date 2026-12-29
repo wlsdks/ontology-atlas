@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createAnimatedBackground } from "@/widgets/ontology-map/render/animated-background";
-import { buildDepthDotPattern, buildGridPattern } from "@/widgets/ontology-map/render/grid";
+import { buildGridPattern } from "@/widgets/ontology-map/render/grid";
 
 /**
  * Offscreen buffers are composited on top of the main canvas, so they need alpha: a buffer created
@@ -28,8 +27,6 @@ const opaque = (settings: unknown) => (settings as { alpha?: boolean } | undefin
 describe("offscreen map buffers keep their alpha", () => {
   it.each([
     ["the grid tile", (canvas: HTMLCanvasElement) => buildGridPattern(canvas, { minorColor: "#111", majorColor: "#222", baseColor: "#000" })],
-    ["the depth dot tile", (canvas: HTMLCanvasElement) => buildDepthDotPattern(canvas, { spacing: 24, radius: 1 }, "#fff")],
-    ["the animated background buffer", (canvas: HTMLCanvasElement) => createAnimatedBackground("web", { inkMax: 0.2, particleRgb: "1, 2, 3" }, () => canvas)],
   ] as const)("%s asks for a context with alpha", (_name, build) => {
     const { canvas, options } = recordingCanvas();
     build(canvas);

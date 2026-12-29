@@ -129,7 +129,9 @@ export function useAccountWords(nowMs: number) {
     limits: shown.limits.map((limit) => ({ name: t(`usage.${limit.window}`), resets: tUsage('resets', { time: clock(limit.resetsAt) }), resetsIn: resetsIn(limit.resetsAt) })),
     asOf: shown.isOld ? tUsage('asOf', { time: clock(shown.readAt) }) : null,
   });
-  const noFigures = (shown: Exclude<ShownUsage, { is: 'figures' }>): string => t(shown.is === 'afterAnswer' ? 'usage.afterAnswer' : 'usage.none');
+  /** `isOnly`: any task brings them, where beside others only one of this account does. */
+  const noFigures = (shown: Exclude<ShownUsage, { is: 'figures' }>, isOnly: boolean): string =>
+    t(shown.is === 'notGiven' ? 'usage.none' : isOnly ? 'usage.afterFirstTask' : 'usage.afterAnswer');
 
   return { nameOf, markOf, signIn, refusal, figures, noFigures };
 }

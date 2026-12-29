@@ -38,6 +38,11 @@ export function isOrganizationFolder(folder: CountedFolder | null | undefined): 
   return contentsOfFolder(folder).folderKind === 'fde';
 }
 
+/** Whether a document is an automation's file, which never carries `kind:`. */
+export function isAutomationSlug(slug: string): boolean {
+  return slug.startsWith('automations/');
+}
+
 /**
  * How many documents a folder holds when it is only notes: no concept, and none of the shapes a
  * screen reads. Such a folder is not empty, though the map has nothing to draw. 0 for any other.

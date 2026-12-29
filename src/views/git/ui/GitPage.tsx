@@ -21,7 +21,7 @@ import { PAGE_HEADER_FRAMES } from "@/shared/ui/layout/page-header-bar";
 import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 import { describeRemoteState, useFollowVaultChanges, type RemoteAction } from "@/widgets/atlas-git-panel";
 import { pressedSession } from "@/shared/lib/navigation/session-arrival";
-import { agentsOnBranches, CHANGES, GitSidebar, HereBand, HeadLine, SideOpener, SideOpenerOver, pushHeldBy, refreshChangedFileCount, Repository, useChangingWorktrees, useIsRemoteAhead, useKnownChangedFileCount, useNextCommit, useBranchActs, useBranchInks, useSideFold, placeId, SwitchQuestion, MergeDrag, MergeQuestion, mergeSourceOf, switchToOf, startOf, RowMenu, type MenuOf, MergeNoticeCard, placeOfId, useMerge, FoundAsideNotice, standingOfFound, useFoundAside, branchActs as actsOf, placeOfSaid, type RepositoryHandle } from "@/widgets/git-repository";
+import { agentsOnBranches, CHANGES, GitSidebar, GithubProvider, HereBand, HeadLine, SideFoldedOver, pushHeldBy, refreshChangedFileCount, Repository, useChangingWorktrees, useIsRemoteAhead, useKnownChangedFileCount, useNextCommit, useBranchActs, useBranchInks, useSideFold, placeId, SwitchQuestion, MergeDrag, MergeQuestion, mergeSourceOf, switchToOf, startOf, RowMenu, type MenuOf, MergeNoticeCard, placeOfId, useMerge, FoundAsideNotice, standingOfFound, useFoundAside, useGithub, branchActs as actsOf, placeOfSaid, type RepositoryHandle } from "@/widgets/git-repository";
 
 import { closePullNotice, pullNotices, standingOfPull } from "../model/pull-notice";
 import { readSyncBar, type WaitReason } from "../model/sync-bar";
@@ -35,6 +35,7 @@ import { usePastDefault, usePushSkipsHook, useRepositoryState } from "../model/u
 import { standingOf, useSyncActs } from "../model/use-sync-acts";
 import { BranchFinder } from "./bar/BranchFinder";
 import { AgentHere } from "./bar/AgentHere";
+import { Account } from "./bar/Account";
 import { AutoPull } from "./bar/AutoPull";
 import { BandWords, hasBandWords } from "./bar/BandWords";
 import { ConnectRemote } from "./bar/ConnectRemote";
@@ -77,6 +78,8 @@ export function GitPage({ search }: { search: GitSearch }) {
   const standsAnyway = (id: string) =>
     heldActs.dropped.some(({ stash }) => id === placeId({ kind: "stash", hash: stash.hash })) || (heldActs.said !== null && id === placeId(placeOfSaid(heldActs.said))) || heldActs.left.some(({ hash }) => id === placeId({ kind: "left", hash }));
   const { place, goTo, document: askedDocument, dropDocument, commit, nameCommit, openInHistory } = useGitPlace(search, vaultPath, { changedFiles, refs: freshRefs, hasOntology: reading !== null, standsAnyway });
+
+  const github = useGithub(vaultPath, refs);
 
   const status = state?.status ?? null;
   const remoteState = describeRemoteState(status);
@@ -352,7 +355,7 @@ export function GitPage({ search }: { search: GitSearch }) {
   );
   const syncBar = bar && band ? (
     <SyncBar
-      band={side.isShown && !side.isOver ? null : <HereBand {...band} said={bar && band.said ? <BandWords reading={bar} isBesideAgent={agents.has(status?.branch ?? "")} /> : null} picker={side.isOver ? null : picker} isOpen={place.kind === "history"} fold={null} />}
+      band={!side.isAway ? null : <HereBand {...band} said={bar && band.said ? <BandWords reading={bar} isBesideAgent={agents.has(status?.branch ?? "")} /> : null} picker={side.isOver ? null : picker} isOpen={place.kind === "history"} isInBar fold={side.isOver ? null : side} foldRef={openerRef} />}
         reading={bar}
       upstream={status?.upstream ?? null}
         lastFetchMs={lastFetchMs}
@@ -420,12 +423,14 @@ export function GitPage({ search }: { search: GitSearch }) {
               onOpenMove={(move) => openInHistory({ hash: move.before, changedMeanwhile: [] })}
             />
           )}
+          <Account key={vaultPath} vaultPath={vaultPath ?? ""} head={status?.headHash} />
         </>
       }
     />
   ) : null;
 
   return (
+    <GithubProvider value={github}>
     <main
       ref={page}
       id="main"
@@ -454,10 +459,10 @@ export function GitPage({ search }: { search: GitSearch }) {
             {syncBar}
             <div data-side-glides="" className="flex min-h-0 min-w-0 flex-1 flex-col">
               {notes}
-              <SideOpenerOver value={side.hasOpener ? <SideOpener ref={openerRef} onOpen={side.toggle} /> : null}>
+              <SideFoldedOver value={side.isAway}>
                 {place.kind === "ontology" ? (
                   <OntologyPlace
-                    head={side.hasOpener ? <HeadLine name={t(`tabs.${reading ?? "ontology"}`)} /> : null}
+                    head={side.isAway ? <HeadLine kind="ontology" name={t(`tabs.${reading ?? "ontology"}`)} /> : null}
                     vaultPath={vaultPath}
                     remoteBusy={running}
                     lastFetchMs={lastFetchMs}
@@ -492,7 +497,7 @@ export function GitPage({ search }: { search: GitSearch }) {
                     listSeat={listSeat}
                   />
                 )}
-              </SideOpenerOver>
+              </SideFoldedOver>
             </div>
           </div>
         </div>
@@ -553,5 +558,6 @@ export function GitPage({ search }: { search: GitSearch }) {
         if (isForNew) askNewBranch(toCreate.current);
       }} onAgain={(goal) => void branchActs.want(goal)} onSee={branchActs.see} />
     </main>
+    </GithubProvider>
   );
 }

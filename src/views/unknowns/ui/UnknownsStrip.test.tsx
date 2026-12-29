@@ -47,10 +47,10 @@ describe('the strip over the lines', () => {
     expect(screen.queryByTestId('unknowns-settled')).not.toBeInTheDocument();
   });
 
-  it('names questions and what is to decide with the words of Needs you', () => {
+  it('names questions and what is to decide in a word or two', () => {
     strip();
     expect(screen.getByTestId('unknowns-figure-question')).toHaveTextContent(/^Questions1$/);
-    expect(screen.getByTestId('unknowns-figure-kept')).toHaveTextContent(`${en.forYou.groupKept}1`);
+    expect(screen.getByTestId('unknowns-figure-kept')).toHaveTextContent(/^To decide1$/);
   });
 
   it('goes to connect an agent when there is none, and promises no transfer', () => {

@@ -8,6 +8,10 @@
     "sessions": "시작한 대화 {count}개",
     "nothing": "기록 없음"
   },
+  "agents": {
+    "days": "{shown}일",
+    "only": "함께한 날만 보기: {agent}"
+  },
   "abilities": {
     "heading": "내 능력",
     "times": "처음의 {ratio}배",

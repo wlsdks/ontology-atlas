@@ -20,6 +20,7 @@ pub(crate) mod tests;
 pub(crate) use streams::PageStreams;
 
 /// The log target of this module. A development build logs how long each fetch took under it.
+#[cfg(debug_assertions)]
 pub(crate) const LOG_TARGET: &str = module_path!();
 
 /// Adds every operation the app answers, each bound to what it reads of the app.

@@ -15,8 +15,8 @@ describe("resolveTopologyEscLadderAction", () => {
     expect(resolveTopologyEscLadderAction({ ...BASE, hasSelection: true, hasLocalGraphRoot: true })).toBe("deselect");
   });
 
-  it("closes one layer a press above the selection: conversation, area, line, relation, path, then the concept", () => {
-    const layers = [["workbenchOpen", "close-workbench"], ["realmActive", "close-realm"], ["selectedEdgeActive", "close-edge-popover"], ["selectedRelationActive", "close-relation-lens"], ["pathActive", "close-path"], ["hasSelection", "deselect"]] as const;
+  it("closes one layer a press: area, line, relation, path, the concept, and the conversation beside the map last", () => {
+    const layers = [["realmActive", "close-realm"], ["selectedEdgeActive", "close-edge-popover"], ["selectedRelationActive", "close-relation-lens"], ["pathActive", "close-path"], ["hasSelection", "deselect"], ["workbenchOpen", "close-workbench"]] as const;
     const open: TopologyEscLadderInput = { ...BASE, workbenchOpen: true, realmActive: true, selectedEdgeActive: true, selectedRelationActive: true, pathActive: true, hasSelection: true };
     const presses = layers.map(([layer]) => {
       const action = resolveTopologyEscLadderAction(open);

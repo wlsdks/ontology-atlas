@@ -21,10 +21,28 @@ Git history of the repository and from what Harness › Improve stored of past c
 nothing, and shows no name, address or commit subject.
 
 - **Days.** 53 columns of seven days, Monday first, the last holding today. A day with a commit that names an agent, or a
-  conversation begun, wears one of four steps by the quartiles of the person's own days; Moru sits on today. Pointed at
-  or focused, a day says its date, its commits and its conversations, or that there is no record, never a 0. The grid is one Tab stop: up and down
-  move by a day, left and right by a week, Home and End to the first day and today. The date carries its year only where
-  the grid holds that month and day twice.
+  conversation begun, wears one of four steps by the quartiles of the person's own days. The months stand under the weeks.
+  Pointed at for a moment or focused, a day wears a ring and its words stand on the ledge over the weeks: the date, each
+  agent its commits name with their number, and the conversations begun, or that there is no record, never a 0. A commit
+  that names two agents counts for each, so the parts may add up to more than the day's commits; its step counts it once.
+  The grid is one Tab stop: up and down move by a day, left and right by a week, Home and End to the first day and today.
+  The date carries its year only where the grid holds that month and day twice.
+- **Moru on the ledge.** He stands over today, never on a day. He goes to the week of the day a person points at or
+  reaches by key, a new week turning him from where he is, and a second after they leave he walks home. The words stand on
+  the side he does not come from, or on the other where there is no room; where neither side holds them, as
+  beside an open conversation, they wrap, shorten the date and leave the marks to name the agents. The first time a folder's year comes in after
+  Atlas started he slides through it and the weeks light up behind him, within 1.2 seconds; a key, a press or the wheel
+  ends it. While the year is read he reads at its start. Resting he moves as the standing Moru does, unless Rest
+  movements are off. He stops while the window is hidden or the year is off screen; with reduced motion he stands at the week at once.
+  Code: `src/features/moru/ledge/`.
+- **The door to the conversation.** There is one Moru: while he stands on the ledge the one at the end of the title bar
+  is not drawn, and he is that button, with its name, its words, its dot and its card for a request. A press or Enter
+  opens the conversation, also while he walks. While it is open he sits in its panel and the ledge is empty; as it closes
+  he is back on the ledge, one fading as the other comes. His menu has no size and no place there. Where no year is drawn,
+  or once he is scrolled out of view, he stands at the end of the title bar as on every page. The focus goes with him. A page that draws him says so through
+  `src/features/moru/model/page-place.ts`; the talk (`src/app/talk/moru/`) asks nothing about which page it is.
+- **Agents.** With two or more agents in the year their names stand beside the title, each with its days. A press dims the
+  days that do not name that agent, and a second press brings them back. Nothing keeps the choice.
 - **Abilities.** Splitting work, reaching wide, teaching, few words, growing the map and long runs, each with its first
   record and its best. The first record is the first week, Monday to Sunday, with three days of any record and
   something counted; the best is the greatest week from there on. For the three abilities of conversations it is the first

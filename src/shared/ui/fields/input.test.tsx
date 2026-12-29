@@ -116,3 +116,16 @@ describe("Input error disclosure", () => {
     expect(screen.getByLabelText("Slug").getAttribute("aria-invalid")).toBeNull();
   });
 });
+
+it('keeps the height of its seat while a growing field is measured, so a scroller beside it is not clamped', () => {
+  const seatHeights: string[] = [];
+  const height = vi.spyOn(HTMLTextAreaElement.prototype, 'scrollHeight', 'get').mockImplementation(function (this: HTMLTextAreaElement) {
+    seatHeights.push(this.parentElement!.style.minHeight);
+    return 40;
+  });
+  const { container } = render(<Textarea aria-label="Why" autoGrow maxRows={3} value="two lines" readOnly />);
+  expect(seatHeights.length).toBeGreaterThan(0);
+  expect(seatHeights.every((each) => each.endsWith('px'))).toBe(true);
+  expect(container.querySelector('textarea')!.parentElement!.style.minHeight).toBe('');
+  height.mockRestore();
+});

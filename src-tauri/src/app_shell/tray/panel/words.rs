@@ -149,7 +149,7 @@ impl Said<'_> {
             ]),
             Self::Calm => same([
                 "No session needs you",
-                "내 차례인 세션이 없어요",
+                "답을 기다리는 세션이 없어요",
                 "確認待ちのセッションはありません",
                 "没有等你决定的会话",
             ]),
@@ -161,13 +161,13 @@ impl Said<'_> {
             ]),
             Self::Unknown => same([
                 "Cannot tell if a session waits",
-                "내 차례인 세션이 있는지 알 수 없어요",
+                "답을 기다리는 세션이 있는지 알 수 없어요",
                 "確認待ちの有無が分かりません",
                 "无法知道是否有会话在等你",
             ]),
             Self::UnknownBesides => same([
                 "Cannot tell if more wait",
-                "내 차례인 세션이 더 있는지 알 수 없어요",
+                "답을 기다리는 세션이 더 있는지 알 수 없어요",
                 "ほかの確認待ちは分かりません",
                 "无法知道是否还有会话在等你",
             ]),
@@ -191,7 +191,7 @@ impl Said<'_> {
             ]),
             Self::NoFolderWhy => same([
                 "Open one to see who waits",
-                "폴더를 열면 내 차례가 보여요",
+                "폴더를 열면 답할 것이 보여요",
                 "開くと確認待ちが分かります",
                 "打开后可查看谁在等你",
             ]),
@@ -390,10 +390,10 @@ impl Said<'_> {
                 ]
             }
             Self::OpensResources => same([
-                "Opens Resources in Work",
-                "작업 화면의 리소스를 열어요",
-                "作業画面のリソースを開く",
-                "在工作页面中打开资源",
+                "Opens This computer",
+                "‘이 컴퓨터’ 화면을 열어요",
+                "「このコンピュータ」を開く",
+                "打开“这台电脑”",
             ]),
         }
     }

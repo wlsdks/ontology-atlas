@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { ON_A_MAC } from "../browsers-of-each-system";
 import { installDesktopRailRuntime, mountDesktopVault } from "../desktop-rail-arrival-harness";
+import { fakeOperations } from "../fake-operations";
 import { setTextSize, SMALLEST_WINDOW, TEXT_SIZES } from "../page-fit";
 import { waitForPageSettled } from "../settle";
 
@@ -167,16 +169,19 @@ test.describe("rail destinations", () => {
     });
   }
 
-  for (const locale of ["en", "ko"]) {
-    for (const size of TEXT_SIZES) {
+  test.describe("on a Mac with Atlas Hand, whose rail is the fullest", () => {
+    test.use({ userAgent: ON_A_MAC });
+    for (const locale of ["en", "ko", "ja"]) for (const size of TEXT_SIZES) {
       test(`with names, every entry keeps its label in the smallest window, ${locale} at ${size} text`, async ({ page }) => {
         await page.setViewportSize(SMALLEST_WINDOW);
         await setTextSize(page, size);
         await page.addInitScript(() => window.localStorage.setItem("atlas.appearance.rail-names", "names"));
         await installDesktopRailRuntime(page);
         await mountDesktopVault(page, locale);
+        await fakeOperations(page, { hand_is_offered: () => true });
         await page.goto(`/${locale}/agents/`);
         await expect(page.getByTestId("app-nav-rail-item-agents")).toHaveAttribute("data-active", "true");
+        await expect(page.locator('[data-testid^="app-nav-rail-item-"]')).toHaveCount(12);
         const outOfSight = () => page.getByTestId("app-nav-rail").locator("nav").evaluate((nav) => {
           const pane = nav.getBoundingClientRect();
           return [...nav.querySelectorAll('[data-testid^="app-nav-rail-item-"]')].flatMap((entry) =>
@@ -197,5 +202,5 @@ test.describe("rail destinations", () => {
         await page.screenshot({ path: test.info().outputPath("rail.png") });
       });
     }
-  }
+  });
 });

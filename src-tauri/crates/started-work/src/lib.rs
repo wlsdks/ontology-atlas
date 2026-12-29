@@ -49,7 +49,7 @@ pub use tasks::{
     TaskFolders, TaskWorktree, TerminalPlace, UsualRules, WhyRulesNotRead, signed_in,
 };
 pub use terminal_host::{
-    Arrived, HeldFrom, LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent, Size,
+    Arrived, EnteredBy, HeldFrom, LONGEST_MESSAGE, NoMessage, NotTyped, OwnMessage, Sent, Size,
 };
 pub use tidied::{HeldChanges, Tidied};
 pub use what_came::{

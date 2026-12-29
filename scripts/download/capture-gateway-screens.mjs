@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Captures the app screens the READMEs show, once per locale.
+ * Captures the app screens the READMEs and the website show, once per locale.
  * A script, not a hand-taken screenshot: these screens exist only inside the desktop app and each
  * picture is promised to be a real screen, so the built app runs in a browser with its Rust side answered
  * by Node. Nothing is written but the pictures.
@@ -22,8 +22,12 @@
  *
  * `map` (this repository's own `docs/ontology`) and the `fde-*` screens (`map-screen.mjs`) are the
  * README's English pictures, made only when named.
+ *
+ * `site`, also only when named, makes every picture of the website's Overview page into
+ * `public/gateway/overview/`, with `sizes.json` saying how many CSS pixels each one covers. It always
+ * shoots both languages, because the two versions of a picture share one size.
  */
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { chromium } from "@playwright/test";
@@ -32,7 +36,7 @@ import { FAKE_ORGANIZATION_ROOT, REPO } from "./gateway-capture/capture-context.
 import { GIT_STORE_DAY, GIT_STORE_LEFT_OUT, makeGitStore } from "./gateway-capture/git-store.mjs";
 import { makeBridge } from "./gateway-capture/native-bridge.mjs";
 import { ORGANIZATION_FIXTURE_DAY, organizationAnswers, organizationFolder } from "./gateway-capture/organization-folder.mjs";
-import { loadCaptureScenes } from "./gateway-capture/work/load-capture-scenes.mjs";
+import { loadReadmeWindows, loadSitePictures } from "./gateway-capture/work/load-capture-scenes.mjs";
 import { FDE_SCREENS, MAP_SCREEN } from "./map-screen.mjs";
 import { writeWebp } from "./webp.mjs";
 
@@ -51,6 +55,9 @@ const BASE_URL = args["base-url"] ?? "http://127.0.0.1:3198";
 const OUT_DIR = path.resolve(REPO, args.out ?? "public/gateway");
 /** Where the README's windows go: beside the other pictures when `--out` names a scratch folder. */
 const README_DIR = args.out ? OUT_DIR : path.join(REPO, "docs/assets/readme");
+/** Where the Overview page's pictures go, which the page loads by name and language. */
+const SITE_DIR = args.out ? OUT_DIR : path.join(OUT_DIR, "overview");
+const SITE_QUALITY = 0.88;
 const ONLY = args.only ? new Set(args.only.split(",")) : null;
 const VERBOSE = args.verbose === "true";
 
@@ -178,12 +185,27 @@ async function shootInContext({ locale, folder, shots, bridge, browser, shown })
 
 /** The README's two windows on the four sample tasks (`work/readme-windows.ts`). */
 async function shootWork(browser, locale) {
-  const { shootReadmeWindows } = await loadCaptureScenes();
+  const { shootReadmeWindows } = await loadReadmeWindows();
   for (const [name, png] of Object.entries(await shootReadmeWindows(browser, { baseUrl: BASE_URL, locale }))) {
     const file = path.join(README_DIR, `${name}${locale === "en" ? "" : `.${locale}`}.webp`);
     await writeWebp(browser, png, file);
     console.log(`captured ${path.relative(REPO, file)}`);
   }
+}
+
+/** Every picture of the website's Overview page (`work/site-pictures.ts`), and the size each was cut at. */
+async function shootSite(browser) {
+  if (args.locales) throw new Error("--only=site shoots Korean and English together, because both share one size; leave out --locales");
+  mkdirSync(SITE_DIR, { recursive: true });
+  const { shootSitePictures, TAKEN_IN_THE_APP } = await loadSitePictures();
+  const sizes = { ...TAKEN_IN_THE_APP };
+  for await (const { name, size, png } of shootSitePictures(browser, BASE_URL)) {
+    sizes[name] = size;
+    for (const [locale, bytes] of Object.entries(png)) await writeWebp(browser, bytes, path.join(SITE_DIR, `${name}.${locale}.webp`), SITE_QUALITY);
+    console.log(`captured ${name} ${size.join("x")}`);
+  }
+  const lines = Object.keys(sizes).sort().map((name) => `  ${JSON.stringify(name)}: [${sizes[name].join(", ")}]`);
+  writeFileSync(path.join(SITE_DIR, "sizes.json"), `{\n${lines.join(",\n")}\n}\n`);
 }
 
 async function main() {
@@ -198,6 +220,7 @@ async function main() {
   const wanted = [...SCREENS, MAP_SCREEN, ...FDE_SCREENS].filter((screen) => (ONLY ? ONLY.has(screen.name) : !screen.explicit));
 
   if (!ONLY || ONLY.has("work")) await Promise.all(LOCALES.map((locale) => shootWork(browser, locale)));
+  if (ONLY?.has("site")) await shootSite(browser);
   for (const locale of LOCALES) {
     for (const folder of new Set(wanted.map((screen) => screen.folder ?? "code"))) {
       const shots = wanted.filter((screen) => (screen.folder ?? "code") === folder && (!screen.locales || screen.locales.includes(locale)));

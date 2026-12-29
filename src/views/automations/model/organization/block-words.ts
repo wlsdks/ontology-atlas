@@ -13,10 +13,13 @@ export type ChainWords = (key: string, values?: Record<string, string | number>)
 
 const WEEK: DayOfWeek[] = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
-/** A time of day on the person's clock, in their locale's way of writing it. */
+const WORD_JOINER = '\u2060';
+
+/** A time of day on the person's clock, in their locale's way of writing it. WebKit would end a line after its colon. */
 function timeOfDay(locale: string, at: TimeOfDay): string {
   return new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' })
-    .format(new Date(Date.UTC(2024, 0, 1, at.hour, at.minute)));
+    .format(new Date(Date.UTC(2024, 0, 1, at.hour, at.minute)))
+    .replace(':', `:${WORD_JOINER}`);
 }
 
 /** The name of a day of the week in the person's locale; 1 January 2024 was a Monday. */

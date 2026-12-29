@@ -11,8 +11,7 @@ use crate::refusal::{Refusal, Unreadable};
 use crate::sentence::{SentenceParts, sentence_parts};
 use crate::values::FolderKind;
 
-/// The folder at the root of an opened folder that holds its automations.
-pub const AUTOMATIONS_DIR: &str = "automations";
+pub use vault_document::schema::AUTOMATIONS_DIR;
 
 /// One automation file and what the judge answered.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

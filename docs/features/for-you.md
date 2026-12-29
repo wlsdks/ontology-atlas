@@ -8,62 +8,57 @@ routes: [/for-you]
 
 # For you
 
-For you lists, in one place, what only the person can decide in the open
-folder. A document's question, a stopped Atlas agent's command or read outside the folder, and a
-memory proposal are answered here; every other row opens the screen where it is decided.
+For you lists, in one place, what agents and documents ask the person in the open folder. A document's
+question and a stopped Atlas agent's command or read outside the folder are answered here; every other
+row opens the screen where it is decided. Claude Code memory proposals are not asked here: they wait in
+Harness › Improve (decision `2026-12-30-needs-you-asks-one-thing-at-a-time`).
 The plans and their acceptance criteria live in
 [the page's spec](../specs/2026-12-19-for-you-tab.md) and
 [the spec for answering in place](../specs/2026-12-22-needs-you-answers-in-place.md); the route is
 decision `5439c250` and answering a question here is `54419ed3`. Its tile and page title read **Needs you** (decision `6dbe4b61`; before 2026-12-22
-Needs input), and the waiting count stays on its tile.
+Needs input); its Korean title means "things to answer" since 2026-12-30, and the waiting count stays on its tile.
 
 ## What you can do
 
 - Press the first tile of the rail's work group on a code folder, or `g y`.
   The title bar says in a sentence what waits,
-  by kind: stopped agents first, then questions, documents to decide and
-  memory proposals, and how long ago the oldest decision began when no agent
-  is stopped and a row's source says when it began.
+  by kind: stopped agents first, then questions and documents to decide, and how long ago the oldest
+  decision began when no agent is stopped and a row's source says when it began.
 - On a page under 840px (the agent panel beside it) the item and its answers stay, and the title bar's
   **Waiting** button brings the queue. Where the sentence has no room, a dot on that button says an
   agent is stopped.
-- Nothing needs you now is said only after the documents, the Claude Code sessions and Harness have all
+- Nothing needs your answer now is said only after the documents and the Claude Code sessions have
   been read. While one is still being read and no row waits, the page shows its reading mark; when one
-  could not be read, a line names it and links to the screen that shows why.
+  could not be read, a line names it and links to the screen that shows why. A failed read of Harness
+  holds nothing back here.
 - While Review holds something, the page with nothing waiting says how many instead and opens Review;
   the rail's count stays what waits here. Concepts whose cited code could not be compared (a history cut
   short, a connected folder out of reach) keep the calm sentence away too: the page says how many and
   opens Review, which says why.
 - From a concept's panel on the map, **Answer** opens this page with that concept's question chosen
   (`?concept=<slug>`, dropped from the address once the row is open).
-- Read the queue on the left, from the title bar to the window's foot, in four groups with their
-  counts, each counted as the title bar counts it:
-  **Agents stopped for you**, the longest wait first (an agent in one of
+- Read the queue on the left, from the title bar to the window's foot, under one line that says what it
+  holds, in groups with their counts, each counted as the title bar counts it:
+  **Stopped agents**, the longest wait first (an agent in one of
   Atlas's docks stopped on a permission card, and a Claude Code session
   waiting for approval or an answer in a worktree of the folder's
-  repository); **Questions to answer** (the questions the documents ask, by
-  concept); **To decide** (concepts kept for a person, `review_state: human_decides`, each titled
-  by what its own document leaves open); **Claude Code memory proposals** (Harness › Improve's proposals,
-  each titled by its kind with one fact under it, a number with its noun).
-  A row is a mark, its title on two lines at most and one quiet line under it; the whole of a cut
-  line is its tooltip. The mark is amber for a stopped agent, a dashed amber question mark for a document,
-  the Harness glyph for a proposal. A stopped agent's age is amber, every other age is quiet. A
-  proposal's age counts from the check that first made it, not the latest
-  one. When every proposal reads the same age, the group's line says once how
-  long ago they were first proposed and the rows carry none. Questions carry no age; the group draws three
-  of them, then forty more at each press. With no agent stopped and Claude
-  Code sessions working, the queue's foot says how many work.
-- Move with J and K, Up and Down, or a click. The selected row opens into a grey sheet that fills
-  the rest of the window, beside the queue at every app width; each side scrolls on its own. A question
-  and a kept document open inside their document, as Review does: its name, address, **Open document** and **Show on map**
-  over the sheet, the text whole, and the question as a card under the first paragraph, headed by its
-  last sentence with why it is asked under it. A stopped agent, a proposal and a change to check are cards of
-  their own: who asks, the ask as the headline, and the buttons with what each does.
-- Beside the text stand the concepts the question names (two at most), the documents it is tied to
-  (three at most, its domain first, then what it depends on and what depends on it, each with the reason
-  written for the tie) and the code file the document names. A press opens the document. With fewer than
-  two of them, the map around the concept stands there, as in Review, where the sheet has room for it. On a sheet
-  under 960px they follow the text.
+  repository); **Questions in documents** (the questions the documents ask, by
+  concept); **Documents left for you to decide** (concepts kept for a person, `review_state: human_decides`).
+  A document's row is titled by its name, with its question under it on two lines at most; a session's
+  by its task's name in Work, or its worktree where Atlas did not start it, with what it waits for; the whole of a cut line is its tooltip. The mark is an amber
+  robot for a stopped agent and a dashed amber question mark for a document, grey once it is answered,
+  when the row says Written into the document. A stopped agent's age is amber in the queue, every other age is quiet.
+  Questions carry no age; the group draws three
+  of them, then forty more at each press. While Claude Code sessions work, the queue's foot says how many.
+- Move with J and K, Up and Down, or a click. The selected row opens on a grey sheet that fills
+  the rest of the window, beside the queue at every app width; each side scrolls on its own. Every item
+  is one column of at most 760px in the middle of the sheet: who or what asks, the ask as the headline, why
+  it is asked, the answer with its button and what the button does, and then, under a line, what stands behind it.
+  Behind a question or a kept document that is the document itself, with its name, its file,
+  **Open document** and **Show on map**, and the text whole. Only the document scrolls, so the question and its field stay in
+  view. Behind a stopped agent stand the task, the folder and the branch.
+- A question that holds none of the letters of the reader's language says that it stands as the document
+  has it, and that an answer in the reader's language is written in the document's.
 - A kept document is headed by its agent's note or, without one, its first open question; the rest of
   its questions stand under it. A document that says neither says so.
 - Answer a kept document in the same field, with the same keys. No agent writes in one, so Atlas puts the
@@ -109,12 +104,11 @@ Needs input), and the waiting count stays on its tile.
   and the run card stays away; beside another item, or on another screen, the card stands.
 - What became of the answer is read from the document, never from what the agent says: written, naming
   the document's list the line went into (Covers, Leaves out, unverified lines) when it is in one, with
-  the passage over the words as typed, and set apart in the document's own text; still open, with the answer
+  the passage where the field stood, and set apart in the document's own text; still open, with the answer
   under it and the agent's reason quoted; not written, with the words back in the field; gone with no
   answer found; not finished, with or without a change; or the document could not be read. A question
-  its document still asks stays under Questions to answer and counts; when every question left has its
-  answer the group reads Answered, and Questions to check when one went without an answer Atlas could
-  find.
+  its document still asks counts. When every question left has its answer the group's heading carries no
+  number, and reads Questions to check when one went without an answer Atlas could find.
 - Undo takes back that answer's writes alone and puts the words back in the field. When the turn wrote
   other files too, a line beside Undo names them before it is pressed. An undo that stops short says
   beside the button why, which file held it back and whether part went back; pressing again goes on.
@@ -125,12 +119,9 @@ Needs input), and the waiting count stays on its tile.
   or the calm page. An arrow, a held J, and a turn or an undo still running clear nothing.
   The page holds the latest 64 answers sent. Open the document shows the section the line went into.
   Words Atlas could not find in the document stay as the question's draft.
-- A memory proposal shows its note with the file it would go into, then its evidence at once: the
-  whole finding, up to five sessions and what the note adds to every session start.
 - A stopped Atlas agent shows the whole command and the folder it runs in, or that the agent did not
   say which folder (Claude Code never does, and Atlas does not guess), or the file it asked for, the
-  task it was given and what allowing or rejecting does. Its age moves each minute, in amber here
-  and in the queue.
+  task it was given and what allowing or rejecting does. Its age moves each minute.
 - A change to check is one that Atlas has no ending for: it closed before it could record how the
   change ended. The row says which change, on what and when, and leads to where the person can look;
   for a change Atlas no longer has, or a line of a newer Atlas, it says so in general words and leads
@@ -152,34 +143,22 @@ Needs input), and the waiting count stays on its tile.
 - A Claude Code session shows its worktree with branch and folder, what it waits for and for how
   long ("over", since Atlas only knows when it first saw it waiting). Atlas does not read what it
   asks.
-- Press Enter or Keep on a memory proposal's stage to keep it: Improve's own
-  Keep (`harness_improve_keep`, the kind and the locale only) writes the note
-  and its index line, the row leaves, and a toast says
-  "{title}: kept in {file}." with Undo, which runs Improve's own Undo and
-  brings the row back. A Keep Rust refuses (a file changed since the check)
-  writes nothing: the row stays with the reason in one line. Where Improve
-  itself would show no Keep (several memory folders and none chosen, managed
-  settings, or no check yet) the button is Open in Improve, as Enter is.
-  Decision `e454cf78`.
 - Press Enter or the stage's first button on a kept document that could not be read or on a session, or Open the conversation on a
   request's card, to open where it
   is decided: the conversation on the screen that holds the card, the
   document, or Work. The way to a question's concept on the map stands beside its path. A row settled elsewhere before the press opens nothing,
   says so in a toast and is read again. A document's row is read again before
   it opens; leaving the page or pressing another row meanwhile cancels it.
-- Press N, or Not now on the stage, to set a proposal aside: the row leaves,
-  the next row is selected, and a toast offers Undo. Improve records it, so
-  Improve shows the same state. N does nothing on other rows, in a text
-  field, under a dialog or while an input method is composing; Enter neither.
+- No key acts in a text field, under a dialog or while an input method is composing.
 - Come back after deciding: the row is gone and the selection stands on the
   row after it. The open item stays open from the moment it is shown: a row that arrives above it
   never takes its place, the cursor or a key. A row that arrives or leaves while the page is open opens or
   closes once in height and opacity; nothing pulses.
-- When nothing waits the list says so and holds **Settled lately**: the newest answers the folder's
-  documents hold, each with its day, and Improve's recent decisions, each with its verdict word, eight in all. J, K
-  and a press open an answer where it stands in its document, over the next document something was settled in; a decision
-  about a proposal opens Harness. With nothing settled the page is that sentence alone in the middle, with how many
-  Claude Code sessions are working and the way to Work.
+- When nothing waits the page says so alone in the middle, with at most two lines under it: how many Claude Code
+  sessions are working, with the way to Work, and how many memory proposals wait in Harness, with the way to
+  Improve. The proposals are read only for that line and are in no count here. Where the folder's documents hold answers, the list holds
+  **Settled lately**: the newest eight, each with its day. J, K
+  and a press open an answer where it stands in its document, over the next document something was settled in.
 
 ## Where it lives
 
@@ -190,15 +169,14 @@ Needs input), and the waiting count stays on its tile.
   groups, `model/use-for-you-sources.ts` reads each source, `src/shared/lib/work-status/use-whole-commands.ts` asks Rust
   which commands show whole, `model/use-press-guard.ts` holds a press off the item that replaced the
   one it was meant for, `ui/AskStage.tsx` draws a request,
-  `ui/AskedSheet.tsx` sets a question in its document with what stands beside it
-  (`src/widgets/docs-vault/ui/asked/`, shared with Review; Rust picks the documents beside in
-  `src-tauri/crates/folder-answers/src/validation/beside.rs`), `ui/question/` draws a question with its answer, `model/answer-turn.ts` says what its item shows and
+  `ui/DocumentBehind.tsx` draws the document an item is about in the reader Review uses
+  (`src/widgets/docs-vault/ui/asked/AskedDocument.tsx`), `ui/question/` draws a question with its answer, `model/answer-turn.ts` says what its item shows and
   where it stands, `model/use-answers.ts` sends, follows and undoes it, `model/use-shown-work.ts` keeps the
   run card off what the page shows, `model/sent-answers.ts` keeps
   an answered question on the page after its document let it go, `ui/ForYouView.tsx`
   holds the queue, the stage and the keys, `ui/ForYouQueue.tsx`,
-  `ui/ForYouStage.tsx` and `ui/calm/` draw them, and
-  `ui/harness-text.ts` reads Improve's catalogue as Improve does).
+  `ui/ForYouStage.tsx`, `ui/stage-parts.tsx` and `ui/calm/` draw them, and
+  `model/use-memory-proposal-count.ts` reads Improve's count for the calm page alone).
 - Atlas asks: `chatWaits` (`src/shared/lib/agent-chat/chat-waits.ts`),
   published by each dock's conversation panel; only waits of the open folder
   are listed.
@@ -216,16 +194,10 @@ Needs input), and the waiting count stays on its tile.
   page is visible and the session-list switch is on, under the fifth exception
   of `.claude/rules/surface-exceptions-workshop.md` (decision `37ad7ca2`). For
   you takes a session's state, its worktree and when it first saw it waiting.
-- Improve's proposals, kept changes, Not now list and last check:
-  `useHarnessImprove` on `useHarnessRepository`, read again on every Improve
-  change and every folder read. Not now, Keep and their Undos are Improve's
-  own `dismiss`, `restore`, `keep` and `undo`; whether Keep is offered is
-  Improve's own condition (`improveOffersKeep`). The quoted note is Improve's
-  `rules.<key>.body`, the text Keep writes (a Rust test holds the two equal).
 - The rail: `AppNavRail` draws one count on For you's tile, the open asks and
-  documents' rows less the answered questions (`useForYouCount`) plus Improve's proposals, and while
+  documents' rows less the answered questions (`useForYouCount`), and while
   For you is open the Claude Code sessions it lists (`useListedSessionCount`). Review and
-  Harness draw none; Harness still opens Improve while proposals wait.
+  Harness draw none.
 
 ## Limits
 
@@ -254,53 +226,38 @@ Needs input), and the waiting count stays on its tile.
 - When no row's source says when it began (only documents' rows), the title
   bar gives the count alone; questions carry no age until their lines' Git
   dates are read.
-- Never (stop proposing a kind) stays on Improve.
-- Open in Improve opens Improve on its first proposal, not on the one
-  selected here: Improve takes no proposal address yet.
 - Not on the bundled example's rail, a wiki folder's rail, an organization
   folder's rail, or the bottom bar below `lg`.
 
 ## Verified by
 
 - `src/views/for-you/model/for-you-row.test.ts`: group order, a kept
-  document's questions folded into its row, the head by kind, a group's
-  shared start, asks of other folders
+  document's questions folded into its row, the head by kind, asks of other folders
   left out, the sessions' first-seen age, the working worktrees.
-- `src/views/for-you/ui/ForYouView.test.tsx`: the head and the age weights,
-  three proposals with three titles and facts and one shared age, a
-  proposal's stage, N with
-  Undo, Keep by Enter with its toast and Undo, a refused Keep's reason, Open
-  in Improve where Keep is not offered, no key in a field or mid-composition, J/K and Enter, the watch line,
-  a failed Harness read and its recovery, the selection after a row leaves,
+- `src/views/for-you/model/reader-script.test.ts`: which questions hold the letters of the reader's language.
+- `src/views/for-you/ui/ForYouView.test.tsx`: the head and the age weights, what each row is titled by,
+  no key in a field or mid-composition, J/K and Enter, the foot line,
+  the selection after a row leaves,
   what a session's age may claim, the head line over a failed read, three questions then
-  forty more, the calm page, the list of what was settled and the ledger's
-  verdict words; Enter only focusing Deny, one answer per press, none for a held Enter,
+  forty more, the calm page with its line to Improve and no count of it, the list of what was settled; Enter only focusing Deny, one answer per press, none for a held Enter,
   a double click or a request that replaced another, no Allow for a cut command, a failed answer.
 - The same file, "Answering a question": the keys above, one send per press and none by Enter twice,
   held or mid-composition, each outcome's words, and both sides of a partly changed document.
 - `src/views/for-you/model/use-for-you-sources.test.tsx`: a repository that could not be read is a failed
-  read, one that is not there is nothing waiting, and Harness waits for the connected folder.
+  read, and one that is not there is nothing waiting.
 - `src/views/for-you/model/answered-rows.test.ts` and `sent-answers.test.ts`: an answered question
   keeps its row and leaves the counts, and the draft leaves the field only when the document took it.
 - `tests/e2e/for-you-answers.spec.ts`: a stand-in agent that always says it is done while the
   document takes, loses or refuses the answer; an undo of the second of two answers; no send while
   another agent is stopped; a result that waits for a person who left, with its Undo, and goes once
   they moved on; the document opened at the line written; the line struck out while an answer is typed; the conversation opened from its link.
-- `src/views/for-you/model/improve-offers-keep.test.ts`: Keep offered only
-  as Improve offers it.
-- `src-tauri/crates/agent-harness/src/harness_improve/memory/tests.rs`
-  (`the_note_your_turn_quotes_is_the_note_keep_writes`): the note the stage
-  quotes is the note Keep writes, in every kind and language.
 - `src/views/for-you/model/for-you-copy.test.ts`: the Korean copy never
   uses the translated second-person pronoun, and the head line is a sentence.
 - `src/views/for-you/model/use-latest-press.test.ts`: a press answered only
   while the page is mounted and no later press came in.
 - `tests/e2e/for-you.spec.ts`: two rows admitted with no write; an agent's ask
-  first, opening its conversation, gone after a reject; a proposal's stage at
-  1440×900 with both answers in view; N, Undo and Improve's matching state,
-  with no key in a field or mid-composition; Keep by Enter sending only the
-  kind and the locale, its toast and Undo; a refused Keep; a command denied on its card by the
+  first, opening its conversation, gone after a reject; at four window sizes who asks and the question as
+  the first two texts, the field's button in view, no map, and a badge of 1 beside three memory proposals; the calm page with
+  its way to Improve and no badge; a command denied on its card by the
   keyboard, and a cut one offering no Allow; with
-  `FOR_YOU_SHOTS`, captures of the four states (a proposal, a question,
-  stopped agents, nothing waiting) in both languages at 1440 and 2400, and a
-  Keep's toast at 1440.
+  `FOR_YOU_SHOTS`, captures of every state in both languages at four window sizes.

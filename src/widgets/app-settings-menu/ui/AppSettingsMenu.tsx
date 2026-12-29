@@ -22,27 +22,14 @@ import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 import { SETTINGS_CATALOG, settingsEntryOf } from '../model/catalog';
 import { resolveSettingsSection } from '../model/settings-sections';
 import {
-  groupSettingsResults,
   listSettings,
   type SettingsSearchItem,
 } from '../model/settings-search';
-import { AgentActivitySettings } from './agent-setup/AgentActivitySettings';
 import { SilentSuspense } from '@/shared/ui/fallbacks/silent-suspense';
 import { settingRowFocusTarget } from '@/shared/ui/settings/setting-change';
-import { Arriving, FeatureSettings, SETTINGS_ARRIVING_ATTRIBUTE } from './FeatureSettings';
-import { AboutPane } from './panes/AboutPane';
-import { AgentsPane } from './panes/AgentsPane';
-import { LibraryPane } from './panes/LibraryPane';
-import { MapPane } from './panes/MapPane';
-import { AdvancedPane } from './panes/AdvancedPane';
-import { PrivacyLead, PrivacyPane } from './panes/PrivacyPane';
-import { ScreenPane } from './panes/ScreenPane';
-import { FollowNewTaskProjects, NewTaskFileNote, NewTaskPane } from './panes/NewTaskPane';
-import { WorkshopPane } from './panes/WorkshopPane';
-import { WorkspacePane } from './panes/WorkspacePane';
+import { Arriving, SETTINGS_ARRIVING_ATTRIBUTE } from './FeatureSettings';
 import { SettingsNav, useSettingsSearchItems } from './SettingsNav';
 import {
-  orderedSettingsResults,
   SettingsChangedOnlyToggle,
   SettingsSearchField,
   SettingsSearchResults,
@@ -58,6 +45,9 @@ import { resetChangedSettings, useChangedSettingIds } from '@/shared/lib/setting
 
 /** It draws a terminal, whose library no other pane needs. */
 const TerminalSettingsPane = lazy(() => import('./panes/TerminalSettingsPane'));
+const loadSectionPane = () => import('./panes/SectionPane');
+const SectionPane = lazy(loadSectionPane);
+const FollowNewTaskProjects = lazy(() => import('./panes/NewTaskPane').then((module) => ({ default: module.FollowNewTaskProjects })));
 
 type SettingsTriggerVariant = 'header-pill' | 'rail-tile' | 'chrome-tile';
 
@@ -205,9 +195,7 @@ export function AppSettingsMenu({
   const searching = query.trim() !== '';
   const listing = searching || changedOnly;
   const listed = listing ? listSettings(searchItems, query, changedOnly ? changedSet : null) : [];
-  const groups = groupSettingsResults(listed);
-  const ordered = orderedSettingsResults(groups);
-  const cursor = useSettingsSearchCursor(ordered);
+  const cursor = useSettingsSearchCursor(listed);
 
   const settingsPresence = usePanelPresence(open);
 
@@ -330,6 +318,7 @@ export function AppSettingsMenu({
       title={isIconAlone ? undefined : t('triggerTitle')}
       data-testid="app-settings-trigger"
       data-trigger-variant={triggerVariant}
+      onPointerEnter={() => void loadSectionPane()}
       onClick={(event) => {
         event.preventDefault();
         setOpen(!open);
@@ -418,7 +407,7 @@ export function AppSettingsMenu({
                 if (pressedOnScrim && event.target === event.currentTarget) closePanel();
               }}
             >
-              {startsTasks() ? <FollowNewTaskProjects /> : null}
+              {startsTasks() ? <SilentSuspense><FollowNewTaskProjects /></SilentSuspense> : null}
               <div
                 ref={panelRef}
                 // eslint-disable-next-line no-restricted-syntax -- a hand-built modal not yet moved to Dialog
@@ -506,7 +495,7 @@ export function AppSettingsMenu({
                     ) : listing ? (
                       <SettingsSearchResults
                         query={query}
-                        groups={groups}
+                        items={listed}
                         listId={listId}
                         activeId={cursor.active?.id ?? null}
                         onOpen={openResult}
@@ -515,41 +504,18 @@ export function AppSettingsMenu({
                     ) : section === 'terminal' ? (
                       <SilentSuspense waiting={<Arriving onArrive={landAgain} />}><TerminalSettingsPane landsOn={landsOn} head={<SettingsPaneHead testId="app-settings-pane-head" title={t('section.terminal')} description={t('sectionPurpose.terminal')} />} /></SilentSuspense>
                     ) : (
-                      <>
-                        <SettingsPaneHead
-                          testId="app-settings-pane-head"
-                          title={t(`section.${section}`)}
-                          description={t(`sectionPurpose.${section}`)}
-                          note={section === 'privacy' ? <PrivacyLead /> : section === 'newTask' ? <NewTaskFileNote /> : undefined}
+                      <SilentSuspense waiting={<Arriving onArrive={landAgain} />}>
+                        <SectionPane
+                          section={section}
+                          mode={mode}
+                          screenControls={screenControls}
+                          onArrive={landAgain}
+                          onClose={closePanel}
+                          onLeave={leave}
+                          onLocaleSwitchStart={(next) => rememberSettingsLocaleFocus(next, triggerVariant, section)}
+                          onShowSection={showSection}
                         />
-                        {section === 'screen' ? (
-                          <ScreenPane
-                            onClose={closePanel}
-                            onLocaleSwitchStart={(next) => rememberSettingsLocaleFocus(next, triggerVariant, section)}
-                          />
-                        ) : section === 'map' ? (
-                          <MapPane screenControls={screenControls} onClose={closePanel} />
-                        ) : section === 'workshop' ? (
-                          <WorkshopPane onClose={leave} />
-                        ) : section === 'newTask' ? (
-                          <NewTaskPane onArrive={landAgain} />
-                        ) : section === 'library' ? (
-                          <LibraryPane />
-                        ) : section === 'notify' ? (
-                          <AgentActivitySettings />
-                        ) : section === 'agents' ? (
-                          <AgentsPane onClose={leave} />
-                        ) : section === 'privacy' ? (
-                          <PrivacyPane onShowSection={showSection} onClose={leave} />
-                        ) : section === 'workspace' ? (
-                          <WorkspacePane mode={mode} onClose={leave} />
-                        ) : section === 'advanced' ? (
-                          <AdvancedPane />
-                        ) : (
-                          <AboutPane onLeave={leave} />
-                        )}
-                        <FeatureSettings section={section} onArrive={landAgain} />
-                      </>
+                      </SilentSuspense>
                     )}
                   </div>
                   </div>

@@ -4,10 +4,11 @@ import { cn } from '@/shared/lib/cn';
 import { sessionColour, SessionTile } from '@/widgets/work-monitor';
 
 import { COMMON_PORTS, type PortFact } from '../../model/ports';
-import { PRESS } from '../overview/Columns';
 import { HolderSign } from './HolderSign';
 
 /** Everything but the holder of the typed port steps back. */
+const PRESS = 'outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
+
 export const AWAY = 'opacity-32';
 export const STEPS = 'transition-[opacity,background-color,color] duration-[var(--motion-fast)] motion-reduce:transition-none';
 /** The part a typed number found. */

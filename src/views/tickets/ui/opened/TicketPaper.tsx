@@ -6,9 +6,9 @@ import { cn } from '@/shared/lib/cn';
 import { AuthoredText } from '@/shared/ui/authored-text/authored-text';
 import { PaperTicket } from '@/shared/ui/paper-ticket/paper-ticket';
 
-import { largestFirst, sizeOf } from '../../model/place-size';
+import { largestFirst } from '../../model/place-size';
 import { endedUnmergedAt, isWorkedOn } from '../../model/ticket-groups';
-import { placeKey, ticketParts, type Condition } from '../../model/ticket-parts';
+import { filesOf, placeKey, ticketParts, type Condition } from '../../model/ticket-parts';
 import { PlaceRows } from '../PlaceRows';
 import { ByAgent, ResultMark } from '../TicketMarks';
 import type { TicketWords } from '../use-ticket-words';
@@ -17,18 +17,18 @@ const TERTIARY = 'text-[color:var(--color-text-tertiary)]';
 const QUIET = cn('text-body leading-body', TERTIARY);
 const CODE = 'font-mono text-body';
 
-function Head({ name, isLoud = false, children }: { name: string; isLoud?: boolean; children?: ReactNode }) {
+function Head({ name, children }: { name: string; children?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-baseline gap-x-2.5">
-      <h3 className={cn('text-body-lg leading-body-lg font-[var(--font-weight-emphasis)]', isLoud && 'text-[color:var(--color-status-warning)]')}>{name}</h3>
-      <span className={cn('flex flex-1 flex-wrap gap-x-2.5 text-body tabular-nums', TERTIARY)}>{children}</span>
+    <div className="flex flex-wrap items-baseline justify-between gap-x-2.5">
+      <h3 className="text-body-lg leading-body-lg font-[var(--font-weight-emphasis)]">{name}</h3>
+      {children ? <span className="text-body tabular-nums text-[color:var(--color-text-secondary)]">{children}</span> : null}
     </div>
   );
 }
 
 function Marked({ result, children }: { result: Parameters<typeof ResultMark>[0]['result']; children: ReactNode }) {
   return (
-    <li className="grid grid-cols-[1rem_minmax(0,1fr)] gap-x-2.5 break-words py-1.5 text-body-lg leading-body-lg">
+    <li className="grid grid-cols-[1rem_minmax(0,1fr)] gap-x-3 break-words py-1 text-body-lg leading-body-lg">
       <ResultMark result={result} />
       <div>{children}</div>
     </li>
@@ -91,14 +91,14 @@ function Promised({ conditions, mustNot, isEnded, words }: { conditions: readonl
   const places = mustNot.filter((each) => each.kind === 'place');
   const kept = mustNot.filter((each) => each.kind === 'words');
   return (
-    <div className="px-6 pb-5 pt-4.5">
-      <Head name={t('doneWhen')}>{conditions.length > 0 ? <span className="ml-auto">{t('metOf', { met, of: conditions.length })}</span> : null}</Head>
-      {conditions.length > 0 ? <ul className="mt-1.5">{conditions.map((condition) => <ConditionLine key={condition.text} condition={condition} />)}</ul> : <p className={cn('mt-1.5', QUIET)}>{t('noConditions')}</p>}
+    <div className="pb-5.5 pl-6 pr-7 pt-5">
+      <Head name={t('doneWhen')}>{met > 0 ? t('metOf', { met, of: conditions.length }) : null}</Head>
+      {conditions.length > 0 ? <ul className="mt-2">{conditions.map((condition) => <ConditionLine key={condition.text} condition={condition} />)}</ul> : <p className={cn('mt-1.5', QUIET)}>{t('noConditions')}</p>}
       {isEnded && conditions.length > 0 && conditions.every(({ result }) => result === 'open') ? <p className={cn('mt-1', QUIET)}>{t('resultsNever')}</p> : null}
       {mustNot.length > 0 ? (
         <div className="mt-3.5 border-t border-[color:var(--color-border-soft)] pt-3.5">
           <Head name={t(places.length > 0 ? 'mustNotPlaces' : 'mustNotWords')} />
-          <ul className="mt-1.5">
+          <ul className="mt-2">
             {places.map((each) => <PlaceToKeep key={placeKey(each.place)} kept={each} words={words} />)}
             {kept.map((each) => <Marked key={each.words} result="said-met"><AuthoredText text={each.words} codeClassName={CODE} /></Marked>)}
           </ul>
@@ -114,12 +114,12 @@ function Result({ ticket, isEnded, words }: { ticket: OpenedTicket; isEnded: boo
   const { row, changes } = ticket;
   const { places, outside } = ticketParts(ticket);
   const isLive = isWorkedOn(row);
-  const all = [...places, ...outside].flatMap(({ files }) => files ?? []);
-  const { added, removed } = sizeOf(all);
+  const all = filesOf(ticket);
   const notCommitted = all.filter(({ isCommitted }) => !isCommitted).length;
   /** `false`: what the scope holds cannot be told, so nothing may read as outside of it. */
   const isCompared = changes.kind === 'read' && changes.outside !== null;
-  const changed = largestFirst(places.flatMap(({ place, files, added: later }) => (files?.length ? [{
+  const strays = largestFirst(outside.map(({ place, files }) => ({ key: placeKey(place), name: words.place(place), isPath: place.kind === 'folder', files, isOutside: isCompared, note: isCompared ? t('outsideWhy') : null })));
+  const inPlan = largestFirst(places.flatMap(({ place, files, added: later }) => (files?.length ? [{
     key: placeKey(place),
     name: words.place(place),
     isPath: place.kind === 'path',
@@ -131,35 +131,25 @@ function Result({ ticket, isEnded, words }: { ticket: OpenedTicket; isEnded: boo
       </>
     ) : null,
   }] : [])));
+  const changed = isCompared ? [...strays, ...inPlan] : inPlan;
   const still = places.filter(({ files }) => !files?.length);
   const names = (set: typeof still) => set.map(({ place }) => words.place(place));
   const known = still.filter(({ place }) => words.isOnMap(place));
   // One whose files changed says so in its own row.
   const offMap = still.filter(({ place }) => !words.isOnMap(place));
   return (
-    <div className="pb-5 pl-7.5 pr-7 pt-4.5">
+    <div className="pb-5.5 pl-5 pr-7 pt-5 @max-[720px]/ticket:pl-6">
       <Head name={t('placesChanged')}>
-        {changes.kind !== 'read' ? t('changedNotKnown') : all.length === 0 ? t(isEnded ? 'changedNoneAtAll' : 'changedNone') : (
-          <>
-            <span>{t('files', { count: all.length })}</span>
-            <span>{t('lines', { added: added.toLocaleString('en'), removed: removed.toLocaleString('en') })}</span>
-            {notCommitted > 0 ? <span>{t('notCommitted', { count: notCommitted })}</span> : null}
-          </>
-        )}
+        {changes.kind !== 'read' ? t('changedNotKnown') : all.length === 0 ? t(isEnded ? 'changedNoneAtAll' : 'changedNone') : notCommitted > 0 ? t('notCommitted', { count: notCommitted }) : null}
       </Head>
       {changed.length > 0 ? <div className="mt-1.5"><PlaceRows label={t('placesChanged')} places={changed} isLive={isLive} /></div> : null}
       {known.length > 0 ? <StillPlaces sentence={all.length === 0 ? 'scopeIs' : 'unchanged'} head={t(all.length === 0 ? 'scope' : 'stillPlaces')} names={names(known)} /> : null}
       {offMap.length > 0 ? <p className={cn('mt-2', QUIET)}>{t('notOnMap', { places: names(offMap).join(', ') })}</p> : null}
       {places.length === 0 ? <p className={cn('mt-2', QUIET)}>{t('noScope')}</p> : null}
-      {outside.length > 0 ? (
+      {strays.length > 0 && !isCompared ? (
         <div className="mt-5">
-          <Head name={t(isCompared ? 'outside' : 'notCompared')} isLoud={isCompared}>
-            <span>{t('files', { count: sizeOf(outside.flatMap(({ files }) => files)).files })}</span>
-            {isCompared ? <span>{t('outsideWhy')}</span> : null}
-          </Head>
-          <div className="mt-1.5">
-            <PlaceRows label={t(isCompared ? 'outside' : 'notCompared')} places={largestFirst(outside.map(({ place, files }) => ({ key: placeKey(place), name: words.place(place), isPath: place.kind === 'folder', files })))} isLive={isLive} isLoud={isCompared} />
-          </div>
+          <Head name={t('notCompared')} />
+          <div className="mt-1.5"><PlaceRows label={t('notCompared')} places={strays} isLive={isLive} /></div>
         </div>
       ) : null}
     </div>
@@ -178,7 +168,7 @@ export function TicketPaper({ ticket, isTearing, words }: { ticket: OpenedTicket
       testId="ticket-paper"
       isTorn={isMerged}
       isTearing={isTearing}
-      className="mt-4.5 @wide/page:[--ticket-stub-w:344px]"
+      className="mt-5.5 [--ticket-stub-w:300px] @wide/page:[--ticket-stub-w:344px]"
       stub={<Promised conditions={conditions} mustNot={mustNot} isEnded={isEnded} words={words} />}
       body={<Result ticket={ticket} isEnded={isEnded} words={words} />}
     />

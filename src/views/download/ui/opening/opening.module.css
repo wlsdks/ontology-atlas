@@ -1,6 +1,6 @@
 /*
  * Which opening's own words show. The script in the page names the opening before the first paint;
- * without scripts the page keeps the first one.
+ * without scripts the page keeps the first one, and on a phone the app's window.
  */
 .only {
   display: none;
@@ -15,11 +15,6 @@
   display: block;
 }
 
-/* The app's window plays below every opening but its own. */
-:global(html[data-opening='window']) .besideWindow {
-  display: none;
-}
-
 /* Drawn up under the site's bar, which keeps its place in the page: a move between two tabs then finds both pages at the same height. As tall as the window it opens in, within what the scenes were drawn for. */
 .opening {
   position: relative;
@@ -29,12 +24,54 @@
   height: min(100svh, 65rem);
 }
 
-:global(html[data-opening='window']) .opening {
-  min-height: 55rem;
-}
-
 .words {
   padding-top: clamp(7.5rem, 13.2vh, 8.75rem);
+}
+
+/* These two write no spaces, so a narrow line would break inside a word. Two classes win over `lang-cjk.css`. */
+.words.words:lang(ja) :is(h1, p),
+.controls.controls:lang(ja) p {
+  word-break: auto-phrase;
+}
+
+.words.words:lang(zh) h1 {
+  word-break: keep-all;
+}
+
+.controls {
+  text-align: center;
+  text-wrap: balance;
+}
+
+.window {
+  width: min(1336px, calc(100vw - 2 * clamp(16px, 3.2vw, 48px)));
+  margin: 2.5rem auto 0;
+}
+
+.opening .window {
+  display: none;
+}
+
+/* The app's window stands under the words in the page's own flow, and what is said of it under that. */
+:global(html[data-opening='window']) .opening {
+  height: auto;
+  min-height: 0;
+}
+
+:global(html[data-opening='window']) .opening .window {
+  display: block;
+}
+
+:global(html[data-opening='window']) .controls {
+  position: relative;
+  inset: auto;
+  margin-top: 1rem;
+  padding: 0 1.5rem;
+}
+
+/* It would show the same picture twice. */
+:global(html[data-opening='window']) .besideWindow {
+  display: none;
 }
 
 /* The bar is one row from here on. */
@@ -48,21 +85,42 @@
   }
 }
 
-/* The window scene keeps 22px above itself and 50px below. */
-.windowStage {
-  height: 45rem;
-  margin-top: 1rem;
+/* A phone always opens on the app's window; the first two rules say it where no script does. */
+@media (width < 48rem) {
+  :global(html:not([data-opening])) .only[data-only='map'] {
+    display: none;
+  }
+
+  :global(html:not([data-opening])) .only[data-only='window'],
+  :global(html:not([data-opening])) .opening .window {
+    display: block;
+  }
+
+  .besideWindow,
+  .another {
+    display: none;
+  }
 }
 
-/* Without scripts nothing would ever stand on a stage, so neither keeps a place for one. */
+/* Without scripts nothing would ever stand on the stage, so it keeps no place, and nothing is said of it. */
 @media (scripting: none) {
   .opening {
     height: auto;
     min-height: 0;
   }
+}
 
-  .controls,
-  .besideWindow {
+@media (scripting: none) and (width >= 48rem) {
+  .controls {
     display: none;
+  }
+}
+
+@media (scripting: none) and (width < 48rem) {
+  .controls {
+    position: relative;
+    inset: auto;
+    margin-top: 1rem;
+    padding: 0 1.5rem;
   }
 }

@@ -43,7 +43,7 @@
 
 - **작업**은 일마다 브랜치와 폴더를 따로 만들고, 에이전트가 지금 무엇을 하는지 한 목록에 보여 줘요. 내 답이 필요한 일은 주황색으로 바뀌어 실행하려는 명령과 함께 맨 위로 올라와요. 이번만 허용하거나, 거절하거나, 대신 할 일을 적으면 돼요. 바뀐 파일은 지도에서 그 파일이 속한 부분이나 폴더 아래에 모이고, 다른 일도 같은 부분을 바꿨으면 알려 줘요. [작업](docs/features/work-status.md)
 - **메뉴 막대**(Mac)에서는 Atlas 창을 닫아도 기다리는 Claude Code 세션이 있는지 보여요. 맡긴 일이 명령을 실행해도 되는지 물으면 거기서 답할 수 있어요. 패널에는 Mac이 무엇에 얼마나 쓰이는지와 Claude Code, Codex의 한도를 얼마나 썼는지도 나와요. [메뉴 막대](docs/features/menu-bar.md)
-- **내 차례**는 연 폴더에서 나만 정할 수 있는 것을 모아요. 멈춘 에이전트, 문서에 남은 질문, 제안된 메모가 있어요. 질문 밑에 답을 쓰면 에이전트가 기록해요. [내 차례](docs/features/for-you.md)
+- **답할 것**은 연 폴더에서 나만 정할 수 있는 것을 모아요. 멈춘 에이전트와 문서에 남은 질문이 있어요. 질문 밑에 답을 쓰면 에이전트가 기록해요. [답할 것](docs/features/for-you.md)
 - **여러 프로젝트**를 함께 열 수 있어요. 프로젝트들이 든 폴더를 고르면 한 화면에 프로젝트가 모두 나오고, 어느 것이 기다리는지 보여요. [모든 프로젝트](docs/features/all-projects.md)
 
 ### 받아들이기 전에 확인하기
@@ -98,14 +98,16 @@
 
 | | macOS (Apple Silicon) | Linux (x64) | Windows (x64, 베타) |
 |---|---|---|---|
-| Claude Code에게 일 맡기기 | 돼요 | 돼요 | 돼요(새 기능) |
-| Claude Code·Codex와 대화 | 돼요 | 돼요 | 돼요(새 기능) |
-| 메뉴 막대의 상태 | 돼요 | 안 돼요 | 안 돼요 |
-| 지도, 리뷰, Git, MCP로 연결한 에이전트 | 돼요 | 돼요 | 돼요 |
+| Claude Code에게 일 맡기기 | 돼요 | 돼요 | 돼요. 실제 Claude Code로는 아직 시험 전 |
+| Claude Code·Codex와 대화 | 돼요 | 돼요 | 돼요. 실제 에이전트로는 아직 시험 전 |
+| 메뉴 막대의 상태, Atlas 밖에서 기다리는 Claude Code 세션 | 돼요 | 안 돼요 | 안 돼요 |
+| 지도, Git, MCP로 연결한 에이전트 | 돼요 | 돼요 | 돼요 |
+| 리뷰와 지도에서 연결한 코드 폴더 읽기 | 돼요 | 돼요 | 안 돼요 |
+| Claude 계정 여러 개, 구독 사용량, 규칙 버전 | 돼요 | 돼요 | 안 돼요 |
 | 서명 | Apple 서명과 공증 | 체크섬과 업데이트 서명 | 서명 없음 |
 | 스스로 업데이트 | 돼요 | AppImage는 돼요. `.deb`와 `.rpm`은 명령 하나를 보여 줘요 | 안 돼요 |
 
-Linux는 glibc 2.35 이상(Ubuntu 22.04, Debian 12, Fedora)이 필요해요. Intel Mac과 Arm Linux용 앱은 없어요. [소스에서 MCP 서버를 실행](mcp/README.md#1-register-with-an-agent)해 코딩 에이전트를 연결하세요. [릴리스](https://github.com/wlsdks/ontology-atlas/releases)에 파일과 체크섬이 모두 있어요. **Pre-release** 표시가 붙은 릴리스는 베타이고, 앱이 먼저 권하지 않아요.
+기능마다 다른 점은 [다운로드 페이지](https://ontologyatlas.com/ko/download/)에서 비교할 수 있어요. Linux는 glibc 2.35 이상(Ubuntu 22.04, Debian 12, Fedora)이 필요해요. Intel Mac과 Arm Linux용 앱은 없어요. [소스에서 MCP 서버를 실행](mcp/README.md#1-register-with-an-agent)해 코딩 에이전트를 연결하세요. [릴리스](https://github.com/wlsdks/ontology-atlas/releases)에 파일과 체크섬이 모두 있어요. **Pre-release** 표시가 붙은 릴리스는 베타이고, 앱이 먼저 권하지 않아요.
 
 ## 동작 방식
 

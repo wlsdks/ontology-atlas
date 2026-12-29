@@ -16,7 +16,7 @@
     "emptyIndexed": "{count, plural, one {# item} other {# items}} searchable.",
     "emptyNoMatch": "No concept in {scope} matches \"{query}\".",
     "emptyNoMatchFiltered": "No results match \"{query}\" with the active filters. Clear the filters above to widen the search.",
-    "groupConceptRecent": "Concept · recent",
+    "groupConcepts": "Concepts",
     "groupConceptMatch": "Concept · matches",
     "groupConceptText": "Concept · in the document",
     "groupProjectRecent": "Project · recent",
@@ -83,7 +83,6 @@
     "screens": {
       "heading": "Screens",
       "names": {
-        "computer": "This computer",
         "conflicts": "Conflicts",
         "unverified": "Unverified",
         "workarounds": "Workarounds"
@@ -112,8 +111,7 @@
         "conflicts": "merge conflict|worktrees|overlap",
         "unverified": "uncertain|not checked",
         "workarounds": "hacks|temporary code|technical debt",
-        "computer": "build cache|auto-clear|disk space|free space|storage|CPU|memory|ports",
-        "thisComputer": "cpu|memory|ports|disk|programs"
+        "thisComputer": "build cache|auto-clear|disk space|free space|storage|CPU|memory|ports|disk|programs"
       }
     },
     "askAgent": "Ask the agent"
@@ -221,7 +219,7 @@
       "goTo_measures": "Go to Measures",
       "goTo_deliverables": "Go to Deliverables",
       "switchFolder": "Open another folder",
-      "newWorktree": "New worktree",
+      "newWorktree": "New task",
       "toggleTaskList": "Collapse or expand the task list",
       "toggleTaskResult": "Collapse or expand changed files and terminals",
       "stepChangedFiles": "While reading a changed file, open the one before or after",

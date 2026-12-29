@@ -25,6 +25,7 @@ function proposalFixture(overrides: Partial<HarnessImproveProposal> = {}): Harne
       tool: null,
       minutes: null,
       longestMinutes: null,
+      limit: 150_000,
     },
     evidence: [
       { session8: '3f2a9c01', atMs: FIXTURE_WEEK_MS + 2 * DAY_MS, agent: null, figure: 41_000 },
@@ -52,6 +53,7 @@ export const BIG_OUTPUT_PROPOSAL = proposalFixture({
     tool: 'WebFetch',
     minutes: null,
     longestMinutes: null,
+    limit: 15_000,
   },
   evidence: [{ session8: 'c41e0a7d', atMs: FIXTURE_WEEK_MS + DAY_MS, agent: 'Explore', figure: 48_210 }],
   learning: { count: 1, total: 3, afterAtMs: FIXTURE_WEEK_MS + 4 * DAY_MS },

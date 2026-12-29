@@ -16,7 +16,7 @@
     "emptyIndexed": "{count}개 항목을 검색할 수 있어요. 한글·영문 모두 찾아요.",
     "emptyNoMatch": "{scope}에 \"{query}\"와 일치하는 개념이 없어요.",
     "emptyNoMatchFiltered": "활성 필터 안에서 \"{query}\"와 일치하는 결과가 없어요. 위의 필터를 해제하면 더 넓게 찾아요.",
-    "groupConceptRecent": "개념 · 최근",
+    "groupConcepts": "개념",
     "groupConceptMatch": "개념 · 일치",
     "groupConceptText": "개념 · 문서 본문",
     "groupProjectRecent": "프로젝트 · 최근",
@@ -83,10 +83,9 @@
     "screens": {
       "heading": "화면",
       "names": {
-        "computer": "이 컴퓨터",
         "conflicts": "충돌",
         "unverified": "미검증",
-        "workarounds": "우회 코드"
+        "workarounds": "임시방편"
       },
       "words": {
         "teach": "업무|규칙|견적|답장",
@@ -112,8 +111,7 @@
         "conflicts": "충돌 예측|머지|겹침|워크트리",
         "unverified": "확인 안 됨|불확실",
         "workarounds": "임시 코드|땜질|기술 부채",
-        "computer": "빌드 캐시|자동 비우기|디스크|용량|남은 공간|저장 공간|CPU|메모리|포트",
-        "thisComputer": "CPU|메모리|포트|디스크|프로그램"
+        "thisComputer": "빌드 캐시|자동 비우기|디스크|용량|남은 공간|저장 공간|CPU|메모리|포트|프로그램"
       }
     },
     "askAgent": "에이전트에게 물어보기"
@@ -210,7 +208,7 @@
       "goTo_changes": "리뷰로",
       "goTo_workStatus": "작업 화면으로",
       "goTo_tickets": "티켓 화면으로",
-      "goTo_forYou": "내 차례로",
+      "goTo_forYou": "답할 것으로",
       "goTo_atlasHand": "Atlas Hand로",
       "goTo_myConstellation": "내 별자리로",
       "goTo_teach": "AI 가르치기로",
@@ -221,7 +219,7 @@
       "goTo_measures": "지표로",
       "goTo_deliverables": "산출물로",
       "switchFolder": "다른 폴더 열기",
-      "newWorktree": "새 워크트리",
+      "newWorktree": "새 작업",
       "toggleTaskList": "작업 목록 접기 또는 펼치기",
       "toggleTaskResult": "바뀐 파일과 터미널 접기 또는 펼치기",
       "stepChangedFiles": "바뀐 파일을 읽는 동안 앞이나 뒤 파일 열기",

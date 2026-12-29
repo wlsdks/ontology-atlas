@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { axisLabels, closestKind, evidenceSessions, improveBoard, proposalFacts, RAISE_BAR } from './improve-board';
+import { axisLabels, closestKind, evidenceSessions, improveBoard, RAISE_BAR } from './improve-board';
 import { BIG_OUTPUT_PROPOSAL, improveStateFixture, keptFixture } from './improve-state.fixture';
 
 const groupsOf = (board: ReturnType<typeof improveBoard>) => board.groups.map((group) => [group.id, group.rows.map((row) => row.kind)]);
@@ -46,18 +46,6 @@ describe('axisLabels', () => {
   it('marks the bar, the quarter and half where they fit, and the end otherwise', () => {
     expect(axisLabels(0.6)).toEqual([{ at: RAISE_BAR, bar: true }, { at: 0.25, bar: false }, { at: 0.5, bar: false }]);
     expect(axisLabels(0.1)).toEqual([{ at: RAISE_BAR, bar: true }, { at: 0.1, bar: false }]);
-  });
-});
-
-describe('proposalFacts', () => {
-  it('maps each kind to its three finding fields and drops one Rust left empty', () => {
-    expect(proposalFacts('wideSubagent', { ...BIG_OUTPUT_PROPOSAL.problem, count: 104, calls: 660, contextTokens: 370_000 }).map((fact) => fact.key)).toEqual(['count', 'calls', 'contextTokens']);
-    expect(proposalFacts('bigOutput', BIG_OUTPUT_PROPOSAL.problem).map((fact) => [fact.key, fact.value])).toEqual([
-      ['count', 22],
-      ['sessions', 6],
-      ['sizeChars', 48_210],
-    ]);
-    expect(proposalFacts('overlap', { ...BIG_OUTPUT_PROPOSAL.problem, minutes: null }).map((fact) => fact.key)).toEqual(['sessions']);
   });
 });
 

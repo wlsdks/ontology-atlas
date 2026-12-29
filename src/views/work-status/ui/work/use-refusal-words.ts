@@ -96,8 +96,8 @@ export function useRefusalWords(): (why: Refusal) => string {
       case 'unknownProgramFile':
         return t('fail.programFile', { file: homeShort(why.file) });
       case 'account':
-        // Of a task its row says it; this is the box, which keeps the text.
-        return accountWordsOf(why.why, true);
+        // Of a task its row says it; this is the box, which says of its text itself.
+        return accountWordsOf(why.why, false);
       case 'rules':
         return rulesWordsOf(why.version, why.why);
       case 'notSupportedHere':

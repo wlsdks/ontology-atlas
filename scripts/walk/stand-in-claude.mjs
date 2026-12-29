@@ -148,7 +148,7 @@ async function talk(args) {
       mkdirSync(path.dirname(call.tool_input.file_path), { recursive: true });
       writeFileSync(call.tool_input.file_path, PAGE);
       await hook("PostToolUse", { ...call, tool_response: { type: "create", filePath: call.tool_input.file_path, content: PAGE, originalFile: null } });
-    } else await hook("PostToolUseFailure", { ...call, error: "The person refused this.", is_interrupt: false });
+    }
     record.keep("user", [{ type: "tool_result", tool_use_id: call.tool_use_id, is_error: !mayWrite, content: mayWrite ? "Written." : "Refused." }]);
     return mayWrite ? "Wrote it." : "Did not write it.";
   };

@@ -31,3 +31,7 @@ it("gives a file without lines its heading, and one sentence where it says why",
   expect(fileHeight(file(), state({ form: "none", why: "unreadable" }), 80)).toBe(sentence);
   expect(fileHeight(file({ hasLines: false }), state(), 80)).toBe(BOX);
 });
+
+it("leaves a file that was folded away its heading alone", () => {
+  expect(fileHeight(file({ added: 400 }), state(), 80, true)).toBe(BOX);
+});

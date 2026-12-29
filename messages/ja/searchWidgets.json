@@ -16,7 +16,7 @@
     "emptyIndexed": "{count}件を検索できます。日本語も英語も使えます。",
     "emptyNoMatch": "{scope}に「{query}」に合う概念はありません。",
     "emptyNoMatchFiltered": "現在の絞り込みでは「{query}」に合う結果がありません。上の絞り込みを解除すると、検索範囲が広がります。",
-    "groupConceptRecent": "概念 · 最近",
+    "groupConcepts": "概念",
     "groupConceptMatch": "概念 · 一致",
     "groupConceptText": "概念 · 文書の本文",
     "groupProjectRecent": "プロジェクト · 最近",
@@ -83,8 +83,7 @@
     "screens": {
       "heading": "画面",
       "names": {
-        "computer": "このコンピュータ",
-        "conflicts": "コンフリクト",
+        "conflicts": "競合",
         "unverified": "未検証",
         "workarounds": "その場しのぎ"
       },
@@ -112,8 +111,7 @@
         "conflicts": "マージ|重複|ワークツリー|競合",
         "unverified": "未確認|不確か",
         "workarounds": "一時的なコード|技術的負債",
-        "computer": "ビルドキャッシュ|自動削除|ディスク|空き容量|CPU|メモリ|ポート",
-        "thisComputer": "CPU|メモリ|ポート|ディスク|プログラム"
+        "thisComputer": "ビルドキャッシュ|自動削除|ディスク|空き容量|CPU|メモリ|ポート|プログラム"
       }
     },
     "askAgent": "エージェントに聞く"
@@ -221,7 +219,7 @@
       "goTo_measures": "指標へ移動",
       "goTo_deliverables": "成果物へ移動",
       "switchFolder": "別のフォルダを開く",
-      "newWorktree": "新しいワークツリー",
+      "newWorktree": "新しい作業",
       "toggleTaskList": "作業リストをたたむ、または開く",
       "toggleTaskResult": "変更したファイルとターミナルをたたむ、または開く",
       "stepChangedFiles": "変更したファイルを読んでいる間、前後のファイルを開く",

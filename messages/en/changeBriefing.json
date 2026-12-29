@@ -92,7 +92,7 @@
     "allSettled": "All settled. No document is older than the code it cites.",
     "seeMerged": "See what was merged",
     "documentSays": "What the document says",
-    "holdBranch": "This can be saved only on a working branch. This folder is on {branch}.",
+    "holdBranch": "“Still right” cannot be saved on {branch}.",
     "holdBranchAsk": "Ask an agent for a branch",
     "holdBranchPrompt": "The repository that holds this folder is on {branch}, its default branch. Start a new working branch from here and switch to it. Keep any uncommitted changes as they are, and do not edit a file, commit or push. Tell me the new branch's name when it is done.",
     "holdGit": "This cannot be saved now. {reason}",
@@ -152,6 +152,9 @@
     "codeGone": "The file is gone",
     "codeLeft": "This code is no longer in the file",
     "placeSame": "These lines are the same.",
+    "placeKept": "{count, plural, one {# cited line} other {# cited lines}}, unchanged",
+    "commitsSince": "{count, plural, one {# commit} other {# commits}} changed the code since",
+    "wholeText": "Show the whole description",
     "unfold": "{count, plural, one {Show # unchanged line} other {Show # unchanged lines}}",
     "evidence": {
       "gone": "The file the document points to was deleted",
@@ -172,6 +175,8 @@
       "other": "No lines cited"
     },
     "notSure": "Not sure, next question",
+    "notSureShort": "Not sure",
+    "exampleReadOnly": "The example is read only, so an answer cannot be saved.",
     "list": {
       "edited": "Changed after it was checked",
       "unread": "File could not be read",

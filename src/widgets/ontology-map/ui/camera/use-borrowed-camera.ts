@@ -20,6 +20,8 @@ interface Dependencies {
   constellationFocusId: string | null;
   /** The workarounds lens is open, counted or not. */
   lensOpen: boolean;
+  /** The list of visits is open. */
+  visitsOpen: boolean;
   focusedSlug: string | null;
   /** Names the panel the page shows beside the map; a new value is a panel opening or closing. */
   inspecting: string;
@@ -55,12 +57,12 @@ interface Dependencies {
 }
 
 /**
- * The camera a path, a set or the workarounds lens borrows for its own view, given back when it
+ * The camera a path, a set, the visits or the workarounds lens borrows for its own view, given back when it
  * closes, and the fits the page asks for. It stands above the effects that frame those views, so the
  * place is noted before any of them moves the camera.
  */
 export function useBorrowedCamera({
-  mapLensKind, constellationFocusId, lensOpen, focusedSlug, inspecting, onSideInsetsChangeRef, dataSourceKey, relayoutToken, fitViewToken, roomFitToken, indexExpanded,
+  mapLensKind, constellationFocusId, lensOpen, visitsOpen, focusedSlug, inspecting, onSideInsetsChangeRef, dataSourceKey, relayoutToken, fitViewToken, roomFitToken, indexExpanded,
   initialFitTokensRef, runOverviewFit, runSpotlightFitRef, beginCameraTween, cameraTokens, cameraRef, cameraTargetRef, reducedMotionRef, userDrivenCameraRef,
   cameraGestureRevisionRef, dampingRef, cameraAngularFreqRef, lastActiveMsRef, focusLeashPxRef, selectionCameraRef, domeRuntimeRef,
   realmTransitionRef, worldRef, viewportRef, overviewFitRef, expandedParentsRef, clusteredIdsRef,
@@ -73,10 +75,11 @@ export function useBorrowedCamera({
   const open = useMemo(() => {
     const borrowers: CameraBorrower[] = [];
     if (lensOpen) borrowers.push("workarounds");
+    if (visitsOpen) borrowers.push("visits");
     if (mapLensKind === "path") borrowers.push("path");
     else if (constellationFocusId !== null) borrowers.push("set");
     return borrowers;
-  }, [constellationFocusId, lensOpen, mapLensKind]);
+  }, [constellationFocusId, lensOpen, mapLensKind, visitsOpen]);
 
   useEffect(() => {
     const mounting = !mountedRef.current;

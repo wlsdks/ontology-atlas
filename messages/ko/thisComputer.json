@@ -8,11 +8,8 @@
   },
   "bar": {
     "elsewhere": "다른 폴더",
-    "programs": "다른 프로그램",
-    "system": "macOS 등",
     "left": "남음"
   },
-  "commands": "백그라운드 명령",
   "elsewhere": "다른 폴더의 에이전트",
   "kind": {
     "test": "테스트",
@@ -29,11 +26,13 @@
   "heaviest": "지금 가장 많이 써요",
   "openSession": "세션 열기",
   "morePrograms": "{count}개 더",
-  "programCount": "{count}개",
   "quietFor": "{age}째 조용",
-  "commandCount": "명령 {count}",
-  "canClear": "{size} GB 비울 수 있어요",
-  "moreSessions": "세션 {count}개 더",
+  "sessions": "세션",
+  "quietSessions": "조용한 세션",
+  "showAll": "펼치기",
+  "showLess": "접기",
+  "readAgo": "{age} 전에 읽은 값이에요",
+  "runningFor": "{age}째 돌고 있어요",
   "ports": {
     "field": "포트 번호",
     "find": "막힌 포트 번호를 적으면 누가 쓰는지 알려 줘요",

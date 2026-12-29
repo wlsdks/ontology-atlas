@@ -8,11 +8,8 @@
   },
   "bar": {
     "elsewhere": "Other folders",
-    "programs": "Other programs",
-    "system": "macOS etc.",
     "left": "Free"
   },
-  "commands": "Background commands",
   "elsewhere": "Agents in other folders",
   "kind": {
     "test": "Tests",
@@ -29,11 +26,13 @@
   "heaviest": "Uses the most now",
   "openSession": "Open session",
   "morePrograms": "{count} more",
-  "programCount": "{count, plural, one {# program} other {# programs}}",
   "quietFor": "Quiet {age}",
-  "commandCount": "{count, plural, one {# command} other {# commands}}",
-  "canClear": "{size} GB can be cleared",
-  "moreSessions": "{count, plural, one {# more session} other {# more sessions}}",
+  "sessions": "Sessions",
+  "quietSessions": "Quiet sessions",
+  "showAll": "Show all",
+  "showLess": "Show less",
+  "readAgo": "Read {age} ago",
+  "runningFor": "Running for {age}",
   "ports": {
     "field": "Port number",
     "find": "Type a blocked port number to see who uses it",

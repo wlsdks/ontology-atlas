@@ -510,8 +510,8 @@
       "unknown": "尚不清楚",
       "unsupported": "无依据"
     },
-    "flagged": "文件夹中没有的数字，或发言人的原话",
-    "numbersNotFound": "文件夹中没有的数字：{numbers}",
+    "flagged": "所引依据中没有的数字，或发言人的原话",
+    "numbersNotFound": "所引依据中没有的数字：{numbers}",
     "speakerWords": "含有发言人的原话",
     "countsLabel": "各行的依据",
     "restsOn": "这一行的依据",
@@ -779,6 +779,7 @@
     },
     "promises": {
       "title": "约定",
+      "none": "没有待履行的承诺。",
       "mineCounts": "要给的 {give} · 要收的 {receive}",
       "give": "要给的",
       "receive": "要收的",
@@ -804,7 +805,7 @@
     "ask": {
       "title": "要问的",
       "onRisk": "与先要处理的事有关的问题",
-      "all": "共 {total} 个",
+      "all": "记下的问题 {total} 个",
       "seat": "{seat} {count}",
       "mine": "要我回答的",
       "seatLink": "{seat} {count}：准备会面",

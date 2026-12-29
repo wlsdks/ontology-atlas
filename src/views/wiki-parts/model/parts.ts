@@ -66,26 +66,32 @@ export function folderParts(folders: readonly string[], locale: string, words: {
 
 export type ListItem =
   | { kind: 'group'; key: string; name: string; count: number }
-  | { kind: 'part'; key: string; part: WikiPart }
-  | { kind: 'all'; key: string; group: string; count: number };
+  /** `isAfterDays`: the first without a day below those that have one. */
+  | { kind: 'part'; key: string; part: WikiPart; isAfterDays: boolean }
+  /** `next`: the part that the press shows first. */
+  | { kind: 'all'; key: string; group: string; count: number; next: string };
 
-/** Up to this many parts the list names every one. */
-const MOST_WHOLE = 60;
-const FEW = 4;
+/** How many parts of a group stand before its rest is asked for, and up to how many it is always whole. */
+const FEW = 3;
+const MOST_WHOLE = 6;
 
-/** The rows of the list. In a long one a group shows the parts that changed last, until its rest is asked for. */
-export function listItems(parts: readonly WikiPart[], recent: readonly RecentChange[], unfolded: ReadonlySet<string>, opened: string | null): ListItem[] {
-  const groups = groupedBy(parts, ({ group }) => group);
-  const newness = new Map(recent.map(({ part }, at) => [keyOfPlace(part), at]));
-  const at = ({ key }: WikiPart) => newness.get(key) ?? recent.length;
-  return [...groups].flatMap(([group, its]): ListItem[] => {
-    const isWhole = parts.length <= MOST_WHOLE || its.length <= FEW + 1 || unfolded.has(group);
-    const newest = new Set([...its].sort((one, other) => at(one) - at(other)).slice(0, FEW));
-    const shown = isWhole ? its : its.filter((part) => newest.has(part) || part.key === opened);
+/** Where each part stands among those that changed, the newest first. */
+export const newestFirst = (recent: readonly RecentChange[]): ReadonlyMap<string, number> =>
+  new Map(recent.flatMap(({ part, change }, at) => (change.committedAt === null ? [] : [[keyOfPlace(part), at] as const])));
+
+/** The rows of the list: in each group the parts that changed last, then the others by name. A large group shows a few until its rest is asked for. */
+export function listItems(parts: readonly WikiPart[], newness: ReadonlyMap<string, number>, unfolded: ReadonlySet<string>, opened: string | null): ListItem[] {
+  const at = ({ key }: WikiPart) => newness.get(key) ?? Number.MAX_SAFE_INTEGER;
+  return [...groupedBy(parts, ({ group }) => group)].flatMap(([group, its]): ListItem[] => {
+    const ordered = [...its].sort((one, other) => at(one) - at(other));
+    const isWhole = its.length <= MOST_WHOLE || unfolded.has(group);
+    const shown = isWhole ? ordered : ordered.filter(({ key }, place) => place < FEW || key === opened);
+    const undated = isWhole ? ordered.findIndex(({ key }) => !newness.has(key)) : -1;
+    const next = ordered.find((part) => !shown.includes(part));
     return [
       { kind: 'group', key: `group ${group}`, name: its[0]!.groupName, count: its.length },
-      ...shown.map((part): ListItem => ({ kind: 'part', key: part.key, part })),
-      ...(isWhole ? [] : [{ kind: 'all', key: `all ${group}`, group, count: its.length } satisfies ListItem]),
+      ...shown.map((part, place): ListItem => ({ kind: 'part', key: part.key, part, isAfterDays: place > 0 && place === undated })),
+      ...(next ? [{ kind: 'all', key: `all ${group}`, group, count: its.length, next: next.key } satisfies ListItem] : []),
     ];
   });
 }

@@ -21,7 +21,6 @@ export interface WhatCameBlockProps {
   /** An agent runs in the task again. */
   isBack?: boolean;
   /** Whose words they are. */
-  agentName: string;
   nowMs: number;
   /** The files that can be opened from the words. */
   files: Omit<NamedFiles, 'nameOf'>;
@@ -36,7 +35,7 @@ export function WhatCameBlock(props: WhatCameBlockProps) {
   return <OneEnd key={props.end.came.id} {...props} />;
 }
 
-function OneEnd({ end: { came, report: asked }, isBack = false, agentName, nowMs, files, titleOf, onSettle }: WhatCameBlockProps) {
+function OneEnd({ end: { came, report: asked }, isBack = false, nowMs, files, titleOf, onSettle }: WhatCameBlockProps) {
   const t = useTranslations('workStatus.startWork.came');
   const { id, told } = came;
   const [isOpen, setIsOpen] = useState(came.settled !== 'put-away');
@@ -61,7 +60,7 @@ function OneEnd({ end: { came, report: asked }, isBack = false, agentName, nowMs
       <div className="flex h-11 flex-none items-center gap-2 pl-4 pr-2 text-body leading-body">
         <p className="flex min-w-0 flex-1 items-baseline gap-2">
           <span data-testid="work-came-how" className={cn('flex-none text-body-lg leading-body-lg font-[var(--font-weight-emphasis)]', head.is === 'failed' ? 'text-[color:var(--workshop-act-text)]' : 'text-[color:var(--color-text-primary)]')}>{headWords}</span>
-          {told.kind === 'nothing' ? null : <span className="truncate text-[color:var(--color-text-tertiary)]">{t(told.kind === 'report' ? 'report' : 'words', { agent: agentName })}</span>}
+          {told.kind === 'nothing' ? null : <span className="truncate text-[color:var(--color-text-tertiary)]">{t(told.kind === 'report' ? 'report' : 'words')}</span>}
         </p>
         {hasMore ? (
           <IconButton size="sm" hoverInk="strong" hoverSurface="lift" data-testid="work-came-fold" label={t(isOpen ? 'putAway' : 'open')} aria-expanded={isOpen} onClick={press}>

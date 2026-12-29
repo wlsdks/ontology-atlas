@@ -1,10 +1,9 @@
 import { useEffect, useRef } from "react";
 
 export const OPEN_SETTINGS_EVENT = "ontology-atlas:open-settings";
-export const OPEN_SHORTCUTS_EVENT = "ontology-atlas:open-shortcuts";
 export const OPEN_SEARCH_EVENT = "ontology-atlas:open-search";
 
-export type SurfaceRequestEvent = typeof OPEN_SETTINGS_EVENT | typeof OPEN_SHORTCUTS_EVENT | typeof OPEN_SEARCH_EVENT;
+export type SurfaceRequestEvent = typeof OPEN_SETTINGS_EVENT | typeof OPEN_SEARCH_EVENT;
 
 /** What a request may name beyond the surface: the settings sheet takes the setting to land on. */
 export interface SurfaceRequestTarget {
@@ -28,10 +27,6 @@ function request(event: SurfaceRequestEvent, target: SurfaceRequestTarget = {}):
  */
 export function requestSettingsOpen(target: SurfaceRequestTarget = {}): boolean {
   return request(OPEN_SETTINGS_EVENT, target);
-}
-
-export function requestShortcutSheet(): boolean {
-  return request(OPEN_SHORTCUTS_EVENT);
 }
 
 /** Opens the Cmd+K search where the shell carries it; false when no screen answered. */

@@ -510,8 +510,8 @@
       "unknown": "Not known yet",
       "unsupported": "Unsupported"
     },
-    "flagged": "A number not in the folder, or a speaker's words",
-    "numbersNotFound": "Not in the folder: {numbers}",
+    "flagged": "A number not in the cited places, or a speaker's words",
+    "numbersNotFound": "Not in the places its lines cite: {numbers}",
     "speakerWords": "Carries a speaker's words",
     "countsLabel": "What the lines rest on",
     "restsOn": "What this line rests on",
@@ -779,6 +779,7 @@
     },
     "promises": {
       "title": "Promises",
+      "none": "No open promises.",
       "mineCounts": "{give} mine to give · {receive} mine to receive",
       "give": "Mine to give",
       "receive": "Mine to receive",
@@ -804,7 +805,7 @@
     "ask": {
       "title": "To ask",
       "onRisk": "Tied to something to check first",
-      "all": "{total} in all",
+      "all": "{total, plural, one {# question written down} other {# questions written down}}",
       "seat": "{seat} {count}",
       "mine": "Mine to answer",
       "seatLink": "{seat} {count}: prepare the meeting",

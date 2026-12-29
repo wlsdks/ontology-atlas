@@ -24,11 +24,14 @@ A commit takes each file as it was shown or none: a file that changed since then
 - Making a branch and switching to one, with the uncommitted files brought along or put in a stash first, or making one in a new worktree; making, bringing back, deleting and restoring a stash (`src/widgets/git-repository/model/use-branch-acts.ts`).
 - Merging a branch into the checked-out one after a look at what it brings, and taking that merge back while nothing came after it (`src/widgets/git-repository/model/use-merge.ts`).
 - Discarding one file's change, with a way to put it back.
+- What GitHub says of a commit's CI runs and of how far the default branch is deployed, asked on a press over the public API without a sign-in, and drawn on the commits Git already shows (`src-tauri/crates/git-history/src/github_checks.rs`).
+- The name and address a commit here is written with, seen and changed for this repository (`src/features/commit-author/`).
 - Finishing or aborting a merge that stopped on a conflict; it is not finished while a file still holds conflict marks (`src-tauri/crates/stopped-merge/src/merge_stop/finish.rs:L25-L34`).
 
 ## Excludes
 - Reading the changes by concept: `capabilities/vault-git-history`.
 - Commits by an agent, which uses its own Git command.
+- A private repository's runs, starting a run or approving a deployment: Atlas holds no GitHub sign-in.
 - Rebasing, and deleting or renaming branches.
 
 ## Uncertainty

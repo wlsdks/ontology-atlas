@@ -87,6 +87,7 @@ test.afterEach(async ({ page }) => {
 
 test("a branch dragged onto the checked-out one is merged after one question, and taken back by one press", async ({ page }) => {
   const repository = await open(page);
+  await page.locator(`[data-testid="git-tree-row"][data-commit="${hashAt(10)}"] [data-row-index]`).click();
   await dragOver(page);
   await expect(page.getByTestId("git-merge-plate")).toHaveText(`${THEIRS}7 commits`);
   await expect(page.getByTestId("git-merge-says")).toHaveText("Drop here to merge");

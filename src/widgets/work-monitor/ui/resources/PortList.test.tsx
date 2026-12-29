@@ -69,22 +69,24 @@ describe('a row', () => {
       outside([9229]),
     ]));
     expect(words()).toEqual([
-      '5173sample-4Node.jsStop serverrunning 41 min4Sample session 4',
-      '3000storefrontNode.jsrunning 1 h 8 minAgent outside this repository',
-      '3001Node.jsrunning 12 sAn agent',
-      '31103111needs-contextserve-built-folder.mjsrunning 2 hOutside sessions',
-      '9229Node.jsOutside sessions',
-      '50007000AirPlay ReceivermacOSover 2 days',
-      '11434Ollamaover 1 day',
+      'sample-4Node.js5173running 41 minStop',
+      'storefrontNode.js3000running 1 h 8 min',
+      'Node.js3001running 12 s',
+      'needs-contextserve-built-folder.mjs31103111running 2 h',
+      'Node.js9229',
+      'AirPlay ReceivermacOS50007000over 2 days',
+      'Ollama11434over 1 day',
     ]);
+    expect(screen.getAllByRole('list').map(each => each.getAttribute('aria-labelledby')).map(id => document.getElementById(id!)!.textContent)).toEqual(['4Sample session 4', 'Agent outside this repository', 'An agent', 'Outside sessions', 'Apps and macOS']);
     expect(within(screen.getByRole('list', { name: 'Apps and macOS' })).getAllByTestId('monitor-port')).toHaveLength(2);
   });
 
-  it('names two ports and counts the rest, all of them in its tooltip and its spoken name', () => {
+  it('names two ports and counts the rest, all of them once the keyboard is on the count and in its spoken name', async () => {
     render(list([outside(Array.from({ length: 11 }, (_, index) => 4000 + index), { script: 'serve.mjs' })]));
     const more = screen.getByTestId('monitor-more-ports');
-    expect(more.title).toBe('4002 4003 4004 4005 4006 4007 4008 4009 4010');
     expect(more.textContent).toBe('+94002 4003 4004 4005 4006 4007 4008 4009 4010');
+    act(() => more.focus());
+    expect(screen.getAllByText('4000 4001 4002 4003 4004 4005 4006 4007 4008 4009 4010').length).toBeGreaterThan(0);
   });
 });
 
@@ -102,7 +104,7 @@ describe('a server on several ports', () => {
     render(list([vite]));
     press(buttons()[0]!);
     const row = screen.getByTestId('monitor-port');
-    expect(row.textContent).toMatch(/^440024678sample-1Node\.jsStop serverrunning 41 min1Sample session 1/);
+    expect(row.textContent).toMatch(/^sample-1Node\.js440024678running 41 minStop/);
     expect(row.contains(question())).toBe(true);
   });
 });

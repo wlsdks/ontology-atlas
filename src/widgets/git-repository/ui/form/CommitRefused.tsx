@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from "react";
 import { useTranslations } from "use-intl";
 
+import { FormSentence } from "@/features/commit-author";
 import type { GitFinishAnswer } from "@/shared/lib/git/repository/merge";
 import { gitErrorMessage } from "@/shared/lib/git/tauri-git";
 import { useFailureLookup } from "@/shared/lib/failures/use-failure-sentence";
@@ -8,7 +9,6 @@ import { useFailureLookup } from "@/shared/lib/failures/use-failure-sentence";
 import { firstAndMore } from "../../lib/file-names";
 import type { CommitSaid } from "../../model/next-commit";
 import { useFileNames } from "../use-file-names";
-import { FormSentence } from "./FormSentence";
 import { GitsWords } from "./GitsWords";
 
 /** Whether the press made no commit and has something to say here; an empty subject and a missing name say it in their own fields. */

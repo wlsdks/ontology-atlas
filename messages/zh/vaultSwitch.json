@@ -9,6 +9,7 @@
   "pickAnotherFolder": "打开…",
   "openFolder": "打开 {name}",
   "open": "打开",
+  "openGone": "无法打开 {name}，它可能已被移动或删除。当前文件夹仍保持打开。",
   "forget": "移除",
   "forgetFolder": "不再列出 {name}",
   "lastOpenBadge": "上次打开",

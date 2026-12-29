@@ -3,8 +3,8 @@ uid: 43ba88e7-268c-49f8-adef-d713362b45c2
 slug: capabilities/gray-area-discovery
 kind: capability
 title: Gray Area discovery
-display_en: Gray Area discovery
-display_ko: 놓친 부분 살펴보기
+display_en: Finding descriptions the code left behind
+display_ko: 코드와 달라진 설명 찾기
 domain: domains/human-workbench
 elements: []
 path: src/features/gray-area/ui/GrayAreaInspector.tsx

@@ -32,7 +32,9 @@ export function QuestionPane({ queue, board, beside }: { queue: ReviewQueue; boa
   const [after, before] = [queue.beside(1)?.row, queue.beside(-1)?.row];
   useCitedLines(after?.docSlug == null ? null : after);
   useCitedLines(before?.docSlug == null ? null : before);
-  const scroller = useKeptScroll(`${useVaultSessionIdentityScope()}:review-question:${key}${beside.doc ? `:${beside.doc.slug}` : ''}`);
+  const isCode = isAboutCode(row) && !beside.doc;
+  const scrollKey = `${useVaultSessionIdentityScope()}:review-question:${key}${beside.doc ? `:${beside.doc.slug}` : ''}`;
+  const scroller = useKeptScroll(isCode ? null : scrollKey);
   const pane = useRef<HTMLElement>(null);
   const wasInPane = useRef(false);
   const intent = useFocusIntent();
@@ -50,8 +52,8 @@ export function QuestionPane({ queue, board, beside }: { queue: ReviewQueue; boa
     const { ownSlug } = resolveNodeDocument(near?.nodes.find((node) => node.id === id));
     if (ownSlug !== null) beside.open(ownSlug);
   };
-  const map = near !== null && hasRoom ? <NearMap key={key} near={near} asked={row.nodeId!} read={near.nodes.some(({ id }) => id === readNode) ? readNode! : row.nodeId!} onRead={readFromMap} /> : null;
-  const shared = { queue, board, map, onRead: beside.open, ...read };
+  const map = !isCode && near !== null && hasRoom ? <NearMap key={key} near={near} asked={row.nodeId!} read={near.nodes.some(({ id }) => id === readNode) ? readNode! : row.nodeId!} onRead={readFromMap} /> : null;
+  const shared = { queue, board, onRead: beside.open, ...read };
   return <article
     ref={pane}
     data-testid="review-question"
@@ -61,10 +63,10 @@ export function QuestionPane({ queue, board, beside }: { queue: ReviewQueue; boa
     onBlurCapture={({ relatedTarget }) => { if (relatedTarget !== null) wasInPane.current = pane.current?.contains(relatedTarget) ?? false; }}
     className="@container/pane flex h-full min-w-0 flex-col"
   >
-    {beside.doc ? <ReadHead doc={beside.doc} nodeId={readNode} asked={row.name} onBack={beside.leave} /> : <AskedHead via={OPENED_FROM_REVIEW} name={row.name} docSlug={row.docSlug} nodeId={row.nodeId} />}
-    <div ref={scroller} data-testid="review-pane-scroll" data-pane-scroll className="atlas-scroll-quiet min-h-0 flex-1 overflow-y-auto [container-type:size] @max-[44rem]/pane:has-[[data-testid=review-code]]:scroll-pb-26">
-      {isAboutCode(row) && !beside.doc ? <CodeQuestion {...shared} /> : <DocumentQuestion key={key} {...shared} readDoc={beside.doc} />}
-    </div>
+    {beside.doc ? <ReadHead doc={beside.doc} nodeId={readNode} asked={row.name} onBack={beside.leave} /> : <AskedHead via={OPENED_FROM_REVIEW} name={row.name} docSlug={row.docSlug} nodeId={row.nodeId} className={isCode ? 'px-8 @max-[60rem]/pane:px-6' : undefined} />}
+    {isCode ? <CodeQuestion {...shared} scrollKey={scrollKey} /> : <div ref={scroller} data-testid="review-pane-scroll" data-pane-scroll className="atlas-scroll-quiet min-h-0 flex-1 overflow-y-auto [container-type:size]">
+      <DocumentQuestion key={key} {...shared} map={map} readDoc={beside.doc} />
+    </div>}
   </article>;
 }
 

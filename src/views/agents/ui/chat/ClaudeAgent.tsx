@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { AgentAccounts } from '@/features/agent-accounts';
@@ -20,7 +20,6 @@ import { useListCatchesUp } from '../../model/use-list-catches-up';
 import { agentData, LargeAgent, SmallAgent, type AgentView } from './agent-parts';
 import { ClaudeAccounts, shownAccounts } from './ClaudeAccounts';
 import { Asking, InstallGuideLink, OpenChatPress } from './detail-parts';
-import { OneAccount } from './OneAccount';
 import { RowMenu } from './RowMenu';
 import { SignInPrompt } from './SignInPrompt';
 
@@ -43,11 +42,9 @@ export function useClaudeAgent({ id, entry, accounts, addPress, naming, onName, 
 }): AgentView | null {
   const t = useTranslations('agents');
   const tSetup = useTranslations('agentSetup');
-  const { rows, hasFigures } = shownAccounts(accounts);
-  const isRead = accounts?.list.is === 'read';
+  const choiceId = useId();
+  const rows = shownAccounts(accounts);
   const listed = accounts?.list.is === 'read' ? accounts.list.accounts : [];
-  /** The account a terminal has without Atlas setting one. */
-  const terminals = listed.find((account) => account.isComputer) ?? null;
   const chat = entry && chatInTerminalOf(listed.find((account) => account.opensNewTasks) ?? null, entry.lane);
   useListCatchesUp(entry, chat === 'open' ? 'in' : chat === 'signedOut' ? 'out' : null);
 
@@ -71,7 +68,7 @@ export function useClaudeAgent({ id, entry, accounts, addPress, naming, onName, 
     </>
   );
   const answer = isRemoving || error || removed ? (
-    <div className="grid gap-2 text-body leading-body text-[color:var(--color-text-secondary)]">
+    <div className="grid gap-2 pb-4 text-body leading-body text-[color:var(--color-text-secondary)]">
       {isRemoving ? <p role="status">{tSetup('remove.removing')}</p> : null}
       {waitsForKeychain ? <KeychainWaitLine /> : null}
       {error ? <RemoveErrorLine error={error} /> : null}
@@ -88,90 +85,58 @@ export function useClaudeAgent({ id, entry, accounts, addPress, naming, onName, 
 
   // An account added by hand stays to be seen when the program went.
   const hasRows = accounts !== null && (entry.runtime.cliPath !== null || rows.length > 1);
-  if (chat === 'signedOut' && (!hasRows || (isRead && rows.length === 1))) {
-    const items = [
-      ...(terminals ? [{ label: t('accounts.checkSignIn'), testId: 'agents-account-check', onChoose: () => accounts?.askAgain(terminals.id) }] : []),
-      ...removals.map((removal, index) => ({ ...removal, apart: terminals !== null && index === 0 })),
-    ];
+  if (hasRows) {
+    const line = {
+      open: null,
+      asking: null,
+      // The row of the account says how to sign in again.
+      signedOut: null,
+      unconfirmed: <>{t('chat.unconfirmed')} {t('chat.next.loginUnconfirmed.body')}</>,
+      toInstall: t('chat.next.installGuide.body'),
+    }[chat];
+    const isMany = rows.length > 1;
     return {
       id: entry.id,
       isLarge: true,
       questions,
       view: (
-        <SignInPrompt
+        <LargeAgent
           key={entry.id}
           {...data}
           hidden={hidden}
           entry={entry}
-          state={t(terminals && accounts?.checking.has(terminals.id) ? 'accounts.checking' : 'accounts.signedOut')}
-          command="claude"
-          // Only where Atlas knows the terminal's account does it look again by itself.
-          says={accounts === null ? t('chat.guideFirst', { agent: entry.label }) : t('chat.signInThenBack')}
-          press={addPress}
-          menu={items.length > 0 ? <RowMenu label={t('accounts.menu', { name: terminals?.name ?? t('accounts.computer') })} testId="agents-account-menu" items={items} disabled={isRemoving} /> : null}
-          answer={answer}
-        />
+          unlit={chat === 'signedOut'}
+          beside={
+            <>
+              {isMany ? <span id={choiceId} className={line === null ? undefined : 'sr-only'}>{t('accounts.chosenStarts')}</span> : null}
+              {line === null ? null : <span data-testid="agents-chat-state">{line}</span>}
+            </>
+          }
+          presses={<>{addPress}{press}{rows.length === 1 || accounts.list.is === 'reading' ? null : menu}</>}
+        >
+          {answer}
+          <ClaudeAccounts accounts={accounts} naming={naming} onName={onName} choiceId={choiceId} removals={removals} isRemoving={isRemoving} />
+        </LargeAgent>
       ),
     };
   }
-  if (hasRows) {
-    const line = {
-      open: null,
-      asking: checking,
-      // With several accounts the row of the account says how to sign in again.
-      signedOut: rows.length > 1 ? null : t('chat.guideFirst', { agent: entry.label }),
-      unconfirmed: <>{t('chat.unconfirmed')} {t('chat.next.loginUnconfirmed.body')}</>,
-      toInstall: t('chat.next.installGuide.body'),
-    }[chat];
-    // One account without figures has no table; while the list is read, it most likely ends as that.
-    if (accounts.list.is === 'reading' || (isRead && rows.length === 1 && !hasFigures)) {
-      return {
-        id: entry.id,
-        isLarge: true,
-        questions,
-        view: (
-          <OneAccount
-            key={entry.id}
-            {...data}
-            hidden={hidden}
-            entry={entry}
-            accounts={accounts}
-            account={rows[0] ?? null}
-            // What the account itself says of its check stands under the name.
-            line={chat === 'asking' ? null : line}
-            press={<>{addPress}{press}</>}
-            removals={removals}
-            isRemoving={isRemoving}
-            naming={naming}
-            onName={onName}
-            answer={answer}
-          />
-        ),
-      };
-    }
+  if (chat === 'signedOut') {
     return {
       id: entry.id,
       isLarge: true,
       questions,
-      view: (
-        <LargeAgent key={entry.id} {...data} hidden={hidden} entry={entry} line={line && <span data-testid="agents-chat-state">{line}</span>} presses={<>{addPress}{press}{menu}</>}>
-          {answer}
-          <ClaudeAccounts accounts={accounts} naming={naming} onName={onName} />
-        </LargeAgent>
-      ),
+      view: <SignInPrompt key={entry.id} {...data} hidden={hidden} entry={entry} state={t('accounts.signedOut')} command="claude" says={t('chat.guideFirst', { agent: entry.label })} press={addPress} menu={menu} answer={answer} />,
     };
   }
   const state = {
     asking: checking,
     open: t('chat.here'),
-    signedOut: t('accounts.signedOut'),
     unconfirmed: t('chat.unconfirmed'),
     toInstall: t('board.chat.install'),
   }[chat];
   const fact = {
     asking: null,
     open: t('accounts.chatSentence.plain', { agent: entry.label }),
-    signedOut: null,
     unconfirmed: t('chat.next.loginUnconfirmed.body'),
     toInstall: t('chat.next.installGuide.body'),
   }[chat];

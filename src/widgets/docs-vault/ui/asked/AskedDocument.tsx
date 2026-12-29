@@ -30,7 +30,7 @@ export function AskedDocument({ doc, via, onBodyPainted, onRead = null, classNam
   /** Reads a related document in place; without it the relations are not listed. */
   onRead?: ((slug: string) => void) | null;
   className?: string;
-} & Pick<ComponentProps<typeof DocsVaultViewer>, 'inset' | 'onBodyPainted' | 'answers'>) {
+} & Pick<ComponentProps<typeof DocsVaultViewer>, 'inset' | 'onBodyPainted' | 'answers' | 'titleDrawnAbove'>) {
   const navigate = useNavigate();
   const { manifest } = useLocalVaultState('manifest');
   const { getDocContent, resolveImage } = useNoteReading();

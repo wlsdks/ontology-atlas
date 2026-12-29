@@ -6,6 +6,8 @@
 )]
 #![expect(clippy::panic, reason = "a test fails by panicking")]
 
+#[path = "tasks/at_place.rs"]
+mod at_place;
 #[path = "tasks/changes.rs"]
 mod changes;
 #[path = "tasks/cost.rs"]

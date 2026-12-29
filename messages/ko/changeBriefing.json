@@ -92,7 +92,7 @@
     "allSettled": "모두 확인했어요. 인용한 코드보다 오래된 문서가 없어요.",
     "seeMerged": "머지된 변경 보기",
     "documentSays": "문서가 말하는 것",
-    "holdBranch": "작업 브랜치에서만 저장할 수 있어요. 지금은 {branch} 브랜치예요.",
+    "holdBranch": "‘지금도 맞아요’는 {branch}에서 저장할 수 없어요.",
     "holdBranchAsk": "에이전트에게 브랜치 부탁하기",
     "holdBranchPrompt": "이 폴더가 있는 저장소가 지금 기본 브랜치인 {branch}에 있어. 여기서 새 작업 브랜치를 만들고 그 브랜치로 바꿔 줘. 커밋하지 않은 변경은 그대로 두고, 파일 수정이나 커밋, Push는 하지 마. 끝나면 새 브랜치 이름을 알려 줘.",
     "holdGit": "지금은 저장할 수 없어요. {reason}",
@@ -152,6 +152,9 @@
     "codeGone": "지금은 파일이 없어요",
     "codeLeft": "지금 이 파일에는 이 코드가 없어요",
     "placeSame": "이 줄들은 그대로예요.",
+    "placeKept": "근거 {count, number}줄, 그대로",
+    "commitsSince": "그 뒤 코드를 바꾼 커밋 {count, number}개",
+    "wholeText": "설명 전체 보기",
     "unfold": "같은 줄 {count, number}개 펼치기",
     "evidence": {
       "gone": "문서가 가리키는 파일이 지워졌어요",
@@ -172,6 +175,8 @@
       "other": "근거 줄 안 적힘"
     },
     "notSure": "모르겠어요, 다음 질문",
+    "notSureShort": "모르겠어요",
+    "exampleReadOnly": "예시는 읽기 전용이라 답을 저장할 수 없어요.",
     "list": {
       "edited": "확인한 뒤에 바뀌었어요",
       "unread": "파일을 읽지 못했어요",

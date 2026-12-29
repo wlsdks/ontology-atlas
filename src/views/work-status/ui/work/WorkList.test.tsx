@@ -34,17 +34,22 @@ function drawList(rows: WorkRow[], continuesThere: string | null = null, changes
     <IntlProvider locale="en" messages={en}>
       <WorkList
         ref={createRef()}
-        monitor={{ ...monitorOf(), sessionsReadAtMs: open?.readAtMs ?? 0 }}
+        monitor={{ ...monitorOf(), root: startedTask.repository, sessionsReadAtMs: open?.readAtMs ?? 0 }}
         list={{ rows: shown, elsewhere }}
         chosen={open?.chosen ?? null}
         standsOf={() => open?.stands ?? null}
         cameOf={() => came}
         isNewShown={false}
-        project={null}
+        projects={[{ path: startedTask.repository, name: 'shop' }]}
+        openFolder={null}
+        branchOf={() => null}
+        onOpenFolder={vi.fn()}
+        onChooseFolder={vi.fn()}
+        projectNameOf={(path) => path.split('/').at(-1)!}
+        agentNameOf={() => 'Claude Code'}
         continuesThere={continuesThere}
         state={{ endedAtMs: {}, refusal: null, stopping: new Set(), takenOffAtMs: {} }}
         spellOf={() => ({ doing: 'rests', isReopened: false, ...spell })}
-        repositoryOf={() => null}
         changesOf={() => changes}
         nameOf={(row) => row.key}
         notice={null}
@@ -127,18 +132,18 @@ it('lists agents of other terminals under their own heading by number, and one o
   expect(screen.getByRole('region', { name: en.workStatus.startWork.elsewhere })).toBeInTheDocument();
 });
 
-it('says since when an agent elsewhere runs one step or began none, from a minute on', () => {
+it('says since when an agent elsewhere runs one step or began none, from five minutes on', () => {
   const step = (startedAgoMs: number, endedAgoMs: number | null) => ({ tool: 'Bash', line: { words: ['ls'], full: 'ls', description: null, scriptLines: null, kind: null }, startedAtMs: FIXTURE_NOW_MS - startedAgoMs, endedAtMs: endedAgoMs === null ? null : FIXTURE_NOW_MS - endedAgoMs, failed: false });
   const at = (...ago: [number, number | null]) => ({ ...sessionOf(1, { recent: [step(...ago)] as unknown as RunningAgent['recent'] }), group: 'working' }) as ListRow;
   const { show } = drawList([]);
   const said = () => rows()[0]!.textContent;
-  show([], [at(59_000, null)]);
+  show([], [at(299_000, null)]);
   expect(said()).not.toContain('min');
-  show([], [at(240_000, null)]);
-  expect(said()).toContain('4 min');
+  show([], [at(3_000_000, null)]);
+  expect(said()).toContain('50 min');
   expect(said()).not.toContain('ago');
-  show([], [at(300_000, 240_000)]);
-  expect(said()).toContain('4 min ago');
+  show([], [at(600_000, 540_000)]);
+  expect(said()).toContain('9 min ago');
 });
 
 it('writes the name of what ended unseen as strongly as a chosen one, unlike a resting one', () => {
@@ -221,7 +226,8 @@ describe('the row of the open task', () => {
     [{ is: 'done', atMs: nowMs - 120_000 }, 'done', /^finished 2 min ago$/],
     [{ is: 'failed', atMs: nowMs - 120_000 }, 'stopped', /^failed · 2 min ago$/],
     [{ is: 'failed', atMs: null }, 'stopped', /failed|error/i],
-    [{ is: 'stopped' }, 'stopped', /^Stopped/],
+    [{ is: 'stopped', atMs: nowMs - 32 * 60_000 }, 'stopped', /^Stopped 32 min ago/],
+    [{ is: 'stopped', atMs: null }, 'stopped', /^Stopped$/],
     [{ is: 'works' }, 'works', /./],
   ])('says what its conversation says, whatever Monitor read: %o', (stands, glyph, words) => {
     drawList([taskRow(atWork())], null, null, {}, { chosen: startedTask.id, stands });
@@ -280,4 +286,27 @@ describe('what came of a task, in its row', () => {
     expect(document.querySelector('[data-glyph]')).toHaveAttribute('data-quiet');
     expect(screen.getByTestId('work-lines')).toBeInTheDocument();
   });
+});
+
+it('folds a project under its name with the number that waits, and hides resting tasks where they are not wanted', () => {
+  const { show } = drawList([taskRow(waiting(1, outside))]);
+  const name = screen.getByTestId('work-project-name');
+  expect(screen.queryByTestId('work-project-waits')).toBeNull();
+  fireEvent.click(name);
+  expect(name).toHaveAttribute('aria-expanded', 'false');
+  expect(screen.queryByTestId('work-row')).toBeNull();
+  expect(screen.getByTestId('work-project-waits')).toHaveTextContent('1');
+  fireEvent.click(name);
+  show([taskRow(null)]);
+  expect(rows()).toHaveLength(1);
+  expect(screen.getByTestId('work-row-agent')).toHaveTextContent('Claude Code');
+  fireEvent.click(screen.getByTestId('work-list-options'));
+  fireEvent.click(screen.getByRole('menuitemcheckbox', { name: en.workStatus.startWork.list.resting }));
+  expect(screen.queryByTestId('work-row')).toBeNull();
+  show([taskRow(waiting(1, outside))]);
+  expect(rows(), 'who waits is never hidden').toHaveLength(1);
+  fireEvent.click(screen.getByRole('menuitemcheckbox', { name: en.workStatus.startWork.list.resting }));
+  fireEvent.click(screen.getByRole('menuitemradio', { name: en.workStatus.startWork.list.byState }));
+  expect(screen.getByRole('region', { name: en.workStatus.startWork.list.waits })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('menuitemradio', { name: en.workStatus.startWork.list.byProject }));
 });

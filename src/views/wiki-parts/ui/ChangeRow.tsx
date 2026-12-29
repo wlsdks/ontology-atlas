@@ -10,20 +10,26 @@ import { Link } from '@/shared/ui/routing/link';
 import { CONNECT_STAGE_LINK_CLASS } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { besideRow } from './CodeBesideWords';
 import { Words } from './Words';
 import { shortPath, wrapOf, type WikiWords } from './use-wiki-words';
 
 const MOST_LETTERS = 20;
 const NAME_END = 9;
 
-/** One change of a part: what it is called, why it was made, and, open, all it said and where its lines stand. */
-export function ChangeRow({ change, total, isOpen, isPointed, onTurn, words, ref }: {
+/** The columns of the page: how much of the code, why, when, and the mark of an opened row. */
+export const PART_COLUMNS = 'grid grid-cols-[132px_minmax(0,1fr)_auto_14px] gap-x-7 @max-[900px]/wiki:grid-cols-[120px_minmax(0,1fr)_auto_14px] @max-[900px]/wiki:gap-x-5';
+/** A row that is pressed whole: its wash and its ring stand out past the words on both sides. */
+export const PART_ROW_PRESS = '-mx-3 w-[calc(100%+1.5rem)] rounded-chip px-3 text-left outline-none transition-colors duration-[var(--motion-fast)] hover:bg-[color:var(--color-overlay-1)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
+export const PART_LINES = 'whitespace-nowrap text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] tabular-nums text-[color:var(--color-text-primary)]';
+const LEAST_BAR = 3;
+const QUIET = 'text-[color:var(--color-text-tertiary)]';
+
+/** One change of a part: how many of its lines stand, what it is called, why it was made, and, open, all it said. */
+export function ChangeRow({ change, most, isOpen, onTurn, words, ref }: {
   change: WikiChange;
-  /** The lines of the whole part. */
-  total: number;
+  /** The lines of the largest change on the page. */
+  most: number;
   isOpen: boolean;
-  isPointed: boolean;
   onTurn: () => void;
   words: WikiWords;
   ref?: Ref<HTMLButtonElement>;
@@ -31,7 +37,6 @@ export function ChangeRow({ change, total, isOpen, isPointed, onTurn, words, ref
   const t = useTranslations('wikiParts.part');
   const id = useId();
   const file = words.mostIn(change.files);
-  const quiet = cn('transition-colors duration-[var(--motion-fast)]', isPointed ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]');
   const close = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || !isOpen) return;
     event.preventDefault();
@@ -40,34 +45,23 @@ export function ChangeRow({ change, total, isOpen, isPointed, onTurn, words, ref
     (event.currentTarget.querySelector('button') as HTMLElement | null)?.focus();
   };
   return (
-    <div
-      {...besideRow(change.commit, isOpen)}
-      data-testid="wiki-change"
-      data-commit={change.commit}
-      onKeyDown={close}
-      className={cn('rounded-r-card transition-colors duration-[var(--motion-fast)]', isPointed ? 'bg-[color:var(--color-overlay-3)]' : 'bg-[color:var(--color-overlay-2)]')}
-    >
-      <button
-        ref={ref}
-        type="button"
-        aria-expanded={isOpen}
-        aria-controls={id}
-        onClick={onTurn}
-        className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_auto] items-start rounded-r-card pb-3.25 pl-5 pr-3.5 pt-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] @max-[900px]/wiki:pl-4"
-      >
-        <span className={cn('min-w-0 text-pretty text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]', wrapOf(change.title))}><Words text={change.title} /></span>
-        <span className={cn('row-span-2 ml-8 mr-3 flex flex-col items-end pt-px text-body leading-body @max-[900px]/wiki:row-span-1 @max-[900px]/wiki:ml-4.5', quiet)}>
+    <div data-testid="wiki-change" data-commit={change.commit} onKeyDown={close} className="border-t border-[color:var(--color-divider)]">
+      <button ref={ref} type="button" aria-expanded={isOpen} aria-controls={id} onClick={onTurn} className={cn(PART_COLUMNS, PART_ROW_PRESS, 'items-start pt-3.5', isOpen ? 'pb-1.5' : 'pb-4')}>
+        <span data-testid="wiki-change-lines" className="min-w-0">
+          <span className={cn('block', PART_LINES)}>{t('lines', { count: change.lines })}</span>
+          <span aria-hidden className="mt-[7px] block h-1 rounded-micro bg-[color:var(--color-text-quaternary)] opacity-(--opacity-stepped-back)" style={{ width: `${Math.max(LEAST_BAR, (change.lines / most) * 100)}%` }} />
+        </span>
+        <span className="min-w-0 max-w-160 text-pretty text-body-lg leading-body-lg">
+          <span className={cn('block font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]', wrapOf(change.title))}><Words text={change.title} /></span>
+          {change.lead !== '' && !isOpen ? <span className={cn('mt-0.5 line-clamp-3 text-[color:var(--color-text-secondary)]', wrapOf(change.lead))}><Words text={change.lead} /></span> : null}
+        </span>
+        <span className={cn('flex flex-col items-end text-body leading-body', QUIET)}>
           <span className="whitespace-nowrap tabular-nums">{words.day(change.committedAt)}</span>
           {file && !isOpen ? <MiddleCutName path={file} keepEnd={NAME_END} wholeUpTo={MOST_LETTERS} isSaidAround testId="wiki-change-file" className="mt-0.5 max-w-44 font-mono text-code leading-code @max-[900px]/wiki:hidden" /> : null}
         </span>
-        <ChevronDown aria-hidden size={ICON_SIZE.md} className={cn('mt-1', quiet, isOpen && 'rotate-180')} />
-        {change.lead !== '' && !isOpen ? (
-          // Narrow, only the title shares its line with the day, and the words have the whole row.
-          <span className={cn('col-start-1 row-start-2 mt-0.5 line-clamp-3 max-w-160 text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] @max-[900px]/wiki:col-span-3 @max-[900px]/wiki:line-clamp-4', wrapOf(change.lead))}><Words text={change.lead} /></span>
-        ) : null}
-        <span className="sr-only">{t('linesOf', { count: change.lines, total })}</span>
+        <ChevronDown aria-hidden size={ICON_SIZE.md} className={cn('mt-1', QUIET, isOpen && 'rotate-180')} />
       </button>
-      <RowDisclosure open={isOpen} id={id} className="pb-4 pl-5 pr-3.5 @max-[900px]/wiki:pl-4">
+      <RowDisclosure open={isOpen} id={id} className="ml-40 pb-4 @max-[900px]/wiki:ml-35">
         <Said paragraphs={change.paragraphs} />
         <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-0.5 text-body leading-body text-[color:var(--color-text-tertiary)]">
           {change.files.map(({ path, lines }) => (

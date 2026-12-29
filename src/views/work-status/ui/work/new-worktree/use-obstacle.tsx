@@ -12,9 +12,9 @@ import { useKeptAtFault } from '../use-kept-at-fault';
 import { useRefusalWords } from '../use-refusal-words';
 import type { WorktreeForm } from './use-worktree-form';
 
-const WHY_NOT_MADE = { failed: 'fail.folder', timedOut: 'fail.timedOut', stopped: 'fail.stopped', busy: 'fail.repositoryBusy' } as const;
+const WHY_NOT_MADE = { failed: 'fail.folder', timedOut: 'fail.timedOut', busy: 'fail.repositoryBusy' } as const;
 
-/** What stands in the way of a start, or is worth knowing before it, in a sentence of its own under the tiles. */
+/** What stands in the way of a start, or is worth knowing before it, in a sentence of its own under the box. */
 export interface Obstacle {
   says: string;
   /** What Git said, and what a failed start left behind. */
@@ -24,24 +24,43 @@ export interface Obstacle {
   isFault: boolean;
 }
 
+/** The nearest name that no branch has yet: said whole, or as what it adds to the one that was typed. */
+function FreeName({ typed, free, onTake }: { typed: string; free: string; onTake: () => void }) {
+  const t = useTranslations('workStatus.startWork.name');
+  const added = free.startsWith(typed) ? free.slice(typed.length) : null;
+  return <Button size="xs" variant="outline" data-testid="new-worktree-free-name" title={free} className="flex-none" onClick={onTake}>{added === null || !/^-\d+$/.test(added) ? t('useFree') : t('append', { suffix: added })}</Button>;
+}
+
 export function useObstacle(form: WorktreeForm, { task, onChooseFolder }: { task?: StartedTask; onChooseFolder?: () => void }): Obstacle | null {
   const t = useTranslations('workStatus.startWork');
   const ofFolder = useTranslations('codeFolder');
   const wordsOf = useRefusalWords();
   const keptAtFault = useKeptAtFault();
-  const { unusable, refusal, isNameAtFault, hasNoCommit, would, goesOn } = form;
+  const { unusable, refusal, isNameAtFault, newName, hasNoCommit, would, goesOn, edit } = form;
   const picksFolder = onChooseFolder && <Button size="xs" variant="outline" data-testid="new-worktree-pick-folder" className="flex-none" onClick={onChooseFolder}>{ofFolder('chooseOther')}</Button>;
   if (unusable !== undefined) return { says: unusable, door: picksFolder, isFault: true };
-  // The name says it itself, and that there is no commit stands beside the button.
-  if (refusal !== null && !isNameAtFault && !hasNoCommit) {
+  if (isNameAtFault) {
+    const free = refusal?.is === 'nameTaken' ? refusal.free : null;
+    return { says: t(free === null ? 'name.invalid' : 'name.taken'), detail: <span className="font-mono">{newName}</span>, door: free === null ? undefined : <FreeName typed={newName} free={free} onTake={() => edit({ branch: free })} />, isFault: true };
+  }
+  if (form.didNotStart && refusal !== null && !hasNoCommit) {
+    const cause = wordsOf(refusal);
+    const isKnown = cause !== t('fail.other');
+    return { says: t(isKnown ? 'fail.start' : 'fail.startAgain'), detail: isKnown ? cause : undefined, door: refusal.is === 'account' ? <AgentsLink door={doorOf(refusal.why)} /> : refusal.is === 'notGranted' ? picksFolder : undefined, isFault: true };
+  }
+  // That there is no commit stands under the box.
+  if (refusal !== null && !hasNoCommit) {
     return { says: wordsOf(refusal), door: refusal.is === 'account' ? <AgentsLink door={doorOf(refusal.why)} /> : refusal.is === 'notGranted' ? picksFolder : undefined, isFault: true };
   }
   if (task?.phase.is === 'failed') {
     const left = namesOf([task.phase.left, ...task.leftBefore]);
+    const { ended } = task.phase;
+    const cause = left.length > 0 ? 'fail.leftover' : ended === 'stopped' ? null : WHY_NOT_MADE[ended];
     return {
-      says: t(left.length > 0 ? 'fail.leftover' : WHY_NOT_MADE[task.phase.ended]),
-      detail: (
+      says: t(ended === 'stopped' ? 'fail.stopped' : 'fail.startAgain'),
+      detail: cause === null && task.phase.said.length === 0 ? undefined : (
         <>
+          {cause && <p>{t(cause)}</p>}
           {left.map((part) => <span key={part} className="block"><WholePath path={part} /></span>)}
           {task.phase.said.length > 0 ? <pre data-testid="work-failed-said" className="max-h-16 overflow-y-auto whitespace-pre-wrap break-words font-mono text-label leading-label">{task.phase.said.join('\n')}</pre> : null}
         </>

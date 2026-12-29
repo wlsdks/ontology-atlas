@@ -30,6 +30,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { withRouteFocus, rememberRouteFocusIntent } from '@/shared/ui/routing/route-focus-manager';
 import { DETAIL_TOGGLE_CHIP, SETTINGS_SECTION_LABEL, SettingsDoorRow, SettingsGroup, SettingsRow } from '../settings-primitives';
 import { ArmedChip } from '@/shared/ui/controls/armed-chip';
+import { CommitAuthorSettings } from '../pane-settings/CommitAuthorSettings';
 import { MeaningSearchSettings } from '../pane-settings/MeaningSearchSettings';
 import { OntologyResetSettings } from '../pane-settings/OntologyResetSettings';
 import { VaultShapeSettings } from '../pane-settings/VaultShapeSettings';
@@ -226,7 +227,7 @@ export function WorkspacePane({
       : t('kept.projectSourcesCount', { count: kept.projectSources });
 
   return (
-    <div className="grid min-w-0 gap-4" data-testid="app-settings-workspace-pane">
+    <div className="grid min-w-0 gap-6" data-testid="app-settings-workspace-pane">
       <SettingsGroup>
         <SettingsRow
           testId="app-settings-workspace-folder"
@@ -456,6 +457,7 @@ export function WorkspacePane({
             address={DESTINATION_ADDRESS.git}
             onLeave={onClose}
           />
+          {vaultRootPath ? <CommitAuthorSettings key={vaultRootPath} vaultPath={vaultRootPath} /> : null}
           <SettingsDoorRow
             settingId="folder-project-sources"
             testId="app-settings-folder-door-projects"

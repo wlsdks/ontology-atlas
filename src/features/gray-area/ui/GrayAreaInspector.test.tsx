@@ -602,6 +602,12 @@ it('says how many concepts had no date, and nothing of dates or limits when all 
   expect(screen.queryByTestId('gray-area-dates')).toBeNull();
   expect(answer).not.toHaveTextContent(en.limited);
 });
+it('speaks only for the changed code in its title when the import scan did not run', async () => {
+  native({ gray_area_evidence: () => answeredEvidence({ ...snapshot, drift: [], coverage: { ...snapshot.coverage, importsAvailable: false } }) });
+  await checked();
+  expect(await screen.findByTestId('gray-area-nothing-found')).toHaveTextContent(en.scanUnavailable);
+  expect(screen.getByRole('heading', { name: 'No changed code to look at again in Coupon' })).toBeVisible();
+});
 it('says beside its findings that the dates were not compared', async () => {
   native({ gray_area_evidence: () => answeredEvidence({ ...snapshot, drift: [], coverage: { ...snapshot.coverage, dates: 'unread' },
     recordedReads: [{ slug: 'elements/a', kind: 'uncertainty', statement: 'Cuts the spaces.', paths: [], ranges: [] }] }) });

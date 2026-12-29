@@ -8,6 +8,10 @@
     "sessions": "始めた会話{count}件",
     "nothing": "記録なし"
   },
+  "agents": {
+    "days": "{shown}日",
+    "only": "{agent}と過ごした日だけ表示"
+  },
   "abilities": {
     "heading": "自分の力",
     "times": "最初の{ratio}倍",

@@ -133,6 +133,7 @@ export function OrganizationChartView({
   const roving = useChartRovingFocus(floorRef);
   const columnCount = useFloorColumns(floorRef);
   const columns = useMemo(() => balancedColumns(floor.rooms, columnCount), [floor.rooms, columnCount]);
+  const isOneRow = columns.every((column) => column.length === 1);
   const pressFloor = (event: MouseEvent<HTMLDivElement>) => {
     if (event.target instanceof Element && event.target.closest('button, a')) return;
     if (hasState) rest();
@@ -201,7 +202,7 @@ export function OrganizationChartView({
               aria-label={t('view.chart')}
               data-chart-region="floor"
               data-testid="organization-chart-columns"
-              className={cn('grid min-w-0 items-start gap-4', COLUMN_GRID[columns.length] ?? COLUMN_GRID[1])}
+              className={cn('grid min-w-0 gap-4', isOneRow ? '[&>*>*]:grow' : 'items-start', COLUMN_GRID[columns.length] ?? COLUMN_GRID[1])}
             >
               {/* Each column in document order top to bottom, so the arrow keys follow what is seen. */}
               {columns.map((column, index) => (
@@ -212,7 +213,7 @@ export function OrganizationChartView({
             </div>
             {hasNotPlaced || chart.heldByNoOne.length > 0 ? (
               // Below the rooms, out of view until reached: skipped, a press does not restyle or lay it out.
-              <div className="grid min-w-0 items-start gap-4 border-t border-[color:var(--color-divider)] pt-4 [content-visibility:auto] [contain-intrinsic-size:auto_40rem] @[46rem]/floor:grid-cols-2">
+              <div className="grid min-w-0 gap-4 border-t border-[color:var(--color-divider)] pt-4 [content-visibility:auto] [contain-intrinsic-size:auto_40rem] @[46rem]/floor:grid-cols-2">
                 {hasNotPlaced ? (
                   <div
                     role="group"
@@ -230,7 +231,7 @@ export function OrganizationChartView({
                     </div>
                   </div>
                 ) : <span aria-hidden />}
-                <div className="flex min-w-0 flex-col gap-4">
+                <div className="flex min-w-0 flex-col gap-4 [&>*:last-child]:grow">
                   <HeldByNoOneTray title={t('chart.heldByNoOne')} holdings={chart.heldByNoOne.filter((holding) => !holderUnread.has(holding.slug))} />
                   <HeldByNoOneTray title={t('chart.holderUnread')} holdings={chart.heldByNoOne.filter((holding) => holderUnread.has(holding.slug))} />
                 </div>

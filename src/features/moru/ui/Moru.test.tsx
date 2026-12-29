@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../../messages/en.json';
 import { MORU_PLACE_KEY, writeKeptPlace } from '../model/moru-preferences';
 import type { MoruRequest, MoruStop, MoruTalk } from '../model/moru-talk';
+import { pagePlace } from '../model/page-place';
 import { Moru } from './Moru';
 import { NO_PRESS_YET_MS } from './MoruRequestCard';
 
@@ -39,6 +40,31 @@ beforeEach(() => {
   Element.prototype.setPointerCapture ??= () => {};
 });
 afterEach(() => vi.useRealTimers());
+
+describe('on a page that draws him', () => {
+  it('is one button, over the drawing, that a press that began on him opens once and a slipped hand does not', () => {
+    const door = document.body.appendChild(document.createElement('span')).appendChild(document.createElement('span')).appendChild(document.createElement('span'));
+    const leave = pagePlace.take(door);
+    const { onOpenTalk, him } = stand(asks('whole'));
+    expect(door.contains(him)).toBe(true);
+    expect(screen.queryByTestId('moru-figure')).toBeNull();
+    expect(screen.getByText(words.allowOnce)).toBeTruthy();
+    fireEvent.pointerDown(him, { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(him, { pointerId: 1, clientX: 14, clientY: 10 });
+    fireEvent.click(him);
+    expect(onOpenTalk).toHaveBeenCalledOnce();
+    fireEvent.pointerDown(him, { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(him, { pointerId: 1, clientX: 90, clientY: 10 });
+    fireEvent.click(him);
+    expect(onOpenTalk).toHaveBeenCalledOnce();
+    him.focus();
+    fireEvent.click(him);
+    expect(onOpenTalk).toHaveBeenCalledTimes(2);
+    act(leave);
+    expect(screen.getByTestId('moru-figure')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByTestId('moru'));
+  });
+});
 
 describe('his waiting card', () => {
   it('takes no press in its first half second, then the first answer', () => {

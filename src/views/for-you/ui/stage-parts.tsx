@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode, type Ref } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -6,7 +6,6 @@ import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { scrollEdgeMask, useScrollEdges } from '@/shared/lib/overlays/use-scroll-edges';
 import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
 import { controlClass } from '@/shared/ui/control-class';
-import { AgeFigure } from '@/shared/ui/measure';
 
 import { waitAge, type ForYouRow } from '../model/for-you-row';
 import { RowGlyph } from './row-glyph';
@@ -15,6 +14,9 @@ export const TERTIARY = 'text-[color:var(--color-text-tertiary)]';
 export const SECONDARY = 'text-[color:var(--color-text-secondary)]';
 export const PRIMARY = 'text-[color:var(--color-text-primary)]';
 export const MONO = 'font-mono text-label leading-label';
+
+/** A button with its key beside its words. */
+export const KEYED = 'flex-none gap-2.5';
 
 /** Stands in for the age while a sentence is split around it, so the age alone can wear its ink. */
 export const AGE_SLOT = '\u0000';
@@ -50,39 +52,35 @@ export function PaneScroll({ focusable = false, scrollKey = null, className, chi
   );
 }
 
-/** The line between what is asked and what stands behind it. */
-export const STAGE_RULE = 'mt-6 border-t border-[color:var(--color-divider)] @min-[1101px]/for-you:mt-8';
-
-/** The one inset of every item: its headline stands in one place whichever row is open. */
-const STAGE_SIDES = 'px-[var(--for-you-pad)]';
-const STAGE_BEHIND = 'pt-6 pb-10 @min-[1101px]/for-you:pt-7';
+/** The one column of every item, in the middle of the sheet. */
+const COLUMN = 'mx-auto w-full max-w-[47.5rem]';
+const SIDES = 'px-[var(--for-you-pad)]';
 
 /**
  * One open item: who or what asks, the ask and its answer stay in view, and `behind` scrolls under
- * the rule. In a window too short for both the whole item scrolls, so nothing is ever cut off.
+ * the line. In a window too short for both the whole item scrolls, so nothing is ever cut off.
  */
-export function StageItem({ ref, testId, narrow = false, ruled = true, behind, children }: {
-  ref?: Ref<HTMLDivElement>;
+export function StageItem({ testId, isDocument = false, scrollKey, behind, children }: {
   testId: string;
-  /** A short item keeps a line length a reader can follow. */
-  narrow?: boolean;
-  /** `false` where what stands behind begins with more of the answer. */
-  ruled?: boolean;
+  /** Its document fills the sheet to the foot, so the ask starts at the sheet's top; a short item stands lower. */
+  isDocument?: boolean;
+  scrollKey?: string | null;
   behind: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
-  const width = narrow ? 'max-w-[47.5rem]' : undefined;
   return (
-    <div ref={ref} data-testid={testId} className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col overflow-y-auto">
-      <div className={cn('flex-none pt-[var(--for-you-top)]', STAGE_SIDES)}>
-        <div className={width}>
-          {children}
-          {behind && ruled ? <div className={STAGE_RULE} /> : null}
+    <div data-testid={testId} className="atlas-scroll-quiet flex min-h-0 flex-1 flex-col overflow-y-auto">
+      {children ? (
+        <div className={cn('flex-none', isDocument ? 'pt-7' : 'pt-[var(--for-you-top)]', SIDES)}>
+          <div className={COLUMN}>
+            {children}
+            {behind ? <div className="mt-6 border-t border-[color:var(--color-divider)]" /> : null}
+          </div>
         </div>
-      </div>
+      ) : null}
       {behind ? (
-        <PaneScroll focusable className={cn('min-h-32 flex-1', STAGE_BEHIND, STAGE_SIDES)}>
-          <div className={width}>{behind}</div>
+        <PaneScroll focusable scrollKey={scrollKey} className={cn('min-h-32 flex-1 pb-10', children ? 'pt-5' : 'pt-7', SIDES)}>
+          <div className={COLUMN}>{behind}</div>
         </PaneScroll>
       ) : null}
     </div>
@@ -92,48 +90,41 @@ export function StageItem({ ref, testId, narrow = false, ruled = true, behind, c
 /** An item that is no document: the ask, the exact thing it is about, both answers, then the facts. */
 export function StageCard({ head, ask, about, foot, children }: { head: ReactNode; ask: ReactNode; about?: ReactNode; foot: ReactNode; children?: ReactNode }) {
   return (
-    <StageItem testId="for-you-card" narrow behind={children}>
+    <StageItem testId="for-you-card" behind={children}>
       {head}
       <StageAsk>{ask}</StageAsk>
       {/* However long the thing asked about, its answers stay in view under it. */}
-      {about ? <PaneScroll focusable className="mt-6 max-h-[40cqh]">{about}</PaneScroll> : null}
-      <div data-testid="for-you-foot" className="mt-6">{foot}</div>
+      {about ? <PaneScroll focusable className="mt-4 max-h-[40cqh]">{about}</PaneScroll> : null}
+      <div data-testid="for-you-foot" className="mt-4.5">{foot}</div>
     </StageItem>
   );
 }
 
-/** Who or what asks, and at the right how long it has waited or where it sits. */
-export function StageHead({ kind, name, detail, children }: { kind: ForYouRow['kind']; name: ReactNode; detail?: string | null; children?: ReactNode }) {
+/** Who or what asks, and at the right how long it has waited. */
+export function StageHead({ kind, name, detail, isAnswered, children }: { kind: ForYouRow['kind']; name: ReactNode; detail?: string; isAnswered?: boolean; children?: ReactNode }) {
   return (
-    <div data-testid="for-you-who" className={cn('flex h-5 min-w-0 items-center gap-2.5 text-body leading-body', TERTIARY)}>
-      <RowGlyph kind={kind} />
-      <span className="min-w-0 truncate">
-        <b className={cn('font-[var(--font-weight-signature)]', SECONDARY)}>{name}</b>
-        {detail ? <> · {detail}</> : null}
-      </span>
-      {children ? <span className="ml-auto flex min-w-0 items-center gap-4 pl-3 tabular-nums">{children}</span> : null}
+    <div data-testid="for-you-who" className={cn('flex h-5 min-w-0 items-center gap-2.5 text-body leading-body', SECONDARY)}>
+      <RowGlyph kind={kind} isAnswered={isAnswered} />
+      <span className={cn('truncate', detail ? 'flex-none' : 'min-w-0')}>{name}</span>
+      {detail ? <span title={detail} className={cn('min-w-0 truncate', TERTIARY)}>{detail}</span> : null}
+      {children ? <span className={cn('ml-auto flex min-w-0 items-center gap-4 pl-3 tabular-nums', TERTIARY)}>{children}</span> : null}
     </div>
   );
 }
 
-/** Past this many characters a headline steps down a size, so a long question still leaves the answer in view. */
-const HEADLINE_MAX = 90;
-
 /** What is asked of the person, in the asker's own words wherever there are any. */
 export function StageAsk({ testId = 'for-you-ask', quiet = false, children }: { testId?: string; quiet?: boolean; children: ReactNode }) {
-  const long = typeof children === 'string' && children.length > HEADLINE_MAX;
   return (
-    <h2 data-testid={testId} className={cn('mt-4 text-balance break-keep font-[var(--font-weight-signature)] transition-colors duration-[var(--motion-fast)] [overflow-wrap:anywhere]', long ? 'text-display leading-hero' : 'text-hero leading-hero-lg', quiet ? SECONDARY : PRIMARY)}>
+    <h2 data-testid={testId} className={cn('mt-3 text-pretty break-keep text-question font-[var(--font-weight-emphasis)] transition-colors duration-[var(--motion-fast)] [overflow-wrap:anywhere]', quiet ? SECONDARY : PRIMARY)}>
       {children}
     </h2>
   );
 }
 
-/** The exact thing an ask is about: the note, the command, the file. */
-export function StageInset({ label, children }: { label?: ReactNode; children: ReactNode }) {
+/** The exact thing an ask is about: the command, the file. */
+export function StageInset({ children }: { children: ReactNode }) {
   return (
-    <div data-testid="for-you-artifact" className="rounded-card bg-[color:var(--color-canvas)] px-4.5 pt-3.5 pb-4">
-      {label ? <p className={cn('mb-2 text-label leading-label [overflow-wrap:anywhere]', TERTIARY)}>{label}</p> : null}
+    <div data-testid="for-you-artifact" className="rounded-card bg-[color:var(--color-canvas)] px-4.5 py-3.5">
       {children}
     </div>
   );
@@ -148,16 +139,13 @@ export interface Fact {
   mono?: boolean;
 }
 
-/**
- * Facts about the ask, one per row under a divider; `ruled` draws the divider above the first too.
- * `wide` sets the values on the text edge of a card's answers (`AskStage`).
- */
-export function FactRows({ facts, ruled = false, wide = false, className }: { facts: readonly Fact[]; ruled?: boolean; wide?: boolean; className?: string }) {
+/** Facts about the ask, one per row over a divider. */
+export function FactRows({ facts }: { facts: readonly Fact[] }) {
   if (facts.length === 0) return null;
   return (
-    <dl className={cn('text-body leading-body', ruled && 'border-t border-[color:var(--color-divider)]', className)}>
+    <dl className="text-body leading-body">
       {facts.map((fact) => (
-        <div key={fact.id} data-testid={`for-you-fact-${fact.id}`} className={cn('grid border-b border-[color:var(--color-divider)] py-3 last:border-b-0 last:pb-0', !ruled && 'first:pt-0', wide ? 'grid-cols-[7rem_minmax(0,1fr)]' : 'grid-cols-[6rem_minmax(0,1fr)]')}>
+        <div key={fact.id} data-testid={`for-you-fact-${fact.id}`} className="grid grid-cols-[5.5rem_minmax(0,1fr)] border-b border-[color:var(--color-divider)] py-[11px]">
           <dt className={cn('break-keep pr-3', TERTIARY)}>{fact.label}</dt>
           <dd title={fact.title} className={cn('text-pretty [overflow-wrap:anywhere]', SECONDARY, fact.mono && 'font-mono')}>
             {fact.value}
@@ -169,32 +157,22 @@ export function FactRows({ facts, ruled = false, wide = false, className }: { fa
 }
 
 /** One answer: its button, then what pressing it does. */
-export function StageAct({ action, children, testId }: { action: ReactNode; children: ReactNode; testId?: string }) {
+export function StageAct({ action, children }: { action: ReactNode; children: ReactNode }) {
   return (
-    <div data-testid={testId} className="flex items-center gap-4">
+    <div className="flex items-center gap-4">
       {action}
       <p className={cn('min-w-0 break-keep text-body leading-body', TERTIARY)}>{children}</p>
     </div>
   );
 }
 
-/** The second answer: a filled plane with no edge, so the primary button stays the only one that stands out. */
-export const QUIET_BUTTON =
-  'border-transparent bg-[color:var(--color-overlay-3)] shadow-none hover:border-transparent hover:bg-[color:var(--color-border-strong)] active:shadow-none';
-
-const linkOf = (size: 'md' | 'lg') =>
-  controlClass({ shape: 'link', size, tone: 'secondary', hoverInk: 'strong', className: 'flex-none underline decoration-[color:var(--color-border-strong)] underline-offset-4' });
-/** A quiet way out of the item: in its head, and beside a button, whose words it matches in size. */
-export const STAGE_LINK = linkOf('md');
-export const ACT_LINK = linkOf('lg');
-
-/** A button with its key: the key sits 10px after the label. */
-export const KEYED = 'flex-none gap-2.5';
+/** A quiet way on or out, in the size of the words beside the buttons. */
+export const ACT_LINK = controlClass({ shape: 'link', size: 'lg', tone: 'secondary', hoverInk: 'strong', className: 'flex-none underline decoration-[color:var(--color-border-strong)] underline-offset-4' });
 
 /**
- * How long the agent has been stopped, in whole minutes, its figure in amber, moving once a minute
- * while the stage shows it, and no age in the first minute. A Claude Code session's start is when
- * Atlas first saw it waiting, so it says "over" that.
+ * How long the agent has been stopped, in whole minutes, moving once a minute while the stage shows
+ * it, and no age in the first minute. A Claude Code session's start is when Atlas first saw it
+ * waiting, so it says "over" that.
  */
 export function StopClock({ since, atLeast = false }: { since: number; atLeast?: boolean }) {
   const t = useTranslations('forYou');
@@ -203,15 +181,8 @@ export function StopClock({ since, atLeast = false }: { since: number; atLeast?:
   useTimeout(() => setNow(Date.now()), { at: now + 60_000 - (Math.max(0, now - since) % 60_000) });
   const waited = Math.max(0, now - since);
   return (
-    <span data-testid="for-you-stop-clock" className="flex flex-none items-baseline gap-2">
-      <span aria-hidden className="size-2 self-center rounded-full bg-[color:var(--workshop-watch)]" />
-      <span className="whitespace-pre">
-        {waited < 60_000 ? t(atLeast ? 'stoppedJustSeen' : 'stoppedJustNow') : (
-          <AroundAge sentence={t(atLeast ? 'stoppedForAtLeast' : 'stoppedFor', { age: AGE_SLOT })}>
-            <AgeFigure minutes={waited / 60_000} label={waitAge(waited, locale)} tone="watch" className="text-body-lg leading-body font-[var(--font-weight-emphasis)]" />
-          </AroundAge>
-        )}
-      </span>
+    <span data-testid="for-you-stop-clock" className="flex-none">
+      {waited < 60_000 ? t(atLeast ? 'stoppedJustSeen' : 'stoppedJustNow') : t(atLeast ? 'stoppedForAtLeast' : 'stoppedFor', { age: waitAge(waited, locale) })}
     </span>
   );
 }

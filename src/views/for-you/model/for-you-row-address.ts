@@ -3,12 +3,18 @@ import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import type { CutOffAct } from '@/shared/lib/acts/tauri-cut-off-acts';
 import type { Acts } from '@/shared/lib/atlas-client/call';
 import { withSearch, type AppAddress } from '@/shared/lib/navigation/app-address';
+import { headingAnchorSlug } from '@/shared/lib/vault-document/heading-anchor';
 
+import type { AnswerSection } from './answer-turn';
 import type { ForYouCutOffRow, ForYouRow } from './for-you-row';
 
 /** Unverified, on the line itself where it is known. */
 export const unverifiedLineAddress = (slug: string, line: number | null): AppAddress =>
   line === null ? DESTINATION_ADDRESS.unverified : withSearch(DESTINATION_ADDRESS.unverified, { line: `${slug}:${line}` });
+
+/** The document's own page, at the list an answer went into where it is known. */
+export const documentAddress = (slug: string, section: AnswerSection | null = null): AppAddress =>
+  docsVaultAddress({ slug, hash: section && headingAnchorSlug(section), via: OPENED_FROM_NEEDS_YOU });
 
 interface CutOffScreen {
   address: AppAddress;
@@ -67,11 +73,9 @@ export function forYouRowAddress(row: ForYouRow): AppAddress {
     case 'session':
       return DESTINATION_ADDRESS.workStatus;
     case 'kept':
-      return docsVaultAddress({ slug: row.slug, via: OPENED_FROM_NEEDS_YOU });
+      return documentAddress(row.slug);
     case 'question':
       return unverifiedLineAddress(row.slug, row.line);
-    case 'harness':
-      return withSearch(DESTINATION_ADDRESS.architecture, { view: 'improve' });
     case 'autoPull':
       return DESTINATION_ADDRESS.git;
     case 'cutOff':

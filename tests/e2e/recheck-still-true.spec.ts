@@ -4,12 +4,12 @@ import { PAY, expectToFit, installMapCheckBridge, recheckCommits, words } from "
 import type { FakeOpenFolderWindow } from "./fake-open-folder";
 import { fakeOperations } from "./fake-operations";
 import { FIT_LOCALES } from "./locales";
-import { navigateInApp } from "./navigate-in-app";
+import { navigateInApp, visitInApp } from "./navigate-in-app";
 import { openFolderFromFirstRun } from "./open-folder";
 import { setTextSize, SMALLEST_WINDOW } from "./page-fit";
 
 /**
- * Review as a person answers it: the question stands over the code it is about, Still right commits the one
+ * Review as a person answers it: the description stands beside the code it is about, Still right commits the one
  * `evidence_checked` line, the page says all is settled and points to what was merged, and Undo puts
  * the document's bytes back. Git is the stub's; the write rules are Rust's (`src-tauri/crates/document-recheck/src/recheck.rs`).
  */
@@ -30,6 +30,7 @@ for (const locale of FIT_LOCALES) {
     await expect(page.getByTestId("review-asked")).toHaveText(review("asks", { concept: "Pay an invoice" }));
     await expect(page.getByTestId("review-document")).toContainText("Pay an invoice.");
     await expect(question.getByTestId("recheck-commit")).toContainText("charge a card in two steps");
+    await expect(question.getByTestId("review-commits").getByRole("heading")).toHaveText(review("commitsSince", { count: 1 }));
     await expect(question.getByTestId("recheck-changed-path")).toHaveText(PAY.path);
     await expect(question.getByTestId("recheck-lines")).toContainText("reserve();");
     await expectToFit(page, '[data-testid="recheck-section"]', `one question in ${locale}`);
@@ -59,7 +60,7 @@ for (const locale of FIT_LOCALES) {
 const CITING = ["---", "kind: capability", "uid: 00000000-0000-4000-8000-000000000001", "title: Pay an invoice", "domain: domains/billing", `path: ${PAY.path}`, "---", "", `Charges a card (\`${PAY.path}:L1-L3\`).`, ""].join("\n");
 
 for (const locale of FIT_LOCALES) {
-  test(`the cited lines stand then beside now, and No longer right opens the correction, in ${locale}`, async ({ page }) => {
+  test(`the cited lines stand then over now, and No longer right opens the correction, in ${locale}`, async ({ page }) => {
     const t = words(locale, "changeBriefing.review");
     await installMapCheckBridge(page, { docs: { "capabilities/pay.md": CITING } });
     await openFolderFromFirstRun(page, locale);
@@ -74,7 +75,17 @@ for (const locale of FIT_LOCALES) {
     await expect(page.getByTestId("review-edit")).toBeVisible();
     await expectToFit(page, '[data-testid="recheck-section"]', `a question answered No in ${locale}`);
     expect((await place.boundingBox())!.y, "the code is still in view while the person chooses").toBeLessThan(top + 160);
-    await expect(page.getByTestId("review-fix").getByRole("textbox", { name: t("fix.label") })).toBeFocused();
+    const field = page.getByTestId("review-fix").getByRole("textbox", { name: t("fix.label") });
+    await expect(field).toBeFocused();
+    await expect(page.getByTestId("review-document").locator("[data-cited]")).toHaveText(/Charges a card/);
+
+    await field.fill("Half a thought");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("review-wrong")).toBeFocused();
+    await expect(page.getByTestId("review-fix")).toHaveCount(0);
+    await visitInApp(page, `/${locale}/git/`);
+    await visitInApp(page, `/${locale}/changes/`);
+    await expect(field).toHaveValue("Half a thought");
     expect(await recheckCommits(page)).toEqual([]);
   });
 }
@@ -116,32 +127,37 @@ async function installNamelessGit(page: Page) {
 }
 
 for (const size of [{ width: 1440, height: 900 }, SMALLEST_WINDOW]) {
-  test(`what opens beside the question never takes the code's height, at ${size.width}`, async ({ page }) => {
+  test(`what an answer opens rises in the foot, and the answers keep their place, at ${size.width}`, async ({ page }) => {
     await page.setViewportSize(size);
     await installNamelessGit(page);
     await openFolderFromFirstRun(page, "ko");
     await navigateInApp(page, "/ko/changes/");
     const code = page.getByTestId("review-code");
     await expect(code.locator('[data-side="removed"]')).toContainText("charge();", { timeout: 30_000 });
-    const height = async () => (await code.boundingBox())!.height;
-    const whole = await height();
-    expect(whole, "all of the code is in view").toBeGreaterThanOrEqual(await code.getByRole("region").evaluate((region) => region.scrollHeight));
+    const right = page.getByTestId("review-still-right");
+    const wrong = page.getByTestId("review-wrong");
+    const foot = page.getByTestId("review-answers");
+    const place = async () => [(await right.boundingBox())!, (await wrong.boundingBox())!].map(({ x, y }) => [x, y]);
+    const stands = await place();
+    const inFoot = async () => {
+      const [bar, press] = [(await foot.boundingBox())!, (await right.boundingBox())!];
+      expect(bar.height, "at most two fifths of the window").toBeLessThanOrEqual(size.height * 0.4 + 1);
+      expect(press.y + press.height, "the answers under what opened").toBeLessThanOrEqual(bar.y + bar.height);
+    };
 
-    await page.getByTestId("review-still-right").click();
+    await right.click();
     await expect(page.getByTestId("recheck-name").getByRole("textbox")).toHaveCount(2);
-    expect(await height(), "with the Git name asked for").toBe(whole);
-    await page.getByTestId("review-wrong").click();
+    await expect.poll(place, "with the Git name asked for").toEqual(stands);
+    await inFoot();
+    await wrong.click();
     await expect(page.getByTestId("review-fix")).toBeVisible();
-    expect(await height(), "with both answers open").toBe(whole);
+    await expect(page.getByTestId("recheck-name"), "one thing stands open at a time").toHaveCount(0);
+    await expect.poll(place, "with a correction open").toEqual(stands);
+    await inFoot();
     await expectToFit(page, '[data-testid="recheck-section"]', `a question with its answers open at ${size.width}`);
 
-    // The question scrolls to all of it, and nothing stands on it.
-    await code.scrollIntoViewIfNeeded();
-    await expect(code).toBeInViewport({ ratio: 1 });
-    const bottom = await code.evaluate((box) => box.getBoundingClientRect().bottom);
-    expect(bottom, "the code ends before the document").toBeLessThanOrEqual((await page.getByTestId("review-document").boundingBox())!.y);
     await code.locator('[data-side="added"]').last().scrollIntoViewIfNeeded();
-    await expect(code.locator('[data-side="added"]').last()).toBeInViewport({ ratio: 1 });
+    await expect(code.locator('[data-side="added"]').last(), "all of the code is reached").toBeInViewport({ ratio: 1 });
   });
 }
 

@@ -130,21 +130,21 @@ async function keysPastTheFrame(page: Page): Promise<string[]> {
   });
 }
 
-async function openCrowdedMap(page: Page, locale: string, width: number, height: number, query: string, { bell = true, session = true } = {}) {
+async function openCrowdedMap(page: Page, locale: string, width: number, height: number, query: string, { changes = true, session = true } = {}) {
   await page.setViewportSize({ width, height });
   await installDesktopRailRuntime(page, crowdedFolder({ session }), undefined, { writable: true });
   await openMapOnApp(page, `/${locale}/topology/?e2e=1&guides=off${query}`);
   await expect(page.getByTestId("topology-search-action-lane")).toBeAttached({ timeout: 30_000 });
-  if (bell) await expect(page.getByTestId("agent-activity-bell"), "the finished job did not reach the bell").toBeVisible({ timeout: 30_000 });
+  if (changes) await expect(page.getByTestId("agent-changes-chip"), "the finished job did not reach the agent changes").toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("map-analysis-chip")).toBeAttached();
 }
 
-async function expectRestingChrome(page: Page, label: string, width: number) {
+async function expectRestingChrome(page: Page, label: string, width: number, { session = true } = {}) {
   await waitForAnimationsDone(page.getByTestId("map-command-bar"));
   // A surface still fading in has no box yet; the ones compared below all stand first.
   await expect.poll(async () => (await chromeBoxes(page)).map((box) => box.name), { message: `${label}: the resting chrome has not arrived` })
-    .toEqual(expect.arrayContaining(["command bar", "agent surface", "talk door", "legend", "camera group"]));
-  await waitForAnimationsDone(page.getByTestId("map-activity-group"));
+    .toEqual(expect.arrayContaining(["command bar", ...(session ? ["agent surface"] : []), "talk door", "legend", "camera group"]));
+  if (session) await waitForAnimationsDone(page.getByTestId("map-activity-group"));
   const boxes = await expectNoOverlap(page, label);
   // The keys settle once the map has drawn its lines. A wide window then has room for the fact; in
   // the smallest one the keys may take it, and then the folder popover says it.
@@ -159,10 +159,11 @@ async function expectRestingChrome(page: Page, label: string, width: number) {
     await expect(popover).toHaveCount(0);
   }
   await expect.poll(() => page.locator("[data-chrome-group]:visible").evaluateAll((groups) => groups.map((group) => group.getAttribute("data-chrome-group")).sort()), { message: `${label}: the chrome's groups are not one per job` })
-    .toEqual(["agent-activity", "camera-help", "identity-find-draw", "legend-coverage", "talk-door"]);
+    .toEqual([...(session ? ["agent-activity"] : []), "camera-help", "identity-find-draw", "legend-coverage", "talk-door"]);
   // The agent surface keeps the command bar's row at every width.
+  // With nobody at work there is none: what was done is the agent changes chip in the command bar.
   const top = (name: string) => boxes.find((box) => box.name === name)!.top;
-  expect(Math.abs(top("agent surface") - top("command bar")), `${label}: the agent surface left the top row`).toBeLessThan(1);
+  if (session) expect(Math.abs(top("agent surface") - top("command bar")), `${label}: the agent surface left the top row`).toBeLessThan(1);
   // The scope is said inside the camera group.
   await expect(page.getByTestId("map-camera-group").getByTestId("topology-scope-readout")).toBeVisible();
   // The bar's seat for Recent changes holds the line to Changes; the lens is a View menu row.
@@ -182,7 +183,7 @@ for (const [locale, width, height] of LOCALE_WINDOWS) {
       await expectRestingChrome(page, `${locale} ${width} list open`, width);
 
       await page.goto(`/${locale}/topology/?e2e=1&guides=off&index=collapsed`);
-      await expect(page.getByTestId("agent-activity-bell")).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId("agent-changes-chip")).toBeVisible({ timeout: 30_000 });
       await expectRestingChrome(page, `${locale} ${width} list folded`, width);
       await expect(page.getByTestId("agent-activity-status-trigger")).toBeVisible();
       const toggle = page.getByTestId(MAP_CHAT_DOOR);
@@ -227,7 +228,7 @@ test("keeps one door to the talk with no session, overlapping nothing at the sma
       await expect(toggle).toHaveText(locale === "ko" ? "대화" : "Chat", { timeout: 30_000 });
       await expect(page.getByTestId("agent-activity-status-trigger")).toHaveCount(0);
       await expect(page.getByTestId("map-analysis-chip")).toBeAttached();
-      await expectRestingChrome(page, `${locale} ${width} no session`, width);
+      await expectRestingChrome(page, `${locale} ${width} no session`, width, { session: false });
     }
   }
 });

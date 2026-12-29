@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import type {
   MouseEvent as ReactMouseEvent,
   ReactNode,
@@ -40,7 +40,6 @@ const getServerRuntimeSnapshot = (): boolean | null => null;
 import type { NavRailContextAddresses } from "../model/shell-slot-context";
 import { controlClass } from '@/shared/ui/control-class';
 import { screenPathOf, type AppAddress } from '@/shared/lib/navigation/app-address';
-import { useHarnessImproveCount } from "../model/use-harness-improve-count";
 import { useAudienceFolderBinding } from "../model/use-audience-folder-binding";
 import { RailTileLabel } from "@/shared/ui/controls/rail-tile-label";
 import { Tooltip, TooltipProvider } from "@/shared/ui/hints/tooltip";
@@ -58,9 +57,8 @@ export interface AppNavRailProps {
   gitDirtyCount?: number;
   agentsNoticeCount?: number;
   /**
-   * What waits for a person, before Harness: Atlas asks open in this folder's docks and the
-   * documents' rows. The rail adds Improve's proposals, so the Needs you tile carries the one
-   * count.
+   * What waits for a person on Needs you: Atlas asks open in this folder's docks and the
+   * documents' rows. Memory proposals wait in Harness and are in no count here.
    */
   forYouCount?: number;
   /**
@@ -137,12 +135,7 @@ export function AppNavRail({
     isTauriVaultRuntime,
     getServerRuntimeSnapshot,
   );
-  // Improve's proposals exist only in the app, so only the app reads them. They count on the Needs you tile.
-  const [harnessImproveCount, setHarnessImproveCount] = useState(0);
-
   const isNamed = useRailNames() === "names";
-
-  const waitingCount = forYouCount + harnessImproveCount;
 
   const activeId = resolveActiveNavRailItem(pathname);
   const mapEntryPending = useMapNavigationPending() !== null;
@@ -161,7 +154,7 @@ export function AppNavRail({
   const badges: Record<BadgedDestinationId, RailBadge> = {
     agents: { count: agentsNoticeCount },
     git: { count: gitDirtyCount },
-    forYou: { count: waitingCount, spoken: waitingCount > 0 ? t("needsInputBadge", { count: waitingCount }) : undefined },
+    forYou: { count: forYouCount, spoken: forYouCount > 0 ? t("needsInputBadge", { count: forYouCount }) : undefined },
   };
   const badgeOf: Partial<Record<RailDestinationId, RailBadge>> = badges;
   const contextAddressOf: Partial<Record<RailDestinationId, AppAddress>> = { map: contextAddresses?.map, library: contextAddresses?.docs };
@@ -309,10 +302,15 @@ export function AppNavRail({
                       // Warning tone for unrecorded changes. It stands on the icon's top edge, which begins
                       // two of the glyph's twenty units down, so no count covers a stroke whatever its width.
                       // `99+` is the widest it draws; the spoken name keeps the whole number.
+                      // In a short window the name above stands right on the tile, so there the count goes beside the icon.
                       <span
                         data-testid={`app-nav-rail-badge-${id}`}
                         aria-hidden
-                        className="absolute -right-1 bottom-[calc(50%+var(--app-nav-rail-icon-size)*0.4)] grid h-[15px] min-w-[15px] place-items-center rounded-full border border-[color:var(--color-amber-source-a30)] bg-[color:color-mix(in_srgb,var(--color-status-warning)_14%,var(--color-canvas))] px-[3px] text-caption font-[var(--font-weight-strong)] leading-display-tight tabular-nums text-[color:var(--color-status-warning)]"
+                        className={cn(
+                          "absolute -right-1 bottom-[calc(50%+var(--app-nav-rail-icon-size)*0.4)] grid h-[15px] min-w-[15px] place-items-center rounded-full border border-[color:var(--color-amber-source-a30)] bg-[color:color-mix(in_srgb,var(--color-status-warning)_14%,var(--color-canvas))] px-[3px] text-caption font-[var(--font-weight-strong)] leading-display-tight tabular-nums text-[color:var(--color-status-warning)]",
+                          isNamed && "[@media(max-height:47.99rem)]:bottom-[calc(50%-2px)]",
+                          isNamed && badgeCount > 9 && "[@media(max-height:47.99rem)]:-right-2.5",
+                        )}
                       >
                         {badgeCount > BADGE_CAP ? `${BADGE_CAP}+` : badgeCount}
                       </span>
@@ -324,7 +322,7 @@ export function AppNavRail({
                       // leading.
                       // Without names it is still what a screen reader hears.
                       !isNamed && "sr-only",
-                      "text-[length:var(--app-nav-rail-label-size)] leading-caption transition-colors duration-[var(--motion-base)] ease-[var(--motion-ease)]",
+                      "text-center text-[length:var(--app-nav-rail-label-size)] leading-[var(--app-nav-rail-label-leading)] transition-colors duration-[var(--motion-base)] ease-[var(--motion-ease)]",
                       isShownActive
                         ? "font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]"
                         : "text-[color:var(--color-text-tertiary)] group-hover:text-[color:var(--color-text-secondary)]",
@@ -338,7 +336,7 @@ export function AppNavRail({
             );
             const opensGroup = groupStarts.has(index);
             return (
-              <li key={id} data-rail-group-start={opensGroup ? "" : undefined} className={cn("flex basis-[var(--app-nav-rail-entry-height)] flex-col", opensGroup && "mt-3")}>
+              <li key={id} data-rail-group-start={opensGroup ? "" : undefined} className={cn("flex basis-[var(--app-nav-rail-entry-height)] flex-col", opensGroup && "mt-3", opensGroup && isNamed && "[@media(max-height:47.99rem)]:mt-1.5")}>
                 {!isNamed ? (
                   <RailTileLabel
                     name={label}
@@ -372,7 +370,6 @@ export function AppNavRail({
         data-testid="app-nav-rail-utility-tier"
         className="mt-auto flex w-full shrink-0 flex-col items-center gap-1 pt-2"
       >
-        {desktopRuntime === true ? <HarnessImproveCount onCount={setHarnessImproveCount} /> : null}
         {/* Only the app's folders have an absolute path to keep a view mode under. */}
         {desktopRuntime === true ? <AudienceFolderBinding /> : null}
         {settingsSlot}
@@ -443,13 +440,6 @@ function RunRing({ id, fraction, still = false }: { id: RailDestinationId; fract
       ) : null}
     </>
   );
-}
-
-/** Reads Improve's count where the app's vault session exists, and hands it to the rail. */
-function HarnessImproveCount({ onCount }: { onCount: (count: number) => void }) {
-  const count = useHarnessImproveCount();
-  useEffect(() => onCount(count), [count, onCount]);
-  return null;
 }
 
 /** Points the view mode at the open folder (`useAudienceFolderBinding`). */

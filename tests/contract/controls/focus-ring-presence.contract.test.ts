@@ -128,8 +128,8 @@ describe('keyboard focus — the base layer lays the floor and the value layer b
     const files = collectTsx();
     expect(files.length, 'the scan is empty — a gate on an empty set is not a gate').toBeGreaterThan(150);
 
-    /** Legitimate focus indicators other than a ring — border, background, or shadow changes. */
-    const ANY_INDICATOR = /focus-visible:(ring-|border-|bg-|shadow-|text-)/;
+    /** Legitimate focus indicators other than a ring — border, background, or shadow changes; also on the ground a tag draws before itself. */
+    const ANY_INDICATOR = /focus-visible:(?:before:)?(?:ring-|border-|bg-|shadow-|text-)/;
     const offenders: string[] = [];
     let scannedTags = 0;
 
@@ -164,7 +164,7 @@ describe('keyboard focus — the base layer lays the floor and the value layer b
         const tag = openingTag(src, m.index ?? 0);
         if (!TURNS_OUTLINE_OFF.test(tag)) continue;
         if (/tabIndex=\{-1\}/.test(tag)) continue;
-        if (/focus-visible:(ring-|border-|bg-|shadow-|text-)/.test(tag)) continue;
+        if (/focus-visible:(?:before:)?(?:ring-|border-|bg-|shadow-|text-)/.test(tag)) continue;
         out.push('hit');
       }
       return out;

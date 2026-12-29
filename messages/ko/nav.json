@@ -3,20 +3,13 @@
   "surfaceLoading": "화면을 불러오는 중이에요.",
   "settingsMenu": {
     "triggerAria": "앱 설정 열기",
-    "triggerTitle": "화면, 지도, 에이전트, 개인정보, 이 폴더를 저장되는 곳별로 모았어요",
+    "triggerTitle": "언어, 에이전트, 알림, 지도, 개인정보를 저장되는 곳별로 모았어요",
     "settingsLabel": "설정",
     "title": "설정",
     "closeLabel": "설정 닫기",
     "indexDefaultLabel": "개념 목록 기본 상태",
     "indexDefaultExpanded": "펼침",
     "indexDefaultCollapsed": "접힘",
-    "canvasBgLabel": "캔버스 배경",
-    "canvasBgCaption": "지도 배경 무늬를 골라요. 배경은 언제나 개념·연결보다 옅어요",
-    "canvasBg": {
-      "dot": "도트(기본)",
-      "web": "연결선 배경",
-      "depth": "깊이 도트"
-    },
     "mcpProofTitle": "연결 확인",
     "mcpProofBody": "Codex나 Claude에서 이 서버가 보이면 아래 프롬프트를 복사해 붙여 넣고, 에이전트가 이 폴더의 개념으로 답하는지 확인하세요.",
     "mcpProofCopy": "연결 확인 프롬프트 복사",
@@ -24,30 +17,26 @@
     "section": {
       "screen": "일반",
       "map": "지도",
-      "workshop": "작업",
-      "newTask": "새 워크트리",
+      "newTask": "새 작업",
       "terminal": "터미널",
-      "library": "위키",
       "notify": "알림",
       "agents": "에이전트",
       "privacy": "개인정보·데이터",
       "workspace": "온톨로지 폴더",
       "about": "정보",
-      "advanced": "고급"
+      "shortcuts": "단축키"
     },
     "sectionPurpose": {
-      "screen": "언어, 시작할 때 열 폴더, 보기 방식과 글자 크기.",
-      "map": "지도의 보기 방식, 바탕, 움직임 속도와 방문 기록.",
-      "workshop": "작업 화면이 읽는 것과 빌드 캐시 비우기.",
+      "screen": "언어와 글자, 열고 닫을 때, 모루.",
+      "map": "지도의 보기 방식, 움직임 속도와 방문 기록.",
       "newTask": "시작을 누르면 만들어질 브랜치와 폴더.",
       "terminal": "열려 있는 모든 터미널에 바로 적용돼요.",
-      "library": "위키 문서를 만들 모델.",
-      "notify": "에이전트가 일할 때 보여 주고 알려 줄 것.",
-      "agents": "새 작업이 시작할 에이전트와 모델, 에이전트가 문서를 쓰는 방식과 코딩 에이전트·모델·MCP.",
-      "privacy": "이 컴퓨터 밖으로 나가는 것과 그 기록.",
+      "notify": "에이전트가 부를 때 알리는 방법.",
+      "agents": "대화와 쓰기 방식, 새 작업이 시작할 에이전트와 모델.",
+      "privacy": "이 컴퓨터에서 나가는 것, 읽는 것, 남는 것.",
       "workspace": "지금 연 온톨로지 폴더와 그 안의 파일, 의미 검색.",
-      "about": "버전, 업데이트, 도움말.",
-      "advanced": "측정 도구와 문제를 알릴 때 쓰는 것."
+      "about": "버전, 업데이트, 도움말, 문제 해결.",
+      "shortcuts": "지금 쓸 수 있는 키예요. 어느 화면에서든 ?로도 볼 수 있어요."
     },
     "frameMeterLabel": "FPS 표시",
     "frameMeterCaption": "지도의 초당 프레임 수와 가장 길게 끊긴 시간을 보여 줘요. 기본은 꺼짐이고, 꺼져 있으면 측정하지 않아요.",
@@ -65,12 +54,11 @@
     "toggleOn": "켬",
     "toggleOff": "끔",
     "agentStatusLabel": "작업 중 표시",
-    "agentStatusCaption": "에이전트나 사람이 이 폴더에 쓰는 동안 지도 위에 「작업 중」과 마지막 작업 시각을 표시해요. 기본은 켜짐.",
-    "agentNotificationsLabel": "알림함에 남기기",
-    "agentNotificationsCaption": "작업 시작·끝과 도메인이 생기거나 사라진 일을 남겨요. 개념 하나·관계 하나는 지도가 이미 보여 주니 남기지 않아요.",
-    "agentNotificationKindsLabel": "남길 일",
+    "agentStatusCaption": "에이전트나 사람이 이 폴더에 쓰는 동안 지도 위에 나와요.",
+    "agentNotificationsLabel": "지도에 에이전트 변경 보여 주기",
+    "agentNotificationKindsLabel": "보여 줄 일",
     "notifyGroupMap": "지도 위",
-    "notifyGroupInbox": "지도의 알림함 (종 아이콘)",
+    "notifyGroupInbox": "지도의 에이전트 변경",
     "scope": {
       "computer": "이 컴퓨터",
       "folder": "이 폴더",
@@ -79,11 +67,9 @@
     "mapGroups": {
       "canvas": "캔버스"
     },
-    "advancedGroups": {
-      "display": "표시"
-    },
     "walkedPathLabel": "방문 기록",
-    "walkedPathCaption": "연 개념에 순서대로 번호가 붙고, 지나온 선을 따라 빛이 흘러요."
+    "walkedPathCaption": "연 개념에 순서대로 번호가 붙고, 지나온 선을 따라 빛이 흘러요.",
+    "shortcutsKeywords": "키 단축키 핫키 키보드 자판 키 설정"
   },
   "notificationsAriaLabel": "작업 알림",
   "notificationCloseAriaLabel": "알림 닫기"

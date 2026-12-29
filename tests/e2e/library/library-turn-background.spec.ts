@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { ON_A_MAC } from "../browsers-of-each-system";
 import { agentsOf } from "../agent-talks";
 import { clippedText, setTextSize, SMALLEST_WINDOW, TEXT_SIZES } from "../page-fit";
 import { waitForAnimationsDone } from "../settle";
@@ -20,8 +21,11 @@ import {
 } from "./library-turn-run-fixture";
 import { MAP_CHAT_DOOR } from "../map-chat-door";
 
+// This computer stands on the rail on a Mac alone.
+test.use({ userAgent: ON_A_MAC });
+
 /** Every top-level tab but the Library, where the walk starts. */
-const WALK_TABS = ["map", "architecture", "forYou", "workStatus", "tickets", "agents", "myConstellation", "changes", "git"] as const;
+const WALK_TABS = ["map", "architecture", "forYou", "workStatus", "tickets", "agents", "thisComputer", "myConstellation", "changes", "git"] as const;
 
 const card = (page: Page) => page.getByTestId("work-run-card");
 

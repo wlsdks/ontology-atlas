@@ -26,10 +26,11 @@ export function MapNavigationOverlay() {
     if (arrived.current === pending.id || !isBeforeMapPress(pending, pathname)) cancelMapNavigation(pending.id);
   }, [pathname, pending]);
   return (
+    // Over the page alone: the conversation and the status bar stay as they are while the map comes.
     <Surface open={pending !== null} motion="overlay" data-testid="map-navigation-wait" data-map-navigation-phase={pending?.phase}
       onExited={() => setSceneVisible(false)}
       data-map-navigation-scene={sceneVisible ? 'shown' : 'held'}
-      className="fixed inset-y-0 right-0 z-30 flex flex-col items-center justify-center bg-[color:var(--color-canvas)] px-6 left-[var(--app-nav-rail-width)]">
+      className="fixed bottom-[var(--app-status-bar-height,0px)] left-[var(--app-nav-rail-width)] right-[var(--app-page-right-room,0px)] top-0 z-30 flex flex-col items-center justify-center bg-[color:var(--color-canvas)] px-6">
       {sceneVisible ? (
         <div className="relative w-full flex-1">
           <MapEntryLoadingScene

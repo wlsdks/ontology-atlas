@@ -107,13 +107,12 @@ for (const locale of ["en", "ko"]) {
 
     await page.goto(`/${locale}/architecture/?view=checks`);
     const band = page.getByTestId("checks-path-band");
-    await expect(page.getByTestId("checks-detail")).toBeVisible({ timeout: 30_000 });
-    const cutInChecks = async () => (await clippedText(page)).filter((line) => /checks-path-band|checks-detail/.test(line));
-    expect(await cutInChecks(), "text cut in the detail of Hooks & CI").toEqual([]);
-    // The fold line grows with the text, so here the detail stands alone and the stages are one press away.
-    await page.getByTestId("page-list-button").click();
-    await expect(band).toBeVisible();
-    expect(await cutInChecks(), "text cut in the stages of Hooks & CI").toEqual([]);
+    await expect(band).toBeVisible({ timeout: 30_000 });
+    await section(page, "checks").locator("[role=tabpanel] [data-option-key]").first().click();
+    await expect(page.locator("[role=tabpanel] [data-open]")).toBeVisible();
+    await waitForAnimationsDone(page.locator("body"));
+    const cutInChecks = (await clippedText(page)).filter((line) => /checks-path-band|checks-detail|harness-items/.test(line));
+    expect(cutInChecks, "text cut in the stages and the open row of Hooks & CI").toEqual([]);
     const outside = await band.evaluate((element) => {
       const right = element.getBoundingClientRect().right;
       return [...element.querySelectorAll("[data-checks-stage-label] span")].filter((label) => label.getBoundingClientRect().right > right).map((label) => label.textContent);
