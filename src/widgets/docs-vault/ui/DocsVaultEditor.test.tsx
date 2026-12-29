@@ -640,7 +640,7 @@ describe('DocsVaultEditor', () => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {} }));
     render(
       <FixedLocalVault vault={vault}>
-        <VaultSwitchChip place="bar" />
+        <VaultSwitchChip />
         <DocsVaultEditor vaultScope={VAULT_SCOPE} doc={doc} getDocContent={async () => 'initial'} onSave={vi.fn()} onClose={onClose} />
       </FixedLocalVault>,
     );

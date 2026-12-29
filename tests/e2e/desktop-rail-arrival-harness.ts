@@ -1586,6 +1586,8 @@ export async function installDesktopRailRuntime(
           case "started_work_lost":
             return Promise.resolve({ is: "done", value: [] });
           case "work_status_set_agent_sessions_read":
+          case "work_status_set_session_names":
+          case "work_status_set_steps_read":
             return slow(null);
           case "quit_words_held":
             if (args.held !== toldHeld) quitMessages.push(args.held);
@@ -1680,6 +1682,7 @@ export async function installDesktopRailRuntime(
     agent_work_year: answerWorkYear,
     // The folder is in no repository, so the Wiki opens on its pages and sources.
     wiki_recent: () => ({ kind: "unread", why: "no-repository" }),
+    project_start: () => ({ kind: "unread", why: "not-supported-here" }),
   });
   await answerWithoutMacHand(page);
   await answerWithoutAutoPull(page);

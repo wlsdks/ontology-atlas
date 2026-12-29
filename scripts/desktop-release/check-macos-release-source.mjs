@@ -11,15 +11,18 @@ const FULL_SHA = /^[0-9a-f]{40}$/i;
 
 function printHelp() {
   console.log(`Usage: pnpm desktop:release-source -- --mode=admit --tag=vX.Y.Z[-beta.N] --main-sha=COMMIT [--repo=${DEFAULT_REPO}] [--github-output]
+       pnpm desktop:release-source -- --mode=candidate --tag=vX.Y.Z[-beta.N] --sha=COMMIT --main-sha=COMMIT [--repo=${DEFAULT_REPO}]
        pnpm desktop:release-source -- --mode=pin|publish --tag=vX.Y.Z[-beta.N] --sha=COMMIT [--repo=${DEFAULT_REPO}]
 
 Peels lightweight or annotated Git tags to a commit through GitHub and fails closed.
 admit runs in a clone holding --main-sha, the default-branch head the release was
 dispatched from. It admits the tag's commit when that commit is on main's
-first-parent history (a state main had), contains the newest published stable
+first-parent history (a state main had) or is the second parent of a merge on it
+(the exact head of a branch main merged), contains the newest published stable
 release and is not an older version (no release goes backwards), and holds the same .github/workflows as
 --main-sha (the workflow that runs is main's). --github-output appends
-release_sha and release_tree to $GITHUB_OUTPUT. pin rechecks later that the tag
+release_sha and release_tree to $GITHUB_OUTPUT. candidate asks the same of
+--sha before its tag exists, since a pushed tag is never moved. pin rechecks later that the tag
 still resolves to the admitted SHA, while main may advance. publish, run right
 before a draft becomes public in a clone with full history, also rechecks that
 the commit still contains the newest published stable release and is not an
@@ -74,13 +77,18 @@ function parseArgs(argv) {
     fail(`unknown argument: ${arg}`);
   }
   if (!/^[^/\s]+\/[^/\s]+$/.test(options.repo)) fail("--repo must use owner/name format.");
-  if (!["admit", "pin", "publish"].includes(options.mode)) fail("--mode must be admit, pin or publish.");
+  if (!["admit", "candidate", "pin", "publish"].includes(options.mode)) fail("--mode must be admit, candidate, pin or publish.");
   if (!isReleaseTag(options.tag)) fail(`--tag must be ${RELEASE_TAG_SHAPES}, got ${options.tag || "(empty)"}.`);
   const fromEnv = (process.env.GITHUB_SHA ?? "").trim();
   if (options.mode === "admit") {
     if (options.sha) fail("admit takes --main-sha, the dispatched default-branch head; the tag decides the release commit.");
     options.mainSha ||= fromEnv;
     if (!FULL_SHA.test(options.mainSha)) fail(`--main-sha must be a full 40-character commit SHA, got ${options.mainSha || "(empty)"}.`);
+  } else if (options.mode === "candidate") {
+    if (options.githubOutput) fail("candidate takes only --tag, --sha and --main-sha.");
+    for (const [flag, sha] of [["--sha", options.sha], ["--main-sha", options.mainSha]]) {
+      if (!FULL_SHA.test(sha)) fail(`${flag} must be a full 40-character commit SHA, got ${sha || "(empty)"}.`);
+    }
   } else {
     if (options.mainSha || options.githubOutput) fail(`${options.mode} takes only --tag and --sha.`);
     options.sha ||= fromEnv;
@@ -133,18 +141,30 @@ function requireAfterStable(repo, tag, tagSha) {
   return stable;
 }
 
-function admit({ repo, tag, tagSha, mainSha, githubOutput }) {
+/**
+ * How main came to `sha`, or null: a commit main had, or the exact head of a branch main merged. Any
+ * other commit inside a branch was no state somebody handed over, so it is refused.
+ */
+function standingOnMain(sha, mainSha) {
+  const walked = git(["rev-list", "--first-parent", "--parents", mainSha]);
+  if (walked.status !== 0) fail(`git rev-list --first-parent ${mainSha} failed: ${walked.stderr.trim()}`);
+  const commits = walked.stdout.split("\n").map((line) => line.split(" "));
+  if (commits.some(([commit]) => commit === sha)) return "a commit on the default branch's first-parent history";
+  const merge = commits.find(([, , merged]) => merged === sha)?.[0];
+  return merge ? `the head of the branch the default branch merged in ${merge}` : null;
+}
+
+function admit({ repo, tag, tagSha, mainSha, githubOutput = false, mode = "admit" }) {
   requireLocalCommit(mainSha, "the dispatched default-branch head");
   requireLocalCommit(tagSha, `${tag}'s commit`);
-  const firstParent = git(["rev-list", "--first-parent", mainSha]);
-  if (firstParent.status !== 0) fail(`git rev-list --first-parent ${mainSha} failed: ${firstParent.stderr.trim()}`);
-  if (!firstParent.stdout.split("\n").includes(tagSha)) {
-    fail(`${tag} resolves to ${tagSha}, which is not on the default branch's first-parent history at ${mainSha}; tag a commit main had, such as its head.`);
+  const standing = standingOnMain(tagSha, mainSha);
+  if (!standing) {
+    fail(`${tag} names ${tagSha}, which is neither on the default branch's first-parent history at ${mainSha} nor the exact head of a branch it merged. Tag the head of the merged version branch (the second parent of its merge), or a commit the default branch had, such as its head.`);
   }
   const stable = requireAfterStable(repo, tag, tagSha);
   const workflows = git(["diff", "--quiet", tagSha, mainSha, "--", ".github/workflows"]);
   if (workflows.status !== 0) {
-    fail(`${tag} at ${tagSha} holds other .github/workflows than the default-branch head ${mainSha}, whose workflow runs this release; tag the head, or a commit after the workflow change.`);
+    fail(`${tag} at ${tagSha} holds other .github/workflows than the default-branch head ${mainSha}, whose workflow runs this release; tag a commit that holds the same ones, such as the head.`);
   }
   const tree = git(["rev-parse", "--verify", `${tagSha}^{tree}`]).stdout.trim();
   if (!FULL_SHA.test(tree)) fail(`${tagSha} has no source tree.`);
@@ -152,13 +172,16 @@ function admit({ repo, tag, tagSha, mainSha, githubOutput }) {
     if (!process.env.GITHUB_OUTPUT) fail("--github-output needs GITHUB_OUTPUT to name a file.");
     appendFileSync(process.env.GITHUB_OUTPUT, `release_sha=${tagSha}\nrelease_tree=${tree}\n`);
   }
-  console.log(`[desktop-release-source] ${tag} resolves to ${tagSha}, on ${repo}'s default-branch first-parent history at ${mainSha}, contains ${stable.tag} and shares its workflows; admitted`);
+  const names = mode === "admit" ? "resolves to" : "may name";
+  console.log(`[desktop-release-source] ${tag} ${names} ${tagSha}: ${standing}, at ${repo}'s ${mainSha}; it contains ${stable.tag} and shares the workflows${mode === "admit" ? "; admitted" : ""}`);
 }
 
 const options = parseArgs(process.argv.slice(2));
-const tagSha = resolveTagCommit({ repo: options.repo, tag: options.tag, readJson: runGh, fail });
+const tagSha = options.mode === "candidate" ? options.sha.toLowerCase() : resolveTagCommit({ repo: options.repo, tag: options.tag, readJson: runGh, fail });
 
-if (options.mode === "admit") {
+if (options.mode === "candidate") {
+  admit({ repo: options.repo, tag: options.tag, tagSha, mainSha: options.mainSha.toLowerCase(), mode: "candidate" });
+} else if (options.mode === "admit") {
   admit({ repo: options.repo, tag: options.tag, tagSha, mainSha: options.mainSha.toLowerCase(), githubOutput: options.githubOutput });
 } else {
   const admittedSha = options.sha.toLowerCase();

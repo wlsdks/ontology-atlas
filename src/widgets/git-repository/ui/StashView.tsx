@@ -35,10 +35,12 @@ function useHappened() {
 }
 
 /** One stash: its files, and their lines against the commit it was made on. */
-export function StashView({ vaultPath, hash, head, listSeat }: {
+export function StashView({ vaultPath, hash, head, result, listSeat }: {
   vaultPath: string;
   hash: string;
   head: (files: readonly PaneFile[] | null) => ReactNode;
+  /** What the last act came to, when the head says it. */
+  result: object | null;
   listSeat: HTMLElement | null;
 }) {
   const t = useTranslations("atlasGit");
@@ -74,7 +76,7 @@ export function StashView({ vaultPath, hash, head, listSeat }: {
   const happened = useHappened();
   const wordsOf = (file: PaneFile): RowWords => ({ ...NO_WORDS, happened: happened(file) });
 
-  const list = useFoldedList(files.length > 0, "[data-row-index]");
+  const list = useFoldedList(files.length > 0, "[data-row-index]", { result });
   const listId = useId();
   const { showList, showContent } = list;
   return (
@@ -163,7 +165,7 @@ function StashFiles({ ref, files, inView, scrollRef, happened, onOpen, onRead }:
         const isInView = file.path === inView;
         const words = happened(file);
         return (
-          <ListLine key={key} top={top} height={item.height} data-path={file.path} className={cn("items-center", isInView ? cn(GIT_ROW_OPEN, "-right-5 -left-3.5 pr-0") : "-right-2.5 -left-3.5 rounded-card hover:bg-[color:var(--color-overlay-1)]")}>
+          <ListLine key={key} top={top} height={item.height} data-path={file.path} className={cn("-right-2.5 -left-3.5 items-center", isInView ? GIT_ROW_OPEN : "rounded-card hover:bg-[color:var(--color-overlay-1)]")}>
             <RowButton
               size="sm"
               data-row-index={item.index}
@@ -176,7 +178,7 @@ function StashFiles({ ref, files, inView, scrollRef, happened, onOpen, onRead }:
                 event.preventDefault();
                 read(item.index);
               }}
-              className={cn("h-8 min-h-0 min-w-0 flex-1 gap-4 py-0 pl-3.5", isInView ? "pr-5" : "pr-2.5")}
+              className="h-8 min-h-0 min-w-0 flex-1 gap-4 py-0 pl-3.5 pr-2.5"
             >
               <FileName path={file.path} folder={folders.get(file.path) ?? ""} documentName={null} isNameUnique={times.get(nameOf(file.path)) === 1} isStrong room={room} reason={null} shortReason={null} />
               <span className="flex shrink-0 items-baseline gap-4">

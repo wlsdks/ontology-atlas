@@ -53,7 +53,8 @@ for (const from of ["another screen", "the Hex view"] as const) {
     await waitForMapStill(page);
     if (from === "another screen") {
       await page.getByTestId("app-nav-rail-item-changes").click();
-      await expect(page.getByTestId("ontology-map-canvas"), "the map has left").toHaveCount(0);
+      // Review draws a small map of its own beside the text, so a canvas says nothing here.
+      await expect(page.locator(VIEW_SEGMENT), "the map has left").toHaveCount(0);
     } else {
       await page.locator(VIEW_SEGMENT).click();
       await page.getByTestId("topology-view-3d-choice-hex").click();

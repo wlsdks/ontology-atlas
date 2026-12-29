@@ -89,6 +89,10 @@ A full copy, taken on a press, of what Claude Code reads at the root of one proj
   nothing and the text is gone. An `@` that leads outside the project by a relative path would break in the copy, so nothing is
   saved and the pane names the line. One in the home folder (`@~/`) reads the same from anywhere and is not copied.
 
+**A file the agent may not read is in no version.** Claude Code takes a file that `permissions.deny` keeps from being read for no
+instruction either, but would read a copy of it. So Atlas leaves out what `Read(…)` denies in any settings of the run, by the same
+patterns, both when it saves and again when it lays a version.
+
 It has a number that is never used again, a date and the project's key, which is the repository's shared Git folder, so every
 worktree of it is one project. It is never edited. It lives in Atlas's app data on this computer (`0600`) until the person deletes it.
 
@@ -112,11 +116,12 @@ its own project's version. Using one elsewhere is a copy that becomes that proje
    Without a pick the rules are the model's usual version, else the folder's. A pick counts for this task.
    **Both are hidden** for a terminal alone, where the task goes on in a worktree that is there, and where nothing was ever saved.
 4. When they press Create, Atlas makes the worktree as today, lays the files under `.claude/rules/atlas-version/` with a
-   `.gitignore` of `*`, puts the exclusions into the run's one settings file and starts `claude` with that model.
+   `.gitignore` of `*`, puts the exclusions into the run's one settings file, with a denial to edit the copy, and starts `claude` with that model.
 5. Every later start of the task, by Continue, with a message or over the spare, has the same model and version. The task's line keeps both.
 6. While the agent runs, the task says `whileRuns`. When the agent ends, by itself or with its terminal, Atlas removes the copy, and the
    person's shell in the same terminal finds the folder's own rules alone. What a crash left is removed before the task is next shown.
-7. When the first task on a version that is not the model's usual one ends, its card asks once `keepAsk`, with `keepYes` and
+   A copy that somebody wrote in all the same is never removed: the task says `copyChanged`, and starts again once it is gone.
+7. When the agent of the first task on a version that is not the model's usual one finished an answer, its card asks once `keepAsk`, with `keepYes` and
    `keepNo`. Nothing changes without an answer.
 8. The tab lists the versions, newest first, each with the models that use it. `goBack` puts a model back on an older version: its
    next tasks start on that one, running tasks stay, and the newer version stays in the list. `folder` is always one of the choices.
@@ -137,6 +142,8 @@ reasons, and offers *Start with my folder's rules* and *Try again*:
 
 - `claude` is an alias, a function or another program to which Atlas cannot pass settings. The line itself decides this, at the
   call, as it does for the status line today: it is the only place that knows what the person's shell opens;
+- that `claude` is older than 2.1.239, which reads a rule behind a link even where it is left out;
+- settings of the run cannot be read, so what the agent may not read is not known;
 - the files could not be laid: a link on the way to `.claude/rules`, a full disk, or a folder `atlas-version` that Git tracks;
 - the saved version is damaged or gone;
 - the settings file could not be written.
@@ -169,18 +176,23 @@ Website: none.
 
 ## Copy
 
-New keys under `harness.versions`. Korean drafts stand beside this file, outside `docs/`.
+The words stand in `messages/<locale>/ruleVersions.json`, which Work reads too. Korean drafts stand beside this file, outside `docs/`.
 
 | Key | Where it appears | English |
 |---|---|---|
-| `save` / `same` / `tab` | Context / Harness | Save as {version} / Same as {version} / Rule versions |
-| `rules` / `folder` / `usual` / `usedBy` | the window and the tab | Rules {version} / My folder / The usual one / In use by {models} |
+| `save` / `same` / `tab` | Context / Harness | Save rules as {version} / Same as rules {version} / Rule versions |
+| `rules` / `folder` / `usual` / `usedBy` | the window and the tab | Rules {version} / My folder's rules / The usual one / In use by {models} |
+| `pickModel` | under the choice, no model picked | Pick a model to start on its usual rules. |
 | `guards` | under the choice | Permissions and hooks, such as blocking secret files, stay the same in any version. |
 | `whileRuns` | the running task | Works with rules {version}. If you start claude yourself in this folder, it reads your folder's rules as well. |
 | `keepAsk` / `keepYes` / `keepNo` | the task's card, once | Use {version} for {model} from now on? / Use {version} from now on / Just this once |
-| `goBack` | Rule versions | Put {model} back on {version} |
-| `onlyHere` / `onlyOne` | Rule versions | Only in Atlas so far. Teammates and other terminals do not read it. / Only {version} so far. Change a rule and save again. |
-| `layFailed` / `onFolder` | the task | Rules {version} could not be used: {reason}. Nothing was started. / Start with my folder's rules |
+| `goBack` | Rule versions | Back to {version} / Back to my folder's rules |
+| `onlyHere` / `onlyOne` | Rule versions | Saved rules stay in Atlas on this computer. A change here applies from the next task; running tasks keep theirs. / Only {version} so far. Change a rule and save again. |
+| `listNotRead` | Context, in the place of the save | The list of saved rule versions is damaged, so none can be used or saved. Tasks start with your folder's rules. / A newer Atlas wrote the saved rule versions. Update Atlas to use them. |
+| `pickFolder` | under the choice, the list cannot be read | The saved rules cannot be read now. Pick your folder's rules to start. |
+| `copyStillRead` | the task | Another agent in this worktree still reads saved rules, so nothing was started. End it, then try again. |
+| `copyChanged` | the task, also as its agent ends | The agent, or someone else, changed the saved rules in .claude/rules/atlas-version of this worktree, so Atlas did not delete that folder. Move what you need into your own rule files, delete the folder, then try again. |
+| `layFailed` / `onFolder` | the task | Rules {version} could not be used, so nothing was started. {reason} / Start with my folder's rules |
 
 Slice 2 and 3 keep their words for later: `intoFolder` (Put into my folder), `others` (Change other models), `noPlace` (No place on
 the map), `caveat` (One dot is one task. Tasks differ in size, so this does not say which version is better.), `tryNext` (Try it on
@@ -254,3 +266,15 @@ Asked and answered on 2026-12-25, all four as recommended (record `eac1fff5`). I
   `agent_line.rs`; one settings file per run; the new worktree window in place of the start box; the models of the sheet beside Send;
   no start where settings cannot be passed; the copy goes when the agent ends; files brought in with `@` belong to a version; macOS
   and Linux first. The tab comes with slice 1 as a list, without comparing, since going back needs a place.
+- 2026-12-29: slice 1 built. "My folder" became "My folder's rules", since the choice stands beside a model and a folder is no
+  rule; the save names the rules, since Context holds more than them. `whileRuns` stands over the task's terminals for as long as
+  the agent runs, also with no terminal open there, since a person may start claude in one of their own.
+- 2026-12-29: after the review and a walk in the app. The question whether a model keeps a version comes with the first finished
+  answer, not with the end of the program, which most people leave open. A folder beside the copy whose name only begins like it
+  was read twice, so the exclusions name it too. A start on the folder's rules first clears a copy that still lies there. A list of
+  versions that cannot be read says so in Context, and a version that was picked stays picked until the person takes the folder's.
+- 2026-12-29: a second review before the merge, each point tried with the installed Claude Code. A file under a `Read` denial became
+  readable through its copy, so none is saved or laid. What an agent wrote in the copy went with it, so the run may not edit the
+  copy and a changed one stays. In a worktree with a letter such as `(` or `[` in its path both sets were read, since the
+  exclusions take no `\`: such a letter is now `?`. Claude Code 2.1.238 reads both sets behind a link, 2.1.239 does not. *Start
+  with my folder's rules* gave the version up even where nothing could start.

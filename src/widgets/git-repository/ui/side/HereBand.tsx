@@ -54,7 +54,8 @@ export function HereBand({ status, refs, past, agents, said, picker, isOpen, fol
   };
   return (
     <SideBand
-      name={status.detached ? (status.headShortHash ?? "") : (status.branch ?? "")}
+      // Git's status names no branch before its first commit.
+      name={status.detached ? (status.headShortHash ?? "") : (status.branch ?? (refs?.head.kind === "branch" ? refs.head.name : ""))}
       isCommit={status.detached === true}
       upstream={status.detached ? null : (status.upstream ?? null)}
       facts={isSilent && !status.upstream ? null : facts()}

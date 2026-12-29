@@ -1,5 +1,5 @@
 //! The history of the branch that is checked out, of every file: what came onto it, a page at a time,
-//! or the commits that say what a person looks for.
+//! or the commits of any branch that say what a person looks for.
 
 #![expect(
     clippy::needless_pass_by_value,
@@ -140,7 +140,8 @@ fn pull_request_title(subject: &str, body: &str) -> Option<String> {
 
 /// Newest first, 200 at a time: the commits made on the branch and the merges into it, or with a
 /// `query` every commit of the history that a search finds. `from` is what the first page answered,
-/// `skip` the commits already shown. `null` outside a repository.
+/// `skip` the commits already shown. A `query` without `from` looks through every branch, for the
+/// history that a person searches draws them all. `null` outside a repository.
 #[tauri::command(async)]
 pub fn git_repository_history(
     vault_path: String,
@@ -152,7 +153,13 @@ pub fn git_repository_history(
         let Some(repo_root) = find_repo_root(&GrantedVault::named_or_code(&vault_path)?)? else {
             return Ok(None);
         };
-        let from = match from.filter(|from| !from.is_empty()) {
+        let from = from.filter(|from| !from.is_empty());
+        let reach = if from.is_none() {
+            Reach::EveryBranch
+        } else {
+            Reach::From
+        };
+        let from = match from {
             Some(from) if valid_hash(&from) => Some(from),
             Some(_) => return Err(coded("git-command-failed", "not a commit")),
             None => read_head(&repo_root)?,
@@ -166,13 +173,22 @@ pub fn git_repository_history(
         };
         let skip = usize::try_from(skip).unwrap_or(usize::MAX);
         let query = Query::new(query.as_deref().unwrap_or_default());
-        let (commits, more) = read_page(&repo_root, &from, skip, query.as_ref())?;
+        let (commits, more) = read_page(&repo_root, &from, reach, skip, query.as_ref())?;
         Ok(Some(GitRepositoryHistory {
             from,
             commits,
             more,
         }))
     })
+}
+
+/// Whose commits a search looks through.
+#[derive(Clone, Copy)]
+enum Reach {
+    /// Those that the commit it starts from holds.
+    From,
+    /// Those of every branch too, here and on a remote.
+    EveryBranch,
 }
 
 /// What a person looks for: the words as typed, whatever their case and line breaks.
@@ -234,11 +250,12 @@ pub(crate) fn merged_commits(
 fn read_page(
     repo_root: &Path,
     from: &str,
+    reach: Reach,
     skip: usize,
     query: Option<&Query>,
 ) -> Result<(Vec<GitPastCommit>, bool), String> {
     if let Some(query) = query {
-        return search(repo_root, from, skip, query);
+        return search(repo_root, from, reach, skip, query);
     }
     let (mut commits, more) = read_bounded(repo_root, "--first-parent", skip, &[from], None)?;
     brought_by_merges(repo_root, &mut commits);
@@ -281,17 +298,20 @@ fn read_bounded(
 fn search(
     repo_root: &Path,
     from: &str,
+    reach: Reach,
     skip: usize,
     query: &Query,
 ) -> Result<(Vec<GitPastCommit>, bool), String> {
+    let every: &[&str] = match reach {
+        Reach::From => &[],
+        Reach::EveryBranch => &["--branches", "--remotes"],
+    };
     let args = [
-        "log",
-        "--encoding=UTF-8",
-        COMMIT_FORMAT,
-        "--end-of-options",
-        from,
-        "--",
-    ];
+        &["log", "--encoding=UTF-8", COMMIT_FORMAT],
+        every,
+        &["--end-of-options", from, "--"],
+    ]
+    .concat();
     let mut left_to_skip = skip;
     let mut commits = Vec::new();
     let mut merges = HashMap::new();

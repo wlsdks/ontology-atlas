@@ -18,40 +18,42 @@ const TERTIARY = 'text-[color:var(--color-text-tertiary)]';
 const RULE = 'border-t border-[color:var(--color-border-soft)]';
 const Authored = ({ text }: { text: string }) => <AuthoredText text={text} codeClassName="font-mono text-body" />;
 
-function Part({ id, title, count, children }: { id: string; title: string; count?: number; children: ReactNode }) {
+function Part({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className="min-w-0">
       <h3 id={id} className="mb-2 text-title leading-title font-[var(--font-weight-emphasis)]">
         {title}
-        {count ? <span className={cn('ml-1.5 font-normal tabular-nums', TERTIARY)}>{count}</span> : null}
       </h3>
       {children}
     </section>
   );
 }
 
-/** What the ticket left, each line with what the person can make of it, and what was done and why. */
-export function BelowTicket({ ticket, list, root, words, onSeeAll, onOpen }: { ticket: OpenedTicket; list: TicketsRead; root: string; words: TicketWords; onSeeAll: (about: string) => void; onOpen: (number: string) => void }) {
-  const t = useTranslations('tickets');
+/** The lines a ticket left, those nobody settled first. */
+export const leftOf = (ticket: OpenedTicket, list: TicketsRead) => leftLines(ticket.row.number, ticket.left, list.keeps.groups);
+
+/** What the ticket left, each line with what the person can make of it. */
+export function WhatIsLeft({ ticket, list, root, onSeeAll, onOpen }: { ticket: OpenedTicket; list: TicketsRead; root: string; onSeeAll: (about: string) => void; onOpen: (number: string) => void }) {
   const focus = useFocusIntent();
   // Its line stands elsewhere once it is settled or taken back, and the focus goes along.
   const follow = (key: string) => focus.focus(key);
-  const { open, settled } = leftLines(ticket.row.number, ticket.left, list.keeps.groups);
-  const hasLeft = open.length + settled.length > 0;
-  const hasWhy = ticket.did.length + ticket.decided.length + ticket.found.length > 0;
-  if (!hasLeft && !hasWhy && ticket.from.length === 0) return null;
+  const { open, settled } = leftOf(ticket, list);
   return (
-    <div className={cn('mt-6 grid gap-x-14 gap-y-6', hasLeft && hasWhy && '@min-[1120px]/ticket:grid-cols-[minmax(0,1.22fr)_minmax(0,1fr)]')}>
-      {hasLeft ? (
-        <Part id="ticket-left" title={t('left')} count={open.length}>
-          <ul data-testid="ticket-left">
-            {open.map((line) => <OpenLine key={line.line} ticket={ticket.row.number} line={line} root={root} onSeeAll={onSeeAll} pressRef={focus.target(`open ${line.line}`)} onSettled={() => follow(`settled ${line.line}`)} />)}
-            {settled.map((line) => <SettledLine key={line.line} ticket={ticket.row.number} line={line} list={list} root={root} onOpen={onOpen} pressRef={focus.target(`settled ${line.line}`)} onTakenBack={() => follow(`open ${line.line}`)} />)}
-          </ul>
-        </Part>
-      ) : null}
+    <ul data-testid="ticket-left" className="mt-2 [&>li:first-child]:border-t-0">
+      {open.map((line) => <OpenLine key={line.line} ticket={ticket.row.number} line={line} root={root} onSeeAll={onSeeAll} pressRef={focus.target(`open ${line.line}`)} onSettled={() => follow(`settled ${line.line}`)} />)}
+      {settled.map((line) => <SettledLine key={line.line} ticket={ticket.row.number} line={line} list={list} root={root} onOpen={onOpen} pressRef={focus.target(`settled ${line.line}`)} onTakenBack={() => follow(`open ${line.line}`)} />)}
+    </ul>
+  );
+}
+
+/** What was done and why, and the lines of other tickets this one was made of. */
+export function BelowTicket({ ticket, words, onOpen }: { ticket: OpenedTicket; words: TicketWords; onOpen: (number: string) => void }) {
+  const hasWhy = ticket.did.length + ticket.decided.length + ticket.found.length > 0;
+  if (!hasWhy && ticket.from.length === 0) return null;
+  return (
+    <div className="mt-6 grid gap-y-6">
       {hasWhy ? <Why ticket={ticket} words={words} /> : null}
-      {ticket.from.length > 0 ? <div className="col-span-full"><WrittenFrom ticket={ticket} onOpen={onOpen} /></div> : null}
+      {ticket.from.length > 0 ? <WrittenFrom ticket={ticket} onOpen={onOpen} /> : null}
     </div>
   );
 }

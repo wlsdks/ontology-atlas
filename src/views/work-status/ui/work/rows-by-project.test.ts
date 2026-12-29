@@ -2,9 +2,9 @@ import { expect, it } from 'vitest';
 
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 
-import { sessionOf } from '../../model/monitor.fixture';
+import { sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
 import { rowsByProject } from './rows-by-project';
-import type { WorkRow } from './work-rows';
+import type { WorkRow } from '@/widgets/work-monitor';
 
 const task = (key: string, repository: string): WorkRow => ({ kind: 'task', key, task: { ...startedTask, id: key, repository }, session: null, here: [] });
 const keysOf = (rows: WorkRow[]) => rowsByProject(rows, '/dev/front').map(({ repository, rows: of }) => [repository, of.map(({ key }) => key)]);

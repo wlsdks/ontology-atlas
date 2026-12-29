@@ -1,5 +1,4 @@
 {
-  "tileLabel": "Git",
   "title": "Git",
   "loading": "正在检查此文件夹的更改…",
   "loadError": "无法读取此文件夹的更改",
@@ -188,7 +187,8 @@
     "context": {
       "ego": "这个概念的邻居"
     },
-    "broughtIn": "通过合并引入"
+    "broughtIn": "通过合并引入",
+    "fetchWritesOver": "在这里获取会覆盖本地分支，所以没有获取。确实需要时，请在终端中获取。"
   },
   "monitorWorktrees": "还有 {count} 个已合并的工作树。在工作页面中清理",
   "tabs": {
@@ -196,7 +196,8 @@
     "documents": "文档"
   },
   "calm": {
-    "clean": "没有要提交的更改"
+    "clean": "没有要提交的更改",
+    "lastCommit": "最近一次提交"
   },
   "turnWait": "正在等待：{behind, select, commit {当前提交} pull {拉取} push {推送} fetch {获取} file {文件更改} merge {中止合并} settings {Git 设置更改} recheck {已核对概念的提交} fix {创建修复用工作树} other {修复或工作树清理}}结束后立即开始。",
   "bar": {
@@ -207,7 +208,6 @@
     "lastFetchJustNow": "上次获取：刚刚",
     "noFetch": "没有获取记录",
     "noRemote": "提交保存在这台电脑上",
-    "noBranch": "不在分支上",
     "pushSkipsHook": "Atlas 会跳过 pre-push 钩子。",
     "pullInWay": "未拉取。请先移走拉取会覆盖的文件：{name}{more, plural, =0 {} other {，另有 # 个}}",
     "pullChanged": "未拉取。请先提交这些阻碍拉取的文件更改：{name}{more, plural, =0 {} other {，另有 # 个}}",
@@ -219,14 +219,14 @@
       "detached": "切换到分支后即可操作",
       "merging": "请先完成或中止合并。"
     },
-    "justNow": "刚刚",
     "hint": {
       "fetch": "查看远程是否有新提交。你的文件不会改变。",
       "pull": "把 {upstream} 的新提交带入此文件夹。",
       "push": "把此分支的提交发送到 {upstream}。",
       "newBranch": "为新工作创建分支并切换过去。",
       "stash": "先收起未提交的文件，可从贮藏中取回。"
-    }
+    },
+    "justNow": "刚刚"
   },
   "pullNotice": {
     "failed": "未能拉取",
@@ -667,7 +667,6 @@
     "seeChanges": "查看 Changes",
     "leftKept": "你离开的提交还在。",
     "leftKeep": "要长期保留，请放进新分支。",
-    "leftNewBranch": "从该提交新建分支…",
     "newBranchAsks": "新建分支…",
     "leftFacts": "<b>{commit}</b>，你离开的提交",
     "backPopped": "{count, plural, =0 {已返回。} other {已返回，# 个文件也已恢复。}}",
@@ -846,10 +845,7 @@
   "autoPull": {
     "name": "自动拉取 {branch}",
     "nameAlone": "自动拉取",
-    "on": "开",
-    "off": "关",
     "value": {
-      "off": "打开后每 10 分钟",
       "checking": "正在检查 origin",
       "current": "已是最新",
       "brought": "{time} 取得 {count, number} 个提交",
@@ -868,7 +864,8 @@
       "unread": "无法读取",
       "agentAsks": "等待：你的回答",
       "notFollowing": "未跟踪 origin",
-      "cannotAsk": "无法检查 origin"
+      "cannotAsk": "无法检查 origin",
+      "noOriginBranch": "没有 origin/{branch}"
     },
     "panel": {
       "off": {
@@ -947,6 +944,10 @@
       },
       "cannotAsk": {
         "title": "Atlas 无法在这里检查 origin"
+      },
+      "noOriginBranch": {
+        "title": "上次获取时没有 origin/{branch}",
+        "body": "请按“获取”再检查一次，然后打开。"
       }
     },
     "place": {
@@ -968,7 +969,7 @@
       "gitRefused": "Git 的回应：{said} 什么都没有改变。{pull}",
       "gitRefusedBare": "Git 拒绝了。什么都没有改变。{pull}",
       "repositorySettings": "这个仓库的 Git 设置会启动其他程序，所以 Atlas 没有拉取任何内容。请先查看这些设置。",
-      "writesOverBranches": "在这里获取会覆盖本地分支，所以 Atlas 不会自动检查。",
+      "writesOverBranches": "这个仓库是镜像，获取会直接覆盖它的分支，所以 Atlas 不会自动检查。",
       "unread": "Git 没有说明仓库的状态。{pull}",
       "halfWritten": "Git 中途停止了。{files} 来自 origin，不是你的更改。请放弃这些更改，然后按“拉取”。",
       "halfWrittenThere": "Git 中途停止了。{folder} 中的 {files} 来自 origin，不是你的更改。请在那里放弃这些更改，然后在那里按“拉取”。",
@@ -981,7 +982,8 @@
       "otherAddress": "origin 的地址与打开时不同。要使用新地址，请关闭后再打开。",
       "otherBranch": "origin 的默认分支现在是 {other}。要拉取那个分支，请关闭后再打开。",
       "branchGone": "origin 已经没有 {branch}。请看看它是否改了名字。",
-      "cannotAsk": "这个仓库用自己的程序登录，所以 Atlas 不会检查 origin。在终端中获取后，新提交仍会进来。也可以把这个设置移到全局 Git 配置。"
+      "cannotAsk": "这个仓库的 Git 设置为登录或验证签名指定了自己的程序，所以 Atlas 不会检查 origin。在终端中获取后，新提交仍会进来。也可以把这个设置移到全局 Git 配置。",
+      "otherCase": "{folder} 文件夹打开的是 {other}，不是 {branch}。这个磁盘把两个名称当作同一个分支，所以拉取新提交后，那里的文件仍会是旧的。请在那里运行：git checkout {branch}"
     },
     "notSet": "无法切换，开关保持原样。",
     "ask": "再次检查",

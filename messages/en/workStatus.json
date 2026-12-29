@@ -18,7 +18,7 @@
       "on": "On",
       "off": "Off"
     },
-    "status": "Atlas reads {tool}'s own session list to show which sessions wait for you. While Work, Needs you or Git is open it runs <code>{command}</code> every 10 seconds, and a second after a {tool} session starts or ends. On a Mac it also runs it for the menu bar, with no screen open: after a session changes, and every 5 minutes, or more often while the list cannot be read or changes go unannounced. It has no network access, and Atlas writes nothing.",
+    "status": "Atlas reads {tool}'s own session list to show which sessions wait for you. While Work, This computer, Needs you or Git is open it runs <code>{command}</code> every 10 seconds, and a second after a {tool} session starts or ends. On a Mac it also runs it for the menu bar, with no screen open: after a session changes, and every 5 minutes, or more often while the list cannot be read or changes go unannounced. It has no network access, and Atlas writes nothing.",
     "off": "Atlas does not read the {tool} session list, so it cannot say which session waits for you or has finished replying.",
     "unreadable": "Atlas could not read {tool}'s session list: {reason}",
     "absent": "{tool} is not on this computer.",
@@ -61,7 +61,7 @@
     "files": {
       "label": "File names",
       "caption": "Shows which files each worktree changed.",
-      "status": "While Work is open, Atlas keeps the names of changed files from the Git read that counts them: up to 500 not committed and 60 committed in each worktree. It opens none of them, keeps the names in memory only and sends nothing."
+      "status": "While Work, or the last 15 minutes or the disk of This computer, is open, Atlas keeps the names of changed files from the Git read that counts them: up to 500 not committed and 60 committed in each worktree. It opens none of them, keeps the names in memory only and sends nothing."
     }
   },
   "names": {
@@ -74,7 +74,7 @@
     "off": "Atlas does not watch for file changes. A worktree shows a change the next time Atlas reads Git."
   },
   "load": {
-    "status": "Every 5 seconds while Work, the panel of this computer or the panel in the menu bar is open, Atlas reads how much memory and CPU each agent, the commands it started and every other program of yours on this Mac are using, which of them listen on a port, and how busy this Mac's memory, CPU and GPU are. For a program that listens on a port, it also reads the folder it runs in and shows the folder's name. If that is a Node.js or Python program, macOS hands over its whole command line and environment variables; Atlas keeps the script's file name and erases the rest at once. The panel also reads how much of the disk is free, how hot this Mac is and how fast its fans turn. For the figures in the bar at the foot of the window, Atlas reads the memory, the CPU and the number of open ports every 15 seconds on the other screens too, while the window is seen. Atlas opens no program's files. Reading writes nothing and sends nothing. When you stop a server, Atlas adds one line to a log on this Mac: the time, the port, the kind of server and the result.",
+    "status": "Every 5 seconds while Work, the page or panel of this computer or the panel in the menu bar is open, Atlas reads how much memory and CPU each agent, the commands it started and every other program of yours on this Mac are using, which of them listen on a port, and how busy this Mac's memory, CPU and GPU are. For a program that listens on a port, it also reads the folder it runs in and shows the folder's name. If that is a Node.js or Python program, macOS hands over its whole command line and environment variables; Atlas keeps the script's file name and erases the rest at once. The panel also reads how much of the disk is free, how hot this Mac is and how fast its fans turn. For the figures in the bar at the foot of the window, Atlas reads the memory, the CPU and the number of open ports every 15 seconds on the other screens too, while the window is seen. For a program that belongs to an app, it asks macOS for the app's identifier and icon and keeps them in memory only; Atlas opens none of a program's files. Reading writes nothing and sends nothing. When you stop a server, Atlas adds one line to a log on this Mac: the time, the port, the kind of server and the result.",
     "off": "Atlas does not read memory, CPU, GPU or ports.",
     "tool": {
       "agent": "Agent programs",
@@ -85,6 +85,10 @@
       "python": "Python",
       "git": "Git",
       "other": "Other programs"
+    },
+    "plain": {
+      "terminal": "Terminal commands",
+      "webPage": "Web page in an app"
     }
   },
   "unreadable": "{repo} was not read",
@@ -180,7 +184,7 @@
     "cancel": "Cancel"
   },
   "live": {
-    "status": "Every 5 seconds while Work is open, Atlas reads from {tool}'s own session files on this computer the last 15 minutes of each agent's and subagent's steps: the command or tool, what it works on, when each started and ended, whether it failed, the question it asks, a subagent's task, a script's description and the context size. It keeps all of this in memory only, never writes it down or sends it, and drops it when you switch this off.",
+    "status": "Every 5 seconds while Work or This computer is open, or a ticket whose agent works, Atlas reads from {tool}'s own session files on this computer the last 15 minutes of each agent's and subagent's steps: the command or tool, what it works on, when each started and ended, whether it failed, the question it asks, a subagent's task, a script's description and the context size. It keeps all of this in memory only, never writes it down or sends it, and drops it when you switch this off.",
     "off": "Atlas reads no step, so each row shows only its state."
   },
   "preview": {
@@ -348,11 +352,8 @@
     "running": "running",
     "peak": "High {value}",
     "summary": "Now {now} · high {high} · {time}",
-    "asTable": "Show as table",
-    "asChart": "Show as chart",
     "time": "Time",
-    "toolsColumn": "Tool uses",
-    "command": "Running then"
+    "toolsColumn": "Tool uses"
   },
   "resources": {
     "cpu": "CPU",
@@ -379,8 +380,8 @@
     "disk": "Disk",
     "usedOf": "<figure>{used}</figure> / {total} {unit}",
     "left": "{left} free",
-    "chart": "CPU and memory chart",
-    "needsFolder": "Choose a code folder to see here what uses the CPU, the memory and the ports."
+    "needsFolder": "Choose a code folder to see here what uses the CPU, the memory and the ports.",
+    "seeAll": "See everything"
   },
   "disk": {
     "line": "About {size} GB of build cache to clear",
@@ -575,6 +576,7 @@
       "now": "just now",
       "deleted": "deleted",
       "none": "No file has changed yet",
+      "tidied": "Bring it back to see the changed files",
       "noneFound": "No change found, though Atlas may not see every one",
       "total": "Changed files {count, number}",
       "atLeast": "At least {count, number} changed files",
@@ -634,7 +636,8 @@
       "notSaved": "The new name could not be saved on this computer, so the old one stays. Try again in a moment.",
       "branchGone": "This branch is not in the repository any more. Choose another branch.",
       "branchOpenHere": "This branch is already open in {folder}, so no worktree can be made for it. Choose another branch.",
-      "branchHasTask": "A task already works on this branch. Open it in the list and go on there."
+      "branchHasTask": "A task already works on this branch. Open it in the list and go on there.",
+      "holdsFiles": "Uncommitted files of this task are still kept. Bring the worktree back, then take the task off the list."
     },
     "starting": "Starting",
     "lookThere": "Look at its terminal",
@@ -676,7 +679,8 @@
       "repositoryNotFound": "The repository of this task was not found. It may have been moved, or its disk is not connected. Once it is back at this place, you can continue.",
       "notGranted": "Atlas may not open this repository any more. Choose its folder again to continue.",
       "notBegun": "This task never started. It has no worktree; only the branch below is left. Take it off the list and start in a new worktree.",
-      "notBegunNothingLeft": "This task never started, and nothing of it is left. Take it off the list and start in a new worktree."
+      "notBegunNothingLeft": "This task never started, and nothing of it is left. Take it off the list and start in a new worktree.",
+      "tidied": "{count, plural, =0 {This worktree was cleared away. Its commits are on the branch below.} one {This worktree was cleared away. # uncommitted file is kept, and its commits are on the branch below.} other {This worktree was cleared away. # uncommitted files are kept, and its commits are on the branch below.}}"
     },
     "placeWord": {
       "gone": "Worktree not in place",
@@ -685,7 +689,8 @@
       "unfinished": "Worktree not finished",
       "unknown": "Worktree not checked yet",
       "repositoryNotFound": "Repository not found",
-      "notGranted": "Folder needs choosing again"
+      "notGranted": "Folder needs choosing again",
+      "tidied": "Cleared away"
     },
     "lost": {
       "damaged": "{count, plural, one {The note of # earlier task is damaged} other {The notes of # earlier tasks are damaged}}, so the list leaves it out. Worktrees and branches are still there.",
@@ -702,22 +707,19 @@
     "panels": {
       "foldList": "Collapse task list",
       "openList": "Expand task list",
-      "foldResult": "Collapse changed files and terminals",
-      "openResult": "Expand changed files and terminals"
+      "foldResult": "Collapse changed files",
+      "openResult": "Expand changed files"
     },
     "marks": {
-      "terminalFailed": "Terminal failed",
-      "terminalFinished": "Terminal finished",
       "overlap": "Overlap {count}"
     },
     "programFinished": "finished",
-    "programFailed": "failed",
     "noteOf": "Its note, {count}-character command",
     "wantsCommand": "It wants to run a command",
     "readThere": "{count} characters, read in its terminal",
     "readInChat": "{count} characters, read in its chat",
     "answerThere": "Answer in its terminal",
-    "result": "Changed files and terminals",
+    "result": "Changed files",
     "stopped": "Stopped",
     "file": {
       "new": "new file",
@@ -818,6 +820,7 @@
       "undo": "Undo"
     },
     "openElsewhere": "Open in a terminal outside Atlas",
+    "openInAtlas": "Open in a terminal of Atlas",
     "closePlace": "Close and go back to the task",
     "create": "Create worktree",
     "createAgain": "Create again",
@@ -876,8 +879,6 @@
     "keepsMaking": "Goes on if you close this",
     "noCommitYet": "Make a first commit, then create one",
     "noCommitName": "No commits",
-    "there": "Worktrees already here",
-    "thereAll": "Show all",
     "notice": {
       "made": "Created the worktree ‘{branch}’",
       "open": "Open",
@@ -889,7 +890,21 @@
     "again": "Try again",
     "chooseFolder": "Choose the folder",
     "folder": "Folder",
-    "noTerminalOpen": "No terminal is open in this worktree."
+    "noTerminalOpen": "No terminal is open in this worktree.",
+    "shellStarts": "The shell is starting.",
+    "tabs": {
+      "add": "New tab",
+      "agents": "Agents",
+      "commands": "Project commands",
+      "newWorktree": "New worktree…",
+      "signIn": "Needs sign-in",
+      "accountUnknown": "Account not readable",
+      "accountUnknownHere": "Atlas could not read which Claude Code account this project uses. Claude Code started here now uses the terminal's own account.",
+      "fiveHour": "5-hour use {percent, number}%",
+      "weekly": "Weekly use {percent, number}%",
+      "failed": "The terminal did not open",
+      "restart": "Start again"
+    }
   },
   "conversation": {
     "view": {
@@ -936,5 +951,59 @@
       "gap": "{from} to {to} is missing here.",
       "gapAround": "Something around {time} is missing here."
     }
+  },
+  "worktreeCard": {
+    "card": "Worktree of {name}",
+    "doing": "{who}, {what}",
+    "reads": "Looking at the folder…",
+    "readsText": "Checking whether it can be cleared away.",
+    "goes": "{count, plural, =0 {Every changed file is committed} one {# file stays when you clear this away} other {# files stay when you clear this away}}",
+    "goesText": "{count, plural, =0 {The branch stays, and only the folder goes.} other {Git keeps them here. Only the folder goes.}}",
+    "tidy": "Clear away now",
+    "tidying": "Clearing away…",
+    "kept": "Stays",
+    "gone": "Goes",
+    "uncommitted": "{count, plural, one {# uncommitted file} other {# uncommitted files}}",
+    "files": "{count, plural, one {# kept file} other {# kept files}}",
+    "ignored": "{count, plural, one {# file Git ignores} other {# files Git ignores}}",
+    "more": "and {count} more",
+    "comesBack": "Comes back. You may have to install or build again.",
+    "see": "See",
+    "copy": "Copy",
+    "copyPath": "Copy path",
+    "fileManager": "{app, select, finder {Show in Finder} explorer {Show in Explorer} other {Show in file manager}}",
+    "running": "{what, select, terminal {A terminal is open in it} resting {An agent is open in it} other {It stays while the agent works}}",
+    "runningText": "{what, select, terminal {End the terminal to clear the worktree away.} other {End the agent to clear the worktree away.}}",
+    "end": "{what, select, terminal {End terminal} other {End agent}}",
+    "tidied": "This worktree is cleared away",
+    "tidiedText": "Only its folder was removed, {age} ago.",
+    "bringBack": "Bring back",
+    "bringingBack": "Bringing back…",
+    "held": "{count, plural, one {# file is not back yet} other {# files are not back yet}}",
+    "heldText": "Git keeps them on this computer. If files in the folder stand in their way, move those and press again.",
+    "heldName": "If they stay away, give your agent this name.",
+    "copyHeldName": "Copy Git name",
+    "giveBack": "Put files back",
+    "stays": "It cannot be cleared away now",
+    "stay": {
+      "agent": "An agent works in this folder.",
+      "program": "Another program uses this folder. End it, then open this card again.",
+      "terminal": "A terminal of another app is open in this folder. Close it, then open this card again.",
+      "locked": "Git holds this worktree locked. Unlock it in a terminal with git worktree unlock.",
+      "unfinished": "A merge or rebase is not finished. Finish or abort it, then open this card again.",
+      "holds-worktree": "Another worktree lies in this folder.",
+      "submodule": "It has a submodule, which could not be brought back as it is.",
+      "secret": "It has files that may hold secrets. Move them, then open this card again.",
+      "too-much": "Its files are too large or too many to keep in Git. Move or remove them, then open this card again.",
+      "cannot-hold": "It has files that Git cannot keep as they are. Commit or move them, then open this card again.",
+      "being-written": "Files in it are being written now. Open this card again in a moment.",
+      "no-branch": "It is on no branch. Make one, then open this card again.",
+      "opened": "This folder is on Atlas's list of folders. Take it off the list, then open this card again.",
+      "untold": "Atlas could not read all of the folder, so it stays. Open this card again in a moment."
+    },
+    "leftOnDisk": "Not all of the folder could be removed. What is left of it is in {folder}.",
+    "inTheWay": "The folder is back, but {count, plural, one {# file is} other {# files are}} not yet. Git keeps them on this computer.",
+    "stillHeld": "They could not be put back this time.",
+    "notKnown": "Atlas could not tell how it ended. Open this card again to see how it stands."
   }
 }

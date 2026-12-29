@@ -417,13 +417,11 @@ test("an amount is picked, kept and switched off again, and Clear is there witho
   expect(asked.filter(({ ask }) => ask === "offer").map(({ input }) => input?.amount)).toEqual(["gb200", null]);
 });
 
-test("a disk that runs out is said in the bar whatever is open, and a press opens the panel", async ({ page }) => {
+test("a disk that runs out is said in the bar while Work is open, and a press opens the panel", async ({ page }) => {
   await openResources(page, CALM, { buildOutput: DISK.ruleRunsOut });
   const short = page.getByTestId("work-disk");
-  for (const view of ["timeline", "worktrees"] as const) {
-    await openView(page, view);
-    await expect(short).toHaveText("61 GB left on disk");
-  }
+  await openView(page, "worktrees");
+  await expect(short).toHaveText("61 GB left on disk");
   await short.click();
   await expect(page.getByTestId("monitor-disk-free")).toHaveAttribute("data-tone", "low");
   await setBuildOutput(page, DISK.ruleChecked);

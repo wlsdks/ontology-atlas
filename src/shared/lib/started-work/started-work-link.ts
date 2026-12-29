@@ -20,6 +20,31 @@ export interface BaseGone {
   base: string;
 }
 
+/** Which rules one task reads: those of its folder, or a version the person saved. */
+export type ChosenRules = { kind: 'folder' } | { kind: 'version'; number: number };
+
+/** Why a saved version of the rules could not be used, so that nothing was started. */
+export type RulesUnusable =
+  /** It was deleted. */
+  | 'gone'
+  | 'damaged'
+  | 'writtenByNewerAtlas'
+  | 'unreadable'
+  /** A link stands where the copy would lie, or on the way there. */
+  | 'throughLink'
+  /** The repository has files of its own there. */
+  | 'placeTaken'
+  /** Another agent still reads a copy there. */
+  | 'placeInUse'
+  /** Somebody wrote in the copy of an earlier run, so it stays. A task may say so as its agent ends. */
+  | 'copyChanged'
+  /** Settings of the person or the project could not be read, so it is not known what the agent may not read. */
+  | 'settingsUnread'
+  | 'noRoom'
+  | 'notWritten'
+  /** What the person's shell opens for `claude` may not take them: an alias, a function, another program, an older version, or one on another account's folder. */
+  | 'otherProgram';
+
 /** Why nothing was made or changed. */
 export type StartedWorkRefusal =
   /** Not a Mac, or not the app. */
@@ -61,6 +86,8 @@ export type StartedWorkRefusal =
   | { is: 'agentRuns' }
   /** A task is taken off only once its terminals have ended. */
   | { is: 'terminalsRun' }
+  /** Git holds files of its folder still, which only bringing them back or the list can reach. */
+  | { is: 'holdsFiles' }
   /** Git lists no such folder any more. */
   | { is: 'folderGone' }
   /** See `FolderPlace`: `moved`, `notItsCheckout`, `unfinished`, `unknown`. */
@@ -70,6 +97,8 @@ export type StartedWorkRefusal =
   | { is: 'folderUnknown' }
   /** The account of Claude Code does not open, so nothing was started: `folderGone`, `noConversation`, `notListed`, `listLost`, or what the check before a start found, as in `TaskAccount.check`. */
   | { is: 'account'; why: AccountRefusal }
+  /** The task reads a saved version of the rules, and it could not be used. */
+  | { is: 'rules'; version: number; why: RulesUnusable }
   /** The kept line of the work could not be removed, so the work stays listed. */
   | { is: 'lineStays'; reason: string }
   /** The disk did not take the change, so nothing changed. */
@@ -137,6 +166,8 @@ export type TaskAgent =
   | { is: 'paused' }
   /** The person's shell knows no `claude`. */
   | { is: 'notFound' }
+  /** What the shell opens for `claude` may not take the task's version of the rules, so nothing was started. */
+  | { is: 'takesNoOtherRules' }
   /** It ended and the person's shell is there. `status` 1 is also a No to "Trust this folder?". */
   | { is: 'ended'; status: number };
 
@@ -214,6 +245,10 @@ export interface StartedTask {
   folder: string;
   /** The account of Claude Code it runs on for good. Null for the terminal's own. */
   account: TaskAccount | null;
+  /** The model that was picked for it, as `--model` takes it. Null leaves it to the person's own settings. */
+  model: string | null;
+  /** The saved version of the rules it reads at every start; `refused` says why the last start began nothing. Null for its folder's own. */
+  rules: { version: number; refused: RulesUnusable | null } | null;
   /** The commit the branch began at. Null after a restart where Git's history of the branch no longer has it. */
   commit: string | null;
   /** The task started from `base`, as `branch` was not there. Null after a restart too. */
@@ -231,6 +266,12 @@ export interface StartedTask {
   fromEarlierRun: 'agentOpened' | 'noAgentOpened' | null;
   /** Null until Git made a folder; the list has always looked. */
   place: FolderPlace | null;
+  /**
+   * A person cleared the folder away at `at`, and `files` changed or new files of it are held in Git. With `place`
+   * at `there` the folder stands again and those files do not. `name` is what Git holds them under. Null while
+   * nothing of the folder is held.
+   */
+  tidied: { at: number; files: number; name: string } | null;
   /** Whether the work is listed again after a restart of Atlas. */
   isKept: boolean;
   /** What earlier failed tries of the same box made and could not clear away; each names something. */
@@ -277,7 +318,7 @@ export type StartAnswer =
         | { is: 'account'; why: AccountRefusal }
         | { is: 'ended' }
         /** The folder is not the one that was made for the task, or Git did not say; `continueTask` looks again. */
-        | Extract<StartedWorkRefusal, { is: 'notGranted' | 'noRepository' | 'folderGone' | 'folderMoved' | 'folderReplaced' | 'folderUnfinished' | 'folderUnknown' }>;
+        | Extract<StartedWorkRefusal, { is: 'notGranted' | 'noRepository' | 'folderGone' | 'folderMoved' | 'folderReplaced' | 'folderUnfinished' | 'folderUnknown' | 'rules' }>;
     }
   /** This box was started before, as `task`, which may still be in the making. Nothing new was made. */
   | { is: 'alreadyStarted'; task: StartedTask }
@@ -315,6 +356,9 @@ export interface StartRequest {
   goesOnWith?: string;
   /** The person's shell opens and no agent: `message` names the branch and is given to nobody. */
   opensTerminalOnly?: boolean;
+  model?: string;
+  /** Left out, the usual ones of the model count. */
+  rules?: ChosenRules;
 }
 
 /** A folder the person picked. `id` stands for it in `ChosenPlace`, for this project and until Atlas is closed. */
@@ -344,9 +388,10 @@ export interface StartedWorkLink {
   /**
    * Claude Code in a new terminal: its conversation, else a new one, with the first message only where `holdsMessage`.
    * A `message` that is not empty goes into that conversation as the next one, and into no new one.
-   * The terminal's id. On an account of the list the row's `check` comes first.
+   * The terminal's id. On an account of the list the row's `check` comes first. `withTheFoldersRules` gives up
+   * the task's version of the rules for good.
    */
-  continueTask(task: string, message: string, size: TerminalSize): Promise<Told<string>>;
+  continueTask(task: string, message: string, size: TerminalSize, withTheFoldersRules?: true): Promise<Told<string>>;
   /** The person's own shell in the task's folder. The terminal's id. */
   openTerminal(task: string, size: TerminalSize): Promise<Told<string>>;
   /**

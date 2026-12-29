@@ -17,7 +17,7 @@ const VACANT = 'px-7 py-6';
 const VACANT_TITLE = 'text-title leading-title font-[var(--font-weight-emphasis)]';
 const SAYS = 'mt-1 max-w-[38.75rem] text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]';
 
-interface AloneProps {
+export interface AloneProps {
   ticket: OpenedTicket;
   root: string;
   words: TicketWords;
@@ -56,7 +56,7 @@ export function NotTaken(props: AloneProps) {
   const { row } = ticket;
   return (
     <>
-      <TicketHead ticket={ticket} action={<Button size="sm" variant="ghost" data-testid="ticket-remove" busy={isRemoving} busyLabel={t('remove.doing')} onClick={remove} className="text-[color:var(--color-text-secondary)]">{t('remove.press')}</Button>} />
+      <TicketHead ticket={ticket} words={words} action={<Button size="sm" variant="ghost" data-testid="ticket-remove" busy={isRemoving} busyLabel={t('remove.doing')} onClick={remove} className="text-[color:var(--color-text-secondary)]">{t('remove.press')}</Button>} />
       <LoneStub
         testId="ticket-not-taken"
         className="mt-4.5"
@@ -86,8 +86,6 @@ export function Gone({ onAgain, ...props }: AloneProps & { onAgain: (asked: stri
   const { row, asked, commits } = ticket;
   const branch = row.branch;
   return (
-    <>
-      <TicketHead ticket={ticket} />
       <LoneStub
         testId="ticket-gone"
         className="mt-4.5"
@@ -113,6 +111,5 @@ export function Gone({ onAgain, ...props }: AloneProps & { onAgain: (asked: stri
           ) : null}
         </div>
       </LoneStub>
-    </>
   );
 }

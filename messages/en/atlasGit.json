@@ -1,5 +1,4 @@
 {
-  "tileLabel": "Git",
   "title": "Git",
   "loading": "Checking this folder for changes…",
   "loadError": "Could not read this folder's changes",
@@ -188,7 +187,8 @@
     "context": {
       "ego": "This concept on the map"
     },
-    "broughtIn": "brought in by a merge"
+    "broughtIn": "brought in by a merge",
+    "fetchWritesOver": "Nothing was fetched: it would write over your local branches here. If you mean to, fetch in a terminal."
   },
   "monitorWorktrees": "{count, plural, one {# merged worktree left} other {# merged worktrees left}}. Clean up in Work",
   "tabs": {
@@ -196,7 +196,8 @@
     "documents": "Documents"
   },
   "calm": {
-    "clean": "Nothing to commit"
+    "clean": "Nothing to commit",
+    "lastCommit": "Last commit"
   },
   "turnWait": "Waiting: this starts as soon as {behind, select, commit {the commit under way ends} pull {the pull ends} push {the push ends} fetch {the fetch ends} file {the change to a file ends} merge {the merge is given up} settings {the change to the Git settings ends} recheck {Atlas has committed the checked concepts} fix {Atlas has made the worktree of a fix} other {Atlas ends a fix or a worktree cleanup}}.",
   "bar": {
@@ -214,7 +215,6 @@
     "lastFetchJustNow": "Last fetch just now",
     "noFetch": "No fetch recorded",
     "noRemote": "Commits stay on this computer",
-    "noBranch": "No branch",
     "pushSkipsHook": "Atlas skips the pre-push hook.",
     "pullInWay": "Not pulled. First move {count, plural, one {the file} other {the files}} Pull would replace: {name}{more, plural, =0 {} other { and # more}}",
     "pullChanged": "Not pulled. First commit your changes to {count, plural, one {this file} other {these files}}: {name}{more, plural, =0 {} other { and # more}}",
@@ -671,7 +671,6 @@
     "seeChanges": "See Changes",
     "leftKept": "The commit you left is kept.",
     "leftKeep": "To keep it for long, put it in a new branch.",
-    "leftNewBranch": "New branch from that commit…",
     "newBranchAsks": "New branch…",
     "leftFacts": "<b>{commit}</b>, the commit you left",
     "backPopped": "{count, plural, =0 {Back.} one {Back. Your # file is back too.} other {Back. Your # files are back too.}}",
@@ -846,10 +845,7 @@
   "autoPull": {
     "name": "Auto-pull {branch}",
     "nameAlone": "Auto-pull",
-    "on": "On",
-    "off": "Off",
     "value": {
-      "off": "Every 10 min when on",
       "checking": "Checking origin",
       "current": "Up to date",
       "brought": "{time} · {count, plural, one {# commit} other {# commits}}",
@@ -868,7 +864,8 @@
       "unread": "Could not read",
       "agentAsks": "Waiting: your answer",
       "notFollowing": "Not following origin",
-      "cannotAsk": "Cannot check origin"
+      "cannotAsk": "Cannot check origin",
+      "noOriginBranch": "No origin/{branch} yet"
     },
     "panel": {
       "off": {
@@ -947,6 +944,10 @@
       },
       "cannotAsk": {
         "title": "Atlas cannot check origin here"
+      },
+      "noOriginBranch": {
+        "title": "No origin/{branch} since the last fetch",
+        "body": "Press Fetch to look again, then turn this on."
       }
     },
     "place": {
@@ -968,7 +969,7 @@
       "gitRefused": "Git said: {said} Nothing changed. {pull}",
       "gitRefusedBare": "Git refused. Nothing changed. {pull}",
       "repositorySettings": "This repository's Git settings would start another program, so Atlas brought nothing in. Look at those settings first.",
-      "writesOverBranches": "A fetch here would write over your local branches, so Atlas does not check by itself.",
+      "writesOverBranches": "This repository is a mirror: a fetch writes straight over its branches. Atlas does not check it by itself.",
       "unread": "Git did not say how this repository stands. {pull}",
       "halfWritten": "Git stopped halfway. {files} came from origin and {count, plural, one {is} other {are}} not your change. Discard {count, plural, one {it} other {them}}, then press Pull.",
       "halfWrittenThere": "Git stopped halfway. In {folder}, {files} came from origin and {count, plural, one {is} other {are}} not your change. Discard {count, plural, one {it} other {them}} there, then press Pull there.",
@@ -981,7 +982,8 @@
       "otherAddress": "origin has another address than when you turned this on. Turn it off and on again to use the new one.",
       "otherBranch": "The default branch of origin is now {other}. Turn this off and on again to pull that one.",
       "branchGone": "origin no longer has {branch}. Look whether it was renamed.",
-      "cannotAsk": "This repository signs in with a program of its own, so Atlas does not ask origin. Fetch in a terminal, and new commits still come in. Or move that setting to your global Git config."
+      "cannotAsk": "This repository's Git settings name their own program to sign in or to check signatures, so Atlas does not ask origin. Fetch in a terminal, and new commits still come in. Or move that setting to your global Git config.",
+      "otherCase": "{folder} is on {other}, not {branch}. This disk takes both names for one branch, so new commits would leave the files there behind. Run this there: git checkout {branch}"
     },
     "notSet": "The switch could not be changed, so it stayed as it was.",
     "ask": "Check again",

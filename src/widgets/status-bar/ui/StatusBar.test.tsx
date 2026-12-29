@@ -26,7 +26,7 @@ const [terminal, work] = twoAccounts.accounts as [AccountRow, AccountRow];
 
 function draw() {
   const presses = { onComputer: vi.fn(), onTrees: vi.fn(), onUsage: vi.fn() };
-  render(<IntlProvider locale="en" messages={en}><StatusBar isComputerOpen={false} isOnTrees={false} {...presses} /></IntlProvider>);
+  render(<IntlProvider locale="en" messages={en}><StatusBar isComputerOpen={false} isOnComputer={false} isOnTrees={false} {...presses} /></IntlProvider>);
   return presses;
 }
 
@@ -136,4 +136,14 @@ it('has no line for plans where the shell decides the account, since no press he
   draw();
   await act(async () => {});
   expect(screen.queryByTestId('status-bar-usage')).toBeNull();
+});
+
+it('is the open page on the page of the computer, where it raises no dialog', () => {
+  tell(calm);
+  const presses = { onComputer: vi.fn(), onTrees: vi.fn(), onUsage: vi.fn() };
+  render(<IntlProvider locale="en" messages={en}><StatusBar isComputerOpen={false} isOnComputer isOnTrees={false} {...presses} /></IntlProvider>);
+  const button = screen.getByTestId('work-computer');
+  expect(button).toHaveAttribute('aria-current', 'page');
+  expect(button).not.toHaveAttribute('aria-expanded');
+  expect(button).not.toHaveAttribute('aria-haspopup');
 });

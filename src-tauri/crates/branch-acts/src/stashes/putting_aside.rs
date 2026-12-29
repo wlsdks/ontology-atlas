@@ -124,7 +124,7 @@ fn prepared(
 /// only what this press made itself may it take off the list again.
 fn made_anew(turn: &Turn, top: &Path, here: &Here, message: Option<&str>) -> Result<Made, Halted> {
     for _ in 0..MAKES {
-        let made = make(turn, top, here, message)?;
+        let made = make(turn, top, here, message, &[])?;
         if !listed(top)?.contains(&made.hash) {
             return Ok(made);
         }

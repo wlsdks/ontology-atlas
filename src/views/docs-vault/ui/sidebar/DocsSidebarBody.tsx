@@ -46,7 +46,7 @@ import { resolveLocaleDisplayName } from "@/shared/lib/locale-text/locale-displa
 import { cn } from "@/shared/lib/cn";
 import { Chip, IconButton, RowButton, Surface, Tooltip, controlClass } from "@/shared/ui";
 import { OntologyMapKindGlyph } from "@/shared/ui/ontology-node/map-kind-glyph";
-import { pageRowClass } from "@/shared/ui/page-ground";
+import { PAGE_GROUND, pageRowClass } from "@/shared/ui/page-ground";
 import { fieldClass } from '@/shared/ui/control-class';
 import { useRovingRadioGroup } from "@/shared/lib/keyboard/use-roving-radio-group";
 
@@ -574,7 +574,7 @@ export function DocsSidebarBody({
                           <RowButton
                             active={active}
                             onClick={() => onSelect(doc.slug)}
-                            className={cn("group relative", pageRowClass(active, "pr-5"), !active && "hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-primary)]")}
+                            className={cn("group relative", pageRowClass(active), !active && "hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-primary)]")}
                           >
                             <DocumentMark doc={doc} />
                             <span className="min-w-0 flex-1 truncate">
@@ -631,7 +631,7 @@ export function DocsSidebarBody({
                       onClick={() => onSelect(record.slug)}
                       title={driftTitle || undefined}
                       aria-current={active ? "true" : undefined}
-                      className={cn("group relative", pageRowClass(active, "pr-5"), !active && "hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-primary)]")}
+                      className={cn("group relative", pageRowClass(active), !active && "hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-primary)]")}
                     >
                       <FileText size={ICON_SIZE.sm} className="flex-none opacity-60" aria-hidden />
                       <span className="min-w-0 flex-1 truncate">{record.path}</span>
@@ -664,11 +664,11 @@ export function DocsSidebarBody({
                 const active = selectedSlug === slug;
                 return (
                   <li key={slug} className="group">
-                    <div className={cn("relative flex items-stretch", !active && "pr-2.5")}>
+                    <div className="relative flex items-stretch pr-2.5">
                       <RowButton
                         active={active}
                         onClick={() => onSelect(slug)}
-                        className={cn("min-w-0 flex-1 pr-7", active ? pageRowClass(true, "pr-9.5") : "hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-primary)]")}
+                        className={cn("min-w-0 flex-1 pr-7", active ? PAGE_GROUND : "hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-primary)]")}
                       >
                         <Star
                           size={ICON_SIZE.sm}

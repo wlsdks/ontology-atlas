@@ -79,10 +79,11 @@ export function useFileLines(vaultPath: string, commit: string | null, listReadA
   const markSeen = useCallback(
     (paths: readonly string[]) => {
       if (commit !== null) return;
-      const { files: before } = readFiles.of(vaultPath);
+      const { files: before, endedAtMs } = readFiles.of(vaultPath);
       const read = paths.flatMap((path) => {
         const lines = held.get(path);
-        return !before.has(path) && lines?.answer.stamp ? [[path, { stamp: lines.answer.stamp, landedAtMs: lines.landedAtMs }] as const] : [];
+        const isOver = lines !== undefined && lines.landedAtMs < (endedAtMs.get(path) ?? 0);
+        return !before.has(path) && lines?.answer.stamp && !isOver ? [[path, { stamp: lines.answer.stamp, landedAtMs: lines.landedAtMs }] as const] : [];
       });
       if (read.length > 0) changeRead({ files: new Map([...before, ...read]) });
     },

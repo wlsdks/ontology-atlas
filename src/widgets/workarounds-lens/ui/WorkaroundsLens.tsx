@@ -97,7 +97,7 @@ export function WorkaroundsLens(props: WorkaroundsLensProps) {
         />
       </div>
       {/* The map beside the list, ending one chrome row above its bottom row, which the camera group keeps. */}
-      <div className={cn('@container/beside absolute bottom-[calc(var(--topology-relation-legend-bottom-inset)_+_var(--topology-index-legend-reserve))] left-[calc(var(--topology-index-width)_+_2*var(--topology-index-inset))] right-[var(--topology-node-popover-right-inset)] flex flex-col gap-4', placeReplacesList ? 'top-[var(--topology-index-top)]' : 'top-[var(--topology-node-popover-top)]')}>
+      <div className="@container/beside absolute bottom-[calc(var(--topology-relation-legend-bottom-inset)_+_var(--topology-index-legend-reserve))] left-[calc(var(--topology-index-width)_+_2*var(--topology-index-inset))] right-[var(--topology-node-popover-right-inset)] flex flex-col gap-4 top-[var(--topology-index-top)]">
         {selected ? (
           // Where the weeks reach under it, the place ends above them and scrolls.
           <div className={cn('right-0 top-0 flex min-h-0 flex-col self-end', calm ? '@min-[68.5rem]/beside:absolute' : '@min-[58.5rem]/beside:absolute')}>

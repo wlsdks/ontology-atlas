@@ -74,7 +74,7 @@ impl Computer for ThisMac {
     }
 
     fn icon(&self, app: &Path) -> Option<Vec<u8>> {
-        workspace::icon(app)
+        machine_calls::app_bundle::icon(app)
     }
 
     fn signature(&self, app: &Path) -> Option<Signature> {

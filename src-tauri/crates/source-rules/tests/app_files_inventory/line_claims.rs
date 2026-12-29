@@ -18,6 +18,7 @@ const CONSENT: [&str; 9] = [
     "harness-improve/settings.json",
     "load-read.json",
     "project-settings.json",
+    "rule-versions/versions.json",
     "session-list.json",
 ];
 

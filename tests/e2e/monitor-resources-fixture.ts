@@ -24,7 +24,7 @@ const minutesAgo = (minutes: number) => Math.floor(Date.now() / 1000) - minutes 
 
 /** A server on one port, its program running for as many minutes as `minutes`; `null`: macOS did not say. */
 const server = (port: number, holder: PortRow["holder"], minutes: number | null, patch: Partial<PortRow>): PortRow => ({
-  ports: [port], holder, tool: "node", name: null, script: null, folder: [], startedAt: minutes === null ? null : minutesAgo(minutes), memoryBytes: null, stopPid: null, ...patch,
+  ports: [port], holder, isServer: holder.kind !== "macos" && (holder.kind !== "outside" || (patch.name ?? null) === null || patch.script != null), tool: "node", name: null, app: null, script: null, folder: [], startedAt: minutes === null ? null : minutesAgo(minutes), memoryBytes: null, stopPid: null, ...patch,
 });
 export const sessionPort = (port: number, pid: number, stopPid: number | null, patch: Partial<PortRow> = {}): PortRow =>
   server(port, { kind: "session", pid }, 41, { folder: [`sample-${pid}`], memoryBytes: 0.4 * GB, stopPid, ...patch });
@@ -97,7 +97,8 @@ export const CALM: LoadRead = {
   },
   mac: { memoryUsedBytes: 31 * GB, memoryTotalBytes: 64 * GB, pressure: "normal", cpuCores: 2.6, coreCount: 18, gpuPercent: 9, loadAverage1: 3.2},
   ports: PORTS,
-  outsidePrograms: { programs: [...OUTSIDE, ...SMALLER].map(([name, count, gb, cpuCores]) => ({ name, count, memoryBytes: gb * GB, cpuCores })), rest: null, agents: [] },
+  outsidePrograms: { programs: [...OUTSIDE, ...SMALLER].map(([name, count, gb, cpuCores]) => ({ name, app: null, plain: null, count, memoryBytes: gb * GB, cpuCores })), rest: null, agents: [] },
+  weights: [],
 };
 
 /** Two sessions at 6.8 and 7.2 cores: loaded, not overloaded. */

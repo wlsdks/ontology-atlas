@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { plannedStart, scriptedStartedWork, startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { StartedTask, StartedWorkLink, StartPreview, StartRequest, TaskTerminal, Told } from '@/shared/lib/started-work/started-work-link';
 
-import { boxOf, createWorkDesk, endsWithAtlas, NEW_TASK, programStateOf, shownPlainOf, canGoOn, plainTerminalsOf, stageTerminalOf, type AgentDoing } from './work-desk';
+import { boxOf, createWorkDesk, endsWithAtlas, NEW_TASK, shownPlainOf, canGoOn, plainTerminalsOf, stageTerminalOf } from './work-desk';
+import { type AgentDoing } from '@/widgets/work-monitor';
 
 const claude = startedTask.terminals[0]!;
 const shell: TaskTerminal = { id: 's1', kind: 'shell', isRunning: true, agent: null };
@@ -143,11 +144,14 @@ describe('the desk', () => {
     const { desk } = deskOver([]);
     const look = (root: string) => desk.keepLook({ root } as Parameters<typeof desk.keepLook>[0]);
     look('/code/shop');
-    desk.editBox(NEW_TASK, { text: 'fix login', branch: 'mine' });
+    desk.editBox(NEW_TASK, { text: 'fix login', branch: 'mine', model: 'opus' });
     look('/code/shop');
     expect(desk.read().boxes[NEW_TASK]).toMatchObject({ branch: 'mine' });
     look('/code/other');
-    expect(desk.read().boxes[NEW_TASK]).toMatchObject({ text: 'fix login', branch: null });
+    expect(desk.read().boxes[NEW_TASK]).toMatchObject({ text: 'fix login', branch: null, model: null });
+    desk.editBox(NEW_TASK, { model: 'opus' });
+    look('/code/shop');
+    expect(desk.read().boxes[NEW_TASK], 'a model alone').toMatchObject({ model: null });
   });
 
   it('drops an answer that a later question overtook', async () => {
@@ -544,9 +548,4 @@ it('stands the first terminal large where the person asked for a terminal alone,
   expect(stageTerminalOf({ ...alone, terminals: [] })).toBeNull();
   // An agent opened there since has the place.
   expect(stageTerminalOf({ ...alone, terminals: [shell, claude] })).toBe(claude);
-});
-
-it('claims of a plain terminal only what is known: that it ended, never that a program runs in it', () => {
-  expect(programStateOf(shell)).toBe('unknown');
-  expect(programStateOf({ ...shell, isRunning: false })).toBe('finished');
 });

@@ -224,7 +224,7 @@ function TreeNode({
         hoverInk="strong"
         className={cn(
           'group transition-[background-color,color,transform] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset',
-          pageRowClass(active, 'pr-5'),
+          pageRowClass(active),
           !active && ROW_LIFT,
         )}
         style={{ paddingLeft: `${TREE_ROW_INSET_PX + depth * TREE_INDENT_PX}px` }}
@@ -253,7 +253,7 @@ function TreeNode({
         aria-current={holdsOpen ? 'true' : undefined}
         className={cn(
           'font-[var(--font-weight-signature)] transition-[background-color,color,transform]',
-          pageRowClass(holdsOpen, 'pr-5'),
+          pageRowClass(holdsOpen),
           !holdsOpen && cn(ROW_LIFT, 'hover:bg-[color:var(--color-overlay-1)] hover:text-[color:var(--color-text-secondary)]'),
         )}
         style={{ paddingLeft: `${TREE_ROW_INSET_PX + depth * TREE_INDENT_PX}px` }}

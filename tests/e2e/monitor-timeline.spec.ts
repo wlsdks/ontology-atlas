@@ -4,9 +4,9 @@ import { failedLoad, loadAt, openTimeline, passTime } from "./monitor-timeline-f
 import { failOnConsoleNoise, openView, setHidden, setLoad } from "./work-status-bridge";
 
 /**
- * Work's Timeline with the bridge stubbed: criterion 6 of `docs/specs/2026-12-22-work-monitor.md`.
+ * The chart of this computer with the bridge stubbed: criterion 6 of `docs/specs/2026-12-22-work-monitor.md`.
  * What is drawn from which sample, the scale, the peaks, the bands and the commits are proven beside
- * their functions in `src/views/work-status/ui/timeline`; here the page draws them on a running clock.
+ * their functions in `src/views/this-computer/ui/chart`; here the page draws them on a running clock.
  */
 
 const plate = (page: Page) => page.getByTestId("timeline-peak");
@@ -36,7 +36,7 @@ const lineAt = (page: Page, minutes: number, agosS: readonly number[]) =>
     });
   }, { spanS: minutes * 60, agos: agosS });
 
-test.describe("Work's timeline", () => {
+test.describe("The chart of this computer", () => {
   failOnConsoleNoise();
 
   test("gives a record of seconds one minute, and says that it goes on by itself", async ({ page }) => {
@@ -72,7 +72,7 @@ test.describe("Work's timeline", () => {
     await expect(high(page)).toBeVisible();
   });
 
-  test("names both sessions that held the high, and gives the same values as a table", async ({ page }) => {
+  test("names both sessions that held the high", async ({ page }) => {
     await openTimeline(page);
     await expect(high(page)).toContainText("High 16.4");
     await expect(high(page)).toContainText("7.8");
@@ -86,14 +86,6 @@ test.describe("Work's timeline", () => {
     await page.keyboard.press("ArrowLeft");
     await expect(card(page)).toContainText("16");
     await page.keyboard.press("Escape");
-
-    await page.getByTestId("timeline-as-table").click();
-    const newest = page.getByTestId("timeline-table").locator("tbody tr").first().locator("td");
-    await expect(newest.nth(0)).toHaveText("09:33");
-    await expect(newest.nth(1)).toHaveText("16.4");
-    await expect(page.getByTestId("timeline-table").locator("tbody tr")).toHaveCount(15);
-    await page.getByTestId("timeline-as-table").click();
-    await expect(high(page)).toBeVisible();
   });
 
   test("holds time still under the crosshair, moves it by keys, and lets it go on Escape", async ({ page }) => {
@@ -114,7 +106,7 @@ test.describe("Work's timeline", () => {
     await page.keyboard.press("End");
     const end = await crosshair(page).getAttribute("aria-valuetext");
     await page.keyboard.press("Shift+ArrowLeft");
-    await expect(crosshair(page)).toHaveAttribute("aria-valuetext", /^09:33:\d\d · \d+\.\d cores$/);
+    await expect(crosshair(page)).toHaveAttribute("aria-valuetext", /^09:33:\d\d · \d+\.\d cores( · .+ \d+\.\d)+/);
     expect(await crosshair(page).getAttribute("aria-valuetext")).not.toBe(end);
     await page.keyboard.press("Escape");
     await expect(card(page)).toHaveCount(0);
@@ -134,7 +126,7 @@ test.describe("Work's timeline", () => {
     await high(page).getByRole("button", { name: "A long session name" }).click();
     await expect(page.locator("[data-testid=timeline-watch][aria-current=true]")).toContainText("A long session name");
     await expect(page.getByTestId("timeline-crosshair-time")).toHaveText(time);
-    await expect(page).toHaveURL(/view=timeline&span=5&session=k2&at=\d+/);
+    await expect(page).toHaveURL(/view=chart&unit=cpu&span=5&session=k2&at=\d+/);
     expect(await page.evaluate(() => window.history.length), "choosing within a tab adds no step to Back").toBe(entries);
   });
 
@@ -168,7 +160,8 @@ test.describe("Work's timeline", () => {
     await openTimeline(page, { recordedS: 200 });
     await openView(page, "worktrees");
     await page.clock.runFor(10_000);
-    await openView(page, "timeline");
+    await openView(page, "chart");
+    await page.clock.runFor(10_000);
     await expect(high(page)).toBeVisible();
     expect(await lineAt(page, 5, [150, 60, 5])).toEqual([true, true, true]);
     await setHidden(page, true);

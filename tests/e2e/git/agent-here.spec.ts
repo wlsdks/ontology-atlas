@@ -88,7 +88,7 @@ test("each answer is said in its own words, and none seen, an ended session or a
   await page.setViewportSize({ width: 1440, height: 900 });
   await installAgents(page, recorded("working"));
   await openGit(page);
-  await expect(line(page)).toHaveText("Claude Code is working here");
+  await expect(line(page)).toHaveAccessibleName("Claude Code is working here");
   const said: [string, string][] = [
     ["waiting", "Claude Code is waiting for you"],
     ["waiting for an answer", "Claude Code is waiting for you"],
@@ -100,19 +100,19 @@ test("each answer is said in its own words, and none seen, an ended session or a
   for (const [name, words] of said) {
     await answerWith(page, recorded(name));
     await page.clock.runFor(2_500);
-    await expect(line(page), name).toHaveText(words);
+    await expect(line(page), name).toHaveAccessibleName(words);
     // With a dot or without one, the words stay on the branch's line.
     expect((await line(page).boundingBox())!.y, name).toBeCloseTo(top, 1);
   }
   const several = recorded("several")!;
   await answerWith(page, { ...several, sessions: several.sessions!.filter((session) => session.state !== "waiting") });
   await page.clock.runFor(2_500);
-  await expect(line(page)).toHaveText("2 agent sessions here");
+  await expect(line(page)).toHaveAccessibleName("2 agent sessions here");
   // An answer that nothing changed, or none because a read runs, leaves the words standing.
   for (const name of ["unchanged", "switched off, or another read runs"]) {
     await answerWith(page, recorded(name));
     await page.clock.runFor(2_500);
-    await expect(line(page), name).toHaveText("2 agent sessions here");
+    await expect(line(page), name).toHaveAccessibleName("2 agent sessions here");
   }
   for (const gone of [recorded("ended"), "refused"] as const) {
     await answerWith(page, recorded("working"));
@@ -145,7 +145,7 @@ test("a session in another folder marks that folder's branch, and never says tha
   await sideRow(page, "branch:docs/held").click();
   await expect(page.getByTestId("git-place-agent")).toHaveText("An agent waits for your answer");
   await answerWith(page, { readSerial: 2, openWorktreeId: "main", sessions: [{ state: "working", worktreeId: "main" }] });
-  await expect(line(page)).toHaveText("Claude Code is working here");
+  await expect(line(page)).toHaveAccessibleName("Claude Code is working here");
   await expect(page.getByTestId("git-band-facts")).toContainText("Working");
   await expect(agents).toHaveCount(1);
 });
@@ -226,23 +226,12 @@ test("with the read switched off nothing is asked, and no other session switch i
   expect(new Set(told.map((each) => JSON.stringify(each))).size).toBe(1);
 });
 
-test("the dot stands at the middle of the words' capitals", async ({ page }) => {
+test("the agent stands in the bar's own form: its mark level with the icons, its words with the names", async ({ page }) => {
   await installAgents(page, recorded("working"));
   await openGit(page);
-  const off = await line(page).evaluate((link) => {
-    const dot = link.querySelector("span")!.getBoundingClientRect();
-    // A box with nothing in it stands on the words' baseline.
-    const foot = document.createElement("span");
-    foot.style.cssText = "display:inline-block;width:0;height:0";
-    link.append(foot);
-    const baseline = foot.getBoundingClientRect().bottom;
-    foot.remove();
-    const pen = document.createElement("canvas").getContext("2d")!;
-    const { fontWeight, fontSize, fontFamily } = getComputedStyle(link);
-    pen.font = `${fontWeight} ${fontSize} ${fontFamily}`;
-    return (dot.top + dot.bottom) / 2 - (baseline - pen.measureText("C").actualBoundingBoxAscent / 2);
-  });
-  expect(Math.abs(off)).toBeLessThan(0.5);
+  const middles = (part: string) => page.getByTestId("git-bar").locator(part).evaluateAll((all) => all.map((one) => one.getBoundingClientRect()).filter(({ width }) => width > 0).map(({ top, bottom }) => Math.round((top + bottom) / 2)));
+  expect(new Set(await middles('[data-testid="git-fetch"] > span:first-child, [data-testid="git-agent-here"] > span:first-child')).size).toBe(1);
+  expect(new Set(await middles('[data-testid="git-fetch"] [data-press-label], [data-testid="git-agent-here"] [data-press-label]')).size).toBe(1);
 });
 
 for (const state of ["waiting", "several"]) {
@@ -282,7 +271,7 @@ for (const width of [1040, 1100, 1440, 2400]) {
         const agent = document.querySelector('[data-testid="git-agent-here"]')!;
         return {
           covered,
-          cut: [agent, ...document.querySelectorAll('[data-testid="git-bar"] [data-fact="skips-hook"]')].filter(shown).filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent),
+          cut: [agent, ...document.querySelectorAll('[data-testid="git-bar"] [data-fact="skips-hook"], [data-testid="git-bar"] [data-press-label]')].filter(shown).filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent),
           past: boxes.filter((box) => box.right > innerWidth).length,
           facts: [...document.querySelectorAll('[data-testid="git-bar"] [data-fact]')].filter(shown).map((el) => (el as HTMLElement).dataset.fact),
         };
@@ -291,7 +280,7 @@ for (const width of [1040, 1100, 1440, 2400]) {
       expect(read.cut, "words are cut off").toEqual([]);
       expect(read.past, "parts past the window's edge").toBe(0);
       // A folded sidebar leaves the branch and its one fact to the bar, and the pre-push hook to the hint of Push.
-      expect(read.facts).toEqual(width < 1360 ? ["commits", "last-fetch"] : ["last-fetch", "skips-hook", "auto-pull"]);
+      expect(read.facts).toEqual(width < 1360 ? ["commits"] : ["skips-hook"]);
     });
   }
 }

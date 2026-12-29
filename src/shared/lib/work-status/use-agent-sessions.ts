@@ -73,8 +73,8 @@ const withoutSteps = ({ steps: _steps, subagents, ...row }: AgentSessionRow): Ag
  * `watch` the screen was watching. Switched off,
  * nothing is asked and Rust is told, so no program is started and the list it held is dropped,
  * here and in `watch`. With names off Rust is told too, again before each ask until it has heard it,
- * and no row handed on carries a name, whatever an answer holds. `steps` asks Rust for each session's steps too: only Running shows
- * them, so every other screen leaves it off and no session file is read for it.
+ * and no row handed on carries a name, whatever an answer holds. `steps` asks Rust for each session's steps too: only Running and a
+ * ticket at work show them, so every other screen leaves it off and no session file is read for it.
  */
 export function useAgentSessions(
   root: string | null,

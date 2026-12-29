@@ -92,6 +92,11 @@ impl Scope {
                 .is_some_and(|below| below.is_empty() || below.starts_with('/'))
     }
 
+    /// Whether the two name a place in common.
+    pub(crate) fn meets(&self, other: &Self) -> bool {
+        self.shared(other).is_some()
+    }
+
     /// The place both name: the narrower of the two.
     fn shared<'a>(&'a self, other: &'a Self) -> Option<&'a str> {
         let is_concept = |scope: &Self| matches!(scope, Self::Concept(_));

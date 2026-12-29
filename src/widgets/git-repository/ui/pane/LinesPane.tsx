@@ -265,7 +265,7 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ch
   }, [files, from, to, range?.startIndex, askNear]);
   useEffect(() => {
     if (!range) return;
-    const read = files.slice(range.startIndex, range.endIndex + 1).filter((file) => state.held.get(file.path)?.answer.content.form === "lines");
+    const read = files.slice(range.startIndex, range.endIndex + 1).filter((file) => !file.conflict && state.held.get(file.path)?.answer.content.form === "lines");
     if (read.length > 0) markSeen(read.map((file) => file.path));
   }, [files, range, state.held, markSeen]);
 

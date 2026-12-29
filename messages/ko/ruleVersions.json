@@ -1,0 +1,73 @@
+{
+  "save": "규칙 v{number} 저장",
+  "same": "규칙 v{number} 그대로",
+  "saveFailed": "규칙을 저장하지 못했어요. 잠시 뒤에 다시 해 주세요.",
+  "notReadable": {
+    "leadsOutside": "{place} 내용이 프로젝트 밖을 가리켜서 규칙을 저장할 수 없어요.",
+    "namesASecret": "{place} 내용이 비밀 파일을 불러와서 규칙을 저장할 수 없어요.",
+    "tooLarge": "{place} 파일이 너무 커서 규칙을 저장할 수 없어요.",
+    "unreadable": "{place} 파일을 읽을 수 없어서 규칙을 저장할 수 없어요."
+  },
+  "placeWithLine": "{file} {line}번째 줄",
+  "rules": "규칙 v{number}",
+  "folder": "내 폴더 규칙",
+  "usual": "늘 쓰는 버전",
+  "model": "모델",
+  "rulesOf": "규칙",
+  "ownModel": "기본 모델",
+  "guards": "비밀 파일 막기 같은 권한과 훅은 어떤 버전에서도 그대로예요.",
+  "pickModel": "모델을 고르면 그 모델에 늘 쓰는 규칙으로 시작해요.",
+  "pickFolder": "저장한 규칙을 지금 읽을 수 없어요. 내 폴더 규칙을 고르면 시작할 수 있어요.",
+  "whileRuns": "규칙 v{number} 사용 중. 이 폴더에서 claude를 직접 실행하면 폴더의 규칙도 함께 읽어요.",
+  "readsBoth": "이 폴더에서 claude를 직접 실행하면 폴더의 규칙도 함께 읽어요.",
+  "layFailed": "규칙 v{number} 적용에 실패해서 아무것도 시작하지 않았어요. {reason}",
+  "listUnread": "저장한 규칙 버전을 읽지 못해서 아무것도 시작하지 않았어요. 내 폴더 규칙으로 다시 시작해 주세요.",
+  "listNotRead": {
+    "damaged": "저장한 규칙 버전 목록이 손상돼서 버전을 쓰거나 저장할 수 없어요. 작업은 내 폴더 규칙으로 시작해요.",
+    "writtenByNewerAtlas": "더 새로운 Atlas가 저장한 규칙 버전이에요. Atlas를 업데이트하면 쓸 수 있어요.",
+    "unreadable": "저장한 규칙 버전을 지금 읽을 수 없어요. 파일을 다시 읽어 보세요."
+  },
+  "copyStillRead": "이 워크트리에서 다른 에이전트가 아직 저장한 규칙을 읽고 있어서 아무것도 시작하지 않았어요. 그 에이전트를 끝낸 뒤 다시 시도해 주세요.",
+  "copyStays": "이 워크트리의 .claude/rules/atlas-version에 저장한 규칙의 사본이 남아 있는데 치우지 못했어요. 그대로 시작하면 두 규칙을 다 읽어서 아무것도 시작하지 않았어요. 다시 시도해 보고, 계속 안 되면 그 폴더에 무엇이 있는지 확인해 주세요.",
+  "copyChanged": "에이전트나 다른 사람이 이 워크트리의 .claude/rules/atlas-version에 있는 저장한 규칙을 고쳐서 Atlas가 그 폴더를 지우지 않았어요. 필요한 내용을 내 규칙 파일로 옮기고 그 폴더를 지운 뒤 다시 시도해 주세요.",
+  "onFolder": "내 폴더 규칙으로 시작",
+  "tryAgain": "다시 시도",
+  "keepAsk": "앞으로도 {model}에 규칙 v{number} 쓸까요?",
+  "keepYes": "앞으로 v{number} 쓰기",
+  "keepNo": "이번만",
+  "goBack": {
+    "press": "v{number} 다시 쓰기",
+    "named": "{model}에 v{number} 다시 쓰기",
+    "folder": "내 폴더 규칙 다시 쓰기",
+    "folderNamed": "{model}에 내 폴더 규칙 다시 쓰기"
+  },
+  "onlyHere": "저장한 규칙은 이 컴퓨터의 Atlas에만 있어요. 여기서 바꾸면 다음 작업부터 적용되고, 진행 중인 작업은 그대로예요.",
+  "onlyOne": "아직 v{number} 하나예요. 규칙을 바꾼 뒤 다시 저장해 보세요.",
+  "reason": {
+    "gone": "지워진 버전이에요.",
+    "damaged": "저장해 둔 사본이 손상됐어요.",
+    "writtenByNewerAtlas": "더 새로운 Atlas가 저장한 버전이에요. Atlas를 업데이트하면 쓸 수 있어요.",
+    "unreadable": "저장해 둔 사본을 읽을 수 없어요.",
+    "throughLink": "워크트리의 .claude/rules로 가는 길에 링크가 있어요.",
+    "placeTaken": "Atlas가 놓지 않은 파일이 .claude/rules/atlas-version에 있어요.",
+    "placeInUse": "이 워크트리에서 다른 에이전트가 아직 버전을 읽고 있어요.",
+    "noRoom": "디스크가 가득 찼어요.",
+    "notWritten": "워크트리에 파일을 놓지 못했어요.",
+    "settingsUnread": "내 Claude Code 설정이나 프로젝트 설정을 읽을 수 없어서, 에이전트가 읽으면 안 되는 파일이 무엇인지 알 수 없어요. 설정 파일을 고친 뒤 다시 시도해 주세요.",
+    "otherProgram": "내 셸의 claude가 별칭이나 다른 프로그램이거나 2.1.239보다 오래된 버전이거나, 셸 설정이 다른 계정 폴더를 가리켜서 버전을 넘길 수 없어요. 고친 뒤 다시 시도해 주세요."
+  },
+  "usualFolder": "늘 쓰는 규칙",
+  "models": "모델을 골라 시작할 때 읽는 규칙",
+  "saved": "저장한 버전",
+  "usedBy": "쓰는 곳",
+  "damaged": "지금은 읽을 수 없어요",
+  "notSet": "바꾸지 못했어요. 잠시 뒤에 다시 해 주세요.",
+  "more": "이전 버전 {count}개 더 보기",
+  "delete": {
+    "press": "삭제",
+    "ask": "규칙 v{number} 삭제",
+    "body": "Atlas가 저장한 사본만 지워요. 되돌릴 수 없고, 폴더의 규칙 파일은 그대로 있어요.",
+    "cancel": "취소",
+    "failed": "규칙 v{number} 삭제에 실패했어요. 아직 쓰는 작업이 있을 수 있어요."
+  }
+}

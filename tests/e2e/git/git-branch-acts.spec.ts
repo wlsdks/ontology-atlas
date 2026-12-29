@@ -639,3 +639,44 @@ test("a name with several slashes stands whole behind the beginning that is offe
   await expect(form).toHaveCount(0);
   expect(pressed.map(({ act, input }) => [act, "name" in input && input.name])).toEqual([["branch_create", "docs/ui/button"]]);
 });
+
+test("in a narrow window what an act came to stands in view, with the way back", async ({ page }) => {
+  await page.setViewportSize({ width: 1040, height: 720 });
+  await open(page, { rows: manyRows(2) });
+  await expect(page.getByTestId("git-lines")).toBeVisible();
+  await page.getByTestId("git-bar").getByRole("button", { name: "Stash" }).click();
+  await expect(head(page).getByRole("button", { name: "Pop" })).toBeVisible();
+  // A row brings its lines all the same.
+  await page.getByTestId("git-stash").locator("[data-row-index]").first().click();
+  await expect(page.getByTestId("git-lines")).toBeVisible();
+});
+
+test("Back closes the panel of a new branch and the list of branches, and leaves the page where it is", async ({ page }) => {
+  await open(page);
+  await goToPlace(page, "branch:main");
+  const address = page.url();
+  await branchPress(page).click();
+  await expect(finder(page)).toBeVisible();
+  await page.goBack();
+  await expect(finder(page)).toHaveCount(0);
+  await expect(page).toHaveURL(address);
+  await page.getByTestId("git-new-branch").click();
+  await expect(page.getByTestId("git-new-branch-form")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId("git-new-branch-form")).toHaveCount(0);
+  await expect(page).toHaveURL(address);
+});
+
+test("a cancelled question about the files gives the new branch's name back", async ({ page }) => {
+  await open(page, { rows: manyRows(2) });
+  await goToPlace(page, "branch:main");
+  await sideRow(page, "branch:main").click({ button: "right" });
+  await page.getByRole("menuitem", { name: /^New branch/ }).click();
+  const form = page.getByTestId("git-new-branch-form");
+  await form.getByRole("textbox").fill("docs/kept-name");
+  await page.keyboard.press("Enter");
+  await expect(question(page)).toBeVisible();
+  await question(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(form.getByRole("textbox")).toHaveValue(/kept-name$/);
+  await expect(form).toContainText("main");
+});

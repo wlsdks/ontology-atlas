@@ -700,5 +700,39 @@
       }
     ],
     "why": "The switch says that it stayed as it was, and the panel beside it says how the repository stands. No press of a person makes the move itself."
+  },
+  "rule-version-save-*": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/architecture/ui/rule-versions/SaveRules.tsx",
+        "sentence": "ruleVersions.saveFailed"
+      }
+    ],
+    "why": "The button reads the folder anew after every press, so rules that cannot be read say which file and line, and rules that are gone or saved already draw their own state. What is left has one remedy, another try."
+  },
+  "rule-version-use-*": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/architecture/ui/rule-versions/RuleVersionsView.tsx",
+        "sentence": "ruleVersions.notSet"
+      },
+      {
+        "file": "src/views/work-status/ui/work/result/KeepRulesAsk.tsx",
+        "sentence": "ruleVersions.notSet"
+      }
+    ],
+    "why": "The versions are read anew after every press, so one that is gone is offered no more. What is left has one remedy, another try."
+  },
+  "rule-version-delete-*": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/architecture/ui/rule-versions/RuleVersionsView.tsx",
+        "sentence": "ruleVersions.delete.failed"
+      }
+    ],
+    "why": "The question names the version and says that a task may still be on it; the list behind it is read anew, and names that task."
   }
 }

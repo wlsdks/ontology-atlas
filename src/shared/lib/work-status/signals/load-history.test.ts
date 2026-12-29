@@ -12,7 +12,7 @@ const read = (cpuCores: number | null, sessions: LoadRead['sessions'] = {}): Loa
   sessions,
   mac: { memoryUsedBytes: 32, memoryTotalBytes: 64, pressure: 'normal', cpuCores, coreCount: 18, gpuPercent: null, loadAverage1: null },
   ports: null,
-  outsidePrograms: null,
+  outsidePrograms: null, weights: [],
 });
 const failed: LoadRead = { ...read(null), status: 'failed', mac: null };
 

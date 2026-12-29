@@ -50,6 +50,11 @@ const REPOSITORY: &str = "160000";
 const NOTHING: &str = "000000";
 pub(super) const ATTRIBUTES: &[u8] = b".gitattributes";
 
+/// The folder may go right after. Git leaves it to the system when a new object reaches the disk, and a
+/// power cut could then take both.
+pub(super) const FLUSHED: [&str; 4] =
+    ["-c", "core.fsync=committed", "-c", "core.fsyncMethod=batch"];
+
 /// What is staged here now.
 pub(super) fn staged_now(top: &Path) -> Result<Vec<u8>, String> {
     let args = [&DIFFERS[..], &["HEAD", "--"]].concat();
@@ -101,12 +106,13 @@ fn is_file(entry: &(String, String)) -> bool {
 }
 
 /// Makes the stash of what is in the folder of `here`, and proves it. Nothing is written but objects
-/// that nothing names, and files apart from the folder.
+/// that nothing names, and files apart from the folder. `ignored` are taken as new files are.
 pub(super) fn make(
     turn: &Turn,
     top: &Path,
     here: &Here,
     message: Option<&str>,
+    ignored: &[String],
 ) -> Result<Made, Halted> {
     let apart = Apart::new().map_err(|error| coded("git-command-failed", error))?;
     let head = here.head.as_deref().ok_or(BranchRefusal::NoCommit)?;
@@ -141,6 +147,7 @@ pub(super) fn make(
     let others: Vec<_> = others
         .into_iter()
         .filter(|name| !name.ends_with(b"/"))
+        .chain(ignored.iter().map(|name| name.clone().into_bytes()))
         .collect();
     git.writes("new", &adds, &listed(&others))?;
 
@@ -317,7 +324,7 @@ impl OnIndexes<'_> {
         answered(run_git_write_on_index(
             self.turn,
             self.top,
-            args,
+            &[&FLUSHED[..], args].concat(),
             &index,
             stdin,
             &[],
@@ -460,7 +467,7 @@ impl OnIndexes<'_> {
         let tip = format!("{on}: {}", tip.stdout.trim_end());
         let whose = self.whose()?;
         let commit = |tree: &str, parents: &[&str], message: &str| {
-            let mut args = whose.clone();
+            let mut args = [&FLUSHED[..], &whose].concat();
             args.extend(["commit-tree", tree]);
             args.extend(parents.iter().flat_map(|parent| ["-p", parent]));
             args.extend(["-m", message]);

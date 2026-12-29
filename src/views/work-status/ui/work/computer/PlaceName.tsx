@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { IconButton } from '@/shared/ui/controls/controls';
 
-import { NAME_CLASS } from '../head/TaskHead';
+import { NAME_CLASS } from '../work-classes';
 
 /** What stands in a task's place, and the press that brings the task back. */
 export function PlaceName({ name, onClose }: { name: string; onClose: () => void }) {

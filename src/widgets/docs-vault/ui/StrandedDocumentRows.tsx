@@ -33,7 +33,7 @@ export function StrandedDocumentRows({ documents, selectedSlug, addressOf, class
               title={says}
               aria-current={isOpen ? 'page' : undefined}
               data-testid="docs-stranded-row"
-              className={controlClass({ shape: 'row', size: 'md', tone: isOpen ? 'strong' : 'secondary', active: isOpen, hoverSurface: 'lift', className: cn('gap-1.5 rounded-chip text-body', pageRowClass(isOpen, 'pr-5')) })}
+              className={controlClass({ shape: 'row', size: 'md', tone: isOpen ? 'strong' : 'secondary', active: isOpen, hoverSurface: 'lift', className: cn('gap-1.5 rounded-chip text-body', pageRowClass(isOpen)) })}
             >
               <FileX size={ICON_SIZE.sm} aria-hidden className="shrink-0 text-[color:var(--color-status-warning)]" />
               <span className="min-w-0 truncate">{says}</span>

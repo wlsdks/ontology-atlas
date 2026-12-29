@@ -26,6 +26,7 @@ const CONCEPT_OF: Record<Screen, string> = {
   changes: 'capabilities/change-review',
   git: 'capabilities/repository-source-control',
   workStatus: 'capabilities/agent-session-monitor',
+  thisComputer: 'capabilities/agent-session-monitor',
   tickets: 'capabilities/work-tickets',
 };
 

@@ -37,7 +37,7 @@ describe("useSteadyFolderShape", () => {
 
   it("draws an organization folder's other tiles as soon as its first typed document arrives", () => {
     const { result, then } = open("/a", { ...EMPTY, organization: true });
-    expect([...railDestinationsForVaultShape(result.current)]).toEqual(["teach", "organization", "agents", "atlasHand", "git"]);
+    expect([...railDestinationsForVaultShape(result.current)]).toEqual(["teach", "organization", "agents", "atlasHand", "thisComputer", "git"]);
     then({ ...EMPTY, organization: true, organizationDocuments: true });
     expect([...railDestinationsForVaultShape(result.current)]).toEqual([...destinationsForVaultShape(result.current)]);
     expect(railDestinationsForVaultShape(result.current).has("today")).toBe(true);

@@ -947,3 +947,21 @@ test("Add a description stays inside the form at every width of the window", asy
     }, { message: `the words end by the edge of the title's field at ${width}` }).toBeLessThanOrEqual(1);
   }
 });
+
+test("what a commit came to is not said over the files of another branch, and is again on its own", async ({ page }) => {
+  await openForm(page, { commits: [{ answer: commitAnswer("committed", { hash: HASH, files: 2 }), then: changesWith([rows[2]!], { head: HASH }) }] });
+  await title(page).fill("fix(shop): count refunds");
+  await commit(page).click();
+  const said = page.getByTestId("git-commit-made");
+  await expect(said).toContainText("Committed 2 files");
+  const own = { branch: "main", headHash: HASH };
+  await nowAnswers(page, changesWith([rows[2]!], { branch: "release", head: onRelease.headHash }));
+  await statusNow(page, onRelease);
+  await comeBackFromTerminal(page);
+  await expect(page.getByTestId("git-branch")).toContainText("release");
+  await expect(said).toHaveCount(0);
+  await nowAnswers(page, changesWith([rows[2]!], { head: HASH }));
+  await statusNow(page, own);
+  await comeBackFromTerminal(page);
+  await expect(said).toContainText("Committed 2 files");
+});

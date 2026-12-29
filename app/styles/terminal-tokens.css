@@ -6,8 +6,9 @@
 @layer base {
   :root {
     --terminal-ground: var(--color-canvas);
-    /* Beside the text; a terminal in a side panel takes less. */
+    /* Beside the text, and over and under it. */
     --terminal-inset: 18px;
+    --terminal-inset-y: 14px;
     --terminal-foreground: #dcdbd5;
     --terminal-cursor: var(--terminal-foreground);
     --terminal-cursor-accent: var(--terminal-ground);

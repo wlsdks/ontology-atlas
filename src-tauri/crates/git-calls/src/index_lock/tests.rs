@@ -28,9 +28,11 @@ fn begun(label: &str, is_done: bool) -> (Scratch, IndexLock) {
     (scratch, lock)
 }
 
-/// As where Atlas is killed: nobody holds the owner's file, and nothing is cleared.
-fn cut_off(lock: IndexLock) {
+/// As where Atlas is killed: nobody has the owner's file open, and nothing is cleared.
+fn cut_off(mut lock: IndexLock) {
     lock.owner.unlock().unwrap();
+    let elsewhere = File::open(std::env::current_exe().unwrap()).unwrap();
+    drop(std::mem::replace(&mut lock.owner, elsewhere));
     std::mem::forget(lock);
 }
 

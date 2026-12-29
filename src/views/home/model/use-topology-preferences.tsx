@@ -35,7 +35,6 @@ export function useTopologyPreferences() {
     [tGlossary],
   );
   const tTopologyKeyboardWalk = useTranslations('topologyWidgets.keyboardWalk');
-  const tAtlasGit = useTranslations('atlasGit');
   const relationVocabulary = useRelationVocabulary();
   // Plain mode is a display lens only: it hides the element tier (except a clicked node's ego),
   // uses plain vocabulary and hides developer chrome. A shared store, because the shell's history
@@ -55,7 +54,7 @@ export function useTopologyPreferences() {
   return {
     t, audiencePlain, setAudiencePlain, reducedMotion, tMeaningEditor, relationVocabulary,
     relationRegister, siteT, relationLabelInRegister, activeLocale, neural, hexBoard, businessFlowRequestText,
-    tKinds, tWorkbench, tAtlasGit, kindCountsTitle, tTopologyKeyboardWalk, canvasBackground,
+    tKinds, tWorkbench, kindCountsTitle, tTopologyKeyboardWalk, canvasBackground,
     navigationSpeed
   };
 }

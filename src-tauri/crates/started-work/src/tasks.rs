@@ -9,13 +9,14 @@ use agent_talk::program::TalkProgram;
 use agent_talk::{Heard, Order};
 use atlas_contract::{DoorCode, FailureCode};
 use confined_files::epoch_milliseconds;
+use rule_versions::RuleVersions;
 use terminal_host::{Arrived, HearsTalk, NotTyped, OwnMessage, Sent, SignIns, Size, Terminals};
 use uuid::Uuid;
 
 use crate::answers::{
-    AccountCheck, BaseGone, EarlierRun, EndAnswer, InTheAccount, Left, LeftOut, LostLine, Phase,
-    Place, Preview, Refusal, SetUp, SetUpEnd, StartAnswer, StartedTask, TaskAccount, TaskTerminal,
-    TerminalKind, UnopenedAgent,
+    AccountCheck, Agent, BaseGone, EarlierRun, EndAnswer, InTheAccount, Left, LeftOut, LostLine,
+    Phase, Place, Preview, Refusal, RulesUnusable, SetUp, SetUpEnd, StartAnswer, StartedTask,
+    TaskAccount, TaskRules, TaskTerminal, TerminalKind, UnopenedAgent,
 };
 use crate::branch_name::{kept_words, proposed, typed};
 use crate::destination::{Destination, Makes, Occupied, uncommitted_in};
@@ -26,6 +27,7 @@ use crate::project::{Project, Reserved, left_out};
 use crate::project_settings::{ProjectSettings, Told as Settled};
 use crate::report::{length_of_request, request_behind, with_request};
 use crate::terminals::{self, At, Conversation, Told};
+use crate::tidied::Tidied;
 use crate::what_came::{KeptEnd, KeptTurn, ReportAsked};
 
 mod coming_back;
@@ -35,14 +37,27 @@ mod for_a_panel;
 mod new_tasks;
 mod on_an_account;
 mod program_is_there;
+mod project_folder;
+mod rules;
+mod tidying;
 mod who_is_signed_in;
 use coming_back::Looked;
 use ends::OfTask;
 pub use ends::{EndedTask, NotSettled, TaskEnd};
 pub use for_a_panel::CheckedAccount;
 use program_is_there::LONGEST_LOOK;
+use project_folder::OwnFolder;
+pub use project_folder::{OwnTerminal, ProjectFolder, RunningThere, TerminalPlace};
+use tidying::refused_for;
+pub use tidying::{FolderClaimed, TaskWorktree};
 use who_is_signed_in::OpensWith;
 pub use who_is_signed_in::signed_in;
+
+use rules::RunsWith;
+pub use rules::{
+    ChosenRules, FolderRules, RulesListUnread, RulesNotKept, SavedRules, SavedRulesVersion,
+    UsualRules, WhyRulesNotRead,
+};
 
 pub use new_tasks::{
     BranchToStartFrom, ChosenPlace, ChosenStart, ForThisTask, KeptBranch, KeptFolder, KeptPlace,
@@ -83,6 +98,9 @@ pub struct Settings {
     /// The person's own status line of Claude Code in a task's folder, on an account's folder or the
     /// terminal's own.
     pub own_status_line: fn(&Path, Option<&Path>) -> OwnStatusLine,
+    /// What a run in a folder on an account is kept from reading, as patterns of a `.gitignore` below it. `Err`
+    /// names the settings that could not be read.
+    pub denied_reads: fn(&Path, Option<&Path>) -> Result<Vec<String>, String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -144,6 +162,8 @@ struct Shared {
     a_start_ended: Condvar,
     /// What new tasks of each project start with, once the app says where that is kept.
     settings: OnceLock<ProjectSettings>,
+    /// The versions of rules a person saved, once the app says where they are kept.
+    rules: OnceLock<RuleVersions>,
     /// Where the lines are kept. Taken before `held`, never after it.
     lines: Mutex<Option<KeptLines>>,
 }
@@ -151,6 +171,7 @@ struct Shared {
 #[derive(Default)]
 struct Held {
     tasks: Vec<Task>,
+    own_folders: Vec<OwnFolder>,
     /// The ids of tasks that were ready once, which start nothing again.
     taken_off: Vec<Uuid>,
     /// The project a person types a sentence for, as it was read a moment ago.
@@ -211,6 +232,10 @@ struct Task {
     branch: String,
     folder: PathBuf,
     account: Option<Account>,
+    runs_with: RunsWith,
+    rules_refused: Option<RulesUnusable>,
+    /// Nothing of a copy that an earlier run laid lies in its folder.
+    is_cleared_of_rules: bool,
     /// As it was looked at last.
     account_is_there: bool,
     /// Claude Code's file of a conversation of its was seen, in this run or an earlier one. `false` says
@@ -229,6 +254,12 @@ struct Task {
     was_taken_off: bool,
     /// Its line while the row waits to be put back: whatever ends Atlas meanwhile brings no work back.
     line_taken_out: Option<KeptLine>,
+    /// Its folder was cleared away, or stands again without all that was held of it.
+    tidied: Option<Tidied>,
+    /// The name of what was given back last, so that no line another Atlas wrote brings it back.
+    let_go: Option<String>,
+    /// Its folder is being cleared away or made again.
+    is_folder_claimed: bool,
     left_before: Vec<Left>,
     set_up: Option<SetUp>,
     terminals: Vec<String>,
@@ -550,10 +581,8 @@ impl StartedWork {
         self.held().check_box(ask.id)?;
         checked_for(ask.own.opens, &ask.message, ask.report)?;
         if terminals::is_full(&running) {
-            return Err(Refusal::TooManyTerminals {
-                most: terminal_host::MOST_TERMINALS,
-            }
-            .into());
+            let most = terminal_host::MOST_TERMINALS;
+            return Err(Refusal::TooManyTerminals { most }.into());
         }
         let account = self.accounts.to_open(ask.account);
         let account = account.map_err(|why| Refusal::Account { why })?;
@@ -572,12 +601,7 @@ impl StartedWork {
         }
         // Another press in the same box may have come first meanwhile.
         held.check_box(ask.id)?;
-        let is_this_ask = |task: &&Task| {
-            task.phase == Phase::Making
-                && task.shared == project.shared
-                && task.message.as_deref() == Some(&message)
-        };
-        if held.tasks.iter().any(|task| is_this_ask(&task)) {
+        if held.is_making(&project.shared, &message) {
             return Err(Refusal::AlreadyStarting.into());
         }
         let reserved = held.being_made(&project.shared);
@@ -588,6 +612,7 @@ impl StartedWork {
             Destination::new_branch(&project, branch)
         };
         let is_new = destination.makes == Makes::BranchAndWorktree;
+        let runs_with = self.runs_with(&project.shared, &ask.own, destination.makes)?;
         let branch = destination.branch.clone();
         let opens = ask.own.opens;
         let left_before = held.find(ask.id).map_or_else(Vec::new, Task::all_left);
@@ -615,6 +640,9 @@ impl StartedWork {
             folder: destination.folder.clone(),
             branch,
             account,
+            runs_with,
+            rules_refused: None,
+            is_cleared_of_rules: true,
             account_is_there: true,
             has_begun: false,
             conversation: InTheAccount::NotSeen,
@@ -628,6 +656,9 @@ impl StartedWork {
             is_kept: false,
             was_taken_off: false,
             line_taken_out: None,
+            tidied: None,
+            let_go: None,
+            is_folder_claimed: false,
             left_before,
             set_up: None,
             terminals: Vec::new(),
@@ -670,8 +701,11 @@ impl StartedWork {
     }
 
     /// The person's own shell in the task's folder, on its account, even where the folder of that is gone:
-    /// on another one the shell would only seem to be the task's.
+    /// on another one the shell would only seem to be the task's. With the id of a [`ProjectFolder`], in that.
     pub fn open_terminal(&self, id: Uuid, size: Size) -> Result<String, Refusal> {
+        if let Some(opened) = self.open_in_own_folder(id, size) {
+            return opened;
+        }
         let folder = self.check_folder(id)?;
         self.follow_accounts();
         let account = self.held().find(id).and_then(|task| task.account.clone());
@@ -690,7 +724,7 @@ impl StartedWork {
         // Listed under the lock: a terminal opened since would be missing from an older list.
         let terminals = terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
         let task = held.find(id).ok_or(Refusal::Unknown)?;
-        if task.is_opening {
+        if task.is_opening || task.is_folder_claimed {
             return Err(Refusal::Busy);
         }
         if !task.row(&terminals).can_continue {
@@ -746,11 +780,12 @@ impl StartedWork {
     ) -> Result<String, UnopenedAgent> {
         let _opening = Opening { work: self, id };
         let with = self.check_who_is_signed_in(id)?;
+        let other_rules = self.lays_rules(id)?;
         let shown = terminals::all(&self.host).unwrap_or_default();
         let way = self.choose_way(id, says.is_some())?;
         // Its conversations are on the disk before Claude Code begins one.
         self.keep(id);
-        let (folder, account, session, message) = {
+        let (folder, account, model, session, message) = {
             let mut held = self.held();
             let task = held.find(id).ok_or(UnopenedAgent::Ended)?;
             let message = task.message.as_deref().filter(|_| way.sends_message);
@@ -758,6 +793,7 @@ impl StartedWork {
             (
                 task.folder.clone(),
                 task.account.clone(),
+                task.runs_with.model.clone(),
                 match way.conversation {
                     Conversation::With => task.live_conversation(&shown),
                     _ => task.session,
@@ -785,6 +821,8 @@ impl StartedWork {
             Told {
                 status_line,
                 talk: self.talk_of(id, &folder),
+                model,
+                other_rules,
             },
         )?;
         let mut held = self.held();
@@ -808,7 +846,13 @@ impl StartedWork {
 
     /// The folder of a task that can go on, by what Git and the disk say now.
     fn check_folder(&self, id: Uuid) -> Result<PathBuf, Refusal> {
-        match self.held().find(id).ok_or(Refusal::Unknown)?.phase {
+        let (phase, is_claimed) = {
+            let mut held = self.held();
+            let task = held.find(id).ok_or(Refusal::Unknown)?;
+            (task.phase.clone(), task.is_folder_claimed)
+        };
+        match phase {
+            Phase::Ready if is_claimed => return Err(Refusal::Busy),
             Phase::Ready => {}
             Phase::Making => return Err(Refusal::Busy),
             Phase::Failed { .. } => return Err(Refusal::FolderGone),
@@ -818,13 +862,7 @@ impl StartedWork {
                 let mut held = self.held();
                 Ok(held.find(id).ok_or(Refusal::Unknown)?.folder.clone())
             }
-            Place::Gone { .. } => Err(Refusal::FolderGone),
-            Place::Moved { to } => Err(Refusal::FolderMoved { to }),
-            Place::NotItsCheckout => Err(Refusal::FolderReplaced),
-            Place::Unfinished => Err(Refusal::FolderUnfinished),
-            Place::Unknown => Err(Refusal::FolderUnknown),
-            Place::RepositoryNotFound => Err(Refusal::NoRepository),
-            Place::NotGranted => Err(Refusal::NotGranted),
+            other => Err(refused_for(other)),
         }
     }
 
@@ -883,6 +921,7 @@ impl StartedWork {
         self.forget_sent_messages();
         self.follow_accounts();
         self.look_at_folders();
+        self.clear_left_rules();
         let terminals = terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
         let held = self.held();
         Ok(held.tasks.iter().map(|task| task.row(&terminals)).collect())
@@ -1124,6 +1163,15 @@ impl Held {
         occupied.collect()
     }
 
+    /// Whether the same ask is under way, as after a second press in another box.
+    fn is_making(&self, shared: &Path, message: &str) -> bool {
+        self.tasks.iter().any(|task| {
+            task.phase == Phase::Making
+                && task.shared == shared
+                && task.message.as_deref() == Some(message)
+        })
+    }
+
     fn being_made(&self, shared: &Path) -> Reserved {
         let tasks = self.tasks.iter();
         let making = tasks.filter(|task| task.phase == Phase::Making);
@@ -1192,6 +1240,22 @@ impl Task {
         !was_given_it && last.is_some_and(|last| last.began_anew || last.is_spare)
     }
 
+    fn model_told(&self) -> Option<String> {
+        let model = self.runs_with.model.as_ref()?;
+        Some(model.as_str().to_owned())
+    }
+
+    fn rules_told(&self, all: &[TaskTerminal]) -> Option<TaskRules> {
+        let last = self.last_among(all);
+        let is_another = last.is_some_and(|one| one.agent == Some(Agent::TakesNoOtherRules));
+        Some(TaskRules {
+            version: self.runs_with.rules.as_ref()?.version.get(),
+            refused: self
+                .rules_refused
+                .or_else(|| is_another.then_some(RulesUnusable::OtherProgram)),
+        })
+    }
+
     fn row(&self, all: &[TaskTerminal]) -> StartedTask {
         let own = |id: &String| {
             let terminal = all.iter().find(|terminal| terminal.id == *id)?;
@@ -1221,6 +1285,8 @@ impl Task {
                 conversation: self.conversation,
                 check: self.account_check.clone(),
             }),
+            model: self.model_told(),
+            rules: self.rules_told(all),
             commit: self.commit.clone(),
             base_gone: self.base_gone.clone(),
             started_at: self.started_at,
@@ -1231,6 +1297,7 @@ impl Task {
                 EarlierRun::NoAgentOpened
             }),
             place: self.looked.as_ref().map(|looked| looked.place.clone()),
+            tidied: self.told_as_tidied(),
             is_kept: self.is_kept,
             left_before: self.left_before.clone(),
             set_up: self.set_up.clone(),

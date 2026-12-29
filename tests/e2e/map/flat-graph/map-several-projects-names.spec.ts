@@ -75,8 +75,12 @@ for (const viewport of [{ width: 1512, height: 950 }, { width: 1040, height: 720
         expect(overview.met).toEqual([]);
         expect(overview.projects).toBeGreaterThanOrEqual(named);
 
-        // Closer and closer to one project, until its own marks have left the window.
-        const key = `p${String(projects.length >> 1).padStart(2, "0")}`;
+        // Closer and closer to the project in the middle, until its own marks have left the window.
+        const key = await page.evaluate(() => {
+          const canvas = document.querySelector('[data-testid="ontology-map-canvas"]')!.getBoundingClientRect();
+          const off = (n: { x: number; y: number }) => Math.hypot(n.x - canvas.width / 2, n.y - canvas.height / 2);
+          return window.__atlasMap!.nodes().filter((n) => n.kind === "project").sort((a, b) => off(a) - off(b))[0]!.id.slice("project:".length);
+        });
         const own = (id: string) => id.includes(key);
         let closest: { marks: (string | null)[]; shown: (string | null)[] } | null = null;
         let before = overview.shown;
@@ -94,7 +98,7 @@ for (const viewport of [{ width: 1512, height: 950 }, { width: 1040, height: 720
           // Names are placed for a zoom step, and a camera resting inside one draws them a fraction of a pixel off.
           const { met, shown } = await readNames(page, 0.5);
           expect(met, `zoom ${k}`).toEqual([]);
-          const inWindow = await page.evaluate(() => window.__atlasMap!.nodes().filter((n) => n.kind !== "element" && n.x > 160 && n.x < innerWidth - 160 && n.y > 120 && n.y < innerHeight - 160).map((n) => n.id));
+          const inWindow = await page.evaluate(() => window.__atlasMap!.nodes().filter((n) => n.kind !== "element" && n.x > 160 && n.x < innerWidth - 160 && n.y > 60 && n.y < document.querySelector('[data-testid="ontology-map-canvas"]')!.getBoundingClientRect().height - 120).map((n) => n.id));
           expect(before.filter((id) => inWindow.includes(id!) && !shown.includes(id)), `zoom ${k} drops no name still in the window`).toEqual([]);
           before = shown;
           const marks = inWindow.filter(own);

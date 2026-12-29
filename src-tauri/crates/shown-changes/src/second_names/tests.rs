@@ -189,20 +189,22 @@ fn a_note_that_says_nothing_any_more_is_told() {
         let kept = left_before(&scratch.work, |_| where_are, |_| false).unwrap();
         kept.into_iter()
             .inspect(|it| assert!(it.is_note))
-            .map(|it| it.held_by)
+            .map(|it| confined_files::verbatim::canonicalize(it.held_by).unwrap())
             .collect::<Vec<_>>()
     };
     let mut names = held(&scratch);
     names.note_edits("0123").unwrap();
     let folder = names.folder.as_ref().unwrap().path.clone();
     drop(names);
+    // One spelling for both: macOS puts a link before the folder, Windows a prefix.
+    let folder = confined_files::verbatim::canonicalize(folder).unwrap();
     assert_eq!(fs::read_to_string(folder.join(EDITS)).unwrap(), "0123");
     assert!(!folder.join(UNNAMED).exists());
-    let note = folder.join(EDITS).display().to_string();
+    let note = folder.join(EDITS);
     for _ in 0..2 {
-        assert_eq!(asked(NotedEdits::Unknown), [note.as_str()]);
+        assert_eq!(asked(NotedEdits::Unknown), [note.as_path()]);
     }
-    assert_eq!(asked(NotedEdits::InCommit), Vec::<String>::new());
+    assert_eq!(asked(NotedEdits::InCommit), Vec::<PathBuf>::new());
     // One that cannot be read is asked about as an empty one.
     fs::remove_file(&note).unwrap();
     fs::create_dir(&note).unwrap();
@@ -216,6 +218,6 @@ fn a_note_that_says_nothing_any_more_is_told() {
     fs::remove_dir(&note).unwrap();
     // Cut off before it had its name, when Git had not begun.
     fs::write(folder.join(UNNAMED), "01").unwrap();
-    assert_eq!(asked(NotedEdits::Unknown), Vec::<String>::new());
+    assert_eq!(asked(NotedEdits::Unknown), Vec::<PathBuf>::new());
     assert_eq!(left(&scratch), 0);
 }

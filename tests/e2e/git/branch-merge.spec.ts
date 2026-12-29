@@ -293,6 +293,18 @@ test("a drag draws no list again, over 200 branches", async ({ page }, info) => 
   await waitForAnimationsDone(page.getByTestId("git-tree"));
 });
 
+test("a merge pressed in a sidebar that lies over the page takes it away, so what it came to is in view", async ({ page }) => {
+  await open(page);
+  await page.setViewportSize({ width: 1240, height: 800 });
+  await page.getByTestId("git-side-open").click();
+  await sideRow(page, `branch:${THEIRS}`).click({ button: "right" });
+  await page.getByRole("menuitem", { name: /^Merge/ }).click();
+  await go(page).click();
+  await expect(question(page)).toHaveCount(0);
+  await expect(page.getByTestId("git-side-outside")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Undo merge" })).toBeVisible();
+});
+
 test("in a narrow window the way back is whole beside the branch's name", async ({ page }) => {
   await page.setViewportSize({ width: 1040, height: 720 });
   await open(page);

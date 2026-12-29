@@ -20,7 +20,7 @@ export const UNDER_SEARCH = "in-data-searching:invisible";
 export function SideOpener({ ref, onOpen }: { ref: Ref<HTMLButtonElement>; onOpen: () => void }) {
   const t = useTranslations("atlasGit.side");
   return (
-    <IconButton ref={ref} label={t("unfold")} size="sm" tone="secondary" hoverInk="strong" hoverSurface="lift" data-testid="git-side-open" aria-controls="git-side" aria-expanded={false} onClick={onOpen} className="-ml-2 size-7 shrink-0">
+    <IconButton ref={ref} label={t("unfold")} size="sm" tone="secondary" hoverInk="strong" hoverSurface="lift" data-testid="git-side-open" aria-controls="git-side" aria-expanded={false} onClick={onOpen} className="ml-1.5 size-7 shrink-0">
       <PanelLeft aria-hidden size={ICON_SIZE.md} />
     </IconButton>
   );
@@ -31,7 +31,7 @@ export function HeadLine({ name, className }: { name: string; className?: string
   const opener = useSideOpener();
   if (opener === null) return null;
   return (
-    <div data-testid="git-head-line" className={cn("flex h-11 shrink-0 items-center gap-1 pt-1", UNDER_SEARCH, className)}>
+    <div data-testid="git-head-line" className={cn("flex h-11 shrink-0 items-center gap-1.75 pt-1", UNDER_SEARCH, className)}>
       {opener}
       <h2 className={cn("truncate", HEAD_NAME)}>{name}</h2>
     </div>
