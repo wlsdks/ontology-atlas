@@ -39,8 +39,9 @@ export function AutoClearOffer() {
     // The panel shows nothing of the disk while its reads are off.
     if (!loadRead.read()) return EACH_LOOK_MS;
     const reply = await readBuildOutput(repository, false);
-    const disk = reply.kind === 'ok' ? reply.value : null;
-    if (seen.isOver || disk?.kind !== 'offered' || disk.rule === null) return EACH_LOOK_MS;
+    if (reply.kind !== 'ok' || seen.isOver) return EACH_LOOK_MS;
+    const disk = reply.value;
+    if (disk?.kind !== 'offered' || disk.rule === null) return EACH_LOOK_MS;
     if (disk.rule.keepsFree !== null) {
       autoClearOffer.write(false);
       return null;
