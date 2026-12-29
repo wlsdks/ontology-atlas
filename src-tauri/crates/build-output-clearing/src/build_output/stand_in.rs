@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
-use machine_calls::disk::Volume;
+use machine_calls::disk::{Held, Volume};
 use machine_calls::processes::Processes;
 use machine_calls::scripted::ScriptedProcesses;
 
@@ -81,13 +81,14 @@ impl Computer for StandIn {
     fn held_alone(
         &self,
         folders: &[PathBuf],
+        left_out: &[PathBuf],
         should_stop: &dyn Fn() -> bool,
-    ) -> io::Result<Option<Vec<u64>>> {
+    ) -> io::Result<Option<Held>> {
         if let Some(act) = &mut *self.at_size.lock().expect("nobody panicked with it") {
             act(folders.first().expect("a folder to measure"));
         }
-        let read = machine_calls::disk::held_alone(folders, should_stop)?;
-        Ok(read.map(|sizes| sizes.into_iter().map(|size| size * SCALE).collect()))
+        let read = machine_calls::disk::held_alone(folders, left_out, should_stop)?;
+        Ok(read.map(|held| held.times(SCALE)))
     }
 
     fn processes(&self) -> &dyn Processes {

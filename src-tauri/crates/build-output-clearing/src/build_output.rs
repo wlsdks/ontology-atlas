@@ -35,12 +35,13 @@ use tokio::sync::Notify;
 pub(super) use clearing::Folder;
 use clearing::LeftAlone;
 use computer::Computer;
-use measuring::GivenUp;
+use measuring::Measuring;
 use rule::{Rule, RuleStore};
 pub(super) use told::{
     Amount, BuildOutputClearing, BuildOutputFigure, BuildOutputRead, BuildOutputRuleSet,
-    BuildOutputRuleTold, BuildOutputStep, ClearEnding, ClearPhase, ClearedExtent, ClearedFolder,
-    ClearingStep, FolderNotCleared, LastBuildOutputClear, RuleNotSet, WhyNotOffered,
+    BuildOutputRuleTold, BuildOutputStep, BuildOutputToClear, ClearEnding, ClearPhase,
+    ClearedExtent, ClearedFolder, ClearingStep, FolderNotCleared, LastBuildOutputClear, RuleNotSet,
+    WhyNotOffered, WhyOutputStays, WorktreeId, WorktreeOnDisk,
 };
 pub use watch::watch_from_now_on;
 
@@ -74,7 +75,7 @@ struct Shared {
 struct Now {
     repositories: HashMap<PathBuf, OfRepository>,
     asked_at: Option<Instant>,
-    measuring: Option<(PathBuf, GivenUp)>,
+    measuring: Option<Measuring>,
     /// How many presses began. One that began later takes `clearing` over from the one before.
     presses: u64,
     /// With the repository it is in: only its own page is told of it, and can stop it.
@@ -138,7 +139,7 @@ fn is_low(disk: Volume, rules: &[Option<watch::Watched>]) -> bool {
     })
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Default)]
 struct OfRepository {
     figure: Option<BuildOutputFigure>,
     last_clear: Option<LastBuildOutputClear>,
@@ -181,7 +182,12 @@ impl BuildOutput {
     }
 
     /// `root` is a repository the person granted.
-    pub(super) fn read(&self, root: &Path, reads_figure: bool) -> BuildOutputRead {
+    pub(super) fn read(
+        &self,
+        root: &Path,
+        reads_figure: bool,
+        reads_worktrees: bool,
+    ) -> BuildOutputRead {
         let not_offered = |why| BuildOutputRead::NotOffered { why };
         let Some(computer) = &self.0.computer else {
             return not_offered(WhyNotOffered::System);
@@ -197,8 +203,8 @@ impl BuildOutput {
             now.asked_at = Some(Instant::now());
             now.opened.insert(repository.clone(), root.to_path_buf());
         }
-        if reads_figure {
-            self.measure(root);
+        if reads_figure || reads_worktrees {
+            self.measure(root, reads_worktrees);
         }
         let rule = self.rule_told(&repository, volume.total);
         let has_rule = rule.as_ref().is_some_and(|rule| rule.keeps_free.is_some());
@@ -207,14 +213,14 @@ impl BuildOutput {
         let told = now
             .repositories
             .get(&repository)
-            .copied()
+            .cloned()
             .unwrap_or_default();
         BuildOutputRead::Offered {
             disk_bytes: ByteSize::of(volume.total),
             free_bytes: ByteSize::of(volume.free),
             is_low: is_low(volume, rules.as_slice()),
             figure: told.figure,
-            is_measuring: now.measuring.as_ref().is_some_and(|(of, _)| of == root),
+            is_measuring: now.measuring.as_ref().is_some_and(|one| one.root == root),
             clearing: now.clearing_in(&repository),
             last_clear: told.last_clear,
             rule,

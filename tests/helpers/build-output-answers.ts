@@ -6,7 +6,7 @@ const GB = 1_000_000_000;
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
 const figure = (incrementalGb: number, wholeProfileGb: number, hasOutput = true): BuildOutputFigure => ({
-  incrementalBytes: incrementalGb * GB, wholeProfileBytes: wholeProfileGb * GB, hasOutput, readAt: minutesAgo(0),
+  incrementalBytes: incrementalGb * GB, wholeProfileBytes: wholeProfileGb * GB, hasOutput, worktrees: null, readAt: minutesAgo(0),
 });
 const rule = (keepsFree: AmountKept | null, patch: Partial<BuildOutputRuleTold> = {}): BuildOutputRuleTold => ({
   keepsFree, choices: ['gb100', 'gb200', 'gb300'], checkedAt: keepsFree && minutesAgo(0), isRunningOut: false, hasFailed: false, ...patch,

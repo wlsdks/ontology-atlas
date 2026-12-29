@@ -2,6 +2,7 @@
 
 use act_door::Record;
 use atlas_contract::{ByteSize, FailureClass, FailureCode, Moment, lists_codes, wire};
+use build_output::Kept;
 
 /// How much a press clears.
 #[wire(input)]
@@ -104,7 +105,7 @@ pub(crate) enum WhyNotOffered {
 /// What a clear would give back: files nothing else holds, in folders that no build and no program
 /// uses. A folder that would give back under 1 GB counts for nothing. Exact: the page rounds.
 #[wire(output)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct BuildOutputFigure {
     pub(super) incremental_bytes: ByteSize,
     /// `incremental` among it.
@@ -112,7 +113,58 @@ pub(crate) struct BuildOutputFigure {
     /// False where no worktree has a `target` Cargo built in; output that `CARGO_TARGET_DIR` puts
     /// elsewhere is not looked for.
     pub(super) has_output: bool,
+    /// Each worktree Git lists whose folder is there, the main checkout first; `null` where the last reading
+    /// was asked for build output alone.
+    pub(super) worktrees: Option<Vec<WorktreeOnDisk>>,
     pub(super) read_at: Moment,
+}
+
+/// A worktree's id, as the list of worktrees gives it.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct WorktreeId(pub(super) String);
+
+/// What one worktree holds, without the worktrees that stand in it.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct WorktreeOnDisk {
+    pub(super) worktree_id: WorktreeId,
+    /// The files nothing else holds; `null` where something in it could not be read, or where it lies on
+    /// another disk than the repository.
+    pub(super) held_bytes: Option<ByteSize>,
+    /// Its part of the figure's `wholeProfileBytes`.
+    pub(super) whole_profile_bytes: ByteSize,
+    /// Why other build output of it stays; the first of these that holds for a folder, `null` where none stays.
+    pub(super) output_stays: Option<WhyOutputStays>,
+}
+
+/// The first is told where folders of one worktree stay for several.
+#[wire(output)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum WhyOutputStays {
+    /// A build or a program uses it now.
+    InUse,
+    /// Cargo compiled in it within the last hour.
+    JustUsed,
+    /// Whether anything uses it, or how much it holds, could not be told.
+    Untold,
+    /// It would give back under 1 GB.
+    TooSmall,
+}
+
+impl From<Kept> for WhyOutputStays {
+    fn from(kept: Kept) -> Self {
+        match kept {
+            Kept::Building | Kept::ProgramRunning | Kept::CargoAtWork => Self::InUse,
+            Kept::RecentlyUsed => Self::JustUsed,
+            Kept::NoLockFile
+            | Kept::Tracked
+            | Kept::Link
+            | Kept::OtherVolume
+            | Kept::Unlisted
+            | Kept::Untold => Self::Untold,
+        }
+    }
 }
 
 /// A clear under way.
@@ -170,6 +222,14 @@ pub(crate) enum ClearEnding {
     NothingToClear,
     /// No folder went, and at least one could not be deleted.
     Failed,
+}
+
+/// What a press will clear.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct BuildOutputToClear {
+    /// The worktree of each folder, by a step's `n`: one with several folders is named as often.
+    pub(super) worktree_ids: Vec<WorktreeId>,
 }
 
 /// One folder that was cleared.

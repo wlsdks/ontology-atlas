@@ -44,7 +44,7 @@ declare module '@/shared/lib/atlas-client/call' {
   }
   interface Acts {
     /** Deletes Cargo build output that no build and no program uses, folder by folder, the longest unused first. */
-    build_output_clear: { kind: 'act'; input: BuildOutputClearInput; shown: null; did: ClearedFolder; code: 'build-output-delete-failed' | 'build-output-not-offered' | 'build-output-nothing-to-clear' | 'build-output-stays' | 'build-output-stopped' };
+    build_output_clear: { kind: 'act'; input: BuildOutputClearInput; shown: BuildOutputToClear; did: ClearedFolder; code: 'build-output-delete-failed' | 'build-output-not-offered' | 'build-output-nothing-to-clear' | 'build-output-stays' | 'build-output-stopped' };
     /** Sets under how much free space Atlas clears the build output of one repository by itself, or switches that off. */
     build_output_rule_set: { kind: 'act'; input: BuildOutputRuleSetInput; shown: null; did: BuildOutputRuleSet; code: 'build-output-no-such-amount' | 'build-output-not-offered' | 'build-output-rule-not-written' };
     /** Asks one development server of a repository to end, and says whether it did. */
@@ -238,7 +238,12 @@ wholeProfileBytes: ByteSize,
  * False where no worktree has a `target` Cargo built in; output that `CARGO_TARGET_DIR` puts
  * elsewhere is not looked for.
  */
-hasOutput: boolean, readAt: Moment, };
+hasOutput: boolean,
+/**
+ * Each worktree Git lists whose folder is there, the main checkout first; `null` where the last reading
+ * was asked for build output alone.
+ */
+worktrees: Array<WorktreeOnDisk> | null, readAt: Moment, };
 
 /**
  * The disk of the open repository and the Cargo build output of all its worktrees.
@@ -272,10 +277,14 @@ rule: BuildOutputRuleTold | null, };
 
 export type BuildOutputReadInput = { repositoryPath: AskedRepository,
 /**
- * Read the figure again, as the screen that shows it opens. An ask without it reads the disk's
- * free space alone; a figure nobody asks after for 15 seconds is given up.
+ * Read the figure again, as the screen that shows it opens. An ask without either reads the
+ * disk's free space alone; a figure nobody asks after for 15 seconds is given up.
  */
-readsFigure: boolean, };
+readsFigure: boolean,
+/**
+ * Read the figure with its `worktrees`: every file of every worktree, more than twice as long.
+ */
+readsWorktrees: boolean, };
 
 export type BuildOutputRuleNewsInput = Record<symbol, never>;
 
@@ -322,6 +331,15 @@ hasFailed: boolean, };
 export type BuildOutputStep = "incremental" | "whole-profile";
 
 export type BuildOutputStopInput = Record<symbol, never>;
+
+/**
+ * What a press will clear.
+ */
+export type BuildOutputToClear = {
+/**
+ * The worktree of each folder, by a step's `n`: one with several folders is named as often.
+ */
+worktreeIds: Array<WorktreeId>, };
 
 /**
  * A size in bytes; its field ends in `Bytes`.
@@ -914,6 +932,11 @@ export type Why = "no-source" | "refused" | "late" | "failed" | "stopped";
 
 export type WhyNotOffered = "system" | "volume" | "unread";
 
+/**
+ * The first is told where folders of one worktree stay for several.
+ */
+export type WhyOutputStays = "in-use" | "just-used" | "untold" | "too-small";
+
 export type WorkStatusActivityInput = { repositoryPath: AskedRepository, worktreeId: string, baseBranch?: string | null, };
 
 export type WorkStatusActivityStampsInput = { repositoryPath: AskedRepository, baseBranch?: AskedBranch | null, };
@@ -1078,6 +1101,11 @@ inBase: boolean | null,
  */
 whole: boolean, };
 
+/**
+ * A worktree's id, as the list of worktrees gives it.
+ */
+export type WorktreeId = string;
+
 export type WorktreeLock = { state: LockState, tool: LockTool, agentId: string | null, pid: number | null,
 /**
  * Seconds since the epoch, from the reason.
@@ -1087,6 +1115,24 @@ sessionStartedAt: number | null,
  * Milliseconds since the epoch: the `locked` file's modified time.
  */
 lockedAt: number | null, };
+
+/**
+ * What one worktree holds, without the worktrees that stand in it.
+ */
+export type WorktreeOnDisk = { worktreeId: WorktreeId,
+/**
+ * The files nothing else holds; `null` where something in it could not be read, or where it lies on
+ * another disk than the repository.
+ */
+heldBytes: ByteSize | null,
+/**
+ * Its part of the figure's `wholeProfileBytes`.
+ */
+wholeProfileBytes: ByteSize,
+/**
+ * Why other build output of it stays; the first of these that holds for a folder, `null` where none stays.
+ */
+outputStays: WhyOutputStays | null, };
 
 export type WorktreeProcess = { pid: number, tool: AgentTool,
 /**

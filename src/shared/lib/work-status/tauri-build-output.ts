@@ -9,7 +9,7 @@ import { isWorkStatusAvailable, NO_APP } from './tauri-work-status';
  * while it is measuring or clearing. A figure nobody asks after for 15 seconds is given up.
  */
 export function readBuildOutput(repositoryPath: string, readsFigure: boolean): Promise<Reply<BuildOutputRead | null>> {
-  return isWorkStatusAvailable() ? call('build_output_read', { repositoryPath, readsFigure }) : Promise.resolve(NO_APP);
+  return isWorkStatusAvailable() ? call('build_output_read', { repositoryPath, readsFigure, readsWorktrees: false }) : Promise.resolve(NO_APP);
 }
 
 /**

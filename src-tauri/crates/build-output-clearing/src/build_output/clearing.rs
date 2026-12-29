@@ -15,9 +15,9 @@ use super::computer::Computer;
 use super::find::{Place, Surroundings, checked_again, places_of};
 use super::measuring::Sizes;
 use super::{
-    BuildOutput, BuildOutputClearing, BuildOutputStep, ClearEnding, ClearPhase, ClearedAlone,
-    ClearedExtent, ClearedFolder, ClearingStep, FolderNotCleared, LastBuildOutputClear,
-    this_moment,
+    BuildOutput, BuildOutputClearing, BuildOutputStep, BuildOutputToClear, ClearEnding, ClearPhase,
+    ClearedAlone, ClearedExtent, ClearedFolder, ClearingStep, FolderNotCleared,
+    LastBuildOutputClear, WorktreeId, this_moment,
 };
 use agents_at_work::asked_repository::AskedRepository;
 use git_calls::worktree_places::open_regular_no_follow;
@@ -91,7 +91,7 @@ impl LeftAlone {
     }
 }
 
-type Folders = Offered<(), Folder, SystemTime>;
+type Folders = Offered<BuildOutputToClear, Folder, SystemTime>;
 
 impl BuildOutput {
     /// Every folder that `step` may clear now, the longest unused first. How much each returns is read
@@ -111,7 +111,7 @@ impl BuildOutput {
         let step = Step::from(step);
         let surroundings = Surroundings::of(root, &*computer);
         let mut found = Vec::new();
-        for worktree in surroundings.worktrees() {
+        for (worktree, id) in surroundings.worktrees_with_ids() {
             found.extend(
                 places_of(worktree, budget)?
                     .into_iter()
@@ -119,19 +119,21 @@ impl BuildOutput {
                         let mut parts = place.parts(step).into_iter();
                         parts.find(|part| part.exists())?;
                         let last_used = surroundings.check(&place, step, &*computer).ok()?;
-                        Some((place, last_used))
+                        Some((place, last_used, id.clone()))
                     }),
             );
         }
         if self.1.is_some() {
             let now = self.now();
-            found.retain(|(place, last_used)| !now.left_alone.holds(place, step, *last_used));
+            found.retain(|(place, last_used, _)| !now.left_alone.holds(place, step, *last_used));
         }
         if found.is_empty() {
             self.told_as_ended(&repository_folder(root), ClearEnding::NothingToClear);
             return Err(Halt::Refused(FolderNotCleared::NothingToClear));
         }
-        found.sort_by_key(|(_, last_used)| *last_used);
+        found.sort_by_key(|(_, last_used, _)| *last_used);
+        let worktree_ids = found.iter().map(|(_, _, id)| WorktreeId(id.clone()));
+        let worktree_ids = worktree_ids.collect();
         let press = Arc::new(Press {
             of: self.clone(),
             computer,
@@ -140,12 +142,12 @@ impl BuildOutput {
             step,
             tally: Mutex::default(),
         });
-        let folder = |(place, last_used)| {
+        let folder = |(place, last_used, _)| {
             let press = Arc::clone(&press);
             (Folder { place, press }, last_used)
         };
         Ok(Offered {
-            shown: (),
+            shown: BuildOutputToClear { worktree_ids },
             targets: found.into_iter().map(folder).collect(),
         })
     }
@@ -282,8 +284,8 @@ impl Folder {
     /// Bytes the disk gains when the step's folders go now.
     fn returned_by(&self, should_stop: &dyn Fn() -> bool) -> Option<u64> {
         let folders = self.place.parts(self.press.step);
-        let sizes = self.press.computer.held_alone(&folders, should_stop);
-        sizes.ok()??.last().copied()
+        let held = self.press.computer.held_alone(&folders, &[], should_stop);
+        Some(held.ok()??.total())
     }
 
     fn cleared(&self, seen: SystemTime) -> Result<(ClearedExtent, u64), FolderNotCleared> {
@@ -381,8 +383,8 @@ impl Press {
             step: self.step.into(),
         };
         now.clearing = Some((self.repository.clone(), clearing));
-        if let Some((_, measuring)) = now.measuring.take() {
-            measuring.store(true, Ordering::Relaxed);
+        if let Some(measuring) = now.measuring.take() {
+            measuring.given_up.store(true, Ordering::Relaxed);
         }
         tally.begun = Some((now.presses, free));
     }
@@ -481,7 +483,7 @@ impl Ends {
         if now.presses == self.press {
             now.clearing = None;
             drop(now);
-            self.of.measure(&self.root);
+            self.of.measure(&self.root, false);
         }
     }
 }

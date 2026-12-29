@@ -419,7 +419,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       build_output_clear: {
         offer: ({ step }) => {
           pressedStep = step;
-          return { shown: null };
+          return { shown: { worktreeIds: [] } };
         },
         press: () => {
           clearing("clearing", pressedStep);

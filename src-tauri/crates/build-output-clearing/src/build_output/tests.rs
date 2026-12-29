@@ -24,7 +24,7 @@ use super::computer::Computer;
 use super::measuring::figure_of;
 use super::rule::RuleStore;
 use super::stand_in::{DISK, FILE_BYTES, StandIn, age, built, on_a_made_up_disk, write};
-use super::{Amount, BuildOutput, BuildOutputStep, Folder, FolderNotCleared};
+use super::{Amount, BuildOutput, BuildOutputStep, BuildOutputToClear, Folder, FolderNotCleared};
 use crate::test_folder::TestFolder;
 use agents_at_work::atlas_in_tests::MINT;
 
@@ -157,13 +157,37 @@ impl Desk {
     }
 
     fn read(&self, reads_figure: bool) -> Value {
-        let input = json!({ "repositoryPath": self.main(), "readsFigure": reads_figure });
+        let input = json!({ "repositoryPath": self.main(), "readsFigure": reads_figure, "readsWorktrees": false });
         self.ask("build_output_read", &input).unwrap()
     }
 
     /// Asks until nothing goes on, as the page does.
     fn at_rest(&self, reads_figure: bool) -> Value {
-        let mut told = self.read(reads_figure);
+        self.once_at_rest(self.read(reads_figure))
+    }
+
+    /// The entry of the worktree `id`, as a reading of all of them tells it.
+    fn on_disk(&self, id: &str) -> Value {
+        let input =
+            json!({ "repositoryPath": self.main(), "readsFigure": false, "readsWorktrees": true });
+        let told = self.once_at_rest(self.ask("build_output_read", &input).unwrap());
+        let worktrees = told["figure"]["worktrees"].as_array().unwrap();
+        let sum = |worktrees: &[Value]| -> u64 {
+            let each = worktrees
+                .iter()
+                .map(|one| one["wholeProfileBytes"].as_u64());
+            each.sum::<Option<u64>>().unwrap()
+        };
+        assert_eq!(
+            told["figure"]["wholeProfileBytes"],
+            sum(worktrees),
+            "{told}"
+        );
+        let found = worktrees.iter().find(|one| one["worktreeId"] == id);
+        found.unwrap().clone()
+    }
+
+    fn once_at_rest(&self, mut told: Value) -> Value {
         let since = Instant::now();
         while told["isMeasuring"] == true || !told["clearing"].is_null() {
             assert!(
@@ -694,7 +718,7 @@ fn the_page_is_told_what_goes_on() {
             if stops {
                 build_output.stop();
             }
-            let read = serde_json::to_value(build_output.read(&root, true)).unwrap();
+            let read = serde_json::to_value(build_output.read(&root, true, false)).unwrap();
             let is_measuring = read["isMeasuring"].as_bool().unwrap();
             told.lock()
                 .unwrap()
@@ -843,8 +867,11 @@ fn it_is_offered_on_a_mac_s_own_disk_alone() {
     let refused = desk.offer("incremental").unwrap_err();
     assert_eq!(refused["code"], "build-output-not-offered");
 
-    let elsewhere =
-        BuildOutput::on(None, Duration::ZERO, RuleStore::in_folder(None)).read(&desk.main(), true);
+    let elsewhere = BuildOutput::on(None, Duration::ZERO, RuleStore::in_folder(None)).read(
+        &desk.main(),
+        true,
+        false,
+    );
     let told = serde_json::to_value(elsewhere).unwrap();
     assert_eq!(told, json!({ "kind": "not-offered", "why": "system" }));
 }
@@ -866,7 +893,7 @@ fn the_figure_is_the_same_however_many_folders_are_read_at_once() {
     age(first, 3 * HOUR);
     age(second, 3 * HOUR);
     for threads in [1, 2, 4, 9] {
-        let read = figure_of(&desk.main(), &*desk.computer, threads, &|| false);
+        let read = figure_of(&desk.main(), &*desk.computer, true, threads, &|| false);
         let figure = serde_json::to_value(read.unwrap()).unwrap();
         assert_eq!(figure["incrementalBytes"], 12 * FILE_BYTES, "{threads}");
         assert_eq!(figure["wholeProfileBytes"], 17 * FILE_BYTES, "{threads}");
@@ -874,7 +901,7 @@ fn the_figure_is_the_same_however_many_folders_are_read_at_once() {
         // Past the listing of the two worktrees, among the folders.
         let asked = AtomicU64::new(0);
         let should_stop = || asked.fetch_add(1, SeqCst) > 12;
-        let stopped = figure_of(&desk.main(), &*desk.computer, threads, &should_stop);
+        let stopped = figure_of(&desk.main(), &*desk.computer, true, threads, &should_stop);
         assert!(
             stopped.is_none(),
             "a sum of some folders alone, on {threads}"
@@ -889,7 +916,7 @@ fn a_map_inside_the_repository_tells_of_the_builds_around_it() {
     let map = desk.main().join("docs/ontology");
     fs::create_dir_all(&map).unwrap();
     let read = |root: &Path| {
-        let figure = figure_of(root, &*desk.computer, 1, &|| false);
+        let figure = figure_of(root, &*desk.computer, true, 1, &|| false);
         let mut figure = serde_json::to_value(figure.unwrap()).unwrap();
         figure["readAt"].take();
         figure
@@ -897,6 +924,102 @@ fn a_map_inside_the_repository_tells_of_the_builds_around_it() {
     let told = read(&map);
     assert_eq!(told["hasOutput"], true);
     assert_eq!(told, read(&desk.main()));
+}
+
+#[test]
+fn each_worktree_tells_what_it_holds_without_those_that_stand_in_it() {
+    let desk = desk();
+    git(&desk.main(), &["worktree", "add", "-q", "inner"]);
+    let held = |id: &str| desk.on_disk(id)["heldBytes"].as_u64().unwrap();
+    let before = ["main", "other", "inner"].map(held);
+
+    // Three files that go, and the finished program beside them.
+    let profile = built(&desk.main().join("target/debug"), 3 * HOUR);
+    // The other name of a file that goes lies in the rest of the worktree.
+    fs::hard_link(
+        profile.join("deps/libapp.rlib"),
+        desk.main().join("target/linked"),
+    )
+    .unwrap();
+    write(&desk.main().join("node_modules/of-main"));
+    write(&desk.main().join("inner/notes"));
+    age(&profile, 3 * HOUR);
+
+    let after = ["main", "other", "inner"].map(held);
+    let grew = [0, 1, 2].map(|n| after[n] - before[n]);
+    assert_eq!(grew, [5 * FILE_BYTES, 0, FILE_BYTES]);
+    let main = desk.on_disk("main");
+    assert_eq!(main["wholeProfileBytes"], 2 * FILE_BYTES);
+    assert!(main["outputStays"].is_null());
+    assert!(desk.on_disk("other")["outputStays"].is_null(), "no output");
+    let alone = desk.at_rest(true);
+    assert!(
+        alone["figure"]["worktrees"].is_null(),
+        "asked for build output alone"
+    );
+}
+
+#[test]
+fn a_worktree_says_why_build_output_of_it_stays() {
+    let desk = desk();
+    let stays = || desk.on_disk("main")["outputStays"].clone();
+    let goes = built(&desk.main().join("target/debug"), 3 * HOUR);
+    assert_eq!(stays(), Value::Null);
+
+    let small = desk.main().join("target/small");
+    fs::create_dir_all(small.join("deps")).unwrap();
+    fs::write(small.join(".cargo-lock"), "").unwrap();
+    age(&small, 3 * HOUR);
+    assert_eq!(stays(), Value::Null, "cleared before");
+    fs::write(small.join("deps/app.d"), "app").unwrap();
+    age(&small, 3 * HOUR);
+    assert_eq!(stays(), "too-small");
+
+    let elsewhere = built(&desk.main().join("target/elsewhere"), 3 * HOUR);
+    *desk.computer.other_volume.lock().unwrap() = Some(elsewhere);
+    assert_eq!(stays(), "untold");
+
+    let used = built(&desk.main().join("target/used"), HOUR / 2);
+    assert_eq!(stays(), "just-used", "too short for a whole folder");
+    age(&used, HOUR / 60);
+    assert_eq!(stays(), "just-used", "too short for either step");
+    let told = desk.on_disk("main");
+    assert_eq!(told["wholeProfileBytes"], 3 * FILE_BYTES, "the first goes");
+
+    desk.runs("app", Some(goes.join("app")), desk.folder.clone());
+    assert_eq!(stays(), "in-use");
+}
+
+#[test]
+fn an_ask_for_the_worktrees_takes_over_a_reading_of_build_output_alone() {
+    let desk = desk();
+    built(&desk.main().join("target/debug"), 3 * HOUR);
+    let reading = || {
+        let now = desk.build_output.now();
+        now.measuring.as_ref().map(|one| one.given_up.clone())
+    };
+    let one_at_a_time = desk.build_output.0.reads_one.lock().unwrap();
+    desk.build_output.measure(&desk.main(), false);
+    let alone = reading().unwrap();
+    desk.build_output.measure(&desk.main(), true);
+    assert!(alone.load(SeqCst), "given up");
+    let whole = reading().unwrap();
+    desk.build_output.measure(&desk.main(), false);
+    assert!(!whole.load(SeqCst), "it tells the figure too");
+    drop(one_at_a_time);
+}
+
+#[test]
+fn an_offer_names_the_worktree_of_each_folder_in_the_order_they_go() {
+    let desk = desk();
+    built(&desk.main().join("target/debug"), 4 * HOUR);
+    built(&desk.other().join("target/debug"), 3 * HOUR);
+    built(&desk.main().join("target/release"), 2 * HOUR);
+    let offer = desk.offer("whole-profile").unwrap();
+    assert_eq!(
+        offer["shown"]["worktreeIds"],
+        json!(["main", "other", "main"])
+    );
 }
 
 /// How many folders a clear from `root` offers.
@@ -965,8 +1088,8 @@ fn a_map_reaches_the_builds_around_it_only_while_the_repository_is_granted() {
 fn a_figure_nobody_asks_after_or_of_another_repository_is_given_up() {
     let desk = desk();
     built(&desk.main().join("target/debug"), 3 * HOUR);
-    desk.build_output.measure(&desk.other());
-    desk.build_output.measure(&desk.main());
+    desk.build_output.measure(&desk.other(), false);
+    desk.build_output.measure(&desk.main(), false);
     let since = Instant::now();
     while desk.build_output.now().measuring.is_some() {
         assert!(since.elapsed() < Duration::from_secs(20));
@@ -1224,7 +1347,9 @@ fn a_rule_switched_off_or_a_grant_withdrawn_while_folders_are_looked_for_clears_
             .unwrap()
     };
     with_free(&desk, 1);
-    let looked = |found: &act_door::Offered<(), Folder, SystemTime>| found.targets[0].0.look();
+    let looked = |found: &act_door::Offered<BuildOutputToClear, Folder, SystemTime>| {
+        found.targets[0].0.look()
+    };
     assert!(looked(&found()).is_ok());
     let before = found();
     desk.set_rule(&json!("gb100")).unwrap();

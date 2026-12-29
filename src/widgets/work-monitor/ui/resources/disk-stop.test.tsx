@@ -20,7 +20,7 @@ it('keeps a Stop pressed before Rust clears, and sends it once Rust does, with t
   let stops = 0;
   native.invoke.mockImplementation(invokeOf({
     build_output_read: () => told,
-    build_output_clear: { offer: () => ({ shown: null }), press: () => new Promise<never>(() => undefined) },
+    build_output_clear: { offer: () => ({ shown: { worktreeIds: [] } }), press: () => new Promise<never>(() => undefined) },
     build_output_stop: () => {
       stops += 1;
       return null;
@@ -48,7 +48,7 @@ it('says that a refused clear failed, and leaves one whose answer was lost to wh
   let isOffered = false;
   native.invoke.mockImplementation(invokeOf({
     build_output_read: () => told,
-    build_output_clear: { offer: () => (isOffered ? { shown: null } : { refused: FAILED }), press },
+    build_output_clear: { offer: () => (isOffered ? { shown: { worktreeIds: [] } } : { refused: FAILED }), press },
   }));
   const { result } = renderHook(() => useDiskRun('/lost', true));
   await seconds(1);

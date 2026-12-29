@@ -60,7 +60,7 @@ pub enum Kept {
     NoLockFile,
     /// A build holds one of Cargo's locks.
     Building,
-    /// A program from inside the folder runs, or the list of programs could not be read.
+    /// A program from inside the folder runs.
     ProgramRunning,
     /// A build program works in the worktree, between two locks.
     CargoAtWork,
@@ -72,6 +72,8 @@ pub enum Kept {
     OtherVolume,
     /// No worktree Git lists holds the folder.
     Unlisted,
+    /// The running programs, or when the folder was last used, could not be read.
+    Untold,
 }
 
 /// Bytes free on the disk now.

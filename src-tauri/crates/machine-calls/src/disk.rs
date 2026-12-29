@@ -1,5 +1,7 @@
 //! The room left on a disk, and on macOS what a folder would give back to it.
 
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::io;
 use std::path::Path;
 
@@ -16,6 +18,93 @@ pub struct Volume {
     pub device: u64,
     /// It is a disk of this computer and tells how much a file holds alone.
     pub is_local_apfs: bool,
+}
+
+/// What the files of some folders of one volume hold alone, each file read once. Folders read apart are
+/// counted together by [`Held::with`].
+#[derive(Debug, Default)]
+pub struct Held {
+    so_far: Vec<u64>,
+    /// Of the files with one name.
+    bytes: u64,
+    /// Those with more, by their number on the volume.
+    linked: HashMap<u64, Linked>,
+}
+
+#[derive(Debug)]
+struct Linked {
+    names: u32,
+    names_seen: u32,
+    bytes: u64,
+}
+
+impl Held {
+    /// For each folder in the order asked, the bytes the disk gains when it and all before it go.
+    pub fn so_far(&self) -> &[u64] {
+        &self.so_far
+    }
+
+    /// The bytes the disk gains when all of it goes. O(files with several names).
+    pub fn total(&self) -> u64 {
+        let whole = self.linked.values();
+        let whole = whole.filter(|file| file.names_seen >= file.names);
+        whole.fold(self.bytes, |all, file| all.saturating_add(file.bytes))
+    }
+
+    /// Both, where neither holds a folder of the other. O(files with several names).
+    #[must_use]
+    pub fn with(mut self, other: Self) -> Self {
+        self.bytes = self.bytes.saturating_add(other.bytes);
+        for (id, file) in other.linked {
+            self.add_linked(id, file);
+        }
+        self.so_far.clear();
+        self
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn add_file(&mut self, id: u64, names: u32, bytes: u64) {
+        if names <= 1 {
+            self.bytes = self.bytes.saturating_add(bytes);
+            return;
+        }
+        let names_seen = 1;
+        let file = Linked {
+            names,
+            names_seen,
+            bytes,
+        };
+        self.add_linked(id, file);
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(crate) fn end_folder(&mut self) {
+        self.so_far.push(self.total());
+    }
+
+    fn add_linked(&mut self, id: u64, file: Linked) {
+        match self.linked.entry(id) {
+            Entry::Occupied(mut known) => {
+                let known = known.get_mut();
+                known.names_seen = known.names_seen.saturating_add(file.names_seen);
+            }
+            Entry::Vacant(place) => {
+                place.insert(file);
+            }
+        }
+    }
+
+    /// As if each byte were so many.
+    #[cfg(any(test, feature = "test-hooks"))]
+    #[must_use]
+    pub fn times(mut self, scale: u64) -> Self {
+        self.bytes *= scale;
+        self.so_far.iter_mut().for_each(|bytes| *bytes *= scale);
+        for file in self.linked.values_mut() {
+            file.bytes *= scale;
+        }
+        self
+    }
 }
 
 /// Bytes the current user may still write on the volume holding `path`, which must exist.

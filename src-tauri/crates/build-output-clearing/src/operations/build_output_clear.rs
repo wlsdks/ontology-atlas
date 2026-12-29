@@ -3,7 +3,9 @@ use std::time::SystemTime;
 use act_door::{Became, Cleared, EffectOf, LineFollows, OfferOf, Performs, Record};
 use atlas_contract::{Act, Budget, Halt, Operation, wire};
 
-use crate::build_output::{BuildOutput, BuildOutputStep, ClearedFolder, Folder, FolderNotCleared};
+use crate::build_output::{
+    BuildOutput, BuildOutputStep, BuildOutputToClear, ClearedFolder, Folder, FolderNotCleared,
+};
 use agents_at_work::asked_repository::AskedRepository;
 
 pub(crate) struct BuildOutputClear;
@@ -21,8 +23,7 @@ impl Operation for BuildOutputClear {
 
 impl Act for BuildOutputClear {
     type Input = BuildOutputClearInput;
-    /// The button says it all.
-    type Shown = ();
+    type Shown = BuildOutputToClear;
     type Did = ClearedFolder;
     type Failure = FolderNotCleared;
 }
