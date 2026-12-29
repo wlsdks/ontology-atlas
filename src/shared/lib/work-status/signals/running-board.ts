@@ -273,12 +273,14 @@ function rememberedAfter(memory: RunningMemory, agent: RunningAgent, nowMs: numb
   return { startedAtMs, name: name ?? before?.name ?? null, terminal, worktreeId, toolUsesPer20s, rested };
 }
 
-/** The agent, still at rest for the moment between its session leaving the list and its program ending. */
+/** The agent in the moment between its session leaving the list and its program ending: still at rest, with the tools it used. */
 function asItRested(agent: RunningAgent, memory: RunningMemory, nowMs: number): RunningAgent {
-  const rested = agent.isListed || agent.state !== 'working' ? null : (rememberedOf(memory, agent.key, agent.startedAtMs)?.rested ?? null);
-  if (rested === null || nowMs - rested.atMs >= LEAVES_WITHIN_MS) return agent;
-  const { atMs: _seenAt, ...stands } = rested;
-  return { ...agent, ...stands };
+  const before = agent.isListed ? null : rememberedOf(memory, agent.key, agent.startedAtMs);
+  if (before === null) return agent;
+  const left = agent.toolUsesPer20s.length > 0 ? agent : { ...agent, toolUsesPer20s: before.toolUsesPer20s };
+  if (agent.state !== 'working' || before.rested === null || nowMs - before.rested.atMs >= LEAVES_WITHIN_MS) return left;
+  const { atMs: _seenAt, ...stands } = before.rested;
+  return { ...left, ...stands };
 }
 
 /** What Running remembers between reads, in page memory only. */

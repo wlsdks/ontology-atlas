@@ -120,6 +120,14 @@ describe('tool uses per 20 s', () => {
     expect(pidOfAgentKey(ended.key)).toBe(10);
     expect(pidOfAgentKey('chat:10')).toBeNull();
   });
+
+  it('keeps them where its session left the list a read before its program ended', () => {
+    const listed = boardOf({ worktrees: tree, sessions: [busy] });
+    const leaves = boardOf({ worktrees: tree, sessions: [] }, listed.memory);
+    expect(boardAgents(leaves.board)).toMatchObject([{ toolUsesPer20s: counted }]);
+    const work = new Map([['a', activity({ uncommitted: 1, files: [{ path: 'a.ts', changedAt: null, isNew: false }] })]]);
+    expect(only({ worktrees: [worktree('a', { leftAgents: [left(10)] })], activity: work }, leaves.memory)).toMatchObject({ state: 'endedWithWork', toolUsesPer20s: counted });
+  });
 });
 
 describe('activity', () => {

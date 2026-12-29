@@ -54,7 +54,12 @@ impl Rows {
     }
 
     pub(super) fn changes(&mut self) -> Vec<TalkChange> {
-        std::mem::take(&mut self.changes)
+        let mut changes = std::mem::take(&mut self.changes);
+        let is_standing = |change: &TalkChange| matches!(change, TalkChange::Stands { .. });
+        let last = changes.iter().rposition(is_standing);
+        let mut place = 0..;
+        changes.retain(|change| place.next() == last || !is_standing(change));
+        changes
     }
 
     pub(super) const fn bytes(&self) -> usize {
