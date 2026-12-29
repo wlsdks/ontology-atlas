@@ -340,6 +340,7 @@
         "name": "update_ticket",
         "mode": "write",
         "arguments": [
+          "checked",
           "close",
           "folder",
           "found",
