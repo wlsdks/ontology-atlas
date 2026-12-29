@@ -1,6 +1,10 @@
 import { expect, test } from "@playwright/test";
+import { ON_A_MAC } from "../browsers-of-each-system";
 import { installDesktopRailRuntime } from "../desktop-rail-arrival-harness";
 import { waitForBoxStill } from "../settle";
+
+// This computer stands on the rail on a Mac alone.
+test.use({ userAgent: ON_A_MAC });
 
 /**
  * The rail is present and has stopped moving.
