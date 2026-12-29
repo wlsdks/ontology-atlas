@@ -177,6 +177,7 @@ fn an_act_the_helper_refused_leaves_no_step_and_says_why() {
     for (why, code, says) in [
         (Why::Secret, "nothing_changed_yet", "password"),
         (Why::NotOffered, "nothing_changed_yet", "Nothing was done"),
+        (Why::OtherWindow, "nothing_changed_yet", "Window menu"),
         (Why::Failed, "nothing_changed_yet", "Nothing was done"),
         (Why::Gone, "look_first", "Nothing was done"),
         (Why::Ambiguous, "look_first", "number"),
