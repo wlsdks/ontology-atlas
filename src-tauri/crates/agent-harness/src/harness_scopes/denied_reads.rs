@@ -202,13 +202,15 @@ mod tests {
         fs::write(split.join("20-odd.json"), "{").unwrap();
         assert!(of(None).unwrap_err().ends_with("20-odd.json"));
         fs::remove_file(split.join("20-odd.json")).unwrap();
+        let of_the_project: PathBuf = PROJECT.iter().collect();
         for odd in [
             "",
             "// a comment\n{}",
             r#"{"permissions":{"deny":"Read(x)"}}"#,
         ] {
             fs::write(work.join(".claude/settings.json"), odd).unwrap();
-            assert_eq!(of(None), Err(".claude/settings.json".into()), "{odd}");
+            let unread = of(None).unwrap_err();
+            assert_eq!(Path::new(&unread), of_the_project, "{odd}");
         }
     }
 }
