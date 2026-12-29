@@ -70,6 +70,12 @@ for (const { locale, viewport } of RUNS) {
         await test.step(route, async () => {
           await visitInApp(page, `/${locale}/${route}/?guides=off`);
           await measureRoute(page, route);
+          if (route !== 'git') return;
+          // The warning beside a document's name is cut by the row around both, which no element's own text shows.
+          const cut = await page.getByTestId('git-document-name').evaluateAll((names) =>
+            names.map((name) => name.parentElement!).filter((row) => row.scrollWidth > row.clientWidth + 1).map((row) => row.textContent),
+          );
+          expect.soft(cut, 'a file row keeps the name and its warning whole').toEqual([]);
         });
       }
       await visitInApp(page, `/${locale}/topology/?guides=off`);
