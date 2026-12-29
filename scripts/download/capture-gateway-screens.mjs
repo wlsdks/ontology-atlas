@@ -197,8 +197,8 @@ async function shootWork(browser, locale) {
 async function shootSite(browser) {
   if (args.locales) throw new Error("--only=site shoots Korean and English together, because both share one size; leave out --locales");
   mkdirSync(SITE_DIR, { recursive: true });
-  const { shootSitePictures } = await loadSitePictures();
-  const sizes = {};
+  const { shootSitePictures, TAKEN_IN_THE_APP } = await loadSitePictures();
+  const sizes = { ...TAKEN_IN_THE_APP };
   for await (const { name, size, png } of shootSitePictures(browser, BASE_URL)) {
     sizes[name] = size;
     for (const [locale, bytes] of Object.entries(png)) await writeWebp(browser, bytes, path.join(SITE_DIR, `${name}.${locale}.webp`), SITE_QUALITY);

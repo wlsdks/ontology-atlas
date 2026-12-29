@@ -14,7 +14,7 @@ const TITLE_ID = 'overview-around-title';
 const OUTSIDE = [
   { name: 'moru', picture: 'moru' },
   { name: 'projects', picture: 'projects' },
-  { name: 'menuBar', only: 'Mac' },
+  { name: 'menuBar', picture: 'menuBar', only: 'Mac' },
   { name: 'search' },
 ] as const satisfies readonly { name: string; picture?: PictureName; only?: 'Mac' }[];
 

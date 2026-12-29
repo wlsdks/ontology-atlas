@@ -207,6 +207,12 @@ export const SITE_SCENES: readonly Scene[] = [
   }, shows: both("shop-api", "shop-admin") } } },
 ];
 
+/**
+ * Pictures no page draws, each with its size: the panel under the menu bar is macOS's own, so it is taken in
+ * the hidden app (`pnpm walk -- do <walker> panel:open panel:shot:<name>`) and cut to its first card.
+ */
+export const TAKEN_IN_THE_APP: Readonly<Record<string, readonly [width: number, height: number]>> = { menuBar: [416, 192] };
+
 export const SITE_LOCALES = ["ko", "en"] as const satisfies readonly CaptureLocale[];
 export interface SitePicture { name: string; size: readonly [width: number, height: number]; png: Record<CaptureLocale, Buffer> }
 

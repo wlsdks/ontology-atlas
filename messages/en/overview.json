@@ -13,8 +13,8 @@
     "head2": "Both changed Payments.",
     "line": "Your agent draws this map. Payments is used by the three lit parts.",
     "oneRowAlt": "Fix free shipping, finished four minutes ago.",
-    "oneAlt": "It changed two files in Payments. Another task also changed Payments: Find orders by phone.",
-    "twoRowAlt": "Find orders by phone, still working.",
+    "oneAlt": "It changed two files in Payments. Another task also changed Payments: Search orders by phone.",
+    "twoRowAlt": "Search orders by phone, still working.",
     "twoAlt": "It changed another file in Payments. Another task also changed Payments: Fix free shipping.",
     "mapAlt": "The map with Payments chosen. Orders, Customer Support and Loyalty use it."
   },
@@ -29,11 +29,11 @@
     "architecture": {
       "only": "Rule versions, Conflicts: Mac, Linux",
       "line": "Keep versions of the rules your agents read, and pick one for each model. It also finds branches that will conflict.",
-      "alt": "A list that sets which rules each model reads when it starts, and two saved versions of the rules."
+      "alt": "A list that sets which rules each model reads when it starts, and three saved versions of the rules."
     },
     "library": {
       "line": "Why it was built this way: the reasons in your commits, joined to the code as it is now.",
-      "alt": "The shipping fee page. Two reasons written in commits are joined by lines to the code that stands today."
+      "alt": "The shipping fee page: two reasons written in commits, each with how many lines of today’s code it accounts for."
     },
     "forYou": {
       "only": "Claude Code sessions: Mac",
@@ -42,7 +42,7 @@
     },
     "workStatus": {
       "line": "Give a task in one sentence; it makes a branch and a worktree and starts Claude Code. Other agents open in a terminal tab.",
-      "alt": "The new worktree window. The task is written in one sentence, with a new branch and Claude Code chosen."
+      "alt": "The screen that asks what to do in shop. The task is written in one sentence, with the personal Claude Code account and a new branch chosen."
     },
     "tickets": {
       "line": "What the agent set out to do, beside what really changed in Git.",
@@ -61,7 +61,7 @@
     },
     "agents": {
       "only": "Accounts: Mac, Linux",
-      "line": "Keep several Claude accounts, and pick the one for new tasks and chats.",
+      "line": "Keep several Claude accounts, see what each has left, and pick one for new tasks and chats.",
       "alt": "Two Claude accounts, each with its 5-hour and weekly usage. The personal one is chosen."
     },
     "atlasHand": {
@@ -71,8 +71,8 @@
     },
     "thisComputer": {
       "only": "Mac",
-      "line": "See how much CPU and memory each task takes.",
-      "alt": "Bars of the CPU and memory each task uses. Node.js in Search orders by phone takes 2.4 cores and 2.1 GB; Warn when stock runs low takes 1.2 cores and 1.9 GB."
+      "line": "See how much CPU and memory each task takes, and stop a server left running.",
+      "alt": "A table of the CPU and memory each task uses. Search orders by phone takes 2.6 cores and 2.7 GB; Warn when stock runs low takes 1.2 cores and 1.9 GB."
     },
     "myConstellation": {
       "line": "The days you worked with agents stay on a year’s calendar.",
@@ -93,7 +93,8 @@
     },
     "menuBar": {
       "name": "Menu bar",
-      "line": "See who waits with the window closed, and allow a command right there."
+      "line": "See who waits with the window closed, and allow a command right there.",
+      "alt": "The window under the menu bar. The refund mail task wants to run a command, with the buttons Allow once and Deny."
     },
     "search": {
       "name": "⌘K search",

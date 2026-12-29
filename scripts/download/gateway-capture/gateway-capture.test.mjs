@@ -219,10 +219,10 @@ describe('the Git picture', () => {
 });
 
 describe("the website's Overview pictures", () => {
-  it('are the ones the capture makes, in both languages, each with its size', async () => {
-    const { SITE_LOCALES, SITE_SCENES } = await loadSitePictures();
+  it('are the ones the capture makes or the app gave, in both languages, each with its size', async () => {
+    const { SITE_LOCALES, SITE_SCENES, TAKEN_IN_THE_APP } = await loadSitePictures();
     const folder = path.join(REPO, 'public/gateway/overview');
-    const names = SITE_SCENES.flatMap(({ pictures }) => Object.keys(pictures)).sort();
+    const names = [...SITE_SCENES.flatMap(({ pictures }) => Object.keys(pictures)), ...Object.keys(TAKEN_IN_THE_APP)].sort();
     assert.equal(new Set(names).size, names.length);
     assert.deepEqual(Object.keys(JSON.parse(readFileSync(path.join(folder, 'sizes.json'), 'utf8'))).sort(), names);
     const files = names.flatMap((name) => SITE_LOCALES.map((locale) => `${name}.${locale}.webp`));
