@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { ON_A_MAC } from "../browsers-of-each-system";
 import { RAIL_WIDTH_PX, type RailNames } from "../../../src/shared/lib/preferences/rail-names";
 import { installDesktopRailRuntime, mountDesktopVault, NATIVE_LATENCY_MS } from "../desktop-rail-arrival-harness";
 import { installGitBridge } from "../git/git-bridge";
@@ -7,6 +8,9 @@ import { FIXTURE_OVERVIEW } from "../organization/organization-bridge";
 import { openToday } from "../organization/organization-screen-harness";
 import { setTextSize, SMALLEST_WINDOW } from "../page-fit";
 import { waitForPageSettled } from "../settle";
+
+// This computer stands on the rail on a Mac alone.
+test.use({ userAgent: ON_A_MAC });
 
 /** The left rail with icons alone, the default, and with names, which Settings keeps. */
 

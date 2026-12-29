@@ -327,10 +327,10 @@ for (const next of ["git", "workStatus"] as const) {
         for (; part; part = part.parentElement) shown *= Number(getComputedStyle(part).opacity);
         return shown;
       };
-      const seen: [number, number][] = [];
+      const seen: [number, number, number][] = [];
       Object.assign(window, { seenOfHim: seen });
       const look = () => {
-        seen.push([Math.max(strength('[data-testid="moru-figure"]'), strength('[data-testid="moru-fades-out"]')), strength('[data-testid="moru-on-ledge"]')]);
+        seen.push([Math.max(strength('[data-testid="moru-figure"]'), strength('[data-testid="moru-fades-out"]')), strength('[data-testid="moru-on-ledge"]'), performance.now()]);
         requestAnimationFrame(look);
       };
       look();
@@ -343,9 +343,10 @@ for (const next of ["git", "workStatus"] as const) {
     await expect(page.getByTestId("my-constellation-page")).toHaveCount(0);
     await expect(page.locator("html[data-route-crossfade]")).toHaveCount(0);
     await framesPass(page, 12);
-    const seen = await page.evaluate(() => (window as unknown as { seenOfHim: [number, number][] }).seenOfHim);
+    const seen = await page.evaluate(() => (window as unknown as { seenOfHim: [number, number, number][] }).seenOfHim);
     expect(seen.filter(([corner, ledge]) => corner + ledge > 1.35)).toEqual([]);
-    const jumps = seen.slice(1).filter(([corner], at) => Math.abs(corner - seen[at]![0]) > 0.7);
+    // A frame a slow computer draws late may hold the whole fade, so only frames that follow at once can jump.
+    const jumps = seen.slice(1).filter(([corner, , atMs], at) => atMs - seen[at]![2] < 50 && Math.abs(corner - seen[at]![0]) > 0.7);
     expect(jumps).toEqual([]);
   });
 }
