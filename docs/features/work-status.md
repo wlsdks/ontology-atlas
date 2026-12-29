@@ -140,7 +140,8 @@ on the right, under
   once it left the terminal's input line it may have been sent there by hand, so
   it is not put back either. A refused one returns at once with its reason. With words half-typed in
   the terminal nothing is sent, and a button leads there. A message that begins
-  with `/` or `!` opens the terminal, typed and not entered. While a turn runs **Stop**
+  with `/` opens the terminal, where the command is entered; one that begins with `!` opens it typed and
+  not entered. While a turn runs **Stop**
   stands to the left of Send; `Escape` in the box does the same. While a question
   waits neither acts, and `Enter` says to answer it first. What is written stays with
   its task through other tasks, screens and the terminal, in memory only, so
