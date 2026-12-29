@@ -255,7 +255,7 @@ test.describe("Moving about in Work", () => {
     }, `${REPO_ROOT}-two`);
     await page.getByTestId("work-new").click();
     await chooseOtherFolder(page);
-    await expect(page.getByTestId("work-new-task")).toBeVisible();
+    await expect(page.getByTestId("work-project")).toBeVisible();
     expect(query(page)).toBe("?task=new");
     await openView(page, "worktrees");
     await sessionButton(page, "chore-lint-rules").click();

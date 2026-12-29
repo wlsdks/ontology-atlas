@@ -1581,6 +1581,8 @@ export async function installDesktopRailRuntime(
             const state = (input.runtimeResponses?.probed as { id: string; state: string }[] | undefined)?.find(({ id }) => id === `${String(args.tool)}-acp`)?.state;
             return slow(state === undefined ? { is: "noProgram" } : { is: "program", path: null, version: null, signIn: { is: state === "ready" ? "signedIn" : "signedOut", address: null }, before: null, sameAs: null });
           }
+          case "project_start":
+            return Promise.resolve({ kind: "unread", why: "not-supported-here" });
           case "started_work_list":
           case "started_work_lost":
             return Promise.resolve({ is: "done", value: [] });

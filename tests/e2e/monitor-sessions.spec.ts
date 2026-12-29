@@ -113,7 +113,7 @@ test.describe("Work's agents", () => {
     await expect(stage(page).getByTestId("monitor-opened")).toBeVisible();
     await page.keyboard.press("Enter");
     const since = (await bridgeCalls(page)).invoked.slice(before).map((each) => each.command);
-    expect(since.filter((command) => !/^work_status_|^plugin:|^task_asks$|^started_work_(list|preview)$/.test(command)), "commands besides the screen's own reads").toEqual([]);
+    expect(since.filter((command) => !/^work_status_|^plugin:|^task_asks$|^started_work_(list|preview)$|^project_start$/.test(command)), "commands besides the screen's own reads").toEqual([]);
     expect((await bridgeCalls(page)).stopsAsked).toEqual([]);
   });
 
@@ -309,7 +309,7 @@ test.describe("an Atlas conversation's command is answered on Work", () => {
     await startWritingTurn(page, isLinux ? { leftRunning: false } : {});
     await rail(page).getByTestId("app-nav-rail-item-workStatus").click();
     await expect(elsewhereRows(page)).toHaveCount(5);
-    await expect(page.getByTestId("work-box-text")).toBeVisible();
+    await expect(page.getByTestId("work-project").getByRole("textbox")).toBeVisible();
     await lookOver(page);
     await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 100);
     return picture;
@@ -409,7 +409,7 @@ test.describe("an Atlas conversation's command is answered on Work", () => {
   test("macOS: asks in the list without taking the focus, and is answered beside it with its whole command, once", async ({ page }) => {
     const picture = await openWithConversation(page, "macos");
     const command = `git push origin ${"HEAD:refs/heads/a-branch-with-a-long-name-".repeat(6)}`;
-    const box = page.getByTestId("work-box-text");
+    const box = page.getByTestId("work-project").getByRole("textbox");
     await box.focus();
     const asked = askCommand(page, command, picture.pushFolder);
     const row = workRows(page).filter({ has: page.getByTestId("work-asked") });

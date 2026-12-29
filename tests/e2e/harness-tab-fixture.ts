@@ -477,6 +477,8 @@ export async function installHarnessRuntime(
           case "ensure_vault_directory":
             return Promise.resolve(null);
           // No task was started here.
+          case "project_start":
+            return Promise.resolve({ kind: "unread", why: "not-supported-here" });
           case "started_work_list":
           case "started_work_lost":
             return Promise.resolve({ is: "done", value: [] });

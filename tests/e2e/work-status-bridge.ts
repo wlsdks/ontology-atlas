@@ -518,12 +518,15 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       return asked.ask === "press" ? fake.press((step) => asked.steps?.onmessage(step)) : { act: name, id: `${name}-look`, ...fake.offer(asked.input) };
     };
 
+    /** Those the page opened, all of them in the project's own folder. */
+    const ownTerminals: string[] = [];
     /** What Rust answers a read with, for the rows and figures the spec set. */
     const operations: OperationFakes = {
       task_ends: () => ({ ends: structuredClone(told.ends) }),
       task_earlier_talk: ({ task }) => ({ terminal: earlierTalks[task] ?? null }),
       task_talk_before: ({ line }) => structuredClone(talkBefore[line]) ?? notHeld("task-talk-before-not-held"),
       task_talk_step: ({ step }) => structuredClone(talkSteps[step]) ?? notHeld("task-talk-step-not-held"),
+      project_start: ({ folder }) => ({ kind: "read", project: { id: "own-folder", folder, branch: "main", commands: [{ line: "pnpm dev", text: "vite" }], terminals: ownTerminals.slice() } }),
       code_folder_refs: () => ({ kind: "read", refs: structuredClone(refs) }),
       new_task_settings: ({ repositoryPath }) => ({
         kind: "read",
@@ -600,6 +603,11 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     const startedWork: Record<string, (args: Args) => unknown> = {
       started_work_list: () => ({ is: "done", value: structuredClone(tasks) }),
       started_work_lost: () => ({ is: "done", value: [] }),
+      started_work_open_terminal: ({ task }) => {
+        const id = `${String(task)}-${ownTerminals.length + 1}`;
+        ownTerminals.push(id);
+        return { is: "done", value: id };
+      },
       started_work_changes: () => structuredClone(told.changes),
       started_work_file: ({ path }) => structuredClone(told.files[String(path)]) ?? new Promise(() => undefined),
       started_work_preview: ({ branch, message, goesOnWith }) => {
