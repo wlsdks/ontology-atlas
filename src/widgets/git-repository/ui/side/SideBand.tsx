@@ -35,7 +35,7 @@ export function SideBand({ name, isCommit, upstream, facts, picker, isReady, isO
 }) {
   const t = useTranslations("atlasGit.side");
   const listId = useId();
-  const { open, setOpen, ref } = useDismissibleMenu({ closeOnFocusAway: true });
+  const { open, setOpen, ref } = useDismissibleMenu({ closeOnFocusAway: true, closeOnBack: true });
   const isAlone = facts === null;
   const words = (
     <>

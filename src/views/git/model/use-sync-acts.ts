@@ -8,7 +8,7 @@ import type { FailureLookup } from "@/shared/lib/failures/failure-code";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { afterRest, holdFor } from "@/shared/lib/scheduling/delays";
 import type { RemoteAction } from "@/widgets/atlas-git-panel";
-import { asOwnAct, folderMemory, forgetRefusedPush, pushBranch } from "@/widgets/git-repository";
+import { asOwnAct, folderMemory, forgetRefusedPush, pushBranch, tellFilesMoved } from "@/widgets/git-repository";
 
 import { tellOfPull } from "./pull-notice";
 import type { RepositoryState } from "./use-repository-state";
@@ -136,6 +136,8 @@ export function useSyncActs({
       // The files in conflict stand under the bar, so what Git printed on the way to them stays out.
       const inWords = (error: unknown) => failed(gitErrorMessage(parseNativeError(error).code === "pull-conflict" ? "pull-conflict" : error, failureLookup));
       const came = await asOwnAct(vaultPath ?? "", () => act(kind).catch(inWords));
+      // One that stops in a conflict comes as an error, and has written files too.
+      if (kind === "pull") tellFilesMoved(vaultPath ?? "");
       cancelWords();
       changeRun({ outcome: { message: came } });
     },

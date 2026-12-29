@@ -37,7 +37,7 @@ Several projects stand as tabs in the title bar, where every other screen has th
 folder's chip. A press opens that project in the whole app, as the switcher does: Git
 has no folder of its own, so the map shows the same one. While it opens, the row
 stays and the pressed tab is marked. Each project opens on the place of Git it was
-left on.
+left on. Back over such a change opens the project that was left, on its place.
 
 - **One project** keeps the chip, with `+` after it.
 - **`+`** lists the projects Atlas knows that have no tab, then *Choose another
@@ -263,10 +263,11 @@ to stand in the row.
 ## Branches and stashes
 
 - **The list under the branch's name** holds a field, the checked-out branch, the
-  others with those used last first, and under *Branches used in other folders*
+  others with the newest commit first, and under *Branches used in other folders*
   those another worktree has open. Typing narrows it; Enter switches to the marked
   one, or opens to read the checked-out one or one that is open elsewhere, and Escape
-  returns to the name.
+  returns to the name. Back closes the list, and the panel of *New branch*, and leaves
+  the page as it is.
 - **Switch** stands in the head over a branch's commits. With nothing uncommitted
   it goes at once. Otherwise it asks once, in the middle of the window, with those
   files, their folders and the lines changed in each, and the branch left and the one
@@ -313,12 +314,14 @@ to stand in the row.
 - **New branch** opens one panel under its press in the bar, also from `+` beside
   *Branches*, from a row's menu and by Shift+Command+B.
   - The field begins with what the repository's own branches begin with, such as `feat/`,
-    the one used last first; another one can be chosen, typed out or taken away. A blank
+    the one with the newest commit first; another one can be chosen, typed out or taken away. A blank
     becomes a hyphen while it is typed. A name that is taken is said under the field.
   - Under it a small drawing says what the press will do: the new branch in the colour of
     the checked-out one, the uncommitted files that come along by name, and the branch and
     commit it starts from. A press on the start opens the list of branches. From another
-    commit than the checked-out one the next window asks what happens to the files.
+    commit than the checked-out one the next window asks what happens to the files, and
+    *Cancel* there gives the panel back with its name.
+  - Before the first commit there is nothing to start from: the press says to make it first.
   - *Create in a new worktree…* opens the window of a new worktree with the name and the
     start filled in. While an agent works in this folder it is the panel's own act.
 - **Stash** puts every uncommitted file aside, new ones included and ignored ones
@@ -462,7 +465,9 @@ branch afterwards.
   person has looked and pressed Push, and Push in the bar waits until the page
   has named it.
 - What a commit came to stands first, over whatever changed since, and *View
-  commit* opens it in History.
+  commit* opens it in History. On another branch it is not said.
+- A file that the person's own act changed, a Pull, a switch or a stash for example, is
+  shown anew by itself. So is a file in conflict, however often it is saved.
 - A refused commit shows the last lines the hook, the signing program or Git
   printed. The words in the form stay.
 

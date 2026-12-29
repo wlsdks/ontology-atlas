@@ -192,8 +192,10 @@ export function GitPage({ search }: { search: GitSearch }) {
     forgetBranchAct();
     count();
   };
-  const form = useDismissibleMenu();
+  const form = useDismissibleMenu({ closeOnBack: true });
   const [newBranch, setNewBranch] = useState<NewBranch>({ name: "", start: null });
+  /** As the form was sent, should the question about the files be cancelled. */
+  const toCreate = useRef<NewBranch>({ name: "", start: null });
   const openWork = (worktree: string) => {
     if (vaultPath) pressedSession.write({ worktree, repository: vaultPath, folders: [vaultPath], others: [] });
   };
@@ -281,8 +283,18 @@ export function GitPage({ search }: { search: GitSearch }) {
   };
 
   const { side, sideRef, openerRef } = useSideFold(page);
+  // What an act came to stands beneath a sidebar that lies over the page.
+  const isActing = branchActs.running !== null;
+  const wasActing = useRef(isActing);
+  const { close: closeSide } = side;
+  useEffect(() => {
+    if (wasActing.current && !isActing) closeSide();
+    wasActing.current = isActing;
+  }, [isActing, closeSide]);
   /** Under the press in the bar, wherever it is asked for. */
   const askNewBranch = (asked: NewBranch) => {
+    // A branch is a name for a commit, and there is none.
+    if (!status?.headHash) return tell({ tone: "said", place: "bar", text: t("refused.noCommit") });
     if (side.isOver) side.close();
     setNewBranch(asked);
     form.setOpen(true);
@@ -384,6 +396,7 @@ export function GitPage({ search }: { search: GitSearch }) {
                   : null
               }
               onCreate={async (name, start) => {
+                toCreate.current = { name, start };
                 const taken = start === null ? await branchActs.create(name, changedFiles ?? 0) : (await branchActs.want({ kind: "create", name, commit: start.commit }), null);
                 if (taken === null) form.setOpen(false);
                 return taken;
@@ -529,7 +542,12 @@ export function GitPage({ search }: { search: GitSearch }) {
         />
       ) : null}
       <MergeQuestion vaultPath={vaultPath ?? ""} asked={merge.asked} onMerge={() => void merge.go()} onStop={merge.stop} onCancel={merge.cancel} onAgain={merge.again} onSee={branchActs.see} />
-      <SwitchQuestion asked={branchActs.asked} onGo={(way) => void branchActs.go(way)} onCancel={branchActs.cancel} onAgain={(goal) => void branchActs.want(goal)} onSee={branchActs.see} />
+      <SwitchQuestion asked={branchActs.asked} onGo={(way) => void branchActs.go(way)} onCancel={() => {
+        const isForNew = branchActs.asked?.goal.kind === "create";
+        branchActs.cancel();
+        // The name that was typed is still to be used.
+        if (isForNew) askNewBranch(toCreate.current);
+      }} onAgain={(goal) => void branchActs.want(goal)} onSee={branchActs.see} />
     </main>
   );
 }

@@ -260,3 +260,33 @@ test("twenty projects at 1040 stand behind one press, which finds any of them", 
   expect(await overflow()).toEqual({ row: 0, page: 0, past: false });
   await expect(tab(page, twenty[0]!)).toBeVisible();
 });
+
+test("Back over a change of project opens the one that was left, on its place", async ({ page }) => {
+  await page.setViewportSize({ width: 1728, height: 1085 });
+  await openGitOn(page, THREE, { withTabs: THREE });
+  await arrivedIn(page, "shop");
+  await goToPlace(page, "history");
+  await goToPlace(page, "ontology");
+  await tab(page, GAME).click();
+  await arrivedIn(page, "game");
+  await goToPlace(page, "history");
+
+  await page.goBack();
+  await page.goBack();
+  await arrivedIn(page, "shop");
+  await expect(page).toHaveURL(/tab=ontology/);
+  await page.goBack();
+  await expect(page).toHaveURL(/tab=history/);
+  expect(await openName(page)).toBe("shop");
+  await page.goForward();
+  await page.goForward();
+  await arrivedIn(page, "game");
+  expect(await names(page), "a step moves no tab").toEqual(["shop", "game", "quiet-hand"]);
+
+  // The tab of the project a step leads to was closed: the open one stays, and the step names nothing of the other.
+  await tab(page, SHOP).hover();
+  await tab(page, SHOP).locator("[data-tab-close]").click();
+  await page.goBack();
+  await expect(page).not.toHaveURL(/tab=ontology/);
+  expect(await openName(page)).toBe("game");
+});

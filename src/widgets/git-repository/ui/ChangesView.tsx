@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useFormatter, useTranslations } from "use-intl";
 
@@ -29,6 +29,7 @@ import { endAsked, mergeActs } from "../model/merge-acts";
 import { changeNextCommit, landRun, nextCommitOf, saidAfterAnEdit, useNextCommit, type NextCommit } from "../model/next-commit";
 import { useIsRemoteAhead } from "../model/push-branch";
 import { fileOfRow, type PaneFile } from "../model/pane-file";
+import { settleReadings } from "../model/read-files";
 import type { CommitName } from "../model/use-commit-name";
 import { useFileLines } from "../model/use-file-lines";
 import { NONE_MEANWHILE, type OpenedCommit } from "../model/use-opened-commit";
@@ -64,7 +65,7 @@ const NO_HEARER = () => {};
 /** What a question on the page is not about. */
 const STEPS_BACK = "opacity-(--opacity-stepped-back)";
 /** Every uncommitted file with its lines, and the next commit. */
-export function ChangesView({ vaultPath, documentNames, status, changes: { read, refresh, listRef }, name, acts, readAgain, document: askedDocument, onDocumentRead, onOpenCommit, onPull, said: saidOfStash, saidUnder, mergeCame, toSee, onSeen, listSeat }: {
+export function ChangesView({ vaultPath, documentNames, status, changes: { read, refresh, listRef }, name, acts, readAgain, document: askedDocument, onDocumentRead, onOpenCommit, onPull, said: saidOfStash, saidUnder, result, mergeCame, toSee, onSeen, listSeat }: {
   vaultPath: string;
   /** What the reader calls the folder's documents, by path below the folder. */
   documentNames: ReadonlyMap<string, string>;
@@ -78,6 +79,8 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
   said: ReactNode;
   /** What else is to be known of it, under that row. */
   saidUnder: ReactNode;
+  /** What the last act opened here, whose words stand over the list. */
+  result: object | null;
   /** Why a merge pressed on this page has no commit yet. */
   mergeCame: MergeCame | null;
   /** Reads everything after an act of this page, and shows it `notBefore` that has settled. */
@@ -172,6 +175,10 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
     [rows, lines.state],
   );
   const { keepListed: keepLines } = lines;
+  // Before the paint, or a file that the person's own act changed would say for a moment that somebody changed it.
+  useLayoutEffect(() => {
+    if (shown && !shown.lock) settleReadings(vaultPath, new Map(shown.rows.map((row) => [row.path, row.stamp])));
+  }, [vaultPath, shown]);
   useEffect(() => {
     // A file that is away while another Git writes may be back in a moment, so its tick stays.
     if (!shown || shown.lock) return;
@@ -353,7 +360,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
   });
 
   const isAbortAsked = merge.onCancel !== null;
-  const list = useFoldedList(files.length > 0, "[data-row-index]");
+  const list = useFoldedList(files.length > 0, "[data-row-index]", { result });
   const isSideFolded = useSideOpener() !== null;
   const listId = useId();
   const { showList, showContent } = list;
@@ -383,7 +390,9 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
   const staleTicked = [...stalePaths].filter((path) => rows.some((row) => row.path === path && isTicked(ticks, row)));
   const made = said?.kind === "answered" && said.answer.state === "committed" ? { answer: said.answer, push: said.push, branch: said.branch, endsMerge: said.endsMerge === true } : null;
   const standing = made ? commitStanding({ hash: made.answer.hash, branch: made.branch }, status, shown?.branch ?? null, past.plain) : "notSeen";
-  const madeWords = merge.aborted ?? (made ? (
+  /** Over the files of another branch its words would say that these are committed. One whose push failed still has that to say. */
+  const isMadeElsewhere = made !== null && made.branch !== null && status.branch !== made.branch && shown?.branch !== made.branch && made.push.state !== "failed";
+  const madeWords = merge.aborted ?? (made && !isMadeElsewhere ? (
     <CommitMade
       made={made.answer}
       push={made.push}

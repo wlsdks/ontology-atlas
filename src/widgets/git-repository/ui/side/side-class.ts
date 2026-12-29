@@ -20,7 +20,7 @@ export const WELL = "flex-[0_1000_auto] border-y border-[color:var(--color-divid
 export const MARK_SEAT = "absolute left-[calc(var(--git-name)-var(--side-inset)-1.8125rem)] flex w-4 items-center justify-center";
 const NAME_EDGE = "pl-[calc(var(--git-name)-var(--side-inset))]";
 /** What a remote holds stands a step in. */
-export const NAME_STEP: Readonly<Record<SideLevel, string>> = { 0: "", 1: "", 2: "pl-2" };
+export const NAME_STEP: Readonly<Record<SideLevel, string>> = { 0: "", 1: "", 2: "pl-[calc(var(--git-name)-var(--side-inset)+0.5rem)]" };
 
 export const LINE = `relative ml-(--side-inset) h-full min-h-0 w-auto min-w-0 flex-1 gap-0 py-0 text-body whitespace-nowrap ${NAME_EDGE}`;
 /** The open line wears the ground of the list beside it, and ends where the others do. */

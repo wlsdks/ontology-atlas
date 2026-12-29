@@ -190,10 +190,11 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
       const says = more.length > 0 || row.title !== row.name;
       const withMenu = !isLeaving && hasMenu(row);
       const isQuiet = row.isDropped === true || row.isLeft === true;
-      const age = branch?.committedAt ? ageOf(branch.committedAt) : null;
+      const at = branch?.committedAt ?? row.madeAt ?? null;
+      const age = at === null ? null : ageOf(at);
       const name = <SideName name={row.name} hasPrefix={row.section === "branches" && !row.isLeft} className={cn("flex-1", row.isCard && !isOpen && "font-[var(--font-weight-emphasis)]")} />;
       const beside = row.isDropped ? t("side.dropped") : row.isLeft ? t("side.left") : age;
-      const end = beside === null ? null : <span data-side-beside="" title={beside === age ? t("side.lastCommitAt", { when: age }) : undefined} className={cn(BESIDE, INK.quiet, withMenu && UNDER_ROW_MENU)}>{beside}</span>;
+      const end = beside === null ? null : <span data-side-beside="" title={beside === age && branch !== null ? t("side.lastCommitAt", { when: age }) : undefined} className={cn(BESIDE, INK.quiet, withMenu && UNDER_ROW_MENU)}>{beside}</span>;
       const lane = row.section === "branches" && row.isLeft !== true ? inks.get(row.name) : undefined;
       const ink = lane === undefined ? undefined : BRANCH_INK[lane];
       const mark = agent !== null ? <AgentMark state={agent} ink={ink} /> : branch?.isCurrent ? <HereMark /> : ink !== undefined ? <LaneMark ink={ink} /> : row.section === "branches" ? <PlainBranchMark /> : isFlat ? <SectionMark section={row.section} /> : null;

@@ -13,6 +13,7 @@ import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import { CHANGES, type GitPlace } from "../lib/git-place";
 import { actWaitOf, branchActs, branchOf, offerOver, offerWithoutStash, placeOfSaid, type ActWait, type BranchAct, type BranchSaid, type DroppedStash, type LeftCommit, type MergeNotice, type SwitchGoal, type SwitchOffer, type SwitchQuestion } from "./branch-acts";
 import { asOwnAct } from "./own-acts";
+import { tellFilesMoved } from "./read-files";
 import { useFoundNotice } from "./found-aside";
 import { useKnownChangedFileCount } from "./use-changed-file-count";
 import { useFailureWords, useRefusalWords, type SaidRefusal } from "./use-refusal-words";
@@ -119,6 +120,11 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
   const hasOpenAgent = here.some((session) => session.state === "open");
   const seen: Here = { branch: status?.detached ? null : (status?.branch ?? null), head: status?.headHash ?? null };
 
+  /** After an act that wrote the files itself. */
+  const readMoved = () => {
+    tellFilesMoved(folder);
+    return refresh();
+  };
   /** What the last act said stands until this one is done: one that is refused or asks first changed nothing. */
   const run = async (kind: BranchAct, work: () => Promise<void>, { mustWait = true, keepsQuestion = false } = {}) => {
     if (!vaultPath || branchActs.of(folder).running) return;
@@ -137,7 +143,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
   };
   /** Shown once the repository is read again, so no answer stands beside what it changed. */
   const open = async (next: BranchSaid) => {
-    await refresh();
+    await readMoved();
     change({ said: next });
     lead(placeOfSaid(next));
   };
@@ -300,7 +306,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
             if (elsewhere !== null) notice({ ended: "stopped", elsewhere });
             if (because.kind !== "conflicts") return open({ kind: "merge-stopped", because: because.kind, said: because.kind === "no-commit" ? because.said : [] });
             change({ said: null });
-            await refresh();
+            await readMoved();
             lead(CHANGES);
             return;
           }
@@ -313,7 +319,7 @@ export function useBranchActs({ vaultPath, status, here, isBusy, refresh, isOnSc
           }
           case "given-up": {
             const { left: still, changed, kept, said: words } = answer;
-            await refresh();
+            await readMoved();
             return notice({ ended: "given-up", left: still, changed, kept, said: words });
           }
           case "refused":

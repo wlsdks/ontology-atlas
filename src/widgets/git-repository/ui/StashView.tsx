@@ -35,10 +35,12 @@ function useHappened() {
 }
 
 /** One stash: its files, and their lines against the commit it was made on. */
-export function StashView({ vaultPath, hash, head, listSeat }: {
+export function StashView({ vaultPath, hash, head, result, listSeat }: {
   vaultPath: string;
   hash: string;
   head: (files: readonly PaneFile[] | null) => ReactNode;
+  /** What the last act came to, when the head says it. */
+  result: object | null;
   listSeat: HTMLElement | null;
 }) {
   const t = useTranslations("atlasGit");
@@ -74,7 +76,7 @@ export function StashView({ vaultPath, hash, head, listSeat }: {
   const happened = useHappened();
   const wordsOf = (file: PaneFile): RowWords => ({ ...NO_WORDS, happened: happened(file) });
 
-  const list = useFoldedList(files.length > 0, "[data-row-index]");
+  const list = useFoldedList(files.length > 0, "[data-row-index]", { result });
   const listId = useId();
   const { showList, showContent } = list;
   return (

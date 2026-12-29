@@ -20,7 +20,7 @@ const TICK_SEAT = "flex w-5 shrink-0 justify-center";
 const LineOf = ({ ink }: { ink: LaneInk | undefined }) => (ink === undefined ? <PlainBranchMark /> : <LaneMark ink={BRANCH_INK[ink]} />);
 
 /**
- * The branches under a press: a field, the checked-out one, those used last, those other worktrees have open, and
+ * The branches under a press: a field, the checked-out one, the others, those other worktrees have open, and
  * *New branch* where one can be asked for. Enter picks the marked one.
  */
 export function BranchFinder({ id, refs, inks, chosen, onPick, onNew, isInPanel = false }: {

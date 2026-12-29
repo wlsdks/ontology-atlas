@@ -135,7 +135,7 @@ export function HarnessConflictsView({ repoRoot, conflicts, listSeat }: { listSe
   const format = useFormatter();
   const now = useNow({ updateInterval: MINUTE_MS });
   // The list stands first: what is open here was chosen by the page, not by the person.
-  const list = useFoldedList(false, HARNESS_ROWS, true);
+  const list = useFoldedList(false, HARNESS_ROWS, { readsUnchosen: true });
   const idPrefix = useId();
   const { answer, last, again } = conflicts;
   const reading = useRevealed(answer === null);
