@@ -47,6 +47,7 @@
   "browser": "Browser",
   "editor": "Editor",
   "newTask": "Fix shipping on receipts",
+  "newTaskShort": "Fix receipts",
   "apps": {
     "reminders": "Reminders",
     "notes": "Notes",
@@ -57,8 +58,7 @@
     "payments": ["Payments", "Used by 3", "Orders", "Customer Support", "Loyalty"],
     "unread": ["1 left out, 2 not checked"],
     "newWorktree": ["New worktree", "New branch", "Create worktree"],
-    "newBranch": ["New branch", "origin/main"],
     "reviewAsks": ["Is the description of"],
-    "macHand": ["AI uses the apps on this Mac for you", "Mac control"]
+    "macHand": ["Mac control", "Picked apps", "Allowed in macOS"]
   }
 }

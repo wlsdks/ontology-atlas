@@ -19,6 +19,8 @@ interface Picture {
   shows: (words: SiteWords) => readonly string[];
   /** The edge may run through a line: what lies under a dialog is dimmed. */
   mayCut?: boolean;
+  /** The language that needs less height takes the rest above its cut, not below it. */
+  footStands?: boolean;
   /** The names a canvas draws in the picture, which the page holds as no text. */
   drawn?: (page: Page, clip: Clip) => Promise<readonly string[]>;
 }
@@ -82,6 +84,18 @@ const hexBoard: Cut = (page) => page.evaluate(([board, tab, foot]) => {
   return { x: box.left + (left + minX) / scale, y: box.top + minY / scale, width: (maxX - minX) / scale, height: (maxY - minY) / scale };
 }, [id("hex-board-map"), id("topology-index-tab"), id("hex-board-footer")] as const);
 
+/** What each task takes of the computer, from the line above the tasks down to the last name under a column. */
+const tasksOfComputer: Cut = async (page) => {
+  const [glance, first] = [await boxOf(page, id("computer-glance")), await boxOf(page, `${id("computer-session")} >> nth=0`)];
+  const tasks = page.getByTestId("computer-session");
+  const last = await boxOf(page, `${id("computer-session")} >> nth=${await tasks.count() - 1}`);
+  const foot = Math.max(...await tasks.evaluateAll((sections) => sections.flatMap((section) => {
+    const range = document.createRange();
+    return [...section.querySelectorAll("*")].filter((each) => each.childElementCount === 0 && each.textContent?.trim()).map((each) => { range.selectNodeContents(each); return range.getBoundingClientRect().bottom; });
+  })));
+  return { x: first.x - 16, y: glance.y + 1, width: last.x + last.width - first.x + 32, height: foot + 16 - glance.y - 1 };
+};
+
 /** The last weeks of the year, from the gap before a week on, so that no day is cut. */
 const lastWeeks: Cut = async (page) => {
   const [panel, days] = [await boxOf(page, id("day-grid-scroller")), await boxOf(page, id("day-grid"))];
@@ -116,7 +130,9 @@ export const SITE_SCENES: readonly Scene[] = [
   } },
   { window: SITE_WORK_WINDOWS.newWorktree, pictures: {
     "p-workStatus": { cut: around(from(id("new-worktree")), 996, 500), mayCut: true, shows: told("newWorktree") },
-    "s-workStatus": { cut: from(id("new-worktree-new"), undefined, { left: 13, top: 16, right: 14, bottom: 12 }), mayCut: true, shows: told("newBranch") },
+  } },
+  { window: SITE_WORK_WINDOWS.newWorktreeNarrow, pictures: {
+    "s-workStatus": { cut: from(id("new-worktree")), mayCut: true, shows: told("newWorktree") },
   } },
   { window: SITE_WORK_WINDOWS.review, pictures: {
     "p-changes": { cut: from(id("review-question"), id("review-code"), { left: -1, bottom: 4 }), shows: (words) => ["src/total.mjs", words.reasons[0]![0]] },
@@ -163,18 +179,12 @@ export const SITE_SCENES: readonly Scene[] = [
     "s-agents": { cut: from(id("agents-plate-claude-acp"), undefined, {}, { width: 388 }), shows: (words) => [words.work, words.own, "62"] },
   } },
   { window: SITE_SCREENS.atlasHand, pictures: {
-    "p-atlasHand": { cut: from(id("mac-hand-board"), id("mac-hand-switch-row"), { bottom: 8 }, { width: 996 }), shows: told("macHand") },
+    "p-atlasHand": { footStands: true, cut: from(id("mac-hand-switch-row"), id("mac-hand-picked"), { left: 40, top: 24, bottom: 12 }, { width: 996 }), shows: (words) => [...words.appSays.macHand, words.apps.reminders, words.apps.notes] },
     "s-atlasHand": { cut: from(id("mac-hand-picked"), undefined, { left: 5, top: 16, bottom: 4 }, { width: 312 }), shows: (words) => [words.apps.reminders] },
   } },
   { window: SITE_SCREENS.thisComputer, pictures: {
-    "p-thisComputer": { cut: async (page) => {
-      const [overview, below] = [await boxOf(page, id("computer-overview")), await boxOf(page, id("computer-glance"))];
-      return { ...overview, width: 996, height: below.y - overview.y - 2 };
-    }, shows: both("5.2", "21.0", "11.4") },
-    "s-thisComputer": { cut: async (page) => {
-      const [bar, second] = [await boxOf(page, id("computer-bar-cores")), await boxOf(page, `${id("computer-bar-cores")} [data-part="k2"]`)];
-      return { x: second.x + second.width - 320, y: bar.y - 20, width: 320, height: 108 };
-    }, shows: both("5.2", "2.6", "1.2") },
+    "p-thisComputer": { cut: from(id("computer-overview"), undefined, {}, { width: 996 }), shows: (words) => ["5.2", "21.0", words.shop.search, "2.4", "2.1", words.shop.stock, "1.2", "1.9"] },
+    "s-thisComputer": { cut: tasksOfComputer, shows: (words) => [words.shop.search, "2.4", "2.1", words.shop.stock, "1.2", "1.9"] },
   } },
   { window: SITE_SCREENS.constellation, pictures: {
     "p-myConstellation": { cut: async (page) => {
@@ -201,13 +211,13 @@ async function shootScene(browser: Browser, baseUrl: string, { window, pictures 
     return { locale, words, page };
   }));
   const taken: SitePicture[] = [];
-  for (const [name, { cut, shows, drawn, mayCut = false }] of Object.entries(pictures)) {
+  for (const [name, { cut, shows, drawn, mayCut = false, footStands = false }] of Object.entries(pictures)) {
     const clips = await Promise.all(shots.map(({ page }) => cut(page)));
     // One size for both languages: the longer one's.
     const [width, height] = [Math.round(Math.max(...clips.map((clip) => clip.width))), Math.round(Math.max(...clips.map((clip) => clip.height)))];
     const png = {} as SitePicture["png"];
     for (const [at, { locale, words, page }] of shots.entries()) {
-      const clip = { x: Math.round(clips[at]!.x), y: Math.round(clips[at]!.y), width, height };
+      const clip = { x: Math.round(clips[at]!.x), y: Math.round(clips[at]!.y + (footStands ? clips[at]!.height - height : 0)), width, height };
       if (clip.x < 0 || clip.y < 0 || clip.x + width > window.size.width || clip.y + height > window.size.height) throw new Error(`${name}.${locale}: the picture reaches past its window: ${JSON.stringify(clip)}`);
       const names = await drawn?.(page, clip);
       const missing = names && shows(words).filter((text) => !names.includes(text));
