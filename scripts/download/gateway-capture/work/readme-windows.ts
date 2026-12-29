@@ -1,7 +1,7 @@
 import type { Browser, Page } from "@playwright/test";
 
 import { installMapCheckBridge, installWorkStatusBridge, navigateInApp, openFolderFromFirstRun, PAY, VAULT_ROOT, workRows } from "./app-fixtures";
-import { appPage, CAPTURED_AT, settle, shoot } from "./app-page";
+import { appPage, CAPTURED_AT, settle, shoot, speakOf } from "./app-page";
 import { SHOP_ROOT, shopWork } from "./shop-work";
 import { wordsOf, type CaptureLocale, type CaptureWords } from "./words";
 
@@ -25,21 +25,9 @@ const PATCH = [
 
 interface Shot { baseUrl: string; locale: CaptureLocale; words: CaptureWords }
 
-/**
- * Has every stand-in installed on `page` from here on speak of the store: the fixtures name their own
- * folder, file and commit inside the scripts they hand the page.
- */
-function speakOfTheShop(page: Page) {
-  const names: readonly (readonly [string, string])[] = [[VAULT_ROOT, SHOP_ROOT], [PAY.path, PRICES], [FIXTURE_SUBJECT, SUBJECT]];
-  const renamed = (text: string) => names.reduce((all, [from, to]) => all.replaceAll(from, to), text);
-  const add = page.addInitScript.bind(page);
-  page.addInitScript = ((script: unknown, argument?: unknown) =>
-    typeof script === "function" ? add(renamed(`(${script.toString()})(${JSON.stringify(argument)})`)) : add(script as string)) as typeof page.addInitScript;
-}
-
 async function shopFolder(browser: Browser, { baseUrl, locale, words }: Shot): Promise<Page> {
   const page = await appPage(browser, { baseUrl, locale, scale: 2, window: WINDOW });
-  speakOfTheShop(page);
+  speakOf(page, [[VAULT_ROOT, SHOP_ROOT], [PAY.path, PRICES], [FIXTURE_SUBJECT, SUBJECT]]);
   const { title, says } = words.review;
   const note = (lines: string[]) => ["---", ...lines, "---", ""].join("\n");
   await installMapCheckBridge(page, {
@@ -67,20 +55,30 @@ async function shopFolder(browser: Browser, { baseUrl, locale, words }: Shot): P
   return page;
 }
 
-/** The whole window on the finished task: the list, the conversation, the report and the changed files. */
-async function shootReportWindow(browser: Browser, shot: Shot): Promise<Buffer> {
+/** The whole window on the task named `task`: the list, its conversation, its report if it gave one, and its changed files. */
+async function shootTaskWindow(browser: Browser, shot: Shot, name: string, task: string, promised: readonly string[]): Promise<Buffer> {
   const page = await shopFolder(browser, shot);
-  const words = shot.words.shop;
-  const work = shopWork(shot.locale, words, CAPTURED_AT);
+  const work = shopWork(shot.locale, shot.words.shop, CAPTURED_AT);
   await installWorkStatusBridge(page, work.rows, work.activity, { ...work.options, over: true });
   await openFolderFromFirstRun(page, shot.locale);
   await navigateInApp(page, `/${shot.locale}/work-status/`);
-  await workRows(page).filter({ hasText: words.ship }).getByRole("button").first().click();
+  await workRows(page).filter({ hasText: task }).getByRole("button").first().click();
   await settle(page);
-  const picture = await shoot(page, `work-report.${shot.locale}`, WHOLE, [words.shipAsked, words.shipDone, words.leftOutSeen, words.payments, "coupon.mjs", words.search, "shop"]);
+  const picture = await shoot(page, `${name}.${shot.locale}`, WHOLE, promised);
   await page.context().close();
   return picture;
 }
+
+const shootReportWindow = (browser: Browser, shot: Shot) => {
+  const { ship, shipAsked, shipDone, leftOutSeen, payments, search } = shot.words.shop;
+  return shootTaskWindow(browser, shot, "work-report", ship, [shipAsked, shipDone, leftOutSeen, payments, "coupon.mjs", search, "shop"]);
+};
+
+/** The task that changed the same part as the finished one, which its list of files says. */
+export const shootOverlapWindow = (browser: Browser, { baseUrl, locale }: Omit<Shot, "words">) => {
+  const words = wordsOf(locale);
+  return shootTaskWindow(browser, { baseUrl, locale, words }, "work-overlap", words.shop.search, [words.shop.searchAsked, words.shop.payments, "list.mjs"]);
+};
 
 /** The whole window on a description whose code has changed, over the lines that changed. */
 async function shootReviewWindow(browser: Browser, shot: Shot): Promise<Buffer> {

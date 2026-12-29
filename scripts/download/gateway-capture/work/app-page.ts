@@ -19,6 +19,17 @@ export async function appPage(browser: Browser, { baseUrl, locale, scale, window
   return page;
 }
 
+/**
+ * Has every stand-in installed on `page` from here on say the second of each pair for the first: the
+ * fixtures name their own folder, file and commit inside the scripts they hand the page.
+ */
+export function speakOf(page: Page, names: readonly (readonly [from: string, to: string])[]): void {
+  const renamed = (text: string) => names.reduce((all, [from, to]) => all.replaceAll(from, to), text);
+  const add = page.addInitScript.bind(page);
+  page.addInitScript = ((script: unknown, argument?: unknown) =>
+    typeof script === "function" ? add(renamed(`(${script.toString()})(${JSON.stringify(argument)})`)) : add(script as string)) as typeof page.addInitScript;
+}
+
 /** The pointer rests at the foot of `page`, nothing has moved for half a second, and nothing holds the focus. */
 export async function settle(page: Page): Promise<void> {
   const { width, height } = page.viewportSize()!;

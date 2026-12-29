@@ -1,0 +1,71 @@
+{
+  "tasks": {
+    "ship": "Fix the free shipping bug",
+    "refund": "Put the order number in refund emails",
+    "search": "Find an order by phone number",
+    "stock": "Warn when stock runs low"
+  },
+  "ticket": {
+    "earlier": "Keep the cart when the tab closes",
+    "asked": "Orders over $50 still pay for shipping. Fix it.",
+    "coupon": "Coupon Redemption",
+    "doneWhen": [
+      [
+        "Shipping is $0 when the price before the coupon is over $50",
+        "`total.test.mjs` passes"
+      ],
+      [
+        "Remote areas still pay their extra fee",
+        "`total.test.mjs` passes"
+      ],
+      [
+        "The real payment page shows $0 too",
+        ""
+      ]
+    ],
+    "did": "Payment looks at the price before the coupon.",
+    "decided": "Kept the $50 limit and changed only the price it is compared with.",
+    "leftOut": "The order history page is not fixed. It still shows a $3 shipping fee",
+    "notChecked": [
+      "The real payment page. This computer has no payment key",
+      "Orders paid before today"
+    ]
+  },
+  "reasons": [
+    [
+      "Decide free shipping by the price before the coupon",
+      "Customers with more than $50 in the cart and a coupon were charged for shipping, and kept writing in.",
+      "The advert promised it for what is in the cart, not for what is paid."
+    ],
+    [
+      "Count shipping again after a partial cancel",
+      "Cancelling one item kept the free shipping, and the store paid for it.",
+      ""
+    ],
+    [
+      "Charge remote areas extra even with free shipping",
+      "The carrier bills islands and mountains separately.",
+      ""
+    ],
+    [
+      "Show the shipping fee before payment",
+      "People left when the total grew on the last page.",
+      ""
+    ]
+  ],
+  "history": [
+    "Test that the cart keeps its items",
+    "Keep the cart when the tab closes",
+    "Refund part of an order",
+    "Charge remote areas extra",
+    "Ask why an order is refunded",
+    "Send restock alerts",
+    "Show the newest reviews first",
+    "Write down what the store does",
+    "Decide free shipping by the price before the coupon",
+    "Search orders by phone number too",
+    "Warn below five in stock"
+  ],
+  "payments": "Payments",
+  "fixBody": "A coupon no longer takes free shipping away."
+}
