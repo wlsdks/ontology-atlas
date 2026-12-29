@@ -59,10 +59,8 @@
   "changedNotKnown": "何が変わったかGitで確認できませんでした",
   "scope": "範囲",
   "widenedAt": "{time}に広げた範囲",
-  "outside": "範囲外",
   "outsideWhy": "エージェントは理由を書いていません",
   "topFolder": "最上位フォルダー",
-  "lines": "+{added} −{removed}",
   "linesNotCounted": "行数を数えないファイル",
   "notCommitted": "未コミット{count}件",
   "mustNotPlaces": "触らない場所",
@@ -256,12 +254,16 @@
     "typecheck": "型を検査中",
     "lint": "リントを実行中",
     "install": "インストール中",
-    "still": "最後の動きは{time}前"
+    "still": "{time}動きがありません",
+    "browserTest": "ブラウザーテストを実行中",
+    "rustTest": "Rustテストを実行中",
+    "rustBuild": "Rustをビルド中",
+    "preview": "画面プレビューを表示中"
   },
   "tabs": {
     "label": "チケットの項目",
     "plan": "計画と結果",
-    "left": "残ったこと",
+    "activity": "活動",
     "history": "記録"
   },
   "history": {
@@ -280,7 +282,6 @@
   },
   "placesChanged": "変わった場所",
   "files": "ファイル{count}件",
-  "fileCount": "{count}件",
   "metOf": "{of}件中{met}件を確認",
   "noConditions": "決めた条件はありません",
   "unchanged": "{places}には変更されたファイルがありません",
@@ -295,5 +296,57 @@
     "merged": "マージ済み",
     "gone": "ブランチなし",
     "not-known": "状態不明"
+  },
+  "started": "開始から{time}",
+  "notInPlan": "計画にない場所",
+  "checks": {
+    "title": "最後の編集後の確認",
+    "basis": "{time}前に編集した<file></file>が基準です",
+    "running": "実行中",
+    "passed": "{time}前に合格",
+    "failed": "{time}前に失敗",
+    "outdated": "再確認が必要",
+    "outdatedWhy": "{time}前の実行後にコードが変わりました",
+    "notKnown": "終了、結果は不明",
+    "none": "最後の編集後に実行した確認はありません",
+    "noneLately": "直近15分間に実行した確認はありません",
+    "kind": {
+      "test": "テスト",
+      "browserTest": "ブラウザーテスト",
+      "rustTest": "Rustテスト",
+      "typecheck": "型チェック",
+      "lint": "リント"
+    }
+  },
+  "activity": {
+    "lately": "直近15分",
+    "now": "今",
+    "steps": "直近15分間の作業",
+    "strip": "時間順に見た直近15分",
+    "lane": {
+      "read": "読む",
+      "edit": "編集",
+      "check": "確認",
+      "command": "コマンド"
+    },
+    "outcome": {
+      "passed": "合格",
+      "failed": "失敗",
+      "running": "実行中",
+      "notKnown": "結果は不明"
+    },
+    "says": {
+      "nothing": "直近15分間の作業はありません",
+      "failsAgain": "同じコマンドが{count}回続けて失敗しました",
+      "still": "{minutes}分間、新しい動きがありません",
+      "firstTestRuns": "テストを実行しています",
+      "testPassed": "{before, plural, =0 {最後のテストは合格しました} other {テストは#回失敗したあと合格しました}}",
+      "testPassedRunsAgain": "{before, plural, =0 {最後のテストは合格し、今もう一度実行しています} other {テストは#回失敗したあと合格し、今もう一度実行しています}}",
+      "testFailed": "最後のテストは失敗しました",
+      "testFailedRunsAgain": "最後のテストは失敗し、今もう一度実行しています",
+      "testNotKnown": "最後のテストは終わりましたが、結果は不明です",
+      "testNotKnownRunsAgain": "最後のテストの結果は不明で、今もう一度実行しています",
+      "edited": "{files, plural, =0 {{minutes}分間に編集したファイルはありません} other {{minutes}分間にファイルを#件編集しました}}"
+    }
   }
 }

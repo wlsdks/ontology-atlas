@@ -114,7 +114,7 @@ describe('a ticket its agent closed and main does not have', () => {
     shop([row], { opened: { doneWhen: [{ text: 'the cart keeps', met: 'not-checked', how: null, by: null, checkedAt: null, changedSince: null, earlier: [] }] } });
     await show();
     expect((await screen.findByTestId('ticket-standing')).textContent).toContain(ko.tickets.standing.done);
-    expect(screen.queryByTestId('ticket-now')).toBeNull();
+    expect(screen.getByTestId('ticket-now').dataset.now).toBe('stands');
     expect(screen.getByTestId('ticket-paper').textContent).toContain(ko.tickets.resultsNever);
   });
 });
@@ -152,10 +152,7 @@ describe('Undo of a removed ticket', () => {
 
 describe('a left line that became a ticket', () => {
   const line: LeftInTicket = { line: 'L1', text: 'the empty cart', by: null, settledBy: 'agent', about: 'empty state', heading: 'left-out', alsoLeftBy: 0, settled: { kind: 'by-ticket', settledAt: '2026-12-28T05:30:00.000Z', ticket: 'T-8' } };
-  const settledLine = async () => {
-    fireEvent.click(await screen.findByTestId('ticket-tab-left'));
-    return screen.findByTestId('ticket-settled-L1');
-  };
+  const settledLine = () => screen.findByTestId('ticket-settled-L1');
   const became = ko.tickets.became.replace('{ticket}', 'T-8');
 
   it.each([

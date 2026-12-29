@@ -52,47 +52,56 @@ same in the list and at the head of the opened ticket. Nobody sets it.
 ## An opened ticket
 
 The bar names its number, the agent that took it (Claude Code, Codex, Gemini and
-the others by name and mark), its branch and when it began. Under its state stand
-the words it was asked in and three tabs; the tab a person chose stays as they go
-from ticket to ticket.
-
-**While its agent works it moves by itself.** Its files are read every 3 seconds
-instead of 10. Beside the state stands what the agent runs (*Running tests*, the
-command, for how long), once a step has taken 3 seconds, so that it does not
-flicker through short ones; where nothing has happened for a minute, that is said
-with how long ago the last step was. Under the paper stand its last six steps, the
-newest first, with how long each took and which failed. A file that changed in the
-last 30 seconds is lit and stands in the row of its place, with how long ago.
-Steps are read as Work reads them, under Work's two switches (session list,
-steps); with either off, or for an agent whose steps Atlas cannot read, the state
-alone tells that it works.
+the others by name and mark), its branch and when it began. Under its title stands
+what goes on now: what the agent runs and for how long (*Running tests for 14 s*),
+once a step has taken 3 seconds, so that it does not flicker through short ones; how
+long nothing has happened, once that is a minute; else the state. Then come the words
+it was asked in and up to three tabs. The tab a person chose stays as they go from
+ticket to ticket, past one that does not have it.
 
 - **Plan and result** is one paper. The stub has what was promised: each condition
   for being done with its result and how it was seen, how many were checked (one the agent only called done is not
   counted), and what
   must stay as it is. The agent marks a condition while it works, as soon as it has seen it met; one
   that is met says how many files of the work changed after it was seen. A place there that was taken into the scope later says when,
-  and is no broken promise. The body has a row for each place that changed: files,
-  lines added and removed, and one file by its name; a press shows its files.
-  Places without a change share one line. Files outside the scope stand below in
-  amber with the place they belong to. Where the scope names nothing, or names a
+  and is no broken promise. The body has a row for each place that changed: how many files,
+  and the lines added and removed. Places outside the scope come first, marked *Not in
+  the plan*. The pointer or the focus on a row names one of its files, and a press shows all of them.
+  Places without a change share one line. Where the scope names nothing, or names a
   concept the map does not have, nothing is called outside: those files stand under
   *Files not compared with the scope*. While the work is open a seam joins the
-  halves; one that merges while it is open tears once.
-- **Under the paper**, *Why it was done this way* has what the agent decided and
+  halves; one that merges while it is open tears once. Where the page is under 720 px
+  wide the stub stands over the places.
+- **Checked since the last edit**, under the paper while the agent works, holds each kind of
+  check (tests, types, lint) against the file of the ticket that changed last on the disk, by whatever
+  changed it. A check that began before that needs a new run. *Passed* is said only
+  where nothing can hide a failure: the check ended without an error, in the foreground, and its whole
+  command, as the agent wrote it, has no pipe, `;`, `||`, `&`, `!` or second line. Any other that
+  ended reads *Ended, outcome not known*; so does one whose whole command Atlas did not see, for a session
+  tells those of its last eight steps alone. A test that passed does not hide another
+  that failed since. A file that was deleted has no time on the disk, so a deletion after a check is not noticed.
+- **Activity** has the last 15 minutes and never more: one sentence of what they come to, the
+  steps on a line of time by reading, edits, checks and commands, and each step
+  under it with its command and how long it took. A block names its step under the pointer or with the focus and lights
+  its line; `←` and `→` walk the blocks. The line of time moves when a step comes, or every 10 seconds.
+  The tab is there while the agent works and Atlas can read its steps.
+- **Under these**, *Left to do* lists what the agent did not do or check, and who can settle it. A
+  press makes a ticket of a line or says it is not needed; both show under the
+  list and can be undone, also once the ticket that was made is deleted. A line that three tickets or more left
+  leads to all of them. *Why it was done this way* has what the agent decided and
   found, and first what it did, where it wrote that down (*What and why*). *What
   T-460 wrote* has the lines of other tickets this one was made of.
 - **What waits** stands over the tabs: the question of a task started in Atlas,
   answered in place by a press or in words. A question with several parts, or one
   Atlas does not know, is answered in Work.
-- **Left** (a tab only where something was) lists what the agent did not do or check, and who can settle it. A
-  press makes a ticket of a line or says it is not needed; both show under the
-  list and can be undone, also once the ticket that was made is deleted. A line that three tickets or more left
-  leads to all of them.
-- **History** tells all that happened on one line of time, the newest first: when it was written, who
+- **Record** tells all that happened on one line of time, the newest first: when it was written, who
   began it on which branch, each time its scope grew and why, a branch it moved to,
   what was found, each look at a condition and what it showed, its commits, each of which opens in Git, how it was closed and
   its merge.
+- **While its agent works it moves by itself.** Its files are read every 3 seconds
+  instead of 10, and a place whose file changed in the last 30 seconds is lit. Steps are read as Work
+  reads them, under Work's two switches (session list, steps); with either off, or for an agent whose
+  steps Atlas cannot read, the state alone tells that it works.
 - A line another agent than the ticket's own wrote names it quietly at its end,
   *by Codex*. The ticket's own agent is not named on a line.
 - The one press at the top right opens the task in Work while it waits or works,

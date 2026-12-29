@@ -1,5 +1,5 @@
 import type { LeftInTicket, OpenedTicket, PlaceOf, TicketFile, TicketPlace, TicketRow } from "../../../src/shared/contract/tickets";
-import type { TrailStep } from "../../../src/shared/contract/work-status";
+import type { AgentStep, StepKind, TrailStep } from "../../../src/shared/contract/work-status";
 import type { PlantedTickets } from "./ticket-fakes";
 
 const concept = (slug: string): TicketPlace => ({ kind: "concept", concept: slug });
@@ -8,6 +8,35 @@ const file = (path: string, added: number, removed = 0): TicketFile => ({ path, 
 /** One the disk has and no commit yet. */
 const fresh = (path: string, added: number, removed: number, changedAt: string): TicketFile => ({ path, lines: { added, removed }, isCommitted: false, changedAt });
 const left = (line: string, text: string, patch: Partial<LeftInTicket> = {}): LeftInTicket => ({ line, heading: "not-checked", by: null, about: text, text, settledBy: "agent", settled: null, alsoLeftBy: 0, ...patch });
+
+export interface Did {
+  /** How long ago it began. */
+  minutes: number;
+  /** `null` while it runs. */
+  tookS: number | null;
+  tool: string;
+  words: string;
+  /** What the agent wrote, where the words of the step leave something of it out. */
+  full?: string;
+  kind: StepKind | null;
+  failed: boolean;
+}
+
+/** The last eight steps of an agent, whose whole commands the row of its session tells. */
+const TOLD_WHOLE = 8;
+
+/** What one agent did, the oldest first, as the two reads tell it: its trail, and the last steps in the row of its session. */
+export function stepsDone(nowMs: number, done: readonly Did[]): Pick<PlantedTickets, "sessions" | "steps"> {
+  const steps = done.map(({ minutes, tookS, tool, words, full = words, kind, failed }, seq) => {
+    const startedAtMs = nowMs - minutes * 60_000;
+    return { full: tool === "Bash" ? full : null, step: { seq, tool, line: { words: words.split(" "), description: null, scriptLines: null, kind }, startedAtMs, endedAtMs: tookS === null ? null : startedAtMs + tookS * 1_000, failed } satisfies TrailStep };
+  });
+  const recent = steps.slice(-TOLD_WHOLE).map(({ full, step: { seq: _seq, line, ...step } }): AgentStep => ({ ...step, line: { ...line, full } }));
+  return {
+    sessions: { status: "read", readSerial: 1, rows: [{ worktreeId: "shop", pid: 2301, state: "working", steps: { recent, background: [], question: null, contextTokens: null } }] },
+    steps: { serial: 1, whole: true, gone: [], hands: [{ pid: 2301, subagent: null, knownSinceMs: 0, firstSeq: 0, steps: steps.map(({ step }) => step) }] },
+  };
+}
 
 /** A few days of tickets in the sample shop: one of each state, and one of them opened whole. */
 export function shopTickets(nowMs: number): PlantedTickets {
@@ -30,9 +59,15 @@ export function shopTickets(nowMs: number): PlantedTickets {
   const waiting = row(24, "Give the points back when an order is cancelled in part", { state: "waits-for-you", agentNow: "waits-for-you", task: "task-24", waitingSinceAt: ago(4), places: [concept("capabilities/order-partial-cancel"), concept("capabilities/points-redemption")], outside: 1 });
   const spec: TicketPlace = { kind: "path", path: "docs/specs/2026-06-02-a-reservation-is-held-while-the-buyer-pays.md" };
   const working = row(23, "Hold a reservation for ten minutes at checkout", { beganAt: ago(52), places: [concept("capabilities/checkout"), spec] });
-  const step = (seq: number, words: string[], startedS: number, tookS: number | null, patch: Partial<TrailStep> = {}): TrailStep => ({
-    seq, tool: "Bash", line: { words, description: null, scriptLines: null, kind: null }, startedAtMs: nowMs - startedS * 1_000, endedAtMs: tookS === null ? null : nowMs - (startedS - tookS) * 1_000, failed: false, ...patch,
-  });
+  const did = (minutes: number, tookS: number | null, tool: string, words: string, patch: Partial<Did> = {}): Did => ({ minutes, tookS, tool, words, kind: null, failed: false, ...patch });
+  const TEST = "pnpm vitest run src/checkout/hold.test.ts";
+  /** The first ones are older than the last eight, whose whole commands alone a session tells. */
+  const steps = stepsDone(nowMs, [
+    did(14.6, 9, "Read", "checkout.ts"), did(14.2, 14, "Read", "cart.ts"), did(13.7, 6, "Grep", "reservation"), did(13.3, 22, "Read", "stock.ts"), did(13, 3, "Bash", "git log --oneline -5"), did(12.4, 5, "Read", "clock.ts"),
+    did(12, 5, "Write", "hold.ts"), did(11.4, 5, "Edit", "checkout.ts"), did(10.6, 5, "Write", "hold.test.ts"), did(10.1, 42, "Bash", TEST, { kind: "test", failed: true }), did(9.6, 4, "Bash", "git diff --stat"), did(9.1, 8, "Read", "clock.ts"),
+    did(9, 6, "Bash", "pnpm lint", { kind: "lint" }), did(8.4, 5, "Edit", "hold.ts"), did(7.8, 5, "Edit", "hold.ts"), did(7.2, 40, "Bash", TEST, { kind: "test", failed: true }), did(6.3, 6, "Read", "stock.ts"), did(5.5, 5, "Edit", "hold.ts"),
+    did(4.9, 38, "Bash", TEST, { kind: "test" }), did(3.6, 20, "Bash", "git diff --stat"), did(2.8, 5, "Edit", "hold.test.ts"), did(2.1, 5, "Edit", "hold.ts"), did(1.6, 13, "Bash", "pnpm typecheck", { kind: "typecheck" }), did(0.23, null, "Bash", TEST, { kind: "test" }),
+  ]);
   const resting = row(22, "Say why a coupon does not apply", { state: "at-rest", agentNow: "nobody-seen", agent: "codex", lastWordAt: ago(35), places: [concept("capabilities/coupon-redeem")], sharesWith: ["T-24"] });
   const untaken = row(21, "Show the refund date in the order list", { state: "not-taken", agentNow: "not-known", agent: null, branch: null, writtenAt: ago(200), beganAt: null });
   const gone = row(16, "Sort the reviews by the newest", { state: "gone", agentNow: "nobody-seen", branch: "feat/newest-reviews-first", beganAt: ago(2_000), lastWordAt: ago(1_800) });
@@ -68,7 +103,7 @@ export function shopTickets(nowMs: number): PlantedTickets {
       }),
       "T-23": open(working, {
         doneWhen: [{ text: "A seat stays taken for ten minutes after checkout opens", met: "met", how: "`hold.test.ts` passes with the clock moved ten minutes", by: null, checkedAt: ago(9), changedSince: 2, earlier: [{ lookedAt: ago(26), how: "`hold.test.ts` passes", by: null }] }, { text: "It is free again when the buyer leaves", met: "not-checked", how: null, by: null, checkedAt: null, changedSince: null, earlier: [] }],
-        changes: { kind: "read", total: 4, outside: 0, places: [{ of: { kind: "scope", place: working.places[0]! }, files: [fresh("src/checkout/hold.ts", 96, 0, ago(0.2)), fresh("src/checkout/hold.test.ts", 58, 0, ago(3)), file("src/checkout/checkout.ts", 21, 8)] }, { of: { kind: "scope", place: spec }, files: [fresh(spec.path, 34, 0, ago(41))] }] },
+        changes: { kind: "read", total: 4, outside: 0, places: [{ of: { kind: "scope", place: working.places[0]! }, files: [fresh("src/checkout/hold.ts", 96, 0, ago(2)), fresh("src/checkout/hold.test.ts", 58, 0, ago(2.7)), file("src/checkout/checkout.ts", 21, 8)] }, { of: { kind: "scope", place: spec }, files: [fresh(spec.path, 34, 0, ago(41))] }] },
       }),
       "T-19": open(rows.find(({ number }) => number === "T-19")!, { left: [left("L1", "Not tried signed out on a phone", { about: "Not tried in the shop itself", alsoLeftBy: 2 })] }),
       "T-20": open(done, {
@@ -93,14 +128,7 @@ export function shopTickets(nowMs: number): PlantedTickets {
     },
     without: { kind: "read", map: "read", work: [{ of: without, places: [{ place: owned("capabilities/account-closure", "Account Closure"), files: [file("src/account/closure.tsx", 40, 12), file("messages/en.json", 4, 4)] }] }] },
     rule: { kind: "read", files: ["AGENTS.md"], havingIt: [], isNew: false, seen: "seen", text: "## Tickets\n\nBefore changing files, write a ticket with `start_ticket`.\n" },
-    sessions: { status: "read", readSerial: 1, rows: [{ worktreeId: "shop", pid: 2301, state: "working" }] },
-    steps: {
-      serial: 1, whole: true, gone: [],
-      hands: [{ pid: 2301, subagent: null, knownSinceMs: 0, firstSeq: 0, steps: [
-        step(0, ["checkout.ts"], 190, 0.2, { tool: "Read" }), step(1, ["hold.ts"], 150, 0.3, { tool: "Write" }), step(2, ["pnpm", "typecheck"], 120, 14, { failed: true }), step(3, ["hold.ts"], 90, 0.2, { tool: "Edit" }), step(4, ["pnpm", "typecheck"], 70, 13), step(5, ["hold.ts"], 40, 0.2, { tool: "Edit" }),
-        step(6, ["pnpm", "vitest", "run", "src/checkout/hold.test.ts"], 12, null, { line: { words: ["pnpm", "vitest", "run", "src/checkout/hold.test.ts"], description: null, scriptLines: null, kind: "test" } }),
-      ] }],
-    },
+    ...steps,
     asks: [{ id: "ask-24", task: "task-24", terminal: "terminal-24", askedAt: ago(4), elsewhere: null, what: { kind: "choice", questions: [{ text: "Give the points back at once, or after the refund?", takesSeveral: false, options: [{ label: "At once", description: "The points can be used again right away." }, { label: "After the refund", description: "They come back together with the money." }] }] } }],
   };
 }

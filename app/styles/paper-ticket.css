@@ -76,6 +76,47 @@
   .paper-ticket:has(> .paper-ticket-vacant) {
     filter: none;
   }
+  /* Where the two halves do not fit side by side the stub stands over the places, and the seam runs across. */
+  @container ticket (max-width: 720px) {
+    .paper-ticket:has(> .paper-ticket-half + .paper-ticket-half) {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: var(--ticket-tear);
+    }
+    .paper-ticket > .paper-ticket-half + .paper-ticket-half {
+      --edge: 0%;
+      grid-row: 2;
+      grid-column: 1;
+      border-radius: 0 0 var(--radius-panel) var(--radius-panel);
+    }
+    .paper-ticket:not([data-torn]) > .paper-ticket-half + .paper-ticket-half {
+      margin-top: calc(-1 * var(--ticket-tear));
+      margin-left: 0;
+      padding-top: var(--ticket-tear);
+      padding-left: 0;
+      box-shadow: none;
+    }
+    .paper-ticket > .paper-ticket-half:has(+ .paper-ticket-half) {
+      --edge: 100%;
+      border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+    }
+    .paper-ticket:has(> .paper-ticket-half + .paper-ticket-half) > .paper-ticket-half {
+      mask:
+        radial-gradient(circle var(--ticket-notch) at 0 var(--edge), transparent calc(var(--ticket-notch) - 0.5px), #000 var(--ticket-notch)) left / 51% 100% no-repeat,
+        radial-gradient(circle var(--ticket-notch) at 100% var(--edge), transparent calc(var(--ticket-notch) - 0.5px), #000 var(--ticket-notch)) right / 50% 100% no-repeat;
+    }
+    .paper-ticket:has(> .paper-ticket-half + .paper-ticket-half) > .paper-ticket-half::after {
+      inset: auto 16px 0;
+      width: auto;
+      height: 4px;
+      background: radial-gradient(circle 2.5px at 5px var(--edge), var(--color-canvas) 2px, transparent 2.5px) left / var(--ticket-hole-gap) 4px repeat-x;
+    }
+    .paper-ticket:has(> .paper-ticket-half + .paper-ticket-half) > .paper-ticket-half + .paper-ticket-half::after {
+      inset: 0 16px auto;
+    }
+    .paper-ticket > .paper-ticket-tear {
+      display: none;
+    }
+  }
   .paper-ticket-cast {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -102,44 +143,26 @@
   }
 
   /*
-   * The changed places, a row each: its name, one file by its name, how many files and lines, and while work
-   * goes on the time it changed. Where a row does not fit, the file and the time go.
+   * The changed places, a row each: its name, how many files, and the lines added and removed. The arrow that opens
+   * a row stands in the margin; it and one file by its name show under the pointer, with the focus, or once it is open.
    */
   .ticket-places {
-    --time: ;
     container: ticket-places / inline-size;
-  }
-  .ticket-places[data-live] {
-    --time: 5.25rem;
   }
   .ticket-place,
   .ticket-file {
+    position: relative;
     display: grid;
-    column-gap: 12px;
+    grid-template-columns: minmax(0, 1fr) auto 52px 44px;
+    column-gap: 14px;
     align-items: center;
   }
-  .ticket-place {
-    grid-template-columns: 14px minmax(0, 1.6fr) minmax(0, 1fr) 3.5rem 3.75rem 3.5rem var(--time);
+  .ticket-place:not(:hover, :focus-visible, [aria-expanded='true']) .ticket-place-aside {
+    opacity: 0;
   }
-  .ticket-place-name.is-file {
-    grid-column: span 2;
-  }
-  .ticket-file {
-    grid-template-columns: minmax(0, 1fr) 3.75rem 3.5rem var(--time);
-  }
-  @container ticket-places (max-width: 34rem) {
-    .ticket-place {
-      grid-template-columns: 14px minmax(0, 1fr) 3.5rem 3.5rem 3.25rem;
-    }
-    .ticket-place > .ticket-place-file,
-    .ticket-place > .ticket-place-time {
+  @container ticket-places (max-width: 26rem) {
+    .ticket-place .ticket-place-file {
       display: none;
-    }
-    .ticket-place > .ticket-place-name.is-file {
-      grid-column: auto;
-    }
-    .ticket-file {
-      grid-template-columns: minmax(0, 1fr) 3.5rem 3.25rem var(--time);
     }
   }
 

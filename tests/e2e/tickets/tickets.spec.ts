@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { DESKTOP_VAULT_ROOT, installDesktopRailRuntime, storefrontSampleFiles } from "../desktop-rail-arrival-harness";
 import { fakeOperations } from "../fake-operations";
 import { openMapOnApp } from "../map/open-map-on-app";
-import { shopTickets } from "./shop-tickets";
+import { shopTickets, stepsDone, type Did } from "./shop-tickets";
 import { countedOver, ticketFakes, type PlantedTickets } from "./ticket-fakes";
 
 /** Tickets as a person uses it: what waits comes first, a press writes, and what moves is seen to move. */
@@ -25,7 +25,6 @@ async function openTickets(page: Page, search = "", change: (planted: PlantedTic
 
 const row = (page: Page, number: string) => page.getByTestId(`ticket-row-${number}`);
 const opened = (page: Page) => page.getByTestId("ticket-open");
-const showLeft = (page: Page) => page.getByTestId("ticket-tab-left").click();
 
 test("the ticket that waits is open first, and an answer given here lets it go", async ({ page }) => {
   await openTickets(page);
@@ -66,7 +65,6 @@ test("a new ticket keeps its words while the person is on another screen, then s
 
 test("what a finished ticket left becomes a ticket, or is said not to be needed and taken back", async ({ page }) => {
   await openTickets(page, "?ticket=T-20");
-  await showLeft(page);
   const left = page.getByTestId("ticket-left");
   await left.getByTestId("ticket-left-L2").getByRole("button", { name: "Make a ticket" }).click();
   await expect(left.getByTestId("ticket-settled-L2")).toContainText("Became T-25");
@@ -80,7 +78,6 @@ test("what a finished ticket left becomes a ticket, or is said not to be needed 
 
 test("a ticket made from a line that was left says where it came from, and leads back there", async ({ page }) => {
   await openTickets(page, "?ticket=T-20");
-  await showLeft(page);
   await page.getByTestId("ticket-left-L2").getByRole("button", { name: "Make a ticket" }).click();
   await row(page, "T-25").click();
   await expect(opened(page)).toHaveAttribute("data-ticket", "T-25");
@@ -182,7 +179,6 @@ test("every changed file is drawn, also where the map does not have the places o
     waiting.ticket.changes.places[0]!.of = { kind: "scope", place: gone };
   });
   const paper = page.getByTestId("ticket-paper");
-  await expect(paper).toContainText("6 files");
   const places = paper.getByRole("button", { expanded: false });
   for (let shut = await places.count(); shut > 0; shut -= 1) await places.first().click();
   await expect(paper.locator(".ticket-file")).toHaveCount(6);
@@ -193,7 +189,7 @@ test("every changed file is drawn, also where the map does not have the places o
 test("a line another agent wrote names it, and a line of the ticket's own agent names nobody", async ({ page }) => {
   await openTickets(page, "?ticket=T-20");
   const named = opened(page).getByText("by Codex", { exact: true });
-  await expect(named).toHaveCount(2);
+  await expect(named).toHaveCount(3);
   const why = page.getByTestId("ticket-why").getByRole("listitem");
   await expect(why.filter({ hasText: "Found" })).toContainText("by Codex");
   await expect(why.filter({ hasText: "Decided" })).not.toContainText("by Codex");
@@ -217,12 +213,68 @@ test("the state, the parts of a ticket and its history are told apart, and the p
   await expect(history.getByRole("heading").last()).toHaveText("Began");
   await expect(history.getByRole("link", { name: "test(orders): cover each reason" })).toHaveAttribute("href", /\/git\/?\?commit=/);
   await row(page, "T-23").click();
-  await expect(page.getByTestId("ticket-standing")).toContainText("Working");
+  await expect(page.getByTestId("ticket-standing")).toContainText("Running tests");
   await expect(history).toContainText("feat/shop-23");
   await page.getByTestId("ticket-tab-plan").click();
-  await expect(page.getByTestId("ticket-now")).toContainText("pnpm vitest run");
-  await expect(page.getByTestId("ticket-steps").getByRole("listitem")).toHaveCount(6);
-  await expect(page.getByTestId("ticket-tab-left")).toHaveCount(0);
+  await expect(page.getByTestId("ticket-now")).toHaveText(/Running tests\s*for \d+ s/);
+});
+
+const checks = (page: Page) => page.getByTestId("ticket-checks").locator("[data-check]");
+const standsOf = (page: Page) => checks(page).evaluateAll((rows) => rows.map((row) => `${row.getAttribute("data-check")} ${row.getAttribute("data-stands")}`));
+
+test("what was checked since the last edit is told by kind, and only a command that nothing hides behind is green", async ({ page }) => {
+  await openTickets(page, "?ticket=T-23");
+  await expect(page.getByTestId("ticket-checks")).toContainText("Counted from hold.ts, edited 2 min ago");
+  await expect.poll(() => standsOf(page)).toEqual(["test running", "typecheck passed", "lint outdated"]);
+  await expect(checks(page).filter({ hasText: "Type check" })).toContainText("Passed 1 min ago");
+  await expect(checks(page).filter({ hasText: "Lint" })).toContainText("Needs a new run");
+});
+
+test("a check that ends in a pipe is not called passed, though its step shows no pipe", async ({ page }) => {
+  await openTickets(page, "?ticket=T-23", (planted) => {
+    const test: Did = { minutes: 1, tookS: 20, tool: "Bash", words: "pnpm test", full: "pnpm test | tail -5", kind: "test", failed: false };
+    Object.assign(planted, stepsDone(Date.now(), [test]));
+  });
+  await expect.poll(() => standsOf(page)).toEqual(["test not-known"]);
+  await expect(checks(page)).toContainText("pnpm test | tail -5");
+  await expect(checks(page)).toContainText("Ended, outcome not known");
+});
+
+test("the last quarter of an hour is walked by the arrow keys, and each block lights its line", async ({ page }) => {
+  await openTickets(page, "?ticket=T-23");
+  await page.getByTestId("ticket-tab-plan").focus();
+  await page.keyboard.press("ArrowRight");
+  const activity = page.getByTestId("ticket-activity");
+  await expect(page.getByTestId("ticket-tab-activity")).toBeFocused();
+  await expect(activity.locator("[data-says]")).toHaveText("The tests passed after failing 2 times, and are running again");
+  await expect(page.getByTestId("ticket-steps").getByRole("listitem")).toHaveCount(24);
+  await page.keyboard.press("Tab");
+  await expect(activity.getByRole("button", { name: /^Tests, pnpm vitest run .*Running/ })).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(activity.getByRole("button", { name: /^Type check, pnpm typecheck, Passed/ })).toBeFocused();
+  await expect(page.getByRole("tooltip")).toBeVisible();
+  await expect(activity.locator("[data-line][data-pointed]")).toHaveCount(1);
+  await expect(activity.locator("[data-line][data-pointed]")).toContainText("pnpm typecheck");
+
+  // A ticket whose agent waits has no such part; the choice is kept past it.
+  await row(page, "T-24").click();
+  await expect(opened(page)).toHaveAttribute("data-ticket", "T-24");
+  await expect(page.getByTestId("ticket-tab-activity")).toHaveCount(0);
+  await expect(page.getByTestId("ticket-tab-plan")).toHaveAttribute("aria-selected", "true");
+  await row(page, "T-23").click();
+  await expect(page.getByTestId("ticket-tab-activity")).toHaveAttribute("aria-selected", "true");
+});
+
+test("a place the plan did not name stands first and says so, and a narrow window sets the stub over the places", async ({ page }) => {
+  await openTickets(page, "?ticket=T-24");
+  const places = page.getByTestId("ticket-paper").locator("[data-place]");
+  await expect(places.first()).toContainText("Not in the plan");
+  await expect(places.filter({ hasText: "Not in the plan" })).toHaveCount(1);
+  const halves = () => page.getByTestId("ticket-paper").locator("[data-half]").evaluateAll((both) => both.map((half) => { const { left, top } = half.getBoundingClientRect(); return { left: Math.round(left), top: Math.round(top) }; }));
+  const [wideStub, widePlaces] = await halves();
+  expect(widePlaces!.top).toBe(wideStub!.top);
+  await page.setViewportSize({ width: 700, height: 900 });
+  await expect.poll(async () => { const [stub, below] = await halves(); return below!.left === stub!.left && below!.top > stub!.top; }).toBe(true);
 });
 
 test("a condition is ticked before the person's eyes while its agent works, and says what changed since", async ({ page }) => {

@@ -17,7 +17,6 @@ import { useSince } from './use-since';
 const LIT_MS = 30_000;
 const FILES_AT_FIRST = 8;
 const TERTIARY = 'text-[color:var(--color-text-tertiary)]';
-const SECONDARY = 'text-[color:var(--color-text-secondary)]';
 const NUMBER = 'text-right text-body leading-body-lg tabular-nums';
 const FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
 
@@ -36,7 +35,7 @@ const Ago = ({ atMs }: { atMs: number }) => <>{useTranslations('tickets')('ago',
 function Lines({ added, removed }: { added: number; removed: number }) {
   return (
     <>
-      <span className={cn(NUMBER, SECONDARY)}>{added > 0 ? `+${added.toLocaleString('en')}` : null}</span>
+      <span className={NUMBER}>{added > 0 ? `+${added.toLocaleString('en')}` : null}</span>
       <span className={cn(NUMBER, TERTIARY)}>{removed > 0 ? `−${removed.toLocaleString('en')}` : null}</span>
     </>
   );
@@ -61,8 +60,8 @@ function FileRow({ file, isLive }: { file: TicketFile; isLive: boolean }) {
   return (
     <li title={file.path} data-glide={file.path} className="ticket-file motion-swap-in min-h-7.5">
       <Named file={file} isLit={isLit} folder={folderOf(file.path)} />
+      <span className={cn(NUMBER, 'whitespace-nowrap', isLit ? null : TERTIARY)}>{Number.isFinite(atMs) ? <Ago key={atMs} atMs={atMs} /> : null}</span>
       {file.lines ? <Lines {...file.lines} /> : <span className={cn(NUMBER, TERTIARY, 'col-span-2')}>{t('linesNotCounted')}</span>}
-      {isLive ? <span className={cn(NUMBER, isLit ? null : TERTIARY)}>{Number.isFinite(atMs) ? <Ago key={atMs} atMs={atMs} /> : null}</span> : null}
     </li>
   );
 }
@@ -75,7 +74,7 @@ function Files({ files, isLive }: { files: readonly TicketFile[]; isLive: boolea
   const shown = isWhole ? sorted : sorted.slice(0, FILES_AT_FIRST);
   useRowGlide(list, shown.map(({ path }) => path).join('\n'));
   return (
-    <div className="pb-2.5 pl-6.5">
+    <div className="pb-2.5 pl-4">
       <ul ref={list}>{shown.map((file) => <FileRow key={file.path} file={file} isLive={isLive} />)}</ul>
       {files.length > FILES_AT_FIRST ? <TextPress aria-expanded={isWhole} onClick={() => setWhole(!isWhole)}>{isWhole ? t('whyLess') : t('whyMore', { count: files.length - FILES_AT_FIRST })}</TextPress> : null}
     </div>
@@ -93,7 +92,13 @@ function PathName({ path }: { path: string }) {
   );
 }
 
-function PlaceRow({ place: { name, isPath, files, note }, isLive, isLoud }: { place: PlaceChanged & { note?: ReactNode }; isLive: boolean; isLoud: boolean }) {
+export interface PlaceRowShown extends PlaceChanged {
+  /** Told once the row is open. */
+  note?: ReactNode;
+  isOutside?: boolean;
+}
+
+function PlaceRow({ place: { name, isPath, files, note, isOutside }, isLive }: { place: PlaceRowShown; isLive: boolean }) {
   const t = useTranslations('tickets');
   const id = useId();
   const [isOpen, setOpen] = useState(false);
@@ -105,31 +110,37 @@ function PlaceRow({ place: { name, isPath, files, note }, isLive, isLoud }: { pl
   const isFile = files.length === 1 && files[0]!.path === name;
   return (
     <>
-      <button type="button" aria-expanded={isOpen} aria-controls={id} onClick={() => setOpen(!isOpen)} className={cn('ticket-place group/place min-h-9 w-full text-left text-body-lg leading-body-lg', FOCUS)}>
-        <ChevronRight aria-hidden size={ICON_SIZE.md} className={cn('text-[color:var(--color-text-quaternary)] transition-transform group-hover/place:text-[color:var(--color-text-secondary)]', isOpen && 'rotate-90')} />
-        <span title={name} className={cn('ticket-place-name min-w-0', isPath ? 'flex items-center gap-2' : 'truncate', isFile && 'is-file', isLoud && 'text-[color:var(--color-status-warning)]')}>{isPath ? <PathName path={name} /> : name}{isFile && isLit ? <LitDot /> : null}</span>
-        {isFile ? null : <span className="ticket-place-file min-w-0"><Named file={last ?? files[0]!} isLit={isLit} /></span>}
-        <span className={cn(NUMBER, SECONDARY, 'whitespace-nowrap')}>{t('fileCount', { count: files.length })}</span>
+      <button type="button" aria-expanded={isOpen} aria-controls={id} onClick={() => setOpen(!isOpen)} className={cn('ticket-place min-h-10 w-full text-left text-body-lg leading-body-lg', FOCUS)}>
+        <span className="flex min-w-0 items-center gap-2.5">
+          <ChevronRight aria-hidden size={ICON_SIZE.md} className={cn('ticket-place-aside absolute -left-5 text-[color:var(--color-text-tertiary)] transition-[opacity,transform]', isOpen && 'rotate-90')} />
+          <span title={name} className={cn('ticket-place-name min-w-0', isPath ? 'flex items-center' : 'truncate')}>{isPath ? <PathName path={name} /> : name}</span>
+          {isLit ? <LitDot /> : null}
+          {isOutside ? <span className="flex-none text-body text-[color:var(--color-status-warning)]">{t('notInPlan')}</span> : null}
+          <span className={cn('ticket-place-aside ticket-place-file flex min-w-0 flex-1 items-baseline gap-2 text-body transition-opacity', TERTIARY)}>
+            {isFile ? null : <span className="min-w-0 truncate font-mono text-code leading-body-lg">{fileName((last ?? files[0]!).path)}</span>}
+            {last ? <span className="flex-none tabular-nums"><Ago key={atMs} atMs={atMs} /></span> : null}
+          </span>
+        </span>
+        <span className={cn(NUMBER, TERTIARY, 'whitespace-nowrap')}>{t('files', { count: files.length })}</span>
         <Lines added={added} removed={removed} />
-        {isLive ? <span className={cn('ticket-place-time', NUMBER, 'whitespace-nowrap transition-colors', isLit ? null : TERTIARY)}>{last ? <Ago key={atMs} atMs={atMs} /> : null}</span> : null}
       </button>
       <RowDisclosure open={isOpen} id={id}>
-        {note ? <p className={cn('pb-1 pl-6.5 text-body leading-body', TERTIARY)}>{note}</p> : null}
+        {note ? <p className={cn('pb-1 pl-4 text-body leading-body', TERTIARY)}>{note}</p> : null}
         <Files files={files} isLive={isLive} />
       </RowDisclosure>
     </>
   );
 }
 
-/** The places that changed, each with how much and one of its files: the one that changed last while work goes on (`isLive`), else the one that changed most. A press shows the files. */
-export function PlaceRows({ label, places, isLive = false, isLoud = false }: { label: string; places: readonly (PlaceChanged & { note?: ReactNode })[]; isLive?: boolean; isLoud?: boolean }) {
+/** The places that changed, each with how much. A press shows the files; the pointer or the focus on a row names one of them: the one that changed last while work goes on (`isLive`), else the one that changed most. */
+export function PlaceRows({ label, places, isLive = false }: { label: string; places: readonly PlaceRowShown[]; isLive?: boolean }) {
   const list = useRef<HTMLUListElement>(null);
   useRowGlide(list, places.map(({ key }) => key).join('\n'));
   return (
-    <ul ref={list} aria-label={label} data-live={isLive || undefined} className="ticket-places">
+    <ul ref={list} aria-label={label} className="ticket-places">
       {places.map((place) => (
-        <li key={place.key} data-glide={place.key} data-place={place.name} className="motion-swap-in border-t border-[color:var(--color-border-soft)] first:border-t-0">
-          <PlaceRow place={place} isLive={isLive} isLoud={isLoud} />
+        <li key={place.key} data-glide={place.key} data-place={place.name} className="motion-swap-in border-t border-[color:var(--color-border-soft)]">
+          <PlaceRow place={place} isLive={isLive} />
         </li>
       ))}
     </ul>

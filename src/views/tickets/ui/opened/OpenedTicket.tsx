@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { OpenedTicket as Ticket, TicketState } from '@/shared/contract/tickets';
@@ -8,13 +8,14 @@ import { Link } from '@/shared/ui/routing/link';
 
 import type { Question } from '../../model/task-asks';
 import { isWorkedOn } from '../../model/ticket-groups';
-import { standingOf } from '../../model/ticket-standing';
+import type { StepOfTicket } from '../../model/steps-of-ticket';
+import { filesOf } from '../../model/ticket-parts';
 import type { TicketsRead } from '../../model/use-is-there';
 import { useStepsOfTicket } from '../../model/use-steps-of-ticket';
 import type { TicketWords } from '../use-ticket-words';
-import { BelowTicket, leftOf, WhatIsLeft } from './BelowTicket';
-import { LastSteps } from './LastSteps';
-import { NowLine } from './NowLine';
+import { ActivityStrip } from './ActivityStrip';
+import { BelowTicket, WhatIsLeft } from './BelowTicket';
+import { ChecksSinceEdit } from './ChecksSinceEdit';
 import { TicketHead } from './OpenedHead';
 import { Gone, type AloneProps } from './StubAlone';
 import { TicketHistory } from './TicketHistory';
@@ -34,7 +35,7 @@ function useTears(state: TicketState): boolean {
 }
 
 /** The head of a ticket that somebody took, with its one press. */
-function TakenHead({ ticket, now, words }: { ticket: Ticket; now: ReactNode; words: TicketWords }) {
+function TakenHead({ ticket, steps, words }: { ticket: Ticket; steps: readonly StepOfTicket[]; words: TicketWords }) {
   const t = useTranslations('tickets');
   const { row, commits } = ticket;
   // Merged: the bare classes hold the transparent edge of every button too, and that one wins.
@@ -43,7 +44,7 @@ function TakenHead({ ticket, now, words }: { ticket: Ticket; now: ReactNode; wor
     row.state === 'merged' && commits.landed ? <Link to="/$locale/git/" search={{ commit: commits.landed }} data-testid="ticket-see-changes" className={link}>{t('seeChanges')}</Link>
     : row.task ? <Link to="/$locale/work-status/" search={{ task: row.task }} data-testid="ticket-open-in-work" className={link}>{t('openInWork')}</Link>
     : null;
-  return <TicketHead ticket={ticket} now={now} words={words} action={action} />;
+  return <TicketHead ticket={ticket} steps={steps} words={words} action={action} />;
 }
 
 interface OpenedTicketProps extends AloneProps {
@@ -54,28 +55,28 @@ interface OpenedTicketProps extends AloneProps {
   onAgain: (asked: string) => void;
 }
 
-/** One ticket that somebody took: what its agent does now or waits for, and under it the plan, what is left and all that happened. */
+/** One ticket that somebody took: what its agent does now or waits for, and under it the plan and what came of it, the last quarter of an hour, and all that happened. */
 export function OpenedTicket({ list, question, onSeeAll, onOpen, onAgain, ...alone }: OpenedTicketProps) {
   const { ticket, root, words } = alone;
   const { row } = ticket;
   const isTearing = useTears(row.state);
-  const steps = useStepsOfTicket(ticket.sessionPlace, isWorkedOn(row) && row.agentNow === 'works');
-  const { open, settled } = leftOf(ticket, list);
+  const { steps, told } = useStepsOfTicket(ticket.sessionPlace, isWorkedOn(row) && row.agentNow === 'works');
+  const files = filesOf(ticket);
   return (
     <>
-      <TakenHead ticket={ticket} words={words} now={standingOf(row) === 'works' ? <NowLine row={row} steps={steps} /> : null} />
+      <TakenHead ticket={ticket} words={words} steps={steps} />
       {question ? <TicketQuestion key={question.ask} row={row} question={question} /> : null}
       <TicketTabs
         root={root}
-        openLeft={open.length}
         plan={
           <>
             {row.state === 'gone' ? <Gone {...alone} onAgain={onAgain} /> : <TicketPaper ticket={ticket} isTearing={isTearing} words={words} />}
-            <LastSteps steps={steps} />
+            {told === 'told' ? <ChecksSinceEdit files={files} steps={steps} /> : null}
+            <WhatIsLeft ticket={ticket} list={list} root={root} onSeeAll={onSeeAll} onOpen={onOpen} />
             <BelowTicket ticket={ticket} words={words} onOpen={onOpen} />
           </>
         }
-        left={open.length + settled.length > 0 ? <WhatIsLeft ticket={ticket} list={list} root={root} onSeeAll={onSeeAll} onOpen={onOpen} /> : null}
+        activity={told === 'not-told' ? null : <ActivityStrip steps={steps} files={files} isRead={told === 'told'} />}
         history={<TicketHistory ticket={ticket} words={words} />}
       />
     </>
