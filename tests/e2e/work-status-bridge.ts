@@ -530,6 +530,9 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       project_start: ({ folder }) => ({ kind: "read", project: { id: "own-folder", folder, branch: "main", commands: [{ line: "pnpm dev", text: "vite" }], terminals: ownTerminals.map((terminal) => ({ terminal, isOnAccount: true })), isAccountUnknown: false } }),
       terminal_place: () => ({ kind: "read", branch: "main", commands: [{ line: "pnpm dev", text: "vite" }] }),
       project_terminals: () => ({ terminals: [] }),
+      tickets_list: () => ({ kind: "read", rows: [], stamp: "none", hasMore: false, isStillReading: false }) as never,
+      tickets_stamp: () => ({ stamp: "none" }),
+      started_work_places: () => ({ kind: "read", places: [] }),
       terminal_awaits_line: () => ({ awaits: true }),
       code_folder_refs: () => ({ kind: "read", refs: structuredClone(refs) }),
       rule_versions: () => ({ kind: "read", rules: { versions: [], next: 1, folder: { kind: "new" }, canBeUsedHere: true } }),
@@ -733,6 +736,8 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       internals.__workStatusOver = true;
       internals.invoke = (command: string, args: Args = {}, options?: unknown) => {
         record(command, args);
+        // Of the map and the tickets the stub below knows more, where it knows anything.
+        if (/^(tickets_|started_work_places$)/.test(command)) return below(command, args, options).catch(() => workStatusAnswer(command, args));
         return workStatusAnswer(command, args) ?? below(command, args, options);
       };
     };
@@ -745,13 +750,9 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
   await pickedFolderOpens(page);
 }
 
-/** Chooses another folder for Work, from the list of places in the window for a new worktree, which it closes again. */
+/** Chooses another folder for Work, over its list. */
 export async function chooseOtherFolder(page: Page): Promise<void> {
-  await page.getByTestId("work-new").click();
-  await page.getByTestId("new-worktree").getByTestId("work-status-choose").click();
-  await page.getByRole("option").last().click();
-  await page.keyboard.press("Escape");
-  await expect(page.getByTestId("new-worktree")).toHaveCount(0);
+  await page.getByTestId("work-add-project").click();
 }
 
 export async function openWorkStatus(page: Page, rows: Row[], activity: Activity = {}, options: OpenOptions = {}) {

@@ -17,7 +17,7 @@
     "section": {
       "screen": "General",
       "map": "Map",
-      "newTask": "New worktree",
+      "newTask": "New task",
       "terminal": "Terminal",
       "notify": "Notifications",
       "agents": "Agents",

@@ -74,10 +74,6 @@ export function branchChoicesOf(refs: ListedRefs, beside: BranchesBeside): Branc
 
 export const canBeChosen = ({ stand }: BranchChoice): boolean => stand.is !== 'current' && stand.is !== 'inMain' && stand.is !== 'missing';
 
-/** The one that stands in the tile before the person chose: the newest that is here and has no worktree yet. */
-export const branchOffered = (choices: readonly BranchChoice[]): BranchChoice | null =>
-  choices.find(({ remote, stand }) => remote === null && stand.is === 'free') ?? choices.find(canBeChosen) ?? null;
-
 export const branchesNamed = (choices: readonly BranchChoice[], typed: string): BranchChoice[] => {
   const wanted = typed.trim().toLowerCase();
   return choices.filter(({ name }) => name.toLowerCase().includes(wanted));

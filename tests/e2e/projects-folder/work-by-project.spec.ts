@@ -75,9 +75,9 @@ test('means the project the person comes from', async ({ page }) => {
 test('puts each task under its project, and the project over its terminal', async ({ page }) => {
   const { web, blog } = await threeOpen(page);
   await toWork(page);
-  await expect(page.getByTestId('work-project-name')).toHaveCount(2);
+  await expect(page.getByTestId('work-project-name'), 'each open project, in the order of the folder').toHaveText([project(DESKTOP_VAULT_ROOT).name, 'shop-web', 'blog']);
   for (const [sample, name] of [[web, 'shop-web'], [blog, 'blog']] as const) {
-    await expect(page.getByRole('list', { name, exact: true }).getByTestId('work-row')).toHaveCount(1);
+    await expect(page.getByTestId('work-project-group').filter({ has: page.getByTestId('work-project-name').getByText(name, { exact: true }) }).getByTestId('work-row')).toHaveCount(1);
     await workRowOf(page, sample.name).getByRole('button').first().click();
     await expect(page.getByTestId('work-project-line')).toContainText(name);
   }

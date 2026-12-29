@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -65,6 +65,8 @@ pub struct Changes {
     pub since: String,
     pub total: Total,
     pub landed: Landed,
+    /// `AtLeast` where the task may have changed files that `files` does not name.
+    pub names: Extent,
     /// The one last changed on disk first, those gone from it at the end.
     pub files: Vec<FileChange>,
 }
@@ -77,6 +79,8 @@ pub struct FileChange {
     pub kind: Kind,
     /// Milliseconds since 1970.
     pub changed_at: Option<i64>,
+    /// The last commit has it as it is on disk.
+    pub is_committed: bool,
 }
 
 impl Changes {
@@ -373,6 +377,8 @@ impl Reading<'_> {
         }
         let past = listing.new.len().saturating_sub(limits.files)
             + found.len().saturating_sub(limits.files);
+        let uncommitted = listing.uncommitted.iter().map(|file| &file.path);
+        let uncommitted: HashSet<&String> = uncommitted.chain(&listing.new).collect();
         let files = found.into_iter().take(limits.files);
         let files = files.map(|(path, Difference { how, lines, .. })| {
             let withheld = self.kept_from_reading(&path, name_before(&how), &attributes);
@@ -384,6 +390,7 @@ impl Reading<'_> {
                 kind: kind_of(&path),
                 lines: withheld.map_or(lines, not_counted),
                 changed_at: stamp.map(FileStamp::modified_whole_milliseconds),
+                is_committed: !uncommitted.contains(&path),
                 path,
                 how,
             }
@@ -394,16 +401,16 @@ impl Reading<'_> {
             by_time.then_with(|| one.path.cmp(&other.path))
         });
         let is_counted = |file: &FileChange| !matches!(file.lines, Lines::NotCounted { .. });
-        let is_whole = past == 0
+        let names_all = past == 0
             && left_out == 0
             && !bases.may_hide_own_work
-            && listing.names == NewNames::Listed
-            && listing.nests == Nests::Nothing
-            && files.iter().all(is_counted);
+            && listing.names == NewNames::Listed;
+        let is_whole = names_all && listing.nests == Nests::Nothing && files.iter().all(is_counted);
         Ok(Changes {
             since: base.clone(),
             total: total_of(&files, past, is_whole),
             landed: bases.landed,
+            names: extent_of(names_all),
             files,
         })
     }
@@ -426,6 +433,14 @@ impl Reading<'_> {
     }
 }
 
+const fn extent_of(is_whole: bool) -> Extent {
+    if is_whole {
+        Extent::Whole
+    } else {
+        Extent::AtLeast
+    }
+}
+
 /// `past` files are known by name alone.
 fn total_of(files: &[FileChange], past: usize, is_whole: bool) -> Total {
     let (mut all_added, mut all_removed) = (0u64, 0u64);
@@ -440,11 +455,7 @@ fn total_of(files: &[FileChange], past: usize, is_whole: bool) -> Total {
         files: Count::of(count),
         added: Count::of(all_added),
         removed: Count::of(all_removed),
-        extent: if is_whole {
-            Extent::Whole
-        } else {
-            Extent::AtLeast
-        },
+        extent: extent_of(is_whole),
     }
 }
 

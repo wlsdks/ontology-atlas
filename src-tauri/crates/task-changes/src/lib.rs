@@ -15,6 +15,7 @@
 #![forbid(unsafe_code)]
 
 mod answer;
+mod at_place;
 mod attributes;
 mod base;
 mod differences;
@@ -31,6 +32,7 @@ pub use answer::{
     ChangedFile, Extent, How, Kind, Landed, Lines, NotCounted, NotRead, Place, PlaceOf, SharedWith,
     Shares, TaskChanges, TaskId, TaskRead, Total,
 };
+pub use at_place::{AtPlace, TaskAtPlace, at_place};
 pub use filters::Filters;
 pub use git::{Git, Limits, NoAnswer};
 pub use overlap::{FILES_TOLD, told};

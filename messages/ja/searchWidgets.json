@@ -219,7 +219,7 @@
       "goTo_measures": "指標へ移動",
       "goTo_deliverables": "成果物へ移動",
       "switchFolder": "別のフォルダを開く",
-      "newWorktree": "新しいワークツリー",
+      "newWorktree": "新しい作業",
       "toggleTaskList": "作業リストをたたむ、または開く",
       "toggleTaskResult": "変更したファイルとターミナルをたたむ、または開く",
       "stepChangedFiles": "変更したファイルを読んでいる間、前後のファイルを開く",

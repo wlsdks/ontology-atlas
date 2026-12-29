@@ -60,7 +60,7 @@ function Heard({ stands, asked, step, nowMs }: { stands: RowStanding; asked: str
   const titleOf = useTitleOf();
   switch (stands.is) {
     case 'works': return step ?? t('group.working');
-    case 'waits': return <span className="text-[color:var(--color-text-primary)]">{stands.ask ? titleOf(stands.ask, true) : (asked ?? t('conversation.inTerminal'))}</span>;
+    case 'waits': return <span className="text-[color:var(--color-status-warning)]">{stands.ask ? titleOf(stands.ask, true) : (asked ?? t('conversation.inTerminal'))}</span>;
     case 'done': return <Sentence text={(age) => t('row.finished', { age })} sinceMs={stands.atMs} nowMs={nowMs} />;
     case 'failed': return <Red>{stands.atMs === null ? t('state.failed') : <Sentence text={(age) => t('row.failed', { age })} sinceMs={stands.atMs} nowMs={nowMs} />}</Red>;
     case 'stopped': return t('startWork.stopped');
@@ -83,8 +83,8 @@ export function TaskState({ task, session, ask, chosen, isStopping, stayedListed
     if (task?.phase.is === 'making') return <Making startedAt={task.startedAt} />;
     if (stands) return <Heard stands={stands} asked={ask ? titleOf(ask, true) : waitsForPerson(session) ? question(session.agent.ask!) : null} step={session?.agent.state === 'working' && !isOnlyRunning(session.agent) ? <SessionLine session={session} ink={ink} nowMs={nowMs} /> : null} nowMs={nowMs} />;
     // A request that waits here is told at once, up to ten seconds before Claude Code's own list tells of it.
-    if (ask) return <span className="text-[color:var(--color-text-primary)]">{titleOf(ask, true)}</span>;
-    if (waitsForPerson(session)) return <span className="text-[color:var(--color-text-primary)]">{question(session.agent.ask!)}</span>;
+    if (ask) return <span className="text-[color:var(--color-status-warning)]">{titleOf(ask, true)}</span>;
+    if (waitsForPerson(session)) return <span className="text-[color:var(--color-status-warning)]">{question(session.agent.ask!)}</span>;
     const lost = task && (hasEnded(task) || isFolderAway(task)) ? lostPlaceOf(task) : null;
     if (task && lost) return placeWords(task, lost).short;
     if (task?.isWithoutAgent && !elsewhere) return t('startWork.terminalOnly');

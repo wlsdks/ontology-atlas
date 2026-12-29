@@ -62,6 +62,8 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
   const listeners = new Set<() => void>();
   /** The project whose first terminal takes the typing focus as it opens. */
   let wantsFocus: string | null = null;
+  /** The project whose own folder fills the page; at its foot otherwise. */
+  let large: string | null = null;
   /** The terminals in which something may run; only a clear no takes one out. */
   const busy = new Set<string>();
   let cancelAsk: CancelDelay | undefined;
@@ -218,6 +220,13 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
     read: () => state,
     of,
     terminal,
+    large: () => large,
+    /** The same terminals, over the whole page or at its foot again. */
+    enlarge(project: string | null) {
+      if (large === project) return;
+      large = project;
+      tell();
+    },
     look,
     arrive,
     openTab: (project: string, program?: Startable) => openAnother(project, { program, hasStartLines: false }),

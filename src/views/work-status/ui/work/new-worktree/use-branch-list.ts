@@ -1,4 +1,4 @@
-import { useId, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useState, type KeyboardEvent } from 'react';
 
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 
@@ -8,7 +8,6 @@ import type { BranchesThere } from '../../../model/work/use-branch-choices';
 export type ListRow = { is: 'branch'; choice: BranchChoice } | { is: 'makeNew'; name: string } | { is: 'fetch' };
 
 export interface BranchList {
-  isOpen: boolean;
   typed: string;
   rows: readonly ListRow[];
   /** The row under the keys; -1 where none can be chosen. */
@@ -16,9 +15,6 @@ export interface BranchList {
   fetching: 'no' | 'runs' | 'failed';
   listId: string;
   rowId: (index: number) => string;
-  open: () => void;
-  /** The focus went elsewhere by itself. */
-  leave: () => void;
   type: (typed: string) => void;
   point: (index: number) => void;
   press: (index: number) => void;
@@ -37,34 +33,25 @@ function rowsOf({ choices, remote }: BranchesThere, typed: string): ListRow[] {
 export interface BranchListParts {
   branches: BranchesThere;
   chosen: string | null;
-  /** Called before the list comes or goes, for whoever moves the height. */
-  onTurn: () => void;
   onChoose: (reference: string) => void;
   onMakeNew: (name: string) => void;
-  /** The keys closed it, so somebody has to take the focus it had. */
-  onClosed: (by: 'choice' | 'cancel') => void;
 }
 
-/** The list of branches while it is open: what is typed, the row under the keys and what a press on it does. */
-export function useBranchList({ branches, chosen, onTurn, onChoose, onMakeNew, onClosed }: BranchListParts): BranchList {
+/** The list of branches: what is typed, the row under the keys and what a press on it does. */
+export function useBranchList({ branches, chosen, onChoose, onMakeNew }: BranchListParts): BranchList {
   const listId = useId();
-  const [isOpen, setIsOpen] = useState(false);
   const [typed, setTyped] = useState('');
   const [pointed, setPointed] = useState<number | null>(null);
   const [fetching, setFetching] = useState<BranchList['fetching']>('no');
-  const rows = isOpen ? rowsOf(branches, typed) : [];
+  const rows = rowsOf(branches, typed);
   const chosenAt = typed === '' ? rows.findIndex((row) => row.is === 'branch' && row.choice.reference === chosen) : -1;
   const resting = chosenAt >= 0 ? chosenAt : rows.findIndex(canBePressed);
   const active = pointed !== null && pointed < rows.length ? pointed : resting;
 
-  const leave = () => {
-    onTurn();
-    setIsOpen(false);
-  };
-  const cancel = () => {
-    leave();
-    onClosed('cancel');
-  };
+  // A branch may have come since the page read them.
+  const { readAgain } = branches;
+  useEffect(() => void readAgain(), [readAgain]);
+
   const press = (index: number) => {
     const row = rows[index];
     if (!row || !canBePressed(row) || fetching === 'runs') return;
@@ -74,8 +61,6 @@ export function useBranchList({ branches, chosen, onTurn, onChoose, onMakeNew, o
     }
     if (row.is === 'branch') onChoose(row.choice.reference);
     else onMakeNew(row.name);
-    leave();
-    onClosed('choice');
   };
   const move = (step: 1 | -1) => {
     for (let next = active + step; next >= 0 && next < rows.length; next += step) {
@@ -83,23 +68,12 @@ export function useBranchList({ branches, chosen, onTurn, onChoose, onMakeNew, o
     }
   };
   return {
-    isOpen,
     typed,
     rows,
     active,
     fetching,
     listId,
     rowId: (index) => `${listId}-${index}`,
-    open() {
-      onTurn();
-      setTyped('');
-      setPointed(null);
-      setFetching('no');
-      setIsOpen(true);
-      // A branch may have come since the window opened.
-      void branches.readAgain();
-    },
-    leave,
     type(next) {
       setTyped(next);
       setPointed(null);
@@ -109,12 +83,10 @@ export function useBranchList({ branches, chosen, onTurn, onChoose, onMakeNew, o
     press,
     onKeyDown(event) {
       if (isImeComposing(event)) return;
-      const answers: Record<string, () => void> = { ArrowDown: () => move(1), ArrowUp: () => move(-1), Enter: () => press(active), Escape: cancel, Tab: cancel };
+      const answers: Record<string, () => void> = { ArrowDown: () => move(1), ArrowUp: () => move(-1), Enter: () => press(active) };
       const answer = answers[event.key];
       if (!answer) return;
       event.preventDefault();
-      // The window behind closes at Escape too, and this one belongs to the list.
-      event.stopPropagation();
       answer();
     },
   };

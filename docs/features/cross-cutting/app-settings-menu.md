@@ -14,7 +14,7 @@ routes: []
 
   | Group | Panes |
   |---|---|
-  | This computer | General, Agents, New worktree and Terminal (the app), Notifications, Map, Shortcuts, Privacy · data |
+  | This computer | General, Agents, New task and Terminal (the app), Notifications, Map, Shortcuts, Privacy · data |
   | This folder | Ontology folder |
   | App | About |
 
@@ -36,7 +36,7 @@ routes: []
   - **Agents**: the chat's text size and the key that sends a message; Ask before every write, off by default;
     how an agent writes a wiki page and which model writes it; what new work starts on; doors to
     Coding tools, Models · API keys with the Keychain key count, and Atlas Hand where the build has it.
-  - **New worktree**, **Terminal** and **Notifications**: see below.
+  - **New task**, **Terminal** and **Notifications**: see below.
   - **Map**: its view (the View menu's own choice, Flat · Hex · Neural, the Hex relief row only while Hex is
     the view, and Replay how it was built, which closes the sheet and plays on Flat), then Canvas (drag
     and zoom speed, INDEX default only where the map injects it, and The path you walked On · Off, on by
@@ -62,12 +62,12 @@ routes: []
   Session status is off in Privacy · data, that it cannot ([the notice](../menu-bar.md)). *Moru from the menu bar*, on a Mac alone, has
   [Moru come out](../menu-bar.md#moru-on-the-screen) for the moments that are on. Atlas's notices carry no sound, and
   quiet hours are left to the system.
-- **New worktree** holds what the new worktrees of one project start with, chosen at the top and at first the one
+- **New task** holds what the new worktrees of one project start with, chosen at the top and at first the one
   open in Work: starting point (automatic), branch prefix (none) and worktree location (beside the
   repository). A dot in that choice marks a project that holds a kept value. Each value shows the branch or
   folder Start would make of a fixed example, as Rust answers it, also while a prefix is typed. A prefix is
   kept with Return or on leaving the field, and Escape takes it back. **Changed**, its count, the dot in the
-  left list and every reset look at the project shown alone, and the Changed list names it (`New worktree · shop`).
+  left list and every reset look at the project shown alone, and the Changed list names it (`New task · shop`).
   A kept branch or folder that is gone, or a value that cannot be read, stays named under its step. Where the
   file cannot be read, the three controls are off and the pane's head says why; a damaged one waits for
   **Reset all projects**. One a newer Atlas saved waits for an update. The report switch holds for all projects and stands here alone. The pane is not listed
@@ -78,7 +78,7 @@ routes: []
   reaches every open terminal at once, also one that no screen shows, and sends its program nothing but the new number of
   rows and columns. Where a font is not on this computer the row says so and terminals use D2Coding. A value that cannot be
   read counts as its default, alone. A press that could not be saved says so under its row, and the old value stays. The
-  pane's code comes with the terminal's library when it is first opened. It is listed where New worktree is.
+  pane's code comes with the terminal's library when it is first opened. It is listed where New task is.
   **More**, folded each time the pane opens unless a search led into it, holds the line spacing, the cursor's shape and
   blinking, and the scrollback (1,000, 5,000 or 20,000 lines). An open terminal is never cut shorter: fewer lines hold from
   the next one, and the row says so. Where a font's letters fill the row already, *Tight* says that it changes nothing.
@@ -102,7 +102,7 @@ routes: []
    file under `.ontology-atlas/` through an entity store that calls `ensureSidecarIgnore`. A
    secret goes in Keychain through a `tauri-*` bridge. Never IndexedDB, which holds the folder
    handle only.
-   A value Rust obeys with no page open, such as those of New worktree, stays in Rust's own file: the page
+   A value Rust obeys with no page open, such as those of New task, stays in Rust's own file: the page
    caches the answer and announces it with `notifyPreferenceChange`.
 2. Register the key in `tests/contract/routes/scope-registry.contract.test.ts`.
 3. Render the row with `settingId` (it becomes `data-setting-id`) in its pane under `ui/panes/`,

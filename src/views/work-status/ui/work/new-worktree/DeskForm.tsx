@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import { talkBoxes } from '@/features/talk-box';
 import { together } from '@/shared/lib/agent-chat/message-box';
@@ -9,10 +9,12 @@ import { NEW_TASK, type StartBox } from '../../../model/work/work-desk';
 import { workDesk } from '../desk';
 import { NewWorktreeForm } from './NewWorktreeForm';
 import { useStartWorktree } from './use-start-worktree';
-import { useWorktreeForm } from './use-worktree-form';
+import { useWorktreeForm, type WorktreeForm } from './use-worktree-form';
 
 export interface DeskFormProps {
   repository: string | null;
+  /** What the list beside the form calls it, so both say one name from the start. */
+  repositoryName?: string;
   projects: TaskProjects | null;
   /** Why nothing can start in `repository`. */
   unusable?: string;
@@ -26,14 +28,14 @@ export interface DeskFormProps {
 }
 
 /** The form over the desk's own box: what its press does, and what is shown until that is done. */
-export function DeskForm({ task, repository, projects, unusable, waiting, onChooseFolder, uncommittedOf, onTask, onOutside, onListed, presses, titleId, onClose, nowMs }: DeskFormProps & { /** The failed one it makes again. */ task?: StartedTask; onListed?: (id: string) => void; presses: number; titleId?: string; onClose?: () => void; nowMs: number }) {
+export function DeskForm({ task, repository, repositoryName, projects, unusable, waiting, onChooseFolder, uncommittedOf, onTask, onOutside, onListed, presses, titleId, onClose, below, nowMs }: DeskFormProps & { /** The failed one it makes again. */ task?: StartedTask; onListed?: (id: string) => void; presses: number; titleId?: string; onClose?: () => void; /** What the page shows under the form. */ below?: (form: WorktreeForm) => ReactNode; nowMs: number }) {
   const state = useSyncExternalStore(workDesk.subscribe, workDesk.read, workDesk.read);
   // A start that failed is a task by then, and the form goes on with that one.
   const [failedId, setFailedId] = useState<string | null>(null);
   const failed = task ?? state.tasks?.find(({ id, phase }) => id === failedId && phase.is === 'failed');
   const boxKey = failed?.id ?? NEW_TASK;
   const [making, setMaking] = useState<{ box: StartBox; sinceMs: number } | null>(null);
-  const form = useWorktreeForm({ boxKey, task: failed, repository: failed?.repository ?? repository, projects: failed ? null : projects, unusable: failed ? undefined : unusable, waiting, making: making?.box, uncommittedOf, desk: workDesk, state });
+  const form = useWorktreeForm({ boxKey, task: failed, repository: failed?.repository ?? repository, repositoryName: failed ? undefined : repositoryName, projects: failed ? null : projects, unusable: failed ? undefined : unusable, waiting, making: making?.box, uncommittedOf, desk: workDesk, state });
   const start = useStartWorktree(onTask);
   const isStanding = useRef(false);
   // Over another screen nobody has asked for the tasks yet, and one of them may work on the branch that is chosen.
@@ -77,6 +79,7 @@ export function DeskForm({ task, repository, projects, unusable, waiting, onChoo
       onClose={onClose}
       onChooseFolder={failed || projects ? undefined : onChooseFolder}
       uncommittedOf={uncommittedOf}
+      below={below}
       nowMs={nowMs}
     />
   );

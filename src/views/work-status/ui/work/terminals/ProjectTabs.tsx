@@ -24,8 +24,8 @@ export function useTerminalTab(): (id: string, number: number) => Pick<WorkTab, 
   };
 }
 
-/** The terminals of the project's own folder, in the title bar. */
-export function ProjectTabs({ project, name, tabs: { tabs, shown, start }, startables, idPrefix }: { project: string; name: string; tabs: Tabs; startables: Startables | null; idPrefix: string }) {
+/** The terminals of the project's own folder, in the title bar while they fill the page. At its foot they have no tab, and one that `+` opens comes in large. */
+export function ProjectTabs({ project, name, tabs: { tabs, shown, start }, isLarge, startables, idPrefix }: { project: string; name: string; tabs: Tabs; isLarge: boolean; startables: Startables | null; idPrefix: string }) {
   const t = useTranslations('workStatus.startWork');
   const tabOf = useTerminalTab();
   if (start === null) return null;
@@ -34,7 +34,7 @@ export function ProjectTabs({ project, name, tabs: { tabs, shown, start }, start
       label={name}
       idPrefix={idPrefix}
       shown={shown ?? ''}
-      tabs={tabs.map(({ id, number }) => ({
+      tabs={(isLarge ? tabs : []).map(({ id, number }) => ({
         ...tabOf(id, number),
         testId: 'work-tab',
         said: projectDesk.terminal(id).status().hasEnded ? t('programFinished') : undefined,
@@ -44,7 +44,10 @@ export function ProjectTabs({ project, name, tabs: { tabs, shown, start }, start
       onFocus={() => projectDesk.focus(project)}
       runsNothing={async (id) => projectDesk.terminal(id).status().hasEnded || workDesk.runsNothing([id])}
       onClose={(id) => projectDesk.close(project, id)}
-      add={{ branch: start.branch, name, place: start.id, agents: startables?.agents ?? [], onOpen: (program) => void projectDesk.openTab(project, program) }}
+      add={{ branch: start.branch, name, place: start.id, agents: startables?.agents ?? [], onOpen: (program) => {
+        projectDesk.enlarge(project);
+        void projectDesk.openTab(project, program);
+      } }}
     />
   );
 }

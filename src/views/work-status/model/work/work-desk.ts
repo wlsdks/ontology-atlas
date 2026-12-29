@@ -1,8 +1,11 @@
-import { withPictureLines } from '@/shared/lib/agent-chat/chat-pictures';
+import type { AccountId } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import type { ChosenStart } from '@/shared/contract/new-tasks';
 import { sleep } from '@/shared/lib/scheduling/sleep';
 import { agentTerminalOf, hasEnded, runsAgent, type AgentDoing } from '@/widgets/work-monitor';
 import type { ChosenRules, LostLine, StartedTask, StartedWorkLink, StartedWorkRefusal, StartPreview, PlannedStart, StartRequest, TaskTerminal, TerminalSize, Told } from '@/shared/lib/started-work/started-work-link';
+
+import type { StartPlace } from '../../ui/work/start-place';
+import { startMessage } from './start-message';
 
 /** What the desk needs of a terminal's page side; the widget's own is one. */
 export interface DeskTerminal {
@@ -56,6 +59,10 @@ export interface StartBox {
   goesOnWith: string | null;
   /** No agent: the text names the branch and is given to nobody. */
   opensTerminalOnly: boolean;
+  /** The account of Claude Code for this task alone; `null` takes the one new tasks of the project open on. */
+  account: AccountId | null;
+  /** The concept of the map it is to change. */
+  place: StartPlace | null;
   /** The model for this task alone; `null` leaves it to the person's own settings. */
   model: string | null;
   /** Which rules it reads; `null` takes the usual ones of the model. */
@@ -141,7 +148,7 @@ export const shownPlainOf = (task: StartedTask, shown: DeskState['shown']): Task
 export const stageTerminalOf = (task: StartedTask): TaskTerminal | null => agentTerminalOf(task) ?? (task.isWithoutAgent ? (task.terminals[0] ?? null) : null);
 
 /** What an answer about the box was asked for: once one of them is another, it says nothing of the box. */
-const ASKED_PARTS = ['id', 'text', 'branch', 'startsFrom', 'project', 'goesOnWith', 'opensTerminalOnly'] as const;
+const ASKED_PARTS = ['id', 'text', 'branch', 'startsFrom', 'project', 'goesOnWith', 'opensTerminalOnly', 'account', 'place'] as const;
 
 /** What a failed task was started with. One with a model and no version had the folder's rules, whatever is usual by now. */
 const rulesOf = ({ model, rules }: StartedTask): ChosenRules | null => {
@@ -151,7 +158,7 @@ const rulesOf = ({ model, rules }: StartedTask): ChosenRules | null => {
 
 /** The box of a new task, or of a failed one with the sentence it was started with. */
 export function boxOf(boxes: DeskState['boxes'], key: string, task?: StartedTask): StartBox {
-  return boxes[key] ?? { id: key, text: task?.unsent ?? '', project: null, branch: null, startsFrom: null, goesOnWith: null, opensTerminalOnly: false, model: task?.model ?? null, rules: task ? rulesOf(task) : null, preview: null, newBranch: null, isStarting: false, refusal: null };
+  return boxes[key] ?? { id: key, text: task?.unsent ?? '', project: null, branch: null, startsFrom: null, goesOnWith: null, opensTerminalOnly: false, account: task?.account?.id ?? null, place: null, model: task?.model ?? null, rules: task ? rulesOf(task) : null, preview: null, newBranch: null, isStarting: false, refusal: null };
 }
 
 /** Whether something of the task would end with it, so that End has something to do: also the question whose account opens. */
@@ -391,21 +398,22 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
   }
 
   /** What was refused goes back to the box over the words written since; a row that holds its sentence keeps it. */
-  function takeBack({ id, text, project, goesOnWith, opensTerminalOnly, model, rules }: StartBox, refusal: Refusal | null) {
+  function takeBack({ id, text, project, goesOnWith, opensTerminalOnly, account, place, model, rules }: StartBox, refusal: Refusal | null) {
     emptyBox(id);
     if (taskOf(id)) return;
     const written = boxOf(state.boxes, NEW_TASK).text;
-    editBox(NEW_TASK, { id, project, goesOnWith, opensTerminalOnly, model, rules, text: written.trim() === '' ? text : `${text}\n\n${written}`, refusal });
+    editBox(NEW_TASK, { id, project, goesOnWith, opensTerminalOnly, account, place, model, rules, text: written.trim() === '' ? text : `${text}\n\n${written}`, refusal });
   }
 
-  const requestOf = ({ text, branch, startsFrom, goesOnWith, opensTerminalOnly, model, rules }: StartBox, repositoryPath: string): StartRequest => ({
+  const requestOf = ({ text, branch, startsFrom, goesOnWith, opensTerminalOnly, account, place, model, rules }: StartBox, repositoryPath: string): StartRequest => ({
     repositoryPath,
-    message: withPictureLines(text),
+    message: startMessage(text, opensTerminalOnly ? null : place),
     branch: goesOnWith === null ? branch : null,
     asksReport: asksReport() && !opensTerminalOnly,
     startsFrom: startsFrom ?? undefined,
     goesOnWith: goesOnWith ?? undefined,
     opensTerminalOnly: opensTerminalOnly || undefined,
+    account: (opensTerminalOnly ? null : account) ?? undefined,
     model: (opensTerminalOnly ? null : model) ?? undefined,
     rules: (opensTerminalOnly ? null : rules) ?? undefined,
   });
@@ -598,9 +606,9 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     /** How the list last stood, for coming back before Monitor has read who waits. */
     lastLook: () => lastLook,
     keepLook(look: ListLook) {
-      const { branch, goesOnWith, model, rules } = boxOf(state.boxes, NEW_TASK);
+      const { branch, goesOnWith, model, rules, place } = boxOf(state.boxes, NEW_TASK);
       // A branch was named or chosen for one project, where another may need or have a different one.
-      if (lastLook && lastLook.root !== look.root && [branch, goesOnWith, model, rules].some((chosen) => chosen !== null)) editBox(NEW_TASK, { branch: null, goesOnWith: null, model: null, rules: null });
+      if (lastLook && lastLook.root !== look.root && [branch, goesOnWith, model, rules, place].some((chosen) => chosen !== null)) editBox(NEW_TASK, { branch: null, goesOnWith: null, model: null, rules: null, place: null });
       lastLook = look;
     },
   };
