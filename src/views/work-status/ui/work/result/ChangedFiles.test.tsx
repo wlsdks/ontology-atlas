@@ -16,7 +16,7 @@ const taskName = (task: string) => (task === 'gone' ? null : `Task ${task}`);
 const NOW = Date.parse('2026-12-25T00:00:30.000Z');
 const NO_FILE = { openPath: null, lastPath: null, press: () => undefined, close: () => undefined };
 function Panel({ read, nowMs, file }: { read: TaskChangesRead | null; nowMs: number; file: FilePresses }) {
-  return <ChangedFiles read={read} arranged={usePanelOrder('task', read)} file={file} taskName={taskName} titleOf={(note) => (note === 'capabilities/cart' ? 'Cart total' : note)} nowMs={nowMs} isOverTerminal />;
+  return <ChangedFiles read={read} arranged={usePanelOrder('task', read)} file={file} taskName={taskName} titleOf={(note) => (note === 'capabilities/cart' ? 'Cart total' : note)} nowMs={nowMs} />;
 }
 const drawn = (read: TaskChangesRead | null, nowMs = NOW, file: FilePresses = NO_FILE) => (
   <IntlProvider locale="en" messages={en} timeZone="UTC">
@@ -132,7 +132,7 @@ it('has a sentence of its own for each reason it knows nothing', () => {
 
 it('writes in the title bar the figures and the overlaps the panel would show', () => {
   const read = changesIn([{ of: concept('cart'), files: [counted('a.ts', 12_345, 1_204)], sharedWith: [{ task: 'A', shares: { kind: 'part' } }, { task: 'gone', shares: { kind: 'part' } }] }]);
-  const Marks = () => useResultMarks('2 left out', [], read, taskName).map(({ key, shown }) => <span key={key} data-testid={`mark-${key}`}>{shown}</span>);
+  const Marks = () => useResultMarks('2 left out', read, taskName).map(({ key, shown }) => <span key={key} data-testid={`mark-${key}`}>{shown}</span>);
   render(<>{drawn(read)}<IntlProvider locale="en" messages={en}><Marks /></IntlProvider></>);
   expect([...document.querySelectorAll<HTMLElement>('[data-testid^="mark-"]')].map(({ textContent }) => textContent)[0]).toBe('2 left out');
   expect(screen.getByTestId('mark-lines')).toHaveTextContent('+12k−1,204');

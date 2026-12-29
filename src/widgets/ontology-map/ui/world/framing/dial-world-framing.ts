@@ -6,8 +6,12 @@ export type DialBearing = { dial?: DialWorld | null;
 
 const DIAL_OVERVIEW_SCALE_FLOOR = 0.01;
 
+/** What a fit adds round bounds that hold the names already: nothing. */
+export const NAMED_EXTENT_FIT = { padPx: { left: 0, right: 0, top: 0, bottom: 0 }, scaleFloor: DIAL_OVERVIEW_SCALE_FLOOR, labelBottomAllowance: 0 };
+
 export function dialOverviewFit(world: DialBearing): { padPx: DialWorld["overviewPadPx"]; scaleFloor: number; labelBottomAllowance?: number;
 } | undefined {
+  if (world.dial?.namedExtent) return NAMED_EXTENT_FIT;
   return world.dial ? { padPx: world.dial.overviewPadPx, scaleFloor: DIAL_OVERVIEW_SCALE_FLOOR, ...(world.dial.scene.branches ? { labelBottomAllowance: 0 } : {}) } : undefined;
 }
 

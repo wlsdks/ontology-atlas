@@ -3,14 +3,14 @@
   "rest": {
    "canvas": {
     "x": 52,
-    "y": 0,
+    "y": 44,
     "width": 1358,
-    "height": 808
+    "height": 764
    },
    "lanes": {
     "left": 376,
     "right": 112,
-    "top": 112,
+    "top": 48,
     "bottom": 72
    },
    "boxes": [
@@ -19,37 +19,16 @@
       "data-map-name-obstacle": "controls"
      },
      "box": {
-      "x": 400,
-      "y": 24,
-      "width": 986,
-      "height": 36
-     },
-     "takesPointer": false,
-     "controls": [
-      {
-       "x": 400,
-       "y": 24,
-       "width": 531.5,
-       "height": 36
-      }
-     ],
-     "testId": "topology-top-toolbar"
-    },
-    {
-     "roles": {
-      "data-map-name-obstacle": "controls"
-     },
-     "box": {
       "x": 76,
-      "y": 24,
+      "y": 68,
       "width": 300,
-      "height": 712
+      "height": 668
      },
      "takesPointer": false,
      "controls": [
       {
        "x": 76,
-       "y": 24,
+       "y": 68,
        "width": 300,
        "height": 390
       }
@@ -62,7 +41,7 @@
      },
      "box": {
       "x": 76,
-      "y": 24,
+      "y": 68,
       "width": 300,
       "height": 390
      },
@@ -104,7 +83,7 @@
      },
      "box": {
       "x": 1338,
-      "y": 68,
+      "y": 6,
       "width": 60,
       "height": 44
      },
@@ -117,14 +96,14 @@
   "domain": {
    "canvas": {
     "x": 52,
-    "y": 0,
+    "y": 44,
     "width": 1358,
-    "height": 808
+    "height": 764
    },
    "lanes": {
     "left": 376,
     "right": 112,
-    "top": 112,
+    "top": 48,
     "bottom": 72
    },
    "boxes": [
@@ -133,43 +112,16 @@
       "data-map-name-obstacle": "controls"
      },
      "box": {
-      "x": 400,
-      "y": 24,
-      "width": 610,
-      "height": 36
-     },
-     "takesPointer": false,
-     "controls": [
-      {
-       "x": 400,
-       "y": 24,
-       "width": 531.5,
-       "height": 36
-      },
-      {
-       "x": 939.5,
-       "y": 24,
-       "width": 60.0625,
-       "height": 36
-      }
-     ],
-     "testId": "topology-top-toolbar"
-    },
-    {
-     "roles": {
-      "data-map-name-obstacle": "controls"
-     },
-     "box": {
       "x": 76,
-      "y": 24,
+      "y": 68,
       "width": 300,
-      "height": 712
+      "height": 668
      },
      "takesPointer": false,
      "controls": [
       {
        "x": 76,
-       "y": 24,
+       "y": 68,
        "width": 300,
        "height": 390
       }
@@ -182,7 +134,7 @@
      },
      "box": {
       "x": 76,
-      "y": 24,
+      "y": 68,
       "width": 300,
       "height": 390
      },
@@ -224,7 +176,7 @@
      },
      "box": {
       "x": 1042,
-      "y": 106,
+      "y": 68,
       "width": 352,
       "height": 524
      },
@@ -238,7 +190,7 @@
      },
      "box": {
       "x": 1338,
-      "y": 68,
+      "y": 6,
       "width": 60,
       "height": 44
      },
@@ -251,14 +203,14 @@
   "capability": {
    "canvas": {
     "x": 52,
-    "y": 0,
+    "y": 44,
     "width": 1358,
-    "height": 808
+    "height": 764
    },
    "lanes": {
     "left": 376,
     "right": 112,
-    "top": 112,
+    "top": 48,
     "bottom": 72
    },
    "boxes": [
@@ -267,43 +219,16 @@
       "data-map-name-obstacle": "controls"
      },
      "box": {
-      "x": 400,
-      "y": 24,
-      "width": 610,
-      "height": 36
-     },
-     "takesPointer": false,
-     "controls": [
-      {
-       "x": 400,
-       "y": 24,
-       "width": 531.5,
-       "height": 36
-      },
-      {
-       "x": 939.5,
-       "y": 24,
-       "width": 60.0625,
-       "height": 36
-      }
-     ],
-     "testId": "topology-top-toolbar"
-    },
-    {
-     "roles": {
-      "data-map-name-obstacle": "controls"
-     },
-     "box": {
       "x": 76,
-      "y": 24,
+      "y": 68,
       "width": 300,
-      "height": 712
+      "height": 668
      },
      "takesPointer": false,
      "controls": [
       {
        "x": 76,
-       "y": 24,
+       "y": 68,
        "width": 300,
        "height": 390
       }
@@ -316,7 +241,7 @@
      },
      "box": {
       "x": 76,
-      "y": 24,
+      "y": 68,
       "width": 300,
       "height": 390
      },
@@ -358,7 +283,7 @@
      },
      "box": {
       "x": 1042,
-      "y": 106,
+      "y": 68,
       "width": 352,
       "height": 459
      },
@@ -372,7 +297,7 @@
      },
      "box": {
       "x": 1338,
-      "y": 68,
+      "y": 6,
       "width": 60,
       "height": 44
      },
@@ -387,14 +312,14 @@
   "rest": {
    "canvas": {
     "x": 52,
-    "y": 0,
+    "y": 44,
     "width": 1358,
-    "height": 808
+    "height": 764
    },
    "lanes": {
     "left": 78,
     "right": 100,
-    "top": 112,
+    "top": 48,
     "bottom": 72
    },
    "boxes": [
@@ -403,29 +328,8 @@
       "data-map-name-obstacle": "controls"
      },
      "box": {
-      "x": 102,
-      "y": 24,
-      "width": 784,
-      "height": 36
-     },
-     "takesPointer": false,
-     "controls": [
-      {
-       "x": 102,
-       "y": 24,
-       "width": 531.5,
-       "height": 36
-      }
-     ],
-     "testId": "topology-top-toolbar"
-    },
-    {
-     "roles": {
-      "data-map-name-obstacle": "controls"
-     },
-     "box": {
       "x": 52,
-      "y": 84,
+      "y": 68,
       "width": 26,
       "height": 107.84375
      },
@@ -433,7 +337,7 @@
      "controls": [
       {
        "x": 52,
-       "y": 84,
+       "y": 68,
        "width": 26,
        "height": 107.84375
       }
@@ -446,7 +350,7 @@
      },
      "box": {
       "x": 52,
-      "y": 84,
+      "y": 68,
       "width": 26,
       "height": 107.84375
      },
@@ -500,9 +404,9 @@
      },
      "box": {
       "x": 898,
-      "y": 0,
+      "y": 44,
       "width": 512,
-      "height": 808
+      "height": 764
      },
      "takesPointer": true,
      "controls": [],
@@ -525,14 +429,14 @@
   "domain": {
    "canvas": {
     "x": 52,
-    "y": 0,
+    "y": 44,
     "width": 1358,
-    "height": 808
+    "height": 764
    },
    "lanes": {
     "left": 78,
     "right": 100,
-    "top": 112,
+    "top": 48,
     "bottom": 72
    },
    "boxes": [
@@ -541,35 +445,8 @@
       "data-map-name-obstacle": "controls"
      },
      "box": {
-      "x": 102,
-      "y": 24,
-      "width": 784,
-      "height": 36
-     },
-     "takesPointer": false,
-     "controls": [
-      {
-       "x": 102,
-       "y": 24,
-       "width": 531.5,
-       "height": 36
-      },
-      {
-       "x": 641.5,
-       "y": 24,
-       "width": 112.359375,
-       "height": 36
-      }
-     ],
-     "testId": "topology-top-toolbar"
-    },
-    {
-     "roles": {
-      "data-map-name-obstacle": "controls"
-     },
-     "box": {
       "x": 52,
-      "y": 84,
+      "y": 68,
       "width": 26,
       "height": 107.84375
      },
@@ -577,7 +454,7 @@
      "controls": [
       {
        "x": 52,
-       "y": 84,
+       "y": 68,
        "width": 26,
        "height": 107.84375
       }
@@ -590,7 +467,7 @@
      },
      "box": {
       "x": 52,
-      "y": 84,
+      "y": 68,
       "width": 26,
       "height": 107.84375
      },
@@ -644,9 +521,9 @@
      },
      "box": {
       "x": 898,
-      "y": 0,
+      "y": 44,
       "width": 512,
-      "height": 808
+      "height": 764
      },
      "takesPointer": true,
      "controls": [],
@@ -669,14 +546,14 @@
   "capability": {
    "canvas": {
     "x": 52,
-    "y": 0,
+    "y": 44,
     "width": 1358,
-    "height": 808
+    "height": 764
    },
    "lanes": {
     "left": 78,
     "right": 100,
-    "top": 112,
+    "top": 48,
     "bottom": 72
    },
    "boxes": [
@@ -685,35 +562,8 @@
       "data-map-name-obstacle": "controls"
      },
      "box": {
-      "x": 102,
-      "y": 24,
-      "width": 784,
-      "height": 36
-     },
-     "takesPointer": false,
-     "controls": [
-      {
-       "x": 102,
-       "y": 24,
-       "width": 531.5,
-       "height": 36
-      },
-      {
-       "x": 641.5,
-       "y": 24,
-       "width": 112.359375,
-       "height": 36
-      }
-     ],
-     "testId": "topology-top-toolbar"
-    },
-    {
-     "roles": {
-      "data-map-name-obstacle": "controls"
-     },
-     "box": {
       "x": 52,
-      "y": 84,
+      "y": 68,
       "width": 26,
       "height": 107.84375
      },
@@ -721,7 +571,7 @@
      "controls": [
       {
        "x": 52,
-       "y": 84,
+       "y": 68,
        "width": 26,
        "height": 107.84375
       }
@@ -734,7 +584,7 @@
      },
      "box": {
       "x": 52,
-      "y": 84,
+      "y": 68,
       "width": 26,
       "height": 107.84375
      },
@@ -788,9 +638,9 @@
      },
      "box": {
       "x": 898,
-      "y": 0,
+      "y": 44,
       "width": 512,
-      "height": 808
+      "height": 764
      },
      "takesPointer": true,
      "controls": [],
@@ -815,14 +665,14 @@
   "rest": {
    "canvas": {
     "x": 52,
-    "y": 0,
+    "y": 44,
     "width": 1228,
-    "height": 768
+    "height": 724
    },
    "lanes": {
     "left": 376,
     "right": 112,
-    "top": 112,
+    "top": 48,
     "bottom": 72
    },
    "boxes": [
@@ -831,37 +681,16 @@
       "data-map-name-obstacle": "controls"
      },
      "box": {
-      "x": 400,
-      "y": 24,
-      "width": 856,
-      "height": 36
-     },
-     "takesPointer": false,
-     "controls": [
-      {
-       "x": 400,
-       "y": 24,
-       "width": 531.5,
-       "height": 36
-      }
-     ],
-     "testId": "topology-top-toolbar"
-    },
-    {
-     "roles": {
-      "data-map-name-obstacle": "controls"
-     },
-     "box": {
       "x": 76,
-      "y": 24,
+      "y": 68,
       "width": 300,
-      "height": 672
+      "height": 628
      },
      "takesPointer": false,
      "controls": [
       {
        "x": 76,
-       "y": 24,
+       "y": 68,
        "width": 300,
        "height": 390
       }
@@ -874,7 +703,7 @@
      },
      "box": {
       "x": 76,
-      "y": 24,
+      "y": 68,
       "width": 300,
       "height": 390
      },
@@ -916,7 +745,7 @@
      },
      "box": {
       "x": 1208,
-      "y": 68,
+      "y": 6,
       "width": 60,
       "height": 44
      },
@@ -929,14 +758,14 @@
   "domain": {
    "canvas": {
     "x": 52,
-    "y": 0,
+    "y": 44,
     "width": 1228,
-    "height": 768
+    "height": 724
    },
    "lanes": {
     "left": 376,
     "right": 112,
-    "top": 112,
+    "top": 48,
     "bottom": 72
    },
    "boxes": [
@@ -945,43 +774,16 @@
       "data-map-name-obstacle": "controls"
      },
      "box": {
-      "x": 400,
-      "y": 24,
-      "width": 480,
-      "height": 36
-     },
-     "takesPointer": false,
-     "controls": [
-      {
-       "x": 400,
-       "y": 24,
-       "width": 297.984375,
-       "height": 36
-      },
-      {
-       "x": 705.984375,
-       "y": 24,
-       "width": 60.0625,
-       "height": 36
-      }
-     ],
-     "testId": "topology-top-toolbar"
-    },
-    {
-     "roles": {
-      "data-map-name-obstacle": "controls"
-     },
-     "box": {
       "x": 76,
-      "y": 24,
+      "y": 68,
       "width": 300,
-      "height": 658
+      "height": 614
      },
      "takesPointer": false,
      "controls": [
       {
        "x": 76,
-       "y": 24,
+       "y": 68,
        "width": 300,
        "height": 390
       }
@@ -994,7 +796,7 @@
      },
      "box": {
       "x": 76,
-      "y": 24,
+      "y": 68,
       "width": 300,
       "height": 390
      },
@@ -1048,7 +850,7 @@
      },
      "box": {
       "x": 912,
-      "y": 106,
+      "y": 68,
       "width": 352,
       "height": 524
      },
@@ -1062,7 +864,7 @@
      },
      "box": {
       "x": 1208,
-      "y": 68,
+      "y": 6,
       "width": 60,
       "height": 44
      },
@@ -1075,14 +877,14 @@
   "capability": {
    "canvas": {
     "x": 52,
-    "y": 0,
+    "y": 44,
     "width": 1228,
-    "height": 768
+    "height": 724
    },
    "lanes": {
     "left": 376,
     "right": 112,
-    "top": 112,
+    "top": 48,
     "bottom": 72
    },
    "boxes": [
@@ -1091,43 +893,16 @@
       "data-map-name-obstacle": "controls"
      },
      "box": {
-      "x": 400,
-      "y": 24,
-      "width": 480,
-      "height": 36
-     },
-     "takesPointer": false,
-     "controls": [
-      {
-       "x": 400,
-       "y": 24,
-       "width": 297.984375,
-       "height": 36
-      },
-      {
-       "x": 705.984375,
-       "y": 24,
-       "width": 60.0625,
-       "height": 36
-      }
-     ],
-     "testId": "topology-top-toolbar"
-    },
-    {
-     "roles": {
-      "data-map-name-obstacle": "controls"
-     },
-     "box": {
       "x": 76,
-      "y": 24,
+      "y": 68,
       "width": 300,
-      "height": 672
+      "height": 628
      },
      "takesPointer": false,
      "controls": [
       {
        "x": 76,
-       "y": 24,
+       "y": 68,
        "width": 300,
        "height": 390
       }
@@ -1140,7 +915,7 @@
      },
      "box": {
       "x": 76,
-      "y": 24,
+      "y": 68,
       "width": 300,
       "height": 390
      },
@@ -1182,7 +957,7 @@
      },
      "box": {
       "x": 912,
-      "y": 106,
+      "y": 68,
       "width": 352,
       "height": 459
      },
@@ -1196,7 +971,7 @@
      },
      "box": {
       "x": 1208,
-      "y": 68,
+      "y": 6,
       "width": 60,
       "height": 44
      },
@@ -1211,14 +986,14 @@
   "rest": {
    "canvas": {
     "x": 52,
-    "y": 0,
+    "y": 44,
     "width": 1228,
-    "height": 768
+    "height": 724
    },
    "lanes": {
     "left": 78,
     "right": 100,
-    "top": 112,
+    "top": 48,
     "bottom": 72
    },
    "boxes": [
@@ -1227,29 +1002,8 @@
       "data-map-name-obstacle": "controls"
      },
      "box": {
-      "x": 102,
-      "y": 24,
-      "width": 654,
-      "height": 36
-     },
-     "takesPointer": false,
-     "controls": [
-      {
-       "x": 102,
-       "y": 24,
-       "width": 531.5,
-       "height": 36
-      }
-     ],
-     "testId": "topology-top-toolbar"
-    },
-    {
-     "roles": {
-      "data-map-name-obstacle": "controls"
-     },
-     "box": {
       "x": 52,
-      "y": 84,
+      "y": 68,
       "width": 26,
       "height": 107.84375
      },
@@ -1257,7 +1011,7 @@
      "controls": [
       {
        "x": 52,
-       "y": 84,
+       "y": 68,
        "width": 26,
        "height": 107.84375
       }
@@ -1270,7 +1024,7 @@
      },
      "box": {
       "x": 52,
-      "y": 84,
+      "y": 68,
       "width": 26,
       "height": 107.84375
      },
@@ -1324,9 +1078,9 @@
      },
      "box": {
       "x": 768,
-      "y": 0,
+      "y": 44,
       "width": 512,
-      "height": 768
+      "height": 724
      },
      "takesPointer": true,
      "controls": [],
@@ -1349,14 +1103,14 @@
   "domain": {
    "canvas": {
     "x": 52,
-    "y": 0,
+    "y": 44,
     "width": 1228,
-    "height": 768
+    "height": 724
    },
    "lanes": {
     "left": 78,
     "right": 100,
-    "top": 112,
+    "top": 48,
     "bottom": 72
    },
    "boxes": [
@@ -1365,35 +1119,8 @@
       "data-map-name-obstacle": "controls"
      },
      "box": {
-      "x": 102,
-      "y": 24,
-      "width": 654,
-      "height": 36
-     },
-     "takesPointer": false,
-     "controls": [
-      {
-       "x": 102,
-       "y": 24,
-       "width": 531.5,
-       "height": 36
-      },
-      {
-       "x": 641.5,
-       "y": 24,
-       "width": 60.0625,
-       "height": 36
-      }
-     ],
-     "testId": "topology-top-toolbar"
-    },
-    {
-     "roles": {
-      "data-map-name-obstacle": "controls"
-     },
-     "box": {
       "x": 52,
-      "y": 84,
+      "y": 68,
       "width": 26,
       "height": 107.84375
      },
@@ -1401,7 +1128,7 @@
      "controls": [
       {
        "x": 52,
-       "y": 84,
+       "y": 68,
        "width": 26,
        "height": 107.84375
       }
@@ -1414,7 +1141,7 @@
      },
      "box": {
       "x": 52,
-      "y": 84,
+      "y": 68,
       "width": 26,
       "height": 107.84375
      },
@@ -1468,9 +1195,9 @@
      },
      "box": {
       "x": 768,
-      "y": 0,
+      "y": 44,
       "width": 512,
-      "height": 768
+      "height": 724
      },
      "takesPointer": true,
      "controls": [],
@@ -1493,14 +1220,14 @@
   "capability": {
    "canvas": {
     "x": 52,
-    "y": 0,
+    "y": 44,
     "width": 1228,
-    "height": 768
+    "height": 724
    },
    "lanes": {
     "left": 78,
     "right": 100,
-    "top": 112,
+    "top": 48,
     "bottom": 72
    },
    "boxes": [
@@ -1509,35 +1236,8 @@
       "data-map-name-obstacle": "controls"
      },
      "box": {
-      "x": 102,
-      "y": 24,
-      "width": 654,
-      "height": 36
-     },
-     "takesPointer": false,
-     "controls": [
-      {
-       "x": 102,
-       "y": 24,
-       "width": 531.5,
-       "height": 36
-      },
-      {
-       "x": 641.5,
-       "y": 24,
-       "width": 60.0625,
-       "height": 36
-      }
-     ],
-     "testId": "topology-top-toolbar"
-    },
-    {
-     "roles": {
-      "data-map-name-obstacle": "controls"
-     },
-     "box": {
       "x": 52,
-      "y": 84,
+      "y": 68,
       "width": 26,
       "height": 107.84375
      },
@@ -1545,7 +1245,7 @@
      "controls": [
       {
        "x": 52,
-       "y": 84,
+       "y": 68,
        "width": 26,
        "height": 107.84375
       }
@@ -1558,7 +1258,7 @@
      },
      "box": {
       "x": 52,
-      "y": 84,
+      "y": 68,
       "width": 26,
       "height": 107.84375
      },
@@ -1612,9 +1312,9 @@
      },
      "box": {
       "x": 768,
-      "y": 0,
+      "y": 44,
       "width": 512,
-      "height": 768
+      "height": 724
      },
      "takesPointer": true,
      "controls": [],
@@ -1639,14 +1339,14 @@
   "rest": {
    "canvas": {
     "x": 52,
-    "y": 0,
+    "y": 44,
     "width": 1460,
-    "height": 917
+    "height": 873
    },
    "lanes": {
     "left": 376,
     "right": 112,
-    "top": 148,
+    "top": 48,
     "bottom": 96
    },
    "boxes": [
@@ -1655,37 +1355,16 @@
       "data-map-name-obstacle": "controls"
      },
      "box": {
-      "x": 400,
-      "y": 24,
-      "width": 1088,
-      "height": 36
-     },
-     "takesPointer": false,
-     "controls": [
-      {
-       "x": 400,
-       "y": 24,
-       "width": 531.5,
-       "height": 36
-      }
-     ],
-     "testId": "topology-top-toolbar"
-    },
-    {
-     "roles": {
-      "data-map-name-obstacle": "controls"
-     },
-     "box": {
       "x": 76,
-      "y": 24,
+      "y": 68,
       "width": 300,
-      "height": 821
+      "height": 777
      },
      "takesPointer": false,
      "controls": [
       {
        "x": 76,
-       "y": 24,
+       "y": 68,
        "width": 300,
        "height": 511
       }
@@ -1698,7 +1377,7 @@
      },
      "box": {
       "x": 76,
-      "y": 24,
+      "y": 68,
       "width": 300,
       "height": 511
      },
@@ -1740,7 +1419,7 @@
      },
      "box": {
       "x": 1440,
-      "y": 68,
+      "y": 6,
       "width": 60,
       "height": 44
      },
@@ -1753,14 +1432,14 @@
   "domain": {
    "canvas": {
     "x": 52,
-    "y": 0,
+    "y": 44,
     "width": 1460,
-    "height": 917
+    "height": 873
    },
    "lanes": {
     "left": 376,
     "right": 112,
-    "top": 148,
+    "top": 48,
     "bottom": 96
    },
    "boxes": [
@@ -1769,43 +1448,16 @@
       "data-map-name-obstacle": "controls"
      },
      "box": {
-      "x": 400,
-      "y": 24,
-      "width": 712,
-      "height": 36
-     },
-     "takesPointer": false,
-     "controls": [
-      {
-       "x": 400,
-       "y": 24,
-       "width": 531.5,
-       "height": 36
-      },
-      {
-       "x": 939.5,
-       "y": 24,
-       "width": 112.359375,
-       "height": 36
-      }
-     ],
-     "testId": "topology-top-toolbar"
-    },
-    {
-     "roles": {
-      "data-map-name-obstacle": "controls"
-     },
-     "box": {
       "x": 76,
-      "y": 24,
+      "y": 68,
       "width": 300,
-      "height": 821
+      "height": 777
      },
      "takesPointer": false,
      "controls": [
       {
        "x": 76,
-       "y": 24,
+       "y": 68,
        "width": 300,
        "height": 511
       }
@@ -1818,7 +1470,7 @@
      },
      "box": {
       "x": 76,
-      "y": 24,
+      "y": 68,
       "width": 300,
       "height": 511
      },
@@ -1860,7 +1512,7 @@
      },
      "box": {
       "x": 1144,
-      "y": 106,
+      "y": 68,
       "width": 352,
       "height": 408
      },
@@ -1874,7 +1526,7 @@
      },
      "box": {
       "x": 1440,
-      "y": 68,
+      "y": 6,
       "width": 60,
       "height": 44
      },
@@ -1887,14 +1539,14 @@
   "capability": {
    "canvas": {
     "x": 52,
-    "y": 0,
+    "y": 44,
     "width": 1460,
-    "height": 917
+    "height": 873
    },
    "lanes": {
     "left": 376,
     "right": 112,
-    "top": 148,
+    "top": 48,
     "bottom": 96
    },
    "boxes": [
@@ -1903,43 +1555,16 @@
       "data-map-name-obstacle": "controls"
      },
      "box": {
-      "x": 400,
-      "y": 24,
-      "width": 712,
-      "height": 36
-     },
-     "takesPointer": false,
-     "controls": [
-      {
-       "x": 400,
-       "y": 24,
-       "width": 531.5,
-       "height": 36
-      },
-      {
-       "x": 939.5,
-       "y": 24,
-       "width": 112.359375,
-       "height": 36
-      }
-     ],
-     "testId": "topology-top-toolbar"
-    },
-    {
-     "roles": {
-      "data-map-name-obstacle": "controls"
-     },
-     "box": {
       "x": 76,
-      "y": 24,
+      "y": 68,
       "width": 300,
-      "height": 821
+      "height": 777
      },
      "takesPointer": false,
      "controls": [
       {
        "x": 76,
-       "y": 24,
+       "y": 68,
        "width": 300,
        "height": 511
       }
@@ -1952,7 +1577,7 @@
      },
      "box": {
       "x": 76,
-      "y": 24,
+      "y": 68,
       "width": 300,
       "height": 511
      },
@@ -1994,7 +1619,7 @@
      },
      "box": {
       "x": 1144,
-      "y": 106,
+      "y": 68,
       "width": 352,
       "height": 601
      },
@@ -2008,7 +1633,7 @@
      },
      "box": {
       "x": 1440,
-      "y": 68,
+      "y": 6,
       "width": 60,
       "height": 44
      },
@@ -2023,14 +1648,14 @@
   "rest": {
    "canvas": {
     "x": 52,
-    "y": 0,
+    "y": 44,
     "width": 1868,
-    "height": 1048
+    "height": 1004
    },
    "lanes": {
     "left": 376,
     "right": 112,
-    "top": 148,
+    "top": 48,
     "bottom": 96
    },
    "boxes": [
@@ -2039,37 +1664,16 @@
       "data-map-name-obstacle": "controls"
      },
      "box": {
-      "x": 400,
-      "y": 24,
-      "width": 1496,
-      "height": 36
-     },
-     "takesPointer": false,
-     "controls": [
-      {
-       "x": 400,
-       "y": 24,
-       "width": 632.046875,
-       "height": 36
-      }
-     ],
-     "testId": "topology-top-toolbar"
-    },
-    {
-     "roles": {
-      "data-map-name-obstacle": "controls"
-     },
-     "box": {
       "x": 76,
-      "y": 24,
+      "y": 68,
       "width": 300,
-      "height": 952
+      "height": 908
      },
      "takesPointer": false,
      "controls": [
       {
        "x": 76,
-       "y": 24,
+       "y": 68,
        "width": 300,
        "height": 511
       }
@@ -2082,7 +1686,7 @@
      },
      "box": {
       "x": 76,
-      "y": 24,
+      "y": 68,
       "width": 300,
       "height": 511
      },
@@ -2124,7 +1728,7 @@
      },
      "box": {
       "x": 1848,
-      "y": 68,
+      "y": 6,
       "width": 60,
       "height": 44
      },
@@ -2137,14 +1741,14 @@
   "domain": {
    "canvas": {
     "x": 52,
-    "y": 0,
+    "y": 44,
     "width": 1868,
-    "height": 1048
+    "height": 1004
    },
    "lanes": {
     "left": 376,
     "right": 112,
-    "top": 148,
+    "top": 48,
     "bottom": 96
    },
    "boxes": [
@@ -2153,43 +1757,16 @@
       "data-map-name-obstacle": "controls"
      },
      "box": {
-      "x": 400,
-      "y": 24,
-      "width": 1120,
-      "height": 36
-     },
-     "takesPointer": false,
-     "controls": [
-      {
-       "x": 400,
-       "y": 24,
-       "width": 632.046875,
-       "height": 36
-      },
-      {
-       "x": 1040.046875,
-       "y": 24,
-       "width": 112.359375,
-       "height": 36
-      }
-     ],
-     "testId": "topology-top-toolbar"
-    },
-    {
-     "roles": {
-      "data-map-name-obstacle": "controls"
-     },
-     "box": {
       "x": 76,
-      "y": 24,
+      "y": 68,
       "width": 300,
-      "height": 952
+      "height": 908
      },
      "takesPointer": false,
      "controls": [
       {
        "x": 76,
-       "y": 24,
+       "y": 68,
        "width": 300,
        "height": 511
       }
@@ -2202,7 +1779,7 @@
      },
      "box": {
       "x": 76,
-      "y": 24,
+      "y": 68,
       "width": 300,
       "height": 511
      },
@@ -2244,7 +1821,7 @@
      },
      "box": {
       "x": 1552,
-      "y": 106,
+      "y": 68,
       "width": 352,
       "height": 408
      },
@@ -2258,7 +1835,7 @@
      },
      "box": {
       "x": 1848,
-      "y": 68,
+      "y": 6,
       "width": 60,
       "height": 44
      },
@@ -2271,14 +1848,14 @@
   "capability": {
    "canvas": {
     "x": 52,
-    "y": 0,
+    "y": 44,
     "width": 1868,
-    "height": 1048
+    "height": 1004
    },
    "lanes": {
     "left": 376,
     "right": 112,
-    "top": 148,
+    "top": 48,
     "bottom": 96
    },
    "boxes": [
@@ -2287,43 +1864,16 @@
       "data-map-name-obstacle": "controls"
      },
      "box": {
-      "x": 400,
-      "y": 24,
-      "width": 1120,
-      "height": 36
-     },
-     "takesPointer": false,
-     "controls": [
-      {
-       "x": 400,
-       "y": 24,
-       "width": 632.046875,
-       "height": 36
-      },
-      {
-       "x": 1040.046875,
-       "y": 24,
-       "width": 112.359375,
-       "height": 36
-      }
-     ],
-     "testId": "topology-top-toolbar"
-    },
-    {
-     "roles": {
-      "data-map-name-obstacle": "controls"
-     },
-     "box": {
       "x": 76,
-      "y": 24,
+      "y": 68,
       "width": 300,
-      "height": 952
+      "height": 908
      },
      "takesPointer": false,
      "controls": [
       {
        "x": 76,
-       "y": 24,
+       "y": 68,
        "width": 300,
        "height": 511
       }
@@ -2336,7 +1886,7 @@
      },
      "box": {
       "x": 76,
-      "y": 24,
+      "y": 68,
       "width": 300,
       "height": 511
      },
@@ -2378,7 +1928,7 @@
      },
      "box": {
       "x": 1552,
-      "y": 106,
+      "y": 68,
       "width": 352,
       "height": 601
      },
@@ -2392,7 +1942,7 @@
      },
      "box": {
       "x": 1848,
-      "y": 68,
+      "y": 6,
       "width": 60,
       "height": 44
      },

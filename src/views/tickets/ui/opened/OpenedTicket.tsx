@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { OpenedTicket as Ticket, TicketState } from '@/shared/contract/tickets';
@@ -7,10 +7,20 @@ import { buttonVariants } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 
 import type { Question } from '../../model/task-asks';
+import { isWorkedOn } from '../../model/ticket-groups';
+import { standingOf } from '../../model/ticket-standing';
+import type { TicketsRead } from '../../model/use-is-there';
+import { useStepsOfTicket } from '../../model/use-steps-of-ticket';
 import type { TicketWords } from '../use-ticket-words';
+import { BelowTicket, leftOf, WhatIsLeft } from './BelowTicket';
+import { LastSteps } from './LastSteps';
+import { NowLine } from './NowLine';
 import { TicketHead } from './OpenedHead';
-import { TicketHalves } from './TicketHalves';
+import { Gone, type AloneProps } from './StubAlone';
+import { TicketHistory } from './TicketHistory';
+import { TicketPaper } from './TicketPaper';
 import { TicketQuestion } from './TicketQuestion';
+import { TicketTabs } from './TicketTabs';
 
 /** Whether the ticket was seen to merge while it stood here: never as it opens, however it was before. */
 function useTears(state: TicketState): boolean {
@@ -23,22 +33,51 @@ function useTears(state: TicketState): boolean {
   return seen.tears;
 }
 
-/** One ticket that somebody took: the question its agent waits with, and its two halves. */
-export function OpenedTicket({ ticket, question, words }: { ticket: Ticket; question: Question | null; words: TicketWords }) {
+/** The head of a ticket that somebody took, with its one press. */
+function TakenHead({ ticket, now, words }: { ticket: Ticket; now: ReactNode; words: TicketWords }) {
   const t = useTranslations('tickets');
   const { row, commits } = ticket;
-  const isTearing = useTears(row.state);
   // Merged: the bare classes hold the transparent edge of every button too, and that one wins.
   const link = cn(buttonVariants({ variant: 'outline', size: 'sm' }));
   const action =
     row.state === 'merged' && commits.landed ? <Link to="/$locale/git/" search={{ commit: commits.landed }} data-testid="ticket-see-changes" className={link}>{t('seeChanges')}</Link>
     : row.task ? <Link to="/$locale/work-status/" search={{ task: row.task }} data-testid="ticket-open-in-work" className={link}>{t('openInWork')}</Link>
     : null;
+  return <TicketHead ticket={ticket} now={now} words={words} action={action} />;
+}
+
+interface OpenedTicketProps extends AloneProps {
+  list: TicketsRead;
+  question: Question | null;
+  onSeeAll: (about: string) => void;
+  onOpen: (number: string) => void;
+  onAgain: (asked: string) => void;
+}
+
+/** One ticket that somebody took: what its agent does now or waits for, and under it the plan, what is left and all that happened. */
+export function OpenedTicket({ list, question, onSeeAll, onOpen, onAgain, ...alone }: OpenedTicketProps) {
+  const { ticket, root, words } = alone;
+  const { row } = ticket;
+  const isTearing = useTears(row.state);
+  const steps = useStepsOfTicket(ticket.sessionPlace, isWorkedOn(row) && row.agentNow === 'works');
+  const { open, settled } = leftOf(ticket, list);
   return (
     <>
-      <TicketHead ticket={ticket} action={action} />
-      {question ? <TicketQuestion key={question.ask} row={row} question={question} words={words} /> : null}
-      <TicketHalves ticket={ticket} isTearing={isTearing} words={words} />
+      <TakenHead ticket={ticket} words={words} now={standingOf(row) === 'works' ? <NowLine row={row} steps={steps} /> : null} />
+      {question ? <TicketQuestion key={question.ask} row={row} question={question} /> : null}
+      <TicketTabs
+        root={root}
+        openLeft={open.length}
+        plan={
+          <>
+            {row.state === 'gone' ? <Gone {...alone} onAgain={onAgain} /> : <TicketPaper ticket={ticket} isTearing={isTearing} words={words} />}
+            <LastSteps steps={steps} />
+            <BelowTicket ticket={ticket} words={words} onOpen={onOpen} />
+          </>
+        }
+        left={open.length + settled.length > 0 ? <WhatIsLeft ticket={ticket} list={list} root={root} onSeeAll={onSeeAll} onOpen={onOpen} /> : null}
+        history={<TicketHistory ticket={ticket} words={words} />}
+      />
     </>
   );
 }

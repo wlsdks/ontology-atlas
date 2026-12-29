@@ -13,6 +13,9 @@ import { Tooltip } from '@/shared/ui/hints/tooltip';
 const GROUP_CLASS =
   'relative inline-flex h-[var(--chrome-tile-size)] shrink-0 items-center whitespace-nowrap rounded-[var(--chrome-radius)] border border-[color:var(--chrome-border)] bg-[color:var(--chrome-surface)] px-[var(--chrome-group-inset)] shadow-[var(--chrome-shadow)]';
 
+/** The same group on a title bar, which is its surface: no box of its own. */
+export const CHROME_GROUP_ON_BAR = 'h-[var(--control-h-sm)] border-0 bg-transparent px-0 shadow-none' as const;
+
 export const ChromeGroup = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
   ({ className, ...rest }, ref) => (
     <div ref={ref} role="group" data-chrome-group="" className={cn(GROUP_CLASS, className)} {...rest} />

@@ -10,10 +10,9 @@ import { Button } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { useCutOffRemoval } from '../../model/cleanup-run';
-import type { Monitor } from '../../model/monitor-view';
+import { useCleanupPress, useCutOffRemoval } from '@/widgets/work-monitor';
+import type { Monitor } from '@/widgets/work-monitor';
 import { PLACE_CARD_CLASS } from '../work/work-classes';
-import { useCleanupPress } from '../use-cleanup-press';
 import { WorktreeLineRow } from './WorktreeLineRow';
 
 const subscribe = () => () => {};

@@ -16,12 +16,10 @@
   "withoutTicket": "没有工单的工作",
   "leftAgain": "反复遗留的工作",
   "row": {
-    "ended": "已完成 · 未合并",
     "outside": "范围外文件 {count}",
     "left": "遗留 {count}",
     "sharesWith": "与 {tickets} 改动相同文件",
-    "gone": "分支已经不在了",
-    "notKnown": "状态未知",
+    "sharesWithMany": "与 {count} 个工单改动相同文件",
     "offMap": "地图上没有的地方 {count}",
     "notInForm": "文件不是工单的格式",
     "newer": "由更新的 Atlas 写入的工单"
@@ -56,12 +54,6 @@
   "seeChanges": "查看改动",
   "openInWork": "在工作中打开",
   "set": "开始时定下的",
-  "soFar": "到目前为止做的",
-  "done": "实际做的",
-  "mergedAt": "{time} 合并",
-  "endedAt": "{time} 完成 · 未合并",
-  "changed": "修改了 {count} 个文件",
-  "changedOutside": "修改了 {count} 个文件，范围外的有 <out>{outside}</out> 个",
   "changedNone": "还没有修改文件",
   "changedNoneAtAll": "没有修改文件",
   "changedNotKnown": "Git 无法说明改动了什么",
@@ -69,25 +61,17 @@
   "widenedAt": "{time} 扩大的范围",
   "outside": "范围外",
   "outsideWhy": "智能体没有写明原因",
-  "blocks": "一个方块是一个文件。",
-  "blocksLong": "一个方块是一个文件，越长改动越多。",
-  "filesOf": "{place} 中改动的文件",
-  "moreFiles": "<name></name> 另有 {more} 个",
-  "noFile": "没有改动的文件",
   "topFolder": "顶层文件夹",
   "lines": "+{added} −{removed}",
   "linesNotCounted": "不统计行数的文件",
-  "notCommitted": "尚未提交",
+  "notCommitted": "{count} 个未提交",
   "mustNotPlaces": "不要动的地方",
   "mustNotWords": "不要改的事",
-  "checkedInGit": "在 Git 中确认",
   "noneChanged": "没有改动的文件",
   "someChanged": "有 {count} 个文件被改动",
   "gitCannot": "Git 无法检查这一条",
   "gitDidNot": "Git 没能确认",
   "doneWhen": "完成的条件",
-  "resultsAt": "智能体在 {time} 写下的结果",
-  "resultsLater": "智能体结束时会写下结果",
   "resultsNever": "智能体没有写下结果",
   "result": {
     "open": "还没有结果",
@@ -127,7 +111,6 @@
     "unread": "无法读取这个工单。Atlas 会继续尝试。"
   },
   "question": {
-    "waiting": "已停下 {time}",
     "inWords": "用自己的话回答",
     "answeredInWork": "这个问题要在工作页面回答，那里能看到全部内容。",
     "toWork": "在工作中回答",
@@ -150,9 +133,8 @@
   "findFailed": "没能搜索，请再试一次。",
   "findGoesOn": "正在读更早的工单…",
   "findMore": "显示更多",
-  "changedNoScope": "改了 {count} 个文件。没有定范围",
-  "changedNotCompared": "改了 {count} 个文件。无法计算范围外的数量",
-  "notOnMap": "地图上没有这个名字",
+  "notOnMap": "地图上没有的名称：{places}",
+  "notOnMapHere": "地图上没有这个名称",
   "notCompared": "未能与范围比较的文件",
   "noScope": "没有定范围",
   "writtenDown": "已写下的内容",
@@ -209,7 +191,8 @@
     "lastCommit": "最后提交于 {time}",
     "notCounted": "Git 没能及时说明改了哪些文件",
     "none": "有提交的分支都有工单。",
-    "unread": "没能读取这些分支，Atlas 会继续重试。"
+    "unread": "没能读取这些分支，Atlas 会继续重试。",
+    "reading": "正在读取更改的文件"
   },
   "again": {
     "title": "反复留下的事",
@@ -262,5 +245,53 @@
     "file-changed": "规则文件刚刚有变化，所以没有加入。上面是重新读取的文字。"
   },
   "yesterday": "昨天 {time}",
-  "onDay": "{day} {time}"
+  "onDay": "{day} {time}",
+  "beganAt": "{time} 开始",
+  "takenIn": "{time} 纳入范围",
+  "now": {
+    "runs": "正在运行",
+    "test": "正在运行测试",
+    "build": "正在构建",
+    "typecheck": "正在检查类型",
+    "lint": "正在运行 lint",
+    "install": "正在安装",
+    "still": "上次动作在 {time} 前"
+  },
+  "tabs": {
+    "label": "工单内容",
+    "plan": "计划与结果",
+    "left": "遗留事项",
+    "history": "记录"
+  },
+  "history": {
+    "written": "写下",
+    "began": "开始",
+    "widened": "扩大范围",
+    "went-on": "换了分支",
+    "from": "来自 <branch></branch>",
+    "found": "发现",
+    "committed": "{count} 个提交",
+    "closed": "结束",
+    "merged": "合并",
+    "met": "{of} 个条件中已确认 {met} 个",
+    "left": "遗留 {count} 项"
+  },
+  "placesChanged": "改动的位置",
+  "files": "{count} 个文件",
+  "fileCount": "{count} 个",
+  "metOf": "{of} 个中已确认 {met} 个",
+  "noConditions": "没有设定条件",
+  "unchanged": "{places} 没有改动的文件",
+  "stillPlaces": "没有改动的位置",
+  "scopeIs": "范围：{places}",
+  "standing": {
+    "not-begun": "未开始",
+    "works": "工作中",
+    "waits": "等你回答",
+    "rests": "暂停中",
+    "done": "待合并",
+    "merged": "已合并",
+    "gone": "分支不存在",
+    "not-known": "状态未知"
+  }
 }

@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /**
- * The CI gate of a release: the newest finished whole `Rust Checks` run on the release commit must
- * have concluded `success`. The release
+ * The CI gate of a release: the newest finished `Rust Checks` runs on the release commit, one for
+ * Windows and Linux and one for macOS, must have concluded `success`. The release
  * builds and tests the artifact; the code's tests ran on this commit before the tag, so the release
  * reads their verdict instead of running them again (`docs/records/decisions/2026-11-30-release-reads-ci-verdicts-2b2600a6-f317-4dc5-9291-04ad46bb220e.md`).
  *
  * A manual run on another commit with the release's exact Git tree counts like one on the commit
- * (`--tree`, `release-run-gate.mjs`).
+ * (`--tree`, `release-run-gate.mjs`), and so does one on an older commit when only files no
+ * crate reads changed since.
  *
  * Only runs this repository started count, as in `desktop:release-browser-gate`. `Checks` has a gate of
  * its own, `check-release-full-checks.mjs`: a full-set run holds every lane one of main's hourly runs
@@ -23,20 +24,25 @@ import {
   readUntilSettled,
   rerunOrWaitStep,
 } from "../desktop-release/release-run-gate.mjs";
-import { WHOLE_RUN_EVENTS, countsAsWhole } from "./whole-rust-run.mjs";
+import { UNTOUCHED_BY } from "../desktop-release/later-changes.mjs";
+import { WHOLE_RUN_EVENTS, speaksFor } from "./whole-rust-run.mjs";
 
-/** Each workflow whose verdict a release needs, and the events whose runs speak for the whole workflow. */
-export const RELEASE_CI_WORKFLOWS = Object.freeze([
-  Object.freeze({
-    file: "windows-beta-check.yml",
-    label: "whole Rust Checks",
-    // An hourly run tests only portable crates. A green run counts only when every job of a whole run passed.
-    events: new Set(WHOLE_RUN_EVENTS),
-    counts: countsAsWhole,
-    // A branch has to ask for a whole run (`scripts/ci/rust-impact.mjs`).
-    inputs: Object.freeze(["systems=all"]),
-  }),
-]);
+const RUST_CHECKS = "windows-beta-check.yml";
+/** One verdict for the systems a release checks in one run. */
+const rustChecksOf = (label, systems) => Object.freeze({
+  file: RUST_CHECKS,
+  label: `Rust Checks (${label})`,
+  events: new Set(WHOLE_RUN_EVENTS),
+  counts: (run, jobsOf) => speaksFor(run, jobsOf, systems),
+  // A branch or a tag names the systems it asks for (`scripts/ci/rust-impact.mjs`).
+  inputs: Object.freeze([`systems=${systems.join(" ")}`]),
+  isHarmless: UNTOUCHED_BY.rustTests,
+});
+
+/** macOS stands alone, because its runner is asked for only after everything else passed. */
+export const RUST_WITHOUT_MAC = rustChecksOf("Windows and Linux", ["windows", "linux"]);
+export const RUST_ON_MAC = rustChecksOf("macOS", ["macos"]);
+export const RELEASE_CI_WORKFLOWS = Object.freeze([RUST_WITHOUT_MAC, RUST_ON_MAC]);
 
 /**
  * @param {{ runs: Array<{ databaseId: number, status: string, conclusion: string, createdAt: string, url?: string, event: string }>, workflow: { label: string, events: Set<string>, counts?: Function }, jobsOf?: (id: number) => object[] }} input
@@ -73,7 +79,7 @@ export function judgeWorkflowRuns({ runs, workflow, jobsOf }) {
 }
 
 /** The `-f` flags of a dispatch, as a person types them. */
-export const inputFlags = (inputs = []) => inputs.map((input) => ` -f ${input}`).join("");
+export const inputFlags = (inputs = []) => inputs.map((input) => ` -f "${input}"`).join("");
 
 /**
  * The command that can turn a refused verdict green. A red run is rerun in place, which keeps the event
@@ -92,12 +98,11 @@ const fail = failUnder("release-ci-runs");
 
 async function main() {
   const options = parseGateArgs(process.argv.slice(2), fail);
-  const fields = "databaseId,status,conclusion,createdAt,url,event";
   const verdicts = await readUntilSettled({
     read: () => RELEASE_CI_WORKFLOWS.map((workflow) => ({
       workflow,
       verdict: judgeWorkflowRuns({
-        runs: listWorkflowRuns({ repo: options.repo, workflow: workflow.file, sha: options.sha, tree: options.tree, fields, fail }),
+        runs: listWorkflowRuns({ repo: options.repo, workflow: workflow.file, sha: options.sha, tree: options.tree, fail, isHarmless: workflow.isHarmless }),
         workflow,
         jobsOf: (id) => listRunJobs({ repo: options.repo, id, fail }),
       }),

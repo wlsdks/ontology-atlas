@@ -119,6 +119,16 @@ impl ChangedFile {
         }
     }
 
+    /// Whether nothing but the commit another repository stands on differs, as after a move of this one:
+    /// Git leaves that folder to the person, and no text in it is unsaved.
+    pub fn only_stands_on_another_commit(&self) -> bool {
+        let apart = Inside {
+            is_moved: true,
+            is_changed: false,
+        };
+        self.inside == Some(apart) && self.staged == Staged::Nothing && self.how == How::Modified
+    }
+
     /// Whether it holds an edit Git was told not to look at.
     pub(in super::super) fn is_unseen(&self) -> bool {
         self.known == Known::Unseen

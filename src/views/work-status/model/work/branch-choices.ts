@@ -2,7 +2,7 @@ import type { ListedRefs, LocalBranch, Moment } from '@/shared/contract/git-hist
 import type { WorktreeRow } from '@/shared/contract/work-status';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
-import { runsAgent } from './work-desk';
+import { runsAgent } from '@/widgets/work-monitor';
 
 /** What stands on a branch now, which decides what a press on the window's button does with it. */
 export type BranchStand =

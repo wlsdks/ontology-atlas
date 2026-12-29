@@ -2,17 +2,18 @@
 /**
  * The browser gate of a stable release: the newest finished `e2e.yml` run on the release commit must
  * be a whole run that concluded `success`. With `--tree`, a manual run on another commit with that
- * exact Git tree counts too. A run still going, a red run, a partial run, a run whose
+ * exact Git tree counts too, and so does one on an older commit when only tests of other runners changed since. A run still going, a red run, a partial run, a run whose
  * evidence expired and no run at all each refuse and print the command that starts a whole run.
  * No flag skips it.
  *
  * Only runs this repository started count: a push to main, the nightly run on main and a manual dispatch. A pull request from a fork can carry the release commit as its head, so its runs are
  * never read. A run is whole when its title says so (`e2e.yml` `run-name`, durable) or, for a run
  * started before that title existed, when its shards uploaded `playwright-timings-full-*`; those
- * artifacts expire after the repository's one-day retention.
+ * artifacts expire after the days `e2e.yml` gives them.
  */
 import { spawnSync } from "node:child_process";
 
+import { UNTOUCHED_BY } from "./later-changes.mjs";
 import { listWorkflowRuns } from "./release-run-gate.mjs";
 import { WHOLE_RUN_TITLE, fullBrowserRunKind } from "../lib/landing/pr-land/main-health.mjs";
 
@@ -21,6 +22,8 @@ const WORKFLOW = "e2e.yml";
 const FULL_SHA = /^[0-9a-f]{40}$/i;
 /** The `run-name` `e2e.yml` gives a dispatch with no `plan_from`. */
 export { WHOLE_RUN_TITLE };
+/** A run on an older commit stands while only these changed since. */
+export const BROWSER_SUITE_IGNORES = UNTOUCHED_BY.browserSuite;
 /** Runs this repository started; a pull-request or merge-group run never counts. */
 export const COUNTED_EVENTS = new Set(["push", "schedule", "workflow_dispatch"]);
 
@@ -33,7 +36,8 @@ Its title "${WHOLE_RUN_TITLE}" marks it whole; a run without that title counts
 only while its playwright-timings-full-* artifacts exist. A running, red,
 partial, expired or absent run refuses, and the refusal prints the dispatch
 command for a whole run. --tag names the ref that command uses. --tree also
-counts a manual run on another commit that holds that exact Git tree.
+counts a manual run on another commit that holds that exact Git tree, or on an
+older one when only unit, contract and Rust tests changed since.
 `);
 }
 
@@ -147,7 +151,7 @@ function main() {
     workflow: WORKFLOW,
     sha: options.sha,
     tree: options.tree,
-    fields: "databaseId,status,conclusion,createdAt,url,event,displayTitle",
+    isHarmless: BROWSER_SUITE_IGNORES,
     fail,
   });
   const artifactsOf = (id) =>

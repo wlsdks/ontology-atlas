@@ -3,12 +3,13 @@ import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
 import { rememberAppScreen } from '@/shared/lib/navigation/last-app-screen';
 import { useCommittedAddress, useCommittedSearchText } from '@/shared/lib/navigation/use-committed-address';
+import { useDestinationsOnThisSystem } from "@/shared/lib/navigation/use-destinations-on-this-system";
 import { useBackspaceStays } from "@/shared/lib/keyboard/use-backspace-stays";
 import { useDestinationShortcuts } from "@/shared/lib/keyboard/use-destination-shortcuts";
 import { focusMapCanvasWhenReady } from "@/shared/lib/map-canvas/focus-map-canvas";
 import { navigateWithCrossfade } from "@/shared/lib/navigation/route-crossfade";
 import { PaneNavigationContext, type PaneNavigation } from "@/shared/lib/navigation/pane-link";
-import { FolderCrumbContext, type FolderCrumbPlace } from "@/shared/ui/layout/folder-crumb";
+import { FolderCrumbContext } from "@/shared/ui/layout/folder-crumb";
 import { TitleBarDragStrip } from "@/shared/ui/layout/title-bar-drag-strip";
 import { FolderTitleBar } from "@/shared/ui/layout/page-header-bar";
 import { FolderOpen } from "lucide-react";
@@ -47,7 +48,7 @@ import { DESTINATION_ADDRESS, destinationName, destinationsForVaultShape, EXAMPL
 import { AppUpdateProvider, UpdateToast, useAppUpdateContext } from "@/features/app-update";
 import { isAllProjectsRoute, isMapCanvasRoute, resolveActiveNavDestination, stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
 import { useInstallNotice } from "@/features/agent-install";
-import { VaultSwitchChip } from "@/features/vault-switch";
+import { ProjectTabs, ProjectTabsProvider, VaultSwitchChip } from "@/features/vault-switch";
 import { useProjectsDoorAddress } from "@/features/project-data-source";
 import { TalkFrame } from "../talk/TalkFrame";
 import { PageTalk } from "../talk/page-talk/PageTalk";
@@ -142,10 +143,11 @@ function ShellColumn({ children }: { children: ReactNode }) {
   const closeNewFolder = useCallback(() => setNewFolderOpen(false), []);
   /* A code project's new map is where its first draft is written, as the picked-code confirm goes. */
   const landOnMap = useCallback(() => void navigate(DESTINATION_ADDRESS.map), [navigate]);
-  const folderCrumb = useCallback(
-    (place: FolderCrumbPlace) => <FolderCrumb place={place} onNew={openNewFolder} />,
-    [openNewFolder],
-  );
+  const destination = resolveActiveNavDestination(pathname);
+  const isGit = destination === "git";
+  // This computer is the same with any folder, so without one it asks for none.
+  const asksForFolder = destination !== "thisComputer";
+  const folderCrumb = useMemo(() => <FolderCrumb isGit={isGit} asks={asksForFolder} onNew={openNewFolder} />, [asksForFolder, isGit, openNewFolder]);
   const folderScope = useVaultSessionIdentityScope();
   const automationsBusy = useRailWorkRuns().rail.some((run) => run.destination === "automations");
   const shownSlug = useCommittedSearchText('slug');
@@ -164,6 +166,7 @@ function ShellColumn({ children }: { children: ReactNode }) {
   }), [pathname]);
 
   return (
+    <ProjectTabsProvider isShown={isGit}>
     <FolderCrumbContext.Provider value={folderCrumb}>
     <ColdStartCover pathname={pathname} />
     <ShellFrame
@@ -201,22 +204,20 @@ function ShellColumn({ children }: { children: ReactNode }) {
       </SilentSuspense>
     ) : null}
     </FolderCrumbContext.Provider>
+    </ProjectTabsProvider>
   );
 }
 
-/**
- * The open folder at the start of the title bar, or on a map's chrome; before a folder is open,
- * the way to choose one, which only a title bar offers.
- */
-function FolderCrumb({ place, onNew }: { place: FolderCrumbPlace; onNew: () => void }) {
+/** The open folder at the start of the title bar; before a folder is open, the way to choose one. Git shows several as tabs. */
+function FolderCrumb({ isGit, asks, onNew }: { isGit: boolean; asks: boolean; onNew: () => void }) {
   const vault = useLocalVault("handle", "manifest", "partialTotal", "status");
   const hydrated = useHydrated();
   const opening = vault.status === "opening" || vault.status === "loading";
-  if (hydrated && !(opening && vault.handle) && !vault.manifest && !vault.partialTotal) return place === "bar" ? <NoFolderCrumb /> : null;
+  if (hydrated && !(opening && vault.handle) && !vault.manifest && !vault.partialTotal) return asks ? <NoFolderCrumb /> : null;
   return (
     <>
-      <SilentSuspense><AllProjectsCrumb place={place} /></SilentSuspense>
-      <VaultSwitchChip place={place} onNew={onNew} />
+      <SilentSuspense><AllProjectsCrumb /></SilentSuspense>
+      {isGit ? <ProjectTabs onNew={onNew} /> : <VaultSwitchChip onNew={onNew} />}
     </>
   );
 }
@@ -263,9 +264,10 @@ function VaultRouteIdentityBoundary({
   const desktopWithoutVault = hydrated && workbenchDestination && !sourceOnlyDestination && !isAll && !vault.manifest && !vault.partialTotal;
 
   useEffect(() => {
-    if (!desktopWithoutVault || !vault.restoreAttempted) return;
+    // Another folder chosen before the last one had arrived leaves none held, with one on its way.
+    if (!desktopWithoutVault || localLoadPending || !vault.restoreAttempted) return;
     void navigate({ to: "/$locale/", replace: true });
-  }, [desktopWithoutVault, navigate, vault.restoreAttempted]);
+  }, [desktopWithoutVault, localLoadPending, navigate, vault.restoreAttempted]);
 
   if (!isAll && (localLoadPending || sourceRestorePending)) {
     return <VaultOpeningPane words={vaultOpeningWords(vault, pathname)} pathname={pathname} reserveRail={!vault.manifest && !vault.partialTotal} />;
@@ -293,8 +295,8 @@ function VaultRouteIdentityBoundary({
  */
 function VaultOpeningPane({ words, reserveRail, pathname }: { words: VaultOpeningWords; reserveRail: boolean; pathname: string }) {
   const tRail = useTranslations("navRail");
-  // The page to come is named where its own bar will name it; a map has none.
-  const destination = isMapCanvasRoute(pathname) ? null : resolveActiveNavDestination(pathname);
+  // The page to come is named where its own bar will name it.
+  const destination = resolveActiveNavDestination(pathname);
   return (
     <div
       data-testid="vault-route-identity-pending"
@@ -364,7 +366,7 @@ function AppNavRailSlot() {
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const vaultShape = useSteadyFolderShape(rootPath, vault.manifest ? contentsOfFolder(vault.manifest).shape : null, Boolean(vault.manifest) && !vault.partialTotal);
   const folderDestinations = useMemo(() => (vault.example ? EXAMPLE_DESTINATIONS : destinationsForVaultShape(vaultShape)), [vault.example, vaultShape]);
-  const visibleDestinations = useDestinationsHere(desktopWithoutVault ? FOLDER_OPTIONAL_DESTINATIONS : folderDestinations);
+  const visibleDestinations = useDestinationsOnThisSystem(useDestinationsHere(desktopWithoutVault ? FOLDER_OPTIONAL_DESTINATIONS : folderDestinations));
   const automationsBusy = workRuns.some((run) => run.destination === "automations");
   const railDestinations = useMemo(
     () => (vault.example ? EXAMPLE_RAIL_DESTINATIONS : railDestinationsForVaultShape(vaultShape, automationsBusy ? AUTOMATIONS_BUSY : undefined)),
@@ -409,7 +411,7 @@ function AppNavRailSlot() {
     </>
   );
   const sourceOnly = desktopWithoutVault && isSourceOnlyDestination(pathname);
-  const shownDestinations = useDestinationsHere(sourceOnly ? FOLDER_OPTIONAL_RAIL_DESTINATIONS : railDestinations);
+  const shownDestinations = useDestinationsOnThisSystem(useDestinationsHere(sourceOnly ? FOLDER_OPTIONAL_RAIL_DESTINATIONS : railDestinations));
   const railHidden = useRailHidden(pathname);
 
   return (

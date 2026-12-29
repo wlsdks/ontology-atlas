@@ -8,7 +8,7 @@ import type { AnswerTurn } from '@/widgets/agent-talk-panel';
 import { answerStageOf, isQuestionGone, isUnderWay } from './answer-turn';
 import { useListedSessionCount } from './listed-sessions';
 import { useFolderAnswers } from './sent-answers';
-import { useAskRows, useCutOffActs } from './use-for-you-sources';
+import { useAskRows, useAutoPullNeeds, useCutOffActs } from './use-for-you-sources';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /** The questions a count read at `readAt` still holds though the person has answered them: one on its way, or one written after the read. */
@@ -20,7 +20,7 @@ export function answeredSince(turns: Iterable<AnswerTurn>, readAt: number): numb
 
 /**
  * The rail's count before Harness adds its proposals: the Atlas asks open in this folder's docks,
- * the changes of Atlas with no recorded ending,
+ * the changes of Atlas with no recorded ending, Auto-pull where it needs the person,
  * and the documents' rows from the counts-only read (no row text crosses the bridge), less the
  * questions whose answer is being written. The read runs in an effect, after the first paint, and
  * again only when `folderStamp` (the folder's fingerprint) changes, one of the folder's Unverified
@@ -33,6 +33,7 @@ export function useForYouCount(rootPath: string | null, folderStamp: unknown): n
   const acts = useCutOffActs();
   const sessions = useListedSessionCount();
   const cutOff = rootPath && acts.status === 'ready' ? acts.rows.length : 0;
+  const pulls = useAutoPullNeeds(rootPath).length;
   const folder = useVaultSessionIdentityScope();
   const snapshot = useWorkRunSnapshot();
   const { turns, stamp } = useFolderAnswers(rootPath);
@@ -63,5 +64,5 @@ export function useForYouCount(rootPath: string | null, folderStamp: unknown): n
       current = false;
     };
   }, [rootPath, folderStamp, turnEnds, stamp, answering]);
-  return asks + cutOff + sessions + (count && count.rootPath === rootPath ? Math.max(0, count.value - answeredSince(turns.values(), count.readAt)) : 0);
+  return asks + cutOff + pulls + sessions + (count && count.rootPath === rootPath ? Math.max(0, count.value - answeredSince(turns.values(), count.readAt)) : 0);
 }

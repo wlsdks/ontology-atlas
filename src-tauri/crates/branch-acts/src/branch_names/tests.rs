@@ -20,8 +20,10 @@ fn a_name_atlas_allows_is_one_git_takes_and_git_refuses_no_other_for_its_letters
         &long,
     ] {
         assert!(is_allowed(good), "{good}");
-        let git = ["check-ref-format", "--branch", good];
-        let git = Command::new("git").args(git).output().unwrap();
+        let mut git = Command::new("git");
+        machine_calls::no_console::hide_console(&mut git);
+        git.args(["check-ref-format", "--branch", good]);
+        let git = git.output().unwrap();
         assert!(git.status.success(), "{good}");
     }
     for bad in [

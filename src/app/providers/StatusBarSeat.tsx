@@ -47,6 +47,8 @@ export function StatusBarSeat({ pathname }: { pathname: string }) {
 function Seat({ pathname }: { pathname: string }) {
   const navigate = useNavigate({ from: '/$locale' });
   const isOnWork = resolveActiveNavDestination(pathname) === 'workStatus';
+  // Its page says all of it, so no panel stands over it: what would open one shows the first view.
+  const isOnComputer = resolveActiveNavDestination(pathname) === 'thisComputer';
   const isOnTrees = useCommittedSearchText('view') === 'worktrees' && isOnWork;
   const locale = useLocale() as AppLocale;
   const ComputerPanelApart = PANELS[locale];
@@ -55,7 +57,7 @@ function Seat({ pathname }: { pathname: string }) {
   const offersAutoClear = useOffersAutoClear();
   // It reads for as long as it is mounted, so no longer than it is seen.
   const [isDrawn, setIsDrawn] = useState(false);
-  if (isOpen && !isOnWork && !isDrawn) setIsDrawn(true);
+  if (isOpen && !isOnWork && !isOnComputer && !isDrawn) setIsDrawn(true);
   if (isOnWork && isDrawn) setIsDrawn(false);
   // A layout effect, so that a screen which opens it on arrival does so afterwards.
   const shownOver = useRef(pathname);
@@ -63,12 +65,18 @@ function Seat({ pathname }: { pathname: string }) {
     if (shownOver.current !== pathname) computerPanel.close();
     shownOver.current = pathname;
   }, [pathname]);
+  useEffect(() => {
+    if (!isOnComputer || !isOpen) return;
+    computerPanel.close();
+    void navigate({ to: '/$locale/this-computer/', search: { view: 'overview' } });
+  }, [isOnComputer, isOpen, navigate]);
   return (
     <>
       {isDrawn ? <SilentSuspense><ComputerPanelApart onExited={() => setIsDrawn(false)} /></SilentSuspense> : null}
       {offersAutoClear ? <SilentSuspense><AutoClearOffer /></SilentSuspense> : null}
       <StatusBar
         isComputerOpen={isOpen}
+        isOnComputer={isOnComputer}
         isOnTrees={isOnTrees}
         onComputer={computerPanel.toggle}
         // The session that is open in Work is open there again after the worktrees.

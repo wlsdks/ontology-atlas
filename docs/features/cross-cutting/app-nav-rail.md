@@ -28,7 +28,8 @@ routes: []
   Work (`/work-status`) · Tickets (`/tickets`, `g k`, [`tickets.md`](../tickets.md)) · Review (`/changes`) · Git (`/git`); after another gap Agents
   (`/agents`, agent setup only, with the count of finished installs not seen yet), Atlas Hand
   (`/atlas-hand`, [`atlas-hand.md`](../atlas-hand.md), on every rail with Agents, on macOS in a build with the hand alone:
-  `useDestinationsHere`) and Automations
+  `useDestinationsHere`), This computer
+  (`/this-computer`, `g x`, [`this-computer.md`](../this-computer.md), on macOS alone: `useDestinationsOnThisSystem`) and Automations
   while a run is going or unread; after a last gap My constellation
   (`/my-constellation`, [`my-constellation.md`](../my-constellation.md), codebase folders only). Work and Agents are two tiles
   (decision `5b83163d`, 2026-12-21). Since 2026-12-19

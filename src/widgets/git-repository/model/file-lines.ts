@@ -33,6 +33,8 @@ export const isUnread = (answer: GitFileLines): boolean => answer.stamp === null
  */
 export function isStale(file: PaneFile, { held, seen, listReadAtMs }: LinesState): boolean {
   if (file.stamp === null) return false;
+  // The person settles it by changing it, and *Finish merge* takes it as it is by then.
+  if (file.conflict) return false;
   const answer = held.get(file.path)?.answer;
   if (answer && isUnread(answer)) return true;
   const read = seen.get(file.path);
@@ -62,7 +64,7 @@ export function filesToAsk(near: readonly PaneFile[], state: LinesState): string
     if (lines === undefined) return isAwaited(file, state);
     const content = lines.answer.content;
     if (content.form === "none" && content.why === "folded" && state.opened.has(file.path)) return true;
-    return !state.seen.has(file.path) && isOld(file, lines, state.listReadAtMs);
+    return (file.conflict !== undefined || !state.seen.has(file.path)) && isOld(file, lines, state.listReadAtMs);
   });
   return wanted.slice(0, FILES_A_CALL).map((file) => file.path);
 }

@@ -16,7 +16,7 @@ const session = (worktreeId: string, firstSeenMs: number): ForYouSessionRow => (
 const proposal = { kind: 'longSession', triggerAtMs: 500 } as HarnessImproveProposal;
 
 describe('For you rows', () => {
-  it('puts the longest stopped agent first, then changes without an ending, the newest first, then questions by concept, then kept documents, then Harness', () => {
+  it('puts the longest stopped agent first, then changes without an ending, the newest first, then Auto-pull, then questions by concept, then kept documents, then Harness', () => {
     const groups = forYouGroups({
       cutOff: [cutOff('o1', 1), cutOff('o2', 2)], asks: [ask('a', 300), ask('b', 100)],
       sessions: [session('w', 200)],
@@ -27,10 +27,12 @@ describe('For you rows', () => {
         { kind: 'question', slug: 'c/two', line: 2, statement: 'Earlier?', name: null, domain: null, document: null },
       ],
       proposals: [proposal],
+      pulls: [{ folders: ['/shop', '/shop-feat'], branch: 'main', state: { kind: 'sign-in', sinceAt: '2026-12-29T01:00:00.000Z' }, waitsSinceAt: null }],
     });
     expect(FOR_YOU_GROUP_ORDER.map((id) => groups[id].map(forYouRowKey))).toEqual([
       ['ask:b', 'session:w', 'ask:a'],
       ['cutOff:o2:0', 'cutOff:o1:0'],
+      ['autoPull:/shop:/shop-feat'],
       ['question:a/one:First?', 'question:c/two:Earlier?', 'question:c/two:Later?'],
       ['kept:b/kept'],
       ['harness:longSession'],
@@ -87,7 +89,7 @@ describe('For you rows', () => {
   it('heads the page with every row by kind, and the oldest decision with a start', () => {
     const groups = forYouGroups({ cutOff: [], asks: [ask('a', 1_000)], sessions: [], kept: [{ kind: 'kept', slug: 'k', note: null, questions: [], name: null, domain: null, document: null }], questions: [], proposals: [] });
     // A stopped agent says its own wait; a document has no start, so no decision is aged.
-    expect(forYouHead(groups, 61_000)).toEqual({ count: 2, stopped: 1, cutOff: 0, questions: 0, kept: 1, harness: 0, longestMs: null });
+    expect(forYouHead(groups, 61_000)).toEqual({ count: 2, stopped: 1, cutOff: 0, autoPull: 0, questions: 0, kept: 1, harness: 0, longestMs: null });
     expect(forYouHead(forYouGroups({ cutOff: [], asks: [], sessions: [], kept: [], questions: [], proposals: [] }), 0)).toMatchObject({ count: 0, longestMs: null });
   });
 

@@ -24,6 +24,8 @@ use putting_aside::{Notes, PutAside, put_aside};
 use set_aside::Alone;
 
 mod file_bytes;
+mod held_there;
+pub mod holding;
 mod making;
 pub(crate) mod putting_aside;
 pub(crate) mod recovering;
@@ -222,7 +224,7 @@ fn is_stored(turn: &Turn, top: &Path, hash: &str) -> Option<bool> {
 }
 
 /// A Git that was ended on the way may have stored it all the same; `None` where the list does not say.
-fn is_stored_as(turn: &Turn, top: &Path, hash: &str, message: &str) -> Option<bool> {
+pub(crate) fn is_stored_as(turn: &Turn, top: &Path, hash: &str, message: &str) -> Option<bool> {
     let message = format!("--message={message}");
     let stores = ["stash", "store", "--quiet", &message, hash];
     if is_made(turn, top, &stores) == Some(true) {

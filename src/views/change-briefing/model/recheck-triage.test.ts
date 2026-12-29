@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Recheck, RecheckRow } from './recheck';
-import { NAMED_GROUP_LIMIT, canMarkStillTrue, changeGroupKey, changesBehind, isTidyCause, rowStand, triageRecheck, type RecheckCauseInfo } from './recheck-triage';
+import { NAMED_GROUP_LIMIT, canMarkStillTrue, changeGroupKey, changesBehind, isTidyCause, rowStand, triageRecheck, withReturned, type RecheckCauseInfo } from './recheck-triage';
 
 const sha = (n: number) => n.toString(16).padStart(40, '0');
 const stale = (name: string, commit: string | null, extra: Partial<RecheckRow> = {}): RecheckRow =>
@@ -57,6 +57,15 @@ describe("Recheck's tiers", () => {
     expect(new Set(names).size).toBe(names.length);
     expect(triage.total).toBe(names.length);
     expect(triage.total).toBe(triage.first.count + triage.tidy.count);
+  });
+
+  it('lists a row the reading lacks among its own reason, once', () => {
+    const held = { ...stale('b', null), reason: 'changed-since-review' as const };
+    const recheck = recheckOf([stale('a', sha(1))]);
+    const listed = withReturned(recheck, [held, stale('a', sha(1))]);
+    expect(listed.total).toBe(2);
+    expect(listed.groups.map(({ reason, rows }) => [reason, rows.map(({ name }) => name)])).toEqual([['stale', ['a']], ['changed-since-review', ['b']]]);
+    expect(withReturned(listed, [held])).toBe(listed);
   });
 
   it('names at most seven groups a tier and puts the rest under Other changes, largest and newest first', () => {

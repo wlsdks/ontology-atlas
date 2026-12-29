@@ -59,7 +59,7 @@ for (const locale of FIT_LOCALES) {
 const CITING = ["---", "kind: capability", "uid: 00000000-0000-4000-8000-000000000001", "title: Pay an invoice", "domain: domains/billing", `path: ${PAY.path}`, "---", "", `Charges a card (\`${PAY.path}:L1-L3\`).`, ""].join("\n");
 
 for (const locale of FIT_LOCALES) {
-  test(`the cited lines stand then beside now, and No longer right leads to the correction, in ${locale}`, async ({ page }) => {
+  test(`the cited lines stand then beside now, and No longer right opens the correction, in ${locale}`, async ({ page }) => {
     const t = words(locale, "changeBriefing.review");
     await installMapCheckBridge(page, { docs: { "capabilities/pay.md": CITING } });
     await openFolderFromFirstRun(page, locale);
@@ -74,10 +74,7 @@ for (const locale of FIT_LOCALES) {
     await expect(page.getByTestId("review-edit")).toBeVisible();
     await expectToFit(page, '[data-testid="recheck-section"]', `a question answered No in ${locale}`);
     expect((await place.boundingBox())!.y, "the code is still in view while the person chooses").toBeLessThan(top + 160);
-    await page.getByTestId("review-ask-agent").click();
-    await expect(page).toHaveURL(/\/topology\//);
-    // By role: the closed panel of the answers without an agent keeps its own box, which nobody can reach.
-    await expect(page.getByRole("textbox", { name: words(locale, "agentTalk")("composerLabel"), exact: true })).toHaveValue(new RegExp(`${PAY.path}:L1-L3`));
+    await expect(page.getByTestId("review-fix").getByRole("textbox", { name: t("fix.label") })).toBeFocused();
     expect(await recheckCommits(page)).toEqual([]);
   });
 }

@@ -8,7 +8,7 @@ import { Button, RowButton } from '@/shared/ui';
 import { AgeFigure } from '@/shared/ui/measure';
 
 import { askedAndWhy } from '../model/asked-and-why';
-import { conceptNameOf, forYouRowKey, forYouWaitingSince, sharedAge, waitAge, waitWeight, type ForYouGroups, type ForYouQuestionRow, type ForYouRow } from '../model/for-you-row';
+import { autoPullAsk, conceptNameOf, forYouRowKey, forYouWaitingSince, sharedAge, waitAge, waitWeight, type ForYouGroups, type ForYouKeptRow, type ForYouQuestionRow, type ForYouRow } from '../model/for-you-row';
 import { cutOffWords } from './cut-off-text';
 import { kindTitle, subLineOf } from './harness-text';
 import { QUESTION_GROUP, type RowMark } from '../model/answer-turn';
@@ -58,6 +58,8 @@ export function useRowTitle(): (row: ForYouRow) => string {
         return askedAndWhy(row.statement).asked;
       case 'cutOff':
         return cutOffWords(t, row.cutOff).title;
+      case 'autoPull':
+        return t(`autoPull.${autoPullAsk(row.need)}`, { branch: row.need.branch });
       case 'harness':
         return kindTitle(tImprove, row.proposal.kind);
     }
@@ -80,6 +82,8 @@ function useRowSub(): (row: ForYouRow) => { text: string; mono: boolean } | null
       case 'cutOff':
         // Its own sentence names it already.
         return row.cutOff.on && !cutOffWords(t, row.cutOff).isOwn ? { text: row.cutOff.on, mono: true } : null;
+      case 'autoPull':
+        return null;
       case 'harness':
         return { text: subLineOf(t, row.proposal, locale), mono: false };
     }
@@ -102,6 +106,7 @@ export function QueueGroupSection({
   selectedKey,
   nowMs,
   markOf,
+  answeredOn,
   answered = 0,
   toCheck = false,
   onSelect,
@@ -109,7 +114,9 @@ export function QueueGroupSection({
 }: {
   group: QueueGroup;
   /** How far the person's answer to a question has come. */
-  markOf: (row: ForYouQuestionRow) => RowMark | null;
+  markOf: (row: ForYouQuestionRow | ForYouKeptRow) => RowMark | null;
+  /** The question a kept document was answered on, which its row keeps though the document asks it no more. */
+  answeredOn: (row: ForYouKeptRow) => string | null;
   /** Rows of the group whose question its document no longer asks, or whose answer is being written. */
   answered?: number;
   /** One of them left its document with no answer Atlas could find. */
@@ -121,7 +128,7 @@ export function QueueGroupSection({
 }) {
   const t = useTranslations('forYou');
   const locale = useLocale();
-  const label = { stopped: 'groupStopped', cutOff: 'groupCutOff', questions: 'groupQuestions', kept: 'groupKept', harness: 'groupHarness' } as const;
+  const label = { stopped: 'groupStopped', cutOff: 'groupCutOff', autoPull: 'groupAutoPull', questions: 'groupQuestions', kept: 'groupKept', harness: 'groupHarness' } as const;
   const present = useRowPresence(group.rows, forYouRowKey);
   const waiting = group.rows.length + group.rest;
   const asked = waiting - answered;
@@ -142,7 +149,7 @@ export function QueueGroupSection({
         <ul className="flex min-w-0 flex-col">
           {present.map(({ key, row, phase }) => (
             <PresentRowItem key={key} phase={phase}>
-              <QueueRow row={row} rowKey={key} selected={key === selectedKey && phase !== 'leave'} nowMs={nowMs} ageOnGroup={shared !== null} mark={row.kind === 'question' ? markOf(row) : null} onSelect={() => onSelect(key)} />
+              <QueueRow row={row} rowKey={key} selected={key === selectedKey && phase !== 'leave'} nowMs={nowMs} ageOnGroup={shared !== null} mark={row.kind === 'question' || row.kind === 'kept' ? markOf(row) : null} answeredOn={row.kind === 'kept' ? answeredOn(row) : null} onSelect={() => onSelect(key)} />
             </PresentRowItem>
           ))}
         </ul>
@@ -201,10 +208,11 @@ function AnswerMark({ mark }: { mark: RowMark }) {
   );
 }
 
-function QueueRow({ row, rowKey, selected, nowMs, ageOnGroup, mark, onSelect }: { row: ForYouRow; rowKey: string; selected: boolean; nowMs: number; ageOnGroup: boolean; mark: RowMark | null; onSelect: () => void }) {
+function QueueRow({ row, rowKey, selected, nowMs, ageOnGroup, mark, answeredOn, onSelect }: { row: ForYouRow; rowKey: string; selected: boolean; nowMs: number; ageOnGroup: boolean; mark: RowMark | null; answeredOn: string | null; onSelect: () => void }) {
   const t = useTranslations('forYou');
   const locale = useLocale();
-  const title = useRowTitle()(row);
+  const rowTitle = useRowTitle()(row);
+  const title = answeredOn ?? rowTitle;
   const sub = useRowSub()(row);
   const since = forYouWaitingSince(row);
   const waited = since === null ? null : Math.max(0, nowMs - since);

@@ -1,7 +1,7 @@
 //! A log only one Atlas writes: whole lines added at its end, under a lock held until it is dropped.
 
 use std::fs::{File, TryLockError};
-use std::io::{self, Read};
+use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use crate::durable_write::{flush_folder, write_file_durably};
@@ -84,6 +84,14 @@ impl OwnLog {
             last_line,
             _locked_until_dropped: locked,
         })
+    }
+
+    /// All the log holds now.
+    pub fn read(&mut self) -> io::Result<Vec<u8>> {
+        let mut held = Vec::new();
+        self.file.seek(SeekFrom::Start(0))?;
+        perform_read(&self.path, || self.file.read_to_end(&mut held))?;
+        Ok(held)
     }
 
     /// Adds `line`, given without its line feed, in one write. An error leaves it unknown whether the

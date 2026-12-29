@@ -72,7 +72,7 @@ export function ShellFrame({
             className={cn(
               "flex min-h-0 min-w-0 flex-1 flex-col",
               !isMap && "mr-[var(--app-page-right-room,0px)]",
-              isSheet && "relative mb-[var(--page-sheet-gap)] overflow-clip rounded-page",
+              isSheet && "relative mb-[var(--page-sheet-gap)] overflow-clip rounded-b-page",
               isSheet && (isMap ? "mr-[var(--page-sheet-gap)]" : "mr-[max(var(--page-sheet-gap),var(--app-page-right-room,0px))]"),
             )}
           >

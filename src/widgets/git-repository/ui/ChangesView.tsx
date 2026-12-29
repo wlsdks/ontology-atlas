@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useFormatter, useTranslations } from "use-intl";
 
@@ -22,16 +22,17 @@ import { rowOfDocument } from "../lib/document-row";
 import { isNarrowed, narrow, NOT_NARROWED, type Narrowing } from "../lib/narrowing";
 import { begin, isLate, isTicked, keepListed, leftOutOf, setTick, tickOnly, toggleAll, type Ticks } from "../model/ticks";
 import { commitStanding } from "../model/commit-standing";
-import { commit, pushCommitted, stopCommit, type PushWay } from "../model/commit-press";
+import { commit, pushCommitted, stopCommit, wordsHaveStood, type PushWay } from "../model/commit-press";
 import { isStale } from "../model/file-lines";
 import { fileActs } from "../model/file-acts";
 import { endAsked, mergeActs } from "../model/merge-acts";
 import { changeNextCommit, landRun, nextCommitOf, saidAfterAnEdit, useNextCommit, type NextCommit } from "../model/next-commit";
 import { useIsRemoteAhead } from "../model/push-branch";
 import { fileOfRow, type PaneFile } from "../model/pane-file";
+import { settleReadings } from "../model/read-files";
 import type { CommitName } from "../model/use-commit-name";
 import { useFileLines } from "../model/use-file-lines";
-import type { OpenedCommit } from "../model/use-opened-commit";
+import { NONE_MEANWHILE, type OpenedCommit } from "../model/use-opened-commit";
 import { usePastCommits } from "../model/use-past-commits";
 import type { RepositoryChanges } from "../model/use-repository-changes";
 import { FileList } from "./files/FileList";
@@ -49,7 +50,10 @@ import { readingPlace } from "./pane/reading-place";
 import { StoppedFiles } from "./stopped/StoppedFiles";
 import { useConflicts } from "./stopped/use-conflicts";
 import { useStoppedFiles } from "./stopped/use-stopped-files";
+import type { MergeCame } from "./stopped/StoppedMerge";
 import { useStoppedMerge } from "./stopped/use-stopped-merge";
+import { LastCommit } from "./history/LastCommit";
+import { CommitPane } from "./pane/CommitPane";
 import { MarkedWords } from "./MarkedWords";
 import { EMPTY_PAGE, LIST_AND_PAGE, LIST_END } from "./section-class";
 import { useDiscards } from "./use-discards";
@@ -61,7 +65,7 @@ const NO_HEARER = () => {};
 /** What a question on the page is not about. */
 const STEPS_BACK = "opacity-(--opacity-stepped-back)";
 /** Every uncommitted file with its lines, and the next commit. */
-export function ChangesView({ vaultPath, documentNames, status, changes: { read, refresh, listRef }, name, acts, readAgain, document: askedDocument, onDocumentRead, onOpenCommit, onPull, said: saidOfStash, saidUnder, toSee, onSeen, listSeat }: {
+export function ChangesView({ vaultPath, documentNames, status, changes: { read, refresh, listRef }, name, acts, readAgain, document: askedDocument, onDocumentRead, onOpenCommit, onPull, said: saidOfStash, saidUnder, result, mergeCame, toSee, onSeen, listSeat }: {
   vaultPath: string;
   /** What the reader calls the folder's documents, by path below the folder. */
   documentNames: ReadonlyMap<string, string>;
@@ -75,8 +79,12 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
   said: ReactNode;
   /** What else is to be known of it, under that row. */
   saidUnder: ReactNode;
-  /** Reads everything after an act of this page. */
-  readAgain: () => Promise<void>;
+  /** What the last act opened here, whose words stand over the list. */
+  result: object | null;
+  /** Why a merge pressed on this page has no commit yet. */
+  mergeCame: MergeCame | null;
+  /** Reads everything after an act of this page, and shows it `notBefore` that has settled. */
+  readAgain: (notBefore?: Promise<void>) => Promise<void>;
   /** The slug of a document of the open folder to open among the changed files, once they are read. */
   document?: string;
   onDocumentRead: () => void;
@@ -157,12 +165,20 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
   const keptScroll = useKeptScroll(`${vaultPath}:git-repository`, scrollRef);
   const room = useWidth(scrollRef);
   const isClean = shown !== null && shown.total === 0 && operation === null;
+  /** With nothing to commit the page is of what was committed last, so it is never an empty window. */
+  const lastCommit = isClean ? (past.plain?.commits.find(({ hash }) => hash === shown.head) ?? null) : null;
+  const lastRef = useRef<HTMLButtonElement | null>(null);
+  const openLast = (hash: string) => onOpenCommit({ hash, changedMeanwhile: NONE_MEANWHILE });
   const lines = useFileLines(vaultPath, null, read.shownAtMs);
   const stalePaths = useMemo(
     () => new Set(rows.filter((row) => (lines.state.seen.has(row.path) || lines.state.held.has(row.path)) && isStale(fileOfRow(row), lines.state)).map((row) => row.path)),
     [rows, lines.state],
   );
   const { keepListed: keepLines } = lines;
+  // Before the paint, or a file that the person's own act changed would say for a moment that somebody changed it.
+  useLayoutEffect(() => {
+    if (shown && !shown.lock) settleReadings(vaultPath, new Map(shown.rows.map((row) => [row.path, row.stamp])));
+  }, [vaultPath, shown]);
   useEffect(() => {
     // A file that is away while another Git writes may be back in a moment, so its tick stays.
     if (!shown || shown.lock) return;
@@ -265,7 +281,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
   /** Lands what a press came to only after the files and the bar are read again, whoever pressed it and when. */
   const landWhenRead = useEffectEvent(async (isOver: () => boolean) => {
     const hadFocus = placeRef.current?.contains(document.activeElement) ?? false;
-    await readAgain();
+    await readAgain(wordsHaveStood(run));
     if (isOver()) return;
     const landed = landRun(nextCommitOf(vaultPath));
     changeNextCommit(vaultPath, landed);
@@ -328,6 +344,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
   });
   const merge = useStoppedMerge({
     vaultPath,
+    came: mergeCame,
     stopped,
     shown,
     name,
@@ -343,7 +360,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
   });
 
   const isAbortAsked = merge.onCancel !== null;
-  const list = useFoldedList(files.length > 0, "[data-row-index]");
+  const list = useFoldedList(files.length > 0, "[data-row-index]", { result });
   const isSideFolded = useSideOpener() !== null;
   const listId = useId();
   const { showList, showContent } = list;
@@ -373,7 +390,9 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
   const staleTicked = [...stalePaths].filter((path) => rows.some((row) => row.path === path && isTicked(ticks, row)));
   const made = said?.kind === "answered" && said.answer.state === "committed" ? { answer: said.answer, push: said.push, branch: said.branch, endsMerge: said.endsMerge === true } : null;
   const standing = made ? commitStanding({ hash: made.answer.hash, branch: made.branch }, status, shown?.branch ?? null, past.plain) : "notSeen";
-  const madeWords = merge.aborted ?? (made ? (
+  /** Over the files of another branch its words would say that these are committed. One whose push failed still has that to say. */
+  const isMadeElsewhere = made !== null && made.branch !== null && status.branch !== made.branch && shown?.branch !== made.branch && made.push.state !== "failed";
+  const madeWords = merge.aborted ?? (made && !isMadeElsewhere ? (
     <CommitMade
       made={made.answer}
       push={made.push}
@@ -561,6 +580,9 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
               <p role="status" className="pt-3.5 pr-3 text-body text-[color:var(--color-text-secondary)]">{t(shown?.head === null ? "history.nothingYet" : "calm.clean")}</p>
             ) : null}
           </div>
+          {lastCommit === null ? null : <LastCommit ref={lastRef} commit={lastCommit} room={room} onOpen={openLast} />}
+          <div className={LIST_END}>
+          </div>
         </div>
       </div>
       <div className={cn("flex min-w-0 flex-1 @max-fold/page:min-h-0", list.isShown && FOLDED_AWAY, isAbortAsked && STEPS_BACK)}>
@@ -584,6 +606,8 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
               for (const list of [filesRef, restRef, ownRef]) list.current?.focus(inView);
             }}
           />
+        ) : lastCommit !== null ? (
+          <CommitPane vaultPath={vaultPath} hash={lastCommit.hash} changedMeanwhile={NONE_MEANWHILE} takesBack={false} onOpen={openLast} onEscape={() => lastRef.current?.focus({ preventScroll: true })} onGone={NO_HEARER} />
         ) : (
           <div className={EMPTY_PAGE} />
         )}

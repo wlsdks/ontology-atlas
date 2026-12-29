@@ -28,6 +28,8 @@ pub(crate) struct FakeMac {
     pub(crate) folders: HashMap<u32, PathBuf>,
     pub(crate) ports: HashMap<u32, Vec<u16>>,
     pub(crate) executables: HashMap<u32, PathBuf>,
+    /// What the app packed in each folder calls itself.
+    pub(crate) apps: HashMap<PathBuf, String>,
     /// The first word each Node.js or Python program was started with.
     pub(crate) scripts: HashMap<u32, String>,
     pub(crate) gpu: Option<u8>,
@@ -122,6 +124,9 @@ impl FakeMac {
                 working_folder: self.folders.get(&fact.pid).cloned(),
             }
         });
+        for (app, identifier) in &self.apps {
+            computer.has_app(app, identifier);
+        }
         let rows = rows.collect();
         computer.becomes(if self.refuse_listing {
             Err(Unlisted::Refused)

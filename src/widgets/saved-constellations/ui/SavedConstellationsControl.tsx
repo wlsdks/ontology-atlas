@@ -10,6 +10,7 @@ import {
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { Button, IconButton, RowButton, Surface, Tooltip } from '@/shared/ui';
 import { ChromeChip } from '@/shared/ui/controls/chrome-chip';
+import { ChromeSegment } from '@/shared/ui/controls/chrome-group';
 import { focusWithoutTooltip } from '@/shared/ui/hints/tooltip';
 import { cn } from '@/shared/lib/cn';
 import { menuSurface } from '@/shared/ui/surfaces/menu-surface';
@@ -240,18 +241,17 @@ export function SavedConstellationsControl({
     <div ref={rootRef} className={cn('pointer-events-auto relative flex items-center gap-2 empty:hidden', className)} data-testid="saved-constellations-control">
       {activeConstellation ? (
         <Tooltip content={t('clearFocusNamed', { name: activeConstellation.folder.name })}>
-          <ChromeChip
-            type="button"
+          <ChromeSegment
             icon={<X />}
             active
             // A long name is cut by the row it stands in; the tooltip says it whole.
-            className="min-w-0"
+            className="shrink"
             onClick={onClear}
             aria-label={t('clearFocusNamed', { name: activeConstellation.folder.name })}
             data-testid="saved-constellation-active"
           >
             {activeConstellation.folder.name}
-          </ChromeChip>
+          </ChromeSegment>
         </Tooltip>
       ) : null}
       {anchorRef ? null : <Tooltip content={t('openTooltip')}>

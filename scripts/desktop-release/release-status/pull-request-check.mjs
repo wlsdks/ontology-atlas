@@ -1,5 +1,6 @@
 /** The pull request requirement: is it merge-ready, or the latest merged one, and what to do next. */
 
+import { resolveTagCommit } from "../tag-commit.mjs";
 import { runGh, currentDate } from "./command-runners.mjs";
 import { blocked, ok } from "./check-result.mjs";
 
@@ -102,6 +103,31 @@ function latestMergedPr(repo) {
   ], { parseJson: true });
 }
 
+/**
+ * How the tag names this merged pull request, or null. A release tags the prepared head of its version
+ * branch, or as before 2026-12-29 the commit that merged it; main goes on, so later merges say nothing.
+ */
+function taggedBy(options, pr) {
+  try {
+    const sha = resolveTagCommit({
+      repo: options.repo,
+      tag: options.tag,
+      readJson: (args) => {
+        const answer = runGh(args, { parseJson: true });
+        if (!answer.ok) throw new Error(answer.message);
+        return answer.value;
+      },
+      fail: (message) => {
+        throw new Error(message);
+      },
+    });
+    if (sha === pr.headRefOid) return "its head";
+    return sha === pr.mergeCommit?.oid ? "the commit that merged it" : null;
+  } catch {
+    return null;
+  }
+}
+
 export function prReviewSatisfied(pr) {
   return !pr.reviewDecision || pr.reviewDecision === "APPROVED";
 }
@@ -117,7 +143,7 @@ export function checkPullRequest(options, checks) {
       "--repo",
       options.repo,
       "--json",
-      "isDraft,mergeStateStatus,mergedAt,reviewDecision,state,statusCheckRollup,url",
+      "headRefOid,isDraft,mergeCommit,mergeStateStatus,mergedAt,reviewDecision,state,statusCheckRollup,url",
     ], { parseJson: true });
     if (!pr.ok) {
       checks.push(blocked("pull_request", "Pull request", pr.message, `Open https://github.com/${options.repo}/pull/${options.pr} and verify it manually.`));
@@ -128,7 +154,10 @@ export function checkPullRequest(options, checks) {
       const reviewOk = prReviewSatisfied(value);
       const mergeOk = value.mergeStateStatus === "CLEAN";
       const isDraft = Boolean(value.isDraft);
-      if (prMerged(value)) {
+      const tagged = prMerged(value) ? taggedBy(options, value) : null;
+      if (tagged) {
+        checks.push(ok("pull_request", "Pull request", `PR #${options.pr} is merged and ${options.tag} names ${tagged}`));
+      } else if (prMerged(value)) {
         const latest = latestMergedPr(options.repo);
         if (!latest.ok) {
           checks.push(blocked(

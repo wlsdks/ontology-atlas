@@ -363,7 +363,7 @@ export function HarnessExperimentsView({ vaultRoot, experiments, subject, onSubj
   const th = useTranslations('harness');
   const format = useFormatter();
   // The list stands first: what is open here was chosen by the page, not by the person.
-  const folded = useFoldedList(false, HARNESS_ROWS, true);
+  const folded = useFoldedList(false, HARNESS_ROWS, { readsUnchosen: true });
   const idPrefix = useId();
   const { state, readText } = experiments;
   const held = heldList(state);

@@ -24,7 +24,7 @@ export function SettleAsks({ question, isActing, onSettle, onCancel }: {
   return (
     <RowDisclosure open={question !== null} id={id}>
       {last ? (
-        <div className="pr-(--git-edge) pb-4 pl-(--name-edge)">
+        <div className="pt-2.5 pr-(--git-edge) pb-3 pl-(--name-edge)">
           <div role="group" aria-labelledby={`${id}-title`} aria-describedby={`${id}-body`} data-testid="git-settle-asks" className="max-w-(--git-measure) rounded-card bg-[color:var(--color-elevated)] px-5 py-4">
             <h4 id={`${id}-title`} className="text-title font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t(CHOICE[last.choice].asks)}</h4>
             <p id={`${id}-body`} className="mt-1 text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-danger-text)]">{t("merge.sideNotHeld")}</p>

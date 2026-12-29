@@ -10,7 +10,8 @@ use confined_files::without_invisible_characters;
 use git_calls::changed::Changed;
 use git_calls::repo::valid_hash;
 use git_calls::runner::run_git;
-use git_review::arriving::{ArrivesBy, Arriving};
+use git_calls::side_by_side::side_by_side;
+use git_review::arriving::{ArrivesBy, Arriving, changed_on_disk};
 use granted_vault::AskedVault;
 use vault_document::nfc;
 
@@ -232,8 +233,12 @@ impl Way {
         if here != self.shown {
             return Err(BranchRefusal::Moved { now: here }.into());
         }
-        require_nothing_unfinished(&top)?;
-        let to = self.goal(&top, &here)?;
+        let (nothing_unfinished, to) = side_by_side(
+            || require_nothing_unfinished(&top),
+            || self.goal(&top, &here),
+        );
+        nothing_unfinished?;
+        let to = to?;
         if let Some(commit) = to.as_deref().filter(|_| to != here.head) {
             here.head.as_ref().ok_or(BranchRefusal::NoCommit)?;
             self.require_clear(&top, commit)?;
@@ -284,10 +289,19 @@ impl Way {
 
     /// Refuses for whatever would be written over on the way to `commit`.
     fn require_clear(&self, top: &Path, commit: &str) -> Result<(), Halted> {
-        require_unfiltered(top, &["HEAD", commit], &[])?;
-        let arriving = Arriving::between(top, "HEAD", commit, ArrivesBy::Switch)?;
-        require_fetched(top, &arriving)?;
-        let (mut new, ignored) = taken_by_a_stash(top, arriving.standing(top)?)?;
+        let (unfiltered, arriving) = side_by_side(
+            || require_unfiltered(top, &["HEAD", commit], &[]),
+            || Arriving::between(top, "HEAD", commit, ArrivesBy::Switch),
+        );
+        unfiltered?;
+        let arriving = arriving?;
+        let (fetched, standing) = side_by_side(
+            || require_fetched(top, &arriving),
+            || arriving.standing(top),
+        );
+        fetched?;
+        // Before the changes: a new file that is staged in between is then seen as one of them.
+        let (mut new, ignored) = taken_by_a_stash(top, standing?)?;
         let mut changed = Vec::new();
         if self.changes == ChangesGo::Bring {
             changed = arriving.over_changes(top)?;
@@ -333,7 +347,7 @@ impl Way {
     }
 }
 
-fn remote_ref(remote: &str, branch: &str) -> String {
+pub(crate) fn remote_ref(remote: &str, branch: &str) -> String {
     format!("refs/remotes/{remote}/{branch}")
 }
 
@@ -395,7 +409,7 @@ pub(crate) fn go(turn: &Turn, way: &Way, ways: &Ways, notes: Notes<'_>) -> Went 
         Some(stash) => unclear(top, stash),
         None => Became::Unknown,
     };
-    let before = Uncommitted::read(top);
+    let before = Uncommitted::to_compare(top);
     let is_there = |now: Option<Here>| now.is_some_and(|now| now.branch.as_deref() == Some(branch));
     let (went, said) = check_out(turn, ways, branch);
     match went {
@@ -432,16 +446,32 @@ pub(crate) fn go(turn: &Turn, way: &Way, ways: &Ways, notes: Notes<'_>) -> Went 
             });
         }
     }
+    went_there(ways, branch, stash, before)
+}
+
+/// What Git did not write, and the hook that a terminal would have started, once it is there.
+fn went_there(
+    ways: &Ways,
+    branch: &str,
+    stash: Option<String>,
+    before: Result<Uncommitted, String>,
+) -> Went {
+    let Ways { top, here, to } = ways;
+    let (not_written, is_hook_left_out) = side_by_side(
+        || {
+            if *to == here.head {
+                return Some(Vec::new());
+            }
+            not_written(top, before)
+        },
+        || Ok::<_, String>(has_checkout_hook(top)),
+    );
     Became::Done(BranchSwitched::Switched {
         branch: branch.to_string(),
         stash,
-        is_hook_left_out: has_checkout_hook(top),
+        is_hook_left_out: is_hook_left_out.unwrap_or_default(),
         left_commit: left_commit(top, here),
-        not_written: if *to == here.head {
-            Some(Vec::new())
-        } else {
-            not_written(top, before)
-        },
+        not_written,
     })
 }
 
@@ -477,11 +507,10 @@ fn left_commit(top: &Path, left: &Here) -> Option<String> {
 }
 
 /// Git ends well also where it could not write a file, which then looks like a change of the person's.
-fn not_written(top: &Path, before: Result<Uncommitted, String>) -> Option<Vec<String>> {
-    let (before, now) = (before.ok()?, Uncommitted::read(top).ok()?);
-    let is_brought = |name: &String| before.changed.contains(name);
-    let changed = now.changed.into_iter();
-    Some(changed.filter(|name| !is_brought(name)).collect())
+pub(crate) fn not_written(top: &Path, before: Result<Uncommitted, String>) -> Option<Vec<String>> {
+    let (before, mut changed) = (before.ok()?, changed_on_disk(top).ok()?);
+    changed.retain(|name| !before.changed.contains(name));
+    Some(changed)
 }
 
 /// What stopped Git, as a second look tells it.

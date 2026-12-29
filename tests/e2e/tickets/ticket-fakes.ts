@@ -1,5 +1,6 @@
 import type { TaskAsk, TaskAsksItem } from "../../../src/shared/contract/task-asks";
 import type { AskedLine, NotSettledLine, OpenedTicket, RowRead, Settled, TicketOpenOutput, TicketPlace, TicketRow, TicketsListOutput, TicketsRuleOutput, WorkWithoutTicketOutput } from "../../../src/shared/contract/tickets";
+import type { AgentSessionsRead, StepTrailRead } from "../../../src/shared/contract/work-status";
 import type { PageFakes } from "../fake-operations";
 
 /** What a repository's tickets answer: plain data, so that it can also be read from a file. */
@@ -9,6 +10,9 @@ export interface PlantedTickets {
   without: WorkWithoutTicketOutput;
   rule: TicketsRuleOutput;
   asks: TaskAsk[];
+  /** What runs in the repository, and what it did in the last quarter of an hour. */
+  sessions: AgentSessionsRead;
+  steps: StepTrailRead;
 }
 
 /**
@@ -67,6 +71,8 @@ export function ticketFakes(planted: PlantedTickets): { fakes: PageFakes; plante
   const press = () => [{ kind: "done", did: pressed() }] as never;
 
   const fakes: PageFakes = {
+    work_status_agent_sessions: () => planted.sessions,
+    work_status_step_trail: () => planted.steps,
     tickets_list: () => ({ ...planted.list, ...(planted.list.kind === "read" ? { stamp: `stamp ${changes}` } : {}) }),
     tickets_stamp: () => ({ stamp: planted.list.kind === "read" ? `stamp ${changes}` : null }),
     ticket_open: ({ number }) => planted.opened[number] ?? { kind: "gone" },
@@ -101,9 +107,9 @@ export function ticketFakes(planted: PlantedTickets): { fakes: PageFakes; plante
         planted.opened[number] = {
           kind: "open",
           ticket: {
-            row, writtenBy: "person", asked, askedIs: "their-words", folder: null, mayChange: [], widened: [], mustNot: [], doneWhen: [], found: [], did: [], decided: [], left: [],
+            row, writtenBy: "person", asked, askedIs: "their-words", folder: null, sessionPlace: null, wentOn: [], mayChange: [], widened: [], mustNot: [], doneWhen: [], found: [], did: [], decided: [], left: [],
             from: from.map((of) => ({ ...of, text: openOf(of.ticket)?.left.find(({ line }) => line === of.line)?.text ?? null })),
-            commits: { base: null, newest: null, newestAt: null, landed: null }, changes: { kind: "not-taken" }, map: "read", markdown: asked, path: `/tickets/${number}.md`,
+            commits: { base: null, newest: null, newestAt: null, landed: null, made: [] }, changes: { kind: "not-taken" }, map: "read", markdown: asked, path: `/tickets/${number}.md`,
           },
         };
         return { number, notSettled: settle(from, { kind: "by-ticket", settledAt: at, ticket: number }) };

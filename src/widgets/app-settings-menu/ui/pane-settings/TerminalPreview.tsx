@@ -56,6 +56,7 @@ function textLink(text: string): TerminalLink & { readonly drawCursor: (cursor: 
   return {
     write: () => Promise.resolve(),
     resize: () => undefined,
+    awaitsLine: async () => false,
     drawn: () => undefined,
     listen(onSize, onBytes) {
       say = (words) => onBytes(new TextEncoder().encode(words));

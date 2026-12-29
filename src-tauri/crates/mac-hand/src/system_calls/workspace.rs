@@ -2,20 +2,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::ptr;
 
 use hand_rules::names::{AppCopy, BundleId};
 use hand_rules::shut::Declares;
-use objc2::AllocAnyThread;
 use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::AnyObject;
-use objc2_app_kit::{
-    NSApplicationActivationPolicy, NSBitmapImageFileType, NSBitmapImageRep, NSDeviceRGBColorSpace,
-    NSGraphicsContext, NSWorkspace,
-};
-use objc2_foundation::{
-    NSArray, NSBundle, NSDictionary, NSFileManager, NSNumber, NSPoint, NSRect, NSString,
-};
+use objc2_app_kit::{NSApplicationActivationPolicy, NSWorkspace};
+use objc2_foundation::{NSArray, NSBundle, NSDictionary, NSFileManager, NSNumber, NSString};
 
 use super::installed_apps::InstalledApp;
 
@@ -30,7 +23,6 @@ const SCRIPTS: [&str; 3] = [
     "com.apple.terminal.shell-script",
 ];
 const SCRIPT_ENDINGS: [&str; 3] = ["command", "sh", "tool"];
-const ICON_SIDE: isize = 64;
 
 /// Every app that stands in the folders of apps or runs as one with a window, one entry a copy.
 pub(super) fn apps() -> Vec<InstalledApp> {
@@ -175,46 +167,6 @@ fn is_yes(value: Option<Retained<AnyObject>>) -> bool {
     }
 }
 
-/// Drawn anew at one size: an icon of its own size is some hundred thousand bytes, and one macOS picks
-/// has the size of the screen it is on.
-pub(super) fn icon(app: &Path) -> Option<Vec<u8>> {
-    autoreleasepool(|_| {
-        let path = NSString::from_str(app.to_str()?);
-        let image = NSWorkspace::sharedWorkspace().iconForFile(&path);
-        // SAFETY: without planes the bitmap holds its own memory, and four samples of eight bits with an
-        // alpha are what the color space takes.
-        let bitmap = unsafe {
-            NSBitmapImageRep::initWithBitmapDataPlanes_pixelsWide_pixelsHigh_bitsPerSample_samplesPerPixel_hasAlpha_isPlanar_colorSpaceName_bytesPerRow_bitsPerPixel(
-                NSBitmapImageRep::alloc(),
-                ptr::null_mut(),
-                ICON_SIDE,
-                ICON_SIDE,
-                8,
-                4,
-                true,
-                false,
-                NSDeviceRGBColorSpace,
-                0,
-                0,
-            )
-        }?;
-        // The context that is current belongs to this thread alone.
-        NSGraphicsContext::saveGraphicsState_class();
-        let context = NSGraphicsContext::graphicsContextWithBitmapImageRep(&bitmap);
-        NSGraphicsContext::setCurrentContext(context.as_deref());
-        image.drawInRect(NSRect::new(NSPoint::ZERO, bitmap.size()));
-        NSGraphicsContext::restoreGraphicsState_class();
-        // SAFETY: an empty dictionary holds no value of a wrong type.
-        let png = unsafe {
-            bitmap.representationUsingType_properties(
-                NSBitmapImageFileType::PNG,
-                &NSDictionary::new(),
-            )
-        }?;
-        Some(png.to_vec())
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -293,13 +245,9 @@ mod tests {
 
     /// It only counts: whose computer this is stays unsaid.
     #[test]
-    fn the_apps_of_this_computer_are_found_and_one_has_an_icon() {
+    fn the_apps_of_this_computer_are_found() {
         let apps = apps();
         assert!(apps.len() > 10, "only {}", apps.len());
-        let icon = icon(Path::new("/System/Applications/Calculator.app")).expect("an icon");
-        assert!(icon.starts_with(b"\x89PNG"));
-        let side = |at: usize| u32::from_be_bytes(icon[at..at + 4].try_into().expect("four"));
-        assert_eq!((side(16), side(20)), (64, 64));
     }
 
     #[test]

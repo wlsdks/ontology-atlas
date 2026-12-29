@@ -22,7 +22,7 @@ pub struct SettledAnswer {
     pub slug: String,
     /// The 1-based line of the file the answer starts on.
     pub line: usize,
-    /// The passage on one line, without its dated mark.
+    /// The passage on one line as it reads, without its dated mark.
     pub text: String,
     /// `(a person's answer, YYYY-MM-DD)`, as the request spells it.
     pub stamp: String,
@@ -43,7 +43,7 @@ fn settled_in(slug: &str, document: &Document) -> Vec<SettledAnswer> {
                 slug: slug.to_string(),
                 line: passage.line,
                 date: date.to_string(),
-                text: passage.text,
+                text: passage.words(),
                 stamp: passage.stamp,
                 concept: ConceptLabel::default(),
             })

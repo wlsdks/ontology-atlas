@@ -26,12 +26,6 @@ export const ACTIONS_AS_ICONS = {
   icon: 'not-in-[[data-actions-icons]]:hidden',
 } as const;
 
-/** The same for presses that fold into one: `gone` leaves then, `only` stands from then. */
-export const ACTIONS_FOLDED = {
-  gone: 'in-[[data-actions-folded]]:hidden',
-  only: 'not-in-[[data-actions-folded]]:hidden',
-} as const;
-
 /** The page's name: one step with the folder beside it, and told from it by weight and ink. */
 const BAR_TITLE =
   'text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' as const;
@@ -62,7 +56,6 @@ export function PageHeaderBar({
   columns,
   list,
   onMetaAway,
-  hasFoldedActions = false,
   foldsAt = 'fold',
   isOverFolders = false,
   tabsTestId,
@@ -90,8 +83,6 @@ export function PageHeaderBar({
   list?: ReactNode;
   /** On such a page the fact leaves whole when it does not fit, and the caller says it another way; stable. */
   onMetaAway?: (isAway: boolean) => void;
-  /** On such a page the actions fold into one when they do not fit: the caller draws both forms and hides one by `ACTIONS_FOLDED`. */
-  hasFoldedActions?: boolean;
   /** Where the page leaves its list out. */
   foldsAt?: FoldLine;
   /** The page shows several folders at once, so the one in front is not named after its title. */
@@ -100,7 +91,7 @@ export function PageHeaderBar({
   /** `p` where the pane below already owns the page's one h1. */
   titleAs?: 'h1' | 'p';
 }) {
-  const folder = useFolderCrumb('bar');
+  const folder = useFolderCrumb();
   const crumb = isOverFolders ? null : folder;
   const rowRef = useRef<HTMLDivElement>(null);
   const keepsRow = usePageFolds(foldsAt) && Boolean(list);
@@ -110,7 +101,6 @@ export function PageHeaderBar({
     hasMeta: Boolean(meta),
     hasEnd: Boolean(actions || door),
     keepsRow,
-    hasFoldedActions,
     onMetaAway,
   });
   // What sticks inside the page stops below what stands under the bar too, not only below the bar.
@@ -129,7 +119,7 @@ export function PageHeaderBar({
       <TitleBarFrame>
         <div ref={rowRef} data-page-header-row style={columns ? { maxWidth: columns.from } : undefined} className={cn('flex h-full items-center gap-4.5', FOLDER_GIVES_WAY, columns ? BAR_START : BAR_ENDS)}>
           {/* Each part is centred by itself: aligned on a baseline, a taller fact would move the page's name. */}
-          <div data-page-header-crumbs className={cn('flex items-center gap-2', columns ? 'min-w-0 [&_:has([data-chip-label])]:min-w-0 [&_:has([data-chip-label])]:shrink [&_[data-open-folder-label]]:sr-only [&_[data-crumb-words]]:sr-only [&_[data-crumb-picture]]:inline-block' : 'shrink-0')}>
+          <div data-page-header-crumbs className={cn('flex items-center gap-2', columns ? 'min-w-0 [&_:has([data-chip-label])]:min-w-0 [&_:has([data-chip-label])]:shrink [&_[data-open-folder-label]]:sr-only [&_[data-crumb-words]]:sr-only [&_[data-crumb-picture]]:inline-block' : 'shrink-0', TABS_TAKE_THE_LINE)}>
             <Title data-page-title className={cn(BAR_TITLE, 'shrink-0 whitespace-nowrap')}>{title}</Title>
             {crumb ? <FolderCrumbSeat crumb={crumb} /> : null}
             {list}
@@ -179,6 +169,9 @@ export function PageHeaderBar({
   );
 }
 
+/** Projects as tabs may use the whole line, and leave out those that do not fit. */
+const TABS_TAKE_THE_LINE = 'has-[[data-project-tabs]]:min-w-0 has-[[data-project-tabs]]:flex-1' as const;
+
 /** Without its name the folder keeps its picture, and the way to all projects its own. */
 const FOLDER_GIVES_WAY =
   'data-[folder-name-away]:[&_[data-folder-seat]_[data-chip-label]]:hidden data-[folder-name-away]:[&_[data-chip-picture]]:block data-[folder-name-away]:[&_[data-crumb-words]]:sr-only data-[folder-name-away]:[&_[data-crumb-picture]]:inline-block data-[folder-name-away]:[&_[data-open-folder-label]]:sr-only data-[fact-away]:[&_[data-page-header-meta]]:hidden' as const;
@@ -188,12 +181,12 @@ const FOLDER_GIVES_WAY =
  * where the page's bar will hold it, so the chip that started a switch stays in view and in place.
  */
 export function FolderTitleBar({ title }: { title: string | null }) {
-  const crumb = useFolderCrumb('bar');
+  const crumb = useFolderCrumb();
   return (
     <TitleBarFrame>
       <div className={cn('flex h-full items-center', BAR_ENDS)}>
-        <div className="flex items-center gap-2">
-          {title === null ? null : <p className={cn(BAR_TITLE, 'whitespace-nowrap')}>{title}</p>}
+        <div className={cn('flex items-center gap-2', TABS_TAKE_THE_LINE)}>
+          {title === null ? null : <p className={cn(BAR_TITLE, 'shrink-0 whitespace-nowrap')}>{title}</p>}
           {crumb ? <FolderCrumbSeat crumb={crumb} /> : null}
         </div>
       </div>
@@ -201,12 +194,29 @@ export function FolderTitleBar({ title }: { title: string | null }) {
   );
 }
 
-function TitleBarFrame({ children }: { children: ReactNode }) {
+/**
+ * The title bar of a map whose tools stand in it, after its name: the folder leads them, and they fold by
+ * their own measure (`use-toolbar-fold.ts`). `end` stands last, before Moru's place. What a tool opens hangs
+ * over the map and every panel on it; the bar itself then paints nothing, or it would cut the talk's top off.
+ */
+export function ToolTitleBar({ title, end, children }: { title: string; end?: ReactNode; children?: ReactNode }) {
+  return (
+    <TitleBarFrame className="has-[[data-lane-popover=open]]:z-50 has-[[data-lane-popover=open]]:bg-transparent">
+      <div data-page-header-row className={cn('flex h-full items-center gap-2', BAR_ENDS)}>
+        <h1 data-page-title className={cn(BAR_TITLE, 'shrink-0 whitespace-nowrap')}>{title}</h1>
+        {children}
+        {end}
+      </div>
+    </TitleBarFrame>
+  );
+}
+
+function TitleBarFrame({ className, children }: { className?: string; children: ReactNode }) {
   return (
     <div
       data-page-header-bar=""
       data-tauri-drag-region="deep"
-      className="sticky top-0 z-20 h-[var(--app-title-bar-height)] shrink-0 bg-[color:var(--frame-canvas)] [--bar-start:calc(84px-var(--app-nav-rail-width))] in-[.topology-ui-scale]:[--bar-start:calc((84px-var(--app-nav-rail-width))/var(--topology-ui-scale-factor))]"
+      className={cn('sticky top-0 z-20 h-[var(--app-title-bar-height)] shrink-0 bg-[color:var(--frame-canvas)] [--bar-start:calc(84px-var(--app-nav-rail-width))] in-[.topology-ui-scale]:[--bar-start:calc((84px-var(--app-nav-rail-width))/var(--topology-ui-scale-factor))]', className)}
     >
       {children}
     </div>
@@ -215,5 +225,5 @@ function TitleBarFrame({ children }: { children: ReactNode }) {
 
 /** Below `lg` no chrome names the folder. The chip's own inset hangs into the gap, so its name stands 12 after the page's. */
 function FolderCrumbSeat({ crumb }: { crumb: ReactNode }) {
-  return <div data-folder-seat="" className="-ml-1 flex max-lg:hidden">{crumb}</div>;
+  return <div data-folder-seat="" className="-ml-1 flex min-w-0 max-lg:hidden">{crumb}</div>;
 }

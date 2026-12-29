@@ -328,6 +328,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
         viewportRef,
         cameraRef,
     overviewFitRef,
+    focusedSlugRef,
     expandedParentsRef,
     clusteredIdsRef,
     cameraTokens,

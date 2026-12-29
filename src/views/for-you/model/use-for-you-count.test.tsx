@@ -1,7 +1,7 @@
 import type { PropsWithChildren } from 'react';
 import { IntlProvider } from 'use-intl';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { LocalVaultProvider } from '@/entities/vault-session';
 import { boardAnswer, worktreeAnswer } from '@/tests/helpers/work-status-answers';
@@ -13,6 +13,10 @@ import { useSessionRows } from './use-for-you-sources';
 const native = vi.hoisted(() => ({ readWorkStatus: vi.fn<ReadOf<'work_status_read'>>(), readAgentSessions: vi.fn<ReadOf<'work_status_agent_sessions'>>(), setAgentSessionsRead: vi.fn(async () => undefined), setSessionNamesRead: vi.fn(async () => undefined) }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-for-you', async (original) => ({ ...(await original<object>()), readForYouRowCount: async () => 2 }));
+
+// Auto-pull's news come over a stream of the app, which says nothing here.
+beforeEach(() => vi.stubGlobal('__TAURI_INTERNALS__', { transformCallback: () => 1, unregisterCallback: () => {}, invoke: () => new Promise(() => {}) }));
+afterEach(() => vi.unstubAllGlobals());
 
 const InFolder = ({ children }: PropsWithChildren) => (
   <IntlProvider locale="en" messages={en}><LocalVaultProvider>{children}</LocalVaultProvider></IntlProvider>

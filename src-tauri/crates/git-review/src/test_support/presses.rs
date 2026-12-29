@@ -13,14 +13,11 @@ use atlas_contract::FailureCode;
 use crate::discard::{self, Agreed, GitDiscardAnswer, GitDiscardQuestion};
 use crate::document::{GitRestoreResult, RestoreOver, restore_file};
 use crate::held_text::{GitHeldAct, GitPutBackAnswer, held_texts, put_back_held};
-use crate::remote::{
-    GitFetchResult, GitPullResult, GitSetRemoteResult, fetch, merge_received, receive, set_remote,
-};
+use crate::remote::{GitFetchResult, GitPullResult, GitSetRemoteResult, fetch, pull, set_remote};
 use crate::repo::find_repo_root;
 use crate::repository_commit::{FileChosen, GitCommitAnswer, commit_chosen};
 use crate::running::{Doing, Part, Running};
 use crate::snapshot::{PushOnlyOutcome, push_only};
-use crate::turn::with_turn;
 use granted_vault::GrantedVault;
 
 pub type Answer<T> = Result<T, String>;
@@ -57,16 +54,7 @@ pub fn ask<T>(
 
 pub fn git_pull(vault_path: String) -> Answer<GitPullResult> {
     let vault = GrantedVault::named_or_code(&vault_path)?;
-    let received = with_turn(
-        &Turns::of_the_app(),
-        &vault,
-        Doing::Pull,
-        Part::Remote,
-        receive,
-    )?;
-    press(&vault_path, |turn, vault| {
-        merge_received(turn, vault, &received)
-    })
+    pull(&Turns::of_the_app(), &vault)
 }
 
 pub fn git_fetch(vault_path: String) -> Answer<GitFetchResult> {

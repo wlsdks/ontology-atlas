@@ -3,14 +3,14 @@
 //! presses the same offer again gets its one answer.
 
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 use atlas_contract::{Act, Budget, DoorCode, Halt};
 use confined_files::OwnLogRefused;
 
-use crate::act_log::{ActLog, BegunBy, LineFollows, Receipt, Unended};
+use crate::act_log::{ActLog, BegunBy, LineFollows, Made, Receipt, Unended, made_in};
 use crate::{Claim, Drained, EffectOf, Failure, Offered, Performs, Turn, Turns};
 use caught::{Targets, caught, let_go};
 use changes::{Ended, OnStep, make_changes};
@@ -107,6 +107,19 @@ impl Door {
         Ok(self.with_log(|log| log.seen(id, n))?)
     }
 
+    /// The changes that the act `A` made in the repository of `folder`, by the lines the log holds now, the
+    /// newest first and `most` of them. It reads the whole log.
+    pub fn made<A: Act>(&self, folder: &Path, most: usize) -> Result<Vec<Made>, Failure> {
+        let held = self.with_log(ActLog::held)?;
+        Ok(made_in(&held, A::NAME, folder, most))
+    }
+
+    /// A turn beside the presses, for work nobody pressed: `act-busy` at once where somebody holds or
+    /// awaits any of `claims`. It is given back as soon as it [`Turn::is_awaited`].
+    pub fn turn_now(&self, claims: Vec<Claim>) -> Result<Turn, DoorCode> {
+        self.0.turns.now(claims)
+    }
+
     /// From here on no change is begun, and no turn is given. What is in hand goes on: [`Door::drain`]
     /// waits for it.
     pub fn close(&self) {
@@ -131,7 +144,8 @@ impl Door {
     /// Carries out the act `A` for a rule the person set, with nobody there to press: its offer, and at
     /// once its changes, each with its line, which says that a rule began it.
     ///
-    /// Only an act that `REMOVES_REMADE` output compiles here. Every other one waits for a person.
+    /// Only an act that `REMOVES_REMADE` output or `ONLY_MOVES_A_BRANCH_FORWARD` compiles here. Every other
+    /// one waits for a person.
     pub fn by_rule<A: Act, P: Performs<A>>(
         &self,
         performer: &Arc<P>,
@@ -141,8 +155,14 @@ impl Door {
     ) -> Result<(), RuleHalt<A::Failure>> {
         const {
             assert!(
-                P::REMOVES_REMADE.is_some(),
-                "a rule may only begin an act that removes output which is made again"
+                P::REMOVES_REMADE.is_some() != P::ONLY_MOVES_A_BRANCH_FORWARD,
+                "a rule may only begin an act that removes output which is made again, or one that only \
+                 moves a branch forward to a commit its remote has"
+            );
+            assert!(
+                !P::ONLY_MOVES_A_BRANCH_FORWARD
+                    || (P::ONLY_TAKES_AWAY.is_none() && P::NEEDS_NO_LOG.is_none()),
+                "a branch is moved by a rule only once its line is on the disk"
             );
         }
         let (id, _) = self

@@ -1,7 +1,7 @@
 [package]
 name = "machine-calls"
 version = "0.1.0"
-description = "The only code that lists, signals or measures the processes of this computer, where its programs are found, what room its disks have, and where the person's home folder is"
+description = "The only code that lists, signals or measures the processes of this computer, where its programs are found, what an app calls itself, what room its disks have, and where the person's home folder is"
 edition.workspace = true
 rust-version.workspace = true
 license = "MIT"
@@ -33,6 +33,10 @@ libc = "0.2"
 rustix = { version = "1", default-features = false, features = ["std", "fs", "process", "param"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+# What an app is called and how its icon looks; the copies `mac-hand` and Tauri already link.
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSBitmapImageRep", "NSGraphics", "NSGraphicsContext", "NSImage", "NSImageRep", "NSRunningApplication", "NSWorkspace", "libc", "objc2-core-graphics"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSEnumerator", "NSData", "NSDictionary", "NSGeometry", "NSString", "NSURL"] }
 # Who signed a running program, as macOS judges it; the copies the app already links.
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFArray", "CFData", "CFDictionary", "CFNumber", "CFString", "CFURL"] }
 objc2-security = { version = "0.3", default-features = false, features = ["std", "CSCommon", "SecBase", "SecCertificate", "SecCode", "SecRequirement", "SecStaticCode"] }

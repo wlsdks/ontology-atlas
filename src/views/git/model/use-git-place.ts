@@ -2,11 +2,14 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "@tanstack/react-router";
 
 import type { ListedRefs } from "@/shared/contract/git-history";
+import { useIsStepOfAnother } from "@/features/vault-switch";
 import { useArrivalMemory } from "@/shared/lib/navigation/route-arrival-memory";
 import { gitSearch, type GitSearch } from "@/shared/lib/navigation/screen-searches";
 import { useReplaceSearch } from "@/shared/lib/navigation/use-replace-search";
 import { useScreenSearch } from "@/shared/lib/navigation/use-screen-search";
 import { CHANGES, keepOpenedCommit, lookedAt, placeId, placeOfId, type GitPlace, type NameCommit, type OpenedCommit } from "@/widgets/git-repository";
+
+const NOTHING_NAMED: GitSearch = {};
 
 /** A place as the address names it. */
 function fieldsOf(place: GitPlace): Pick<GitSearch, "tab" | "at"> {
@@ -42,7 +45,10 @@ export function useGitPlace(search: GitSearch, vaultPath: string | null, { chang
   nameCommit: NameCommit;
   openInHistory: (opened: OpenedCommit) => void;
 } {
-  const current = useScreenSearch(search, gitSearch);
+  const read = useScreenSearch(search, gitSearch);
+  /** For the moment until the project of a step Back is open, its address says nothing about this one. */
+  const isOfAnother = useIsStepOfAnother(vaultPath);
+  const current: GitSearch = isOfAnother ? NOTHING_NAMED : read;
   const [left, remember] = useArrivalMemory<string | null>(vaultPath && `${vaultPath}:git-place`, null);
   const replaceSearch = useReplaceSearch<GitSearch>();
   const navigate = useNavigate({ from: "/$locale/git" });
@@ -62,7 +68,7 @@ export function useGitPlace(search: GitSearch, vaultPath: string | null, { chang
   /** The commit the list has just named, which the address does not hold yet when the place is written after it. */
   const justNamed = useRef<string | null | undefined>(undefined);
   // The documents of a folder may still be on their way, so an address that asks for them is left as it is.
-  const isAnswered = named === "ontology" || named === id;
+  const isAnswered = isOfAnother || named === "ontology" || named === id;
   const isKnown = kept !== null || changedFiles !== null;
   useEffect(() => {
     const commit = justNamed.current;

@@ -13,6 +13,17 @@ use super::runner::file_names;
 #[cfg(test)]
 mod tests;
 
+/// `file` as a person reads it: on Windows without the `\\?\` that a real path begins with there, and
+/// with one kind of separator. A link is named itself, not what it leads to.
+pub fn shown_path(file: &Path) -> String {
+    let plain = file.parent().and_then(|folder| {
+        let folder = confined_files::real_path(folder).ok()?;
+        Some(folder.join(file.file_name()?))
+    });
+    let plain = plain.as_deref().unwrap_or(file);
+    plain.display().to_string()
+}
+
 /// The files of the repository at `top`, by their names from there. The index and each folder are
 /// read once, when first asked for.
 pub struct HeldFiles<'a> {
@@ -178,6 +189,12 @@ pub(super) fn path_of(name: &[u8]) -> PathBuf {
     }
     #[cfg(not(unix))]
     PathBuf::from(String::from_utf8_lossy(name).into_owned())
+}
+
+/// The folders `name` lies in, the outermost first.
+pub fn folders_of(name: &[u8]) -> impl Iterator<Item = &[u8]> {
+    let ends = name.iter().enumerate().filter(|(_, byte)| **byte == b'/');
+    ends.filter_map(|(end, _)| name.get(..end))
 }
 
 /// The name of one entry of a folder, as Git would write it.

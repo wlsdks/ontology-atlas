@@ -677,6 +677,16 @@ fn only_the_act_decided_for_it_may_have_its_line_afterwards() {
 }
 
 #[test]
+fn only_the_act_decided_for_it_moves_a_branch_by_a_rule() {
+    let of = |path: &str| {
+        let declares = "impl Performs<X> for Y { const ONLY_MOVES_A_BRANCH_FORWARD: bool = true; }";
+        lines_afterwards::offences(&planted(path, declares)).len()
+    };
+    assert_eq!(of("git_auto_pull::operations::main_forward"), 0);
+    assert_eq!(of("branch_acts::operations::branch_merge"), 1);
+}
+
+#[test]
 fn a_turn_is_taken_by_a_command_off_the_async_threads_and_nowhere_else() {
     let of = |path: &str, text: &str| turns::offences(&planted(path, text)).len();
     let command = |body: &str| format!("#[tauri::command] async fn git_pull() {{ {body} }}");

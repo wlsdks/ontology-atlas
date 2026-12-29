@@ -5,6 +5,7 @@ import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 
 import { mergeActs, type AbortSaid } from "./merge-acts";
 import { asOwnAct } from "./own-acts";
+import { tellFilesMoved } from "./read-files";
 
 /** *Abort merge*: asks first, and says what came of it only once everything was read again. */
 export function useMergeActs(vaultPath: string, readAgain: () => Promise<unknown>) {
@@ -45,6 +46,7 @@ export function useMergeActs(vaultPath: string, readAgain: () => Promise<unknown
       const { asked } = mergeActs.of(vaultPath);
       if (asked?.state !== "asks") return null;
       const answer = await gitMergeAbort(vaultPath, asked.question);
+      if (answer?.state === "aborted") tellFilesMoved(vaultPath);
       return answer && { kind: "answered", answer };
     });
   const cancel = () => change({ asked: null });

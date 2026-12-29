@@ -1,10 +1,8 @@
 import { useEffect, useRef } from "react";
 import { useTranslations } from "use-intl";
 
-import { cn } from "@/shared/lib/cn";
 import { controlClass } from "@/shared/ui";
 import { fieldClass } from "@/shared/ui/control-class";
-import { PAGE_HEADER_FRAMES } from "@/shared/ui/layout/page-header-bar";
 
 /**
  * Registering a remote, opened from the bar; optional, not a connect step. Only the typed address is
@@ -41,7 +39,7 @@ export function ConnectRemote({
         event.preventDefault();
         onClose();
       }}
-      className={cn("git-fade-in shrink-0 border-b border-[color:var(--color-divider)] py-3", PAGE_HEADER_FRAMES.page)}
+      className={"git-fade-in shrink-0 border-b border-[color:var(--color-divider)] px-5 py-3"}
     >
       <div className="flex flex-col gap-2 rounded-[var(--radius-card)] border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] p-3">
         <p className="text-label leading-prose text-[color:var(--color-text-tertiary)]">{t("remoteSetupBody")}</p>

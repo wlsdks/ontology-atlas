@@ -12,7 +12,7 @@ const annotatedSha = "c".repeat(40);
 
 /**
  * A real history: main's first parents are `stable` (the newest published stable release), `older`,
- * a merge of `side`, and `head`; `stray` is a commit main never had.
+ * a merge of `side`, and `head`; `inner` is a commit inside `side`, and `stray` one main never had.
  */
 function makeHistory(root) {
   const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -30,7 +30,8 @@ function makeHistory(root) {
   const stable = commit("src/app.ts", "1\n", "feat: the stable release");
   const older = commit("src/app.ts", "2\n", "feat: an older green commit");
   git("switch", "-q", "-c", "side");
-  const side = commit("src/side.ts", "side\n", "feat: a branch commit");
+  const inner = commit("src/side.ts", "half\n", "feat: a branch commit");
+  const side = commit("src/side.ts", "side\n", "feat: the branch's head");
   git("switch", "-q", "main");
   git("merge", "-q", "--no-ff", "side", "-m", "chore: merge side");
   const beforeWorkflow = git("rev-parse", "HEAD");
@@ -38,7 +39,7 @@ function makeHistory(root) {
   git("switch", "-q", "--detach", older);
   const stray = commit("src/stray.ts", "stray\n", "feat: never on main");
   git("switch", "-q", "main");
-  return { stable, older, side, beforeWorkflow, head, stray };
+  return { git, stable, older, inner, side, beforeWorkflow, head, stray };
 }
 
 function writeFakeGh(root, scenario) {
@@ -122,13 +123,54 @@ test("admit accepts an older commit of main's first-parent history while main ha
   });
 });
 
-test("admit refuses a commit main never had, and one only a merged branch had", () => {
+test("admit accepts the exact head of a branch main merged, which is what was prepared", () => {
   withHistory(({ history, source }) => {
-    for (const sha of [history.stray, history.side]) {
-      const result = source({ refs: refsAt(history, sha) }, admitArgs(history.beforeWorkflow));
+    const result = source({ refs: refsAt(history, history.side) }, admitArgs(history.beforeWorkflow));
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, new RegExp(`the head of the branch the default branch merged in ${history.beforeWorkflow}`));
+  });
+});
+
+test("admit refuses a commit main never had, one inside a merged branch, and a head merged only into that branch", () => {
+  withHistory(({ history, source }) => {
+    const { git } = history;
+    git("switch", "-q", "-c", "outer", history.beforeWorkflow);
+    git("commit", "-q", "--allow-empty", "-m", "chore: outer");
+    git("merge", "-q", "--no-ff", history.stray, "-m", "chore: merge stray into outer");
+    git("switch", "-q", "--detach", history.beforeWorkflow);
+    git("merge", "-q", "--no-ff", "outer", "-m", "chore: merge outer");
+    const main = git("rev-parse", "HEAD");
+    for (const [sha, at] of [[history.stray, history.beforeWorkflow], [history.inner, history.beforeWorkflow], [history.stray, main]]) {
+      const result = source({ refs: refsAt(history, sha) }, admitArgs(at));
       assert.equal(result.status, 1, sha);
-      assert.match(result.stderr, /not on the default branch's first-parent history/);
+      assert.match(result.stderr, /neither on the default branch's first-parent history .* nor the exact head of a branch it merged/);
+      assert.match(result.stderr, /Tag the head of the merged version branch/);
     }
+  });
+});
+
+test("admit refuses the third parent of an octopus merge", () => {
+  withHistory(({ history, source }) => {
+    const { git } = history;
+    const tree = git("rev-parse", `${history.beforeWorkflow}^{tree}`);
+    const octopus = git("commit-tree", tree, "-p", history.beforeWorkflow, "-p", history.side, "-p", history.stray, "-m", "chore: octopus");
+    const result = source({ refs: refsAt(history, history.stray) }, admitArgs(octopus));
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /nor the exact head of a branch it merged/);
+  });
+});
+
+test("candidate asks what admit asks, of a commit whose tag does not exist yet", () => {
+  withHistory(({ history, source }) => {
+    const refs = { "v1.2.2": commitRef(history.stable) };
+    const candidate = (sha, mainSha) => source({ refs }, ["--mode=candidate", `--tag=${tag}`, `--sha=${sha}`, `--main-sha=${mainSha}`]);
+    const fits = candidate(history.side, history.beforeWorkflow);
+    assert.equal(fits.status, 0, fits.stderr);
+    assert.match(fits.stdout, /may name/);
+    assert.doesNotMatch(fits.stdout, /admitted/);
+    assert.match(candidate(history.inner, history.beforeWorkflow).stderr, /nor the exact head of a branch it merged/);
+    assert.match(candidate(history.side, history.head).stderr, /holds other \.github\/workflows/);
+    assert.match(candidate("", history.head).stderr, /--sha must be a full 40-character commit SHA/);
   });
 });
 

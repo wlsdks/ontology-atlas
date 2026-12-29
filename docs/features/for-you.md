@@ -65,8 +65,18 @@ Needs input), and the waiting count stays on its tile.
   two of them, the map around the concept stands there, as in Review, where the sheet has room for it. On a sheet
   under 960px they follow the text.
 - A kept document is headed by its agent's note or, without one, its first open question; the rest of
-  its questions stand under it, and the line beside the button says to write the decision in the
-  document and mark it decided there. A document that says neither says so.
+  its questions stand under it. A document that says neither says so.
+- Answer a kept document in the same field, with the same keys. No agent writes in one, so Atlas puts the
+  words in as typed, with the same dated mark, and nothing leaves this Mac: Markdown marks and line breaks in
+  them are written so that the document shows what was typed; only a tag typed right against a web address
+  (`https://a.b/c<i>`) is left as the document's own. A document that changed after it was shown takes
+  nothing, and the words stay in the field. The document is read again: only then does the card say it is in the
+  document. Until the person goes on to its next question or Atlas quits,
+  Undo gives the file back as it was, unless it changed since, and puts the words back
+  in the field; a `uid` the save gave a file without one stays. Taking back Mark as decided brings the answer back with
+  its Undo, and so does coming back from another folder; the newest twenty answers keep theirs. A save goes on when the page is left. The document stays kept until the person presses
+  **Mark as decided**, which no agent can; its notice says that agents may write there now. Decision
+  `2026-12-28-answers-are-written-where-they-are-asked`.
 - Answer a question under its own words. Enter on its row puts the cursor in the field, Enter in the
   field breaks the line, Esc goes back to the row, and only Command+Enter or Record the answer sends.
   The question's own line is left out of the text while the card asks it; from the first typed letter
@@ -92,7 +102,9 @@ Needs input), and the waiting count stays on its tile.
   opens that dock on the answer's own conversation, though the folder has a later one;
   the link is absent before the agent starts, and once Atlas talks to another tool in this folder. The
   card keeps the words, and shows the agent's step at hand and the time, with Cancel until the agent starts and Stop
-  after; the person may move on or leave. The question leaves the title bar's and the rail's counts at once.
+  after; the person may move on or leave. An agent that asks in its own terminal before it begins, such as
+  whether the folder is trusted, stands here as a stopped agent whose button opens that terminal, and the
+  card says that it waits. The question leaves the title bar's and the rail's counts at once.
   While that question, or the request its agent waits on, is open here, the page is that run's notice
   and the run card stays away; beside another item, or on another screen, the card stands.
 - What became of the answer is read from the document, never from what the agent says: written, naming
@@ -149,7 +161,7 @@ Needs input), and the waiting count stays on its tile.
   itself would show no Keep (several memory folders and none chosen, managed
   settings, or no check yet) the button is Open in Improve, as Enter is.
   Decision `e454cf78`.
-- Press Enter or the stage's first button on a kept document or a session, or Open the conversation on a
+- Press Enter or the stage's first button on a kept document that could not be read or on a session, or Open the conversation on a
   request's card, to open where it
   is decided: the conversation on the screen that holds the card, the
   document, or Work. The way to a question's concept on the map stands beside its path. A row settled elsewhere before the press opens nothing,
@@ -217,8 +229,8 @@ Needs input), and the waiting count stays on its tile.
 
 ## Limits
 
-- A kept document is not answered here: no writer may change one. No answer is suggested, and none is
-  given to several questions at once.
+- A kept document is answered one question at a time, and only by the person's own words. No answer is
+  suggested, and none is given to several questions at once.
 - The typed words of a sent answer are gone from Atlas when the app closes; the conversation keeps
   them.
 - A Claude Code row has only the age since this page first saw it waiting,

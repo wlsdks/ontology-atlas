@@ -204,7 +204,9 @@
   --map-safe-inset-left: 40;
   --map-safe-inset-right: 40;
   --map-safe-inset-top: 40;
-  --map-safe-inset-bottom: 56;
+  --map-safe-inset-bottom: 40;
+  /* A handful of concepts fills the pane as a dozen does. */
+  --map-camera-scale-max: 3.2;
 
   canvas {
     mask-image: linear-gradient(90deg, transparent, #000 4.5rem), linear-gradient(transparent, #000 2rem, #000 calc(100% - 2rem), transparent);

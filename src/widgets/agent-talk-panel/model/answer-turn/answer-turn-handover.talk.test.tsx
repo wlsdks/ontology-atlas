@@ -131,6 +131,21 @@ describe('the one conversation of Needs you and Unverified', () => {
     expect(claude.asksToOpen).toBe(1);
   });
 
+  it('waits for the person while the agent asks in its terminal before it begins, and tells every screen of it', async () => {
+    claude = newClaude({ asksToTrust: true });
+    render(<App><NeedsYou /></App>);
+    await send(ASKED[0]!);
+    await inTalk(() => claude.talk.tell({ kind: 'asks-first', asks: 'trusts-the-folder' }));
+    await waitFor(() => expect(turnOf(ASKED[0]!)?.phase).toBe('asking'));
+    const wait = chatWaits.read().get(turnOf(ASKED[0]!)?.waitKey ?? '');
+    expect(wait?.ask?.target, 'its row leads to the question').toContain('talk.away.trusts');
+    expect(wait?.answer, 'no other screen can press Yes for the person').toEqual({ kind: 'openThere' });
+
+    await inTalk(() => { claude.talk.tell({ kind: 'asks-first', asks: null }); claude.trusted(); });
+    await waitFor(() => expect(turnOf(ASKED[0]!)?.phase).toBe('writing'));
+    expect(chatWaits.read().size).toBe(0);
+  });
+
   it('is named by the screen the answer was sent from, also once Review seats it', async () => {
     const screenOf = () => folderBusyFor('map:chat', ROOT)?.screen;
     const view = render(<App><NeedsYou /></App>);

@@ -205,8 +205,8 @@ test.describe('the launch asks which folder when it knows more than one', () => 
       .first();
     const otherLabel = (await otherRow.getByTestId('recent-vault-name').innerText()).trim();
     await otherRow.getByTestId('recent-vault-open').click();
-    // The opening pane's chip sits in a title bar and leaves with the pane; the map draws its own in its command bar.
-    const mapChip = page.locator('[data-testid="vault-switch-chip"][data-place="segment"]');
+    // The opening pane's chip leaves with the pane; the map draws its own in its title bar.
+    const mapChip = page.locator('[data-testid="topology-folder-chip"] [data-testid="vault-switch-chip"]');
     await expect(mapChip).toBeVisible({ timeout: 60_000 });
     /*
      * The chip label keeps both ends of the name around an ellipsis: the head names the folder

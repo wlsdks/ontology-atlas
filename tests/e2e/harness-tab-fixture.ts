@@ -3,6 +3,7 @@ import { askAgentFileScan } from "../../scripts/design/look/agent-file-scan-prog
 import { askServeProgram } from "../../scripts/design/look/source-text-program.mjs";
 import { serveProjectSource } from "../../scripts/design/look/project-source-program.mjs";
 import { answerFlatLayouts } from "./fake-layout-command";
+import { fakeOperations } from "./fake-operations";
 import { serveOpenFolderFromReads } from "./fake-open-folder";
 
 import { seedFirstRunSeen } from "./first-run-seed";
@@ -545,6 +546,7 @@ export async function installHarnessRuntime(
       projectSlug: HARNESS_PROJECT_SLUG,
     },
   );
+  await fakeOperations(page, { project_start: () => ({ kind: "unread", why: "not-supported-here" }) });
   await pickedFolderOpens(page);
   await answerFlatLayouts(page);
   await serveOpenFolderFromReads(page);

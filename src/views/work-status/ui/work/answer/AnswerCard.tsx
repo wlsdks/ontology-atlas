@@ -10,7 +10,7 @@ import type { OpenTerminal } from '@/features/terminal';
 import { NO_DRAFT, type Draft } from '@/shared/lib/agent-chat/choice-draft';
 
 import { type TaskAsksState } from '../../../model/work/task-asks';
-import { useAnswerGuard } from '../../ask/use-answer-guard';
+import { useAnswerGuard } from '@/widgets/work-monitor';
 import { FOCUS_CLASS } from '../work-classes';
 import { AboutAsked, AskedThing } from './AskedThing';
 import { useTitleOf } from './asked-words';

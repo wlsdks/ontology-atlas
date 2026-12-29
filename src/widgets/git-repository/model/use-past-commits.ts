@@ -32,11 +32,14 @@ export function hasLeft(hash: string, before: PastCommits, now: PastCommits): bo
   return !now.more || before.commits.slice(at + 1).some((each) => named.has(each.hash));
 }
 
-/** `before` with the pages after it, until `wanted` commits are read; `null` once a newer question was asked. */
-async function readPages(vaultPath: string, wanted: number, before: PastCommits, isNewest: () => boolean): Promise<PastCommits | null> {
+/**
+ * `before` with the pages after it, until `wanted` commits are read; `null` once a newer question was asked.
+ * `isOfAll`: the history shows every branch, so a search in it names no commit to start from and looks through them all.
+ */
+async function readPages(vaultPath: string, wanted: number, before: PastCommits, isOfAll: boolean, isNewest: () => boolean): Promise<PastCommits | null> {
   let next = before;
   while (next.more && next.commits.length < wanted) {
-    const page = await gitRepositoryHistory(vaultPath, { from: next.from, skip: next.commits.length, query: next.query });
+    const page = await gitRepositoryHistory(vaultPath, { from: isOfAll && next.query !== null ? null : next.from, skip: next.commits.length, query: next.query });
     if (!page || !isNewest()) return null;
     next = { ...next, commits: [...next.commits, ...page.commits], from: page.from, more: page.more };
   }
@@ -77,7 +80,7 @@ export function usePastCommits(vaultPath: string, { id, head }: CommitsOf, typed
       asked.current += 1;
       const mine = asked.current;
       const isNewest = () => mine === asked.current;
-      readPages(vaultPath, wanted, before ?? { commits: [], from: id === null ? null : (head ?? null), more: true, query: forQuery, head: head ?? null }, isNewest).then(
+      readPages(vaultPath, wanted, before ?? { commits: [], from: id === null ? null : (head ?? null), more: true, query: forQuery, head: head ?? null }, id === null, isNewest).then(
         (next) => {
           if (!next) return;
           setFailed(false);
@@ -116,7 +119,7 @@ export function usePastCommits(vaultPath: string, { id, head }: CommitsOf, typed
       asked.current += 1;
       return;
     }
-    // Which commit the branch stands on comes with the changed files; until then nothing is asked twice.
+    // Which commit the branch stands on comes with the names or the changed files; until then nothing is asked twice.
     if (head === undefined || (isCurrent && readAfter.current === acts)) return;
     readAfter.current = acts;
     retry();
