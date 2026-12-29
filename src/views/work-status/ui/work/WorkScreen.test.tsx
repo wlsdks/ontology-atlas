@@ -845,7 +845,7 @@ it('says nothing of rules on a task that reads its folder\'s own', async () => {
   for (const part of ['work-rules', 'work-rules-both', 'work-keep-rules', 'work-on-folder-rules']) expect(screen.queryByTestId(part)).toBeNull();
 });
 
-it.each<[RulesUnusable, string[]]>([
+it.each<[Exclude<RulesUnusable, 'copyChanged'>, string[]]>([
   ['otherProgram', ['work-continue', 'work-on-folder-rules']],
   ['settingsUnread', ['work-continue', 'work-on-folder-rules']],
   ['noRoom', ['work-continue', 'work-on-folder-rules']],
