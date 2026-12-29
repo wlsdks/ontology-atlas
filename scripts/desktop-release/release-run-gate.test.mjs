@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { earlierRuns, newestCountedRuns, parseGateArgs, readUntilSettled, rerunOrWaitStep, sameTreeRuns } from "./release-run-gate.mjs";
+import { earlierRuns, listWorkflowRuns, newestCountedRuns, parseGateArgs, readUntilSettled, rerunOrWaitStep, sameTreeRuns } from "./release-run-gate.mjs";
 
 const sha = "a".repeat(40);
 const refuse = (message) => {
@@ -137,4 +137,35 @@ test("an older commit's manual run counts only while its verdict still stands, a
   // Many runs of other branches hide none, and a red one of older files may be what was repaired since.
   assert.deepEqual(taken.map(({ databaseId, status, conclusion }) => [databaseId, status, conclusion]), [[1, "completed", "success"], [1, "in_progress", ""]]);
   assert.match(taken[0].url, /^https:\/\/run\/1 on 1{12}, which the release differs from only in files this check does not read$/);
+});
+
+test("a question GitHub did not answer is no word on an older run, and the next look asks it again", () => {
+  const dir = mkdtempSync(join(tmpdir(), "release-run-gate-"));
+  const gh = join(dir, "gh");
+  const older = "e".repeat(40);
+  const answer = (says) => {
+    writeFileSync(gh, `#!/usr/bin/env node
+const line = process.argv.slice(2).join(" ");
+if (line.includes("/compare/") && ${JSON.stringify(says)}) { console.error(${JSON.stringify(says)}); process.exit(1); }
+process.stdout.write(line.startsWith("run list") ? "[]" : line.includes("/compare/") ? ${JSON.stringify(JSON.stringify({ status: "identical" }))} : ${JSON.stringify(JSON.stringify({ workflow_runs: [branchRun({ head_sha: older, head_commit: { tree_id: "d".repeat(40) } })] }))});
+`);
+    chmodSync(gh, 0o755);
+  };
+  const before = process.env.OATLAS_GH_BIN;
+  process.env.OATLAS_GH_BIN = gh;
+  const list = (commit) => listWorkflowRuns({ repo, workflow: "e2e.yml", sha: commit, tree, isHarmless: () => true, fail: (message) => { throw new Error(message); } }).length;
+  try {
+    for (const lost of ["connect: network is unreachable", "gh: Server Error (HTTP 502)", "gh: Bad credentials (HTTP 401)"]) {
+      answer(lost);
+      assert.throws(() => list(sha), new RegExp(lost.slice(0, 12)));
+    }
+    answer("gh: Not Found (HTTP 404)");
+    assert.equal(list("f".repeat(40)), 0, "a commit GitHub does not know stands for nothing");
+    answer("");
+    assert.equal(list(sha), 1);
+  } finally {
+    if (before === undefined) delete process.env.OATLAS_GH_BIN;
+    else process.env.OATLAS_GH_BIN = before;
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

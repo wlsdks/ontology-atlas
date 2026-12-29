@@ -331,8 +331,10 @@ any stop. It starts nothing on a branch whose `.github/workflows` are not
 `main`'s, which admission would refuse, nor before the release facts pass the
 check that admission repeats on the tag; it reads your checkout, which must hold
 the branch as pushed. Anything else that lands on `main` meanwhile costs nothing.
-A change of a workflow costs the whole preparation, so hold such merges back
-until the release is out.
+A change of a workflow, or a stable release published meanwhile, costs the whole
+preparation, so hold such merges back until the release is out. When a workflow
+changes in the minutes of the landing itself, the version is on `main` without a
+tag: prepare `main`'s head (`--ref=main`) and put the tag on that.
 
 The release then takes the files and counts those runs, because its tag holds the
 same Git tree. After a repair only what it could have changed runs again
