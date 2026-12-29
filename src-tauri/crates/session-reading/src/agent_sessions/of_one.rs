@@ -48,7 +48,10 @@ pub enum NotEnded {
 /// Two programs in one conversation would write over each other, so it is given only once none has it.
 pub fn ended_session(running: &Running, pid: u32) -> Result<EndedSession, NotEnded> {
     let budget = Budget::of(<WorkStatusAgentSessions as Fetch>::DEADLINE);
-    let agents = agents_now(running, &budget).ok_or(NotEnded::NotTold)?;
+    // An older listing may still show the program that Atlas itself just asked who is signed in.
+    let agents = super::list_is_on().then(|| running.agents_anew(&budget));
+    let agents = agents.and_then(|agents| agents.ok().and_then(agent_processes::of_now));
+    let agents = agents.ok_or(NotEnded::NotTold)?;
     let working_folder = running.data_folder.as_deref().ok_or(NotEnded::NotTold)?;
     let mut held = once_free(&budget).ok_or(NotEnded::NotTold)?;
     let reader = held.get_or_insert_with(Reader::default);
@@ -73,18 +76,14 @@ fn once_free(budget: &Budget) -> Option<MutexGuard<'static, Option<Reader>>> {
     }
 }
 
-fn agents_now(running: &Running, budget: &Budget) -> Option<Vec<AgentProcess>> {
+/// Every agent program that runs now, once the list was read on its pace. `None` where that cannot be told.
+fn agents_after_a_read(running: &Running) -> Option<Vec<AgentProcess>> {
     if !super::list_is_on() {
         return None;
     }
-    let agents = running.agents(budget);
-    agents.ok().and_then(agent_processes::of_now)
-}
-
-/// Every agent program that runs now, once the list was read on its pace. `None` where that cannot be told.
-fn agents_after_a_read(running: &Running) -> Option<Vec<AgentProcess>> {
     let budget = Budget::of(<WorkStatusAgentSessions as Fetch>::DEADLINE);
-    let agents = agents_now(running, &budget)?;
+    let agents = running.agents(&budget);
+    let agents = agents.ok().and_then(agent_processes::of_now)?;
     read_held(
         &Folders::default(),
         &agents,
