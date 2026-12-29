@@ -368,6 +368,15 @@ fn a_long_name_gives_way_and_the_rest_before_it() {
 }
 
 #[test]
+fn a_page_inside_an_app_is_told_in_words_and_not_as_macos_calls_it() {
+    let mut read = overview();
+    read.holders = vec![held(By::Program(super::WEB_PAGE_PROCESS.into()), 4.6, 10)];
+    let load = Load::Read(read);
+    let layout = over(ThisMac { load, ..mac() }, &[], 900.0);
+    assert_eq!(said(figure(&layout, Figure::Cpu))[3], "Web page in an app");
+}
+
+#[test]
 fn a_session_is_named_with_its_project_where_the_panel_lists_several() {
     let works = vec![
         session("a", "shop", Some("fix"), State::Works),

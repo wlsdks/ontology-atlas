@@ -17,6 +17,7 @@ pub(in super::super) enum OfMac<'a> {
     Gigabytes(&'a str),
     OfGigabytes(u32),
     /// Everything but the one that is named.
+    WebPage,
     Other,
     Reading,
     NotRead,
@@ -69,6 +70,12 @@ impl OfMac<'_> {
             ],
             Self::Gigabytes(size) => every(format!("{size} GB")),
             Self::OfGigabytes(size) => every(format!("/ {size} GB")),
+            Self::WebPage => same([
+                "Web page in an app",
+                "앱 속 웹 화면",
+                "アプリ内のWeb画面",
+                "应用内网页",
+            ]),
             Self::Other => same(["other", "그 밖", "その他", "其他"]),
             Self::Reading => same(["Reading", "읽는 중", "読み取り中", "正在读取"]),
             Self::NotRead => same([
