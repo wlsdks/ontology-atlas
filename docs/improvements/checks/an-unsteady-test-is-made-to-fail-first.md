@@ -84,8 +84,14 @@ they went from 189 px to 114 px, the numbers CI had printed. The browser did not
 on the Mac, so there the spec did not fail; what was checked is that the buttons now stay still while
 the spec measures.
 
-A flight made linear on purpose is still refused by the neural judge, 5 of 5. The camera rule was
-compared by calculation only, on moves of known length; five attempts to slow the arrow key's own move in
+The neural judge needed a second repair: the next full run read 56% at half time, under its 60%. It wrote
+down the clock where the map moves by the frame's own time, and it measured to a landing that a late
+frame puts off. It now compares the dome's speed before and after the middle of its turn, at the frame's
+own time, and leaves the landing out. The flight reads 3.44 times with steady frames and 1.81 to 3.40
+with frames up to 500 ms late, 13 of 13 over the bar of 1.2. A flight made linear on purpose was refused
+12 of 12, and read 1.00 each time it had frames enough to judge. The pan is no longer judged there.
+
+The camera rule was compared by calculation only, on moves of known length; five attempts to slow the arrow key's own move in
 the app did not reach it. With steady frames both rules agree. With frames up to 200 ms late the old
 one refused 34% of good 420 ms moves and the new one none, but the new one then catches 36% of 700 ms
 moves, where the old one caught all.
