@@ -67,7 +67,8 @@ impl FailureCode for RuleVersionSaveFailure {
 
 impl Operation for RuleVersionSave {
     const NAME: &'static str = "rule_version_save";
-    const SUMMARY: &'static str = "Saves the rules that stand in a project's folder as its next version.";
+    const SUMMARY: &'static str =
+        "Saves the rules that stand in a project's folder as its next version.";
 }
 
 impl Act for RuleVersionSave {
@@ -118,10 +119,7 @@ impl Performs<RuleVersionSave> for StartedWork {
 }
 
 /// The number it would get. Another number means that somebody saved meanwhile.
-fn look(
-    work: &StartedWork,
-    target: &RuleVersionSaveTarget,
-) -> Result<u32, RuleVersionSaveFailure> {
+fn look(work: &StartedWork, target: &RuleVersionSaveTarget) -> Result<u32, RuleVersionSaveFailure> {
     Ok(work.next_rules(&target.folder)?)
 }
 

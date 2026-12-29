@@ -34,7 +34,8 @@ fn rule_version_use_sees_what_the_model_reads_now() {
 fn rule_version_use_has_a_test_for_each_failure() {
     let desk = Desk::new();
     desk.save_rules("one");
-    let refused = |target: RuleVersionUseTarget| look(&desk.work, &target).map_err(|why| why.code());
+    let refused =
+        |target: RuleVersionUseTarget| look(&desk.work, &target).map_err(|why| why.code());
     let of_nobody = RuleVersionUseTarget {
         folder: desk.at("not-granted"),
         ..target(&desk, "opus", 1)

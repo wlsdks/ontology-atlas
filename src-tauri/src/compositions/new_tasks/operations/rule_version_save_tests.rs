@@ -1,7 +1,7 @@
 use std::fs;
 
 use atlas_contract::FailureCode;
-use started_work::{RulesNotKept};
+use started_work::RulesNotKept;
 
 use super::{RuleVersionSaveFailure, RuleVersionSaveTarget, look};
 use crate::compositions::new_tasks::operations::new_task_setting_keep::tests::Desk;

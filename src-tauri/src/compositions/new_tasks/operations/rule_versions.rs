@@ -30,8 +30,7 @@ pub(crate) enum RuleVersionsOutput {
 
 impl Operation for RuleVersions {
     const NAME: &'static str = "rule_versions";
-    const SUMMARY: &'static str =
-        "The versions of a project's rules that are saved, and whether its folder is as one of them.";
+    const SUMMARY: &'static str = "The versions of a project's rules that are saved, and whether its folder is as one of them.";
 }
 
 impl Fetch for RuleVersions {

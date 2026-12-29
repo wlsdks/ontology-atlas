@@ -21,8 +21,7 @@ pub(crate) struct RuleVersionUseInput {
 
 #[wire(output)]
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct RuleVersionUsed {
-}
+pub(crate) struct RuleVersionUsed {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RuleVersionUseFailure {
@@ -68,7 +67,8 @@ impl FailureCode for RuleVersionUseFailure {
 
 impl Operation for RuleVersionUse {
     const NAME: &'static str = "rule_version_use";
-    const SUMMARY: &'static str = "Says which version of a project's rules the next tasks of a model read, or that it stays.";
+    const SUMMARY: &'static str =
+        "Says which version of a project's rules the next tasks of a model read, or that it stays.";
 }
 
 impl Act for RuleVersionUse {

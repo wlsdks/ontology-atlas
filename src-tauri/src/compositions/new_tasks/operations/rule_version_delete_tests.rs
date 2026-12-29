@@ -47,5 +47,8 @@ fn rule_version_delete_has_a_test_for_each_failure() {
     fs::write(desk.list_of_rules(), "{").unwrap();
     let unread = target(&desk, 1);
     assert_eq!(refused(unread), Err("rule-version-delete-file-unread"));
-    assert_eq!(code(RulesNotKept::NotSaved), "rule-version-delete-not-saved");
+    assert_eq!(
+        code(RulesNotKept::NotSaved),
+        "rule-version-delete-not-saved"
+    );
 }

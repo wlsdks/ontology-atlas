@@ -20,8 +20,7 @@ pub(crate) struct RuleVersionDeleteInput {
 
 #[wire(output)]
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct RuleVersionDeleted {
-}
+pub(crate) struct RuleVersionDeleted {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum RuleVersionDeleteFailure {
@@ -66,7 +65,8 @@ impl FailureCode for RuleVersionDeleteFailure {
 
 impl Operation for RuleVersionDelete {
     const NAME: &'static str = "rule_version_delete";
-    const SUMMARY: &'static str = "Deletes a saved version of a project's rules that no model and no task uses.";
+    const SUMMARY: &'static str =
+        "Deletes a saved version of a project's rules that no model and no task uses.";
 }
 
 impl Act for RuleVersionDelete {
