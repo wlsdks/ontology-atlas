@@ -19,6 +19,12 @@ describe('ticketHistory', () => {
     expect(told).toEqual(['began', 'went-on', 'c2 c1', 'found', 'c3', 'closed', 'merged']);
   });
 
+  it('tells what one agent found within a minute as one thing, in the order it was written', () => {
+    const found = [{ foundAt: at(2), by: null, text: 'one' }, { foundAt: at(2), by: null, text: 'two' }, { foundAt: at(2), by: 'codex', text: 'three' }, { foundAt: at(3), by: 'codex', text: 'four' }];
+    const told = ticketHistory(openedOf({ row: rowOf('T-1', { beganAt: at(0) }), found }));
+    expect(told.flatMap((event) => (event.kind === 'found' ? [event.texts] : []))).toEqual([['one', 'two'], ['three'], ['four']]);
+  });
+
   it('keeps the branch the work began on after it went on in another', () => {
     expect(firstBranchOf(ticket)).toBe('feat/a');
     expect(firstBranchOf(openedOf({ row: rowOf('T-1', { branch: 'feat/only' }) }))).toBe('feat/only');

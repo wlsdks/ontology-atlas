@@ -88,9 +88,10 @@ alone tells that it works.
   press makes a ticket of a line or says it is not needed; both show under the
   list and can be undone, also once the ticket that was made is deleted. A line that three tickets or more left
   leads to all of them.
-- **History** tells all that happened, the newest first: when it was written, who
+- **History** tells all that happened on one line of time, the newest first: when it was written, who
   began it on which branch, each time its scope grew and why, a branch it moved to,
-  what was found, its commits by hash and subject, how it was closed and its merge.
+  what was found, its commits, each of which opens in Git, how it was closed and
+  its merge.
 - A line another agent than the ticket's own wrote names it quietly at its end,
   *by Codex*. The ticket's own agent is not named on a line.
 - The one press at the top right opens the task in Work while it waits or works,

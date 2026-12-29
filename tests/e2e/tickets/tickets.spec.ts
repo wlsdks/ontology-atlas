@@ -213,6 +213,7 @@ test("the state, the parts of a ticket and its history are told apart, and the p
   const history = page.getByTestId("ticket-history");
   await expect(history.getByRole("heading").first()).toHaveText("Merged");
   await expect(history.getByRole("heading").last()).toHaveText("Began");
+  await expect(history.getByRole("link", { name: "test(orders): cover each reason" })).toHaveAttribute("href", /\/git\/?\?commit=/);
   await row(page, "T-23").click();
   await expect(page.getByTestId("ticket-standing")).toContainText("Working");
   await expect(history).toContainText("feat/shop-23");
