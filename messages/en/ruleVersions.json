@@ -28,7 +28,7 @@
     "unreadable": "The saved rule versions cannot be read now. Read the files again to try once more."
   },
   "copyStillRead": "Another agent in this worktree still reads saved rules, so nothing was started. End it, then try again.",
-  "copyStays": "A copy of saved rules is still in .claude/rules/atlas-version of this worktree and could not be removed. The agent would read both sets of rules, so nothing was started. Delete that folder, then try again.",
+  "copyStays": "A copy of saved rules is still in .claude/rules/atlas-version of this worktree and could not be removed. The agent would read both sets of rules, so nothing was started. Try again, and if it stays, see what is in that folder.",
   "onFolder": "Start with my folder's rules",
   "tryAgain": "Try again",
   "keepAsk": "Use rules v{number} for {model} from now on?",
