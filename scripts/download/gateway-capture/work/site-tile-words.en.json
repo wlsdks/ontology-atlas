@@ -1,0 +1,14 @@
+{
+  "refund": "Put the order number in the refund mail",
+  "ship": "Fix the free shipping bug",
+  "search": "Find an order by phone number",
+  "question": "Does a return after a partial refund bring the shipping fee back?",
+  "part": "Refund Processing",
+  "why": "Send one refund mail to the test inbox",
+  "asked": "The remote-area fee also applies when shipping is free. Write that down.",
+  "answered": "Done. The shipping fee page now says that remote areas pay extra even over 50,000 won, and the coupon page points to it.",
+  "work": "Work",
+  "own": "My own",
+  "browser": "Browser",
+  "editor": "Editor"
+}
