@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import type { AgentSessionRow } from '@/shared/lib/work-status/tauri-work-status';
 
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
-import { workRowsOf, waitsForPerson } from '../ui/work/work-rows';
+import { workRowsOf, waitsForPerson } from './tasks/work-rows';
 import { monitorOf } from './monitor.fixture';
 import { useTaskSessions } from './use-task-sessions';
 

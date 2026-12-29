@@ -7,15 +7,11 @@ import { newestStepOf } from '@/shared/lib/work-status/signals/running-board';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
 import type { RowStanding } from '../../model/talk/row-standing';
-import { hasEnded } from '../../model/work/work-desk';
+import { hasEnded, isOnlyRunning, type ListRow, LiveStepLine, runsElsewhere, type SeenDoing, useAge, waitsForPerson } from '@/widgets/work-monitor';
 import { useAskQuestion } from '../ask/ask-words';
-import { isOnlyRunning, type ListRow } from '../sessions/list-layout';
-import { LiveStepLine } from '../sessions/StepLine';
-import { useAge } from '../sessions/use-age';
 import { useTitleOf } from './answer/asked-words';
 import { useSecondsSince } from './use-seconds-since';
 import { isFolderAway, lostPlaceOf, usePlaceWords } from './use-place-words';
-import { runsElsewhere, waitsForPerson, type SeenDoing } from './work-rows';
 
 /** Letters of the code face, 6px each, that the line has room for. */
 const COMMAND_ROOM = 32;

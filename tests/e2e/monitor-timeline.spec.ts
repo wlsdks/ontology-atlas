@@ -6,7 +6,7 @@ import { failOnConsoleNoise, openView, setHidden, setLoad } from "./work-status-
 /**
  * Work's Timeline with the bridge stubbed: criterion 6 of `docs/specs/2026-12-22-work-monitor.md`.
  * What is drawn from which sample, the scale, the peaks, the bands and the commits are proven beside
- * their functions in `src/views/work-status/ui/timeline`; here the page draws them on a running clock.
+ * their functions in `src/views/this-computer/ui/chart`; here the page draws them on a running clock.
  */
 
 const plate = (page: Page) => page.getByTestId("timeline-peak");

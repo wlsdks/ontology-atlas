@@ -16,18 +16,13 @@ import { useTellTheBar } from '@/shared/lib/work-status/work-in-the-bar';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { PageHeaderBar } from '@/shared/ui';
 
-import type { Monitor } from '../../model/monitor-view';
-import type { SessionListLine } from '../../model/session-list-line';
-import { useOpenArrivingTask } from '../../model/use-arriving-session';
-import { agentTerminalOf, canGoOn, NEW_TASK, plainTerminalsOf, programStateOf, runsAgent, shownPlainOf, stageTerminalOf } from '../../model/work/work-desk';
+import type { Monitor, SessionListLine } from '@/widgets/work-monitor';
+import { agentDoingOf, agentTerminalOf, ComputerPanel, inHeldOrder, type ListRow, listRowsOf, rowNameOf, runsAgent, runsElsewhere, seenDoing, taskNamesOf, useLowDisk, useOpenArrivingTask, waitsForPerson, withNames, type WorkRow, workRowsOf, WorkStatusReads } from '@/widgets/work-monitor';
+import { canGoOn, NEW_TASK, plainTerminalsOf, programStateOf, shownPlainOf, stageTerminalOf } from '../../model/work/work-desk';
 import { asksSinceDone, rowStandingApart, type RowStanding } from '../../model/talk/row-standing';
 import { useTaskProjects } from '../../model/work/task-projects';
 import { worktreesHereOf } from '../../model/work/worktrees-here';
 import { MonitorSpeech } from '../bar/MonitorSpeech';
-import { WorkStatusReads } from '../WorkStatusReads';
-import { ComputerPanel } from '../resources/ComputerPanel';
-import { useLowDisk } from '../resources/use-low-disk';
-import { listRowsOf, type ListRow } from '../sessions/list-layout';
 import { workDesk } from './desk';
 import { useRowWords } from './came/use-came-words';
 import { WhatCameBlock } from './came/WhatCameBlock';
@@ -64,12 +59,10 @@ import { cameInRow } from './row-line';
 import { headOf } from './came/what-came';
 import { useTaskAddress } from '../../model/work/use-task-address';
 import { useTaskChanges } from './use-task-changes';
-import { rowNameOf, taskNamesOf, withNames } from './task-names';
 import { useTaskEnds } from './use-task-ends';
 import { useTreesWords } from './use-trees-words';
 import { WorkList } from './WorkList';
 import { pageAsks } from './answer/page-asks';
-import { agentDoingOf, inHeldOrder, runsElsewhere, seenDoing, waitsForPerson, workRowsOf, type WorkRow } from './work-rows';
 
 /** From the conversation to its terminal and back; with Control alone the letter belongs to the program. */
 const placeKey = () => (isApplePlatform() ? { key: 'j', meta: true, withoutShift: true, withoutControl: true, alt: false } : { key: 'j', meta: true, shift: true, alt: false });

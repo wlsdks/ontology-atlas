@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import type { MonitorSession } from '../../model/monitor-view';
-import { SessionTile } from '../SessionTile';
+import type { MonitorSession } from '@/widgets/work-monitor';
+import { SessionTile } from '@/widgets/work-monitor';
 import type { PlotFrame } from './timeline-layout';
 import { NAMED_FROM, type Moment, type Unit } from './timeline-series';
 import { totalOf } from './timeline-work';

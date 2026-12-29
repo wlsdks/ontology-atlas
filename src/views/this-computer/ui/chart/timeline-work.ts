@@ -1,7 +1,7 @@
 import { pidOfAgentKey } from '@/shared/lib/work-status/signals/running-board';
 import type { TrailStep, WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
 
-import type { HeldHand, Monitor, MonitorSession } from '../../model/monitor-view';
+import type { HeldHand, Monitor, MonitorSession } from '@/widgets/work-monitor';
 import type { TimeWindow } from './timeline-series';
 
 /** What the sessions did under the line: commands, failed steps, commits and tool uses. */

@@ -10,7 +10,7 @@ import type { MonitorGo } from '../../model/monitor-view';
 import { useMonitor } from '../../model/use-monitor';
 import { useWorkRepository } from '../../model/use-work-repository';
 import { useWorkStatus } from '../../model/use-work-status';
-import { withTaskNames } from '../work/task-names';
+import { withTaskNames } from '../../model/tasks/task-names';
 import { ComputerPanel } from './ComputerPanel';
 
 /** The tasks Atlas started, for the names their agents go by in Work. */

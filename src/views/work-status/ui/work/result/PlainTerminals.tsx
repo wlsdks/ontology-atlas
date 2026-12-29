@@ -8,7 +8,8 @@ import { IconButton, TabBar } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { TerminalPane, type OpenTerminal } from '@/features/terminal';
 
-import { plainTerminalsOf, programStateOf, runsAgent, shownPlainOf, type DeskState, type ProgramState, type WorkDesk } from '../../../model/work/work-desk';
+import { plainTerminalsOf, programStateOf, shownPlainOf, type DeskState, type ProgramState, type WorkDesk } from '../../../model/work/work-desk';
+import { runsAgent } from '@/widgets/work-monitor';
 import { HeadQuestion } from '../head/HeadQuestion';
 import { StateGlyph } from '../StateGlyph';
 import { RAISED_CLASS } from '../work-classes';

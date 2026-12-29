@@ -1,7 +1,7 @@
 import type { LoadHistory, Usage } from '@/shared/lib/work-status/signals/load-history';
 import { pidOfAgentKey } from '@/shared/lib/work-status/signals/running-board';
 
-import type { MonitorAddress, MonitorSession } from '../../model/monitor-view';
+import type { MonitorAddress, MonitorSession } from '@/widgets/work-monitor';
 
 /**
  * What the chart draws of the load history: values where they were read, and a named stretch

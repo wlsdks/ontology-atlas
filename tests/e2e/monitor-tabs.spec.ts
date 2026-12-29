@@ -9,7 +9,7 @@ import { FOUR_PIDS, REPO_ROOT, bridgeCalls, chooseOtherFolder, failOnConsoleNois
 /**
  * Moving about in Work, with the bridge stubbed: the list never leaves; the worktrees and the chart open beside
  * it, each with its place in the address, and the panel of this computer rises over them from the bar at the
- * foot of the window. The address's rules are proven in `src/views/work-status/model/monitor-address.test.ts`.
+ * foot of the window. The address's rules are proven in `src/widgets/work-monitor/model/monitor-address.test.ts`.
  */
 
 const GB = 1024 ** 3;

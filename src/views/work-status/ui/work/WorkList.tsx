@@ -11,10 +11,9 @@ import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
 import type { RowStanding } from '../../model/talk/row-standing';
 import type { TaskChangesRead } from '../../model/work/changes-reader';
-import type { Monitor } from '../../model/monitor-view';
+import type { ListRow, Monitor } from '@/widgets/work-monitor';
 import type { DeskState } from '../../model/work/work-desk';
-import type { ListRow } from '../sessions/list-layout';
-import { useFrozen } from '../sessions/use-frozen';
+import { inHeldOrder, useFrozen, waitsForPerson, type WorkRow, type WorkRows } from '@/widgets/work-monitor';
 import type { RowCame } from './came/what-came';
 import { TakenOffRow } from './TakenOffRow';
 import { lostPlaceOf } from './use-place-words';
@@ -22,7 +21,6 @@ import type { TaskSpell } from './TaskState';
 import { useHandHold } from './use-hand-hold';
 import { rowsByProject } from './rows-by-project';
 import { RAISED_CLASS, rowPressClass } from './work-classes';
-import { inHeldOrder, waitsForPerson, type WorkRow, type WorkRows } from './work-rows';
 import { WorkRowItem } from './WorkRowItem';
 
 export interface WorkListProps {

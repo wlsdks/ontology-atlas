@@ -6,8 +6,8 @@ import { cn } from '@/shared/lib/cn';
 import type { LoadHistory, Usage } from '@/shared/lib/work-status/signals/load-history';
 import { pidOfAgentKey } from '@/shared/lib/work-status/signals/running-board';
 
-import type { Monitor, MonitorSession } from '../../model/monitor-view';
-import { SessionTile } from '../SessionTile';
+import type { Monitor, MonitorSession } from '@/widgets/work-monitor';
+import { SessionTile } from '@/widgets/work-monitor';
 import { Drawing } from './Drawing';
 import { hueToken, paintSpark } from './paint-plot';
 import { momentsIn, recordOf, windowOf, type LoadRecord, type TimeWindow } from './timeline-series';

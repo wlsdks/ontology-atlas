@@ -3,9 +3,9 @@ import { useTranslations } from 'use-intl';
 
 import { useIsComputerPanelOpen } from '@/shared/lib/work-status/computer-panel';
 
-import type { Monitor, MonitorTab } from '../../../model/monitor-view';
-import { CleanupSeat } from '../../CleanupSeat';
-import { TimelineTab } from '../../timeline/TimelineTab';
+import type { Monitor, MonitorTab } from '@/widgets/work-monitor';
+import { CleanupSeat } from '@/widgets/work-monitor';
+import { TimelineTab } from '@/views/this-computer';
 import { WorktreesTab } from '../../worktrees/WorktreesTab';
 
 /** The worktrees, or this computer's last minutes, where a task would stand. `listWidth` is what the list takes of the window: the chart chooses its form by the room that is left. */

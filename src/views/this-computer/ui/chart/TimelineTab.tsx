@@ -7,10 +7,8 @@ import { useViewportBelow } from '@/shared/lib/use-viewport-below';
 import { Button } from '@/shared/ui';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 
-import type { Monitor } from '../../model/monitor-view';
-import { stepsKnownFromMs } from '../../model/steps-known';
-import { PROBE, useCodeAdvance } from '../sessions/use-code-advance';
-import { useFrozen } from '../sessions/use-frozen';
+import type { Monitor } from '@/widgets/work-monitor';
+import { PROBE, stepsKnownFromMs, useCodeAdvance, useFrozen } from '@/widgets/work-monitor';
 import { useBox, type Box } from './Drawing';
 import { MinuteTable } from './MinuteTable';
 import { Plot } from './Plot';

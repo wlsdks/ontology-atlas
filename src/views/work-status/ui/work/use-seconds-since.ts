@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
 
-import { usePageVisible } from '../../model/use-visible-clock';
+import { usePageVisible } from '@/widgets/work-monitor';
 
 /** Whole seconds since `atMs`, counted on while the page is shown; 0 while there is nothing to count. */
 export function useSecondsSince(atMs: number | null): number {

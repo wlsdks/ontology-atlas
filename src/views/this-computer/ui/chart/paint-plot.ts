@@ -1,4 +1,4 @@
-import type { SessionHue } from '../../model/monitor-view';
+import type { SessionHue } from '@/widgets/work-monitor';
 import type { Paint } from './Drawing';
 import { LANE, type PlacedBand, type PlotFrame } from './timeline-layout';
 import type { LoadRecord, Moment, Scale } from './timeline-series';

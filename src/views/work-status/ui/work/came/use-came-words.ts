@@ -1,6 +1,6 @@
 import { useTranslations } from 'use-intl';
 
-import { useAge, useRoundAge } from '../../sessions/use-age';
+import { useAge, useRoundAge } from '@/widgets/work-monitor';
 import type { CameHead, EndedHead, RowSays, RowSection } from './what-came';
 
 /** How it ended and when, for the block's head. */

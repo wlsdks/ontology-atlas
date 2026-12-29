@@ -1,6 +1,6 @@
 import type { LoadHistory } from '@/shared/lib/work-status/signals/load-history';
 
-import type { MonitorSession } from '../../model/monitor-view';
+import type { MonitorSession } from '@/widgets/work-monitor';
 import { momentsIn, recordOf, type TimeWindow, type Unread } from './timeline-series';
 import { commandIn, totalOf, usesOf, type SessionStep } from './timeline-work';
 

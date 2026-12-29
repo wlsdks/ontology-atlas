@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { EMPTY_LOAD_HISTORY, withLoadSample } from '@/shared/lib/work-status/signals/load-history';
 import type { TrailStep, WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
 
-import { FIXTURE_NOW_MS as NOW, sessionOf } from '../../model/monitor.fixture';
-import type { HeldHand, MonitorSession } from '../../model/monitor-view';
+import { FIXTURE_NOW_MS as NOW, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
+import type { HeldHand, MonitorSession } from '@/widgets/work-monitor';
 import { minutesOf } from './timeline-minutes';
 import { bandsOf, commandIn, commandOfHolders, commitsOf, failuresOf, stepsOf, usesAt, usesOf } from './timeline-work';
 

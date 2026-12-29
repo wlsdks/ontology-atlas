@@ -5,8 +5,8 @@ import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import type { RunningAgent, RunningAsk } from '@/shared/lib/work-status/signals/running-board';
 import type { WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 
-import type { MonitorSession } from '../../model/monitor-view';
-import { FIXTURE_NOW_MS, monitorOf, sessionOf } from '../../model/monitor.fixture';
+import type { MonitorSession } from '../monitor-view';
+import { FIXTURE_NOW_MS, monitorOf, sessionOf } from '../monitor.fixture';
 import { agentDoingOf, inHeldOrder, seenDoing, sessionKeysOf, workRowsOf, type WorkRow } from './work-rows';
 
 const task = (id: string, sample: number, startedAt: number): StartedTask => ({ ...startedTask, id, startedAt, folder: `/sample/repo/.claude/worktrees/feat-sample-${sample}` });

@@ -1,8 +1,7 @@
 import { useTranslations } from 'use-intl';
 
-import type { MonitorSession } from '../../model/monitor-view';
-import { SessionTile } from '../SessionTile';
-import { StepLine } from '../sessions/StepLine';
+import type { MonitorSession } from '@/widgets/work-monitor';
+import { SessionTile, StepLine } from '@/widgets/work-monitor';
 import type { MinuteRow } from './timeline-minutes';
 import { clockMinute, figure } from './timeline-words';
 

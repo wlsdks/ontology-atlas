@@ -3,8 +3,7 @@ import { useTranslations } from 'use-intl';
 import type { RunningAgent, RunningSubagent } from '@/shared/lib/work-status/signals/running-board';
 import type { AgentStep } from '@/shared/lib/work-status/tauri-work-status';
 
-import { LiveStepLine } from '../../sessions/StepLine';
-import { useAge } from '../../sessions/use-age';
+import { LiveStepLine, useAge } from '@/widgets/work-monitor';
 
 /** A lead whose last step ended this long ago, with subagents at work, is waiting for them. */
 const WAITS_AFTER_MS = 60_000;

@@ -7,7 +7,7 @@ import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
 import en from '../../../../messages/en.json';
-import { monitorOf, sessionOf } from '../model/monitor.fixture';
+import { monitorOf, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
 
 const env = vi.hoisted(() => ({
   bindings: [] as Array<{ projectSlug: string; rootPath: string }>,
@@ -43,7 +43,7 @@ vi.mock('@/shared/lib/project-source/project-source-store', () => ({
   },
 }));
 vi.mock('@/shared/lib/navigation/use-replace-search', () => ({ useReplaceSearch: () => () => undefined }));
-vi.mock('../model/use-work-status', async () => {
+vi.mock('@/widgets/work-monitor/model/use-work-status', async () => {
   const { useReducer } = await import('react');
   return {
     useWorkStatus: (root: string | null) => {
@@ -55,7 +55,7 @@ vi.mock('../model/use-work-status', async () => {
   };
 });
 /** One session waits for the person in each repository, so its task is what Work opens first there. */
-vi.mock('../model/use-monitor', () => ({
+vi.mock('@/widgets/work-monitor/model/use-monitor', () => ({
   useMonitor: ({ root }: { root: string }) => {
     const task = TASKS.find(({ repository }) => root.startsWith(repository));
     const ask = { kind: 'outside' as const, tool: 'claudeCode' as const, waitsFor: 'answer' as const, sinceMs: 0, folder: task?.folder ?? '', step: null, terminal: null, push: null };

@@ -9,7 +9,7 @@ import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { invokeOf } from '@/tests/helpers/fake-operations';
 
 import en from '../../../../../messages/en.json';
-import { monitorOf } from '../../model/monitor.fixture';
+import { monitorOf } from '@/widgets/work-monitor/model/monitor.fixture';
 import { workDesk } from './desk';
 import WorkScreen from './WorkScreen';
 

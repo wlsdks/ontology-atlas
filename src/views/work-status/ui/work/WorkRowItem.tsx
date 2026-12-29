@@ -9,10 +9,10 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { asksSinceDone, type RowStanding } from '../../model/talk/row-standing';
 import type { TaskChangesRead } from '../../model/work/changes-reader';
 import { isAnsweredUnseen } from '../../model/work/task-asks';
-import { canGoOn, hasEnded } from '../../model/work/work-desk';
+import { canGoOn } from '../../model/work/work-desk';
+import { hasEnded, runsElsewhere, useAge, useRoundAge, waitsForPerson, type WorkRow } from '@/widgets/work-monitor';
 import { useAskQuestion } from '../ask/ask-words';
-import type { ListRow } from '../sessions/list-layout';
-import { useAge, useRoundAge } from '../sessions/use-age';
+import type { ListRow } from '@/widgets/work-monitor';
 import { pageAsks } from './answer/page-asks';
 import { useRowWords } from './came/use-came-words';
 import type { RowCame } from './came/what-came';
@@ -23,7 +23,6 @@ import { AgentMark } from './AgentMark';
 import { StateGlyph } from './StateGlyph';
 import { TaskState, type TaskSpell } from './TaskState';
 import { FOCUS_CLASS, rowClass, rowPressClass } from './work-classes';
-import { runsElsewhere, waitsForPerson, type WorkRow } from './work-rows';
 
 export interface WorkRowItemProps {
   row: WorkRow;

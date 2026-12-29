@@ -1,8 +1,8 @@
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
-import { agentTerminalOf, hasEnded, type AgentDoing, runsAgent } from '../../model/work/work-desk';
-import type { Monitor } from '../../model/monitor-view';
-import { listRowsOf, type ListRow } from '../sessions/list-layout';
+import { agentTerminalOf, hasEnded, type AgentDoing, runsAgent } from './task-terminals';
+import type { Monitor } from '../monitor-view';
+import { listRowsOf, type ListRow } from '../../ui/sessions/list-layout';
 
 /** After an agent's end Monitor may still draw what it read before: it asks every 2 seconds, and an answer takes a moment. */
 const READ_BEFORE_END_MS = 4000;

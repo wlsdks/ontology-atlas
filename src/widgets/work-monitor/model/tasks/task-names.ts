@@ -1,6 +1,6 @@
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
-import type { Monitor, MonitorSession } from '../../model/monitor-view';
+import type { Monitor, MonitorSession } from '../monitor-view';
 import { sessionKeysOf, workRowsOf, type WorkRow } from './work-rows';
 
 /** The branch's own words, for a task nobody named. */

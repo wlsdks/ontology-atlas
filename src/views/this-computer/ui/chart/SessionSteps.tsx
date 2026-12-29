@@ -3,10 +3,8 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 
-import type { SessionHue } from '../../model/monitor-view';
-import { RunningBar } from '../sessions/StateWord';
-import { StepLine } from '../sessions/StepLine';
-import { useAgeWords } from '../sessions/use-age';
+import type { SessionHue } from '@/widgets/work-monitor';
+import { RunningBar, StepLine, useAgeWords } from '@/widgets/work-monitor';
 import type { SessionStep } from './timeline-work';
 import { clock } from './timeline-words';
 
