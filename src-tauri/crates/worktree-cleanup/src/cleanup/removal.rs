@@ -8,7 +8,7 @@ use super::holders;
 use super::now::{BranchNow, WorktreeNow, free_bytes};
 use super::plan::{
     Census, Item, Plan, Verdict, WorktreeTarget, fetch_and_plan, is_as_judged, is_branch_in_use,
-    recheck, settings_of,
+    plan_without_fetch, recheck, settings_of,
 };
 use super::removed::Removed;
 use crate::cleaning::Cleaning;
@@ -16,6 +16,7 @@ use crate::operations::{
     CleanupFailure, CleanupItem, CleanupKept, CleanupLeft, CleanupPlan, CleanupRemoved, FetchState,
     WorkStatusCleanup, WorkStatusCleanupInput,
 };
+use agents_at_work::asked_repository::AskedRepository;
 use agents_at_work::repository_refused::RepositoryRefused;
 use git_calls::changed::{Changed, changed};
 use git_calls::running::Part;
@@ -76,6 +77,20 @@ fn plan_shown(plan: &Plan) -> CleanupPlan {
     }
 }
 
+fn not_judged(why: &str) -> CleanupFailure {
+    match why {
+        "no-base" => CleanupFailure::NoBase,
+        _ => CleanupFailure::Repository(RepositoryRefused::Unreadable),
+    }
+}
+
+/// What a press would be offered, but for what origin would say now.
+pub(crate) fn plan_as_last_fetched(asked: &AskedRepository) -> Result<CleanupPlan, CleanupFailure> {
+    let root = repository(asked).map_err(CleanupFailure::Repository)?;
+    let plan = plan_without_fetch(&root, holders()).map_err(not_judged)?;
+    Ok(plan_shown(&plan))
+}
+
 impl Performs<WorkStatusCleanup> for Cleaning {
     type Target = Merged;
     type Seen = MergedSeen;
@@ -83,16 +98,14 @@ impl Performs<WorkStatusCleanup> for Cleaning {
     fn offer(&self, input: WorkStatusCleanupInput, _: &Budget) -> OfferOf<WorkStatusCleanup, Self> {
         let refused = |why| Halt::Refused(CleanupFailure::Repository(why));
         let root = repository(&input.repository_path).map_err(refused)?;
-        let plan = fetch_and_plan(&self.turns, &root, holders()).map_err(|why| {
-            Halt::Refused(match why {
-                "no-base" => CleanupFailure::NoBase,
-                _ => CleanupFailure::Repository(RepositoryRefused::Unreadable),
-            })
-        })?;
+        let plan = fetch_and_plan(&self.turns, &root, holders())
+            .map_err(|why| Halt::Refused(not_judged(why)))?;
         let shown = plan_shown(&plan);
         let fetch = match plan.fetch.state {
             FetchState::NoRemote => FetchState::NoRemote,
-            FetchState::Fetched | FetchState::Failed => FetchState::Fetched,
+            FetchState::Fetched | FetchState::Failed | FetchState::NotFetched => {
+                FetchState::Fetched
+            }
         };
         let target = |item: Item| {
             let seen = MergedSeen {

@@ -21,6 +21,8 @@ declare module '@/shared/lib/atlas-client/call' {
     work_status_agent_sessions: { kind: 'fetch'; input: WorkStatusAgentSessionsInput; output: AgentSessionsRead | null; code: never };
     /** The icon of an app that a program of the last reading belongs to. */
     work_status_app_icon: { kind: 'fetch'; input: WorkStatusAppIconInput; output: ProgramIcon; code: never };
+    /** What the cleanup would remove and why the rest stays, judged by origin as last fetched: it asks no remote and changes nothing. */
+    work_status_cleanup_plan: { kind: 'fetch'; input: WorkStatusCleanupPlanInput; output: CleanupPlan; code: 'cleanup-already-gone' | 'cleanup-changed' | 'cleanup-git-stopped' | 'cleanup-unsupported' | 'no-base' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' };
     /** A command as a step shows it, with its secrets masked, its kind when that is certain, and the target of an explicit `git push`. */
     work_status_command_line: { kind: 'fetch'; input: WorkStatusCommandLineInput; output: CommandLineRead; code: never };
     /** How many files changed in each drawn worktree in every ten seconds of the last hour, and when the last one did. */
@@ -475,7 +477,7 @@ isMemoryShort: boolean,
  */
 ports: number | null, } | { "kind": "off" } | { "kind": "unread", why: Why, };
 
-export type FetchState = "fetched" | "failed" | "no-remote";
+export type FetchState = "fetched" | "failed" | "not-fetched" | "no-remote";
 
 export type FilePulseRead = {
 /**
@@ -964,6 +966,8 @@ export type WorkStatusAppIconInput = {
 app: string, };
 
 export type WorkStatusCleanupInput = { repositoryPath: AskedRepository, };
+
+export type WorkStatusCleanupPlanInput = { repositoryPath: AskedRepository, };
 
 export type WorkStatusCleanupPutBackInput = {
 /**

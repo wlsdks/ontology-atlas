@@ -41,7 +41,7 @@ const KEPT_WORDS = {
   'folder-gone': 'folderGone',
   unmatched: 'unmatched',
 } as const satisfies Record<KeptReason['kind'], string>;
-const FETCH_WORDS = { fetched: 'done', failed: 'failed', 'no-remote': 'noRemote' } as const satisfies Record<FetchState, string>;
+const FETCH_WORDS = { fetched: 'done', failed: 'failed', 'no-remote': 'noRemote' } as const satisfies Record<Exclude<FetchState, 'not-fetched'>, string>;
 const STANDING_WORDS = { removed: 'done', puttingBack: 'puttingBack', partlyBack: 'partlyBack', back: 'back' } as const satisfies Record<ReturnType<typeof cleanupStanding>, string>;
 const TEXT_SECONDARY = 'text-body leading-body text-[color:var(--color-text-secondary)]';
 const TEXT_TERTIARY = 'text-label leading-label text-[color:var(--color-text-tertiary)]';
@@ -166,7 +166,7 @@ export function CleanupDialog({ state, actions }: { state: CleanupState; actions
         : t('title.running');
   const time = plan?.fetchedAt ? new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(new Date(plan.fetchedAt)) : '';
   const fetchLine = phase === 'fetching' ? t('fetch.running', { base })
-    : !plan ? null
+    : !plan || plan.fetch === 'not-fetched' ? null
       : t(`fetch.${FETCH_WORDS[plan.fetch]}`, { base, time });
   const done = removedCount(state);
   const freed = freedBytes(state);
