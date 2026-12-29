@@ -311,5 +311,6 @@
   "hand-on-not-kept": "켠 상태를 저장하지 못해서 Mac 제어를 켜지 않았어요. 다시 시도해 주세요. 계속 안 되면 디스크 공간을 확인해 주세요.",
   "hand-turned-off-again": "그사이 Mac 제어를 다시 꺼서 켜지 않았어요.",
   "round-over-time": "20분이 지나도 끝나지 않아 멈췄어요. 이미 바뀐 페이지는 바뀐 그대로 남아 있어요. 다시 실행해 주세요.",
-  "round-asks-in-the-terminal": "에이전트가 자기 터미널에서만 보이는 질문을 해서 아무도 답할 수 없었고, 실행이 끝났어요. 다시 실행해 주세요."
+  "round-asks-in-the-terminal": "에이전트가 자기 터미널에서만 보이는 질문을 해서 아무도 답할 수 없었고, 실행이 끝났어요. 다시 실행해 주세요.",
+  "settings-not-opened": "macOS 설정을 열지 못했어요. 시스템 설정의 AirDrop 및 Handoff에서 AirPlay 수신 모드를 꺼 주세요."
 }

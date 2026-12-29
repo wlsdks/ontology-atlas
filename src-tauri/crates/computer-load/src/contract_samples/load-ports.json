@@ -73,6 +73,7 @@
       "script": "vite.js",
       "startedAt": 1766397540,
       "stopPid": 311,
+      "isAirplay": false,
       "tool": "node"
     },
     {
@@ -91,6 +92,7 @@
       "script": null,
       "startedAt": null,
       "stopPid": null,
+      "isAirplay": false,
       "tool": "other"
     },
     {
@@ -111,6 +113,7 @@
       "script": "serve-built-folder.mjs",
       "startedAt": 1766395920,
       "stopPid": null,
+      "isAirplay": false,
       "tool": "node"
     }
   ],

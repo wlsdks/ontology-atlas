@@ -311,5 +311,6 @@
   "hand-on-not-kept": "Atlas could not save that Mac control is on, so it stays off. Try again. If this repeats, check your disk space.",
   "hand-turned-off-again": "Mac control was turned off again meanwhile, so it stays off.",
   "round-over-time": "Stopped after 20 minutes, before it finished. Pages it already changed stand as they are. Run it again.",
-  "round-asks-in-the-terminal": "The agent asked something that only its own terminal shows, so nobody could answer and the run ended. Run it again."
+  "round-asks-in-the-terminal": "The agent asked something that only its own terminal shows, so nobody could answer and the run ended. Run it again.",
+  "settings-not-opened": "macOS's settings did not open. Turn off AirPlay Receiver under AirDrop & Handoff in System Settings."
 }

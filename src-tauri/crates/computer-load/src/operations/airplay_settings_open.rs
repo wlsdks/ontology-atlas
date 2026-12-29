@@ -1,0 +1,49 @@
+use atlas_contract::{Cue, FailureClass, FailureCode, Gives, Operation, lists_codes, wire};
+
+use crate::this_computer::ThisComputer;
+
+/// macOS holds ports 5000 and 7000 for its AirPlay receiver, and only the person can switch it off.
+pub(crate) struct AirplaySettingsOpen;
+
+#[wire(input)]
+pub(crate) struct AirplaySettingsOpenInput {}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AirplaySettingsOpenFailure {
+    NotOpened,
+}
+
+#[lists_codes]
+impl FailureCode for AirplaySettingsOpenFailure {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::NotOpened => "settings-not-opened",
+        }
+    }
+
+    fn class(&self) -> FailureClass {
+        match self {
+            Self::NotOpened => FailureClass::Outside,
+        }
+    }
+}
+
+impl Operation for AirplaySettingsOpen {
+    const NAME: &'static str = "airplay_settings_open";
+    const SUMMARY: &'static str =
+        "Opens the page of macOS's settings that holds the switch of its AirPlay receiver.";
+}
+
+impl Cue for AirplaySettingsOpen {
+    const NEVER_WAITS: &'static str = "macOS takes the request and starts its settings by itself";
+    type Input = AirplaySettingsOpenInput;
+    type Failure = AirplaySettingsOpenFailure;
+}
+
+impl Gives<AirplaySettingsOpen> for ThisComputer {
+    fn give(&self, _: AirplaySettingsOpenInput) -> Result<(), AirplaySettingsOpenFailure> {
+        machine_calls::settings_page::open_airplay()
+            .then_some(())
+            .ok_or(AirplaySettingsOpenFailure::NotOpened)
+    }
+}

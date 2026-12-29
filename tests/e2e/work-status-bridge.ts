@@ -578,6 +578,8 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         return read;
       },
       work_status_app_icon: () => ({ png: null }),
+      airplay_settings_open: () => null,
+      work_status_ports_free: ({ ports }) => ports.map((port) => ({ port, state: state.load && "ports" in state.load && state.load.ports?.some((row) => row.ports.includes(port)) ? "taken" : "free" })),
       work_status_this_computer: () => {
         const { load } = state;
         if (system === "linux") return { kind: "unread", why: "no-source" };

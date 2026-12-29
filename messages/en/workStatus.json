@@ -175,7 +175,14 @@
       "step": "Session {number} is running <code>{command}</code> now.",
       "stopping": "Stopping…",
       "again": "Session {number} started :{port} again.",
-      "body": "The server session {number} started on :{port} stops. The session keeps working and may start it again."
+      "body": "The server session {number} started on :{port} stops. The session keeps working and may start it again.",
+      "alone": {
+        "stillRunning": "The server on :{port} is still running. Stop it in the terminal that started it or in Activity Monitor.",
+        "portClosed": "The server closed :{port} but is still running. If it stays, stop it in Activity Monitor.",
+        "portClosedHolds": "The server closed :{port} but is still running, with {memory}. If it stays, stop it in Activity Monitor.",
+        "again": "The server on :{port} started again.",
+        "body": "This server runs from a folder of this repository without a session."
+      }
     },
     "cancel": "Cancel"
   },

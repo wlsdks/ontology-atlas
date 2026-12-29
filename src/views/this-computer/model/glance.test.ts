@@ -65,7 +65,7 @@ it('stands every area on one scale that leaves room for its figure, its names an
   expect(heights.sessionsGround - 0.96 * heights.full).toBeGreaterThanOrEqual(75);
   expect(heights.programsGround - 0.4 * heights.full).toBeGreaterThanOrEqual(75);
   expect(heights.agentsGround - 0.37 * heights.full).toBeGreaterThan(heights.agentsHead + 28);
-  expect(heights.door.top + heights.door.height).toBe(box.height - 22);
+  expect(heights.doors.disk + heights.doors.height).toBe(box.height - 22);
 });
 
 it('puts the answer beside its column, and over it where a neighbour or the edge is in the way', () => {

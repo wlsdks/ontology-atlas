@@ -1,0 +1,12 @@
+---
+id: b570ddfe-0851-4a9f-ace4-20b1d656d321
+date: 2026-12-29
+---
+## 2026-12-29 — A server without a session may be stopped, when it runs from a folder of the project
+
+**Why**: owner, 2026-12-29: every port with who holds it, and a stop. Their servers 3748 and 3749 ran 19 hours after their session had gone, with no way to end them.
+**Prior**: for this one kind overturns `e161d909` and `05d8f261`, where no program outside sessions has a Stop; and in `f3b4bb8a` that alike processes share a row. `ed30a160`, `80f8a6cb` and the rest stand: a question in place, a log line, a second look, one `SIGTERM`.
+**Decision**: Stop also for a server with no agent above it, if all holds at the offer and right before the signal: Node.js, Python or Java; its own folder in a listed worktree of the granted repository; neither it nor what stands between it and its nearest shell an app's, macOS's or Atlas; alone on its ports but for what runs below it. Never one under an agent the page did not send. A row that says what came of a signal offers no other. One process, one row. Whether a port is free is told by binding it, never listening, while the tab shows. A press opens the setting of macOS's AirPlay receiver.
+**Dissent**: nobody is there to say what the server was for: the row names folder, file and since when. An app that starts one through a shell reads as the person's own. A bind can meet a server that starts in that microsecond.
+**Falsifier**: a stop ends a server of another project or of an app; the owner still ends a server of the project in a terminal; or one fails to start because Atlas tried its port.
+**Owner**: Stark

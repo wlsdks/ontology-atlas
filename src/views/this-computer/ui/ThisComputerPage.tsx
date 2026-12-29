@@ -15,12 +15,13 @@ import type { Chart, ChartChoice } from '../model/chart-choice';
 import { windowOf } from './chart/timeline-series';
 import { TimelineTab } from './chart/TimelineTab';
 import { Overview, type Side } from './overview/Overview';
+import { PortsTab } from './ports/PortsTab';
 
 type View = (typeof COMPUTER_VIEWS)[number];
-const TAB_VIEWS = ['overview', 'chart'] as const satisfies readonly View[];
+const TAB_VIEWS = ['overview', 'chart', 'ports'] as const satisfies readonly View[];
 type Tab = (typeof TAB_VIEWS)[number];
 /** What the first tab's right side shows at each address of it. */
-const SIDE_AT: Record<Exclude<View, 'chart'>, Side> = { overview: 'columns', table: 'programs', disk: 'disk' };
+const SIDE_AT: Record<Exclude<View, 'chart' | 'ports'>, Side> = { overview: 'columns', table: 'programs', disk: 'disk' };
 const VIEW_OF: Record<Side, View> = { columns: 'overview', programs: 'table', disk: 'disk' };
 
 const subscribe = () => () => {};
@@ -37,7 +38,7 @@ function Page({ tabs, actions, children }: { tabs?: ReactNode; actions?: ReactNo
   );
 }
 
-/** This computer now, and its last minutes as a chart. */
+/** This computer now, its last minutes as a chart, and who has which port. */
 export function ThisComputerPage({ search }: { search: ComputerSearch }) {
   const t = useTranslations('workStatus');
   const connect = useTranslations('codeFolder');
@@ -91,7 +92,7 @@ function Computer({ read, search }: { read: Omit<MonitorRead, 'search' | 'go'>; 
   // The rail links to the plain address, which opens the view left last.
   const [left, remember] = useArrivalMemory<Tab>('this-computer:view', 'overview');
   const view: View = search.view ?? left;
-  const tab: Tab = view === 'chart' ? 'chart' : 'overview';
+  const tab: Tab = view === 'chart' || view === 'ports' ? view : 'overview';
   useEffect(() => {
     if (tab !== left) remember(tab);
   }, [tab, left, remember]);
@@ -123,7 +124,7 @@ function Computer({ read, search }: { read: Omit<MonitorRead, 'search' | 'go'>; 
   return (
     <Page tabs={tabs} actions={actions}>
       <div role="tabpanel" id={`${TABS}-tabpanel-${tab}`} aria-labelledby={`${TABS}-tab-${tab}`} className="flex min-h-0 flex-1 flex-col">
-        {view === 'chart' ? <TimelineTab monitor={monitor} chart={chart} /> : <Overview monitor={monitor} side={SIDE_AT[view]} onSide={(side) => show(VIEW_OF[side])} />}
+        {view === 'chart' ? <TimelineTab monitor={monitor} chart={chart} /> : view === 'ports' ? <PortsTab monitor={monitor} /> : <Overview monitor={monitor} side={SIDE_AT[view]} onSide={(side) => show(VIEW_OF[side])} onPorts={() => show('ports')} />}
       </div>
     </Page>
   );

@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use super::{StopTarget, Surroundings, target_now};
 use crate::load::fake_mac::{ATLAS_PID, FakeMac, started_at};
 use agents_at_work::computer::running_now;
-use machine_facts::AgentTool;
+use machine_facts::{AgentTool, Program};
 
 const SESSION: u32 = 20;
 const ZSH: u32 = 21;
@@ -46,6 +46,10 @@ fn target(mac: &FakeMac, pid: u32) -> Option<StopTarget> {
         atlas: ATLAS_PID,
         folder_of: &|pid| mac.folders.get(&pid).cloned(),
         ports_of: &|pid| mac.ports.get(&pid).cloned(),
+        is_a_persons_own: &|pid| {
+            let file = mac.executables.get(&pid);
+            file.is_some_and(|file| Program::is_a_persons_own(file))
+        },
     }
     .stop_target(pid)
 }
@@ -207,6 +211,69 @@ fn the_session_is_in_the_repository_through_its_own_folder_or_the_servers() {
             stoppable,
             "{session} {server}"
         );
+    }
+}
+
+const AN_APPS: &str = "/Applications/Sample Editor.app/Contents/MacOS/Helper";
+
+/// What becomes of the server, and whether it may still be stopped.
+type Case = (&'static str, bool, fn(&mut FakeMac));
+
+/// npm > node, and no agent program or shell above: what stays when a terminal was closed.
+fn server_without_a_session() -> FakeMac {
+    let mut mac = FakeMac::with_cpu();
+    mac.add(ATLAS_PID, 1, "ontology-atlas", None, "/", 100);
+    mac.add(NPM, 1, "node", None, "/repo", 40);
+    mac.add(VITE, NPM, "node", None, "/repo/web", 200);
+    mac.ports.insert(VITE, vec![PORT]);
+    mac
+}
+
+#[test]
+fn a_server_without_a_session_is_a_target_only_when_a_person_started_it_in_the_repository() {
+    let alone = server_without_a_session();
+    let found = target(&alone, VITE).expect("a server of the repository");
+    assert_eq!(found.session_pid(), None);
+    assert!(is_as_offered(&alone, &found, &worktrees()));
+
+    let changes: [Case; 10] = [
+        ("another project", false, |mac| {
+            mac.folders.insert(VITE, "/elsewhere".into());
+        }),
+        ("its folder is refused", false, |mac| {
+            mac.folders.remove(&VITE);
+        }),
+        ("an app brought its program", false, |mac| {
+            mac.executables.insert(VITE, AN_APPS.into());
+        }),
+        ("macOS brought its program", false, |mac| {
+            mac.executables.insert(VITE, "/usr/libexec/node".into());
+        }),
+        ("its program is not told", false, |mac| {
+            mac.executables.remove(&VITE);
+        }),
+        ("an app started it", false, |mac| {
+            mac.executables.insert(NPM, AN_APPS.into());
+        }),
+        ("an app's terminal did", true, |mac| {
+            mac.executables.insert(NPM, AN_APPS.into());
+            mac.add(SH, NPM, "zsh", None, "/repo", 1);
+            mac.process(VITE).parent = SH;
+        }),
+        ("Atlas started it", false, |mac| {
+            mac.process(VITE).parent = ATLAS_PID;
+        }),
+        ("Atlas runs under it", false, |mac| {
+            mac.process(ATLAS_PID).parent = VITE;
+        }),
+        ("it is a database", false, |mac| {
+            mac.process(VITE).name = "postgres".into();
+        }),
+    ];
+    for (what, stoppable, change) in changes {
+        let mut mac = server_without_a_session();
+        change(&mut mac);
+        assert_eq!(target(&mac, VITE).is_some(), stoppable, "{what}");
     }
 }
 

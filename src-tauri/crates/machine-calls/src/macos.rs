@@ -16,3 +16,4 @@ pub mod processes;
 mod program_arguments;
 pub(crate) mod resources;
 pub mod sensors;
+pub(crate) mod settings_page;

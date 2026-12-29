@@ -7,7 +7,7 @@ import { heldSamples, NO_SAMPLES } from './held-samples';
 
 const GB = 1024 ** 3;
 const MAC: MacLoad = { memoryUsedBytes: 31.4 * GB, memoryTotalBytes: 64 * GB, pressure: 'normal', cpuCores: 9, coreCount: 18, gpuPercent: null, loadAverage1: null };
-const port = (number: number, pid: number): PortRow => ({ ports: [number], holder: { kind: 'session', pid }, isServer: true, tool: 'node', name: null, app: null, script: null, folder: [], startedAt: null, memoryBytes: null, stopPid: null });
+const port = (number: number, pid: number): PortRow => ({ ports: [number], holder: { kind: 'session', pid }, isServer: true, isAirplay: false, tool: 'node', name: null, app: null, script: null, folder: [], startedAt: null, memoryBytes: null, stopPid: null });
 const sampleOf = (mac: Partial<MacLoad>, over: Partial<LoadRead> = {}): LoadRead =>
   ({ status: 'read', sessions: {}, mac: { ...MAC, ...mac }, ports: [], outsidePrograms: null, weights: [], ...over });
 

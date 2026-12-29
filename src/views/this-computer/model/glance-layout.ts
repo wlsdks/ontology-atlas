@@ -151,7 +151,8 @@ export interface Heights {
   programsGround: number;
   agentsHead: number;
   agentsGround: number;
-  door: { top: number; height: number };
+  /** Two of one height. */
+  doors: { ports: number; disk: number; height: number };
 }
 
 const DOOR_GAP = 12;
@@ -174,7 +175,7 @@ export function heightsOf(box: Box, reach: Reach, { commands, hasSessions }: Und
   const programsGround = HEAD + over.programs + programs * full + slack / 2;
   const agentsHead = programsGround + 71 + slack / 4;
   const half = (box.height - FOOT - agentsHead - DOOR_GAP) / 2;
-  return { full, sessionsGround, programsGround, agentsHead, agentsGround, door: { top: box.height - FOOT - half, height: half } };
+  return { full, sessionsGround, programsGround, agentsHead, agentsGround, doors: { ports: agentsHead, disk: box.height - FOOT - half, height: half } };
 }
 
 export interface Bars {

@@ -5,7 +5,7 @@
 mod tests;
 
 use std::collections::{BTreeSet, HashMap};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -13,7 +13,7 @@ use crate::load::attribute::{ToolGroup, group_for, is_gradle_daemon_folder};
 use agents_at_work::computer::{Computer, this_computer};
 use agents_at_work::worktrees_listed::deepest_worktree;
 use machine_calls::process_key::ProcessKey;
-use machine_facts::{Birth, Listing, ProcessFacts, SHELLS, self_and_ancestors};
+use machine_facts::{Birth, Listing, ProcessFacts, Program, SHELLS, self_and_ancestors};
 
 /// launchd, which no signal of Atlas may name.
 const LAUNCHD_PID: u32 = 1;
@@ -29,8 +29,21 @@ pub(crate) struct StopTarget {
     /// Every port it listens on, ascending and each once; never empty.
     pub(crate) ports: Vec<u16>,
     pub(crate) kind: ToolGroup,
-    pub(crate) session_pid: u32,
-    pub(crate) session_birth: Birth,
+    /// None: no agent program is above it.
+    pub(crate) session: Option<Session>,
+}
+
+/// The agent program a server runs for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Session {
+    pub(crate) pid: u32,
+    pub(crate) birth: Birth,
+}
+
+impl StopTarget {
+    pub(crate) fn session_pid(&self) -> Option<u32> {
+        self.session.map(|session| session.pid)
+    }
 }
 
 /// One listing, and the repository a target is judged against.
@@ -42,34 +55,49 @@ pub(crate) struct Surroundings<'a> {
     pub(crate) atlas: u32,
     pub(crate) folder_of: &'a dyn Fn(u32) -> Option<PathBuf>,
     pub(crate) ports_of: &'a dyn Fn(u32) -> Option<Vec<u16>>,
+    /// Whether its program is known to be neither an app's nor the system's.
+    pub(crate) is_a_persons_own: &'a dyn Fn(u32) -> bool,
 }
 
 impl Surroundings<'_> {
     /// Process `pid` as a dev server that may be stopped: Node.js, Python or Java, listening on
-    /// a port, run by a shell that the nearest agent program above it started, that agent working
-    /// in the repository. Never an agent program, Atlas or
-    /// what Atlas runs under. O(ancestor chain).
+    /// a port. Under an agent program: run by a shell the nearest one started, and one of the two works in
+    /// the repository. Under none: it works there itself, and neither it nor what stands between it and
+    /// its nearest shell is an app's, the system's or Atlas. Never an agent program, Atlas or what Atlas
+    /// runs under. O(ancestor chain).
     pub(crate) fn stop_target(&self, pid: u32) -> Option<StopTarget> {
         let process = *self.by_pid.get(&pid)?;
         let chain: Vec<&ProcessFacts> = self_and_ancestors(process, self.by_pid).collect();
-        let nearest_agent = chain.iter().position(|above| above.tool.is_some())?;
-        let [.., started_by_agent, session] = chain.get(..=nearest_agent)? else {
-            return None;
-        };
         let folder = (self.folder_of)(pid)?;
-        let session_folder = (self.folder_of)(session.pid);
+        let is_here = |folder: &Path| deepest_worktree(folder, self.worktrees).is_some();
+        let nearest_agent = chain.iter().position(|above| above.tool.is_some());
+        let session = if let Some(nearest_agent) = nearest_agent {
+            let [.., started_by_agent, session] = chain.get(..=nearest_agent)? else {
+                return None;
+            };
+            let session_is_here = || (self.folder_of)(session.pid).is_some_and(|it| is_here(&it));
+            if !SHELLS.contains(&started_by_agent.name.as_str())
+                || !(is_here(&folder) || session_is_here())
+            {
+                return None;
+            }
+            Some(Session {
+                pid: session.pid,
+                birth: *self.births.get(&session.pid)?,
+            })
+        } else {
+            if !is_here(&folder) || !self.was_started_by_a_person(&chain) {
+                return None;
+            }
+            None
+        };
         let kind = group_for(&process.name, process.tool);
         let ports: BTreeSet<u16> = (self.ports_of)(pid)?.into_iter().collect();
 
         let is_dev_server = matches!(kind, ToolGroup::Node | ToolGroup::Python | ToolGroup::Java)
             && !is_gradle_daemon_folder(&folder);
-        let is_in_repository = std::iter::once(&folder)
-            .chain(&session_folder)
-            .any(|folder| deepest_worktree(folder, self.worktrees).is_some());
         let may_be_stopped = pid > LAUNCHD_PID
             && is_dev_server
-            && SHELLS.contains(&started_by_agent.name.as_str())
-            && is_in_repository
             && !self.is_atlas_or_above_it(pid)
             && !ports.is_empty();
         may_be_stopped.then_some(StopTarget {
@@ -80,9 +108,16 @@ impl Surroundings<'_> {
             folder,
             ports: ports.into_iter().collect(),
             kind,
-            session_pid: session.pid,
-            session_birth: *self.births.get(&session.pid)?,
+            session,
         })
+    }
+
+    /// `chain` runs from a server upwards.
+    fn was_started_by_a_person(&self, chain: &[&ProcessFacts]) -> bool {
+        chain
+            .iter()
+            .take_while(|above| !SHELLS.contains(&above.name.as_str()))
+            .all(|above| above.pid != self.atlas && (self.is_a_persons_own)(above.pid))
     }
 
     fn is_atlas_or_above_it(&self, pid: u32) -> bool {
@@ -152,6 +187,10 @@ pub(super) fn target_now(
         atlas: computer.atlas(),
         folder_of: &|pid| computer.working_folder(pid),
         ports_of: &|pid| computer.listening_ports(pid),
+        is_a_persons_own: &|pid| {
+            let file = computer.executable(pid);
+            file.is_some_and(|file| Program::is_a_persons_own(&file))
+        },
     };
     surroundings.stop_target(pid)
 }

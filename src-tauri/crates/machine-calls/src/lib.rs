@@ -12,8 +12,10 @@
 //! - [`app_bundle`]: the identifier and the icon of an app.
 //! - [`bundled_server`]: the MCP server beside the app's own program.
 //! - [`disk`]: the bytes this user may still write where a path is, and what a folder would give back.
+//! - [`free_port`]: whether a server could start on a port.
 //! - [`home`]: the person's home folder.
 //! - [`terminal_profiles`]: the folders below it where a terminal manager keeps a Claude profile each.
+//! - [`settings_page`]: the page of macOS's settings that lets a port go.
 //! - [`command_output`]: what a program printed, within a time and a number of bytes.
 //! - [`no_console`]: a started program opens no console window on Windows.
 //! - `open_files` (Unix): how many files this program may have open.
@@ -30,6 +32,7 @@ pub mod app_bundle;
 pub mod bundled_server;
 pub mod command_output;
 pub mod disk;
+pub mod free_port;
 pub mod home;
 #[cfg(windows)]
 pub mod job;
@@ -55,6 +58,7 @@ pub mod program_search;
 pub mod resources;
 #[cfg(any(test, feature = "test-hooks"))]
 pub mod scripted;
+pub mod settings_page;
 #[cfg(unix)]
 pub mod signal;
 #[cfg(target_os = "macos")]

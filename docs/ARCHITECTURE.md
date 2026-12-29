@@ -1506,7 +1506,8 @@ in a test browser that installs the faked app runtime). The bundled
 /this-computer             This computer (tile and `g x`, on macOS): who uses its cores and memory
                            now, and its last minutes. `?view=` is one closed list
                            (`COMPUTER_VIEWS`): `overview` (with `table`, every program listed, with
-                           `disk`, the disk opened) or `chart`, none the one left last; `session=`, `unit=`, `span=` and `at=` hold the chart's picture.
+                           `disk`, the disk opened), `chart` or `ports` (who has which port, and the
+                           stop of a server of this repository), none the one left last; `session=`, `unit=`, `span=` and `at=` hold the chart's picture.
                            Work, the panel over any screen and this page share one reader,
                            `src/widgets/work-monitor`
 /tickets                   Tickets (tile and `g k`, a codebase folder's): the tickets agents write

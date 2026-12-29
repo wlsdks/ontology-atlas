@@ -2,7 +2,8 @@
   "title": "이 컴퓨터",
   "view": {
     "overview": "한눈에",
-    "chart": "지난 15분"
+    "chart": "지난 15분",
+    "ports": "포트"
   },
   "bar": {
     "elsewhere": "다른 폴더",
@@ -36,5 +37,38 @@
     "terminal": "터미널 명령",
     "webPage": "앱 속 웹 화면"
   },
-  "moreSessions": "세션 {count}개 더"
+  "moreSessions": "세션 {count}개 더",
+  "ports": {
+    "field": "포트 번호",
+    "find": "막힌 포트 번호를 적으면 누가 쓰는지 알려 줘요",
+    "cell": {
+      "free": "비어 있어요",
+      "taken": "다른 사용자나 시스템이 써요",
+      "unsure": "확인하지 못했어요"
+    },
+    "answer": {
+      "free": "비어 있어요",
+      "taken": "다른 사용자나 시스템이 쓰고 있어요",
+      "unsure": "비었는지 확인하지 못했어요",
+      "alone": "세션 없이 켜져 있어요",
+      "agent": "다른 에이전트가 켰어요",
+      "away": "다른 폴더의 에이전트가 켰어요",
+      "app": "{name}에서 쓰고 있어요",
+      "macos": "macOS가 쓰고 있어요",
+      "airplay": "macOS의 AirPlay 수신이 쓰고 있어요"
+    },
+    "openAirplay": "끄는 곳 열기",
+    "stop": "중지",
+    "servers": "서버",
+    "noServers": "켜 둔 서버가 없어요",
+    "apps": "앱",
+    "now": "지금",
+    "hour": "{hour, plural, =0 {자정} other {#시}}",
+    "since": {
+      "today": "{time}부터",
+      "yesterday": "어제 {time}부터",
+      "day": "{date}부터"
+    },
+    "sessionGoesOn": "세션은 계속 일해요"
+  }
 }

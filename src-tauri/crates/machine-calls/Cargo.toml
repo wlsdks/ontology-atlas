@@ -28,15 +28,15 @@ tokio = { version = "1.53.3", features = ["io-util", "process", "rt", "sync", "t
 [target.'cfg(unix)'.dependencies]
 # The process records of macOS, which `rustix` does not wrap.
 libc = "0.2"
-# `kill`, `waitid`, `pidfd`, `statvfs` and the clock tick as safe functions; the copy the app already
+# `kill`, `waitid`, `pidfd`, `statvfs`, a socket that only binds and the clock tick as safe functions; the copy the app already
 # links.
-rustix = { version = "1", default-features = false, features = ["std", "fs", "process", "param"] }
+rustix = { version = "1", default-features = false, features = ["std", "fs", "net", "process", "param"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # What an app is called and how its icon looks; the copies `mac-hand` and Tauri already link.
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSBitmapImageRep", "NSGraphics", "NSGraphicsContext", "NSImage", "NSImageRep", "NSWorkspace", "objc2-core-graphics"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSBundle", "NSData", "NSDictionary", "NSGeometry", "NSString"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSBundle", "NSData", "NSDictionary", "NSGeometry", "NSString", "NSURL"] }
 # Who signed a running program, as macOS judges it; the copies the app already links.
 objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFArray", "CFData", "CFDictionary", "CFNumber", "CFString", "CFURL"] }
 objc2-security = { version = "0.3", default-features = false, features = ["std", "CSCommon", "SecBase", "SecCertificate", "SecCode", "SecRequirement", "SecStaticCode"] }

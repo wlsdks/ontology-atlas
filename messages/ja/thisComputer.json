@@ -2,7 +2,8 @@
   "title": "このコンピュータ",
   "view": {
     "overview": "ひと目で",
-    "chart": "過去15分"
+    "chart": "過去15分",
+    "ports": "ポート"
   },
   "bar": {
     "elsewhere": "ほかのフォルダ",
@@ -36,5 +37,38 @@
     "terminal": "ターミナルのコマンド",
     "webPage": "アプリ内のWeb画面"
   },
-  "moreSessions": "ほかのセッション{count}件"
+  "moreSessions": "ほかのセッション{count}件",
+  "ports": {
+    "field": "ポート番号",
+    "find": "ふさがっているポート番号を入力すると、使っている相手がわかります",
+    "cell": {
+      "free": "空いています",
+      "taken": "ほかのユーザーかシステムが使用中",
+      "unsure": "確認できませんでした"
+    },
+    "answer": {
+      "free": "空いています",
+      "taken": "ほかのユーザーかシステムが使っています",
+      "unsure": "空いているか確認できませんでした",
+      "alone": "セッションなしで動いています",
+      "agent": "ほかのエージェントが起動しました",
+      "away": "別フォルダのエージェントが起動",
+      "app": "{name}が使っています",
+      "macos": "macOSが使っています",
+      "airplay": "macOSのAirPlayレシーバーが使っています"
+    },
+    "openAirplay": "オフにする設定を開く",
+    "stop": "停止",
+    "servers": "サーバー",
+    "noServers": "動いているサーバーはありません",
+    "apps": "アプリ",
+    "now": "今",
+    "hour": "{hour}時",
+    "since": {
+      "today": "{time}から",
+      "yesterday": "昨日{time}から",
+      "day": "{date}から"
+    },
+    "sessionGoesOn": "セッションは作業を続けます"
+  }
 }
