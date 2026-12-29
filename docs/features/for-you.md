@@ -75,7 +75,7 @@ Needs input), and the waiting count stays on its tile.
   Undo gives the file back as it was, unless it changed since, and puts the words back
   in the field; a `uid` the save gave a file without one stays. Taking back Mark as decided brings the answer back with
   its Undo, and so does coming back from another folder; the newest twenty answers keep theirs. A save goes on when the page is left. The document stays kept until the person presses
-  **Mark as decided**, which no agent can. Decision
+  **Mark as decided**, which no agent can; its notice says that agents may write there now. Decision
   `2026-12-28-answers-are-written-where-they-are-asked`.
 - Answer a question under its own words. Enter on its row puts the cursor in the field, Enter in the
   field breaks the line, Esc goes back to the row, and only Command+Enter or Record the answer sends.
@@ -102,7 +102,9 @@ Needs input), and the waiting count stays on its tile.
   opens that dock on the answer's own conversation, though the folder has a later one;
   the link is absent before the agent starts, and once Atlas talks to another tool in this folder. The
   card keeps the words, and shows the agent's step at hand and the time, with Cancel until the agent starts and Stop
-  after; the person may move on or leave. The question leaves the title bar's and the rail's counts at once.
+  after; the person may move on or leave. An agent that asks in its own terminal before it begins, such as
+  whether the folder is trusted, stands here as a stopped agent whose button opens that terminal, and the
+  card says that it waits. The question leaves the title bar's and the rail's counts at once.
   While that question, or the request its agent waits on, is open here, the page is that run's notice
   and the run card stays away; beside another item, or on another screen, the card stands.
 - What became of the answer is read from the document, never from what the agent says: written, naming

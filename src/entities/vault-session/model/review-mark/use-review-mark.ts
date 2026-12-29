@@ -157,7 +157,7 @@ export function useReviewMark() {
   }, [askOpenFolder, press, t, toast]);
 
   const release = useCallback(
-    (doc: ReviewedDocument) => press(doc, () => Promise.resolve(RELEASED), true, t('released')),
+    (doc: ReviewedDocument, { message, name }: { message?: string; name?: string } = {}) => press(doc, () => Promise.resolve(RELEASED), true, message ?? t('released'), name),
     [press, t],
   );
 

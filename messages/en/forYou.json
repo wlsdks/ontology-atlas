@@ -61,6 +61,7 @@
     "lineDone": "Recording the answer ticks this question off",
     "writes": "Atlas writes your words into the document as they are. You can undo it until you answer its next question or quit Atlas, and nothing leaves this Mac.",
     "decided": "Mark as decided",
+    "markedDecided": "Marked as decided. Agents may write in this document now.",
     "decidedDoes": "{open, select, yes {Marking it lets agents write in the document. Its open questions stay on this list, and an agent writes your answers to them.} other {Marking it takes the document off this list, and agents may write in it again.}} Until then it stays kept for you.",
     "nextQuestion": "Answer the next question",
     "unsure": "Saved, but your answer could not be found in the document again. Check it.",

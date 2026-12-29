@@ -172,6 +172,13 @@ describe('an answer to a document kept for the person', () => {
       expect(disk).toBe(NOTE);
     });
 
+    it('Mark as decided says the document is open to agents, under the name the row shows', async () => {
+      const { hook } = await landed();
+      act(() => hook.result.current.onDecided({ ...row, name: 'Money back' }));
+      await vi.waitFor(() => expect(disk).not.toContain('review_state'));
+      await vi.waitFor(() => expect(api.show).toHaveBeenCalledWith(en.forYou.kept.markedDecided, 'success', expect.objectContaining({ undoes: true }), expect.objectContaining({ description: 'Money back' })));
+    });
+
     it('lets it go once the document waits with another text', async () => {
       const { hook, show, written, decided } = await landed();
       await show(decided);

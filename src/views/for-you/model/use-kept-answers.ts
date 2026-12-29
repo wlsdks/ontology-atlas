@@ -1,4 +1,5 @@
 import { useCallback, useEffect } from 'react';
+import { useTranslations } from 'use-intl';
 
 import { useLocalVaultActions, useLocalVaultState, useReviewMark, VaultConflictError } from '@/entities/vault-session';
 import { ownDraftKey, useAnswerDrafts, type AnswerPassage, type DocumentAnswers } from '@/features/question-answer';
@@ -10,7 +11,7 @@ import { versionOf } from '@/shared/lib/vault-folder/checked-save';
 import { readDocumentAnswers } from '@/shared/lib/vault-folder/native-vault/tauri-document-answers';
 import { withoutByteOrderMark } from '@/shared/lib/vault-folder/strict-utf8-text';
 
-import type { ForYouKeptRow } from './for-you-row';
+import { conceptNameOf, type ForYouKeptRow } from './for-you-row';
 import { heldOf, keptAnswers, useKeptState, without, type KeptRefusal, type LandedAnswer } from './kept-answers-store';
 
 export interface KeptAnswers {
@@ -58,6 +59,7 @@ export function useKeptAnswers(rootPath: string | null): KeptAnswers {
   const { fileHandles, manifest } = useLocalVaultState('fileHandles', 'manifest');
   const { saveDoc } = useLocalVaultActions();
   const reviews = useReviewMark();
+  const t = useTranslations('forYou.kept');
   const [drafts, changeDrafts] = useAnswerDrafts();
   const folder = rootPath ?? '';
   const { landed, busy, refused } = useKeptState(folder);
@@ -152,7 +154,7 @@ export function useKeptAnswers(rootPath: string | null): KeptAnswers {
     onUndo: (row) => void pressing(row.slug, () => undo(row), true),
     onDecided: (row) => {
       const doc = manifest?.docs.find(({ slug }) => slug === row.slug);
-      if (doc) void reviews.release(doc);
+      if (doc) void reviews.release(doc, { message: t('markedDecided'), name: conceptNameOf(row) });
     },
     onNextQuestion: ({ slug }) => keptAnswers.change(folder, (now) => ({ landed: without(now.landed, slug), refused: without(now.refused, slug) })),
   };
