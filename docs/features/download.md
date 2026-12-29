@@ -78,8 +78,11 @@ reduced motion, shows the new page at once.
 - **The three steps** end at a started task: install, open a Git repository with
   **Browse** (not the Code card, which makes a map), and open a new worktree in Work. The
   first is the visitor's system's and names it. *What differs on each computer*
-  says how every other system's file is installed, what works there, how a newer
-  version arrives, and where to turn the login item off. The Windows step sends a
+  is a table, each part of the app by system, with how a newer version arrives and
+  what signs the file (`Differences.tsx`; a phone lays each part's three answers
+  under its name). A changed platform gate in the code changes its row. Under it
+  stand how every other system's file is installed, what Linux needs and where to
+  turn the login item off. The Windows step sends a
   person whom SmartScreen stops to the file check before *Run anyway*.
 - **Check your download**: a macOS/Windows/Linux control set to the visitor's
   system; under it, for each of that system's files, the checksum command, the
@@ -90,7 +93,7 @@ reduced motion, shows the new page at once.
   predates build records, and a record it could not read is shown as unknown,
   never as none. With scripts off the fold still opens and every system's panel
   is stacked. A refused clipboard says to copy the command by hand.
-- **Code signing**: the Windows line of *What differs on each computer* names
+- **Code signing**: the Windows note under *What differs on each computer* names
   SignPath Foundation and links the code signing policy, which the foundation
   requires of a project's download page. The policy is the guide chapter
   `docs/guide/code-signing.md` (`/guide/code-signing`). Until a release ships a
@@ -119,14 +122,15 @@ meets every place the installed app has, looking as it looks there.*
   Work window; two tasks and, between them, the part of the map both changed
   (`#same-part`); the twelve places beside the app's own rail (`#places`); what
   stands outside the rail (Moru and All projects in pictures, the menu bar and
-  `⌘K` in words); what leaves the computer and that Atlas is free (`#leaves`);
-  the file once more (`LastSection`).
+  `⌘K` in words until a photograph of the menu bar's panel joins `OUTSIDE`); the
+  file once more and what Atlas sends or adds by itself (`#leaves`, `LastSection`).
 - **First screen**: the category above the claim, the claim, and the visitor's
   own file (`OwnFile`, the same button and choice as `/download`) with the way to
   every other one. The window shows a finished task and its agent's report. The
   picture of the same task still running lies over it and gives way once, in 240
-  ms after 1.4 seconds, by CSS alone: the page's one movement. On Windows a line
-  under the button says that the beta is unsigned and which agents work.
+  ms after 1.4 seconds, by CSS alone: the page's one movement. Under the
+  button stand the same terms as on `/download` (`ui/files/Terms.tsx`): free and open source,
+  where code and what an agent reads go, and what the system's file needs.
 - **The rail is the app's** (`places.ts`): which places, their order, their gaps
   and their icons come from `src/shared/config/destinations.ts`, their names from
   `navRail`. That module reads only types, so none of the app's code reaches the

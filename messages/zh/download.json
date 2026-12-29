@@ -55,9 +55,35 @@
     },
     "differs": {
       "title": "各平台的区别",
-      "mac": "全部功能都能用。有新版本时，应用会提示你，并在应用内完成安装。智能体或终端第一次运行时，Atlas 会加入登录项，可以在“设置 › 通用”中关闭。",
-      "windows": "关闭窗口就会退出 Atlas，“工作”和 Harness 的一部分功能只在 Mac 上有，多个 Claude 账户和规则版本也还不能用。有新版本时应用不会提示，请到本页查看。SignPath Foundation 已提供免费代码签名，但证书尚未签发，因此安装程序仍未签名。详见 <policy>《代码签名政策》</policy>。",
-      "linux": "关闭窗口就会退出 Atlas，“工作”和 Harness 的一部分功能只在 Mac 上有。有新版本时，应用会提示你：AppImage 会替换自身的文件，.deb 和 .rpm 会显示一条安装命令。AppImage 不会添加菜单项。",
+      "feature": "功能",
+      "yes": "可以",
+      "no": "不可以",
+      "rows": {
+        "tasks": "把任务交给 Claude Code，与 Claude Code、Codex 对话",
+        "screens": "{map}、{library}、{tickets}、{git}、MCP",
+        "code": "{changes}和{map}读取已连接的代码文件夹",
+        "accounts": "多个 Claude 账户、套餐用量",
+        "cleanup": "{workStatus} › 清理已合并的",
+        "versions": "{architecture} › 规则版本",
+        "conflicts": "{architecture} › 冲突",
+        "improve": "{architecture} › 改进",
+        "sessions": "在“{forYou}”中查看 Atlas 之外的 Claude Code 会话",
+        "computer": "{thisComputer}、{atlasHand}",
+        "constellation": "{myConstellation}中的对话数",
+        "menuBar": "菜单栏，关闭窗口后继续运行",
+        "updates": "新版本",
+        "signing": "签名"
+      },
+      "tasksWindows": "还没用真实的智能体试过",
+      "updatesMac": "应用提示并安装",
+      "updatesWindows": "应用不提示，请到本页查看",
+      "updatesLinux": "应用会提示。AppImage 自行替换，.deb 和 .rpm 需运行一条命令",
+      "signingMac": "Apple 签名并公证",
+      "signingWindows": "尚未签名",
+      "signingLinux": "更新签名与校验和",
+      "mac": "智能体或终端第一次运行时，Atlas 会加入登录项，可以在“设置 › 通用”中关闭。",
+      "windows": "SignPath Foundation 已提供免费代码签名，但证书尚未签发，因此安装程序仍未签名。详见 <policy>《代码签名政策》</policy>。",
+      "linux": "需要 glibc 2.35 或更高版本。AppImage 还需要 libfuse2（Ubuntu 24.04 上为 libfuse2t64），并且不会添加菜单项。",
       "noneTitle": "没有应用的设备",
       "none": "Intel Mac、Arm Linux、手机和平板。在 Intel Mac 上可以 <guide>“从源代码运行 MCP 服务器”</guide>。"
     },
@@ -135,7 +161,7 @@
       "writtenBy2": "Atlas 不检查对错。"
     },
     "word": {
-      "title": "AI 说做完了，Atlas 让你看漏了什么。",
+      "title": "AI 说做完了，也会写下漏了什么。",
       "legend": "示例。报告由智能体写，Atlas 不检查对错。",
       "saidWhen": "交出任务 18 分钟后，Claude Code 的回答",
       "word": "全部完成。",
@@ -148,7 +174,7 @@
       "legend": "示例。报告由智能体写，Atlas 不检查对错。"
     },
     "compass": {
-      "title": "指针指向 AI 智能体漏掉的事。",
+      "title": "AI 智能体会写下自己漏掉的事。",
       "legend": "示例。指针指向智能体报告没做的事，Atlas 不检查对错。",
       "left": "遗漏",
       "leftWhat": "订单记录页面",
