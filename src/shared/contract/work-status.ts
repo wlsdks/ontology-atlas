@@ -787,7 +787,7 @@ export type SubagentsStatus = "read" | "unknown";
  * The program an agent runs in, from its ancestors: this app by its own number, any other by its
  * kernel name.
  */
-export type TerminalProgram = "atlas" | "terminal" | "iterm" | "ghostty" | "vscode" | "cursor" | "warp" | "wezterm" | "kitty" | "alacritty";
+export type TerminalProgram = "atlas" | "terminal" | "iterm" | "ghostty" | "vscode" | "cursor" | "warp" | "wezterm" | "kitty" | "alacritty" | "orca" | "cmux";
 
 export type ToolUseStep = {
 /**
