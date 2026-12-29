@@ -106,7 +106,9 @@ test('formats a PR original that passes the design audit and opens a late cited 
   await page.getByRole('button', { name: 'Create period summary', exact: true }).click();
   await page.getByTestId('briefing-theme').getByRole('button', { name: 'Read source Keep map navigation readable', exact: true }).nth(1).click();
   await expect(original.locator('[data-source-selected="true"]')).toBeInViewport();
-  const position = await original.evaluate(element => { const main = element.closest('main')!; main.scrollTop = 800; return main.scrollTop; });
+  // The period's presses stand at the top of the page, so a place they can be pressed from is a little way down it.
+  const position = await original.evaluate(element => { const main = element.closest('main')!; main.scrollTop = 40; return main.scrollTop; });
+  expect(position).toBe(40);
   await page.getByRole('button', { name: 'Next period', exact: true }).click();
   await page.getByRole('button', { name: 'Previous period', exact: true }).click();
   await expect.poll(() => original.evaluate(element => element.closest('main')!.scrollTop)).toBe(position);

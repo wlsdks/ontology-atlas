@@ -10,7 +10,7 @@ import type { DialProbe } from "../../../src/widgets/ontology-map/dial/dial-shap
 const RADIUS_PX_PER_MS = 0.12;
 /** The largest zoom step per 60 Hz frame, as a share of the zoom. */
 const ZOOM_STEP_PER_FRAME = 0.08;
-/** The largest radius step any mark takes in one drawn frame, however long the frame took, in px. */
+/** The largest radius step any mark takes in one drawn frame that came in time, in px. */
 const RADIUS_STEP_PX = 3.4;
 /** The largest change of a name's drawn ink per 60 Hz frame. */
 const NAME_INK_STEP_PER_FRAME = 0.2;
@@ -25,7 +25,8 @@ const NAME_INK_STEP_PER_FRAME = 0.2;
 const PACE_STEP_PX = 15;
 /**
  * A painted frame that lasted longer than this many 60 Hz frames (50 ms) came late. That is a matter
- * of smoothness and not of a jump, so no pace is read over it.
+ * of smoothness and not of a jump, so no pace is read over it, nor a radius step: the camera has gone
+ * on by the clock, and marks that kept their size would lie over each other. Px per ms still holds.
  */
 const LATE_FRAMES = 3;
 const FRAME_MS = 1000 / 60;
@@ -284,7 +285,7 @@ export function motionOf({ samples, pressAt }: { samples: readonly Sample[]; pre
         radiusPxPerMs = speed;
         worst = `${id} ${prior.toFixed(2)} -> ${r.toFixed(2)} px in ${dt.toFixed(1)} ms at ${Math.round(now.t - pressAt)} ms`;
       }
-      radiusStepPx = Math.max(radiusStepPx, Math.abs(r - prior));
+      if (Math.round(dt / FRAME_MS) <= LATE_FRAMES) radiusStepPx = Math.max(radiusStepPx, Math.abs(r - prior));
       const sign = Math.sign(r - prior);
       const seen = radiusSign.get(id) ?? 0;
       if (seen !== 0 && sign !== seen && Math.abs(r - prior) > 0.05) radiusReversals.add(id);
