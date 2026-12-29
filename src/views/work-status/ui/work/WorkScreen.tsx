@@ -17,17 +17,12 @@ import { useTellTheBar } from '@/shared/lib/work-status/work-in-the-bar';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { PageHeaderBar } from '@/shared/ui';
 
-import type { Monitor } from '../../model/monitor-view';
-import type { SessionListLine } from '../../model/session-list-line';
-import { useOpenArrivingTask } from '../../model/use-arriving-session';
-import { agentTerminalOf, canGoOn, NEW_TASK, runsAgent, shownPlainOf, stageTerminalOf } from '../../model/work/work-desk';
+import type { Monitor, SessionListLine } from '@/widgets/work-monitor';
+import { agentDoingOf, agentTerminalOf, ComputerPanel, inHeldOrder, type ListRow, listRowsOf, rowNameOf, runsAgent, runsElsewhere, seenDoing, taskNamesOf, useLowDisk, useOpenArrivingTask, waitsForPerson, withNames, type WorkRow, workRowsOf, WorkStatusReads } from '@/widgets/work-monitor';
+import { canGoOn, NEW_TASK, shownPlainOf, stageTerminalOf } from '../../model/work/work-desk';
 import { asksSinceDone, rowStandingApart, type RowStanding } from '../../model/talk/row-standing';
 import { useTaskProjects } from '../../model/work/task-projects';
 import { MonitorSpeech } from '../bar/MonitorSpeech';
-import { WorkStatusReads } from '../WorkStatusReads';
-import { ComputerPanel } from '../resources/ComputerPanel';
-import { useLowDisk } from '../resources/use-low-disk';
-import { listRowsOf, type ListRow } from '../sessions/list-layout';
 import { projectDesk, startedPrograms, workDesk } from './desk';
 import { useRowWords } from './came/use-came-words';
 import { WhatCameBlock } from './came/WhatCameBlock';
@@ -49,7 +44,6 @@ import { DeskForm, type DeskFormProps } from './new-worktree/DeskForm';
 import { NewWorktreeDialog } from './new-worktree/NewWorktreeDialog';
 import { NewWorktreeStage } from './new-worktree/NewWorktreeStage';
 import { useAskingTasks } from './new-worktree/use-asking-tasks';
-import { LIST_WIDTH } from './panels/panels';
 import { usePanels } from './panels/use-panels';
 import { ProjectLine } from './ProjectLine';
 import { ResultPane } from './result/ResultPane';
@@ -67,13 +61,11 @@ import { cameInRow } from './row-line';
 import { headOf } from './came/what-came';
 import { useTaskAddress } from '../../model/work/use-task-address';
 import { useTaskChanges } from './use-task-changes';
-import { rowNameOf, taskNamesOf, withNames } from './task-names';
 import { useTaskEnds } from './use-task-ends';
 import { useTreesWords } from './use-trees-words';
 import { NAME_CLASS, STAGE_CLASS } from './work-classes';
 import { WorkList } from './WorkList';
 import { pageAsks } from './answer/page-asks';
-import { agentDoingOf, inHeldOrder, runsElsewhere, seenDoing, waitsForPerson, workRowsOf, type WorkRow } from './work-rows';
 
 /** From the conversation to its terminal and back; with Control alone the letter belongs to the program. */
 const placeKey = () => (isApplePlatform() ? { key: 'j', meta: true, withoutShift: true, withoutControl: true, alt: false } : { key: 'j', meta: true, shift: true, alt: false });
@@ -96,12 +88,11 @@ export interface UnusableFolder {
   isGranted: boolean;
 }
 
-/** Work: the tasks started here, the chosen one's agent, and what came of it, with a panel on either side that folds. The worktrees and this computer open in the task's place, so the list is never left. */
+/** Work: the tasks started here, the chosen one's agent, and what came of it, with a panel on either side that folds. The worktrees open in the task's place, so the list is never left. */
 export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, onChooseFolder, unusable, isWhereArrived }: { monitor: Monitor; notice: ReactNode; /** Worktrees that change the same lines. */ conflicts?: number; /** What is said of the reads of sessions, beside their switches; none where no repository is read. */ readsLine?: SessionListLine; onChooseFolder: () => void; unusable?: UnusableFolder; /** The repository on show is the one to look in for what was pressed in the menu bar. */ isWhereArrived: boolean }) {
   const t = useTranslations('workStatus.startWork');
   const tool = useTranslations('workStatus.tool');
   const status = useTranslations('workStatus');
-  const tabWords = (tab: 'worktrees' | 'timeline') => status(tab === 'worktrees' ? 'tab.worktrees' : 'resources.chart');
   const placeWords = usePlaceWords();
   const desk = workDesk;
   const state = useSyncExternalStore(desk.subscribe, desk.read, desk.read);
@@ -289,7 +280,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     else go.select(null);
     // The keyboard stays by what it left; one that typed in a terminal goes back to it.
     if (desk.focused() !== null) return;
-    if (place) document.querySelector<HTMLElement>(`[data-place="${place === 'worktrees' ? place : 'computer'}"]`)?.focus({ preventScroll: true });
+    if (place) document.querySelector<HTMLElement>('[data-place="worktrees"]')?.focus({ preventScroll: true });
     else listRef.current?.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(chosen ?? '')}"]`)?.focus({ preventScroll: true });
   });
   // Asked for on one session: another one opened later is not scrolled to its commits.
@@ -425,7 +416,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     if (now) desk.terminal(now.id).focus();
   };
 
-  const computer = <ComputerPanel monitor={renamed} readsLine={readsLine} onTimeline={() => go.openTab('timeline')} onChooseFolder={unusable && !unusable.isGranted ? onChooseFolder : undefined} />;
+  const computer = <ComputerPanel monitor={renamed} readsLine={readsLine} onChooseFolder={unusable && !unusable.isGranted ? onChooseFolder : undefined} />;
   if (isUnusable) return <>{state.tasks === null ? unusable.unknown : unusable.withoutTasks}{computer}</>;
   const columns = (
     <>
@@ -450,7 +441,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
         {task ? <span title={task.folder} data-testid="work-branch" className="-ml-1 flex min-w-0 max-w-80 shrink-9 items-center gap-1.5 text-[color:var(--color-text-tertiary)]"><GitBranch aria-hidden size={13} className="flex-none" /><span className="truncate font-terminal text-code leading-code [font-variant-ligatures:none]">{task.branch}</span></span> : null}
         {task?.rules && !task.rules.refused ? <span data-testid="work-rules" title={task.terminals.some(runsAgent) ? ofRules('whileRuns', { number: task.rules.version }) : undefined} className="flex-none text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">{ofRules('rules', { number: task.rules.version })}</span> : null}
         {elsewhere ? <span className="flex-none text-body leading-body text-[color:var(--color-text-tertiary)]">{elsewhere.agent.tool === 'atlas' ? tool('atlas') : t(elsewhere.agent.terminal === 'atlas' ? 'openInAtlas' : 'openElsewhere')}</span> : null}
-        {place ? <PlaceName name={tabWords(place)} onClose={() => go.openTab('sessions')} /> : null}
+        {place ? <PlaceName name={status('tab.worktrees')} onClose={() => go.openTab('sessions')} /> : null}
         {longest && waitsForPerson(longest.session) ? <WaitingMark name={projects ? `${projects.nameOf(longest.kind === 'task' ? longest.task.repository : root)} · ${nameOf(longest)}` : nameOf(longest)} session={longest.session} more={waiting.length - 1} nowMs={nowMs} onPress={() => open(longest)} /> : null}
         <span className="flex-1" />
         <SizeOffer terminal={inSight && (plain || !isInTalk) ? desk.terminal(inSight) : isProjectShown && projectTabs.shown ? projectDesk.terminal(projectTabs.shown) : null} />
@@ -511,7 +502,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
           <div className={cn(STAGE_CLASS, !stands.list && 'ml-2', !isResultBeside && 'mr-2')}>
             {task && projects ? <ProjectLine task={task} project={projects.nameOf(task.repository)} /> : null}
             {place ? (
-              <PlaceStage monitor={renamed} place={place} conflicts={conflicts} listWidth={stands.list ? LIST_WIDTH : 0} notice={stands.list ? null : notice} />
+              <PlaceStage monitor={renamed} conflicts={conflicts} notice={stands.list ? null : notice} />
             ) : elsewhere ? (
               <ElsewhereStage
                 key={elsewhere.key}

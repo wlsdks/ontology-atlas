@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { LiveAnnouncer } from '@/shared/ui';
 
-import type { Monitor } from '../../model/monitor-view';
+import type { Monitor } from '@/widgets/work-monitor';
 import { nextSpeech, SILENT } from './speech';
 
 /** Says once, on whatever tab is open, that a session waits, that a load read failed or that it is back. */

@@ -9,7 +9,7 @@ import { keepsRoute } from '@/shared/lib/navigation/nav-destination';
  * there for that one (`StandingPageDock`). Teach, whose page is its conversation, Work, which shows an agent's terminal, and Tickets,
  * whose two halves need the width, have neither.
  */
-const PAGES = ['library', 'forYou', 'changes', 'git', 'architecture', 'automations', 'projects', 'agents', 'atlasHand', 'myConstellation'] as const satisfies readonly DestinationId[];
+const PAGES = ['library', 'forYou', 'changes', 'git', 'architecture', 'automations', 'projects', 'agents', 'atlasHand', 'thisComputer', 'myConstellation'] as const satisfies readonly DestinationId[];
 const PAGE_PATHS = [...PAGES.map((page) => screenPathOf(DESTINATION_ADDRESS[page])), screenPathOf({ to: '/$locale/docs/' })];
 
 /** On the line under the title bar, his right edge where the map has it. */

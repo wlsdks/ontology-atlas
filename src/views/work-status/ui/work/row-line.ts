@@ -2,13 +2,12 @@ import type { TaskEnd } from '@/shared/contract/task-asks';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
 import type { RowStanding } from '../../model/talk/row-standing';
-import { hasEnded } from '../../model/work/work-desk';
-import type { ListRow } from '../sessions/list-layout';
+import { hasEnded, runsElsewhere } from '@/widgets/work-monitor';
+import type { ListRow } from '@/widgets/work-monitor';
 import { rowCameOf, type RowCame } from './came/what-came';
 import type { RowGlyph } from './StateGlyph';
 import type { TaskSpell } from './TaskState';
 import { isFolderAway, isTidiedAway, lostPlaceOf } from './use-place-words';
-import { runsElsewhere } from './work-rows';
 
 /** A longer command is read where it is asked: a part of it here would look like the whole. */
 const MOST_LETTERS = 96;

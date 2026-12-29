@@ -17,9 +17,9 @@ import { menuSurface } from '@/shared/ui/surfaces/menu-surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 
 import type { RowStanding } from '../../../model/talk/row-standing';
-import { isOpen, runsAgent } from '../../../model/work/work-desk';
-import { useAge } from '../../sessions/use-age';
-import { AgentMark } from '../AgentMark';
+import { isOpen } from '../../../model/work/work-desk';
+import { runsAgent, useAge } from '@/widgets/work-monitor';
+import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { taskFolders, workDesk } from '../desk';
 import { lostPlaceOf, usePlaceWords } from '../use-place-words';
 import { useRefusalWords } from '../use-refusal-words';

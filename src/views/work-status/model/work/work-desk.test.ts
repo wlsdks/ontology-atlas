@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { plannedStart, scriptedStartedWork, startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { StartedTask, StartedWorkLink, StartPreview, StartRequest, TaskTerminal, Told } from '@/shared/lib/started-work/started-work-link';
 
-import { boxOf, createWorkDesk, endsWithAtlas, NEW_TASK, shownPlainOf, canGoOn, plainTerminalsOf, stageTerminalOf, type AgentDoing } from './work-desk';
+import { boxOf, createWorkDesk, endsWithAtlas, NEW_TASK, shownPlainOf, canGoOn, plainTerminalsOf, stageTerminalOf } from './work-desk';
+import { type AgentDoing } from '@/widgets/work-monitor';
 
 const claude = startedTask.terminals[0]!;
 const shell: TaskTerminal = { id: 's1', kind: 'shell', isRunning: true, agent: null };

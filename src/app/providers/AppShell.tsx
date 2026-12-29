@@ -3,6 +3,7 @@ import { Link } from '@/shared/ui/routing/link';
 import { useNavigate } from '@tanstack/react-router';
 import { rememberAppScreen } from '@/shared/lib/navigation/last-app-screen';
 import { useCommittedAddress, useCommittedSearchText } from '@/shared/lib/navigation/use-committed-address';
+import { useDestinationsOnThisSystem } from "@/shared/lib/navigation/use-destinations-on-this-system";
 import { useBackspaceStays } from "@/shared/lib/keyboard/use-backspace-stays";
 import { useDestinationShortcuts } from "@/shared/lib/keyboard/use-destination-shortcuts";
 import { focusMapCanvasWhenReady } from "@/shared/lib/map-canvas/focus-map-canvas";
@@ -142,9 +143,11 @@ function ShellColumn({ children }: { children: ReactNode }) {
   const closeNewFolder = useCallback(() => setNewFolderOpen(false), []);
   /* A code project's new map is where its first draft is written, as the picked-code confirm goes. */
   const landOnMap = useCallback(() => void navigate(DESTINATION_ADDRESS.map), [navigate]);
+  // This computer is the same with any folder, so without one it asks for none.
+  const asksForFolder = resolveActiveNavDestination(pathname) !== "thisComputer";
   const folderCrumb = useCallback(
-    (place: FolderCrumbPlace) => <FolderCrumb place={place} onNew={openNewFolder} />,
-    [openNewFolder],
+    (place: FolderCrumbPlace) => <FolderCrumb place={place} asks={asksForFolder && place === "bar"} onNew={openNewFolder} />,
+    [asksForFolder, openNewFolder],
   );
   const folderScope = useVaultSessionIdentityScope();
   const automationsBusy = useRailWorkRuns().rail.some((run) => run.destination === "automations");
@@ -208,11 +211,11 @@ function ShellColumn({ children }: { children: ReactNode }) {
  * The open folder at the start of the title bar, or on a map's chrome; before a folder is open,
  * the way to choose one, which only a title bar offers.
  */
-function FolderCrumb({ place, onNew }: { place: FolderCrumbPlace; onNew: () => void }) {
+function FolderCrumb({ place, asks, onNew }: { place: FolderCrumbPlace; asks: boolean; onNew: () => void }) {
   const vault = useLocalVault("handle", "manifest", "partialTotal", "status");
   const hydrated = useHydrated();
   const opening = vault.status === "opening" || vault.status === "loading";
-  if (hydrated && !(opening && vault.handle) && !vault.manifest && !vault.partialTotal) return place === "bar" ? <NoFolderCrumb /> : null;
+  if (hydrated && !(opening && vault.handle) && !vault.manifest && !vault.partialTotal) return asks ? <NoFolderCrumb /> : null;
   return (
     <>
       <SilentSuspense><AllProjectsCrumb place={place} /></SilentSuspense>
@@ -364,7 +367,7 @@ function AppNavRailSlot() {
   const rootPath = vault.handle ? getTauriVaultRootPath(vault.handle) ?? null : null;
   const vaultShape = useSteadyFolderShape(rootPath, vault.manifest ? contentsOfFolder(vault.manifest).shape : null, Boolean(vault.manifest) && !vault.partialTotal);
   const folderDestinations = useMemo(() => (vault.example ? EXAMPLE_DESTINATIONS : destinationsForVaultShape(vaultShape)), [vault.example, vaultShape]);
-  const visibleDestinations = useDestinationsHere(desktopWithoutVault ? FOLDER_OPTIONAL_DESTINATIONS : folderDestinations);
+  const visibleDestinations = useDestinationsOnThisSystem(useDestinationsHere(desktopWithoutVault ? FOLDER_OPTIONAL_DESTINATIONS : folderDestinations));
   const automationsBusy = workRuns.some((run) => run.destination === "automations");
   const railDestinations = useMemo(
     () => (vault.example ? EXAMPLE_RAIL_DESTINATIONS : railDestinationsForVaultShape(vaultShape, automationsBusy ? AUTOMATIONS_BUSY : undefined)),
@@ -409,7 +412,7 @@ function AppNavRailSlot() {
     </>
   );
   const sourceOnly = desktopWithoutVault && isSourceOnlyDestination(pathname);
-  const shownDestinations = useDestinationsHere(sourceOnly ? FOLDER_OPTIONAL_RAIL_DESTINATIONS : railDestinations);
+  const shownDestinations = useDestinationsOnThisSystem(useDestinationsHere(sourceOnly ? FOLDER_OPTIONAL_RAIL_DESTINATIONS : railDestinations));
   const railHidden = useRailHidden(pathname);
 
   return (

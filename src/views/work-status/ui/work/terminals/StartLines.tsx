@@ -8,7 +8,7 @@ import { cn } from '@/shared/lib/cn';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { Startable } from '../../../model/work/started-programs';
-import { AgentMark } from '../AgentMark';
+import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { FOCUS_CLASS } from '../work-classes';
 import type { StartableAgent, Startables } from './use-startables';
 

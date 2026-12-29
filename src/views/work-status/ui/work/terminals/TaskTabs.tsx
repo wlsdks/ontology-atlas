@@ -12,8 +12,9 @@ import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { Startable } from '../../../model/work/started-programs';
-import { isOpen, plainTerminalsOf, runsAgent, type DeskState } from '../../../model/work/work-desk';
-import { AgentMark } from '../AgentMark';
+import { isOpen, plainTerminalsOf, type DeskState } from '../../../model/work/work-desk';
+import { runsAgent } from '@/widgets/work-monitor';
+import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { startedPrograms, workDesk } from '../desk';
 import { HeadQuestion } from '../head/HeadQuestion';
 import { lostPlaceOf } from '../use-place-words';

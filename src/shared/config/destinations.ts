@@ -154,7 +154,7 @@ const DESTINATIONS = {
     // `u` — automation is a management utility, and `a` belongs to Agents.
     key: 'u', icon: 'automations', name: 'automations',
     in: { codebase: 'key', wiki: 'tile', organization: 'tile-with-documents' },
-    rail: { group: 'setup', place: 3, whileBusy: true },
+    rail: { group: 'setup', place: 4, whileBusy: true },
   },
   // Domains opens from Map's View menu.
   projects: {
@@ -179,6 +179,14 @@ const DESTINATIONS = {
     key: 's', icon: 'hand', name: 'atlasHand',
     in: { codebase: 'tile', wiki: 'tile', organization: 'tile', none: 'tile' },
     rail: { group: 'setup', place: 2, hint: true },
+  },
+  // What this Mac does now: CPU and memory, programs, ports and the disk. Only a Mac shows it (`useDestinationsOnThisSystem`).
+  thisComputer: {
+    address: { to: '/$locale/this-computer/' },
+    // Every letter of its name is taken; `x` is one of the last free ones.
+    key: 'x', icon: 'computer', name: 'thisComputer',
+    in: { codebase: 'tile', wiki: 'tile', organization: 'tile', none: 'tile' },
+    rail: { group: 'setup', place: 3, hint: true },
   },
   // One person's own days and abilities with agents, counted from the repository around a codebase folder.
   myConstellation: {

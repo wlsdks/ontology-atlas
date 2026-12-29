@@ -5,7 +5,7 @@ import { useTranslations } from 'use-intl';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { ProjectTabs as Tabs } from '../../../model/work/project-desk';
-import { AgentMark } from '../AgentMark';
+import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { projectDesk, startedPrograms, workDesk } from '../desk';
 import type { Startables } from './use-startables';
 import { WorkTabs, type WorkTab } from './WorkTabs';

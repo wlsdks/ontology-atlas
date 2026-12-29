@@ -1,0 +1,132 @@
+import { useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { useNavigate } from '@tanstack/react-router';
+import { useTranslations } from 'use-intl';
+
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { COMPUTER_VIEWS, type ComputerSearch } from '@/shared/lib/navigation/screen-searches';
+import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
+import { isWorkStatusAvailable } from '@/shared/lib/work-status/tauri-work-status';
+import { Button, PageHeaderBar } from '@/shared/ui';
+import { TabBar } from '@/shared/ui/controls/tab-bar';
+import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
+import { useComputerFolder, useNamedMonitor, type MonitorGo, type MonitorRead } from '@/widgets/work-monitor';
+
+import type { Chart, ChartChoice } from '../model/chart-choice';
+import { windowOf } from './chart/timeline-series';
+import { TimelineTab } from './chart/TimelineTab';
+import { Overview, type Side } from './overview/Overview';
+
+type View = (typeof COMPUTER_VIEWS)[number];
+const TAB_VIEWS = ['overview', 'chart'] as const satisfies readonly View[];
+type Tab = (typeof TAB_VIEWS)[number];
+/** What the first tab's right side shows at each address of it. */
+const SIDE_AT: Record<Exclude<View, 'chart'>, Side> = { overview: 'columns', table: 'programs', disk: 'disk' };
+const VIEW_OF: Record<Side, View> = { columns: 'overview', programs: 'table', disk: 'disk' };
+
+const subscribe = () => () => {};
+const notInBrowser = () => false;
+const TABS = 'computer';
+
+function Page({ tabs, actions, children }: { tabs?: ReactNode; actions?: ReactNode; children?: ReactNode }) {
+  const t = useTranslations('thisComputer');
+  return (
+    <main id="main" tabIndex={-1} data-testid="this-computer" className="topology-ui-scale flex h-full min-h-0 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)] outline-none">
+      <PageHeaderBar title={t('title')} tabs={tabs} actions={actions} />
+      {children}
+    </main>
+  );
+}
+
+/** This computer now, and its last minutes as a chart. */
+export function ThisComputerPage({ search }: { search: ComputerSearch }) {
+  const t = useTranslations('workStatus');
+  const connect = useTranslations('codeFolder');
+  const isNative = useSyncExternalStore(subscribe, isWorkStatusAvailable, notInBrowser);
+  const { read, isRootKnown, needsFolder, choose } = useComputerFolder(isNative);
+  // The bridge answers after hydration; until then the header stands alone.
+  if (!isNative || !isRootKnown) return <Page />;
+  if (needsFolder) {
+    return (
+      <Page>
+        <div data-testid="computer-needs-folder" className="px-8 pt-5 text-body leading-body">
+          <p className="text-[color:var(--color-text-secondary)]">{t('resources.needsFolder')}</p>
+          <Button size="md" variant="primary" className="mt-4" onClick={() => void choose()}>{connect('pickerTitle')}</Button>
+        </div>
+      </Page>
+    );
+  }
+  return <Computer key={read.root} read={read} search={search} />;
+}
+
+/** The chart opens as the person left it, unless the address says otherwise. */
+function useChart(root: string, search: ComputerSearch): Chart {
+  const replaceSearch = useReplaceSearch<ComputerSearch>();
+  const [kept, keep] = useArrivalMemory<Pick<ChartChoice, 'unit' | 'span'>>(`this-computer:chart:${root}`, { unit: 'cpu', span: null });
+  const unit = search.unit ?? kept.unit;
+  const span = search.span === undefined ? kept.span : search.span === '5' ? 5 : 15;
+  const at = search.at === undefined ? null : Number(search.at);
+  return useMemo(() => ({
+    unit,
+    span,
+    at,
+    choose({ session, ...patch }) {
+      const next = { unit, span, at, ...patch };
+      keep({ unit: next.unit, span: next.span });
+      void replaceSearch((previous) => ({
+        ...previous,
+        session: session ?? previous.session,
+        unit: next.unit,
+        span: next.span === null ? undefined : next.span === 5 ? '5' : '15',
+        at: next.at === null ? undefined : String(Math.round(next.at)),
+      }));
+    },
+  }), [unit, span, at, keep, replaceSearch]);
+}
+
+function Computer({ read, search }: { read: Omit<MonitorRead, 'search' | 'go'>; search: ComputerSearch }) {
+  const t = useTranslations('workStatus');
+  const own = useTranslations('thisComputer');
+  const navigate = useNavigate({ from: '/$locale' });
+  const replaceSearch = useReplaceSearch<ComputerSearch>();
+  // The rail links to the plain address, which opens the view left last.
+  const [left, remember] = useArrivalMemory<Tab>('this-computer:view', 'overview');
+  const view: View = search.view ?? left;
+  const tab: Tab = view === 'chart' ? 'chart' : 'overview';
+  useEffect(() => {
+    if (tab !== left) remember(tab);
+  }, [tab, left, remember]);
+  const show = (next: View) => void replaceSearch((previous) => ({ ...previous, view: next }));
+  const go = useMemo<MonitorGo>(() => ({
+    openTab: (tab, to) => void navigate({ to: '/$locale/work-status/', search: { view: tab === 'sessions' ? undefined : tab, session: to?.session ?? undefined } }),
+    select: (session) => void replaceSearch((previous) => ({ ...previous, session: session ?? undefined })),
+    nameTask: () => undefined,
+  }), [navigate, replaceSearch]);
+  const { session } = search;
+  // Commits stand on the chart, and the disk says which worktrees are merged; at a glance neither is shown.
+  const readsChanges = view === 'chart' || view === 'disk';
+  const monitor = useNamedMonitor({ ...read, watchesFiles: false, readsChanges, search: useMemo(() => ({ session }), [session]), go });
+  const chart = useChart(read.root, search);
+  const tabs = (
+    <TabBar placement="toolbar" idPrefix={TABS} testId="computer-views" ariaLabel={own('title')} activeKey={tab}
+      items={TAB_VIEWS.map((key) => ({ key, label: own(`view.${key}`) }))}
+      onSelect={(key) => show(key as Tab)} />
+  );
+  if (monitor.platform !== 'macos') {
+    return <Page><p data-testid="monitor-platform" className="max-w-prose px-8 pt-5 text-body leading-body text-[color:var(--color-text-secondary)]">{t(`platform.${monitor.platform}`)}</p></Page>;
+  }
+  const isOff = !monitor.switches.load;
+  const { minutes } = windowOf(monitor.load.history, monitor.nowMs, chart.span ?? (isOff ? 15 : null));
+  const actions = view !== 'chart' ? null : (
+    <div className="flex flex-none items-center gap-2">
+      {isOff ? null : <SegmentedControl ariaLabel={`${t('timeline.cpu')}, ${t('timeline.memory')}`} testId="timeline-unit" value={chart.unit} options={[{ value: 'cpu', label: t('timeline.cpu') }, { value: 'memory', label: t('timeline.memory') }]} onChange={(unit) => chart.choose({ unit })} />}
+      <SegmentedControl ariaLabel={t('timeline.time')} testId="timeline-span" value={minutes} options={([5, 15] as const).map((each) => ({ value: each, label: t('timeline.range', { minutes: each }) }))} onChange={(span) => chart.choose({ span })} />
+    </div>
+  );
+  return (
+    <Page tabs={tabs} actions={actions}>
+      <div role="tabpanel" id={`${TABS}-tabpanel-${tab}`} aria-labelledby={`${TABS}-tab-${tab}`} className="flex min-h-0 flex-1 flex-col">
+        {view === 'chart' ? <TimelineTab monitor={monitor} chart={chart} /> : <Overview monitor={monitor} side={SIDE_AT[view]} onSide={(side) => show(VIEW_OF[side])} />}
+      </div>
+    </Page>
+  );
+}

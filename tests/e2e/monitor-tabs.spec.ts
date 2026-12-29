@@ -7,9 +7,9 @@ import { elsewhereRowOf, elsewhereRows, workRows } from "./work-screen-fixture";
 import { FOUR_PIDS, REPO_ROOT, bridgeCalls, chooseOtherFolder, failOnConsoleNoise, openMonitorFour, openView, setLoad, setSessions } from "./work-status-bridge";
 
 /**
- * Moving about in Work, with the bridge stubbed: the list never leaves; the worktrees and the chart open beside
- * it, each with its place in the address, and the panel of this computer rises over them from the bar at the
- * foot of the window. The address's rules are proven in `src/views/work-status/model/monitor-address.test.ts`.
+ * Moving about in Work, with the bridge stubbed: the list never leaves; the worktrees open beside
+ * it with a place in the address, and the panel of this computer rises over them from the bar at the
+ * foot of the window. The address's rules are proven in `src/widgets/work-monitor/model/monitor-address.test.ts`.
  */
 
 const GB = 1024 ** 3;
@@ -20,7 +20,6 @@ const trees = (page: Page) => page.getByTestId("work-worktrees");
 const panel = (page: Page) => page.getByTestId("monitor-resources");
 const place = (page: Page) => page.getByTestId("work-place");
 const placeName = (page: Page, name: string) => page.getByRole("heading", { level: 2, name, exact: true });
-const CHART = "CPU and memory chart";
 const list = (page: Page) => page.getByTestId("work-list");
 const line = (page: Page, id: string) => page.locator(`[data-testid="worktree-line"][data-worktree-id="${id}"]`);
 const sessionButton = (page: Page, id: string) => line(page, id).getByRole("button");
@@ -30,19 +29,17 @@ const openRow = (page: Page) => list(page).locator('[aria-current="true"]');
 test.describe("Moving about in Work", () => {
   failOnConsoleNoise();
 
-  test("keeps the list beside the worktrees and the chart, and walks back through them", async ({ page }) => {
+  test("keeps the list beside the worktrees, leaves them for the page of this computer, and walks back", async ({ page }) => {
     await openMonitorFour(page);
     await expect(openRow(page)).toHaveText("repo");
     await openView(page, "worktrees");
     await expect(placeName(page, "Worktrees")).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 }), "the page is still Work").toHaveText("Work");
     expect(query(page)).toBe("?view=worktrees");
-    await openView(page, "timeline");
-    await expect(placeName(page, CHART)).toBeVisible();
-    await expect(panel(page), "the chart takes the panel's place").toHaveCount(0);
-    expect(query(page)).toBe("?view=timeline");
-    await expect(list(page)).toBeVisible();
     await expect(openRow(page), "no row of the list is what is open").toHaveCount(0);
+    await openView(page, "chart");
+    await expect(page).toHaveURL(/\/this-computer\/\?view=chart$/);
+    await expect(panel(page), "the page takes the panel's place").toHaveCount(0);
     await page.goBack();
     await expect(placeName(page, "Worktrees")).toBeVisible();
     await page.goBack();
@@ -121,19 +118,29 @@ test.describe("Moving about in Work", () => {
     await expect(placeName(page, "Worktrees")).toBeVisible();
   });
 
-  test("keeps the chart as it was left, and hands Escape's focus to the bar", async ({ page }) => {
+  test("opens this computer from the rail on the view and the unit it was left on, and from the bar at a glance", async ({ page }) => {
     await openMonitorFour(page);
     // Beside a terminal the focus goes back to that instead.
     await elsewhereRowOf(page, "Export as CSV").click();
-    await openView(page, "timeline");
+    await openView(page, "chart");
     await page.getByTestId("timeline-unit").getByRole("radio").nth(1).click();
     await expect.poll(() => query(page)).toContain("unit=memory");
-    await page.getByTestId("timeline-as-table").focus();
-    await page.keyboard.press("Escape");
-    await expect(place(page)).toHaveCount(0);
-    await expect(computer(page)).toBeFocused();
-    await openView(page, "timeline");
-    await expect.poll(() => query(page)).toContain("unit=memory");
+    const rail = (item: string) => page.getByTestId("app-nav-rail").getByTestId(`app-nav-rail-item-${item}`);
+    await rail("changes").click();
+    await rail("thisComputer").click();
+    await expect(page.getByTestId("timeline-unit").getByRole("radio", { checked: true })).toHaveText("Memory");
+    await computer(page).click();
+    await expect(page.getByTestId("computer-bar-cores")).toBeVisible();
+    await expect(panel(page), "no panel over the page that says it all").toHaveCount(0);
+    await rail("changes").click();
+    await rail("thisComputer").click();
+    await expect(page.getByTestId("computer-bar-gb")).toBeVisible();
+  });
+
+  test("opens the old address of Work's chart on the page of this computer", async ({ page }) => {
+    await openMonitorFour(page);
+    await page.goto("/en/work-status/?view=timeline&unit=memory&span=5");
+    await expect(page).toHaveURL(/\/en\/this-computer\/\?view=chart&unit=memory&span=5$/);
   });
 
   test("opens the session that was open again after another screen, and the project's terminal once that was left", async ({ page }) => {
@@ -154,7 +161,7 @@ test.describe("Moving about in Work", () => {
     await expect(openRow(page)).toHaveText("repo");
   });
 
-  test("holds the list and the words in it in one place whatever is opened, and the name over each place too", async ({ page }) => {
+  test("holds the list and the words in it in one place whatever is opened, and the words of the bar too", async ({ page }) => {
     await openMonitorFour(page);
     for (const width of [1040, 1512, 2400]) {
       await page.setViewportSize({ width, height: 900 });
@@ -166,15 +173,11 @@ test.describe("Moving about in Work", () => {
         };
         return { list: document.querySelector("[data-testid=work-list]")!.getBoundingClientRect().width, new: words("work-new"), trees: words("work-worktrees"), computer: words("work-computer"), bar: document.querySelector("[data-testid=status-bar]")!.getBoundingClientRect().top };
       });
-      const names: number[] = [];
       await elsewhereRowOf(page, "Export as CSV").click();
+      await expect(place(page), "the worktrees of the width before have closed").toHaveCount(0);
       const before = await at();
-      for (const view of ["timeline", "worktrees"] as const) {
-        await openView(page, view);
-        expect(await at(), `${view} at ${width}`).toEqual(before);
-        names.push((await placeName(page, view === "timeline" ? CHART : "Worktrees").boundingBox())!.x);
-      }
-      expect(names[1], `the names at ${width}`).toBe(names[0]);
+      await openView(page, "worktrees");
+      expect(await at(), `worktrees at ${width}`).toEqual(before);
     }
   });
 
@@ -197,9 +200,7 @@ test.describe("Moving about in Work", () => {
     expect(query(page), "the panel is no place of its own").toBe(`?view=worktrees&${selected}`);
     await expect(page.locator("[data-testid=monitor-programs-row][data-marked]")).toHaveCount(1);
     await expect(page.locator("[data-testid=monitor-programs-row][data-marked]")).toContainText("Export as CSV");
-    await openView(page, "timeline");
-    await expect(page.locator("[data-testid=timeline-watch][aria-current=true]")).toContainText("Export as CSV");
-    await page.goBack();
+    await page.keyboard.press("Escape");
     await expect(line(page, "feat-export-csv")).toHaveAttribute("data-marked", "true");
 
     // Pressed again: nothing is selected, and the place stays. Escape goes back to the work, with the session open.

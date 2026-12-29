@@ -117,6 +117,7 @@ export const SCREEN_NAMESPACES = {
   '/$locale/_app/teach': ['agentSetup', 'download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta', 'pageList', 'teachAi'],
   '/$locale/_app/tickets': ['codeFolder', 'metadata', 'pageList', 'tickets'],
   '/$locale/_app/today': ['download', 'gatewayNav', 'metadata', 'notFound', 'openVaultCta'],
+  '/$locale/_app/this-computer': ['codeFolder', 'metadata', 'thisComputer', 'workStatus'],
   '/$locale/_app/topology': MAP_NAMESPACES,
   '/$locale/_app/work-status': ['atlasGit', 'codeFolder', 'metadata', 'previewStage', 'ruleVersions', 'vaultWidgets', 'workStatus'],
 } as const satisfies Record<string, readonly string[]>;

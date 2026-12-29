@@ -15,7 +15,7 @@ import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { Startable } from '../../../model/work/started-programs';
-import { AgentMark } from '../AgentMark';
+import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { startableCommand, type StartableAgent, type StartableCommand } from './use-startables';
 import { newTabKeyWords } from './use-tab-keys';
 

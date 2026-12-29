@@ -17,8 +17,8 @@ import type { WorktreeActivity, WorktreeRow } from '@/shared/lib/work-status/tau
 import { buildOutputAnswers } from '@/tests/helpers/build-output-answers';
 
 import en from '../../../../../messages/en.json';
-import type { Monitor } from '../../model/monitor-view';
-import { monitorOf, sessionOf } from '../../model/monitor.fixture';
+import type { Monitor } from '@/widgets/work-monitor';
+import { monitorOf, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
 import type { RowStanding } from '../../model/talk/row-standing';
 import { AGENT_IN_A_TAB } from '../../model/work/project-desk.fixture';
 import { endOf } from './came/came.fixture';

@@ -13,7 +13,7 @@ use super::Observed;
 use super::attribute::{ToolGroup, group_for};
 use super::folders::FolderNames;
 use super::holder::{Holder, agent_of};
-use super::programs::shown_name;
+use super::programs::{shown_app, shown_name};
 use agents_at_work::plain_text::PlainText;
 use agents_at_work::script_name::FILE_NAME_MAX;
 use machine_facts::{Load, ProcessFacts, Program, self_and_ancestors};
@@ -47,8 +47,14 @@ pub(crate) struct PortRow {
     pub(crate) ports: Vec<u16>,
     pub(crate) holder: PortHolder,
     pub(crate) tool: ToolGroup,
+    /// A server a person or an agent started, whoever holds it; an app or a part of macOS that listens is
+    /// none. With a holder that is no session, nobody here answers for it.
+    pub(crate) is_server: bool,
     /// The program's name; none for one its kind tells, Node.js or Python, unless an app brought it.
     pub(crate) name: Option<PlainText>,
+    /// The bundle identifier of the app it belongs to, as in the list of outside programs; none for a
+    /// program that is no app's, and for any that runs for an agent.
+    pub(crate) app: Option<PlainText>,
     /// The file name of the script it runs; none when it has none to show.
     pub(crate) script: Option<PlainText>,
     /// The name of its working folder, after the name of one above it when that tells more; empty
@@ -61,6 +67,25 @@ pub(crate) struct PortRow {
     /// The process a stop names, with the start and the ports of this row; none: no Stop for it, as
     /// for every row of more than one process.
     pub(crate) stop_pid: Option<u32>,
+}
+
+impl PortRow {
+    /// What an agent holds, whatever it is; outside them what runs a script, or a server's kind of
+    /// program in a folder of its own or without an app's name.
+    fn runs_a_server(&self) -> bool {
+        match self.holder {
+            PortHolder::Session { .. } | PortHolder::OutsideAgent | PortHolder::Agent => true,
+            PortHolder::Macos => false,
+            PortHolder::Outside => {
+                let is_a_servers_kind = matches!(
+                    self.tool,
+                    ToolGroup::Node | ToolGroup::Python | ToolGroup::Java
+                );
+                self.script.is_some()
+                    || (is_a_servers_kind && (!self.folder.is_empty() || self.name.is_none()))
+            }
+        }
+    }
 }
 
 /// Whether process `pid`, listening on exactly `ports` under session `session_pid`, may be stopped.
@@ -276,12 +301,15 @@ pub(super) fn port_rows(
                 .iter()
                 .flat_map(|server| server.ports.iter().copied())
                 .collect();
-            let row = PortRow {
+            let mut row = PortRow {
                 ports: ports.into_iter().collect(),
                 holder,
                 tool: kind,
                 name: (server.is_an_apps_own() || !super::is_told_by_its_kind(kind))
                     .then(|| shown_name(&process.load.program.as_ref()?.name))
+                    .flatten(),
+                app: (process.holder == Holder::Outside)
+                    .then(|| shown_app(process.load.program.as_ref()?))
                     .flatten(),
                 script: server
                     .script(facts.load)
@@ -293,7 +321,9 @@ pub(super) fn port_rows(
                     .map(|server| server.process.load.memory_bytes)
                     .sum(),
                 stop_pid,
+                is_server: false,
             };
+            row.is_server = row.runs_a_server();
             Some((folder, row))
         })
         .collect();

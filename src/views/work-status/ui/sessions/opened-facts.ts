@@ -1,7 +1,7 @@
 import { pidOfAgentKey, type RunningAgent } from '@/shared/lib/work-status/signals/running-board';
 import type { AgentStep, TrailStep, WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
 
-import type { HeldHand, StepTrailState } from '../../model/monitor-view';
+import type { HeldHand, StepTrailState } from '@/widgets/work-monitor';
 
 /** One step of an opened session: its lead's or a subagent's. */
 export interface OpenedStep {

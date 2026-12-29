@@ -112,7 +112,8 @@
         "conflicts": "マージ|重複|ワークツリー|競合",
         "unverified": "未確認|不確か",
         "workarounds": "一時的なコード|技術的負債",
-        "computer": "ビルドキャッシュ|自動削除|ディスク|空き容量|CPU|メモリ|ポート"
+        "computer": "ビルドキャッシュ|自動削除|ディスク|空き容量|CPU|メモリ|ポート",
+        "thisComputer": "CPU|メモリ|ポート|ディスク|プログラム"
       }
     },
     "askAgent": "エージェントに聞く"
@@ -223,7 +224,8 @@
       "toggleTaskList": "作業リストをたたむ、または開く",
       "toggleTaskResult": "変更したファイルとターミナルをたたむ、または開く",
       "stepChangedFiles": "変更したファイルを読んでいる間、前後のファイルを開く",
-      "closeChangedFile": "読んでいる変更したファイルを閉じる"
+      "closeChangedFile": "読んでいる変更したファイルを閉じる",
+      "goTo_thisComputer": "このコンピュータへ"
     },
     "keys": {
       "drag": "ドラッグ",

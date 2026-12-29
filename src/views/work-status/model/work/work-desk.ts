@@ -1,7 +1,8 @@
 import { withPictureLines } from '@/shared/lib/agent-chat/chat-pictures';
 import type { ChosenStart } from '@/shared/contract/new-tasks';
 import { sleep } from '@/shared/lib/scheduling/sleep';
-import type { ChosenRules, LostLine, StartedTask, StartedWorkLink, StartedWorkRefusal, StartPreview, PlannedStart, StartRequest, TaskAgent, TaskTerminal, TerminalSize, Told } from '@/shared/lib/started-work/started-work-link';
+import { agentTerminalOf, hasEnded, runsAgent, type AgentDoing } from '@/widgets/work-monitor';
+import type { ChosenRules, LostLine, StartedTask, StartedWorkLink, StartedWorkRefusal, StartPreview, PlannedStart, StartRequest, TaskTerminal, TerminalSize, Told } from '@/shared/lib/started-work/started-work-link';
 
 /** What the desk needs of a terminal's page side; the widget's own is one. */
 export interface DeskTerminal {
@@ -116,22 +117,12 @@ export interface DeskState {
 /** `open` when the box for a new task is shown. */
 export const NEW_TASK = 'new';
 
-/**
- * `starts` until Claude Code's own list names its session: it loads, or asks whether to trust the folder.
- * `runs` where that list does not say, so nothing is known but that its program is there.
- */
-export type AgentDoing = 'starts' | 'runs' | 'works' | 'rests';
-
 const isSame = (one: Readonly<Record<string, number>>, other: Readonly<Record<string, number>>) =>
   Object.keys(one).length === Object.keys(other).length && Object.entries(one).every(([key, value]) => other[key] === value);
 
 /** A row appears as soon as Rust has the start; the whole answer comes after the repository's own set-up. */
 const ROW_POLL_MS = 150;
 export const SIZE_BEFORE_SHOWN: TerminalSize = { cols: 100, rows: 30 };
-
-const NEVER_RUNS: ReadonlySet<TaskAgent['is']> = new Set(['ended', 'notFound', 'takesNoOtherRules']);
-export const runsAgent = (terminal: TaskTerminal): boolean =>
-  terminal.isRunning && terminal.agent !== null && !NEVER_RUNS.has(terminal.agent.is);
 
 /**
  * The terminals beside the agent: those the person opened for commands, after any that Claude Code left and
@@ -145,10 +136,6 @@ export function plainTerminalsOf(task: StartedTask): TaskTerminal[] {
 
 /** The one of them whose tab is chosen; `null` while the agent's is. */
 export const shownPlainOf = (task: StartedTask, shown: DeskState['shown']): TaskTerminal | null => plainTerminalsOf(task).find(({ id }) => id === shown[task.id]) ?? null;
-
-/** Where the task's agent is answered: the terminal it runs in, else the last it ran in. */
-export const agentTerminalOf = ({ terminals }: StartedTask): TaskTerminal | null =>
-  terminals.findLast(runsAgent) ?? terminals.findLast(({ kind }) => kind === 'claude') ?? null;
 
 /** The one that stands large beside the list: the agent's, or the person's own first where they asked for a terminal alone. */
 export const stageTerminalOf = (task: StartedTask): TaskTerminal | null => agentTerminalOf(task) ?? (task.isWithoutAgent ? (task.terminals[0] ?? null) : null);
@@ -184,9 +171,6 @@ export function endsWithAtlas({ tasks, boxes, takenOffAtMs }: DeskState): { term
     holdsWords: Object.values(boxes).some(({ text }) => text.trim() !== '') || listed.some((task) => task.unsent !== null || task.holdsMessage || task.phase.is === 'making'),
   };
 }
-
-/** The agent was started and none runs any more. */
-export const hasEnded = ({ phase, terminals }: StartedTask): boolean => phase.is === 'ready' && !terminals.some(runsAgent);
 
 /** Whether a press goes on with its agent. Where the person asked for a terminal alone there is none to go on with. */
 export const canGoOn = (task: StartedTask): boolean => hasEnded(task) && task.canContinue && !task.isWithoutAgent;

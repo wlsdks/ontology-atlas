@@ -3,17 +3,14 @@ import { useTranslations } from 'use-intl';
 
 import { Button } from '@/shared/ui';
 
-import type { AskAnswer, Monitor, MonitorActions } from '../../../model/monitor-view';
+import type { AskAnswer, ListRow, Monitor, MonitorActions } from '@/widgets/work-monitor';
 import { useAnswerSaid } from '../../ask/ask-words';
 import { WaitCard } from '../../ask/WaitCard';
-import { BranchName } from '../../BranchName';
-import type { ListRow } from '../../sessions/list-layout';
-import { StateWord, WaitWord } from '../../sessions/StateWord';
+import { BranchName, PROBE, StateWord, WaitWord } from '@/widgets/work-monitor';
 import { BackgroundSteps, LastSteps } from './LastSteps';
 import { DoingNow, Subagents, stepNowOf } from './DoingNow';
 import { hasChanges } from './has-changes';
 import { useLettersAcross } from './use-letters-across';
-import { PROBE } from '../../sessions/use-code-advance';
 
 /** Before and after a step's command: its time, how long it took, and their gaps. */
 const STEP_SIDES_PX = 144;

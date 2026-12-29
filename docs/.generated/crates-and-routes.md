@@ -21,7 +21,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `hardened-git` | foundation | repository | The one table and runner for spawning the person's own git against an untrusted repository |
 | `hook-relay` | foundation | hosted-sessions | Carries what one hook of an agent reports to the running app, and prints what the app answers |
 | `iso-time` | foundation | shared | A moment as JavaScript writes and reads it: toISOString and Date.parse |
-| `machine-calls` | foundation | machine | The only code that lists, signals or measures the processes of this computer, where its programs are found, what room its disks have, and where the person's home folder is |
+| `machine-calls` | foundation | machine | The only code that lists, signals or measures the processes of this computer, where its programs are found, what an app calls itself, what room its disks have, and where the person's home folder is |
 | `masked-words` | foundation | shared | What a person or an agent wrote, with what may be a secret masked, for the lines Atlas keeps of a work |
 | `rfc3339-time` | foundation | shared | A moment as RFC 3339 text, read and printed byte for byte as the app's stored records hold it |
 | `rule-versions` | foundation | hosted-sessions | Saved copies of what Claude Code reads in a project, and one of them laid into a task's worktree |
@@ -151,6 +151,7 @@ From `src/app/route-tree.gen.ts` (the app's own tree is `src/app/app-route-tree.
 | `/project/new` | `_app` | yes | `src/app/routes/$locale/_app/project/new.tsx` |
 | `/projects` | `_app` | yes | `src/app/routes/$locale/_app/projects.tsx` |
 | `/teach` | `_app` | yes | `src/app/routes/$locale/_app/teach.tsx` |
+| `/this-computer` | `_app` | yes | `src/app/routes/$locale/_app/this-computer.tsx` |
 | `/tickets` | `_app` | yes | `src/app/routes/$locale/_app/tickets.tsx` |
 | `/today` | `_app` | yes | `src/app/routes/$locale/_app/today.tsx` |
 | `/topology` | `_app` | yes | `src/app/routes/$locale/_app/topology.tsx` |
