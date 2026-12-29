@@ -24,8 +24,7 @@ pub(crate) struct BranchMergeInput {
 
 impl Operation for BranchMerge {
     const NAME: &'static str = "branch_merge";
-    const SUMMARY: &'static str =
-        "Merges a branch into the checked-out one, as `git merge` does under the person's settings.";
+    const SUMMARY: &'static str = "Merges a branch into the checked-out one, as `git merge` does under the person's settings.";
 }
 
 impl Act for BranchMerge {

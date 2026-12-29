@@ -16,8 +16,7 @@ pub(crate) struct MergeLastInput {
 
 impl Operation for MergeLast {
     const NAME: &'static str = "merge_last";
-    const SUMMARY: &'static str =
-        "The merge that was the last move of the checked-out branch, and whether it can be taken back.";
+    const SUMMARY: &'static str = "The merge that was the last move of the checked-out branch, and whether it can be taken back.";
 }
 
 impl Fetch for MergeLast {
