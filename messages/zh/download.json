@@ -61,7 +61,7 @@
       "rows": {
         "tasks": "把任务交给 Claude Code，与 Claude Code、Codex 对话",
         "screens": "{map}、{library}、{tickets}、{git}、MCP",
-        "code": "{changes}和{map}读取已连接的代码文件夹",
+        "code": "在“{changes}”和“{map}”中读取已连接的代码文件夹",
         "accounts": "多个 Claude 账户、套餐用量",
         "cleanup": "{workStatus} › 清理已合并的",
         "versions": "{architecture} › 规则版本",
@@ -69,7 +69,7 @@
         "improve": "{architecture} › 改进",
         "sessions": "在“{forYou}”中查看 Atlas 之外的 Claude Code 会话",
         "computer": "{thisComputer}、{atlasHand}",
-        "constellation": "{myConstellation}中的对话数",
+        "constellation": "“{myConstellation}”中的对话数",
         "menuBar": "菜单栏，关闭窗口后继续运行",
         "updates": "新版本",
         "signing": "签名"

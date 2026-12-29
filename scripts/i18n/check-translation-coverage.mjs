@@ -112,7 +112,6 @@ export const ACCEPTED = {
       'download.openings.receipt.agent': 'a product name',
       'overview.places.atlasHand.only': 'a system name, the same in every language',
       'overview.places.thisComputer.only': 'a system name, the same in every language',
-      'overview.around.menuBar.only': 'a system name, the same in every language',
       'macHand.name': "the hand's own name, as macOS lists it",
       'navRail.atlasHand': "the hand's own name",
       'settingsAgents.handLabel': "the hand's own name, as macOS lists it",

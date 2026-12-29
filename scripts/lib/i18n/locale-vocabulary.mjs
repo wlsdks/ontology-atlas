@@ -92,7 +92,6 @@ export const VOCABULARY = {
         'footer.stack': "technology names",
         'overview.places.atlasHand.only': 'a system name',
         'overview.places.thisComputer.only': 'a system name',
-        'overview.around.menuBar.only': 'a system name',
         'docsVault.agentSetup.connectionClaudeCursor': "product names",
         'agentConnect.claudeCode': "a product name and a file name",
         'settings.projectForm.fields.linksPlaceholder': "example URLs",

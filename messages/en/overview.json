@@ -3,7 +3,7 @@
     "eye": "An agentic development environment (ADE)",
     "head1": "Hand the coding to several AI agents.",
     "head2": "Start your review with what they left out.",
-    "line": "Every task gets its own worktree and terminal, and when it ends the agent writes down what it left out.",
+    "line": "Each task gets its own worktree and terminal; when it ends, the agent writes what it left out.",
     "foot": "An example shop. The agent writes the report; Atlas does not check it.",
     "windowAlt": "The Work screen. Of four tasks, one waits for an answer, two are working, and the finished one lists one thing left out and two not checked.",
     "reportAlt": "The finished task’s report: one thing left out, two not checked."

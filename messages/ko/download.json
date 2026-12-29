@@ -67,7 +67,7 @@
         "versions": "{architecture} › 규칙 버전",
         "conflicts": "{architecture} › 충돌",
         "improve": "{architecture} › 개선",
-        "sessions": "Atlas 밖에서 연 Claude Code 세션을 {forYou}에서 보기",
+        "sessions": "Atlas 밖의 Claude Code 세션을 {forYou}에서 보기",
         "computer": "{thisComputer}, {atlasHand}",
         "constellation": "{myConstellation}의 대화 수",
         "menuBar": "메뉴 막대, 창을 닫아도 계속 켜져 있기",
