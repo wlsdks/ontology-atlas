@@ -68,7 +68,7 @@ export function monitorOf(overrides: Partial<Monitor> = {}): Monitor {
     map: 'none',
     platform: 'macos',
     processesUnread: null,
-    switches: { list: true, names: true, steps: true, pulse: true, load: true },
+    switches: { list: true, names: true, steps: true, words: true, pulse: true, load: true },
     sessionList: 'read',
     sessionsReadAtMs: 0,
     board: { groups: [{ key: 'working', agents: [session.agent] }], counts: { agents: 1, subagents: 0, worktrees: 1 } },

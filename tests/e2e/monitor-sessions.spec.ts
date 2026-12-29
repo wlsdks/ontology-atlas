@@ -19,6 +19,7 @@ import {
   setRows,
   setSessions,
   setTrail,
+  setWords,
 } from "./work-status-bridge";
 
 /**
@@ -115,6 +116,32 @@ test.describe("Work's agents", () => {
     const since = (await bridgeCalls(page)).invoked.slice(before).map((each) => each.command);
     expect(since.filter((command) => !/^work_status_|^plugin:|^task_asks$|^started_work_(list|preview)$|^project_start$/.test(command)), "commands besides the screen's own reads").toEqual([]);
     expect((await bridgeCalls(page)).stopsAsked).toEqual([]);
+  });
+
+  test("shows what was asked and answered of the opened session alone, and nothing once it is switched off", async ({ page }) => {
+    await openSessions(page, withSample(FIVE, 501, { state: "replied", subagents: [] }));
+    const said = (request: string, answer: string) => ({ kind: "read" as const, request: { text: request, isCut: false }, answer: { text: answer, isCut: false } });
+    await setWords(page, { 501: said("make it faster", `${"A long line. ".repeat(130)}\n\nShall I commit?`), 503: said("not opened", "not opened") });
+    const asked = async () => (await bridgeCalls(page)).sent.filter((sent) => sent.includes("openedPid")).map((sent) => (JSON.parse(sent) as { openedPid: number | null }).openedPid);
+    expect(await asked(), "asks while no session is open").toEqual([]);
+
+    await openElsewhere(page, "First use, step by step");
+    await expect(stage(page).getByTestId("work-last-request")).toContainText("make it faster");
+    const answer = stage(page).getByTestId("work-last-answer");
+    // What it asks at the end stands under the fold.
+    await expect(answer.getByText("Shall I commit?").last()).toBeInViewport();
+    await answer.getByRole("button", { name: "Show all" }).click();
+    await expect(answer.getByText("Shall I commit?")).toHaveCount(1);
+    await expect(page.getByText("not opened")).toHaveCount(0);
+    expect(new Set((await asked()).filter((pid) => pid !== null)), "sessions asked about").toEqual(new Set([501]));
+
+    await page.evaluate(() => {
+      localStorage.setItem("atlas.workStatus.wordsRead", "off");
+      window.dispatchEvent(new StorageEvent("storage", { key: "atlas.workStatus.wordsRead", newValue: "off" }));
+    });
+    await expect(stage(page).getByTestId("work-last-request")).toHaveCount(0);
+    await expect(answer).toHaveCount(0);
+    expect((await asked()).at(-1), "Rust is told to let go").toBeNull();
   });
 
   test("calls a session failed only after a failed step stood last for 60 s", async ({ page }) => {

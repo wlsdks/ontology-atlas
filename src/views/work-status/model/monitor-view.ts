@@ -91,7 +91,7 @@ export interface Monitor {
   platform: 'macos' | 'linux' | 'windows';
   /** Why the processes were not read, so the page cannot say who works, nor that nobody does. */
   processesUnread: ProcessesUnread | null;
-  switches: { list: boolean; names: boolean; steps: boolean; pulse: boolean; load: boolean };
+  switches: { list: boolean; names: boolean; steps: boolean; words: boolean; pulse: boolean; load: boolean };
   sessionList: SessionListStatus;
   /** When the sessions shown were answered; 0 before any. */
   sessionsReadAtMs: number;

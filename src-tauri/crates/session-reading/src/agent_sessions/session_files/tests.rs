@@ -1306,6 +1306,58 @@ mod steps_lease {
         assert!(!has_steps(&answer(&plants, &reader, true)));
     }
 
+    /// What the person and the agent said comes out only for an ask that names the session, of the
+    /// repository it stands in, while the list's switch is on; and it goes with that ask.
+    #[test]
+    fn the_last_words_are_of_the_named_session_alone_and_go_with_its_ask() {
+        use super::line;
+        use crate::agent_sessions::held_list::ListRead;
+        use crate::last_words::LastWords;
+        use serde_json::json;
+        let plants = plant("words");
+        let talk = [
+            json!({"type": "user", "origin": {"kind": "human"}, "message": {"content": "my request"}}),
+            json!({"type": "assistant", "message": {"stop_reason": "end_turn",
+                "content": [{"type": "text", "text": "its answer"}]}}),
+        ];
+        for record in talk {
+            plants.scratch.append(&plants.session_file, &line(record));
+        }
+        let mut reader = Reader::switched_on();
+        reader.take(ListRead::of_one_home(listed(&plants.repo, SESSION_ID)));
+        let here = [(plants.repo.clone(), "main".to_string())];
+        assert_eq!(
+            reader.last_words(super::PID, &here),
+            LastWords::NotRead,
+            "its file is not known to be its own yet"
+        );
+        read_at(&plants, &mut reader.follower, plants.now_ms);
+        let LastWords::Read {
+            request,
+            answer: said,
+        } = reader.last_words(super::PID, &here)
+        else {
+            panic!("not read");
+        };
+        assert_eq!(request.expect("a request").text, "my request");
+        assert_eq!(said.expect("an answer").text, "its answer");
+        let rows = serde_json::to_string(&answer(&plants, &reader, true)).expect("JSON");
+        assert!(!rows.contains("my request") && !rows.contains("its answer"));
+
+        let elsewhere = [(plants.repo.join("none"), "main".to_string())];
+        for (pid, folders) in [(super::PID + 1, &here), (super::PID, &elsewhere)] {
+            assert_eq!(reader.last_words(pid, folders), LastWords::NotRead);
+            assert!(reader.words.is_none(), "what was held of the other went");
+            assert!(matches!(
+                reader.last_words(super::PID, &here),
+                LastWords::Read { .. }
+            ));
+        }
+        reader.list_switch = crate::agent_sessions::Switch::Off;
+        assert_eq!(reader.last_words(super::PID, &here), LastWords::NotRead);
+        assert!(reader.words.is_none());
+    }
+
     /// With a page that asks nothing more, the lease's own end empties the reader and the trail.
     #[test]
     fn the_lease_ending_with_no_ask_empties_the_trail() {
@@ -1319,6 +1371,7 @@ mod steps_lease {
             let reader = guard.insert(Reader::switched_on());
             assert_eq!(reader.steps_for_ask(Some(&plants.repo)), (true, true));
             read_at(&plants, &mut reader.follower, plants.now_ms);
+            reader.words = Some(super::super::words::WordsFile::of(&plants.session_file));
             let joined = joined(&listed, &SESSIONS, &worktrees);
             step_trail::publish(
                 &plants.repo,
@@ -1333,7 +1386,8 @@ mod steps_lease {
             let guard = READER.lock().expect("the reader");
             let reader = guard.as_ref().expect("a reader");
             let hands = reader.follower.known_hands(&super::key(), super::PID);
-            hands.is_empty() && step_trail::read(&plants.repo, None).is_none()
+            let holds_words = reader.words.is_some();
+            !holds_words && hands.is_empty() && step_trail::read(&plants.repo, None).is_none()
         };
         hold();
         let reading = READER.lock().expect("the reader");
@@ -1342,6 +1396,18 @@ mod steps_lease {
         assert!(end_steps());
         assert!(holds_none());
         hold();
+        crate::agent_sessions::forget_last_words();
+        let holds_words = || {
+            READER
+                .lock()
+                .expect("the reader")
+                .as_ref()
+                .is_some_and(|reader| reader.words.is_some())
+        };
+        assert!(
+            !holds_words(),
+            "closing the session lets go of its words at once"
+        );
         crate::agent_sessions::set_steps_read(false);
         assert!(holds_none(), "the switch going off does the same");
     }

@@ -43,6 +43,7 @@ use std::time::{Duration, Instant, SystemTime};
 
 use serde::Serialize;
 
+use crate::last_words::LastWords;
 #[cfg(target_os = "macos")]
 use crate::step_trail;
 use agents_at_work::agent_processes::AgentProcess;
@@ -70,7 +71,7 @@ use pace::{Pace, RecordsPace, STEADY_GAP, SeenSession};
 use parse::{ListedSession, SessionState};
 use session_facts::SessionFacts;
 #[cfg(target_os = "macos")]
-use session_files::{Follower, Target};
+use session_files::{Follower, Target, words::WordsFile};
 
 /// No task has an account on this system.
 #[cfg(not(unix))]
@@ -230,6 +231,9 @@ struct Reader {
     held: HeldList,
     #[cfg(target_os = "macos")]
     follower: Follower,
+    /// Of the one session a page has open, while it asks.
+    #[cfg(target_os = "macos")]
+    words: Option<WordsFile>,
     serial: u64,
     answered: Vec<AnsweredRow>,
 }
@@ -429,8 +433,45 @@ fn end_steps() -> bool {
     };
     if let Some(reader) = guard.as_mut() {
         reader.end_steps();
+        reader.words = None;
     }
     true
+}
+
+/// What the person last asked of the session `pid` in a worktree of `root`, and what its agent answered.
+/// Only this ask reads any of it, of one session at a time, and what it read goes with the steps' lease:
+/// 10 s after the last ask, or at once as `forget_last_words` says.
+pub(crate) fn last_words(root: &Path, pid: u32) -> LastWords {
+    #[cfg(target_os = "macos")]
+    {
+        STEPS.renew();
+        let mut guard = match READER.try_lock() {
+            Ok(guard) => guard,
+            Err(TryLockError::Poisoned(poisoned)) => poisoned.into_inner(),
+            Err(TryLockError::WouldBlock) => return LastWords::NotRead,
+        };
+        let worktrees = worktree_folders(root);
+        guard.as_mut().map_or(LastWords::NotRead, |reader| {
+            reader.last_words(pid, &worktrees)
+        })
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (root, pid);
+        LastWords::NotRead
+    }
+}
+
+/// The page closed the session, or the person switched this read off.
+pub(crate) fn forget_last_words() {
+    #[cfg(target_os = "macos")]
+    if let Some(reader) = READER
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .as_mut()
+    {
+        reader.words = None;
+    }
 }
 
 #[expect(
@@ -526,6 +567,26 @@ impl Reader {
     fn end_reading_steps(&mut self) {
         self.read_steps(false);
         step_trail::clear();
+    }
+
+    #[cfg(target_os = "macos")]
+    fn last_words(&mut self, pid: u32, worktrees: &[(PathBuf, String)]) -> LastWords {
+        let opened = self.list_switch.is_on().then(|| {
+            let sessions = self.held.sessions();
+            let mut of_repository = sessions
+                .into_iter()
+                .filter(|entry| worktree_of(&entry.folder, worktrees).is_some());
+            let entry = of_repository.find(|entry| entry.pid == pid)?;
+            self.follower.transcript(entry.key.as_ref()?)
+        });
+        let Some(transcript) = opened.flatten() else {
+            self.words = None;
+            return LastWords::NotRead;
+        };
+        let held = self.words.take().filter(|words| words.is_of(transcript));
+        self.words
+            .insert(held.unwrap_or_else(|| WordsFile::of(transcript)))
+            .read()
     }
 
     /// The person's steps switch: off drops every step held at once.
@@ -694,6 +755,7 @@ pub fn set_reading(on: bool) {
     #[cfg(target_os = "macos")]
     {
         reader.follower.clear();
+        reader.words = None;
         step_trail::clear();
     }
     reader.status = ReadStatus::default();

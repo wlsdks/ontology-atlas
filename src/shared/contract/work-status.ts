@@ -23,6 +23,8 @@ declare module '@/shared/lib/atlas-client/call' {
     work_status_file_pulse: { kind: 'fetch'; input: WorkStatusFilePulseInput; output: FilePulseRead | null; code: never };
     /** A digest that moves when a worktree is added, removed, locked, unlocked or committed to, or an agent starts, leaves or ends in one. */
     work_status_fingerprint: { kind: 'fetch'; input: WorkStatusFingerprintInput; output: string | null; code: never };
+    /** What the person last asked of the opened session and what its agent answered since, masked and cut. */
+    work_status_last_words: { kind: 'fetch'; input: WorkStatusLastWordsInput; output: LastWords; code: never };
     /** The memory and CPU of each asked session by tool, the ports its programs listen on, and this Mac's memory, CPU and GPU. */
     work_status_load: { kind: 'fetch'; input: WorkStatusLoadInput; output: LoadAnswer | null; code: never };
     /** Whether anything changed in the worktree the open folder stands in, without reading it. */
@@ -472,6 +474,16 @@ export type LastBuildOutputClear = { endedAt: Moment, ending: ClearEnding,
  */
 isByRule: boolean, };
 
+export type LastWords = { "kind": "not-read" } | { "kind": "read",
+/**
+ * Absent where no message is marked as a person's own.
+ */
+request: Said | null,
+/**
+ * Absent until the agent answered the request.
+ */
+answer: Said | null, };
+
 export type LeftAgent = { pid: number, tool: AgentTool,
 /**
  * Seconds since the epoch.
@@ -661,6 +673,16 @@ shortFreeBytes: ByteSize | null,
  */
 gainedBytes: ByteSize, };
 
+export type Said = {
+/**
+ * Its lines, without what may be a secret and without letters no person sees.
+ */
+text: string,
+/**
+ * More was said than `text` holds.
+ */
+isCut: boolean, };
+
 /**
  * The server as its row shows it. The offer refuses one that is no longer so.
  */
@@ -849,6 +871,12 @@ export type WorkStatusCommandLineInput = { command: string, };
 export type WorkStatusFilePulseInput = { repositoryPath: AskedRepository, worktreeIds: Array<string>, };
 
 export type WorkStatusFingerprintInput = { repositoryPath: AskedRepository, };
+
+export type WorkStatusLastWordsInput = { repositoryPath: AskedRepository,
+/**
+ * The process of the opened session; left out as it is closed or this read switched off.
+ */
+openedPid?: number | null, };
 
 export type WorkStatusLoadInput = { repositoryPath: AskedRepository, sessionPids?: Array<number> | null,
 /**

@@ -517,7 +517,12 @@ agent works the whole middle stands in a teal ring with a light running along it
 light, and a mark says **Stopped**, **May have stopped** (quiet), **Failed** or **Ended**.
 
 Then one sentence says what it does, and whether it needs the person. One at rest is said to have answered, never to be done, as an agent that asks in plain words rests
-too. Under it stands what it does **now**: the words the agent gave the step where it gave any, and the
+too. Under that stand, for a Claude Code session, **Your last request** and, once the agent rests, over it
+**Its last answer**, with its tables and code and without its pictures: a long one shows its start and its closing words, where an agent asks, and opens
+on a press, and one longer than Atlas reads says where the rest is. Atlas reads the two from the session's own
+file for the opened session alone, with what looks like a password or a key masked, and holds them only while it
+is open; a request that no mark tells to be the person's own is not shown. **Last request and answer** in
+Settings switches it off. Then comes what it does **now**: the words the agent gave the step where it gave any, and the
 command on one line. Work handed to subagents is a lane for each task: a mark
 and a word for what it is at (reading, editing, tests, build and checks, web search, a command), and a bar
 from when it began until now, the longest over the whole row; a step that takes over a minute says for how

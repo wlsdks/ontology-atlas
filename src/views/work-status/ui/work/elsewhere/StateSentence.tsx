@@ -50,7 +50,7 @@ function Aged({ sinceMs, nowMs, children }: { sinceMs: number; nowMs: number; ch
 }
 
 /** What a session that asks nothing does. One at rest is never called done: an agent that asks in plain words rests too. */
-export function StateSentence({ agent, nowMs, aside }: { agent: RunningAgent; nowMs: number; aside: ReactNode }) {
+export function StateSentence({ agent, nowMs, showsAnswer, aside }: { agent: RunningAgent; nowMs: number; /** Its last answer stands below, with what it may ask. */ showsAnswer: boolean; aside: ReactNode }) {
   const t = useTranslations('workStatus.outside');
   const terminal = useTerminalName()(agent.terminal);
   const { state, line, lastSignAtMs, allSubagents } = agent;
@@ -63,7 +63,7 @@ export function StateSentence({ agent, nowMs, aside }: { agent: RunningAgent; no
       return <Said mark="maybeStopped" aside={aside} more={t('look', { terminal })}>{since(lastSignAtMs, (age) => t('quiet', { age }), t('quietNow'))}</Said>;
     case 'finished':
     case 'idle':
-      return <Said mark="stopped" aside={aside} more={agent.tool === 'atlas' ? undefined : t('lookForQuestion', { terminal })}>{since(line.kind === 'finished' ? line.endedAtMs : null, (age) => t('answered', { age }), t('answeredOnce'))}</Said>;
+      return <Said mark="stopped" aside={aside} more={agent.tool === 'atlas' ? undefined : t(showsAnswer ? 'answerThere' : 'lookForQuestion', { terminal })}>{since(line.kind === 'finished' ? line.endedAtMs : null, (age) => t('answered', { age }), t('answeredOnce'))}</Said>;
     default:
       if (isOnlyRunning(agent)) return <Said aside={aside} more={t('unread')}>{t('runs')}</Said>;
       return <Said aside={aside} more={t('nothingToAnswer')}>{allSubagents.length > 0 ? t('subagents', { count: allSubagents.length }) : t('works')}</Said>;

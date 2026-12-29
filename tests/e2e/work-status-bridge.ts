@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import type { AccountRow } from "../../src/shared/lib/agent-accounts/agent-accounts-link";
 import type {
-  AgentSessionRow, AgentSessionState, AgentSessionsReadStatus, AgentSteps, AgentStep, Amount, BuildOutputRead, BuildOutputStep, CommandLineRead, FilePulseRead, LoadAnswer, LoadGroup, LoadRead, StepKind, SnapshotStatus, StepTrailRead, SubagentRun, TerminalProgram,
+  AgentSessionRow, AgentSessionState, AgentSessionsReadStatus, AgentSteps, AgentStep, Amount, BuildOutputRead, BuildOutputStep, CommandLineRead, FilePulseRead, LastWords, LoadAnswer, LoadGroup, LoadRead, StepKind, SnapshotStatus, StepTrailRead, SubagentRun, TerminalProgram,
   WorktreeActivity, WorktreeLock, WorktreeProcess, WorktreeRow,
 } from "../../src/shared/contract/work-status";
 import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
@@ -63,6 +63,8 @@ function sampleAnswer<T>(name: keyof typeof SAMPLED_BY, nowMs = Date.now()): T {
 /** What the step trail and the stop answer from; the steps switch is the stub's own. */
 export interface MonitorAnswers {
   trail: StepTrailRead | null;
+  /** What the opened session's file says, by its process. */
+  words?: Record<number, LastWords>;
   stop: ServerStop;
 }
 
@@ -588,6 +590,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         return { kind: "read", cpuCores, coreCount, memoryUsedBytes, memoryTotalBytes, isMemoryShort: pressure !== "normal", ports: load.ports && new Set(load.ports.flatMap(({ ports }) => ports)).size };
       },
       work_status_step_trail: (args) => (calls.stepsOn === false || monitor.trail === null ? null : sinceSerial(monitor.trail, args.since, { hands: [], gone: [] })),
+      work_status_last_words: ({ openedPid }) => (openedPid == null ? undefined : monitor.words?.[openedPid]) ?? { kind: "not-read" },
       work_status_activity_stamps: () => Object.fromEntries(Object.keys(state.activity).map((id) => [id, `s${state.activityVersion}`])),
       work_status_activity: ({ worktreeId }) => {
         const read = state.activity[worktreeId];
@@ -825,6 +828,9 @@ const setMonitor = (page: Page, next: Partial<MonitorAnswers>) =>
 export const setTrail = (page: Page, trail: StepTrailRead | null) => setMonitor(page, { trail });
 
 /** What every stop answers from now on; `null`: not now, nothing was sent. */
+/** What an opened session's file says from now on, by its process. */
+export const setWords = (page: Page, words: Record<number, LastWords>) => setMonitor(page, { words });
+
 export const setStop = (page: Page, stop: ServerStop) => setMonitor(page, { stop });
 
 /** Hides or shows the page as macOS hides and shows the app's window. */

@@ -304,6 +304,12 @@ fn until_a_switch_is_sent_and_while_it_is_off_nothing_it_covers_is_read() {
         ] {
             assert_eq!(ask(name, more), Value::Null, "{name}, switch {choice}");
         }
+        let words = ask("work_status_last_words", json!({ "openedPid": 1 }));
+        assert_eq!(
+            words,
+            json!({ "kind": "not-read" }),
+            "words, switch {choice}"
+        );
         if cfg!(target_os = "macos") {
             let load = ask("work_status_load", json!({}));
             assert!(load.is_null(), "load, switch {choice}");

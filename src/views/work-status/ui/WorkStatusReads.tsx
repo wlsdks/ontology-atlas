@@ -5,6 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import { useDismissibleMenu } from '@/shared/lib/overlays/use-dismissible-menu';
 import { writeFilePulseRead, writeLoadRead, writeSessionListRead, writeSessionNamesRead } from '@/shared/lib/preferences/work-status-preferences';
 import { writeStepsRead } from '@/shared/lib/work-status/use-steps-read';
+import { writeWordsRead } from '@/shared/lib/work-status/use-words-read';
 import { controlClass } from '@/shared/ui/control-class';
 import { IconButton } from '@/shared/ui/controls/controls';
 import { Disclosure } from '@/shared/ui/controls/disclosure';
@@ -23,6 +24,7 @@ export interface ReadChoices {
   pulse: boolean;
   load: boolean;
   steps: boolean;
+  words: boolean;
 }
 
 /** One read: its name and one line on what it shows (or what is missing while off), and its switch. */
@@ -147,6 +149,11 @@ export function WorkStatusReads({ line, choices }: { line: SessionListLine; choi
               {!listOn ? t('names.needsList') : choices.steps ? r('live.caption') : t('live.off')}
             </p>
           </ReadRow>
+          <ReadRow id="words" label={r('words.label')} on={choices.words} onChange={writeWordsRead}>
+            <p data-testid="work-status-words-now" className={CAPTION_CLASS}>
+              {!listOn ? t('names.needsList') : choices.words ? r('words.caption') : t('words.off')}
+            </p>
+          </ReadRow>
           <ReadRow id="pulse" label={r('pulse.label')} on={choices.pulse} onChange={writeFilePulseRead}>
             <p data-testid="work-status-pulse-now" className={CAPTION_CLASS}>{choices.pulse ? r('pulse.caption') : t('pulse.off')}</p>
           </ReadRow>
@@ -163,6 +170,7 @@ export function WorkStatusReads({ line, choices }: { line: SessionListLine; choi
             <ReadDetail label={r('list.label')}>{s.rich('status', { tool, command: LIST_COMMAND, code: command })}</ReadDetail>
             <ReadDetail label={r('names.label')}>{t('names.status', { tool })}</ReadDetail>
             <ReadDetail label={r('live.label')}>{t('live.status', { tool })}</ReadDetail>
+            <ReadDetail label={r('words.label')}>{t('words.status', { tool })}</ReadDetail>
             <ReadDetail label={r('pulse.label')}>{t('pulse.status')}</ReadDetail>
             <ReadDetail label={r('files.label')}>{r('files.status')}</ReadDetail>
             <ReadDetail label={r('load.label')}>{t('load.status')}</ReadDetail>

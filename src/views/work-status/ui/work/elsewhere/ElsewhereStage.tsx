@@ -5,12 +5,14 @@ import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
 
 import type { AskAnswer, Monitor, MonitorActions } from '../../../model/monitor-view';
+import { useLastWords } from '../../../model/use-last-words';
 import { useAnswerSaid } from '../../ask/ask-words';
 import { WaitCard } from '../../ask/WaitCard';
 import type { ListRow } from '../../sessions/list-layout';
 import { BackgroundSteps, LastSteps } from './LastSteps';
 import { DoingNow, stepNowOf } from './DoingNow';
 import { hasChanges } from './has-changes';
+import { LastWords } from './LastWords';
 import { OutsideAsk } from './OutsideAsk';
 import { OutsideGuide, OutsideLight } from './OutsideGuide';
 import { StateSentence } from './StateSentence';
@@ -58,6 +60,8 @@ export function ElsewhereStage({ monitor, session, changed, onSeeCommits }: Else
   const sharedWith = agent.sharesWith.map((key) => names.get(key) ?? key);
   const isOutside = agent.tool !== 'atlas';
   const works = agent.state === 'working' && agent.line.kind !== 'ended';
+  const words = useLastWords(monitor.root, isOutside && monitor.switches.list && monitor.switches.words ? agent.pid : null);
+  const isAtRest = !works && !isAsking;
   const asked = isAsking && ask.kind === 'outside' ? (ask.step?.step ?? null) : null;
   const above = isAsking ? asked : stepNowOf(agent, nowMs);
   const files = own !== null && !hasChanges(own) ? t(own.uncommitted === null ? 'computer.verdict.unread' : 'startWork.pane.none') : null;
@@ -80,9 +84,10 @@ export function ElsewhereStage({ monitor, session, changed, onSeeCommits }: Else
               )}
             </div>
           ) : (
-            <StateSentence agent={agent} nowMs={nowMs} aside={stop ? <Button size="sm" variant="outline" data-testid="monitor-stop" className="flex-none" onClick={stop}>{card('stop')}</Button> : null} />
+            <StateSentence agent={agent} nowMs={nowMs} showsAnswer={words?.answer != null} aside={stop ? <Button size="sm" variant="outline" data-testid="monitor-stop" className="flex-none" onClick={stop}>{card('stop')}</Button> : null} />
           )}
           {!isAsking && answered ? <p role="status" data-testid="work-answered" className="motion-swap-in text-body leading-body text-[color:var(--color-text-secondary)] motion-reduce:[animation:none]">{answerSaid(answered)}</p> : null}
+          {words ? <LastWords words={words} isAtRest={isAtRest} terminal={agent.terminal} /> : null}
           {isAsking ? null : <DoingNow agent={agent} nowMs={nowMs} letters={letters} />}
           <SubagentLanes subagents={agent.allSubagents} nowMs={nowMs} />
           {changed}

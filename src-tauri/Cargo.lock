@@ -6400,6 +6400,8 @@ dependencies = [
  "libc",
  "machine-calls",
  "machine-facts",
+ "masked-words",
+ "memchr",
  "model-calls",
  "rfc3339-time",
  "secret-text",

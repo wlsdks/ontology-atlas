@@ -57,6 +57,10 @@
       "label": "What each agent is doing",
       "caption": "Shows each agent's and subagent's step now, how long it has run, and its last steps."
     },
+    "words": {
+      "label": "Last request and answer",
+      "caption": "When you open a session from another app, shows what you last asked and what the agent last answered."
+    },
     "turnOn": "Turn on",
     "files": {
       "label": "File names",
@@ -182,6 +186,10 @@
   "live": {
     "status": "Every 5 seconds while Work is open, Atlas reads from {tool}'s own session files on this computer the last 15 minutes of each agent's and subagent's steps: the command or tool, what it works on, when each started and ended, whether it failed, the question it asks, a subagent's task, a script's description and the context size. It keeps all of this in memory only, never writes it down or sends it, and drops it when you switch this off.",
     "off": "Atlas reads no step, so each row shows only its state."
+  },
+  "words": {
+    "status": "While a {tool} session of another app is open in Work, every 5 seconds Atlas reads from that session's file the last message you sent yourself and the answer that ended the agent's turn after it. It reads only the session you opened, masks what looks like a password or a key, and keeps at most 600 characters of your message and 2,000 of the answer. It keeps them in memory only, never writes them down or sends them, and drops them when you close the session or switch this off.",
+    "off": "Atlas reads nothing that was said, so an opened session shows only its state and steps."
   },
   "preview": {
     "title": "See where your agents work",
@@ -1010,6 +1018,7 @@
     "answered": "Answered {age} ago.",
     "answeredOnce": "Answered.",
     "lookForQuestion": "Check {terminal, select, none {its terminal} other {{terminal}}} in case it asked something.",
+    "answerThere": "If it asked something, answer in {terminal, select, none {its terminal} other {{terminal}}}.",
     "quiet": "No activity for {age}.",
     "quietNow": "No activity.",
     "failed": "Failed {age} ago.",
@@ -1039,6 +1048,9 @@
       "maybeStopped": "May have stopped",
       "failed": "Failed",
       "ended": "Ended"
-    }
+    },
+    "request": "Your last request",
+    "answer": "Its last answer",
+    "goesOn": "The rest is in {terminal, select, none {that app} other {{terminal}}}."
   }
 }
