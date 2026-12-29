@@ -111,7 +111,7 @@ pnpm desktop:release-preflight            # local pre-tag gate; its steps are th
   app folder once, route-smoke it, bundle that same folder, sign the `.app`, repack the updater archive, package the DMG,
   sign the DMG (`desktop:sign:dmg`), notarize and staple,
   `desktop:verify-release-dmg`, then install-smoke the final DMG. The release
-  runs `--phase=build` in `build-macos` (`build-release-files.yml`), a job that
+  runs `--phase=build` in `build-macos` (`build-release-files-macos.yml`), a job that
   references no secret, and hands the unsigned bundle as a tar archive, through
   `take-release-files`, to `sign-macos`, which
   checks its digest, imports the certificate and runs `--phase=sign`. The
@@ -198,7 +198,8 @@ A stable release publishes only over a whole green browser run on its own commit
 finished `e2e.yml` run there, among push, schedule and manual runs, ran the
 whole suite and passed, and refuses a running, red, partial, expired or absent
 run with the dispatch command. A whole run is titled `Browser suite: whole run`,
-which outlives the repository's one-day artifact retention. A beta does not
+which outlives its artifacts. It may be a run on an older
+commit when only tests of other runners changed since. A beta does not
 wait for it, and promotion has no waiting period: it may follow the cut as soon
 as that run is green.
 
@@ -207,9 +208,10 @@ as that run is green.
 The workflow `.github/workflows/release-macos.yml` is two-stage and dispatched
 from `main`; pushing a tag alone starts nothing. An unprivileged admission job
 checks `workflow_dispatch` and `refs/heads/main`, then runs main's
-`desktop:release-source --mode=admit`: the tag must name a commit on `main`'s
-first-parent history (a state `main` had, its head included), that commit must
-contain the newest published stable release, and its `.github/workflows` must
+`desktop:release-source --mode=admit`: the tag must name the exact head of a
+branch `main` merged (the second parent of a merge on `main`'s first-parent
+history), or a commit of that history itself. No other commit of a branch is
+taken. The commit must contain the newest published stable release, and its `.github/workflows` must
 equal those of `main`'s head, whose workflow file runs the release. Every later
 job builds, pins and rechecks that tag commit, not `main`'s head, before
 signing, draft creation, and publication, so `main` keeps merging during a
@@ -221,24 +223,66 @@ One release or promotion runs at a time (`promote-release.yml` shares the
 `main`'s `desktop:release-source --mode=publish` refuses it when a newer stable
 release was published meanwhile or its version is older.
 
-The unsigned files come from a second workflow,
-`.github/workflows/build-release-files.yml`, which can finish before the tag
-(step 2). `take-release-files` is the one door they pass: it requires a run of
-that workflow on this release's exact Git tree, in the release's history with
-only merge commits after it, and for every file an attestation GitHub signed
-for that workflow, commit and run over the whole list of files. Before signing,
-`bind-release-digests` lets each build job name only the files it builds. It verifies files the release builds itself
-the same way. Files that fail are never signed; a release that finds no
-prepared run builds them, which takes about 40 minutes longer. Before staging, each
-file is compared once more, with the digest the job that verified it or signed it
-reported (`signed_sha256sums` of the two macOS signing jobs): an artifact can be
-replaced by any job of the run, a job's output only by that job.
+The release builds nothing. The unsigned files come from two workflows that
+finish before the tag exists (step 2): `build-release-files.yml` for Windows and
+Linux and `build-release-files-macos.yml` for macOS, apart so that a fault on
+Windows never throws a finished macOS app away. `take-release-files` is the one
+door their files pass. It requires one run of each, on a commit in the release's
+history after which only merges and changes to tests nothing ships from came
+(`scripts/desktop-release/later-changes.mjs`; a beta takes only its exact tree),
+both of one Git tree, and for every file an attestation GitHub signed for that
+workflow, commit and run over that run's whole list of files. The programs name
+the tree they were built from, and so does `latest.json`, which is why two trees
+are refused. Before a build is attested, its binding job lets each build job
+name only the files it builds. Files that fail are never signed.
+
+Before a signing key is used, `require-green-ci` reads the finished verdicts
+(Rust on Windows and Linux, Rust on macOS, the full-set Checks and, for a stable
+release, the whole browser suite) and the two dependency audits pass. One macOS
+runner then signs the app and the Intel MCP program. Before staging, each file
+is compared once more, with the digest the job that verified or signed it
+reported: an artifact can be replaced by any job of the run, a job's output only
+by that job.
 
 Three paths use it. **Beta, then promotion**: cut `vX.Y.Z-beta.N`, install it by
 hand, then promote the same bytes to `vX.Y.Z` (steps 1 to 3, then step 7).
-**Direct stable cut**: cut `vX.Y.Z` (steps 1 to 6), for example a same-day fix.
+**Direct stable cut**: cut `vX.Y.Z` (steps 1 to 6) with the one command below.
 A fix found while using a beta merges to `main` and is cut as the next
 `-beta.N`; a promotion is never patched.
+
+### One command
+
+A direct stable cut is one command, from the version branch to publication:
+
+```bash
+pnpm desktop:release -- --ref=<version branch>
+```
+
+Before it, the version branch contains `main` and its own last commit, is pushed
+and has a draft pull request. Run the command in the background: it takes hours.
+It asks GitHub and Git how far the release is and does the next step:
+
+| What is true | What it does next |
+|---|---|
+| The pull request is open, nothing asked yet | What `pr:land` refuses at once, and `desktop:release-github`: secrets, environments, version files, a free tag and Release |
+| Nothing refuses it | `pr:ci`, so the landing's own checks run beside the others, then `desktop:release-prepare`: every check and every file of the branch's head |
+| The head is prepared | `pr:land`. A head that moved is prepared again first |
+| The pull request is merged, no tag yet | `desktop:release-source --mode=candidate` and `desktop:release-tag` on the merged head; when this process did not prepare that commit, also the release's own verdicts on it |
+| The release would admit it | Pushes `vX.Y.Z` of `package.json`: on the merge commit when it holds the prepared files unchanged, else on the prepared commit |
+| The tag is pushed | `desktop:release-source --mode=admit`, and `desktop:release-prepare` on the tag when this process did not prepare it |
+| No release run exists | Dispatches it |
+| The run is going | Watches it |
+| The run waits at the `release` environment | Stops with exit 0 and prints what to check and the approval command (step 4) |
+| The release is public | Opens the `/download` facts pull request, lands it, then `desktop:release-status` |
+
+It writes nothing down between the steps, so after a failure, an interruption or
+the approval the same command goes on; `--tag=vX.Y.Z` does the same once the tag
+is pushed. It never approves, and never moves or deletes a tag: a tag of that
+version on another commit stops it. A red run is named with its rerun command
+and never dispatched a second time. It works in checkouts of its own under the
+system's temporary folder; the landing clears the version branch's worktree.
+
+### The same steps by hand
 
 **1. Check GitHub prerequisites.** `desktop:release-github` checks `gh` auth,
 the active workflow, the `release-signing` policy, secret names at their scopes,
@@ -253,9 +297,10 @@ pnpm desktop:release-github -- --tag=<tag>
 The legacy names `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and
 `APPLE_TEAM_ID` are refused at repository scope; delete any that reappear.
 
-**2. Prove locally, then tag a commit `main` had.** The tag names the commit
-that merged the version: `main`'s head right after that merge, or that same
-merge commit once `main` has moved on.
+**2. Prepare, land, then tag what was prepared.** The tag names the merge commit
+when its Git tree is the prepared one, which keeps the tag on `main`'s own line.
+When `main` moved meanwhile it names the head of the version branch, the commit
+that was prepared; what landed beside it changes nothing about that commit.
 
 The version pull request changes `package.json`, so its CI run executes every
 lane. When a last change still has to ship, put the version commit on that
@@ -267,35 +312,62 @@ A run that fails is dispatched again with the same tag at the same commit; a fix
 it needs lands on `main` and is cut as the next version or `-beta.N`.
 
 Prepare the version branch as soon as it contains all of `main` and its own last
-commit is pushed. This starts, on the branch, the release files, a full-set
-`checks.yml`, the Windows and Linux checks and the whole browser suite; the
-slowest takes about 40 minutes. It refuses a branch that lacks commits of
-`main`, and starts nothing until the release facts pass
-the check that admission repeats on the tag; it reads your checkout, which
-must hold the branch as pushed. The release then takes the files and counts those runs, because the
-merge commit holds the same Git tree. Land nothing between the preparation and
-the version branch's merge: one more merge before it changes the tree, and the
-release builds everything again. Merges after it change nothing, since the tag
-names the merge commit. Prepared files are kept three days.
+commit is pushed, and leave it running in the background. It works in two
+stages (`scripts/desktop-release/release-files/release-checks.mjs`):
+
+1. What needs no macOS runner starts at once: the full-set `checks.yml`, the
+   whole browser suite, the Rust tests on Windows and Linux, and the Windows and
+   Linux files, each built, scanned, installed and opened. The pull request's own
+   run belongs here too: `pnpm pr:ci <number>` starts it, and without that the
+   landing would wait for it at the end.
+2. Only when all of that is green, the macOS Rust tests and the macOS files,
+   where the app is built, opened and measured with its window closed.
+
+It starts only what is missing. When a run is red it stops and names every red
+one, with the command that reruns the failed jobs alone, and what is still going:
+repair at once, but push once those have ended too, since each push starts the
+checks again. It exits 0 only when the release lacks nothing. Run it again after
+any stop. It starts nothing on a branch whose `.github/workflows` are not
+`main`'s, which admission would refuse, nor before the release facts pass the
+check that admission repeats on the tag; it reads your checkout, which must hold
+the branch as pushed. Anything else that lands on `main` meanwhile costs nothing.
+A change of a workflow costs the whole preparation, so hold such merges back
+until the release is out.
+
+The release then takes the files and counts those runs, because its tag holds the
+same Git tree. After a repair only what it could have changed runs again
+(`scripts/desktop-release/later-changes.mjs`):
+
+| What the repair changed | Built files | Rust tests | Browser suite | Checks |
+|---|---|---|---|---|
+| A browser spec | stand | stand | again | again |
+| A contract test | stand | stand | stands | again |
+| A unit test in `src/` or `scripts/`, or a Rust test in a file of its own | stand | again | stands | again |
+| Test data of a crate | stand | again | again | again |
+| A workflow other than `windows-beta-check.yml` | again | stand | again | again |
+| Anything else, a Rust test inside a product file too | again | again | again | again |
+
+The files can stand because a release build empties all of those tests before it
+builds. Prepared files are kept seven days. A job that no runner took is asked for
+again up to six times (`rerun-lost-jobs.yml`).
 
 ```bash
-pnpm desktop:release-prepare -- --ref=<version branch>   # then land it with pnpm pr:land
-pnpm desktop:release-preflight
-git fetch origin main --tags
-git tag <tag> <the version merge commit on origin/main>
-git push origin <tag>
+pnpm desktop:release-prepare -- --ref=<version branch>
+PREPARED="$(git rev-parse origin/<version branch>)"
+pnpm pr:land <version pull request>
+git fetch origin main
+COMMIT="$(git rev-parse origin/main)"   # its merge, when `git diff --quiet "$PREPARED" "$COMMIT"` finds nothing
+                                        # and "$PREPARED" otherwise
+pnpm desktop:release-source -- --mode=candidate --tag=<tag> --sha="$COMMIT" --main-sha="$(git rev-parse origin/main)"
+git switch --detach "$COMMIT"   # the push hook refuses a commit that is not checked out
+git push origin "$COMMIT:refs/tags/<tag>"
 pnpm desktop:release-source -- --mode=admit --tag=<tag> --main-sha="$(git rev-parse origin/main)"
 ```
 
-**3. Dispatch and watch.** This first starts, on the tag, the release files
-(`build-release-files.yml`) when no run built the tag's tree, and waits until
-GitHub lists that run: the release run itself can build only `main`'s head. It
-starts the CI runs the release waits for and the commit's tree lacks: a
-full-set `checks.yml` and a whole run of `windows-beta-check.yml`. A failed
-one is left for you, with its rerun command. Then it dispatches with
-`--ref main`, starts the whole browser suite (`e2e.yml`) on the tag, finds the
+**3. Dispatch and watch.** This dispatches with `--ref main`, finds the
 `workflow_dispatch` run by its title and dispatch time on `main`, and runs
-`gh run watch --exit-status` on it. A beta
+`gh run watch --exit-status` on it. It starts no check and no build: those are
+`desktop:release-prepare`'s, which also takes the tag as `--ref`. A beta
 cut ends here: the release is published as a pre-release and the command prints
 the promotion commands.
 
@@ -303,11 +375,11 @@ the promotion commands.
 pnpm desktop:release-run -- --tag=<tag> --ref=main
 ```
 
-The run builds, signs, notarizes, and install-smokes the Apple Silicon macOS app
-(Intel builds stopped after v1.5.0) after `smoke-macos` has seen the map render in the
-unsigned one and `rest-macos` has read what it costs with its window closed, builds the Windows x64 installer and opens the map in it, and builds, smokes and
-signs the Linux x64 `.deb`, `.rpm` and AppImage (see Linux packages below). Each lane writes DMG filename, size, and
-SHA-256 to the step summary. The run also ships the MCP bundle and lists the
+The run signs, notarizes and install-smokes the prepared Apple Silicon macOS app
+(Intel builds stopped after v1.5.0), signs the Linux x64 `.deb`, `.rpm` and
+AppImage (see Linux packages below), and takes the Windows x64 installer as it
+was built. The macOS lane writes the DMG's filename, size and SHA-256 to the step
+summary. The run also ships the MCP bundle and lists the
 server in the official MCP Registry (the `list-mcp-registry` job), so a
 dispatch publishes outside GitHub Releases. `scripts/desktop-release/check-macos-release-slot.mjs` refuses a
 tag that already has any Release. Assets are staged
@@ -319,26 +391,27 @@ waits for it. That job runs no checkout and no `run:` step, only the official
 download and attestation actions, because it holds the OIDC token that signs.
 
 Admission refuses a tag whose `.github/workflows` differ from `main`'s head at
-dispatch, because the workflow file that runs is `main`'s: tag a commit after
-the workflow change, or `main`'s head. GitHub refused `GITHUB_TOKEN` a release
+dispatch, because the workflow file that runs is `main`'s: tag a commit that holds the
+same files. GitHub refused `GITHUB_TOKEN` a release
 whose target commit's workflow files differed from the default branch's, which
 blocked v1.5.0's staging. The draft release therefore names no
 `target_commitish`; the tag, pushed by a person, pins the commit and
 `desktop:release-source --mode=pin` rechecks it before staging and publish. A
 workflow change landing while a run goes has not been tried since; if staging
-or publication is refused for it, tag `main`'s head and dispatch again.
+or publication is refused for it, cut the next version.
 
 The `attest-release` attestation names the workflow that signed: `main`'s head
 at dispatch, which may be newer than the tag's commit. The unsigned files'
-attestations from `build-release-files.yml` name the commit they were built
-from, the tag's.
+attestations name the build workflow and the commit they were built from.
 
 **4. Check the draft, then approve it.** The run pauses at the `release`
 environment. The owner or, by the owner's standing instruction of 2026-12-12,
 the agent running a release the owner asked for gives this approval. Before it:
 
-- for the first release with Atlas Hand, a beta too: an app signed by
-  `hand-trial.yml` was used on the owner's Mac (record `fa353794`);
+- for v2.20.0, the first release with Atlas Hand: an app signed by
+  `hand-trial.yml` was used on the owner's Mac (record `fa353794`). From the
+  release after it on, the app of the release's own draft is that proof, and no
+  separate trial build is made;
 - every earlier job of the run succeeded, and the draft holds every asset of
   all three platforms with its checksum;
 - for a stable release, someone installed those exact bytes on a real Mac,
@@ -368,9 +441,10 @@ asset hashes to the step summary, and uploads an
 `main`.
 
 **5. Land the download facts.** After a successful run, `desktop:release-run`
-regenerates the `/download` facts, re-reads the repository's star and fork
-counts for the same page, and opens a PR with the operator's credentials. Land it with `pnpm pr:land <number>`; if that part failed, retry it
-alone:
+regenerates the `/download` facts in a checkout of its own, re-reads the
+repository's star and fork counts for the same page, and opens a PR with the
+operator's credentials. Land it with `pnpm pr:land <number>`; if that part
+failed, retry it alone, and it goes on where it stopped:
 
 ```bash
 pnpm desktop:release-run -- --tag=<tag> --refresh-only
@@ -390,7 +464,8 @@ pnpm desktop:release-status -- --pr=<number> --tag=<tag>
 pnpm desktop:goal-audit -- --pr=<number> --tag=<tag>
 ```
 
-`desktop:release-status` reports blockers split into local and external, with
+`--pr` is the version pull request: its head, or the commit that merged it, is
+what the tag names. `desktop:release-status` reports blockers split into local and external, with
 copyable `commands[]` and, for signing, `missingSecrets[]`. It supports
 `--json`, `--json-file=<path>`, and `--markdown-file=<path>`. Run standalone,
 it records `local_preflight` as skipped; `desktop:goal-audit` runs the
@@ -403,7 +478,8 @@ check it with `pnpm desktop:verify-hosted`.
 
 ```bash
 git fetch origin --tags
-git tag vX.Y.Z "vX.Y.Z-beta.N^{commit}" && git push origin vX.Y.Z
+git switch --detach "vX.Y.Z-beta.N^{commit}"   # the push hook refuses a commit that is not checked out
+git tag vX.Y.Z && git push origin vX.Y.Z
 pnpm desktop:release-run -- --tag=vX.Y.Z --promote-from=vX.Y.Z-beta.N
 ```
 
@@ -452,7 +528,7 @@ after the build; that job installs nothing and runs only this script.
 `sign-macos` runs it again on its own runner before the certificate is
 imported. The `.p8` is written to a `0600` temporary file only for notarization.
 
-A release is built with the hand (`ATLAS_MAC_HAND=1` in `build-release-files.yml`)
+A release is built with the hand (`ATLAS_MAC_HAND=1` in `build-release-files-macos.yml`)
 and needs no provisioning profile: the hand then keeps its choices in the login
 keychain. `APPLE_HAND_PROFILE_BASE64` is optional and moves them out of reach of
 other programs: the base64 of a Developer ID provisioning profile for
@@ -620,8 +696,8 @@ The unsigned Windows x64 beta is an NSIS installer built by
 `build-windows` job in `build-release-files.yml`.
 To check an installer alone, dispatch that workflow on your branch.
 `.github/workflows/windows-beta-check.yml` is the early warning: every four
-hours it tests and lints all Rust on Windows and macOS, and the app on Linux, on
-`main`. No pull request starts those jobs; `gh workflow run
+hours it tests and lints all Rust on Windows, and the app on Linux, on `main`;
+macOS is left to a release's preparation. No pull request starts those jobs; `gh workflow run
 windows-beta-check.yml --ref <branch> -f systems=windows` runs those of one
 system on a branch. It builds no installer.
 
@@ -753,16 +829,15 @@ that version; a press shows the command again.
 | `check-release-credentials` or `sign-macos` fails on secrets | `pnpm desktop:release-github -- --tag=<tag>`, then `node scripts/desktop-release/apple-signing-setup.mjs verify`; set values with the commands above |
 | Admission fails: version | Align the four version files at the tagged commit; `pnpm desktop:release-tag -- --tag=<tag> --ref=<tag>` |
 | Admission fails: release facts | The previous release's facts PR has not landed; land it or `pnpm desktop:release-run -- --tag=<previous tag> --refresh-only` |
-| Admission fails: tag not on `main`'s first-parent history | Tag the merge commit `main` holds for the change, or `main`'s head, and dispatch again |
+| Admission fails: the tag names neither a commit of `main`'s first-parent history nor the head of a branch it merged | The tag stays; cut the next version, whose tag names the head of its merged branch. `desktop:release-source -- --mode=candidate` asks this before a tag is pushed |
 | Admission fails: tag lacks the newest stable release | Tag a commit after that release's, such as `main`'s head |
-| Admission fails: workflows differ from `main`'s head | A workflow change landed after the tagged commit: tag a commit after it, or `main`'s head |
-| `find-release-files` refuses to build a commit other than `main`'s head | `gh workflow run build-release-files.yml --ref <tag>`, then dispatch again once that run is going (`desktop:release-run` does both) |
+| Admission fails: workflows differ from `main`'s head | A workflow change landed after the tagged commit: cut the next version from a branch that contains it |
+| `find-release-files` finds no finished run | It prints why each run was passed over: the tag names another tree, the run failed, or its files were older than seven days. `pnpm desktop:release-prepare -- --ref=<tag>` from a checkout of that tag, then dispatch the release again |
 | `take-release-files` fails because GitHub did not answer | Rerun the job: it has already asked three times, and nothing is proven against the files |
-| `take-release-files` names a mismatch | Do not rerun over it: delete the `build-release-files.yml` run it names, then dispatch the release again so it builds new files |
-| `bind-release-digests` refuses a report | A build job named a file it does not build. Read that job's log before running anything again |
-| `smoke-macos` fails | Rerun that job alone. If it fails again, read its log: "document is hidden" is about the runner's display, anything else about the app. A signed copy can be opened with `pnpm desktop:verify-app` |
-| `rest-macos` fails | The table in its log names the row over its limit. A row a little over on one run may be the runner: rerun that job alone. The same row twice is Atlas: read it on a Mac with `pnpm perf:app-open -- --rest --closed --check`, and do not raise the limit ([`atlas-at-rest`](specs/2026-12-25-atlas-at-rest.md)). "No page was seen" is about the check, not the app's cost |
-| The release builds its files although they were prepared | `find-release-files` prints why each run was passed over: another merge changed the tree, the run failed, or its files were older than three days |
+| `take-release-files` names a mismatch | Do not rerun over it: delete the run it names, prepare the tag again as above, then dispatch the release again |
+| `bind-release-digests` or `bind-macos-digests` refuses a report | A build job named a file it does not build. Read that job's log before running anything again |
+| `build-macos` fails to open the app | Read its log before a rerun, which builds the app again: "document is hidden" is about the runner's display, anything else about the app. A signed copy can be opened with `pnpm desktop:verify-app` |
+| `build-macos` fails with the window closed | The table in its log names the row over its limit. A row a little over on one run may be the runner: rerun the job. The same row twice is Atlas: read it on a Mac with `pnpm perf:app-open -- --rest --closed --check`, and do not raise the limit ([`atlas-at-rest`](specs/2026-12-25-atlas-at-rest.md)). "No page was seen" is about the check, not the app's cost |
 | Release slot check fails | A Release already exists for the tag; use the next version |
 | `desktop:verify-download` hits the API rate limit | Set `GITHUB_TOKEN` or `GH_TOKEN` |
 | `desktop:verify-download` reports a missing Release | The tag produced no run; dispatch `release-macos.yml` |

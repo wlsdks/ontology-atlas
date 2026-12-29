@@ -9,8 +9,11 @@ import { pushBranch } from "./push-branch";
 import { forgetRead } from "./read-files";
 import { readRepository } from "./read-repository";
 
-/** A run that ends sooner shows no words of its own; words once shown stay long enough to read. */
-const WORDS_AFTER_MS = 200;
+/**
+ * A run that ends sooner shows no words of its own; words once shown stay long enough to read. A plain
+ * commit ends after some 250 ms, so its words wait longer: they would come as it ends and hold the answer.
+ */
+const WORDS_AFTER_MS: Record<CommitRun["of"], number> = { commit: 300, merge: 200, push: 200 };
 const WORDS_STAY_MS = 400;
 
 /** Where a push of this branch goes, as the page showed it. */
@@ -26,26 +29,26 @@ function changeRun(vaultPath: string, change: Partial<CommitRun>): void {
   if (run) changeNextCommit(vaultPath, { run: { ...run, ...change } });
 }
 
+/** Settles once the words of a run have been there to read, at once where it showed none. */
+export async function wordsHaveStood(run: CommitRun | null): Promise<void> {
+  const leftMs = run?.shownSinceMs == null ? 0 : run.shownSinceMs + WORDS_STAY_MS - Date.now();
+  if (leftMs > 0) await new Promise<void>((resolve) => void holdFor(resolve, leftMs));
+}
+
 /** Runs one press at a time in a folder. Not tied to the screen: what it came to waits for whoever returns. */
 async function runPress(vaultPath: string, start: Pick<CommitRun, "step" | "of" | "runsHooks" | "leftOut">, press: () => Promise<CommitSaid | null>): Promise<void> {
   if (nextCommitOf(vaultPath).run) return;
-  changeNextCommit(vaultPath, { run: { ...start, sinceMs: Date.now(), isShown: false, outcome: null } });
-  let wordsSinceMs: number | null = null;
-  const cancelWords = afterRest(() => {
-    wordsSinceMs = Date.now();
-    changeRun(vaultPath, { isShown: true });
-  }, WORDS_AFTER_MS);
+  changeNextCommit(vaultPath, { run: { ...start, sinceMs: Date.now(), shownSinceMs: null, outcome: null } });
+  const cancelWords = afterRest(() => changeRun(vaultPath, { shownSinceMs: Date.now() }), WORDS_AFTER_MS[start.of]);
   const outcome = await press().catch((error: unknown): CommitSaid => {
     reportWebviewError("unhandledrejection", error);
     return { kind: "failed", error };
   });
   cancelWords();
-  if (wordsSinceMs !== null) {
-    const leftMs = wordsSinceMs + WORDS_STAY_MS - Date.now();
-    if (leftMs > 0) await new Promise<void>((resolve) => void holdFor(resolve, leftMs));
-  }
-  if (outcome) changeRun(vaultPath, { outcome });
-  else changeNextCommit(vaultPath, { run: null });
+  // The files are read again meanwhile, and shown with the answer once the words have stood.
+  if (outcome) return changeRun(vaultPath, { outcome });
+  await wordsHaveStood(nextCommitOf(vaultPath).run);
+  changeNextCommit(vaultPath, { run: null });
 }
 
 async function push(vaultPath: string, head: string, { branch, upstream, isFirst }: PushWay): Promise<PushStanding> {

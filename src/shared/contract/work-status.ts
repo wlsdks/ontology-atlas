@@ -27,7 +27,7 @@ declare module '@/shared/lib/atlas-client/call' {
     work_status_fingerprint: { kind: 'fetch'; input: WorkStatusFingerprintInput; output: string | null; code: never };
     /** The memory and CPU of each asked session by tool, the ports its programs listen on, and this Mac's memory, CPU and GPU. */
     work_status_load: { kind: 'fetch'; input: WorkStatusLoadInput; output: LoadAnswer | null; code: never };
-    /** Whether anything changed in the worktree the open folder stands in, without reading it. */
+    /** Whether anything changed in the worktree the open folder stands in, without reading it, and in which worktrees of the repository files change now. */
     work_status_open_worktree: { kind: 'fetch'; input: WorkStatusOpenWorktreeInput; output: OpenWorktree | null; code: never };
     /** Which agent session holds which worktree of a repository, and how each worktree stands against the base branch. */
     work_status_read: { kind: 'fetch'; input: WorkStatusReadInput; output: WorkStatusSnapshot; code: never };
@@ -334,6 +334,11 @@ changedAt: number | null,
  */
 isNew: boolean, };
 
+/**
+ * A worktree's id, as the list of worktrees and the agents' read give it.
+ */
+export type ChangingWorktreeId = string;
+
 export type CleanupItem = {
 /**
  * `branch:<name>`, `worktree:<id>`, or `listed:<n>` for a worktree that is never a candidate.
@@ -572,7 +577,12 @@ stamp: string,
  * Every changed file after this is told; `None` while the person has the pulse off and where
  * the system has none.
  */
-watchedSinceAt: Moment | null, lastChangeAt: Moment | null, };
+watchedSinceAt: Moment | null, lastChangeAt: Moment | null,
+/**
+ * The worktrees of the repository, this one too, where a file changed in the last two minutes.
+ * Empty also where nothing watches: it never says that nobody works.
+ */
+changingWorktreeIds: Array<ChangingWorktreeId>, };
 
 export type OutsideProgram = { name: PlainText,
 /**

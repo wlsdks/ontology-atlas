@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { TrailStep, WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
 
+import type { StepTrailState } from '@/shared/lib/work-status/signals/step-trail';
 import { sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
-import type { StepTrailState } from '@/widgets/work-monitor';
 import { heldInPlace, openedFiles, openedSteps } from './opened-facts';
 
 const { agent } = sessionOf(1);

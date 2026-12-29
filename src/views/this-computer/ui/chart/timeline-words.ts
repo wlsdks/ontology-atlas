@@ -2,7 +2,7 @@ import { useTranslations } from 'use-intl';
 
 import type { TrailStep } from '@/shared/lib/work-status/tauri-work-status';
 
-import { fitWords } from '@/widgets/work-monitor';
+import { fitWords } from '@/shared/ui/step-line/fit-words';
 import { textWidth, type TimelineSize } from './timeline-layout';
 
 export const clock = (atMs: number): string => new Date(atMs).toTimeString().slice(0, 8);

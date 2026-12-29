@@ -5,8 +5,10 @@ import { readSubject } from "./read-subject";
 /** The one thing a commit's row says beside its title. */
 export interface BesideTitle {
   text: string;
-  /** Names a place in the history, a tag or the remote's branch, and not what the commit is about. */
-  isMark: boolean;
+  /** A tag wears its own form; the remote's branch is a name too, and other words say what the commit is about. */
+  as: "tag" | "remote" | "words";
+  /** Tags on the same commit that are not said. */
+  more?: number;
 }
 
 /**
@@ -19,16 +21,17 @@ export function besideTitle(commit: GitPastCommit, { upstream, otherAuthor, foun
   found: string | null;
 }): BesideTitle | null {
   const { kind, scope, title, pullRequest } = readSubject(commit);
-  const tag = commit.tags[0] ?? null;
+  const others = commit.tags.length - 1;
+  const tagged = (text: string): BesideTitle => ({ text, as: "tag", ...(others > 0 ? { more: others } : {}) });
   const holdsFound = (text: string | null) => found !== null && text !== null && text.toLowerCase().includes(found.toLowerCase());
   if (found !== null && !holdsFound(title)) {
     const foundTag = commit.tags.find(holdsFound);
-    if (foundTag !== undefined) return { text: foundTag, isMark: true };
+    if (foundTag !== undefined) return tagged(foundTag);
     const number = pullRequest === null ? null : `#${pullRequest}`;
     const text = [scope, commit.author, number, kind].find(holdsFound);
-    if (text) return { text, isMark: false };
+    if (text) return { text, as: "words" };
   }
-  const mark = upstream ?? tag;
-  if (mark !== null) return { text: mark, isMark: true };
-  return otherAuthor === null ? null : { text: otherAuthor, isMark: false };
+  if (upstream !== null) return { text: upstream, as: "remote" };
+  if (commit.tags[0] !== undefined) return tagged(commit.tags[0]);
+  return otherAuthor === null ? null : { text: otherAuthor, as: "words" };
 }

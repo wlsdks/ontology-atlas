@@ -1,5 +1,5 @@
 import bundled from '@/src-tauri/crates/agent-setup/src/listed-agents.json';
-import { agentDisplayName } from '@/shared/lib/agent-activity/agent-display-name';
+import { agentDisplayName, listedAgentId } from '@/shared/lib/agent-activity/agent-display-name';
 
 /**
  * The name a person knows an agent by: the label it reported, the bundled agent list's name for
@@ -15,4 +15,10 @@ export function agentProductName(id: string | null | undefined, label?: string |
   if (listed) return listed;
   const known = agentDisplayName(trimmed);
   return known !== trimmed ? known : null;
+}
+
+/** The bundled mark of an agent by the id it goes by; `null` of one the list does not have. */
+export function agentProductMark(id: string | null | undefined): string | null {
+  const listedId = listedAgentId(id?.trim() ?? '');
+  return bundled.agents.find((agent) => agent.id === listedId)?.icon ?? null;
 }

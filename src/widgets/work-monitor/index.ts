@@ -1,6 +1,6 @@
 export { cleanupPlanSeen, closeCleanupDialog, hideCleanup, pressCleanup, putBackRemoved, useCutOffRemoval } from './model/cleanup-run';
 export { PLAIN_ADDRESS, searchWith } from './model/monitor-address';
-export { type AskAnswer, type HeldHand, type Monitor, type MonitorActions, type MonitorAddress, type MonitorGo, type MonitorSession, type SessionHue, type StepTrailState } from './model/monitor-view';
+export { type AskAnswer, type Monitor, type MonitorActions, type MonitorAddress, type MonitorGo, type MonitorSession, type SessionHue } from './model/monitor-view';
 export { sessionListLine, type SessionListLine } from './model/session-list-line';
 export { stepsKnownFromMs } from './model/steps-known';
 export { rowNameOf, taskNamesOf, withNames } from './model/tasks/task-names';
@@ -18,10 +18,8 @@ export { CleanupSeat } from './ui/CleanupSeat';
 export { ComputerPanel } from './ui/resources/ComputerPanel';
 export { forgetPorts } from './ui/resources/stop-run';
 export { useLowDisk } from './ui/resources/use-low-disk';
-export { fitWords } from './ui/sessions/fit-words';
 export { isOnlyRunning, listRowsOf, type ListRow } from './ui/sessions/list-layout';
 export { RunningBar, RunningChip, StateWord, WaitWord } from './ui/sessions/StateWord';
-export { LiveStepLine, StepLine, type StepOnLine } from './ui/sessions/StepLine';
 export { useAge, useAgeWords, useRoundAge } from './ui/sessions/use-age';
 export { PROBE, useCodeAdvance } from './ui/sessions/use-code-advance';
 export { useFrozen } from './ui/sessions/use-frozen';

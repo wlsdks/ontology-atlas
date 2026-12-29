@@ -2,43 +2,40 @@ import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
 
 import type { ListedRefs, RefFork } from "@/shared/contract/git-history";
-import type { SwitchTo } from "@/shared/lib/git/repository/branch-acts";
 import { Button } from "@/shared/ui";
 
 import type { AgentState } from "../../lib/agents-on-branches";
 import type { GitPlace } from "../../lib/git-place";
 import type { LookedAt } from "../../lib/looked-at";
+import { mergeSourceOf, switchToOf } from "../../lib/named-branch";
+import type { LaneInk } from "../../lib/tree/inks";
 import type { BranchActs } from "../../model/use-branch-acts";
+import type { MergeSource } from "../../model/use-merge";
+import { BRANCH_INK } from "../branch-ink";
 import { PlaceHead } from "../PlaceHead";
 import { heldIn, useCommitsFacts } from "../use-place-facts";
 import { AnswerPress } from "./AnswerPress";
+import type { useMergeSaid } from "./merge/use-merge-said";
 import { useReturnedWords } from "./returned-words";
 
-/** The local branch or the remote's that Switch goes to. A remote's branch that stands here at the same commit is that one. */
-function goalOf(refs: ListedRefs, place: GitPlace): SwitchTo | null {
-  if (place.kind === "branch") return { kind: "local", branch: place.name };
-  if (place.kind !== "remote") return null;
-  for (const remote of refs.remotes) {
-    const found = remote.branches.find((branch) => `${remote.name}/${branch.name}` === place.name);
-    if (!found) continue;
-    const own = refs.branches.find((branch) => branch.name === found.name && branch.hash === found.hash);
-    return own ? { kind: "local", branch: own.name } : { kind: "remote", remote: remote.name, branch: found.name };
-  }
-  return null;
-}
-
 /** The head over the commits of a branch, a tag or a worktree: what it is, and Switch or what stands against it. */
-export function CommitsHead({ place, looked, refs, fork, agent, files, acts, onNewBranch, onOpenWork }: {
+export function CommitsHead({ place, looked, refs, fork, ink, agent, files, acts, merged, onMerge, onNewBranch, onOpenWork }: {
   place: Extract<GitPlace, { kind: "branch" | "remote" | "tag" | "worktree" }>;
   looked: Extract<LookedAt, { kind: "commits" }> | null;
   refs: ListedRefs | null;
   /** `undefined` while it is read. */
   fork: RefFork | null | undefined;
+  /** Of the branch's line in History. */
+  ink: LaneInk | undefined;
   /** The agent seen in the worktree that has the branch open. */
   agent: AgentState | undefined;
   /** Uncommitted files here. */
   files: number;
   acts: BranchActs;
+  /** What a merge into this branch came to. */
+  merged: ReturnType<typeof useMergeSaid>;
+  /** Asks before anything is merged. */
+  onMerge: (source: MergeSource) => void;
   /** Asks for the name of a branch from this commit. */
   onNewBranch: (start: { name: string; commit: string }) => void;
   onOpenWork: (worktreeId: string) => void;
@@ -48,14 +45,15 @@ export function CommitsHead({ place, looked, refs, fork, agent, files, acts, onN
   const { factsOf, agentOf } = useCommitsFacts();
   const returnedWords = useReturnedWords();
   const name = looked?.worktree?.folderName ?? looked?.name ?? ("name" in place ? place.name : "");
-  const head = (more: { kept?: 1 | 3; facts?: ReactNode; answer?: object; agent?: ReturnType<typeof agentOf>; note?: ReactNode; press?: ReactNode }) => (
-    <PlaceHead kind={place.kind} name={name} facts={factsOf(looked, fork)} {...more} />
+  const head = (more: { kept?: 1 | 2; facts?: ReactNode; answer?: object; agent?: ReturnType<typeof agentOf>; note?: ReactNode; press?: ReactNode }) => (
+    <PlaceHead kind={place.kind} name={name} ink={ink && BRANCH_INK[ink]} facts={factsOf(looked, fork) ?? (fork === undefined ? "" : null)} {...more} />
   );
   if (looked === null || refs === null) return head({});
 
   const isCurrent = looked.branch?.isCurrent === true;
   const { said } = acts;
-  if (isCurrent && place.kind === "branch" && said !== null && "branch" in said && said.branch === place.name) {
+  if (isCurrent && place.kind === "branch" && merged !== null) return head({ answer: merged.answer, facts: merged.whole, press: merged.press ?? undefined });
+  if (isCurrent && place.kind === "branch" && (said?.kind === "switched" || said?.kind === "back") && said.branch === place.name) {
     if (said.kind === "back") {
       const lines = said.returned === null ? [] : returnedWords(said.returned);
       return head({
@@ -74,7 +72,7 @@ export function CommitsHead({ place, looked, refs, fork, agent, files, acts, onN
     ];
     return head({
       answer: said,
-      facts: said.stash !== null ? t("switchedStashed", { count: said.files }) : t("switched", { count: said.files }),
+      facts: t(said.stash !== null ? (said.isNew ? "madeStashed" : "switchedStashed") : said.isNew ? "made" : "switched", { count: said.files }),
       note: lines.length === 0 ? null : lines.map((words, at) => <p key={at}>{words}</p>),
       press: leftCommit !== null ? (
         <AnswerPress onClick={() => onNewBranch({ name: leftCommit.hash.slice(0, 7), commit: leftCommit.hash })}>{t("newBranchAsks")}</AnswerPress>
@@ -82,32 +80,38 @@ export function CommitsHead({ place, looked, refs, fork, agent, files, acts, onN
     });
   }
 
+  const source = place.kind === "tag" ? null : mergeSourceOf(refs, place.kind === "remote" ? place.name : (looked.branch?.name ?? ""));
+  const mergePress = source === null ? null : (
+    <Button size="sm" variant="outline" data-testid="git-merge" aria-label={t("merged.pressName", { branch: source.name })} busy={acts.running === "merge"} onClick={() => onMerge(source)}>{t("mergeAsk.go")}</Button>
+  );
+  const pressesWith = (press: ReactNode) => (mergePress === null ? press : <span className="flex gap-2">{press}{mergePress}</span>);
   const folder = heldIn(refs, looked);
   if (folder !== null) {
     const worktreeId = looked.worktree?.id ?? looked.branch?.openInWorktreeId ?? null;
     return head({
       agent: agentOf(agent),
-      note: <>{says("heldElsewhere")}<span className="block truncate font-mono text-label" title={folder}>{folder}</span></>,
-      kept: 3,
-      press:
-        agent === undefined || worktreeId === null ? undefined : (
+      note: says("heldElsewhere", { folder }),
+      kept: 2,
+      press: pressesWith(
+        agent === undefined || agent === "changing" || worktreeId === null ? null : (
           <Button size="sm" variant={agent === "waiting" ? "primary" : "outline"} data-testid="git-open-work" onClick={() => onOpenWork(worktreeId)}>{t(agent === "waiting" ? "answerAgent" : "seeWork")}</Button>
         ),
+      ),
     });
   }
   const { start } = looked;
   if (place.kind === "tag" && start !== null) {
     return head({ note: t("tagNote"), press: <Button size="sm" data-testid="git-branch-from" onClick={() => onNewBranch({ name: looked.name, commit: start })}>{t("newBranchAsks")}</Button> });
   }
-  const goal = isCurrent ? null : goalOf(refs, place);
-  if (goal === null) return head({});
+  const goal = isCurrent || source === null ? null : switchToOf(refs, source);
+  if (goal === null) return head({ press: mergePress ?? undefined });
   return head({
     kept: 1,
     note: acts.waits ? t(`waits.${acts.waits}`) : files > 0 ? t("willAsk", { count: files }) : goal.kind === "remote" ? t("remoteNote") : null,
-    press: (
+    press: pressesWith(
       <Button size="sm" data-testid="git-switch" waiting={acts.waits !== null} busy={acts.running === "switch"} onClick={() => void acts.want({ kind: "switch", to: goal })}>
         {t("switch")}
-      </Button>
+      </Button>,
     ),
   });
 }

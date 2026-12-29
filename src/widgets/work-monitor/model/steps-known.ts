@@ -1,6 +1,8 @@
 import { pidOfAgentKey } from '@/shared/lib/work-status/signals/running-board';
 
-import type { HeldHand, MonitorSession } from './monitor-view';
+import type { HeldHand } from '@/shared/lib/work-status/signals/step-trail';
+
+import type { MonitorSession } from './monitor-view';
 
 /** A gap this short at the start is not said. */
 const SLACK_MS = 20_000;

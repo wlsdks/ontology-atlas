@@ -3,8 +3,8 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 
-import type { MonitorSession } from '@/widgets/work-monitor';
-import { sessionColour, SessionTile, StepLine } from '@/widgets/work-monitor';
+import { StepLine } from '@/shared/ui/step-line/step-line';
+import { type MonitorSession, sessionColour, SessionTile } from '@/widgets/work-monitor';
 import { Drawing, type Box } from './Drawing';
 import { MomentCard, useMomentWords } from './MomentCard';
 import { paintPlot } from './paint-plot';

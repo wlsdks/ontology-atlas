@@ -140,6 +140,8 @@ export interface DialWorld {
     model: DialModel;
     scene: DialScene;
     overviewPadPx: Pad;
+    /** What a map that shows all it holds covers with its names, in world units (`named-extent.ts`); absent, its concepts alone. */
+    namedExtent?: Box;
     /** The labels the graph's names were built with, for camera code that must make room for them. */
     labels?: DialLabels | null;
 }

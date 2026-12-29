@@ -39,7 +39,7 @@ import { useArrivalWatch, useSelectArriving } from './use-arriving-session';
 import { useCommandReads } from './use-command-reads';
 import { useFilePulse } from './use-file-pulse';
 import { useRunningBoard } from './use-running-board';
-import { useStepTrail } from './use-step-trail';
+import { useStepTrail } from '@/shared/lib/work-status/use-step-trail';
 import { useTaskSessions } from './use-task-sessions';
 import { usePageVisible, useReadClock } from './use-visible-clock';
 import { useWorktreeActivity } from './use-worktree-activity';

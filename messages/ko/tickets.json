@@ -16,12 +16,10 @@
   "withoutTicket": "티켓 없이 하는 일",
   "leftAgain": "반복해서 남는 일",
   "row": {
-    "ended": "끝냄 · 머지 전",
     "outside": "범위 밖 파일 {count}",
     "left": "남은 일 {count}",
     "sharesWith": "{tickets} 티켓과 같은 파일",
-    "gone": "브랜치가 없어졌어요",
-    "notKnown": "상태를 알 수 없어요",
+    "sharesWithMany": "티켓 {count}장과 같은 파일",
     "offMap": "지도에 없는 곳 {count}",
     "notInForm": "파일이 티켓 모양이 아니에요",
     "newer": "더 새로운 Atlas가 쓴 티켓"
@@ -56,12 +54,6 @@
   "seeChanges": "변경 내용 보기",
   "openInWork": "작업에서 열기",
   "set": "시작할 때 정한 것",
-  "soFar": "지금까지 한 것",
-  "done": "실제로 한 것",
-  "mergedAt": "{time} 머지",
-  "endedAt": "{time} 끝냄 · 머지 전",
-  "changed": "파일 {count}개를 바꿨어요",
-  "changedOutside": "파일 {count}개를 바꿨고, <out>{outside}개는 범위 밖</out>이에요",
   "changedNone": "아직 바꾼 파일이 없어요",
   "changedNoneAtAll": "바꾼 파일이 없어요",
   "changedNotKnown": "무엇이 바뀌었는지 Git에서 알 수 없었어요",
@@ -69,25 +61,17 @@
   "widenedAt": "{time}에 넓힌 범위",
   "outside": "범위 밖",
   "outsideWhy": "에이전트가 이유를 적지 않았어요",
-  "blocks": "조각 하나가 파일 하나예요.",
-  "blocksLong": "조각 하나가 파일 하나예요. 길수록 많이 바뀌었어요.",
-  "filesOf": "{place}에서 바뀐 파일",
-  "moreFiles": "<name></name> 외 {more}개",
-  "noFile": "바뀐 파일 없음",
   "topFolder": "맨 위 폴더",
   "lines": "+{added} −{removed}",
   "linesNotCounted": "줄 수를 세지 않는 파일",
-  "notCommitted": "커밋 전",
+  "notCommitted": "커밋 전 {count}개",
   "mustNotPlaces": "건드리지 않을 곳",
   "mustNotWords": "건드리지 않을 것",
-  "checkedInGit": "Git에서 확인",
   "noneChanged": "바뀐 파일 없음",
   "someChanged": "파일 {count}개가 바뀌었어요",
   "gitCannot": "Git으로는 확인할 수 없어요",
   "gitDidNot": "Git에서 확인하지 못했어요",
   "doneWhen": "끝났다고 볼 조건",
-  "resultsAt": "{time}에 에이전트가 적은 결과",
-  "resultsLater": "끝날 때 에이전트가 결과를 적어요",
   "resultsNever": "에이전트가 결과를 적지 않았어요",
   "result": {
     "open": "아직 결과 없음",
@@ -127,7 +111,6 @@
     "unread": "이 티켓을 읽지 못했어요. Atlas가 계속 다시 읽어 볼게요."
   },
   "question": {
-    "waiting": "{time}째 멈춰 있어요",
     "inWords": "직접 답하기",
     "answeredInWork": "내용을 다 볼 수 있는 작업 화면에서 답해요.",
     "toWork": "작업에서 답하기",
@@ -150,9 +133,8 @@
   "findFailed": "찾지 못했어요. 한 번 더 해 보세요.",
   "findGoesOn": "오래된 티켓을 더 읽고 있어요…",
   "findMore": "더 보기",
-  "changedNoScope": "파일 {count}개를 바꿨어요. 정한 범위가 없어요",
-  "changedNotCompared": "파일 {count}개를 바꿨어요. 범위 밖은 셀 수 없어요",
-  "notOnMap": "지도에 없는 이름이에요",
+  "notOnMap": "지도에 없는 이름: {places}",
+  "notOnMapHere": "지도에 없는 이름이에요",
   "notCompared": "범위와 비교하지 못한 파일",
   "noScope": "정한 범위가 없어요",
   "writtenDown": "적어 둔 것",
@@ -209,7 +191,8 @@
     "lastCommit": "{time}에 마지막 커밋",
     "notCounted": "어떤 파일이 바뀌었는지 Git이 제때 알려 주지 않았어요",
     "none": "커밋이 있는 브랜치에는 모두 티켓이 있어요.",
-    "unread": "이 브랜치들을 읽지 못했어요. Atlas가 계속 다시 읽어 볼게요."
+    "unread": "이 브랜치들을 읽지 못했어요. Atlas가 계속 다시 읽어 볼게요.",
+    "reading": "바뀐 파일을 읽고 있어요"
   },
   "again": {
     "title": "반복해서 남는 일",
@@ -262,5 +245,53 @@
     "file-changed": "방금 규칙 파일이 바뀌어서 더하지 않았어요. 위의 글은 새로 읽은 것이에요."
   },
   "yesterday": "어제 {time}",
-  "onDay": "{day} {time}"
+  "onDay": "{day} {time}",
+  "beganAt": "{time} 시작",
+  "takenIn": "{time}에 범위에 넣었어요",
+  "now": {
+    "runs": "실행 중",
+    "test": "테스트 돌리는 중",
+    "build": "빌드하는 중",
+    "typecheck": "타입 검사하는 중",
+    "lint": "린트 돌리는 중",
+    "install": "설치하는 중",
+    "still": "마지막 움직임 {time} 전"
+  },
+  "tabs": {
+    "label": "티켓에서 볼 것",
+    "plan": "계획과 결과",
+    "left": "남은 일",
+    "history": "기록"
+  },
+  "history": {
+    "written": "적음",
+    "began": "시작",
+    "widened": "범위를 넓힘",
+    "went-on": "브랜치를 옮김",
+    "from": "<branch></branch>에서",
+    "found": "알게 됨",
+    "committed": "커밋 {count}개",
+    "closed": "끝냄",
+    "merged": "머지",
+    "met": "조건 {of}개 가운데 {met}개 확인",
+    "left": "남은 일 {count}개"
+  },
+  "placesChanged": "바뀐 곳",
+  "files": "파일 {count}개",
+  "fileCount": "{count}개",
+  "metOf": "{of}개 중 {met}개 확인",
+  "noConditions": "정한 조건이 없어요",
+  "unchanged": "{places}에는 바뀐 파일이 없어요",
+  "stillPlaces": "아직 그대로인 곳",
+  "scopeIs": "범위: {places}",
+  "standing": {
+    "not-begun": "시작 전",
+    "works": "작업 중",
+    "waits": "답 기다림",
+    "rests": "쉬는 중",
+    "done": "머지 대기",
+    "merged": "머지됨",
+    "gone": "브랜치 없음",
+    "not-known": "상태 모름"
+  }
 }

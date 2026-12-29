@@ -250,7 +250,7 @@ fn left_with(top: &Path, more: &[Vec<u8>]) -> Result<Vec<String>, String> {
 }
 
 /// A point at which a test ends the press or lets another program write: Git runs next.
-fn between_steps(top: &Path) -> bool {
+pub(crate) fn between_steps(top: &Path) -> bool {
     perform(Operation::Answer, top, || Ok(())).is_ok()
 }
 

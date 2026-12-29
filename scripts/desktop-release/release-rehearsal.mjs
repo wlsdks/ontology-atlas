@@ -49,6 +49,18 @@ export const REHEARSAL_SKIPS = {
   "Summarize macOS release assets": "It only writes a table into GITHUB_STEP_SUMMARY, so there is nothing here that can hold or fail.",
   "Report the digests of the signed release assets":
     "It hands the digests of the signed files to the staging job through GITHUB_OUTPUT, which exists only on a runner; release-files.test.mjs runs this step and the staging step that requires them.",
+  "Require the Intel program take-release-files verified":
+    "It checks the digest another job of the release reported for a program built on an Intel runner. This machine holds neither.",
+  "Sign and notarize the Intel macOS MCP program":
+    "It needs the Developer ID certificate and Apple's notary key; sign-macos-mcp-program.test.mjs holds the commands it runs.",
+  "Report the digest of the signed Intel macOS MCP program":
+    "It hands a digest to the staging job through GITHUB_OUTPUT, which exists only on a runner; release-files.test.mjs runs this step.",
+  "Unpack the app that was uploaded":
+    "It unpacks the archive of the hand-off, which the rehearsal does not write; the substitute of the build step installs and starts the app.",
+  "Launch the built app and require the map to render":
+    "It opens the unpacked archive in a window. On this machine `pnpm desktop:verify-install` opens an installed app the same way.",
+  "Close the built app's window and hold what stays to its limits":
+    "It reads the closed app for ten minutes from the unpacked archive; docs/improvements names the command to read any app by hand.",
   "Cleanup Apple signing keychain": "It removes a keychain that only the signing path creates.",
 };
 

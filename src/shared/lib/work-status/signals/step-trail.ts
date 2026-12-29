@@ -11,6 +11,15 @@ export interface HeldHand extends HandKey {
 
 export type HeldHands = ReadonlyMap<string, HeldHand>;
 
+/**
+ * `hands` is by `${pid}:${subagent ?? 0}`. It empties when the steps are switched off, when the
+ * repository changes and 10 s after the page is hidden, as Rust's own trail does.
+ */
+export interface StepTrailState {
+  status: 'off' | 'pending' | 'read' | 'unsupported';
+  hands: HeldHands;
+}
+
 /** A hand's key in `HeldHands`: subagents are numbered from 1, so 0 is the session's lead. */
 export const handKeyOf = ({ pid, subagent }: HandKey): string => `${pid}:${subagent ?? 0}`;
 

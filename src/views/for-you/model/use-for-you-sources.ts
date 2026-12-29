@@ -99,6 +99,7 @@ export function askRowsOf(waits: ReadonlyMap<string, ChatWait>, rootPath: string
           cwd: wait.ask.cwd ?? null,
           root: rootPath,
           card: wait.ask.card ?? null,
+          ...(wait.ask.isInTerminal ? { isInTerminal: true } : {}),
           path: wait.answer?.kind === 'outsideAccess' ? wait.answer.path : null,
           answer: wait.answer?.kind === 'command' ? 'reading' as const : wait.answer?.kind === 'outsideAccess' ? 'here' as const : 'there' as const,
           request: wait.request ?? null,

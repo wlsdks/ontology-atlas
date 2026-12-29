@@ -18,7 +18,7 @@ use work_tickets::{
 };
 
 use super::agents::{AgentsSeen, AtWork, TalkNow};
-use super::git_reads::{self, Changed};
+use super::git_reads::{self, Changed, Made};
 use super::held::{Held, Read};
 use super::keeps_left::DAY_MS;
 use super::marks::{TicketMarks, git_mark};
@@ -50,6 +50,8 @@ pub(super) struct Repository {
     committed_at: Mutex<CommittedAt>,
     /// What each work changed, by its two commits.
     committed: Mutex<HashMap<Between, Arc<Vec<Changed>>>>,
+    /// The commits of the opened work, by the same two.
+    made: Mutex<Option<(Between, Arc<Vec<Made>>)>>,
     seen: Mutex<Seen>,
     is_looking: AtomicBool,
     /// Those a person removed since Atlas opened.
@@ -57,6 +59,9 @@ pub(super) struct Repository {
     /// What the last questions about files that wait for a commit found.
     pub(super) uncommitted: Mutex<Kept>,
 }
+
+/// The commits told of one work.
+const MOST_COMMITS: usize = 200;
 
 /// What Git said while its files stood at `mark`.
 pub(super) struct GitRead {
@@ -370,6 +375,24 @@ impl Repository {
         }
         let read = Arc::new(git_reads::committed(top, base, commit)?);
         locked(&self.committed).insert(between, Arc::clone(&read));
+        Some(read)
+    }
+
+    /// The commits between the two, read again only for another two.
+    pub(super) fn made_between(
+        &self,
+        top: &Path,
+        base: &str,
+        commit: &str,
+    ) -> Option<Arc<Vec<Made>>> {
+        let between = (base.to_string(), commit.to_string());
+        if let Some((of, known)) = locked(&self.made).as_ref()
+            && *of == between
+        {
+            return Some(Arc::clone(known));
+        }
+        let read = Arc::new(git_reads::made_between(top, base, commit, MOST_COMMITS)?);
+        *locked(&self.made) = Some((between, Arc::clone(&read)));
         Some(read)
     }
 

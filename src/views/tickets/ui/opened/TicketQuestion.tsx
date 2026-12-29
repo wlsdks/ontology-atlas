@@ -9,10 +9,9 @@ import { Link } from '@/shared/ui/routing/link';
 
 import type { Question } from '../../model/task-asks';
 import { answerQuestion } from '../../model/use-task-asks';
-import type { TicketWords } from '../use-ticket-words';
 
 /** What the ticket's agent asks, and the answers to it. A request that is more than one choice is answered in Work. */
-export function TicketQuestion({ row, question, words }: { row: TicketRow; question: Question; words: TicketWords }) {
+export function TicketQuestion({ row, question }: { row: TicketRow; question: Question }) {
   const t = useTranslations('tickets.question');
   const titleId = useId();
   const [draft, setDraft] = useArrivalMemory<string>(`tickets:answer:${question.ask}`, '', (value) => value.trim() !== '');
@@ -43,7 +42,6 @@ export function TicketQuestion({ row, question, words }: { row: TicketRow; quest
         <h3 id={titleId} className="min-w-0 break-words text-display leading-display font-[var(--font-weight-emphasis)]">
           {question.text ? <AuthoredText text={question.text} codeClassName="font-mono text-title" /> : t(`wants.${question.kind === 'choice' ? 'choice' : question.wants}`)}
         </h3>
-        {row.waitingSinceAt ? <span className="flex-none text-body-lg leading-body-lg tabular-nums text-[color:var(--color-text-tertiary)]">{t('waiting', { time: words.span(row.waitingSinceAt) })}</span> : null}
         {question.kind === 'choice' && !isWriting ? <Button size="sm" variant="ghost" className="ml-auto text-[color:var(--color-text-secondary)]" onClick={() => setAsked(true)}>{t('inWords')}</Button> : null}
       </div>
       {question.kind === 'in-work' ? (
@@ -52,10 +50,14 @@ export function TicketQuestion({ row, question, words }: { row: TicketRow; quest
         </p>
       ) : (
         <ul className="mt-4.5 grid gap-3 @min-[52rem]/ticket:grid-cols-2">
-          {question.options.map(({ label, description }) => (
-            <li key={label} className="flex min-w-0 flex-wrap items-center justify-between gap-x-4.5 gap-y-3 rounded-card bg-[color:var(--color-overlay-2)] py-3.5 pl-4.5 pr-3.5">
-              {description ? <span className="min-w-0 flex-1 basis-44 break-words text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{description}</span> : null}
-              <Button variant="fill" size="sm" className="h-auto min-h-9 max-w-full whitespace-normal py-1.5 text-left text-body-lg leading-body-lg" busy={sending === label} busyLabel={t('sending')} disabled={sending !== null && sending !== label} onClick={() => void send(label)}><span className="min-w-0 [overflow-wrap:anywhere]">{label}</span></Button>
+          {question.options.map(({ label, description }, index) => (
+            <li key={label} className="grid min-w-0">
+              <Button variant="fill" aria-label={label} aria-describedby={description ? `${titleId}-${index}` : undefined} className="h-auto w-full items-start justify-start whitespace-normal rounded-card px-4.5 py-3.5 text-left text-body-lg leading-body-lg" busy={sending === label} busyLabel={t('sending')} disabled={sending !== null && sending !== label} onClick={() => void send(label)}>
+                <span className="grid min-w-0 gap-1 [overflow-wrap:anywhere]">
+                  {label}
+                  {description ? <span id={`${titleId}-${index}`} className="font-normal text-[color:var(--color-text-secondary)]">{description}</span> : null}
+                </span>
+              </Button>
             </li>
           ))}
         </ul>

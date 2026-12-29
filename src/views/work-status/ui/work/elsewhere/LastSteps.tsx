@@ -2,11 +2,12 @@ import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import type { StepTrailState } from '@/shared/lib/work-status/signals/step-trail';
 import type { AgentStep } from '@/shared/lib/work-status/tauri-work-status';
 import { RUN_CLOCK_SPAN_S, stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 
-import type { ListRow, StepTrailState } from '@/widgets/work-monitor';
-import { StepLine, type StepOnLine, stepsKnownFromMs, useAgeWords, useFrozen } from '@/widgets/work-monitor';
+import { StepLine, type StepOnLine } from '@/shared/ui/step-line/step-line';
+import { type ListRow, stepsKnownFromMs, useAgeWords, useFrozen } from '@/widgets/work-monitor';
 import { heldInPlace, openedSteps, type OpenedStep } from '../../sessions/opened-facts';
 import { FOCUS_CLASS } from '../work-classes';
 

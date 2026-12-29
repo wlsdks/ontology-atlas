@@ -26,8 +26,8 @@ describe('readDocumentAnswers', () => {
     await expect(readDocumentAnswers('/vault', 'domains/shop', invoke)).resolves.toEqual({
       questions: [{ line: 7, statement: 'Who approves?' }],
       passages: [
-        { line: 4, text: '환불은 주문을 닫는다.', stamp: STAMP, under: null },
-        { line: 8, text: 'The shop.', stamp: STAMP, under: 'Who approves?' },
+        { line: 4, text: '환불은 주문을 닫는다.', marks: [], stamp: STAMP, under: null },
+        { line: 8, text: 'The shop.', marks: [], stamp: STAMP, under: 'Who approves?' },
       ],
     });
     expect(calls).toEqual([{ command: 'document_answers', args: { rootPath: '/vault', slug: 'domains/shop' } }]);

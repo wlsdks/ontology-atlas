@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing vX.Y.Z (stable) or vX.Y.Z-beta.N (beta) tag on a commit main had, holding main's workflows"
+        description: "Existing vX.Y.Z (stable) or vX.Y.Z-beta.N (beta) tag on a commit main had or merged as a branch, holding main's workflows"
         required: true
         type: string
 
@@ -27,7 +27,7 @@ jobs:
   # `workflow_dispatch` can target another ref even though the workflow must
   # exist on the default branch. This unprivileged job proves that the workflow
   # source and event SHA are main's head, and that the requested tag names a
-  # commit main had (its first-parent history) that contains the newest stable
+  # commit main had (its first-parent history), or the head of a branch it merged, that contains the newest stable
   # release and holds the same workflow files as main's head, before a signing
   # environment can be reached. Main keeps merging meanwhile: every later job
   # builds and pins that tag commit, not main's head
@@ -122,21 +122,24 @@ jobs:
   # The code's tests ran before the tag: `Checks`, the native Rust tests in a whole run of `Rust Checks`.
   # The release reads those verdicts instead of running them again. A manual run counts on this
   # commit or on another commit with the same Git tree, such as the version branch before its merge.
-  # A run of main's own checks tests only what changed, so the release needs a full-set Checks run
-  # (a dispatch with no `compare_to`).
-  # `stage-macos` needs this job, so a red or absent verdict still stops the draft release.
-  # **When blocked**: follow the printed dispatch command, wait for that run, then rerun this job.
+  # Reads the finished verdicts `pnpm desktop:release-prepare` waited for before anything landed; it waits
+  # for none. Signing needs this job, so no key touches a file of a commit whose checks are not green.
+  # The browser suite is read again right before publishing: a red run may come in between.
+  # **When blocked**: run the printed command, wait for that run, then rerun this job.
   require-green-ci:
-    name: Require green CI on the release commit
+    name: Require green checks on the release commit
     needs: admit-release
     runs-on: ubuntu-latest
-    # Each gate waits for a run still going on the commit; reading finished verdicts takes seconds. A
-    # whole Rust run started just before may take a 3-minute plan, the 40-minute Windows limit and a
-    # wait for a Mac, so the first gate waits 90 minutes; the second gate's run goes on meanwhile.
-    timeout-minutes: 125
+    # budget: 60s (a checkout and three lists of runs)
+    timeout-minutes: 3
     permissions:
       actions: read
       contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}
+      RELEASE_TREE: ${{ needs.admit-release.outputs.release_tree }}
+      RELEASE_TAG: ${{ needs.admit-release.outputs.release_tag }}
     steps:
       # Main's scripts judge the release commit's verdicts, so a fix to a judge that lands after the
       # tag applies; the commit and tree they judge come from admission.
@@ -145,42 +148,37 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.sha }}
-          sparse-checkout: |
-            scripts/desktop
-            scripts/desktop-release
+          sparse-checkout: scripts
 
-      - name: Require a green whole Rust Checks run on the release commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}
-          RELEASE_TREE: ${{ needs.admit-release.outputs.release_tree }}
-          RELEASE_TAG: ${{ needs.admit-release.outputs.release_tag }}
-        run: node scripts/desktop/check-release-ci-runs.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --tag="$RELEASE_TAG" --wait-minutes=90
+      - name: Require green Rust Checks on every system
+        run: node scripts/desktop/check-release-ci-runs.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --tag="$RELEASE_TAG"
 
-      - name: Require a green full-set Checks run on the release commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}
-          RELEASE_TREE: ${{ needs.admit-release.outputs.release_tree }}
-          RELEASE_TAG: ${{ needs.admit-release.outputs.release_tag }}
-        run: node scripts/desktop-release/check-release-full-checks.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --tag="$RELEASE_TAG" --wait-minutes=30
+      - name: Require a green full-set Checks run
+        run: node scripts/desktop-release/check-release-full-checks.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --tag="$RELEASE_TAG"
 
-  # Files `build-release-files.yml` already built from this exact Git tree, or an empty answer. A run
-  # still going on the tree is waited for, since starting again would finish later. An empty answer
-  # makes `build-release-files` build them here; that job is skipped otherwise.
+      # A beta is what the owner tries by hand, so it does not wait for the browser suite.
+      - name: Require a whole green browser run
+        if: ${{ needs.admit-release.outputs.release_channel == 'stable' }}
+        run: node scripts/desktop-release/check-release-browser-gate.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --tag="$RELEASE_TAG"
+
+  # The two runs whose files this release takes, one of `build-release-files.yml` and one of
+  # `build-release-files-macos.yml`, both of one Git tree: this release's, or an older one that only tests
+  # changed since (`scripts/desktop-release/later-changes.mjs`). The release builds nothing itself.
+  # **When blocked**: run the printed command, then dispatch the release again.
   find-release-files:
     name: Find the release files built for this tree
     needs: admit-release
     runs-on: ubuntu-latest
-    # Reading finished runs takes seconds; the rest is the wait for one still building.
-    timeout-minutes: 55
+    # budget: 60s (a checkout and a few questions to GitHub)
+    timeout-minutes: 3
     permissions:
       actions: read
       contents: read
     outputs:
-      run: ${{ steps.find.outputs.run }}
+      windows_linux_run: ${{ steps.find.outputs.windows_linux_run }}
+      macos_run: ${{ steps.find.outputs.macos_run }}
     steps:
-      # Main's scripts judge which run may supply the release commit's files.
+      # Main's scripts judge which runs may supply the release commit's files.
       - name: Checkout main's judging scripts
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -188,49 +186,25 @@ jobs:
           ref: ${{ github.sha }}
           sparse-checkout: scripts
 
-      - name: Find a finished build of this tree
+      - name: Find the finished builds
         id: find
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}
           RELEASE_TREE: ${{ needs.admit-release.outputs.release_tree }}
-        run: node scripts/desktop-release/release-files/find-release-files.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --wait-minutes=50
+          RELEASE_CHANNEL: ${{ needs.admit-release.outputs.release_channel }}
+        run: node scripts/desktop-release/release-files/find-release-files.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --channel="$RELEASE_CHANNEL"
 
-      # The build below runs inside this run, which is main's head; it can build the tag's commit only
-      # when that is main's head. `pnpm desktop:release-run` starts the build on the tag first.
-      # **When blocked**: start it, then dispatch the release again once it is going.
-      - name: Refuse to build a commit other than main's head here
-        if: ${{ steps.find.outputs.run == '' && needs.admit-release.outputs.release_sha != github.sha }}
-        env:
-          RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}
-        run: |
-          echo "No build of $RELEASE_TAG's commit $RELEASE_SHA exists, and this run can build only main's head $GITHUB_SHA." >&2
-          echo "Start it: gh workflow run build-release-files.yml --repo $GITHUB_REPOSITORY --ref $RELEASE_TAG; then dispatch the release again." >&2
-          exit 1
-
-  # The same build, in this run, when no finished one exists for the tree.
-  build-release-files:
-    name: Build the release files
-    needs: [admit-release, find-release-files]
-    if: ${{ needs.find-release-files.outputs.run == '' && needs.admit-release.outputs.release_sha == github.sha }}
-    permissions:
-      contents: read
-      # Used by the called workflow's `attest-release-files` alone; every other job there reads.
-      id-token: write
-      attestations: write
-    uses: ./.github/workflows/build-release-files.yml
-
-  # The one door for a built file, whichever run built it. It requires the exact list of files, each
-  # with a provenance attestation signed by `build-release-files.yml` at the commit that run built, on
-  # a GitHub-hosted runner, in that run; the commit must have this release's Git tree and be in its
-  # history with only merge commits after it. A mismatch fails the release, it never builds again
-  # over it. The jobs below read only what this job uploads, under the names it gives.
+  # The one door for a built file. It requires the exact list of files, each with a provenance
+  # attestation signed by the workflow that builds it, at the commit its run built, on a GitHub-hosted
+  # runner, in that run; the commit must be in this release's history, with only merges and changes to
+  # tests nothing ships from after it (a beta: the same Git tree), and both runs must have built one tree.
+  # A mismatch fails the release. The jobs below read only what this job uploads, under the names it gives.
   # **When blocked**: the last line says which of two things to do. GitHub did not answer: rerun this
-  # job. A named mismatch: delete the named run and dispatch the release again to build new files.
+  # job. A named mismatch: delete the named run, prepare again and dispatch the release again.
   take-release-files:
     name: Take the verified release files
-    needs: [admit-release, find-release-files, build-release-files]
-    if: ${{ !cancelled() && needs.admit-release.result == 'success' && needs.find-release-files.result == 'success' && (needs.build-release-files.result == 'success' || (needs.build-release-files.result == 'skipped' && needs.find-release-files.outputs.run != '')) }}
+    needs: [admit-release, find-release-files]
     runs-on: ubuntu-latest
     # budget: 150s (estimated: about 350 MB down and up, and one attestation lookup for each file)
     timeout-minutes: 8
@@ -239,8 +213,11 @@ jobs:
       attestations: read
       contents: read
     env:
-      FILES_RUN: ${{ needs.find-release-files.outputs.run || github.run_id }}
+      WINDOWS_LINUX_RUN: ${{ needs.find-release-files.outputs.windows_linux_run }}
+      MACOS_RUN: ${{ needs.find-release-files.outputs.macos_run }}
     outputs:
+      # The tree the programs name inside, older than the release's when only tests changed since.
+      built_tree: ${{ steps.take.outputs.built_tree }}
       macos_sha256: ${{ steps.take.outputs.macos_sha256 }}
       linux_sha256sums: ${{ steps.take.outputs.linux_sha256sums }}
       windows_sha256sums: ${{ steps.take.outputs.windows_sha256sums }}
@@ -256,12 +233,21 @@ jobs:
           ref: ${{ github.sha }}
           sparse-checkout: scripts
 
-      - name: Download the built files
+      # Each run into a folder of its own, so neither can replace a file of the other.
+      - name: Download the Windows and Linux files
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           pattern: release-files-*
-          path: release-files
-          run-id: ${{ env.FILES_RUN }}
+          path: release-files/windows-linux
+          run-id: ${{ env.WINDOWS_LINUX_RUN }}
+          github-token: ${{ github.token }}
+
+      - name: Download the macOS files
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: release-files-*
+          path: release-files/macos
+          run-id: ${{ env.MACOS_RUN }}
           github-token: ${{ github.token }}
 
       - name: Verify each file's provenance against this release's tree
@@ -270,66 +256,67 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}
           RELEASE_TREE: ${{ needs.admit-release.outputs.release_tree }}
+          RELEASE_CHANNEL: ${{ needs.admit-release.outputs.release_channel }}
           RELEASE_VERSION: ${{ needs.admit-release.outputs.release_version }}
-        run: node scripts/desktop-release/release-files/take-release-files.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --run="$FILES_RUN" --this-run="$GITHUB_RUN_ID" --dir=release-files --version="$RELEASE_VERSION"
+        run: node scripts/desktop-release/release-files/take-release-files.mjs --repo="$GITHUB_REPOSITORY" --sha="$RELEASE_SHA" --tree="$RELEASE_TREE" --channel="$RELEASE_CHANNEL" --windows-linux-run="$WINDOWS_LINUX_RUN" --macos-run="$MACOS_RUN" --dir=release-files --version="$RELEASE_VERSION"
 
       - name: Hand over the unsigned macOS app
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           # Not `ontology-atlas-macos-*`: publishing downloads every artifact of that pattern.
           name: ontology-atlas-unsigned-macos-aarch64
-          path: release-files/release-files-macos
+          path: release-files/macos/release-files-macos
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
       - name: Hand over the unsigned Linux packages
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           # Not `ontology-atlas-linux-*`: only the signed hand-off from `sign-linux` carries that name.
           name: ontology-atlas-unsigned-linux-x64
-          path: release-files/release-files-linux
+          path: release-files/windows-linux/release-files-linux
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
       - name: Hand over the Windows installer
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: ontology-atlas-windows-x64
-          path: release-files/release-files-windows
+          path: release-files/windows-linux/release-files-windows
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
       - name: Hand over the Windows MCP program
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: ontology-atlas-mcp-program-windows-x64
-          path: release-files/release-files-mcp-windows-x64
+          path: release-files/windows-linux/release-files-mcp-windows-x64
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
       - name: Hand over the Linux x64 MCP program
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: ontology-atlas-mcp-program-linux-x64
-          path: release-files/release-files-mcp-linux-x64
+          path: release-files/windows-linux/release-files-mcp-linux-x64
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
       - name: Hand over the Linux arm64 MCP program
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: ontology-atlas-mcp-program-linux-arm64
-          path: release-files/release-files-mcp-linux-arm64
+          path: release-files/windows-linux/release-files-mcp-linux-arm64
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
       - name: Hand over the unsigned Intel macOS MCP program
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: ontology-atlas-mcp-program-macos-x64
-          path: release-files/release-files-mcp-macos-x64
+          path: release-files/macos/release-files-mcp-macos-x64
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
   # The advisories change by the day, so this runs at the release and not when the files were built.
   audit-javascript:
@@ -369,106 +356,6 @@ jobs:
             sleep "$((attempt * 30))"
           done
 
-  # Only what needs macOS stays on the macOS runner.
-  # The Intel program is built unsigned on an Intel runner; the Apple-silicon one is signed and
-  # notarized inside the app. This signs the Intel one the same way (Developer ID, hardened runtime,
-  # timestamp, Apple's notary service) with the same certificate and notary key, so the `.mcpb`
-  # carries no unsigned macOS program. Only this job and `sign-macos` import the certificate.
-  sign-macos-mcp-program:
-    name: Sign and notarize the Intel macOS MCP program
-    needs: [admit-release, check-release-credentials, take-release-files]
-    if: ${{ !cancelled() && needs.admit-release.result == 'success' && needs.check-release-credentials.result == 'success' && needs.take-release-files.result == 'success' }}
-    environment: release-signing
-    runs-on: macos-15
-    # No run measured yet: certificate import and signing are seconds; Apple's notary queue is the
-    # variable part, as in sign-macos (108 s for the whole app in v2.2.2).
-    # budget: 300s
-    timeout-minutes: 6
-    env:
-      RELEASE_TAG: ${{ needs.admit-release.outputs.release_tag }}
-    outputs:
-      signed_sha256sums: ${{ steps.signed.outputs.sha256sums }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-          ref: ${{ needs.admit-release.outputs.release_sha }}
-
-      - name: Setup Node.js
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: 24
-
-      - name: Download the unsigned Intel macOS MCP program
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
-        with:
-          name: ontology-atlas-mcp-program-macos-x64
-          path: ${{ runner.temp }}/mcp-program
-
-      - name: Require the program take-release-files verified
-        env:
-          PROGRAM_SHA256SUMS: ${{ needs.take-release-files.outputs.macos_mcp_sha256sums }}
-        run: |
-          [[ "$PROGRAM_SHA256SUMS" =~ ^[0-9a-f]{64}\ \ ontology-atlas-mcp-x86_64-apple-darwin$ ]] || { echo "take-release-files reported no program digest" >&2; exit 1; }
-          cd "$RUNNER_TEMP/mcp-program"
-          echo "$PROGRAM_SHA256SUMS" | shasum -a 256 --check --strict
-
-      - name: Import Apple Developer ID certificate for the MCP program
-        env:
-          APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-        run: |
-          CERTIFICATE_PATH="$RUNNER_TEMP/apple-developer-id.p12"
-          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
-          trap 'rm -f "$CERTIFICATE_PATH"' EXIT
-          APPLE_KEYCHAIN_PASSWORD="$(openssl rand -base64 24)"
-          echo "::add-mask::$APPLE_KEYCHAIN_PASSWORD"
-          (umask 077; echo "$APPLE_CERTIFICATE_P12_BASE64" | base64 -D > "$CERTIFICATE_PATH")
-          security create-keychain -p "$APPLE_KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
-          security unlock-keychain -p "$APPLE_KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security import "$CERTIFICATE_PATH" -P "$APPLE_CERTIFICATE_PASSWORD" -x -T /usr/bin/codesign -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
-          rm -f "$CERTIFICATE_PATH"
-          security list-keychain -d user -s "$KEYCHAIN_PATH"
-          security default-keychain -s "$KEYCHAIN_PATH"
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$APPLE_KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-
-      - name: Sign and notarize the Intel macOS MCP program
-        env:
-          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
-          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
-        run: |
-          NOTARY_KEY="$RUNNER_TEMP/AuthKey.p8"
-          trap 'rm -f "$NOTARY_KEY"' EXIT
-          (umask 077; printf '%s' "$APPLE_API_KEY_P8_BASE64" | base64 -D > "$NOTARY_KEY")
-          NOTARYTOOL_KEY_PATH="$NOTARY_KEY" node scripts/desktop-release/sign-macos-mcp-program.mjs \
-            "$RUNNER_TEMP/mcp-program/ontology-atlas-mcp-x86_64-apple-darwin"
-          codesign -dv --verbose=2 "$RUNNER_TEMP/mcp-program/ontology-atlas-mcp-x86_64-apple-darwin" 2>&1 | grep -E 'flags=.*runtime|Authority=Developer ID Application'
-
-      # A job output, which only this job writes: `stage-macos` requires the uploaded program to match it.
-      - name: Report the digest of the signed Intel macOS MCP program
-        id: signed
-        run: |
-          cd "$RUNNER_TEMP/mcp-program"
-          digests="$(shasum -a 256 ontology-atlas-mcp-x86_64-apple-darwin)"
-          printf 'sha256sums<<SHA256SUMS\n%s\nSHA256SUMS\n' "$digests" >> "$GITHUB_OUTPUT"
-
-      - name: Upload the signed Intel macOS MCP program
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
-        with:
-          name: ontology-atlas-mcp-program-macos-x64-signed
-          path: ${{ runner.temp }}/mcp-program/ontology-atlas-mcp-x86_64-apple-darwin
-          if-no-files-found: error
-          retention-days: 1
-
-      - name: Cleanup Apple signing keychain
-        if: ${{ always() }}
-        run: |
-          security delete-keychain "$RUNNER_TEMP/app-signing.keychain-db" 2>/dev/null || true
-          rm -f "$RUNNER_TEMP/apple-developer-id.p12" "$RUNNER_TEMP/AuthKey.p8"
-
   # A missing or malformed signing secret fails here in under a minute, beside the build,
   # not after it. This job holds every signing secret, so it runs nothing but one repository
   # script that imports one repository module and starts no process: no install, no build.
@@ -502,24 +389,26 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: node scripts/desktop-release/check-macos-release-secrets.mjs
 
+  # The one job that imports the Developer ID certificate, and the only use of a macOS runner after the
+  # files were built. It signs the app and the program for Intel Macs, which reaches the `.mcpb` from here;
+  # the program for Apple silicon is signed inside the app. The gates and the audits come first, so a
+  # release that will not be staged signs nothing.
   sign-macos:
-    name: Sign and notarize macOS DMG (aarch64)
-    # GitHub skips every job after a skipped one, and `build-release-files` is skipped when its files
-    # were built before, so each job from here on states what it needs.
-    needs: [admit-release, check-release-credentials, take-release-files]
-    if: ${{ !cancelled() && needs.admit-release.result == 'success' && needs.check-release-credentials.result == 'success' && needs.take-release-files.result == 'success' }}
+    name: Sign and notarize the macOS app and the Intel MCP program
+    needs: [admit-release, require-green-ci, check-release-credentials, take-release-files, audit-rust, audit-javascript]
     environment: release-signing
     runs-on: macos-15
     # No standalone run measured yet: signing and notarization took 108 s in v2.2.2, staging
-    # and upload 12 s; setup and the artifact download are estimated at 90 s. Apple's
-    # notary queue is the variable part.
-    # budget: 480s
-    timeout-minutes: 12
+    # and upload 12 s; setup, the downloads and the Intel program are estimated at 180 s. Apple's
+    # notary queue, asked once for each, is the variable part.
+    # budget: 600s
+    timeout-minutes: 15
     env:
       TAURI_ARCH: aarch64
       RELEASE_TAG: ${{ needs.admit-release.outputs.release_tag }}
     outputs:
       signed_sha256sums: ${{ steps.signed.outputs.sha256sums }}
+      signed_mcp_sha256sums: ${{ steps.signed_mcp.outputs.sha256sums }}
 
     steps:
       - name: Checkout
@@ -619,6 +508,35 @@ jobs:
           security default-keychain -s "$KEYCHAIN_PATH"
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$APPLE_KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
 
+      # Checked and signed back to back, before any step runs what the app brings along.
+      - name: Download the unsigned Intel macOS MCP program
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ontology-atlas-mcp-program-macos-x64
+          path: ${{ runner.temp }}/mcp-program
+
+      - name: Require the Intel program take-release-files verified
+        env:
+          PROGRAM_SHA256SUMS: ${{ needs.take-release-files.outputs.macos_mcp_sha256sums }}
+        run: |
+          [[ "$PROGRAM_SHA256SUMS" =~ ^[0-9a-f]{64}\ \ ontology-atlas-mcp-x86_64-apple-darwin$ ]] || { echo "take-release-files reported no program digest" >&2; exit 1; }
+          cd "$RUNNER_TEMP/mcp-program"
+          echo "$PROGRAM_SHA256SUMS" | shasum -a 256 --check --strict
+
+      # Developer ID, hardened runtime, timestamp and Apple's notary service, as the app's own copy has.
+      - name: Sign and notarize the Intel macOS MCP program
+        env:
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+        run: |
+          NOTARY_KEY="$RUNNER_TEMP/AuthKey.p8"
+          trap 'rm -f "$NOTARY_KEY"' EXIT
+          (umask 077; printf '%s' "$APPLE_API_KEY_P8_BASE64" | base64 -D > "$NOTARY_KEY")
+          NOTARYTOOL_KEY_PATH="$NOTARY_KEY" node scripts/desktop-release/sign-macos-mcp-program.mjs \
+            "$RUNNER_TEMP/mcp-program/ontology-atlas-mcp-x86_64-apple-darwin"
+          codesign -dv --verbose=2 "$RUNNER_TEMP/mcp-program/ontology-atlas-mcp-x86_64-apple-darwin" 2>&1 | grep -E 'flags=.*runtime|Authority=Developer ID Application'
+
       # Optional: with it the hand's choices lie where no other program can write them, without it in the
       # login keychain. The profile is no secret by itself, it lies in every such app.
       - name: Place the provisioning profile of the hand
@@ -668,7 +586,7 @@ jobs:
       - name: Stage release assets
         run: node scripts/download/stage-macos-release-assets.mjs --arch="${TAURI_ARCH}" --require-dsym
 
-      # A job output, which only this job writes: `stage-macos` requires the uploaded files to match it.
+      # Job outputs, which only this job writes: `stage-macos` requires the uploaded files to match them.
       - name: Report the digests of the signed release assets
         id: signed
         run: |
@@ -683,7 +601,22 @@ jobs:
           # There is **one** path. If there are multiple, the root is set to the lowest common ancestor.
           path: release-upload
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
+
+      - name: Report the digest of the signed Intel macOS MCP program
+        id: signed_mcp
+        run: |
+          cd "$RUNNER_TEMP/mcp-program"
+          digests="$(shasum -a 256 ontology-atlas-mcp-x86_64-apple-darwin)"
+          printf 'sha256sums<<SHA256SUMS\n%s\nSHA256SUMS\n' "$digests" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the signed Intel macOS MCP program
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: ontology-atlas-mcp-program-macos-x64-signed
+          path: ${{ runner.temp }}/mcp-program/ontology-atlas-mcp-x86_64-apple-darwin
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Cleanup Apple signing keychain
         if: ${{ always() }}
@@ -691,7 +624,7 @@ jobs:
           CERTIFICATE_PATH="$RUNNER_TEMP/apple-developer-id.p12"
           KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
           security delete-keychain "$KEYCHAIN_PATH" 2>/dev/null || true
-          rm -f "$CERTIFICATE_PATH"
+          rm -f "$CERTIFICATE_PATH" "$RUNNER_TEMP/AuthKey.p8"
 
   # The updater key signs only bytes that passed the smoke: this job checks each package against the
   # digest `build-linux` reported, runs no repository code and builds nothing, and fetches the one
@@ -699,8 +632,7 @@ jobs:
   # `.sig`, from the same checked bytes.
   sign-linux:
     name: Sign the Linux x64 packages
-    needs: [admit-release, check-release-credentials, take-release-files]
-    if: ${{ !cancelled() && needs.admit-release.result == 'success' && needs.check-release-credentials.result == 'success' && needs.take-release-files.result == 'success' }}
+    needs: [admit-release, require-green-ci, check-release-credentials, take-release-files, audit-rust, audit-javascript]
     environment: release-signing
     runs-on: ubuntu-latest
     # budget: 60s (not timed yet: one download of about 200 MB, one 8 MB fetch, three signatures)
@@ -753,7 +685,7 @@ jobs:
           name: ontology-atlas-linux-x64
           path: linux-upload
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
   # The audit's check run is the only write before staging; the checkout holds only the
   # lockfile, so no build code runs beside that token.
@@ -801,9 +733,8 @@ jobs:
   # and verified here; nothing is visible to users yet.
   stage-macos:
     name: Stage Draft Desktop Release
-    if: ${{ always() && needs.admit-release.result == 'success' && needs.require-green-ci.result == 'success' && needs.check-release-credentials.result == 'success' && needs.take-release-files.result == 'success' && needs.sign-macos.result == 'success' && needs.sign-linux.result == 'success' && needs.sign-macos-mcp-program.result == 'success' && needs.audit-rust.result == 'success' && needs.audit-javascript.result == 'success' }}
     runs-on: ubuntu-latest
-    needs: [admit-release, require-green-ci, check-release-credentials, take-release-files, sign-macos, sign-linux, sign-macos-mcp-program, audit-rust, audit-javascript]
+    needs: [admit-release, take-release-files, sign-macos, sign-linux]
     # budget: 120s
     timeout-minutes: 3
     permissions:
@@ -812,6 +743,7 @@ jobs:
       RELEASE_TAG: ${{ needs.admit-release.outputs.release_tag }}
       RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}
       RELEASE_TREE: ${{ needs.admit-release.outputs.release_tree }}
+      BUILT_TREE: ${{ needs.take-release-files.outputs.built_tree }}
       RELEASE_CHANNEL: ${{ needs.admit-release.outputs.release_channel }}
     steps:
       - name: Checkout
@@ -884,7 +816,7 @@ jobs:
       - name: Require the macOS and Windows files and the MCP programs their jobs reported
         env:
           MACOS_SHA256SUMS: ${{ needs.sign-macos.outputs.signed_sha256sums }}
-          MACOS_MCP_SHA256SUMS: ${{ needs.sign-macos-mcp-program.outputs.signed_sha256sums }}
+          MACOS_MCP_SHA256SUMS: ${{ needs.sign-macos.outputs.signed_mcp_sha256sums }}
           WINDOWS_SHA256SUMS: ${{ needs.take-release-files.outputs.windows_sha256sums }}
           WINDOWS_MCP_SHA256SUMS: ${{ needs.take-release-files.outputs.windows_mcp_sha256sums }}
           LINUX_MCP_SHA256SUMS: ${{ needs.take-release-files.outputs.linux_mcp_sha256sums }}
@@ -940,7 +872,7 @@ jobs:
         run: |
           node scripts/desktop-release/build-updater-manifest.mjs \
             --dir=release-assets --out=release-assets/latest.json \
-            --tag="${RELEASE_TAG}" --tree="${RELEASE_TREE}" --repo="${GITHUB_REPOSITORY}"
+            --tag="${RELEASE_TAG}" --tree="${BUILT_TREE}" --repo="${GITHUB_REPOSITORY}"
 
       - name: Build the MCP ecosystem bundle
         # The MCPB artifact is what makes Atlas publishable to the official MCP
@@ -948,7 +880,7 @@ jobs:
         # asset's URL and SHA-256 and hosts no files itself. The macOS arm64 program is the one
         # inside the signed and notarized app, so the bundle carries the signature the
         # app carries; the Intel one is built on an Intel runner and signed and notarized by
-        # sign-macos-mcp-program with the same certificate and notary key. A host picks
+        # sign-macos with the same certificate and notary key. A host picks
         # a program by operating system alone, so macOS and Linux each start a script that
         # picks by architecture. The build boots the program the manifest names for this
         # runner from the unpacked artifact before it writes it, so a bundle that cannot
@@ -1001,7 +933,7 @@ jobs:
             release-assets/linux/*.AppImage
             release-assets/mcp/*.mcpb
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
       - name: Upload draft GitHub Release assets
         uses: softprops/action-gh-release@c12583777ecdfd3be55c69cf75464299dc01057e # v3
@@ -1029,7 +961,7 @@ jobs:
 
       - name: Verify draft release assets
         if: ${{ needs.admit-release.outputs.release_channel == 'stable' }}
-        run: pnpm desktop:verify-download -- --tag="${RELEASE_TAG}" --allow-draft --require-updater --tree="${RELEASE_TREE}"
+        run: pnpm desktop:verify-download -- --tag="${RELEASE_TAG}" --allow-draft --require-updater --tree="${BUILT_TREE}"
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
@@ -1069,7 +1001,6 @@ jobs:
     name: Attest Release Build Provenance
     runs-on: ubuntu-latest
     needs: [stage-macos]
-    if: ${{ !cancelled() && needs.stage-macos.result == 'success' }}
     # budget: 120s (not timed yet: two official actions over about 100 MB of files)
     timeout-minutes: 3
     permissions:
@@ -1105,8 +1036,7 @@ jobs:
   publish-macos:
     name: Publish Desktop Release
     runs-on: ubuntu-latest
-    needs: [admit-release, stage-macos, attest-release]
-    if: ${{ !cancelled() && needs.admit-release.result == 'success' && needs.stage-macos.result == 'success' && needs.attest-release.result == 'success' }}
+    needs: [admit-release, take-release-files, stage-macos, attest-release]
     # budget: 120s
     timeout-minutes: 3
     environment: release
@@ -1120,6 +1050,7 @@ jobs:
       RELEASE_TAG: ${{ needs.admit-release.outputs.release_tag }}
       RELEASE_SHA: ${{ needs.admit-release.outputs.release_sha }}
       RELEASE_TREE: ${{ needs.admit-release.outputs.release_tree }}
+      BUILT_TREE: ${{ needs.take-release-files.outputs.built_tree }}
       RELEASE_CHANNEL: ${{ needs.admit-release.outputs.release_channel }}
     steps:
       # fetch-depth: 0 — the generated manifest's determinism contract needs the full history
@@ -1169,10 +1100,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
-      # A stable release publishes only over a whole green browser run on its own commit.
-      # `desktop:release-run` started one on the tag at the cut; a beta does not wait for it.
-      # **When blocked**: wait for that run, or follow the printed dispatch command, then
-      # rerun this job.
+      # Read again: `require-green-ci` read it before signing, and a draft may wait days for its approval.
+      # **When blocked**: follow the printed dispatch command, wait for that run, then rerun this job.
       - name: Require a whole green browser run on the release commit
         if: ${{ needs.admit-release.outputs.release_channel == 'stable' }}
         run: pnpm desktop:release-browser-gate -- --repo="${GITHUB_REPOSITORY}" --sha="${RELEASE_SHA}" --tree="${RELEASE_TREE}" --tag="${RELEASE_TAG}"
@@ -1218,7 +1147,7 @@ jobs:
 
       - name: Verify public download assets
         if: ${{ needs.admit-release.outputs.release_channel == 'stable' }}
-        run: pnpm desktop:verify-download -- --tag="${RELEASE_TAG}" --require-updater --tree="${RELEASE_TREE}"
+        run: pnpm desktop:verify-download -- --tag="${RELEASE_TAG}" --require-updater --tree="${BUILT_TREE}"
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
@@ -1294,7 +1223,6 @@ jobs:
   list-mcp-registry:
     name: List the MCP server entry
     needs: [admit-release, publish-macos]
-    if: ${{ !cancelled() && needs.admit-release.result == 'success' && needs.publish-macos.result == 'success' }}
     permissions:
       # Not repository write. `id-token: write` mints the short-lived OIDC assertion
       # `mcp-publisher login github-oidc` exchanges to prove this repository owns the

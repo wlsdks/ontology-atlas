@@ -457,3 +457,27 @@ fn an_abort_git_never_ends_is_done_or_undone() {
         }
     }
 }
+
+/// As Git starts, after the last look: it would delete the new file and write over the others.
+#[cfg(unix)]
+#[test]
+fn what_another_program_stages_as_git_starts_stays() {
+    for name in ["late.txt", "other.txt", "brought.txt"] {
+        let planted = usual("abort-staged-late");
+        let question = asked(&planted);
+        let work = planted.work.display();
+        let stages = format!(
+            "case \" $* \" in *' --abort '*) (unset GIT_INDEX_FILE; cd '{work}'\n\
+             printf 'late\\n' > {name}; git add {name}) > /dev/null 2>&1;; esac"
+        );
+        let answer = {
+            let _git = with_git(&planted, "2.54.0", &stages);
+            aborted(&planted, &question)
+        };
+        assert_eq!(text(&planted, name).as_deref(), Some("late\n"), "{answer}");
+        assert!(!planted.work.join(".git/index.lock").exists());
+        // Git goes back over no text that differs from the merge's.
+        let is_refused = answer["state"] != "aborted";
+        assert_eq!(is_refused, name == "brought.txt", "{answer}");
+    }
+}

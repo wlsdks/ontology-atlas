@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import type { TrailStep, WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
 
+import type { HeldHand } from '@/shared/lib/work-status/signals/step-trail';
 import { FIXTURE_NOW_MS as NOW, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
-import type { HeldHand, MonitorSession } from '@/widgets/work-monitor';
+import type { MonitorSession } from '@/widgets/work-monitor';
 import { bandsOf, commandIn, commandOfHolders, commitsOf, failuresOf, stepsOf, usesAt, usesOf } from './timeline-work';
 
 const S = 1000;

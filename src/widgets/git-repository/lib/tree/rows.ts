@@ -1,7 +1,14 @@
 import type { Below, BranchTwig, DrawnTree, GitPastCommit } from "@/shared/contract/git-history";
 
-import { DAY_HEIGHT, OVER_A_DAY, ROW_HEIGHT, type ListItem } from "../list-items";
+import { OVER_A_DAY, ROW_HEIGHT, type ListItem } from "../list-items";
 import { canOpen, type MergedCommits } from "../landed-rows";
+import type { LiveBranch } from "./inks";
+
+/** The line of a branch's name over its newest commit, and the middle of the name in it. */
+export const NAME_HEIGHT = 30;
+export const NAME_MIDDLE = 20;
+/** A branch with a name and no commit of its own yet. */
+const LIVE_HEIGHT = 2 * NAME_MIDDLE;
 
 /** What an opened line holds so far. */
 export interface OpenedLine {
@@ -48,8 +55,10 @@ export type TreeRow = { key: string; line: LineOf } & (
   /** On the line itself. */
   | { kind: "commit"; commit: GitPastCommit; isOpen: boolean }
   | { kind: "twig"; commit: GitPastCommit; twig: BranchTwig; name: string; isOpen: boolean }
-  /** Of the twig or the merge at `under`, the key of its row. */
-  | { kind: "inner"; commit: GitPastCommit; under: string }
+  /** An agent works on the branch `name`, which has no commit of its own yet: it stands on `commit`. */
+  | { kind: "live"; commit: GitPastCommit; name: string }
+  /** Of the twig or the merge at `under`, the key of its row; `branch` is the twig's name. */
+  | { kind: "inner"; commit: GitPastCommit; under: string; branch: string | null }
   /** `count` is `null` where nobody counted them. */
   | { kind: "more"; more: MoreOf; under: string | null; count: number | null; state: LineState | null }
 );
@@ -72,7 +81,7 @@ export const branchName = (twig: BranchTwig, lines: TreeRead["lines"]): string =
 const placeOf = (on: { kind: string; hash?: string }): string => `${on.kind}:${on.hash ?? ""}`;
 
 /** Every row of the tree in order, each branch above the commit it leaves from. */
-export function treeSections(read: TreeRead, opened: OpenedInTree): TreeSection[] {
+export function treeSections(read: TreeRead, opened: OpenedInTree, live: readonly LiveBranch[] = []): TreeSection[] {
   const { tree, older, lines } = read;
   const places = new Map(tree.places.map((place) => [placeOf(place.on), place]));
 
@@ -81,7 +90,7 @@ export function treeSections(read: TreeRead, opened: OpenedInTree): TreeSection[
     const known = opened.merged.get(hash);
     const state = opened.states.get(hash) ?? null;
     const shown = (known?.commits ?? []).slice(0, opened.whole.has(hash) ? undefined : OPENS_TO);
-    const inner = shown.map((each): TreeRow => ({ kind: "inner", key: `${hash} ${each.hash}`, line, commit: each, under: hash }));
+    const inner = shown.map((each): TreeRow => ({ kind: "inner", key: `${hash} ${each.hash}`, line, commit: each, under: hash, branch: null }));
     const left = known ? Math.max(known.more ? 1 : 0, (known.more ? (commit.brought ?? 0) : known.commits.length) - shown.length) : 0;
     if (left === 0 && state === null) return inner;
     return [...inner, { kind: "more", key: `more of ${hash}`, line, more: { of: "merge", hash }, under: hash, count: known ? left : null, state }];
@@ -98,7 +107,7 @@ export function treeSections(read: TreeRead, opened: OpenedInTree): TreeSection[
     const own = lines.get(name);
     const state = opened.states.get(name) ?? null;
     const row: TreeRow = { kind: "twig", key, line, commit, twig, name, isOpen: own !== undefined || state !== null };
-    const inner = (own?.commits ?? []).filter(({ hash }) => hash !== twig.shows).map((each): TreeRow => ({ kind: "inner", key: `${key} ${each.hash}`, line, commit: each, under: key }));
+    const inner = (own?.commits ?? []).filter(({ hash }) => hash !== twig.shows).map((each): TreeRow => ({ kind: "inner", key: `${key} ${each.hash}`, line, commit: each, under: key, branch: name }));
     const hasMore = state !== null || (own?.below.rows ?? 0) > 0;
     return [row, ...inner, ...(hasMore ? [{ kind: "more", key: `more of ${key}`, line, more: { of: "line", name }, under: key, count: own?.below.commits ?? null, state } as const] : [])];
   };
@@ -113,7 +122,8 @@ export function treeSections(read: TreeRead, opened: OpenedInTree): TreeSection[
   };
   const lineRows = (line: "mine" | "trunk", commits: readonly GitPastCommit[]) =>
     commits.flatMap((commit) => {
-      const twigs = twigsAt(line, `${line}:${commit.hash}`);
+      const begun = live.filter(({ on }) => on === commit.hash).map(({ name }): TreeRow => ({ kind: "live", key: `live ${name}`, line, commit, name }));
+      const twigs = [...begun, ...twigsAt(line, `${line}:${commit.hash}`)];
       // A merge that brought nothing says nothing, unless a branch leaves from it.
       return line === "trunk" && commit.brought === 0 && commit.hash !== tree.mine?.meets && twigs.length === 0 ? [] : [...twigs, ...commitRows(line, commit)];
     });
@@ -142,18 +152,30 @@ export function treeSections(read: TreeRead, opened: OpenedInTree): TreeSection[
   return sections;
 }
 
-/** The rows of `sections` as one column of known heights, a heading over each. */
+/** The first row of the section's own line: the branches over it leave from its newest commit, and its name stands under them. */
+function ownFrom({ of, rows }: TreeSection): number {
+  if (of !== "mine" && of !== "trunk") return 0;
+  return Math.max(0, rows.findIndex((row) => row.kind === "commit" || (row.kind === "more" && row.under === null && row.more.of === "line")));
+}
+
+export function rowHeight(row: TreeRow): number {
+  return row.kind === "twig" ? NAME_HEIGHT + ROW_HEIGHT : row.kind === "live" ? LIVE_HEIGHT : ROW_HEIGHT;
+}
+
+/** The rows of `sections` as one column of known heights, the name of each line over its newest commit. */
 export function treeItems(sections: readonly TreeSection[]): { items: ListItem[]; rows: TreeRow[] } {
   const items: ListItem[] = [];
   const rows: TreeRow[] = [];
   for (const [at, section] of sections.entries()) {
     const name = section.isFurther ? "further" : section.of;
+    const heading: ListItem = { kind: "section", key: `section ${name}`, height: NAME_HEIGHT, at };
     if (at > 0) items.push({ kind: "gap", key: `over ${name}`, height: OVER_A_DAY });
-    items.push({ kind: "section", key: `section ${name}`, height: DAY_HEIGHT, at });
     // The checked-out branch has nothing of its own: a line says so in the place of its commits.
-    if (section.rows.length === 0) items.push({ kind: "held", key: `held ${name}`, height: ROW_HEIGHT });
-    for (const row of section.rows) {
-      items.push({ kind: "row", key: row.key, height: ROW_HEIGHT, index: rows.length });
+    if (section.rows.length === 0) items.push(heading, { kind: "held", key: `held ${name}`, height: ROW_HEIGHT });
+    const own = ownFrom(section);
+    for (const [place, row] of section.rows.entries()) {
+      if (place === own) items.push(heading);
+      items.push({ kind: "row", key: row.key, height: rowHeight(row), index: rows.length });
       rows.push(row);
     }
   }

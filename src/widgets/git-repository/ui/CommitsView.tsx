@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useEffectEvent, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "use-intl";
 
@@ -32,11 +32,13 @@ import { useWidth } from "./use-width";
 const FORK_WAITED_FOR_MS = 300;
 
 /** The commits of what is checked out, or of a branch, tag or worktree beside it, and the one that is open. */
-export function CommitsView({ vaultPath, of, tree, fork, isBranch, status, upstream, ownName, uncommitted, acts, head, commit: named, nameCommit, listSeat }: {
+export function CommitsView({ vaultPath, of, tree, agents, fork, isBranch, status, upstream, ownName, uncommitted, acts, landing, said, head, commit: named, nameCommit, listSeat }: {
   vaultPath: string;
   of: CommitsOf;
   /** The branches beside what is checked out, which stand here while nothing is searched for; `null` where the plain list does. */
   tree: { read: TreeRead | null; isRefused: boolean; again: () => void } | null;
+  /** For the tree: the agents seen on each branch, by its name. */
+  agents: ComponentProps<typeof BranchTree>["agents"];
   /** Where they left the default branch; the list waits a moment for it, so that no line of it moves later. */
   fork: { read: ForkRead | null; isAnswered: boolean };
   /** A branch holds them. On no branch, as in a bisect, a commit missing here may well stand on the one left behind. */
@@ -50,6 +52,9 @@ export function CommitsView({ vaultPath, of, tree, fork, isBranch, status, upstr
   uncommitted: number;
   /** What a person did since they arrived: each reads the commits again. */
   acts: number;
+  /** For the tree: the commit a merge just brought, and what the heading of the checked-out branch says of it. */
+  landing: ComponentProps<typeof BranchTree>["landing"];
+  said: ComponentProps<typeof BranchTree>["said"];
   /** What these are the commits of, over them. */
   head: ReactNode;
   /** The past commit the address names. */
@@ -86,7 +91,9 @@ export function CommitsView({ vaultPath, of, tree, fork, isBranch, status, upstr
     [vaultPath, setOpened],
   );
   /** The newest, until the person opens another. */
-  const commitShown = opened?.hash ?? (isPlain ? past.newest : drawnTree && newestInTree(drawnTree));
+  const newest = isPlain ? past.newest : drawnTree && newestInTree(drawnTree);
+  // The commit a person reads as they merge stays open; the new row says what came.
+  const commitShown = opened?.hash ?? (!isPlain && landing?.isMerge && landing.commit === newest ? landing.before : newest);
   /** While a search is typed and not answered, what stood before it stays. */
   const isTreeShown = !isPlain && (search.trim() === "" || (past.shown?.query ?? null) === null);
 
@@ -147,6 +154,7 @@ export function CommitsView({ vaultPath, of, tree, fork, isBranch, status, upstr
       <div
         id={listId}
         onClickCapture={list.onClickCapture}
+        data-git-list=""
         className={cn(GIT_LIST_COLUMN, list.isShown ? "@max-fold/page:min-h-0 @max-fold/page:flex-1 @max-fold/page:pr-(--git-edge)" : "@max-fold/page:px-0")}
       >
         {isSideFolded ? (
@@ -179,12 +187,15 @@ export function CommitsView({ vaultPath, of, tree, fork, isBranch, status, upstr
                 ref={commitListRef}
                 vaultPath={vaultPath}
                 read={tree.read}
+                agents={agents}
                 upstream={upstream}
                 ownName={ownName}
                 opened={commitShown}
                 room={room}
                 scrollRef={scrollRef}
                 returnTo={returnTo}
+                landing={landing}
+                said={said}
                 onReturned={() => setReturnTo(null)}
                 onOpen={openCommit}
               />

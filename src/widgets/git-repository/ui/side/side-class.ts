@@ -26,8 +26,8 @@ export const LINE = `relative ml-(--side-inset) h-full min-h-0 w-auto min-w-0 fl
 /** The open line takes the ground of the list beside it and runs into it. */
 export const LINE_OPEN = "rounded-l-card rounded-r-none bg-[color:var(--git-list-ground)] pr-5 font-[var(--font-weight-emphasis)]";
 /** The two together end every line's words at one edge, 20 from the list. */
-export const LINE_REST = "mr-2.5 rounded-card pr-2.5 hover:bg-[color:var(--color-overlay-1)]";
-export const LINE_CARD = "mr-2.5 rounded-card bg-[color:var(--color-elevated)] pr-2.5 shadow-lit hover:bg-[color:var(--git-list-ground)]";
+export const LINE_REST = "mr-2.5 rounded-card pr-2.5 hover:bg-[color:var(--color-overlay-1)] in-data-menu-open:bg-[color:var(--color-overlay-1)]";
+export const LINE_CARD = "mr-2.5 rounded-card bg-[color:var(--color-elevated)] pr-2.5 shadow-lit hover:bg-[color:var(--git-list-ground)] in-data-menu-open:bg-[color:var(--git-list-ground)]";
 export const LINE_STILL = "mr-2.5 rounded-card pr-2.5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]";
 
 /** What stands beside a name, at the size of a fact. */

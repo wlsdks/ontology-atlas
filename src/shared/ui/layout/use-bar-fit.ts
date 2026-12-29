@@ -10,9 +10,8 @@ interface Asked {
   hasMeta: boolean;
   /** Something stands at the bar's end. */
   hasEnd: boolean;
-  /** The fact stays on the row; what may leave after the folder's name is the fact or the presses, whole. */
+  /** The fact stays on the row; what may leave after the folder's name is the fact, whole. */
   keepsRow: boolean;
-  hasFoldedActions: boolean;
   onMetaAway?: (isAway: boolean) => void;
 }
 
@@ -66,13 +65,10 @@ function toggle(row: HTMLElement, name: string, isOn: boolean) {
   else row.removeAttribute(name);
 }
 
-const wholeAttribute = ({ keepsRow, onMetaAway }: Asked) => (!keepsRow ? null : onMetaAway ? 'data-fact-away' : 'data-actions-folded');
-
 function write(row: HTMLElement, { level, isLastAway }: BarForm, asked: Asked) {
   toggle(row, 'data-actions-icons', level > 0);
   toggle(row, 'data-folder-name-away', level > 1);
-  const whole = wholeAttribute(asked);
-  if (whole) toggle(row, whole, isLastAway);
+  if (asked.keepsRow && asked.onMetaAway) toggle(row, 'data-fact-away', isLastAway);
 }
 
 /** Whether the row would hold its children in `form`; where they stand now does not change the sum. */
@@ -115,7 +111,7 @@ function settle(row: HTMLElement | null, asked: Asked): Placed | null {
   if (!row || row.clientWidth === 0) return null;
   const form = fitBar({
     hasTabs: asked.hasTabs,
-    hasLast: asked.keepsRow ? Boolean(asked.onMetaAway) || asked.hasFoldedActions : asked.hasMeta,
+    hasLast: asked.keepsRow ? Boolean(asked.onMetaAway) : asked.hasMeta,
     isRoomy: (each, texts) => isRoomy(row, each, texts, asked),
   });
   if (asked.keepsRow) asked.onMetaAway?.(form.isLastAway);
@@ -131,14 +127,14 @@ const isSame = (a: Placed, b: Placed) => a.areTabsBelow === b.areTabsBelow && a.
  * action may arrive), and whenever the row or a part of it changes size, rendered at once from the
  * observer too, so no frame shows the row overflowing. Without layout (a test's document) it stands whole.
  */
-export function useBarFit(row: RefObject<HTMLElement | null>, { isOff, hasTabs, hasMeta, hasEnd, keepsRow, hasFoldedActions, onMetaAway }: Asked): Placed {
+export function useBarFit(row: RefObject<HTMLElement | null>, { isOff, hasTabs, hasMeta, hasEnd, keepsRow, onMetaAway }: Asked): Placed {
   const [placed, setPlaced] = useState(ON_ROW);
   const isMeasured = !isOff && typeof ResizeObserver !== 'undefined';
   // After every render, settling at once: the answer does not depend on the form the bar stands in.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     if (!isMeasured) return;
-    const next = settle(row.current, { isOff, hasTabs, hasMeta, hasEnd, keepsRow, hasFoldedActions, onMetaAway });
+    const next = settle(row.current, { isOff, hasTabs, hasMeta, hasEnd, keepsRow, onMetaAway });
     // eslint-disable-next-line react-hooks/set-state-in-effect -- only the laid out row says what fits on it
     if (next) setPlaced((current) => (isSame(current, next) ? current : next));
   });
@@ -146,16 +142,16 @@ export function useBarFit(row: RefObject<HTMLElement | null>, { isOff, hasTabs, 
     const element = row.current;
     if (!isMeasured || !element) return undefined;
     const observer = new ResizeObserver(() => flushSync(() => {
-      const next = settle(element, { isOff, hasTabs, hasMeta, hasEnd, keepsRow, hasFoldedActions, onMetaAway });
+      const next = settle(element, { isOff, hasTabs, hasMeta, hasEnd, keepsRow, onMetaAway });
       if (next) setPlaced((current) => (isSame(current, next) ? current : next));
     }));
     observer.observe(element);
     for (const part of [...element.children, ...element.querySelectorAll('[data-page-header-meta], [data-page-tabs-body]')]) observer.observe(part);
     return () => {
       observer.disconnect();
-      for (const name of ['data-actions-icons', 'data-folder-name-away', 'data-fact-away', 'data-actions-folded']) element.removeAttribute(name);
+      for (const name of ['data-actions-icons', 'data-folder-name-away', 'data-fact-away']) element.removeAttribute(name);
       if (keepsRow) onMetaAway?.(false);
     };
-  }, [row, isMeasured, isOff, hasTabs, hasMeta, hasEnd, keepsRow, hasFoldedActions, onMetaAway]);
+  }, [row, isMeasured, isOff, hasTabs, hasMeta, hasEnd, keepsRow, onMetaAway]);
   return isMeasured ? placed : ON_ROW;
 }

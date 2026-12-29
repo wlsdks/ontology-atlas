@@ -3,7 +3,8 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
-import { sessionColour, SessionTile, StepLine, useAgeWords } from '@/widgets/work-monitor';
+import { StepLine } from '@/shared/ui/step-line/step-line';
+import { sessionColour, SessionTile, useAgeWords } from '@/widgets/work-monitor';
 
 import { UNUSED, type Command, type Place, type SessionFacts, type Uses } from '../../model/glance';
 import { columnAt, type Heights, type SessionWidth } from '../../model/glance-layout';

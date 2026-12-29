@@ -55,18 +55,22 @@ export function usePanelMove({ screens, isOnShow, isOpen, width, moruRef, onMove
       before.current = null;
       return;
     }
+    const { element: surface, width: way } = panelOf?.() ?? { element: panelOf ? null : surfaceOfTheTalk(isOpen), width };
+    const isArriving = before.current === null;
     const was = before.current ?? { isOpen: screens.wasOpenOnArrival(), width };
     before.current = { isOpen, width };
     if (was.isOpen === isOpen) {
+      // The end of an earlier hide still holds the panel out of sight on a page left and come back to.
+      if (isOpen && isArriving && surface) slideOf(surface)?.cancel();
       if (isOpen && was.width !== width) latestOnMoves.current({ kind: 'resizes', takesFromRight: width - was.width, durationMs: 0, isSeen: false });
       return;
     }
     const press = screens.takePress();
-    const { element: surface, width: way } = panelOf?.() ?? { element: panelOf ? null : surfaceOfTheTalk(isOpen), width };
     const isTurning = surface !== null && slideOf(surface)?.playState === 'running';
     const slid = surface ? slidBy(surface) : 0;
     const durationMs = moruRef.current?.go(isOpen ? 'seat' : 'place', press) ?? PANEL_MOVE_MS;
     if (press === 'stands' && isOpen) {
+      if (surface) slideOf(surface)?.cancel();
       latestOnMoves.current({ kind: 'opens', takesFromRight: width, durationMs: 0, isSeen: false });
       return;
     }
