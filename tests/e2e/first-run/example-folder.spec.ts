@@ -142,6 +142,8 @@ test('a write in the example is refused with the reason and the way to a folder'
   await page.getByTestId('changes-tab-recheck').click();
   await expect(page.getByTestId('recheck-section')).toBeVisible();
   await expect(page.getByTestId('review-still-right')).toHaveCount(0);
+  await expect(page.getByTestId('review-read-only')).toContainText('The example is read only');
+  await expect(page.getByTestId('review-wrong')).toHaveCount(0);
   await page.getByTestId('changes-tab-merged').click();
   await expect(page.getByTestId('change-example-no-history')).toHaveText(/The example has no Git history/);
 });

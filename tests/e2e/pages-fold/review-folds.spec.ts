@@ -1,12 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { installMapCheckBridge, PAY, recheckCommits } from "../automations-map-check-fixture";
+import { installMapCheckBridge, PAY, recheckCommits, words } from "../automations-map-check-fixture";
 import { fakeOperations } from "../fake-operations";
 import { navigateInApp } from "../navigate-in-app";
 import { openFolderFromFirstRun } from "../open-folder";
 import { expectPressable, giveRoomBack, narrowPageTo, NARROWEST_PAGE, pastThePage } from "./narrow-page";
 
-/** Review beside the agent's panel: the question, its code, its commits and its document in one column, and the answers always at the page's foot. */
+/** Review beside the agent's panel: the question, its description, the commits and the code in one column, and the answers always at the page's foot. */
 
 const LONG_CLAIM = "Charges a card in two steps, reserving the amount before the order is packed and capturing it once the parcel leaves. ".repeat(14).trim();
 const concept = (n: number, title: string, cites: boolean) => ["---", "kind: capability", `uid: 00000000-0000-4000-8000-00000000000${n}`, `title: ${title}`, "domain: domains/billing", `path: ${PAY.path}`, "---", "", cites ? `${LONG_CLAIM} (\`${PAY.path}:L1-L27\`)` : "Charges a card.", ""].join("\n");
@@ -27,7 +27,7 @@ async function openReview(page: Page, locale: string) {
 
 for (const [width, window] of [[NARROWEST_PAGE, { width: 1040, height: 720 }], [696, { width: 1280, height: 800 }]] as const) {
   for (const locale of ["ko", "en"]) {
-    test(`a page of ${width} keeps the question, the code and both answers in the window, in ${locale}`, async ({ page }) => {
+    test(`a page of ${width} keeps the question, its description and both answers in the window, in ${locale}`, async ({ page }) => {
       await openReview(page, locale);
       await narrowPageTo(page, width, window);
       const right = page.getByTestId("review-still-right");
@@ -35,8 +35,7 @@ for (const [width, window] of [[NARROWEST_PAGE, { width: 1040, height: 720 }], [
       const code = page.getByTestId("review-code");
       await expectPressable(right);
       await expectPressable(wrong);
-      await expect(code).toBeInViewport();
-      expect(await code.getByRole("region").evaluate((region) => region.scrollHeight - region.clientHeight), "the box is as high as its code").toBeLessThanOrEqual(1);
+      expect(await code.getByRole("region").evaluate((region) => region.scrollHeight - region.clientHeight), "only the question scrolls, not its code").toBeLessThanOrEqual(1);
       await right.focus();
       await wrong.focus();
       expect(await page.getByTestId("review-pane-scroll").evaluate((pane) => pane.scrollTop), "reaching an answer scrolls nothing").toBe(0);
@@ -44,15 +43,27 @@ for (const [width, window] of [[NARROWEST_PAGE, { width: 1040, height: 720 }], [
 
       const bar = (await page.getByTestId("review-answers").boundingBox())!;
       expect(Math.round(bar.y + bar.height), "the answers stand on the page's foot").toBe(await page.getByTestId("app-shell-body-slot").evaluate((slot) => Math.round(slot.getBoundingClientRect().bottom)));
-      const tops = await page.evaluate(() => ["review-asked", "review-code", "review-evidence", "review-document"].map((id) => document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect().top));
-      expect(tops, "question, code, commits, document").toEqual([...tops].sort((one, other) => one - other));
+      const tops = await page.evaluate(() => ["review-asked", "review-evidence", "review-says", "review-commits", "review-place"].map((id) => document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect().top));
+      expect(tops, "question, how much changed, description, commits, code").toEqual([...tops].sort((one, other) => one - other));
+
+      await test.step("the description unfolds whole in its place", async () => {
+        const text = page.getByTestId("review-document");
+        await expect(text).toBeHidden();
+        await page.getByTestId("review-whole-text").click();
+        await expect(text).toBeVisible();
+        await expect(page.getByTestId("review-says")).toHaveCount(0);
+        await expect(page.getByRole("region", { name: words(locale, "changeBriefing.recheck")("documentSays") })).toBeFocused();
+      });
 
       await test.step("what an answer opens stands above the answers and covers neither", async () => {
+        const stood = (await right.boundingBox())!;
         await wrong.click();
         const fix = page.getByTestId("review-fix");
+        await expect(fix).toBeVisible();
         await expectPressable(page.getByTestId("review-edit"));
-        const opened = (await fix.boundingBox())!;
-        expect(Math.round(opened.y + opened.height)).toBeLessThanOrEqual(Math.round(bar.y) + 1);
+        const opened = (await page.getByTestId("review-opened").boundingBox())!;
+        expect(Math.round(opened.y + opened.height)).toBeLessThanOrEqual(Math.round(stood.y) + 1);
+        expect((await right.boundingBox())!.y, "the answers keep their place").toBeCloseTo(stood.y, 0);
         await expectPressable(right);
         await wrong.click();
         await expect(fix).toHaveCount(0);

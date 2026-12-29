@@ -14,13 +14,15 @@ const TONES: Record<Exclude<PatchLine['kind'], 'gap'>, string> = {
 const SIGNS = { same: ' ', added: '+', removed: '-' } as const;
 
 /** The changed lines of one file: the first `previewed` that say what the change does, then all of them on a press. */
-export function PatchBody({ patch, previewed, showsAll, onShowsAll, cutNote, testId }: {
+export function PatchBody({ patch, previewed, showsAll, onShowsAll, cutNote, isNumbered = false, testId }: {
   patch: string;
   previewed: number;
   showsAll: boolean;
   onShowsAll: (showsAll: boolean) => void;
   /** Said under the last line when the patch itself is not the whole change. */
   cutNote?: (count: number) => ReactNode;
+  /** Each line starts with its number in the file. */
+  isNumbered?: boolean;
   testId: string;
 }) {
   const t = useTranslations('changeBriefing.lastWork');
@@ -36,14 +38,16 @@ export function PatchBody({ patch, previewed, showsAll, onShowsAll, cutNote, tes
     onShowsAll(false);
     intent.scroll(body, { block: 'nearest' });
   };
-  return <div ref={body} data-testid={testId} className="scroll-mt-32 bg-[color:var(--color-canvas)] py-2">
+  const row = isNumbered ? 'grid-cols-[2.75rem_0.875rem_minmax(0,1fr)] pr-4' : 'grid-cols-[1rem_minmax(0,1fr)] px-3';
+  const indent = isNumbered ? 'pl-[3.625rem]' : 'pl-7';
+  return <div ref={body} data-testid={testId} className={cn('scroll-mt-32', !isNumbered && 'bg-[color:var(--color-canvas)] py-2')}>
     <pre className="whitespace-pre-wrap font-mono text-label leading-body [overflow-wrap:anywhere]">
       {shown.map((line, at) => line.kind === 'gap'
         ? <span key={at} data-line-gap className="mx-3 flex items-center gap-2 text-[color:var(--color-text-tertiary)] before:flex-1 before:border-t before:border-dashed before:border-[color:var(--color-border-strong)] after:flex-1 after:border-t after:border-dashed after:border-[color:var(--color-border-strong)]"><span aria-hidden>···</span>{line.text ? <span className="min-w-0 truncate"><CodeLineText line={line.text} /></span> : null}</span>
-        : <span key={at} data-line={line.kind} className={cn('grid grid-cols-[1rem_minmax(0,1fr)] px-3', TONES[line.kind])}><span>{SIGNS[line.kind]}</span><span>{line.text ? <CodeLineText line={line.text} /> : ' '}</span></span>)}
+        : <span key={at} data-line={line.kind} className={cn('grid', row, TONES[line.kind])}>{isNumbered ? <span aria-hidden className="select-none pr-2.5 text-right text-[color:var(--color-text-tertiary)]">{line.number}</span> : null}<span>{SIGNS[line.kind]}</span><span>{line.text ? <CodeLineText line={line.text} /> : ' '}</span></span>)}
     </pre>
-    {cutNote && unshown === 0 ? <p className="px-3 pl-7 pt-1.5 text-label text-[color:var(--color-status-warning)]">{cutNote(total)}</p> : null}
-    {unshown > 0 || canFold ? <RowButton size="sm" hoverInk="strong" className="min-h-8 pl-7 pr-3 text-label" onClick={() => (canFold ? fold() : onShowsAll(true))}>
+    {cutNote && unshown === 0 ? <p className={cn('pr-3 pt-1.5 text-label text-[color:var(--color-status-warning)]', indent)}>{cutNote(total)}</p> : null}
+    {unshown > 0 || canFold ? <RowButton size="sm" hoverInk="strong" className={cn('min-h-8 pr-3 text-label', indent)} onClick={() => (canFold ? fold() : onShowsAll(true))}>
       {canFold ? t('fewerLines') : t('moreLines', { count: unshown })}
     </RowButton> : null}
   </div>;

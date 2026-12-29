@@ -56,7 +56,7 @@ for (const locale of FIT_LOCALES) {
   });
 }
 
-test("on the default branch the press is held and the question offers to ask the agent for a branch", async ({ page }) => {
+test("on the default branch the request for a branch stands in the place of Still right", async ({ page }) => {
   const t = words("ko", "changeBriefing.recheck");
   await installMapCheckBridge(page, { branch: "main", lastWork: { work: work("main"), patches } });
   await openFolderFromFirstRun(page, "ko");
@@ -64,5 +64,6 @@ test("on the default branch the press is held and the question offers to ask the
   const pane = page.getByTestId("review-question");
   await expect(pane.getByTestId("recheck-hold")).toContainText(t("holdBranch", { branch: "main" }), { timeout: 30_000 });
   await expect(pane.getByRole("link", { name: t("holdBranchAsk") })).toBeVisible();
-  await expect(pane.getByTestId("review-still-right")).toBeDisabled();
+  await expect(pane.getByTestId("review-still-right")).toHaveCount(0);
+  await expect(pane.getByTestId("review-wrong")).toBeEnabled();
 });
