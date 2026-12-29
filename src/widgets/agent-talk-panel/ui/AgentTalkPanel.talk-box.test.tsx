@@ -142,6 +142,21 @@ describe('while the panel starts', () => {
     }
   });
 
+  it('moves nothing beside the picker as the connecting ends', async () => {
+    const { isReady } = starting();
+    const afterPicker = () => {
+      const picker = screen.getByTestId('talk-runtime');
+      return screen.getAllByRole('button')
+        .filter((button) => picker.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING)
+        .map((button) => button.dataset.testid);
+    };
+    expect(screen.getByTestId('talk-stop-connecting')).toBeInTheDocument();
+    const before = afterPicker();
+    await isReady();
+    await waitFor(() => expect(screen.queryByTestId('talk-stop-connecting')).toBeNull());
+    expect(before).toEqual(afterPicker());
+  });
+
   it('sends the request of a screen first, and puts a held one back in the box', async () => {
     const { claude, isReady } = starting({ openingRequest: { text: 'Build a first ontology for /repo.\nScope: everything', nonce: 11 } });
     expect(screen.getByTestId('talk-starting-opening')).toHaveTextContent('Build a first ontology for /repo.');

@@ -224,12 +224,12 @@ export function ComposerFooter({
           </span>
         ) : null}
         {says === null ? actions : null}
+        {/* It goes by itself once connected, so it stands where its going moves nothing a person may be pressing. */}
+        {connecting && !busy ? <ComposerStop label={t('stop')} testId="talk-stop-connecting" onStop={onStopConnecting} /> : null}
         {answerer}
         <span data-testid="talk-send-group" className="flex shrink-0 items-center gap-1">
         {busy && isStopAbove ? null : busy ? (
           <ComposerStop label={t('stop')} hint={t('stopKey')} testId="talk-stop" onStop={onStop} />
-        ) : connecting ? (
-          <ComposerStop label={t('stop')} testId="talk-stop-connecting" onStop={onStopConnecting} />
         ) : null}
 
         <ComposerSend

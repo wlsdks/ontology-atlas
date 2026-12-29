@@ -299,7 +299,9 @@ export function roomLimit(id: string, own: number): number {
   if (closing !== undefined) {
     const moved = movedRoom(id);
     const room = moved ?? closing;
-    limit = Math.min(limit, roomLimitPx(own, room, moved ? 1 : F.scale, graphDiscRadiusPx("domain", 0, F.P, F.growth), room.nearestId === null ? 0 : radiusNow(room.nearestId)));
+    // The left domain's own disc shrinks from its selected size, behind the camera where frames come late.
+    const domainPx = Math.max(graphDiscRadiusPx("domain", 0, F.P, F.growth), F.drawn.get(closingDomainId!)?.r ?? 0);
+    limit = Math.min(limit, roomLimitPx(own, room, moved ? 1 : F.scale, domainPx, room.nearestId === null ? 0 : radiusNow(room.nearestId)));
   }
   return limit;
 }

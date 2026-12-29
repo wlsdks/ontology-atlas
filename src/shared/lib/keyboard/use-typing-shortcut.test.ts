@@ -1,4 +1,5 @@
 import { renderHook } from '@testing-library/react';
+import { useLayoutEffect } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { useTypingShortcuts } from './use-typing-shortcut';
@@ -175,5 +176,23 @@ describe('useTypingShortcuts', () => {
 
     expect(first).not.toHaveBeenCalled();
     expect(second).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers from the frame that shows it on', () => {
+    const onFire = vi.fn();
+    const { rerender } = renderHook(
+      ({ ready }: { ready: boolean }) => {
+        useTypingShortcuts([{ combo: { key: '/' }, onFire, disabled: !ready }]);
+        // Layout effects run once the new screen stands and before it is painted.
+        useLayoutEffect(() => {
+          if (ready) press({ key: '/', code: 'Slash' });
+        }, [ready]);
+      },
+      { initialProps: { ready: false } },
+    );
+
+    rerender({ ready: true });
+
+    expect(onFire).toHaveBeenCalledTimes(1);
   });
 });
