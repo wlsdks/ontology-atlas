@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { ClipboardList, GitBranch, GitCommitHorizontal, GitMerge, Lightbulb, SquareCheckBig, UnfoldHorizontal, type LucideIcon } from 'lucide-react';
+import { Check, ClipboardList, GitBranch, GitCommitHorizontal, GitMerge, Lightbulb, SquareCheckBig, UnfoldHorizontal, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { agentProductMark, agentProductName } from '@/entities/agent-usage';
@@ -28,13 +28,14 @@ const MARKS: Readonly<Record<TicketEvent['kind'], LucideIcon>> = {
   widened: UnfoldHorizontal,
   'went-on': GitBranch,
   found: Lightbulb,
+  checked: Check,
   committed: GitCommitHorizontal,
   closed: SquareCheckBig,
   merged: GitMerge,
 };
 
 /** What is learned or changed on the way, between the stages a ticket passes through. */
-const ON_THE_WAY: ReadonlySet<TicketEvent['kind']> = new Set(['widened', 'went-on', 'found']);
+const ON_THE_WAY: ReadonlySet<TicketEvent['kind']> = new Set(['widened', 'went-on', 'found', 'checked']);
 
 const Branch = ({ name }: { name: string }) => <span className="break-all font-mono text-code leading-body-lg">{name}</span>;
 
@@ -77,6 +78,17 @@ function Told({ event, words }: { event: TicketEvent; words: TicketWords }) {
         {event.texts.map((text, index) => <li key={text}><AuthoredText text={text} codeClassName="font-mono text-body" />{index === event.texts.length - 1 ? <ByAgent agent={event.by} /> : null}</li>)}
       </ul>
     );
+    case 'checked': return (
+      <ul className={cn('flex flex-col gap-1.5', SECONDARY)}>
+        {event.looks.map(({ text, how }, index) => (
+          <li key={`${index} ${text}`}>
+            <AuthoredText text={text} codeClassName="font-mono text-body" />
+            {index === event.looks.length - 1 ? <ByAgent agent={event.by} /> : null}
+            {how ? <span className={cn('block', TERTIARY)}><AuthoredText text={how} codeClassName="font-mono text-code" /></span> : null}
+          </li>
+        ))}
+      </ul>
+    );
     case 'committed': return <Commits commits={event.commits} />;
     case 'closed': return <span className={SECONDARY}>{[...(event.of > 0 ? [t('met', { met: event.met, of: event.of })] : []), ...(event.left > 0 ? [t('left', { count: event.left })] : [])].join(' · ')}</span>;
     case 'merged': return event.commit ? <Link to="/$locale/git/" search={{ commit: event.commit }} className={cn('font-mono text-code leading-body-lg hover:text-[color:var(--color-text-primary)]', TERTIARY)}>{event.commit.slice(0, 8)}</Link> : null;
@@ -100,7 +112,7 @@ function Row({ id, mark, isStage, time, name, children }: { id: string; mark: Re
   );
 }
 
-const keyOf = (event: TicketEvent) => (event.kind === 'committed' ? `committed ${event.commits.at(-1)!.commit}` : `${event.kind} ${event.at} ${event.kind === 'found' ? event.texts[0] : ''}`);
+const keyOf = (event: TicketEvent) => (event.kind === 'committed' ? `committed ${event.commits.at(-1)!.commit}` : `${event.kind} ${event.at} ${event.kind === 'found' ? event.texts[0] : event.kind === 'checked' ? event.looks[0]!.text : ''}`);
 
 /** All that happened to a ticket and who did it on one line of time, the newest first. A new thing pushes the others down, and a time is said once. */
 export function TicketHistory({ ticket, words }: { ticket: OpenedTicket; words: TicketWords }) {

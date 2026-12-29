@@ -202,8 +202,9 @@ test.describe("Neural on the dogfood vault", () => {
         if (performance.now() - start < 4_000) requestAnimationFrame(tick);
         else host.flySamplesDone = true;
       };
-      const tick = () => {
-        frameAt = performance.now();
+      // The frame's own time, by which the map moves: the clock read here is later by whatever ran first in the frame.
+      const tick = (frameTime: number) => {
+        frameAt = frameTime;
         afterFrame.port2.postMessage(null);
       };
       // The first sample is read now, before the double-click is sent: a first animation frame can
@@ -235,28 +236,25 @@ test.describe("Neural on the dogfood vault", () => {
         return range > 1e-4 && Math.abs(end[i]! - from[i]!) >= range * 0.5;
       });
     expect(axes, "the camera never moved on the fly-to").not.toEqual([]);
-    const remaining = (v: number[]) =>
-      Math.sqrt(axes.reduce((sum, i) => sum + ((v[i]! - end[i]!) / (end[i]! - from[i]!)) ** 2, 0) / axes.length);
-    const t0 = samples[first]!.t;
-    // Arrived is within 1% of the travel, not at an absolute pose: the claim is the flight's duration and shape.
-    const arrived = flight.find((x) => remaining(x.v) <= 0.01);
-    expect(arrived, "the fly-to never came within 1% of its landing inside the window").toBeDefined();
-    const duration = arrived!.t - t0;
-    // Ease-out: most of the travel happens in the first half of the flight.
-    // Between the two frames around half time, where a late frame leaves none near it. A steady pace reads 50%.
-    const half = t0 + duration / 2;
-    const next = Math.max(1, flight.findIndex((x) => x.t >= half));
-    const [before, after] = [flight[next - 1]!, flight[next]!];
-    const share = (half - before.t) / (after.t - before.t);
-    const firstHalf = 1 - (remaining(before.v) * (1 - share) + remaining(after.v) * share);
-    console.log(
-      `[fly-to] ${duration.toFixed(0)} ms to within 1% on ${axes.length} axis(es), ${(firstHalf * 100).toFixed(0)}% of the travel done at half time`,
-    );
     /*
-     * The claim is the flight's shape relative to its own duration: several frames, eased out.
-     * Absolute duration bounds measure the runner's frame pacing.
+     * Ease-out: the dome turns faster early in the flight than late in it. Only the turn is judged, for it
+     * runs on the frame's own time, from the frame that began the flight; the pan starts on a clock read
+     * later. The frame it arrived in is left out, for it may have come long after the landing. So a steady
+     * turn reads exactly 1, however late the frames come.
      */
-    expect(firstHalf).toBeGreaterThan(0.6);
+    const turned = axes.filter((i) => i >= 3);
+    expect(turned, "the dome never turned on the fly-to").not.toEqual([]);
+    const progress = (v: number[]) => turned.reduce((sum, i) => sum + (v[i]! - from[i]!) / (end[i]! - from[i]!), 0) / turned.length;
+    const t0 = flight[0]!.t;
+    const landed = flight.findIndex((x) => progress(x.v) >= 0.99);
+    expect(landed, "the fly-to never came within 1% of its landing inside the window").toBeGreaterThan(0);
+    const onTheWay = flight.slice(1, landed).map((x) => ({ t: x.t - t0, done: progress(x.v) }));
+    expect(onTheWay.length, "too few frames were drawn on the way to tell the flight's shape").toBeGreaterThanOrEqual(2);
+    const late = onTheWay.at(-1)!;
+    const middle = onTheWay.slice(0, -1).reduce((best, x) => (Math.abs(x.t - late.t / 2) < Math.abs(best.t - late.t / 2) ? x : best));
+    const ratio = middle.done / middle.t / ((late.done - middle.done) / (late.t - middle.t));
+    console.log(`[fly-to] ${onTheWay.length} frames on the way, the last at ${late.t.toFixed(0)} ms; ${ratio.toFixed(2)} times as fast before ${middle.t.toFixed(0)} ms as after it`);
+    expect(ratio, "the turn does not slow down as it lands").toBeGreaterThan(1.2);
     if (CAPTURE_DIR) await page.screenshot({ path: path.join(CAPTURE_DIR, "neuron-focus.png") });
   });
 });
