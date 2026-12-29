@@ -18,6 +18,8 @@ import { MoreProjects, MoreProjectsWidth } from './MoreProjects';
 
 const GAP_PX = 2;
 const ADD_PX = 28;
+/** The name, then the cross's own room, so that it never lies over a letter. */
+const TAB_BOX = 'h-7 w-auto shrink-0 pt-0 pr-7 pb-0 pl-3 whitespace-nowrap';
 
 /** The projects that stand as tabs in the seat of the folder's chip; one project keeps the chip. */
 export function ProjectTabs({ onNew }: { onNew: () => void }) {
@@ -46,27 +48,39 @@ function widthAfter(seat: Element): number {
   return width;
 }
 
-/** The keys of the tabs that stand in the row, settled before each paint. */
+interface Standing {
+  /** Every tab stands, under its whole name. */
+  isWhole: boolean;
+  keys: readonly string[];
+}
+
+const isSame = (one: Standing, other: Standing) => one.isWhole === other.isWhole && one.keys.join('\n') === other.keys.join('\n');
+
+/** The tabs that stand in the row and whether their names are whole, settled before each paint. */
 function useShownTabs({ tabs, openKey }: Pick<ProjectTabsState, 'tabs' | 'openKey'>, tabNodes: { current: Map<string, HTMLElement> }) {
   const row = useRef<HTMLDivElement>(null);
   const more = useRef<HTMLSpanElement>(null);
-  const [shown, setShown] = useState<readonly string[] | null>(null);
+  const whole = useRef<HTMLSpanElement>(null);
+  const [standing, setStanding] = useState<Standing | null>(null);
   const [, setSizes] = useState(0);
-  // After every render, settling at once: what fits does not depend on what stands.
+  // After every render, settling in two: whether whole names fit does not depend on what stands, nor does what fits of the short ones.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const seat = row.current?.closest('[data-folder-seat]');
     const line = seat?.parentElement;
-    if (!row.current || !line || !more.current || line.clientWidth === 0) return;
+    if (!row.current || !line || !more.current || !whole.current || line.clientWidth === 0) return;
     const roomPx = line.getBoundingClientRect().right - row.current.getBoundingClientRect().left - widthAfter(seat) - ADD_PX - GAP_PX;
-    const fitting = tabsThatFit({
+    const every = tabs.map(({ key }) => key);
+    const isWhole = whole.current.offsetWidth <= roomPx;
+    const fitting = isWhole ? every : tabsThatFit({
       widths: tabs.map(({ key }) => tabNodes.current.get(key)?.offsetWidth ?? 0),
       openIndex: tabs.findIndex(({ key }) => key === openKey),
       gapPx: GAP_PX,
       roomPx,
       morePx: more.current.offsetWidth,
     }).map((index) => tabs[index]!.key);
-    setShown((current) => (current?.join('\n') === fitting.join('\n') ? current : fitting));
+    const next = { isWhole, keys: fitting };
+    setStanding((current) => (current && isSame(current, next) ? current : next));
   });
   useLayoutEffect(() => {
     const line = row.current?.closest('[data-folder-seat]')?.parentElement;
@@ -76,7 +90,7 @@ function useShownTabs({ tabs, openKey }: Pick<ProjectTabsState, 'tabs' | 'openKe
     observer.observe(row.current);
     return () => observer.disconnect();
   }, []);
-  return { row, more, isShown: (key: string) => shown === null || shown.includes(key) };
+  return { row, more, whole, isWhole: standing?.isWhole ?? true, isShown: (key: string) => standing === null || standing.keys.includes(key) };
 }
 
 function TabRow({ projects, onNew }: { projects: ProjectTabsState; onNew: () => void }) {
@@ -85,7 +99,7 @@ function TabRow({ projects, onNew }: { projects: ProjectTabsState; onNew: () => 
   const tabNodes = useRef(new Map<string, HTMLButtonElement>());
   const [openTab, setOpenTab] = useState<HTMLButtonElement | null>(null);
   const [said, setSaid] = useState('');
-  const { row, more, isShown } = useShownTabs(projects, tabNodes);
+  const { row, more, whole, isWhole, isShown } = useShownTabs(projects, tabNodes);
   const standing = tabs.filter(({ key }) => isShown(key));
   const hidden = tabs.filter(({ key }) => !isShown(key));
   const keys = standing.map(({ key }) => key);
@@ -133,14 +147,21 @@ function TabRow({ projects, onNew }: { projects: ProjectTabsState; onNew: () => 
     // The chip's seat hangs 4 into the gap for its own inset; the first tab's box stands 12 after the page's name.
     <TooltipProvider>
       <div ref={row} data-project-tabs="" className="relative ml-2 flex min-w-0 items-center gap-0.5">
+        {/* What the row takes with every name whole. */}
+        <span aria-hidden className="invisible absolute left-0 h-0 w-0 overflow-hidden">
+          <span ref={whole} className="flex w-max gap-0.5">
+            {tabs.map(({ key, name }) => <span key={key} data-label={name} className={controlClass({ shape: 'row', size: 'sm', className: cn(TAB_BOX, 'after:font-[var(--font-weight-emphasis)] after:content-[attr(data-label)]') })} />)}
+          </span>
+        </span>
         <div role="tablist" aria-label={t('list')} className="flex items-center gap-0.5">
           {tabs.map((tab) => {
             const isOpen = tab.key === openKey;
             const isHidden = !isShown(tab.key);
             const isBusy = isOpen && isOpening;
             const offset = offsetOf(tab.key);
+            const label = isWhole ? tab.name : tab.label;
             return (
-              <Tooltip key={tab.key} withProvider={false} side="bottom" content={displayFolderPath(tab.path)}>
+              <Tooltip key={tab.key} withProvider={false} side="bottom" content={displayFolderPath(tab.path)} showsWhen={() => draggedKey === null && (label !== tab.name || label.includes('/'))}>
                 <button
                   ref={(node) => {
                     if (!node) return undefined;
@@ -164,6 +185,9 @@ function TabRow({ projects, onNew }: { projects: ProjectTabsState; onNew: () => 
                     if ((event.target as Element).closest('[data-tab-close]')) closeTab(tab.key);
                     else if (!wasDragged.current) open(tab.key);
                   }}
+                  onAuxClick={(event) => {
+                    if (event.button === 1) closeTab(tab.key);
+                  }}
                   onKeyDown={(event) => onKeyDown(event, tab)}
                   className={controlClass({
                     shape: 'row',
@@ -171,7 +195,8 @@ function TabRow({ projects, onNew }: { projects: ProjectTabsState; onNew: () => 
                     hoverSurface: 'lift',
                     active: isOpen,
                     className: cn(
-                      'group/tab relative h-7 w-auto shrink-0 select-none px-3 py-0 whitespace-nowrap',
+                      'group/tab relative select-none',
+                      TAB_BOX,
                       isOpen && 'bg-[color:var(--git-list-ground)] font-[var(--font-weight-emphasis)]',
                       isBusy && 'cursor-progress',
                       isHidden && 'invisible absolute left-0',
@@ -181,20 +206,23 @@ function TabRow({ projects, onNew }: { projects: ProjectTabsState; onNew: () => 
                 >
                   {/* As wide as in the open tab's weight, so no tab moves when another opens. */}
                   <span
-                    data-label={tab.label}
+                    data-label={label}
                     className={cn(
                       'after:invisible after:block after:h-0 after:overflow-hidden after:font-[var(--font-weight-emphasis)] after:content-[attr(data-label)]',
-                      'group-hover/tab:mask-[linear-gradient(to_left,transparent_10px,black_20px)] group-focus-visible/tab:mask-[linear-gradient(to_left,transparent_10px,black_20px)]',
                       isBusy && 'animate-pulse',
                     )}
                   >
-                    {tab.label}
+                    {label}
                   </span>
                   {/* Hidden from the reader: a tab holds no second control there, and Delete does the same. */}
                   <span
                     aria-hidden
                     data-tab-close=""
-                    className="absolute top-1 right-1 grid size-5 cursor-default place-items-center rounded-chip text-[color:var(--color-text-secondary)] opacity-0 group-hover/tab:opacity-100 group-focus-visible/tab:opacity-100 hover:bg-[color:var(--color-overlay-3)] hover:text-[color:var(--color-text-primary)]"
+                    className={cn(
+                      'absolute top-1 right-1 grid size-5 cursor-default place-items-center rounded-chip text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-3)] hover:text-[color:var(--color-text-primary)]',
+                      !isOpen && 'opacity-0 group-hover/tab:opacity-100 group-focus-visible/tab:opacity-100',
+                      draggedKey !== null && 'invisible',
+                    )}
                   >
                     <X size={ICON_SIZE.sm} />
                   </span>

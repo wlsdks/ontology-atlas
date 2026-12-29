@@ -43,15 +43,17 @@ left on.
 - **`+`** lists the projects Atlas knows that have no tab, then *Choose another
   folder…*, the picker of every other door with its own question for a code folder.
   A project opened any other way while Git is shown gets a tab too.
-- **Closing**, by the cross or Delete, takes the tab away and never the folder.
-  Closing the open one opens its neighbour. A folder that was taken off Atlas's
+- **Closing**, by the cross, Delete or a middle click, takes the tab away and never
+  the folder. The open tab shows its cross, the others under the pointer. Closing the
+  open one goes back to the project that was open before, else to its neighbour. A folder that was taken off Atlas's
   list, or is not on the disk, has no tab.
 - **Order**: by dragging, or Option with the left and right arrows. The arrows alone
   walk the tabs without opening one. Command O opens the switcher under the open tab.
 - **More than fit** stand behind *4 more*, whose field finds any known project. The
   open tab always stands in the row.
-- **Names** are cut in the middle beyond 22 characters, and equal ones take the
-  folder above them. The hint is the path.
+- **Names** stand whole while the row has room for all of them. Else those beyond 22
+  characters are cut in the middle, or before the word that tells two apart; equal ones
+  take the folder above them. Such a tab's hint is its path.
 
 The tabs and their order are a preference on this computer: the paths of folders
 Atlas lists already. A worktree opened as a folder is a project like any other,

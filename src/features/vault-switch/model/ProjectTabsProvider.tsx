@@ -5,7 +5,7 @@ import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import { useLocalVault } from '@/entities/vault-session';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
-import { projectNames, tabLabel } from '../lib/project-tab-names';
+import { projectNames, shortNames } from '../lib/project-tab-names';
 import { projectTabOrder } from './project-tab-order';
 import { useRecentVaultReachability } from './use-recent-vault-reachability';
 
@@ -13,7 +13,7 @@ export interface TabProject {
   key: string;
   /** Whole, and told apart from its namesakes. */
   name: string;
-  /** As its tab writes it. */
+  /** As its tab writes it where the row has no room for whole names. */
   label: string;
   path: string;
 }
@@ -133,9 +133,16 @@ export function ProjectTabsProvider({ isShown, children }: { isShown: boolean; c
       return { key, path: key, name: record.name || record.handle.name };
     });
     const names = projectNames(named);
-    const all = named.map(({ key, path }, index): TabProject => ({ key, path, name: names[index]!, label: tabLabel(names[index]!) }));
+    const labels = shortNames(names.slice(0, keys.length));
+    const all = named.map(({ key, path }, index): TabProject => ({ key, path, name: names[index]!, label: labels[index] ?? names[index]! }));
     return { tabs: all.slice(0, keys.length), others: all.slice(keys.length) };
   }, [isShown, root, isSwitching, pressed, projects, openKey, reachability, order]);
+
+  /** The projects that were open, the last one last. */
+  const visited = useRef<readonly string[]>([]);
+  useEffect(() => {
+    if (status === 'loaded' && root !== null) visited.current = [...visited.current.filter((key) => key !== root), root];
+  }, [status, root]);
 
   const value = useMemo((): ProjectTabsState | null => {
     if (!isShown || root === null) return null;
@@ -150,8 +157,9 @@ export function ProjectTabsProvider({ isShown, children }: { isShown: boolean; c
       close: (key) => {
         if (key !== openKey) return projectTabOrder.write(projectTabOrder.read().filter((one) => one !== key));
         const at = tabs.findIndex((tab) => tab.key === key);
-        const neighbour = tabs[at + 1] ?? tabs[at - 1];
-        if (neighbour) void openProject(neighbour.key, [key]);
+        const before = visited.current.findLast((one) => one !== key && tabs.some((tab) => tab.key === one));
+        const next = before ?? (tabs[at + 1] ?? tabs[at - 1])?.key;
+        if (next !== undefined) void openProject(next, [key]);
       },
       arrange: (keys) => projectTabOrder.write([...keys, ...projectTabOrder.read().filter((key) => !keys.includes(key))]),
       pickFolder: () => void pick(),

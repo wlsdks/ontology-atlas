@@ -100,7 +100,8 @@ test("a folder chosen on this screen shows its files as they are, with the point
 
   const choose = async (folder: string, now: ReturnType<typeof holding>) => {
     await chooseDesktopFolder(page, folder);
-    await page.getByTestId("vault-switch-chip").click();
+    // From the second folder on tabs stand where its chip stood; the same menu opens under both.
+    await page.keyboard.press("ControlOrMeta+o");
     await nowAnswers(page, now);
     await page.getByTestId("vault-switch-pick-other").click();
     // The menu lies over the list, so what it leaves under the pointer is a file.

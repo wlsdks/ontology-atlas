@@ -1,11 +1,31 @@
 import { describe, expect, it } from 'vitest';
 
-import { projectNames, tabLabel } from './project-tab-names';
+import { projectNames, shortNames } from './project-tab-names';
 
 describe('the name on a project tab', () => {
   it('stands whole up to 22 characters and keeps its start and its end beyond', () => {
-    expect(tabLabel('a'.repeat(22))).toBe('a'.repeat(22));
-    expect(tabLabel('atlas-core-missing-evidence')).toBe('atlas-core-…g-evidence');
+    expect(shortNames(['a'.repeat(22), 'atlas-core-missing-evidence'])).toEqual(['a'.repeat(22), 'atlas-core-…g-evidence']);
+  });
+
+  it('starts at the word that tells it apart where the cut would make two names one', () => {
+    expect(shortNames(['oh-my-ontology-feat-git-merge-branch', 'game', 'oh-my-ontology-fix-git-merge-branch'])).toEqual([
+      '…feat-git-merge-branch',
+      'game',
+      '…fix-git-merge-branch',
+    ]);
+  });
+
+  it('never writes two names alike, however long and close they are', () => {
+    const close = [
+      `${'a'.repeat(30)}1${'b'.repeat(30)}`,
+      `${'a'.repeat(30)}2${'b'.repeat(30)}`,
+      'one-two-three-four-five-six-seven',
+      'one-two-three-four-FIVE-six-seven',
+      'one-two-three-FOUR-five-six-seven',
+      'the-same-start-and-the-same-end',
+      'the-same-start-and-the-same-start-and-the-same-end',
+    ];
+    expect(new Set(shortNames(close)).size).toBe(close.length);
   });
 
   it('takes the folder above it where another project has the same name', () => {

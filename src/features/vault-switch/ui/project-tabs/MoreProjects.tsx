@@ -16,12 +16,12 @@ import type { ProjectTabsState, TabProject } from '../../model/ProjectTabsProvid
 import { ProjectLines, projectRow } from './ProjectLines';
 import { useBarPopover } from './use-bar-popover';
 
-const PRESS = controlClass({ shape: 'row', size: 'sm', hoverSurface: 'lift', className: 'h-7 w-auto shrink-0 gap-2 px-3 py-0 whitespace-nowrap tabular-nums' });
+const press = (active = false) => controlClass({ shape: 'row', size: 'sm', hoverSurface: 'lift', active, className: 'h-7 w-auto shrink-0 gap-2 px-3 py-0 whitespace-nowrap tabular-nums' });
 
 /** What the press takes in the row, with the widest number it can say. */
 export function MoreProjectsWidth({ ref, count }: { ref: Ref<HTMLSpanElement>; count: number }) {
   const t = useTranslations('atlasGit.projectTabs');
-  return <span ref={ref} aria-hidden className={cn(PRESS, 'invisible absolute left-0')}>{t('more', { count })}<ChevronDown size={ICON_SIZE.sm} /></span>;
+  return <span ref={ref} aria-hidden className={cn(press(), 'invisible absolute left-0')}>{t('more', { count })}<ChevronDown size={ICON_SIZE.sm} /></span>;
 }
 
 /** The tabs the row has no room for; typing finds any project that Atlas knows. */
@@ -30,7 +30,7 @@ export function MoreProjects({ hidden, projects }: { hidden: readonly TabProject
   const { isOpen, toggle, close, ref, surfaceRef, style } = useBarPopover();
   return (
     <div ref={ref} className="flex shrink-0">
-      <button type="button" aria-haspopup="dialog" aria-expanded={isOpen} data-testid="project-tabs-more" onClick={(event) => toggle(event.currentTarget)} className={cn(PRESS, isOpen && 'bg-[color:var(--color-overlay-2)] text-[color:var(--color-text-primary)]')}>
+      <button type="button" aria-haspopup="dialog" aria-expanded={isOpen} data-testid="project-tabs-more" onClick={(event) => toggle(event.currentTarget)} className={press(isOpen)}>
         {t('more', { count: hidden.length })}
         <ChevronDown size={ICON_SIZE.sm} aria-hidden />
       </button>

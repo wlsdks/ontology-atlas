@@ -95,6 +95,51 @@ test("a person adds, opens, orders and closes projects, and finds them again aft
   await expect(menu.getByRole("menuitem")).toHaveCount(3);
 });
 
+test("names stand whole while there is room, then stay apart, and no cross or path lies over a name", async ({ page }) => {
+  const whole = ["shop", "oh-my-ontology-feat-git-merge-branch", "oh-my-ontology-fix-git-merge-branch", "game", "oh-my-ontology-docs-git-merge-branch"];
+  const long = whole.map((name) => `${HOME}/${name}`);
+  const written = () => tabs(page).evaluateAll((all) => all.map((one) => (one.textContent ?? "").trim()));
+  await page.setViewportSize({ width: 1728, height: 1085 });
+  await openGitOn(page, long, { withTabs: long });
+  await arrivedIn(page, "shop");
+  expect(await written()).toEqual(whole);
+  await expect(page.getByTestId("project-tabs-more")).toHaveCount(0);
+
+  await page.setViewportSize({ width: 1040, height: 760 });
+  await expect.poll(written).toEqual(["shop", "…feat-git-merge-branch", "…fix-git-merge-branch", "game", "…docs-git-merge-branch"]);
+  const apart = await tabs(page).evaluateAll((all) =>
+    all.map((one) => one.querySelector("[data-tab-close]")!.getBoundingClientRect().left - one.querySelector("[data-label]")!.getBoundingClientRect().right),
+  );
+  for (const gap of apart) expect(gap, "the cross has its own room").toBeGreaterThanOrEqual(0);
+  const crossOf = (folder: string) => tab(page, folder).locator("[data-tab-close]");
+  await expect(crossOf(long[0]!), "the open tab shows its cross").toHaveCSS("opacity", "1");
+  await expect(crossOf(long[3]!)).toHaveCSS("opacity", "0");
+
+  // A press opens the project and leaves nothing over the branch under it, nor does a name that is whole.
+  const hint = page.getByRole("tooltip");
+  await tab(page, long[3]!).click();
+  await arrivedIn(page, "game");
+  await expect(tab(page, long[3]!)).toBeFocused();
+  await expect(hint).toHaveCount(0);
+  // A cut name says its path.
+  await tab(page, long[1]!).hover();
+  await expect(hint).toHaveText("~/dev/oh-my-ontology-feat-git-merge-branch");
+});
+
+test("closing the open project goes back to the one before it, and a middle click closes a tab", async ({ page }) => {
+  await page.setViewportSize({ width: 1728, height: 1085 });
+  await openGitOn(page, THREE, { withTabs: THREE });
+  await arrivedIn(page, "shop");
+  await tab(page, HAND).click();
+  await arrivedIn(page, "quiet-hand");
+  await tab(page, HAND).locator("[data-tab-close]").click();
+  await arrivedIn(page, "shop");
+  expect(await names(page)).toEqual(["shop", "game"]);
+  await tab(page, GAME).click({ button: "middle" });
+  await expect(tabs(page)).toHaveCount(0);
+  await expect(page.getByTestId("vault-switch-chip")).toContainText("shop");
+});
+
 test("a tab is dragged past its neighbour, and Escape puts it back", async ({ page }) => {
   await page.setViewportSize({ width: 1728, height: 1085 });
   await openGitOn(page, THREE, { withTabs: THREE });
@@ -107,6 +152,7 @@ test("a tab is dragged past its neighbour, and Escape puts it back", async ({ pa
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(to.x - 10, to.y, { steps: 8 });
+  await expect(tab(page, HAND).locator("[data-tab-close]"), "nothing rides along").toBeHidden();
   await page.keyboard.press("Escape");
   await page.mouse.up();
   expect(await names(page)).toEqual(["shop", "game", "quiet-hand"]);
