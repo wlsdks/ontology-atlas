@@ -58,6 +58,8 @@ export function ElsewhereStage({ monitor, session, changed, onSeeCommits }: Else
   const sharedWith = agent.sharesWith.map((key) => names.get(key) ?? key);
   const isOutside = agent.tool !== 'atlas';
   const works = agent.state === 'working' && agent.line.kind !== 'ended';
+  const asked = isAsking && ask.kind === 'outside' ? (ask.step?.step ?? null) : null;
+  const above = isAsking ? asked : stepNowOf(agent, nowMs);
   const files = own !== null && !hasChanges(own) ? t(own.uncommitted === null ? 'computer.verdict.unread' : 'startWork.pane.none') : null;
   return (
     <div className="motion-swap-in relative flex min-h-0 min-w-0 flex-1 flex-col rounded-[inherit] motion-reduce:[animation:none]">
@@ -67,7 +69,7 @@ export function ElsewhereStage({ monitor, session, changed, onSeeCommits }: Else
           <span ref={probe} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 whitespace-pre font-terminal text-code">{PROBE}</span>
           {isOutside ? <OutsideGuide terminal={agent.terminal} works={works} /> : null}
           {isAsking ? (
-            <div data-testid="work-elsewhere-ask" className={cn('motion-swap-in -mx-4 rounded-card bg-[color:var(--color-amber-source-a12)] shadow-[inset_0_0_0_1px_var(--color-amber-source-a42)] motion-reduce:[animation:none]', ask.kind === 'outside' ? 'px-4 pb-5 pt-5' : 'px-1 pt-3')}>
+            <div data-testid="work-elsewhere-ask" className={cn('motion-swap-in -mx-4 rounded-card bg-[color:var(--terminal-ground)] motion-reduce:[animation:none]', ask.kind === 'outside' ? 'px-4 pb-5 pt-5' : 'px-1 pt-3')}>
               {ask.kind === 'outside' ? <OutsideAsk ask={ask} nowMs={nowMs} /> : (
                 <WaitCard
                   ask={ask}
@@ -84,7 +86,7 @@ export function ElsewhereStage({ monitor, session, changed, onSeeCommits }: Else
           {isAsking ? null : <DoingNow agent={agent} nowMs={nowMs} letters={letters} />}
           <SubagentLanes subagents={agent.allSubagents} nowMs={nowMs} />
           {changed}
-          <LastSteps key={trail.status} row={session} trail={trail} nowMs={nowMs} isScrolled={isScrolled} isAsking={isAsking} above={isAsking ? null : stepNowOf(agent, nowMs)} letters={letters} />
+          <LastSteps key={trail.status} row={session} trail={trail} nowMs={nowMs} isScrolled={isScrolled} isAsking={isAsking} above={above} letters={letters} />
           <BackgroundSteps steps={agent.background.map(({ step }) => step)} letters={letters} />
           {files !== null || sharedWith.length > 0 ? (
             <div className="grid gap-1 text-body leading-body text-[color:var(--color-text-secondary)]">

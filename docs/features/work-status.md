@@ -524,7 +524,7 @@ from when it began until now, the longest over the whole row; a step that takes 
 long; the session's own earlier steps are left out
 meanwhile. Otherwise its last five steps stand there with the time of each, the rest a press away, and how
 long one took from a minute up, then its background jobs. One that waits shows its question and whole
-command first. Its
+command first, on a terminal's dark ground, with the amber mark its row has and no other colour. Its
 files not committed, the map concepts that cite them and its commits stand at the right where the window
 has room for both, else over its last steps; with neither, one line says so and no panel stands there. Nothing is sent to its program.
 

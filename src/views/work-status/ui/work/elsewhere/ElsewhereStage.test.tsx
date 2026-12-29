@@ -83,9 +83,9 @@ it('names the concepts that cite the uncommitted files of the session, read from
 
 const step = (name: string, agoMs: number) => ({ tool: 'Bash', line: { words: [name], full: name, description: null, scriptLines: null, kind: null }, startedAtMs: FIXTURE_NOW_MS - agoMs, endedAtMs: FIXTURE_NOW_MS - agoMs + 10, failed: false });
 const recent = [step('first', 3000), step('second', 2000), step('third', 1000)] as unknown as RunningAgent['recent'];
-const staged = (agent: Partial<RunningAgent>, activity?: WorktreeActivity) => (
+const staged = (agent: Partial<RunningAgent>, activity?: WorktreeActivity, group = goesOn.group) => (
   <IntlProvider locale="en" messages={en}>
-    <ElsewhereStage monitor={monitorOf({ activity: new Map(activity ? [[goesOn.agent.worktreeId!, activity]] : []) })} session={{ ...goesOn, agent: { ...goesOn.agent, recent, ...agent } }} changed={null} onSeeCommits={vi.fn()} />
+    <ElsewhereStage monitor={monitorOf({ activity: new Map(activity ? [[goesOn.agent.worktreeId!, activity]] : []) })} session={{ ...goesOn, group, agent: { ...goesOn.agent, recent, ...agent } }} changed={null} onSeeCommits={vi.fn()} />
   </IntlProvider>
 );
 const listed = () => screen.getAllByTestId('monitor-opened-step').map((row) => row.textContent!.replace(/^[\d:]+/, ''));
@@ -165,4 +165,12 @@ it('draws each lane from when its work began, the longest over the whole row', (
   const allSubagents = [subagent(1, 'Long', { startedAtMs: minutesAgo(40) }), subagent(2, 'Short'), subagent(3, 'Waits', { state: 'waiting' })] as unknown as RunningAgent['allSubagents'];
   render(staged({ allSubagents, line: { kind: 'waitsForSubagents', count: 3, sinceMs: FIXTURE_NOW_MS } }));
   expect(screen.getAllByTestId('monitor-subagent-lane').map(({ style }) => style.width)).toEqual(['100%', '25%']);
+});
+
+it('names the command it asks about once, and not again among its steps', () => {
+  const waiting = step('git', 1000);
+  const ask = { kind: 'outside', tool: 'claudeCode', waitsFor: 'approval', terminal: 'ghostty', folder: '/repo', question: null, push: null, step: { step: waiting, kind: null, running: true }, sinceMs: minutesAgo(3) };
+  render(staged({ state: 'waitingApproval', ask, recent: [step('ls', 2000), waiting] } as unknown as Partial<RunningAgent>, undefined, 'needsYou'));
+  expect(says()).toBe('Waiting for your answer.');
+  expect(listed()).toEqual(['ls']);
 });
