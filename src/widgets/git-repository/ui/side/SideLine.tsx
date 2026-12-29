@@ -209,8 +209,11 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
               : press(isQuiet ? INK.quiet : INK.plain, NAME_STEP[row.level === 2 && row.section === "remotes" ? 2 : 1], <>
                   {mark === null ? null : <Mark>{mark}</Mark>}
                   {name}
-                  {agent === null ? null : <span className={BESIDE}><BranchFacts agent={agent} commits={null} against="" /></span>}
-                  {end}
+                  {/* While its files change the last commit's age says less than that. */}
+                  {agent === "changing" ? <span data-side-agent={agent} className={cn(BESIDE, INK.strong)}>{t("agent.row.changing")}</span> : <>
+                    {agent === null ? null : <span className={BESIDE}><BranchFacts agent={agent} commits={null} against="" /></span>}
+                    {end}
+                  </>}
                 </>)}
           </Tooltip>
         </ListLine>

@@ -320,6 +320,7 @@
     "row": {
       "waiting": "Waits",
       "working": "Working",
+      "changing": "Files changing",
       "open": "Open"
     }
   },
@@ -546,6 +547,7 @@
     "apart": "{count, plural, one {# commit} other {# commits}} with no link to {branch}",
     "agentWorks": "An agent is working",
     "agentWaits": "An agent waits for your answer",
+    "filesChange": "Files are changing there now",
     "alone": "On one commit, not on a branch",
     "aloneNote": "Commits made here need a branch to be kept.",
     "heldElsewhere": "Can't switch: open in another worktree",

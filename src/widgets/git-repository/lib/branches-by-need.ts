@@ -10,9 +10,11 @@ export interface BranchesByNeed {
   /** Those with an agent, the most pressing first. */
   withAgent: readonly { branch: LocalBranch; agent: AgentState }[];
   defaultBranch: LocalBranch | null;
-  /** Without `isParted` every other one. */
+  /** Without `isParted` every other one. Those whose files change stand first, also before their first commit. */
   notInDefault: readonly LocalBranch[];
   inDefault: readonly LocalBranch[];
+  /** The others whose files change now, by name. */
+  changing: ReadonlySet<string>;
   /** It is known which of them the default branch holds whole. */
   isParted: boolean;
 }
@@ -25,20 +27,23 @@ export function branchesByNeed(refs: ListedRefs, past: PastDefault | null | unde
   const withAgent = others
     .flatMap((branch) => {
       const agent = agents.get(branch.name);
-      return agent === undefined ? [] : [{ branch, agent }];
+      return agent === undefined || agent === "changing" ? [] : [{ branch, agent }];
     })
     .sort((a, b) => PRESSING.indexOf(a.agent) - PRESSING.indexOf(b.agent));
   const isNamed = (name: string) => refs.branches.some((branch) => branch.name === name);
   const defaultName = past === undefined ? DEFAULT_BRANCHES.find(isNamed) : past?.defaultBranch;
-  const quiet = others.filter((branch) => !agents.has(branch.name));
-  const rest = quiet.filter((branch) => branch.name !== defaultName);
+  const quiet = others.filter((branch) => !withAgent.some((one) => one.branch === branch));
+  const changing = new Set(quiet.filter((branch) => agents.get(branch.name) === "changing").map((branch) => branch.name));
+  const changes = (branch: LocalBranch) => changing.has(branch.name);
+  const rest = quiet.filter((branch) => branch.name !== defaultName).sort((a, b) => Number(changes(b)) - Number(changes(a)));
   const commits = past?.commits ?? null;
-  const isHeld = (branch: LocalBranch) => commits?.[branch.name] === 0;
+  const isHeld = (branch: LocalBranch) => commits?.[branch.name] === 0 && !changes(branch);
   return {
     withAgent,
     defaultBranch: quiet.find((branch) => branch.name === defaultName) ?? null,
     notInDefault: rest.filter((branch) => !isHeld(branch)),
     inDefault: rest.filter(isHeld),
+    changing,
     isParted: commits !== null && rest.some((branch) => commits[branch.name] != null),
   };
 }

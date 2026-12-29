@@ -63,6 +63,11 @@ describe("sideRows", () => {
     expect(branchesOf({ refs, past, agents, folds: new Map([["branches/agents", true]]) })[6]).toBe("    open c");
   });
 
+  it("puts a branch whose files change over the other rows, before its first commit too, and a card of an agent stays over it", () => {
+    const agents = new Map<string, AgentState>([["feat/chat", "waiting"], ["fix/map", "changing"]]);
+    expect(branchesOf({ agents })).toEqual(["  waiting feat/chat", "  main", "[3]   changing fix/map", "  notes", "  feat/plan"]);
+  });
+
   it("shows ten branches that are not in the default one and folds the others", () => {
     const refs = refsWith({ branches: [branchLike("main", at(1), { isCurrent: true }), ...Array.from({ length: 14 }, (_, i) => branchLike(`feat/${i}`, at(10 + i)))] });
     const past = { ...COUNTED, commits: Object.fromEntries(refs.branches.map(({ name }) => [name, 1])) };

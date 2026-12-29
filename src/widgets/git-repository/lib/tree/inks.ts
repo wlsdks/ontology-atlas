@@ -43,8 +43,8 @@ export function branchHues(tree: DrawnTree, before: ReadonlyMap<string, BranchHu
   return hues;
 }
 
-/** An agent works on it or waits there. One that is only open changes nothing soon. */
-export const isLive = (state: AgentState | undefined): boolean => state === "working" || state === "waiting";
+/** Something goes on there: an agent works or waits, or files change. One that is only open changes nothing soon. */
+export const isLive = (state: AgentState | undefined): boolean => state !== undefined && state !== "open";
 
 /** A branch without a commit of its own where an agent works, over the drawn commit of a line that it stands on. */
 export interface LiveBranch {

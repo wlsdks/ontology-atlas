@@ -320,6 +320,7 @@
     "row": {
       "waiting": "답 필요",
       "working": "작업 중",
+      "changing": "파일 바뀌는 중",
       "open": "열림"
     }
   },
@@ -546,6 +547,7 @@
     "apart": "커밋 {count, number}개, {branch}에서 갈라진 브랜치가 아니에요",
     "agentWorks": "에이전트가 작업 중이에요",
     "agentWaits": "에이전트가 답을 기다려요",
+    "filesChange": "지금 파일이 바뀌고 있어요",
     "alone": "브랜치가 아니라 커밋 하나에 있어요",
     "aloneNote": "여기서 만든 커밋을 남기려면 브랜치가 필요해요.",
     "heldElsewhere": "다른 워크트리에 열려 있어 Switch할 수 없어요",

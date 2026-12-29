@@ -89,7 +89,7 @@ export function CommitsHead({ place, looked, refs, fork, agent, files, acts, mer
       note: <>{says("heldElsewhere")}<span className="block truncate font-mono text-label" title={folder}>{folder}</span></>,
       kept: 3,
       press: pressesWith(
-        agent === undefined || worktreeId === null ? null : (
+        agent === undefined || agent === "changing" || worktreeId === null ? null : (
           <Button size="sm" variant={agent === "waiting" ? "primary" : "outline"} data-testid="git-open-work" onClick={() => onOpenWork(worktreeId)}>{t(agent === "waiting" ? "answerAgent" : "seeWork")}</Button>
         ),
       ),

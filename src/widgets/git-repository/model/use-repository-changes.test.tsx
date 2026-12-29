@@ -7,6 +7,7 @@ import recorded from "../../../../tests/fixtures/git-screen/git_repository_chang
 import type { ReadOf } from "@/tests/helpers/late-read";
 
 import type { RepositoryRead } from "./read-changes";
+import { useChangingWorktrees } from "./open-worktree-look";
 import { refreshChangedFileCount } from "./use-changed-file-count";
 import { useRepositoryChanges } from "./use-repository-changes";
 
@@ -141,7 +142,7 @@ it("lands nothing that waited for the pointer once the list is gone, and the nex
 
 describe("while nothing changes", () => {
   const quiet = { ...merging, operation: null, lock: null, tookMs: 80 } as RepositoryRead;
-  const told = { stamp: "s1", watchedSinceAt: new Date(0).toISOString() as string | null, lastChangeAt: null as string | null };
+  const told = { stamp: "s1", watchedSinceAt: new Date(0).toISOString() as string | null, lastChangeAt: null as string | null, changingWorktreeIds: [] as string[] };
   let now: typeof told | null;
   const bar = vi.fn(async () => ({ land: () => {} }));
   const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
@@ -201,6 +202,16 @@ describe("while nothing changes", () => {
     await pass(2_100);
     expect(read).toHaveBeenCalledTimes(2);
     expect(bar).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells in which worktrees files change, and of none once the window is behind another", async () => {
+    await open();
+    const { result } = renderHook(() => useChangingWorktrees("/repo"));
+    now = { ...told, changingWorktreeIds: ["there"] };
+    await pass(2_100);
+    expect(result.current).toEqual(["there"]);
+    act(() => void window.dispatchEvent(new Event("blur")));
+    expect(result.current).toEqual([]);
   });
 
   it("returns to ten seconds when the watcher reports an error", async () => {

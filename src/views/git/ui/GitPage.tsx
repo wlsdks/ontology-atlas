@@ -16,7 +16,7 @@ import { usePageFolds } from "@/shared/lib/navigation/use-page-folds";
 import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 import { describeRemoteState, useFollowVaultChanges, type RemoteAction } from "@/widgets/atlas-git-panel";
 import { pressedSession } from "@/shared/lib/navigation/session-arrival";
-import { agentsOnBranches, CHANGES, GitSidebar, HeadLine, SideOpener, SideOpenerOver, pushHeldBy, refreshChangedFileCount, Repository, useIsRemoteAhead, useKnownChangedFileCount, useNextCommit, useBranchActs, useSideFold, placeId, SwitchQuestion, MergeDrag, MergeQuestion, mergeSourceOf, switchToOf, BranchMenu, MergeNoticeCard, placeOfId, useMerge, FoundAsideNotice, standingOfFound, useFoundAside, branchActs as actsOf, placeOfSaid, type RepositoryHandle } from "@/widgets/git-repository";
+import { agentsOnBranches, CHANGES, GitSidebar, HeadLine, SideOpener, SideOpenerOver, pushHeldBy, refreshChangedFileCount, Repository, useChangingWorktrees, useIsRemoteAhead, useKnownChangedFileCount, useNextCommit, useBranchActs, useSideFold, placeId, SwitchQuestion, MergeDrag, MergeQuestion, mergeSourceOf, switchToOf, BranchMenu, MergeNoticeCard, placeOfId, useMerge, FoundAsideNotice, standingOfFound, useFoundAside, branchActs as actsOf, placeOfSaid, type RepositoryHandle } from "@/widgets/git-repository";
 
 import { closePullNotice, pullNotices, standingOfPull } from "../model/pull-notice";
 import { readSyncBar, type WaitReason } from "../model/sync-bar";
@@ -58,7 +58,8 @@ export function GitPage({ search }: { search: GitSearch }) {
   const { state, refs, freshRefs, unreadable, readState, landed, isOnScreen } = useRepositoryState(vaultPath, failureLookup);
   const past = usePastDefault(vaultPath, freshRefs);
   const { here, everywhere } = useAgentsHere(vaultPath);
-  const agents = useMemo(() => agentsOnBranches(refs, everywhere), [refs, everywhere]);
+  const changing = useChangingWorktrees(vaultPath ?? "");
+  const agents = useMemo(() => agentsOnBranches(refs, everywhere, changing), [refs, everywhere, changing]);
   const changedFiles = useKnownChangedFileCount(vaultPath);
   const [heldActs] = actsOf.use(vaultPath ?? "");
   const standsAnyway = (id: string) =>

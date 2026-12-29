@@ -22,7 +22,7 @@ export function LaneMark({ ink }: { ink: string }) {
   return <GitBranch aria-hidden data-side-lane="" size={ICON_SIZE.sm} strokeWidth={2.4} className={ink} />;
 }
 
-/** What an agent does on a branch, by its shape: colour never says alone that it waits. `ink` is the branch's own. */
+/** What goes on in a branch, by its shape: colour never says alone that it waits. `ink` is the branch's own. */
 export function AgentMark({ state, ink = "text-[color:var(--color-text-primary)]" }: { state: AgentState; ink?: string }) {
   if (state === "waiting")
     return (
@@ -30,7 +30,7 @@ export function AgentMark({ state, ink = "text-[color:var(--color-text-primary)]
         <path d="M8 2.5 13.5 8 8 13.5 2.5 8z" fill="currentColor" />
       </svg>
     );
-  if (state === "working")
+  if (state === "working" || state === "changing")
     return (
       <span aria-hidden data-agent-moves="" className={cn("flex size-4 items-center justify-center", ink)}>
         <span className="motion-writing-dot size-[7px] bg-current [--color-source-page:currentColor]" />

@@ -157,6 +157,11 @@ less often.
 - **Agents.** Atlas sees Claude Code alone, on macOS, with the list of sessions
   switched on, so a branch that says nothing may still have one. Of several sessions
   on a branch the most pressing one is said.
+- **Files changing.** Where a file of a worktree changed in the last two minutes, its branch
+  wears a moving dot and says *Files changing*, there and in History, whatever program wrote
+  it: another agent, a terminal or the person. It stands over the other rows. An agent seen
+  working or waiting there says so instead. It follows Work's *Watch file changes* switch, on
+  macOS, and nothing is watched while Git is behind another window.
 - **A field** over the branches finds a branch, a tag, a stash or a worktree by name,
   once there are more than eight branches and tags. What it finds stands flat, out of
   every fold, the checked-out branch too. Enter opens the first one and Escape clears

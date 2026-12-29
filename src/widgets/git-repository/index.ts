@@ -3,6 +3,7 @@ export { GitSidebar } from "./ui/side/GitSidebar";
 export { useSideFold } from "./ui/side/use-side-fold";
 export { CHANGES, placeId, placeOfId, type GitPlace } from "./lib/git-place";
 export { agentsOnBranches } from "./lib/agents-on-branches";
+export { useChangingWorktrees } from "./model/open-worktree-look";
 export { newestFirst } from "./lib/branches-by-need";
 export { HeadLine, SideOpener, SideOpenerOver } from "./ui/HeadLine";
 export { CutName } from "./ui/CutName";
