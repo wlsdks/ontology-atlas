@@ -3,39 +3,64 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, MutexGuard};
 
 use act_door::{OnStep, RuleHalt};
-use atlas_contract::{Act, Budget};
+use atlas_contract::{Act, Budget, Moment, Operation};
 use confined_files::repository_folder;
 use git_calls::repo::find_repo_root;
+use git_calls::runner::run_git;
 use git_calls::running::Part;
 use git_calls::turn::{claims_of, lands_beside_the_persons_own};
 use granted_vault::GrantedVault;
 
 use crate::AutoPull;
-use crate::looking::{Found, Main, Place, Seen, find_main, look};
+use crate::half_move::{Left, left_by};
+use crate::kept::Agreed;
+use crate::looking::{Found, Lack, Main, Place, Seen, find_main, lock_at, look};
 use crate::operations::{MainForward, MainForwardInput};
-use crate::origin::{Asked, ask_origin, fetched_by_another, was_reached_after};
+use crate::origin::{
+    Asked, LONGEST, ask_origin, fetched_by_another, named_lock, was_reached_after,
+};
 use crate::rules::{WaitsFor, waits_for};
 use crate::schedule::{is_due, newer};
-use crate::standing::{OfRepository, Standing};
+use crate::standing::{OfRepository, RefusedMove, Standing};
 use crate::state::AutoPullStopped;
 
 /// One check, for as long as its switch stays as it is.
-struct Check<'a> {
-    of: &'a AutoPull,
-    repository: &'a Path,
+pub(crate) struct Check {
+    of: AutoPull,
+    pub(crate) repository: PathBuf,
     switched: u64,
+    agreed: Agreed,
     /// The folder on Atlas's list, and the worktree around it.
     folder: PathBuf,
     top: PathBuf,
 }
 
+/// How the repository stands before a move is thought of.
+enum Now {
+    Main(Main),
+    /// Origin's branch is not here. Only origin can say whether it is anywhere.
+    WithoutOrigins {
+        origin_url: String,
+        branch: String,
+    },
+    CannotAct(Standing),
+}
+
 impl AutoPull {
-    /// One check of every repository that is on. Those off Atlas's list are left out.
+    /// One check of every repository that is on, one after another.
+    #[cfg(test)]
     pub(crate) fn check_all(&self) {
+        for check in self.checks() {
+            check.run();
+        }
+    }
+
+    /// A check for each repository that is on. Those off Atlas's list are left out.
+    pub(crate) fn checks(&self) -> Vec<Check> {
         let on = match self.0.switches.all() {
             Ok(on) => on,
             Err(error) => {
@@ -43,29 +68,25 @@ impl AutoPull {
                 BTreeMap::default()
             }
         };
-        let granted = on.iter().filter_map(|(repository, folder)| {
-            let found = self.granted_folder(repository, folder)?;
-            Some((repository, found))
-        });
-        let granted: Vec<_> = granted.collect();
-        self.standings()
-            .keep_only(|repository| granted.iter().any(|(on, _)| *on == repository));
-        for (repository, (folder, top)) in granted {
-            let switched = self.standings().switched(repository);
+        let checks = on.into_iter().filter_map(|(repository, agreed)| {
+            let (folder, top) = self.granted_folder(&repository, &agreed.folder)?;
+            let switched = self.standings().switched(&repository);
             // Switched off since the file was read.
-            if !self.is_on(repository) {
-                continue;
-            }
-            Check {
-                of: self,
+            let is_on = self.agreed(&repository).as_ref() == Some(&agreed);
+            is_on.then(|| Check {
+                of: self.clone(),
                 repository,
                 switched,
+                agreed,
                 folder,
                 top,
-            }
-            .run();
-        }
+            })
+        });
+        let checks: Vec<_> = checks.collect();
+        self.standings()
+            .keep_only(|repository| checks.iter().any(|check| check.repository == repository));
         self.tell();
+        checks
     }
 
     /// A folder of `repository` that the person grants now, with the worktree around it: the one a page
@@ -84,9 +105,10 @@ impl AutoPull {
 
     /// Publishes what changed since the last time.
     pub(crate) fn tell(&self) {
+        let now = self.clock();
         // Held until it is published, so that no older news comes after.
         let mut standings = self.standings();
-        if let Some(news) = standings.news()
+        if let Some(news) = standings.news(now)
             && let Err(error) = self.0.news.publish(news)
         {
             log::warn!("auto-pull: its news were not told: {error}");
@@ -94,8 +116,8 @@ impl AutoPull {
     }
 }
 
-impl Check<'_> {
-    fn run(&self) {
+impl Check {
+    pub(crate) fn run(&self) {
         let checked = self.check();
         self.change(|of| match checked {
             Ok(standing) => of.stands(standing),
@@ -108,120 +130,140 @@ impl Check<'_> {
     }
 
     fn change(&self, change: impl FnOnce(&mut OfRepository)) {
+        let now = self.of.clock();
         let mut standings = self.of.standings();
-        standings.change(self.repository, self.switched, change);
+        standings.change(&self.repository, self.switched, now, change);
     }
 
     fn known(&self) -> OfRepository {
-        self.of.standings().of(self.repository)
+        self.of.standings().of(&self.repository)
     }
 
     fn check(&self) -> Result<Standing, String> {
-        let main = match self.main()? {
-            Ok(main) => main,
-            Err(standing) => return Ok(standing),
-        };
+        let mut looks = Some(self.of.looks_alone());
         let is_beside = lands_beside_the_persons_own(&self.top);
-        let asked = is_beside.then(|| self.ask_if_due(&main));
-        let main = match self.main()? {
-            Ok(main) => main,
-            Err(standing) => return Ok(standing),
+        let now = self.now()?;
+        if is_beside {
+            self.ask_if_due(&now, &mut looks);
+        }
+        let standing = match self.now()? {
+            Now::Main(main) => self.bring_in(main)?,
+            Now::WithoutOrigins { .. } => Standing::Stopped(AutoPullStopped::BranchGone, 0),
+            Now::CannotAct(standing) => standing,
         };
-        let standing = self.bring_in(main)?;
-        let because = match asked {
-            _ if standing != Standing::Current => return Ok(standing),
-            None => AutoPullStopped::WritesOverBranches,
-            Some(Some(Asked::BySettings)) => AutoPullStopped::CannotAsk,
-            Some(None) if self.is_stopped_by_settings() => AutoPullStopped::CannotAsk,
-            Some(_) => return Ok(standing),
-        };
-        Ok(Standing::Stopped(because, 0))
+        Ok(match standing {
+            Standing::Current if !is_beside => {
+                Standing::Stopped(AutoPullStopped::WritesOverBranches, 0)
+            }
+            standing => standing,
+        })
     }
 
-    /// Asked for in vain, and not due again yet.
-    fn is_stopped_by_settings(&self) -> bool {
-        let settings = AutoPullStopped::CannotAsk;
-        self.known().standing == Some(Standing::Stopped(settings, 0))
-    }
-
-    /// `main` as it is now, or why the switch cannot act.
-    fn main(&self) -> Result<Result<Main, Standing>, String> {
-        let (branch, found) = match find_main(&self.top)? {
-            Found::NoOrigin => (None, Err(Standing::NoOrigin)),
-            Found::NoBranch { branch } => (branch, Err(Standing::NoBranch)),
-            Found::Main(main) => (Some(main.branch.clone()), Ok(main)),
+    /// `main` as it is now, or why the switch cannot act on what the person agreed to.
+    fn now(&self) -> Result<Now, String> {
+        let found = find_main(&self.top)?;
+        let (url, branch) = match &found {
+            Found::NoOrigin => (None, None),
+            Found::Lacks {
+                origin_url, branch, ..
+            } => (Some(origin_url), branch.clone()),
+            Found::Main(main) => (Some(&main.origin_url), Some(main.branch.clone())),
+        };
+        let differs = if url.is_some_and(|url| !self.agreed.is_from(url)) {
+            Some(AutoPullStopped::OtherAddress)
+        } else {
+            let other = branch.filter(|now| *now != self.agreed.branch);
+            other.map(|branch| AutoPullStopped::OtherBranch { branch })
         };
         self.change(|of| {
             of.folder = self.folder.to_string_lossy().into_owned();
-            of.branch = branch;
+            of.branch = Some(self.agreed.branch.clone());
         });
-        Ok(found)
+        if let Some(differs) = differs {
+            return Ok(Now::CannotAct(Standing::Stopped(differs, 0)));
+        }
+        Ok(match found {
+            Found::Main(main) => Now::Main(main),
+            Found::NoOrigin => Now::CannotAct(Standing::NoOrigin),
+            Found::Lacks {
+                origin_url,
+                what: Lack::Origins,
+                ..
+            } => Now::WithoutOrigins {
+                origin_url,
+                branch: self.agreed.branch.clone(),
+            },
+            Found::Lacks {
+                what: Lack::Following,
+                ..
+            } => Now::CannotAct(Standing::NotFollowing),
+            Found::Lacks { .. } => Now::CannotAct(Standing::NoBranch),
+        })
     }
 
-    /// What came of asking origin; `None` where it was not asked.
-    fn ask_if_due(&self, main: &Main) -> Option<Asked> {
-        let now = self.of.clock();
-        let of_another = fetched_by_another(self.repository, main);
+    /// `looks` is given back while origin is asked, so that a slow one holds up no other repository.
+    fn ask_if_due<'a>(&'a self, now: &Now, looks: &mut Option<MutexGuard<'a, ()>>) {
+        let (origin_url, branch, of_another) = match now {
+            Now::Main(main) => {
+                let of_another = fetched_by_another(&self.repository, main);
+                (&main.origin_url, &main.branch, of_another)
+            }
+            Now::WithoutOrigins { origin_url, branch } => (origin_url, branch, None),
+            Now::CannotAct(_) => return,
+        };
+        self.change(|of| of.was_fetched(of_another));
         let known = self.known();
         if let Some(since) = known.sign_in_since {
-            if !was_reached_after(self.repository, since) {
-                return None;
+            if !was_reached_after(&self.repository, origin_url, since) {
+                return;
             }
             self.change(|of| of.sign_in_since = None);
         }
-        self.change(|of| {
-            of.asked_at = newer(of.asked_at, of_another);
-            if newer(of.no_answer_since, of_another) == of_another {
-                of.no_answer_since = None;
-            }
-        });
-        if !is_due(now, known.tried_at, of_another) {
-            return None;
+        let is_too_slow = matches!(known.ask_stopped, Some((AutoPullStopped::TooSlow, _)));
+        let is_due = is_due(self.of.clock(), known.tried_at, of_another) && !is_too_slow;
+        if !(is_due || known.is_ask_due) {
+            return;
         }
-        let claims = claims_of(&self.top, Part::Remote);
         // A press is at the remote now: the next minute sees what came of it.
-        let turn = self.of.0.door.turn_now(claims).ok()?;
+        let Ok(turn) = self.of.0.door.turn_now(claims_of(&self.top, Part::Remote)) else {
+            return;
+        };
         self.change(|of| of.is_asking = true);
         self.of.tell();
-        let is_switched = || self.of.standings().switched(self.repository) != self.switched;
-        let asked = ask_origin(&turn, &self.top, &|| turn.is_awaited() || is_switched());
+        *looks = None;
+        let is_switched = || self.of.standings().switched(&self.repository) != self.switched;
+        let stop = || turn.is_awaited() || is_switched();
+        let [first, second, last] = self.of.0.longest;
+        let longest = match known.too_long {
+            0 => first,
+            1 => second,
+            _ => last,
+        };
+        let asked = ask_origin(&turn, &self.top, branch, longest, &stop);
         drop(turn);
+        *looks = Some(self.of.looks_alone());
         let ended = self.of.clock();
-        self.change(|of| {
-            of.is_asking = false;
-            if asked != Asked::Stopped {
-                of.tried_at = Some(now);
-            }
-            match asked {
-                Asked::Answered => {
-                    of.asked_at = Some(ended);
-                    of.no_answer_since = None;
-                }
-                Asked::SignInRefused => of.sign_in_since = Some(ended),
-                Asked::NoAnswer => of.no_answer_since = of.no_answer_since.or(Some(ended)),
-                Asked::BySettings | Asked::Stopped => {}
-            }
-        });
-        Some(asked)
+        self.change(|of| of.was_asked(asked, ended));
     }
 
     fn look(&self, main: Main) -> Result<Seen, String> {
-        look(&self.top, main, self.of.clock(), &*self.of.0.has_agent)
+        look(&self.top, main, self.of.clock(), &*self.of.0.agent_in)
     }
 
     fn bring_in(&self, main: Main) -> Result<Standing, String> {
         let seen = self.look(main)?;
-        if let Some(standing) = self.held_back(&seen) {
+        if let Some(standing) = self.held_back(&seen)? {
             return Ok(standing);
         }
-        let known = self.known().refused;
-        if let Some((from, to, because)) = known
-            && (&from, &to) == (&seen.main.commit, &seen.main.origins)
+        let known = self.known();
+        if let Some(refused) = &known.refused
+            && (&refused.from, &refused.to) == (&seen.main.commit, &seen.main.origins)
+            && !known.is_move_due
         {
-            return Ok(Standing::Stopped(because, seen.behind));
+            return Ok(refused.stops(seen.behind));
         }
         let halted = self.move_forward();
-        let Ok(now) = self.main()? else {
+        let Now::Main(now) = self.now()? else {
             return Ok(Standing::Waits(WaitsFor::Quiet, seen.behind));
         };
         if now.commit == seen.main.origins {
@@ -232,38 +274,73 @@ impl Check<'_> {
             });
             return Ok(Standing::Current);
         }
-        // Whatever changed between the looks is told as the rule it is.
         let again = self.look(now)?;
-        if let Some(standing) = self.held_back(&again) {
+        let halted = match halted {
+            Halted::ByGit(said) => self.after_git_refused(&seen, &again, said)?,
+            halted => halted,
+        };
+        // Whatever changed between the looks is told as the rule it is.
+        if let Some(standing) = self.held_back(&again)? {
             return Ok(standing);
         }
-        let because = match halted {
-            Halted::ByNobody => return Ok(Standing::Waits(WaitsFor::Quiet, again.behind)),
-            Halted::NotRecorded => AutoPullStopped::NotRecorded,
-            Halted::ByGit(said) => {
-                let because = AutoPullStopped::GitRefused {
-                    said: Some(said).filter(|said| !said.is_empty()),
-                };
-                let (from, to) = (seen.main.commit, seen.main.origins);
-                self.change(|of| of.refused = Some((from, to, because.clone())));
-                because
+        Ok(match halted {
+            Halted::ByNobody => Standing::Waits(WaitsFor::Quiet, again.behind),
+            Halted::ByLock(file) => {
+                Standing::Stopped(AutoPullStopped::LockLeft { file }, again.behind)
             }
+            Halted::NotRecorded => Standing::Stopped(AutoPullStopped::NotRecorded, again.behind),
+            Halted::ByGit(said) => {
+                let said = Some(said).filter(|said| !said.is_empty());
+                Standing::Stopped(AutoPullStopped::GitRefused { said }, again.behind)
+            }
+        })
+    }
+
+    /// Whether the refusal stays, which is then remembered, or comes from what somebody did meanwhile.
+    fn after_git_refused(&self, seen: &Seen, now: &Seen, said: String) -> Result<Halted, String> {
+        let (from, to) = (&seen.main.commit, &seen.main.origins);
+        let left = match &now.main.place {
+            Place::In(folder) if now.main.commit == *from => left_by(folder, from, to)?,
+            _ => Left::default(),
         };
-        Ok(Standing::Stopped(because, again.behind))
+        let is_the_persons = left.by_the_move.is_empty() && left.has_others;
+        let lock = named_lock(&said).filter(|_| left.by_the_move.is_empty());
+        let held = lock.as_deref().and_then(lock_at);
+        if let Some(lock) = held.filter(|lock| lock.was_left(self.of.clock())) {
+            return Ok(Halted::ByLock(lock.file));
+        }
+        // Somebody opened the branch since it was looked at.
+        let is_open_now = said.contains("refusing to fetch into");
+        if is_the_persons || lock.is_some() || is_open_now {
+            return Ok(Halted::ByNobody);
+        }
+        let refused = RefusedMove {
+            from: from.clone(),
+            to: to.clone(),
+            said: Some(said.clone()).filter(|said| !said.is_empty()),
+        };
+        self.change(|of| of.refused = Some(refused));
+        Ok(Halted::ByGit(said))
     }
 
     /// `None` lets `main` move.
-    fn held_back(&self, seen: &Seen) -> Option<Standing> {
+    fn held_back(&self, seen: &Seen) -> Result<Option<Standing>, String> {
         let commits = seen.behind;
         if commits == 0 {
-            return Some(Standing::Current);
+            return Ok(Some(Standing::Current));
         }
         if let Some(rule) = waits_for(&seen.facts, self.of.clock()) {
-            return Some(Standing::Waits(rule, commits));
+            if matches!(rule, WaitsFor::Files(_))
+                && let Some(half) = self.half_written(&seen.main)?
+            {
+                return Ok(Some(Standing::Stopped(half, commits)));
+            }
+            self.dates_oldest(&seen.main);
+            return Ok(Some(Standing::Waits(rule, commits)));
         }
         let shown = |folder: &PathBuf| folder.to_string_lossy().into_owned();
         let because = match &seen.main.place {
-            Place::In(_) | Place::Nowhere => return None,
+            Place::In(_) | Place::Nowhere => return Ok(None),
             Place::Several(folders) => AutoPullStopped::OpenTwice {
                 folders: folders.iter().map(shown).collect(),
             },
@@ -271,11 +348,60 @@ impl Check<'_> {
                 folder: shown(folder),
             },
         };
-        Some(Standing::Stopped(because, commits))
+        Ok(Some(Standing::Stopped(because, commits)))
+    }
+
+    /// Where a move that did not end left each changed file. After a quit the log alone knows of it.
+    fn half_written(&self, main: &Main) -> Result<Option<AutoPullStopped>, String> {
+        let Place::In(folder) = &main.place else {
+            return Ok(None);
+        };
+        let known = self.known().refused;
+        let known = known.or_else(|| self.cut_off_by_a_quit(&main.commit));
+        let Some(refused) = known.filter(|refused| refused.from == main.commit) else {
+            return Ok(None);
+        };
+        let left = left_by(folder, &refused.from, &refused.to)?;
+        let is_all = !left.has_others && !left.by_the_move.is_empty();
+        Ok(is_all.then_some(AutoPullStopped::HalfWritten {
+            files: left.by_the_move,
+            said: refused.said,
+        }))
+    }
+
+    fn cut_off_by_a_quit(&self, from: &str) -> Option<RefusedMove> {
+        let unended = self.of.0.door.unended().ok()?;
+        unended.iter().rev().find_map(|line| {
+            let word = |key: &str| line.will.get(key)?.as_str();
+            let is_it = line.act == MainForward::NAME
+                && line.is_in_repository_of(&self.top) == Some(true)
+                && word("before") == Some(from);
+            is_it.then_some(RefusedMove {
+                from: from.to_string(),
+                to: word("after")?.to_string(),
+                said: None,
+            })
+        })
+    }
+
+    /// When the oldest commit that waits was made: a wait of days is told also after a start of Atlas.
+    fn dates_oldest(&self, main: &Main) {
+        let is_known =
+            |(from, to, _): &(String, String, i64)| (from, to) == (&main.commit, &main.origins);
+        if self.known().oldest.as_ref().is_some_and(is_known) {
+            return;
+        }
+        let range = format!("{}..{}", main.commit, main.origins);
+        let out = run_git(&self.top, &["log", "--format=%ct", &range, "--"]).ok();
+        let times = out.iter().flat_map(|out| out.stdout.lines());
+        if let Some(oldest) = times.filter_map(|at| at.parse().ok()).min() {
+            let of = (main.commit.clone(), main.origins.clone(), oldest);
+            self.change(|it| it.oldest = Some(of));
+        }
     }
 
     fn move_forward(&self) -> Halted {
-        self.change(|of| of.refused = None);
+        self.change(|of| (of.refused, of.is_move_due) = (None, false));
         let Some(input) = MainForwardInput::of(&self.folder) else {
             return Halted::ByNobody;
         };
@@ -289,7 +415,7 @@ impl Check<'_> {
         let door = &self.of.0.door;
         match door.by_rule::<MainForward, _>(&performer, input, &budget, &on_step) {
             Ok(()) if is_unwritten.load(Ordering::Relaxed) => Halted::NotRecorded,
-            Ok(()) => match self.of.standings().take_said(self.repository) {
+            Ok(()) => match self.of.standings().take_said(&self.repository) {
                 Some(said) => Halted::ByGit(said),
                 None => Halted::ByNobody,
             },
@@ -305,11 +431,88 @@ impl Check<'_> {
     }
 }
 
+impl RefusedMove {
+    fn stops(&self, commits: u32) -> Standing {
+        let said = self.said.clone();
+        Standing::Stopped(AutoPullStopped::GitRefused { said }, commits)
+    }
+}
+
+impl OfRepository {
+    /// Another program fetched at `at`: origin can be reached, and what is new is here.
+    fn was_fetched(&mut self, at: Option<Moment>) {
+        self.asked_at = newer(self.asked_at, at);
+        let is_after = |since: Moment| at.is_some_and(|at| at.epoch_ms() >= since.epoch_ms());
+        if self.no_answer_since.is_some_and(is_after) {
+            self.no_answer_since = None;
+        }
+        if self.tried_at.is_some_and(is_after) {
+            self.too_long = 0;
+        }
+        // The repository's settings keep Atlas from asking all the same.
+        let ends = |(because, since): &(AutoPullStopped, Moment)| {
+            *because != AutoPullStopped::CannotAsk && is_after(*since)
+        };
+        if self.ask_stopped.as_ref().is_some_and(ends) {
+            self.ask_stopped = None;
+        }
+    }
+
+    fn was_asked(&mut self, asked: Asked, ended: Moment) {
+        self.is_asking = false;
+        if asked == Asked::Stopped {
+            return;
+        }
+        self.tried_at = Some(ended);
+        self.is_ask_due = false;
+        if asked != Asked::TooLong {
+            self.too_long = 0;
+        }
+        let no_answer_since = self.no_answer_since.take();
+        let stopped = match asked {
+            Asked::Answered => {
+                self.asked_at = Some(ended);
+                None
+            }
+            Asked::HasNoSuchBranch => {
+                self.asked_at = Some(ended);
+                Some(AutoPullStopped::BranchGone)
+            }
+            Asked::SignInRefused => {
+                self.sign_in_since = Some(ended);
+                None
+            }
+            Asked::NoAnswer => {
+                self.no_answer_since = no_answer_since.or(Some(ended));
+                None
+            }
+            Asked::BySettings => Some(AutoPullStopped::CannotAsk),
+            Asked::Refused(said) => Some(AutoPullStopped::OriginRefused { said }),
+            Asked::Locked(Some(lock)) if lock.was_left(ended) => {
+                Some(AutoPullStopped::LockLeft { file: lock.file })
+            }
+            // Its holder is done in a moment.
+            Asked::Locked(_) => {
+                self.is_ask_due = true;
+                None
+            }
+            Asked::TooLong => {
+                self.too_long = self.too_long.saturating_add(1);
+                (usize::from(self.too_long) >= LONGEST.len()).then_some(AutoPullStopped::TooSlow)
+            }
+            Asked::Stopped => None,
+        };
+        self.ask_stopped = stopped.map(|because| (because, ended));
+    }
+}
+
 /// Why `main` did not move.
 enum Halted {
     /// Something changed since the look, or somebody else is at work there.
     ByNobody,
     NotRecorded,
+    /// Its Git died.
+    ByLock(String),
     /// With the first line it wrote.
     ByGit(String),
 }

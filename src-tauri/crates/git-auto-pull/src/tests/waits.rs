@@ -32,6 +32,14 @@ fn waits(label: &str, told: &Value, holds: impl FnOnce(&World), ends: impl FnOnc
     assert_ne!(world.state()["kind"], told["kind"]);
 }
 
+/// Another Git took the index at `minutes` before now, by the clock of the test.
+fn locks(world: &World, minutes: i64) {
+    let lock = world.work.join(".git/index.lock");
+    fs::write(&lock, "").unwrap();
+    let at = world.time().epoch_ms() - minutes * MINUTE;
+    date(&lock, Moment::at_epoch_ms(at).unwrap());
+}
+
 fn write(world: &World, name: &str, text: &str) {
     fs::write(world.work.join(name), text).unwrap();
 }
@@ -114,7 +122,7 @@ fn an_ignored_file_that_a_commit_brings_holds_it_back() {
 fn claude_code_at_work_holds_it_back() {
     waits(
         "auto-pull-agent",
-        &json!({ "kind": "agent", "commits": 2 }),
+        &json!({ "kind": "agent", "isWaiting": false, "commits": 2 }),
         |world| world.is_agent_there.store(true, Ordering::SeqCst),
         |world| world.is_agent_there.store(false, Ordering::SeqCst),
     );
@@ -131,7 +139,7 @@ fn a_head_that_moved_a_moment_ago_and_a_locked_index_hold_it_back() {
     waits(
         "auto-pull-locked",
         &json!({ "kind": "moment", "commits": 2 }),
-        |world| fs::write(world.work.join(".git/index.lock"), "").unwrap(),
+        |world| locks(world, 0),
         |world| fs::remove_file(world.work.join(".git/index.lock")).unwrap(),
     );
 }
@@ -143,11 +151,11 @@ fn a_file_saved_between_the_looks_is_not_written_over() {
     for saved_at in [2, 3] {
         let mut world = World::new(&format!("auto-pull-saved-{saved_at}"));
         let (looks, file) = (AtomicI64::new(0), world.work.join("a.md"));
-        world.has_agent(Box::new(move |_| {
+        world.agent_in(Box::new(move |_| {
             if looks.fetch_add(1, Ordering::SeqCst) + 1 == saved_at {
                 fs::write(&file, "saved just now\n").unwrap();
             }
-            false
+            None
         }));
         world.switch(true);
         let before = world.main();
@@ -166,4 +174,61 @@ fn a_file_saved_between_the_looks_is_not_written_over() {
         world.after_minutes(1);
         assert_eq!(world.state()["kind"], "brought");
     }
+}
+
+/// Beside changed files too: neither a stash nor a commit works past it.
+#[test]
+fn a_lock_of_ten_minutes_is_named_and_never_taken_away() {
+    let world = World::switched_on("auto-pull-left-lock");
+    let after = world.others_push(&[("a.md", "changed\n")]);
+    write(&world, "new.md", "mine\n");
+    locks(&world, 9);
+    world.after_minutes(0);
+    assert_eq!(world.state()["kind"], "files");
+    world.after_minutes(1);
+    let lock = world.work.join(".git/index.lock");
+    let because = json!({ "kind": "lock-left", "file": lock });
+    let stopped = json!({ "kind": "stopped", "because": because, "commits": 1 });
+    assert_eq!(world.state(), stopped);
+    assert_eq!(world.need_kinds(), ["stopped"]);
+    assert!(lock.exists());
+    fs::remove_file(&lock).unwrap();
+    fs::remove_file(world.work.join("new.md")).unwrap();
+    world.after_minutes(1);
+    assert_eq!(world.main(), after);
+}
+
+/// The new commit of a submodule leaves its folder where it was: that is no work of the person's.
+#[test]
+fn a_submodule_on_another_commit_holds_nothing_back_and_an_edit_in_it_does() {
+    let world = World::new("auto-pull-submodule");
+    let by_file = ["-c", "protocol.file.allow=always"];
+    let part = world.dir.join("part");
+    test_git_settings::repository(&part, &test_git_settings::TESTER);
+    commit_in(&part, &[("p.md", "one\n")], "part");
+    let add = ["submodule", "add", "-q", part.to_str().unwrap(), "part"];
+    git_in(&world.others, &[&by_file[..], &add].concat());
+    git_in(&world.others, &["commit", "-qm", "with a part"]);
+    git_in(&world.others, &["push", "-q", "origin", "main"]);
+    world.git(&["pull", "-q", "origin", "main"]);
+    let update = ["submodule", "update", "-q", "--init"];
+    world.git(&[&by_file[..], &update].concat());
+    world.switch(true);
+
+    let inner = world.others.join("part");
+    test_git_settings::set(&inner, &test_git_settings::TESTER);
+    commit_in(&inner, &[("p.md", "two\n")], "part again");
+    git_in(&world.others, &["commit", "-qam", "newer part"]);
+    world.others_push(&[]);
+    world.after_minutes(0);
+    assert_eq!(world.git(&["status", "--porcelain"]), " M part");
+    let after = world.others_push(&[("a.md", "changed\n")]);
+    world.after_minutes(10);
+    assert_eq!(world.main(), after, "{}", world.state());
+
+    fs::write(world.work.join("part/p.md"), "mine\n").unwrap();
+    world.others_push(&[("a.md", "again\n")]);
+    world.after_minutes(10);
+    let files = json!({ "kind": "files", "files": 1, "commits": 1 });
+    assert_eq!((world.main(), world.state()), (after, files));
 }

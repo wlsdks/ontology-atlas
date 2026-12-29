@@ -4,6 +4,7 @@ use granted_vault::AskedVault;
 
 use crate::AutoPull;
 use crate::act_failure::AutoPullFailure;
+use crate::kept::Agreed;
 use crate::looking::{Found, find_main};
 use crate::reading::Asked;
 
@@ -30,9 +31,8 @@ impl Act for AutoPullSet {
 
 pub(crate) struct Choice {
     asked: Asked,
-    /// The one that is brought up to date.
-    branch: Option<String>,
-    is_on: bool,
+    /// `None` switches it off.
+    agreed: Option<Agreed>,
 }
 
 #[derive(PartialEq)]
@@ -44,21 +44,18 @@ impl Performs<AutoPullSet> for AutoPull {
 
     fn offer(&self, input: AutoPullSetInput, _: &Budget) -> OfferOf<AutoPullSet, Self> {
         let asked = Asked::of(&input.vault_path).map_err(Halt::Refused)?;
-        let found = find_main(&asked.top);
-        let branch = match found {
-            Ok(Found::Main(main)) => Some(main.branch),
+        let agreed = match find_main(&asked.top) {
             // It can be switched off whatever became of the repository.
             _ if !input.is_on => None,
+            Ok(Found::Main(main)) => {
+                Some(Agreed::on(&asked.folder, &main.branch, &main.origin_url))
+            }
             Ok(Found::NoOrigin) => return Err(Halt::Refused(AutoPullFailure::NoOrigin)),
-            Ok(Found::NoBranch { .. }) => return Err(Halt::Refused(AutoPullFailure::NoBranch)),
+            Ok(Found::Lacks { .. }) => return Err(Halt::Refused(AutoPullFailure::NoBranch)),
             Err(_) => return Err(Halt::Refused(AutoPullFailure::GitStopped)),
         };
-        let choice = Choice {
-            asked,
-            branch,
-            is_on: input.is_on,
-        };
-        let was_on = WasOn(self.is_on(&choice.asked.repository));
+        let choice = Choice { asked, agreed };
+        let was_on = WasOn(self.agreed(&choice.asked.repository).is_some());
         Ok(Offered {
             shown: (),
             targets: vec![(choice, was_on)],
@@ -66,23 +63,22 @@ impl Performs<AutoPullSet> for AutoPull {
     }
 
     fn look(&self, choice: &Choice) -> Result<WasOn, AutoPullFailure> {
-        Ok(WasOn(self.is_on(&choice.asked.repository)))
+        Ok(WasOn(self.agreed(&choice.asked.repository).is_some()))
     }
 
     fn recorded(choice: &Choice, before: &WasOn) -> Record {
         let line = Record::default().in_repository(&choice.asked.top);
-        let line = match &choice.branch {
-            Some(branch) => line.name("branch", branch),
+        let line = match &choice.agreed {
+            Some(agreed) => line.name("branch", &agreed.branch),
             None => line,
         };
         line.number("was-on", before.0.into())
-            .number("on", choice.is_on.into())
+            .number("on", choice.agreed.is_some().into())
     }
 
     fn perform(&self, cleared: Cleared<'_, Choice, WasOn>) -> Became<(), AutoPullFailure> {
-        let Choice { asked, is_on, .. } = cleared.target();
-        let folder = is_on.then_some(asked.folder.as_path());
-        if self.switch(&asked.repository, folder) {
+        let Choice { asked, agreed } = cleared.target();
+        if self.switch(&asked.repository, agreed.as_ref()) {
             Became::Done(())
         } else {
             Became::NotDone(AutoPullFailure::NotKept)

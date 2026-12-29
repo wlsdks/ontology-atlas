@@ -4,6 +4,7 @@ use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{Act, Budget, Halt, Operation, wire};
 use git_calls::changed::{Changed, changed_and_said};
 use git_calls::classify::first_nonempty_line;
+use git_calls::repo::checked_out_ref;
 use git_calls::running::Part;
 use git_calls::turn::claims_of;
 use granted_vault::AskedVault;
@@ -50,15 +51,17 @@ pub(crate) struct Move {
 
 impl AutoPull {
     fn look_for_move(&self, asked: &Asked) -> Result<Seen, AutoPullFailure> {
-        if !self.is_on(&asked.repository) {
-            return Err(AutoPullFailure::NothingToMove);
-        }
+        let agreed = self.agreed(&asked.repository);
+        let agreed = agreed.ok_or(AutoPullFailure::NothingToMove)?;
         let stopped = |_| AutoPullFailure::GitStopped;
         let Found::Main(main) = find_main(&asked.top).map_err(stopped)? else {
             return Err(AutoPullFailure::NothingToMove);
         };
+        if main.branch != agreed.branch || !agreed.is_from(&main.origin_url) {
+            return Err(AutoPullFailure::NothingToMove);
+        }
         let now = self.clock();
-        let seen = look(&asked.top, main, now, &*self.0.has_agent).map_err(stopped)?;
+        let seen = look(&asked.top, main, now, &*self.0.agent_in).map_err(stopped)?;
         let has_a_place = matches!(seen.main.place, Place::In(_) | Place::Nowhere);
         if seen.behind > 0 && has_a_place && waits_for(&seen.facts, now).is_none() {
             Ok(seen)
@@ -104,6 +107,10 @@ impl Performs<MainForward> for AutoPull {
             found.is_some_and(|found| matches!(found, Found::Main(now) if now.commit == to.origins))
         };
         let (ended, said) = if let Place::In(folder) = &to.place {
+            // Read last: a merge moves whichever branch the folder is on.
+            if !checked_out_ref(folder).is_ok_and(|on| on.as_ref() == Some(&name)) {
+                return Became::NotDone(AutoPullFailure::NothingToMove);
+            }
             // With no commit of its own nothing is merged, so what the person's settings say of a merge
             // must not turn it into one.
             let options = format!("branch.{}.mergeOptions=", to.branch);
@@ -124,13 +131,28 @@ impl Performs<MainForward> for AutoPull {
             ];
             changed_and_said(cleared.turn(), folder, &merge, tip)
         } else {
-            let why = "atlas auto-pull: Fast-forward";
-            let update = ["update-ref", "-m", why, &name, &to.origins, &to.commit];
-            changed_and_said(cleared.turn(), &asked.top, &update, tip)
+            // Unlike `update-ref`, Git refuses this where a folder opened the branch meanwhile, and where
+            // the branch got a commit of its own.
+            let refspec = format!("{}:{name}", to.origins);
+            let fetch = [
+                "fetch",
+                "--quiet",
+                "--no-write-fetch-head",
+                "--no-tags",
+                "--no-prune",
+                "--no-recurse-submodules",
+                "--upload-pack=git-upload-pack",
+                ".",
+                &refspec,
+            ];
+            changed_and_said(cleared.turn(), &asked.top, &fetch, tip)
         };
         match ended {
             Changed::Done | Changed::CannotTell(true) => Became::Done(()),
-            Changed::CannotTell(false) => Became::Unknown,
+            Changed::CannotTell(false) => {
+                self.standings().git_said(&asked.repository, String::new());
+                Became::Unknown
+            }
             Changed::NotDone => {
                 let line = first_nonempty_line(&said).unwrap_or_default();
                 self.standings().git_said(&asked.repository, line);

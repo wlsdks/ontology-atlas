@@ -12,10 +12,11 @@ use granted_vault::AskedVault;
 
 use crate::AutoPull;
 use crate::act_failure::AutoPullFailure;
-use crate::looking::{Found, Place, find_main};
+use crate::looking::{Found, Lack, Place, find_main, is_same};
 use crate::operations::MainForward;
-use crate::origin::was_reached_after;
-use crate::state::{AutoPullMove, AutoPullNow, AutoPullState, MainPlace};
+use crate::origin::{fetched_by_another, was_reached_after};
+use crate::schedule::newer;
+use crate::state::{AutoPullMove, AutoPullNow, AutoPullState, AutoPullStopped, MainPlace};
 
 const MOVES_SHOWN: usize = 10;
 
@@ -42,41 +43,63 @@ impl Asked {
 impl AutoPull {
     pub(crate) fn read(&self, vault: &AskedVault) -> Result<AutoPullNow, AutoPullFailure> {
         let asked = Asked::of(vault)?;
-        {
+        let is_named_anew = {
             let mut now = self.standings();
             let named = vault.as_named().to_string();
-            now.named.insert(named, asked.repository.clone());
+            let before = now.named.insert(named, asked.repository.clone());
             now.opened
                 .insert(asked.repository.clone(), asked.folder.clone());
+            before.as_ref() != Some(&asked.repository)
+        };
+        if is_named_anew {
+            // A need names every folder it can be answered in.
+            self.tell();
         }
-        let is_on = self.is_on(&asked.repository);
+        let agreed = self.agreed(&asked.repository);
+        let is_on = agreed.is_some();
         let found = find_main(&asked.top).map_err(|_| AutoPullFailure::GitStopped)?;
         let known = self.standings().of(&asked.repository);
+        let (origin_url, branch, place, lacks, of_another) = match found {
+            Found::NoOrigin => (None, None, None, Some(AutoPullState::NoOrigin), None),
+            Found::Lacks {
+                origin_url,
+                branch,
+                what,
+            } => (Some(origin_url), branch, None, Some(lacks(what)), None),
+            Found::Main(main) => {
+                let is_it = agreed.as_ref().is_none_or(|it| it.branch == main.branch);
+                let place = is_it.then(|| place(&main.place, &asked.top));
+                let of_another = fetched_by_another(&asked.repository, &main);
+                (
+                    Some(main.origin_url),
+                    Some(main.branch),
+                    place,
+                    None,
+                    of_another,
+                )
+            }
+        };
         // The person's own Fetch went through: no need to wait for the next minute.
-        let is_over = |since: Moment| was_reached_after(&asked.repository, since);
+        let is_over = |since: Moment| {
+            let url = origin_url.as_deref();
+            url.is_some_and(|url| was_reached_after(&asked.repository, url, since))
+        };
         if is_on && known.sign_in_since.is_some_and(is_over) {
-            self.0.wake.notify_one();
+            self.looks_now(vault.as_named());
         }
         let state = if is_on {
             known.state()
         } else {
-            AutoPullState::Off
-        };
-        let (branch, place, state) = match found {
-            Found::NoOrigin => (None, None, AutoPullState::NoOrigin),
-            Found::NoBranch { branch } => (branch, None, AutoPullState::NoBranch),
-            Found::Main(main) => {
-                let place = place(&main.place, &asked.top);
-                (Some(main.branch), Some(place), state)
-            }
+            lacks.unwrap_or(AutoPullState::Off)
         };
         Ok(AutoPullNow {
             is_on,
-            branch,
+            // The branch it was switched on for, also where origin has another default one by now.
+            branch: agreed.map(|agreed| agreed.branch).or(branch),
             place,
             state,
-            asked_at: known.asked_at,
-            waits_since_at: None,
+            asked_at: newer(known.asked_at, of_another),
+            waits_since_at: known.waits_since(),
             moves: self.moves(&asked.top),
         })
     }
@@ -125,11 +148,19 @@ fn titles(top: &Path, moves: &[AutoPullMove]) -> HashMap<String, String> {
         .collect()
 }
 
+fn lacks(what: Lack) -> AutoPullState {
+    match what {
+        Lack::Local => AutoPullState::NoBranch,
+        Lack::Following => AutoPullState::NotFollowing,
+        Lack::Origins => AutoPullState::Stopped {
+            because: AutoPullStopped::BranchGone,
+            commits: 0,
+        },
+    }
+}
+
 fn place(of: &Place, top: &Path) -> MainPlace {
-    let is_here = |folder: &Path| {
-        let real = |folder: &Path| confined_files::real_path(folder).ok();
-        folder == top || real(folder).is_some_and(|folder| Some(folder) == real(top))
-    };
+    let is_here = |folder: &Path| is_same(folder, top);
     match of {
         Place::Nowhere => MainPlace::Nowhere,
         Place::Several(folders) if folders.iter().any(|folder| is_here(folder)) => MainPlace::Here,

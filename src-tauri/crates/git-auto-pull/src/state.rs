@@ -79,7 +79,7 @@ pub(crate) enum AutoPullState {
 pub(crate) enum AutoPullStopped {
     /// `main` is checked out in more than one worktree.
     OpenTwice { folders: Vec<String> },
-    /// The worktree that has `main` checked out is not there.
+    /// The worktree that has `main` checked out is not there, or its settings put its files elsewhere.
     FolderGone { folder: String },
     /// The act log could not be written, so nothing was moved.
     NotRecorded,
