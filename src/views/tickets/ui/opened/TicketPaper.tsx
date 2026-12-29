@@ -35,7 +35,7 @@ function Marked({ result, children }: { result: Parameters<typeof ResultMark>[0]
   );
 }
 
-function ConditionLine({ condition: { text, result, how, by } }: { condition: Condition }) {
+function ConditionLine({ condition: { text, result, how, by, changedSince } }: { condition: Condition }) {
   const t = useTranslations('tickets.result');
   const isPlain = result === 'open' || result === 'met';
   return (
@@ -49,6 +49,7 @@ function ConditionLine({ condition: { text, result, how, by } }: { condition: Co
           <ByAgent agent={by} />
         </span>
       ) : null}
+      {changedSince > 0 ? <span data-testid="ticket-changed-since" className="block text-body leading-body text-[color:var(--color-text-secondary)]">{t('changedSince', { count: changedSince })}</span> : null}
     </Marked>
   );
 }
