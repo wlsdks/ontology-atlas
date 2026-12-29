@@ -195,7 +195,8 @@ less often.
   folded takes the last place in sight. History's dot stands still while the sidebar moves one. An agent seen
   working or waiting there says so instead. It follows Work's *Watch file changes* switch, on
   macOS, and it goes on beside a terminal that has the
-  keyboard. Nothing is watched once other windows hide all of Atlas.
+  keyboard. Nothing is watched once other windows hide all of Atlas,
+  or while Ontology is open.
 - **A field** over the branches finds a branch, a tag, a stash or a worktree by name,
   once there are more than eight branches and tags. What it finds stands flat, out of
   every fold, the checked-out branch too. Enter opens the first one and Escape clears

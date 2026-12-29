@@ -24,6 +24,8 @@ export interface ActingRepository {
   endPop: (as: Partial<Extract<StashReturned, { kind: "returned" }>>) => void;
   /** Ends the next switch in another way than *switched*. */
   endSwitch: (as: (stash: string | null) => BranchSwitched) => void;
+  /** The next switch is done by Git, and answered once this is over. */
+  holdSwitch: (until: Promise<void>) => void;
   /** What a look at a merge says beside 7 commits and 25 files without a conflict. */
   mergeLooks: (as: Partial<MergeLooked>) => void;
   /** Ends the next merge in another way than *merged*; while it is awaited, Git is at work. */
@@ -53,6 +55,7 @@ export async function actingRepository(page: Page, { refs, rows = [], git = {}, 
   const failures = new Map<BranchAct, Acts[BranchAct]["code"]>();
   let popEnd: Partial<Extract<StashReturned, { kind: "returned" }>> = {};
   let ending: ((stash: string | null) => BranchSwitched) | null = null;
+  let held: Promise<void> | null = null;
   let looks: Partial<MergeLooked> = {};
   let mergeEnd: (() => BranchMerged | Promise<BranchMerged>) | null = null;
   let merged: MergeToUndo | null = null;
@@ -108,6 +111,8 @@ export async function actingRepository(page: Page, { refs, rows = [], git = {}, 
     ending = null;
     if (other === null || other.kind === "switched") goTo(branch, hash);
     await moved();
+    await held;
+    held = null;
     return other ?? { kind: "switched", branch, stash, isHookLeftOut: false, leftCommit: null, notWritten: [] };
   };
   const fake = <Name extends BranchAct>(act: Name, press: (input: Acts[Name]["input"]) => Promise<Acts[Name]["did"]>) => {
@@ -185,6 +190,9 @@ export async function actingRepository(page: Page, { refs, rows = [], git = {}, 
     fail: (act, code) => void failures.set(act, code),
     endPop: (as) => {
       popEnd = as;
+    },
+    holdSwitch: (until) => {
+      held = until;
     },
     endSwitch: (as) => {
       ending = as;

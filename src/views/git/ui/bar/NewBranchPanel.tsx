@@ -84,7 +84,7 @@ export function NewBranchPanel({ vaultPath, asked, refs, headCommit, headName, f
   const t = useTranslations("atlasGit.act");
   const tRefused = useTranslations("atlasGit.refused");
   const prefixes = useMemo(() => prefixesOf(refs?.branches ?? []), [refs]);
-  const [typed, setTyped] = useState(() => nameAsTyped(asked.name, asked.name === "" ? (prefixes[0] ?? "") : ""));
+  const [typed, setTyped] = useState(() => nameAsTyped(asked.name, { prefix: asked.name === "" ? (prefixes[0] ?? "") : "", rest: "" }, prefixes));
   const [start, setStart] = useState(asked.start);
   const [refusal, setRefusal] = useState<string | null>(null);
   const { open: isPicking, setOpen: setPicking, ref: pickerRef } = useDismissibleMenu({ closeOnFocusAway: true });

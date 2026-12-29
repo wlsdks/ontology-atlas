@@ -602,3 +602,37 @@ test("New branch shows what it will do, starts from another branch on a press, a
   await expect(form).toHaveCount(0);
   await expect(page.getByTestId("new-worktree").getByTestId("work-box-branch-field")).toHaveValue("docs/apart-now");
 });
+
+test("a switch that ends late leads nobody back from the screen they went to, and its answer waits on Git", async ({ page }) => {
+  const { holdSwitch } = await open(page);
+  let end: () => void = () => {};
+  holdSwitch(new Promise<void>((resolve) => (end = resolve)));
+  await goToPlace(page, "branch:main");
+  await head(page).getByTestId("git-switch").click();
+  await page.getByTestId("app-nav-rail-item-map").click();
+  await expect(page.getByTestId("git-page")).toHaveCount(0);
+  const elsewhere = page.url();
+  const urls: string[] = [];
+  page.on("framenavigated", (frame) => urls.push(frame.url()));
+  end();
+  await page.getByTestId("app-nav-rail-item-map").hover();
+  // The read of the repository after the act has ended once the rail's own count answers again.
+  await expect.poll(() => page.evaluate(() => new Promise((resolve) => setTimeout(() => resolve(true), 600)))).toBe(true);
+  expect(page.url()).toBe(elsewhere);
+  expect(urls).toEqual([]);
+  await page.getByTestId("app-nav-rail-item-git").click();
+  await expect(branchPress(page)).toContainText("main");
+  await goToPlace(page, "history");
+  await expect(head(page)).toContainText("Switched.");
+});
+
+test("a name with several slashes stands whole behind the beginning that is offered", async ({ page }) => {
+  const { pressed } = await open(page);
+  await page.keyboard.press("Meta+Shift+b");
+  const form = page.getByTestId("git-new-branch-form");
+  await expect(form.getByTestId("git-new-branch-prefix")).toContainText("docs/");
+  await form.getByRole("textbox").pressSequentially("ui/button");
+  await page.keyboard.press("Enter");
+  await expect(form).toHaveCount(0);
+  expect(pressed.map(({ act, input }) => [act, "name" in input && input.name])).toEqual([["branch_create", "docs/ui/button"]]);
+});

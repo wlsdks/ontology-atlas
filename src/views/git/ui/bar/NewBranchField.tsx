@@ -33,7 +33,7 @@ export function NewBranchField({ value, prefixes, error, onChange }: {
   }, [value]);
 
   const take = (input: HTMLInputElement) => {
-    const next = nameAsTyped(input.value, value.prefix);
+    const next = nameAsTyped(input.value, value, prefixes);
     if (next.rest !== input.value) caret.current = Math.max(0, (input.selectionStart ?? input.value.length) - (input.value.length - next.rest.length));
     onChange(next);
   };
@@ -46,7 +46,7 @@ export function NewBranchField({ value, prefixes, error, onChange }: {
     if (event.key === "Backspace" && value.rest === "" && value.prefix !== "" && !isImeComposing(event)) onChange({ prefix: "", rest: "" });
   };
   const choose = (prefix: string) => {
-    onChange({ ...value, prefix });
+    onChange({ ...value, prefix, isOwn: prefix !== "" });
     setOpen(false);
     field.current?.focus({ preventScroll: true });
   };
