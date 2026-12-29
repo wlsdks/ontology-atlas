@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { IntlProvider } from 'use-intl';
+import { IntlProvider, useTranslations } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import en from '../../../../../messages/en.json';
@@ -21,7 +21,7 @@ vi.mock('@/shared/lib/harness-improve/tauri-harness-improve', async (importOrigi
   setHarnessImproveInterval: bridge.setInterval,
 }));
 
-const { HarnessImproveView, ImproveStatusStrip } = await import('./HarnessImproveView');
+const { HarnessImproveView, StatusStrip } = await import('./HarnessImproveView');
 
 const REPO = '/Users/probe/storefront';
 
@@ -47,7 +47,7 @@ function mount(state: HarnessImproveState, { now, locale = 'en' }: { now?: numbe
   const onNoticeRendered = vi.fn();
   const tree = (current: HarnessImprove) => (
     <IntlProvider locale={locale} messages={locale === 'ko' ? ko : en} timeZone="UTC" now={now === undefined ? undefined : new Date(now)}>
-      <HarnessImproveView listSeat={null} isStatusAway={false} repoRoot={REPO} improve={current} onNoticeRendered={onNoticeRendered} onReadAgain={vi.fn()} another={null} />
+      <HarnessImproveView listSeat={null} repoRoot={REPO} improve={current} onNoticeRendered={onNoticeRendered} onReadAgain={vi.fn()} another={null} />
     </IntlProvider>
   );
   const view = render(tree(improve));
@@ -71,7 +71,7 @@ describe('a repository that cannot be read', () => {
     const onReadAgain = vi.fn();
     render(
       <IntlProvider locale="en" messages={en} timeZone="UTC">
-        <HarnessImproveView listSeat={null} isStatusAway={false} repoRoot={REPO} improve={improve} onReadAgain={onReadAgain} another={<button type="button">Another folder</button>} />
+        <HarnessImproveView listSeat={null} repoRoot={REPO} improve={improve} onReadAgain={onReadAgain} another={<button type="button">Another folder</button>} />
       </IntlProvider>,
     );
     const failed = within(screen.getByTestId('harness-improve-failed'));
@@ -323,13 +323,16 @@ describe('states', () => {
   });
 });
 
+function StripInIts({ state }: { state: HarnessImproveState }) {
+  return <StatusStrip state={state} t={useTranslations('harnessImprove')} />;
+}
+
 describe('the status strip', () => {
   const checkedAtMs = improveStateFixture().status.checkedAtMs!;
-  /* After the first check the strip is the title bar's fact, which the page draws. */
   const mountStatus = (state: HarnessImproveState, { now, locale = 'en' }: { now: number; locale?: 'en' | 'ko' }) =>
     render(
       <IntlProvider locale={locale} messages={locale === 'ko' ? ko : en} timeZone="UTC" now={new Date(now)}>
-        <ImproveStatusStrip state={state} inBar />
+        <StripInIts state={state} />
       </IntlProvider>,
     );
 

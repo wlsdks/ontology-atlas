@@ -131,8 +131,8 @@ What Harness is (`harness.explainer`) is said once, over Context; no other tab r
 
 **The title bar** holds the tabs, on a row under it where they do not fit, and, on the three section tabs, the tool chip, Where settings
 live and Read files again; on Improve it holds Auto check (an interval or Off) and Check now,
-which hides before the first check and while one runs; after the first check Improve's status is
-the title bar's live fact. A tab count is something to act on and zero
+which hides before the first check and while one runs. Improve's status is the first line of its
+list, so the tabs keep one place whichever is open. A tab count is something to act on and zero
 is hidden: Improve counts proposals waiting, Conflicts its pairs, Context and Guardrails their
 problems with a warning dot, and Checks nothing; inventory totals sit on group headings. While the
 first check is pending the section tabs carry one line on what Improve reads, with a link to it.
