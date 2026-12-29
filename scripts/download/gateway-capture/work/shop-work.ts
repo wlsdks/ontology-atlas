@@ -17,6 +17,9 @@ const STOCK_SEARCH = "rg -n stock src";
 const COMMIT = "a".repeat(40);
 const FINISHED_AGO_S = 240;
 
+/** What the Mac says of itself, in the bar at the foot of a window and on This computer. */
+export const SHOP_MAC = { memoryUsedBytes: 21 * 1024 ** 3, memoryTotalBytes: 36 * 1024 ** 3, pressure: "normal", cpuCores: 5.2, coreCount: 12, gpuPercent: 8, loadAverage1: 4.6 } as const;
+
 export interface ShopWork {
   rows: Row[];
   activity: Activity;
@@ -67,7 +70,7 @@ export function shopWork(locale: CaptureLocale, words: CaptureWords["shop"], now
       talks: { "terminal-501": isShipDone ? talks.ship : stillAtWork(talks.ship, now), "terminal-502": refundTalk, "terminal-503": talks.search, "terminal-504": talks.stock },
       load: {
         status: "read", sessions: {}, ports: null, outsidePrograms: null, weights: [],
-        mac: { memoryUsedBytes: 21 * 1024 ** 3, memoryTotalBytes: 36 * 1024 ** 3, pressure: "normal", cpuCores: 3.4, coreCount: 12, gpuPercent: 8, loadAverage1: 3.6 },
+        mac: SHOP_MAC,
       },
     },
   };

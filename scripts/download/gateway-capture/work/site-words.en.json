@@ -1,14 +1,6 @@
 {
-  "tasks": {
-    "ship": "Fix the free shipping bug",
-    "refund": "Put the order number in refund emails",
-    "search": "Find an order by phone number",
-    "stock": "Warn when stock runs low"
-  },
   "ticket": {
     "earlier": "Keep the cart when the tab closes",
-    "asked": "Orders over $50 still pay for shipping. Fix it.",
-    "coupon": "Coupon Redemption",
     "doneWhen": [
       [
         "Shipping is $0 when the price before the coupon is over $50",
@@ -22,19 +14,12 @@
         "The real payment page shows $0 too",
         ""
       ]
-    ],
-    "did": "Payment looks at the price before the coupon.",
-    "decided": "Kept the $50 limit and changed only the price it is compared with.",
-    "leftOut": "The order history page is not fixed. It still shows a $3 shipping fee",
-    "notChecked": [
-      "The real payment page. This computer has no payment key",
-      "Orders paid before today"
     ]
   },
   "reasons": [
     [
       "Decide free shipping by the price before the coupon",
-      "Customers with more than $50 in the cart and a coupon were charged for shipping, and kept writing in.",
+      "Shoppers over $50 with a coupon still paid for shipping.",
       "The advert promised it for what is in the cart, not for what is paid."
     ],
     [
@@ -53,19 +38,19 @@
       ""
     ]
   ],
-  "history": [
-    "Test that the cart keeps its items",
-    "Keep the cart when the tab closes",
-    "Refund part of an order",
-    "Charge remote areas extra",
-    "Ask why an order is refunded",
-    "Send restock alerts",
-    "Show the newest reviews first",
-    "Write down what the store does",
-    "Decide free shipping by the price before the coupon",
-    "Search orders by phone number too",
-    "Warn below five in stock"
-  ],
-  "payments": "Payments",
-  "fixBody": "A coupon no longer takes free shipping away."
+  "question": "After a partial refund, is shipping charged again?",
+  "refundPart": "Refund Processing",
+  "asked": "The remote-area fee also applies when shipping is free. Write that down.",
+  "answered": "Done. The shipping fee page now says that remote areas pay extra even over $50, and the coupon page points to it.",
+  "work": "Work",
+  "own": "My own",
+  "browser": "Browser",
+  "editor": "Editor",
+  "newTask": "Fix shipping on receipts",
+  "apps": {
+    "reminders": "Reminders",
+    "notes": "Notes",
+    "calendar": "Calendar",
+    "settings": "System Settings"
+  }
 }

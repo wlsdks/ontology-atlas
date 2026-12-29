@@ -3,16 +3,16 @@ import type { Browser, Page } from "@playwright/test";
 import { installMapCheckBridge, installWorkStatusBridge, navigateInApp, openFolderFromFirstRun, PAY, VAULT_ROOT, workRows } from "./app-fixtures";
 import { appPage, CAPTURED_AT, settle, shoot, speakOf } from "./app-page";
 import { SHOP_ROOT, shopWork } from "./shop-work";
+import { finishFades, offerHand, type SiteShot, type SiteWindow } from "./site-shop";
 import { wordsOf, type CaptureLocale, type CaptureWords } from "./words";
 
 const WINDOW = { width: 1336, height: 860 };
 const WHOLE = { x: 0, y: 0, ...WINDOW };
 const PRICES = "src/total.mjs";
-const SUBJECT = "fix: count the price before the coupon";
 /** What the review fixture calls its own commit; the store has another. */
 const FIXTURE_SUBJECT = "feat(billing): charge a card in two steps";
 const PATCH = [
-  "@@ -4,8 +4,8 @@",
+  "@@ -4,8 +5,8 @@",
   " export function total(items, coupon = 0) {",
   "   const subtotal = items.reduce((sum, item) => sum + item.price * item.count, 0);",
   "   const paid = subtotal - coupon;",
@@ -23,11 +23,11 @@ const PATCH = [
   "",
 ].join("\n");
 
+type ShopShot = Pick<Shot, "locale" | "words">;
 interface Shot { baseUrl: string; locale: CaptureLocale; words: CaptureWords }
 
-async function shopFolder(browser: Browser, { baseUrl, locale, words }: Shot): Promise<Page> {
-  const page = await appPage(browser, { baseUrl, locale, scale: 2, window: WINDOW });
-  speakOf(page, [[VAULT_ROOT, SHOP_ROOT], [PAY.path, PRICES], [FIXTURE_SUBJECT, SUBJECT], ["2026-12-10T09:00:00.000Z", "2026-12-27T08:56:00.000Z"]]);
+async function installShopFolder(page: Page, { words }: ShopShot): Promise<void> {
+  speakOf(page, [[VAULT_ROOT, SHOP_ROOT], [PAY.path, PRICES], [FIXTURE_SUBJECT, words.review.subject], ["2026-12-10T09:00:00.000Z", "2026-12-27T08:56:00.000Z"]]);
   const { title, says } = words.review;
   const note = (lines: string[]) => ["---", ...lines, "---", ""].join("\n");
   await installMapCheckBridge(page, {
@@ -52,56 +52,47 @@ async function shopFolder(browser: Browser, { baseUrl, locale, words }: Shot): P
       }));
     };
   }, { patch: PATCH, says, path: PRICES });
-  return page;
 }
 
-/** The whole window on the task named `task`: the list, its conversation, its report if it gave one, and its changed files. */
-async function shootTaskWindow(browser: Browser, shot: Shot, name: string, task: string, promised: readonly string[], { isShipDone = true, height = WINDOW.height } = {}): Promise<Buffer> {
-  const page = await shopFolder(browser, shot);
-  await page.setViewportSize({ width: WINDOW.width, height });
+/** The page on the task named `task`: the list, its conversation, its report if it gave one, and its changed files. */
+async function openTask(page: Page, shot: ShopShot, task: string, isShipDone = true): Promise<void> {
+  // The app takes a finish as read, and its row says less, once it stood a second in the window in front.
+  await page.addInitScript(() => { document.hasFocus = () => false; });
   const work = shopWork(shot.locale, shot.words.shop, CAPTURED_AT, isShipDone);
   await installWorkStatusBridge(page, work.rows, work.activity, { ...work.options, over: true });
+  await offerHand(page);
   await openFolderFromFirstRun(page, shot.locale);
   await navigateInApp(page, `/${shot.locale}/work-status/`);
   await workRows(page).filter({ hasText: task }).getByRole("button").first().click();
   // The list tells what the finished task left out a moment after the task itself.
   if (isShipDone) await workRows(page).filter({ hasText: shot.words.shop.ship }).filter({ hasText: /left out|빼놓은 일/ }).waitFor();
+}
+
+async function shootReportWindow(browser: Browser, shot: Shot): Promise<Buffer> {
+  const { ship, shipAsked, shipDone, leftOutSeen, payments, search } = shot.words.shop;
+  const page = await appPage(browser, { ...shot, scale: 2, window: WINDOW });
+  await installShopFolder(page, shot);
+  await openTask(page, shot, ship);
   await settle(page);
-  const picture = await shoot(page, `${name}.${shot.locale}`, { ...WHOLE, height }, promised);
+  const picture = await shoot(page, `work-report.${shot.locale}`, WHOLE, [shipAsked, shipDone, leftOutSeen, payments, "coupon.mjs", search, "shop"]);
   await page.context().close();
   return picture;
 }
 
-const shootReportWindow = (browser: Browser, shot: Shot) => {
-  const { ship, shipAsked, shipDone, leftOutSeen, payments, search } = shot.words.shop;
-  return shootTaskWindow(browser, shot, "work-report", ship, [shipAsked, shipDone, leftOutSeen, payments, "coupon.mjs", search, "shop"]);
-};
-
-/** The first window of the website, before and after the task ends; lower, for its conversation is short. */
-export async function shootFirstWindow(browser: Browser, { baseUrl, locale }: Omit<Shot, "words">): Promise<Record<"work-running" | "work-done", Buffer>> {
-  const shot = { baseUrl, locale, words: wordsOf(locale) };
-  const { ship, shipAsked, shipDone, leftOutSeen } = shot.words.shop;
-  const [running, done] = await Promise.all([
-    shootTaskWindow(browser, shot, "work-running", ship, [shipAsked, "pnpm test"], { isShipDone: false, height: 760 }),
-    shootTaskWindow(browser, shot, "work-done", ship, [shipAsked, shipDone, leftOutSeen], { height: 760 }),
-  ]);
-  return { "work-running": running, "work-done": done };
-}
-
-/** The task that changed the same part as the finished one, which its list of files says. */
-export const shootOverlapWindow = (browser: Browser, { baseUrl, locale }: Omit<Shot, "words">) => {
-  const words = wordsOf(locale);
-  return shootTaskWindow(browser, { baseUrl, locale, words }, "work-overlap", words.shop.search, [words.shop.searchAsked, words.shop.payments, "list.mjs"]);
-};
-
-/** The whole window on a description whose code has changed, over the lines that changed. */
-async function shootReviewWindow(browser: Browser, shot: Shot): Promise<Buffer> {
-  const page = await shopFolder(browser, shot);
+async function openReview(page: Page, shot: ShopShot): Promise<void> {
+  await installShopFolder(page, shot);
+  await offerHand(page);
   await openFolderFromFirstRun(page, shot.locale);
   await navigateInApp(page, `/${shot.locale}/changes/`);
   await page.getByTestId("review-place").locator('[data-side="added"]').first().waitFor();
+}
+
+/** The whole window on a description whose code has changed, over the lines that changed. */
+async function shootReviewWindow(browser: Browser, shot: Shot): Promise<Buffer> {
+  const page = await appPage(browser, { ...shot, scale: 2, window: WINDOW });
+  await openReview(page, shot);
   await settle(page);
-  const picture = await shoot(page, `review.${shot.locale}`, WHOLE, [shot.words.review.says, shot.words.review.title, SUBJECT, PRICES, "shop"]);
+  const picture = await shoot(page, `review.${shot.locale}`, WHOLE, [shot.words.review.says, shot.words.review.title, shot.words.review.subject, PRICES, "shop"]);
   await page.context().close();
   return picture;
 }
@@ -112,3 +103,37 @@ export async function shootReadmeWindows(browser: Browser, { baseUrl, locale }: 
   const [report, review] = await Promise.all([shootReportWindow(browser, shot), shootReviewWindow(browser, shot)]);
   return { "work-report": report, review };
 }
+
+/** The window in which a person says what the next worktree is for. */
+async function openNewWorktree(page: Page, { locale, words }: SiteShot): Promise<"held"> {
+  await installShopFolder(page, { locale, words: wordsOf(locale) });
+  await openTask(page, { locale, words: wordsOf(locale) }, words.shop.ship);
+  await page.getByTestId("work-new").click();
+  await page.keyboard.type(words.newTask);
+  await page.waitForTimeout(700);
+  await finishFades(page);
+  return "held";
+}
+
+const openSiteReview: SiteWindow["open"] = (page, { locale }) => openReview(page, { locale, words: wordsOf(locale) });
+
+/** The windows of the website's Overview over the same four tasks. */
+const taskWindow = (task: "ship" | "search", isShipDone = true): SiteWindow => ({
+  size: { width: 1336, height: 760 },
+  async open(page, { locale, words }) {
+    const shot = { locale, words: wordsOf(locale) };
+    await installShopFolder(page, shot);
+    await openTask(page, shot, words.shop[task], isShipDone);
+  },
+});
+export const SITE_WORK_WINDOWS = {
+  workRunning: taskWindow("ship", false),
+  workDone: taskWindow("ship"),
+  workOverlap: taskWindow("search"),
+  newWorktree: { size: { width: 1057, height: 640 }, open: openNewWorktree },
+  review: { size: { width: 1365, height: 760 }, open: openSiteReview },
+  /** So narrow that the English question breaks into lines a phone has room for. */
+  reviewAsk: { size: { width: 800, height: 860 }, open: openSiteReview },
+  /** Narrower, so that each half of the code is as wide as a phone. */
+  reviewHalves: { size: { width: 1336, height: 860 }, open: openSiteReview },
+} satisfies Record<string, SiteWindow>;

@@ -1,24 +1,22 @@
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
-import path from "node:path";
 
-import type { Browser, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import type { LeftInTicket, OpenedTicket, TicketFile, TicketPlace, TicketRow } from "../../../../src/shared/contract/tickets";
 import type { WikiChange } from "../../../../src/shared/contract/wiki";
 import type { GitFileLines, GitLine } from "../../../../src/shared/lib/git/repository/changes";
-import { DESKTOP_VAULT_ROOT, installDesktopRailRuntime } from "../../../../tests/e2e/desktop-rail-arrival-harness";
 import { fakeOperations } from "../../../../tests/e2e/fake-operations";
 import { actingRepository } from "../../../../tests/e2e/git/acting-repository";
-import { goToPlace } from "../../../../tests/e2e/git/git-bridge";
-import { commitLike, rowLike } from "../../../../tests/e2e/git/repository-answers";
-import { openMapOnApp } from "../../../../tests/e2e/map/open-map-on-app";
+import { rowLike } from "../../../../tests/e2e/git/repository-answers";
+import { keepMapProbe, openMapOnApp } from "../../../../tests/e2e/map/open-map-on-app";
 import { ticketFakes, type PlantedTickets } from "../../../../tests/e2e/tickets/ticket-fakes";
-import { hashAt, treeCommit, treeWith, twigAt } from "../../../../tests/helpers/branch-tree";
+import { hashAt } from "../../../../tests/helpers/branch-tree";
 import { branchLike, refsWith } from "../../../../tests/helpers/repository-refs";
-import { appPage, CAPTURED_AT, settle, speakOf } from "./app-page";
-import { SHOP_ROOT } from "./shop-work";
-import { siteWordsOf, type SiteLocale, type SiteWords } from "./site-words";
+import { CAPTURED_AT } from "./app-page";
+import { installShop, type SiteShot, type SiteWindow } from "./site-shop";
+import type { SiteWords } from "./site-words";
+
+/** The windows of the website's Overview that show the shop's code, its tickets and its map. */
 
 const FIX_BRANCH = "fix/free-shipping";
 type Lines = readonly string[];
@@ -36,62 +34,33 @@ function gitFile(file: string, from: number, drawing: Lines): GitFileLines {
 }
 const FIX_FILES = [
   gitFile("src/total.mjs", 4, [
-    " export function total(items, coupon = 0) {", "   const subtotal = items.reduce((sum, item) => sum + item.price * item.count, 0);", "   const paid = subtotal - coupon;",
-    "-  const shipping = «paid» >= FREE_SHIPPING_OVER ? 0 : SHIPPING_FEE;", "+  // The limit is held against the price before the coupon.", "+  const shipping = «subtotal» >= FREE_SHIPPING_OVER ? 0 : SHIPPING_FEE;", "   return paid + shipping;", " }",
+    "+// Free shipping looks at the price before the coupon.", " export function total(items, coupon = 0) {", "   const subtotal = items.reduce((sum, item) => sum + item.price * item.count, 0);", "   const paid = subtotal - coupon;",
+    "-  const shipping = «paid» >= FREE_SHIPPING_OVER ? 0 : SHIPPING_FEE;", "+  const shipping = «subtotal» >= FREE_SHIPPING_OVER ? 0 : SHIPPING_FEE;", "   return paid + shipping;", " }",
   ]),
   gitFile("src/total.test.mjs", 18, [" });", "+", '+test("counts the price before the coupon", () => {', "+  assert.equal(total([{ price: 52_000, count: 1 }], 5_000), 47_000);", "+});"]),
   gitFile("src/coupon.mjs", 9, [" export function receipt(order) {", "-  const id = order.«id»;", "+  const id = order.«number»;", " }"]),
 ];
 
-/** The windows the website's Overview shows, each a whole screen of the built app over the sample shop. */
-
-export const SITE_WINDOW = { width: 1336, height: 860 };
-const SAMPLES = path.resolve(import.meta.dirname, "../../../../samples");
 const MINUTE_MS = 60_000;
 const ago = (minutes: number) => new Date(CAPTURED_AT - minutes * MINUTE_MS).toISOString();
-
-interface Shot { baseUrl: string; locale: SiteLocale; words: SiteWords }
-
-/** The sample shop's notes by path, in the page's language where the sample is told in it. */
-function shopNotes(locale: SiteLocale): Record<string, string> {
-  const notes: Record<string, string> = {};
-  for (const folder of ["storefront", `storefront.${locale}`]) {
-    const root = path.join(SAMPLES, folder);
-    let entries;
-    try { entries = readdirSync(root, { recursive: true, withFileTypes: true }); } catch { continue; }
-    for (const entry of entries) {
-      if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
-      const file = path.join(entry.parentPath, entry.name);
-      notes[path.relative(root, file)] = readFileSync(file, "utf8");
-    }
-  }
-  return notes;
-}
-
-async function shopPage(browser: Browser, { baseUrl, locale }: Shot): Promise<Page> {
-  const page = await appPage(browser, { baseUrl, locale, scale: 2, window: SITE_WINDOW });
-  speakOf(page, [[DESKTOP_VAULT_ROOT, SHOP_ROOT]]);
-  await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true, vaultPick: DESKTOP_VAULT_ROOT, folders: { [DESKTOP_VAULT_ROOT]: shopNotes(locale) } });
-  return page;
-}
 
 const concept = (slug: string): TicketPlace => ({ kind: "concept", concept: slug });
 const changed = (file: string, added: number, removed = 0): TicketFile => ({ path: file, lines: { added, removed }, isCommitted: true, changedAt: null });
 const left = (line: string, text: string, heading: LeftInTicket["heading"]): LeftInTicket =>
   ({ line, heading, by: null, about: text, text, settledBy: "agent", settled: null, alsoLeftBy: 0 }) as LeftInTicket;
 
-function shopTickets({ tasks, ticket }: SiteWords): PlantedTickets {
+function shopTickets({ shop, ticket }: SiteWords): PlantedTickets {
   const row = (number: number, title: string, more: Partial<TicketRow>): TicketRow => ({
     number: `T-${number}`, title, state: "working", agentNow: "works", report: { kind: "not-given" }, agent: "claude-code", task: null, branch: null,
     writtenAt: ago(70), beganAt: ago(70), lastWordAt: ago(5), waitingSinceAt: null, landedAt: null, places: [], outside: 0, sharesWith: [], ...more,
   });
   const pay = concept("domains/payment");
   const lookup = concept("capabilities/order-lookup");
-  const ship = row(12, tasks.ship, { state: "at-rest", agentNow: "nobody-seen", branch: "fix/free-shipping", beganAt: ago(22), lastWordAt: ago(4), places: [pay], outside: 1, report: { kind: "closed", closedAt: ago(4), left: 3 } });
+  const ship = row(12, shop.ship, { state: "at-rest", agentNow: "nobody-seen", branch: "fix/free-shipping", beganAt: ago(22), lastWordAt: ago(4), places: [pay], outside: 1, report: { kind: "closed", closedAt: ago(4), left: 3 } });
   const rows = [
-    row(13, tasks.refund, { state: "waits-for-you", agentNow: "waits-for-you", task: "task-13", branch: "feat/refund-order-number", waitingSinceAt: ago(2), places: [concept("capabilities/refund")] }),
-    row(14, tasks.search, { branch: "feat/order-search", beganAt: ago(12), places: [lookup] }),
-    row(15, tasks.stock, { branch: "feat/low-stock", beganAt: ago(1), places: [concept("capabilities/stock-tracking")] }),
+    row(13, shop.refund, { state: "waits-for-you", agentNow: "waits-for-you", task: "task-13", branch: "feat/refund-order-number", waitingSinceAt: ago(2), places: [concept("capabilities/refund")] }),
+    row(14, shop.search, { branch: "feat/order-search", beganAt: ago(12), places: [lookup] }),
+    row(15, shop.stock, { branch: "feat/low-stock", beganAt: ago(1), places: [concept("capabilities/stock-tracking")] }),
     ship,
     row(11, ticket.earlier, { state: "merged", agentNow: "nobody-seen", beganAt: ago(1_600), landedAt: ago(1_500), places: [concept("capabilities/cart")], report: { kind: "closed", closedAt: ago(1_510), left: 0 } }),
   ];
@@ -110,14 +79,14 @@ function shopTickets({ tasks, ticket }: SiteWords): PlantedTickets {
     opened: {
       ...Object.fromEntries(rows.map((each) => [each.number, open(each)])),
       "T-12": open(ship, {
-        asked: ticket.asked,
+        asked: shop.shipAsked,
         mustNot: [{ kind: "place", place: concept("domains/customer"), changed: 0, widenedAt: null }] as OpenedTicket["mustNot"],
         doneWhen: ticket.doneWhen.map(([text, how]) => ({ text, met: how ? "met" : "not-checked", how: how || null, by: null, checkedAt: ago(5) })) as OpenedTicket["doneWhen"],
-        did: [{ by: null, text: ticket.did }], decided: [{ by: null, text: ticket.decided }],
-        left: [left("L1", ticket.leftOut, "left-out"), ...ticket.notChecked.map((text, at) => left(`L${at + 2}`, text, "not-checked"))],
+        did: [{ by: null, text: shop.did[0] }], decided: [{ by: null, text: shop.decided }],
+        left: [left("L1", shop.leftOut, "left-out"), ...shop.notChecked.map((text, at) => left(`L${at + 2}`, text, "not-checked"))],
         changes: { kind: "read", total: 3, outside: 1, places: [
           { of: { kind: "scope", place: pay }, files: [changed("src/total.mjs", 2, 1), changed("src/total.test.mjs", 4)] },
-          { of: { kind: "outside", place: { kind: "concept", concept: ticket.coupon, note: "capabilities/coupon-redeem.md" } }, files: [changed("src/coupon.mjs", 1, 1)] },
+          { of: { kind: "outside", place: { kind: "concept", concept: shop.coupons, note: "capabilities/coupon-redeem.md" } }, files: [changed("src/coupon.mjs", 1, 1)] },
         ] } as unknown as OpenedTicket["changes"],
       }),
     },
@@ -136,115 +105,148 @@ function reasonOf([title, lead, more]: readonly [string, string, string], at: nu
   };
 }
 
-/** Git over the shop: the fix lies uncommitted on its own branch, or committed beside main. */
-async function openGit(page: Page, { locale, words }: Shot, place: "changes" | "history") {
-    const subjects = words.history;
-  const hash = (n: number) => createHash("sha1").update(`shop ${n}`).digest("hex");
-  const isFix = (n: number) => n === 90;
-  const commit = (n: number, at: number) => treeCommit(n, { shortHash: hash(n).slice(0, 10), subject: subjects[at]!, author: "Dana", isoTime: ago(isFix(n) ? 4 : 600 + at * 1_300) });
-  const refs = refsWith({
-    head: { kind: "branch", name: "main", hash: hashAt(10) },
-    branches: [branchLike("main", hashAt(10), { isCurrent: true }), branchLike(FIX_BRANCH, hashAt(90)), branchLike("feat/order-search", hashAt(91)), branchLike("feat/low-stock", hashAt(92))],
-  });
-  const mine = [10, 11, 12, 13, 14, 15, 16, 17];
-  const past = mine.map(commit);
-  const branches = [90, 91, 92].map((n, at) => commit(n, mine.length + at));
+/** Git in the fix's own worktree, its three files not committed yet and one of them left out. */
+async function openChanges(page: Page, { locale }: SiteShot) {
+  await installShop(page, locale);
+  const branch = (name: string, n: number, minutes: number, isCurrent = false) => branchLike(name, hashAt(n), { isCurrent, committedAt: ago(minutes) });
   const counted = (lines: GitFileLines, kind: GitLine["kind"]) => (lines.content.form === "lines" ? lines.content.lines.filter((each) => each.kind === kind).length : 0);
-  const fix = commitLike(hashAt(90), {
-    ...branches[0]!, authorEmail: "dana@shop.example", body: words.fixBody, coAuthors: ["Claude"],
-    paths: FIX_FILES.map((lines) => ({ path: lines.path, oldPath: null, change: "modified", added: counted(lines, "added"), removed: counted(lines, "removed"), secret: false })),
+  await actingRepository(page, {
+    rows: FIX_FILES.map((lines) => rowLike("src/app.ts", lines.path, { added: counted(lines, "added"), removed: counted(lines, "removed") })),
+    refs: refsWith({
+      head: { kind: "branch", name: FIX_BRANCH, hash: hashAt(90) },
+      branches: [branch("main", 10, 600), branch(FIX_BRANCH, 90, 600, true), branch("feat/order-search", 91, 600), branch("feat/low-stock", 92, 600)],
+    }),
+    ownName: "Dana", lines: FIX_FILES,
   });
-  const repository = await actingRepository(page, {
-    rows: place === "history" ? [] : FIX_FILES.map((lines) => rowLike("src/app.ts", lines.path, { added: counted(lines, "added"), removed: counted(lines, "removed") })),
-    refs, commits: past, ownName: "Dana", histories: { [hashAt(90)]: [branches[0]!] }, opened: [fix, { ...fix, ...past[0]! }], lines: FIX_FILES,
-    tree: () => treeWith({ checkedOut: "main", mine, commits: [...past, ...branches], below: 0, meets: null, more: false, places: [
-      [{ kind: "mine", hash: hashAt(11) }, [twigAt(FIX_BRANCH, 90, 3)]], [{ kind: "mine", hash: hashAt(13) }, [twigAt("feat/order-search", 91, 2)]], [{ kind: "mine", hash: hashAt(14) }, [twigAt("feat/low-stock", 92, 1)]],
-    ] }),
-  });
-  await fakeOperations(page, { merge_count: () => ({ here: { branch: "main", head: hashAt(10) }, commit: hashAt(90), commits: 1, leftFrom: "here", against: null }) });
   await openMapOnApp(page, `/${locale}/topology/?guides=off`);
   await page.getByTestId("app-nav-rail-item-git").click();
   await page.getByTestId("git-bar").waitFor();
-  if (place === "changes") return;
-  repository.mergeLooks({ commits: 1, brings: { kind: "merge", files: 3, conflicts: { total: 1, names: ["src/total.mjs"] }, undecided: { total: 0, names: [] } } });
-  await goToPlace(page, "history");
-  await page.locator(`[data-testid="git-tree-row"][data-branch="${FIX_BRANCH}"]`).click();
-  await page.getByText(words.fixBody).waitFor();
+  await page.locator('[data-testid="git-file-row"][data-path="src/coupon.mjs"]').getByRole("checkbox").click();
 }
 
-/** Holds the fix over main, its button still down. */
-async function holdOverMain(page: Page) {
-  const box = (await page.locator(`[data-testid="git-tree-row"][data-branch="${FIX_BRANCH}"]`).boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+async function openTickets(page: Page, { locale, words }: SiteShot) {
+  await installShop(page, locale);
+  await fakeOperations(page, ticketFakes(shopTickets(words)).fakes);
+  await openMapOnApp(page, `/${locale}/topology/?guides=off`);
+  await page.getByTestId("app-nav-rail-item-tickets").click();
+  await page.getByTestId("ticket-row-T-12").click();
+}
+
+async function openWiki(page: Page, { locale, words }: SiteShot) {
+  await installShop(page, locale);
+  const sizes = [96, 64, 41, 22];
+  const reasons = words.reasons.map((each, at) => reasonOf(each, at, sizes[at]!, ["src/total.mjs", "src/coupon.mjs", "src/orders/history.mjs", "src/total.mjs"][at]!));
+  const part = { kind: "concept", slug: "capabilities/shipping-fee" } as const;
+  await fakeOperations(page, {
+    wiki_recent: () => ({ kind: "read", recent: [{ part, change: reasons[0]! }], folders: [], isCut: false }),
+    wiki_part: () => ({ kind: "read", lines: 236, filesUnread: 0, reasons, repairs: [], rest: [], restCount: 0, isCut: false }),
+  });
+  await openMapOnApp(page, `/${locale}/topology/?guides=off`);
+  await page.getByTestId("app-nav-rail-item-library").click();
+  await page.getByTestId("wiki-recent-change").click();
+  await page.getByTestId("wiki-change-said").first().waitFor();
+}
+
+async function openHex(page: Page, { locale }: SiteShot) {
+  await installShop(page, locale);
+  await openMapOnApp(page, `/${locale}/topology/?view=hex&guides=off`);
+  await page.getByTestId("topology-index-fold").click();
+  await page.waitForTimeout(1_000);
+  // Zero fits the whole board into the room the folded list left.
+  await page.keyboard.press("0");
+  await page.waitForTimeout(1_500);
+}
+
+/** The map's own probe, in pixels of its canvas (`use-topology-map-instrumentation.ts`). */
+interface MapProbe {
+  nodes: () => { id: string; x: number; y: number; radius: number }[];
+  labels: () => { nodeId: string; text: string; minX: number; minY: number; maxX: number; maxY: number }[];
+}
+const MAP_CANVAS = '[data-testid="ontology-map-canvas"]';
+/** Payments and the three parts whose notes depend on it. */
+const PAYMENTS_AND_USERS = ["domain:payment", "domain:order", "domain:support", "domain:loyalty"];
+
+/** Where Payments and its users stand in the window, their names included. */
+export async function mapGroup(page: Page) {
+  return page.evaluate(([canvas, ids]) => {
+    const map = (window as unknown as { __atlasMap: MapProbe }).__atlasMap;
+    const { left, top } = document.querySelector(canvas)!.getBoundingClientRect();
+    const labels = map.labels();
+    const discs = map.nodes().filter(({ id }) => ids.includes(id));
+    const names = labels.filter(({ nodeId }) => ids.includes(nodeId));
+    const xs = [...discs.flatMap(({ x, radius }) => [x - radius, x + radius]), ...names.flatMap(({ minX, maxX }) => [minX, maxX])];
+    const ys = [...discs.flatMap(({ y, radius }) => [y - radius, y + radius]), ...names.flatMap(({ minY, maxY }) => [minY, maxY])];
+    return {
+      left: left + Math.min(...xs), right: left + Math.max(...xs), top: top + Math.min(...ys), bottom: top + Math.max(...ys),
+      labels: labels.map(({ text, minX, minY, maxX, maxY }) => ({ text, x: left + minX, y: top + minY, width: maxX - minX, height: maxY - minY })),
+    };
+  }, [MAP_CANVAS, PAYMENTS_AND_USERS] as const);
+}
+
+/** The place of the canvas farthest from every disc, where a press takes hold of the map itself. */
+const emptyPlace = (page: Page) => page.evaluate((canvas) => {
+  const nodes = (window as unknown as { __atlasMap: MapProbe }).__atlasMap.nodes();
+  const box = document.querySelector(canvas)!.getBoundingClientRect();
+  let best = { x: 0, y: 0, room: 0 };
+  for (let x = 200; x < 1_000; x += 40) for (let y = 120; y < 800; y += 40) {
+    const room = Math.min(...nodes.map((node) => Math.hypot(node.x - x, node.y - y)));
+    if (room > best.room) best = { x: box.left + x, y: box.top + y, room };
+  }
+  return best;
+}, MAP_CANVAS);
+
+/** How much of the narrow picture's room the four parts fill, and where their middle stands beside the open panel. */
+const MAP_ROOM = { width: 480, height: 580 };
+const MAP_MIDDLE = { x: 768, y: 500 };
+
+async function drawBack(page: Page) {
+  await page.mouse.move(MAP_MIDDLE.x, MAP_MIDDLE.y);
+  for (let turns = 0; turns < 60; turns += 1) {
+    const { left, right, top, bottom } = await mapGroup(page);
+    if (right - left <= MAP_ROOM.width && bottom - top <= MAP_ROOM.height) return;
+    await page.mouse.wheel(0, 40);
+    await page.waitForTimeout(250);
+  }
+  throw new Error("the map does not draw back far enough to show who uses Payments");
+}
+
+async function dragToMiddle(page: Page) {
+  const { left, right, top, bottom } = await mapGroup(page);
+  const [x, y] = [MAP_MIDDLE.x - (left + right) / 2, MAP_MIDDLE.y - (top + bottom) / 2];
+  // So short a drag is a press on the empty map, which lets go of Payments.
+  if (Math.hypot(x, y) < 20) return;
+  const from = await emptyPlace(page);
+  await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 + 30, box.y + 40, { steps: 4 });
-  const to = (await page.getByTestId("git-merge-target").boundingBox())!;
-  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 4 });
+  await page.mouse.move(from.x + x, from.y + y, { steps: 12 });
+  await page.waitForTimeout(200);
+  await page.mouse.up();
+  await page.waitForTimeout(1_500);
 }
 
-const WINDOWS = {
-  async tickets(page: Page, { locale, words }: Shot) {
-    await fakeOperations(page, ticketFakes(shopTickets(words)).fakes);
-    await openMapOnApp(page, `/${locale}/topology/?guides=off`);
-    await page.getByTestId("app-nav-rail-item-tickets").click();
-    await page.getByTestId("ticket-row-T-12").click();
-  },
-  async wiki(page: Page, { locale, words }: Shot) {
-    const sizes = [96, 64, 41, 22];
-    const reasons = words.reasons.map((each, at) => reasonOf(each, at, sizes[at]!, ["src/total.mjs", "src/coupon.mjs", "src/orders/history.mjs", "src/total.mjs"][at]!));
-    const part = { kind: "concept", slug: "capabilities/shipping-fee" } as const;
-    await fakeOperations(page, {
-      wiki_recent: () => ({ kind: "read", recent: [{ part, change: reasons[0]! }], folders: [], isCut: false }),
-      wiki_part: () => ({ kind: "read", lines: 236, filesUnread: 0, reasons, repairs: [], rest: [], restCount: 0, isCut: false }),
-    });
-    await openMapOnApp(page, `/${locale}/topology/?guides=off`);
-    await page.getByTestId("app-nav-rail-item-library").click();
-    await page.getByTestId("wiki-recent-change").click();
-    await page.getByTestId("wiki-change-said").first().waitFor();
-  },
-  async map(page: Page, { locale, words }: Shot) {
-    await openMapOnApp(page, `/${locale}/topology/?guides=off`);
-    await page.getByTestId("ontology-map-canvas").waitFor();
-    // The list's row chooses the part as a press on its disc does.
-    await page.getByRole("treeitem", { name: words.payments }).first().click();
-    await page.getByTestId("topology-index-fold").click();
-    await page.waitForTimeout(3_000);
-  },
-  async changes(page: Page, shot: Shot) {
-    await openGit(page, shot, "changes");
-    await page.locator('[data-testid="git-file-row"][data-path="src/coupon.mjs"]').getByRole("checkbox").click();
-  },
-  async merge(page: Page, shot: Shot) {
-    await openGit(page, shot, "history");
-    await holdOverMain(page);
-    await page.waitForTimeout(500);
-    return "held" as const;
-  },
-  async conflict(page: Page, shot: Shot) {
-    await openGit(page, shot, "history");
-    await holdOverMain(page);
-    await page.mouse.up();
-    await page.getByTestId("git-merge-question").waitFor();
-    // The question fades in by the clock, which stands still in a picture.
-    await page.waitForTimeout(300);
-    await page.evaluate(() => document.getAnimations().forEach((each) => each.finish()));
-    // Settling takes the focus away, which closes the question.
-    return "held" as const;
-  },
-} satisfies Record<string, (page: Page, shot: Shot) => Promise<"held" | void>>;
-
-export type SiteWindow = keyof typeof WINDOWS;
-export const SITE_WINDOWS = Object.keys(WINDOWS) as SiteWindow[];
-
-/** One window of the built app at `baseUrl` as a picture; a held pointer stays where the act put it. */
-export async function shootSiteWindow(browser: Browser, name: SiteWindow, shot: Omit<Shot, "words">): Promise<Buffer> {
-  const whole = { ...shot, words: siteWordsOf(shot.locale) };
-  const page = await shopPage(browser, whole);
-  try {
-    const held = await WINDOWS[name](page, whole);
-    if (held !== "held") await settle(page);
-    return await page.screenshot();
-  } finally {
-    await page.context().close();
+/** Payments chosen on the map, which is then drawn back and dragged until the three parts that use it stand in view. */
+async function openMap(page: Page, { locale, words }: SiteShot) {
+  await installShop(page, locale);
+  await keepMapProbe(page);
+  await openMapOnApp(page, `/${locale}/topology/?guides=off`);
+  await page.locator(MAP_CANVAS).waitFor();
+  // The list's row chooses the part as a press on its disc does.
+  await page.getByRole("treeitem", { name: words.shop.payments }).first().click();
+  await page.getByTestId("topology-index-fold").click();
+  await page.waitForTimeout(3_000);
+  // A name is drawn once its disc is in view, so the second turn knows them all.
+  for (let turn = 0; turn < 2; turn += 1) {
+    await drawBack(page);
+    await dragToMiddle(page);
   }
 }
+
+export const SITE_WINDOWS = {
+  tickets: { size: { width: 1457, height: 760 }, open: openTickets },
+  /** Narrower, so that each half of the ticket is as wide as a phone. */
+  ticketHalves: { size: { width: 1336, height: 860 }, open: openTickets },
+  wiki: { size: { width: 1338, height: 760 }, open: openWiki },
+  changes: { size: { width: 1057, height: 640 }, open: openChanges },
+  hex: { size: { width: 1336, height: 700 }, open: openHex },
+  map: { size: { width: 1512, height: 1000 }, open: openMap },
+} satisfies Record<string, SiteWindow>;
