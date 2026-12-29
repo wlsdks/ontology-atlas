@@ -4,7 +4,7 @@ import { measureElement, useVirtualizer, type Virtualizer } from "@tanstack/reac
 import { cn } from "@/shared/lib/cn";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 
-import { FILE_GAP, FILE_HEADING_HEIGHT, fileHeight, showsLines } from "../../lib/pane-height";
+import { FILE_GAP, FILE_HEADING_HEIGHT, fileHeight } from "../../lib/pane-height";
 import { isAwaited, isStale } from "../../model/file-lines";
 import type { PaneFile } from "../../model/pane-file";
 import type { FileLines } from "../../model/use-file-lines";
@@ -32,8 +32,8 @@ const heightOf: typeof measureElement = (file, entry, virtual) =>
 const FILES_BESIDE_FROM = 1160;
 /** JetBrains Mono's advance at `text-body`, and what a line has beside its text. */
 const LETTER_WIDTH = 7.8;
-/** The inset, the gutter and the room at the end of a line. */
-const BESIDE_TEXT = 80;
+/** The box's edges, the gutter and the room at the end of a line. */
+const BESIDE_TEXT = 86;
 
 export interface PaneHandle {
   /** Brings the file to the pane's top, at once: a roll through thousands of lines explains nothing. */
@@ -220,6 +220,9 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ch
     if (start === undefined) returning.current = null;
     else if (Math.abs(pane.scrollTop - start - left.into) >= 1) virtual.scrollToOffset(start + left.into);
   });
+  const readWords = useEffectEvent(() => {
+    if (paneRef.current && listRef.current) setInWords(top !== undefined && paneRef.current.scrollTop < listRef.current.offsetTop);
+  });
   const keepPlace = useEffectEvent(() => {
     const pane = paneRef.current;
     // Until the words above the files are measured, the pane's top reads as the first file's.
@@ -232,7 +235,7 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ch
   useEffect(() => {
     const pane = paneRef.current;
     const keep = () => {
-      if (pane && listRef.current) setInWords(pane.scrollTop < listRef.current.offsetTop);
+      readWords();
       fitChooser();
       keepPlace();
     };
@@ -262,7 +265,7 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ch
   }, [files, from, to, range?.startIndex, askNear]);
   useEffect(() => {
     if (!range) return;
-    const read = files.slice(range.startIndex, range.endIndex + 1).filter((file) => state.held.get(file.path)?.answer.content.form === "lines");
+    const read = files.slice(range.startIndex, range.endIndex + 1).filter((file) => !file.conflict && state.held.get(file.path)?.answer.content.form === "lines");
     if (read.length > 0) markSeen(read.map((file) => file.path));
   }, [files, range, state.held, markSeen]);
 
@@ -283,7 +286,8 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ch
       className="relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [overflow-anchor:none] focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset"
     >
       {top ? <div>{top}{isBeside === false ? chooser?.(false) : null}</div> : null}
-      <div className="flex items-start">
+      {/* The first file's box stands free of the line over it; under the words the row of the files keeps them apart. */}
+      <div className={cn("flex items-start", !(chooser && isBeside === false) && "pt-2")}>
         {chooser && isBeside ? <div ref={besideRef} className="sticky top-0 w-(--git-files-w) shrink-0">{chooser(true)}</div> : null}
         <div ref={listRef} className="relative min-w-0 flex-1 transition-none" style={{ height: virtual.getTotalSize() + under }}>
           {drawn.map((item) => {
@@ -298,18 +302,19 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ch
                 data-index={item.index}
                 data-pane-file={file.path}
                 aria-label={file.path}
-                className={cn("absolute inset-x-0 transition-none", acts?.asked && acts.asked !== file.path && "opacity-(--opacity-stepped-back)", file.row ? "[--name-edge:--spacing(12)] @max-fold/page:[--name-edge:calc(var(--git-edge)+1.75rem)]" : "[--name-edge:--spacing(5)] @max-fold/page:[--name-edge:var(--git-edge)]")}
+                className={cn("absolute inset-x-0 transition-none", acts?.asked && acts.asked !== file.path && "opacity-(--opacity-stepped-back)", "px-2 @max-fold/page:px-[calc(var(--git-edge)-0.75rem)]", file.row ? "[--name-edge:39px]" : "[--name-edge:11px]")}
                 // Not a transform: a sticky heading takes its place from the layout and would stand elsewhere.
                 // Until its lines land a file keeps the room it was given, so those below it stay put.
-                style={{ top: item.start - above, paddingBottom: file.isGone || file.conflict || showsLines(file, state) ? FILE_GAP : 0, minHeight: isWaiting ? item.size : undefined }}
+                style={{ top: item.start - above, paddingBottom: FILE_GAP, minHeight: isWaiting ? item.size : undefined }}
               >
                 {titleOver?.(file.path) ? (
-                  <h2 className="px-5 @max-fold/page:pl-(--git-edge) pt-5 pb-1 text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{titleOver(file.path)}</h2>
+                  <h2 className="px-3 pt-3 pb-2 text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{titleOver(file.path)}</h2>
                 ) : null}
                 {file.isGone ? (
                   acts?.instead(file)
                 ) : (
-                  <>
+                  // Clipped, not hidden: a box that scrolls would keep its heading from staying at the pane's top.
+                  <div className="overflow-clip rounded-card border border-[color:var(--color-border-soft)]">
                     <FileHeading
                       file={file}
                       words={wordsOf(file)}
@@ -332,7 +337,7 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ch
                         onEditor={onEditor}
                       />
                     )}
-                  </>
+                  </div>
                 )}
               </section>
             );

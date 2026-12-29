@@ -89,9 +89,9 @@ export function CommitFiles({ tree, inView, isBeside, onFile }: {
   );
   const isListed = isBeside || isOpenAbove;
   return (
-    <div data-testid="git-commit-files" className={cn("flex min-h-0 flex-col", isBeside ? "h-full" : "pb-3")}>
+    <div data-testid="git-commit-files" className={cn("flex min-h-0 flex-col", isBeside ? "h-full" : "py-1")}>
       {isBeside ? (
-        <h3 className="flex h-8 shrink-0 items-center gap-3 px-5 text-body">{words}</h3>
+        <h3 className="mt-1 flex h-8 shrink-0 items-center gap-3 px-5 text-body">{words}</h3>
       ) : (
         <RowButton size="sm" aria-expanded={isOpenAbove} aria-controls={listId} onClick={() => setOpenAbove(!isOpenAbove)} hoverSurface="lift" className="mx-3 w-auto shrink-0 px-2 text-body @max-fold/page:mx-[calc(var(--git-edge)-0.5rem)]">
           {words}
@@ -103,7 +103,7 @@ export function CommitFiles({ tree, inView, isBeside, onFile }: {
           <Search aria-hidden size={ICON_SIZE.md} className="pointer-events-none absolute top-1/2 left-2.5 z-1 -translate-y-1/2 text-[color:var(--color-text-tertiary)]" />
           <Input
             type="search"
-            size="sm"
+            size="md"
             aria-label={t("files.find")}
             placeholder={t("files.find")}
             data-testid="git-commit-files-find"

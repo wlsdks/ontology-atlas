@@ -1,11 +1,20 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { AGENT_CLIENTS } from '@/entities/vault-session';
+import { agentProductName } from '@/entities/agent-usage';
 
-import type { Condition } from '../model/ticket-lines';
+import type { Condition } from '../model/ticket-parts';
 
-const RESULTS: Readonly<Record<Condition['result'], ReactNode>> = {
+/** `joined`: a place that must not change, taken into the scope later. */
+type MarkOf = Condition['result'] | 'joined';
+
+const RESULTS: Readonly<Record<MarkOf, ReactNode>> = {
+  joined: (
+    <>
+      <circle cx="7" cy="7" r="6.5" className="fill-[color:var(--color-overlay-3)]" />
+      <path d="M7 4.4v5.2M4.4 7h5.2" strokeWidth="1.6" className="stroke-[color:var(--color-text-tertiary)]" />
+    </>
+  ),
   met: (
     <>
       <circle cx="7" cy="7" r="7" className="fill-[color:var(--color-status-success)] opacity-25" />
@@ -29,7 +38,7 @@ const RESULTS: Readonly<Record<Condition['result'], ReactNode>> = {
 };
 
 /** What became of a condition, by its shape. */
-export const ResultMark = ({ result }: { result: Condition['result'] }) => (
+export const ResultMark = ({ result }: { result: MarkOf }) => (
   <svg aria-hidden data-result={result} width="16" height="16" viewBox="0 0 14 14" fill="none" strokeLinecap="round" strokeLinejoin="round" className="mt-0.75 flex-none">{RESULTS[result]}</svg>
 );
 
@@ -45,5 +54,5 @@ export const WorksArc = () => (
 export function ByAgent({ agent }: { agent: string | null }) {
   const t = useTranslations('tickets');
   if (agent === null) return null;
-  return <>{' '}<span className="ml-1 whitespace-nowrap text-body font-normal text-[color:var(--color-text-tertiary)]">{t('byAgent', { agent: AGENT_CLIENTS.find(({ id }) => id === agent)?.name ?? agent })}</span></>;
+  return <>{' '}<span className="ml-1 whitespace-nowrap text-body font-normal text-[color:var(--color-text-tertiary)]">{t('byAgent', { agent: agentProductName(agent) ?? agent })}</span></>;
 }

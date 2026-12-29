@@ -25,28 +25,20 @@ export function FirstScreen({ root, withoutTicket, onWrite, onWithoutTicket }: {
         testId="tickets-first"
         className="mt-4.5 [--ticket-stub-w:min(400px,42%)]"
         isTorn={false}
-        isTearing={false}
-        lines={[
-          {
-            key: 'first',
-            starts: 'ticket',
-            ends: 'ticket',
-            promise: (
-              <>
-                <h3 className={`${CAP} mb-2.5`}>{t('holds')}</h3>
-                <dl>
-                  {HOLDS.map((part) => (
-                    <div key={part} className="grid grid-cols-[minmax(0,7.75rem)_minmax(0,1fr)] gap-x-2 border-t border-[color:var(--color-border-soft)] py-2.5">
-                      <dt className="text-body-lg leading-body-lg">{t(`parts.${part}`)}</dt>
-                      <dd className="text-body leading-body-lg text-[color:var(--color-text-tertiary)]">{t(`says.${part}`)}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </>
-            ),
-            result: <Rule root={root} onWrite={onWrite} />,
-          },
-        ]}
+        stub={
+          <div className="px-6 pb-5 pt-4.5">
+            <h3 className={`${CAP} mb-2.5`}>{t('holds')}</h3>
+            <dl>
+              {HOLDS.map((part) => (
+                <div key={part} className="grid grid-cols-[minmax(0,7.75rem)_minmax(0,1fr)] gap-x-2 border-t border-[color:var(--color-border-soft)] py-2.5">
+                  <dt className="text-body-lg leading-body-lg">{t(`parts.${part}`)}</dt>
+                  <dd className="text-body leading-body-lg text-[color:var(--color-text-tertiary)]">{t(`says.${part}`)}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        }
+        body={<div className="h-full pb-5 pl-7.5 pr-7 pt-4.5"><Rule root={root} onWrite={onWrite} /></div>}
       />
       {withoutTicket > 0 ? <p className={`mt-6 text-body-lg leading-body-lg ${SECONDARY}`}>{t.rich('without', { count: withoutTicket, see: () => <TextPress data-testid="tickets-first-without" onClick={onWithoutTicket} className="ml-1.5 inline-flex">{t('seeWithout')}</TextPress> })}</p> : null}
     </div>

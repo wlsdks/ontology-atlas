@@ -46,7 +46,7 @@ export function JobView({ folder, work, who, agent, rules, listSeat }: { /** In 
   // An agent starts when its conversation is first looked at, not behind a case.
   const [wasTalk, setWasTalk] = useState(isTalk);
   if (isTalk && !wasTalk) setWasTalk(true);
-  const list = useFoldedList(one !== null || isTalk, '[data-case],[data-testid=teach-talk]', true);
+  const list = useFoldedList(one !== null || isTalk, '[data-case],[data-testid=teach-talk]', { readsUnchosen: true });
   const listId = useId();
   const scroll = useKeptScroll(`${folder.rootPath}:teach:${work.id}:${one?.id ?? 'rules'}`);
 

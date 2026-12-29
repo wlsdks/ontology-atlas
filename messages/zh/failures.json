@@ -311,5 +311,13 @@
   "hand-on-not-kept": "未能保存开启状态，因此 Mac 控制仍为关闭。请检查磁盘空间后重试。",
   "hand-turned-off-again": "在此期间 Mac 控制又被关闭，因此未打开。",
   "round-over-time": "运行 20 分钟后仍未完成，已停止。已更改的页面会保持更改后的样子。请重新运行。",
-  "round-asks-in-the-terminal": "智能体提出了一个只在其终端中显示的问题，无人能够回答，因此运行已结束。请重新运行。"
+  "round-asks-in-the-terminal": "智能体提出了一个只在其终端中显示的问题，无人能够回答，因此运行已结束。请重新运行。",
+  "task-folder-not-there": "该任务的文件夹不在原处，或任务已从列表移除。请在列表中查看当前状态。",
+  "task-folder-not-granted": "Atlas 已无法打开此仓库。请重新选择文件夹后再试。",
+  "task-folder-in-use": "此工作树中仍有程序在运行，因此未作更改。请结束后再按。",
+  "task-folder-stays": "文件夹在此期间发生了变化，因此未清理。重新打开卡片可查看原因。",
+  "task-folder-holds-others": "之前保管的文件仍在，因此未清理。请先放回那些文件。",
+  "task-folder-branch-elsewhere": "该分支现在在另一个文件夹中打开，因此未取回。请在那里切换分支后再按。",
+  "task-folder-not-saved": "无法在本机写入记录，因此未清理。请检查磁盘空间和权限后再按。",
+  "task-folder-git-stopped": "Git 拒绝了这一步，因此未能创建文件夹。保管的内容仍在。"
 }

@@ -54,10 +54,10 @@ export function loadAt(agoS: number, samples: readonly SampleSession[] = FIVE): 
     sessions: Object.fromEntries(samples.map(({ pid }, index) => [String(pid), { cpuCores: cores[index]!, memoryBytes: memory[index]! * GB, groups: [] }])),
     mac: { cpuCores: sum(cores) + at(OUTSIDE, agoS), coreCount: 18, memoryUsedBytes: (sum(memory) + at(OUTSIDE_MEMORY, agoS)) * GB, memoryTotalBytes: 64 * GB, pressure: "normal", gpuPercent: 12, loadAverage1: null },
     ports: [],
-    outsidePrograms: null,
+    outsidePrograms: null, weights: [],
   };
 }
-export const failedLoad: LoadRead = { status: "failed", sessions: {}, mac: null, ports: null, outsidePrograms: null };
+export const failedLoad: LoadRead = { status: "failed", sessions: {}, mac: null, ports: null, outsidePrograms: null, weights: [] };
 
 /** Real time the page may take to open: the clock runs on until it is paused, and is never turned back. */
 const OPENS_WITHIN_MS = 30_000;
@@ -107,7 +107,7 @@ export interface TimelineOptions extends Pick<OpenOptions, "width" | "height" | 
   hidden?: readonly [fromAgoS: number, toAgoS: number];
 }
 
-/** Opens Monitor on Timeline and lets the recorded time pass, one load sample after another; the page's clock then stands still. */
+/** Opens the chart of this computer and lets the recorded time pass, one load sample after another; the page's clock then stands still. */
 export async function openTimeline(page: Page, { samples = FIVE, recordedS = 900, loadOf = (agoS) => loadAt(agoS, samples), hidden, ...options }: TimelineOptions = {}) {
   const startMs = END_MS - (recordedS + SAMPLE_S) * 1000;
   await page.clock.install({ time: startMs - OPENS_WITHIN_MS });
@@ -118,7 +118,7 @@ export async function openTimeline(page: Page, { samples = FIVE, recordedS = 900
     if (activity) activity.commits = agosS.map((agoS, index) => ({ hash: `${sample.pid}c${index}`, subject: "fix(walk): keep the first step in view", at: Math.floor(END_MS / 1000) - agoS }));
   }
   const sessions = world.sessions.map((session, index) => ({ ...session, toolUses: usesOf(index, END_MS) }));
-  await openWorkStatus(page, world.rows, world.activity, { sessions, load: null, view: "timeline", width: 1440, height: 900, ...options });
+  await openWorkStatus(page, world.rows, world.activity, { sessions, load: null, view: "chart", width: 1440, height: 900, ...options });
   await setTrail(page, trailOf(END_MS, samples));
   await expect(page.getByTestId("timeline-chart")).toBeVisible();
   await page.clock.pauseAt(startMs + 1000);

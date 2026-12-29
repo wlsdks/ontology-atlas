@@ -127,6 +127,7 @@ fn in_places<'a>(
             path: file.path().to_string(),
             lines: file.lines,
             is_committed: true,
+            changed_at: None,
         };
         push_in(&mut places, stands_in(file, belongs), told);
     }

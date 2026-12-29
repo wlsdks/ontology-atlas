@@ -4,7 +4,7 @@ import { useFormatter, useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
-import { ChromeChip } from '@/shared/ui';
+import { ChromeSegment } from '@/shared/ui/controls/chrome-group';
 
 import type { WorkaroundsChip } from '../../lib/workarounds/lens-marks';
 
@@ -48,10 +48,10 @@ export function TopologyWorkaroundsChip({ chip, open, onToggle }: { chip: Workar
   if (chip.kind === 'counting') {
     const words = t('chipCounting', { week: chip.week });
     return (
-      <ChromeChip {...shared} data-state="counting" aria-label={words} title={t('what')}>
+      <ChromeSegment {...shared} data-state="counting" aria-label={words} title={t('what')}>
         <span className={WORD_CLASS}>{words}</span>
         <span className={LEFT_CLASS}>…</span>
-      </ChromeChip>
+      </ChromeSegment>
     );
   }
   const change = chip.change;
@@ -60,7 +60,7 @@ export function TopologyWorkaroundsChip({ chip, open, onToggle }: { chip: Workar
   const changeWords = change && since ? { direction: change.direction, amount: change.amount, since } : null;
   const label = changeWords ? t('chipLabelChange', { count: chip.count, ...changeWords }) : t('chipLabel', { count: chip.count });
   return (
-    <ChromeChip {...shared} data-state="ready" aria-label={label} title={`${t('what')} ${label}`}>
+    <ChromeSegment {...shared} data-state="ready" aria-label={label} title={`${t('what')} ${label}`}>
       <span className={WORD_CLASS}>{t('chip', { count: chip.count })}</span>
       <span className={DETAIL_CLASS}>
         {changeWords ? (
@@ -74,6 +74,6 @@ export function TopologyWorkaroundsChip({ chip, open, onToggle }: { chip: Workar
         {chip.fixesWaiting > 0 ? ` · ${t('chipFixWaiting', { count: chip.fixesWaiting })}` : null}
       </span>
       <span className={LEFT_CLASS}>{chip.count}</span>
-    </ChromeChip>
+    </ChromeSegment>
   );
 }

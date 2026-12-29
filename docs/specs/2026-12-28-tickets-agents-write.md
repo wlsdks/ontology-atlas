@@ -363,3 +363,11 @@ leftovers, its second gave them to the next agent. After trial 1 it advised agai
   person's press had made an old ticket look new. The rule also goes into a `CLAUDE.md` that does not import `AGENTS.md`: where a
   project has that file, Claude Code reads `AGENTS.md` only through an import. Where only `CLAUDE.md` is there, `AGENTS.md` is made for
   Codex and Cursor, which read no other.
+- 2026-12-29: after using the installed app. This repository had no ticket and seven branches without one: the sentence that asks for a
+  ticket stood last in the server's instructions. It stands first now (`docs/experiments/`, 2026-12-29); Codex still needs the rule in
+  `AGENTS.md`. The owner asked for a ticket that moves while its agent works, tabs, a state on every ticket, and a history of which
+  agent did what on which branch; and refused the halves tied line for line, whose blocks nobody could read. So the opened ticket has
+  a state, what the agent runs, three tabs and a row for each place. A place that was taken into the scope later is no longer told as
+  a broken promise. Kept anew: the branch the work went on to, with its time. A designer who had not drawn it refused the first build: the
+  ticket at work was nearly empty, an arc turned beside a silent agent, and a condition the agent only called done was counted. So the
+  last steps stand under the paper, silence is said with its length, and only what was checked is counted.

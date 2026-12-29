@@ -1,0 +1,36 @@
+{
+  "title": "This computer",
+  "view": {
+    "overview": "At a glance",
+    "chart": "Last 15 minutes"
+  },
+  "bar": {
+    "elsewhere": "Other folders",
+    "programs": "Other programs",
+    "system": "macOS etc.",
+    "left": "Free"
+  },
+  "commands": "Background commands",
+  "elsewhere": "Agents in other folders",
+  "kind": {
+    "test": "Tests",
+    "build": "Build",
+    "typecheck": "Type check",
+    "lint": "Lint",
+    "install": "Install",
+    "compiling": "Compile",
+    "browserTest": "Browser tests",
+    "rustTest": "Rust tests",
+    "rustBuild": "Rust build",
+    "preview": "Screen preview"
+  },
+  "heaviest": "Uses the most now",
+  "openSession": "Open session",
+  "morePrograms": "{count} more",
+  "programCount": "{count, plural, one {# program} other {# programs}}",
+  "close": "Close",
+  "quietFor": "Quiet {age}",
+  "commandCount": "{count, plural, one {# command} other {# commands}}",
+  "canClear": "{size} GB can be cleared",
+  "moreSessions": "{count, plural, one {# more session} other {# more sessions}}"
+}

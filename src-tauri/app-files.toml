@@ -267,6 +267,16 @@ newer_case = "a_newer_rule_file_is_kept_as_it_is"
 
 [[file]]
 place = "app-data"
+path = "git-auto-pull.json"
+owner = "git_auto_pull::kept"
+written_by = ["Switches::set"]
+kind = "record"
+consent = true
+format = 1
+newer_case = "a_newer_switch_file_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
 path = "harness-improve/settings.json"
 owner = "agent_harness::harness_improve::runtime::store"
 written_by = ["Store::save_settings"]

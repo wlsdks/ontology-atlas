@@ -473,13 +473,13 @@ test('the Rust lint is suggested for Rust changes, left out of every Linux lane,
   // lints the whole workspace; Windows lints the crates whose code branches on the OS.
   const windowsClippy = clippy.replace(' --workspace ', ' --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) ');
   // Windows lints with an empty stand-in for the sidecar, which clippy never runs.
-  for (const [name, command] of [['lint-rust-windows', windowsClippy], ['lint-rust-macos', clippy]]) {
+  for (const [name, command] of [['lint-rust-windows', windowsClippy], ['check-rust-macos', clippy]]) {
     assert.ok(job(name).includes(`run: ${command}`), `${name} must run: ${command}`);
     assert.match(job(name), /components: clippy/);
     const sidecarAt = job(name).search(/run: (?:pnpm mcp:build-binary|node scripts\/packaging\/build-mcp-binary\.mjs|mkdir -p src-tauri\/binaries && touch src-tauri\/binaries\/ontology-atlas-mcp-)/);
     assert.ok(sidecarAt > -1 && sidecarAt < job(name).indexOf(`run: ${command}`), `${name} places the sidecar before the first cargo call`);
   }
-  assert.match(job('lint-rust-macos'), /runs-on: macos-15/);
+  assert.match(job('check-rust-macos'), /runs-on: macos-15/);
   // The planner's own rules run on every run of the workflow, never only when a job is planned: under
   // a condition, a crate read that starts no run first failed at a release.
   const planRules = job('plan').indexOf(`run: ${RUST_PLAN_RULES_COMMAND}`);
@@ -494,14 +494,14 @@ test('the Rust lint is suggested for Rust changes, left out of every Linux lane,
   assert.doesNotMatch(job('format-rust'), /\n {4}needs:/, 'format-rust waits for no other job');
   const formatName = /\n {4}name: (.+)\n/.exec(job('format-rust'))?.[1];
   assert.ok(!Object.values(JOB_OF_OUTPUT).includes(formatName), 'a reused run may skip rustfmt');
-  for (const trigger of ['src-tauri/**', 'rust-toolchain.toml', '.github/workflows/build-release-files.yml']) {
+  for (const trigger of ['src-tauri/**', 'rust-toolchain.toml', '.github/workflows/build-release-files.yml', '.github/workflows/build-release-files-macos.yml']) {
     assert.equal(workflow.split(`- "${trigger}"`).length - 1, 1, `a pull request triggers on ${trigger}`);
   }
 
   // One toolchain everywhere: the file, the lint jobs and the release jobs agree, and none floats.
   const channel = /^channel = "([^"]+)"$/m.exec(readFileSync(new URL('../../rust-toolchain.toml', import.meta.url), 'utf8'))?.[1];
   assert.match(channel ?? '', /^\d+\.\d+\.\d+$/, 'rust-toolchain.toml pins an exact version');
-  for (const file of ['build-release-files.yml', 'windows-beta-check.yml']) {
+  for (const file of ['build-release-files.yml', 'build-release-files-macos.yml', 'windows-beta-check.yml']) {
     const text = readFileSync(new URL(`../../.github/workflows/${file}`, import.meta.url), 'utf8');
     const pins = [...text.matchAll(/^ +toolchain: (\S+)$/gm)].map((match) => match[1]);
     assert.ok(pins.length > 0, `${file} sets up Rust`);

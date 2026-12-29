@@ -13,13 +13,13 @@ created_by: "agent:claude-code"
 
 Hands work to Claude Code as tasks, and answers which agent needs the person, what each does, what keeps this computer busy, and what is not merged yet.
 
-An agent's state alone picks its group: a question or a wait for approval or an answer is Needs you; failed, quiet or ended with work left is trouble (`src/shared/lib/work-status/signals/running-board.ts:L551-L561`). A task is kept before Git makes anything, so it stays listed after a quit (`src-tauri/crates/started-work/src/tasks.rs:L389-L391`).
+An agent's state alone picks its group: a question or a wait for approval or an answer is Needs you; failed, quiet or ended with work left is trouble (`src/shared/lib/work-status/signals/running-board.ts:L571-L581`). A task is kept before Git makes anything, so it stays listed after a quit (`src-tauri/crates/started-work/src/tasks.rs:L458-L460`).
 
 ## Includes
 - A task's own folder, branch and terminal, on macOS, Linux and Windows, and Continue after it stopped.
 - What a task's agent asks, answered once in Atlas or in its terminal (`src-tauri/src/compositions/task_asks/talks.rs`).
 - Agents in the repository's worktrees, and the steps each took, on macOS; which agents, on Linux.
-- This computer's load, on macOS, and stopping one dev server.
+- This computer's load, on macOS: in the bar at the foot of the window, in a panel over any screen and on a page of its own, `/this-computer`; and stopping one dev server.
 - Cleaning up merged worktrees.
 
 ## Excludes

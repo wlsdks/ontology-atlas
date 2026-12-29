@@ -23,6 +23,8 @@ export interface TypingShortcut {
    * and so does one whose own handler took the press.
    */
   inFields?: boolean;
+  /** Fires once however long the key is held, for what a repeat would do again and again. */
+  once?: boolean;
 }
 
 /**
@@ -90,7 +92,7 @@ export function useTypingShortcuts(shortcuts: TypingShortcut[]) {
         if (combo.withoutControl && event.ctrlKey) continue;
         if (!comboMatches(event, combo)) continue;
         event.preventDefault();
-        onFire();
+        if (!shortcut.once || !event.repeat) onFire();
         return;
       }
     };

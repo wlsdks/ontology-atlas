@@ -26,11 +26,12 @@ const KEYS: [&str; 19] = [
     "may_change",
     "must_not_change",
 ];
-const HEADINGS: [&str; 10] = [
+const HEADINGS: [&str; 11] = [
     "Asked",
     "Must not",
     "Done when",
     "Widened",
+    "Went on",
     "Found",
     "Did",
     "Decided",

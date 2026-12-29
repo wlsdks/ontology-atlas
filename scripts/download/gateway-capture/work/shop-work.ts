@@ -66,7 +66,7 @@ export function shopWork(locale: CaptureLocale, words: CaptureWords["shop"], now
       files: SHOP_TEXTS,
       talks: { "terminal-501": talks.ship, "terminal-502": refundTalk, "terminal-503": talks.search, "terminal-504": talks.stock },
       load: {
-        status: "read", sessions: {}, ports: null, outsidePrograms: null,
+        status: "read", sessions: {}, ports: null, outsidePrograms: null, weights: [],
         mac: { memoryUsedBytes: 21 * 1024 ** 3, memoryTotalBytes: 36 * 1024 ** 3, pressure: "normal", cpuCores: 3.4, coreCount: 12, gpuPercent: 8, loadAverage1: 3.6 },
       },
     },

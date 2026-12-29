@@ -48,7 +48,7 @@ export function useFoundAside({ vaultPath, top, readAgain }: { vaultPath: string
 
 /** For the acts: what a press found, that another one was begun, and that the person has read it. */
 export function useFoundNotice(top: string | null) {
-  const tellFound = useCallback((found: FoundAside) => void (top !== null && foundAside.change(top, { notice: { found, isHeldUp: true } })), [top]);
+  const tellFound = useCallback((found: FoundAside, isHeldUp = true) => void (top !== null && foundAside.change(top, { notice: { found, isHeldUp } })), [top]);
   const wasPressed = useCallback(() => {
     const notice = top === null ? null : foundAside.of(top).notice;
     if (top !== null && notice?.isHeldUp) foundAside.change(top, { notice: { ...notice, isHeldUp: false } });

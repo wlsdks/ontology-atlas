@@ -160,24 +160,21 @@ test.describe('the vault switcher', () => {
     });
   }
 
-  /* The chip is its popover's toggle; the map's command bar stands for a page's title bar too. */
-  for (const place of ['segment'] as const) {
-    test(`a second press on the ${place} chip closes the popover once and it stays closed`, async ({ page }) => {
-      test.setTimeout(120_000);
-      await installDesktopRailRuntime(page);
-      await mountDesktopVault(page);
-      const chip = page.locator(`[data-testid="vault-switch-chip"][data-place="${place}"]`);
-      await expect(chip).toBeVisible({ timeout: 60_000 });
-      const popover = await openSwitcher(page, chip);
-      await recordSwitcherToggles(chip);
-      await nextPressFocusesLikeWebKit(page);
-      await chip.click();
-      expect(await switcherToggles(page), 'the press closed the popover and opened it again').toEqual(['false']);
-      await expect(popover).toHaveCount(0);
-      await expect(chip).toHaveAttribute('aria-expanded', 'false');
-      await expect(chip).toBeFocused();
-    });
-  }
+  test('a second press on the chip closes the popover once and it stays closed', async ({ page }) => {
+    test.setTimeout(120_000);
+    await installDesktopRailRuntime(page);
+    await mountDesktopVault(page);
+    const chip = page.getByTestId('topology-folder-chip').getByTestId('vault-switch-chip');
+    await expect(chip).toBeVisible({ timeout: 60_000 });
+    const popover = await openSwitcher(page, chip);
+    await recordSwitcherToggles(chip);
+    await nextPressFocusesLikeWebKit(page);
+    await chip.click();
+    expect(await switcherToggles(page), 'the press closed the popover and opened it again').toEqual(['false']);
+    await expect(popover).toHaveCount(0);
+    await expect(chip).toHaveAttribute('aria-expanded', 'false');
+    await expect(chip).toBeFocused();
+  });
 
   test('Enter or Space on the chip while its popover is open closes it once and it stays closed', async ({ page }) => {
     test.setTimeout(120_000);

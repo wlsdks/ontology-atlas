@@ -16,9 +16,11 @@ import { canMarkStillTrue, changesBehind, commitsBehind, rowKey, rowScope, rowSt
 import { detailOf, documentPath, settleStillTrue, undoStillTrue, type SettleBridge } from './recheck-settle';
 import { useTurnWait } from '@/shared/lib/git/repository/turn-wait';
 import { useRecheckDesk, type BoardNotice, type DeskState, type PressPlace, type RecheckDesk, type StandingRow } from './recheck-desk';
+import { forgetCorrection } from './use-corrections';
 import { domainTitles } from './use-change-digest';
 import { useStaleNotes } from './use-stale-notes';
 
+const NO_ROWS: readonly RecheckRow[] = [];
 const NO_DOCS: readonly VaultDoc[] = [];
 const NO_SLUGS: ReadonlySet<string> = new Set();
 const NO_CAUSES: ReadonlyMap<string, RecheckCauseInfo> = new Map();
@@ -135,9 +137,10 @@ const unnamedOf = (commits: readonly string[], map: ReadonlyMap<string, RecheckC
  * Recheck's state over the folder's recheck list: the change behind each stale concept, read once
  * per commit; the two tiers; and the presses of Still true made here, kept on the folder's desk so
  * their Undo and the progress survive a visit to a document, made before or after the commit lands.
+ * `corrected`: rows a correction was sent for, listed until the person is done with it.
  * `isMeasured`: Git has answered for this folder, so a row that is not in `recheck` is not stale.
  */
-export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof useReviewMark>, isMeasured: boolean): RecheckBoard {
+export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof useReviewMark>, isMeasured: boolean, corrected: readonly RecheckRow[] = NO_ROWS): RecheckBoard {
   const vault = useLocalVaultState('handle', 'manifest');
   const identity = useVaultSessionIdentityScope();
   const locale = useLocale();
@@ -194,7 +197,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
     for (const { place, rows } of Object.values(presses)) counts.set(place.groupKey, (counts.get(place.groupKey) ?? 0) + rows.length);
     return counts;
   }, [presses]);
-  const triage = useMemo(() => triageRecheck(withReturned(recheck, returned), causeMap, locale, { behind: listedParts, hidden, settledIn }), [recheck, returned, causeMap, locale, listedParts, hidden, settledIn]);
+  const triage = useMemo(() => triageRecheck(withReturned(recheck, [...returned, ...corrected]), causeMap, locale, { behind: listedParts, hidden, settledIn }), [recheck, returned, corrected, causeMap, locale, listedParts, hidden, settledIn]);
 
   const steady = useStoodStill(useMemo(() => rowsOf(triage).map(rowKey).join('\0'), [triage]));
   const steadyNow = useLatestRef(steady);
@@ -266,7 +269,9 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       live = false;
     };
   }, [bridge, canMark, look, setHold]);
-  const markable = useMemo(() => [...new Set(recheck.groups.flatMap((group) => group.rows).filter(canMarkStillTrue).map((row) => row.docSlug!))].sort(), [recheck]);
+  // By its names: a running correction is told of at each step, and Git need not be asked at each.
+  const markableNames = useMemo(() => [...new Set([...recheck.groups.flatMap((group) => group.rows), ...corrected].filter(canMarkStillTrue).map((row) => row.docSlug!))].sort().join('\0'), [corrected, recheck]);
+  const markable = useMemo(() => (markableNames === '' ? [] : markableNames.split('\0')), [markableNames]);
   const [uncommitted, setUncommitted] = useState(NO_SLUGS);
   useEffect(() => {
     if (!bridge || markable.length === 0) return;
@@ -333,6 +338,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       if (outcome.kind === 'settled') {
         const listed = rowsBy(outcome.press.rows.map((row) => row.key));
         const press = { ...outcome.press, names: listed.map((row) => row.name), rewritten: named(outcome.rewritten), diskDiffers: named(outcome.diskDiffers), listed, scope, place };
+        for (const row of listed) forgetCorrection(rootPath, row.docSlug!);
         const answered = new Set(listed.map(rowScope));
         desk.change((now) => ({
           presses: { ...now.presses, [id]: press },
@@ -357,7 +363,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
         tell(desk, scope, outcome);
       }
     });
-  }, [bridge, desk, listedNow, setHold, steadyNow]);
+  }, [bridge, desk, listedNow, rootPath, setHold, steadyNow]);
 
   const undo = useCallback((id: string) => {
     if (!bridge) return;
@@ -389,8 +395,10 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   const { confirm, undo: undoReview, undoable, marks } = reviews;
   const check = useCallback((row: RecheckRow, message?: string) => {
     const doc = steadyNow.current ? docOf(row) : undefined;
-    if (doc) void confirm(doc, { waited: row.reason !== 'stale', message, name: row.name });
-  }, [confirm, docOf, steadyNow]);
+    if (doc) void confirm(doc, { waited: row.reason !== 'stale', message, name: row.name }).then((isMarked) => {
+      if (isMarked) forgetCorrection(rootPath, doc.slug);
+    });
+  }, [confirm, docOf, rootPath, steadyNow]);
   const uncheckOf = useCallback((row: RecheckRow) => {
     const doc = docOf(row);
     return doc && undoable(doc) ? () => void undoReview(doc.slug) : null;

@@ -21,5 +21,5 @@ Checks whether each folder a person has opened before can still be opened now, s
 - Remembering the list, which is stored elsewhere.
 
 ## Uncertainty
-- Read from the feature barrel, which notes this hook is used only by the recent-folder list inside the feature. The probe reads each record's absolute path through the native bridge.
+- Inside the feature the recent-folder lists use it, and so do Git's project tabs, which show no tab for a folder that is gone and ask again after one did not open. The probe reads each record's absolute path through the native bridge.
 - Read 2026-09-26: `use-recent-vault-reachability.ts` itself (bundle #1883).

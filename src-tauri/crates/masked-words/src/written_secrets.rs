@@ -111,6 +111,8 @@ pub const NEXT: &[(&str, &str)] = &[
     ("새 토큰 값은 다음과 같습니다 hunter2x", "hunter2x"),
     ("API 키로 hunter2x를 넣었습니다", "hunter2x"),
     ("비밀 키는 hunter2x", "hunter2x"),
+    ("키는 a8Fk29xQ7로 바꿨습니다", "a8Fk29xQ7"),
+    ("키값: a8Fk29xQ7", "a8Fk29xQ7"),
     ("암호문구: hunter", "hunter"),
     ("パスワードは「hunter」です", "hunter"),
     ("パスワード（管理者）：hunter", "hunter"),

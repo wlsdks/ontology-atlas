@@ -10,6 +10,7 @@ import { APP_FOLDER as DEFAULT_APP_FOLDER, SITE_FOLDER as DEFAULT_SITE_FOLDER } 
 import { atlasAppFolder } from './scripts/vite/atlas-app-folder.ts';
 import { atlasIndexHtml } from './scripts/vite/atlas-index-html.ts';
 import { atlasMarkdownBody } from './scripts/vite/atlas-markdown-body.ts';
+import { preloadWithoutFilesLoadedAtStart } from './scripts/vite/files-loaded-at-start.ts';
 import { FROZEN_INTRINSICS_PACKAGES, frozenIntrinsicsCompat } from './scripts/vite/frozen-intrinsics-compat.ts';
 
 const root = import.meta.dirname;
@@ -41,6 +42,8 @@ function chunkFileName({ facadeModuleId, moduleIds }: { facadeModuleId: string |
   return message ? `assets/messages-${message[1]}-${message[2]}-[hash].js` : 'assets/[name]-[hash].js';
 }
 
+const preload = preloadWithoutFilesLoadedAtStart();
+
 export default defineConfig(({ command, mode }) => ({
   root,
   // Vitest reads this file in mode `test`: it needs the transform, and neither the route generators, the stylesheet nor an output folder.
@@ -55,7 +58,7 @@ export default defineConfig(({ command, mode }) => ({
           tailwindcss(),
           atlasMarkdownBody(),
           atlasIndexHtml(root),
-          ...(mode === 'site' ? [] : [atlasAppFolder()]),
+          ...(mode === 'site' ? [] : [atlasAppFolder(), preload.plugin]),
         ],
   resolve: {
     // The path aliases are the ones `tsconfig.base.json` declares, written once.
@@ -74,6 +77,7 @@ export default defineConfig(({ command, mode }) => ({
     emptyOutDir: true,
     // The prerender links the entry's files, which the manifest names.
     manifest: mode === 'site',
+    ...(mode === 'site' ? {} : { modulePreload: { resolveDependencies: preload.resolveDependencies } }),
     rolldownOptions: {
       // An app address in a browser runs no screen, only the small script that forgets an earlier website's folders.
       ...(mode === 'site'

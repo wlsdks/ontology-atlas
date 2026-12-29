@@ -124,7 +124,7 @@ fn prepared(
 /// only what this press made itself may it take off the list again.
 fn made_anew(turn: &Turn, top: &Path, here: &Here, message: Option<&str>) -> Result<Made, Halted> {
     for _ in 0..MAKES {
-        let made = make(turn, top, here, message)?;
+        let made = make(turn, top, here, message, &[])?;
         if !listed(top)?.contains(&made.hash) {
             return Ok(made);
         }
@@ -250,7 +250,7 @@ fn left_with(top: &Path, more: &[Vec<u8>]) -> Result<Vec<String>, String> {
 }
 
 /// A point at which a test ends the press or lets another program write: Git runs next.
-fn between_steps(top: &Path) -> bool {
+pub(crate) fn between_steps(top: &Path) -> bool {
     perform(Operation::Answer, top, || Ok(())).is_ok()
 }
 

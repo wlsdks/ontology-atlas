@@ -1,6 +1,6 @@
 [package]
 name = "ontology-atlas"
-version = "2.19.0"
+version = "2.20.0"
 description = "Ontology Atlas desktop app: a Markdown map you and your AI agent keep"
 authors = ["ontology-atlas contributors"]
 edition.workspace = true
@@ -89,6 +89,7 @@ members = [
   "crates/granted-vault",
   "crates/vault-search",
   "crates/connected-code",
+  "crates/git-auto-pull",
   "crates/git-calls",
   "crates/git-review",
   "crates/gray-area",
@@ -126,7 +127,7 @@ rust-version = "1.100"
 [workspace.dependencies]
 # Looks at a Mac app and presses it from behind, ours, MIT. Without its feature `hand` it is types and
 # rules alone; `atlas-hand` is the one program that ships it, and `family_boundary.rs` holds that.
-quiet-hand = { git = "https://github.com/wlsdks/quiet-hand", rev = "ff2a07369ee2e6b876cfc3a8f387e3fb60d89b7c", default-features = false }
+quiet-hand = { git = "https://github.com/wlsdks/quiet-hand", rev = "2520bc9ec1613be27c15607b7a58a9cbddbba093", default-features = false }
 
 # A panic in a sync Tauri command runs on the main thread and takes the app down, so non-test code
 # reports an error instead. `clippy.toml` lets tests keep using these.
@@ -374,6 +375,8 @@ shown-changes = { path = "crates/shown-changes" }
 document-recheck = { path = "crates/document-recheck" }
 git-history = { path = "crates/git-history" }
 branch-acts = { path = "crates/branch-acts" }
+# New commits of origin's main brought into main by themselves: `lib.rs` names it.
+git-auto-pull = { path = "crates/git-auto-pull" }
 stopped-merge = { path = "crates/stopped-merge" }
 # The documents gathered into a vault and its connected code folder: `lib.rs` names its two modules.
 source-library = { path = "crates/source-library" }
@@ -507,11 +510,9 @@ quiet-hand = { workspace = true, features = ["hand"] }
 tauri-plugin-opener = "2.7.3"
 
 # Cargo's release defaults leave 16 codegen units, no cross-crate inlining, and full debug symbols.
-# Measured on this app: these three take the Rust half of the binary from 13.4 MB to 8.3 MB under fat
-# LTO, with no change to what the code means. Thin LTO would shorten a clean release build by about
-# 35 s of 248 s and time the same on the hashing and walking paths, but it makes the MCP program 6%
-# larger (19.2 MB against 18.1 MB on macOS arm64), and that program is held to a 20 MiB ceiling
-# (`pnpm mcp:program-size:check`), so the release build keeps fat LTO.
+# Full LTO links the whole app on one core, 31 of the 54 minutes of a macOS release build; the thin
+# form shares the work among cores. The MCP program keeps the full form for its 20 MiB ceiling, in
+# `crates/mcp-server/release-size.toml`. Times: `docs/improvements/release/how-the-program-is-linked.md`.
 #
 # Tauri's size guidance names two more that are deliberately absent.
 # `opt-level = "s"` saves a further 1.5 MB by optimising for size over speed; the Rust half of this
@@ -525,8 +526,8 @@ tauri-plugin-opener = "2.7.3"
 # CI retains the matching dSYM UUID; without it, stripped crash addresses cannot resolve to
 # source files and lines.
 [profile.release]
-codegen-units = 1
-lto = "fat"
+codegen-units = 16
+lto = "thin"
 debug = "line-tables-only"
 split-debuginfo = "packed"
 strip = true

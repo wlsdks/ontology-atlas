@@ -3,7 +3,6 @@
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -11,6 +10,7 @@ use act_door::Turn;
 
 use super::entries::{Entry, Index, put, put_as_in, when_free};
 use atlas_contract::coded_error::coded;
+use git_calls::index_lock::IndexLock;
 use git_review::discard::clear;
 use git_review::held_text::{Act, Aside, Left, is_free, on_another_disk};
 
@@ -120,7 +120,7 @@ impl<'a> IndexBefore<'a> {
     /// `false` when it is no longer as the press made it.
     fn put_whole_back(&self, known: &Index) -> Result<bool, String> {
         when_free(|| {
-            let lock = Lock::take(self.file.with_extension("lock")).map_err(|it| not_kept(&it))?;
+            let lock = IndexLock::take(&self.file).map_err(|it| not_kept(&it))?;
             let now = Index::read(self.repo_root)?;
             if now == *known {
                 return Ok(true);
@@ -133,50 +133,14 @@ impl<'a> IndexBefore<'a> {
         })
     }
 
-    fn write(&self, lock: Lock) -> std::io::Result<()> {
-        let mut file = fs::File::options().write(true).open(&lock.file)?;
-        file.write_all(&self.bytes)?;
-        file.sync_all()?;
-        file.set_modified(self.written)?;
-        drop(file);
-        fs::set_permissions(&lock.file, fs::metadata(&self.file)?.permissions())?;
-        lock.becomes(&self.file)
+    fn write(&self, lock: IndexLock) -> std::io::Result<()> {
+        let now = fs::metadata(&self.file)?;
+        lock.write(&self.bytes, self.written, now.permissions())?;
+        lock.becomes_index()
     }
 }
 
-/// Git's own lock of the index, which goes when this is dropped.
-struct Lock {
-    file: PathBuf,
-    is_held: bool,
-}
-
-impl Lock {
-    fn take(file: PathBuf) -> std::io::Result<Self> {
-        let taken = fs::File::options().write(true).create_new(true).open(&file);
-        taken.map_err(|error| std::io::Error::new(error.kind(), format!("index.lock: {error}")))?;
-        Ok(Self {
-            file,
-            is_held: true,
-        })
-    }
-
-    fn becomes(mut self, index: &Path) -> std::io::Result<()> {
-        fs::rename(&self.file, index)?;
-        // Whatever stands under the name from now on is another Git's.
-        self.is_held = false;
-        Ok(())
-    }
-}
-
-impl Drop for Lock {
-    fn drop(&mut self) {
-        if self.is_held {
-            let _ = fs::remove_file(&self.file);
-        }
-    }
-}
-
-fn not_kept(error: &std::io::Error) -> String {
+pub(super) fn not_kept(error: &std::io::Error) -> String {
     coded("git-command-failed", format!("index: {error}"))
 }
 

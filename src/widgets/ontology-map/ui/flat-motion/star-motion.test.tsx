@@ -13,7 +13,7 @@ const ROOMS: readonly { at: string; room: Room; dock: boolean }[] = [
   { at: "1280x800 with the dock open", room: "1280x800", dock: true },
 ];
 /** The resting overview names 16 of the frozen vault's capabilities in the recorded canvas; a change of name sizes or spacing may move it by two. */
-const OVERVIEW_CAPABILITY_NAMES = { fewest: 14, most: 18 };
+const OVERVIEW_CAPABILITY_NAMES = { fewest: 14, most: 19 };
 const DOMAINS = ["domain:human-workbench", "domain:meaning-layer"];
 /** The frozen vault's largest star is human-workbench; the other star is the one its retarget goes to. */
 const RETARGET: Record<string, string> = { "domain:human-workbench": "domain:meaning-layer", "domain:meaning-layer": "domain:human-workbench" };

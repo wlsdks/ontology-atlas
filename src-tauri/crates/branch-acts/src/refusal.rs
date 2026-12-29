@@ -34,6 +34,17 @@ pub(crate) enum BranchRefusal {
         /// over them unasked.
         ignored: Vec<String>,
     },
+    /// A merge that was cut off or given up left these: they have the very text it was to bring, are in no
+    /// commit, and are nobody's work. They go before it is merged again. Files of the person's in the way are told first.
+    LeftByMerge {
+        files: Vec<String>,
+    },
+    /// Only a look tells it: a Pull or a merge that was cut off left edits that are not in the folder and
+    /// in these commits alone. The act is offered all the same: its press merges nothing, puts them on the
+    /// list of stashes and answers `found-aside`.
+    EditsAside {
+        commits: Vec<String>,
+    },
     /// Committed text here and what the stash holds do not go together.
     Clash {
         files: Vec<String>,
@@ -96,6 +107,44 @@ pub(crate) enum BranchRefusal {
     BranchGone {
         branch: String,
     },
+    /// The branch to merge in is not at the commit the person saw; `commit` is where it is.
+    OtherMoved {
+        branch: String,
+        commit: String,
+    },
+    /// The checked-out branch has every commit of it.
+    AlreadyIn {
+        branch: String,
+    },
+    /// A commit is checked out alone, so a merge would be on no branch.
+    OnNoBranch,
+    /// The merge would stop at these, and the press was for one that does not.
+    Conflicts {
+        files: Vec<String>,
+    },
+    NotForeseen {
+        because: NotForeseen,
+    },
+    /// The person's settings allow no merge commit here (`merge.ff = only`), and both sides have
+    /// commits.
+    OnlyForward,
+    /// The two have no commit in common.
+    Unrelated,
+    /// Only the repository's own settings name the program that merges these files, and Atlas starts
+    /// none of those.
+    OwnMerge {
+        files: Vec<String>,
+    },
+    /// No name or no email is set, and Git would make one up.
+    NoIdentity,
+    /// The last move of the branch was not that merge.
+    NotTheLast,
+    /// A branch of a remote has it, as this computer last saw the remote. That none does is no proof:
+    /// nobody asked the remote.
+    KnownOnRemote {
+        /// `<remote>/<branch>`.
+        on: String,
+    },
     CommitGone {
         commit: String,
     },
@@ -122,6 +171,25 @@ pub(crate) enum NotStashable {
     OnlyAnnounced,
     /// It stands where a committed file or folder was.
     InPlaceOfCommitted,
+}
+
+/// Why nobody can say what a merge would do.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum NotForeseen {
+    /// A setting, as Git writes it.
+    Setting {
+        setting: String,
+    },
+    GitTooOld,
+    TooLong,
+    /// The text of these files is not on this computer: the clone was made without all its content.
+    NotFetched {
+        files: Vec<String>,
+    },
+    OnlyForward,
+    Unrelated,
+    NoCommit,
 }
 
 #[wire(output)]

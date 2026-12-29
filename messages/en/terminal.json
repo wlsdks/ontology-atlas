@@ -3,6 +3,7 @@
   "leaveHintLinux": "Control, Shift and semicolon leave the terminal.",
   "ended": "The program has ended.",
   "problem": "The terminal had a problem. What you just typed may not have arrived.",
+  "untyped": "The shell did not come to its prompt, so “{line}” was not typed.",
   "drop": "Drop to type the path",
   "tooMuchOutput": "Too much output to read aloud. Move through the lines to read it.",
   "find": {

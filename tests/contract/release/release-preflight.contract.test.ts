@@ -52,9 +52,11 @@ it("builds Apple Silicon releases on the supported macOS 15 runner", () => {
 describe("the checker tests that run on Linux lose no case", () => {
   /**
    * `test:desktop:check` runs on Linux in Checks, where a test that needs a macOS tool skips itself
-   * and reports green. Every such file therefore also runs in the release's macOS build job.
+   * and reports green. Every such file therefore also runs in the macOS job of the
+   * Rust checks a release needs, and not in the build, which empties the tests before it starts.
    */
-  const job = (name: string) => workflow.split(`\n  ${name}:\n`)[1]?.split(/\n {2}[a-z][a-z-]*:\n/)[0] ?? "";
+  const rustChecks = readFileSync(join(root, ".github/workflows/windows-beta-check.yml"), "utf8");
+  const job = (name: string) => rustChecks.split(`\n  ${name}:\n`)[1]?.split(/\n {2}[a-z][a-z-]*:\n/)[0] ?? "";
 
   it("runs on macOS every checker test file that reads the platform or skips a case", () => {
     const files = pkg.scripts["test:desktop:check"]
@@ -71,7 +73,7 @@ describe("the checker tests that run on Linux lose no case", () => {
     const platformBound = files.filter((file) => /process\.platform|os\.platform|(?<![-\w])skip(?![-\w])|\.skip\(|skipIf\(|\.todo\(/.test(readFileSync(join(root, file), "utf8")));
     expect(platformBound.length, "no platform-bound checker test found; this case would idle").toBeGreaterThan(0);
     for (const file of platformBound) {
-      expect(job("build-macos"), `${file} reads the platform or skips a case and no macOS job runs it`).toContain(file);
+      expect(job("check-rust-macos"), `${file} reads the platform or skips a case and no macOS job runs it`).toContain(file);
     }
   });
 });

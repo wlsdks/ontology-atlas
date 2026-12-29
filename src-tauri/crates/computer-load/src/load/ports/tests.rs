@@ -468,3 +468,48 @@ fn ports_the_kernel_refuses_are_not_read_and_leave_the_sample_standing() {
     mac.ports.clear();
     assert_eq!(rows(&mut mac, &[20]), []);
 }
+
+/// Whoever holds it, what an agent started is a server; outside agents an app with a folder is none, and a
+/// runtime whose own name is all there is may be one left behind.
+#[test]
+fn what_an_agent_holds_or_a_person_left_on_is_a_server_and_an_app_is_none() {
+    use PortHolder::{Agent, Macos, Outside, OutsideAgent, Session};
+    use ToolGroup::{Node, Other, Python};
+    let named = |name: &str| PlainText::name(name).expect("a name");
+    let row =
+        |holder, tool, name: Option<&str>, script: Option<&str>, folder: Option<&str>| PortRow {
+            ports: vec![3000],
+            holder,
+            is_server: false,
+            tool,
+            name: name.map(named),
+            app: None,
+            script: script.map(named),
+            folder: folder.map(named).into_iter().collect(),
+            started_at: None,
+            memory_bytes: None,
+            stop_pid: None,
+        };
+    for (row, is_one) in [
+        (
+            row(Session { pid: 1 }, Other, Some("Store"), None, None),
+            true,
+        ),
+        (
+            row(OutsideAgent, ToolGroup::Agent, None, None, Some("base")),
+            true,
+        ),
+        (row(Agent, Other, Some("Preview"), None, None), true),
+        (row(Outside, Python, None, None, Some("api")), true),
+        (row(Outside, Node, None, None, None), true),
+        (row(Outside, Other, None, Some("run.sh"), None), true),
+        (
+            row(Outside, Other, Some("Containers"), None, Some("base")),
+            false,
+        ),
+        (row(Outside, Node, Some("Sample Chat"), None, None), false),
+        (row(Macos, Node, None, Some("x.js"), Some("x")), false),
+    ] {
+        assert_eq!(row.runs_a_server(), is_one, "{row:?}");
+    }
+}

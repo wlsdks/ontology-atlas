@@ -36,6 +36,16 @@ describe('useTypingShortcuts', () => {
     expect(onFire).toHaveBeenCalledTimes(1);
   });
 
+  it('fires once for a held key that asks for it, and keeps the repeats from everyone else', () => {
+    const onFire = vi.fn();
+    renderHook(() => useTypingShortcuts([{ combo: { key: 't', meta: true }, onFire, once: true }]));
+    press({ key: 't', code: 'KeyT', metaKey: true });
+    const repeat = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 't', code: 'KeyT', metaKey: true, repeat: true });
+    window.dispatchEvent(repeat);
+    expect(onFire).toHaveBeenCalledTimes(1);
+    expect(repeat.defaultPrevented).toBe(true);
+  });
+
   it('answers from a field held while it saves, and leaves one being typed in alone', () => {
     const onFire = vi.fn();
     renderHook(() => useTypingShortcuts([{ combo: { key: 'z', meta: true }, onFire }]));

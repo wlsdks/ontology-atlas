@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
+import { Search } from "lucide-react";
 import { useTranslations } from "use-intl";
 
 import { cn } from "@/shared/lib/cn";
 import { Checkbox, Chip, controlClass } from "@/shared/ui";
 import { Input } from "@/shared/ui/fields/input";
+import { ICON_SIZE } from "@/shared/ui/tokens/icon-size";
 
 import { isNarrowed, NOT_NARROWED, type Narrowing } from "../../lib/narrowing";
 import { LineCounts } from "./LineCounts";
@@ -73,18 +75,21 @@ export function FilesHeading({ total, lines, ticked, leftOut, isLeftOutOnly, onT
       {saidUnder}
       {narrowing ? (
         <div className="flex items-center gap-2 pt-1 pb-2">
-          <Input
-            type="search"
-            size="sm"
-            aria-label={t("files.narrow")}
-            placeholder={t("files.narrow")}
-            data-testid="git-narrow"
-            value={text}
-            onChange={(event) => onNarrow({ text: event.target.value, documentsOnly })}
-            className="min-w-0 flex-1 [&_input:placeholder-shown::-webkit-search-cancel-button]:hidden"
-          />
+          <div className="relative min-w-0 flex-1">
+            <Search aria-hidden size={ICON_SIZE.md} className="pointer-events-none absolute top-1/2 left-2.5 z-1 -translate-y-1/2 text-[color:var(--color-text-tertiary)]" />
+            <Input
+              type="search"
+              size="md"
+              aria-label={t("files.narrow")}
+              placeholder={t("files.narrow")}
+              data-testid="git-narrow"
+              value={text}
+              onChange={(event) => onNarrow({ text: event.target.value, documentsOnly })}
+              className="[&_input]:pl-8 [&_input:placeholder-shown::-webkit-search-cancel-button]:hidden"
+            />
+          </div>
           {narrowing.hasOthers ? (
-            <Chip size="sm" active={documentsOnly} aria-pressed={documentsOnly} hoverInk="strong" data-testid="git-documents-only" onClick={() => onNarrow({ text, documentsOnly: !documentsOnly })} className="shrink-0">
+            <Chip size="md" active={documentsOnly} aria-pressed={documentsOnly} hoverInk="strong" data-testid="git-documents-only" onClick={() => onNarrow({ text, documentsOnly: !documentsOnly })} className="shrink-0">
               {t("files.documentsOnly")}
             </Chip>
           ) : null}

@@ -12,13 +12,11 @@ import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 import { cn } from '@/shared/lib/cn';
 import { controlClass } from '@/shared/ui/control-class';
-import { CHROME_CHIP_COMPACT_BELOW_XL, ChromeChip } from '@/shared/ui/controls/chrome-chip';
-import { ChromeSegment } from '@/shared/ui/controls/chrome-group';
-import type { FolderCrumbPlace } from '@/shared/ui/layout/folder-crumb';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { Surface } from '@/shared/ui/surfaces/surface';
-import { menuRow, menuRowNote, menuRule, menuSurface, type MenuGround } from '@/shared/ui/surfaces/menu-surface';
+import { menuRow, menuRowNote, menuRule, menuSurface } from '@/shared/ui/surfaces/menu-surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
+import { passFocusToNextPane, takePassedFocus } from '../model/focus-across-panes';
 import { useForgetFolders } from '../model/use-forget-folders';
 import { recentVaultRowKey, type RecentVaultRow } from '../lib/recent-vault-row';
 import { measureSwitcherPlacement, type SwitcherPlacement } from '../lib/switcher-placement';
@@ -58,7 +56,7 @@ const POPOVER_WIDTH_PX = 416;
  * on a map it would start in the middle of the panels beside the bar and cut them, and no other menu
  * of the map dims it.
  */
-function SwitcherScrim({ open, top, dims }: { open: boolean; top: number; dims: boolean }) {
+function SwitcherScrim({ open, top }: { open: boolean; top: number }) {
   const { mounted, exiting } = usePanelPresence(open);
   if (!mounted) return null;
   return (
@@ -66,7 +64,7 @@ function SwitcherScrim({ open, top, dims }: { open: boolean; top: number; dims: 
       aria-hidden
       data-testid="vault-switch-scrim"
       style={{ top }}
-      className={`fixed inset-x-0 bottom-0 z-40 ${dims ? 'bg-[color:var(--color-backdrop-medium)]' : ''} ${exiting ? 'app-settings-scrim-out' : 'app-settings-scrim-in'}`}
+      className={`fixed inset-x-0 bottom-0 z-40 bg-[color:var(--color-backdrop-medium)] ${exiting ? 'app-settings-scrim-out' : 'app-settings-scrim-in'}`}
     />
   );
 }
@@ -79,32 +77,13 @@ const POPOVER_MAX_HEIGHT_PX = 640;
 export const SwitcherHeaderFactContext = createContext<ReactNode>(null);
 
 /**
- * A switch swaps the page for the opening pane and back, and each pane draws its own chip: a chip
- * that held focus as it left hands it to the next chip that mounts, unless the person presses a key
- * or the pointer first, so focus never moves later than their own next action.
- */
-let focusPassesToNextChip = false;
-
-function passFocusToNextChip() {
-  if (focusPassesToNextChip) return;
-  focusPassesToNextChip = true;
-  const drop = () => {
-    focusPassesToNextChip = false;
-    window.removeEventListener('keydown', drop, true);
-    window.removeEventListener('pointerdown', drop, true);
-  };
-  window.addEventListener('keydown', drop, true);
-  window.addEventListener('pointerdown', drop, true);
-}
-
-/**
- * The open folder's name as a chip that opens the folder switcher: quiet text at the start of a
- * page's title bar (`bar`), a chrome chip leading a map's top chrome (`map`), or the first segment
- * of a chrome bar (`segment`), which owns no border of its own. Renders only while a
+ * The open folder's name as a chip that opens the folder switcher: quiet text after the page's name
+ * in every title bar, a map's too. Renders only while a
  * folder is open: the chooser and the sample have no folder to name. `onNew` opens the New steps,
- * which the shell owns: a feature cannot import the widget that holds them.
+ * which the shell owns: a feature cannot import the widget that holds them. With `standIn`, the
+ * control that names the folder in the chip's place, no chip is drawn: ⌘O opens the switcher under it.
  */
-export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onNew?: () => void }) {
+export function VaultSwitchChip({ onNew, standIn }: { onNew?: () => void; standIn?: HTMLButtonElement | null }) {
   const t = useTranslations('vaultSwitch');
   const tExample = useTranslations('firstRun.example');
   const vault = useLocalVault('example', 'handle', 'recentVaults', 'status');
@@ -115,15 +94,16 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const setTrigger = useCallback((node: HTMLButtonElement | null) => {
     triggerRef.current = node;
-    if (!node || !focusPassesToNextChip) return;
-    focusPassesToNextChip = false;
-    const active = document.activeElement;
-    if (!active || active === document.body) node.focus({ preventScroll: true });
+    if (node) takePassedFocus(node);
   }, []);
+  const isStoodIn = standIn !== undefined;
+  useLayoutEffect(() => {
+    if (isStoodIn) triggerRef.current = standIn;
+  }, [isStoodIn, standIn]);
   /* A layout cleanup runs before React detaches the trigger, so it still sees the focus. */
   useLayoutEffect(() => () => {
     if (!triggerRef.current || document.activeElement !== triggerRef.current) return;
-    passFocusToNextChip();
+    passFocusToNextPane();
   }, []);
   /* Portalled to `document.body` so INDEX cannot paint over it, hence coordinates; `app-chrome-interaction.spec.ts` measures the placement by elementFromPoint. */
   const [anchor, setAnchor] = useState<SwitcherPlacement | null>(null);
@@ -304,7 +284,6 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
   const triggerProps = {
     type: 'button',
     'data-testid': 'vault-switch-chip',
-    'data-place': place,
     'data-example': example ? 'true' : undefined,
     'aria-expanded': open,
     /* `dialog`, not `menu`: without `menuitem` children VoiceOver announces an empty menu. */
@@ -323,7 +302,6 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
   } as const;
   /* Trimmed in JS, not `direction: rtl` (bidi reorders punctuation). */
   const label = chipLabel(name);
-  const ground: MenuGround = place === 'bar' ? 'app' : 'map';
   const chevron = (
     <ChevronDown
       size={ICON_SIZE.sm}
@@ -334,7 +312,7 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
 
   return (
     <div ref={ref} className="relative flex shrink-0">
-      {place === 'bar' ? (
+      {isStoodIn ? null : (
         <button
           {...triggerProps}
           className={controlClass({
@@ -351,34 +329,13 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
           <span data-chip-label className={cn('min-w-0 truncate', busy && 'animate-pulse')}>{label}</span>
           {chevron}
         </button>
-      ) : place === 'segment' ? (
-        <ChromeSegment
-          {...triggerProps}
-          active={open}
-          tone="secondary"
-          icon={<HardDrive className={busy ? 'animate-pulse' : undefined} />}
-          badge={chevron}
-          className="max-w-64 aria-disabled:cursor-progress aria-disabled:opacity-55 [&_[data-chip-label]]:font-[var(--font-weight-signature)] [&>svg:last-child]:size-3"
-        >
-          {label}
-        </ChromeSegment>
-      ) : (
-        <ChromeChip
-          {...triggerProps}
-          active={open}
-          icon={<HardDrive className={busy ? 'animate-pulse' : undefined} />}
-          className={cn('max-w-64 aria-disabled:cursor-progress aria-disabled:opacity-55', CHROME_CHIP_COMPACT_BELOW_XL, 'max-xl:[&_[data-chip-label]]:hidden max-xl:[&>svg:last-child]:hidden')}
-          badge={chevron}
-        >
-          {label}
-        </ChromeChip>
       )}
 
       {/* Gated on the anchor alone so `Surface` can play its exit and fire `onExited`. */}
       {anchor && typeof document !== 'undefined'
         ? createPortal(
       <>
-      <SwitcherScrim open={open} top={anchor.scrimTop} dims={place === 'bar'} />
+      <SwitcherScrim open={open} top={anchor.scrimTop} />
       <Surface
         open={open}
         origin="top left"
@@ -391,7 +348,7 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
         onExited={returnFocusIfLost}
         {...transientSurface('anchored')}
         style={{ top: anchor.top, left: anchor.left, width: anchor.width, maxHeight: anchor.maxHeight }}
-        className={cn('fixed z-50 overflow-y-auto', menuSurface(ground))}
+        className={cn('fixed z-50 overflow-y-auto', menuSurface('app'))}
       >
         <div>
         {/* The current folder, then New and Open in the File-menu order, above the list so a long list never hides them. */}
@@ -404,21 +361,21 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
           ) : null}
         </p>
         {path ? (
-          <FolderPathLine path={path} className={cn('mx-2.5 mb-1.5 font-mono text-caption', ground === 'map' ? 'text-[color:var(--map-panel-text-secondary)]' : 'text-[color:var(--color-text-quaternary)]')} />
+          <FolderPathLine path={path} className={"mx-2.5 mb-1.5 font-mono text-caption text-[color:var(--color-text-quaternary)]"} />
         ) : null}
         {headerFact ? (
-          <p data-testid="vault-switch-header-fact" className={cn('px-2.5 pb-1.5', menuRowNote(ground))}>
+          <p data-testid="vault-switch-header-fact" className={cn('px-2.5 pb-1.5', menuRowNote('app'))}>
             {headerFact}
           </p>
         ) : null}
-        <div className={menuRule(ground)} aria-hidden />
+        <div className={menuRule('app')} aria-hidden />
         {onNew ? (
           <button
             type="button"
             data-testid="vault-switch-new"
             onClick={handleNew}
             disabled={busy}
-            className={menuRow(ground)}
+            className={menuRow('app')}
           >
             <FolderPlus aria-hidden />
             <span className="min-w-0 truncate">
@@ -431,7 +388,7 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
           data-testid="vault-switch-pick-other"
           onClick={handlePick}
           disabled={busy}
-          className={menuRow(ground)}
+          className={menuRow('app')}
         >
           <FolderOpen aria-hidden />
           <span className="min-w-0 truncate">
@@ -444,7 +401,7 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
             data-testid="vault-switch-close-example"
             onClick={handleCloseExample}
             disabled={busy}
-            className={menuRow(ground)}
+            className={menuRow('app')}
           >
             <X aria-hidden />
             <span className="min-w-0 truncate">{tExample('close')}</span>
@@ -452,14 +409,13 @@ export function VaultSwitchChip({ place, onNew }: { place: FolderCrumbPlace; onN
         ) : null}
         {alternatives.length > 0 ? (
           <>
-            <div className={menuRule(ground)} aria-hidden />
-            <p className={cn('px-2.5 pb-1.5 pt-1', menuRowNote(ground))}>
+            <div className={menuRule('app')} aria-hidden />
+            <p className={cn('px-2.5 pb-1.5 pt-1', menuRowNote('app'))}>
               {t('switchTo')}
             </p>
             <RecentVaultList
               records={alternatives}
-              // A well in the menu, of the ground's own hue.
-              className={cn('mx-1 mb-1', ground === 'map' && 'border-[color:var(--map-menu-border)] bg-[color:var(--map-panel-surface)]')}
+              className={"mx-1 mb-1"}
               currentKey={currentKey}
               busy={busy}
               onOpen={handleOpenRecent}

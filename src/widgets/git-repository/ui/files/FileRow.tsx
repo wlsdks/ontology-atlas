@@ -66,8 +66,8 @@ export const FileRow = memo(function FileRow({
       aria-hidden={isLeaving || undefined}
       data-ticked={ticked || undefined}
       className={cn(
-        "items-center",
-        isInView ? cn(GIT_ROW_OPEN, "-right-5 -left-3.5 pr-0") : "-right-2.5 -left-3.5 rounded-card hover:bg-[color:var(--color-overlay-1)]",
+        "-right-2.5 -left-3.5 items-center",
+        isInView ? GIT_ROW_OPEN : "rounded-card hover:bg-[color:var(--color-overlay-1)]",
         isLeaving && "pointer-events-none motion-safe:animate-[overlayFadeOut_var(--motion-fast)_var(--motion-ease)_both]",
       )}
     >
@@ -105,7 +105,7 @@ export const FileRow = memo(function FileRow({
           else if (event.key !== " ") return;
           event.preventDefault();
         }}
-        className={cn("h-8 min-h-0 min-w-0 flex-1 gap-4 py-0 pl-0", isInView ? "pr-5" : "pr-2.5")}
+        className="h-8 min-h-0 min-w-0 flex-1 gap-4 py-0 pl-0 pr-2.5"
       >
         <FileName path={row.path} folder={folder} documentName={documentName} isNameUnique={isNameUnique} isStrong={ticked || row.change === "conflict"} room={room} reason={words.reason} shortReason={words.shortReason} warns={stale} />
         <span className={cn("flex shrink-0 items-baseline gap-4", words.instead?.whole && "max-w-1/2")}>

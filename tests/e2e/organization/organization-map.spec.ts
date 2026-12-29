@@ -92,14 +92,15 @@ test.describe("organization map", () => {
       const panel = page.getByTestId("organization-map-panel");
       const list = page.getByTestId("organization-map-list");
       const add = page.getByTestId("organization-map-add");
-      const chip = page.getByTestId("organization-map-folder-chip");
+      const chip = page.getByTestId("vault-switch-chip");
       const zoom = page.getByTestId("organization-map-zoom");
       const box = async (locator: Locator) => (await locator.boundingBox())!;
       const keyRows = () => page.getByTestId("organization-map-key").locator("li").evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect()).map((rect) => [rect.left, rect.right] as const));
       const clear = async () => {
         const panelLeft = (await box(panel)).x;
         const zoomLeft = (await box(zoom)).x;
-        for (const control of [add, zoom]) expect((await box(control)).x + (await box(control)).width).toBeLessThanOrEqual(panelLeft);
+        expect((await box(zoom)).x + (await box(zoom)).width).toBeLessThanOrEqual(panelLeft);
+        expect((await box(add)).y + (await box(add)).height, "Add stands on the title bar, over the panel").toBeLessThanOrEqual((await box(panel)).y);
         for (const [, right] of await keyRows()) expect(right).toBeLessThanOrEqual(zoomLeft);
         expect((await box(chip)).x + (await box(chip)).width).toBeLessThanOrEqual((await box(add)).x);
       };
@@ -113,7 +114,6 @@ test.describe("organization map", () => {
         await expect(list).toHaveCount(0);
         await page.getByTestId("organization-map-show-list").click();
         await expect(page.getByTestId("organization-map-find")).toBeFocused();
-        expect((await box(list)).x + (await box(list)).width).toBeLessThanOrEqual((await box(chip)).x);
         await clear();
       }
       await panel.getByRole("button", { name: "Close" }).click();
@@ -307,20 +307,19 @@ test.describe("organization map", () => {
       await page.goto("/en/organization/?view=list&document=organization/roles/nobody");
       await expect(page.getByTestId("organization")).toHaveAttribute("data-organization-selection", "work", { timeout: 30_000 });
     });
-    await test.step("the Map is a stage: no page header, Find in the floating list opens a document, a unit in the list brings its hub into view, and at rest no line runs under a mark or behind a title not its own", async () => {
+    await test.step("the Map is a stage under the title bar: Find in the floating list opens a document, a unit in the list brings its hub into view, and at rest no line runs under a mark or behind a title not its own", async () => {
       await page.goto("/en/organization-map/?e2e=1");
       const map = page.getByTestId("organization-map-page");
       await expect(map).toHaveAttribute("data-organization-map-state", "ready", { timeout: 30_000 });
       await page.mouse.move(1, 1);
       await expect.poll(() => asleep(page)).toBe(true);
 
-      // No page header: the canvas has the page, and the list floats on it with what the Map is for.
-      await expect(map.locator("[data-page-header-row]")).toHaveCount(0);
+      // The canvas has the page under the one title bar, and the list floats on it with what the Map is for.
       const list = page.getByTestId("organization-map-list");
       await expect(list.getByTestId("organization-map-purpose")).toBeVisible();
       const canvasBox = (await page.getByTestId("organization-map-canvas").boundingBox())!;
-      const pageBox = (await map.boundingBox())!;
-      expect(canvasBox.y).toBe(pageBox.y);
+      const bar = (await map.locator("[data-page-header-bar]").boundingBox())!;
+      expect(canvasBox.y).toBe(bar.y + bar.height);
 
       // At rest every line keeps its clearance from every mark and title but its two ends',
       // and a line between two families is faint.

@@ -11,9 +11,10 @@ import { deadline } from '@/shared/lib/scheduling/delays';
 /** Past this deadline the list draws anyway, so one unresponsive network volume cannot hold it. */
 const FIRST_ANSWER_DEADLINE_MS = 400;
 
-/** Asks the native side whether each remembered path is still a folder; null until the first answer, so the list is drawn once in its real shape. */
+/** Asks the native side whether each remembered path is still a folder; null until the first answer, so the list is drawn once in its real shape. Another `round` asks again. */
 export function useRecentVaultReachability(
   records: ReadonlyArray<LocalFsHandleRecord>,
+  round = 0,
 ): Record<string, RecentVaultReachability> | null {
   const [states, setStates] = useState<Record<string, RecentVaultReachability> | null>(null);
   /* Keyed on the row keys, since `recentVaults` is rebuilt on every refresh. */
@@ -50,7 +51,7 @@ export function useRecentVaultReachability(
       cancelDeadline();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on `identity`, see above.
-  }, [identity]);
+  }, [identity, round]);
 
   return states;
 }

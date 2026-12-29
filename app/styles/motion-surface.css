@@ -60,3 +60,16 @@
     }
   }
 }
+
+/* How far apart the two branches of the merge question stand; registered so that a window that grows moves them too. */
+@property --merge-lanes-apart {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 68px;
+}
+
+@layer base {
+  .merge-lanes {
+    transition: --merge-lanes-apart var(--motion-settle) var(--motion-ease);
+  }
+}

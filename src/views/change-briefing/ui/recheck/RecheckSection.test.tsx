@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { waitFor } from '@/tests/helpers/wait-for';
 import { IntlProvider } from 'use-intl';
@@ -13,6 +13,8 @@ vi.mock('@tanstack/react-router', async (actual) => ({ ...(await actual<object>(
 vi.mock('../../model/use-read-beside', () => ({ useReadBeside: () => ({ doc: null, open: vi.fn(), leave: vi.fn() }) }));
 import { LocalVaultProvider } from '@/entities/vault-session';
 import { consumeQueuedAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
+import { ownDraftKey } from '@/features/question-answer';
+import { workRuns } from '@/features/work-run';
 import type { MapCheckRecheck } from '@/features/library-rounds';
 import type { MapEvidenceAvailability } from '@/features/vault-ontology';
 import type { CodeSource } from '@/shared/lib/open-vault/evidence-protocol';
@@ -33,9 +35,19 @@ const cited = vi.hoisted(() => ({ counts: vi.fn(), lines: vi.fn() }));
 vi.mock('../../model/use-cited-code', () => ({ useCitedCounts: () => ({ cited: cited.counts(), isRead: true }), useCitedLines: (row: { docSlug: string } | null) => cited.lines(row) }));
 vi.mock('../../model/use-recheck-lines', () => ({ useRecheckLines: (changes: unknown) => (changes === null ? { lines: null, isRead: true } : git.read(changes)) }));
 vi.mock('@/shared/lib/open-vault/git-look', async (actual) => ({ ...(await actual<object>()), lookAtGitAgain: git.look }));
+const folder = vi.hoisted(() => ({ isShown: true }));
+const chat = vi.hoisted(() => ({ send: vi.fn(async () => 'sent'), undo: vi.fn(), show: vi.fn(), turns: new Map<string, object>() }));
+vi.mock('@/widgets/agent-talk-panel', async (actual) => ({
+  ...(await actual<object>()),
+  answerTurns: { read: () => chat.turns, subscribe: () => () => undefined, send: chat.send, undo: chat.undo, showConversation: chat.show, stop: vi.fn(), cancel: vi.fn(), forget: vi.fn() },
+  useFolderAgents: () => 'free',
+  useLeftCommand: () => null,
+  useShownTurn: () => undefined,
+  useUnverifiedConversation: () => ({ route: 'agent', runtime: { label: 'Claude Code' }, dockProps: { keepKey: 'dock' } }),
+}));
 const identity = vi.hoisted(() => ({ read: vi.fn(), set: vi.fn() }));
 vi.mock('@/shared/lib/git/repository/identity', () => ({ gitIdentity: identity.read, gitIdentitySet: identity.set, gitIdentityUndo: vi.fn() }));
-vi.mock('@/features/vault-ontology', async (actual) => ({ ...(await actual<object>()), useOpenFolderRoot: () => '/vault' }));
+vi.mock('@/features/vault-ontology', async (actual) => ({ ...(await actual<object>()), useOpenFolderRoot: () => '/vault', useIsFolderShown: () => folder.isShown }));
 import { useRecheckTabLabel } from './recheck-copy';
 
 const nodes = [
@@ -94,6 +106,9 @@ const still = () => screen.getByTestId('review-still-right');
 
 beforeEach(() => {
   clearArrivalMemory();
+  vi.clearAllMocks();
+  chat.turns = new Map();
+  folder.isShown = true;
   const none: CitedByDocument = new Map();
   cited.counts.mockReturnValue(none);
   cited.lines.mockReturnValue({ code: null, isRead: true, isUnread: false });
@@ -504,21 +519,150 @@ describe('Review', () => {
     expect(board.settle).toHaveBeenLastCalledWith('tidy', [expect.objectContaining({ name: 'relations' }), expect.objectContaining({ name: 'schema' })], expect.objectContaining({ tier: 'tidy' }));
   });
 
-  it('drafts the correction with the document and the lines it cites, and writes nothing', () => {
-    const { page } = parts(1);
-    const settle = vi.fn();
-    cited.lines.mockReturnValue({ code: code('capabilities/p0', [place({ pathNow: 'src/moved.ts', changed: 4 }), place({ path: 'src/b.ts', start: 3, end: 5, pathNow: null, changed: 3 })]), isRead: true, isUnread: false });
-    render(page([], { settle }));
-    fireEvent.click(screen.getByRole('button', { name: 'part 0 is no longer right' }));
-    const ask = screen.getByTestId('review-ask-agent');
-    ask.addEventListener('click', (event) => event.preventDefault());
-    fireEvent.click(ask);
-    const { mode, prompt } = consumeQueuedAgentChatIntent()!;
-    expect(mode).toBe('draft');
-    expect(prompt).toContain('Document: capabilities/p0.md');
-    expect(prompt).toContain('- src/a.ts:L1-L10 (now src/moved.ts)\n- src/b.ts:L3-L5 (the file is gone)');
-    expect(screen.getByTestId('review-edit').getAttribute('href')).toContain('via=review');
-    expect(settle).not.toHaveBeenCalled();
+  it('leaves a part whose correction runs out of the one answer for the tidied ones', () => {
+    const recheck = stalePage();
+    const board = boardFor(recheck, {}, new Map([[SHA, STYLE], [TIDY, STYLE]]));
+    const page = () => view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', board);
+    const shown = render(page());
+    const all = () => screen.queryByTestId('recheck-all-still-true')?.textContent;
+    expect(all()).toBe('All 3 that were only tidied are still right');
+    const slug = recheck.groups.flatMap((group) => group.rows).find((row) => row.name === 'schema')!.docSlug!;
+    const correcting = (phase: string) => {
+      const key = ownDraftKey('correction', '/vault', slug);
+      chat.turns = new Map([[key, { key, rootPath: '/vault', slug, subject: 'correction', phase, outcome: null, undo: 'none', steps: [], typed: 'x', agent: 'Claude Code' }]]);
+      shown.rerender(page());
+    };
+    correcting('writing');
+    expect(all()).toBe('All 2 that were only tidied are still right');
+    fireEvent.click(screen.getByTestId('recheck-all-still-true'));
+    expect(board.settle).toHaveBeenLastCalledWith('tidy', [expect.objectContaining({ name: 'relations' }), expect.objectContaining({ name: 'parser' })], expect.anything());
+    correcting('undone');
+    expect(all()).toBe('All 3 that were only tidied are still right');
+  });
+
+  describe('No longer right', () => {
+    const openFix = (settle = vi.fn(), uncommitted = new Set<string>()) => {
+      const { page } = parts(1);
+      cited.lines.mockReturnValue({ code: code('capabilities/p0', [place({ pathNow: 'src/moved.ts', changed: 4 }), place({ path: 'src/b.ts', start: 3, end: 5, pathNow: null, changed: 3 })]), isRead: true, isUnread: false });
+      const shown = render(page([], { settle, uncommitted }));
+      return { ...shown, settle, again: () => shown.rerender(page([], { settle, uncommitted })) };
+    };
+    const wrong = () => screen.getByRole('button', { name: 'part 0 is no longer right' });
+
+    it('asks what is right in the card, sends it on the press alone, and writes no review', async () => {
+      const { settle } = openFix();
+      expect(screen.queryByTestId('review-fix')).toBeNull();
+      fireEvent.click(wrong());
+      const field = within(screen.getByTestId('review-fix')).getByRole('textbox');
+      expect(field).toHaveFocus();
+      expect(screen.getByTestId('review-correct')).toBeDisabled();
+      fireEvent.change(field, { target: { value: 'It reserves first.' } });
+      expect(chat.send).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId('review-correct'));
+      expect(chat.send).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        slug: 'capabilities/p0', statement: 'part 0', typed: 'It reserves first.', subject: 'correction', from: 'review',
+        cited: ['src/a.ts:L1-L10 (now src/moved.ts)', 'src/b.ts:L3-L5 (the file is gone)'],
+      }));
+      expect(screen.getByTestId('review-edit').getAttribute('href')).toContain('via=review');
+      expect(settle).not.toHaveBeenCalled();
+      await act(async () => {});
+    });
+
+    it('sends nothing while another folder opens over the documents of the one before', () => {
+      const { again } = openFix();
+      fireEvent.click(wrong());
+      const field = () => within(screen.getByTestId('review-fix')).getByRole('textbox');
+      fireEvent.change(field(), { target: { value: 'It reserves first.' } });
+      folder.isShown = false;
+      again();
+      fireEvent.keyDown(field(), { key: 'Enter', metaKey: true, ctrlKey: true });
+      expect(screen.getByTestId('review-correct')).toBeDisabled();
+      expect(chat.send).not.toHaveBeenCalled();
+      expect(field()).toHaveValue('It reserves first.');
+    });
+
+    it('says nothing was refused when the send was pressed twice', async () => {
+      const { again } = openFix();
+      fireEvent.click(wrong());
+      fireEvent.change(within(screen.getByTestId('review-fix')).getByRole('textbox'), { target: { value: 'It reserves first.' } });
+      const key = ownDraftKey('correction', '/vault', 'capabilities/p0');
+      const turn = { key, rootPath: '/vault', slug: 'capabilities/p0', statement: 'part 0', subject: 'correction', typed: 'It reserves first.', agent: 'Claude Code', from: 'review', startedAt: 1, endedAt: null, steps: [], outcome: null, passage: null, undo: 'none', said: null };
+      chat.send.mockImplementationOnce(async () => { chat.turns = new Map([[key, { ...turn, phase: 'writing' }]]); return 'working'; });
+      await act(async () => { fireEvent.click(screen.getByTestId('review-correct')); });
+      chat.turns = new Map([[key, { ...turn, phase: 'undone' }]]);
+      again();
+      expect(screen.getByTestId('review-fix')).not.toHaveTextContent(en.changeBriefing.review.fix.blocked.working);
+      expect(screen.getByTestId('review-correct')).toBeEnabled();
+    });
+
+    it('keeps half-typed words over leaving the page, and opens on them', () => {
+      const first = openFix();
+      fireEvent.click(wrong());
+      fireEvent.change(within(screen.getByTestId('review-fix')).getByRole('textbox'), { target: { value: 'It res' } });
+      first.unmount();
+      openFix();
+      expect(within(screen.getByTestId('review-fix')).getByRole('textbox')).toHaveValue('It res');
+      fireEvent.click(wrong());
+      expect(screen.queryByTestId('review-fix')).toBeNull();
+    });
+
+    const turnIn = ({ again }: { again: () => void }) => (more: object) => {
+      const key = ownDraftKey('correction', '/vault', 'capabilities/p0');
+      chat.turns = new Map([[key, { key, rootPath: '/vault', slug: 'capabilities/p0', statement: 'part 0', subject: 'correction', typed: 'It reserves first.', agent: 'Claude Code', from: 'review', phase: 'settled', startedAt: 1, endedAt: 2, undoable: true, steps: [], outcome: 'written', passage: null, said: null, undo: 'ready', undoFiles: [], ...more }]]);
+      again();
+      return screen.getByTestId('review-fix-turn');
+    };
+    const passage = { line: 9, text: 'It reserves, then charges.', marks: [], stamp: "(a person's answer, 2026-12-28)", under: null };
+
+    it('says written only when the document holds the passage, and Undo is one press', () => {
+      const turn = turnIn(openFix());
+      expect(turn({ phase: 'writing', outcome: null, undo: 'none' })).toHaveAttribute('data-fix-stage', 'writing');
+      expect(screen.queryByTestId('review-fix-undo')).toBeNull();
+      expect(turn({ outcome: 'partly' })).not.toHaveTextContent(en.changeBriefing.review.fix.turn.written);
+      expect(turn({ outcome: 'partly', passage }), 'a stopped turn whose words did land').toHaveTextContent('Claude Code did not finish, but your correction is in the document.');
+      expect(turn({ passage })).toHaveTextContent(en.changeBriefing.review.fix.turn.written);
+      expect(screen.getByTestId('review-fix-passage')).toHaveTextContent('It reserves, then charges.');
+      fireEvent.click(screen.getByTestId('review-fix-undo'));
+      expect(chat.undo).toHaveBeenCalledOnce();
+    });
+
+    it('leads to the conversation of a correction that did not go, where its reason stands', () => {
+      const run = workRuns.beginTurn({ folder: '/vault', folderName: 'vault', owner: 'dock', runtimeId: 'claude', agent: 'Claude Code', door: 'answer', request: '', startedAt: 1, stop: null });
+      const turn = turnIn(openFix());
+      turn({ outcome: 'unchanged', undo: 'none', keepKey: 'dock', sessionId: 's-1' });
+      fireEvent.click(screen.getByTestId('review-fix-conversation'));
+      expect(chat.show).toHaveBeenCalledWith(ownDraftKey('correction', '/vault', 'capabilities/p0'));
+      expect(workRuns.read().turnDoor).toMatchObject({ turnId: run, kind: 'conversation' });
+      turn({ outcome: 'unchanged', undo: 'none', keepKey: 'dock', sessionId: null });
+      expect(screen.queryByTestId('review-fix-conversation'), 'the agent never began').toBeNull();
+    });
+
+    it('asks to commit the correction first only while Still right waits for that', () => {
+      const words = en.changeBriefing.review.fix;
+      const uncommitted = new Set(['capabilities/p0']);
+      const turn = turnIn(openFix(vi.fn(), uncommitted));
+      turn({ passage });
+      expect(screen.getByTestId('recheck-uncommitted')).toBeVisible();
+      expect(screen.getByTestId('review-fix-then')).toHaveTextContent(words.thenCommit);
+      uncommitted.clear();
+      turn({ passage });
+      expect(screen.getByTestId('review-still-right')).toBeVisible();
+      expect(screen.getByTestId('review-fix-then')).toHaveTextContent(words.thenYou);
+    });
+
+    it('closes on a correction that came to nothing, and stays open on one that runs or stands in the document', () => {
+      const turn = turnIn(openFix());
+      turn({ phase: 'undone', undo: 'none' });
+      expect(wrong()).toBeEnabled();
+      fireEvent.click(wrong());
+      expect(screen.queryByTestId('review-fix')).toBeNull();
+      fireEvent.click(wrong());
+      expect(screen.getByTestId('review-fix')).toBeVisible();
+      for (const more of [{ passage }, { phase: 'writing', outcome: null }]) {
+        turn(more);
+        expect(wrong()).toBeDisabled();
+      }
+    });
   });
 
   describe('the evidence', () => {

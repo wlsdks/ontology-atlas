@@ -230,6 +230,15 @@ fn a_ticket_goes_from_its_start_to_its_close_and_the_next_agent_is_told_of_it() 
     assert_eq!(closed["added"], json!(["widen", "close"]));
     assert_eq!(closed["met_without_how"], json!(["heat is shown"]));
     assert_eq!(closed["outside_scope"], json!(["src/contract.ts"]));
+    assert_eq!(closed["in_must_not_change"], json!(["src/contract.ts"]));
+    let widened = first.gets(
+        "update_ticket",
+        &json!({
+            "ticket": "T-1",
+            "widen": { "may_change": ["src/contract.ts"], "why": "the panel needs a new answer" },
+        }),
+    );
+    assert_eq!(widened["in_must_not_change"], json!([]));
 
     let text = shop.ticket(1);
     for line in [

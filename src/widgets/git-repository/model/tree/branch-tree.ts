@@ -3,6 +3,7 @@ import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import { gitRepositoryHistory } from "@/shared/lib/git/repository/history";
 import { branchLine, branchTree } from "@/shared/lib/git/repository/tree";
 
+import { branchHues, type BranchHue } from "../../lib/tree/inks";
 import { MINE, OPENS_TO, type LineState, type OpenedLine, type TreeRead } from "../../lib/tree/rows";
 import { folderMemory } from "../folder-memory";
 
@@ -14,10 +15,12 @@ interface Kept {
   states: ReadonlyMap<string, LineState>;
   /** Merges that stand with all they brought, and places with all their twigs. */
   whole: ReadonlySet<string>;
+  /** Of every branch that had a line since the app started. */
+  hues: ReadonlyMap<string, BranchHue>;
 }
 
 /** The tree of each folder as it was read last, with what a person opened in it. */
-export const branchTrees = folderMemory<Kept>("git-tree", { read: null, isRefused: false, states: new Map(), whole: new Set() });
+export const branchTrees = folderMemory<Kept>("git-tree", { read: null, isRefused: false, states: new Map(), whole: new Set(), hues: new Map() });
 
 /** Rust answers at most this many rows at a time. */
 const PAGE = 200;
@@ -99,7 +102,7 @@ export async function readBranchTree(vaultPath: string): Promise<void> {
       if (next === "moved" || branchTrees.of(vaultPath).read !== before) continue;
       if (!lands()) return;
       const isSame = before !== null && JSON.stringify(before.tree) === JSON.stringify(tree);
-      if (!isSame || branchTrees.of(vaultPath).isRefused) branchTrees.change(vaultPath, { read: isSame ? before : next, isRefused: false });
+      if (!isSame || branchTrees.of(vaultPath).isRefused) branchTrees.change(vaultPath, { read: isSame ? before : next, isRefused: false, hues: branchHues(tree, branchTrees.of(vaultPath).hues) });
       return;
     }
     if (branchTrees.of(vaultPath).read === null && lands()) branchTrees.change(vaultPath, { isRefused: true });

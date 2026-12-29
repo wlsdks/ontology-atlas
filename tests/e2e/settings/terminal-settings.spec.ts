@@ -29,11 +29,12 @@ test('gives every open terminal and the next one the size made here, also after 
   const offer = page.getByTestId('work-text-size');
   await expect(offer).toContainText('16 px in this terminal only');
   await expect.poll(() => textSizeAt(page, 'work-agent', AGENT)).toBe(16);
-  expect(await textSizeAt(page, 'work-terminals', PLAIN), 'the terminal beside it stays').toBe(14);
 
   // Not taken, it leaves at the next key, and the next terminal opens at the usual size.
   await page.keyboard.press('KeyL');
   await expect(offer).toHaveCount(0);
+  await page.getByTestId('work-tab').click();
+  await expect.poll(() => textSizeAt(page, 'work-terminal', PLAIN), 'the terminal beside it stays').toBe(14);
   await openTask(page, 1);
   await expect.poll(() => textSizeAt(page, 'work-agent', 'agent-2')).toBe(14);
 
@@ -44,13 +45,13 @@ test('gives every open terminal and the next one the size made here, also after 
   await expect(offer).toContainText('18 px in this terminal only');
   await page.getByTestId('work-text-size-everywhere').click();
   await expect(offer).toContainText('Every terminal is 18 px now.');
-  await expect.poll(() => textSizeAt(page, 'work-terminals', PLAIN)).toBe(18);
   await expect(agentField(page), 'the press leaves the keyboard in the terminal').toBeFocused();
   await page.getByTestId('work-text-size-undo').click();
-  await expect.poll(() => textSizeAt(page, 'work-terminals', PLAIN)).toBe(14);
   await expect.poll(() => textSizeAt(page, 'work-agent', AGENT)).toBe(18);
 
   await page.getByTestId('work-text-size-everywhere').click();
+  await page.getByTestId('work-tab').click();
+  await expect.poll(() => textSizeAt(page, 'work-terminal', PLAIN)).toBe(18);
   await openTask(page, 1);
   await expect.poll(() => textSizeAt(page, 'work-agent', 'agent-2')).toBe(18);
   await arrive(page);
@@ -102,15 +103,14 @@ test('keeps a half-typed Korean syllable and everything a program prints through
   expect(copied.split('\n').map((text) => text.trim()).filter(Boolean)).toEqual(Array.from({ length: line }, (_, index) => `line ${index + 1}`));
 });
 
-test('shows each choice in the preview and in the terminals behind Settings at once', async ({ page }) => {
+test('shows each choice in the preview and in the terminal behind Settings at once', async ({ page }) => {
   await openTerminals(page, { output: 'ready\r\n' });
   await openTerminalSettings(page);
-  const grounds = () => page.evaluate(() => ['work-agent', 'work-terminals', 'terminal-preview'].map((place) => getComputedStyle(document.querySelector(`[data-testid=${place}] .xterm-scrollable-element`)!).backgroundColor));
+  const grounds = () => page.evaluate(() => ['work-agent', 'terminal-preview'].map((place) => getComputedStyle(document.querySelector(`[data-testid=${place}] .xterm-scrollable-element`)!).backgroundColor));
   await page.getByTestId('terminal-theme-pine').click();
-  await expect.poll(grounds).toEqual(Array(3).fill('rgb(19, 31, 28)'));
+  await expect.poll(grounds).toEqual(Array(2).fill('rgb(19, 31, 28)'));
   await page.getByRole('button', { name: 'Larger' }).click({ clickCount: 2 });
   await expect.poll(() => textSizeAt(page, 'work-agent', AGENT)).toBe(16);
-  await expect.poll(() => textSizeAt(page, 'work-terminals', PLAIN)).toBe(16);
   expect((await heard(page)).typed).toEqual({});
 });
 

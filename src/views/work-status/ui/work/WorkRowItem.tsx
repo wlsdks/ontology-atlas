@@ -9,21 +9,20 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { asksSinceDone, type RowStanding } from '../../model/talk/row-standing';
 import type { TaskChangesRead } from '../../model/work/changes-reader';
 import { isAnsweredUnseen } from '../../model/work/task-asks';
-import { canGoOn, hasEnded } from '../../model/work/work-desk';
+import { canGoOn } from '../../model/work/work-desk';
+import { hasEnded, runsElsewhere, useAge, useRoundAge, waitsForPerson, type WorkRow } from '@/widgets/work-monitor';
 import { useAskQuestion } from '../ask/ask-words';
-import type { ListRow } from '../sessions/list-layout';
-import { useAge, useRoundAge } from '../sessions/use-age';
+import type { ListRow } from '@/widgets/work-monitor';
 import { pageAsks } from './answer/page-asks';
 import { useRowWords } from './came/use-came-words';
 import type { RowCame } from './came/what-came';
 import { WaitAge } from './head/WaitingMark';
 import { Lines } from './Lines';
 import { askedCommandOf, glyphOf } from './row-line';
-import { AgentMark } from './AgentMark';
+import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { StateGlyph } from './StateGlyph';
 import { TaskState, type TaskSpell } from './TaskState';
 import { FOCUS_CLASS, rowClass, rowPressClass } from './work-classes';
-import { runsElsewhere, waitsForPerson, type WorkRow } from './work-rows';
 
 export interface WorkRowItemProps {
   row: WorkRow;
@@ -53,10 +52,12 @@ export interface WorkRowItemProps {
   sessionsReadAtMs: number;
   onChoose: () => void;
   onContinue: () => void;
+  /** Opens the card of its worktree beside the row; an agent started elsewhere has none. */
+  onCard?: (row: HTMLElement) => void;
 }
 
 /** A task of the list, or an agent started elsewhere: its state as a shape, its name, and one line of what it does or asks. */
-export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository, isStopping, stayedListed, endedAtMs, spell, stands: heard, came, changes, continuesThere, nowMs, sessionsReadAtMs, onChoose, onContinue }: WorkRowItemProps) {
+export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository, isStopping, stayedListed, endedAtMs, spell, stands: heard, came, changes, continuesThere, nowMs, sessionsReadAtMs, onChoose, onContinue, onCard }: WorkRowItemProps) {
   const t = useTranslations('workStatus.startWork');
   const { session } = row;
   const task = row.kind === 'task' ? row.task : null;
@@ -89,6 +90,7 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
       data-state={session?.agent.state}
       data-waits={waits || undefined}
       data-unread={isUnread || undefined}
+      onContextMenu={onCard && ((event) => { event.preventDefault(); onCard(event.currentTarget); })}
       className={cn('relative overflow-hidden', rowClass(chosen))}
     >
       <button
@@ -97,6 +99,7 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, repository
         aria-current={chosen || undefined}
         title={repository ? `${name}, ${repository}` : name}
         onClick={onChoose}
+        onKeyDown={onCard && ((event) => { if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) { event.preventDefault(); onCard(line.current!); } })}
         className={cn('grid min-h-14 grid-cols-[0.875rem_minmax(0,1fr)_auto] content-center items-center gap-x-2.5 gap-y-0.5 py-2', rowPressClass)}
       >
         <span className="grid size-3.5">{glyph ? <StateGlyph glyph={glyph} isQuiet={came?.isUnread === false} /> : null}</span>

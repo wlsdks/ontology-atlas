@@ -10,7 +10,7 @@ import type { RunningAgent } from '@/shared/lib/work-status/signals/running-boar
 import en from '../../../../../../messages/en.json';
 import { fileOf, rowsOf } from '../../../model/work/file.fixture';
 import { changesIn, counted, folder } from '../../../model/work/task-changes.fixture';
-import { monitorOf, sessionOf } from '../../../model/monitor.fixture';
+import { monitorOf, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
 import { workDesk } from '../desk';
 import WorkScreen from '../WorkScreen';
 import { keptFiles } from './kept-files';
@@ -38,6 +38,7 @@ vi.mock('@/features/terminal', async (original) => ({
   ),
 }));
 vi.mock('../desk', async () => {
+  const { quietProjectDesk } = await import('../../../model/work/project-desk.fixture');
   const { createWorkDesk } = await import('../../../model/work/work-desk');
   const { scriptedStartedWork } = await import('@/shared/lib/started-work/started-work.fixture');
   const link = scriptedStartedWork({ list: async () => ({ is: 'done', value: [first, second] }) });
@@ -54,7 +55,7 @@ vi.mock('../desk', async () => {
       onMovedAlone: (_rows: () => number, listener: () => void) => { held.moves.push(listener); return () => void held.moves.splice(held.moves.indexOf(listener), 1); },
     };
   };
-  return { workDesk: createWorkDesk({ link, open, end: async () => undefined, runsProgram: async () => null, // Before every answer of this file, so the Enter of one test unsettles no other.
+  return { ...quietProjectDesk(), workDesk: createWorkDesk({ link, open, end: async () => undefined, runsProgram: async () => null, // Before every answer of this file, so the Enter of one test unsettles no other.
     now: () => 1, newId: () => 'box', asksReport: () => true }) };
 });
 

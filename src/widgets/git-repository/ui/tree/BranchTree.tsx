@@ -1,40 +1,51 @@
 import { useCallback, useEffect, useImperativeHandle, useMemo, useState, type KeyboardEvent, type Ref, type RefObject } from "react";
 import { useTranslations } from "use-intl";
 
-import { cn } from "@/shared/lib/cn";
+import type { GitPastCommit } from "@/shared/lib/git/repository/history";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
 import { useRovingRows } from "@/shared/lib/list-rows/use-roving-rows";
 import { useDelayedVisible } from "@/shared/lib/render-timing/use-presence";
-import { GIT_LIST_GROUND } from "@/shared/ui/tokens/git-frame";
 
+import { mostPressing, type AgentState } from "../../lib/agents-on-branches";
 import { besideTitle } from "../../lib/beside-title";
 import { canOpen } from "../../lib/landed-rows";
-import { DAY_HEIGHT } from "../../lib/list-items";
+import { ROW_HEIGHT } from "../../lib/list-items";
 import { readSubject } from "../../lib/read-subject";
-import { laneFacts, markOf, treeStrokes } from "../../lib/tree/lanes";
-import { treeItems, treeSections, type LineState, type TreeRead, type TreeRow, type TreeSection } from "../../lib/tree/rows";
+import { branchInks, isLive, liveBranches, type LaneInk } from "../../lib/tree/inks";
+import { inkOf, laneFacts, livePlaceOf, livePlaceOfLine, markOf, treeStrokes, type LivePlace } from "../../lib/tree/lanes";
+import { NAME_HEIGHT, treeItems, treeSections, type LineState, type TreeRead, type TreeRow, type TreeSection } from "../../lib/tree/rows";
 import { branchTrees, closeLine, readOlderCommits, readOnLine, showWhole } from "../../model/tree/branch-tree";
+import { sideMoving } from "../../model/tree/side-moving";
 import { useMergedCommits } from "../../model/use-merged-commits";
 import type { ListHandle } from "../files/use-file-rows";
 import { useDayWords } from "../history/use-day-words";
 import { useReturn, type SearchReturn } from "../history/use-return";
 import { useListWindow } from "../use-list-window";
 import { Lanes } from "./Lanes";
-import { HeadingLine, HeldLine, STAYING_HEADING, TreeCommitRow, TreeHeading, TreeMoreRow, type HeadingWords } from "./TreeRows";
+import { HeldLine, StayingBranch, TreeCommitRow, TreeHeading, TreeMoreRow, type AgentPlace, type HeadingAnswer, type HeadingWords, type TwigWords } from "./TreeRows";
 import { useHeldPlace } from "./use-held-place";
+import { useLandingMotion } from "./use-landing-motion";
 
 /** Fewer rows than this below the last drawn one ask for the next page of the trunk. */
 const ROWS_AHEAD = 40;
-const STANDS_OVER = { ceiling: DAY_HEIGHT };
+const STANDS_OVER = { ceiling: NAME_HEIGHT };
 const HASH_LETTERS = 7;
 
-const hashOf = (row: TreeRow | undefined): string | null => (row === undefined || row.kind === "more" ? null : row.commit.hash);
+const dayOf = ({ isoTime }: GitPastCommit): string => new Date(isoTime).toDateString();
+const hashOf = (row: TreeRow | undefined): string | null => (row === undefined || row.kind === "more" || row.kind === "live" ? null : row.commit.hash);
+
+function agentAt(agents: ReadonlyMap<string, AgentState>, names: readonly (string | null | undefined)[], place: LivePlace | null, movingBeside: ReadonlySet<string>): AgentPlace | null {
+  const state = mostPressing(names.flatMap((name) => agents.get(name ?? "") ?? []));
+  return place === null || state === null ? null : { state, place, isStill: names.some((name) => movingBeside.has(name ?? "")) };
+}
 
 /** The branches of the repository beside two lines, the checked-out one's on top and the default branch's under it. */
-export function BranchTree({ ref, vaultPath, read, upstream, ownName, opened, room, scrollRef, returnTo, onReturned, onOpen }: {
+export function BranchTree({ ref, vaultPath, read, agents, upstream, ownName, opened, room, scrollRef, returnTo, landing, said, onReturned, onOpen }: {
   ref?: Ref<Pick<ListHandle, "focus">>;
   vaultPath: string;
   read: TreeRead;
+  /** The agents seen on each branch, by its name. */
+  agents: ReadonlyMap<string, AgentState>;
   /** Where the remote's branch stood at the last fetch. */
   upstream: { name: string; hash: string } | null;
   /** The name this repository commits with. */
@@ -43,15 +54,20 @@ export function BranchTree({ ref, vaultPath, read, upstream, ownName, opened, ro
   room: number;
   scrollRef: RefObject<HTMLElement | null>;
   returnTo: SearchReturn | null;
+  /** The commit a merge just made, or moved to, and the branch that came in. */
+  landing: { before: string; commit: string; isMerge: boolean; theirs: string } | null;
+  /** What a merge came to, in the heading of the checked-out branch. */
+  said: HeadingAnswer | null;
   onReturned: () => void;
   onOpen: (hash: string) => void;
 }) {
   const t = useTranslations("atlasGit.tree");
   const says = useTranslations("atlasGit");
   const dayWords = useDayWords();
+  const [{ branches: movingBeside }] = sideMoving.use(vaultPath);
   const { tree } = read;
   const { trunk, mine } = tree;
-  const [{ states: asked, whole }] = branchTrees.use(vaultPath);
+  const [{ states: asked, whole, hues }] = branchTrees.use(vaultPath);
   const { opened: merges, merged, failed, toggle: toggleMerge, readMore } = useMergedCommits(vaultPath);
   const isWaiting = [...asked.values()].includes("asked") || [...merges].some((hash) => !merged.has(hash));
   const isLate = useDelayedVisible(isWaiting);
@@ -62,17 +78,18 @@ export function BranchTree({ ref, vaultPath, read, upstream, ownName, opened, ro
     return all;
   }, [asked, isLate, merges, merged, failed]);
 
-  const sections = useMemo(() => treeSections(read, { states, merges, merged, whole }), [read, states, merges, merged, whole]);
+  const live = useMemo(() => liveBranches(read, agents), [read, agents]);
+  const sections = useMemo(() => treeSections(read, { states, merges, merged, whole }, live), [read, states, merges, merged, whole, live]);
   const { items, rows } = useMemo(() => treeItems(sections), [sections]);
   const itemOfRow = useMemo(() => items.flatMap((item, place) => (item.kind === "row" ? [place] : [])), [items]);
-  const facts = useMemo(() => laneFacts(read), [read]);
+  const facts = useMemo(() => laneFacts(read, branchInks(tree, hues, live), new Set([...agents].flatMap(([name, state]) => (isLive(state) ? [name] : [])))), [read, tree, hues, live, agents]);
   const strokes = useMemo(() => treeStrokes(items, rows, facts), [items, rows, facts]);
 
   /** The row with the keyboard's focus, by its name: rows come and go over it. */
   const [focused, setFocused] = useState<{ key: string; index: number } | null>(null);
   const focusedAt = focused === null ? -1 : rows[focused.index]?.key === focused.key ? focused.index : rows.findIndex(({ key }) => key === focused.key);
   const { listRef, height, drawn, first, rendered, showItem } = useListWindow(items, scrollRef, focusedAt === -1 ? null : (itemOfRow[focusedAt] ?? null), STANDS_OVER);
-  useHeldPlace(items, scrollRef, listRef, DAY_HEIGHT);
+  useHeldPlace(items, scrollRef, listRef, NAME_HEIGHT);
   const showRow = useCallback((index: number) => showItem(itemOfRow[index] ?? 0), [showItem, itemOfRow]);
   const { onKeyDown, onRowFocus, tabIndexOf } = useRovingRows({ count: rows.length, listRef, scrollToRow: showRow, rendered });
   const onFocus = useCallback(
@@ -178,40 +195,80 @@ export function BranchTree({ ref, vaultPath, read, upstream, ownName, opened, ro
       if (openableOf(row) !== null && row.isOpen !== isWanted) toggle(index, isWanted);
       return;
     }
-    if (isWanted || row.under === null) return;
+    if (isWanted || row.kind === "live" || row.under === null) return;
     const holder = rows.findIndex(({ key }) => key === row.under);
     focusRow(holder);
     toggle(holder, false);
   };
 
+  /** The newest commit of each day on a line. The default branch's name says the first one. */
+  const dayStarts = useMemo(() => {
+    const starts = new Set<string>();
+    for (const section of sections) {
+      const onLine = section.rows.filter((row) => row.kind === "commit");
+      const saysDay = section.of === "trunk" && (!facts.isTrunkMine || section.isFurther);
+      onLine.forEach((row, place) => {
+        const before = onLine[place - 1];
+        if (before === undefined ? !saysDay : dayOf(before.commit) !== dayOf(row.commit)) starts.add(row.key);
+      });
+    }
+    return starts;
+  }, [sections, facts]);
+
+  // Kept while nothing in it changes, or every row would be drawn again with each answer.
+  const words = useMemo(() => {
+    const said = new Map<string, TwigWords>();
+    for (const row of rows) {
+      if (row.kind !== "twig" && row.kind !== "live") continue;
+      const names = row.kind === "twig" ? row.twig.names : [row.name];
+      said.set(row.key, { names, commits: row.kind === "twig" ? row.twig.commits : null, ink: inkOf(row, facts), agent: agentAt(agents, names, livePlaceOf(row, facts), movingBeside) });
+    }
+    return said;
+  }, [rows, facts, agents, movingBeside]);
+
   const headingOf = (section: TreeSection, firstRow = 0): HeadingWords => {
-    if (section.of === "nothing" || section.of === "unknown") return { name: t(section.of), beside: null };
+    if (section.of === "nothing" || section.of === "unknown") return { name: t(section.of), ink: null, agent: null, beside: null };
     const isOneLine = section.of === "trunk" && facts.isTrunkMine;
     if (section.of === "mine" || (isOneLine && !section.isFurther && firstRow === 0)) {
       const name = section.of === "mine" ? mine?.checkedOut : trunk?.name;
-      return name ? { name, beside: t("current") } : { name: (mine?.hash ?? "").slice(0, HASH_LETTERS), beside: t("currentCommit") };
+      const at = section.of === "mine" ? "mine" : "trunk";
+      return name
+        ? { name, ink: "mine", agent: agentAt(agents, [name], livePlaceOfLine(at, name, facts), movingBeside), beside: t("current"), said }
+        : { name: (mine?.hash ?? "").slice(0, HASH_LETTERS), ink: "mine", agent: null, beside: t("currentCommit") };
     }
     const day = section.rows.slice(firstRow).find((row) => row.kind === "commit") ?? section.rows.findLast((row) => row.kind === "commit");
-    const isMineBehind = trunk?.name === mine?.checkedOut && !facts.isTrunkMine;
-    const name = (isMineBehind ? trunk?.against : null) ?? trunk?.name ?? (trunk?.hash ?? "").slice(0, HASH_LETTERS);
-    return { name, beside: day?.kind === "commit" ? dayWords(day.commit.isoTime).text : null };
+    // The local branch can stand on an older commit than the line shows: the line is then origin's alone.
+    const isHere = trunk === null || trunk.name === null || trunk.names.includes(trunk.name);
+    const name = (isHere ? null : trunk.against) ?? trunk?.name ?? (trunk?.hash ?? "").slice(0, HASH_LETTERS);
+    // Its name stands again over older commits, where nobody works.
+    const agent = isHere && firstRow === 0 && !section.isFurther ? agentAt(agents, [trunk?.name], livePlaceOfLine("trunk", trunk?.name, facts), movingBeside) : null;
+    return { name, ink: isOneLine ? "mine" : "trunk", agent, beside: day?.kind === "commit" ? dayWords(day.commit.isoTime).text : null };
   };
-  /** What the first line in view is of. */
+  /** What the first line in view is of; nothing where it is the list's first row, which says so itself. */
   const headingInView = (): HeadingWords | null => {
-    // The room over a heading still belongs to what is above it.
     const line = items[first];
-    const heading = items.findLast((item, at) => at <= first && item.kind === "section");
-    if (heading?.kind !== "section") return null;
-    const section = sections[heading.at]!;
-    const row = line?.kind === "row" ? rows[line.index] : undefined;
-    if (row?.kind === "inner" || (row?.kind === "more" && row.under !== null)) {
-      const holder = rows.find(({ key }) => key === row.under);
-      if (holder?.kind === "twig") return { name: holder.name, beside: null };
-      if (holder?.kind === "commit") return { name: readSubject(holder.commit).title, beside: null };
-    }
-    return headingOf(section, row === undefined ? 0 : section.rows.indexOf(row));
+    if (line === undefined || (first === 0 && line.kind === "row")) return null;
+    const row = line.kind === "row" ? rows[line.index] : undefined;
+    const under = row?.kind === "inner" || row?.kind === "more" ? row.under : null;
+    const holder = under === null ? row : rows.find(({ key }) => key === under);
+    if (holder?.kind === "twig" || holder?.kind === "live") return { name: holder.name, ink: inkOf(holder, facts), agent: words.get(holder.key)?.agent ?? null, beside: null };
+    if (holder !== undefined && holder !== row && holder.kind === "commit") return { name: readSubject(holder.commit).title, ink: null, agent: null, beside: null };
+    // The room over a heading still belongs to what is above it.
+    const at = row === undefined ? items.findLast((item, place) => place <= first && item.kind === "section") : null;
+    const section = row === undefined ? (at?.kind === "section" ? sections[at.at] : undefined) : sections.find((each) => each.rows.includes(row));
+    if (section === undefined) return null;
+    const own = section.rows.findIndex((each) => each.kind === "commit");
+    const place = row === undefined ? 0 : section.rows.indexOf(row);
+    return headingOf(section, place <= own ? 0 : place);
   };
   const staying = headingInView();
+
+  const cameIn: LaneInk = hues.get(landing?.theirs ?? "") ?? "trunk";
+  const landedAt = landing === null ? -1 : rows.findIndex((row) => row.kind === "commit" && row.commit.hash === landing.commit);
+  const landedKey = rows[landedAt]?.key ?? null;
+  const landed = useMemo(() => (landedKey === null ? null : { key: landedKey, isMerge: landing?.isMerge === true, ink: cameIn }), [landedKey, landing?.isMerge, cameIn]);
+  const lines = drawn.map((line) => ({ ...line, height: line.item.height, row: line.item.kind === "row" ? rows[line.item.index] : undefined }));
+  const { leaving, hook, onHookGone } = useLandingMotion(listRef, lines, landed);
 
   const moreWords = (row: Extract<TreeRow, { kind: "more" }>): string => {
     if (row.state === "refused") return says("history.broughtFailed");
@@ -237,19 +294,15 @@ export function BranchTree({ ref, vaultPath, read, upstream, ownName, opened, ro
       className="relative transition-none"
       style={{ height }}
     >
-      {staying === null ? null : (
-        <li data-testid="git-history-place" style={{ height: DAY_HEIGHT }} className={cn("sticky top-0 z-1 mr-px -ml-3.5 pr-5", GIT_LIST_GROUND, STAYING_HEADING)}>
-          <HeadingLine {...staying} />
-        </li>
-      )}
+      {staying === null ? null : <StayingBranch height={NAME_HEIGHT} {...staying} />}
       {drawn.map(({ item, key, top }) => {
         // The first in view is said by the heading that stays, which stands over it.
-        if (item.kind === "section") return item === items[first] ? null : <TreeHeading key={key} top={top} height={item.height} {...headingOf(sections[item.at]!)} />;
+        if (item.kind === "section") return item === items[first] ? null : <TreeHeading key={key} line={String(key)} top={top} height={item.height} {...headingOf(sections[item.at]!)} />;
         if (item.kind === "held") return <HeldLine key={key} top={top} height={item.height} text={says("place.notHeld", { count: 0, branch: trunk?.against ?? trunk?.name ?? "" })} />;
         if (item.kind !== "row") return null;
         const { index } = item;
         const row = rows[index]!;
-        const line = { index, top, height: item.height, tabIndex: tabIndexOf(index), onFocus };
+        const line = { name: String(key), index, top, height: item.height, tabIndex: tabIndexOf(index), onFocus };
         if (row.kind === "more") return <TreeMoreRow key={key} {...line} words={moreWords(row)} onPress={() => onMore(row)} />;
         const { commit } = row;
         return (
@@ -259,21 +312,30 @@ export function BranchTree({ ref, vaultPath, read, upstream, ownName, opened, ro
             kind={row.kind}
             commit={commit}
             room={room}
-            isOpen={commit.hash === opened}
-            twig={row.kind === "twig" ? row.twig : null}
-            beside={row.kind === "commit" ? besideTitle(commit, { upstream: upstream?.hash === commit.hash && commit.hash !== mine?.hash ? upstream.name : null, otherAuthor: isOwn(commit.author) ? null : commit.author, found: null }) : null}
+            isOpen={hashOf(row) === opened}
+            twig={words.get(row.key) ?? null}
+            beside={row.kind === "commit" || row.kind === "twig" ? besideTitle(commit, { upstream: upstream?.hash === commit.hash && commit.hash !== mine?.hash ? upstream.name : null, otherAuthor: isOwn(commit.author) ? null : commit.author, found: null }) : null}
+            day={dayStarts.has(row.key) ? dayWords(commit.isoTime).text : null}
             openable={openableOf(row)}
-            isUnfolded={row.kind !== "inner" && row.isOpen}
+            isUnfolded={(row.kind === "commit" || row.kind === "twig") && row.isOpen}
             onOpen={onOpen}
             onToggle={toggle}
           />
         );
       })}
+      {leaving.map(({ key, top, height: high, row }) =>
+        // Only the row of the branch that came in is gone; the others were pushed out of sight.
+        row?.kind !== "twig" ? null : (
+          <TreeCommitRow key={`leaving ${key}`} isLeaving name="" index={-1} top={top} height={high} tabIndex={-1} onFocus={onFocus} kind="twig" commit={row.commit} room={room} isOpen={false} twig={{ names: row.twig.names, commits: row.twig.commits, ink: inkOf(row, facts), agent: null }} beside={null} day={null} openable={null} isUnfolded={false} onOpen={onOpen} onToggle={toggle} />
+        ),
+      )}
       <Lanes
+        hook={hook}
+        onHookGone={onHookGone}
         strokes={strokes}
         marks={drawn.flatMap(({ item, key, top }) => {
           const mark = item.kind === "row" ? markOf(rows[item.index]!, facts) : null;
-          return mark === null ? [] : [{ ...mark, key, middle: top + item.height / 2 }];
+          return mark === null ? [] : [{ ...mark, key, middle: top + item.height - ROW_HEIGHT / 2 }];
         })}
         from={from}
         to={lastLine === undefined ? from : lastLine.top + lastLine.item.height}

@@ -18,7 +18,7 @@ The concept documents and concept sets, opened from the toolbar's Documents chip
 
 ### How much of the code is on the map, and since when
 
-From `md` up, the map's top row carries one chip for a folder with a project,
+From `md` up, the map's title bar carries one chip for a folder with a project,
 or for a folder with no concept yet while an in-app agent turn runs in it:
 the share of the code's abilities on the map, which analysis counted it and
 how long ago ("62% on the map · Analysis 3 · 4 days ago"). The share is the
@@ -60,7 +60,7 @@ element two concepts share keeps its own files. The
 count reads the checked-out files and Git history on this computer and sends
 nothing. Spec: `docs/specs/2026-12-19-weeds-lens.md`.
 
-The top row's chip gives the total and its change over eight weeks ("218
+The title bar's chip gives the total and its change over eight weeks ("218
 workarounds · +23 in 8 weeks"), or the week it is counting, on a map with no
 concept yet too. The chip, `W` or
 View › **Show workarounds** opens the lens (`?lens=workarounds`), switching Hex
@@ -211,7 +211,7 @@ The proposal, old sentence and new one, of this document or a neighbour, comes
 back in the panel and is written to no document. No
 answer accepts meaning or closes a finding.
 
-The panel stands under the map's toolbar and beside the open conversation. Where
+The panel stands under the title bar, which holds the map's tools, and beside the open conversation. Where
 it reaches the map's corner controls, they are hidden until it is shorter or
 closed.
 

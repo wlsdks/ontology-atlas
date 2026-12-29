@@ -19,7 +19,7 @@ import type { PaneHandle } from "./pane/LinesPane";
 
 /** One stands in every heading, so it rests below the names; under the pointer and the focus it is any other press. */
 const RESTS_QUIET =
-  "border-[color:var(--color-border-soft)] text-[color:var(--color-text-secondary)] shadow-none hover:text-[color:var(--color-text-primary)] hover:shadow-[inset_0_1px_0_var(--color-overlay-2)] focus-visible:border-[color:var(--color-overlay-3)] focus-visible:text-[color:var(--color-text-primary)]";
+  "border-transparent bg-transparent text-[color:var(--color-text-secondary)] shadow-none hover:bg-[color:var(--color-overlay-3)] hover:text-[color:var(--color-text-primary)] hover:shadow-none focus-visible:border-[color:var(--color-overlay-3)] focus-visible:text-[color:var(--color-text-primary)]";
 
 /**
  * Rust refuses these: the staged text and the file's own are two, and one would be lost. A renamed file
@@ -164,7 +164,7 @@ export function useDiscards({ vaultPath, listed, canPress, stampOf, chosenOf, re
             variant="outline"
             size="xs"
             waiting={isStagedApart(file.row)}
-            className={isStagedApart(file.row) ? undefined : RESTS_QUIET}
+            className={RESTS_QUIET}
             data-focus="discard"
             aria-label={`${t("discardButton")} ${nameOf(file.path)}`}
             onClick={() => void onAsk(file)}
@@ -176,7 +176,7 @@ export function useDiscards({ vaultPath, listed, canPress, stampOf, chosenOf, re
         <>
           <DiscardQuestion question={asked?.file.path === file.path ? asked : null} isActing={isActing} onDiscard={() => void onDiscard()} onCancel={onCancel} />
           {inPane?.path === file.path && asked?.file.path !== file.path ? (
-            <div role={roleOf(inPane)} data-testid="git-file-said" className="pr-(--git-edge) pb-4 pl-(--name-edge)">
+            <div role={roleOf(inPane)} data-testid="git-file-said" className="pt-2.5 pr-(--git-edge) pb-3 pl-(--name-edge)">
               <div className="max-w-(--git-measure)">{sentence(inPane)}</div>
             </div>
           ) : null}

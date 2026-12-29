@@ -70,6 +70,8 @@ export async function arrive(page: Page, locale = 'en'): Promise<void> {
 
 export async function openTask(page: Page, index: number): Promise<void> {
   await workRowOf(page, FIVE[index]!.name).getByRole('button').first().click();
+  const agentTab = page.getByTestId('work-name');
+  if ((await agentTab.getAttribute('aria-selected')) === 'false') await agentTab.click();
   // A task opens at its conversation; once turned to the terminal, it stays there.
   await page.getByTestId('talk-switch-terminal').click();
   await expect(page.getByTestId('work-agent').locator('.xterm-screen')).toBeVisible();
@@ -83,7 +85,7 @@ export const heard = (page: Page): Promise<Heard> => page.evaluate(() => {
 export const say = (page: Page, id: string, text: string) => page.evaluate(([where, what]) => (window as unknown as World).__terminals.say(where, what), [id, text] as const);
 
 /** The letters' size in the terminal at `place`: D2Coding is half as wide as its size, and the program was told the columns. */
-export const textSizeAt = (page: Page, place: 'work-agent' | 'work-terminals', id: string): Promise<number> =>
+export const textSizeAt = (page: Page, place: 'work-agent' | 'work-terminal', id: string): Promise<number> =>
   page.getByTestId(place).locator('.xterm-screen').first().evaluate((screen, terminal) => {
     const cols = (window as unknown as World).__terminals.cols[terminal];
     return cols ? (2 * screen.clientWidth) / cols : 0;

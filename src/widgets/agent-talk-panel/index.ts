@@ -15,6 +15,11 @@ export { leaveRequests, settleRequest, useIsToBeSent, useIsUnsent, useLeaving, u
 export { useSayNotSent } from './model/say-not-sent';
 export type { NotSentReason } from './model/kept-panels';
 export { answerTurns } from './model/answer-turn/answer-turn-store';
+export { followDraft } from './model/answer-turn/answer-draft-return';
+export { conversationDoorOf } from './model/answer-turn/conversation-door';
+export { useShownTurn } from './model/answer-turn/use-shown-turn';
+export { useUndoStopWords } from './model/answer-turn/use-undo-stop-words';
+export { LastStep } from './ui/LastStep';
 export {
   answerTurnKey,
   type AnswerSendResult,

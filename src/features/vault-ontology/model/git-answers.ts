@@ -112,6 +112,15 @@ export function useOpenFolderRoot(): string | null {
 }
 
 /**
+ * Whether the documents on the screen are those of the folder at `rootPath`. False while another
+ * folder opens: the path is already the new one's, the documents and files still the old one's.
+ */
+export function useIsFolderShown(rootPath: string | null): boolean {
+  const { shownHandle } = useLocalVault('shownHandle');
+  return shownHandle != null && getTauriVaultRootPath(shownHandle) === rootPath;
+}
+
+/**
  * What Git says of the open folder, shared by every screen that asks `question`, and asked again
  * for each revision of the folder and each look at Git (`git-look.ts`). `null` asks nothing. Keep
  * `question` the same object between renders.

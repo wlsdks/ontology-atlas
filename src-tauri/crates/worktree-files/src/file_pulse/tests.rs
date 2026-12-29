@@ -4,7 +4,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use super::counts::{
-    GIT_CALL_GAP, Others, Pulse, STEP_COUNT_CAP, STEP_MS, Verdict, VerdictBatch, is_skipped,
+    GIT_CALL_GAP, Pulse, STEP_COUNT_CAP, STEP_MS, Verdict, VerdictBatch, is_skipped,
 };
 use super::{affordable_roots, is_counted_kind, watch_cost};
 
@@ -32,7 +32,7 @@ fn forty_worktrees() -> (Pulse, Vec<String>) {
     let listed = forty_listed();
     let drawn: Vec<String> = listed.iter().map(|(_, id)| id.clone()).collect();
     let mut pulse = Pulse::default();
-    pulse.set_rooms(listed, &drawn, Others::Forgotten);
+    pulse.set_rooms(listed, &drawn);
     (pulse, drawn)
 }
 
@@ -304,14 +304,14 @@ fn a_room_that_leaves_and_returns_or_a_switch_toggled_makes_no_second_git_call_i
     judge(&mut pulse, start, &[], &mut calls);
 
     let without_w2: Vec<String> = drawn.iter().filter(|id| *id != "w2").cloned().collect();
-    pulse.set_rooms(forty_listed(), &without_w2, Others::Forgotten);
-    pulse.set_rooms(forty_listed(), &drawn, Others::Forgotten);
+    pulse.set_rooms(forty_listed(), &without_w2);
+    pulse.set_rooms(forty_listed(), &drawn);
     pulse.notice(Path::new("/repo/.worktrees/w2/b.rs"), NOW_MS);
     judge(&mut pulse, start + Duration::from_secs(2), &[], &mut calls);
     assert_eq!(calls, 1, "the room returned within the gap");
 
     pulse.forget_counts();
-    pulse.set_rooms(forty_listed(), &drawn, Others::Forgotten);
+    pulse.set_rooms(forty_listed(), &drawn);
     pulse.notice(Path::new("/repo/.worktrees/w2/c.rs"), NOW_MS);
     judge(&mut pulse, start + Duration::from_secs(4), &[], &mut calls);
     assert_eq!(calls, 1, "the switch was turned off and on within the gap");
@@ -335,11 +335,11 @@ fn a_room_no_longer_drawn_loses_its_counts_and_an_hour_old_step_is_dropped() {
             format!("w{index}"),
         )
     }));
-    pulse.set_rooms(rebuilt.clone(), &fewer, Others::Forgotten);
+    pulse.set_rooms(rebuilt.clone(), &fewer);
     assert_eq!(counts(&mut pulse), []);
     // Drawn again, it starts from nothing.
     let all: Vec<String> = rebuilt.iter().map(|(_, id)| id.clone()).collect();
-    pulse.set_rooms(rebuilt, &all, Others::Forgotten);
+    pulse.set_rooms(rebuilt, &all);
     assert_eq!(counts(&mut pulse), []);
 }
 
@@ -357,25 +357,6 @@ fn a_second_save_in_one_step_moves_the_last_change_though_it_waits_for_git() {
     assert_eq!(counts(&mut pulse), [("w8".to_string(), 1)]);
 }
 
-/// The Git screen asks for the open folder's worktree alone, and Monitor's hour stays.
-#[test]
-fn a_screen_that_asks_for_one_worktree_leaves_the_counts_of_the_others() {
-    let (mut pulse, drawn) = forty_worktrees();
-    let saved = |pulse: &mut Pulse, id: &str| {
-        pulse.dropped_notices(Some(Path::new(&format!("/repo/.worktrees/{id}"))), NOW_MS);
-    };
-    saved(&mut pulse, "w8");
-    pulse.set_rooms(forty_listed(), &["w9".to_string()], Others::Resting);
-    assert_eq!(pulse.folders(), [PathBuf::from("/repo/.worktrees/w9")]);
-    saved(&mut pulse, "w8");
-    saved(&mut pulse, "w9");
-    assert_eq!(counts(&mut pulse), [("w9".to_string(), 1)]);
-
-    pulse.set_rooms(forty_listed(), &drawn, Others::Forgotten);
-    let both = [("w8".to_string(), 1), ("w9".to_string(), 1)];
-    assert_eq!(counts(&mut pulse), both);
-}
-
 #[test]
 fn a_shelf_worktree_and_a_folder_git_does_not_list_are_not_counted() {
     let mut pulse = Pulse::default();
@@ -385,7 +366,6 @@ fn a_shelf_worktree_and_a_folder_git_does_not_list_are_not_counted() {
             (PathBuf::from("/repo/.worktrees/shelf"), "shelf".to_string()),
         ],
         &["main".to_string(), "elsewhere".to_string()],
-        Others::Forgotten,
     );
     pulse.notice(Path::new("/repo/.worktrees/shelf/a.rs"), NOW_MS);
     pulse.notice(Path::new("/elsewhere/a.rs"), NOW_MS);

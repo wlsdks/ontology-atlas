@@ -50,7 +50,7 @@ function Question({ question, isActing, onDiscard, onCancel }: {
     return t(isLost ? "discard.bodyNotHeld" : "discard.body", { count: asks.changes });
   };
   return (
-    <div className="pr-(--git-edge) pb-4 pl-(--name-edge)">
+    <div className="pt-2.5 pr-(--git-edge) pb-3 pl-(--name-edge)">
       <div
         role="group"
         aria-labelledby={`${id}-title`}

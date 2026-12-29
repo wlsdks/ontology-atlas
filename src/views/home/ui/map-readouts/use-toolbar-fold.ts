@@ -63,7 +63,7 @@ function setSlack(lane: HTMLElement, remPx: number): number {
   return chip ? Math.max(0, chip.getBoundingClientRect().width - SET_CHIP_FLOOR_REM * remPx) : 0;
 }
 
-function fitToolbar(toolbar: HTMLElement, chatReceded: boolean): void {
+function fitToolbar(toolbar: HTMLElement): void {
   const lane = toolbar.querySelector<HTMLElement>("[data-toolbar-lane]");
   const chat = toolbar.querySelector<HTMLElement>("[data-toolbar-right-column]");
   if (!lane || lane.offsetParent === null) return;
@@ -84,17 +84,17 @@ function fitToolbar(toolbar: HTMLElement, chatReceded: boolean): void {
     // Its place is the same before the first visit and after it, so that visit folds nothing else.
     const heldPx = step > historyFold ? 0 : history ? Math.max(0, seat - history.getBoundingClientRect().width) : seatGap + seat;
     lane.style.width = "";
-    const chatWidth = chat && !chatReceded ? chat.getBoundingClientRect().width + between : 0;
+    const chatWidth = chat ? chat.getBoundingClientRect().width + between : 0;
     return rowNeedPx(width, heldPx, chatWidth);
   };
   applyFold(toolbar, foldFor(Number(toolbar.dataset.toolbarFold ?? 0), needed, room));
 }
 
 /** Folds the toolbar by what its pieces measure, before paint, whenever its room or what it holds changes. */
-export function useToolbarFold(toolbar: HTMLElement | null, chatReceded: boolean): void {
+export function useToolbarFold(toolbar: HTMLElement | null): void {
   useLayoutEffect(() => {
     if (!toolbar) return;
-    const fit = () => fitToolbar(toolbar, chatReceded);
+    const fit = () => fitToolbar(toolbar);
     fit();
     if (typeof ResizeObserver === "undefined") return;
     const sizes = new ResizeObserver(fit);
@@ -107,5 +107,5 @@ export function useToolbarFold(toolbar: HTMLElement | null, chatReceded: boolean
       sizes.disconnect();
       parts.disconnect();
     };
-  }, [toolbar, chatReceded]);
+  }, [toolbar]);
 }
