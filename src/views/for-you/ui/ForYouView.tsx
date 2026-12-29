@@ -20,6 +20,7 @@ import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { controlClass, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shared/ui';
 import { PageListButton } from '@/shared/ui/layout/page-list-button';
 import { Link } from '@/shared/ui/routing/link';
+import { Area } from '@/shared/ui/surfaces/area';
 import { PAGE_FRAME, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import type { AnswerTurn } from '@/widgets/agent-talk-panel';
 
@@ -784,7 +785,16 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onNotNow, onKeep
             </div>
           </div>
         ) : null}
-        <div data-testid="for-you-stage" className={cn('relative col-start-2 min-w-0 overflow-hidden bg-[color:var(--color-elevated)] @max-fold/page:col-start-1', hasList && list.isShown && FOLDED_AWAY)}>
+        <Area
+          left="fold"
+          right="sheet"
+          data-testid="for-you-stage"
+          className={cn(
+            'relative col-start-2 transition-[background-color] duration-[var(--motion-base)] ease-[var(--motion-ease)] motion-reduce:transition-none @max-fold/page:col-start-1',
+            // With no list beside it the calm page is the page itself, so it lies on the sheet.
+            hasList ? cn(calm && '@max-fold/page:mt-0', list.isShown && FOLDED_AWAY) : 'bg-transparent',
+          )}
+        >
           {items.map((item) => {
             const leaving = item.phase === 'leave';
             return (
@@ -810,7 +820,7 @@ function ForYouPanes({ groups, reads, nowMs, onOpen, onDismiss, onNotNow, onKeep
               </div>
             );
           })}
-        </div>
+        </Area>
       </div>
     </div>
   );

@@ -40,7 +40,7 @@ interface Visit extends LastRead {
  * What a room holds after Git did not answer for its worktree: the shape Rust sends when `git log` and
  * `git status` fail, so the room says its files were not read instead of reading forever.
  */
-export const ACTIVITY_NOT_READ: WorktreeActivity = Object.freeze({ stamp: '', commits: null, onBase: false, uncommitted: null, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: null, unpushed: null, committedFiles: [], committedCount: null, whole: false });
+export const ACTIVITY_NOT_READ: WorktreeActivity = Object.freeze({ stamp: '', commits: null, onBase: false, uncommitted: null, latestFile: null, files: [], removedFiles: [], readAtMs: 0, behind: null, unpushed: null, committedFiles: [], committedCount: null, inBase: null, whole: false });
 
 /**
  * What to show after a read. Files Git did not list are the ones held, with the time they were read,

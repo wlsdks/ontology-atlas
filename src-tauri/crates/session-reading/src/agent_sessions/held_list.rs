@@ -1,7 +1,7 @@
 //! The last list of each config home. A home that was not read keeps what it said, and each of its
 //! sessions its last word for a while: a list that did not come says nothing of anybody.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::ReadStatus;
 use super::parse::{ListedSession, SessionState};
@@ -18,6 +18,8 @@ const WORD_HELD_MS: i64 = 10 * 60 * 1000;
 pub(crate) struct ListRead {
     pub(crate) status: ReadStatus,
     pub(crate) homes: Vec<HomeRead>,
+    /// As many config homes were asked as one read asks at most.
+    pub(crate) may_leave_one_out: bool,
 }
 
 /// What one config home that holds session files said, or why it said nothing.
@@ -37,7 +39,19 @@ impl ListRead {
             Some(failure) if homes.iter().all(|read| read.sessions.is_err()) => failure,
             _ => ReadStatus::Read,
         };
-        Self { status, homes }
+        Self {
+            status,
+            homes,
+            may_leave_one_out: false,
+        }
+    }
+
+    /// Whether it tells of every session: each config home gave its list.
+    pub(super) fn is_whole(&self) -> bool {
+        let mut homes = self.homes.iter();
+        self.status == ReadStatus::Read
+            && !self.may_leave_one_out
+            && homes.all(|home| home.sessions.is_ok())
     }
 
     /// There is no session to hold a word of.
@@ -45,6 +59,7 @@ impl ListRead {
         Self {
             status,
             homes: vec![],
+            may_leave_one_out: false,
         }
     }
 }
@@ -141,10 +156,21 @@ impl HeldList {
 
     /// Every session once, though two homes list it. O(sessions²).
     pub(super) fn sessions(&self) -> Vec<&ListedSession> {
-        let mut merged: Vec<&ListedSession> = vec![];
-        for session in self.by_trust().flat_map(|list| &list.sessions) {
-            if !merged.iter().any(|kept| is_same_session(kept, session)) {
-                merged.push(session);
+        let sessions = self.sessions_by_home().into_iter();
+        sessions.map(|(_, session)| session).collect()
+    }
+
+    /// Those sessions, each with the config home it runs with. O(sessions²).
+    pub(super) fn sessions_by_home(&self) -> Vec<(&Path, &ListedSession)> {
+        let mut merged: Vec<(&Path, &ListedSession)> = vec![];
+        for list in self.by_trust() {
+            for session in &list.sessions {
+                if !merged
+                    .iter()
+                    .any(|(_, kept)| is_same_session(kept, session))
+                {
+                    merged.push((&list.home, session));
+                }
             }
         }
         merged

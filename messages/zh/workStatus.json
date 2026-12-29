@@ -57,6 +57,10 @@
       "label": "每个代理在做什么",
       "caption": "显示智能体和子智能体当前的步骤、已用时间和最近的步骤。"
     },
+    "words": {
+      "label": "最后的请求和回复",
+      "caption": "打开在其他应用中启动的会话时，显示你最后的请求和智能体最后的回复。"
+    },
     "turnOn": "打开",
     "files": {
       "label": "文件名",
@@ -146,7 +150,6 @@
     "script": "脚本，{count} 行",
     "programs": "正在运行 {programs}",
     "stepFailed": "失败",
-    "waitsForSubagents": "正在等待 {count} 个子代理",
     "shares": "与 {who} 共用文件夹",
     "running": "已运行 {age}",
     "justStarted": "刚开始",
@@ -154,7 +157,8 @@
     "seeCommits": "查看 {count} 个提交",
     "finished": "{age} 前结束",
     "ran": "{age} 前运行",
-    "failed": "{age} 前失败"
+    "failed": "{age} 前失败",
+    "answered": "{age} 前答复完毕"
   },
   "act": {
     "leftover": {
@@ -186,6 +190,10 @@
   "live": {
     "status": "工作页面、“这台电脑”页面或智能体正在处理的工单打开时，Atlas 每 5 秒从这台电脑上 {tool} 自己的会话文件读取智能体和子智能体最近 15 分钟的步骤：命令或工具及其对象、开始和结束时间、是否失败、提出的问题、子智能体的任务、脚本说明和上下文大小。只保存在内存中，从不记录或发送，关闭此项后立即丢弃。",
     "off": "不读取步骤，所以每一行只显示状态。"
+  },
+  "words": {
+    "status": "在工作页面打开其他应用中的 {tool} 会话时，Atlas 每 5 秒从该会话的文件读取你亲自发送的最后一条消息，以及智能体在其后结束这一轮时的回复。只读取你打开的那个会话，看起来像密码或密钥的内容会被遮盖，请求最多 600 字，回复最多 2,000 字。只保存在内存中，从不记录或发送，关闭会话或关闭此项后立即丢弃。",
+    "off": "不读取对话内容，所以打开的会话只显示状态和步骤。"
   },
   "preview": {
     "title": "一眼看到智能体在哪里工作",
@@ -307,13 +315,41 @@
     "warp": "Warp",
     "wezterm": "WezTerm",
     "kitty": "kitty",
-    "alacritty": "Alacritty"
+    "alacritty": "Alacritty",
+    "orca": "Orca",
+    "cmux": "cmux"
   },
   "side": {
     "steps": "最近的步骤",
-    "files": "文件",
-    "jobs": "后台",
-    "context": "上下文 {tokens, number} 个令牌"
+    "jobs": "后台"
+  },
+  "left": {
+    "title": "剩余事项",
+    "nothing": "没有剩余事项",
+    "step": {
+      "commit": "让智能体提交更改",
+      "push": "让智能体推送",
+      "merge": "决定是否合并到 {base}"
+    },
+    "says": {
+      "uncommitted": "有 {count} 个文件未提交",
+      "here": "{count} 个提交只在这台电脑上",
+      "pushed": "{count} 个提交已推送，但还不在 {base} 中",
+      "beyond": "{count} 个提交还不在 {base} 中",
+      "checking": "正在确认提交到了哪里"
+    },
+    "words": {
+      "commit": "提交{of, select, branch {分支} other {工作树}} <code>{name}</code> 中的更改",
+      "push": "推送{of, select, branch {分支} other {工作树}} <code>{name}</code> 的提交",
+      "merge": "把{of, select, branch {分支} other {工作树}} <code>{name}</code> 的提交合并到 {base}"
+    },
+    "copy": "复制要说的话",
+    "copied": "已复制",
+    "notCopied": "无法复制",
+    "files": "{count} 个已更改的文件",
+    "count": "{count} 个",
+    "concepts": "相关概念",
+    "citedFiles": "{count} 个文件"
   },
   "worktree": {
     "missing": "文件夹不存在"
@@ -553,7 +589,7 @@
     "agentEnded": "Claude Code 已结束。点“继续”会接着对话。",
     "terminal": "终端",
     "closeTerminal": "关闭此终端",
-    "elsewhere": "Atlas 之外的终端",
+    "elsewhere": "在其他应用中打开的会话",
     "computer": "这台电脑",
     "end": "结束，保留工作树和分支",
     "endAsk": "这里还有正在运行的内容。要结束会话吗？工作树、分支和已保存的文件会保留。",
@@ -821,8 +857,6 @@
       "open": "在设置中查看",
       "undo": "撤销"
     },
-    "openElsewhere": "在 Atlas 之外的终端中打开",
-    "openInAtlas": "在 Atlas 的终端中打开",
     "closePlace": "关闭并返回任务",
     "create": "创建工作树",
     "createAgain": "重新创建",
@@ -1007,5 +1041,55 @@
     "inTheWay": "文件夹已恢复，但还有 {count} 个文件没有放回，仍由本机的 Git 保管。",
     "stillHeld": "这次没能放回。",
     "notKnown": "无法确认结果。重新打开这张卡片可查看当前状态。"
+  },
+  "outside": {
+    "works": "正在工作。",
+    "nothingToAnswer": "这个会话现在没有需要回答的内容。",
+    "subagents": "{count, plural, =1 {1 个子代理正在工作。} other {{count} 个子代理正在分工工作。}}",
+    "runs": "正在运行。",
+    "unread": "Atlas 无法读取它在做什么。",
+    "answered": "{age} 前答复完毕。",
+    "answeredOnce": "答复完毕。",
+    "lookForQuestion": "请到{terminal, select, none {终端} other { {terminal} }}中查看它是否提了问题。",
+    "answerThere": "如果它提了问题，请到{terminal, select, none {终端} other { {terminal} }}中回答。",
+    "quiet": "已有 {age} 没有动静。",
+    "quietNow": "没有动静。",
+    "failed": "{age} 前失败。",
+    "failedOnce": "失败。",
+    "look": "请到{terminal, select, none {终端} other { {terminal} }}中查看。",
+    "ended": "程序在 {age} 前结束。",
+    "waits": "正在等待你的回答。",
+    "waitedFor": "已等待 {age}",
+    "now": "正在做的事",
+    "last": "刚做完的事",
+    "running": "已运行 {age}",
+    "before": "在那之前做的事",
+    "took": "用时 {age}",
+    "lately": "最近做的事",
+    "terminalIsThere": "{terminal, select, none {这个会话的终端在另一个应用中。} other {这个会话的终端在 {terminal} 中。}}",
+    "seeHere": "这里只显示它在做什么。要对话或停止，请到{terminal, select, none {那个应用} other { {terminal} }}中操作。",
+    "endThere": "这里只显示它在做什么。在{terminal, select, none {那个应用} other { {terminal} }}中结束此会话后，就可以在这里继续。",
+    "endedThere": "此会话已在{terminal, select, none {另一个应用} other { {terminal} }}中结束。",
+    "sameTalk": "可以在 Atlas 的终端中继续同一段对话。",
+    "goOn": "在这里继续",
+    "goingOn": "正在打开…",
+    "goOnUnknown": "无法确认是否已打开。请查看工作列表中是否有此工作树。",
+    "does": {
+      "reads": "阅读代码",
+      "edits": "修改代码",
+      "tests": "测试",
+      "builds": "构建和检查",
+      "web": "网页搜索",
+      "runs": "运行命令"
+    },
+    "stop": {
+      "stopped": "已停止",
+      "maybeStopped": "可能已停止",
+      "failed": "失败",
+      "ended": "已结束"
+    },
+    "request": "最后的请求",
+    "answer": "最后的回复",
+    "goesOn": "这里只显示到此处，其余内容在{terminal, select, none {那个应用} other { {terminal} }}中。"
   }
 }

@@ -5,6 +5,7 @@ import {
   sessionNamesRead,
 } from '@/shared/lib/preferences/work-status-preferences';
 import { stepsRead } from '@/shared/lib/work-status/use-steps-read';
+import { wordsRead } from '@/shared/lib/work-status/use-words-read';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { hostPlatformFrom } from '@/shared/lib/desktop-shell/host-platform';
 import { withSearch } from '@/shared/lib/navigation/app-address';
@@ -58,6 +59,14 @@ export const WORKSHOP_CATALOG: readonly SettingsCatalogEntry[] = [
     labelKey: 'settingsGathered.workshop.steps.label',
     keywordsKey: 'settingsGathered.workshop.steps.keywords',
     preference: definedSettingPreference(stepsRead),
+    valueName: onOff,
+  },
+  {
+    id: 'workshop-read-words',
+    section: 'workshop',
+    labelKey: 'settingsGathered.workshop.words.label',
+    keywordsKey: 'settingsGathered.workshop.words.keywords',
+    preference: definedSettingPreference(wordsRead),
     valueName: onOff,
   },
   {

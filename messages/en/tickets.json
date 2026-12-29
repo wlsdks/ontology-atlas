@@ -78,7 +78,8 @@
     "met": "Done",
     "said-met": "Only says it is done",
     "not-met": "Not done",
-    "not-checked": "Not checked"
+    "not-checked": "Not checked",
+    "changedSince": "{count, plural, one {# file changed} other {# files changed}} since it was checked"
   },
   "left": "Left to do",
   "settledBy": {
@@ -270,6 +271,7 @@
     "went-on": "Moved branch",
     "from": "from <branch></branch>",
     "found": "Found",
+    "checked": "Condition checked",
     "committed": "{count, plural, one {# commit} other {# commits}}",
     "closed": "Closed",
     "merged": "Merged",

@@ -10,6 +10,7 @@ import { useSwapHeight } from '@/shared/lib/render-timing/use-presence';
 import { Button, buttonVariants, controlClass } from '@/shared/ui';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { Link } from '@/shared/ui/routing/link';
+import { areaClass } from '@/shared/ui/surfaces/area';
 import { BAND_CELL, BAND_LEFT, BAND_LINE, BAND_PRESS, SECTION_WORD } from '@/shared/ui/surfaces/banded-body';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { AddByHandLink, WaitingSourceRows } from '@/widgets/organization-claim';
@@ -84,7 +85,8 @@ export function OrganizationStart(props: Props) {
       ref={hostRef}
       data-testid="organization-empty"
       data-organization-reading={reading ? true : undefined}
-      className="mt-5 flex-none overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)]"
+      // In the page's column, not at the sheet's edges, so it takes no space of its own around it.
+      className={cn(areaClass({ top: 'bar', left: 'pane', right: 'pane' }), 'mt-5 mb-0 flex-none')}
     >
       <section aria-labelledby="organization-start-sources" className={BAND}>
         <div className={cn(BAND_LEFT, hasFiles ? 'pt-4.75' : 'pt-5.25')}>

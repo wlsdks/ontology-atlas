@@ -80,7 +80,7 @@ export function ListFoot({ rows }: { rows: readonly { testId: string; name: stri
             onClick={onOpen}
             className={cn(
               'ml-2 flex h-9 w-[calc(100%-1.125rem)] items-center justify-between rounded-card px-3.25 text-left text-body leading-body outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]',
-              isOpened ? 'bg-[color:var(--color-elevated)] font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-1)] active:bg-[color:var(--color-overlay-2)]',
+              isOpened ? 'bg-[color:var(--color-raised)] font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-1)] active:bg-[color:var(--color-overlay-2)]',
             )}
           >
             {name}

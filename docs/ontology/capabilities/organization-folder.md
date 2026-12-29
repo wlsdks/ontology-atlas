@@ -16,7 +16,7 @@ Keeps how a customer's organization runs in a folder kind of its own: documents 
 Accounts differ when a relation that takes one answer has more than one distinct standing answer, labelled by the bases on each side (`accounts_differ`, `src-tauri/crates/organization-documents/src/signals.rs:L261-L287`).
 
 ## Destinations
-- In the app such a folder has Teach the AI, Today, Map, Flow, Organization, Measures and Deliverables; a codebase folder has only the Map of these. Until its first typed document the rail shows only Teach the AI, Organization, Git and Agents (`docs/features/organization.md`).
+- In the app such a folder has Teach the AI, Today, Map, Flow, Organization, Measures and Deliverables; a codebase folder has only the Map of these. Until its first typed document the rail shows only Teach the AI, Organization, Git, Agents and This computer (`docs/features/organization.md`).
 
 ## Includes
 - Refusing an agent write that changes a ruling or the person's reading; setting aside, when the folder is read, a document off the shape or a claim whose quote is not in its source, then asking the agent once to correct them.

@@ -1,5 +1,6 @@
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
+import { goesOnHereOf } from './goes-on-here';
 import { agentTerminalOf, hasEnded, type AgentDoing, runsAgent } from './task-terminals';
 import type { Monitor } from '../monitor-view';
 import { listRowsOf, type ListRow } from '../../ui/sessions/list-layout';
@@ -22,8 +23,27 @@ export interface WorkRows {
 /** The session on show, once the board tells of it no more: it ended, and says so until the person opens something else. */
 function endedOnShow({ selected }: Pick<Monitor, 'selected'>, listed: readonly ListRow[]): ListRow[] {
   if (selected === null || selected.endedAtMs === null || listed.some(({ key }) => key === selected.key)) return [];
-  const { agent, endedAtMs } = selected;
-  return [{ ...selected, group: 'idle', agent: { ...agent, pid: null, state: 'idle', group: 'idle', line: { kind: 'ended', endedAtMs, files: null, sinceMs: null }, sharesWith: [], seenKey: null } }];
+  return [asEnded(selected, selected.endedAtMs)];
+}
+
+const asEnded = (session: Monitor['sessions'][number], endedAtMs: number): ListRow =>
+  ({ ...session, group: 'idle', agent: { ...session.agent, pid: null, state: 'idle', group: 'idle', line: { kind: 'ended', endedAtMs, files: null, sinceMs: null }, sharesWith: [], seenKey: null } });
+
+/**
+ * The sessions of other apps that ended lately and can go on here: a person who ends one there finds it when they
+ * come. The newest of a worktree, and none where a task or another agent is by now.
+ */
+function endedToGoOnWith({ sessions, worktrees, switches }: Pick<Monitor, 'sessions' | 'worktrees' | 'switches'>, listed: readonly ListRow[], hasTask: (worktree: string) => boolean): ListRow[] {
+  const taken = new Set(listed.filter(({ agent, endedAtMs }) => !agent.isVisitor && endedAtMs === null).map(({ agent }) => agent.worktreeId));
+  const shown = new Set(listed.map(({ key }) => key));
+  const newest = new Map<string, ListRow & { endedAtMs: number }>();
+  for (const session of sessions) {
+    const { agent, endedAtMs } = session;
+    const at = agent.worktreeId;
+    if (endedAtMs === null || at === null || taken.has(at) || hasTask(at) || agent.terminal === 'atlas' || goesOnHereOf(agent, worktrees, switches.list) === null) continue;
+    if ((newest.get(at)?.endedAtMs ?? -Infinity) < endedAtMs) newest.set(at, { ...asEnded(session, endedAtMs), endedAtMs });
+  }
+  return [...newest.values()].filter(({ key }) => !shown.has(key));
 }
 
 /** The sessions of a task: the one its row tells of, and those that ended in its folder, which the board soon drops and the charts still draw. */
@@ -69,11 +89,13 @@ const waitingSince = ({ session }: WorkRow): number => (waitsForPerson(session) 
  * newest start to the oldest, so a row's place says nothing that changes while its agent works.
  * `endedAtMs` is when each task's agent was seen to end: one that has just ended no longer waits.
  */
-export function workRowsOf(tasks: readonly StartedTask[], { board, sessions, selected, inTasks, worktrees, nowMs }: Pick<Monitor, 'board' | 'sessions' | 'selected' | 'inTasks' | 'worktrees' | 'nowMs'>, endedAtMs: Readonly<Record<string, number>>): WorkRows {
+export function workRowsOf(tasks: readonly StartedTask[], { board, sessions, selected, inTasks, worktrees, switches, nowMs }: Pick<Monitor, 'board' | 'sessions' | 'selected' | 'inTasks' | 'worktrees' | 'switches' | 'nowMs'>, endedAtMs: Readonly<Record<string, number>>): WorkRows {
   const folderOf = new Map(worktrees.map(({ id, path }) => [id, trimSlash(path)]));
   const inFolder = new Map<string, ListRow[]>();
   const onBoard = listRowsOf(board, sessions);
-  const listed = [...onBoard, ...endedOnShow({ selected }, onBoard)];
+  const folders = new Set(tasks.map((task) => trimSlash(task.folder)));
+  const told = [...onBoard, ...endedOnShow({ selected }, onBoard)];
+  const listed = [...told, ...endedToGoOnWith({ sessions, worktrees, switches }, told, (worktree) => folders.has(folderOf.get(worktree) ?? ''))];
   for (const row of listed) {
     const folder = row.agent.worktreeId === null ? null : (folderOf.get(row.agent.worktreeId) ?? row.agent.folder);
     if (folder) inFolder.set(trimSlash(folder), [...(inFolder.get(trimSlash(folder)) ?? []), row]);

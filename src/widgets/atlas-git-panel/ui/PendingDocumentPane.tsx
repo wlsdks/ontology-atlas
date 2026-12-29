@@ -1,3 +1,4 @@
+import { GIT_HEAD_LINE } from "@/shared/ui/tokens/git-frame";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "use-intl";
 import { cn } from "@/shared/lib/cn";
@@ -63,7 +64,7 @@ export function PendingDocumentPane({
     <div data-testid="atlas-git-pending-pane" className="flex min-h-0 flex-1 flex-col">
       <header
         data-testid="atlas-git-change-groups"
-        className="git-fade-in grid flex-none grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1.5 border-b border-[color:var(--color-divider)] px-5 pt-3.5 pb-3.5"
+        className={cn(GIT_HEAD_LINE, "git-fade-in grid flex-none grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1.5 px-5 pt-3.5 pb-3.5")}
       >
         <h2 className="col-start-1 row-start-1 flex min-w-0 items-center gap-2.5 text-display leading-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
           {kind ? <ConceptGlyph kind={kind} size={20} stale={stale} staleLabel={t("track.reader.stale")} /> : null}

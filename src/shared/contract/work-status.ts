@@ -25,6 +25,8 @@ declare module '@/shared/lib/atlas-client/call' {
     work_status_file_pulse: { kind: 'fetch'; input: WorkStatusFilePulseInput; output: FilePulseRead | null; code: never };
     /** A digest that moves when a worktree is added, removed, locked, unlocked or committed to, or an agent starts, leaves or ends in one. */
     work_status_fingerprint: { kind: 'fetch'; input: WorkStatusFingerprintInput; output: string | null; code: never };
+    /** What the person last asked of the opened session and what its agent answered since, masked and cut. */
+    work_status_last_words: { kind: 'fetch'; input: WorkStatusLastWordsInput; output: LastWords; code: never };
     /** The memory and CPU of each asked session by tool, the ports its programs listen on, and this Mac's memory, CPU and GPU. */
     work_status_load: { kind: 'fetch'; input: WorkStatusLoadInput; output: LoadAnswer | null; code: never };
     /** Whether anything changed in the worktree the open folder stands in, without reading it, and in which worktrees of the repository files change now. */
@@ -479,6 +481,16 @@ export type LastBuildOutputClear = { endedAt: Moment, ending: ClearEnding,
  */
 isByRule: boolean, };
 
+export type LastWords = { "kind": "not-read" } | { "kind": "read",
+/**
+ * Absent where no message is marked as a person's own.
+ */
+request: Said | null,
+/**
+ * Absent until the agent answered the request.
+ */
+answer: Said | null, };
+
 export type LeftAgent = { pid: number, tool: AgentTool,
 /**
  * Seconds since the epoch.
@@ -715,6 +727,16 @@ shortFreeBytes: ByteSize | null,
  */
 gainedBytes: ByteSize, };
 
+export type Said = {
+/**
+ * Its lines, without what may be a secret and without letters no person sees.
+ */
+text: string,
+/**
+ * More was said than `text` holds.
+ */
+isCut: boolean, };
+
 /**
  * The server as its row shows it. The offer refuses one that is no longer so.
  */
@@ -842,7 +864,7 @@ export type SubagentsStatus = "read" | "unknown";
  * The program an agent runs in, from its ancestors: this app by its own number, any other by its
  * kernel name.
  */
-export type TerminalProgram = "atlas" | "terminal" | "iterm" | "ghostty" | "vscode" | "cursor" | "warp" | "wezterm" | "kitty" | "alacritty";
+export type TerminalProgram = "atlas" | "terminal" | "iterm" | "ghostty" | "vscode" | "cursor" | "warp" | "wezterm" | "kitty" | "alacritty" | "orca" | "cmux";
 
 export type ToolUseStep = {
 /**
@@ -918,6 +940,12 @@ export type WorkStatusCommandLineInput = { command: string, };
 export type WorkStatusFilePulseInput = { repositoryPath: AskedRepository, worktreeIds: Array<string>, };
 
 export type WorkStatusFingerprintInput = { repositoryPath: AskedRepository, };
+
+export type WorkStatusLastWordsInput = { repositoryPath: AskedRepository,
+/**
+ * The process of the opened session; left out as it is closed or this read switched off.
+ */
+openedPid?: number | null, };
 
 export type WorkStatusLoadInput = { repositoryPath: AskedRepository, sessionPids?: Array<number> | null,
 /**
@@ -1020,6 +1048,11 @@ committedFiles: Array<string>,
  * How many paths `base...HEAD` changed, so a list cut at 60 still says how many.
  */
 committedCount: number | null,
+/**
+ * Every path the branch changed reads the same in the base, as after a squash merge; a path the
+ * base changed since then hides it. None when unread.
+ */
+inBase: boolean | null,
 /**
  * `false` when Git was late for a part, which stands here as none and is read at the next ask.
  * What Git refused is none as well, and no ask changes that.

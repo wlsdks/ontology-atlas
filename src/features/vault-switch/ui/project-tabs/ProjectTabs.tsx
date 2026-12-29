@@ -18,8 +18,8 @@ import { MoreProjects, MoreProjectsWidth } from './MoreProjects';
 
 const GAP_PX = 2;
 const ADD_PX = 28;
-/** The name, then the cross's own room, so that it never lies over a letter. */
-const TAB_BOX = 'h-7 w-auto shrink-0 pt-0 pr-7 pb-0 pl-3 whitespace-nowrap';
+/** The name has the cross's own room at its end, so that it never lies over a letter, and as much before it; in the open tab, whose cross always shows, the two stand at the middle together. */
+const TAB_BOX = 'h-7 w-auto shrink-0 px-5 py-0 whitespace-nowrap';
 
 /** The projects that stand as tabs in the seat of the folder's chip; one project keeps the chip. */
 export function ProjectTabs({ onNew }: { onNew: () => void }) {
@@ -197,10 +197,10 @@ function TabRow({ projects, onNew }: { projects: ProjectTabsState; onNew: () => 
                     className: cn(
                       'group/tab relative select-none',
                       TAB_BOX,
-                      isOpen && 'bg-[color:var(--git-list-ground)] font-[var(--font-weight-emphasis)]',
+                      isOpen && 'bg-[color:var(--color-elevated)] font-[var(--font-weight-emphasis)]',
                       isBusy && 'cursor-progress',
                       isHidden && 'invisible absolute left-0',
-                      draggedKey !== null && (draggedKey === tab.key ? 'z-1 cursor-grabbing bg-[color:var(--git-list-ground)]' : 'transition-transform duration-(--motion-fast) motion-reduce:transition-none'),
+                      draggedKey !== null && (draggedKey === tab.key ? 'z-1 cursor-grabbing bg-[color:var(--color-elevated)]' : 'transition-transform duration-(--motion-fast) motion-reduce:transition-none'),
                     ),
                   })}
                 >
@@ -208,6 +208,8 @@ function TabRow({ projects, onNew }: { projects: ProjectTabsState; onNew: () => 
                   <span
                     data-label={label}
                     className={cn(
+                      'transition-transform duration-(--motion-fast) motion-reduce:transition-none',
+                      isOpen && '-translate-x-2',
                       'after:invisible after:block after:h-0 after:overflow-hidden after:font-[var(--font-weight-emphasis)] after:content-[attr(data-label)]',
                       isBusy && 'animate-pulse',
                     )}
@@ -219,12 +221,12 @@ function TabRow({ projects, onNew }: { projects: ProjectTabsState; onNew: () => 
                     aria-hidden
                     data-tab-close=""
                     className={cn(
-                      'absolute top-1 right-1 grid size-5 cursor-default place-items-center rounded-chip text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-3)] hover:text-[color:var(--color-text-primary)]',
+                      'group/cross absolute inset-y-0 right-0 grid w-5 cursor-default place-items-center text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]',
                       !isOpen && 'opacity-0 group-hover/tab:opacity-100 group-focus-visible/tab:opacity-100',
                       draggedKey !== null && 'invisible',
                     )}
                   >
-                    <X size={ICON_SIZE.sm} />
+                    <span className={cn('grid size-4 place-items-center rounded-micro transition-transform duration-(--motion-fast) motion-reduce:transition-none', isOpen && '-translate-x-1', 'group-hover/cross:bg-[color:var(--color-overlay-3)]')}><X size={ICON_SIZE.sm} /></span>
                   </span>
                 </button>
               </Tooltip>

@@ -39,8 +39,9 @@ authority is needed, and name the decision and rule that cause the pause. If a
 better approach exists, say so in one sentence and continue as asked. Reuse
 decisions and approval while their content and conditions still hold.
 
-Work that changes files begins with Atlas's `start_ticket` and ends with
-`update_ticket` (`close`); without those tools, go on.
+Work that changes files begins with Atlas's `start_ticket`, marks each point
+once met (`update_ticket`, `checked`) and ends with `close`; without them,
+go on.
 
 Check `git status`; preserve unrelated changes and active processes. When a
 test or check is done, end each program it started, and no other. Use native

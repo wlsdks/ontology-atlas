@@ -218,7 +218,7 @@ function ExperimentDetail({ record, readFiles, readText, titleId, onSelect, cont
         <Section title={t('followUp.heading')} testId="harness-experiments-follow-up">
           {text.followUps.map((followUp) => (
             <div key={followUp.line} className="flex flex-col items-start gap-1">
-              <blockquote className="border-l-2 border-[color:var(--color-divider)] pl-3 text-pretty text-body text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">
+              <blockquote className="rounded-card bg-[color:var(--color-overlay-2)] px-3.5 py-2.5 text-pretty text-body text-[color:var(--color-text-secondary)] [overflow-wrap:anywhere]">
                 {followUp.line}
               </blockquote>
               {followUp.target === null ? null : readFiles.has(followUp.target) ? (

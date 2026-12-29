@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, type ReactNode } from 'reac
 import { cn } from '@/shared/lib/cn';
 import { listboxOptionId } from '@/shared/lib/list-rows/listbox-option-id';
 import { useWindowedRows } from '@/shared/lib/list-rows/use-windowed-rows';
+import { areaRowClass } from '@/shared/ui/surfaces/area';
 
 import type { GroupHeading, ListGroup, ListRow } from '../model/organization-lists';
 
@@ -138,10 +139,10 @@ export function OrganizationList({
             data-row-index={range.start + offset}
             role="group"
             aria-label={chunk.heading ? headingLabel(chunk.heading) : undefined}
-            className={cn('flex min-w-0 flex-col gap-1', chunk.first && range.start + offset > 0 && 'pt-3')}
+            className={cn('flex min-w-0 flex-col gap-1 pl-3', chunk.first && range.start + offset > 0 && 'pt-3')}
           >
             {heading && chunk.first ? (
-              <div className="flex min-w-0 items-center gap-2 px-6 py-1.5 text-body leading-body text-[color:var(--color-text-tertiary)]">
+              <div className="flex min-w-0 items-center gap-2 pr-6 pl-3 py-1.5 text-body leading-body text-[color:var(--color-text-tertiary)]">
                 {heading}
               </div>
             ) : null}
@@ -158,9 +159,10 @@ export function OrganizationList({
                   data-slug={row.slug ?? undefined}
                   onClick={() => onSelect(row.key)}
                   className={cn(
-                    'ml-3 cursor-default scroll-my-4 rounded-l-chip py-2 pr-4 pl-3 text-body transition-colors',
+                    'cursor-default scroll-my-4 px-3 py-2 text-body transition-colors',
+                    areaRowClass(selected),
                     selected
-                      ? 'bg-[color:var(--color-elevated)] text-[color:var(--color-text-primary)] group-focus-visible/organization-list:ring-2 group-focus-visible/organization-list:ring-inset group-focus-visible/organization-list:ring-[color:var(--color-indigo-focus-ring)]'
+                      ? 'text-[color:var(--color-text-primary)] group-focus-visible/organization-list:ring-2 group-focus-visible/organization-list:ring-inset group-focus-visible/organization-list:ring-[color:var(--color-indigo-focus-ring)]'
                       : 'text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-1)]',
                   )}
                 >

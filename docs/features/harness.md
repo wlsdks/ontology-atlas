@@ -142,8 +142,8 @@ under every filter because they run whichever agent worked, and their groups say
 (`harness.checks.everyTool`). A tool with nothing on a tab says so and offers every tool.
 
 **Each tab is two panes** (`HarnessPanes`): the list on the page gutter and
-an inspector docked to the window's right edge, both the
-window's full height under the title bar and each scrolling on its own. On Context and Guardrails, where a
+beside it the inspector's own box, an area of the page (`docs/DESIGN-SYSTEM.md`, "Areas of a
+screen"), each as tall as the page and scrolling on its own. On Context and Guardrails, where a
 file is opened from the list, the list stops at 52.5rem and the inspector takes the rest, at least two fifths, its
 prose at most 40rem wide; on the other tabs the inspector is `--harness-inspector-w` (360 to 560px). The list stands where it was
 left when the person comes back to Harness. The inspector's head (what is

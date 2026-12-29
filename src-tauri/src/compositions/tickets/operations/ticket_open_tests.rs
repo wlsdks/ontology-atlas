@@ -361,3 +361,59 @@ fn a_line_of_another_agent_carries_its_name_and_one_of_the_tickets_own_none() {
     let by = [&found[0]["by"], &found[1]["by"]];
     assert_eq!(by, [&json!(null), &json!("codex")], "{found}");
 }
+
+#[test]
+fn a_point_seen_met_says_how_many_files_changed_since() {
+    let shop = Shop::new();
+    shop.worktree("pay");
+    let plan = work_tickets::Plan {
+        done_when: vec!["a card is kept".into(), "the total is right".into()],
+        ..work_tickets::Plan::default()
+    };
+    let number = shop.begin_with("pay", &["src/pay/"], plan);
+    let moved = |file: &str, seconds: i64| {
+        let moment = std::time::SystemTime::now();
+        let by = std::time::Duration::from_secs(seconds.unsigned_abs());
+        let moment = if seconds < 0 {
+            moment - by
+        } else {
+            moment + by
+        };
+        let file = std::fs::File::options()
+            .write(true)
+            .open(shop.at("pay").join(file));
+        file.unwrap().set_modified(moment).unwrap();
+    };
+    shop.write("pay", "src/pay/card.ts", "1\n");
+    shop.write("pay", "src/pay/total.ts", "1\n");
+    moved("src/pay/card.ts", -60);
+    moved("src/pay/total.ts", -60);
+    let check = |met: work_tickets::Met, how: &str| {
+        let how = Some(how.to_string());
+        let checked = work_tickets::Checked { met, how };
+        let check = Addition::Check { point: 1, checked };
+        shop.store().add(number, &[check]).unwrap();
+    };
+    check(work_tickets::Met::Met, "card.test.ts passes");
+    let points = || opened(&shop, number)["doneWhen"].take();
+    let told = points();
+    assert_eq!(told[0]["changedSince"], 0);
+    assert_eq!(told[0]["earlier"], json!([]));
+    assert_eq!(
+        (&told[1]["changedSince"], &told[1]["checkedAt"]),
+        (&Value::Null, &Value::Null)
+    );
+
+    // A commit of what was seen changes none of it.
+    shop.commit("pay", "src/pay/card.ts", "1\n");
+    moved("src/pay/card.ts", -60);
+    assert_eq!(points()[0]["changedSince"], 0);
+    shop.write("pay", "src/pay/total.ts", "1\n2\n");
+    moved("src/pay/total.ts", 60);
+    assert_eq!(points()[0]["changedSince"], 1);
+
+    check(work_tickets::Met::NotMet, "the total broke it");
+    let told = points();
+    assert_eq!(told[0]["changedSince"], Value::Null);
+    assert_eq!(told[0]["earlier"][0]["how"], "card.test.ts passes");
+}

@@ -44,7 +44,19 @@ pub struct OwnLog {
     path: PathBuf,
     file: File,
     last_line: LastLine,
-    _locked_until_dropped: File,
+    _locked_until_dropped: Locked,
+}
+
+/// A program started while the lock is held shares the open file until it runs its own code, so closing
+/// ours alone would leave the lock with it: unlocking takes it from both.
+#[derive(Debug)]
+struct Locked(File);
+
+impl Drop for Locked {
+    fn drop(&mut self) {
+        // A failed unlock leaves what closing leaves: the lock goes with the last copy.
+        let _ = self.0.unlock();
+    }
 }
 
 impl OwnLog {
@@ -120,14 +132,14 @@ impl OwnLog {
 }
 
 /// Of a file nothing replaces. A trim replaces the log itself, so two programs could each lock one.
-fn lock(path: &Path) -> Result<File, OwnLogRefused> {
+fn lock(path: &Path) -> Result<Locked, OwnLogRefused> {
     let file = open_or_create(path)?;
     let asked = perform(Operation::Lock, path, || match file.try_lock() {
         Err(TryLockError::Error(error)) => Err(error),
         answered => Ok(answered),
     });
     match asked {
-        Ok(Ok(())) => Ok(file),
+        Ok(Ok(())) => Ok(Locked(file)),
         Ok(Err(_)) => Err(OwnLogRefused::HeldByAnother),
         Err(error) => Err(OwnLogRefused::NoLock(error)),
     }

@@ -264,6 +264,31 @@ fn a_restart_keeps_model_and_version_and_clears_what_a_crash_left() {
     assert!(desk.read().contains("web first"), "{}", desk.read());
 }
 
+/// Whoever has claimed the folder looks at its files or moves them: none may go meanwhile.
+#[test]
+fn a_copy_left_in_a_claimed_folder_goes_once_the_claim_ends() {
+    let mut desk = Desk::with_rules("first");
+    desk.saves();
+    let task = desk.runs_with(Some("opus"), Some(version(1)));
+    desk.leaves(task.id);
+    desk.crashes_in(&task.folder);
+    desk.restart();
+    desk.work.bring_back();
+    let left = task.folder.join(COPY);
+    let id = desk.work.held().tasks[0].id;
+    let claimed = desk.work.claim_folder(id).unwrap();
+    desk.work.list().unwrap();
+    assert!(left.exists(), "its files stand while the folder is claimed");
+    assert!(
+        desk.work.clear_unless_taken(id, &task.folder).is_none(),
+        "nor go to one who found them before the claim"
+    );
+    assert!(left.exists());
+    drop(claimed);
+    desk.work.list().unwrap();
+    assert!(!left.exists());
+}
+
 #[test]
 fn another_atlas_takes_no_copy_away_from_a_running_agent() {
     let desk = Desk::with_rules("first");

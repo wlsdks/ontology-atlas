@@ -2,6 +2,7 @@
 //!
 //! - [`agent_sessions`]: the session list its own program answers, joined with the session files.
 //! - `step_trail`: the steps of the last quarter of an hour, answered as what changed.
+//! - `last_words`: what the person last asked of the opened session and what its agent answered.
 //! - `command_line`: the one rule by which a command is shown, without its secrets.
 #![deny(unsafe_code)]
 #![cfg_attr(
@@ -31,5 +32,6 @@ pub mod agent_sessions;
 mod command_line;
 #[cfg(test)]
 mod contract_samples;
+mod last_words;
 pub mod operations;
 mod step_trail;

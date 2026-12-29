@@ -65,11 +65,11 @@ export function ConflictList({ ref, files, inView, room, floor, scrollRef, onOpe
             data-path={file.path}
             data-settled={file.settled ?? undefined}
             className={cn(
-              "-right-2.5 -left-3.5 items-center",
+              "-right-3.5 -left-(--git-row-out) items-center",
               isInView ? GIT_ROW_OPEN : "rounded-card hover:bg-[color:var(--color-overlay-1)]",
             )}
           >
-            <span aria-hidden className="flex w-10 shrink-0 pl-3.5">
+            <span aria-hidden className="flex w-[calc(var(--git-row-out)+--spacing(6.5))] shrink-0 pl-(--git-row-out)">
               <span className={cn("flex w-4 justify-center", isSettled ? "text-[color:var(--color-status-success)]" : "text-[color:var(--color-status-warning)]")}>
                 <Mark size={ICON_SIZE.md} />
               </span>
@@ -86,7 +86,7 @@ export function ConflictList({ ref, files, inView, room, floor, scrollRef, onOpe
                 read(item.index);
                 event.preventDefault();
               }}
-              className="h-7 min-w-0 flex-1 gap-4 py-0 pr-3 pl-0"
+              className="h-7 min-w-0 flex-1 gap-4 py-0 pr-3.5 pl-0"
             >
               <FileName path={file.path} folder={isNameUnique ? "" : file.path.slice(0, Math.max(0, file.path.lastIndexOf("/")))} documentName={null} isNameUnique={isNameUnique} isStrong room={room} reason={null} shortReason={null} />
               {word ? <span className="shrink-0 text-label text-[color:var(--color-text-secondary)]">{t(`merge.${word}`, { count: file.places })}</span> : null}

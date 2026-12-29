@@ -276,7 +276,7 @@ export function ImproveProposalDetail({
         ) : null}
         <div className="flex flex-col gap-2">
           <h4 className="text-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)]">{t('detail.reads')}</h4>
-          <blockquote data-testid="harness-improve-rule" className="border-l-2 border-[color:var(--color-border-strong)] pl-3 text-body text-[color:var(--color-text-primary)]">
+          <blockquote data-testid="harness-improve-rule" className="rounded-card bg-[color:var(--color-overlay-2)] px-3.5 py-2.5 text-body text-[color:var(--color-text-primary)]">
             {rule.body}
           </blockquote>
         </div>

@@ -4,6 +4,8 @@ import type { SessionStep } from './timeline-work';
 /** Where everything on the plot stands, in px from the plot pane's corner. */
 
 export type TimelineSize = 's' | 'm' | 'w';
+/** What the steps leave free at the sheet's side, `--area-gap`. */
+export const STEPS_GAP = 8;
 export const STEPS_WIDTH: Record<TimelineSize, number> = { s: 0, m: 320, w: 460 };
 
 const LEFT = 20;

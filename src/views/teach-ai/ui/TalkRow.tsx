@@ -25,7 +25,7 @@ export function TalkRow({ talk, isOpen, onOpen }: { talk: Talk | null; isOpen: b
       onClick={onOpen}
       data-testid="teach-talk"
       data-state={talk?.state}
-      className={cn('flex h-12.5 w-full items-center gap-3 rounded-l-card pr-5 pl-3 text-left transition-colors', FOCUS_RING, isOpen ? 'bg-[color:var(--color-elevated)]' : 'hover:bg-[color:var(--color-overlay-1)]')}
+      className={cn('flex h-12.5 w-full items-center gap-3 rounded-card px-3 text-left transition-colors', FOCUS_RING, isOpen ? 'bg-[color:var(--color-raised)]' : 'hover:bg-[color:var(--color-overlay-1)]')}
     >
       <span aria-hidden className="grid w-3.5 flex-none place-items-center">{(talk && MARK[talk.state]) ?? BUBBLE}</span>
       <span className="min-w-0 flex-1">

@@ -85,8 +85,8 @@ export function CaseList({ folder, work, agent, fieldStands, isSettled, change, 
   );
   const Fold = work.earlierOpen ? ChevronDown : ChevronRight;
   return (
-    <div id={id} onClickCapture={list.onClickCapture} className={cn('flex w-75 flex-none flex-col bg-[color:var(--color-frame)] @max-fold/page:w-full @wide/page:w-90 @min-[1536px]/page:w-100', !list.isShown && FOLDED_AWAY)} data-testid="teach-list">
-      <div className="flex-none px-3 pt-3">
+    <div id={id} onClickCapture={list.onClickCapture} className={cn('flex w-75 flex-none flex-col @max-fold/page:w-full @wide/page:w-90 @min-[1536px]/page:w-100', !list.isShown && FOLDED_AWAY)} data-testid="teach-list">
+      <div className="flex-none pt-3 pr-2.5 pl-3">
         {fieldStands ? null : (
           <button
             type="button"
@@ -115,7 +115,7 @@ export function CaseList({ folder, work, agent, fieldStands, isSettled, change, 
         </RowDisclosure>
       </div>
       {onTalk ? (
-        <div className="flex-none pt-2 pl-2">
+        <div className="flex-none pt-2 pr-2.5 pl-2">
           <TalkRow talk={work.talk} isOpen={work.opened === TALK} onOpen={onTalk} />
         </div>
       ) : null}
@@ -123,19 +123,19 @@ export function CaseList({ folder, work, agent, fieldStands, isSettled, change, 
       {cases.length > 0 || work.failed || work.run || work.declined ? <ListHead key={work.id} work={work} agent={agent} onStop={() => folder.stop(work.id)} onGoOn={() => void folder.goOn(work.id)} onFind={() => void folder.find(work.id)} /> : null}
       {cases.length > 0 ? (
         <div ref={scroll} className="atlas-scroll-quiet min-h-0 flex-1 scroll-pb-11 overflow-y-auto overscroll-contain">
-          <RowList ref={setRows} label={t('results.label')} testId="teach-results" className="relative min-h-full pl-2" onWalk={(element) => open(Number(element.dataset.case))}>
+          <RowList ref={setRows} label={t('results.label')} testId="teach-results" className="relative min-h-full pr-2.5 pl-2" onWalk={(element) => open(Number(element.dataset.case))}>
             {placed ? (
               <li
                 aria-hidden
                 data-selection-indicator="surface-y"
                 data-animated={animated ? 'true' : 'false'}
-                className="motion-indicator rounded-l-card bg-[color:var(--color-elevated)]"
+                className="motion-indicator rounded-card bg-[color:var(--color-raised)]"
                 style={indicatorStyle}
               />
             ) : null}
             {cases.map(row)}
             {earlier.length > 0 ? (
-              <li className={cn('sticky bottom-0 z-1 bg-[color:var(--color-frame)] pr-3', !work.earlierOpen && 'mt-auto')}>
+              <li className={cn('sticky bottom-0 z-1 bg-[color:var(--color-canvas)]', !work.earlierOpen && 'mt-auto')}>
                 <button
                   type="button"
                   aria-expanded={work.earlierOpen}
@@ -211,7 +211,7 @@ function CaseRow({ one, state, isOpen, isPlaced, isStop, itemRef, buttonRef, onO
           event.preventDefault();
           onEnter();
         }}
-        className={cn('flex h-12.5 w-full items-center gap-3 rounded-l-card pr-5 pl-3 text-left transition-colors', FOCUS_RING, isOpen ? !isPlaced && 'bg-[color:var(--color-elevated)]' : 'hover:bg-[color:var(--color-overlay-1)]')}
+        className={cn('flex h-12.5 w-full items-center gap-3 rounded-card px-3 text-left transition-colors', FOCUS_RING, isOpen ? !isPlaced && 'bg-[color:var(--color-raised)]' : 'hover:bg-[color:var(--color-overlay-1)]')}
       >
         <span key={state.kind} aria-hidden className="motion-swap-in grid w-3.5 flex-none place-items-center">{mark}</span>
         <span className="min-w-0 flex-1">

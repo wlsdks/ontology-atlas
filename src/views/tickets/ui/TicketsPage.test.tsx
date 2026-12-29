@@ -111,7 +111,7 @@ describe('a ticket its agent closed and main does not have', () => {
   });
 
   it('tells the same state at its head, and waits for no more results', async () => {
-    shop([row], { opened: { doneWhen: [{ text: 'the cart keeps', met: 'not-checked', how: null, by: null, checkedAt: null }] } });
+    shop([row], { opened: { doneWhen: [{ text: 'the cart keeps', met: 'not-checked', how: null, by: null, checkedAt: null, changedSince: null, earlier: [] }] } });
     await show();
     expect((await screen.findByTestId('ticket-standing')).textContent).toContain(ko.tickets.standing.done);
     expect(screen.queryByTestId('ticket-now')).toBeNull();

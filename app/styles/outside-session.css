@@ -1,0 +1,99 @@
+/*
+ * The light of an agent at work in another app's terminal: the middle of Work stands in a teal ring,
+ * brightest at its top, and a glint runs along that edge for as long as the agent works. At rest there
+ * is no light at all. The teal says "in another app" and nothing else in the app wears it.
+ */
+:root {
+  --outside-light: var(--terminal-cyan);
+  --outside-lane: var(--terminal-blue);
+}
+.outside-light {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  background: radial-gradient(75% 16rem at 50% 0, color-mix(in srgb, var(--outside-light) 17%, transparent), transparent);
+  container-type: inline-size;
+  pointer-events: none;
+}
+/* A radius does not bend a gradient border, so the ring is a filled box with its middle masked out. */
+.outside-light::before {
+  position: absolute;
+  inset: 0;
+  padding: 1.25px;
+  border-radius: inherit;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--outside-light) 85%, transparent),
+    color-mix(in srgb, var(--outside-light) 22%, transparent) 11rem,
+    color-mix(in srgb, var(--outside-light) 10%, transparent)
+  );
+  content: '';
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.outside-glint {
+  position: absolute;
+  top: 0;
+  left: -16rem;
+  width: 16rem;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--outside-light) 25%, white) 60%, transparent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--outside-light) 30%, transparent);
+  opacity: 0;
+}
+/* In the picture of a terminal, 60 by 42: an element of its own, so its blink repaints no picture. */
+.outside-cursor {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  width: 5px;
+  height: 9px;
+  border-radius: 0.8px;
+  background: currentColor;
+}
+.outside-guide {
+  background: var(--color-overlay-2);
+}
+.outside-guide[data-works] {
+  background: color-mix(in srgb, var(--outside-light) 10%, transparent);
+}
+.outside-lane {
+  min-width: 4rem;
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--outside-lane) 13%, transparent), color-mix(in srgb, var(--outside-lane) 22%, transparent));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes outsideGlint {
+    0%,
+    8% {
+      opacity: 1;
+      transform: translateX(0);
+    }
+    48% {
+      opacity: 1;
+      transform: translateX(calc(100cqw + 16rem));
+    }
+    49%,
+    100% {
+      opacity: 0;
+      transform: translateX(calc(100cqw + 16rem));
+    }
+  }
+  @keyframes outsideCursor {
+    0%,
+    49% {
+      opacity: 1;
+    }
+    50%,
+    100% {
+      opacity: 0.15;
+    }
+  }
+  .outside-glint {
+    animation: outsideGlint 5s var(--motion-ease) infinite;
+  }
+  .outside-cursor {
+    animation: outsideCursor 1.25s step-end infinite;
+  }
+}

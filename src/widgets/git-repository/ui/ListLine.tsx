@@ -59,7 +59,7 @@ export function CutLine({ top, height, text }: { top: number; height: number; te
 /** Stays over the history while it is scrolled: which day the first line in view is of, or which merge brought it, and how many a search found. */
 export function StayingHeading({ height, text, beside, count }: { height: number; text: string; beside: string | null; count: string | null }) {
   return (
-    <li data-testid="git-history-place" style={{ height }} className={cn("sticky top-0 z-1 mr-px -ml-3.5 flex pr-5 pl-7.75", GIT_LIST_GROUND, DAY)}>
+    <li data-testid="git-history-place" style={{ height }} className={cn("sticky top-0 z-1 -ml-(--git-row-out) flex pr-5 pl-[calc(var(--git-row-out)+--spacing(4.25))]", GIT_LIST_GROUND, DAY)}>
       <DayWords text={text} beside={beside} />
       {count === null ? null : <span role="status" className="ml-auto shrink-0 text-[color:var(--color-text-tertiary)] tabular-nums">{count}</span>}
     </li>

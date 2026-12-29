@@ -130,6 +130,9 @@ pub(crate) struct WorktreeActivity {
     pub(crate) committed_files: Vec<String>,
     /// How many paths `base...HEAD` changed, so a list cut at 60 still says how many.
     pub(crate) committed_count: Option<u32>,
+    /// Every path the branch changed reads the same in the base, as after a squash merge; a path the
+    /// base changed since then hides it. None when unread.
+    pub(crate) in_base: Option<bool>,
     /// `false` when Git was late for a part, which stands here as none and is read at the next ask.
     /// What Git refused is none as well, and no ask changes that.
     pub(crate) whole: bool,
@@ -189,6 +192,8 @@ struct CommitFacts {
     behind: Answer<u32>,
     /// Every path changed beyond the base, sorted.
     committed: Answer<Vec<String>>,
+    /// Asked once `commits` and `behind` are answered, which mostly tell it without Git.
+    in_base: Answer<bool>,
 }
 
 impl CommitFacts {
@@ -205,6 +210,7 @@ impl CommitFacts {
             matches!(self.commits, Answer::NotYet),
             matches!(self.behind, Answer::NotYet),
             matches!(self.committed, Answer::NotYet),
+            matches!(self.in_base, Answer::NotYet),
         ]
         .into_iter()
         .map(u32::from)
@@ -306,6 +312,7 @@ fn read_worktree(
         commits: facts.commits.known(),
         behind: facts.behind.known(),
         unpushed: facts.unpushed.known(),
+        in_base: facts.in_base.known(),
         whole,
         ..files.unwrap_or_else(|Late| nothing_known())
     }))
@@ -381,6 +388,14 @@ fn commit_facts(
         facts.committed.fill(&mut turn, |budget| {
             committed_beyond(folder, base.map_err(Halt::Refused)?, budget)
         });
+        let has_own = matches!(&facts.commits, Answer::Known(commits) if !commits.is_empty());
+        let base_moved = matches!(facts.behind, Answer::Known(1..));
+        if !matches!(facts.commits, Answer::NotYet) && !matches!(facts.behind, Answer::NotYet) {
+            facts.in_base.fill(&mut turn, |budget| {
+                let base = base.map_err(Halt::Refused)?;
+                Ok(!on_base && has_own && base_moved && is_in_base(folder, base, budget)?)
+            });
+        }
     }
     keep_facts(admin, stamp, facts.clone());
     facts
@@ -472,6 +487,26 @@ fn committed_beyond(
     budget: &Budget,
 ) -> Result<Vec<String>, Halt<LocalReadFailure>> {
     let range = format!("{base}...HEAD");
+    let mut paths = changed_in(folder, &range, "--ignore-submodules=all", budget)?;
+    paths.sort();
+    Ok(paths)
+}
+
+/// Whether merging `HEAD` would bring the base nothing: no path it changed since the two parted
+/// differs between them now.
+fn is_in_base(folder: &Path, base: &str, budget: &Budget) -> Result<bool, Halt<LocalReadFailure>> {
+    let changed = |range: &str| changed_in(folder, range, "--ignore-submodules=none", budget);
+    let own = changed(&format!("{base}...HEAD"))?;
+    let differ: HashSet<String> = changed(&format!("{base}..HEAD"))?.into_iter().collect();
+    Ok(!own.iter().any(|path| differ.contains(path)))
+}
+
+fn changed_in(
+    folder: &Path,
+    range: &str,
+    submodules: &str,
+    budget: &Budget,
+) -> Result<Vec<String>, Halt<LocalReadFailure>> {
     let names = git_read(
         folder,
         &[
@@ -480,19 +515,17 @@ fn committed_beyond(
             "-z",
             "--no-renames",
             "--no-ext-diff",
-            "--ignore-submodules=all",
-            &range,
+            submodules,
+            range,
             "--",
         ],
         budget,
     )?;
-    let mut paths: Vec<String> = names
+    Ok(names
         .split('\0')
         .filter(|path| !path.is_empty())
         .map(str::to_string)
-        .collect();
-    paths.sort();
-    Ok(paths)
+        .collect())
 }
 
 fn newest_commits(
@@ -620,6 +653,7 @@ fn nothing_known() -> WorktreeActivity {
         unpushed: None,
         committed_files: vec![],
         committed_count: None,
+        in_base: None,
         whole: false,
     }
 }
