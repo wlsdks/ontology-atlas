@@ -1,0 +1,63 @@
+/* A picture of the app at its own size, in the app's own frame. */
+
+.picture,
+.picture img {
+  display: block;
+}
+
+.picture img {
+  width: 100%;
+  height: auto;
+}
+
+.piece {
+  overflow: hidden;
+  border-radius: var(--radius-page);
+  box-shadow: 0 0 0 1px var(--color-border-strong);
+}
+
+.phoneOnly {
+  display: none;
+}
+
+.was {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-page);
+  animation: give-way 240ms cubic-bezier(0.2, 0, 0, 1) 1400ms both;
+}
+
+@keyframes give-way {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (width < 48rem) {
+  .phoneOnly {
+    display: block;
+  }
+
+  .said {
+    margin-top: 12px;
+  }
+
+  .was {
+    display: none;
+  }
+}
+
+/* Whoever asked for less motion, or runs no script, sees the finished task from the start. */
+@media (prefers-reduced-motion: reduce) {
+  .was {
+    display: none;
+  }
+}
+
+@media (scripting: none) {
+  .was {
+    display: none;
+  }
+}

@@ -12,7 +12,7 @@ import { webpSize } from '../lib/webp-size';
  */
 const DIR = join(process.cwd(), 'public', 'gateway');
 const OVERVIEW = join(DIR, 'overview');
-const OVERVIEW_PAGE = join(process.cwd(), 'src', 'views', 'download', 'ui', 'overview');
+const SHOWN_IN = ['overview', 'app-picture'].map((folder) => join(process.cwd(), 'src', 'views', 'download', 'ui', folder));
 
 describe('gateway screen captures: one per locale', () => {
   it('holds the Git screen in English and Korean, whole, and nothing no page or README reads', () => {
@@ -29,9 +29,9 @@ describe('gateway screen captures: one per locale', () => {
     expect(names.length).toBeGreaterThan(20);
     expect(readdirSync(OVERVIEW).sort()).toEqual([...names.flatMap((name) => [`${name}.en.webp`, `${name}.ko.webp`]), 'sizes.json'].sort());
 
-    const page = readdirSync(OVERVIEW_PAGE)
+    const page = SHOWN_IN.flatMap((folder) => readdirSync(folder).map((file) => join(folder, file)))
       .filter((file) => /\.tsx?$/.test(file))
-      .map((file) => readFileSync(join(OVERVIEW_PAGE, file), 'utf8'))
+      .map((file) => readFileSync(file, 'utf8'))
       .join('\n');
     expect(names.filter((name) => !new RegExp(`['"]${name}['"]`).test(page)), 'pictures the page never shows').toEqual([]);
 

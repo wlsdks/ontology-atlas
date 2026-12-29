@@ -1,9 +1,9 @@
 import { useLocale } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
-import styles from './overview.module.css';
+import styles from './app-picture.module.css';
 import { pictureFile, pictureSize, type PictureName } from './pictures';
 
-/** The width under which a phone's own cut stands in for the wide picture; `overview.module.css` folds at the same one. */
+/** The width under which a phone's own cut stands in for the wide picture; `app-picture.module.css` folds at the same one. */
 const PHONE = '(width < 48rem)';
 
 interface AppPictureProps {

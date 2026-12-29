@@ -1,16 +1,15 @@
-import { useLocale, useTranslations } from 'use-intl';
+import { useTranslations } from 'use-intl';
 import { GatewayNav } from '@/widgets/gateway-chrome';
 import { cn } from '@/shared/lib/cn';
 import { oldestSystem } from '../../lib/release/release-facts';
 import { filesFor, RELEASE_FILES, type ReleaseFiles } from '../../lib/release/release-files';
 import { noFileReason, useVisitorDesktopPlatform, visitorCardPlatform } from '../../lib/release/visitor-platform';
+import { WorkWindow } from '../app-picture/WorkWindow';
 import { OwnFile, type OwnFileProps } from '../files/OwnFile';
 import { SiteFooter } from '../SiteFooter';
-import { AppPicture } from './AppPicture';
 import { AroundSection } from './AroundSection';
 import { LastSection } from './LastSection';
 import styles from './overview.module.css';
-import { pictureFile, pictureSize } from './pictures';
 import { PlaceLabel } from './PlaceLabel';
 import { PlacesSection } from './PlacesSection';
 import { SamePartSection } from './SamePartSection';
@@ -49,7 +48,6 @@ export function OverviewPage({ release = RELEASE_FILES }: { release?: ReleaseFil
 function FirstSection({ onWindows, ...download }: Pick<OwnFileProps, 'release' | 'thisComputer' | 'noFile'> & { onWindows: boolean }) {
   const t = useTranslations('overview.first');
   const tFiles = useTranslations('download.files');
-  const locale = useLocale();
   return (
     <section aria-labelledby={TITLE_ID} data-testid="overview-start" className={cn(styles.part, styles.first)}>
       <div className={cn(styles.told, styles.loud)}>
@@ -65,12 +63,7 @@ function FirstSection({ onWindows, ...download }: Pick<OwnFileProps, 'release' |
         ) : null}
       </div>
       <figure className={styles.window}>
-        <div data-testid="overview-window" className="relative">
-          <AppPicture first wide="work" phone="work-list" alt={t('windowAlt')} />
-          {/* The task still running, which gives way to the finished one once. */}
-          <img src={pictureFile('work-was', locale)} {...pictureSize('work-was')} alt="" loading="lazy" className={styles.was} />
-        </div>
-        <AppPicture phone="work-says" alt={t('reportAlt')} />
+        <WorkWindow first testId="overview-window" />
         <figcaption>
           <PlaceLabel id="workStatus" />
           <p className={styles.line}>{t('line')}</p>

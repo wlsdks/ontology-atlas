@@ -1,9 +1,9 @@
 import type { CSSProperties } from 'react';
 import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
-import { AppPicture } from './AppPicture';
+import { AppPicture } from '../app-picture/AppPicture';
 import styles from './overview.module.css';
-import { pictureSize } from './pictures';
+import { pictureSize } from '../app-picture/pictures';
 import { HEADING_CLASS } from './text-class';
 
 const TITLE_ID = 'overview-around-title';
@@ -32,7 +32,7 @@ export function AroundSection() {
           <li key={name} style={share(pictureSize(picture).width)}>
             <h3>{t(`${name}.name`)}</h3>
             <p>{t(`${name}.line`)}</p>
-            <AppPicture wide={picture} alt={t(`${name}.alt`)} />
+            <AppPicture wide={picture} alt={t(`${name}.alt`)} className={styles.framed} />
           </li>
         ))}
         <li className={styles.words}>

@@ -1,6 +1,6 @@
 import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
-import { AppPicture } from './AppPicture';
+import { AppPicture } from '../app-picture/AppPicture';
 import styles from './overview.module.css';
 import { PlaceLabel } from './PlaceLabel';
 import { CLAIM_CLASS } from './text-class';

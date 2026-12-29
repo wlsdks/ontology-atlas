@@ -1,5 +1,5 @@
 import { RAIL_ORDER, railDestinationsForVaultShape, railGroupStarts, type RailDestinationId } from '@/shared/config/destinations';
-import type { PictureName } from './pictures';
+import type { PictureName } from '../app-picture/pictures';
 
 interface PlacePicture {
   wide?: PictureName;

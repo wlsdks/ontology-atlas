@@ -2,7 +2,7 @@ import { useTranslations } from 'use-intl';
 import { DESTINATION_ICON, destinationName } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
-import { AppPicture } from './AppPicture';
+import { AppPicture } from '../app-picture/AppPicture';
 import styles from './overview.module.css';
 import { GROUP_STARTS, PLACE_IDS, placeOf, type PlaceId } from './places';
 import { HEADING_CLASS } from './text-class';
