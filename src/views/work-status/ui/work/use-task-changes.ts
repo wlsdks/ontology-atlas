@@ -14,7 +14,7 @@ const reader = createChangesReader(startedWorkChanges, Date.now);
 
 /**
  * What each task changed, for the list, the title bar and the panel alike. Asked as Work opens, a task is chosen, an
- * agent's state changes or the window comes back, and a rest after files were written in a task's folder. Each look at
+ * agent's state changes, a folder goes or comes back or the window comes back, and a rest after files were written in a task's folder. Each look at
  * Git asks too, once a minute, for a computer whose file notices are off.
  */
 export function useTaskChanges(monitor: Monitor, rows: readonly WorkRow[], chosen: StartedTask | null): (task: StartedTask) => TaskChangesRead | null {
@@ -27,7 +27,7 @@ export function useTaskChanges(monitor: Monitor, rows: readonly WorkRow[], chose
   const tasks = rows.flatMap((row) => (row.kind === 'task' ? [row] : []));
   const asks = visible && !reading && tasks.length > 0;
   const question: ChangesQuestion = { repositories: [...new Set([root, chosen?.repository ?? root])], map: at && { ...at, look } };
-  const agents = tasks.map(({ key, task, session }) => `${key} ${task.phase.is} ${task.terminals.filter(({ isRunning }) => isRunning).length} ${session?.agent.state ?? ''}`).sort().join('\n');
+  const agents = tasks.map(({ key, task, session }) => `${key} ${task.phase.is} ${task.place?.is ?? ''} ${task.terminals.filter(({ isRunning }) => isRunning).length} ${session?.agent.state ?? ''}`).sort().join('\n');
   const folders = new Set(tasks.map(({ task }) => task.folder));
   const written = worktrees.flatMap(({ id, path }) => (folders.has(path) ? [`${id} ${pulse?.[id]?.lastChangeAtMs ?? ''}`] : [])).join('\n');
 
