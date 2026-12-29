@@ -42,7 +42,7 @@ pub(super) struct Changed {
     pub(super) names: Vec<String>,
     pub(super) lines: Option<LinesChanged>,
     /// When it last changed on the disk; `None` of a file told by commits alone, and of one that is gone.
-    pub(super) changed_at: Option<Moment>,
+    pub(super) on_disk_at: Option<Moment>,
 }
 
 impl Changed {
@@ -89,7 +89,7 @@ pub(super) fn committed(folder: &Path, base: &str, commit: &str) -> Option<Vec<C
         changed.push(Changed {
             names,
             lines: lines.map(|(added, removed)| LinesChanged { added, removed }),
-            changed_at: None,
+            on_disk_at: None,
         });
     }
     Some(changed)

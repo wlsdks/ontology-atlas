@@ -29,14 +29,13 @@ use connected_code::{code_reader, harness_source::connected_code_folder};
 use document_recheck::KeptDates;
 #[cfg(all(test, unix))]
 use git_calls::test_git;
-#[cfg(target_os = "macos")]
-use git_calls::worktree_places::worktree_folders;
 use git_calls::{
     base_line::base_line,
     code_sources::can_be_committed,
     kept_indexes::{PageIndexes, clear_kept_indexes, sweep_kept_indexes},
     repo::{RepositoryAround, find_repo_root, locate_repository, project_around},
     runner::{end_runs, environment_before_hardening, hardened_repository},
+    worktree_places::{resolve_as_far_as_it_exists, worktree_folders},
 };
 use git_history::ToolReplies;
 #[cfg(test)]

@@ -224,7 +224,7 @@ mod tests {
                 added: Count::of(lines),
                 removed: Count::of(0),
             }),
-            changed_at: None,
+            on_disk_at: None,
         };
         let told = TicketFile {
             path: changed.path().to_string(),

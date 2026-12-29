@@ -7,7 +7,6 @@ use std::time::{Duration, Instant};
 use atlas_contract::{Budget, Count, Fetch, Fetches, Halt, Moment, Operation, Subject, Text, wire};
 use confined_files::is_same_folder;
 use folder_answers::evidence::Belonging;
-use git_calls::worktree_places::{resolve_as_far_as_it_exists, worktree_folders};
 use task_changes::{Limits, Lines, PlaceOf, Request, Worktree, read};
 use work_tickets::{Left, LeftLine, Scope, SettledAs, Ticket, TicketNumber};
 
@@ -25,6 +24,7 @@ use crate::compositions::tickets::row::{
 };
 use crate::compositions::tickets::rows::{Open, count, row_of, sharing_with};
 use crate::compositions::work_changes::operations::{AskedMap, MapRead};
+use crate::{resolve_as_far_as_it_exists, worktree_folders};
 
 pub(crate) struct TicketOpen;
 
@@ -89,7 +89,7 @@ pub(crate) struct OpenedTicket {
     pub(crate) may_change: Vec<TicketPlace>,
     pub(crate) widened: Vec<PlacesAdded>,
     /// The other branches it went on in, the first one first. `row.branch` is the last of them.
-    pub(crate) went_on: Vec<WentOn>,
+    pub(crate) went_on: Vec<BranchMove>,
     pub(crate) must_not: Vec<MustNot>,
     pub(crate) done_when: Vec<DoneWhen>,
     pub(crate) found: Vec<FoundLine>,
@@ -145,7 +145,7 @@ pub(crate) struct PlacesAdded {
 
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct WentOn {
+pub(crate) struct BranchMove {
     pub(crate) went_on_at: Moment,
     pub(crate) branch: String,
     /// The branch it was on before; `null` where none was checked out.
@@ -541,7 +541,7 @@ impl Reads {
                 path: file.path().to_string(),
                 lines: file.lines,
                 is_committed,
-                changed_at: file.changed_at,
+                changed_at: file.on_disk_at,
             };
             (told, file)
         });
@@ -586,7 +586,7 @@ impl Reads {
                 Lines::Counted { added, removed } => Some(LinesChanged { added, removed }),
                 Lines::Binary | Lines::NotCounted { .. } => None,
             },
-            changed_at: file.changed_at.and_then(Moment::at_epoch_ms),
+            on_disk_at: file.changed_at.and_then(Moment::at_epoch_ms),
         });
         Some(told.collect())
     }
@@ -670,7 +670,7 @@ impl Draft {
                 .map(|folder| folder.to_string_lossy().into_owned()),
             may_change: ticket.may_change.iter().map(place_of).collect(),
             widened: ticket.widened.iter().map(PlacesAdded::of).collect(),
-            went_on: ticket.went_on.iter().map(WentOn::of).collect(),
+            went_on: ticket.went_on.iter().map(BranchMove::of).collect(),
             must_not,
             done_when: ticket.done_when.iter().map(DoneWhen::of).collect(),
             found: ticket.found.iter().map(FoundLine::of).collect(),
@@ -756,7 +756,7 @@ impl PlacesAdded {
     }
 }
 
-impl WentOn {
+impl BranchMove {
     fn of(moved: &work_tickets::WentOn) -> Self {
         Self {
             went_on_at: moved.at,

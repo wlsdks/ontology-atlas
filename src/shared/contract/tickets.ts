@@ -62,6 +62,12 @@ export type AskedMap = { openId: number, revision: number,
  */
 look: number, };
 
+export type BranchMove = { wentOnAt: Moment, branch: string,
+/**
+ * The branch it was on before; `null` where none was checked out.
+ */
+from: string | null, };
+
 /**
  * A worktree whose branch has commits that main does not have, and no ticket.
  */
@@ -192,7 +198,7 @@ mayChange: Array<TicketPlace>, widened: Array<PlacesAdded>,
 /**
  * The other branches it went on in, the first one first. `row.branch` is the last of them.
  */
-wentOn: Array<WentOn>, mustNot: Array<MustNot>, doneWhen: Array<DoneWhen>, found: Array<FoundLine>, did: Array<Said>, decided: Array<Said>,
+wentOn: Array<BranchMove>, mustNot: Array<MustNot>, doneWhen: Array<DoneWhen>, found: Array<FoundLine>, did: Array<Said>, decided: Array<Said>,
 /**
  * First what was left out, then what was not checked.
  */
@@ -585,12 +591,6 @@ stamp: TicketsStamp | null, };
  * Why no ticket is told of. The files are as they were.
  */
 export type TicketsUnread = "not-granted" | "no-repository" | "unreadable";
-
-export type WentOn = { wentOnAt: Moment, branch: string,
-/**
- * The branch it was on before; `null` where none was checked out.
- */
-from: string | null, };
 
 /**
  * Who can settle it, by the agent's word.
