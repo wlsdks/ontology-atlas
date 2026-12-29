@@ -18,6 +18,8 @@ async function openTickets(page: Page, search = "", change: (planted: PlantedTic
   await openMapOnApp(page, "/en/topology/?guides=off");
   await page.goto(`/en/tickets/${search}`);
   await expect(page.getByTestId("tickets")).toBeVisible();
+  // The launch cover holds the page inert while it names a slow opening, so a row under it takes no focus yet.
+  await expect(page.getByTestId("cold-start-cover")).toHaveCount(0);
   return tickets;
 }
 
@@ -221,4 +223,26 @@ test("the state, the parts of a ticket and its history are told apart, and the p
   await expect(page.getByTestId("ticket-now")).toContainText("pnpm vitest run");
   await expect(page.getByTestId("ticket-steps").getByRole("listitem")).toHaveCount(6);
   await expect(page.getByTestId("ticket-tab-left")).toHaveCount(0);
+});
+
+test("a condition is ticked before the person's eyes while its agent works, and says what changed since", async ({ page }) => {
+  const { planted, changed } = await openTickets(page, "?ticket=T-23");
+  const conditions = opened(page).getByRole("listitem");
+  const first = conditions.filter({ hasText: "A seat stays taken" });
+  const second = conditions.filter({ hasText: "It is free again" });
+  await expect(opened(page)).toContainText("1 of 2 checked");
+  await expect(first).toContainText("passes with the clock moved ten minutes");
+  await expect(first).toContainText("2 files changed since it was checked");
+  await expect(second.locator("[data-result]")).toHaveAttribute("data-result", "open");
+
+  const working = planted.opened["T-23"]!;
+  if (working.kind !== "open") throw new Error("T-23 is planted open");
+  Object.assign(working.ticket.doneWhen[1]!, { met: "met", how: "left the page in a second window", checkedAt: new Date().toISOString(), changedSince: 0 });
+  changed();
+  await expect(opened(page)).toContainText("2 of 2 checked");
+  await expect(second.locator("[data-result]")).toHaveAttribute("data-result", "met");
+  await expect(second.getByTestId("ticket-changed-since")).toHaveCount(0);
+
+  await page.getByTestId("ticket-tab-history").click();
+  await expect(page.getByTestId("ticket-history").getByRole("heading", { name: "Condition checked" })).toHaveCount(3);
 });

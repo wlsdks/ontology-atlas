@@ -13,12 +13,6 @@ import { repositoryFiles } from '../../helpers/repository-files';
  */
 const SOURCE = 'src/shared/ui/surfaces/area.tsx';
 
-/** The screens that still draw their own, to be moved. The list only shrinks: take a file out with its copy. */
-const STILL_BY_HAND: readonly string[] = [
-  'src/views/organization/ui/OrganizationPage.tsx',
-  'src/views/teach-ai/ui/TeachPage.tsx',
-];
-
 const GROUND = /bg-\[color:var\(--color-elevated\)\]|bg-\(--terminal-ground\)|\bPAGE_GROUND\b/;
 const CORNERS = /(?<![\w-])rounded-(?:(?:t|l|tl|tr|r|b|bl|br)-)?(?:panel|page)(?![\w-])|(?<![\w-])rounded-(?:t|l|tl)-card(?![\w-])/;
 const FILLS = /(?<![\w-])(?:h-full|flex-1|size-full)(?![\w-])/;
@@ -53,17 +47,11 @@ function copiesIn(file: string, text: string): string[] {
 
 const shipped = repositoryFiles('src').filter((file) => /\.tsx?$/.test(file) && !/\.(?:test|spec)\.tsx?$/.test(file) && file !== SOURCE);
 const copies = shipped.flatMap((file) => copiesIn(file, readFileSync(path.join(process.cwd(), file), 'utf8')));
-const filesWithACopy = [...new Set(copies.map((place) => place.replace(/:\d+$/, '')))].sort();
 
 describe('the one box of an area', () => {
-  it('is copied by hand on no screen that is not already on the list', () => {
+  it('is copied by hand on no screen', () => {
     expect(shipped.length).toBeGreaterThan(1000);
-    const isNew = copies.filter((place) => !STILL_BY_HAND.includes(place.replace(/:\d+$/, '')));
-    expect(isNew, `Use \`Area\` or \`areaClass\` of ${SOURCE} instead of its classes`).toEqual([]);
-  });
-
-  it('keeps no screen on the list whose copy is gone', () => {
-    expect(STILL_BY_HAND.filter((file) => !filesWithACopy.includes(file)), 'Take these out of STILL_BY_HAND').toEqual([]);
+    expect(copies, `Use \`Area\` or \`areaClass\` of ${SOURCE} instead of its classes`).toEqual([]);
   });
 
   it('is read out of every way a class is written, and out of nothing else', () => {

@@ -51,6 +51,7 @@ import { Button, FeatureStage, PageHeaderBar, useToast, WaitStage } from '@/shar
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { ACTIONS_AS_ICONS } from '@/shared/ui/layout/page-header-bar';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { Area } from '@/shared/ui/surfaces/area';
 import { PAGE_FRAME, PAGE_LEDE, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { ORGANIZATION_TURN_SILENCE_MS, OrganizationAgentDock, OrganizationConversationDoor, organizationDocumentWritten, organizationKeepKey, isOutsideOrganization, type OrganizationTurnWrite, stopConversationTurn, toolPathInFolder, turnToolEvents, useChatWidth, useLendsItsDock, useOrganizationAgent, useOrganizationRequestPress } from '@/widgets/agent-talk-panel';
 
@@ -114,7 +115,7 @@ const NOTHING_DIFFERS: ReadonlySet<string> = new Set();
 /** Below this width of the page the header's second acts keep their marks only, so the view switch keeps its line. */
 /** Below this one, as beside the open conversation, the first act keeps its mark only too. */
 /** The list view fills the page between the toolbar and the window's foot; only its middle scrolls. */
-const BODY_FRAME = 'mx-auto flex min-h-0 w-full max-w-[var(--page-max)] flex-1 flex-col px-5 pt-5 pb-6 md:px-10';
+const BODY_FRAME = 'flex min-h-0 min-w-0 flex-1 flex-col';
 const NOTHING_WAITING: readonly string[] = [];
 const NOTHING_OPENED: Readonly<Record<string, boolean>> = {};
 const NOTHING_READ: ReadonlySet<string> = new Set();
@@ -1027,13 +1028,15 @@ export function OrganizationPage({ search }: { search: OrganizationSearch }) {
               <WaitStage mark="reading" delayed data-testid="organization-chart-loading" className={PAGE_WAIT_LIFT} title={t('view.chart')} />
             )
           ) : overview && counts ? (
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-panel border border-[color:var(--color-border-soft)] bg-[color:var(--color-elevated)] @container/bands">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col @container/bands">
               <OrganizationStrip chips={chips} selection={selection} onSelect={select} rootPath={rootPath} canCopy={canCopyAsk} onCopy={() => void copyAsk()} />
-              {unreadNote('flex min-h-10 flex-none items-center border-b border-[color:var(--color-divider)] px-6 py-2')}
+              {unreadNote('flex min-h-10 flex-none items-center px-6 pb-2')}
               {selection === 'work' ? (
-                <div ref={bandsScroll} className="atlas-scroll-quiet min-h-0 flex-1 overflow-y-auto">
-                  {heldBands ? <WorkBands key={rootPath} overview={overview} held={heldBands} words={bandWords} acts={bandActs} placeKey={bandsPlace} onSettled={bandArrived} /> : null}
-                </div>
+                <Area top="bar" left="sheet" right="sheet" className="flex-1">
+                  <div ref={bandsScroll} className="atlas-scroll-quiet min-h-0 flex-1 overflow-y-auto">
+                    {heldBands ? <WorkBands key={rootPath} overview={overview} held={heldBands} words={bandWords} acts={bandActs} placeKey={bandsPlace} onSettled={bandArrived} /> : null}
+                  </div>
+                </Area>
               ) : (
                 <OrganizationRecords
                   key={isAccountPair(selection) ? 'differ' : selection}

@@ -46,7 +46,7 @@ fn a_line_of_another_agent_carries_its_name_and_one_of_the_ticket_s_own_does_not
         let lines = ticket.found.iter().map(|it| &it.by);
         let lines = lines.chain(ticket.widened.iter().map(|it| &it.by));
         let said = ticket.did.iter().chain(&ticket.decided).map(|it| &it.by);
-        let points = ticket.done_when.iter().filter_map(|it| it.check.as_ref());
+        let points = ticket.done_when.iter().filter_map(|it| it.last_check());
         lines
             .chain(said)
             .chain(ticket.left().map(|it| &it.by))
@@ -63,7 +63,7 @@ fn a_line_of_another_agent_carries_its_name_and_one_of_the_ticket_s_own_does_not
     assert_eq!(theirs.widened[0].may_change, scopes(&["docs/"]));
     assert_eq!(theirs.widened[0].why, "the page says otherwise");
     assert_eq!(theirs.left_out[0].text, "no room");
-    let checks = theirs.done_when.iter().filter_map(|it| it.check.as_ref());
+    let checks = theirs.done_when.iter().filter_map(|it| it.last_check());
     let hows: Vec<_> = checks.map(|it| it.how.as_deref()).collect();
     assert_eq!(hows, [Some("the spec passes"), None]);
     let text = shop.text(1);
@@ -112,7 +112,7 @@ fn no_text_of_an_agent_becomes_the_word_of_another() {
             assert_eq!((&read.found[0].by, &read.found[0].text), (&by, &text));
             assert_eq!((&read.left_out[0].by, &read.left_out[0].text), (&by, &text));
             assert_eq!((&read.widened[0].by, &read.widened[0].why), (&by, &text));
-            let check = read.done_when[0].check.clone().expect("checked");
+            let check = read.done_when[0].last_check().cloned().expect("checked");
             assert_eq!((check.by, check.how), (by, Some(text)));
         }
     }

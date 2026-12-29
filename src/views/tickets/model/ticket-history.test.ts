@@ -31,6 +31,17 @@ describe('ticketHistory', () => {
     expect(told.flatMap((event) => (event.kind === 'found' ? [event.texts] : []))).toEqual([['one', 'two'], ['three'], ['four']]);
   });
 
+  it('tells each look at a condition where it happened, and leaves the words of the close to the close', () => {
+    const look = (minute: number, how: string) => ({ lookedAt: at(minute), how, by: null });
+    const row = rowOf('T-1', { beganAt: at(0), report: { kind: 'closed', closedAt: at(9), left: 0 } });
+    const doneWhen = [
+      { text: 'one', met: 'met' as const, how: 'again', by: null, checkedAt: at(9), changedSince: 0, earlier: [look(2, 'seen'), look(5, 'broken')] },
+      { text: 'two', met: 'met' as const, how: 'read', by: null, checkedAt: at(2), changedSince: 0, earlier: [] },
+    ];
+    const told = ticketHistory(openedOf({ row, doneWhen }));
+    expect(told.map((event) => (event.kind === 'checked' ? event.looks.map(({ text, how }) => `${text}: ${how}`) : event.kind))).toEqual(['began', ['one: seen', 'two: read'], ['one: broken'], 'closed']);
+  });
+
   it('keeps the branch the work began on after it went on in another', () => {
     expect(firstBranchOf(ticket)).toBe('feat/a');
     expect(firstBranchOf(openedOf({ row: rowOf('T-1', { branch: 'feat/only' }) }))).toBe('feat/only');

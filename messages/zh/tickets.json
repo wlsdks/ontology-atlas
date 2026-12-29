@@ -78,7 +78,8 @@
     "met": "已完成",
     "said-met": "只写了已完成",
     "not-met": "未完成",
-    "not-checked": "未检查"
+    "not-checked": "未检查",
+    "changedSince": "确认之后又有 {count} 个文件被改动"
   },
   "left": "遗留的工作",
   "settledBy": {
@@ -270,6 +271,7 @@
     "went-on": "换了分支",
     "from": "来自 <branch></branch>",
     "found": "发现",
+    "checked": "检查条件",
     "committed": "{count} 个提交",
     "closed": "结束",
     "merged": "合并",

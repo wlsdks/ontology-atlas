@@ -45,8 +45,9 @@ parts under one another, as high as what it holds:
   It can be stopped, says when no answer came and tries again; handing a text over
   ends it.
 
-With the first case, made up or real, or the conversation, the panel grows to the
-foot of the window and its parts give way to these:
+With the first case, made up or real, or the conversation, the panel gives way to
+these, down to the foot of the window. The cases lie on the page, and the letter
+and the rules share one box beside them:
 
 - **The cases, at the left.** The field for a received text is on top; each case
   is one row with its first words and its state. One case is open at a time, and
@@ -60,7 +61,7 @@ foot of the window and its parts give way to these:
 - **The rules, at the right,** newest first, and under the letter in a window
   narrower than 1280. A press on a rule corrects it in its place.
 
-Before the first job the panel holds one field and nothing else.
+Before the first job the page holds one field and nothing else, in no box.
 
 On a page under 840px (the agent panel beside it) the open case stays with its rules under it, and the
 title bar's **Cases** button brings the list. Rules stand beside a case from a page of 1216px.

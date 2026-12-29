@@ -6,7 +6,7 @@ import { ticketParts } from './ticket-parts';
 import { conceptPlace, fileAt, openedOf, outsideAt } from './ticket.fixture';
 
 const paths = (files: readonly { path: string }[] | null) => files?.map(({ path }) => path) ?? null;
-const done = (text: string, patch: Partial<DoneWhen> = {}): DoneWhen => ({ text, met: 'not-checked', how: null, by: null, checkedAt: null, ...patch });
+const done = (text: string, patch: Partial<DoneWhen> = {}): DoneWhen => ({ text, met: 'not-checked', how: null, by: null, checkedAt: null, changedSince: null, earlier: [], ...patch });
 
 describe('ticketParts', () => {
   const ticket = openedOf({

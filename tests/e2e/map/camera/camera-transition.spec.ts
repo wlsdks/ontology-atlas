@@ -287,17 +287,19 @@ test.describe("camera transition spec", () => {
     const { trace, span } = moved!;
     const seg = trace.slice(span.start, span.end + 1);
     /*
-     * Slack on the ceiling: two frame intervals (≈16.7ms each) can fit, and the last
-     * frame can be recorded **after** the target is reached. The slack is given in
-     * frames rather than by hand-raising the milliseconds — pinning a machine-dependent
-     * value as a ceiling produces flaky failures (`architecture.md`).
+     * Slack on the ceiling: the camera leaves somewhere inside the first interval and arrives
+     * somewhere inside the last one, so both are taken as this run drew them. On a loaded runner one
+     * late frame at each end read a transition of about 210 ms as 530 ms. At 60 fps the ceiling is
+     * three frames over the code's window.
      */
     await test.step("the transition ends within the window the code claims", () => {
       const FRAME_MS = 1000 / 60;
+      const first = trace[span.start + 1].t - trace[span.start].t;
+      const last = trace[span.end].t - trace[span.end - 1].t;
       expect(
         span.durationMs,
         `the transition took ${span.durationMs.toFixed(0)}ms; the code's window is 200-420ms`,
-      ).toBeLessThanOrEqual(420 + FRAME_MS * 3);
+      ).toBeLessThanOrEqual(420 + first + last + FRAME_MS);
       expect(span.durationMs, "the transition ended in one frame, a hard cut").toBeGreaterThan(FRAME_MS * 2);
     });
 
