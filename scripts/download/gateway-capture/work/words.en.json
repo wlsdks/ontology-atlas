@@ -9,7 +9,7 @@
     "leftOut": "The order history page. It still shows $3 for shipping on orders that ship free: `src/orders/history.mjs`",
     "leftOutSeen": "It still shows $3 for shipping on orders that ship free",
     "notChecked": [
-      "The real payment page. This computer has no key for it",
+      "The real payment page. No key here",
       "Orders paid before today"
     ],
     "decided": "The limit stays $50. Only the amount it is compared with changed",
@@ -30,6 +30,7 @@
   },
   "review": {
     "title": "Free shipping",
-    "says": "Orders of $50 or more ship free."
+    "says": "Orders of $50 or more ship free.",
+    "subject": "Decide free shipping by the price before the coupon"
   }
 }

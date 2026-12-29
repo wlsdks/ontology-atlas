@@ -49,22 +49,45 @@ export async function settle(page: Page): Promise<void> {
   });
 }
 
-/** The part of the window in `clip`, once each of `promised` is seen whole inside it. */
-export async function shoot(page: Page, name: string, clip: Clip, promised: readonly string[]): Promise<Buffer> {
-  const seen = await page.evaluate(({ x, y, width, height }) => {
+/** What stands whole in `clip`, and each line its edge runs through. */
+function textIn(page: Page, clip: Clip): Promise<{ seen: string; cut: string[] }> {
+  return page.evaluate(({ x, y, width, height }) => {
+    /** The part of `box` its scrollers let through. */
+    const shownOf = (box: DOMRect, holder: Element) => {
+      let [left, top, right, bottom] = [box.left, box.top, box.right, box.bottom];
+      for (let each: Element | null = holder; each; each = each.parentElement) {
+        if (getComputedStyle(each).overflow === "visible") continue;
+        const edge = each.getBoundingClientRect();
+        [left, top, right, bottom] = [Math.max(left, edge.left), Math.max(top, edge.top), Math.min(right, edge.right), Math.min(bottom, edge.bottom)];
+      }
+      return { left, top, right, bottom };
+    };
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    const parts: string[] = [];
+    const seen: string[] = [];
+    const cut: string[] = [];
     for (let text = walker.nextNode(); text; text = walker.nextNode()) {
       const holder = text.parentElement!;
+      if (!text.textContent!.trim() || !holder.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
       const range = document.createRange();
       range.selectNodeContents(text);
       // A line that ends in an ellipsis runs on under its own edge.
-      const boxes = [...(getComputedStyle(holder).textOverflow === "ellipsis" ? holder : range).getClientRects()].filter((box) => box.width > 0 && box.height > 0);
-      const isWhole = boxes.length > 0 && boxes.every((box) => box.left >= x && box.right <= x + width && box.top >= y && box.bottom <= y + height);
-      if (isWhole && holder.checkVisibility()) parts.push(text.textContent!);
+      const boxes = [...(getComputedStyle(holder).textOverflow === "ellipsis" && holder.scrollWidth > holder.clientWidth ? holder : range).getClientRects()].filter((box) => box.width > 1 && box.height > 1).map((box) => shownOf(box, holder)).filter((box) => box.right > box.left && box.bottom > box.top);
+      const isInside = (box: (typeof boxes)[number]) => box.left >= x && box.right <= x + width && box.top >= y && box.bottom <= y + height;
+      const isOutside = (box: (typeof boxes)[number]) => box.left >= x + width || box.right <= x || box.top >= y + height || box.bottom <= y;
+      if (boxes.length > 0 && boxes.every(isInside)) seen.push(text.textContent!);
+      else if (!boxes.every((box) => isInside(box) || isOutside(box))) cut.push(text.textContent!.trim());
     }
-    return parts.join(" ").replace(/\s+/g, " ");
+    return { seen: seen.join(" ").replace(/\s+/g, " "), cut };
   }, clip);
+}
+
+/**
+ * The part of the window in `clip`, once each of `promised` is seen whole inside it. `noneCut` also
+ * refuses an edge that runs through a line.
+ */
+export async function shoot(page: Page, name: string, clip: Clip, promised: readonly string[], { noneCut = false } = {}): Promise<Buffer> {
+  const { seen, cut } = await textIn(page, clip);
   for (const text of promised) if (!seen.includes(text)) throw new Error(`${name}: the picture does not show "${text}"; it shows: ${seen}`);
+  if (noneCut && cut.length > 0) throw new Error(`${name}: the picture's edge cuts "${cut.join('", "')}"`);
   return page.screenshot({ clip });
 }
