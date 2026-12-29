@@ -77,12 +77,14 @@ impl Fetches<ProjectStart> for StartedWork {
         input: ProjectStartInput,
         _: &Budget,
     ) -> Result<ProjectStartOutput, Halt<Infallible>> {
-        Ok(match self.project_folder(Path::new(input.folder.as_str())) {
-            Ok(project) => ProjectStartOutput::Read {
-                project: Box::new(project.into()),
+        Ok(
+            match self.project_folder(Path::new(input.folder.as_str())) {
+                Ok(project) => ProjectStartOutput::Read {
+                    project: Box::new(project.into()),
+                },
+                Err(why) => ProjectStartOutput::Unread { why: why.into() },
             },
-            Err(why) => ProjectStartOutput::Unread { why: why.into() },
-        })
+        )
     }
 }
 

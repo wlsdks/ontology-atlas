@@ -21,7 +21,10 @@ fn project_start_tells_the_folder_its_branch_and_its_commands() {
     fs::write(desk.at("shop/package.json"), package).unwrap();
     let project = &told(&desk, "shop")["project"];
     assert_eq!(project["branch"], "main");
-    assert_eq!(project["commands"], json!([{ "line": "npm test", "text": "vitest" }]));
+    assert_eq!(
+        project["commands"],
+        json!([{ "line": "npm test", "text": "vitest" }])
+    );
     assert_eq!(project["terminals"], json!([]));
     assert_eq!(project["id"], told(&desk, "shop")["project"]["id"]);
 }
