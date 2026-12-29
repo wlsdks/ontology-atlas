@@ -34,7 +34,8 @@ export function ticketHistory(ticket: OpenedTicket): TicketEvent[] {
     ...widened.map(({ widenedAt, by, places, why }) => ({ kind: 'widened' as const, at: widenedAt, by, places, why })),
     ...wentOn.map(({ wentOnAt, branch, from }) => ({ kind: 'went-on' as const, at: wentOnAt, branch, from })),
     ...found.flatMap(({ foundAt, by, text }) => (foundAt ? [{ kind: 'found' as const, at: foundAt, by, texts: [text] }] : [])),
-    ...commits.made.map((commit) => ({ kind: 'committed' as const, at: commit.madeAt, commits: [commit] })),
+    // Told the newest first, and two of one second must keep their order in the sort.
+    ...commits.made.toReversed().map((commit) => ({ kind: 'committed' as const, at: commit.madeAt, commits: [commit] })),
     ...(row.report.kind === 'closed' ? [{ kind: 'closed' as const, at: row.report.closedAt, met: doneWhen.filter((condition) => resultOf(condition) === 'met').length, of: doneWhen.length, left: left.length }] : []),
     ...(row.landedAt ? [{ kind: 'merged' as const, at: row.landedAt, commit: commits.landed }] : []),
   ];
