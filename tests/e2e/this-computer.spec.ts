@@ -26,6 +26,11 @@ const SESSIONS: SampleSession[] = [
 ];
 const columns = (page: Page) => page.getByTestId("computer-column");
 const bars = (page: Page, of: "cores" | "gb") => page.getByTestId(`computer-column-${of}`);
+/** Until the page has drawn from `count` more readings: one comes every five seconds. */
+const moreReadings = async (page: Page, count: number) => {
+  const { loadSamples } = await bridgeCalls(page);
+  await expect.poll(async () => (await bridgeCalls(page)).loadSamples).toBeGreaterThan(loadSamples + count - 1);
+};
 const open = async (page: Page) => {
   await openResources(page, BUSY, { samples: SESSIONS, width: 1728, height: 1085 });
   await page.getByTestId("monitor-see-all").click();
@@ -59,7 +64,7 @@ test.describe("This computer at a glance", () => {
       mac: { ...BUSY.mac!, cpuCores: null },
       outsidePrograms: null,
     });
-    await page.waitForTimeout(6_000);
+    await moreReadings(page, 2);
     await expect(columns(page).first(), "the last heights stay").toBeVisible();
     await expect(page.getByTestId("this-computer")).not.toContainText("0.0");
   });
@@ -103,9 +108,9 @@ test.describe("This computer at a glance", () => {
   test("watches no file and asks Git for no worktree until the chart shows commits", async ({ page }) => {
     await open(page);
     const asked = async () => (await bridgeCalls(page)).invoked.filter(({ command }) => /file_pulse$|activity/.test(command) && !/pause|set_/.test(command)).length;
-    await page.waitForTimeout(1_000);
+    await moreReadings(page, 1);
     const before = await asked();
-    await page.waitForTimeout(6_000);
+    await moreReadings(page, 2);
     expect(await asked()).toBe(before);
     await page.getByTestId("computer-views").getByRole("tab").nth(1).click();
     await expect.poll(asked).toBeGreaterThan(before);
