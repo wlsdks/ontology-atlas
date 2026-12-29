@@ -966,11 +966,7 @@
     "see": "See",
     "copy": "Copy",
     "copyPath": "Copy path",
-    "fileManager": {
-      "finder": "Show in Finder",
-      "explorer": "Show in Explorer",
-      "other": "Show in file manager"
-    },
+    "fileManager": "{app, select, finder {Show in Finder} explorer {Show in Explorer} other {Show in file manager}}",
     "running": "{what, select, terminal {A terminal is open in it} other {It stays while the agent works}}",
     "runningText": "{what, select, terminal {End the terminal to clear the worktree away.} other {End the agent to clear the worktree away.}}",
     "end": "{what, select, terminal {End terminal} other {End agent}}",

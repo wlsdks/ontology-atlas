@@ -948,7 +948,7 @@
     }
   },
   "worktreeCard": {
-    "card": "{name}的工作树",
+    "card": "{name} 的工作树",
     "doing": "{who}, {what}",
     "reads": "正在查看文件夹…",
     "readsText": "正在确认能否清理。",
@@ -966,16 +966,12 @@
     "see": "查看",
     "copy": "复制",
     "copyPath": "复制路径",
-    "fileManager": {
-      "finder": "在 Finder 中显示",
-      "explorer": "在资源管理器中显示",
-      "other": "在文件管理器中显示"
-    },
+    "fileManager": "{app, select, finder {在 Finder 中显示} explorer {在资源管理器中显示} other {在文件管理器中显示}}",
     "running": "{what, select, terminal {终端还开着} other {工作期间保持原样}}",
     "runningText": "{what, select, terminal {结束终端后即可清理。} other {结束智能体后即可清理。}}",
     "end": "{what, select, terminal {结束终端} other {结束智能体}}",
     "tidied": "这个工作树已清理",
-    "tidiedText": "{age}前只删除了文件夹。",
+    "tidiedText": "{age} 前只删除了文件夹。",
     "bringBack": "取回",
     "bringingBack": "正在取回…",
     "held": "还有 {count} 个文件没有放回",

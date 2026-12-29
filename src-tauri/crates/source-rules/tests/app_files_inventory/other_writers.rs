@@ -153,6 +153,14 @@ pub const NO_APP_FILE: [(&str, &str); 66] = [
         "the file the person chose in the save panel",
     ),
     (
+        "branch_acts::stashes::holding::make_room",
+        "a task's folder, given its own name again after a press that was cut off",
+    ),
+    (
+        "branch_acts::stashes::holding::remove_folder",
+        "a task's folder, renamed beside its place on the way to be deleted",
+    ),
+    (
         "branch_acts::stashes::making::copied_index",
         "a copy of Git's index in a folder of the system's temporary one, gone with the press",
     ),
