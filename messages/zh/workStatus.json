@@ -321,8 +321,34 @@
   },
   "side": {
     "steps": "最近的步骤",
-    "files": "文件",
     "jobs": "后台"
+  },
+  "left": {
+    "title": "剩余事项",
+    "nothing": "没有剩余事项",
+    "step": {
+      "commit": "让智能体提交更改",
+      "push": "让智能体推送",
+      "merge": "决定是否合并到 {base}"
+    },
+    "says": {
+      "uncommitted": "有 {count} 个文件未提交",
+      "here": "{count} 个提交只在这台电脑上",
+      "pushed": "{count} 个提交已推送，但还不在 {base} 中",
+      "beyond": "{count} 个提交还不在 {base} 中"
+    },
+    "words": {
+      "commit": "提交{of, select, branch {分支} other {工作树}} <code>{name}</code> 中的更改",
+      "push": "推送{of, select, branch {分支} other {工作树}} <code>{name}</code> 的提交",
+      "merge": "把{of, select, branch {分支} other {工作树}} <code>{name}</code> 的提交合并到 {base}"
+    },
+    "copy": "复制要说的话",
+    "copied": "已复制",
+    "notCopied": "无法复制",
+    "files": "{count} 个已更改的文件",
+    "count": "{count} 个",
+    "concepts": "相关概念",
+    "citedFiles": "{count} 个文件"
   },
   "worktree": {
     "missing": "文件夹不存在"

@@ -20,6 +20,7 @@ import { PageHeaderBar } from '@/shared/ui';
 import type { Monitor, SessionListLine } from '@/widgets/work-monitor';
 import { agentDoingOf, agentTerminalOf, ComputerPanel, inHeldOrder, type ListRow, listRowsOf, rowNameOf, runsAgent, runsElsewhere, seenDoing, taskNamesOf, useLowDisk, useOpenArrivingTask, waitsForPerson, withNames, type WorkRow, workRowsOf, WorkStatusReads } from '@/widgets/work-monitor';
 import { canGoOn, NEW_TASK, shownPlainOf, stageTerminalOf } from '../../model/work/work-desk';
+import { isLeft, leftAt, leftBy } from '../../model/work/left-to-do';
 import { asksSinceDone, rowStandingApart, type RowStanding } from '../../model/talk/row-standing';
 import { useTaskProjects } from '../../model/work/task-projects';
 import { MonitorSpeech } from '../bar/MonitorSpeech';
@@ -31,10 +32,10 @@ import { PlaceName } from './computer/PlaceName';
 import { PlaceStage } from './computer/PlaceStage';
 import { ElsewhereChanged } from './elsewhere/ElsewhereChanged';
 import { ElsewhereStage } from './elsewhere/ElsewhereStage';
-import { hasChanges } from './elsewhere/has-changes';
 import { OpenFile } from './file/OpenFile';
 import { useOpenFile } from './file/use-open-file';
 import { keepLastTask, lastTaskOf, readLastTask } from './last-task';
+import { LeftToDo } from './left/LeftToDo';
 import { LostLines } from './LostLines';
 import { useResultMarks } from './head/ResultMarks';
 import { SizeOffer } from './head/SizeOffer';
@@ -277,9 +278,10 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     const row = work.rows.find(({ key }) => key === id);
     return row ? nameOf(row) : null;
   };
-  // Only in a worktree of the repository is it known what it changed, and only a change gets a panel.
-  const changedThere = elsewhere === null ? undefined : monitor.activity.get(elsewhere.agent.worktreeId ?? '');
-  const changesThere = changedThere !== undefined && hasChanges(changedThere) && monitor.worktrees.some(({ id }) => id === elsewhere?.agent.worktreeId);
+  // Only in a worktree of the repository is it known what it left, and only something left gets a panel.
+  const leftThere = elsewhere === null ? [] : leftBy(elsewhere, monitor);
+  const changesThere = leftThere.some(isLeft);
+  const restsThere = elsewhere !== null && elsewhere.group !== 'needsYou' && (elsewhere.agent.state !== 'working' || elsewhere.agent.line.kind === 'ended');
   const { room, open: stands, press: fold, listRef, resultRef, listButtonRef, resultButtonRef } = usePanels(task !== null || (changesThere && 'both'));
   // The place first, as its own row does: a session open before it, or marked on it, is then in the pane.
   useScreenEscape(selected !== null || place !== null, () => {
@@ -378,6 +380,10 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const isBack = task !== null && task.terminals.some(runsAgent);
   const hasCame = end && !(isBack && end.came.told.kind === 'nothing' && headOf(end.came).is === 'left');
   const came = hasCame ? <WhatCameBlock end={end} isBack={isBack} agentName={tool('claudeCode')} nowMs={nowMs} files={{ listed: paths, openPath: file.openPath, press: file.press }} titleOf={titleOf} onSettle={(id, as) => void settle(end.task, id, as)} /> : null;
+
+  const taskRow = shown?.kind === 'task' ? shown : null;
+  const restsHere = taskRow !== null && !waitsForPerson(taskRow.session) && standsOf(taskRow)?.is !== 'works' && standsOf(taskRow)?.is !== 'waits' && spellOf(taskRow).doing !== 'works';
+  const leftOfTask = task && !isTidiedAway(task) ? <LeftToDo trees={leftAt(task.folder, monitor)} base={monitor.baseBranch ?? ''} isAtRest={restsHere} /> : null;
 
   const ofRules = useTranslations('ruleVersions');
   // An answer was seen to end on it: a version that began nothing was not tried.
@@ -515,7 +521,8 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
                 key={elsewhere.key}
                 monitor={renamed}
                 session={elsewhere}
-                changed={changesThere && room !== 'both' ? <ElsewhereChanged monitor={monitor} session={elsewhere} form="over" commitsAsked={commitsAsked} /> : null}
+                hasPanel={changesThere}
+                changed={changesThere && room !== 'both' ? <ElsewhereChanged monitor={monitor} session={elsewhere} trees={leftThere} isAtRest={restsThere} form="over" commitsAsked={commitsAsked} /> : null}
                 onSeeCommits={() => {
                   if (room === 'both' && !stands.result) fold('result');
                   setCommitsAskedOf({ key: elsewhere.key, times: commitsAsked + 1 });
@@ -538,8 +545,8 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
               </NewWorktreeStage>
             ) : null}
           </div>
-          {elsewhere && hasResultBeside && stands.result ? <ElsewhereChanged key={`changed-${elsewhere.key}`} ref={resultRef} monitor={monitor} session={elsewhere} form="beside" commitsAsked={commitsAsked} /> : null}
-          {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} came={<>{came}{keepRules}</>} isTidied={isTidiedAway(task)} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
+          {elsewhere && hasResultBeside && stands.result ? <ElsewhereChanged key={`changed-${elsewhere.key}`} ref={resultRef} monitor={monitor} session={elsewhere} trees={leftThere} isAtRest={restsThere} form="beside" commitsAsked={commitsAsked} /> : null}
+          {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} left={leftOfTask} came={<>{came}{keepRules}</>} isTidied={isTidiedAway(task)} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
         </div>
       </div>
       <p role="status" data-testid="work-file-closed" className="sr-only">{file.closed === null ? null : t('file.closed', { name: file.closed })}</p>

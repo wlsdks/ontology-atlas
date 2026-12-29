@@ -321,8 +321,34 @@
   },
   "side": {
     "steps": "最近のステップ",
-    "files": "ファイル",
     "jobs": "バックグラウンド"
+  },
+  "left": {
+    "title": "残っていること",
+    "nothing": "残っているものはありません",
+    "step": {
+      "commit": "エージェントにコミットを頼んでください",
+      "push": "エージェントにプッシュを頼んでください",
+      "merge": "{base}にマージするか決めてください"
+    },
+    "says": {
+      "uncommitted": "未コミットのファイルが{count}件あります",
+      "here": "コミット{count}件がこのコンピュータにしかありません",
+      "pushed": "コミット{count}件をプッシュしましたが、まだ{base}にありません",
+      "beyond": "コミット{count}件がまだ{base}にありません"
+    },
+    "words": {
+      "commit": "{of, select, branch {ブランチ} other {ワークツリー}} <code>{name}</code> の変更をコミットして",
+      "push": "{of, select, branch {ブランチ} other {ワークツリー}} <code>{name}</code> のコミットをプッシュして",
+      "merge": "{of, select, branch {ブランチ} other {ワークツリー}} <code>{name}</code> のコミットを {base} にマージして"
+    },
+    "copy": "伝える言葉をコピー",
+    "copied": "コピーしました",
+    "notCopied": "コピーできませんでした",
+    "files": "変更したファイル{count}件",
+    "count": "{count}件",
+    "concepts": "関連する概念",
+    "citedFiles": "ファイル{count}件"
   },
   "worktree": {
     "missing": "フォルダなし"

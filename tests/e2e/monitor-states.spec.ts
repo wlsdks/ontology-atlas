@@ -274,7 +274,7 @@ test.describe("Monitor's states", () => {
     await expect(elsewhereRowOf(page, "Rebuilt review screen")).toContainText("quiet");
     await expect(elsewhereRowOf(page, "Read the session list")).toContainText("answered 4 min ago");
     await openElsewhere(page, "Read the session list");
-    await expect(page.getByTestId("work-elsewhere-changed")).toContainText("3 files not committed");
+    await expect(page.getByTestId("work-left")).toContainText("3 files aren’t committed");
   });
 
   test("loaded, then overloaded: Resources names the cause, and red comes only with the second", async ({ page }) => {

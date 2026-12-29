@@ -11,7 +11,6 @@ import { useAnswerSaid } from '../../ask/ask-words';
 import { WaitCard } from '../../ask/WaitCard';
 import { BackgroundSteps, LastSteps } from './LastSteps';
 import { DoingNow, stepNowOf } from './DoingNow';
-import { hasChanges } from './has-changes';
 import { LastWords } from './LastWords';
 import { OutsideAsk } from './OutsideAsk';
 import { OutsideGuide, OutsideLight } from './OutsideGuide';
@@ -25,8 +24,10 @@ const STEP_SIDES_PX = 200;
 export interface ElsewhereStageProps {
   monitor: Monitor;
   session: ListRow;
-  /** What it changed, before the steps it took, where there is no room beside them. */
+  /** What it left to do and changed, before the steps it took, where there is no room beside them. */
   changed: ReactNode;
+  /** That is told, here or beside. */
+  hasPanel: boolean;
   /** Goes to its commits, for a request to push them. */
   onSeeCommits: () => void;
   /** The session goes on as this task. */
@@ -34,7 +35,7 @@ export interface ElsewhereStageProps {
 }
 
 /** An agent in no terminal of a task's: in one sentence what it does and whether it needs the person, then the work behind that. One in Atlas's own chat is answered here. */
-export function ElsewhereStage({ monitor, session, changed, onSeeCommits, onWentOn }: ElsewhereStageProps) {
+export function ElsewhereStage({ monitor, session, changed, hasPanel, onSeeCommits, onWentOn }: ElsewhereStageProps) {
   const t = useTranslations('workStatus');
   const card = useTranslations('workCard');
   const [isScrolled, setIsScrolled] = useState(false);
@@ -66,7 +67,7 @@ export function ElsewhereStage({ monitor, session, changed, onSeeCommits, onWent
   const isAtRest = !works && !isAsking;
   const asked = isAsking && ask.kind === 'outside' ? (ask.step?.step ?? null) : null;
   const above = isAsking ? asked : stepNowOf(agent, nowMs);
-  const files = own !== null && !hasChanges(own) ? t(own.uncommitted === null ? 'computer.verdict.unread' : 'startWork.pane.none') : null;
+  const files = own !== null && !hasPanel ? t(own.uncommitted === null ? 'computer.verdict.unread' : 'startWork.pane.none') : null;
   return (
     <div className="motion-swap-in relative flex min-h-0 min-w-0 flex-1 flex-col rounded-[inherit] motion-reduce:[animation:none]">
       {isOutside && works ? <OutsideLight /> : null}

@@ -21,6 +21,7 @@ export function sessionOf(number: number, agent: Partial<RunningAgent> = {}, ses
     name,
     endedAtMs: null,
     toolUsesPer20s: agent.toolUsesPer20s ?? [],
+    workedIn: agent.worktreeIds ?? [worktreeId],
     ...session,
     agent: {
       key: `agent:${pid}`,

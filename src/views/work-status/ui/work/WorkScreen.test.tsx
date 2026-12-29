@@ -102,7 +102,7 @@ it.each([[true, 1], [false, 0]])('marks what ended in the shown terminal as seen
 function elsewhereIn(pid: number, agent: Partial<RunningAgent> = {}, patch: Partial<Monitor> = {}): Monitor {
   const session = sessionOf(pid, agent);
   const id = session.agent.worktreeId!;
-  const activity = { uncommitted: 0, files: [], commits: [{ hash: '0a1b2c3d4e', subject: 'fix: pay' }], onBase: false } as unknown as WorktreeActivity;
+  const activity = { uncommitted: 0, files: [], commits: [{ hash: '0a1b2c3d4e', subject: 'fix: pay' }], onBase: false, unpushed: 1, removedFiles: [], committedFiles: [], committedCount: null } as unknown as WorktreeActivity;
   return monitorOf({ sessions: [session], selected: session, activity: new Map([[id, activity]]), worktrees: [{ id, path: `/sample/${pid}`, branch: 'fix/pay', lastCommitAt: null, agentProcesses: [] as WorktreeRow['agentProcesses'] } as WorktreeRow], board: { groups: [{ key: agent.ask ? 'needsYou' : 'working', agents: [session.agent] }], counts: { agents: 1, subagents: 0, worktrees: 1 } }, ...patch });
 }
 
@@ -208,7 +208,8 @@ it('goes to the commits of the session they were asked for on, not of the one op
   fireEvent.click(await screen.findByTestId('monitor-see-commits'));
   expect(toCommits()).toBe(1);
   rerender(drawn(elsewhereIn(2)));
-  expect(screen.getByTestId('monitor-commits')).toBeInTheDocument();
+  expect(screen.getByTestId('work-left')).toBeInTheDocument();
+  expect(screen.queryByTestId('monitor-commits')).toBeNull();
   expect(toCommits()).toBe(1);
 });
 

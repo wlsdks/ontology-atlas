@@ -22,6 +22,8 @@ export interface RegisteredSession {
   endedAtMs: number | null;
   /** Its agent's while the list names it, and the last known after that. */
   toolUsesPer20s: RunningAgent['toolUsesPer20s'];
+  /** Every worktree it was seen at work in. A read names one for a minute and a half after its last command there. */
+  workedIn: readonly string[];
 }
 
 /** What a reload of the page keeps of a session: which program it is, and nothing it is called or works in. */
@@ -91,6 +93,9 @@ export const reservedOf = ({ next, sessions, reserved }: SessionRegistry): { nex
   ],
 });
 
+/** `held` itself where the agent is in no new one. */
+const withPlaces = (held: readonly string[], { worktreeIds }: RunningAgent): readonly string[] => (worktreeIds.every(id => held.includes(id)) ? held : [...new Set([...held, ...worktreeIds])]);
+
 const isReserved = (value: unknown): value is ReservedNumber => {
   if (typeof value !== 'object' || value === null) return false;
   const { agent, startedAtMs, key, number } = value as Record<string, unknown>;
@@ -156,7 +161,7 @@ export function registerSessions(registry: SessionRegistry, agents: readonly Run
       const endedAtMs = endOf(agent);
       const toolUsesPer20s = agent.isListed ? agent.toolUsesPer20s : held.toolUsesPer20s;
       const isAsHeld = agent === held.agent && endedAtMs === held.endedAtMs && toolUsesPer20s === held.toolUsesPer20s;
-      kept.push(isAsHeld ? held : { ...held, agent, name: nameAfter(held, agent), endedAtMs, toolUsesPer20s });
+      kept.push(isAsHeld ? held : { ...held, agent, name: nameAfter(held, agent), endedAtMs, toolUsesPer20s, workedIn: withPlaces(held.workedIn, agent) });
       continue;
     }
     const endedAtMs = held.endedAtMs ?? lastHereOf(held, left) ?? nowMs;
@@ -175,7 +180,7 @@ export function registerSessions(registry: SessionRegistry, agents: readonly Run
     if (before) free.delete(before);
     const number = before?.number ?? lowestFree(taken);
     taken.add(number);
-    kept.push({ key: before?.key ?? `k${next}`, number, hue: hueOfNumber(number), agent, name: nameOf(agent), endedAtMs: endOf(agent), toolUsesPer20s: agent.toolUsesPer20s });
+    kept.push({ key: before?.key ?? `k${next}`, number, hue: hueOfNumber(number), agent, name: nameOf(agent), endedAtMs: endOf(agent), toolUsesPer20s: agent.toolUsesPer20s, workedIn: agent.worktreeIds });
     if (!before) next += 1;
   }
   const sessions = kept.sort((a, b) => a.number - b.number);

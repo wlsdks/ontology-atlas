@@ -33,6 +33,8 @@ export interface MonitorSession {
   endedAtMs: number | null;
   /** Per 20 s, also after it ended. */
   toolUsesPer20s: RunningAgent['toolUsesPer20s'];
+  /** Every worktree it was seen at work in since the page began to look. */
+  workedIn: readonly string[];
 }
 
 /** What the page's address says; a value outside its list was dropped. */

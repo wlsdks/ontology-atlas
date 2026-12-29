@@ -321,8 +321,34 @@
   },
   "side": {
     "steps": "최근 단계",
-    "files": "파일",
     "jobs": "백그라운드"
+  },
+  "left": {
+    "title": "남은 일",
+    "nothing": "따로 남은 것 없음",
+    "step": {
+      "commit": "에이전트에게 커밋해 달라고 하세요",
+      "push": "에이전트에게 푸시해 달라고 하세요",
+      "merge": "{base}에 합칠지 정하세요"
+    },
+    "says": {
+      "uncommitted": "커밋 안 한 파일이 {count}개 있어요",
+      "here": "커밋 {count}개가 이 컴퓨터에만 있어요",
+      "pushed": "커밋 {count}개를 푸시했고, 아직 {base}에 없어요",
+      "beyond": "커밋 {count}개가 아직 {base}에 없어요"
+    },
+    "words": {
+      "commit": "<code>{name}</code> {of, select, branch {브랜치} other {워크트리}}에 커밋해 줘",
+      "push": "<code>{name}</code> {of, select, branch {브랜치를} other {워크트리의 커밋을}} 푸시해 줘",
+      "merge": "<code>{name}</code> {of, select, branch {브랜치를} other {워크트리의 커밋을}} {base}에 합쳐 줘"
+    },
+    "copy": "할 말 복사",
+    "copied": "복사했어요",
+    "notCopied": "복사하지 못했어요",
+    "files": "바뀐 파일 {count}개",
+    "count": "{count}개",
+    "concepts": "관련 개념",
+    "citedFiles": "파일 {count}개"
   },
   "worktree": {
     "missing": "폴더 없음"

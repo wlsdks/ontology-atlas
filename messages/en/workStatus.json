@@ -321,8 +321,34 @@
   },
   "side": {
     "steps": "Last steps",
-    "files": "Files",
     "jobs": "In the background"
+  },
+  "left": {
+    "title": "Left to do",
+    "nothing": "Nothing left here",
+    "step": {
+      "commit": "Ask the agent to commit",
+      "push": "Ask the agent to push",
+      "merge": "Decide whether to merge into {base}"
+    },
+    "says": {
+      "uncommitted": "{count, plural, one {# file isn’t committed} other {# files aren’t committed}}",
+      "here": "{count, plural, one {# commit is} other {# commits are}} only on this computer",
+      "pushed": "{count, plural, one {# commit is} other {# commits are}} pushed but not in {base} yet",
+      "beyond": "{count, plural, one {# commit is} other {# commits are}} not in {base} yet"
+    },
+    "words": {
+      "commit": "Commit the changes in {of, select, branch {branch} other {worktree}} <code>{name}</code>",
+      "push": "Push {of, select, branch {branch} other {the commits of worktree}} <code>{name}</code>",
+      "merge": "Merge {of, select, branch {branch} other {the commits of worktree}} <code>{name}</code> into {base}"
+    },
+    "copy": "Copy what to say",
+    "copied": "Copied",
+    "notCopied": "Could not copy",
+    "files": "{count, plural, one {# changed file} other {# changed files}}",
+    "count": "{count}",
+    "concepts": "Related concepts",
+    "citedFiles": "{count, plural, one {# file} other {# files}}"
   },
   "worktree": {
     "missing": "folder missing"

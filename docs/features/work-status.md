@@ -173,6 +173,8 @@ on the right, under
   and a command such as `/review` get none.
   In the conversation the message shows the person's own words; one folded line under them, *Atlas
   asked for a report*, opens to what Atlas put behind them.
+- **What is left to do.** On top stands the same card as beside an agent in another terminal, for the task's own worktree, in the open project: at rest the
+  next step and a sentence to copy, while the agent works only where its work is. With nothing left there is no card.
 - **Changed files.** Above the terminals stand the files the task changed since
   its branch left the main one, under the map concept that cites them or their
   folder. Up to 16 files stand in full; more fold into five places, and every row
@@ -557,8 +559,19 @@ long; the session's own earlier steps are left out
 meanwhile. Otherwise its last five steps stand there with the time of each, the rest a press away, and how
 long one took from a minute up, then its background jobs. One that waits shows its question and whole
 command first, on a terminal's dark ground, with the amber mark its row has and no other colour. Its
-files not committed, the map concepts that cite them and its commits stand at the right where the window
-has room for both, else over its last steps; with neither, one line says so and no panel stands there. Nothing is sent to its program.
+changes stand at the right where the window has room for both, else over its last steps; with none, one
+line says so and no panel stands there. Nothing is sent to its program.
+
+That panel says what is **left to do**, a card for each worktree the session worked in: its own, and any other it ran a
+command in while Atlas looked, where something was written or committed since the session began, no other session
+stands and something is left. A worktree says the first of these that is true: files not committed; commits only on this computer; commits
+pushed but not in the main branch; commits not in the main branch, where no remote has that one either. While the agent works
+the card says that and names the branch. At rest its heading is what to do next (ask the agent to commit or to push, or decide
+whether to merge), and a sentence to give the agent stands under it to copy; Atlas sends nothing. Where Git did not
+answer, no next step is said. A session's own worktree with nothing left is one line. Commits that another local branch holds too are not told apart yet.
+Under the cards stand the changed files of one worktree, those not committed or else those of its commits, folded by the folder at
+the top with how many each has; up to five stand open. Of several worktrees it is one with files not committed, else the
+first whose files were all read by name (60 at most for commits). The map concepts that cite them are a folded line. The commits are listed once a request to push asks to see them.
 
 One that ends while it is open stays, in its row and beside the list, and says when it ended until the person
 opens something else. One that can go on here stays in the list for 15 minutes after its end, whether it was open or
