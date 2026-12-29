@@ -172,6 +172,7 @@ test.describe("Moving about in Work", () => {
         return { list: document.querySelector("[data-testid=work-list]")!.getBoundingClientRect().width, new: words("work-new"), trees: words("work-worktrees"), computer: words("work-computer"), bar: document.querySelector("[data-testid=status-bar]")!.getBoundingClientRect().top };
       });
       await elsewhereRowOf(page, "Export as CSV").click();
+      await expect(place(page), "the worktrees of the width before have closed").toHaveCount(0);
       const before = await at();
       await openView(page, "worktrees");
       expect(await at(), `worktrees at ${width}`).toEqual(before);
