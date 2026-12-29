@@ -41,7 +41,7 @@ for (const [width, context] of WIDTHS) {
     expect(ontology.hasPageUnderBar, "the page begins under the bar and reaches the sheet's edge").toBe(true);
     const open = page.getByTestId("atlas-git-change-row").and(page.locator("[aria-current=true]"));
     const openBox = (await open.boundingBox())!;
-    expect(Math.abs(ontology.listRight - 10 - (openBox.x + openBox.width)), "the open row is whole inside its column").toBeLessThanOrEqual(1);
+    expect(Math.abs(ontology.listRight - 6 - (openBox.x + openBox.width)), "the open row is whole inside its column").toBeLessThanOrEqual(1);
     await expect(page.getByTestId("atlas-git-context")).toHaveCount(context ? 1 : 0);
 
     await goToPlace(page, "changes");

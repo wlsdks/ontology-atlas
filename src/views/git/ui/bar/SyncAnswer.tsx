@@ -24,7 +24,7 @@ export function SyncAnswer({
   }, [message.text, takesFocus]);
   const failed = message.tone === "failed";
   return (
-    <div className={"shrink-0 border-b border-[color:var(--color-divider)] px-5 py-3"}>
+    <div className="shrink-0 px-5 pt-1 pb-3">
       <p
         ref={ref}
         tabIndex={-1}

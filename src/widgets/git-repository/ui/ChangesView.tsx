@@ -4,7 +4,7 @@ import { useFormatter, useTranslations } from "use-intl";
 
 import { useTurnWait } from "@/shared/lib/git/repository/turn-wait";
 import { cn } from "@/shared/lib/cn";
-import { GIT_LIST_COLUMN } from "@/shared/ui/tokens/git-frame";
+import { gitListColumn } from "@/shared/ui/tokens/git-frame";
 import { gitOpenInEditor, type GitChangedRow } from "@/shared/lib/git/repository/changes";
 import type { GitStatusResult } from "@/shared/lib/git/tauri-git";
 import { useFocusIntent } from "@/shared/lib/focus-intent/use-focus-intent";
@@ -433,14 +433,14 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
         id={listId}
         onClickCapture={list.onClickCapture}
         className={cn(
-          GIT_LIST_COLUMN,
-          list.isShown ? "@max-fold/page:min-h-0 @max-fold/page:flex-1 @max-fold/page:pr-(--git-edge)" : "@max-fold/page:px-0",
+          gitListColumn(isSideFolded),
+          list.isShown ? "@max-fold/page:min-h-0 @max-fold/page:flex-1 @max-fold/page:pr-[calc(var(--git-edge)-var(--area-gap))]" : "@max-fold/page:px-0",
           (discards.isAsking || conflicts.isAsking) && STEPS_BACK,
         )}
       >
         <HeadLine name={t("side.changes")} className={cn(LIST_END, away)} />
         {operation !== null ? (
-          <div ref={placeRef} className={cn("shrink-0 pt-3.5", LIST_END, !list.isShown && "@max-fold/page:border-b @max-fold/page:border-[color:var(--color-divider)] @max-fold/page:px-(--git-edge) @max-fold/page:pb-3")}>
+          <div ref={placeRef} className={cn("shrink-0 pt-3.5", LIST_END, !list.isShown && "@max-fold/page:px-[calc(var(--git-edge)-var(--area-gap))] @max-fold/page:pb-3")}>
             {merge.place}
             {listedFiles.length > 0 || (stopped?.clean ?? 0) > 0 || atStop.own.length > 0 ? (
               <div className={cn("flex h-10 shrink-0 items-center border-b border-[color:var(--color-divider)]", away, isAbortAsked && STEPS_BACK)}>
@@ -496,7 +496,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
         ) : isClean ? (
           <div ref={placeRef} className={cn("shrink-0", LIST_END)}>
             {madeWords || (said && isRefusal(said)) ? (
-              <div role={madeWords ? "status" : "alert"} className={cn("pt-3.5", !list.isShown && "@max-fold/page:border-b @max-fold/page:border-[color:var(--color-divider)] @max-fold/page:px-(--git-edge) @max-fold/page:py-3")}>
+              <div role={madeWords ? "status" : "alert"} className={cn("pt-3.5", !list.isShown && "@max-fold/page:px-[calc(var(--git-edge)-var(--area-gap))] @max-fold/page:py-3")}>
                 {madeWords ?? (said ? <CommitRefused said={said} branch={shown?.branch ?? null} /> : null)}
               </div>
             ) : null}
@@ -506,7 +506,7 @@ export function ChangesView({ vaultPath, documentNames, status, changes: { read,
         <div
           ref={keptScroll}
           data-testid="git-column"
-          className={cn("relative -ml-3.5 min-h-0 flex-1 overflow-y-auto overscroll-contain pl-3.5 [scrollbar-width:none]", away, isAbortAsked && STEPS_BACK)}
+          className={cn("relative -ml-(--git-row-out) min-h-0 flex-1 @max-fold/page:-mr-3.5 @max-fold/page:pr-3.5 overflow-y-auto overscroll-contain pl-(--git-row-out) [scrollbar-width:none]", away, isAbortAsked && STEPS_BACK)}
         >
           <div className={LIST_END}>
             {isReading ? <ListNotice live>{t("loading")}</ListNotice> : null}
