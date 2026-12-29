@@ -49,8 +49,11 @@ pub(crate) enum Asked {
     Answered,
     /// It answered, and has no such branch.
     HasNoSuchBranch,
-    /// A press waited for its turn, or Auto-pull was switched off.
+    /// A press waited for its turn, Auto-pull was switched off, or the name to write came to stand for a
+    /// branch.
     Stopped,
+    /// Git did not say what a fetch would write, so none was made.
+    Unread,
     SignInRefused,
     /// The repository's own settings keep Atlas from asking.
     BySettings,
@@ -73,8 +76,13 @@ pub(crate) fn ask_origin(
 ) -> Asked {
     let name = format!("refs/remotes/origin/{branch}");
     // Read last: through a name that stands for a branch the fetch would write that branch.
-    if is_written_elsewhere(top, &name) != Ok(false) {
-        return Asked::Stopped;
+    match is_written_elsewhere(top, &name) {
+        Ok(false) => {}
+        Ok(true) => return Asked::Stopped,
+        Err(error) => {
+            log::warn!("auto-pull: origin was not fetched: {error}");
+            return Asked::Unread;
+        }
     }
     let refspec = format!("+refs/heads/{branch}:{name}");
     let fetch = [&FETCH[..], &[&refspec]].concat();
@@ -99,6 +107,7 @@ impl Asked {
         match self {
             Self::Answered | Self::HasNoSuchBranch => "answered",
             Self::Stopped => "stopped",
+            Self::Unread => "unread",
             Self::SignInRefused => "sign-in",
             Self::BySettings => "settings",
             Self::NoAnswer => "no-answer",

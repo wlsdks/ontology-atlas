@@ -116,7 +116,7 @@ file: string | null, commits: number, } | { "kind": "agent",
  */
 isWaiting: boolean, commits: number, } | { "kind": "moment", commits: number, } | { "kind": "no-answer",
 /**
- * The first ask without an answer.
+ * The first ask without an answer, or with none in time.
  */
 sinceAt: Moment, } | { "kind": "sign-in",
 /**

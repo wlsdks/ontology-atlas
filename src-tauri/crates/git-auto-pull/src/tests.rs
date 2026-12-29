@@ -204,7 +204,6 @@ impl World {
             .collect()
     }
 
-    #[cfg(unix)]
     fn asks(&self) {
         self.pull.asks_now(self.open.to_str().unwrap());
     }

@@ -14,11 +14,13 @@ use crate::rules::UnfinishedAct;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum AutoPullState {
     Off,
-    /// Origin is being asked, or nothing was looked at since Atlas started.
+    /// Origin is being asked, nothing was looked at since Atlas started, or a check that was due did not
+    /// reach origin and is made again within a minute.
     Checking {
         /// How it stood before; `null` where nothing is known yet.
         before: Option<Box<AutoPullState>>,
     },
+    /// Origin answered when it was last to be asked, and `main` holds what it has.
     Current,
     /// The newest move, until the page says that it was seen or `main` moves again.
     Brought {
@@ -54,7 +56,7 @@ pub(crate) enum AutoPullState {
         commits: u32,
     },
     NoAnswer {
-        /// The first ask without an answer.
+        /// The first ask without an answer, or with none in time.
         since_at: Moment,
     },
     SignIn {
