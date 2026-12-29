@@ -27,6 +27,7 @@ import { NewWorktreeStage } from './new-worktree/NewWorktreeStage';
 import { namesOf } from './left-behind';
 import { isFolderAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
 import { isAboutPlace, useAccountWords, useRefusalWords, useRulesRefusalWords } from './use-refusal-words';
+import { BeginningTask, WhileBlank } from './BeginningTask';
 import { BringBack } from './worktree-card/BringBack';
 import { useSecondsSince } from './use-seconds-since';
 import { PlainTerminal } from './terminals/PlainTerminal';
@@ -140,7 +141,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
     return terminal;
   }, [desk, task.id, needsTheFoldersRules]);
   if (task.phase.is === 'failed') return <Failed task={task} refused={refused} onChooseTask={desk.openTask} nowMs={nowMs} />;
-  if (task.phase.is === 'making') return <Making startedAt={task.startedAt} />;
+  if (task.phase.is === 'making') return <Making task={task} />;
   if (task.isWithoutAgent && lost === null) return <OwnTerminal task={task} name={name} refused={refused} desk={desk} onLeave={onLeave} file={file} />;
   const isAnswered = isListed || (agent !== null && state.answered.has(agent.id));
   const ended = hasEnded(task);
@@ -236,7 +237,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
       {task.setUp && !isAnswered ? <StageStrip testId="work-set-up" text={t('fail.setup')} lines={[{ text: task.setUp.said.join('\n') }]} /> : null}
       {agent.isRunning && agent.agent && (agent.agent.is === 'starting' || agent.agent.is === 'running') && mayAskTrust && agentTalk.offer !== 'both' ? <StageStrip testId="work-trust" text={agentTalk.offer === 'first' ? ofTalk('first') : t('trust')} /> : null}
       {agentTalk.offer === 'off' ? <HooksOffStrip task={task} /> : null}
-      <AgentTerminal task={task.id} folder={task.folder} id={agent.id} terminal={desk.terminal(agent.id)} name={`${name}, ${tool('claudeCode')}${number > 1 ? ` ${number}` : ''}`} isEndSaid={ended} goesOn={goesOn} sessionsReadAtMs={sessionsReadAtMs} onLeave={onLeave} file={file} filePath={filePath} focusFile={focusFile} agentTalk={agentTalk} rests={rests} nowMs={nowMs} />
+      <AgentTerminal task={task.id} folder={task.folder} id={agent.id} terminal={desk.terminal(agent.id)} name={`${name}, ${tool('claudeCode')}${number > 1 ? ` ${number}` : ''}`} isEndSaid={ended} goesOn={goesOn} sessionsReadAtMs={sessionsReadAtMs} onLeave={onLeave} file={file} filePath={filePath} focusFile={focusFile} agentTalk={agentTalk} rests={rests} beginning={isAnswered || ended ? null : <BeginningTask task={task} says={t('agentOpens')} />} nowMs={nowMs} />
       {isRestSaid ? null : refused ? <StageStrip testId="work-refused" text={refused} /> : null}
       {stillRun > 0 ? <StageStrip testId="work-still-runs" text={t('stillRun', { count: stillRun })} /> : null}
       {otherConversation}
@@ -287,7 +288,9 @@ interface AgentTerminalProps extends Pick<TaskStageProps, 'goesOn' | 'sessionsRe
 }
 
 /** The agent's terminal, and over it its conversation, or over its top what the agent asks or the changed file that is open. */
-function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, sessionsReadAtMs, onLeave, file, filePath, focusFile, agentTalk, rests, nowMs }: AgentTerminalProps) {
+  /** What is said over the terminal until the agent draws in it. */
+  beginning: ReactNode;
+function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, sessionsReadAtMs, onLeave, file, filePath, focusFile, agentTalk, rests, beginning, nowMs }: AgentTerminalProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [shift, setShift] = useState(0);
   const isTalkShown = agentTalk.place === 'talk';
@@ -324,6 +327,7 @@ function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, se
       {isTalkShown ? null : (
         <>
           {/* The card takes the file's place until it is answered; a row of it stands above the file. */}
+      {beginning && !isTalkShown ? <WhileBlank terminal={terminal}>{beginning}</WhileBlank> : null}
           {answer.shows === 'card' ? null : <div className={cn('pointer-events-none absolute inset-x-0 bottom-0 z-1', answer.shows === null ? 'top-0' : 'top-9')}>{file?.(answer.shows === 'folded')}</div>}
           <TaskAnswer view={answer} terminal={terminal} focusBelow={focusTerminal} titleRef={titleRef} onShift={setShift} isOverFile={file !== null} focusFile={focusFile} />
         </>
@@ -363,8 +367,8 @@ function CopyWords({ text, word }: { text: string; word?: string }) {
   return <Button size="xs" variant="outline" data-testid="work-copy-words" className="flex-none" onClick={() => void copy(text)}>{state === 'copied' ? t('copied') : (word ?? t('copy'))}</Button>;
 }
 
-function Making({ startedAt }: { startedAt: number }) {
+function Making({ task }: { task: StartedTask }) {
   const t = useTranslations('workStatus.startWork');
-  const seconds = useSecondsSince(startedAt);
-  return <p data-testid="work-making" className="grid flex-1 place-content-center text-body leading-body tabular-nums text-[color:var(--color-text-secondary)]">{t('making', { seconds })}</p>;
+  const seconds = useSecondsSince(task.startedAt);
+  return <div data-testid="work-making" className="grid flex-1 place-content-center"><BeginningTask task={task} says={t('making', { seconds })} /></div>;
 }

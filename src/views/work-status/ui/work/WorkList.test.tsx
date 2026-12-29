@@ -132,18 +132,18 @@ it('lists agents of other terminals under their own heading by number, and one o
   expect(screen.getByRole('region', { name: en.workStatus.startWork.elsewhere })).toBeInTheDocument();
 });
 
-it('says since when an agent elsewhere runs one step or began none, from a minute on', () => {
+it('says since when an agent elsewhere runs one step or began none, from five minutes on', () => {
   const step = (startedAgoMs: number, endedAgoMs: number | null) => ({ tool: 'Bash', line: { words: ['ls'], full: 'ls', description: null, scriptLines: null, kind: null }, startedAtMs: FIXTURE_NOW_MS - startedAgoMs, endedAtMs: endedAgoMs === null ? null : FIXTURE_NOW_MS - endedAgoMs, failed: false });
   const at = (...ago: [number, number | null]) => ({ ...sessionOf(1, { recent: [step(...ago)] as unknown as RunningAgent['recent'] }), group: 'working' }) as ListRow;
   const { show } = drawList([]);
   const said = () => rows()[0]!.textContent;
-  show([], [at(59_000, null)]);
+  show([], [at(299_000, null)]);
   expect(said()).not.toContain('min');
-  show([], [at(240_000, null)]);
-  expect(said()).toContain('4 min');
+  show([], [at(3_000_000, null)]);
+  expect(said()).toContain('50 min');
   expect(said()).not.toContain('ago');
-  show([], [at(300_000, 240_000)]);
-  expect(said()).toContain('4 min ago');
+  show([], [at(600_000, 540_000)]);
+  expect(said()).toContain('9 min ago');
 });
 
 it('writes the name of what ended unseen as strongly as a chosen one, unlike a resting one', () => {
@@ -226,7 +226,8 @@ describe('the row of the open task', () => {
     [{ is: 'done', atMs: nowMs - 120_000 }, 'done', /^finished 2 min ago$/],
     [{ is: 'failed', atMs: nowMs - 120_000 }, 'stopped', /^failed · 2 min ago$/],
     [{ is: 'failed', atMs: null }, 'stopped', /failed|error/i],
-    [{ is: 'stopped' }, 'stopped', /^Stopped/],
+    [{ is: 'stopped', atMs: nowMs - 32 * 60_000 }, 'stopped', /^Stopped 32 min ago/],
+    [{ is: 'stopped', atMs: null }, 'stopped', /^Stopped$/],
     [{ is: 'works' }, 'works', /./],
   ])('says what its conversation says, whatever Monitor read: %o', (stands, glyph, words) => {
     drawList([taskRow(atWork())], null, null, {}, { chosen: startedTask.id, stands });

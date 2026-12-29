@@ -10,7 +10,7 @@ export type ListRow = { is: 'branch'; choice: BranchChoice } | { is: 'makeNew'; 
 export interface BranchList {
   typed: string;
   rows: readonly ListRow[];
-  /** The row under the keys; -1 where none can be chosen. */
+  /** The row under the keys; -1 until a key or the pointer reaches one, or where none can be chosen. */
   active: number;
   fetching: 'no' | 'runs' | 'failed';
   listId: string;
@@ -45,7 +45,7 @@ export function useBranchList({ branches, chosen, onChoose, onMakeNew }: BranchL
   const [fetching, setFetching] = useState<BranchList['fetching']>('no');
   const rows = rowsOf(branches, typed);
   const chosenAt = typed === '' ? rows.findIndex((row) => row.is === 'branch' && row.choice.reference === chosen) : -1;
-  const resting = chosenAt >= 0 ? chosenAt : rows.findIndex(canBePressed);
+  const resting = chosenAt >= 0 || typed.trim() === '' ? chosenAt : rows.findIndex(canBePressed);
   const active = pointed !== null && pointed < rows.length ? pointed : resting;
 
   // A branch may have come since the page read them.

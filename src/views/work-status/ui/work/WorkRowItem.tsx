@@ -22,6 +22,7 @@ import { askedCommandOf, glyphOf } from './row-line';
 import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { StateGlyph } from './StateGlyph';
 import { TaskState, type TaskSpell } from './TaskState';
+import { useAgeAt } from './use-age-at';
 import { FOCUS_CLASS, rowClass, rowPressClass } from './work-classes';
 
 export interface WorkRowItemProps {
@@ -61,6 +62,8 @@ export interface WorkRowItemProps {
 /** A task of the list, or an agent started elsewhere: its state as a shape, its name, and one line of what it does or asks. */
 export function WorkRowItem({ row, name, chosen, isAskedInFull, held, project, agentName, isStopping, stayedListed, endedAtMs, spell, stands: heard, came, changes, continuesThere, nowMs, sessionsReadAtMs, onChoose, onContinue, onCard }: WorkRowItemProps) {
   const t = useTranslations('workStatus.startWork');
+  const ofAge = useTranslations('workStatus.age');
+  const ageAt = useAgeAt();
   const { session } = row;
   const task = row.kind === 'task' ? row.task : null;
   const { asks } = useSyncExternalStore(pageAsks.subscribe, pageAsks.read, pageAsks.read);
@@ -75,6 +78,8 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, project, a
   const glyph = waits ? 'waits' : (came?.glyph ?? glyphOf(task, session, spell, stands));
   const heardAskedAt = stands?.is === 'waits' ? stands.ask?.askedAt : null;
   const askedAtMs = !waits ? null : heardAskedAt ? Date.parse(heardAskedAt) : isWaitListed ? session.agent.ask!.sinceMs : ask?.askedAt ? Date.parse(ask.askedAt) : null;
+  const oldStep = oldStepOf(session, nowMs);
+  const stillSinceMs = row.kind === 'session' ? stillSinceOf(row.session) : null;
   const line = useRef<HTMLLIElement>(null);
   useLayoutEffect(() => {
     const element = line.current;
@@ -106,7 +111,7 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, project, a
       >
         <span className="grid size-3.5">{glyph ? <StateGlyph glyph={glyph} isQuiet={came?.isUnread === false} /> : null}</span>
         <span className={cn('truncate text-body leading-body', (chosen || waits || isUnread) && 'font-[var(--font-weight-emphasis)]', chosen || waits || isUnseen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
-        <span className={cn('max-w-30 truncate text-label leading-label tabular-nums', waits ? 'text-[color:var(--color-status-warning)]' : 'text-[color:var(--color-text-tertiary)]')}>{askedAtMs !== null ? <WaitAge sinceMs={askedAtMs} nowMs={nowMs} /> : waits ? null : came?.ageOfMs != null ? <RowAge sinceMs={came.ageOfMs} nowMs={nowMs} /> : row.kind === 'session' ? <StepAge session={row.session} nowMs={nowMs} /> : project}</span>
+        <span className={cn('max-w-30 truncate text-label leading-label tabular-nums', waits ? 'text-[color:var(--color-status-warning)]' : 'text-[color:var(--color-text-tertiary)]')}>{askedAtMs !== null ? <WaitAge sinceMs={askedAtMs} nowMs={nowMs} /> : waits ? null : came?.ageOfMs != null ? <RowAge sinceMs={came.ageOfMs} nowMs={nowMs} /> : stillSinceMs !== null ? <StillWords sinceMs={stillSinceMs} nowMs={nowMs} /> : oldStep ? ofAge(oldStep.isRunning ? 'for' : 'ago', { age: ageAt(oldStep.sinceMs, nowMs) }) : project}</span>
         <span className={cn('col-start-2 -col-end-1 min-w-0', offersGoOn && 'pr-14')}>
           {isAskedInFull && waits ? <Asked session={session!} /> : (
             <span className="flex items-center gap-1.5">
@@ -129,27 +134,22 @@ function RowAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
   return useRoundAge(sinceMs, nowMs);
 }
 
-/** From here on a step's age says something: under it every row would count seconds. */
-const OLD_STEP_MS = 60_000;
+/** From here on a step's age says something: under it an agent is simply at work. */
+const OLD_STEP_MS = 5 * 60_000;
 
-/** Of an agent at work: how long its step runs, since when it uses no CPU, or since when it began none. */
-function StepAge({ session: { agent }, nowMs }: { session: ListRow; nowMs: number }) {
-  const stillSinceMs = agent.state === 'working' && agent.line.kind === 'step' ? agent.line.noCpuSinceMs : null;
-  const step = agent.state === 'working' ? newestStepOf(agent)?.step : null;
+/** Since when the newest step of an agent at work runs or is over, once that is long; `null` before. */
+function oldStepOf(session: ListRow | null, nowMs: number): { sinceMs: number; isRunning: boolean } | null {
+  const step = session?.agent.state === 'working' ? newestStepOf(session.agent)?.step : null;
   const sinceMs = step ? (step.endedAtMs ?? step.startedAtMs) : null;
-  if (stillSinceMs !== null) return <StillWords sinceMs={stillSinceMs} nowMs={nowMs} />;
-  return sinceMs === null || nowMs - sinceMs < OLD_STEP_MS ? null : <StepAgeWords sinceMs={sinceMs} isRunning={step!.endedAtMs === null} nowMs={nowMs} />;
+  return sinceMs === null || nowMs - sinceMs < OLD_STEP_MS ? null : { sinceMs, isRunning: step!.endedAtMs === null };
 }
+
+const stillSinceOf = ({ agent }: ListRow): number | null => (agent.state === 'working' && agent.line.kind === 'step' ? agent.line.noCpuSinceMs : null);
 
 /** It may be stuck: said where its step's age stands, and brighter. */
 function StillWords({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
   const t = useTranslations('workStatus.row');
   return <span className="text-[color:var(--color-text-secondary)]">{t('noCpu', { age: useAge(sinceMs, nowMs).words })}</span>;
-}
-
-function StepAgeWords({ sinceMs, isRunning, nowMs }: { sinceMs: number; isRunning: boolean; nowMs: number }) {
-  const t = useTranslations('workStatus.age');
-  return t(isRunning ? 'for' : 'ago', { age: useAge(sinceMs, nowMs).words });
 }
 
 /** What came of the task, in the place and height of what its agent does. */

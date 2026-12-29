@@ -442,7 +442,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     };
     const standingOf: Record<string, AgentStanding> = Object.fromEntries(standings.map((standing) => [standing.terminal, standing]));
     const talkTold: Record<string, (item: TaskTalkItem) => void> = {};
-    target.__workStatusTalk = (terminal: string, now: TalkView, changes: TalkChange[]) => {
+    const becameTalk = (terminal: string, now: TalkView, changes: TalkChange[]) => {
       talks[terminal] = now;
       for (const change of changes) talkTold[terminal]?.({ change });
     };
@@ -450,6 +450,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     const streams: StreamFakes = {
       task_talk: {
         open: ({ terminal }, tell) => {
+    target.__workStatusTalk = becameTalk;
           const talk = talks[terminal];
           if (!talk) return notHeld("task-talk-no-talk");
           talkTold[terminal] = tell.item;

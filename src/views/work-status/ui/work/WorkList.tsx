@@ -141,8 +141,11 @@ export function WorkList({ monitor, list, chosen, standsOf, cameOf, isNewShown, 
     <li key={`folder:${path}`} className={rowClass(openFolder === path)}>
       <button type="button" data-testid="work-project-row" data-row-button={folderRowKey(path)} aria-current={openFolder === path || undefined} title={path} onClick={() => onOpenFolder(path)} className={cn('grid min-h-10 grid-cols-[0.875rem_minmax(0,1fr)] content-center items-center gap-x-2.5 py-1.75', rowPressClass)}>
         <SquareTerminal size={ICON_SIZE.md} aria-hidden className="text-[color:var(--color-text-tertiary)]" />
-        <span className="truncate text-body leading-body text-[color:var(--color-text-secondary)]">{name}</span>
-        {branchOf(path) === null ? null : <span className="col-start-2 truncate font-terminal text-code leading-label text-[color:var(--color-text-tertiary)]">{branchOf(path)}</span>}
+        <span className="flex min-w-0 items-baseline gap-2">
+          <span className="min-w-0 truncate text-body leading-body text-[color:var(--color-text-secondary)]">{name}</span>
+          {/* Beside the name: a line of its own would move every row below once the branch is known. */}
+          {branchOf(path) === null ? null : <span className="ml-auto min-w-0 shrink-2 truncate font-terminal text-code leading-label text-[color:var(--color-text-tertiary)]">{branchOf(path)}</span>}
+        </span>
       </button>
     </li>
   ) : null;

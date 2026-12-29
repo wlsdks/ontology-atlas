@@ -15,7 +15,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { AgentsLink } from '../AgentsLink';
 import { ChoicePopover } from './ChoicePopover';
-import { useStartAccounts, type StartAccount } from './use-start-accounts';
+import type { StartAccount } from './use-start-accounts';
 import type { WorktreeForm } from './use-worktree-form';
 
 const WIDTH = 380;
@@ -34,7 +34,7 @@ export function AgentChoice({ form, onChosen }: { form: WorktreeForm; onChosen: 
   const ofRules = useTranslations('ruleVersions');
   const tool = useTranslations('workStatus.tool');
   const { box, press, isMaking, savedRules, lostRules, edit } = form;
-  const { accounts, opensOn } = useStartAccounts(form.place);
+  const { accounts, opensOn } = form.startAccounts;
   const isMissing = form.lacksAgent;
   const rows = accounts.length > 0 ? accounts : [ANY];
   const opens = accounts.length > 0 ? (accounts.find(({ id }) => id === (box.account ?? opensOn)) ?? null) : ANY;
@@ -42,7 +42,7 @@ export function AgentChoice({ form, onChosen }: { form: WorktreeForm; onChosen: 
   const offered = savedRules?.canBeUsedHere && savedRules.versions.length > 0 ? savedRules : lostRules ? UNREAD : null;
   const rules = press.does === 'create' && !box.opensTerminalOnly ? offered : null;
   const picked = [
-    accounts.length > 1 && opens ? accountOf(opens) : null,
+    form.lacksAccount ? t('start.chooseAccount') : accounts.length > 1 && opens ? accountOf(opens) : null,
     CLAUDE_MODELS.find(({ id }) => id === box.model)?.name ?? null,
     box.rules?.kind === 'version' ? ofRules('rules', { number: box.rules.number }) : null,
   ].filter((word) => word !== null);

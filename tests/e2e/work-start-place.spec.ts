@@ -64,7 +64,7 @@ test('a place chosen by keyboard tells who changes it most, how many more do, an
   await expect(page.getByRole('button', { name: `Open task: ${TASKS[1]!.name}` })).toBeVisible();
   await page.getByRole('button', { name: 'Clear Desktop download decision' }).click();
   await expect(meeting(page)).toHaveCount(0);
-  await expect(choice(page)).toHaveAccessibleName('Choose on the map');
+  await expect(choice(page)).toHaveAccessibleName('Place to change');
 });
 
 test('nobody is there only once a whole answer says so', async ({ page }) => {

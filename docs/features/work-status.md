@@ -38,12 +38,16 @@ on the right, under
   opening a task and on coming back. **New task** at the head of the list, `⌘N` and **+** lead back to the sentence.
 - **Who does it.** Claude Code on one of its accounts, each with how much of the five hours and the week is used where
   Atlas knows it, or **Terminal only**. The account picked is for this task alone; without a pick the one new tasks of
-  the project open on is taken, and Atlas never changes it by itself. Codex starts in the terminal, not as a task. Where
+  the project open on is taken, and Atlas never changes it by itself. Where that one left the list the choice says
+  **Choose account**, and Start waits until one is picked. Codex starts in the terminal, not as a task. Where
   Claude Code is not installed the choice says **Install an agent** and leads to Agents.
-- **Continue earlier work.** Under the box stand at most three things to go on with: tickets closed with points nobody
+- **Open tickets and branches.** Under the box stand at most three things to go on with: tickets closed with points nobody
   settled, and branches with commits the base branch lacks. What an agent works on now, and what the list shows as a
   task or a session, is not among them. A press writes the sentence or chooses the branch, and starts nothing.
-- **The terminal at the foot.** The person's own shell in the project's folder runs there from the start, with the
+  It never adds to a sentence: the words of the row pressed before leave, and what the person wrote is replaced with an
+  **Undo** beside it.
+- **The terminal at the foot.** Called **Terminal in the project folder**: an agent started there changes those files
+  directly. The person's own shell runs there from the start, with the
   installed agents and the project's first command over it. A press on one of them, on **Enlarge**, twice on its head or on **Project
   folder** in the list gives it the whole page with its tabs; **Back to the start page** or **New task** puts it back. It is one
   shell throughout: nothing in it is lost or started again. Large, an empty one shows under its first prompt
@@ -54,9 +58,14 @@ on the right, under
 - **The list.** Each open project stands under its name, in the folder's order, and folds; a folded one says how many
   of its tasks wait. Its **+** starts a task in it. Inside a project who waits stands first. Each row names the
   account of its agent, or the agent where it has one account alone. **List options** groups by project or by state and
-  hides the resting tasks or the agents of other terminals; the choice is kept.
+  hides the resting tasks or the agents of other terminals; the choice is kept. A stopped row says how long ago, where
+  that was seen, and an agent at work since when its newest step runs or is over, from five minutes on.
 - **No project yet.** Work asks which project to work in, and offers the repository around the open folder, or a folder of this
   computer. In a folder that is no Git repository the box is off and says why, and the terminal works.
+- **What a start says.** Until its agent draws in the terminal, the page shows what happens now, the branch and the
+  folder. A start that failed says that the text is still there, with the cause under it where one is known. Files not
+  committed in the project folder are counted under the box before a new branch leaves them behind, where Work has read
+  that folder.
 - **Tabs and +.** The title bar holds the terminals of the project's folder while they fill the page, or those of the chosen task, whose agent comes first
   under the task's name. **+** opens a terminal, an installed agent, a command of the project, or a new
   task. `⌘T` opens a terminal, `⌘W` closes the tab, `⌃Tab` and `⌘1` to `⌘9` choose one (on Linux

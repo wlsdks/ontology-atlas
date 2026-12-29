@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Waypoints } from 'lucide-react';
+import { ChevronDown, Waypoints } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { createPortal } from 'react-dom';
 
@@ -98,6 +98,7 @@ export function PlaceChoice({ project, value, onChange }: PlaceChoiceProps) {
       >
         <Waypoints size={ICON_SIZE.lg} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" />
         <span className="min-w-0 truncate">{value?.title ?? t('choose')}</span>
+        <ChevronDown size={ICON_SIZE.md} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" />
       </button>
       {value ? (
         <CloseButton
