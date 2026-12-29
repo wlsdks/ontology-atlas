@@ -183,15 +183,15 @@
 }
 
 /*
- * A map that stands beside text on the sheet (`OntologyMap isAside`): the sheet is its ground, it
+ * A map that stands beside text in an area (`OntologyMap isAside`): the area is its ground, it
  * fills its own element, and it fades out at the edges, so it has no box of its own.
  */
 @utility map-beside-text {
-  --map-canvas-bg-near: #292827;
-  --map-canvas-bg-far: #292827;
-  --map-graph-halo: #292827;
-  --map-grid-minor: #2c2b2a;
-  --map-grid-major: #2f2e2c;
+  --map-canvas-bg-near: #333230;
+  --map-canvas-bg-far: #333230;
+  --map-graph-halo: #333230;
+  --map-grid-minor: #363533;
+  --map-grid-major: #393835;
   /* What is not chosen is why the map stands here, so it keeps its light and its names. */
   --map-graph-sink-ink: 0.62;
   --map-graph-name-sink-ink: 0.76;

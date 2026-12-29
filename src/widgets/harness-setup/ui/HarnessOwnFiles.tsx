@@ -107,7 +107,7 @@ export function HarnessOwnFiles({
             <div className="mt-0.5 ml-1 rounded-panel bg-[color:var(--frame-card)] px-4 py-3.5">{codeRepository}</div>
           </section>
         </HarnessListPane>
-        <HarnessInspector aria-labelledby={DETAIL_TITLE_ID} data-testid="harness-detail-pane" className="group/detail bg-transparent">
+        <HarnessInspector aria-labelledby={DETAIL_TITLE_ID} data-testid="harness-detail-pane" className="group/detail">
           {chosen ? (
             <AgentFileSheet
               key={chosen.item.key}

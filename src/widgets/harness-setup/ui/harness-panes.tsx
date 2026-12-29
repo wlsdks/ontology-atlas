@@ -4,10 +4,11 @@ import { cn } from '@/shared/lib/cn';
 import type { FoldedList } from '@/shared/lib/navigation/use-folded-list';
 import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { scrollEdgeMask, useScrollEdges } from '@/shared/lib/overlays/use-scroll-edges';
+import { Area } from '@/shared/ui/surfaces/area';
 
 /**
- * A Harness tab's body: a list pane and an inspector docked to the right edge, both the full height
- * under the toolbar, each scrolling on its own, so neither ends where its content happens to end.
+ * A Harness tab's body: a list pane on the sheet, the full height under the toolbar, and beside it the
+ * inspector's area. Each scrolls on its own, so neither ends where its content happens to end.
  * On a page narrower than the fold line one of the two stands, as its `list` says.
  */
 const PANES =
@@ -34,7 +35,7 @@ export const HARNESS_ROWS = '[data-harness-pane=list] :is([data-option-key], [da
 
 const FOLDS = {
   list: '@max-fold/page:grid-cols-1 @max-fold/page:[&>[data-harness-pane=inspector]]:hidden',
-  inspector: '@max-fold/page:grid-cols-1 @max-fold/page:[&>[data-harness-pane=list]]:hidden @max-fold/page:[&>[data-harness-pane=inspector]]:border-l-0',
+  inspector: '@max-fold/page:grid-cols-1 @max-fold/page:[&>[data-harness-pane=list]]:hidden',
 } as const;
 
 /**
@@ -47,10 +48,6 @@ const FOLDS = {
    the tab panel, and whatever brings a row into view scrolls the inspector's head off the window. */
 const LIST_PANE =
   'relative flex min-w-0 flex-col gap-5 *:shrink-0 min-h-0 overflow-y-auto pt-6 pr-8 @max-fold/page:pr-10 pb-[var(--page-bottom-breath)] pl-[max(2.5rem,calc((100cqw_-_var(--page-max))/2_+_2.5rem))]' as const;
-
-/** Under 1040 a card after the list; from 1040 a pane docked edge to edge, ruled off from the list. */
-const INSPECTOR =
-  'flex min-w-0 flex-col overflow-hidden bg-[color:var(--color-panel)] min-h-0 rounded-none border-0 border-l border-[color:var(--color-divider)]' as const;
 
 /**
  * The tab panel's classes while it holds `HarnessPanes`. Under 1040 it is the page's scroller with
@@ -85,11 +82,11 @@ export function HarnessListPane({ className, children, scrollKey = null, ref, ..
   );
 }
 
-export function HarnessInspector({ className, children, ...rest }: HTMLAttributes<HTMLElement>) {
+export function HarnessInspector({ children, ...rest }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <aside data-harness-pane="inspector" className={cn(INSPECTOR, className)} {...rest}>
+    <Area as="aside" left="fold" right="sheet" data-harness-pane="inspector" {...rest}>
       {children}
-    </aside>
+    </Area>
   );
 }
 
