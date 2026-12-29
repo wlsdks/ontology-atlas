@@ -268,6 +268,9 @@ fn a_switch_at_any_moment_leaves_each_folder_as_its_branch_says() {
     }
 }
 
+#[cfg(windows)]
+const FILE_WRITE_ATTRIBUTES: u32 = 0x100;
+
 /// A clone that includes a tracked file in its settings, and a commit that names a program there.
 #[test]
 fn a_commit_that_names_a_program_for_the_clean_up_starts_none() {
@@ -279,7 +282,12 @@ fn a_commit_that_names_a_program_for_the_clean_up_starts_none() {
     let loose = world.others.join("loose");
     let name = world.git(&["hash-object", "-w", loose.to_str().unwrap()]);
     let object = format!(".git/objects/{}/{}", &name[..2], &name[2..]);
-    let object = fs::File::open(world.work.join(object)).unwrap();
+    let mut opens = fs::OpenOptions::new();
+    opens.read(true);
+    // Windows changes the time only through a handle opened for that, which Git's read-only file allows.
+    #[cfg(windows)]
+    std::os::windows::fs::OpenOptionsExt::access_mode(&mut opens, FILE_WRITE_ATTRIBUTES);
+    let object = opens.open(world.work.join(object)).unwrap();
     object.set_modified(SystemTime::UNIX_EPOCH).unwrap();
     for (key, value) in [
         ("fetch.unpackLimit", "1"),
@@ -297,7 +305,8 @@ fn a_commit_that_names_a_program_for_the_clean_up_starts_none() {
          [maintenance]\n\tstrategy = gc\n\
          [maintenance \"geometric-repack\"]\n\tenabled = true\n\tauto = -1\n\
          [gc]\n\trecentObjectsHook = \"touch '{}'; true\"\n",
-        marker.display()
+        // Git reads a backslash in its settings as the start of an escape.
+        marker.display().to_string().replace('\\', "/")
     );
     let second = [("a.md", "two\n"), ("settings.conf", settings.as_str())];
     let after = world.others_push(&second);
