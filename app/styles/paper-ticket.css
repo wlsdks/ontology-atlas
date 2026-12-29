@@ -15,7 +15,7 @@
 }
 /* A state takes less room in Korean than "Not merged". */
 :root:not(:lang(ko)) {
-  --ticket-slip-stub-w: 118px;
+  --ticket-slip-stub-w: 124px;
 }
 
 @layer components {
@@ -106,11 +106,11 @@
    * goes on with the time it changed. Where a row does not fit, the file goes.
    */
   .ticket-places {
-    --time-w: 0px;
+    --time: ;
     container: ticket-places / inline-size;
   }
   .ticket-places[data-live] {
-    --time-w: 5.25rem;
+    --time: 5.25rem;
   }
   .ticket-place,
   .ticket-file {
@@ -119,10 +119,10 @@
     align-items: center;
   }
   .ticket-place {
-    grid-template-columns: 14px minmax(0, 1.15fr) 3.5rem 3.75rem 3.5rem minmax(0, 1fr) var(--time-w);
+    grid-template-columns: 14px minmax(0, 1.15fr) 3.5rem 3.75rem 3.5rem minmax(0, 1fr) var(--time);
   }
   .ticket-file {
-    grid-template-columns: minmax(0, 1fr) 3.75rem 3.5rem var(--time-w);
+    grid-template-columns: minmax(0, 1fr) 3.75rem 3.5rem var(--time);
   }
   @container ticket-places (max-width: 34rem) {
     .ticket-place {
@@ -130,6 +130,9 @@
     }
     .ticket-place > :nth-child(n + 6) {
       display: none;
+    }
+    .ticket-file {
+      grid-template-columns: minmax(0, 1fr) 3.5rem 3.25rem var(--time);
     }
   }
 
