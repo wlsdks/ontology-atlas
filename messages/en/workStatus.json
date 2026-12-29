@@ -702,16 +702,13 @@
     "panels": {
       "foldList": "Collapse task list",
       "openList": "Expand task list",
-      "foldResult": "Collapse changed files and terminals",
-      "openResult": "Expand changed files and terminals"
+      "foldResult": "Collapse changed files",
+      "openResult": "Expand changed files"
     },
     "marks": {
-      "terminalFailed": "Terminal failed",
-      "terminalFinished": "Terminal finished",
       "overlap": "Overlap {count}"
     },
     "programFinished": "finished",
-    "programFailed": "failed",
     "noteOf": "Its note, {count}-character command",
     "wantsCommand": "It wants to run a command",
     "readThere": "{count} characters, read in its terminal",
@@ -876,8 +873,6 @@
     "keepsMaking": "Goes on if you close this",
     "noCommitYet": "Make a first commit, then create one",
     "noCommitName": "No commits",
-    "there": "Worktrees already here",
-    "thereAll": "Show all",
     "notice": {
       "made": "Created the worktree ‘{branch}’",
       "open": "Open",
@@ -889,7 +884,19 @@
     "again": "Try again",
     "chooseFolder": "Choose the folder",
     "folder": "Folder",
-    "noTerminalOpen": "No terminal is open in this worktree."
+    "noTerminalOpen": "No terminal is open in this worktree.",
+    "shellStarts": "The shell is starting.",
+    "tabs": {
+      "add": "New tab",
+      "agents": "Agents",
+      "commands": "Project commands",
+      "newWorktree": "New worktree…",
+      "signIn": "Needs sign-in",
+      "fiveHour": "5-hour use {percent, number}%",
+      "weekly": "Weekly use {percent, number}%",
+      "failed": "The terminal did not open",
+      "restart": "Start again"
+    }
   },
   "conversation": {
     "view": {

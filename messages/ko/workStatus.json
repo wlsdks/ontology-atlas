@@ -702,22 +702,19 @@
     "panels": {
       "foldList": "작업 목록 접기",
       "openList": "작업 목록 펼치기",
-      "foldResult": "바뀐 파일과 터미널 접기",
-      "openResult": "바뀐 파일과 터미널 펼치기"
+      "foldResult": "바뀐 파일 접기",
+      "openResult": "바뀐 파일 펼치기"
     },
     "marks": {
-      "terminalFailed": "터미널 실패",
-      "terminalFinished": "터미널 끝남",
       "overlap": "겹침 {count}"
     },
     "programFinished": "끝남",
-    "programFailed": "실패",
     "noteOf": "에이전트의 설명, 명령은 {count}자",
     "wantsCommand": "명령을 실행하려고 해요",
     "readThere": "{count}자, 터미널에서 읽어요",
     "readInChat": "{count}자, 대화에서 읽어요",
     "answerThere": "터미널에서 답해 주세요",
-    "result": "바뀐 파일과 터미널",
+    "result": "바뀐 파일",
     "stopped": "멈춤",
     "file": {
       "new": "새 파일",
@@ -876,8 +873,6 @@
     "keepsMaking": "닫아도 계속 만들어요",
     "noCommitYet": "첫 커밋을 만든 뒤에 만들 수 있어요",
     "noCommitName": "커밋 없음",
-    "there": "이미 있는 워크트리",
-    "thereAll": "모두 보기",
     "notice": {
       "made": "‘{branch}’ 워크트리를 만들었어요",
       "open": "열기",
@@ -889,7 +884,19 @@
     "again": "다시 시도",
     "chooseFolder": "폴더 고르기",
     "folder": "폴더",
-    "noTerminalOpen": "이 워크트리에 열린 터미널이 없어요."
+    "noTerminalOpen": "이 워크트리에 열린 터미널이 없어요.",
+    "shellStarts": "셸을 시작하는 중이에요.",
+    "tabs": {
+      "add": "새 탭",
+      "agents": "에이전트",
+      "commands": "프로젝트 명령",
+      "newWorktree": "새 워크트리…",
+      "signIn": "로그인 필요",
+      "fiveHour": "5시간 사용량 {percent, number}%",
+      "weekly": "주간 사용량 {percent, number}%",
+      "failed": "터미널을 열지 못했어요",
+      "restart": "다시 시작"
+    }
   },
   "conversation": {
     "view": {

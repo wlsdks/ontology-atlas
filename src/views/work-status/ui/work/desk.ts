@@ -1,12 +1,17 @@
 import { talkBoxes } from '@/features/talk-box';
 import { holdWords } from '@/shared/lib/navigation/kept-words';
 import { followRunning, holdRunning } from '@/shared/lib/navigation/running-things';
-import { startedWorkLink } from '@/shared/lib/started-work/tauri-started-work-link';
+import { projectFolder, startedWorkLink } from '@/shared/lib/started-work/tauri-started-work-link';
 import { endTerminal, terminalLink, terminalRunsProgram } from '@/shared/lib/terminal-host/tauri-terminal-link';
 import { openTerminal, type OpenTerminal } from '@/features/terminal';
 
 import { reportPreference } from '@/shared/lib/preferences/report-preference';
+import { createProjectDesk } from '../../model/work/project-desk';
+import { createStartedPrograms } from '../../model/work/started-programs';
 import { createWorkDesk, endsWithAtlas } from '../../model/work/work-desk';
+
+/** What was started by a press in a terminal of either desk. */
+export const startedPrograms = createStartedPrograms(terminalRunsProgram, Date.now);
 
 /** This page's one desk: leaving Work and coming back finds every terminal as it was. */
 export const workDesk = createWorkDesk<OpenTerminal>({
@@ -20,12 +25,23 @@ export const workDesk = createWorkDesk<OpenTerminal>({
   onForgotten: talkBoxes.forget,
 });
 
+/** The terminals in the projects' own folders, held as those of the tasks are. */
+export const projectDesk = createProjectDesk<OpenTerminal>({
+  read: projectFolder,
+  openShell: startedWorkLink.openTerminal,
+  open: (id) => openTerminal(terminalLink(id)),
+  end: endTerminal,
+  programs: startedPrograms,
+});
+
 // Atlas ends every terminal and forgets every sentence that no agent was given, so quitting asks first.
-workDesk.subscribe(() => {
+function tellWhatEnds() {
   const { terminals, agents, holdsWords, notKept } = endsWithAtlas(workDesk.read());
-  holdRunning('terminals', terminals);
-  holdRunning('agents', agents);
+  holdRunning('terminals', terminals + projectDesk.running().length);
+  holdRunning('agents', agents + [...startedPrograms.read().values()].filter(({ program }) => program.agent !== null).length);
   holdRunning('notKept', notKept);
   holdWords('start-work', holdsWords);
-});
+}
+for (const { subscribe } of [workDesk, projectDesk, startedPrograms]) subscribe(tellWhatEnds);
 followRunning(workDesk.refresh);
+followRunning(startedPrograms.look);

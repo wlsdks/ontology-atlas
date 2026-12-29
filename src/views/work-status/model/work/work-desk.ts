@@ -70,7 +70,7 @@ export interface DeskState {
   open: string | null;
   /** Whether something was opened since the person came to the screen. */
   isPlaced: boolean;
-  /** The plain terminal last shown of each task, by task. The agent's own is always in sight. */
+  /** The plain terminal whose tab is chosen, by task; without one the tab of the agent is. */
   shown: Readonly<Record<string, string>>;
   /** Terminals in which the person pressed Enter, so the first question there was answered. */
   answered: ReadonlySet<string>;
@@ -121,7 +121,7 @@ const isSame = (one: Readonly<Record<string, number>>, other: Readonly<Record<st
 
 /** A row appears as soon as Rust has the start; the whole answer comes after the repository's own set-up. */
 const ROW_POLL_MS = 150;
-const SIZE_BEFORE_SHOWN: TerminalSize = { cols: 100, rows: 30 };
+export const SIZE_BEFORE_SHOWN: TerminalSize = { cols: 100, rows: 30 };
 
 export const runsAgent = (terminal: TaskTerminal): boolean =>
   terminal.isRunning && terminal.agent !== null && terminal.agent.is !== 'ended' && terminal.agent.is !== 'notFound';
@@ -136,19 +136,8 @@ export function plainTerminalsOf(task: StartedTask): TaskTerminal[] {
   return [...beside.filter(({ kind }) => kind === 'claude'), ...beside.filter(({ kind }) => kind === 'shell')];
 }
 
-/** The one of them in sight: the one last shown while it is listed, else the last. */
-export function shownPlainOf(task: StartedTask, shown: DeskState['shown']): TaskTerminal | null {
-  const plain = plainTerminalsOf(task);
-  return plain.find(({ id }) => id === shown[task.id]) ?? plain.at(-1) ?? null;
-}
-
-/**
- * What a plain terminal's program came to. Rust tells only whether the terminal still runs, so `failed` waits for
- * its exit status, and one that runs is `unknown`: a shell at its prompt looks the same from here.
- */
-export type ProgramState = 'runs' | 'finished' | 'failed' | 'unknown';
-
-export const programStateOf = ({ isRunning }: TaskTerminal): ProgramState => (isRunning ? 'unknown' : 'finished');
+/** The one of them whose tab is chosen; `null` while the agent's is. */
+export const shownPlainOf = (task: StartedTask, shown: DeskState['shown']): TaskTerminal | null => plainTerminalsOf(task).find(({ id }) => id === shown[task.id]) ?? null;
 
 /** Where the task's agent is answered: the terminal it runs in, else the last it ran in. */
 export const agentTerminalOf = ({ terminals }: StartedTask): TaskTerminal | null =>
@@ -369,15 +358,20 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     const task = taskOf(id);
     // One that still holds the first message goes to work on it by itself, and one never begun is not opened again.
     const isReopened = message.trim() === '' && task?.holdsMessage === false && task.fromEarlierRun !== 'noAgentOpened';
-    const terminal = await openAnother(id, task && agentTerminalOf(task), ask);
+    const terminal = await openAnother(id, task && agentTerminalOf(task), ask, () => ({ shown: showing(id, null) }));
     if (terminal !== null && isReopened) set({ reopened: new Set(state.reopened).add(terminal) });
     return terminal;
   }
 
   const without = (from: ReadonlySet<string>, gone: string): ReadonlySet<string> => (from.has(gone) ? new Set([...from].filter((id) => id !== gone)) : from);
 
-  function showTerminal(task: string, id: string) {
-    set({ shown: { ...state.shown, [task]: id } });
+  const showing = (task: string, id: string | null): DeskState['shown'] => {
+    const { [task]: _before, ...others } = state.shown;
+    return id === null ? others : { ...others, [task]: id };
+  };
+  /** `null` for the tab of the agent. */
+  function showTerminal(task: string, id: string | null) {
+    set({ shown: showing(task, id) });
   }
 
   const taskOf = (id: string) => state.tasks?.find((task) => task.id === id);
@@ -565,7 +559,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     focused: () => focused,
     openTerminal(task: string) {
       const listed = taskOf(task);
-      return openAnother(task, listed && shownPlainOf(listed, state.shown), link.openTerminal, (id) => ({ shown: { ...state.shown, [task]: id } }));
+      return openAnother(task, listed && (shownPlainOf(listed, state.shown) ?? stageTerminalOf(listed)), link.openTerminal, (id) => ({ shown: showing(task, id) }));
     },
     continueTask,
     closeTerminal,

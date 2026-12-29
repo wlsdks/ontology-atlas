@@ -21,7 +21,7 @@ function terminalWith(): { terminal: OpenTerminal; press: (size: number) => void
   };
 }
 
-const offer = (agent: OpenTerminal | null) => <IntlProvider locale="en" messages={en}><SizeOffer agent={agent} plain={null} /></IntlProvider>;
+const offer = (terminal: OpenTerminal | null) => <IntlProvider locale="en" messages={en}><SizeOffer terminal={terminal} /></IntlProvider>;
 const said = () => screen.queryByRole('status')?.textContent ?? null;
 
 afterEach(() => {

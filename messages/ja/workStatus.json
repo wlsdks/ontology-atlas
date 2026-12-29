@@ -702,22 +702,19 @@
     "panels": {
       "foldList": "作業リストをたたむ",
       "openList": "作業リストを開く",
-      "foldResult": "変更したファイルとターミナルをたたむ",
-      "openResult": "変更したファイルとターミナルを開く"
+      "foldResult": "変更したファイルをたたむ",
+      "openResult": "変更したファイルを開く"
     },
     "marks": {
-      "terminalFailed": "ターミナル失敗",
-      "terminalFinished": "ターミナル終了",
       "overlap": "重なり{count}"
     },
     "programFinished": "終了",
-    "programFailed": "失敗",
     "noteOf": "エージェントの説明、コマンドは{count}文字",
     "wantsCommand": "コマンドを実行しようとしています",
     "readThere": "{count}文字、ターミナルで読めます",
     "readInChat": "{count}文字、会話で読めます",
     "answerThere": "ターミナルで答えてください",
-    "result": "変更したファイルとターミナル",
+    "result": "変更したファイル",
     "stopped": "停止中",
     "file": {
       "new": "新しいファイル",
@@ -876,8 +873,6 @@
     "keepsMaking": "閉じても作成を続けます",
     "noCommitYet": "最初のコミットのあとに作成できます",
     "noCommitName": "コミットなし",
-    "there": "すでにあるワークツリー",
-    "thereAll": "すべて表示",
     "notice": {
       "made": "ワークツリー「{branch}」を作成しました",
       "open": "開く",
@@ -889,7 +884,19 @@
     "again": "もう一度試す",
     "chooseFolder": "フォルダを選ぶ",
     "folder": "フォルダ",
-    "noTerminalOpen": "このワークツリーで開いているターミナルはありません。"
+    "noTerminalOpen": "このワークツリーで開いているターミナルはありません。",
+    "shellStarts": "シェルを起動しています。",
+    "tabs": {
+      "add": "新しいタブ",
+      "agents": "エージェント",
+      "commands": "プロジェクトのコマンド",
+      "newWorktree": "新しいワークツリー…",
+      "signIn": "サインインが必要",
+      "fiveHour": "5時間の使用量 {percent, number}%",
+      "weekly": "週間の使用量 {percent, number}%",
+      "failed": "ターミナルを開けませんでした",
+      "restart": "もう一度起動"
+    }
   },
   "conversation": {
     "view": {

@@ -702,22 +702,19 @@
     "panels": {
       "foldList": "收起任务列表",
       "openList": "展开任务列表",
-      "foldResult": "收起已更改的文件和终端",
-      "openResult": "展开已更改的文件和终端"
+      "foldResult": "收起已更改的文件",
+      "openResult": "展开已更改的文件"
     },
     "marks": {
-      "terminalFailed": "终端失败",
-      "terminalFinished": "终端已结束",
       "overlap": "重叠 {count}"
     },
     "programFinished": "已结束",
-    "programFailed": "失败",
     "noteOf": "智能体的说明，命令共 {count} 个字符",
     "wantsCommand": "它想运行一条命令",
     "readThere": "{count} 个字符，请在终端中阅读",
     "readInChat": "{count} 个字符，请在对话中阅读",
     "answerThere": "请在终端中回答",
-    "result": "已更改的文件和终端",
+    "result": "已更改的文件",
     "stopped": "已停止",
     "file": {
       "new": "新文件",
@@ -876,8 +873,6 @@
     "keepsMaking": "关闭后仍会继续创建",
     "noCommitYet": "完成首次提交后即可创建",
     "noCommitName": "没有提交",
-    "there": "已有的工作树",
-    "thereAll": "显示全部",
     "notice": {
       "made": "已创建工作树“{branch}”",
       "open": "打开",
@@ -889,7 +884,19 @@
     "again": "重试",
     "chooseFolder": "选择文件夹",
     "folder": "文件夹",
-    "noTerminalOpen": "此工作树中没有打开的终端。"
+    "noTerminalOpen": "此工作树中没有打开的终端。",
+    "shellStarts": "正在启动 shell。",
+    "tabs": {
+      "add": "新标签页",
+      "agents": "智能体",
+      "commands": "项目命令",
+      "newWorktree": "新工作树…",
+      "signIn": "需要登录",
+      "fiveHour": "5 小时用量 {percent, number}%",
+      "weekly": "每周用量 {percent, number}%",
+      "failed": "终端未能打开",
+      "restart": "重新启动"
+    }
   },
   "conversation": {
     "view": {

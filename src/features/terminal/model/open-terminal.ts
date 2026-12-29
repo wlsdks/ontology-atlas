@@ -21,6 +21,7 @@ import { drawOnGraphicsCard } from '../screen/graphics-card';
 import { keptLook, libraryOptions, type LookSource, type TerminalLook } from '../screen/look';
 import { markScrolledBack } from '../screen/scrolled-back';
 import { onMovedAlone } from './moved-alone';
+import { whenPromptStands } from './prompt-stands';
 import { typedInOrder } from './typed-in-order';
 
 const SIZE_BEFORE_SHOWN = { cols: 100, rows: 30 };
@@ -74,6 +75,10 @@ export interface OpenTerminal {
   onMovedAlone(rows: () => number, listener: () => void): () => void;
   /** Types `text` as a paste, after what is still being written. */
   type(text: string): void;
+  /** Tells once that a shell stands at its prompt; the answer stops it. */
+  onPrompt(listener: () => void): () => void;
+  /** Types `line` and Enter as soon as the shell stands at its prompt. */
+  run(line: string): void;
   /** How it looks. A change is live: the program, the screen, the scroll place and a half-typed syllable stay. */
   readonly look: () => TerminalLook;
   readonly onLook: (listener: () => void) => () => void;
@@ -340,6 +345,15 @@ export function openTerminal(link: TerminalLink, looks: LookSource = keptLook): 
     return leave;
   }
 
+  function onPrompt(listener: () => void): () => void {
+    const waiting = whenPromptStands(terminal, () => {
+      rules.splice(rules.indexOf(waiting), 1);
+      listener();
+    });
+    rules.push(waiting);
+    return () => waiting.dispose();
+  }
+
   return {
     library: terminal,
     status: () => status,
@@ -365,6 +379,10 @@ export function openTerminal(link: TerminalLink, looks: LookSource = keptLook): 
     type(text) {
       typedText?.finish();
       terminal.paste(text);
+    },
+    onPrompt,
+    run(line) {
+      onPrompt(() => terminal.input(`${line}\r`));
     },
     look: () => look,
     onLook: lookChange.add,
