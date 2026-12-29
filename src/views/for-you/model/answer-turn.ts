@@ -59,9 +59,6 @@ export function isResultHeld(row: Partial<Pick<ForYouQuestionRow, 'left' | 'gone
  */
 export type QuestionStanding = 'asked' | 'answered' | 'check';
 
-/** What a question's group and its item are called, by where it stands. */
-export const QUESTION_GROUP = { asked: 'groupQuestions', answered: 'groupAnswered', check: 'groupCheck' } as const satisfies Record<QuestionStanding, string>;
-
 export function questionStandingOf(row: Partial<Pick<ForYouQuestionRow, 'left' | 'gone'>>, turn: AnswerTurn | null): QuestionStanding {
   const stage = answerStageOf(turn);
   if (isUnderWay(turn) || stage === 'written') return 'answered';

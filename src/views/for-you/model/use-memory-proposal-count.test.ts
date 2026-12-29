@@ -2,7 +2,7 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useHarnessImproveCount } from './use-harness-improve-count';
+import { useMemoryProposalCount } from './use-memory-proposal-count';
 
 const HANDLE = { rootPath: '/vaults/atlas' };
 const DOCS = [
@@ -43,7 +43,7 @@ vi.mock('@/entities/harness-improve', () => ({
   },
 }));
 
-describe('useHarnessImproveCount', () => {
+describe('useMemoryProposalCount', () => {
   beforeEach(() => {
     mocks.mode = 'local';
     mocks.status = 'loaded';
@@ -54,14 +54,14 @@ describe('useHarnessImproveCount', () => {
 
   it('reads the repository the folder is bound to and returns its count', async () => {
     mocks.binding = { projectSlug: 'atlas', rootPath: '/repos/atlas' };
-    const { result } = renderHook(() => useHarnessImproveCount());
+    const { result } = renderHook(() => useMemoryProposalCount());
     await waitFor(() => expect(result.current).toBe(2));
     expect(mocks.bindingCalls[0]).toEqual(['atlas']);
     expect(mocks.roots).toContain('/repos/atlas');
   });
 
   it('counts nothing without one bound repository', async () => {
-    const { result } = renderHook(() => useHarnessImproveCount());
+    const { result } = renderHook(() => useMemoryProposalCount());
     await waitFor(() => expect(mocks.bindingCalls).toHaveLength(1));
     expect(result.current).toBe(0);
     expect(mocks.roots.every((root) => root === null)).toBe(true);
@@ -69,7 +69,7 @@ describe('useHarnessImproveCount', () => {
 
   it('reads nothing before the folder is loaded', () => {
     mocks.status = 'opening';
-    const { result } = renderHook(() => useHarnessImproveCount());
+    const { result } = renderHook(() => useMemoryProposalCount());
     expect(result.current).toBe(0);
     expect(mocks.bindingCalls).toHaveLength(0);
   });

@@ -198,9 +198,9 @@
       "open": "열기"
     },
     "turn": {
-      "name": "내 차례",
+      "name": "답할 것",
       "line": "내가 정할 일만 모아요.",
-      "heading": "내 차례",
+      "heading": "답할 것",
       "first": "명령을 실행하려고 해요",
       "firstOf": "Atlas 대화",
       "second": "부분 환불하면 적립금도 돌려주나요?",

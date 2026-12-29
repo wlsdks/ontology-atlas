@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { lateAfter, type ReadOf } from '@/tests/helpers/late-read';
 import { boardAnswer, worktreeAnswer } from '@/tests/helpers/work-status-answers';
 import type { AgentSessionsRead } from '@/shared/contract/work-status';
+import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import { useWholeCommands } from '@/shared/lib/work-status/use-whole-commands';
 import type { ForYouAskRow } from './for-you-row';
 import { useSessionRows } from './use-for-you-sources';
@@ -11,12 +12,16 @@ import { useSessionRows } from './use-for-you-sources';
 const native = vi.hoisted(() => ({ readWorkStatus: vi.fn<ReadOf<'work_status_read'>>(), readAgentSessions: vi.fn<ReadOf<'work_status_agent_sessions'>>(), setAgentSessionsRead: vi.fn(), setSessionNamesRead: vi.fn(), readCommandLine: vi.fn<ReadOf<'work_status_command_line'>>() }));
 vi.mock('@/shared/lib/work-status/tauri-work-status', async () => (await import('@/tests/helpers/late-read')).asReplies(native));
 
+const listTasks = vi.hoisted(() => vi.fn());
+vi.mock('@/shared/lib/started-work/tauri-started-work-link', async (original) => ({ ...(await original<object>()), startedWorkLink: { list: listTasks } }));
+
 const BOARD = boardAnswer({ worktrees: [worktreeAnswer('feat-a')] });
 const WAITING: AgentSessionsRead = { status: 'read', readSerial: 1, rows: [{ worktreeId: 'feat-a', pid: 41, state: 'waitingApproval' }] };
 const settle = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 
 beforeEach(() => {
   vi.useFakeTimers();
+  listTasks.mockReset().mockResolvedValue({ is: 'done', value: [] });
   native.readWorkStatus.mockReset().mockResolvedValue(BOARD);
   native.readAgentSessions.mockReset().mockResolvedValue(WAITING);
   native.setAgentSessionsRead.mockReset().mockResolvedValue(undefined);
@@ -32,6 +37,19 @@ it('says the sessions were not read while the board is late, and shows who waits
   expect(result.current).toEqual({ read: { status: 'failed' }, working: null });
   await settle(61_000);
   expect(result.current.read).toMatchObject({ status: 'ready', rows: [{ kind: 'session', worktree: expect.anything() }] });
+});
+
+it('calls a session by the name of the task Atlas started in its folder, and by its folder where the tasks cannot be read', async () => {
+  const path = BOARD.worktrees[0]!.path;
+  listTasks.mockResolvedValue({ is: 'done', value: [{ ...startedTask, folder: path, name: 'Refund mail' }] });
+  const named = renderHook(() => useSessionRows('/repo'));
+  await settle(0);
+  expect(named.result.current.read).toMatchObject({ status: 'ready', rows: [{ task: 'Refund mail' }] });
+  named.unmount();
+  listTasks.mockRejectedValue(new Error('atlas-defect'));
+  const { result } = renderHook(() => useSessionRows('/repo'));
+  await settle(0);
+  expect(result.current.read).toMatchObject({ status: 'ready', rows: [{ task: null }] });
 });
 
 it.each([

@@ -1,6 +1,6 @@
 {
-  "title": "내 차례",
-  "lede": "멈춘 에이전트, 열린 질문, Claude Code 메모리 제안처럼 내가 정해야 하는 것을 하나씩 보여 줘요.",
+  "title": "답할 것",
+  "lede": "에이전트와 문서가 나에게 물은 것",
   "head": {
     "stopped": "에이전트 {count}개가 멈춰 있어요",
     "waiting": "{parts}가 기다려요",
@@ -8,28 +8,22 @@
     "part": {
       "cutOff": "확인할 변경 {count}개",
       "questions": "질문 {count}개",
-      "harness": "메모리 제안 {count}개",
       "kept": "정할 것 {count}개",
       "autoPull": "자동 Pull"
     },
     "join": {
       "two": "{a}와 {b}",
       "three": "{a}, {b}와 {c}",
-      "four": "{a}, {b}, {c}와 {d}",
-      "five": "{a}, {b}, {c}, {d}와 {e}"
+      "four": "{a}, {b}, {c}와 {d}"
     },
     "oldest": "가장 오래된 것은 {age} 전",
     "none": "기다리는 것 없음",
     "unread": "읽지 못한 것이 있어요"
   },
-  "watch": "Claude Code {running}개가 일하는 중 · 멈춘 것은 없어요",
-  "groupStopped": "멈춰서 기다리는 에이전트",
+  "groupStopped": "멈춘 에이전트",
   "groupCutOff": "확인할 변경",
-  "groupQuestions": "답을 기다리는 질문",
-  "groupAnswered": "답한 질문",
+  "groupQuestions": "문서에 남은 질문",
   "groupCheck": "확인할 질문",
-  "groupHarness": "Claude Code 메모리 제안",
-  "groupAgeAll": "모두 {age} 전에 처음 제안",
   "ago": "{age} 전",
   "stoppedFor": "멈춘 지 {age}",
   "stoppedForAtLeast": "멈춘 지 {age} 넘음",
@@ -49,12 +43,14 @@
     "folderUnsaid": "이 명령을 어느 폴더에서 실행하는지 에이전트가 밝히지 않았어요."
   },
   "session": {
-    "approval": "{worktree}에서 Claude Code가 승인을 기다려요",
-    "answer": "{worktree}에서 Claude Code가 답을 기다려요",
     "unread": "이 화면은 세션이 묻는 내용을 읽지 않아요.",
     "waits": {
       "approval": "{worktree}에서 승인을 기다려요",
       "answer": "{worktree}에서 답을 기다려요"
+    },
+    "row": {
+      "approval": "승인을 기다려요",
+      "answer": "답을 기다려요"
     }
   },
   "kept": {
@@ -171,7 +167,8 @@
     "copied": "복사했어요",
     "copyFailed": "복사하지 못했어요",
     "lineGoes": "답을 기록하면 이 줄이 지워져요",
-    "mark": "답 뒤에 영어로 날짜가 붙어요: {stamp}"
+    "mark": "답 뒤에 영어로 날짜가 붙어요: {stamp}",
+    "asWritten": "문서에 적힌 그대로예요. 한국어로 답하면 에이전트가 문서의 언어로 옮겨 적어요."
   },
   "turn": {
     "connecting": "{agent}에 연결하는 중",
@@ -219,11 +216,9 @@
     "draft": "쓰던 답",
     "writing": "기록하는 중",
     "asking": "허락 기다림",
-    "written": "기록했어요",
     "keptOpen": "아직 열려 있음"
   },
   "decide": {
-    "harness": "{title}: 이 메모를 Claude Code 메모리에 넣을까요?",
     "execute": "이 명령을 실행해도 될까요?",
     "edit": "이 파일을 바꿔도 될까요?",
     "files": "이 파일 {count}개를 바꿔도 될까요?",
@@ -233,13 +228,7 @@
     "other": "계속해도 될까요?",
     "terminal": "터미널에서 답해 주세요"
   },
-  "artifact": {
-    "newFile": "Claude Code 메모리 폴더에 새 파일"
-  },
   "consequence": {
-    "keep": "다음 세션부터 Claude Code가 시작할 때 이 메모의 한 줄 요약을 읽고, 필요하면 메모를 열어요. 되돌릴 수 있어요.",
-    "improve": "개선에서 적용하면 다음 세션부터 Claude Code가 시작할 때 이 메모의 한 줄 요약을 읽어요.",
-    "notNow": "이 비중이 지금보다 1.5배 이상 커질 때만 다시 보여 줘요.",
     "allow": {
       "when": "허락하면",
       "then": "{agent}가 이 일을 한 번 하고 하던 일을 이어 가요.",
@@ -269,17 +258,7 @@
     "branch": "브랜치",
     "folder": "폴더",
     "files": "파일",
-    "asks": "묻는 내용",
-    "also": "함께 바뀌는 것",
-    "bytes": "세션을 시작할 때마다 {bytes}를 더 읽어요"
-  },
-  "cost": {
-    "context": "전체 맥락 토큰의 {share}",
-    "turnTime": "전체 턴 시간의 {share}"
-  },
-  "evidence": {
-    "sessions": "세션 {total}개 중 {count}개",
-    "subagents": "하위 에이전트 {total}개 중 {count}개"
+    "asks": "묻는 내용"
   },
   "askInCard": "대화의 허락 카드에서 허락하거나 거절해요",
   "askInTerminal": "질문이 있는 터미널이 열려요",
@@ -290,21 +269,14 @@
     "conversation": "대화 열기",
     "workshop": "작업 화면에서 보기",
     "document": "문서 열기",
-    "keep": "적용",
     "improve": "개선에서 열기",
-    "notNow": "지금은 말고",
     "tickets": "티켓에서 보기",
     "map": "지도에서 보기",
     "git": "Git 열기"
   },
-  "keys": "↵ 적용 · N 지금은 말고 · J/K 이동",
-  "keysOpen": "↵ 개선에서 열기 · N 지금은 말고 · J/K 이동",
-  "keepDone": "{title}: {file} 파일에 적용했어요.",
-  "notNowDone": "{title}: 지금은 말고로 넘겼어요. 지금보다 1.5배 이상 커질 때만 다시 보여 줘요.",
   "undo": "되돌리기",
-  "harnessFailed": "하네스 제안을 바꾸지 못했어요. 하네스에서 다시 해 주세요.",
-  "calm": "지금 내 차례인 건 없어요",
-  "calmBody": "에이전트가 멈추거나 문서가 물으면 여기에 나타나요.",
+  "calm": "지금 답할 것이 없어요",
+  "calmBody": "에이전트가 멈춰서 묻거나 문서에 질문이 남으면 여기에 나와요.",
   "toReview": {
     "title": "리뷰할 것이 {count, number}개 있어요",
     "untold": "코드와 비교하지 못한 개념이 {count, number}개 있어요",
@@ -312,55 +284,23 @@
     "open": "리뷰 열기"
   },
   "recent": "최근에 정한 것",
-  "verdict": {
-    "helped": "효과 있었어요",
-    "same": "변화 없었어요",
-    "worse": "나빠졌어요",
-    "noSpread": "판단할 수 없었어요",
-    "notEnough": "기록이 부족했어요",
-    "watching": "지켜보는 중",
-    "watchingLine": "세션 {rest}개 더 보고 판단해요",
-    "notNow": "미뤘어요",
-    "never": "그만 보기로 했어요",
-    "notNowLine": "문제가 커지면 다시 보여 줘요"
-  },
-  "change": {
-    "longSession": "턴마다 넘은 토큰이 {before}개에서 {after}개로 {direction, select, down {줄었어요} up {늘었어요} other {그대로예요}}",
-    "bigOutput": "세션마다 통째로 읽은 긴 결과가 {before}개에서 {after}개로 {direction, select, down {줄었어요} up {늘었어요} other {그대로예요}}",
-    "repeatCommand": "같은 명령을 다시 돌린 횟수가 세션마다 {before}번에서 {after}번으로 {direction, select, down {줄었어요} up {늘었어요} other {그대로예요}}",
-    "wideSubagent": "하위 에이전트 하나가 도구를 부른 횟수가 {before}번에서 {after}번으로 {direction, select, down {줄었어요} up {늘었어요} other {그대로예요}}",
-    "longCall": "3분을 넘겨 기다린 시간이 세션마다 {before}분에서 {after}분으로 {direction, select, down {줄었어요} up {늘었어요} other {그대로예요}}",
-    "waitTurns": "확인만 하던 횟수가 세션마다 {before}번에서 {after}번으로 {direction, select, down {줄었어요} up {늘었어요} other {그대로예요}}",
-    "overlap": "다른 세션과 겹친 시간이 세션마다 {before}분에서 {after}분으로 {direction, select, down {줄었어요} up {늘었어요} other {그대로예요}}"
-  },
-  "sub": {
-    "longSession": "세션 {total}개 중 {count}개가 너무 길어졌어요",
-    "waitTurns": "확인만 하며 기다린 게 {turns}번이에요",
-    "overlap": "무거운 명령이 한때 {peak}개 함께 돌았어요",
-    "bigOutput": "15,000자 넘는 결과를 통째로 {count}번 읽었어요",
-    "repeatCommand": "같은 명령을 세 번 이상 돌린 세션이 {sessions}개예요",
-    "wideSubagent": "도구를 80번 넘게 부른 하위 에이전트가 {count}개예요",
-    "longCall": "세션을 3분 넘게 붙잡은 명령이 {count}개예요"
-  },
-  "noFolder": "폴더를 열면 내 차례가 보여요",
+  "noFolder": "폴더를 열면 답할 것이 보여요",
   "more": "{count}개 더 보기",
   "gone": "다른 곳에서 이미 정해져서 아무것도 열지 않았어요.",
   "answeredThere": "대화에서 이미 답했어요. 보낸 것은 없어요.",
   "notRead": {
     "sessions": "지금은 Claude Code 세션을 읽지 못했어요. 이유는 <link>{place}</link>에서 볼 수 있어요.",
     "sessionsRefused": "지금은 어떤 프로그램이 실행 중인지 읽지 못해서 Claude Code 세션도 읽지 못했어요. <link>{place} 열기</link>",
-    "harness": "지금은 하네스 제안을 읽지 못했어요. 이유는 <link>{place}</link>에서 볼 수 있어요.",
     "vault": "지금은 문서의 질문을 읽지 못했어요. 이유는 <link>{place}</link>에서 볼 수 있어요."
   },
   "notReadPlace": {
     "sessions": "작업 화면",
-    "harness": "하네스",
     "vault": "미검증"
   },
-  "organizationRedirect": "조직 폴더에서는 내 차례가 오늘 화면에 있어서 오늘을 열었어요.",
-  "groupKept": "정할 것",
-  "asks": "이 문서가 묻고 있어요",
-  "asked": "이 문서가 물었던 질문이에요",
+  "organizationRedirect": "조직 폴더에서는 답할 것이 오늘 화면에 있어서 오늘을 열었어요.",
+  "groupKept": "내가 정하기로 한 문서",
+  "asks": "{name} 문서에 남은 질문",
+  "asked": "{name} 문서에 있던 질문",
   "calmWorking": "Claude Code {running, number}개가 일하는 중",
   "seeWork": "작업 화면 보기",
   "settled": {
@@ -374,5 +314,10 @@
     "stoppedDoes": "이유와 할 수 있는 일이 Git에 나와요.",
     "waits": "{branch}에 받을 새 커밋이 하루 넘게 기다리고 있어요",
     "waitsDoes": "무엇을 기다리는지와 끝내는 방법이 Git에 나와요."
+  },
+  "calmImprove": "Claude Code 메모리 제안 {count}개가 하네스에 있어요",
+  "about": {
+    "document": "질문이 남은 문서",
+    "settled": "답이 적힌 문서"
   }
 }

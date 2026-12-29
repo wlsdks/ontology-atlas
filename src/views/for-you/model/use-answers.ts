@@ -1,19 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocale } from 'use-intl';
 
-import { docsVaultAddress, OPENED_FROM_NEEDS_YOU } from '@/entities/docs-vault';
 import { useAnswerDrafts } from '@/features/question-answer';
 import { useWorkRunSnapshot, workRuns } from '@/features/work-run';
 import { AGENTS_CHAT_ADDRESS, DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
-import { headingAnchorSlug } from '@/shared/lib/vault-document/heading-anchor';
 import { answerTurnKey, answerTurns, conversationDoorOf, followDraft, folderAgents, useFolderAgents, useLeftCommand, useUnverifiedConversation, type AnswerTurn, type FolderAgents } from '@/widgets/agent-talk-panel';
 
 import type { ForYouAnswers, SendRefusal } from '../ui/question/QuestionStage';
 import type { InHand } from './answered-rows';
-import { answerSectionOf, canLetGo, folderForAnswers, isUnderWay } from './answer-turn';
+import { canLetGo, folderForAnswers, isUnderWay } from './answer-turn';
 import { asksQuestion, type ForYouQuestionRow } from './for-you-row';
-import { forYouRowAddress } from './for-you-row-address';
+import { documentAddress, forYouRowAddress } from './for-you-row-address';
 import { useKeptAnswers } from './use-kept-answers';
 import { folderAnswersOf, forgetAnswer, keepSentRow } from './sent-answers';
 
@@ -117,10 +115,7 @@ export function useAnswers({ rootPath, turns, selectedKey, open, onGone, onInHan
     onCancel: (turn) => answerTurns.cancel(turn.key),
     onStop: (turn) => answerTurns.stop(turn.key),
     onUndo: (turn) => void answerTurns.undo(turn.key),
-    onOpenDocument: (row) => {
-      const section = answerSectionOf(row.document, turns.get(keyOf(row))?.passage ?? null);
-      open(docsVaultAddress({ slug: row.slug, hash: section && headingAnchorSlug(section), via: OPENED_FROM_NEEDS_YOU }));
-    },
+    onOpenDocument: (row) => open(documentAddress(row.slug)),
     onDone: (row) => {
       onInHand(null);
       const turn = answerTurns.read().get(keyOf(row));

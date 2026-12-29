@@ -1,6 +1,6 @@
 {
   "title": "確認待ち",
-  "lede": "止まったエージェント、答える質問、Claude Codeのメモリ提案など、確認を待っていることをまとめて示します。",
+  "lede": "エージェントとドキュメントからの質問",
   "head": {
     "stopped": "エージェント{count}件が止まっています",
     "waiting": "{parts}が待っています",
@@ -8,28 +8,22 @@
     "part": {
       "cutOff": "確認する変更{count}件",
       "questions": "質問{count}件",
-      "harness": "メモリの提案{count}件",
       "kept": "決めること{count}件",
       "autoPull": "自動プル"
     },
     "join": {
       "two": "{a}と{b}",
       "three": "{a}、{b}と{c}",
-      "four": "{a}、{b}、{c}と{d}",
-      "five": "{a}、{b}、{c}、{d}と{e}"
+      "four": "{a}、{b}、{c}と{d}"
     },
     "oldest": "最も古いものは{age}前",
     "none": "待っているものはありません",
     "unread": "読めなかったものがあります"
   },
-  "watch": "Claude Code {running}件が作業中 · 止まっているものはありません",
-  "groupStopped": "止まって待っているエージェント",
+  "groupStopped": "止まっているエージェント",
   "groupCutOff": "確認する変更",
-  "groupQuestions": "答えを待っている質問",
-  "groupAnswered": "答えた質問",
+  "groupQuestions": "ドキュメントに残った質問",
   "groupCheck": "確認する質問",
-  "groupHarness": "Claude Codeのメモリの提案",
-  "groupAgeAll": "すべて{age}前に初めて提案",
   "ago": "{age}前",
   "stoppedFor": "停止から{age}",
   "stoppedForAtLeast": "停止から{age}以上",
@@ -49,12 +43,14 @@
     "folderUnsaid": "このコマンドをどのフォルダーで実行するか、エージェントは示していません。"
   },
   "session": {
-    "approval": "{worktree}でClaude Codeが承認を待っています",
-    "answer": "{worktree}でClaude Codeが回答を待っています",
     "unread": "この画面はセッションが尋ねている内容を読みません。",
     "waits": {
       "approval": "{worktree}で承認を待っています",
       "answer": "{worktree}で答えを待っています"
+    },
+    "row": {
+      "approval": "承認を待っています",
+      "answer": "答えを待っています"
     }
   },
   "kept": {
@@ -171,7 +167,8 @@
     "copied": "コピーしました",
     "copyFailed": "コピーできませんでした",
     "lineGoes": "答えを記録するとこの行は消えます",
-    "mark": "答えの後ろに英語の日付が付きます：{stamp}"
+    "mark": "答えの後ろに英語の日付が付きます：{stamp}",
+    "asWritten": "ドキュメントに書かれたままの文です。日本語で答えると、エージェントがドキュメントの言語で書き込みます。"
   },
   "turn": {
     "connecting": "{agent}に接続しています",
@@ -219,11 +216,9 @@
     "draft": "書きかけ",
     "writing": "記録中",
     "asking": "許可待ち",
-    "written": "記録しました",
     "keptOpen": "まだ開いています"
   },
   "decide": {
-    "harness": "{title}：このメモをClaude Codeのメモリに入れますか？",
     "execute": "このコマンドを実行してもよいですか？",
     "edit": "このファイルを変更してもよいですか？",
     "files": "この{count}件のファイルを変更してもよいですか？",
@@ -233,13 +228,7 @@
     "other": "続けてもよいですか？",
     "terminal": "ターミナルで答えてください"
   },
-  "artifact": {
-    "newFile": "Claude Codeのメモリフォルダーに新しいファイル"
-  },
   "consequence": {
-    "keep": "次のセッションから、Claude Codeは開始時にこのメモの1行の要約を読み、必要なときにメモを開きます。元に戻せます。",
-    "improve": "改善で適用すると、次のセッションからClaude Codeが開始時にこのメモの1行の要約を読みます。",
-    "notNow": "この割合が今の1.5倍以上に大きくなったときだけ再び表示します。",
     "allow": {
       "when": "許可すると",
       "then": "{agent}はこれを一度だけ行い、作業を続けます。",
@@ -269,17 +258,7 @@
     "branch": "ブランチ",
     "folder": "フォルダー",
     "files": "ファイル",
-    "asks": "尋ねている内容",
-    "also": "一緒に変わるもの",
-    "bytes": "セッションを始めるたびに{bytes}多く読みます"
-  },
-  "cost": {
-    "context": "全コンテキストトークンの{share}",
-    "turnTime": "全ターン時間の{share}"
-  },
-  "evidence": {
-    "sessions": "セッション{total}件のうち{count}件",
-    "subagents": "サブエージェント{total}件のうち{count}件"
+    "asks": "尋ねている内容"
   },
   "askInCard": "会話の許可カードで許可または拒否します",
   "askInTerminal": "質問のあるターミナルが開きます",
@@ -290,21 +269,14 @@
     "conversation": "会話を開く",
     "workshop": "作業画面で表示",
     "document": "ドキュメントを開く",
-    "keep": "適用",
     "improve": "改善で開く",
-    "notNow": "今はやめておく",
     "tickets": "チケットで見る",
     "map": "マップで表示",
     "git": "Gitを開く"
   },
-  "keys": "↵で適用 · Nで今はやめておく · J/Kで移動",
-  "keysOpen": "↵で改善で開く · Nで今はやめておく · J/Kで移動",
-  "keepDone": "{title}：{file}に適用しました。",
-  "notNowDone": "{title}：今はやめておきました。今の1.5倍以上に大きくなったときだけ再び表示します。",
   "undo": "元に戻す",
-  "harnessFailed": "ハーネスの提案を変更できませんでした。ハーネスでもう一度試してください。",
-  "calm": "いま、確認するものはありません",
-  "calmBody": "エージェントが止まるか、ドキュメントが尋ねると、ここに表示されます。",
+  "calm": "いま答えることはありません",
+  "calmBody": "エージェントが止まって尋ねるか、ドキュメントに質問が残ると、ここに表示されます。",
   "toReview": {
     "title": "レビューするものが{count, number}件あります",
     "untold": "コードと比較できなかった概念が{count, number}件あります",
@@ -312,36 +284,6 @@
     "open": "レビューを開く"
   },
   "recent": "最近決めたこと",
-  "verdict": {
-    "helped": "効果がありました",
-    "same": "変化はありませんでした",
-    "worse": "悪くなりました",
-    "noSpread": "判断できませんでした",
-    "notEnough": "記録が足りませんでした",
-    "watching": "見守り中",
-    "watchingLine": "あと{rest}セッション見て判断します",
-    "notNow": "後回しにしました",
-    "never": "表示をやめました",
-    "notNowLine": "問題が大きくなったら再び表示します"
-  },
-  "change": {
-    "longSession": "ターンごとに超えたトークンが{before}から{after}に{direction, select, down {減りました} up {増えました} other {変わりませんでした}}",
-    "bigOutput": "セッションごとに丸ごと読んだ長い結果が{before}件から{after}件に{direction, select, down {減りました} up {増えました} other {変わりませんでした}}",
-    "repeatCommand": "同じコマンドを再実行した回数がセッションごとに{before}回から{after}回に{direction, select, down {減りました} up {増えました} other {変わりませんでした}}",
-    "wideSubagent": "サブエージェント1つがツールを呼んだ回数が{before}回から{after}回に{direction, select, down {減りました} up {増えました} other {変わりませんでした}}",
-    "longCall": "3分を超えて待った時間がセッションごとに{before}分から{after}分に{direction, select, down {減りました} up {増えました} other {変わりませんでした}}",
-    "waitTurns": "確認だけした回数がセッションごとに{before}回から{after}回に{direction, select, down {減りました} up {増えました} other {変わりませんでした}}",
-    "overlap": "ほかのセッションと重なった時間がセッションごとに{before}分から{after}分に{direction, select, down {減りました} up {増えました} other {変わりませんでした}}"
-  },
-  "sub": {
-    "longSession": "セッション{total}件のうち{count}件が長くなりすぎました",
-    "waitTurns": "確認だけして待ったのが{turns}回です",
-    "overlap": "重いコマンドが一時{peak}件同時に動きました",
-    "bigOutput": "15,000字を超える結果を丸ごと{count}回読みました",
-    "repeatCommand": "同じコマンドを3回以上実行したセッションが{sessions}件です",
-    "wideSubagent": "ツールを80回を超えて呼んだサブエージェントが{count}件です",
-    "longCall": "セッションを3分を超えて止めたコマンドが{count}件です"
-  },
   "noFolder": "フォルダーを開くと、確認するものが表示されます",
   "more": "さらに{count}件を表示",
   "gone": "ほかの場所ですでに決まったため、何も開きませんでした。",
@@ -349,18 +291,16 @@
   "notRead": {
     "sessions": "いまはClaude Codeのセッションを読めませんでした。理由は<link>{place}</link>で確認できます。",
     "sessionsRefused": "いまはどのプログラムが実行中かを読み取れないため、Claude Codeのセッションを読めませんでした。<link>{place}を開く</link>",
-    "harness": "いまはハーネスの提案を読めませんでした。理由は<link>{place}</link>で確認できます。",
     "vault": "いまはドキュメントの質問を読めませんでした。理由は<link>{place}</link>で確認できます。"
   },
   "notReadPlace": {
     "sessions": "作業画面",
-    "harness": "ハーネス",
     "vault": "未検証"
   },
   "organizationRedirect": "組織フォルダーでは、確認するものは「今日」にあるため、「今日」を開きました。",
-  "groupKept": "決めること",
-  "asks": "このドキュメントが尋ねています",
-  "asked": "このドキュメントが尋ねていた質問です",
+  "groupKept": "自分で決めるドキュメント",
+  "asks": "{name}に残った質問",
+  "asked": "{name}にあった質問",
   "calmWorking": "Claude Code {running, number}件が作業中",
   "seeWork": "作業画面を見る",
   "settled": {
@@ -374,5 +314,10 @@
     "stoppedDoes": "理由とできることはGitに表示されます。",
     "waits": "{branch}に取り込む新しいコミットが1日以上待っています",
     "waitsDoes": "何を待っているか、どうすれば終わるかはGitに表示されます。"
+  },
+  "calmImprove": "Claude Codeのメモリ提案{count}件がハーネスにあります",
+  "about": {
+    "document": "質問が残っているドキュメント",
+    "settled": "答えが書かれたドキュメント"
   }
 }

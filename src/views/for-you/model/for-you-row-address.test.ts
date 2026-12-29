@@ -12,7 +12,7 @@ describe('forYouRowAddress', () => {
   });
 
   it('opens Agents from a waiting session, the screen its Show in Agents names', () => {
-    const session = { kind: 'session', worktreeId: 'feat-a', worktree: 'feat-a', branch: null, path: null, state: 'approval', firstSeenMs: 0 } as const;
+    const session = { kind: 'session', worktreeId: 'feat-a', worktree: 'feat-a', task: null, branch: null, path: null, state: 'approval', firstSeenMs: 0 } as const;
     expect(textOfAddress(forYouRowAddress(session))).toBe('/work-status/');
   });
 });

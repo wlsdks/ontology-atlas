@@ -615,9 +615,8 @@ catalogue. The page reaches it through one bridge, `src/shared/lib/harness-impro
 the hook once and passes it to `HarnessImproveView`, which draws no header and no scroller of its
 own and calls `onNoticeRendered` when its not-checked block has drawn the first-check notice; the
 section tabs draw that notice at their top until the first check ends. Three places outside the
-view read the same state: the Improve tab's count, the rail's Harness item, which shows the same
-count and opens Improve while it is above zero
-(`src/widgets/app-nav-rail/model/use-harness-improve-count.ts`), and Settings › Privacy · data ›
+view read the same state: the Improve tab's count, the line Needs you shows when nothing waits there
+(`src/views/for-you/model/use-memory-proposal-count.ts`), and Settings › Privacy · data ›
 Stored on this computer, which holds the history's size, Delete, the background switch and the
 retention (`StoredHereSettingsHarness`). The stored switch is off until someone chooses: the
 first-check notice rendering is the consent that writes it on, unless the person already turned
@@ -1426,9 +1425,9 @@ in a test browser that installs the faked app runtime). The bundled
                            group of a codebase folder's rail (docs/specs/2026-12-19-for-you-tab.md,
                            decision 5439c250): Atlas agent asks from `chatWaits`, Claude Code
                            sessions from `work_status_agent_sessions` while the page is visible,
-                           the documents' kept concepts and questions from `for_you_rows`, and
-                           Improve's proposals. It decides nothing; each row opens the screen
-                           where it is decided (a question: /changes?view=unverified&line=). Its
+                           and the documents' kept concepts and questions from `for_you_rows`. Questions
+                           and an agent's request are answered here; every other row opens the
+                           screen where it is decided. Its
                            tile carries the rail's one count of what waits (`for_you_row_count`,
                            the open asks and Improve's proposals). In an organization folder it
                            opens Today with a toast
@@ -1588,7 +1587,8 @@ decides the launch", narrowed by
 The companion game and related personal-record screens are retired. First-run
 and Map retain folder/document entry without a game door. Existing personal
 localStorage bytes are left untouched; no reader, migration or deletion runs.
-`features/agent-activity` owns verified work status and the notification inbox.
+`features/agent-activity` owns verified work status and what agents changed on the map; the map page reads it once
+for the status, the Agent changes chip, its panel and the light on the map.
 Its finite mascot consumes that same feed and appears in the status lane only
 for observed read/completion events; it adds no polling or idle simulation.
 

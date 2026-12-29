@@ -4,20 +4,19 @@ import { useFormatter, useTranslations } from 'use-intl';
 import { AnswerField, answerSendKey } from '@/features/question-answer';
 import { cn } from '@/shared/lib/cn';
 import { todayStamp } from '@/shared/lib/organization/today-stamp';
-import { DrawnCheck } from '@/shared/motion/status-glyphs/DrawnCheck';
 import { Button, KeyMark } from '@/shared/ui';
-import { AskedCard, AskMark, type DocumentAnswerMarks } from '@/widgets/docs-vault';
+import type { DocumentAnswerMarks } from '@/widgets/docs-vault';
 
 import { conceptNameOf, forYouRowKey, type ForYouKeptRow } from '../../model/for-you-row';
 import { settledDay } from '../../model/settled-day';
 import type { LandedAnswer } from '../../model/kept-answers-store';
 import { keptQuestionOf, type KeptAnswers } from '../../model/use-kept-answers';
-import { AskedSheet } from '../AskedSheet';
-import { useRowTitle } from '../ForYouQueue';
-import { ACT_LINK, KEYED, PRIMARY, QUIET_BUTTON, SECONDARY, STAGE_LINK, TERTIARY } from '../stage-parts';
-import { FOOT, Says } from './QuestionStage';
+import { DocumentBehind } from '../DocumentBehind';
+import { useKeptAsk } from '../ForYouQueue';
+import { ACT_LINK, KEYED, PRIMARY, SECONDARY, StageAsk, StageHead, StageItem, TERTIARY } from '../stage-parts';
+import { FOOT, NextItem, Says } from './QuestionStage';
 
-/** A document only the person decides: what is to decide stands in it with the field, and their words go in as typed. */
+/** A document only the person decides: what is to decide stands over it with the field, and their words go in as typed. */
 export function KeptStage({ row, answers, leaving, onLeaveField, onOpen, onNext }: {
   row: ForYouKeptRow;
   answers: KeptAnswers;
@@ -33,39 +32,39 @@ export function KeptStage({ row, answers, leaving, onLeaveField, onOpen, onNext 
   const format = useFormatter();
   const id = useId();
   const field = useRef<HTMLTextAreaElement>(null);
-  const rowTitle = useRowTitle()(row);
+  const keptAsk = useKeptAsk()(row);
   const landed = answers.landedOf(row);
   const draft = answers.draftOf(row);
   const busy = answers.busyOf(row);
   const refused = answers.refusedOf(row);
   const question = keptQuestionOf(row);
-  const title = landed?.question ?? (landed && row.note ? row.note : rowTitle);
+  const title = landed?.question ?? (landed && row.note ? row.note : keptAsk);
   const others = question === null ? row.questions : row.questions.slice(1);
   const stamp = landed?.passage?.stamp ?? null;
   const day = stamp === null ? null : t('settled.on', { date: settledDay(format, stamp) });
   const struck = draft.trim() === '' ? null : t('kept.lineDone');
   const lifted = landed ? null : question;
   const marks = useMarks(lifted, struck, stamp, day);
-  const next = onNext === null ? null : <button type="button" data-testid="for-you-next" aria-keyshortcuts="J" className={cn(STAGE_LINK, 'ml-auto')} onClick={onNext}>{t('turn.next')}</button>;
+  const next = onNext === null ? null : <span className="ml-auto flex-none"><NextItem onNext={onNext} /></span>;
   const refusal = refused === null ? null : <p role="alert" data-testid="for-you-kept-refused" className="basis-full break-keep text-body leading-body text-[color:var(--color-status-warning)]">{t(`kept.refused.${refused}`)}{refused === 'undoChanged' ? <> <button type="button" data-testid="for-you-open-document" className={ACT_LINK} onClick={onOpen}>{t('action.document')}</button></> : null}</p>;
   const sendKey = answerSendKey();
   const canWrite = !busy && row.document !== null && draft.trim() !== '';
 
   const stillAsks = row.questions.length > 0;
-  const card = landed ? (
-    <AskedCard isSettled isQuiet asked={title} askedTestId="for-you-ask">
+  const body = landed ? (
+    <>
       <Landed landed={landed} />
       <div className={FOOT}>
         <Button variant="primary" size="md" data-testid="for-you-decided" className="flex-none" disabled={busy} onClick={() => answers.onDecided(row)}>{t('kept.decided')}</Button>
-        <Button variant="outline" size="md" data-testid="for-you-undo" className={QUIET_BUTTON} disabled={busy} onClick={() => answers.onUndo(row)}>{t('undo')}</Button>
+        <Button variant="outline" size="md" data-testid="for-you-undo" className="flex-none" disabled={busy} onClick={() => answers.onUndo(row)}>{t('undo')}</Button>
         {stillAsks ? <button type="button" data-testid="for-you-next-question" className={ACT_LINK} onClick={() => answers.onNextQuestion(row)}>{t('kept.nextQuestion')}</button> : null}
         {next}
         <Says under>{t('kept.decidedDoes', { open: stillAsks ? 'yes' : 'no' })}</Says>
         {refusal}
       </div>
-    </AskedCard>
+    </>
   ) : (
-    <AskedCard mark={<AskMark />} kicker={t('asks')} asked={title} askedTestId="for-you-ask">
+    <>
       {others.length ? (
         <ul data-testid="for-you-others" className={cn('mt-3 flex flex-col gap-2 break-keep text-body-lg leading-body-lg [overflow-wrap:anywhere]', SECONDARY)}>
           {others.map((each) => <li key={each.line}>{each.statement}</li>)}
@@ -73,7 +72,7 @@ export function KeptStage({ row, answers, leaving, onLeaveField, onOpen, onNext 
       ) : null}
       {row.document === null ? <>
         {question === null && !row.note ? null : <p data-testid="for-you-unread" className={cn('mt-3 break-keep text-body leading-body', TERTIARY)}>{t('kept.unread')}</p>}
-        <div className={FOOT}><Button variant="primary" size="md" className={KEYED} data-testid="for-you-action" onClick={onOpen}>{t('action.document')}<KeyMark>↵</KeyMark></Button>{next}</div>
+        <div className={FOOT}><Button variant="primary" size="md" className="flex-none" data-testid="for-you-action" onClick={onOpen}>{t('action.document')}</Button>{next}</div>
       </> : (
         <div data-testid="for-you-person" className="mt-3.5">
           <AnswerField
@@ -100,12 +99,23 @@ export function KeptStage({ row, answers, leaving, onLeaveField, onOpen, onNext 
           </div>
         </div>
       )}
-    </AskedCard>
+    </>
   );
-  return <AskedSheet slug={row.slug} name={conceptNameOf(row)} asks={title} answers={marks} card={card} scrollKey={leaving ? null : `for-you:item:${forYouRowKey(row)}`} />;
+  return (
+    <StageItem
+      isDocument
+      testId="for-you-sheet"
+      scrollKey={leaving ? null : `for-you:item:${forYouRowKey(row)}`}
+      behind={row.document === null ? null : <DocumentBehind slug={row.slug} name={conceptNameOf(row)} label={t('about.document')} answers={marks} />}
+    >
+      <StageHead kind="kept" isAnswered={landed !== null} name={t('asks', { name: conceptNameOf(row) })} />
+      <StageAsk quiet={landed !== null}>{title}</StageAsk>
+      {body}
+    </StageItem>
+  );
 }
 
-/** The question the card asks, and the answer marked with its day where it stands. */
+/** The question the item asks, and the answer marked with its day where it stands. */
 function useMarks(asked: string | null, struck: string | null, stamp: string | null, day: string | null): DocumentAnswerMarks {
   return useMemo(() => ({
     question: asked === null ? null : { statement: asked, struck },
@@ -118,14 +128,12 @@ function Landed({ landed: { typed, passage } }: { landed: LandedAnswer }) {
   const t = useTranslations('forYou');
   const isWritten = passage !== null;
   return (
-    <div data-testid="for-you-landed" data-written={isWritten} className="mt-3 grid gap-2.5">
-      <p data-testid="for-you-typed" className={cn('whitespace-pre-wrap break-keep text-reading [overflow-wrap:anywhere]', PRIMARY)}>{typed}</p>
-      <p role="status" className={cn('flex items-center gap-2 text-body leading-body font-[var(--font-weight-emphasis)]', PRIMARY)}>
-        <span className={cn('grid flex-none place-items-center', isWritten && 'text-[color:var(--color-status-success)]')}>
-          {isWritten ? <DrawnCheck size={14} settle /> : <span className="size-2 rounded-full bg-[color:var(--workshop-watch)]" />}
-        </span>
+    <div data-testid="for-you-landed" data-written={isWritten} className="motion-swap-in mt-3.5 grid gap-1 rounded-card bg-[color:var(--color-overlay-2)] px-4 py-3">
+      <p role="status" className={cn('flex items-center gap-2 text-body leading-body', isWritten ? TERTIARY : cn('font-[var(--font-weight-emphasis)]', PRIMARY))}>
+        {isWritten ? null : <span aria-hidden className="size-2 flex-none rounded-full bg-[color:var(--workshop-watch)]" />}
         {t(isWritten ? 'turn.written' : 'kept.unsure')}
       </p>
+      <p data-testid="for-you-typed" className={cn('whitespace-pre-wrap break-keep text-body-lg leading-body-lg [overflow-wrap:anywhere]', PRIMARY)}>{typed}</p>
     </div>
   );
 }
