@@ -507,6 +507,8 @@ export async function installLibraryWorkHarness(
   await pickedFolderOpens(page);
   // The folder is in no Git repository, so it has no sessions to list.
   await fakeOperations(page, {
+    // In no repository, so the Wiki opens on its pages and sources.
+    wiki_recent: () => ({ kind: "unread", why: "no-repository" }),
     acts_cut_off: () => [],
     work_status_read: () => boardAnswer({ status: "not-repository", root: "", repository: "", baseBranch: null }),
   });

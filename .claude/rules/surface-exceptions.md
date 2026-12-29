@@ -6,7 +6,7 @@ paths:
   - "src-tauri/src/**"
   - "src-tauri/capabilities/**"
   - "src-tauri/*.json"
-  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-setup,agent-undo,agents-at-work,atlas-hand,automations,branch-acts,build-depth,build-output-clearing,changed-file,computer-load,confined-files,connected-code,document-recheck,folder-projects,git-calls,git-history,git-review,granted-vault,gray-area,hand-rules,hardened-git,mac-hand,mcp-server,open-folder,project-source,repository-survey,session-reading,shown-changes,source-library,source-reads,source-scan,started-work,stopped-merge,task-changes,turn-door,vault-agent,vault-archives,vault-index,vault-screens,vault-search,vault-validation,work-screen,work-tickets,workarounds,worktree-cleanup,worktree-conflicts,worktree-files}/**"
+  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-setup,agent-undo,agents-at-work,atlas-hand,automations,branch-acts,build-depth,build-output-clearing,changed-file,computer-load,confined-files,connected-code,document-recheck,folder-projects,git-calls,git-history,git-review,granted-vault,gray-area,hand-rules,hardened-git,mac-hand,mcp-server,open-folder,project-source,repository-survey,session-reading,shown-changes,source-library,source-reads,source-scan,standing-reasons,started-work,stopped-merge,task-changes,turn-door,vault-agent,vault-archives,vault-index,vault-screens,vault-search,vault-validation,work-screen,work-tickets,workarounds,worktree-cleanup,worktree-conflicts,worktree-files}/**"
   - "tests/e2e/web-surface-smoke.spec.ts"
   - "tests/e2e/design-audits/responsive-overflow-audit.spec.ts"
   - "src/shared/config/mcp/mcp-server-launch.ts"
@@ -160,6 +160,22 @@ The eighteenth (`docs/specs/2026-12-12-harness-conflicts.md`), in
 | Record | `ded93434` |
 
 Uncommitted text, another computer's branches, a write or a send needs a record.
+
+## Wiki: what the commits behind today's code said
+
+In `src-tauri/crates/standing-reasons/` and `src-tauri/src/compositions/wiki/`
+(`docs/specs/2026-12-29-wiki-written-by-work.md`):
+
+| | |
+|---|---|
+| Read | in the connected repository the person granted, and only when its top folder is granted too: messages, days and changed file names of commits before `HEAD`; the committed text of code files at `HEAD`, for the indent and length of a line and for `git blame -w`; never a file's uncommitted text |
+| Returned | a commit's title, words, day, file names and line counts, and the shapes of its lines; never a line of code, an author or an address |
+| Run | Git through the hardened runner; no fetch |
+| When | the Wiki is open; every 5 s it asks where `HEAD` stands, and reads again only after a commit. A search reads when typing stops |
+| Write, store, send | nothing; answers stay in memory |
+| Record | `8fd63927` |
+
+An author, uncommitted text, a store or a send needs a record.
 
 ## Merged: starting Git in the project above an Atlas-made folder
 

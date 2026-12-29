@@ -1674,7 +1674,12 @@ export async function installDesktopRailRuntime(
       layoutHold: FLAT_LAYOUTS,
     },
   );
-  await fakeOperations(page, { panel_talks: () => ({ talks: [], unreadable: 0 }), agent_work_year: answerWorkYear });
+  await fakeOperations(page, {
+    panel_talks: () => ({ talks: [], unreadable: 0 }),
+    agent_work_year: answerWorkYear,
+    // The folder is in no repository, so the Wiki opens on its pages and sources.
+    wiki_recent: () => ({ kind: "unread", why: "no-repository" }),
+  });
   await answerWithoutMacHand(page);
   await pickedFolderOpens(page);
   await serveProjectSource(page, options.goneCodeFolders);

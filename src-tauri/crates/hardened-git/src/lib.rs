@@ -13,6 +13,7 @@
 //! deadline and process group.
 
 mod argv;
+mod commit_message;
 mod config_overrides;
 mod direct_read;
 mod environment;
@@ -37,6 +38,7 @@ mod repo_path;
 mod repository;
 mod repository_files;
 mod runner;
+mod standing_lines;
 mod stopped_by_filter;
 mod text_files;
 mod touch_history;
@@ -46,6 +48,7 @@ mod working_tree;
 mod worktree_listing;
 
 pub use argv::{as_own_run, as_persons_merge, starts_hooks, subcommand_of, with_diff_family_guard};
+pub use commit_message::MessageBody;
 /// The pre-reads with a limit a test can lower; only a test build has them.
 #[cfg(feature = "test-hooks")]
 pub use config_overrides::{
@@ -70,6 +73,7 @@ pub use runner::{
     GitInvocation, GitOutput, GitRunError, Heard, ResumeSuspended, check_run, hardened_command,
     run_git,
 };
+pub use standing_lines::{FileAt, StandingLines, WrittenCommit};
 pub use stopped_by_filter::checked_output;
 pub use touch_history::{Touch, TouchedCommit};
 pub use work_at_risk::{

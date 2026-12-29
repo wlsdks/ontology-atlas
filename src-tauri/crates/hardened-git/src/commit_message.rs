@@ -3,19 +3,19 @@
 /// The longest of this repository's last 6,000 bodies is 6 KB.
 const MAX_BODY_BYTES: usize = 16 * 1024;
 
-#[derive(Debug, Default, PartialEq, Eq)]
-pub(crate) struct MessageBody {
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct MessageBody {
     /// The body without its trailers, of at most [`MAX_BODY_BYTES`].
-    pub(crate) text: String,
-    pub(crate) cut: bool,
+    pub text: String,
+    pub cut: bool,
     /// Names alone, each once, without the author's own.
-    pub(crate) co_authors: Vec<String>,
+    pub co_authors: Vec<String>,
 }
 
 impl MessageBody {
     /// A `Co-authored-by` line counts wherever it stands: a squash merge leaves them between
     /// paragraphs, where Git reads no trailer.
-    pub(crate) fn read(raw: &str, author: &str) -> Self {
+    pub fn read(raw: &str, author: &str) -> Self {
         let mut co_authors: Vec<String> = Vec::new();
         let mut kept: Vec<&str> = Vec::new();
         for line in raw.lines() {

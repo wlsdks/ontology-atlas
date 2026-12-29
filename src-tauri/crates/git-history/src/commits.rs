@@ -18,13 +18,12 @@ use shown_changes::passages::words::WordCounts;
 use shown_changes::passages::{CommitEntries, commit_versions, words_of};
 use shown_changes::withheld::{GuardedChange, moved_by_commits};
 
-pub(super) mod message;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod words_tests;
 
-use message::MessageBody;
+use hardened_git::MessageBody;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]

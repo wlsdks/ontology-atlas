@@ -1,0 +1,70 @@
+{
+  "list": {
+    "label": "代码的各部分",
+    "recent": "最近",
+    "find": "查找部分、原因、文档",
+    "pages": "文档",
+    "sources": "资料",
+    "none": "暂无",
+    "back": "返回部分列表",
+    "all": "显示全部 {count} 处",
+    "noGroup": "无领域",
+    "topFolder": "顶层文件夹",
+    "otherFolders": "其他文件夹",
+    "found": "{count, plural, =0 {没有找到} other {找到 # 条}}",
+    "reasons": "原因",
+    "parts": "部分",
+    "finding": "正在提交中查找",
+    "findFailed": "无法在提交中查找。"
+  },
+  "first": {
+    "title": "最近改了什么，为什么",
+    "lede": "把提交时留下的话放在当时写的代码旁边。你什么都不用写。",
+    "today": "今天",
+    "yesterday": "昨天",
+    "more": "再显示 {count} 处",
+    "quiet": "最近的提交没有写明原因。在左侧选择一个部分，可以看到是哪些改动写下了它的代码。"
+  },
+  "part": {
+    "now": "现在的代码",
+    "why": "为什么是这样",
+    "order": "按代码多少排序",
+    "wrong": "这里出过的问题",
+    "rest": "显示写了其余代码的 {count} 次改动",
+    "restMore": "再显示 {count} 次改动",
+    "files": "另有 {count} 个文件",
+    "lines": "{count} 行",
+    "linesOf": "{total} 行中的 {count} 行",
+    "git": "在 Git 中查看这次改动",
+    "map": "在地图上查看",
+    "titles": "写下这些代码的改动",
+    "titlesNote": "这些提交只有标题，没有写原因。",
+    "reading": "正在读取提交",
+    "gone": "最后一次提交中没有这个部分的代码。",
+    "cut": "这个仓库只获取了最近的历史，因此无法得知较早的代码行由谁、为何而写。运行 <c>{command}</c> 获取完整历史后，理由会自动出现。",
+    "unread": "{count, plural, other {有 # 个文件无法读取或过长，未包括在内。}}",
+    "undated": "日期未知"
+  },
+  "empty": {
+    "commit": "从第一次提交开始积累原因",
+    "commitBody": "提交时写的话会出现在当时的代码旁边。这个仓库还没有提交。",
+    "git": "这个文件夹没有 Git 历史",
+    "gitBody": "原因来自代码的提交。如果代码在别的文件夹，请选择那个文件夹。",
+    "code": "还没有可读取的代码",
+    "codeBody": "原因显示在代码旁边。这个文件夹的提交里还没有代码文件。",
+    "access": "Atlas 还不能读取代码文件夹",
+    "accessBody": "请再选择一次以允许读取。"
+  },
+  "failed": {
+    "title": "无法读取 Git",
+    "body": "没有任何改动。Atlas 会继续重试。",
+    "again": "重试",
+    "gone": "{project} 的代码文件夹不在原处，或驱动器未连接。"
+  },
+  "tickets": {
+    "title": "工单里留下的",
+    "decided": "决定",
+    "found": "发现",
+    "left": "遗留"
+  }
+}

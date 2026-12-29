@@ -1,0 +1,30 @@
+[package]
+name = "standing-reasons"
+version = "0.1.0"
+description = "Why a part of the code is as it is: what the commits said whose lines still stand in it"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "rule"
+domain = "connected-source"
+# The survey's own classes say which files are code somebody wrote.
+stands_on = ["hardened-git", "rayon", "repository-survey"]
+
+[lib]
+doctest = false
+
+[dependencies]
+hardened-git = { path = "../hardened-git" }
+# Files are asked about side by side on the global pool, only through `par_iter`; already in the graph.
+rayon = "1"
+repository-survey = { path = "../repository-survey" }
+
+[dev-dependencies]
+tempfile = "3"
+test-git-settings = { path = "../test-git-settings" }
+
+[lints]
+workspace = true

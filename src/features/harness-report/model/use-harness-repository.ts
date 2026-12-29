@@ -8,7 +8,7 @@ import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/ta
 import { goneSourceProject, resolveSourceBinding } from './use-harness-report';
 
 /** A project's slug as Harness names it: its `slug` field, else its file's name. */
-function projectSlugs(docs: readonly VaultDoc[]): string[] {
+export function projectSlugs(docs: readonly VaultDoc[]): string[] {
   return docs.flatMap((doc) => {
     if (doc.frontmatter.kind !== 'project') return [];
     const field = typeof doc.frontmatter.slug === 'string' ? doc.frontmatter.slug.trim() : '';
