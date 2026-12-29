@@ -325,7 +325,7 @@ export function GitPage({ search }: { search: GitSearch }) {
   );
   const syncBar = bar && band ? (
     <SyncBar
-      band={side.isShown && !side.isOver ? null : <HereBand {...band} picker={side.isOver ? null : picker} isOpen={place.kind === "history"} fold={null} />}
+      band={side.isShown && !side.isOver ? null : <HereBand {...band} said={bar && band.said ? <BandWords reading={bar} isBesideAgent={agents.has(status?.branch ?? "")} /> : null} picker={side.isOver ? null : picker} isOpen={place.kind === "history"} fold={null} />}
         reading={bar}
       upstream={status?.upstream ?? null}
         lastFetchMs={lastFetchMs}

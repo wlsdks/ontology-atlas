@@ -15,11 +15,11 @@ import { branchInks, isLive, liveBranches, type LaneInk } from "../../lib/tree/i
 import { inkOf, laneFacts, livePlaceOf, livePlaceOfLine, markOf, treeStrokes, type LivePlace } from "../../lib/tree/lanes";
 import { NAME_HEIGHT, treeItems, treeSections, type LineState, type TreeRead, type TreeRow, type TreeSection } from "../../lib/tree/rows";
 import { branchTrees, closeLine, readOlderCommits, readOnLine, showWhole } from "../../model/tree/branch-tree";
+import { sideMoving } from "../../model/tree/side-moving";
 import { useMergedCommits } from "../../model/use-merged-commits";
 import type { ListHandle } from "../files/use-file-rows";
 import { useDayWords } from "../history/use-day-words";
 import { useReturn, type SearchReturn } from "../history/use-return";
-import { useSideOpener } from "../HeadLine";
 import { useListWindow } from "../use-list-window";
 import { Lanes } from "./Lanes";
 import { HeldLine, StayingBranch, TreeCommitRow, TreeHeading, TreeMoreRow, type AgentPlace, type HeadingAnswer, type HeadingWords, type TwigWords } from "./TreeRows";
@@ -34,9 +34,9 @@ const HASH_LETTERS = 7;
 const dayOf = ({ isoTime }: GitPastCommit): string => new Date(isoTime).toDateString();
 const hashOf = (row: TreeRow | undefined): string | null => (row === undefined || row.kind === "more" || row.kind === "live" ? null : row.commit.hash);
 
-function agentAt(agents: ReadonlyMap<string, AgentState>, names: readonly (string | null | undefined)[], place: LivePlace | null, isStill: boolean): AgentPlace | null {
+function agentAt(agents: ReadonlyMap<string, AgentState>, names: readonly (string | null | undefined)[], place: LivePlace | null, movingBeside: ReadonlySet<string>): AgentPlace | null {
   const state = mostPressing(names.flatMap((name) => agents.get(name ?? "") ?? []));
-  return place === null || state === null ? null : { state, place, isStill };
+  return place === null || state === null ? null : { state, place, isStill: names.some((name) => movingBeside.has(name ?? "")) };
 }
 
 /** The branches of the repository beside two lines, the checked-out one's on top and the default branch's under it. */
@@ -64,8 +64,7 @@ export function BranchTree({ ref, vaultPath, read, agents, upstream, ownName, op
   const t = useTranslations("atlasGit.tree");
   const says = useTranslations("atlasGit");
   const dayWords = useDayWords();
-  /** The checked-out branch has no mark there. */
-  const isSideShown = useSideOpener() === null;
+  const [{ branches: movingBeside }] = sideMoving.use(vaultPath);
   const { tree } = read;
   const { trunk, mine } = tree;
   const [{ states: asked, whole, hues }] = branchTrees.use(vaultPath);
@@ -222,10 +221,10 @@ export function BranchTree({ ref, vaultPath, read, agents, upstream, ownName, op
     for (const row of rows) {
       if (row.kind !== "twig" && row.kind !== "live") continue;
       const names = row.kind === "twig" ? row.twig.names : [row.name];
-      said.set(row.key, { names, commits: row.kind === "twig" ? row.twig.commits : null, ink: inkOf(row, facts), agent: agentAt(agents, names, livePlaceOf(row, facts), isSideShown) });
+      said.set(row.key, { names, commits: row.kind === "twig" ? row.twig.commits : null, ink: inkOf(row, facts), agent: agentAt(agents, names, livePlaceOf(row, facts), movingBeside) });
     }
     return said;
-  }, [rows, facts, agents, isSideShown]);
+  }, [rows, facts, agents, movingBeside]);
 
   const headingOf = (section: TreeSection, firstRow = 0): HeadingWords => {
     if (section.of === "nothing" || section.of === "unknown") return { name: t(section.of), ink: null, agent: null, beside: null };
@@ -234,14 +233,14 @@ export function BranchTree({ ref, vaultPath, read, agents, upstream, ownName, op
       const name = section.of === "mine" ? mine?.checkedOut : trunk?.name;
       const at = section.of === "mine" ? "mine" : "trunk";
       return name
-        ? { name, ink: "mine", agent: agentAt(agents, [name], livePlaceOfLine(at, name, facts), false), beside: t("current"), said }
+        ? { name, ink: "mine", agent: agentAt(agents, [name], livePlaceOfLine(at, name, facts), movingBeside), beside: t("current"), said }
         : { name: (mine?.hash ?? "").slice(0, HASH_LETTERS), ink: "mine", agent: null, beside: t("currentCommit") };
     }
     const day = section.rows.slice(firstRow).find((row) => row.kind === "commit") ?? section.rows.findLast((row) => row.kind === "commit");
     const isMineBehind = trunk?.name === mine?.checkedOut && !facts.isTrunkMine;
     const name = (isMineBehind ? trunk?.against : null) ?? trunk?.name ?? (trunk?.hash ?? "").slice(0, HASH_LETTERS);
     // Its name stands again over older commits, where nobody works.
-    const agent = firstRow === 0 && !section.isFurther ? agentAt(agents, [trunk?.name], livePlaceOfLine("trunk", trunk?.name, facts), isSideShown) : null;
+    const agent = firstRow === 0 && !section.isFurther ? agentAt(agents, [trunk?.name], livePlaceOfLine("trunk", trunk?.name, facts), movingBeside) : null;
     return { name, ink: isOneLine ? "mine" : "trunk", agent, beside: day?.kind === "commit" ? dayWords(day.commit.isoTime).text : null };
   };
   /** What the first line in view is of; nothing where it is the list's first row, which says so itself. */

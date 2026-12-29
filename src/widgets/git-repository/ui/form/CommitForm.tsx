@@ -204,7 +204,7 @@ export function CommitForm({
         />
       </RowDisclosure>
       </div>
-      {offersBody && !isRow ? <div className="mt-2 -mb-1 hidden h-8 items-center @max-[1036px]/git:flex">{addBody("-ml-3.5")}</div> : null}
+      {offersBody && !isRow ? <div className="mt-2 -mb-1 hidden h-8 items-center @max-[1664px]/git:flex">{addBody("-ml-3.5")}</div> : null}
       {/* Under 1100 the three do not fit beside each other, so the words take the row *Add description* leaves. */}
       {showsRun && (description === null || isRow) ? <div className="mt-2 -mb-1 hidden h-7 items-center @max-[1036px]/git:flex">{running}</div> : null}
       <div className={cn("flex items-center", isRow ? "col-start-2 row-start-1 h-10 gap-2 [&&]:col-span-1" : "mt-2.5 h-8 gap-3")}>
@@ -226,7 +226,7 @@ export function CommitForm({
             {t("commit.stop")}
           </Button>
         ) : null}
-        {offersBody && !isRow ? <span className="ml-auto shrink-0 @max-[1036px]/git:hidden">{addBody("-mr-3.5")}</span> : null}
+        {offersBody && !isRow ? <span className="ml-auto shrink-0 @max-[1664px]/git:hidden">{addBody("-mr-3.5")}</span> : null}
       </div>
       <div role="alert">
         {hasRefusal ? <div className={cn("flex flex-col gap-2", under)}>{refusal}<StillStaged paths={stillStaged} /></div> : null}

@@ -286,8 +286,8 @@ export function LinesPane({ ref, vaultPath, commit, label, files, lines, top, ch
       className="relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [overflow-anchor:none] focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-[color:var(--color-indigo-focus-ring)] focus-visible:ring-inset"
     >
       {top ? <div>{top}{isBeside === false ? chooser?.(false) : null}</div> : null}
-      {/* Without words over them the first file's box still stands free of the title bar. */}
-      <div className={cn("flex items-start", !top && "pt-2")}>
+      {/* The first file's box stands free of the line over it; under the words the row of the files keeps them apart. */}
+      <div className={cn("flex items-start", (!top || (chooser && isBeside)) && "pt-2")}>
         {chooser && isBeside ? <div ref={besideRef} className="sticky top-0 w-(--git-files-w) shrink-0">{chooser(true)}</div> : null}
         <div ref={listRef} className="relative min-w-0 flex-1 transition-none" style={{ height: virtual.getTotalSize() + under }}>
           {drawn.map((item) => {

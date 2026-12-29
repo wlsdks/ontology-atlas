@@ -18,6 +18,7 @@ import { branchesByNeed } from "../../lib/branches-by-need";
 import { placeId, type GitPlace } from "../../lib/git-place";
 import { foldsOver, namesIn, NAMES_AT_A_LOOK, PLACE_HEIGHT, rowOver, SIDE_ROW_HEIGHT, sideItems, sideParts, sideRows, type SideRow } from "../../lib/side-rows";
 import type { DroppedStash, LeftCommit } from "../../model/branch-acts";
+import { tellSideMoving } from "../../model/tree/side-moving";
 import { useBranchInks } from "../../model/tree/use-branch-inks";
 import { useCommitAge } from "../../model/use-commit-age";
 import { INK, OUTER_INSET, SIDE_INSET, WELL } from "./side-class";
@@ -98,6 +99,8 @@ export function GitSidebar({ ref, vaultPath, status, refs: latestRefs, past: lat
 
   const isLooking = typed.trim() !== "";
   const rows = useMemo(() => sideRows({ refs, need, past, folds, typed, changes, hasOntology: reading !== null, dropped: dropped.map(({ stash }) => stash), left }), [refs, need, past, folds, typed, changes, reading, dropped, left]);
+  useLayoutEffect(() => tellSideMoving(vaultPath, rows.flatMap((row) => (row.kind === "name" && row.section === "branches" && row.branch !== null && row.agent !== null ? [row.branch.name] : []))), [vaultPath, rows]);
+  useLayoutEffect(() => () => tellSideMoving(vaultPath, []), [vaultPath]);
   const against = past?.against ?? null;
   const { places, wellItems, foot, listOfRow } = useMemo(() => {
     const parts = sideParts(rows);

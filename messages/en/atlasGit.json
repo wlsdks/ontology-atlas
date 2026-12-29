@@ -557,7 +557,7 @@
     "filesChange": "Files are changing there now",
     "alone": "On one commit, not on a branch",
     "aloneNote": "Commits made here need a branch to be kept.",
-    "heldElsewhere": "Can't switch: open in another worktree",
+    "heldElsewhere": "Can't switch: open in the worktree {folder}",
     "inside": "All its commits are in {branch}"
   },
   "act": {

@@ -557,7 +557,7 @@
     "filesChange": "지금 파일이 바뀌고 있어요",
     "alone": "브랜치가 아니라 커밋 하나에 있어요",
     "aloneNote": "여기서 만든 커밋을 남기려면 브랜치가 필요해요.",
-    "heldElsewhere": "다른 워크트리에 열려 있어 Switch할 수 없어요",
+    "heldElsewhere": "워크트리 {folder}에서 쓰는 중이라 Switch할 수 없어요",
     "inside": "{branch}에 모두 있어요"
   },
   "act": {

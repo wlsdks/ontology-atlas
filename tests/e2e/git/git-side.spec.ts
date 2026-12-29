@@ -89,7 +89,7 @@ test("a branch another folder has open, a tag, a stash, a worktree and a submodu
   await open(page);
   await sideRow(page, "branches/in-default").click();
   await sideRow(page, "branch:docs/held").click();
-  await expect(head(page)).toContainText("Can't switch: open in another worktree");
+  await expect(head(page)).toContainText("Can't switch: open in the worktree held");
   await expect(head(page)).toContainText("3 commits with no link to main");
   await page.mouse.move(1_200, 500);
   await sideRow(page, "branch:docs/held").hover();

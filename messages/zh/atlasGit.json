@@ -556,7 +556,7 @@
     "agentWaits": "智能体在等你回应",
     "alone": "当前在一个提交上，不在分支上",
     "aloneNote": "要保留在这里创建的提交，需要一个分支。",
-    "heldElsewhere": "已在其他工作树中打开，无法切换",
+    "heldElsewhere": "已在工作树 {folder} 中打开，无法切换",
     "inside": "提交都在 {branch} 中",
     "filesChange": "那里的文件正在变化"
   },

@@ -922,3 +922,16 @@ test("a name everybody here already knows is not drawn", async ({ page }) => {
   await expect(page.getByTestId("git-commit-name")).toHaveCount(0);
   await expect(page.getByTestId("git-name-fields")).toHaveCount(0);
 });
+
+test("Add a description stays inside the form at every width of the window", async ({ page }) => {
+  await openForm(page, {});
+  const words = page.getByTestId("git-add-description").filter({ visible: true });
+  for (const width of [1920, 1728, 1600, 1512, 1366, 1280, 1100, 1040]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(words).toHaveCount(1);
+    await expect.poll(async () => {
+      const [text, field] = [await words.evaluate((press) => { const range = document.createRange(); range.selectNodeContents(press); return range.getBoundingClientRect().right; }), (await title(page).boundingBox())!];
+      return text - (field.x + field.width);
+    }, { message: `the words end by the edge of the title's field at ${width}` }).toBeLessThanOrEqual(1);
+  }
+});

@@ -45,7 +45,7 @@ export function CommitsHead({ place, looked, refs, fork, ink, agent, files, acts
   const { factsOf, agentOf } = useCommitsFacts();
   const returnedWords = useReturnedWords();
   const name = looked?.worktree?.folderName ?? looked?.name ?? ("name" in place ? place.name : "");
-  const head = (more: { kept?: 1 | 3; facts?: ReactNode; answer?: object; agent?: ReturnType<typeof agentOf>; note?: ReactNode; press?: ReactNode }) => (
+  const head = (more: { kept?: 1 | 2; facts?: ReactNode; answer?: object; agent?: ReturnType<typeof agentOf>; note?: ReactNode; press?: ReactNode }) => (
     <PlaceHead kind={place.kind} name={name} ink={ink && BRANCH_INK[ink]} facts={factsOf(looked, fork) ?? (fork === undefined ? "" : null)} {...more} />
   );
   if (looked === null || refs === null) return head({});
@@ -90,8 +90,8 @@ export function CommitsHead({ place, looked, refs, fork, ink, agent, files, acts
     const worktreeId = looked.worktree?.id ?? looked.branch?.openInWorktreeId ?? null;
     return head({
       agent: agentOf(agent),
-      note: <>{says("heldElsewhere")}<span className="block truncate font-mono text-label" title={folder}>{folder}</span></>,
-      kept: 3,
+      note: says("heldElsewhere", { folder }),
+      kept: 2,
       press: pressesWith(
         agent === undefined || agent === "changing" || worktreeId === null ? null : (
           <Button size="sm" variant={agent === "waiting" ? "primary" : "outline"} data-testid="git-open-work" onClick={() => onOpenWork(worktreeId)}>{t(agent === "waiting" ? "answerAgent" : "seeWork")}</Button>

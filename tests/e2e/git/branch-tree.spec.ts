@@ -26,7 +26,20 @@ const TREE = {
 } satisfies Parameters<typeof treeWith>[0];
 const run = (from: number, count: number) => Array.from({ length: count }, (_, i) => treeCommit(from + i));
 
-async function open(page: Page, tree: () => DrawnTree = () => treeWith(TREE), more: Partial<RepositoryAnswers> = {}): Promise<void> {
+/** Rust says that files of these worktrees change; the scripts before it have made what answers the page. */
+const answerChanging = (page: Page, changingWorktreeIds: readonly string[]) =>
+  page.addInitScript((ids) => {
+    const inside = (window as unknown as { __TAURI_INTERNALS__: { invoke: (command: string, args: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__;
+    const next = inside.invoke.bind(inside);
+    const answer = { stamp: "s", watchedSinceAt: new Date(0).toISOString(), lastChangeAt: null, changingWorktreeIds: ids };
+    inside.invoke = (command, args) => {
+      if (command === "git_agents_here") return Promise.resolve({ readSerial: 1, openWorktreeId: "main", sessions: [] });
+      if (/^work_status_(set|pause)_/.test(command)) return Promise.resolve(null);
+      return command === "work_status_open_worktree" || (command === "atlas_fetch" && JSON.stringify(args).includes("work_status_open_worktree")) ? Promise.resolve(answer) : next(command, args);
+    };
+  }, changingWorktreeIds);
+
+async function open(page: Page, tree: () => DrawnTree = () => treeWith(TREE), more: Partial<RepositoryAnswers> = {}, changing: readonly string[] = []): Promise<void> {
   await installGitBridge(page, { status: { branch: "fix/one", ahead: 1, behind: 0 } });
   await answerRepository(page, {
     changes: [{ ...recordedChanges("nothing changed"), head: hashAt(10) }], commits: run(10, 5), ownName: "Me", tree,
@@ -36,6 +49,7 @@ async function open(page: Page, tree: () => DrawnTree = () => treeWith(TREE), mo
     forks: { [hashAt(500)]: forkLike({ commits: 3, hash: hashAt(main(3)) }) },
     ...more,
   });
+  if (changing.length > 0) await answerChanging(page, changing);
   await mountDesktopVault(page);
   await page.getByTestId("app-nav-rail-item-git").click();
   await page.getByTestId("git-bar").waitFor({ timeout: 60_000 });
@@ -259,4 +273,31 @@ test("a branch wears one colour in the list and in the sidebar, and its neighbou
   expect(one!.side).toBe(one!.name);
   expect(other!.side).toBe(other!.name);
   expect(one!.name).not.toBe(other!.name);
+});
+
+test("a branch whose files change moves in one place: in the sidebar, and in History once the sidebar draws no row of it", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 945 });
+  const name = "feat/one-commit";
+  await open(page, undefined, {
+    refs: refsWith({
+      head: { kind: "branch", name: "fix/one", hash: hashAt(10) },
+      branches: [branchLike("fix/one", hashAt(10), { isCurrent: true }), branchLike("main", hashAt(main(1))), branchLike(name, hashAt(200), { openIn: "/work/one", openInWorktreeId: "one" })],
+      worktrees: [
+        { id: "main", path: "/work/shop", folderName: "shop", branch: "fix/one", hash: hashAt(10), isThis: true, isMissing: false },
+        { id: "one", path: "/work/one", folderName: "one", branch: name, hash: hashAt(200), isThis: false, isMissing: false },
+      ],
+    }),
+  }, ["one"]);
+  const inHistory = list(page).locator("[data-agent-moves]");
+  const inSide = sideRow(page, `branch:${name}`).locator("[data-agent-moves]");
+  await expect(list(page)).toContainText("Files changing");
+  await expect(inSide).toHaveCount(1);
+  await expect(inHistory).toHaveCount(0);
+  await sideRow(page, "branches").click();
+  await expect(inSide).toHaveCount(0);
+  await expect(inHistory).toHaveCount(1);
+  await sideRow(page, "branches").click();
+  await expect(inHistory).toHaveCount(0);
+  await page.getByTestId("git-side-fold").click();
+  await expect(inHistory).toHaveCount(1);
 });

@@ -25,7 +25,7 @@ const LOOK = {
   note: "text-body text-pretty text-[color:var(--color-text-tertiary)]",
 } as const;
 
-const KEPT = { 0: "mt-1 empty:hidden", 1: "mt-1 min-h-5", 3: "mt-1 min-h-15" } as const;
+const KEPT = { 0: "mt-1 empty:hidden", 1: "mt-1 min-h-5", 2: "mt-1 min-h-10" } as const;
 
 /** Facts keep to one line, so the head is as high for every branch; their hint is the whole of them. */
 const sayWhole = ({ currentTarget }: PointerEvent<HTMLElement>) => {
@@ -68,7 +68,7 @@ export function PlaceHead({ kind, name, ink = LOOK.mark, beside = null, under = 
   /** What a press would do or why there is none. */
   note?: ReactNode;
   /** So many lines stand under the facts at least, so what comes late into them moves no row. */
-  kept?: 0 | 1 | 3;
+  kept?: 0 | 1 | 2;
   press?: ReactNode;
   className?: string;
 }) {

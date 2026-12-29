@@ -33,6 +33,8 @@ export interface NewBranchWait {
 
 const FILES_NAMED = 3;
 const NAME_FIELD = "input";
+/** A longer name of the start takes the room of its commit's title: its end tells it from others. */
+const NAME_BESIDE_TITLE = 20;
 const QUIET = "text-[color:var(--color-text-tertiary)]";
 /** Kept free between the panel and the page's edge. */
 const EDGE_MARGIN = 12;
@@ -114,6 +116,8 @@ export function NewBranchPanel({ vaultPath, asked, refs, headCommit, headName, f
   }, [vaultPath, unread]);
   const title = startBranch === null ? (read?.hash === startCommit ? read.title : "") : readSubject({ subject: startBranch.subject, pullRequestTitle: null }).title;
 
+  const isLongStart = startName.length > NAME_BESIDE_TITLE;
+
   const box = useRef<HTMLFormElement>(null);
   // The press stands further right than the panel has room for on a narrow page.
   useLayoutEffect(() => {
@@ -167,13 +171,13 @@ export function NewBranchPanel({ vaultPath, asked, refs, headCommit, headName, f
           {refs === null ? (
             <BranchName name={startName} ink={startInk} />
           ) : (
-            <Button size="sm" variant="outline" data-testid="git-new-branch-start" aria-haspopup="listbox" aria-expanded={isPicking} aria-label={t("startsAt", { name: startName })} onClick={() => setPicking(!isPicking)} className="max-w-48 shrink-0 gap-1.5 px-3">
+            <Button size="sm" variant="outline" data-testid="git-new-branch-start" aria-haspopup="listbox" aria-expanded={isPicking} aria-label={t("startsAt", { name: startName })} onClick={() => setPicking(!isPicking)} className={cn("gap-1.5 px-3", isLongStart ? "min-w-0 shrink" : "max-w-48 shrink-0")}>
               <BranchName name={startName} ink={startInk} />
               <ChevronDown aria-hidden size={ICON_SIZE.sm} className={cn("shrink-0", QUIET)} />
             </Button>
           )}
-          <span title={title} className="min-w-0 flex-1 truncate text-[color:var(--color-text-secondary)]">{title}</span>
-          <span className={cn("shrink-0 text-label leading-body", QUIET)}>{t("menuFrom")}</span>
+          {isLongStart ? null : <span title={title} className="min-w-0 flex-1 truncate text-[color:var(--color-text-secondary)]">{title}</span>}
+          <span className={cn("ml-auto shrink-0 text-label leading-body", QUIET)}>{t("menuFrom")}</span>
           {isPicking && refs !== null ? <BranchFinder id="git-new-branch-starts" refs={refs} inks={inks} chosen={startBranch?.name} onPick={chooseStart} isInPanel /> : null}
         </div>
       </div>
