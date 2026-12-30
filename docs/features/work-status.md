@@ -88,17 +88,17 @@ on the right, under
   task. `⌘T` opens a terminal, `⌘W` closes the tab, `⌃Tab` and `⌘1` to `⌘9` choose one (on Linux
   `Ctrl+Shift+T`, `Ctrl+Shift+W` and `Ctrl+Tab`). A terminal that may still run something asks before it closes. A tab is named by what was
   started in it from Atlas for as long as that runs. Leaving Work and coming back finds every tab as it was.
+  All terminals together are twelve at most. Quitting asks where a program runs in one of them, and not for a shell
+  at its prompt in the project's folder. **+** shows the branch and the commands of the folder it opens in. An agent
+  that waits in a tab leads there from its row.
 - **Browser tab.** **+** › **Browser** opens a tab after the terminals. It begins with an address field and, under it, the ports that programs
   in this task's (or this folder's) terminals serve. An address is a web address, or a port of this computer such as `3000/cart`; a word is not searched for. The bar has back, forward, reload and
-  **Open in my browser**; `⌘L` goes to the address. The address is that of the page that stands: one that was asked for shows once it
-  comes, and never with a name in front of its host. A page takes no whole screen, and a link opens no other app. Atlas's own keys keep working while the page has the keyboard. A page that does not come says why
+  **Open in my browser**; `⌘L` goes to the address. The address is that of the page that stands: one that was asked for is
+  named as opening beside it until it comes, and none shows with a name in front of its host. A page takes no whole screen, no mouse and no keyboard unless a person pressed in it or came to it, floats no video, and a link opens no other app. Atlas's own keys keep working while the page has the keyboard. A page that does not come says why
   and offers **Try again**. Each tab has a private store: closing the tab, without a question, ends its process and forgets its sign-ins, and
   quitting Atlas closes them all. A link that asks for a new window opens in the same tab; a download is not taken, and a line offers the person's own browser
   for one that has an address on the web. The page meets no command of Atlas (`src-tauri/src/app_shell/web_tab.rs`), and no address is written down. On Linux and Windows the
   address opens in the person's own browser, and the row says so.
-  All terminals together are twelve at most. Quitting asks where a program runs in one of them, and not for a shell
-  at its prompt in the project's folder. **+** shows the branch and the commands of the folder it opens in. An agent
-  that waits in a tab leads there from its row.
 
 - **New task.** `⌘N` (`Ctrl+Shift+N` elsewhere) comes to the sentence in Work, and on every other screen opens the same
   form in a window. One sentence and Enter: Atlas makes
