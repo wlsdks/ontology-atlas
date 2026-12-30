@@ -48,7 +48,7 @@ export function TaskConversation({ of, folder, talk: store, name, isShown, answe
   const isAsked = answer.asks.length > 0;
   return (
     <div ref={panelRef} data-testid="work-talk" data-work-talk hidden={!isShown} className={cn('absolute inset-0 z-1 min-h-0 flex-col bg-[color:var(--color-elevated)]', isShown && 'flex')}>
-      <TalkWords of={saidIn ?? of} isGoingOn={saidIn !== undefined} folder={folder} talk={store} name={name} isShown={isShown} file={file} nowMs={nowMs} goesOut={box.state.outgoing?.id}>
+      <TalkWords of={saidIn ?? of} folder={folder} talk={store} name={name} isShown={isShown} file={file} nowMs={nowMs} goesOut={box.state.outgoing?.id}>
         {(told) => talk ? (
           <>
             <TaskFolder value={folder}><TalkStands talk={talk} nowMs={nowMs} told={told} isMessageUnderWay={underWayOf(box.state, talk.sending).length > 0} onOpenTerminal={onOpenTerminal} /></TaskFolder>

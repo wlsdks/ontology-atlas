@@ -29,7 +29,6 @@ const places = createPlaceChoice();
 /** Another task opens on its terminal next. */
 export const showTerminalOf = (terminal: string): void => places.choose(terminal, 'terminal');
 const NOTHING_TO_HEAR = () => () => {};
-const NEVER = () => false;
 
 /** The conversation in the middle now, whoever draws it. */
 let standing: { of: TalkOf; talk: TaskTalk } | null = null;
@@ -56,9 +55,7 @@ function goingOn(of: TalkOf) {
   const talk = openTalk(of);
   const before = standing?.of.task === of.task && standing.of.terminal !== of.terminal ? standing : null;
   const said = before?.talk.read().talk;
-  if (!before || !said) return { talk, saidIn: null, standsIn: NEVER };
-  const resumed = createResumedTalk(talk, said);
-  return { talk: resumed, saidIn: before.of, standsIn: resumed.standsIn };
+  return before && said ? { talk: createResumedTalk(talk, said), saidIn: before.of } : { talk, saidIn: null };
 }
 
 export interface AgentTalk {
@@ -90,12 +87,12 @@ export function useRowStanding({ offer, talk, resumes }: AgentTalk): RowStanding
 export function useAgentTalk({ task, terminal, isRunning, isListed, isContinued }: { task: string | null; terminal: string | null; isRunning: boolean; isListed: boolean; isContinued: boolean }): AgentTalk {
   // A browser has no agents.
   const of = useMemo(() => (task !== null && terminal !== null && isTauri() ? { task, terminal } : null), [task, terminal]);
-  const opened = useMemo(() => (of === null ? null : isContinued ? goingOn(of) : { talk: openTalk(of), saidIn: null, standsIn: NEVER }), [of, isContinued]);
+  const opened = useMemo(() => (of === null ? null : isContinued ? goingOn(of) : { talk: openTalk(of), saidIn: null }), [of, isContinued]);
   const talk = opened?.talk ?? null;
   const saidIn = opened?.saidIn ?? null;
   const subscribe = talk?.subscribe ?? NOTHING_TO_HEAR;
   const hears = useSyncExternalStore(subscribe, () => (talk ? hearingOf(talk.read()) : 'unread'));
-  const isStandIn = useSyncExternalStore(subscribe, opened?.standsIn ?? NEVER);
+  const isStandIn = useSyncExternalStore(subscribe, () => talk?.read().isStandIn === true);
   const asksFirst = useSyncExternalStore(subscribe, () => talk?.read().talk?.asksFirst ?? null);
   const chosen = useSyncExternalStore(places.subscribe, () => places.of(terminal));
   // It stays so also after a look at another task.

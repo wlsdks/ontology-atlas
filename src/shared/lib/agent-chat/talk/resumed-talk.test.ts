@@ -30,31 +30,31 @@ const words = ({ talk }: ReturnType<typeof reopened>) => talk.read().talk?.lines
 
 it('keeps what was said in sight until the agent that opened again tells the same and more', () => {
   const one = reopened();
-  expect([one.talk.standsIn(), words(one)]).toEqual([true, ['p', 'w']]);
+  expect([one.talk.read().isStandIn === true, words(one)]).toEqual([true, ['p', 'w']]);
   one.tell(talkOf({ hears: 'not-yet' }));
   one.tell(talkOf({ hears: 'yes', stands: 'no-turn' }));
-  expect([one.talk.standsIn(), words(one)]).toEqual([true, ['p', 'w']]);
+  expect([one.talk.read().isStandIn === true, words(one)]).toEqual([true, ['p', 'w']]);
   one.tell(more);
-  expect([one.talk.standsIn(), words(one)]).toEqual([false, ['p', 'w', 'p2']]);
+  expect([one.talk.read().isStandIn === true, words(one)]).toEqual([false, ['p', 'w', 'p2']]);
 });
 
 it('says ended only once the new agent is, so words on their way are not given back early', () => {
   const one = reopened();
   expect(one.talk.read().talk?.stands).toBe('no-turn');
   one.tell(talkOf({ hears: 'yes', stands: 'ended' }));
-  expect([one.talk.standsIn(), one.talk.read().talk?.stands, words(one)]).toEqual([true, 'ended', ['p', 'w']]);
+  expect([one.talk.read().isStandIn === true, one.talk.read().talk?.stands, words(one)]).toEqual([true, 'ended', ['p', 'w']]);
 });
 
 it('tells what only the terminal can answer', () => {
   const one = reopened();
   one.tell(talkOf({ hears: 'not-yet', asksFirst: 'trusts-the-folder' }));
-  expect([one.talk.standsIn(), one.talk.read().talk?.asksFirst]).toEqual([true, 'trusts-the-folder']);
+  expect([one.talk.read().isStandIn === true, one.talk.read().talk?.asksFirst]).toEqual([true, 'trusts-the-folder']);
 });
 
 it.each(['nothing', 'unreadable', 'no-more'] as const)('steps aside where nothing will be heard: %s', (hears) => {
   const one = reopened();
   one.tell(talkOf({ hears }));
-  expect(one.talk.standsIn()).toBe(false);
+  expect(one.talk.read().isStandIn === true).toBe(false);
 });
 
 it('asks for no earlier part under names the new agent does not know', async () => {

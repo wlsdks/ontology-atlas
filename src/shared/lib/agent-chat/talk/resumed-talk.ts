@@ -2,18 +2,12 @@ import type { TalkView } from '@/shared/contract/task-asks';
 
 import type { TaskTalk, TaskTalkState } from './task-talk';
 
-/** A conversation that goes on in a new terminal. */
-export interface ResumedTalk extends TaskTalk {
-  /** While what was said before still stands in for the new terminal, which told nothing of it yet. */
-  standsIn: () => boolean;
-}
-
 /** Its own words have come, or it is known that none will. An end alone says neither. */
 const isHeard = ({ talk, isUnread }: TaskTalkState): boolean =>
   isUnread || (talk !== null && (talk.hears === 'nothing' || talk.hears === 'unreadable' || talk.hears === 'no-more' || (talk.hears === 'yes' && (talk.lines.length > 0 || talk.earlier > 0 || talk.hasUnheardPast))));
 
 /** What was said `before` goes on standing until the agent that opens it again tells the same and more, so the page never goes blank between. */
-export function createResumedTalk(next: TaskTalk, before: TalkView): ResumedTalk {
+export function createResumedTalk(next: TaskTalk, before: TalkView): TaskTalk {
   let isIn = true;
   let onTopMoves: (() => void) | null = null;
   const standIn = ({ talk }: TaskTalkState): TaskTalkState => ({
@@ -21,12 +15,14 @@ export function createResumedTalk(next: TaskTalk, before: TalkView): ResumedTalk
     talk: { ...before, hears: 'yes', stands: talk?.stands === 'ended' ? 'ended' : 'no-turn', asks: [], sending: null, stopping: null, asksFirst: talk?.asksFirst ?? null },
     isUnread: false,
     isEarlierLost: false,
+    isStandIn: true,
   });
   let shown = standIn(next.read());
   const hear = () => {
     const now = next.read();
     if (isIn && isHeard(now)) {
-      if (now.talk && now.talk.lines[0]?.id !== before.lines[0]?.id) onTopMoves?.();
+      // The same words come under other names, so all of them are drawn anew.
+      onTopMoves?.();
       isIn = false;
     }
     shown = isIn ? standIn(now) : now;
@@ -34,7 +30,6 @@ export function createResumedTalk(next: TaskTalk, before: TalkView): ResumedTalk
   const listeners = new Set<() => void>();
   let close: (() => void) | null = null;
   return {
-    standsIn: () => isIn,
     read: () => shown,
     subscribe(listener) {
       listeners.add(listener);
