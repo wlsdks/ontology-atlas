@@ -10,11 +10,20 @@ export type StayWord = 'main' | 'notInBase' | 'uncommitted' | 'agent' | 'termina
   | 'commitsInLogOnly' | 'files' | 'secret' | 'terminalOnly' | 'originAhead' | 'putBack' | 'noWork' | 'task' | 'tasksUnknown' | 'inProgress' | 'holdsWorktree' | 'liveLock' | 'base' | 'needsLook';
 
 export type StayLine =
-  | { kind: 'branch'; branch: string }
+  /** Merged, so it goes. */
+  | { kind: 'inBase' }
   | { kind: 'server' }
-  /** Nobody used it for a day; `branch` where its folder does not name it. */
-  | { kind: 'unused'; branch: string | null }
   | { kind: 'word'; word: StayWord; reason: KeptReason | null };
+
+/** What a folder holds, each byte in one part. */
+export interface HeldParts {
+  /** Build cache that a press can take now. */
+  cacheBytes: number;
+  /** Build cache that something uses, or did just now. */
+  stayingCacheBytes: number;
+  nodeModulesBytes: number;
+  restBytes: number;
+}
 
 /** One worktree, as this page shows it. */
 export interface CleanUpRow {
@@ -26,7 +35,13 @@ export interface CleanUpRow {
   path: string;
   /** `null`: it could not be told. `undefined`: it was not read yet. */
   bytes: number | null | undefined;
+  /** All it holds, whatever goes of it; `null` while that is not known. */
+  parts: HeldParts | null;
   line: StayLine | null;
+  branch: string | null;
+  lastCommitAtMs: number | null;
+  /** Its work is in the base branch, so it goes once nobody is in it. */
+  isMerged: boolean;
   /** The one server that keeps a merged worktree. */
   server: PortLine | null;
 }
@@ -34,6 +49,7 @@ export interface CleanUpRow {
 export interface CleanUpBranch {
   planKey: string;
   name: string;
+  lastCommitAtMs: number | null;
 }
 
 /** Each worktree once: what goes whole, whose build cache goes, and what stays. */
@@ -43,6 +59,8 @@ export interface CleanUpRows {
   branches: readonly CleanUpBranch[];
   cache: readonly CleanUpRow[];
   kept: readonly CleanUpRow[];
+  /** The measured repositories besides the one on the page, by their folder, of which the build cache goes. */
+  others: readonly CleanUpRow[];
 }
 
 const segments = (path: string) => path.split('/').filter(Boolean);
@@ -62,14 +80,12 @@ export function namesApart(paths: readonly string[]): string[] {
   }
 }
 
-/** `feat/checkout` as a folder: `feat-checkout`, or `checkout` alone. */
-const isFolderOf = (folder: string, branch: string) => folder === lastOf(branch) || folder === branch.replace(/[^\p{L}\p{N}]+/gu, '-');
-
 interface Said {
   planKey: string;
   /** `null`: it goes. */
   reason: KeptReason | null;
   isWithoutWork: boolean;
+  lastCommitAt: string | null;
 }
 
 /** What the plan says of each worktree: a detached one goes by its id there, any other by its branch. */
@@ -77,11 +93,12 @@ function saidOf(plan: CleanupPlan | null) {
   const byId = new Map<string, Said>();
   const byBranch = new Map<string, Said>();
   let main: Said | null = null;
-  const add = ({ key, branch, worktree, isWithoutWork }: CleanupPlan['remove'][number], reason: KeptReason | null) => {
+  const add = ({ key, branch, worktree, isWithoutWork, lastCommitAt }: CleanupPlan['remove'][number], reason: KeptReason | null) => {
     if (worktree === null) return;
-    if (reason?.kind === 'main') main = { planKey: key, reason, isWithoutWork };
-    else if (key.startsWith('worktree:')) byId.set(key.slice('worktree:'.length), { planKey: key, reason, isWithoutWork });
-    else if (branch !== null) byBranch.set(branch, { planKey: key, reason, isWithoutWork });
+    const said = { planKey: key, reason, isWithoutWork, lastCommitAt };
+    if (reason?.kind === 'main') main = said;
+    else if (key.startsWith('worktree:')) byId.set(key.slice('worktree:'.length), said);
+    else if (branch !== null) byBranch.set(branch, said);
   };
   for (const item of plan?.remove ?? []) add(item, null);
   for (const { item, reason } of plan?.kept ?? []) add(item, reason);
@@ -108,10 +125,19 @@ function serverOf({ path, standing }: WorktreeRow, reason: KeptReason | null, se
   return here.length === 1 && here[0]!.server !== null ? here[0]! : null;
 }
 
+const msOf = (moment: string | null | undefined): number | null => (moment ? Date.parse(moment) : null);
+
+function partsOf({ heldBytes, nodeModulesBytes, wholeProfileBytes, stayingOutputBytes }: WorktreeOnDisk): HeldParts | null {
+  const cache = { cacheBytes: wholeProfileBytes, stayingCacheBytes: stayingOutputBytes ?? 0 };
+  if (heldBytes === null) return wholeProfileBytes > 0 ? { ...cache, nodeModulesBytes: 0, restBytes: 0 } : null;
+  const inNodeModules = nodeModulesBytes ?? 0;
+  return { ...cache, nodeModulesBytes: inNodeModules, restBytes: Math.max(0, heldBytes - cache.cacheBytes - cache.stayingCacheBytes - inNodeModules) };
+}
+
 export const byBytes = (a: CleanUpRow, b: CleanUpRow) => (b.bytes ?? -1) - (a.bytes ?? -1);
 
 /** Who stands where, each worktree in the first group that fits. `held` is `null` until what each holds was read. */
-export function cleanUpRowsOf({ worktrees, held, plan, servers }: { worktrees: readonly WorktreeRow[]; held: readonly WorktreeOnDisk[] | null; plan: CleanupPlan | null; servers: readonly PortLine[] }): CleanUpRows {
+export function cleanUpRowsOf({ worktrees, held, plan, servers, others }: { worktrees: readonly WorktreeRow[]; held: readonly WorktreeOnDisk[] | null; plan: CleanupPlan | null; servers: readonly PortLine[]; others: readonly CleanUpRow[] }): CleanUpRows {
   const present = worktrees.filter(({ missing }) => !missing);
   const names = namesApart(present.map(({ path }) => path));
   const folderNames = present.map(({ path }) => lastOf(path));
@@ -122,15 +148,16 @@ export function cleanUpRowsOf({ worktrees, held, plan, servers }: { worktrees: r
   const cache: CleanUpRow[] = [];
   const kept: { row: CleanUpRow; rank: number; lastCommitAt: number }[] = [];
   present.forEach((worktree, index) => {
-    const { id, path, branch } = worktree;
+    const { id, path, branch, standing, lastCommitAt } = worktree;
     const told = said(worktree);
     const disk = onDisk.get(id);
     const server = serverOf(worktree, told?.reason ?? null, servers, folderNames);
-    const row = { id, planKey: told?.planKey ?? null, name: names[index]!, path, bytes: disk?.heldBytes, server };
+    const row = {
+      id, planKey: told?.planKey ?? null, name: names[index]!, path, bytes: disk?.heldBytes, parts: disk ? partsOf(disk) : null, server, branch,
+      lastCommitAtMs: msOf(told?.lastCommitAt) ?? (lastCommitAt === null ? null : lastCommitAt * 1000), isMerged: standing === 'merged',
+    };
     if (told !== null && told.reason === null) {
-      const unsaidBranch = branch === null || isFolderOf(lastOf(path), branch) ? null : branch;
-      const named: StayLine | null = unsaidBranch === null ? null : { kind: 'branch', branch: unsaidBranch };
-      merged.push({ ...row, line: told.isWithoutWork ? { kind: 'unused', branch: unsaidBranch } : named });
+      merged.push({ ...row, line: told.isWithoutWork ? { kind: 'word', word: 'noWork', reason: null } : { kind: 'inBase' } });
       return;
     }
     const line: StayLine = server ? { kind: 'server' } : lineOf(told?.reason ?? null);
@@ -143,14 +170,15 @@ export function cleanUpRowsOf({ worktrees, held, plan, servers }: { worktrees: r
     kept.push({
       row: { ...row, line: busy ? { kind: 'word', word: busy, reason: null } : line },
       rank: busy ? 0 : isOutsideAndChanged ? 2 : 1,
-      lastCommitAt: worktree.lastCommitAt ?? 0,
+      lastCommitAt: lastCommitAt ?? 0,
     });
   });
   return {
     merged: merged.sort(byBytes),
-    branches: (plan?.remove ?? []).flatMap(({ key, branch, worktree }) => (worktree === null && branch !== null ? [{ planKey: key, name: branch }] : [])),
+    branches: (plan?.remove ?? []).flatMap(({ key, branch, worktree, lastCommitAt }) => (worktree === null && branch !== null ? [{ planKey: key, name: branch, lastCommitAtMs: msOf(lastCommitAt) }] : [])),
     cache: cache.sort(byBytes),
     kept: kept.sort((a, b) => a.rank - b.rank || b.lastCommitAt - a.lastCommitAt).map(({ row }) => row),
+    others: [...others].sort(byBytes),
   };
 }
 

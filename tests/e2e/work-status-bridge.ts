@@ -165,6 +165,8 @@ export interface CleanUpFake {
   /** The clear stays at this folder for a look. */
   holdsAt?: number;
   stepMs?: number;
+  /** The other repositories opened in Atlas, each with the build cache that can go there. */
+  others?: { path: string; cacheBytes: number; isRefused?: boolean }[];
 }
 
 export interface OpenOptions {
@@ -410,6 +412,24 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     };
 
     const waitFor = (ms: number) => new Promise<void>((next) => { setTimeout(next, ms); });
+    const others = new Map((cleanUp?.others ?? []).map((each) => [each.path, { ...each, readAt: null as string | null }]));
+    let clearsIn = "";
+    const otherDisk = (path: string, readsFigure: boolean): BuildOutputRead | null => {
+      const other = others.get(path);
+      if (!other || state.buildOutput.kind !== "offered") return null;
+      if (readsFigure) other.readAt = new Date().toISOString();
+      const figure = other.readAt === null ? null : { incrementalBytes: 0, wholeProfileBytes: other.cacheBytes, hasOutput: other.cacheBytes > 0, worktrees: null, readAt: other.readAt };
+      return { ...state.buildOutput, figure, isMeasuring: false, clearing: null, lastClear: null };
+    };
+    const clearOther = async (other: { cacheBytes: number; isRefused?: boolean }, tell: (step: Step<"build_output_clear">) => void): Promise<Became<"build_output_clear">[]> => {
+      tell({ n: 0, became: null });
+      await waitFor(cleanUp?.stepMs ?? 40);
+      if (other.isRefused || state.buildOutput.kind !== "offered") return [{ kind: "not-done", failure: { code: "build-output-delete-failed", class: "not-now", retry: { kind: "ask" } } }];
+      const freeBytes = state.buildOutput.freeBytes + other.cacheBytes;
+      state.buildOutput = { ...state.buildOutput, freeBytes };
+      other.cacheBytes = 0;
+      return [{ kind: "done", did: { freeBytes, extent: "whole" } }];
+    };
     const removeAsSaid = async ({ plan, removedBytes, stepMs = 40 }: CleanUpFake, tell: (step: Step<"work_status_cleanup">) => void) => {
       const ends: Became<"work_status_cleanup">[] = [];
       for (const n of plan.remove.keys()) {
@@ -515,11 +535,15 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         press: () => (cleanUp?.found ?? cleanUp?.plan ?? cleanupPlan()).remove.map(() => ({ kind: "done", did: "whole" }) as const),
       },
       build_output_clear: {
-        offer: ({ step }) => {
+        offer: ({ step, repositoryPath }) => {
           pressedStep = step;
+          clearsIn = repositoryPath;
+          if (others.has(clearsIn)) return { shown: { worktreeIds: ["main"] } };
           return { shown: { worktreeIds: cleanUp?.worktreeIds ?? [] } };
         },
         press: async (tell) => {
+          const other = others.get(clearsIn);
+          if (other) return clearOther(other, tell);
           clearing("clearing", pressedStep);
           if (cleanUp) return clearAsSaid(cleanUp, tell);
           return [{ kind: "done", did: { freeBytes: null, extent: "whole" } }];
@@ -685,8 +709,9 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
           startingPoint: { kept: null, automatic: "origin/main", branches: refs.branches.map(({ name }) => ({ reference: `refs/heads/${name}`, name, isRemote: false })) },
         },
       }),
-      build_output_read: () => structuredClone(state.buildOutput),
+      build_output_read: ({ repositoryPath, readsFigure }) => otherDisk(repositoryPath, readsFigure) ?? structuredClone(state.buildOutput),
       work_status_cleanup_plan: () => cleanUp?.plan ?? cleanupPlan(),
+      build_output_elsewhere: () => ({ repositories: [...others.keys()].map((path) => ({ path, name: path.split("/").at(-1)!, shownPath: path.replace("/Users/probe", "~") })), hasMore: false }),
       build_output_rule_news: () => ({ isOn: false, shortFreeBytes: null, gainedBytes: 0 }),
       build_output_stop: () => {
         clearing("stopping");

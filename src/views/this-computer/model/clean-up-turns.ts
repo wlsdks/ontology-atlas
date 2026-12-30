@@ -18,7 +18,7 @@ export type CacheTurns = ReadonlyMap<string, CacheTurn>;
 
 const WAITING: CacheTurn = { status: 'waiting', wentBytes: 0, hasCleared: false, hasFailed: false };
 
-export const waitingTurns = (rows: readonly CleanUpRow[]): CacheTurns => new Map(rows.map(({ id }) => [id, WAITING]));
+export const waitingTurns = (rows: readonly Pick<CleanUpRow, 'id'>[]): CacheTurns => new Map(rows.map(({ id }) => [id, WAITING]));
 
 /** What failed or was not reached has its turn again; what went stays gone. */
 export const turnsAgain = (turns: CacheTurns): CacheTurns =>
@@ -63,8 +63,12 @@ export interface RowStanding {
   says: 'removing' | 'clearing' | 'puttingBack' | 'putBack' | 'branchLeft' | 'failed' | 'refused' | null;
 }
 
-const standing = (row: CleanUpRow, change: Partial<RowStanding> = {}): RowStanding => ({ tone: 'goes', wentGb: 0, leftGb: gbOf(row), isGone: false, says: null, ...change });
-const gone = (row: CleanUpRow, says: RowStanding['says'] = null) => standing(row, { wentGb: gbOf(row), leftGb: 0, isGone: true, says });
+type Sized = Pick<CleanUpRow, 'bytes'>;
+const standing = (row: Sized, change: Partial<RowStanding> = {}): RowStanding => ({ tone: 'goes', wentGb: 0, leftGb: gbOf(row), isGone: false, says: null, ...change });
+const gone = (row: Sized, says: RowStanding['says'] = null) => standing(row, { wentGb: gbOf(row), leftGb: 0, isGone: true, says });
+
+/** One that nothing is taken from. */
+export const staysStanding = (row: CleanUpRow): RowStanding => standing(row, { tone: 'stays' });
 
 export function cacheStanding(row: CleanUpRow, turn: CacheTurn | undefined): RowStanding {
   if (!turn) return standing(row);
@@ -78,7 +82,7 @@ export function cacheStanding(row: CleanUpRow, turn: CacheTurn | undefined): Row
 const givesGb = ({ tone, leftGb }: RowStanding): number => (tone === 'goes' ? leftGb : 0);
 
 /** How one merged worktree or branch stands in the cleanup of this page; `null` before it began. */
-export function mergedStanding(row: CleanUpRow, cleanup: CleanupState | null): RowStanding {
+export function mergedStanding(row: Pick<CleanUpRow, 'planKey' | 'bytes'>, cleanup: CleanupState | null): RowStanding {
   if (cleanup === null || cleanup.phase === 'fetching' || cleanup.phase === 'confirm' || cleanup.phase === 'idle') return standing(row);
   const found = cleanup.rows.find(({ item }) => item.key === row.planKey);
   if (!found) return cleanup.phase === 'failed' ? standing(row, { says: 'failed' }) : standing(row, { tone: 'stays', says: 'refused' });
@@ -135,20 +139,20 @@ export function staysGbOf(parts: readonly DiskPart[], { totalGb, freeGb, freeAtP
 
 const HAS_ENDED: ReadonlySet<CacheStatus> = new Set(['cleared', 'stays', 'failed']);
 
-/** Which tile has its turn, from 1, of how many; the branches without a worktree stand on one. */
-export function turnOf({ merged, branches, cache }: CleanUpRows, turns: CacheTurns, cleanup: CleanupState | null): { at: number; of: number } {
+/** Which row has its turn, from 1, of how many; the branches without a worktree stand on one. */
+export function turnOf({ merged, branches, cache, others }: CleanUpRows, turns: CacheTurns, cleanup: CleanupState | null): { at: number; of: number } {
   const isOver = (key: string | null) => {
     const status = cleanup?.rows.find(({ item }) => item.key === key)?.status;
     return cleanup?.phase === 'done' || cleanup?.phase === 'nothing' || cleanup?.phase === 'failed' || (status !== undefined && status !== 'waiting' && status !== 'removing');
   };
   const ended = merged.filter(({ planKey }) => isOver(planKey)).length
     + Number(branches.length > 0 && branches.every(({ planKey }) => isOver(planKey)))
-    + cache.filter(({ id }) => HAS_ENDED.has(turns.get(id)?.status ?? 'waiting')).length;
-  const of = merged.length + Number(branches.length > 0) + cache.length;
+    + [...cache, ...others].filter(({ id }) => HAS_ENDED.has(turns.get(id)?.status ?? 'waiting')).length;
+  const of = merged.length + Number(branches.length > 0) + cache.length + others.length;
   return { at: Math.min(of, ended + 1), of };
 }
 
 /** A refused row's own reason, where the fetch told one that the page did not know. */
-export function fetchedLine(row: CleanUpRow, cleanup: CleanupState | null): StayLine {
+export function fetchedLine(row: Pick<CleanUpRow, 'planKey'>, cleanup: CleanupState | null): StayLine {
   return lineOf(cleanup?.plan?.kept.find(({ item }) => item.key === row.planKey)?.reason ?? null);
 }

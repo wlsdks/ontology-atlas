@@ -175,17 +175,21 @@ In a narrow window the worktree goes under the name, and who holds a common port
 ## Clean up
 
 One look says what can go from this computer's disk and what stays, and one press takes it.
-The page is the plan, so no question comes between. Light goes, grey stays, an outline
-went, in the drawing of the disk and in every row, and a GB is as wide in one row as in
-the next.
+The page is the plan, so no question comes between. The disk stands over the list as one
+bar: what is used, what can be cleared, what is free, and the last clear Atlas knows of
+since it started. Light goes, grey stays, and a GB is as wide in one row as in the next.
 
 Each worktree of the repository stands once, in the first group that fits:
 
 | Group | Who stands there | What the press takes |
 |---|---|---|
-| **Merged worktrees and branches** | what [the cleanup](./work-status.md) removes | the folder and the branch; **Put back** makes them again |
-| **Build cache** | a worktree whose Cargo output can go by the rule of the clear | that output; folder and code stay, and the next build starts over |
-| **Worktrees that stay** | the rest, each with the reason and all it holds | nothing |
+| **Worktrees to remove** | what [the cleanup](./work-status.md) removes | the folder and the branch; **Put back** makes them again |
+| **Only the build cache goes** | a worktree whose Cargo output can go by the rule of the clear | that output; folder and code stay, and the next build starts over |
+| **What stays** | the rest, each with the reason and all it holds | nothing |
+| **Other projects opened in Atlas** | the other repositories, by name | their build cache, once measured |
+
+A row's bar parts what the worktree holds into build cache, `node_modules` and the rest.
+Build cache that stays, because it is in use or was built within the hour, is grey.
 
 A worktree outside the repository goes by the same rule as one inside. One on the base's own line goes
 once unused for a day, and says so under its name with a branch that its
@@ -196,23 +200,37 @@ not said beside a build cache that goes, since that does not stop it.
 Where a server is the one thing that keeps a merged worktree whose build cache can go,
 its row has the stop of the Ports view.
 
+The area beside the list says the amount, has the one **Clear** press, and names under
+**What the press does** each worktree, branch and repository it takes something of, with
+the size. Under it stand what finds more to clear, what can be cleared later and after what
+(a build an hour old, an agent or a terminal that ended, a merge), and the rule that clears
+by itself: **Off** or the free space it keeps. The rule holds for this repository alone
+and acts as soon as it is set, so an arrow key only moves along the amounts and Enter or
+Space picks one.
+
+The other repositories opened in Atlas are only named as the view opens. **Measure** reads
+the build cache of each, one after another, once the reading of the repository on the page
+ended. The press then takes theirs too, after its own; it never removes a worktree or a
+branch there, and takes nothing of one that was not measured on this visit. What one
+refuses holds no other back. One on another disk is named and never cleared from here.
+
 The view reads the size of every file of every worktree as it opens and shows no press
 before that ended. A window that comes back within five minutes keeps those sizes, unless a
 run ended since. Opening fetches nothing: what is merged is judged from `origin` as last
 fetched, and while nothing merged stands **Fetch** asks `origin` and shows what that found,
-removing nothing. **Clean
-up** fetches, removes what is merged and then clears the build cache, one folder after
-another; the row in turn says so. **Stop** ends the clear after the folder it is at; a removal has
-none. Where the fetch finds merged work that no row showed, that press removes nothing:
-the page shows it, says **Newly merged work was found**, and waits for the next press. A removal
+removing nothing. **Clear**
+fetches, removes what is merged and then clears the build cache, one folder after
+another; the row in turn says so. **Stop** ends the whole run after the folder it is at; a removal has
+none, and nor does a clear by the rule, which would begin again: **Off** ends that. Where the fetch finds merged work that no row showed, that press removes nothing:
+the page shows it, says **More was found to remove**, and waits for the next press. A removal
 that a quit cut off keeps its own question.
 
 The amount at the end is what the disk gained, never the sum of the rows. A folder that
-could not be deleted keeps its bar, and **Try N GB again** clears those alone. One that
+could not be deleted says so, and **Try N GB again** clears those alone. One that
 came into use meanwhile turns grey. The clear is told which worktrees stood there with a cache that
 goes, so nothing goes from one that stood grey. A stop is no failure: what is left has its
 turn at the next press. The run goes on when the page is left, and
-is told on return; once it ended, leaving the view starts it anew, and **Put back** stays in the first line until that cleanup is closed or another one begins.
+is told on return; once it ended, leaving the view starts it anew, and **Put back** stays over the list's area until that cleanup is closed or another one begins.
 A worktree put back has no size, since its build output did not come back.
 
 ## States
@@ -226,8 +244,11 @@ A worktree put back has no size, since its build output did not come back.
 | No server runs | **No server is running** in the place of the rows and in the area, with the common ports that are free |
 | Ten servers or more | the list scrolls under the field |
 | A name that nothing has | **Nothing by that name** in the area |
-| The worktrees are being measured | every worktree with an empty place for its size, and no press |
-| Nothing can go | **Nothing to clean up now** with **Fetch**, and what holds the disk and why it stays; low rows where none holds 1 GB. A short list ends the page, with the rule right after it |
+| The worktrees are being measured | every worktree with an empty place for its size, and no press; the disk's bar already stands |
+| Nothing can go | **Nothing to clean up now** with **Fetch** and **Measure**, what holds the disk and why it stays, and what can be cleared later |
+| Another repository was not measured, could not be read, or lies on another disk | its row says so, and the press does not name it |
+| A clear or a removal goes on | the amount so far, the folder in turn, and **Stop** where there is one; the rows say what went |
+| A run ended | what the disk gained, **Put back**, and **Try N GB again** or the rest that a stop left |
 | The fetch failed | **Could not reach origin**, and the page as it was |
 | The disk is not told | what is merged and what stays, without figures; no build cache to clear |
 | The ports were not read | the box of servers says so, no app is listed, and the common ports are still tried |

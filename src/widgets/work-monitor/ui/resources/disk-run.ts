@@ -146,6 +146,8 @@ let begun: { root: string; isOver: boolean } | null = null;
 type ClearCame = 'began' | 'nothing' | 'stopped' | 'refused' | 'busy';
 const REFUSALS: Partial<Record<string, ClearCame>> = { 'build-output-nothing-to-clear': 'nothing', 'build-output-stopped': 'stopped' };
 
+const cameOf = (reply: Awaited<ReturnType<typeof clearBuildOutput>>): ClearCame => (reply.kind === 'failed' ? (REFUSALS[reply.failure.code] ?? 'refused') : 'began');
+
 /**
  * Clears one step of the repository shown, in the worktrees `on.worktreeIds` alone where they are named. A second press
  * while one is under way does nothing, nor one meant for `on.root` once another is shown.
@@ -159,13 +161,31 @@ export async function pressClear(step: BuildOutputStep, on?: { root: string; wor
   void ask('space');
   const reply = await clearBuildOutput(root, step, on?.worktreeIds, on?.onTurn);
   clear.isOver = true;
-  const came: ClearCame = reply.kind === 'failed' ? (REFUSALS[reply.failure.code] ?? 'refused') : 'began';
+  const came = cameOf(reply);
   if (begun !== clear || run.root !== root || run.press === null) return came;
   // That nothing was left to clear is an answer, and the figure read again says it. After an answer that was
   // lost, folders may have gone: what the read tells of the clear stands.
   set({ ...run, press: { ...run.press, state: 'settled', isRefused: came === 'refused' } });
   if (isWatched()) void ask(reply.kind === 'failed' ? 'output' : 'space');
   return came;
+}
+
+/** Clears all build output that can go in a repository that is not shown, of which `run` tells nothing. */
+export async function clearOther(path: string, onTurn: (turn: FolderTurn) => void): Promise<ClearCame> {
+  const clear = { root: path, isOver: false };
+  begun = clear;
+  const reply = await clearBuildOutput(path, 'whole-profile', null, onTurn);
+  clear.isOver = true;
+  return cameOf(reply);
+}
+
+/** Until the disk shows what a clear in the repository at `path` freed, or does not answer. */
+export async function otherOnceSettled(path: string): Promise<void> {
+  for (;;) {
+    const reply = await readBuildOutput(path, 'space');
+    if (reply.kind !== 'ok' || reply.value?.kind !== 'offered' || reply.value.clearing === null) return;
+    await new Promise<void>(next => { pollAgain(next, BUSY_ASK_MS); });
+  }
 }
 
 /** What is free once no clear goes on and the disk was asked since; `null` where the page turned to another repository. */
@@ -189,7 +209,7 @@ export async function pressStop(): Promise<void> {
   const clear = begun;
   if (clear === null || clear.isOver) await stopClearingBuildOutput();
   else {
-    if (run.press !== null) set({ ...run, press: { ...run.press, isStopWanted: true } });
+    if (run.press !== null && clear.root === run.root) set({ ...run, press: { ...run.press, isStopWanted: true } });
     await stopOnceHeard(clear);
   }
   if (isWatched()) void ask('space');

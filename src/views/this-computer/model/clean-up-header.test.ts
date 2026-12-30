@@ -9,13 +9,13 @@ import type { CleanUpRun } from './clean-up-run';
 import type { CacheStatus, CacheTurn } from './clean-up-turns';
 
 const GB = 1_000_000_000;
-const row = (id: string, gb: number): CleanUpRow => ({ id, planKey: `branch:${id}`, name: id, path: `/${id}`, bytes: gb * GB, line: null, server: null });
-const ROWS: CleanUpRows = { merged: [row('done', 9.9)], branches: [], cache: [row('large', 20.9), row('small', 8.2)], kept: [] };
-const NOTHING: CleanUpRows = { merged: [], branches: [], cache: [], kept: [row('main', 5)] };
+const row = (id: string, gb: number): CleanUpRow => ({ id, planKey: `branch:${id}`, name: id, path: `/${id}`, bytes: gb * GB, parts: null, line: null, server: null, branch: null, lastCommitAtMs: null, isMerged: false });
+const ROWS: CleanUpRows = { merged: [row('done', 9.9)], branches: [], cache: [row('large', 20.9), row('small', 8.2)], kept: [], others: [] };
+const NOTHING: CleanUpRows = { merged: [], branches: [], cache: [], kept: [row('main', 5)], others: [] };
 const clearing = (phase: BuildOutputClearing['phase']): BuildOutputClearing => ({ phase, step: 'whole-profile' });
 const turn = (status: CacheStatus): CacheTurn => ({ status, wentBytes: status === 'cleared' ? GB : 0, hasCleared: status === 'cleared', hasFailed: status === 'failed' });
 const run = (phase: CleanUpRun['phase'], large: CacheStatus = 'waiting', small: CacheStatus = 'waiting'): CleanUpRun => ({
-  root: '/shop', rows: ROWS, phase, removal: IDLE_CLEANUP, turns: new Map([['large', turn(large)], ['small', turn(small)]]), freeBeforeBytes: 0, freeBytes: 0, gainedBytes: 12.7 * GB,
+  root: '/shop', rows: ROWS, phase, isStopWanted: false, removal: IDLE_CLEANUP, turns: new Map([['large', turn(large)], ['small', turn(small)]]), freeBeforeBytes: 0, freeBytes: 0, gainedBytes: 12.7 * GB,
 });
 const removed = { ...IDLE_CLEANUP, root: '/shop', phase: 'done' as const, rows: [{ item: { key: 'branch:done' }, status: 'removed' } as unknown as CleanupRow] };
 /** `run` tells of the cleanup in the slot unless it says another. */
@@ -41,6 +41,8 @@ it('says each step of a press, and has a stop only from the build cache on', () 
   expect(state({ run: run('clearing', 'cleared', 'clearing'), cleanup: removed, clearing: clearing('clearing') })).toMatchObject({ act: 'clearing', turn: { at: 3, of: 3 }, canStop: true });
   expect(state({ run: run('clearing'), cleanup: removed, clearing: clearing('stopping') }).kind).toBe('stopping');
   expect(state({ run: run('clearing'), cleanup: removed, clearing: clearing('awaiting-space') }).kind).toBe('awaiting');
+  expect(state({ run: run('clearingOthers', 'cleared'), cleanup: removed, clearing: clearing('awaiting-space') }), 'another repository goes while the disk still settles').toMatchObject({ act: 'clearing', canStop: true });
+  expect(state({ run: { ...run('clearingOthers'), isStopWanted: true }, cleanup: removed }).kind).toBe('stopping');
 });
 
 it('says what the disk gained and offers again only what is left', () => {
@@ -72,6 +74,6 @@ it('offers Fetch while nothing merged stands and there is an origin, and says wh
   expect(state({ rows: { ...ROWS, merged: [] } })).toMatchObject({ kind: 'ready', canFetch: true });
   expect(state()).toMatchObject({ canFetch: false });
   expect(state({ rows: NOTHING, hasOrigin: false })).toMatchObject({ canFetch: false });
-  expect(state({ rows: NOTHING, fetch: 'running' })).toEqual({ kind: 'checking' });
+  expect(state({ rows: NOTHING, fetch: 'running' })).toMatchObject({ kind: 'nothing', isFetching: true });
   expect(state({ rows: NOTHING, fetch: 'failed' })).toMatchObject({ kind: 'nothing', hasFetchFailed: true });
 });

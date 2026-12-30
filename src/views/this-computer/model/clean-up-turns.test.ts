@@ -6,7 +6,7 @@ import type { CleanUpRow } from './clean-up-rows';
 import { cacheStanding, diskPart, mergedStanding, staysGbOf, turnsAgain, waitingTurns, withTurn, type CacheTurns } from './clean-up-turns';
 
 const GB = 1_000_000_000;
-const row = (id: string, gb: number): CleanUpRow => ({ id, planKey: `branch:${id}`, name: id, path: `/${id}`, bytes: gb * GB, line: null, server: null });
+const row = (id: string, gb: number): CleanUpRow => ({ id, planKey: `branch:${id}`, name: id, path: `/${id}`, bytes: gb * GB, parts: null, line: null, server: null, branch: null, lastCommitAtMs: null, isMerged: false });
 const [A, B] = [row('a', 20), row('b', 10)] as [CleanUpRow, CleanUpRow];
 const worktreeIds = ['a', 'a', 'b'];
 const done = { kind: 'done', did: { extent: 'whole', freeBytes: null } } as const;
