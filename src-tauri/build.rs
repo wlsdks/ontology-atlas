@@ -2,7 +2,7 @@ use std::{
     env,
     fs::{self, File},
     io::ErrorKind,
-    path::Path,
+    path::PathBuf,
     time::{Duration, SystemTime},
 };
 
@@ -13,9 +13,7 @@ fn main() {
     if app_manifest::targets_windows_msvc() {
         attributes = attributes
             .windows_attributes(tauri_build::WindowsAttributes::new_without_app_manifest());
-        app_manifest::embed_in_every_target(
-            &Path::new(env!("CARGO_MANIFEST_DIR")).join("windows-app-manifest.xml"),
-        );
+        app_manifest::embed_in_every_target("windows-app-manifest.xml");
     }
     place_mcp_stand_in();
     tauri_build::try_build(attributes).expect("failed to run tauri-build");
@@ -31,7 +29,8 @@ fn place_mcp_stand_in() {
     } else {
         ""
     };
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("binaries");
+    let crate_folder = env::var_os("CARGO_MANIFEST_DIR").expect("Cargo names the crate's folder");
+    let folder = PathBuf::from(crate_folder).join("binaries");
     fs::create_dir_all(&folder).expect("the folder of the MCP program");
     let stand_in = folder.join(format!("ontology-atlas-mcp-{target}{suffix}"));
     let placed = match File::create_new(stand_in) {
