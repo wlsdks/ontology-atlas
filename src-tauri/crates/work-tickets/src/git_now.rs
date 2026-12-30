@@ -6,6 +6,7 @@ use std::path::Path;
 
 use atlas_contract::Moment;
 use hardened_git::{CommitId, GitRunError, HeadMove, head_moves};
+use main_line::{HEADS, MainLine, ORIGIN, USUAL_NAMES, named_by_origin};
 
 use crate::additions::{GitFacts, WorkPlace};
 use crate::kept_text::at_seconds;
@@ -15,10 +16,6 @@ use crate::store::TicketStore;
 use crate::ticket::{Landed, Ticket};
 use crate::trial::Trial;
 
-const HEADS: &str = "refs/heads/";
-const REMOTE: &str = "refs/remotes/origin/";
-/// Where `origin/HEAD` names no branch.
-const MAIN_NAMES: [&str; 2] = ["main", "master"];
 /// The commits of main one ticket is held against, the newest: 58 ms each in a repository of 14,000 files.
 const LANDINGS_LOOKED_AT: usize = 64;
 /// More names than this do not go on a command line, and main is looked through whole.
@@ -47,41 +44,28 @@ impl GitNow {
     pub fn of(store: &TicketStore) -> Result<Self, GitRunError> {
         let git = store.git();
         let folder = store.top().to_path_buf();
-        let remotes = ["HEAD", "main", "master"].map(|name| format!("{REMOTE}{name}"));
-        let format = "--format=%(refname) %(objectname) %(symref)";
-        let mut args = vec!["for-each-ref", format, HEADS];
-        args.extend(remotes.iter().map(String::as_str));
-        let printed = git.asked(&folder, &args, None)?.unwrap_or_default();
-        let mut tips: HashMap<&str, &str> = HashMap::new();
-        let mut default = None;
-        for row in printed.lines() {
-            let mut fields = row.split(' ');
-            let (Some(name), Some(tip)) = (fields.next(), fields.next()) else {
-                continue;
-            };
-            match fields.next().filter(|leads_to| !leads_to.is_empty()) {
-                Some(leads_to) if name == remotes[0] => {
-                    default = leads_to.strip_prefix(REMOTE);
-                    tips.insert(leads_to, tip);
-                }
-                _ => {
-                    tips.insert(name, tip);
-                }
-            }
-        }
-        let names_of = |branch: &str| [format!("{HEADS}{branch}"), format!("{REMOTE}{branch}")];
-        let main_line = default.into_iter().chain(MAIN_NAMES).find_map(|branch| {
-            let mut names = names_of(branch).to_vec();
-            names.retain(|name| tips.contains_key(name.as_str()));
-            (!names.is_empty()).then_some(names)
-        });
-        let main_line = main_line.unwrap_or_default();
-        let mut main_tips: Vec<String> = Vec::new();
-        for tip in main_line.iter().filter_map(|name| tips.get(name.as_str())) {
-            if !main_tips.iter().any(|known| known == tip) {
-                main_tips.push((*tip).to_string());
-            }
-        }
+        let named = named_by_origin(|args| git.asked(&folder, args, None))?;
+        let on_origin: Vec<String> = named
+            .as_deref()
+            .into_iter()
+            .chain(USUAL_NAMES)
+            .map(|branch| format!("{ORIGIN}{branch}"))
+            .collect();
+        let mut args = vec!["for-each-ref", "--format=%(refname) %(objectname)", HEADS];
+        args.extend(on_origin.iter().map(String::as_str));
+        let printed = git.asked(&folder, &args, None)?;
+        let printed = printed.unwrap_or_default();
+        let tips: HashMap<&str, &str> = printed
+            .lines()
+            .filter_map(|row| row.split_once(' '))
+            .collect();
+        let main_line =
+            MainLine::first_there(named, |name| tips.get(name).map(ToString::to_string));
+        let names = main_line
+            .iter()
+            .flat_map(|it| [it.name_here(), it.name_on_origin()]);
+        let main_line_names = names.flatten().collect();
+        let main_tips = main_line.as_ref().map(MainLine::tips).unwrap_or_default();
         let branches = tips.iter().filter_map(|(name, tip)| {
             let branch = name.strip_prefix(HEADS)?;
             Some((branch.to_string(), (*tip).to_string()))
@@ -90,7 +74,7 @@ impl GitNow {
             branches: branches.collect(),
             worktrees: worktrees(git, &folder, store.shared())?,
             git,
-            main_line,
+            main_line: main_line_names,
             main_tips,
             folder,
         })
