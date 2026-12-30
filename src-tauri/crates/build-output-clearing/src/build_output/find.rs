@@ -3,11 +3,13 @@
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::thread;
+use std::time::{Duration, Instant, SystemTime};
 
 use atlas_contract::{Budget, Halt, Late};
 use build_output::{Kept, Step};
 use confined_files::{is_same_folder, real_path};
+use machine_calls::process_key::ProcessKey;
 use machine_calls::processes::{Listed, Processes};
 
 use super::computer::Computer;
@@ -17,6 +19,10 @@ use agents_at_work::git_read::git_read;
 use agents_at_work::worktrees_listed::deepest_worktree;
 use git_calls::repo::top_without_git;
 use git_calls::worktree_places::worktree_folders;
+
+/// How long the build programs of one reading that tell no folder are asked again, all together.
+const FOLDERS_WITHIN: Duration = Duration::from_millis(200);
+const FOLDER_AGAIN: Duration = Duration::from_millis(20);
 
 /// One profile folder, `target/debug` for example. Every path is real: no part of it is a link.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -251,22 +257,58 @@ fn worktrees_built_in(
     worktrees: &[(PathBuf, String)],
 ) -> Option<Vec<PathBuf>> {
     let mut found = Vec::new();
+    let mut asked_until = None;
     for process in &processes.own().ok()? {
         let is_a_build = process.name.starts_with("cargo")
             || matches!(process.name.as_str(), "rustc" | "rustdoc" | "clippy-driver");
         if !is_a_build {
             continue;
         }
-        match processes.working_folder(process.key.pid()) {
-            Some(folder) => {
-                found.extend(deepest_worktree(&folder, worktrees).map(Path::to_path_buf));
-            }
-            None if processes.is_there(process.key) => return None,
-            // It ended since the list was read.
-            None => {}
+        let mut folder = processes.working_folder(process.key.pid());
+        if folder.is_none() {
+            let until = *asked_until.get_or_insert_with(|| Instant::now() + FOLDERS_WITHIN);
+            folder = match asked_again(processes, process.key, until) {
+                AskedAgain::WorksIn(folder) => Some(folder),
+                AskedAgain::Ended => None,
+                AskedAgain::Untold => return None,
+            };
         }
+        let worktree = folder.and_then(|folder| {
+            let deepest = deepest_worktree(&folder, worktrees)?;
+            Some(deepest.to_path_buf())
+        });
+        found.extend(worktree);
     }
     Some(found)
+}
+
+/// What a listed program that told no folder came to.
+enum AskedAgain {
+    WorksIn(PathBuf),
+    Ended,
+    /// It runs and tells none, or no new list came.
+    Untold,
+}
+
+/// Asks for the folder of `process` until `until`. One that ended has its number until its parent waits for
+/// it, a few milliseconds for a `rustc` of Cargo, and only a new list, which leaves it out, tells it from one
+/// that runs.
+fn asked_again(processes: &dyn Processes, process: ProcessKey, until: Instant) -> AskedAgain {
+    loop {
+        let Ok(runs) = processes.own() else {
+            return AskedAgain::Untold;
+        };
+        if !runs.iter().any(|row| row.key == process) {
+            return AskedAgain::Ended;
+        }
+        if let Some(folder) = processes.working_folder(process.pid()) {
+            return AskedAgain::WorksIn(folder);
+        }
+        if Instant::now() >= until {
+            return AskedAgain::Untold;
+        }
+        thread::sleep(FOLDER_AGAIN);
+    }
 }
 
 fn has_lock_file(profile: &Path) -> bool {

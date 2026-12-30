@@ -9,19 +9,20 @@ use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 
-use ::build_output::KeepFree;
+use ::build_output::{KeepFree, Kept, Step};
 use act_door::{Catalogue, CatalogueBuilder, Claim, Dispatched, Door, Drained, Turns};
 use atlas_contract::Budget;
 use confined_files::fault_points::{Fault, FaultRun};
 use confined_files::repository_folder;
 use machine_calls::process_key::ProcessKey;
 use machine_calls::processes::ProcessRecord;
-use machine_calls::scripted::Scripted;
+use machine_calls::scripted::{Scripted, ScriptedProcesses};
 use serde_json::{Value, json};
 use tauri::Manager;
 
 use super::computer::Computer;
 use super::counted::Counted;
+use super::find::{Surroundings, places_of};
 use super::measuring::figure_of;
 use super::rule::RuleStore;
 use super::stand_in::{DISK, FILE_BYTES, SCALE, StandIn, age, built, on_a_made_up_disk, write};
@@ -870,6 +871,77 @@ fn a_quit_cuts_the_delete_short_and_says_so_in_the_log() {
     assert_eq!(ends[0]["did"]["extent"], "cut-short", "{ends:?}");
     assert_eq!(desk.log()[1]["became"], "cut-short");
     assert!(main.join("deps/libapp.rlib").exists());
+}
+
+/// A `rustc` anywhere on this computer that is listed and tells no folder, and `then` before the lists after
+/// the first; what a clear of `main` may take beside it.
+fn offered_beside_a_rustc_without_a_folder(
+    then: impl Fn(&ScriptedProcesses, usize, &Path) + Send + 'static,
+) -> Result<SystemTime, Kept> {
+    let desk = desk();
+    built(&desk.main().join("target/debug"), 5 * 24 * HOUR);
+    let place = places_of(&desk.main(), &Budget::of(Duration::from_secs(15)));
+    let place = place.unwrap().pop().unwrap();
+    let computer = &*desk.computer;
+    computer.processes.start(rustc_in(None));
+    let main = desk.main();
+    let mut lists = 0;
+    computer.processes.before_each_listing(move |processes, _| {
+        lists += 1;
+        then(processes, lists, &main);
+    });
+    Surroundings::of(&desk.main(), computer).check(&place, Step::WholeProfile, computer)
+}
+
+fn rustc_in(folder: Option<PathBuf>) -> Scripted {
+    Scripted {
+        record: ProcessRecord {
+            key: ProcessKey::fixture(41),
+            parent: 1,
+            uid: 501,
+            name: "rustc".into(),
+        },
+        executable: None,
+        working_folder: folder,
+    }
+}
+
+#[test]
+fn a_build_that_ended_since_the_list_and_waits_for_its_parent_keeps_nothing_from_a_clear() {
+    let offered = offered_beside_a_rustc_without_a_folder(|processes, list, _| {
+        if list == 2 {
+            processes.exit_uncollected(ProcessKey::fixture(41));
+        }
+    });
+    assert!(offered.is_ok(), "{offered:?}");
+}
+
+#[test]
+fn a_build_that_tells_its_folder_when_asked_again_keeps_the_worktree_it_is_in() {
+    let offered = offered_beside_a_rustc_without_a_folder(|processes, list, main| {
+        if list == 3 {
+            processes.end(ProcessKey::fixture(41));
+            processes.start(rustc_in(Some(main.join("src"))));
+        }
+    });
+    assert_eq!(offered, Err(Kept::CargoAtWork));
+}
+
+#[test]
+fn a_build_that_runs_and_never_tells_its_folder_could_be_in_any_worktree() {
+    let began = Instant::now();
+    let offered = offered_beside_a_rustc_without_a_folder(|_, _, _| {});
+    assert_eq!(offered, Err(Kept::Untold));
+    assert!(
+        began.elapsed() >= Duration::from_millis(200),
+        "asked again first"
+    );
+    let offered = offered_beside_a_rustc_without_a_folder(|processes, list, _| {
+        if list == 2 {
+            processes.refuse();
+        }
+    });
+    assert_eq!(offered, Err(Kept::Untold), "no new list says that it ended");
 }
 
 #[test]

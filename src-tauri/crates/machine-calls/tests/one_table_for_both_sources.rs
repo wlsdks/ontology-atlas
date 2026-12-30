@@ -81,7 +81,8 @@ fn cases<S: Processes>() -> [Case<S>; 11] {
                     .source
                     .own()
                     .is_ok_and(|own| own.iter().any(|row| row.key == scene.stand_in));
-                let waits = scene.source.is_there(scene.stand_in) && !is_listed;
+                let tells_no_folder = scene.source.working_folder(scene.stand_in.pid()).is_none();
+                let waits = scene.source.is_there(scene.stand_in) && !is_listed && tells_no_folder;
                 (scene.collect)(&mut scene.source);
                 ran && waits && !scene.source.is_there(scene.stand_in)
             },

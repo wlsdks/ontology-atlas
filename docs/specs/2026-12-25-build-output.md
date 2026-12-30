@@ -274,3 +274,8 @@ None.
   rule's too, and one that still waited for its turn began all the same. Whether another repository is on the same
   disk is told by its volume's device, no longer by an equal size; a second volume of one physical disk counts as
   another disk, although it shares the free space.
+- 2026-12-30: one reading kept every folder of a repository that later readings offered. A `rustc` that ended after the
+  programs were listed keeps its number until its parent waits for it, up to 2.3 ms on this Mac, and tells no folder;
+  rule 4 then took it for a build that could be in any worktree. Atlas now asks for the list again, which leaves an
+  ended program out, and asks one that still runs for its folder again for up to 200 ms. One that runs and tells none
+  still keeps them all. That this was the cause of that reading is likely and not proved: its reason was not kept.
