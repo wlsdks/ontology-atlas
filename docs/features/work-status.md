@@ -183,7 +183,7 @@ on the right, under
   90 seconds. How long it took counts from when the person sent the
   message or the agent was started with it, and is left out where nobody knows. A question it asks has
   its card there. **Open the terminal** stands there after a failure or that
-  silence. Where the account was no longer signed in, its terminal names the account and offers **Sign in again**, which
+  silence. A dialog of Claude Code's own, such as an offer it makes once, is said there too, with the same button. Where the account was no longer signed in, its terminal names the account and offers **Sign in again**, which
   enters `/login` there, where the person chooses how to sign in, and **Manage accounts**. Every task's row says the same state as the foot of its conversation,
   open or not, in the place it had; one never heard says what Claude Code's own
   list tells. **Conversation | Terminal** at the right of the title bar, or `⌘J`

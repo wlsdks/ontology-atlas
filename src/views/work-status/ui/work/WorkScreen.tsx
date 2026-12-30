@@ -412,6 +412,11 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     const says = (row.key === task?.id ? heardStanding : null) ?? rowStandingApart(standings[agentTerminalOf(row.task)?.id ?? ''], openAsks);
     return withThoseAtWork(says, row.session?.agent.allSubagents ?? [], monitor.sessionsReadAtMs);
   };
+  /** Whether its row says that Claude Code waits, though nothing it was told of does. */
+  const asksInTerminal = (row: WorkRow): boolean => {
+    const heard = standsOf(row);
+    return waitsForPerson(row.session) && (heard === null || asksSinceDone(heard, true, monitor.sessionsReadAtMs, nowMs));
+  };
   const { ends: cameOfTasks, settle } = useTaskEnds(state.tasks ?? [], standings);
   const cameOf = (row: WorkRow) => {
     if (row.kind !== 'task') return null;
@@ -762,7 +767,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
                 }}
               />
             ) : task && shown ? (
-              <PassingContext value={passing}><TaskStage key={task.id} task={task} plain={plain && { id: plain.id, name: terminalTab(plain.id, desk.numberOf(plain.id)).name }} idPrefix={TABS} name={nameOf(shown)} desk={desk} state={state} isListed={shown.session?.agent.isListed === true} isUnheard={spellOf(shown).doing === 'unheard'} hasAnswered={state.answeredBack.has(agentId ?? '')} isElsewhere={runsElsewhere(task, shown.session)} nowMs={nowMs} onChooseFolder={onChooseFolder} onLeave={leave} file={fileView && ((isAskedAbove) => <OpenFile isInTalk={isInTalk} view={isAskedAbove ? { ...fileView, onAnswer: null } : fileView} />)} focusFile={focusFile} agentTalk={agentTalk} record={subagentOpen === null ? null : <SubagentStage key={subagentOpen} subagent={subagentOpen} agentTalk={agentTalk} now={subagentsNow} folder={task.folder} nowMs={nowMs} onClose={() => setRecordOpen(null)} />} filePath={file.openPath} goesOn={agent?.goesOn === true} sessionsReadAtMs={monitor.sessionsReadAtMs} onOpenTask={newWorktree.onTask} /></PassingContext>
+              <PassingContext value={passing}><TaskStage key={task.id} task={task} plain={plain && { id: plain.id, name: terminalTab(plain.id, desk.numberOf(plain.id)).name }} idPrefix={TABS} name={nameOf(shown)} desk={desk} state={state} isListed={shown.session?.agent.isListed === true} isUnheard={spellOf(shown).doing === 'unheard'} hasAnswered={state.answeredBack.has(agentId ?? '')} isAskedInTerminal={agentTalk.resumes === null && asksInTerminal(shown)} isElsewhere={runsElsewhere(task, shown.session)} nowMs={nowMs} onChooseFolder={onChooseFolder} onLeave={leave} file={fileView && ((isAskedAbove) => <OpenFile isInTalk={isInTalk} view={isAskedAbove ? { ...fileView, onAnswer: null } : fileView} />)} focusFile={focusFile} agentTalk={agentTalk} record={subagentOpen === null ? null : <SubagentStage key={subagentOpen} subagent={subagentOpen} agentTalk={agentTalk} now={subagentsNow} folder={task.folder} nowMs={nowMs} onClose={() => setRecordOpen(null)} />} filePath={file.openPath} goesOn={agent?.goesOn === true} sessionsReadAtMs={monitor.sessionsReadAtMs} onOpenTask={newWorktree.onTask} /></PassingContext>
             ) : isNothingChosen ? (
               <>
                 {isStartShown ? (
