@@ -17,8 +17,7 @@ pub(crate) struct ProjectPictureInput {
 
 impl Operation for ProjectPicture {
     const NAME: &'static str = "project_picture";
-    const SUMMARY: &'static str =
-        "The icon a project ships, from the few places a project keeps one; none where it has none.";
+    const SUMMARY: &'static str = "The icon a project ships, from the few places a project keeps one; none where it has none.";
 }
 
 impl Fetch for ProjectPicture {
