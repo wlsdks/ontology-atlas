@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -464,6 +464,7 @@ it('starts this task alone on the account that was picked, and names none where 
   const offered = await screen.findAllByTestId('new-worktree-account');
   expect(offered.map((one) => one.getAttribute('aria-checked'))).toEqual(['true', 'false', 'false']);
   expect(offered[2]).toBeDisabled();
+  expect(within(offered[1]!).getByTitle('Work'), 'a name too long for the menu is told whole').toBeVisible();
   fireEvent.click(offered[1]!);
   expect(agent).toHaveTextContent('Work');
   expect(field, 'the keys go on in the sentence').toHaveFocus();

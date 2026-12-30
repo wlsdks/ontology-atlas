@@ -18,7 +18,7 @@ import { ChoicePopover } from './ChoicePopover';
 import type { StartAccount } from './use-start-accounts';
 import type { WorktreeForm } from './use-worktree-form';
 
-const WIDTH = 380;
+const WIDTH = 460;
 /** The model of the person's own settings, which Atlas does not name to Claude Code. */
 const OWN_MODEL = '';
 /** What the choices are drawn from while the versions cannot be read. */
@@ -104,8 +104,11 @@ function Agents({ rows, chosen, nameOf, onChoose, onPress }: { rows: readonly St
       {rows.map((account) => (
         <button key={account.id} type="button" data-testid="new-worktree-account" data-account={account.id} {...(account.canOpen ? radio(account.id) : { role: 'radio', 'aria-checked': false, disabled: true })} className={menuRow('app', { className: 'min-h-10' })}>
           <AgentMark tool="claudeCode" size="control" />
-          <span className="min-w-0 truncate">{nameOf(account)}</span>
-          <span className="ml-auto flex flex-none items-center gap-3">{account.limits.map((limit) => <PlanBar key={limit.window} limit={limit} />)}</span>
+          {/* The name is what a person chooses by, so the usage goes under it before it is cut. */}
+          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
+            <span title={nameOf(account)} className="mr-auto max-w-full truncate">{nameOf(account)}</span>
+            <span className="flex flex-none items-center gap-3">{account.limits.map((limit) => <PlanBar key={limit.window} limit={limit} />)}</span>
+          </span>
           {account.id === chosen ? <Check size={ICON_SIZE.md} aria-hidden className="flex-none" /> : <span aria-hidden className="size-4 flex-none" />}
         </button>
       ))}
