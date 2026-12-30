@@ -182,6 +182,8 @@ test('lets the person order the projects by hand and by key, and keeps it', asyn
   await expect(heads.first(), 'the press that ended the drag opened nothing').not.toHaveAttribute('aria-current', 'true');
 
   await heads.first().focus();
+  await page.keyboard.press('Enter');
+  await expect(heads.first(), 'a key after the drag is a press').toHaveAttribute('aria-current', 'true');
   await page.keyboard.press('Alt+ArrowDown');
   await expect(names).toHaveText([front, 'blog', 'shop-web']);
   await expect(heads.nth(1), 'the keyboard goes with it').toBeFocused();
@@ -229,6 +231,11 @@ test('makes the list as wide as the person drags it, with the bar over it, and k
   expect(await button()).toBe(at + 140);
   await edge.press('ArrowLeft');
   await expect.poll(width).toBe(404);
+  await page.setViewportSize({ width: 1040, height: 720 });
+  const narrow = (await edge.boundingBox())!;
+  await page.mouse.click(narrow.x + 4, 500);
+  await page.setViewportSize({ width: 1512, height: 900 });
+  await expect.poll(width, 'a press that moved nothing in a narrow window').toBe(404);
   await page.getByTestId('all-projects-crumb').click();
   await toWork(page);
   expect(await width()).toBe(404);
