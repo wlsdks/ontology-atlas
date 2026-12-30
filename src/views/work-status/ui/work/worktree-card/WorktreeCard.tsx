@@ -22,7 +22,7 @@ import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { taskFolders, workDesk } from '../desk';
 import { lostPlaceOf, usePlaceWords } from '../use-place-words';
 import { useRename } from '../use-rename';
-import { RemoveQuestion } from '../removal/RemoveQuestion';
+import { isRemovable, RemoveQuestion } from '../removal/RemoveQuestion';
 import { Act, Acts, Band, Fact, Head } from './card-parts';
 import { useFolderFacts } from './use-folder-facts';
 import { usePressWords } from './use-press-words';
@@ -151,7 +151,7 @@ function Doing({ task, state, stands, endedAtMs, nowMs }: Pick<WorktreeCardProps
   if (stands?.is === 'waits') return t('worktreeCard.doing', { who, what: t('group.needsYou') });
   if (stands?.is === 'failed') return t('worktreeCard.doing', { who, what: t('state.failed') });
   if (stands?.is === 'stopped') return t('worktreeCard.doing', { who, what: t('startWork.stopped') });
-  if (task.terminals.some(runsAgent) && state !== 'finished') return t('worktreeCard.doing', { who, what: t(isWorking(state, stands) ? 'group.working' : 'startWork.runs') });
+  if (task.terminals.some(runsAgent) && (endedAtMs === null || isWorking(state, stands))) return t('worktreeCard.doing', { who, what: t(isWorking(state, stands) ? 'group.working' : 'startWork.runs') });
   return endedAtMs === null ? who : <Ended who={who} sinceMs={endedAtMs} nowMs={nowMs} />;
 }
 
@@ -212,6 +212,7 @@ function Body({ task, isStopping, nowMs, onSeeFiles, onRemove }: Pick<WorktreeCa
           {branch}
           {tidied ? <Fact icon={Folder} name={folderName(task.folder)} isCode acts={copyFolder} /> : null}
         </Band>
+        {isRemovable(task) ? <Acts>{remove}</Acts> : null}
       </>
     );
   }

@@ -618,7 +618,7 @@
     "putBack": "放回",
     "putBackFor": "{seconds} 秒",
     "removed": "已删除",
-    "removedBranchKept": "已保留分支",
+    "removedBranchKept": "仅保留分支",
     "notHere": "目前只有 macOS 和 Linux 能从 Atlas 开始工作。在这台电脑上，请在你自己的终端里启动智能体。",
     "reads": "在这里开始的工作在你自己的 shell 里运行。Atlas 只显示终端，不保存其中的内容，只保留每个任务中智能体的最后一条消息，并隐藏能识别出的机密值。在 Atlas 中写的第一条消息，在智能体结束之前会显示在这台电脑正在运行的程序列表中。为了重启后能继续，Atlas 会在这台电脑上为每个任务保留一行：任务内容、结束情况、文件夹和分支。",
     "pane": {
@@ -1151,9 +1151,9 @@
       "unfinished": "合并或变基尚未完成。请完成或中止后再试一次。",
       "holds-worktree": "这个文件夹里还有其他工作树。",
       "submodule": "它含有子模块，无法原样恢复，因此保留。",
-      "secret": "其中有可能包含机密的文件。请先移走，再试一次。",
-      "too-much": "文件过大或过多，Git 无法保管。请移走或删除，再试一次。",
-      "cannot-hold": "其中有 Git 无法原样保管的文件。请提交或移走后再试一次。",
+      "secret": "Atlas 不会删除可能包含机密的文件。请移走或删除后再试一次。",
+      "too-much": "文件过大或过多，删除后无法恢复。请移走或删除后再试一次。",
+      "cannot-hold": "其中有删除后无法恢复的文件。请提交或移走后再试一次。",
       "being-written": "有文件正在写入。请稍后再试。",
       "no-branch": "它不在任何分支上。请先创建分支，再试一次。",
       "opened": "这个文件夹在 Atlas 的文件夹列表中。请先从列表中移除，再试一次。",
@@ -1170,7 +1170,7 @@
     "press": "删除任务",
     "title": "要删除这个任务吗？",
     "text": "{ends, select, agent {将结束智能体，并} terminal {将结束终端，并} other {将}}删除{what, select, worktreeAndBranch {工作树和分支} heldAndBranch {已保管的文件和分支} held {已保管的文件} other {工作树}}。",
-    "goes": "{seconds} 秒内不恢复就会消失",
+    "goes": "删除 {seconds} 秒后将无法恢复",
     "nothingLost": "不会丢失任何改动。",
     "commits": "{count} 个其他分支没有的提交",
     "stays": "保留",
@@ -1181,7 +1181,10 @@
     "cannot": "现在无法删除",
     "close": "关闭",
     "takeOff": "从列表中移除",
-    "notEnded": "其中仍有程序在运行，因此没有删除。请稍后再试。"
+    "notEnded": "其中仍有程序在运行，因此没有删除。请稍后再试。",
+    "changed": "询问之后有内容发生了变化，因此尚未删除。请再次确认会消失的内容。",
+    "branchOpen": "分支正在 {folder} 文件夹中打开，因此会保留。",
+    "notDeleted": "未能删除"
   },
   "outside": {
     "works": "正在工作。",

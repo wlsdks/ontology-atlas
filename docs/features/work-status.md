@@ -353,11 +353,12 @@ Finder. **Rename** gives the task another name there, as does a double click on 
 | It is back, and other content stood in the way of kept files | how many are kept still; **Put files back**, and **Copy Git name** for an agent to get them by where the press cannot |
 
 **Delete task**, there and in the menu of the task's tab, asks first and names what goes: uncommitted files and
-files Git ignores by name, and how many commits no other branch has. A box keeps the branch. It then ends what
-runs, clears the worktree away and leaves the row for ten seconds with **Put back**, which makes the same folder
+files Git ignores by name, and how many commits no other branch has. A box keeps the branch, ticked at first for a
+branch Atlas did not make. It then ends what runs, asks again where that wrote or committed something meanwhile, clears the worktree away and leaves the row for ten seconds with **Put back**, which makes the same folder
 again at the same place with those files as they were. After that the kept files, the branch and the row are
-gone, and commits that only the branch had with them. The task under it in the list opens at once. The base branch and a branch open in another
-folder always stay. Closing Atlas within the ten seconds leaves the task as cleared away.
+gone, and commits that only the branch had with them. The task under it in the list opens at once. A base branch (`main`, `develop` and the like)
+and a branch open in another folder stay, and the rest goes. A branch with a commit made after the question is not
+deleted: the task is back in the list as **Not deleted**, and its card says why. Closing Atlas within the ten seconds leaves the task as cleared away.
 
 A worktree with anything that could not be put back is not deleted, and the question says why: a file whose name may
 hold a secret and that the branch's newest commit does not have, ignored, new or staged, more than 200 MB of ignored files, another

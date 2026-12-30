@@ -48,6 +48,8 @@ export interface WorkRowItemProps {
   isRemoving: boolean;
   /** It was to be taken off the list, and could not be. */
   stayedListed: boolean;
+  /** The last step of deleting it was refused, and its card says why. */
+  isNotDeleted: boolean;
   endedAtMs: number | null;
   spell: TaskSpell;
   /** What its open conversation says, ahead of what is read elsewhere. */
@@ -68,7 +70,7 @@ export interface WorkRowItemProps {
 }
 
 /** A task of the list, or an agent started elsewhere: its state as a shape, its name, and one line of what it does or asks. */
-export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, project, agentName, isAgentNameSeen, isStopping, isRemoving, stayedListed, endedAtMs, spell, stands: heard, came, changes, continuesThere, nowMs, sessionsReadAtMs, onChoose, onContinue, onCard }: WorkRowItemProps) {
+export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, project, agentName, isAgentNameSeen, isStopping, isRemoving, stayedListed, isNotDeleted, endedAtMs, spell, stands: heard, came, changes, continuesThere, nowMs, sessionsReadAtMs, onChoose, onContinue, onCard }: WorkRowItemProps) {
   const t = useTranslations('workStatus.startWork');
   const ofAge = useTranslations('workStatus.age');
   const ageAt = useAgeAt();
@@ -138,7 +140,7 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
             <span className="flex items-center gap-1.5">
               {task?.isWithoutAgent && !runsElsewhere(task, session) ? <SquareTerminal size={ICON_SIZE.md} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" /> : <AgentMark tool={session?.agent.tool ?? 'claudeCode'} />}
               {agentName === null ? null : <span data-testid="work-row-agent" title={agentName} className={isAgentNameSeen && !offersGoOn ? 'max-w-20 flex-none truncate text-label leading-label text-[color:var(--color-text-secondary)]' : 'sr-only'}>{agentName}</span>}
-              <span className="min-w-0 flex-1">{cameWords !== null && !isRemoving ? <CameState says={cameWords} isRed={came?.says?.is === 'failed' || came?.says?.is === 'failed-at'} isStrong={chosen || isUnread} /> : <TaskState task={task} session={session} ask={ask} chosen={chosen} isStopping={isStopping} isRemoving={isRemoving} stayedListed={stayedListed} endedAtMs={endedAtMs} spell={spell} stands={stands} nowMs={nowMs} />}</span>
+              <span className="min-w-0 flex-1">{cameWords !== null && !isRemoving && !isNotDeleted ? <CameState says={cameWords} isRed={came?.says?.is === 'failed' || came?.says?.is === 'failed-at'} isStrong={chosen || isUnread} /> : <TaskState task={task} session={session} ask={ask} chosen={chosen} isStopping={isStopping} isRemoving={isRemoving} stayedListed={stayedListed} isNotDeleted={isNotDeleted} endedAtMs={endedAtMs} spell={spell} stands={stands} nowMs={nowMs} />}</span>
               {(glyph === 'done' || glyph === 'idle') && changes?.kind === 'read' && !(isUnread && cameWords !== null) ? <Lines sum={changes.total} /> : null}
             </span>
           )}
@@ -161,7 +163,7 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
               // A press elsewhere closed it too, and has its own focus.
               if (document.activeElement === document.body) line.current?.querySelector<HTMLElement>('[data-row-button]')?.focus({ preventScroll: true });
             }}
-            className="h-6 px-1.5 text-body leading-body text-[color:var(--color-text-primary)]"
+            className="h-6 min-h-6 px-1.5 text-body leading-body text-[color:var(--color-text-primary)]"
           />
         </div>
       ) : null}

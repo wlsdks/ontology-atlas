@@ -11,8 +11,9 @@ pub(crate) struct TaskFolderLetGo;
 #[wire(input)]
 pub(crate) struct TaskFolderLetGoInput {
     task: Text<36>,
-    /// Else the branch stays, as one does that work is merged into.
-    deletes_branch: bool,
+    /// The newest commit of the branch as the person was told of it, only to be compared: one that went on
+    /// is refused. `None` keeps the branch, as one stays that work is merged into or that is open.
+    branch_tip: Option<Text<64>>,
 }
 
 #[wire(output)]
@@ -44,12 +45,13 @@ impl Act for TaskFolderLetGo {
 }
 
 impl Performs<TaskFolderLetGo> for Reads {
-    type Target = (Uuid, bool);
+    type Target = (Uuid, Option<String>);
     type Seen = LastOfATask;
 
     fn offer(&self, input: TaskFolderLetGoInput, _: &Budget) -> OfferOf<TaskFolderLetGo, Self> {
         let id = task_of(input.task.as_str()).map_err(Halt::Refused)?;
-        let target = (id, input.deletes_branch);
+        let branch_tip = input.branch_tip.map(|at| at.as_str().to_owned());
+        let target = (id, branch_tip);
         let seen = Performs::<TaskFolderLetGo>::look(self, &target).map_err(Halt::Refused)?;
         Ok(Offered {
             shown: (),
@@ -57,19 +59,29 @@ impl Performs<TaskFolderLetGo> for Reads {
         })
     }
 
-    fn look(&self, (id, deletes_branch): &(Uuid, bool)) -> Result<LastOfATask, TaskFolderFailure> {
+    fn look(
+        &self,
+        (id, branch_tip): &(Uuid, Option<String>),
+    ) -> Result<LastOfATask, TaskFolderFailure> {
         let of = self
             .work
-            .task_worktree(*id)
+            .task_worktree_that_went(*id)
             .map_err(|why| refused_as(&why))?;
         let tidied = of.tidied.clone().ok_or(TaskFolderFailure::NotThere)?;
         if of.is_there {
             return Err(TaskFolderFailure::Stays);
         }
-        let branch = if *deletes_branch {
-            let stands = (self.needs.branch)(&of.main, &of.branch);
+        if (self.needs.was_cut_off)(&of.folder, tidied.points_at()) {
+            return Err(TaskFolderFailure::CutOff);
+        }
+        let branch = if let Some(told) = branch_tip {
+            let stands = (self.needs.branch)(&of.main, &of.branch, &of.folder);
             let stands = stands.map_err(|()| TaskFolderFailure::GitStopped)?;
-            stands.filter(|it| !it.is_base)
+            let goes = stands.filter(|it| !it.is_base && it.open_in.is_none());
+            if goes.as_ref().is_some_and(|it| it.at != *told) {
+                return Err(TaskFolderFailure::WentOn);
+            }
+            goes
         } else {
             None
         };
@@ -77,7 +89,7 @@ impl Performs<TaskFolderLetGo> for Reads {
     }
 
     /// The hashes are the way back for as long as Git keeps what no name holds.
-    fn recorded((id, _): &(Uuid, bool), seen: &LastOfATask) -> Record {
+    fn recorded((id, _): &(Uuid, Option<String>), seen: &LastOfATask) -> Record {
         let record = Record::default()
             .in_repository(&seen.of.main)
             .name("task", &id.to_string())
@@ -98,9 +110,9 @@ impl Performs<TaskFolderLetGo> for Reads {
 
     fn perform(
         &self,
-        cleared: Cleared<'_, (Uuid, bool), LastOfATask>,
+        cleared: Cleared<'_, (Uuid, Option<String>), LastOfATask>,
     ) -> Became<TaskFolderLetGone, TaskFolderFailure> {
-        let ((id, _), seen, turn) = (*cleared.target(), cleared.seen(), cleared.turn());
+        let (id, seen, turn) = (cleared.target().0, cleared.seen(), cleared.turn());
         let (of, tidied) = (&seen.of, &seen.tidied);
         let claimed = match self.work.claim_folder(id) {
             Ok(claimed) => claimed,
@@ -127,7 +139,7 @@ impl Performs<TaskFolderLetGo> for Reads {
         })
     }
 
-    fn claims(targets: &[((Uuid, bool), LastOfATask)]) -> Vec<Claim> {
+    fn claims(targets: &[((Uuid, Option<String>), LastOfATask)]) -> Vec<Claim> {
         let of = targets.iter().map(|(_, seen)| &seen.of);
         of.flat_map(|of| [Claim::repository(&of.main), Claim::file(&of.folder)])
             .collect()

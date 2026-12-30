@@ -14,6 +14,10 @@ pub(crate) enum TaskFolderFailure {
     HoldsOthers,
     /// The branch is checked out in another folder by now.
     BranchElsewhere,
+    /// The branch has another newest commit than the person was told of.
+    WentOn,
+    /// Atlas ended while the folder was cleared away, and it can only come back first.
+    CutOff,
     NotSaved,
     GitStopped,
 }
@@ -28,6 +32,8 @@ impl FailureCode for TaskFolderFailure {
             Self::Stays => "task-folder-stays",
             Self::HoldsOthers => "task-folder-holds-others",
             Self::BranchElsewhere => "task-folder-branch-elsewhere",
+            Self::WentOn => "task-folder-went-on",
+            Self::CutOff => "task-folder-cut-off",
             Self::NotSaved => "task-folder-not-saved",
             Self::GitStopped => "task-folder-git-stopped",
         }
@@ -35,9 +41,12 @@ impl FailureCode for TaskFolderFailure {
 
     fn class(&self) -> FailureClass {
         match self {
-            Self::NotThere | Self::Stays | Self::HoldsOthers | Self::BranchElsewhere => {
-                FailureClass::Changed
-            }
+            Self::NotThere
+            | Self::Stays
+            | Self::HoldsOthers
+            | Self::BranchElsewhere
+            | Self::WentOn
+            | Self::CutOff => FailureClass::Changed,
             Self::NotGranted => FailureClass::NotAllowed,
             Self::InUse => FailureClass::NotNow,
             Self::NotSaved | Self::GitStopped => FailureClass::Outside,
