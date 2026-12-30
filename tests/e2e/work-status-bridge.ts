@@ -11,7 +11,7 @@ import type {
 import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
 import type { Operations } from "../../src/shared/lib/atlas-client/call";
 import type { AgentStanding, EarlierLines, GivenAnswer, KeptDetail, SettledAs, TalkChange, TalkPassInput, TalkView, TaskAsk, TaskAsksItem, TaskEnd, TaskTalkItem } from "../../src/shared/contract/task-asks";
-import type { StartedWorkChangesOutput, StartedWorkFileOutput } from "../../src/shared/contract/work-changes";
+import type { StartedWorkChangesOutput, StartedWorkFileOutput, WorktreeFileCompareOutput } from "../../src/shared/contract/work-changes";
 import type { StartedTask } from "../../src/shared/lib/started-work/started-work-link";
 import type { CleanupPlan } from "../../src/shared/contract/work-status";
 import "../../src/shared/contract/ended-sessions";
@@ -198,6 +198,8 @@ export interface OpenOptions {
   ends?: TaskEnd[];
   /** What `started_work_file` answers, by path; a path without an answer is never answered. */
   files?: Record<string, StartedWorkFileOutput>;
+  /** What `worktree_file_compare` answers, by path; a path without an answer is never answered. */
+  compared?: Record<string, WorktreeFileCompareOutput>;
   /** What each terminal's program wrote before the page listened, by terminal. */
   output?: Record<string, string>;
   /** What the agents of `tasks` ask from the start, as the stream `task_asks` tells it; nothing by default. */
@@ -253,6 +255,7 @@ interface InitArgs {
   changes: StartedWorkChangesOutput;
   ends: TaskEnd[];
   files: Record<string, StartedWorkFileOutput>;
+  compared: Record<string, WorktreeFileCompareOutput>;
   output: Record<string, string>;
   asks: TaskAsk[];
   standings: AgentStanding[];
@@ -300,6 +303,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     changes: options.changes ?? noChanges(options.tasks ?? []),
     ends: options.ends ?? [],
     files: options.files ?? {},
+    compared: options.compared ?? {},
     output: options.output ?? {},
     asks: options.asks ?? [],
     standings: options.standings ?? [],
@@ -315,7 +319,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     system: options.system ?? "macos",
     monitor: monitorAnswers(),
   };
-  await page.addInitScript(({ accounts, readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, cleanUp, sessions: firstSessions, sessionsRead, tasks, inOwnTerminal, inOtherProject, goesOnAs, changes, ends, files, output, asks: firstAsks, standings, talks, talkBefore, earlierTalks, talkSteps, refs, pictures, root, commandLines, over, system, monitor }: InitArgs) => {
+  await page.addInitScript(({ accounts, readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, cleanUp, sessions: firstSessions, sessionsRead, tasks, inOwnTerminal, inOtherProject, goesOnAs, changes, ends, files, compared, output, asks: firstAsks, standings, talks, talkBefore, earlierTalks, talkSteps, refs, pictures, root, commandLines, over, system, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { on?: boolean };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown; unregisterCallback?: unknown };
     const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: sessionsRead, pulse, load, buildOutput };
@@ -763,7 +767,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     };
 
     /** What the Work screen asks while it only stands there: a spec that starts or ends a task needs an answer of its own. */
-    const told = { changes, files, ends };
+    const told = { changes, files, compared, ends };
     target.__workStatusTold = (next: Partial<typeof told>) => { Object.assign(told, next); };
     const reportRequest = "When the work is over, end your last message with these four headings, in English exactly as here: `Did:`, `Decided:`, `Left out:`, `Not checked:`. Under each write a short list in the language of this message: what you did, what you decided for me, what I asked for that you left out and why, and what you did not check. Write `- None` where there is nothing. Put the name of a file in backticks.";
     const startedWork: Record<string, (args: Args) => unknown> = {
@@ -781,6 +785,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       },
       started_work_changes: () => structuredClone(told.changes),
       started_work_file: ({ path }) => structuredClone(told.files[String(path)]) ?? new Promise(() => undefined),
+      worktree_file_compare: ({ path }) => structuredClone(told.compared[String(path)]) ?? new Promise(() => undefined),
       started_work_preview: ({ branch, message, goesOnWith }) => {
         const there = refs.branches.find(({ name }) => goesOnWith === `refs/heads/${name}`);
         const isRemoteOnly = String(goesOnWith ?? "").startsWith("refs/remotes/");

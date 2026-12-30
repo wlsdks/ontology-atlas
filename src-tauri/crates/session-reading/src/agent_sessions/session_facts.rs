@@ -25,8 +25,8 @@ pub(crate) struct SessionFacts {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(any(test, feature = "typescript"), ts(optional))]
     pub(crate) steps: Option<AgentSteps>,
-    /// The listed sessions that wrote to this one in the last hour, oldest first; absent while the
-    /// steps read is off.
+    /// The listed sessions that wrote to this one in the last 15 minutes, oldest first; absent
+    /// while the steps read is off.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(any(test, feature = "typescript"), ts(optional, as = "Option<_>"))]
     pub(crate) heard_from: Vec<HeardFrom>,

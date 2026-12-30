@@ -1,11 +1,11 @@
-//! Which sessions wrote to one session in the last hour, and when; never what they said.
+//! Which sessions wrote to one session in the last 15 minutes, and when; never what they said.
 
 use std::collections::BTreeSet;
 
 use super::super::session_facts::HeardFrom;
 use super::records::Record;
+use crate::step_trail::WINDOW_MS;
 
-const KEPT_MS: i64 = 60 * 60 * 1000;
 const MOST_KEPT: usize = 200;
 
 /// By time, then sender.
@@ -23,9 +23,9 @@ impl Heard {
         }
     }
 
-    /// Those of the hour before `now_ms`, oldest first; older ones are forgotten. O(messages).
+    /// Those of the window before `now_ms`, oldest first; older ones are forgotten. O(messages).
     pub(crate) fn read(&mut self, now_ms: i64) -> Vec<HeardFrom> {
-        self.0 = self.0.split_off(&(now_ms - KEPT_MS, 0));
+        self.0 = self.0.split_off(&(now_ms - WINDOW_MS, 0));
         self.0
             .iter()
             .map(|(at_ms, from_pid)| HeardFrom {

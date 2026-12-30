@@ -52,6 +52,7 @@ export function sessionOf(number: number, agent: Partial<RunningAgent> = {}, ses
       contextTokens: null,
       answeredAtMs: null,
       toolUsesPer20s: [],
+      heardFrom: [],
       seenKey: null,
       ...agent,
     },

@@ -15,7 +15,7 @@ const NOW = FIXTURE_NOW_MS;
 const MINUTE = 60_000;
 const activityOf = (patch: Partial<WorktreeActivity> = {}) => ({ uncommitted: 0, unpushed: 0, onBase: false, files: [], removedFiles: [], committedFiles: [], commits: [], ...patch }) as unknown as WorktreeActivity;
 const lineOf = (worktree: Partial<WorktreeRow>, patch: Partial<BoardLine> = {}): BoardLine =>
-  ({ key: 'k1', group: 'works', name: 'One', now: { is: 'works' }, agent: null, worktree: { missing: false, standing: 'ahead', ahead: 1, ...worktree } as WorktreeRow, meets: [], counts: 'steps', hour: [], sinceMs: null, ...patch });
+  ({ key: 'k1', group: 'works', name: 'One', now: { is: 'works' }, agent: null, worktree: { missing: false, standing: 'ahead', ahead: 1, ...worktree } as WorktreeRow, meets: [], talks: [], counts: 'steps', hour: [], sinceMs: null, ...patch });
 const isAt = (line: BoardLine, activity: WorktreeActivity | undefined) => {
   const steps = workStepsOf(line, activity);
   return steps && (WORK_STEPS.find((step) => steps[step] === 'now') ?? 'over');

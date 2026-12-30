@@ -53,7 +53,7 @@ fn a_message_of_a_listed_session_is_told_by_sender_and_time_alone() {
     let mut of_a_helper = sent.clone();
     of_a_helper["kind"] = json!("task");
     for record in [
-        at_rest(&plants.repo, at(70), &sent),
+        at_rest(&plants.repo, at(16), &sent),
         at_rest(&plants.repo, at(5), &sent),
         while_it_worked(&plants.repo, at(3), &sent),
         at_rest(&plants.repo, at(2), &told_by_nobody),

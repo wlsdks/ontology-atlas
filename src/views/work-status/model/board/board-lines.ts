@@ -5,6 +5,7 @@ import type { SeenDoing, WorkRow } from '@/widgets/work-monitor';
 
 import { doesOf, type StepDoes } from './step-does';
 import { meetingsOf, type SharedFile } from './shared-files';
+import { talksOf, type Talk } from './talks';
 
 /** In the order they stand: who needs the person first, what is over last. */
 export const BOARD_GROUPS = ['asks', 'failed', 'works', 'left', 'unchanged', 'merged'] as const;
@@ -51,6 +52,8 @@ export interface BoardLine {
   worktree: WorktreeRow | null;
   /** The lines that write the same files. */
   meets: { key: string; name: string; files: SharedFile[] }[];
+  /** The lines whose agents wrote with this one's in the last 15 minutes. */
+  talks: readonly Talk[];
   /** What the last hour's bars count: its agent's steps, or files that changed where no steps are read. */
   counts: 'steps' | 'files';
   hour: readonly { atMs: number; count: number }[];
@@ -132,7 +135,7 @@ function linesOf({ agents, worktrees, activity, pulse, nowMs }: BoardRead): Boar
         : goesOn !== false
           ? { group: 'works', now: worksNow(board, nowMs) }
           : restsNow(worktree, worktree ? activity.get(worktree.id) : undefined, board.changedFiles);
-    return { key: row.key, name, agent: board, worktree, meets: [], ...stands, ...hourOf(worktree, agent) };
+    return { key: row.key, name, agent: board, worktree, meets: [], talks: [], ...stands, ...hourOf(worktree, agent) };
   });
   for (const worktree of worktrees) {
     if (taken.has(worktree.id)) continue;
@@ -141,7 +144,7 @@ function linesOf({ agents, worktrees, activity, pulse, nowMs }: BoardRead): Boar
     const stands = helped === undefined ? restsNow(worktree, activity.get(id)) : { group: 'works' as const, now: { is: 'subagentOf' as const, name: helped } };
     // The project's own folder is no worktree somebody made: it stands here for what it holds alone.
     if (worktree.mainCheckout && stands.group === 'unchanged') continue;
-    lines.push({ key: `worktree:${id}`, name: worktree.branch ?? worktree.path, agent: null, worktree, meets: [], ...stands, ...hourOf(worktree, null) });
+    lines.push({ key: `worktree:${id}`, name: worktree.branch ?? worktree.path, agent: null, worktree, meets: [], talks: [], ...stands, ...hourOf(worktree, null) });
   }
   return lines;
 }
@@ -165,6 +168,11 @@ function withMeetings(lines: readonly BoardLine[], activity: BoardRead['activity
   });
 }
 
+function withTalks(lines: readonly BoardLine[]): BoardLine[] {
+  const talks = talksOf(lines.map(({ key, name, agent }) => ({ key, name, pid: (agent && agentOf(agent)?.pid) ?? null, heardFrom: (agent && agentOf(agent)?.heardFrom) ?? [] })));
+  return talks.size === 0 ? [...lines] : lines.map((line) => (talks.has(line.key) ? { ...line, talks: talks.get(line.key)! } : line));
+}
+
 const sinceOf = ({ now }: BoardLine) => ('sinceMs' in now ? (now.sinceMs ?? Number.MAX_SAFE_INTEGER) : Number.MAX_SAFE_INTEGER);
 
 /** Those that meet stand together and first, then those nothing moves in, the longest first; the others keep the order they came in, so no row moves with a step. */
@@ -186,7 +194,7 @@ function inPlace(key: BoardGroupKey, lines: readonly BoardLine[]): BoardLine[] {
 
 /** The board, decided with no screen; a group with no line is not there. */
 export function boardOf(read: BoardRead): BoardGroup[] {
-  const lines = withMeetings(linesOf(read), read.activity, read.nowMs);
+  const lines = withTalks(withMeetings(linesOf(read), read.activity, read.nowMs));
   return BOARD_GROUPS.flatMap((key) => {
     const own = lines.filter(({ group }) => group === key);
     return own.length === 0 ? [] : [{ key, lines: inPlace(key, own) }];

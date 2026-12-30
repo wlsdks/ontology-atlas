@@ -193,7 +193,7 @@
     "cancel": "Cancel"
   },
   "live": {
-    "status": "Every 5 seconds while Work or This computer is open, or a ticket whose agent works, Atlas reads from {tool}'s own session files on this computer the last 15 minutes of each agent's and subagent's steps: the command or tool, what it works on, when each started and ended, whether it failed, the question it asks, a subagent's task, a script's description and the context size. It keeps all of this in memory only, never writes it down or sends it, and drops it when you switch this off.",
+    "status": "Every 5 seconds while Work or This computer is open, or a ticket whose agent works, Atlas reads from {tool}'s own session files on this computer the last 15 minutes of each agent's and subagent's steps: the command or tool, what it works on, when each started and ended, whether it failed, the question it asks, a subagent's task, a script's description, the context size and, where another session wrote to it, which one and when, never what it said. It keeps all of this in memory only, never writes it down or sends it, and drops it when you switch this off.",
     "off": "Atlas reads no step, so each row shows only its state."
   },
   "words": {
@@ -1348,11 +1348,34 @@
       "says": "{name} changed the same file",
       "more": "and {count} more",
       "goTo": "Go to {name}",
-      "when": "Here {mine}, in {name} {theirs}"
+      "when": "Here {mine}, in {name} {theirs}",
+      "compare": "Compare changes"
     },
     "answerInTerminal": "Answer in the terminal",
     "testsUnknown": "Tests not checked",
     "hourSteps": "Steps in every 2 minutes",
-    "hourFiles": "Files changed in every 2 minutes"
+    "hourFiles": "Files changed in every 2 minutes",
+    "compare": {
+      "name": "{file}, two changes compared",
+      "close": "Close comparison",
+      "files": "Files both changed",
+      "moved": "Changed again, show the new one",
+      "unknown": "The two worktrees began from different versions of this file, so Atlas cannot tell whether these are the same lines.",
+      "says": {
+        "same": "{count, plural, one {Both changed the same lines in # place.} other {Both changed the same lines in # places.}} Merged as they are, they conflict.",
+        "alike": "Both made the same change.",
+        "apart": "Same file, but no line changed by both."
+      },
+      "onlyIn": "Only in {name}",
+      "alike": "Changed alike"
+    },
+    "talks": {
+      "name": "Sessions it wrote with",
+      "sent": "{sent} sent",
+      "received": "{received} received",
+      "both": "{sent} sent · {received} received",
+      "withOpen": "Wrote with the session you have open",
+      "since": "last 15 minutes"
+    }
   }
 }
