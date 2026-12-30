@@ -98,7 +98,7 @@ impl PlainKind {
         }
         match program.name.as_str() {
             "bash" | "zsh" | "sh" | "fish" => Some(Self::Terminal),
-            "com.apple.WebKit.WebContent" => Some(Self::WebPage),
+            helper if helper.starts_with("com.apple.WebKit.") => Some(Self::WebPage),
             "node" => Some(Self::Node),
             "python3" | "Python" => Some(Self::Python),
             "cargo" | "rustc" => Some(Self::Rust),

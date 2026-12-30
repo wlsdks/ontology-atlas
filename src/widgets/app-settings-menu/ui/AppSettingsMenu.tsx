@@ -425,7 +425,7 @@ export function AppSettingsMenu({
                     navRef={navRef}
                     heading={
                       <div className="sticky left-0 flex min-w-0 items-center gap-2 px-1 min-h-6 pb-1">
-                        <AtlasIcon name="settings" size={ICON_SIZE.md} className="shrink-0 text-[color:var(--color-indigo-accent)]" />
+                        <AtlasIcon name="settings" size={ICON_SIZE.md} className="shrink-0 text-[color:var(--color-text-tertiary)]" />
                         <h2
                           id={titleId}
                           className="truncate text-body-lg font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]"
