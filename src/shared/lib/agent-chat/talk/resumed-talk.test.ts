@@ -4,7 +4,7 @@ import type { TalkView } from '@/shared/contract/task-asks';
 
 import { createResumedTalk, LOADS_WITHIN_MS, TOLD_WITHIN_MS } from './resumed-talk';
 import type { TaskTalk, TaskTalkState } from './task-talk';
-import { askedOf, lineOf, saidOf, talkOf } from './talk.fixture';
+import { askedOf, lineOf, ran, saidOf, talkOf } from './talk.fixture';
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -73,6 +73,8 @@ it('waits until all that stood is told again, not for its first line', () => {
   const one = reopened();
   one.tell({ ...before, stands: 'no-turn', lines: before.lines.slice(0, 1) });
   expect([one.talk.read().isStandIn, words(one)]).toEqual([true, ['p', 'w']]);
+  one.tell({ ...before, stands: 'no-turn', lines: [before.lines[0]!, lineOf('s', ran('ls'))] });
+  expect(one.talk.read().isStandIn, 'a step is no word').toBe(true);
   one.tell({ ...before, stands: 'no-turn' });
   expect(one.talk.read().isStandIn).toBeUndefined();
 });

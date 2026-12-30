@@ -9,11 +9,12 @@ export const LOADS_WITHIN_MS = 12_000;
 /** The old words are told anew one by one, within a fifth of a second. A record that holds fewer than stood here is waited for no longer. */
 export const TOLD_WITHIN_MS = 1000;
 
-const heldOf = ({ earlier, lines }: Pick<TalkView, 'earlier' | 'lines'>) => earlier + lines.length;
+/** What was said, not all lines: a terminal tells of more beside it than the program's own record. */
+const wordsIn = ({ lines }: Pick<TalkView, 'lines'>) => lines.filter(({ body }) => body.kind === 'person' || body.kind === 'words').length;
 
 /** It is known that no words will come. An end alone does not say so. */
 const isSilent = ({ talk, isUnread }: TaskTalkState): boolean => isUnread || talk?.hears === 'nothing' || talk?.hears === 'unreadable' || talk?.hears === 'no-more';
-const hasBegun = ({ talk }: TaskTalkState): boolean => talk?.hears === 'yes' && (heldOf(talk) > 0 || talk.hasUnheardPast);
+const hasBegun = ({ talk }: TaskTalkState): boolean => talk?.hears === 'yes' && (talk.lines.length > 0 || talk.earlier > 0 || talk.hasUnheardPast);
 
 /** What was said `before` goes on standing until the agent that opens it again tells the same and more, so the page never goes blank between. */
 export function createResumedTalk(next: TaskTalk, before: TalkView): TaskTalk {
@@ -35,7 +36,7 @@ export function createResumedTalk(next: TaskTalk, before: TalkView): TaskTalk {
   const hear = (isWaitOver = false) => {
     const now = next.read();
     if (isIn && hasBegun(now)) tells ??= deadline(() => hear(true), TOLD_WITHIN_MS);
-    if (isIn && (isWaitOver || isSilent(now) || (hasBegun(now) && heldOf(now.talk!) >= heldOf(before)))) {
+    if (isIn && (isWaitOver || isSilent(now) || (hasBegun(now) && wordsIn(now.talk!) >= wordsIn(before)))) {
       // The same words come under other names, so all of them are drawn anew.
       onTopMoves?.();
       isIn = false;
