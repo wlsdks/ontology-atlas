@@ -102,7 +102,7 @@ fn base_branches(common: &Path) -> Vec<String> {
     remote_head
         .into_iter()
         .chain(
-            git_calls::base_line::BASE_CANDIDATES
+            git_calls::base_line::USUAL_NAMES
                 .iter()
                 .map(ToString::to_string),
         )

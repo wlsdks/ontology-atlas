@@ -2,9 +2,10 @@
 //! output when Git exits 0.
 
 use std::collections::HashMap;
+use std::convert::Infallible;
 
-/// Tried after `origin/HEAD` names none.
-pub const BASE_CANDIDATES: &[&str] = &["main", "master"];
+use main_line::{HEADS, MainLine, ORIGIN};
+pub use main_line::{USUAL_NAMES, named_by_origin};
 
 /// Long-lived branches work is merged into, after the one `origin/HEAD` names: `main` or
 /// `master`, or `develop` and its spellings where releases merge to `main` only now and then.
@@ -16,20 +17,36 @@ pub fn is_integration_name(branch: &str) -> bool {
     INTEGRATION_CANDIDATES.contains(&branch)
 }
 
-/// A branch and the reference it is measured at (`base_reference`).
+/// A branch, the reference it is measured at (`base_reference`), and its newest commit here and on origin.
 pub struct BaseLine {
     pub branch: String,
     pub reference: String,
+    pub here: Option<String>,
+    pub on_origin: Option<String>,
+}
+
+impl BaseLine {
+    fn of(read: &impl Fn(&[&str]) -> Option<String>, line: MainLine) -> Option<Self> {
+        let reference = choose_reference(read, line.name_here(), line.name_on_origin())?;
+        Some(Self {
+            branch: line.branch,
+            reference,
+            here: line.here,
+            on_origin: line.on_origin,
+        })
+    }
 }
 
 /// The base branch: the one `origin/HEAD` names, else `main`, else `master`, the first that exists.
 pub fn base_line(read: &impl Fn(&[&str]) -> Option<String>) -> Option<BaseLine> {
-    remote_default(read)
-        .into_iter()
-        .chain(BASE_CANDIDATES.iter().map(ToString::to_string))
-        .find_map(|branch| {
-            base_reference(read, &branch).map(|reference| BaseLine { branch, reference })
-        })
+    let line = MainLine::first_there(remote_default(read), |name| tip_of(read, name))?;
+    BaseLine::of(read, line)
+}
+
+fn tip_of(read: &impl Fn(&[&str]) -> Option<String>, reference: &str) -> Option<String> {
+    let tip = read(&["rev-parse", "--verify", "--quiet", reference])?;
+    let tip = tip.trim();
+    (!tip.is_empty()).then(|| tip.to_string())
 }
 
 /// The line the checked-out work merges into. A checkout on an integration branch reads that
@@ -49,12 +66,7 @@ fn merged_line(
     }
     let patterns: Vec<String> = names
         .iter()
-        .flat_map(|name| {
-            [
-                format!("refs/heads/{name}"),
-                format!("refs/remotes/origin/{name}"),
-            ]
-        })
+        .flat_map(|name| [format!("{HEADS}{name}"), format!("{ORIGIN}{name}")])
         .collect();
     // `--head` always prints HEAD, so Git exits 0 and an empty answer means a failed read;
     // `show-ref` matches whole trailing components, so `dev/...` branches never list.
@@ -66,17 +78,10 @@ fn merged_line(
         .filter_map(|line| line.split_once(' '))
         .map(|(tip, name)| (name.trim().to_string(), tip.to_string()))
         .collect();
-    let exists = |reference: &str| tips.contains_key(reference);
-    let mut lines = Vec::new();
-    for branch in names {
-        let local = format!("refs/heads/{branch}");
-        let remote = format!("refs/remotes/origin/{branch}");
-        let local = exists(&local).then_some(local);
-        let remote = exists(&remote).then_some(remote);
-        if let Some(reference) = choose_reference(read, local, remote) {
-            lines.push(BaseLine { branch, reference });
-        }
-    }
+    let there = names
+        .into_iter()
+        .filter_map(|branch| MainLine::of_branch(branch, |name| tips.get(name).cloned()));
+    let mut lines: Vec<BaseLine> = there.filter_map(|line| BaseLine::of(read, line)).collect();
     let checked_out = read(&["symbolic-ref", "--quiet", "HEAD"])
         .and_then(|name| name.trim().strip_prefix("refs/heads/").map(str::to_string));
     if let Some(index) =
@@ -106,7 +111,10 @@ pub fn merged_line_tip(
     read: &impl Fn(&[&str]) -> Option<String>,
 ) -> Option<(String, Option<String>)> {
     let (line, mut tips) = merged_line(read).ok()?;
-    if let Some(BaseLine { branch, reference }) = line {
+    if let Some(BaseLine {
+        branch, reference, ..
+    }) = line
+    {
         return Some((tips.remove(&reference)?, Some(branch)));
     }
     let head = read(&["rev-parse", "--verify", "HEAD"])?.trim().to_string();
@@ -115,15 +123,8 @@ pub fn merged_line_tip(
 
 /// The reference the base branch is measured at (`choose_reference`).
 pub fn base_reference(read: &impl Fn(&[&str]) -> Option<String>, branch: &str) -> Option<String> {
-    let local = format!("refs/heads/{branch}");
-    let remote = format!("refs/remotes/origin/{branch}");
-    let exists = |reference: &str| {
-        read(&["rev-parse", "--verify", "--quiet", reference])
-            .is_some_and(|head| !head.trim().is_empty())
-    };
-    let local = exists(&local).then_some(local);
-    let remote = exists(&remote).then_some(remote);
-    choose_reference(read, local, remote)
+    let line = MainLine::of_branch(branch.to_string(), |name| tip_of(read, name))?;
+    choose_reference(read, line.name_here(), line.name_on_origin())
 }
 
 /// Pull requests merge on the remote and the local branch is often left behind, so the fetched
@@ -156,11 +157,8 @@ fn choose_reference(
 }
 
 fn remote_default(read: &impl Fn(&[&str]) -> Option<String>) -> Option<String> {
-    read(&["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"]).and_then(|name| {
-        name.trim()
-            .strip_prefix("refs/remotes/origin/")
-            .map(str::to_string)
-    })
+    let Ok(named) = named_by_origin(|args| Ok::<_, Infallible>(read(args)));
+    named
 }
 
 #[cfg(test)]

@@ -215,22 +215,9 @@ impl Census {
         let line =
             git_calls::base_line::base_line(&|args: &[&str]| read(root, args)).ok_or("no-base")?;
         let base_branch = line.branch;
-        let remote_ref = format!("refs/remotes/origin/{base_branch}");
-        let local_ref = format!("refs/heads/{base_branch}");
-        let verify = |reference: &str| {
-            trimmed(
-                root,
-                &[
-                    "rev-parse",
-                    "--verify",
-                    "--quiet",
-                    &format!("{reference}^{{commit}}"),
-                ],
-            )
-        };
         let base_sha = match fetch {
-            FetchState::NoRemote => verify(&local_ref),
-            _ => verify(&remote_ref).or_else(|| verify(&local_ref)),
+            FetchState::NoRemote => line.here,
+            _ => line.on_origin.or(line.here),
         }
         .ok_or("no-base")?;
         let first_parent = read(root, &["rev-list", "--first-parent", &base_sha])

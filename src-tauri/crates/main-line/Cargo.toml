@@ -1,0 +1,19 @@
+[package]
+name = "main-line"
+version = "0.1.0"
+description = "Which branch of a repository is main, and where it stands here and on origin"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "repository"
+stands_on = []
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true
