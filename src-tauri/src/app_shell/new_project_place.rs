@@ -1,7 +1,7 @@
 //! Where the person shows the folder a cloned or an empty project goes into. It comes from the system's own
 //! panel alone, never from the page.
 
-use git_history::NewProjects;
+use crate::NewProjects;
 use tauri::State;
 
 /// Has the person pick the folder. Whether one was taken: `None` when they chose nothing, and false for a

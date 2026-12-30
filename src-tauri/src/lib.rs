@@ -39,7 +39,7 @@ use git_calls::{
     runner::{end_runs, environment_before_hardening, hardened_repository},
     worktree_places::{resolve_as_far_as_it_exists, worktree_folders},
 };
-use git_history::ToolReplies;
+use git_history::{NewProjects, ToolReplies};
 #[cfg(test)]
 use git_review::changed_file_count;
 use git_review::is_picture;
@@ -603,7 +603,7 @@ fn register_operations<R: tauri::Runtime>(
 
 /// The folder the person shows for new projects is kept beside the reads that make one there.
 fn new_projects_of<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> git_history::reads::Reads {
-    let projects = git_history::NewProjects::default();
+    let projects = NewProjects::default();
     app.manage(projects.clone());
     git_history::reads::Reads::beside(projects)
 }
