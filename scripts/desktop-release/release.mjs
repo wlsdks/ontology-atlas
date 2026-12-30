@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 
 import { missingChangeRecord, refuseLanding } from "../lib/landing/pr-land/landing-refusals.mjs";
 import { isReleaseTag, parseReleaseTag } from "../lib/release-tag.mjs";
+import { askForMacAgain } from "./ask-for-mac-again.mjs";
 import { downloadFactsBranch, openDownloadFacts } from "./release-run/download-facts.mjs";
 import { withOwnCheckout } from "./release-run/own-checkout.mjs";
 import { attempt, createRun, gitBin, pnpmBin, refuseRealProgramsUnderTest, sleep } from "./release-run/programs.mjs";
@@ -242,6 +243,7 @@ function makeSteps(options) {
         }
         unanswered = 0;
         if (JSON.parse(answer.output).status === "completed" || JSON.parse(waiting.output).some((each) => each.environment?.name === PUBLICATION_ENVIRONMENT)) return null;
+        askForMacAgain({ repo, runId: watched.databaseId, log });
       }
       return { stop: `GitHub did not answer about run ${watched.databaseId}. The release goes on there: ${watched.url}` };
     },

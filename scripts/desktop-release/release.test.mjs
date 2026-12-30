@@ -52,8 +52,21 @@ if (line.startsWith("pr list")) {
   save();
   if (state.dieAfterDispatch) { delete state.dieAfterDispatch; save(); process.exit(1); }
 } else if (/actions\\/runs\\/7$/.test(line)) {
+  if (state.macWaits) {
+    // Asked for the first time, then cancelled, then under way again.
+    out({ ...state.runs[0], run_attempt: 1, ...(state.macWaits === "cancelled" ? { status: "completed", conclusion: "cancelled" } : {}) });
+    process.exit(0);
+  }
   if (state.runs[0].status === "in_progress") { state.runs[0].status = "waiting"; state.release = "draft"; save(); }
   out(state.runs[0]);
+} else if (/actions\\/runs\\/7\\/jobs\\?/.test(line)) {
+  out({ jobs: [{ name: "Sign", status: "queued", labels: ["macos-15"], runner_name: "", created_at: "2026-01-01T00:00:00Z" }] });
+} else if (line.startsWith("run cancel 7 ")) {
+  state.macWaits = "cancelled";
+  save();
+} else if (line.startsWith("run rerun 7 --failed ")) {
+  state.macWaits = null;
+  save();
 } else if (/actions\\/runs\\/7\\/pending_deployments$/.test(line)) {
   out(state.runs[0].status === "waiting" ? [{ environment: { id: 77, name: "release" } }] : []);
 } else {
@@ -365,6 +378,17 @@ test("a command stopped right after the dispatch watches that run and starts no 
     assert.equal(next.status, 0, next.stderr);
     assert.deepEqual(next.steps, []);
     assert.match(next.stdout, /waits for a person/);
+  });
+});
+
+test("signing that got no macOS runner is asked for again while the run is watched", () => {
+  withRelease(({ release, setState, alreadyTagged }) => {
+    alreadyTagged({ status: "in_progress", conclusion: null });
+    setState({ macWaits: "queued" });
+    const result = release([`--tag=${TAG}`]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(result.calls.filter((call) => /^gh run (?:cancel|rerun)/.test(call)), ["gh run cancel 7 --repo wlsdks/ontology-atlas", "gh run rerun 7 --failed --repo wlsdks/ontology-atlas"]);
+    assert.match(result.stdout, /asked for again[\s\S]*waits for a person/);
   });
 });
 

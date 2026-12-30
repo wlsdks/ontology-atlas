@@ -1,24 +1,27 @@
 #!/usr/bin/env node
 /**
  * Brings one commit to where its release lacks nothing: every check a release reads is green and every
- * file it ships is built and attested. It starts only what is missing, in the order of `stagesOf`, stops
+ * file it ships is built and attested. It starts all that is missing at once, stops
  * when one is red, and exits 0 only at the end, so what follows (landing, tag, signing) starts from
  * a finished preparation. Run it in the background, and again after any stop: what passed stands.
  *
  * The release takes the runs while the tag's Git tree is this one, and the files also when only tests
  * changed since (`../later-changes.mjs`).
  *
- *   pnpm desktop:release-prepare -- --ref=<version branch or tag> [--channel=stable|beta] [--wait-minutes=<n> for each stage] [--poll-seconds=<n>] [--repo=owner/name]
+ *   pnpm desktop:release-prepare -- --ref=<version branch or tag> [--channel=stable|beta] [--wait-minutes=<n>] [--poll-seconds=<n>] [--repo=owner/name]
  */
 import { spawnSync } from "node:child_process";
 
-import { startCheck, stagesOf } from "./release-checks.mjs";
+import { askForMacAgain } from "../ask-for-mac-again.mjs";
+import { checksOf, startCheck } from "./release-checks.mjs";
 import { CHANNEL, REPO, ghJson, parseOptions } from "./release-files.mjs";
 
 const PREFIX = "release-prepare";
 const log = (line) => console.log(`[${PREFIX}] ${line}`);
 /** GitHub lists a started run within seconds. After this many looks without one, it was cancelled or never came. */
 const LOOKS_FOR_A_START = 4;
+/** A macOS runner asked for again comes at once or not, so the next look is soon after its minute. */
+const LOOK_AFTER_ASKING_SECONDS = 65;
 
 /** What `admit-release` runs on the tag that a pushed tree can already fail. */
 const ADMISSION_CHECKS = ["download:release-facts:check"];
@@ -77,8 +80,8 @@ function redText(verdicts, { repo }) {
   ].join("\n");
 }
 
-/** Starts what a stage lacks and waits until all of it is green; throws once one is red. */
-async function finishStage({ name, checks }, target, { waitMinutes, pollSeconds, beforeStart }) {
+/** Starts what is missing and waits until all of it is green; throws once one is red. */
+async function finishChecks(checks, target, { waitMinutes, pollSeconds, beforeStart }) {
   const deadline = Date.now() + waitMinutes * 60_000;
   /** Each check started here, with the looks since. */
   const started = new Map();
@@ -97,11 +100,15 @@ async function finishStage({ name, checks }, target, { waitMinutes, pollSeconds,
       if (looks > LOOKS_FOR_A_START) throw new Error(`${check.file} was started on ${target.ref}, but no run of it counts: ${verdict.message} It was probably cancelled. Run this again to start another.`);
       started.set(check, looks);
     }
-    if (verdicts.every(({ verdict }) => verdict.ok)) return log(`${name}: all green on ${target.sha}`);
+    if (verdicts.every(({ verdict }) => verdict.ok)) return;
     const waiting = verdicts.filter(({ verdict }) => !verdict.ok).map(({ check, verdict }) => (started.has(check) && isStartable(verdict) ? `${check.file} was just started` : verdict.message));
-    if (Date.now() >= deadline) throw new Error(`${name} is not finished on ${target.ref}: ${waiting.join(" ")} Run this again to go on.`);
+    if (Date.now() >= deadline) throw new Error(`the checks are not finished on ${target.ref}: ${waiting.join(" ")} Run this again to go on.`);
     log(`waiting: ${waiting.join(" ")}`);
-    await new Promise((resolve) => setTimeout(resolve, pollSeconds * 1000));
+    const asked = verdicts
+      .filter(({ check, verdict }) => check.needsMac && verdict.state === "running" && verdict.run)
+      .filter(({ verdict }) => askForMacAgain({ repo: target.repo, runId: verdict.run.databaseId, log }));
+    const seconds = asked.length > 0 ? Math.min(pollSeconds, LOOK_AFTER_ASKING_SECONDS) : pollSeconds;
+    await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
   }
 }
 
@@ -122,11 +129,7 @@ async function main(argv) {
     requireMainsWorkflows(target);
     requireNewestRelease(target);
   };
-  const stages = stagesOf(target);
-  // A result of the first stage can fall away during the second, such as files whose pair was not built after all.
-  do {
-    for (const stage of stages) await finishStage(stage, target, { waitMinutes: Number(waitMinutes), pollSeconds: Number(pollSeconds), beforeStart });
-  } while (stages.some(({ checks }) => checks.some((check) => !judged(check).ok)));
+  await finishChecks(checksOf(target), target, { waitMinutes: Number(waitMinutes), pollSeconds: Number(pollSeconds), beforeStart });
   beforeStart();
   log(`ready: ${sha}. Its release lacks nothing: land it, then tag it and dispatch the release (pnpm desktop:release does both).`);
 }
