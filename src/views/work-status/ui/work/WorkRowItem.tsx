@@ -111,9 +111,9 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
       data-waits={waits || undefined}
       data-unread={isUnread || undefined}
       onContextMenu={onCard && ((event) => { event.preventDefault(); onCard(event.currentTarget); })}
-      className={cn('group/row relative overflow-hidden', stem ? rowOnGroundClass(chosen) : rowClass(chosen))}
+      className={cn('group/row relative overflow-hidden', stem ? cn('mx-1', stem === 'worktree' && 'pl-8.25') : rowClass(chosen))}
     >
-      {stem ? <Stem place={stem} /> : null}
+      {stem ? <Stem place={stem} isLit={chosen} /> : null}
       <button
         type="button"
         data-row-button={row.key}
@@ -127,7 +127,7 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
           else return;
           event.preventDefault();
         } : undefined}
-        className={cn('grid min-h-13 grid-cols-[0.875rem_minmax(0,1fr)_auto] content-center items-center gap-x-2.5 gap-y-0.5 py-1.75', rowPressClass, stem === 'worktree' && 'pl-10')}
+        className={cn('grid min-h-13 grid-cols-[0.875rem_minmax(0,1fr)_auto] content-center items-center gap-x-2.5 gap-y-0.5 py-1.75', rowPressClass, stem && rowOnGroundClass(chosen), stem === 'worktree' && 'pl-1.75')}
       >
         <span className="grid size-3.5">{glyph ? <StateGlyph glyph={glyph} isQuiet={came?.isUnread === false} /> : null}</span>
         <span className={cn('truncate text-body leading-body', isRenaming && 'invisible', (chosen || waits || isUnread) && 'font-[var(--font-weight-emphasis)]', chosen || waits || isUnseen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>

@@ -18,7 +18,7 @@ export interface WorkRows {
   rows: WorkRow[];
   /** Agents in terminals that are not Atlas's own, and the built-in one, that wait for nothing. */
   elsewhere: ListRow[];
-  /** Agents in Atlas's own terminals that wait for nothing and are no task's: a chat's, or one in a tab of a project's folder. */
+  /** Agents in Atlas's own terminals that wait for nothing and are no task's: a chat's, or one in a tab of any project's folder. */
   inside: ListRow[];
 }
 
@@ -90,8 +90,9 @@ const waitingSince = ({ session }: WorkRow): number => (waitsForPerson(session) 
  * The rows of the list: who waits first, the longest wait before the others, then the tasks from the
  * newest start to the oldest, so a row's place says nothing that changes while its agent works.
  * `endedAtMs` is when each task's agent was seen to end: one that has just ended no longer waits.
+ * `isProjectTab` tells the terminals of other projects' folders, whose agents are read apart from the repository's.
  */
-export function workRowsOf(tasks: readonly StartedTask[], { board, sessions, selected, inTasks, worktrees, switches, nowMs }: Pick<Monitor, 'board' | 'sessions' | 'selected' | 'inTasks' | 'worktrees' | 'switches' | 'nowMs'>, endedAtMs: Readonly<Record<string, number>>): WorkRows {
+export function workRowsOf(tasks: readonly StartedTask[], { board, sessions, selected, inTasks, worktrees, switches, nowMs }: Pick<Monitor, 'board' | 'sessions' | 'selected' | 'inTasks' | 'worktrees' | 'switches' | 'nowMs'>, endedAtMs: Readonly<Record<string, number>>, isProjectTab: (id: string) => boolean = () => false): WorkRows {
   const folderOf = new Map(worktrees.map(({ id, path }) => [id, trimSlash(path)]));
   const inFolder = new Map<string, ListRow[]>();
   const onBoard = listRowsOf(board, sessions);
@@ -115,7 +116,8 @@ export function workRowsOf(tasks: readonly StartedTask[], { board, sessions, sel
   });
   // The chat puts its question among the rows itself, with the answers; its agent's own row would ask it again.
   const asksInChat = new Set(listed.filter((row) => row.agent.tool === 'atlas' && waitsForPerson(row)).map((row) => row.agent.worktreeId));
-  const others = listed.filter((row) => !ofTask.has(row) && !(row.agent.terminal === 'atlas' && asksInChat.has(row.agent.worktreeId)));
+  const inOtherTabs = elsewhere.filter(({ agent }) => agent.worktreeId !== null && isProjectTab(agent.worktreeId)).map((row): ListRow => ({ ...row, agent: { ...row.agent, terminal: 'atlas' } }));
+  const others = [...listed.filter((row) => !ofTask.has(row) && !(row.agent.terminal === 'atlas' && asksInChat.has(row.agent.worktreeId))), ...inOtherTabs];
   rows.push(...others.filter(waitsForPerson).map((session): WorkRow => ({ kind: 'session', key: session.key, session })));
   const startedAt = (row: WorkRow) => (row.kind === 'task' ? row.task.startedAt : 0);
   return {

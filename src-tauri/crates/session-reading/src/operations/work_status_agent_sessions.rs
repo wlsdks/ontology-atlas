@@ -29,7 +29,7 @@ pub(crate) struct WorkStatusAgentSessionsInput {
 
 impl Operation for WorkStatusAgentSessions {
     const NAME: &'static str = "work_status_agent_sessions";
-    const SUMMARY: &'static str = "What each Claude Code session in the repository's worktrees or an open started task says of itself, and how the last read of the list went.";
+    const SUMMARY: &'static str = "What each Claude Code session in the repository's worktrees, an open started task or a project's terminal says of itself, and how the last read went.";
 }
 
 impl Fetch for WorkStatusAgentSessions {
@@ -61,6 +61,7 @@ impl Fetches<WorkStatusAgentSessions> for Running {
         let folders = Folders {
             root,
             tasks: self.open_task_folders(),
+            in_project_terminals: self.in_project_terminals(),
         };
         let read = || {
             sessions_read(
