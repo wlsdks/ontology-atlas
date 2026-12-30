@@ -41,7 +41,7 @@ function FileLine({ file: { path, lines }, when }: { file: ChangedFileLine; when
   return (
     <li title={path} className="flex h-12 items-center justify-between gap-4">
       <span className="grid min-w-0">
-        <span className="truncate font-terminal text-terminal leading-code text-[color:var(--color-text-secondary)] [font-variant-ligatures:none]">{name}</span>
+        <span className="truncate font-terminal text-terminal leading-terminal text-[color:var(--color-text-secondary)] [font-variant-ligatures:none]">{name}</span>
         {folder ? <span className="truncate text-label leading-label text-[color:var(--color-text-tertiary)] [direction:rtl] text-left"><bdi>{folder}</bdi></span> : null}
       </span>
       {lines ? <Lines sum={lines} /> : when ? <span className="flex-none text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">{when}</span> : null}
@@ -143,7 +143,7 @@ export function BoardPanel({ line, monitor, changes, onChoose, onEnter }: BoardP
               <ul>
                 {isByName ? files.map((file) => <FileLine key={file.path} file={file} when={file.atMs === null ? null : ago('ago', { age: age(Math.max(0, nowMs - file.atMs)) })} />) : folders.slice(0, MOST_FOLDERS).map(({ name, files }) => (
                   <li key={name} className="flex h-12 items-center justify-between gap-4">
-                    <span title={name || undefined} className={cn('truncate', name ? 'font-terminal text-terminal leading-code text-[color:var(--color-text-secondary)] [font-variant-ligatures:none]' : 'text-body leading-body text-[color:var(--color-text-secondary)]')}>{name || t('topFolder')}</span>
+                    <span title={name || undefined} className={cn('truncate', name ? 'font-terminal text-terminal leading-terminal text-[color:var(--color-text-secondary)] [font-variant-ligatures:none]' : 'text-body leading-body text-[color:var(--color-text-secondary)]')}>{name || t('topFolder')}</span>
                     <span className="flex-none text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">{t('files', { count: files })}</span>
                   </li>
                 ))}

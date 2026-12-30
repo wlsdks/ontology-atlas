@@ -87,7 +87,7 @@ export function OpenFile({ view, isInTalk = false }: { view: OpenFileView; isInT
           style={cover ? { height: cover.text } : undefined}
           className={cn('min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain [overflow-anchor:none] [scrollbar-width:none]', cover && 'flex-none', FOCUS_CLASS)}
         >
-          <div ref={bodyRef} className="font-terminal text-terminal leading-code [font-variant-ligatures:none] [tab-size:2]">
+          <div ref={bodyRef} className="font-terminal text-terminal leading-terminal [font-variant-ligatures:none] [tab-size:2]">
             {how?.kind === 'renamed' && file ? (
               <p data-testid="work-file-before" className="flex h-9 items-center gap-2.5 pl-16.75 pr-4.5 font-sans text-label leading-label text-[color:var(--color-text-tertiary)]">
                 {t('before')}

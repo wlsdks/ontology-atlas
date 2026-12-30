@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
-import { useIsComputerPanelOpen } from '@/shared/lib/work-status/computer-panel';
+import { useIsComputerPanelOpen } from '@/shared/lib/work-status/bar-panels';
 import { Button } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { Area } from '@/shared/ui/surfaces/area';

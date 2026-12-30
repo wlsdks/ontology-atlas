@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
-import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
+import { usePanelOverBar } from '@/shared/lib/overlays/use-panel-over-bar';
 import { writeLoadRead } from '@/shared/lib/preferences/work-status-preferences';
-import { computerPanel, useIsComputerPanelOpen } from '@/shared/lib/work-status/computer-panel';
+import { computerPanel, useIsComputerPanelOpen } from '@/shared/lib/work-status/bar-panels';
 import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 import { Button } from '@/shared/ui';
 import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
@@ -30,33 +30,13 @@ import { gigabytes } from './units';
 import { useToldFacts } from './use-told-facts';
 import { usedFigure } from './used-figure';
 
-/** A press on the bar toggles by itself, and what opened from inside the panel is a part of it. */
-const PART_OF_IT = '[data-place="computer"], [data-transient-surface], [role="dialog"], [role="listbox"]';
-
 /** What this computer does now, over whatever screen is open: it rises from the bar at the foot of the window and is as high as what it says. */
 export function ComputerPanel({ monitor, readsLine, onChooseFolder, onExited }: { monitor: Monitor; /** What is said of the reads of sessions; none where no repository is read. */ readsLine?: SessionListLine; /** Given where no folder may be read yet, and this computer is read by a folder's grant. */ onChooseFolder?: () => void; onExited?: () => void }) {
   const t = useTranslations('workStatus');
   const connect = useTranslations('codeFolder');
   const navigate = useNavigate({ from: '/$locale' });
   const isOpen = useIsComputerPanelOpen();
-  const panel = useRef<HTMLElement>(null);
-  const close = () => {
-    computerPanel.close();
-    // The keyboard goes back to the press that opened it, unless it is already elsewhere.
-    if (panel.current?.contains(document.activeElement)) document.querySelector<HTMLElement>('[data-place="computer"]')?.focus({ preventScroll: true });
-  };
-  useEscapeLayer({ open: isOpen, onEscape: close, within: [panel] });
-  useEffect(() => {
-    if (!isOpen) return undefined;
-    const onPress = ({ target }: PointerEvent) => {
-      if (target instanceof Element && !target.closest(PART_OF_IT)) computerPanel.close();
-    };
-    document.addEventListener('pointerdown', onPress, true);
-    return () => document.removeEventListener('pointerdown', onPress, true);
-  }, [isOpen]);
-  useEffect(() => {
-    if (isOpen) panel.current?.focus({ preventScroll: true });
-  }, [isOpen]);
+  const panel = usePanelOverBar(computerPanel, isOpen, 'computer');
   const isRead = monitor.platform === 'macos';
   return (
     <>

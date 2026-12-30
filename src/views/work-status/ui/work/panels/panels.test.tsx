@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from 'vitest';
 
-import { bothStandFrom, FIRST_CHOICE, keepChoice, narrowed, openPanels, pressed, readChoice, roomIn } from './panels';
+import { bothStandFrom, FIRST_CHOICE, keepChoice, mostListWidth, narrowed, openPanels, pressed, readChoice, roomIn, type Room } from './panels';
 
 afterEach(() => localStorage.clear());
 
@@ -43,4 +43,13 @@ it('comes back as it was left, and opens both where what was kept cannot be read
   expect(readChoice()).toEqual(left);
   localStorage.setItem('work-panels', '{"wide":{"list":"yes"}}');
   expect(readChoice()).toEqual(FIRST_CHOICE);
+});
+
+it('lets the list grow only into room that nothing beside it needs', () => {
+  const most = (width: number, room: Room) => mostListWidth(width, room, { cell: 7, rem: 16, rail: 52 });
+  expect([most(1920, 'both'), most(1440, 'both'), most(1336, 'both')]).toEqual([420, 404, 300]);
+  // 576 px of the middle stay readable beside the list alone.
+  expect([most(1040, 'one'), most(920, 'one')]).toEqual([404, 284]);
+  expect(most(600, 'none')).toBe(420);
+  expect(most(1316, 'both'), 'never under the usual width').toBe(280);
 });

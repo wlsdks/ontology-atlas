@@ -514,6 +514,12 @@
     "textKept": "入力した内容は残っています。",
     "both": "{first}{then}"
   },
+  "signInLapsed": {
+    "says": "{name, select, none {ターミナルのアカウント} other {{name}のアカウント}}のログインが切れたため、停止しました。",
+    "press": "もう一度ログイン",
+    "typed": "ターミナルでEnterを押すとログインが始まります。終わったら「続けて」と送ると再開します。",
+    "byHand": "ターミナルに/loginと入力してください。"
+  },
   "answerHere": {
     "writeFile": "{file}を書き込もうとしています",
     "changesFile": "ファイルを変更しようとしています",
@@ -1013,7 +1019,7 @@
       "fold": "{project}を折りたたむ",
       "unfold": "{project}を開く",
       "changeFolder": "別のコードフォルダに切り替える",
-      "options": "リストの表示設定",
+      "options": "リストを整理",
       "groupBy": "グループ",
       "byProject": "プロジェクト",
       "byState": "状態",
@@ -1021,7 +1027,16 @@
       "resting": "休止中の仕事",
       "waits": "返事を待っています",
       "works": "作業中",
-      "rests": "休止中"
+      "rests": "休止中",
+      "tasks": "タスク{count}件",
+      "taskOrder": "タスクの順序",
+      "waitingFirst": "返事を待つタスクを先に",
+      "newestFirst": "新しいタスクを先に",
+      "shownProjects": "表示するプロジェクト",
+      "hiddenComesBack": "隠したプロジェクトも、返事を待つタスクがある間は表示されます。",
+      "moved": "{project}、{count}件中{place}番目",
+      "resize": "リストの幅を調整",
+      "resizeHint": "ドラッグで幅を変えられます。ダブルクリックで元の幅に戻ります。"
     }
   },
   "conversation": {

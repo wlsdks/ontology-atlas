@@ -19,6 +19,7 @@ import { RestingStage } from './RestingStage';
 import type { StageLine } from './StageLines';
 import { StageStrip } from './StageStrip';
 import { HooksOffStrip } from './talk/HooksOffStrip';
+import { SignInStrip } from './talk/SignInStrip';
 import type { TaskRests } from './talk/task-rests';
 import type { AgentTalk } from './talk/use-agent-talk';
 import { useEarlierTalk } from './talk/use-earlier-talk';
@@ -240,6 +241,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
       {agent.isRunning && agent.agent && (agent.agent.is === 'starting' || agent.agent.is === 'running') && mayAskTrust && agentTalk.offer !== 'both' ? <StageStrip testId="work-trust" text={agentTalk.offer === 'first' ? ofTalk('first') : t('trust')} /> : null}
       {agentTalk.offer === 'off' ? <HooksOffStrip task={task} /> : null}
       <AgentTerminal task={task.id} folder={task.folder} id={agent.id} terminal={desk.terminal(agent.id)} name={`${name}, ${tool('claudeCode')}${number > 1 ? ` ${number}` : ''}`} isEndSaid={ended} goesOn={goesOn} sessionsReadAtMs={sessionsReadAtMs} onLeave={onLeave} file={file} filePath={filePath} focusFile={focusFile} agentTalk={agentTalk} rests={rests} beginning={isAnswered || ended ? null : <BeginningTask task={task} says={t('agentOpens')} />} nowMs={nowMs} />
+      {agentTalk.place === 'terminal' && !ended ? <SignInStrip key={agent.id} account={task.account} terminal={agent.id} talk={agentTalk.talk} onFocusTerminal={() => desk.terminal(agent.id).focus()} /> : null}
       {agentTalk.place === 'terminal' ? <PassedStrip talk={agentTalk.talk} hasEnded={ended} onOpenTask={onOpenTask} /> : null}
       {isRestSaid ? null : refused ? <StageStrip testId="work-refused" text={refused} /> : null}
       {stillRun > 0 ? <StageStrip testId="work-still-runs" text={t('stillRun', { count: stillRun })} /> : null}

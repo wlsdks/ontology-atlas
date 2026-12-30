@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { WorkRow } from '@/widgets/work-monitor';
 
-import { projectGroupsOf } from './project-groups';
+import { inOwnOrder, projectGroupsOf } from './project-groups';
 
 const taskIn = (repository: string, key: string): WorkRow => ({ kind: 'task', key, task: { ...startedTask, id: key, repository }, session: null, here: [] });
 const nameOf = (path: string) => path.split('/').at(-1)!;
@@ -17,4 +17,11 @@ it('keeps the order of the open projects whoever waits, and puts what belongs to
     ['empty', true, []],
     ['closed', false, ['b']],
   ]);
+});
+
+it('stands in the order the person gave, and one they never moved after those', () => {
+  const group = (path: string) => ({ path, name: path, isOpen: true, rows: [] });
+  const order = (own: string[]) => inOwnOrder(['a', 'b', 'c', 'd'].map(group), own).map(({ path }) => path);
+  expect(order(['c', 'gone', 'a'])).toEqual(['c', 'a', 'b', 'd']);
+  expect(order([])).toEqual(['a', 'b', 'c', 'd']);
 });

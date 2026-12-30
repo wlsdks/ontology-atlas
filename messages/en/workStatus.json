@@ -514,6 +514,12 @@
     "textKept": "What you typed is kept.",
     "both": "{first} {then}"
   },
+  "signInLapsed": {
+    "says": "Stopped: {name, select, none {the terminal account} other {the {name} account}} is no longer signed in.",
+    "press": "Sign in again",
+    "typed": "Press Enter in the terminal to sign in. Once done, send “continue”.",
+    "byHand": "Type /login in the terminal."
+  },
   "answerHere": {
     "writeFile": "Wants to write {file}",
     "changesFile": "Wants to change a file",
@@ -1013,7 +1019,7 @@
       "fold": "Fold {project}",
       "unfold": "Unfold {project}",
       "changeFolder": "Change to another code folder",
-      "options": "List options",
+      "options": "Arrange list",
       "groupBy": "Group by",
       "byProject": "Project",
       "byState": "State",
@@ -1021,7 +1027,16 @@
       "resting": "Resting tasks",
       "waits": "Waiting for you",
       "works": "At work",
-      "rests": "Resting"
+      "rests": "Resting",
+      "tasks": "{count, plural, =1 {1 task} other {{count} tasks}}",
+      "taskOrder": "Task order",
+      "waitingFirst": "Waiting for you first",
+      "newestFirst": "Newest first",
+      "shownProjects": "Projects shown",
+      "hiddenComesBack": "A hidden project comes back while a task in it waits for you.",
+      "moved": "{project}, {place} of {count}",
+      "resize": "Resize the list",
+      "resizeHint": "Drag to widen or narrow. Double-click for the usual width."
     }
   },
   "conversation": {

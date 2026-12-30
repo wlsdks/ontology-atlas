@@ -10,7 +10,7 @@ import { PlanText } from '@/shared/ui/chat-markdown/plan-text';
 
 import { commandSteps } from '../../../model/work/command-steps';
 
-const CODE = 'font-terminal text-terminal leading-code [font-variant-ligatures:none] [tab-size:2]';
+const CODE = 'font-terminal text-terminal leading-terminal [font-variant-ligatures:none] [tab-size:2]';
 const TEXT = `${CODE} whitespace-pre-wrap wrap-anywhere text-[color:var(--color-text-primary)]`;
 /** Letters a row of the card holds; only the height of parts not drawn yet reads it. */
 const COLUMNS = 90;

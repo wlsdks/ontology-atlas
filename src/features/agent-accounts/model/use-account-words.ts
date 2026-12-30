@@ -4,6 +4,7 @@ import type { AccountRefusal } from '@/shared/lib/agent-accounts/agent-accounts-
 import { useClockTime } from '@/shared/lib/locale-text/use-clock-time';
 
 import type { AccountSignIn, AccountState, ShownUsage } from './account-state';
+import { useResetsIn } from './use-resets-in';
 
 /** The seconds the link waits before it says that no answer came yet, and those the shell gets to become ready. */
 const ANSWER_SECONDS = 20;
@@ -29,25 +30,13 @@ export interface UsageWords {
   asOf: string | null;
 }
 
-const MINUTES_OF_DAY = 1440;
-
-/** The time left, rounded up to the minute, in the two largest units; a last minute is one until it is over. */
-export function timeLeftOf(ms: number): { is: 'days'; days: number; hours: number } | { is: 'hours'; hours: number; minutes: number } | { is: 'minutes'; minutes: number } {
-  const minutes = Math.max(1, Math.ceil(ms / 60_000));
-  if (minutes >= MINUTES_OF_DAY) return { is: 'days', days: Math.floor(minutes / MINUTES_OF_DAY), hours: Math.floor((minutes % MINUTES_OF_DAY) / 60) };
-  return minutes >= 60 ? { is: 'hours', hours: Math.floor(minutes / 60), minutes: minutes % 60 } : { is: 'minutes', minutes };
-}
-
 /** What each state of an account, each refusal and each limit is called, whatever draws it. */
 export function useAccountWords(nowMs: number) {
   const t = useTranslations('agents.accounts');
   const tSignedIn = useTranslations('agents.chat');
   const tUsage = useTranslations('navRail.usage');
   const clock = useClockTime(nowMs);
-  const resetsIn = (resetsAt: number) => {
-    const { is, ...left } = timeLeftOf(resetsAt - nowMs);
-    return t(`usage.resetsIn.${is}`, left);
-  };
+  const resetsIn = useResetsIn(nowMs);
   const nameOf = (account: Pick<AccountState, 'isComputer' | 'name'>) => account.name ?? t('computer');
 
   /** Beside the address of the terminal's own account once its name no longer says which it is. */

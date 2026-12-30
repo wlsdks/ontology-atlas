@@ -514,6 +514,12 @@
     "textKept": "적은 내용은 그대로 있어요.",
     "both": "{first} {then}"
   },
+  "signInLapsed": {
+    "says": "{name, select, none {터미널 계정} other {{name} 계정}}의 로그인이 풀려서 멈췄어요.",
+    "press": "다시 로그인",
+    "typed": "터미널에서 Enter를 누르면 로그인이 시작돼요. 마친 뒤 ‘계속’이라고 보내면 이어서 해요.",
+    "byHand": "터미널에 /login을 입력해 주세요."
+  },
   "answerHere": {
     "writeFile": "{file} 파일을 쓰려고 해요",
     "changesFile": "파일을 바꾸려고 해요",
@@ -1013,7 +1019,7 @@
       "fold": "{project} 접기",
       "unfold": "{project} 펼치기",
       "changeFolder": "다른 코드 폴더로 바꾸기",
-      "options": "목록 보기 설정",
+      "options": "목록 정리",
       "groupBy": "묶는 기준",
       "byProject": "프로젝트",
       "byState": "상태",
@@ -1021,7 +1027,16 @@
       "resting": "쉬는 작업",
       "waits": "내 답을 기다림",
       "works": "일하는 중",
-      "rests": "쉬는 중"
+      "rests": "쉬는 중",
+      "tasks": "작업 {count}개",
+      "taskOrder": "작업 순서",
+      "waitingFirst": "답 기다리는 작업 먼저",
+      "newestFirst": "최근에 만든 작업 먼저",
+      "shownProjects": "보일 프로젝트",
+      "hiddenComesBack": "숨긴 프로젝트도 답을 기다리는 작업이 있으면 다시 보여요.",
+      "moved": "{project}, {count}개 중 {place}번째",
+      "resize": "목록 너비 조절",
+      "resizeHint": "끌어서 넓히거나 좁혀요. 두 번 누르면 처음 너비로 돌아가요."
     }
   },
   "conversation": {

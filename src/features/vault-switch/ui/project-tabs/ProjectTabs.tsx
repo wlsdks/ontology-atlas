@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { useLineDrag } from '@/shared/lib/list-rows/use-line-drag';
 import { displayFolderPath } from '@/shared/lib/vault-folder/display-folder-path';
 import { controlClass } from '@/shared/ui/control-class';
 import { Tooltip, TooltipProvider } from '@/shared/ui/hints/tooltip';
@@ -11,7 +12,6 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { tabsThatFit } from '../../lib/tabs-that-fit';
 import { passFocusToNextPane, takePassedFocus } from '../../model/focus-across-panes';
 import { useProjectTabs, type ProjectTabsState, type TabProject } from '../../model/ProjectTabsProvider';
-import { useTabDrag } from '../../model/use-tab-drag';
 import { VaultSwitchChip } from '../VaultSwitchChip';
 import { AddProject } from './AddProject';
 import { MoreProjects, MoreProjectsWidth } from './MoreProjects';
@@ -103,7 +103,7 @@ function TabRow({ projects, onNew }: { projects: ProjectTabsState; onNew: () => 
   const standing = tabs.filter(({ key }) => isShown(key));
   const hidden = tabs.filter(({ key }) => !isShown(key));
   const keys = standing.map(({ key }) => key);
-  const { draggedKey, offsetOf, handlersOf, wasDragged } = useTabDrag({ keys, tabNodes, gapPx: GAP_PX, onArrange: arrange });
+  const { draggedKey, offsetOf, handlersOf, wasDragged } = useLineDrag({ axis: 'x', keys, nodes: tabNodes, gapPx: GAP_PX, onArrange: arrange });
 
   useLayoutEffect(() => {
     if (openTab) takePassedFocus(openTab);

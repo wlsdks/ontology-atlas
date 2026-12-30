@@ -55,16 +55,17 @@ on the right, under
   the lines away. What is typed before the shell is ready goes behind the line; a shell that asks something at its
   start gets no line, and the terminal says so. Claude Code opens in a new tab where the project's account was changed
   since. An agent started so is an ordinary program: no worktree and no task, and its row leaves the list as it ends.
-- **The list.** Each open project is a ground of its own, in the folder's order: its first letter as a sign, its name, and
+- **The list.** Each open project is a ground of its own, in the folder's order until the person drags one by its name or moves it with `⌥↑` and `⌥↓`: its first letter as a sign, its name, and
   under it the branch its own folder is on. A press on it opens that folder's terminals. The
   branch is read again as the window comes back, each minute, and once what ran in one of those terminals is over. A line comes down from the sign:
   an agent that runs in a tab of the project's own folder stands on the line, and each worktree branches off it. The
   list of sessions is read for the project in front alone, so an agent in a tab of another one shows no row yet. The
-  arrow at the name folds a project; a folded one says how many of its agents wait, or
+  arrow at the name, there while the project is pointed at or folded, folds it; a folded one says how many tasks it holds and how many of its agents wait, or
   else work, and is marked while the open row is one of its own. **+** starts a task in it. Inside a
   project the agents of its own folder stand first, then who waits. Each row names the
-  account of its agent, or the agent where it has one account alone. **List options** groups by project or by state and
-  hides the resting tasks or the agents of other terminals; the choice is kept. A stopped row says how long ago, where
+  account of its agent, or the agent where it has one account alone. **Arrange list** groups by project or by state,
+  puts who waits or the newest task first, and hides projects, the resting tasks or the agents of other terminals; the choice is
+  kept on this computer. A hidden project comes back while a task in it waits or is open. The list's right edge drags it from 240 to 420 px, as far as the terminal keeps its 80 columns, and a double press gives the usual 280 back. A stopped row says how long ago, where
   that was seen, and an agent at work since when its newest step runs or is over, from five minutes on.
 - **No project yet.** Work asks which project to work in, and offers the repository around the open folder, or a folder of this
   computer. In a folder that is no Git repository the box is off and says why, and the terminal works.
@@ -151,7 +152,8 @@ on the right, under
   90 seconds, or when it finished with this turn's files. How long that took counts from when the person sent the
   message or the agent was started with it, and is left out where nobody knows. A question it asks has
   its card there. **Open the terminal** stands there after a failure or that
-  silence. Every task's row says the same state as the foot of its conversation,
+  silence. Where the account was no longer signed in, its terminal names the account and offers **Sign in again**, which
+  types `/login` for the person to enter, and **Manage accounts**. Every task's row says the same state as the foot of its conversation,
   open or not, in the place it had; one never heard says what Claude Code's own
   list tells. **Conversation | Terminal** at the right of the title bar, or `⌘J`
   (`Ctrl+Shift+J` on Linux), turns to the agent's terminal and back; it sends and
@@ -374,10 +376,16 @@ website has none.
 
 | Part | What it says | A press |
 |---|---|---|
-| Plan use, at the left | for each Claude account with a figure, how much of its 5-hour and weekly plan is used, the account of new tasks first; one, two or three of them by the width of the window, then **+1**; with no figure yet, what brings the first one: signing in to Claude, or starting work with it | opens the accounts in Agents |
+| Plan use, at the left | for each Claude account with a figure, how much of its 5-hour and weekly plan is used, the account of new tasks first; one, two or three of them by the width of the window, then **+1**; with no figure yet, what brings the first one: signing in to Claude, or starting work with it | raises the panel of the plans |
 | **Worktrees** | how many there are, and what is left in them, on hover | opens the worktree board in Work |
 | **This computer** | CPU and memory as shares, and how many ports are open | raises the panel of this computer |
 | **61 GB left on disk**, in Work, only while the disk runs short | the space that is left | raises the same panel |
+
+**The panel of the plans** rises over its line and lists every Claude account, the one of new tasks first: for each
+limit how much is used, how long until it starts anew, and from 85 % on in amber. Figures more than an hour old are
+drawn back and say when they were read. An account without a figure says why: none came yet, nobody is signed in, the
+last answer brought none, the shell decides the account, or its folder is not there. **Manage accounts** opens them in
+Agents. It closes as the panel of this computer does, and only one of the two is open at a time.
 
 **This computer** is a panel, not a screen: it rises from the bar over whatever is open and is as high as
 what it says. The address does not change. The same press, Escape, a press beside it or another screen

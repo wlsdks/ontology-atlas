@@ -75,7 +75,7 @@ function SeatLine({ seat, nowMs, open }: { seat: Exclude<Seat, null>; nowMs: num
       const { shown, whole } = shownOf(seat.about);
       return (
         <StateLine glyph="works" end={seat.startedAtMs === null ? null : <RunningAge key={seat.startedAtMs} sinceMs={seat.startedAtMs} />}>
-          <span title={whole} data-testid="talk-running" className="min-w-0 truncate pl-1 font-terminal text-terminal leading-code [font-variant-ligatures:none]">{shown}</span>
+          <span title={whole} data-testid="talk-running" className="min-w-0 truncate pl-1 font-terminal text-terminal leading-terminal [font-variant-ligatures:none]">{shown}</span>
           {seat.more > 0 ? <span className={cn('flex-none', TERTIARY)}>{t('andMore', { count: seat.more })}</span> : null}
         </StateLine>
       );
