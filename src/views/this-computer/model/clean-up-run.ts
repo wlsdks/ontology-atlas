@@ -145,7 +145,8 @@ export async function pressCleanUp(root: string, rows: CleanUpRows, freeBytes: n
   // Builds may have taken room since the page read the disk.
   const now = await freeOnceSettled(root);
   if (now !== null) change({ freeBeforeBytes: now, freeBytes: now });
-  if (hasRemoval) {
+  // The removal would ask the remote first.
+  if (hasRemoval && !signal.aborted) {
     // Work may close the one cleanup there is, or begin another: those are not this one.
     unfollow = followCleanup((now) => {
       if (now.isOnPage && now.root === root) change({ removal: now });

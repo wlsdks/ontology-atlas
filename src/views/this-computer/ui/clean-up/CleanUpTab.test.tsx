@@ -103,6 +103,9 @@ it('offers no press before the sizes are read', async () => {
   says.disk = answers.measuring;
   await open();
   expect(screen.getByTestId('clean-up-says')).toHaveTextContent(en.workStatus.disk.measuring);
+  // What stays is not known yet.
+  expect(screen.getByRole('list', { name: words.worktrees })).toBeVisible();
+  expect(screen.queryByText(words.staying)).toBeNull();
   expect(screen.queryByTestId('clean-up-press')).toBeNull();
   expect(screen.getAllByTestId('clean-up-kept')).toHaveLength(5);
 });

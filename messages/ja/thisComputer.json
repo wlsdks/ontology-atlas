@@ -184,6 +184,7 @@
     "cacheOnly": "ビルドキャッシュだけ削除",
     "removedGroup": "削除したワークツリー",
     "clearedGroup": "ビルドキャッシュを削除した場所",
+    "worktrees": "ワークツリー",
     "staying": "残すもの",
     "others": "Atlasで開いたほかのプロジェクト",
     "notMeasured": "まだ測っていません",

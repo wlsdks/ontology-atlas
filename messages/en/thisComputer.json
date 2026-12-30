@@ -184,6 +184,7 @@
     "cacheOnly": "Only the build cache goes",
     "removedGroup": "Removed",
     "clearedGroup": "Cleared",
+    "worktrees": "Worktrees",
     "staying": "What stays",
     "others": "Other projects opened in Atlas",
     "notMeasured": "Not measured yet",

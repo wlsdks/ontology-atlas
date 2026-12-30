@@ -5,6 +5,7 @@ import { writeLoadRead } from '@/shared/lib/preferences/work-status-preferences'
 import { Button, LiveAnnouncer } from '@/shared/ui';
 import { factsOf, leaveQuestion, portLinesOf, useLastSamples, useServerStops, type Monitor, type PortLine } from '@/widgets/work-monitor';
 
+import { namesApart } from '../../model/clean-up-rows';
 import { appRowsOf, COMMON_PORTS, commonOf, endedHereOf, endedTogether, factOf, inPlaces, inTabOrder, neighboursOf, newestOf, portOf, serversAt, sessionsAt, withoutThoseShown } from '../../model/ports';
 import { commonRowsOf, foldedOf, roomOf } from '../../model/ports-room';
 import { useBox } from '../chart/Drawing';
@@ -89,8 +90,10 @@ export function PortsTab({ monitor, port: opened, onPort }: PortsTabProps) {
   const ended = withoutThoseShown(endedTogether(read, useEndedHere(root, stops), answered.map((line) => endedHereOf(line, stops.standingOf(line).outcome!.atMs)), nowMs), servers ?? []);
   // Of all of them: one that is left out would give its port up.
   const nextPorts = useNextPorts(root, monitor.worktrees.map(({ id }) => id), reading, visible, freed);
-  const { first, rest } = foldedOf(monitor.worktrees.filter(({ missing }) => !missing).map(({ id, path, branch }): NextPort => ({
-    worktreeId: id, name: path.split('/').at(-1)!, branch, port: nextPorts.get(id) ?? null, sessions: sessionsAt(sessions, id),
+  const present = monitor.worktrees.filter(({ missing }) => !missing);
+  const names = namesApart(present.map(({ path }) => path));
+  const { first, rest } = foldedOf(present.map(({ id, branch }, index): NextPort => ({
+    worktreeId: id, name: names[index]!, branch, port: nextPorts.get(id) ?? null, sessions: sessionsAt(sessions, id),
     servers: serversAt(servers ?? [], id).map(({ ports }) => ports[0]!),
   })), (each) => each.sessions.length > 0 || each.servers.length > 0);
   const next = [...first, ...rest];

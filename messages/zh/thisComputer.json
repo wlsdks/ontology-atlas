@@ -184,6 +184,7 @@
     "cacheOnly": "仅清除构建缓存",
     "removedGroup": "已删除的工作树",
     "clearedGroup": "已清除的位置",
+    "worktrees": "工作树",
     "staying": "保留的内容",
     "others": "在 Atlas 中打开的其他项目",
     "notMeasured": "尚未测量",

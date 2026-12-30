@@ -129,6 +129,18 @@ it('ends the removal at a Stop, clears nothing after it, and goes on with what i
   expect(pressClear).toHaveBeenCalledTimes(1);
 });
 
+it('asks for no removal where a Stop came while the free space was read', async () => {
+  removeShown.mockClear();
+  pressClear.mockClear();
+  freeOnceSettled.mockImplementationOnce(async () => {
+    pressStop();
+    return 5;
+  });
+  await act(() => pressCleanUp('/shop', { ...withOthers, merged: [{ ...row, id: 'done', planKey: 'branch:done' }] }, 5));
+  expect([removeShown.mock.calls.length, pressClear.mock.calls.length]).toEqual([0, 0]);
+  expect(renderHook(() => useCleanUpRun('/shop')).result.current.run).toMatchObject({ phase: 'ended', isStopWanted: true });
+});
+
 it('says of a worktree put back between two presses that it was put back, not that it is merged', async () => {
   const [back, left] = ['back', 'left'].map((id): CleanUpRow => ({ ...row, id, planKey: `branch:${id}`, line: { kind: 'inBase' } }));
   removeShown.mockImplementationOnce(async () => {

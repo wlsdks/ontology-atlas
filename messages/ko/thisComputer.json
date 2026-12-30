@@ -184,6 +184,7 @@
     "cacheOnly": "빌드 캐시만 비울 곳",
     "removedGroup": "지운 워크트리",
     "clearedGroup": "비운 곳",
+    "worktrees": "워크트리",
     "staying": "그대로 두는 곳",
     "others": "Atlas에서 연 다른 프로젝트",
     "notMeasured": "아직 재지 않았어요",

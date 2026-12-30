@@ -140,7 +140,7 @@ export function CleanUpTab({ monitor }: { monitor: Monitor }) {
       <h2 tabIndex={-1} data-ports-heading className="sr-only">{t('view.cleanUp')}</h2>
       <Panes listRef={list} listLabel={t('view.cleanUp')} areaLabel={t('cleanUp.details')}
         list={width === 0 ? null : isKnown ? (
-          <CleanUpList disk={plate} rows={rows} others={others} width={width} isDiskTold={!isUntold} plan={plan} run={run} cleanup={ownCleanup} stops={run ? null : stops} isJustMeasured={isFresh && run === null} />
+          <CleanUpList disk={plate} rows={rows} others={others} width={width} isDiskTold={!isUntold} isMeasuring={isMeasuring} plan={plan} run={run} cleanup={ownCleanup} stops={run ? null : stops} isJustMeasured={isFresh && run === null} />
         ) : <>{plate}<Box tone="raised" rows={1} heights={{ least: 40, most: 56 }}><li className={`flex flex-1 items-center px-5 ${QUIET}`}>{t('cleanUp.checking', { base })}</li></Box></>}
         area={(
           <CleanUpArea state={state} words={words} actions={{

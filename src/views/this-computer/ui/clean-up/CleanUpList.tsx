@@ -43,6 +43,8 @@ export interface CleanUpListProps {
   others: Others;
   width: number;
   isDiskTold: boolean;
+  /** What goes and what stays is not known yet, so no title says either. */
+  isMeasuring: boolean;
   plan: CleanupPlan | null;
   run: CleanUpRun | null;
   /** The removal of `run`. */
@@ -54,7 +56,7 @@ export interface CleanUpListProps {
 }
 
 /** Everything the press takes and everything it leaves, each worktree once. */
-export function CleanUpList({ disk, rows, others, width, isDiskTold, plan, run, cleanup, stops, isJustMeasured }: CleanUpListProps) {
+export function CleanUpList({ disk, rows, others, width, isDiskTold, isMeasuring, plan, run, cleanup, stops, isJustMeasured }: CleanUpListProps) {
   const t = useTranslations('thisComputer.cleanUp');
   const [areBranchesOpen, setBranchesOpen] = useState(false);
   useScreenEscape(areBranchesOpen, () => setBranchesOpen(false));
@@ -83,6 +85,7 @@ export function CleanUpList({ disk, rows, others, width, isDiskTold, plan, run, 
   const areGone = (group: typeof all) => group.every(({ now }) => now.standing.isGone);
   const removeLabel = t(run && areGone(merged) && (areBranchesGone || branches.length === 0) ? 'removedGroup' : 'toRemove');
   const cacheLabel = t(run && areGone(cache) ? 'clearedGroup' : 'cacheOnly');
+  const stayLabel = t(isMeasuring ? 'worktrees' : 'staying');
   const hasStayingCache = all.some((each) => each.goes === 'cache' && (each.row.parts?.stayingCacheBytes ?? 0) > 0) || kept.some(({ row: { parts } }) => parts !== null && parts.stayingCacheBytes + parts.cacheBytes > 0);
   const key = isDiskTold && scale > 0 ? <Key hasStayingCache={hasStayingCache} /> : null;
 
@@ -123,11 +126,11 @@ export function CleanUpList({ disk, rows, others, width, isDiskTold, plan, run, 
       ) : null}
       {kept.length > 0 ? (
         <>
-          <Strip label={t('staying')} count={kept.length}>
-            <span className="truncate [grid-area:fact/fact/fact/memory] @max-[860px]/list:hidden">{t('whyStays')}</span>
+          <Strip label={stayLabel} count={kept.length}>
+            {isMeasuring ? null : <span className="truncate [grid-area:fact/fact/fact/memory] @max-[860px]/list:hidden">{t('whyStays')}</span>}
             {mergedCount + cache.length > 0 ? null : key}
           </Strip>
-          <Box tone="sunk" rows={kept.length} heights={heights} label={t('staying')}>{rowsOf(kept, true)}</Box>
+          <Box tone="sunk" rows={kept.length} heights={heights} label={stayLabel}>{rowsOf(kept, true)}</Box>
         </>
       ) : null}
       {isDiskTold && repositories.length > 0 ? (
