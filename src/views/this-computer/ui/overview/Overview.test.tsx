@@ -42,7 +42,7 @@ function Page({ openTab = () => undefined, load, sample = SAMPLE, ...more }: { o
   const selected = monitor.sessions.find(({ key }) => key === session) ?? null;
   return (
     <IntlProvider locale="en" messages={en}>
-      <Overview monitor={{ ...monitor, selected, go: { ...monitor.go, openTab, select } }} disk={idleDisk(monitor.root)} chart={{ unit: 'cpu', span: 15, session, at: null, choose: () => undefined }}
+      <Overview monitor={{ ...monitor, selected, go: { ...monitor.go, openTab, select } }} disk={idleDisk(monitor.root)} chart={{ unit: 'cpu', span: 15, at: null, choose: () => undefined }}
         showsAll={showsAll} onShowAll={setShowsAll} onPort={() => undefined} onCleanUp={() => undefined} onWork={() => undefined} />
     </IntlProvider>
   );
