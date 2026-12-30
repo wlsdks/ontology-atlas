@@ -995,13 +995,18 @@
       "shrink": "開始画面に戻る",
       "chooseAccount": "アカウントを選ぶ",
       "chooseAccountFirst": "このプロジェクトで使っていたアカウントが一覧にありません。アカウントを選ぶと開始できます。",
-      "goOnTitle": "残っているチケットとブランチ",
       "wordsReplaced": "書いた文章をチケット{ticket}の文に置き換えました",
-      "goOnTicket": "チケット{ticket}の残り項目",
-      "goOnPoints": "{count, number}件",
-      "goOnBranch": "{base}に未反映のブランチ",
       "goOnCommits": "コミット{count, number}件",
-      "goOnWords": "チケット{ticket}の残り項目を最後まで進めてください：{title}"
+      "goOnWords": "チケット{ticket}の残り項目を最後まで進めてください：{title}",
+      "recent": "最近の作業",
+      "toGoOn": "続きの作業",
+      "finished": "終わった作業",
+      "goOn": "続ける",
+      "open": "開く",
+      "leftPoints": "残り{count, number}件",
+      "openPoints": "残り項目",
+      "ticket": "チケット{ticket}",
+      "more": "あと{count, number}件を表示"
     },
     "list": {
       "projects": "プロジェクト",

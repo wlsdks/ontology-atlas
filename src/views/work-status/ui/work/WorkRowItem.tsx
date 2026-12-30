@@ -124,7 +124,7 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
           {isAskedInFull && waits ? <Asked session={session!} /> : (
             <span className="flex items-center gap-1.5">
               {task?.isWithoutAgent && !runsElsewhere(task, session) ? <SquareTerminal size={ICON_SIZE.md} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" /> : <AgentMark tool={session?.agent.tool ?? 'claudeCode'} />}
-              {agentName === null ? null : <span data-testid="work-row-agent" title={agentName} className="max-w-20 flex-none truncate text-label leading-label text-[color:var(--color-text-secondary)]">{agentName}</span>}
+              {agentName === null ? null : <span data-testid="work-row-agent" title={agentName} className="min-w-0 max-w-20 truncate text-label leading-label text-[color:var(--color-text-secondary)]">{agentName}</span>}
               <span className="min-w-0 flex-1">{cameWords !== null ? <CameState says={cameWords} isRed={came?.says?.is === 'failed' || came?.says?.is === 'failed-at'} isStrong={chosen || isUnread} /> : <TaskState task={task} session={session} ask={ask} chosen={chosen} isStopping={isStopping} stayedListed={stayedListed} endedAtMs={endedAtMs} spell={spell} stands={stands} nowMs={nowMs} />}</span>
               {(glyph === 'done' || glyph === 'idle') && changes?.kind === 'read' && !(isUnread && cameWords !== null) ? <Lines sum={changes.total} /> : null}
             </span>
