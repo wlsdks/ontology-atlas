@@ -5,7 +5,7 @@ import { writeLoadRead } from '@/shared/lib/preferences/work-status-preferences'
 import { Button, LiveAnnouncer } from '@/shared/ui';
 import { factsOf, leaveQuestion, portLinesOf, useLastSamples, useServerStops, type Monitor } from '@/widgets/work-monitor';
 
-import { appRowsOf, COMMON_PORTS, commonOf, factOf, inPlaces, inTabOrder, neighboursOf, newestOf, portOf, sessionsAt, withoutThoseShown, worktreeOf } from '../../model/ports';
+import { appRowsOf, COMMON_PORTS, commonOf, factOf, inPlaces, inTabOrder, neighboursOf, newestOf, portOf, serversAt, sessionsAt, withoutThoseShown } from '../../model/ports';
 import { commonRowsOf, foldedOf, roomOf } from '../../model/ports-room';
 import { useBox } from '../chart/Drawing';
 import { Box, rowClass, Strip } from '../frame/Box';
@@ -84,7 +84,7 @@ export function PortsTab({ monitor, port: opened, onPort }: PortsTabProps) {
   const nextPorts = useNextPorts(root, monitor.worktrees.map(({ id }) => id), reading, visible);
   const { first, rest } = foldedOf(monitor.worktrees.filter(({ missing }) => !missing).map(({ id, path, branch }): NextPort => ({
     worktreeId: id, name: path.split('/').at(-1)!, branch, port: nextPorts.get(id) ?? null, sessions: sessionsAt(sessions, id),
-    servers: (servers ?? []).filter((line) => line.holder !== 'outsideAgent' && worktreeOf(line.folder, monitor.worktrees)?.id === id).map(({ ports }) => ports[0]!),
+    servers: serversAt(servers ?? [], id).map(({ ports }) => ports[0]!),
   })), (each) => each.sessions.length > 0 || each.servers.length > 0);
   const next = [...first, ...rest];
   const facts = latest && lines ? factsOf(latest, sessions) : null;

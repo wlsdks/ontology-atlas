@@ -10,13 +10,12 @@ use std::time::{Duration, SystemTime};
 
 use actor_kit::Moment as Began;
 use agents_at_work::plain_text::PlainText;
-use agents_at_work::worktrees_listed::deepest_worktree;
 use atlas_contract::{Moment, wire};
 use machine_calls::process_key::ProcessKey;
 use machine_facts::Load;
 
 use super::attribute::ToolGroup;
-use super::folders::FolderNames;
+use super::folders::{FolderNames, ServerWorktreeId};
 use super::ports::{ServerFacts, port_rows, servers};
 use super::{Asked, observed};
 
@@ -39,6 +38,7 @@ pub(crate) struct ServerEnded {
     pub(crate) script: Option<String>,
     /// The name of its working folder, after its worktree's when that is another.
     pub(crate) folder: Vec<String>,
+    pub(crate) worktree_id: ServerWorktreeId,
     pub(crate) started_at: Option<Moment>,
     pub(crate) ended: ServerEnd,
 }
@@ -145,11 +145,10 @@ impl ServersEnded {
         home: Option<&Path>,
     ) -> Vec<ServerEnded> {
         let names = FolderNames { worktrees, home };
-        let of_these = self.gone.iter().rev().filter(|one| {
-            let worktree = deepest_worktree(&one.seen.folder, worktrees);
-            worktree.is_some()
-        });
-        let told = of_these.take(MOST_TOLD).filter_map(|one| {
+        let newest_first = self.gone.iter().rev();
+        let of_these =
+            newest_first.filter_map(|one| Some((one, names.worktree_id(&one.seen.folder)?)));
+        let told = of_these.take(MOST_TOLD).filter_map(|(one, worktree_id)| {
             Some(ServerEnded {
                 ports: one.seen.ports.clone(),
                 name: text(one.seen.name.as_ref()),
@@ -160,6 +159,7 @@ impl ServersEnded {
                     .iter()
                     .map(|name| name.text().to_owned())
                     .collect(),
+                worktree_id,
                 started_at: one
                     .seen
                     .started_at
@@ -206,6 +206,7 @@ fn listening(load: &Load, home: Option<&Path>, at_ms: i64) -> Option<HashMap<Pro
     let facts = ServerFacts {
         load,
         names: &names,
+        is_told_from_worktrees: false,
     };
     let servers = servers(&observed, &by_pid)?;
     let seen = servers.iter().filter_map(|server| {

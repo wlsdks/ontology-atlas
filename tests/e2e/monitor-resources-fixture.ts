@@ -24,7 +24,7 @@ const minutesAgo = (minutes: number) => Math.floor(Date.now() / 1000) - minutes 
 
 /** A server on one port, its program running for as many minutes as `minutes`; `null`: macOS did not say. */
 const server = (port: number, holder: PortRow["holder"], minutes: number | null, patch: Partial<PortRow>): PortRow => ({
-  ports: [port], holder, isAirplay: false, isServer: holder.kind !== "macos" && (holder.kind !== "outside" || (patch.name ?? null) === null || patch.script != null), tool: "node", name: null, app: null, script: null, folder: [], startedAt: minutes === null ? null : minutesAgo(minutes), memoryBytes: null, stopPid: null, ...patch,
+  ports: [port], holder, isAirplay: false, isServer: holder.kind !== "macos" && (holder.kind !== "outside" || (patch.name ?? null) === null || patch.script != null), tool: "node", name: null, app: null, script: null, folder: [], worktreeId: null, startedAt: minutes === null ? null : minutesAgo(minutes), memoryBytes: null, stopPid: null, ...patch,
 });
 export const sessionPort = (port: number, pid: number, stopPid: number | null, patch: Partial<PortRow> = {}): PortRow =>
   server(port, { kind: "session", pid }, 41, { folder: [`sample-${pid}`], memoryBytes: 0.4 * GB, stopPid, ...patch });

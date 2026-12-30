@@ -15,7 +15,7 @@ const MAIN = tree('main', { path: REPOSITORY, branch: 'main', mainCheckout: true
 const item = (key: string, branch: string | null, worktree: string | null): CleanupItem => ({ key, branch, sha: 'abc', worktree, place: null, lastCommitAt: null, isWithoutWork: false });
 const plan = (remove: CleanupItem[], kept: [CleanupItem, KeptReason][] = []): CleanupPlan => ({ stopId: null, baseBranch: 'main', fetch: 'not-fetched', fetchedAt: null, remove, kept: kept.map(([each, reason]) => ({ item: each, reason })) });
 const disk = (worktreeId: string, heldGb: number, cacheGb = 0, outputStays: WhyOutputStays | null = null): WorktreeOnDisk => ({ worktreeId, heldBytes: heldGb * GB, nodeModulesBytes: 0, wholeProfileBytes: cacheGb * GB, stayingOutputBytes: 0, outputStays });
-const server = (folder: string) => ({ key: folder, folder, ports: [4173], server: { pid: 1 } }) as unknown as PortLine;
+const server = (folder: string, worktreeId: string | null = 'done') => ({ key: folder, folder, worktreeId, ports: [4173], server: { pid: 1 } }) as unknown as PortLine;
 const rowsOf = (worktrees: WorktreeRow[], held: WorktreeOnDisk[], of: CleanupPlan, servers: PortLine[] = []) => cleanUpRowsOf({ worktrees, held, plan: of, servers, others: [], readingId: 'shown' });
 
 describe('which group a worktree stands in', () => {
@@ -93,11 +93,16 @@ describe('the server that keeps a merged worktree', () => {
     expect(rowsOf([MAIN, merged], held, kept('program'), [server('done/web')]).cache[0]).toMatchObject({ server: { key: 'done/web' }, line: { kind: 'server' } });
   });
 
+  it('is offered beside a server of another folder of that name', () => {
+    const other = tree('other', { path: '/Users/probe/elsewhere/done' });
+    expect(rowsOf([MAIN, merged, other], held, kept('program'), [server('elsewhere/done', 'other'), server('done')]).cache[0]).toMatchObject({ server: { key: 'done' } });
+  });
+
   it.each([
     ['a terminal keeps it', [MAIN, merged], kept('terminal'), [server('done')]],
     ['it is not merged', [MAIN, tree('done')], kept('program'), [server('done')]],
     ['two servers run there', [MAIN, merged], kept('program'), [server('done'), server('done/web')]],
-    ['another worktree has the same folder name', [MAIN, merged, tree('other', { path: '/Users/probe/elsewhere/done' })], kept('program'), [server('done')]],
+    ['the one of its folder name runs in another project', [MAIN, merged], kept('program'), [server('done', null)]],
   ])('is not offered when %s', (_, worktrees, of, servers) => {
     expect(rowsOf(worktrees, held, of, servers).cache[0]!.server).toBeNull();
   });

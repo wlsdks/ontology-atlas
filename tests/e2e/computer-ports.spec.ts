@@ -8,9 +8,9 @@ import { askedOf, bridgeCalls, failOnConsoleNoise, mainRow, row, setEnded, setLo
 failOnConsoleNoise();
 
 const tries = async (page: Page) => (await askedOf(page, "work_status_ports_free")).length;
-const left = outsidePort(3748, null, { script: "serve.mjs", folder: ["sample"], stopPid: 12 });
+const left = outsidePort(3748, null, { script: "serve.mjs", folder: ["sample"], worktreeId: "sample", stopPid: 12 });
 const AIRPLAY = outsidePort(5000, "ControlCenter", { ports: [5000, 7000], holder: { kind: "macos" }, isServer: false, isAirplay: true });
-const PORTS = [left, outsidePort(3749, null, { script: "docs.mjs", folder: ["sample"], stopPid: 13, startedAt: left.startedAt! - 600 }), AIRPLAY];
+const PORTS = [left, outsidePort(3749, null, { script: "docs.mjs", folder: ["sample"], worktreeId: "sample", stopPid: 13, startedAt: left.startedAt! - 600 }), AIRPLAY];
 const open = async (page: Page) => {
   await openResources(page, { ...CALM, ports: PORTS });
   await page.getByTestId("monitor-see-all").click();
@@ -99,7 +99,7 @@ test("says that no server runs only once the servers were read", async ({ page }
 test("tells two servers of one port apart, and a port set aside for a worktree is offered to no other", async ({ page }) => {
   await open(page);
   const at = (agoMin: number) => new Date(Date.now() - agoMin * 60_000).toISOString();
-  await setEnded(page, [{ ports: [3748], name: null, runtime: "node", script: "older.mjs", folder: ["sample"], startedAt: at(50), ended: { kind: "between", lastSeenAt: at(40), missedAt: at(30) } }]);
+  await setEnded(page, [{ ports: [3748], name: null, runtime: "node", script: "older.mjs", folder: ["sample"], worktreeId: "sample", startedAt: at(50), ended: { kind: "between", lastSeenAt: at(40), missedAt: at(30) } }]);
   await openTab(page);
   const ended = page.getByTestId("ports-ended");
   await expect(ended).toContainText(/Stopped (by|between)/);
@@ -121,6 +121,11 @@ test("twelve worktrees stand, one with a server first, and the rest behind a fol
   const next = page.getByTestId("ports-next-port");
   await expect(next).toHaveCount(12);
   await expect(next.first()).toContainText("sample");
+  // Another project's server, in a folder of a worktree's name, puts that worktree no higher.
+  await setLoad(page, { ...CALM, ports: [...PORTS, outsidePort(8791, null, { script: "web.mjs", folder: ["feat-part-12"] })] });
+  await expect(page.getByTestId("ports-server")).toHaveCount(3);
+  await expect(next.filter({ hasText: "8791" })).toHaveCount(0);
+  await expect(next.filter({ hasText: "feat-part-12" })).toHaveCount(0);
   await page.getByTestId("ports-next-more").click();
   await expect(next).toHaveCount(15);
   await page.getByTestId("ports-next-more").click();

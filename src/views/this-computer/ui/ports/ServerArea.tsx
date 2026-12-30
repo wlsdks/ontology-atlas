@@ -6,7 +6,7 @@ import { josa } from '@/shared/lib/locale-text/ko-josa';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { Button } from '@/shared/ui';
 import { buttonVariants } from '@/shared/ui/controls/button';
-import { confirmStop, leaveQuestion, portsText, SessionTile, useAnswerGuard, useOpenFor, type Monitor, type MonitorSession, type PortLine, type ServerStops, type StopQuestion } from '@/widgets/work-monitor';
+import { confirmStop, leaveQuestion, portsText, SessionTile, useAnswerGuard, useOpenFor, type Monitor, type PortLine, type ServerStops, type StopQuestion } from '@/widgets/work-monitor';
 
 import { memoryWords, sinceOf } from '../../model/ports';
 import { AreaBody, AreaHead, Card, FactList } from '../frame/AreaParts';
@@ -78,7 +78,6 @@ interface ServerAreaProps {
   port: number;
   monitor: Monitor;
   stops: ServerStops;
-  sessions: readonly MonitorSession[];
   /** What gives the keyboard back once a question is gone. */
   areaRef: RefObject<HTMLDivElement | null>;
   copier: Copier;
@@ -87,7 +86,7 @@ interface ServerAreaProps {
 }
 
 /** One server that runs: where it answers, what it is, and its stop. */
-export function ServerArea({ line, port, monitor, stops, sessions, areaRef, copier, isNarrow }: ServerAreaProps) {
+export function ServerArea({ line, port, monitor, stops, areaRef, copier, isNarrow }: ServerAreaProps) {
   const t = useTranslations('thisComputer.ports');
   const act = useTranslations('workStatus.act.devServer');
   const nameOf = useServerName();
@@ -135,7 +134,7 @@ export function ServerArea({ line, port, monitor, stops, sessions, areaRef, copi
             ]} />
           </Card>
         ) : null}
-        {folder === null ? null : <SessionsHere place={folder.split('/')[0]!} sessions={sessions} monitor={monitor} />}
+        <SessionsHere worktreeId={line.worktreeId} monitor={monitor} />
       </AreaBody>
     </div>
     </div>

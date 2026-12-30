@@ -15,7 +15,7 @@ pub(super) mod agents_elsewhere;
 pub(super) mod attribute;
 #[cfg(test)]
 pub(super) mod fake_mac;
-mod folders;
+pub(super) mod folders;
 pub(super) mod holder;
 pub(super) mod in_a_line;
 pub mod overview;
@@ -308,6 +308,7 @@ pub(crate) fn joined(load: &Load, asked: Asked<'_>) -> LoadRead {
         let facts = ServerFacts {
             load,
             names: &names,
+            is_told_from_worktrees: true,
         };
         port_rows(&servers, &facts, |question| {
             surroundings

@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { MiddleCut } from '@/shared/ui/middle-cut-name/middle-cut-name';
 import type { Monitor, PortLine, ServerStops } from '@/widgets/work-monitor';
 
-import { memoryWords, neighboursOf, sessionsAt, timeOf, worktreeOf, type EndedServer, type PortFact } from '../../model/ports';
+import { memoryWords, neighboursOf, timeOf, type EndedServer, type PortFact } from '../../model/ports';
 import { AreaBody, AreaHead, Card, FactList } from '../frame/AreaParts';
 import { AirplayArea } from './AirplayArea';
 import { CopyButton, NumberChip, type Copier } from './copying';
@@ -56,7 +56,6 @@ export function PortsArea({ port, isNameless, factOf, next, ended, commonFree, m
       </Shown>
     );
   }
-  const sessionsIn = (folder: string | null) => sessionsAt(monitor.sessions, worktreeOf(folder, monitor.worktrees)?.id);
   const endWords = ({ endedFromMs, endedToMs }: EndedServer) => {
     const [from, to] = [timeOf(endedFromMs), timeOf(endedToMs)];
     return from === to ? to : t('between', { from, to });
@@ -92,7 +91,7 @@ export function PortsArea({ port, isNameless, factOf, next, ended, commonFree, m
               ...(fact === null ? [] : [{ name: t('fact.now'), value: fact.kind === 'held' ? holderName(fact.line) : <span className="flex items-center gap-3">{t(`answer.${fact.kind}`)}{fact.kind === 'free' ? <NumberChip port={port} copier={copier} /> : null}</span> }]),
             ]} />
           </FactsPlain>
-          {ended.folder === null ? null : <SessionsHere place={ended.folder.split('/')[0]!} sessions={sessionsIn(ended.folder)} monitor={monitor} />}
+          <SessionsHere worktreeId={ended.worktreeId} monitor={monitor} />
         </AreaBody>
       </Shown>
     );
@@ -100,7 +99,7 @@ export function PortsArea({ port, isNameless, factOf, next, ended, commonFree, m
 
   if (fact?.kind === 'held') {
     const { line } = fact;
-    if (line.isServer) return <ServerArea key={line.key} line={line} port={port} monitor={monitor} stops={stops} sessions={line.holder === 'outsideAgent' ? [] : sessionsIn(line.folder)} areaRef={areaRef} copier={copier} isNarrow={isNarrow} />;
+    if (line.isServer) return <ServerArea key={line.key} line={line} port={port} monitor={monitor} stops={stops} areaRef={areaRef} copier={copier} isNarrow={isNarrow} />;
     if (line.isAirplay && (port === 5000 || port === 7000)) return <AirplayArea key={port} port={port} line={line} leaveOn={leaveOn} />;
     const name = line.name ?? tool(line.tool);
     const others = line.ports.filter((each) => each !== port);
@@ -128,7 +127,7 @@ export function PortsArea({ port, isNameless, factOf, next, ended, commonFree, m
         <AreaHead title={<PortTitle port={port}>{planned.name}</PortTitle>} second={planned.branch === null ? undefined : <span title={planned.branch} className="flex min-w-0 font-terminal text-code"><MiddleCut name={planned.branch} keepEnd={18} wholeUpTo={30} /></span>} actions={<CopyButton text={String(port)} copier={copier} variant="primary" />} />
         <AreaBody>
           {planned.servers.length === 0 ? null : <FactsPlain><FactList facts={[{ name: t('servers'), value: <span className="flex flex-wrap gap-x-4 font-terminal text-terminal">{planned.servers.map((each) => <RunningServer key={each} port={each} onOpen={onOpen} />)}</span> }]} /></FactsPlain>}
-          <SessionsHere place={planned.name} sessions={planned.sessions} monitor={monitor} />
+          <SessionsHere worktreeId={planned.worktreeId} monitor={monitor} />
           <Chips label={t('nearFree')} ports={nearest.slice(0, NEAREST)} copier={copier} />
         </AreaBody>
       </Shown>

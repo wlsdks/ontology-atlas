@@ -777,6 +777,10 @@ script: PlainText | null,
  */
 folder: Array<PlainText>,
 /**
+ * None where its working folder lies in no worktree of the open repository, or was not read.
+ */
+worktreeId: ServerWorktreeId | null,
+/**
  * When it started, in seconds since the epoch.
  */
 startedAt: number | null,
@@ -896,7 +900,7 @@ script: string | null,
 /**
  * The name of its working folder, after its worktree's when that is another.
  */
-folder: Array<string>, startedAt: Moment | null, ended: ServerEnd, };
+folder: Array<string>, worktreeId: ServerWorktreeId, startedAt: Moment | null, ended: ServerEnd, };
 
 export type ServerRuntime = "node" | "python";
 
@@ -925,6 +929,11 @@ memoryBytes: ByteSize | null, } | { "kind": "still-running", ports: Array<number
  * What it holds then.
  */
 memoryBytes: ByteSize | null, } | { "kind": "again", ports: Array<number>, } | { "kind": "port-held", ports: Array<number>, } | { "kind": "ended-unchecked" };
+
+/**
+ * The worktree of the open repository a server runs in, by its id in the list of worktrees.
+ */
+export type ServerWorktreeId = string;
 
 /**
  * One session's own command tree, whichever folders it works in.

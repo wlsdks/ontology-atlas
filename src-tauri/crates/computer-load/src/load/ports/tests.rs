@@ -20,6 +20,58 @@ fn read(mac: &mut FakeMac, sent: &[u32]) -> LoadRead {
         .0
 }
 
+/// The folder and the worktree each port of `mac` is told with, in a repository of `worktrees`.
+fn places(mac: &mut FakeMac, worktrees: &[(&str, &str)]) -> Vec<(u16, String, Option<String>)> {
+    let worktrees: Vec<_> = (worktrees.iter())
+        .map(|(path, id)| (PathBuf::from(path), (*id).to_string()))
+        .collect();
+    let read = sample(mac, Asked::new(&worktrees, &[]), None, Instant::now());
+    let rows = read.expect("a sample").0.ports.expect("the ports");
+    let place = |row: PortRow| {
+        let folder: Vec<&str> = row.folder.iter().map(PlainText::text).collect();
+        (
+            row.ports[0],
+            folder.join("/"),
+            row.worktree_id.map(|id| id.0),
+        )
+    };
+    rows.into_iter().map(place).collect()
+}
+
+#[test]
+fn a_server_is_placed_by_its_path_and_never_by_the_name_of_its_folder() {
+    let mut mac = FakeMac::with_cpu();
+    let worktrees = [
+        ("/work/trial/shop", "main"),
+        ("/work/trial/shop/.trees/till", "till-2"),
+    ];
+    outside(&mut mac, 40, "node", "/work/projects/shop", &[8791]);
+    let ours = Some("main".to_string());
+    assert_eq!(
+        places(&mut mac, &worktrees),
+        [(8791, "projects/shop".to_string(), None)],
+        "another project's, and it reads so"
+    );
+    outside(&mut mac, 41, "node", "/work/trial/shop", &[8792]);
+    outside(
+        &mut mac,
+        42,
+        "node",
+        "/work/trial/shop/.trees/till/web",
+        &[8793],
+    );
+    outside(&mut mac, 43, "node", "/work/trial/shop-2", &[8794]);
+    assert_eq!(
+        places(&mut mac, &worktrees),
+        [
+            (8791, "projects/shop".to_string(), None),
+            (8792, "trial/shop".to_string(), ours),
+            (8793, "till/web".to_string(), Some("till-2".to_string())),
+            (8794, "shop-2".to_string(), None),
+        ]
+    );
+}
+
 fn rows(mac: &mut FakeMac, sent: &[u32]) -> Vec<PortRow> {
     read(mac, sent).ports.expect("the ports")
 }
@@ -449,6 +501,7 @@ fn what_an_agent_holds_or_a_person_left_on_is_a_server_and_an_app_is_none() {
             app: None,
             script: script.map(named),
             folder: folder.map(named).into_iter().collect(),
+            worktree_id: None,
             started_at: None,
             memory_bytes: None,
             stop_pid: None,

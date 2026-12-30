@@ -5,6 +5,7 @@ import type { HeldHands } from '@/shared/lib/work-status/signals/step-trail';
 import { Button } from '@/shared/ui';
 import { SessionTile, type Monitor, type MonitorSession } from '@/widgets/work-monitor';
 
+import { sessionsAt } from '../../model/ports';
 import { deedsOf } from '../../model/session-feed';
 import { stepsOf } from '../../model/steps';
 import { useBox } from '../chart/Drawing';
@@ -36,16 +37,18 @@ function Session({ session, count, hands, monitor }: { session: MonitorSession; 
   );
 }
 
-/** Who works in the folder of `place`, which never says who started what runs there. As many steps of each stand as reach the foot. */
-export function SessionsHere({ place, sessions, monitor }: { place: string; sessions: readonly MonitorSession[]; monitor: Monitor }) {
+/** Who works in the worktree `worktreeId`, which never says who started what runs there. As many steps of each stand as reach the foot. */
+export function SessionsHere({ worktreeId, monitor }: { worktreeId: string | null; monitor: Monitor }) {
   const t = useTranslations('thisComputer.ports');
-  if (sessions.length === 0) return null;
+  const worktree = monitor.worktrees.find(({ id }) => id === worktreeId);
+  const sessions = sessionsAt(monitor.sessions, worktreeId);
+  if (worktree === undefined || sessions.length === 0) return null;
   const { hands } = monitor.trail;
   const counts = sessions.map((session) => deedsOf(stepsOf([session], hands), STEPS_AT_MOST).length);
   const tall = (step: number, atMost: number) => counts.reduce((sum, count) => sum + NAME + Math.min(count, atMost) * step, AROUND);
   return (
     <div data-testid="ports-sessions-here" className="flex flex-col" style={{ flex: `1 0 ${tall(STEP.least, STEPS_AT_LEAST)}px`, maxHeight: tall(STEP.most, STEPS_AT_MOST) }}>
-      <Card label={t('sessionsIn', { folder: place })} fills>
+      <Card label={t('sessionsIn', { folder: worktree.path.split('/').at(-1)! })} fills>
         <div className="flex h-full flex-col">{sessions.map((session, index) => <Session key={session.key} session={session} count={counts[index]!} hands={hands} monitor={monitor} />)}</div>
       </Card>
     </div>

@@ -72,7 +72,6 @@ export interface CleanUpRows {
 }
 
 const segments = (path: string) => path.split('/').filter(Boolean);
-const lastOf = (path: string) => segments(path).at(-1) ?? path;
 
 /** Each folder's name, with the folders above it while two read alike. O(paths × depth). */
 export function namesApart(paths: readonly string[]): string[] {
@@ -125,13 +124,11 @@ const CACHE_WORDS: Partial<Record<WhyOutputStays, StayWord>> = { 'in-use': 'inUs
 const NOT_SAID_BESIDE_CACHE: ReadonlySet<StayWord> = new Set(['agent', 'terminal', 'program']);
 
 /**
- * The server that is all that keeps a merged worktree: the only one that runs from a folder of that name, and one that
- * may be stopped. Two worktrees of one name are never told apart by a server's folder.
+ * The server that is all that keeps a merged worktree: the only one that runs in it, and one that may be stopped.
  */
-function serverOf({ path, standing }: WorktreeRow, reason: KeptReason | null, servers: readonly PortLine[], folderNames: readonly string[]): PortLine | null {
-  const folder = lastOf(path);
-  if (reason?.kind !== 'program' || standing !== 'merged' || folderNames.filter((name) => name === folder).length !== 1) return null;
-  const here = servers.filter((line) => line.folder?.split('/')[0] === folder);
+function serverOf({ id, standing }: WorktreeRow, reason: KeptReason | null, servers: readonly PortLine[]): PortLine | null {
+  if (reason?.kind !== 'program' || standing !== 'merged') return null;
+  const here = servers.filter((line) => line.worktreeId === id);
   return here.length === 1 && here[0]!.server !== null ? here[0]! : null;
 }
 
@@ -150,7 +147,6 @@ export const byBytes = (a: CleanUpRow, b: CleanUpRow) => (b.bytes ?? -1) - (a.by
 export function cleanUpRowsOf({ worktrees, held, plan, servers, others, readingId }: { worktrees: readonly WorktreeRow[]; held: readonly WorktreeOnDisk[] | null; plan: CleanupPlan | null; servers: readonly PortLine[]; others: readonly ClearableOther[]; readingId: string | null }): CleanUpRows {
   const present = worktrees.filter(({ missing }) => !missing);
   const names = namesApart(present.map(({ path }) => path));
-  const folderNames = present.map(({ path }) => lastOf(path));
   const repository = present.find(({ mainCheckout }) => mainCheckout)?.path ?? '';
   const onDisk = new Map(held?.map((each) => [each.worktreeId, each]));
   const said = saidOf(plan);
@@ -161,7 +157,7 @@ export function cleanUpRowsOf({ worktrees, held, plan, servers, others, readingI
     const { id, path, branch, standing, lastCommitAt } = worktree;
     const told = said(worktree);
     const disk = onDisk.get(id);
-    const server = serverOf(worktree, told?.reason ?? null, servers, folderNames);
+    const server = serverOf(worktree, told?.reason ?? null, servers);
     const row = {
       id, planKey: told?.planKey ?? null, name: names[index]!, path, bytes: disk?.heldBytes, parts: disk ? partsOf(disk) : null, server, branch,
       lastCommitAtMs: msOf(told?.lastCommitAt) ?? (lastCommitAt === null ? null : lastCommitAt * 1000), isMerged: standing === 'merged',

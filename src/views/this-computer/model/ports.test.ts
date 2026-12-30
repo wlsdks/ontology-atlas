@@ -1,11 +1,10 @@
 import { expect, it } from 'vitest';
 
-import type { WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 import type { Facts, PortLine } from '@/widgets/work-monitor';
 
-import { appRowsOf, commonOf, factOf, inPlaces, inTabOrder, memoryWords, neighboursOf, newestOf, portOf, sinceOf, worktreeOf } from './ports';
+import { appRowsOf, commonOf, factOf, inPlaces, inTabOrder, memoryWords, neighboursOf, newestOf, portOf, serversAt, sinceOf } from './ports';
 
-const line = (port: number, patch: Partial<PortLine> = {}): PortLine => ({ key: `${port}`, ports: [port], session: null, holder: 'outside', isServer: false, isAirplay: false, tool: 'other', name: 'Sample', app: null, script: null, folder: null, startedAtMs: null, memoryBytes: null, server: null, ...patch });
+const line = (port: number, patch: Partial<PortLine> = {}): PortLine => ({ key: `${port}`, ports: [port], session: null, holder: 'outside', isServer: false, isAirplay: false, tool: 'other', name: 'Sample', app: null, script: null, folder: null, worktreeId: null, startedAtMs: null, memoryBytes: null, server: null, ...patch });
 
 it('takes a whole number of a port and nothing else', () => {
   expect(['3748', '65535', '0', '65536', '37a', ''].map(portOf)).toEqual([3748, 65535, null, null, null, null]);
@@ -45,11 +44,11 @@ it('opens the server started last and lists the longest first', () => {
   expect(inTabOrder(servers).map(({ key }) => key)).toEqual(['2', '1', '3']);
 });
 
-it('finds the worktree of a folder only where one has that name', () => {
-  const at = (...paths: string[]) => paths.map((path) => ({ id: path, path })) as unknown as WorktreeRow[];
-  expect(worktreeOf('main-5/web', at('/a/main-5', '/a/web'))?.id).toBe('/a/main-5');
-  expect(worktreeOf('main', at('/a/main', '/b/main'))).toBeNull();
-  expect(worktreeOf(null, at('/a/main'))).toBeNull();
+it('places a server in the worktree Rust names and never by the name of its folder', () => {
+  const ours = line(5173, { folder: 'shop/web', worktreeId: 'main' });
+  const anothers = line(8791, { folder: 'shop' });
+  expect(serversAt([anothers, ours], 'main')).toEqual([ours]);
+  expect(serversAt([anothers], 'shop')).toEqual([]);
 });
 
 it('never writes 1000 MB', () => {

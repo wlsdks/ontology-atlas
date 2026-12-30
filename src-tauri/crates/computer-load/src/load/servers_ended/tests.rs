@@ -89,6 +89,7 @@ fn a_server_that_went_is_told_with_what_it_was_and_when_it_was_missed() {
         (&None, Some(super::ServerRuntime::Node))
     );
     assert_eq!(one.folder, ["main-5", "web"]);
+    assert_eq!(one.worktree_id.0, "main-5");
     let started = one.started_at.unwrap().epoch_ms();
     assert_eq!(started, (EPOCH_SECONDS - 100) * 1_000);
     assert_eq!(seconds(one.ended), (None, 5));

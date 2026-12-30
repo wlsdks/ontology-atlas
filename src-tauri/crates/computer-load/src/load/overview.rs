@@ -106,6 +106,7 @@ fn among(load: &Load, known: Known<'_>, worktrees: &[(PathBuf, String)]) -> Over
     let facts = ServerFacts {
         load,
         names: &names,
+        is_told_from_worktrees: false,
     };
     let rows = servers(&observed, &by_pid).map(|servers| port_rows(&servers, &facts, |_| false));
     Overview {
