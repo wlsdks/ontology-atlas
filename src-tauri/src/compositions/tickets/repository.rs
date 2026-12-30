@@ -172,7 +172,7 @@ impl Present {
 
     /// The worktree the work stands in now.
     pub(super) fn worktree_of(&self, ticket: &Ticket) -> Option<&WorkPlace> {
-        worktree_of(&self.git.as_ref()?.now, ticket)
+        self.git.as_ref()?.now.worktree_of(ticket)
     }
 
     /// [`Self::worktree_of`], unless another ticket has it by now, and its agent.
@@ -217,15 +217,6 @@ impl Present {
             at_work,
         }
     }
-}
-
-fn worktree_of<'a>(now: &'a GitNow, ticket: &Ticket) -> Option<&'a WorkPlace> {
-    let folder = ticket.folder.as_deref()?;
-    let is_its_own = |place: &&WorkPlace| {
-        place.branch == ticket.branch
-            && (ticket.branch.is_some() || confined_files::is_same_folder(&place.folder, folder))
-    };
-    now.worktrees().iter().find(is_its_own)
 }
 
 /// Every ticket without a landing on record, and the newest one of each of their branches, which says whether
@@ -558,7 +549,7 @@ fn stands_in_its_folder(now: &GitNow, ticket: &Ticket) -> Here {
     Here {
         branch: place.and_then(|place| place.branch.clone()),
         start: place.and_then(|place| place.start.clone()),
-        has_its_own: worktree_of(now, ticket).is_some(),
+        has_its_own: now.worktree_of(ticket).is_some(),
     }
 }
 
@@ -603,7 +594,9 @@ fn work_of(
             ..
         }
     );
-    let tip = worktree_of(now, ticket).and_then(|place| place.start.clone());
+    let tip = now
+        .worktree_of(ticket)
+        .and_then(|place| place.start.clone());
     // On a branch another ticket follows, the newest commits are that one's.
     if is_its_own && (tip.is_none() || tip != before.tip) {
         let made = now.newest_made(ticket).ok().flatten();
