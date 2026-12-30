@@ -102,6 +102,10 @@ function Documents({ search, canGoBack }: { search: LibrarySearch; canGoBack: bo
   useEffect(() => {
     if (folderRead && preferredSegment === null) writeLibraryIndexSegment(firstLibraryIndexSegment({ sources: sourceCount, wikiPages: wikiCount }));
   }, [folderRead, preferredSegment, sourceCount, wikiCount]);
+  // A link names its place in the address alone, and the rail, which names none, comes back to it.
+  useEffect(() => {
+    if (requested === 'sources' || requested === 'wiki') writeLibraryIndexSegment(requested);
+  }, [requested]);
   const handle = selectOpenVaultHandle(vault.status, vault.handle);
   const [toolsHost, setToolsHost] = useState<HTMLDivElement | null>(null);
   const [countHost, setCountHost] = useState<HTMLSpanElement | null>(null);

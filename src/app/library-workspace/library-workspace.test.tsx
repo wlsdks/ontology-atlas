@@ -6,6 +6,7 @@ import en from '../../../messages/en.json';
 import type { RecentChange, WikiChange, WikiFindOutput, WikiPartOutput, WikiRecentOutput } from '@/shared/contract/wiki';
 import { clearArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import { librarySearch } from '@/shared/lib/navigation/screen-searches';
+import { writeLibraryIndexSegment } from '@/shared/lib/preferences/library-preferences';
 import { ToastProvider } from '@/shared/ui/toast/toast';
 import { renderScreenInRouter } from '@/tests/helpers/app-router';
 import { invokeOf } from '@/tests/helpers/fake-operations';
@@ -163,6 +164,16 @@ describe('the Wiki that work writes', () => {
     const { router } = await show('/en/library/?part=src%2Fpay');
     await waitFor(() => expect(router.state.location.search).toEqual({}));
     await screen.findByTestId('wiki-recent');
+  });
+
+  it('comes back by the rail to the pages a link led to, not to the sources chosen before', async () => {
+    git(() => TWO);
+    writeLibraryIndexSegment('sources');
+    const linked = await show('/en/library/?tab=wiki', folder([page]));
+    expect((await screen.findByTestId('documents')).textContent).toBe('wiki');
+    linked.unmount();
+    await show('/en/library/', folder([page]));
+    expect((await screen.findByTestId('documents')).textContent).toBe('wiki');
   });
 
   it('leads to the pages and back, and gives back what was open when the person returns', async () => {
