@@ -1372,9 +1372,10 @@
       "moved": "Changed again, show the new one",
       "unknown": "The two worktrees began from different versions of this file, so Atlas cannot tell whether these are the same lines.",
       "says": {
-        "same": "{count, plural, one {Both changed the same lines in # place.} other {Both changed the same lines in # places.}} Merged as they are, they conflict.",
+        "same": "{count, plural, one {Both changed the same lines in # place.} other {Both changed the same lines in # places.}} Merged as they are, they can conflict.",
         "alike": "Both made the same change.",
-        "apart": "Same file, but no line changed by both."
+        "apart": "Same file, but no line changed by both.",
+        "apartAndAlike": "The lines both changed are the same, and the rest do not touch."
       },
       "onlyIn": "Only in {name}",
       "alike": "Changed alike"

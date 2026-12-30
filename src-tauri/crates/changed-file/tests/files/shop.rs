@@ -6,7 +6,9 @@ use std::process::Command;
 use std::sync::Arc;
 use std::time::Duration;
 
-use changed_file::{Change, FileRead, FileText, Request, Row, SecretRules, Shows, Withheld, read};
+use changed_file::{
+    Change, FileRead, FileText, LinesBy, Request, Row, SecretRules, Shows, Withheld, read,
+};
 use serde_json::Value;
 use task_changes::{Asked, Changes, Kept, Limits, Lines, Worktree};
 use tempfile::TempDir;
@@ -89,6 +91,7 @@ impl Shop {
             path,
             secret,
             is_picture: &|name| name.ends_with(".png"),
+            lines_by: LinesBy::Diff,
             time: self.time,
         })
     }

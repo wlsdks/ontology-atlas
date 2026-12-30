@@ -73,6 +73,59 @@ fn old_line_numbers_are_one_only_where_both_began_from_one_text() {
     assert_eq!(one_text("new.ts"), json!(true), "both made it");
 }
 
+/// By `git diff`'s own way of telling lines these two stand apart, and the merge stops.
+#[test]
+fn the_lines_are_told_as_a_merge_tells_them() {
+    let one = |name: u32, call: &str| {
+        format!(
+            "function f{name}() {{\n  const x = 3;\n  if (x) {{\n    {call}();\n  }}\n  return x;\n}}\n\n"
+        )
+    };
+    let was = [one(0, "go"), one(1, "go"), one(2, "go")].concat();
+    let desk = Desk::with(&[("a.ts", &was)]);
+    with_another(&desk);
+    let other = desk.root.join("other");
+    let moved_on = [one(1, "go"), one(2, "go"), one(14, "go")].concat();
+    write(&desk.task(), "a.ts", &moved_on);
+    write(&other, "a.ts", &was.replacen("go", "stop", 1));
+    let taken_away = || {
+        let answer = compared(&desk, ["shop", "task", "other"], "a.ts");
+        let rows = answer["here"]["file"]["shows"]["rows"].as_array().unwrap();
+        let lines = rows.iter().map(|row| &row["line"]);
+        let removed = lines.filter(|line| line["change"] == "removed");
+        removed
+            .map(|line| line["before"].as_u64().unwrap())
+            .collect::<Vec<_>>()
+    };
+    let changed_there = 4;
+    assert!(
+        taken_away().contains(&changed_there),
+        "the merge stops here"
+    );
+    git(
+        &desk.root.join("shop"),
+        &["config", "diff.algorithm", "myers"],
+    );
+    assert!(
+        !taken_away().contains(&changed_there),
+        "the person's own way"
+    );
+}
+
+#[test]
+fn a_listed_worktree_whose_folder_was_deleted_says_so() {
+    let desk = Desk::with(&[("a.ts", LINES)]);
+    with_another(&desk);
+    write(&desk.task(), "a.ts", "mine\n");
+    std::fs::remove_dir_all(desk.root.join("other")).unwrap();
+    let answer = compared(&desk, ["shop", "task", "other"], "a.ts");
+    assert_eq!(
+        answer["there"],
+        json!({ "kind": "not-read", "why": "gone" })
+    );
+    assert_eq!(answer["hadOneText"], json!(false));
+}
+
 #[test]
 fn only_a_worktree_git_lists_is_read_and_a_secret_is_named_alone() {
     let desk = Desk::with(&[(".env", "TOKEN=hunter2\n")]);

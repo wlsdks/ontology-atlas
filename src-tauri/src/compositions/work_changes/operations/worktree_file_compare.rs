@@ -3,10 +3,10 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wire};
-use changed_file::{FileRead, Request, had_one_text, read};
+use changed_file::{FileRead, LinesBy, Request, had_one_text, read};
 use confined_files::is_same_folder;
 use started_work::{Standing, TaskFolders};
-use task_changes::Worktree;
+use task_changes::{NotRead, Worktree};
 
 use super::started_work_changes::{LONGEST_PATH, Unread};
 use crate::compositions::work_changes::reads::Reads;
@@ -96,10 +96,11 @@ impl Reads {
                 path: input.path.as_str(),
                 secret: self.secret,
                 is_picture: &self.is_picture,
+                lines_by: LinesBy::Merge,
                 time: budget.left()?,
             })
         };
-        let (here, there) = (read(&request(&here)?), read(&request(&there)?));
+        let (here, there) = (side_of(&request(&here)?), side_of(&request(&there)?));
         let had_one_text = match (&here, &there) {
             (FileRead::Read { file: one }, FileRead::Read { file: other }) => {
                 let worktree = Worktree::at(asked.to_path_buf());
@@ -112,6 +113,14 @@ impl Reads {
             there: Box::new(there),
             had_one_text,
         })
+    }
+}
+
+/// Git lists a worktree until somebody prunes it, also once its folder is gone.
+fn side_of(request: &Request<'_>) -> FileRead {
+    match request.worktree.folder.try_exists() {
+        Ok(false) => FileRead::NotRead { why: NotRead::Gone },
+        _ => read(request),
     }
 }
 

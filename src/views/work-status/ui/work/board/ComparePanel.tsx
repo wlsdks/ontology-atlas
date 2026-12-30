@@ -10,7 +10,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { useCommitAge } from '@/widgets/work-monitor';
 
 import type { SharedFile } from '../../../model/board/shared-files';
-import { changesAloneOf, placesOf, type Place } from '../../../model/board/two-changes';
+import { canBeAlike, changesAloneOf, placesOf, verdictOf, type Place } from '../../../model/board/two-changes';
 import { fileAnswerOf } from '../../../model/work/file-answer';
 import { FileLines } from '../file/FileLines';
 import { FileSentence } from '../file/FileSentence';
@@ -38,6 +38,12 @@ const CARD_CLASS = 'rounded-panel bg-[color:var(--color-frame)]';
 const HEADING_CLASS = 'mb-3 flex items-baseline gap-2.5 text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]';
 
 const rowsIn = (read: FileRead): readonly Row[] | null => (read.kind === 'read' && read.file.shows.kind === 'rows' ? read.file.shows.rows : null);
+
+function placesIn(here: FileRead, there: FileRead): Place[] | null {
+  const [hereRows, thereRows] = [rowsIn(here), rowsIn(there)];
+  if (here.kind !== 'read' || there.kind !== 'read' || !hereRows || !thereRows) return null;
+  return placesOf(hereRows, thereRows, canBeAlike(here.file, there.file));
+}
 
 function Code({ lines }: { lines: readonly Line[] }) {
   const blocks = useMemo(() => lines.map((line) => ({ is: 'line' as const, line })), [lines]);
@@ -79,7 +85,7 @@ function Alone({ sides, lines }: { sides: readonly ComparedSide[]; lines: readon
 function TwoChanges({ here, there, comparison, hadOneText, onAgain }: { here: FileRead; there: FileRead; comparison: Comparison; hadOneText: boolean; onAgain: () => void }) {
   const t = useTranslations('workStatus.board.compare');
   const [hereRows, thereRows] = [rowsIn(here), rowsIn(there)];
-  const places = useMemo(() => (hadOneText && hereRows && thereRows ? placesOf(hereRows, thereRows) : null), [hadOneText, hereRows, thereRows]);
+  const places = useMemo(() => (hadOneText ? placesIn(here, there) : null), [hadOneText, here, there]);
   const sides = [comparison.here, comparison.there];
   if (places === null) {
     const isBothRows = hereRows !== null && thereRows !== null;
@@ -99,7 +105,7 @@ function TwoChanges({ here, there, comparison, hadOneText, onAgain }: { here: Fi
   }
   const of = (is: Place['is']) => places.filter((place) => place.is === is);
   const [both, alike] = [of('both'), of('alike')];
-  const says = both.length > 0 ? 'same' : alike.length === places.length ? 'alike' : 'apart';
+  const says = verdictOf(places);
   return (
     <>
       <p data-testid="compare-says" data-says={says} className="flex items-center gap-2.5 text-title leading-title font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">

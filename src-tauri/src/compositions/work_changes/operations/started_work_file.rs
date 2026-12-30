@@ -3,7 +3,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wire};
-use changed_file::{FileRead, Request, read};
+use changed_file::{FileRead, LinesBy, Request, read};
 use task_changes::NotRead;
 
 use super::started_work_changes::{LONGEST_PATH, Unread, asked_of};
@@ -93,6 +93,7 @@ impl Reads {
                 path: input.path.as_str(),
                 secret: self.secret,
                 is_picture: &self.is_picture,
+                lines_by: LinesBy::Diff,
                 time: budget.left()?,
             }),
         };

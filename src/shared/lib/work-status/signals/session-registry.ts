@@ -58,6 +58,7 @@ const withoutWords = (agent: RunningAgent, line: RunningAgent['line']): RunningA
   allSubagents: [],
   background: [],
   recent: [],
+  heardFrom: [],
 });
 
 /** The session with no step, question or task: its number, colour, name, places and times. */

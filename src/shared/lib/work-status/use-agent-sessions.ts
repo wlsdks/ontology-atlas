@@ -59,8 +59,8 @@ const sendNames = (on: boolean): NamesSent => ({ on, arrived: setSessionNamesRea
 
 const withoutName = ({ name: _name, ...row }: AgentSessionRow): AgentSessionRow => row;
 
-/** The row with no command, question or task of the session or its subagents. */
-const withoutSteps = ({ steps: _steps, subagents, ...row }: AgentSessionRow): AgentSessionRow => ({
+/** The row with no command, question or task of the session or its subagents, nor who wrote to it. */
+const withoutSteps = ({ steps: _steps, heardFrom: _heardFrom, subagents, ...row }: AgentSessionRow): AgentSessionRow => ({
   ...row,
   ...(subagents && { subagents: { ...subagents, running: subagents.running.map(({ steps: _own, task: _task, ...run }) => run) } }),
 });

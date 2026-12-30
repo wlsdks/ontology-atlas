@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Row } from '@/shared/contract/work-changes';
+import type { FileText, Row } from '@/shared/contract/work-changes';
 
-import { placesOf } from './two-changes';
+import { canBeAlike, placesOf, verdictOf } from './two-changes';
 
 /** Drawn as ` same`, `+added`, `-removed`; `~3` leaves three unchanged rows out. */
 function rowsOf(...drawing: string[]): Row[] {
@@ -43,6 +43,33 @@ describe('the places two changes of one file stand in', () => {
 
   it('joins one long change with every one it reaches', () => {
     expect(drawn(rowsOf('-a', '-b', '-c', '-d'), rowsOf('-a', '+A', ' b', ' c', '-d', '+D')).map(([is]) => is)).toEqual(['both']);
+  });
+
+  it('calls nothing alike that the page does not have to the letter', () => {
+    const kinds = (here: Row[], there: Row[]) => placesOf(here, there).map(({ is }) => is);
+    const long = (cut: number) => rowsOf('-a', '+A').map((row): Row => (row.kind === 'line' ? { ...row, line: { ...row.line, cut } } : row));
+    const unended = rowsOf('-a', '+A').map((row): Row => (row.kind === 'line' ? { ...row, line: { ...row.line, end: 'no-newline' } } : row));
+    expect(kinds(rowsOf('-a', '+PASSWORD=••••'), rowsOf('-a', '+PASSWORD=••••')), 'two secrets').toEqual(['both']);
+    expect(kinds(long(9), long(9)), 'two lines that were cut').toEqual(['both']);
+    expect(kinds(rowsOf('-a', '+A'), unended), 'another line end').toEqual(['both']);
+    expect(placesOf(rowsOf('-a'), rowsOf('-a'), false).map(({ is }) => is), 'one emptied, one deleted').toEqual(['both']);
+  });
+
+  it('takes the rows for the text only where both are text, and both files are there or both gone', () => {
+    const file = (kind: 'edited' | 'deleted', encoding: 'utf8' | 'not-utf8' = 'utf8') => ({ how: { kind }, shows: { kind: 'rows', encoding, rows: [] } }) as unknown as FileText;
+    expect(canBeAlike(file('edited'), file('edited'))).toBe(true);
+    expect(canBeAlike(file('deleted'), file('deleted'))).toBe(true);
+    expect(canBeAlike(file('edited'), file('deleted'))).toBe(false);
+    expect(canBeAlike(file('edited'), file('edited', 'not-utf8'))).toBe(false);
+  });
+
+  it('says in one word how the two stand', () => {
+    const says = (here: string[], there: string[]) => verdictOf(placesOf(rowsOf(...here), rowsOf(...there)));
+    const both = ['-a', '+A', ' b', ' c'];
+    expect(says(both, ['-a', '+other', ' b', ' c'])).toBe('same');
+    expect(says(both, both)).toBe('alike');
+    expect(says(both, [' a', ' b', '-c'])).toBe('apart');
+    expect(says(both, ['-a', '+A', ' b', '-c'])).toBe('apartAndAlike');
   });
 
   it('takes two files both made new as one place', () => {

@@ -31,7 +31,17 @@ pub struct Request<'a> {
     pub secret: SecretRules<'a>,
     /// Whether a name is that of a picture.
     pub is_picture: &'a dyn Fn(&str) -> bool,
+    pub lines_by: LinesBy,
     pub time: Duration,
+}
+
+/// How Git tells which lines changed.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum LinesBy {
+    /// As `git diff` does, and so the counts of the list.
+    Diff,
+    /// As `git merge` does, so that two changes meet where a merge would stop.
+    Merge,
 }
 
 #[derive(Clone, Copy)]
@@ -279,13 +289,33 @@ impl Look<'_> {
         }
     }
 
-    /// By the person's own settings for a diff, as the counts of the list.
     fn patch(&self, name_before: &str, filters: &Filters) -> Result<Patch, NoRows> {
         let before = format!("{}:{name_before}", self.since);
-        let asked = ["diff", "-p", "--no-color", &before, "--", &self.file.path];
         let folder = &self.request.worktree.folder;
+        let mut asked = vec!["diff", "-p", "--no-color"];
+        let algorithm = match self.request.lines_by {
+            LinesBy::Diff => None,
+            LinesBy::Merge => Some(self.algorithm_of_a_merge()?),
+        };
+        asked.extend(algorithm.as_deref());
+        asked.extend([&before, "--", &self.file.path]);
         let printed = self.git.printed(folder, &filters.kept_off(&asked), None)?;
         Patch::parsed(&printed).ok_or(NoRows::Refused)
+    }
+
+    /// The person's own where they set one, which a merge follows too.
+    fn algorithm_of_a_merge(&self) -> Result<String, NoRows> {
+        let asked = [
+            "config",
+            "--default",
+            "histogram",
+            "--get",
+            "diff.algorithm",
+        ];
+        let folder = &self.request.worktree.folder;
+        let printed = self.git.printed(folder, &asked, None)?;
+        let named = String::from_utf8_lossy(&printed);
+        Ok(format!("--diff-algorithm={}", named.trim()))
     }
 
     fn is_not_counted(&self, why: NotCounted) -> bool {

@@ -120,11 +120,12 @@ describe('registerSessions', () => {
       allSubagents: [{ number: 1, task: 'PLANTED', step }],
       background: [step],
       recent: [step.step],
+      heardFrom: [{ fromPid: 42, atMs: 1 }],
     } as unknown as Partial<RunningAgent>);
     const working = registerSessions(EMPTY_SESSION_REGISTRY, [busy], AT);
     const left = registerSessions(working, [], AT + 1000);
     expect(JSON.stringify(left)).not.toContain('PLANTED');
-    expect(left.sessions).toMatchObject([{ key: 'k1', number: 1, name: 'NAMED', endedAtMs: AT + 1000 }]);
+    expect(left.sessions).toMatchObject([{ key: 'k1', number: 1, name: 'NAMED', endedAtMs: AT + 1000, agent: { heardFrom: [] } }]);
 
     expect(withoutSessionNames(left).sessions).toMatchObject([{ key: 'k1', name: 'feat/a', agent: { name: null } }]);
     expect(withoutSessionNames(withoutSessionNames(left))).toEqual(withoutSessionNames(left));
