@@ -54,3 +54,7 @@ export const asksSinceDone = (stands: RowStanding | null, listedWaiting: boolean
  */
 export const withThoseAtWork = (stands: RowStanding | null, subagents: readonly Pick<RunningSubagent, 'activity'>[], listedAtMs: number): RowStanding | null =>
   stands?.is === 'done' && listedAtMs > stands.atMs && subagents.some(({ activity }) => activity !== 'quiet') ? { is: 'works' } : stands;
+
+/** Whether what the agent said at `atMs` came while subagents that go on now were at work already, so that it is no end. */
+export const isSaidMeanwhile = (atMs: number, subagents: readonly Pick<RunningSubagent, 'activity' | 'startedAtMs'>[]): boolean =>
+  subagents.some(({ activity, startedAtMs }) => activity !== 'quiet' && startedAtMs !== null && startedAtMs < atMs);
