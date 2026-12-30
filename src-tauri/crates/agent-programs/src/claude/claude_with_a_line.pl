@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-# A stand-in for Claude Code with an input line. Its drawing is made up: no recording of the real one
-# stands behind it. What it does with a paste, a Return and an Escape follows the measured table in
+# A stand-in for Claude Code with an input line. Its drawing is made up, but for how a long message is cut
+# to the height of the terminal, which was measured with 2.1.358. What it does with a paste, a Return and an Escape follows the measured table in
 # docs/research/2026-12-25-chat-over-the-real-claude-code.md. It calls nobody.
 #
 # A test writes words into $HOME/does, and reads in $HOME/did what a key did.
@@ -14,6 +14,9 @@ my ($line, $shows, $busy, $ghost, $pastes, @queue, @said) = ("", "line", 0, "Try
 my ($loses, $deaf, $slow, $cuts, $opens, $offers) = ("", 0, 0, 0, 0, "files");
 # Files are offered for a last word that begins with @, and with "always" for any other as well.
 sub offered { $offers eq "always" || $line =~ /(^|\s)@\S*$/ }
+# So many rows of the message are drawn, and how many more there are stands in the rule above them.
+sub height { my ($rows) = split / /, `stty size`; my $most = int($rows / 2) - 5; $most < 3 ? 3 : $most }
+my ($height, $resized) = (0, 0); $SIG{WINCH} = sub { $resized = 1 };
 sub did { open(my $log, ">>:utf8", "$ENV{HOME}/did"); print $log "$_[0]\n"; close $log }
 sub hook {
   my ($name, %fields) = @_;
@@ -39,7 +42,10 @@ sub draw {
     $drawn .= $letter; $col += $wide;
   }
   print "  /model  Switch model\r\n  /mode  Another\r\n" if $line =~ m{^/};
-  print "─" x 80, "\r\n❯\x{a0}$drawn$cursor\r\n", "─" x 80, "\r\n  \e[2m? for shortcuts\e[22m\r\n";
+  my @rows = split /\r\n/, "❯\x{a0}$drawn$cursor";
+  my $hidden = @rows > $height ? @rows - $height : 0;
+  my $more = $hidden ? "─── ↑ $hidden more " : "";
+  print $more, "─" x (80 - length $more), "\r\n", join("\r\n", @rows[$hidden .. $#rows]), "\r\n", "─" x 80, "\r\n  \e[2m? for shortcuts\e[22m\r\n";
   print "  + src/app.js\r\n  + src/lib.js\r\n" if length $line && offered();
 }
 sub enter {
@@ -73,12 +79,13 @@ sub does {
   elsif ($word eq "leaves") { exit 0 }
   did($word);
 }
-system("stty raw -echo"); print "\e[?2004h"; does("starts") unless -e "$ENV{HOME}/waits"; draw();
+system("stty raw -echo"); $height = height(); print "\e[?2004h"; does("starts") unless -e "$ENV{HOME}/waits"; draw();
 my $held = "";
 while (1) {
   if (open(my $told, "<:utf8", "$ENV{HOME}/does")) { my @words = <$told>; close $told; unlink "$ENV{HOME}/does"; for (@words) { chomp; does($_) } draw() }
+  if ($resized) { $resized = 0; $height = height(); did("draws $height rows"); draw() }
   my $ready = ""; vec($ready, 0, 1) = 1;
-  next unless select($ready, undef, undef, 0.01);
+  next unless select($ready, undef, undef, 0.01) > 0;
   sysread(STDIN, my $more, 65536) or exit 0; $held .= $more;
   while (length $held) {
     if ($held =~ s/^\e\[200~(.*?)\e\[201~//s) {

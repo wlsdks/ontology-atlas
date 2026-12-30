@@ -22,7 +22,7 @@ use crate::flow::{Flow, Life};
 use crate::pseudo_terminal::AtlasSide;
 use crate::sending::{EnteredBy, Given, NotTyped, OwnMessage, Sent};
 use crate::talk::drawn_line::reads_as;
-use crate::talk::drawn_screen::{CAUGHT_UP_WITHIN, Clock, Drawn, READ_WITHIN};
+use crate::talk::drawn_screen::{CAUGHT_UP_WITHIN, Clock, Drawn, READ_WITHIN, most_rows};
 use crate::{Agent, Size};
 
 /// A message that is not seen in the input line by then is not entered.
@@ -41,6 +41,9 @@ const STOPS_WITHIN: Duration = Duration::from_secs(3);
 /// The menu of a question that was answered from here is drawn away by then. A panel ends the agent of a turn
 /// that still runs five seconds after its Stop, so it is less.
 const ANSWERED_GOES_WITHIN: Duration = Duration::from_secs(3);
+
+/// In a terminal of fewer rows a program may cut off what its input line is known by.
+const USUAL_ROWS: u16 = 24;
 
 const PASTE: (&str, &str) = ("\x1b[200~", "\x1b[201~");
 const RETURN: &str = "\r";
@@ -108,6 +111,16 @@ impl Hand<'_> {
         *self.size.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Tells the program a new size, if `new` makes one of the last it was told.
+    pub(crate) fn tells_size(&self, new: impl FnOnce(Size) -> Option<Size>) {
+        let mut told = self.size.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(size) = new(*told) {
+            *told = size;
+            // Under the lock, so that the program has the last of two that come at once.
+            self.carried.change(|flow| flow.resize(size));
+        }
+    }
+
     /// Reads while nobody waits for it.
     pub(crate) fn drawn(&self) -> Drawn {
         self.drawn_by(Instant::now)
@@ -158,6 +171,66 @@ impl Hand<'_> {
                 }
             }
         })
+    }
+}
+
+/// The terminal while the program may draw for more rows than the page has, so that its input line and all of a
+/// long message are seen. It has the size of the page again once this is dropped.
+struct Taller<'a> {
+    hand: &'a Hand<'a>,
+    grown: Option<Grown>,
+}
+
+#[derive(Clone, Copy)]
+struct Grown {
+    page: Size,
+    told: Size,
+    by: u16,
+}
+
+impl<'a> Taller<'a> {
+    const fn not_yet(hand: &'a Hand<'a>) -> Self {
+        Self { hand, grown: None }
+    }
+
+    /// To the usual rows at least.
+    fn grows_by(&mut self, rows: u16) {
+        self.hand.tells_size(|now| {
+            // The page may have told another size since, which is then the one to go back to.
+            let grown = self.grown.filter(|grown| grown.told == now);
+            if grown.is_some_and(|grown| grown.by == rows) {
+                // It was drawn before the terminal grew.
+                return None;
+            }
+            let all = now.rows.saturating_add(rows).max(USUAL_ROWS);
+            let told = Size {
+                rows: all.min(most_rows(now.cols)),
+                ..now
+            };
+            (told != now).then(|| {
+                let page = grown.map_or(now, |grown| grown.page);
+                self.grown = Some(Grown {
+                    page,
+                    told,
+                    by: rows,
+                });
+                told
+            })
+        });
+    }
+
+    /// Whether the terminal is too low to tell that no input line is there, and has the usual rows for now.
+    fn grows_where_low(&mut self) -> bool {
+        self.grows_by(0);
+        self.grown.is_some()
+    }
+}
+
+impl Drop for Taller<'_> {
+    fn drop(&mut self) {
+        if let Some(Grown { page, told, .. }) = self.grown {
+            self.hand.tells_size(|now| (now == told).then_some(page));
+        }
     }
 }
 
@@ -227,7 +300,7 @@ impl Door {
 const fn empty_line(look: &Look) -> Result<(), NotTyped> {
     match look {
         Look::EmptyLine => Ok(()),
-        Look::Words(_) => Err(NotTyped::HalfTyped),
+        Look::Words(_) | Look::PartOfWords { .. } => Err(NotTyped::HalfTyped),
         Look::Menu => Err(NotTyped::MenuStands),
         Look::NotFound => Err(NotTyped::LineNotFound),
     }
@@ -235,7 +308,7 @@ const fn empty_line(look: &Look) -> Result<(), NotTyped> {
 
 const fn why_not_there(look: &Look) -> WhyNotEntered {
     match look {
-        Look::EmptyLine | Look::Words(_) => WhyNotEntered::NotThere,
+        Look::EmptyLine | Look::Words(_) | Look::PartOfWords { .. } => WhyNotEntered::NotThere,
         Look::Menu => WhyNotEntered::MenuStands,
         Look::NotFound => WhyNotEntered::LineNotFound,
     }
@@ -409,6 +482,7 @@ impl HookDoor {
         watch: LineWatch,
     ) -> Result<Sent, NotTyped> {
         let mut drawn = hand.drawn();
+        let mut taller = Taller::not_yet(hand);
         let typed = message.typed();
         let mut listed = 0;
         let is_free = |drawn: &Drawn| {
@@ -425,7 +499,8 @@ impl HookDoor {
         };
         let paste = Typed::Paste(&typed);
         let keys = {
-            let door = match self.type_once_read(hand, &mut drawn, paste, may_type, is_free) {
+            let door = match self.type_once_read(&mut taller, &mut drawn, paste, may_type, is_free)
+            {
                 Err(_) if locked(&self.door).typing.given.holds(message.id) => {
                     return Ok(Sent::Known);
                 }
@@ -452,7 +527,7 @@ impl HookDoor {
             door.typing.keys
         };
         let sending = IsSending(&self.door);
-        let sent = self.enter(message, hand, &mut drawn, keys, listed);
+        let sent = self.enter(message, &mut taller, &mut drawn, keys, listed);
         drop(sending);
         let mut door = locked(&self.door);
         Ok(match sent {
@@ -467,23 +542,29 @@ impl HookDoor {
     }
 
     /// A program may go on drawing, as beside a turn that runs, so what is not found is looked for again for
-    /// a while.
+    /// a while. So is a line in a low terminal, where the sign of one that is cut off looks like that of a menu.
     fn type_once_read(
         &self,
-        hand: &Hand<'_>,
+        taller: &mut Taller<'_>,
         drawn: &mut Drawn,
         typed: Typed<'_>,
         may_type: impl Fn(&Door) -> Result<(), NotTyped>,
         mut is_right: impl FnMut(&Drawn) -> Result<(), NotTyped>,
     ) -> Result<MutexGuard<'_, Door>, NotTyped> {
+        let hand = taller.hand;
         let until = Instant::now() + DRAWN_WITHIN;
         loop {
             let door = locked(&self.door);
             may_type(&door)?;
-            match hand.type_where(drawn, typed, &mut is_right) {
-                Err(NotTyped::LineNotFound) if Instant::now() < until => drop(door),
-                typed => return typed.map(|()| door),
+            let typed = hand.type_where(drawn, typed, &mut is_right);
+            let is_line_missing =
+                matches!(typed, Err(NotTyped::LineNotFound | NotTyped::MenuStands));
+            let is_low = is_line_missing && taller.grows_where_low();
+            let is_unseen = is_low || matches!(typed, Err(NotTyped::LineNotFound));
+            if !is_unseen || Instant::now() >= until {
+                return typed.map(|()| door);
             }
+            drop(door);
             thread::sleep(LOOK_GAP);
             hand.read_on(drawn);
         }
@@ -493,11 +574,12 @@ impl HookDoor {
     fn enter(
         &self,
         message: &OwnMessage,
-        hand: &Hand<'_>,
+        taller: &mut Taller<'_>,
         drawn: &mut Drawn,
         keys: u64,
         listed: usize,
     ) -> Result<(), WhyNotEntered> {
+        let hand = taller.hand;
         let until = Instant::now() + SEEN_WITHIN;
         let mut stands_since = None;
         loop {
@@ -529,10 +611,15 @@ impl HookDoor {
                 self.tell(&mut door, message, became);
                 return Ok(());
             }
+            match drawn.look() {
+                Look::PartOfWords { lacks_rows } => taller.grows_by(lacks_rows),
+                Look::Menu | Look::NotFound => taller.grows_by(0),
+                Look::EmptyLine | Look::Words(_) => {}
+            }
             if Instant::now() >= until {
                 let is_listed = drawn.listed().is_some_and(|now| now > listed);
                 return Err(match drawn.look() {
-                    Look::EmptyLine | Look::Words(_) if is_listed => WhyNotEntered::MenuStands,
+                    look if look.is_the_line() && is_listed => WhyNotEntered::MenuStands,
                     look => why_not_there(&look),
                 });
             }
@@ -575,6 +662,7 @@ impl HookDoor {
         locked(&self.door).turns.is_over();
         let pressed_in = locked(&self.door).typing.running.clone();
         let mut drawn = hand.drawn();
+        let mut taller = Taller::not_yet(hand);
         if pressed_in.is_some() && !self.outlasts_an_answer(hand, &mut drawn) {
             return Ok(());
         }
@@ -591,11 +679,11 @@ impl HookDoor {
         };
         let is_seen = |drawn: &Drawn| match drawn.look() {
             Look::Menu => Err(NotTyped::MenuStands),
-            Look::EmptyLine | Look::Words(_) if drawn.escape() == Escape::StopsTheTurn => Ok(()),
-            Look::EmptyLine | Look::Words(_) | Look::NotFound => Err(NotTyped::LineNotFound),
+            look if look.is_the_line() && drawn.escape() == Escape::StopsTheTurn => Ok(()),
+            _ => Err(NotTyped::LineNotFound),
         };
         let escape = Typed::Key(ESCAPE);
-        let door = match self.type_once_read(hand, &mut drawn, escape, may_stop, is_seen) {
+        let door = match self.type_once_read(&mut taller, &mut drawn, escape, may_stop, is_seen) {
             Err(NotTyped::LineNotFound) if locked(&self.door).typing.may_ask => {
                 return Err(NotTyped::Asks);
             }
