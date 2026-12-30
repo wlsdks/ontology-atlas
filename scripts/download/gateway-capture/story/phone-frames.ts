@@ -6,14 +6,14 @@ import type { Piece, Veil } from "./compose-picture";
 import { from, HISTORY, markTree, PHONE_SCALE, pieceOf, RADIUS, TALL, TALL_PLAIN, TREE } from "./phone-parts";
 import { cutLonePart, type LonePart } from "./lone-part";
 import {
-  beQuiet, choosePayments, dropOnMain, holdOverMain, liftBranch, openAccountMenu, openBranches, openNeuralMap, openNewTask, openTaskQuietly, paymentsOnMap, pickAccount,
+  beQuiet, choosePayments, dropOnMain, holdOverMain, liftBranch, openAccountMenu, openBranches, openNeuralMap, openNewTask, openTaskQuietly, paymentsOnMap, paymentsToPress, pickAccount,
   type Shooting,
 } from "./open-story";
 import { railPlace, roundBox, type Box } from "./story-boxes";
 import { phoneTerminals } from "./phone-terminal";
 import type { ShopMoment } from "./story-shop";
 import { branchOf } from "./story-words";
-import { TASK_MOMENTS } from "./wide-windows";
+import { besideRing, TASK_MOMENTS } from "./wide-windows";
 
 /** The same story for a phone: at each moment the one or two real parts of the app it is about, at a phone's width, in one slot of the same height. */
 
@@ -130,6 +130,7 @@ export function phoneStory(shooting: Shooting): (() => Promise<PhoneStory>)[] {
     const { x, y } = await paymentsOnMap(page);
     const git = await railPlace(page, "git");
     const whole = await layersNow();
+    const payments = await paymentsToPress(page, words);
     await choosePayments(page);
     await page.evaluate(() => {
       let panel = document.querySelector<HTMLElement>('[data-testid="map-detail-panel-close"]');
@@ -137,7 +138,7 @@ export function phoneStory(shooting: Shooting): (() => Promise<PhoneStory>)[] {
       for (const each of panel ? [panel, ...panel.querySelectorAll<HTMLElement>("*")] : []) each.style.setProperty("visibility", "hidden", "important");
     });
     const chosen = await layersNow();
-    return { shots: { map: { layers: whole, place: { press: roundBox([x - 26, y - MAP_TOP - 26, 52, 52]), lit: [] } }, payments: { layers: chosen, place: { press: by(git.press, 0, -MAP_TOP), lit: [] } } }, chosenMap: chosen[0]!.png };
+    return { shots: { map: { layers: whole, place: { press: by(payments, 0, -MAP_TOP), point: besideRing(x, y - MAP_TOP), lit: [] } }, payments: { layers: chosen, place: { press: by(git.press, 0, -MAP_TOP), lit: [] } } }, chosenMap: chosen[0]!.png };
   });
 
   const HEAD = 64;

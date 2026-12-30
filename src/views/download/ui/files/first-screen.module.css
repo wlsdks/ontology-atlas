@@ -117,17 +117,17 @@
     white-space: normal;
   }
 
-  .window {
+  .first .window {
     max-width: 358px;
     aspect-ratio: auto;
-    margin-top: 28px;
+    margin: 28px auto 0;
     border-radius: 12px;
     background: none;
     box-shadow: 0 18px 30px -8px #000;
   }
 
   .whole,
-  .window::after {
+  .first .window::after {
     display: none;
   }
 

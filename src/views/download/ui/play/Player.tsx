@@ -20,6 +20,8 @@ import { LOW, NARROW, useForm } from './use-form';
 const SIZES: Readonly<Record<Form, readonly [number, number]>> = { wide: [1488, 800], low: [1488, 680], phone: [358, 448] };
 /** `#step-3` opens the third step. */
 const STEP_LINK = /^#step-([1-6])$/;
+/** The needle is back after a branch was let go. */
+const RETURNS_MS = 200;
 
 export interface PlayerHandle {
   startOver: (isByKey: boolean) => void;
@@ -40,6 +42,7 @@ export function Player({ download, ref }: { download: ReactNode; ref?: Ref<Playe
   const [measured, setMeasured] = useState<Readonly<Record<Form, Places>> | null>(null);
   const places = measured?.[form] ?? null;
   const { at } = played;
+  const box = places?.moments[at].press;
 
   const section = useRef<HTMLElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -47,6 +50,7 @@ export function Player({ download, ref }: { download: ReactNode; ref?: Ref<Playe
   const host = useRef<HTMLDivElement>(null);
   const plate = useRef<HTMLDivElement>(null);
   const target = useRef<HTMLButtonElement>(null);
+  const flash = useRef<HTMLSpanElement>(null);
   const needle = useRef<HTMLSpanElement>(null);
   const again = useRef<HTMLButtonElement>(null);
   const glass = useRef<Glass | null>(null);
@@ -61,13 +65,17 @@ export function Player({ download, ref }: { download: ReactNode; ref?: Ref<Playe
       holdFor(() => setPlayed((now) => play(now, { kind: 'by-itself', moment })), isStill ? afterMs * 0.6 : afterMs),
     );
   };
-  const carry = useCarry({ places, isOpen: at === 'branches', frame, plate, onDropped: () => perform({ kind: 'press' }) });
+  const carry = useCarry({ places, isOpen: at === 'branches', frame, plate, onDropped: () => perform({ kind: 'press' }), onMissed: () => { waits.current.push(holdFor(() => nudge(needle.current, isStill), RETURNS_MS)); } });
   const jump = (step: Step) => {
     carry.putDown();
     perform({ kind: 'jump', step });
   };
   const press = () => {
-    if (!isStill) target.current?.animate([{ opacity: 0.2 }, { opacity: 0 }], { duration: 260, pseudoElement: '::after' });
+    // The button is at the next place in the next frame, so what blinks is not the button.
+    if (!isStill && box && flash.current) {
+      Object.assign(flash.current.style, standsAt(box));
+      flash.current.animate([{ opacity: 0.2 }, { opacity: 0 }], { duration: 260 });
+    }
     if (at === 'branches' && !isStill) carry.carryByItself();
     else perform({ kind: 'press' });
   };
@@ -130,7 +138,6 @@ export function Player({ download, ref }: { download: ReactNode; ref?: Ref<Playe
   const { of: said, isJump } = played.headline;
   const lines = [isJump ? t(`moments.${said as 'waits'}.jump1`) : t(`moments.${said}.head1`), isJump ? t(`moments.${said as 'waits'}.jump2`) : t(`moments.${said}.head2`)] as const;
   const now = form === 'phone' && told === 'report' ? t('moments.report.nowOnPhone') : t(`moments.${told}.now`);
-  const box = places?.moments[at].press;
   const named = pressToldOf(at);
   const step = stepOf(at);
 
@@ -169,6 +176,7 @@ export function Player({ download, ref }: { download: ReactNode; ref?: Ref<Playe
           <div ref={plate} hidden={!carry.carried} className={styles.plate} style={places ? sizeOf(places.carry.plate) : undefined}>
             {carry.carried ? <img src={pictureFile(PLATE, locale)} alt="" draggable={false} /> : null}
           </div>
+          <span ref={flash} aria-hidden data-testid="overview-flash" className={styles.flash} />
           {box && named !== 'end' ? (
             <button
               ref={target}
@@ -176,7 +184,7 @@ export function Player({ download, ref }: { download: ReactNode; ref?: Ref<Playe
               data-testid="overview-press"
               aria-label={t(`moments.${named as Exclude<typeof named, 'end' | 'begins' | 'allowed'>}.press`)}
               className={cn(styles.target, at === 'branches' && styles.mayLift)}
-              style={{ ...sizeOf([box[2], box[3]]), transform: placeAt(box[0], box[1]) }}
+              style={standsAt(box)}
               onPointerDown={(event) => {
                 isByKey.current = false;
                 carry.onPointerDown(event);
@@ -213,6 +221,7 @@ export function Player({ download, ref }: { download: ReactNode; ref?: Ref<Playe
 }
 
 const sizeOf = ([width, height]: readonly [number, number]): CSSProperties => ({ width: px(width), height: px(height) });
+const standsAt = ([x, y, width, height]: Box): CSSProperties => ({ ...sizeOf([width, height]), transform: placeAt(x, y) });
 const litOf = (places: Places | null, at: Moment, isCarried: boolean) => (!places ? [] : isCarried && places.moments.branches.lit.length > 0 ? [{ box: places.carry.row }, { box: places.carry.drop }] : places.moments[at].lit);
 
 /** The needle rests on what to press, and stays away while there is nothing to press. */
@@ -266,8 +275,8 @@ function useShown({ glass, places, form, locale, played, shows, lit, isStill }: 
     if (!isAtOnce) {
       arrival.fadeMs = by === 'by-itself' && !isVisitorsTurn(at) ? 120 : 240;
       arrival.isClear = form === 'phone';
-      const from = places.moments.map.press;
-      if (at === 'payments' && was.at === 'map' && from) arrival.opensFrom = [(from[0] + from[2] / 2) / SIZES[form][0], (from[1] + from[3] / 2) / SIZES[form][1]];
+      const from = places.moments.map.point;
+      if (at === 'payments' && was.at === 'map' && from) arrival.opensFrom = [from[0] / SIZES[form][0], from[1] / SIZES[form][1]];
       if (by !== 'jump' && places.listGround) arrival.rows = { before: places.moments[was.at].rows, after: places.moments[at].rows, ground: places.listGround };
     }
     void glass.current?.show(picture, arrival);

@@ -81,13 +81,13 @@
       "branches": {
         "head1": "合并之前，",
         "head2": "先看有没有冲突。",
-        "now": "把“find-orders-by-phone”分支拖到 main 上，或者直接点它。",
+        "now": "把“find-orders-by-phone”分支拖到上方的 main 上，或者直接点它。",
         "press": "把 find-orders-by-phone 拖到 main"
       },
       "conflict": {
         "head1": "哪些文件会冲突，",
         "head2": "合并前就能知道。",
-        "now": "shown.mjs 和 main 有冲突。现在还没合并，请点“Cancel”。",
+        "now": "main 也改了 shown.mjs，所以有冲突。现在还没合并，请点“Cancel”。",
         "press": "Cancel"
       },
       "cancelled": {

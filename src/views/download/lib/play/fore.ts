@@ -1,14 +1,16 @@
 import { atHome, comeForward, FORWARD, STAGE, type ForePart, type Stands } from './chapters';
 import { fetchPicture } from './glass';
-import { GLIDE } from './light';
+import { COMES, GOES } from './light';
 import type { Picture } from './pictures';
 import styles from './fore.module.css';
 
-const BACK_MS = 460;
+/** A window of the app and the part before it give way to the next ones together. */
+export const FADES_MS = 320;
+const LEAVES_MS = 200;
 /** The window is seen first. */
 const FOLLOWS_MS = 140;
 
-/** The part that stands in front of a window of the app: it comes out of its place there and goes back into it. */
+/** The part that stands in front of a window of the app: it comes out of its place there. */
 export interface Fore {
   resize(across: number, down: number): void;
   show(part: ForePart | undefined, isAtOnce: boolean): Promise<void>;
@@ -52,15 +54,16 @@ export function createFore(host: HTMLElement, pictureNamed: (name: string) => Pi
       element.classList.add(styles.rises!);
       element.style.animationDelay = `${FOLLOWS_MS}ms`;
       element.animate([{ transform: moved(atHome(part, size[0])) }, { transform: element.style.transform }], { ...FORWARD, fill: 'backwards', delay: FOLLOWS_MS });
+      element.animate({ opacity: [0, 1] }, { duration: FADES_MS, easing: COMES });
       // Its light turns on from where it was off.
       void element.offsetWidth;
     }
     return made;
   };
-  const goBack = ({ part, element }: Standing, isAtOnce: boolean) => {
+  /** It fades where it stands. Still rising, it rises on under the fade, so nothing jumps. */
+  const leave = ({ element }: Standing, isAtOnce: boolean) => {
     if (isAtOnce) return element.remove();
-    const home = moved(atHome(part, size[0]));
-    const run = element.animate([{ transform: element.style.transform, opacity: 1 }, { transform: home, opacity: 1, offset: 0.92 }, { transform: home, opacity: 0 }], { duration: BACK_MS, easing: GLIDE, fill: 'forwards' });
+    const run = element.animate({ opacity: 0 }, { duration: LEAVES_MS, easing: GOES, fill: 'forwards' });
     void Promise.allSettled([run.finished]).then(() => element.remove());
   };
 
@@ -79,7 +82,7 @@ export function createFore(host: HTMLElement, pictureNamed: (name: string) => Pi
       const picture = part ? await fetch(pictureNamed(part.picture)) : null;
       if (turn !== asked) return;
       standing = part && picture ? come(part, picture, isAtOnce) : null;
-      if (before) goBack(before, isAtOnce);
+      if (before) leave(before, isAtOnce);
       if (standing) read(standing);
     },
     remove() {

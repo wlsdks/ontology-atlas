@@ -81,13 +81,13 @@
       "branches": {
         "head1": "Before you merge,",
         "head2": "check for conflicts.",
-        "now": "Drag the branch “find-orders-by-phone” onto main, or press it.",
+        "now": "Drag the branch “find-orders-by-phone” onto main at the top, or press it.",
         "press": "Drag find-orders-by-phone onto main"
       },
       "conflict": {
         "head1": "You see which files",
         "head2": "will conflict.",
-        "now": "The file shown.mjs conflicts with main. Nothing is merged yet, so press “Cancel”.",
+        "now": "main changed shown.mjs too, so it conflicts. Nothing is merged yet, so press “Cancel”.",
         "press": "Cancel"
       },
       "cancelled": {

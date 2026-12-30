@@ -60,7 +60,7 @@ const PARTS = {
   list: "work-project-group", ask: "work-ask", reason: "work-ask-reason", subagents: "work-subagents", report: "work-came", changes: "work-changes", overlap: "work-overlap",
 } as const;
 const SECTIONS = ["leftOut", "notChecked", "decided"] as const;
-export type WindowParts = Partial<Record<keyof typeof PARTS | (typeof SECTIONS)[number] | "terminal" | "foot" | "map" | "question" | "merged" | "accounts" | "names" | "usage", Box>>;
+export type WindowParts = Partial<Record<keyof typeof PARTS | (typeof SECTIONS)[number] | "terminal" | "foot" | "map" | "question" | "merged" | "undo" | "accounts" | "names" | "usage", Box>>;
 
 /** Every such thing that this window shows. Under a question the terminal reaches below the window, so it is not asked for there. */
 export async function windowParts(page: Page, terminal?: { lines: number; rows: number }): Promise<WindowParts> {

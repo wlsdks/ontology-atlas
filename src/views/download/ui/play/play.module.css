@@ -16,12 +16,14 @@
   --down: 800;
   /* As wide as the window's height leaves room for, and never so narrow that its words cannot be read. */
   --col: min(1400px, calc(100vw - 96px));
-  --tall: calc((100vh - 286px - var(--air)) * var(--across) / var(--down));
+  --around: 294px;
+  --least: 1180px;
+  --tall: calc((100vh - var(--around) - var(--air)) * var(--across) / var(--down));
 
   display: grid;
   grid-template: 'claim download' auto 'now download' auto 'window window' auto 'foot foot' auto / minmax(0, 1fr) auto;
   column-gap: 40px;
-  width: max(min(var(--col), 1180px), min(var(--col), var(--tall)));
+  width: max(min(var(--col), var(--least)), min(var(--col), var(--tall)));
   margin: 0 auto;
   padding-top: var(--air);
   scroll-margin-top: 72px;
@@ -171,6 +173,7 @@
 }
 
 .target,
+.flash,
 .pointer,
 .plate {
   position: absolute;
@@ -194,12 +197,21 @@
   border-radius: inherit;
   background: #fff;
   opacity: 0;
-  transition: opacity .18s;
   content: '';
 }
 
+/* Only on its way in: the button leaves for the next place, and must not fade out there. */
 .target:hover::after {
   opacity: .06;
+  transition: opacity .18s;
+}
+
+/* The place that was pressed. */
+.flash {
+  border-radius: 8px;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .mayLift {
@@ -331,6 +343,42 @@
   }
 }
 
+/* The window is narrower there, so what to do next takes the whole row. */
+@media (width >= 1100px) and (height < 980px) {
+  .player {
+    grid-template-areas: 'claim download' 'now now' 'window window' 'foot foot';
+  }
+}
+
+/* A low window: the words give height to the app's window, so that the steps under it are in view down to 700 px. */
+@media (width >= 1100px) and (height < 850px) {
+  .player {
+    --around: 264px;
+    --least: 934px;
+  }
+
+  .headline {
+    height: 92px;
+    font-size: 38px;
+    line-height: 46px;
+  }
+
+  .now {
+    height: 26px;
+    margin-top: 10px;
+    font-size: 17px;
+    line-height: 26px;
+  }
+
+  .window {
+    margin-top: 14px;
+  }
+
+  .foot {
+    margin-top: 6px;
+  }
+}
+
 /* The longest Japanese line, beside the button and what stands under it. */
 @media (1100px <= width < 1400px) {
   .now:lang(ja) {
@@ -379,13 +427,13 @@
     margin-left: -3px;
   }
 
-  .window {
+  .player .window {
     margin-top: 14px;
     background: none;
     box-shadow: none;
   }
 
-  .window::after {
+  .player .window::after {
     display: none;
   }
 
@@ -440,6 +488,46 @@
     order: 1;
     align-self: stretch;
     margin-top: 20px;
+  }
+}
+
+/* Wider than a phone, with a phone's parts: the words and the download beside each other, the parts under their middle. */
+@media (720px <= width < 1100px) {
+  .player {
+    display: grid;
+    column-gap: 24px;
+    width: min(760px, calc(100vw - 64px));
+    padding-top: 32px;
+  }
+
+  .headline {
+    height: 88px;
+    font-size: clamp(24px, 3.7vw, 31px);
+    line-height: 44px;
+  }
+
+  .headline:lang(ja) {
+    font-size: clamp(24px, 3.4vw, 31px);
+  }
+
+  .now {
+    height: 52px;
+  }
+
+  .player .window {
+    justify-self: center;
+    width: 440px;
+    margin-top: 24px;
+  }
+
+  .foot {
+    justify-self: center;
+    width: 440px;
+  }
+
+  .download {
+    align-self: start;
+    margin-top: 0;
   }
 }
 

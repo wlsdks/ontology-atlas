@@ -5,7 +5,7 @@ import type { Moment } from "../../../../src/views/download/lib/play/moments";
 import type { AgentScreen } from "./agent-screen";
 import type { Piece } from "./compose-picture";
 import { cutLonePart, type LonePart } from "./lone-part";
-import { beQuiet, branchRow, dropOnMain, holdOverMain, liftBranch, mergeIt, openAgents, openBranches, openTask, openTaskQuietly, type Merged, type Shooting } from "./open-story";
+import { beQuiet, branchRow, dropOnMain, holdOverMain, liftBranch, mergeIt, openAgents, openBranches, openTask, openTaskQuietly, undoMerge, type Merged, type Shooting } from "./open-story";
 import { from, HISTORY, markTree, PHONE_SCALE, pieceOf, RADIUS, TALL, TREE } from "./phone-parts";
 import { phoneTerminals } from "./phone-terminal";
 import { around, boxOf, grown, roundBox, windowParts, type Box, type WindowParts } from "./story-boxes";
@@ -25,6 +25,16 @@ const TOLD = { shop: { ship: "tests", refund: "sends" }, screen: { task: "refund
 const EVERY_TASK: ShopMoment = { ship: "goesOn", refund: "sends", hasPhotos: true, isStockOwn: true };
 
 const writeInstead = (page: Page, words: Shooting["words"]) => page.getByTestId("work-ask-reason").filter({ visible: true }).first().fill(words.refund.instead);
+
+/** Air at both ends of the rows of the accounts, so that no mark stands at the edge of what comes forward. */
+const ACCOUNT_AIR = 28;
+
+/** Where the merge says that it is done and offers to undo it: the whole width of the tree, as high as that line. */
+async function undoRow(page: Page, words: Shooting["words"]): Promise<Box> {
+  const press = await boxOf(undoMerge(page, words), "button to undo the merge");
+  const [left] = await boxOf(page.locator(TREE), "tree of branches");
+  return roundBox([left + 6, press[1] - 5, press[0] + press[2] + 10 - left - 6, press[3] + 10]);
+}
 
 /** The rows of the accounts, their names, and how much of the five hours each has used. */
 async function accountParts(page: Page): Promise<{ rows: Box; names: Box[]; first: Box[]; all: Box[] }> {
@@ -88,15 +98,16 @@ export function chapterWindows(shooting: Shooting): (() => Promise<ChapterWindow
       const merged = await take(page);
       if (await branchRow(page, words, "refund").count()) throw new Error("the merged branch still hangs beside main");
       await markTree(page);
+      merged.parts.undo = await undoRow(page, words);
       merged.parts.merged = roundBox(grown(await boxOf(page.locator(TREE), "tree of branches"), 4));
       return { clean, merged };
     }),
     () => task(EVERY_TASK, { task: "photos", stage: "reads" }, undefined, "everyTask"),
     () => from(openAgents(shooting, window), async (page) => {
       const accounts = await take(page);
-      const { rows, names, first } = await accountParts(page);
-      const usage = grown(around(first), 14);
-      Object.assign(accounts.parts, { accounts: roundBox([rows[0] - 12, rows[1], usage[0] + usage[2] + 12 - rows[0] + 12, rows[3]]), names: grown(around(names), 12), usage } satisfies WindowParts);
+      const { rows, names, all } = await accountParts(page);
+      const usage = grown(around(all), 14);
+      Object.assign(accounts.parts, { accounts: roundBox([rows[0] - ACCOUNT_AIR, rows[1], rows[2] + 2 * ACCOUNT_AIR, rows[3]]), names: grown(around(names), 12), usage } satisfies WindowParts);
       return { accounts };
     }),
   ];
@@ -131,7 +142,7 @@ export function wideBeats(shots: WideStory["shots"], windows: ChapterWindows): R
       beat(fore("chapter-search", "changes"), "otherTask"),
       { picture: "wide-payments", lit: [partOf("wide-payments", "map")], phone: "map" },
     ],
-    merge: [asked(fore("chapter-clean", "question"), "clean"), asked(fore("wide-conflict", "question"), "conflict"), beat(fore("chapter-merged", "merged"), "merged")],
+    merge: [asked(fore("chapter-clean", "question"), "clean"), asked(fore("wide-conflict", "question"), "conflict"), beat(fore("chapter-merged", "merged", ["undo"], 0), "merged", ["undo"])],
     accounts: [
       beat(fore("chapter-accounts", "accounts", ["names"], 0), "accounts", ["names"]), beat(fore("chapter-accounts", "accounts", ["usage"], 0), "accounts", ["usage"]), beat(fore("chapter-everyTask", "list"), "everyTask"),
     ],
@@ -221,7 +232,8 @@ export function phoneChapters(shooting: Shooting, chosenMap: Buffer): (() => Pro
       // main's line runs along the tree's own edge, so the ground around the tree comes along.
       const [side, above] = [14, 12];
       const tree = await cutLonePart(page, words, TREE, WIDE - 2 * side, { air: { x: side, y: above } });
-      return { merged: whole({ ...tree, width: WIDE, height: tree.height + above }) };
+      const said = await tree.boxOf("button", words.app.undo);
+      return { merged: whole({ ...tree, width: WIDE, height: tree.height + above }, { undo: [roundBox([side - 6, said[1] - 5, WIDE - 2 * side + 12, said[3] + 10])] }) };
     }),
     accounts,
     only("everyTask", EVERY_TASK, "photos", "work-project-group"),

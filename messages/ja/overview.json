@@ -81,13 +81,13 @@
       "branches": {
         "head1": "マージの前に、",
         "head2": "コンフリクトを確認します。",
-        "now": "ブランチ「find-orders-by-phone」をmainへドラッグするか、押してください。",
+        "now": "ブランチ「find-orders-by-phone」を上のmainへドラッグするか、押してください。",
         "press": "find-orders-by-phoneをmainへドラッグ"
       },
       "conflict": {
         "head1": "コンフリクトするファイルが",
         "head2": "先にわかります。",
-        "now": "shown.mjsがmainとコンフリクトします。「Cancel」を押してください。",
+        "now": "mainでもshown.mjsが変わり、コンフリクトします。「Cancel」を押してください。",
         "press": "Cancel"
       },
       "cancelled": {

@@ -2,14 +2,13 @@ import { useEffect, useRef, type CSSProperties } from 'react';
 import { useLocale } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { PHONE_SLOTS, PHONE_WIDTH, STAGE, type Beat, type ChapterId, type Scene } from '../../lib/play/chapters';
-import { createFore, type Fore } from '../../lib/play/fore';
+import { createFore, FADES_MS, type Fore } from '../../lib/play/fore';
 import { createGlass, type Glass } from '../../lib/play/glass';
 import { COOLER_DARK } from '../../lib/play/lamp';
 import { pictureOf } from '../../lib/play/pictures';
 import type { Measured } from '../../lib/play/places';
 import styles from './chapters.module.css';
 
-const FADES_MS = 320;
 const sizeOf = (id: ChapterId, isNarrow: boolean): readonly [number, number] => (isNarrow ? [PHONE_WIDTH, PHONE_SLOTS[id]] : STAGE);
 
 /** What a scene shows: a window of the app and the part of it that comes forward, or on a phone the part alone. */

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import en from "../../../messages/en/overview.json" with { type: "json" };
+import measured from "../../../src/views/download/lib/play/places.en.json" with { type: "json" };
 import { CHAPTERS } from "../../../src/views/download/lib/play/chapters";
 import { waitFrames } from "../settle";
 
@@ -45,6 +46,33 @@ test("is played to its end by hand, by keys alone, and again; the window never m
   }
   await isAt(page, "end");
   await expect(again).toBeFocused();
+});
+
+test("what blinks at a press is the place that was pressed, not the next one", async ({ page }) => {
+  await open(page);
+  const pressed = (await press(page).boundingBox())!;
+  const blinked = await press(page).evaluate(async (button) => {
+    (button as HTMLElement).click();
+    await new Promise(requestAnimationFrame);
+    const flash = document.querySelector('[data-testid="overview-flash"]')!;
+    const { x, y } = flash.getBoundingClientRect();
+    return flash.getAnimations().length > 0 ? { x, y } : null;
+  });
+  await isAt(page, "waits");
+  expect(Math.hypot(blinked!.x - pressed.x, blinked!.y - pressed.y)).toBeLessThan(1);
+});
+
+test("the name Payments on the map can be pressed, not only its mark", async ({ page }) => {
+  await open(page, "/en/overview/#step-4");
+  await isAt(page, "goesOn");
+  await press(page).click();
+  await isAt(page, "map");
+  const { point, press: box } = measured.low.moments.map;
+  const frame = (await page.getByTestId("overview-window").boundingBox())!;
+  const scale = frame.width / 1488;
+  // The mark stands under its name, and the needle at the mark.
+  await page.mouse.click(frame.x + point[0] * scale, frame.y + (box[1] + 14) * scale);
+  await isAt(page, "payments");
 });
 
 test("a press beside the right place changes nothing, and a step's name goes there at once", async ({ page }) => {

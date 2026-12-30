@@ -24,6 +24,8 @@ interface Carrying {
   frame: RefObject<HTMLElement | null>;
   plate: RefObject<HTMLElement | null>;
   onDropped: () => void;
+  /** Let go of beside main. */
+  onMissed: () => void;
 }
 
 /** A branch carried onto main, by hand or, after a press, by itself. */
@@ -101,7 +103,9 @@ export function useCarry(carrying: Carrying) {
       if (event.pointerId !== down.pointerId) return;
       if (!isLifted.current) return end(false);
       mutedAt.current = performance.now();
-      end(event.type === 'pointerup' && follow(event));
+      const isDropped = event.type === 'pointerup' && follow(event);
+      end(isDropped);
+      if (event.type === 'pointerup' && !isDropped) latest.current.onMissed();
     };
     addEventListener('pointermove', move);
     addEventListener('pointerup', release);

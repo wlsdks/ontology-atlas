@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import type { Carried, Moment, Place, Places } from "../../../../src/views/download/lib/play/moments";
 import type { AgentScreen } from "./agent-screen";
 import {
-  beQuiet, choosePayments, dropOnMain, holdOverMain, liftBranch, openAccountMenu, openBranches, openNeuralMap, openNewTask, openTask, paymentsOnMap, pickAccount, branchRow,
+  beQuiet, choosePayments, dropOnMain, holdOverMain, liftBranch, openAccountMenu, openBranches, openNeuralMap, openNewTask, openTask, paymentsOnMap, paymentsToPress, pickAccount, branchRow,
   type Shooting, type WindowOf,
 } from "./open-story";
 import { around, boxOf, boxOfId, railPlace, taskRow, taskRows, terminalPlaces, windowParts, type WindowParts } from "./story-boxes";
@@ -115,6 +115,9 @@ const shootNextTask = (shooting: Shooting, window: WindowOf) => async (): Promis
   return { shots };
 };
 
+/** Where the needle rests: at the ring of the mark, not at the far corner of all that can be pressed. */
+export const besideRing = (x: number, y: number) => [Math.round(x + 13), Math.round(y + 13)] as const;
+
 /** The dots under the pointer say their names, so it rests where the map draws nothing. */
 const RESTS_AT = 577;
 const shootMap = (shooting: Shooting, window: WindowOf) => async (): Promise<WideStory> => {
@@ -135,7 +138,7 @@ const shootMap = (shooting: Shooting, window: WindowOf) => async (): Promise<Wid
   await page.waitForTimeout(3_000);
   const { x, y } = await paymentsOnMap(page);
   if (Math.hypot(x - chosenAt.x, y - chosenAt.y) > 1) throw new Error("the map moved when nothing was chosen any more, so its two pictures do not lie on each other");
-  const map: WindowShot = { png: await shoot(page, words), place: { press: [x - 26, y - 26, 52, 52], lit: [canvas] } };
+  const map: WindowShot = { png: await shoot(page, words), place: { press: await paymentsToPress(page, words), point: besideRing(x, y), lit: [canvas] } };
   await page.context().close();
   return { shots: { map, payments } };
 };

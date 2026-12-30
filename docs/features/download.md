@@ -123,6 +123,9 @@ left out, and leaves knowing what each part of Atlas does for that.*
   (`use-turns.ts`, `IntersectionObserver`) and never catches it.
 - **Three forms**: the app at 1488x800, at 1488x680 where the visitor's window is
   under 980 high, and under 1100 wide the app's real parts at a phone's width.
+  A window of the browser 700 px high or higher shows the played window and its
+  steps whole. From 720 to 1100 wide the download stands beside the headline and
+  each chapter's part beside its words.
 - **Pictures** come from `pnpm gateway:capture -- --only=site`: the running app
   with an example shop, in Korean and in English, which Japanese and Chinese
   visitors see too, as the page says. `lib/play/places.<ko|en>.json` holds where

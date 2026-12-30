@@ -15,6 +15,7 @@ import { answering, finishFades, installShop, offerHand } from "../work/site-sho
 import type { CaptureLocale } from "../work/words";
 import { agentLines, HIDE_CURSOR, PROJECT_SCREEN, type AgentScreen } from "./agent-screen";
 import { pastWork, shopAt, storyAccounts, terminalOf, type ShopMoment, type ShopTask } from "./story-shop";
+import { around, grown, roundBox, type Box } from "./story-boxes";
 import { branchOf, type StoryWords } from "./story-words";
 
 /** Brings the app to each moment of the website's story. */
@@ -56,13 +57,18 @@ export async function beQuiet(page: Page, { app }: StoryWords): Promise<void> {
   }, app.reading);
 }
 
+const TOLD_WITHIN_MS = 10_000;
 /** How many columns and rows the app gave a program's terminal, as it told the program's host. */
 export async function gridOf(page: Page, terminal: string): Promise<{ cols: number; rows: number }> {
-  const { invoked } = await bridgeCalls(page);
-  const told = invoked.filter(({ command }) => command === "terminal_resize").map(({ args }) => JSON.parse(args) as { id: string; cols: number; rows: number });
-  const last = told.findLast(({ id }) => id === terminal);
-  if (!last) throw new Error(`the app never told ${terminal} its size`);
-  return last;
+  const until = Date.now() + TOLD_WITHIN_MS;
+  for (;;) {
+    const { invoked } = await bridgeCalls(page);
+    const told = invoked.filter(({ command }) => command === "terminal_resize").map(({ args }) => JSON.parse(args) as { id: string; cols: number; rows: number });
+    const last = told.findLast(({ id }) => id === terminal);
+    if (last) return last;
+    if (Date.now() > until) throw new Error(`the app never told ${terminal} its size`);
+    await page.waitForTimeout(100);
+  }
 }
 
 async function openWork(shooting: Shooting, window: WindowOf, moment: ShopMoment, task: ShopTask, output: Record<string, string> = {}): Promise<Page> {
@@ -207,7 +213,7 @@ export async function mergeIt(page: Page, words: StoryWords): Promise<void> {
   await page.waitForTimeout(1_500);
   await finishFades(page);
 }
-const undoMerge = (page: Page, words: StoryWords) => page.getByRole("button").filter({ hasText: words.app.undo, visible: true });
+export const undoMerge = (page: Page, words: StoryWords) => page.getByRole("button").filter({ hasText: words.app.undo, visible: true });
 
 /** Settings of the agents: both accounts signed in, each with what is left of its plan. */
 export async function openAgents(shooting: Shooting, window: WindowOf): Promise<Page> {
@@ -241,11 +247,51 @@ export async function paymentsOnMap(page: Page): Promise<MapNode> {
   return found;
 }
 
+interface Drawn { text: string; box: Box; at: number }
+
+/** Keeps where the map's canvas last wrote each word: it is ink there, which no element tells of. */
+const keepWritten = (page: Page) => page.addInitScript(() => {
+  const written = new Map<string, Drawn>();
+  Object.assign(window, { __writtenOnMap: written });
+  const write = CanvasRenderingContext2D.prototype.fillText;
+  CanvasRenderingContext2D.prototype.fillText = function (this: CanvasRenderingContext2D, text: string, x: number, y: number, ...rest: number[]) {
+    const canvas = this.canvas;
+    if (canvas instanceof HTMLCanvasElement && canvas.isConnected && this.globalAlpha > 0.1) {
+      const { a, d, e, f } = this.getTransform();
+      const { left, top, width } = canvas.getBoundingClientRect();
+      const share = width / canvas.width;
+      const ink = this.measureText(text);
+      const at = performance.now();
+      const box = [left + (e + a * (x - ink.actualBoundingBoxLeft)) * share, top + (f + d * (y - ink.actualBoundingBoxAscent)) * share, a * (ink.actualBoundingBoxLeft + ink.actualBoundingBoxRight) * share, d * (ink.actualBoundingBoxAscent + ink.actualBoundingBoxDescent) * share] as const;
+      written.set(`${text} ${Math.round(box[0])} ${Math.round(box[1])}`, { text, box, at });
+    }
+    return write.call(this, text, x, y, ...(rest as []));
+  };
+});
+
+/** What a visitor may take for Payments: its mark with the ring, and its name and the count under that where the map has room to write them. */
+export async function paymentsToPress(page: Page, words: StoryWords): Promise<Box> {
+  const { x, y } = await paymentsOnMap(page);
+  const drawn = await page.evaluate(() => {
+    const all = [...(window as unknown as { __writtenOnMap: Map<string, Drawn> }).__writtenOnMap.values()];
+    const latest = Math.max(...all.map(({ at }) => at));
+    return all.filter(({ at }) => latest - at < 200);
+  });
+  const mark: Box = [x - 26, y - 26, 52, 52];
+  const name = drawn.find(({ text, box }) => text === words.parts.payments && Math.hypot(box[0] + box[2] / 2 - x, box[1] - y) < 120)?.box;
+  // A name that would stand on another cell is left out there, and the mark alone is what there is to press.
+  if (!name) return roundBox(mark);
+  const middle = name[0] + name[2] / 2;
+  const under = drawn.map(({ box }) => box).filter((box) => box !== name && box[1] > name[1] + name[3] - 2 && box[1] < name[1] + name[3] + 16 && Math.abs(box[0] + box[2] / 2 - middle) < 6);
+  return roundBox(around([mark, grown(name, 6), ...under.map((box) => grown(box, 6))]));
+}
+
 /** The map as Neural draws it, whole in the window. */
 export async function openNeuralMap(shooting: Shooting, window: WindowOf): Promise<Page> {
   const { locale, words } = shooting;
   const page = await storyPage(shooting, window);
   await installShop(page, locale);
+  await keepWritten(page);
   await keepMapProbe(page);
   await openMapOnApp(page, `/${locale}/topology/?guides=off`);
   await page.locator('[data-testid="ontology-map-canvas"]').waitFor();
