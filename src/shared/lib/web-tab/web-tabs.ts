@@ -35,7 +35,7 @@ export interface WebTabs {
   /** Whether it opened: a new page for a tab without one, else the tab's page goes there. */
   go(id: string, address: string, at: PagePlace): Promise<boolean>;
   step(id: string, step: PageStep): void;
-  /** Gives its page the typing focus. */
+  /** Gives its page the typing focus while the tab is the one shown. */
   focus(id: string): void;
 }
 
@@ -139,7 +139,7 @@ export function createWebTabs(link: WebTabLink): WebTabs {
     },
     focus(id) {
       const page = tabOf(id)?.page ?? null;
-      if (page !== null) link.focus(page);
+      if (page !== null && of(placeOf(id) ?? '').shown === id) link.focus(page);
     },
   };
 }

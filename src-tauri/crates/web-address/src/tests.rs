@@ -1,4 +1,4 @@
-use super::{StandingAddress, WebAddress, may_go, to_show};
+use super::{KeyboardTurn, StandingAddress, WebAddress, may_go, to_show};
 
 #[test]
 fn a_typed_address_is_read_as_a_browser_would() {
@@ -138,4 +138,17 @@ fn a_page_that_comes_while_atlas_asks_for_another_is_left_without_a_name() {
     standing.begins();
     standing.comes("https://bank.example/");
     assert_eq!(standing.read(), Some("https://bank.example/"));
+}
+
+#[test]
+fn a_hidden_page_never_has_the_keyboard() {
+    let mut turn = KeyboardTurn::default();
+    assert!(!turn.asks(), "it is not shown yet");
+    assert!(turn.shows());
+    assert!(!turn.shows(), "it is given once");
+    assert!(turn.asks());
+    turn.hides();
+    assert!(!turn.asks());
+    turn.hides();
+    assert!(!turn.shows(), "the person went elsewhere meanwhile");
 }

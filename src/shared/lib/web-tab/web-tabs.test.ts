@@ -68,3 +68,17 @@ it('says why nothing opened, and that the person\'s own browser took it', async 
   await tabs.go(id, 'example.com', AT);
   expect(tabs.of('task').tabs[0]).toMatchObject({ refused: null, wentOutside: true, page: null });
 });
+
+it('gives no keyboard to a page whose tab the person left before it opened', async () => {
+  const { link, tabs } = fake();
+  tabs.add('task');
+  const { id } = tabs.of('task').tabs[0]!;
+  const opened = tabs.go(id, '3000', AT);
+  tabs.show('task', null);
+  expect(await opened).toBe(true);
+  tabs.focus(id);
+  expect(link.focus).not.toHaveBeenCalled();
+  tabs.show('task', id);
+  tabs.focus(id);
+  expect(link.focus).toHaveBeenCalledExactlyOnceWith(7);
+});

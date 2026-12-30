@@ -7,7 +7,9 @@ use std::sync::Arc;
 
 use tauri::{Manager as _, WebviewWindow};
 use tokio::sync::oneshot;
-use web_address::{PageState, PageTrouble, StandingAddress, WebAddress, may_go, to_show};
+use web_address::{
+    KeyboardTurn, PageState, PageTrouble, StandingAddress, WebAddress, may_go, to_show,
+};
 use wry::{PermissionResponse, WebView, WebViewBuilder, WebViewBuilderExtDarwin as _};
 
 use super::{HearsPages, OpenedPage, PageHole, PagePlace, PageStep, coded};
@@ -33,6 +35,7 @@ struct Page {
     /// What was asked for last, or the address that did not come.
     asked: RefCell<String>,
     standing: RefCell<StandingAddress>,
+    keyboard: RefCell<KeyboardTurn>,
     trouble: Cell<Option<PageTrouble>>,
     refused_download: RefCell<Option<String>>,
 }
@@ -53,6 +56,7 @@ pub(super) fn open(
         told: RefCell::default(),
         asked: RefCell::default(),
         standing: RefCell::default(),
+        keyboard: RefCell::default(),
         trouble: Cell::new(None),
         refused_download: RefCell::default(),
     });
@@ -134,6 +138,7 @@ pub(super) fn place(
         return Ok(());
     };
     let Some(place) = place else {
+        page.keyboard.borrow_mut().hides();
         if seat.has_focus() {
             seat.focus_atlas();
         }
@@ -149,13 +154,15 @@ pub(super) fn place(
         .collect();
     seat.cut(&holes);
     seat.setHidden(false);
+    let is_its_turn = page.keyboard.borrow_mut().shows();
+    page.takes_keyboard(is_its_turn);
     Ok(())
 }
 
 pub(super) fn focus(window: &WebviewWindow, number: u32) -> Result<(), String> {
-    if let Some(seated) = page_of(window, number)?.seated.get() {
-        seated.focus();
-    }
+    let page = page_of(window, number)?;
+    let is_its_turn = page.keyboard.borrow_mut().asks();
+    page.takes_keyboard(is_its_turn);
     Ok(())
 }
 
@@ -220,6 +227,12 @@ impl Page {
                 }
             }
             News::DidNotLoad { address, code } => self.fails(address, trouble_of(code)),
+        }
+    }
+
+    fn takes_keyboard(&self, is_its_turn: bool) {
+        if let Some(seated) = self.seated.get().filter(|_| is_its_turn) {
+            seated.focus();
         }
     }
 

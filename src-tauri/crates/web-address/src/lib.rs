@@ -1,6 +1,7 @@
 //! What a browser tab may ask for: `http` and `https` with a host. A typed word is never sent to a search
 //! engine, so nothing leaves the computer that the person did not write as an address.
 
+mod keyboard_turn;
 mod page_state;
 mod standing;
 
@@ -8,6 +9,7 @@ use std::fmt;
 
 use url::{Host, Url};
 
+pub use keyboard_turn::KeyboardTurn;
 pub use page_state::{PageState, PageTrouble};
 pub use standing::StandingAddress;
 

@@ -101,7 +101,7 @@ pub(crate) fn web_tab_place(
     pages::place(&window, page, place)
 }
 
-/// Gives the page the keyboard.
+/// Gives the page the keyboard: now, or once it is shown.
 #[tauri::command]
 pub(crate) fn web_tab_focus(window: WebviewWindow, page: u32) -> Result<(), String> {
     pages::focus(&window, page)
