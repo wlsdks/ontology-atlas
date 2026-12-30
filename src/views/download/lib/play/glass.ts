@@ -3,6 +3,7 @@ import { COMES, GLIDE, GOES, lightOn, OPENS, rowsBetween } from './light';
 import type { Box, Lit } from './moments';
 import { cutFrom, placeAt, px, type Picture } from './pictures';
 import styles from './glass.module.css';
+import { writeOver, type Writing } from './writing';
 
 /** How one picture takes the place of another. */
 export interface Arrival {
@@ -12,6 +13,10 @@ export interface Arrival {
   opensFrom?: readonly [x: number, y: number];
   /** What stood before fades too: a phone's pictures are parts with nothing around them, so what they do not cover would show. */
   isClear?: boolean;
+  /** It comes once the one before has gone, from a little below: of two texts in one place neither can be read. */
+  isAfter?: boolean;
+  /** Its terminal is written line by line instead. */
+  writes?: Writing;
   rows?: { before?: Readonly<Record<string, Box>>; after?: Readonly<Record<string, Box>>; ground: string };
 }
 
@@ -19,6 +24,8 @@ export interface Arrival {
 const LIFTS_MS = 120;
 const OPENS_MS = 880;
 const ROWS_MS = 520;
+const GONE_MS = 180;
+const RISES_BY = 20;
 
 /**
  * The glass a picture of the app stands behind: pictures that give way to one another, rows that
@@ -73,6 +80,8 @@ export function createGlass(host: HTMLElement, { first, dark, fetch = fetchPictu
   const lamp = createLamp(canvas, dark);
   const fetched = new Map<string, Promise<HTMLElement | null>>();
   let across = 1;
+  let down = 1;
+  let shownNow: Picture | undefined;
   let top: HTMLElement | undefined = first;
   let asked = 0;
 
@@ -123,16 +132,28 @@ export function createGlass(host: HTMLElement, { first, dark, fetch = fetchPictu
   return {
     resize([width, height]) {
       across = width;
+      down = height;
       lamp.resize(width, height);
     },
     warm: (pictures) => pictures.forEach((picture) => void elementOf(picture)),
-    async show(shown, { fadeMs = 0, opensFrom, isClear = false, rows } = {}) {
+    async show(shown, { fadeMs = 0, opensFrom, isClear = false, isAfter = false, writes, rows } = {}) {
       const turn = ++asked;
       const picture = await elementOf(shown);
       if (turn !== asked || !picture || picture === top) return;
       const before = top;
+      const written = shownNow;
       top = picture;
-      host.querySelectorAll(`.${styles.rows}`).forEach((layer) => layer.remove());
+      shownNow = shown;
+      host.querySelectorAll(`.${styles.rows}, .${styles.writing}`).forEach((layer) => layer.remove());
+      if (writes && written && before) {
+        const { layer, play } = writeOver(written, shown, writes, [across, down]);
+        canvas.before(layer);
+        await Promise.allSettled(play().map((run) => run.finished));
+        if (turn !== asked) return takeAway(before);
+        canvas.before(picture);
+        layer.remove();
+        return takeAway(before);
+      }
       picture.getAnimations().forEach((run) => run.cancel());
       canvas.before(picture);
       // The light would else paint the empty places between the parts.
@@ -147,12 +168,14 @@ export function createGlass(host: HTMLElement, { first, dark, fetch = fetchPictu
         return takeAway(before);
       }
       if (rows) travel(rows, shown);
-      if (isClear) before?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fadeMs, delay: LIFTS_MS, easing: GOES });
+      if (isClear) before?.animate([{ opacity: 1 }, { opacity: 0 }], isAfter ? { duration: GONE_MS, easing: GOES, fill: 'forwards' } : { duration: fadeMs, delay: LIFTS_MS, easing: GOES });
       let run: Animation;
       if (opensFrom) {
         picture.style.setProperty('--opens-at', opensFrom.map((share) => `${share * 100}%`).join(' '));
         picture.classList.add(styles.opens!);
         run = picture.animate([{ '--opened': '0%' }, { '--opened': '170%' }] as Keyframe[], { duration: OPENS_MS, easing: OPENS });
+      } else if (isAfter) {
+        run = picture.animate([{ opacity: 0, transform: placeAt(0, RISES_BY) }, { opacity: 1, transform: placeAt(0, 0) }], { duration: fadeMs, delay: GONE_MS, easing: GLIDE, fill: 'backwards' });
       } else {
         run = picture.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fadeMs, delay: isClear ? LIFTS_MS : 0, easing: COMES, fill: 'backwards' });
       }

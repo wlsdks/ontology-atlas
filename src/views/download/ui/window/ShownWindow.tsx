@@ -13,16 +13,16 @@ import { createFore, FADES_MS } from '../../lib/play/fore';
 import { createGlass } from '../../lib/play/glass';
 import { COOLER_DARK } from '../../lib/play/lamp';
 import { pictureFile, pictureOf } from '../../lib/play/pictures';
-import { loadPlaces, type Measured } from '../../lib/play/places';
+import { loadPlaces, pictureLocale, type Measured } from '../../lib/play/places';
 import look from '../look.module.css';
 import { NARROW } from '../play/use-form';
 import styles from './shown-window.module.css';
+import { TASK, TERMINAL, WRITES } from './task-pictures';
 
 const TITLE_ID = 'download-shown-title';
-/** The task as the app shows it, from its first line to its end, and when each picture comes. */
-const TASK = ['begins', 'searches', 'edits', 'report'] as const;
-const COMES_AT_MS = [0, 900, 2300, 4300] as const;
-const REPORT_RISES_MS = 700;
+/** When each picture of the task comes. */
+const COMES_AT_MS = [0, 1300, 2700, 4400] as const;
+const REPORT_RISES_MS = 1500;
 const RESTS_AT_MS = COMES_AT_MS[3] + REPORT_RISES_MS + 900;
 /** Under the report in the window, where a line ends and the next has not begun. */
 const BETWEEN_LINES = [50, 108] as const;
@@ -44,6 +44,7 @@ export function ShownWindow() {
   const front = useRef<HTMLDivElement>(null);
   const [measured, setMeasured] = useState<Measured | null>(null);
   const [run, setRun] = useState(0);
+  const [isTold, setTold] = useState(false);
   const [isOver, setOver] = useState(false);
 
   useEffect(() => {
@@ -67,6 +68,9 @@ export function ShownWindow() {
     const pictureNamed = (name: string) => pictureOf(name, places, locale);
     const pictures = TASK.map((name) => pictureNamed(`${isNarrow ? 'phone' : 'wide'}-${name}`));
     const report = measured.chapters.report[0]!.part!;
+    // The light rests on what was left out.
+    const [x, y, width, height] = isNarrow ? measured.chapters.report[0]!.phone.lit![0]! : report.lit!;
+    front.current!.style.setProperty('--lit', `${x + width / 2}px ${y + height / 2}px`);
     const glass = createGlass(pane.current!, { dark: COOLER_DARK });
     const fore = createFore(front.current!, pictureNamed);
     glass.resize(places.size);
@@ -78,25 +82,31 @@ export function ShownWindow() {
       const { y, scale } = comeForward({ picture: report.picture, box: report.box }, across, down);
       const [, top, , height] = report.box;
       const rests = BETWEEN_LINES.map((under) => ((top + height + under) * across) / STAGE[0] - height * scale);
-      front.current!.style.translate = `0 ${Math.max(0, Math.round((rests.find((at) => at >= y) ?? y) - y))}px`;
+      front.current!.style.setProperty('--rests', `${Math.max(0, Math.round((rests.find((at) => at >= y) ?? y) - y))}px`);
     });
     watch.observe(front.current!);
-    const show = (index: number, isAtOnce: boolean) => void glass.show(pictures[index]!, { fadeMs: isAtOnce ? 0 : FADES_MS, isClear: isNarrow });
+    const form = isNarrow ? 'phone' : 'wide';
+    const showAtOnce = (index: number) => void glass.show(pictures[index]!, { isClear: isNarrow });
+    const goOn = (index: number) => {
+      const writes = WRITES[pictureLocale(locale)][form][index - 1];
+      void glass.show(pictures[index]!, writes ? { writes: { ...TERMINAL[form], ...writes } } : { fadeMs: FADES_MS, isClear: true, isAfter: true });
+    };
     const bringReport = (isAtOnce: boolean) => {
+      setTold(true);
       if (isNarrow) return;
       glass.light([{ box: report.box }], isAtOnce);
-      void fore.show({ picture: report.picture, box: report.box }, isAtOnce);
+      void fore.show(report, isAtOnce);
     };
     let waits: (() => void)[] = [];
     if (isStill) {
-      show(TASK.length - 1, true);
+      showAtOnce(TASK.length - 1);
       bringReport(true);
     } else {
       glass.warm(run > 0 ? pictures : pictures.slice(0, 1));
-      show(0, true);
+      showAtOnce(0);
       if (run > 0) {
         waits = [
-          ...COMES_AT_MS.slice(1).map((at, index) => holdFor(() => show(index + 1, false), at)),
+          ...COMES_AT_MS.slice(1).map((at, index) => holdFor(() => goOn(index + 1), at)),
           holdFor(() => bringReport(false), COMES_AT_MS[3] + REPORT_RISES_MS),
           holdFor(() => setOver(true), RESTS_AT_MS),
         ];
@@ -112,12 +122,13 @@ export function ShownWindow() {
 
   const replay = () => {
     setOver(false);
+    setTold(false);
     setRun((before) => before + 1);
   };
 
   const [across, down] = isNarrow ? (measured?.phone.size ?? [358, 448]) : [1488, 800];
   return (
-    <section aria-labelledby={TITLE_ID} data-testid="download-shown" className={styles.shown}>
+    <section aria-labelledby={TITLE_ID} data-testid="download-shown" className={cn(styles.shown, isTold && styles.told)}>
       <h2 id={TITLE_ID} className={look.heading}>
         {t('files.opening.shown.title')}
       </h2>
