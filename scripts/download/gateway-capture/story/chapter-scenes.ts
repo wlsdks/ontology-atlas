@@ -29,11 +29,12 @@ const writeInstead = (page: Page, words: Shooting["words"]) => page.getByTestId(
 /** Air at both ends of the rows of the accounts, so that no mark stands at the edge of what comes forward. */
 const ACCOUNT_AIR = 28;
 
-/** Where the merge says that it is done and offers to undo it: the whole width of the tree, as high as that line. */
+/** Where the merge says that it is done and offers to undo it, with the commit it made: the whole width of the tree. */
 async function undoRow(page: Page, words: Shooting["words"]): Promise<Box> {
   const press = await boxOf(undoMerge(page, words), "button to undo the merge");
   const [left] = await boxOf(page.locator(TREE), "tree of branches");
-  return roundBox([left + 6, press[1] - 5, press[0] + press[2] + 10 - left - 6, press[3] + 10]);
+  const commit = await boxOf(page.getByTestId("git-tree-row"), "commit of the merge");
+  return roundBox([left + 6, press[1] - 5, press[0] + press[2] + 10 - left - 6, commit[1] + commit[3] - press[1] + 5]);
 }
 
 /** The rows of the accounts, their names, and how much of the five hours each has used. */
@@ -233,7 +234,8 @@ export function phoneChapters(shooting: Shooting, chosenMap: Buffer): (() => Pro
       const [side, above] = [14, 12];
       const tree = await cutLonePart(page, words, TREE, WIDE - 2 * side, { air: { x: side, y: above } });
       const said = await tree.boxOf("button", words.app.undo);
-      return { merged: whole({ ...tree, width: WIDE, height: tree.height + above }, { undo: [roundBox([side - 6, said[1] - 5, WIDE - 2 * side + 12, said[3] + 10])] }) };
+      const commit = await tree.boxOf(byId("git-tree-row"));
+      return { merged: whole({ ...tree, width: WIDE, height: tree.height + above }, { undo: [roundBox([side - 6, said[1] - 5, WIDE - 2 * side + 12, commit[1] + commit[3] - said[1] + 5])] }) };
     }),
     accounts,
     only("everyTask", EVERY_TASK, "photos", "work-project-group"),

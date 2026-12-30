@@ -76,14 +76,23 @@ export function phoneStory(shooting: Shooting): (() => Promise<PhoneStory>)[] {
     return { shots: { "goesOn": { layers: [rail.piece, pieceOf(changes, RAIL, 0), piece], place: { press: rail.press, lit: [] } } } };
   };
 
-  /** The box for a new task, which the app never lays out this narrow by itself. */
+  /** The box for a new task, which the app never lays out this narrow by itself. A little wider than the slot its words break as they should, and once shrunk to it no letter is under 12 px. */
+  const LAID = 380;
+  const SHRUNK = SLOT.width / LAID;
   const AIR = { x: 12, y: 16 };
   const NARROW = `
     [data-testid="work-recent"], [data-testid="work-recent"] * { min-width: 0 !important }
-    [data-testid="work-recent"] > * { grid-template-columns: minmax(0, 1fr) !important; margin-inline: 0 !important }`;
-  const cutBox = (page: Page) => cutLonePart(page, words, '[data-testid="work-box"]', SLOT.width - 2 * AIR.x, { air: AIR, styles: NARROW });
-  const boxPiece = (box: LonePart): Piece => ({ png: box.png, scale: PHONE_SCALE, at: [0, 0, SLOT.width, SLOT.height], radius: 14, ground: box.ground });
-  const inBox = async (box: LonePart, id: string) => by(await box.boxOf(`[data-testid="${id}"]`), AIR.x, AIR.y);
+    [data-testid="work-recent"] > * { grid-template-columns: minmax(0, 1fr) !important; margin-inline: 0 !important }
+    [data-testid="work-recent"] li:nth-child(n + 2), [data-testid="work-recent"] li:nth-child(n + 2) * { visibility: hidden !important }`;
+  /** With the first of the finished tasks: the slot would cut the next one through its words. */
+  const cutBox = async (page: Page): Promise<LonePart> => {
+    const box = await cutLonePart(page, words, '[data-testid="work-box"]', LAID - 2 * AIR.x, { air: AIR, styles: NARROW });
+    const [, top, , height] = await inBox(box, "work-recent-row");
+    if (top + height > SLOT.height) throw new Error("the slot of a phone cuts the first finished task");
+    return box;
+  };
+  const boxPiece = (box: LonePart): Piece => ({ png: box.png, scale: PHONE_SCALE / SHRUNK, at: [0, 0, SLOT.width, SLOT.height], radius: 14, ground: box.ground });
+  const inBox = async (box: LonePart, id: string): Promise<Box> => roundBox(by(await box.boxOf(`[data-testid="${id}"]`), AIR.x, AIR.y).map((side) => side * SHRUNK) as unknown as Box);
   const newTask = (shop: ShopMoment, task: "ship" | "photos", account: string | null) => (async () => {
     const page = await openNewTask(shooting, TALL, shop, task);
     if (account) {
@@ -104,7 +113,8 @@ export function phoneStory(shooting: Shooting): (() => Promise<PhoneStory>)[] {
       const cut = await cutLonePart(page, words, '[data-testid="new-worktree-agent-options"]', SLOT.width - 2 * AIR.x);
       return { menu: cut, company: await cut.boxOf('[role="menuitemradio"], [data-lone] [role="option"], [data-lone] [role="radio"]', words.accounts.work) };
     });
-    const top = agent[1] + agent[3] + 4;
+    // Under the choice, and whole in the slot.
+    const top = Math.min(agent[1] + agent[3] + 4, SLOT.height - menu.height - 6);
     return {
       shots: {
         // Its corner lies on Start here, so the needle points at its middle instead.
