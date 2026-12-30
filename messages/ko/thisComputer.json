@@ -106,7 +106,7 @@
       "notInBase": "아직 {base}에 없음",
       "commitsInLogOnly": "브랜치에 없는 커밋이 있음",
       "uncommitted": "커밋하지 않은 변경",
-      "agent": "에이전트가 작업 중",
+      "agent": "에이전트가 열려 있음",
       "terminal": "터미널이 열려 있어요",
       "program": "프로그램이 돌고 있음",
       "inUse": "쓰는 중",

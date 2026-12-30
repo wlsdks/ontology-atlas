@@ -106,7 +106,7 @@
       "notInBase": "まだ{base}にありません",
       "commitsInLogOnly": "ブランチにないコミットあり",
       "uncommitted": "コミットしていない変更",
-      "agent": "エージェントが作業中",
+      "agent": "エージェントが開いています",
       "terminal": "ターミナルが開いています",
       "program": "プログラムが動作中",
       "inUse": "使用中",

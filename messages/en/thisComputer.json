@@ -106,7 +106,7 @@
       "notInBase": "Not in {base} yet",
       "commitsInLogOnly": "Commits on no branch",
       "uncommitted": "Uncommitted changes",
-      "agent": "An agent is working",
+      "agent": "An agent is open in it",
       "terminal": "A terminal is open",
       "program": "A program is running",
       "inUse": "In use",

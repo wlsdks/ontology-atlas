@@ -700,6 +700,7 @@ it('says nothing of a folder that is gone when its task is taken off', async () 
   await drawKept({ place: { is: 'gone', branchIsThere: true }, canContinue: false });
   fireEvent.click(screen.getByTestId('work-take-off-lost'));
   expect(screen.getByTestId('work-taken-off').querySelector('p')).toHaveTextContent(/^Off the list\.$/);
+  await act(() => workDesk.putBack('first'));
 });
 
 it('speaks of no trust question once the terminal it was asked in has ended', async () => {

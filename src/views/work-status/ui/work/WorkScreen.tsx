@@ -313,7 +313,8 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   useEffect(() => {
     if (task) keepLastTask(task);
   }, [task]);
-  const changesOf = useTaskChanges(monitor, work.rows, task);
+  const standings = useSyncExternalStore(pageAsks.subscribe, () => pageAsks.read().standings);
+  const changesOf = useTaskChanges(monitor, work.rows, task, standings);
   const { docs } = useOpenFolderManifest();
   const titles = useMemo(() => new Map(docs.map(({ slug, title }) => [slug, title])), [docs]);
   const titleOf = (note: string) => titles.get(note) || note;
@@ -353,7 +354,6 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const agent = shown?.kind === 'task' && !reading && monitor.sessionList === 'read' ? (shown.session?.agent ?? null) : null;
   const agentTalk = useAgentTalk({ task: task?.id ?? null, terminal: agentId ?? null, isRunning: (task && agentTerminalOf(task)?.isRunning) === true, isListed: shown?.session?.agent.isListed === true });
   const heardStanding = useRowStanding(agentTalk);
-  const standings = useSyncExternalStore(pageAsks.subscribe, () => pageAsks.read().standings);
   const openAsks = useSyncExternalStore(pageAsks.subscribe, () => pageAsks.read().asks);
   const standsOf = (row: WorkRow): RowStanding | null => {
     if (row.kind !== 'task' || isFolderAway(row.task)) return null;

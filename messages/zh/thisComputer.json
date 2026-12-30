@@ -106,7 +106,7 @@
       "notInBase": "尚未进入 {base}",
       "commitsInLogOnly": "有不在任何分支上的提交",
       "uncommitted": "未提交的更改",
-      "agent": "代理正在工作",
+      "agent": "有智能体在其中打开",
       "terminal": "终端已打开",
       "program": "程序正在运行",
       "inUse": "使用中",

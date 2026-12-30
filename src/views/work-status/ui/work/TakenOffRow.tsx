@@ -4,10 +4,8 @@ import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
 
+import { PUT_BACK_WITHIN_MS } from '../../model/work/work-desk';
 import { Stem, type StemPlace } from './list/Stem';
-
-/** Long enough to read the line and to change one's mind. */
-const PUT_BACK_WITHIN_MS = 10_000;
 
 /** Where a task stood that was taken off the list, while it can be put back. */
 export function TakenOffRow({ stem, atMs, isFolderThere, onPutBack, onGone }: { stem?: StemPlace; atMs: number; isFolderThere: boolean; onPutBack: () => void; onGone: () => void }) {

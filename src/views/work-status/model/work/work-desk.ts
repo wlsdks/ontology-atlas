@@ -121,6 +121,9 @@ export interface DeskState {
   isLostKeptOn: boolean;
 }
 
+/** Long enough to read the line that stands in a removed task's place and to change one's mind. */
+export const PUT_BACK_WITHIN_MS = 10_000;
+
 /** `open` when the box for a new task is shown. */
 export const NEW_TASK = 'new';
 
@@ -297,9 +300,12 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     await refresh();
     return told;
   }
+  const forgetting = new Set<string>();
   /** Rust forgets the task; from here on nothing puts it back. It may refuse, and the task is listed again. */
   async function forget(id: string) {
-    const told = await move(id, link.takeOff);
+    if (forgetting.has(id)) return;
+    forgetting.add(id);
+    const told = await move(id, link.takeOff).finally(() => forgetting.delete(id));
     if (told.is !== 'done') return;
     emptyBox(id);
     onForgotten?.(id);
@@ -309,7 +315,17 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     const terminal = state.tasks?.flatMap((task) => task.terminals).find((listed) => listed.id === id);
     if (terminal?.isRunning !== false) await end(id).catch(async (problem: unknown) => { await refresh(); throw problem; });
     if (terminal?.kind === 'claude') closed.add(id);
+    showBesideClosed(id);
     await refresh();
+  }
+
+  /** The tab before the closed one, else the one after it; the agent's once no other terminal is left. */
+  function showBesideClosed(id: string) {
+    const task = state.tasks?.find((listed) => state.shown[listed.id] === id);
+    if (!task) return;
+    const beside = plainTerminalsOf(task);
+    const at = beside.findIndex((terminal) => terminal.id === id);
+    showTerminal(task.id, (beside[at - 1] ?? beside[at + 1])?.id ?? null);
   }
 
   /**
@@ -496,6 +512,14 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
   }
 
   /** Whether the terminals can end without a question: nothing but their shells is known to run in them. */
+  /** What End would cut off; `null` where nothing runs, so nothing needs to be asked. */
+  async function stoppedByEnding(task: StartedTask): Promise<'agent' | 'programs' | 'both' | null> {
+    const others = task.terminals.filter((terminal) => terminal.isRunning && !runsAgent(terminal)).map(({ id }) => id);
+    const endsPrograms = others.length > 0 && !(await runsNothing(others));
+    if (task.terminals.some(runsAgent)) return endsPrograms ? 'both' : 'agent';
+    return endsPrograms ? 'programs' : null;
+  }
+
   async function runsNothing(ids: readonly string[]): Promise<boolean> {
     try {
       return (await Promise.all(ids.map(runsProgram))).every((runs) => runs === false);
@@ -509,6 +533,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     previewBox,
     startBox,
     runsNothing,
+    stoppedByEnding,
     async endTask(id: string) {
       const told = await link.end(id);
       if (told.is === 'refused') set({ refusal: { task: id, why: told.why } });
@@ -557,8 +582,11 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     /** The screen is left; coming back settles anew what opens. */
     async leave() {
       set({ isPlaced: false });
-      // The way back stood on the screen, so what was taken off goes now: kept, it would be listed after a restart.
-      for (const id of Object.keys(state.takenOffAtMs)) await forget(id);
+      // No row is there to end the way back, which stays open for as long as it does on the screen.
+      await Promise.all(Object.entries(state.takenOffAtMs).map(async ([id, atMs]) => {
+        await sleep(Math.max(0, atMs + PUT_BACK_WITHIN_MS - now()));
+        if (state.takenOffAtMs[id] === atMs) await forget(id);
+      }));
     },
     showTerminal,
     keepFocus(terminal: string | null) {
