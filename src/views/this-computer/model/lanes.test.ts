@@ -73,8 +73,8 @@ describe('a lane', () => {
 it('sets a mark on the edge of a block in the gap beside it, and leaves one with no gap where it is', () => {
   const at = (agoS: number) => NOW - agoS * S;
   const block = (fromAgoS: number, toAgoS: number) => ({ key: `${fromAgoS}`, kind: 'test' as const, fromMs: at(fromAgoS), toMs: at(toAgoS) });
-  const places = markPlaces({ signs: [], waits: null, blocks: [block(900, 700), block(300, 200), block(195, 100)], commits: [{ atMs: at(298), count: 1 }, { atMs: at(500), count: 1 }], failures: [at(700), at(198)] }, window, 900);
-  expect([298, 500, 700, 198].map((agoS) => Math.round(places.get(at(agoS))!))).toEqual([591, 400, 209, 702]);
+  const places = markPlaces({ signs: [], waits: null, blocks: [block(900, 700), block(300, 200), block(195, 100), block(84, 50)], commits: [{ atMs: at(298), count: 1 }, { atMs: at(500), count: 1 }], failures: [at(700), at(198), at(85)] }, window, 900);
+  expect([298, 500, 700, 198, 85].map((agoS) => Math.round(places.get(at(agoS))!))).toEqual([591, 400, 209, 702, 808]);
 });
 
 describe('commits', () => {

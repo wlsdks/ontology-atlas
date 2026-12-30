@@ -11,6 +11,8 @@ const RING = 5;
 const APART = 5;
 /** From a block's edge to the middle of a mark beside it: half a mark, and the ring of the lane's ground on both. */
 const OFF_A_BLOCK = 9;
+/** The least of it, between two blocks that stand close. */
+const LEAST_OFF_A_BLOCK = 7;
 
 export interface LaneWord {
   key: string;
@@ -28,10 +30,13 @@ const LABEL_PX = 11.5;
 export function markPlaces(lane: Lane, { fromMs, toMs }: TimeWindow, width: number): Map<number, number> {
   const x = (atMs: number) => (width * (atMs - fromMs)) / (toMs - fromMs);
   const blocks = lane.blocks.map((block) => [x(block.fromMs), x(block.toMs)] as const);
-  const isFree = (at: number) => at >= RING && at <= width - RING && blocks.every(([start, end]) => at <= start - OFF_A_BLOCK || at >= end + OFF_A_BLOCK);
+  const isFree = (at: number) => at >= RING && at <= width - RING && blocks.every(([start, end]) => at <= start - LEAST_OFF_A_BLOCK || at >= end + LEAST_OFF_A_BLOCK);
+  /** Beside the edge, or halfway to the next block where that one is nearer than a mark is wide. */
+  const before = (start: number) => Math.max(start - OFF_A_BLOCK, (start + Math.max(-Infinity, ...blocks.map(([, end]) => end).filter((end) => end <= start))) / 2);
+  const after = (end: number) => Math.min(end + OFF_A_BLOCK, (end + Math.min(Infinity, ...blocks.map(([start]) => start).filter((start) => start >= end))) / 2);
   return new Map([...lane.commits.map(({ atMs }) => atMs), ...lane.failures].map((atMs) => {
     const at = x(atMs);
-    const beside = blocks.flatMap(([start, end]) => [start, end].filter((edge) => Math.abs(at - edge) < OFF_A_BLOCK).map((edge) => (edge === start ? start - OFF_A_BLOCK : end + OFF_A_BLOCK)));
+    const beside = blocks.flatMap(([start, end]) => [start, end].filter((edge) => Math.abs(at - edge) < OFF_A_BLOCK).map((edge) => (edge === start ? before(start) : after(end))));
     return [atMs, beside.filter(isFree).sort((a, b) => Math.abs(a - at) - Math.abs(b - at))[0] ?? at];
   }));
 }

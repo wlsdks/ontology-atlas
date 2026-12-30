@@ -27,9 +27,9 @@ const INK: Record<NonNullable<FeedEvent['tone']>, string> = {
 const FILE_END = 24;
 
 function Detail({ text, face, after }: NonNullable<FeedEvent['detail']>) {
-  const code = 'font-terminal text-code leading-caption';
+  const code = 'font-terminal text-code leading-label';
   return (
-    <span title={text} className="flex h-4.5 min-w-0 items-center gap-1.5 text-body leading-caption text-[color:var(--color-text-tertiary)]">
+    <span title={text} className="flex h-4.5 min-w-0 items-center gap-1.5 text-body leading-label text-[color:var(--color-text-tertiary)]">
       <span className={cn('flex min-w-0', face !== 'words' && code)}>
         {face === 'file' ? <MiddleCut name={text} keepEnd={FILE_END} wholeUpTo={FILE_END + 8} /> : <span className="min-w-0 truncate">{text}</span>}
       </span>
