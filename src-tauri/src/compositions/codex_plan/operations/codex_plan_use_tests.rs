@@ -4,7 +4,10 @@ use atlas_contract::Moment;
 use super::*;
 use crate::compositions::codex_plan::reads::LimitLasts;
 
-fn answered(asks: bool, told: impl Fn(bool) -> Option<Used> + Send + Sync + 'static) -> Option<CodexUse> {
+fn answered(
+    asks: bool,
+    told: impl Fn(bool) -> Option<Used> + Send + Sync + 'static,
+) -> Option<CodexUse> {
     let budget = Budget::of(CodexPlanUse::DEADLINE);
     Reads::of(told)
         .fetch(CodexPlanUseInput { asks }, &budget)
