@@ -4,7 +4,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::sync::mpsc;
 use std::time::Duration;
 
-use act_door::{CatalogueBuilder, Claim, Door, Performs, Turns};
+use act_door::{CatalogueBuilder, Claim, Dispatched, Door, Performs, Turns};
 use serde_json::{Value, json};
 use tauri::test::MockRuntime;
 use tokio::runtime::Builder;
@@ -14,7 +14,7 @@ use crate::cleaning::Cleaning;
 use crate::cleanup::removal::{Merged, MergedSeen, remove};
 use crate::operations::{
     CleanupFailure, WorkStatusCleanup, WorkStatusCleanupPlan, WorkStatusCleanupPlanInput,
-    WorkStatusCleanupPutBack,
+    WorkStatusCleanupPutBack, WorkStatusCleanupStop,
 };
 use agents_at_work::atlas_in_tests::MINT;
 use agents_at_work::running::{FilesHeld, HeldAt, HoldsFiles, IntoFolder};
@@ -27,6 +27,7 @@ use test_acts::{Acts, Told};
 
 const REMOVAL: &str = "work_status_cleanup";
 const PUT_BACK: &str = "work_status_cleanup_put_back";
+const STOP: &str = "work_status_cleanup_stop";
 
 /// As the app hands it over.
 pub(super) const HOLDS_FILES: HoldsFiles = HoldsFiles {
@@ -51,7 +52,7 @@ pub(super) const HOLDS_FILES: HoldsFiles = HoldsFiles {
 pub(super) struct Atlas {
     acts: Acts,
     turns: Turns,
-    cleaning: Cleaning,
+    pub(super) cleaning: Cleaning,
     _app: tauri::App<MockRuntime>,
 }
 
@@ -75,6 +76,13 @@ impl Atlas {
         Self::with(cleaning, app, pool, data)
     }
 
+    pub(super) fn holding_by(holds_files: HoldsFiles, data: &Path) -> Self {
+        let app = agents_at_work::atlas_in_tests::app();
+        let mut cleaning = Cleaning::of(app.handle());
+        cleaning.holds_files = holds_files;
+        Self::with(cleaning, app, Builder::new_multi_thread(), data)
+    }
+
     pub(super) fn that_holds_no_file(data: &Path) -> Self {
         let app = agents_at_work::atlas_in_tests::app();
         let cleaning = Cleaning::of(app.handle());
@@ -87,6 +95,7 @@ impl Atlas {
         let mut catalogue = CatalogueBuilder::with_door(door);
         catalogue.act::<WorkStatusCleanup>(cleaning.clone());
         catalogue.act::<WorkStatusCleanupPutBack>(cleaning.clone());
+        catalogue.cue::<WorkStatusCleanupStop>(cleaning.clone());
         Self {
             acts: Acts::of(catalogue, pool, || MINT.caller()),
             turns,
@@ -112,9 +121,17 @@ impl Atlas {
         self.offer(PUT_BACK, &json!({ "removal": removal["id"] }))
     }
 
+    /// As the page stops it, whatever goes on.
+    pub(super) fn stop(&self, stop_id: &str) {
+        let told = self.ask(STOP, &json!({ "stopId": stop_id }));
+        let Dispatched::Answered(answer) = told else {
+            panic!("a cue is answered at once")
+        };
+        assert_eq!(answer.into_string(), "null");
+    }
+
     pub(super) fn ends(&self, offer: &Value) -> Vec<String> {
-        let all = self.pressed(offer).unwrap();
-        all.as_array().unwrap().iter().map(end_of).collect()
+        ends_of(&self.pressed(offer).unwrap())
     }
 }
 
@@ -134,6 +151,10 @@ fn end_of(ended: &Value) -> String {
         .find_map(Value::as_str)
         .unwrap()
         .to_string()
+}
+
+pub(super) fn ends_of(all: &Value) -> Vec<String> {
+    all.as_array().unwrap().iter().map(end_of).collect()
 }
 
 pub(super) fn data_of(repo: &Repo) -> PathBuf {
@@ -299,6 +320,7 @@ fn the_plan_without_a_press_asks_no_remote_and_changes_nothing() {
     fetch_and_plan(&atlas.turns, &repo.main, live_holders(), Some(Vec::new())).unwrap();
     assert!(asked_a_remote(), "a press does");
     let pressed = &atlas.removal_of(&repo)["shown"];
+    assert!(plan["stopId"].is_null() && pressed["stopId"].is_string());
     assert_eq!(plan["remove"], pressed["remove"]);
     assert_eq!(plan["kept"], pressed["kept"]);
 }

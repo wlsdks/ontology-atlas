@@ -23,6 +23,9 @@ pub(crate) struct WorkStatusCleanupInput {
 /// The press goes through `remove` from first to last, so a step's `n` is a place in it.
 #[wire(output)]
 pub(crate) struct CleanupPlan {
+    /// To hand to `work_status_cleanup_stop`, from now on: a removal stopped before its first target takes
+    /// none. `null` in a plan that no press can follow.
+    pub(crate) stop_id: Option<CleanupStopId>,
     pub(crate) base_branch: String,
     pub(crate) fetch: FetchState,
     /// When the fetch the plan was judged from ended.
@@ -31,6 +34,10 @@ pub(crate) struct CleanupPlan {
     pub(crate) remove: Vec<CleanupItem>,
     pub(crate) kept: Vec<CleanupKept>,
 }
+
+/// The name of one removal, from its offer until it is over.
+#[wire(output)]
+pub(crate) struct CleanupStopId(pub(crate) String);
 
 #[wire(output)]
 pub(crate) struct CleanupItem {
@@ -164,6 +171,8 @@ pub(crate) enum CleanupFailure {
     #[cfg_attr(windows, expect(dead_code, reason = "the page reads one list"))]
     FilesNotHeld,
     GitStopped,
+    /// The person stopped the removal before its turn: nothing of it changed, and nothing was asked of it.
+    Stopped,
     #[cfg_attr(
         not(windows),
         expect(
@@ -184,6 +193,7 @@ impl FailureCode for CleanupFailure {
             Self::Changed => "cleanup-changed",
             Self::FilesNotHeld => "cleanup-files-not-held",
             Self::GitStopped => "cleanup-git-stopped",
+            Self::Stopped => "cleanup-stopped",
             Self::Unsupported => "cleanup-unsupported",
         }
     }
@@ -192,6 +202,7 @@ impl FailureCode for CleanupFailure {
         match self {
             Self::Repository(refused) => refused.class(),
             Self::Gone | Self::Changed => FailureClass::Changed,
+            Self::Stopped => FailureClass::NotNow,
             Self::NoBase | Self::FilesNotHeld | Self::GitStopped | Self::Unsupported => {
                 FailureClass::Outside
             }

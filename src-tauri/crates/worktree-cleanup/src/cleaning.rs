@@ -8,12 +8,16 @@ use tauri::{AppHandle, Runtime};
 
 #[cfg(not(windows))]
 use crate::cleanup::removed::{LastRemoval, last_removal_of};
+#[cfg(not(windows))]
+use crate::cleanup::stops::{Stops, stops_of};
 
 /// What a removal and its put back work on.
 #[derive(Clone)]
 pub struct Cleaning {
     #[cfg(not(windows))]
     pub(crate) last_removal: LastRemoval,
+    #[cfg(not(windows))]
+    pub(crate) stops: Stops,
     /// For the fetch of the offer, which the door gives no turn.
     #[cfg(not(windows))]
     pub(crate) turns: Turns,
@@ -28,6 +32,7 @@ impl Cleaning {
     pub fn of<R: Runtime>(app: &AppHandle<R>) -> Self {
         Self {
             last_removal: last_removal_of(app),
+            stops: stops_of(app),
             turns: app.state::<NeedsOfRunning>().turns_of_an_offer.clone(),
             task_folders: app.state::<NeedsOfRunning>().task_folders.clone(),
             holds_files: app.state::<NeedsOfRunning>().holds_files,

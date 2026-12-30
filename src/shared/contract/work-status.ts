@@ -24,7 +24,9 @@ declare module '@/shared/lib/atlas-client/call' {
     /** The icon of an app that a program of the last reading belongs to. */
     work_status_app_icon: { kind: 'fetch'; input: WorkStatusAppIconInput; output: ProgramIcon; code: never };
     /** What the cleanup would remove and why the rest stays, judged by origin as last fetched: it asks no remote and changes nothing. */
-    work_status_cleanup_plan: { kind: 'fetch'; input: WorkStatusCleanupPlanInput; output: CleanupPlan; code: 'cleanup-already-gone' | 'cleanup-changed' | 'cleanup-files-not-held' | 'cleanup-git-stopped' | 'cleanup-unsupported' | 'no-base' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' };
+    work_status_cleanup_plan: { kind: 'fetch'; input: WorkStatusCleanupPlanInput; output: CleanupPlan; code: 'cleanup-already-gone' | 'cleanup-changed' | 'cleanup-files-not-held' | 'cleanup-git-stopped' | 'cleanup-stopped' | 'cleanup-unsupported' | 'no-base' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' };
+    /** Ends one removal of worktrees and branches after the one being removed, or before its first. */
+    work_status_cleanup_stop: { kind: 'cue'; input: WorkStatusCleanupStopInput; output: null; code: never };
     /** A command as a step shows it, with its secrets masked, its kind when that is certain, and the target of an explicit `git push`. */
     work_status_command_line: { kind: 'fetch'; input: WorkStatusCommandLineInput; output: CommandLineRead; code: never };
     /** How many files changed in each drawn worktree in every ten seconds of the last hour, and when the last one did. */
@@ -58,7 +60,7 @@ declare module '@/shared/lib/atlas-client/call' {
     /** Asks one development server of a repository to end, and says whether it did. */
     server_stop: { kind: 'act'; input: ServerStopInput; shown: null; did: ServerStopped; code: 'processes-unread' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' | 'server-changed' | 'server-gone' };
     /** Removes worktrees and local branches that origin's base holds and nothing is lost with; one without work once unused for a day; never a task's. */
-    work_status_cleanup: { kind: 'act'; input: WorkStatusCleanupInput; shown: CleanupPlan; did: CleanupRemoved; code: 'cleanup-already-gone' | 'cleanup-changed' | 'cleanup-files-not-held' | 'cleanup-git-stopped' | 'cleanup-unsupported' | 'no-base' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' };
+    work_status_cleanup: { kind: 'act'; input: WorkStatusCleanupInput; shown: CleanupPlan; did: CleanupRemoved; code: 'cleanup-already-gone' | 'cleanup-changed' | 'cleanup-files-not-held' | 'cleanup-git-stopped' | 'cleanup-stopped' | 'cleanup-unsupported' | 'no-base' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' };
     /** Makes the branches and worktrees again that one press of the cleanup removed. */
     work_status_cleanup_put_back: { kind: 'act'; input: WorkStatusCleanupPutBackInput; shown: CleanupPutBack; did: CleanupRestored; code: 'cleanup-branch-taken' | 'cleanup-folder-taken' | 'cleanup-git-stopped' | 'cleanup-nothing-to-put-back' | 'cleanup-unsupported' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' };
   }
@@ -438,7 +440,12 @@ export type CleanupLeft = "nothing" | "branch" | "folder";
 /**
  * The press goes through `remove` from first to last, so a step's `n` is a place in it.
  */
-export type CleanupPlan = { baseBranch: string, fetch: FetchState,
+export type CleanupPlan = {
+/**
+ * To hand to `work_status_cleanup_stop`, from now on: a removal stopped before its first target takes
+ * none. `null` in a plan that no press can follow.
+ */
+stopId: CleanupStopId | null, baseBranch: string, fetch: FetchState,
 /**
  * When the fetch the plan was judged from ended.
  */
@@ -461,6 +468,11 @@ keys: Array<string>, };
 export type CleanupRemoved = { left: CleanupLeft, freeBeforeBytes: ByteSize | null, freeAfterBytes: ByteSize | null, };
 
 export type CleanupRestored = "whole" | "folder-taken" | "folder-stopped" | "settings-stopped" | "files-held" | "still-stands";
+
+/**
+ * The name of one removal, from its offer until it is over.
+ */
+export type CleanupStopId = string;
 
 export type ClearEnding = { "kind": "cleared",
 /**
@@ -1092,6 +1104,12 @@ export type WorkStatusCleanupPutBackInput = {
  * The offer the removal was pressed on.
  */
 removal: string, };
+
+export type WorkStatusCleanupStopInput = {
+/**
+ * As the offer of that removal told it. One that is over stays as it ended.
+ */
+stopId: string, };
 
 export type WorkStatusCommandLineInput = { command: string, };
 

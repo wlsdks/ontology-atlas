@@ -1,7 +1,7 @@
 //! Workshop's one-press cleanup (`docs/specs/2026-12-20-workshop-one-press-cleanup.md`, record
 //! `1607f967`), as two acts of the door. An offer fetches origin and judges which worktrees and
 //! local branches `origin/<base>` already holds and from which nothing can be lost; a press removes
-//! them one at a time, and Put back makes again what the last press removed. Never a branch on
+//! them one at a time, until the last or a Stop, and Put back makes again what the last press removed. Never a branch on
 //! origin, never `--force`, never on Windows.
 
 #[cfg(not(windows))]
@@ -20,6 +20,8 @@ mod put_back;
 mod removal;
 #[cfg(not(windows))]
 pub(super) mod removed;
+#[cfg(not(windows))]
+pub(super) mod stops;
 #[cfg(test)]
 #[cfg(not(windows))]
 pub(crate) mod tests;
