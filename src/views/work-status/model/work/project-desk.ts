@@ -141,8 +141,10 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
     return isTyped;
   }
 
+  const orRefused = <Value>(answer: Promise<Told<Value>>) => answer.catch((): { is: 'refused'; why: Refusal } => ({ is: 'refused', why: { is: 'callFailed' } }));
+
   async function ask<Value>(project: string, answer: Promise<Told<Value>>): Promise<Value | null> {
-    const told = await answer.catch((): { is: 'refused'; why: Refusal } => ({ is: 'refused', why: { is: 'callFailed' } }));
+    const told = await orRefused(answer);
     if (told.is === 'done') return told.value;
     set(project, { refusal: told.why });
     return null;
@@ -196,9 +198,9 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
 
   /** The branch of a project read before, as it is now: the word on the page stands until another comes. */
   async function seeBranch(project: string): Promise<void> {
-    const told = await read(project).catch(() => null);
+    const told = await orRefused(read(project));
     const { start } = of(project);
-    if (told?.is === 'done' && start !== null && start.branch !== told.value.branch) set(project, { start: { ...start, branch: told.value.branch } });
+    if (told.is === 'done' && start !== null && start.branch !== told.value.branch) set(project, { start: { ...start, branch: told.value.branch } });
   }
 
   function drop(project: string, id: string) {

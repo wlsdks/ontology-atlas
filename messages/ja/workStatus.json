@@ -1022,7 +1022,7 @@
     },
     "list": {
       "projects": "プロジェクト",
-      "openFolder": "プロジェクトフォルダのターミナルを開く: {path}",
+      "openFolder": "プロジェクトフォルダのターミナルを開く：{path}",
       "notOpen": "開いていません",
       "newIn": "{project}で新しい作業",
       "fold": "{project}を折りたたむ",

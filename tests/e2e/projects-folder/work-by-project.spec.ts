@@ -51,9 +51,13 @@ test('starts nothing from all projects before one is chosen, and then in that on
   await page.getByTestId('all-projects-crumb').click();
   await expect(page.getByTestId('all-projects-headline')).toBeVisible();
   await toWork(page);
+  await page.getByTestId('work-project-row').last().click();
+  await expect(page.getByTestId('work-tabs'), 'its terminals, though no project is in front').toBeVisible();
+  await expect(page.getByTestId('work-project-row').last()).toHaveAttribute('aria-current', 'true');
   await page.getByTestId('work-new').click();
   await page.getByTestId('work-box-text').fill('Fix the sign-in');
   await expect(start(page)).toBeDisabled();
+  await expect(page.getByTestId('work-box-agent'), 'who takes the words').toHaveText('Claude Code');
   await page.getByTestId('work-box-text').press('Enter');
   expect(await starts(page)).toEqual([]);
 

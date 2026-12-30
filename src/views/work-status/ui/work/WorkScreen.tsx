@@ -189,9 +189,10 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const isNothingChosen = isShown && place === null && chosen === null;
   // With no task and no session chosen a new task starts here, over the terminal of the project's own folder.
   const isUsable = unusable === undefined;
-  const opensTerminal = isUsable || unusable.opensTerminal;
   const box = boxOf(state.boxes, NEW_TASK);
   const largeProject = useSyncExternalStore(projectDesk.subscribe, projectDesk.large);
+  // The terminals of an open project open by a press on its name, also before one is in front.
+  const opensTerminal = isUsable || unusable.opensTerminal || projects?.open.some(({ path }) => path === largeProject) === true;
   const meantProject = projects ? (box.project ?? projects.meant) : null;
   const project = largeProject ?? (meantProject === null || standsIn(meantProject, root) ? root : meantProject);
   const isProjectLarge = isNothingChosen && opensTerminal && largeProject !== null;
