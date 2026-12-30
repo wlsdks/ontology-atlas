@@ -66,7 +66,7 @@ function Lines({ lines, others = [], isRun, plan }: { lines: readonly Line[]; ot
           <span title={line.title} className="flex min-w-0 text-[color:var(--color-text-secondary)]">{line.name}</span>
           <Outcome line={line} plan={plan} />
         </div>
-        {line.now.detail ? <p className={cn(QUIET, 'pb-1.5', says === 'failed' && 'text-[color:var(--color-danger-text)]')}>{line.now.detail}</p> : null}
+        {line.now.detail ? <p className={cn(QUIET, 'pb-1.5', says === 'failed' && 'text-[color:var(--color-danger-text-strong)]')}>{line.now.detail}</p> : null}
       </li>
     );
   };
@@ -138,7 +138,7 @@ export function PressCard({ rows, run, cleanup, plan, nowMs, failure, onPutBack 
   const areBoth = hasMerged && hasCache;
   return (
     <Card label={t(run === null ? 'does' : run.phase === 'ended' ? 'did' : 'going')} testId="clean-up-does">
-      {hasMerged ? <Step number={areBoth ? 1 : null} title={t('removeStep')} sizeGb={sizeOf(sumGb(merged))} note={t('removeNote')}>{onPutBack ? <PutBackButton cleanup={cleanup} onPutBack={onPutBack} className="mt-2" /> : null}{failure === null ? null : <p data-testid="clean-up-removal-failure" className="mt-1 text-body leading-body text-[color:var(--color-danger-text)]">{failure}</p>}<Lines lines={removed} isRun={run !== null} plan={plan} /></Step> : null}
+      {hasMerged ? <Step number={areBoth ? 1 : null} title={t('removeStep')} sizeGb={sizeOf(sumGb(merged))} note={t('removeNote')}>{onPutBack ? <PutBackButton cleanup={cleanup} onPutBack={onPutBack} className="mt-2" /> : null}{failure === null ? null : <p data-testid="clean-up-removal-failure" className="mt-1 text-body leading-body text-[color:var(--color-danger-text-strong)]">{failure}</p>}<Lines lines={removed} isRun={run !== null} plan={plan} /></Step> : null}
       {hasCache ? (
         <Step number={areBoth ? 2 : null} title={t('cacheStep')} sizeGb={sizeOf(sumGb(cache) + sumGb(others))} note={t('cacheNote')}>
           <Lines lines={cached(cache)} others={others.map(cachedOther)} isRun={run !== null} plan={plan} />
@@ -169,7 +169,7 @@ function Offer({ title, note, isBad = false, children }: { title: string; note: 
     <div className="flex min-h-14 items-center justify-between gap-4 py-1.5">
       <div className="min-w-0">
         <p className={cn(NAME, STRONG)}>{title}</p>
-        <p className={cn(QUIET, isBad && 'text-[color:var(--color-danger-text)]')}>{note}</p>
+        <p className={cn(QUIET, isBad && 'text-[color:var(--color-danger-text-strong)]')}>{note}</p>
       </div>
       <div className="flex-none">{children}</div>
     </div>

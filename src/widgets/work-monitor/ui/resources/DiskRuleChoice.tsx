@@ -43,8 +43,8 @@ export function DiskRuleChoice({ disk, isRefused, nowMs }: { disk: OfferedDisk; 
   const isWrong = isRefused || (keepsFree !== null && (line.key === 'ruleMissed' || line.key === 'failed'));
   return (
     <div data-testid="monitor-disk-rule" data-keeps-free={keepsFree ?? OFF} onKeyDownCapture={moveAlong} className="flex flex-col gap-2 py-2">
-      <p role={isRefused ? 'alert' : undefined} className={cn('text-body leading-body', isWrong ? 'text-[color:var(--color-danger-text)]' : 'text-[color:var(--color-text-tertiary)]')}>{isRefused ? t('disk.rule.refused') : (howItGoes() ?? own('auto.note'))}</p>
-      <SegmentedControl ariaLabel={own('auto.title')} testId="monitor-disk-rule-choice" size="lg" fill value={keepsFree ?? OFF}
+      <p role={isRefused ? 'alert' : undefined} className={cn('text-body leading-body', isWrong ? 'text-[color:var(--color-danger-text-strong)]' : 'text-[color:var(--color-text-tertiary)]')}>{isRefused ? t('disk.rule.refused') : (howItGoes() ?? own('auto.note'))}</p>
+      <SegmentedControl ariaLabel={own('auto.title')} testId="monitor-disk-rule-choice" size="lg" fill className="bg-[color:var(--color-overlay-recessed)]" value={keepsFree ?? OFF}
         options={[{ value: OFF, label: t('disk.rule.stateOff') }, ...amounts.map((amount) => ({ value: amount, label: own('gb', { size: amountGb(amount) }) }))]}
         onChange={(value) => { if (value !== (keepsFree ?? OFF)) void pressRule(value === OFF ? null : (value as Amount)); }} />
     </div>

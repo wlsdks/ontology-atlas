@@ -8,8 +8,10 @@ import { Box, rowClass, type RowHeights, type Tone } from '../frame/Box';
 export const FOCUS = 'outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
 export const EMPHASIS = 'font-[var(--font-weight-emphasis)]';
 export const PORT_FACE = 'font-terminal text-terminal leading-terminal';
+/** Of a row's words: the ink of what could not be read again, else its own. */
+export const inkOf = (own: string, isStale: boolean) => (isStale ? 'text-[color:var(--color-text-tertiary)]' : own);
 /** What a typed number or name does not mean steps back in its place. */
-export const awayClass = (isAway: boolean, isStale = false) => cn('transition-opacity duration-[var(--motion-fast)]', isStale && 'opacity-(--opacity-stale)', isAway && 'opacity-(--opacity-stepped-back)');
+export const awayClass = (isAway: boolean) => cn('transition-opacity duration-[var(--motion-fast)]', isAway && 'opacity-(--opacity-stepped-back)');
 
 const STEP: Partial<Record<string, 1 | -1>> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
 

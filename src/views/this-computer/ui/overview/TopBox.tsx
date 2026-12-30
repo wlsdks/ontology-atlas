@@ -37,8 +37,8 @@ function Bar({ index, id, name, track, figure, isStale = false, children }: { in
   return (
     <section data-testid={`computer-bar-${id}`} aria-label={name} className="absolute left-4 flex items-center whitespace-nowrap" style={{ top: FIRST_AT + (index * (LAST_AT - FIRST_AT)) / 3 - BAR / 2, height: BAR }}>
       <h2 className={cn(LABEL, 'w-15')}>{name}</h2>
-      <div className={cn('relative h-full flex-none overflow-hidden rounded-micro bg-[color:var(--color-canvas)]', isStale && 'opacity-(--opacity-stale)')} style={{ width: track }}>{children}</div>
-      <span data-testid="computer-bar-figure" className={cn('ml-4', FIGURE, isStale && 'opacity-(--opacity-stale)')}>{figure}</span>
+      <div className="relative h-full flex-none overflow-hidden rounded-micro bg-[color:var(--color-canvas)]" style={{ width: track }}>{children}</div>
+      <span data-testid="computer-bar-figure" className={cn('ml-4', FIGURE, isStale && '[&_b]:text-[color:var(--color-text-tertiary)]')}>{figure}</span>
     </section>
   );
 }

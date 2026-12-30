@@ -7,7 +7,7 @@ import type { AppRow } from '../../model/ports';
 import { appWeight, HEIGHTS, inLines, shownCount } from '../../model/ports-room';
 import { Box, rowClass, Strip } from '../frame/Box';
 import { HolderSign } from './HolderSign';
-import { awayClass, EMPHASIS, FOCUS, PORT_FACE, useRowStop } from './row-parts';
+import { awayClass, EMPHASIS, FOCUS, inkOf, PORT_FACE, useRowStop } from './row-parts';
 
 
 /** The first ports of an app; one that was asked for is never among those only counted. */
@@ -39,11 +39,11 @@ export function AppRows({ apps, lines, openPort, isAway, onOpen, isFolded, isSta
           const shown = shownOf(ports, lines[index]!, openPort);
           const more = ports.length - shown.length;
           return (
-            <li key={key} data-testid="ports-app" style={{ flexGrow: weights[index] }} className={cn(rowClass({ isOpen, canPress: true }), awayClass(away, isStale))}>
+            <li key={key} data-testid="ports-app" style={{ flexGrow: weights[index] }} className={cn(rowClass({ isOpen, canPress: true }), awayClass(away))}>
               <button type="button" {...stopOf(key)} data-away={away || undefined} aria-current={isOpen || undefined} onClick={() => onOpen(isOpen ? openPort! : ports[0]!)} className={cn('computer-columns size-full rounded-panel text-left', FOCUS)}>
                 <span className="[grid-area:sign]"><HolderSign app={app} isMacos={isMacos} /></span>
-                <span title={name} className="truncate text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] [grid-column:name] [grid-row:1] @min-[860px]/list:max-w-37">{name}</span>
-                <span title={ports.join(', ')} className={cn(PORT_FACE, 'flex flex-col gap-1 text-[color:var(--color-text-secondary)] [grid-column:name/cores] [grid-row:1] @min-[860px]/list:pl-37 @max-[860px]/list:[grid-row:2]')}>
+                <span title={name} className={cn('truncate text-body-lg leading-body-lg [grid-column:name] [grid-row:1] @min-[860px]/list:max-w-37', inkOf('text-[color:var(--color-text-secondary)]', isStale))}>{name}</span>
+                <span title={ports.join(', ')} className={cn(PORT_FACE, 'flex flex-col gap-1 [grid-column:name/cores] [grid-row:1] @min-[860px]/list:pl-37 @max-[860px]/list:[grid-row:2]', inkOf('text-[color:var(--color-text-secondary)]', isStale))}>
                   {inLines(shown, lines[index]!).map((line, at, all) => (
                     <span key={line[0]} className="flex">
                       {line.map((port) => <span key={port} className={cn('w-16.5', port === openPort && 'text-[color:var(--color-text-primary)]')}>{port}</span>)}
@@ -51,8 +51,8 @@ export function AppRows({ apps, lines, openPort, isAway, onOpen, isFolded, isSta
                     </span>
                   ))}
                 </span>
-                {gb === null ? null : <span className={cn('justify-self-end text-body-lg leading-body-lg [grid-area:memory]', readsOneOrMore(gb) ? cn(EMPHASIS, 'text-[color:var(--color-text-primary)]') : 'text-[color:var(--color-text-tertiary)]')}>{gb.toFixed(1)}</span>}
-                {gb === null || gb < NOTHING ? null : <span className="[grid-area:lane]"><i aria-hidden className="block h-3.5 min-w-0.5 rounded-micro" style={{ width: `${(gb / most) * 100}%`, background: isMacos ? 'var(--work-part-unheld)' : 'var(--work-unheld-body)' }} /></span>}
+                {gb === null ? null : <span className={cn('justify-self-end text-body-lg leading-body-lg [grid-area:memory]', readsOneOrMore(gb) ? cn(EMPHASIS, inkOf('text-[color:var(--color-text-primary)]', isStale)) : 'text-[color:var(--color-text-tertiary)]')}>{gb.toFixed(1)}</span>}
+                {gb === null || gb < NOTHING ? null : <span className="[grid-area:lane]"><i aria-hidden className={cn('block h-3.5 min-w-0.5 rounded-micro', isStale && 'opacity-(--opacity-stale)')} style={{ width: `${(gb / most) * 100}%`, background: isMacos ? 'var(--work-part-unheld)' : 'var(--work-unheld-body)' }} /></span>}
               </button>
             </li>
           );
