@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{Act, Budget, Halt, Operation, Text, wire};
 
-use crate::new_project::{Address, LONGEST_ADDRESS, NewProjectFailure, Wanted, cloned};
+use crate::new_project::{Address, FreePlace, LONGEST_ADDRESS, NewProjectFailure, Wanted, cloned};
 use crate::reads::Reads;
 
 /// A repository downloaded into a new folder. It reaches the computer its address names, with the sign-in
@@ -42,8 +42,7 @@ impl Act for NewProjectClone {
 
 impl Performs<NewProjectClone> for Reads {
     type Target = ToClone;
-    /// The folder is still free.
-    type Seen = ();
+    type Seen = FreePlace;
 
     fn offer(&self, input: NewProjectCloneInput, _: &Budget) -> OfferOf<NewProjectClone, Self> {
         self.new_projects.offered();
@@ -56,17 +55,19 @@ impl Performs<NewProjectClone> for Reads {
         if folder.to_string_lossy() != input.folder.as_str() {
             return Err(Halt::Refused(NewProjectFailure::PlaceChanged));
         }
+        let seen =
+            FreePlace::of(&folder).map_err(|why| Halt::Refused(NewProjectFailure::Cannot(why)))?;
         Ok(Offered {
             shown: (),
-            targets: vec![(ToClone { address, folder }, ())],
+            targets: vec![(ToClone { address, folder }, seen)],
         })
     }
 
-    fn look(&self, target: &ToClone) -> Result<(), NewProjectFailure> {
-        super::new_project_make::is_free(&target.folder)
+    fn look(&self, target: &ToClone) -> Result<FreePlace, NewProjectFailure> {
+        FreePlace::of(&target.folder).map_err(NewProjectFailure::Cannot)
     }
 
-    fn recorded(target: &ToClone, (): &()) -> Record {
+    fn recorded(target: &ToClone, _: &FreePlace) -> Record {
         Record::default()
             .place("folder", &target.folder)
             .name("host", target.address.host())
@@ -74,7 +75,7 @@ impl Performs<NewProjectClone> for Reads {
 
     fn perform(
         &self,
-        cleared: Cleared<'_, ToClone, ()>,
+        cleared: Cleared<'_, ToClone, FreePlace>,
     ) -> Became<NewProjectMade, NewProjectFailure> {
         let ToClone { address, folder } = cleared.target();
         match cloned(cleared.turn(), &self.new_projects, address, folder) {
@@ -83,7 +84,7 @@ impl Performs<NewProjectClone> for Reads {
         }
     }
 
-    fn claims(_: &[(ToClone, ())]) -> Vec<Claim> {
+    fn claims(_: &[(ToClone, FreePlace)]) -> Vec<Claim> {
         // One at a time, as the page tells of one and stops one.
         vec![Claim::named("new-project", "one")]
     }

@@ -31,6 +31,25 @@ impl Wanted {
     }
 }
 
+/// Where a new folder may stand, as the disk told it: the real place of what holds it. Another one means
+/// that a link was turned since, and the folder would be made elsewhere than the person saw.
+#[derive(PartialEq, Eq)]
+pub(crate) struct FreePlace(PathBuf);
+
+impl FreePlace {
+    pub(crate) fn of(folder: &Path) -> Result<Self, CannotMake> {
+        let place = folder.parent().ok_or(CannotMake::NoPlace)?;
+        let real = confined_files::real_path(place).map_err(|_| CannotMake::NoPlace)?;
+        if folder.symlink_metadata().is_ok() {
+            return Err(CannotMake::Taken);
+        }
+        if is_in_a_repository(&real) {
+            return Err(CannotMake::InsideRepository);
+        }
+        Ok(Self(real))
+    }
+}
+
 impl NewProjects {
     /// The folder that holds the new one: where the person showed, else beside the project worked on last.
     pub(crate) fn place(&self) -> Option<PathBuf> {
@@ -55,13 +74,7 @@ impl NewProjects {
         }
         let place = self.place().ok_or(CannotMake::NoPlace)?;
         let folder = place.join(name);
-        if folder.symlink_metadata().is_ok() {
-            return Err(CannotMake::Taken);
-        }
-        if is_in_a_repository(&place) {
-            return Err(CannotMake::InsideRepository);
-        }
-        Ok(folder)
+        FreePlace::of(&folder).map(|_| folder)
     }
 }
 

@@ -257,3 +257,18 @@ fn a_computer_that_is_offline_is_told_as_such_without_the_address() {
         "{said}"
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn a_place_turned_to_another_folder_after_the_look_is_told_from_the_one_seen() {
+    let base = test_folder::TestFolder::canonical("new-project-turned");
+    let (first, second, shown) = (base.join("first"), base.join("second"), base.join("dev"));
+    fs::create_dir(&first).unwrap();
+    fs::create_dir(&second).unwrap();
+    std::os::unix::fs::symlink(&first, &shown).unwrap();
+    let seen = FreePlace::of(&shown.join("blog")).ok().unwrap();
+    assert!(FreePlace::of(&shown.join("blog")).ok().unwrap() == seen);
+    fs::remove_file(&shown).unwrap();
+    std::os::unix::fs::symlink(&second, &shown).unwrap();
+    assert!(FreePlace::of(&shown.join("blog")).ok().unwrap() != seen);
+}

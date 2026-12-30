@@ -19,7 +19,7 @@ use atlas_contract::{ByteSize, FailureClass, FailureCode, lists_codes, wire};
 
 pub(crate) use address::{Address, LONGEST_ADDRESS};
 pub(crate) use making::{cloned, made};
-pub(crate) use place::{LONGEST_NAME, Wanted};
+pub(crate) use place::{FreePlace, LONGEST_NAME, Wanted};
 
 /// Where new projects go, and the one that is being made.
 #[derive(Clone, Default)]

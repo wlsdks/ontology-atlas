@@ -1,10 +1,10 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{Act, Budget, Halt, Operation, Text, wire};
 
 use super::new_project_clone::NewProjectMade;
-use crate::new_project::{CannotMake, LONGEST_NAME, NewProjectFailure, Wanted, made};
+use crate::new_project::{FreePlace, LONGEST_NAME, NewProjectFailure, Wanted, made};
 use crate::reads::Reads;
 
 /// A new folder with a repository and an empty first commit.
@@ -30,17 +30,9 @@ impl Act for NewProjectMake {
     type Failure = NewProjectFailure;
 }
 
-pub(super) fn is_free(folder: &Path) -> Result<(), NewProjectFailure> {
-    match folder.symlink_metadata() {
-        Ok(_) => Err(NewProjectFailure::Cannot(CannotMake::Taken)),
-        Err(_) => Ok(()),
-    }
-}
-
 impl Performs<NewProjectMake> for Reads {
     type Target = PathBuf;
-    /// The folder is still free.
-    type Seen = ();
+    type Seen = FreePlace;
 
     fn offer(&self, input: NewProjectMakeInput, _: &Budget) -> OfferOf<NewProjectMake, Self> {
         self.new_projects.offered();
@@ -50,23 +42,25 @@ impl Performs<NewProjectMake> for Reads {
         if folder.to_string_lossy() != input.folder.as_str() {
             return Err(Halt::Refused(NewProjectFailure::PlaceChanged));
         }
+        let seen =
+            FreePlace::of(&folder).map_err(|why| Halt::Refused(NewProjectFailure::Cannot(why)))?;
         Ok(Offered {
             shown: (),
-            targets: vec![(folder, ())],
+            targets: vec![(folder, seen)],
         })
     }
 
-    fn look(&self, folder: &PathBuf) -> Result<(), NewProjectFailure> {
-        is_free(folder)
+    fn look(&self, folder: &PathBuf) -> Result<FreePlace, NewProjectFailure> {
+        FreePlace::of(folder).map_err(NewProjectFailure::Cannot)
     }
 
-    fn recorded(folder: &PathBuf, (): &()) -> Record {
+    fn recorded(folder: &PathBuf, _: &FreePlace) -> Record {
         Record::default().place("folder", folder)
     }
 
     fn perform(
         &self,
-        cleared: Cleared<'_, PathBuf, ()>,
+        cleared: Cleared<'_, PathBuf, FreePlace>,
     ) -> Became<NewProjectMade, NewProjectFailure> {
         let folder = cleared.target();
         match made(cleared.turn(), &self.new_projects, folder) {
@@ -75,7 +69,7 @@ impl Performs<NewProjectMake> for Reads {
         }
     }
 
-    fn claims(_: &[(PathBuf, ())]) -> Vec<Claim> {
+    fn claims(_: &[(PathBuf, FreePlace)]) -> Vec<Claim> {
         vec![Claim::named("new-project", "one")]
     }
 }
