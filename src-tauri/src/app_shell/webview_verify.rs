@@ -247,7 +247,7 @@ fn plant_verify_vault(window: &tauri::WebviewWindow, raw: &str, bootstrap: &str)
         let _ = window.eval(bootstrap);
         for _ in 0..WEBVIEW_VERIFY_PLANT_LOOKS {
             std::thread::sleep(Duration::from_millis(WEBVIEW_VERIFY_ROUTE_INTERVAL_MS));
-            let (tell, told) = std::sync::mpsc::channel();
+            let (tell, told) = std::sync::mpsc::sync_channel(1);
             let _ = window.eval_with_callback(probe.as_str(), move |result| {
                 let _ = tell.send(result.trim() == "true");
             });
