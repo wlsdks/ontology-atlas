@@ -7,6 +7,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { cn } from '@/shared/lib/cn';
 import { keyName } from '@/shared/lib/keyboard/command-key';
 import { OPEN_SETTINGS_EVENT, useSurfaceRequest, useSurfacesCloseRequest } from '@/shared/lib/keyboard/surface-requests';
+import { fieldBeingWritten } from '@/shared/lib/focus-intent/field-being-written';
 import { useDialogFocusTrap } from '@/shared/lib/overlays/use-dialog-focus-trap';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
@@ -159,6 +160,7 @@ export function AppSettingsMenu({
   const reducedMotion = usePrefersReducedMotion();
   const detailsRef = useRef<HTMLDetailsElement | null>(null);
   const triggerRef = useRef<HTMLElement | null>(null);
+  const writtenInRef = useRef<HTMLElement | null>(null);
   const overlayRef = useRef<HTMLDivElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const paneRef = useRef<HTMLDivElement | null>(null);
@@ -166,9 +168,15 @@ export function AppSettingsMenu({
   const navRef = useRef<HTMLElement | null>(null);
   const focusIntent = useFocusIntent();
   const closePanel = (returnFocus = true) => {
+    const writtenIn = writtenInRef.current;
+    writtenInRef.current = null;
     setOpen(false);
     if (!returnFocus) return;
     focusIntent.step(() => {
+      if (writtenIn?.isConnected) {
+        writtenIn.focus({ preventScroll: true });
+        return true;
+      }
       if (!triggerRef.current) return false;
       // The name beside the tile would take the next Escape from the screen the sheet closed onto.
       focusWithoutTooltip(triggerRef.current);
@@ -231,6 +239,7 @@ export function AppSettingsMenu({
 
   useSurfaceRequest(OPEN_SETTINGS_EVENT, ({ settingId }) => {
     if (!triggerVisible()) return false;
+    if (!open) writtenInRef.current = fieldBeingWritten();
     const entry = settingId === undefined ? undefined : settingsEntryOf(settingId);
     if (entry) {
       pendingSettingRef.current = entry.id;
