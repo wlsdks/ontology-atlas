@@ -40,8 +40,8 @@ const NAME_AT_LEAST: f64 = 40.0;
 const GIGABYTES_A_CELL: f64 = 4.0;
 /// Above 64 GB a cell stands for more, so that none is too thin to count.
 const MEMORY_CELLS: u32 = 16;
-/// What macOS runs a page inside an app as, which names no app a person knows.
-const WEB_PAGE_PROCESS: &str = "com.apple.WebKit.WebContent";
+/// What macOS runs a page inside an app as, its drawing and its network too: names no person knows.
+const WEB_PAGE_PROCESSES: &str = "com.apple.WebKit.";
 /// As System Settings counts a disk.
 const DISK_GIGABYTE: u64 = 1_000_000_000;
 
@@ -206,7 +206,7 @@ impl Writer<'_> {
         let name = match by {
             By::Session(process) => self.session_named(*process)?,
             By::Agent(folder) => self.tells(OfMac::Folder(folder)),
-            By::Program(name) if name == WEB_PAGE_PROCESS => self.tells(OfMac::WebPage),
+            By::Program(name) if name.starts_with(WEB_PAGE_PROCESSES) => self.tells(OfMac::WebPage),
             By::Program(name) => name.clone(),
         };
         (share >= 0.05).then(|| (name, share, write(format!("{share:.1}"))))
