@@ -98,6 +98,15 @@ pub(crate) struct ToMakeAgain<'a> {
     pub(crate) points_at: &'a str,
 }
 
+/// A branch as it stands, and what goes with it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct BranchStands {
+    pub(crate) at: String,
+    /// Commits that no other branch and no tag has.
+    pub(crate) only_here: usize,
+    pub(crate) is_base: bool,
+}
+
 /// Told where all is held, or `None` where nothing is any more. Whether that is written down.
 pub(crate) type IsNoted<'a> = &'a dyn Fn(Option<&HeldAs<'_>>) -> bool;
 
@@ -139,6 +148,10 @@ pub(crate) struct Needs {
     /// Whether all is in the folder again. It is held still.
     pub(crate) give_back: fn(&Turn, &Path, &Tidied, Into) -> bool,
     pub(crate) let_go: fn(&Turn, &Path, name: &str, commit: &str),
+    /// `None` where there is no such branch, an `Err` where Git did not say.
+    pub(crate) branch: fn(&Path, branch: &str) -> Result<Option<BranchStands>, ()>,
+    /// Only while it points at `at` and no worktree is on it. Whether it is gone.
+    pub(crate) end_branch: fn(&Turn, &Path, branch: &str, at: &str) -> bool,
     /// Does it on a thread that nobody waits for.
     pub(crate) later: fn(Later),
 }

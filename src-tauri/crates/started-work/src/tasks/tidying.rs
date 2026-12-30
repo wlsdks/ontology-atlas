@@ -90,6 +90,19 @@ impl StartedWork {
         })
     }
 
+    /// The main checkout and the branch of a work, whatever runs in its folder.
+    pub fn task_branch(&self, id: Uuid) -> Result<(PathBuf, String), Refusal> {
+        self.bring_back();
+        let (asked, branch) = {
+            let mut held = self.held();
+            let task = held.find(id).ok_or(Refusal::Unknown)?;
+            (task.asked_in(), task.branch.clone())
+        };
+        let checkout = Checkout::granted(&asked, &self.settings)?;
+        let main = checkout.folders.first().ok_or(Refusal::NoRepository)?;
+        Ok((main.path.clone(), branch))
+    }
+
     fn check_nothing_runs(&self, id: Uuid) -> Result<(), Refusal> {
         let terminals = terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
         let mut held = self.held();

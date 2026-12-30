@@ -141,6 +141,10 @@
         "title": "Bringing a worktree back was cut off: {on}",
         "look": "Open the task in Work and press Bring back. What was kept is still there."
       },
+      "task_folder_let_go": {
+        "title": "Deleting a worktree for good was cut off: {on}",
+        "look": "If the task is still on the list in Work, open its card and delete it again."
+      },
       "ended_session_go_on": {
         "title": "Going on with a session of another app was cut off: {on}",
         "look": "If this worktree is on the list in Work, it went on. If not, press again."

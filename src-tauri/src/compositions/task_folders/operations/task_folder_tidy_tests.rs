@@ -20,6 +20,7 @@ use crate::transports::page::tests::MINT;
 
 const TIDY: &str = "task_folder_tidy";
 const BRING_BACK: &str = "task_folder_bring_back";
+const LET_GO: &str = "task_folder_let_go";
 const SIZE: Size = Size { cols: 80, rows: 24 };
 
 /// A repository `shop`, and the work started in it from a terminal alone.
@@ -108,12 +109,20 @@ impl Desk {
     }
 
     fn facts(&self, task: &StartedTask) -> Value {
+        self.fetched("task_folder_facts", task)
+    }
+
+    fn branch_facts(&self, task: &StartedTask) -> Value {
+        self.fetched("task_branch_facts", task)
+    }
+
+    fn fetched(&self, name: &str, task: &StartedTask) -> Value {
         let catalogue = self.catalogue(Door::with_log_in(
             self.root.join("log"),
             Turns::shared_with_nobody(),
         ));
         let catalogue = catalogue.build().unwrap();
-        let read = catalogue.dispatch(&MINT.caller(), "task_folder_facts", &asked(task));
+        let read = catalogue.dispatch(&MINT.caller(), name, &asked(task));
         let Ok(Dispatched::Pending(read)) = read else {
             panic!("it is a fetch");
         };
@@ -177,6 +186,60 @@ pub(crate) fn bring_back_scene(door: Door) -> Scene {
         flips: task.folder,
         keeps: Box::new(desk),
     }
+}
+
+pub(crate) fn let_go_scene(door: Door) -> Scene {
+    let desk = Desk::new();
+    let task = desk.rests();
+    let ended = press(&desk.acts(), TIDY, &task);
+    assert_eq!(ended["kind"], "done", "{ended}");
+    Scene {
+        catalogue: desk.catalogue(door),
+        input: json!({ "task": task.id, "deletesBranch": true }),
+        flips: desk.shop().join(".git/refs/heads").join(&task.branch),
+        keeps: Box::new(desk),
+    }
+}
+
+#[test]
+fn a_task_whose_folder_was_cleared_away_goes_for_good_with_its_branch_or_without() {
+    for deletes_branch in [true, false] {
+        let desk = Desk::new();
+        let (acts, task) = (desk.acts(), desk.rests());
+        git(&task.folder, &["commit", "-qm", "staged"]);
+        let asked_so = json!({ "task": task.id, "deletesBranch": deletes_branch });
+        assert_eq!(acts.offer(LET_GO, &asked_so), Err("task-folder-not-there"));
+        assert_eq!(desk.branch_facts(&task), json!({ "kind": "goes", "onlyHere": 1 }));
+        press(&acts, TIDY, &task);
+        let offer = acts.offer(LET_GO, &asked_so).unwrap();
+        let ended = acts.pressed(&offer).unwrap();
+        assert_eq!(ended[0]["did"], "whole", "{ended}");
+        let shop = desk.shop();
+        assert_eq!(git(&shop, &["for-each-ref", "refs/atlas"]), "");
+        let left = git(&shop, &["branch", "--list", &task.branch]);
+        assert_eq!(left.is_empty(), deletes_branch, "{left}");
+        assert!(desk.work.list().unwrap().is_empty());
+        assert_eq!(fs::read_dir(desk.root.join("records")).unwrap().count(), 0);
+    }
+}
+
+#[test]
+fn a_branch_that_went_on_since_the_offer_keeps_the_task() {
+    let desk = Desk::new();
+    let (acts, task) = (desk.acts(), desk.rests());
+    press(&acts, TIDY, &task);
+    let asked_so = json!({ "task": task.id, "deletesBranch": true });
+    let offer = acts.offer(LET_GO, &asked_so).unwrap();
+    let tree = git(&desk.shop(), &["write-tree"]);
+    let next = git(
+        &desk.shop(),
+        &["commit-tree", tree.trim(), "-p", &task.branch, "-m", "later"],
+    );
+    let name = format!("refs/heads/{}", task.branch);
+    git(&desk.shop(), &["update-ref", &name, next.trim()]);
+    let told = acts.pressed(&offer);
+    assert!(!format!("{told:?}").contains("\"done\""), "{told:?}");
+    assert_eq!(press(&acts, BRING_BACK, &task)["did"]["kind"], "whole");
 }
 
 #[test]

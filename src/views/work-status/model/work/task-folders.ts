@@ -1,4 +1,4 @@
-import type { TaskFolderBroughtBack, TaskFolderTidied } from '@/shared/contract/task-folders';
+import type { TaskFolderBroughtBack, TaskFolderLetGone, TaskFolderTidied } from '@/shared/contract/task-folders';
 import { offerAndPress } from '@/shared/lib/atlas-client/act';
 import '@/shared/contract/task-folders';
 
@@ -6,9 +6,12 @@ import '@/shared/contract/task-folders';
 export type FolderPress =
   | { is: 'tidies' }
   | { is: 'bringsBack' }
+  | { is: 'letsGo' }
   /** The worktree is gone, and these files of it stayed on the disk. */
   | { is: 'leftOnDisk'; folder: string }
   | { is: 'filesHeld'; files: number }
+  /** All of it is gone, and the disk kept the task on the list. */
+  | { is: 'stillListed' }
   | { is: 'failed'; failure: unknown }
   /** Whether anything changed is not known. */
   | { is: 'unknown' };
@@ -16,23 +19,29 @@ export type FolderPress =
 export interface TaskFolders {
   subscribe: (listener: () => void) => () => void;
   read: () => ReadonlyMap<string, FolderPress>;
-  tidy: (task: string) => Promise<void>;
+  /** Whether the folder is gone. */
+  tidy: (task: string) => Promise<boolean>;
   bringBack: (task: string) => Promise<void>;
+  /** Deletes what is left of a task whose folder was cleared away. Whether it is off the list. */
+  letGo: (task: string, deletesBranch: boolean) => Promise<boolean>;
   /** What was said of the last press is read. */
   forget: (task: string) => void;
 }
 
-/** Clears the folder of `task` away; `bringBack` makes it again. */
+/** Clears the folder of `task` away; `bringBack` makes it again, and after `letGo` nothing does. */
 export const pressFolder = {
   tidy: (task: string) => offerAndPress('task_folder_tidy', { task }),
   bringBack: (task: string) => offerAndPress('task_folder_bring_back', { task }),
+  letGo: (task: string, deletesBranch: boolean) => offerAndPress('task_folder_let_go', { task, deletesBranch }),
 };
 type Presses = typeof pressFolder;
 type Answer = Awaited<ReturnType<Presses[keyof Presses]>>;
 
-const isUnderWay = (press: FolderPress | undefined): boolean => press?.is === 'tidies' || press?.is === 'bringsBack';
+const isUnderWay = (press: FolderPress | undefined): boolean => press?.is === 'tidies' || press?.is === 'bringsBack' || press?.is === 'letsGo';
 
-const saidOf = (did: TaskFolderTidied | TaskFolderBroughtBack): FolderPress | null => {
+const saidOf = (did: TaskFolderTidied | TaskFolderBroughtBack | TaskFolderLetGone): FolderPress | null => {
+  if (did === 'whole') return null;
+  if (did === 'still-listed') return { is: 'stillListed' };
   switch (did.kind) {
     case 'whole':
       return null;
@@ -44,7 +53,7 @@ const saidOf = (did: TaskFolderTidied | TaskFolderBroughtBack): FolderPress | nu
 };
 
 /** The presses on the folders of tasks. They outlive the card and the screen, so a press that runs is told wherever the task is shown. */
-export function createTaskFolders({ refresh, press }: { refresh: () => Promise<unknown>; press: { [Act in keyof Presses]: (task: string) => Promise<Answer> } }): TaskFolders {
+export function createTaskFolders({ refresh, press }: { refresh: () => Promise<unknown>; press: { [Act in keyof Presses]: (...of: Parameters<Presses[Act]>) => Promise<Answer> } }): TaskFolders {
   let presses: ReadonlyMap<string, FolderPress> = new Map();
   const listeners = new Set<() => void>();
   const say = (task: string, what: FolderPress | null) => {
@@ -60,16 +69,17 @@ export function createTaskFolders({ refresh, press }: { refresh: () => Promise<u
     if (became === undefined || became.kind === 'unknown') return { is: 'unknown' };
     return became.kind === 'done' ? saidOf(became.did) : { is: 'failed', failure: became.failure };
   };
-  const run = async (task: string, act: keyof Presses, meanwhile: FolderPress) => {
-    if (isUnderWay(presses.get(task))) return;
+  const run = async (task: string, act: () => Promise<Answer>, meanwhile: FolderPress): Promise<FolderPress | null> => {
+    if (isUnderWay(presses.get(task))) return meanwhile;
     say(task, meanwhile);
     let came: FolderPress | null = { is: 'unknown' };
     try {
-      came = cameOf(await press[act](task));
+      came = cameOf(await act());
     } finally {
       // The list tells of the folder first, so no frame shows the end of the press over the old state.
       await refresh().finally(() => say(task, came));
     }
+    return came;
   };
   return {
     subscribe(listener) {
@@ -77,8 +87,12 @@ export function createTaskFolders({ refresh, press }: { refresh: () => Promise<u
       return () => void listeners.delete(listener);
     },
     read: () => presses,
-    tidy: (task) => run(task, 'tidy', { is: 'tidies' }),
-    bringBack: (task) => run(task, 'bringBack', { is: 'bringsBack' }),
+    tidy: async (task) => {
+      const came = await run(task, () => press.tidy(task), { is: 'tidies' });
+      return came === null || came.is === 'leftOnDisk';
+    },
+    bringBack: async (task) => void (await run(task, () => press.bringBack(task), { is: 'bringsBack' })),
+    letGo: async (task, deletesBranch) => (await run(task, () => press.letGo(task, deletesBranch), { is: 'letsGo' })) === null,
     forget(task) {
       if (presses.has(task) && !isUnderWay(presses.get(task))) say(task, null);
     },

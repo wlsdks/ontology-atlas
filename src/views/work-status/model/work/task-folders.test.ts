@@ -5,7 +5,7 @@ import { createTaskFolders, type pressFolder } from './task-folders';
 type Answer = Awaited<ReturnType<(typeof pressFolder)[keyof typeof pressFolder]>>;
 type Did = Extract<Extract<Answer, { kind: 'ok' }>['value'][number], { kind: 'done' }>['did'];
 
-const pressing = (answer: Answer) => ({ tidy: vi.fn(async (_task: string) => answer), bringBack: vi.fn(async (_task: string) => answer) });
+const pressing = (answer: Answer) => ({ tidy: vi.fn(async (_task: string) => answer), bringBack: vi.fn(async (_task: string) => answer), letGo: vi.fn(async (_task: string, _deletesBranch: boolean) => answer) });
 const done = (did: Did) => ({ kind: 'ok', value: [{ kind: 'done', did }] }) as Answer;
 const changed = { code: 'task-folder-stays', class: 'changed', retry: { kind: 'never' }, requestId: 'r' } as const;
 
@@ -42,4 +42,11 @@ it('presses once however often it is pressed, and each task for itself', async (
   await Promise.all([folders.tidy('t'), folders.tidy('t'), folders.bringBack('t'), folders.tidy('u')]);
   expect(press.tidy.mock.calls).toEqual([['t'], ['u']]);
   expect(press.bringBack).not.toHaveBeenCalled();
+});
+
+it('says of a task that could not leave the list that the rest is gone', async () => {
+  const folders = createTaskFolders({ press: pressing(done('still-listed')), refresh: async () => {} });
+  expect(await folders.letGo('t', true)).toBe(false);
+  expect(folders.read().get('t')).toEqual({ is: 'stillListed' });
+  expect(await createTaskFolders({ press: pressing(done('whole')), refresh: async () => {} }).letGo('t', true)).toBe(true);
 });

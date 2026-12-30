@@ -262,7 +262,8 @@ fn what_is_kept_reads_as_what_was_said() {
 #[test]
 fn an_answer_with_four_times_nothing_behind_it_is_that_answer() {
     let nothing = "Did:\n- None\n\nDecided:\n- None\n\nLeft out:\n- None\n\nNot checked:\n- None";
-    let AgentTold::Words { text, whole } = told(&format!("Hello! What is next?\n\n{nothing}")) else {
+    let AgentTold::Words { text, whole } = told(&format!("Hello! What is next?\n\n{nothing}"))
+    else {
         panic!("a report was made of nothing");
     };
     assert_eq!((text.as_str(), whole), ("Hello! What is next?", Whole::Yes));

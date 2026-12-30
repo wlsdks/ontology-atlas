@@ -3,6 +3,8 @@
 
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
+    /** Whether the branch of one task may be deleted, and how many commits only it has. */
+    task_branch_facts: { kind: 'fetch'; input: TaskBranchFactsInput; output: TaskBranchFactsOutput; code: 'task-folder-branch-elsewhere' | 'task-folder-git-stopped' | 'task-folder-holds-others' | 'task-folder-in-use' | 'task-folder-not-granted' | 'task-folder-not-saved' | 'task-folder-not-there' | 'task-folder-stays' };
     /** What clearing the folder of one task away would hold and what would go, or why it stays. */
     task_folder_facts: { kind: 'fetch'; input: TaskFolderFactsInput; output: TaskFolderFactsOutput; code: 'task-folder-branch-elsewhere' | 'task-folder-git-stopped' | 'task-folder-holds-others' | 'task-folder-in-use' | 'task-folder-not-granted' | 'task-folder-not-saved' | 'task-folder-not-there' | 'task-folder-stays' };
     /** Shows the folder of one task in Finder or the file manager. */
@@ -11,6 +13,8 @@ declare module '@/shared/lib/atlas-client/call' {
   interface Acts {
     /** Makes the folder of one task again where it was, with the files that were held. */
     task_folder_bring_back: { kind: 'act'; input: TaskFolderBringBackInput; shown: null; did: TaskFolderBroughtBack; code: 'task-folder-branch-elsewhere' | 'task-folder-git-stopped' | 'task-folder-holds-others' | 'task-folder-in-use' | 'task-folder-not-granted' | 'task-folder-not-saved' | 'task-folder-not-there' | 'task-folder-stays' };
+    /** Deletes what is left of one task whose folder was cleared away: the files that were held, its branch where that was asked, and its line on the list. */
+    task_folder_let_go: { kind: 'act'; input: TaskFolderLetGoInput; shown: null; did: TaskFolderLetGone; code: 'task-folder-branch-elsewhere' | 'task-folder-git-stopped' | 'task-folder-holds-others' | 'task-folder-in-use' | 'task-folder-not-granted' | 'task-folder-not-saved' | 'task-folder-not-there' | 'task-folder-stays' };
     /** Clears the folder of one task away, with what is uncommitted held in Git until it is brought back. */
     task_folder_tidy: { kind: 'act'; input: TaskFolderTidyInput; shown: TaskFolderTidyShown; did: TaskFolderTidied; code: 'task-folder-branch-elsewhere' | 'task-folder-git-stopped' | 'task-folder-holds-others' | 'task-folder-in-use' | 'task-folder-not-granted' | 'task-folder-not-saved' | 'task-folder-not-there' | 'task-folder-stays' };
   }
@@ -20,6 +24,10 @@ declare module '@/shared/lib/atlas-client/call' {
  * Some paths by name, and how many more there are.
  */
 export type NamedPaths = { paths: Array<string>, more: number, };
+
+export type TaskBranchFactsInput = { task: string, };
+
+export type TaskBranchFactsOutput = { "kind": "goes", onlyHere: number, } | { "kind": "stays" } | { "kind": "gone" };
 
 export type TaskFolderBringBackInput = { task: string, };
 
@@ -35,6 +43,14 @@ export type TaskFolderFactsOutput = {
  * Changed and new files. Null where Git could not hold them, or did not say.
  */
 uncommitted: Uncommitted | null, goes: WhatGoes, };
+
+export type TaskFolderLetGoInput = { task: string,
+/**
+ * Else the branch stays, as one does that work is merged into.
+ */
+deletesBranch: boolean, };
+
+export type TaskFolderLetGone = "whole" | "still-listed";
 
 export type TaskFolderShowInput = {
 /**

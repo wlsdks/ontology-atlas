@@ -56,7 +56,7 @@ const heard = vi.hoisted(() => ({ ends: new Map<string, TaskEnd>(), stands: null
 vi.mock('./use-task-ends', () => ({ useTaskEnds: () => ({ ends: heard.ends, settle: async () => true }) }));
 vi.mock('./talk/use-agent-talk', async (original) => ({ ...(await original<object>()), useRowStanding: () => heard.stands }));
 vi.mock('./desk', async () => {
-  const { quietProjectDesk } = await import('../../model/work/project-desk.fixture');
+  const { quietFolders, quietProjectDesk } = await import('../../model/work/project-desk.fixture');
   const { createWorkDesk } = await import('../../model/work/work-desk');
   const { scriptedStartedWork } = await import('@/shared/lib/started-work/started-work.fixture');
   const link = scriptedStartedWork({
@@ -66,7 +66,7 @@ vi.mock('./desk', async () => {
     continueTask: async () => ({ is: 'refused', why: { is: 'folderGone' } }),
     takeOff: async () => ({ is: 'refused', why: { is: 'lineStays', reason: 'read-only' } }),
   });
-  return { ...quietProjectDesk(() => focusOf.get('project')?.()), workDesk: createWorkDesk({ link, open: (id) => ({ library: { cols: 1, rows: 1 }, grid: () => null, onGrid: () => () => undefined, focus: () => focusOf.get(id)?.(), close: vi.fn(), onEnter: vi.fn(), onResizedText: () => () => undefined, onKeyTyped: () => () => undefined, status: () => ({ hasEnded: false }), onStatus: vi.fn() }), end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => 'box', asksReport: () => true }) };
+  return { ...quietProjectDesk(() => focusOf.get('project')?.()), workDesk: createWorkDesk({ folders: quietFolders, link, open: (id) => ({ library: { cols: 1, rows: 1 }, grid: () => null, onGrid: () => () => undefined, focus: () => focusOf.get(id)?.(), close: vi.fn(), onEnter: vi.fn(), onResizedText: () => () => undefined, onKeyTyped: () => () => undefined, status: () => ({ hasEnded: false }), onStatus: vi.fn() }), end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => 'box', asksReport: () => true }) };
 });
 
 afterEach(() => {
