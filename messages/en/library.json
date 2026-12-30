@@ -524,8 +524,8 @@
         "do": "Delete that line, or move the file out of the wiki folder if it really is a concept."
       },
       "missing-field": {
-        "what": "The frontmatter at the top of the file has no {field} line.",
-        "do": "Add a {field} line."
+        "what": "The frontmatter at the top of the file is missing {field}.",
+        "do": "Add {field} to it."
       },
       "section-order-missing": {
         "what": "The page needs all five sections and {missing} is not there.",
@@ -979,7 +979,7 @@
     "title": "Wiki",
     "sources": "Sources",
     "wiki": "Wiki",
-    "wikiCount": "Wiki pages"
+    "wikiCount": "{count, plural, one {# page} other {# pages}}"
   },
   "collections": {
     "title": "Concept sets",

@@ -979,7 +979,7 @@
     "title": "위키",
     "sources": "자료",
     "wiki": "위키",
-    "wikiCount": "위키 문서"
+    "wikiCount": "문서 {count, number}개"
   },
   "collections": {
     "title": "개념 묶음",

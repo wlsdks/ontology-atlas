@@ -979,7 +979,7 @@
     "title": "Wiki",
     "sources": "来源",
     "wiki": "Wiki",
-    "wikiCount": "全部 Wiki 页面"
+    "wikiCount": "{count, number} 个页面"
   },
   "collections": {
     "title": "概念集",

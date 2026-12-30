@@ -132,7 +132,7 @@ function Documents({ search, canGoBack }: { search: LibrarySearch; canGoBack: bo
           titleAs="p"
           door={canGoBack ? <BackToParts /> : undefined}
           meta={vault.manifest ? (
-            <span ref={setCountHost} data-testid="library-wiki-count" title={t('workspace.wikiCount')} className="text-label tabular-nums text-[color:var(--color-text-tertiary)]" />
+            <span ref={setCountHost} data-testid="library-wiki-count" className="text-label tabular-nums text-[color:var(--color-text-tertiary)]" />
           ) : null}
           actions={(
             <>
