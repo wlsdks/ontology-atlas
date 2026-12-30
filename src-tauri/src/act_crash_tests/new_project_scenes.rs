@@ -11,7 +11,7 @@ use super::branch_scenes::git;
 use super::{FOLDER, PROGRAMS, Scene};
 use crate::test_folder::TestFolder;
 
-const ADDRESS: &str = "https://example.com/shop.git";
+const ADDRESS: &str = "git@origin.test:example/shop.git";
 
 /// `act` in a folder that holds no project yet. The Git it runs knows a name for the commit, and finds
 /// the repository of [`ADDRESS`] on this computer.
