@@ -24,14 +24,14 @@ const tree = (branch: string) => ({ branch, mainCheckout: false, missing: false,
 const WORDS = 'Finish the open points of ticket T-1: Say what a map is for';
 
 function draw(text: string) {
-  const [send, onChosen] = [vi.fn(), vi.fn()];
+  const [send, onChosen, onChoose] = [vi.fn(), vi.fn(), vi.fn()];
   const now = { box: { text, goesOnWith: null as string | null } };
   function Page() {
     const [box, setBox] = useState(now.box);
     const [chosen, setChosen] = useState<string | null>(null);
     now.box = box;
     const form = { place: '/code/shop', isMaking: false, box, branches: { choices: branches }, edit: (patch: object) => setBox((before) => ({ ...before, ...patch })), send } as unknown as WorktreeForm;
-    return <RecentWork form={form} worktrees={[tree('feat/pictures'), tree('main'), tree('gone')]} tasks={[]} commitsOf={() => []} titleOf={(note) => note} onChosen={onChosen} onOpenTask={vi.fn()} chosen={chosen} onChoose={setChosen} nowMs={0} />;
+    return <RecentWork form={form} worktrees={[tree('feat/pictures'), tree('main'), tree('gone')]} tasks={[]} commitsOf={() => []} titleOf={(note) => note} onChosen={onChosen} onOpenTask={vi.fn()} chosen={chosen} onChoose={(key) => { onChoose(key); setChosen(key); }} nowMs={0} />;
   }
   render(<IntlProvider locale="en" messages={en} timeZone="UTC"><Page /></IntlProvider>);
   const [ofTicket, ofBranch, ...others] = screen.getAllByTestId('work-recent-row');
@@ -39,12 +39,13 @@ function draw(text: string) {
     fireEvent.click(row === 'ticket' ? ofTicket! : ofBranch!);
     fireEvent.click(screen.getByTestId('work-recent-act'));
   };
-  return { now, send, onChosen, others, ofBranch: ofBranch!, goOn };
+  return { now, send, onChosen, onChoose, others, ofBranch: ofBranch!, goOn };
 }
 
 it('changes nothing as a row is chosen; its button writes the ticket or chooses the branch, and starts nothing', () => {
-  const { now, others, ofBranch, onChosen, send } = draw('Mine.');
+  const { now, others, ofBranch, onChosen, onChoose, send } = draw('Mine.');
   expect(others, 'a branch no task can go on with is not offered').toEqual([]);
+  expect(onChoose, 'what came open by itself is not kept as a choice').not.toHaveBeenCalled();
   fireEvent.click(ofBranch);
   expect(ofBranch.getAttribute('aria-current')).toBe('true');
   expect(now.box).toEqual({ text: 'Mine.', goesOnWith: null });

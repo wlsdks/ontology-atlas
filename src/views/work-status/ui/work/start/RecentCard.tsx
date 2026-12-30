@@ -154,7 +154,7 @@ export function TaskCard({ name, task, changes, end, left, baseBranch, titleOf, 
     : state === null || state.is === 'nothing' ? null
       : state.is === 'checking' ? ofLeft('says.checking') : ofLeft(`says.${state.is}`, { count: state.count, base: baseBranch });
   return (
-    <Card name={name} asked={task.title === name ? null : task.title} act={<Act says={t(canGoOn(task) ? 'start.goOn' : 'start.open')} onPress={onOpen} />} foot={<><BranchName name={task.branch} />{says ? <span>{says}</span> : null}</>}>
+    <Card name={name} asked={task.title === name ? null : task.title} act={<Act says={t(canGoOn(task) ? 'continue' : 'start.open')} onPress={onOpen} />} foot={<><BranchName name={task.branch} />{says ? <span>{says}</span> : null}</>}>
       {end ? <Came end={end} titleOf={titleOf} nowMs={nowMs} /> : null}
       {read ? <ChangedPlaces title={t(read.total.extent === 'whole' ? 'pane.total' : 'pane.atLeast', { count: read.total.files })} total={read.total} places={parts.map((part) => ({ key: part.key, name: placeName(part.of), added: part.added, removed: part.removed }))} /> : null}
     </Card>
@@ -177,7 +177,7 @@ export function TicketCard({ place, work, isBusy, titleOf, onGoOn }: { place: st
     <Card
       name={work.title}
       asked={ticket && ticket.asked.trim() !== work.title ? ticket.asked : null}
-      act={work.points > 0 ? <Act says={t('start.goOn')} isBusy={isBusy} onPress={onGoOn} /> : null}
+      act={work.points > 0 ? <Act says={t('continue')} isBusy={isBusy} onPress={onGoOn} /> : null}
       foot={<><span>{t('start.ticket', { ticket: work.number })}</span>{ticket?.row.branch ? <BranchName name={ticket.row.branch} /> : null}{hasLanded ? <span>{t('pane.landed')}</span> : null}</>}
     >
       {ticket ? <SaidLines title={t('came.section.did')} lines={plainLines(ticket.did)} titleOf={titleOf} /> : null}
@@ -189,10 +189,10 @@ export function TicketCard({ place, work, isBusy, titleOf, onGoOn }: { place: st
 
 /** A branch that no task and no ticket tells anything of. */
 export function BranchCard({ work, commits, isBusy, onGoOn }: { work: Extract<RecentWork, { is: 'branch' }>; commits: readonly string[]; isBusy: boolean; onGoOn: () => void }) {
-  const t = useTranslations('workStatus.startWork.start');
+  const t = useTranslations('workStatus.startWork');
   return (
-    <Card name={work.branch} isCode asked={null} act={<Act says={t('goOn')} isBusy={isBusy} onPress={onGoOn} />} foot={null}>
-      {commits.length > 0 ? <CommitLines title={t('goOnCommits', { count: Math.max(work.commits ?? 0, commits.length) })} commits={commits} /> : null}
+    <Card name={work.branch} isCode asked={null} act={<Act says={t('continue')} isBusy={isBusy} onPress={onGoOn} />} foot={null}>
+      {commits.length > 0 ? <CommitLines title={t('start.goOnCommits', { count: Math.max(work.commits ?? 0, commits.length) })} commits={commits} /> : null}
     </Card>
   );
 }

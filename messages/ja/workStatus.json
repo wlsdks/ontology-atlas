@@ -1001,7 +1001,6 @@
       "recent": "最近の作業",
       "toGoOn": "続きの作業",
       "finished": "終わった作業",
-      "goOn": "続ける",
       "open": "開く",
       "leftPoints": "残り{count, number}件",
       "openPoints": "残り項目",

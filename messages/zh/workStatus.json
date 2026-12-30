@@ -1001,7 +1001,6 @@
       "recent": "最近的工作",
       "toGoOn": "待继续",
       "finished": "已完成",
-      "goOn": "继续",
       "open": "打开",
       "leftPoints": "剩余 {count, number} 项",
       "openPoints": "剩余项",

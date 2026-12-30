@@ -42,7 +42,7 @@ on the right, under
   **Choose account**, and Start waits until one is picked. Codex starts in the terminal, not as a task. Where
   Claude Code is not installed the choice says **Install an agent** and leads to Agents.
 - **Recent work.** Under the box stands what was worked on in the project, the newest first. **To continue** lists tasks at
-  rest whose commits the base branch lacks, tickets closed with points nobody settled, and branches with commits it lacks;
+  rest whose commits the base branch lacks, tickets closed with points nobody settled, and worktrees whose branch has commits it lacks;
   **Finished** lists tasks the base branch has, and tickets it took in the last three days. Each work stands once: a task for
   its ticket and branch, a ticket for its branch. What an agent works on now, or what waits for an answer, is in the list at
   the left alone. Nothing here is written by a model: it is what Git, the tickets and the agents' own reports say.

@@ -42,7 +42,7 @@ export function PlaceMeeting({ project, place, onOpenTask }: PlaceMeetingProps) 
   };
   const files = meeting.is === 'met' ? meeting.most.files : 0;
   return (
-    <section data-testid="start-place-meeting" data-meeting={meeting.is} aria-label={place.title} className="mt-7 min-w-0">
+    <section data-testid="start-place-meeting" data-meeting={meeting.is} aria-label={place.title} className="mt-2.5 min-w-0">
       <div className="flex min-h-7 items-center gap-4">
         <h2 role="status" className="min-w-0 flex-1 break-keep text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{heading()}</h2>
         {meeting.is === 'met' ? <Button size="sm" variant="outline" className="flex-none" data-testid="start-place-open" aria-label={t('openNamed', { task: task.name })} onClick={() => onOpenTask(meeting.most.task)}>{t('open')}</Button> : null}

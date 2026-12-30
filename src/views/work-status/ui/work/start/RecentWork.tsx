@@ -60,18 +60,17 @@ export function RecentWork({ form, worktrees, tasks, commitsOf, titleOf, onChose
     latest.current = { form, toast };
   });
   useEffect(() => () => latest.current.toast.dismiss(REPLACED), []);
+  const [shownFirst, setShownFirst] = useState<string | null>(null);
   const { value: list, hasFailed } = useTickets(form.place, null);
   const branchThere = (name: string | null) => form.branches.choices?.find((choice) => choice.reference === `refs/heads/${name}` && canBeChosen(choice)) ?? null;
   const { toGoOn, finished } = recentWorkOf({ tickets: list?.kind === 'read' ? list.rows : NOTHING, worktrees: worktrees.filter(({ branch }) => branchThere(branch) !== null), tasks });
   const all = [...toGoOn, ...finished];
   // The list comes whole: rows that arrive one read after another would move under the hand.
   const isRead = (list !== undefined || hasFailed) && (tasks.length === 0 || tasks.some(({ hasLanded }) => hasLanded !== null));
-  const open = all.find(({ key }) => key === chosen) ?? all[0];
-  const firstKey = isRead && chosen === null ? open?.key : undefined;
-  // What stands open stays open when something newer comes in over it.
-  useEffect(() => {
-    if (firstKey !== undefined) onChoose(firstKey);
-  }, [firstKey, onChoose]);
+  const newestKey = isRead ? all[0]?.key : undefined;
+  // What came open by itself stays while the page is in sight. Whoever comes back meets the newest, unless they chose.
+  if (shownFirst === null && newestKey !== undefined) setShownFirst(newestKey);
+  const open = all.find(({ key }) => key === chosen) ?? all.find(({ key }) => key === shownFirst) ?? all[0];
   if (!isRead || open === undefined) return null;
 
   const wordsOf = (work: Work) => (work.is === 'ticket' ? t('goOnWords', { ticket: work.number, title: work.title }) : null);
@@ -100,7 +99,7 @@ export function RecentWork({ form, worktrees, tasks, commitsOf, titleOf, onChose
     return <Row key={work.key} work={work} name={name} isFinished={isFinished} says={says} isOpen={work.key === open.key} nowMs={nowMs} onChoose={() => onChoose(work.key)} />;
   };
   return (
-    <section aria-label={t('recent')} data-testid="work-recent" className="@container/recent motion-swap-in mt-6 motion-reduce:[animation:none]">
+    <section aria-label={t('recent')} data-testid="work-recent" className="@container/recent motion-swap-in mt-2.5 motion-reduce:[animation:none]">
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 @min-[52rem]/recent:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div data-recent-list className="grid gap-3">
           <Group title={t('toGoOn')} works={toGoOn} most={MOST_TO_GO_ON} openKey={open.key} row={(work) => rowOf(work, false)} />
