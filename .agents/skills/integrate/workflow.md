@@ -3,7 +3,9 @@
 Slices that need each other reach `main` through one integration branch: they
 merge into it as they return, with no CI, and the one integration pull request
 runs CI once. A single task, or a slice that works without the others, does not
-use this; it is one branch, one draft and one `pnpm pr:land` (`/merge`).
+use this; it is one branch, one draft and one `pnpm pr:land` (`/merge`). Where
+several sessions work for one release, read
+[several sessions](guides/several-sessions.md) first.
 
 ## Rules that hold at every step
 
