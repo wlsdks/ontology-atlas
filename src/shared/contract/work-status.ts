@@ -102,8 +102,8 @@ subagents?: AgentSubagents,
  */
 steps?: AgentSteps,
 /**
- * The listed sessions that wrote to this one in the last hour, oldest first; absent while the
- * steps read is off.
+ * The listed sessions that wrote to this one in the last 15 minutes, oldest first; absent
+ * while the steps read is off.
  */
 heardFrom?: Array<HeardFrom>, };
 

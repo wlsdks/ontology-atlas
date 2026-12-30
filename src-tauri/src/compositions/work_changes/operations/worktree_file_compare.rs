@@ -28,8 +28,8 @@ pub(crate) struct WorktreeFileCompareInput {
 #[derive(Debug)]
 pub(crate) enum WorktreeFileCompareOutput {
     Asked {
-        here: FileRead,
-        there: FileRead,
+        here: Box<FileRead>,
+        there: Box<FileRead>,
         /// Both began from one text of the file, so an old line number names one line in both.
         had_one_text: bool,
     },
@@ -108,8 +108,8 @@ impl Reads {
             _ => false,
         };
         Ok(WorktreeFileCompareOutput::Asked {
-            here,
-            there,
+            here: Box::new(here),
+            there: Box::new(there),
             had_one_text,
         })
     }

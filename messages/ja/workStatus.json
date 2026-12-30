@@ -1366,7 +1366,7 @@
     "hourSteps": "2分ごとの作業数",
     "hourFiles": "2分ごとの変更ファイル数",
     "compare": {
-      "name": "{file} の2つの変更を比較",
+      "name": "{file}の2つの変更を比較",
       "close": "比較を閉じる",
       "files": "両方が変更したファイル",
       "moved": "また変更されました。新しい内容を表示",
@@ -1381,9 +1381,9 @@
     },
     "talks": {
       "name": "メッセージをやり取りしたセッション",
-      "sent": "送信 {sent}件",
-      "received": "受信 {received}件",
-      "both": "送信 {sent}件 · 受信 {received}件",
+      "sent": "送信{sent}件",
+      "received": "受信{received}件",
+      "both": "送信{sent}件 · 受信{received}件",
       "withOpen": "開いているセッションとメッセージをやり取りしました",
       "since": "直近15分"
     }
