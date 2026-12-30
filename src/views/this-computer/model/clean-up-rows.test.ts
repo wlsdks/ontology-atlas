@@ -16,7 +16,7 @@ const item = (key: string, branch: string | null, worktree: string | null): Clea
 const plan = (remove: CleanupItem[], kept: [CleanupItem, KeptReason][] = []): CleanupPlan => ({ baseBranch: 'main', fetch: 'not-fetched', fetchedAt: null, remove, kept: kept.map(([each, reason]) => ({ item: each, reason })) });
 const disk = (worktreeId: string, heldGb: number, cacheGb = 0, outputStays: WhyOutputStays | null = null): WorktreeOnDisk => ({ worktreeId, heldBytes: heldGb * GB, nodeModulesBytes: 0, wholeProfileBytes: cacheGb * GB, stayingOutputBytes: 0, outputStays });
 const server = (folder: string) => ({ key: folder, folder, ports: [4173], server: { pid: 1 } }) as unknown as PortLine;
-const rowsOf = (worktrees: WorktreeRow[], held: WorktreeOnDisk[], of: CleanupPlan, servers: PortLine[] = []) => cleanUpRowsOf({ worktrees, held, plan: of, servers, others: [] });
+const rowsOf = (worktrees: WorktreeRow[], held: WorktreeOnDisk[], of: CleanupPlan, servers: PortLine[] = []) => cleanUpRowsOf({ worktrees, held, plan: of, servers, others: [], readingId: 'shown' });
 
 describe('which group a worktree stands in', () => {
   it('puts each worktree in the first group that fits, the largest first, and joins a plan item by branch or by id', () => {

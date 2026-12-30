@@ -10,16 +10,16 @@ import type { CacheStatus, CacheTurn } from './clean-up-turns';
 
 const GB = 1_000_000_000;
 const row = (id: string, gb: number): CleanUpRow => ({ id, planKey: `branch:${id}`, name: id, path: `/${id}`, bytes: gb * GB, parts: null, line: null, server: null, branch: null, lastCommitAtMs: null, isMerged: false });
-const ROWS: CleanUpRows = { merged: [row('done', 9.9)], branches: [], cache: [row('large', 20.9), row('small', 8.2)], kept: [], others: [] };
-const NOTHING: CleanUpRows = { merged: [], branches: [], cache: [], kept: [row('main', 5)], others: [] };
-const clearing = (phase: BuildOutputClearing['phase']): BuildOutputClearing => ({ phase, step: 'whole-profile' });
+const ROWS: CleanUpRows = { merged: [row('done', 9.9)], branches: [], cache: [row('large', 20.9), row('small', 8.2)], kept: [], others: [], readingId: 'shown' };
+const NOTHING: CleanUpRows = { merged: [], branches: [], cache: [], kept: [row('main', 5)], others: [], readingId: 'shown' };
+const clearing = (phase: BuildOutputClearing['phase']): BuildOutputClearing => ({ phase, step: 'whole-profile', clearId: 'clear' });
 const turn = (status: CacheStatus): CacheTurn => ({ status, wentBytes: status === 'cleared' ? GB : 0, hasCleared: status === 'cleared', hasFailed: status === 'failed' });
 const run = (phase: CleanUpRun['phase'], large: CacheStatus = 'waiting', small: CacheStatus = 'waiting'): CleanUpRun => ({
   root: '/shop', rows: ROWS, phase, isStopWanted: false, removal: IDLE_CLEANUP, turns: new Map([['large', turn(large)], ['small', turn(small)]]), freeBeforeBytes: 0, freeBytes: 0, gainedBytes: 12.7 * GB,
 });
 const removed = { ...IDLE_CLEANUP, root: '/shop', phase: 'done' as const, rows: [{ item: { key: 'branch:done' }, status: 'removed' } as unknown as CleanupRow] };
 /** `run` tells of the cleanup in the slot unless it says another. */
-const state = ({ run: pressed = null, ...patch }: Partial<HeaderFacts> = {}) => headerStateOf({ isAnswered: true, isMeasuring: false, rows: ROWS, isElsewhere: false, cleanup: IDLE_CLEANUP, clearing: null, isRuleOn: false, hasFoundMore: false, root: '/shop', hasOrigin: true, fetch: 'none', ...patch, run: pressed?.removal === IDLE_CLEANUP ? { ...pressed, removal: patch.cleanup ?? IDLE_CLEANUP } : pressed });
+const state = ({ run: pressed = null, ...patch }: Partial<HeaderFacts> = {}) => headerStateOf({ isAnswered: true, isMeasuring: false, rows: ROWS, isElsewhere: false, cleanup: IDLE_CLEANUP, clearing: null, isRuleOn: false, hasFoundMore: false, changed: null, root: '/shop', hasOrigin: true, fetch: 'none', ...patch, run: pressed?.removal === IDLE_CLEANUP ? { ...pressed, removal: patch.cleanup ?? IDLE_CLEANUP } : pressed });
 
 it('offers the sum of the rows, each rounded down, and nothing while it measures or where nothing can go', () => {
   expect(state()).toMatchObject({ kind: 'ready', sizeGb: 37 });
@@ -82,4 +82,10 @@ it('offers Fetch while nothing merged stands and there is an origin, and says wh
   expect(state({ rows: NOTHING, hasOrigin: false })).toMatchObject({ canFetch: false });
   expect(state({ rows: NOTHING, fetch: 'running' })).toMatchObject({ kind: 'nothing', isFetching: true });
   expect(state({ rows: NOTHING, fetch: 'failed' })).toMatchObject({ kind: 'nothing', hasFetchFailed: true });
+});
+
+it('says that sizes changed, and what was freed all the same', () => {
+  expect(state()).toMatchObject({ changedAfterGb: null });
+  expect(state({ changed: { gainedBytes: null } })).toMatchObject({ kind: 'ready', changedAfterGb: 0 });
+  expect(state({ rows: NOTHING, changed: { gainedBytes: 9.5 * GB } })).toMatchObject({ kind: 'nothing', changedAfterGb: 9 });
 });

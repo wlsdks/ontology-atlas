@@ -63,7 +63,7 @@ const onDisk = (sample: Sample): WorktreeOnDisk => ({ worktreeId: idOf(sample), 
 export const diskOf = (samples: readonly Sample[], isRead = true): BuildOutputRead => ({
   kind: "offered", diskBytes: 994.6 * GB, freeBytes: 318.2 * GB, isLow: false, isMeasuring: !isRead, clearing: null, lastClear: null,
   rule: { keepsFree: null, choices: ["gb100", "gb200", "gb300"], checkedAt: null, isRunningOut: false, hasFailed: false },
-  figure: !isRead ? null : { incrementalBytes: 0, wholeProfileBytes: samples.reduce((sum, { cacheGb = 0 }) => sum + cacheGb * GB, 0), hasOutput: true, worktrees: samples.map(onDisk), readAt: new Date().toISOString() },
+  figure: !isRead ? null : { incrementalBytes: 0, wholeProfileBytes: samples.reduce((sum, { cacheGb = 0 }) => sum + cacheGb * GB, 0), hasOutput: true, worktrees: samples.map(onDisk), readAt: new Date().toISOString(), readingId: "shown" },
 });
 
 const clearOf = (samples: readonly Sample[]) => {

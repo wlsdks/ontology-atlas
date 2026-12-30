@@ -22,13 +22,14 @@ import { useCleanupPlan } from './use-cleanup-plan';
 import { useHeadWords } from './use-head-words';
 import { useOthers } from './use-others';
 
+const NO_OTHERS: readonly string[] = [];
 const JUST_NOW_MS = 5 * 60_000;
 
 const unread = (worktreeId: string): WorktreeOnDisk => ({ worktreeId, heldBytes: null, nodeModulesBytes: null, wholeProfileBytes: 0, stayingOutputBytes: null, outputStays: null });
 /** Before the sizes and the plan are known every worktree stands as one that stays, and no reason is known without the plan. */
-const allKept = ({ merged, cache, kept }: CleanUpRows, isPlanTold: boolean): CleanUpRows => {
+const allKept = ({ merged, cache, kept, readingId }: CleanUpRows, isPlanTold: boolean): CleanUpRows => {
   const asKept = (row: CleanUpRow): CleanUpRow => ({ ...row, bytes: undefined, parts: null, line: isPlanTold ? row.line : null });
-  return { merged: [], branches: [], cache: [], kept: [...merged, ...cache, ...kept].map(asKept), others: [] };
+  return { merged: [], branches: [], cache: [], kept: [...merged, ...cache, ...kept].map(asKept), others: [], readingId };
 };
 
 function lastClearOf(disk: NonNullable<ReturnType<typeof diskNow>>): LastClear | null {
@@ -63,10 +64,10 @@ export function CleanUpTab({ monitor }: { monitor: Monitor }) {
   const page = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const box = useBox(list);
-  const { run, isElsewhere, hasFoundMore, planChanges } = useCleanUpRun(root);
+  const { run, isElsewhere, hasFoundMore, changed, planChanges } = useCleanUpRun(root);
   const cleanup = useCleanup();
   const disk = useDiskRun(root, visible, run ? 'space' : 'worktrees');
-  const others = useOthers(root, run !== null);
+  const others = useOthers(root, run !== null, changed?.others ?? NO_OTHERS);
   const offered = diskNow(disk);
   const isUntold = disk.isAnswered && offered === null;
 
@@ -84,16 +85,16 @@ export function CleanUpTab({ monitor }: { monitor: Monitor }) {
   // One made or put back since what they hold was read has no size there yet.
   const unreadIds = run || disk.worktrees === null ? '' : worktrees.filter(({ id, missing }) => !missing && !disk.worktrees!.some(({ worktreeId }) => worktreeId === id)).map(({ id }) => id).join('\n');
   useEffect(() => { if (unreadIds !== '') rereadWorktrees(); }, [unreadIds]);
-  const now = cleanUpRowsOf({ worktrees, held, plan: told, servers: stops.servers ?? [], others: isUntold ? [] : clearableOthers(others.repositories) });
+  const now = cleanUpRowsOf({ worktrees, held, plan: told, servers: stops.servers ?? [], others: isUntold ? [] : clearableOthers(others.repositories), readingId: disk.worktreesReadingId });
   const isMeasuring = run === null && (held === null || !isAnswered);
   const rows = run?.rows ?? (isMeasuring ? allKept(now, told !== null) : now);
   const ownCleanup = run?.removal ?? null;
   const plan = ownCleanup?.plan ?? told;
 
-  const state = headerStateOf({ isAnswered: disk.isAnswered, isMeasuring, rows, run, isElsewhere, cleanup, clearing: offered?.clearing ?? null, isRuleOn: offered?.rule?.keepsFree != null, hasFoundMore, root, hasOrigin: told !== null && told.fetch !== 'no-remote', fetch });
+  const state = headerStateOf({ isAnswered: disk.isAnswered, isMeasuring, rows, run, isElsewhere, cleanup, clearing: offered?.clearing ?? null, isRuleOn: offered?.rule?.keepsFree != null, hasFoundMore, changed, root, hasOrigin: told !== null && told.fetch !== 'no-remote', fetch });
   const { base } = basesOf(plan);
   const words = useHeadWords(base, (ownCleanup ?? cleanup).failure)(state);
-  const isTold = state.kind === 'working' || state.kind === 'ended' || state.kind === 'stopping' || (state.kind === 'ready' && state.hasFoundMore);
+  const isTold = state.kind === 'working' || state.kind === 'ended' || state.kind === 'stopping' || (state.kind === 'ready' && state.hasFoundMore) || ((state.kind === 'ready' || state.kind === 'nothing') && state.changedAfterGb !== null);
   const hasFetchFailed = (state.kind === 'ready' || state.kind === 'nothing') && state.hasFetchFailed;
   const announced = isTold && words ? [words.title, words.second].filter(Boolean).join('. ') : hasFetchFailed ? t('cleanUp.fetchFailed') : stops.announced;
 

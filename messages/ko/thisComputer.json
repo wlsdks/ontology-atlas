@@ -118,6 +118,8 @@
     "disk": "디스크",
     "nothing": "지금은 비울 것이 없어요",
     "foundMore": "지울 것이 더 있어요",
+    "sizesChanged": "크기가 달라져서 비우지 않고 다시 쟀어요.",
+    "sizesChangedAfter": "{size} GB 비웠어요. 나머지는 크기가 달라져서 다시 쟀어요.",
     "checking": "{base} 확인하는 중",
     "removing": "지우는 중",
     "removed": "지움",

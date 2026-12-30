@@ -19,6 +19,8 @@ export interface DiskRun {
   /** What each worktree held when that was read last, through later readings that did not ask for it; `null` once a clear made it untrue. */
   worktrees: readonly WorktreeOnDisk[] | null;
   worktreesReadAtMs: number;
+  /** The reading that `worktrees` is of, which a clear of them names. */
+  worktreesReadingId: string | null;
   /**
    * The clear this page pressed last. `sent`: no answer yet; `settled`: over, and not read since;
    * `told`: read since. A refused one never began, so the read does not tell of it. `isStopWanted`:
@@ -35,7 +37,7 @@ export interface DiskRun {
   isRuleRefused: boolean;
 }
 
-export const idleDisk = (root: string): DiskRun => ({ root, isAnswered: false, read: null, worktrees: null, worktreesReadAtMs: 0, press: null, endings: 0, said: 0, hasFreed: false, isRuleRefused: false });
+export const idleDisk = (root: string): DiskRun => ({ root, isAnswered: false, read: null, worktrees: null, worktreesReadAtMs: 0, worktreesReadingId: null, press: null, endings: 0, said: 0, hasFreed: false, isRuleRefused: false });
 
 /** The answer with the press Rust has not told of yet; `null` until there is a disk to draw. */
 export function diskNow({ read, press }: DiskRun): OfferedDisk | null {
@@ -56,7 +58,8 @@ export function withAnswer(run: DiskRun, read: BuildOutputRead | 'failed'): Disk
   const figure = read.kind === 'offered' ? read.figure : null;
   const worktrees = figure === null ? null : (figure.worktrees ?? run.worktrees);
   const worktreesReadAtMs = figure?.worktrees ? Date.parse(figure.readAt) : run.worktreesReadAtMs;
-  const next: DiskRun = { ...run, isAnswered: true, read, worktrees, worktreesReadAtMs, press, hasFreed: false };
+  const worktreesReadingId = figure?.worktrees ? figure.readingId : worktrees && run.worktreesReadingId;
+  const next: DiskRun = { ...run, isAnswered: true, read, worktrees, worktreesReadAtMs, worktreesReadingId, press, hasFreed: false };
   const now = diskNow(next);
   if (before === null || now === null || before.clearing === null) return next;
   return { ...next, endings: run.endings + (now.clearing === null ? 1 : 0), hasFreed: now.freeBytes > before.freeBytes };
@@ -136,42 +139,51 @@ export function rereadWorktrees(): void {
   if (isWanted('worktrees')) void ask('worktrees');
 }
 
+interface Begun {
+  root: string;
+  isOver: boolean;
+  stop: AbortController;
+}
 /** The clear this page began last, beside `run`: it goes on when the page turns to another repository. */
-let begun: { root: string; isOver: boolean } | null = null;
+let begun: Begun | null = null;
+const begin = (root: string): Begun => (begun = { root, isOver: false, stop: new AbortController() });
 
-/** `began`: folders had their turn. `nothing`: none can go now. `stopped`: ended before the first. `refused`: none was cleared. `busy`: another clear goes on. */
-type ClearCame = 'began' | 'nothing' | 'stopped' | 'refused' | 'busy';
-const REFUSALS: Partial<Record<string, ClearCame>> = { 'build-output-nothing-to-clear': 'nothing', 'build-output-stopped': 'stopped' };
+/** `began`: folders had their turn. `nothing`: none can go now. `stopped`: ended before the first. `refused`: none was cleared. `busy`: another clear goes on. `changed`: what the person saw is known no more, and nothing was cleared. */
+type ClearCame = 'began' | 'nothing' | 'stopped' | 'refused' | 'busy' | 'changed';
+const REFUSALS: Partial<Record<string, ClearCame>> = { 'build-output-nothing-to-clear': 'nothing', 'build-output-stopped': 'stopped', 'build-output-reading-unknown': 'changed' };
 
 const cameOf = (reply: Awaited<ReturnType<typeof clearBuildOutput>>): ClearCame => (reply.kind === 'failed' ? (REFUSALS[reply.failure.code] ?? 'refused') : 'began');
 
 /**
- * Clears one step of the repository shown, in the worktrees `on.worktreeIds` alone where they are named. A second press
+ * Clears one step of the repository shown as its last reading counted it, or as `on.readingId` did, in `on.worktreeIds` alone. A second press
  * while one is under way does nothing, nor one meant for `on.root` once another is shown.
  */
-export async function pressClear(step: BuildOutputStep, on?: { root: string; worktreeIds: string[]; onTurn: (turn: FolderTurn) => void }): Promise<ClearCame> {
+export async function pressClear(step: BuildOutputStep, on?: { root: string; readingId: string; worktreeIds: string[]; onTurn: (turn: FolderTurn) => void }): Promise<ClearCame> {
   const { root } = run;
   if (diskNow(run)?.clearing !== null || (on && on.root !== root)) return 'busy';
-  const clear = { root, isOver: false };
-  begun = clear;
+  const readingId = on?.readingId ?? (run.read?.kind === 'offered' ? run.read.figure?.readingId : undefined);
+  if (readingId === undefined) return 'changed';
+  const clear = begin(root);
   set({ ...run, press: { step, state: 'sent', isRefused: false, isStopWanted: false } });
   void ask('space');
-  const reply = await clearBuildOutput(root, step, on?.worktreeIds, on?.onTurn);
+  const reply = await clearBuildOutput({ repositoryPath: root, step, readingId, worktreeIds: on?.worktreeIds, onTurn: on?.onTurn, signal: clear.stop.signal });
   clear.isOver = true;
   const came = cameOf(reply);
   if (begun !== clear || run.root !== root || run.press === null) return came;
   // That nothing was left to clear is an answer, and the figure read again says it. After an answer that was
   // lost, folders may have gone: what the read tells of the clear stands.
-  set({ ...run, press: { ...run.press, state: 'settled', isRefused: came === 'refused' } });
+  const press = { ...run.press, state: 'settled' as const, isRefused: came === 'refused' };
+  // Sizes that Rust knows no more are none that can be pressed.
+  if (came === 'changed') set({ ...run, press, read: run.read?.kind === 'offered' ? { ...run.read, figure: null } : run.read, worktrees: null, worktreesReadingId: null });
+  else set({ ...run, press });
   if (isWatched()) void ask(reply.kind === 'failed' ? 'output' : 'space');
   return came;
 }
 
-/** Clears all build output that can go in a repository that is not shown, of which `run` tells nothing. */
-export async function clearOther(path: string, onTurn: (turn: FolderTurn) => void): Promise<ClearCame> {
-  const clear = { root: path, isOver: false };
-  begun = clear;
-  const reply = await clearBuildOutput(path, 'whole-profile', null, onTurn);
+/** Clears all build output that a reading counted in a repository that is not shown, of which `run` tells nothing. */
+export async function clearOther(path: string, readingId: string, onTurn: (turn: FolderTurn) => void): Promise<ClearCame> {
+  const clear = begin(path);
+  const reply = await clearBuildOutput({ repositoryPath: path, step: 'whole-profile', readingId, onTurn, signal: clear.stop.signal });
   clear.isOver = true;
   return cameOf(reply);
 }
@@ -196,28 +208,15 @@ export function followStops(listener: () => void): () => void {
   return () => void stopListeners.delete(listener);
 }
 
-/** Ends the clear after the folder that goes now. */
+/** Ends the clear after the folder that goes now: the one this page began, and one that only the read tells of. */
 export async function pressStop(): Promise<void> {
   for (const listener of stopListeners) listener();
-  const clear = begun;
-  if (clear === null || clear.isOver) await stopClearingBuildOutput();
-  else {
-    if (run.press !== null && clear.root === run.root) set({ ...run, press: { ...run.press, isStopWanted: true } });
-    await stopUntilOver(clear);
-  }
+  const clear = begun?.isOver === false ? begun : null;
+  clear?.stop.abort();
+  if (clear?.root === run.root) {
+    if (run.press !== null) set({ ...run, press: { ...run.press, isStopWanted: true } });
+  } else if (run.read?.kind === 'offered' && run.read.clearing !== null && !run.read.rule?.keepsFree) await stopClearingBuildOutput(run.read.clearing.clearId);
   if (isWatched()) void ask('space');
-}
-
-/**
- * Rust hears a stop only from the first folder's turn; until then it looks through every worktree, or waits for the
- * rule's own clear there, which a stop would hit instead. So it is sent until this clear is over, whatever screen is open.
- */
-async function stopUntilOver(clear: { root: string; isOver: boolean }): Promise<void> {
-  while (!clear.isOver) {
-    const reply = await readBuildOutput(clear.root, 'space');
-    if (reply.kind === 'ok' && reply.value?.kind === 'offered' && reply.value.clearing !== null) await stopClearingBuildOutput();
-    if (!clear.isOver) await new Promise<void>(next => { pollAgain(next, BUSY_ASK_MS); });
-  }
 }
 
 /** Has Atlas clear by itself under `amount`; `null` switches that off, and ends what it clears now. */

@@ -52,6 +52,11 @@ export interface CleanUpBranch {
   lastCommitAtMs: number | null;
 }
 
+/** A measured repository besides the one on the page, with the reading its size is of. */
+export interface ClearableOther extends CleanUpRow {
+  readingId: string;
+}
+
 /** Each worktree once: what goes whole, whose build cache goes, and what stays. */
 export interface CleanUpRows {
   merged: readonly CleanUpRow[];
@@ -60,7 +65,9 @@ export interface CleanUpRows {
   cache: readonly CleanUpRow[];
   kept: readonly CleanUpRow[];
   /** The measured repositories besides the one on the page, by their folder, of which the build cache goes. */
-  others: readonly CleanUpRow[];
+  others: readonly ClearableOther[];
+  /** The reading that the sizes of `merged`, `cache` and `kept` are of. */
+  readingId: string | null;
 }
 
 const segments = (path: string) => path.split('/').filter(Boolean);
@@ -137,7 +144,7 @@ function partsOf({ heldBytes, nodeModulesBytes, wholeProfileBytes, stayingOutput
 export const byBytes = (a: CleanUpRow, b: CleanUpRow) => (b.bytes ?? -1) - (a.bytes ?? -1);
 
 /** Who stands where, each worktree in the first group that fits. `held` is `null` until what each holds was read. */
-export function cleanUpRowsOf({ worktrees, held, plan, servers, others }: { worktrees: readonly WorktreeRow[]; held: readonly WorktreeOnDisk[] | null; plan: CleanupPlan | null; servers: readonly PortLine[]; others: readonly CleanUpRow[] }): CleanUpRows {
+export function cleanUpRowsOf({ worktrees, held, plan, servers, others, readingId }: { worktrees: readonly WorktreeRow[]; held: readonly WorktreeOnDisk[] | null; plan: CleanupPlan | null; servers: readonly PortLine[]; others: readonly ClearableOther[]; readingId: string | null }): CleanUpRows {
   const present = worktrees.filter(({ missing }) => !missing);
   const names = namesApart(present.map(({ path }) => path));
   const folderNames = present.map(({ path }) => lastOf(path));
@@ -179,6 +186,7 @@ export function cleanUpRowsOf({ worktrees, held, plan, servers, others }: { work
     cache: cache.sort(byBytes),
     kept: kept.sort((a, b) => a.rank - b.rank || b.lastCommitAt - a.lastCommitAt).map(({ row }) => row),
     others: [...others].sort(byBytes),
+    readingId,
   };
 }
 

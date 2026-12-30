@@ -411,7 +411,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     const clearing = (phase: "clearing" | "stopping", step?: BuildOutputStep) => {
       if (state.buildOutput.kind !== "offered") return;
       const pressed = step ?? state.buildOutput.clearing?.step;
-      if (pressed) state.buildOutput = { ...state.buildOutput, clearing: { phase, step: pressed } };
+      if (pressed) state.buildOutput = { ...state.buildOutput, clearing: { phase, step: pressed, clearId: "clear" } };
     };
 
     const waitFor = (ms: number) => new Promise<void>((next) => { setTimeout(next, ms); });
@@ -421,7 +421,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       const other = others.get(path);
       if (!other || state.buildOutput.kind !== "offered") return null;
       if (readsFigure) other.readAt = new Date().toISOString();
-      const figure = other.readAt === null ? null : { incrementalBytes: 0, wholeProfileBytes: other.cacheBytes, hasOutput: other.cacheBytes > 0, worktrees: null, readAt: other.readAt };
+      const figure = other.readAt === null ? null : { incrementalBytes: 0, wholeProfileBytes: other.cacheBytes, hasOutput: other.cacheBytes > 0, worktrees: null, readAt: other.readAt, readingId: `of ${path}` };
       return { ...state.buildOutput, figure, isMeasuring: false, clearing: null, lastClear: null };
     };
     const clearOther = async (other: { cacheBytes: number; isRefused?: boolean }, tell: (step: Step<"build_output_clear">) => void): Promise<Became<"build_output_clear">[]> => {
@@ -547,8 +547,8 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         offer: ({ step, repositoryPath }) => {
           pressedStep = step;
           clearsIn = repositoryPath;
-          if (others.has(clearsIn)) return { shown: { worktreeIds: ["main"] } };
-          return { shown: { worktreeIds: cleanUp?.worktreeIds ?? [] } };
+          if (others.has(clearsIn)) return { shown: { worktreeIds: ["main"], clearId: "clear" } };
+          return { shown: { worktreeIds: cleanUp?.worktreeIds ?? [], clearId: "clear" } };
         },
         press: async (tell) => {
           const other = others.get(clearsIn);
@@ -720,7 +720,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       }),
       build_output_read: ({ repositoryPath, readsFigure }) => otherDisk(repositoryPath, readsFigure) ?? structuredClone(state.buildOutput),
       work_status_cleanup_plan: () => cleanUp?.plan ?? cleanupPlan(),
-      build_output_elsewhere: () => ({ repositories: [...others.keys()].map((path) => ({ path, name: path.split("/").at(-1)!, shownPath: path.replace("/Users/probe", "~") })), hasMore: false }),
+      build_output_elsewhere: () => ({ repositories: [...others.keys()].map((path) => ({ path, name: path.split("/").at(-1)!, shownPath: path.replace("/Users/probe", "~"), isOnSameDisk: true })), hasMore: false }),
       build_output_rule_news: () => ({ isOn: false, shortFreeBytes: null, gainedBytes: 0 }),
       build_output_stop: () => {
         clearing("stopping");

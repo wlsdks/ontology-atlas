@@ -37,7 +37,7 @@ const planOf = (...ids: string[]): CleanupPlan => ({ baseBranch: 'main', fetch: 
 const held = (worktreeId: string, heldGb: number, cacheGb = 0): WorktreeOnDisk => ({ worktreeId, heldBytes: heldGb * GB, nodeModulesBytes: 0, wholeProfileBytes: cacheGb * GB, stayingOutputBytes: 0, outputStays: null });
 
 const answers = buildOutputAnswers();
-const measured: BuildOutputRead = { ...answers.somethingToClear, figure: { incrementalBytes: 0, wholeProfileBytes: 28 * GB, hasOutput: true, readAt: '2026-12-30T00:00:00Z', worktrees: [held('done', 9), held('more', 7), held('large', 30, 20), held('small', 12, 8)] } };
+const measured: BuildOutputRead = { ...answers.somethingToClear, figure: { incrementalBytes: 0, wholeProfileBytes: 28 * GB, hasOutput: true, readAt: '2026-12-30T00:00:00Z', readingId: 'shown', worktrees: [held('done', 9), held('more', 7), held('large', 30, 20), held('small', 12, 8)] } };
 type Removed = Became<'work_status_cleanup'>;
 type Cleared = Became<'build_output_clear'>;
 const REMOVED: Removed = { kind: 'done', did: { left: 'nothing', freeBeforeBytes: null, freeAfterBytes: null } };
@@ -46,17 +46,19 @@ const CLEARED: Cleared = { kind: 'done', did: { freeBytes: null, extent: 'whole'
 const NOT_DELETED: Cleared = { kind: 'not-done', failure: { code: 'build-output-delete-failed', class: 'not-now', retry: { kind: 'ask' } } };
 
 /** What Rust says; a press ends each of its targets as listed. */
-const saying = () => ({ others: {} as Record<string, () => BuildOutputRead>, disk: measured, plan: planOf('done'), found: planOf('done'), removes: [REMOVED] as Removed[], clears: [CLEARED, CLEARED] as Cleared[] });
+const saying = () => ({ refuses: null as null | { code: 'build-output-reading-unknown'; class: 'changed'; retry: { kind: 'never' } }, others: {} as Record<string, () => BuildOutputRead>, disk: measured, plan: planOf('done'), found: planOf('done'), removes: [REMOVED] as Removed[], clears: [CLEARED, CLEARED] as Cleared[] });
 let says = saying();
 /** The worktrees each clear was asked for. */
 let clearedOnly: (string[] | null | undefined)[] = [];
 let worktreeReads = 0;
+let namedReadings: string[] = [];
 const STOPPED: Cleared = { kind: 'not-done', failure: { code: 'build-output-stopped', class: 'not-now', retry: { kind: 'ask' } } };
 
 beforeEach(() => {
   says = saying();
   clearedOnly = [];
   worktreeReads = 0;
+  namedReadings = [];
   Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, value: 1400 });
   Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, value: 860 });
   closeCleanupDialog();
@@ -70,11 +72,13 @@ beforeEach(() => {
     },
     work_status_cleanup_plan: () => says.plan,
     acts_cut_off: () => [],
-    build_output_elsewhere: () => ({ repositories: Object.keys(says.others).map((path) => ({ path, name: path.slice(1), shownPath: path })), hasMore: false }),
+    build_output_elsewhere: () => ({ repositories: Object.keys(says.others).map((path) => ({ path, name: path.slice(1), shownPath: path, isOnSameDisk: path !== '/apart' })), hasMore: false }),
     work_status_cleanup: { offer: () => ({ shown: says.found }), press: () => says.removes },
-    build_output_clear: { offer: ({ worktreeIds }) => {
+    build_output_clear: { offer: ({ worktreeIds, readingId }) => {
+      namedReadings.push(readingId);
+      if (says.refuses) return { refused: says.refuses };
       clearedOnly.push(worktreeIds);
-      return { shown: { worktreeIds: ['large', 'small'].filter((id) => worktreeIds?.includes(id)) } };
+      return { shown: { worktreeIds: ['large', 'small'].filter((id) => worktreeIds?.includes(id)), clearId: 'clear' } };
     }, press: () => says.clears },
   }));
 });
@@ -222,7 +226,7 @@ it('names every other repository whose build cache goes, however many worktrees 
     return { ...measured, figure: { ...measured.figure!, wholeProfileBytes: gb * GB, worktrees: null, readAt: new Date(Date.now() + 1000).toISOString() } };
   };
   says.disk = { ...measured, figure: { ...measured.figure!, worktrees: caches } };
-  says.others = { '/measured': cacheOf('/measured', 5), '/small': cacheOf('/small', 0.2), '/refused': () => answers.onAnotherSystem };
+  says.others = { '/measured': cacheOf('/measured', 5), '/small': cacheOf('/small', 0.2), '/refused': () => answers.onAnotherSystem, '/apart': cacheOf('/apart', 90) };
   says.plan = planOf();
   render(<IntlProvider locale="en" messages={en}><CleanUpTab monitor={monitorOf({ root: '/many', worktrees: caches.map(({ worktreeId }) => tree(worktreeId)) })} /></IntlProvider>);
   await act(async () => undefined);
@@ -231,5 +235,23 @@ it('names every other repository whose build cache goes, however many worktrees 
   await act(async () => { fireEvent.click(screen.getByTestId('clean-up-measure')); });
   await waitFor(() => expect(screen.getByTestId('clean-up-measure')).toHaveTextContent(words.measureAgain));
   expect(screen.getAllByTestId('clean-up-named').map((line) => line.textContent)).toEqual([...Array.from({ length: 5 }, (_, index) => `cache-${index}4 GB`), 'measured5 GB']);
+  expect(reads, 'one on another disk is never read').not.toContain('/apart');
   expect(screen.getByTestId('computer-area-title')).toHaveTextContent('33 GB can be cleared');
+});
+
+it('measures again and offers the new amount where the sizes on the page were known no more, and clears nothing until the next press', async () => {
+  const unknown = { code: 'build-output-reading-unknown', class: 'changed', retry: { kind: 'never' } } as const;
+  says.plan = planOf();
+  await open();
+  await waitFor(() => expect(screen.getByTestId('computer-area-title')).toHaveTextContent('28 GB can be cleared'));
+  says.refuses = unknown;
+  says.disk = { ...measured, figure: { ...measured.figure!, readingId: 'new', worktrees: [held('done', 9), held('more', 7), held('large', 40, 31), held('small', 12, 8)] } };
+  await pressAll();
+  await waitFor(() => expect(screen.getByTestId('computer-area-title')).toHaveTextContent('39 GB can be cleared'));
+  expect(screen.getByTestId('clean-up-says')).toHaveTextContent(words.sizesChanged);
+  expect(pressed('build_output_clear')).toBe(0);
+  says.refuses = null;
+  await pressAll();
+  await waitFor(() => expect(screen.getByTestId('computer-clean-up')).toHaveAttribute('data-state', 'ended'));
+  expect(namedReadings).toEqual(['shown', 'new']);
 });

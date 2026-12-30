@@ -17,7 +17,7 @@ function drawn(state: State, canCleanUp = false) {
 
 describe('the line, the note and the button', () => {
   it.each([
-    ['measuring', ['measuring', 'slower', 'clear incremental']],
+    ['measuring', ['measuring', 'slower', null]],
     ['somethingToClear', ['firstOfMore 80', 'slower', 'clear incremental']],
     ['measuringAgain', ['firstOfMore 80', 'slower', 'clear incremental']],
     ['clearing', ['clearing', 'slower', 'stop']],
@@ -72,6 +72,10 @@ describe('the line, the note and the button', () => {
     expect(tone({ ...answers.ruleChecked, freeBytes: 90 * GB })).toBe('plain');
   });
 
+  it.each([{ kind: 'failed' as const }, { kind: 'free-space-did-not-grow' as const }])('offer no press after %o before a reading says what it would take', (ending) => {
+    expect(diskRowOf({ ...answers.measuring, lastClear: { endedAt: '', ending, isByRule: false } }, false).button).toBeNull();
+  });
+
   it('offer step two before any press where step one gives nothing, with what it costs', () => {
     const disk = { ...answers.somethingToClear, figure: { ...answers.somethingToClear.figure!, incrementalBytes: 0 } };
     expect(diskRowOf(disk, false)).toMatchObject({ line: { key: 'line', sizeGb: 150 }, note: 'startsOver', button: { kind: 'clear', step: 'whole-profile' } });
@@ -117,7 +121,7 @@ describe('with little left', () => {
       const { button } = diskRowOf(low(state), false);
       return button?.kind === 'clear' && button.isPrimary;
     };
-    expect((['measuring', 'somethingToClear', 'failed', 'freeSpaceDidNotGrow', 'endedWithMore', 'clearing'] as const).map(isPrimary)).toEqual([true, true, true, false, false, false]);
+    expect((['somethingToClear', 'failed', 'freeSpaceDidNotGrow', 'endedWithMore', 'clearing'] as const).map(isPrimary)).toEqual([true, true, false, false, false]);
   });
 });
 

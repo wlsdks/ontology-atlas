@@ -360,7 +360,7 @@ test("a clear pressed twice is one, goes on while something else is open, and it
   await setBuildOutput(page, DISK.endedWithMore);
   await expect(diskAct(page)).toHaveText(/^Clear 45 GB more/);
   await expect(disk(page).getByRole("status")).toHaveText(told);
-  expect(await sentTo(page, "build_output_clear")).toEqual([{ ask: "offer", input: { repositoryPath: expect.any(String), step: "incremental", worktreeIds: null } }, { ask: "press", id: "build_output_clear-look", steps: expect.anything() }]);
+  expect(await sentTo(page, "build_output_clear")).toEqual([{ ask: "offer", input: { repositoryPath: expect.any(String), readingId: "reading", step: "incremental", worktreeIds: null } }, { ask: "press", id: "build_output_clear-look", steps: expect.anything() }]);
   expect(await sentTo(page, "build_output_stop")).toEqual([]);
 
   // Opened again later, the line stands and nothing is said anew.

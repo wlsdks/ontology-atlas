@@ -25,16 +25,24 @@ export interface CleanUpRun {
   gainedBytes: number | null;
 }
 
+/** A press whose sizes were known no more: what it freed all the same, and whose are measured again. */
+export interface SizesChanged {
+  root: string;
+  gainedBytes: number | null;
+  others: readonly string[];
+}
+
 interface Kept {
   run: CleanUpRun | null;
   /** The repository in which the last press found merged work that the page had not shown, and removed nothing. */
   foundMoreIn: string | null;
+  changed: SizesChanged | null;
   /** Counts what makes the plan on the page untrue. */
   planChanges: number;
 }
 
 /** Kept beside the page: a press goes on when the person looks at another tab. */
-let kept: Kept = { run: null, foundMoreIn: null, planChanges: 0 };
+let kept: Kept = { run: null, foundMoreIn: null, changed: null, planChanges: 0 };
 const listeners = new Set<() => void>();
 const set = (next: Partial<Kept>) => {
   kept = { ...kept, ...next };
@@ -63,40 +71,48 @@ const takeTurn = (rows: readonly CleanUpRow[], turn: FolderTurn) => {
   change({ freeBytes, turns: withTurn(run.turns, rows, turn, (freeBytes ?? 0) - (run.freeBytes ?? 0)) });
 };
 
-async function clearCache({ root, rows: { cache } }: CleanUpRun): Promise<void> {
+/** Answers whether the sizes on the page were still known; where not, nothing was cleared. */
+async function clearCache({ root, rows: { cache, readingId } }: CleanUpRun): Promise<boolean> {
   const worktreeIds = waitingOf(cache);
-  if (worktreeIds.length === 0 || kept.run?.isStopWanted) return;
+  if (worktreeIds.length === 0 || kept.run?.isStopWanted) return true;
+  if (readingId === null) return false;
   change({ phase: 'clearing' });
   let offered: readonly string[] = [];
   const onTurn = (turn: FolderTurn) => {
     offered = turn.worktreeIds;
     takeTurn(cache, turn);
   };
-  const came = await pressClear('whole-profile', { root, worktreeIds, onTurn });
-  if (!kept.run) return;
+  const came = await pressClear('whole-profile', { root, readingId, worktreeIds, onTurn });
+  if (!kept.run || came === 'changed') return came !== 'changed';
   if (came === 'stopped') change({ isStopWanted: true });
   const { turns } = kept.run;
   const isAsked = (id: string) => worktreeIds.includes(id);
   // A row without a folder in the offer can no longer be cleared.
   if (came === 'began') change({ turns: turnsEndAs(turns, 'stays', (id) => isAsked(id) && !offered.includes(id)) });
   else if (came === 'nothing' || came === 'refused') change({ turns: turnsEndAs(turns, came === 'nothing' ? 'stays' : 'failed', isAsked) });
+  return true;
 }
 
-/** One repository after another; what one comes to holds none of the others back. */
-async function clearOthers({ rows: { others } }: CleanUpRun): Promise<void> {
-  for (const path of waitingOf(others)) {
-    if (!kept.run || kept.run.isStopWanted) return;
+/** One repository after another; what one comes to holds none of the others back. Answers as `clearCache` does. */
+async function clearOthers({ rows: { others } }: CleanUpRun): Promise<boolean> {
+  let isKnown = true;
+  const waiting = waitingOf(others);
+  for (const { path, readingId } of others) {
+    if (!waiting.includes(path)) continue;
+    if (!kept.run || kept.run.isStopWanted) break;
     change({ phase: 'clearingOthers' });
     // Its folders share its one row, whichever worktree of it they are in.
-    const came = await clearOther(path, (turn) => takeTurn(others, { ...turn, worktreeIds: turn.worktreeIds.map(() => path) }));
+    const came = await clearOther(path, readingId, (turn) => takeTurn(others, { ...turn, worktreeIds: turn.worktreeIds.map(() => path) }));
+    if (came === 'changed') isKnown = false;
     if (came === 'stopped') change({ isStopWanted: true });
     if (kept.run && (came === 'nothing' || came === 'refused')) change({ turns: turnsEndAs(kept.run.turns, came === 'nothing' ? 'stays' : 'failed', (id) => id === path) });
   }
+  return isKnown;
 }
 
 async function clearAndSettle(root: string): Promise<void> {
-  if (kept.run) await clearCache(kept.run);
-  if (kept.run) await clearOthers(kept.run);
+  const isOwnKnown = kept.run === null || (await clearCache(kept.run));
+  const areOthersKnown = kept.run === null || (await clearOthers(kept.run));
   change({ phase: 'settling' });
   const { rows, turns } = kept.run ?? { rows: null, turns: new Map() };
   const hadTurn = (id: string) => turns.get(id)?.status !== 'waiting' || turns.get(id)?.hasCleared;
@@ -106,7 +122,12 @@ async function clearAndSettle(root: string): Promise<void> {
   rereadWorktrees();
   if (!run) return;
   unfollowStops();
-  change({ phase: 'ended', freeBytes, gainedBytes: freeBytes === null || run.freeBeforeBytes === null ? null : Math.max(0, freeBytes - run.freeBeforeBytes) });
+  const gainedBytes = freeBytes === null || run.freeBeforeBytes === null ? null : Math.max(0, freeBytes - run.freeBeforeBytes);
+  if (isOwnKnown && areOthersKnown) return change({ phase: 'ended', freeBytes, gainedBytes });
+  // Its rows are no longer what a press would take, so the page is read anew and waits for the person's next press.
+  unfollow();
+  const hasGained = [...run.turns.values()].some(({ hasCleared, wentBytes }) => hasCleared || wentBytes > 0) || (run.removal?.rows.length ?? 0) > 0;
+  set({ run: null, changed: { root, gainedBytes: hasGained ? gainedBytes : null, others: run.rows.others.map(({ path }) => path) }, planChanges: kept.planChanges + 1 });
 }
 
 let unfollow = () => {};
@@ -123,7 +144,7 @@ export async function pressCleanUp(root: string, rows: CleanUpRows, freeBytes: n
   const hasRemoval = keys.size > 0;
   unfollow();
   endAtAnyStop();
-  set({ foundMoreIn: null, run: { root, rows, phase: 'removing', isStopWanted: false, removal: hasRemoval ? IDLE_CLEANUP : null, turns: waitingTurns([...rows.cache, ...rows.others]), freeBeforeBytes: freeBytes, freeBytes, gainedBytes: null } });
+  set({ foundMoreIn: null, changed: null, run: { root, rows, phase: 'removing', isStopWanted: false, removal: hasRemoval ? IDLE_CLEANUP : null, turns: waitingTurns([...rows.cache, ...rows.others]), freeBeforeBytes: freeBytes, freeBytes, gainedBytes: null } });
   if (hasRemoval) {
     // Work may close the one cleanup there is, or begin another: those are not this one.
     unfollow = followCleanup((now) => {
@@ -153,11 +174,11 @@ export async function pressAgain(): Promise<void> {
 export function leaveCleanUp(): void {
   if (isUnderWay()) return;
   unfollow();
-  if (kept.run || kept.foundMoreIn) set({ run: null, foundMoreIn: null, planChanges: kept.planChanges + 1 });
+  if (kept.run || kept.foundMoreIn || kept.changed) set({ run: null, foundMoreIn: null, changed: null, planChanges: kept.planChanges + 1 });
 }
 
 /** `isElsewhere`: a press in another repository goes on, and this computer clears for one at a time. */
-export function useCleanUpRun(root: string): { run: CleanUpRun | null; isElsewhere: boolean; hasFoundMore: boolean; planChanges: number } {
-  const { run, foundMoreIn, planChanges } = useSyncExternalStore(subscribe, current, current);
-  return { run: run?.root === root ? run : null, isElsewhere: run !== null && run.root !== root && run.phase !== 'ended', hasFoundMore: foundMoreIn === root, planChanges };
+export function useCleanUpRun(root: string): { run: CleanUpRun | null; isElsewhere: boolean; hasFoundMore: boolean; changed: SizesChanged | null; planChanges: number } {
+  const { run, foundMoreIn, changed, planChanges } = useSyncExternalStore(subscribe, current, current);
+  return { run: run?.root === root ? run : null, isElsewhere: run !== null && run.root !== root && run.phase !== 'ended', hasFoundMore: foundMoreIn === root, changed: changed?.root === root ? changed : null, planChanges };
 }

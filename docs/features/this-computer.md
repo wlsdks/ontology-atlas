@@ -243,6 +243,10 @@ none, and nor does a clear by the rule, which would begin again: **Off** ends th
 the page shows it, says **More was found to remove**, and waits for the next press. A removal
 that a quit cut off keeps its own question.
 
+A press takes only what the sizes on the page counted. Where Atlas no longer holds that
+measuring, that repository keeps its cache, the page measures again and says so, and the new
+amount waits for the next press.
+
 The amount at the end is what the disk gained, never the sum of the rows. A folder that
 could not be deleted says so, and **Try N GB again** clears those alone. One that
 came into use meanwhile turns grey. The clear is told which worktrees stood there with a cache that
@@ -267,6 +271,7 @@ A worktree put back has no size, since its build output did not come back.
 | Another repository was not measured, could not be read, or lies on another disk | its row says so, and the press does not name it |
 | A clear or a removal goes on | the amount so far, the folder in turn, and **Stop** where there is one; the rows say what went |
 | A run ended | what the disk gained, or only that it was cleared where the disk could not be read; **Put back**; **Try N GB again** or the rest that a stop left; groups that went whole say **Removed** and **Cleared** |
+| The sizes on the page were too old to press | **Sizes changed, so nothing was cleared. They are measured again.**, or what the rest of the press freed, over the new amounts |
 | The fetch failed | **Could not reach origin**, and the page as it was |
 | The disk is not told | what is merged and what stays, without figures; no build cache to clear |
 | The ports were not read | the box of servers says so, no app is listed, and the common ports are still tried |

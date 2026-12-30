@@ -89,7 +89,7 @@ export function CleanUpList({ disk, rows, others, width, isDiskTold, plan, run, 
   const { repositories } = others;
   const cleared = new Map(rows.others.map((row) => [row.id, { row, standing: cacheStanding(row, run?.turns.get(row.id)) }]));
   const isAnyMeasured = cleared.size > 0 || repositories.some(({ size }) => size.kind === 'measured');
-  const areAllUnmeasured = cleared.size === 0 && repositories.every(({ size }) => size.kind === 'unmeasured');
+  const areAllUnmeasured = cleared.size === 0 && repositories.every(({ size }) => size.kind === 'unmeasured' || size.kind === 'otherDisk');
   const otherNote = areAllUnmeasured ? t('notMeasured') : isJustMeasured ? t('justMeasured') : null;
   return (
     <>

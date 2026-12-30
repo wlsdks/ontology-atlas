@@ -153,8 +153,9 @@ export function MoreCard({ state, others, base, isFresh, onFetch }: { state: Ext
   const t = useTranslations('thisComputer.cleanUp');
   const git = useTranslations('atlasGit');
   const { canFetch, isFetching, hasFetchFailed } = state;
-  if (!canFetch && others === null) return null;
-  const isMeasured = others?.repositories.some(({ size }) => size.kind !== 'unmeasured' && size.kind !== 'measuring') ?? false;
+  const isMeasurable = others?.repositories.some(({ size }) => size.kind !== 'otherDisk') ?? false;
+  if (!canFetch && !isMeasurable) return null;
+  const isMeasured = others?.repositories.some(({ size }) => size.kind === 'measured' || size.kind === 'unread') ?? false;
   return (
     <Card label={t('moreRoom')} testId="clean-up-more-room">
       {canFetch ? (
@@ -162,7 +163,7 @@ export function MoreCard({ state, others, base, isFresh, onFetch }: { state: Ext
           <Button size="sm" variant={state.kind === 'nothing' ? 'primary' : 'fill'} className="min-w-24" data-testid="clean-up-fetch" busy={isFetching} onClick={onFetch}>{isFetching ? t('checking', { base }) : hasFetchFailed ? t('fetchAgain') : git('remoteFetch')}</Button>
         </Offer>
       ) : null}
-      {others ? (
+      {others && isMeasurable ? (
         <Offer title={t('otherCaches')} note={t(isFresh ? 'otherMeasured' : 'otherCachesNote')}>
           <Button size="sm" variant="fill" className="min-w-24" data-testid="clean-up-measure" busy={others.isMeasuring} onClick={others.measure}>{t(others.isMeasuring ? 'measuringSize' : isMeasured ? 'measureAgain' : 'measure')}</Button>
         </Offer>

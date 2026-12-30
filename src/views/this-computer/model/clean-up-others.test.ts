@@ -12,7 +12,7 @@ vi.mock('@/shared/lib/scheduling/delays', () => ({ pollAgain: (run: () => void) 
 const GB = 1_000_000_000;
 type Offered = Extract<BuildOutputRead, { kind: 'offered' }>;
 const idle: Offered = { ...buildOutputAnswers().somethingToClear, figure: null };
-const figure = (gb: number, readAt: number) => ({ incrementalBytes: 0, wholeProfileBytes: gb * GB, hasOutput: true, worktrees: null, readAt: new Date(readAt).toISOString() });
+const figure = (gb: number, readAt: number) => ({ readingId: `${gb} GB`, incrementalBytes: 0, wholeProfileBytes: gb * GB, hasOutput: true, worktrees: null, readAt: new Date(readAt).toISOString() });
 let disks: Record<string, Offered>;
 let asked: string[];
 let onMeasure: (path: string) => void;
@@ -40,7 +40,7 @@ it('lets the reading of the repository on the page end before it begins', async 
     if (reads === 'output') expect(looks).toBeGreaterThanOrEqual(3);
     return answer(path, reads);
   });
-  await expect(measureOther('/other', '/shop', { isOver: false })).resolves.toMatchObject({ kind: 'measured', cacheBytes: 9 * GB });
+  await expect(measureOther('/other', '/shop', { isOver: false })).resolves.toMatchObject({ kind: 'measured', cacheBytes: 9 * GB, readingId: '9 GB' });
 });
 
 it('takes no figure of before the press, and asks again where another reading took its place', async () => {
@@ -50,14 +50,8 @@ it('takes no figure of before the press, and asks again where another reading to
   expect(asked).toEqual(['/other', '/other']);
 });
 
-it('measures nothing on another disk', async () => {
-  disks['/other'] = { ...idle, diskBytes: idle.diskBytes * 2 };
-  await expect(measureOther('/other', '/shop', { isOver: false })).resolves.toEqual({ kind: 'otherDisk' });
-  expect(asked).toEqual([]);
-});
-
 it('has the press take only what was measured and gives 1 GB', () => {
-  const other = (path: string, size: OtherRepository['size']): OtherRepository => ({ path, name: path, shownPath: path, size });
-  const rows = clearableOthers([other('/a', { kind: 'measured', cacheBytes: 2 * GB, atMs: 0 }), other('/b', { kind: 'measured', cacheBytes: 0.5 * GB, atMs: 0 }), other('/c', { kind: 'unmeasured' }), other('/d', { kind: 'measuring' }), other('/e', { kind: 'unread' }), other('/f', { kind: 'otherDisk' })]);
-  expect(rows.map(({ id }) => id)).toEqual(['/a']);
+  const other = (path: string, size: OtherRepository['size']): OtherRepository => ({ path, name: path, shownPath: path, isOnSameDisk: size.kind !== 'otherDisk', size });
+  const rows = clearableOthers([other('/a', { kind: 'measured', cacheBytes: 2 * GB, atMs: 0, readingId: 'seen' }), other('/b', { kind: 'measured', cacheBytes: 0.5 * GB, atMs: 0, readingId: 'seen' }), other('/c', { kind: 'unmeasured' }), other('/d', { kind: 'measuring' }), other('/e', { kind: 'unread' }), other('/f', { kind: 'otherDisk' })]);
+  expect(rows.map(({ id, readingId }) => [id, readingId])).toEqual([['/a', 'seen']]);
 });

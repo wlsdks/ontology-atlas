@@ -118,6 +118,8 @@
     "disk": "磁盘",
     "nothing": "现在没有可清理的内容",
     "foundMore": "还有可以删除的内容",
+    "sizesChanged": "大小已变化，因此没有清除，并已重新测量。",
+    "sizesChangedAfter": "已释放 {size} GB。其余大小已变化，已重新测量。",
     "checking": "正在检查 {base}",
     "removing": "正在删除",
     "removed": "已删除",

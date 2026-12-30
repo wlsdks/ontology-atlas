@@ -2,10 +2,10 @@ import type { BuildOutputRead, RepositoryElsewhere } from '@/shared/contract/wor
 import { pollAgain } from '@/shared/lib/scheduling/delays';
 import { readBuildOutput } from '@/shared/lib/work-status/tauri-build-output';
 
-import { wholeGb, type CleanUpRow } from './clean-up-rows';
+import { wholeGb, type ClearableOther } from './clean-up-rows';
 
 /** `unread`: no size came. `otherDisk`: what it frees would not come back to the disk on the page. */
-export type OtherSize = { kind: 'unmeasured' | 'measuring' | 'unread' | 'otherDisk' } | { kind: 'measured'; cacheBytes: number; atMs: number };
+export type OtherSize = { kind: 'unmeasured' | 'measuring' | 'unread' | 'otherDisk' } | { kind: 'measured'; cacheBytes: number; atMs: number; readingId: string };
 
 export interface OtherRepository extends RepositoryElsewhere {
   size: OtherSize;
@@ -45,19 +45,19 @@ export async function measureOther(path: string, shownRoot: string, wait: Wait):
     const shown = await readUntil(shownRoot, isIdle, wait);
     const before = await readUntil(path, isIdle, wait);
     if (shown === null || before === null) break;
-    if (before.diskBytes !== shown.diskBytes) return { kind: 'otherDisk' };
     const askedAtMs = Date.now();
     if ((await read(path, 'output')) === null) break;
     const after = await readUntil(path, isIdle, wait);
-    if (after?.figure && Date.parse(after.figure.readAt) >= askedAtMs) return { kind: 'measured', cacheBytes: after.figure.wholeProfileBytes, atMs: askedAtMs };
+    if (after?.figure && Date.parse(after.figure.readAt) >= askedAtMs) return { kind: 'measured', cacheBytes: after.figure.wholeProfileBytes, atMs: askedAtMs, readingId: after.figure.readingId };
   }
   return { kind: wait.isOver ? 'unmeasured' : 'unread' };
 }
 
-const rowOf = ({ path, name }: OtherRepository, bytes: number): CleanUpRow => ({
+const rowOf = ({ path, name }: OtherRepository, bytes: number, readingId: string): ClearableOther => ({
+  readingId,
   id: path, planKey: null, name, path, bytes, parts: { cacheBytes: bytes, stayingCacheBytes: 0, nodeModulesBytes: 0, restBytes: 0 }, line: null, server: null, branch: null, lastCommitAtMs: null, isMerged: false,
 });
 
 /** The rows of which the press clears the build cache: measured, and 1 GB or more. */
-export const clearableOthers = (others: readonly OtherRepository[]): CleanUpRow[] =>
-  others.flatMap((other) => (other.size.kind === 'measured' && wholeGb(other.size.cacheBytes) > 0 ? [rowOf(other, other.size.cacheBytes)] : []));
+export const clearableOthers = (others: readonly OtherRepository[]): ClearableOther[] =>
+  others.flatMap((other) => (other.size.kind === 'measured' && wholeGb(other.size.cacheBytes) > 0 ? [rowOf(other, other.size.cacheBytes, other.size.readingId)] : []));

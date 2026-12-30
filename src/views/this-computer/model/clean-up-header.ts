@@ -11,6 +11,8 @@ interface Offers {
   canFetch: boolean;
   isFetching: boolean;
   hasFetchFailed: boolean;
+  /** The sizes were no longer true at the last press, so they were read again; what it freed all the same, else 0. */
+  changedAfterGb: number | null;
   /** A cleanup that ended before can still be undone. */
   canPutBack: boolean;
 }
@@ -49,9 +51,11 @@ export interface HeaderFacts {
   isElsewhere: boolean;
   cleanup: CleanupState;
   /** What the disk tells of a clear, pressed here or not. */
-  clearing: BuildOutputClearing | null;
+  clearing: Pick<BuildOutputClearing, 'phase'> | null;
   isRuleOn: boolean;
   hasFoundMore: boolean;
+  /** `gainedBytes` of a press whose sizes were known no more. */
+  changed: { gainedBytes: number | null } | null;
   /** The repository on the page. */
   root: string;
   hasOrigin: boolean;
@@ -91,7 +95,7 @@ function runState(run: CleanUpRun, { cleanup, clearing }: HeaderFacts): HeaderSt
 }
 
 export function headerStateOf(facts: HeaderFacts): HeaderState {
-  const { isAnswered, isMeasuring, rows, run, isElsewhere, cleanup, clearing, isRuleOn, hasFoundMore, root, hasOrigin, fetch } = facts;
+  const { isAnswered, isMeasuring, rows, run, isElsewhere, cleanup, clearing, isRuleOn, hasFoundMore, changed, root, hasOrigin, fetch } = facts;
   if (run) return runState(run, facts);
   if (isCleanupBusy(cleanup)) return cleanup.putBack === 'running' ? { kind: 'puttingBack' } : { kind: 'working', act: 'removing', turn: null, canStop: false, isByRule: false };
   if (clearing?.phase === 'awaiting-space') return { kind: 'awaiting' };
@@ -102,7 +106,7 @@ export function headerStateOf(facts: HeaderFacts): HeaderState {
   const canUndo = cleanup.root === root && canPutBack(cleanup);
   if (isMeasuring) return { kind: 'measuring', canPutBack: canUndo };
   const hasMerged = rows.merged.length + rows.branches.length > 0;
-  const offers = { canFetch: !hasMerged && hasOrigin, isFetching: fetch === 'running', hasFetchFailed: fetch === 'failed', canPutBack: canUndo };
+  const offers = { canFetch: !hasMerged && hasOrigin, isFetching: fetch === 'running', hasFetchFailed: fetch === 'failed', changedAfterGb: changed && gainedGb(changed.gainedBytes ?? 0), canPutBack: canUndo };
   if (!hasMerged && rows.cache.length + rows.others.length === 0) return { kind: 'nothing', ...offers };
   return { kind: 'ready', sizeGb: sumGb(rows.merged) + sumGb(rows.cache) + sumGb(rows.others), hasMerged, hasFoundMore, ...offers };
 }

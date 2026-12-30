@@ -118,6 +118,8 @@
     "disk": "ディスク",
     "nothing": "今は整理するものがありません",
     "foundMore": "削除できるものがほかにもあります",
+    "sizesChanged": "サイズが変わったため、削除せずに測り直しました。",
+    "sizesChangedAfter": "{size} GB空きました。残りはサイズが変わったため、測り直しました。",
     "checking": "{base}を確認中",
     "removing": "削除中",
     "removed": "削除済み",

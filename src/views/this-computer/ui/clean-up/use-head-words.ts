@@ -27,6 +27,8 @@ export function useHeadWords(base: string, removalFailure: string | null) {
     return { title: left === null ? t('nothing') : left.sizeGb > 0 ? t('title', { size: left.sizeGb }) : t('titleUntold') };
   }
 
+  const changed = (afterGb: number | null) => (afterGb === null ? undefined : afterGb > 0 ? t('sizesChangedAfter', { size: afterGb }) : t('sizesChanged'));
+
   return (state: HeaderState): HeadWords | null => {
     switch (state.kind) {
       case 'unread':
@@ -38,7 +40,9 @@ export function useHeadWords(base: string, removalFailure: string | null) {
       case 'puttingBack':
         return { title: cleanup('title.puttingBack') };
       case 'ready':
-        return { title: state.sizeGb > 0 ? t('title', { size: state.sizeGb }) : t('titleUntold'), second: state.hasFoundMore ? t('foundMore') : undefined };
+        return { title: state.sizeGb > 0 ? t('title', { size: state.sizeGb }) : t('titleUntold'), second: state.hasFoundMore ? t('foundMore') : changed(state.changedAfterGb) };
+      case 'nothing':
+        return { title: t('nothing'), second: changed(state.changedAfterGb) };
       case 'working':
         return { title: state.isByRule ? t('auto.running') : t(state.act) };
       case 'ended':
