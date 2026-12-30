@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
-import { ArrowLeft, ArrowRight, Globe, RotateCw, SquareArrowOutUpRight, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Globe, LoaderCircle, RotateCw, SquareArrowOutUpRight, X } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import type { PageState } from '@/shared/contract/web-pages';
@@ -68,32 +68,30 @@ export function WebStage({ tab, terminals, idPrefix, name, fieldRef }: WebStageP
   );
 }
 
-/** What the person wrote over the address; `isSent` once they asked for it, until a page answers or nothing loads. */
-interface Draft {
-  text: string;
-  isSent: boolean;
-}
-
 function PageBar({ tab, fieldRef, onGo }: { tab: WebTab; fieldRef: RefObject<HTMLInputElement | null>; onGo: (address: string) => Promise<boolean> }) {
   const t = useTranslations('workStatus.startWork.browser');
   const { id, state } = tab;
   const address = state?.address ?? '';
   const isLoading = state?.isLoading === true;
-  const [draft, setDraft] = useState<Draft | null>(null);
+  /** What the person writes over the address. */
+  const [draft, setDraft] = useState<string | null>(null);
+  /** What they asked for last, until its page comes or nothing loads; the field goes on naming the page that stands. */
+  const [asked, setAsked] = useState<string | null>(null);
   const [said, setSaid] = useState({ address, isLoading });
   if (said.address !== address || said.isLoading !== isLoading) {
     setSaid({ address, isLoading });
-    if (draft?.isSent && (said.address !== address || !isLoading)) setDraft(null);
+    if (said.address !== address || !isLoading) setAsked(null);
   }
-  const typed = draft?.text ?? address;
+  const typed = draft ?? address;
   const isWritten = draft !== null;
   useLayoutEffect(() => {
     // An address that changes under the typing focus stays selected, so the next key replaces it.
     if (!isWritten && document.activeElement === fieldRef.current) fieldRef.current?.select();
   }, [address, isWritten, fieldRef]);
   const send = async () => {
-    setDraft({ text: typed, isSent: true });
-    if (!(await onGo(typed))) setDraft((now) => now && { ...now, isSent: false });
+    setAsked(typed === address ? null : typed.trim());
+    if (await onGo(typed)) setDraft((now) => (now === typed ? null : now));
+    else setAsked(null);
   };
   const step = (to: 'back' | 'forward' | 'reload' | 'stop') => () => webTabs.step(id, to);
   useTypingShortcuts([
@@ -131,12 +129,18 @@ function PageBar({ tab, fieldRef, onGo }: { tab: WebTab; fieldRef: RefObject<HTM
         size="sm"
         value={typed}
         error={tab.refused && isWritten ? t(tab.refused === 'not-an-address' ? 'notAnAddress' : 'notOpened') : undefined}
-        onChange={(event) => setDraft({ text: event.target.value, isSent: false })}
+        onChange={(event) => setDraft(event.target.value)}
         onMouseDown={takeWhole}
         onFocus={(event) => event.target.select()}
         onKeyDown={onKeyDown}
         className="min-w-0 flex-1"
       />
+      {asked !== null && isLoading ? (
+        <span role="status" data-testid="work-browser-opening" title={asked} className="flex h-7 max-w-[40%] min-w-0 flex-none items-center gap-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">
+          <LoaderCircle aria-hidden size={ICON_SIZE.sm} className="flex-none motion-safe:animate-spin" />
+          <span className="truncate">{t('opening', { address: asked })}</span>
+        </span>
+      ) : null}
       <div className="flex h-7 flex-none items-center">
         <IconButton size="sm" label={t('openOutside')} title={t('openOutside')} data-testid="work-browser-outside" disabled={address === ''} onClick={() => webTabLink.openInOwnBrowser(address)}><SquareArrowOutUpRight aria-hidden size={ICON_SIZE.md} /></IconButton>
       </div>

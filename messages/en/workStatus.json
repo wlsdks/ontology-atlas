@@ -1007,6 +1007,7 @@
       "forward": "Forward",
       "reload": "Reload",
       "stop": "Stop loading",
+      "opening": "Opening {address}",
       "openOutside": "Open in your browser",
       "servedHere": "Running here",
       "opensOutside": "On this computer, pages open in your own browser.",

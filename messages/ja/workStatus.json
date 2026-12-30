@@ -1007,6 +1007,7 @@
       "forward": "進む",
       "reload": "再読み込み",
       "stop": "読み込みを中止",
+      "opening": "{address} を開いています",
       "openOutside": "いつものブラウザで開く",
       "servedHere": "ここで実行中",
       "opensOutside": "このコンピューターでは、ページはいつものブラウザで開きます。",

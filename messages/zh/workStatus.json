@@ -1007,6 +1007,7 @@
       "forward": "前进",
       "reload": "重新加载",
       "stop": "停止加载",
+      "opening": "正在打开 {address}",
       "openOutside": "在我的浏览器中打开",
       "servedHere": "正在此处运行",
       "opensOutside": "在这台电脑上，页面会在你自己的浏览器中打开。",

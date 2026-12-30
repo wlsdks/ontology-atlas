@@ -48,20 +48,22 @@ it('follows the page while nothing is written, and keeps all of it selected unde
   expect([field().selectionStart, field().selectionEnd]).toEqual([0, 'https://evil.test/next'.length]);
 });
 
-it('keeps an address that was asked for until its page comes, and goes back to the standing one if none does', async () => {
+it('names the page that stands while another is asked for, and says beside it which one is opening', async () => {
   const { rerender } = render(stage());
   const ask = async () => {
     fireEvent.change(field(), { target: { value: 'example.com' } });
     await act(async () => void fireEvent.keyDown(field(), { key: 'Enter' }));
     rerender(stage({ isLoading: true }));
-    expect(field()).toHaveValue('example.com');
+    expect(field()).toHaveValue('https://evil.test/');
+    expect(screen.getByRole('status')).toHaveTextContent('Opening example.com');
   };
   await ask();
   rerender(stage({ isLoading: false }));
-  expect(field(), 'it was stopped').toHaveValue('https://evil.test/');
+  expect(screen.queryByRole('status'), 'it was stopped').toBeNull();
   await ask();
   rerender(stage({ isLoading: true, address: 'https://example.com/' }));
   expect(field()).toHaveValue('https://example.com/');
+  expect(screen.queryByRole('status')).toBeNull();
 });
 
 it('keeps an address that was refused, to be corrected', async () => {
