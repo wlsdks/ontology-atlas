@@ -80,7 +80,7 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
   useLayoutEffect(() => {
     const [before, scroller] = [placeBefore.current, scrollerRef.current];
     if (before === null || !scroller) return;
-    // Where every line became another one, as an agent that opened again tells them anew, the box fell back to its top.
+    // Where every line became another one the box fell back to its top.
     const moved = scroller.scrollTop - before.top;
     keepPlace(scroller.scrollHeight - before.height - moved);
     placeBefore.current = null;
@@ -133,7 +133,7 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
   const heldBefore = useRef<{ talk: TalkView | null; isStandIn: boolean }>({ talk: null, isStandIn });
   useEffect(() => {
     const before = heldBefore.current;
-    // The agent that opened again tells the same words under other names.
+    // The record of the agent that opened again may hold other lines, none of them just said.
     if (before.talk && talk && before.isStandIn === isStandIn && hasSaidMore(before.talk, talk)) follow();
     heldBefore.current = { talk, isStandIn };
   }, [talk, isStandIn, follow]);

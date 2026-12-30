@@ -1,4 +1,4 @@
-import type { TalkView } from '@/shared/contract/task-asks';
+import type { TalkLine, TalkView } from '@/shared/contract/task-asks';
 
 import { deadline, type CancelDelay } from '@/shared/lib/scheduling/delays';
 
@@ -6,11 +6,16 @@ import type { TaskTalk, TaskTalkState } from './task-talk';
 
 /** Longer than Claude Code takes to load. */
 export const LOADS_WITHIN_MS = 12_000;
-/** The old words are told anew one by one, within a fifth of a second. A record that holds fewer than stood here is waited for no longer. */
+/** The old words are told anew one by one, within a fifth of a second. A record without the last of them is waited for no longer. */
 export const TOLD_WITHIN_MS = 1000;
 
-/** What was said, not all lines: a terminal tells of more beside it than the program's own record. */
-const wordsIn = ({ lines }: Pick<TalkView, 'lines'>) => lines.filter(({ body }) => body.kind === 'person' || body.kind === 'words').length;
+const isWords = ({ body }: TalkLine) => body.kind === 'person' || body.kind === 'words';
+/** The last words that stood here are there again under their own name, and whole: they come empty first and then grow. */
+function hasToldAgain({ lines }: TalkView, before: TalkView): boolean {
+  const last = before.lines.findLast(isWords);
+  const body = last && lines.findLast(({ id }) => id === last.id)?.body;
+  return body !== undefined && (body.kind !== 'words' || body.heard.kind !== 'growing');
+}
 
 /** It is known that no words will come. An end alone does not say so. */
 const isSilent = ({ talk, isUnread }: TaskTalkState): boolean => isUnread || talk?.hears === 'nothing' || talk?.hears === 'unreadable' || talk?.hears === 'no-more';
@@ -36,8 +41,8 @@ export function createResumedTalk(next: TaskTalk, before: TalkView): TaskTalk {
   const hear = (isWaitOver = false) => {
     const now = next.read();
     if (isIn && hasBegun(now)) tells ??= deadline(() => hear(true), TOLD_WITHIN_MS);
-    if (isIn && (isWaitOver || isSilent(now) || (hasBegun(now) && wordsIn(now.talk!) >= wordsIn(before)))) {
-      // The same words come under other names, so all of them are drawn anew.
+    if (isIn && (isWaitOver || isSilent(now) || (hasBegun(now) && hasToldAgain(now.talk!, before)))) {
+      // The same lines stay as they are drawn; where the record holds others the page keeps its place by their height.
       onTopMoves?.();
       isIn = false;
       tells?.();
