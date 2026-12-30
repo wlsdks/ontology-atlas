@@ -73,6 +73,10 @@ on the right, under
   puts who waits or the newest task first, and hides projects, the resting tasks or the agents of other terminals; the choice is
   kept on this computer. A hidden project comes back while a task in it waits or is open. The list's right edge drags it from 240 to 420 px, as far as the terminal keeps its 80 columns, and a double press gives the usual 280 back. A stopped row says how long ago, where
   that was seen, and an agent at work since when its newest step runs or is over, from five minutes on.
+- **Folders in the list.** A person sorts projects into folders of their own (in-house, experiments): right-click, `⇧F10` or the menu key on a project moves it to a folder, a new one or out;
+  **New folder** also stands in the list's options, and a project is dragged in and out or moved with `⌥↑` and `⌥↓`. A folder is a dark box around its projects, after those in none. Its name folds it
+  to one row with up to four of their icons, how many there are and how many agents in it wait, or else work; `F2` renames it, and removing it leaves its projects. Folders are kept on this computer
+  beside the order and touch nothing on disk. Grouped by state, the list shows none.
 - **No project yet.** Work asks which project to work in, and offers the repository around the open folder, or a folder of this
   computer. In a folder that is no Git repository the box is off and says why, and the terminal works.
 - **What a start says.** Until its agent draws in the terminal, the page shows what happens now, the branch and the
