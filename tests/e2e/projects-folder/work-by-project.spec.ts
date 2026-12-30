@@ -99,7 +99,7 @@ test('puts an agent of the project folder on the line of its project, and folds 
   const [checkout, worktree, moved] = world.rows;
   await threeOpen(page, {}, {
     rows: [{ ...checkout!, agentProcesses: moved!.agentProcesses }, worktree!],
-    sessions: [world.sessions[0]!, { ...world.sessions[1]!, worktreeId: 'main' }],
+    sessions: [world.sessions[0]!, { ...world.sessions[1]!, worktreeId: 'main', name: undefined }],
     tasks: [taskOf(nowMs, inWorktree, { repository: DESKTOP_VAULT_ROOT })],
     inOwnTerminal: [inFolder.pid],
   });
@@ -110,6 +110,7 @@ test('puts an agent of the project folder on the line of its project, and folds 
   const line = front.getByTestId('work-row');
   await expect(line).toHaveCount(2);
   await expect(line.first().locator('[data-stem]')).toHaveAttribute('data-stem', 'own');
+  await expect(line.first().getByRole('button').first(), 'its branch stands over it already').toHaveAttribute('title', 'Claude Code');
   await expect(line.last().locator('[data-stem]')).toHaveAttribute('data-stem', 'worktree');
 
   await line.first().getByRole('button').first().click();

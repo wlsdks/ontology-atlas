@@ -147,7 +147,12 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     return { isReopened, doing: seenDoing(does, state.startingSinceMs[key], nowMs) };
   };
   const projects = useTaskProjects(monitor.root);
-  const nameOf = rowNameOf;
+  const ownFolder = monitor.worktrees.find(({ mainCheckout }) => mainCheckout)?.id;
+  // An agent without a name goes by its branch, which the project says over the row of one in its own folder.
+  const nameOf = (row: WorkRow) => {
+    const isBranchSaid = row.kind === 'session' && row.session.agent.worktreeId === ownFolder && row.session.name === row.session.agent.branch;
+    return isBranchSaid ? tool(row.session.agent.tool) : rowNameOf(row);
+  };
 
   // Beside the list a task's agent has the task's name, as in it, and keeps it once it ended.
   const listedApart = [...work.elsewhere, ...work.inside];
