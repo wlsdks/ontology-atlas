@@ -84,7 +84,7 @@
     "removedCount": "已删除 {count} 个工作树",
     "freed": "已腾出 {size} GB",
     "again": "重新清除 {size} GB",
-    "merged": "要删除的工作树和分支",
+    "merged": "已合并的工作树和分支",
     "mergedNote": "可用“放回”重新创建",
     "cache": "构建缓存",
     "cacheNote": "文件夹和代码都会保留。下次构建从头开始。",

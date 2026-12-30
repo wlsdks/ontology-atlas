@@ -84,7 +84,7 @@
     "removedCount": "{count, plural, one {# worktree removed} other {# worktrees removed}}",
     "freed": "{size} GB freed",
     "again": "Try {size} GB again",
-    "merged": "Worktrees and branches to remove",
+    "merged": "Merged worktrees and branches",
     "mergedNote": "Put back makes them again",
     "cache": "Build cache",
     "cacheNote": "Folders and code stay. The next build starts over.",

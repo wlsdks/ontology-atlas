@@ -179,7 +179,7 @@ Each worktree of the repository stands once, in the first group that fits:
 
 | Group | Who stands there | What the press takes |
 |---|---|---|
-| **Worktrees and branches to remove** | what [the cleanup](./work-status.md) removes | the folder and the branch; **Put back** makes them again |
+| **Merged worktrees and branches** | what [the cleanup](./work-status.md) removes | the folder and the branch; **Put back** makes them again |
 | **Build cache** | a worktree whose Cargo output can go by the rule of the clear | that output; folder and code stay, and the next build starts over |
 | **Worktrees that stay** | the rest, each with the reason and all it holds | nothing |
 
