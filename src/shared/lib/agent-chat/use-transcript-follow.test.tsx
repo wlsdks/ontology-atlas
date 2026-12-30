@@ -143,6 +143,19 @@ describe('useTranscriptFollow', () => {
     expect(scroller.scrollTop).toBe(3_000);
   });
 
+  it('stands still under a press while text comes, with nothing over the pressed row, and goes on after it', () => {
+    const { view, scroller, layOut } = transcriptOf(5_000);
+    const before = scroller.scrollTop;
+    fireEvent.pointerDown(scroller);
+    layOut(5_400);
+    expect(scroller.scrollTop).toBe(before);
+    expect(view.container).toHaveTextContent('at the end');
+    fireEvent.pointerUp(window);
+    act(() => drawFrames());
+    expect(scroller.scrollTop).toBe(5_400 - CLIENT_HEIGHT);
+    expect(view.container).toHaveTextContent('at the end');
+  });
+
   it('brings a reader back to their line after the screen was away while more text came', () => {
     const { scroller, layOut } = transcriptOf(5_000);
     fireEvent.wheel(scroller, { deltaY: -400 });
