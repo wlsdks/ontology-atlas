@@ -54,6 +54,13 @@ describe('a lane', () => {
     expect([held.blocks, held.waits]).toEqual([[], { fromMs: NOW - 100 * S, toMs: NOW }]);
   });
 
+  it('writes a word with less room in its block before it loses it', () => {
+    const at = (agoS: number) => NOW - agoS * S;
+    const block = (key: string, fromAgoS: number, toAgoS: number) => ({ key, kind: 'test' as const, fromMs: at(fromAgoS), toMs: at(toAgoS) });
+    const words = laneWords({ signs: [], waits: null, commits: [], failures: [], blocks: [block('long', 900, 60), block('short', 45, 5), block('last', 3, 0)] }, window, 900, { kind: () => '테스트', commits: () => '' });
+    expect(words.map(({ key, place }) => [key, place])).toEqual([['long', 'inside'], ['short', 'inside']]);
+  });
+
   it('writes a word in its block, else beside it, and never over a mark or a word', () => {
     const at = (agoS: number) => NOW - agoS * S;
     const words = laneWords({

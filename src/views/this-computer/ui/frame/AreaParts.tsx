@@ -47,6 +47,20 @@ export function Card({ label, aside, fills = false, testId, children }: CardProp
   );
 }
 
+/** An event of a `Feed` at its tallest, and what a card has around them. */
+const EVENT_MOST = 76;
+const CARD_PADDING = 12;
+const CARD_LABEL = 30;
+
+/** A `Card` with a `Feed` of so many events: it takes the room left until each event is at its tallest, and ends there. */
+export function FeedCard({ events, ...card }: Omit<CardProps, 'fills'> & { events: number }) {
+  return (
+    <div className="flex flex-[1_0_auto] flex-col" style={{ maxHeight: events * EVENT_MOST + CARD_PADDING + (card.label === undefined ? 0 : CARD_LABEL) }}>
+      <Card {...card} fills />
+    </div>
+  );
+}
+
 /** A name and what it is, one a line; the names are as wide as the longest. */
 export function FactList({ facts }: { facts: readonly { name: string; value: ReactNode }[] }) {
   return (

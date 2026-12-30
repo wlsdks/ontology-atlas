@@ -254,6 +254,7 @@
     "took": "{minutes}분 {seconds}초",
     "endedAgo": "{age} 전에 끝남",
     "list": "이 컴퓨터가 하는 일",
+    "endedLately": "최근에 끝난 세션",
     "details": "자세히"
   }
 }

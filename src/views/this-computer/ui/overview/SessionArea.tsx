@@ -1,4 +1,5 @@
 import { X } from 'lucide-react';
+import { useMemo } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -8,12 +9,16 @@ import { Button } from '@/shared/ui';
 import { MiddleCut } from '@/shared/ui/middle-cut-name/middle-cut-name';
 import { sessionColour, SessionTile, useLastWords, useOpenFor, type Monitor, type MonitorSession, type SessionFacts } from '@/widgets/work-monitor';
 
-import { AreaBody, AreaHead, Card } from '../frame/AreaParts';
+import { commitsOf } from '../../model/commits';
+import { deedsOf } from '../../model/session-feed';
+import { stepsOf } from '../../model/steps';
+import { AreaBody, AreaHead, Card, FeedCard } from '../frame/AreaParts';
 import { SessionFeed } from '../frame/SessionFeed';
 import { Figure } from './cells';
 import { useSince } from './SessionRows';
 
 const STEPS_SHOWN = 40;
+const MINUTE_MS = 60_000;
 const BRANCH_END = 18;
 const ROW = 'grid h-10 grid-cols-[minmax(0,130px)_minmax(0,1fr)_64px_76px] items-center gap-x-3 text-body-lg leading-body-lg';
 
@@ -77,7 +82,10 @@ export function SessionArea({ monitor, session, of, nowMs, onClose, onOpen }: { 
   const words = useLastWords(root, switches.words && session.endedAtMs === null ? pidOfAgentKey(session.agent.key) : null);
   const { ask } = session.agent;
   const question = ask && questionOf(ask);
-  const hasSteps = [...trail.hands.values()].some(({ pid, steps }) => pid === pidOfAgentKey(session.agent.key) && steps.length > 0);
+  const { sessions, activity } = monitor;
+  const minuteMs = Math.floor(nowMs / MINUTE_MS) * MINUTE_MS;
+  const commits = useMemo(() => commitsOf(session, { sessions, activity }, minuteMs), [session, sessions, activity, minuteMs]);
+  const did = useMemo(() => deedsOf(stepsOf([session], trail.hands), STEPS_SHOWN, commits).length, [session, trail.hands, commits]);
   return (
     <>
       <AreaHead sign={<SessionTile number={session.number} hue={session.hue} size={24} />} title={<span title={session.name}>{session.name}</span>} second={<Second session={session} nowMs={nowMs} />}
@@ -95,7 +103,7 @@ export function SessionArea({ monitor, session, of, nowMs, onClose, onOpen }: { 
           </Card>
         )}
         {of ? <Running of={of} nowMs={nowMs} /> : null}
-        {hasSteps ? <Card label={own('glance.did')} fills testId="computer-did"><SessionFeed session={session} hands={trail.hands} nowMs={nowMs} most={STEPS_SHOWN} /></Card> : null}
+        {did > 0 ? <FeedCard label={own('glance.did')} events={did} testId="computer-did"><SessionFeed session={session} hands={trail.hands} commits={commits} nowMs={nowMs} most={STEPS_SHOWN} /></FeedCard> : null}
         {words?.request ? <Card label={own('glance.request')} testId="computer-request"><p className="whitespace-pre-wrap break-words py-1.5 text-body-lg leading-body-lg text-[color:var(--color-text-primary)]">{words.request.text}</p></Card> : null}
       </AreaBody>
     </>

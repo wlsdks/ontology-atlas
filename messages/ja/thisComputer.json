@@ -254,6 +254,7 @@
     "took": "{minutes}分{seconds}秒",
     "endedAgo": "{age}前に終了",
     "list": "このコンピュータの状況",
+    "endedLately": "最近終了したセッション",
     "details": "詳細"
   }
 }

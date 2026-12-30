@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 import { tellThisComputer } from '@/shared/lib/work-status/this-computer';
 import type { Monitor } from '@/widgets/work-monitor';
-import { monitorOf, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
+import { FIXTURE_NOW_MS, monitorOf, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
 import { LOAD_PENDING, type WorktreeLoadState } from '@/widgets/work-monitor/model/use-worktree-load';
 import { SESSIONS_AWAITED_MS } from '@/widgets/work-monitor/ui/bar/use-shown-reading';
 import { idleDisk } from '@/widgets/work-monitor/ui/resources/disk-run';
@@ -89,6 +89,19 @@ it('opens a session beside the list, leads to it in Work, and gives the row its 
   fireEvent.keyDown(document.body, { key: 'Escape' });
   expect(row).toHaveFocus();
   expect(row).not.toHaveAttribute('aria-current');
+});
+
+it('with nobody at work names the sessions that ended lately, the last first, and leads to them', () => {
+  const openTab = vi.fn();
+  const over = [1, 2].map((number) => sessionOf(number, {}, { endedAtMs: FIXTURE_NOW_MS - (3 - number) * 60_000 }));
+  const { unmount } = render(<Page sessions={over} openTab={openTab} root="/over" />);
+  const rows = within(screen.getByTestId('computer-ended')).getAllByRole('button');
+  expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual(['Open session: Sample session 2', 'Open session: Sample session 1']);
+  fireEvent.click(rows[0]!);
+  expect(openTab).toHaveBeenCalledWith('sessions', { session: 'k2' });
+  unmount();
+  render(<Page sessions={[...over, sessionOf(3)]} root="/one-works" />);
+  expect(screen.queryByTestId('computer-ended')).toBeNull();
 });
 
 it('says that the CPU is being measured, and never 0, while there is no rate', () => {

@@ -6,6 +6,8 @@ import type { TimeWindow } from './record';
 /** Where the words of a lane stand, in px from its first moment. */
 
 const INSIDE_PAD = 8;
+/** The least of it, for a word that has no other place. */
+const LEAST_INSIDE_PAD = 4;
 const BESIDE_PAD = 4;
 const RING = 5;
 const APART = 5;
@@ -21,8 +23,8 @@ export interface LaneWord {
   place: 'inside' | 'beside';
 }
 
-/** About how wide `text` is in the page's face: Hangul and Han take a whole em, a digit or letter some 0.6. */
-export const textWidth = (text: string, emPx: number): number => [...text].reduce((sum, char) => sum + (char > '\u2fff' ? 0.92 : /[ .,·:]/.test(char) ? 0.32 : 0.6), 0) * emPx;
+/** About how wide `text` is in the page's face: Han and kana take a whole em, Hangul less, a digit or letter some 0.6. */
+export const textWidth = (text: string, emPx: number): number => [...text].reduce((sum, char) => sum + (char >= '\uac00' && char <= '\ud7a3' ? 0.87 : char > '\u2fff' ? 1 : /[ .,·:]/.test(char) ? 0.32 : 0.6), 0) * emPx;
 
 const LABEL_PX = 11.5;
 
@@ -41,7 +43,7 @@ export function markPlaces(lane: Lane, { fromMs, toMs }: TimeWindow, width: numb
   }));
 }
 
-/** In its block, else right of it, else left of it, else nowhere; a word never stands over a mark or another word. O(marks^2). */
+/** In its block, else right of it, else left of it, else in its block with less room, else nowhere; a word never stands over a mark or another word. O(marks^2). */
 export function laneWords(lane: Lane, { fromMs, toMs }: TimeWindow, width: number, wordsOf: { kind: (kind: StepKind) => string; commits: (count: number) => string }): LaneWord[] {
   const x = (atMs: number) => (width * (atMs - fromMs)) / (toMs - fromMs);
   const words: LaneWord[] = [];
@@ -50,7 +52,7 @@ export function laneWords(lane: Lane, { fromMs, toMs }: TimeWindow, width: numbe
     ...lane.blocks.map((block): [number, number] => [x(block.fromMs), x(block.toMs)]),
     ...[...marks.values()].map((at): [number, number] => [at - RING, at + RING]),
   ];
-  const place = (key: string, text: string, from: number, to: number) => {
+  const place = (key: string, text: string, from: number, to: number): boolean => {
     const wide = textWidth(text, LABEL_PX) + 2 * BESIDE_PAD;
     const failedAt = lane.failures.map((atMs) => marks.get(atMs)!).find((at) => Math.abs(at - to) <= OFF_A_BLOCK);
     const right = (failedAt === undefined ? to : failedAt + RING) + APART;
@@ -58,13 +60,16 @@ export function laneWords(lane: Lane, { fromMs, toMs }: TimeWindow, width: numbe
       if (at < 0 || at + wide > width || taken.some(([start, end]) => at < end && at + wide > start)) continue;
       taken.push([at, at + wide]);
       words.push({ key, text, x: at, place: 'beside' });
-      return;
+      return true;
     }
+    return false;
   };
   for (const { key, kind, ...block } of lane.blocks) {
     const text = wordsOf.kind(kind);
-    if (textWidth(text, LABEL_PX) + 2 * INSIDE_PAD <= x(block.toMs) - x(block.fromMs)) words.push({ key, text, x: x(block.fromMs) + INSIDE_PAD, place: 'inside' });
-    else place(key, text, x(block.fromMs), x(block.toMs));
+    const [from, to] = [x(block.fromMs), x(block.toMs)];
+    const spare = to - from - textWidth(text, LABEL_PX);
+    if (spare >= 2 * INSIDE_PAD) words.push({ key, text, x: from + INSIDE_PAD, place: 'inside' });
+    else if (!place(key, text, from, to) && spare >= 2 * LEAST_INSIDE_PAD) words.push({ key, text, x: from + spare / 2, place: 'inside' });
   }
   for (const { atMs, count } of lane.commits) place(`commit:${atMs}`, wordsOf.commits(count), marks.get(atMs)! - RING, marks.get(atMs)! + RING);
   return words;

@@ -42,6 +42,10 @@ const MEMORY: readonly Points[] = [
 ];
 const OUTSIDE_MEMORY: Points = [[900, 24.5], [500, 25.5], [430, 27], [350, 25], [120, 25.5], [40, 28], [0, 26.1]];
 
+/** What a session's cores and memory are of: they add up to them, as in one reading of a Mac. */
+const KINDS = [["rust", 6, 0.62, 0.5], ["node", 11, 0.31, 0.3], ["agent", 1, 0.05, 0.17], ["git", 2, 0.02, 0.03]] as const;
+const kindsOf = (cpuCores: number, memoryBytes: number) => KINDS.map(([tool, count, ofCores, ofMemory]) => ({ tool, count, cpuCores: cpuCores * ofCores, memoryBytes: memoryBytes * ofMemory }));
+
 export function loadAt(agoS: number, samples: readonly SampleSession[] = FIVE): LoadRead {
   const cores = samples.map((_, index) => {
     const steady = at(BUSY[index] ?? [[900, 0]], agoS);
@@ -51,7 +55,7 @@ export function loadAt(agoS: number, samples: readonly SampleSession[] = FIVE): 
   const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
   return {
     status: "read",
-    sessions: Object.fromEntries(samples.map(({ pid }, index) => [String(pid), { cpuCores: cores[index]!, memoryBytes: memory[index]! * GB, groups: [] }])),
+    sessions: Object.fromEntries(samples.map(({ pid }, index) => [String(pid), { cpuCores: cores[index]!, memoryBytes: memory[index]! * GB, groups: kindsOf(cores[index]!, memory[index]! * GB) }])),
     mac: { cpuCores: sum(cores) + at(OUTSIDE, agoS), coreCount: 18, memoryUsedBytes: (sum(memory) + at(OUTSIDE_MEMORY, agoS)) * GB, memoryTotalBytes: 64 * GB, pressure: "normal", gpuPercent: 12, loadAverage1: null },
     ports: [],
     outsidePrograms: null, weights: [],
@@ -65,7 +69,9 @@ const OPENS_WITHIN_MS = 30_000;
 const usesOf = (index: number, endMs: number): ToolUseStep[] =>
   Array.from({ length: 45 }, (_, bin) => ({ atMs: Math.floor(endMs / 20_000) * 20_000 - (44 - bin) * 20_000, count: index > 3 ? 0 : Math.round(uneven(bin * 3 + index * 11) * (bin === 15 ? [2, 34, 22, 3][index]! : bin < 10 ? 11 : 6)) })).filter(({ count }) => count > 0);
 
-type Command = readonly [index: number, fromAgoS: number, toAgoS: number | null, line: string, kind: TrailStep["line"]["kind"], failed?: boolean];
+type Command = readonly [index: number, fromAgoS: number, toAgoS: number | null, line: string, kind: TrailStep["line"]["kind"], failed?: boolean, tool?: string];
+/** As a session's file tells them: the tool, and its one target as one word. */
+const fileStep = (index: number, agoS: number, tool: "Read" | "Edit" | "Write" | "Grep", target: string): Command => [index, agoS, agoS, target, null, false, tool];
 const COMMANDS: readonly Command[] = [
   [1, 516, 130, "pnpm checks:changed -- --run --slice --keep-going", "test"],
   [0, 465, 303, "cargo test -q --lib walk::", "test"],
@@ -76,6 +82,16 @@ const COMMANDS: readonly Command[] = [
   [0, 98, 94, "pnpm vitest run src/widgets/walk/steps", "test", true],
   [0, 86, null, "pnpm messages:build", "build"],
   [0, 87, null, "sed -n 1,90p scripts/walk.mjs", null],
+  fileStep(1, 620, "Read", "src/widgets/walk/first-step.ts"),
+  fileStep(1, 612, "Grep", "firstStep"),
+  fileStep(1, 604, "Read", "src/widgets/walk/view/WalkStep.tsx"),
+  fileStep(1, 570, "Edit", "src/widgets/walk/first-step.ts"),
+  fileStep(1, 548, "Edit", "src/widgets/walk/first-step.ts"),
+  fileStep(1, 280, "Read", "src/widgets/walk/first-step.test.ts"),
+  fileStep(1, 246, "Write", "src/widgets/walk/first-step.test.ts"),
+  fileStep(1, 118, "Edit", "src/widgets/walk/view/WalkStep.tsx"),
+  fileStep(3, 700, "Read", "src/widgets/panel/Panel.tsx"),
+  fileStep(3, 520, "Edit", "src/widgets/panel/Panel.tsx"),
   ...Array.from({ length: 26 }, (_, step): Command => [0, 110 + step * 12, 108 + step * 12, ["cat src/widgets/walk/names.ts", "grep -n first src/widgets/walk/admit.ts", "ls src/widgets/walk/view", "sed -n 85,105p src/widgets/walk/admit.ts"][step % 4]!, null]),
 ];
 
@@ -90,9 +106,9 @@ const trailOf = (endMs: number, samples: readonly SampleSession[]): StepTrailRea
     firstSeq: 0,
     steps: COMMANDS.filter(([hand]) => hand === index)
       .toSorted((a, b) => b[1] - a[1])
-      .map(([, from, to, line, kind, failed], seq) => ({
-        seq, tool: "Bash", startedAtMs: endMs - from * 1000, endedAtMs: to === null ? null : endMs - to * 1000, failed: failed ?? false,
-        line: { words: line.split(" "), description: null, scriptLines: null, kind },
+      .map(([, from, to, line, kind, failed, tool = "Bash"], seq) => ({
+        seq, tool, startedAtMs: endMs - from * 1000, endedAtMs: to === null ? null : endMs - to * 1000, failed: failed ?? false,
+        line: { words: tool === "Bash" ? line.split(" ") : [line], description: null, scriptLines: null, kind },
       })),
   })),
 });

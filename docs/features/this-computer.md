@@ -65,13 +65,15 @@ arrows move the moment, with Shift by a minute, Home and End jump, Escape lets g
 
 **The area** tells the last 5 or 15 minutes, newest first, under what goes on now: who waits,
 what runs, commands that ended or failed, files changed, commits, sessions that went
-quiet, servers that started, and the highest moment. A command that ended is never said to
+quiet, servers that started, and the highest moment. Every feed gives the time a thing ended,
+and **now** for what still runs. A command that ended is never said to
 have passed: Atlas knows that the step ended without an error, and a test piped into another command
 ends so when it fails. A press opens the session at that moment, or [Ports](#ports) with
 that server.
 
 With a session opened the area says its tool, branch and age, what it asks, the kinds of program
-it runs with their cores and memory, the commands it left running in the background, what it did,
+it runs with their cores and memory, the commands it left running in the background, what it did
+with its reads, edits and commits,
 and the request it works on where [reading a session's words](./work-status.md#what-this-screen-reads)
 is on. **Open session** leads to it in Work, where an answer is given. Escape or a second press on the row
 closes it.
@@ -86,7 +88,7 @@ closes it.
 | The screen was closed | nothing drawn for that time, with words where there is room for them |
 | Recorded for less than the span | the axis keeps the span, with **Recorded from** where the record begins |
 | Back within ten seconds | the last reading dimmed, with how old it is |
-| No session | **No session is open** and **Open Work** |
+| No session | **No session is open** and **Open Work**; under the feed the sessions that ended in the last 15 minutes, each with **Open session** |
 | Many sessions | the rows get lower, then the list scrolls |
 | A narrow list | what a session does stands under its name; an agent's tool and a program's ports are left out |
 | No folder of code, or no Mac | one box that says so |

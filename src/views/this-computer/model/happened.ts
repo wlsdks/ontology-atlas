@@ -56,15 +56,16 @@ export function happenedIn({ steps, commits, quiet, servers, high }: {
   for (const each of steps) {
     const { session, step } = each;
     const { endedAtMs, line } = step;
-    if (doesOf(step.tool) === 'change' && !each.asked && !step.failed && isIn(step.startedAtMs)) {
+    if (doesOf(step.tool) === 'change' && !each.asked && !step.failed && isIn(endedAtMs ?? step.startedAtMs)) {
+      const atMs = endedAtMs ?? step.startedAtMs;
       const file = line.words.join(' ');
-      const key = `changed:${session.key}:${Math.floor(step.startedAtMs / MINUTE_MS)}`;
+      const key = `changed:${session.key}:${Math.floor(atMs / MINUTE_MS)}`;
       const known = changes.get(key);
       if (known) {
         known.files.add(file);
         known.event.more = known.files.size - 1;
       } else {
-        const event: Extract<Happened, { is: 'changed' }> = { is: 'changed', key, atMs: step.startedAtMs, session, file, more: 0 };
+        const event: Extract<Happened, { is: 'changed' }> = { is: 'changed', key, atMs, session, file, more: 0 };
         changes.set(key, { event, files: new Set([file]) });
         events.push(event);
       }

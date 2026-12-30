@@ -254,6 +254,7 @@
     "took": "{minutes} min {seconds} s",
     "endedAgo": "Ended {age} ago",
     "list": "What this computer does",
+    "endedLately": "Ended lately",
     "details": "Details"
   }
 }

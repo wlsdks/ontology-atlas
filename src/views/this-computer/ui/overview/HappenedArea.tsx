@@ -1,19 +1,21 @@
 import { GitCommitHorizontal, Monitor as Screen, Plug } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
+import { Button } from '@/shared/ui';
 import { SessionTile, type MonitorSession } from '@/widgets/work-monitor';
 
 import type { Unit } from '../../model/chart-choice';
 import { clockMinute } from '../../model/clock';
 import type { Going, Happened } from '../../model/happened';
 import type { Story } from '../../model/story';
-import { AreaBody, AreaHead, Card } from '../frame/AreaParts';
+import { AreaBody, AreaHead, Card, FeedCard } from '../frame/AreaParts';
 import { QUIET } from '../frame/Box';
 import { Feed, type FeedEvent } from '../frame/Feed';
-import { useTookWords } from '../frame/SessionFeed';
+import { useEndedWords, useTookWords } from '../frame/SessionFeed';
 import { useSince } from './SessionRows';
 
 const GOING_SHOWN = 5;
+const OVER_SHOWN = 5;
 const SIGN = { 'aria-hidden': true, className: 'size-4', strokeWidth: 1.6 } as const;
 const tileOf = ({ number, hue }: MonitorSession) => <SessionTile number={number} hue={hue} size={20} />;
 
@@ -25,15 +27,18 @@ interface HappenedAreaProps {
   onSession: (key: string, atMs: number) => void;
   onMoment: (atMs: number) => void;
   onPort: (port: number) => void;
+  /** To a session in Work, also one that ended. */
+  onOpen: (key: string) => void;
 }
 
 /** What goes on now, and under it what came to an end in the last minutes. */
-export function HappenedArea({ story, unit, minutes, nowMs, onSession, onMoment, onPort }: HappenedAreaProps) {
+export function HappenedArea({ story, unit, minutes, nowMs, onSession, onMoment, onPort, onOpen }: HappenedAreaProps) {
   const t = useTranslations('thisComputer');
   const own = useTranslations('thisComputer.glance');
   const work = useTranslations('workStatus');
   const since = useSince();
   const took = useTookWords();
+  const ended = useEndedWords();
   const { going, happened } = story;
   const command = (line: { words: readonly string[] }): FeedEvent['detail'] => ({ text: line.words.join(' '), face: 'command' });
 
@@ -53,7 +58,7 @@ export function HappenedArea({ story, unit, minutes, nowMs, onSession, onMoment,
         const { step } = event;
         const lastedMs = atMs - step.startedAtMs;
         const kind = step.line.kind === null ? own('command') : t(`kind.${step.line.kind}`);
-        return { ...by(event.session), title: own(step.failed ? 'failed' : 'ended', { kind }), tone: step.failed ? 'failed' : 'plain', detail: command(step.line), took: lastedMs < 1000 ? undefined : took(lastedMs) };
+        return { ...by(event.session), ...ended(kind, step.failed), detail: command(step.line), took: lastedMs < 1000 ? undefined : took(lastedMs) };
       }
       case 'changed':
         return { ...by(event.session), title: own('changedFile'), detail: { text: event.file, face: 'file', after: event.more > 0 ? own('andMore', { count: event.more }) : undefined } };
@@ -75,6 +80,8 @@ export function HappenedArea({ story, unit, minutes, nowMs, onSession, onMoment,
       }
     }
   };
+  // With somebody at work the area is about them.
+  const over = story.sessions.some(({ endedAtMs }) => endedAtMs === null) ? [] : story.sessions.toSorted((a, b) => b.endedAtMs! - a.endedAtMs!).slice(0, OVER_SHOWN);
   const more = going.length - GOING_SHOWN;
   return (
     <>
@@ -85,8 +92,22 @@ export function HappenedArea({ story, unit, minutes, nowMs, onSession, onMoment,
             <Feed label={own('now')} events={[...going.slice(0, GOING_SHOWN).map(goingEvent), ...(more > 0 ? [{ key: 'more', time: '', mark: null, title: <span className={QUIET}>{t('morePrograms', { count: more })}</span> }] : [])]} />
           </Card>
         )}
-        {happened.length > 0 ? <Card fills testId="computer-happened"><Feed label={own('happened', { minutes })} events={happened.map(happenedEvent)} /></Card>
+        {happened.length > 0 ? <FeedCard testId="computer-happened" events={happened.length}><Feed label={own('happened', { minutes })} events={happened.map(happenedEvent)} /></FeedCard>
           : going.length === 0 ? <p data-testid="computer-nothing-happened" className={`${QUIET} px-4.5`}>{own('nothingHappened', { minutes })}</p> : null}
+        {over.length === 0 ? null : (
+          <Card label={own('endedLately')} testId="computer-ended">
+            <ul>
+              {over.map((session) => (
+                <li key={session.key} className="flex h-12 items-center gap-3">
+                  <SessionTile number={session.number} hue={session.hue} size={20} />
+                  <span title={session.name} className="min-w-0 truncate text-body-lg leading-body-lg text-[color:var(--color-text-primary)]">{session.name}</span>
+                  <span className={`ml-auto flex-none ${QUIET}`}>{own('endedAgo', { age: since(session.endedAtMs!, nowMs) })}</span>
+                  <Button size="xs" variant="fill" aria-label={`${t('openSession')}: ${session.name}`} onClick={() => onOpen(session.key)}>{t('openSession')}</Button>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
       </AreaBody>
     </>
   );

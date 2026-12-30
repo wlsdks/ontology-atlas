@@ -2,6 +2,9 @@ import type { Monitor, MonitorSession } from '@/widgets/work-monitor';
 
 import type { TimeWindow } from './record';
 
+/** As long as a session's steps are held. */
+const HELD_MS = 15 * 60_000;
+
 export interface CommitMade {
   hash: string;
   subject: string;
@@ -26,3 +29,7 @@ export function commitsMade({ sessions, activity }: Pick<Monitor, 'sessions' | '
   }
   return [...made.values()].sort((a, b) => a.atMs - b.atMs);
 }
+
+/** What `session` made alone while its steps are still held; the same list while nothing new was read in the same minute. */
+export const commitsOf = (session: MonitorSession, read: Pick<Monitor, 'sessions' | 'activity'>, minuteMs: number): CommitMade[] =>
+  commitsMade(read, { fromMs: minuteMs - HELD_MS, toMs: Infinity }).filter((made) => made.session?.key === session.key);

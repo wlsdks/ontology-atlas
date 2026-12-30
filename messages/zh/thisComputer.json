@@ -254,6 +254,7 @@
     "took": "{minutes} 分 {seconds} 秒",
     "endedAgo": "{age} 前结束",
     "list": "这台电脑在做什么",
+    "endedLately": "最近结束的会话",
     "details": "详情"
   }
 }

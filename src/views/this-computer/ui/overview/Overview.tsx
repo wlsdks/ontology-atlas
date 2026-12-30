@@ -231,7 +231,7 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
         <div key={chosen ?? ''} className="motion-swap-in flex min-h-0 flex-1 flex-col">
           {selected
             ? <SessionArea monitor={monitor} session={selected} of={(facts?.sessions ?? alone).find(({ session }) => session.key === chosen) ?? null} nowMs={nowMs} onClose={close} onOpen={() => go.openTab('sessions', { session: selected.key })} />
-            : hasRows ? <HappenedArea story={story} unit={unit} minutes={span} nowMs={frozen.nowMs} onSession={openAt} onMoment={hold} onPort={onPort} />
+            : hasRows ? <HappenedArea story={story} unit={unit} minutes={span} nowMs={frozen.nowMs} onSession={openAt} onMoment={hold} onPort={onPort} onOpen={(session) => go.openTab('sessions', { session })} />
               : <AreaHead title={own('glance.happened', { minutes: span })} />}
         </div>
       )} />
