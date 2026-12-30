@@ -82,6 +82,8 @@ on the right, under
   open, and stays there after a restart; one that was hidden comes back. A folder without Git may stand there for its terminal, and the
   box says that no task can start in it. Of an added project the sessions of other programs are not shown: those are read for the project
   the screen is about.
+  Where there is one project, its name beside the lead line of a new task leads to **Choose another folder**, which
+  takes its place.
 - **Clone and New project.** Each asks one thing, an address or a name, and shows the folder it goes into, beside the project
   worked on last until **Change** shows another. While it is cloned the window tells how much has come and closes only by **Stop**.
   Sign-in is the computer's own Git's; Atlas asks for no password. An empty project gets a first commit, since a
