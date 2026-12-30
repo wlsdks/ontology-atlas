@@ -123,7 +123,8 @@ Undo, which opens it again.
   stays while the person is on another screen, until Atlas quits.
 - **Work without a ticket**: branches with commits that no ticket names, and what
   to say to their agents. **Write a ticket** on one takes a sentence of the person and
-  ties the ticket to that branch; its agent adds the rest as it calls `start_ticket`.
+  ties the ticket to that branch, which counts from where it left main, so the
+  commits made before are in it; its agent adds the rest as it calls `start_ticket`.
 - **Left again and again**: what three tickets or more left in the last 30 days,
   under one name each, and one ticket that settles all of it.
 - **The first screen**, while there is no ticket: the rule that asks agents for

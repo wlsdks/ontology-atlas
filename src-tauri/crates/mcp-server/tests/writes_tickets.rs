@@ -301,6 +301,7 @@ fn started_in(folder: &Path, asked: &str) {
         title: None,
         plan: Plan::default(),
         taker: Some(Taker {
+            began: None,
             agent: Some("claude".into()),
             place: store.place_of(folder).expect("a worktree"),
         }),

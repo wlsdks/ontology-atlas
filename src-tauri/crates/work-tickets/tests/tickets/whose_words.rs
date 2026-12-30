@@ -170,6 +170,7 @@ fn an_agent_goes_by_its_name_and_not_by_that_of_its_program_as_a_client() {
         ("some-new-agent", "some-new-agent"),
     ] {
         new.taker = Some(Taker {
+            began: None,
             agent: Some(client.into()),
             place: store.place_of(&shop.till()).expect("a worktree"),
         });

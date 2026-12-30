@@ -125,6 +125,7 @@ fn write(context: &CallContext<'_>, asked: Start) -> Result<ToolOutput, ToolErro
     };
     let agent = Some(context.client_name()).filter(|name| !name.trim().is_empty());
     let taker = Taker {
+        began: None,
         agent,
         place: here.place.clone(),
     };

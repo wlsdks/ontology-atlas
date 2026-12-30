@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use act_door::{Became, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{Act, Budget, Halt, List, Operation, Text, wire};
 use work_tickets::{
-    AskedIs, LeftLine, LineId, NewTicket, NotSettled, NotWritten, Plan, Taker, TicketNumber,
-    TicketStore, WrittenBy,
+    AskedIs, GitNow, LeftLine, LineId, NewTicket, NotSettled, NotWritten, Plan, Taker,
+    TicketNumber, TicketStore, WrittenBy,
 };
 
 use crate::compositions::tickets::act_failure::TicketActFailure;
@@ -59,8 +59,18 @@ pub(crate) struct Writing {
 
 impl Writing {
     fn taker(&self) -> Result<Option<Taker>, NotWritten> {
-        let place = self.worktree.as_deref().map(|it| self.store.place_of(it));
-        Ok(place.transpose()?.map(|place| Taker { agent: None, place }))
+        let Some(worktree) = &self.worktree else {
+            return Ok(None);
+        };
+        let mut place = self.store.place_of(worktree)?;
+        let went_on = GitNow::of(&self.store)?.went_on_from(&place)?;
+        let (start, began) = went_on.unzip();
+        place.start = start.or(place.start);
+        Ok(Some(Taker {
+            agent: None,
+            place,
+            began,
+        }))
     }
 }
 

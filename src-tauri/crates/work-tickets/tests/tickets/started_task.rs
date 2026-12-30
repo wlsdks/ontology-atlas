@@ -16,6 +16,7 @@ fn started(store: &TicketStore, folder: &Path, agent: Option<&str>) -> NewTicket
         title: None,
         plan: Plan::default(),
         taker: Some(Taker {
+            began: None,
             agent: agent.map(str::to_string),
             place: store.place_of(folder).expect("a worktree"),
         }),
@@ -26,6 +27,7 @@ fn started(store: &TicketStore, folder: &Path, agent: Option<&str>) -> NewTicket
 fn asks(store: &TicketStore, folder: &Path, agent: &str, may_change: &[&str]) -> Begun {
     let new = NewTicket {
         taker: Some(Taker {
+            began: None,
             agent: Some(agent.into()),
             place: store.place_of(folder).expect("a worktree"),
         }),
@@ -109,6 +111,7 @@ fn taking_the_ticket_of_a_start_by_its_number_gives_it_the_plan_only_on_its_own_
     let start = started(&store, &shop.till(), Some("claude"));
     store.begin(&start).expect("written");
     let by = |folder: &Path| Taker {
+        began: None,
         agent: Some("codex".into()),
         place: store.place_of(folder).expect("a worktree"),
     };

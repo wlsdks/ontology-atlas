@@ -349,6 +349,8 @@ pub struct Plan {
 pub struct Taker {
     pub agent: Option<String>,
     pub place: WorkPlace,
+    /// Of work that went on without a ticket; with none it begins as the ticket does.
+    pub began: Option<Moment>,
 }
 
 fn title_of(new: &NewTicket, asked: &str) -> String {
@@ -416,9 +418,8 @@ pub(crate) fn add_plan(page: &mut Page, plan: &Plan) {
     }
 }
 
-/// The work begins now; the day the ticket was written stays beside it.
 pub(crate) fn take(page: &mut Page, taker: &Taker, now: Moment) {
-    page.set("began", &moment_text(now));
+    page.set("began", &moment_text(taker.began.unwrap_or(now)));
     name_agent(page, taker);
     if let Some(start) = &taker.place.start {
         page.set("start", start);

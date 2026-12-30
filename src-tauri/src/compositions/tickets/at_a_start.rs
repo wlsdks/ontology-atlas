@@ -29,6 +29,7 @@ impl WritesTickets for TicketsAtAStart {
 fn write(work: &WorkToWriteDown<'_>) -> Result<Begun, NotWritten> {
     let store = TicketStore::of_until(work.folder, Instant::now() + LONGEST_LOOK)?;
     let taker = Taker {
+        began: None,
         agent: work.agent.map(str::to_owned),
         place: store.place_of(work.folder)?,
     };
