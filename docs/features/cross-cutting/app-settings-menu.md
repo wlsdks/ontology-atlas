@@ -30,7 +30,7 @@ routes: []
     left menu, Icons only (default) or Icons and names, which widens the rail from 52 to 64px at once; Concept
     detail, With code or Plain words, for the open folder (each folder keeps its own, keyed by its absolute
     path; it is set nowhere else). *Opening and closing*, in the app: what opens at launch (ask if several folders exist, the last
-    folder, or always ask) and, on a Mac, closing the window, opening at login and plan use in the menu bar.
+    folder, or always ask) and, on a Mac, closing the window, opening at login and plan use, in the menu bar and in the usage panel.
     *Moru*: how he stands on the screen (Face only, Small, Medium, Large), one choice over the two
     preferences his own menu writes, so Face only keeps the size he had; and Move while resting.
   - **Agents**: the chat's text size and the key that sends a message; Ask before every write, off by default;

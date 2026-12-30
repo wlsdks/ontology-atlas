@@ -60,7 +60,8 @@ export function useCodexUse(isLookedAt: boolean, nowMs: number): ShownCodexUse |
       if (!isGone && reply.kind === 'ok') setTold(reply.value);
     };
     void isOnThisComputer().then((isFound) => void (isGone || setIsHere(isFound)));
-    void take(false).then(() => take(true)).then(() => void (isGone || setHasAnswered(true)));
+    // A panel that closed meanwhile asks nothing.
+    void take(false).then(() => (isGone ? undefined : take(true))).then(() => void (isGone || setHasAnswered(true)));
     return () => {
       isGone = true;
     };

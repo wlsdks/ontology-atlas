@@ -115,11 +115,12 @@ function Limits({ limits, readAt, isOld, nowMs }: { limits: readonly Limit[]; re
   const tUsage = useTranslations('navRail.usage');
   const clock = useClockTime(nowMs);
   const resetsIn = useResetsIn(nowMs);
-  return limits.map(({ name, percent, level, resetsAt }) => {
+  return limits.map(({ name, percent, level, resetsAt }, index) => {
     const needsPerson = level === 'warning' && !isOld;
     const resets = resetsAt === null ? null : resetsIn(resetsAt);
     return (
-      <div key={name} className="col-span-full grid h-7 grid-cols-subgrid items-center">
+      // Two limits may last as long, and so have one name.
+      <div key={`${index} ${name}`} className="col-span-full grid h-7 grid-cols-subgrid items-center">
         <span className="text-[color:var(--color-text-secondary)]">{name}</span>
         <span className={cn('tabular-nums', needsPerson ? 'text-[color:var(--color-status-warning)]' : isOld && 'text-[color:var(--color-text-tertiary)]')}>{t('used', { percent })}</span>
         <span aria-hidden className="h-2 overflow-hidden rounded-micro bg-[color:var(--color-overlay-2)]">

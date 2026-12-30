@@ -566,13 +566,7 @@ fn register_operations<R: tauri::Runtime>(
         app.state::<app_shell::projects_folder::ProjectsFolder>()
             .desk(),
     );
-    let asked = app.clone();
-    compositions::codex_plan::operations::register(
-        catalogue,
-        &compositions::codex_plan::reads::Reads::of(move |asks| {
-            app_shell::plan_use::codex_told(&asked, asks)
-        }),
-    );
+    compositions::codex_plan::operations::register(catalogue, &what_codex_told(app));
     compositions::opens_with_mac::operations::register(
         catalogue,
         &compositions::opens_with_mac::reads::Reads::of(login_opening),
@@ -606,6 +600,15 @@ fn register_operations<R: tauri::Runtime>(
             WHAT_CLEARS_A_FOLDER,
         ),
     );
+}
+
+fn what_codex_told<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+) -> compositions::codex_plan::reads::Reads {
+    let app = app.clone();
+    compositions::codex_plan::reads::Reads::of(move |asks| {
+        app_shell::plan_use::codex_told(&app, asks)
+    })
 }
 
 fn what_goes_on_here<R: tauri::Runtime>(

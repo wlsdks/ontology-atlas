@@ -236,3 +236,15 @@ it('says that Codex told no figure where it answered with none', async () => {
   fireEvent.click(await screen.findByTestId('status-bar-usage'));
   await waitFor(() => expect(screen.getByTestId('usage-panel').querySelector('[data-account="codex"]')).toHaveTextContent(en.statusBar.notGiven));
 });
+
+it('asks Codex nothing once the panel is closed, also where it closed before the last figures were read', async () => {
+  told.accounts = [{ ...terminal, usage: figures(43) }];
+  let readLast: (reply: unknown) => void = () => undefined;
+  told.codex.mockImplementation(() => new Promise((done) => { readLast = done; }));
+  draw();
+  fireEvent.click(await screen.findByTestId('status-bar-usage'));
+  await waitFor(() => expect(told.codex).toHaveBeenCalledWith({ asks: false }));
+  act(() => usagePanel.close());
+  await act(async () => readLast({ kind: 'ok', value: null }));
+  expect(told.codex).not.toHaveBeenCalledWith({ asks: true });
+});
