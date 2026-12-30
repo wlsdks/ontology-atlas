@@ -23,10 +23,10 @@ vi.mock('@tauri-apps/api/core', () => ({
 type Removed = Became<'work_status_cleanup'>;
 type PutBack = Became<'work_status_cleanup_put_back'>;
 const REPOSITORY = '/work/shop';
-const items = ['one', 'two'].map(name => ({ key: `branch:${name}`, branch: name, sha: 'abc1234', worktree: name, place: `trees/${name}`, lastCommitAt: null }));
+const items = ['one', 'two'].map(name => ({ key: `branch:${name}`, branch: name, sha: 'abc1234', worktree: name, place: `trees/${name}`, lastCommitAt: null, isWithoutWork: false }));
 const plan: CleanupPlan = { baseBranch: 'main', fetch: 'fetched', fetchedAt: null, remove: items, kept: [] };
 const removed: Removed = { kind: 'done', did: { left: 'nothing', freeBeforeBytes: 10, freeAfterBytes: 20 } };
-const back = (did: 'whole' | 'settings-stopped'): PutBack => ({ kind: 'done', did });
+const back = (did: 'whole' | 'settings-stopped' | 'files-held'): PutBack => ({ kind: 'done', did });
 const keys = items.map(item => item.key).reverse();
 
 const UNREAD: AnswerOf<'acts_cut_off'> = { refused: { code: 'another-atlas', class: 'not-now', retry: { kind: 'never' } } };
@@ -44,7 +44,7 @@ const statuses = () => shown().rows.map(row => row.status);
 
 beforeEach(() => {
   native.invoke.mockReset();
-  cleanupPlanSeen.write('seen');
+  cleanupPlanSeen.write('seen-with-unused');
   cutOff = [];
   dismissed.mockReset();
 });
@@ -166,8 +166,8 @@ describe('the cleanup run', () => {
     expect(shown()).toMatchObject({ phase: 'failed', failure: 'offer-expired' });
   });
 
-  it('offers Put back again until every row is back whole', async () => {
-    const told: PutBack[][] = [[back('whole'), back('settings-stopped')], [back('whole')]];
+  it.each([['settings-stopped', 'settingsStopped'], ['files-held', 'filesHeld']] as const)('offers Put back again after %s until every row is back whole', async (did, status) => {
+    const told: PutBack[][] = [[back('whole'), back(did)], [back('whole')]];
     const offers = [keys, [items[0]!.key]];
     rust({
       ...removal(() => [removed, removed]),
@@ -175,7 +175,7 @@ describe('the cleanup run', () => {
     });
     await act(() => pressCleanup(REPOSITORY));
     await act(() => putBackRemoved());
-    expect(statuses()).toEqual(['settingsStopped', 'putBack']);
+    expect(statuses()).toEqual([status, 'putBack']);
     expect(canPutBack(shown())).toBe(true);
     await act(() => putBackRemoved());
     expect(statuses()).toEqual(['putBack', 'putBack']);

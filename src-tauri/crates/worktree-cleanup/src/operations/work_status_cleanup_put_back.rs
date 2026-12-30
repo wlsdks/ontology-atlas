@@ -35,6 +35,8 @@ pub(crate) enum CleanupRestored {
     FolderStopped,
     /// All of it is back but the branch's own settings, such as what it follows.
     SettingsStopped,
+    /// Its folder is back without the files that Git ignores and it alone had. Git holds them still.
+    FilesHeld,
     /// Nothing had been removed of it.
     StillStands,
 }

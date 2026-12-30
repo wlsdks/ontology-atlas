@@ -829,16 +829,49 @@ fn login_opening() -> LoginOpening {
 fn needs_of_running<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
 ) -> work_status::running::NeedsOfRunning {
-    let app = app.clone();
+    let (app, of_tasks) = (app.clone(), app.clone());
     work_status::running::NeedsOfRunning {
+        task_folders: Arc::new(move || {
+            let started = of_tasks.try_state::<started_work::StartedWork>()?;
+            work_status::running::folders_of_tasks(&started)
+        }),
         open_task_folders: Arc::new(move || {
             let started = app.try_state::<started_work::StartedWork>();
             started.map_or_default(|started| work_status::running::folders_of_open_tasks(&started))
         }),
         #[cfg(not(windows))]
         turns_of_an_offer: app_shell::act_door::turns_of_an_offer(),
+        #[cfg(not(windows))]
+        holds_files: HOLDS_FILES,
     }
 }
+
+/// How clean-up keeps the ignored files that a worktree alone has.
+#[cfg(not(windows))]
+const HOLDS_FILES: work_status::running::HoldsFiles = {
+    use branch_acts::holding;
+    use work_status::running::{FilesHeld, HeldAt, HoldsFiles, IntoFolder};
+
+    HoldsFiles {
+        hold: |turn, folder, files| {
+            let held = holding::Held::of_ignored(turn, folder, files, "cleanup").ok()?;
+            let (name, commit) = (held.name.clone(), held.points_at().to_string());
+            Some(FilesHeld {
+                at: HeldAt { name, commit },
+                is_all_of: Box::new(move |folder| held.is_all_of(folder)),
+            })
+        },
+        give_back: |turn, folder, at, into| {
+            let into = match into {
+                IntoFolder::Standing => holding::Into::Standing,
+                IntoFolder::New => holding::Into::New,
+            };
+            let given = holding::give_back(turn, folder, &at.name, &at.commit, into);
+            given == holding::GivenBack::Whole
+        },
+        let_go: |turn, folder, at| holding::let_go(turn, folder, &at.name, &at.commit),
+    }
+};
 
 fn chosen_projects(app: &tauri::AppHandle) -> folder_projects::Desk {
     let folder = app.state::<app_shell::projects_folder::ProjectsFolder>();

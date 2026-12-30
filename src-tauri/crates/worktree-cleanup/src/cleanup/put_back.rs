@@ -14,6 +14,7 @@ use crate::operations::{
     WorkStatusCleanupPutBack, WorkStatusCleanupPutBackInput,
 };
 use agents_at_work::repository_refused::RepositoryRefused;
+use agents_at_work::running::{HeldAt, IntoFolder};
 use git_calls::changed::{Changed, changed};
 
 /// What stands where the branch and the folder were.
@@ -94,6 +95,7 @@ impl Performs<WorkStatusCleanupPutBack> for Cleaning {
             CleanupRestored::Whole => "done",
             CleanupRestored::FolderTaken | CleanupRestored::FolderStopped => "branch-only",
             CleanupRestored::SettingsStopped => "without-settings",
+            CleanupRestored::FilesHeld => "without-files",
             CleanupRestored::StillStands => "stood",
         }
     }
@@ -135,8 +137,22 @@ impl Performs<WorkStatusCleanupPutBack> for Cleaning {
             match &places.folder {
                 Some(WorktreeNow::Gone | WorktreeNow::RecordOnly) => {}
                 Some(WorktreeNow::Stands(branch)) if *branch == removed.branch => {
+                    let restored = match &removed.files {
+                        None => CleanupRestored::StillStands,
+                        Some(files) => {
+                            if !self.are_back(
+                                cleared.turn(),
+                                &worktree.path,
+                                files,
+                                IntoFolder::Standing,
+                            ) {
+                                return Became::Done(CleanupRestored::FilesHeld);
+                            }
+                            CleanupRestored::Whole
+                        }
+                    };
                     self.last_removal.forget(removed.press, &removed.key);
-                    return Became::Done(CleanupRestored::StillStands);
+                    return Became::Done(restored);
                 }
                 _ => {
                     return without_folder(
@@ -154,6 +170,11 @@ impl Performs<WorkStatusCleanupPutBack> for Cleaning {
                     );
                 }
                 Became::Unknown => return Became::Unknown,
+            }
+            if let Some(files) = &removed.files
+                && !self.are_back(cleared.turn(), &worktree.path, files, IntoFolder::New)
+            {
+                return Became::Done(CleanupRestored::FilesHeld);
             }
         }
         if !is_whole {
@@ -173,6 +194,17 @@ impl Performs<WorkStatusCleanupPutBack> for Cleaning {
         std::iter::once(Claim::act::<WorkStatusCleanup>())
             .chain(repository)
             .collect()
+    }
+}
+
+impl Cleaning {
+    /// Whether all of `files` are in `folder` again; until then they are held still.
+    fn are_back(&self, turn: &Turn, folder: &Path, files: &HeldAt, into: IntoFolder) -> bool {
+        let is_whole = (self.holds_files.give_back)(turn, folder, files, into);
+        if is_whole {
+            (self.holds_files.let_go)(turn, folder, files);
+        }
+        is_whole
     }
 }
 

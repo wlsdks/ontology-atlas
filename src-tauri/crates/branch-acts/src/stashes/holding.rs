@@ -85,10 +85,20 @@ impl Holdable {
     /// Of the worktree whose top is `top`, where all of it could be held, with no word of what Git
     /// ignores there. It changes nothing.
     pub fn read(top: &Path) -> Result<Self, NotHeld> {
+        let seen = Self::read_on_any_head(top)?;
+        if seen.branch.is_empty() {
+            return Err(NotHeld::NoBranch);
+        }
+        Ok(seen)
+    }
+
+    /// The same, with no name for its branch where none is checked out.
+    fn read_on_any_head(top: &Path) -> Result<Self, NotHeld> {
         let here = Here::read(top)?;
-        let (Some(branch), Some(head)) = (here.branch.clone(), here.head.clone()) else {
+        let Some(head) = here.head.clone() else {
             return Err(NotHeld::NoBranch);
         };
+        let branch = here.branch.clone().unwrap_or_default();
         if is_any(top) {
             return Err(NotHeld::Unfinished);
         }
@@ -115,7 +125,7 @@ impl Holdable {
 
     /// Whether `top` has the same files by name, those Git ignores left out.
     fn is_read_again(&self, top: &Path) -> bool {
-        Self::read(top).is_ok_and(|now| {
+        Self::read_on_any_head(top).is_ok_and(|now| {
             (&now.branch, &now.head, &now.files) == (&self.branch, &self.head, &self.files)
         })
     }
@@ -142,13 +152,29 @@ pub struct Held {
 }
 
 impl Held {
+    /// Holds `ignored`, files that Git ignores in `top`, where nothing else there is uncommitted, on a
+    /// branch or none. `whose` as in [`Self::make`].
+    pub fn of_ignored(
+        turn: &Turn,
+        top: &Path,
+        ignored: &[String],
+        whose: &str,
+    ) -> Result<Self, NotHeld> {
+        let mut seen = Holdable::read_on_any_head(top)?;
+        if !seen.files.is_empty() {
+            return Err(NotHeld::Files(seen.files));
+        }
+        seen.ignored = ignored.to_vec();
+        Self::make(turn, top, &seen, whose)
+    }
+
     /// Holds what `seen` says of `top`, for `whose`: letters, digits and `-` alone.
     fn make(turn: &Turn, top: &Path, seen: &Holdable, whose: &str) -> Result<Self, NotHeld> {
         if !seen.is_read_again(top) || !is_one_name(whose) {
             return Err(NotHeld::Stopped);
         }
         let here = Here {
-            branch: Some(seen.branch.clone()),
+            branch: Some(seen.branch.clone()).filter(|name| !name.is_empty()),
             head: Some(seen.head.clone()),
         };
         let (changes, places, staged) = if seen.files.is_empty() && seen.ignored.is_empty() {
@@ -181,7 +207,7 @@ impl Held {
     }
 
     /// Whether `top` holds this and nothing else, asked right before its folder goes.
-    fn is_all_of(&self, top: &Path) -> bool {
+    pub fn is_all_of(&self, top: &Path) -> bool {
         let files = HeldFiles::of(top);
         let is_same = |(name, mine): &(Vec<u8>, Option<FileBytes>)| {
             let now = Stands::at(&files.path(name));
@@ -201,7 +227,7 @@ impl Held {
     }
 
     /// Lets go of it again, where the folder stays.
-    fn let_go(&self, turn: &Turn, top: &Path) {
+    pub fn let_go(&self, turn: &Turn, top: &Path) {
         let_go(turn, top, &self.name, &self.points_at);
     }
 }

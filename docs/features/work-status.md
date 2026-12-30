@@ -662,7 +662,7 @@ rare, does not start after that until the next build, so the note then promises 
 busy, until it is gone; pressed while Atlas still looks for what may go, it is kept and ends
 the clear at its first folder. A clear goes on while something else is open; the line then says when it
 ended and how much free space grew, once to a screen reader. A second press while one goes on, or within half a
-second, does nothing. With nothing left to clear the button is **Clean up merged**, below,
+second, does nothing. With nothing left to clear the button is **Clean up worktrees**, below,
 when Git knows of a merged worktree. The amount is rounded down, to 5 GB above 20. Sizes of the disk count
 1 GB as 1,000,000,000 bytes, as macOS does. The free
 figure is read each second while an amount is measured or a clear goes on, else each minute;
@@ -767,7 +767,7 @@ Unfinished (files not committed, or commits not merged), No changes, and Merged.
 A line gives the branch, its sessions, the files not committed as a count and a
 square each with the newest brightest, or its commits, then how far it is behind
 and its last commit, and how old the read is.
-**Clean up merged** stands at Merged with no count, since the press asks origin first and
+**Clean up worktrees** stands at Merged with no count, since the press asks origin first and
 can find more, a branch without a worktree among them; the question counts what goes. The Git screen's Ontology leads here when a
 worktree is merged. A pair of branches that collides shows as **1 conflict**, a
 link that opens Harness › Conflicts, while the repository is the one Harness reads.
@@ -921,21 +921,32 @@ motion everything appears in place. A wait, the result of the person's own act,
 and a load read that fails or returns are each spoken once; no step, time or
 figure is.
 
-## Clean up merged
+## Clean up worktrees
 
 When the repository has a worktree besides the main checkout, Worktrees offers
-**Clean up merged**, at Merged (macOS app; not on Windows, which reads no process's working
+**Clean up worktrees**, at Merged (macOS app; not on Windows, which reads no process's working
 folder). One press runs `git fetch --prune origin` (the `git-remote` outbound
 row), then Rust lists every worktree and local branch whose head
 `origin/<base>` holds by the merged rule above, and keeps any of them that is
-the main checkout or the base, has no commit of its own (never moved, or on the
-base's own line), has uncommitted or untracked
+the main checkout or the base, is the folder of a task Atlas lists, also where Git moved it (its own card
+clears it away), may be one because a task of that list could not be read, has no commit of its own (never moved, or on the
+base's own line) and was used within a day, has uncommitted or untracked
 changes, a live lock, any of the person's processes working inside (an idle
-terminal shell included), a folder outside the repository folder, an
+terminal shell included), an
 `origin/<branch>` with commits it lacks, a nested `.git`, a secret name, or an
-ignored path the main checkout does not also have, ignored, at the same place. It keeps one
-that holds another worktree or a `.git` at any depth, one with a secret name at any depth of an ignored folder (`node_modules` and a build cache
-marked with `CACHEDIR.TAG` aside), one with more ignored files than it
+ignored path that no build or package manager makes again and the main checkout does not also have, ignored,
+at the same place. Where the folder lies makes no difference. A use is a write to its head, its index, its top
+folder or its build output. One without a commit of its own also stays while a commit is named by its logs
+alone. An ignored file in a folder both have, which the main checkout lacks or has with other bytes and no build
+makes, goes into Git first, under `refs/atlas/tidied/cleanup/`, is read back and compared, and Put back brings
+it. Git keeps it for 30 days, also after Atlas closed: `git worktree add --detach <folder> <ref>^1`, then `git stash apply <ref>`
+in that folder, takes it out. A folder with a tool's own name (`.next`, `.nuxt`, `.svelte-kit`, `.turbo`, `.parcel-cache`,
+`.gradle`, `__pycache__`) goes unheld, as a build's does. Right before the folder goes, Atlas compares once more, and
+a file written since keeps it. Above 200 MB or 20,000 such
+files the worktree stays. A build folder is known by what the tool wrote in it: Cargo's
+`.rustc_info.json`, or a `CACHEDIR.TAG` with its standard first line. It keeps one
+that holds another worktree or a `.git` at any depth, one with a secret name at any depth of an ignored folder (`node_modules` and Cargo's
+`target` aside, and a marked cache where the main checkout has that folder too), one with more ignored files than it
 looks through (a million entries) or a folder it cannot read, one with a submodule, which Git refuses to remove, and a
 worktree and its branch while a rebase, merge, pick, revert, `git am` or bisect is unfinished.
 A failed fetch judges from the last fetched `origin/<base>` and says when that

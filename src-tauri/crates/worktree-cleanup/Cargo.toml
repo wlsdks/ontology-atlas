@@ -51,12 +51,15 @@ ts-rs = "12.0.1"
 actor-kit = { path = "../actor-kit", features = ["test-hooks"] }
 agents-at-work = { path = "../agents-at-work", features = ["test-hooks", "typescript"] }
 atlas-contract = { path = "../atlas-contract", features = ["typescript"] }
+branch-acts = { path = "../branch-acts" }
 confined-files = { path = "../confined-files", features = ["test-hooks"] }
 git-calls = { path = "../git-calls", features = ["test-hooks"] }
+git-review = { path = "../git-review", features = ["test-hooks"] }
 granted-vault = { path = "../granted-vault", features = ["test-hooks", "typescript"] }
 machine-calls = { path = "../machine-calls", features = ["test-hooks"] }
 machine-facts = { path = "../machine-facts", features = ["test-hooks"] }
 model-calls = { path = "../model-calls", features = ["test-hooks", "typescript"] }
+shown-changes = { path = "../shown-changes", features = ["test-hooks"] }
 vault-index = { path = "../vault-index", features = ["test-hooks"] }
 
 [lints]

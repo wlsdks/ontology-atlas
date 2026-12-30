@@ -34,7 +34,7 @@ function WorkingMark({ working }: { working: boolean }) {
   );
 }
 
-function ItemName({ branch, worktree }: { branch: string | null; worktree: string | null }) {
+function ItemName({ branch, worktree, isUnused = false }: { branch: string | null; worktree: string | null; isUnused?: boolean }) {
   const t = useTranslations('workStatus.cleanup');
   return (
     <span className="flex min-w-0 flex-1 items-center gap-2">
@@ -42,6 +42,7 @@ function ItemName({ branch, worktree }: { branch: string | null; worktree: strin
         {branch ? <BranchName branch={branch} /> : <span className="font-mono">{worktree}</span>}
       </span>
       {worktree === null ? <span className={cn('shrink-0', TEXT_TERTIARY)}>{t('row.branchOnly')}</span> : null}
+      {isUnused ? <span className={cn('shrink-0', TEXT_TERTIARY)}>{t('row.unused')}</span> : null}
     </span>
   );
 }
@@ -61,7 +62,7 @@ export function CleanupDialog({ state, actions }: { state: CleanupState; actions
   const failure = useFailureLookup();
   const { phase } = state;
   const busy = phase === 'fetching' || phase === 'removing' || state.putBack === 'running';
-  const title = phase === 'confirm' ? t('first.title', { base: comparedWith })
+  const title = phase === 'confirm' ? t('first.title')
     : phase === 'done' ? t(`title.${STANDING_WORDS[cleanupStanding(state)]}`)
       : phase === 'nothing' ? t('title.nothing')
         : t('title.running');
@@ -111,7 +112,7 @@ export function CleanupDialog({ state, actions }: { state: CleanupState; actions
               return (
                 <li key={row.item.key} data-cleanup-row={row.status} className="flex min-h-8 flex-wrap items-center gap-x-3 px-2.5 py-1">
                   <WorkingMark working={row.status === 'removing' || row.status === 'puttingBack'} />
-                  <ItemName branch={row.item.branch} worktree={row.item.worktree} />
+                  <ItemName branch={row.item.branch} worktree={row.item.worktree} isUnused={row.item.isWithoutWork} />
                   <span className={needsRead ? 'basis-full pl-6.5 text-label leading-label text-[color:var(--color-status-warning)]' : cn('shrink-0 text-right', TEXT_TERTIARY, row.status === 'removed' && 'font-mono')}>{text}</span>
                 </li>
               );

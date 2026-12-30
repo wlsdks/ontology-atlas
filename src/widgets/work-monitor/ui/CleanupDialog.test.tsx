@@ -13,6 +13,7 @@ const item = (index: number, worktree = true): CleanupItem => ({
   worktree: worktree ? `feat-slice-${index}` : null,
   place: worktree ? `.claude/worktrees/feat-slice-${index}` : null,
   lastCommitAt: '2025-12-17T19:33:20Z',
+  isWithoutWork: false,
 });
 
 const kept: CleanupKept[] = [
@@ -58,7 +59,7 @@ function removingThreeOfEleven(): CleanupState {
 describe('CleanupDialog', () => {
   it('fetching says it checks origin and offers Hide', () => {
     const dialog = show({ ...IDLE_CLEANUP, phase: 'fetching', open: true });
-    expect(dialog).toHaveTextContent('Cleaning up merged work');
+    expect(dialog).toHaveTextContent('Cleaning up');
     expect(screen.getByTestId('cleanup-fetch')).toHaveTextContent('Checking origin for what main holds…');
     expect(screen.getByTestId('cleanup-hide')).toBeInTheDocument();
   });
@@ -66,8 +67,8 @@ describe('CleanupDialog', () => {
   it('the first press shows the plan, its kept groups, and Cancel holds the focus', () => {
     const planned = plan(3);
     const dialog = show({ ...IDLE_CLEANUP, phase: 'confirm', open: true, plan: planned, rows: rowsOf(planned) });
-    expect(dialog).toHaveTextContent('Remove what is already in origin/main?');
-    expect(dialog).toHaveTextContent('found 3 worktrees and branches whose last commit origin/main already holds');
+    expect(dialog).toHaveTextContent('Remove these worktrees and branches?');
+    expect(dialog).toHaveTextContent('found 3 worktrees and branches whose work origin/main already holds, or that nobody used for a day');
     expect(screen.getByTestId('cleanup-confirm')).toHaveTextContent('Remove 3');
     expect(screen.getByTestId('cleanup-cancel')).toHaveFocus();
     expect(within(screen.getByTestId('cleanup-rows')).getAllByText('Waiting')).toHaveLength(3);
@@ -77,13 +78,13 @@ describe('CleanupDialog', () => {
 
   it('with nothing to remove it names every worktree it kept under why', () => {
     const { lastCommitAt, sha } = item(1);
-    const stays = (branch: string | null, worktree: string, kind: 'main' | 'base' | 'no-work'): CleanupKept => ({ item: { key: worktree, branch, sha, worktree, place: worktree, lastCommitAt }, reason: { kind } });
+    const stays = (branch: string | null, worktree: string, kind: 'main' | 'base' | 'no-work'): CleanupKept => ({ item: { key: worktree, branch, sha, worktree, place: worktree, lastCommitAt, isWithoutWork: false }, reason: { kind } });
     const planned = { ...plan(0), kept: [stays('fix/old-merged', 'old-merged', 'no-work'), stays('main', 'second', 'base'), stays('main', 'shop', 'main')] };
     show({ ...IDLE_CLEANUP, phase: 'nothing', open: true, plan: planned });
     const list = screen.getByTestId('cleanup-kept');
     expect(list).toHaveTextContent('3 kept');
     expect([...list.querySelectorAll('[data-kept-group]')].map(group => [group.querySelector('h4')!.textContent, group.querySelector('li')!.textContent])).toEqual([
-      ['No commit of its own: nothing was committed there yet, or main already moved onto it1', 'fix/old-merged'],
+      ['No commit of its own. It can go once nobody used it for a day.1', 'fix/old-merged'],
       ['It is on main itself1', 'second'],
       ['The main checkout, which cleaning up never removes1', 'main'],
     ]);

@@ -11,6 +11,7 @@ const PATHS_SHOWN = 3;
 const KEPT_WORDS = {
   'not-in-base': 'notInBase',
   'in-other': 'inOther',
+  'commits-in-log-only': 'commitsInLogOnly',
   uncommitted: 'uncommitted',
   agent: 'agent',
   terminal: 'terminal',
@@ -25,7 +26,8 @@ const KEPT_WORDS = {
   'in-progress': 'inProgress',
   settings: 'settings',
   'origin-ahead': 'originAhead',
-  outside: 'outside',
+  task: 'task',
+  'tasks-unknown': 'tasksUnknown',
   changed: 'changed',
   'git-stopped': 'gitStopped',
   main: 'main',
@@ -103,7 +105,8 @@ export function useRowWords(): (row: CleanupRow) => { text: string; needsRead: b
       case 'folderStopped':
         return warns(t(`putBack.${status}`, { place }));
       case 'settingsStopped':
-        return warns(t('putBack.settingsStopped'));
+      case 'filesHeld':
+        return warns(t(`putBack.${status}`));
       case 'unknown':
         return warns(item.worktree === null ? t('row.unknownBranch') : t('row.unknown', { place }));
       case 'leftUnknown':

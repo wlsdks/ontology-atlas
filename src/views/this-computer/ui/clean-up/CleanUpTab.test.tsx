@@ -32,7 +32,7 @@ const tree = (id: string): WorktreeRow => ({
   id, path: `/shop/trees/${id}`, branch: `feat/${id}`, head: 'abc', mainCheckout: false, missing: false, standing: 'ahead', ahead: 1, lastCommitAt: 1, lastCommitAuthor: null, lock: null, agentProcesses: [],
 });
 const MAIN: WorktreeRow = { ...tree('main'), path: '/shop', branch: 'main', mainCheckout: true };
-const item = (id: string): CleanupItem => ({ key: `branch:feat/${id}`, branch: `feat/${id}`, sha: 'abc1234', worktree: id, place: `trees/${id}`, lastCommitAt: null });
+const item = (id: string): CleanupItem => ({ key: `branch:feat/${id}`, branch: `feat/${id}`, sha: 'abc1234', worktree: id, place: `trees/${id}`, lastCommitAt: null, isWithoutWork: false });
 const planOf = (...ids: string[]): CleanupPlan => ({ baseBranch: 'main', fetch: 'fetched', fetchedAt: null, remove: ids.map(item), kept: [] });
 const held = (worktreeId: string, heldGb: number, cacheGb = 0): WorktreeOnDisk => ({ worktreeId, heldBytes: heldGb * GB, wholeProfileBytes: cacheGb * GB, outputStays: null });
 
@@ -158,6 +158,16 @@ it('keeps what it told of the removal once Work let that go, without the Put bac
   act(() => closeCleanupDialog());
   expect(row('done')).toHaveAttribute('data-gone', 'true');
   expect(screen.queryByTestId('clean-up-put-back')).toBeNull();
+});
+
+it('says that a worktree too small for a bar went', async () => {
+  says.disk = { ...measured, figure: { ...measured.figure!, worktrees: [held('done', 0.4), held('large', 30, 20), held('small', 12, 8)] } };
+  await open();
+  expect(row('done')).toHaveTextContent(words.small);
+  await pressAll();
+  await ended();
+  expect(row('done')).toHaveTextContent(words.removed);
+  expect(row('done')).not.toHaveTextContent(words.small);
 });
 
 it('says why a branch did not go, and opens the tile to every name', async () => {

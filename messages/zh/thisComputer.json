@@ -73,16 +73,17 @@
     "used": "已用",
     "press": "清理 {size} GB",
     "nothing": "现在没有可清理的内容",
-    "foundMore": "发现新合并的内容",
+    "foundMore": "还有可以删除的内容",
     "checking": "正在检查 {base}",
     "removing": "正在删除",
+    "removed": "已删除",
     "clearing": "正在清除",
     "turn": "{at} / {of}",
     "stopping": "清除完这个文件夹后停止",
     "awaiting": "正在等待空间恢复",
     "freed": "已腾出 {size} GB",
     "again": "重新清除 {size} GB",
-    "merged": "已合并的工作树和分支",
+    "merged": "要删除的工作树和分支",
     "mergedNote": "可用“放回”重新创建",
     "cache": "构建缓存",
     "cacheNote": "文件夹和代码都会保留。下次构建从头开始。",
@@ -103,6 +104,7 @@
     "why": {
       "main": "主检出",
       "notInBase": "尚未进入 {base}",
+      "commitsInLogOnly": "有不在任何分支上的提交",
       "uncommitted": "未提交的更改",
       "agent": "代理正在工作",
       "terminal": "终端已打开",
@@ -115,11 +117,14 @@
       "originAhead": "origin 有新提交",
       "putBack": "已放回",
       "noWork": "还没有提交",
+      "task": "在“工作”中开始",
+      "tasksUnknown": "任务未全部读取",
       "inProgress": "Git 操作未完成",
       "holdsWorktree": "包含另一个工作树",
       "liveLock": "已被会话锁定",
       "base": "在 {base} 分支上",
       "needsLook": "需要查看"
-    }
+    },
+    "unused": "超过一天未使用"
   }
 }

@@ -208,15 +208,15 @@
     "chooseNamed": "Choose {name}"
   },
   "cleanup": {
-    "button": "Clean up merged",
-    "buttonHint": "Fetches origin, then removes worktrees and branches whose work is already in {base}",
+    "button": "Clean up worktrees",
+    "buttonHint": "Fetches origin, then removes worktrees and branches whose work is in {base}, and worktrees unused for a day",
     "first": {
-      "title": "Remove what is already in {base}?",
-      "body": "It found {count, plural, one {# worktree or branch} other {# worktrees and branches}} whose last commit {base} already holds. It skips anything with uncommitted changes, a program open in its folder, or ignored files your main checkout does not have. Every commit stays in {base}, and Put back restores the branches and folders.",
+      "title": "Remove these worktrees and branches?",
+      "body": "It found {count, plural, one {# worktree or branch} other {# worktrees and branches}} whose work {base} already holds, or that nobody used for a day, also outside the project folder. It keeps one with uncommitted changes, a program open in it, or an ignored folder your main checkout does not have, unless a build makes it again. Put back restores the branches and folders, with the files that only they had.",
       "confirm": "Remove {count}"
     },
     "title": {
-      "running": "Cleaning up merged work",
+      "running": "Cleaning up",
       "done": "Cleaned up",
       "puttingBack": "Putting back",
       "partlyBack": "Partly put back",
@@ -246,13 +246,15 @@
       "unknown": "Atlas could not tell whether this folder was removed. Look at {place} in your repository, then clean up again.",
       "unknownBranch": "Atlas could not tell whether this branch was removed. Run git branch in a terminal to see, then clean up again.",
       "folderLeft": "Git dropped this worktree but could not delete all of its folder, so its branch is kept. Look at {place} in your repository and delete what you do not need.",
-      "stillStands": "It still stands: nothing had been removed"
+      "stillStands": "It still stands: nothing had been removed",
+      "unused": "Unused for a day"
     },
     "freed": "About {size} of disk space freed",
     "kept": {
       "heading": "{count} kept",
       "notInBase": "Not in {base} yet",
       "inOther": "In {branch}, which is not in {base} yet",
+      "commitsInLogOnly": "Its Git log names commits that no branch or tag has. Make a branch at them with git branch, or remove it with git worktree remove in a terminal.",
       "uncommitted": "Uncommitted changes",
       "agent": "An agent is working in it",
       "terminal": "A terminal is open in its folder. Close it, then clean up again.",
@@ -263,13 +265,14 @@
       "filtered": "Holds {paths}, which only Git in your own terminal can write back. Remove it there with git worktree remove.",
       "settings": "Some of this repository's Git settings apply only in certain places, so Atlas could not check what putting it back would start. If you know these settings, remove it in a terminal with git worktree remove.",
       "originAhead": "origin has commits this branch lacks",
-      "outside": "Its folder is outside this repository's folder, so Atlas leaves it. In a terminal, git worktree remove deletes it.",
+      "task": "A task started in Work. It stays so that you can go back to its chat. Clear away now on its card clears it.",
+      "tasksUnknown": "Atlas could not read every task in Work, and this may be one, so it stays. Open Work and look at the task it could not read.",
       "changed": "Changed after Atlas checked it",
       "gitStopped": "Git stopped before removing it. Running git worktree remove in a terminal shows why.",
       "morePaths": "{paths} and {more} more",
       "main": "The main checkout, which cleaning up never removes",
       "base": "It is on {base} itself",
-      "noWork": "No commit of its own: nothing was committed there yet, or {base} already moved onto it",
+      "noWork": "No commit of its own. It can go once nobody used it for a day.",
       "putBack": "Atlas put it back, so it leaves it alone. Delete it by hand if it should go.",
       "folderGone": "Its folder is gone, and Git still lists it. Run git worktree prune in a terminal.",
       "unmatched": "Atlas could not match it to Git's own record",
@@ -280,14 +283,15 @@
     },
     "putBack": {
       "button": "Put back",
-      "note": "Put back restores the branches and folders. Build folders such as node_modules and target return with your next install or build.",
+      "note": "Put back restores the branches and folders, with the files that only they had. Build folders such as node_modules and target return with your next install or build.",
       "done": "{count, plural, one {# of {total} is back in place.} other {# of {total} are back in place.}}",
       "partly": "Not put back: a branch or folder named {name} exists now.",
       "folderTaken": "The branch is back, but its folder is not: something is at {place} now. Move it away, then put back again.",
       "folderStopped": "The branch is back, but Git did not make its folder again. Put back again, or run git worktree add in a terminal to see why.",
       "unknown": "Atlas could not tell whether this was put back. Look at {place} in your repository.",
       "unknownBranch": "Atlas could not tell whether this branch was put back. Run git branch in a terminal to see.",
-      "settingsStopped": "It is back, but Git did not restore all of the branch's settings, such as the branch it follows. Put back again, or set them with git config in a terminal."
+      "settingsStopped": "It is back, but Git did not restore all of the branch's settings, such as the branch it follows. Put back again, or set them with git config in a terminal.",
+      "filesHeld": "The folder is back, but not all of the files that only it had. Git still keeps them: put back again."
     },
     "header": {
       "running": "Cleaning up · {done} of {total}",

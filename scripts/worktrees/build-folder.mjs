@@ -4,13 +4,14 @@
  * units a folder keeps. Cargo 1.100 gives every package a folder under `<profile>/build/`, and every
  * unit (one package compiled one way) a folder inside it named by 16 hexadecimal digits.
  */
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { holdLock } from '../lib/heavy-slots.mjs';
 
 /** The files Cargo locks in a profile folder while it builds there. */
-const LOCK_FILES = ['.cargo-lock', '.cargo-build-lock', '.cargo-artifact-lock'];
+const CARGO_LOCK = '.cargo-lock';
+const LOCK_FILES = [CARGO_LOCK, '.cargo-build-lock', '.cargo-artifact-lock'];
 const UNIT = /^[0-9a-f]{16}$/;
 
 export function foldersIn(folder) {
@@ -109,8 +110,10 @@ export function unusedUnits(build, cutoff) {
 /**
  * Holds every lock Cargo takes in a profile folder, so no build runs there meanwhile. Resolves the
  * function that lets go, or null when a build holds one, or the folder has no lock file to hold.
+ * A folder that was cloned and never built in has none; `makesLock` makes it as Cargo's first build would.
  */
-export async function holdProfile(profileFolder, { wait = 0 } = {}) {
+export async function holdProfile(profileFolder, { wait = 0, makesLock = false } = {}) {
+  if (makesLock) writeFileSync(path.join(profileFolder, CARGO_LOCK), '', { flag: 'a' });
   const files = LOCK_FILES.map((name) => path.join(profileFolder, name)).filter((file) => existsSync(file));
   if (files.length === 0) return null;
   const held = [];

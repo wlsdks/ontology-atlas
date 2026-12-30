@@ -1,9 +1,12 @@
 //! Which worktrees and local branches `origin/<base>` already holds and from which nothing can be
 //! lost. One read builds the plan; the same read, taken again for one item, is its re-check.
 
+use self::only_here::NotCompared;
 use act_door::Turns;
 use std::collections::{HashMap, HashSet};
+use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 use super::occupants::{Holder, held_by};
 use crate::operations::{FetchState, KeptReason};
@@ -18,12 +21,16 @@ use hardened_git::{
     worktree_listing,
 };
 
+mod last_use;
+mod only_here;
 pub mod staying;
 
 /// A kept row names at most this many paths; the rest are counted.
 const PATHS_SHOWN: usize = 3;
 /// More ignored entries than this in one worktree are not checked one by one: it is kept.
 const IGNORED_CHECK_CAP: usize = 400;
+/// One without work of its own goes only once nobody used it for this long.
+const UNUSED_FOR: Duration = Duration::from_hours(24);
 /// Claude Code's own settings for one person; never in Git, so never restorable.
 const LOCAL_SETTINGS: &str = ".claude/settings.local.json";
 
@@ -43,7 +50,9 @@ pub(super) struct FetchOutcome {
 pub(super) enum Guard {
     InBase,
     Moved,
-    Outside,
+    LastUse,
+    OnlyHere,
+    Task,
     Lock,
     Holders,
     Filtered,
@@ -84,16 +93,28 @@ pub(super) struct Item {
     pub(super) sha: String,
     pub(super) worktree: Option<WorktreeTarget>,
     pub(super) last_commit_at: Option<i64>,
+    /// No commit was made here that the base branch then took.
+    pub(super) is_without_work: bool,
     /// The branch's own settings, put back with it.
     pub(super) settings: Vec<(String, String)>,
-    /// The ignored entries that would go with the worktree, as `git status` names them.
-    pub(super) ignored: Vec<String>,
+    /// As `git status` names them.
+    pub(super) ignored: Ignored,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) struct Ignored {
+    pub(super) entries: Vec<String>,
+    /// The files of `entries` that the main checkout does not hold with the same bytes, and no build
+    /// makes again.
+    pub(super) only_here: Vec<String>,
+    /// The main checkout they were compared with.
+    main: PathBuf,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Verdict {
     /// With the ignored entries that go too.
-    Remove(Vec<String>),
+    Remove(Ignored),
     Keep(KeptReason),
     /// Not a cleanup candidate, and no worktree the page shows: a branch alone that never moved.
     Unlisted,
@@ -129,6 +150,8 @@ pub(super) struct Census {
     /// Held by an unfinished operation, whose worktree Git lists without a branch.
     held: HashSet<String>,
     holders: Option<Vec<Holder>>,
+    /// The folder of every task Atlas lists; `None` where that is not known.
+    tasks: Option<HashSet<PathBuf>>,
     off: HashSet<Guard>,
 }
 
@@ -171,6 +194,7 @@ impl Census {
     pub(super) fn read(
         root: &Path,
         holders: Option<Vec<Holder>>,
+        tasks: Option<Vec<PathBuf>>,
         fetch: FetchState,
     ) -> Result<Self, &'static str> {
         let common_dir = common_dir_of(root).ok_or("unreadable")?;
@@ -262,6 +286,10 @@ impl Census {
             origin,
             held,
             holders,
+            tasks: tasks.map(|folders| {
+                let real = |folder: &PathBuf| normalize(&folder.to_string_lossy());
+                folders.iter().map(real).collect()
+            }),
             off: HashSet::new(),
         })
     }
@@ -286,11 +314,16 @@ impl Census {
     pub(super) fn items(&self) -> Vec<(Item, Verdict)> {
         self.candidates()
             .into_iter()
-            .map(|candidate| {
+            .map(|mut candidate| {
+                candidate.item.is_without_work = self.is_without_work(&candidate.item);
                 let verdict = self.verdict(&candidate);
                 (candidate.item, verdict)
             })
             .collect()
+    }
+
+    fn is_without_work(&self, item: &Item) -> bool {
+        self.first_parent.contains(&item.sha) || !self.moved_since_created(item)
     }
 
     fn verdict(&self, candidate: &Candidate) -> Verdict {
@@ -327,8 +360,9 @@ impl Census {
                     .as_ref()
                     .map(|(entry, id)| Self::target(entry, self.git_dir(id))),
                 last_commit_at: *at,
+                is_without_work: false,
                 settings: Vec::new(),
-                ignored: Vec::new(),
+                ignored: Ignored::default(),
             };
             out.push(Candidate {
                 item,
@@ -352,8 +386,9 @@ impl Census {
                     sha: head.clone(),
                     worktree: Some(Self::target(entry, self.git_dir(id))),
                     last_commit_at: None,
+                    is_without_work: false,
                     settings: Vec::new(),
-                    ignored: Vec::new(),
+                    ignored: Ignored::default(),
                 };
                 out.push(Candidate {
                     item,
@@ -383,8 +418,9 @@ impl Census {
             sha: entry.head.clone().unwrap_or_default(),
             worktree: Some(Self::target(entry, PathBuf::new())),
             last_commit_at: None,
+            is_without_work: false,
             settings: Vec::new(),
-            ignored: Vec::new(),
+            ignored: Ignored::default(),
         };
         Candidate {
             item,
@@ -428,24 +464,27 @@ impl Census {
         if ahead > 0 && self.on(Guard::InBase) {
             return Verdict::Keep(self.not_in_base(item));
         }
-        if self.on(Guard::Moved)
-            && (self.first_parent.contains(&item.sha) || !self.moved_since_created(item))
-        {
+        if self.on(Guard::Moved) && self.is_without_work(item) {
             let is_put_back = self.is_put_back(item);
-            return match &item.worktree {
-                None if is_put_back => Verdict::Keep(KeptReason::PutBack),
-                None => Verdict::Unlisted,
-                Some(target) => {
-                    let why = if is_put_back {
-                        KeptReason::PutBack
-                    } else {
-                        KeptReason::NoWork
-                    };
-                    Verdict::Keep(self.without_work(&target.path, why))
+            match &item.worktree {
+                None if is_put_back => return Verdict::Keep(KeptReason::PutBack),
+                None => return Verdict::Unlisted,
+                Some(target) if is_put_back => {
+                    return Verdict::Keep(self.without_work(&target.path, KeptReason::PutBack));
                 }
-            };
+                Some(target) if self.on(Guard::LastUse) && !is_unused(target) => {
+                    return Verdict::Keep(self.without_work(&target.path, KeptReason::NoWork));
+                }
+                Some(target) if self.on(Guard::OnlyHere) => {
+                    if only_here::has_commits_only_here(self, item, target) {
+                        let reason = KeptReason::CommitsInLogOnly;
+                        return Verdict::Keep(self.without_work(&target.path, reason));
+                    }
+                }
+                Some(_) => {}
+            }
         }
-        let mut ignored = Vec::new();
+        let mut ignored = Ignored::default();
         if let (Some(target), Some(entry)) = (&item.worktree, entry) {
             if entry.head.as_deref() != Some(item.sha.as_str()) {
                 return Verdict::Keep(KeptReason::Changed);
@@ -454,8 +493,10 @@ impl Census {
                 return Verdict::Keep(KeptReason::FolderGone);
             }
             let path = normalize(&entry.path);
-            if self.on(Guard::Outside) && !path.starts_with(&self.main) {
-                return Verdict::Keep(KeptReason::Outside);
+            if self.on(Guard::Task)
+                && let Some(reason) = self.of_a_task(&path)
+            {
+                return Verdict::Keep(reason);
             }
             if let Some(reason) = self.worktrees_inside(&path) {
                 return Verdict::Keep(reason);
@@ -478,7 +519,7 @@ impl Census {
                 return Verdict::Keep(KeptReason::GitStopped);
             };
             // First what would be lost, since a person removes one with a submodule by hand.
-            match self.files(&path, &submodules) {
+            match self.ignored(&path, &submodules) {
                 Ok(found) => ignored = found,
                 Err(reason) => return Verdict::Keep(reason),
             }
@@ -512,6 +553,15 @@ impl Census {
             })
     }
 
+    /// A task's line, and with it the way back to its conversation, leaves Atlas's list once its folder
+    /// and Git's record are gone; its own card clears it away and keeps both.
+    fn of_a_task(&self, worktree: &Path) -> Option<KeptReason> {
+        match &self.tasks {
+            None => Some(KeptReason::TasksUnknown),
+            Some(tasks) => tasks.contains(worktree).then_some(KeptReason::Task),
+        }
+    }
+
     /// Git deletes a folder whole, with a worktree that stands in an ignored part of it.
     fn worktrees_inside(&self, worktree: &Path) -> Option<KeptReason> {
         let inside = places_inside(worktree, self.entries.iter().map(|(entry, _)| entry));
@@ -533,6 +583,23 @@ impl Census {
                 })
             })
             .unwrap_or(otherwise)
+    }
+
+    fn ignored(&self, path: &Path, submodules: &[PathBuf]) -> Result<Ignored, KeptReason> {
+        let entries = self.files(path, submodules)?;
+        let only_here = match only_here::files_only_here(&self.main, path, &entries) {
+            Ok(files) => files,
+            Err(NotCompared::Secret(path)) if self.on(Guard::Secret) => {
+                let paths = vec![path];
+                return Err(KeptReason::Secret { paths, more: 0 });
+            }
+            Err(NotCompared::Secret(_) | NotCompared::Unread) => return Err(KeptReason::Unchecked),
+        };
+        Ok(Ignored {
+            entries,
+            only_here,
+            main: self.main.clone(),
+        })
     }
 
     /// The branch whose history holds this one, when another local branch does.
@@ -610,10 +677,23 @@ impl Census {
         }
     }
 
+    /// Whether a package manager or a build made the folder it is in, whose thousands of names say
+    /// nothing of a person's secrets. People tag large folders of their own as a cache too, so a tag
+    /// alone says it only within an ignored `entry` that the main checkout has as well.
+    fn is_among_made_names(&self, worktree: &Path, entry: &Path, path: &Path) -> bool {
+        let is_in_main = self.main.join(entry).exists();
+        let mut above = path.ancestors().skip(1);
+        above.any(|above| {
+            let folder = worktree.join(above);
+            !above.as_os_str().is_empty()
+                && (is_of_packages_or_cargo(&folder) || (is_in_main && is_made_folder(&folder)))
+        })
+    }
+
     /// The ignored entries, once nothing here would be lost with them: uncommitted or untracked
     /// changes; then, at any depth, what an ignored entry holds that names a secret, or a `.git`
-    /// other than that of a submodule; then ignored entries the main checkout does not also have,
-    /// ignored, at the same place.
+    /// other than that of a submodule; then ignored entries that no build makes again and that the main
+    /// checkout does not also have, ignored, at the same place.
     fn files(&self, worktree: &Path, submodules: &[PathBuf]) -> Result<Vec<String>, KeptReason> {
         let FilesNow {
             is_changed,
@@ -625,11 +705,11 @@ impl Census {
         }
         let ignored_entries: HashSet<&Path> = ignored.iter().map(Path::new).collect();
         let is_secret = |path: &Path| {
+            let mut above = path.ancestors();
             names_a_secret(path)
-                && path
-                    .ancestors()
-                    .any(|above| ignored_entries.contains(above))
-                && !is_in_a_made_folder(worktree, path)
+                && above
+                    .find(|above| ignored_entries.contains(above))
+                    .is_some_and(|entry| !self.is_among_made_names(worktree, entry, path))
         };
         let secret: Vec<String> = match found_inside(worktree, ENTRIES_LOOKED_AT, is_secret) {
             Ok(found) => found
@@ -682,7 +762,9 @@ impl Census {
         };
         let lacking: Vec<String> = ignored
             .iter()
-            .filter(|path| !ignored_in_main.contains(*path))
+            .filter(|path| {
+                !ignored_in_main.contains(*path) && !is_made_again(worktree, Path::new(path))
+            })
             .cloned()
             .collect();
         if lacking.is_empty() {
@@ -772,17 +854,19 @@ impl FilesNow {
     }
 }
 
-/// The last look before Git deletes `worktree`, at what is quick to read and cannot be made again:
-/// its head, an operation that began, names that were not judged, and a worktree made inside it.
-pub(super) fn is_as_judged(worktree: &WorktreeTarget, sha: &str, ignored: &[String]) -> bool {
+/// The last look before Git deletes `worktree`, at what cannot be made again: its head, an operation that
+/// began, names that were not judged, a worktree made inside it, and last the files it alone has.
+pub(super) fn is_as_judged(worktree: &WorktreeTarget, sha: &str, ignored: &Ignored) -> bool {
     trimmed(&worktree.path, &["rev-parse", "HEAD"]).as_deref() == Some(sha)
         && OperationInProgress::in_git_dir(&worktree.git_dir).is_none()
         && FilesNow::read(&worktree.path)
-            .is_some_and(|now| !now.is_changed && now.ignored == ignored)
+            .is_some_and(|now| !now.is_changed && now.ignored == ignored.entries)
         && listed_worktrees(&worktree.path).is_some_and(|listed| {
             let path = normalize(&worktree.path.to_string_lossy());
             places_inside(&path, parse_porcelain(&listed).iter()).is_empty()
         })
+        && only_here::files_only_here(&ignored.main, &worktree.path, &ignored.entries)
+            .is_ok_and(|now| now == ignored.only_here)
 }
 
 /// Whether a worktree is on `branch`, or an operation in one gives it back when it ends. One that
@@ -808,22 +892,45 @@ fn names_a_secret(path: &Path) -> bool {
         || path.ends_with(&format!("/{LOCAL_SETTINGS}"))
 }
 
-/// Whether a package manager or a build made the folder it is in, whose thousands of names say
-/// nothing of a person's secrets.
-fn is_in_a_made_folder(worktree: &Path, path: &Path) -> bool {
-    let mut above = path.ancestors().skip(1);
-    above.any(|above| !above.as_os_str().is_empty() && is_made_folder(&worktree.join(above)))
+/// Whether what `folder` holds is made again by a package manager or a build. Cargo's `target` lacks the
+/// tag of a cache where a script made the folder before Cargo did.
+fn is_made_folder(folder: &Path) -> bool {
+    is_proven_made(folder)
+        || (folder.ends_with("target") && folder.with_file_name("Cargo.toml").exists())
 }
 
-/// Whether what `folder` holds is made again by a package manager or a build. A cache holds a
-/// `CACHEDIR.TAG`; Cargo's `target` lacks one where a script made the folder before Cargo did.
-fn is_made_folder(folder: &Path) -> bool {
-    let is_of_cargo = || {
-        folder.ends_with("target")
-            && (folder.join(".rustc_info.json").exists()
-                || folder.with_file_name("Cargo.toml").exists())
-    };
-    folder.ends_with("node_modules") || folder.join("CACHEDIR.TAG").exists() || is_of_cargo()
+/// The same by what the tool itself wrote there, for a folder that no other checkout has.
+fn is_proven_made(folder: &Path) -> bool {
+    is_of_packages_or_cargo(folder) || is_tagged_as_cache(folder)
+}
+
+fn is_of_packages_or_cargo(folder: &Path) -> bool {
+    folder.ends_with("node_modules")
+        || (folder.ends_with("target") && folder.join(".rustc_info.json").exists())
+        || (folder.join("pyvenv.cfg").exists() && is_tagged_as_cache(folder))
+}
+
+/// The first line that the Cache Directory Tagging Specification asks of a `CACHEDIR.TAG`.
+const CACHE_SIGNATURE: &[u8] = b"Signature: 8a477f597d28d172789f06886806bc55";
+
+fn is_tagged_as_cache(folder: &Path) -> bool {
+    let mut first = [0; CACHE_SIGNATURE.len()];
+    std::fs::File::open(folder.join("CACHEDIR.TAG"))
+        .and_then(|mut tag| tag.read_exact(&mut first))
+        .is_ok_and(|()| first == CACHE_SIGNATURE)
+}
+
+fn is_made_again(worktree: &Path, path: &Path) -> bool {
+    let mut places = path.ancestors();
+    places.any(|place| !place.as_os_str().is_empty() && is_proven_made(&worktree.join(place)))
+}
+
+fn is_unused(target: &WorktreeTarget) -> bool {
+    last_use::last_use_of(target).is_some_and(|at| {
+        SystemTime::now()
+            .duration_since(at)
+            .is_ok_and(|unused| unused >= UNUSED_FOR)
+    })
 }
 
 fn shortened(mut paths: Vec<String>) -> (Vec<String>, u32) {
@@ -846,6 +953,7 @@ fn listed(kind: &KeptReason, paths: Vec<String>) -> KeptReason {
 pub(super) fn plan_without_fetch(
     root: &Path,
     holders: Option<Vec<Holder>>,
+    tasks: Option<Vec<PathBuf>>,
 ) -> Result<Plan, &'static str> {
     let fetch = if has_origin(root) {
         FetchOutcome {
@@ -858,7 +966,7 @@ pub(super) fn plan_without_fetch(
             at: None,
         }
     };
-    let census = Census::read(root, holders, fetch.state)?;
+    let census = Census::read(root, holders, tasks, fetch.state)?;
     Ok(plan(root, &census, fetch))
 }
 
@@ -868,6 +976,7 @@ pub(super) fn fetch_and_plan(
     turns: &Turns,
     root: &Path,
     holders: Option<Vec<Holder>>,
+    tasks: Option<Vec<PathBuf>>,
 ) -> Result<Plan, &'static str> {
     let fetch = if !has_origin(root) {
         FetchOutcome {
@@ -885,7 +994,7 @@ pub(super) fn fetch_and_plan(
             at: last_fetch_at(root),
         }
     };
-    let census = Census::read(root, holders, fetch.state)?;
+    let census = Census::read(root, holders, tasks, fetch.state)?;
     Ok(plan(root, &census, fetch))
 }
 
