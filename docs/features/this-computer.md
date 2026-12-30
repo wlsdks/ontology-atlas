@@ -111,7 +111,7 @@ what changed in the worktrees only while the last 15 minutes, which mark commits
 ## Last 15 minutes
 
 In a row over it stand this computer and every session, each with its cores, its memory and its last
-fifteen minutes; the one pressed is charted.
+fifteen minutes; the one pressed is charted. A task that was continued has one card, its newest run.
 
 Cores or memory over 5 or 15 minutes, for the whole computer split by session, or
 for the one chosen. Until a span is chosen the time begins at the first reading and
