@@ -382,6 +382,26 @@ describe('Automations manager', () => {
     expect(within(history).getByTestId('round-ledger-pass-p-second')).toBeInTheDocument();
   });
 
+  it('comes back to the schedule left open in each lane, and a link still opens its own', () => {
+    mocks.vault = { handle: {} };
+    search = 'kind=documents';
+    const first: RoundRecord = { id: 'first', kind: 'consistency', name: 'First check', enabled: true, onStale: 'mark',
+      cadence: { every: 'hour' }, createdAt: '2026-09-20T08:00:00Z', nextDueAt: '2026-09-21T14:00:00Z' };
+    const value = runner({ rounds: [first, { ...first, id: 'second', name: 'Second check' }], ledger: ran(pass({ roundId: 'first' })) });
+    const isOpen = (id: string) => screen.getByTestId(`automation-${id}`).getAttribute('aria-selected');
+    const visit = renderPage(value);
+    fireEvent.click(screen.getByTestId('automation-first'));
+    visit.unmount();
+
+    const back = renderPage(value);
+    expect([isOpen('first'), isOpen('second')]).toEqual(['true', 'false']);
+    back.unmount();
+
+    search = 'kind=documents&round=second';
+    renderPage(value);
+    expect([isOpen('first'), isOpen('second')]).toEqual(['false', 'true']);
+  });
+
   it.each([
     ['a newer Atlas wrote', { newer: 2, damaged: 0 }, 'automations-history-newer', "2 lines of this folder's run history were written by a newer Atlas"],
     ['are damaged', { newer: 0, damaged: 1 }, 'automations-history-damaged', "1 line of this folder's run history is damaged or cut short"],
