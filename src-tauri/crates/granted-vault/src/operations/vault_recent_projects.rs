@@ -19,8 +19,7 @@ pub(crate) struct RecentProjects {
 
 impl Operation for VaultRecentProjects {
     const NAME: &'static str = "vault_recent_projects";
-    const SUMMARY: &'static str =
-        "The Git repositories among the folders the person already opened to Atlas, newest work first.";
+    const SUMMARY: &'static str = "The Git repositories among the folders the person already opened to Atlas, newest work first.";
 }
 
 impl Fetch for VaultRecentProjects {

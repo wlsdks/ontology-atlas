@@ -99,7 +99,7 @@ function Opened({ titleId, state: { kind, typed, seen, isMaking, now, refusal } 
         onChange={({ target }) => newProjectWindow.type(target.value)}
       />
       <p className="mb-1 mt-4 text-label leading-label text-[color:var(--color-text-secondary)]">{t(`${kind}.place`)}</p>
-      <div className="flex h-(--control-h-lg) items-center gap-3 rounded-card border border-[color:var(--color-border-soft)] pl-3 pr-1">
+      <div className="flex h-(--control-h-lg) items-center gap-3 rounded-card border border-[color:var(--color-border-soft)] pl-3 pr-1 text-body">
         {folder ? <FolderPath path={folder} className={seen?.folder ? 'flex-1 text-[color:var(--color-text-primary)]' : 'flex-1 text-[color:var(--color-text-tertiary)]'} /> : <span className="flex-1 text-[color:var(--color-text-tertiary)]">{seen ? t('noPlace') : ''}</span>}
         <Button size="sm" variant="ghost" data-testid="new-project-place" disabled={isMaking} onClick={() => void pick()}>{t(folder ? 'change' : 'choose')}</Button>
       </div>
