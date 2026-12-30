@@ -111,6 +111,8 @@ interface ServerRowsProps {
   /** Why the figures are not of now. */
   failed: string | null;
   stops: ServerStops;
+  /** By their ids, as every other list on the view names them. */
+  worktreeNames: ReadonlyMap<string, string>;
   openKey: string | undefined;
   isAway: (ports: readonly number[], words: readonly (string | null)[]) => boolean;
   /** `key` tells one of two servers that had the same port. */
@@ -121,7 +123,7 @@ interface ServerRowsProps {
 }
 
 /** Every server on one scale of time, those that run before those that ended. */
-export function ServerRows({ servers, ended, notRead, failed, stops, openKey, isAway, onOpen, nowMs, laneWidth, isFolded }: ServerRowsProps) {
+export function ServerRows({ servers, ended, notRead, failed, stops, worktreeNames, openKey, isAway, onOpen, nowMs, laneWidth, isFolded }: ServerRowsProps) {
   const t = useTranslations('thisComputer.ports');
   const nameOf = useServerName();
   const running = servers ?? [];
@@ -129,9 +131,10 @@ export function ServerRows({ servers, ended, notRead, failed, stops, openKey, is
   const lane = useMemo(() => laneOf(starts === '' ? [] : starts.split(',').map(Number), nowMs, laneWidth), [starts, nowMs, laneWidth]);
   const stopOf = useRowStop([...running, ...ended].map(({ key }) => key), openKey);
   const count = running.length + ended.length;
-  const row = (key: string, ports: readonly number[], name: string, folder: string | null, isEnded: boolean, drawn: ReactNode, attributes?: Record<string, string | undefined>) => {
+  const row = (key: string, ports: readonly number[], name: string, { folder, worktreeId }: Pick<PortLine, 'folder' | 'worktreeId'>, isEnded: boolean, drawn: ReactNode, attributes?: Record<string, string | undefined>) => {
     const away = isAway(ports, [name, folder]);
     const isOpen = openKey === key;
+    const worktreeName = worktreeId === null ? undefined : worktreeNames.get(worktreeId);
     return (
       <li key={key} data-testid={isEnded ? 'ports-ended' : 'ports-server'} data-port={ports[0]} data-away={away || undefined} {...attributes} className={cn(rowClass({ isOpen, canPress: true }), awayClass(away, failed !== null))}>
         <button type="button" {...stopOf(key)} data-away={away || undefined} aria-current={isOpen || undefined} onClick={() => onOpen(ports[0]!, key)} className={cn('computer-columns size-full rounded-panel text-left', FOCUS)}>
@@ -139,7 +142,7 @@ export function ServerRows({ servers, ended, notRead, failed, stops, openKey, is
             <span title={ports.join(', ')} className={cn(PORT_FACE, 'w-15.5 flex-none', isEnded ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-primary)]')}>{ports[0]}</span>
             <span title={name} className={cn('max-w-49 truncate text-body-lg leading-body-lg', isEnded ? 'text-[color:var(--color-text-secondary)]' : cn(EMPHASIS, 'text-[color:var(--color-text-primary)]'))}>{name}</span>
           </span>
-          {folder === null ? null : <WorktreeName name={folder.split('/')[0]!} title={folder} className="pr-4 text-body leading-body text-[color:var(--color-text-tertiary)] [grid-column:fact/memory] [grid-row:1] @max-[860px]/list:[grid-area:fact] @max-[860px]/list:pl-8 @max-[860px]/list:pr-0" />}
+          {folder === null ? null : <WorktreeName name={worktreeName ?? folder} title={folder} className="pr-4 text-body leading-body text-[color:var(--color-text-tertiary)] [grid-column:fact/memory] [grid-row:1] @max-[860px]/list:[grid-area:fact] @max-[860px]/list:pl-8 @max-[860px]/list:pr-0" />}
           {drawn}
         </button>
       </li>
@@ -163,11 +166,11 @@ export function ServerRows({ servers, ended, notRead, failed, stops, openKey, is
           {running.map((line) => {
             const { outcome, isStopping } = stops.standingOf(line);
             const said = isStopping ? undefined : outcome?.words;
-            return row(line.key, line.ports, nameOf(line), line.folder, false, said === undefined
+            return row(line.key, line.ports, nameOf(line), line, false, said === undefined
               ? <RunningLane line={line} lane={lane} nowMs={nowMs} isStopping={isStopping} />
               : <span data-testid="ports-outcome" title={said} className="truncate text-body leading-body text-[color:var(--color-text-primary)] [grid-area:lane]">{said}</span>, { 'data-status': outcome?.outcome.kind });
           })}
-          {ended.map((server) => row(server.key, server.ports, nameOf(server), server.folder, true, <EndedLane server={server} lane={lane} />))}
+          {ended.map((server) => row(server.key, server.ports, nameOf(server), server, true, <EndedLane server={server} lane={lane} />))}
         </Box>
       )}
     </>

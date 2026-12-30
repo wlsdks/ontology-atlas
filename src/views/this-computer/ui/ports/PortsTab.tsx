@@ -160,7 +160,7 @@ export function PortsTab({ monitor, port: opened, onPort }: PortsTabProps) {
               <>
                 {isOff ? <><Strip label={own('servers')} /><LoadIsOff /></> : (
                   <ServerRows
-                    servers={servers} ended={ended} stops={stops} openKey={openLine?.key ?? openEnded?.key}
+                    servers={servers} ended={ended} stops={stops} worktreeNames={new Map(next.map(({ worktreeId, name }) => [worktreeId, name]))} openKey={openLine?.key ?? openEnded?.key}
                     notRead={latest === null && !hasFailed ? t('resources.reading') : t('bar.unread', { what: t('resources.ports') })}
                     failed={hasFailed ? t('tower.failed') : null}
                     isAway={isAway} onOpen={open} nowMs={nowMs} laneWidth={laneWidth} isFolded={isFolded} />

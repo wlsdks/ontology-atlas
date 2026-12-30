@@ -142,6 +142,9 @@ export async function pressCleanUp(root: string, rows: CleanUpRows, freeBytes: n
   unfollow();
   const signal = endAtAnyStop();
   set({ foundMoreIn: null, run: { root, rows, phase: 'removing', isStopWanted: false, removal: hasRemoval ? IDLE_CLEANUP : null, turns: waitingTurns([...rows.cache, ...rows.others]), freeBeforeBytes: freeBytes, freeBytes, gainedBeforeBytes, gainedBytes: null } });
+  // Builds may have taken room since the page read the disk.
+  const now = await freeOnceSettled(root);
+  if (now !== null) change({ freeBeforeBytes: now, freeBytes: now });
   if (hasRemoval) {
     // Work may close the one cleanup there is, or begin another: those are not this one.
     unfollow = followCleanup((now) => {
@@ -153,7 +156,7 @@ export async function pressCleanUp(root: string, rows: CleanUpRows, freeBytes: n
       set({ run: null, foundMoreIn: removal.came === 'foundMore' ? root : null, planChanges: kept.planChanges + 1 });
       return;
     }
-    if (removal.came === 'over' && removal.free) change({ freeBeforeBytes: freeBytes ?? removal.free.before, freeBytes: removal.free.after });
+    if (removal.came === 'over' && removal.free) change({ freeBeforeBytes: now ?? freeBytes ?? removal.free.before, freeBytes: removal.free.after });
   }
   await clearAndSettle(root);
 }
@@ -165,7 +168,10 @@ function rowsLeft({ rows, removal }: CleanUpRun): CleanUpRows {
     ...rows,
     merged: rows.merged.filter((row) => says(row).says === 'notYet'),
     branches: rows.branches.filter(({ planKey }) => says({ planKey, bytes: 0 }).says === 'notYet'),
-    kept: [...rows.merged.filter((row) => says(row).says !== 'notYet' && !says(row).isGone), ...rows.kept],
+    kept: [
+      ...rows.merged.filter((row) => says(row).says !== 'notYet' && !says(row).isGone).map((row): CleanUpRow => (says(row).says === 'putBack' ? { ...row, line: { kind: 'word', word: 'putBack', reason: null } } : row)),
+      ...rows.kept,
+    ],
   };
 }
 
@@ -174,7 +180,7 @@ export async function pressAgain(): Promise<void> {
   const { run } = kept;
   if (run?.phase !== 'ended') return;
   const left = rowsLeft(run);
-  if (left.merged.length + left.branches.length > 0) return pressCleanUp(run.root, left, await freeOnceSettled(run.root), run.gainedBytes);
+  if (left.merged.length + left.branches.length > 0) return pressCleanUp(run.root, left, run.freeBytes, run.gainedBytes);
   change({ phase: 'clearing', turns: turnsAgain(run.turns), gainedBeforeBytes: run.gainedBytes, gainedBytes: null, isStopWanted: false });
   endAtAnyStop();
   // Builds may have taken room since the last press.

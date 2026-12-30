@@ -152,8 +152,11 @@ test("twelve worktrees stand, one with a server first, and the rest behind a fol
   await expect(next).toHaveCount(12);
   await expect(next.first()).toContainText("sample");
   // Another project's server, in a folder of a worktree's name, puts that worktree no higher.
-  await setLoad(page, { ...CALM, ports: [...PORTS, outsidePort(8791, null, { script: "web.mjs", folder: ["feat-part-12"] })] });
+  await setLoad(page, { ...CALM, ports: [{ ...left, folder: ["shops", "sample"] }, PORTS[1]!, AIRPLAY, outsidePort(8791, null, { script: "web.mjs", folder: ["elsewhere", "feat-part-12"] })] });
   await expect(page.getByTestId("ports-server")).toHaveCount(3);
+  // Its row has the name the next ports have, and the other's says where it is.
+  await expect(page.getByTestId("ports-server").filter({ hasText: "3748" })).not.toContainText("shops");
+  await expect(page.getByTestId("ports-server").filter({ hasText: "8791" })).toContainText("elsewhere/feat-part-12");
   await expect(next.filter({ hasText: "8791" })).toHaveCount(0);
   await expect(next.filter({ hasText: "feat-part-12" })).toHaveCount(0);
   await page.getByTestId("ports-next-more").click();

@@ -4,10 +4,10 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { CleanUpRow, ClearableOther } from './clean-up-rows';
 import { pressAgain, pressCleanUp, takeOtherSize, takeOwnSizes, useCleanUpRun } from './clean-up-run';
 
-const { pressClear, clearOther, freeOnceSettled, removeShown, stops } = vi.hoisted(() => ({ removeShown: vi.fn(), pressClear: vi.fn(), clearOther: vi.fn(), freeOnceSettled: vi.fn(), stops: new Set<() => void>() }));
+const { pressClear, clearOther, freeOnceSettled, removeShown, stops, hears } = vi.hoisted(() => ({ hears: { cleanup: (_: unknown) => {} }, removeShown: vi.fn(), pressClear: vi.fn(), clearOther: vi.fn(), freeOnceSettled: vi.fn(), stops: new Set<() => void>() }));
 /** A Stop on whatever screen. */
 const pressStop = () => stops.forEach((heard) => heard());
-vi.mock('@/widgets/work-monitor', () => ({ removeShown, pressClear, clearOther, freeOnceSettled, followStops: (heard: () => void) => { stops.add(heard); return () => stops.delete(heard); }, rereadWorktrees: () => {}, followCleanup: () => () => {}, IDLE_CLEANUP: { phase: 'idle', rows: [] } }));
+vi.mock('@/widgets/work-monitor', () => ({ removeShown, pressClear, clearOther, freeOnceSettled, followStops: (heard: () => void) => { stops.add(heard); return () => stops.delete(heard); }, rereadWorktrees: () => {}, followCleanup: (heard: (now: unknown) => void) => { hears.cleanup = heard; return () => {}; }, IDLE_CLEANUP: { phase: 'idle', rows: [] } }));
 
 const row = { id: 'large', planKey: null, name: 'large', path: '/large', bytes: 1, parts: null, line: null, server: null, branch: null, lastCommitAtMs: null, isMerged: false } satisfies CleanUpRow;
 
@@ -102,8 +102,9 @@ it('keeps the ended press where the size of one is known no more, with why anoth
 
 it('adds the gain of each press, and none of what came or went between them', async () => {
   pressClear.mockResolvedValue(cameTo('refused'));
-  freeOnceSettled.mockResolvedValue(9);
-  await act(() => pressCleanUp('/shop', { ...withOthers, others: [] }, 5));
+  // The page read 12 free; a build took 7 of it before the press.
+  freeOnceSettled.mockResolvedValueOnce(5).mockResolvedValue(9);
+  await act(() => pressCleanUp('/shop', { ...withOthers, others: [] }, 12));
   freeOnceSettled.mockResolvedValueOnce(2).mockResolvedValue(8);
   await act(() => pressAgain());
   expect(renderHook(() => useCleanUpRun('/shop')).result.current.run?.gainedBytes).toBe(4 + 6);
@@ -126,4 +127,19 @@ it('ends the removal at a Stop, clears nothing after it, and goes on with what i
   await act(() => pressAgain());
   expect(removeShown.mock.calls[1]![1]).toEqual(new Map([['branch:done', true]]));
   expect(pressClear).toHaveBeenCalledTimes(1);
+});
+
+it('says of a worktree put back between two presses that it was put back, not that it is merged', async () => {
+  const [back, left] = ['back', 'left'].map((id): CleanUpRow => ({ ...row, id, planKey: `branch:${id}`, line: { kind: 'inBase' } }));
+  removeShown.mockImplementationOnce(async () => {
+    hears.cleanup({ isOnPage: true, root: '/shop', phase: 'done', rows: [{ item: { key: 'branch:back' }, status: 'putBack' }, { item: { key: 'branch:left' }, status: 'kept', code: 'cleanup-stopped' }] });
+    pressStop();
+    return { came: 'stopped', free: null };
+  });
+  await act(() => pressCleanUp('/shop', { ...withOthers, merged: [back!, left!], others: [] }, 5));
+  removeShown.mockResolvedValue({ came: 'over', free: null });
+  await act(() => pressAgain());
+  const { rows } = renderHook(() => useCleanUpRun('/shop')).result.current.run!;
+  expect(rows.merged.map(({ id }) => id)).toEqual(['left']);
+  expect(rows.kept.map(({ id, line }) => [id, line])).toEqual([['back', { kind: 'word', word: 'putBack', reason: null }]]);
 });
