@@ -217,6 +217,7 @@
   "no-base": "Atlas 没有找到可供比较的主分支，因此没有删除任何内容。请在终端从 origin 获取主分支，然后重试。",
   "cleanup-already-gone": "它已不存在，因此没有可删除的内容。再清理一次即可查看剩下的内容。",
   "cleanup-changed": "Atlas 检查之后它发生了变化，因此已保留。再清理一次即可查看当前状态。",
+  "cleanup-files-not-held": "Git 无法保管只有此文件夹才有的文件，因此予以保留。请先移走需要的文件，再在终端运行 git worktree remove 删除。",
   "cleanup-git-stopped": "Git 拒绝了这一步，因此这里没有变化。请在终端运行 git worktree list 查看状态，然后重试。",
   "cleanup-unsupported": "在此系统上 Atlas 无法判断哪些文件夹正在使用，因此不能清理工作树。请在终端运行 git worktree remove 删除。",
   "cleanup-nothing-to-put-back": "Atlas 已不再保留这次清理所删除内容的记录。提交仍在主分支中，您可以在终端用它们重新创建分支。",

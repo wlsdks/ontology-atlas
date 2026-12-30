@@ -73,16 +73,17 @@
     "used": "Used",
     "press": "Clean up {size} GB",
     "nothing": "Nothing to clean up now",
-    "foundMore": "Newly merged work was found",
+    "foundMore": "More was found to remove",
     "checking": "Checking {base}",
     "removing": "Removing",
+    "removed": "Removed",
     "clearing": "Clearing",
     "turn": "{at} / {of}",
     "stopping": "Stopping after this folder",
     "awaiting": "Space is coming back",
     "freed": "{size} GB freed",
     "again": "Try {size} GB again",
-    "merged": "Merged worktrees and branches",
+    "merged": "Worktrees and branches to remove",
     "mergedNote": "Put back makes them again",
     "cache": "Build cache",
     "cacheNote": "Folders and code stay. The next build starts over.",
@@ -103,6 +104,7 @@
     "why": {
       "main": "Main checkout",
       "notInBase": "Not in {base} yet",
+      "commitsInLogOnly": "Commits on no branch",
       "uncommitted": "Uncommitted changes",
       "agent": "An agent is working",
       "terminal": "A terminal is open",
@@ -115,11 +117,14 @@
       "originAhead": "origin has newer commits",
       "putBack": "Put back",
       "noWork": "No commits yet",
+      "task": "Started in Work",
+      "tasksUnknown": "Tasks not all read",
       "inProgress": "Git work unfinished",
       "holdsWorktree": "Holds another worktree",
       "liveLock": "Locked by a session",
       "base": "On {base}",
       "needsLook": "Needs a look"
-    }
+    },
+    "unused": "Unused for a day"
   }
 }

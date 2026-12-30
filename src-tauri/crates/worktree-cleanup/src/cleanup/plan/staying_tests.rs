@@ -61,7 +61,7 @@ fn every_ignored_file_is_named_but_what_is_made_again() {
         fs::create_dir_all(place.parent().unwrap()).unwrap();
         fs::write(place, text).unwrap();
     };
-    write("target/CACHEDIR.TAG", "a cache");
+    write("target/CACHEDIR.TAG", crate::cleanup::tests::CACHE_TAG);
     write("target/.env", "of a build");
     write("rust/Cargo.toml", "[package]");
     write("rust/target/debug/out", "seeded, with no tag");

@@ -73,16 +73,17 @@
     "used": "사용 중",
     "press": "{size} GB 정리하기",
     "nothing": "지금은 비울 것이 없어요",
-    "foundMore": "새로 머지된 것이 있어요",
+    "foundMore": "지울 것이 더 있어요",
     "checking": "{base} 확인하는 중",
     "removing": "지우는 중",
+    "removed": "지움",
     "clearing": "비우는 중",
     "turn": "{at} / {of}",
     "stopping": "이 폴더까지만 비워요",
     "awaiting": "공간이 돌아오는 중",
     "freed": "{size} GB 비웠어요",
     "again": "{size} GB 다시 비우기",
-    "merged": "머지된 워크트리와 브랜치",
+    "merged": "지울 워크트리와 브랜치",
     "mergedNote": "되돌리기로 다시 만들 수 있어요",
     "cache": "빌드 캐시",
     "cacheNote": "폴더와 코드는 그대로 둬요. 다음 빌드는 처음부터 해요.",
@@ -103,6 +104,7 @@
     "why": {
       "main": "메인 체크아웃",
       "notInBase": "아직 {base}에 없음",
+      "commitsInLogOnly": "브랜치에 없는 커밋이 있음",
       "uncommitted": "커밋하지 않은 변경",
       "agent": "에이전트가 작업 중",
       "terminal": "터미널이 열려 있어요",
@@ -115,11 +117,14 @@
       "originAhead": "origin에 새 커밋이 있음",
       "putBack": "되돌려 놓음",
       "noWork": "아직 커밋이 없음",
+      "task": "작업 탭에서 시작함",
+      "tasksUnknown": "작업 목록을 다 못 읽음",
       "inProgress": "Git 작업이 안 끝남",
       "holdsWorktree": "안에 다른 워크트리가 있음",
       "liveLock": "세션이 잠가 둠",
       "base": "{base} 브랜치",
       "needsLook": "확인이 필요해요"
-    }
+    },
+    "unused": "하루 넘게 안 씀"
   }
 }

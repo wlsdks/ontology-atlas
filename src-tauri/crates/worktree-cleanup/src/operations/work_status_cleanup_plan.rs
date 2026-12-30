@@ -37,7 +37,8 @@ impl Fetches<WorkStatusCleanupPlan> for Cleaning {
         input: WorkStatusCleanupPlanInput,
         _: &Budget,
     ) -> Result<CleanupPlan, Halt<CleanupFailure>> {
-        crate::cleanup::plan_as_last_fetched(&input.repository_path).map_err(Halt::Refused)
+        crate::cleanup::plan_as_last_fetched(&input.repository_path, (self.task_folders)())
+            .map_err(Halt::Refused)
     }
 
     #[cfg(windows)]

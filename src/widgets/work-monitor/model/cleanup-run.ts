@@ -15,7 +15,7 @@ type PutBack = NameOf<typeof offerPutBack>;
 
 export type CleanupPhase = 'idle' | 'fetching' | 'confirm' | 'removing' | 'done' | 'nothing' | 'failed';
 /** `unknown`: Atlas cannot tell whether it was removed. `leftUnknown`: whether it was put back. */
-export type CleanupRowStatus = 'waiting' | 'removing' | 'removed' | 'gone' | 'kept' | 'branchLeft' | 'folderLeft' | 'unknown' | 'puttingBack' | 'putBack' | 'notPutBack' | 'folderTaken' | 'folderStopped' | 'settingsStopped' | 'stillStands' | 'leftUnknown';
+export type CleanupRowStatus = 'waiting' | 'removing' | 'removed' | 'gone' | 'kept' | 'branchLeft' | 'folderLeft' | 'unknown' | 'puttingBack' | 'putBack' | 'notPutBack' | 'folderTaken' | 'folderStopped' | 'settingsStopped' | 'filesHeld' | 'stillStands' | 'leftUnknown';
 
 export interface CleanupRow {
   item: CleanupItem;
@@ -45,10 +45,10 @@ export interface CleanupState {
 
 export const IDLE_CLEANUP: CleanupState = { phase: 'idle', open: false, isOnPage: false, root: '', plan: null, rows: [], free: null, putBack: 'none', failure: null };
 
-/** Seen once the person pressed Remove on the plan: later presses remove at once, but after one that was cut off. Never a name or path. */
-export const cleanupPlanSeen = definePreference<'unseen' | 'seen'>({
+/** Seen once the person pressed Remove on the plan: later presses remove at once, but after one that was cut off. Never a name or path. The `seen` of a build that removed merged ones alone counts as unseen. */
+export const cleanupPlanSeen = definePreference<'unseen' | 'seen-with-unused'>({
   key: 'atlas.workStatus.cleanupPlanSeen',
-  values: ['unseen', 'seen'],
+  values: ['unseen', 'seen-with-unused'],
   fallback: 'unseen',
 });
 
@@ -66,6 +66,7 @@ const BACK_ROWS = {
   'folder-taken': 'folderTaken',
   'folder-stopped': 'folderStopped',
   'settings-stopped': 'settingsStopped',
+  'files-held': 'filesHeld',
   'still-stands': 'stillStands',
 } as const satisfies Record<CleanupRestored, CleanupRowStatus>;
 
@@ -134,7 +135,7 @@ export const putBackCount = (state: CleanupState): number => state.rows.filter(r
 export const freedBytes = ({ free, rows }: CleanupState): number =>
   free === null || rows.some(row => TAKES_DISK.has(row.status)) ? 0 : Math.max(0, free.after - free.before);
 
-const CAN_COME_BACK: ReadonlySet<CleanupRowStatus> = new Set(['removed', 'branchLeft', 'folderLeft', 'unknown', 'notPutBack', 'folderTaken', 'folderStopped', 'settingsStopped', 'leftUnknown']);
+const CAN_COME_BACK: ReadonlySet<CleanupRowStatus> = new Set(['removed', 'branchLeft', 'folderLeft', 'unknown', 'notPutBack', 'folderTaken', 'folderStopped', 'settingsStopped', 'filesHeld', 'leftUnknown']);
 
 /** What is not back whole can be put back again, until a later cleanup removes something. */
 export const canPutBack = (state: CleanupState): boolean =>
@@ -143,7 +144,7 @@ export const canPutBack = (state: CleanupState): boolean =>
 /** What Put back was asked to bring back: what is back whole, and what can still come back. */
 export const putBackAsked = (state: CleanupState): number => putBackCount(state) + state.rows.filter(row => CAN_COME_BACK.has(row.status)).length;
 
-const IS_BACK: ReadonlySet<CleanupRowStatus> = new Set(['putBack', 'folderTaken', 'folderStopped', 'settingsStopped']);
+const IS_BACK: ReadonlySet<CleanupRowStatus> = new Set(['putBack', 'folderTaken', 'folderStopped', 'settingsStopped', 'filesHeld']);
 
 /** How much of a finished cleanup stands: the title says it, and no longer what the removal left. */
 export function cleanupStanding(state: CleanupState): 'removed' | 'puttingBack' | 'partlyBack' | 'back' {
@@ -345,7 +346,7 @@ export async function removeShown(repositoryPath: string, shown: ReadonlyMap<str
 
 export function confirmCleanup() {
   if (state.phase !== 'confirm' || !held) return;
-  cleanupPlanSeen.write('seen');
+  cleanupPlanSeen.write('seen-with-unused');
   void startRun(held, asksOf.filter(({ inCodeFolder }) => inCodeFolder === true));
 }
 

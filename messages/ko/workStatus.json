@@ -208,15 +208,15 @@
     "chooseNamed": "{name} 고르기"
   },
   "cleanup": {
-    "button": "머지된 것 정리",
-    "buttonHint": "origin을 가져온 뒤, 작업이 이미 {base}에 들어간 워크트리와 브랜치를 지워요",
+    "button": "워크트리 정리",
+    "buttonHint": "origin을 가져온 뒤, 작업이 {base}에 들어간 워크트리와 브랜치, 하루 넘게 안 쓴 워크트리를 지워요",
     "first": {
-      "title": "이미 {base}에 들어간 것을 지울까요?",
-      "body": "마지막 커밋이 이미 {base}에 있는 워크트리와 브랜치가 {count}개 있어요. 커밋하지 않은 변경이 있거나, 폴더에 프로그램이 열려 있거나, 메인 체크아웃에 없는 무시된 파일이 있으면 건너뛰어요. 모든 커밋은 {base}에 남고, 되돌리기로 브랜치와 폴더를 다시 만들 수 있어요.",
+      "title": "이 워크트리와 브랜치를 지울까요?",
+      "body": "작업이 이미 {base}에 들어갔거나 하루 넘게 쓰지 않은 것이 {count}개 있어요. 프로젝트 폴더 밖에 있는 것도 찾아요. 커밋하지 않은 변경이 있거나, 폴더에 프로그램이 열려 있거나, 메인 체크아웃에 없는 무시된 폴더가 있으면 남겨요. 빌드하면 다시 생기는 폴더는 함께 지워요. 되돌리기는 브랜치와 폴더를 다시 만들고, 그 폴더에만 있던 파일도 돌려놓아요.",
       "confirm": "{count}개 지우기"
     },
     "title": {
-      "running": "머지된 작업 정리 중",
+      "running": "정리하는 중",
       "done": "정리했어요",
       "puttingBack": "되돌리는 중",
       "partlyBack": "일부만 되돌렸어요",
@@ -246,13 +246,15 @@
       "unknown": "이 폴더가 지워졌는지 Atlas가 알 수 없어요. 저장소의 {place} 폴더를 확인한 뒤 다시 정리해 주세요.",
       "unknownBranch": "이 브랜치가 지워졌는지 Atlas가 알 수 없어요. 터미널에서 git branch로 확인한 뒤 다시 정리해 주세요.",
       "folderLeft": "Git이 워크트리 등록은 해제했지만 폴더를 다 지우지 못해서 브랜치를 남겼어요. 저장소의 {place}를 확인하고 필요 없는 것을 지워 주세요.",
-      "stillStands": "그대로 있어요. 지워진 것이 없었어요"
+      "stillStands": "그대로 있어요. 지워진 것이 없었어요",
+      "unused": "하루 넘게 안 씀"
     },
     "freed": "디스크 공간 약 {size} 확보",
     "kept": {
       "heading": "남긴 것 {count}개",
       "notInBase": "아직 {base}에 없음",
       "inOther": "{branch}에 들어갔지만 그 브랜치가 아직 {base}에 없음",
+      "commitsInLogOnly": "어느 브랜치나 태그에도 없는 커밋이 이 워크트리의 Git 기록에 남아 있어요. 필요하면 git branch로 브랜치를 만들고, 필요 없으면 터미널에서 git worktree remove로 지워 주세요.",
       "uncommitted": "커밋하지 않은 변경 있음",
       "agent": "에이전트가 작업 중",
       "terminal": "이 폴더에 터미널이 열려 있어요. 닫은 뒤 다시 정리해 주세요.",
@@ -263,13 +265,14 @@
       "filtered": "{paths} 파일이 있음. 이 파일은 터미널의 Git만 다시 만들 수 있어요. 터미널에서 git worktree remove로 지우세요",
       "settings": "이 저장소의 Git 설정 일부가 정해진 곳에서만 적용돼서, 되돌릴 때 무엇이 실행될지 Atlas가 확인할 수 없어요. 아는 설정이라면 터미널에서 git worktree remove로 지우세요",
       "originAhead": "origin에 이 브랜치에 없는 커밋이 있음",
-      "outside": "폴더가 이 저장소 폴더 밖에 있어서 Atlas는 지우지 않아요. 터미널에서 git worktree remove로 지울 수 있어요",
+      "task": "작업 탭에서 시작한 작업이에요. 대화로 돌아갈 수 있게 남겨요. 그 작업의 카드에서 ‘지금 정리’로 치울 수 있어요.",
+      "tasksUnknown": "작업 탭의 작업을 다 읽지 못했어요. 이 워크트리도 작업일 수 있어서 남겨요. 작업 탭에서 읽지 못한 작업을 확인해 주세요.",
       "changed": "Atlas가 확인한 뒤 바뀜",
       "gitStopped": "Git이 지우기 전에 멈췄어요. 터미널에서 git worktree remove를 실행하면 이유가 보여요.",
       "morePaths": "{paths} 외 {more}개",
       "main": "메인 체크아웃이라 정리하지 않아요",
       "base": "{base} 브랜치예요",
-      "noWork": "따로 남은 커밋이 없어요. 아직 커밋하지 않았거나 {base}에 그대로 이어졌어요.",
+      "noWork": "따로 남은 커밋이 없어요. 하루 넘게 쓰지 않으면 그때 지울 수 있어요.",
       "putBack": "Atlas가 되돌려 놓은 것이라 그대로 둬요. 필요 없으면 직접 지우세요.",
       "folderGone": "폴더가 없어졌는데 Git 목록에는 남아 있어요. 터미널에서 git worktree prune을 실행하세요.",
       "unmatched": "Git의 기록과 짝을 맞추지 못했어요",
@@ -280,14 +283,15 @@
     },
     "putBack": {
       "button": "되돌리기",
-      "note": "되돌리기는 브랜치와 폴더를 다시 만들어요. node_modules나 target 같은 빌드 폴더는 다음 설치나 빌드 때 다시 생겨요.",
+      "note": "되돌리기는 브랜치와 폴더를 다시 만들고, 그 폴더에만 있던 파일도 돌려놓아요. node_modules나 target 같은 빌드 폴더는 다음 설치나 빌드 때 다시 생겨요.",
       "done": "{total}개 중 {count}개가 제자리로 돌아왔어요",
       "partly": "되돌리지 못했어요. {name} 이름의 브랜치나 폴더가 지금 있어요.",
       "folderTaken": "브랜치는 되돌렸지만 폴더는 못 되돌렸어요. 지금 {place} 자리에 다른 것이 있어요. 옮긴 뒤 다시 되돌려 주세요.",
       "folderStopped": "브랜치는 되돌렸지만 Git이 폴더를 다시 만들지 못했어요. 다시 되돌리거나, 터미널에서 git worktree add를 실행해 이유를 확인해 주세요.",
       "unknown": "되돌려졌는지 Atlas가 알 수 없어요. 저장소의 {place} 폴더를 확인해 주세요.",
       "unknownBranch": "이 브랜치가 되돌려졌는지 Atlas가 알 수 없어요. 터미널에서 git branch로 확인해 주세요.",
-      "settingsStopped": "되돌렸지만 따라가는 브랜치 같은 브랜치 설정을 Git이 다 되살리지 못했어요. 다시 되돌리거나, 터미널에서 git config로 설정해 주세요."
+      "settingsStopped": "되돌렸지만 따라가는 브랜치 같은 브랜치 설정을 Git이 다 되살리지 못했어요. 다시 되돌리거나, 터미널에서 git config로 설정해 주세요.",
+      "filesHeld": "폴더는 되돌렸지만 그 안에만 있던 파일을 다 돌려놓지 못했어요. 그 파일은 Git에 보관되어 있으니 다시 되돌려 주세요."
     },
     "header": {
       "running": "정리 중 · {total}개 중 {done}개",
@@ -1018,7 +1022,8 @@
     },
     "list": {
       "projects": "프로젝트",
-      "folder": "프로젝트 폴더",
+      "openFolder": "프로젝트 폴더의 터미널 열기: {path}",
+      "notOpen": "열려 있지 않음",
       "newIn": "{project}에서 새 작업",
       "fold": "{project} 접기",
       "unfold": "{project} 펼치기",

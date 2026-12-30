@@ -3,7 +3,6 @@ import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import type { CleanupPlan } from '@/shared/contract/work-status';
-import { homeShort } from '@/shared/lib/work-status/home-short';
 import { MiddleCut } from '@/shared/ui/middle-cut-name/middle-cut-name';
 import { basesOf, useReasonText } from '@/widgets/work-monitor';
 
@@ -28,10 +27,19 @@ export function SecondLine({ line, says = null, detail, plan }: { line: StayLine
   if (says === 'branchLeft') return text(t('branchLeft'), detail ?? t('branchLeft'));
   if (line === null) return null;
   if (line.kind === 'server') return text(t('server'), t('server'));
+  if (line.kind === 'unused') {
+    if (line.branch === null) return text(t('unused'), t('unused'));
+    return (
+      <p className={`${LINE} gap-1.5`} title={line.branch}>
+        <span className="flex-none">{t('unused')}</span>
+        <span aria-hidden>·</span>
+        <span className="flex min-w-0 font-mono text-label leading-body"><MiddleCut name={line.branch} keepEnd={KEEP_OF_PATH} /></span>
+      </p>
+    );
+  }
   if (line.kind === 'word') {
     const words = t(`why.${line.word}`, { base: basesOf(plan).base });
     return text(words, detail ?? (line.reason ? reasonText(line.reason) : words));
   }
-  const name = line.kind === 'branch' ? line.branch : homeShort(line.path);
-  return <p className={`${LINE} font-mono text-label leading-body`} title={line.kind === 'branch' ? line.branch : line.path}><MiddleCut name={name} keepEnd={KEEP_OF_PATH} /></p>;
+  return <p className={`${LINE} font-mono text-label leading-body`} title={line.branch}><MiddleCut name={line.branch} keepEnd={KEEP_OF_PATH} /></p>;
 }

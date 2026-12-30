@@ -73,16 +73,17 @@
     "used": "使用中",
     "press": "{size} GBを整理",
     "nothing": "今は整理するものがありません",
-    "foundMore": "新しくマージされたものがあります",
+    "foundMore": "削除できるものがほかにもあります",
     "checking": "{base}を確認中",
     "removing": "削除中",
+    "removed": "削除済み",
     "clearing": "削除中",
     "turn": "{at} / {of}",
     "stopping": "このフォルダーで止めます",
     "awaiting": "空きが戻るのを待っています",
     "freed": "{size} GB空きました",
     "again": "{size} GBをもう一度削除",
-    "merged": "マージ済みのワークツリーとブランチ",
+    "merged": "削除するワークツリーとブランチ",
     "mergedNote": "「元に戻す」で作り直せます",
     "cache": "ビルドキャッシュ",
     "cacheNote": "フォルダーとコードは残ります。次のビルドは最初からです。",
@@ -103,6 +104,7 @@
     "why": {
       "main": "メインのチェックアウト",
       "notInBase": "まだ{base}にありません",
+      "commitsInLogOnly": "ブランチにないコミットあり",
       "uncommitted": "コミットしていない変更",
       "agent": "エージェントが作業中",
       "terminal": "ターミナルが開いています",
@@ -115,11 +117,14 @@
       "originAhead": "originに新しいコミット",
       "putBack": "元に戻しました",
       "noWork": "まだコミットなし",
+      "task": "「作業」で開始",
+      "tasksUnknown": "タスクを読み切れず",
       "inProgress": "Gitの作業が未完了",
       "holdsWorktree": "中に別のワークツリー",
       "liveLock": "セッションがロック中",
       "base": "{base}ブランチ",
       "needsLook": "確認が必要です"
-    }
+    },
+    "unused": "1日以上未使用"
   }
 }

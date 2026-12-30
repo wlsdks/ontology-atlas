@@ -96,6 +96,7 @@ export function mergedStanding(row: CleanUpRow, cleanup: CleanupState | null): R
       return gone(row, 'puttingBack');
     case 'putBack':
     case 'settingsStopped':
+    case 'filesHeld':
       // Its folder is back, but not the build output that made its size.
       return standing(row, { tone: 'stays', leftGb: 0, says: 'putBack' });
     case 'stillStands':

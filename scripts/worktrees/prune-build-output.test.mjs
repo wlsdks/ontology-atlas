@@ -74,6 +74,13 @@ describe('worktrees:prune-builds', () => {
     }
   });
 
+  it('clears a folder that was cloned and never built in, which has no lock file', onMac, async () => {
+    const { target, stale, fresh } = plantStale();
+    for (const name of ['.cargo-lock', '.cargo-build-lock']) rmSync(path.join(target, 'debug', name));
+    assert.match((await prune('--apply')).join('\n'), /^removed /m);
+    assert.deepEqual([stale, fresh].map(existsSync), [false, true]);
+  });
+
   it('takes only the build output of a folder Git no longer lists, and no worktree but the named one', onMac, async () => {
     const { used, stale } = plantStale();
     const gone = repository.worktree('gone');

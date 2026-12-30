@@ -1,14 +1,16 @@
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record, Turn};
 use atlas_contract::{Budget, ByteSize, Halt, Moment};
 
 use super::grant::{repository, still_granted};
 use super::holders;
+use super::kept_files::let_go_of_old;
 use super::now::{BranchNow, WorktreeNow, free_bytes};
 use super::plan::{
-    Census, Item, Plan, Verdict, WorktreeTarget, fetch_and_plan, is_as_judged, is_branch_in_use,
-    plan_without_fetch, recheck, settings_of,
+    Census, Ignored, Item, Plan, Verdict, WorktreeTarget, fetch_and_plan, is_as_judged,
+    is_branch_in_use, plan_without_fetch, recheck, settings_of,
 };
 use super::removed::Removed;
 use crate::cleaning::Cleaning;
@@ -18,6 +20,7 @@ use crate::operations::{
 };
 use agents_at_work::asked_repository::AskedRepository;
 use agents_at_work::repository_refused::RepositoryRefused;
+use agents_at_work::running::FilesHeld;
 use git_calls::changed::{Changed, changed};
 use git_calls::running::Part;
 use git_calls::turn::claims_of;
@@ -39,7 +42,7 @@ pub(crate) struct MergedSeen {
     sha: String,
     worktree: Option<WorktreeTarget>,
     settings: Vec<(String, String)>,
-    ignored: Vec<String>,
+    ignored: Ignored,
 }
 
 fn item_shown(root: &Path, item: &Item) -> CleanupItem {
@@ -55,6 +58,7 @@ fn item_shown(root: &Path, item: &Item) -> CleanupItem {
         last_commit_at: item
             .last_commit_at
             .and_then(|seconds| Moment::at_epoch_ms(seconds.checked_mul(1_000)?)),
+        is_without_work: item.is_without_work,
     }
 }
 
@@ -85,9 +89,12 @@ fn not_judged(why: &str) -> CleanupFailure {
 }
 
 /// What a press would be offered, but for what origin would say now.
-pub(crate) fn plan_as_last_fetched(asked: &AskedRepository) -> Result<CleanupPlan, CleanupFailure> {
+pub(crate) fn plan_as_last_fetched(
+    asked: &AskedRepository,
+    tasks: Option<Vec<PathBuf>>,
+) -> Result<CleanupPlan, CleanupFailure> {
     let root = repository(asked).map_err(CleanupFailure::Repository)?;
-    let plan = plan_without_fetch(&root, holders()).map_err(not_judged)?;
+    let plan = plan_without_fetch(&root, holders(), tasks).map_err(not_judged)?;
     Ok(plan_shown(&plan))
 }
 
@@ -98,7 +105,7 @@ impl Performs<WorkStatusCleanup> for Cleaning {
     fn offer(&self, input: WorkStatusCleanupInput, _: &Budget) -> OfferOf<WorkStatusCleanup, Self> {
         let refused = |why| Halt::Refused(CleanupFailure::Repository(why));
         let root = repository(&input.repository_path).map_err(refused)?;
-        let plan = fetch_and_plan(&self.turns, &root, holders())
+        let plan = fetch_and_plan(&self.turns, &root, holders(), (self.task_folders)())
             .map_err(|why| Halt::Refused(not_judged(why)))?;
         let shown = plan_shown(&plan);
         let fetch = match plan.fetch.state {
@@ -134,8 +141,8 @@ impl Performs<WorkStatusCleanup> for Cleaning {
         let root = still_granted(&target.root).map_err(CleanupFailure::Repository)?;
         // Read last, as `recheck` says.
         let nobody = Some(Vec::new());
-        let census =
-            Census::read(&root, nobody, target.fetch).map_err(|_| CleanupFailure::Changed)?;
+        let census = Census::read(&root, nobody, (self.task_folders)(), target.fetch)
+            .map_err(|_| CleanupFailure::Changed)?;
         match recheck(&census, &target.key, holders) {
             None => Err(CleanupFailure::Gone),
             Some((item, Verdict::Remove(ignored))) => Ok(MergedSeen {
@@ -173,6 +180,16 @@ impl Performs<WorkStatusCleanup> for Cleaning {
         cleared: Cleared<'_, Merged, MergedSeen>,
     ) -> Became<CleanupRemoved, CleanupFailure> {
         let (target, seen, press) = (cleared.target(), cleared.seen(), cleared.press());
+        let turn = cleared.turn();
+        let held = match &seen.worktree {
+            Some(worktree) if !seen.ignored.only_here.is_empty() => {
+                match (self.holds_files.hold)(turn, &worktree.path, &seen.ignored.only_here) {
+                    Some(held) => Some(held),
+                    None => return Became::NotDone(CleanupFailure::FilesNotHeld),
+                }
+            }
+            _ => None,
+        };
         self.last_removal.keep(Removed {
             press,
             root: seen.root.clone(),
@@ -182,17 +199,24 @@ impl Performs<WorkStatusCleanup> for Cleaning {
             worktree: seen.worktree.clone(),
             settings: seen.settings.clone(),
             is_branch_there: false,
+            files: held.as_ref().map(|held| held.at.clone()),
         });
         let free = || free_bytes(&seen.root).map(ByteSize::of);
         let free_before_bytes = free();
-        let became = remove(cleared.turn(), target.branch.as_deref(), seen);
+        let became = remove(turn, target.branch.as_deref(), seen, held.as_ref());
         match &became {
-            Became::NotDone(_) => self.last_removal.forget(press, &target.key),
+            Became::NotDone(_) => {
+                self.last_removal.forget(press, &target.key);
+                if let Some(held) = &held {
+                    (self.holds_files.let_go)(turn, &seen.root, &held.at);
+                }
+            }
             Became::Done(left) => {
                 if *left != CleanupLeft::Nothing {
                     self.last_removal.branch_is_there(press, &target.key);
                 }
                 self.last_removal.let_go_before(press);
+                let_go_of_old(&self.holds_files, turn, &seen.root, seconds_now());
             }
             // Perhaps nothing was removed, so what an earlier press removed can still be put back.
             Became::Unknown => {}
@@ -232,14 +256,21 @@ pub(super) fn named(branch: Option<&str>, worktree: Option<&WorktreeTarget>) -> 
     }
 }
 
-/// The worktree, and once it is gone its branch.
+fn seconds_now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_secs())
+}
+
+/// The worktree, and once it is gone its branch. `held` is what Git holds of its files.
 pub(super) fn remove(
     turn: &Turn,
     branch: Option<&str>,
     seen: &MergedSeen,
+    held: Option<&FilesHeld>,
 ) -> Became<CleanupLeft, CleanupFailure> {
     if let Some(worktree) = &seen.worktree {
-        match remove_worktree(turn, seen, worktree) {
+        match remove_worktree(turn, seen, worktree, held) {
             Became::Done(CleanupLeft::Nothing) => {}
             otherwise => return otherwise,
         }
@@ -263,8 +294,11 @@ fn remove_worktree(
     turn: &Turn,
     seen: &MergedSeen,
     worktree: &WorktreeTarget,
+    held: Option<&FilesHeld>,
 ) -> Became<CleanupLeft, CleanupFailure> {
-    if !is_as_judged(worktree, &seen.sha, &seen.ignored) {
+    if !is_as_judged(worktree, &seen.sha, &seen.ignored)
+        || held.is_some_and(|held| !(held.is_all_of)(&worktree.path))
+    {
         return Became::NotDone(CleanupFailure::Changed);
     }
     let path = worktree.arg();

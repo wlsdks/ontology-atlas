@@ -1,6 +1,6 @@
 {
   "name": "ontology-atlas",
-  "version": "2.20.0",
+  "version": "2.21.1",
   "private": true,
   "packageManager": "pnpm@10.34.9",
   "license": "MIT",
@@ -357,7 +357,7 @@
     "//": "Security floors for transitive dependencies whose parents still accept vulnerable versions, including source-map-js (GHSA-68fv-2mgg-jv7q). Remove each floor when every parent range excludes the vulnerable versions.",
     "overrides": {
       "source-map-js@<1.2.2": "1.2.2",
-      "minimatch@>=7.0.0 <11.0.10": "11.0.10",
+      "minimatch@>=7.0.0 <11.0.25": "11.0.25",
       "cross-spawn@>=7.0.0 <7.1.2": "7.1.2"
     }
   }

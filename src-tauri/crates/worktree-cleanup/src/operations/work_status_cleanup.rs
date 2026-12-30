@@ -40,10 +40,11 @@ pub(crate) struct CleanupItem {
     pub(crate) sha: String,
     /// The worktree's folder name; `null` for a branch without one.
     pub(crate) worktree: Option<String>,
-    /// The worktree's folder from the repository's top; `null` too for one outside it, which is
-    /// never removed.
+    /// The worktree's folder from the repository's top; `null` too for one outside it.
     pub(crate) place: Option<String>,
     pub(crate) last_commit_at: Option<Moment>,
+    /// Nothing was committed here that the base branch then took: it goes for being unused.
+    pub(crate) is_without_work: bool,
 }
 
 #[wire(output)]
@@ -74,6 +75,8 @@ pub(crate) enum KeptReason {
     InOther {
         branch: String,
     },
+    /// It has no work on its branch, and its logs name a commit that no branch or tag has.
+    CommitsInLogOnly,
     Uncommitted,
     Agent,
     Terminal,
@@ -108,7 +111,10 @@ pub(crate) enum KeptReason {
     /// worktree back is no run whose programs were all looked at.
     Settings,
     OriginAhead,
-    Outside,
+    /// Atlas started this task, whose own card in Work clears it away.
+    Task,
+    /// Which worktrees are tasks could not all be read, so each may be one.
+    TasksUnknown,
     Changed,
     GitStopped,
     /// The main checkout, which is never a candidate.
@@ -116,7 +122,7 @@ pub(crate) enum KeptReason {
     /// A worktree on the base branch itself.
     Base,
     /// Its head is on the base's own line, or never moved since it was made: nothing says that
-    /// work was done here and merged.
+    /// work was done here and merged. Within a day of its last use it stays.
     NoWork,
     /// Put back made its branch, which has not moved since.
     PutBack,
@@ -154,6 +160,9 @@ pub(crate) enum CleanupFailure {
     Gone,
     /// It is there and may no longer go.
     Changed,
+    /// Git could not take the ignored files that it alone has.
+    #[cfg_attr(windows, expect(dead_code, reason = "the page reads one list"))]
+    FilesNotHeld,
     GitStopped,
     #[cfg_attr(
         not(windows),
@@ -173,6 +182,7 @@ impl FailureCode for CleanupFailure {
             Self::NoBase => "no-base",
             Self::Gone => "cleanup-already-gone",
             Self::Changed => "cleanup-changed",
+            Self::FilesNotHeld => "cleanup-files-not-held",
             Self::GitStopped => "cleanup-git-stopped",
             Self::Unsupported => "cleanup-unsupported",
         }
@@ -182,14 +192,16 @@ impl FailureCode for CleanupFailure {
         match self {
             Self::Repository(refused) => refused.class(),
             Self::Gone | Self::Changed => FailureClass::Changed,
-            Self::NoBase | Self::GitStopped | Self::Unsupported => FailureClass::Outside,
+            Self::NoBase | Self::FilesNotHeld | Self::GitStopped | Self::Unsupported => {
+                FailureClass::Outside
+            }
         }
     }
 }
 
 impl Operation for WorkStatusCleanup {
     const NAME: &'static str = "work_status_cleanup";
-    const SUMMARY: &'static str = "Removes the worktrees and local branches that origin's base branch already holds and from which nothing can be lost.";
+    const SUMMARY: &'static str = "Removes worktrees and local branches that origin's base holds and nothing is lost with; one without work once unused for a day; never a task's.";
 }
 
 impl Act for WorkStatusCleanup {

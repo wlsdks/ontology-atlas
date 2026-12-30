@@ -45,7 +45,7 @@ describe('a merged worktree', () => {
     expect(after(status).isGone).toBe(isGone);
   });
 
-  it.each(['putBack', 'settingsStopped'] as const)('after %s has no size, since its build output did not come back', (status) => {
+  it.each(['putBack', 'settingsStopped', 'filesHeld'] as const)('after %s has no size, since its build output did not come back', (status) => {
     expect(after(status)).toMatchObject({ says: 'putBack', leftGb: 0, tone: 'stays' });
   });
 

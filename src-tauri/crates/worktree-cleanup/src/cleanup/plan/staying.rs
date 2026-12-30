@@ -18,8 +18,8 @@ use crate::operations::{FetchState, KeptReason};
 /// Finder writes one into any folder it shows.
 const OF_THE_FINDER: &str = ".DS_Store";
 /// More than this is not held, so that a press ends within its time and the repository stays small.
-const MOST_FILES: usize = 20_000;
-const MOST_BYTES: u64 = 200 * 1024 * 1024;
+pub(super) const MOST_FILES: usize = 20_000;
+pub(super) const MOST_BYTES: u64 = 200 * 1024 * 1024;
 
 /// Some paths by name, and how many more there are.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -58,7 +58,8 @@ pub enum Stays {
 pub fn ignored_files(folder: &Path) -> Result<Vec<String>, Stays> {
     let holders = holders();
     // Without a fetch the base is as last seen, and nothing here is judged by it.
-    let census = Census::read(folder, holders, FetchState::Failed).map_err(|_| Stays::Untold)?;
+    let census =
+        Census::read(folder, holders, None, FetchState::Failed).map_err(|_| Stays::Untold)?;
     let path = normalize(&folder.to_string_lossy());
     let (entry, id) = census
         .entries

@@ -19,9 +19,15 @@ use crate::verbatim;
 use crate::work_status::{self, Owners};
 use crate::{PageIndexes, changed_file_count};
 
-/// The app with what the root hands Work status, and no conversation yet.
+/// The app with what the root hands Work status, and no conversation or task yet.
 fn app() -> tauri::App<MockRuntime> {
     let app = tauri::test::mock_app();
+    app.manage(started_work::StartedWork::new(
+        crate::STARTED_WORK,
+        terminal_host::Terminals::default(),
+        agent_accounts::Accounts::default(),
+        terminal_host::SignIns::default(),
+    ));
     app.manage(crate::needs_of_running(app.handle()));
     app
 }

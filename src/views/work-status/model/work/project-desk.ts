@@ -96,12 +96,15 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
 
   /** Asks each terminal whether a program runs in it. */
   async function askWhatRuns() {
-    const before = busy.size;
+    const before = [...busy];
     await Promise.all([...terminals.keys()].filter(isLive).map(async (id) => {
       if (await runsProgram(id).then((runs) => runs === false, () => false)) busy.delete(id);
       else if (terminals.has(id)) busy.add(id);
     }));
-    if (busy.size !== before) tell();
+    if (busy.size !== before.length) tell();
+    // What ran there may have changed the branch.
+    const rests = before.filter((id) => terminals.has(id) && !busy.has(id));
+    await Promise.all(Object.keys(state).filter((project) => of(project).tabs.some(({ id }) => rests.includes(id))).map(seeBranch));
     if ([...busy].some((id) => terminals.has(id) && isLive(id))) askLater(ASKED_AGAIN_MS);
   }
 
@@ -138,8 +141,10 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
     return isTyped;
   }
 
+  const orRefused = <Value>(answer: Promise<Told<Value>>) => answer.catch((): { is: 'refused'; why: Refusal } => ({ is: 'refused', why: { is: 'callFailed' } }));
+
   async function ask<Value>(project: string, answer: Promise<Told<Value>>): Promise<Value | null> {
-    const told = await answer.catch((): { is: 'refused'; why: Refusal } => ({ is: 'refused', why: { is: 'callFailed' } }));
+    const told = await orRefused(answer);
     if (told.is === 'done') return told.value;
     set(project, { refusal: told.why });
     return null;
@@ -191,6 +196,13 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
     return told;
   }
 
+  /** The branch of a project read before, as it is now: the word on the page stands until another comes. */
+  async function seeBranch(project: string): Promise<void> {
+    const told = await orRefused(read(project));
+    const { start } = of(project);
+    if (told.is === 'done' && start !== null && start.branch !== told.value.branch) set(project, { start: { ...start, branch: told.value.branch } });
+  }
+
   function drop(project: string, id: string) {
     const { tabs, shown, startsIn } = of(project);
     const at = tabs.findIndex((tab) => tab.id === id);
@@ -231,6 +243,8 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
       tell();
     },
     look,
+    /** For the word under a project's name. */
+    seeStart: (project: string) => (of(project).start === null ? look(project) : seeBranch(project)),
     arrive,
     openTab: (project: string, program?: Startable) => openAnother(project, { program, hasStartLines: false }),
     /** Runs it in the terminal the start lines stand in. */
@@ -269,9 +283,14 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
     askWhatRuns,
     /** Reads anew which programs run in which terminal. */
     async seePrograms() {
-      there = await programsThere();
+      const now = await programsThere();
+      const isSame = now.size === there.size && [...now].every(([id, programs]) => there.get(id)?.join() === programs.join());
+      if (isSame) return;
+      there = now;
       tell();
     },
+    /** As last read; another map once something in it changed. */
+    programsSeen: () => there,
     /** The tab in which the program of this number runs, as an agent of the list of sessions; `null` where no tab holds it. */
     tabOf(program: number): { project: string; id: string } | null {
       const terminal = [...there].find(([, programs]) => programs.includes(program))?.[0];

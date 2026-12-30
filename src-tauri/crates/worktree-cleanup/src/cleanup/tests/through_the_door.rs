@@ -17,7 +17,9 @@ use crate::operations::{
     WorkStatusCleanupPutBack,
 };
 use agents_at_work::atlas_in_tests::MINT;
+use agents_at_work::running::{FilesHeld, HeldAt, HoldsFiles, IntoFolder};
 use atlas_contract::{Budget, Fetches};
+use branch_acts::holding;
 use git_calls::running::Part;
 use git_calls::turn::claims_of;
 use granted_vault::EnforcedScope;
@@ -25,6 +27,26 @@ use test_acts::{Acts, Told};
 
 const REMOVAL: &str = "work_status_cleanup";
 const PUT_BACK: &str = "work_status_cleanup_put_back";
+
+/// As the app hands it over.
+pub(super) const HOLDS_FILES: HoldsFiles = HoldsFiles {
+    hold: |turn, folder, files| {
+        let held = holding::Held::of_ignored(turn, folder, files, "cleanup").ok()?;
+        let (name, commit) = (held.name.clone(), held.points_at().to_string());
+        Some(FilesHeld {
+            at: HeldAt { name, commit },
+            is_all_of: Box::new(move |folder| held.is_all_of(folder)),
+        })
+    },
+    give_back: |turn, folder, at, into| {
+        let into = match into {
+            IntoFolder::Standing => holding::Into::Standing,
+            IntoFolder::New => holding::Into::New,
+        };
+        holding::give_back(turn, folder, &at.name, &at.commit, into) == holding::GivenBack::Whole
+    },
+    let_go: |turn, folder, at| holding::let_go(turn, folder, &at.name, &at.commit),
+};
 
 pub(super) struct Atlas {
     acts: Acts,
@@ -39,8 +61,27 @@ impl Atlas {
     }
 
     fn working_on(pool: Builder, data: &Path) -> Self {
+        Self::of(agents_at_work::atlas_in_tests::app(), pool, data)
+    }
+
+    pub(super) fn with_tasks(folders: Option<Vec<PathBuf>>, data: &Path) -> Self {
+        let app = agents_at_work::atlas_in_tests::app_with_tasks(folders);
+        Self::of(app, Builder::new_multi_thread(), data)
+    }
+
+    fn of(app: tauri::App<MockRuntime>, pool: Builder, data: &Path) -> Self {
+        let mut cleaning = Cleaning::of(app.handle());
+        cleaning.holds_files = HOLDS_FILES;
+        Self::with(cleaning, app, pool, data)
+    }
+
+    pub(super) fn that_holds_no_file(data: &Path) -> Self {
         let app = agents_at_work::atlas_in_tests::app();
         let cleaning = Cleaning::of(app.handle());
+        Self::with(cleaning, app, Builder::new_multi_thread(), data)
+    }
+
+    fn with(cleaning: Cleaning, app: tauri::App<MockRuntime>, pool: Builder, data: &Path) -> Self {
         let turns = Turns::shared_with_nobody();
         let door = Door::with_log_in(data.to_path_buf(), turns.clone());
         let mut catalogue = CatalogueBuilder::with_door(door);
@@ -61,6 +102,10 @@ impl Atlas {
 
     pub(super) fn seen(&self, target: &Merged) -> MergedSeen {
         Performs::<WorkStatusCleanup>::look(&self.cleaning, target).unwrap()
+    }
+
+    pub(super) fn refusal_of(&self, target: &Merged) -> Option<CleanupFailure> {
+        Performs::<WorkStatusCleanup>::look(&self.cleaning, target).err()
     }
 
     pub(super) fn put_back_of(&self, removal: &Value) -> Told {
@@ -251,7 +296,7 @@ fn the_plan_without_a_press_asks_no_remote_and_changes_nothing() {
     assert!(plan["fetchedAt"].is_string());
 
     // On this thread, whose Git is the stand-in.
-    fetch_and_plan(&atlas.turns, &repo.main, live_holders()).unwrap();
+    fetch_and_plan(&atlas.turns, &repo.main, live_holders(), Some(Vec::new())).unwrap();
     assert!(asked_a_remote(), "a press does");
     let pressed = &atlas.removal_of(&repo)["shown"];
     assert_eq!(plan["remove"], pressed["remove"]);
@@ -321,13 +366,14 @@ fn a_fetch_that_begins_after_the_last_look_waits_until_all_is_removed() {
     assert!(next.is_ok(), "the remote is free again");
 }
 
-/// As in the plan's own test, everything but the safe two stands after the press.
+/// As in the plan's own test, everything but the safe three stands after the press.
 #[test]
-fn a_press_removes_only_the_two_safe_ones_of_the_planted() {
+fn a_press_removes_only_the_three_safe_ones_of_the_planted() {
     let planted = plant_rule_three();
     let repo = &planted.repo;
     let atlas = Atlas::over(&data_of(repo));
-    assert_eq!(atlas.ends(&atlas.removal_of(repo)), ["nothing", "nothing"]);
+    assert_eq!(atlas.ends(&atlas.removal_of(repo)), ["nothing"; 3]);
+    assert_eq!(repo.head_of("feat/outside"), None);
     assert_eq!(repo.head_of("feat/stale-lock"), None);
     assert_eq!(repo.head_of("feat/branch-only"), None);
     let worktrees = repo.main.join(".claude/worktrees");
@@ -374,7 +420,7 @@ fn a_removal_ended_on_the_way_is_unknown() {
     fs::create_dir(&stand_ins).unwrap();
     test_git_settings::git_that_never_finishes(&stand_ins, "remove");
     let _installed = crate::test_git::stand_in::install(&stand_ins, Duration::from_secs(3));
-    let became = remove(&crate::test_git::a_turn(), Some("feat/one"), &seen);
+    let became = remove(&crate::test_git::a_turn(), Some("feat/one"), &seen, None);
     assert_eq!(became, act_door::Became::Unknown);
     assert!(path.exists());
 }

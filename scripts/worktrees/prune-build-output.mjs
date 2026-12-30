@@ -86,7 +86,8 @@ export async function applyRow({ profiles, remove }) {
   const held = [];
   try {
     for (const profile of profiles) {
-      const letGo = await holdProfile(profile);
+      const letGo = await holdProfile(profile, { makesLock: true }).catch(() => undefined);
+      if (letGo === undefined) return 'no lock could be made there';
       if (!letGo) return 'a build is running there';
       held.push(letGo);
     }
