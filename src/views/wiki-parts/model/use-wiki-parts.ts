@@ -44,8 +44,7 @@ export function useWikiParts(isAsked: boolean): WikiPartsRead {
   const recent = value ?? before;
   const folders = recent?.kind === 'read' ? recent.folders : NO_FOLDERS;
   const topFolder = t('topFolder');
-  const otherFolders = t('otherFolders');
-  const parts = useMemo(() => (concepts.length > 0 ? concepts : folderParts(folders, locale, { topFolder, otherFolders })), [concepts, folders, locale, topFolder, otherFolders]);
+  const parts = useMemo(() => (concepts.length > 0 ? concepts : folderParts(folders, locale, topFolder)), [concepts, folders, locale, topFolder]);
   return {
     repository,
     map,

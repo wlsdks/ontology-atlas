@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Search } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Clock, FileText, Search, type LucideIcon } from 'lucide-react';
 import { useRouter } from '@tanstack/react-router';
 import { useFormatter, useTranslations } from 'use-intl';
 
-import type { AskedMap, RecentChange } from '@/shared/contract/wiki';
+import type { AskedMap } from '@/shared/contract/wiki';
 import { cn } from '@/shared/lib/cn';
-import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
 import { scrollEdgeMask, useScrollEdges } from '@/shared/lib/overlays/use-scroll-edges';
 import { Input } from '@/shared/ui/fields/input';
@@ -15,14 +15,11 @@ import { areaRowClass } from '@/shared/ui/surfaces/area';
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import { findInWiki, keyOfPlace, listItems, newestFirst, type WikiPart } from '../model/parts';
-import { recentDays } from '../model/recent-days';
+import { findInWiki, holdersOf, keyOfPlace, rowsOf, treeOf, type WikiPart } from '../model/parts';
 import { useFoundReasons } from '../model/use-wiki';
+import { PartsTreeRow } from './PartsTree';
+import { MARK_PLACE, WIKI_ROW } from './wiki-row';
 import { Words } from './Words';
-import type { WikiWords } from './use-wiki-words';
-
-const ROW =
-  'flex h-8 min-w-0 flex-none scroll-my-10 items-center gap-2.5 rounded-card pl-2.5 pr-2 text-left text-body leading-body text-[color:var(--color-text-secondary)] outline-none transition-colors hover:bg-[color:var(--color-overlay-1)] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)] aria-[current]:font-[var(--font-weight-emphasis)] aria-[current]:text-[color:var(--color-text-primary)]';
 
 export interface WikiDocuments {
   pages: { slug: string; title: string }[];
@@ -31,30 +28,33 @@ export interface WikiDocuments {
 
 interface PartsListProps {
   parts: readonly WikiPart[];
-  recent: readonly RecentChange[];
   documents: WikiDocuments;
   root: string | null;
   map: AskedMap | null;
   /** The key of the opened part, `null` on the first screen. */
   opened: string | null;
-  nowMs: number;
-  words: WikiWords;
+  /** Before a press opens a change in its part. */
+  onOpenChange: (part: string, commit: string) => void;
 }
 
-const NO_ORDER: ReadonlyMap<string, number> = new Map();
+const NONE_TURNED: ReadonlyMap<string, boolean> = new Map();
 
-/** Every part of the code beside its page, what came last above them, and the written pages and sources below. */
-export function PartsList({ parts, recent, documents, root, map, opened, nowMs, words }: PartsListProps) {
+/** The parts of the code as folders that fold, with what changed last above them, and the written pages and sources below. */
+export function PartsList({ parts, documents, root, map, opened, onOpenChange }: PartsListProps) {
   const t = useTranslations('wikiParts.list');
   const [query, setQuery] = useState('');
-  const focus = useFocusIntent();
-  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
-  // A commit made while the list is on screen gives its part a day and moves no row.
-  const [held, setHeld] = useState<{ root: string | null; order: ReadonlyMap<string, number> } | null>(null);
-  if (recent.length > 0 && held?.root !== root) setHeld({ root, order: newestFirst(recent) });
-  const order = held?.root === root ? held.order : NO_ORDER;
-  const items = useMemo(() => listItems(parts, order, unfolded, opened), [parts, order, unfolded, opened]);
-  const days = new Map(recentDays(recent, nowMs).flatMap((day) => day.changes.map(({ part }) => [keyOfPlace(part), words.dayHead(day)])));
+  const tree = useMemo(() => treeOf(parts), [parts]);
+  const holders = useMemo(() => holdersOf(tree, opened), [tree, opened]);
+  const [turned, setTurned] = useArrivalMemory<ReadonlyMap<string, boolean>>(root && `wiki:turned:${root}`, NONE_TURNED);
+  const rows = useMemo(() => rowsOf(tree, turned, parts.length), [tree, turned, parts.length]);
+  // A part that opens unfolds what holds it, once: the person may fold it again.
+  const shownFor = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    // What was turned is kept by the folder, so nothing is turned before the folder is known.
+    if (root === null || shownFor.current === opened || (opened !== null && tree.length === 0)) return;
+    shownFor.current = opened;
+    if (holders.length > 0) setTurned(new Map([...turned, ...holders.map((key) => [key, true] as const)]));
+  }, [root, opened, tree, holders, turned, setTurned]);
   const found = useMemo(() => findInWiki(query, { parts: [...parts], ...documents }), [query, parts, documents]);
   const concepts = useMemo(() => parts.flatMap(({ key, place }) => (place.kind === 'concept' ? [key] : [])), [parts]);
   const { value: reasons, hasFailed } = useFoundReasons(root, map, concepts, query);
@@ -100,6 +100,7 @@ export function PartsList({ parts, recent, documents, root, map, opened, nowMs, 
           />
         </div>
       </div>
+      {found ? null : <div className="flex-none pl-2"><PlaceRow name={t('recent')} Icon={Clock} search={{ tab: 'parts' }} isOpen={opened === null} testId="wiki-row-recent" /></div>}
       <div ref={scroller} data-testid="wiki-rows" style={scrollEdgeMask(edges)} className="atlas-scroll-quiet min-h-0 flex-1 overflow-y-auto overflow-x-hidden pb-3 pl-2">
         {found ? (
           <>
@@ -107,82 +108,60 @@ export function PartsList({ parts, recent, documents, root, map, opened, nowMs, 
               {isLooking ? t('finding') : reasons === undefined ? t('findFailed') : t('found', { count: foundCount })}
             </p>
             <FoundRows name={t('parts')} rows={found.parts.map(({ key, name, groupName }) => ({ key, name, detail: groupName, search: { part: key } }))} />
-            <FoundRows name={t('reasons')} rows={(reasons ?? []).map(({ part, change }) => ({ key: change.commit, name: change.title, detail: names.get(keyOfPlace(part)) ?? keyOfPlace(part), search: { part: keyOfPlace(part), change: change.commit } }))} />
+            <FoundRows name={t('reasons')} rows={(reasons ?? []).map(({ part, change }) => ({ key: change.commit, name: change.title, detail: names.get(keyOfPlace(part)) ?? keyOfPlace(part), search: { part: keyOfPlace(part), change: change.commit }, onOpen: () => onOpenChange(keyOfPlace(part), change.commit) }))} />
             <FoundRows name={t('pages')} rows={found.pages.map(({ slug, title }) => ({ key: slug, name: title, detail: '', search: { tab: 'wiki', page: slug } }))} />
             <FoundRows name={t('sources')} rows={found.sources.map(({ path, name }) => ({ key: path, name, detail: '', search: { tab: 'sources', source: path } }))} />
           </>
         ) : (
-          <RowList label={t('label')}>
-            <li><ListRow search={{ tab: 'parts' }} isOpen={opened === null} testId="wiki-row-recent">{t('recent')}</ListRow></li>
-            {items.map((item) =>
-              item.kind === 'group' ? <GroupHead key={item.key} name={item.name} count={item.count} />
-              : item.kind === 'part' ? <li key={item.key} className={item.isAfterDays ? 'pt-2.5' : undefined}><ListRow ref={focus.target(item.key)} search={{ part: item.key }} isOpen={item.key === opened} testId="wiki-row-part" title={item.part.name} day={days.get(item.key)}>{item.part.name}</ListRow></li>
-              : (
-                <li key={item.key}>
-                  <button
-                    type="button"
-                    data-row
-                    data-testid="wiki-all"
-                    className={cn(ROW, areaRowClass(false), 'text-label leading-label text-[color:var(--color-indigo-accent)]')}
-                    onClick={() => {
-                      setUnfolded(new Set([...unfolded, item.group]));
-                      focus.focus(item.next);
-                    }}
-                  >
-                    {t('all', { count: item.count })}
-                  </button>
+          <RowList label={t('label')} className="pt-3">
+            {rows.map((row) => {
+              const { key } = row.node;
+              return (
+                <li key={key}>
+                  <PartsTreeRow row={row} isOpen={key === opened} holdsOpen={!row.isUnfolded && holders.includes(key)} onTurn={() => setTurned(new Map([...turned, [key, !row.isUnfolded]]))} />
                 </li>
-              ),
-            )}
+              );
+            })}
           </RowList>
         )}
       </div>
-      <RowList label={t('pages')} className="flex-none border-t border-[color:var(--color-divider)] py-2 pl-2">
-        <li><FootRow name={t('pages')} count={documents.pages.length} search={{ tab: 'wiki' }} testId="wiki-row-pages" /></li>
-        <li><FootRow name={t('sources')} count={documents.sources.length} search={{ tab: 'sources' }} testId="wiki-row-sources" /></li>
-      </RowList>
+      <div className="flex-none py-2 pl-2">
+        <PlaceRow name={t('documents')} Icon={FileText} search={{ tab: documents.pages.length === 0 && documents.sources.length > 0 ? 'sources' : 'wiki' }} count={documents.pages.length + documents.sources.length} testId="wiki-row-pages" />
+      </div>
     </>
   );
 }
 
-function GroupHead({ name, count }: { name: string; count?: number }) {
+/** A row that leads to a place and holds no part. */
+function PlaceRow({ name, Icon, search, isOpen = false, count = 0, testId }: { name: string; Icon: LucideIcon; search: LibrarySearch; isOpen?: boolean; count?: number; testId: string }) {
+  const format = useFormatter();
+  return (
+    <Link to="/$locale/library/" search={search} data-row data-testid={testId} aria-current={isOpen || undefined} className={cn(WIKI_ROW, areaRowClass(isOpen), 'pl-8')}>
+      <span aria-hidden className={MARK_PLACE}><Icon size={ICON_SIZE.sm} /></span>
+      <span className="min-w-0 flex-1 truncate">{name}</span>
+      {count > 0 ? <span className="flex-none text-label leading-label font-normal tabular-nums">{format.number(count)}</span> : null}
+    </Link>
+  );
+}
+
+function GroupHead({ name, count }: { name: string; count: number }) {
   const format = useFormatter();
   return (
     <li role="presentation" className="mt-3.5 flex h-8 flex-none items-center justify-between gap-2 pl-2.5 pr-4.5 text-body leading-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">
       <h2 title={name} className="min-w-0 truncate">{name}</h2>
-      {count === undefined ? null : <span className="flex-none text-label leading-label font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{format.number(count)}</span>}
+      <span className="flex-none text-label leading-label font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{format.number(count)}</span>
     </li>
   );
 }
 
-function ListRow({ ref, search, isOpen, testId, title, day, children }: { ref?: (element: HTMLElement | null) => void; search: LibrarySearch; isOpen: boolean; testId: string; title?: string; day?: string; children: ReactNode }) {
-  return (
-    <Link ref={ref} to="/$locale/library/" search={search} data-row data-testid={testId} aria-current={isOpen || undefined} title={title} className={cn(ROW, areaRowClass(isOpen))}>
-      <span className="min-w-0 flex-1 truncate">{children}</span>
-      {day ? <span data-testid="wiki-row-day" className="flex-none text-label leading-label font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{day}</span> : null}
-    </Link>
-  );
-}
-
-function FootRow({ name, count, search, testId }: { name: string; count: number; search: LibrarySearch; testId: string }) {
-  const t = useTranslations('wikiParts.list');
-  const format = useFormatter();
-  return (
-    <Link to="/$locale/library/" search={search} data-row data-testid={testId} className={cn(ROW, areaRowClass(false))}>
-      <span className="min-w-0 flex-1 truncate">{name}</span>
-      <span className="flex-none text-label leading-label tabular-nums text-[color:var(--color-text-tertiary)]">{count > 0 ? format.number(count) : t('none')}</span>
-    </Link>
-  );
-}
-
-function FoundRows({ name, rows }: { name: string; rows: readonly { key: string; name: string; detail: string; search: LibrarySearch }[] }) {
+function FoundRows({ name, rows }: { name: string; rows: readonly { key: string; name: string; detail: string; search: LibrarySearch; onOpen?: () => void }[] }) {
   if (rows.length === 0) return null;
   return (
     <RowList label={name}>
       <GroupHead name={name} count={rows.length} />
       {rows.map((row) => (
         <li key={row.key}>
-          <Link to="/$locale/library/" search={row.search} data-row data-testid="wiki-found-row" title={row.detail ? `${row.name} · ${row.detail}` : row.name} className={cn(ROW, areaRowClass(false), row.detail && 'h-auto flex-col items-start gap-0 py-1.5')}>
+          <Link to="/$locale/library/" search={row.search} onClick={row.onOpen} data-row data-testid="wiki-found-row" title={row.detail ? `${row.name} · ${row.detail}` : row.name} className={cn(WIKI_ROW, areaRowClass(false), 'pl-2.5 text-[color:var(--color-text-secondary)]', row.detail && 'h-auto flex-col items-start gap-0 py-1.5')}>
             <span className="line-clamp-2 min-w-0 max-w-full [overflow-wrap:anywhere]"><Words text={row.name} /></span>
             {row.detail ? <span className="min-w-0 max-w-full truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{row.detail}</span> : null}
           </Link>
