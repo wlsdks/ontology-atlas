@@ -89,7 +89,9 @@ export const StepRow = memo(function StepRow({ of, row: { said, kinds, steps }, 
   const ofScreen = useTranslations('workStatus.group');
   // What a person opened or closed stays so. Else what the agent is at stands open, and folds once it is over.
   const [pressed, setPressed] = useState<boolean | null>(null);
-  const isOpen = steps.length > 0 && (pressed ?? (doing !== null || staysOpen));
+  // One step without a sentence is the row itself: open, it would only say its name twice.
+  const saysMore = said !== null || steps.length > 1 || steps[0]?.body.returned === 'kept';
+  const isOpen = steps.length > 0 && (pressed ?? (saysMore && (doing !== null || staysOpen)));
   const came = useOutcome()(kinds, isLast);
   // Beside a sentence, that one command ran and went through tells nothing.
   const outcome = said !== null && steps.length === 1 && kinds[0]?.act === 'ran' && steps[0]!.body.state === 'done' ? { words: '', drawn: null } : came;

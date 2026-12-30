@@ -237,3 +237,14 @@ it('says of folded rows what failed among them', () => {
   render(<IntlProvider locale="en" timeZone="UTC" messages={en}><Over /></IntlProvider>);
   expect(screen.getByTestId('talk-before').textContent).toBe('5 earlier steps1 failed');
 });
+
+it('stands open at work only where it shows more than its own name', () => {
+  const at = (...bodies: LineBody[]) => {
+    cleanup();
+    const [group] = createTalkGroups()({ lines: bodies.map((body, index) => lineOf(`l${index}`, body)), turns: [turnOf('one')] });
+    const Now = () => <TalkGroupRows of={of} group={group!} isNewest isAlone isQueued={false} doing="works" markdown={useTalkMarkdown()} onPress={() => {}} />;
+    render(<IntlProvider locale="en" timeZone="UTC" messages={en}><Now /></IntlProvider>);
+    return within(screen.getByTestId('talk-steps')).getAllByRole('button')[0]!.getAttribute('aria-expanded');
+  };
+  expect([at(ran('pnpm test', 'runs')), at(saidOf('I will test it.'), ran('pnpm test', 'runs')), at(ran('ls'), ran('pnpm test', 'runs'))]).toEqual(['false', 'true', 'true']);
+});
