@@ -7,7 +7,7 @@ import { isApplePlatform } from '@/shared/lib/keyboard/command-key';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
 import { cn } from '@/shared/lib/cn';
-import { pollAgain } from '@/shared/lib/scheduling/delays';
+import { afterRest, pollAgain } from '@/shared/lib/scheduling/delays';
 import { terminalPorts } from '@/shared/lib/started-work/tauri-started-work-link';
 import { placeOf } from '@/shared/lib/web-tab/seat-cover';
 import { pagesStandInAtlas, webTabLink } from '@/shared/lib/web-tab/tauri-web-tab';
@@ -24,6 +24,8 @@ import { hostOf } from './use-web-tabs';
 import { useSeat } from './use-seat';
 
 const PORTS_AGAIN_MS = 2000;
+/** A load that takes the place of one just begun rests in between, for a moment that no one sees. */
+const NOTHING_LOADS_AFTER_MS = 500;
 const AS_AN_ADDRESS = { inputMode: 'url', spellCheck: false, autoCapitalize: 'off', autoCorrect: 'off', autoComplete: 'off' } as const;
 const withCommand = (key: string) => (isApplePlatform() ? { key, meta: true, withoutShift: true, withoutControl: true, alt: false } : { key, meta: true, shift: true, alt: false });
 
@@ -80,8 +82,9 @@ function PageBar({ tab, fieldRef, onGo }: { tab: WebTab; fieldRef: RefObject<HTM
   const [said, setSaid] = useState({ address, isLoading });
   if (said.address !== address || said.isLoading !== isLoading) {
     setSaid({ address, isLoading });
-    if (said.address !== address || !isLoading) setAsked(null);
+    if (said.address !== address) setAsked(null);
   }
+  useEffect(() => (asked === null || isLoading ? undefined : afterRest(() => setAsked(null), NOTHING_LOADS_AFTER_MS)), [asked, isLoading]);
   const typed = draft ?? address;
   const isWritten = draft !== null;
   useLayoutEffect(() => {
@@ -93,7 +96,10 @@ function PageBar({ tab, fieldRef, onGo }: { tab: WebTab; fieldRef: RefObject<HTM
     if (await onGo(typed)) setDraft((now) => (now === typed ? null : now));
     else setAsked(null);
   };
-  const step = (to: 'back' | 'forward' | 'reload' | 'stop') => () => webTabs.step(id, to);
+  const step = (to: 'back' | 'forward' | 'reload' | 'stop') => () => {
+    setAsked(null);
+    webTabs.step(id, to);
+  };
   useTypingShortcuts([
     { combo: withCommand('l'), inFields: true, once: true, onFire: () => fieldRef.current?.select() },
     { combo: withCommand('r'), inFields: true, once: true, onFire: step('reload') },

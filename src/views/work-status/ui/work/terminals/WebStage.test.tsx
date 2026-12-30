@@ -66,6 +66,34 @@ it('names the page that stands while another is asked for, and says beside it wh
   expect(screen.queryByRole('status')).toBeNull();
 });
 
+it('goes on saying what opens when its load takes the place of another, and says it of no later one', async () => {
+  vi.useFakeTimers();
+  try {
+    const { rerender } = render(stage());
+    const ask = async (address: string) => {
+      fireEvent.change(field(), { target: { value: address } });
+      await act(async () => void fireEvent.keyDown(field(), { key: 'Enter' }));
+    };
+    const loads = (isLoading: boolean) => rerender(stage({ isLoading }));
+    await ask('one.test');
+    loads(true);
+    await ask('two.test');
+    loads(false);
+    loads(true);
+    expect(screen.getByRole('status')).toHaveTextContent('Opening two.test');
+    loads(false);
+    act(() => void vi.advanceTimersByTime(500));
+    loads(true);
+    expect(screen.queryByRole('status'), 'a link that was pressed later').toBeNull();
+    await ask('three.test');
+    expect(screen.getByRole('status')).toHaveTextContent('Opening three.test');
+    fireEvent.click(screen.getByTestId('work-browser-stop'));
+    expect(screen.queryByRole('status'), 'it was stopped').toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('keeps an address that was refused, to be corrected', async () => {
   webTabs.go.mockResolvedValueOnce(false);
   const { rerender } = render(stage());
