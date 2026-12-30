@@ -97,3 +97,12 @@ it('says that the agent is slow to open, and no more once it is heard', () => {
   one.tell(more);
   expect(one.talk.read().isSlow).toBeUndefined();
 });
+
+it.each([['the same lines', more, 0], ['others', { ...before, lines: [lineOf('later', askedOf('Only this')), before.lines[1]!] }, 1]] as const)('moves the page only where its first line becomes another one: %s', (_, told, times) => {
+  const one = reopened();
+  const moves = vi.fn();
+  one.talk.hearTopMoves(moves);
+  one.tell(told);
+  expect(one.talk.read().isStandIn).toBeUndefined();
+  expect(moves).toHaveBeenCalledTimes(times);
+});

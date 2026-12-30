@@ -42,8 +42,8 @@ export function createResumedTalk(next: TaskTalk, before: TalkView): TaskTalk {
     const now = next.read();
     if (isIn && hasBegun(now)) tells ??= deadline(() => hear(true), TOLD_WITHIN_MS);
     if (isIn && (isWaitOver || isSilent(now) || (hasBegun(now) && hasToldAgain(now.talk!, before)))) {
-      // The same lines stay as they are drawn; where the record holds others the page keeps its place by their height.
-      onTopMoves?.();
+      // The same lines stay as they are drawn; only where the record holds others does the page keep its place by their height.
+      if (now.talk?.lines[0]?.id !== before.lines[0]?.id) onTopMoves?.();
       isIn = false;
       tells?.();
       loads?.();
