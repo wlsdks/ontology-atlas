@@ -40,7 +40,7 @@ export function AirplayArea({ port, line, leaveOn }: { port: number; line: PortL
     <div data-testid="ports-airplay-area" className="motion-swap-in flex min-h-0 flex-1 flex-col">
       <AreaHead
         title={<PortTitle port={port}>{t('airplay.title')}</PortTitle>}
-        second={refused === null ? undefined : <p role="status" className="text-[color:var(--color-danger-text)]">{why(refused)}</p>}
+        second={refused === null ? undefined : <p role="status" className="text-[color:var(--color-danger-text-strong)]">{why(refused)}</p>}
         actions={<Button size="sm" data-testid="ports-open-airplay" onClick={() => void call('airplay_settings_open', {}).then((reply) => setRefused(reply.kind === 'failed' ? reply.failure.code : null))}>{t('openAirplay')}</Button>} />
       <AreaBody>
         {facts.length === 0 ? null : <FactsPlain><FactList facts={facts} /></FactsPlain>}

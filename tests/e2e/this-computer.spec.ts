@@ -2,8 +2,12 @@ import { expect, test, type Page } from "@playwright/test";
 
 import type { LoadRead } from "../../src/shared/lib/work-status/tauri-work-status";
 
-import { CALM, openResources, outsidePort } from "./monitor-resources-fixture";
+import { AXE_PATH } from "./axe-source-path";
+import { MUCH, openCleanUp } from "./computer-clean-up-fixture";
+import { CALM, everyKind, openResources, outsidePort } from "./monitor-resources-fixture";
 import type { SampleSession } from "./monitor-sessions-fixture";
+import { failedLoad, loadAt, openTimeline, passTime } from "./monitor-timeline-fixture";
+import { waitForAnimationsDone } from "./settle";
 import { bridgeCalls, failOnConsoleNoise, setEnded, setLoad } from "./work-status-bridge";
 
 /** This computer at a glance, in the built app with made-up programs. What is worked out of a reading is proven in `src/views/this-computer/model/`. */
@@ -154,5 +158,45 @@ test.describe("This computer at a glance", () => {
     const before = await asked();
     await moreReadings(page, 2);
     expect(await asked()).toBe(before);
+  });
+});
+
+/** The accessibility ratchet opens this page with no figure in it, so the words that come with one are measured here. */
+test.describe("The words of This computer reach 4.5:1", () => {
+  // The installed app's content security policy refuses the inline axe script.
+  test.use({ bypassCSP: true });
+
+  type Axe = { run: (all: Document, options: object) => Promise<{ passes: { nodes: unknown[] }[]; violations: { nodes: { html: string; failureSummary: string }[] }[] }> };
+  const contrast = async (page: Page) => {
+    if (!(await page.evaluate(() => "axe" in window))) await page.addScriptTag({ path: AXE_PATH });
+    return page.evaluate(async () => {
+      const { passes, violations } = await (window as unknown as { axe: Axe }).axe.run(document, { runOnly: ["color-contrast"] });
+      return { read: passes.flatMap(({ nodes }) => nodes).length, faint: violations.flatMap(({ nodes }) => nodes.map(({ html, failureSummary }) => `${html} ${failureSummary}`)) };
+    });
+  };
+  const expectLegible = async (page: Page, atLeast: number) => {
+    await waitForAnimationsDone(page.locator("body"));
+    const { read, faint } = await contrast(page);
+    expect(faint).toEqual([]);
+    expect(read, "words were there to measure").toBeGreaterThan(atLeast);
+  };
+
+  for (const [view, row, atLeast] of [["At a glance", "computer-figure", 40], ["Ports", "ports-server", 30]] as const) {
+    test(`on ${view} where the last reading failed`, async ({ page }) => {
+      await openTimeline(page, { width: 1512, height: 900, loadOf: (agoS) => ({ ...loadAt(agoS), ports: everyKind() }) });
+      await page.getByRole("tab", { name: view }).click();
+      await passTime(page, 5, 0, () => failedLoad);
+      await page.clock.resume();
+      await expect(page.getByTestId(row).first()).toBeVisible();
+      await expect(page.getByText("could not read this computer's load").first()).toBeVisible();
+      await expectLegible(page, atLeast);
+    });
+  }
+
+  test("on Clean up once it ended", async ({ page }) => {
+    await openCleanUp(page, MUCH, { width: 1512, height: 900 });
+    await page.getByTestId("clean-up-press").click();
+    await expect(page.getByTestId("computer-clean-up")).toHaveAttribute("data-state", "ended");
+    await expectLegible(page, 30);
   });
 });

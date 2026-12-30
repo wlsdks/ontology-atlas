@@ -214,8 +214,8 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
         <List inside={inside} onPointed={setPointed}>
           <TopBox facts={facts ?? told} before={before} nowMs={nowMs} isFolded={isFolded} isOff={isOff} isStale={isDim} chosen={chosen} lit={lit} disk={disk} onCleanUp={onCleanUp}>
             {isOff || timeWidth === 0 ? null : (
-              <div className={cn('absolute top-0', isDim && 'opacity-(--opacity-stale)')} style={{ left: timeFrom }}>
-                <TimeChart story={story} unit={unit} minutes={span} width={timeWidth} chosen={chosen} recordedFromMs={history.startedAtMs} usesRead={monitor.switches.list} crosshair={{ shown: moment, heldMs, onPoint: setPointedMs, onHold: hold }} />
+              <div className="absolute top-0" style={{ left: timeFrom }}>
+                <TimeChart story={story} unit={unit} minutes={span} width={timeWidth} isStale={isDim} chosen={chosen} recordedFromMs={history.startedAtMs} usesRead={monitor.switches.list} crosshair={{ shown: moment, heldMs, onPoint: setPointedMs, onHold: hold }} />
               </div>
             )}
           </TopBox>

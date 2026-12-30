@@ -31,7 +31,7 @@ function State({ of: { session: { agent }, quietSinceMs }, nowMs }: { of: Sessio
   const own = useTranslations('thisComputer');
   const since = useSince();
   if (agent.group === 'needsYou') return <span data-testid="computer-state" className={cn(STATE, 'text-[color:var(--color-status-warning)]')}>{t('timeline.wait')}</span>;
-  if (agent.state === 'failed') return <span data-testid="computer-state" className={cn(STATE, 'text-[color:var(--color-danger-text)]')}>{t('state.failed')}</span>;
+  if (agent.state === 'failed') return <span data-testid="computer-state" className={cn(STATE, 'text-[color:var(--color-danger-text-strong)]')}>{t('state.failed')}</span>;
   return <span data-testid="computer-state" className={STATE}>{quietSinceMs === null ? t('group.working') : own('quietFor', { age: since(quietSinceMs, nowMs) })}</span>;
 }
 
@@ -105,7 +105,7 @@ export function SessionBox({ groups: { active, quiet }, facts, isFolded, deeds, 
           <span className="flex [grid-area:sign]"><SessionTile number={session.number} hue={session.hue} size={20} /></span>
           <Name className={cn(EMPHASIS, 'text-[color:var(--color-text-primary)]')}>{session.name}</Name>
           <State of={of} nowMs={nowMs} />
-          <span className={cn('contents', isStale && '[&>*]:opacity-(--opacity-stale)')}><Figures uses={uses} /></span>
+          <span className={cn('contents', isStale && '[&>*]:text-[color:var(--color-text-tertiary)]')}><Figures uses={uses} /></span>
           {lane ? <LaneOf session={session} lane={lane} window={story.window} width={laneWidth} onPress={onBlock} /> : null}
         </div>
         {did ? <ol aria-label={own('glance.did')} data-testid="computer-last-deeds" className="pointer-events-none pl-12.5 pr-3.5">{did.map((deed, at) => <FeedLine key={deed.key} event={eventOf(deed, at)} />)}</ol> : null}

@@ -21,7 +21,7 @@ export interface FeedEvent {
 const INK: Record<NonNullable<FeedEvent['tone']>, string> = {
   plain: 'text-[color:var(--color-text-primary)]',
   waits: 'text-[color:var(--color-status-warning)]',
-  failed: 'text-[color:var(--color-danger-text)]',
+  failed: 'text-[color:var(--color-danger-text-strong)]',
 };
 /** Of a file's path, what never gives way: about its name. */
 const FILE_END = 24;

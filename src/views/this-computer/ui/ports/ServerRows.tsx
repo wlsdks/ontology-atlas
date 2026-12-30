@@ -10,7 +10,7 @@ import { textWidth } from '../../model/lane-words';
 import { HEIGHTS } from '../../model/ports-room';
 import { barOf, laneOf, wordPlace, type Lane, type WordPlace } from '../../model/ports-lane';
 import { Box, rowClass, Strip } from '../frame/Box';
-import { awayClass, EMPHASIS, FOCUS, PORT_FACE, SaidBox, useRowStop, WorktreeName } from './row-parts';
+import { awayClass, EMPHASIS, FOCUS, inkOf, PORT_FACE, SaidBox, useRowStop, WorktreeName } from './row-parts';
 
 const WORD_PX = 11.5;
 /** A bar narrower than this would become a pill. */
@@ -134,13 +134,14 @@ export function ServerRows({ servers, ended, notRead, failed, stops, worktreeNam
   const row = (key: string, ports: readonly number[], name: string, { folder, worktreeId }: Pick<PortLine, 'folder' | 'worktreeId'>, isEnded: boolean, drawn: ReactNode, attributes?: Record<string, string | undefined>) => {
     const away = isAway(ports, [name, folder]);
     const isOpen = openKey === key;
+    const ink = inkOf(isEnded ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-primary)]', failed !== null);
     const worktreeName = worktreeId === null ? undefined : worktreeNames.get(worktreeId);
     return (
-      <li key={key} data-testid={isEnded ? 'ports-ended' : 'ports-server'} data-port={ports[0]} data-away={away || undefined} {...attributes} className={cn(rowClass({ isOpen, canPress: true }), awayClass(away, failed !== null))}>
+      <li key={key} data-testid={isEnded ? 'ports-ended' : 'ports-server'} data-port={ports[0]} data-away={away || undefined} {...attributes} className={cn(rowClass({ isOpen, canPress: true }), awayClass(away))}>
         <button type="button" {...stopOf(key)} data-away={away || undefined} aria-current={isOpen || undefined} onClick={() => onOpen(ports[0]!, key)} className={cn('computer-columns size-full rounded-panel text-left', FOCUS)}>
           <span className="flex min-w-0 items-center [grid-column:sign/name] [grid-row:1]">
-            <span title={ports.join(', ')} className={cn(PORT_FACE, 'w-15.5 flex-none', isEnded ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-primary)]')}>{ports[0]}</span>
-            <span title={name} className={cn('max-w-49 truncate text-body-lg leading-body-lg', isEnded ? 'text-[color:var(--color-text-secondary)]' : cn(EMPHASIS, 'text-[color:var(--color-text-primary)]'))}>{name}</span>
+            <span title={ports.join(', ')} className={cn(PORT_FACE, 'w-15.5 flex-none', ink)}>{ports[0]}</span>
+            <span title={name} className={cn('max-w-49 truncate text-body-lg leading-body-lg', !isEnded && EMPHASIS, ink)}>{name}</span>
           </span>
           {folder === null ? null : <WorktreeName name={worktreeName ?? folder} title={folder} className="pr-4 text-body leading-body text-[color:var(--color-text-tertiary)] [grid-column:fact/memory] [grid-row:1] @max-[860px]/list:[grid-area:fact] @max-[860px]/list:pl-8 @max-[860px]/list:pr-0" />}
           {drawn}

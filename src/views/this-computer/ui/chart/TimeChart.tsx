@@ -40,6 +40,8 @@ interface TimeChartProps {
   unit: Unit;
   minutes: 5 | 15;
   width: number;
+  /** The last reading could not be had again: what was read steps back, and the times and names stay as legible as ever. */
+  isStale: boolean;
   /** The session that is open; its part stays and the others step back. */
   chosen: string | null;
   crosshair: Crosshair;
@@ -49,7 +51,7 @@ interface TimeChartProps {
 }
 
 /** What the cores or the memory were taken by, on the time axis that the lanes under it share. */
-export function TimeChart({ story, unit, minutes, width, chosen, crosshair, recordedFromMs, usesRead }: TimeChartProps) {
+export function TimeChart({ story, unit, minutes, width, isStale, chosen, crosshair, recordedFromMs, usesRead }: TimeChartProps) {
   const t = useTranslations('workStatus');
   const own = useTranslations('thisComputer.glance');
   const wordsOf = useMomentWords();
@@ -93,7 +95,7 @@ export function TimeChart({ story, unit, minutes, width, chosen, crosshair, reco
   return (
     <div data-testid="timeline-chart" className="absolute top-3.5" style={{ width }}>
       <div className="relative overflow-hidden rounded-chip bg-[color:var(--color-canvas)]" style={{ height: CHART_HEIGHT }}>
-        <div ref={slide} className="absolute inset-0"><Drawing testId="timeline-canvas" width={width} height={CHART_HEIGHT} paint={paint} className="left-0 top-0" /></div>
+        <div ref={slide} className={cn('absolute inset-0', isStale && 'opacity-(--opacity-stale)')}><Drawing testId="timeline-canvas" width={width} height={CHART_HEIGHT} paint={paint} className="left-0 top-0" /></div>
         {labels.slice(1, -1).map((atMs, index) => <i key={index} aria-hidden className="absolute inset-y-0 w-px bg-[color:var(--color-divider)]" style={{ left: x(atMs) }} />)}
         {moments.length === 0 ? <p className={cn('absolute inset-0 grid place-items-center px-3 text-center', QUIET)}>{t('timeline.first')}</p> : null}
         {record.unread.map(({ fromMs, toMs, why }) => {
@@ -118,7 +120,7 @@ export function TimeChart({ story, unit, minutes, width, chosen, crosshair, reco
       />
       {high === null || highX === null || shown !== null ? null : (
         <button type="button" data-testid="timeline-high" onClick={() => onHold(high.moment.atMs)}
-          className="absolute top-1.5 whitespace-nowrap rounded-micro text-body leading-body text-[color:var(--color-text-primary)] outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]"
+          className={cn('absolute top-1.5 whitespace-nowrap rounded-micro text-body leading-body text-[color:var(--color-text-primary)] outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]', isStale && 'opacity-(--opacity-stale)')}
           style={highX < NEAR_THE_EDGE ? { left: Math.max(highX + 6, 12 + textWidth(name, BODY_PX) + 16) } : { right: width - highX + 6 }}>
           {own.rich('highest', { value: high.moment.value.toFixed(1), unit, figure: (words) => <b className="font-[var(--font-weight-emphasis)]">{words}</b> })}
         </button>
