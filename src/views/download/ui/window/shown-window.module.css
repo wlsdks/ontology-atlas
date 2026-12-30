@@ -20,6 +20,27 @@
   pointer-events: none;
 }
 
+/* The light of the scenes above comes on again with the report, from behind its corner of the window. */
+.shown::after {
+  position: absolute;
+  z-index: -1;
+  inset: 40px calc(50% - 50vw) -80px;
+  background: radial-gradient(760px 520px at calc(50% + 430px) 42%, rgba(248, 172, 70, .95), rgba(206, 126, 38, .46) 42%, rgba(120, 66, 14, .14) 74%, transparent 100%);
+  mask: linear-gradient(transparent, #000 140px calc(100% - 140px), transparent);
+  opacity: 0;
+  transition: opacity 1.1s cubic-bezier(.32, .02, .16, 1);
+  content: '';
+  pointer-events: none;
+}
+
+.told::after {
+  opacity: 1;
+}
+
+.shown figure {
+  perspective: 1900px;
+}
+
 .shown h2 {
   text-wrap: balance;
 }
@@ -37,6 +58,29 @@
   position: relative;
   aspect-ratio: var(--across) / var(--down);
   margin-top: 40px;
+  transform-origin: 50% 100%;
+  transition: transform 1.15s cubic-bezier(.22, .7, .16, 1), filter 1.15s cubic-bezier(.22, .7, .16, 1);
+}
+
+/* It lies back in the dark until it is reached. */
+.stage[data-played='waits'] {
+  filter: brightness(.5);
+  transform: translateY(36px) rotateX(24deg) scale(.93);
+}
+
+@media (scripting: none), (prefers-reduced-motion: reduce) {
+  .stage[data-played='waits'] {
+    filter: none;
+    transform: none;
+  }
+
+  .stage,
+  .front,
+  .shown::after,
+  .front > div::after,
+  .front::after {
+    transition: none;
+  }
 }
 
 .stage noscript {
@@ -62,6 +106,37 @@
 .front {
   position: absolute;
   inset: 0;
+  transition: translate 620ms 140ms cubic-bezier(.32, .02, .16, 1);
+}
+
+/* The report leaves from its own place, and comes to rest between two lines. */
+.told .front {
+  translate: 0 var(--rests, 0);
+}
+
+/* On the report itself: over the part that came forward, on a phone over the picture. */
+.front > div::after,
+.front::after {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(230px 96px at var(--lit), rgba(255, 186, 84, .42), rgba(255, 170, 60, .2) 52%, transparent 100%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  transition: opacity .9s .35s cubic-bezier(.32, .02, .16, 1);
+  content: '';
+  pointer-events: none;
+}
+
+.front::after {
+  display: none;
+}
+
+.told .front > div::after,
+.told .front::after {
+  opacity: 1;
+  @starting-style {
+    opacity: 0;
+  }
 }
 
 .shown figcaption {
@@ -100,6 +175,10 @@
     background: radial-gradient(420px 320px at 50% 52%, #30302e, transparent);
   }
 
+  .shown::after {
+    background: radial-gradient(360px 330px at 50% 48%, rgba(248, 172, 70, .95), rgba(206, 126, 38, .5) 46%, transparent 100%);
+  }
+
   .lead {
     margin-top: 12px;
     font-size: 16px;
@@ -108,6 +187,10 @@
 
   .stage {
     margin-top: 28px;
+  }
+
+  .front::after {
+    display: block;
   }
 
   /* The window's own ground is in another file, which may come after this one. */

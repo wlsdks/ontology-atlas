@@ -50,9 +50,13 @@ reduced motion, shows the new page at once.
   reduced motion it stands on its last frame. With scripts off the words stand
   without a picture. Under 48rem wide the page shows the receipt alone, the one
   upright scene, in the page's flow under the button, whatever was asked for.
-- **The window under it** (`ui/window/ShownWindow.tsx`): once 45% of it is seen,
-  the Overview's own pictures play a task to its end and the agent's report comes
-  forward; it plays once, rests there and offers *Play again*. A phone sees the
+- **The window under it** (`ui/window/ShownWindow.tsx`) lies back in the dark
+  and stands up once 45% of it is seen. The Overview's own pictures then play a
+  task to its end: the terminal is written line by line and moves up as its text
+  runs out of room (`lib/play/writing.ts`; the lines are in `task-pictures.ts`,
+  and a test reads them again from the pictures). The agent's report comes
+  forward in the amber light of the scenes, which rests on what was left out. It
+  plays once, rests there and offers *Play again*. A phone sees the
   task's part of the window alone. Under reduced motion it stands at the report;
   with scripts off the report's picture stands there.
 - **Whose file** is settled in the browser. The served page holds the Mac's; a

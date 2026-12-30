@@ -44,6 +44,17 @@
   border-radius: calc(10 * var(--u));
 }
 
+.writing,
+.writing i {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.writing {
+  inset: 0;
+}
+
 .rows > i:first-child {
   border-radius: 0;
 }

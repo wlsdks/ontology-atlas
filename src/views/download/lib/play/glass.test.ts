@@ -96,3 +96,23 @@ it('lifts the light from parts while one gives way to the next, since over nothi
   await settle();
   expect(canvas.style.opacity).toBe('');
 });
+
+it('writes a terminal over the picture before, and a later picture takes the writing away', async () => {
+  const host = document.createElement('div');
+  const glass = createGlass(host, { fetch });
+  const writes = { box: [10, 20, 100, 200] as const, line: 20, from: 60, scrolls: 1 };
+  glass.warm(['one', 'two', 'three'].map((file) => ({ file })));
+  waiting.forEach((come) => come(true));
+  await glass.show({ file: 'one' });
+  void glass.show({ file: 'two' }, { writes });
+  await settle();
+  // The new picture itself waits until its last line is written.
+  expect(shownIn(host)).toEqual(['one']);
+  expect(host.querySelectorAll('i').length).toBeGreaterThan(0);
+  void glass.show({ file: 'three' });
+  await settle();
+  runs.forEach(({ end }) => end());
+  await settle();
+  expect(shownIn(host)).toEqual(['three']);
+  expect(host.querySelectorAll('i')).toHaveLength(0);
+});
