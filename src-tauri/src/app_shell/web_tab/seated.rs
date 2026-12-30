@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use tauri::{Manager as _, WebviewWindow};
 use tokio::sync::oneshot;
-use web_address::{PageState, PageTrouble, WebAddress, may_go};
+use web_address::{PageState, PageTrouble, StandingAddress, WebAddress, may_go, to_show};
 use wry::{PermissionResponse, WebView, WebViewBuilder, WebViewBuilderExtDarwin as _};
 
 use super::{HearsPages, OpenedPage, PageHole, PagePlace, PageStep, coded};
@@ -32,6 +32,7 @@ struct Page {
     told: RefCell<Option<PageState>>,
     /// What was asked for last, or the address that did not come.
     asked: RefCell<String>,
+    standing: RefCell<StandingAddress>,
     trouble: Cell<Option<PageTrouble>>,
     refused_download: RefCell<Option<String>>,
 }
@@ -51,6 +52,7 @@ pub(super) fn open(
         hears: Arc::clone(&window.state::<HearsPages>().0),
         told: RefCell::default(),
         asked: RefCell::default(),
+        standing: RefCell::default(),
         trouble: Cell::new(None),
         refused_download: RefCell::default(),
     });
@@ -202,7 +204,12 @@ impl Page {
     fn hears(&self, news: News) {
         match news {
             News::Changed => self.tell(),
+            News::Begins => self.standing.borrow_mut().begins(),
             News::Comes => {
+                if let Some(seated) = self.seated.get() {
+                    let named = seated.reading().address;
+                    self.standing.borrow_mut().comes(&named);
+                }
                 self.trouble.set(None);
                 self.refused_download.take();
                 self.tell();
@@ -217,7 +224,7 @@ impl Page {
     }
 
     fn fails(&self, address: Option<String>, trouble: PageTrouble) {
-        let stood = self.seated.get().map(|seated| seated.reading().address);
+        let stood = self.standing.borrow().read().map(str::to_owned);
         let address = address.or(stood).filter(|address| !address.is_empty());
         if let Some(address) = address {
             self.asked.replace(address);
@@ -229,6 +236,7 @@ impl Page {
     fn load(&self, url: String) {
         self.trouble.set(None);
         self.refused_download.take();
+        self.standing.borrow_mut().asks();
         if let Some(seated) = self.seated.get() {
             // It answers no failure: what does not come is told by the watch.
             let _ = seated.view().load_url(&url);
@@ -242,7 +250,10 @@ impl Page {
             return;
         };
         let trouble = self.trouble.take();
-        let has_a_page = !seated.reading().address.is_empty();
+        let has_a_page = self.standing.borrow().read().is_some();
+        if step != PageStep::Stop {
+            self.standing.borrow_mut().asks();
+        }
         match step {
             PageStep::Stop => seated.stop_loading(),
             PageStep::Reload if trouble.is_some() || !has_a_page => {
@@ -270,12 +281,17 @@ impl Page {
         };
         let now = seated.reading();
         let trouble = self.trouble.get();
-        let is_behind = is_behind(trouble, !now.address.is_empty());
-        let address = if trouble.is_some() || now.address.is_empty() {
-            self.asked.borrow().clone()
-        } else {
-            now.address
+        let mut standing = self.standing.borrow_mut();
+        if !now.is_loading {
+            standing.rests(&now.address);
+        }
+        let stands = standing.read();
+        let is_behind = is_behind(trouble, stands.is_some());
+        let address = match stands {
+            Some(address) if trouble.is_none() => to_show(address),
+            _ => to_show(&self.asked.borrow()),
         };
+        drop(standing);
         let state = PageState {
             address,
             title: if trouble.is_some() {
@@ -288,7 +304,7 @@ impl Page {
             is_loading: now.is_loading && trouble.is_none(),
             has_keyboard: seated.seat().has_focus(),
             trouble,
-            refused_download: self.refused_download.borrow().clone(),
+            refused_download: self.refused_download.borrow().as_deref().map(to_show),
         };
         if self.told.borrow().as_ref() != Some(&state) {
             (self.hears)(self.number, Some(state.clone()));

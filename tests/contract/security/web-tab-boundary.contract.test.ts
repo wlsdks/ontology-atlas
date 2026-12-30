@@ -41,6 +41,12 @@ describe('the web page of a browser tab', () => {
     expect(page, 'the window handler of `wry` ends the program without a screen').not.toContain('with_new_window_req_handler');
   });
 
+  it('shows no address that WebKit only waits for, and none with a name in front of its host', () => {
+    expect(page).toContain('Some(address) if trouble.is_none() => to_show(address)');
+    expect(page).toContain('_ => to_show(&self.asked.borrow())');
+    expect(page).toContain('as_deref().map(to_show)');
+  });
+
   it('is the only view made without Tauri, and Tauri makes none for the web', () => {
     const builders = rustFiles('src').filter((file) => /\bWebViewBuilder\b/.test(read(file)));
     expect(builders).toEqual(['src/app_shell/web_tab/seated.rs']);

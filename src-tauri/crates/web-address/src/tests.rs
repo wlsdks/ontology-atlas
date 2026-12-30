@@ -1,4 +1,4 @@
-use super::{WebAddress, may_go};
+use super::{StandingAddress, WebAddress, may_go, to_show};
 
 #[test]
 fn a_typed_address_is_read_as_a_browser_would() {
@@ -82,4 +82,60 @@ fn a_page_goes_to_the_web_and_to_no_other_scheme() {
     ] {
         assert!(!may_go(stays), "{stays}");
     }
+}
+
+#[test]
+fn a_name_in_front_of_the_host_is_never_shown() {
+    for (url, shown) in [
+        ("https://bank.example@evil.test/", "https://evil.test/"),
+        (
+            "https://www.bank.example:443@evil.test/login?a=b@c",
+            "https://evil.test/login?a=b@c",
+        ),
+        (
+            "http://name:word@127.0.0.1:3000/x",
+            "http://127.0.0.1:3000/x",
+        ),
+        ("https://:word@evil.test/", "https://evil.test/"),
+        (
+            "https://example.com/@someone",
+            "https://example.com/@someone",
+        ),
+        ("about:blank", "about:blank"),
+        ("blob:https://example.com/1", "blob:https://example.com/1"),
+        ("no address", ""),
+    ] {
+        assert_eq!(to_show(url), shown, "{url}");
+    }
+}
+
+#[test]
+fn a_page_that_has_not_come_lends_its_name_to_none() {
+    let mut standing = StandingAddress::default();
+    assert_eq!(standing.read(), None);
+    standing.asks();
+    standing.begins();
+    assert_eq!(standing.read(), None);
+    standing.comes("https://evil.test/");
+    standing.rests("https://evil.test/#later");
+    assert_eq!(standing.read(), Some("https://evil.test/#later"));
+    // The page goes to one that never answers: what WebKit names meanwhile reaches neither `comes` nor `rests`.
+    standing.begins();
+    assert_eq!(standing.read(), Some("https://evil.test/#later"));
+    standing.comes("https://bank.example/");
+    assert_eq!(standing.read(), Some("https://bank.example/"));
+}
+
+#[test]
+fn a_page_that_comes_while_atlas_asks_for_another_is_left_without_a_name() {
+    let mut standing = StandingAddress::default();
+    standing.begins();
+    standing.comes("https://evil.test/");
+    standing.begins();
+    standing.asks();
+    standing.comes("https://bank.example/");
+    assert_eq!(standing.read(), Some(""));
+    standing.begins();
+    standing.comes("https://bank.example/");
+    assert_eq!(standing.read(), Some("https://bank.example/"));
 }

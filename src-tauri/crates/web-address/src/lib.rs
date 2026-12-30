@@ -2,12 +2,14 @@
 //! engine, so nothing leaves the computer that the person did not write as an address.
 
 mod page_state;
+mod standing;
 
 use std::fmt;
 
 use url::{Host, Url};
 
 pub use page_state::{PageState, PageTrouble};
+pub use standing::StandingAddress;
 
 /// Longer than any address a person types or a page needs, and short enough to hold and to show.
 const LONGEST: usize = 8 * 1024;
@@ -92,6 +94,21 @@ pub fn may_go(url: &str) -> bool {
         return true;
     }
     Url::parse(url).is_ok_and(|url| matches!(url.scheme(), "http" | "https") && url.has_host())
+}
+
+/// As a person may read it: without a name and a password in front of the host, which look like the host
+/// itself. Nothing for what cannot be read.
+pub fn to_show(url: &str) -> String {
+    let Ok(mut read) = Url::parse(url) else {
+        return String::new();
+    };
+    if read.username().is_empty() && read.password().is_none() {
+        return url.to_owned();
+    }
+    if read.set_username("").is_err() || read.set_password(None).is_err() {
+        return String::new();
+    }
+    read.into()
 }
 
 fn is_no_part_of_an_address(character: char) -> bool {

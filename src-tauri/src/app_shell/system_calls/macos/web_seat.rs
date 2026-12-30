@@ -273,6 +273,8 @@ pub(crate) enum News {
         address: Option<String>,
         code: isize,
     },
+    /// The load of a page began. WebKit forgets what it was asked for before.
+    Begins,
     /// A page took the place of the one before.
     Comes,
     /// It asks for a window of its own, at this address.
@@ -326,6 +328,11 @@ define_class!(
                 address: address.map(|address| address.to_string()),
                 code: error.code(),
             });
+        }
+
+        #[unsafe(method(webView:didStartProvisionalNavigation:))]
+        fn begins(&self, _view: &AnyObject, _load: Option<&AnyObject>) {
+            (self.ivars().tells)(News::Begins);
         }
 
         #[unsafe(method(webView:didCommitNavigation:))]
@@ -417,6 +424,7 @@ pub(crate) struct SeatedPage {
 /// What the page says of itself now.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Reading {
+    /// Of the page asked for last, also while it has not come.
     pub(crate) address: String,
     pub(crate) title: String,
     pub(crate) can_go_back: bool,
