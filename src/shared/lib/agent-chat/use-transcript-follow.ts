@@ -104,8 +104,9 @@ export function useTranscriptFollow({
       const now = performance.now();
       if (box.scrollHeight < lastLookHeight) gaveWayAt = now;
       lastLookHeight = box.scrollHeight;
-      const isLayouts = changedPx !== 0 || now - gaveWayAt < SETTLES_MS;
-      const tallerPx = isLayouts && !isPressed ? Infinity : changedPx;
+      // Folding rows move it less than one view; further, something else took the reader there, as a screen reader does.
+      const givenPx = now - gaveWayAt < SETTLES_MS ? box.clientHeight : 0;
+      const tallerPx = isPressed ? changedPx : changedPx !== 0 ? Infinity : givenPx;
       stateRef.current = afterScroll(stateRef.current, box, { grownPx, tallerPx });
     };
     const halt = () => {

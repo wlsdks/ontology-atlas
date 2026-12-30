@@ -133,6 +133,15 @@ describe('useTranscriptFollow', () => {
     expect(view.queryByText('jump')).toBeNull();
   });
 
+  it('leaves a reader whom something took further up than one view while a row folds', () => {
+    const { scroller, layOut } = transcriptOf(5_000);
+    layOut(4_990);
+    scroller.scrollTop = 1_000;
+    fireEvent.scroll(scroller);
+    layOut(5_060);
+    expect(scroller.scrollTop).toBe(1_000);
+  });
+
   it('leaves a person who drags the bar up while a row folds', () => {
     const { scroller, layOut } = transcriptOf(5_000);
     layOut(4_990);
