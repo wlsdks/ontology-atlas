@@ -16,6 +16,7 @@ import { ChangeSection } from './ChangeSection';
 import { FromTickets } from './FromTickets';
 import { HistoryIsCut } from './HistoryIsCut';
 import { OnePane, ReadingPanes, type TitleGroup } from './ReadingPanes';
+import { Words } from './Words';
 import { wrapOf, type WikiWords } from './use-wiki-words';
 
 const QUIET = 'text-body leading-body text-[color:var(--color-text-tertiary)]';
@@ -70,7 +71,7 @@ function PartHead({ part }: { part: WikiPart }) {
         {isConcept ? <Link {...topologyFocusAddress(part.key)} data-testid="wiki-part-map" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'flex-none')}>{t('map')}</Link> : null}
       </div>
       <h1 className={cn('mt-1.75 text-balance text-question leading-question font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]', !isConcept && 'font-mono')}>{name}</h1>
-      {part.definition ? <p className={cn('mt-1.5 text-pretty', QUIET, wrapOf(part.definition))}>{part.definition}</p> : null}
+      {part.definition ? <p className={cn('mt-1.5 text-pretty', QUIET, wrapOf(part.definition))}><Words text={part.definition} /></p> : null}
     </header>
   );
 }
