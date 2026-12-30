@@ -117,6 +117,10 @@ pub(crate) struct SubagentRun {
     pub(crate) tool_uses: Vec<ToolUseStep>,
     /// Its start order among all of the session's subagents, from 1: "sub N".
     pub(crate) number: u32,
+    /// The id its file and its hooks name it by; absent while the steps read is off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(any(test, feature = "typescript"), ts(optional))]
+    pub(crate) id: Option<String>,
     /// Its `description`; absent while the steps read is off.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(any(test, feature = "typescript"), ts(optional))]
@@ -128,9 +132,10 @@ pub(crate) struct SubagentRun {
 }
 
 impl SubagentRun {
-    /// The run as a stepless ask gets it: no task, no steps.
+    /// The run as a stepless ask gets it: no id, no task, no steps.
     pub(crate) fn without_steps(&self) -> Self {
         Self {
+            id: None,
             task: None,
             steps: None,
             ..self.clone()

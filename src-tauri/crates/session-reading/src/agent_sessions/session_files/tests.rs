@@ -436,7 +436,23 @@ fn the_planted_cases_read_as_measured() {
 fn no_planted_string_session_id_or_path_reaches_a_payload_or_its_debug_form() {
     let plants = plant("leak");
     let mut follower = reading_steps();
-    let rows = read_rows(&plants, &mut follower);
+    let mut rows = read_rows(&plants, &mut follower);
+    let stepless: Vec<_> = rows
+        .iter()
+        .cloned()
+        .map(SessionRow::without_steps)
+        .collect();
+    let stepless = format!("{} {stepless:?}", payload(&stepless));
+    assert!(!stepless.contains("a01"), "an id without steps: {stepless}");
+    // With steps, a subagent's id is told, in its own field and nowhere else.
+    let mut ids = Vec::new();
+    for subagents in rows
+        .iter_mut()
+        .filter_map(|row| row.files.subagents.as_mut())
+    {
+        ids.extend(subagents.running.iter_mut().filter_map(|run| run.id.take()));
+    }
+    assert!(ids.iter().any(|id| id == "a01"), "{ids:?}");
     let text = format!("{} {rows:?}", payload(&rows));
     for secret in [
         PLANTED,

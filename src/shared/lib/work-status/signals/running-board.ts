@@ -98,6 +98,8 @@ export type RunningSubagentState = 'working' | 'waiting' | 'failed' | 'quiet';
 export interface RunningSubagent {
   /** Start order among the session's subagents, from 1: "sub N" everywhere. */
   number: number;
+  /** The id its conversation names it by; `null` where the steps are not read. */
+  id: string | null;
   type: string;
   task: string | null;
   state: RunningSubagentState;
@@ -498,6 +500,7 @@ function subagentOf(run: SubagentRun, nowMs: number, leadBusy: boolean, waiting:
   const sinceMs = open ? open.startedAtMs : state === 'quiet' ? lastSignAtMs : (last?.startedAtMs ?? null);
   return {
     number: run.number,
+    id: run.id ?? null,
     type: run.type,
     task: run.task ?? null,
     state,
