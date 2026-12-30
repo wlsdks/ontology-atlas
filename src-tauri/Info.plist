@@ -30,7 +30,7 @@
   </dict>
   <!-- macOS shows this when it asks whether the app may reach other devices of the network. -->
   <key>NSLocalNetworkUsageDescription</key>
-  <string>Ontology Atlas opens the pages you go to in a browser tab, including ones on your local network.</string>
+  <string>A page you open in a browser tab, or a program running in a terminal in Ontology Atlas, wants to reach a device on your local network.</string>
   <key>LSRequiresCarbon</key>
   <false/>
   <key>NSPrincipalClass</key>
