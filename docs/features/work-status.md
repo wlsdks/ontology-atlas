@@ -153,7 +153,7 @@ on the right, under
   message or the agent was started with it, and is left out where nobody knows. A question it asks has
   its card there. **Open the terminal** stands there after a failure or that
   silence. Where the account was no longer signed in, its terminal names the account and offers **Sign in again**, which
-  types `/login` for the person to enter, and **Manage accounts**. Every task's row says the same state as the foot of its conversation,
+  enters `/login` there, where the person chooses how to sign in, and **Manage accounts**. Every task's row says the same state as the foot of its conversation,
   open or not, in the place it had; one never heard says what Claude Code's own
   list tells. **Conversation | Terminal** at the right of the title bar, or `⌘J`
   (`Ctrl+Shift+J` on Linux), turns to the agent's terminal and back; it sends and

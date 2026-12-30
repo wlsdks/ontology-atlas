@@ -629,6 +629,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
               void desk.continueTask(id);
             }}
             onPutBack={(id) => void desk.putBack(id)}
+            onDrawn={desk.sawRows}
           />
         ) : null}
         {board ?? <div className="flex min-w-0 flex-1">

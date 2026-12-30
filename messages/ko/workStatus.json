@@ -517,7 +517,8 @@
   "signInLapsed": {
     "says": "{name, select, none {터미널 계정} other {{name} 계정}}의 로그인이 풀려서 멈췄어요.",
     "press": "다시 로그인",
-    "typed": "터미널에서 Enter를 누르면 로그인이 시작돼요. 마친 뒤 ‘계속’이라고 보내면 이어서 해요.",
+    "entered": "터미널에서 로그인 방법을 골라 주세요. 마친 뒤 ‘계속’이라고 보내면 이어서 해요.",
+    "unsure": "터미널에 /login이 적혀 있으면 Enter를 눌러 주세요. 없으면 직접 입력해 주세요.",
     "byHand": "터미널에 /login을 입력해 주세요."
   },
   "answerHere": {

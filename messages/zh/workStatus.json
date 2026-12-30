@@ -517,7 +517,8 @@
   "signInLapsed": {
     "says": "{name, select, none {终端账户} other {{name} 账户}}的登录已失效，因此已停止。",
     "press": "重新登录",
-    "typed": "在终端中按 Enter 开始登录。完成后发送“继续”即可接着做。",
+    "entered": "请在终端中选择登录方式。完成后发送“继续”即可接着做。",
+    "unsure": "如果终端里已有 /login，请按 Enter；如果没有，请自行输入。",
     "byHand": "请在终端中输入 /login。"
   },
   "answerHere": {
