@@ -871,7 +871,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
 
 /** Chooses another folder for Work, over its list. */
 export async function chooseOtherFolder(page: Page): Promise<void> {
-  await page.getByTestId("work-add-project").click();
+  await page.getByTestId("work-change-folder").click();
 }
 
 export async function openWorkStatus(page: Page, rows: Row[], activity: Activity = {}, options: OpenOptions = {}) {

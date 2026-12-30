@@ -20,6 +20,8 @@ export interface WhatCameBlockProps {
   end: TaskEnd;
   /** An agent runs in the task again. */
   isBack?: boolean;
+  /** That agent is at a turn now. */
+  isWorking?: boolean;
   /** Whose words they are. */
   nowMs: number;
   /** The files that can be opened from the words. */
@@ -35,7 +37,7 @@ export function WhatCameBlock(props: WhatCameBlockProps) {
   return <OneEnd key={props.end.came.id} {...props} />;
 }
 
-function OneEnd({ end: { came, report: asked }, isBack = false, nowMs, files, titleOf, onSettle }: WhatCameBlockProps) {
+function OneEnd({ end: { came, report: asked }, isBack = false, isWorking = false, nowMs, files, titleOf, onSettle }: WhatCameBlockProps) {
   const t = useTranslations('workStatus.startWork.came');
   const { id, told } = came;
   const [isOpen, setIsOpen] = useState(came.settled !== 'put-away');
@@ -70,7 +72,7 @@ function OneEnd({ end: { came, report: asked }, isBack = false, nowMs, files, ti
       </div>
       {isOpen && hasMore ? (
         <Scroller>
-          {lines.length > 0 ? <div data-testid="work-came-lines" className={cn('text-[color:var(--color-text-primary)]', told.kind !== 'nothing' && 'pb-2.5')}>{lines.map((line) => <p key={line}>{line === 'went-on' ? wentOnWords : t(`line.${line}`)}</p>)}</div> : null}
+          {lines.length > 0 ? <div data-testid="work-came-lines" className={cn('text-[color:var(--color-text-primary)]', told.kind !== 'nothing' && 'pb-2.5')}>{lines.map((line) => <p key={line}>{line === 'went-on' ? (isWorking ? t('line.works-on') : wentOnWords) : t(`line.${line}`)}</p>)}</div> : null}
           {told.kind === 'report' ? <Sections report={told.report} files={files} titleOf={titleOf} /> : null}
           {told.kind === 'words' ? <Words text={told.text} files={files} titleOf={titleOf} /> : null}
         </Scroller>

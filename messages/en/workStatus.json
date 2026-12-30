@@ -260,7 +260,7 @@
       "terminal": "A terminal is open in its folder. Close it, then clean up again.",
       "program": "A program is running in its folder",
       "liveLock": "A running session locked it",
-      "files": "Holds ignored files your main checkout does not have: {paths}",
+      "files": "Git ignores files here that your main checkout does not have: {paths}. If you do not need them, delete them and clean up again.",
       "secret": "Holds {paths}, which Atlas never deletes",
       "filtered": "Holds {paths}, which only Git in your own terminal can write back. Remove it there with git worktree remove.",
       "settings": "Some of this repository's Git settings apply only in certain places, so Atlas could not check what putting it back would start. If you know these settings, remove it in a terminal with git worktree remove.",
@@ -873,6 +873,7 @@
         "did": "Did"
       },
       "line": {
+        "works-on": "It is working on now. This is what it said before.",
         "went-on": "It worked on after this and gave no new report.",
         "cut": "Only part of this long report is kept. The terminal has the rest.",
         "no-report": "It gave no report. Read whether anything was left out.",
@@ -966,7 +967,7 @@
     "openTerminal": "Open terminal",
     "project": "Project",
     "makingFor": "Creating {seconds}s",
-    "keepsMaking": "Goes on if you close this",
+    "keepsMaking": "Goes on while you look at another screen",
     "noCommitYet": "Make a first commit, then create one",
     "noCommitName": "No commits",
     "notice": {
@@ -1027,6 +1028,7 @@
       "newIn": "New task in {project}",
       "fold": "Fold {project}",
       "unfold": "Unfold {project}",
+      "changeFolder": "Change to another code folder",
       "options": "List options",
       "groupBy": "Group by",
       "byProject": "Project",
