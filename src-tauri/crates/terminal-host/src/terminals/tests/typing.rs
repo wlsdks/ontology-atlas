@@ -260,6 +260,126 @@ fn a_long_message_and_one_of_many_wide_letters_are_known_in_the_line() {
     );
 }
 
+/// Longer than the seven rows that are drawn of a message in the terminal of a scene.
+fn a_message_of_many_rows() -> String {
+    "한글로 길게 쓴 말이 여러 줄로 접힌다. ".repeat(18)
+}
+
+#[test]
+fn a_message_longer_than_its_line_shows_is_entered_and_the_terminal_keeps_its_size() {
+    let scene = Scene::resting();
+    let size = || scene.desk.terminals.size(&scene.id).unwrap();
+    let before = size();
+    let message = a_message_of_many_rows();
+    assert_eq!(scene.send(&message), Ok(Sent::Entered));
+    scene.until_state(Some(SentState::Sent));
+    assert_eq!(
+        scene.keys(),
+        [format!("entered {}", message.trim_end())],
+        "whole and once"
+    );
+    assert_eq!(size(), before);
+    let draws = |rows: &str| {
+        scene
+            .did()
+            .iter()
+            .rfind(|did| did.starts_with("draws"))
+            .is_some_and(|did| did == rows)
+    };
+    until(
+        "its own rows",
+        || draws("draws 7 rows"),
+        || scene.screen.text(),
+    );
+}
+
+#[test]
+fn a_long_message_that_lost_its_beginning_is_not_entered() {
+    let scene = Scene::resting();
+    scene.does("cuts a paste");
+    let why = WhyNotEntered::NotThere;
+    assert_eq!(
+        scene.send(&a_message_of_many_rows()),
+        Ok(Sent::NotEntered(why))
+    );
+    assert_eq!(scene.keys(), [""; 0]);
+    let size = scene.desk.terminals.size(&scene.id).unwrap();
+    assert_eq!(size, Size { cols: 80, rows: 24 });
+}
+
+#[test]
+fn a_page_that_changes_its_size_while_a_long_message_is_sent_keeps_the_new_one() {
+    let scene = Scene::resting();
+    let message = Scene::message(&a_message_of_many_rows());
+    let new = Size { cols: 80, rows: 20 };
+    let sent = thread::scope(|scope| {
+        let sends = scope.spawn(|| scene.desk.terminals.send(&scene.id, &message));
+        let is_taller = || scene.did().iter().any(|did| did.starts_with("draws"));
+        until("more rows", is_taller, || scene.screen.text());
+        scene.desk.terminals.resize(&scene.id, new).unwrap();
+        sends.join().unwrap()
+    });
+    assert_eq!(sent, Ok(Sent::Entered));
+    assert_eq!(scene.desk.terminals.size(&scene.id).unwrap(), new);
+}
+
+#[test]
+fn a_page_that_tells_its_size_again_while_a_long_message_is_sent_holds_it_back_no_longer() {
+    let scene = Scene::resting();
+    let message = Scene::message(&a_message_of_many_rows());
+    let page = Size { cols: 80, rows: 24 };
+    let sent = thread::scope(|scope| {
+        let sends = scope.spawn(|| scene.desk.terminals.send(&scene.id, &message));
+        let is_taller = || scene.did().iter().any(|did| did.starts_with("draws"));
+        until("more rows", is_taller, || scene.screen.text());
+        // As the box beside it does, which is empty again once the message is on its way.
+        scene.desk.terminals.resize(&scene.id, page).unwrap();
+        sends.join().unwrap()
+    });
+    assert_eq!(sent, Ok(Sent::Entered));
+    assert_eq!(scene.desk.terminals.size(&scene.id).unwrap(), page);
+}
+
+#[test]
+fn a_long_message_is_entered_in_a_terminal_too_low_for_both_its_rules() {
+    let scene = Scene::resting();
+    let low = Size { cols: 80, rows: 6 };
+    scene.desk.terminals.resize(&scene.id, low).unwrap();
+    until(
+        "a low terminal",
+        || scene.did().iter().any(|did| did == "draws 3 rows"),
+        || scene.screen.text(),
+    );
+    assert_eq!(scene.send(&a_message_of_many_rows()), Ok(Sent::Entered));
+    scene.until_state(Some(SentState::Sent));
+    assert_eq!(scene.desk.terminals.size(&scene.id).unwrap(), low);
+}
+
+#[test]
+fn a_terminal_too_low_for_the_input_line_takes_a_message_and_a_stop_but_no_return_at_a_menu() {
+    let scene = Scene::resting();
+    // Of the empty line and the rows around it the last three are left.
+    let low = Size { cols: 80, rows: 3 };
+    scene.desk.terminals.resize(&scene.id, low).unwrap();
+    assert_eq!(scene.send("WORKS"), Ok(Sent::Entered));
+    scene.until("work", |talk| talk.stands == TalkStanding::Works);
+    assert_eq!(scene.stop(), Ok(()));
+    scene.until("the stop", |talk| talk.stands == TalkStanding::Stopped);
+    scene.does("menu");
+    assert_eq!(scene.send("hello"), Err(NotTyped::MenuStands));
+    assert_eq!(scene.keys(), ["entered WORKS", "escape"]);
+    assert_eq!(scene.desk.terminals.size(&scene.id).unwrap(), low);
+}
+
+#[test]
+fn half_typed_words_of_many_rows_hold_a_message_back_and_no_stop() {
+    let scene = Scene::working();
+    scene.types(&a_message_of_many_rows());
+    assert_eq!(scene.send("hello"), Err(NotTyped::HalfTyped));
+    assert_eq!(scene.stop(), Ok(()));
+    scene.until("the stop", |talk| talk.stands == TalkStanding::Stopped);
+}
+
 #[test]
 fn the_end_of_a_paste_inside_a_message_ends_nothing_and_presses_nothing() {
     let scene = Scene::resting();

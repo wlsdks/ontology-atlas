@@ -18,8 +18,8 @@ function NoticeRow({ testId, onOpenTerminal, children }: { testId: string; onOpe
   );
 }
 
-/** What became of the last message or Stop, in Work's words. */
-export function TalkNotice({ notice, onOpenTerminal }: { notice: BoxNotice; onOpenTerminal: () => void }) {
+/** What became of the last message or Stop, in Work's words. No `onOpenTerminal` while the terminal stands there already. */
+export function TalkNotice({ notice, onOpenTerminal }: { notice: BoxNotice; onOpenTerminal: (() => void) | null }) {
   const wordsOf = useNoticeWords(useProgramOfPanel().program);
   return <NoticeRow testId="talk-notice" onOpenTerminal={needsTerminal(notice) ? onOpenTerminal : null}>{wordsOf(notice)}</NoticeRow>;
 }

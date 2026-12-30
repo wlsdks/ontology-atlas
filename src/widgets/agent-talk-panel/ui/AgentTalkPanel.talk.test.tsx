@@ -150,6 +150,18 @@ describe('a panel over Claude Code in a terminal', () => {
     expect(screen.getByTestId('talk-notice')).toHaveTextContent('openTerminal');
   });
 
+  it('offers no way to a terminal that stands there already, and goes on saying what was refused', async () => {
+    const talk = await working();
+    fireEvent.click(screen.getByTestId('talk-terminal-turn'));
+    expect(await screen.findByTestId('talk-terminal')).toBeInTheDocument();
+    talk.next.send = { kind: 'refused', code: 'talk-send-half-typed' };
+    say('And the rest.');
+    const notice = await screen.findByTestId('talk-notice');
+    expect(within(notice).queryByRole('button')).toBeNull();
+    fireEvent.click(screen.getByTestId('talk-terminal-back'));
+    expect(within(screen.getByTestId('talk-notice')).getByRole('button')).toBeInTheDocument();
+  });
+
   it('draws a message once, also after its turn', async () => {
     const talk = await working();
     await act(async () => talk.finish());

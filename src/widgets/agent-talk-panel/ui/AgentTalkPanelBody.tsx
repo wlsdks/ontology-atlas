@@ -1383,7 +1383,7 @@ export function AgentTalkPanelBody({
 
         {shownTerminal === null && !commandList.sheet.open && slashQuery(draft) !== null && !saysNothing(draft) ? <CommandsNotice t={t} isKnown={commandList.isKnown} onOpenTerminal={talk.terminal === null ? null : showTerminal} /> : null}
         {awayNeeds ? <NeedsTerminalNotice t={t} needs={awayNeeds} onOpenTerminal={underWay.openTerminal} /> : null}
-        {talkNotice ? <TalkNotice notice={talkNotice} onOpenTerminal={underWay.openTerminal} /> : null}
+        {talkNotice ? <TalkNotice notice={talkNotice} onOpenTerminal={shownTerminal === null ? underWay.openTerminal : null} /> : null}
         {writesUnseen && !awayNeeds && !talkNotice ? <WholeWordsNotice t={t} onOpenTerminal={showTerminal} /> : null}
         <ToolsLeftOutNotice t={t} folder={vaultRoot} />
         {turnSilent ? <TurnSilentNotice t={t} minutes={silentMinutes} /> : null}
