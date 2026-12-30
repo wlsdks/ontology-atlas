@@ -30,7 +30,8 @@ the read is off in [What this screen reads](./work-status.md#what-this-screen-re
 ## At a glance
 
 One list says what this computer does and who does it; the area beside it says what
-happened. A press on a row changes the area and moves nothing in the list.
+happened. A press on a row changes the area and moves nothing in the list. In every view the last box ends
+on one line with the area.
 
 **The top box** has four bars, each as wide as the whole of what it measures: cores, GPU,
 memory and disk. The parts of cores and memory are the sessions, the agents of other
@@ -69,7 +70,8 @@ arrows move the moment, with Shift by a minute, Home and End jump, Escape lets g
 
 **The area** tells the last 5 or 15 minutes, newest first, under what goes on now: who waits,
 what runs, commands that ended or failed, files changed, commits, sessions that went
-quiet, servers that started, and the highest moment. Every feed gives the time a thing ended,
+quiet, servers that started or stopped, and the highest moment. A server that stopped while nobody
+looked gives both times. Every feed gives the time a thing ended,
 and **now** for what still runs. A command that ended is never said to
 have passed: Atlas knows that the step ended without an error, and a test piped into another command
 ends so when it fails. A press opens the session at that moment, or [Ports](#ports) with
@@ -161,7 +163,7 @@ alone and is none of the common ports. A worktree says who works in it or its br
 there, which opens it. Up to five have a row each while the list has the height; more stand in pairs, or in one
 column where pairs would leave more of the list bare. In a narrow window a pair keeps only the session's number. Twelve stand, those with a session or a server first; **N more** opens the rest. **Common ports** are eight,
 always the same: the free ones, then who holds the others. **Apps and macOS** follow with their
-ports and their memory, and nothing here ends one. Rows take the height that is left, then an app names more of its ports.
+ports and their memory, and nothing here ends one. An app names more of its ports where the list has the height.
 
 | Opened | What the area says | What a press does |
 |---|---|---|

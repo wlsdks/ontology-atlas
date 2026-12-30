@@ -6,12 +6,11 @@ import { writeLoadRead } from '@/shared/lib/preferences/work-status-preferences'
 import { Button } from '@/shared/ui';
 import { diskFiguresOf, diskNow, FREE_INK, sessionColour, type DiskRun, type Facts } from '@/widgets/work-monitor';
 
-import { sessionGroupsOf } from '../../model/glance';
+import { OVER_THE_ROWS, sessionGroupsOf } from '../../model/glance';
 import { textWidth } from '../../model/lane-words';
 import { barPartsOf, splitOf, type BarPart, type Measure } from '../../model/split';
 import { LABEL, Plate, QUIET } from '../frame/Box';
 
-const HEIGHT = 192;
 const BAR = 26;
 const FIRST_AT = 27;
 const LAST_AT = 151;
@@ -130,7 +129,7 @@ export function TopBox({ facts, before = null, nowMs, isFolded, isOff = false, i
   const partsOf = (split: typeof cores) => split && <Parts parts={barPartsOf(split, track, chosen ?? lit)} track={track} chosen={chosen} lit={lit} />;
   const gpu = facts?.mac.gpuPercent;
   return (
-    <Plate tone="sunk" height={HEIGHT} testId="computer-top">
+    <Plate tone="sunk" height={OVER_THE_ROWS} testId="computer-top">
       {isOff ? <ReadingOff width={track + 160} /> : (
         <>
           <Bar index={0} id="cores" name={t('cpu')} track={track} isStale={isStale} figure={isMeasuring ? t('measuringCpu') : cores && own.rich('coresOf', { used: cores.used.toFixed(1), total: cores.total, figure: bold })}>{partsOf(cores)}</Bar>

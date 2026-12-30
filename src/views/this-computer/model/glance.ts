@@ -1,6 +1,8 @@
 import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 import { factsOf, sumOf, type Facts, type MonitorSession, type SessionFacts } from '@/widgets/work-monitor';
 
+import { BOX_PADDING, STRIP } from './heights';
+
 const QUIET_AFTER_MS = 10 * 60_000;
 /** One quiet session keeps its row: folded, it would take as much room. */
 const FOLDED_FROM = 2;
@@ -32,25 +34,23 @@ export const endedLately = (sessions: readonly MonitorSession[]): readonly Monit
 const PROGRAMS_AT_LEAST = 5;
 const SESSION_AT_MOST = 56;
 const OTHER_AT_MOST = 45;
-/** The box over the rows, and what each group has beside them: its label, and the room over its first and under its last. */
-const OVER_THE_ROWS = 192;
-const BESIDE_THE_ROWS = 40;
-/** A row more is not worth it for less than this share of one. */
-const LEFT_FREE = 0.15;
+/** The box over the rows, and what each group has beside them: its strip, and the room over its first and under its last. */
+export const OVER_THE_ROWS = 192;
+const besideRows = (end: keyof typeof STRIP) => STRIP[end] + 2 * BOX_PADDING;
 
-/** How many programs have a row of their own before the others are one: as many as reach the foot of a list `height` high. */
+/** How many programs have a row of their own before the others are one: as many as fit a list `height` high, whose strips had their room first. */
 export function programRoom(height: number, sessions: number, agents: number): number {
-  const over = OVER_THE_ROWS + BESIDE_THE_ROWS * (agents > 0 ? 3 : 2) + Math.max(1, sessions) * SESSION_AT_MOST + agents * OTHER_AT_MOST;
+  const over = OVER_THE_ROWS + besideRows('most') * (agents > 0 ? 3 : 2) + Math.max(1, sessions) * SESSION_AT_MOST + agents * OTHER_AT_MOST;
   // macOS and the others together have a row too.
-  return Math.max(PROGRAMS_AT_LEAST, Math.ceil((height - over) / OTHER_AT_MOST - LEFT_FREE) - 2);
+  return Math.max(PROGRAMS_AT_LEAST, Math.floor((height - over) / OTHER_AT_MOST) - 2);
 }
 
 /** A session's row that says what it last did: itself, a line for each deed, and the room under them. */
-export const DEED_ROW = { head: 56, line: 24, foot: 10, most: 3 };
+export const DEED_ROW = { head: 56, line: 24, foot: 8, most: 3 };
 /** How many deeds each of `telling` rows has room for in a list `height` high that holds no other rows but `plain` ones and those of `ended` sessions. */
 export function deedRoom(height: number, telling: number, plain: number, ended: number): number {
-  const under = ended === 0 ? 0 : BESIDE_THE_ROWS + ended * ENDED_ROW_AT_LEAST;
-  const each = (height - OVER_THE_ROWS - BESIDE_THE_ROWS - under - plain * DEED_ROW.head) / Math.max(1, telling);
+  const under = ended === 0 ? 0 : besideRows('least') + ended * ENDED_ROW_AT_LEAST;
+  const each = (height - OVER_THE_ROWS - besideRows('least') - under - plain * DEED_ROW.head) / Math.max(1, telling);
   return Math.min(DEED_ROW.most, Math.max(0, Math.floor((each - DEED_ROW.head - DEED_ROW.foot) / DEED_ROW.line)));
 }
 

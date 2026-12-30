@@ -34,9 +34,10 @@ it('puts sessions that have been quiet for ten minutes on one row, unless there 
   expect(groups([quiet(1, 11), quiet(2, 11), quiet(3, 30)], 'k2'), 'the open one keeps its row').toEqual([[2], [1, 3]]);
 });
 
-it('gives programs a row until the last box reaches the foot, and never fewer than five', () => {
-  expect(programRoom(942, 4, 1)).toBe(6);
-  expect(programRoom(1242, 4, 1)).toBe(13);
+it('gives programs as many rows as fit once every strip is at its most, and never fewer than five', () => {
+  expect(programRoom(935, 4, 1)).toBe(5);
+  expect(programRoom(192 + 3 * 68 + 4 * 56 + 45 + 12 * 45, 4, 1)).toBe(10);
+  expect(programRoom(192 + 3 * 68 + 4 * 56 + 45 + 12 * 45 - 1, 4, 1)).toBe(9);
   expect(programRoom(692, 14, 3)).toBe(5);
 });
 

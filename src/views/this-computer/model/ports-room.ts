@@ -1,3 +1,4 @@
+import { BOX_PADDING, STRIP } from './heights';
 import type { CommonHolder } from './ports';
 
 /** How the list of ports takes its height: which boxes stand in one column, and how many ports an app names. */
@@ -9,8 +10,6 @@ export const HEIGHTS: Record<'full' | 'folded', Record<Kind, Heights>> = {
   folded: { server: { least: 48, most: 56 }, next: { least: 48, most: 56 }, nextPair: { least: 40, most: 50 }, common: { least: 32, most: 44 }, app: { least: 48, most: 56 } },
 };
 const FIELD = 40;
-const STRIP = 32;
-const BOX_PADDING = 8;
 /** What one more line of ports adds to the row of an app. */
 const LINE = 22;
 const IN_A_LINE = 3;
@@ -55,7 +54,7 @@ function roomIn(columns: 1 | 2, { width, height }: { width: number; height: numb
   const lines = Math.ceil(worktrees / columns);
   const tall = (end: keyof Heights) => {
     const rows: [Heights, number][] = [[heights.server, servers], [next, lines + (hasFold ? 1 : 0)], [heights.common, common], [heights.app, apps.length]];
-    return rows.reduce((sum, [each, count]) => sum + (count === 0 ? 0 : STRIP + BOX_PADDING + count * each[end]), FIELD);
+    return rows.reduce((sum, [each, count]) => sum + (count === 0 ? 0 : STRIP[end] + 2 * BOX_PADDING + count * each[end]), FIELD);
   };
   let left = height - tall('most');
   const appLines = apps.map((ports) => {

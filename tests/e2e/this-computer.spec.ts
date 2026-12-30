@@ -4,7 +4,7 @@ import type { LoadRead } from "../../src/shared/lib/work-status/tauri-work-statu
 
 import { CALM, openResources, outsidePort } from "./monitor-resources-fixture";
 import type { SampleSession } from "./monitor-sessions-fixture";
-import { bridgeCalls, failOnConsoleNoise, setLoad } from "./work-status-bridge";
+import { bridgeCalls, failOnConsoleNoise, setEnded, setLoad } from "./work-status-bridge";
 
 /** This computer at a glance, in the built app with made-up programs. What is worked out of a reading is proven in `src/views/this-computer/model/`. */
 
@@ -121,9 +121,28 @@ test.describe("This computer at a glance", () => {
     expect(await places()).toEqual(before);
     await page.getByTestId("computer-close-session").click();
     await expect(sessionRow(page, "Shorten the notes").getByRole("button")).toBeFocused();
+    const at = (agoS: number) => new Date(Date.now() - agoS * 1000).toISOString();
+    await setEnded(page, [{ ports: [4411], name: null, runtime: "node", script: "docs.mjs", folder: ["shop"], worktreeId: "shop", startedAt: at(90), ended: { kind: "at", at: at(20) } }]);
     await setLoad(page, { ...BUSY, ports: [outsidePort(4410, null, { script: "vite.js", folder: ["shop"], startedAt: Math.floor(Date.now() / 1000) - 30 })] });
+    await expect(page.getByTestId("computer-event").filter({ hasText: "Server stopped 4411" })).toHaveCount(1);
+    await expect(page.getByTestId("computer-event").filter({ hasText: "Server started 4411" })).toHaveCount(1);
     await page.getByTestId("computer-happened").getByRole("button").filter({ hasText: "4410" }).click();
     await expect(page).toHaveURL(/view=ports.*port=4410/);
+  });
+
+  test("gives the room that is left to the strips and then to the ground of the last box, which ends with the area", async ({ page }) => {
+    await open(page);
+    const measure = () => page.evaluate(() => {
+      const box = (id: string) => document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect();
+      const [rows, heads] = [box("computer-sessions"), box("computer-top")];
+      const foot = [...document.querySelectorAll('[data-testid="computer-foot"]')].at(-1)!.getBoundingClientRect();
+      return { strip: Math.round(rows.top - heads.bottom), past: Math.round(foot.bottom - box("computer-area").bottom), row: Math.round(document.querySelector('[data-testid="computer-session"]')!.getBoundingClientRect().height) };
+    });
+    await page.getByRole("tab", { name: "At a glance" }).waitFor();
+    await page.setViewportSize({ width: 1728, height: 1600 });
+    await expect.poll(measure).toEqual({ strip: 60, past: 0, row: 56 });
+    await page.setViewportSize({ width: 1728, height: 700 });
+    await expect.poll(async () => { const { strip, past, row } = await measure(); return { strip, row, scrolls: past > 0 }; }).toEqual({ strip: 44, row: 40, scrolls: true });
   });
 
   test("asks Git what the lanes mark on this view, and nothing on Ports", async ({ page }) => {

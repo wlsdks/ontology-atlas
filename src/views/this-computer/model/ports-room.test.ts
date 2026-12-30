@@ -9,20 +9,20 @@ describe('the room of the ports list', () => {
 
   it('gives a few worktrees a row each while that fits, and pairs six', () => {
     const few = { ...ROWS, worktrees: 5 };
-    // 40 of the field, 4 x 40 of strips and boxes, 80 of servers, 200 of worktrees, 32 and 96 under them.
-    expect(roomOf(list(608), false, few).columns).toBe(1);
-    expect(roomOf(list(607), false, few).columns).toBe(2);
+    // 40 of the field, 4 x 52 of strips and boxes, 80 of servers, 200 of worktrees, 32 and 96 under them.
+    expect(roomOf(list(656), false, few).columns).toBe(1);
+    expect(roomOf(list(655), false, few).columns).toBe(2);
     expect(roomOf(list(800), false, { ...ROWS, worktrees: 6 }).columns).toBe(2);
   });
 
   it('keeps many in one column where pairs would leave more of the list bare', () => {
-    expect(roomOf(list(942), false, { servers: 2, worktrees: 12, hasFold: true, common: 1, apps: [] }).columns).toBe(1);
+    expect(roomOf(list(942), false, { servers: 1, worktrees: 12, hasFold: true, common: 1, apps: [] }).columns).toBe(1);
     expect(roomOf(list(942), false, { servers: 5, worktrees: 12, hasFold: true, common: 2, apps: [3, 9, 1, 1] }).columns).toBe(2);
   });
 
-  it('names more ports only with what every row at its most leaves', () => {
+  it('names more ports only with what every row and strip at its most leaves', () => {
     const rows = { ...ROWS, worktrees: 3 };
-    const most = 40 + 4 * 40 + 2 * 56 + 3 * 50 + 44 + 3 * 44;
+    const most = 40 + 4 * 68 + 2 * 56 + 3 * 50 + 44 + 3 * 44;
     expect(roomOf(list(most + 21), false, rows).appLines).toEqual([1, 1, 1]);
     expect(roomOf(list(most + 22), false, rows).appLines).toEqual([1, 2, 1]);
     expect(roomOf(list(most + 400), false, rows).appLines).toEqual([1, 3, 1]);

@@ -10,7 +10,8 @@ import { Button } from '@/shared/ui';
 import { factsOf, useFrozen, useRoundAge, useShownReading, useToldFacts, type DiskRun, type Monitor, type SessionFacts } from '@/widgets/work-monitor';
 
 import type { Chart } from '../../model/chart-choice';
-import { DEED_ROW, deedRoom, endedLately, holdGlance, NOTHING_HELD, programRoom, sessionGroupsOf, sessionsAlone, SYSTEM } from '../../model/glance';
+import { DEED_ROW, deedRoom, endedLately, holdGlance, NOTHING_HELD, OVER_THE_ROWS, programRoom, sessionGroupsOf, sessionsAlone, SYSTEM } from '../../model/glance';
+import { BOX_PADDING } from '../../model/heights';
 import { leadsPast } from '../../model/lane-words';
 import { momentAt, windowOf } from '../../model/record';
 import { lastDeedsOf, storyOf, usesAt } from '../../model/story';
@@ -36,15 +37,12 @@ const LANE_FROM = { full: 562, folded: 412 };
 const LANE_OFF_THE_END = 14;
 const TIME_IN_LANE = 8;
 const CHART_TOP = 14;
-/** The box over the rows and the strip that names them. */
-const ROWS_TOP = 192 + 32;
-/** The rows of a box begin this far inside it, and a block this far over the middle of its row. */
-const BOX_PADDING = 4;
+/** A block begins this far over the middle of its row. */
 const BLOCK_UP = 11;
 /** What only tells that it reads is not shown for less. */
 const READING_AFTER_MS = 200;
 /** The words of the axis stand between the chart and the foot of its box; no line runs through them. */
-const AXIS_WORDS = [CHART_TOP + CHART_HEIGHT, 192] as const;
+const AXIS_WORDS = [CHART_TOP + CHART_HEIGHT, OVER_THE_ROWS] as const;
 const DASHED = 'repeating-linear-gradient(to bottom, var(--color-text-primary) 0 3px, transparent 3px 6px)';
 
 const isCoreless = (sample: LoadRead | null) => sample !== null && (sample.mac?.cpuCores ?? null) === null;
@@ -123,6 +121,7 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
   const { inside, isFolded, timeFrom, timeWidth, width } = useListWidth();
   const [firstRow, setFirstRow] = useState<HTMLLIElement | null>(null);
   const rowsBox = useBoxOf(firstRow?.parentElement ?? null)?.height ?? 0;
+  const rowsTop = OVER_THE_ROWS + (useBoxOf(firstRow?.parentElement?.previousElementSibling as HTMLElement | null)?.height ?? 0);
   const [isPointed, setPointed] = useState(false);
   const [lit, setLit] = useState<string | null>(null);
   const [isQuietOpen, setQuietOpen] = useState(false);
@@ -202,7 +201,7 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
   const rowsShown = groups.active.length + (groups.quiet.length > 0 ? 1 : 0) + (isQuietOpen ? groups.quiet.length : 0);
   const rowHeight = (rowsBox - 2 * BOX_PADDING) / Math.max(1, rowsShown);
   const holderAt = groups.active.findIndex(({ session }) => session.key === high?.holder?.key);
-  const highTo = high !== null && holderAt !== -1 && rowsBox > 0 && leadsPast(groups.active.slice(0, holderAt).map(({ session }) => story.lanes.get(session.key)), high.moment.atMs, story.window, timeWidth) ? ROWS_TOP + BOX_PADDING + rowHeight * (holderAt + 0.5) - BLOCK_UP : CHART_TOP + CHART_HEIGHT;
+  const highTo = high !== null && holderAt !== -1 && rowsBox > 0 && leadsPast(groups.active.slice(0, holderAt).map(({ session }) => story.lanes.get(session.key)), high.moment.atMs, story.window, timeWidth) ? rowsTop + BOX_PADDING + rowHeight * (holderAt + 0.5) - BLOCK_UP : CHART_TOP + CHART_HEIGHT;
   const line = (atMs: number, to: number, testId: string, background: string) => (
     <span aria-hidden data-testid={testId} className="pointer-events-none absolute w-px opacity-50" style={{ left: x(atMs), top: CHART_TOP, height: to - CHART_TOP }}>
       {[[CHART_TOP, AXIS_WORDS[0]], [AXIS_WORDS[1], to]].map(([from, until]) => <i key={from} className="absolute inset-x-0" style={{ top: from! - CHART_TOP, height: Math.max(0, until! - from!), background }} />)}
@@ -241,7 +240,7 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
           {isOff || moment !== null || high === null ? null : line(high.moment.atMs, highTo, 'computer-high-line', DASHED)}
           {isOff || moment === null ? null : (
             <>
-              {line(moment.atMs, ROWS_TOP + rowsBox, 'computer-crosshair', 'var(--color-text-primary)')}
+              {line(moment.atMs, rowsTop + rowsBox, 'computer-crosshair', 'var(--color-text-primary)')}
               <MomentCard moment={moment} unit={unit} sessions={sessions} toolUses={monitor.switches.list ? usesAt(sessions, moment.atMs) : null} x={x(moment.atMs)} from={timeFrom - 200} to={width} top={CHART_TOP + 8} />
             </>
           )}
