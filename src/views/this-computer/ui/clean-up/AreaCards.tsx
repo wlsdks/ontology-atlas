@@ -104,12 +104,14 @@ interface PressCardProps {
   cleanup: CleanupState | null;
   plan: CleanupPlan | null;
   nowMs: number;
+  /** Why none of the merged could go, where the head does not say it. */
+  failure: string | null;
   /** `null` where nothing removed can come back. */
   onPutBack: (() => void) | null;
 }
 
 /** Every folder and branch that the press takes something of: before it, while each has its turn, and what came of it. */
-export function PressCard({ rows, run, cleanup, plan, nowMs, onPutBack }: PressCardProps) {
+export function PressCard({ rows, run, cleanup, plan, nowMs, failure, onPutBack }: PressCardProps) {
   const t = useTranslations('thisComputer.cleanUp');
   const age = useCommitAge();
   const { mergedNow, cacheNow, branchNow } = useRowNow(run, cleanup);
@@ -136,7 +138,7 @@ export function PressCard({ rows, run, cleanup, plan, nowMs, onPutBack }: PressC
   const areBoth = hasMerged && hasCache;
   return (
     <Card label={t(run === null ? 'does' : run.phase === 'ended' ? 'did' : 'going')} testId="clean-up-does">
-      {hasMerged ? <Step number={areBoth ? 1 : null} title={t('removeStep')} sizeGb={sizeOf(sumGb(merged))} note={t('removeNote')}>{onPutBack ? <PutBackButton cleanup={cleanup} onPutBack={onPutBack} className="mt-2" /> : null}<Lines lines={removed} isRun={run !== null} plan={plan} /></Step> : null}
+      {hasMerged ? <Step number={areBoth ? 1 : null} title={t('removeStep')} sizeGb={sizeOf(sumGb(merged))} note={t('removeNote')}>{onPutBack ? <PutBackButton cleanup={cleanup} onPutBack={onPutBack} className="mt-2" /> : null}{failure === null ? null : <p data-testid="clean-up-removal-failure" className="mt-1 text-body leading-body text-[color:var(--color-danger-text)]">{failure}</p>}<Lines lines={removed} isRun={run !== null} plan={plan} /></Step> : null}
       {hasCache ? (
         <Step number={areBoth ? 2 : null} title={t('cacheStep')} sizeGb={sizeOf(sumGb(cache) + sumGb(others))} note={t('cacheNote')}>
           <Lines lines={cached(cache)} others={others.map(cachedOther)} isRun={run !== null} plan={plan} />
@@ -157,7 +159,9 @@ function PutBackButton({ cleanup, onPutBack, className }: { cleanup: CleanupStat
 /** A removal that ended before this visit, while it can still be undone. */
 export function PutBackCard({ cleanup, onPutBack }: { cleanup: CleanupState; onPutBack: () => void }) {
   const t = useTranslations('thisComputer.cleanUp');
-  return <Card label={t('lastRemoval')}><Offer title={t('removedCount', { count: removedCount(cleanup) })} note={t('putBackNote')}><PutBackButton cleanup={cleanup} onPutBack={onPutBack} /></Offer></Card>;
+  // The folder of one whose branch stayed is gone too.
+  const count = removedCount(cleanup) + cleanup.rows.filter(({ status }) => status === 'branchLeft').length;
+  return <Card label={t('lastRemoval')}><Offer title={t('removedCount', { count })} note={t('putBackNote')}><PutBackButton cleanup={cleanup} onPutBack={onPutBack} /></Offer></Card>;
 }
 
 function Offer({ title, note, isBad = false, children }: { title: string; note: string; isBad?: boolean; children: ReactNode }) {

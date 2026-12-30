@@ -44,6 +44,21 @@ test("one press sends both acts once and in order, the rows say what went, and t
   await expect(page.getByTestId("clean-up-put-back")).toBeVisible();
 });
 
+test("a stop while a worktree goes ends the whole press after it, and what it left can go on", async ({ page }) => {
+  await openCleanUp(page, MUCH, { branches: ["fix/typo"], cleanUp: { stepMs: 1500 } });
+  await page.getByTestId("clean-up-press").click();
+  await page.locator('[data-testid="clean-up-row"][data-says="removing"]').waitFor();
+  await page.getByTestId("clean-up-stop").click();
+  await expect(page.getByTestId("computer-area-title")).toHaveText("Stopping");
+  await expect(page.getByTestId("computer-clean-up")).toHaveAttribute("data-state", "ended");
+  await expect(page.getByTestId("computer-area-title")).toHaveText("Stopped");
+  await expect(page.locator('[data-testid="clean-up-row"][data-gone]'), "the one under way is finished whole").toHaveCount(1);
+  await expect(page.locator('[data-testid="clean-up-row"][data-says="notYet"]')).toHaveCount(4);
+  await expect(page.getByTestId("clean-up-again")).toBeVisible();
+  await expect(page.getByTestId("clean-up-put-back")).toBeVisible();
+  expect(await sent(page)).toEqual(["work_status_cleanup offer", "work_status_cleanup press"]);
+});
+
 test("the press takes the build cache of other repositories only once they were measured, and one refused hides no other", async ({ page }) => {
   await openCleanUp(page, CACHE_ONLY, { cleanUp: { others: [{ ...OTHERS[0]!, isRefused: true }, ...OTHERS.slice(1)] } });
   const does = page.getByTestId("clean-up-does");

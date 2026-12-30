@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useMemo, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { WorktreeOnDisk } from '@/shared/contract/work-status';
+import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { LiveAnnouncer } from '@/shared/ui';
 import { amountGb, basesOf, CleanupSeat, diskFiguresOf, diskNow, DiskRuleChoice, gainedGb, leaveQuestion, portLinesOf, pressStop, putBackRemoved, rereadWorktrees, useCleanup, useDiskRun, useLastSamples, useServerStops, type DiskRun, type Monitor } from '@/widgets/work-monitor';
 
@@ -60,6 +61,8 @@ function RuleCard({ run, freeGb, nowMs }: { run: DiskRun; freeGb: number; nowMs:
 export function CleanUpTab({ monitor }: { monitor: Monitor }) {
   const { root, visible, worktrees, load, nowMs } = monitor;
   const t = useTranslations('thisComputer');
+  const cleanupWords = useTranslations('workStatus.cleanup');
+  const failure = useFailureLookup();
   const page = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const box = useBox(list);
@@ -97,7 +100,8 @@ export function CleanUpTab({ monitor }: { monitor: Monitor }) {
 
   const state = headerStateOf({ isAnswered: disk.isAnswered, isMeasuring, rows, run, isElsewhere, cleanup, clearing: offered?.clearing ?? null, isRuleOn: offered?.rule?.keepsFree != null, hasFoundMore, root, hasOrigin: told !== null && told.fetch !== 'no-remote', fetch });
   const { base } = basesOf(plan);
-  const words = useHeadWords(base, (ownCleanup ?? cleanup).failure)(state);
+  const removalFailure = ownCleanup?.phase === 'failed' ? (failure(ownCleanup.failure ?? '') ?? cleanupWords('failed')) : null;
+  const words = useHeadWords(base, removalFailure)(state);
   const isTold = state.kind === 'working' || state.kind === 'ended' || state.kind === 'stopping' || (state.kind === 'ready' && state.hasFoundMore);
   const hasFetchFailed = (state.kind === 'ready' || state.kind === 'nothing') && state.hasFetchFailed;
   const announced = isTold && words ? [words.title, ...words.lines].map((line) => line.replace(/[.。]$/, '')).join('. ') : hasFetchFailed ? t('cleanUp.fetchFailed') : stops.announced;
@@ -116,6 +120,8 @@ export function CleanUpTab({ monitor }: { monitor: Monitor }) {
 
   const canPutBack = 'canPutBack' in state && state.canPutBack;
   const putBack = () => void putBackRemoved();
+  const isOwnBack = run !== null && cleanup === ownCleanup;
+  const isWhyInHead = removalFailure !== null && words?.lines.includes(removalFailure);
   const isKnown = disk.isAnswered && worktrees.length > 0;
   const width = box?.width ?? 0;
   const isAsking = state.kind === 'ready' || state.kind === 'nothing';
@@ -135,8 +141,8 @@ export function CleanUpTab({ monitor }: { monitor: Monitor }) {
             again: () => void pressAgain(),
             stop: () => void pressStop(),
           }}>
-            {run || state.kind === 'ready' ? <PressCard rows={rows} run={run} cleanup={ownCleanup} plan={plan} nowMs={nowMs} onPutBack={run && canPutBack ? putBack : null} /> : null}
-            {run === null && canPutBack ? <PutBackCard cleanup={cleanup} onPutBack={putBack} /> : null}
+            {run || state.kind === 'ready' ? <PressCard rows={rows} run={run} cleanup={ownCleanup} plan={plan} nowMs={nowMs} failure={isWhyInHead ? null : removalFailure} onPutBack={isOwnBack && canPutBack ? putBack : null} /> : null}
+            {!isOwnBack && canPutBack ? <PutBackCard cleanup={cleanup} onPutBack={putBack} /> : null}
             {isAsking ? <MoreCard state={state} others={isUntold || others.repositories.length === 0 ? null : others} base={base} isFresh={isFresh} onFetch={() => void fetchPlan()} /> : null}
             {isMeasuring ? null : <LaterCard kept={rows.kept} plan={plan} />}
             <RuleCard run={disk} freeGb={freeGb} nowMs={nowMs} />

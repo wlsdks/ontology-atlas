@@ -1,7 +1,5 @@
 import { useTranslations } from 'use-intl';
 
-import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
-
 import { takesMerged, type HeaderState } from '../../model/clean-up-header';
 
 export interface HeadWords {
@@ -10,13 +8,11 @@ export interface HeadWords {
   lines: string[];
 }
 
-/** What the head of the area says, without the count of a run; `null` before anything is known. `removalFailure`: why no merged one could go. */
+/** What the head of the area says, without the count of a run; `null` before anything is known. `removalFailure`: why no merged one could go, in words. */
 export function useHeadWords(base: string, removalFailure: string | null) {
   const t = useTranslations('thisComputer.cleanUp');
   const disk = useTranslations('workStatus.disk');
   const cleanup = useTranslations('workStatus.cleanup');
-  const failure = useFailureLookup();
-
   const words = (title: string, ...lines: (string | null | undefined)[]): HeadWords => ({ title, lines: lines.filter((line) => line != null) });
 
   function ended({ gainedGb, isGainUnread, isStopped, sizes, removed, failed, left, putBack }: Extract<HeaderState, { kind: 'ended' }>): HeadWords {
@@ -27,7 +23,7 @@ export function useHeadWords(base: string, removalFailure: string | null) {
     if (went !== null) return words(went, reread);
     if (gainedGb !== null) return words(disk('noGain'), disk('note.noGain'), reread);
     if (failed === 'cache') return words(t('notCleared'), reread);
-    if (failed === 'removal') return words(t('failed'), failure(removalFailure ?? '') ?? cleanup('failed'));
+    if (failed === 'removal') return words(t('failed'), removalFailure);
     if (sizes === 'reading') return words(disk('measuring'), reread);
     return words(left === null ? t('nothing') : left.sizeGb > 0 ? t('title', { size: left.sizeGb }) : t('titleUntold'), reread);
   }

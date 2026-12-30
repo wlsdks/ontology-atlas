@@ -186,6 +186,8 @@ export function keptGroups(kept: readonly CleanupKept[]): KeptGroup[] {
 let state: CleanupState = IDLE_CLEANUP;
 /** The offer behind the state's plan, which Put back names too. */
 let held: Offer<Removal> | null = null;
+/** The result before this cleanup, which Rust holds for Put back until a later one removes something. */
+let earlier: { offer: Offer<Removal>; result: CleanupState } | null = null;
 /** The removals cut off before, which the open question answers for. */
 let asksOf: readonly CutOffAct[] = [];
 /** What stops the removal that the question is about, where a page asked for it. */
@@ -252,6 +254,13 @@ export function useCutOffRemoval(repositoryPath: string, enabled: boolean): bool
   return cutOffIn === repositoryPath;
 }
 
+const STOPPED = 'cleanup-stopped';
+/** Whether the removal took up what `cutOff` left: a stop leaves it, and the question with it. */
+function tookUp({ rows }: CleanupState, { on }: CutOffAct): boolean {
+  const its = rows.filter(({ item }) => item.branch === on);
+  return (its.length > 0 ? its : rows).every(({ code }) => code !== STOPPED);
+}
+
 async function startRun(offered: Offer<Removal>, answersFor: readonly CutOffAct[] = [], signal?: AbortSignal): Promise<void> {
   const { stopId } = offered.shown;
   const stop = () => { if (stopId !== null) void call('work_status_cleanup_stop', { stopId }); };
@@ -263,9 +272,11 @@ async function startRun(offered: Offer<Removal>, answersFor: readonly CutOffAct[
     set({ ...state, phase: 'failed', failure: answer.failure.code });
     return;
   }
+  const ended = endRemoval(state, answer.kind === 'ok' ? answer.value : [], Date.now());
+  if (canPutBack(ended)) earlier = null;
   // The question named what was left of them, and its Remove was carried out.
-  for (const row of answersFor) cutOffActs.dismiss(row).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
-  set(endRemoval(state, answer.kind === 'ok' ? answer.value : [], Date.now()));
+  for (const row of answersFor.filter((each) => tookUp(ended, each))) cutOffActs.dismiss(row).catch((error: unknown) => reportWebviewError('unhandledrejection', error));
+  set(ended);
 }
 
 /**
@@ -293,6 +304,7 @@ interface OfferedRemoval {
 
 /** Has Rust fetch and plan; `null` where nothing is offered, and the state says why. */
 async function offerFor(repositoryPath: string, from: Partial<Pick<CleanupState, 'open' | 'isOnPage'>>): Promise<OfferedRemoval | null> {
+  if (held && canPutBack(state)) earlier = { offer: held, result: state };
   held = null;
   asksOf = [];
   heldSignal = undefined;
@@ -335,7 +347,12 @@ const removalOver = (): Promise<void> => new Promise((resolve) => {
  */
 export async function removeShown(repositoryPath: string, shown: ReadonlyMap<string, boolean>, signal: AbortSignal): Promise<{ came: 'over'; free: CleanupState['free'] } | { came: 'foundMore' | 'left' | 'stopped' }> {
   if (isCleanupBusy(state)) return { came: 'left' };
-  const over = () => ({ came: 'over' as const, free: state.free });
+  const over = () => {
+    const { free } = state;
+    // Whoever follows was told how this one ended; what can still come back is the one before it.
+    if (earlier) closeCleanupDialog();
+    return { came: 'over' as const, free };
+  };
   const offered = await offerFor(repositoryPath, { isOnPage: true });
   if (offered === null) return over();
   if (signal.aborted) {
@@ -356,7 +373,8 @@ export async function removeShown(repositoryPath: string, shown: ReadonlyMap<str
   signal.addEventListener('abort', letGo, { once: true });
   await removalOver();
   signal.removeEventListener('abort', letGo);
-  if (state.phase !== 'idle') return over();
+  // A question let go leaves none that a page asked for.
+  if (state.isOnPage) return over();
   return { came: signal.aborted ? 'stopped' : 'left' };
 }
 
@@ -388,10 +406,12 @@ export async function putBackRemoved(): Promise<void> {
   else set(endPutBack(state, keys, pressed.kind === 'ok' ? pressed.value : [], ended));
 }
 
-/** Cancel or Close: the plan or the result is let go, and Put back with it. */
+/** Cancel or Close: the plan or the result is let go, and its Put back with it. One that removed nothing leaves the result before it. */
 export function closeCleanupDialog() {
-  held = null;
-  set(IDLE_CLEANUP);
+  const before = earlier;
+  earlier = null;
+  held = before?.offer ?? null;
+  set(before ? { ...before.result, open: false, isOnPage: false, putBack: 'none', failure: null } : IDLE_CLEANUP);
 }
 
 /** A run still working, for the header while the dialog is hidden. */

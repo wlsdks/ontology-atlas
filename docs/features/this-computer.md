@@ -246,7 +246,8 @@ removing nothing. The press
 fetches, removes what is merged and then clears the build cache, one folder after
 another; the row in turn says so. **Stop**, here or in the panel of the bar, ends the whole run after the folder it is at, a removal too, and every other clear under way. The page says **Stopped** only once the answers name something the stop left; one that came too late ends as any other run. It then says what went and what did not have its turn, with a button that goes on with those alone. A clear by the rule has no stop, since it would begin again: **Off** ends that. Where the fetch finds merged work that no row showed, that press removes nothing:
 the page shows it, says **More was found to remove**, and waits for the next press. A removal
-that a quit cut off keeps its own question.
+that a quit cut off keeps its own question, also after a stop left it. **Put worktrees back** stands
+until a later press has removed something: one that was stopped before, or found more, takes nothing from it.
 
 A press takes only what the sizes on the page counted. Where Atlas no longer holds that
 measuring, that repository alone keeps its cache and is measured again, beside what came of

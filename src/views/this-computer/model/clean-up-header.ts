@@ -75,7 +75,10 @@ export interface HeaderFacts {
 function endedState(run: CleanUpRun, cleanup: CleanupState): HeaderState {
   const own = run.removal;
   const turns = [...run.turns.values()];
-  if (own?.putBack === 'running') return { kind: 'puttingBack' };
+  const isHere = cleanup.root === run.root;
+  // Where this press removed nothing, the removal before it can still come back.
+  const back = isHere && cleanup.putBack !== 'none' ? cleanup : own;
+  if (back?.putBack === 'running') return { kind: 'puttingBack' };
   const open = [...run.rows.cache, ...run.rows.others].filter(({ id }) => ['failed', 'waiting'].includes(run.turns.get(id)?.status ?? 'waiting'));
   const isNotYet = (row: { planKey: string | null; bytes: number | null | undefined }) => mergedStanding(row, own, true).says === 'notYet';
   const merged = own === null ? [] : run.rows.merged.filter(isNotYet);
@@ -98,8 +101,8 @@ function endedState(run: CleanUpRun, cleanup: CleanupState): HeaderState {
     removed: own?.rows.filter(({ status }) => status === 'removed').length ?? 0,
     failed: hasFailed ? 'cache' : own?.phase === 'failed' ? 'removal' : null,
     left: hasLeft && !isReading ? { why: hasFailed ? 'failed' : isReadAgain && !isStopped ? 'changed' : 'stopped', sizeGb, hasMerged } : null,
-    canPutBack: own !== null && own === cleanup && canPutBack(own),
-    putBack: own?.putBack === 'done' ? { count: putBackCount(own), total: putBackAsked(own) } : null,
+    canPutBack: isHere && canPutBack(cleanup),
+    putBack: back?.putBack === 'done' ? { count: putBackCount(back), total: putBackAsked(back) } : null,
   };
 }
 
@@ -111,7 +114,7 @@ function runState(run: CleanUpRun, { cleanup, clearing }: HeaderFacts): HeaderSt
   if (run.phase === 'removing') return own?.phase === 'removing' || own?.phase === 'done' ? working('removing') : { kind: 'checking' };
   if (run.phase === 'clearingOthers') return run.isStopWanted ? { kind: 'stopping' } : working('clearing');
   if (clearing?.phase === 'awaiting-space') return { kind: 'awaiting' };
-  if (run.phase === 'settling') return run.turns.size > 0 ? { kind: 'awaiting' } : { kind: 'stopping' };
+  if (run.phase === 'settling') return run.turns.size === 0 && run.isStopWanted ? { kind: 'stopping' } : { kind: 'awaiting' };
   return run.isStopWanted || clearing?.phase === 'stopping' ? { kind: 'stopping' } : working('clearing');
 }
 

@@ -26,6 +26,7 @@ const REPOSITORY = '/work/shop';
 const items = ['one', 'two'].map(name => ({ key: `branch:${name}`, branch: name, sha: 'abc1234', worktree: name, place: `trees/${name}`, lastCommitAt: null, isWithoutWork: false }));
 const plan: CleanupPlan = { stopId: 'stop', baseBranch: 'main', fetch: 'fetched', fetchedAt: null, remove: items, kept: [] };
 const removed: Removed = { kind: 'done', did: { left: 'nothing', freeBeforeBytes: 10, freeAfterBytes: 20 } };
+const STOPPED: Removed = { kind: 'not-done', failure: { code: 'cleanup-stopped', class: 'not-now', retry: { kind: 'ask' } } };
 const back = (did: 'whole' | 'settings-stopped' | 'files-held'): PutBack => ({ kind: 'done', did });
 const keys = items.map(item => item.key).reverse();
 
@@ -117,6 +118,61 @@ describe('a press on a page that showed every row', () => {
     expect(stopped).toEqual(['stop']);
     await act(async () => { end([removed, { kind: 'not-done', failure: { code: 'cleanup-stopped', class: 'not-now', retry: { kind: 'ask' } } }]); await confirmed.over; });
     expect(statuses()).toEqual(['removed', 'kept']);
+    expect(dismissed, 'the one it left was not the one that was cut off').toHaveBeenCalledTimes(1);
+  });
+
+  it('asks about a cut-off removal again where the stop left it', async () => {
+    cutOff = [cutOffRow];
+    rust(removal(() => [STOPPED, STOPPED]));
+    let over: Promise<unknown> | undefined;
+    act(() => { over = removeShown(REPOSITORY, both, new AbortController().signal); });
+    await waitFor(() => expect(shown().phase).toBe('confirm'));
+    await act(async () => { confirmCleanup(); await over; });
+    expect(dismissed).not.toHaveBeenCalled();
+  });
+
+  it('keeps what an earlier press removed for Put back until a later one removes something', async () => {
+    const found = [...items, { ...items[0]!, key: 'branch:new' }];
+    let offered = items;
+    let ends = [removed, STOPPED];
+    const putBackOf: string[] = [];
+    rust({
+      work_status_cleanup: { offer: () => ({ shown: { ...plan, remove: offered } }), press: () => ends },
+      work_status_cleanup_put_back: { offer: ({ removal: id }) => { putBackOf.push(id); return { shown: { keys: [items[0]!.key] } }; }, press: () => [back('whole')] },
+    });
+    const again = (signal = new AbortController().signal) => act(async () => (await removeShown(REPOSITORY, both, signal)).came);
+    await again();
+    const first = shown().rows;
+    const isKept = () => {
+      expect(canPutBack(shown())).toBe(true);
+      expect(shown().rows).toBe(first);
+    };
+    const early = new AbortController();
+    early.abort();
+    expect(await again(early.signal)).toBe('stopped');
+    isKept();
+    offered = found;
+    expect(await again()).toBe('foundMore');
+    isKept();
+    offered = [];
+    expect(await again()).toBe('over');
+    isKept();
+    offered = items;
+    ends = [STOPPED, STOPPED];
+    expect(await again()).toBe('over');
+    isKept();
+    ends = [STOPPED, removed];
+    await again();
+    expect(statuses(), 'the later one is what comes back now').toEqual(['kept', 'removed']);
+    act(() => closeCleanupDialog());
+    expect(shown().phase).toBe('idle');
+
+    ends = [removed, STOPPED];
+    await again();
+    await again(early.signal);
+    await act(() => putBackRemoved());
+    expect(statuses()).toEqual(['putBack', 'kept']);
+    expect(putBackOf).toHaveLength(1);
   });
 });
 

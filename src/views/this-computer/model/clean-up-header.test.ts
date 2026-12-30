@@ -48,6 +48,12 @@ it('says each step of a press, each with a stop, and counts every line of its ca
   expect(state({ run: { ...run('clearingOthers'), isStopWanted: true }, cleanup: removed }).kind).toBe('stopping');
 });
 
+it('says stopping only after a Stop while the disk settles', () => {
+  const settling = { ...run('settling'), turns: new Map() };
+  expect(state({ run: settling, cleanup: removed }).kind).toBe('awaiting');
+  expect(state({ run: { ...settling, isStopWanted: true }, cleanup: removed }).kind).toBe('stopping');
+});
+
 it('says what the disk gained and offers again only what is left', () => {
   expect(state({ run: run('ended', 'cleared', 'cleared'), cleanup: removed })).toMatchObject({ kind: 'ended', gainedGb: 12, left: null, canPutBack: true });
   expect(state({ run: run('ended', 'cleared', 'failed'), cleanup: removed })).toMatchObject({ left: { why: 'failed', sizeGb: 8 } });
@@ -64,12 +70,15 @@ it('claims no space where nothing was deleted', () => {
   expect(state({ run: { ...run('ended', 'failed', 'failed'), removal: null } })).toMatchObject({ gainedGb: null, failed: 'cache', left: { sizeGb: 28 } });
 });
 
-it('offers Put back only while the one cleanup there is is still that of this press', () => {
+it('offers Put back only while the one cleanup there is is of this repository', () => {
   const pressed = { ...run('ended', 'cleared', 'cleared'), removal: removed };
   const others = { ...removed, root: '/other' };
   expect(state({ run: pressed, cleanup: removed })).toMatchObject({ gainedGb: 12, canPutBack: true });
   expect(state({ run: pressed, cleanup: others })).toMatchObject({ gainedGb: 12, canPutBack: false });
   expect(state({ run: pressed, cleanup: IDLE_CLEANUP })).toMatchObject({ gainedGb: 12, canPutBack: false });
+  const stoppedEarly = { ...run('ended'), isStopWanted: true, removal: { ...IDLE_CLEANUP, root: '/shop', phase: 'fetching' as const } };
+  expect(state({ run: stoppedEarly, cleanup: removed }), 'this press removed nothing, so the one before it can come back').toMatchObject({ isStopped: true, canPutBack: true, putBack: null });
+  expect(state({ run: stoppedEarly, cleanup: { ...removed, putBack: 'running' } }).kind).toBe('puttingBack');
 });
 
 it('still offers Put back of a cleanup of this repository once its run was left', () => {

@@ -46,7 +46,7 @@ const CLEARED: Cleared = { kind: 'done', did: { freeBytes: null, extent: 'whole'
 const NOT_DELETED: Cleared = { kind: 'not-done', failure: { code: 'build-output-delete-failed', class: 'not-now', retry: { kind: 'ask' } } };
 
 /** What Rust says; a press ends each of its targets as listed. */
-const saying = () => ({ refuses: null as null | { code: 'build-output-reading-unknown'; class: 'changed'; retry: { kind: 'never' } }, refusesIn: null as string | null, others: {} as Record<string, () => BuildOutputRead>, disk: measured, plan: planOf('done'), found: planOf('done'), removes: [REMOVED] as Removed[], clears: [CLEARED, CLEARED] as Cleared[] });
+const saying = () => ({ refuses: null as null | { code: 'build-output-reading-unknown'; class: 'changed'; retry: { kind: 'never' } }, refusesIn: null as string | null, others: {} as Record<string, () => BuildOutputRead>, disk: measured, plan: planOf('done'), found: planOf('done'), refusesRemoval: false, removes: [REMOVED] as Removed[], clears: [CLEARED, CLEARED] as Cleared[] });
 let says = saying();
 /** The worktrees each clear was asked for. */
 let clearedOnly: (string[] | null | undefined)[] = [];
@@ -73,7 +73,7 @@ beforeEach(() => {
     work_status_cleanup_plan: () => says.plan,
     acts_cut_off: () => [],
     build_output_elsewhere: () => ({ repositories: Object.keys(says.others).map((path) => ({ path, name: path.slice(1), shownPath: path, isOnSameDisk: path !== '/apart' })), hasMore: false }),
-    work_status_cleanup: { offer: () => ({ shown: says.found }), press: () => says.removes },
+    work_status_cleanup: { offer: () => (says.refusesRemoval ? { refused: { code: 'cleanup-unsupported', class: 'outside', retry: { kind: 'never' } } } : { shown: says.found }), press: () => says.removes },
     build_output_clear: { offer: ({ repositoryPath, worktreeIds, readingId }) => {
       namedReadings.push(readingId);
       if (says.refuses && (says.refusesIn ?? repositoryPath) === repositoryPath) return { refused: says.refuses };
@@ -277,4 +277,28 @@ it('measures again only the other repository that the press found changed', asyn
   expect(again).toHaveTextContent('5 GB');
   expect(screen.getByTestId('clean-up-says')).toHaveTextContent(words.sizesChangedRest);
   expect(reads.filter((path) => path === '/one'), 'read once for its free space').toHaveLength(1);
+});
+
+it('keeps the way back of what went when going on with the rest found more, and removes nothing', async () => {
+  says.plan = planOf('done', 'more');
+  says.found = says.plan;
+  says.removes = [REMOVED, { kind: 'not-done', failure: { code: 'cleanup-stopped', class: 'not-now', retry: { kind: 'ask' } } }];
+  await open();
+  await pressAll();
+  await ended();
+  expect(row('more')).toHaveTextContent(words.notYetRemoved);
+  says.found = planOf('more', 'small');
+  await act(async () => { fireEvent.click(screen.getByTestId('clean-up-again')); });
+  await waitFor(() => expect(screen.getByTestId('clean-up-says')).toHaveTextContent(words.foundMore));
+  expect(screen.getByTestId('clean-up-put-back')).toBeVisible();
+  expect(pressed('work_status_cleanup')).toBe(1);
+});
+
+it('says why no worktree could go, also where the build cache then went', async () => {
+  says.refusesRemoval = true;
+  await open();
+  await pressAll();
+  await ended();
+  expect(row('large')).toHaveAttribute('data-gone', 'true');
+  expect(screen.getByTestId('clean-up-removal-failure')).toHaveTextContent(en.failures['cleanup-unsupported']);
 });
