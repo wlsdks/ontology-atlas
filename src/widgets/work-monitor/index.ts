@@ -9,6 +9,7 @@ export { agentTerminalOf, hasEnded, runsAgent, type AgentDoing } from './model/t
 export { agentDoingOf, inHeldOrder, runsElsewhere, seenDoing, type SeenDoing, type WorkRow, type WorkRows, waitsForPerson, workRowsOf } from './model/tasks/work-rows';
 export { useTaskAsks } from './model/tasks/use-task-asks';
 export { useArrivingSession, useOpenArrivingTask } from './model/use-arriving-session';
+export { useLastWords, type WordsOfSession } from './model/use-last-words';
 export { type MonitorRead, useMonitor } from './model/use-monitor';
 export { usePageVisible } from './model/use-visible-clock';
 export { useWorkRepository } from './model/use-work-repository';
