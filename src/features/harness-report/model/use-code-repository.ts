@@ -9,6 +9,8 @@ import { useBoundCodeFolder } from './use-harness-repository';
 export interface CodeRepository {
   /** The connected code folder, else the open folder's own repository; `null` while neither is known. */
   root: string | null;
+  /** Whether Git, which shows the repository around the open folder, shows this one. */
+  isShownInGit: boolean;
   /** Whose connected folder is not where it was, so no other folder may stand in for it. */
   goneProject: string | null;
   /** Rises with each `readAgain`, so that a read which failed starts anew. */
@@ -23,6 +25,7 @@ export function useCodeRepository(): CodeRepository {
   const openFolder = handle ? (getTauriVaultRootPath(handle) ?? null) : null;
   return {
     root: bound.settled && bound.goneProject === null ? (bound.root ?? openFolder) : null,
+    isShownInGit: bound.root === null || bound.isOfOpenRepository,
     goneProject: bound.goneProject,
     attempt,
     readAgain: () => setAttempt((before) => before + 1),

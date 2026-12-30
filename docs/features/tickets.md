@@ -96,8 +96,9 @@ ticket to ticket, past one that does not have it.
   Atlas does not know, is answered in Work.
 - **Record** tells all that happened on one line of time, the newest first: when it was written, who
   began it on which branch, each time its scope grew and why, a branch it moved to,
-  what was found, each look at a condition and what it showed, its commits, each of which opens in Git, how it was closed and
-  its merge.
+  what was found, each look at a condition and what it showed, its commits, how it was closed and
+  its merge. A commit opens in Git, which shows the repository around the open folder; where the
+  connected code folder is of another repository, or that cannot be told, it is words alone.
 - **While its agent works it moves by itself.** Its files are read every 3 seconds
   instead of 10, and a place whose file changed in the last 30 seconds is lit. Steps are read as Work
   reads them, under Work's two switches (session list, steps); with either off, or for an agent whose
@@ -105,7 +106,7 @@ ticket to ticket, past one that does not have it.
 - A line another agent than the ticket's own wrote names it quietly at its end,
   *by Codex*. The ticket's own agent is not named on a line.
 - The one press at the top right opens the task in Work while it waits or works,
-  and the changes in Git once it is merged.
+  and the changes in Git once it is merged, where Git shows its repository.
 
 A ticket nobody took has the words to say to an agent, with Copy. One whose branch
 is gone says so, and shows the command that brings back its last commit. One that cannot be

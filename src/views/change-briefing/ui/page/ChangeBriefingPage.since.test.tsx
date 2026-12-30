@@ -19,7 +19,7 @@ const DRAWN = 'a'.repeat(40);
 const kept = (base = BASE, at = LOOKED): LookStart => ({ kind: 'kept', at, snapshot: `after-${base}`, base });
 
 const look = (start: LookStart, rest: Partial<MergedSinceLook> = {}): MergedSinceLook => ({
-  sourceRoot: '/repository', branch: 'main', line: 'l'.repeat(64), tip: TIP, start, hasBefore: false, fetched: { kind: 'at', at: ago(14 * HOUR) }, ...rest,
+  sourceRoot: '/repository', isOfOpenRepository: true, branch: 'main', line: 'l'.repeat(64), tip: TIP, start, hasBefore: false, fetched: { kind: 'at', at: ago(14 * HOUR) }, ...rest,
 });
 
 const commit = (at: number, subject = `feat: change ${at}`) => ({ hash: String(at).padStart(40, '0'), subject, message: subject, committedAt: ago(at * HOUR), paths: [`src/part-${at}.ts`] });
@@ -101,6 +101,12 @@ describe('Merged since the last look', () => {
     await screen.findByTestId('change-digest');
     expect(page.bridge.calls('git_change_briefing')).toHaveLength(1);
     expect(mergedTab()).toHaveTextContent(/^Merged$/);
+  });
+
+  it.each([true, false])('leads to Git where it shows the repository read, which is %s', async (isOfOpenRepository) => {
+    await open(() => look(kept(), { isOfOpenRepository }), { [BASE]: span([]) });
+    await screen.findByTestId('since-fetch');
+    expect(screen.queryByTestId('since-fetch-in-git') !== null).toBe(isOfOpenRepository);
   });
 
   it('goes back one look and returns, with the focus on the way that is left', async () => {

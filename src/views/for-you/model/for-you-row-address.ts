@@ -33,7 +33,7 @@ const MONITOR = { button: 'workshop', shows: 'inCodeFolder' } as const;
 const RESOURCES: CutOffScreen = { ...MONITOR, address: withSearch(DESTINATION_ADDRESS.workStatus, { view: 'resources' }) };
 const WORKTREES: CutOffScreen = { ...MONITOR, address: withSearch(DESTINATION_ADDRESS.workStatus, { view: 'worktrees' }) };
 const TICKETS: CutOffScreen = { address: DESTINATION_ADDRESS.tickets, button: 'tickets', shows: 'inCodeFolder' };
-const GIT: CutOffScreen = { address: DESTINATION_ADDRESS.git, button: 'git', shows: 'inCodeFolder', isUnnamed: true };
+const GIT: CutOffScreen = { address: DESTINATION_ADDRESS.git, button: 'git', shows: 'inOpenFolder', isUnnamed: true };
 const CUT_OFF_SCREENS: Partial<Record<keyof Acts, CutOffScreen>> = {
   work_status_cleanup: WORKTREES,
   work_status_cleanup_put_back: WORKTREES,

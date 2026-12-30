@@ -11,11 +11,3 @@ export function sinceRange(at: number, changes: ChangeBriefing | null, today: st
   const last = [today, ...days.map(localDate)].reduce((newest, day) => (day > newest ? day : newest));
   return briefingRange('custom', today, first, last);
 }
-
-/** Whether the open folder lies in the repository read, so the Git screen speaks of the same one. */
-export function isRepositoryOf(sourceRoot: string, vaultPath: string | null): boolean {
-  const slashed = (path: string) => path.replaceAll('\\', '/').replace(/\/+$/, '');
-  if (!vaultPath || !sourceRoot) return false;
-  const [folder, repository] = [slashed(vaultPath), slashed(sourceRoot)];
-  return folder === repository || folder.startsWith(`${repository}/`);
-}

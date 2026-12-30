@@ -485,6 +485,7 @@ export function GitPage({ search }: { search: GitSearch }) {
                     onDocumentRead={dropDocument}
                     commit={commit}
                     nameCommit={nameCommit}
+                    onCommitGone={(hash) => tell({ tone: "said", place: "line", text: t("commitNotHere", { hash: hash.slice(0, 8) }) })}
                     onOpenInHistory={openInHistory}
                     readBar={readState}
                     onActed={onActedInFiles}

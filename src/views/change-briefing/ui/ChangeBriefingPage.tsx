@@ -34,7 +34,7 @@ import { gitBriefingRepositories, gitChangeBriefing, gitSourceBriefing, type Bri
 import { briefingRange, groupSourceAreas, isOfConcept, localDate, movePeriod, NOT_LOOKED_AT, periodLabel, type BriefingPeriod } from '../model/briefing-model';
 import { findLatestChangeDay } from '../model/latest-change-day';
 import { timelineUnit } from '../model/digest-timeline';
-import { isRepositoryOf, sinceRange } from '../model/since-period';
+import { sinceRange } from '../model/since-period';
 import { useBriefing } from '../model/use-briefing';
 import { useLookKept } from '../model/use-look-kept';
 import { useMergedPeriod, type MergedPeriod } from '../model/use-merged-period';
@@ -656,7 +656,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
       {view === 'digest' && !sourceMissing && !isDeciding && <div className={since ? 'space-y-2' : 'space-y-3'}>
         <h2 data-testid="change-digest-title" className={hasTabs ? 'sr-only' : 'text-title font-[var(--font-weight-strong)]'}>{t('digestTitle')}</h2>
         {periodBar}
-        {since && <SinceLines since={since} isEmpty={isNothingNew} opensGit={isRepositoryOf(since.look.sourceRoot, vaultPath)} />}
+        {since && <SinceLines since={since} isEmpty={isNothingNew} opensGit={since.look.isOfOpenRepository} />}
         {!byRelease && merged.isFirstVisit && <p role="status" data-testid="since-first" className="min-h-5 text-body text-[color:var(--color-text-tertiary)] [word-break:keep-all]">{isLookKept ? t('since.first') : null}</p>}
       </div>}
       {view === 'digest' && sourceMissing && <BriefingRepositoryStage vaultHandle={vault.handle ?? null} projectSlug={boundSlug || null} docs={docs} onConnected={refresh} ungrantedRoot={ungrantedRoot} newerGrants={status === 'sourceUngrantedNewer'} untrackedProject={ungrantedRoot ? null : untrackedProject} startGit={startGit} onChoose={() => void chooseRepository(ungrantedRoot)} onChooseOther={() => void chooseRepository()} />}

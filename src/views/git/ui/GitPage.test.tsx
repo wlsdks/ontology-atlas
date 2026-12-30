@@ -1024,6 +1024,13 @@ describe("the places of the sidebar", () => {
     expect(beyondReads()).toEqual([]);
   });
 
+  it("tells that the repository does not hold the commit an address names, and drops the name", async () => {
+    answerWith({ ...NOTHING, git_repository_commit: null });
+    const { router } = await arrive(`/ko/git/?tab=history&commit=${"9".repeat(40)}`);
+    expect(await screen.findByTestId("git-answer")).toHaveTextContent("이 저장소에 없는 커밋이에요: 99999999");
+    expect(addressOf(router)).toBe("/ko/git/?tab=history");
+  });
+
   it("falls back where the address names a branch that is gone", async () => {
     answerWith(EVERY_KIND);
     const { router } = await arrive("/ko/git/?at=branch%3Agone");

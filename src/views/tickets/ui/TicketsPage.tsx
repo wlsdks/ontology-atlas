@@ -63,7 +63,7 @@ export function TicketsPage({ search }: { search: TicketsSearch }) {
   if (list === undefined) {
     return <Stage>{hasFailed ? <Unread body={t('unread.unreadable')} why="unreadable" repository={repository} /> : <WaitStage mark="reading" delayed data-testid="tickets-reading" className={PAGE_WAIT_LIFT} title={t('reading')} />}</Stage>;
   }
-  return <Tickets key={repository.root} root={repository.root!} list={list} isStale={hasFailed} map={map} search={search} />;
+  return <Tickets key={repository.root} root={repository.root!} opensGit={repository.isShownInGit} list={list} isStale={hasFailed} map={map} search={search} />;
 }
 
 const Frame = ({ children }: { children: ReactNode }) => (
@@ -96,7 +96,7 @@ function Unread({ body, why, repository }: { body: string; why: TicketsUnread | 
 
 const rowOf = (read: RowRead | undefined): TicketRow | null => (read?.kind === 'ticket' ? read.row : null);
 
-function Tickets({ root, list, isStale, map, search }: { root: string; list: TicketsRead; isStale: boolean; map: MapAsked; search: TicketsSearch }) {
+function Tickets({ root, opensGit, list, isStale, map, search }: { root: string; opensGit: boolean; list: TicketsRead; isStale: boolean; map: MapAsked; search: TicketsSearch }) {
   const t = useTranslations('tickets');
   const nowMs = useVisibleClock(AGE_TICK_MS);
   const words = useTicketWords(nowMs);
@@ -143,7 +143,7 @@ function Tickets({ root, list, isStale, map, search }: { root: string; list: Tic
     : view === 'without-ticket' ? <WithoutTicketPane root={root} map={map} words={words} />
     : view === 'left-again' ? <LeftAgain keeps={list.keeps} about={about} root={root} onChoose={(label) => open({ view: 'left-again', about: label })} onOpen={(ticket) => open({ ticket })} onMade={landIfShown} />
     : opened === null ? null
-    : <OpenedPane key={opened} root={root} number={opened} map={map} list={list} asks={asks} words={words} onSeeAll={(label) => open({ view: 'left-again', about: label })} onOpen={(ticket) => open({ ticket })} onAgain={(asked) => { setDraft(asked); open({ view: 'new' }); }} onRemoved={() => landIfShown(firstTicketOf(groups, opened) ?? undefined)} onPutBack={landIfShown} />;
+    : <OpenedPane key={opened} root={root} opensGit={opensGit} number={opened} map={map} list={list} asks={asks} words={words} onSeeAll={(label) => open({ view: 'left-again', about: label })} onOpen={(ticket) => open({ ticket })} onAgain={(asked) => { setDraft(asked); open({ view: 'new' }); }} onRemoved={() => landIfShown(firstTicketOf(groups, opened) ?? undefined)} onPutBack={landIfShown} />;
   const row = rowOf(list.rows.find((read) => numberOfRead(read) === opened));
   const [first] = groups;
   const openCount = first?.kind === 'open' ? first.tickets.length : 0;
@@ -221,6 +221,7 @@ function WithoutTicketPane({ root, map, words }: { root: string; map: MapAsked; 
 
 interface OpenedPaneProps {
   root: string;
+  opensGit: boolean;
   number: string;
   map: MapAsked;
   list: TicketsRead;
@@ -233,7 +234,7 @@ interface OpenedPaneProps {
   onPutBack: (number: string) => void;
 }
 
-function OpenedPane({ root, number, map, list, asks, words, onSeeAll, onOpen, onAgain, onRemoved, onPutBack }: OpenedPaneProps) {
+function OpenedPane({ root, opensGit, number, map, list, asks, words, onSeeAll, onOpen, onAgain, onRemoved, onPutBack }: OpenedPaneProps) {
   const t = useTranslations('tickets');
   const [attempt, setAttempt] = useState(0);
   const listed = rowOf(list.rows.find((read) => numberOfRead(read) === number));
@@ -254,7 +255,7 @@ function OpenedPane({ root, number, map, list, asks, words, onSeeAll, onOpen, on
   return (
     <div data-testid="ticket-open" data-ticket={number} data-state={state}>
       {state === 'not-taken' ? <><NotTaken {...alone} /><BelowTicket ticket={ticket} words={words} onOpen={onOpen} /></>
-      : <OpenedTicket {...alone} list={list} question={state === 'waits-for-you' ? questionOf(asks, task) : null} onSeeAll={onSeeAll} onOpen={onOpen} onAgain={onAgain} />}
+      : <OpenedTicket {...alone} opensGit={opensGit} list={list} question={state === 'waits-for-you' ? questionOf(asks, task) : null} onSeeAll={onSeeAll} onOpen={onOpen} onAgain={onAgain} />}
     </div>
   );
 }
