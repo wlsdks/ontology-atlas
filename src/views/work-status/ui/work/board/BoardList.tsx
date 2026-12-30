@@ -36,6 +36,7 @@ export function BoardList({ groups, chosen, nowMs, projectOf, asideOf, onChoose,
   const [turned, setTurned] = useState<Partial<Record<BoardGroupKey, boolean>>>({});
   const isAnyOpen = shown.some(({ key }) => !FOLDS.has(key));
   const isGroupOpen = (key: BoardGroupKey) => !FOLDS.has(key) || (turned[key] ?? !isAnyOpen);
+  const talksWithOpen = new Set(shown.flatMap(({ lines }) => lines.find((line) => line.key === chosen)?.talks ?? []).map(({ key }) => key));
   useRowGlide(pane, shown.flatMap(({ key, lines }) => (isGroupOpen(key) ? lines.map((line) => line.key) : [])).join());
   return (
     <div ref={pane} data-testid="board-list" data-board-list className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4 pt-3 [scrollbar-width:none]">
@@ -59,7 +60,7 @@ export function BoardList({ groups, chosen, nowMs, projectOf, asideOf, onChoose,
               ) : <h3 className="flex items-center gap-2">{label}</h3>}
               {asideOf(key)}
             </div>
-            {isOpen ? <ul>{lines.map((line) => <BoardRow key={line.key} line={line} isOpen={line.key === chosen} project={projectOf(line)} nowMs={nowMs} onChoose={() => onChoose(line)} onEnter={() => onEnter(line)} />)}</ul> : null}
+            {isOpen ? <ul>{lines.map((line) => <BoardRow key={line.key} line={line} isOpen={line.key === chosen} talksWithOpen={talksWithOpen.has(line.key)} project={projectOf(line)} nowMs={nowMs} onChoose={() => onChoose(line)} onEnter={() => onEnter(line)} />)}</ul> : null}
           </section>
         );
       })}

@@ -3,10 +3,10 @@ import type { Page } from "@playwright/test";
 import type { AgentSessionRow, StepTrailRead } from "../../src/shared/contract/work-status";
 import type { StartedTask } from "../../src/shared/lib/started-work/started-work-link";
 import type { TaskAsk } from "../../src/shared/contract/task-asks";
-import type { StartedWorkChangesOutput } from "../../src/shared/contract/work-changes";
+import type { FileRead, Row as FileRow, StartedWorkChangesOutput, WorktreeFileCompareOutput } from "../../src/shared/contract/work-changes";
 
 import { monitorWorld, type SampleSession } from "./monitor-sessions-fixture";
-import { fileIn } from "./work-file-fixture";
+import { fileIn, rowsOf, textOf } from "./work-file-fixture";
 import { inAtlas, taskOf } from "./work-screen-fixture";
 import { openWorkStatus, row, setTrail, type Activity, type OpenOptions, type Row, type StepFixture } from "./work-status-bridge";
 
@@ -58,6 +58,29 @@ function hourOf(nowMs: number, sample: SampleSession, place: number): AgentSessi
     .filter(({ count }) => count > 0);
 }
 
+const BEFORE = [
+  "import { rowClass, rowPressClass } from './work-classes';", "import { StateGlyph } from './StateGlyph';", "", "/** One line of the list. */", "export function WorkRowItem({ row, isOpen, onOpen }: WorkRowItemProps) {",
+  "  const t = useTranslations('workStatus');", "  return (", "    <li className={rowClass(isOpen)}>", "      <button type=\"button\" onClick={onOpen} className={rowPressClass}>", "        <StateGlyph glyph={row.glyph} />",
+  "        <span className=\"truncate\">{row.name}</span>", "        <Lines sum={row.lines} />", "      </button>", "    </li>", "  );", "}",
+];
+/** `BEFORE` with old lines, counted from 1, changed into others; `0` puts them in at the top. */
+function changed(edits: Record<number, string[]>): FileRow[] {
+  return rowsOf(BEFORE.flatMap((line, index) => (edits[index + 1] ? [`-${line}`, ...edits[index + 1]!.map((each) => `+${each}`)] : [` ${line}`])));
+}
+const readOf = (nowMs: number, rows: FileRow[], agoS: number): FileRead => {
+  const answer = textOf(rows, { changedAt: new Date(nowMs - agoS * 1000).toISOString() });
+  return answer.kind === "asked" ? answer.answer : { kind: "no-longer-changed" };
+};
+/** What the two that write `SHARED_FILE` made of it: one line both changed, and more that only one did. */
+export const sharedFileRead = (nowMs: number, there: Record<number, string[]> = { 8: ["    <li className={cn(rowClass(isOpen), 'px-3')}>"], 12: ["        {row.lines ? <Lines sum={row.lines} /> : null}"] }): WorktreeFileCompareOutput => ({
+  kind: "asked", hadOneText: true,
+  here: readOf(nowMs, changed({ 1: ["import { rowOnGroundClass, rowPressClass } from './work-classes';"], 8: ["    <li data-glide={row.key} className={isOnGround ? rowOnGroundClass(isOpen) : rowClass(isOpen)}>"] }), 40),
+  there: readOf(nowMs, changed(there), 200),
+});
+
+/** Who wrote to whom, in minutes ago. */
+const HEARD: Record<number, [fromPid: number, agoMin: number][]> = { 604: [[605, 11], [605, 3], [608, 12]], 605: [[604, 13], [604, 9], [604, 4]], 612: [[604, 14]] };
+
 export interface BoardWorld {
   rows: Row[];
   activity: Activity;
@@ -93,7 +116,7 @@ export function boardWorld(nowMs: number, count = SAMPLES.length): BoardWorld {
       "feat-work-colours": { commits: [], uncommitted: 0, files: [], onBase: false },
       "fix-rail-badge": { commits: [], uncommitted: 0, files: [], onBase: false },
     },
-    sessions: world.sessions.map((session, place) => ({ ...session, toolUses: hourOf(nowMs, samples[place]!, place) })),
+    sessions: world.sessions.map((session, place) => ({ ...session, toolUses: hourOf(nowMs, samples[place]!, place), heardFrom: (HEARD[session.pid] ?? []).map(([fromPid, agoMin]) => ({ fromPid, atMs: nowMs - agoMin * 60_000 })) })),
     tasks: samples.flatMap((sample, place) => (sample.task ? [taskOf(nowMs, sample, { title: sample.name === "Git 화면 둥근 영역" ? "Git 화면도 다른 화면처럼 둥근 영역으로 맞춰 줘." : sample.name, name: sample.name, startedAt: startedMs(nowMs, place) })] : [])),
     asks: samples.length === 0 ? [] : [{ id: "ask-push", task: "feat-git-rounded-area", terminal: "terminal-601", askedAt: new Date(nowMs - 250_000).toISOString(), elsewhere: null, what: { kind: "command", command: PUSH, description: "Push the branch", inBackground: false, limitMs: null, others: [] } }],
     changes: { kind: "read", map: "not-asked", tasks: samples.filter(({ task }) => task).map(({ branch, files = [] }) => {
@@ -110,7 +133,7 @@ export function boardWorld(nowMs: number, count = SAMPLES.length): BoardWorld {
 export async function openBoard(page: Page, { count, ...options }: Pick<OpenOptions, "width" | "height" | "locale"> & { count?: number } = {}): Promise<BoardWorld> {
   const nowMs = Date.now();
   const { trail, ...world } = boardWorld(nowMs, count);
-  await openWorkStatus(page, world.rows, world.activity, { system: "macos", width: 1728, height: 1085, view: "worktrees", sessions: world.sessions, tasks: world.tasks, asks: world.asks, changes: world.changes, ...options });
+  await openWorkStatus(page, world.rows, world.activity, { system: "macos", width: 1728, height: 1085, view: "worktrees", sessions: world.sessions, tasks: world.tasks, asks: world.asks, changes: world.changes, compared: { [SHARED_FILE]: sharedFileRead(nowMs) }, ...options });
   await page.getByTestId("board-list").or(page.getByTestId("board-bare")).waitFor();
   await setTrail(page, trail);
   return { ...world, trail };

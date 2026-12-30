@@ -91,6 +91,9 @@ export const startedWorkAtPlace = (repositoryPath: string, map: AskedMap, concep
 /** What a task changed in one file of the list, line by line. The answer holds the file's own text: keep it in memory alone. */
 export const startedWorkFile = (repositoryPath: string, task: string, path: string) => call('started_work_file', { repositoryPath, task, path });
 
+/** What two worktrees each changed in one file. The answer holds the file's own text: keep it in memory alone. */
+export const worktreeFileCompare = (repositoryPath: string, here: string, there: string, path: string) => call('worktree_file_compare', { repositoryPath, here, there, path });
+
 /** What the new tasks of the project start with now, and what they can start with. */
 export const newTaskSettings = (repositoryPath: string) => call('new_task_settings', { repositoryPath });
 

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -14,6 +14,7 @@ import type { TaskChangesRead } from '../../../model/work/changes-reader';
 import { FOCUS_CLASS } from '../work-classes';
 import { BoardList } from './BoardList';
 import { BoardPanel } from './BoardPanel';
+import { ComparePanel, type Comparison } from './ComparePanel';
 
 const CONFLICTS_SEARCH = { view: 'conflicts' } as const;
 
@@ -44,7 +45,11 @@ export function BoardStage({ monitor, agents, conflicts, notice, changesOf, proj
   const groups = boardOf({ agents, worktrees, activity, pulse, nowMs });
   const lines = groups.flatMap((group) => group.lines);
   const [chosen, setChosen] = useState<string | null>(lastChosen);
+  const [comparing, setComparing] = useState<(Comparison & { line: string; other: string }) | null>(null);
+  /** The press that opened the comparison has the keyboard again once it is closed. */
+  const returnsTo = useRef<string | null>(null);
   const choose = (key: string) => {
+    setComparing(null);
     lastChosen = key;
     setChosen(key);
   };
@@ -55,6 +60,21 @@ export function BoardStage({ monitor, agents, conflicts, notice, changesOf, proj
     setChosen((ofSession ?? lines[0]!).key);
   }
   const open = lines.find(({ key }) => key === chosen) ?? null;
+  const compare = (other: string) => {
+    const meeting = open?.meets.find(({ key }) => key === other);
+    const [here, there] = [open?.worktree, lines.find(({ key }) => key === other)?.worktree];
+    if (open && meeting && here && there) setComparing({ line: open.key, other, here: { name: open.name, folder: here.path }, there: { name: meeting.name, folder: there.path }, files: meeting.files });
+  };
+  const closeComparison = () => {
+    returnsTo.current = comparing?.other ?? null;
+    setComparing(null);
+  };
+  useLayoutEffect(() => {
+    if (comparing || returnsTo.current === null) return;
+    const press = document.querySelector<HTMLElement>(`[data-compares="${CSS.escape(returnsTo.current)}"]`) ?? document.querySelector<HTMLElement>('[data-board-row][aria-current]');
+    returnsTo.current = null;
+    press?.focus({ preventScroll: true });
+  }, [comparing]);
   const enter = ({ agent, worktree }: BoardLine) => {
     if (agent) onEnter(agent.row);
     else if (worktree?.branch && !worktree.mainCheckout && !worktree.missing) onGoOn(worktree.branch);
@@ -79,7 +99,9 @@ export function BoardStage({ monitor, agents, conflicts, notice, changesOf, proj
             {notice}
             <BoardList groups={groups} chosen={open?.key ?? null} nowMs={nowMs} projectOf={({ agent }) => (agent ? projectOf(agent.row) : null)} asideOf={asideOf} onChoose={({ key }) => choose(key)} onEnter={enter} />
           </div>
-          <Area left="pane" right="sheet" className="flex-1">{open ? <BoardPanel line={open} monitor={monitor} changes={open.agent ? changesOf(open.agent.row) : null} onChoose={choose} onEnter={() => enter(open)} /> : null}</Area>
+          <Area left="pane" right="sheet" className="flex-1">{open && comparing?.line === open.key && monitor.root !== null ? (
+            <ComparePanel key={comparing.other} root={monitor.root} comparison={comparing} filesNow={open.meets.find(({ key }) => key === comparing.other)?.files ?? []} onClose={closeComparison} />
+          ) : open ? <BoardPanel line={open} monitor={monitor} changes={open.agent ? changesOf(open.agent.row) : null} onChoose={choose} onCompare={compare} onEnter={() => enter(open)} /> : null}</Area>
         </>
       )}
       {/* The panel of this computer draws the same one while it stands. */}

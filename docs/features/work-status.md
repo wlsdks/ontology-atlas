@@ -817,13 +817,24 @@ that have the same file uncommitted, both changed within an hour, stand together
 while the pointer or the keyboard is among them.
 
 The chosen line opens beside the list: its name and request, what it asks with the answer in place (or where to answer it),
-the other agent on the same file with the way to it, or what it does now; then how far it is (Start, Change, Push, Merge),
+the other agent on the same file with **Compare changes** and the way to it, or what it does now; then how far it is (Start, Change, Push, Merge),
 what happened with its time (commits, tests, builds, pushes, work handed to subagents, and the last steps where that is
 little), and what it changed: up to eight files by name, more by folder. Work to merge has a neutral mark, says whether it is
 pushed, and **Tests not checked** where Atlas saw no test end. **Terminal**
 or a double press goes to the agent, **See its steps** to one in another app, **Hand to an agent** starts one on a branch nobody
 works on. After an answer the board stays. Which line is open is kept while Atlas runs and is not in the address. The board
 is worked out only while it is open, from what Work already reads.
+
+**Compare changes** puts what the two worktrees each changed in that file in the place of the panel
+(`ui/work/board/ComparePanel.tsx`, `model/board/two-changes.ts`). One sentence comes first: whether both changed the same
+lines, which conflict in a merge, or none. Then the places both changed, side by side, those only one changed, and those
+both changed alike. Changes that touch are one place, as in Git. Each side is counted from where its branch began,
+commits included; where the two began from different versions of the file, it says that it cannot tell. The text stays as
+it was read until the person asks for the newer one. Escape or the cross closes it.
+
+A line whose agent wrote with other sessions of Claude Code in the last 15 minutes lists them, with how often and when, and
+those have a mark in the list. Atlas reads only which session sent a message and when, never what it says, and only between
+sessions that are on this list. [The decision](../records/decisions/2026-12-30-board-tells-messages-and-compares-71bea966-cda5-43f8-80ab-2fcdcb72086a.md).
 
 **Clean up worktrees** stands in the title bar with no count, since the press asks origin first and
 can find more, a branch without a worktree among them; the question counts what goes. The Git screen's Ontology leads here when a

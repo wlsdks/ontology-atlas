@@ -1204,12 +1204,26 @@ pub(crate) fn rows(
             state: word_of(entry),
             name: entry.name.clone(),
             is_folder_gone: is_folder_gone(entry),
-            files: entry
-                .key
-                .as_ref()
-                .and_then(|key| follower.facts(key))
-                .cloned()
-                .unwrap_or_default(),
+            files: facts_of(entry, joined, follower),
         })
         .collect()
+}
+
+/// What a session's files said, with the messages of the sessions on this list alone: any other
+/// sender's number stays in Rust, as does one a session that began later took over.
+#[cfg(target_os = "macos")]
+fn facts_of(
+    entry: &ListedSession,
+    joined: &[(&ListedSession, String)],
+    follower: &Follower,
+) -> SessionFacts {
+    let facts = entry.key.as_ref().and_then(|key| follower.facts(key));
+    let mut facts = facts.cloned().unwrap_or_default();
+    facts.heard_from.retain(|heard| {
+        heard.from_pid != entry.pid
+            && joined.iter().any(|(sender, _)| {
+                sender.pid == heard.from_pid && sender.started_at_ms <= heard.at_ms
+            })
+    });
+    facts
 }

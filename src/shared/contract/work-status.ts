@@ -100,7 +100,12 @@ subagents?: AgentSubagents,
 /**
  * The session's last steps; absent while the steps read is off.
  */
-steps?: AgentSteps, };
+steps?: AgentSteps,
+/**
+ * The listed sessions that wrote to this one in the last 15 minutes, oldest first; absent
+ * while the steps read is off.
+ */
+heardFrom?: Array<HeardFrom>, };
 
 /**
  * What a session says of itself, as far as a room shows it.
@@ -505,6 +510,15 @@ export type Fraction = number;
  * One hand: a session's lead (no `subagent`) or a subagent by its number.
  */
 export type HandKey = { pid: number, subagent: number | null, };
+
+/**
+ * One message of another session.
+ */
+export type HeardFrom = { fromPid: number,
+/**
+ * Milliseconds since the epoch.
+ */
+atMs: number, };
 
 /**
  * Why an item stays. Each maps to one `workStatus.cleanup.kept.*` key.

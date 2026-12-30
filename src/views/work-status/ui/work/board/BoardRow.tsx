@@ -9,6 +9,7 @@ import { StateGlyph } from '../StateGlyph';
 import { rowClass, rowPressClass } from '../work-classes';
 import { HourBars } from './HourBars';
 import { MeetsGlyph } from './MeetsGlyph';
+import { TalkGlyph } from './TalkGlyph';
 import { boardGlyphOf, nowInkOf, useNowWords } from './use-now-words';
 
 /** Who, what now and how much in the last hour. The hour leaves first where the list is narrow. */
@@ -20,6 +21,8 @@ const LIVE = new Set(['asks', 'failed', 'works']);
 interface BoardRowProps {
   line: BoardLine;
   isOpen: boolean;
+  /** Its agent wrote with the opened line's. */
+  talksWithOpen: boolean;
   /** The project of a task that belongs to another one than the board's. */
   project: string | null;
   nowMs: number;
@@ -28,7 +31,7 @@ interface BoardRowProps {
   onEnter: () => void;
 }
 
-export function BoardRow({ line, isOpen, project, nowMs, onChoose, onEnter }: BoardRowProps) {
+export function BoardRow({ line, isOpen, talksWithOpen, project, nowMs, onChoose, onEnter }: BoardRowProps) {
   const t = useTranslations('workStatus.board');
   const say = useNowWords();
   const { group, name, now, hour, sinceMs } = line;
@@ -65,6 +68,7 @@ export function BoardRow({ line, isOpen, project, nowMs, onChoose, onEnter }: Bo
         <span className="flex min-w-0 items-center gap-2.5">
           <StateGlyph glyph={boardGlyphOf(line)} isQuiet={group === 'merged'} />
           <span className={cn('truncate text-body-lg leading-body-lg', isOpen && 'font-[var(--font-weight-emphasis)]', isLive ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
+          {talksWithOpen ? <TalkGlyph label={t('talks.withOpen')} /> : null}
           {project ? <span className="max-w-24 flex-none truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{project}</span> : null}
         </span>
         <span title={words} className={cn('flex min-w-0 items-center gap-1.75 text-body leading-body tabular-nums', nowInkOf(line))}>
