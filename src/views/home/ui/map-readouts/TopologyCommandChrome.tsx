@@ -16,7 +16,7 @@ import { DESTINATION_ADDRESS } from "@/shared/config/destinations";
 import { cn } from "@/shared/lib/cn";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import type { useToast } from "@/shared/ui";
-import { CHROME_GROUP_ON_BAR, ChromeGroup, ChromeSegment } from "@/shared/ui/controls/chrome-group";
+import { CHROME_DOOR_ON_BAR, CHROME_GROUP_ON_BAR, ChromeGroup, ChromeSegment } from "@/shared/ui/controls/chrome-group";
 import { SavedConstellationsControl } from "@/widgets/saved-constellations";
 import { SearchHint } from "@/widgets/search-hint";
 import { ChevronDown, MessageCircle } from "lucide-react";
@@ -245,7 +245,7 @@ export function TopologyCommandChrome({
         title={t('srHeading')}
         end={moru.isOff ? (
           /* Off, he leaves his door where he stood. */
-          <ChromeGroup aria-label={t('controls.activityGroupAriaLabel')} data-chrome-group="talk-door" className="empty:hidden">
+          <ChromeGroup aria-label={t('controls.activityGroupAriaLabel')} data-chrome-group="talk-door" className={cn(CHROME_DOOR_ON_BAR, "empty:hidden")}>
             <SilentSuspense><MoruTile facts={moru.facts} isTalkOpen={agentDockOpen} takesFocus={moru.wasSentOff} onPress={moru.press} /></SilentSuspense>
           </ChromeGroup>
         ) : null}
