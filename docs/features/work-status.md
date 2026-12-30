@@ -295,7 +295,10 @@ on the right, under
   keep says on its stage that the next start will not list it, and a note it cannot
   read is named at the list's foot. With no folder open, the
   [first screen](./first-run.md) counts the tasks and leads here.
-- **Rename, take off.** A name typed over the task's is kept. Taking a row off
+- **Its name.** A task is called by the first sentence of what it was asked. One begun with a greeting, or with
+  nothing, has its branch's name until its agent is sent the first request, in Atlas or in the terminal, and that one
+  names it. Later messages change nothing, and nor does one in another conversation of the terminal, as after `/clear`.
+- **Rename, take off.** A name typed over the task's is kept, and always stands before the one it got by itself. Taking a row off
   the list removes no file. Its line is gone at the press, so it stays off if Atlas
   quits at once, and **Put back** writes it again, for ten seconds, also after a look at another screen.
 - **Idle.** An agent that Continue opened says **Idle**, not Finished, until it is

@@ -1,17 +1,20 @@
-//! What came of each task, heard from its agent's hooks on their way to whoever shows the talk.
+//! What came of each task, and what it was asked, heard from its agent's hooks on their way to whoever shows
+//! the talk.
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::Instant;
 
+use agent_talk::report_request::request_in;
 use agent_talk::{Ended, Heard, ItemKey, KeptSession, Said, SaidAt};
 use atlas_contract::wire;
 use terminal_host::HearsTalk;
 use uuid::Uuid;
 
 use super::coming_back::IsSaved;
-use super::{Shared, StartedWork, Talks, Task};
+use super::{Shared, StartedWork, Talks, Task, title_of};
 use crate::answers::Refusal;
+use crate::branch_name::kept_words;
 use crate::terminals;
 use crate::what_came::{KeptEnd, KeptTurn, ReportAsked, Rest, Settled, WhatCame};
 
@@ -125,9 +128,36 @@ impl OfTask {
                     self.answered_in(*conversation);
                 }
             }
+            Said::Person {
+                text: Some(text), ..
+            } if !*is_elsewhere => self.asked(text),
             Said::Gone => self.rests(open(turn), &Rest::AgentLeft, at),
             _ => {}
         }
+    }
+
+    /// A work begun with a greeting, or with nothing, is called by the first request that is heard after it.
+    fn asked(&self, text: &str) {
+        let Some(work) = self.work.upgrade() else {
+            return;
+        };
+        let is_unnamed = |task: &mut Task| task.work.is_empty();
+        if !work.held().find(self.task).is_some_and(is_unnamed) {
+            return;
+        }
+        let own = request_in(text).map_or(text, |request| {
+            text.trim_end().strip_suffix(request).unwrap_or(text)
+        });
+        let words = kept_words(own);
+        if words.is_empty() {
+            return;
+        }
+        work.change(self.task, |task, _| {
+            if task.work.is_empty() {
+                task.title = title_of(&words, &task.branch);
+                task.work = words;
+            }
+        });
     }
 
     fn own_conversation(&self, session: Option<&KeptSession>) -> Option<Uuid> {
