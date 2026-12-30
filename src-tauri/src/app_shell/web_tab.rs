@@ -33,6 +33,10 @@ const MOST_HOLES: usize = 32;
 
 /// Where a page stands in the window, in points from its top left, and what of Atlas lies over it.
 #[wire(input)]
+#[cfg_attr(
+    not(target_os = "macos"),
+    expect(dead_code, reason = "no page stands in Atlas here, so none is placed")
+)]
 pub(crate) struct PagePlace {
     x: i32,
     y: i32,
@@ -45,6 +49,10 @@ pub(crate) struct PagePlace {
 
 /// Counted from the top left of the page.
 #[wire(input)]
+#[cfg_attr(
+    not(target_os = "macos"),
+    expect(dead_code, reason = "no page stands in Atlas here, so none is placed")
+)]
 pub(crate) struct PageHole {
     x: i32,
     y: i32,
