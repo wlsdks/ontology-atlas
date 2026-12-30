@@ -9476,6 +9476,7 @@ dependencies = [
  "actor-kit",
  "agents-at-work",
  "atlas-contract",
+ "base64 0.23.1",
  "confined-files",
  "git-calls",
  "granted-vault",
