@@ -55,7 +55,7 @@ export function libraryStageLines({
     waitingLine ??
     (checkingCount > 0
       ? t("stage.compile.checkingLine", { count: checkingCount })
-      : t("stage.blockedNothingWaiting"));
+      : model.sources.length === 0 ? t("stage.blockedNoSources") : t("stage.blockedNothingWaiting"));
 
   /**
    * The reason under the button, unless the caption above it is already that sentence. While the
