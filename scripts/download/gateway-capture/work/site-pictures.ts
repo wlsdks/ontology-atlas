@@ -163,7 +163,7 @@ export const SITE_SCENES: readonly Scene[] = [
     }, shows: shop("payments", "coupons") },
   } },
   { window: SITE_WINDOWS.wiki, pictures: {
-    "p-library": { cut: from(id("wiki-titles"), `${id("wiki-change")} >> nth=1`, { left: -1, bottom: -6 }, { width: 996 }), shows: (words) => [words.reasons[0]![0], words.reasons[1]![0]] },
+    "p-library": { cut: from(id("wiki-titles"), `${id("wiki-change")} >> nth=1`, { left: -1, bottom: 20 }, { width: 996 }), shows: (words) => [words.reasons[0]![0], words.reasons[1]![0]] },
   } },
   { window: SITE_WINDOWS.wikiNarrow, pictures: {
     "wiki-s": { cut: from(id("wiki-change"), undefined, { left: 10, right: 10 }), shows: (words) => words.reasons[0]! },
