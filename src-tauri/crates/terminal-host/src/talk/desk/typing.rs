@@ -44,6 +44,9 @@ const ANSWERED_GOES_WITHIN: Duration = Duration::from_secs(3);
 
 /// In a terminal of fewer rows a program may cut off what its input line is known by.
 const USUAL_ROWS: u16 = 24;
+/// A line that is missing for so long is cut off. For less it may be a drawing that is half done, and a new
+/// size would have all of it drawn again for nothing.
+const MISSING_FOR: Duration = Duration::from_millis(50);
 
 const PASTE: (&str, &str) = ("\x1b[200~", "\x1b[201~");
 const RETURN: &str = "\r";
@@ -179,6 +182,7 @@ impl Hand<'_> {
 struct Taller<'a> {
     hand: &'a Hand<'a>,
     grown: Option<Grown>,
+    missing_since: Option<Instant>,
 }
 
 #[derive(Clone, Copy)]
@@ -190,7 +194,11 @@ struct Grown {
 
 impl<'a> Taller<'a> {
     const fn not_yet(hand: &'a Hand<'a>) -> Self {
-        Self { hand, grown: None }
+        Self {
+            hand,
+            grown: None,
+            missing_since: None,
+        }
     }
 
     /// To the usual rows at least.
@@ -219,10 +227,23 @@ impl<'a> Taller<'a> {
         });
     }
 
-    /// Whether the terminal is too low to tell that no input line is there, and has the usual rows for now.
-    fn grows_where_low(&mut self) -> bool {
-        self.grows_by(0);
-        self.grown.is_some()
+    /// Whether the page's terminal is too low to tell from one look that no input line is there.
+    fn is_low(&self) -> bool {
+        self.grown.is_some() || self.hand.size().rows < USUAL_ROWS
+    }
+
+    /// To the usual rows, once it is certain that `drawn` shows no input line.
+    fn grows_where_missing(&mut self, drawn: &Drawn) {
+        if !drawn.lacks_the_line() {
+            self.missing_since = None;
+        } else if self
+            .missing_since
+            .get_or_insert_with(Instant::now)
+            .elapsed()
+            >= MISSING_FOR
+        {
+            self.grows_by(0);
+        }
     }
 }
 
@@ -557,13 +578,15 @@ impl HookDoor {
             let door = locked(&self.door);
             may_type(&door)?;
             let typed = hand.type_where(drawn, typed, &mut is_right);
-            let is_line_missing =
-                matches!(typed, Err(NotTyped::LineNotFound | NotTyped::MenuStands));
-            let is_low = is_line_missing && taller.grows_where_low();
-            let is_unseen = is_low || matches!(typed, Err(NotTyped::LineNotFound));
+            let is_unseen = match typed {
+                Err(NotTyped::LineNotFound) => true,
+                Err(NotTyped::MenuStands) => taller.is_low(),
+                _ => false,
+            };
             if !is_unseen || Instant::now() >= until {
                 return typed.map(|()| door);
             }
+            taller.grows_where_missing(drawn);
             drop(door);
             thread::sleep(LOOK_GAP);
             hand.read_on(drawn);
@@ -611,11 +634,10 @@ impl HookDoor {
                 self.tell(&mut door, message, became);
                 return Ok(());
             }
-            match drawn.look() {
-                Look::PartOfWords { lacks_rows } => taller.grows_by(lacks_rows),
-                Look::Menu | Look::NotFound => taller.grows_by(0),
-                Look::EmptyLine | Look::Words(_) => {}
+            if let Look::PartOfWords { lacks_rows } = drawn.look() {
+                taller.grows_by(lacks_rows);
             }
+            taller.grows_where_missing(drawn);
             if Instant::now() >= until {
                 let is_listed = drawn.listed().is_some_and(|now| now > listed);
                 return Err(match drawn.look() {

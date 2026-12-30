@@ -372,6 +372,26 @@ fn a_terminal_too_low_for_the_input_line_takes_a_message_and_a_stop_but_no_retur
 }
 
 #[test]
+fn a_low_terminal_keeps_its_size_while_a_short_message_is_sent_beside_what_is_drawn() {
+    let scene = Scene::resting();
+    let low = Size { cols: 80, rows: 16 };
+    scene.desk.terminals.resize(&scene.id, low).unwrap();
+    until(
+        "a low terminal",
+        || scene.did().iter().any(|did| did == "draws 3 rows"),
+        || scene.screen.text(),
+    );
+    scene.does("goes on drawing");
+    for _ in 0..5 {
+        assert_eq!(scene.send("hello"), Ok(Sent::Entered));
+        scene.until_state(Some(SentState::Sent));
+    }
+    let told = scene.did();
+    let sizes = told.iter().filter(|did| did.starts_with("draws")).count();
+    assert_eq!(sizes, 1, "{told:?}");
+}
+
+#[test]
 fn half_typed_words_of_many_rows_hold_a_message_back_and_no_stop() {
     let scene = Scene::working();
     scene.types(&a_message_of_many_rows());

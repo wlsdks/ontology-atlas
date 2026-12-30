@@ -16,7 +16,7 @@ my ($loses, $deaf, $slow, $cuts, $opens, $offers) = ("", 0, 0, 0, 0, "files");
 sub offered { $offers eq "always" || $line =~ /(^|\s)@\S*$/ }
 # So many rows of the message are drawn, and how many more there are stands in the rule above them.
 sub height { my ($rows) = split / /, `stty size`; my $most = int($rows / 2) - 5; $most < 3 ? 3 : $most }
-my ($height, $resized) = (0, 0); $SIG{WINCH} = sub { $resized = 1 };
+my ($height, $resized, $goes_on) = (0, 0, 0); $SIG{WINCH} = sub { $resized = 1 };
 sub did { open(my $log, ">>:utf8", "$ENV{HOME}/did"); print $log "$_[0]\n"; close $log }
 sub hook {
   my ($name, %fields) = @_;
@@ -66,6 +66,7 @@ sub does {
   elsif ($word eq "opens a menu behind words") { $opens = 1 }
   elsif ($word eq "offers files always") { $offers = "always" }
   elsif ($word eq "slow") { $slow = 1 }
+  elsif ($word eq "goes on drawing") { $goes_on = 1 }
   elsif ($word eq "asks") { $shows = "menu"; hook("PermissionRequest", tool_name => "Bash", tool_input => { command => "one" }) }
   elsif ($word eq "starts") { $shows = "line"; hook("SessionStart", source => "startup") }
   elsif ($word eq "finishes") { $busy = 0; hook("Stop", last_assistant_message => "", background_tasks => []) }
@@ -84,6 +85,8 @@ my $held = "";
 while (1) {
   if (open(my $told, "<:utf8", "$ENV{HOME}/does")) { my @words = <$told>; close $told; unlink "$ENV{HOME}/does"; for (@words) { chomp; does($_) } draw() }
   if ($resized) { $resized = 0; $height = height(); did("draws $height rows"); draw() }
+  # As beside a turn that runs. The title is no part of the screen.
+  print "\e]0;working\a" x 40 if $goes_on;
   my $ready = ""; vec($ready, 0, 1) = 1;
   next unless select($ready, undef, undef, 0.01) > 0;
   sysread(STDIN, my $more, 65536) or exit 0; $held .= $more;

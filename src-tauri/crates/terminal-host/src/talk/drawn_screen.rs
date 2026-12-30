@@ -118,6 +118,11 @@ impl Drawn {
         self.input_line().map_or(Look::NotFound, |line| line.look)
     }
 
+    /// Whether all that was drawn is read and shows no input line. What is not read yet says nothing of one.
+    pub(super) fn lacks_the_line(&self) -> bool {
+        self.whole().is_some() && !self.look().is_the_line()
+    }
+
     /// What stands there in the place of an input line, where that is a question.
     pub(crate) fn first_question(&self) -> Option<FirstQuestion> {
         if self.look() != Look::Menu {
