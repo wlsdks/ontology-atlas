@@ -96,3 +96,11 @@ Not in it: a model, a summary, a new file, a new tool for agents, text from pull
   - A part marked with a day opened on older reasons, because its rows go by lines. "Newest reason" above the rows
     names that day and leads to the change.
   - The form of the lines that Rust answered for the drawing left with it.
+- 2026-12-30, the list and the page drawn again. The owner could not tell what the list was, nor
+  part one reason from the next.
+  - The list folds by domain, or by folder without a map; its days, "Show all" and the order by day are gone.
+  - A part is titles beside the reasons they name, read whole, in place of rows that unfold. The bars, the
+    column of lines, the two-line previews and the hash are gone; a reason says how many of its lines stand.
+  - "Newest reason" is gone from a part: the first screen answers when something changed.
+  - Not chosen: rows that unfold, with less in them, and one long page without titles.
+  - Wrong if a person who opens a part cannot say within a minute why it is as it is.
