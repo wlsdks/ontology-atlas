@@ -1044,7 +1044,54 @@
       "hiddenComesBack": "A hidden project comes back while a task in it waits for you.",
       "moved": "{project}, {place} of {count}",
       "resize": "Resize the list",
-      "resizeHint": "Drag to widen or narrow. Double-click for the usual width."
+      "resizeHint": "Drag to widen or narrow. Double-click for the usual width.",
+      "clone": "Clone a repository…",
+      "newProject": "New project…"
+    },
+    "newProject": {
+      "close": "Close",
+      "change": "Change",
+      "choose": "Choose",
+      "noPlace": "No folder chosen",
+      "pickPlace": "Choose where projects go",
+      "connecting": "Connecting…",
+      "downloaded": "{size} downloaded",
+      "making": "Making it…",
+      "stop": "Stop",
+      "left": "Part of it stayed in",
+      "clone": {
+        "title": "Clone a repository",
+        "field": "URL",
+        "place": "Save to",
+        "does": "Downloads it with this computer's own Git settings and sign-in.",
+        "from": "Downloads from {host} with this computer's own Git sign-in.",
+        "press": "Clone"
+      },
+      "empty": {
+        "title": "New project",
+        "field": "Name",
+        "place": "Create in",
+        "does": "Makes a folder, a Git repository and an empty first commit.",
+        "press": "Create"
+      },
+      "refused": {
+        "place": "Projects cannot go into that folder. Choose one of your own folders.",
+        "new-project-not-an-address": "This is not an address Git can download from. Paste one that starts with https:// or git@.",
+        "new-project-bad-name": "A folder cannot have this name.",
+        "new-project-taken": "A folder with this name is already there.",
+        "new-project-inside-repository": "This place is inside another Git repository. Choose another folder.",
+        "new-project-no-place": "Choose where it goes first.",
+        "new-project-place-changed": "The folder changed meanwhile. Press again.",
+        "new-project-no-identity": "Git does not know your name and email yet. Set git config user.name and user.email, then press again.",
+        "new-project-no-git": "Git did not start on this computer.",
+        "new-project-sign-in-refused": "The repository asks for a sign-in that this computer's Git does not have, or it does not exist.",
+        "new-project-not-reached": "The repository was not found or could not be reached. Check the address and the connection.",
+        "new-project-too-long": "It took too long and was stopped.",
+        "new-project-stopped": "Stopped. Nothing was kept.",
+        "new-project-git-refused": "Git could not finish.",
+        "new-project-not-written": "The folder could not be made there. Choose another one.",
+        "unknown": "It is not clear whether this finished. Look in the folder."
+      }
     }
   },
   "conversation": {

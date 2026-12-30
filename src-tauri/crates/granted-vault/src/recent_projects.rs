@@ -9,7 +9,7 @@ use crate::grants::chosen_folders;
 /// More than a menu shows, as the page leaves out those already in its list.
 const MOST: usize = 40;
 
-pub(crate) fn recent_projects() -> Vec<PathBuf> {
+pub fn recent_projects() -> Vec<PathBuf> {
     newest_first(chosen_folders())
 }
 

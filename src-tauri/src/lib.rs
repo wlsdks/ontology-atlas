@@ -507,7 +507,7 @@ fn register_operations<R: tauri::Runtime>(
     work_status::register(catalogue, &work_status::Owners::of(app));
     document_recheck::operations::register(catalogue, &document_recheck::reads::Reads::of(app));
     agent_harness::operations::register(catalogue, &agent_harness::reads::Reads);
-    git_history::operations::register(catalogue, &git_history::reads::Reads::default());
+    git_history::operations::register(catalogue, &new_projects_of(app));
     git_review::operations::register(catalogue, &git_review::reads::Reads);
     vault::operations::register(
         catalogue,
@@ -599,6 +599,13 @@ fn register_operations<R: tauri::Runtime>(
             WHAT_CLEARS_A_FOLDER,
         ),
     );
+}
+
+/// The folder the person shows for new projects is kept beside the reads that make one there.
+fn new_projects_of<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> git_history::reads::Reads {
+    let projects = git_history::NewProjects::default();
+    app.manage(projects.clone());
+    git_history::reads::Reads::beside(projects)
 }
 
 fn what_goes_on_here<R: tauri::Runtime>(
@@ -1389,6 +1396,7 @@ pub fn run() {
             app_shell::covered_window::window_covered,
             app_shell::quit::quit_words_held,
             app_shell::quit::quit_question_answered,
+            app_shell::new_project_place::new_project_place_pick,
             app_shell::new_task_place::new_task_place_pick,
             app_shell::new_task_place::new_task_settings_show_file,
             app_shell::opens_with_mac::opens_with_mac_set,

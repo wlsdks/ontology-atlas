@@ -1044,7 +1044,54 @@
       "hiddenComesBack": "隠したプロジェクトも、返事を待つタスクがある間は表示されます。",
       "moved": "{project}、{count}件中{place}番目",
       "resize": "リストの幅を調整",
-      "resizeHint": "ドラッグで幅を変えられます。ダブルクリックで元の幅に戻ります。"
+      "resizeHint": "ドラッグで幅を変えられます。ダブルクリックで元の幅に戻ります。",
+      "clone": "リポジトリをClone…",
+      "newProject": "新しいプロジェクト…"
+    },
+    "newProject": {
+      "close": "閉じる",
+      "change": "変更",
+      "choose": "選択",
+      "noPlace": "フォルダが選ばれていません",
+      "pickPlace": "プロジェクトを置くフォルダを選択",
+      "connecting": "接続中…",
+      "downloaded": "{size}を受信しました",
+      "making": "作成中…",
+      "stop": "停止",
+      "left": "途中のファイルが残ったフォルダ:",
+      "clone": {
+        "title": "リポジトリをClone",
+        "field": "URL",
+        "place": "保存先",
+        "does": "サインインにはこのコンピュータのGit設定を使います。",
+        "from": "{host}からダウンロードします。サインインにはこのコンピュータのGit設定を使います。",
+        "press": "Clone"
+      },
+      "empty": {
+        "title": "新しいプロジェクト",
+        "field": "名前",
+        "place": "作成先",
+        "does": "フォルダとGitリポジトリ、空の最初のコミットを作ります。",
+        "press": "作成"
+      },
+      "refused": {
+        "place": "そのフォルダにはプロジェクトを置けません。自分のフォルダから選んでください。",
+        "new-project-not-an-address": "Gitがダウンロードできるアドレスではありません。https://またはgit@で始まるアドレスを貼り付けてください。",
+        "new-project-bad-name": "フォルダには使えない名前です。",
+        "new-project-taken": "同じ名前のフォルダがすでにあります。",
+        "new-project-inside-repository": "ほかのGitリポジトリの中です。別のフォルダを選んでください。",
+        "new-project-no-place": "先に置くフォルダを選んでください。",
+        "new-project-place-changed": "その間にフォルダが変わりました。もう一度押してください。",
+        "new-project-no-identity": "Gitに名前とメールがありません。git configでuser.nameとuser.emailを設定してから、もう一度押してください。",
+        "new-project-no-git": "このコンピュータでGitを起動できませんでした。",
+        "new-project-sign-in-refused": "このコンピュータのGitのサインインでは開けないか、存在しないリポジトリです。",
+        "new-project-not-reached": "リポジトリが見つからないか、接続できませんでした。アドレスと接続を確認してください。",
+        "new-project-too-long": "時間がかかりすぎたため停止しました。",
+        "new-project-stopped": "停止しました。残ったファイルはありません。",
+        "new-project-git-refused": "Gitが完了できませんでした。",
+        "new-project-not-written": "そこにフォルダを作れませんでした。別のフォルダを選んでください。",
+        "unknown": "完了したかどうか分かりません。フォルダを確認してください。"
+      }
     }
   },
   "conversation": {
