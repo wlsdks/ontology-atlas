@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Download, Folder, FolderOpen, FolderPlus, Plus } from 'lucide-react';
+import { Download, Folder, FolderGit2, FolderOpen, Plus } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { call } from '@/shared/lib/atlas-client/call';
@@ -76,7 +76,7 @@ export function AddProject({ shown, onAdd }: { shown: readonly { path: string }[
   const offered = recent.filter((path) => !shown.some((one) => isSameProject(one.path, path))).slice(0, MOST_RECENT);
   return (
     <div ref={ref} className="flex-none">
-      <IconButton label={t('addProject')} title={t('addProject')} size="sm" data-testid="work-add-project" aria-haspopup="menu" aria-expanded={open} onClick={press}><FolderPlus size={ICON_SIZE.md} aria-hidden /></IconButton>
+      <IconButton label={t('addProject')} title={t('addProject')} size="sm" data-testid="work-add-project" aria-haspopup="menu" aria-expanded={open} onClick={press}><Plus size={ICON_SIZE.md} aria-hidden /></IconButton>
       <Surface ref={setMenu} open={open} origin="top left" role="menu" aria-label={t('addProject')} data-testid="work-add-project-menu" {...transientSurface('anchored')} className={cn(menuSurface('raised'), 'absolute left-[calc(100%+14px)] top-0 z-20 w-72')}>
         <div onKeyDown={walk}>
           {offered.length > 0 ? (
@@ -93,7 +93,7 @@ export function AddProject({ shown, onAdd }: { shown: readonly { path: string }[
           ) : null}
           <Row icon={<FolderOpen aria-hidden />} testId="work-pick-folder" onChoose={() => void pick()}>{t('pickFolder')}</Row>
           <Row icon={<Download aria-hidden />} testId="work-clone-project" onChoose={() => begin('clone')}>{t('clone')}</Row>
-          <Row icon={<Plus aria-hidden />} testId="work-make-project" onChoose={() => begin('empty')}>{t('newProject')}</Row>
+          <Row icon={<FolderGit2 aria-hidden />} testId="work-make-project" onChoose={() => begin('empty')}>{t('newProject')}</Row>
           {isRefused ? <p role="alert" className="px-2.5 pb-1.5 pt-1 text-label leading-label text-[color:var(--color-status-warning)]">{t('notAProject')}</p> : null}
         </div>
       </Surface>

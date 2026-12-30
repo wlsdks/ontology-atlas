@@ -278,6 +278,23 @@ The nineteenth:
 
 A write without the panel, or a read of what stands there, needs a record.
 
+## Work: the menu that adds a project, and a project that is not here yet
+
+The twenty-fourth:
+
+| | |
+|---|---|
+| Read | as the **+** over the list of projects opens: of each folder the person chose before, when its `.git`, or `logs/HEAD` in it, last changed; no name in it, no line (`crates/granted-vault/src/recent_projects.rs`) |
+| Look | as an address or a name is typed: whether something stands at the one place it would get, and whether that place is inside a repository. No Git runs and nothing goes out |
+| Where | the folder the person showed in the system's panel this run, else beside the project worked on last; the page names none, and says back the one it was told, which Rust compares |
+| Run | on **Clone**: `git clone --quiet -- <address> .` in a folder Atlas made just before with `create_dir`, 2 hours at most, ended by **Stop**; only an `https`, `http`, `ssh` or `user@host:path` address. On **Create**: `git init` and one empty commit with the person's own name, email and hooks |
+| Write | that one new folder, never one that exists; it is granted as a code folder once whole. A failed one is deleted only while it is empty, else named |
+| Never | an address, which may hold a password, logged, kept or told back: the page gets its host, and Git's own line with the address taken out; a second folder; a submodule; a file of a folder that stood there |
+| Gate | `crates/git-history/src/new_project/tests.rs`; `NewProjectDialog.test.tsx` |
+| Record | `cea62a77` |
+
+Another folder, form of address or Git command needs a record.
+
 ## Git: what a press writes in the repository
 
 The twenty-first (`docs/specs/2026-12-22-git-one-screen-two-jobs.md`), built by
