@@ -12,7 +12,7 @@ export const LABEL = 'text-body leading-body font-[var(--font-weight-strong)] te
 export const QUIET = 'text-body leading-body text-[color:var(--color-text-tertiary)]';
 
 /** What names a box, on the ground over it. Heads of columns stand in `children`, each in its area of `computer-columns`. */
-export function Strip({ label, count, note, children }: { label: string; count?: number; note?: ReactNode; children?: ReactNode }) {
+export function Strip({ label, count, note, children }: { label: string; count?: ReactNode; note?: ReactNode; children?: ReactNode }) {
   return (
     <div className="relative h-8 flex-none">
       <div className="absolute inset-y-0 left-1.5 flex items-center gap-1.75 whitespace-nowrap">

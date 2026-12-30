@@ -50,7 +50,7 @@ export function Card({ label, aside, fills = false, testId, children }: CardProp
 /** A name and what it is, one a line; the names are as wide as the longest. */
 export function FactList({ facts }: { facts: readonly { name: string; value: ReactNode }[] }) {
   return (
-    <dl className="grid grid-cols-[minmax(112px,auto)_minmax(0,1fr)] gap-x-6">
+    <dl className="grid grid-cols-[minmax(88px,auto)_minmax(0,1fr)] gap-x-6">
       {facts.map(({ name, value }) => (
         <div key={name} className="contents">
           <dt className={cn(QUIET, 'flex min-h-8.5 items-center')}>{name}</dt>
