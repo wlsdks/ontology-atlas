@@ -124,4 +124,19 @@ test.describe("A new task", () => {
     await page.getByTestId("app-nav-rail").getByTestId("app-nav-rail-item-workStatus").click();
     await expect(text).toHaveValue("Fix the coupon");
   });
+
+  test("going on with a branch chooses it, and moves no row of recent work", async ({ page }) => {
+    const world = monitorWorld(Date.now(), [works!]);
+    const rows = world.rows.map((row) => ({ ...row, agentProcesses: [] }));
+    await openWorkStatus(page, rows, world.activity, { system: "macos", width: 1440, height: 900, sessions: [], tasks: [], refs: REFS });
+    const row = page.getByTestId("work-recent-row").filter({ hasText: works!.branch });
+    await expect(row).toBeVisible();
+    await waitForBoxStill(row);
+    const before = (await row.boundingBox())!;
+    await row.click();
+    await page.getByTestId("work-recent-act").click();
+    await expect(page.getByTestId("new-worktree-choose")).toContainText(works!.branch);
+    await expect(page.getByTestId("new-worktree-note")).toBeVisible();
+    expect(await row.boundingBox()).toEqual(before);
+  });
 });
