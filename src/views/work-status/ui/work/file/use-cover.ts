@@ -5,11 +5,11 @@ import type { OpenTerminal } from '@/features/terminal';
 
 import { coveredRows, rowsKept, textHeight } from './cover';
 
-/** In parts of the root's letters: 14 under the text, and a line of 18. */
+/** In parts of the root's letters: 14 under the text, and a line of 20. */
 const FOOT = 14 / 16;
-const LINE = 18 / 16;
+const LINE = 20 / 16;
 /** The terminal's own insets, above and below its rows. */
-const INSETS_PX = 20;
+const INSETS_PX = 40;
 
 export interface Cover {
   height: number;
