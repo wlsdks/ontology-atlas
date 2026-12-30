@@ -13,12 +13,14 @@ beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
+const onBrowse = vi.fn();
 const press = async () => {
   render(
     <IntlProvider locale="en" messages={{ workStatus: messages }}>
-      <AddMenu branch="main" name="shop" place="task-1" agents={[]} onOpen={vi.fn()} />
+      <AddMenu branch="main" name="shop" place="task-1" agents={[]} onOpen={vi.fn()} onBrowse={onBrowse} />
     </IntlProvider>,
   );
   fireEvent.click(screen.getByTestId('work-add-tab'));
@@ -39,4 +41,13 @@ it('opens with what it knows where the folder answers late', async () => {
   expect(screen.queryByTestId('work-add-where')).toBeNull();
   await act(() => vi.advanceTimersByTimeAsync(200));
   expect(screen.getByTestId('work-add-where')).toHaveTextContent('main');
+});
+
+it('opens a browser tab, and says where a page will open in the person\'s own browser', async () => {
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (X11; Linux x86_64)');
+  terminalPlace.mockResolvedValue(null);
+  await press();
+  expect(screen.getByTestId('work-add-browser')).toHaveTextContent('In your browser');
+  fireEvent.click(screen.getByTestId('work-add-browser'));
+  expect(onBrowse).toHaveBeenCalledOnce();
 });

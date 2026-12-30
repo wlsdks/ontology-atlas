@@ -10,6 +10,8 @@ import { useTabKeys } from './use-tab-keys';
 
 export interface WorkTab extends Omit<ToolTab, 'close'> {
   isClosable: boolean;
+  /** What its cross says, where it is no terminal's. */
+  closes?: string;
 }
 
 export interface WorkTabsProps {
@@ -80,7 +82,7 @@ export function WorkTabs({ label, idPrefix, tabs, shown, onChoose, onFocus, runs
         idPrefix={idPrefix}
         shown={shown}
         onChoose={choose}
-        tabs={tabs.map(({ isClosable, ...tab }) => ({ ...tab, close: isClosable ? { label: t('closeTerminal'), onClose: (by) => void close(tab.key, by) } : undefined }))}
+        tabs={tabs.map(({ isClosable, closes, ...tab }) => ({ ...tab, close: isClosable ? { label: closes ?? t('closeTerminal'), onClose: (by) => void close(tab.key, by) } : undefined }))}
       />}
       {add ? <AddMenu {...add} /> : null}
       {hanging}

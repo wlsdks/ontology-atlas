@@ -71,6 +71,8 @@ import { ProjectStage } from './terminals/ProjectStage';
 import { ProjectTabs, useTerminalTab } from './terminals/ProjectTabs';
 import { TaskTabs } from './terminals/TaskTabs';
 import { useStartables } from './terminals/use-startables';
+import { useWebTabs } from './terminals/use-web-tabs';
+import { WebStage } from './terminals/WebStage';
 import { isFolderAway, isTidiedAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
 import { cameInRow, glyphOf, isAtRest } from './row-line';
 import { headOf } from './came/what-came';
@@ -80,6 +82,7 @@ import { useTaskEnds } from './use-task-ends';
 import { useTreesWords } from './use-trees-words';
 import { NAME_CLASS } from './work-classes';
 import { folderRowKey } from './list/ProjectHead';
+import { ofProject, ofTask, webTabs } from './web-desk';
 import { WorkList } from './WorkList';
 import { pageAsks } from './answer/page-asks';
 
@@ -273,7 +276,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     select(null);
     if (tab !== undefined) projectDesk.choose(path, tab);
     projectDesk.enlarge(path);
-    projectDesk.focus(path);
+    if (webTabs.of(ofProject(path)).shown === null) projectDesk.focus(path);
   };
   /** The page a task starts on, with the cursor in its sentence. */
   const startNew = (path?: string) => {
@@ -301,7 +304,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     // What waits for the person stands in its agent's tab.
     if (waitsForPerson(row.session)) desk.showTerminal(row.key, null);
     const terminal = shownPlainOf(row.task, desk.read().shown) ?? stageTerminalOf(row.task);
-    if (terminal) desk.terminal(terminal.id).focus();
+    if (terminal && webTabs.of(ofTask(row.key)).shown === null) desk.terminal(terminal.id).focus();
     file.chose(terminal?.id ?? null);
   };
 
@@ -357,7 +360,10 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const plain = task && shownPlainOf(task, state.shown);
   const showsMarks = task !== null && !stands.result;
   const agentId = task && agentTerminalOf(task)?.id;
-  const inSight = task && (plain ?? stageTerminalOf(task))?.id;
+  const web = useWebTabs(task ? ofTask(task.id) : isNothingChosen ? ofProject(project) : null);
+  /** It stands over the terminals of the task, or of the project's folder once that fills the page. */
+  const webTab = task || isProjectLarge ? web.shown : null;
+  const inSight = task && !webTab && (plain ?? stageTerminalOf(task))?.id;
   const changes = task && changesOf(task);
   const arranged = usePanelOrder(task?.id ?? null, changes);
   const paths = (arranged?.parts ?? []).flatMap(({ files }) => files.map(({ path }) => path));
@@ -392,7 +398,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     look();
     return pageAsks.subscribe(look);
   }, [desk]);
-  const canChoosePlace = !plain && (agentTalk.offer === 'both' || agentTalk.offer === 'waits');
+  const canChoosePlace = !plain && !webTab && (agentTalk.offer === 'both' || agentTalk.offer === 'waits');
   useTypingShortcuts([{ combo: placeKey(), inFields: true, disabled: !canChoosePlace, onFire: () => agentTalk.choose(isInTalk ? 'terminal' : 'talk') }]);
   const openFile = useOpenFile({ task, agent, desk, enterAtMs: state.enterAtMs[agentId ?? ''], list: changes, paths, panelRef: resultRef, nameRef: nameButton, isInTalk });
   // A file stands over the agent's terminal, so its press brings that tab forward.
@@ -406,6 +412,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     if (place) hasArrived.current = false;
     if (!isShown || place || hasArrived.current) return;
     hasArrived.current = true;
+    if (webTab) return;
     if (isProjectLarge) projectDesk.focus(project);
     else if (inSight && inSight === desk.focused()) desk.terminal(inSight).focus();
   });
@@ -510,6 +517,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     return <GoOnRows form={form} worktrees={isRead ? monitor.worktrees.filter(({ id }) => !listedIn.has(id)) : []} tasksOn={tasksOn} baseBranch={monitor.baseBranch ?? 'main'} onChosen={() => setPresses((before) => (before ?? 0) + 1)} nowMs={nowMs} />;
   };
   const focusTab = () => {
+    if (task && webTabs.of(ofTask(task.id)).shown !== null) return web.focus();
     const now = task && (shownPlainOf(task, desk.read().shown) ?? stageTerminalOf(task));
     if (now) desk.terminal(now.id).focus();
   };
@@ -535,6 +543,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
             task={task}
             name={nameOf(shown!)}
             shownPlain={plain?.id ?? null}
+            web={web}
             state={state}
             agents={startables?.agents ?? []}
             idPrefix={TABS}
@@ -542,20 +551,20 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
             onFocus={focusTab}
             nameRef={nameButton}
           />
-        ) : elsewhere ? <h2 title={elsewhere.name} className={cn(NAME_CLASS, 'flex items-center')}><span className="truncate">{elsewhere.name}</span></h2> : isNothingChosen && opensTerminal ? <ProjectTabs key={project} project={project} name={projectNameOf(project)} tabs={projectTabs} isLarge={isProjectLarge} startables={startables} idPrefix={TABS} /> : null}
+        ) : elsewhere ? <h2 title={elsewhere.name} className={cn(NAME_CLASS, 'flex items-center')}><span className="truncate">{elsewhere.name}</span></h2> : isNothingChosen && opensTerminal ? <ProjectTabs key={project} project={project} name={projectNameOf(project)} tabs={projectTabs} isLarge={isProjectLarge} web={web} startables={startables} idPrefix={TABS} /> : null}
         {task ? <span title={task.folder} data-testid="work-branch" className={cn('-ml-1 min-w-0 max-w-80 shrink-9 text-[color:var(--color-text-tertiary)]', GONE_UNDER_ITS_LEAST_WIDTH)}><span className="flex min-w-20 max-w-full items-center gap-1.5"><GitBranch aria-hidden size={13} className="flex-none" /><span className="truncate font-terminal text-code leading-code [font-variant-ligatures:none]">{task.branch}</span></span></span> : null}
         {elsewhere?.agent.tool === 'atlas' ? <span className="flex-none text-body leading-body text-[color:var(--color-text-tertiary)]">{tool('atlas')}</span> : null}
         {task?.rules && !task.rules.refused ? <span data-testid="work-rules" title={task.terminals.some(runsAgent) ? ofRules('whileRuns', { number: task.rules.version }) : undefined} className="flex-none text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">{ofRules('rules', { number: task.rules.version })}</span> : null}
         {longest && !place && waitsForPerson(longest.session) ? <WaitingMark name={projects ? `${projects.nameOf(longest.kind === 'task' ? longest.task.repository : root)} · ${nameOf(longest)}` : nameOf(longest)} session={longest.session} more={waiting.length - 1} nowMs={nowMs} onPress={() => open(longest)} /> : null}
         <span className="flex-1" />
-        <SizeOffer terminal={inSight && (plain || !isInTalk) ? desk.terminal(inSight) : isProjectLarge && projectTabs.shown ? projectDesk.terminal(projectTabs.shown) : null} />
+        <SizeOffer terminal={inSight && (plain || !isInTalk) ? desk.terminal(inSight) : isProjectLarge && !webTab && projectTabs.shown ? projectDesk.terminal(projectTabs.shown) : null} />
         {isProjectLarge ? <IconButton label={t('start.shrink')} title={t('start.shrink')} size="md" data-testid="work-terminal-shrink" onClick={() => startNew()}><Minimize2 size={ICON_SIZE.md} aria-hidden /></IconButton> : null}
         {place ? <BoardCleanup monitor={monitor} /> : null}
         {/* Beside the worktrees too: on Linux this computer has no row, and nowhere else are the sessions switched on again. */}
         {place && readsLine ? <WorkStatusReads line={readsLine} choices={monitor.switches} /> : null}
         {/* Over the open result, so that what is said of a terminal stands over the terminal; it gives way before anything is cut. */}
         {hasResultBeside && stands.result ? <span className="-ml-4 min-w-0 shrink-999 basis-[calc(clamp(20rem,22vw,23.75rem)-34px)]" /> : null}
-        {canChoosePlace || (!plain && agentTalk.offer === 'first') ? <TalkSwitch place={agentTalk.place} isLocked={!canChoosePlace} onChoose={agentTalk.choose} /> : null}
+        {canChoosePlace || (!plain && !webTab && agentTalk.offer === 'first') ? <TalkSwitch place={agentTalk.place} isLocked={!canChoosePlace} onChoose={agentTalk.choose} /> : null}
         {hasResultBeside ? (
           <PanelButton
             ref={resultButtonRef}
@@ -634,7 +643,9 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
         {board ?? <div className="flex min-w-0 flex-1">
           <Area left={stands.list ? 'pane' : 'sheet'} right={isResultBeside ? 'pane' : 'sheet'} className="flex-1">
             {task && projects ? <ProjectLine task={task} project={projects.nameOf(task.repository)} /> : null}
-            {elsewhere ? (
+            {webTab ? (
+              <WebStage key={webTab.id} tab={webTab} terminals={task ? task.terminals.filter(({ isRunning }) => isRunning).map(({ id }) => id) : projectTabs.tabs.map(({ id }) => id)} idPrefix={TABS} name={web.nameOf(webTab)} fieldRef={web.fieldRef} />
+            ) : elsewhere ? (
               <ElsewhereStage
                 key={elsewhere.key}
                 monitor={renamed}

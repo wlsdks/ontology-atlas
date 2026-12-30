@@ -986,6 +986,41 @@
       "failed": "터미널을 열지 못했어요",
       "restart": "다시 시작"
     },
+    "browser": {
+      "name": "브라우저",
+      "inOwnBrowser": "내 브라우저로 열기",
+      "close": "이 탭 닫기",
+      "address": "주소",
+      "placeholder": "example.com 또는 localhost:3000",
+      "back": "뒤로",
+      "forward": "앞으로",
+      "reload": "새로고침",
+      "stop": "불러오기 멈추기",
+      "openOutside": "내 브라우저로 열기",
+      "servedHere": "여기서 실행 중",
+      "opensOutside": "이 컴퓨터에서는 페이지가 내 브라우저에서 열려요.",
+      "wentOutside": "내 브라우저에서 열었어요.",
+      "notAnAddress": "example.com이나 localhost:3000처럼 웹 주소를 입력해 주세요.",
+      "notOpened": "페이지를 열지 못했어요. 다시 시도해 주세요.",
+      "again": "다시 시도",
+      "noDownloads": "Atlas에서는 파일을 내려받지 않아요.",
+      "offline": {
+        "title": "인터넷에 연결되어 있지 않아요",
+        "body": "인터넷에 연결한 뒤 다시 시도해 주세요."
+      },
+      "noAnswer": {
+        "title": "{host}에서 응답이 없어요",
+        "body": "주소가 맞는지, 서버가 켜져 있는지 확인해 주세요."
+      },
+      "notSecure": {
+        "title": "{host}에 안전하게 연결할 수 없어요",
+        "body": "인증서를 믿을 수 없어서 페이지를 열지 않았어요."
+      },
+      "stopped": {
+        "title": "페이지가 멈췄어요",
+        "body": "다시 불러오면 이어서 볼 수 있어요."
+      }
+    },
     "start": {
       "heading": "{project}에서 무엇을 할까요?",
       "lead": "새 브랜치와 폴더를 만들어 거기서 일해요. 지금 파일은 그대로예요.",

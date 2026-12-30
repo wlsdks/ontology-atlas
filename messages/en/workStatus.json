@@ -986,6 +986,41 @@
       "failed": "The terminal did not open",
       "restart": "Start again"
     },
+    "browser": {
+      "name": "Browser",
+      "inOwnBrowser": "In your browser",
+      "close": "Close this tab",
+      "address": "Address",
+      "placeholder": "example.com or localhost:3000",
+      "back": "Back",
+      "forward": "Forward",
+      "reload": "Reload",
+      "stop": "Stop loading",
+      "openOutside": "Open in your browser",
+      "servedHere": "Running here",
+      "opensOutside": "On this computer, pages open in your own browser.",
+      "wentOutside": "Opened in your browser.",
+      "notAnAddress": "Enter a web address, such as example.com or localhost:3000.",
+      "notOpened": "The page did not open. Try again.",
+      "again": "Try again",
+      "noDownloads": "Atlas does not download files.",
+      "offline": {
+        "title": "You are offline",
+        "body": "Connect to the internet and try again."
+      },
+      "noAnswer": {
+        "title": "{host} did not answer",
+        "body": "Check the address, and that the server is running."
+      },
+      "notSecure": {
+        "title": "The connection to {host} is not secure",
+        "body": "Its certificate could not be trusted, so the page was not opened."
+      },
+      "stopped": {
+        "title": "The page stopped",
+        "body": "Load it again to go on."
+      }
+    },
     "start": {
       "heading": "What should happen in {project}?",
       "lead": "Work happens on a new branch in its own folder. Your files stay as they are.",

@@ -23,6 +23,7 @@ import { useRename } from '../use-rename';
 import { FOCUS_CLASS, HANGING_CLASS, NAME_CLASS } from '../work-classes';
 import { useTerminalTab } from './ProjectTabs';
 import type { Startables } from './use-startables';
+import type { PlaceWebTabs } from './use-web-tabs';
 import { WorkTabs } from './WorkTabs';
 
 const ITEM_CLASS = `flex min-h-7.5 w-full items-center rounded-chip px-2.25 text-left text-body leading-body text-[color:var(--color-text-primary)] transition-colors hover:bg-[color:var(--color-overlay-2)] ${FOCUS_CLASS}`;
@@ -36,6 +37,8 @@ export interface TaskTabsProps {
   name: string;
   /** The terminal whose tab is chosen beside the agent's; `null` while that is. */
   shownPlain: string | null;
+  /** Its browser tabs. */
+  web: PlaceWebTabs;
   state: Pick<DeskState, 'stopping' | 'seenEnds'>;
   agents: Startables['agents'];
   idPrefix: string;
@@ -48,7 +51,7 @@ export interface TaskTabsProps {
 }
 
 /** The chosen task in the title bar: its agent, by the task's name, and the terminals beside it. Under the name is what is done once a task: its branch, another name, its end. */
-export function TaskTabs({ task, name, shownPlain, state, agents, idPrefix, isTakenOffBelow, onFocus, nameRef }: TaskTabsProps) {
+export function TaskTabs({ task, name, shownPlain, web, state, agents, idPrefix, isTakenOffBelow, onFocus, nameRef }: TaskTabsProps) {
   const t = useTranslations('workStatus.startWork');
   const tool = useTranslations('workStatus.tool');
   const ofCard = useTranslations('workStatus.worktreeCard');
@@ -83,7 +86,7 @@ export function TaskTabs({ task, name, shownPlain, state, agents, idPrefix, isTa
       <WorkTabs
         label={name}
         idPrefix={idPrefix}
-        shown={shownPlain ?? STAGE_TAB}
+        shown={web.shown?.id ?? shownPlain ?? STAGE_TAB}
         tabs={[
           ...(isRenaming ? [] : [{
             key: STAGE_TAB,
@@ -108,15 +111,17 @@ export function TaskTabs({ task, name, shownPlain, state, agents, idPrefix, isTa
               isClosable: true,
             };
           }),
+          ...web.row,
         ]}
-        onChoose={(key) => desk.showTerminal(task.id, key === STAGE_TAB ? null : key)}
+        onChoose={(key) => (web.has(key) ? web.show(key) : desk.showTerminal(task.id, key === STAGE_TAB ? null : key))}
         onFocus={onFocus}
-        runsNothing={(id) => desk.runsNothing([id])}
+        runsNothing={async (id) => web.has(id) || desk.runsNothing([id])}
         onClose={async (id) => {
+          if (web.has(id)) return web.close(id);
           startedPrograms.forget(id);
           await desk.closeTerminal(id);
         }}
-        add={task.phase.is === 'ready' && lostPlaceOf(task) === null ? { branch: task.branch, name, place: task.id, agents, onOpen: (program) => void openTab(program) } : null}
+        add={task.phase.is === 'ready' && lostPlaceOf(task) === null ? { branch: task.branch, name, place: task.id, agents, onOpen: (program) => void openTab(program), onBrowse: web.add } : null}
         hanging={
           <>
             {rename.refused ? <p role="alert" data-testid="work-name-refused" className={cn(HANGING_CLASS, 'left-0 top-full mt-2.5 px-3 py-2 text-body leading-body text-[color:var(--color-text-primary)]')}>{rename.refused}</p> : null}
