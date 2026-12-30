@@ -10,10 +10,7 @@ use tokio::sync::oneshot;
 use web_address::{
     KeyboardTurn, PageState, PageTrouble, StandingAddress, WebAddress, may_go, to_show,
 };
-use wry::{
-    BackgroundThrottlingPolicy, PermissionResponse, WebView, WebViewBuilder,
-    WebViewBuilderExtDarwin as _,
-};
+use wry::{PermissionResponse, WebView, WebViewBuilder, WebViewBuilderExtDarwin as _};
 
 use super::{HearsPages, OpenedPage, PageHole, PagePlace, PageStep, coded};
 use crate::app_shell::system_calls::macos::web_seat::{News, Rounded, Seat, SeatedPage, Within};
@@ -114,8 +111,6 @@ fn view_in(seat: &Seat, page: &Rc<Page>) -> wry::Result<WebView> {
         .with_focused(false)
         .with_devtools(false)
         .with_back_forward_navigation_gestures(true)
-        // A page behind another tab is out of the window, where WebKit would stop it.
-        .with_background_throttling(BackgroundThrottlingPolicy::Disabled)
         .with_navigation_handler(|url| may_go(&url))
         .with_permission_handler(|_| PermissionResponse::Deny)
         .with_download_started_handler(move |url, _| {
