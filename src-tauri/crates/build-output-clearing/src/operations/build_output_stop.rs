@@ -16,7 +16,8 @@ pub(crate) struct BuildOutputStopInput {
 
 impl Operation for BuildOutputStop {
     const NAME: &'static str = "build_output_stop";
-    const SUMMARY: &'static str = "Ends one clear of build output after the folder being cleared, or before its first.";
+    const SUMMARY: &'static str =
+        "Ends one clear of build output after the folder being cleared, or before its first.";
 }
 
 impl Cue for BuildOutputStop {

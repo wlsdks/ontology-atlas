@@ -51,6 +51,7 @@ impl Place {
 
     /// Clearing is offered on macOS alone.
     #[cfg(not(unix))]
+    #[expect(clippy::unused_self, reason = "it answers as the one above does")]
     pub(super) fn identity(&self) -> Option<FolderIdentity> {
         None
     }

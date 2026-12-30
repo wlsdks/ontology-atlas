@@ -33,9 +33,10 @@ impl Gives<WorkStatusCleanupStop> for Cleaning {
         Ok(())
     }
 
-    /// No removal is offered there.
+    /// No removal is offered there, so none carries this name.
     #[cfg(windows)]
-    fn give(&self, _: WorkStatusCleanupStopInput) -> Result<(), Infallible> {
+    fn give(&self, input: WorkStatusCleanupStopInput) -> Result<(), Infallible> {
+        drop(input.stop_id);
         Ok(())
     }
 }
