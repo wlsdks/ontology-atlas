@@ -490,6 +490,7 @@ impl Task {
             tidied: line.tidied,
             let_go: None,
             is_folder_claimed: false,
+            has_made_branch: line.made_branch,
             left_before: Vec::new(),
             set_up: None,
             terminals: Vec::new(),
@@ -520,6 +521,7 @@ impl Task {
         line.has_begun = self.has_begun;
         line.report_asked = self.report_asked == ReportAsked::Yes;
         line.without_agent = self.is_without_agent();
+        line.made_branch = self.has_made_branch;
         line.last_turn = self.last_turn.clone().map(AsKept::Known);
         line.what_came = self.came.clone().map(AsKept::Known);
         line.tidied.clone_from(&self.tidied);

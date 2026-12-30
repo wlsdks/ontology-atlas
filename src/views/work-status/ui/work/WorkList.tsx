@@ -13,7 +13,7 @@ import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import type { RowStanding } from '../../model/talk/row-standing';
 import type { TaskChangesRead } from '../../model/work/changes-reader';
 import { inHeldOrder, isOnlyRunning, type ListRow, type Monitor, useFrozen, waitsForPerson, type WorkRow, type WorkRows } from '@/widgets/work-monitor';
-import { NEW_TASK, type DeskState } from '../../model/work/work-desk';
+import { isOpen, NEW_TASK, type DeskState } from '../../model/work/work-desk';
 import type { RowCame } from './came/what-came';
 import { TakenOffRow } from './TakenOffRow';
 import type { TaskSpell } from './TaskState';
@@ -27,6 +27,9 @@ import type { TaskProject } from '../../model/work/task-projects';
 import { RAISED_CLASS, rowPressClass } from './work-classes';
 import { WorkRowItem } from './WorkRowItem';
 import { WorktreeCard } from './worktree-card/WorktreeCard';
+
+/** When an open agent came to rest, as its row says it. */
+const restedAtMs = (session: ListRow | null): number | null => (session?.agent.line.kind === 'finished' ? session.agent.line.endedAtMs : null);
 
 export interface WorkListProps {
   monitor: Monitor;
@@ -52,7 +55,7 @@ export interface WorkListProps {
   onChooseFolder: () => void;
   /** The task whose stage offers Continue itself. */
   continuesThere: string | null;
-  state: Pick<DeskState, 'endedAtMs' | 'refusal' | 'stopping' | 'takenOffAtMs' | 'removed' | 'removing'>;
+  state: Pick<DeskState, 'endedAtMs' | 'refusal' | 'stopping' | 'takenOffAtMs' | 'removed' | 'going' | 'notDeleted' | 'removing'>;
   spellOf: (row: WorkRow) => TaskSpell;
   nameOf: (row: WorkRow) => string;
   /** What the project of a repository is called. */
@@ -130,6 +133,7 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
       isStopping={state.stopping.has(row.key)}
       isRemoving={state.removing.has(row.key)}
       stayedListed={state.refusal?.task === row.key && state.refusal.why.is === 'lineStays'}
+      isNotDeleted={state.notDeleted.has(row.key)}
       endedAtMs={state.endedAtMs[row.key] ?? null}
       spell={spellOf(row)}
       stands={standsOf(row)}
@@ -144,7 +148,7 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
     />
   );
   const rowOf = (row: WorkRow, stem?: StemPlace) => state.takenOffAtMs[row.key] === undefined ? item(row, stem) : (
-    <TakenOffRow key={row.key} stem={stem} name={nameOf(row)} atMs={state.takenOffAtMs[row.key]!} removed={state.removed[row.key] ?? null} onPutBack={() => onPutBack(row.key)} />
+    <TakenOffRow key={row.key} stem={stem} name={nameOf(row)} atMs={state.takenOffAtMs[row.key]!} removed={state.removed[row.key] ?? null} isGoing={state.going.has(row.key)} onPutBack={() => onPutBack(row.key)} />
   );
   /** Grouped by state a project's rows stand elsewhere, so its head folds nothing. */
   const headOf = (group: ProjectGroup, isFolded: boolean) => (
@@ -223,7 +227,7 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
           // Its row calls one that is open, with nothing known of its work, no more than running.
           state={cardRow.session && !isOnlyRunning(cardRow.session.agent) ? cardRow.session.agent.state : null}
           stands={standsOf(cardRow)}
-          endedAtMs={cameOf(cardRow)?.ageOfMs ?? state.endedAtMs[card.task] ?? null}
+          endedAtMs={cameOf(cardRow)?.ageOfMs ?? restedAtMs(cardRow.session) ?? (isOpen(cardRow.task) ? null : (state.endedAtMs[card.task] ?? null))}
           isStopping={state.stopping.has(card.task)}
           nowMs={nowMs}
           onSeeFiles={() => {

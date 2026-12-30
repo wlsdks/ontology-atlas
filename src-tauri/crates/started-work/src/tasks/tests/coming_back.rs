@@ -52,6 +52,7 @@ fn the_kept_line_holds_the_approved_fields_and_nothing_else_of_the_message() {
             "tool": "claude",
             "conversations": [task.session],
             "startedAt": task.started_at,
+            "madeBranch": true,
         })
     );
     let long = desk.started(&"long words ".repeat(20));

@@ -70,12 +70,13 @@ test("turns to the terminal and back by its key and its switch, sends nothing an
   await expect(terminal(page)).toBeFocused();
   expect([await calls(page, "terminal_write"), await calls(page, "terminal_resize")]).toEqual([0, resizes]);
 
-  // The choice is of this terminal: another task still opens on its own, and this one comes back as it was left.
+  // The choice is of this terminal: another task still opens on its own terminal, and this one comes back as it was left.
+  await page.getByTestId("talk-switch-talk").click();
   await page.getByTestId("work-row").first().getByRole("button").first().click();
   await expect(page.getByTestId("work-task")).not.toHaveAttribute("data-task", "fix-free-shipping");
   await page.getByTestId("work-row").filter({ hasText: SAID.en.name }).getByRole("button").first().click();
-  await expect(page.getByTestId("talk-switch-terminal")).toBeChecked();
-  await expect(talk(page)).toBeHidden();
+  await expect(page.getByTestId("talk-switch-talk")).toBeChecked();
+  await expect(talk(page)).toBeVisible();
 });
 
 test("answers a question from the conversation, and the next one from the terminal", async ({ page }) => {
@@ -179,6 +180,8 @@ test("leaves the terminal in front where no conversation is heard", async ({ pag
   await expect(talk(page)).toBeHidden();
   await teller(page, silent)({ kind: "heard", hears: "yes", lastHeardAt: new Date().toISOString() }, { kind: "added", before: null, line: line("p9", person("Go on"), "nine") });
   await expect(page.getByTestId("talk-off")).toHaveCount(0);
+  await expect(page.getByTestId("talk-switch-terminal"), "a conversation heard later takes no place by itself").toBeChecked();
+  await page.getByTestId("talk-switch-talk").click();
   await expect(talk(page)).toContainText("Go on");
 });
 

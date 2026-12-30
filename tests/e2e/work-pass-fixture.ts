@@ -8,7 +8,7 @@ import { FIVE, monitorWorld } from "./monitor-sessions-fixture";
 import { changesOf, SHOP } from "./work-file-fixture";
 import { inAtlas, taskOf, workRowOf } from "./work-screen-fixture";
 import { openWorkStatus, REPO_ROOT } from "./work-status-bridge";
-import { AGENT_TERMINAL, answeredTalk, SAID, words, type TalkLocale } from "./work-talk-fixture";
+import { AGENT_TERMINAL, answeredTalk, SAID, turnToTalk, words, type TalkLocale } from "./work-talk-fixture";
 
 const NAMES = {
   en: { rests: "Speed up the stock sync", works: "Show the app on the first page", asks: "Reword the refund mail", ended: "Clean up the old build", codex: "Draw the pictures again", other: "Another project's work", work: "Company", own: "Personal" },
@@ -60,5 +60,6 @@ export async function openAnswer(page: Page, { locale = "en", width = 1440, heig
     output: { [RESTING_TERMINAL]: atItsLine(SAID[locale].done.split("\n")[0]!) },
   });
   await workRowOf(page, SAID[locale].name).getByRole("button").first().click();
+  await turnToTalk(page);
   await expect(page.getByTestId("talk-answer-foot").last()).toBeVisible();
 }

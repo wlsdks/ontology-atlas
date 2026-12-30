@@ -11,6 +11,10 @@ const claude = startedTask.terminals[0]!;
 const shell: TaskTerminal = { id: 's1', kind: 'shell', isRunning: true, agent: null };
 const endedClaude: TaskTerminal = { ...claude, agent: { is: 'ended', status: 0 } };
 
+const WHOLE = { branchTip: 'a1b2', leavesBranch: false };
+const asTold = async () => true;
+const RESTS: StartedTask = { ...startedTask, terminals: [] };
+
 function deskOver(tasks: StartedTask[], calls: Partial<StartedWorkLink> = {}) {
   const listed = { tasks };
   const link = scriptedStartedWork({ list: vi.fn(async () => ({ is: 'done' as const, value: listed.tasks })), ...calls });
@@ -31,7 +35,7 @@ function deskOver(tasks: StartedTask[], calls: Partial<StartedWorkLink> = {}) {
   let id = 0;
   const asks = { report: true };
   const runsProgram = vi.fn(async (): Promise<boolean | null> => null);
-  const folders = { tidy: vi.fn(async (_task: string) => true), bringBack: vi.fn(async (_task: string) => {}), letGo: vi.fn(async (_task: string, _deletesBranch: boolean) => true) };
+  const folders = { tidy: vi.fn(async (_task: string) => true), bringBack: vi.fn(async (_task: string) => {}), letGo: vi.fn(async (_task: string, _branchTip: string | null) => true) };
   return { asks, end, runsProgram, folders, desk: createWorkDesk({ folders, link, open, end, runsProgram, now: () => clock.nowMs, newId: () => `box-${(id += 1)}`, asksReport: () => asks.report }), link, listed, open, opened, clock };
 }
 
@@ -487,7 +491,7 @@ describe('ending and taking off', () => {
       return { is: 'done', value: listed.tasks };
     });
     vi.mocked(link.list).mockImplementationOnce(() => new Promise(() => {}));
-    expect(await desk.removeTask(running.id, true)).toBe(true);
+    expect(await desk.removeTask(running.id, WHOLE, asTold)).toBe('gone');
     expect(folders.tidy).toHaveBeenCalledOnce();
   });
 
@@ -496,7 +500,7 @@ describe('ending and taking off', () => {
     const { desk, folders, listed, link } = deskOver([running], { end: vi.fn(async () => { listed.tasks = [{ ...startedTask, terminals: [{ ...claude, isRunning: false }] }]; return { is: 'done', value: { is: 'over', stillRun: 0 } } as const; }) });
     await desk.refresh();
     desk.openTask(running.id);
-    expect(await desk.removeTask(running.id, true)).toBe(true);
+    expect(await desk.removeTask(running.id, WHOLE, asTold)).toBe('gone');
     expect(link.end).toHaveBeenCalledExactlyOnceWith(running.id);
     expect(folders.tidy).toHaveBeenCalledExactlyOnceWith(running.id);
     expect(desk.read()).toMatchObject({ takenOffAtMs: { [running.id]: 1000 }, open: NEW_TASK });
@@ -504,22 +508,46 @@ describe('ending and taking off', () => {
     expect(folders.bringBack).toHaveBeenCalledExactlyOnceWith(running.id);
     expect(desk.read()).toMatchObject({ takenOffAtMs: {}, removed: {}, open: running.id });
     expect(link.putBack, 'its line never went').not.toHaveBeenCalled();
-    await desk.removeTask(running.id, false);
+    await desk.removeTask(running.id, { branchTip: null, leavesBranch: true }, asTold);
     await desk.forget(running.id);
-    expect(folders.letGo).toHaveBeenCalledExactlyOnceWith(running.id, false);
+    expect(folders.letGo).toHaveBeenCalledExactlyOnceWith(running.id, null);
     expect(link.takeOff).not.toHaveBeenCalled();
   });
 
   it('keeps the row of a task whose folder stays, or that could not go for good', async () => {
-    const { desk, folders } = deskOver([startedTask]);
+    const { desk, folders } = deskOver([RESTS]);
     await desk.refresh();
     folders.tidy.mockResolvedValueOnce(false);
-    expect(await desk.removeTask(startedTask.id, true)).toBe(false);
+    expect(await desk.removeTask(startedTask.id, WHOLE, asTold)).toBe('stays');
     expect(desk.read()).toMatchObject({ takenOffAtMs: {}, removed: {} });
-    await desk.removeTask(startedTask.id, true);
+    await desk.removeTask(startedTask.id, WHOLE, asTold);
     folders.letGo.mockResolvedValueOnce(false);
     await desk.forget(startedTask.id);
-    expect(desk.read()).toMatchObject({ takenOffAtMs: {}, removed: {} });
+    expect(desk.read()).toMatchObject({ takenOffAtMs: {}, removed: {}, notDeleted: new Set([startedTask.id]) });
+  });
+
+  it('clears nothing away where more would go than the person was told of', async () => {
+    const { desk, folders } = deskOver([RESTS]);
+    await desk.refresh();
+    expect(await desk.removeTask(startedTask.id, WHOLE, async () => false)).toBe('changed');
+    expect(folders.tidy).not.toHaveBeenCalled();
+    expect(desk.read()).toMatchObject({ takenOffAtMs: {}, removing: new Set() });
+  });
+
+  it('puts nothing back once the last of a task goes, and says so of the row', async () => {
+    const { desk, folders } = deskOver([RESTS]);
+    await desk.refresh();
+    await desk.removeTask(startedTask.id, WHOLE, asTold);
+    let isGone = (_did: boolean) => {};
+    folders.letGo.mockImplementationOnce(() => new Promise((resolve) => { isGone = resolve; }));
+    const forgets = desk.forget(startedTask.id);
+    expect(desk.read().going.has(startedTask.id)).toBe(true);
+    await desk.putBack(startedTask.id);
+    expect(folders.bringBack).not.toHaveBeenCalled();
+    expect(desk.read().takenOffAtMs[startedTask.id], 'it is not shown as saved').toBeDefined();
+    isGone(true);
+    await forgets;
+    expect(desk.read().going.size).toBe(0);
   });
 
   it('takes the kept line away at the press, and writes it back only after that', async () => {

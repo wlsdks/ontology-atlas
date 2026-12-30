@@ -333,6 +333,8 @@
   "task-folder-stays": "The folder changed meanwhile, so it was not deleted. Press again to see how it stands.",
   "task-folder-holds-others": "Files kept earlier are still held, so nothing was deleted. Put those back first.",
   "task-folder-branch-elsewhere": "This branch is open in another folder now, so nothing was brought back. Switch that folder to another branch, then press.",
+  "task-folder-went-on": "This branch has new commits since the question, so it was not deleted. Press again to see how it stands.",
+  "task-folder-cut-off": "Clearing this folder away was cut off before. Press Bring back, then delete.",
   "task-folder-not-saved": "Atlas could not write its note on this computer, so nothing was deleted. Check the disk's space and permissions, then press again.",
   "task-folder-git-stopped": "Git refused this step, so it did not finish. What was kept is still there.",
   "ended-session-not-known": "Atlas can go on only with sessions it saw since it was opened, and it has no record of this one. Atlas may have restarted, or the session list was switched off and on.",

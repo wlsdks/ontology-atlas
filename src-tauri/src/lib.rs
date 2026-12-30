@@ -752,14 +752,19 @@ const WHAT_CLEARS_A_FOLDER: compositions::task_folders::reads::Needs = {
             holding::give_back(turn, folder, name, commit, into) == holding::GivenBack::Whole
         },
         let_go: holding::let_go,
-        branch: |main, branch| {
-            let stands = branch_acts::ending::stands(main, branch).map_err(|_| ())?;
+        branch: |main, branch, own| {
+            let stands = branch_acts::ending::stands(main, branch, own).map_err(|_| ())?;
             Ok(stands.map(|it| BranchStands {
                 at: it.at,
                 only_here: it.only_here,
                 is_base: it.is_base,
+                open_in: it.open_in,
             }))
         },
+        on_no_branch: |main, commit| {
+            branch_acts::ending::on_no_branch(main, commit).map_err(|_| ())
+        },
+        was_cut_off: holding::was_cut_off,
         end_branch: branch_acts::ending::end,
         later: |work| {
             actor_kit::blocking::start_blocking(tauri::async_runtime::handle().inner(), work);

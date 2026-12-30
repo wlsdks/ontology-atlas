@@ -333,6 +333,8 @@
   "task-folder-stays": "文件夹在此期间发生了变化，因此未删除。再按一次可查看当前状态。",
   "task-folder-holds-others": "之前保管的文件仍在，因此未删除。请先放回那些文件。",
   "task-folder-branch-elsewhere": "该分支现在在另一个文件夹中打开，因此未取回。请在那里切换分支后再按。",
+  "task-folder-went-on": "询问之后这个分支有了新的提交，因此没有删除。再次点击可查看当前状态。",
+  "task-folder-cut-off": "之前清理这个文件夹时中途停止了。请先点击“取回”，再删除。",
   "task-folder-not-saved": "无法在本机写入记录，因此没有删除任何内容。请检查磁盘空间和权限后再按。",
   "task-folder-git-stopped": "Git 拒绝了这一步，因此未能完成。保管的内容仍在。",
   "ended-session-not-known": "只能继续 Atlas 启动后看到过的会话，而此会话没有记录。可能是 Atlas 重新启动过，或会话列表被关闭后又打开。",
