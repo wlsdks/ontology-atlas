@@ -24,6 +24,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { Monitor, SessionListLine } from '@/widgets/work-monitor';
 import { agentDoingOf, agentTerminalOf, ComputerPanel, inHeldOrder, type ListRow, listRowsOf, rowNameOf, runsAgent, runsElsewhere, seenDoing, taskNamesOf, useLowDisk, useOpenArrivingTask, waitsForPerson, withNames, type WorkRow, workRowsOf, WorkStatusReads } from '@/widgets/work-monitor';
+import { answeredAgentsOf } from '../../model/work/answered-agents';
 import { boxOf, canGoOn, NEW_TASK, shownPlainOf, stageTerminalOf } from '../../model/work/work-desk';
 import { isLeft, leftAt, leftBy, type LeftTree } from '../../model/work/left-to-do';
 import { asksSinceDone, rowStandingApart, type RowStanding } from '../../model/talk/row-standing';
@@ -134,10 +135,6 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     if (!reading) desk.sawAgents(looked.current);
     void desk.tidyTabs();
   }, [desk, looked, reading, nowMs]);
-  useEffect(() => {
-    // Only an answer names a model.
-    for (const row of work.rows) if (row.kind === 'task' && row.session?.agent.model != null) desk.sawAnswer(agentTerminalOf(row.task)?.id ?? '');
-  });
   const spellOf = (row: WorkRow): TaskSpell => {
     const { key } = row;
     const does = doing.get(key) ?? 'rests';
@@ -314,6 +311,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     if (task) keepLastTask(task);
   }, [task]);
   const standings = useSyncExternalStore(pageAsks.subscribe, () => pageAsks.read().standings);
+  useEffect(() => answeredAgentsOf(work.rows, standings).forEach(desk.sawAnswer));
   const changesOf = useTaskChanges(monitor, work.rows, task, standings);
   const { docs } = useOpenFolderManifest();
   const titles = useMemo(() => new Map(docs.map(({ slug, title }) => [slug, title])), [docs]);
