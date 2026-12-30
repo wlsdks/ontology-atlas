@@ -575,7 +575,7 @@ test.describe("the Library pane", () => {
     await expect(page.getByTestId("library-add-sources")).toBeVisible();
 
     // Sources is a place inside the Wiki: the header keeps the Wiki's page count, and one row leads back.
-    await expect(page.getByTestId("library-wiki-count")).toHaveText("8");
+    await expect(page.getByTestId("library-wiki-count")).toHaveText("8 pages");
     await expect(page.getByTestId("library-sources-back")).toBeVisible();
 
     // 2 — exactly one box inside the index scrolls, and it is the column itself.

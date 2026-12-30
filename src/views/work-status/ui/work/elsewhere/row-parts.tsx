@@ -5,7 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { useAge } from '@/widgets/work-monitor';
-import type { StepDoes } from './step-does';
+import type { StepDoes } from '../../../model/board/step-does';
 
 export const NAME_CLASS = 'min-w-0 flex-1 truncate text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]';
 const TIME_CLASS = 'flex-none text-body leading-body tabular-nums text-[color:var(--color-text-secondary)]';

@@ -98,6 +98,16 @@ pub(crate) struct ToMakeAgain<'a> {
     pub(crate) points_at: &'a str,
 }
 
+/// A branch as it stands, and what goes with it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct BranchStands {
+    pub(crate) at: String,
+    /// Commits that no other branch and no tag has.
+    pub(crate) only_here: usize,
+    pub(crate) is_base: bool,
+    pub(crate) open_in: Option<PathBuf>,
+}
+
 /// Told where all is held, or `None` where nothing is any more. Whether that is written down.
 pub(crate) type IsNoted<'a> = &'a dyn Fn(Option<&HeldAs<'_>>) -> bool;
 
@@ -130,6 +140,8 @@ pub(crate) struct Needs {
     pub(crate) is_opened: fn(&Path) -> bool,
     /// What Git ignores there and has to be held too.
     pub(crate) ignored_files: fn(&Path) -> Result<Vec<String>, WhyItStays>,
+    /// The same, whoever works in the folder.
+    pub(crate) ignored_files_while_used: fn(&Path) -> Result<Vec<String>, WhyItStays>,
     /// The same once the folder has another name.
     pub(crate) ignored_files_of_moved: fn(&Path) -> Result<Vec<String>, WhyItStays>,
     /// Without the ignored files.
@@ -139,6 +151,14 @@ pub(crate) struct Needs {
     /// Whether all is in the folder again. It is held still.
     pub(crate) give_back: fn(&Turn, &Path, &Tidied, Into) -> bool,
     pub(crate) let_go: fn(&Turn, &Path, name: &str, commit: &str),
+    /// `None` where there is no such branch, an `Err` where Git did not say. `own` is the task's folder.
+    pub(crate) branch: fn(&Path, branch: &str, own: &Path) -> Result<Option<BranchStands>, ()>,
+    /// How many commits up to this one no branch and no tag has.
+    pub(crate) on_no_branch: fn(&Path, commit: &str) -> Result<usize, ()>,
+    /// Whether Atlas ended before Git forgot the worktree, all of which stands beside its place.
+    pub(crate) was_cut_off: fn(folder: &Path, points_at: &str) -> bool,
+    /// Only while it points at `at` and no checkout has it. Whether it is gone.
+    pub(crate) end_branch: fn(&Turn, &Path, branch: &str, at: &str) -> bool,
     /// Does it on a thread that nobody waits for.
     pub(crate) later: fn(Later),
 }
@@ -159,11 +179,24 @@ impl Reads {
 
     /// All that clearing `folder` away has to hold, or why it stays.
     pub(super) fn in_the_folder(&self, folder: &Path) -> Result<InTheFolder, WhyItStays> {
+        self.in_a_folder(folder, self.needs.ignored_files)
+    }
+
+    /// The same before what works in `folder` has ended, which would only keep it until then.
+    pub(super) fn in_the_used_folder(&self, folder: &Path) -> Result<InTheFolder, WhyItStays> {
+        self.in_a_folder(folder, self.needs.ignored_files_while_used)
+    }
+
+    fn in_a_folder(
+        &self,
+        folder: &Path,
+        ignored_files: fn(&Path) -> Result<Vec<String>, WhyItStays>,
+    ) -> Result<InTheFolder, WhyItStays> {
         if (self.needs.is_opened)(folder) {
             return Err(WhyItStays::Opened);
         }
         let mut holds = (self.needs.in_the_folder)(folder)?;
-        holds.ignored = (self.needs.ignored_files)(folder)?;
+        holds.ignored = ignored_files(folder)?;
         Ok(holds)
     }
 }

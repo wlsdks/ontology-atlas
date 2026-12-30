@@ -11,9 +11,9 @@ export function useHeaderWords(base: string, removalFailure: string | null) {
   const cleanup = useTranslations('workStatus.cleanup');
   const failure = useFailureLookup();
 
-  function ended({ gainedGb, failed, left, putBack }: Extract<HeaderState, { kind: 'ended' }>): string | null {
+  function ended({ gainedGb, removed, failed, left, putBack }: Extract<HeaderState, { kind: 'ended' }>): string | null {
     if (putBack) return cleanup('putBack.done', putBack);
-    if (gainedGb !== null) return gainedGb > 0 ? t('freed', { size: gainedGb }) : disk('noGain');
+    if (gainedGb !== null) return gainedGb > 0 ? t('freed', { size: gainedGb }) : removed > 0 ? t('removedCount', { count: removed }) : disk('noGain');
     if (failed === 'cache') return disk('failed');
     if (failed === 'removal') return failure(removalFailure ?? '') ?? cleanup('failed');
     return left ? null : t('nothing');

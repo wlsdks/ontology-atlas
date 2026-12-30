@@ -61,7 +61,7 @@ export function MoruTile({ facts, isTalkOpen, takesFocus, onPress }: {
         icon={
           <span className="relative [&>img]:block">
             <MoruFace face={FACE[state]} />
-            {dot ? <span aria-hidden className={cn('absolute -top-0.5 -right-0.5 size-2 rounded-full ring-2 ring-[color:var(--chrome-surface)]', dot)} /> : null}
+            {dot ? <span aria-hidden className={cn('absolute -top-0.5 -right-0.5 size-2 rounded-full ring-2 ring-[color:var(--frame-canvas)]', dot)} /> : null}
           </span>
         }
       >

@@ -164,7 +164,7 @@ export function TopologyIndexTreeRow({
         <OntologyMapKindGlyph kind={node.kind} size={13} className="justify-self-center" />
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-1.5">
-            <span className="min-w-0 flex-1 truncate">
+            <span title={node.display ?? node.title} className="min-w-0 flex-1 truncate">
               <HighlightedText text={node.display ?? node.title} query={query} />
             </span>
             {node.hasOwnDocument === false && labels.nameOnly ? (

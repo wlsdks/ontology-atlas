@@ -50,8 +50,9 @@ function drawList(rows: WorkRow[], continuesThere: string | null = null, changes
         onChooseFolder={vi.fn()}
         projectNameOf={(path) => path.split('/').at(-1)!}
         agentNameOf={() => 'Claude Code'}
+        tellsAccounts={false}
         continuesThere={continuesThere}
-        state={{ endedAtMs: {}, refusal: null, stopping: new Set(), takenOffAtMs: {} }}
+        state={{ endedAtMs: {}, refusal: null, stopping: new Set(), takenOffAtMs: {}, removed: {}, going: new Set(), notDeleted: new Set(), removing: new Set() }}
         spellOf={() => ({ doing: 'rests', isReopened: false, ...spell })}
         changesOf={() => changes}
         nameOf={(row) => row.key}
@@ -60,7 +61,6 @@ function drawList(rows: WorkRow[], continuesThere: string | null = null, changes
         onChoose={vi.fn()}
         onContinue={vi.fn()}
         onPutBack={vi.fn()}
-        onGone={vi.fn()}
       />
     </IntlProvider>
   );

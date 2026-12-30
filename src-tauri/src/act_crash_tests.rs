@@ -28,7 +28,7 @@ use crate::compositions::task_asks::tests::{
     panel::{talk_hold_scene, talk_open_scene},
     talk_pass_scene, talk_picture_scene, talk_send_scene, talk_stop_scene,
 };
-use crate::compositions::task_folders::operations::{bring_back_scene, tidy_scene};
+use crate::compositions::task_folders::operations::{bring_back_scene, let_go_scene, tidy_scene};
 use crate::compositions::tickets::shop_tests::crash::ticket_scene;
 use crate::mac_hand::planted::to_crash;
 use crate::test_folder::TestFolder;
@@ -120,6 +120,7 @@ const SCENES: &[(&str, SceneBehind)] = &[
     #[cfg(target_os = "macos")]
     ("task_end_settle", end_settle_scene),
     ("task_folder_bring_back", bring_back_scene),
+    ("task_folder_let_go", let_go_scene),
     ("task_folder_tidy", tidy_scene),
     ("ticket_remove", |door| ticket_scene("ticket_remove", door)),
     ("ticket_settle", |door| ticket_scene("ticket_settle", door)),

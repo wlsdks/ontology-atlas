@@ -237,12 +237,12 @@ less often.
 - **Agents.** Atlas sees Claude Code alone, on macOS, with the list of sessions
   switched on, so a branch that says nothing may still have one. Of several sessions
   on a branch the most pressing one is said.
-- **Files changing.** Where a file of a worktree changed in the last two minutes, its branch
-  wears a moving dot and says *Files changing*, there and in History, whatever program wrote
+- **Changing.** Where a file of a worktree changed in the last two minutes, its branch
+  wears a moving dot and says *Changing*, there and in History, whatever program wrote
   it: another agent, a terminal or the person. It keeps its place, and one that would be
   folded takes the last place in sight. History's dot stands still while the sidebar moves one. An agent seen
   working or waiting there says so instead. At the head of the sidebar what the branch
-  itself has to say comes first, and *Files changing* gives way to it. It follows Work's *Watch file changes* switch, on
+  itself has to say comes first, and *Changing* gives way to it. It follows Work's *Watch file changes* switch, on
   macOS, and it goes on beside a terminal that has the
   keyboard. Nothing is watched once other windows hide all of Atlas,
   or while Ontology is open.

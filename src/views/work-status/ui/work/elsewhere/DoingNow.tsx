@@ -5,7 +5,8 @@ import type { RunningAgent } from '@/shared/lib/work-status/signals/running-boar
 import type { AgentStep } from '@/shared/lib/work-status/tauri-work-status';
 
 import { LiveStepLine } from '@/shared/ui/step-line/step-line';
-import { doesOf } from './step-does';
+import { STILL_AFTER_MS } from '../../../model/board/board-lines';
+import { doesOf } from '../../../model/board/step-does';
 import { DoesMark, NAME_CLASS, Time } from './row-parts';
 
 /** A lead whose last step ended this long ago, with subagents at work, is waiting for them. */
@@ -30,12 +31,13 @@ export function DoingNow({ agent, nowMs, letters }: { agent: RunningAgent; nowMs
   if (!step) return null;
   const { endedAtMs, startedAtMs, failed } = step;
   const noCpuSinceMs = line.kind === 'step' ? line.noCpuSinceMs : null;
+  const is = endedAtMs === null ? 'now' : nowMs - endedAtMs >= STILL_AFTER_MS ? 'lastLong' : 'last';
   return (
     <section data-testid="work-doing-now" className="relative -mx-4 grid gap-2.5 rounded-card bg-[color:var(--color-overlay-1)] p-3">
-      {endedAtMs === null ? <span aria-hidden className="outside-lane absolute inset-0" /> : null}
+      {endedAtMs === null && noCpuSinceMs === null ? <span aria-hidden className="outside-lane absolute inset-0" /> : null}
       <div className="relative flex items-center gap-3.5 pr-1">
         <DoesMark does={doesOf(step)} />
-        <h4 title={step.line.description ?? undefined} className={NAME_CLASS}>{step.line.description ?? t(endedAtMs === null ? 'outside.now' : 'outside.last')}</h4>
+        <h4 title={step.line.description ?? undefined} className={NAME_CLASS}>{step.line.description ?? t(`outside.${is}`)}</h4>
         {noCpuSinceMs !== null ? <Time sinceMs={noCpuSinceMs} nowMs={nowMs}>{(age) => t('row.noCpu', { age })}</Time>
           : endedAtMs === null ? <Time sinceMs={startedAtMs} nowMs={nowMs}>{(age) => t('outside.running', { age })}</Time>
           : <Time sinceMs={endedAtMs} nowMs={nowMs} className={failed ? 'text-[color:var(--workshop-act-text)]' : undefined}>{(age) => t(failed ? 'row.failed' : 'row.ran', { age })}</Time>}

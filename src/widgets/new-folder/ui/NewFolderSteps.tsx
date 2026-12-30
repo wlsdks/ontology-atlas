@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Building2, ChevronLeft, Code2, Folder } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
@@ -121,7 +121,7 @@ export function NewFolderSteps({
       {kind === null ? (
         <div className="grid auto-rows-fr gap-2">
           <DoorCard
-            Icon={Code2}
+            icon="code"
             title={flow.codeChoosing ? t('busy') : t('codeTitle')}
             body={t('codeBody')}
             testId="first-run-code-project"
@@ -131,7 +131,7 @@ export function NewFolderSteps({
           />
           <DoorCard
             ref={(node) => { cardRefs.current.organization = node; }}
-            Icon={Building2}
+            icon="organization"
             title={t('organizationTitle')}
             meaning={t('organizationMeaning')}
             body={t('organizationBody')}
@@ -141,7 +141,7 @@ export function NewFolderSteps({
           />
           <DoorCard
             ref={(node) => { cardRefs.current.empty = node; }}
-            Icon={Folder}
+            icon="empty"
             title={t('emptyTitle')}
             body={t('emptyBody')}
             testId="first-run-empty"

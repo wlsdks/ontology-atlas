@@ -328,7 +328,7 @@
     "row": {
       "waiting": "답 필요",
       "working": "작업 중",
-      "changing": "파일 바뀌는 중",
+      "changing": "변경 중",
       "open": "열림"
     }
   },

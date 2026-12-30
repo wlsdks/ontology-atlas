@@ -17,6 +17,7 @@ export const startedPrograms = createStartedPrograms(terminalRunsProgram, Date.n
 
 /** This page's one desk: leaving Work and coming back finds every terminal as it was. */
 export const workDesk = createWorkDesk<OpenTerminal>({
+  folders: { tidy: (task) => taskFolders.tidy(task), bringBack: (task) => taskFolders.bringBack(task), letGo: (task, branchTip) => taskFolders.letGo(task, branchTip) },
   link: startedWorkLink,
   open: (id) => openTerminal(terminalLink(id)),
   end: endTerminal,
@@ -52,7 +53,7 @@ function tellWhatEnds() {
   holdWords('start-work', holdsWords);
 }
 for (const { subscribe } of [workDesk, projectDesk, startedPrograms]) subscribe(tellWhatEnds);
-followRunning(workDesk.refresh);
+followRunning(async () => void (await workDesk.refresh()));
 followRunning(startedPrograms.look);
 followRunning(projectDesk.askWhatRuns);
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => void (document.hidden || projectDesk.askWhatRuns()));

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useFormatter, useLocale, useTranslations } from "use-intl";
+import { useLocale, useTranslations } from "use-intl";
 import { useDocumentDraftScope, useLocalVault, useVaultIdentityScope, useVaultSessionIdentityScope } from "@/entities/vault-session";
 import { isReadInWiki, isWikiPage } from "@/entities/docs-vault";
 import { useOpenWhereWaiting } from "@/shared/lib/agent-chat/open-where-waiting";
@@ -111,7 +111,6 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
   const reducedMotion = usePrefersReducedMotion();
   const t = useTranslations("library");
   const locale = useLocale();
-  const format = useFormatter();
   const toast = useToast();
   const failureSentence = useFailureSentence();
   const localVault = useLocalVault("example", "fileHandles", "handle", "imageHandles", "manifest", "partialTotal", "selfEditTimestamps", "sourceHandles", "status");
@@ -502,7 +501,7 @@ export function LibraryPage({ segment, search, goTo, countHost = null, toolsHost
 
   // Only an answered folder is counted: until then a replaced answer cannot be told from a page.
   // Beside the page's name a bare zero says nothing, and the page itself says that no page is written.
-  const wikiCount = countHost && model.asked && model.wikiPages.length > 0 ? createPortal(format.number(model.wikiPages.length), countHost) : null;
+  const wikiCount = countHost && model.asked && model.wikiPages.length > 0 ? createPortal(t('workspace.wikiCount', { count: model.wikiPages.length }), countHost) : null;
 
   const noteReader = {
     docs, vaultSlugs: reader.vaultSlugs, getDocContent: reader.getDocContent, resolveImage: reader.resolveImage, openDocument: openConcept,

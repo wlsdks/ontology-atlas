@@ -42,6 +42,7 @@
   "sent": "Goes to {agent}. Atlas masks the phone, e-mail, ID, card and account numbers it finds, and can miss some. Remove names and any number left yourself.",
   "downloading": "Downloading the agent, {mb} MB so far.",
   "stop": "Stop",
+  "unreadAnswer": "{agent} answered, but Atlas could not read the answer. Your words are still here.",
   "tryAgain": "Try again",
   "cancel": "Cancel",
   "made": {

@@ -4,7 +4,7 @@ import { cn } from '@/shared/lib/cn';
 import type { RunningSubagent } from '@/shared/lib/work-status/signals/running-board';
 
 import { DoesMark, NAME_CLASS, Time } from './row-parts';
-import { doesOf } from './step-does';
+import { doesOf } from '../../../model/board/step-does';
 
 /** A subagent's step is timed once it runs this long: a shorter one changes before it is read. */
 const LONG_STEP_MS = 60_000;

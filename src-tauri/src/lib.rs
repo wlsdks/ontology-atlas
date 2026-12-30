@@ -622,7 +622,7 @@ fn what_goes_on_here<R: tauri::Runtime>(
 const WHAT_CLEARS_A_FOLDER: compositions::task_folders::reads::Needs = {
     use branch_acts::holding;
     use compositions::task_folders::reads::{
-        ClearedAway, HeldAs, InTheFolder, Into, NamedPaths, Needs, Room, WhyItStays,
+        BranchStands, ClearedAway, HeldAs, InTheFolder, Into, NamedPaths, Needs, Room, WhyItStays,
     };
 
     fn named(mut paths: Vec<String>) -> NamedPaths {
@@ -667,11 +667,17 @@ const WHAT_CLEARS_A_FOLDER: compositions::task_folders::reads::Needs = {
         #[cfg(not(windows))]
         ignored_files: |folder| work_screen::staying::ignored_files(folder).map_err(why),
         #[cfg(not(windows))]
+        ignored_files_while_used: |folder| {
+            work_screen::staying::ignored_files_while_used(folder).map_err(why)
+        },
+        #[cfg(not(windows))]
         ignored_files_of_moved: |folder| {
             work_screen::staying::ignored_files_of_moved(folder).map_err(why)
         },
         #[cfg(windows)]
         ignored_files: |_| Err(WhyItStays::Untold),
+        #[cfg(windows)]
+        ignored_files_while_used: |_| Err(WhyItStays::Untold),
         #[cfg(windows)]
         ignored_files_of_moved: |_| Err(WhyItStays::Untold),
         in_the_folder: |folder| match holding::Holdable::read(folder) {
@@ -746,6 +752,20 @@ const WHAT_CLEARS_A_FOLDER: compositions::task_folders::reads::Needs = {
             holding::give_back(turn, folder, name, commit, into) == holding::GivenBack::Whole
         },
         let_go: holding::let_go,
+        branch: |main, branch, own| {
+            let stands = branch_acts::ending::stands(main, branch, own).map_err(|_| ())?;
+            Ok(stands.map(|it| BranchStands {
+                at: it.at,
+                only_here: it.only_here,
+                is_base: it.is_base,
+                open_in: it.open_in,
+            }))
+        },
+        on_no_branch: |main, commit| {
+            branch_acts::ending::on_no_branch(main, commit).map_err(|_| ())
+        },
+        was_cut_off: holding::was_cut_off,
+        end_branch: branch_acts::ending::end,
         later: |work| {
             actor_kit::blocking::start_blocking(tauri::async_runtime::handle().inner(), work);
         },

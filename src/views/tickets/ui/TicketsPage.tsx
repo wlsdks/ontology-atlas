@@ -24,12 +24,12 @@ import { MakerMark } from '@/shared/ui/marks/service-marks/vendor-mark';
 import { ReadFailedStage, type ReadFailedAction } from '@/shared/ui/status/read-failed-stage';
 import { Area } from '@/shared/ui/surfaces/area';
 import { PAGE_FRAME, PAGE_FRAME_FORM, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
+import { useTaskAsks } from '@/widgets/work-monitor';
 
 import { questionOf } from '../model/task-asks';
 import { firstTicketOf, isWorkedOn, numberOfRead, ticketGroups } from '../model/ticket-groups';
 import { isShownRepository, useShownRepository } from '../model/shown-repository';
 import type { TicketsRead } from '../model/use-is-there';
-import { useTaskAsks } from '../model/use-task-asks';
 import { FirstScreen } from './beside/FirstScreen';
 import { LeftAgain } from './beside/LeftAgain';
 import { NewTicket } from './beside/NewTicket';

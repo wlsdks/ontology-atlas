@@ -46,8 +46,8 @@ export function BarLine({ id, name, used, total, left, leftInk, dim = false, chi
   const own = useTranslations('thisComputer.bar');
   return (
     <section data-testid={`computer-bar-${id}`} aria-label={name} className={cn('flex h-10 items-center gap-4 whitespace-nowrap text-body leading-body tabular-nums', dim && 'opacity-55')}>
-      <div className="flex w-47 flex-none items-baseline">
-        <h2 className={cn('w-15 flex-none text-body-lg text-[color:var(--color-text-primary)]', EMPHASIS)}>{name}</h2>
+      <div className="flex w-49 flex-none items-baseline">
+        <h2 className={cn('w-17 flex-none text-body-lg text-[color:var(--color-text-primary)]', EMPHASIS)}>{name}</h2>
         {used === null ? <span className="text-[color:var(--color-text-tertiary)]">{t('computer.verdict.first')}</span> : (
           <>
             <b data-testid="computer-bar-used" className={cn('text-question leading-question text-[color:var(--color-text-primary)]', EMPHASIS)}>{used}</b>

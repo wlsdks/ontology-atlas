@@ -37,3 +37,21 @@ fn the_heaviest_comes_first_by_cores_or_by_memory() {
     assert_eq!(who.len(), 3);
     assert!(read.weights.is_sorted_by(|a, b| a.share >= b.share));
 }
+
+/// The web view of an app runs as several of macOS's own programs, whose names mean nothing to a person.
+#[test]
+fn every_helper_of_a_web_view_is_one_row() {
+    let mut mac = FakeMac::with_cpu();
+    for (pid, name) in [
+        (90, "com.apple.WebKit.WebContent"),
+        (91, "com.apple.WebKit.GPU"),
+        (92, "com.apple.WebKit.Networking"),
+    ] {
+        mac.add(pid, 1, name, None, "/", 100);
+    }
+    let (read, _) = sample(&mut mac, Asked::new(&[], &[]), None, Instant::now()).expect("a sample");
+    let programs = read.outside_programs.expect("programs").programs;
+    assert_eq!(programs.len(), 1);
+    assert_eq!(programs[0].plain, Some(PlainKind::WebPage));
+    assert_eq!(programs[0].sum.count, 3);
+}

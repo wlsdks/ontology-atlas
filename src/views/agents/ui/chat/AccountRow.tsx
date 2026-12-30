@@ -1,5 +1,5 @@
 import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { Check } from 'lucide-react';
+import { Check, TriangleAlert } from 'lucide-react';
 
 import { LIMIT_WINDOWS } from '@/entities/agent-usage';
 import type { ShownUsage, UsageWords } from '@/features/agent-accounts';
@@ -39,7 +39,7 @@ function Says({ needs, text, press, command }: RowSays) {
         <div className="min-w-0 text-body leading-body break-keep wrap-anywhere text-[color:var(--color-text-secondary)]">
           {needs === undefined ? null : (
             <p className="flex items-center gap-2 font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">
-              <span aria-hidden className="h-3.5 w-1.5 shrink-0 bg-[color:var(--color-status-warning)]" />
+              <TriangleAlert aria-hidden className="size-3.5 shrink-0 text-[color:var(--color-status-warning)]" />
               {needs}
             </p>
           )}

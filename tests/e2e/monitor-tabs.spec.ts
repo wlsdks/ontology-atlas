@@ -7,8 +7,8 @@ import { elsewhereRowOf, elsewhereRows, workRows } from "./work-screen-fixture";
 import { FOUR_PIDS, REPO_ROOT, bridgeCalls, chooseOtherFolder, failOnConsoleNoise, openMonitorFour, openView, setLoad, setSessions } from "./work-status-bridge";
 
 /**
- * Moving about in Work, with the bridge stubbed: the list never leaves; the worktrees open beside
- * it with a place in the address, and the panel of this computer rises over them from the bar at the
+ * Moving about in Work, with the bridge stubbed: the board of worktrees takes the whole page, with a
+ * place in the address, and the panel of this computer rises over them from the bar at the
  * foot of the window. The address's rules are proven in `src/widgets/work-monitor/model/monitor-address.test.ts`.
  */
 
@@ -19,40 +19,40 @@ const computer = (page: Page) => page.getByTestId("work-computer");
 const trees = (page: Page) => page.getByTestId("work-worktrees");
 const panel = (page: Page) => page.getByTestId("monitor-resources");
 const place = (page: Page) => page.getByTestId("work-place");
-const placeName = (page: Page, name: string) => page.getByRole("heading", { level: 2, name, exact: true });
 const list = (page: Page) => page.getByTestId("work-list");
-const line = (page: Page, id: string) => page.locator(`[data-testid="worktree-line"][data-worktree-id="${id}"]`);
-const sessionButton = (page: Page, id: string) => line(page, id).getByRole("button");
+const boardRow = (page: Page, id: string) => page.locator(`[data-testid="board-row"][data-worktree-id="${id}"]`);
 /** The one row of the list that is open, by its first words. */
 const openRow = (page: Page) => list(page).locator('[aria-current="true"]');
 
 test.describe("Moving about in Work", () => {
   failOnConsoleNoise();
 
-  test("keeps the list beside the worktrees, leaves them for the page of this computer, and walks back", async ({ page }) => {
+  test("gives the page to the worktrees, leaves them for the page of this computer, and walks back", async ({ page }) => {
     await openMonitorFour(page);
     await expect(openRow(page)).toHaveText(/^New task/);
     await openView(page, "worktrees");
-    await expect(placeName(page, "Worktrees")).toBeVisible();
+    await expect(place(page)).toBeVisible();
+    await expect(page.getByTestId("work-board-tab")).toHaveAttribute("aria-current", "page");
     await expect(page.getByRole("heading", { level: 1 }), "the page is still Work").toHaveText("Work");
     expect(query(page)).toBe("?view=worktrees");
-    await expect(openRow(page), "no row of the list is what is open").toHaveCount(0);
+    await expect(list(page), "the board has the whole width").toHaveCount(0);
     await openView(page, "chart");
     await expect(page).toHaveURL(/\/this-computer\/\?view=chart$/);
     await expect(panel(page), "the page takes the panel's place").toHaveCount(0);
     await page.goBack();
-    await expect(placeName(page, "Worktrees")).toBeVisible();
+    await expect(place(page)).toBeVisible();
     await page.goBack();
     await expect(openRow(page)).toHaveText(/^New task/);
     await expect(place(page)).toHaveCount(0);
   });
 
-  test("leaves the worktrees by any row, by the same press again, by its cross, by Escape and by the rail", async ({ page }) => {
+  test("leaves the worktrees for the chosen one, by the same press again, by either tab, by Escape and by the rail", async ({ page }) => {
     await openMonitorFour(page);
     const ways: [string, () => Promise<void>, string | RegExp][] = [
-      ["a session", () => elsewhereRowOf(page, "Export as CSV").click(), /^Export as CSV/],
+      ["the chosen one", async () => { await boardRow(page, "feat-export-csv").click(); await page.getByTestId("board-enter").click(); }, /^Export as CSV/],
       ["the same press", () => trees(page).click(), /^Export as CSV/],
-      ["the cross", () => page.getByTestId("work-place-close").click(), /^Export as CSV/],
+      ["the board's own tab", () => page.getByTestId("work-board-tab").click(), /^Export as CSV/],
+      ["the tab beside it", () => page.getByTestId("work-place-close").click(), /^Export as CSV/],
       ["Escape", () => page.keyboard.press("Escape"), /^Export as CSV/],
       ["the rail", () => page.getByTestId("app-nav-rail").getByTestId("app-nav-rail-item-workStatus").click(), /^Export as CSV/],
     ];
@@ -115,7 +115,7 @@ test.describe("Moving about in Work", () => {
     await expect(panel(page)).toHaveCount(0);
     await rail("changes").click();
     await trees(page).click();
-    await expect(placeName(page, "Worktrees")).toBeVisible();
+    await expect(place(page)).toBeVisible();
   });
 
   test("opens the old address of Work's chart on the page of this computer", async ({ page }) => {
@@ -142,7 +142,7 @@ test.describe("Moving about in Work", () => {
     await expect(openRow(page)).toHaveText(/^New task/);
   });
 
-  test("holds the list and the words in it in one place whatever is opened, and the words of the bar too", async ({ page }) => {
+  test("holds the words of the bar in one place under the worktrees, and gives the list back as it was", async ({ page }) => {
     await openMonitorFour(page);
     for (const width of [1040, 1512, 2400]) {
       await page.setViewportSize({ width, height: 900 });
@@ -152,54 +152,43 @@ test.describe("Moving about in Work", () => {
           range.selectNodeContents(document.createTreeWalker(document.querySelector(`[data-testid=${testId}]`)!, NodeFilter.SHOW_TEXT).nextNode()!);
           return Math.round(range.getBoundingClientRect().left * 2) / 2;
         };
-        return { list: document.querySelector("[data-testid=work-list]")!.getBoundingClientRect().width, new: words("work-new"), trees: words("work-worktrees"), computer: words("work-computer"), bar: document.querySelector("[data-testid=status-bar]")!.getBoundingClientRect().top };
+        const list = document.querySelector("[data-testid=work-list]");
+        return { list: list && { width: list.getBoundingClientRect().width, new: words("work-new") }, trees: words("work-worktrees"), computer: words("work-computer"), bar: document.querySelector("[data-testid=status-bar]")!.getBoundingClientRect().top };
       });
       await elsewhereRowOf(page, "Export as CSV").click();
       await expect(place(page), "the worktrees of the width before have closed").toHaveCount(0);
       const before = await at();
       await openView(page, "worktrees");
-      expect(await at(), `worktrees at ${width}`).toEqual(before);
+      expect(await at(), `worktrees at ${width}`).toEqual({ ...before, list: null });
+      await page.keyboard.press("Escape");
+      await expect(list(page)).toBeVisible();
+      expect(await at(), `back at ${width}`).toEqual(before);
     }
   });
 
-  test("marks one session, carries it to the next place and lets it go", async ({ page }) => {
+  test("chooses a worktree with no word in the address, and keeps it over a walk away", async ({ page }) => {
     await openMonitorFour(page, { view: "worktrees" });
     const entries = await historyLength(page);
-    await sessionButton(page, "feat-export-csv").click();
-    await expect(line(page, "feat-export-csv")).toHaveAttribute("data-marked", "true");
-    await expect(page.locator("[data-marked]")).toHaveCount(1);
-    // Nothing of the session itself is in the address: no pid, name or id.
-    expect(query(page)).toMatch(/^\?view=worktrees&session=k\d+$/);
-    const selected = query(page).split("&")[1];
-
-    await sessionButton(page, "feat-chart-colors").click();
-    await expect(line(page, "feat-chart-colors")).toHaveAttribute("data-marked", "true");
-    expect(await historyLength(page), "selecting within a tab adds no step to Back").toBe(entries);
-    await sessionButton(page, "feat-export-csv").click();
-
-    await openView(page, "resources");
-    expect(query(page), "the panel is no place of its own").toBe(`?view=worktrees&${selected}`);
-    await expect(page.locator("[data-testid=monitor-programs-row][data-marked]")).toHaveCount(1);
-    await expect(page.locator("[data-testid=monitor-programs-row][data-marked]")).toContainText("Export as CSV");
-    await page.keyboard.press("Escape");
-    await expect(line(page, "feat-export-csv")).toHaveAttribute("data-marked", "true");
-
-    // Pressed again: nothing is selected, and the place stays. Escape goes back to the work, with the session open.
-    await sessionButton(page, "feat-export-csv").click();
-    await expect(page.locator("[data-marked]")).toHaveCount(0);
+    await boardRow(page, "feat-chart-colors").click();
+    await expect(boardRow(page, "feat-chart-colors")).toHaveAttribute("aria-current", "true");
+    await expect(page.getByTestId("board-panel").getByRole("heading", { level: 2 })).toHaveText("Chart colours");
     expect(query(page)).toBe("?view=worktrees");
-    await sessionButton(page, "feat-export-csv").click();
-    await expect(page.locator("[data-marked]")).toHaveCount(1);
+    expect(await historyLength(page), "choosing adds no step to Back").toBe(entries);
+
+    await page.getByTestId("app-nav-rail").getByTestId("app-nav-rail-item-library").click();
+    await expect(place(page)).toHaveCount(0);
+    await page.goBack();
+    await expect(boardRow(page, "feat-chart-colors")).toHaveAttribute("aria-current", "true");
+
     await page.getByTestId("work-status-reads-open").click();
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("work-status-session-list-panel")).toHaveCount(0);
-    await expect(page.locator("[data-marked]"), "the open panel takes the first Escape").toHaveCount(1);
+    await expect(place(page), "the open panel takes the first Escape").toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.getByTestId("work-place")).toHaveCount(0);
-    await expect(openRow(page)).toHaveText(/^Export as CSV/);
+    await expect(place(page)).toHaveCount(0);
   });
 
-  test("shows who waits first in the list beside every place, says it once, and opens it with a press", async ({ page }) => {
+  test("shows who waits first in the list and on the worktrees, says it once, and opens it with a press", async ({ page }) => {
     const four = await openMonitorFour(page);
     await expect(elsewhereRows(page)).toHaveCount(3);
     await expect(workRows(page)).toHaveCount(1);
@@ -207,28 +196,29 @@ test.describe("Moving about in Work", () => {
     await expect(spoken).toHaveCount(1);
     await expect(spoken).toContainText("git push -u origin fix/date-format");
     await openView(page, "worktrees");
-    await expect(workRows(page).first()).toContainText("Date format");
-    await workRows(page).first().getByRole("button").first().click();
+    await expect(page.getByTestId("board-group-asks").getByTestId("board-row")).toHaveText(/^Date format/);
+    await expect(page.getByTestId("board-ask").getByTestId("running-ask-command")).toHaveText("git push -u origin fix/date-format");
+    await page.getByTestId("board-enter").click();
     await expect(page.getByTestId("work-elsewhere-stage").getByTestId("running-ask-command")).toHaveText("git push -u origin fix/date-format");
     expect(query(page)).toMatch(/^\?session=k\d+&task=new$/);
     await page.goBack();
-    await expect(placeName(page, "Worktrees")).toBeVisible();
+    await expect(place(page)).toBeVisible();
     await page.mouse.move(700, 800);
     await setSessions(page, four.sessions.map((session) => ({ ...session, state: "working" as const })));
-    await expect(workRows(page)).toHaveCount(0);
-    await expect(elsewhereRows(page)).toHaveCount(4);
+    await expect(page.getByTestId("board-group-asks")).toHaveCount(0);
+    await expect(page.getByTestId("board-group-works").getByTestId("board-row")).toHaveCount(4);
   });
 
   test("keeps each session's number away from the page, and starts over for another repository", async ({ page }) => {
-    await openMonitorFour(page, { view: "worktrees" });
-    await expect(sessionButton(page, "chore-lint-rules")).toHaveCount(1);
-    await sessionButton(page, "chore-lint-rules").click();
+    await openMonitorFour(page);
+    await elsewhereRowOf(page, "Lint rules").click();
+    await expect(openRow(page)).toHaveText(/^Lint rules/);
     const kept = query(page);
 
     await page.getByTestId("app-nav-rail").getByTestId("app-nav-rail-item-library").click();
-    await expect(page.getByTestId("monitor-worktrees")).toHaveCount(0);
+    await expect(list(page)).toHaveCount(0);
     await page.goBack();
-    await expect(line(page, "chore-lint-rules")).toHaveAttribute("data-marked", "true");
+    await expect(openRow(page)).toHaveText(/^Lint rules/);
     expect(query(page)).toBe(kept);
 
     // The picker answers another folder from now on.
@@ -240,8 +230,8 @@ test.describe("Moving about in Work", () => {
     await chooseOtherFolder(page);
     await expect(page.getByTestId("work-project")).toBeVisible();
     expect(query(page)).toBe("?task=new");
-    await openView(page, "worktrees");
-    await sessionButton(page, "chore-lint-rules").click();
+    await elsewhereRowOf(page, "Lint rules").click();
+    await expect(openRow(page)).toHaveText(/^Lint rules/);
     expect(query(page), "a key is never given twice").not.toBe(kept);
   });
 });

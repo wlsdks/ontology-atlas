@@ -25,13 +25,20 @@ export interface ConceptSetEditorRequest {
   start?: ConstellationCandidate;
 }
 
+/** A set after a save, as the map shows it. */
+interface ChangedSet {
+  id: string;
+  name: string;
+  memberSlugs: ReadonlySet<string>;
+}
+
 interface Props {
   handle: FileSystemDirectoryHandle | null;
   store: ReturnType<typeof useSavedConstellations>;
   candidates: readonly ConstellationCandidate[];
   request: ConceptSetEditorRequest | null;
-  /** `done` once the file was written, naming the set it deleted; absent when nothing was. */
-  onClose: (done?: { deleted?: string }) => void;
+  /** `done` once the file was written, naming the set it changed or deleted; absent when nothing was. */
+  onClose: (done?: { changed?: ChangedSet; deleted?: string }) => void;
 }
 
 const TITLE_ID = 'saved-constellation-editor-title';
@@ -151,7 +158,7 @@ function EditorBody({ handle, store, candidates, request, open, savingRef, onClo
         members: [...memberDrafts.values()],
       });
       kept();
-      onClose({});
+      onClose(saveAsNew || !editingId ? {} : { changed: { id: editingId, name: name.trim(), memberSlugs: new Set(selectedMembers.map((member) => member.mapId)) } });
     } catch (error) {
       if (isSavedConstellationsConflict(error)) setConflictReview({ stage: 'needs-review' });
       setFailed('saveError');

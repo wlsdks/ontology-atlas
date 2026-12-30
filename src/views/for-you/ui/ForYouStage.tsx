@@ -97,12 +97,12 @@ function SessionStage({ row, onOpen }: { row: ForYouSessionRow; onOpen: (row: Fo
   return (
     <StageCard
       head={
-        <StageHead kind="session" name="Claude Code" detail={row.task ?? undefined}>
+        <StageHead kind="session" name="Claude Code" detail={row.task?.name}>
           <StopClock since={row.firstSeenMs} atLeast />
         </StageHead>
       }
       ask={row.task === null ? t(`session.waits.${row.state}`, { worktree: row.worktree }) : t(`session.row.${row.state}`)}
-      foot={<StageAct action={<OpenButton row={row} onOpen={onOpen}>{t('action.workshop')}</OpenButton>}>{t('consequence.workshop')}</StageAct>}
+      foot={<StageAct action={<OpenButton row={row} onOpen={onOpen}>{t('action.workshop')}</OpenButton>}>{t(row.task === null ? 'consequence.workshop' : 'consequence.task')}</StageAct>}
     >
       <FactRows facts={facts} />
     </StageCard>

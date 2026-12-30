@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 
+import { isApplePlatform } from "@/shared/lib/keyboard/command-key";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 
 interface Combo {
@@ -86,6 +87,8 @@ export function useTypingShortcuts(shortcuts: TypingShortcut[]) {
         const metaRequired = combo.meta ?? false;
         const metaDown = event.metaKey || event.ctrlKey;
         if (metaRequired !== metaDown) continue;
+        // On a Mac, Control with a letter edits the text of a field.
+        if (isTyping && event.ctrlKey && isApplePlatform()) continue;
         if (combo.shift && !event.shiftKey) continue;
         if (combo.withoutShift && event.shiftKey) continue;
         if (combo.alt !== undefined && combo.alt !== event.altKey) continue;

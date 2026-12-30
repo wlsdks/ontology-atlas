@@ -27,3 +27,6 @@ export function quietProjectDesk(onFocus: (terminal: string) => void = () => und
   });
   return { projectDesk, startedPrograms };
 }
+
+/** The folders of tasks, each of which goes and comes back at a press. */
+export const quietFolders = { tidy: async () => true, bringBack: async () => undefined, letGo: async () => true };

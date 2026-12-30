@@ -50,7 +50,7 @@ export function computeNodeAlpha(frame: FrameInputs, focus: FrameFocus) {
       : 0;
     const baseAlpha = effectiveNodeAlpha(
       tierAlpha,
-      isEgoMember || chipExpandReveal > 0 || bornReveal > 0,
+      isEgoMember || spotlightReveal > 0 || chipExpandReveal > 0 || bornReveal > 0,
       Math.max(
         isPairMember || trailKept ? 1 : (egoRevealById.get(node.id) ?? 0),
         spotlightReveal,

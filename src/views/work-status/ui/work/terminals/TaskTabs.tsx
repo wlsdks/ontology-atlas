@@ -6,7 +6,7 @@ import { cn } from '@/shared/lib/cn';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { menuItemForKey } from '@/shared/lib/keyboard/menu-keys';
 import { useDismissibleMenu } from '@/shared/lib/overlays/use-dismissible-menu';
-import type { StartedTask, StartedWorkRefusal } from '@/shared/lib/started-work/started-work-link';
+import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { IconButton, InlineEditable, Surface } from '@/shared/ui';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -17,8 +17,9 @@ import { runsAgent } from '@/widgets/work-monitor';
 import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { startedPrograms, workDesk } from '../desk';
 import { HeadQuestion } from '../head/HeadQuestion';
+import { isRemovable, RemoveQuestion } from '../removal/RemoveQuestion';
 import { lostPlaceOf } from '../use-place-words';
-import { useRefusalWords } from '../use-refusal-words';
+import { useRename } from '../use-rename';
 import { FOCUS_CLASS, HANGING_CLASS, NAME_CLASS } from '../work-classes';
 import { useTerminalTab } from './ProjectTabs';
 import type { Startables } from './use-startables';
@@ -50,10 +51,12 @@ export interface TaskTabsProps {
 export function TaskTabs({ task, name, shownPlain, state, agents, idPrefix, isTakenOffBelow, onFocus, nameRef }: TaskTabsProps) {
   const t = useTranslations('workStatus.startWork');
   const tool = useTranslations('workStatus.tool');
+  const ofCard = useTranslations('workStatus.worktreeCard');
+  const ofRemoval = useTranslations('workStatus.removal');
   const { open, setOpen, ref: box } = useDismissibleMenu({ closeOnFocusAway: true });
-  const [step, setStep] = useState<'rename' | 'end' | null>(null);
-  const [refusal, setRefusal] = useState<StartedWorkRefusal | null>(null);
-  const wordsOf = useRefusalWords();
+  const [step, setStep] = useState<'rename' | 'end' | 'remove' | null>(null);
+  const [stopsWhat, setStopsWhat] = useState<'agent' | 'programs' | 'both'>('agent');
+  const rename = useRename(task.id);
   const tabOf = useTerminalTab();
   const isRenaming = step === 'rename';
   const isStopping = state.stopping.has(task.id);
@@ -64,8 +67,9 @@ export function TaskTabs({ task, name, shownPlain, state, agents, idPrefix, isTa
     act();
   };
   const end = async () => {
-    const running = task.terminals.filter(({ isRunning }) => isRunning).map(({ id }) => id);
-    if (task.phase.is === 'making' || (await desk.runsNothing(running))) return desk.endTask(task.id);
+    const stopped = task.phase.is === 'making' ? null : await desk.stoppedByEnding(task);
+    if (stopped === null) return desk.endTask(task.id);
+    setStopsWhat(stopped);
     setStep('end');
   };
   const openTab = async (program?: Startable) => {
@@ -115,21 +119,24 @@ export function TaskTabs({ task, name, shownPlain, state, agents, idPrefix, isTa
         add={task.phase.is === 'ready' && lostPlaceOf(task) === null ? { branch: task.branch, name, place: task.id, agents, onOpen: (program) => void openTab(program) } : null}
         hanging={
           <>
-            {refusal ? <p role="alert" data-testid="work-name-refused" className={cn(HANGING_CLASS, 'left-0 top-full mt-2.5 px-3 py-2 text-body leading-body text-[color:var(--color-text-primary)]')}>{refusal.is === 'tooLong' ? t('nameTooLong', { max: refusal.most, count: refusal.count }) : wordsOf(refusal)}</p> : null}
+            {rename.refused ? <p role="alert" data-testid="work-name-refused" className={cn(HANGING_CLASS, 'left-0 top-full mt-2.5 px-3 py-2 text-body leading-body text-[color:var(--color-text-primary)]')}>{rename.refused}</p> : null}
             <Menu isOpen={open} name={name}>
               <Branch branch={task.branch} />
               {task.phase.is === 'ready' && !isRenaming ? <Item testId="work-rename-press" onChoose={choose(() => setStep('rename'))}>{t('rename')}</Item> : null}
+              <div role="separator" className="mx-0 my-1.25 h-px bg-[color:var(--color-divider)]" />
               {isStopping ? (
                 <p role="status" data-testid="work-stopping" className="flex min-h-7.5 items-center px-2.25 text-body leading-body text-[color:var(--color-text-secondary)]">{t('stopping')}</p>
               ) : isOpen(task) ? (
-                <Item testId="work-end" onChoose={choose(() => void end())}>{t('end')}</Item>
+                <Item testId="work-end" onChoose={choose(() => void end())}>{ofCard('end', { what: task.terminals.some(runsAgent) || task.phase.is === 'making' ? 'agent' : 'terminal' })}</Item>
               ) : isTakenOffBelow ? null : (
                 <Item testId="work-take-off" onChoose={choose(() => void desk.takeOff(task.id))}>{t('takeOff')}</Item>
               )}
+              {isRemovable(task) && !isStopping ? <Item testId="work-remove-press" onChoose={choose(() => setStep('remove'))}>{ofRemoval('press')}</Item> : null}
             </Menu>
             {step === 'end' ? (
-              <HeadQuestion testId="work-end-ask" className="left-0 top-full mt-2.5" yes={t('endNow')} onYes={() => { setStep(null); void desk.endTask(task.id); }} onStay={() => { setStep(null); onFocus(); }}>{t('endAsk')}</HeadQuestion>
+              <HeadQuestion testId="work-end-ask" className="left-0 top-full mt-2.5" yes={t('endNow')} onYes={() => { setStep(null); void desk.endTask(task.id); }} onAway={() => setStep(null)} onStay={() => { setStep(null); onFocus(); }}>{t('endAsk', { what: stopsWhat })}</HeadQuestion>
             ) : null}
+            {step === 'remove' ? <RemoveQuestion task={task} className={cn(HANGING_CLASS, 'left-0 top-full mt-2.5 p-0')} onAway={() => setStep(null)} onStay={() => { setStep(null); onFocus(); }} /> : null}
           </>
         }
       >
@@ -142,14 +149,10 @@ export function TaskTabs({ task, name, shownPlain, state, agents, idPrefix, isTa
               startsOpen
               ariaLabel={t('rename')}
               dataTestId="work-rename"
-              onSave={async (typed) => {
-                const why = await desk.rename(task.id, typed);
-                setRefusal(why);
-                if (why) throw new Error(why.is);
-              }}
+              onSave={rename.onSave}
               onClosed={() => {
                 setStep(null);
-                setRefusal(null);
+                rename.onClosed();
                 // A press elsewhere closed it too, and has its own focus.
                 if (document.activeElement === document.body) onFocus();
               }}

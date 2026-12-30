@@ -163,6 +163,24 @@ describe("ShellKeyboardSurfaces", () => {
     window.removeEventListener(OPEN_SETTINGS_EVENT, onRequest);
   });
 
+  it("asks for settings with Cmd+, from a text field, whose words stay", () => {
+    const onRequest = vi.fn();
+    window.addEventListener(OPEN_SETTINGS_EVENT, onRequest);
+    render(
+      <>
+        <input aria-label="field" defaultValue="half a sentence" />
+        <ShellKeyboardSurfaces disabled={false} />
+      </>,
+    );
+    const field = screen.getByLabelText("field");
+    act(() => {
+      fireEvent.keyDown(field, { key: ",", code: "Comma", metaKey: true });
+    });
+    expect(onRequest).toHaveBeenCalledOnce();
+    expect(field).toHaveValue("half a sentence");
+    window.removeEventListener(OPEN_SETTINGS_EVENT, onRequest);
+  });
+
   it("does not ask for settings over another dialog or without the rail", () => {
     const onRequest = vi.fn();
     window.addEventListener(OPEN_SETTINGS_EVENT, onRequest);

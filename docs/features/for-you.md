@@ -42,7 +42,8 @@ Needs input); its Korean title means "things to answer" since 2026-12-30, and th
   **Stopped agents**, the longest wait first (an agent in one of
   Atlas's docks stopped on a permission card, and a Claude Code session
   waiting for approval or an answer in a worktree of the folder's
-  repository); **Questions in documents** (the questions the documents ask, by
+  repository; a task Atlas started stands here as soon as its agent asks, also where
+  the session list is off or cannot be read); **Questions in documents** (the questions the documents ask, by
   concept); **Documents left for you to decide** (concepts kept for a person, `review_state: human_decides`).
   A document's row is titled by its name, with its question under it on two lines at most; a session's
   by its task's name in Work, or its worktree where Atlas did not start it, with what it waits for; the whole of a cut line is its tooltip. The mark is an amber
@@ -195,7 +196,8 @@ Needs input); its Korean title means "things to answer" since 2026-12-30, and th
   of `.claude/rules/surface-exceptions-workshop.md` (decision `37ad7ca2`). For
   you takes a session's state, its worktree and when it first saw it waiting.
 - The rail: `AppNavRail` draws one count on For you's tile, the open asks and
-  documents' rows less the answered questions (`useForYouCount`), and while
+  documents' rows less the answered questions (`useForYouCount`), each task Atlas
+  started whose agent asks (`useWaitingTaskRows`), and while
   For you is open the Claude Code sessions it lists (`useListedSessionCount`). Review and
   Harness draw none.
 
@@ -214,8 +216,8 @@ Needs input); its Korean title means "things to answer" since 2026-12-30, and th
   tile's hint says so, on screen where the rail shows names and spoken where
   it draws icons alone. While it is open, the rail and the page's head count the
   same rows.
-- Sessions open Work without pointing at the row: Work takes no
-  address for one yet. See the conversation opens Review's Unverified tab at the question's line
+- A session Atlas did not start opens Work without pointing at its row: Work takes no
+  address for one yet. A task Atlas started opens as itself. See the conversation opens Review's Unverified tab at the question's line
   (`/changes?view=unverified&line=<slug>:<line>`, see [unknowns.md](unknowns.md)). The link is absent
   while any other agent of Atlas works or waits in the folder, because a dock opened there would end that
   turn; it returns when the work ends. A dock that holds another conversation moves to this one, and

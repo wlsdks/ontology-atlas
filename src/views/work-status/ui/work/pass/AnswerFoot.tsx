@@ -14,7 +14,7 @@ export function AnswerFoot({ text, isNewest }: { text: string; isNewest: boolean
   const passing = useContext(PassingContext);
   const { state, copy } = useCopyFeedback();
   return (
-    <div data-testid="talk-answer-foot" className={cn('-mx-2.5 flex items-center gap-1', isNewest ? 'mt-2' : 'absolute top-full z-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover/answer:opacity-100 has-aria-expanded:opacity-100 motion-reduce:transition-none')}>
+    <div data-testid="talk-answer-foot" className={cn('mx-px flex items-center gap-1', isNewest ? 'mt-2' : 'absolute top-full z-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover/answer:opacity-100 has-aria-expanded:opacity-100 motion-reduce:transition-none')}>
       <button type="button" data-testid="talk-answer-copy" onClick={() => void copy(text)} className={footButton()}>{t(state === 'copied' ? 'copied' : state === 'failed' ? 'copyFailed' : 'copy')}</button>
       {passing ? <PassMenu passing={passing} text={text} /> : null}
     </div>

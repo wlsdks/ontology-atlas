@@ -12,6 +12,7 @@ use test_git_settings as _;
 
 mod act_failure;
 mod branch_names;
+pub mod ending;
 mod git_answers;
 mod here;
 mod merging;

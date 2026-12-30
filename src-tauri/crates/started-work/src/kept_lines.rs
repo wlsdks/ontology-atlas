@@ -48,6 +48,10 @@ const ENDING: &str = ".json";
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is one field of a file, absent where it is not known"
+)]
 pub(crate) struct KeptLine {
     /// The work's first conversation, which names its file.
     #[serde(skip)]
@@ -86,6 +90,9 @@ pub(crate) struct KeptLine {
     /// The person asked for a terminal alone, and no agent was opened since.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) without_agent: bool,
+    /// Atlas made the branch for it. Absent it is the person's own, or a line of a build without this field.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) made_branch: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) last_turn: Option<AsKept<KeptTurn>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -126,6 +133,7 @@ impl KeptLine {
             has_begun: false,
             report_asked: false,
             without_agent: false,
+            made_branch: false,
             last_turn: None,
             what_came: None,
             tidied: None,

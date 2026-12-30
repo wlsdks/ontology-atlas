@@ -104,7 +104,7 @@ test.describe("Monitor's states", () => {
     await expect(page.locator("main#main")).toHaveAttribute("aria-busy", "true");
     await expect(computer(page)).toContainText(A_FIGURE);
     await openView(page, "worktrees");
-    await expect(page.getByTestId("monitor-worktrees")).toHaveText("Reading");
+    await expect(page.getByTestId("board-bare")).toHaveText("Reading");
   });
 
   test("a failed read: words, and the figures return with the next sample", async ({ page }) => {
@@ -147,28 +147,28 @@ test.describe("Monitor's states", () => {
     await expect(computer(page)).toContainText(/CPU\s*50%/, { timeout: 20_000 });
   });
 
-  test("worktrees: what is left in each, and what Git did not answer is not called unchanged", async ({ page }) => {
+  test("worktrees: what each is at, and what Git did not answer is not called unchanged", async ({ page }) => {
     const { rows, activity } = monitorFour(Date.now());
     const unread = { ...activity["feat-chart-colors"], uncommitted: null as unknown as number };
     await openFour(page, { view: "worktrees" });
-    const line = (id: string) => page.locator(`[data-testid="worktree-line"][data-worktree-id="${id}"]`);
-    await expect(line("feat-export-csv")).toHaveAttribute("data-left", "files");
-    await expect(line("feat-export-csv")).toContainText("2 not committed");
-    await expect(line("feat-export-csv"), "files left do not hide the last commit").toContainText("committed 15 min ago");
-    await expect(line("feat-export-csv"), "the same time as on Work").toContainText(/running (\d+ s|1 min)/);
-    await expect(line("feat-export-csv").getByTestId("worktree-files")).toHaveAttribute("data-shown", "2");
-    await expect(line("chore-lint-rules")).toContainText("2 commits, not merged");
+    const line = (id: string) => page.locator(`[data-testid="board-row"][data-worktree-id="${id}"]`);
+    await expect(line("fix-date-format")).toHaveAttribute("data-now", "waits");
+    await expect(line("feat-chart-colors")).toContainText("building");
+    await expect(line("chore-lint-rules")).toContainText("2 commits");
     await expect(page.getByTestId("work-status-cleanup"), "branches alone may still be merged").toHaveText("Clean up worktrees");
 
     await page.goto("about:blank");
-    await openWorkStatus(page, rows, { ...activity, "feat-chart-colors": unread }, { width: 1440, height: 900, view: "worktrees" });
-    await expect(page.getByTestId("worktree-group-unfinished").locator('[data-worktree-id="feat-chart-colors"]')).toContainText("Not read");
+    await openWorkStatus(page, rows.map((each) => ({ ...each, agentProcesses: [], ...(each.id === "feat-chart-colors" ? { ahead: 0, standing: "noCommits" as const } : {}) })), { ...activity, "feat-chart-colors": unread }, { width: 1440, height: 900, view: "worktrees" });
+    await expect(line("feat-export-csv")).toContainText("2 commits, 2 files not committed");
+    await expect(page.getByTestId("board-group-left").locator('[data-worktree-id="feat-chart-colors"]')).toHaveAttribute("data-now", "unread");
   });
 
-  test("only the main checkout: one line says so", async ({ page }) => {
+  test("only the main checkout: one line says so, with the way to begin", async ({ page }) => {
     await openWorkStatus(page, [main], {}, { width: 1440, height: 900, view: "worktrees" });
-    await expect(page.getByTestId("monitor-only-main")).toHaveText("Only the main checkout is here");
+    await expect(page.getByTestId("board-bare")).toContainText("There are no worktrees now");
     await expect(page.getByTestId("work-status-cleanup")).toHaveCount(0);
+    await page.getByTestId("board-new").click();
+    await expect(page.getByTestId("work-place")).toHaveCount(0);
   });
 
   test("Windows: opens on a terminal, Worktrees is whole, and this computer says what is not read", async ({ page }) => {
@@ -176,7 +176,7 @@ test.describe("Monitor's states", () => {
     await openFour(page, { agentProcessesRead: NO_SOURCE, load: NO_SOURCE, pulse: null });
     await expect(page.getByTestId("work-project").getByTestId("work-terminal")).toBeVisible();
     await openView(page, "worktrees");
-    await expect(page.getByTestId("worktree-line")).toHaveCount(rows.length);
+    await expect(page.getByTestId("board-row"), "the main checkout holds nothing").toHaveCount(rows.length - 1);
     await expect(computer(page)).toHaveText("This computerNot read");
     await openView(page, "resources");
     await expect(page.getByTestId("monitor-platform")).toContainText("On Windows, Atlas reads worktrees only");
@@ -195,7 +195,7 @@ test.describe("Monitor's states", () => {
       await expect(computer(page)).toHaveCount(0);
       await openView(page, "worktrees");
       await expect(page.getByTestId("monitor-platform")).toHaveCount(0);
-      await expect(page.getByTestId("worktree-line")).toHaveCount(rows.length);
+      await expect(page.getByTestId("board-row"), "the main checkout holds nothing").toHaveCount(rows.length - 1);
       await expect.poll(async () => (await bridgeCalls(page)).loadSamples, { message: "a system without load is asked once at most" }).toBe(loadRead === "on" ? 1 : 0);
     });
   }
@@ -266,11 +266,12 @@ test.describe("Monitor's states", () => {
       await expect(workRows(page).nth(at).getByTestId("work-asked-command")).toHaveText(command);
     }
     await expect(elsewhereRows(page)).toHaveCount(3);
-    for (const key of ["resources", "worktrees"] as const) {
-      await openView(page, key);
-      await expect(workRows(page).first()).toContainText("Rebuilt review screen");
-      await expect(workRows(page)).toHaveCount(2);
-    }
+    await openView(page, "resources");
+    await expect(workRows(page).first()).toContainText("Rebuilt review screen");
+    await openView(page, "worktrees");
+    const asks = page.getByTestId("board-group-asks").getByTestId("board-row");
+    await expect(asks).toHaveCount(2);
+    await expect(asks.first()).toContainText("Rebuilt review screen");
   });
 
   test("failed, quiet and finished: each row says which, and for how long", async ({ page }) => {
@@ -338,8 +339,9 @@ test.describe("Monitor's states", () => {
     await page.getByTestId("work-status-reads-open").click();
     await page.getByTestId("work-status-read-session-list").getByRole("radio", { name: "On" }).click();
     await page.keyboard.press("Escape");
-    await expect(workRows(page).first()).toContainText("Rebuilt review screen", { timeout: 15_000 });
-    await expect(workRows(page).first().getByTestId("work-asked-command")).toHaveText("git push");
+    await expect(page.getByTestId("board-group-asks").getByTestId("board-row")).toContainText("Rebuilt review screen", { timeout: 15_000 });
+    await page.getByTestId("board-group-asks").getByTestId("board-row").click();
+    await expect(page.getByTestId("board-ask").getByTestId("running-ask-command")).toHaveText("git push");
   });
 
   test("Linux: the agents stand on Work by their branch, and none is said to wait", async ({ page }) => {
@@ -353,7 +355,7 @@ test.describe("Monitor's states", () => {
 
   test("another session list answer: a session that stops waiting goes back among the others", async ({ page }) => {
     const waiting = waitingSample(FIVE, 503, ["git", "push"], 300);
-    await openSamples(page, waiting, { view: "worktrees" });
+    await openSamples(page, waiting);
     await expect(workRows(page)).toHaveCount(1);
     await setSessions(page, FIVE.map((sample) => sessionOf(Date.now(), sample)));
     await expect(workRows(page)).toHaveCount(0, { timeout: 15_000 });

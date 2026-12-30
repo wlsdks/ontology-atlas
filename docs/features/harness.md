@@ -237,7 +237,7 @@ heading with its count, one fact beside it, and rows that open in place.
 | Commit | the Git hooks with their file and when each runs, those after a pull or a branch switch last, the whole width | |
 | Push | how long the last push took (below) | the commands that run: name, command, where |
 | Pull request | Only in CI, then Can't tell and workflows Atlas could not read | Before a push too |
-| After merge | workflows on main | Release or by hand; under both, Missed (below) |
+| After merge | workflows on main, among them those a push to any branch starts | Release or by hand; under both, Missed (below) |
 
 A command's row says **Only here**, **Also in CI** (a pull-request job's verdict names the same check)
 or **Unknown** (a script Atlas does not read), in that order; a path inside a pattern is no call.

@@ -5,6 +5,8 @@ import type { AutoPullNeed } from '@/shared/lib/git/auto-pull';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import type { ConceptLabel, KeptQuestion, RowDocument } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 
+import type { NamedTask } from './started-tasks';
+
 /** What an Atlas agent asked to do, by the permission it needs (`ask-summary.ts`). */
 export type ForYouAskAction = 'execute' | 'edit' | 'delete' | 'read' | 'other';
 
@@ -50,8 +52,8 @@ export interface ForYouSessionRow {
   worktreeId: string;
   /** The worktree's folder name, as Workshop names it in a sentence. */
   worktree: string;
-  /** What Work calls the task Atlas started there; `null` for a session started elsewhere. */
-  task: string | null;
+  /** The task Atlas started there; `null` for a session started elsewhere. */
+  task: NamedTask | null;
   /** The worktree's branch and full path, from the worktree list; `null` when the list has neither. */
   branch: string | null;
   path: string | null;
@@ -124,7 +126,8 @@ export function forYouRowKey(row: ForYouRow): string {
     case 'ask':
       return `ask:${row.key}`;
     case 'session':
-      return `session:${row.worktreeId}`;
+      // The session list and Atlas's own agents name one worktree by different ids; its folder is the same.
+      return `session:${row.path ?? row.worktreeId}`;
     case 'kept':
       return `kept:${row.slug}`;
     case 'question':

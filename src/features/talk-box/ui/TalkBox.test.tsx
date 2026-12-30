@@ -11,21 +11,23 @@ import failures from '../../../../messages/en/failures.json';
 import talkBox from '../../../../messages/en/talkBox.json';
 import type { BoxNotice, TalkBoxState } from '../model/talk-boxes';
 import { MessagesUnderWay } from './MessagesUnderWay';
-import { TalkBox } from './TalkBox';
+import { TalkBox, type BoxRests } from './TalkBox';
 import type { TalkBoxHandle } from './use-talk-box';
 
 const EMPTY: TalkBoxState = { draft: '', outgoing: null, left: null, returned: null, notice: null, isStopping: false };
 type View = Pick<TalkView, 'stands' | 'stopping' | 'sending'>;
 
-function Shown({ box, view, isAsked }: { box: TalkBoxHandle; view: View; isAsked: boolean }) {
+const RESTS: BoxRests = { says: 'Nothing runs now.', word: 'Continue', isStarting: false };
+
+function Shown({ box, view, isAsked, rests = null }: { box: TalkBoxHandle; view: View; isAsked: boolean; rests?: BoxRests | null }) {
   const [inputRef, panelRef] = [useRef<HTMLTextAreaElement>(null), useRef<HTMLDivElement>(null)];
   const [strayKey] = useState(createStrayKey);
-  return <div ref={panelRef}><MessagesUnderWay box={box} view={view} /><TalkBox box={box} view={view} isAsked={isAsked} inputRef={inputRef} panelRef={panelRef} strayKey={strayKey} /></div>;
+  return <div ref={panelRef}><MessagesUnderWay box={box} view={view} /><TalkBox box={box} view={view} isAsked={isAsked} inputRef={inputRef} panelRef={panelRef} rests={rests} strayKey={strayKey} /></div>;
 }
 
-function show(state: Partial<TalkBoxState> = {}, view: Partial<View> = {}, isAsked = false) {
+function show(state: Partial<TalkBoxState> = {}, view: Partial<View> = {}, isAsked = false, rests: BoxRests | null = null) {
   const box = { state: { ...EMPTY, ...state }, write: vi.fn(), send: vi.fn(), stop: vi.fn(), openTerminal: vi.fn() };
-  render(<IntlProvider locale="en" timeZone="UTC" messages={{ failures, talkBox }}><Shown box={box} view={{ stands: 'answered', stopping: null, sending: null, ...view }} isAsked={isAsked} /></IntlProvider>);
+  render(<IntlProvider locale="en" timeZone="UTC" messages={{ failures, talkBox }}><Shown box={box} view={{ stands: 'answered', stopping: null, sending: null, ...view }} isAsked={isAsked} rests={rests} /></IntlProvider>);
   return box;
 }
 const text = () => screen.getByTestId('talk-box-text');
@@ -111,6 +113,17 @@ it('says every refusal in its own sentence, with the way to the terminal where o
     return isOffered ? [code] : [];
   });
   expect(offers.toSorted()).toEqual(['talk-send-agent-gone', 'talk-send-half-typed', 'talk-send-line-not-found', 'talk-send-menu-stands', 'talk-send-no-talk', 'talk-send-not-heard', 'talk-stop-agent-gone', 'talk-stop-line-not-found', 'talk-stop-menu-stands', 'talk-stop-no-talk']);
+});
+
+it('lets go of the refusal by an agent that ended once the box says so itself, and keeps the words', () => {
+  const refused = (code: string): Partial<TalkBoxState> => ({ draft: 'And the tests', notice: { is: 'refused', what: 'send', code } });
+  show(refused('talk-send-agent-gone'), { stands: 'ended' }, false, RESTS);
+  expect(screen.queryByTestId('talk-box-notice')).toBeNull();
+  expect(screen.getByTestId('talk-box-rests')).toHaveTextContent(RESTS.says);
+  expect(text()).toHaveValue('And the tests');
+  cleanup();
+  show(refused('talk-send-half-typed'), { stands: 'ended' }, false, RESTS);
+  expect(screen.getByTestId('talk-box-notice')).toBeInTheDocument();
 });
 
 it('says that a stop was not confirmed, whether Atlas or the page lost its answer', () => {

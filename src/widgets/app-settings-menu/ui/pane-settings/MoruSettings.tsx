@@ -12,13 +12,13 @@ const GROUND_FROM_FOOT_PX = 35;
 
 /** He as the screen draws him: his face in the toolbar's button, or standing at his own size. */
 function MoruStill({ choice }: { choice: MoruOnScreen }) {
-  const t = useTranslations('settingsScreen.moru');
+  const t = useTranslations('moru');
   if (choice === 'faceOnly') {
     return (
       <span className="absolute inset-x-0 top-6 flex justify-center">
-        <span className="flex h-[var(--chrome-tile-size)] items-center gap-1 rounded-[var(--chrome-radius)] border border-[color:var(--chrome-border)] bg-[color:var(--chrome-surface)] pr-2.5 pl-1 text-body text-[color:var(--color-text-secondary)]">
+        <span className="flex h-[var(--chrome-tile-size)] items-center gap-1 rounded-[var(--chrome-radius)] border border-[color:var(--chrome-border)] pr-2.5 pl-1 text-body text-[color:var(--color-text-secondary)]">
           <MoruFace face="portrait" />
-          {t('group')}
+          {t('label')}
         </span>
       </span>
     );

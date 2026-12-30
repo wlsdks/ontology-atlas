@@ -37,6 +37,13 @@ describe("libraryStageLines", () => {
     expect(result.blockedBelow).toBeNull();
   });
 
+  it("tells a folder with pages and no source once that there is nothing to write from", () => {
+    const result = lines(folder([], 3));
+    expect(result.compileCaption).toBe(t("stage.blockedNoSources"));
+    expect(result.blockedBelow).toBeNull();
+    expect(result.steps).toMatchObject({ gather: "next", compile: "waiting", read: "next", leadIndex: 0 });
+  });
+
   it("names a partial read's cure without a number only when one exists", () => {
     expect(lines(folder(["partial"], 1, 0, 1)).partialNote).toBe(t("stage.compile.partialLine"));
     expect(lines(folder(["compiled"], 1)).partialNote).toBeNull();

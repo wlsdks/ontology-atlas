@@ -473,6 +473,7 @@ export function useVaultChoice({
               manifestHandle: null,
               partialTotal: 0,
               example: false,
+              isNewlyMade: false,
             });
           }
           return;
@@ -524,6 +525,7 @@ export function useVaultChoice({
           manifestHandle: null,
           partialTotal: 0,
           example: false,
+          isNewlyMade: false,
         });
       }
     })()
@@ -560,6 +562,7 @@ export function useVaultChoice({
           manifestHandle: null,
           partialTotal: 0,
           example: false,
+          isNewlyMade: false,
         });
       })
       .finally(() => {

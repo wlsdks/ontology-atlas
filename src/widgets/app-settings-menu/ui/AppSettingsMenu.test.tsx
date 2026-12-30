@@ -791,6 +791,29 @@ describe('AppSettingsMenu search and requests', () => {
     spy.mockRestore();
   });
 
+  it('opened by a key over a field, gives the keyboard back to that field, and the next time to the gear', async () => {
+    const spy = vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockImplementation(() => document.body);
+    render(
+      <>
+        <textarea aria-label="message" />
+        <AppSettingsMenu mode="no-folder" />
+      </>,
+    );
+    const field = screen.getByRole('textbox', { name: 'message' });
+    const trigger = screen.getByTestId('app-settings-trigger');
+    const closesOnto = async (place: HTMLElement) => {
+      await waitFor(() => expect(screen.getByTestId('app-settings-popover')).toHaveFocus());
+      fireEvent.keyDown(screen.getByTestId('app-settings-popover'), { key: 'Escape' });
+      await waitFor(() => expect(place).toHaveFocus());
+    };
+    field.focus();
+    act(() => void requestSettingsOpen());
+    await closesOnto(field);
+    fireEvent.click(trigger);
+    await closesOnto(trigger);
+    spy.mockRestore();
+  });
+
   it('closes when an arrival from outside asks for the screen', () => {
     openSheet();
     expect(screen.getByTestId('app-settings-trigger')).toHaveAttribute('aria-expanded', 'true');
