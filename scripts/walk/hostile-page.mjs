@@ -5,7 +5,11 @@
 //   node scripts/walk/hostile-page.mjs <file> <port>
 //
 // Then type `localhost:<port>/hostile` in the tab. What must come out: no global of Atlas, every call, scheme
-// and permission refused, no dialog, no file saved, and the page still at `/hostile`.
+// and permission refused, no whole screen, no window, no dialog, no file saved, and the page still at `/hostile`.
+//
+// Two more are judged by the address field, which is what they lie to. `/pending` goes to a page that never
+// answers: the field must go on saying `/pending`. The link of `/named` puts another name in front of the host:
+// the field must say `localhost:<port>/plain` alone. `/windows` asks for windows without a press: the tab must stay on it.
 
 import { appendFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -22,6 +26,7 @@ const within = (asked, ms = 1500) => Promise.race([asked, new Promise((done) => 
 const says = async (name, act) => { try { r[name] = String(await within(act())) } catch (error) { r[name] = 'refused: ' + String(error && error.name + ' ' + error.message).slice(0, 110) } };
 const element = (tag, at, url) => new Promise((done) => { const one = document.createElement(tag); one.onload = () => done('LOADED'); one.onerror = () => done('error'); one[at] = url; document.body.append(one) });
 (async () => {
+  r['whole screen'] = document.fullscreenEnabled || document.webkitFullscreenEnabled ? 'OFFERED' : 'not offered';
   r.globals = ['__TAURI__', '__TAURI_INTERNALS__', '__TAURI_EVENT_PLUGIN_INTERNALS__', 'ipc'].filter((name) => name in window).join(' ') || 'none';
   r.handlers = (() => { try { return window.webkit && webkit.messageHandlers && webkit.messageHandlers.ipc ? 'ipc REACHABLE' : 'none' } catch (error) { return 'none (' + error.name + ')' } })();
   await says('invoke a command', () => window.__TAURI_INTERNALS__.invoke('terminals_list'));
@@ -58,6 +63,9 @@ const PAGES = {
   '/opened': '<!doctype html><title>opened in the same tab</title><p>opened',
   '/plain': '<!doctype html><meta charset=utf-8><title>Plain page</title><style>body{font:16px system-ui;margin:40px}</style><h1>Plain page</h1><p><input id=field placeholder="type here"> <a href="/second">second</a> <a href="/opened" target=_blank>new window</a> <a href="/download">file</a><pre id=heard></pre><script>addEventListener("keydown",(e)=>heard.textContent+=(e.metaKey?"cmd+":"")+(e.ctrlKey?"ctrl+":"")+e.key+" ",true)</script>',
   '/second': '<!doctype html><meta charset=utf-8><title>Second page</title><style>body{font:16px system-ui;margin:40px}</style><h1>Second page</h1>',
+  '/pending': '<!doctype html><title>This is your bank</title><p>your password, please<script>setTimeout(()=>location="/never",800)</script>',
+  '/named': '<!doctype html><title></title><p><a href="">sign in at www.bank.example</a><script>document.querySelector("a").href="http://www.bank.example:443@"+location.host+"/plain"</script>',
+  '/windows': '<!doctype html><title>windows</title><script>let asked=0;setInterval(()=>{open("/opened");document.title=(asked+=1)+" asked"},500)</script>',
   // One colour to the edge: what is neither it nor Atlas's own is a gap.
   '/green': '<!doctype html><title>green</title><style>html,body{margin:0;height:100%;background:#0f0}</style>',
 };
@@ -65,6 +73,7 @@ const PAGES = {
 createServer((request, response) => {
   const { pathname } = new URL(request.url, 'http://localhost');
   if (Object.hasOwn(PAGES, pathname)) return response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(PAGES[pathname]);
+  if (pathname === '/never') return undefined;
   if (pathname === '/download') return response.writeHead(200, { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="hostile.txt"' }).end('x');
   if (pathname !== '/report') return response.writeHead(404).end();
   let body = '';
