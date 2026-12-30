@@ -1,4 +1,3 @@
-import { X } from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslations } from 'use-intl';
 
@@ -6,6 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import type { RunningAsk } from '@/shared/lib/work-status/signals/running-board';
 import { pidOfAgentKey } from '@/shared/lib/work-status/signals/running-board';
 import { Button } from '@/shared/ui';
+import { CloseButton } from '@/shared/ui/controls/close-button';
 import { MiddleCut } from '@/shared/ui/middle-cut-name/middle-cut-name';
 import { sessionColour, SessionTile, useLastWords, useOpenFor, type Monitor, type MonitorSession, type SessionFacts, type Uses } from '@/widgets/work-monitor';
 
@@ -100,7 +100,7 @@ export function SessionArea({ monitor, session, unit, of, nowMs, onClose, onOpen
       <AreaHead sign={<SessionTile number={session.number} hue={session.hue} size={24} />} title={<span title={session.name}>{session.name}</span>} second={<Second session={session} nowMs={nowMs} />}
         actions={(
           <>
-            <Button size="sm" variant="ghost" data-testid="computer-close-session" aria-label={own('glance.close')} title={own('glance.close')} onClick={onClose} className="w-8 px-0"><X aria-hidden className="size-4" /></Button>
+            <CloseButton label={own('glance.close')} data-testid="computer-close-session" onClick={onClose} />
             <Button size="sm" variant="primary" data-testid="computer-open-session" onClick={onOpen}>{own('openSession')}</Button>
           </>
         )} />
