@@ -504,6 +504,16 @@
     "textKept": "你输入的内容仍然保留。",
     "both": "{first}{then}"
   },
+  "subagents": {
+    "label": "子智能体",
+    "working": "{count} 个子智能体正在工作",
+    "allDone": "子智能体都已完成",
+    "done": "{count} 个子智能体已完成",
+    "doneToo": "{count} 个已完成",
+    "needsYou": "请回答",
+    "given": "分到的任务",
+    "viewOnly": "子智能体的记录只能查看"
+  },
   "signInLapsed": {
     "says": "{name, select, none {终端账户} other {{name} 账户}}的登录已失效，因此已停止。",
     "press": "重新登录",

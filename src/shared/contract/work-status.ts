@@ -1034,6 +1034,10 @@ lastRecordAtMs: number | null, toolUses: Array<ToolUseStep>,
  */
 number: number,
 /**
+ * The id its file and its hooks name it by; absent while the steps read is off.
+ */
+id?: string,
+/**
  * Its `description`; absent while the steps read is off.
  */
 task?: PlainText | null,

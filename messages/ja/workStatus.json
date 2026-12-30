@@ -504,6 +504,16 @@
     "textKept": "入力した内容は残っています。",
     "both": "{first}{then}"
   },
+  "subagents": {
+    "label": "サブエージェント",
+    "working": "サブエージェント{count}件が作業中",
+    "allDone": "サブエージェントはすべて終わりました",
+    "done": "終わったサブエージェント{count}件",
+    "doneToo": "終わった{count}件",
+    "needsYou": "回答してください",
+    "given": "任された作業",
+    "viewOnly": "サブエージェントの記録は見るだけです"
+  },
   "signInLapsed": {
     "says": "{name, select, none {ターミナルのアカウント} other {{name}のアカウント}}のログインが切れたため、停止しました。",
     "press": "もう一度ログイン",

@@ -1,4 +1,5 @@
 import type { AgentStanding, Moment, OpenAsk, TalkStanding, TalkView, TaskAsk } from '@/shared/contract/task-asks';
+import type { RunningSubagent } from '@/shared/lib/work-status/signals/running-board';
 
 import { LISTED_WITHIN_MS } from '../work/task-asks';
 
@@ -46,3 +47,14 @@ export function rowStandingApart(told: AgentStanding | undefined, asks: readonly
  */
 export const asksSinceDone = (stands: RowStanding | null, listedWaiting: boolean, listedAtMs: number, nowMs: number): boolean =>
   stands?.is === 'done' && listedWaiting && listedAtMs > stands.atMs && nowMs - stands.atMs > LISTED_WITHIN_MS;
+
+/**
+ * An agent that answered while its subagents go on has not done its work: each of their ends gives it a turn of its own.
+ * The list that tells of them came at `listedAtMs`; one from before the answer still has those that led to it.
+ */
+export const withThoseAtWork = (stands: RowStanding | null, subagents: readonly Pick<RunningSubagent, 'activity'>[], listedAtMs: number): RowStanding | null =>
+  stands?.is === 'done' && listedAtMs > stands.atMs && subagents.some(({ activity }) => activity !== 'quiet') ? { is: 'works' } : stands;
+
+/** Whether what the agent said at `atMs` came while subagents that go on now were at work already, so that it is no end. */
+export const isSaidMeanwhile = (atMs: number, subagents: readonly Pick<RunningSubagent, 'activity' | 'startedAtMs'>[]): boolean =>
+  subagents.some(({ activity, startedAtMs }) => activity !== 'quiet' && startedAtMs !== null && startedAtMs < atMs);

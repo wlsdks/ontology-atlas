@@ -9,6 +9,8 @@ const ACTS: readonly Act[] = ['changed', 'ran', 'read', 'used'];
 
 /** The steps of one kind between two texts, folded to one row. */
 export interface StepsOfKind {
+  /** The same as long as the row is the same one. */
+  key: string;
   act: Act;
   /** Files, or steps where they name none. */
   count: number;
@@ -89,14 +91,34 @@ function linesOf(act: Act, steps: readonly StepLine[]): StepsOfKind['lines'] {
 const isRunAgain = ({ body: { step } }: StepLine, later: readonly StepLine[]): boolean =>
   step.command !== null && !step.isCut && later.some((other) => isDone(other) && !other.body.step.isCut && other.body.step.command === step.command);
 
+/** `later`: every step after each, among which a command that failed may have gone through. */
+function rowOf(key: string, act: Act, own: readonly StepLine[], since: readonly StepLine[] = []): StepsOfKind {
+  const failed = own.flatMap((line, at) => (line.body.state === 'failed' ? [{ line, later: [...own.slice(at + 1), ...since] }] : []));
+  const passedSince = act === 'ran' && failed.length > 0 && failed.every(({ line, later }) => isRunAgain(line, later));
+  return { key, act, ...named(act, own), failed: failed.length, passedSince, lines: linesOf(act, own), steps: own };
+}
+
 const kindsOf = (steps: readonly StepLine[]): StepsOfKind[] =>
   ACTS.flatMap((act) => {
     const own = steps.filter(({ body }) => actOf(body.step) === act);
-    if (own.length === 0) return [];
-    const failed = own.flatMap((line, at) => (line.body.state === 'failed' ? [{ line, later: own.slice(at + 1) }] : []));
-    const passedSince = act === 'ran' && failed.length > 0 && failed.every(({ line, later }) => isRunAgain(line, later));
-    return [{ act, ...named(act, own), failed: failed.length, passedSince, lines: linesOf(act, own), steps: own }];
+    return own.length === 0 ? [] : [rowOf(act, act, own)];
   });
+
+/** One subagent's steps in the order they were done, those of one kind in a row as one: it says no words between them. */
+export function recordOf(lines: readonly TalkLine[], subagent: string): { rows: StepsOfKind[]; now: StepLine | null } {
+  const steps = lines.flatMap((line) => (line.body.kind === 'step' && line.body.step.helper?.id === subagent ? [line as StepLine] : []));
+  const over = steps.filter(({ body }) => body.state !== 'runs');
+  const parts: { from: number; own: StepLine[] }[] = [];
+  over.forEach((line, at) => {
+    const last = parts.at(-1);
+    if (last && actOf(last.own[0]!.body.step) === actOf(line.body.step)) last.own.push(line);
+    else parts.push({ from: at, own: [line] });
+  });
+  return {
+    rows: parts.map(({ from, own }) => rowOf(own[0]!.id, actOf(own[0]!.body.step), own, over.slice(from + own.length))),
+    now: steps.findLast(({ body }) => body.state === 'runs') ?? null,
+  };
+}
 
 const firstLine = (text: string): string => text.split('\n').find((line) => line.trim() !== '')?.replace(/^#+\s+/, '').trim() ?? '';
 const aboutBrief = (asked: Brief): string =>

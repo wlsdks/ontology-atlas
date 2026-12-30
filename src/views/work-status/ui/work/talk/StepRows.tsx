@@ -100,14 +100,14 @@ function KindRow({ kind: { act, count, names, more, failed, passedSince, lines }
 
 /** The steps between two texts as one body. `isJoined`: under the message that set them off. */
 export const StepRows = memo(function StepRows({ of, kinds, isJoined, onPress }: { of: TalkOf; kinds: readonly StepsOfKind[]; isJoined: boolean; onPress: () => void }) {
-  const [open, setOpen] = useState<StepsOfKind['act'] | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
   const listId = useId();
   return (
     <ChatToolRun isJoined={isJoined}>
       {kinds.map((kind) => (
-        <div key={kind.act}>
-          <KindRow kind={kind} isOpen={kind.act === open} controls={`${listId}-${kind.act}`} onPress={() => { onPress(); setOpen(kind.act === open ? null : kind.act); }} />
-          <div id={`${listId}-${kind.act}`} className="pb-2 pl-8 pr-3 empty:hidden">{kind.act === open ? kind.steps.map((line) => <StepRow key={line.id} of={of} line={line} isAlone={kind.steps.length === 1} onPress={onPress} />) : null}</div>
+        <div key={kind.key}>
+          <KindRow kind={kind} isOpen={kind.key === open} controls={`${listId}-${kind.key}`} onPress={() => { onPress(); setOpen(kind.key === open ? null : kind.key); }} />
+          <div id={`${listId}-${kind.key}`} className="pb-2 pl-8 pr-3 empty:hidden">{kind.key === open ? kind.steps.map((line) => <StepRow key={line.id} of={of} line={line} isAlone={kind.steps.length === 1} onPress={onPress} />) : null}</div>
         </div>
       ))}
     </ChatToolRun>
