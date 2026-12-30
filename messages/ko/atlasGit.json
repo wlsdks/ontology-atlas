@@ -26,6 +26,7 @@
   "sessionNodesRemoved": "개념 삭제 {count}",
   "sessionEdgesAdded": "관계 추가 {count}",
   "sessionEdgesRemoved": "관계 삭제 {count}",
+  "commitNotHere": "이 저장소에 없는 커밋이에요: {hash}",
   "copied": "복사했어요",
   "scopeNotice": "폴더가 속한 저장소 전체를 다루는 화면이에요.",
   "initWhatHappens": "만들면 이 폴더 안에 .git 폴더 하나가 생겨요. 파일은 그대로 있고, 커밋은 Push하기 전까지 이 컴퓨터에만 있어요.",

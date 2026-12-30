@@ -23,8 +23,8 @@ import { TicketsPage } from './TicketsPage';
 const invoke = vi.hoisted(() => ({ now: (_command: string, _input?: unknown): Promise<unknown> => Promise.reject(new Error('nothing answers')) }));
 vi.mock('@tauri-apps/api/core', async (original) => ({ ...(await original<object>()), invoke: (command: string, input?: unknown) => invoke.now(command, input), isTauri: () => true, Channel: class { onmessage = () => {}; } }));
 
-const repository = vi.hoisted(() => ({ root: '/shop' }));
-vi.mock('@/features/harness-report', async (original) => ({ ...(await original<object>()), useCodeRepository: () => ({ root: repository.root, goneProject: null, attempt: 0, readAgain: () => undefined }) }));
+const repository = vi.hoisted(() => ({ root: '/shop', isShownInGit: true }));
+vi.mock('@/features/harness-report', async (original) => ({ ...(await original<object>()), useCodeRepository: () => ({ root: repository.root, isShownInGit: repository.isShownInGit, goneProject: null, attempt: 0, readAgain: () => undefined }) }));
 
 const LANGUAGES = { en, ja, ko, zh };
 const RULE: Extract<TicketsRuleOutput, { kind: 'read' }> = { kind: 'read', files: ['AGENTS.md'], havingIt: [], isNew: false, text: 'Write a ticket first.', seen: 'x' };
@@ -95,6 +95,7 @@ const openFolder = (path: string, files: FixedVault['agentConfigStatus']): Fixed
 
 beforeEach(() => {
   repository.root = '/shop';
+  repository.isShownInGit = true;
   asked.settled = [];
   asked.opened = [];
   asked.written = [];
@@ -207,6 +208,22 @@ describe('a left line that became a ticket', () => {
     await show('/ko/tickets/?ticket=T-1');
     fireEvent.click(within(await settledLine()).getByRole('button', { name: ko.tickets.undo }));
     expect((await within(await settledLine()).findByRole('alert')).textContent).toBe(ko.tickets.leftFailed);
+  });
+});
+
+describe('the commits of a ticket', () => {
+  it.each([true, false])('lead to Git where it shows their repository, which is %s', async (isShownInGit) => {
+    repository.isShownInGit = isShownInGit;
+    const made = [{ commit: 'c'.repeat(40), subject: 'keep the cart', madeAt: '2026-12-28T05:30:00.000Z' }];
+    shop([rowOf('T-1', { state: 'merged', landedAt: '2026-12-28T06:00:00.000Z' })], { opened: { commits: { base: null, newest: made[0]!.commit, newestAt: made[0]!.madeAt, landed: 'd'.repeat(40), made } } });
+    await show('/ko/tickets/?ticket=T-1');
+    fireEvent.click(await screen.findByTestId('ticket-tab-history'));
+    const history = await screen.findByTestId('ticket-history');
+    expect(history.textContent).toContain('keep the cart');
+    expect(history.textContent).toContain('cccccccc');
+    expect(history.textContent).toContain('dddddddd');
+    expect(within(history).queryAllByRole('link')).toHaveLength(isShownInGit ? 2 : 0);
+    expect(screen.queryByTestId('ticket-see-changes') !== null).toBe(isShownInGit);
   });
 });
 

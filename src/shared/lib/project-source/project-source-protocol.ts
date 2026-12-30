@@ -76,7 +76,11 @@ export type ProjectSourceBinding = { projectSlug: string, sourceId: string,
 /**
  * The private folder; it never enters a receipt or a handoff.
  */
-rootPath: string, kind: SourceKind, boundAt: string, };
+rootPath: string, kind: SourceKind, boundAt: string,
+/**
+ * Whether the repository around the open folder holds it too; `false` where that cannot be told.
+ */
+isOfOpenRepository: boolean, };
 
 /**
  * A recorded folder that is not on the disk. The record is kept, and counts again once it is back.
