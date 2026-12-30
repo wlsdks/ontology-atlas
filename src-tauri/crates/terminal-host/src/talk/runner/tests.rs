@@ -657,6 +657,27 @@ fn a_question_of_a_helper_that_was_refused_in_the_terminal_goes() {
 }
 
 #[test]
+fn a_question_of_a_helper_stands_while_another_ones_end_begins_a_turn() {
+    let mut goes_on = stop("One moment.");
+    goes_on["background_tasks"] = json!([{ "type": "subagent" }]);
+    let mut scene = Scene::play(&in_order()[..4]);
+    scene.heard(4, &of_a_helper(tool("PreToolUse", "h-1", "Bash", &count())));
+    scene.heard(5, &goes_on);
+    scene.heard(6, &of_a_helper(asks("Bash", &count())));
+    scene.heard(7, &prompt("<task-notification>\n</task-notification>"));
+    scene.heard(8, &words("t9", "m9", 0, true, "One of two is over."));
+    assert_eq!(scene.talk.view().asks.len(), 1, "a turn runs");
+    scene.heard(9, &goes_on);
+    assert_eq!(scene.talk.view().asks.len(), 1, "it is over");
+    assert_eq!(scene.talk.view().stands, TalkStanding::AsksElsewhere);
+    scene.heard(
+        10,
+        &of_a_helper(tool("PostToolUse", "h-1", "Bash", &count())),
+    );
+    assert!(scene.talk.view().asks.is_empty(), "answered");
+}
+
+#[test]
 fn a_question_of_a_helper_goes_where_the_turn_was_over_before_it_asked() {
     let mut scene = Scene::play(&in_order()[..4]);
     let mut goes_on = stop("One moment.");

@@ -514,6 +514,16 @@
     "textKept": "What you typed is kept.",
     "both": "{first} {then}"
   },
+  "subagents": {
+    "label": "Subagents",
+    "working": "{count, plural, =1 {1 subagent at work} other {{count} subagents at work}}",
+    "allDone": "Every subagent is done",
+    "done": "{count, plural, =1 {1 subagent done} other {{count} subagents done}}",
+    "doneToo": "{count} done",
+    "needsYou": "Needs your answer",
+    "given": "Its task",
+    "viewOnly": "A subagent’s record can only be read"
+  },
   "signInLapsed": {
     "says": "Stopped: {name, select, none {the terminal account} other {the {name} account}} is no longer signed in.",
     "press": "Sign in again",

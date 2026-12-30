@@ -396,6 +396,13 @@ impl Runner {
     }
 
     fn begin(&mut self, began: SaidAt, unheard: Option<ItemKey>) -> ItemKey {
+        let turn = self.open_turn(began, unheard);
+        // One that a helper was refused in the terminal is told by nothing else.
+        self.asks_over(began, |open| open.waits == Waits::InTheTerminal);
+        turn
+    }
+
+    fn open_turn(&mut self, began: SaidAt, unheard: Option<ItemKey>) -> ItemKey {
         if let Some(last) = self.turns.back_mut().filter(|turn| turn.over.is_none()) {
             last.over = Some(Over {
                 at: began,
@@ -415,8 +422,6 @@ impl Runner {
             self.turns.pop_front();
         }
         self.say(began, Said::Works { turn: turn.clone() });
-        // One that a helper was refused in the terminal is told by nothing else.
-        self.asks_over(began, |open| open.waits == Waits::InTheTerminal);
         turn
     }
 
@@ -521,10 +526,16 @@ impl Runner {
         }
         let is_at_rest = |last: &OwnTurn| last.over.as_ref().is_some_and(|over| over.at <= at);
         if self.turns.back().is_none_or(is_at_rest) {
-            match named {
-                Some(named) => self.turn_by_its_name(at, named),
-                None => self.begin(at, None),
-            };
+            if let Some(named) = named {
+                self.turn_by_its_name(at, named);
+                return;
+            }
+            self.open_turn(at, None);
+            // One helper's end begins it, and another's question stands on.
+            let is_own = |open: &OpenAsk| open.agent.is_none();
+            self.asks_over(at, |open| {
+                open.waits == Waits::InTheTerminal && is_own(open)
+            });
         }
     }
 
