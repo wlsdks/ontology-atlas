@@ -4,7 +4,7 @@ export const rules = [
     command: 'pnpm exec playwright test tests/e2e/gateway/download-scroll-budget.spec.ts',
     reason: "the overview's scroll frame budget changed",
     matches: [
-      /^src\/views\/download\/ui\/overview\/(?:[\w-]+\/)*(?![^/]*\.test\.)[\w.-]+\.(?:tsx?|css)$/,
+      /^src\/views\/download\/(?:ui\/(?:overview|play|chapters)|lib\/play)\/(?![^/]*\.test\.)[\w.-]+\.(?:tsx?|css|json)$/,
     ],
   },
   {
@@ -12,15 +12,15 @@ export const rules = [
     command: 'pnpm exec playwright test tests/e2e/gateway/download-still.spec.ts',
     reason: "the overview's reduced-motion and no-script stillness changed",
     matches: [
-      /^src\/views\/download\/ui\/overview\/(?:[\w-]+\/)*(?![^/]*\.test\.)[\w.-]+\.(?:tsx?|css)$/,
+      /^src\/views\/download\/(?:ui\/(?:overview|play|chapters)|lib\/play)\/(?![^/]*\.test\.)[\w.-]+\.(?:tsx?|css|json)$/,
     ],
   },
   {
     order: 5210,
     command: 'pnpm exec playwright test tests/e2e/gateway/overview.spec.ts',
-    reason: "the overview's places, its rail, its pictures or its old anchors changed",
+    reason: "the overview's played window, its chapters, its pictures or its old anchors changed",
     matches: [
-      /^src\/views\/download\/ui\/overview\/(?:[\w-]+\/)*(?![^/]*\.test\.)[\w.-]+\.(?:tsx?|css)$/,
+      /^src\/views\/download\/(?:ui\/(?:overview|play|chapters)|lib\/play)\/(?![^/]*\.test\.)[\w.-]+\.(?:tsx?|css|json)$/,
       /^src\/i18n\/boot-script\.ts$/,
       /^src\/shared\/config\/destinations\.ts$/,
       /^public\/gateway\/overview\//,
