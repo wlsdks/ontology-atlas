@@ -165,11 +165,13 @@ export interface CleanUpFake {
   bytes: number[];
   /** The worktree whose build output cannot be deleted. */
   failsAt?: string;
+  /** The removal stays at this target for a look. */
+  removalHoldsAt?: number;
   /** The clear stays at this folder for a look. */
   holdsAt?: number;
   stepMs?: number;
   /** The other repositories opened in Atlas, each with the build cache that can go there. */
-  others?: { path: string; cacheBytes: number; isRefused?: boolean }[];
+  others?: { path: string; cacheBytes: number; isRefused?: boolean; /** The size on the page is known no more at the first press. */ isChanged?: boolean }[];
 }
 
 export interface OpenOptions {
@@ -433,10 +435,11 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       other.cacheBytes = 0;
       return [{ kind: "done", did: { freeBytes, extent: "whole" } }];
     };
-    const removeAsSaid = async ({ plan, removedBytes, stepMs = 40 }: CleanUpFake, tell: (step: Step<"work_status_cleanup">) => void) => {
+    const removeAsSaid = async ({ plan, removedBytes, removalHoldsAt, stepMs = 40 }: CleanUpFake, tell: (step: Step<"work_status_cleanup">) => void) => {
       const ends: Became<"work_status_cleanup">[] = [];
       for (const n of plan.remove.keys()) {
         tell({ n, became: null });
+        if (n === removalHoldsAt) return new Promise<never>(() => {});
         await waitFor(stepMs);
         const freeBeforeBytes = state.buildOutput.kind === "offered" ? state.buildOutput.freeBytes : 0;
         const freeAfterBytes = freeBeforeBytes + (removedBytes[n] ?? 0);
@@ -547,7 +550,13 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         offer: ({ step, repositoryPath }) => {
           pressedStep = step;
           clearsIn = repositoryPath;
-          if (others.has(clearsIn)) return { shown: { worktreeIds: ["main"], clearId: "clear" } };
+          const other = others.get(clearsIn);
+          if (other?.isChanged) {
+            other.isChanged = false;
+            other.cacheBytes += 4_000_000_000;
+            return { refused: { code: "build-output-reading-unknown", class: "changed", retry: { kind: "never" } } };
+          }
+          if (other) return { shown: { worktreeIds: ["main"], clearId: "clear" } };
           return { shown: { worktreeIds: cleanUp?.worktreeIds ?? [], clearId: "clear" } };
         },
         press: async (tell) => {

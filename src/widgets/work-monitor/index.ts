@@ -1,4 +1,4 @@
-export { canPutBack, fetchCleanupPlan, followCleanup, IDLE_CLEANUP, isCleanupBusy, putBackAsked, putBackCount, putBackRemoved, removeShown, useCleanup, useCutOffRemoval, type CleanupState } from './model/cleanup-run';
+export { canPutBack, fetchCleanupPlan, followCleanup, IDLE_CLEANUP, isCleanupBusy, putBackAsked, putBackCount, putBackRemoved, removedCount, removeShown, useCleanup, useCutOffRemoval, type CleanupState } from './model/cleanup-run';
 export { PLAIN_ADDRESS, searchWith } from './model/monitor-address';
 export { type AskAnswer, type Monitor, type MonitorActions, type MonitorAddress, type MonitorGo, type MonitorSession, type SessionHue } from './model/monitor-view';
 export { sessionListLine, type SessionListLine } from './model/session-list-line';

@@ -323,14 +323,18 @@ const removalOver = (): Promise<void> => new Promise((resolve) => {
 /**
  * Removes what is merged for a page that showed each in `shown`, by its key with whether it had a worktree, and
  * whose press is the yes. An offer is pressed whole, so `foundMore`, where the fetch found one the page did not show
- * or not so, removes nothing. `left`: the
- * question about a cut-off removal was let go, or another cleanup goes on.
+ * or not so, removes nothing. `left`: the question about a cut-off removal was let go, or another cleanup goes on.
+ * `stopped`: `signal` came before the first folder; one that comes later ends nothing here.
  */
-export async function removeShown(repositoryPath: string, shown: ReadonlyMap<string, boolean>): Promise<{ came: 'over'; free: CleanupState['free'] } | { came: 'foundMore' | 'left' }> {
+export async function removeShown(repositoryPath: string, shown: ReadonlyMap<string, boolean>, signal: AbortSignal): Promise<{ came: 'over'; free: CleanupState['free'] } | { came: 'foundMore' | 'left' | 'stopped' }> {
   if (isCleanupBusy(state)) return { came: 'left' };
   const over = () => ({ came: 'over' as const, free: state.free });
   const offered = await offerFor(repositoryPath, { isOnPage: true });
   if (offered === null) return over();
+  if (signal.aborted) {
+    closeCleanupDialog();
+    return { came: 'stopped' };
+  }
   if (offered.offer.shown.remove.some(({ key, worktree }) => shown.get(key) !== (worktree !== null))) {
     closeCleanupDialog();
     return { came: 'foundMore' };

@@ -53,8 +53,8 @@ export async function measureOther(path: string, shownRoot: string, wait: Wait):
   return { kind: wait.isOver ? 'unmeasured' : 'unread' };
 }
 
-const rowOf = ({ path, name }: OtherRepository, bytes: number, readingId: string): ClearableOther => ({
-  readingId,
+const rowOf = ({ path, name, shownPath }: OtherRepository, bytes: number, readingId: string): ClearableOther => ({
+  readingId, shownPath,
   id: path, planKey: null, name, path, bytes, parts: { cacheBytes: bytes, stayingCacheBytes: 0, nodeModulesBytes: 0, restBytes: 0 }, line: null, server: null, branch: null, lastCommitAtMs: null, isMerged: false,
 });
 

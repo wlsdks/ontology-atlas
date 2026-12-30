@@ -33,6 +33,15 @@ describe('the build cache of a worktree through the clear', () => {
     expect(cacheStanding(A, stopped.get('a'))).toMatchObject({ isGone: false, wentGb: 5, leftGb: 15 });
   });
 
+  it('is told as gone in part where one of its folders stayed', () => {
+    const partly = turn(turn(waitingTurns([A, B]), 0, done, 5), 1, refused('build-output-stays'));
+    expect(cacheStanding(A, partly.get('a'))).toMatchObject({ says: 'partly', isGone: false, wentGb: 5, leftGb: 15, tone: 'stays' });
+  });
+
+  it('keeps why it failed', () => {
+    expect(turn(waitingTurns([A, B]), 2, refused('build-output-delete-failed')).get('b')!.code).toBe('build-output-delete-failed');
+  });
+
   it('is said to be in use where it was refused at its turn', () => {
     expect(cacheStanding(B, turn(waitingTurns([A, B]), 2, refused('build-output-stays')).get('b'))).toMatchObject({ tone: 'stays', says: 'refused' });
   });

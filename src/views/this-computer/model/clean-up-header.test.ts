@@ -13,13 +13,13 @@ const row = (id: string, gb: number): CleanUpRow => ({ id, planKey: `branch:${id
 const ROWS: CleanUpRows = { merged: [row('done', 9.9)], branches: [], cache: [row('large', 20.9), row('small', 8.2)], kept: [], others: [], readingId: 'shown' };
 const NOTHING: CleanUpRows = { merged: [], branches: [], cache: [], kept: [row('main', 5)], others: [], readingId: 'shown' };
 const clearing = (phase: BuildOutputClearing['phase']): BuildOutputClearing => ({ phase, step: 'whole-profile', clearId: 'clear' });
-const turn = (status: CacheStatus): CacheTurn => ({ status, wentBytes: status === 'cleared' ? GB : 0, hasCleared: status === 'cleared', hasFailed: status === 'failed' });
+const turn = (status: CacheStatus): CacheTurn => ({ status, wentBytes: status === 'cleared' ? GB : 0, hasCleared: status === 'cleared', hasFailed: status === 'failed', hasStayed: false, isRemeasured: false, code: null });
 const run = (phase: CleanUpRun['phase'], large: CacheStatus = 'waiting', small: CacheStatus = 'waiting'): CleanUpRun => ({
-  root: '/shop', rows: ROWS, phase, isStopWanted: false, removal: IDLE_CLEANUP, turns: new Map([['large', turn(large)], ['small', turn(small)]]), freeBeforeBytes: 0, freeBytes: 0, gainedBytes: 12.7 * GB,
+  root: '/shop', rows: ROWS, phase, isStopWanted: false, removal: IDLE_CLEANUP, turns: new Map([['large', turn(large)], ['small', turn(small)]]), freeBeforeBytes: 0, freeBytes: 0, gainedBeforeBytes: 0, gainedBytes: 12.7 * GB,
 });
 const removed = { ...IDLE_CLEANUP, root: '/shop', phase: 'done' as const, rows: [{ item: { key: 'branch:done' }, status: 'removed' } as unknown as CleanupRow] };
 /** `run` tells of the cleanup in the slot unless it says another. */
-const state = ({ run: pressed = null, ...patch }: Partial<HeaderFacts> = {}) => headerStateOf({ isAnswered: true, isMeasuring: false, rows: ROWS, isElsewhere: false, cleanup: IDLE_CLEANUP, clearing: null, isRuleOn: false, hasFoundMore: false, changed: null, root: '/shop', hasOrigin: true, fetch: 'none', ...patch, run: pressed?.removal === IDLE_CLEANUP ? { ...pressed, removal: patch.cleanup ?? IDLE_CLEANUP } : pressed });
+const state = ({ run: pressed = null, ...patch }: Partial<HeaderFacts> = {}) => headerStateOf({ isAnswered: true, isMeasuring: false, rows: ROWS, isElsewhere: false, cleanup: IDLE_CLEANUP, clearing: null, isRuleOn: false, hasFoundMore: false, root: '/shop', hasOrigin: true, fetch: 'none', ...patch, run: pressed?.removal === IDLE_CLEANUP ? { ...pressed, removal: patch.cleanup ?? IDLE_CLEANUP } : pressed });
 
 it('offers the sum of the rows, each rounded down, and nothing while it measures or where nothing can go', () => {
   expect(state()).toMatchObject({ kind: 'ready', sizeGb: 37 });
@@ -35,9 +35,12 @@ it('offers no press while a clear or a cleanup goes on that was not pressed here
   expect(state({ cleanup: { ...IDLE_CLEANUP, phase: 'removing' } })).toMatchObject({ kind: 'working', act: 'removing', canStop: false });
 });
 
-it('says each step of a press, and has a stop only from the build cache on', () => {
+it('says each step of a press, each but the removal with a stop, and counts every line of its card', () => {
   expect(state({ run: run('removing'), cleanup: { ...IDLE_CLEANUP, phase: 'fetching' } }).kind).toBe('checking');
   expect(state({ run: run('removing'), cleanup: { ...IDLE_CLEANUP, phase: 'removing' } })).toMatchObject({ act: 'removing', turn: { at: 1, of: 3 }, canStop: false });
+  expect(state({ run: { ...run('removing'), isStopWanted: true }, cleanup: { ...IDLE_CLEANUP, phase: 'removing' } }).kind).toBe('stopping');
+  const branches = ['a', 'b'].map((name) => ({ planKey: name, name, lastCommitAtMs: null }));
+  expect(state({ run: { ...run('removing'), rows: { ...ROWS, branches } }, cleanup: { ...IDLE_CLEANUP, phase: 'removing' } })).toMatchObject({ turn: { at: 1, of: 5 } });
   expect(state({ run: run('clearing', 'cleared', 'clearing'), cleanup: removed, clearing: clearing('clearing') })).toMatchObject({ act: 'clearing', turn: { at: 3, of: 3 }, canStop: true });
   expect(state({ run: run('clearing'), cleanup: removed, clearing: clearing('stopping') }).kind).toBe('stopping');
   expect(state({ run: run('clearing'), cleanup: removed, clearing: clearing('awaiting-space') }).kind).toBe('awaiting');
@@ -84,8 +87,21 @@ it('offers Fetch while nothing merged stands and there is an origin, and says wh
   expect(state({ rows: NOTHING, fetch: 'failed' })).toMatchObject({ kind: 'nothing', hasFetchFailed: true });
 });
 
-it('says that sizes changed, and what was freed all the same', () => {
-  expect(state()).toMatchObject({ changedAfterGb: null });
-  expect(state({ changed: { gainedBytes: null } })).toMatchObject({ kind: 'ready', changedAfterGb: 0 });
-  expect(state({ rows: NOTHING, changed: { gainedBytes: 9.5 * GB } })).toMatchObject({ kind: 'nothing', changedAfterGb: 9 });
+it('counts all that the press deletes, and only what it has', () => {
+  expect(state()).toMatchObject({ takes: { trees: 1, branches: 0, caches: 2 } });
+  const merged = [{ ...row('done', 9), branch: 'feat/done' }];
+  expect(state({ rows: { ...ROWS, merged, branches: [{ planKey: 'x', name: 'x', lastCommitAtMs: null }] } })).toMatchObject({ takes: { trees: 1, branches: 2, caches: 2 } });
+});
+
+it('says stopped, and offers the merged that the stop left with the rest', () => {
+  const kept = { ...IDLE_CLEANUP, root: '/shop', phase: 'fetching' as const };
+  const stopped = { ...run('ended'), isStopWanted: true, gainedBytes: 0 };
+  expect(state({ run: stopped, cleanup: kept })).toMatchObject({ isStopped: true, gainedGb: null, left: { why: 'stopped', sizeGb: 37, hasMerged: true } });
+  expect(state({ run: { ...run('ended', 'cleared', 'cleared'), isStopWanted: true }, cleanup: removed })).toMatchObject({ isStopped: false, left: null });
+});
+
+it('offers nothing while a size is read again, tells what failed beside it, and then offers the new size', () => {
+  expect(state({ run: { ...run('ended', 'changed', 'failed'), removal: null } })).toMatchObject({ sizes: 'reading', left: null, failed: 'cache' });
+  const again = { ...run('ended', 'waiting', 'stays'), removal: null };
+  expect(state({ run: { ...again, turns: new Map([...again.turns, ['large', { ...turn('waiting'), isRemeasured: true }]]) } })).toMatchObject({ sizes: 'readAgain', isStopped: false, left: { why: 'changed', sizeGb: 20 } });
 });

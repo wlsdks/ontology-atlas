@@ -28,6 +28,8 @@ test("one press sends both acts once and in order, the rows say what went, and t
   const rows = page.getByTestId("clean-up-row");
   await expect(rows).toHaveCount(5);
   await expect(page.locator('[data-testid="clean-up-row"][data-gone]')).toHaveCount(5);
+  await expect(page.getByTestId("clean-up-says"), "the pressed button is gone, and the keyboard goes on from its place").toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(page.getByTestId("clean-up-put-back")).toBeFocused();
   await expect(page.getByTestId("clean-up-named"), "the card of the press stays as what was done").toHaveCount(6);
   await expect(page.locator('[data-testid="clean-up-named"][data-gone]')).toHaveCount(6);

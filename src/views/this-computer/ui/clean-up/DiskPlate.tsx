@@ -11,6 +11,7 @@ const HEIGHT = 92;
 const SIDE = 16;
 /** What a word with its figure needs inside a part. */
 const WORD = 130;
+const GOES_WORD = 165;
 const FREE_WORD = 108;
 const LEAST_PART = 2;
 const GAP = 2;
@@ -50,8 +51,10 @@ export function DiskPlate({ shares, last, width }: { shares: DiskShares | null; 
   const pixels = (gb: number) => (shares && shares.totalGb > 0 ? (gb / shares.totalGb) * barWidth : 0);
   const used = shares ? pixels(shares.usedGb) : 0;
   const goes = shares && shares.goesGb > 0 ? Math.max(LEAST_PART, pixels(shares.goesGb)) : 0;
-  const isInside = goes >= WORD;
-  const freeWidth = barWidth - used - goes - GAP;
+  // What went is cut off its end, so the words need room in what is left of it.
+  const goesLeft = shares && shares.goesGb > 0 ? goes * (shares.goesLeftGb / shares.goesGb) : 0;
+  const isInside = goesLeft >= GOES_WORD;
+  const freeWidth = barWidth - used - goesLeft - GAP;
   const hasFreeWord = freeWidth >= FREE_WORD;
   const hasGoesWord = shares !== null && shares.goesLeftGb > 0 && (isInside || freeWidth >= WORD + FREE_WORD);
   return (
@@ -70,7 +73,7 @@ export function DiskPlate({ shares, last, width }: { shares: DiskShares | null; 
                 {isInside ? <Figure word={t('canGo')} gb={shares.goesLeftGb} left={12} className="text-[color:var(--color-text-on-accent)]" /> : null}
               </motion.span>
             ) : null}
-            {hasGoesWord && !isInside ? <Figure word={t('canGo')} gb={shares.goesLeftGb} left={used + GAP + goes + 14} /> : null}
+            {hasGoesWord && !isInside ? <Figure word={t('canGo')} gb={shares.goesLeftGb} left={used + GAP + goesLeft + 14} /> : null}
             {hasFreeWord ? <Figure word={bar('left')} gb={shares.freeGb} right={14} /> : null}
           </>
         ) : null}

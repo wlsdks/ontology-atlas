@@ -10,7 +10,7 @@ import { type CleanupState, type ServerStops } from '@/widgets/work-monitor';
 import type { CleanUpRow, CleanUpRows } from '../../model/clean-up-rows';
 import type { CleanUpRun } from '../../model/clean-up-run';
 import { barScaleOf, listSizesOf, type PartName } from '../../model/clean-up-sizes';
-import { cacheStanding, staysStanding, type RowStanding } from '../../model/clean-up-turns';
+import { staysStanding, type RowStanding } from '../../model/clean-up-turns';
 import { Box, Strip } from '../frame/Box';
 import { FoldButton } from './FoldButton';
 import { ListRow } from './ListRow';
@@ -22,17 +22,16 @@ import { useRowNow } from './use-row-now';
 import { WholeName } from './WholeName';
 import { WorktreeRow } from './WorktreeRow';
 
-const STAYS_AFTER: ReadonlySet<RowStanding['says']> = new Set(['failed', 'refused']);
+const TOLD_OF_BRANCHES: ReadonlySet<RowStanding['says']> = new Set(['failed', 'refused', 'notYet']);
 const HEIGHTS = { full: { least: 36, most: 56 }, folded: { least: 48, most: 56 } };
-const KEYED = ['cache', 'nodeModules', 'rest'] as const satisfies readonly PartName[];
-
 /** What each ink of a bar is. */
-function Key() {
+function Key({ hasStayingCache }: { hasStayingCache: boolean }) {
   const t = useTranslations('thisComputer.cleanUp');
-  const names: Record<(typeof KEYED)[number], string> = { cache: t('cache'), nodeModules: 'node_modules', rest: t('rest') };
+  const names: Record<PartName, string> = { cache: t('goes'), nodeModules: 'node_modules', rest: t('rest'), stayingCache: t('stayingCache') };
+  const keyed: PartName[] = ['cache', 'nodeModules', 'rest', ...(hasStayingCache ? ['stayingCache' as const] : [])];
   return (
     <span className="flex min-w-0 gap-4 overflow-hidden whitespace-nowrap [grid-area:lane]">
-      {KEYED.map((part) => <span key={part} className="flex items-center gap-1.5"><i aria-hidden className={cn('size-2.5 rounded-micro', PART_INK[part])} />{names[part]}</span>)}
+      {keyed.map((part) => <span key={part} className="flex items-center gap-1.5"><i aria-hidden className={cn('size-2.5 rounded-micro', PART_INK[part])} />{names[part]}</span>)}
     </span>
   );
 }
@@ -67,7 +66,7 @@ export function CleanUpList({ disk, rows, others, width, isDiskTold, plan, run, 
   const hasEnded = run?.phase === 'ended';
   const placed = (of: readonly CleanUpRow[], nowOf: (row: CleanUpRow) => RowNow, goes: Goes) => of.map((row) => ({ row, now: nowOf(row), goes }));
   const all = [...placed(rows.merged, mergedNow, 'whole'), ...placed(rows.cache, cacheNow, 'cache')];
-  const isLeft = ({ now }: { now: RowNow }) => hasEnded && STAYS_AFTER.has(now.standing.says);
+  const isLeft = ({ now }: { now: RowNow }) => hasEnded && now.standing.says === 'refused';
   const merged = all.filter((each) => each.goes === 'whole' && !isLeft(each));
   const cache = all.filter((each) => each.goes === 'cache' && !isLeft(each));
   const kept = [...all.filter(isLeft), ...placed(rows.kept, (row) => ({ standing: staysStanding(row), line: row.line }), 'nothing')];
@@ -78,16 +77,17 @@ export function CleanUpList({ disk, rows, others, width, isDiskTold, plan, run, 
 
   const { branches } = rows;
   const branchCount = Number(branches.length > 0) + (areBranchesOpen ? branches.length : 0);
-  const stood = branches.map(branchNow).find(({ standing }) => standing.says === 'failed' || standing.says === 'refused');
+  const stood = branches.map(branchNow).find(({ standing }) => standing.says !== null && TOLD_OF_BRANCHES.has(standing.says));
   const areBranchesGone = branches.length > 0 && branches.every((branch) => branchNow(branch).standing.isGone);
   const mergedCount = merged.length + branchCount;
   const areGone = (group: typeof all) => group.every(({ now }) => now.standing.isGone);
   const removeLabel = t(run && areGone(merged) && (areBranchesGone || branches.length === 0) ? 'removedGroup' : 'toRemove');
   const cacheLabel = t(run && areGone(cache) ? 'clearedGroup' : 'cacheOnly');
-  const key = isDiskTold && scale > 0 ? <Key /> : null;
+  const hasStayingCache = all.some((each) => each.goes === 'cache' && (each.row.parts?.stayingCacheBytes ?? 0) > 0) || kept.some(({ row: { parts } }) => parts !== null && parts.stayingCacheBytes + parts.cacheBytes > 0);
+  const key = isDiskTold && scale > 0 ? <Key hasStayingCache={hasStayingCache} /> : null;
 
   const { repositories } = others;
-  const cleared = new Map(rows.others.map((row) => [row.id, { row, standing: cacheStanding(row, run?.turns.get(row.id)) }]));
+  const cleared = new Map(rows.others.map((row) => [row.id, { row, now: cacheNow(row) }]));
   const isAnyMeasured = cleared.size > 0 || repositories.some(({ size }) => size.kind === 'measured');
   const areAllUnmeasured = cleared.size === 0 && repositories.every(({ size }) => size.kind === 'unmeasured' || size.kind === 'otherDisk');
   const otherNote = areAllUnmeasured ? t('notMeasured') : isJustMeasured ? t('justMeasured') : null;
@@ -123,7 +123,10 @@ export function CleanUpList({ disk, rows, others, width, isDiskTold, plan, run, 
       ) : null}
       {kept.length > 0 ? (
         <>
-          <Strip label={t('staying')} count={kept.length} />
+          <Strip label={t('staying')} count={kept.length}>
+            <span className="truncate [grid-area:fact/fact/fact/memory] @max-[860px]/list:hidden">{t('whyStays')}</span>
+            {mergedCount + cache.length > 0 ? null : key}
+          </Strip>
           <Box tone="sunk" rows={kept.length} heights={heights} label={t('staying')}>{rowsOf(kept, true)}</Box>
         </>
       ) : null}

@@ -54,6 +54,7 @@ export interface CleanUpBranch {
 
 /** A measured repository besides the one on the page, with the reading its size is of. */
 export interface ClearableOther extends CleanUpRow {
+  shownPath: string;
   readingId: string;
 }
 

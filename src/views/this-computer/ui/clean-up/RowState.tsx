@@ -26,7 +26,9 @@ export function RowState({ now: { standing, line, detail }, isRemoved, plan }: {
   const { base } = basesOf(plan);
 
   function told(): { words: string; title?: string; ink?: string } | null {
-    if (says === 'failed') return { words: t('failed'), title: detail, ink: 'text-[color:var(--color-danger-text)]' };
+    if (says === 'failed') return { words: t(isRemoved ? 'failed' : 'notCleared'), title: detail, ink: 'text-[color:var(--color-danger-text)]' };
+    if (says === 'notYet') return { words: t(isRemoved ? 'notYetRemoved' : 'notYetCleared') };
+    if (says === 'partly' || says === 'changed') return { words: t(`says.${says}`), title: detail };
     if (says === 'removing' || says === 'clearing') return { words: t(says), ink: 'text-[color:var(--color-text-primary)]' };
     if (says === 'puttingBack') return { words: cleanup('puttingBack'), ink: 'text-[color:var(--color-text-primary)]' };
     if (says === 'putBack') return { words: t('why.putBack'), title: detail };

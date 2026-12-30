@@ -46,7 +46,7 @@ const CLEARED: Cleared = { kind: 'done', did: { freeBytes: null, extent: 'whole'
 const NOT_DELETED: Cleared = { kind: 'not-done', failure: { code: 'build-output-delete-failed', class: 'not-now', retry: { kind: 'ask' } } };
 
 /** What Rust says; a press ends each of its targets as listed. */
-const saying = () => ({ refuses: null as null | { code: 'build-output-reading-unknown'; class: 'changed'; retry: { kind: 'never' } }, others: {} as Record<string, () => BuildOutputRead>, disk: measured, plan: planOf('done'), found: planOf('done'), removes: [REMOVED] as Removed[], clears: [CLEARED, CLEARED] as Cleared[] });
+const saying = () => ({ refuses: null as null | { code: 'build-output-reading-unknown'; class: 'changed'; retry: { kind: 'never' } }, refusesIn: null as string | null, others: {} as Record<string, () => BuildOutputRead>, disk: measured, plan: planOf('done'), found: planOf('done'), removes: [REMOVED] as Removed[], clears: [CLEARED, CLEARED] as Cleared[] });
 let says = saying();
 /** The worktrees each clear was asked for. */
 let clearedOnly: (string[] | null | undefined)[] = [];
@@ -74,11 +74,11 @@ beforeEach(() => {
     acts_cut_off: () => [],
     build_output_elsewhere: () => ({ repositories: Object.keys(says.others).map((path) => ({ path, name: path.slice(1), shownPath: path, isOnSameDisk: path !== '/apart' })), hasMore: false }),
     work_status_cleanup: { offer: () => ({ shown: says.found }), press: () => says.removes },
-    build_output_clear: { offer: ({ worktreeIds, readingId }) => {
+    build_output_clear: { offer: ({ repositoryPath, worktreeIds, readingId }) => {
       namedReadings.push(readingId);
-      if (says.refuses) return { refused: says.refuses };
+      if (says.refuses && (says.refusesIn ?? repositoryPath) === repositoryPath) return { refused: says.refuses };
       clearedOnly.push(worktreeIds);
-      return { shown: { worktreeIds: ['large', 'small'].filter((id) => worktreeIds?.includes(id)), clearId: 'clear' } };
+      return { shown: { worktreeIds: ['large', 'small'].filter((id) => worktreeIds?.includes(id) ?? id === 'large'), clearId: 'clear' } };
     }, press: () => says.clears },
   }));
 });
@@ -122,8 +122,9 @@ it('keeps the bar of the one that failed and offers it alone again', async () =>
   await pressAll();
   const again = await screen.findByTestId('clean-up-again');
   expect(again).toHaveTextContent('20 GB');
-  expect(rowThatGoes('large')).toBeUndefined();
-  expect(row('large')).toHaveTextContent(words.failed);
+  expect(rowThatGoes('large'), 'it stands with what goes while it can be tried again').toBeDefined();
+  expect(row('large')).toHaveTextContent(words.notCleared);
+  expect(screen.getByTestId('clean-up-does')).toHaveTextContent(words.notDeleted);
   expect(within(row('large')).getByTestId('clean-up-bar')).toHaveAttribute('data-left', '20');
   expect(row('small')).toHaveAttribute('data-gone', 'true');
 });
@@ -155,7 +156,9 @@ it('calls a stop before the first folder no failure, and offers the rest', async
   await open();
   await pressAll();
   await ended();
-  expect(screen.queryByText(words.failed)).toBeNull();
+  expect(screen.queryByText(words.notCleared)).toBeNull();
+  expect(row('large')).toHaveTextContent(words.notYetCleared);
+  expect(screen.getByTestId('computer-area-title')).toHaveTextContent(words.stopped);
   expect(screen.getByTestId('clean-up-again')).toHaveTextContent(en.workStatus.disk.clearMore.replace('{size}', '28'));
 });
 
@@ -234,7 +237,7 @@ it('names every other repository whose build cache goes, however many worktrees 
   expect(reads).toEqual([]);
   await act(async () => { fireEvent.click(screen.getByTestId('clean-up-measure')); });
   await waitFor(() => expect(screen.getByTestId('clean-up-measure')).toHaveTextContent(words.measureAgain));
-  expect(screen.getAllByTestId('clean-up-named').map((line) => line.textContent)).toEqual([...Array.from({ length: 5 }, (_, index) => `cache-${index}4 GB`), 'measured5 GB']);
+  expect(screen.getAllByTestId('clean-up-named').map((line) => line.textContent)).toEqual([...Array.from({ length: 5 }, (_, index) => `cache-${index}4 GB`), 'measured/measured5 GB']);
   expect(reads, 'one on another disk is never read').not.toContain('/apart');
   expect(screen.getByTestId('computer-area-title')).toHaveTextContent('33 GB can be cleared');
 });
@@ -251,7 +254,27 @@ it('measures again and offers the new amount where the sizes on the page were kn
   expect(screen.getByTestId('clean-up-says')).toHaveTextContent(words.sizesChanged);
   expect(pressed('build_output_clear')).toBe(0);
   says.refuses = null;
-  await pressAll();
-  await waitFor(() => expect(screen.getByTestId('computer-clean-up')).toHaveAttribute('data-state', 'ended'));
+  await act(async () => { fireEvent.click(screen.getByTestId('clean-up-again')); });
+  await waitFor(() => expect(row('large')).toHaveAttribute('data-gone', 'true'));
   expect(namedReadings).toEqual(['shown', 'new']);
+});
+
+it('measures again only the other repository that the press found changed', async () => {
+  const reads: string[] = [];
+  const cacheOf = (path: string) => () => {
+    reads.push(path);
+    return { ...measured, figure: { ...measured.figure!, wholeProfileBytes: 5 * GB, worktrees: null, readAt: new Date(Date.now() + 1000).toISOString() } };
+  };
+  says.others = { '/one': cacheOf('/one'), '/two': cacheOf('/two') };
+  await open();
+  await act(async () => { fireEvent.click(screen.getByTestId('clean-up-measure')); });
+  await waitFor(() => expect(screen.getByTestId('clean-up-measure')).toHaveTextContent(words.measureAgain));
+  says.refuses = { code: 'build-output-reading-unknown', class: 'changed', retry: { kind: 'never' } };
+  says.refusesIn = '/two';
+  reads.length = 0;
+  await pressAll();
+  const again = await screen.findByTestId('clean-up-again');
+  expect(again).toHaveTextContent('5 GB');
+  expect(screen.getByTestId('clean-up-says')).toHaveTextContent(words.sizesChangedRest);
+  expect(reads.filter((path) => path === '/one'), 'read once for its free space').toHaveLength(1);
 });

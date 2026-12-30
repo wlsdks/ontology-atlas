@@ -28,9 +28,10 @@ export function barScaleOf({ merged, cache, kept, others }: CleanUpRows, laneWid
 
 export type PartName = 'cache' | 'stayingCache' | 'nodeModules' | 'rest';
 
-/** The parts that a row draws, each with its width in px. */
-export function drawnParts({ parts }: Pick<CleanUpRow, 'parts'>, scale: number): { name: PartName; width: number }[] {
+/** The parts that a row draws, each with its width in px; one alone where the row `goesWhole`. */
+export function drawnParts({ parts }: Pick<CleanUpRow, 'parts'>, scale: number, goesWhole: boolean): { name: PartName; width: number }[] {
   if (parts === null) return [];
+  if (goesWhole) return heldOf(parts) > 0 ? [{ name: 'cache', width: Math.max(LEAST_PART, heldOf(parts) * scale) }] : [];
   const all = [['cache', parts.cacheBytes], ['stayingCache', parts.stayingCacheBytes], ['nodeModules', parts.nodeModulesBytes], ['rest', parts.restBytes]] as const;
   return all.flatMap(([name, bytes]) => (bytes > 0 ? [{ name, width: Math.max(LEAST_PART, bytes * scale) }] : []));
 }

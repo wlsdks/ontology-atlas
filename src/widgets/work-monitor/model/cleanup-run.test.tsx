@@ -56,7 +56,7 @@ describe('a press on a page that showed every row', () => {
   it('removes without the dialog, also the first time on this Mac', async () => {
     cleanupPlanSeen.write('unseen');
     rust(removal(() => [removed, removed]));
-    await act(async () => expect(await removeShown(REPOSITORY, both)).toEqual({ came: 'over', free: { before: 10, after: 20 } }));
+    await act(async () => expect(await removeShown(REPOSITORY, both, new AbortController().signal)).toEqual({ came: 'over', free: { before: 10, after: 20 } }));
     expect(shown()).toMatchObject({ open: false, phase: 'done' });
     expect(cleanupPlanSeen.read(), 'no plan was read in the dialog').toBe('unseen');
   });
@@ -66,7 +66,15 @@ describe('a press on a page that showed every row', () => {
     ['a worktree where it showed a branch alone', new Map([['branch:one', true], ['branch:two', false]])],
   ])('removes nothing once the plan holds %s', async (_, showed) => {
     rust(removal(() => [removed, removed]));
-    await act(async () => expect(await removeShown(REPOSITORY, showed)).toEqual({ came: 'foundMore' }));
+    await act(async () => expect(await removeShown(REPOSITORY, showed, new AbortController().signal)).toEqual({ came: 'foundMore' }));
+    expect(asked('work_status_cleanup', 'press')).toBe(0);
+  });
+
+  it('presses nothing where the stop came while it fetched', async () => {
+    rust(removal(() => [removed, removed]));
+    const early = new AbortController();
+    early.abort();
+    await act(async () => expect(await removeShown(REPOSITORY, both, early.signal)).toEqual({ came: 'stopped' }));
     expect(asked('work_status_cleanup', 'press')).toBe(0);
   });
 
@@ -74,7 +82,7 @@ describe('a press on a page that showed every row', () => {
     cutOff = [cutOffRow];
     rust(removal(() => [removed, removed]));
     let came: unknown;
-    act(() => void removeShown(REPOSITORY, both).then((answer) => { came = answer; }));
+    act(() => void removeShown(REPOSITORY, both, new AbortController().signal).then((answer) => { came = answer; }));
     await waitFor(() => expect(shown()).toMatchObject({ open: true, phase: 'confirm' }));
     act(() => closeCleanupDialog());
     await waitFor(() => expect(came).toEqual({ came: 'left' }));

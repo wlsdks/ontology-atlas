@@ -2,15 +2,16 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
+import { MiddleCut } from '@/shared/ui/middle-cut-name/middle-cut-name';
 import type { CleanupPlan } from '@/shared/contract/work-status';
 import { cn } from '@/shared/lib/cn';
 import { RunPulse } from '@/shared/motion/status-glyphs/RunPulse';
 import { Button } from '@/shared/ui';
-import { basesOf, useCommitAge, type CleanupState } from '@/widgets/work-monitor';
+import { basesOf, removedCount, useCommitAge, type CleanupState } from '@/widgets/work-monitor';
 
 import type { HeaderState } from '../../model/clean-up-header';
 import { laterRowsOf } from '../../model/clean-up-later';
-import { gbOf, sumGb, wholeGb, type CleanUpRow, type CleanUpRows } from '../../model/clean-up-rows';
+import { gbOf, sumGb, wholeGb, type CleanUpRow, type CleanUpRows, type ClearableOther } from '../../model/clean-up-rows';
 import type { CleanUpRun } from '../../model/clean-up-run';
 import { Card, FactList } from '../frame/AreaParts';
 import { QUIET } from '../frame/Box';
@@ -23,6 +24,7 @@ import { WholeName } from './WholeName';
 const NAME = 'text-body-lg leading-body-lg text-[color:var(--color-text-primary)]';
 const STRONG = 'font-[var(--font-weight-emphasis)]';
 const FIRST = 5;
+const KEEP_OF_PATH = 12;
 
 interface Line {
   id: string;
@@ -46,30 +48,34 @@ function Outcome({ line: { now, isRemoval, aside }, plan }: { line: Line; plan: 
   );
 }
 
-/** The first lines of a list, and the rest on a press or once `isRun`. `always` stand whole under them. */
-function Lines({ lines, always = [], isRun, plan }: { lines: readonly Line[]; always?: readonly Line[]; isRun: boolean; plan: CleanupPlan | null }) {
+/** The first lines of a list, and the rest on a press or once `isRun`. `others` stand whole under them, by a head of their own. */
+function Lines({ lines, others = [], isRun, plan }: { lines: readonly Line[]; others?: readonly Line[]; isRun: boolean; plan: CleanupPlan | null }) {
+  const t = useTranslations('thisComputer.cleanUp');
   const [isUnfolded, setUnfolded] = useState(false);
   const list = useRef<HTMLUListElement>(null);
   const behind = isRun ? 0 : lines.length - FIRST;
-  const atWork = [...lines, ...always].find(({ now }) => isAtWork(now.standing))?.id;
+  const atWork = [...lines, ...others].find(({ now }) => isAtWork(now.standing))?.id;
   useEffect(() => {
     if (atWork !== undefined) list.current?.querySelector('[data-at-work]')?.scrollIntoView?.({ block: 'nearest' });
   }, [atWork]);
+  const drawn = (line: Line) => {
+    const { says, isGone } = line.now.standing;
+    return (
+      <li key={line.id} data-testid="clean-up-named" data-says={says ?? undefined} data-gone={isGone || undefined} data-at-work={isAtWork(line.now.standing) || undefined} className="scroll-my-2">
+        <div className="flex min-h-7 items-center justify-between gap-4">
+          <span title={line.title} className="flex min-w-0 text-[color:var(--color-text-secondary)]">{line.name}</span>
+          <Outcome line={line} plan={plan} />
+        </div>
+        {line.now.detail ? <p className={cn(QUIET, 'pb-1.5', says === 'failed' && 'text-[color:var(--color-danger-text)]')}>{line.now.detail}</p> : null}
+      </li>
+    );
+  };
   return (
     <ul ref={list} className="pt-1.5">
-      {[...(isUnfolded || behind <= 0 ? lines : lines.slice(0, FIRST)), ...always].map((line) => {
-        const { says, isGone } = line.now.standing;
-        return (
-          <li key={line.id} data-testid="clean-up-named" data-says={says ?? undefined} data-gone={isGone || undefined} data-at-work={isAtWork(line.now.standing) || undefined} className="scroll-my-2">
-            <div className="flex min-h-7 items-center justify-between gap-4">
-              <span title={line.title} className="flex min-w-0 text-[color:var(--color-text-secondary)]">{line.name}</span>
-              <Outcome line={line} plan={plan} />
-            </div>
-            {line.now.detail ? <p className={cn(QUIET, 'pb-1.5', says === 'failed' && 'text-[color:var(--color-danger-text)]')}>{line.now.detail}</p> : null}
-          </li>
-        );
-      })}
+      {(isUnfolded || behind <= 0 ? lines : lines.slice(0, FIRST)).map(drawn)}
       {behind > 0 ? <li><FoldButton behind={behind} isUnfolded={isUnfolded} onToggle={() => setUnfolded(!isUnfolded)} testId="clean-up-more" /></li> : null}
+      {others.length > 0 ? <li data-testid="clean-up-named-others" className={cn(QUIET, 'pb-0.5 pt-2.5 font-[var(--font-weight-emphasis)]', lines.length === 0 && 'pt-0')}>{t('otherProjects')}</li> : null}
+      {others.map(drawn)}
     </ul>
   );
 }
@@ -98,10 +104,12 @@ interface PressCardProps {
   cleanup: CleanupState | null;
   plan: CleanupPlan | null;
   nowMs: number;
+  /** `null` where nothing removed can come back. */
+  onPutBack: (() => void) | null;
 }
 
 /** Every folder and branch that the press takes something of: before it, while each has its turn, and what came of it. */
-export function PressCard({ rows, run, cleanup, plan, nowMs }: PressCardProps) {
+export function PressCard({ rows, run, cleanup, plan, nowMs, onPutBack }: PressCardProps) {
   const t = useTranslations('thisComputer.cleanUp');
   const age = useCommitAge();
   const { mergedNow, cacheNow, branchNow } = useRowNow(run, cleanup);
@@ -119,21 +127,37 @@ export function PressCard({ rows, run, cleanup, plan, nowMs }: PressCardProps) {
     id: row.id, name: <span className="flex min-w-0 text-body leading-body"><WholeName name={row.name} /></span>, title: row.path,
     aside: isOne ? null : gbOf(row) > 0 ? t('gb', { size: gbOf(row) }) : t('small'), now: cacheNow(row), isRemoval: false,
   }));
+  const cachedOther = (row: ClearableOther): Line => ({
+    ...cached([row])[0]!,
+    name: <span className="flex min-w-0 items-baseline gap-2 text-body leading-body"><span className="flex min-w-0 flex-none">{row.name}</span><span className="flex min-w-0 font-terminal text-code text-[color:var(--color-text-tertiary)]"><MiddleCut name={row.shownPath} keepEnd={KEEP_OF_PATH} /></span></span>,
+  });
   // What came back is told once, by the disk; the sums of the plan are no longer true.
   const sizeOf = (gb: number) => (run?.phase === 'ended' ? 0 : gb);
   const areBoth = hasMerged && hasCache;
   return (
-    <Card label={t(run?.phase === 'ended' ? 'did' : 'does')} testId="clean-up-does">
-      {hasMerged ? <Step number={areBoth ? 1 : null} title={t('removeStep')} sizeGb={sizeOf(sumGb(merged))} note={t('removeNote')}><Lines lines={removed} isRun={run !== null} plan={plan} /></Step> : null}
+    <Card label={t(run === null ? 'does' : run.phase === 'ended' ? 'did' : 'going')} testId="clean-up-does">
+      {hasMerged ? <Step number={areBoth ? 1 : null} title={t('removeStep')} sizeGb={sizeOf(sumGb(merged))} note={t('removeNote')}>{onPutBack ? <PutBackButton cleanup={cleanup} onPutBack={onPutBack} className="mt-2" /> : null}<Lines lines={removed} isRun={run !== null} plan={plan} /></Step> : null}
       {hasCache ? (
         <Step number={areBoth ? 2 : null} title={t('cacheStep')} sizeGb={sizeOf(sumGb(cache) + sumGb(others))} note={t('cacheNote')}>
-          <Lines lines={cached(cache)} always={cached(others)} isRun={run !== null} plan={plan} />
+          <Lines lines={cached(cache)} others={others.map(cachedOther)} isRun={run !== null} plan={plan} />
           {areBoth ? <p className={cn(QUIET, 'pt-1')}>{t('keepsLine')}</p> : null}
         </Step>
       ) : null}
       {hasCache && !hasMerged ? <FactList facts={[{ name: t('keeps'), value: t('keepsValue') }]} /> : null}
     </Card>
   );
+}
+
+function PutBackButton({ cleanup, onPutBack, className }: { cleanup: CleanupState | null; onPutBack: () => void; className?: string }) {
+  const t = useTranslations('thisComputer.cleanUp');
+  const hasWorktree = cleanup?.rows.some(({ item }) => item.worktree !== null) ?? false;
+  return <Button size="sm" variant="fill" className={className} data-testid="clean-up-put-back" onClick={onPutBack}>{t(hasWorktree ? 'putBackTrees' : 'putBackBranches')}</Button>;
+}
+
+/** A removal that ended before this visit, while it can still be undone. */
+export function PutBackCard({ cleanup, onPutBack }: { cleanup: CleanupState; onPutBack: () => void }) {
+  const t = useTranslations('thisComputer.cleanUp');
+  return <Card label={t('lastRemoval')}><Offer title={t('removedCount', { count: removedCount(cleanup) })} note={t('putBackNote')}><PutBackButton cleanup={cleanup} onPutBack={onPutBack} /></Offer></Card>;
 }
 
 function Offer({ title, note, isBad = false, children }: { title: string; note: string; isBad?: boolean; children: ReactNode }) {

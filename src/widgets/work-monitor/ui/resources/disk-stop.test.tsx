@@ -5,7 +5,7 @@ import type { BuildOutputRead } from '@/shared/contract/work-status';
 import { buildOutputAnswers } from '@/tests/helpers/build-output-answers';
 import { invokeOf } from '@/tests/helpers/fake-operations';
 
-import { diskNow, freeOnceSettled, pressClear, pressStop, rereadWorktrees, useDiskRun } from './disk-run';
+import { clearOther, diskNow, freeOnceSettled, pressClear, pressStop, rereadWorktrees, useDiskRun } from './disk-run';
 
 const native = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: native.invoke, isTauri: () => true, Channel: class {} }));
@@ -38,6 +38,27 @@ it('names the clear it began in a stop, before Rust reads it as clearing and onc
   expect(stopped).toEqual(['mine']);
   expect(diskNow(result.current)?.clearing?.phase).toBe('clearing');
   await act(async () => end());
+  await seconds(1);
+});
+
+it('ends every clear under way at one Stop, that of another repository too', async () => {
+  const stopped: unknown[] = [];
+  const ends: (() => void)[] = [];
+  native.invoke.mockImplementation(invokeOf({
+    build_output_read: () => answers.somethingToClear,
+    build_output_clear: { offer: ({ repositoryPath }) => ({ shown: { worktreeIds: [], clearId: `of ${repositoryPath}` } }), press: () => new Promise<[]>((over) => { ends.push(() => over([])); }) },
+    build_output_stop: ({ clearId }) => {
+      stopped.push(clearId);
+      return null;
+    },
+  }));
+  renderHook(() => useDiskRun('/here', true));
+  await seconds(1);
+  await act(async () => void clearOther('/there', 'reading', () => {}));
+  await act(async () => void pressClear('incremental'));
+  await act(async () => void pressStop());
+  expect(stopped).toEqual(['of /there', 'of /here']);
+  await act(async () => ends.forEach((end) => end()));
   await seconds(1);
 });
 
@@ -76,7 +97,7 @@ it('names the reading of the worktrees shown through later readings, and shows n
   expect(result.current.worktreesReadingId).toBe('of-worktrees');
   await act(async () => {
     const came = pressClear('whole-profile', { root: '/seen', readingId: result.current.worktreesReadingId!, worktreeIds: ['one'], onTurn: () => {} });
-    expect(await came).toBe('changed');
+    expect((await came).came).toBe('changed');
   });
   expect(named).toEqual(['of-worktrees']);
   expect(result.current).toMatchObject({ worktrees: null, worktreesReadingId: null });
