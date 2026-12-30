@@ -28,7 +28,8 @@ export function useEndedWords(): (kind: string, failed: boolean) => Pick<FeedEve
   return (kind, failed) => ({ title: t(failed ? 'failed' : 'ended', { kind }), tone: failed ? 'failed' : 'plain' });
 }
 
-function useDeedWords(nowMs: number): (deed: Deed, index: number) => FeedEvent {
+/** What a feed says of each deed of a session, the newest first. */
+export function useDeedWords(nowMs: number): (deed: Deed, index: number) => FeedEvent {
   const t = useTranslations('thisComputer');
   const work = useTranslations('workStatus');
   const words = useAgeWords();

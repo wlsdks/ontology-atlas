@@ -9,6 +9,7 @@ import { sessionsAlone } from './glance';
 import { goingOn, happenedIn, type Going, type Happened } from './happened';
 import { laneOf, type Lane } from './lanes';
 import { highOf, momentsIn, recordOf, type High, type LoadRecord, type Moment, type TimeWindow } from './record';
+import { deedsOf, type Deed } from './session-feed';
 import { stepsOf } from './steps';
 
 const USE_STEP_MS = 20_000;
@@ -50,6 +51,12 @@ export function storyOf({ sessions, activity, hands, history, ports }: Told, uni
     going: goingOn(sessions, steps),
     happened: happenedIn({ steps, commits, quiet, servers: portLinesOf(ports ?? [], sessions), high }, window),
   };
+}
+
+/** The last things each of `sessions` did, at most `most`; none for one of which nothing is held. What it asks is no deed. */
+export function lastDeedsOf({ sessions, activity, hands }: Pick<Told, 'sessions' | 'activity' | 'hands'>, window: TimeWindow, most: number): ReadonlyMap<string, readonly Deed[]> {
+  const commits = commitsMade({ sessions, activity }, window);
+  return new Map(sessions.map((session) => [session.key, deedsOf(stepsOf([session], hands).filter(({ asked }) => !asked), most, commits.filter((made) => made.session?.key === session.key))] as const).filter(([, deeds]) => deeds.length > 0));
 }
 
 /** The tool uses of the 20 s that hold `atMs`. */

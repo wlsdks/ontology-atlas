@@ -4,7 +4,7 @@ import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 import { factsOf } from '@/widgets/work-monitor';
 import { FIXTURE_NOW_MS as NOW, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
 
-import { orderAfter, programRoom, sessionGroupsOf } from './glance';
+import { deedRoom, orderAfter, programRoom, sessionGroupsOf } from './glance';
 
 const GB = 1024 ** 3;
 const SECOND = 1000;
@@ -38,4 +38,8 @@ it('gives programs a row until the last box reaches the foot, and never fewer th
   expect(programRoom(942, 4, 1)).toBe(6);
   expect(programRoom(1242, 4, 1)).toBe(13);
   expect(programRoom(692, 14, 3)).toBe(5);
+});
+
+it('gives the rows of a list without programs as many deeds as fit, three at most and none in a low one', () => {
+  expect([deedRoom(942, 5, 0, 0), deedRoom(942, 2, 0, 0), deedRoom(692, 5, 0, 0), deedRoom(942, 4, 1, 3), deedRoom(692, 12, 0, 0), deedRoom(942, 0, 5, 0)]).toEqual([3, 3, 1, 2, 0, 3]);
 });

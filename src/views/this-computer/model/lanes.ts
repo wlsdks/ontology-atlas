@@ -72,7 +72,7 @@ export function laneOf(session: MonitorSession, steps: readonly SessionStep[], c
     ...session.toolUsesPer20s.map(({ atMs }) => ({ fromMs: atMs, toMs: atMs + USE_STEP_MS })),
   ];
   const lastMs = agent.lastSignAtMs;
-  if (endedAtMs === null && lastMs !== null) stretches.push({ fromMs: lastMs, toMs: window.toMs - lastMs <= SIGN_HOLDS_MS ? window.toMs : lastMs });
+  if (endedAtMs === null && lastMs !== null) stretches.push({ fromMs: Math.min(lastMs, window.toMs), toMs: window.toMs - lastMs <= SIGN_HOLDS_MS ? window.toMs : lastMs });
   const marks: CommitMark[] = [];
   for (const { atMs } of commits) {
     const last = marks.at(-1);

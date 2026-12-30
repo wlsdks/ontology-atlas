@@ -115,6 +115,14 @@ it('leads from the count of those that wait to the one that waited longest, and 
   expect(screen.getByTestId('computer-question')).toHaveTextContent('Question 1');
 });
 
+it('draws what a session runs by the cores alone while those are chosen, and nothing for what reads 0.0', () => {
+  const group = (tool: 'rust' | 'node' | 'git', cpuCores: number, gb: number) => ({ tool, count: 1, cpuCores, memoryBytes: gb * GB });
+  render(<Page sample={{ ...SAMPLE, sessions: { 301: { cpuCores: 3.04, memoryBytes: 4 * GB, groups: [group('rust', 2, 0.5), group('node', 1, 0.5), group('git', 0.04, 3)] } } }} root="/kinds" />);
+  fireEvent.click(screen.getByRole('button', { name: 'No. 1 Sample session 1' }));
+  expect(screen.getAllByTestId('computer-kind')).toHaveLength(3);
+  expect(screen.getAllByTestId('computer-kind-bar').map(({ style }) => style.width)).toEqual(['100%', '50%']);
+});
+
 it('has macOS and the programs by their memory, and the others last', () => {
   render(<Page />);
   const rows = within(screen.getByTestId('computer-programs')).getAllByRole('listitem');

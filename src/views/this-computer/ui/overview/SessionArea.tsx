@@ -7,8 +7,9 @@ import type { RunningAsk } from '@/shared/lib/work-status/signals/running-board'
 import { pidOfAgentKey } from '@/shared/lib/work-status/signals/running-board';
 import { Button } from '@/shared/ui';
 import { MiddleCut } from '@/shared/ui/middle-cut-name/middle-cut-name';
-import { sessionColour, SessionTile, useLastWords, useOpenFor, type Monitor, type MonitorSession, type SessionFacts } from '@/widgets/work-monitor';
+import { sessionColour, SessionTile, useLastWords, useOpenFor, type Monitor, type MonitorSession, type SessionFacts, type Uses } from '@/widgets/work-monitor';
 
+import type { Unit } from '../../model/chart-choice';
 import { commitsOf } from '../../model/commits';
 import { deedsOf } from '../../model/session-feed';
 import { stepsOf } from '../../model/steps';
@@ -30,19 +31,24 @@ function requestOf(ask: RunningAsk): { text: string; isWords: boolean } | null {
   return text ? { text, isWords: false } : null;
 }
 
-function Running({ of: { session, kinds, commands }, nowMs }: { of: SessionFacts; nowMs: number }) {
+/** Under this a figure reads 0.0. */
+const READS_FROM = 0.05;
+
+function Running({ of: { session, kinds, commands }, unit, nowMs }: { of: SessionFacts; unit: Unit; nowMs: number }) {
   const t = useTranslations('workStatus');
   const own = useTranslations('thisComputer');
   const since = useSince();
   if (kinds.length === 0 && commands.length === 0) return null;
-  const most = Math.max(...kinds.map(({ uses }) => Math.max(uses.coresShare ?? 0, uses.gbShare)));
+  // The bars are of the measure chosen over the chart.
+  const amountOf = ({ cores, gb }: Uses) => (unit === 'cpu' ? (cores ?? 0) : gb);
+  const most = Math.max(...kinds.map(({ uses }) => amountOf(uses)));
   return (
     <Card label={own('glance.runningNow')} testId="computer-running" aside={kinds.length === 0 ? undefined : <span className="grid grid-cols-[76px_76px] gap-x-3 text-right"><span>{t('resources.cpuCores')}</span><span>{t('resources.memoryGb')}</span></span>}>
       <ul>
         {kinds.map(({ key, group, uses }) => (
           <li key={key} data-testid="computer-kind" className={ROW}>
             <span className="truncate text-[color:var(--color-text-primary)]">{group.tool === 'agent' ? t(`tool.${session.agent.tool}`) : t(`load.tool.${group.tool}`)}</span>
-            <i aria-hidden className="block h-3 min-w-0.5 rounded-micro" style={{ width: `${(Math.max(uses.coresShare ?? 0, uses.gbShare) / most) * 100}%`, background: sessionColour(session.hue) }} />
+            <span aria-hidden>{amountOf(uses) < READS_FROM ? null : <i data-testid="computer-kind-bar" className="block h-3 min-w-0.5 rounded-micro" style={{ width: `${(amountOf(uses) / most) * 100}%`, background: sessionColour(session.hue) }} />}</span>
             <Figure value={uses.cores} />
             <Figure value={uses.gb} />
           </li>
@@ -77,7 +83,7 @@ function Second({ session, nowMs }: { session: MonitorSession; nowMs: number }) 
 }
 
 /** The session that is open: what it asks, what it runs and what it did. */
-export function SessionArea({ monitor, session, of, nowMs, onClose, onOpen }: { monitor: Monitor; session: MonitorSession; of: SessionFacts | null; nowMs: number; onClose: () => void; onOpen: () => void }) {
+export function SessionArea({ monitor, session, unit, of, nowMs, onClose, onOpen }: { monitor: Monitor; session: MonitorSession; unit: Unit; of: SessionFacts | null; nowMs: number; onClose: () => void; onOpen: () => void }) {
   const t = useTranslations('workStatus');
   const own = useTranslations('thisComputer');
   const { root, switches, trail } = monitor;
@@ -104,7 +110,7 @@ export function SessionArea({ monitor, session, of, nowMs, onClose, onOpen }: { 
             {request ? <p className={cn('whitespace-pre-wrap break-words pb-2 text-[color:var(--color-text-primary)]', request.isWords ? 'text-body-lg leading-body-lg' : 'font-terminal text-terminal')}>{request.text}</p> : null}
           </Card>
         )}
-        {of ? <Running of={of} nowMs={nowMs} /> : null}
+        {of ? <Running of={of} unit={unit} nowMs={nowMs} /> : null}
         {did > 0 ? <FeedCard label={own('glance.did')} events={did} testId="computer-did"><SessionFeed session={session} isAskTold hands={trail.hands} commits={commits} nowMs={nowMs} most={STEPS_SHOWN} /></FeedCard> : null}
         {words?.request ? <Card label={own('glance.request')} testId="computer-request"><p className="whitespace-pre-wrap break-words py-1.5 text-body-lg leading-body-lg text-[color:var(--color-text-primary)]">{words.request.text}</p></Card> : null}
       </AreaBody>

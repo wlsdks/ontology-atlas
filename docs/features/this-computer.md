@@ -76,7 +76,7 @@ ends so when it fails. A press opens the session at that moment, or [Ports](#por
 that server.
 
 With a session opened the area says its tool, branch and age, what it asks, the kinds of program
-it runs with their cores and memory, the commands it left running in the background, what it did
+it runs with their cores and memory and a bar of the one chosen over the chart, the commands it left running in the background, what it did
 with its reads, edits and commits,
 and the request it works on where [reading a session's words](./work-status.md#what-this-screen-reads)
 is on. **Open session** leads to it in Work, where an answer is given. Escape or a second press on the row
@@ -87,7 +87,7 @@ closes it.
 | First reading | the four words with empty bars, **Reading sessions and programs**; only if it lasts 200 ms |
 | CPU not measured yet | **Measuring CPU** beside its bar, a dash in the rows |
 | GPU or disk not read | an empty bar and **Not read** |
-| The load read is off | **Reading is off** and **Turn on** in the top box; the disk, the lanes and the area stay, the sessions that ended in the last 15 minutes stand under those at work, and the rows take the room; cores, memory, agents and programs are absent |
+| The load read is off | **Reading is off** and **Turn on** in the top box; the disk, the lanes and the area stay, the sessions that ended in the last 15 minutes stand under those at work, and a row with the room for it names the last things its session did, three at most; cores, memory, agents and programs are absent |
 | A reading failed, or none for 15 seconds | the last figures dimmed, and that it failed over the sessions |
 | The screen was closed | nothing drawn for that time, with words where there is room for them |
 | Recorded for less than the span | the axis keeps the span, with **Recorded from** where the record begins |

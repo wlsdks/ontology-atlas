@@ -48,6 +48,7 @@ describe('a lane', () => {
     expect(signs(lane(last(100), steps))).toEqual([[700, 599], [200, 100]]);
     expect(signs(lane(last(100), [...steps, step('Reading', 90, null, { tool: 'WebFetch' })]))).toEqual([[700, 599], [200, 90]]);
     expect(signs(lane(last(50), [step('ls', 60, 59)]))).toEqual([[60, 0]]);
+    expect(signs(lane(last(-3), [])), 'a sign after the last sample').toEqual([[0, 0]]);
     expect(signs(lane(last(null), [...steps, step('node serve.mjs', 150, null)]))).toEqual([[700, 599], [200, 0]]);
   });
 

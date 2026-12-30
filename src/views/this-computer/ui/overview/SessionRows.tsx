@@ -6,16 +6,17 @@ import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 import { Button } from '@/shared/ui';
 import { SessionTile, sumOf, useAgeWords, type Facts, type MonitorSession, type SessionFacts } from '@/widgets/work-monitor';
 
-import type { SessionGroups } from '../../model/glance';
+import { DEED_ROW, ENDED_ROW_AT_LEAST, type SessionGroups } from '../../model/glance';
+import type { Deed } from '../../model/session-feed';
 import type { Story } from '../../model/story';
 import { LaneOf } from '../chart/LaneOf';
+import { FeedLine } from '../frame/Feed';
+import { useDeedWords } from '../frame/SessionFeed';
 import { Box, QUIET, rowClass, Strip, type RowHeights } from '../frame/Box';
 import { EMPHASIS, Figures, FOCUS, isWalkedTo, Name, Toggle } from './cells';
 
 const HEIGHTS: Record<'full' | 'folded', RowHeights> = { full: { least: 40, most: 56 }, folded: { least: 48, most: 56 } };
-/** With nothing under them the rows take the room of the list. */
-const ALONE_AT_MOST = 144;
-const ENDED = { least: 40, most: 56 };
+const ENDED = { least: ENDED_ROW_AT_LEAST, most: 56 };
 const WEIGHT = 5;
 const STATE = cn('min-w-0 truncate [grid-area:fact]', QUIET);
 
@@ -39,8 +40,8 @@ export interface SessionBoxProps {
   /** `null` while nothing is read: the rows then have no figures. */
   facts: Facts | null;
   isFolded: boolean;
-  /** No other rows stand in the list. */
-  isAlone: boolean;
+  /** What each did last, for the rows that have the room to say it. */
+  deeds: ReadonlyMap<string, readonly Deed[]>;
   isStale: boolean;
   story: Story;
   laneWidth: number;
@@ -67,9 +68,10 @@ function walk(event: React.KeyboardEvent<HTMLElement>) {
   rows[rows.indexOf(event.currentTarget) + step]?.focus();
 }
 
-export function SessionBox({ groups: { active, quiet }, facts, isFolded, isAlone, isStale, story, laneWidth, nowMs, chosen, canOpen, isQuietOpen, onQuiet, onOpen, onLight, onBlock, onWork, firstRow }: SessionBoxProps) {
+export function SessionBox({ groups: { active, quiet }, facts, isFolded, deeds, isStale, story, laneWidth, nowMs, chosen, canOpen, isQuietOpen, onQuiet, onOpen, onLight, onBlock, onWork, firstRow }: SessionBoxProps) {
   const own = useTranslations('thisComputer');
   const since = useSince();
+  const eventOf = useDeedWords(nowMs);
   const heights = HEIGHTS[isFolded ? 'folded' : 'full'];
   const shown = [...active, ...(isQuietOpen ? quiet : [])];
   const count = active.length + (quiet.length > 0 ? 1 : 0) + (isQuietOpen ? quiet.length : 0);
@@ -85,29 +87,34 @@ export function SessionBox({ groups: { active, quiet }, facts, isFolded, isAlone
       </Box>
     );
   }
+  const tallOf = (key: string) => DEED_ROW.head + (deeds.has(key) ? deeds.get(key)!.length * DEED_ROW.line + DEED_ROW.foot : 0);
+  /** The rows together where some say what they did, each then as tall as it needs. */
+  const tall = deeds.size === 0 ? 0 : shown.reduce((sum, { session }) => sum + tallOf(session.key), (count - shown.length) * DEED_ROW.head);
   const stop = shown.find(({ session }) => session.key === chosen)?.session.key ?? shown[0]?.session.key;
   const rowOf = (of: SessionFacts, index: number, lights: string) => {
     const { session, uses } = of;
     const isOpen = session.key === chosen;
     const lane = story.lanes.get(session.key);
+    const did = deeds.get(session.key);
     return (
-      <li key={session.key} ref={index === 0 ? firstRow : undefined} data-glide={session.key} data-testid="computer-session" className={rowClass({ isOpen, canPress: canOpen })}
+      <li key={session.key} style={tall === 0 ? undefined : { flex: `0 0 ${tallOf(session.key)}px` }} ref={index === 0 ? firstRow : undefined} data-glide={session.key} data-testid="computer-session" className={rowClass({ isOpen, canPress: canOpen })}
         onPointerEnter={() => onLight(lights)} onPointerLeave={() => onLight(null)}>
         <button type="button" data-session-row={session.key} tabIndex={session.key === stop ? 0 : -1} aria-current={isOpen || undefined} aria-label={`${own('glance.numbered', { number: session.number })} ${session.name}`} disabled={!canOpen}
           onClick={() => onOpen(isOpen ? null : session.key)} onKeyDown={walk} onFocus={(event) => onLight(isWalkedTo(event) ? lights : null)} onBlur={() => onLight(null)} className={cn('!absolute inset-x-1.25 inset-y-px rounded-card', FOCUS)} />
-        <div className="computer-columns pointer-events-none h-full">
+        <div className={cn('computer-columns pointer-events-none', did ? 'h-14' : 'h-full')}>
           <span className="flex [grid-area:sign]"><SessionTile number={session.number} hue={session.hue} size={20} /></span>
           <Name className={cn(EMPHASIS, 'text-[color:var(--color-text-primary)]')}>{session.name}</Name>
           <State of={of} nowMs={nowMs} />
           <span className={cn('contents', isStale && '[&>*]:opacity-(--opacity-stale)')}><Figures uses={uses} /></span>
           {lane ? <LaneOf session={session} lane={lane} window={story.window} width={laneWidth} onPress={onBlock} /> : null}
         </div>
+        {did ? <ol aria-label={own('glance.did')} data-testid="computer-last-deeds" className="pointer-events-none pl-12.5 pr-3.5">{did.map((deed, at) => <FeedLine key={deed.key} event={eventOf(deed, at)} />)}</ol> : null}
       </li>
     );
   };
   const youngest = Math.max(...quiet.map(({ quietSinceMs }) => quietSinceMs ?? 0));
   return (
-    <Box tone="raised" rows={count} weight={WEIGHT} heights={isAlone ? { ...heights, most: ALONE_AT_MOST } : heights} label={own('sessions')} testId="computer-sessions">
+    <Box tone="raised" rows={count} weight={WEIGHT} heights={tall === 0 ? heights : { least: tall / count, most: tall / count }} label={own('sessions')} testId="computer-sessions">
       {active.map((of, index) => rowOf(of, index, of.session.key))}
       {quiet.length === 0 ? null : (
         <li ref={active.length === 0 ? firstRow : undefined} data-glide="quiet" data-testid="computer-quiet" className={rowClass()} onPointerEnter={() => onLight('sessions')} onPointerLeave={() => onLight(null)}>

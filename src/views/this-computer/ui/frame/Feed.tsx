@@ -65,6 +65,17 @@ function Row({ event, isLast }: { event: FeedEvent; isLast: boolean }) {
   );
 }
 
+/** An event on one line of a list's row: when and what under its name, the rest beside. */
+export const FeedLine = ({ event: { time, title, tone = 'plain', detail } }: { event: FeedEvent }) => (
+  <li className="grid h-6 grid-cols-[238px_minmax(0,1fr)] items-center @max-[860px]/list:grid-cols-[196px_minmax(0,1fr)]">
+    <span className="flex min-w-0 pr-3 text-body leading-body">
+      <span className="w-14 flex-none text-[color:var(--color-text-tertiary)]">{time}</span>
+      <span className={cn('min-w-0 truncate', INK[tone])}>{title}</span>
+    </span>
+    {detail === undefined ? null : <Detail {...detail} />}
+  </li>
+);
+
 /** Events in a `Card`, newest first, a line from mark to mark. The rows share the height the card has. */
 export function Feed({ events, label }: { events: readonly FeedEvent[]; label?: string }) {
   return (

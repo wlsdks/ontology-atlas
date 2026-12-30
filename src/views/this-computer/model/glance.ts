@@ -24,6 +24,7 @@ const UNREAD: LoadRead = { status: 'read', sessions: {}, ports: null, outsidePro
 export const sessionsAlone = (sessions: readonly MonitorSession[]): readonly SessionFacts[] => factsOf(UNREAD, sessions)?.sessions ?? [];
 
 const ENDED_AT_MOST = 5;
+export const ENDED_ROW_AT_LEAST = 40;
 /** Those that ended lately, as long as the page holds them, the last first. */
 export const endedLately = (sessions: readonly MonitorSession[]): readonly MonitorSession[] =>
   sessions.filter(({ endedAtMs }) => endedAtMs !== null).sort((a, b) => b.endedAtMs! - a.endedAtMs!).slice(0, ENDED_AT_MOST);
@@ -42,6 +43,15 @@ export function programRoom(height: number, sessions: number, agents: number): n
   const over = OVER_THE_ROWS + BESIDE_THE_ROWS * (agents > 0 ? 3 : 2) + Math.max(1, sessions) * SESSION_AT_MOST + agents * OTHER_AT_MOST;
   // macOS and the others together have a row too.
   return Math.max(PROGRAMS_AT_LEAST, Math.ceil((height - over) / OTHER_AT_MOST - LEFT_FREE) - 2);
+}
+
+/** A session's row that says what it last did: itself, a line for each deed, and the room under them. */
+export const DEED_ROW = { head: 56, line: 24, foot: 10, most: 3 };
+/** How many deeds each of `telling` rows has room for in a list `height` high that holds no other rows but `plain` ones and those of `ended` sessions. */
+export function deedRoom(height: number, telling: number, plain: number, ended: number): number {
+  const under = ended === 0 ? 0 : BESIDE_THE_ROWS + ended * ENDED_ROW_AT_LEAST;
+  const each = (height - OVER_THE_ROWS - BESIDE_THE_ROWS - under - plain * DEED_ROW.head) / Math.max(1, telling);
+  return Math.min(DEED_ROW.most, Math.max(0, Math.floor((each - DEED_ROW.head - DEED_ROW.foot) / DEED_ROW.line)));
 }
 
 /** Who stands keeps its place until it is clearly out of the heaviest `room`; who comes takes the place that came free. */
