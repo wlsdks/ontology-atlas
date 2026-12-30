@@ -41,6 +41,14 @@ describe('the web page of a browser tab', () => {
     expect(page, 'the window handler of `wry` ends the program without a screen').not.toContain('with_new_window_req_handler');
   });
 
+  it('gets no key it was not given: out of the window while hidden, and refused at once while shown', () => {
+    const seat = read('src/app_shell/system_calls/macos/web_seat.rs');
+    expect(seat).toMatch(/fn goes_out\([^]*?removeFromSuperview\(\);\n {4}\}/);
+    expect(seat).toMatch(/== RESPONDER\) \{\s*acts\.seat\.guards_the_keyboard\(\);/);
+    expect(page).toMatch(/let Some\(place\) = place else \{\s*page\.keyboard\.borrow_mut\(\)\.hides\(\);\s*seated\.goes_out\(\);/);
+    expect(page + seat, 'a hidden view still takes the keyboard for its page').not.toContain('setHidden');
+  });
+
   it('shows no address that WebKit only waits for, and none with a name in front of its host', () => {
     expect(page).toContain('Some(address) if trouble.is_none() => to_show(address)');
     expect(page).toContain('_ => to_show(&self.asked.borrow())');

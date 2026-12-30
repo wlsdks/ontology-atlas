@@ -2,7 +2,7 @@
 //! `WKWebView` gets wrong: where Atlas's menus lie over it, the ⌘ keys that are Atlas's, and its size while
 //! the window is resized. What WebKit tells of the page is asked here too; `wry` does not pass it on.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
 use std::ptr::NonNull;
 
@@ -11,7 +11,8 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_app_kit::{
-    NSAutoresizingMaskOptions, NSEvent, NSEventModifierFlags, NSResponder, NSView, NSWindow,
+    NSApplication, NSAutoresizingMaskOptions, NSEvent, NSEventModifierFlags, NSEventType,
+    NSResponder, NSView, NSWindow,
 };
 use objc2_core_graphics::CGMutablePath;
 use objc2_foundation::{
@@ -48,6 +49,12 @@ impl Rounded {
 
 pub(crate) struct SeatActs {
     holes: RefCell<Vec<NSRect>>,
+    /// Atlas gives the page the keyboard at this moment.
+    is_giving: Cell<bool>,
+    /// Atlas gave the page the keyboard, or a press in it did.
+    is_given: Cell<bool>,
+    /// When the press was that gave it last: one press gives it once.
+    pressed_at: Cell<f64>,
 }
 
 define_class!(
@@ -112,8 +119,7 @@ fn holds(rect: &NSRect, at: NSPoint) -> bool {
 }
 
 impl Seat {
-    /// A hidden seat in `window`, above Atlas's own page. It follows the window's right and bottom edges by
-    /// itself.
+    /// A seat in `window`, above Atlas's own page. It follows the window's right and bottom edges by itself.
     pub(crate) fn over(window: &tauri::WebviewWindow, place: Rounded) -> Option<Retained<Self>> {
         let mtm = MainThreadMarker::new()?;
         let window = window.ns_window().ok().filter(|window| !window.is_null())?;
@@ -121,12 +127,14 @@ impl Seat {
         let content = unsafe { &*window.cast::<NSWindow>() }.contentView()?;
         let this = Self::alloc(mtm).set_ivars(SeatActs {
             holes: RefCell::default(),
+            is_giving: Cell::new(false),
+            is_given: Cell::new(false),
+            pressed_at: Cell::new(0.0),
         });
         // SAFETY: the designated initialiser of NSView, on a fresh allocation.
         let this: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: place.rect()] };
         this.setAutoresizingMask(follows_its_parent());
         this.setWantsLayer(true);
-        this.setHidden(true);
         content.addSubview(&this);
         this.place(place);
         Some(this)
@@ -179,8 +187,54 @@ impl Seat {
             .is_some_and(|view| view.isDescendantOf(self))
     }
 
+    /// Whoever has the keyboard changed. WebKit makes a page's view the first responder as soon as a script
+    /// in it focuses something, so a page that was given nothing hands it back before another key is read.
+    fn guards_the_keyboard(&self) {
+        if self.ivars().is_giving.get() {
+            return;
+        }
+        if !self.has_focus() {
+            self.ivars().is_given.set(false);
+        } else if !self.ivars().is_given.get() {
+            let is_given = self.was_pressed();
+            self.ivars().is_given.set(is_given);
+            if !is_given {
+                self.focus_atlas();
+            }
+        }
+    }
+
+    /// Whether the window is at a press in the page now, one that has not given the keyboard before.
+    fn was_pressed(&self) -> bool {
+        let Some(event) = NSApplication::sharedApplication(self.mtm()).currentEvent() else {
+            return false;
+        };
+        let is_press = matches!(
+            event.r#type(),
+            NSEventType::LeftMouseDown | NSEventType::RightMouseDown | NSEventType::OtherMouseDown
+        );
+        let is_here = self
+            .window()
+            .is_some_and(|window| window.windowNumber() == event.windowNumber());
+        if !is_press || !is_here || event.timestamp() <= self.ivars().pressed_at.get() {
+            return false;
+        }
+        let at = self.convertPoint_fromView(event.locationInWindow(), None);
+        let is_in_the_page = holds(&self.bounds(), at)
+            && !self
+                .ivars()
+                .holes
+                .borrow()
+                .iter()
+                .any(|hole| holds(hole, at));
+        if is_in_the_page {
+            self.ivars().pressed_at.set(event.timestamp());
+        }
+        is_in_the_page
+    }
+
     /// Puts the seat at `place` of the window. Its two lower corners are round, as the area it fills is.
-    pub(crate) fn place(&self, place: Rounded) {
+    fn place(&self, place: Rounded) {
         // SAFETY: the superview is only read, and retained while it is.
         let Some(parent) = (unsafe { self.superview() }) else {
             return;
@@ -200,7 +254,7 @@ impl Seat {
     }
 
     /// Cuts `holes` out of what is drawn and pressed, each counted from the seat's top left.
-    pub(crate) fn cut(&self, holes: &[Rounded]) {
+    fn cut(&self, holes: &[Rounded]) {
         let Some(layer) = self.layer() else {
             return;
         };
@@ -282,6 +336,7 @@ pub(crate) enum News {
 }
 
 pub(crate) struct WatchActs {
+    seat: Retained<Seat>,
     tells: Box<dyn Fn(News)>,
     /// The delegates `wry` gave the page, which refuse what a page may not do. They are asked as before.
     refuses: Retained<NSObject>,
@@ -307,12 +362,16 @@ define_class!(
         #[unsafe(method(observeValueForKeyPath:ofObject:change:context:))]
         fn observed(
             &self,
-            _key: Option<&NSString>,
+            key: Option<&NSString>,
             _of: Option<&AnyObject>,
             _change: Option<&AnyObject>,
             _context: *mut c_void,
         ) {
-            (self.ivars().tells)(News::Changed);
+            let acts = self.ivars();
+            if key.is_some_and(|key| key.to_string() == RESPONDER) {
+                acts.seat.guards_the_keyboard();
+            }
+            (acts.tells)(News::Changed);
         }
 
         #[unsafe(method(webView:didFailProvisionalNavigation:withError:))]
@@ -453,6 +512,7 @@ impl SeatedPage {
             let refuses: Option<Retained<NSObject>> = msg_send![&*page, navigationDelegate];
             let shows: Option<Retained<NSObject>> = msg_send![&*page, UIDelegate];
             let watch = Watch::alloc(mtm).set_ivars(WatchActs {
+                seat: seat.clone(),
                 tells: Box::new(tells),
                 refuses: refuses?,
                 shows: shows?,
@@ -519,7 +579,32 @@ impl SeatedPage {
     }
 
     pub(crate) fn focus(&self) {
+        let acts = self.seat.ivars();
+        acts.is_giving.set(true);
         self.window.makeFirstResponder(Some(&page_of(&self.view)));
+        acts.is_giving.set(false);
+        acts.is_given.set(self.seat.has_focus());
+    }
+
+    /// Stands the page in the window, over Atlas's own page and at `place`.
+    pub(crate) fn comes_in(&self, place: Rounded, holes: &[Rounded]) {
+        // SAFETY: the superview is only asked whether there is one.
+        if unsafe { self.seat.superview() }.is_none()
+            && let Some(content) = self.window.contentView()
+        {
+            content.addSubview(&self.seat);
+        }
+        self.seat.place(place);
+        self.seat.cut(holes);
+    }
+
+    /// Takes the page out of the window. A view without a window can be nobody's first responder, whatever a
+    /// script in it asks for; one that is only hidden can.
+    pub(crate) fn goes_out(&self) {
+        if self.seat.has_focus() {
+            self.seat.focus_atlas();
+        }
+        self.seat.removeFromSuperview();
     }
 
     /// What the page shows now, as WebKit draws it, in JPEG; nothing where it draws none.
@@ -542,9 +627,7 @@ impl SeatedPage {
 impl Drop for SeatedPage {
     fn drop(&mut self) {
         let page = page_of(&self.view);
-        if self.seat.has_focus() {
-            self.seat.focus_atlas();
-        }
+        self.goes_out();
         // SAFETY: takes off exactly what `sit` put on, and gives the page back the delegate it had.
         unsafe {
             for key in WATCHED {
@@ -556,7 +639,6 @@ impl Drop for SeatedPage {
             let _: () = msg_send![&*page, setUIDelegate: &*self.watch.ivars().shows];
         }
         self.stop_loading();
-        self.seat.removeFromSuperview();
     }
 }
 

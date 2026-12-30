@@ -242,7 +242,7 @@ export const STEPS = {
     const now = JSON.parse(await drive.send("place", { chars: state }));
     return { ...now, seenByPage: (await drive.page("return document.visibilityState")) === "visible" };
   },
-  /** The page of the browser tab on show, which is no part of Atlas's: `js:<body>`, `key:Meta+w`, `type:<text>`, `focus`, `shot:<name>`, or `hit:x,y` for what a press there would reach. */
+  /** The page of the browser tab on show, which is no part of Atlas's: `js:<body>`, `key:Meta+w`, `type:<text>`, `focus` (reaches for the keyboard as a script in the page does, and says whether the page keeps it), `shot:<name>`, or `hit:x,y` for what a press there would reach. */
   web: async (drive, act) => {
     const [, what, argument] = /^(js|key|type|focus|shot|hit):?(.*)$/s.exec(act) ?? [];
     const send = (chars, fields) => drive.send("web", { chars, ...fields }).then(JSON.parse);

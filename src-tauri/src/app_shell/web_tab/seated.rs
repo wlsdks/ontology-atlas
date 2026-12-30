@@ -10,7 +10,10 @@ use tokio::sync::oneshot;
 use web_address::{
     KeyboardTurn, PageState, PageTrouble, StandingAddress, WebAddress, may_go, to_show,
 };
-use wry::{PermissionResponse, WebView, WebViewBuilder, WebViewBuilderExtDarwin as _};
+use wry::{
+    BackgroundThrottlingPolicy, PermissionResponse, WebView, WebViewBuilder,
+    WebViewBuilderExtDarwin as _,
+};
 
 use super::{HearsPages, OpenedPage, PageHole, PagePlace, PageStep, coded};
 use crate::app_shell::system_calls::macos::web_seat::{News, Rounded, Seat, SeatedPage, Within};
@@ -75,6 +78,9 @@ pub(super) fn open(
         }
     });
     let _ = page.seated.set(seated.ok_or_else(not_opened)?);
+    if let Some(seated) = page.seated.get() {
+        seated.goes_out();
+    }
     // Only now: what `SeatedPage::sit` takes from a page holds from its first load on.
     page.load(address.to_string());
     PAGES.with_borrow_mut(|pages| {
@@ -108,6 +114,8 @@ fn view_in(seat: &Seat, page: &Rc<Page>) -> wry::Result<WebView> {
         .with_focused(false)
         .with_devtools(false)
         .with_back_forward_navigation_gestures(true)
+        // A page behind another tab is out of the window, where WebKit would stop it.
+        .with_background_throttling(BackgroundThrottlingPolicy::Disabled)
         .with_navigation_handler(|url| may_go(&url))
         .with_permission_handler(|_| PermissionResponse::Deny)
         .with_download_started_handler(move |url, _| {
@@ -134,26 +142,22 @@ pub(super) fn place(
     place: Option<PagePlace>,
 ) -> Result<(), String> {
     let page = page_of(window, number)?;
-    let Some(seat) = page.seated.get().map(SeatedPage::seat) else {
+    let Some(seated) = page.seated.get() else {
         return Ok(());
     };
     let Some(place) = place else {
         page.keyboard.borrow_mut().hides();
-        if seat.has_focus() {
-            seat.focus_atlas();
-        }
-        seat.setHidden(true);
+        seated.goes_out();
         return Ok(());
     };
-    seat.place(place.whole());
+    let whole = place.whole();
     let holes: Vec<Rounded> = place
         .holes
         .into_vec()
         .iter()
         .map(PageHole::rounded)
         .collect();
-    seat.cut(&holes);
-    seat.setHidden(false);
+    seated.comes_in(whole, &holes);
     let is_its_turn = page.keyboard.borrow_mut().shows();
     page.takes_keyboard(is_its_turn);
     Ok(())

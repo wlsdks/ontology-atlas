@@ -354,8 +354,11 @@ fn answer(app: &tauri::AppHandle, act: serde_json::Value) {
                     }
                     "focus" => {
                         let window: *mut AnyObject = msg_send![view, window];
-                        let took: Bool = msg_send![&*window, makeFirstResponder: &*page];
-                        return done(took.as_bool().to_string());
+                        let _: Bool = msg_send![&*window, makeFirstResponder: &*page];
+                        let first: *mut AnyObject = msg_send![&*window, firstResponder];
+                        let is_view: Bool = msg_send![&*first, isKindOfClass: class!(NSView)];
+                        let keeps = is_view.as_bool() && { let inside: Bool = msg_send![&*first, isDescendantOf: &*seat]; inside.as_bool() };
+                        return done(keeps.to_string());
                     }
                     _ => {
                         let window: *mut AnyObject = msg_send![view, window];
