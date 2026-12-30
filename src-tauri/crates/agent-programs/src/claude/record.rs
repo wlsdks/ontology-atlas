@@ -199,6 +199,8 @@ impl Line {
 struct OpenTurn {
     key: ItemKey,
     how: Ended,
+    /// Of the last that belongs to it: only the next message, maybe days later, shows that it is over.
+    last_at: SaidAt,
 }
 
 struct Telling<'a> {
@@ -254,11 +256,14 @@ impl<'a> Telling<'a> {
             return;
         };
         self.open_steps.clear();
-        self.say(Said::Rests {
-            turn: turn.key,
-            how: turn.how,
-            last: LastWords::NotTold,
-            left_running: RunsOn::Nothing,
+        self.heard.push(Heard {
+            at: turn.last_at,
+            said: Said::Rests {
+                turn: turn.key,
+                how: turn.how,
+                last: LastWords::NotTold,
+                left_running: RunsOn::Nothing,
+            },
         });
     }
 
@@ -267,6 +272,7 @@ impl<'a> Telling<'a> {
         if texts.iter().any(|text| text.starts_with(INTERRUPTED)) {
             if let Some(turn) = &mut self.turn {
                 turn.how = Ended::Stopped;
+                turn.last_at = self.at;
             }
             return;
         }
@@ -279,6 +285,7 @@ impl<'a> Telling<'a> {
         self.turn = Some(OpenTurn {
             key: turn.clone(),
             how: Ended::NotTold,
+            last_at: self.at,
         });
         self.say(Said::Person {
             of: ItemKey::new(id),
@@ -303,6 +310,7 @@ impl<'a> Telling<'a> {
         self.turn = Some(OpenTurn {
             key: turn.clone(),
             how,
+            last_at: self.at,
         });
         let parts = message.content.as_array().map_or(&[][..], Vec::as_slice);
         for (number, part) in parts.iter().enumerate() {
@@ -364,6 +372,9 @@ impl<'a> Telling<'a> {
             let Some((id, turn)) = id.and_then(|id| self.open_steps.remove_entry(id)) else {
                 continue;
             };
+            if let Some(open) = &mut self.turn {
+                open.last_at = self.at;
+            }
             let has_failed = part.get("is_error").and_then(Value::as_bool) == Some(true);
             let returned = part
                 .get("content")

@@ -172,6 +172,20 @@ fn a_conversation_reads_as_it_was_said() {
 }
 
 #[test]
+fn a_turn_ends_with_its_own_last_word_and_not_with_the_next_message() {
+    let mut planted = Planted::new();
+    planted.asks("p1", "one").says("a1", "first");
+    planted.asks("p2", "two");
+    planted.calls("a2", "t1", "Bash", json!({ "command": "true" }));
+    planted.add("r1", "user", gave_back("t1", "", false));
+    planted.asks("p3", "three").says("a3", "third");
+    planted.write();
+    let ends = planted.read().turns.into_iter();
+    let seconds = ends.map(|turn| turn.ended_at.unwrap().epoch_ms() / 1_000 % 60);
+    assert_eq!(seconds.collect::<Vec<_>>(), [11, 14, 16]);
+}
+
+#[test]
 fn words_that_the_person_went_back_from_are_not_shown() {
     let mut planted = Planted::new();
     planted.asks("p1", "one").says("a1", "first");
