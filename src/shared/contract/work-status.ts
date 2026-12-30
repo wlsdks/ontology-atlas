@@ -22,7 +22,7 @@ declare module '@/shared/lib/atlas-client/call' {
     /** The icon of an app that a program of the last reading belongs to. */
     work_status_app_icon: { kind: 'fetch'; input: WorkStatusAppIconInput; output: ProgramIcon; code: never };
     /** What the cleanup would remove and why the rest stays, judged by origin as last fetched: it asks no remote and changes nothing. */
-    work_status_cleanup_plan: { kind: 'fetch'; input: WorkStatusCleanupPlanInput; output: CleanupPlan; code: 'cleanup-already-gone' | 'cleanup-changed' | 'cleanup-git-stopped' | 'cleanup-unsupported' | 'no-base' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' };
+    work_status_cleanup_plan: { kind: 'fetch'; input: WorkStatusCleanupPlanInput; output: CleanupPlan; code: 'cleanup-already-gone' | 'cleanup-changed' | 'cleanup-files-not-held' | 'cleanup-git-stopped' | 'cleanup-unsupported' | 'no-base' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' };
     /** A command as a step shows it, with its secrets masked, its kind when that is certain, and the target of an explicit `git push`. */
     work_status_command_line: { kind: 'fetch'; input: WorkStatusCommandLineInput; output: CommandLineRead; code: never };
     /** How many files changed in each drawn worktree in every ten seconds of the last hour, and when the last one did. */
@@ -52,7 +52,7 @@ declare module '@/shared/lib/atlas-client/call' {
     /** Asks one development server of a repository to end, and says whether it did. */
     server_stop: { kind: 'act'; input: ServerStopInput; shown: null; did: ServerStopped; code: 'processes-unread' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' | 'server-changed' | 'server-gone' };
     /** Removes worktrees and local branches that origin's base holds and nothing is lost with; one without work once unused for a day; never a task's. */
-    work_status_cleanup: { kind: 'act'; input: WorkStatusCleanupInput; shown: CleanupPlan; did: CleanupRemoved; code: 'cleanup-already-gone' | 'cleanup-changed' | 'cleanup-git-stopped' | 'cleanup-unsupported' | 'no-base' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' };
+    work_status_cleanup: { kind: 'act'; input: WorkStatusCleanupInput; shown: CleanupPlan; did: CleanupRemoved; code: 'cleanup-already-gone' | 'cleanup-changed' | 'cleanup-files-not-held' | 'cleanup-git-stopped' | 'cleanup-unsupported' | 'no-base' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' };
     /** Makes the branches and worktrees again that one press of the cleanup removed. */
     work_status_cleanup_put_back: { kind: 'act'; input: WorkStatusCleanupPutBackInput; shown: CleanupPutBack; did: CleanupRestored; code: 'cleanup-branch-taken' | 'cleanup-folder-taken' | 'cleanup-git-stopped' | 'cleanup-nothing-to-put-back' | 'cleanup-unsupported' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' };
   }

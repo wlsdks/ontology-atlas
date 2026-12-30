@@ -1,6 +1,7 @@
 //! Which worktrees and local branches `origin/<base>` already holds and from which nothing can be
 //! lost. One read builds the plan; the same read, taken again for one item, is its re-check.
 
+use self::only_here::NotCompared;
 use act_door::Turns;
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
@@ -106,6 +107,8 @@ pub(super) struct Ignored {
     /// The files of `entries` that the main checkout does not hold with the same bytes, and no build
     /// makes again.
     pub(super) only_here: Vec<String>,
+    /// The main checkout they were compared with.
+    main: PathBuf,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -521,8 +524,17 @@ impl Census {
                 Err(reason) => return Verdict::Keep(reason),
             }
             match only_here::files_only_here(&self.main, &path, &ignored.entries) {
-                Ok(files) => ignored.only_here = files,
-                Err(only_here::NotCompared) => return Verdict::Keep(KeptReason::Unchecked),
+                Ok(files) => {
+                    ignored.only_here = files;
+                    ignored.main.clone_from(&self.main);
+                }
+                Err(NotCompared::Secret(path)) if self.on(Guard::Secret) => {
+                    let paths = vec![path];
+                    return Verdict::Keep(KeptReason::Secret { paths, more: 0 });
+                }
+                Err(NotCompared::Secret(_) | NotCompared::Unread) => {
+                    return Verdict::Keep(KeptReason::Unchecked);
+                }
             }
             if !submodules.is_empty() || target.git_dir.join("modules").exists() {
                 return Verdict::Keep(KeptReason::Submodule);
@@ -838,17 +850,19 @@ impl FilesNow {
     }
 }
 
-/// The last look before Git deletes `worktree`, at what is quick to read and cannot be made again:
-/// its head, an operation that began, names that were not judged, and a worktree made inside it.
-pub(super) fn is_as_judged(worktree: &WorktreeTarget, sha: &str, ignored: &[String]) -> bool {
+/// The last look before Git deletes `worktree`, at what cannot be made again: its head, an operation that
+/// began, names that were not judged, a worktree made inside it, and last the files it alone has.
+pub(super) fn is_as_judged(worktree: &WorktreeTarget, sha: &str, ignored: &Ignored) -> bool {
     trimmed(&worktree.path, &["rev-parse", "HEAD"]).as_deref() == Some(sha)
         && OperationInProgress::in_git_dir(&worktree.git_dir).is_none()
         && FilesNow::read(&worktree.path)
-            .is_some_and(|now| !now.is_changed && now.ignored == ignored)
+            .is_some_and(|now| !now.is_changed && now.ignored == ignored.entries)
         && listed_worktrees(&worktree.path).is_some_and(|listed| {
             let path = normalize(&worktree.path.to_string_lossy());
             places_inside(&path, parse_porcelain(&listed).iter()).is_empty()
         })
+        && only_here::files_only_here(&ignored.main, &worktree.path, &ignored.entries)
+            .is_ok_and(|now| now == ignored.only_here)
 }
 
 /// Whether a worktree is on `branch`, or an operation in one gives it back when it ends. One that

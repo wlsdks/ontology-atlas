@@ -76,6 +76,7 @@
     "foundMore": "지울 것이 더 있어요",
     "checking": "{base} 확인하는 중",
     "removing": "지우는 중",
+    "removed": "지움",
     "clearing": "비우는 중",
     "turn": "{at} / {of}",
     "stopping": "이 폴더까지만 비워요",

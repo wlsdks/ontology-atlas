@@ -76,6 +76,7 @@
     "foundMore": "还有可以删除的内容",
     "checking": "正在检查 {base}",
     "removing": "正在删除",
+    "removed": "已删除",
     "clearing": "正在清除",
     "turn": "{at} / {of}",
     "stopping": "清除完这个文件夹后停止",

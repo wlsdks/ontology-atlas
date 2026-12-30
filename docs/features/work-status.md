@@ -939,7 +939,10 @@ at the same place. Where the folder lies makes no difference. A use is a write t
 folder or its build output. One without a commit of its own also stays while a commit is named by its logs
 alone. An ignored file in a folder both have, which the main checkout lacks or has with other bytes and no build
 makes, goes into Git first, under `refs/atlas/tidied/cleanup/`, is read back and compared, and Put back brings
-it. Git keeps it for 30 days, also after Atlas closed (`git stash apply <ref>`). Above 200 MB or 20,000 such
+it. Git keeps it for 30 days, also after Atlas closed: `git worktree add --detach <folder> <ref>^1`, then `git stash apply <ref>`
+in that folder, takes it out. A folder with a tool's own name (`.next`, `.nuxt`, `.svelte-kit`, `.turbo`, `.parcel-cache`,
+`.gradle`, `__pycache__`) goes unheld, as a build's does. Right before the folder goes, Atlas compares once more, and
+a file written since keeps it. Above 200 MB or 20,000 such
 files the worktree stays. A build folder is known by what the tool wrote in it: Cargo's
 `.rustc_info.json`, or a `CACHEDIR.TAG` with its standard first line. It keeps one
 that holds another worktree or a `.git` at any depth, one with a secret name at any depth of an ignored folder (`node_modules` and Cargo's

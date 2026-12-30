@@ -12,7 +12,7 @@ use super::{CACHE_TAG, Repo, arg, fetched, git_in, live_holders, verdicts};
 use crate::cleanup::kept_files;
 use crate::cleanup::plan::{self, Census, Guard};
 use crate::cleanup::removal::{Merged, remove};
-use crate::operations::{CleanupFailure, FetchState, KeptReason};
+use crate::operations::{CleanupFailure, CleanupLeft, FetchState, KeptReason};
 
 const JUST_UNDER_A_DAY: Duration = Duration::from_hours(23);
 const OVER_A_DAY: Duration = Duration::from_hours(25);
@@ -151,7 +151,7 @@ fn a_worktree_whose_files_cannot_be_held_stays() {
     write(&path, "notes/a.md", "mine");
     let atlas = Atlas::that_holds_no_file(&data_of(&repo));
     let removal = atlas.removal_of(&repo);
-    assert_eq!(atlas.ends(&removal), ["cleanup-changed"]);
+    assert_eq!(atlas.ends(&removal), ["cleanup-files-not-held"]);
     assert_eq!(fs::read_to_string(path.join("notes/a.md")).unwrap(), "mine");
     assert!(repo.head_of("feat/one").is_some());
 }
@@ -189,14 +189,41 @@ fn a_worktree_whose_files_change_after_they_were_held_stays() {
     let path = repo.merged_worktree("feat/one");
     write(&repo.main, "notes/a.md", "main's");
     write(&path, "notes/a.md", "mine");
+    for folder in [&repo.main, &path] {
+        write(folder, "notes/same.md", "in both");
+    }
     let turn = crate::test_git::a_turn();
     let atlas = Atlas::over(&data_of(&repo));
     let seen = atlas.seen(&Merged::of(&repo.main, "feat/one"));
     let held = (HOLDS_FILES.hold)(&turn, &path, &["notes/a.md".into()]).unwrap();
-    write(&path, "notes/a.md", "more");
+    for file in ["notes/a.md", "notes/same.md", "notes/new.md"] {
+        let before = fs::read_to_string(path.join(file)).ok();
+        write(&path, file, "more");
+        let became = remove(&turn, Some("feat/one"), &seen, Some(&held));
+        assert_eq!(became, Became::NotDone(CleanupFailure::Changed), "{file}");
+        assert_eq!(fs::read_to_string(path.join(file)).unwrap(), "more");
+        match before {
+            Some(before) => write(&path, file, &before),
+            None => fs::remove_file(path.join(file)).unwrap(),
+        }
+    }
     let became = remove(&turn, Some("feat/one"), &seen, Some(&held));
+    assert_eq!(became, Became::Done(CleanupLeft::Nothing));
+}
+
+#[test]
+fn a_worktree_with_nothing_to_hold_stays_once_a_file_was_written_since() {
+    let repo = Repo::new("written-since-looked");
+    let path = repo.merged_worktree("feat/one");
+    for folder in [&repo.main, &path] {
+        write(folder, "notes/same.md", "in both");
+    }
+    let atlas = Atlas::over(&data_of(&repo));
+    let seen = atlas.seen(&Merged::of(&repo.main, "feat/one"));
+    write(&path, "notes/new.md", "mine");
+    let became = remove(&crate::test_git::a_turn(), Some("feat/one"), &seen, None);
     assert_eq!(became, Became::NotDone(CleanupFailure::Changed));
-    assert_eq!(fs::read_to_string(path.join("notes/a.md")).unwrap(), "more");
+    assert!(path.join("notes/new.md").exists());
 }
 
 #[test]

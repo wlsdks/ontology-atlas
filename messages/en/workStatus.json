@@ -212,7 +212,7 @@
     "buttonHint": "Fetches origin, then removes worktrees and branches whose work is in {base}, and worktrees unused for a day",
     "first": {
       "title": "Remove these worktrees and branches?",
-      "body": "It found {count, plural, one {# worktree or branch} other {# worktrees and branches}} whose work {base} already holds, or that nobody used for a day, also outside the project folder. It keeps one with uncommitted changes, a program open in it, or an ignored file or folder your main checkout does not have, unless a build makes it again. Put back restores the branches and folders.",
+      "body": "It found {count, plural, one {# worktree or branch} other {# worktrees and branches}} whose work {base} already holds, or that nobody used for a day, also outside the project folder. It keeps one with uncommitted changes, a program open in it, or an ignored folder your main checkout does not have, unless a build makes it again. Put back restores the branches and folders, with the files that only they had.",
       "confirm": "Remove {count}"
     },
     "title": {

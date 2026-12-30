@@ -46,7 +46,7 @@ export function RowTile({ tile: { row, width, barWidth }, now: { standing, line,
       </div>
       {isAsked ? <ServerQuestion question={server.asked!} takesFocus={stops!.takesFocus} /> : (
         <>
-          {standing.says === 'putBack' ? null : barWidth > 0 ? <SizeBar width={barWidth} height={barHeight} gb={gbOf(row)} standing={standing} /> : <SizeText bytes={row.bytes} />}
+          {standing.says === 'putBack' ? null : barWidth > 0 ? <SizeBar width={barWidth} height={barHeight} gb={gbOf(row)} standing={standing} /> : standing.isGone ? <span className="flex-none whitespace-nowrap">{t('removed')}</span> : <SizeText bytes={row.bytes} />}
           {server && offersStop(server) ? (
             <Button size="xs" variant="fill" data-testid="clean-up-stop-server" className="ml-auto" disabled={stops!.isHeld} onClick={server.ask}>
               {t.rich('stopPort', { port: portsText(server.line), figure: (chunks) => <span className="font-mono text-label">{chunks}</span> })}

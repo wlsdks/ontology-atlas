@@ -76,6 +76,7 @@
     "foundMore": "More was found to remove",
     "checking": "Checking {base}",
     "removing": "Removing",
+    "removed": "Removed",
     "clearing": "Clearing",
     "turn": "{at} / {of}",
     "stopping": "Stopping after this folder",

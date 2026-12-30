@@ -160,6 +160,16 @@ it('keeps what it told of the removal once Work let that go, without the Put bac
   expect(screen.queryByTestId('clean-up-put-back')).toBeNull();
 });
 
+it('says that a worktree too small for a bar went', async () => {
+  says.disk = { ...measured, figure: { ...measured.figure!, worktrees: [held('done', 0.4), held('large', 30, 20), held('small', 12, 8)] } };
+  await open();
+  expect(row('done')).toHaveTextContent(words.small);
+  await pressAll();
+  await ended();
+  expect(row('done')).toHaveTextContent(words.removed);
+  expect(row('done')).not.toHaveTextContent(words.small);
+});
+
 it('says why a branch did not go, and opens the tile to every name', async () => {
   const branches = Array.from({ length: 30 }, (_, index) => ({ ...item(`old-${index}`), worktree: null, place: null }));
   says.plan = { ...planOf(), remove: branches };

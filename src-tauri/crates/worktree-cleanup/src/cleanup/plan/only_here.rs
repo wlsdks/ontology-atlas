@@ -36,12 +36,16 @@ fn is_made_by_a_tool(main: &Path, worktree: &Path, place: &Path) -> bool {
         || (is_made_folder(&worktree.join(place)) && is_proven_made(&main.join(place)))
 }
 
-/// More than is compared and held, one that could not be read, or one with a secret name.
-pub(super) struct NotCompared;
+pub(super) enum NotCompared {
+    /// Its name says so, and it is not opened.
+    Secret(String),
+    /// More than is compared and held, or one that could not be read.
+    Unread,
+}
 
 impl From<io::Error> for NotCompared {
     fn from(_: io::Error) -> Self {
-        Self
+        Self::Unread
     }
 }
 
@@ -72,13 +76,13 @@ pub(super) fn files_only_here(
             continue;
         }
         if names_a_secret(&place) {
-            return Err(NotCompared);
+            return Err(NotCompared::Secret(place.to_string_lossy().into_owned()));
         }
         let there = alike_in(&main, &place, &found);
         files += 1;
         bytes += there.as_ref().map_or(0, |_| found.len());
         if bytes > BYTES_COMPARED {
-            return Err(NotCompared);
+            return Err(NotCompared::Unread);
         }
         let is_there = match there {
             None => false,
@@ -87,12 +91,13 @@ pub(super) fn files_only_here(
         };
         if !is_there {
             held_bytes += found.len();
-            only_here.push(place.to_str().ok_or(NotCompared)?.to_string());
+            only_here.push(place.to_str().ok_or(NotCompared::Unread)?.to_string());
         }
         if files > MOST_FILES || held_bytes > MOST_BYTES {
-            return Err(NotCompared);
+            return Err(NotCompared::Unread);
         }
     }
+    only_here.sort();
     Ok(only_here)
 }
 

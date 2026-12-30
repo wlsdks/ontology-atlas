@@ -160,6 +160,9 @@ pub(crate) enum CleanupFailure {
     Gone,
     /// It is there and may no longer go.
     Changed,
+    /// Git could not take the ignored files that it alone has.
+    #[cfg_attr(windows, expect(dead_code, reason = "the page reads one list"))]
+    FilesNotHeld,
     GitStopped,
     #[cfg_attr(
         not(windows),
@@ -179,6 +182,7 @@ impl FailureCode for CleanupFailure {
             Self::NoBase => "no-base",
             Self::Gone => "cleanup-already-gone",
             Self::Changed => "cleanup-changed",
+            Self::FilesNotHeld => "cleanup-files-not-held",
             Self::GitStopped => "cleanup-git-stopped",
             Self::Unsupported => "cleanup-unsupported",
         }
@@ -188,7 +192,9 @@ impl FailureCode for CleanupFailure {
         match self {
             Self::Repository(refused) => refused.class(),
             Self::Gone | Self::Changed => FailureClass::Changed,
-            Self::NoBase | Self::GitStopped | Self::Unsupported => FailureClass::Outside,
+            Self::NoBase | Self::FilesNotHeld | Self::GitStopped | Self::Unsupported => {
+                FailureClass::Outside
+            }
         }
     }
 }

@@ -185,7 +185,7 @@ impl Performs<WorkStatusCleanup> for Cleaning {
             Some(worktree) if !seen.ignored.only_here.is_empty() => {
                 match (self.holds_files.hold)(turn, &worktree.path, &seen.ignored.only_here) {
                     Some(held) => Some(held),
-                    None => return Became::NotDone(CleanupFailure::Changed),
+                    None => return Became::NotDone(CleanupFailure::FilesNotHeld),
                 }
             }
             _ => None,
@@ -296,7 +296,7 @@ fn remove_worktree(
     worktree: &WorktreeTarget,
     held: Option<&FilesHeld>,
 ) -> Became<CleanupLeft, CleanupFailure> {
-    if !is_as_judged(worktree, &seen.sha, &seen.ignored.entries)
+    if !is_as_judged(worktree, &seen.sha, &seen.ignored)
         || held.is_some_and(|held| !(held.is_all_of)(&worktree.path))
     {
         return Became::NotDone(CleanupFailure::Changed);
