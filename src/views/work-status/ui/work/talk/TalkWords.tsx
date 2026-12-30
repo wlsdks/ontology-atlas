@@ -73,13 +73,19 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
   const { look, pinned } = usePinnedWords(scrollerRef, columnRef, groups, (talk?.earlier ?? 0) > 0 || (talk?.letGo ?? 0) > 0 || talk?.hasUnheardPast === true);
 
   // Lines that come or go above the reader leave what is read where it is.
-  const heightBefore = useRef<number | null>(null);
-  useEffect(() => store.hearTopMoves(() => { heightBefore.current = scrollerRef.current?.scrollHeight ?? null; }), [store, scrollerRef]);
+  const placeBefore = useRef<{ height: number; top: number } | null>(null);
+  useEffect(() => store.hearTopMoves(() => {
+    const scroller = scrollerRef.current;
+    placeBefore.current = scroller && { height: scroller.scrollHeight, top: scroller.scrollTop };
+  }), [store, scrollerRef]);
   const first = talk?.lines[0]?.id;
   useLayoutEffect(() => {
-    if (heightBefore.current === null || !scrollerRef.current) return;
-    keepPlace(scrollerRef.current.scrollHeight - heightBefore.current);
-    heightBefore.current = null;
+    const [before, scroller] = [placeBefore.current, scrollerRef.current];
+    if (before === null || !scroller) return;
+    // Where every line became another one, as an agent that opened again tells them anew, the box fell back to its top.
+    const moved = scroller.scrollTop - before.top;
+    keepPlace(scroller.scrollHeight - before.height - moved);
+    placeBefore.current = null;
   }, [first, keepPlace, scrollerRef]);
 
   const loadEarlier = useCallback(() => {
@@ -125,11 +131,13 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
     if (goesOut) follow();
   }, [goesOut, follow]);
   // Whoever writes goes on at the end, wherever they read before.
-  const heldBefore = useRef<TalkView | null>(null);
+  const heldBefore = useRef<{ talk: TalkView | null; isGoingOn: boolean }>({ talk: null, isGoingOn });
   useEffect(() => {
-    if (heldBefore.current && talk && hasSaidMore(heldBefore.current, talk)) follow();
-    heldBefore.current = talk;
-  }, [talk, follow]);
+    const before = heldBefore.current;
+    // The agent that opened again tells the same words under other names.
+    if (before.talk && talk && before.isGoingOn === isGoingOn && hasSaidMore(before.talk, talk)) follow();
+    heldBefore.current = { talk, isGoingOn };
+  }, [talk, isGoingOn, follow]);
   const answered = talk && answerOf(talk);
   useEffect(() => {
     if (isShown && answered) seenAnswers.set(of.terminal, answered);
