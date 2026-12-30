@@ -551,8 +551,8 @@ if (
   hostedDownloadSurfaceScript.includes("assertIncludes(overviewText, overviewPath") &&
   hostedDownloadSurfaceScript.includes("koOverviewCopy.story?.note") &&
   hostedDownloadSurfaceScript.includes("koDownloadCopy.files?.otherFiles") &&
-  // The Download tab is the files page: the title, the lead and the stable Releases link.
-  hostedDownloadSurfaceScript.includes("assertIncludes(downloadText, downloadPath, [koDownloadCopy.window?.title, koDownloadCopy.files?.lead]") &&
+  // The Download tab is the files page: the served opening's title, the lead and the stable Releases link.
+  hostedDownloadSurfaceScript.includes("assertIncludes(downloadText, downloadPath, [koDownloadCopy.openings?.map?.title, koDownloadCopy.files?.lead]") &&
   hostedDownloadSurfaceScript.includes("assertIncludes(download.body, downloadPath, [releasesUrl])") &&
   hostedDownloadSurfaceScript.includes('["https://github.com/wlsdks/ontology-atlas/releases/latest"]') &&
   hostedDownloadSurfaceScript.includes("deploy-pages.yml") &&

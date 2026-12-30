@@ -1,0 +1,87 @@
+.ground {
+  --compass-ground-gone: rgba(11, 11, 10, 0);
+
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle var(--compass-glow) at var(--compass-x) var(--compass-y), #1b1b1a, #111110 50%, var(--compass-ground-gone));
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 20px;
+  will-change: transform, opacity;
+}
+
+.file {
+  font-family: var(--font-mono);
+  color: #d9d3c4;
+}
+
+.file i {
+  font-style: normal;
+}
+
+.added {
+  margin-left: 8px;
+  color: #9fc79a;
+}
+
+.removed {
+  margin-left: 5px;
+  color: #e09a92;
+}
+
+.leftOut {
+  color: #dcd6c8;
+}
+
+.leftOut b {
+  display: block;
+  font-size: 14px;
+  font-weight: 560;
+  color: #ffcf6b;
+}
+
+.leftOut strong {
+  display: block;
+  margin: 2px 0 3px;
+  white-space: normal;
+  text-wrap: balance;
+  font-size: 28px;
+  font-weight: 560;
+  line-height: 36px;
+  letter-spacing: -0.028em;
+  color: #fffaf0;
+}
+
+/* These two write no spaces, so the line would break inside a word. Two classes win over `lang-cjk.css`. */
+.leftOut.leftOut:lang(ja) strong {
+  word-break: auto-phrase;
+}
+
+.leftOut.leftOut:lang(zh) strong {
+  word-break: keep-all;
+}
+
+.unsure {
+  text-align: right;
+  color: #b9b4a8;
+}
+
+.unsure b {
+  display: block;
+  font-weight: 510;
+  color: #b1b6f5;
+}

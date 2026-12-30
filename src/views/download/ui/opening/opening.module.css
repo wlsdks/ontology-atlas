@@ -1,0 +1,167 @@
+/*
+ * Which opening's own words show. The script in the page names the opening before the first paint;
+ * without scripts the page keeps the first one.
+ */
+.only {
+  display: none;
+}
+
+:global(html:not([data-opening])) .only[data-only='map'],
+:global(html[data-opening='map']) .only[data-only='map'],
+:global(html[data-opening='receipt']) .only[data-only='receipt'],
+:global(html[data-opening='word']) .only[data-only='word'],
+:global(html[data-opening='compass']) .only[data-only='compass'] {
+  display: block;
+}
+
+/* Drawn up under the site's bar, which keeps its place in the page: a move between two tabs then finds both pages at the same height. As tall as the window it opens in, within what the scenes were drawn for. */
+.opening {
+  position: relative;
+  overflow: hidden;
+  min-height: 50rem;
+  height: min(100svh, 65rem);
+  margin-top: calc(-4rem - 1px);
+  text-align: center;
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  text-align: left;
+  /* A scene's ground is a little darker than the page's. */
+  mask: linear-gradient(#000 calc(100% - 56px), transparent);
+}
+
+/* The scene answers a pointer between the words, and the words answer a press. */
+.words {
+  position: relative;
+  z-index: 1;
+  padding: clamp(6rem, 13.2vh, 8.75rem) 24px 0;
+  pointer-events: none;
+}
+
+.words > * {
+  pointer-events: auto;
+}
+
+.words h1 {
+  width: fit-content;
+  margin: 0 auto;
+  font-size: clamp(34px, 3.3vw, 52px);
+  font-weight: 600;
+  line-height: 1.16;
+  letter-spacing: -.026em;
+  text-wrap: balance;
+}
+
+.lead {
+  max-width: 40rem;
+  margin: 14px auto 0;
+  color: #d2d0c8;
+  font-size: 17px;
+  line-height: 27px;
+  text-wrap: balance;
+  white-space: pre-line;
+  word-break: keep-all;
+}
+
+.terms {
+  max-width: 57rem;
+  margin: 16px auto 0;
+  color: #b4b2aa;
+  font-size: 15px;
+  line-height: 23px;
+  text-wrap: balance;
+  word-break: keep-all;
+}
+
+.controls {
+  position: absolute;
+  z-index: 1;
+  inset: auto 24px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  color: #b4b2aa;
+  font-size: 14px;
+  line-height: 20px;
+  text-wrap: balance;
+}
+
+/* A phone holds no words over a picture: what Atlas is, then the scene, then what is said of both. */
+@media (width < 48rem) {
+  .opening {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 0;
+    margin-top: 0;
+    padding: 28px 16px 0;
+  }
+
+  .words {
+    display: contents;
+  }
+
+  .words h1 {
+    font-size: min(28px, (100vw - 32px) / 12.6);
+    line-height: 1.34;
+  }
+
+  .lead {
+    margin-top: 12px;
+    font-size: 16px;
+    line-height: 26px;
+    white-space: normal;
+  }
+
+  .stage {
+    position: relative;
+    inset: auto;
+    order: 1;
+    height: 500px;
+    /* To the phone's edges, or the picture's light would end in a line. */
+    margin: 0 -16px;
+    mask: linear-gradient(transparent, #000 52px);
+  }
+
+  .controls {
+    position: static;
+    order: 2;
+    margin-top: 8px;
+  }
+
+  .terms {
+    order: 3;
+    margin-top: 16px;
+  }
+
+  .another {
+    display: none;
+  }
+
+  :global(html:not([data-opening])) .only[data-only='map'] {
+    display: none;
+  }
+
+  :global(html:not([data-opening])) .only[data-only='receipt'] {
+    display: block;
+  }
+}
+
+/* Without scripts nothing would ever stand on the stage, so it keeps no place, and nothing is said of it. */
+@media (scripting: none) {
+  .opening {
+    height: auto;
+    min-height: 0;
+  }
+
+  .stage,
+  .controls {
+    display: none;
+  }
+}

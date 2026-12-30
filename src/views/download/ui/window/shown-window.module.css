@@ -1,0 +1,134 @@
+/* The app's own window under the opening: as wide as the page lets it be, on the light it throws. */
+
+.shown {
+  position: relative;
+  width: min(1240px, calc(100vw - 64px));
+  margin: 0 auto;
+  padding-top: 112px;
+  text-align: center;
+  word-break: keep-all;
+}
+
+.shown::before {
+  position: absolute;
+  z-index: -1;
+  inset: 60px calc(50% - 50vw) -40px;
+  background: radial-gradient(1000px 440px at 50% 46%, #393937 0, #272726 46%, transparent 100%);
+  content: '';
+  pointer-events: none;
+}
+
+.shown h2 {
+  text-wrap: balance;
+}
+
+.lead {
+  max-width: 40rem;
+  margin: 14px auto 0;
+  color: #d2d0c8;
+  font-size: 17px;
+  line-height: 28px;
+  text-wrap: balance;
+}
+
+.stage {
+  position: relative;
+  aspect-ratio: var(--across) / var(--down);
+  margin-top: 40px;
+}
+
+.stage noscript {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.pane {
+  composes: window from '../look.module.css';
+  height: 100%;
+  container-type: inline-size;
+}
+
+.glass {
+  composes: glass from '../../lib/play/glass.module.css';
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.front {
+  position: absolute;
+  inset: 0;
+}
+
+.shown figcaption {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  margin-top: 16px;
+  color: #b4b2aa;
+  font-size: 15px;
+  line-height: 24px;
+  text-align: left;
+}
+
+.shown figcaption > span {
+  display: flex;
+  flex-shrink: 0;
+  gap: 16px;
+  align-items: center;
+}
+
+.off {
+  visibility: hidden;
+}
+
+@media (width < 1100px) {
+  .shown {
+    width: min(358px, calc(100vw - 32px));
+    padding-top: 80px;
+  }
+
+  .shown::before {
+    background: radial-gradient(420px 320px at 50% 52%, #30302e, transparent);
+  }
+
+  .lead {
+    margin-top: 12px;
+    font-size: 16px;
+    line-height: 26px;
+  }
+
+  .stage {
+    margin-top: 28px;
+  }
+
+  /* The window's own ground is in another file, which may come after this one. */
+  .stage .pane {
+    background: none;
+    box-shadow: none;
+  }
+
+  .stage .pane::after {
+    display: none;
+  }
+
+  .stage .glass {
+    overflow: visible;
+    filter: drop-shadow(0 18px 22px rgba(0, 0, 0, .5));
+  }
+
+  .shown figcaption {
+    display: block;
+  }
+
+  .shown figcaption > span {
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    min-height: 44px;
+    margin-top: 4px;
+  }
+}

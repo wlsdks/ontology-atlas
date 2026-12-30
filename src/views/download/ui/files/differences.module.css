@@ -50,6 +50,41 @@
   color: var(--color-text-primary);
 }
 
+.more summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  width: fit-content;
+  min-height: 44px;
+  margin-top: 8px;
+  padding-right: 12px;
+  border-radius: 7px;
+  font-size: var(--text-body-lg);
+  line-height: var(--leading-body-lg);
+  color: var(--color-text-secondary);
+  list-style: none;
+}
+
+.more summary::-webkit-details-marker {
+  display: none;
+}
+
+.more summary:hover {
+  color: var(--color-text-primary);
+}
+
+.more summary:focus-visible {
+  outline: 2px solid var(--color-indigo-focus-ring);
+}
+
+.more[open] summary svg {
+  rotate: 90deg;
+}
+
+.more .parts {
+  margin-top: 8px;
+}
+
 /* A phone names the part over its three answers; the systems' names stay in sight above them. */
 @media (width < 48rem) {
   .parts,
