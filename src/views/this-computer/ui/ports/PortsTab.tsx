@@ -1,22 +1,33 @@
 import { useEffect, useRef, useState } from 'react';
-import { useTranslations } from 'use-intl';
+import { useLocale, useTranslations } from 'use-intl';
 
-import { cn } from '@/shared/lib/cn';
-import { LiveAnnouncer } from '@/shared/ui';
-import { leaveQuestion, portLinesOf, useLastSamples, useServerStops, type Monitor } from '@/widgets/work-monitor';
+import { writeLoadRead } from '@/shared/lib/preferences/work-status-preferences';
+import { Button, LiveAnnouncer } from '@/shared/ui';
+import { factsOf, leaveQuestion, portLinesOf, useLastSamples, useServerStops, type Monitor } from '@/widgets/work-monitor';
 
-import { appGroupsOf, factOf, inTabOrder, portOf } from '../../model/ports';
+import { appRowsOf, COMMON_PORTS, commonOf, factOf, inPlaces, inTabOrder, neighboursOf, newestOf, portOf } from '../../model/ports';
 import { useBox } from '../chart/Drawing';
-import { LoadOff } from '../LoadOff';
-import { AppCells } from './AppCells';
-import { PortCells } from './PortCells';
+import { Box, rowClass, Strip } from '../frame/Box';
+import { Panes } from '../frame/Panes';
+import { AppRows } from './AppRows';
+import { CommonPorts } from './CommonPorts';
+import { useCopier } from './copying';
+import { NextPorts, type NextPort } from './NextPorts';
 import { PortField } from './PortField';
-import { ServerRows } from './ServerRows';
+import { PortsArea } from './PortsArea';
+import { EMPHASIS } from './row-parts';
+import { ServerRows, useServerName, type EndedServer } from './ServerRows';
 import { usePortsTried } from './use-ports-tried';
 
-/** From this width on eight cells stand in a row and the clock has its 456 px beside port, name and press. */
-const WIDE = 1140;
-const BESIDE_THE_CLOCK = 180 + 300 + 220;
+/** Under this width of the list its second fact goes under the name, as `computer-columns` says. */
+const FOLDED_UNDER = 860;
+const BEFORE_LANE = { full: 562, folded: 412 };
+const AFTER_LANE = 14;
+/** With the load not read, how often the common ports are tried all the same. */
+const TRY_MS = 5000;
+
+const NO_NEXT: readonly NextPort[] = [];
+const NO_ENDED: readonly EndedServer[] = [];
 
 interface PortsTabProps {
   monitor: Monitor;
@@ -25,51 +36,115 @@ interface PortsTabProps {
   onPort?: (port: number | null) => void;
 }
 
+function LoadIsOff() {
+  const t = useTranslations('workStatus');
+  return (
+    <Box tone="raised" rows={1} heights={{ least: 72, most: 72 }} testId="computer-off">
+      <li className={`${rowClass()} flex items-center gap-4 px-5`}>
+        <div className="min-w-0 flex-1">
+          <p className={`text-body-lg leading-body-lg text-[color:var(--color-text-primary)] ${EMPHASIS}`}>{t('load.off')}</p>
+          <p className="text-body leading-body text-[color:var(--color-text-tertiary)]">{t('reads.load.caption')}</p>
+        </div>
+        <Button size="sm" variant="fill" onClick={() => writeLoadRead(true)}>{t('reads.turnOn')}</Button>
+      </li>
+    </Box>
+  );
+}
+
 /** Which program has a port, and the stop of a server of this repository. */
 export function PortsTab({ monitor, port: opened, onPort }: PortsTabProps) {
   const t = useTranslations('workStatus');
+  const own = useTranslations('thisComputer.ports');
+  const locale = useLocale();
+  const nameOf = useServerName();
+  const tool = useTranslations('workStatus.load.tool');
   const { load, root, nowMs, visible } = monitor;
   const { latest, isStale, offersStand } = useLastSamples(monitor);
-  const [text, setText] = useState(opened === undefined ? '' : String(opened));
-  const page = useRef<HTMLDivElement>(null);
-  const content = useRef<HTMLDivElement>(null);
-  const box = useBox(content);
+  const [text, setText] = useState('');
+  const list = useRef<HTMLDivElement>(null);
+  const area = useRef<HTMLDivElement>(null);
+  const width = useBox(list)?.width ?? 0;
+  const copier = useCopier();
   const isOff = load.status === 'off';
+  const isNumber = /^\d+$/.test(text);
   const typed = portOf(text);
-  const tried = usePortsTried(latest, typed, visible && !isOff);
+  const typedName = isNumber || text.trim() === '' ? null : text.trim().toLocaleLowerCase(locale);
+
   const sessions = monitor.sessions.filter((session) => session.endedAtMs === null);
-  const lines = load.namesGone || !latest?.ports ? null : portLinesOf(latest.ports, sessions);
-  const stops = useServerStops({ root, list: page, lines, begunAfterMs: load.begunAfterMs, offersStand, nowMs });
+  const lines = isOff || load.namesGone || !latest?.ports ? null : portLinesOf(latest.ports, sessions);
+  const stops = useServerStops({ root, list: area, lines, begunAfterMs: load.begunAfterMs, offersStand, nowMs });
+  const servers = stops.servers && inTabOrder(stops.servers);
+  const others = lines?.filter(({ isServer }) => !isServer) ?? [];
+  const next = NO_NEXT;
+  const ended = NO_ENDED;
+  const facts = latest && lines ? factsOf(latest, sessions) : null;
+  const unplaced = appRowsOf(others, facts);
+  const [places, setPlaces] = useState<readonly string[]>([]);
+  const apps = inPlaces(unplaced, places);
+  const order = apps.map(({ key }) => key);
+  if (order.join('\n') !== places.join('\n')) setPlaces(order);
+
+  const has = (words: readonly (string | null)[]) => typedName !== null && words.some((each) => each?.toLocaleLowerCase(locale).includes(typedName));
+  const named = typedName === null ? null : (
+    servers?.find((line) => has([nameOf(line), line.folder]))?.ports[0]
+    ?? ended.find(({ name, folder }) => has([name, folder]))?.ports[0]
+    ?? next.find(({ name }) => has([name]))?.port
+    ?? apps.find(({ isMacos, name, tool: kind }) => has([isMacos ? t('resources.macos') : (name ?? tool(kind))]))?.ports[0]
+    ?? null
+  );
+  const byItself = (servers && newestOf(servers)?.ports[0]) ?? next[0]?.port ?? null;
+  const shown = typed ?? named ?? opened ?? byItself;
+
+  const reading = isOff ? Math.floor(nowMs / TRY_MS) : latest;
+  const isTyping = typed !== null;
+  const asked = shown === null || COMMON_PORTS.some((each) => each === shown) ? COMMON_PORTS : [...COMMON_PORTS, shown];
+  const tried = usePortsTried(reading, asked, { isTyping, visible });
+  const isServerShown = servers?.some(({ ports }) => shown !== null && ports.includes(shown)) ?? false;
+  const near = usePortsTried(reading, shown === null || isServerShown ? [] : neighboursOf(shown), { isTyping, visible });
+  const held = [...(stops.servers ?? []), ...others];
+  const fact = (port: number) => factOf(port, held, tried) ?? factOf(port, [], near);
+
+  const openLine = servers?.find(({ ports }) => shown !== null && ports.includes(shown));
+  const askedLine = servers?.find((line) => stops.standingOf(line).asked !== null);
+  const isQuestionLeft = askedLine !== undefined && askedLine.key !== openLine?.key;
+  useEffect(() => {
+    if (isQuestionLeft) leaveQuestion();
+  }, [isQuestionLeft]);
   useEffect(() => leaveQuestion, []);
 
-  if (isOff) return <LoadOff />;
-  const hasFailed = load.status === 'failed' || isStale;
-  const width = box?.width ?? 0;
-  const isWide = width >= WIDE;
-  const fact = (port: number) => factOf(port, lines ?? [], tried);
-  const notRead = latest === null && !hasFailed ? t('computer.verdict.first') : t('bar.unread', { what: t('resources.ports') });
+  const open = (port: number) => {
+    setText('');
+    onPort?.(port);
+  };
+  const isAway = (ports: readonly number[], words: readonly (string | null)[]) => (typed !== null ? !ports.includes(typed) : typedName !== null && !has(words));
+  const isFolded = width < FOLDED_UNDER;
+  const laneWidth = Math.max(0, width - BEFORE_LANE[isFolded ? 'folded' : 'full'] - AFTER_LANE);
+  const hasFailed = !isOff && (load.status === 'failed' || isStale);
   return (
-    <div ref={page} data-testid="computer-ports" className="scrollbar-subtle min-h-0 flex-1 overflow-y-auto px-8 pb-6 text-body leading-body tabular-nums text-[color:var(--color-text-secondary)]">
-      <div ref={content}>
-        <div className="sticky top-0 z-10 bg-[color:var(--color-canvas)] pb-3 pt-7">
-          <PortField text={text} port={typed} fact={typed === null ? null : fact(typed)} stops={stops} onText={setText} />
-        </div>
-        {hasFailed ? <p className="pb-2 text-[color:var(--color-text-tertiary)]">{t('tower.failed')}</p> : null}
-        {box === null ? null : (
-          <div className={cn(hasFailed && 'opacity-55')}>
-            <PortCells factOf={fact} typed={typed} perRow={isWide ? 8 : 4} onPick={(port) => {
-              const next = port === typed ? null : port;
-              setText(next === null ? '' : String(next));
-              onPort?.(next);
-            }} />
-            <div className="-mx-8 mt-9 border-t border-[color:var(--color-divider)] px-8 pt-4.5">
-              <ServerRows servers={stops.servers && inTabOrder(stops.servers)} notRead={notRead} stops={stops} typed={typed} nowMs={nowMs} timeWidth={isWide ? width - BESIDE_THE_CLOCK : 0} />
-              {lines ? <AppCells groups={appGroupsOf(lines)} width={width} most={isWide ? 5 : 3} typed={typed} /> : null}
-            </div>
-          </div>
+    <>
+      <Panes
+        listLabel={own('servers')} areaLabel={own('details')} listRef={list}
+        list={(
+          <>
+            <PortField text={text} onText={setText} onDown={() => list.current?.querySelector<HTMLElement>('[data-port-row]:not([data-away])')?.focus()} />
+            {width === 0 ? null : (
+              <>
+                {isOff ? <><Strip label={own('servers')} /><LoadIsOff /></> : (
+                  <ServerRows
+                    servers={servers} ended={ended} stops={stops} openKey={openLine?.key ?? ended.find(({ ports }) => shown !== null && ports.includes(shown))?.key}
+                    notRead={latest === null && !hasFailed ? t('resources.reading') : t('bar.unread', { what: t('resources.ports') })}
+                    failed={hasFailed ? t('tower.failed') : null}
+                    isAway={isAway} onOpen={open} nowMs={nowMs} laneWidth={laneWidth} isFolded={isFolded} />
+                )}
+                <NextPorts next={next} openPort={shown} isAway={isAway} onOpen={open} copier={copier} isFolded={isFolded} />
+                <CommonPorts factOf={fact} openPort={shown} isAway={isAway} onOpen={open} width={width} isFolded={isFolded} />
+                <AppRows apps={apps} openPort={shown} isAway={isAway} onOpen={open} isFolded={isFolded} isStale={hasFailed} />
+              </>
+            )}
+          </>
         )}
-      </div>
-      <LiveAnnouncer message={stops.announced} />
-    </div>
+        area={<PortsArea port={shown} isNameless={typedName !== null && named === null} factOf={fact} next={next} ended={ended} commonFree={commonOf(fact).free} monitor={monitor} stops={stops} areaRef={area} copier={copier} isNarrow={isFolded} isRead={servers !== null} />} />
+      <LiveAnnouncer message={copier.copied === null ? stops.announced : own('copied')} />
+    </>
   );
 }

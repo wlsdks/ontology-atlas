@@ -2,29 +2,29 @@ import { useEffect, useState } from 'react';
 
 import { call } from '@/shared/lib/atlas-client/call';
 import { afterRest } from '@/shared/lib/scheduling/delays';
-import type { PortTried } from '@/shared/lib/work-status/tauri-work-status';
 
-import { COMMON_PORTS } from '../../model/ports';
+import type { Tried } from '../../model/ports';
 
 /** A number is tried once the hand rests. */
 const RESTS_MS = 200;
+const NONE: Tried = new Map();
 
-/** What trying the common ports and `typed` told, tried again at each `reading` and not while the page is hidden. */
-export function usePortsTried(reading: unknown, typed: number | null, visible: boolean): ReadonlyMap<number, PortTried['state']> {
-  const [tried, setTried] = useState<ReadonlyMap<number, PortTried['state']>>(new Map());
+/** What trying `ports` told, tried again at each `reading` and not while the page is hidden. */
+export function usePortsTried(reading: unknown, ports: readonly number[], { isTyping, visible }: { isTyping: boolean; visible: boolean }): Tried {
+  const [tried, setTried] = useState<Tried>(NONE);
+  const asked = ports.join();
   useEffect(() => {
-    if (!visible) return undefined;
+    if (!visible || asked === '') return undefined;
     let isOver = false;
-    const ports = typed === null || COMMON_PORTS.some((port) => port === typed) ? [...COMMON_PORTS] : [...COMMON_PORTS, typed];
     const cancel = afterRest(() => {
-      void call('work_status_ports_free', { ports }).then((reply) => {
+      void call('work_status_ports_free', { ports: asked.split(',').map(Number) }).then((reply) => {
         if (!isOver && reply.kind === 'ok') setTried(new Map(reply.value.map(({ port, state }) => [port, state])));
       });
-    }, typed === null ? 0 : RESTS_MS);
+    }, isTyping ? RESTS_MS : 0);
     return () => {
       isOver = true;
       cancel();
     };
-  }, [reading, typed, visible]);
+  }, [reading, asked, isTyping, visible]);
   return tried;
 }

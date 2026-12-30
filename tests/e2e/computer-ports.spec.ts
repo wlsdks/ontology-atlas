@@ -1,37 +1,51 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { CALM, openResources, outsidePort } from "./monitor-resources-fixture";
-import { askedOf, bridgeCalls, failOnConsoleNoise, setStop } from "./work-status-bridge";
+import { askedOf, bridgeCalls, failOnConsoleNoise, setLoad, setStop } from "./work-status-bridge";
 
 /** The ports of This computer: one server without a session, found by its port and stopped once. */
 
 failOnConsoleNoise();
 
 const tries = async (page: Page) => (await askedOf(page, "work_status_ports_free")).length;
+const left = outsidePort(3748, null, { script: "serve.mjs", folder: ["sample"], stopPid: 12 });
+const AIRPLAY = outsidePort(5000, "ControlCenter", { ports: [5000, 7000], holder: { kind: "macos" }, isServer: false, isAirplay: true });
+const PORTS = [left, outsidePort(3749, null, { script: "docs.mjs", folder: ["sample"], stopPid: 13, startedAt: left.startedAt! - 600 }), AIRPLAY];
+const open = async (page: Page) => {
+  await openResources(page, { ...CALM, ports: PORTS });
+  await page.getByTestId("monitor-see-all").click();
+  await expect(page.getByTestId("computer-views")).toBeVisible();
+};
+const openTab = (page: Page) => page.getByRole("tab", { name: "Ports" }).click();
+const title = (page: Page) => page.getByTestId("computer-area-title");
 
 test("a typed port names who has it, one yes sends one stop, and no port is tried off the tab", async ({ page }) => {
-  const left = outsidePort(3748, null, { script: "serve.mjs", folder: ["sample"], stopPid: 12 });
-  await openResources(page, { ...CALM, ports: [left, outsidePort(3749, null, { script: "serve.mjs", folder: ["sample"], stopPid: 13 })] });
-  await page.getByTestId("monitor-see-all").click();
-  await expect(page.getByTestId("computer-overview")).toBeVisible();
+  await open(page);
   expect(await tries(page)).toBe(0);
-  await page.getByRole("tab", { name: "Ports" }).click();
+  await openTab(page);
   await expect(page.getByTestId("ports-field")).toBeFocused();
   await expect(page.getByTestId("ports-server")).toHaveCount(2);
+  // The server started last is open by itself, and nobody is said to have started it.
+  await expect(title(page)).toHaveText("3748serve.mjs");
+  await expect(page.getByTestId("computer-area")).toContainText("Not found");
 
   await page.keyboard.type("9999");
-  await expect(page.getByTestId("ports-answer")).toHaveText("Nothing uses it");
+  await expect(title(page)).toHaveText("9999Nothing uses it");
   await page.keyboard.press("Escape");
   await page.keyboard.type("3748");
-  await expect(page.getByTestId("ports-answer")).toHaveText("No session found that started it");
+  await expect(title(page)).toHaveText("3748serve.mjs");
   await setStop(page, { kind: "still-running", ports: [3748] });
-  await page.getByTestId("ports-answer-stop").click();
+  await page.getByTestId("ports-stop").click();
   await expect(page.getByTestId("ports-stop-cancel")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("ports-stop")).toBeFocused();
+  await page.getByTestId("ports-stop").click();
   // measurement window: a press answers nothing for half a second, and the page shows no sign of its end.
   await page.waitForTimeout(600);
   await page.getByTestId("ports-stop-confirm").click();
+  await expect(page.getByTestId("ports-area-outcome")).toContainText("still running");
   await expect(page.getByTestId("ports-outcome")).toContainText("still running");
-  await expect(page.getByTestId("ports-answer-stop")).toHaveCount(0);
+  await expect(page.getByTestId("ports-stop")).toHaveCount(0);
   expect((await bridgeCalls(page)).stopsAsked).toEqual([12]);
 
   await page.getByRole("tab", { name: "At a glance" }).click();
@@ -40,4 +54,38 @@ test("a typed port names who has it, one yes sends one stop, and no port is trie
   // measurement window: longer than one sample of five seconds, in which nothing may be tried.
   await page.waitForTimeout(6_000);
   expect(await tries(page)).toBe(atLeave);
+});
+
+test("a name finds a server, the arrows walk the rows, and AirPlay's port leads to its setting", async ({ page }) => {
+  await open(page);
+  await openTab(page);
+  await expect(page.getByTestId("ports-server")).toHaveCount(2);
+  await expect(page.getByTestId("ports-field")).toBeFocused();
+  await page.keyboard.type("docs");
+  await expect(title(page)).toHaveText("3749docs.mjs");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByTestId("ports-server").filter({ hasText: "3749" }).getByRole("button")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(title(page)).toHaveText("3748serve.mjs");
+  await expect(page.getByTestId("ports-field")).toHaveValue("");
+
+  await page.getByTestId("ports-field").fill("nobody");
+  await expect(title(page)).toHaveText("Nothing by that name");
+  await page.getByTestId("ports-clear").click();
+  await page.locator('[data-testid="ports-common-port"][data-port="5000"]').click();
+  await page.getByTestId("ports-open-airplay").click();
+  await expect.poll(async () => (await askedOf(page, "airplay_settings_open")).length).toBe(1);
+  await expect(page.getByTestId("ports-leave-on")).toContainText("5001");
+});
+
+test("says that no server runs only once the servers were read", async ({ page }) => {
+  await open(page);
+  await openTab(page);
+  await setLoad(page, { ...CALM, ports: null });
+  await expect(page.getByTestId("ports-no-servers")).toHaveText("Ports not read");
+  await expect(page.getByTestId("computer-area")).not.toContainText("No server is running");
+  await expect(page.getByTestId("ports-common-port")).toHaveCount(8);
+  await setLoad(page, { ...CALM, ports: [AIRPLAY] });
+  await expect(page.getByTestId("ports-no-servers")).toHaveText("No server is running");
 });

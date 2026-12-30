@@ -130,43 +130,47 @@ End jump, Escape lets go.
 
 ## Ports
 
-A field asks for the one thing a person comes with: a port that is blocked. It has the
-keyboard as the tab opens. A typed number is answered beside it, and all but its
-holder steps back; Escape empties it. Eight common ports stand under it, always the same
-in the same places, and a press on one asks for it.
+A list beside one area. The field over the list has the keyboard as the tab opens. A typed
+number asks who has that port; letters find a server, an app or a worktree by name. What does
+not match steps back in its place, and Escape empties the field. A press on a row or a number
+opens it in the area, and the address keeps it (`?view=ports&port=5173`). Until something is opened
+the area shows the server started last.
 
-| Who has the port | What it says | What a press does |
+**Servers** stand one a row on one scale of time, the smallest of 3, 6, 12 or 24 hours that holds
+the earliest start: port, name, worktree, and a bar from its start to now in the colour of
+its session. One process is one row, since a stop ends one process. **Common ports** are eight,
+always the same: the free ones, then who holds the others. **Apps and macOS** follow with their
+ports and their memory, and nothing here ends one.
+
+| Opened | What the area says | What a press does |
 |---|---|---|
-| A server of this project | its session, or **No session found that started it** | **Stop**, asked in its row |
-| macOS's AirPlay receiver, on 5000 or 7000 | that it is | opens the setting that turns it off |
-| Another app, or macOS | its name | nothing |
-| Somebody Atlas cannot name | **In use, but Atlas cannot tell by what** | nothing |
-| Nobody | **Nothing uses it** | nothing |
+| A server | its address, program, worktree, memory, since when, who started it, what changes if it stops, and the sessions at work in its worktree | **Open** in the browser, **Copy**, **Stop server**, **Open session** |
+| macOS's AirPlay receiver, on 5000 or 7000 | the three steps to turn it off, what changes then, and the next free number | opens the setting that turns it off |
+| Another app, or macOS | its name, its other ports, its memory and the next free number | **Copy** |
+| A port of somebody Atlas cannot name | **In use, but Atlas cannot tell by what** | **Copy** the next free number |
+| A free port | **Nothing uses it**, and the nearest free ones | **Copy** |
+
+Who started a server is said only where a session or an agent is known to have; a session that
+works in the same worktree is listed as that and no more.
 
 That a port is free is found by trying it, since the list of who listens holds the
 person's own programs alone. Atlas binds it and lets it go at each reading, never
 listening, only while this tab shows.
-
-**Servers** stand one a row, sessions first by number, then the rest by how long they
-have run. A bar shows since when on a clock of the last 24 hours. One process is
-one row, since a stop ends one process.
 
 **Stop** is offered for a server a session of this page started, and for one that no agent
 is behind when it runs from a folder of this project and neither an app nor macOS
 started it. Without a session it is offered for Node.js and Python alone, never in another
 Git checkout inside the project, and never under an agent Atlas started. Atlas knows
 Claude Code and Codex by their programs; a server of another agent in a terminal reads as one
-without a session. The question stands in its row, with **Cancel** under the keyboard. A yes looks
-again and sends one `SIGTERM`; the row then says that it stopped, that it still runs and where
+without a session. The question stands in the area in the place of the address, with **Cancel** under the keyboard;
+another row opened takes it back. A yes looks
+again and sends one `SIGTERM`; the row and the area then say that it stopped, that it still runs and where
 to end it, that it started again, that another program took the port, or that nothing
 was stopped and why. It never sends a second one by itself, and offers none while it says so.
 The rule and what is logged are in
 [the written exception](../../.claude/rules/surface-exceptions-workshop.md).
 
-**Apps** and macOS stand under them with their ports, and nothing here ends one.
-
-In a window under 1,280 px the common ports take two rows and the clock leaves; since when
-stays in words.
+In a narrow window the worktree goes under the name, and who holds a common port gets a row of its own.
 
 ## Clean up
 
@@ -219,10 +223,12 @@ A worktree put back has no size, since its build output did not come back.
 | No reading came yet | the totals of the foot of the window, or empty bars that say they are read, and **Reading sessions and programs** |
 | The read is off | **Reading is off** with **Turn on**; the chart keeps its tool uses |
 | A sample failed, or none came for 15 seconds | the last figures dim, with a word that they were not read; the chart breaks its line |
-| No server runs | **No server is running** in the place of the rows |
+| No server runs | **No server is running** in the place of the rows and in the area, with the common ports that are free |
+| Ten servers or more | the list scrolls under the field |
+| A name that nothing has | **Nothing by that name** in the area |
 | The worktrees are being measured | every worktree with an empty place for its size, and no press |
 | Nothing can go | **Nothing to clean up now** with **Fetch**, and what holds the disk and why it stays; low rows where none holds 1 GB. A short list ends the page, with the rule right after it |
 | The fetch failed | **Could not reach origin**, and the page as it was |
 | The disk is not told | what is merged and what stays, without figures; no build cache to clear |
-| The ports were not read | the rows say so; the common ports are still tried |
+| The ports were not read | the box of servers says so, no app is listed, and the common ports are still tried |
 | Windows, Linux | no tile; the address says that load is not read there |
