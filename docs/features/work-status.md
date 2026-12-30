@@ -192,7 +192,7 @@ on the right, under
   the folder is answered, and where its conversation cannot be heard, the
   terminal stands there with one line that says so.
   A program that ended before a word leaves its terminal in front, which alone
-  can say why. A message the person writes brings the view back to the end. A
+  can say why, but where Continue was pressed in the conversation that one stays. A message the person writes brings the view back to the end. A
   plan stays as a row that says whether it was agreed to, and opens to its text.
 - **Pass an answer on.** Under the answer a turn ended with stand **Copy** and
   **Pass to another task**, as icons; under an older one they come with the pointer or the
@@ -304,7 +304,10 @@ on the right, under
 - **Come back.** After Atlas was closed the row says **Stopped**. The stage shows
   what was said in the task, to read, at its end; the message box under it says that the task is
   not running. What is written there and sent, by Enter or **Continue**, opens Claude Code again in its folder with
-  those words as the next message of that conversation; without words it only opens. No new conversation ever gets
+  those words as the next message of that conversation; without words it only opens. The conversation stays where it was read
+  while the agent opens, and the box says **Opening Claude Code** until it goes on there. What only the terminal can answer first,
+  and a start that takes over 12 seconds, the box says too, beside **Open the terminal**: only a press turns to it. An agent that ends before
+  it goes on leaves the conversation, the reason and the words in the box. No new conversation ever gets
   them: where Claude Code does not go on with this one the words come back to the box, or stand under the terminal to
   copy. The title bar names the branch, and the folder is in its hint. Where nothing was said or its file is gone, the stage says so
   beside Continue. Continue on the task's row opens the task too, whatever stood

@@ -22,11 +22,12 @@ vi.mock('@/entities/vault-session', async (original) => ({
 vi.mock('@/features/terminal', async (original) => ({ ...(await original<object>()), TerminalPane: () => <textarea aria-label="terminal" /> }));
 vi.mock('@/features/projects-folder', async (original) => ({ ...(await original<object>()), useOpenChoice: () => null, useIsOverAllProjects: () => false }));
 let listed: StartedTask[] = [];
+const continues = vi.hoisted(() => vi.fn());
 vi.mock('./desk', async () => {
   const { quietFolders, quietProjectDesk } = await import('../../model/work/project-desk.fixture');
   const { createWorkDesk } = await import('../../model/work/work-desk');
   const { scriptedStartedWork } = await import('@/shared/lib/started-work/started-work.fixture');
-  const link = scriptedStartedWork({ list: async () => ({ is: 'done', value: listed }) });
+  const link = scriptedStartedWork({ list: async () => ({ is: 'done', value: listed }), continueTask: continues });
   return { ...quietProjectDesk(), workDesk: createWorkDesk({ folders: quietFolders, link, open: () => ({ library: { cols: 1, rows: 1 }, grid: () => null, onGrid: () => () => undefined, focus: vi.fn(), close: vi.fn(), onEnter: vi.fn(), onResizedText: () => () => undefined, onKeyTyped: () => () => undefined, status: () => ({ hasEnded: false }), onStatus: vi.fn() }), end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => 'box', asksReport: () => true }) };
 });
 
@@ -38,6 +39,7 @@ const said = talkOf({ stands: 'ended', turns: [turnOf('one')], lines: [lineOf('p
 let asked: string[] = [];
 let names: (string | null | Promise<string | null>)[] = [];
 let held: Record<string, TalkView> = {};
+let tellNew: ((view: TalkView) => void) | null = null;
 
 const settled = () => act(async () => { await vi.dynamicImportSettled(); });
 async function open(...tasks: StartedTask[]) {
@@ -68,6 +70,7 @@ beforeEach(() => {
           const talk = held[terminal];
           if (!talk) return { refused: { code: 'task-talk-no-talk', class: 'changed', retry: { kind: 'never' } } };
           tell.snapshot({ talk });
+          if (terminal !== 'earlier-1') tellNew = (view) => tell.snapshot({ talk: view });
           return undefined;
         },
       },
@@ -177,4 +180,78 @@ it.each<{ of: string; task: Partial<StartedTask>; shows: string }>([
   await settled();
   expect(asked).toEqual([]);
   expect(screen.queryByTestId('work-earlier-talk')).toBeNull();
+});
+
+let opened = 0;
+/** Continue opens the agent of `resting` in a terminal of its own, whose place is chosen for as long as the page lives. */
+async function goOn(message = '') {
+  const id = `new-${(opened += 1)}`;
+  const [terminal] = startedTask.terminals;
+  const running: StartedTask = { ...resting, fromEarlierRun: null, canContinue: false, terminals: [{ ...terminal!, id }] };
+  held = { ...held, [id]: talkOf({ hears: 'not-yet' }) };
+  continues.mockImplementation(async () => {
+    listed = [running];
+    return { is: 'done', value: id };
+  });
+  const field = await screen.findByTestId('talk-box-text');
+  if (message) fireEvent.change(field, { target: { value: message } });
+  await act(async () => { fireEvent.click(screen.getByTestId('work-continue')); });
+  await settled();
+  return running;
+}
+
+it('stays in the conversation as Continue opens it again, says so, and goes on in it', async () => {
+  await open(resting);
+  await goOn('And the tests');
+  expect(screen.getByTestId('work-talk')).toBeVisible();
+  expect(screen.getByTestId('work-talk')).toHaveTextContent('The refunds are rounded down.');
+  expect(screen.getByTestId('talk-under-way')).toHaveTextContent('And the tests');
+  expect(screen.getByTestId('talk-box-rests')).toHaveTextContent(words.agentOpens);
+  expect(screen.getByTestId('work-continue')).toBeDisabled();
+  const field = screen.getByTestId('talk-box-text');
+  expect(field).toHaveFocus();
+  expect(field, 'the message is on its way, not given back').toHaveValue('');
+  await act(async () => tellNew!({ ...said, stands: 'works', turns: [...said.turns, turnOf('two')], lines: [...said.lines, { ...lineOf('p2', askedOf('And the tests')), saidAt: new Date(Date.now() + 1000).toISOString() }] }));
+  expect(screen.queryByTestId('talk-box-rests')).toBeNull();
+  expect(screen.queryByTestId('talk-under-way')).toBeNull();
+  expect(screen.getAllByTestId('talk-person')).toHaveLength(2);
+});
+
+it('moves nobody to the terminal for what only it can answer, but says so with the way there', async () => {
+  await open(resting);
+  await goOn();
+  await act(async () => tellNew!(talkOf({ hears: 'not-yet', asksFirst: 'trusts-the-folder' })));
+  expect(screen.getByTestId('work-talk')).toBeVisible();
+  expect(screen.getByTestId('talk-box-rests')).toHaveTextContent(/asks in the terminal whether you trust this folder/);
+  fireEvent.click(screen.getByTestId('talk-box-open-terminal'));
+  expect(screen.getByTestId('work-talk')).not.toBeVisible();
+});
+
+it('opens a task on its terminal where its conversation did not stand in the middle', async () => {
+  await open(resting, other);
+  await screen.findByTestId('work-earlier-talk');
+  press(other);
+  await screen.findByTestId('work-earlier-talk');
+  const [terminal] = startedTask.terminals;
+  held = { ...held, 'by-itself': { ...said, stands: 'no-turn' } };
+  listed = [{ ...resting, fromEarlierRun: null, canContinue: false, terminals: [{ ...terminal!, id: 'by-itself' }] }, other];
+  await act(async () => { await workDesk.refresh(); });
+  press(resting);
+  await settled();
+  expect(screen.queryByTestId('work-talk')).toBeNull();
+});
+
+it('gives the words back and says why where the agent ended before it went on, with the way to its terminal', async () => {
+  await open(resting);
+  const running = await goOn('And the tests');
+  listed = [{ ...running, canContinue: true, terminals: [{ ...running.terminals[0]!, isRunning: false, agent: { is: 'ended', status: 1 } }] }];
+  await act(async () => {
+    tellNew!(talkOf({ hears: 'yes', stands: 'ended' }));
+    await workDesk.refresh();
+  });
+  expect(screen.getByTestId('work-talk')).toHaveTextContent('The refunds are rounded down.');
+  expect(screen.getByTestId('talk-box-text')).toHaveValue('And the tests');
+  expect(screen.getByTestId('talk-box-notice')).toHaveTextContent(/Claude Code ended/);
+  expect(screen.getByTestId('work-continue')).toBeEnabled();
+  expect(screen.getByTestId('talk-box-open-terminal')).toBeVisible();
 });
