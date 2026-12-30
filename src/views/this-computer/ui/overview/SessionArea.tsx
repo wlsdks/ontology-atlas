@@ -14,7 +14,7 @@ import { commitsOf } from '../../model/commits';
 import { deedsOf } from '../../model/session-feed';
 import { stepsOf } from '../../model/steps';
 import { AreaBody, AreaHead, Card, FeedCard } from '../frame/AreaParts';
-import { SessionFeed } from '../frame/SessionFeed';
+import { useDeedWords } from '../frame/SessionFeed';
 import { Figure } from './cells';
 import { useSince } from './SessionRows';
 
@@ -93,7 +93,8 @@ export function SessionArea({ monitor, session, unit, of, nowMs, onClose, onOpen
   const { sessions, activity } = monitor;
   const minuteMs = Math.floor(nowMs / MINUTE_MS) * MINUTE_MS;
   const commits = useMemo(() => commitsOf(session, { sessions, activity }, minuteMs), [session, sessions, activity, minuteMs]);
-  const did = useMemo(() => deedsOf(stepsOf([session], trail.hands).filter(({ asked }) => !asked), STEPS_SHOWN, commits).length, [session, trail.hands, commits]);
+  const did = useMemo(() => deedsOf(stepsOf([session], trail.hands).filter(({ asked }) => !asked), STEPS_SHOWN, commits), [session, trail.hands, commits]);
+  const eventOf = useDeedWords(nowMs);
   return (
     <>
       <AreaHead sign={<SessionTile number={session.number} hue={session.hue} size={24} />} title={<span title={session.name}>{session.name}</span>} second={<Second session={session} nowMs={nowMs} />}
@@ -111,7 +112,7 @@ export function SessionArea({ monitor, session, unit, of, nowMs, onClose, onOpen
           </Card>
         )}
         {of ? <Running of={of} unit={unit} nowMs={nowMs} /> : null}
-        {did > 0 ? <FeedCard label={own('glance.did')} events={did} testId="computer-did"><SessionFeed session={session} isAskTold hands={trail.hands} commits={commits} nowMs={nowMs} most={STEPS_SHOWN} /></FeedCard> : null}
+        {did.length > 0 ? <FeedCard hasHead label={own('glance.did')} events={did.map(eventOf)} testId="computer-did" /> : null}
         {words?.request ? <Card label={own('glance.request')} testId="computer-request"><p className="whitespace-pre-wrap break-words py-1.5 text-body-lg leading-body-lg text-[color:var(--color-text-primary)]">{words.request.text}</p></Card> : null}
       </AreaBody>
     </>

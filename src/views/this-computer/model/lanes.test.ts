@@ -9,6 +9,7 @@ import { commitsMade } from './commits';
 import { goingOn, happenedIn } from './happened';
 import { laneWords, leadsPast, markPlaces } from './lane-words';
 import { laneOf, type Lane } from './lanes';
+import type { EndedServer } from './ports';
 import { stepsOf } from './steps';
 
 const S = 1000;
@@ -110,7 +111,7 @@ describe('commits', () => {
 });
 
 describe('what happened', () => {
-  const told = (more: Partial<Parameters<typeof happenedIn>[0]>) => happenedIn({ steps: [], commits: [], quiet: [], servers: [], high: null, ...more }, window);
+  const told = (more: Partial<Parameters<typeof happenedIn>[0]>) => happenedIn({ steps: [], commits: [], quiet: [], servers: [], endedServers: [], high: null, ...more }, window);
 
   it('tells who waits first, then what runs, the longest first', () => {
     const asking = sessionOf(3, { group: 'needsYou', ask: { kind: 'outside', sinceMs: NOW - 5 * S } as MonitorSession['agent']['ask'] });
@@ -130,6 +131,15 @@ describe('what happened', () => {
     expect(events).toHaveLength(15);
     expect(ago(events[0]!.atMs)).toBe(230);
     expect(told({ servers: [{ key: '1', isServer: true, startedAtMs: NOW - 20 * MIN }, { key: '2', isServer: false, startedAtMs: NOW }] as PortLine[] })).toEqual([]);
+  });
+
+  it('tells the start and the end of a server that is gone, and only the start of one whose row still runs', () => {
+    const gone = { key: 'ended', ports: [3004], startedAtMs: NOW - 90 * S, endedFromMs: NOW - 35 * S, endedToMs: NOW - 30 * S } as unknown as EndedServer;
+    const facts = (events: ReturnType<typeof told>) => events.map(({ is, atMs }) => [is, ago(atMs)]);
+    expect(facts(told({ endedServers: [gone] }))).toEqual([['serverEnded', 30], ['server', 90]]);
+    expect(facts(told({ endedServers: [{ ...gone, startedAtMs: NOW - 20 * MIN }] }))).toEqual([['serverEnded', 30]]);
+    expect(facts(told({ endedServers: [{ ...gone, endedToMs: NOW - 16 * MIN, startedAtMs: NOW - 20 * MIN }] }))).toEqual([]);
+    expect(facts(told({ endedServers: [gone], servers: [{ ...gone, key: '1', isServer: true } as unknown as PortLine] }))).toEqual([['server', 90]]);
   });
 
   it('names what the holder of the high ran then, and nothing where it ran nothing of a kind', () => {

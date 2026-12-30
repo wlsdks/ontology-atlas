@@ -8,6 +8,7 @@ import { commitsMade } from './commits';
 import { sessionsAlone } from './glance';
 import { goingOn, happenedIn, type Going, type Happened } from './happened';
 import { laneOf, type Lane } from './lanes';
+import type { EndedServer } from './ports';
 import { highOf, momentsIn, recordOf, type High, type LoadRecord, type Moment, type TimeWindow } from './record';
 import { deedsOf, type Deed } from './session-feed';
 import { stepsOf } from './steps';
@@ -31,10 +32,11 @@ export interface Told extends Pick<Monitor, 'sessions' | 'activity'> {
   hands: HeldHands;
   history: LoadHistory;
   ports: readonly PortRow[] | null;
+  endedServers: readonly EndedServer[];
 }
 
 /** Made once a reading: what it takes goes with the steps held and with moments times sessions. */
-export function storyOf({ sessions, activity, hands, history, ports }: Told, unit: Unit, window: TimeWindow): Story {
+export function storyOf({ sessions, activity, hands, history, ports, endedServers }: Told, unit: Unit, window: TimeWindow): Story {
   const steps = stepsOf(sessions, hands);
   const commits = commitsMade({ sessions, activity }, window);
   const alone = sessionsAlone(sessions);
@@ -49,7 +51,7 @@ export function storyOf({ sessions, activity, hands, history, ports }: Told, uni
       laneOf(session, steps.filter((each) => each.session.key === session.key), commits.filter((made) => made.session?.key === session.key), window),
     ])),
     going: goingOn(sessions, steps),
-    happened: happenedIn({ steps, commits, quiet, servers: portLinesOf(ports ?? [], sessions), high }, window),
+    happened: happenedIn({ steps, commits, quiet, servers: portLinesOf(ports ?? [], sessions), endedServers, high }, window),
   };
 }
 

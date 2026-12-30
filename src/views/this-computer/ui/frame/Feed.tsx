@@ -54,7 +54,7 @@ function Row({ event, isLast }: { event: FeedEvent; isLast: boolean }) {
     </>
   );
   return (
-    <li data-testid="computer-event" className="relative min-h-12 max-h-19 flex-1">
+    <li data-testid="computer-event" className={cn('relative', detail === undefined ? 'h-9 flex-none' : 'min-h-12 max-h-19 flex-1')}>
       {onPress === undefined ? body : (
         <button type="button" onClick={onPress} className="absolute inset-0 text-left outline-hidden before:absolute before:-inset-x-2 before:inset-y-px before:rounded-chip hover:before:bg-[color:var(--color-overlay-2)] focus-visible:before:ring-2 focus-visible:before:ring-inset focus-visible:before:ring-[color:var(--color-indigo-focus-ring)]">
           {body}
@@ -76,7 +76,7 @@ export const FeedLine = ({ event: { time, title, tone = 'plain', detail } }: { e
   </li>
 );
 
-/** Events in a `Card`, newest first, a line from mark to mark. The rows share the height the card has. */
+/** Events in a `Card`, newest first, a line from mark to mark. The rows of two lines share the height the card has. */
 export function Feed({ events, label }: { events: readonly FeedEvent[]; label?: string }) {
   return (
     <ol aria-label={label} className="@container/feed flex h-full flex-col">

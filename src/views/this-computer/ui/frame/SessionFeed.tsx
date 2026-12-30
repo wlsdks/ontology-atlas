@@ -7,7 +7,6 @@ import type { HeldHands } from '@/shared/lib/work-status/signals/step-trail';
 import { useAgeWords, type MonitorSession } from '@/widgets/work-monitor';
 
 import { clockMinute } from '../../model/clock';
-import type { CommitMade } from '../../model/commits';
 import { deedsOf, type Deed } from '../../model/session-feed';
 import { stepsOf, type StepDoes } from '../../model/steps';
 import { Feed, type FeedEvent } from './Feed';
@@ -65,18 +64,14 @@ interface SessionFeedProps {
   hands: HeldHands;
   /** The time of the reading, `monitor.nowMs`. */
   nowMs: number;
-  /** Those it made, where the page reads them. */
-  commits?: readonly CommitMade[];
-  /** What it asks stands beside the feed, which then leaves it out. */
-  isAskTold?: boolean;
   /** How many events at most. */
   most: number;
 }
 
 /** What one session did, newest first, for a `Card`. Nothing when it is not known to have done anything. */
-export function SessionFeed({ session, hands, commits, isAskTold = false, nowMs, most }: SessionFeedProps) {
+export function SessionFeed({ session, hands, nowMs, most }: SessionFeedProps) {
   const t = useTranslations('thisComputer.glance');
-  const deeds = useMemo(() => deedsOf(stepsOf([session], hands).filter(({ asked }) => !(asked && isAskTold)), most, commits), [session, hands, most, commits, isAskTold]);
+  const deeds = useMemo(() => deedsOf(stepsOf([session], hands), most), [session, hands, most]);
   const eventOf = useDeedWords(nowMs);
   return deeds.length === 0 ? null : <Feed label={t('did')} events={deeds.map(eventOf)} />;
 }

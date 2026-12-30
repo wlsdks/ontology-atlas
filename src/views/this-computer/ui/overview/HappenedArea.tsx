@@ -37,6 +37,7 @@ export function HappenedArea({ story, unit, minutes, nowMs, ended: over, onSessi
   const t = useTranslations('thisComputer');
   const own = useTranslations('thisComputer.glance');
   const work = useTranslations('workStatus');
+  const port = useTranslations('thisComputer.ports');
   const since = useSince();
   const took = useTookWords();
   const ended = useEndedWords();
@@ -67,10 +68,14 @@ export function HappenedArea({ story, unit, minutes, nowMs, ended: over, onSessi
         return { ...(event.session ? by(event.session) : { ...base, mark: <GitCommitHorizontal {...SIGN} /> }), title: own('commit'), detail: { text: event.subject, face: 'words' } };
       case 'quiet':
         return { ...by(event.session), title: own('wentQuiet'), detail: { text: event.session.name, face: 'words' } };
-      case 'server': {
+      case 'server':
+      case 'serverEnded': {
         const { ports, folder, script, name } = event.line;
+        // Seen neither listening nor gone for more than a minute: when it ended is known no better.
+        const from = event.is === 'serverEnded' ? clockMinute(event.fromMs) : base.time;
+        const between = from === base.time ? undefined : port('between', { from, to: base.time });
         const where = [folder, script ?? name].filter((part) => part !== null).join('/');
-        return { ...base, mark: <Plug {...SIGN} />, title: <>{own('serverStarted')} <span className="ml-1 font-terminal text-terminal">{ports[0]}</span></>, detail: where ? { text: where, face: 'command' } : undefined, onPress: () => onPort(ports[0]!) };
+        return { ...base, mark: <Plug {...SIGN} />, title: <>{own(event.is === 'server' ? 'serverStarted' : 'serverStopped')} <span className="ml-1 font-terminal text-terminal">{ports[0]}</span></>, detail: where ? { text: where, face: 'command', after: between } : between === undefined ? undefined : { text: between, face: 'words' }, onPress: () => onPort(ports[0]!) };
       }
       case 'high': {
         const { moment, holder } = event.high;
@@ -91,7 +96,7 @@ export function HappenedArea({ story, unit, minutes, nowMs, ended: over, onSessi
             <Feed label={own('now')} events={[...going.slice(0, GOING_SHOWN).map(goingEvent), ...(more > 0 ? [{ key: 'more', time: '', mark: null, title: <span className={QUIET}>{t('morePrograms', { count: more })}</span> }] : [])]} />
           </Card>
         )}
-        {happened.length > 0 ? <FeedCard testId="computer-happened" events={happened.length}><Feed label={own('happened', { minutes })} events={happened.map(happenedEvent)} /></FeedCard>
+        {happened.length > 0 ? <FeedCard testId="computer-happened" label={own('happened', { minutes })} events={happened.map(happenedEvent)} />
           : going.length === 0 ? <p data-testid="computer-nothing-happened" className={`${QUIET} px-4.5`}>{own('nothingHappened', { minutes })}</p> : null}
         {over.length === 0 ? null : (
           <Card label={own('endedLately')} testId="computer-ended">

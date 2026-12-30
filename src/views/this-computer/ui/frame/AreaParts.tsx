@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 
 import { LABEL, QUIET } from './Box';
+import { Feed, type FeedEvent } from './Feed';
 
 /** What the area shows and what can be done with it. It never scrolls. */
 export function AreaHead({ sign, title, second, actions }: { sign?: ReactNode; title: ReactNode; second?: ReactNode; actions?: ReactNode }) {
@@ -47,16 +48,18 @@ export function Card({ label, aside, fills = false, testId, children }: CardProp
   );
 }
 
-/** An event of a `Feed` at its tallest, and what a card has around them. */
+/** An event of a `Feed` at its tallest, one that says nothing under its name, and what a card has around them. */
 const EVENT_MOST = 76;
+const EVENT_PLAIN = 36;
 const CARD_PADDING = 12;
 const CARD_LABEL = 30;
 
-/** A `Card` with a `Feed` of so many events: it takes the room left until each event is at its tallest, and ends there. */
-export function FeedCard({ events, ...card }: Omit<CardProps, 'fills'> & { events: number }) {
+/** A `Card` with a `Feed` of `events`: it takes the room left until each event is at its tallest, and ends there. */
+export function FeedCard({ events, label, hasHead = false, testId }: { events: readonly FeedEvent[]; label: string; hasHead?: boolean; testId: string }) {
+  const most = events.reduce((sum, { detail }) => sum + (detail === undefined ? EVENT_PLAIN : EVENT_MOST), CARD_PADDING + (hasHead ? CARD_LABEL : 0));
   return (
-    <div className="flex flex-[1_0_auto] flex-col" style={{ maxHeight: events * EVENT_MOST + CARD_PADDING + (card.label === undefined ? 0 : CARD_LABEL) }}>
-      <Card {...card} fills />
+    <div className="flex flex-[1_0_auto] flex-col" style={{ maxHeight: most }}>
+      <Card label={hasHead ? label : undefined} testId={testId} fills><Feed label={label} events={events} /></Card>
     </div>
   );
 }

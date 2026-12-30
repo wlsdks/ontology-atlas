@@ -21,6 +21,7 @@ import { TimeChart } from '../chart/TimeChart';
 import { AreaHead } from '../frame/AreaParts';
 import { Box, rowClass, Strip } from '../frame/Box';
 import { Panes } from '../frame/Panes';
+import { useServersEnded } from '../ports/use-repository-ports';
 import { FigureHeads } from './cells';
 import { HappenedArea } from './HappenedArea';
 import { SessionArea } from './SessionArea';
@@ -111,7 +112,7 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
   const own = useTranslations('thisComputer');
   const { load, nowMs, go, selected } = monitor;
   const { unit, span } = chart;
-  const { shown, withCores, isStale, leftReadAtMs } = useShownReading(monitor);
+  const { shown, latest, withCores, isStale, leftReadAtMs } = useShownReading(monitor);
   const told = useToldFacts();
   const chosen = selected?.key ?? null;
   const isOff = !monitor.switches.load || load.status === 'off';
@@ -160,7 +161,11 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
   const { fromMs, toMs } = windowOf(frozen.load.history, frozen.nowMs, span);
   const { sessions, activity, trail: { hands }, load: { history, sample } } = frozen;
   const ports = sample?.ports ?? null;
-  const story = useMemo(() => storyOf({ sessions, activity, hands, history, ports }, unit, { fromMs, toMs }), [sessions, activity, hands, history, ports, unit, fromMs, toMs]);
+  const endedRead = useServersEnded(monitor.root, latest, monitor.visible && !isOff && latest !== null);
+  const [endedServers, setEndedServers] = useState(endedRead);
+  // Another list at each render: the story is made again only for another server.
+  if (endedRead.map(({ key }) => key).join() !== endedServers.map(({ key }) => key).join()) setEndedServers(endedRead);
+  const story = useMemo(() => storyOf({ sessions, activity, hands, history, ports, endedServers }, unit, { fromMs, toMs }), [sessions, activity, hands, history, ports, endedServers, unit, fromMs, toMs]);
   const lastDeeds = useMemo(() => (isOff ? lastDeedsOf({ sessions, activity, hands }, { fromMs, toMs }, DEED_ROW.most) : null), [isOff, sessions, activity, hands, fromMs, toMs]);
   const { moments, high } = story;
   // A moment this history does not hold, as after a reload, is let go.

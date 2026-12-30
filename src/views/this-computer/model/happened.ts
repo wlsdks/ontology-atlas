@@ -3,6 +3,7 @@ import type { MonitorSession, PortLine } from '@/widgets/work-monitor';
 
 import type { CommitMade } from './commits';
 import { hasFailedIn } from './lanes';
+import { withoutThoseShown, type EndedServer } from './ports';
 import type { High, TimeWindow } from './record';
 import { doesOf, isCommand, type SessionStep } from './steps';
 
@@ -14,13 +15,17 @@ const MINUTE_MS = 60_000;
 /** Still so. */
 export type Going = { key: string; session: MonitorSession; sinceMs: number } & ({ is: 'waits' } | { is: 'runs'; step: SessionStep['step']; kind: StepKind });
 
+type ServerNamed = Pick<PortLine, 'ports' | 'folder' | 'script' | 'name'>;
+
 /** Over, at `atMs`. */
 export type Happened = { key: string; atMs: number } & (
   | { is: 'ended'; session: MonitorSession; step: SessionStep['step'] }
   | { is: 'changed'; session: MonitorSession; file: string; more: number }
   | { is: 'commit'; session: MonitorSession | null; subject: string }
   | { is: 'quiet'; session: MonitorSession }
-  | { is: 'server'; line: PortLine }
+  | { is: 'server'; line: ServerNamed }
+  /** Not seen listening after `fromMs`; at `atMs` it was gone. */
+  | { is: 'serverEnded'; line: ServerNamed; fromMs: number }
   /** `kind`: what its holder ran at that moment. */
   | { is: 'high'; high: High; kind: StepKind | null }
 );
@@ -43,11 +48,12 @@ export function goingOn(sessions: readonly MonitorSession[], steps: readonly Ses
 }
 
 /** Newest first, fifteen at most. `steps` newest first. O(steps + commits + ports). */
-export function happenedIn({ steps, commits, quiet, servers, high }: {
+export function happenedIn({ steps, commits, quiet, servers, endedServers, high }: {
   steps: readonly SessionStep[];
   commits: readonly CommitMade[];
   quiet: readonly { session: MonitorSession; sinceMs: number }[];
   servers: readonly PortLine[];
+  endedServers: readonly EndedServer[];
   high: High | null;
 }, window: TimeWindow): Happened[] {
   const isIn = (atMs: number) => atMs >= window.fromMs && atMs <= window.toMs;
@@ -75,6 +81,11 @@ export function happenedIn({ steps, commits, quiet, servers, high }: {
   for (const { hash, atMs, session, subject } of commits) events.push({ is: 'commit', key: `commit:${hash}`, atMs, session, subject });
   for (const { session, sinceMs } of quiet) if (isIn(sinceMs)) events.push({ is: 'quiet', key: `quiet:${session.key}`, atMs: sinceMs, session });
   for (const line of servers) if (line.isServer && line.startedAtMs !== null && isIn(line.startedAtMs)) events.push({ is: 'server', key: `server:${line.key}`, atMs: line.startedAtMs, line });
+  for (const line of withoutThoseShown(endedServers, servers)) {
+    const { key, startedAtMs, endedFromMs: fromMs, endedToMs: atMs } = line;
+    if (startedAtMs !== null && isIn(startedAtMs)) events.push({ is: 'server', key: `server:${key}`, atMs: startedAtMs, line });
+    if (isIn(atMs)) events.push({ is: 'serverEnded', key, atMs, line, fromMs });
+  }
   if (high) {
     const { atMs } = high.moment;
     const ran = steps.find(each => each.session.key === high.holder?.key && each.step.line.kind !== null && isCommand(each) && each.step.startedAtMs <= atMs && (each.step.endedAtMs ?? Infinity) >= atMs);
