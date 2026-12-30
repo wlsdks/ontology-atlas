@@ -11,6 +11,7 @@ use confined_files::{is_same_folder, real_path};
 use machine_calls::processes::{Listed, Processes};
 
 use super::computer::Computer;
+use super::counted::FolderIdentity;
 use agents_at_work::asked_repository::AskedRepository;
 use agents_at_work::git_read::git_read;
 use agents_at_work::worktrees_listed::deepest_worktree;
@@ -38,6 +39,20 @@ impl Place {
 
     pub(super) fn target(&self) -> PathBuf {
         self.package.join("target")
+    }
+
+    /// `None` where no folder stands there now.
+    #[cfg(unix)]
+    pub(super) fn identity(&self) -> Option<FolderIdentity> {
+        use std::os::unix::fs::MetadataExt;
+        let found = fs::symlink_metadata(&self.profile).ok()?;
+        found.is_dir().then(|| (found.dev(), found.ino()))
+    }
+
+    /// Clearing is offered on macOS alone.
+    #[cfg(not(unix))]
+    pub(super) fn identity(&self) -> Option<FolderIdentity> {
+        None
     }
 }
 

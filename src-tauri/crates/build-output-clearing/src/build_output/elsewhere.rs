@@ -20,6 +20,7 @@ impl BuildOutput {
         let Some(computer) = &self.0.computer else {
             return BuildOutputElsewhere::default();
         };
+        let device_here = computer.volume(root).map(|volume| volume.device).ok();
         let mut told = HashSet::from([repository_folder(root)]);
         let mut found = chosen_folders()
             .into_iter()
@@ -29,19 +30,20 @@ impl BuildOutput {
                 if told.contains(&repository) {
                     return None;
                 }
-                let path = folder_to_name(&checkout, &**computer)?;
+                let named = folder_to_name(&checkout, &**computer)?;
                 told.insert(repository);
-                Some(path)
+                Some(named)
             })
             .take(MOST + 1);
-        let mut paths: Vec<PathBuf> = found.by_ref().take(MOST).collect();
+        let mut named: Vec<(PathBuf, u64)> = found.by_ref().take(MOST).collect();
         let has_more = found.next().is_some();
-        paths.sort_by_cached_key(|path| (name_of(path).to_lowercase(), path.clone()));
+        named.sort_by_cached_key(|(path, _)| (name_of(path).to_lowercase(), path.clone()));
         let home = home_folder().and_then(|home| real_path(&home).ok());
-        let repositories = paths.iter().map(|path| RepositoryElsewhere {
+        let repositories = named.iter().map(|(path, device)| RepositoryElsewhere {
             path: path.to_string_lossy().into_owned(),
             name: name_of(path),
             shown_path: shown(path, home.as_deref()),
+            is_on_same_disk: device_here == Some(*device),
         });
         BuildOutputElsewhere {
             repositories: repositories.collect(),
@@ -51,9 +53,9 @@ impl BuildOutput {
 }
 
 /// The main checkout of the repository `checkout` is one of, or `checkout` itself, whichever is granted and
-/// on a disk where clearing is offered. `None` too where the repository does not list `checkout`: from a
+/// on a disk where clearing is offered, with the device of that disk. `None` too where the repository does not list `checkout`: from a
 /// copied worktree nothing can be reached.
-fn folder_to_name(checkout: &Path, computer: &dyn Computer) -> Option<PathBuf> {
+fn folder_to_name(checkout: &Path, computer: &dyn Computer) -> Option<(PathBuf, u64)> {
     let worktrees = worktrees_with(checkout);
     let (main, _) = worktrees.first()?;
     [main.as_path(), checkout].into_iter().find_map(|folder| {
@@ -61,7 +63,7 @@ fn folder_to_name(checkout: &Path, computer: &dyn Computer) -> Option<PathBuf> {
         let path = AskedRepository::from(folder.to_str()?.to_owned());
         let path = path.granted().ok()?;
         let volume = computer.volume(&path).ok()?;
-        volume.is_local_apfs.then_some(path)
+        volume.is_local_apfs.then_some((path, volume.device))
     })
 }
 

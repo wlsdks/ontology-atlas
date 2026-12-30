@@ -13,7 +13,7 @@ declare module '@/shared/lib/atlas-client/call' {
     build_output_read: { kind: 'fetch'; input: BuildOutputReadInput; output: BuildOutputRead; code: never };
     /** What Atlas cleared of build output by itself, and whether a disk runs out all the same. */
     build_output_rule_news: { kind: 'fetch'; input: BuildOutputRuleNewsInput; output: RuleNews; code: never };
-    /** Ends a clear of build output after the folder being cleared. */
+    /** Ends one clear of build output after the folder being cleared, or before its first. */
     build_output_stop: { kind: 'cue'; input: BuildOutputStopInput; output: null; code: never };
     /** What one worktree is doing: its newest commits beyond the base branch, its uncommitted files, and how far it stands from the base and from its remotes. */
     work_status_activity: { kind: 'fetch'; input: WorkStatusActivityInput; output: WorktreeActivity | null; code: never };
@@ -52,7 +52,7 @@ declare module '@/shared/lib/atlas-client/call' {
   }
   interface Acts {
     /** Deletes Cargo build output that no build and no program uses, folder by folder, the longest unused first. */
-    build_output_clear: { kind: 'act'; input: BuildOutputClearInput; shown: BuildOutputToClear; did: ClearedFolder; code: 'build-output-delete-failed' | 'build-output-not-offered' | 'build-output-nothing-to-clear' | 'build-output-stays' | 'build-output-stopped' };
+    build_output_clear: { kind: 'act'; input: BuildOutputClearInput; shown: BuildOutputToClear; did: ClearedFolder; code: 'build-output-delete-failed' | 'build-output-not-offered' | 'build-output-nothing-to-clear' | 'build-output-reading-unknown' | 'build-output-stays' | 'build-output-stopped' };
     /** Sets under how much free space Atlas clears the build output of one repository by itself, or switches that off. */
     build_output_rule_set: { kind: 'act'; input: BuildOutputRuleSetInput; shown: null; did: BuildOutputRuleSet; code: 'build-output-no-such-amount' | 'build-output-not-offered' | 'build-output-rule-not-written' };
     /** Asks one development server of a repository to end, and says whether it did. */
@@ -222,9 +222,13 @@ export type AskedRepository = string;
  */
 export type AskedVault = string;
 
-export type BuildOutputClearInput = { repositoryPath: AskedRepository, step: BuildOutputStep,
+export type BuildOutputClearInput = { repositoryPath: AskedRepository,
 /**
- * Only the build output of these worktrees goes; `null` for that of every one. One that cannot be
+ * The reading whose amount the person saw: nothing goes that it did not count.
+ */
+readingId: string, step: BuildOutputStep,
+/**
+ * Of that, only the build output of these worktrees goes; `null` for that of every one. One that cannot be
  * cleared now stays all the same.
  */
 worktreeIds?: Array<string> | null, };
@@ -232,7 +236,11 @@ worktreeIds?: Array<string> | null, };
 /**
  * A clear under way.
  */
-export type BuildOutputClearing = { phase: ClearPhase,
+export type BuildOutputClearing = {
+/**
+ * To hand to `build_output_stop`.
+ */
+clearId: ClearId, phase: ClearPhase,
 /**
  * What was pressed, for a page that opened meanwhile.
  */
@@ -257,7 +265,11 @@ repositoryPath: AskedRepository, };
  * What a clear would give back: files nothing else holds, in folders that no build and no program
  * uses. A folder that would give back under 1 GB counts for nothing. Exact: the page rounds.
  */
-export type BuildOutputFigure = { incrementalBytes: ByteSize,
+export type BuildOutputFigure = {
+/**
+ * To hand back with a clear, which takes only what this reading counted.
+ */
+readingId: ReadingId, incrementalBytes: ByteSize,
 /**
  * `incremental` among it.
  */
@@ -358,12 +370,20 @@ hasFailed: boolean, };
  */
 export type BuildOutputStep = "incremental" | "whole-profile";
 
-export type BuildOutputStopInput = Record<symbol, never>;
+export type BuildOutputStopInput = {
+/**
+ * As the offer of that clear or a read told it. One that is over stays as it ended.
+ */
+clearId: string, };
 
 /**
  * What a press will clear.
  */
 export type BuildOutputToClear = {
+/**
+ * To hand to `build_output_stop`, from now on: a clear stopped before its first folder takes none.
+ */
+clearId: ClearId,
 /**
  * The worktree of each folder, by a step's `n`: one with several folders is named as often.
  */
@@ -451,6 +471,11 @@ gainedBytes: ByteSize, } | { "kind": "cleared-in-part",
  * How much the free space of the disk grew, 0 included.
  */
 gainedBytes: ByteSize, } | { "kind": "free-space-did-not-grow" } | { "kind": "nothing-to-clear" } | { "kind": "failed" };
+
+/**
+ * The name of one clear, from its offer on.
+ */
+export type ClearId = string;
 
 export type ClearPhase = "clearing" | "stopping" | "awaiting-space";
 
@@ -775,6 +800,12 @@ atMs: number, count: number, };
 export type PushTarget = { remote: string, refspecs: Array<string>, };
 
 /**
+ * The name of one reading, good until Atlas quits or two later ones of its kind displaced it. Of its kind are
+ * those with `worktrees`, or those without.
+ */
+export type ReadingId = string;
+
+/**
  * One repository whose build output can be read and cleared from here. Nothing of it was measured.
  */
 export type RepositoryElsewhere = {
@@ -789,7 +820,12 @@ name: string,
 /**
  * `path` for a person to read, the home folder as `~`.
  */
-shownPath: string, };
+shownPath: string,
+/**
+ * It lies on the volume of the repository asked from, so what it gives back shows in the free space there.
+ * Another volume of the same physical disk is another one.
+ */
+isOnSameDisk: boolean, };
 
 /**
  * The programs without a line of their own, as one sum.

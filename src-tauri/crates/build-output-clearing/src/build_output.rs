@@ -5,11 +5,13 @@
 //!   that goes: for the offer, right before its turn, and once more with Cargo's locks held.
 //! - `clearing` clears one folder, and says how a whole press ended once its last folder is let go.
 //! - `measuring` reads what a press would give back, behind what a person waits for.
+//! - `counted` keeps what a reading counted: a press takes nothing else.
 //! - `elsewhere` names the other repositories a person opened, and measures nothing.
 //! - `rule` keeps under which amount Atlas clears by itself, and `watch` does it, once a minute.
 
 mod clearing;
 mod computer;
+mod counted;
 mod elsewhere;
 mod find;
 mod measuring;
@@ -23,8 +25,8 @@ mod watch;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant, SystemTime};
 
 use ::build_output::{FreeBytes, KeepFree};
@@ -37,13 +39,15 @@ use tokio::sync::Notify;
 pub(super) use clearing::Folder;
 use clearing::LeftAlone;
 use computer::Computer;
+use counted::Counted;
 use measuring::Measuring;
 use rule::{Rule, RuleStore};
 pub(super) use told::{
     Amount, BuildOutputClearing, BuildOutputElsewhere, BuildOutputFigure, BuildOutputRead,
     BuildOutputRuleSet, BuildOutputRuleTold, BuildOutputStep, BuildOutputToClear, ClearEnding,
-    ClearPhase, ClearedExtent, ClearedFolder, ClearingStep, FolderNotCleared, LastBuildOutputClear,
-    RepositoryElsewhere, RuleNotSet, WhyNotOffered, WhyOutputStays, WorktreeId, WorktreeOnDisk,
+    ClearId, ClearPhase, ClearedExtent, ClearedFolder, ClearingStep, FolderNotCleared,
+    LastBuildOutputClear, ReadingId, RepositoryElsewhere, RuleNotSet, WhyNotOffered,
+    WhyOutputStays, WorktreeId, WorktreeOnDisk,
 };
 pub use watch::watch_from_now_on;
 
@@ -67,6 +71,9 @@ struct Shared {
     reads_one: Mutex<()>,
     now: Mutex<Now>,
     rules: RuleStore,
+    /// Part of each name given out, so that one from an earlier Atlas means nothing to this one.
+    started_at: Moment,
+    names: AtomicU64,
     /// Whether the watch looks now and not in a minute.
     wake: Notify,
 }
@@ -77,12 +84,12 @@ struct Shared {
 struct Now {
     repositories: HashMap<PathBuf, OfRepository>,
     measuring: Option<Measuring>,
-    /// How many presses began. One that began later takes `clearing` of its repository over from the one
-    /// before.
-    presses: u64,
-    /// By the repository it is in: only the pages of that one are told of it.
+    /// Whether each clear that was offered is to stop, while its offer or its press is there.
+    offered: HashMap<ClearId, Weak<AtomicBool>>,
+    /// By the repository it is in: only the pages of that one are told of it. A later clear there takes the
+    /// place of the one before.
     clearing: HashMap<PathBuf, ClearUnderWay>,
-    /// How often a clear was asked to stop.
+    /// How often a clear of a rule was asked to stop.
     stops: u64,
     watched: watch::WatchedAll,
     /// By every clear of a rule since Atlas started.
@@ -96,7 +103,7 @@ struct Now {
 
 /// The last press of one repository.
 struct ClearUnderWay {
-    press: u64,
+    is_by_rule: bool,
     told: BuildOutputClearing,
 }
 
@@ -152,6 +159,9 @@ struct OfRepository {
     /// A figure nobody asks after is given up, whatever is asked of another repository.
     asked_at: Option<Instant>,
     figure: Option<BuildOutputFigure>,
+    /// What the last readings counted, the oldest first. A clear leaves them: a folder that went is not there
+    /// to go again.
+    counted: Vec<Arc<Counted>>,
     last_clear: Option<LastBuildOutputClear>,
     /// How many clears were told as ended: whether one ended since is no question for a clock that a
     /// person may set back.
@@ -172,6 +182,16 @@ impl BuildOutput {
         Self(self.0, Some(keep))
     }
 
+    pub(super) fn is_by_rule(&self) -> bool {
+        self.1.is_some()
+    }
+
+    /// One no other thing has, in this Atlas or another.
+    fn name(&self) -> String {
+        let n = self.0.names.fetch_add(1, Ordering::Relaxed);
+        format!("{}-{n}", self.0.started_at.epoch_ms())
+    }
+
     /// Whether the clear is the rule's and made the room it was for.
     fn has_made_room(&self, free: Option<u64>) -> bool {
         let made = self.1.zip(free);
@@ -186,6 +206,8 @@ impl BuildOutput {
             reads_one: Mutex::default(),
             now: Mutex::default(),
             rules,
+            started_at: this_moment(),
+            names: AtomicU64::new(1),
             wake: Notify::new(),
         };
         Self(Arc::new(shared), None)
@@ -230,7 +252,7 @@ impl BuildOutput {
             disk_bytes: ByteSize::of(volume.total),
             free_bytes: ByteSize::of(volume.free),
             is_low: is_low(volume, rules.as_slice()),
-            figure: told.figure,
+            figure: told.figure.map(Box::new),
             is_measuring: now.measuring.as_ref().is_some_and(|one| one.root == root),
             clearing: now.clearing_in(&repository),
             last_clear: told.last_clear,
@@ -282,9 +304,10 @@ impl BuildOutput {
         volume.is_some_and(|disk| disk.is_local_apfs && rule::choices(disk.total).contains(&amount))
     }
 
-    /// Ends every clear after the folder that goes now.
-    pub(super) fn stop(&self) {
-        self.now().stop();
+    /// Ends the clear `clear_id` after the folder that goes now, and no other. One that has not begun, as while
+    /// it waits for another, takes no folder.
+    pub(super) fn stop(&self, clear_id: &str) {
+        self.now().stop(&ClearId(clear_id.to_owned()));
     }
 
     pub(super) fn has_a_rule(&self) -> bool {
@@ -332,14 +355,17 @@ impl BuildOutput {
 
 impl Now {
     fn clearing_in(&self, repository: &Path) -> Option<BuildOutputClearing> {
-        self.clearing.get(repository).map(|one| one.told)
+        self.clearing.get(repository).map(|one| one.told.clone())
     }
 
-    fn stop(&mut self) {
+    fn stop(&mut self, clear_id: &ClearId) {
+        if let Some(is_stopped) = self.offered.get(clear_id).and_then(Weak::upgrade) {
+            is_stopped.store(true, Ordering::Relaxed);
+        }
         for one in self.clearing.values_mut() {
-            if one.told.phase == ClearPhase::Clearing {
+            if one.told.clear_id == *clear_id && one.told.phase == ClearPhase::Clearing {
                 one.told.phase = ClearPhase::Stopping;
-                self.stops += 1;
+                self.stops += u64::from(one.is_by_rule);
             }
         }
     }

@@ -20,6 +20,8 @@ use crate::act_crash_tests::Scene;
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
 #[cfg(target_os = "macos")]
+use crate::work_status::build_output::BuildOutput;
+#[cfg(target_os = "macos")]
 use crate::work_status::build_output::stand_in::{built, on_a_made_up_disk};
 use crate::work_status::{self, Owners, SignalSender, Stops};
 use test_acts::Acts;
@@ -282,7 +284,8 @@ impl Desk {
 pub(crate) fn clearing_scene(door: Door) -> Scene {
     let desk = Desk::new("crash-clearing");
     let profile = built(&desk.main.join("target/debug"), 5 * HOUR);
-    let input = json!({ "repositoryPath": desk.main, "step": "incremental" });
+    let reading = BuildOutput::of(desk.app.handle()).read_whole(&desk.main);
+    let input = json!({ "repositoryPath": desk.main, "readingId": reading, "step": "incremental" });
     desk.behind(door, input, profile.join("incremental"))
 }
 

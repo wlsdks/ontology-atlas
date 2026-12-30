@@ -28,7 +28,7 @@ pub(crate) enum BuildOutputRead {
         is_low: bool,
         /// The last one read, with its time; `null` before the first and from the end of a clear until
         /// the next is read.
-        figure: Option<BuildOutputFigure>,
+        figure: Option<Box<BuildOutputFigure>>,
         /// A figure is being read now: ask again in a second.
         is_measuring: bool,
         /// `null` while no clear is under way.
@@ -107,6 +107,8 @@ pub(crate) enum WhyNotOffered {
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct BuildOutputFigure {
+    /// To hand back with a clear, which takes only what this reading counted.
+    pub(super) reading_id: ReadingId,
     pub(super) incremental_bytes: ByteSize,
     /// `incremental` among it.
     pub(super) whole_profile_bytes: ByteSize,
@@ -118,6 +120,17 @@ pub(crate) struct BuildOutputFigure {
     pub(super) worktrees: Option<Vec<WorktreeOnDisk>>,
     pub(super) read_at: Moment,
 }
+
+/// The name of one reading, good until Atlas quits or two later ones of its kind displaced it. Of its kind are
+/// those with `worktrees`, or those without.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ReadingId(pub(super) String);
+
+/// The name of one clear, from its offer on.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub(crate) struct ClearId(pub(super) String);
 
 /// A worktree's id, as the list of worktrees gives it.
 #[wire(output)]
@@ -164,6 +177,9 @@ pub(crate) struct RepositoryElsewhere {
     pub(super) name: String,
     /// `path` for a person to read, the home folder as `~`.
     pub(super) shown_path: String,
+    /// It lies on the volume of the repository asked from, so what it gives back shows in the free space there.
+    /// Another volume of the same physical disk is another one.
+    pub(super) is_on_same_disk: bool,
 }
 
 /// The first is told where folders of one worktree stay for several.
@@ -197,8 +213,10 @@ impl From<Kept> for WhyOutputStays {
 
 /// A clear under way.
 #[wire(output)]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct BuildOutputClearing {
+    /// To hand to `build_output_stop`.
+    pub(super) clear_id: ClearId,
     pub(super) phase: ClearPhase,
     /// What was pressed, for a page that opened meanwhile.
     pub(super) step: ClearingStep,
@@ -256,6 +274,8 @@ pub(crate) enum ClearEnding {
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct BuildOutputToClear {
+    /// To hand to `build_output_stop`, from now on: a clear stopped before its first folder takes none.
+    pub(super) clear_id: ClearId,
     /// The worktree of each folder, by a step's `n`: one with several folders is named as often.
     pub(super) worktree_ids: Vec<WorktreeId>,
 }
@@ -347,9 +367,12 @@ impl FailureCode for RuleNotSet {
 pub(crate) enum FolderNotCleared {
     /// The repository could not be read, or clearing is not offered for it.
     NotOffered,
-    /// No folder qualifies now.
+    /// The reading it names is not known any more: measure again, and press by what that says.
+    ReadingUnknown,
+    /// No folder that the reading counted qualifies now.
     NothingToClear,
-    /// A build or a program uses the folder, it was just used, or it is too small.
+    /// A build or a program uses the folder, it was just used, it is too small, or it would return over a tenth
+    /// more than the reading counted.
     Stays,
     /// The person stopped before its turn.
     Stopped,
@@ -362,6 +385,7 @@ impl FailureCode for FolderNotCleared {
     fn code(&self) -> &'static str {
         match self {
             Self::NotOffered => "build-output-not-offered",
+            Self::ReadingUnknown => "build-output-reading-unknown",
             Self::NothingToClear => "build-output-nothing-to-clear",
             Self::Stays => "build-output-stays",
             Self::Stopped => "build-output-stopped",
@@ -372,6 +396,7 @@ impl FailureCode for FolderNotCleared {
     fn class(&self) -> FailureClass {
         match self {
             Self::NotOffered | Self::DeleteFailed => FailureClass::Outside,
+            Self::ReadingUnknown => FailureClass::Changed,
             Self::NothingToClear | Self::Stays | Self::Stopped => FailureClass::NotNow,
         }
     }

@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::ffi::CStr;
 use std::path::{Path, PathBuf};
 use std::slice;
@@ -12,9 +12,11 @@ use confined_files::repository_folder;
 use machine_calls::disk::Held;
 
 use super::computer::Computer;
+use super::counted::Counted;
 use super::find::{Place, Surroundings, places_of};
 use super::{
-    BuildOutput, BuildOutputFigure, Now, WhyOutputStays, WorktreeId, WorktreeOnDisk, this_moment,
+    BuildOutput, BuildOutputFigure, Now, ReadingId, WhyOutputStays, WorktreeId, WorktreeOnDisk,
+    this_moment,
 };
 
 /// A figure nobody asks after for this long is given up: it reads every file of every build.
@@ -98,20 +100,21 @@ impl BuildOutput {
             let one = &this.0.reads_one;
             let _one = one.lock().unwrap_or_else(PoisonError::into_inner);
             let should_stop = || this.is_given_up(&repository, &given_up);
-            let figure = figure_of(
+            let read = figure_of(
                 &root,
                 &*computer,
-                reads_worktrees,
+                Counted::new(ReadingId(this.name()), reads_worktrees),
                 READS_AT_ONCE,
                 &should_stop,
             );
             let mut now = this.now();
             // Asked with the lock held: a clear that began meanwhile made the figure untrue.
-            if figure.is_some() && !given_up.load(Ordering::Relaxed) {
-                now.repositories
-                    .entry(repository.clone())
-                    .or_default()
-                    .figure = figure;
+            if let Some((figure, counted)) = read
+                && !given_up.load(Ordering::Relaxed)
+            {
+                let of_this = now.repositories.entry(repository.clone()).or_default();
+                of_this.figure = Some(figure);
+                of_this.keep(counted);
             }
             drop(now);
             drop(reading);
@@ -130,20 +133,23 @@ impl BuildOutput {
     }
 }
 
+/// The figure, and in `counted` the folders it counted; the worktrees are read where that is to have them.
 /// `None` when it was stopped, or Git took too long. The same whatever `threads` is: a file with names in
 /// two folders is counted in neither, and for a worktree that holds both.
 pub(super) fn figure_of(
     root: &Path,
     computer: &dyn Computer,
-    reads_worktrees: bool,
+    mut counted: Counted,
     threads: usize,
     should_stop: &(dyn Fn() -> bool + Sync),
-) -> Option<BuildOutputFigure> {
+) -> Option<(BuildOutputFigure, Counted)> {
+    let reads_worktrees = counted.has_worktrees;
     let budget = Budget::of(GIT);
     let surroundings = Surroundings::of(root, computer);
     let mut read = Vec::new();
     let mut parts = Vec::new();
     let mut has_output = false;
+    let mut identities = HashMap::new();
     for (worktree, id) in surroundings.worktrees_with_ids() {
         if should_stop() {
             return None;
@@ -165,6 +171,8 @@ pub(super) fn figure_of(
         for place in places_of(worktree, &budget).ok()? {
             has_output = true;
             targets.insert(place.target());
+            // Before its size is read: what takes its place meanwhile is not counted.
+            identities.extend(Some(place.profile.clone()).zip(place.identity()));
             // What is unused long enough for the first step may be for the second.
             match surroundings.check(&place, Step::Incremental, computer) {
                 Ok(last_used) => {
@@ -225,19 +233,36 @@ pub(super) fn figure_of(
     if was_stopped.into_inner() {
         return None;
     }
-    let read: Vec<_> = read.iter().map(|of_one| locked(of_one)).collect();
     let now = SystemTime::now();
+    for of_one in &read {
+        counted.add(&locked(of_one).candidates, &identities, now);
+    }
+    let figure = summed(&read, &counted, has_output, now);
+    Some((figure, counted))
+}
+
+/// What the page is told of `read`.
+fn summed(
+    read: &[Arc<Mutex<WorktreeRead>>],
+    counted: &Counted,
+    has_output: bool,
+    now: SystemTime,
+) -> BuildOutputFigure {
+    let read: Vec<_> = read.iter().map(|of_one| locked(of_one)).collect();
     let all = |step| {
         let returned = read.iter().map(|read| read.returned_by(step, now));
         ByteSize::of(returned.fold(0, u64::saturating_add))
     };
-    Some(BuildOutputFigure {
+    BuildOutputFigure {
+        reading_id: counted.id.clone(),
         incremental_bytes: all(Step::Incremental),
         whole_profile_bytes: all(Step::WholeProfile),
         has_output,
-        worktrees: reads_worktrees.then(|| read.iter().map(|read| read.told(now)).collect()),
+        worktrees: counted
+            .has_worktrees
+            .then(|| read.iter().map(|read| read.told(now)).collect()),
         read_at: this_moment(),
-    })
+    }
 }
 
 fn locked<'a, 'b>(read: &'a Mutex<WorktreeRead<'b>>) -> MutexGuard<'a, WorktreeRead<'b>> {

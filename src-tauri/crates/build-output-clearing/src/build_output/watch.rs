@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use act_door::{Door, RuleHalt};
-use atlas_contract::{Act, Budget, FailureCode, Halt, Moment};
+use atlas_contract::{Act, Budget, FailureCode, Halt, Moment, Text};
 use build_output::{FreeBytes, KeepFree};
 use confined_files::repository_folder;
 use tauri::{AppHandle, Manager, Runtime};
@@ -206,6 +206,8 @@ impl Clear<'_> {
             let ended_before = self.clears_ended();
             let input = BuildOutputClearInput {
                 worktree_ids: None,
+                // No page told an amount, and the rule is asked for none.
+                reading_id: Text::of(String::new()).expect("no text is too long by being empty"),
                 repository_path: self.root.to_string_lossy().into_owned().into(),
                 step,
             };

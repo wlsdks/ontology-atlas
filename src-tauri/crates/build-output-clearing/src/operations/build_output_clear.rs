@@ -13,13 +13,15 @@ pub(crate) struct BuildOutputClear;
 #[wire(input)]
 pub(crate) struct BuildOutputClearInput {
     pub(crate) repository_path: AskedRepository,
+    /// The reading whose amount the person saw: nothing goes that it did not count.
+    pub(crate) reading_id: Text<LONGEST_ID>,
     pub(crate) step: BuildOutputStep,
-    /// Only the build output of these worktrees goes; `null` for that of every one. One that cannot be
+    /// Of that, only the build output of these worktrees goes; `null` for that of every one. One that cannot be
     /// cleared now stays all the same.
     pub(crate) worktree_ids: Option<List<Text<LONGEST_ID>, 1_000>>,
 }
 
-/// Of a worktree, which Git names after a folder.
+/// The longest is of a worktree, which Git names after a folder.
 const LONGEST_ID: usize = 1_024;
 
 impl Operation for BuildOutputClear {
@@ -62,7 +64,8 @@ impl Performs<BuildOutputClear> for BuildOutput {
         let root = root.map_err(|_| Halt::Refused(FolderNotCleared::NotOffered))?;
         let only = input.worktree_ids.as_ref().map(List::as_slice);
         let is_asked = |id: &str| only.is_none_or(|only| only.iter().any(|one| one.as_str() == id));
-        self.offer_folders(&root, input.step, &is_asked, budget)
+        let reading = (!self.is_by_rule()).then(|| input.reading_id.as_str());
+        self.offer_folders(&root, input.step, &is_asked, reading, budget)
     }
 
     fn look(&self, folder: &Folder) -> Result<SystemTime, FolderNotCleared> {

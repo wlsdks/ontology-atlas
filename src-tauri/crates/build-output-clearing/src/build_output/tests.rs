@@ -21,10 +21,13 @@ use serde_json::{Value, json};
 use tauri::Manager;
 
 use super::computer::Computer;
+use super::counted::Counted;
 use super::measuring::figure_of;
 use super::rule::RuleStore;
 use super::stand_in::{DISK, FILE_BYTES, SCALE, StandIn, age, built, on_a_made_up_disk, write};
-use super::{Amount, BuildOutput, BuildOutputStep, BuildOutputToClear, Folder, FolderNotCleared};
+use super::{
+    Amount, BuildOutput, BuildOutputStep, BuildOutputToClear, Folder, FolderNotCleared, ReadingId,
+};
 use crate::test_folder::TestFolder;
 use agents_at_work::atlas_in_tests::MINT;
 
@@ -200,8 +203,19 @@ impl Desk {
         told
     }
 
+    /// The name of a new reading; none where the disk is not offered.
+    fn reading(&self) -> String {
+        let id = &self.at_rest(true)["figure"]["readingId"];
+        id.as_str().unwrap_or("none").to_string()
+    }
+
+    /// As a person presses who sees what is true now.
     fn offer(&self, step: &str) -> Result<Value, Value> {
-        let input = json!({ "repositoryPath": self.main(), "step": step });
+        self.offer_from(&self.reading(), step)
+    }
+
+    fn offer_from(&self, reading: &str, step: &str) -> Result<Value, Value> {
+        let input = json!({ "repositoryPath": self.main(), "readingId": reading, "step": step });
         self.ask(
             "build_output_clear",
             &json!({ "ask": "offer", "input": input }),
@@ -235,6 +249,15 @@ fn end_of(end: &Value) -> String {
         &end["kind"]
     };
     word.as_str().unwrap().to_string()
+}
+
+fn clear_id(offer: &Value) -> String {
+    offer["shown"]["clearId"].as_str().unwrap().to_string()
+}
+
+/// A reading of the worktrees that no page asked for.
+fn unnamed() -> Counted {
+    Counted::new(ReadingId(String::new()), true)
 }
 
 const STAYS: &str = "build-output-stays";
@@ -284,7 +307,7 @@ fn free_space_grows_by_at_least_the_figure_and_only_build_parts_go() {
     // Under 1 GB is left in `other`, so the figure of the second step holds `main` alone.
     assert_eq!(told["figure"]["incrementalBytes"], 0);
     assert_eq!(told["figure"]["wholeProfileBytes"], FILE_BYTES);
-    assert_eq!(desk.clear("whole-profile").len(), 2);
+    assert_eq!(desk.clear("whole-profile"), ["done"]);
     let ending = &desk.at_rest(false)["lastClear"]["ending"];
     assert!(ending["gainedBytes"].as_u64().unwrap() >= FILE_BYTES);
     assert!(!main.join("deps").exists());
@@ -520,9 +543,10 @@ fn a_folder_compiled_in_just_now_stays_whichever_folder_tells() {
         let profile = built(&desk.main().join("target/debug"), 3 * HOUR);
         fs::create_dir_all(profile.join(written)).unwrap();
         age(&profile, 3 * HOUR);
+        let reading = desk.reading();
         let folder = File::open(profile.join(written)).unwrap();
         folder.set_modified(SystemTime::now()).unwrap();
-        let refused = desk.offer("whole-profile").unwrap_err();
+        let refused = desk.offer_from(&reading, "whole-profile").unwrap_err();
         assert_eq!(
             refused["code"], "build-output-nothing-to-clear",
             "{written}"
@@ -558,15 +582,17 @@ fn a_real_build_after_an_edit_is_seen() {
     check("pub fn one() {}");
     let profile = main.join("target/debug");
     age(&profile, 3 * HOUR);
-    assert_eq!(
-        desk.offer("whole-profile").unwrap()["act"],
-        "build_output_clear"
-    );
+    // Too little for a reading to count, so the folders are asked for as the rule asks.
+    let offered = || {
+        let budget = Budget::of(Duration::from_secs(20));
+        let step = BuildOutputStep::WholeProfile;
+        let of = &desk.build_output;
+        of.offer_folders(&main, step, &|_| true, None, &budget)
+            .map_or(0, |offer| offer.targets.len())
+    };
+    assert_eq!(offered(), 1);
     check("pub fn two() -> u8 { 2 }");
-    assert!(
-        desk.offer("whole-profile").is_err(),
-        "it was built in just now"
-    );
+    assert_eq!(offered(), 0, "it was built in just now");
 }
 
 #[test]
@@ -603,12 +629,16 @@ fn the_longest_unused_goes_first_and_each_step_waits_its_own_time() {
 fn a_folder_that_would_return_under_a_gigabyte_stays() {
     let desk = desk();
     let profile = built(&desk.main().join("target/debug"), 3 * HOUR);
+    let reading = desk.reading();
     fs::remove_dir_all(profile.join("incremental")).unwrap();
     fs::create_dir_all(profile.join("incremental/app-1")).unwrap();
     fs::write(profile.join("incremental/app-1/small"), vec![1; 900_000]).unwrap();
     age(&profile, 3 * HOUR);
+    let offer = desk.offer_from(&reading, "incremental").unwrap();
+    assert_eq!(end_of(&desk.press(&offer)[0]), STAYS);
     assert_eq!(desk.at_rest(true)["figure"]["incrementalBytes"], 0);
-    assert_eq!(desk.clear("incremental"), [STAYS]);
+    let refused = desk.offer("incremental").unwrap_err();
+    assert_eq!(refused["code"], "build-output-nothing-to-clear");
     assert!(profile.join("incremental/app-1/small").exists());
 }
 
@@ -695,9 +725,11 @@ fn a_stop_ends_the_press_after_the_folder_that_goes() {
     let desk = desk();
     let main = built(&desk.main().join("target/debug"), 3 * HOUR);
     let other = built(&desk.other().join("target/debug"), 2 * HOUR);
-    let build_output = desk.build_output.clone();
-    *desk.computer.at_size.lock().unwrap() = Some(Box::new(move |_| build_output.stop()));
-    assert_eq!(desk.clear("incremental"), ["done", "build-output-stopped"]);
+    let offer = desk.offer("incremental").unwrap();
+    let (build_output, id) = (desk.build_output.clone(), clear_id(&offer));
+    *desk.computer.at_size.lock().unwrap() = Some(Box::new(move |_| build_output.stop(&id)));
+    let ends: Vec<_> = desk.press(&offer).iter().map(end_of).collect();
+    assert_eq!(ends, ["done", "build-output-stopped"]);
     *desk.computer.at_size.lock().unwrap() = None;
     assert!(!main.join("incremental").exists() && other.join("incremental").exists());
     assert_eq!(
@@ -713,10 +745,12 @@ fn the_page_is_told_what_goes_on() {
     built(&desk.main().join("target/debug"), 3 * HOUR);
     let phases = Arc::new(Mutex::new(Vec::new()));
     let (build_output, told, root) = (desk.build_output.clone(), Arc::clone(&phases), desk.main());
+    let offer = desk.offer("incremental").unwrap();
+    let id = clear_id(&offer);
     *desk.computer.at_size.lock().unwrap() = Some(Box::new(move |_| {
         for stops in [false, true] {
             if stops {
-                build_output.stop();
+                build_output.stop(&id);
             }
             let read = serde_json::to_value(build_output.read(&root, true, false)).unwrap();
             let is_measuring = read["isMeasuring"].as_bool().unwrap();
@@ -725,14 +759,21 @@ fn the_page_is_told_what_goes_on() {
                 .push((read["clearing"].clone(), is_measuring));
         }
     }));
-    desk.clear("incremental");
+    desk.press(&offer);
     *desk.computer.at_size.lock().unwrap() = None;
     let phases = phases.lock().unwrap();
+    let id = clear_id(&offer);
     assert_eq!(
         phases[..],
         [
-            (json!({ "phase": "clearing", "step": "incremental" }), false),
-            (json!({ "phase": "stopping", "step": "incremental" }), false)
+            (
+                json!({ "clearId": id, "phase": "clearing", "step": "incremental" }),
+                false
+            ),
+            (
+                json!({ "clearId": id, "phase": "stopping", "step": "incremental" }),
+                false
+            )
         ]
     );
 }
@@ -893,15 +934,21 @@ fn the_figure_is_the_same_however_many_folders_are_read_at_once() {
     age(first, 3 * HOUR);
     age(second, 3 * HOUR);
     for threads in [1, 2, 4, 9] {
-        let read = figure_of(&desk.main(), &*desk.computer, true, threads, &|| false);
-        let figure = serde_json::to_value(read.unwrap()).unwrap();
+        let read = figure_of(&desk.main(), &*desk.computer, unnamed(), threads, &|| false);
+        let figure = serde_json::to_value(read.unwrap().0).unwrap();
         assert_eq!(figure["incrementalBytes"], 12 * FILE_BYTES, "{threads}");
         assert_eq!(figure["wholeProfileBytes"], 17 * FILE_BYTES, "{threads}");
 
         // Past the listing of the two worktrees, among the folders.
         let asked = AtomicU64::new(0);
         let should_stop = || asked.fetch_add(1, SeqCst) > 12;
-        let stopped = figure_of(&desk.main(), &*desk.computer, true, threads, &should_stop);
+        let stopped = figure_of(
+            &desk.main(),
+            &*desk.computer,
+            unnamed(),
+            threads,
+            &should_stop,
+        );
         assert!(
             stopped.is_none(),
             "a sum of some folders alone, on {threads}"
@@ -916,8 +963,8 @@ fn a_map_inside_the_repository_tells_of_the_builds_around_it() {
     let map = desk.main().join("docs/ontology");
     fs::create_dir_all(&map).unwrap();
     let read = |root: &Path| {
-        let figure = figure_of(root, &*desk.computer, true, 1, &|| false);
-        let mut figure = serde_json::to_value(figure.unwrap()).unwrap();
+        let figure = figure_of(root, &*desk.computer, unnamed(), 1, &|| false);
+        let mut figure = serde_json::to_value(figure.unwrap().0).unwrap();
         figure["readAt"].take();
         figure
     };
@@ -1078,9 +1125,11 @@ fn a_clear_of_named_worktrees_takes_nothing_from_another() {
     let desk = desk();
     built(&desk.main().join("target/debug"), 4 * HOUR);
     built(&desk.other().join("target/debug"), 3 * HOUR);
+    let reading = desk.reading();
     let offer = |ids: &Value| {
-        let input =
-            json!({ "repositoryPath": desk.main(), "step": "whole-profile", "worktreeIds": ids });
+        let input = json!({
+            "repositoryPath": desk.main(), "readingId": reading, "step": "whole-profile", "worktreeIds": ids
+        });
         let asked = json!({ "ask": "offer", "input": input });
         desk.ask("build_output_clear", &asked)
     };
@@ -1095,9 +1144,13 @@ fn a_clear_of_named_worktrees_takes_nothing_from_another() {
 /// How many folders a clear from `root` offers.
 fn offered_from(desk: &Desk, root: &Path) -> usize {
     let budget = Budget::of(Duration::from_secs(20));
-    let offer =
-        desk.build_output
-            .offer_folders(root, BuildOutputStep::Incremental, &|_| true, &budget);
+    let offer = desk.build_output.offer_folders(
+        root,
+        BuildOutputStep::Incremental,
+        &|_| true,
+        None,
+        &budget,
+    );
     offer.map_or(0, |offer| offer.targets.len())
 }
 
@@ -1146,7 +1199,7 @@ fn a_map_reaches_the_builds_around_it_only_while_the_repository_is_granted() {
         let step = BuildOutputStep::Incremental;
         let found = desk
             .build_output
-            .offer_folders(&map, step, &|_| true, &budget);
+            .offer_folders(&map, step, &|_| true, None, &budget);
         let found = found.ok().unwrap();
         assert!(found.targets[0].0.look().is_ok());
         found
@@ -1414,7 +1467,7 @@ fn a_rule_switched_off_or_a_grant_withdrawn_while_folders_are_looked_for_clears_
         let budget = Budget::of(Duration::from_secs(20));
         let step = BuildOutputStep::Incremental;
         ruled
-            .offer_folders(&desk.main(), step, &|_| true, &budget)
+            .offer_folders(&desk.main(), step, &|_| true, None, &budget)
             .ok()
             .unwrap()
     };
@@ -1447,7 +1500,11 @@ fn a_stopped_first_step_is_not_followed_by_whole_folders() {
     desk.set_rule(&json!("gb300")).unwrap();
     with_free(&desk, 1);
     let build_output = desk.build_output.clone();
-    *desk.computer.at_size.lock().unwrap() = Some(Box::new(move |_| build_output.stop()));
+    let repository = repository_folder(&desk.main());
+    *desk.computer.at_size.lock().unwrap() = Some(Box::new(move |_| {
+        let clearing = build_output.now().clearing_in(&repository).unwrap();
+        build_output.stop(&clearing.clear_id.0);
+    }));
     desk.check();
     *desk.computer.at_size.lock().unwrap() = None;
     assert!(!oldest.join("incremental").exists(), "it was going");
@@ -1465,6 +1522,7 @@ fn a_clear_is_told_to_the_pages_of_its_repository_alone() {
     let told = Arc::new(Mutex::new(Vec::new()));
     let (build_output, telling) = (desk.build_output.clone(), Arc::clone(&told));
     let roots = [desk.main(), desk.other(), elsewhere];
+    let offer = desk.offer("incremental").unwrap();
     *desk.computer.at_size.lock().unwrap() = Some(Box::new(move |_| {
         for root in &roots {
             let is_told = build_output
@@ -1474,7 +1532,7 @@ fn a_clear_is_told_to_the_pages_of_its_repository_alone() {
             telling.lock().unwrap().push(is_told);
         }
     }));
-    desk.clear("incremental");
+    desk.press(&offer);
     *desk.computer.at_size.lock().unwrap() = None;
     assert_eq!(told.lock().unwrap()[..3], [true, true, false]);
 }
@@ -1514,9 +1572,10 @@ fn space_that_shows_late_costs_no_whole_folder() {
     assert!(!newer.join("incremental").exists());
     assert!(newer.join("deps").exists() && oldest.join("deps").exists());
     *desk.computer.stuck_at.lock().unwrap() = None;
+    let begun = desk.begun_by_the_rule();
     desk.check();
     assert!(newer.join("deps").exists() && oldest.join("deps").exists());
-    assert_eq!(desk.build_output.now().presses, 1, "no second step began");
+    assert_eq!(desk.begun_by_the_rule(), begun, "no second step began");
     assert_eq!(desk.rule()["hasFailed"], false);
 }
 
@@ -1775,9 +1834,7 @@ fn a_clear_in_another_repository_takes_nothing_here_and_leaves_both_rules() {
     desk.set_rule(&json!("gb100")).unwrap();
     let figure_here = desk.at_rest(true)["figure"].clone();
 
-    let input = json!({ "repositoryPath": shop, "step": "whole-profile" });
-    let asked = json!({ "ask": "offer", "input": input });
-    let offer = desk.ask("build_output_clear", &asked).unwrap();
+    let offer = offer_in(&desk, &shop, "whole-profile");
     assert_eq!(offer["shown"]["worktreeIds"], json!(["main"]));
     desk.press(&offer);
 
@@ -1806,7 +1863,7 @@ fn a_clear_in_another_repository_ends_no_reading_here_and_refuses_none() {
     let step = BuildOutputStep::Incremental;
     let offer = desk
         .build_output
-        .offer_folders(&shop, step, &|_| true, &budget);
+        .offer_folders(&shop, step, &|_| true, None, &budget);
     let offer = offer.ok().unwrap();
     let one_at_a_time = desk.build_output.0.reads_one.lock().unwrap();
     desk.build_output.read(&desk.main(), true, true);
@@ -1836,7 +1893,7 @@ fn clears_in_two_repositories_at_once_end_each_by_itself() {
     let offer = |root: &Path| {
         let step = BuildOutputStep::Incremental;
         let of = &desk.build_output;
-        of.offer_folders(root, step, &|_| true, &budget)
+        of.offer_folders(root, step, &|_| true, None, &budget)
             .ok()
             .unwrap()
     };
@@ -1914,4 +1971,246 @@ fn a_worktree_tells_its_installed_packages_as_a_part_of_what_it_holds() {
     *desk.computer.other_volume.lock().unwrap() = Some(main.join("inner"));
     let elsewhere = desk.on_disk("inner");
     assert!(elsewhere["heldBytes"].is_null() && elsewhere["nodeModulesBytes"].is_null());
+}
+
+/// Pressed from a reading of `root` made for it.
+fn offer_in(desk: &Desk, root: &Path, step: &str) -> Value {
+    let ask = |reads: bool| {
+        let input =
+            json!({ "repositoryPath": root, "readsFigure": reads, "readsWorktrees": false });
+        desk.ask("build_output_read", &input).unwrap()
+    };
+    let mut told = ask(true);
+    let since = Instant::now();
+    while told["isMeasuring"] == true {
+        assert!(since.elapsed() < Duration::from_secs(20), "{told}");
+        std::thread::sleep(Duration::from_millis(5));
+        told = ask(false);
+    }
+    let reading = &told["figure"]["readingId"];
+    let input = json!({ "repositoryPath": root, "readingId": reading, "step": step });
+    let asked = json!({ "ask": "offer", "input": input });
+    desk.ask("build_output_clear", &asked).unwrap()
+}
+
+/// Each is what became true of a folder since the page drew what a clear gives back.
+#[test]
+fn a_press_takes_nothing_that_its_reading_did_not_count() {
+    type Since = fn(&Path);
+    let cases: [(&str, Since); 3] = [
+        ("it was drawn as staying, and an hour passed", |release| {
+            age(release, 2 * HOUR);
+        }),
+        ("another folder stands in its place", |release| {
+            fs::rename(release, release.with_file_name("before")).unwrap();
+            fs::remove_file(release.with_file_name("before/.cargo-lock")).unwrap();
+            built(release, 2 * HOUR);
+        }),
+        ("it grew by more than a tenth", |release| {
+            write(&release.join("deps/larger.rlib"));
+            age(release, 2 * HOUR);
+        }),
+    ];
+    for (n, (what, since)) in cases.into_iter().enumerate() {
+        let desk = desk();
+        let debug = built(&desk.main().join("target/debug"), 3 * HOUR);
+        let unused = if n == 0 { HOUR / 12 } else { 2 * HOUR };
+        let release = built(&desk.main().join("target/release"), unused);
+        let figure = desk.at_rest(true)["figure"].clone();
+        let counted = if n == 0 { 3 } else { 6 };
+        assert_eq!(figure["wholeProfileBytes"], counted * FILE_BYTES, "{what}");
+        since(&release);
+        let reading = figure["readingId"].as_str().unwrap();
+        desk.press(&desk.offer_from(reading, "whole-profile").unwrap());
+        assert!(!debug.join("deps").exists(), "{what}: it was counted");
+        assert!(release.join("deps").exists(), "{what}");
+    }
+}
+
+#[test]
+fn a_folder_that_became_another_after_its_offer_stays() {
+    let desk = desk();
+    let debug = built(&desk.main().join("target/debug"), 3 * HOUR);
+    let offer = desk.offer("whole-profile").unwrap();
+    fs::rename(&debug, debug.with_file_name("before")).unwrap();
+    built(&debug, 3 * HOUR);
+    let written = fs::metadata(debug.with_file_name("before/deps")).unwrap();
+    let time = written.modified().unwrap();
+    for folder in [
+        "incremental/app-1/s-1",
+        "incremental/app-1",
+        "incremental",
+        "deps",
+        "",
+    ] {
+        File::open(debug.join(folder))
+            .unwrap()
+            .set_modified(time)
+            .unwrap();
+    }
+    assert_ne!(end_of(&desk.press(&offer)[0]), "done");
+    assert!(debug.join("deps").exists());
+}
+
+#[test]
+fn a_folder_that_grew_a_little_or_shrank_since_its_reading_goes() {
+    for grew in [true, false] {
+        let desk = desk();
+        let debug = built(&desk.main().join("target/debug"), 3 * HOUR);
+        let reading = desk.reading();
+        if grew {
+            fs::write(debug.join("deps/little.rlib"), vec![1; 250_000]).unwrap();
+        } else {
+            fs::remove_file(debug.join("deps/libapp.rlib")).unwrap();
+        }
+        age(&debug, 2 * HOUR);
+        let offer = desk.offer_from(&reading, "whole-profile").unwrap();
+        assert_eq!(end_of(&desk.press(&offer)[0]), "done", "grew: {grew}");
+        assert!(!debug.join("deps").exists());
+    }
+}
+
+#[test]
+fn a_reading_that_is_not_known_clears_nothing() {
+    let desk = desk();
+    let debug = built(&desk.main().join("target/debug"), 3 * HOUR);
+    let refused = |reading: &str| {
+        let refused = desk.offer_from(reading, "whole-profile").unwrap_err();
+        refused["code"].as_str().unwrap().to_string()
+    };
+    let unknown = "build-output-reading-unknown";
+    assert_eq!(refused(""), unknown);
+    assert_eq!(refused("1-1"), unknown);
+
+    let shop = beside(&desk, "shop");
+    built(&shop.join("target/debug"), 3 * HOUR);
+    offer_in(&desk, &shop, "whole-profile");
+    let elsewhere = desk.build_output.read(&shop, false, false);
+    let elsewhere = serde_json::to_value(elsewhere).unwrap();
+    let reading = elsewhere["figure"]["readingId"].as_str().unwrap();
+    assert_eq!(refused(reading), unknown, "it is of another repository");
+
+    let without_an_id = json!({ "repositoryPath": desk.main(), "step": "whole-profile" });
+    let asked = json!({ "ask": "offer", "input": without_an_id });
+    assert!(desk.ask("build_output_clear", &asked).is_err());
+    assert!(debug.join("deps").exists());
+    assert!(desk.read(false)["lastClear"].is_null(), "nothing ended");
+}
+
+#[test]
+fn a_reading_stays_known_through_a_clear_and_until_two_later_ones_of_its_kind() {
+    let desk = desk();
+    built(&desk.main().join("target/debug"), 3 * HOUR);
+    let release = built(&desk.other().join("target/release"), 2 * HOUR);
+    let with_worktrees = |desk: &Desk| {
+        let input =
+            json!({ "repositoryPath": desk.main(), "readsFigure": true, "readsWorktrees": true });
+        let told = desk.once_at_rest(desk.ask("build_output_read", &input).unwrap());
+        told["figure"]["readingId"].as_str().unwrap().to_string()
+    };
+    let drawn = with_worktrees(&desk);
+    let input = json!({
+        "repositoryPath": desk.main(), "readingId": drawn, "step": "whole-profile", "worktreeIds": ["main"]
+    });
+    let asked = json!({ "ask": "offer", "input": input });
+    desk.press(&desk.ask("build_output_clear", &asked).unwrap());
+    for _ in 0..3 {
+        desk.reading();
+    }
+    let offer = |reading: &str| desk.offer_from(reading, "whole-profile");
+    assert!(offer(&drawn).is_ok(), "the page still draws its worktrees");
+    let next = with_worktrees(&desk);
+    assert!(
+        offer(&drawn).is_ok(),
+        "the next one may arrive with the press"
+    );
+    with_worktrees(&desk);
+    assert_eq!(
+        offer(&drawn).unwrap_err()["code"],
+        "build-output-reading-unknown"
+    );
+    desk.press(&offer(&next).unwrap());
+    assert!(!release.join("deps").exists());
+}
+
+/// Stops `id` as the page does.
+fn stop(desk: &Desk, id: &str) {
+    let told = desk.ask("build_output_stop", &json!({ "clearId": id }));
+    assert!(told.is_ok(), "{told:?}");
+}
+
+#[test]
+fn a_clear_stopped_while_it_waits_for_another_takes_nothing_and_the_other_goes_on() {
+    let desk = desk();
+    let here = [
+        built(&desk.main().join("target/debug"), 9 * HOUR),
+        built(&desk.main().join("target/release"), 8 * HOUR),
+    ];
+    let shop = beside(&desk, "shop");
+    let there = built(&shop.join("target/debug"), 3 * HOUR);
+    let waits = offer_in(&desk, &shop, "whole-profile");
+    let goes = desk.offer("whole-profile").unwrap();
+    let (began, first_began) = std::sync::mpsc::channel();
+    let (go_on, may_go_on) = std::sync::mpsc::channel::<()>();
+    *desk.computer.at_size.lock().unwrap() = Some(Box::new(move |_| {
+        let _ = began.send(());
+        let _ = may_go_on.recv();
+    }));
+    let asked = |offer: &Value| json!({ "ask": "press", "id": offer["id"] });
+    let press = |offer: &Value| {
+        let pressed = desk
+            .catalogue
+            .dispatch(&MINT.caller(), "build_output_clear", &asked(offer));
+        let Ok(Dispatched::Acting(press)) = pressed else {
+            panic!("a press");
+        };
+        let run = press.telling(Box::new(|_| {})).run();
+        tauri::async_runtime::spawn(run)
+    };
+    let first = press(&goes);
+    first_began.recv().unwrap();
+    let second = press(&waits);
+    stop(&desk, &clear_id(&waits));
+    stop(&desk, "a clear that is over");
+    drop(go_on);
+    let ends = |run: tauri::async_runtime::JoinHandle<Result<_, _>>| -> Vec<String> {
+        let answer: act_door::AnswerJson =
+            tauri::async_runtime::block_on(run).unwrap().ok().unwrap();
+        let ends: Vec<Value> = serde_json::from_str(&answer.into_string()).unwrap();
+        ends.iter().map(end_of).collect()
+    };
+    assert_eq!(ends(first), ["done", "done"], "the stop was not for it");
+    assert_eq!(ends(second), ["build-output-stopped"]);
+    assert!(there.join("deps").exists());
+    assert!(here.iter().all(|profile| !profile.join("deps").exists()));
+    let told = desk.build_output.read(&shop, false, false);
+    let told = serde_json::to_value(told).unwrap();
+    assert!(told["lastClear"].is_null() && told["clearing"].is_null());
+    assert!(!told["figure"].is_null(), "what was read still holds");
+}
+
+#[test]
+fn a_stop_of_a_persons_clear_is_none_of_the_rule() {
+    let desk = desk();
+    built(&desk.main().join("target/debug"), 3 * HOUR);
+    let offer = desk.offer("incremental").unwrap();
+    let folders = desk.build_output.now().stops;
+    let (build_output, id) = (desk.build_output.clone(), clear_id(&offer));
+    *desk.computer.at_size.lock().unwrap() = Some(Box::new(move |_| build_output.stop(&id)));
+    desk.press(&offer);
+    *desk.computer.at_size.lock().unwrap() = None;
+    assert_eq!(desk.build_output.now().stops, folders);
+}
+
+/// Both made-up disks are equally large, as two external ones of a kind are.
+#[test]
+fn a_repository_on_another_volume_is_told_as_one_whatever_its_size() {
+    let desk = desk();
+    let (near, far) = (beside(&desk, "near"), beside(&desk, "far"));
+    *desk.computer.other_volume.lock().unwrap() = Some(far.clone());
+    let _grant = granted_vault::EnforcedScope::granting(&[near, far]);
+    let told = desk.build_output.elsewhere(&desk.main());
+    let told = told.repositories.iter();
+    let told: Vec<_> = told.map(|one| (&*one.name, one.is_on_same_disk)).collect();
+    assert_eq!(told, [("far", false), ("near", true)]);
 }
