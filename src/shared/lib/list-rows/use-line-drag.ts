@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from 'react';
 
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 
@@ -26,8 +26,9 @@ export function useLineDrag({ axis, keys, nodes, gapPx, onArrange }: {
   /** Those that stand in the line, in order. */
   keys: readonly string[];
   nodes: RefObject<ReadonlyMap<string, HTMLElement>>;
-  gapPx: number;
-  onArrange: (keys: readonly string[]) => void;
+  /** Between two of them; one of its own for each where they differ. */
+  gapPx: number | ((key: string) => number);
+  onArrange: (keys: readonly string[], moved: string) => void;
 }) {
   const held = useRef<Held | null>(null);
   /** The press that ends a drag is no press on what was dragged. */
@@ -38,6 +39,13 @@ export function useLineDrag({ axis, keys, nodes, gapPx, onArrange }: {
     setDragged(null);
   };
   useEscapeLayer({ open: dragged !== null, onEscape: cancel });
+  // One that comes or goes under the hand moves the others, and the places measured at the press are no longer theirs.
+  const line = keys.join('\n');
+  useLayoutEffect(() => {
+    if (held.current === null) return;
+    held.current = null;
+    setDragged(null);
+  }, [line]);
 
   const along = (event: PointerEvent) => (axis === 'x' ? event.clientX : event.clientY);
   const at = (key: string) => keys.indexOf(key);
@@ -67,6 +75,8 @@ export function useLineDrag({ axis, keys, nodes, gapPx, onArrange }: {
     onPointerMove: (event: PointerEvent<HTMLElement>) => {
       const press = held.current;
       if (!press) return;
+      // The button was let go where nothing told of it.
+      if (event.buttons === 0) return cancel();
       const wanted = along(event) - press.startPx;
       if (dragged === null && Math.abs(wanted) < SLACK_PX) return;
       const own = press.boxes.find((box) => box.key === press.key);
@@ -81,19 +91,26 @@ export function useLineDrag({ axis, keys, nodes, gapPx, onArrange }: {
         return box.from < own.from ? middle <= own.from + byPx : middle < own.to + byPx;
       };
       const to = press.boxes.filter((box) => box !== own && isBefore(box)).length;
-      setDragged({ key: press.key, byPx, to, stepPx: own.to - own.from + gapPx });
+      setDragged({ key: press.key, byPx, to, stepPx: own.to - own.from + (typeof gapPx === 'number' ? gapPx : gapPx(press.key)) });
     },
     onPointerUp: () => {
       held.current = null;
       if (dragged === null) return;
       if (dragged.to !== at(dragged.key)) {
         const others = keys.filter((one) => one !== dragged.key);
-        onArrange(others.toSpliced(dragged.to, 0, dragged.key));
+        onArrange(others.toSpliced(dragged.to, 0, dragged.key), dragged.key);
       }
       setDragged(null);
     },
     onPointerCancel: cancel,
+    onLostPointerCapture: cancel,
   });
+  /** Whether this press is only the end of a drag. The keyboard's never is. */
+  const endsDrag = ({ detail }: MouseEvent): boolean => {
+    const ends = wasDragged.current && detail > 0;
+    wasDragged.current = false;
+    return ends;
+  };
 
-  return { draggedKey: dragged?.key ?? null, offsetOf, handlersOf, wasDragged };
+  return { draggedKey: dragged?.key ?? null, offsetOf, handlersOf, endsDrag };
 }

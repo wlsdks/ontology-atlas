@@ -4,7 +4,6 @@ import type { RecentChange, WikiChange } from "../../../src/shared/contract/wiki
 import { DESKTOP_VAULT_ROOT, installDesktopRailRuntime, storefrontSampleFiles } from "../desktop-rail-arrival-harness";
 import { fakeOperations } from "../fake-operations";
 import { openMapOnApp } from "../map/open-map-on-app";
-import { waitForAnimationsDone } from "../settle";
 
 /** The Wiki that work writes, as a person uses it: what changed and why, a part, its reasons, and a search. */
 
@@ -41,62 +40,83 @@ async function openWiki(page: Page, width = 1440) {
   await expect(page.getByTestId("wiki-recent")).toBeVisible();
 }
 
-const row = (page: Page, { commit }: WikiChange) => page.locator(`[data-testid="wiki-change"][data-commit="${commit}"]`);
+const reason = (page: Page, { commit }: WikiChange) => page.locator(`[data-testid="wiki-change"][data-commit="${commit}"]`);
+const title = (page: Page, { commit }: WikiChange) => page.locator(`[data-testid="wiki-title"][data-id="${commit}"]`);
+/** Unfolds the first group where the list stands folded, and opens its first part. */
+async function openFirstPart(page: Page) {
+  const group = page.getByTestId("wiki-row-group").first();
+  if ((await group.getAttribute("aria-expanded")) === "false") await group.click();
+  await page.getByTestId("wiki-row-part").first().click();
+  await expect(page.getByTestId("wiki-part")).toBeVisible();
+}
 
-test("a change of the first screen opens its part with that change unfolded in sight, and Back returns", async ({ page }) => {
+test("a change of the first screen opens its part with that change in sight, and Back returns", async ({ page }) => {
   await openWiki(page);
   await page.getByTestId("wiki-recent-change").click();
-  await expect(row(page, LAST).getByTestId("wiki-change-said")).toBeInViewport();
-  await expect(page.getByTestId("wiki-change")).toHaveCount(REASONS.length + REPAIRS.length + 1);
+  await expect(reason(page, LAST).getByTestId("wiki-change-said")).toBeInViewport();
+  await expect(title(page, LAST)).toHaveAttribute("aria-current", "true");
   await page.goBack();
   await expect(page.getByTestId("wiki-recent")).toBeVisible();
 });
 
-test("a row says how many lines stand, stays in its place as it opens, and Escape closes it", async ({ page }) => {
+test("a press on a title brings its reason to the top, and scrolling by hand moves the mark", async ({ page }) => {
   await openWiki(page);
-  await page.getByTestId("wiki-row-part").first().click();
-  const second = row(page, REASONS[1]!);
-  await expect(second.getByTestId("wiki-change-lines")).toHaveText("170 lines");
-  const before = await second.getByTestId("wiki-change-lines").boundingBox();
-  await second.getByRole("button").click();
-  await expect(second.getByTestId("wiki-change-said")).toBeVisible();
-  await waitForAnimationsDone(page.getByTestId("wiki-page"));
-  expect(await second.getByTestId("wiki-change-lines").boundingBox()).toEqual(before);
-  await page.keyboard.press("Escape");
-  await expect(second.getByRole("button")).toHaveAttribute("aria-expanded", "false");
+  await openFirstPart(page);
+  await title(page, REASONS[2]!).click();
+  await expect(title(page, REASONS[2]!)).toHaveAttribute("aria-current", "true");
+  const area = (await page.getByTestId("wiki-page").boundingBox())!;
+  const top = (await reason(page, REASONS[2]!).boundingBox())!.y - area.y;
+  expect(top).toBeGreaterThanOrEqual(0);
+  expect(top).toBeLessThan(40);
+  await page.getByTestId("wiki-page").hover();
+  await page.mouse.wheel(0, -5000);
+  await expect(title(page, REASONS[0]!)).toHaveAttribute("aria-current", "true");
+  await expect(title(page, REASONS[2]!)).not.toHaveAttribute("aria-current", "true");
 });
 
-test("the change that gave a part its day in the list is one press away on its page", async ({ page }) => {
+test("the keys walk the titles, go into a reason and come back", async ({ page }) => {
   await openWiki(page);
-  const part = page.getByTestId("wiki-row-part").filter({ has: page.getByTestId("wiki-row-day") });
-  const day = await part.getByTestId("wiki-row-day").innerText();
-  await part.click();
-  await expect(row(page, REASONS[0]!)).toBeVisible();
-  await expect(row(page, LAST)).toHaveCount(0);
-  await expect(page.getByTestId("wiki-newest")).toContainText(day);
-  await page.getByTestId("wiki-newest").click();
-  await expect(row(page, LAST).getByRole("button")).toBeFocused();
-  await expect(row(page, LAST).getByTestId("wiki-change-said")).toBeInViewport();
+  await openFirstPart(page);
+  await title(page, REASONS[0]!).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(title(page, REASONS[1]!)).toBeFocused();
+  await expect(title(page, REASONS[1]!)).toHaveAttribute("aria-current", "true");
+  await page.keyboard.press("Enter");
+  await expect(reason(page, REASONS[1]!).getByRole("heading")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(title(page, REASONS[1]!)).toBeFocused();
+});
+
+test("the list folds like folders, and a folded group stands in for the part that is open", async ({ page }) => {
+  await openWiki(page);
+  await openFirstPart(page);
+  const group = page.getByTestId("wiki-row-group").first();
+  await expect(group).not.toHaveAttribute("aria-current", "true");
+  await group.click();
+  await expect(group).toHaveAttribute("aria-expanded", "false");
+  await expect(group).toHaveAttribute("aria-current", "true");
+  await expect(page.getByTestId("wiki-part")).toBeVisible();
 });
 
 test("a search finds a reason of the whole history, and says so where there is none", async ({ page }) => {
   await openWiki(page);
   await page.getByTestId("wiki-find").fill("coupon");
   await page.getByTestId("wiki-found-row").filter({ hasText: "Take the coupon once" }).click();
-  await expect(row(page, REPAIRS[0]!).getByTestId("wiki-change-said")).toBeInViewport();
+  await expect(reason(page, REPAIRS[0]!).getByTestId("wiki-change-said")).toBeInViewport();
   await page.getByTestId("wiki-find").fill("nothing like it");
   await expect(page.getByTestId("wiki-found")).toHaveText("Nothing found");
 });
 
 test("the rail gives back the part that was open, and Moru stands beside it", async ({ page }) => {
   await openWiki(page, 1040);
-  await page.getByTestId("wiki-row-part").last().click();
-  await expect(page.getByTestId("wiki-part")).toBeVisible();
+  await page.getByTestId("page-list-button").click();
+  await openFirstPart(page);
   const key = await page.getByTestId("wiki-part").getAttribute("data-part");
   await expect(page.getByTestId("moru").or(page.getByTestId("agent-talk-panel")).first()).toBeVisible();
   await page.getByTestId("app-nav-rail-item-git").click();
   await expect(page.getByTestId("wiki-part")).toBeHidden();
   await page.getByTestId("app-nav-rail-item-library").click();
   await expect(page.getByTestId("wiki-part")).toHaveAttribute("data-part", key!);
+  await page.getByTestId("page-list-button").click();
   await expect(page.getByTestId("wiki-rows").locator("[aria-current]"), "the open part is seen in the list").toBeInViewport({ ratio: 1 });
 });

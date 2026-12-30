@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Check, FolderGit2, SlidersHorizontal } from 'lucide-react';
+import { FolderGit2, FolderPlus, SlidersHorizontal } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -11,9 +11,10 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { hiddenProjects, listGrouping, listShowsOutside, listShowsResting, taskOrder } from './list-view';
 import type { ProjectGroup } from './project-groups';
+import { Choice } from './SortMenu';
 
 /** Over the projects: how the list stands and what it shows, and the way to another folder. */
-export function ListHead({ projects, onChooseFolder }: { projects: readonly Pick<ProjectGroup, 'path' | 'name'>[]; onChooseFolder: () => void }) {
+export function ListHead({ projects, onChooseFolder, onNewFolder }: { projects: readonly Pick<ProjectGroup, 'path' | 'name'>[]; onChooseFolder: () => void; /** Absent where the list shows no folders. */ onNewFolder?: () => void }) {
   const t = useTranslations('workStatus.startWork');
   const { open, setOpen, ref } = useDismissibleMenu({ closeOnFocusAway: true });
   const grouping = listGrouping.use();
@@ -31,12 +32,15 @@ export function ListHead({ projects, onChooseFolder }: { projects: readonly Pick
         <GroupLabel>{t('list.groupBy')}</GroupLabel>
         <Choice role="menuitemradio" isOn={grouping === 'project'} onPress={() => listGrouping.write('project')}>{t('list.byProject')}</Choice>
         <Choice role="menuitemradio" isOn={grouping === 'state'} onPress={() => listGrouping.write('state')}>{t('list.byState')}</Choice>
+        {onNewFolder ? (
+          <button type="button" role="menuitem" data-testid="work-new-folder" onClick={() => { setOpen(false); onNewFolder(); }} className={menuRow('app')}><FolderPlus aria-hidden /><span className="min-w-0 flex-1 truncate">{t('list.newFolder')}</span></button>
+        ) : null}
         <div role="separator" className={menuRule('app')} />
         <GroupLabel>{t('list.taskOrder')}</GroupLabel>
         <Choice role="menuitemradio" isOn={order === 'waiting'} onPress={() => taskOrder.write('waiting')}>{t('list.waitingFirst')}</Choice>
         <Choice role="menuitemradio" isOn={order === 'newest'} onPress={() => taskOrder.write('newest')}>{t('list.newestFirst')}</Choice>
         <div role="separator" className={menuRule('app')} />
-        {projects.length > 1 ? (
+        {projects.length > 1 || projects.some(({ path }) => hidden.includes(path)) ? (
           <>
             <GroupLabel>{t('list.shownProjects')}</GroupLabel>
             {projects.map(({ path, name }) => <Choice key={path} role="menuitemcheckbox" isOn={!hidden.includes(path)} title={path} onPress={() => hiddenProjects.toggle(path)}>{name}</Choice>)}
@@ -53,12 +57,3 @@ export function ListHead({ projects, onChooseFolder }: { projects: readonly Pick
 }
 
 const GroupLabel = ({ children }: { children: ReactNode }) => <p className="px-2.5 pb-1 pt-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">{children}</p>;
-
-function Choice({ role, isOn, title, onPress, children }: { role: 'menuitemradio' | 'menuitemcheckbox'; isOn: boolean; title?: string; onPress: () => void; children: ReactNode }) {
-  return (
-    <button type="button" role={role} aria-checked={isOn} title={title} onClick={onPress} className={menuRow('app')}>
-      <span className="min-w-0 flex-1 truncate">{children}</span>
-      {isOn ? <Check aria-hidden /> : null}
-    </button>
-  );
-}

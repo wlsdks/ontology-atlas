@@ -1,6 +1,5 @@
 import { useFormatter, useTranslations } from 'use-intl';
 
-import type { WikiFile } from '@/shared/contract/wiki';
 import { calendarDaysBetween } from '@/shared/lib/locale-text/calendar-days';
 
 /** Names that say nothing without their folder. */
@@ -11,7 +10,7 @@ export function shortPath(path: string): string {
   return names.slice(NAMED_BY_FOLDER.test(names.at(-1)!) ? -2 : -1).join('/');
 }
 
-/** What the days and the files of a change are called. */
+/** What the days of a change are called. */
 export function useWikiWords(nowMs: number) {
   const t = useTranslations('wikiParts');
   const format = useFormatter();
@@ -21,7 +20,6 @@ export function useWikiWords(nowMs: number) {
   return {
     day: (moment: string | null) => (moment === null ? t('part.undated') : dayHead({ at: new Date(moment), ago: calendarDaysBetween(Date.parse(moment), nowMs) })),
     dayHead,
-    mostIn: ([file]: readonly WikiFile[]) => (file ? shortPath(file.path) : null),
   };
 }
 

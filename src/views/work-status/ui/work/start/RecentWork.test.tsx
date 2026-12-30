@@ -7,10 +7,10 @@ import type { WorktreeRow } from '@/shared/contract/work-status';
 
 import en from '../../../../../../messages/en.json';
 import type { WorktreeForm } from '../new-worktree/use-worktree-form';
-import { GoOnRows } from './GoOnRows';
+import { RecentWork } from './RecentWork';
 
 const ticket = { number: 'T-1', title: 'Say what a map is for', state: 'at-rest', agentNow: 'nobody-seen', report: { kind: 'closed', closedAt: '', left: 3 }, branch: 'feat/map-words', lastWordAt: '2026-12-28T00:00:00Z' };
-vi.mock('@/shared/lib/tickets/use-tickets', () => ({ useTickets: () => ({ value: { kind: 'read', rows: [{ kind: 'ticket', row: ticket }] } }) }));
+vi.mock('@/shared/lib/tickets/use-tickets', () => ({ useTickets: () => ({ value: { kind: 'read', rows: [{ kind: 'ticket', row: ticket }] } }), useOpenTicket: () => ({ value: undefined }) }));
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -24,36 +24,46 @@ const tree = (branch: string) => ({ branch, mainCheckout: false, missing: false,
 const WORDS = 'Finish the open points of ticket T-1: Say what a map is for';
 
 function draw(text: string) {
-  const [send, onChosen] = [vi.fn(), vi.fn()];
+  const [send, onChosen, onChoose] = [vi.fn(), vi.fn(), vi.fn()];
   const now = { box: { text, goesOnWith: null as string | null } };
-  function Form() {
+  function Page() {
     const [box, setBox] = useState(now.box);
+    const [chosen, setChosen] = useState<string | null>(null);
     now.box = box;
     const form = { place: '/code/shop', isMaking: false, box, branches: { choices: branches }, edit: (patch: object) => setBox((before) => ({ ...before, ...patch })), send } as unknown as WorktreeForm;
-    return <GoOnRows form={form} worktrees={[tree('feat/pictures'), tree('main'), tree('gone')]} tasksOn={new Set()} baseBranch="main" onChosen={onChosen} nowMs={0} />;
+    return <RecentWork form={form} worktrees={[tree('feat/pictures'), tree('main'), tree('gone')]} tasks={[]} commitsOf={() => []} titleOf={(note) => note} onChosen={onChosen} onOpenTask={vi.fn()} chosen={chosen} onChoose={(key) => { onChoose(key); setChosen(key); }} nowMs={0} />;
   }
-  render(<IntlProvider locale="en" messages={en} timeZone="UTC"><Form /></IntlProvider>);
-  const [ofTicket, ofBranch, ...others] = screen.getAllByTestId('work-go-on-row');
-  return { now, send, onChosen, others, press: (row: 'ticket' | 'branch') => fireEvent.click(row === 'ticket' ? ofTicket! : ofBranch!) };
+  render(<IntlProvider locale="en" messages={en} timeZone="UTC"><Page /></IntlProvider>);
+  const [ofTicket, ofBranch, ...others] = screen.getAllByTestId('work-recent-row');
+  const goOn = (row: 'ticket' | 'branch') => {
+    fireEvent.click(row === 'ticket' ? ofTicket! : ofBranch!);
+    fireEvent.click(screen.getByTestId('work-recent-act'));
+  };
+  return { now, send, onChosen, onChoose, others, ofBranch: ofBranch!, goOn };
 }
 
-it('writes the ticket, or chooses the branch, and starts nothing', () => {
-  const { now, others, press, onChosen, send } = draw('');
+it('changes nothing as a row is chosen; its button writes the ticket or chooses the branch, and starts nothing', () => {
+  const { now, others, ofBranch, onChosen, onChoose, send } = draw('Mine.');
   expect(others, 'a branch no task can go on with is not offered').toEqual([]);
-  press('ticket');
-  expect(now.box).toMatchObject({ text: WORDS, goesOnWith: 'refs/heads/feat/map-words' });
-  press('branch');
-  expect(now.box, 'the words of the row before leave with its branch').toMatchObject({ text: '', goesOnWith: 'refs/heads/feat/pictures' });
-  expect(onChosen).toHaveBeenCalledTimes(2);
-  expect(toast.show).not.toHaveBeenCalled();
-  expect(send).not.toHaveBeenCalled();
+  expect(onChoose, 'what came open by itself is not kept as a choice').not.toHaveBeenCalled();
+  fireEvent.click(ofBranch);
+  expect(ofBranch.getAttribute('aria-current')).toBe('true');
+  expect(now.box).toEqual({ text: 'Mine.', goesOnWith: null });
+  cleanup();
+  const empty = draw('');
+  empty.goOn('ticket');
+  expect(empty.now.box).toMatchObject({ text: WORDS, goesOnWith: 'refs/heads/feat/map-words' });
+  empty.goOn('branch');
+  expect(empty.now.box, 'the words of the ticket before leave with its branch').toMatchObject({ text: '', goesOnWith: 'refs/heads/feat/pictures' });
+  expect(empty.onChosen).toHaveBeenCalledTimes(2);
+  expect([onChosen, send, empty.send, toast.show].map((each) => each.mock.calls.length)).toEqual([0, 0, 0, 0]);
 });
 
 it('never joins a ticket to a sentence of the person, says that it took its place, and puts it back at Undo', () => {
-  const { now, press } = draw('Short, please.');
-  press('branch');
+  const { now, goOn } = draw('Short, please.');
+  goOn('branch');
   expect(now.box).toMatchObject({ text: 'Short, please.', goesOnWith: 'refs/heads/feat/pictures' });
-  press('ticket');
+  goOn('ticket');
   expect(now.box.text).toBe(WORDS);
   expect(toast.show).toHaveBeenCalledExactlyOnceWith('Your text was replaced with ticket T-1', 'info', expect.objectContaining({ undoes: true }), expect.anything());
   expect(toast.dismiss, 'the notice stands while its rows do').not.toHaveBeenCalled();

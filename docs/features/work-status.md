@@ -41,11 +41,17 @@ on the right, under
   the project open on is taken, and Atlas never changes it by itself. Where that one left the list the choice says
   **Choose account**, and Start waits until one is picked. Codex starts in the terminal, not as a task. Where
   Claude Code is not installed the choice says **Install an agent** and leads to Agents.
-- **Open tickets and branches.** Under the box stand at most three things to go on with: tickets closed with points nobody
-  settled, and branches with commits the base branch lacks. What an agent works on now, and what the list shows as a
-  task or a session, is not among them. A press writes the sentence or chooses the branch, and starts nothing.
-  It never adds to a sentence: the words of the row pressed before leave, and what the person wrote is replaced with an
-  **Undo** beside it.
+- **Recent work.** Under the box stands what was worked on in the project, the newest first. **To continue** lists tasks at
+  rest whose commits the base branch lacks, tickets closed with points nobody settled, and worktrees whose branch has commits it lacks;
+  **Finished** lists tasks the base branch has, and tickets it took in the last three days. Each work stands once: a task for
+  its ticket and branch, a ticket for its branch. What an agent works on now, or what waits for an answer, is in the list at
+  the left alone. Nothing here is written by a model: it is what Git, the tickets and the agents' own reports say.
+  The chosen one is open beside the rows: what was asked, what the agent did, left out and did not check, or its last words,
+  where files changed and how far the commits got. Seeing it here marks nothing as read. The arrows go from row to row.
+  **Continue** opens a task and goes on with its conversation, or **Open** where its agent still runs. For a ticket or a
+  branch it writes the sentence or chooses the branch, and starts nothing. It never adds to a sentence: the words of the
+  ticket before leave, and what the person wrote is replaced with an **Undo** beside it. The chosen row stays chosen when
+  a task is opened and left again. The rows come once tickets and changes were read, all at a time.
 - **The terminal at the foot.** Called **Terminal in the project folder**: an agent started there changes those files
   directly. The person's own shell runs there from the start, with the
   installed agents and the project's first command over it. A press on one of them, on **Enlarge**, twice on its head or on the project's
@@ -55,11 +61,11 @@ on the right, under
   the lines away. What is typed before the shell is ready goes behind the line; a shell that asks something at its
   start gets no line, and the terminal says so. Claude Code opens in a new tab where the project's account was changed
   since. An agent started so is an ordinary program: no worktree and no task, and its row leaves the list as it ends.
-- **The list.** Each open project is a ground of its own, in the folder's order until the person drags one by its name or moves it with `⌥↑` and `⌥↓`: its first letter as a sign, its name, and
+- **The list.** Each open project is a ground of its own, in the folder's order until the person drags one by its name or moves it with `⌥↑` and `⌥↓`: its own icon as a sign, or its first letter where the project ships none, its name, and
   under it the branch its own folder is on. A press on it opens that folder's terminals. The
   branch is read again as the window comes back, each minute, and once what ran in one of those terminals is over. A line comes down from the sign:
-  an agent that runs in a tab of the project's own folder stands on the line, and each worktree branches off it. The
-  list of sessions is read for the project in front alone, so an agent in a tab of another one shows no row yet. The
+  an agent that runs in a tab of the project's own folder stands on the line, and each worktree branches off it. A
+  Claude Code in a tab of a project that is not in front stands there too; another agent does once its project is in front. The
   arrow at the name, there while the project is pointed at or folded, folds it; a folded one says how many tasks it holds and how many of its agents wait, or
   else work, and is marked while the open row is one of its own. **+** starts a task in it. Inside a
   project the agents of its own folder stand first, then who waits. Each row names the
@@ -67,6 +73,10 @@ on the right, under
   puts who waits or the newest task first, and hides projects, the resting tasks or the agents of other terminals; the choice is
   kept on this computer. A hidden project comes back while a task in it waits or is open. The list's right edge drags it from 240 to 420 px, as far as the terminal keeps its 80 columns, and a double press gives the usual 280 back. A stopped row says how long ago, where
   that was seen, and an agent at work since when its newest step runs or is over, from five minutes on.
+- **Folders in the list.** A person sorts projects into folders of their own (in-house, experiments): right-click, `⇧F10` or the menu key on a project moves it to a folder, a new one or out;
+  **New folder** also stands in the list's options, and a project is dragged in and out or moved with `⌥↑` and `⌥↓`. A folder is a dark box around its projects, after those in none. Its name folds it
+  to one row with up to four of their icons, how many there are and how many agents in it wait, or else work; `F2` renames it, and removing it leaves its projects. Folders are kept on this computer
+  beside the order and touch nothing on disk. Grouped by state, the list shows none.
 - **No project yet.** Work asks which project to work in, and offers the repository around the open folder, or a folder of this
   computer. In a folder that is no Git repository the box is off and says why, and the terminal works.
 - **What a start says.** Until its agent draws in the terminal, the page shows what happens now, the branch and the
@@ -160,7 +170,7 @@ on the right, under
   message or the agent was started with it, and is left out where nobody knows. A question it asks has
   its card there. **Open the terminal** stands there after a failure or that
   silence. Where the account was no longer signed in, its terminal names the account and offers **Sign in again**, which
-  types `/login` for the person to enter, and **Manage accounts**. Every task's row says the same state as the foot of its conversation,
+  enters `/login` there, where the person chooses how to sign in, and **Manage accounts**. Every task's row says the same state as the foot of its conversation,
   open or not, in the place it had; one never heard says what Claude Code's own
   list tells. **Conversation | Terminal** at the right of the title bar, or `⌘J`
   (`Ctrl+Shift+J` on Linux), turns to the agent's terminal and back; it sends and
