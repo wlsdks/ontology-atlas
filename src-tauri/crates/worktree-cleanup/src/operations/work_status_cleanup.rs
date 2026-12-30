@@ -40,10 +40,11 @@ pub(crate) struct CleanupItem {
     pub(crate) sha: String,
     /// The worktree's folder name; `null` for a branch without one.
     pub(crate) worktree: Option<String>,
-    /// The worktree's folder from the repository's top; `null` too for one outside it, which is
-    /// never removed.
+    /// The worktree's folder from the repository's top; `null` too for one outside it.
     pub(crate) place: Option<String>,
     pub(crate) last_commit_at: Option<Moment>,
+    /// Nothing was committed here that the base branch then took: it goes for being unused.
+    pub(crate) is_without_work: bool,
 }
 
 #[wire(output)]
@@ -108,7 +109,8 @@ pub(crate) enum KeptReason {
     /// worktree back is no run whose programs were all looked at.
     Settings,
     OriginAhead,
-    Outside,
+    /// Atlas started this task, whose own card in Work clears it away.
+    Task,
     Changed,
     GitStopped,
     /// The main checkout, which is never a candidate.
@@ -116,7 +118,7 @@ pub(crate) enum KeptReason {
     /// A worktree on the base branch itself.
     Base,
     /// Its head is on the base's own line, or never moved since it was made: nothing says that
-    /// work was done here and merged.
+    /// work was done here and merged. Within a day of its last use it stays.
     NoWork,
     /// Put back made its branch, which has not moved since.
     PutBack,
@@ -189,7 +191,7 @@ impl FailureCode for CleanupFailure {
 
 impl Operation for WorkStatusCleanup {
     const NAME: &'static str = "work_status_cleanup";
-    const SUMMARY: &'static str = "Removes the worktrees and local branches that origin's base branch already holds and from which nothing can be lost.";
+    const SUMMARY: &'static str = "Removes worktrees and local branches that origin's base holds and nothing is lost with; one without work once unused for a day; never a task's.";
 }
 
 impl Act for WorkStatusCleanup {

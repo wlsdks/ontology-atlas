@@ -51,7 +51,7 @@ declare module '@/shared/lib/atlas-client/call' {
     build_output_rule_set: { kind: 'act'; input: BuildOutputRuleSetInput; shown: null; did: BuildOutputRuleSet; code: 'build-output-no-such-amount' | 'build-output-not-offered' | 'build-output-rule-not-written' };
     /** Asks one development server of a repository to end, and says whether it did. */
     server_stop: { kind: 'act'; input: ServerStopInput; shown: null; did: ServerStopped; code: 'processes-unread' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' | 'server-changed' | 'server-gone' };
-    /** Removes the worktrees and local branches that origin's base branch already holds and from which nothing can be lost. */
+    /** Removes worktrees and local branches that origin's base holds and nothing is lost with; one without work once unused for a day; never a task's. */
     work_status_cleanup: { kind: 'act'; input: WorkStatusCleanupInput; shown: CleanupPlan; did: CleanupRemoved; code: 'cleanup-already-gone' | 'cleanup-changed' | 'cleanup-git-stopped' | 'cleanup-unsupported' | 'no-base' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' };
     /** Makes the branches and worktrees again that one press of the cleanup removed. */
     work_status_cleanup_put_back: { kind: 'act'; input: WorkStatusCleanupPutBackInput; shown: CleanupPutBack; did: CleanupRestored; code: 'cleanup-branch-taken' | 'cleanup-folder-taken' | 'cleanup-git-stopped' | 'cleanup-nothing-to-put-back' | 'cleanup-unsupported' | 'repository-ungranted' | 'repository-ungranted-newer' | 'repository-unreadable' };
@@ -382,10 +382,13 @@ key: string, branch: string | null, sha: string,
  */
 worktree: string | null,
 /**
- * The worktree's folder from the repository's top; `null` too for one outside it, which is
- * never removed.
+ * The worktree's folder from the repository's top; `null` too for one outside it.
  */
-place: string | null, lastCommitAt: Moment | null, };
+place: string | null, lastCommitAt: Moment | null,
+/**
+ * Nothing was committed here that the base branch then took: it goes for being unused.
+ */
+isWithoutWork: boolean, };
 
 export type CleanupKept = { item: CleanupItem, reason: KeptReason, };
 
@@ -504,7 +507,7 @@ export type HandKey = { pid: number, subagent: number | null, };
 /**
  * Why an item stays. Each maps to one `workStatus.cleanup.kept.*` key.
  */
-export type KeptReason = { "kind": "not-in-base" } | { "kind": "in-other", branch: string, } | { "kind": "uncommitted" } | { "kind": "agent" } | { "kind": "terminal" } | { "kind": "program" } | { "kind": "live-lock" } | { "kind": "files", paths: Array<string>, more: number, } | { "kind": "secret", paths: Array<string>, more: number, } | { "kind": "holds-worktree", paths: Array<string>, more: number, } | { "kind": "in-progress" } | { "kind": "submodule" } | { "kind": "unchecked" } | { "kind": "filtered", paths: Array<string>, more: number, } | { "kind": "settings" } | { "kind": "origin-ahead" } | { "kind": "outside" } | { "kind": "changed" } | { "kind": "git-stopped" } | { "kind": "main" } | { "kind": "base" } | { "kind": "no-work" } | { "kind": "put-back" } | { "kind": "folder-gone" } | { "kind": "unmatched" };
+export type KeptReason = { "kind": "not-in-base" } | { "kind": "in-other", branch: string, } | { "kind": "uncommitted" } | { "kind": "agent" } | { "kind": "terminal" } | { "kind": "program" } | { "kind": "live-lock" } | { "kind": "files", paths: Array<string>, more: number, } | { "kind": "secret", paths: Array<string>, more: number, } | { "kind": "holds-worktree", paths: Array<string>, more: number, } | { "kind": "in-progress" } | { "kind": "submodule" } | { "kind": "unchecked" } | { "kind": "filtered", paths: Array<string>, more: number, } | { "kind": "settings" } | { "kind": "origin-ahead" } | { "kind": "task" } | { "kind": "changed" } | { "kind": "git-stopped" } | { "kind": "main" } | { "kind": "base" } | { "kind": "no-work" } | { "kind": "put-back" } | { "kind": "folder-gone" } | { "kind": "unmatched" };
 
 export type LastBuildOutputClear = { endedAt: Moment, ending: ClearEnding,
 /**

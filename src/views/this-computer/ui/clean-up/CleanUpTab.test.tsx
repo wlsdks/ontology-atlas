@@ -32,7 +32,7 @@ const tree = (id: string): WorktreeRow => ({
   id, path: `/shop/trees/${id}`, branch: `feat/${id}`, head: 'abc', mainCheckout: false, missing: false, standing: 'ahead', ahead: 1, lastCommitAt: 1, lastCommitAuthor: null, lock: null, agentProcesses: [],
 });
 const MAIN: WorktreeRow = { ...tree('main'), path: '/shop', branch: 'main', mainCheckout: true };
-const item = (id: string): CleanupItem => ({ key: `branch:feat/${id}`, branch: `feat/${id}`, sha: 'abc1234', worktree: id, place: `trees/${id}`, lastCommitAt: null });
+const item = (id: string): CleanupItem => ({ key: `branch:feat/${id}`, branch: `feat/${id}`, sha: 'abc1234', worktree: id, place: `trees/${id}`, lastCommitAt: null, isWithoutWork: false });
 const planOf = (...ids: string[]): CleanupPlan => ({ baseBranch: 'main', fetch: 'fetched', fetchedAt: null, remove: ids.map(item), kept: [] });
 const held = (worktreeId: string, heldGb: number, cacheGb = 0): WorktreeOnDisk => ({ worktreeId, heldBytes: heldGb * GB, wholeProfileBytes: cacheGb * GB, outputStays: null });
 

@@ -17,6 +17,7 @@ pub fn app() -> tauri::App<MockRuntime> {
     let app = tauri::test::mock_app();
     app.manage(NeedsOfRunning {
         open_task_folders: Arc::new(Vec::new),
+        task_folders: Arc::new(|| Some(Vec::new())),
         #[cfg(not(windows))]
         turns_of_an_offer: Turns::shared_with_nobody(),
     });

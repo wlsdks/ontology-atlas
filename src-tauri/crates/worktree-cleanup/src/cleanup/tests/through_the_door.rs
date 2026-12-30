@@ -251,7 +251,7 @@ fn the_plan_without_a_press_asks_no_remote_and_changes_nothing() {
     assert!(plan["fetchedAt"].is_string());
 
     // On this thread, whose Git is the stand-in.
-    fetch_and_plan(&atlas.turns, &repo.main, live_holders()).unwrap();
+    fetch_and_plan(&atlas.turns, &repo.main, live_holders(), super::no_tasks()).unwrap();
     assert!(asked_a_remote(), "a press does");
     let pressed = &atlas.removal_of(&repo)["shown"];
     assert_eq!(plan["remove"], pressed["remove"]);
@@ -321,13 +321,14 @@ fn a_fetch_that_begins_after_the_last_look_waits_until_all_is_removed() {
     assert!(next.is_ok(), "the remote is free again");
 }
 
-/// As in the plan's own test, everything but the safe two stands after the press.
+/// As in the plan's own test, everything but the safe three stands after the press.
 #[test]
-fn a_press_removes_only_the_two_safe_ones_of_the_planted() {
+fn a_press_removes_only_the_three_safe_ones_of_the_planted() {
     let planted = plant_rule_three();
     let repo = &planted.repo;
     let atlas = Atlas::over(&data_of(repo));
-    assert_eq!(atlas.ends(&atlas.removal_of(repo)), ["nothing", "nothing"]);
+    assert_eq!(atlas.ends(&atlas.removal_of(repo)), ["nothing"; 3]);
+    assert_eq!(repo.head_of("feat/outside"), None);
     assert_eq!(repo.head_of("feat/stale-lock"), None);
     assert_eq!(repo.head_of("feat/branch-only"), None);
     let worktrees = repo.main.join(".claude/worktrees");

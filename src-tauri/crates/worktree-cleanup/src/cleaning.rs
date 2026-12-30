@@ -1,7 +1,7 @@
 #[cfg(not(windows))]
 use act_door::Turns;
 #[cfg(not(windows))]
-use agents_at_work::running::NeedsOfRunning;
+use agents_at_work::running::{NeedsOfRunning, TaskFolders};
 #[cfg(not(windows))]
 use tauri::Manager;
 use tauri::{AppHandle, Runtime};
@@ -17,6 +17,8 @@ pub struct Cleaning {
     /// For the fetch of the offer, which the door gives no turn.
     #[cfg(not(windows))]
     pub(crate) turns: Turns,
+    #[cfg(not(windows))]
+    pub(crate) task_folders: TaskFolders,
 }
 
 impl Cleaning {
@@ -25,6 +27,7 @@ impl Cleaning {
         Self {
             last_removal: last_removal_of(app),
             turns: app.state::<NeedsOfRunning>().turns_of_an_offer.clone(),
+            task_folders: app.state::<NeedsOfRunning>().task_folders.clone(),
         }
     }
 

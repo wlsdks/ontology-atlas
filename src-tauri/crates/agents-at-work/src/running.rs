@@ -10,7 +10,7 @@ use atlas_contract::{Budget, Late};
 use machine_calls::process_key::ProcessKey;
 pub use machine_facts::{HeldLoad, LoadReader};
 use machine_facts::{Known, MachineFacts, ProcessFacts, ProcessTable};
-use started_work::StartedWork;
+use started_work::{LostLine, StartedWork};
 
 use git_calls::kept_indexes::PageIndexes;
 
@@ -23,9 +23,13 @@ use crate::script_name::script_name;
 /// The folder and id of each task Atlas started whose terminal it holds open now.
 pub type OpenTaskFolders = Arc<dyn Fn() -> Vec<(PathBuf, String)> + Send + Sync>;
 
+/// The folder of each task Atlas lists, at work or not; `None` where its list could not be read.
+pub type TaskFolders = Arc<dyn Fn() -> Option<Vec<PathBuf>> + Send + Sync>;
+
 /// What the app hands over before the first ask, as managed state.
 pub struct NeedsOfRunning {
     pub open_task_folders: OpenTaskFolders,
+    pub task_folders: TaskFolders,
     /// For what an offer has to change before it can show anything: only Cleanup's fetch.
     #[cfg(not(windows))]
     pub turns_of_an_offer: Turns,
@@ -40,6 +44,19 @@ pub fn folders_of_open_tasks(started: &StartedWork) -> Vec<(PathBuf, String)> {
         folder: task.folder,
         id: task.id.to_string(),
     }))
+}
+
+/// For [`TaskFolders`].
+pub fn folders_of_tasks(started: &StartedWork) -> Option<Vec<PathBuf>> {
+    let Ok(tasks) = started.list() else {
+        // A system without terminals lists no task.
+        return Some(Vec::new());
+    };
+    let is_whole_list_lost = |line: &LostLine| line.id.is_none();
+    if started.lost().ok()?.iter().any(is_whole_list_lost) {
+        return None;
+    }
+    Some(tasks.into_iter().map(|task| task.folder).collect())
 }
 
 /// What decides whether a started task's folder is looked at for sessions.

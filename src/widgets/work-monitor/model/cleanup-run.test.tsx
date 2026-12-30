@@ -23,7 +23,7 @@ vi.mock('@tauri-apps/api/core', () => ({
 type Removed = Became<'work_status_cleanup'>;
 type PutBack = Became<'work_status_cleanup_put_back'>;
 const REPOSITORY = '/work/shop';
-const items = ['one', 'two'].map(name => ({ key: `branch:${name}`, branch: name, sha: 'abc1234', worktree: name, place: `trees/${name}`, lastCommitAt: null }));
+const items = ['one', 'two'].map(name => ({ key: `branch:${name}`, branch: name, sha: 'abc1234', worktree: name, place: `trees/${name}`, lastCommitAt: null, isWithoutWork: false }));
 const plan: CleanupPlan = { baseBranch: 'main', fetch: 'fetched', fetchedAt: null, remove: items, kept: [] };
 const removed: Removed = { kind: 'done', did: { left: 'nothing', freeBeforeBytes: 10, freeAfterBytes: 20 } };
 const back = (did: 'whole' | 'settings-stopped'): PutBack => ({ kind: 'done', did });
@@ -44,7 +44,7 @@ const statuses = () => shown().rows.map(row => row.status);
 
 beforeEach(() => {
   native.invoke.mockReset();
-  cleanupPlanSeen.write('seen');
+  cleanupPlanSeen.write('seen-with-unused');
   cutOff = [];
   dismissed.mockReset();
 });

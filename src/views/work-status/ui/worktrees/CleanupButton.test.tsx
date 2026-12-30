@@ -22,13 +22,13 @@ vi.mock('@tauri-apps/api/core', () => ({
 }));
 
 const REPOSITORY = '/work/shop';
-const remove = ['one', 'two'].map(name => ({ key: `branch:${name}`, branch: name, sha: 'abc1234', worktree: name, place: `trees/${name}`, lastCommitAt: null }));
+const remove = ['one', 'two'].map(name => ({ key: `branch:${name}`, branch: name, sha: 'abc1234', worktree: name, place: `trees/${name}`, lastCommitAt: null, isWithoutWork: false }));
 const plan: CleanupPlan = { baseBranch: 'main', fetch: 'fetched', fetchedAt: null, remove, kept: [] };
 
 afterEach(() => act(() => closeCleanupDialog()));
 
 it('says what came back once Put back ran, not that it cleaned up', async () => {
-  cleanupPlanSeen.write('seen');
+  cleanupPlanSeen.write('seen-with-unused');
   native.invoke.mockImplementation(invokeOf({
     acts_cut_off: () => [],
     work_status_cleanup: { offer: () => ({ shown: plan }), press: () => remove.map(() => ({ kind: 'done', did: { left: 'nothing', freeBeforeBytes: null, freeAfterBytes: null } })) },

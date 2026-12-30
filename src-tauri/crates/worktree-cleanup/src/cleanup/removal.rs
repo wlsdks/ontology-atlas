@@ -55,6 +55,7 @@ fn item_shown(root: &Path, item: &Item) -> CleanupItem {
         last_commit_at: item
             .last_commit_at
             .and_then(|seconds| Moment::at_epoch_ms(seconds.checked_mul(1_000)?)),
+        is_without_work: item.is_without_work,
     }
 }
 
@@ -85,9 +86,12 @@ fn not_judged(why: &str) -> CleanupFailure {
 }
 
 /// What a press would be offered, but for what origin would say now.
-pub(crate) fn plan_as_last_fetched(asked: &AskedRepository) -> Result<CleanupPlan, CleanupFailure> {
+pub(crate) fn plan_as_last_fetched(
+    asked: &AskedRepository,
+    tasks: Option<Vec<PathBuf>>,
+) -> Result<CleanupPlan, CleanupFailure> {
     let root = repository(asked).map_err(CleanupFailure::Repository)?;
-    let plan = plan_without_fetch(&root, holders()).map_err(not_judged)?;
+    let plan = plan_without_fetch(&root, holders(), tasks).map_err(not_judged)?;
     Ok(plan_shown(&plan))
 }
 
@@ -98,7 +102,7 @@ impl Performs<WorkStatusCleanup> for Cleaning {
     fn offer(&self, input: WorkStatusCleanupInput, _: &Budget) -> OfferOf<WorkStatusCleanup, Self> {
         let refused = |why| Halt::Refused(CleanupFailure::Repository(why));
         let root = repository(&input.repository_path).map_err(refused)?;
-        let plan = fetch_and_plan(&self.turns, &root, holders())
+        let plan = fetch_and_plan(&self.turns, &root, holders(), (self.task_folders)())
             .map_err(|why| Halt::Refused(not_judged(why)))?;
         let shown = plan_shown(&plan);
         let fetch = match plan.fetch.state {
@@ -134,8 +138,8 @@ impl Performs<WorkStatusCleanup> for Cleaning {
         let root = still_granted(&target.root).map_err(CleanupFailure::Repository)?;
         // Read last, as `recheck` says.
         let nobody = Some(Vec::new());
-        let census =
-            Census::read(&root, nobody, target.fetch).map_err(|_| CleanupFailure::Changed)?;
+        let census = Census::read(&root, nobody, (self.task_folders)(), target.fetch)
+            .map_err(|_| CleanupFailure::Changed)?;
         match recheck(&census, &target.key, holders) {
             None => Err(CleanupFailure::Gone),
             Some((item, Verdict::Remove(ignored))) => Ok(MergedSeen {

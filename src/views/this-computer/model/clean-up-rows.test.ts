@@ -12,7 +12,7 @@ const tree = (id: string, patch: Partial<WorktreeRow> = {}): WorktreeRow => ({
   id, path: `${REPOSITORY}/.claude/worktrees/${id}`, branch: `feat/${id}`, head: 'abc', mainCheckout: false, missing: false, standing: 'ahead', ahead: 1, lastCommitAt: 100, lastCommitAuthor: null, lock: null, agentProcesses: [], ...patch,
 });
 const MAIN = tree('main', { path: REPOSITORY, branch: 'main', mainCheckout: true, standing: 'base' });
-const item = (key: string, branch: string | null, worktree: string | null): CleanupItem => ({ key, branch, sha: 'abc', worktree, place: null, lastCommitAt: null });
+const item = (key: string, branch: string | null, worktree: string | null): CleanupItem => ({ key, branch, sha: 'abc', worktree, place: null, lastCommitAt: null, isWithoutWork: false });
 const plan = (remove: CleanupItem[], kept: [CleanupItem, KeptReason][] = []): CleanupPlan => ({ baseBranch: 'main', fetch: 'not-fetched', fetchedAt: null, remove, kept: kept.map(([each, reason]) => ({ item: each, reason })) });
 const disk = (worktreeId: string, heldGb: number, cacheGb = 0, outputStays: WhyOutputStays | null = null): WorktreeOnDisk => ({ worktreeId, heldBytes: heldGb * GB, wholeProfileBytes: cacheGb * GB, outputStays });
 const server = (folder: string) => ({ key: folder, folder, ports: [4173], server: { pid: 1 } }) as unknown as PortLine;
@@ -44,9 +44,17 @@ describe('which group a worktree stands in', () => {
     expect(rows.kept[0]!.line).toMatchObject({ word: 'justUsed' });
   });
 
-  it('names the folder a worktree outside the repository lies in', () => {
-    const rows = rowsOf([MAIN, tree('away', { path: '/Users/probe/elsewhere/away' })], [disk('away', 9, 8)], plan([], [[item('branch:feat/away', 'feat/away', 'away'), { kind: 'terminal' }]]));
-    expect(rows.cache[0]!.line).toEqual({ kind: 'folder', path: '/Users/probe/elsewhere' });
+  it('takes a worktree outside the repository like any other, and says why one stays', () => {
+    const away = (id: string) => tree(id, { path: `/Users/probe/elsewhere/${id}` });
+    const rows = rowsOf([MAIN, away('gone'), away('task')], [disk('gone', 9), disk('task', 9, 8)],
+      plan([item('branch:feat/gone', 'feat/gone', 'gone')], [[item('branch:feat/task', 'feat/task', 'task'), { kind: 'task' }]]));
+    expect(rows.merged.map(({ id }) => id)).toEqual(['gone']);
+    expect(rows.cache[0]!.line).toEqual({ kind: 'word', word: 'task', reason: { kind: 'task' } });
+  });
+
+  it('says of one that goes without work that nobody used it, before the branch it is on', () => {
+    const rows = rowsOf([MAIN, tree('second', { branch: 'person/main' })], [disk('second', 9)], plan([{ ...item('branch:person/main', 'person/main', 'second'), isWithoutWork: true }]));
+    expect(rows.merged[0]!.line).toEqual({ kind: 'word', word: 'unused', reason: null });
   });
 });
 

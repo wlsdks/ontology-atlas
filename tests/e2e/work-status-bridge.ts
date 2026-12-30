@@ -375,7 +375,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     };
 
     const cleanupItem = (branch: string, index: number, worktree = true) => ({
-      key: `branch:${branch}`, branch, sha: `${(index + 10).toString(16)}c4e1f9a7b20d3`, worktree: worktree ? branch.replace("/", "-") : null, place: worktree ? `.claude/worktrees/${branch.replace("/", "-")}` : null, lastCommitAt: new Date((1_766_200_000 + index) * 1_000).toISOString(),
+      key: `branch:${branch}`, branch, sha: `${(index + 10).toString(16)}c4e1f9a7b20d3`, worktree: worktree ? branch.replace("/", "-") : null, place: worktree ? `.claude/worktrees/${branch.replace("/", "-")}` : null, lastCommitAt: new Date((1_766_200_000 + index) * 1_000).toISOString(), isWithoutWork: false,
     });
     const cleanupPlan = (): CleanupPlan => ({
       baseBranch: "main",

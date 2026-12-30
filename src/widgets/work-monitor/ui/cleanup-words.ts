@@ -25,7 +25,7 @@ const KEPT_WORDS = {
   'in-progress': 'inProgress',
   settings: 'settings',
   'origin-ahead': 'originAhead',
-  outside: 'outside',
+  task: 'task',
   changed: 'changed',
   'git-stopped': 'gitStopped',
   main: 'main',

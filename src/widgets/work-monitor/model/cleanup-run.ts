@@ -45,10 +45,10 @@ export interface CleanupState {
 
 export const IDLE_CLEANUP: CleanupState = { phase: 'idle', open: false, isOnPage: false, root: '', plan: null, rows: [], free: null, putBack: 'none', failure: null };
 
-/** Seen once the person pressed Remove on the plan: later presses remove at once, but after one that was cut off. Never a name or path. */
-export const cleanupPlanSeen = definePreference<'unseen' | 'seen'>({
+/** Seen once the person pressed Remove on the plan: later presses remove at once, but after one that was cut off. Never a name or path. The `seen` of a build that removed merged ones alone counts as unseen. */
+export const cleanupPlanSeen = definePreference<'unseen' | 'seen-with-unused'>({
   key: 'atlas.workStatus.cleanupPlanSeen',
-  values: ['unseen', 'seen'],
+  values: ['unseen', 'seen-with-unused'],
   fallback: 'unseen',
 });
 
@@ -345,7 +345,7 @@ export async function removeShown(repositoryPath: string, shown: ReadonlyMap<str
 
 export function confirmCleanup() {
   if (state.phase !== 'confirm' || !held) return;
-  cleanupPlanSeen.write('seen');
+  cleanupPlanSeen.write('seen-with-unused');
   void startRun(held, asksOf.filter(({ inCodeFolder }) => inCodeFolder === true));
 }
 

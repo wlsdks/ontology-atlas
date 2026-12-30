@@ -4,6 +4,7 @@
 use act_door::Turns;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 use super::occupants::{Holder, held_by};
 use crate::operations::{FetchState, KeptReason};
@@ -18,12 +19,15 @@ use hardened_git::{
     worktree_listing,
 };
 
+mod last_use;
 pub mod staying;
 
 /// A kept row names at most this many paths; the rest are counted.
 const PATHS_SHOWN: usize = 3;
 /// More ignored entries than this in one worktree are not checked one by one: it is kept.
 const IGNORED_CHECK_CAP: usize = 400;
+/// One without work of its own goes only once nobody used it for this long.
+const UNUSED_FOR: Duration = Duration::from_hours(24);
 /// Claude Code's own settings for one person; never in Git, so never restorable.
 const LOCAL_SETTINGS: &str = ".claude/settings.local.json";
 
@@ -43,7 +47,8 @@ pub(super) struct FetchOutcome {
 pub(super) enum Guard {
     InBase,
     Moved,
-    Outside,
+    LastUse,
+    Task,
     Lock,
     Holders,
     Filtered,
@@ -84,6 +89,8 @@ pub(super) struct Item {
     pub(super) sha: String,
     pub(super) worktree: Option<WorktreeTarget>,
     pub(super) last_commit_at: Option<i64>,
+    /// No commit was made here that the base branch then took.
+    pub(super) is_without_work: bool,
     /// The branch's own settings, put back with it.
     pub(super) settings: Vec<(String, String)>,
     /// The ignored entries that would go with the worktree, as `git status` names them.
@@ -129,6 +136,8 @@ pub(super) struct Census {
     /// Held by an unfinished operation, whose worktree Git lists without a branch.
     held: HashSet<String>,
     holders: Option<Vec<Holder>>,
+    /// The folder of every task Atlas lists; `None` where that is not known.
+    tasks: Option<HashSet<PathBuf>>,
     off: HashSet<Guard>,
 }
 
@@ -171,6 +180,7 @@ impl Census {
     pub(super) fn read(
         root: &Path,
         holders: Option<Vec<Holder>>,
+        tasks: Option<Vec<PathBuf>>,
         fetch: FetchState,
     ) -> Result<Self, &'static str> {
         let common_dir = common_dir_of(root).ok_or("unreadable")?;
@@ -262,6 +272,10 @@ impl Census {
             origin,
             held,
             holders,
+            tasks: tasks.map(|folders| {
+                let real = |folder: &PathBuf| normalize(&folder.to_string_lossy());
+                folders.iter().map(real).collect()
+            }),
             off: HashSet::new(),
         })
     }
@@ -286,11 +300,16 @@ impl Census {
     pub(super) fn items(&self) -> Vec<(Item, Verdict)> {
         self.candidates()
             .into_iter()
-            .map(|candidate| {
+            .map(|mut candidate| {
+                candidate.item.is_without_work = self.is_without_work(&candidate.item);
                 let verdict = self.verdict(&candidate);
                 (candidate.item, verdict)
             })
             .collect()
+    }
+
+    fn is_without_work(&self, item: &Item) -> bool {
+        self.first_parent.contains(&item.sha) || !self.moved_since_created(item)
     }
 
     fn verdict(&self, candidate: &Candidate) -> Verdict {
@@ -327,6 +346,7 @@ impl Census {
                     .as_ref()
                     .map(|(entry, id)| Self::target(entry, self.git_dir(id))),
                 last_commit_at: *at,
+                is_without_work: false,
                 settings: Vec::new(),
                 ignored: Vec::new(),
             };
@@ -352,6 +372,7 @@ impl Census {
                     sha: head.clone(),
                     worktree: Some(Self::target(entry, self.git_dir(id))),
                     last_commit_at: None,
+                    is_without_work: false,
                     settings: Vec::new(),
                     ignored: Vec::new(),
                 };
@@ -383,6 +404,7 @@ impl Census {
             sha: entry.head.clone().unwrap_or_default(),
             worktree: Some(Self::target(entry, PathBuf::new())),
             last_commit_at: None,
+            is_without_work: false,
             settings: Vec::new(),
             ignored: Vec::new(),
         };
@@ -428,22 +450,19 @@ impl Census {
         if ahead > 0 && self.on(Guard::InBase) {
             return Verdict::Keep(self.not_in_base(item));
         }
-        if self.on(Guard::Moved)
-            && (self.first_parent.contains(&item.sha) || !self.moved_since_created(item))
-        {
+        if self.on(Guard::Moved) && self.is_without_work(item) {
             let is_put_back = self.is_put_back(item);
-            return match &item.worktree {
-                None if is_put_back => Verdict::Keep(KeptReason::PutBack),
-                None => Verdict::Unlisted,
-                Some(target) => {
-                    let why = if is_put_back {
-                        KeptReason::PutBack
-                    } else {
-                        KeptReason::NoWork
-                    };
-                    Verdict::Keep(self.without_work(&target.path, why))
+            match &item.worktree {
+                None if is_put_back => return Verdict::Keep(KeptReason::PutBack),
+                None => return Verdict::Unlisted,
+                Some(target) if is_put_back => {
+                    return Verdict::Keep(self.without_work(&target.path, KeptReason::PutBack));
                 }
-            };
+                Some(target) if self.on(Guard::LastUse) && !is_unused(target) => {
+                    return Verdict::Keep(self.without_work(&target.path, KeptReason::NoWork));
+                }
+                Some(_) => {}
+            }
         }
         let mut ignored = Vec::new();
         if let (Some(target), Some(entry)) = (&item.worktree, entry) {
@@ -454,8 +473,10 @@ impl Census {
                 return Verdict::Keep(KeptReason::FolderGone);
             }
             let path = normalize(&entry.path);
-            if self.on(Guard::Outside) && !path.starts_with(&self.main) {
-                return Verdict::Keep(KeptReason::Outside);
+            if self.on(Guard::Task)
+                && let Some(reason) = self.of_a_task(&path)
+            {
+                return Verdict::Keep(reason);
             }
             if let Some(reason) = self.worktrees_inside(&path) {
                 return Verdict::Keep(reason);
@@ -510,6 +531,15 @@ impl Census {
             || own.is_some_and(|worktree| {
                 OperationInProgress::in_git_dir(&worktree.git_dir).is_some()
             })
+    }
+
+    /// A task's line, and with it the way back to its conversation, leaves Atlas's list once its folder
+    /// and Git's record are gone; its own card clears it away and keeps both.
+    fn of_a_task(&self, worktree: &Path) -> Option<KeptReason> {
+        match &self.tasks {
+            None => Some(KeptReason::Unmatched),
+            Some(tasks) => tasks.contains(worktree).then_some(KeptReason::Task),
+        }
     }
 
     /// Git deletes a folder whole, with a worktree that stands in an ignored part of it.
@@ -612,8 +642,8 @@ impl Census {
 
     /// The ignored entries, once nothing here would be lost with them: uncommitted or untracked
     /// changes; then, at any depth, what an ignored entry holds that names a secret, or a `.git`
-    /// other than that of a submodule; then ignored entries the main checkout does not also have,
-    /// ignored, at the same place.
+    /// other than that of a submodule; then ignored entries that no build makes again and that the main
+    /// checkout does not also have, ignored, at the same place.
     fn files(&self, worktree: &Path, submodules: &[PathBuf]) -> Result<Vec<String>, KeptReason> {
         let FilesNow {
             is_changed,
@@ -682,7 +712,7 @@ impl Census {
         };
         let lacking: Vec<String> = ignored
             .iter()
-            .filter(|path| !ignored_in_main.contains(*path))
+            .filter(|path| !ignored_in_main.contains(*path) && !is_made_again(worktree, path))
             .cloned()
             .collect();
         if lacking.is_empty() {
@@ -826,6 +856,18 @@ fn is_made_folder(folder: &Path) -> bool {
     folder.ends_with("node_modules") || folder.join("CACHEDIR.TAG").exists() || is_of_cargo()
 }
 
+fn is_made_again(worktree: &Path, path: &str) -> bool {
+    is_made_folder(&worktree.join(path)) || is_in_a_made_folder(worktree, Path::new(path))
+}
+
+fn is_unused(target: &WorktreeTarget) -> bool {
+    last_use::last_use_of(target).is_some_and(|at| {
+        SystemTime::now()
+            .duration_since(at)
+            .is_ok_and(|unused| unused >= UNUSED_FOR)
+    })
+}
+
 fn shortened(mut paths: Vec<String>) -> (Vec<String>, u32) {
     paths.sort();
     let more = u32::try_from(paths.len().saturating_sub(PATHS_SHOWN)).unwrap_or(u32::MAX);
@@ -846,6 +888,7 @@ fn listed(kind: &KeptReason, paths: Vec<String>) -> KeptReason {
 pub(super) fn plan_without_fetch(
     root: &Path,
     holders: Option<Vec<Holder>>,
+    tasks: Option<Vec<PathBuf>>,
 ) -> Result<Plan, &'static str> {
     let fetch = if has_origin(root) {
         FetchOutcome {
@@ -858,7 +901,7 @@ pub(super) fn plan_without_fetch(
             at: None,
         }
     };
-    let census = Census::read(root, holders, fetch.state)?;
+    let census = Census::read(root, holders, tasks, fetch.state)?;
     Ok(plan(root, &census, fetch))
 }
 
@@ -868,6 +911,7 @@ pub(super) fn fetch_and_plan(
     turns: &Turns,
     root: &Path,
     holders: Option<Vec<Holder>>,
+    tasks: Option<Vec<PathBuf>>,
 ) -> Result<Plan, &'static str> {
     let fetch = if !has_origin(root) {
         FetchOutcome {
@@ -885,7 +929,7 @@ pub(super) fn fetch_and_plan(
             at: last_fetch_at(root),
         }
     };
-    let census = Census::read(root, holders, fetch.state)?;
+    let census = Census::read(root, holders, tasks, fetch.state)?;
     Ok(plan(root, &census, fetch))
 }
 

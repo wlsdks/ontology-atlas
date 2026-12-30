@@ -7,12 +7,10 @@ export const wholeGb = (bytes: number): number => Math.floor(bytes / BYTES_PER_G
 
 /** Why a worktree stays, in the short words of this page. */
 export type StayWord = 'main' | 'notInBase' | 'uncommitted' | 'agent' | 'terminal' | 'program' | 'inUse' | 'justUsed'
-  | 'files' | 'secret' | 'terminalOnly' | 'originAhead' | 'putBack' | 'noWork' | 'inProgress' | 'holdsWorktree' | 'liveLock' | 'base' | 'needsLook';
+  | 'files' | 'secret' | 'terminalOnly' | 'originAhead' | 'putBack' | 'noWork' | 'unused' | 'task' | 'inProgress' | 'holdsWorktree' | 'liveLock' | 'base' | 'needsLook';
 
 export type StayLine =
   | { kind: 'branch'; branch: string }
-  /** It lies outside the repository, where Atlas removes nothing. */
-  | { kind: 'folder'; path: string }
   | { kind: 'server' }
   | { kind: 'word'; word: StayWord; reason: KeptReason | null };
 
@@ -69,6 +67,7 @@ interface Said {
   planKey: string;
   /** `null`: it goes. */
   reason: KeptReason | null;
+  isWithoutWork: boolean;
 }
 
 /** What the plan says of each worktree: a detached one goes by its id there, any other by its branch. */
@@ -76,11 +75,11 @@ function saidOf(plan: CleanupPlan | null) {
   const byId = new Map<string, Said>();
   const byBranch = new Map<string, Said>();
   let main: Said | null = null;
-  const add = ({ key, branch, worktree }: CleanupPlan['remove'][number], reason: KeptReason | null) => {
+  const add = ({ key, branch, worktree, isWithoutWork }: CleanupPlan['remove'][number], reason: KeptReason | null) => {
     if (worktree === null) return;
-    if (reason?.kind === 'main') main = { planKey: key, reason };
-    else if (key.startsWith('worktree:')) byId.set(key.slice('worktree:'.length), { planKey: key, reason });
-    else if (branch !== null) byBranch.set(branch, { planKey: key, reason });
+    if (reason?.kind === 'main') main = { planKey: key, reason, isWithoutWork };
+    else if (key.startsWith('worktree:')) byId.set(key.slice('worktree:'.length), { planKey: key, reason, isWithoutWork });
+    else if (branch !== null) byBranch.set(branch, { planKey: key, reason, isWithoutWork });
   };
   for (const item of plan?.remove ?? []) add(item, null);
   for (const { item, reason } of plan?.kept ?? []) add(item, reason);
@@ -90,19 +89,11 @@ function saidOf(plan: CleanupPlan | null) {
 const WORDS: Partial<Record<KeptReason['kind'], StayWord>> = {
   main: 'main', 'not-in-base': 'notInBase', 'in-other': 'notInBase', uncommitted: 'uncommitted', agent: 'agent', terminal: 'terminal', program: 'program',
   files: 'files', secret: 'secret', filtered: 'terminalOnly', settings: 'terminalOnly', submodule: 'terminalOnly', 'git-stopped': 'terminalOnly',
-  'origin-ahead': 'originAhead', 'put-back': 'putBack', 'no-work': 'noWork', 'in-progress': 'inProgress', 'holds-worktree': 'holdsWorktree', 'live-lock': 'liveLock', base: 'base',
+  'origin-ahead': 'originAhead', 'put-back': 'putBack', 'no-work': 'noWork', task: 'task', 'in-progress': 'inProgress', 'holds-worktree': 'holdsWorktree', 'live-lock': 'liveLock', base: 'base',
 };
 export const lineOf = (reason: KeptReason | null): StayLine => ({ kind: 'word', word: (reason && WORDS[reason.kind]) ?? 'needsLook', reason });
 /** Somebody at work there does not stop its build cache, so it is not said beside one that goes. */
 const NOT_SAID_BESIDE_CACHE: ReadonlySet<StayWord> = new Set(['agent', 'terminal', 'program']);
-
-const parentOf = (path: string) => path.slice(0, Math.max(1, path.lastIndexOf('/')));
-
-function folderLine({ path }: WorktreeRow, reason: KeptReason | null, repository: string): StayLine {
-  const isOutside = repository !== '' && path !== repository && !path.startsWith(`${repository}/`);
-  if (isOutside && reason?.kind !== 'uncommitted') return { kind: 'folder', path: parentOf(path) };
-  return lineOf(reason);
-}
 
 /**
  * The server that is all that keeps a merged worktree: the only one that runs from a folder of that name, and one that
@@ -136,10 +127,11 @@ export function cleanUpRowsOf({ worktrees, held, plan, servers }: { worktrees: r
     const row = { id, planKey: told?.planKey ?? null, name: names[index]!, path, bytes: disk?.heldBytes, server };
     if (told !== null && told.reason === null) {
       const isNamedByFolder = branch === null || isFolderOf(lastOf(path), branch);
-      merged.push({ ...row, line: isNamedByFolder ? null : { kind: 'branch', branch } });
+      const named: StayLine | null = isNamedByFolder ? null : { kind: 'branch', branch };
+      merged.push({ ...row, line: told.isWithoutWork ? { kind: 'word', word: 'unused', reason: null } : named });
       return;
     }
-    const line: StayLine = server ? { kind: 'server' } : folderLine(worktree, told?.reason ?? null, repository);
+    const line: StayLine = server ? { kind: 'server' } : lineOf(told?.reason ?? null);
     if (disk && disk.wholeProfileBytes > 0) {
       cache.push({ ...row, bytes: disk.wholeProfileBytes, line: line.kind === 'word' && (line.reason === null || NOT_SAID_BESIDE_CACHE.has(line.word)) ? null : line });
       return;

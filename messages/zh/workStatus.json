@@ -208,7 +208,7 @@
     "chooseNamed": "选择 {name}"
   },
   "cleanup": {
-    "button": "清理已合并的",
+    "button": "清理工作树",
     "buttonHint": "先获取 origin,再删除工作已在 {base} 中的工作树和分支",
     "first": {
       "title": "删除已在 {base} 中的内容？",
@@ -216,7 +216,7 @@
       "confirm": "删除 {count} 个"
     },
     "title": {
-      "running": "正在清理已合并的工作",
+      "running": "正在清理",
       "done": "已清理",
       "puttingBack": "正在放回",
       "partlyBack": "已放回一部分",
@@ -263,13 +263,13 @@
       "filtered": "包含 {paths}，只有您自己终端中的 Git 才能重新写出它。请在终端运行 git worktree remove 删除",
       "settings": "此仓库的部分 Git 设置只在特定位置生效，Atlas 无法确认放回时会启动什么。如果您了解这些设置，请在终端运行 git worktree remove 删除",
       "originAhead": "origin 有此分支缺少的提交",
-      "outside": "它的文件夹在此仓库文件夹之外，Atlas 不会删除。可在终端用 git worktree remove 删除",
+      "task": "这是在“工作”中开始的任务。保留它是为了能回到对话。可在该任务的卡片上用“立即清理”清理。",
       "changed": "Atlas 检查之后发生了变化",
       "gitStopped": "Git 在删除前停止了。在终端运行 git worktree remove 可以看到原因。",
       "morePaths": "{paths} 等 {more} 个",
       "main": "这是主检出，不会清理",
       "base": "它就在 {base} 分支上",
-      "noWork": "没有自己的提交：还没有提交过，或 {base} 已直接推进到它。",
+      "noWork": "没有自己的提交。超过一天未使用后可以删除。",
       "putBack": "这是 Atlas 放回的，因此保持不动。如不需要，请手动删除。",
       "folderGone": "文件夹已不在，但 Git 仍列着它。请在终端运行 git worktree prune。",
       "unmatched": "无法与 Git 自己的记录对应",

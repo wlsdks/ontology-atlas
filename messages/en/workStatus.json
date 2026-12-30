@@ -208,7 +208,7 @@
     "chooseNamed": "Choose {name}"
   },
   "cleanup": {
-    "button": "Clean up merged",
+    "button": "Clean up worktrees",
     "buttonHint": "Fetches origin, then removes worktrees and branches whose work is already in {base}",
     "first": {
       "title": "Remove what is already in {base}?",
@@ -216,7 +216,7 @@
       "confirm": "Remove {count}"
     },
     "title": {
-      "running": "Cleaning up merged work",
+      "running": "Cleaning up",
       "done": "Cleaned up",
       "puttingBack": "Putting back",
       "partlyBack": "Partly put back",
@@ -263,13 +263,13 @@
       "filtered": "Holds {paths}, which only Git in your own terminal can write back. Remove it there with git worktree remove.",
       "settings": "Some of this repository's Git settings apply only in certain places, so Atlas could not check what putting it back would start. If you know these settings, remove it in a terminal with git worktree remove.",
       "originAhead": "origin has commits this branch lacks",
-      "outside": "Its folder is outside this repository's folder, so Atlas leaves it. In a terminal, git worktree remove deletes it.",
+      "task": "A task started in Work. It stays so that you can go back to its chat. Clear away now on its card clears it.",
       "changed": "Changed after Atlas checked it",
       "gitStopped": "Git stopped before removing it. Running git worktree remove in a terminal shows why.",
       "morePaths": "{paths} and {more} more",
       "main": "The main checkout, which cleaning up never removes",
       "base": "It is on {base} itself",
-      "noWork": "No commit of its own: nothing was committed there yet, or {base} already moved onto it",
+      "noWork": "No commit of its own. It can go once nobody used it for a day.",
       "putBack": "Atlas put it back, so it leaves it alone. Delete it by hand if it should go.",
       "folderGone": "Its folder is gone, and Git still lists it. Run git worktree prune in a terminal.",
       "unmatched": "Atlas could not match it to Git's own record",

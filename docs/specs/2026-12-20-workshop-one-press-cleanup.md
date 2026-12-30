@@ -283,7 +283,7 @@ Tests named "same file" live in `src-tauri/src/work_status/cleanup/tests.rs` (ne
 
 1. **Remove anyway** for a worktree kept only for ignored files, behind `ed30a160`'s confirm. Next when `kept.files` appears in three presses.
 2. Squashed work and never-moved review branches, judged from the host's merged pull request. Next when a `kept.notInBase` branch has a merged pull request three times.
-3. Worktrees outside the repository folder. Next if the owner removes Orca or Codex worktrees by hand.
+3. Worktrees outside the repository folder: built on 2026-12-30, after the owner removed four by hand (`51fb331c`).
 4. Records whose folder is gone, and stale locks on unmerged work. Next when **to clean up** is still above zero after a press.
 5. Put back from the log after Close. Next when the owner asks for a branch back after closing.
 
@@ -298,3 +298,4 @@ and nothing else changes.
 - 2026-12-20: first draft.
 - 2026-12-20: built. Removing a worktree with a 5.1 GB `target` (15,180 files) took 1.6 s, so rows do not show sizes (Risk 3). Added copy: `cleanup.cancel`, `cleanup.failed`, `cleanup.kept.morePaths`.
 - 2026-12-24: the cleanup and its Put back became acts of the door (`docs/architecture/acts.md`), with the log line in `acts.log`; `workshop-cleanup.log` stays on disk, untouched and unread. Also kept from then on: a worktree that holds another repository at any depth, one with a submodule, one with more ignored files than Atlas looks through, and a worktree and branch in an unfinished rebase, merge, pick, revert, `git am` or bisect. A row says when Atlas cannot tell what happened, and Put back is offered until everything is whole.
+- 2026-12-30: worktrees outside the repository folder go too, as do those without work once unused for a day; a build folder that a build makes again keeps none; a task Atlas lists always stays (`51fb331c`).

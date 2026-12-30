@@ -208,7 +208,7 @@
     "chooseNamed": "{name}を選ぶ"
   },
   "cleanup": {
-    "button": "マージ済みを整理",
+    "button": "ワークツリーを整理",
     "buttonHint": "originを取得してから、作業がすでに{base}に入っているワークツリーとブランチを削除します",
     "first": {
       "title": "すでに{base}に入っているものを削除しますか？",
@@ -216,7 +216,7 @@
       "confirm": "{count}件を削除"
     },
     "title": {
-      "running": "マージ済みの作業を整理しています",
+      "running": "整理しています",
       "done": "整理しました",
       "puttingBack": "元に戻しています",
       "partlyBack": "一部を元に戻しました",
@@ -263,13 +263,13 @@
       "filtered": "{paths}があります。これを書き戻せるのはご自分のターミナルのGitだけです。ターミナルでgit worktree removeを実行して削除してください",
       "settings": "このリポジトリのGit設定の一部が特定の場所でだけ適用されるため、元に戻すときに何が起動されるかをAtlasは確認できません。ご存じの設定であれば、ターミナルでgit worktree removeを実行して削除してください",
       "originAhead": "originにこのブランチにないコミットがあります",
-      "outside": "フォルダーがこのリポジトリのフォルダーの外にあるため、Atlasは削除しません。ターミナルのgit worktree removeで削除できます",
+      "task": "「作業」で始めた作業です。会話に戻れるように残します。その作業のカードの「今すぐ片付ける」で片付けられます。",
       "changed": "Atlasが確認した後に変わりました",
       "gitStopped": "Gitが削除の前に止まりました。ターミナルでgit worktree removeを実行すると理由がわかります。",
       "morePaths": "{paths}ほか{more}件",
       "main": "メインのチェックアウトなので整理しません",
       "base": "{base}ブランチそのものです",
-      "noWork": "独自のコミットがありません。まだコミットしていないか、{base}がそのまま追いついています。",
+      "noWork": "独自のコミットがありません。1日以上使わなければ削除できます。",
       "putBack": "Atlasが元に戻したものなので、そのまま残します。不要なら手動で削除してください。",
       "folderGone": "フォルダーがなくなり、Gitの一覧にだけ残っています。ターミナルでgit worktree pruneを実行してください。",
       "unmatched": "Gitの記録と照合できませんでした",

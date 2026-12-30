@@ -1,3 +1,4 @@
+mod further_reach;
 mod through_the_door;
 mod work_at_risk;
 
@@ -208,8 +209,12 @@ fn live_holders() -> Option<Vec<Holder>> {
     Some(holders_of(&facts))
 }
 
+pub(super) fn no_tasks() -> Option<Vec<PathBuf>> {
+    Some(Vec::new())
+}
+
 fn census(repo: &Repo) -> Census {
-    Census::read(&repo.main, live_holders(), FetchState::Fetched).unwrap()
+    Census::read(&repo.main, live_holders(), no_tasks(), FetchState::Fetched).unwrap()
 }
 
 fn fetched() -> FetchOutcome {
@@ -350,14 +355,14 @@ fn plant_origin_ahead(repo: &Repo) {
 fn a_read_of_origins_refs_that_never_ends_leaves_nothing_to_remove() {
     let repo = Repo::new("origin-read-hangs");
     plant_origin_ahead(&repo);
-    assert!(Census::read(&repo.main, None, FetchState::Fetched).is_ok());
+    assert!(Census::read(&repo.main, None, no_tasks(), FetchState::Fetched).is_ok());
 
     let stand_ins = repo.dir.join("stand-ins");
     fs::create_dir_all(&stand_ins).unwrap();
     test_git_settings::git_that_never_finishes(&stand_ins, "refs/remotes/origin");
     let _installed =
         crate::test_git::stand_in::install(&stand_ins, std::time::Duration::from_secs(1));
-    let census = Census::read(&repo.main, None, FetchState::Fetched);
+    let census = Census::read(&repo.main, None, no_tasks(), FetchState::Fetched);
     assert_eq!(census.err(), Some("unreadable"));
 }
 
@@ -379,7 +384,7 @@ fn expected_rule_three() -> BTreeMap<String, Option<KeptReason>> {
         ("branch:feat/env", Some(secret(".env.local"))),
         ("branch:feat/notes", Some(files("notes"))),
         ("branch:feat/nested-git", Some(secret("inner/.git"))),
-        ("branch:feat/outside", Some(KeptReason::Outside)),
+        ("branch:feat/outside", None),
         ("branch:feat/origin-ahead", Some(KeptReason::OriginAhead)),
         ("branch:feat/squashed", Some(KeptReason::NotInBase)),
         ("branch:feat/dirty", Some(KeptReason::Uncommitted)),
@@ -406,7 +411,6 @@ fn dropping_any_guard_lets_its_planted_item_go_or_changes_its_reason() {
     let expected = expected_rule_three();
     for (guard, keys) in [
         (Guard::InBase, &["branch:feat/squashed"][..]),
-        (Guard::Outside, &["branch:feat/outside"][..]),
         (Guard::Lock, &["branch:feat/live-lock"][..]),
         (
             Guard::Holders,
@@ -539,7 +543,13 @@ fn a_merge_on_origin_counts_only_after_a_fetch_and_a_failed_fetch_keeps_it() {
         "origin",
         &arg(&repo.dir.join("unreachable.git")),
     ]);
-    let offline = fetch_and_plan(&Turns::shared_with_nobody(), &repo.main, live_holders()).unwrap();
+    let offline = fetch_and_plan(
+        &Turns::shared_with_nobody(),
+        &repo.main,
+        live_holders(),
+        no_tasks(),
+    )
+    .unwrap();
     assert_eq!(offline.fetch.state, FetchState::Failed);
     assert!(offline.fetch.at.is_some(), "the last fetch time is named");
     assert_eq!(
@@ -547,13 +557,19 @@ fn a_merge_on_origin_counts_only_after_a_fetch_and_a_failed_fetch_keeps_it() {
         Some(&Some(KeptReason::NotInBase))
     );
 
-    let unasked = plan_without_fetch(&repo.main, live_holders()).unwrap();
+    let unasked = plan_without_fetch(&repo.main, live_holders(), no_tasks()).unwrap();
     assert_eq!(unasked.fetch.state, FetchState::NotFetched);
     assert_eq!(unasked.fetch.at, offline.fetch.at);
     assert_eq!(verdicts(&unasked), verdicts(&offline));
 
     repo.git(&["remote", "set-url", "origin", &arg(&repo.origin)]);
-    let online = fetch_and_plan(&Turns::shared_with_nobody(), &repo.main, live_holders()).unwrap();
+    let online = fetch_and_plan(
+        &Turns::shared_with_nobody(),
+        &repo.main,
+        live_holders(),
+        no_tasks(),
+    )
+    .unwrap();
     assert_eq!(online.fetch.state, FetchState::Fetched);
     assert_eq!(verdicts(&online).get("branch:feat/x"), Some(&None));
 }
@@ -576,9 +592,15 @@ fn a_merged_branch_that_moved_on_origin_since_stays_once_origin_is_asked() {
     git_in(&other, &["push", "-q", "origin", "feat/x"]);
 
     let of_x = |plan: &Plan| verdicts(plan).get("branch:feat/x").cloned().unwrap();
-    let unasked = plan_without_fetch(&repo.main, live_holders()).unwrap();
+    let unasked = plan_without_fetch(&repo.main, live_holders(), no_tasks()).unwrap();
     assert_eq!(of_x(&unasked), None);
-    let asked = fetch_and_plan(&Turns::shared_with_nobody(), &repo.main, live_holders()).unwrap();
+    let asked = fetch_and_plan(
+        &Turns::shared_with_nobody(),
+        &repo.main,
+        live_holders(),
+        no_tasks(),
+    )
+    .unwrap();
     assert_eq!(of_x(&asked), Some(KeptReason::OriginAhead));
 }
 
@@ -598,7 +620,8 @@ fn an_offer_never_fetches_beside_another_run_with_the_remote() {
     let config = act_door::Claim::file(&repo.main.join(".git/config"));
     let offer = || {
         std::thread::scope(|scope| {
-            let offer = scope.spawn(|| fetch_and_plan(&turns, &repo.main, live_holders()));
+            let offer =
+                scope.spawn(|| fetch_and_plan(&turns, &repo.main, live_holders(), no_tasks()));
             offer.join().unwrap().unwrap().fetch.state
         })
     };
