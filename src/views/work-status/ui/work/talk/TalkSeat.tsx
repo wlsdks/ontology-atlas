@@ -150,8 +150,10 @@ export function TalkStands({ talk, nowMs, told, isMessageUnderWay = false, onOpe
 }
 
 /** Says the state to a screen reader, and shows a question that only the terminal can answer. */
-export function TalkSeat({ talk, nowMs, onOpenTerminal }: { talk: TalkView; nowMs: number; onOpenTerminal: () => void }) {
-  const seat = useSeat(talk, nowMs);
+export function TalkSeat({ talk, isAskedInTerminal, nowMs, onOpenTerminal }: { talk: TalkView; /** Its list says so of a dialog of the program's own, which no conversation tells of. */ isAskedInTerminal: boolean; nowMs: number; onOpenTerminal: () => void }) {
+  const told = useSeat(talk, nowMs);
+  const isAtWork = told?.is === 'step' || told?.is === 'works' || told?.is === 'asksThere';
+  const seat: Seat = isAskedInTerminal && !isAtWork ? { is: 'asksThere', ask: null } : told;
   const said = useSaid(seat, nowMs);
   return (
     <>

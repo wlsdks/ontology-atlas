@@ -20,7 +20,7 @@ import { useMissingKeys } from './past-talk';
 import type { Doing } from './StepRows';
 import { TalkGroupRows, useTalkMarkdown } from './TalkGroupRows';
 import type { ToldAbove } from './TalkSeat';
-import type { TalkOf } from './use-agent-talk';
+import { standsInTheMiddle, type TalkOf } from './use-agent-talk';
 import { usePinnedWords } from './use-pinned-words';
 import { TaskFolder } from './use-shown-command';
 
@@ -32,6 +32,14 @@ const seenAnswers = new Map<string, string>();
 const answerOf = ({ stands, turns }: TalkView): string | null => (stands === 'answered' ? (turns.at(-1)?.id ?? null) : null);
 
 const isSomethingMissingAbove = ({ earlier, letGo, hasUnheardPast }: TalkView, isEarlierLost: boolean) => isEarlierLost || (earlier === 0 && (letGo > 0 || hasUnheardPast));
+
+const topIn = (scroller: HTMLElement, group: HTMLElement) => group.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+/** The first part of the talk in sight, and where it stands. */
+function readIn(scroller: HTMLElement, column: HTMLElement | null) {
+  const { top } = scroller.getBoundingClientRect();
+  const group = [...(column?.querySelectorAll<HTMLElement>('[data-talk-group]') ?? [])].find((one) => one.getBoundingClientRect().bottom > top);
+  return group ? { group, at: topIn(scroller, group) } : null;
+}
 
 const doingOf = ({ stands }: TalkView): Doing => (stands === 'works' ? 'works' : stands === 'asks' || stands === 'asks-elsewhere' ? 'waits' : null);
 
@@ -53,12 +61,15 @@ export interface TalkWordsProps {
   children?: (told: ToldAbove) => ReactNode;
 }
 
+/** How far above its end the conversation that left the middle last was read. */
+let leftAt: { task: string; fromEnd: number } | null = null;
+
 /** What was said to one agent and what it said and did, read from its end up. */
 export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs, goesOut, children }: TalkWordsProps) {
   const t = useTranslations('workStatus.conversation');
   const missing = useMissingKeys();
   const chat = useTranslations('agentTalk');
-  const { talk, isEarlierLost } = useSyncExternalStore(store.subscribe, store.read);
+  const { talk, isEarlierLost, isStandIn = false } = useSyncExternalStore(store.subscribe, store.read);
   const [groupsOf] = useState(createTalkGroups);
   const [lines, turns] = [talk?.lines, talk?.turns];
   const groups = useMemo(() => (lines && turns ? groupsOf({ lines, turns }) : []), [groupsOf, lines, turns]);
@@ -68,20 +79,37 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
   const { look, pinned } = usePinnedWords(scrollerRef, columnRef, groups, (talk?.earlier ?? 0) > 0 || (talk?.letGo ?? 0) > 0 || talk?.hasUnheardPast === true);
 
   // Lines that come or go above the reader leave what is read where it is.
-  const heightBefore = useRef<number | null>(null);
-  useEffect(() => store.hearTopMoves(() => { heightBefore.current = scrollerRef.current?.scrollHeight ?? null; }), [store, scrollerRef]);
+  const placeBefore = useRef<{ height: number; top: number; read: { group: HTMLElement; at: number } | null } | null>(null);
+  useEffect(() => store.hearTopMoves(() => {
+    const scroller = scrollerRef.current;
+    placeBefore.current = scroller && { height: scroller.scrollHeight, top: scroller.scrollTop, read: readIn(scroller, columnRef.current) };
+  }), [store, scrollerRef, columnRef]);
   const first = talk?.lines[0]?.id;
   useLayoutEffect(() => {
-    if (heightBefore.current === null || !scrollerRef.current) return;
-    keepPlace(scrollerRef.current.scrollHeight - heightBefore.current);
-    heightBefore.current = null;
-  }, [first, keepPlace, scrollerRef]);
+    const [before, scroller] = [placeBefore.current, scrollerRef.current];
+    if (before === null || !scroller) return;
+    placeBefore.current = null;
+    // What is read says itself how far it went: the height also changes under it.
+    if (before.read?.group.isConnected) return keepPlace(topIn(scroller, before.read.group) - before.read.at);
+    // Where every line became another one the box fell back to its top.
+    const moved = scroller.scrollTop - before.top;
+    keepPlace(scroller.scrollHeight - before.height - moved);
+  }, [first, isStandIn, keepPlace, scrollerRef]);
 
   const loadEarlier = useCallback(() => {
     const scroller = scrollerRef.current;
     if (scroller && scroller.clientHeight > 0 && scroller.scrollTop < scroller.clientHeight) void store.loadEarlier();
   }, [store, scrollerRef]);
 
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!isShown || !scroller) return;
+    const leave = standsInTheMiddle({ of, talk: store });
+    return () => {
+      leave();
+      leftAt = { task: of.task, fromEnd: scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop };
+    };
+  }, [isShown, of, store, scrollerRef]);
   const isHere = talk !== null;
   const opened = useRef(false);
   useEffect(() => {
@@ -89,6 +117,14 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
     opened.current = true;
     restore();
     const [scroller, column, now] = [scrollerRef.current, columnRef.current, store.read().talk];
+    // It stood in the middle already, and goes on from where it was read.
+    if (isStandIn) {
+      if (scroller && leftAt?.task === of.task && leftAt.fromEnd > 1) {
+        stay();
+        scroller.scrollTop -= leftAt.fromEnd;
+      }
+      return look();
+    }
     const answered = now && answerOf(now);
     const last = column?.querySelectorAll<HTMLElement>('[data-testid=talk-words]');
     const words = last?.[last.length - 1];
@@ -99,16 +135,18 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
     }
     look();
     loadEarlier();
-  }, [isHere, isShown, restore, stay, look, loadEarlier, store, of, scrollerRef, columnRef]);
+  }, [isHere, isShown, isStandIn, restore, stay, look, loadEarlier, store, of, scrollerRef, columnRef]);
   useEffect(() => {
     if (goesOut) follow();
   }, [goesOut, follow]);
   // Whoever writes goes on at the end, wherever they read before.
-  const heldBefore = useRef<TalkView | null>(null);
+  const heldBefore = useRef<{ talk: TalkView | null; isStandIn: boolean }>({ talk: null, isStandIn });
   useEffect(() => {
-    if (heldBefore.current && talk && hasSaidMore(heldBefore.current, talk)) follow();
-    heldBefore.current = talk;
-  }, [talk, follow]);
+    const before = heldBefore.current;
+    // The record of the agent that opened again may hold other lines, none of them just said.
+    if (before.talk && talk && before.isStandIn === isStandIn && hasSaidMore(before.talk, talk)) follow();
+    heldBefore.current = { talk, isStandIn };
+  }, [talk, isStandIn, follow]);
   const answered = talk && answerOf(talk);
   useEffect(() => {
     if (isShown && answered) seenAnswers.set(of.terminal, answered);

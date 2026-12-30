@@ -133,6 +133,15 @@ describe('useTranscriptFollow', () => {
     expect(view.queryByText('jump')).toBeNull();
   });
 
+  it('leaves a reader whom something took further up than one view while a row folds', () => {
+    const { scroller, layOut } = transcriptOf(5_000);
+    layOut(4_990);
+    scroller.scrollTop = 1_000;
+    fireEvent.scroll(scroller);
+    layOut(5_060);
+    expect(scroller.scrollTop).toBe(1_000);
+  });
+
   it('leaves a person who drags the bar up while a row folds', () => {
     const { scroller, layOut } = transcriptOf(5_000);
     layOut(4_990);
@@ -141,6 +150,19 @@ describe('useTranscriptFollow', () => {
     fireEvent.scroll(scroller);
     layOut(5_060);
     expect(scroller.scrollTop).toBe(3_000);
+  });
+
+  it('stands still under a press while text comes, with nothing over the pressed row, and goes on after it', () => {
+    const { view, scroller, layOut } = transcriptOf(5_000);
+    const before = scroller.scrollTop;
+    fireEvent.pointerDown(scroller);
+    layOut(5_400);
+    expect(scroller.scrollTop).toBe(before);
+    expect(view.container).toHaveTextContent('at the end');
+    fireEvent.pointerUp(window);
+    act(() => drawFrames());
+    expect(scroller.scrollTop).toBe(5_400 - CLIENT_HEIGHT);
+    expect(view.container).toHaveTextContent('at the end');
   });
 
   it('brings a reader back to their line after the screen was away while more text came', () => {

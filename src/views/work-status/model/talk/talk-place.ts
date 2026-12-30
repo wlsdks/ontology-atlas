@@ -30,18 +30,19 @@ export function talkOffer(hears: Hearing, { isRunning, isListed }: { isRunning: 
   }
 }
 
-/** Each task opens on its terminal. By terminal, for as long as it can be open: a restart of Atlas ends them all. */
+/** By terminal, for as long as it can be open: a restart of Atlas ends them all. */
 export function createPlaceChoice() {
-  let atTalk: ReadonlySet<string> = new Set();
+  let chosen: ReadonlyMap<string, TalkPlace> = new Map();
   const listeners = new Set<() => void>();
   return {
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
-    of: (terminal: string | null): TalkPlace => (terminal !== null && atTalk.has(terminal) ? 'talk' : 'terminal'),
+    /** `null` until somebody chose. */
+    of: (terminal: string | null): TalkPlace | null => (terminal === null ? null : (chosen.get(terminal) ?? null)),
     choose(terminal: string, place: TalkPlace) {
-      atTalk = new Set([...atTalk].filter((each) => each !== terminal).concat(place === 'talk' ? [terminal] : []));
+      chosen = new Map(chosen).set(terminal, place);
       listeners.forEach((listener) => listener());
     },
   };

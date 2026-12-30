@@ -88,7 +88,8 @@ export function useTranscriptFollow({
     };
     const syncJump = (box: ScrollBox) => {
       const next = showsJump(stateRef.current, box);
-      if (next === jumpShown) return;
+      // Under a pointer that is down it would take the press from the row it comes over.
+      if (next === jumpShown || (next && isPressed)) return;
       jumpShown = next;
       setJumpVisible(next);
     };
@@ -103,8 +104,9 @@ export function useTranscriptFollow({
       const now = performance.now();
       if (box.scrollHeight < lastLookHeight) gaveWayAt = now;
       lastLookHeight = box.scrollHeight;
-      const isLayouts = changedPx !== 0 || now - gaveWayAt < SETTLES_MS;
-      const tallerPx = isLayouts && !isPressed ? Infinity : changedPx;
+      // Folding rows move it less than one view; further, something else took the reader there, as a screen reader does.
+      const givenPx = now - gaveWayAt < SETTLES_MS ? box.clientHeight : 0;
+      const tallerPx = isPressed ? changedPx : changedPx !== 0 ? Infinity : givenPx;
       stateRef.current = afterScroll(stateRef.current, box, { grownPx, tallerPx });
     };
     const halt = () => {
@@ -193,11 +195,23 @@ export function useTranscriptFollow({
       event.target?.addEventListener('touchend', onTouchEnd, { once: true, passive: true });
       event.target?.addEventListener('touchcancel', onTouchEnd, { once: true, passive: true });
     };
-    const onPointerDown = () => {
+    // What is pressed stands still until its click is through, a frame after the pointer left.
+    const release = createFrameLoop(() => {
+      isPressed = false;
+      holding = false;
+      syncJump(read());
+      run();
+      return false;
+    });
+    const onPointerDown = ({ pointerType }: PointerEvent) => {
+      if (pointerType === 'touch') return;
+      release.cancel();
       isPressed = true;
+      holding = true;
+      halt();
     };
     const onPointerLeft = () => {
-      isPressed = false;
+      if (isPressed) release.request();
     };
     const observer = new ResizeObserver(() => {
       const box = read();
@@ -243,6 +257,7 @@ export function useTranscriptFollow({
     };
     return () => {
       halt();
+      release.stop();
       drawing.stop();
       observer.disconnect();
       removals.disconnect();

@@ -16,6 +16,10 @@ export interface TaskTalkState {
   isUnread: boolean;
   /** The lines before the first could not be had. */
   isEarlierLost: boolean;
+  /** What was said before stands in for an agent that opens it again and told nothing of it yet. */
+  isStandIn?: boolean;
+  /** That agent takes longer than it needs to load, so it may ask something only its terminal shows. */
+  isSlow?: boolean;
 }
 
 /** One task's conversation as the page holds it, for as long as somebody reads it. */

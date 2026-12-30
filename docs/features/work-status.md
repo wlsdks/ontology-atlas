@@ -82,6 +82,8 @@ on the right, under
   open, and stays there after a restart; one that was hidden comes back. A folder without Git may stand there for its terminal, and the
   box says that no task can start in it. Of an added project the sessions of other programs are not shown: those are read for the project
   the screen is about.
+  Where there is one project, its name beside the lead line of a new task leads to **Choose another folder**, which
+  takes its place.
 - **Clone and New project.** Each asks one thing, an address or a name, and shows the folder it goes into, beside the project
   worked on last until **Change** shows another. While it is cloned the window tells how much has come and closes only by **Stop**.
   Sign-in is the computer's own Git's; Atlas asks for no password. An empty project gets a first commit, since a
@@ -181,7 +183,7 @@ on the right, under
   90 seconds. How long it took counts from when the person sent the
   message or the agent was started with it, and is left out where nobody knows. A question it asks has
   its card there. **Open the terminal** stands there after a failure or that
-  silence. Where the account was no longer signed in, its terminal names the account and offers **Sign in again**, which
+  silence. A dialog of Claude Code's own, such as an offer it makes once, is said there too, with the same button. Where the account was no longer signed in, its terminal names the account and offers **Sign in again**, which
   enters `/login` there, where the person chooses how to sign in, and **Manage accounts**. Every task's row says the same state as the foot of its conversation,
   open or not, in the place it had; one never heard says what Claude Code's own
   list tells. **Conversation | Terminal** at the right of the title bar, or `⌘J`
@@ -192,7 +194,7 @@ on the right, under
   the folder is answered, and where its conversation cannot be heard, the
   terminal stands there with one line that says so.
   A program that ended before a word leaves its terminal in front, which alone
-  can say why. A message the person writes brings the view back to the end. A
+  can say why, but where Continue was pressed in the conversation that one stays. A message the person writes brings the view back to the end. A
   plan stays as a row that says whether it was agreed to, and opens to its text.
 - **Pass an answer on.** Under the answer a turn ended with stand **Copy** and
   **Pass to another task**, as icons; under an older one they come with the pointer or the
@@ -304,7 +306,10 @@ on the right, under
 - **Come back.** After Atlas was closed the row says **Stopped**. The stage shows
   what was said in the task, to read, at its end; the message box under it says that the task is
   not running. What is written there and sent, by Enter or **Continue**, opens Claude Code again in its folder with
-  those words as the next message of that conversation; without words it only opens. No new conversation ever gets
+  those words as the next message of that conversation; without words it only opens. The conversation stays where it was read
+  while the agent opens, and the box says **Opening Claude Code** until it goes on there. A start
+  that takes over 12 seconds, as where Claude Code first asks in its terminal whether it may trust the folder, the box says too, beside **Open the terminal**: only a press turns to it. An agent that ends before
+  it goes on leaves the conversation, the reason and the words in the box. No new conversation ever gets
   them: where Claude Code does not go on with this one the words come back to the box, or stand under the terminal to
   copy. The title bar names the branch, and the folder is in its hint. Where nothing was said or its file is gone, the stage says so
   beside Continue. Continue on the task's row opens the task too, whatever stood

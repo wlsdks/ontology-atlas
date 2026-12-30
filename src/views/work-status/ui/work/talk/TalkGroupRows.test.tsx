@@ -248,3 +248,17 @@ it('stands open at work only where it shows more than its own name', () => {
   };
   expect([at(ran('pnpm test', 'runs')), at(saidOf('I will test it.'), ran('pnpm test', 'runs')), at(ran('ls'), ran('pnpm test', 'runs'))]).toEqual(['false', 'true', 'true']);
 });
+
+it('leaves the words standing as their turn ends', async () => {
+  const drawnAt = (turn: Parameters<typeof turnOf>[1]) => {
+    const [group] = createTalkGroups()({ lines: [lineOf('w', saidOf('Done.\n\nThe fee is rounded down.'))], turns: [turnOf('one', turn)] });
+    return <IntlProvider locale="en" timeZone="UTC" messages={en}><TalkGroupRows of={of} group={group!} isNewest isAlone isQueued={false} doing={null} markdown={markdown} onPress={() => {}} /></IntlProvider>;
+  };
+  const markdown = {};
+  const { rerender } = render(drawnAt({}));
+  const words = await screen.findByText('Done.', { selector: 'p' });
+  expect(screen.queryByTestId('talk-answer-foot')).toBeNull();
+  rerender(drawnAt({ endedAt: momentAt(5), ended: { kind: 'whole' } }));
+  expect(screen.getByTestId('talk-answer-foot')).toBeInTheDocument();
+  expect(screen.getByText('Done.')).toBe(words);
+});

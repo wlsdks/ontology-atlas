@@ -15,13 +15,17 @@ export interface TaskConversationProps extends Omit<TalkWordsProps, 'goesOut' | 
   answer: TaskAnswerView;
   titleRef: RefObject<HTMLHeadingElement | null>;
   focusFile: () => boolean;
+  /** While the agent opens the conversation again: where what stands there was said. */
+  saidIn?: TalkWordsProps['of'];
+  /** A dialog that only its terminal shows waits for the person. */
+  isAskedInTerminal: boolean;
   onOpenTerminal: () => void;
   onSentToTerminal: () => void;
   rests: TaskRests | null;
 }
 
 /** What was said to one agent and what it said and did, over its terminal, with what it does now at the foot. */
-export default function TaskConversation({ of, folder, talk: store, name, isShown, answer, titleRef, file, focusFile, onOpenTerminal, onSentToTerminal, rests, nowMs }: TaskConversationProps) {
+export function TaskConversation({ of, folder, talk: store, name, isShown, answer, titleRef, file, focusFile, saidIn, isAskedInTerminal, onOpenTerminal, onSentToTerminal, rests, nowMs }: TaskConversationProps) {
   const { talk } = useSyncExternalStore(store.subscribe, store.read);
   const isHere = talk !== null;
   const boxRef = useRef<HTMLTextAreaElement>(null);
@@ -46,7 +50,7 @@ export default function TaskConversation({ of, folder, talk: store, name, isShow
   const isAsked = answer.asks.length > 0;
   return (
     <div ref={panelRef} data-testid="work-talk" data-work-talk hidden={!isShown} className={cn('absolute inset-0 z-1 min-h-0 flex-col bg-[color:var(--color-elevated)]', isShown && 'flex')}>
-      <TalkWords of={of} folder={folder} talk={store} name={name} isShown={isShown} file={file} nowMs={nowMs} goesOut={box.state.outgoing?.id}>
+      <TalkWords of={saidIn ?? of} folder={folder} talk={store} name={name} isShown={isShown} file={file} nowMs={nowMs} goesOut={box.state.outgoing?.id}>
         {(told) => talk ? (
           <>
             <TaskFolder value={folder}><TalkStands talk={talk} nowMs={nowMs} told={told} isMessageUnderWay={underWayOf(box.state, talk.sending).length > 0} onOpenTerminal={onOpenTerminal} /></TaskFolder>
@@ -56,7 +60,7 @@ export default function TaskConversation({ of, folder, talk: store, name, isShow
       </TalkWords>
       <div className={cn(BOXES_CLASS, 'flex min-h-0 flex-none shrink flex-col gap-2 pb-4 pt-2')}>
         {isShown ? <TaskAnswer view={answer} terminal={null} focusBelow={focusAfterCard} titleRef={titleRef} focusFile={focusFile} /> : null}
-        {talk && (card === null || card === 'late') ? <TaskFolder value={folder}><TalkSeat talk={talk} nowMs={nowMs} onOpenTerminal={onOpenTerminal} /></TaskFolder> : null}
+        {talk && (card === null || card === 'late') ? <TaskFolder value={folder}><TalkSeat talk={talk} isAskedInTerminal={isAskedInTerminal} nowMs={nowMs} onOpenTerminal={onOpenTerminal} /></TaskFolder> : null}
         {talk ? <TalkBox box={box} view={talk} isAsked={isAsked} rests={rests} inputRef={boxRef} panelRef={panelRef} strayKey={strayKey} /> : null}
       </div>
     </div>
