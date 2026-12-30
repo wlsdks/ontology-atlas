@@ -183,6 +183,11 @@ fn answered(
         Some(format!(
             "Nothing was written. To take it, call start_ticket with take \"{number}\", may_change and done_when; its own points come first."
         ))
+    } else if ticket.closed.is_none() && ticket.waits_for_a_plan() {
+        Some(
+            "Nothing was written. This task was started in Atlas and waits for your plan: call start_ticket in its worktree with asked, may_change and done_when."
+                .to_owned(),
+        )
     } else if ticket.closed.is_none() {
         Some(format!(
             "Do one point of done_when at a time. As soon as you saw it met, and before you go on to the next, call update_ticket with ticket \"{number}\" and checked: the person watches it fill in."

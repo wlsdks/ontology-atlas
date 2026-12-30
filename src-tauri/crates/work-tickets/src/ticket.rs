@@ -261,7 +261,7 @@ impl Ticket {
     }
 
     /// Atlas wrote it as a task started, and no agent said yet what it may change and when it is done.
-    pub(crate) fn waits_for_a_plan(&self) -> bool {
+    pub fn waits_for_a_plan(&self) -> bool {
         self.written_by == WrittenBy::Start
             && self.may_change.is_empty()
             && self.done_when.is_empty()

@@ -48,7 +48,7 @@ fn the_first_plan_goes_into_the_ticket_of_the_start_and_the_next_does_not() {
     let first = asks(&store, &shop.till(), "claude-code", &["src/"]);
     assert!(matches!(&first, Begun::New(it) if it.number == number(1)));
     let planned = ticket(&store, 1);
-    assert_eq!(planned.asked, SENTENCE, "the person's words stay");
+    assert!(planned.asked.starts_with(SENTENCE), "their words stay");
     assert_eq!(planned.may_change, scopes(&["src/"]));
     assert_eq!(planned.done_when.len(), 2);
     assert_eq!((planned.began, planned.start), (began.began, began.start));
@@ -57,6 +57,68 @@ fn the_first_plan_goes_into_the_ticket_of_the_start_and_the_next_does_not() {
     let second = asks(&store, &shop.till(), "codex", &["docs/"]);
     assert!(matches!(&second, Begun::AlreadyOpen(it) if it.number == number(1)));
     assert_eq!(shop.text(1), before);
+}
+
+#[test]
+fn a_later_request_in_the_same_terminal_names_the_ticket_and_stands_behind_the_first_words() {
+    let shop = Shop::new();
+    let store = shop.store();
+    let plans = |asked: &str, asked_is, title: Option<&str>| NewTicket {
+        written_by: WrittenBy::Agent,
+        asked: asked.into(),
+        asked_is,
+        title: title.map(str::to_string),
+        ..crate::shop::asked("", &["src/"])
+    };
+    let of = |folder: &Path, new: NewTicket| {
+        store
+            .begin(&started(&store, folder, Some("claude")))
+            .expect("written");
+        let taker = started(&store, folder, Some("claude")).taker;
+        let begun = store.begin(&NewTicket { taker, ..new });
+        begun.expect("planned").ticket().clone()
+    };
+    let another = "add a switch for the dark mode";
+    let later = of(&shop.till(), plans(another, AskedIs::TheirWords, None));
+    assert_eq!(later.title, another);
+    assert_eq!(later.asked, format!("{SENTENCE} {another}"));
+
+    let same = of(
+        &shop.worktree("same"),
+        plans(SENTENCE, AskedIs::TheirWords, Some("Heat by app")),
+    );
+    assert_eq!(
+        (same.title.as_str(), same.asked.as_str()),
+        ("Heat by app", SENTENCE)
+    );
+
+    let summed = of(
+        &shop.worktree("summed"),
+        plans("a dark mode", AskedIs::MySummary, None),
+    );
+    assert_eq!(
+        (summed.title.as_str(), summed.asked.as_str()),
+        ("a dark mode", SENTENCE)
+    );
+}
+
+#[test]
+fn taking_the_ticket_of_a_start_by_its_number_gives_it_the_plan_only_on_its_own_branch() {
+    let shop = Shop::new();
+    let store = shop.store();
+    let start = started(&store, &shop.till(), Some("claude"));
+    store.begin(&start).expect("written");
+    let by = |folder: &Path| Taker {
+        agent: Some("codex".into()),
+        place: store.place_of(folder).expect("a worktree"),
+    };
+    let plan = asked("", &["src/"]).plan;
+    let before = shop.text(1);
+    let elsewhere = store.take(number(1), &by(&shop.worktree("other")), &plan);
+    assert!(matches!(elsewhere, Ok(Begun::AlreadyOpen(_))));
+    assert_eq!(shop.text(1), before);
+    let here = store.take(number(1), &by(&shop.till()), &plan);
+    assert!(matches!(&here, Ok(Begun::New(it)) if it.done_when.len() == 2));
 }
 
 #[test]

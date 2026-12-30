@@ -313,6 +313,9 @@ fn the_ticket_of_a_started_task_takes_the_plan_of_its_agent_and_keeps_the_person
     let shop = Shop::new();
     started_in(&shop.at("heat"), "is this Mac too hot?");
     let mut agent = shop.agent_in("heat");
+    let read = agent.gets("start_ticket", &json!({ "take": "T-1" }));
+    let next = read["next"].as_str().expect("what is next");
+    assert!(next.contains("waits for your plan"), "{next}");
     let planned = agent.gets("start_ticket", &heat());
     assert_eq!(
         (&planned["ticket"], &planned["already_open"]),
@@ -320,7 +323,10 @@ fn the_ticket_of_a_started_task_takes_the_plan_of_its_agent_and_keeps_the_person
     );
     assert_eq!(
         (&planned["written_by"], &planned["asked"]),
-        (&json!("start"), &json!("is this Mac too hot?"))
+        (
+            &json!("start"),
+            &json!("is this Mac too hot? show what this Mac spends")
+        )
     );
     assert_eq!(planned["done_when"], heat()["done_when"]);
     let again = agent.gets("start_ticket", &heat());

@@ -351,13 +351,16 @@ pub struct Taker {
     pub place: WorkPlace,
 }
 
+fn title_of(new: &NewTicket, asked: &str) -> String {
+    let title = new.title.as_deref().map(|it| kept_line(it, LONGEST_TITLE));
+    let title = title.filter(|title| !title.is_empty());
+    title.unwrap_or_else(|| kept_line(asked, LONGEST_TITLE))
+}
+
 /// The text of a new ticket.
 pub(crate) fn written(number: TicketNumber, id: &str, new: &NewTicket, now: Moment) -> Page {
     let asked = kept_line(&new.asked, LONGEST_LINE);
-    let title = new.title.as_deref().map(|it| kept_line(it, LONGEST_TITLE));
-    let title = title.filter(|title| !title.is_empty());
-    let title = title.unwrap_or_else(|| kept_line(&asked, LONGEST_TITLE));
-    let mut page = Page::new(&title);
+    let mut page = Page::new(&title_of(new, &asked));
     page.set("format", FORMAT);
     page.set("number", &number.get().to_string());
     page.set("id", id);
@@ -428,6 +431,16 @@ pub(crate) fn plan_as(page: &mut Page, by: &Taker, plan: &Plan, now: Moment) {
     name_agent(page, by);
     go_on_at(page, &by.place, now);
     add_plan(page, plan);
+}
+
+/// What the agent calls the work it planned, which may be another than the task began with: a person asks
+/// on in the same terminal. Their first words stay, and later ones come behind them.
+pub(crate) fn ask_as(page: &mut Page, ticket: &Ticket, new: &NewTicket) {
+    let asked = kept_line(&new.asked, LONGEST_LINE);
+    page.set_title(&title_of(new, &asked));
+    if new.asked_is == AskedIs::TheirWords && !ticket.asked.contains(&asked) {
+        page.add_words("Asked", &asked);
+    }
 }
 
 fn name_agent(page: &mut Page, by: &Taker) {

@@ -249,6 +249,8 @@ impl TicketStore {
         let agent = agent.filter(|_| new.written_by == WrittenBy::Agent);
         let moved = agent.and_then(|by| self.started_before_its_branch(&by.place));
         let turn = self.turn()?;
+        // Removed or planned while this waited for its turn.
+        let moved = moved.filter(|it| self.still_waits(it.number));
         let open = match place {
             Some(place) => self.open_at(place, finished.as_ref())?.or(moved),
             None => None,
@@ -263,6 +265,7 @@ impl TicketStore {
                     is_planned = by.is_some();
                     if let Some(by) = by {
                         form::plan_as(page, by, &new.plan, now());
+                        form::ask_as(page, ticket, new);
                     }
                     form::add_from(page, &from);
                     Ok(())
@@ -284,6 +287,10 @@ impl TicketStore {
         let not_saved = turn.settle_from(begun.ticket());
         refused.extend(not_saved.into_iter().filter(|it| from.contains(&it.line)));
         Ok((begun, refused))
+    }
+
+    fn still_waits(&self, number: TicketNumber) -> bool {
+        matches!(self.read(number), Ok(Found::Ticket(ticket)) if ticket.waits_for_a_plan())
     }
 
     /// The ticket of a started task whose agent made another branch in its folder before it said its plan.
@@ -349,7 +356,8 @@ impl TicketStore {
         }))
     }
 
-    /// Gives a ticket nobody works on to `by`, with what its plan adds. Where one stands open at the place of
+    /// Gives a ticket nobody works on to `by`, with what its plan adds, or its plan to the one of a started
+    /// task that waits for it at the same place. Where one stands open at the place of
     /// `by`, it answers with that one.
     pub fn take(&self, number: TicketNumber, by: &Taker, plan: &Plan) -> Result<Begun, NotWritten> {
         let finished = self.finished_at(&by.place)?;
@@ -358,8 +366,11 @@ impl TicketStore {
         let open = open.filter(|open| open.number != number);
         let mut is_new = false;
         let ticket = turn.change(number, |page, ticket| {
-            is_new = !ticket.is_taken() && open.is_none();
-            if is_new {
+            let waits_here = ticket.waits_for_a_plan() && ticket.branch == by.place.branch;
+            is_new = open.is_none() && (!ticket.is_taken() || waits_here);
+            if is_new && waits_here {
+                form::plan_as(page, by, plan, now());
+            } else if is_new {
                 form::take(page, by, now());
                 form::add_plan(page, plan);
             }

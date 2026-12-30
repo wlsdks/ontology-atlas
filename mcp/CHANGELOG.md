@@ -7,8 +7,11 @@
 - A task started in Atlas has a ticket before its agent opens (`written_by:
   start`). The first `start_ticket` on that branch, or on a branch made in its
   folder since, writes `may_change`, `must_not_change`, `must_not`, `done_when`
-  and the agent's name into it and answers `already_open: false`. `asked` stays
-  the person's own words. Every later call answers with it and writes nothing.
+  and the agent's title and name into it and answers `already_open: false`. The
+  person's first words stay in `asked`, and another request of theirs comes
+  behind them. Every later call answers with it and writes nothing. `take` with
+  its number does the same on its own branch, and `take` alone says that the
+  ticket waits for a plan.
 
 ### Added — a condition is marked while the work goes on (2026-12-29)
 
