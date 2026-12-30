@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 import type { VaultDoc } from '@/entities/docs-vault';
 import { topologyProjectNodeAddress } from '@/entities/project';
 import { useCodeFolderOffer } from '@/features/project-source-binding';
+import { FolderPathLine } from '@/features/vault-switch';
 import { useOntologyInsight } from '@/features/vault-ontology';
 import { buttonVariants } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
@@ -26,7 +27,7 @@ export function HarnessCodeRepository({ vaultHandle, projectSlugs, docs, onConne
     <p className="text-pretty text-body text-[color:var(--color-text-secondary)]">
       {offer?.trouble ?? (folder ? t('connectFoundBody', { name: folder.name }) : t(isLooking ? 'ownFiles.repositoryLooking' : 'ownFiles.repositoryBody'))}
     </p>
-    {folder ? <p data-testid={folder.testId} title={folder.path} className="mt-1 truncate font-terminal text-code text-[color:var(--color-text-tertiary)]">{folder.path}</p> : null}
+    {folder ? <div data-testid={folder.testId} className="mt-1 font-terminal text-code text-[color:var(--color-text-tertiary)]"><FolderPathLine path={folder.path} /></div> : null}
     <div className="mt-3 flex min-h-8 flex-wrap items-center gap-x-4 gap-y-2 [&_[role=group]]:items-start">
       {offer ? <>{offer.action}{offer.link}</>
         : !loading && projectSlug !== undefined ? <Link {...topologyProjectNodeAddress(projectSlug)} className={buttonVariants({ variant: 'primary', size: 'md' })}>{t('connectionOnMap')}</Link>
