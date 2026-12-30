@@ -4,7 +4,7 @@ import { arrivingSession, type ArrivingSession } from '@/shared/lib/navigation/s
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import type { SessionListWatch } from '@/shared/lib/work-status/use-agent-sessions';
 
-import type { MonitorAddress, MonitorSession } from './monitor-view';
+import type { Monitor, MonitorAddress, MonitorSession } from './monitor-view';
 
 /** The first list after a press may be one Rust still held; it runs the next a second after a session came or went. */
 const LISTS_SETTLE_MS = 3000;
@@ -38,8 +38,12 @@ const isItsProgram = ({ pid, startedAtMs }: MonitorSession['agent'], session: Ar
  * The session in the pressed worktree: the one that waits. Of several where none is known to wait, `isSettled` says
  * that Work's lists have had the time to tell it.
  */
-function inWorktree(sessions: readonly MonitorSession[], worktree: string, isSettled: boolean): MonitorSession | undefined {
-  const there = sessions.filter(({ agent, endedAtMs }) => endedAtMs === null && agent.tool === 'claudeCode' && !agent.isVisitor && agent.worktreeId === worktree);
+function inWorktree(sessions: readonly MonitorSession[], worktrees: Monitor['worktrees'], pressed: ArrivingSession, isSettled: boolean): MonitorSession | undefined {
+  // A press by id comes from a screen that counts Claude Code alone.
+  const isByPath = 'worktreePath' in pressed;
+  const worktree = isByPath ? worktrees.find(({ path }) => path === pressed.worktreePath)?.id : 'worktree' in pressed ? pressed.worktree : undefined;
+  if (worktree === undefined) return undefined;
+  const there = sessions.filter(({ agent, endedAtMs }) => endedAtMs === null && (isByPath || agent.tool === 'claudeCode') && !agent.isVisitor && agent.worktreeId === worktree);
   return there.find(({ agent }) => agent.group === 'needsYou') ?? (there.length === 1 || isSettled ? there[0] : undefined);
 }
 
@@ -61,17 +65,18 @@ export function useArrivalWatch() {
   return { watch, notFound };
 }
 
-/** Selects the session pressed in the menu bar once a list names its process, or on Git by its worktree, whose id counts only once Work `isThere`, on its repository. One that ended meanwhile is let go, and so is one the person chose another for. */
-export function useSelectArriving(notFound: ArrivingSession | null, isThere: boolean, sessions: readonly MonitorSession[], { tab, session: selected }: MonitorAddress, select: (key: string) => void): void {
+/** Selects the session pressed in the menu bar once a list names its process, or by its worktree, which counts only once Work `isThere`, on its repository. One that ended meanwhile is let go, and so is one the person chose another for. */
+export function useSelectArriving(notFound: ArrivingSession | null, isThere: boolean, { sessions, worktrees }: Pick<Monitor, 'sessions' | 'worktrees'>, { tab, session: selected }: MonitorAddress, select: (key: string) => void): void {
   const arriving = useArrivingSession();
   useEffect(() => {
     if (arriving === null || 'task' in arriving) return;
     const isFree = tab === 'sessions' && selected === null;
-    if (isFree && 'worktree' in arriving && !isThere) return;
-    const pressed = () => ('worktree' in arriving ? inWorktree(sessions, arriving.worktree, notFound === arriving) : sessions.find(({ agent, endedAtMs }) => endedAtMs === null && isItsProgram(agent, arriving)));
+    const isProgram = 'process' in arriving;
+    if (isFree && !isProgram && !isThere) return;
+    const pressed = () => (!isProgram ? inWorktree(sessions, worktrees, arriving, notFound === arriving) : sessions.find(({ agent, endedAtMs }) => endedAtMs === null && isItsProgram(agent, arriving)));
     const found = isFree ? pressed() : undefined;
     if (!found && notFound !== arriving) return;
     arrivingSession.write(null);
     if (found) select(found.key);
-  }, [arriving, notFound, isThere, sessions, tab, selected, select]);
+  }, [arriving, notFound, isThere, sessions, worktrees, tab, selected, select]);
 }

@@ -8,6 +8,7 @@ import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import { seatAsker } from '@/features/workarounds-fix';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
+import { openWorktreeInWork } from '@/shared/lib/navigation/session-arrival';
 import { useCommittedSearchText } from '@/shared/lib/navigation/use-committed-address';
 import { readForYouRows } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 import { useToast } from '@/shared/ui';
@@ -95,6 +96,8 @@ export function ForYouPage() {
             setSettledAt(Date.now());
             return;
           }
+          const folder = latest.current.rootPath;
+          if (row.kind === 'session' && row.task === null && folder !== null) return openWorktreeInWork({ worktree: row.worktreeId }, { repository: folder, openFolder: folder });
           if (row.kind === 'ask') seatAsker(row.door, null);
           void navigate(forYouRowAddress(row));
         },

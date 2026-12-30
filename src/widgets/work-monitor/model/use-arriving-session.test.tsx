@@ -128,3 +128,16 @@ it('selects the one that waits in a worktree pressed on Git, and among several w
   expect(selected(work)).toBe(42);
   expect(arrivingSession.read()).toBeNull();
 });
+
+it('selects the session in a worktree pressed by its path, whichever program runs there', async () => {
+  native.readAgentSessions.mockResolvedValue({ status: 'read', readSerial: (serial += 1), rows: [] });
+  const codex = { ...snapshot, worktrees: [{ ...snapshot.worktrees[0], agentProcesses: [{ pid: 51, tool: 'codex', startedAt: STARTED / 1000, standsHere: true, terminal: null }] }] } as unknown as WorkStatusSnapshot;
+  const work = open('/by-path', true, codex);
+  await settle(0);
+  act(() => arrivingSession.write({ worktreePath: '/elsewhere', repository: '/repo', isOfOpenFolder: true }));
+  await settle(8000);
+  expect(address.search, 'a folder Work does not list').toEqual({});
+  act(() => arrivingSession.write({ worktreePath: '/repo', repository: '/repo', isOfOpenFolder: true }));
+  await settle(2000);
+  expect(selected(work)).toBe(51);
+});

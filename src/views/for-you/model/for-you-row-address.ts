@@ -3,6 +3,7 @@ import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import type { CutOffAct } from '@/shared/lib/acts/tauri-cut-off-acts';
 import type { Acts } from '@/shared/lib/atlas-client/call';
 import { withSearch, type AppAddress } from '@/shared/lib/navigation/app-address';
+import { ticketsSearch } from '@/shared/lib/navigation/screen-searches';
 import { headingAnchorSlug } from '@/shared/lib/vault-document/heading-anchor';
 
 import type { AnswerSection } from './answer-turn';
@@ -24,6 +25,8 @@ interface CutOffScreen {
   shows: 'inOpenFolder' | 'inCodeFolder';
   /** Its line names no single thing it was to change, and its sentences do without. */
   isUnnamed?: true;
+  /** What its line names is the ticket; the other ticket changes name the repository's folder. */
+  namesTicket?: true;
 }
 
 const MONITOR = { button: 'workshop', shows: 'inCodeFolder' } as const;
@@ -45,7 +48,7 @@ const CUT_OFF_SCREENS: Partial<Record<keyof Acts, CutOffScreen>> = {
   fix_worktree_delete: { address: withSearch(DESTINATION_ADDRESS.map, { lens: 'workarounds' }), button: 'map', shows: 'inOpenFolder' },
   ticket_write: TICKETS,
   ticket_settle: TICKETS,
-  ticket_remove: TICKETS,
+  ticket_remove: { ...TICKETS, namesTicket: true },
   tickets_rule_add: TICKETS,
   auto_pull_set: GIT,
   main_forward: GIT,
@@ -63,7 +66,9 @@ export function cutOffWhere({ act, on, isOfANewerAtlas, ...isIn }: CutOffAct): {
 /** Where the person can look at what became of it; `null` where Atlas cannot say, or it is another project's. */
 export function cutOffAddress({ cutOff }: ForYouCutOffRow): AppAddress | null {
   const { screen, place } = cutOffWhere(cutOff);
-  return place === 'here' ? (screen?.address ?? null) : null;
+  if (place !== 'here' || screen === null) return null;
+  const { ticket } = ticketsSearch({ ticket: screen.namesTicket ? cutOff.on : undefined });
+  return ticket === undefined ? screen.address : withSearch(screen.address, { ticket });
 }
 
 /** The screen where a row is decided, already pointed at it where that screen takes an address. */

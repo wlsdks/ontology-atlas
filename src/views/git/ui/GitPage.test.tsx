@@ -14,6 +14,7 @@ import { branchLike, forkLike, refsWith } from "@/tests/helpers/repository-refs"
 
 import { gitSearch } from "@/shared/lib/navigation/screen-searches";
 import { lookAtGitAgain } from "@/shared/lib/open-vault/git-look";
+import { pressedSession } from "@/shared/lib/navigation/session-arrival";
 import { refreshChangedFileCount } from "@/widgets/git-repository";
 import { GitPage } from "./GitPage";
 
@@ -175,7 +176,11 @@ describe("the bar over every place", () => {
     const seen = (sessions: unknown[]) => ({ work_status_set_agent_sessions_read: null, git_agents_here: { readSerial: 1, openWorktreeId: "main", sessions } });
     answerWith(seen([inFix, { state: "open", worktreeId: "main" }]));
     const first = await openPage();
-    expect(await screen.findByTestId("git-agent-here")).toHaveAttribute("data-agent-here", "open");
+    const mark = await screen.findByTestId("git-agent-here");
+    expect(mark).toHaveAttribute("data-agent-here", "open");
+    fireEvent.click(mark);
+    expect(pressedSession.read(), "Work is told which worktree").toMatchObject({ worktree: "main" });
+    pressedSession.write(null);
     first.unmount();
 
     answerWith(seen([inFix]));

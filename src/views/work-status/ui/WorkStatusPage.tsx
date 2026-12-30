@@ -34,10 +34,10 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
   const connect = useTranslations('codeFolder');
   const native = useSyncExternalStore(subscribe, isWorkStatusAvailable, serverSnapshot);
   const { root, isRootKnown: rootKnown, vaultRoot, bound, chosen, setChosen, readAttempt, readAgain, choose } = useWorkRepository(native);
-  // A session pressed in the menu bar names its repository, which may not be the one connected here; Git names a folder of it.
+  // A session pressed in the menu bar names its repository, which may not be the one connected here; another screen's worktree names a folder of it.
   const arriving = useArrivingSession();
   const { root: boundRoot, goneProject, settled: isBoundKnown } = bound;
-  const isReadUnasked = arriving !== null && (boundRoot === null ? arriving.isOfOpenFolder && goneProject === null : boundRoot === arriving.repository || ('worktree' in arriving && standsIn(arriving.repository, boundRoot)));
+  const isReadUnasked = arriving !== null && (boundRoot === null ? arriving.isOfOpenFolder && goneProject === null : boundRoot === arriving.repository || (('worktree' in arriving || 'worktreePath' in arriving) && standsIn(arriving.repository, boundRoot)));
   useEffect(() => {
     if (arriving !== null && isBoundKnown) setChosen(isReadUnasked ? null : arriving.repository);
   }, [arriving, isBoundKnown, isReadUnasked, setChosen]);

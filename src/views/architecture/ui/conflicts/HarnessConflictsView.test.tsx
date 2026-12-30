@@ -42,14 +42,14 @@ const inKorean = (children: React.ReactNode) =>
 
 describe('HarnessConflictsView without a collision', () => {
   it('says that every branch may go on, and names no time beside it', () => {
-    inKorean(<HarnessConflictsView repoRoot={null} conflicts={conflictsOf(read([branch('feat/a'), branch('feat/b')]))} />);
+    inKorean(<HarnessConflictsView repoRoot={null} openFolder={null} conflicts={conflictsOf(read([branch('feat/a'), branch('feat/b')]))} />);
     expect(screen.getByText('브랜치 2개 모두 main까지 충돌 없이 머지돼요. 커밋한 변경만 비교했고, 빌드와 테스트는 확인하지 않았어요.')).toBeTruthy();
     expect(screen.getByTestId('harness-conflicts-status').textContent).toBe('');
   });
 
   it('claims no conflict only for a branch whose every pair was compared', () => {
     const untried = [{ id: 'u', a: 'feat/b', b: 'main', files: ['src/a.ts'], reason: 'uncommitted' as const, branch: 'feat/b' }];
-    inKorean(<HarnessConflictsView repoRoot={null} conflicts={conflictsOf({ ...read([branch('feat/a'), branch('feat/b')]), untried })} />);
+    inKorean(<HarnessConflictsView repoRoot={null} openFolder={null} conflicts={conflictsOf({ ...read([branch('feat/a'), branch('feat/b')]), untried })} />);
     const row = (name: string) => screen.getAllByTestId('harness-conflicts-branch').find((entry) => entry.dataset.branch === name)!;
     expect(row('feat/a').textContent).toContain('main 브랜치와 충돌 없음');
     expect(row('feat/b').textContent).not.toContain('충돌 없음');
@@ -58,7 +58,7 @@ describe('HarnessConflictsView without a collision', () => {
 
   it('never says there is no conflict when the only pair failed', () => {
     const untried = [{ id: 'u', a: 'feat/a', b: 'main', files: [], reason: 'failed' as const, branch: null }];
-    inKorean(<HarnessConflictsView repoRoot={null} conflicts={conflictsOf({ ...read([]), branches: 1, untried })} />);
+    inKorean(<HarnessConflictsView repoRoot={null} openFolder={null} conflicts={conflictsOf({ ...read([]), branches: 1, untried })} />);
     const page = screen.getByTestId('harness-conflicts');
     expect(screen.getByTestId('harness-conflicts-title').textContent).toContain('브랜치를 비교하지 못했어요');
     expect(page.textContent).toContain('비교할 1쌍을 하나도 비교하지 못해서');
@@ -69,7 +69,7 @@ describe('HarnessConflictsView without a collision', () => {
 
   it('counts only the compared pairs when some were not', () => {
     const untried = [{ id: 'u', a: 'feat/b', b: 'main', files: [], reason: 'failed' as const, branch: null }];
-    inKorean(<HarnessConflictsView repoRoot={null} conflicts={conflictsOf({ ...read([branch('feat/a'), branch('feat/b')]), untried })} />);
+    inKorean(<HarnessConflictsView repoRoot={null} openFolder={null} conflicts={conflictsOf({ ...read([branch('feat/a'), branch('feat/b')]), untried })} />);
     expect(screen.getByTestId('harness-conflicts-title').textContent).toContain('지금까지 찾은 충돌은 없어요');
     expect(screen.getByText('3쌍 중 2쌍을 비교했어요. 나머지는 이유와 함께 아래에 있어요. 커밋한 변경만 비교해요.')).toBeTruthy();
   });

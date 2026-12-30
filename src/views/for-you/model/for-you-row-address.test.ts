@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { textOfAddress } from '@/shared/lib/navigation/app-address';
 
-import { forYouRowAddress } from './for-you-row-address';
+import { cutOffAddress, forYouRowAddress } from './for-you-row-address';
 
 describe('forYouRowAddress', () => {
   it('opens Unknowns on the question itself, and Unknowns alone when the line is not known', () => {
@@ -15,5 +15,14 @@ describe('forYouRowAddress', () => {
     const session = { kind: 'session', worktreeId: 'feat-a', worktree: 'feat-a', task: null, branch: null, path: null, state: 'approval', firstSeenMs: 0 } as const;
     expect(textOfAddress(forYouRowAddress(session))).toBe('/work-status/');
     expect(textOfAddress(forYouRowAddress({ ...session, task: { id: 'task-1', name: 'Refund mail' } }))).toBe('/work-status/?task=task-1');
+  });
+
+  it('opens the ticket a cut-off change names, and the list where its line names only the folder', () => {
+    const cutOff = (act: string, on: string | null, inCodeFolder = true) =>
+      cutOffAddress({ kind: 'cutOff', cutOff: { id: 'l', n: 1, act, atMs: 0, on, isOfANewerAtlas: false, inOpenFolder: false, inCodeFolder } } as unknown as Parameters<typeof cutOffAddress>[0]);
+    expect(textOfAddress(cutOff('ticket_remove', 'T-12')!)).toBe('/tickets/?ticket=T-12');
+    expect(textOfAddress(cutOff('ticket_remove', 'not a number')!)).toBe('/tickets/');
+    expect(textOfAddress(cutOff('ticket_settle', 'T-12')!), 'a folder may be called so').toBe('/tickets/');
+    expect(cutOff('ticket_remove', 'T-12', false)).toBeNull();
   });
 });
