@@ -1,15 +1,13 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { FileText, Folder, GitBranch, SquareTerminal, type LucideIcon } from 'lucide-react';
+import { FileText, Folder, GitBranch, SquareTerminal } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import type { NamedPaths, WhyItStays } from '@/shared/contract/task-folders';
 import { cn } from '@/shared/lib/cn';
 import { call } from '@/shared/lib/atlas-client/call';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { fileManager } from '@/shared/lib/desktop-shell/file-manager';
-import { useFailureSentence } from '@/shared/lib/failures/use-failure-sentence';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
-import type { StartedTask, StartedWorkRefusal } from '@/shared/lib/started-work/started-work-link';
+import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import type { RunningAgent } from '@/shared/lib/work-status/signals/running-board';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { Button, InlineEditable, Surface } from '@/shared/ui';
@@ -17,13 +15,15 @@ import { menuSurface } from '@/shared/ui/surfaces/menu-surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 
 import type { RowStanding } from '../../../model/talk/row-standing';
+import { isUnderWay } from '../../../model/work/task-folders';
 import { isOpen } from '../../../model/work/work-desk';
 import { runsAgent, useAge } from '@/widgets/work-monitor';
 import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { taskFolders, workDesk } from '../desk';
 import { lostPlaceOf, usePlaceWords } from '../use-place-words';
-import { useRefusalWords } from '../use-refusal-words';
-import { FOCUS_CLASS } from '../work-classes';
+import { useRename } from '../use-rename';
+import { RemoveQuestion } from '../removal/RemoveQuestion';
+import { Act, Acts, Band, Fact, Head } from './card-parts';
 import { useFolderFacts } from './use-folder-facts';
 import { usePressWords } from './use-press-words';
 
@@ -47,15 +47,15 @@ export interface WorktreeCardProps {
   onClose: () => void;
 }
 
-/** The worktree of one task, beside its row: what stays and what goes when its folder is cleared away, and the press for it. */
+/** The worktree of one task, beside its row: what is in it, and the presses that end or delete it. */
 export function WorktreeCard({ task, name, beside, state, stands, endedAtMs, isStopping, nowMs, onSeeFiles, onClose }: WorktreeCardProps) {
   const t = useTranslations('workStatus.worktreeCard');
   const card = useRef<HTMLElement | null>(null);
   const [top, setTop] = useState(beside.top);
   const [isRenaming, setIsRenaming] = useState(false);
-  const [refusal, setRefusal] = useState<StartedWorkRefusal | null>(null);
+  const [asksRemoval, setAsksRemoval] = useState(false);
+  const rename = useRename(task.id);
   const work = useTranslations('workStatus.startWork');
-  const refusalWords = useRefusalWords();
 
   // It grows as the folder is read, and never past the window's foot.
   useLayoutEffect(() => {
@@ -106,7 +106,8 @@ export function WorktreeCard({ task, name, beside, state, stands, endedAtMs, isS
       className={cn(menuSurface('raised'), 'fixed z-50 max-h-[calc(100dvh-1rem)] overflow-y-auto p-0 outline-hidden')}
       style={{ left: beside.right + GAP, top, width: WIDTH }}
     >
-      <div className="px-3.5 pb-3.5 pt-2.5">
+      {asksRemoval ? <RemoveQuestion task={task} onStay={() => { setAsksRemoval(false); card.current?.focus({ preventScroll: true }); }} /> : <>
+      <div className="px-3.5 py-2.5">
         {isRenaming ? (
           <InlineEditable
             value={name}
@@ -115,14 +116,10 @@ export function WorktreeCard({ task, name, beside, state, stands, endedAtMs, isS
             startsOpen
             ariaLabel={work('rename')}
             dataTestId="worktree-card-rename"
-            onSave={async (typed) => {
-              const why = await workDesk.rename(task.id, typed);
-              setRefusal(why);
-              if (why) throw new Error(why.is);
-            }}
+            onSave={rename.onSave}
             onClosed={() => {
               setIsRenaming(false);
-              setRefusal(null);
+              rename.onClosed();
               card.current?.focus({ preventScroll: true });
             }}
             className="h-7 w-full px-2 text-body-lg leading-body-lg text-[color:var(--color-text-primary)]"
@@ -134,9 +131,10 @@ export function WorktreeCard({ task, name, beside, state, stands, endedAtMs, isS
             <span className="-mr-1.5"><Act testId="worktree-card-rename-press" onPress={() => setIsRenaming(true)}>{work('rename')}</Act></span>
           </div>
         )}
-        {refusal ? <p role="alert" className="mt-1 text-body leading-body text-[color:var(--color-text-primary)]">{refusal.is === 'tooLong' ? work('nameTooLong', { max: refusal.most, count: refusal.count }) : refusalWords(refusal)}</p> : null}
+        {rename.refused ? <p role="alert" className="mt-1 text-body leading-body text-[color:var(--color-text-primary)]">{rename.refused}</p> : null}
       </div>
-      <Body task={task} isWorking={isWorking(state, stands)} isStopping={isStopping} nowMs={nowMs} onSeeFiles={onSeeFiles} />
+      <Body task={task} isStopping={isStopping} nowMs={nowMs} onSeeFiles={onSeeFiles} onRemove={() => setAsksRemoval(true)} />
+      </>}
     </Surface>
   );
 }
@@ -162,47 +160,49 @@ function Ended({ who, sinceMs, nowMs }: { who: string; sinceMs: number; nowMs: n
   return t('worktreeCard.doing', { who, what: t('row.finished', { age: useAge(sinceMs, nowMs).words }) });
 }
 
-function Body({ task, isWorking, isStopping, nowMs, onSeeFiles }: Pick<WorktreeCardProps, 'task' | 'isStopping' | 'nowMs' | 'onSeeFiles'> & { isWorking: boolean }) {
+function Body({ task, isStopping, nowMs, onSeeFiles, onRemove }: Pick<WorktreeCardProps, 'task' | 'isStopping' | 'nowMs' | 'onSeeFiles'> & { onRemove: () => void }) {
   const t = useTranslations('workStatus.worktreeCard');
+  const ofRemoval = useTranslations('workStatus.removal');
   const placeWords = usePlaceWords();
   const pressWords = usePressWords();
-  const sentenceOf = useFailureSentence();
   const press = useSyncExternalStore(taskFolders.subscribe, taskFolders.read).get(task.id);
   const said = pressWords(press);
   const { tidied } = task;
   const lost = lostPlaceOf(task);
-  const isThere = lost === null;
   // Asked again once an agent or a terminal ended, or the folder is back.
-  const facts = useFolderFacts(task.id, isThere && tidied === null && !isOpen(task) ? press?.is ?? '' : null);
+  const facts = useFolderFacts(task.id, lost === null && tidied === null ? `${isOpen(task)} ${press?.is ?? ''}` : null);
   const bringBack = (word: string) => <Button size="sm" variant="outline" data-testid="worktree-card-bring-back" busy={press?.is === 'bringsBack'} busyLabel={t('bringingBack')} onClick={() => void taskFolders.bringBack(task.id)}>{word}</Button>;
+  const remove = <Button size="sm" variant="outline" data-testid="worktree-card-remove" disabled={isUnderWay(press)} onClick={onRemove}>{ofRemoval('press')}</Button>;
   const branch = <Fact icon={GitBranch} name={task.branch} isCode acts={<Copy text={task.branch} testId="worktree-card-copy-branch">{t('copy')}</Copy>} />;
   const copyFolder = <Copy text={task.folder} testId="worktree-card-copy-folder">{t('copyPath')}</Copy>;
-  const folder = (note?: string) => <Fact icon={Folder} name={folderName(task.folder)} isCode note={note} acts={<><Act testId="worktree-card-show" onPress={() => void call('task_folder_show', { task: task.id })}>{t('fileManager', { app: fileManager() })}</Act>{copyFolder}</>} />;
+  const folder = <Fact icon={Folder} name={folderName(task.folder)} isCode acts={<><Act testId="worktree-card-show" onPress={() => void call('task_folder_show', { task: task.id })}>{t('fileManager', { app: fileManager() })}</Act>{copyFolder}</>} />;
 
   if (tidied && lost?.is === 'gone') {
     return (
       <>
-        <Head title={t('tidied')} text={<TidiedAgo atMs={tidied.at} nowMs={nowMs} />} said={said}>{bringBack(t('bringBack'))}</Head>
-        <Band label={t('kept')} isRaised>
+        <Head title={t('tidied')} text={<TidiedAgo atMs={tidied.at} nowMs={nowMs} />} said={said} />
+        <Band isRaised>
           {tidied.files > 0 ? <Fact icon={FileText} name={t('files', { count: tidied.files })} /> : null}
           {branch}
         </Band>
+        <Acts>{bringBack(t('bringBack'))}{remove}</Acts>
       </>
     );
   }
-  if (tidied && isThere) {
+  if (tidied && lost === null) {
     return (
       <>
-        <Head title={t('held', { count: tidied.files })} text={t('heldText')} said={press?.is === 'filesHeld' ? t('stillHeld') : said}>{bringBack(t('giveBack'))}</Head>
+        <Head title={t('held', { count: tidied.files })} text={t('heldText')} said={press?.is === 'filesHeld' ? t('stillHeld') : said} />
         <Band isRaised>
           <Fact icon={FileText} name={t('files', { count: tidied.files })} note={t('heldName')} acts={<Copy text={tidied.name} testId="worktree-card-copy-held">{t('copyHeldName')}</Copy>} />
           {branch}
-          {folder()}
+          {folder}
         </Band>
+        <Acts>{bringBack(t('giveBack'))}</Acts>
       </>
     );
   }
-  if (!isThere) {
+  if (lost !== null) {
     const words = placeWords(task, lost);
     return (
       <>
@@ -215,45 +215,23 @@ function Body({ task, isWorking, isStopping, nowMs, onSeeFiles }: Pick<WorktreeC
       </>
     );
   }
-  if (isOpen(task)) {
-    return (
-      <>
-        <Running task={task} isWorking={isWorking} isStopping={isStopping} />
-        <Band isRaised>{branch}{folder()}</Band>
-      </>
-    );
-  }
-  const read = facts.is === 'read' ? facts.facts : null;
-  const uncommitted = read?.uncommitted ?? null;
-  const files = uncommitted && uncommitted.files > 0 ? <Fact icon={FileText} name={t('uncommitted', { count: uncommitted.files })} note={<Names of={uncommitted.named} />} acts={<Act testId="worktree-card-see" onPress={onSeeFiles}>{t('see')}</Act>} /> : null;
-  if (read?.goes.kind === 'nothing' || facts.is === 'failed') {
-    return (
-      <>
-        <Head title={t('stays')} text={read?.goes.kind === 'nothing' ? <Why why={read.goes.why} /> : facts.is === 'failed' ? sentenceOf(facts.failure, t('stay.untold')).sentence : ''} said={said} />
-        <Band isRaised>{files}{branch}{folder()}</Band>
-      </>
-    );
-  }
-  const ignored = read?.goes.kind === 'folder' ? read.goes.ignored : 0;
-  const kept = (uncommitted?.files ?? 0) + ignored;
-  const isTidying = press?.is === 'tidies';
+  const uncommitted = facts.is === 'read' ? facts.facts.uncommitted : null;
   return (
     <>
-      <Head title={read === null ? t('reads') : t('goes', { count: kept })} text={read === null ? t('readsText') : t('goesText', { count: kept })} said={said}>
-        <Button size="sm" variant="primary" data-testid="worktree-card-tidy" disabled={read === null && !isTidying} busy={isTidying} busyLabel={t('tidying')} onClick={() => void taskFolders.tidy(task.id)}>{t('tidy')}</Button>
-      </Head>
-      <Band label={t('kept')} isRaised>
-        {files}
-        {ignored > 0 ? <Fact icon={FileText} name={t('ignored', { count: ignored })} /> : null}
+      <Band isRaised>
+        {/* Always there, so the card keeps its height once the files are read. */}
+        <Fact icon={FileText} isQuiet={!uncommitted?.files} name={facts.is === 'reads' ? t('reads') : uncommitted === null ? t('stay.untold') : uncommitted.files === 0 ? t('noUncommitted') : t('uncommitted', { count: uncommitted.files })} acts={uncommitted?.files ? <Act testId="worktree-card-see" onPress={onSeeFiles}>{t('see')}</Act> : null} />
         {branch}
+        {folder}
       </Band>
-      <Band label={t('gone')}>{folder(t('comesBack'))}</Band>
+      {said ? <p role="alert" data-testid="worktree-card-said" className="px-3.5 pt-3 text-body leading-body text-[color:var(--color-text-primary)]">{said}</p> : null}
+      {isOpen(task) ? <Running task={task} isStopping={isStopping}>{remove}</Running> : <Acts>{remove}</Acts>}
     </>
   );
 }
 
-/** An agent or a shell runs in it: the way to clear it away begins with ending that. */
-function Running({ task, isWorking, isStopping }: { task: StartedTask; isWorking: boolean; isStopping: boolean }) {
+/** An agent or a shell runs in it: the presses that end it alone, or with all of the task. */
+function Running({ task, isStopping, children }: { task: StartedTask; isStopping: boolean; children: ReactNode }) {
   const t = useTranslations('workStatus.worktreeCard');
   const work = useTranslations('workStatus.startWork');
   const [stopsWhat, setStopsWhat] = useState<'agent' | 'programs' | 'both' | null>(null);
@@ -264,71 +242,18 @@ function Running({ task, isWorking, isStopping }: { task: StartedTask; isWorking
     setStopsWhat(stopped);
   };
   return (
-    <Head title={t('running', { what: what === 'agent' && !isWorking && task.phase.is !== 'making' ? 'resting' : what })} text={stopsWhat ? work('endAsk', { what: stopsWhat }) : t('runningText', { what })}>
-      <Button size="sm" variant="outline" data-testid="worktree-card-end" busy={isStopping} busyLabel={work('stopping')} onClick={() => void end()}>{stopsWhat ? work('endNow') : t('end', { what })}</Button>
-    </Head>
+    <>
+      {stopsWhat ? <p role="alert" className="border-t border-[color:var(--color-divider)] px-3.5 pt-3 text-body leading-body text-[color:var(--color-text-primary)]">{work('endAsk', { what: stopsWhat })}</p> : null}
+      <Acts isJoined={stopsWhat !== null}>
+        <Button size="sm" variant="outline" data-testid="worktree-card-end" busy={isStopping} busyLabel={work('stopping')} onClick={() => void end()}>{stopsWhat ? work('endNow') : t('end', { what })}</Button>
+        {children}
+      </Acts>
+    </>
   );
 }
 
 function TidiedAgo({ atMs, nowMs }: { atMs: number; nowMs: number }) {
   return useTranslations('workStatus.worktreeCard')('tidiedText', { age: useAge(atMs, nowMs).words });
-}
-
-function Why({ why }: { why: WhyItStays }) {
-  const t = useTranslations('workStatus.worktreeCard.stay');
-  if (!('named' in why)) return t(why.kind);
-  return (
-    <>
-      {t(why.kind)}
-      <span className="mt-2 grid grid-cols-[0.875rem_minmax(0,1fr)] gap-x-2">
-        <FileText aria-hidden size={14} className="mt-0.5 text-[color:var(--color-text-tertiary)]" />
-        <span className="text-[color:var(--color-text-primary)]"><Names of={why.named} isWhole /></span>
-      </span>
-    </>
-  );
-}
-
-/** Files by their last name, or `isWhole` where the person has to go and find them. */
-function Names({ of: { paths, more }, isWhole = false }: { of: NamedPaths; isWhole?: boolean }) {
-  const t = useTranslations('workStatus.worktreeCard');
-  return <><span className="font-terminal text-code leading-code wrap-anywhere">{(isWhole ? paths : paths.map((path) => folderName(path))).join(', ')}</span>{more > 0 ? ` ${t('more', { count: more })}` : ''}</>;
-}
-
-function Head({ title, text, said, children }: { title: string; text: ReactNode; said?: string | null; children?: ReactNode }) {
-  return (
-    <div className="-mt-3 px-3.5 pb-3.5">
-      <h2 className="text-title leading-title font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{title}</h2>
-      <div className="mt-0.5 text-body leading-body text-[color:var(--color-text-secondary)]">{text}</div>
-      {children ? <div className="mt-3 grid">{children}</div> : null}
-      {said ? <p role="alert" data-testid="worktree-card-said" className="mt-2.5 text-body leading-body text-[color:var(--color-text-primary)]">{said}</p> : null}
-    </div>
-  );
-}
-
-/** A group edge to edge. What stays stands on the raised ground, what goes on the card's own. */
-function Band({ label, isRaised = false, children }: { label?: string; isRaised?: boolean; children: ReactNode }) {
-  return (
-    <section aria-label={label} className={cn('border-t border-[color:var(--color-divider)] px-3.5 py-2', isRaised && 'bg-[color:var(--color-overlay-2)]')}>
-      {label ? <h3 className="py-1 text-label leading-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{label}</h3> : null}
-      {children}
-    </section>
-  );
-}
-
-/** One thing of the worktree, what can be done with it at the right, and a quieter line under its name. */
-function Fact({ icon: Icon, name, isCode = false, note, acts }: { icon: LucideIcon; name: string; isCode?: boolean; note?: ReactNode; acts?: ReactNode }) {
-  return (
-    <div className="grid grid-cols-[0.875rem_minmax(0,1fr)_auto] grid-rows-[1.75rem_auto] items-center gap-x-2">
-      <Icon aria-hidden size={14} className="text-[color:var(--color-text-tertiary)]" />
-      <span title={name} className={cn('truncate text-[color:var(--color-text-primary)]', isCode ? 'font-terminal text-code leading-code' : 'text-body leading-body')}>{name}</span>
-      <span className="-mr-1.5 flex flex-none items-center">{acts}</span>
-      {note ? <span className="col-start-2 -col-end-1 -mt-0.5 pb-1.5 text-label leading-label text-[color:var(--color-text-tertiary)]">{note}</span> : null}
-    </div>
-  );
-}
-
-function Act({ testId, onPress, children }: { testId: string; onPress: () => void; children: ReactNode }) {
-  return <button type="button" data-testid={testId} onClick={onPress} className={cn('h-6 flex-none whitespace-nowrap rounded-chip px-1.5 text-label leading-label text-[color:var(--color-text-secondary)] transition-colors hover:bg-[color:var(--color-overlay-3)] hover:text-[color:var(--color-text-primary)]', FOCUS_CLASS)}>{children}</button>;
 }
 
 function Copy({ text, testId, children }: { text: string; testId: string; children: ReactNode }) {

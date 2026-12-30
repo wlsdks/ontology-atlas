@@ -9,7 +9,7 @@ use hardened_git::{branches_held, worktree_listing};
 use crate::act_failure::BranchActFailure;
 use crate::refusal::{BranchRefusal, Halted};
 
-pub(super) fn require_not_open(top: &Path, branch: &str) -> Result<(), Halted> {
+pub(crate) fn require_not_open(top: &Path, branch: &str) -> Result<(), Halted> {
     let ask = |args: &[&str]| lone_local_git_read(top, args);
     let listing = worktree_listing(ask, LocalReadFailure::is_refusal)
         .map_err(|_| BranchActFailure::GitStopped)?;

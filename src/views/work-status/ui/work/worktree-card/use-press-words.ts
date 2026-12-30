@@ -15,6 +15,8 @@ export function usePressWords(): (press: FolderPress | undefined) => string | nu
         return t('leftOnDisk', { folder: homeShort(press.folder) });
       case 'filesHeld':
         return t('inTheWay', { count: press.files });
+      case 'stillListed':
+        return t('stillListed');
       case 'failed':
         return sentenceOf(press.failure, t('notKnown')).sentence;
       case 'unknown':

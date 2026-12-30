@@ -54,6 +54,16 @@ impl StartedWork {
     pub fn task_worktree(&self, id: Uuid) -> Result<TaskWorktree, Refusal> {
         self.bring_back();
         self.check_nothing_runs(id)?;
+        self.worktree_now(id)
+    }
+
+    /// The same while an agent or a terminal of the work runs there, to be read alone.
+    pub fn task_worktree_in_use(&self, id: Uuid) -> Result<TaskWorktree, Refusal> {
+        self.bring_back();
+        self.worktree_now(id)
+    }
+
+    fn worktree_now(&self, id: Uuid) -> Result<TaskWorktree, Refusal> {
         let place = self.place_now(id)?;
         let is_there = match place {
             Place::There => true,
@@ -88,6 +98,19 @@ impl StartedWork {
             is_there,
             tidied,
         })
+    }
+
+    /// The main checkout and the branch of a work, whatever runs in its folder.
+    pub fn task_branch(&self, id: Uuid) -> Result<(PathBuf, String), Refusal> {
+        self.bring_back();
+        let (asked, branch) = {
+            let mut held = self.held();
+            let task = held.find(id).ok_or(Refusal::Unknown)?;
+            (task.asked_in(), task.branch.clone())
+        };
+        let checkout = Checkout::granted(&asked, &self.settings)?;
+        let main = checkout.folders.first().ok_or(Refusal::NoRepository)?;
+        Ok((main.path.clone(), branch))
     }
 
     fn check_nothing_runs(&self, id: Uuid) -> Result<(), Refusal> {

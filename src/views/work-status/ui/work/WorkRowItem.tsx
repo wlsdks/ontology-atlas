@@ -1,9 +1,10 @@
-import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { SquareTerminal } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { newestStepOf } from '@/shared/lib/work-status/signals/running-board';
+import { InlineEditable } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { asksSinceDone, type RowStanding } from '../../model/talk/row-standing';
@@ -24,6 +25,7 @@ import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { StateGlyph } from './StateGlyph';
 import { TaskState, type TaskSpell } from './TaskState';
 import { useAgeAt } from './use-age-at';
+import { useRename } from './use-rename';
 import { FOCUS_CLASS, rowClass, rowOnGroundClass, rowPressClass } from './work-classes';
 
 export interface WorkRowItemProps {
@@ -43,6 +45,7 @@ export interface WorkRowItemProps {
   /** Where its mark says enough, the name is only spoken and leaves its room to the state. */
   isAgentNameSeen: boolean;
   isStopping: boolean;
+  isRemoving: boolean;
   /** It was to be taken off the list, and could not be. */
   stayedListed: boolean;
   endedAtMs: number | null;
@@ -65,7 +68,7 @@ export interface WorkRowItemProps {
 }
 
 /** A task of the list, or an agent started elsewhere: its state as a shape, its name, and one line of what it does or asks. */
-export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, project, agentName, isAgentNameSeen, isStopping, stayedListed, endedAtMs, spell, stands: heard, came, changes, continuesThere, nowMs, sessionsReadAtMs, onChoose, onContinue, onCard }: WorkRowItemProps) {
+export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, project, agentName, isAgentNameSeen, isStopping, isRemoving, stayedListed, endedAtMs, spell, stands: heard, came, changes, continuesThere, nowMs, sessionsReadAtMs, onChoose, onContinue, onCard }: WorkRowItemProps) {
   const t = useTranslations('workStatus.startWork');
   const ofAge = useTranslations('workStatus.age');
   const ageAt = useAgeAt();
@@ -86,6 +89,8 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
   const oldStep = oldStepOf(session, nowMs);
   const stillSinceMs = row.kind === 'session' ? stillSinceOf(row.session) : null;
   const age = askedAtMs !== null ? <WaitAge sinceMs={askedAtMs} nowMs={nowMs} /> : waits ? null : came?.ageOfMs != null ? <RowAge sinceMs={came.ageOfMs} nowMs={nowMs} /> : stillSinceMs !== null ? <StillWords sinceMs={stillSinceMs} nowMs={nowMs} /> : oldStep ? ofAge(oldStep.isRunning ? 'for' : 'ago', { age: ageAt(oldStep.sinceMs, nowMs) }) : null;
+  const [isRenaming, setIsRenaming] = useState(false);
+  const rename = useRename(row.key);
   const line = useRef<HTMLLIElement>(null);
   useLayoutEffect(() => {
     const element = line.current;
@@ -113,26 +118,53 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
         aria-current={chosen || undefined}
         title={project ? `${name}, ${project}` : name}
         onClick={onChoose}
-        onKeyDown={onCard && ((event) => { if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) { event.preventDefault(); onCard(line.current!); } })}
+        onDoubleClick={task ? () => setIsRenaming(true) : undefined}
+        onKeyDown={task ? (event) => {
+          if (event.key === 'F2') setIsRenaming(true);
+          else if (onCard && (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) onCard(line.current!);
+          else return;
+          event.preventDefault();
+        } : undefined}
         className={cn('grid min-h-13 grid-cols-[0.875rem_minmax(0,1fr)_auto] content-center items-center gap-x-2.5 gap-y-0.5 py-1.75', rowPressClass, stem === 'worktree' && 'pl-10')}
       >
         <span className="grid size-3.5">{glyph ? <StateGlyph glyph={glyph} isQuiet={came?.isUnread === false} /> : null}</span>
-        <span className={cn('truncate text-body leading-body', (chosen || waits || isUnread) && 'font-[var(--font-weight-emphasis)]', chosen || waits || isUnseen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
+        <span className={cn('truncate text-body leading-body', isRenaming && 'invisible', (chosen || waits || isUnread) && 'font-[var(--font-weight-emphasis)]', chosen || waits || isUnseen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
         <span className={cn('flex max-w-30 items-center gap-1.5 text-label leading-label tabular-nums', chosen ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>
           {project ? <span className="min-w-0 truncate">{project}</span> : null}
           {age === null ? null : <span className={cn('flex-none', waits && 'text-[color:var(--color-status-warning)]')}>{age}</span>}
         </span>
         <span className={cn('col-start-2 -col-end-1 min-w-0', offersGoOn && 'pr-14')}>
-          {isAskedInFull && waits ? <Asked session={session!} /> : (
+          {rename.refused ? <span role="alert" className="block text-label leading-label text-[color:var(--color-text-primary)]">{rename.refused}</span> : isAskedInFull && waits ? <Asked session={session!} /> : (
             <span className="flex items-center gap-1.5">
               {task?.isWithoutAgent && !runsElsewhere(task, session) ? <SquareTerminal size={ICON_SIZE.md} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" /> : <AgentMark tool={session?.agent.tool ?? 'claudeCode'} />}
               {agentName === null ? null : <span data-testid="work-row-agent" title={agentName} className={isAgentNameSeen && !offersGoOn ? 'max-w-20 flex-none truncate text-label leading-label text-[color:var(--color-text-secondary)]' : 'sr-only'}>{agentName}</span>}
-              <span className="min-w-0 flex-1">{cameWords !== null ? <CameState says={cameWords} isRed={came?.says?.is === 'failed' || came?.says?.is === 'failed-at'} isStrong={chosen || isUnread} /> : <TaskState task={task} session={session} ask={ask} chosen={chosen} isStopping={isStopping} stayedListed={stayedListed} endedAtMs={endedAtMs} spell={spell} stands={stands} nowMs={nowMs} />}</span>
+              <span className="min-w-0 flex-1">{cameWords !== null && !isRemoving ? <CameState says={cameWords} isRed={came?.says?.is === 'failed' || came?.says?.is === 'failed-at'} isStrong={chosen || isUnread} /> : <TaskState task={task} session={session} ask={ask} chosen={chosen} isStopping={isStopping} isRemoving={isRemoving} stayedListed={stayedListed} endedAtMs={endedAtMs} spell={spell} stands={stands} nowMs={nowMs} />}</span>
               {(glyph === 'done' || glyph === 'idle') && changes?.kind === 'read' && !(isUnread && cameWords !== null) ? <Lines sum={changes.total} /> : null}
             </span>
           )}
         </span>
       </button>
+      {isRenaming ? (
+        // Over the name, so the letters stay where they stood.
+        <div className={cn('absolute right-2 top-1.25', stem === 'worktree' ? 'left-14.5' : 'left-7.5')}>
+          <InlineEditable
+            value={name}
+            editable
+            allowEmpty
+            startsOpen
+            ariaLabel={t('rename')}
+            dataTestId="work-row-rename"
+            onSave={rename.onSave}
+            onClosed={() => {
+              setIsRenaming(false);
+              rename.onClosed();
+              // A press elsewhere closed it too, and has its own focus.
+              if (document.activeElement === document.body) line.current?.querySelector<HTMLElement>('[data-row-button]')?.focus({ preventScroll: true });
+            }}
+            className="h-6 px-1.5 text-body leading-body text-[color:var(--color-text-primary)]"
+          />
+        </div>
+      ) : null}
       {offersGoOn ? (
         <button type="button" data-testid="work-row-continue" onClick={onContinue} className={cn('absolute bottom-0.75 right-1.25 h-6 rounded-chip px-2 text-label leading-label text-[color:var(--color-text-primary)] transition-colors hover:bg-[color:var(--color-overlay-3)]', FOCUS_CLASS)}>{t('continue')}</button>
       ) : null}

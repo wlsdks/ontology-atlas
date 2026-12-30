@@ -154,7 +154,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const isKnown = state.tasks !== null && !reading;
   const isShown = state.isPlaced || isKnown;
   useEffect(() => () => void desk.leave(), [desk]);
-  const selectedTask = work.rows.find((row) => row.kind === 'task' && row.session !== null && row.session.key === selected?.key)?.key ?? null;
+  const selectedTask = work.rows.find((row) => row.kind === 'task' && state.takenOffAtMs[row.key] === undefined && row.session !== null && row.session.key === selected?.key)?.key ?? null;
   const longestWait = work.rows.find((row) => row.kind === 'task' && waitsForPerson(row.session))?.key ?? null;
   const newest = work.rows.find((row) => row.kind === 'task')?.key ?? NEW_TASK;
   // The first drawing shows it already: a row drawn for another one would slide away under the hand.
@@ -181,7 +181,12 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
 
   // The agent of the open task that just ended is still the task's, not another terminal's.
   const isOpenTasks = work.rows.some((row) => row.kind === 'task' && row.key === state.open && row.session === null && selected !== null && row.here.includes(selected.key));
-  const elsewhere = place === null && selected && !selectedTask && !isOpenTasks ? ([...work.elsewhere, ...listRowsOf(monitor.board, monitor.sessions)].find(({ key }) => key === selected.key) ?? null) : null;
+  // Nor is it one whose task was just deleted or taken off, while the row under it opens.
+  const isOfOneTakenOff = selected !== null && work.rows.some((row) => row.kind === 'task' && state.takenOffAtMs[row.key] !== undefined && row.here.includes(selected.key));
+  useEffect(() => {
+    if (isOfOneTakenOff) go.select(null);
+  }, [isOfOneTakenOff, go]);
+  const elsewhere = place === null && selected && !selectedTask && !isOpenTasks && !isOfOneTakenOff ? ([...work.elsewhere, ...listRowsOf(monitor.board, monitor.sessions)].find(({ key }) => key === selected.key) ?? null) : null;
   const openTask = state.isPlaced ? state.open : isKnown ? opensFirst : null;
   const shown = elsewhere || place ? null : (work.rows.find((row) => row.kind === 'task' && row.key === openTask) ?? null);
   const chosen = elsewhere?.key ?? shown?.key ?? null;
@@ -590,7 +595,6 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
               void desk.continueTask(id);
             }}
             onPutBack={(id) => void desk.putBack(id)}
-            onGone={(id) => void desk.forget(id)}
           />
         ) : null}
         <div className="flex min-w-0 flex-1">

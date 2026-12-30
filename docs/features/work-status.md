@@ -140,8 +140,8 @@ on the right, under
   the request it says to answer in the terminal. A press opens its terminal.
   While the hand or the keyboard is in the list no row moves or grows,
   but each says its new state at once.
-- **The conversation.** The middle shows what was said to the agent and what it
-  said, as Markdown. The steps between two texts fold to one chip of each kind
+- **The conversation.** A task opens on its agent's terminal; the conversation, a press away,
+  shows what was said to the agent and what it said, as Markdown. The steps between two texts fold to one chip of each kind
   (files changed, commands, files read, other tools), which names the first files or the
   command, how many more there are, and what was not usual, such as `1 failed`, or
   `1 failed, then passed` where the same command went through later. A press opens the steps under the chips, a command to its whole text and
@@ -222,7 +222,8 @@ on the right, under
   report stays, and its first line and the row say how that later turn ended, or that it works now.
 - **Ask for a report.** A switch in Settings › New task, on at first, has
   a start put one sentence behind the message, shown there word for word. An empty message
-  and a command such as `/review` get none.
+  and a command such as `/review` get none. The sentence tells the agent to leave the headings out where it did
+  no work, as after a greeting, and a report whose four headings all say None is shown as the answer above it.
   In the conversation the message shows the person's own words; one folded line under them, *Atlas
   asked for a report*, opens to what Atlas put behind them.
 - **What is left to do.** On top stands the same card as beside an agent in another terminal, for the task's own worktree, in the open project: while it rests, by the same mark as its row, the
@@ -253,8 +254,8 @@ on the right, under
   ([which ones](./git.md#secrets-in-shown-code)). The text is held in memory only and dropped when it closes.
 - **More terminals.** `+` on the right opens a plain one in the same folder; at
   most twelve are open across all tasks. Leaving the screen ends none.
-- **End, and quit.** The menu at the task's name holds its branch, Rename and
-  End. End stops the task's programs and asks while one runs, naming the agent, what runs in
+- **End, and quit.** The menu at the task's name holds its branch, Rename,
+  End and [Delete task](#the-card-of-a-worktree). End stops the task's programs and asks while one runs, naming the agent, what runs in
   the task's terminals, or both; the folder and the branch stay. Quitting with terminals open asks first.
 - **Come back.** After Atlas was closed the row says **Stopped**. The stage shows
   what was said in the task, to read, at its end; the message box under it says that the task is
@@ -342,26 +343,28 @@ the tasks, whatever is open.
 
 A right-click on a task (`Shift+F10` or the menu key on its row) opens a card beside the row. It says whose
 work it is and since when it rests, and gives its branch and its folder: copy either, or show the folder in
-Finder. **Rename** gives the task another name there.
+Finder. **Rename** gives the task another name there, as does a double click on its row, or `F2`.
 
 | The worktree | What the card says and offers |
 |---|---|
-| Its agent or a terminal runs | it stays while they do; **End agent**, which asks first where a program would be cut off |
-| It rests | how many files will be kept, what stays and what goes; **Clear away now** |
-| Something in it would be lost | why it stays, with the files' names, and no press |
-| It was cleared away | when, and what is kept; **Bring back** |
+| It is there | how many files are not committed, its branch and its folder; **End agent** while one runs, which asks first where a program would be cut off, and **Delete task** |
+| It was cleared away, and the task was not deleted | when, and what is kept; **Bring back** and **Delete task** |
 | It was cleared away, and something else stands at its place now | to move that elsewhere, how many files are kept, and the path; **Bring back** once the place is free |
 | It is back, and other content stood in the way of kept files | how many are kept still; **Put files back**, and **Copy Git name** for an agent to get them by where the press cannot |
 
-**Clear away now** removes the folder alone. The branch stays, and what is not committed is kept in this
-computer's Git first: changed files, new ones, and those Git ignores, such as notes or generated files. Only
-what a package manager or a build makes again goes for good: `node_modules`, Cargo's `target` and any cache
-marked as one. **Bring back** makes the same folder again at the same place, with those files as they were,
-also after a restart of Atlas; the task goes on in it. A folder stays while anything in it could not be
-kept: a file whose name may hold a secret and that the branch's newest commit does not have, ignored, new or staged, more than 200 MB of ignored files, another
-repository inside it, or an edit that Git was told to pass over. The project's own folder and one on Atlas's list are never cleared away, and nothing is
-without a press. While files are kept the task cannot be taken off the list. Not on Windows, where Atlas
-cannot tell which programs work in a folder.
+**Delete task**, there and in the menu of the task's tab, asks first and names what goes: uncommitted files and
+files Git ignores by name, and how many commits no other branch has. A box keeps the branch. It then ends what
+runs, clears the worktree away and leaves the row for ten seconds with **Put back**, which makes the same folder
+again at the same place with those files as they were. After that the kept files, the branch and the row are
+gone, and commits that only the branch had with them. The task under it in the list opens at once. The base branch and a branch open in another
+folder always stay. Closing Atlas within the ten seconds leaves the task as cleared away.
+
+A worktree with anything that could not be put back is not deleted, and the question says why: a file whose name may
+hold a secret and that the branch's newest commit does not have, ignored, new or staged, more than 200 MB of ignored files, another
+repository inside it, or an edit that Git was told to pass over. Its task can be taken off the list. Only what a package
+manager or a build makes again is not put back: `node_modules`, Cargo's `target` and any cache marked as one. The
+project's own folder and one on Atlas's list are never deleted, and nothing is without a press. Not on Windows,
+where Atlas cannot tell which programs work in a folder.
 
 ## The bar at the foot of the window
 

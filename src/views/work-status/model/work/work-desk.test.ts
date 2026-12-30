@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { plannedStart, scriptedStartedWork, startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { StartedTask, StartedWorkLink, StartPreview, StartRequest, TaskTerminal, Told } from '@/shared/lib/started-work/started-work-link';
 
+import { quietFolders } from './project-desk.fixture';
 import { boxOf, createWorkDesk, endsWithAtlas, NEW_TASK, PUT_BACK_WITHIN_MS, shownPlainOf, canGoOn, plainTerminalsOf, stageTerminalOf } from './work-desk';
 import { type AgentDoing } from '@/widgets/work-monitor';
 
@@ -30,7 +31,8 @@ function deskOver(tasks: StartedTask[], calls: Partial<StartedWorkLink> = {}) {
   let id = 0;
   const asks = { report: true };
   const runsProgram = vi.fn(async (): Promise<boolean | null> => null);
-  return { asks, end, runsProgram, desk: createWorkDesk({ link, open, end, runsProgram, now: () => clock.nowMs, newId: () => `box-${(id += 1)}`, asksReport: () => asks.report }), link, listed, open, opened, clock };
+  const folders = { tidy: vi.fn(async (_task: string) => true), bringBack: vi.fn(async (_task: string) => {}), letGo: vi.fn(async (_task: string, _deletesBranch: boolean) => true) };
+  return { asks, end, runsProgram, folders, desk: createWorkDesk({ folders, link, open, end, runsProgram, now: () => clock.nowMs, newId: () => `box-${(id += 1)}`, asksReport: () => asks.report }), link, listed, open, opened, clock };
 }
 
 describe('the desk', () => {
@@ -460,6 +462,66 @@ describe('ending and taking off', () => {
     expect(desk.read()).toMatchObject({ takenOffAtMs: {}, refusal: { task: startedTask.id, why: { is: 'busy' } } });
   });
 
+  it('opens the row under the one that left the list, or the one over the last', async () => {
+    const [over, under] = [{ ...startedTask, id: 'over' }, { ...startedTask, id: 'under' }];
+    const { desk } = deskOver([over, startedTask, under]);
+    await desk.refresh();
+    desk.keepLook({ order: [over.id, startedTask.id, 'of-another-app', under.id], root: '' });
+    desk.openTask(startedTask.id);
+    void desk.takeOff(startedTask.id);
+    expect(desk.read().open).toBe(under.id);
+    void desk.takeOff(under.id);
+    expect(desk.read().open).toBe(over.id);
+    void desk.takeOff(over.id);
+    expect(desk.read().open).toBe(NEW_TASK);
+  });
+
+  it('goes on with what the list says after End, also where another read asked again meanwhile', async () => {
+    const running = { ...startedTask, terminals: [claude] };
+    const { desk, folders, listed, link } = deskOver([running], { end: vi.fn(async () => { listed.tasks = [{ ...startedTask, terminals: [{ ...claude, isRunning: false }] }]; return { is: 'done', value: { is: 'over', stillRun: 0 } } as const; }) });
+    await desk.refresh();
+    // The read after End is under way as Monitor's clock asks again.
+    vi.mocked(link.list).mockImplementationOnce(async () => {
+      queueMicrotask(() => void desk.refresh());
+      await new Promise((go) => setTimeout(go));
+      return { is: 'done', value: listed.tasks };
+    });
+    vi.mocked(link.list).mockImplementationOnce(() => new Promise(() => {}));
+    expect(await desk.removeTask(running.id, true)).toBe(true);
+    expect(folders.tidy).toHaveBeenCalledOnce();
+  });
+
+  it('removes a task once its agent has ended and its folder is gone, and lets go of the rest only when nothing can be put back', async () => {
+    const running = { ...startedTask, terminals: [claude] };
+    const { desk, folders, listed, link } = deskOver([running], { end: vi.fn(async () => { listed.tasks = [{ ...startedTask, terminals: [{ ...claude, isRunning: false }] }]; return { is: 'done', value: { is: 'over', stillRun: 0 } } as const; }) });
+    await desk.refresh();
+    desk.openTask(running.id);
+    expect(await desk.removeTask(running.id, true)).toBe(true);
+    expect(link.end).toHaveBeenCalledExactlyOnceWith(running.id);
+    expect(folders.tidy).toHaveBeenCalledExactlyOnceWith(running.id);
+    expect(desk.read()).toMatchObject({ takenOffAtMs: { [running.id]: 1000 }, open: NEW_TASK });
+    await desk.putBack(running.id);
+    expect(folders.bringBack).toHaveBeenCalledExactlyOnceWith(running.id);
+    expect(desk.read()).toMatchObject({ takenOffAtMs: {}, removed: {}, open: running.id });
+    expect(link.putBack, 'its line never went').not.toHaveBeenCalled();
+    await desk.removeTask(running.id, false);
+    await desk.forget(running.id);
+    expect(folders.letGo).toHaveBeenCalledExactlyOnceWith(running.id, false);
+    expect(link.takeOff).not.toHaveBeenCalled();
+  });
+
+  it('keeps the row of a task whose folder stays, or that could not go for good', async () => {
+    const { desk, folders } = deskOver([startedTask]);
+    await desk.refresh();
+    folders.tidy.mockResolvedValueOnce(false);
+    expect(await desk.removeTask(startedTask.id, true)).toBe(false);
+    expect(desk.read()).toMatchObject({ takenOffAtMs: {}, removed: {} });
+    await desk.removeTask(startedTask.id, true);
+    folders.letGo.mockResolvedValueOnce(false);
+    await desk.forget(startedTask.id);
+    expect(desk.read()).toMatchObject({ takenOffAtMs: {}, removed: {} });
+  });
+
   it('takes the kept line away at the press, and writes it back only after that', async () => {
     const calls: string[] = [];
     let isRemoved = () => {};
@@ -508,7 +570,7 @@ describe('ending and taking off', () => {
     const takeOff = vi.fn<StartedWorkLink['takeOff']>(async () => ({ is: 'refused', why: { is: 'busy' } }));
     const link = scriptedStartedWork({ list: async () => ({ is: 'done', value: [{ ...startedTask, terminals: [] }] }), takeOff });
     const onForgotten = vi.fn();
-    const desk = createWorkDesk({ link, open: vi.fn(), end: vi.fn(), runsProgram: vi.fn(), now: () => 0, newId: () => 'box', asksReport: () => true, onForgotten });
+    const desk = createWorkDesk({ folders: quietFolders, link, open: vi.fn(), end: vi.fn(), runsProgram: vi.fn(), now: () => 0, newId: () => 'box', asksReport: () => true, onForgotten });
     await desk.forget(startedTask.id);
     expect(onForgotten).not.toHaveBeenCalled();
     takeOff.mockResolvedValue({ is: 'done', value: null });

@@ -443,6 +443,13 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       return ends;
     };
 
+    /** Deleting a task and putting it back, as Rust changes its line. */
+    let pressedTask = "";
+    const onTask = ({ task }: { task: string }) => {
+      pressedTask = task;
+      return { shown: null };
+    };
+    const change = (task: string, patch: Partial<StartedTask>) => tasks.splice(tasks.findIndex(({ id }) => id === task), 1, { ...tasks.find(({ id }) => id === task)!, ...patch });
     let wantedTask = "";
     const acts: ActFakes = {
       ended_session_go_on: {
@@ -455,6 +462,27 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
           if (code !== undefined) return [{ kind: "not-done", failure: { code, class: "not-now", retry: { kind: "ask" } } }];
           tasks.push({ ...goesOnAs!.task, id: wantedTask });
           return [{ kind: "done", did: "in-a-terminal" }];
+        },
+      },
+      task_folder_tidy: {
+        offer: (given) => ({ ...onTask(given), shown: { files: 5 } }),
+        press: () => {
+          change(pressedTask, { place: { is: "gone", branchIsThere: true }, tidied: { at: Date.now(), files: 5, name: "refs/atlas/held/sample" } });
+          return [{ kind: "done", did: { kind: "whole" } }];
+        },
+      },
+      task_folder_bring_back: {
+        offer: onTask,
+        press: () => {
+          change(pressedTask, { place: null, tidied: null });
+          return [{ kind: "done", did: { kind: "whole" } }];
+        },
+      },
+      task_folder_let_go: {
+        offer: onTask,
+        press: () => {
+          tasks.splice(tasks.findIndex(({ id }) => id === pressedTask), 1);
+          return [{ kind: "done", did: "whole" }];
         },
       },
       work_status_cleanup: {
@@ -645,6 +673,8 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       tickets_list: () => ({ kind: "read", rows: [], stamp: "none", hasMore: false, isStillReading: false }) as never,
       tickets_stamp: () => ({ stamp: "none" }),
       started_work_places: () => ({ kind: "read", places: [] }),
+      task_folder_facts: () => ({ uncommitted: { files: 3, named: { paths: ["README.md", "docs/install.md"], more: 1 } }, goes: { kind: "folder", ignored: { files: 2, named: { paths: [".DS_Store", "notes/draft.md"], more: 0 } } } }),
+      task_branch_facts: () => ({ kind: "goes", onlyHere: 2 }),
       terminal_awaits_line: () => ({ awaits: true }),
       code_folder_refs: () => ({ kind: "read", refs: structuredClone(refs) }),
       rule_versions: () => ({ kind: "read", rules: { versions: [], next: 1, folder: { kind: "new" }, canBeUsedHere: true } }),
@@ -728,6 +758,11 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     const startedWork: Record<string, (args: Args) => unknown> = {
       started_work_list: () => ({ is: "done", value: structuredClone(tasks) }),
       started_work_lost: () => ({ is: "done", value: [] }),
+      started_work_end: ({ task }) => {
+        const { terminals } = tasks.find(({ id }) => id === task)!;
+        change(String(task), { terminals: terminals.map((terminal) => ({ ...terminal, isRunning: false, agent: terminal.agent && { is: "ended", status: 0 } })), canContinue: true });
+        return { is: "done", value: { is: "over", stillRun: 0 } };
+      },
       started_work_open_terminal: ({ task }) => {
         const id = `${String(task)}-${ownTerminals.length + 1}`;
         ownTerminals.push(id);
