@@ -440,6 +440,31 @@ define_class!(
             }
         }
 
+        /// No file panel for a page behind another tab: the person is somewhere else by then.
+        #[unsafe(method(webView:runOpenPanelWithParameters:initiatedByFrame:completionHandler:))]
+        fn wants_a_file(
+            &self,
+            view: &AnyObject,
+            asks: &AnyObject,
+            frame: &AnyObject,
+            answers: &Block<dyn Fn(*const AnyObject)>,
+        ) {
+            if self.ivars().seat.window().is_none() {
+                answers.call((std::ptr::null(),));
+            } else {
+                // SAFETY: the same message, with what it was called with.
+                unsafe {
+                    let _: () = msg_send![
+                        &*self.ivars().shows,
+                        webView: view,
+                        runOpenPanelWithParameters: asks,
+                        initiatedByFrame: frame,
+                        completionHandler: answers
+                    ];
+                }
+            }
+        }
+
         /// Never the mouse. WebKit refuses as well where no delegate answers this, which nothing public says.
         #[unsafe(method(_webViewDidRequestPointerLock:completionHandler:))]
         fn wants_the_mouse(&self, _view: &AnyObject, answers: &Block<dyn Fn(Bool)>) {

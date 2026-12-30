@@ -49,6 +49,7 @@ describe('the web page of a browser tab', () => {
     expect(seat).toMatch(/== RESPONDER\) \{\s*acts\.seat\.guards_the_keyboard\(\);/);
     expect(page).toMatch(/let Some\(place\) = place else \{\s*page\.keyboard\.borrow_mut\(\)\.hides\(\);\s*seated\.goes_out\(\);/);
     expect(seat, 'a macOS without the unpublished name still has the guard').toMatch(/respondsToSelector\(sel!\(_setShouldSuppressFirstResponderChanges:\)\)/);
+    expect(seat).toMatch(/fn wants_a_file\([^]*?seat\.window\(\)\.is_none\(\) \{\s*answers\.call\(\(std::ptr::null\(\),\)\);/);
     expect(page + seat, 'a hidden view still takes the keyboard for its page').not.toContain('setHidden');
   });
 
