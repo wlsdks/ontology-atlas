@@ -33,6 +33,14 @@ const answerOf = ({ stands, turns }: TalkView): string | null => (stands === 'an
 
 const isSomethingMissingAbove = ({ earlier, letGo, hasUnheardPast }: TalkView, isEarlierLost: boolean) => isEarlierLost || (earlier === 0 && (letGo > 0 || hasUnheardPast));
 
+const topIn = (scroller: HTMLElement, group: HTMLElement) => group.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+/** The first part of the talk in sight, and where it stands. */
+function readIn(scroller: HTMLElement, column: HTMLElement | null) {
+  const { top } = scroller.getBoundingClientRect();
+  const group = [...(column?.querySelectorAll<HTMLElement>('[data-talk-group]') ?? [])].find((one) => one.getBoundingClientRect().bottom > top);
+  return group ? { group, at: topIn(scroller, group) } : null;
+}
+
 const doingOf = ({ stands }: TalkView): Doing => (stands === 'works' ? 'works' : stands === 'asks' || stands === 'asks-elsewhere' ? 'waits' : null);
 
 export interface TalkWordsProps {
@@ -71,19 +79,21 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
   const { look, pinned } = usePinnedWords(scrollerRef, columnRef, groups, (talk?.earlier ?? 0) > 0 || (talk?.letGo ?? 0) > 0 || talk?.hasUnheardPast === true);
 
   // Lines that come or go above the reader leave what is read where it is.
-  const placeBefore = useRef<{ height: number; top: number } | null>(null);
+  const placeBefore = useRef<{ height: number; top: number; read: { group: HTMLElement; at: number } | null } | null>(null);
   useEffect(() => store.hearTopMoves(() => {
     const scroller = scrollerRef.current;
-    placeBefore.current = scroller && { height: scroller.scrollHeight, top: scroller.scrollTop };
-  }), [store, scrollerRef]);
+    placeBefore.current = scroller && { height: scroller.scrollHeight, top: scroller.scrollTop, read: readIn(scroller, columnRef.current) };
+  }), [store, scrollerRef, columnRef]);
   const first = talk?.lines[0]?.id;
   useLayoutEffect(() => {
     const [before, scroller] = [placeBefore.current, scrollerRef.current];
     if (before === null || !scroller) return;
+    placeBefore.current = null;
+    // What is read says itself how far it went: the height also changes under it.
+    if (before.read?.group.isConnected) return keepPlace(topIn(scroller, before.read.group) - before.read.at);
     // Where every line became another one the box fell back to its top.
     const moved = scroller.scrollTop - before.top;
     keepPlace(scroller.scrollHeight - before.height - moved);
-    placeBefore.current = null;
   }, [first, isStandIn, keepPlace, scrollerRef]);
 
   const loadEarlier = useCallback(() => {
