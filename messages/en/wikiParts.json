@@ -5,32 +5,29 @@
     "find": "Find a part, a reason, a page",
     "pages": "Pages",
     "sources": "Sources",
-    "none": "None yet",
     "back": "Back to parts",
-    "all": "Show all {count}",
     "noGroup": "Without a domain",
     "topFolder": "Top folder",
-    "otherFolders": "Other folders",
     "found": "{count, plural, =0 {Nothing found} one {# found} other {# found}}",
     "reasons": "Reasons",
     "parts": "Parts",
     "finding": "Looking through the commits",
-    "findFailed": "The commits could not be looked through."
+    "findFailed": "The commits could not be looked through.",
+    "documents": "Pages and sources",
+    "fold": "Fold {name}",
+    "unfold": "Unfold {name}"
   },
   "first": {
     "title": "What changed lately, and why",
-    "lede": "The reasons written in commits. Press a part to see why all of its code is as it is.",
+    "lede": "The reasons written in commits.",
     "today": "Today",
     "yesterday": "Yesterday",
-    "more": "{count, plural, one {Show # more part} other {Show # more parts}}",
-    "quiet": "None of the last commits says why in words. Choose a part on the left to see which changes wrote it."
+    "quiet": "None of the last commits says why in words. Choose a part on the left to see which changes wrote it.",
+    "open": "See this part"
   },
   "part": {
-    "now": "Of {total, number} lines today",
     "why": "Why it is this way",
-    "newest": "Newest reason: {day}",
     "wrong": "What went wrong here",
-    "rest": "{count, plural, one {Show the change that wrote the rest} other {Show the # changes that wrote the rest}}",
     "restMore": "{count, plural, one {Show # more change} other {Show # more changes}}",
     "files": "{count, plural, one {and # more file} other {and # more files}}",
     "lines": "{count, plural, one {# line} other {# lines}}",
@@ -42,7 +39,10 @@
     "gone": "The last commit holds no code of this part.",
     "cut": "This clone holds only the newest history, so nothing tells who wrote the older lines. After <c>{command}</c> their reasons appear by themselves.",
     "unread": "{count, plural, one {# file could not be read, or is too long, and is left out.} other {# files could not be read, or are too long, and are left out.}}",
-    "undated": "Day not known"
+    "undated": "Day not known",
+    "standing": "{count, plural, one {# line still in the code} other {# lines still in the code}}",
+    "others": "Other changes",
+    "count": "{count, number}"
   },
   "empty": {
     "commit": "Reasons gather from your first commit",

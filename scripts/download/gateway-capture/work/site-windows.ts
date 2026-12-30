@@ -142,6 +142,8 @@ async function openWiki(page: Page, { locale, words }: SiteShot) {
   });
   await openMapOnApp(page, `/${locale}/topology/?guides=off`);
   await page.getByTestId("app-nav-rail-item-library").click();
+  // A narrow window shows the titles alone until one is pressed.
+  await page.getByTestId("wiki-title").first().click();
   await page.getByTestId("wiki-recent-change").click();
   await page.getByTestId("wiki-change-said").first().waitFor();
 }
