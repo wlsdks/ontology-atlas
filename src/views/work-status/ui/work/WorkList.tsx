@@ -117,7 +117,9 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
   const stemOf = (row: WorkRow): StemPlace => (row.kind === 'session' && (row.session.agent.worktreeId === null || ownFolders.has(row.session.agent.worktreeId)) ? 'own' : 'worktree');
   useRowGlide(pane, [...rows, ...outside].map(({ key }) => `${key}:${inFull.includes(key)}`).join());
   const [card, setCard] = useState<{ task: string; beside: DOMRect } | null>(null);
-  const cardRow = card && list.rows.find(({ key }) => key === card.task && state.takenOffAtMs[key] === undefined);
+  // Put back, the task comes with its row alone, not with the card its deletion was pressed in.
+  if (card && state.takenOffAtMs[card.task] !== undefined) setCard(null);
+  const cardRow = card && list.rows.find(({ key }) => key === card.task);
   const item = (row: WorkRow, stem?: StemPlace) => (
     <WorkRowItem
       key={row.key}

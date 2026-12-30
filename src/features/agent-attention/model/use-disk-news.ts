@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import type { RuleNews } from '@/shared/contract/work-status';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
-import { computerPanel } from '@/shared/lib/work-status/computer-panel';
+import { computerPanel } from '@/shared/lib/work-status/bar-panels';
 import { readRuleNews } from '@/shared/lib/work-status/tauri-build-output';
 import { useToast } from '@/shared/ui';
 

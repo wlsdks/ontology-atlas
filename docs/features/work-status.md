@@ -374,10 +374,16 @@ website has none.
 
 | Part | What it says | A press |
 |---|---|---|
-| Plan use, at the left | for each Claude account with a figure, how much of its 5-hour and weekly plan is used, the account of new tasks first; one, two or three of them by the width of the window, then **+1**; with no figure yet, what brings the first one: signing in to Claude, or starting work with it | opens the accounts in Agents |
+| Plan use, at the left | for each Claude account with a figure, how much of its 5-hour and weekly plan is used, the account of new tasks first; one, two or three of them by the width of the window, then **+1**; with no figure yet, what brings the first one: signing in to Claude, or starting work with it | raises the panel of the plans |
 | **Worktrees** | how many there are, and what is left in them, on hover | opens the worktree board in Work |
 | **This computer** | CPU and memory as shares, and how many ports are open | raises the panel of this computer |
 | **61 GB left on disk**, in Work, only while the disk runs short | the space that is left | raises the same panel |
+
+**The panel of the plans** rises over its line and lists every Claude account, the one of new tasks first: for each
+limit how much is used, how long until it starts anew, and from 85 % on in amber. Figures more than an hour old are
+drawn back and say when they were read. An account without a figure says why: none came yet, nobody is signed in, the
+last answer brought none, the shell decides the account, or its folder is not there. **Manage accounts** opens them in
+Agents. It closes as the panel of this computer does, and only one of the two is open at a time.
 
 **This computer** is a panel, not a screen: it rises from the bar over whatever is open and is as high as
 what it says. The address does not change. The same press, Escape, a press beside it or another screen

@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
-import { computerPanel } from '@/shared/lib/work-status/computer-panel';
+import { computerPanel } from '@/shared/lib/work-status/bar-panels';
 import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 
 import en from '../../../../../messages/en.json';

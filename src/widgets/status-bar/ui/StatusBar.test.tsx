@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useAgentAccounts } from '@/features/agent-accounts';
 import type { AccountRow, AccountUsage } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { twoAccounts } from '@/shared/lib/agent-accounts/agent-accounts.fixture';
+import { computerPanel, usagePanel } from '@/shared/lib/work-status/bar-panels';
 import type { ComputerLine, ThisComputer } from '@/shared/lib/work-status/this-computer';
 import type { WorkInTheBar } from '@/shared/lib/work-status/work-in-the-bar';
 import { waitFor } from '@/tests/helpers/wait-for';
@@ -25,7 +26,7 @@ const figures = (percent: number): AccountUsage => ({ is: 'figures', fiveHour: {
 const [terminal, work] = twoAccounts.accounts as [AccountRow, AccountRow];
 
 function draw() {
-  const presses = { onComputer: vi.fn(), onTrees: vi.fn(), onUsage: vi.fn() };
+  const presses = { onComputer: vi.fn(), onTrees: vi.fn(), onManageAccounts: vi.fn() };
   render(<IntlProvider locale="en" messages={en}><StatusBar isComputerOpen={false} isOnComputer={false} isOnTrees={false} {...presses} /></IntlProvider>);
   return presses;
 }
@@ -36,6 +37,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  usagePanel.close();
+  computerPanel.close();
   vi.restoreAllMocks();
 });
 
@@ -87,22 +90,68 @@ it('names the space that is left only while the disk runs short, and each press 
   expect(presses.onComputer).toHaveBeenCalledOnce();
 });
 
-it('shows the plan of an account that told its figures, the one of new tasks first, and of nobody who is signed out', async () => {
+it('names in the line only accounts with figures, the one of new tasks first', async () => {
   told.accounts = [
     { ...work, usage: figures(91.4) },
     { ...terminal, usage: figures(43) },
     { ...work, id: 'left', name: 'Left', isSignedOut: true, usage: figures(12) },
     { ...work, id: 'gone', name: 'Gone', folderIsThere: false, usage: figures(12) },
   ];
-  const { onUsage } = draw();
+  draw();
   const usage = await screen.findByTestId('status-bar-usage');
   expect([...usage.querySelectorAll('[data-account]')].map((each) => each.getAttribute('data-account'))).toEqual(['computer']);
   // A narrow window names one; the other is counted, and told in the words of the press.
   expect(usage).toHaveTextContent('+1');
   expect(usage.getAttribute('aria-label')).toMatch(/43%.*Work, 5-hour 91%/);
   expect(usage.getAttribute('aria-label')).not.toMatch(/Left|Gone/);
-  fireEvent.click(usage);
-  expect(onUsage).toHaveBeenCalledOnce();
+});
+
+it('raises what each account has left over the screen, and leads to the accounts only by its own press', async () => {
+  told.accounts = [
+    { ...work, id: 'old', usage: { is: 'figures', fiveHour: null, weekly: { percent: 88, resetsAt: Date.now() + 86_400_000 }, readAt: Date.now() - 2 * 3_600_000 } },
+    { ...terminal, usage: figures(91.4) },
+    { ...work, id: 'new', name: 'New', usage: { is: 'afterAnswer' } },
+    { ...work, id: 'left', name: 'Left', isSignedOut: true, usage: figures(12) },
+  ];
+  const { onManageAccounts } = draw();
+  const line = await screen.findByTestId('status-bar-usage');
+  expect(line).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(line);
+  const panel = screen.getByRole('dialog', { name: en.statusBar.usagePanel });
+  expect(line).toHaveAttribute('aria-expanded', 'true');
+  const rowOf = (id: string) => panel.querySelector(`[data-account="${id}"]`);
+  expect(panel.querySelector('[data-account]')).toBe(rowOf('computer'));
+  expect(rowOf('computer')).toHaveTextContent(/For new tasks5-hour91% usedresets in 1 h/);
+  // Hours old, so it says when it was read and asks for nothing.
+  expect(rowOf('old')).toHaveTextContent(/Weekly88% usedas of/);
+  expect(rowOf('new')).toHaveTextContent(en.statusBar.noFigure);
+  expect(rowOf('left')).toHaveTextContent(en.statusBar.signedOut);
+  expect(rowOf('left')).not.toHaveTextContent('12%');
+  expect(panel).toHaveTextContent(en.statusBar.figureComes);
+  expect(onManageAccounts).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByTestId('usage-manage-accounts'));
+  expect(onManageAccounts).toHaveBeenCalledOnce();
+  expect(line).toHaveAttribute('aria-expanded', 'false');
+});
+
+it('takes the panel away on Escape, a press beside it and the other panel, and gives the keyboard back', async () => {
+  told.accounts = [{ ...terminal, usage: figures(43) }];
+  draw();
+  const line = await screen.findByTestId('status-bar-usage');
+  const isUp = () => line.getAttribute('aria-expanded') === 'true';
+  const press = () => fireEvent.click(line);
+  press();
+  expect(screen.getByTestId('usage-panel')).toHaveFocus();
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+  expect([isUp(), document.activeElement === line]).toEqual([false, true]);
+  press();
+  fireEvent.pointerDown(document.body);
+  expect(isUp()).toBe(false);
+  press();
+  act(() => computerPanel.open());
+  expect([isUp(), computerPanel.isOpen()]).toEqual([false, true]);
+  press();
+  expect([isUp(), computerPanel.isOpen()]).toEqual([true, false]);
 });
 
 it("calls the terminal's account by the name it was given, as soon as it is given", async () => {
@@ -118,13 +167,13 @@ it("calls the terminal's account by the name it was given, as soon as it is give
   expect(usage).not.toHaveTextContent('Terminal account');
 });
 
-it('says what brings the first figure, and leads there', async () => {
+it('says what brings the first figure, and shows whose it is', async () => {
   told.accounts = [{ ...terminal, usage: { is: 'afterAnswer' } }, { ...work, isSignedOut: true }];
-  const { onUsage } = draw();
+  draw();
   const line = await screen.findByTestId('status-bar-usage');
   expect(line).toHaveTextContent(en.statusBar.usageAfterWork);
   fireEvent.click(line);
-  expect(onUsage).toHaveBeenCalledOnce();
+  expect(screen.getByTestId('usage-panel')).toHaveTextContent(en.statusBar.noFigure);
   cleanup();
   told.accounts = [{ ...terminal, isSignedOut: true }, { ...work, isSignedOut: true }];
   draw();
@@ -140,7 +189,7 @@ it('has no line for plans where the shell decides the account, since no press he
 
 it('is the open page on the page of the computer, where it raises no dialog', () => {
   tell(calm);
-  const presses = { onComputer: vi.fn(), onTrees: vi.fn(), onUsage: vi.fn() };
+  const presses = { onComputer: vi.fn(), onTrees: vi.fn(), onManageAccounts: vi.fn() };
   render(<IntlProvider locale="en" messages={en}><StatusBar isComputerOpen={false} isOnComputer isOnTrees={false} {...presses} /></IntlProvider>);
   const button = screen.getByTestId('work-computer');
   expect(button).toHaveAttribute('aria-current', 'page');

@@ -398,12 +398,7 @@
       "afterFirstTask": "作業を一度始めると、5時間と週間の使用量が表示されます",
       "none": "前回の回答に使用量がありませんでした。「作業」で次の回答が届くと、もう一度確認します",
       "codex": "Codexの使用量はまだ表示できません",
-      "codexInMenuBar": "使用量はメニューバーで確認できます",
-      "resetsIn": {
-        "days": "{days}日{hours, plural, =0 {} other {#時間}}後にリセット",
-        "hours": "{hours}時間{minutes, plural, =0 {} other {#分}}後にリセット",
-        "minutes": "{minutes}分後にリセット"
-      }
+      "codexInMenuBar": "使用量はメニューバーで確認できます"
     },
     "refused": {
       "otherAccount": "別のアカウントのフォルダーです。",

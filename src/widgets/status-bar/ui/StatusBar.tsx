@@ -2,15 +2,18 @@ import { useLayoutEffect, type MouseEvent } from 'react';
 import { GitBranch, Monitor, Plug } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
+import { usePlanUsage } from '@/features/agent-accounts';
 import { cn } from '@/shared/lib/cn';
 import { hostPlatformFrom } from '@/shared/lib/desktop-shell/host-platform';
 import { useLoadReadEnabled } from '@/shared/lib/preferences/work-status-preferences';
+import { usagePanel, useIsUsagePanelOpen } from '@/shared/lib/work-status/bar-panels';
 import { useThisComputer, type ThisComputer } from '@/shared/lib/work-status/this-computer';
 import { useWorkInTheBar } from '@/shared/lib/work-status/work-in-the-bar';
 
 import { BAR_ITEM_CLASS } from './bar-item';
 import { Gauge } from './Gauge';
 import { PlanUsageLine } from './PlanUsageLine';
+import { UsagePanel } from './UsagePanel';
 
 /** The bar's own height, for what hangs at the foot of the window and has to stand above it. */
 const HEIGHT_PX = 32;
@@ -24,7 +27,7 @@ export interface StatusBarProps {
   isOnTrees: boolean;
   onComputer: () => void;
   onTrees: () => void;
-  onUsage: () => void;
+  onManageAccounts: () => void;
 }
 
 /** The second press of a double click would take back what the first one opened. */
@@ -33,11 +36,13 @@ const once = (press: () => void) => (event: MouseEvent) => {
 };
 
 /** Along the foot of the window on every screen of the app: how much of the plans is used, and what this computer does. */
-export function StatusBar({ isComputerOpen, isOnComputer, isOnTrees, onComputer, onTrees, onUsage }: StatusBarProps) {
+export function StatusBar({ isComputerOpen, isOnComputer, isOnTrees, onComputer, onTrees, onManageAccounts }: StatusBarProps) {
   const t = useTranslations('statusBar');
   const isLoadOn = useLoadReadEnabled();
   const computer = useThisComputer(isLoadOn);
   const work = useWorkInTheBar();
+  const isUsageOpen = useIsUsagePanelOpen();
+  const plans = usePlanUsage(isUsageOpen);
   // Known without a reading, which nobody asks for while it is off.
   const isUnreadLinux = !isLoadOn && hostPlatformFrom(navigator.userAgent) === 'linux';
   useLayoutEffect(() => {
@@ -46,8 +51,10 @@ export function StatusBar({ isComputerOpen, isOnComputer, isOnTrees, onComputer,
     return () => void style.removeProperty(HEIGHT_VAR);
   }, []);
   return (
+    <>
+    <UsagePanel accounts={plans.listed} nowMs={plans.nowMs} onManageAccounts={onManageAccounts} />
     <section aria-label={t('label')} data-testid="status-bar" className="z-10 flex flex-none items-center justify-between gap-4 bg-[color:var(--color-canvas)] px-2 text-label leading-label text-[color:var(--color-text-tertiary)]" style={{ height: HEIGHT_PX }}>
-      <PlanUsageLine onOpen={onUsage} />
+      <PlanUsageLine plans={plans} isOpen={isUsageOpen} onPress={once(usagePanel.toggle)} />
       <span className="ml-auto flex flex-none items-center gap-1">
         {/* First, so that what stands always keeps its place when this comes and goes. */}
         {work?.freeGb == null ? null : <button type="button" data-testid="work-disk" data-place="computer" onClick={once(onComputer)} className={cn(BAR_ITEM_CLASS, 'tabular-nums text-[color:var(--color-status-warning)]')}>{t('diskLow', { free: work.freeGb })}</button>}
@@ -63,6 +70,7 @@ export function StatusBar({ isComputerOpen, isOnComputer, isOnTrees, onComputer,
         )}
       </span>
     </section>
+    </>
   );
 }
 

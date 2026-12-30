@@ -12,7 +12,7 @@ import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
 import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { arrivingSession } from '@/shared/lib/navigation/session-arrival';
-import { useIsComputerPanelOpen } from '@/shared/lib/work-status/computer-panel';
+import { useIsComputerPanelOpen } from '@/shared/lib/work-status/bar-panels';
 import { terminalAccount } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { useSavedRules, versionToAskAbout } from '@/shared/lib/started-work/saved-rules';
 import { newWorktreeWindow } from '@/shared/lib/work-status/new-worktree-window';

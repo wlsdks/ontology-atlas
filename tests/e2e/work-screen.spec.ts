@@ -57,6 +57,7 @@ test.describe("Work at 1040 x 720", () => {
     await left.getByTestId("work-put-back").click();
     await expect(row).toBeVisible();
     await expect(left).toHaveCount(0);
+    await expect(page.getByTestId("worktree-card"), "the card it was deleted from stays closed").toHaveCount(0);
     await remove();
     await expect(left).toContainText("Deleted");
     await expect(left).toHaveCount(0, { timeout: 15_000 });
