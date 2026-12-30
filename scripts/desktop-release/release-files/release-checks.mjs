@@ -1,6 +1,6 @@
 /**
- * Every run a release of one commit reads, each with how it is judged and how it is started, in two
- * stages: what needs no macOS runner, and what does. Each verdict is the release's own code's
+ * Every run a release of one commit reads, each with how it is judged and how it is started. Each
+ * verdict is the release's own code's
  * (`require-green-ci`, `find-release-files`), on the commit and on its exact Git tree.
  */
 import { spawnSync } from "node:child_process";
@@ -100,10 +100,15 @@ const releaseFiles = (target, name) => ({
   },
 });
 
-/** The stages in their order. A macOS runner is the scarcest, so nothing asks for one until all else is green. */
-export const stagesOf = (target) => [
-  { name: "what needs no macOS runner", checks: [pullRequestRuns(target), fullChecks(target), browserSuite(target), rustChecks(target, RUST_WITHOUT_MAC), releaseFiles(target, "windowsAndLinux")] },
-  { name: "what needs one", checks: [rustChecks(target, RUST_ON_MAC), releaseFiles(target, "macos")] },
+/** In no order: a macOS runner can take over an hour to come, so it is asked for with the rest. */
+export const checksOf = (target) => [
+  pullRequestRuns(target),
+  fullChecks(target),
+  browserSuite(target),
+  rustChecks(target, RUST_WITHOUT_MAC),
+  rustChecks(target, RUST_ON_MAC),
+  releaseFiles(target, "windowsAndLinux"),
+  releaseFiles(target, "macos"),
 ];
 
 /** Dispatches the check's workflow on the ref; throws with the command to type when GitHub refuses. */

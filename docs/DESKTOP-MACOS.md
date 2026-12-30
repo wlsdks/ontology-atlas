@@ -312,16 +312,18 @@ A run that fails is dispatched again with the same tag at the same commit; a fix
 it needs lands on `main` and is cut as the next version or `-beta.N`.
 
 Prepare the version branch as soon as it contains all of `main` and its own last
-commit is pushed, and leave it running in the background. It works in two
-stages (`scripts/desktop-release/release-files/release-checks.mjs`):
+commit is pushed, and leave it running in the background. It starts all of this
+at once (`scripts/desktop-release/release-files/release-checks.mjs`):
 
-1. What needs no macOS runner starts at once: the full-set `checks.yml`, the
-   whole browser suite, the Rust tests on Windows and Linux, and the Windows and
-   Linux files, each built, scanned, installed and opened. The pull request's own
-   run belongs here too: `pnpm pr:ci <number>` starts it, and without that the
-   landing would wait for it at the end.
-2. Only when all of that is green, the macOS Rust tests and the macOS files,
-   where the app is built, opened and measured with its window closed.
+- the full-set `checks.yml` and the whole browser suite;
+- the Rust tests on Windows and Linux, and those on macOS;
+- the Windows and Linux files and the macOS files, each built, scanned, installed
+  and opened, the macOS app also measured with its window closed.
+
+The macOS work waits for nothing else: a hosted macOS runner can take over an
+hour to come, so asking for it last put that wait at the end of every release.
+The pull request's own run belongs here too: `pnpm pr:ci <number>` starts it, and
+without that the landing would wait for it at the end.
 
 It starts only what is missing. When a run is red it stops and names every red
 one, with the command that reruns the failed jobs alone, and what is still going:
