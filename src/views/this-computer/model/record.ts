@@ -3,7 +3,7 @@ import { pidOfAgentKey } from '@/shared/lib/work-status/signals/running-board';
 
 import type { MonitorSession } from '@/widgets/work-monitor';
 
-import type { ChartChoice, Unit } from '../../model/chart-choice';
+import type { Unit } from './chart-choice';
 
 /**
  * What the chart draws of the load history: values where they were read, and a named stretch
@@ -13,8 +13,6 @@ import type { ChartChoice, Unit } from '../../model/chart-choice';
 const MINUTE_MS = 60_000;
 /** macOS counts memory in binary gigabytes, so a 64 GB Mac reads 64. */
 const BYTES_PER_GB = 1024 ** 3;
-/** A record shorter than this keeps to the right of the chart, so that its first points do not stretch across all of it. */
-const SHOWN_AT_LEAST_MS = MINUTE_MS;
 /** Samples come every 5 s; further apart than this, one or more were not read. */
 const NEXT_SAMPLE_WITHIN_MS = 12_000;
 
@@ -23,37 +21,17 @@ export interface TimeWindow {
   toMs: number;
 }
 
-export interface ShownWindow extends TimeWindow {
-  /** The span chosen, or the one the record is growing into. */
-  minutes: 5 | 15;
-  /** The record does not fill the span yet, so the axis begins at the first reading. */
-  growing: boolean;
-}
-
-/** When the first figure of a record came, while its beginning is still kept. */
-function firstReadAtMs({ moments, startedAtMs }: LoadHistory): number | null {
-  if (startedAtMs === null || moments[0]?.atMs !== startedAtMs) return null;
-  return moments.find(moment => !('missing' in moment) && moment.mac.cores !== null)?.atMs ?? startedAtMs;
-}
-
-/**
- * What is shown: the span the person chose, whole; else everything recorded, up to fifteen minutes.
- * It ends at the newest sample while that is fresh.
- */
-export function windowOf(history: LoadHistory, nowMs: number, span: ChartChoice['span']): ShownWindow {
-  const last = history.moments.at(-1);
-  const fresh = last !== undefined && !('missing' in last && last.missing === 'closed') && nowMs - last.atMs <= NEXT_SAMPLE_WITHIN_MS;
-  const toMs = fresh ? last.atMs : nowMs;
-  const firstMs = firstReadAtMs(history);
-  const recordedMs = firstMs === null ? (history.startedAtMs === null ? 0 : Infinity) : toMs - firstMs;
-  const minutes = span ?? (recordedMs >= 5 * MINUTE_MS ? 15 : 5);
-  const growing = span === null && firstMs !== null && recordedMs < minutes * MINUTE_MS;
-  return { fromMs: toMs - (growing ? Math.max(SHOWN_AT_LEAST_MS, recordedMs) : minutes * MINUTE_MS), toMs, minutes, growing };
+/** The last `minutes`, ending at the newest sample while that is fresh. */
+export function windowOf({ moments }: LoadHistory, nowMs: number, minutes: 5 | 15): TimeWindow {
+  const last = moments.at(-1);
+  const isFresh = last !== undefined && !('missing' in last && last.missing === 'closed') && nowMs - last.atMs <= NEXT_SAMPLE_WITHIN_MS;
+  const toMs = isFresh ? last.atMs : nowMs;
+  return { fromMs: toMs - minutes * MINUTE_MS, toMs };
 }
 
 export interface Moment {
   atMs: number;
-  /** Cores or GB: the computer's, or the one session's when one is charted. */
+  /** Cores or GB of the whole computer. */
   value: number;
   /** Each session's share, in the order of the sessions given. */
   parts: readonly number[];
@@ -80,11 +58,8 @@ function sessionAmount(usages: ReadonlyMap<number, Usage>, atMs: number, { agent
   return amountOf(usages.get(pid), unit);
 }
 
-/**
- * The window's values, for this computer split by `sessions` or for `only` one session. A session
- * that did not run has no line and no hatch then: the computer was read. O(moments x sessions).
- */
-export function recordOf(history: LoadHistory, sessions: readonly MonitorSession[], only: MonitorSession | null, unit: Unit, { fromMs, toMs }: TimeWindow): LoadRecord {
+/** The window's values split by `sessions`, and the stretches of it with none. O(moments x sessions). */
+export function recordOf(history: LoadHistory, sessions: readonly MonitorSession[], unit: Unit, { fromMs, toMs }: TimeWindow): LoadRecord {
   const runs: Moment[][] = [];
   const unread: Unread[] = [];
   let run: Moment[] | null = null;
@@ -112,24 +87,19 @@ export function recordOf(history: LoadHistory, sessions: readonly MonitorSession
     lastReadAtMs = moment.atMs;
     missing = false;
     closed = false;
-    const parts = (only ? [only] : sessions).map(session => sessionAmount(moment.sessions, moment.atMs, session, unit));
-    const value = only ? parts[0]! : total;
-    if (value === null) {
-      run = null;
-      continue;
-    }
+    const parts = sessions.map(session => sessionAmount(moment.sessions, moment.atMs, session, unit) ?? 0);
     if (run === null) {
       run = [];
       runs.push(run);
     }
-    run.push({ atMs: moment.atMs, value, parts: parts.map(part => part ?? 0) });
+    run.push({ atMs: moment.atMs, value: total, parts });
   }
   if (lastReadAtMs === null || missing || toMs - lastReadAtMs > NEXT_SAMPLE_WITHIN_MS) missedUntil(toMs);
   const shown = runs.map(each => each.filter((moment, index) => moment.atMs >= fromMs || (each[index + 1]?.atMs ?? -Infinity) >= fromMs));
   return { runs: shown.filter(each => each.length > 0), unread };
 }
 
-/** Every value inside the window, oldest first: what the crosshair, the peaks and the scale look at. */
+/** Every value inside the window, oldest first: what the crosshair, the high and the scale look at. */
 export const momentsIn = ({ runs }: LoadRecord, { fromMs }: TimeWindow): Moment[] => runs.flat().filter(moment => moment.atMs >= fromMs);
 
 /** The moment read nearest to `atMs`; `null` where nothing was read. */
@@ -154,50 +124,25 @@ export function movedTo(moments: readonly Moment[], atMs: number | null, move: M
   return (moments.find(moment => moment.atMs >= here + MINUTE_MS) ?? moments[last]!).atMs;
 }
 
-export interface Scale {
-  top: number;
-  ticks: readonly number[];
-}
-
-/** The first step at or above the high with 2 % of air, up to all of the computer; never under 2 cores for it or 0.5 for a session. */
-export function scaleOf(high: number, capacity: number, unit: Unit, single: boolean): Scale {
-  const steps = (unit === 'cpu' ? [0.5, 1, 2, 4, 8] : [1, 2, 4, 8, 16, 32, 64, 128, 256]).filter(step => step < capacity);
-  const lowest = unit === 'cpu' && !single ? 2 : 0;
-  const top = steps.find(step => step >= lowest && step >= high * 1.02) ?? capacity;
-  const thirds = unit === 'cpu' && top === capacity && top % 3 === 0;
-  return { top, ticks: thirds ? [top / 3, (top / 3) * 2, top] : [top / 2, top] };
-}
-
 /** Below this a value reads 0.0. */
 export const NAMED_FROM = 0.05;
+/** Of fewer moments none is a high yet. */
+const MOMENTS_FOR_HIGH = 6;
+/** A session that held less than this is not who made the high. */
+const HOLDS_FROM: Record<Unit, number> = { cpu: 0.3, memory: 0.1 };
+/** Under this a session has no line of its own in the chart. */
+export const DRAWN_FROM = HOLDS_FROM;
 
-export interface Peak {
+export interface High {
   moment: Moment;
-  /** The window's highest value. */
-  high: boolean;
+  /** The session that held most then. */
+  holder: MonitorSession | null;
 }
 
-/** The climbs worth a name, highest first: the high always, others over 30 % of it that stand highest within 9 % of the span. */
-export function peaksOf(moments: readonly Moment[], { fromMs, toMs }: TimeWindow, single: boolean): Peak[] {
-  const high = moments.reduce<Moment | null>((best, moment) => (best === null || moment.value > best.value ? moment : best), null);
-  if (high === null || high.value < NAMED_FROM) return [];
-  const floor = Math.max(high.value * 0.3, single ? 0.3 : 2.5);
-  const reachMs = (toMs - fromMs) * 0.09;
-  const others = moments.filter(moment => {
-    if (moment === high || moment.value < floor) return false;
-    return !moments.some(other => Math.abs(other.atMs - moment.atMs) < reachMs && (other.value > moment.value || (other.value === moment.value && other.atMs < moment.atMs)));
-  });
-  return [{ moment: high, high: true }, ...others.sort((a, b) => b.value - a.value).map(moment => ({ moment, high: false }))].slice(0, single ? 3 : 4);
+/** The window's highest value, the newest of equal ones; `null` of too few moments. */
+export function highOf(moments: readonly Moment[], sessions: readonly MonitorSession[], unit: Unit): High | null {
+  const moment = moments.reduce<Moment | null>((best, each) => (best === null || each.value >= best.value ? each : best), null);
+  if (moment === null || moments.length < MOMENTS_FOR_HIGH || moment.value < NAMED_FROM) return null;
+  const most = moment.parts.reduce((best, part, index) => (part > (moment.parts[best] ?? 0) ? index : best), 0);
+  return { moment, holder: (moment.parts[most] ?? 0) > HOLDS_FROM[unit] ? (sessions[most] ?? null) : null };
 }
-
-export interface Holder {
-  session: MonitorSession;
-  value: number;
-}
-
-/** Every session that held a quarter or more of `moment`, the largest first; none when none did. */
-export const holdersOf = (moment: Moment, sessions: readonly MonitorSession[]): Holder[] =>
-  sessions
-    .map((session, index) => ({ session, value: moment.parts[index] ?? 0 }))
-    .filter(({ value }) => value > 0 && value >= moment.value / 4)
-    .sort((a, b) => b.value - a.value);

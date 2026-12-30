@@ -2,7 +2,6 @@
   "title": "이 컴퓨터",
   "view": {
     "overview": "한눈에",
-    "chart": "지난 15분",
     "ports": "포트",
     "cleanUp": "정리"
   },
@@ -23,7 +22,6 @@
     "rustBuild": "Rust 빌드",
     "preview": "화면 미리보기"
   },
-  "heaviest": "지금 가장 많이 써요",
   "openSession": "세션 열기",
   "morePrograms": "{count}개 더",
   "quietFor": "{age}째 조용",
@@ -246,7 +244,7 @@
     "commit": "커밋",
     "wentQuiet": "조용해짐",
     "serverStarted": "서버 켜짐",
-    "high": "{unit} 최고 {value}",
+    "high": "{measure} 최고 {value}{unit, select, cpu { 코어} other { GB}}",
     "highWhile": "{number}번 세션, {kind} 중",
     "runningNow": "지금 돌리는 것",
     "did": "한 일",

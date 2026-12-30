@@ -12,10 +12,13 @@ import { SESSIONS_AWAITED_MS } from '@/widgets/work-monitor/ui/bar/use-shown-rea
 import { idleDisk } from '@/widgets/work-monitor/ui/resources/disk-run';
 
 import en from '../../../../../messages/en.json';
-import { Overview, OverviewToCome, type Side } from './Overview';
+import { Overview, OverviewToCome } from './Overview';
 
 vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-beforeEach(() => void vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(1000));
+beforeEach(() => {
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(1000);
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+});
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -33,9 +36,16 @@ const SAMPLE: LoadRead = {
 const CORELESS: LoadRead = { ...SAMPLE, mac: { ...MAC, cpuCores: null }, sessions: { 301: { cpuCores: null, memoryBytes: GB, groups: [] } } };
 
 function Page({ openTab = () => undefined, load, sample = SAMPLE, ...more }: { openTab?: () => void; load?: Partial<WorktreeLoadState>; sample?: LoadRead | null } & Partial<Monitor>) {
-  const [side, setSide] = useState<Side>('glance');
+  const [showsAll, setShowsAll] = useState(false);
+  const [session, select] = useState<string | null>(null);
   const monitor = monitorOf({ sessions: [sessionOf(1)], load: { ...LOAD_PENDING, status: sample ? 'read' : 'pending', sample, ...load }, ...more });
-  return <IntlProvider locale="en" messages={en}><Overview monitor={{ ...monitor, go: { ...monitor.go, openTab } }} disk={idleDisk(monitor.root)} side={side} onSide={setSide} onCleanUp={() => undefined} /></IntlProvider>;
+  const selected = monitor.sessions.find(({ key }) => key === session) ?? null;
+  return (
+    <IntlProvider locale="en" messages={en}>
+      <Overview monitor={{ ...monitor, selected, go: { ...monitor.go, openTab, select } }} disk={idleDisk(monitor.root)} chart={{ unit: 'cpu', span: 15, session, at: null, choose: () => undefined }}
+        showsAll={showsAll} onShowAll={setShowsAll} onPort={() => undefined} onCleanUp={() => undefined} onWork={() => undefined} />
+    </IntlProvider>
+  );
 }
 
 const figuresOf = (row: HTMLElement) => within(row).getAllByTestId('computer-figure').map((figure) => Number.parseFloat(figure.textContent!));
@@ -57,64 +67,64 @@ it('has rows whose figures add up to the figures over them, folded and unfolded'
 it('unfolds the other programs in their place, keeps the focus on the press, and folds them with Escape', () => {
   render(<Page />);
   const press = screen.getByTestId('computer-more-programs');
-  expect(screen.getByTestId('computer-programs-rest')).toHaveTextContent('2 other programs');
+  expect(screen.getByTestId('computer-programs-rest')).toHaveTextContent('4 other programs');
   press.focus();
   fireEvent.click(press);
   expect(press).toHaveFocus();
   expect(press).toHaveAttribute('aria-expanded', 'true');
   fireEvent.keyDown(document.body, { key: 'Escape' });
   expect(press).toHaveAttribute('aria-expanded', 'false');
-  expect(screen.getAllByTestId('computer-program')).toHaveLength(7);
+  expect(screen.getAllByTestId('computer-program')).toHaveLength(5);
 });
 
-it('leads from the one that uses most to its session', () => {
+it('opens a session beside the list, leads to it in Work, and gives the row its focus back on Escape', () => {
   const openTab = vi.fn();
   render(<Page openTab={openTab} />);
-  fireEvent.click(screen.getByRole('button', { name: `${en.thisComputer.openSession}: Sample session 1` }));
+  const row = screen.getByRole('button', { name: 'No. 1 Sample session 1' });
+  fireEvent.click(row);
+  expect(row).toHaveAttribute('aria-current', 'true');
+  expect(screen.getAllByTestId('computer-kind')).toHaveLength(2);
+  fireEvent.click(screen.getByTestId('computer-open-session'));
   expect(openTab).toHaveBeenCalledWith('sessions', { session: 'k1' });
+  fireEvent.keyDown(document.body, { key: 'Escape' });
+  expect(row).toHaveFocus();
+  expect(row).not.toHaveAttribute('aria-current');
 });
 
-it('shows what one or two sessions run, and of more only once it is asked for', () => {
-  const { unmount } = render(<Page />);
-  const unfold = () => screen.getByRole('button', { name: 'Sample session 1' });
-  expect(unfold()).toHaveAttribute('aria-expanded', 'true');
-  unmount();
-  const { 301: held } = SAMPLE.sessions;
-  render(<Page root="/three" sessions={[1, 2, 3].map((number) => sessionOf(number))} sample={{ ...SAMPLE, sessions: { 301: held!, 302: held!, 303: held! } }} />);
-  expect(unfold()).toHaveAttribute('aria-expanded', 'false');
-  fireEvent.click(unfold());
-  expect(unfold()).toHaveAttribute('aria-expanded', 'true');
-});
-
-it('says that the CPU is being measured, and never 0 or a heaviest one, while there is no rate', () => {
+it('says that the CPU is being measured, and never 0, while there is no rate', () => {
   render(<Page sample={CORELESS} />);
-  expect(screen.getByTestId('computer-table')).toHaveTextContent(en.workStatus.resources.measuringCpu);
-  expect(screen.queryByTestId('computer-heaviest')).toBeNull();
-  expect(screen.queryAllByTestId('computer-row-cores')).toEqual([]);
-  expect(figuresOf(screen.getByTestId('computer-session'))).toEqual([1]);
+  expect(screen.getByTestId('computer-bar-cores')).toHaveTextContent(en.workStatus.resources.measuringCpu);
+  expect(within(screen.getByTestId('computer-session')).getAllByTestId('computer-figure').map((figure) => figure.textContent)).toEqual(['-', '1.0']);
 });
 
 it('shows the totals the foot of the window says until its own reading is there', () => {
-  tellThisComputer(SAMPLE);
-  const { unmount } = render(<IntlProvider locale="en" messages={en}><OverviewToCome /></IntlProvider>);
-  const hasTotals = () => {
-    expect(screen.getByTestId('computer-bar-cores')).toHaveTextContent('9.0');
-    expect(screen.getByTestId('computer-bar-gb')).toHaveTextContent('31.0');
-    expect(screen.getByTestId('computer-reading')).toBeVisible();
-  };
-  hasTotals();
-  unmount();
-  render(<Page root="/told" sample={null} reading />);
-  hasTotals();
+  vi.useFakeTimers();
+  try {
+    tellThisComputer(SAMPLE);
+    const { unmount } = render(<IntlProvider locale="en" messages={en}><OverviewToCome minutes={15} /></IntlProvider>);
+    const hasTotals = () => {
+      expect(screen.getByTestId('computer-bar-cores')).toHaveTextContent('9.0');
+      expect(screen.getByTestId('computer-bar-gb')).toHaveTextContent('31.0');
+      expect(screen.queryByTestId('computer-reading')).toBeNull();
+      act(() => vi.advanceTimersByTime(200));
+      expect(screen.getByTestId('computer-reading')).toBeVisible();
+    };
+    hasTotals();
+    unmount();
+    render(<Page root="/told" sample={null} reading />);
+    hasTotals();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('waits a moment for the sessions, so that both land together, and then shows the programs without them', () => {
   vi.useFakeTimers();
   try {
     render(<Page reading sessions={[]} root="/late" />);
-    expect(screen.queryByTestId('computer-table')).toBeNull();
+    expect(screen.queryByTestId('computer-programs')).toBeNull();
     act(() => vi.advanceTimersByTime(SESSIONS_AWAITED_MS));
-    expect(screen.getAllByTestId('computer-program')).toHaveLength(9);
+    expect(screen.getAllByTestId('computer-program')).toHaveLength(5);
   } finally {
     vi.useRealTimers();
   }
@@ -126,11 +136,11 @@ it('comes back with what it showed, says how old it is, and forgets it after ten
     render(<Page />).unmount();
     const { unmount } = render(<Page sample={null} reading />);
     expect(screen.getByTestId('computer-left-age')).toBeVisible();
-    expect(screen.getAllByTestId('computer-program')).toHaveLength(7);
+    expect(screen.getAllByTestId('computer-program')).toHaveLength(5);
     unmount();
     vi.advanceTimersByTime(10_000);
     render(<Page sample={null} reading />);
-    expect(screen.queryByTestId('computer-table')).toBeNull();
+    expect(screen.queryByTestId('computer-programs')).toBeNull();
   } finally {
     vi.useRealTimers();
   }

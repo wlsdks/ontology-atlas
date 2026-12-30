@@ -97,7 +97,7 @@ const trailOf = (endMs: number, samples: readonly SampleSession[]): StepTrailRea
   })),
 });
 
-export interface TimelineOptions extends Pick<OpenOptions, "width" | "height" | "locale"> {
+export interface TimelineOptions extends Pick<OpenOptions, "width" | "height" | "locale" | "buildOutput"> {
   samples?: readonly SampleSession[];
   /** Seconds recorded before the end; fifteen minutes by default. */
   recordedS?: number;
@@ -120,7 +120,7 @@ export async function openTimeline(page: Page, { samples = FIVE, recordedS = 900
   const sessions = world.sessions.map((session, index) => ({ ...session, toolUses: usesOf(index, END_MS) }));
   await openWorkStatus(page, world.rows, world.activity, { sessions, load: null, view: "chart", width: 1440, height: 900, ...options });
   await setTrail(page, trailOf(END_MS, samples));
-  await expect(page.getByTestId("timeline-chart")).toBeVisible();
+  await expect(page.getByTestId("computer-overview")).toBeVisible();
   await page.clock.pauseAt(startMs + 1000);
   if (hidden) {
     await passTime(page, recordedS, hidden[0], loadOf);

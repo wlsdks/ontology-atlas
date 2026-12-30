@@ -21,7 +21,7 @@ export interface FeedEvent {
 const INK: Record<NonNullable<FeedEvent['tone']>, string> = {
   plain: 'text-[color:var(--color-text-primary)]',
   waits: 'text-[color:var(--color-status-warning)]',
-  failed: 'text-[color:var(--workshop-act-text)]',
+  failed: 'text-[color:var(--color-danger-text)]',
 };
 /** Of a file's path, what never gives way: about its name. */
 const FILE_END = 24;
@@ -29,7 +29,7 @@ const FILE_END = 24;
 function Detail({ text, face, after }: NonNullable<FeedEvent['detail']>) {
   const code = 'font-terminal text-code leading-caption';
   return (
-    <span title={text} className={cn('flex h-4.5 min-w-0 items-center gap-1.5 text-body leading-caption text-[color:var(--color-text-secondary)]')}>
+    <span title={text} className="flex h-4.5 min-w-0 items-center gap-1.5 text-body leading-caption text-[color:var(--color-text-tertiary)]">
       <span className={cn('flex min-w-0', face !== 'words' && code)}>
         {face === 'file' ? <MiddleCut name={text} keepEnd={FILE_END} wholeUpTo={FILE_END + 8} /> : <span className="min-w-0 truncate">{text}</span>}
       </span>

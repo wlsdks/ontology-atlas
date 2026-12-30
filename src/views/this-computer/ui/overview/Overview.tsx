@@ -4,217 +4,236 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { useRowGlide } from '@/shared/lib/list-rows/use-row-glide';
 import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
+import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
 import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
-import { Button } from '@/shared/ui';
-import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
-import { factsOf, leadOf, sumOf, useProgramName, useRoundAge, useShownReading, useToldFacts, type DiskRun, type Facts, type Monitor, type ProgramFacts } from '@/widgets/work-monitor';
+import { factsOf, useFrozen, useRoundAge, useShownReading, useToldFacts, type DiskRun, type Monitor } from '@/widgets/work-monitor';
 
-import { holdGlance, NOTHING_HELD, sessionGroupsOf, type Held } from '../../model/glance';
-import { splitOf } from '../../model/split';
-import { LoadOff } from '../LoadOff';
-import { DiskBar, DiskLine } from './DiskBar';
-import { LoadBar } from './LoadBar';
-import { ProgramIcon } from './program-icon';
-import { Amounts, COLUMNS, GroupHead, PROGRAM_INK, Row, TOGETHER_INK } from './Row';
-import { SessionRow, useSince } from './SessionRows';
+import type { Chart } from '../../model/chart-choice';
+import { holdGlance, NOTHING_HELD, programRoom, sessionGroupsOf, sessionsAlone } from '../../model/glance';
+import { momentAt, windowOf } from '../../model/record';
+import { storyOf, usesAt } from '../../model/story';
+import { useBox, useBoxOf } from '../chart/Drawing';
+import { MomentCard } from '../chart/MomentCard';
+import { CHART_HEIGHT } from '../chart/paint-chart';
+import { TimeChart } from '../chart/TimeChart';
+import { AreaHead } from '../frame/AreaParts';
+import { Box, rowClass, Strip } from '../frame/Box';
+import { Panes } from '../frame/Panes';
+import { FigureHeads } from './cells';
+import { HappenedArea } from './HappenedArea';
+import { SessionArea } from './SessionArea';
+import { SessionBox } from './SessionRows';
+import { SunkRows } from './SunkRows';
+import { TopBox } from './TopBox';
 
-/** Whether every program Rust named has a row, or only the heaviest. */
-export type Side = 'glance' | 'programs';
-
-/** Sessions show what they run while there are no more than these. */
-const UNFOLDED_AT_MOST = 2;
-const AGENTS_SHOWN = 5;
-
-const Toggle = ({ isOpen, onPress, testId, name }: { isOpen: boolean; onPress: () => void; testId: string; name: string }) => {
-  const own = useTranslations('thisComputer');
-  const words = own(isOpen ? 'showLess' : 'showAll');
-  return <Button size="sm" variant="ghost" data-testid={testId} aria-expanded={isOpen} aria-label={`${words}: ${name}`} onClick={onPress} className="whitespace-nowrap">{words}</Button>;
-};
-
-function LeftAge({ readAtMs, nowMs }: { readAtMs: number; nowMs: number }) {
-  const own = useTranslations('thisComputer');
-  const age = useRoundAge(readAtMs, nowMs);
-  return <span data-testid="computer-left-age" className="whitespace-nowrap text-[color:var(--color-text-primary)]">{own('readAgo', { age })}</span>;
-}
-
-/** Who holds the CPU and the memory: a row each, all on one scale, and together what the bars above say. */
-function Table({ facts, held, monitor, side, onSide, onLight, canOpen }: {
-  facts: Facts;
-  held: Held;
-  monitor: Monitor;
-  side: Side;
-  onSide: (side: Side) => void;
-  onLight: (key: string | null) => void;
-  /** The sessions are those of now, and not of before the page was left. */
-  canOpen: boolean;
-}) {
-  const t = useTranslations('workStatus');
-  const own = useTranslations('thisComputer');
-  const nameOf = useProgramName();
-  const since = useSince();
-  const { nowMs, go } = monitor;
-  const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(new Map());
-  const [isQuietOpen, setQuietOpen] = useState(false);
-  const [areAgentsOpen, setAgentsOpen] = useState(false);
-  const list = useRef<HTMLDivElement>(null);
-  const showsAll = side === 'programs';
-  useScreenEscape(showsAll, () => onSide('glance'));
-
-  const { active, quiet } = sessionGroupsOf(facts.sessions, nowMs);
-  const reach = held.reach || 1;
-  const lead = facts.isWhole ? held.lead : null;
-  const lit = { reach, onLight };
-  const sum = (rows: Parameters<typeof sumOf>[0]) => sumOf(rows, facts);
-  const usesOf = ({ uses }: { uses: Facts['system'] | null }) => uses;
-
-  const programs = new Map((facts.programs ?? []).map((program) => [program.key, program]));
-  const rowsOf = (keys: readonly string[]) => keys.map((key) => programs.get(key)).filter((program): program is ProgramFacts => program !== undefined);
-  const beside = rowsOf(held.others);
-  const shown = [...rowsOf(held.standing), ...(showsAll ? beside : [])];
-  const together = [...(showsAll ? [] : beside.map(usesOf)), facts.rest?.uses ?? null];
-  const others = (showsAll ? 0 : beside.length) + (facts.rest?.programs ?? 0);
-  const canUnfold = beside.length > 0;
-
-  const agents = areAgentsOpen ? facts.agents : facts.agents.slice(0, AGENTS_SHOWN);
-  const agentsBeside = facts.agents.slice(agents.length);
-  useRowGlide(list, [active, quiet].map((group) => group.map(({ session }) => session.key).join(' ')).concat(shown.map(({ key }) => key).join('\0'), agents.map(({ key }) => key).join('\0')).join('|'));
-
-  const sessionRow = (of: Facts['sessions'][number], lights: string) => {
-    const { key } = of.session;
-    const isOpen = folds.get(key) ?? facts.sessions.length <= UNFOLDED_AT_MOST;
-    return (
-      <SessionRow key={key} {...lit} of={of} lights={lights} isLead={lead === leadOf.session(key)} isOpen={isOpen} nowMs={nowMs}
-        onToggle={() => setFolds(new Map(folds).set(key, !isOpen))} onOpenSession={() => { if (canOpen) go.openTab('sessions', { session: key }); }} />
-    );
-  };
-  const leads = <span data-testid="computer-heaviest" className="text-[color:var(--color-text-primary)]">{own('heaviest')}</span>;
-  const heads = { sessions: facts.sessions.length > 0, agents: facts.agents.length > 0 };
-  const youngest = Math.max(...quiet.map(({ quietSinceMs }) => quietSinceMs ?? 0));
-  return (
-    <div ref={list} data-testid="computer-table" className="relative pb-6 text-body leading-body tabular-nums">
-      {heads.sessions ? (
-        <section aria-label={own('sessions')}>
-          <GroupHead id="head:sessions" name={own('sessions')} isFirst sum={sum(facts.sessions.map(usesOf))} />
-          {active.map((of) => sessionRow(of, of.session.key))}
-          {quiet.length === 0 ? null : (
-            <>
-              <Row {...lit} id="quiet" lights="quiet" size="program" testId="computer-quiet" uses={sum(quiet.map(usesOf))} ink="var(--work-session-more)"
-                sign={<span className="grid size-5.5 place-items-center rounded-chip bg-[color:var(--color-overlay-2)] text-label text-[color:var(--color-text-tertiary)]">{quiet.length}</span>}
-                name={<span className="block truncate">{own('quietSessions')}</span>} does={own('quietFor', { age: since(youngest, nowMs) })}
-                action={<Toggle testId="computer-quiet-toggle" name={own('quietSessions')} isOpen={isQuietOpen} onPress={() => setQuietOpen(!isQuietOpen)} />} />
-              {isQuietOpen ? quiet.map((of) => sessionRow(of, 'quiet')) : null}
-            </>
-          )}
-        </section>
-      ) : null}
-      {heads.agents ? (
-        <section aria-label={own('elsewhere')}>
-          <GroupHead id="head:agents" name={own('elsewhere')} isFirst={!heads.sessions} sum={sum(facts.agents.map(usesOf))} />
-          {agents.map(({ key, agent, uses }) => {
-            const folder = agent.folder.join('/') || t('resources.unnamedFolder');
-            return (
-              <Row key={key} {...lit} id={`agent:${key}`} lights="elsewhere" size="program" testId="computer-agent" uses={uses} ink={PROGRAM_INK}
-                sign={<AgentMark tool={agent.tool} size="control" />} name={<span title={folder} className="block truncate">{folder}</span>} does={lead === leadOf.agent(key) ? leads : t(`tool.${agent.tool}`)} />
-            );
-          })}
-          {facts.agents.length > AGENTS_SHOWN ? (
-            <Row {...lit} id="agents:rest" lights="elsewhere" size="program" testId="computer-agents-rest" uses={areAgentsOpen ? null : sum(agentsBeside.map(usesOf))} ink={TOGETHER_INK}
-              name={<span className="text-[color:var(--color-text-tertiary)]">{areAgentsOpen ? null : own('morePrograms', { count: agentsBeside.length })}</span>}
-              action={<Toggle testId="computer-more-agents" name={own('elsewhere')} isOpen={areAgentsOpen} onPress={() => setAgentsOpen(!areAgentsOpen)} />} />
-          ) : null}
-        </section>
-      ) : null}
-      {facts.programs === null ? null : (
-        <section aria-label={t('resources.programs')}>
-          <GroupHead id="head:programs" name={t('resources.programs')} isFirst={!heads.sessions && !heads.agents} sum={sum([...facts.programs.map(usesOf), facts.rest?.uses ?? null])} />
-          {shown.map(({ key, program, uses }) => (
-            <Row key={key} {...lit} id={`program:${key}`} lights="programs" size="program" testId="computer-program" uses={uses} ink={PROGRAM_INK}
-              sign={<ProgramIcon program={program} />} name={<span title={nameOf(program)} className="block truncate">{nameOf(program)}</span>} does={lead === leadOf.program(key) ? leads : null} />
-          ))}
-          {others === 0 && !canUnfold ? null : (
-            <Row {...lit} id="programs:rest" lights="programs" size="program" testId="computer-programs-rest" uses={others === 0 ? null : sum(together)} ink={TOGETHER_INK}
-              name={<span className="block truncate text-[color:var(--color-text-tertiary)]">{others === 0 ? null : t('resources.otherPrograms', { count: others })}</span>}
-              action={canUnfold ? <Toggle testId="computer-more-programs" name={t('resources.programs')} isOpen={showsAll} onPress={() => onSide(showsAll ? 'glance' : 'programs')} /> : null} />
-          )}
-        </section>
-      )}
-      <section aria-label={t('resources.system')} data-testid="computer-system" data-glide="system" title={t('resources.system')} onPointerEnter={() => onLight('system')} onPointerLeave={() => onLight(null)}
-        className={cn(COLUMNS, 'relative -mx-2.5 mt-3 h-8 rounded-chip px-2.5 transition-colors duration-[var(--motion-fast)] hover:bg-[color:var(--color-overlay-1)]')}>
-        <h2 className="truncate text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{facts.programs === null ? t('resources.system') : t('resources.macos')}</h2>
-        <span />
-        <Amounts uses={facts.system} reach={reach} ink={TOGETHER_INK} />
-        <span />
-      </section>
-    </div>
-  );
-}
-
-/** The bars over the rows, and beneath them the rows or what is said before there are any. */
-function Frame({ bars, disk, children }: { bars: ReactNode; disk: ReactNode; children: ReactNode }) {
-  return (
-    <div data-testid="computer-overview" className="scrollbar-subtle flex min-h-0 flex-1 flex-col overflow-y-auto pt-6">
-      <div className="flex flex-none flex-col gap-2.5 px-8">{bars}</div>
-      <div className="flex-none px-8">{disk}</div>
-      <div className="mt-5 flex-1 border-t border-[color:var(--color-divider)] px-8 pt-3">{children}</div>
-    </div>
-  );
-}
-
-function Reading() {
-  const t = useTranslations('workStatus.resources');
-  return <p role="status" data-testid="computer-reading" className="flex h-8 items-center text-body leading-body text-[color:var(--color-text-secondary)]">{t('reading')}</p>;
-}
-
-const NO_GROUPS = { active: [], quiet: [] };
-
-/** The page before it is known which folder it reads by: what is known already, in its place. */
-export function OverviewToCome() {
-  const told = useToldFacts();
-  return (
-    <Frame disk={<DiskLine run={null} onCleanUp={null} />} bars={<>{(['cores', 'gb'] as const).map((measure) => <LoadBar key={measure} measure={measure} split={told && splitOf(told, NO_GROUPS, measure)} dim={false} lit={null} />)}<DiskBar run={null} /></>}>
-      <Reading />
-    </Frame>
-  );
-}
+/** `computer-columns`: under this the rows fold, and their lanes begin further left. */
+const FOLDS_UNDER = 860;
+const LANE_FROM = { full: 562, folded: 412 };
+/** From the list's right edge to its lanes, and from a lane's ends to its first and last moment. */
+const LANE_OFF_THE_END = 14;
+const TIME_IN_LANE = 8;
+const CHART_TOP = 14;
+/** The box over the rows and the strip that names them. */
+const ROWS_TOP = 192 + 32;
+/** The rows of a box begin this far inside it, and a block this far over the middle of its row. */
+const BOX_PADDING = 4;
+const BLOCK_UP = 11;
+/** What only tells that it reads is not shown for less. */
+const READING_AFTER_MS = 200;
+/** The words of the axis stand between the chart and the foot of its box; no line runs through them. */
+const AXIS_WORDS = [CHART_TOP + CHART_HEIGHT, 192] as const;
+const DASHED = 'repeating-linear-gradient(to bottom, var(--color-text-primary) 0 3px, transparent 3px 6px)';
 
 const isCoreless = (sample: LoadRead | null) => sample !== null && (sample.mac?.cpuCores ?? null) === null;
 
-/** What this computer does now, on one page: how full it is, and who holds it. */
-export function Overview({ monitor, disk, side, onSide, onCleanUp }: { monitor: Monitor; disk: DiskRun; side: Side; onSide: (side: Side) => void; onCleanUp: () => void }) {
-  const t = useTranslations('workStatus');
-  const { load, nowMs } = monitor;
-  const { shown, withCores, isStale, leftReadAtMs } = useShownReading(monitor);
-  const told = useToldFacts();
-  const [held, setHeld] = useState(NOTHING_HELD);
-  const [lit, setLit] = useState<string | null>(null);
-  const facts = useMemo(() => shown && factsOf(shown.sample, shown.sessions), [shown]);
-  const before = useMemo(() => (shown && withCores && isCoreless(shown.sample) ? factsOf(withCores, shown.sessions) : null), [shown, withCores]);
-  const now = shown && facts ? holdGlance(held, shown.sample, facts, nowMs) : held;
-  if (now !== held) setHeld(now);
+function LeftAge({ readAtMs, nowMs }: { readAtMs: number; nowMs: number }) {
+  const own = useTranslations('thisComputer');
+  return <span data-testid="computer-left-age" className="text-[color:var(--color-text-primary)]">{own('readAgo', { age: useRoundAge(readAtMs, nowMs) })}</span>;
+}
 
-  if (load.status === 'off') return <LoadOff />;
-  const hasFailed = load.status === 'failed' || (isStale && leftReadAtMs === null);
-  const dim = shown !== null && (hasFailed || load.namesGone || leftReadAtMs !== null);
-  const splitAt = (from: Facts | null, measure: 'cores' | 'gb') => from && splitOf(from, sessionGroupsOf(from.sessions, nowMs), measure);
+/** Before there is anything to name. */
+function Reading() {
+  const t = useTranslations('workStatus.resources');
+  const own = useTranslations('thisComputer');
+  const [isShown, setShown] = useState(false);
+  useTimeout(() => setShown(true), isShown ? null : { after: READING_AFTER_MS });
+  if (!isShown) return null;
   return (
     <>
-      <Frame disk={<DiskLine run={disk} onCleanUp={onCleanUp} />} bars={(
-        <>
-          <LoadBar measure="cores" split={splitAt(facts, 'cores') ?? splitAt(before, 'cores') ?? splitAt(told, 'cores')} dim={dim} lit={lit} />
-          <LoadBar measure="gb" split={splitAt(facts, 'gb') ?? splitAt(told, 'gb')} dim={dim} lit={lit} />
-          <DiskBar run={disk} />
-        </>
-      )}>
-        {hasFailed ? <p role="status" className="mb-2 text-body leading-body text-[color:var(--color-text-secondary)]">{t('tower.failed')}</p> : null}
-        {facts === null ? (hasFailed ? null : <Reading />) : (
-          <div className="relative">
-            {leftReadAtMs === null ? null : <div className="absolute right-0 top-0 z-10 flex h-8 items-center text-body leading-body"><LeftAge readAtMs={leftReadAtMs} nowMs={nowMs} /></div>}
-            <div className={cn(dim && 'opacity-55')}>
-              <Table facts={facts} held={now} monitor={monitor} side={side} onSide={onSide} onLight={setLit} canOpen={leftReadAtMs === null} />
-            </div>
-          </div>
-        )}
-      </Frame>
+      <Strip label={own('sessions')} />
+      <Box tone="raised" rows={1} heights={{ least: 40, most: 56 }}>
+        <li className={cn(rowClass(), 'flex items-center px-5 text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]')}><span role="status" data-testid="computer-reading">{t('reading')}</span></li>
+      </Box>
     </>
+  );
+}
+
+function useListWidth() {
+  const inside = useRef<HTMLDivElement>(null);
+  const width = useBox(inside)?.width ?? 0;
+  const isFolded = width > 0 && width < FOLDS_UNDER;
+  const timeFrom = LANE_FROM[isFolded ? 'folded' : 'full'] + TIME_IN_LANE;
+  return { inside, isFolded, timeFrom, timeWidth: Math.max(0, width - timeFrom - TIME_IN_LANE - LANE_OFF_THE_END), width };
+}
+
+const List = ({ inside, onPointed, children }: { inside: React.RefObject<HTMLDivElement | null>; onPointed?: (isPointed: boolean) => void; children: ReactNode }) => (
+  <div ref={inside} data-testid="computer-overview" className="relative flex flex-auto flex-col" onPointerEnter={() => onPointed?.(true)} onPointerLeave={() => onPointed?.(false)}>{children}</div>
+);
+
+/** The page before it is known which folder it reads by: what is known already, in its place. */
+export function OverviewToCome({ minutes }: { minutes: 5 | 15 }) {
+  const own = useTranslations('thisComputer');
+  const told = useToldFacts();
+  const { inside, isFolded } = useListWidth();
+  return (
+    <Panes listLabel={own('glance.list')} areaLabel={own('glance.details')} area={<AreaHead title={own('glance.happened', { minutes })} />}
+      list={<List inside={inside}><TopBox facts={told} nowMs={0} isFolded={isFolded} disk={null} onCleanUp={null} /><Reading /></List>} />
+  );
+}
+
+interface OverviewProps {
+  monitor: Monitor;
+  disk: DiskRun;
+  chart: Chart;
+  /** Every program Rust named has a row, and not only the heaviest. */
+  showsAll: boolean;
+  onShowAll: (showsAll: boolean) => void;
+  onPort: (port: number) => void;
+  onCleanUp: () => void;
+  onWork: () => void;
+}
+
+/** This computer now and in its last minutes: how much is taken, by whom, and what each session did. */
+export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, onCleanUp, onWork }: OverviewProps) {
+  const t = useTranslations('workStatus');
+  const own = useTranslations('thisComputer');
+  const { load, nowMs, go, selected } = monitor;
+  const { unit, span } = chart;
+  const { shown, withCores, isStale, leftReadAtMs } = useShownReading(monitor);
+  const told = useToldFacts();
+  const chosen = selected?.key ?? null;
+  const isOff = !monitor.switches.load || load.status === 'off';
+  const canOpen = leftReadAtMs === null;
+
+  const list = useRef<HTMLDivElement>(null);
+  const height = useBox(list)?.height ?? 0;
+  const { inside, isFolded, timeFrom, timeWidth, width } = useListWidth();
+  const [firstRow, setFirstRow] = useState<HTMLLIElement | null>(null);
+  const rowsBox = useBoxOf(firstRow?.parentElement ?? null)?.height ?? 0;
+  const [isPointed, setPointed] = useState(false);
+  const [lit, setLit] = useState<string | null>(null);
+  const [isQuietOpen, setQuietOpen] = useState(false);
+  const [areAgentsOpen, setAgentsOpen] = useState(false);
+
+  const facts = useMemo(() => shown && !isOff ? factsOf(shown.sample, shown.sessions) : null, [shown, isOff]);
+  const before = useMemo(() => (shown && withCores && isCoreless(shown.sample) ? factsOf(withCores, shown.sessions) : null), [shown, withCores]);
+  const alone = useMemo(() => sessionsAlone(monitor.sessions.filter(({ endedAtMs }) => endedAtMs === null)), [monitor.sessions]);
+  const groups = sessionGroupsOf(facts?.sessions ?? alone, nowMs, chosen);
+  const [held, setHeld] = useState(NOTHING_HELD);
+  const now = facts ? holdGlance(held, facts, programRoom(height, groups.active.length + (groups.quiet.length > 0 ? 1 : 0), Math.min(facts.agents.length, 6))) : held;
+  if (now !== held) setHeld(now);
+
+  // By memory; while the pointer is on the list no row leaves its place.
+  const byKey = new Map((facts?.programs ?? []).map((program) => [program.key, program]));
+  const ranked = (showsAll ? [...now.standing, ...now.others] : now.standing).filter((key) => byKey.has(key)).toSorted((a, b) => byKey.get(b)!.uses.gb - byKey.get(a)!.uses.gb);
+  const [order, setOrder] = useState<readonly string[]>([]);
+  const arranged = isPointed ? [...order.filter((key) => ranked.includes(key)), ...ranked.filter((key) => !order.includes(key))] : ranked;
+  if (arranged.join('\0') !== order.join('\0')) setOrder(arranged);
+  useRowGlide(inside, [...groups.active.map(({ session }) => session.key), '|', ...arranged].join('\0'));
+
+  const [pointedMs, setPointedMs] = useState<number | null>(null);
+  const [heldMs, setHeldMs] = useState(chart.at);
+  const [openedAt, setOpenedAt] = useState(chart.at);
+  if (openedAt !== chart.at) {
+    setOpenedAt(chart.at);
+    if (chart.at !== null) setHeldMs(chart.at);
+  }
+  const hold = (atMs: number | null) => {
+    setHeldMs(atMs);
+    // Let go, the moment leaves the address too, or a return would hold it again.
+    if (atMs === null && chart.at !== null) chart.choose({ at: null });
+  };
+  // Time stands still under the crosshair.
+  const [frozen] = useFrozen(monitor, pointedMs !== null || heldMs !== null);
+  const { fromMs, toMs } = windowOf(frozen.load.history, frozen.nowMs, span);
+  const { sessions, activity, trail: { hands }, load: { history, sample } } = frozen;
+  const ports = sample?.ports ?? null;
+  const story = useMemo(() => storyOf({ sessions, activity, hands, history, ports }, unit, { fromMs, toMs }), [sessions, activity, hands, history, ports, unit, fromMs, toMs]);
+  const { moments, high } = story;
+  // A moment this history does not hold, as after a reload, is let go.
+  if (heldMs !== null && moments.length > 0 && momentAt(moments, heldMs) === null) setHeldMs(null);
+  const moment = momentAt(moments, pointedMs) ?? momentAt(moments, heldMs);
+
+  const openAt = (session: string, atMs: number) => {
+    chart.choose({ session, at: atMs });
+    setHeldMs(atMs);
+  };
+  const close = () => {
+    go.select(null);
+    list.current?.querySelector<HTMLElement>(`[data-session-row="${chosen}"]`)?.focus();
+  };
+  useScreenEscape(selected !== null || showsAll, () => (selected ? close() : onShowAll(false)));
+
+  const hasFailed = !isOff && (load.status === 'failed' || (isStale && leftReadAtMs === null));
+  const isDim = !isOff && (hasFailed || load.namesGone || leftReadAtMs !== null);
+  const waiting = groups.active.filter(({ session }) => session.agent.group === 'needsYou').length;
+  const hasRows = facts !== null || isOff || hasFailed;
+  const count = groups.active.length + groups.quiet.length;
+
+  const x = (atMs: number) => timeFrom + (timeWidth * (atMs - fromMs)) / (toMs - fromMs);
+  const rowsShown = groups.active.length + (groups.quiet.length > 0 ? 1 : 0) + (isQuietOpen ? groups.quiet.length : 0);
+  const rowHeight = (rowsBox - 2 * BOX_PADDING) / Math.max(1, rowsShown);
+  const holderAt = groups.active.findIndex(({ session }) => session.key === high?.holder?.key);
+  const highTo = holderAt !== -1 && rowsBox > 0 ? ROWS_TOP + BOX_PADDING + rowHeight * (holderAt + 0.5) - BLOCK_UP : CHART_TOP + CHART_HEIGHT;
+  const line = (atMs: number, to: number, testId: string, background: string) => (
+    <span aria-hidden data-testid={testId} className="pointer-events-none absolute w-px opacity-50" style={{ left: x(atMs), top: CHART_TOP, height: to - CHART_TOP }}>
+      {[[CHART_TOP, AXIS_WORDS[0]], [AXIS_WORDS[1], to]].map(([from, until]) => <i key={from} className="absolute inset-x-0" style={{ top: from! - CHART_TOP, height: Math.max(0, until! - from!), background }} />)}
+    </span>
+  );
+
+  return (
+    <Panes listRef={list} listLabel={own('glance.list')} areaLabel={own('glance.details')}
+      list={(
+        <List inside={inside} onPointed={setPointed}>
+          <TopBox facts={facts ?? told} before={before} nowMs={nowMs} isFolded={isFolded} isOff={isOff} isStale={isDim} chosen={chosen} lit={lit} disk={disk} onCleanUp={onCleanUp}>
+            {isOff || timeWidth === 0 ? null : (
+              <div className={cn('absolute top-0', isDim && 'opacity-(--opacity-stale)')} style={{ left: timeFrom }}>
+                <TimeChart story={story} unit={unit} minutes={span} width={timeWidth} chosen={chosen} recordedFromMs={history.startedAtMs} usesRead={monitor.switches.list} crosshair={{ shown: moment, heldMs, onPoint: setPointedMs, onHold: hold }} />
+              </div>
+            )}
+          </TopBox>
+          {!hasRows ? <Reading /> : (
+            <>
+              <Strip label={own('sessions')} count={count}
+                note={hasFailed ? <span role="status" className="text-[color:var(--color-danger-text)]">{t('tower.failed')}</span>
+                  : leftReadAtMs !== null ? <LeftAge readAtMs={leftReadAtMs} nowMs={nowMs} />
+                  : count === 0 ? undefined : <span data-testid="computer-waiting" className={waiting > 0 ? 'text-[color:var(--color-status-warning)]' : undefined}>{waiting > 0 ? own('glance.waiting', { count: waiting }) : own('glance.noneWaiting')}</span>}>
+                {isOff || hasFailed || count === 0 ? null : <FigureHeads />}
+              </Strip>
+              <SessionBox groups={groups} facts={facts} isFolded={isFolded} isStale={isDim} story={story} laneWidth={timeWidth} nowMs={nowMs} chosen={chosen} canOpen={canOpen} isQuietOpen={isQuietOpen}
+                onQuiet={() => setQuietOpen(!isQuietOpen)} onOpen={go.select} onLight={setLit} onBlock={openAt} onWork={onWork} firstRow={setFirstRow} />
+            </>
+          )}
+          {facts === null ? null : (
+            <SunkRows facts={facts} held={now} programs={arranged.map((key) => byKey.get(key)!)} ports={shown?.sample.ports ?? null} areAgentsOpen={areAgentsOpen} onAgents={() => setAgentsOpen(!areAgentsOpen)}
+              showsAll={showsAll} onAll={() => onShowAll(!showsAll)} onLight={setLit} />
+          )}
+          {isOff || moment !== null || high === null ? null : line(high.moment.atMs, highTo, 'computer-high-line', DASHED)}
+          {isOff || moment === null ? null : (
+            <>
+              {line(moment.atMs, ROWS_TOP + rowsBox, 'computer-crosshair', 'var(--color-text-primary)')}
+              <MomentCard moment={moment} unit={unit} sessions={sessions} toolUses={monitor.switches.list ? usesAt(sessions, moment.atMs) : null} x={x(moment.atMs)} from={timeFrom - 200} to={width} top={CHART_TOP + 8} />
+            </>
+          )}
+        </List>
+      )}
+      area={(
+        <div key={chosen ?? ''} className="motion-swap-in flex min-h-0 flex-1 flex-col">
+          {selected
+            ? <SessionArea monitor={monitor} session={selected} of={(facts?.sessions ?? alone).find(({ session }) => session.key === chosen) ?? null} nowMs={nowMs} onClose={close} onOpen={() => go.openTab('sessions', { session: selected.key })} />
+            : hasRows ? <HappenedArea story={story} unit={unit} minutes={span} nowMs={frozen.nowMs} onSession={openAt} onMoment={hold} onPort={onPort} />
+              : <AreaHead title={own('glance.happened', { minutes: span })} />}
+        </div>
+      )} />
   );
 }

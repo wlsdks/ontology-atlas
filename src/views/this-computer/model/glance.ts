@@ -1,13 +1,7 @@
 import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
-import { leadOf, shareOf, sumOf, type Facts, type SessionFacts } from '@/widgets/work-monitor';
-
-import { reachAfter } from './reach';
+import { factsOf, sumOf, type Facts, type MonitorSession, type SessionFacts } from '@/widgets/work-monitor';
 
 const QUIET_AFTER_MS = 10 * 60_000;
-/** The scale comes down only after this long. */
-const HOLD_MS = 60_000;
-/** Another leads only after this many readings, so the answer does not jump with every one. */
-const READINGS_TO_LEAD = 3;
 /** One quiet session keeps its row: folded, it would take as much room. */
 const FOLDED_FROM = 2;
 
@@ -17,14 +11,33 @@ export interface SessionGroups {
   quiet: readonly SessionFacts[];
 }
 
-export function sessionGroupsOf(sessions: readonly SessionFacts[], nowMs: number): SessionGroups {
-  const isQuiet = ({ commands, quietSinceMs }: SessionFacts) => commands.length === 0 && quietSinceMs !== null && nowMs - quietSinceMs >= QUIET_AFTER_MS;
+/** `chosen` never folds. */
+export function sessionGroupsOf(sessions: readonly SessionFacts[], nowMs: number, chosen: string | null = null): SessionGroups {
+  const isQuiet = ({ session, commands, quietSinceMs }: SessionFacts) => session.key !== chosen && commands.length === 0 && quietSinceMs !== null && nowMs - quietSinceMs >= QUIET_AFTER_MS;
   const quiet = sessions.filter(isQuiet);
   return quiet.length < FOLDED_FROM ? { active: sessions, quiet: [] } : { active: sessions.filter((each) => !isQuiet(each)), quiet };
 }
 
-/** How many programs have a row of their own before the others are one. */
-export const programRoom = (sessions: number): number => (sessions === 0 ? 10 : sessions <= 2 ? 7 : 5);
+const UNREAD: LoadRead = { status: 'read', sessions: {}, ports: null, outsidePrograms: null, weights: [], mac: { cpuCores: null, coreCount: 1, memoryUsedBytes: 0, memoryTotalBytes: 1, pressure: 'normal', gpuPercent: null, loadAverage1: null } };
+
+/** What is known of the sessions while nothing of their use is read. */
+export const sessionsAlone = (sessions: readonly MonitorSession[]): readonly SessionFacts[] => factsOf(UNREAD, sessions)?.sessions ?? [];
+
+const PROGRAMS_AT_LEAST = 5;
+const SESSION_AT_MOST = 56;
+const OTHER_AT_MOST = 45;
+/** The box over the rows, and what each group has beside them: its label, and the room over its first and under its last. */
+const OVER_THE_ROWS = 192;
+const BESIDE_THE_ROWS = 40;
+/** A row more is not worth it for less than this share of one. */
+const LEFT_FREE = 0.15;
+
+/** How many programs have a row of their own before the others are one: as many as reach the foot of a list `height` high. */
+export function programRoom(height: number, sessions: number, agents: number): number {
+  const over = OVER_THE_ROWS + BESIDE_THE_ROWS * (agents > 0 ? 3 : 2) + Math.max(1, sessions) * SESSION_AT_MOST + agents * OTHER_AT_MOST;
+  // macOS and the others together have a row too.
+  return Math.max(PROGRAMS_AT_LEAST, Math.ceil((height - over) / OTHER_AT_MOST - LEFT_FREE) - 2);
+}
 
 /** Who stands keeps its place until it is clearly out of the heaviest `room`; who comes takes the place that came free. */
 const CLEARLY_OUT = 3;
@@ -39,47 +52,30 @@ export function orderAfter(before: readonly string[], ranked: readonly string[],
 
 /** What the page holds from reading to reading, so that no row jumps with each. */
 export interface Held {
-  sample: LoadRead | null;
   facts: Facts | null;
   isWhole: boolean;
   room: number;
   /** The programs with a row of their own, and the others Rust named. */
   standing: readonly string[];
   others: readonly string[];
-  lead: string | null;
-  challenger: { key: string; readings: number } | null;
-  peaks: readonly { atMs: number; share: number }[];
-  /** The share of this computer at which a row's bar is full, for the cores as for the memory. */
-  reach: number;
 }
 
-export const NOTHING_HELD: Held = { sample: null, facts: null, isWhole: false, room: 0, standing: [], others: [], lead: null, challenger: null, peaks: [], reach: 0 };
-
-function leadAfter({ lead, challenger }: Held, facts: Facts): Pick<Held, 'lead' | 'challenger'> {
-  const { heaviest } = facts;
-  const isThere = facts.sessions.some(({ session }) => leadOf.session(session.key) === lead) || facts.agents.some(({ key }) => leadOf.agent(key) === lead) || (facts.programs ?? []).some(({ key }) => leadOf.program(key) === lead);
-  if (heaviest === null || heaviest === lead) return { lead: heaviest === null && !isThere ? null : lead, challenger: null };
-  if (lead === null || !isThere) return { lead: heaviest, challenger: null };
-  const readings = challenger?.key === heaviest ? challenger.readings + 1 : 1;
-  return readings >= READINGS_TO_LEAD ? { lead: heaviest, challenger: null } : { lead, challenger: { key: heaviest, readings } };
-}
+export const NOTHING_HELD: Held = { facts: null, isWhole: false, room: 0, standing: [], others: [] };
 
 /** What stands after a reading, or `before` itself where nothing changed. */
-export function holdGlance(before: Held, sample: LoadRead, facts: Facts, nowMs: number): Held {
-  const room = programRoom(facts.sessions.length);
+export function holdGlance(before: Held, facts: Facts, room: number): Held {
   if (facts === before.facts && room === before.room) return before;
   // The first reading has no CPU figures, so its order is not the one to keep.
-  const base = facts.isWhole && !before.isWhole ? { ...before, standing: [], others: [], lead: null } : before;
-  const led = facts.isWhole && sample !== before.sample ? leadAfter(base, facts) : { lead: base.lead, challenger: base.challenger };
+  const base = facts.isWhole && !before.isWhole ? { ...before, standing: [], others: [] } : before;
   const ranked = (facts.programs ?? []).map(({ key }) => key);
   const standing = orderAfter(base.standing, ranked, room);
   const beside = ranked.filter((key) => !standing.includes(key));
   const others = [...base.others.filter((key) => beside.includes(key)), ...beside.filter((key) => !base.others.includes(key))];
+  return { facts, isWhole: before.isWhole || facts.isWhole, room, standing, others };
+}
 
-  const usesOfKey = new Map((facts.programs ?? []).map(({ key, uses }) => [key, uses]));
-  const together = sumOf([...others.map((key) => usesOfKey.get(key) ?? null), facts.rest?.uses ?? null], facts);
-  const rows = [...facts.sessions.map(({ uses }) => uses), ...facts.agents.map(({ uses }) => uses), ...standing.map((key) => usesOfKey.get(key) ?? null), together, facts.system];
-  const share = Math.max(0, ...rows.flatMap((uses) => (uses === null ? [] : [shareOf(uses)])));
-  const peaks = [...base.peaks.filter(({ atMs }) => nowMs - atMs < HOLD_MS), { atMs: nowMs, share }];
-  return { ...led, sample, facts, isWhole: before.isWhole || facts.isWhole, room, standing, others, peaks, reach: reachAfter(base.reach, peaks.map((peak) => peak.share)) };
+/** The most memory one row of the two sunk boxes holds: the scale of all their bars. */
+export function heaviestGb(facts: Facts, held: Held): number {
+  const together = sumOf([...(facts.programs ?? []).filter(({ key }) => !held.standing.includes(key)).map(({ uses }) => uses), facts.rest?.uses ?? null], facts);
+  return Math.max(0.1, facts.system.gb, together.gb, ...facts.agents.map(({ uses }) => uses.gb), ...(facts.programs ?? []).map(({ uses }) => uses.gb));
 }

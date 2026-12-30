@@ -397,12 +397,11 @@ test("the keyboard alone clears and stops, and is never lost", async ({ page }) 
   await expect(diskAct(page)).toBeFocused();
 });
 
-test("the disk's line on the page says how much can go and leads to the one view that clears it", async ({ page }) => {
+test("the disk's bar on the page says what is free and leads to the one view that clears it", async ({ page }) => {
   await openResources(page, CALM, { buildOutput: DISK.somethingToClear });
   await expect(page.getByTestId("monitor-disk-rule"), "the rule is set in Clean up").toHaveCount(0);
   await page.getByTestId("monitor-see-all").click();
-  await expect(page.getByTestId("computer-disk-line")).toHaveText(/^About \d+ GB of build cache to clear$/);
-  await expect(page.getByTestId("computer-disk").getByRole("button")).toHaveCount(1);
+  await expect(page.getByTestId("computer-bar-disk")).toContainText(/\d+ GB free/);
   await page.getByTestId("computer-open-clean-up").click();
   await expect(page.getByTestId("computer-clean-up")).toBeVisible();
 });

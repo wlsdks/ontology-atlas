@@ -37,7 +37,7 @@ test.describe("Moving about in Work", () => {
     expect(query(page)).toBe("?view=worktrees");
     await expect(list(page), "the board has the whole width").toHaveCount(0);
     await openView(page, "chart");
-    await expect(page).toHaveURL(/\/this-computer\/\?view=chart$/);
+    await expect(page).toHaveURL(/\/this-computer\/\?view=overview$/);
     await expect(panel(page), "the page takes the panel's place").toHaveCount(0);
     await page.goBack();
     await expect(place(page)).toBeVisible();

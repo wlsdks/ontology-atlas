@@ -2,7 +2,6 @@
   "title": "このコンピュータ",
   "view": {
     "overview": "ひと目で",
-    "chart": "過去15分",
     "ports": "ポート",
     "cleanUp": "整理"
   },
@@ -23,7 +22,6 @@
     "rustBuild": "Rustビルド",
     "preview": "画面プレビュー"
   },
-  "heaviest": "いま最も多く使用中",
   "openSession": "セッションを開く",
   "morePrograms": "あと{count}個",
   "quietFor": "{age}動きなし",
@@ -246,7 +244,7 @@
     "commit": "コミット",
     "wentQuiet": "動きが止まる",
     "serverStarted": "サーバー起動",
-    "high": "{unit}最高 {value}",
+    "high": "{measure}最高 {value}{unit, select, cpu { コア} other { GB}}",
     "highWhile": "セッション{number}が{kind}を実行中",
     "runningNow": "いま実行中",
     "did": "したこと",

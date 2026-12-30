@@ -23,10 +23,7 @@
     --work-unheld-body: #65635d;
     /* What a worktree did in the last hour, on the board of worktrees. */
     --board-bar: #6d6962;
-    /* On the page of this computer a part is a tint of its hue on the sheet, with primary text in it. */
-    --work-part-tint: 32%;
-    /* A memory column beside its CPU column, in one hue. */
-    --work-part-tint-strong: 42%;
+    /* What is counted together, beside what has a name: the least of three steps. */
     --work-part-unheld: color-mix(in srgb, var(--work-unheld) 34%, var(--color-elevated));
     /*
      * The page of this computer: a box that is only read lies sunk on `--frame-canvas`, one that can be acted on is

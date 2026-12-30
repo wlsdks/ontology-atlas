@@ -2,7 +2,6 @@
   "title": "This computer",
   "view": {
     "overview": "At a glance",
-    "chart": "Last 15 minutes",
     "ports": "Ports",
     "cleanUp": "Clean up"
   },
@@ -23,7 +22,6 @@
     "rustBuild": "Rust build",
     "preview": "Screen preview"
   },
-  "heaviest": "Uses the most now",
   "openSession": "Open session",
   "morePrograms": "{count} more",
   "quietFor": "Quiet {age}",
@@ -234,7 +232,7 @@
     "diskFree": "<figure>{free}</figure> GB free",
     "highest": "High <figure>{value}</figure>{unit, select, cpu { cores} other { GB}}",
     "now": "now",
-    "happened": "What happened in the last {minutes} minutes",
+    "happened": "The last {minutes} minutes",
     "nothingHappened": "Nothing happened in the last {minutes} minutes",
     "running": "{kind} running",
     "failed": "{kind} failed",
@@ -246,8 +244,8 @@
     "commit": "Commit",
     "wentQuiet": "Went quiet",
     "serverStarted": "Server started",
-    "high": "{unit} high {value}",
-    "highWhile": "While session {number} ran {kind}",
+    "high": "{measure} high {value}{unit, select, cpu { cores} other { GB}}",
+    "highWhile": "No. {number}: {kind}",
     "runningNow": "Running now",
     "did": "What it did",
     "request": "Your request",

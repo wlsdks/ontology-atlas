@@ -5,7 +5,7 @@ import type { SessionGroups } from './glance';
 export type Measure = 'cores' | 'gb';
 
 export interface SplitPart {
-  /** What a row under the bars lights up here: a session's key, or the group. */
+  /** A session's key, or the group. */
   key: string;
   what: { is: 'session'; session: MonitorSession } | { is: 'quiet' | 'elsewhere' | 'programs' | 'system' | 'unnamed' };
   amount: number;
@@ -14,7 +14,6 @@ export interface SplitPart {
 export interface Split {
   total: number;
   used: number;
-  left: number;
   /** In the order of the rows: sessions, the quiet ones, other folders, programs, macOS. */
   parts: readonly SplitPart[];
 }
@@ -35,15 +34,37 @@ export function splitOf(facts: Facts, { active, quiet }: SessionGroups, measure:
     // Without the names nothing is told apart: what no session holds is one part.
     groupOf(facts.programs === null ? 'unnamed' : 'system', [facts.system]),
   ];
-  return { total, used, left: Math.max(0, total - used), parts: parts.filter(({ amount }) => amount > 0) };
+  return { total, used, parts: parts.filter(({ amount }) => amount > 0) };
 }
 
-/** How far past a limit a width must go before what stands in it changes, so that no name flickers at the limit. */
-export const HOLD_PX = 6;
+const OWN_HUE_FROM_PX = 17;
+const LEAST_PX = 2;
 
-/** How many of `limits`, the narrowest first, `width` has room for. `before` stays until the width is clearly past the limit. */
-export function roomFor(width: number, limits: readonly number[], before?: number): number {
-  const fits = (slack: number) => limits.filter((limit) => width >= limit + slack).length;
-  if (before === undefined) return fits(0);
-  return Math.min(Math.max(before, fits(HOLD_PX)), fits(-HOLD_PX));
+/** One piece of a bar, in px from its left edge. */
+export interface BarPart {
+  key: string;
+  /** With its own hue; `null` for a group. */
+  session: MonitorSession | null;
+  is: 'sessions' | 'elsewhere' | 'programs' | 'system' | 'unnamed';
+  from: number;
+  width: number;
+}
+
+/** Where each part stands in a track `width` wide: a session too small to see stands with the others, unless it is `chosen`. */
+export function barPartsOf({ total, parts }: Split, width: number, chosen: string | null): BarPart[] {
+  const wideOf = (amount: number) => (amount / total) * width;
+  const drawn: Omit<BarPart, 'from'>[] = [];
+  let small = 0;
+  for (const { key, what, amount } of parts) {
+    if (what.is === 'session' && (key === chosen || wideOf(amount) >= OWN_HUE_FROM_PX)) drawn.push({ key, session: what.session, is: 'sessions', width: wideOf(amount) });
+    else if (what.is === 'session' || what.is === 'quiet') small += wideOf(amount);
+  }
+  if (small > 0) drawn.push({ key: 'sessions', session: null, is: 'sessions', width: small });
+  for (const { key, what, amount } of parts) if (what.is !== 'session' && what.is !== 'quiet') drawn.push({ key, session: null, is: what.is, width: wideOf(amount) });
+  let from = 0;
+  return drawn.map((part) => {
+    const placed = { ...part, from, width: Math.max(LEAST_PX, Math.min(part.width, width - from)) };
+    from += part.width;
+    return placed;
+  });
 }

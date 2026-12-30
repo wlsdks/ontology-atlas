@@ -948,7 +948,7 @@ export async function openWorkStatus(page: Page, rows: Row[], activity: Activity
   await page.mouse.move(0, 0);
 }
 
-/** Opens what the bar at the foot of the window leads to: the worktrees, the panel of this computer over Work, or from it the chart on its page. */
+/** Opens what the bar at the foot of the window leads to: the worktrees, the panel of this computer over Work, or from it its page, with the chart. */
 export async function openView(page: Page, view: "chart" | "resources" | "worktrees") {
   if (view === "worktrees") {
     // Where this computer is not read, nothing leads to it.
@@ -960,7 +960,7 @@ export async function openView(page: Page, view: "chart" | "resources" | "worktr
     return;
   }
   const isOnPage = (await page.getByTestId("this-computer").count()) > 0;
-  if (view === "chart" && isOnPage) return page.getByTestId("computer-views").getByRole("tab", { name: "Last 15 minutes" }).click();
+  if (view === "chart" && isOnPage) return page.getByTestId("computer-views").getByRole("tab").first().click();
   // Over its own page the panel does not stand.
   if (isOnPage) await page.getByTestId("app-nav-rail-item-workStatus").click();
   await expect(page.getByTestId("this-computer")).toHaveCount(0);
@@ -969,7 +969,7 @@ export async function openView(page: Page, view: "chart" | "resources" | "worktr
   await expect(page.getByTestId("monitor-resources")).toBeVisible();
   if (view !== "chart") return;
   await page.getByTestId("monitor-see-all").click();
-  await page.getByTestId("computer-views").getByRole("tab", { name: "Last 15 minutes" }).click();
+  await page.getByTestId("computer-views").getByRole("tab").first().click();
 }
 
 export const setRows = (page: Page, next: Row[]) =>

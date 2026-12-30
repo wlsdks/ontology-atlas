@@ -34,3 +34,8 @@ const READS: ReadonlySet<string> = new Set(['Read', 'Grep', 'Glob']);
 export type StepDoes = 'command' | 'change' | 'read' | 'other';
 
 export const doesOf = (tool: string): StepDoes => (tool === 'Bash' ? 'command' : CHANGES.has(tool) ? 'change' : READS.has(tool) ? 'read' : 'other');
+
+/** A command that only waits says nothing of what ran. */
+const WAITS: ReadonlySet<string> = new Set(['sleep', 'for', 'while', 'until', 'tail']);
+
+export const isCommand = ({ step, asked }: SessionStep): boolean => step.tool === 'Bash' && !asked && !WAITS.has(step.line.words[0] ?? '');

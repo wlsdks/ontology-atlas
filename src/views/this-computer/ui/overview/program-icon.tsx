@@ -14,7 +14,7 @@ export const askProgramIcon = async (app: string): Promise<string | null> => {
 export function ProgramIcon({ program }: { program: OutsideProgram }) {
   const png = useAppIcon(program.app, askProgramIcon);
   if (png === undefined) return null;
-  if (png !== null) return <AppPicture png={png} className="size-5.5" />;
+  if (png !== null) return <AppPicture png={png} className="size-5" />;
   const Drawn = program.app !== null || program.plain === 'webPage' ? AppWindow : Terminal;
-  return <span className="grid size-5.5 place-items-center rounded-chip bg-[color:var(--color-overlay-2)] text-[color:var(--color-text-tertiary)]"><Drawn aria-hidden className="size-3.5" /></span>;
+  return <span className="grid size-5 place-items-center rounded-chip bg-[color:var(--color-overlay-2)] text-[color:var(--color-text-tertiary)]"><Drawn aria-hidden className="size-3.5" /></span>;
 }

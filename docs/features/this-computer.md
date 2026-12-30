@@ -14,11 +14,11 @@ is a tile of its own on the rail, among what is set up, and `g x`. It stands in
 the installed app on macOS alone, since load is read nowhere else; an
 address opened on another system says so.
 
-Four views stand in the title bar: **At a glance**, **Last 15 minutes**, **Ports** and
-**Clean up**. The page opens at a glance the first time and then on the view left last. The
-address names the view (`?view=overview`, `chart`, `ports` or `clean-up`; `table` is the
-first one with the programs listed), and changing it
-adds no step to Back.
+Three views stand in the title bar: **At a glance**, **Ports** and **Clean up**. The page
+opens at a glance the first time and then on the view left last. The address names the
+view (`?view=overview`, `ports` or `clean-up`), and changing it adds no step to Back.
+`table` is the first one with all programs listed; `chart`, a view of its own until
+2026-12-30, opens the first one with the same session, unit, span and moment.
 
 The bar at the foot of every screen raises a quick look at the same figures, a
 panel over whatever is open; **See everything** there leads here. On this page the panel
@@ -29,55 +29,81 @@ the read is off in [What this screen reads](./work-status.md#what-this-screen-re
 
 ## At a glance
 
-Three bars, each as wide as the whole of what it measures: the cores, the
-memory and the disk. The parts of the first two stand in the order of the rows
-beneath: each session in its colour with its number, the quiet sessions, the
-agents of other folders, the programs, macOS, and at the right end what is left. As a
-reading comes, each part slides to its new width; with reduced motion it
-changes at once. A width near the limit for its words changes nothing until it is
-clearly past it.
+One list says what this computer does and who does it; the area beside it says what
+happened. A press on a row changes the area and moves nothing in the list.
 
-The light end of the disk's bar is the build cache that can go. The line under it says how
-much and leads to [Clean up](#clean-up), the one view of this page that clears, where the rule
-that clears by itself stands too.
+**The top box** has four bars, each as wide as the whole of what it measures: cores, GPU,
+memory and disk. The parts of cores and memory are the sessions, the agents of other
+folders, the programs and macOS. A session has its own colour where its part is wide enough
+to be seen; the others stand together. The disk's bar says what is free and leads to
+[Clean up](#clean-up). Beside the bars a chart shows the cores or the memory of the last 5
+or 15 minutes, each session on what ran outside them, and a dashed line leads from the
+highest moment to the row of the session that held most of it then.
 
-Under the bars every holder has a row on one set of columns: who it is, what it
-does, its cores with a bar, its memory with a bar. A bar's length is its share of all
-the cores or all the memory of this Mac, on one scale for both: on 18 cores and
-64 GB, 1.8 cores are as long as 6.4 GB. A figure that reads 0.0 has no bar. **The
-rows add up to the bars**: an amount is counted another way than the computer's own, so
-where all together would pass it the later ones are cut, and macOS is what is left.
-The pointer or the keyboard on a row outlines its part in the bars.
+**Sessions** have a row each, by number: what holds first of waits for you, failed, quiet
+for how long and working, then cores, memory and a lane. The lane lies under the chart on
+the same time axis: a line while the session gave a sign of life, a block for a command of 20
+seconds or more whose kind is known (tests, a build), a ring for a commit, a diamond for a
+step that failed, an amber line while it waits. Two or more sessions that did nothing for
+ten minutes, left nothing running and wait for nobody share one row, which a press opens.
 
-- **Sessions**, by number. A row says that the session waits for the person, the step that runs,
-  that it works, or how long it is quiet, and **Open session** leads to it in Work. Under it stand
-  the kinds of program it runs, such as **Rust build**, and the commands it left running in the background, with how
-  long they run; no load is known of a single command, and none is said. With one or two
-  sessions these are open, with more a press on the name opens them.
-- **Quiet sessions**: two or more that did nothing for ten minutes, left nothing running and wait
-  for nobody share one row, which a press opens.
-- **Agents in other folders**, by folder and tool: five, then the others as one row.
-- **Programs**: the heaviest have a row (ten with no session, seven with one or two, five with more), and **N other programs** holds
-  the rest with its sum; **Show all** lists those Rust named, and the same press or Escape folds them.
-  An app shows its own icon, any other program a neutral sign and its name, in plain words where
-  its own says little: **Terminal commands** for `zsh` and `bash`.
-- **macOS**: what no row holds.
+**Agents in other folders** and **Programs** are only read, so their boxes lie lower than the
+sheet. Of the agents five have a row. macOS stands first of the programs and is what no row
+holds; then the others as one row, whose **Show all** lists each that Rust named; then the
+heaviest, as many as the window has room for and at least five, each with the number of ports it
+has open. All memory bars of both boxes share one scale. **The rows add up to the bars**: an
+amount is counted another way than the computer's own, so where all together would pass it the
+later ones are cut. A program keeps its place until it is clearly out of the heaviest, and no
+row moves while the pointer is on the list. An app shows its own icon, any other
+program a neutral sign and its name, in plain words where its own says little:
+**Terminal commands** for `zsh` and `bash`.
 
-**Uses the most now** stands beside whoever holds the largest share of all cores or
-of all memory, and moves only after another led three readings. A program keeps its place
-until it is clearly out of the heaviest. The scale moves in steps: up at once, so no bar is
-cut, and down only after a minute clearly under the lower step.
+The pointer or the keyboard on a row steps the other parts of the bars back. On the chart it
+moves a crosshair through all lanes, with a card of what was in use then and by whom; a
+press holds it, and time stands still under it. The chart is one stop for the keyboard:
+arrows move the moment, with Shift by a minute, Home and End jump, Escape lets go.
+
+**The area** tells the last 5 or 15 minutes, newest first, under what goes on now: who waits,
+what runs, commands that ended or failed, files changed, commits, sessions that went
+quiet, servers that started, and the highest moment. A command that ended is never said to
+have passed: Atlas knows that the step ended without an error, and a test piped into another command
+ends so when it fails. A press opens the session at that moment, or [Ports](#ports) with
+that server.
+
+With a session opened the area says its tool, branch and age, what it asks, the kinds of program
+it runs with their cores and memory, the commands it left running in the background, what it did,
+and the request it works on where [reading a session's words](./work-status.md#what-this-screen-reads)
+is on. **Open session** leads to it in Work, where an answer is given. Escape or a second press on the row
+closes it.
+
+| State | What stands there |
+|---|---|
+| First reading | the four words with empty bars, **Reading sessions and programs**; only if it lasts 200 ms |
+| CPU not measured yet | **Measuring CPU** beside its bar, a dash in the rows |
+| GPU or disk not read | an empty bar and **Not read** |
+| The load read is off | **Reading is off** and **Turn on** in the top box; the disk, the lanes and the area stay; cores, memory, agents and programs are absent |
+| A reading failed, or none for 15 seconds | the last figures dimmed, and that it failed over the sessions |
+| The screen was closed | nothing drawn for that time, with words where there is room for them |
+| Recorded for less than the span | the axis keeps the span, with **Recorded from** where the record begins |
+| Back within ten seconds | the last reading dimmed, with how old it is |
+| No session | **No session is open** and **Open Work** |
+| Many sessions | the rows get lower, then the list scrolls |
+| A narrow list | what a session does stands under its name; an agent's tool and a program's ports are left out |
+| No folder of code, or no Mac | one box that says so |
+
+The record starts when Work or this page first reads the load, lives in memory only and stays
+while the page is left. A failed read, a hide, or more than 12 seconds without a sample leaves
+its time empty.
 
 ## The first second
 
 What is known is shown at once, and what is missing says that it is being read, never 0:
 
 1. The page draws its tabs and bars before it knows the folder. The bars carry the totals
-   the foot of the window already says, each as one part, over **Reading sessions and programs**.
+   the foot of the window already says, over **Reading sessions and programs**.
 2. The load is asked as soon as the folder is known, and not after the worktrees are read. Sessions
    and programs land together; where the sessions take longer than 1.5 seconds, the programs stand first.
-3. A CPU figure needs two readings. Until the second, the column says **Measuring CPU** and nobody
-   uses the most. A reading without one is followed by another a second later, once, and not after the ordinary five.
+3. A CPU figure needs two readings. Until the second, its bar says **Measuring CPU**. A reading without one is followed by another a second later, once, and not after the ordinary five.
 
 Someone who comes back within ten seconds sees the last reading, dimmed, with how old it is, until a new
 one lands. After ten seconds it is gone, like every name a hidden page holds.
@@ -106,27 +132,8 @@ redrawn. Without one a neutral sign stands there.
 
 The load as [Work](./work-status.md#load) does, and with it Work's list of
 worktrees, sessions and their steps. No file is watched for this page. Git is asked
-what changed in the worktrees only while the last 15 minutes, which mark commits, are open.
-
-## Last 15 minutes
-
-In a row over it stand this computer and every session, each with its cores, its memory and its last
-fifteen minutes; the one pressed is charted. A task that was continued has one card, its newest run.
-
-Cores or memory over 5 or 15 minutes, for the whole computer split by session, or
-for the one chosen. Until a span is chosen the time begins at the first reading and
-grows to fifteen minutes, never shorter than one; a chosen span is shown whole, with **Recorded from** and
-no line before the record. The record starts when Work or this page first reads the load, lives in
-memory only and stays while the page is left; a failed read, a hide, or a stretch
-of more than 12 seconds without a sample breaks the line, and the time the screen
-was closed says so. Under the line: commands of 30 seconds or more, commits, waits
-and tool uses for each 20 seconds; one session adds its failed steps and its
-steps at the side. A peak names every session that held a quarter or more of it,
-then the command that ran; it never says one caused it, and it skips commands
-that only wait (`sleep`, `tail -f`, a waiting loop). A press on it holds the
-crosshair there, and a session in it opens that session's chart at the same moment
-and span. The plot is one stop for the keyboard: arrows move the moment, Home and
-End jump, Escape lets go.
+what changed in the worktrees only while At a glance, whose lanes mark commits, is open: each worktree
+once as it opens, one at a time, and then at most six reads a minute for all of them.
 
 ## Ports
 

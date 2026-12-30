@@ -2,7 +2,6 @@
   "title": "这台电脑",
   "view": {
     "overview": "一览",
-    "chart": "过去 15 分钟",
     "ports": "端口",
     "cleanUp": "清理"
   },
@@ -23,7 +22,6 @@
     "rustBuild": "Rust 构建",
     "preview": "界面预览"
   },
-  "heaviest": "现在占用最多",
   "openSession": "打开会话",
   "morePrograms": "还有 {count} 个",
   "quietFor": "{age} 没有动静",
@@ -246,7 +244,7 @@
     "commit": "提交",
     "wentQuiet": "没有动静了",
     "serverStarted": "服务器已启动",
-    "high": "{unit} 最高 {value}",
+    "high": "{measure} 最高 {value}{unit, select, cpu { 核} other { GB}}",
     "highWhile": "会话 {number} 正在进行{kind}",
     "runningNow": "正在运行",
     "did": "做过的事",

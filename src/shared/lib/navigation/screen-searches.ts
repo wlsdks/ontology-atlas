@@ -284,8 +284,8 @@ export type MonitorSearch = ScreenSearch<typeof monitorFields>;
 export const monitorSearch = screenSearch(monitorFields);
 
 /**
- * The page of this computer: at a glance, its last minutes as a chart, who has which port, what can go from the disk;
- * and at a glance with every program listed (`table`).
+ * The page of this computer: at a glance, who has which port, what can go from the disk. `table` is the first with
+ * every program listed; `chart`, a view of its own until 2026-12-30, is an older name of the first.
  */
 export const COMPUTER_VIEWS = ["overview", "chart", "ports", "clean-up", "table"] as const;
 
