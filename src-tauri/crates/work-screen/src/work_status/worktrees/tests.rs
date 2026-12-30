@@ -802,6 +802,28 @@ fn the_fingerprint_moves_when_an_agent_leaves_and_again_when_its_program_ends() 
 }
 
 #[test]
+fn the_fingerprint_moves_with_a_commit_where_git_keeps_its_references_in_a_reftable() {
+    let repo = Repo::new("reftable-digest");
+    // A Git before 2.46 does not know the word.
+    let migrated = Command::new("git")
+        .args(["refs", "migrate", "--ref-format=reftable"])
+        .current_dir(&repo.main)
+        .output()
+        .unwrap();
+    if !migrated.status.success() {
+        return;
+    }
+    let topic = repo.worktree("feat/topic");
+    let digest = || admin_fingerprint(&repo.main, &Agents::default()).expect("a digest");
+    for checkout in [&repo.main, &topic] {
+        let before = digest();
+        assert_eq!(digest(), before);
+        repo.commit(checkout, "two.md");
+        assert_ne!(digest(), before, "{}", checkout.display());
+    }
+}
+
+#[test]
 fn work_in_a_removed_nested_worktree_never_falls_to_the_main_checkout() {
     let repo = Repo::new("process-removed");
     let gone = repo.worktree("feat/gone");

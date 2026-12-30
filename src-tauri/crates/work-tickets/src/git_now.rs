@@ -199,7 +199,8 @@ impl GitNow {
         }
     }
 
-    fn worktree_of(&self, ticket: &Ticket) -> Option<&WorkPlace> {
+    /// The worktree the work of `ticket` stands in now.
+    pub fn worktree_of(&self, ticket: &Ticket) -> Option<&WorkPlace> {
         let folder = ticket.folder.as_deref()?;
         let is_its_own = |place: &&WorkPlace| {
             place.branch == ticket.branch
