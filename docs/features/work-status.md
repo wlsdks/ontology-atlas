@@ -217,6 +217,17 @@ on the right, under
   conversation asks is answered in the terminal alone.
 - **A conversation in Atlas's own chat** that waits is a row too. A press opens it
   in the middle with its whole command, **Allow once** and **Deny**.
+- **Its subagents.** While the agent works, the top of the panel names who works in its conversation: the agent
+  itself, as **Terminal** or **Conversation**, and under it each subagent by the task it was given, with what it does
+  now and for how long. Who waits for an answer comes first, then who works, then who is done with this turn; past
+  six rows the done ones fold. A press on one puts its record in the middle in place of the terminal: the work it was
+  given and its steps in the order it did them, each opening to its output, the running one last. It can only be read;
+  the back button, the agent's own row or `Esc` goes back, and one that waits leads to the agent, where it is
+  answered. What a subagent wrote is not told, only what it did. Once all rest they are one line at the foot of the
+  panel. One is called done only when a list read after its last step no longer has it, or the turn is over. The name
+  of its task comes from the step that started it; where nobody can tell which step that was, as for some that ran
+  side by side while Work was closed, its kind stands there. With none there is no card. The steps come from the
+  same hooks as the conversation, so without them the rows stand there and open nothing.
 - **What came of it.** Over the changed files stands how and when the agent last came to
   rest, and what it said then: what it left out, what it did not check, what it
   decided, and folded what it did. Said none and not said are different words, and a
@@ -235,7 +246,7 @@ on the right, under
   In the conversation the message shows the person's own words; one folded line under them, *Atlas
   asked for a report*, opens to what Atlas put behind them.
 - **What is left to do.** On top stands the same card as beside an agent in another terminal, for the task's own worktree, in the open project: while it rests, by the same mark as its row, the
-  next step and a sentence to copy, while the agent works only where its work is. With nothing left there is no card.
+  next step and a sentence to copy. While the agent works, and with nothing left, there is no card.
 - **Changed files.** Above the terminals stand the files the task changed since
   its branch left the main one, under the map concept that cites them or their
   folder. Up to 16 files stand in full; more fold into five places, and every row

@@ -236,8 +236,9 @@ it.each([
   expect(rowOf('first').querySelector('[data-glyph]')).toHaveAttribute('data-glyph', glyph);
   // The test's window holds one panel at a time.
   fireEvent.click(screen.getByTestId('work-panel-result'));
-  const card = await screen.findByTestId('work-left');
-  expect(within(card).queryAllByTestId('work-left-words')).toHaveLength(advises ? 1 : 0);
+  await screen.findByTestId('work-result');
+  expect(screen.queryAllByTestId('work-left'), 'a card with nothing to do yet').toHaveLength(advises ? 1 : 0);
+  expect(screen.queryAllByTestId('work-left-words')).toHaveLength(advises ? 1 : 0);
 });
 
 it.each([

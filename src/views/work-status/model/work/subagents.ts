@@ -21,6 +21,8 @@ export interface SubagentRow {
   key: string;
   /** Under which the conversation holds its steps; `null` where none of them can be opened. */
   id: string | null;
+  /** The line of the conversation that handed it its work, where that is known. */
+  handedBy: string | null;
   /** The work it was given, else what kind of agent it is. */
   name: string;
   does: SubagentDoes;
@@ -30,10 +32,12 @@ export interface SubagentRow {
   sinceMs: number | null;
 }
 
+interface Handed { words: string; turn: string | null; atMs: number | null }
+
 export interface HeardSubagents {
   subagents: readonly HeardSubagent[];
   /** The lines that say what work was handed out, by their id. */
-  handedOut: ReadonlyMap<string, string>;
+  handedOut: ReadonlyMap<string, Handed>;
   lastTurn: string | null;
   isTurnOpen: boolean;
   /** Which of them ask the person something, and since when. */
@@ -45,11 +49,11 @@ const newer = (one: number | null, other: number | null) => (one === null ? othe
 
 function heardIn(lines: readonly TalkLine[]): Pick<HeardSubagents, 'subagents' | 'handedOut'> {
   const subagents = new Map<string, HeardSubagent>();
-  const handedOut = new Map<string, string>();
+  const handedOut = new Map<string, Handed>();
   for (const { id, turn, saidAt, body } of lines) {
     if (body.kind !== 'step') continue;
     const { helper, does, description } = body.step;
-    if (does === 'agent' && helper === null && description) handedOut.set(id, description);
+    if (does === 'agent' && helper === null && description) handedOut.set(id, { words: description, turn, atMs: msOf(body.startedAt ?? saidAt) });
     if (helper === null) continue;
     const [began, ended] = [msOf(body.startedAt ?? saidAt), msOf(body.endedAt)];
     const before = subagents.get(helper.id);
@@ -89,8 +93,27 @@ const isSameWork = (one: string, other: string): boolean => {
 /** Which line handed a running subagent its work. Two lines with the same words tell nothing. */
 export function handedBy({ handedOut }: Pick<HeardSubagents, 'handedOut'>, task: string | null): string | null {
   if (task === null) return null;
-  const lines = [...handedOut].filter(([, words]) => isSameWork(words, task));
+  const lines = [...handedOut].filter(([, { words }]) => isSameWork(words, task));
   return lines.length === 1 ? lines[0]![0] : null;
+}
+
+/** Which line handed each its work: as the list said while it ran (`seen`), else the only one of its turn that was open to it. */
+export function linesThatHanded(heard: HeardSubagents, running: SubagentsNow['running'], seen: ReadonlyMap<string, string>): Map<string, string> {
+  const lines = new Map([...seen].filter(([id, line]) => heard.handedOut.has(line) && heard.subagents.some((one) => one.id === id)));
+  for (const { id, task } of running ?? []) {
+    const line = id === null || lines.has(id) ? null : handedBy(heard, task);
+    if (line !== null) lines.set(id!, line);
+  }
+  const taken = new Set(lines.values());
+  const listed = new Set((running ?? []).map(({ id }) => id));
+  for (const { id, turn, beganAtMs } of heard.subagents.toSorted((a, b) => (a.beganAtMs ?? 0) - (b.beganAtMs ?? 0))) {
+    if (lines.has(id) || listed.has(id)) continue;
+    const free = [...heard.handedOut].filter(([line, by]) => !taken.has(line) && by.turn === turn && by.atMs !== null && beganAtMs !== null && by.atMs <= beganAtMs);
+    if (free.length !== 1) continue;
+    lines.set(id, free[0]![0]);
+    taken.add(free[0]![0]);
+  }
+  return lines;
 }
 
 export interface SubagentsNow {
@@ -101,22 +124,22 @@ export interface SubagentsNow {
 
 const ORDER: Record<SubagentDoes, number> = { waits: 0, works: 1, quiet: 1, unsure: 1, done: 2 };
 
-/** Those that run, and those of the newest turn that are done. `handed`: which line gave each its work, as far as it was seen while it ran. */
-export function subagentRows(heard: HeardSubagents | null, { running, readAtMs }: SubagentsNow, handed: ReadonlyMap<string, string>): SubagentRow[] {
+/** Those that run, and those of the newest turn that are done. `lines`: which line handed each its work. */
+export function subagentRows(heard: HeardSubagents | null, { running, readAtMs }: SubagentsNow, lines: ReadonlyMap<string, string>): SubagentRow[] {
   const listed = new Set((running ?? []).flatMap(({ id }) => id ?? []));
   const told = new Set(heard?.subagents.map(({ id }) => id));
   const now = (running ?? []).map((one): SubagentRow => {
     const asks = one.state === 'waiting' || (one.id !== null && heard?.asking.has(one.id) === true);
     const does = asks ? 'waits' : one.state === 'quiet' ? 'quiet' : 'works';
     const askedAtMs = one.id === null ? null : (heard?.asking.get(one.id) ?? null);
-    return { key: one.id ?? `number ${one.number}`, id: one.id !== null && told.has(one.id) ? one.id : null, name: one.task ?? one.type, does, step: one.step, beganAtMs: one.startedAtMs, sinceMs: asks ? (askedAtMs ?? one.sinceMs) : does === 'quiet' ? one.sinceMs : null };
+    return { key: one.id ?? `number ${one.number}`, id: one.id !== null && told.has(one.id) ? one.id : null, handedBy: lines.get(one.id ?? '') ?? null, name: one.task ?? one.type, does, step: one.step, beganAtMs: one.startedAtMs, sinceMs: asks ? (askedAtMs ?? one.sinceMs) : does === 'quiet' ? one.sinceMs : null };
   });
   const others = (heard?.subagents ?? []).filter(({ id, turn }) => !listed.has(id) && turn === heard!.lastTurn).map((one): SubagentRow => {
     const asks = heard!.asking.has(one.id);
     // The list is read every few seconds: one that began since is not in it yet.
     const isKnownGone = running !== null && one.lastAtMs !== null && readAtMs > one.lastAtMs;
     const does = asks ? 'waits' : one.isInStep && heard!.isTurnOpen ? 'works' : isKnownGone || !heard!.isTurnOpen ? 'done' : 'unsure';
-    return { key: one.id, id: one.id, name: heard!.handedOut.get(handed.get(one.id) ?? '') ?? one.type ?? '', does, step: null, beganAtMs: one.beganAtMs, sinceMs: asks ? heard!.asking.get(one.id)! : does === 'done' ? one.lastAtMs : null };
+    return { key: one.id, id: one.id, handedBy: lines.get(one.id) ?? null, name: heard!.handedOut.get(lines.get(one.id) ?? '')?.words ?? one.type ?? '', does, step: null, beganAtMs: one.beganAtMs, sinceMs: asks ? heard!.asking.get(one.id)! : does === 'done' ? one.lastAtMs : null };
   });
   const at = ({ does, beganAtMs, sinceMs }: SubagentRow) => (does === 'done' ? -(sinceMs ?? 0) : (beganAtMs ?? Infinity));
   return [...now, ...others].sort((one, other) => ORDER[one.does] - ORDER[other.does] || at(one) - at(other));

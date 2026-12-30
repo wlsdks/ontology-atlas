@@ -514,6 +514,16 @@
     "textKept": "적은 내용은 그대로 있어요.",
     "both": "{first} {then}"
   },
+  "subagents": {
+    "label": "서브에이전트",
+    "working": "서브에이전트 {count}개가 일하는 중",
+    "allDone": "서브에이전트가 모두 끝났어요",
+    "done": "끝난 서브에이전트 {count}개",
+    "doneToo": "끝난 {count}개",
+    "needsYou": "답해 주세요",
+    "given": "맡은 일",
+    "viewOnly": "서브에이전트의 기록은 보기만 할 수 있어요"
+  },
   "signInLapsed": {
     "says": "{name, select, none {터미널 계정} other {{name} 계정}}의 로그인이 풀려서 멈췄어요.",
     "press": "다시 로그인",
