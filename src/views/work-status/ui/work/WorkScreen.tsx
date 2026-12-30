@@ -602,7 +602,10 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const focusTab = () => {
     if (task && webTabs.of(ofTask(task.id)).shown !== null) return web.focus();
     const now = task && (shownPlainOf(task, desk.read().shown) ?? stageTerminalOf(task));
-    if (now) desk.terminal(now.id).focus();
+    // A record stands over its agent's terminal: the keys scroll what is read, and go to the terminal once it closes.
+    const read = now && now.id === recordOpen?.terminal ? document.querySelector<HTMLElement>('[data-subagent-record] [role="log"]') : null;
+    if (read) read.focus({ preventScroll: true });
+    else if (now) desk.terminal(now.id).focus();
   };
 
   const computer = <ComputerPanel monitor={renamed} readsLine={readsLine} onChooseFolder={unusable && !unusable.isGranted ? onChooseFolder : undefined} />;

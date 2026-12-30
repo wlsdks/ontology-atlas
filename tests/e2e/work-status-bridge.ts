@@ -677,6 +677,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       task_talk_step: ({ step }) => structuredClone(talkSteps[step]) ?? notHeld("task-talk-step-not-held"),
       project_start: ({ folder }) => ({ kind: "read", project: { id: `own-folder:${String(folder)}`, folder, branch: "main", commands: [{ line: "pnpm dev", text: "vite" }], terminals: ownTerminals.filter((terminal) => terminal.startsWith(`own-folder:${String(folder)}-`)).map((terminal) => ({ terminal, isOnAccount: true })), isAccountUnknown: false } }),
       terminal_place: () => ({ kind: "read", branch: "main", commands: [{ line: "pnpm dev", text: "vite" }] }),
+      terminal_ports: () => ({ ports: [3000] }),
       project_terminals: () => ({ terminals: ownTerminals.slice(0, 1).map((terminal) => ({ terminal, programs: inOwnTerminal })) }),
       tickets_list: () => ({ kind: "read", rows: [], stamp: "none", hasMore: false, isStillReading: false }) as never,
       tickets_stamp: () => ({ stamp: "none" }),

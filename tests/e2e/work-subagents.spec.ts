@@ -53,6 +53,21 @@ test("keeps the record that is read as its subagent ends, and goes back from it"
   await expect(terminal(page)).toBeFocused();
 });
 
+test("comes back from a browser tab to the record, and from the record to the terminal, with the keyboard", async ({ page }) => {
+  await openSubagents(page);
+  await rows(page).first().getByRole("button").click();
+  await expect(record(page)).toBeVisible();
+  await page.getByTestId("work-add-tab").click();
+  await page.getByTestId("work-add-browser").click();
+  await expect(page.getByTestId("work-browser-first")).toBeFocused();
+  await expect(rows(page).first().getByRole("button"), "the page stands in front of it").not.toHaveAttribute("aria-current", "true");
+  await page.getByTestId("work-name").click();
+  await expect(record(page).getByTestId("subagent-scroller")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(record(page)).toHaveCount(0);
+  await expect(terminal(page)).toBeFocused();
+});
+
 test("folds them into one line once the agent rests", async ({ page }) => {
   const rested = withSubagents(answeredTalk("en"), "en", Date.now());
   await openTalk(page, { talk: { ...rested, lines: rested.lines.map((line) => (line.body.kind === "step" && line.body.state === "runs" ? { ...line, body: { ...line.body, state: "done", endedAt: line.body.startedAt } } : line)) } });

@@ -97,7 +97,7 @@ export default function SubagentRecord({ of, folder, talk: store, row, place, no
   const close = useCallback(() => onClose(), [onClose]);
   useEscapeLayer({ open: true, onEscape: close });
   return (
-    <section aria-label={row.name} data-testid="work-subagent-record" className="absolute inset-0 z-2 flex min-h-0 flex-col bg-[color:var(--color-elevated)]">
+    <section aria-label={row.name} data-testid="work-subagent-record" data-subagent-record className="absolute inset-0 z-2 flex min-h-0 flex-col bg-[color:var(--color-elevated)]">
       <header className="flex h-13 flex-none items-center gap-2.5 border-b border-[color:var(--color-divider)] pl-2.5 pr-4 text-body leading-body">
         <Button size="sm" variant="ghost" data-testid="work-subagent-back" className={cn('mr-1.5 flex-none', RAISED_CLASS)} onClick={onClose}><ChevronLeft aria-hidden size={ICON_SIZE.sm} />{ofTalk(`view.${place}`)}</Button>
         <StateGlyph glyph={SUBAGENT_GLYPH[row.does]} isQuiet />
