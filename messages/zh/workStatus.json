@@ -514,6 +514,12 @@
     "textKept": "你输入的内容仍然保留。",
     "both": "{first}{then}"
   },
+  "signInLapsed": {
+    "says": "{name, select, none {终端账户} other {{name} 账户}}的登录已失效，因此已停止。",
+    "press": "重新登录",
+    "typed": "在终端中按 Enter 开始登录。完成后发送“继续”即可接着做。",
+    "byHand": "请在终端中输入 /login。"
+  },
   "answerHere": {
     "writeFile": "想要写入 {file}",
     "changesFile": "想要更改一个文件",

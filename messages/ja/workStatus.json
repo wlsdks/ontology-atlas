@@ -514,6 +514,12 @@
     "textKept": "入力した内容は残っています。",
     "both": "{first}{then}"
   },
+  "signInLapsed": {
+    "says": "{name, select, none {ターミナルのアカウント} other {{name}のアカウント}}のログインが切れたため、停止しました。",
+    "press": "もう一度ログイン",
+    "typed": "ターミナルでEnterを押すとログインが始まります。終わったら「続けて」と送ると再開します。",
+    "byHand": "ターミナルに/loginと入力してください。"
+  },
   "answerHere": {
     "writeFile": "{file}を書き込もうとしています",
     "changesFile": "ファイルを変更しようとしています",

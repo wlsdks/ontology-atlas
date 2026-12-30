@@ -514,6 +514,12 @@
     "textKept": "적은 내용은 그대로 있어요.",
     "both": "{first} {then}"
   },
+  "signInLapsed": {
+    "says": "{name, select, none {터미널 계정} other {{name} 계정}}의 로그인이 풀려서 멈췄어요.",
+    "press": "다시 로그인",
+    "typed": "터미널에서 Enter를 누르면 로그인이 시작돼요. 마친 뒤 ‘계속’이라고 보내면 이어서 해요.",
+    "byHand": "터미널에 /login을 입력해 주세요."
+  },
   "answerHere": {
     "writeFile": "{file} 파일을 쓰려고 해요",
     "changesFile": "파일을 바꾸려고 해요",

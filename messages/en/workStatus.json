@@ -514,6 +514,12 @@
     "textKept": "What you typed is kept.",
     "both": "{first} {then}"
   },
+  "signInLapsed": {
+    "says": "Stopped: {name, select, none {the terminal account} other {the {name} account}} is no longer signed in.",
+    "press": "Sign in again",
+    "typed": "Press Enter in the terminal to sign in. Once done, send “continue”.",
+    "byHand": "Type /login in the terminal."
+  },
   "answerHere": {
     "writeFile": "Wants to write {file}",
     "changesFile": "Wants to change a file",

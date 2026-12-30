@@ -20,5 +20,11 @@ async function stop(terminal: string): Promise<StopBecame> {
   return became.kind === 'not-done' ? { kind: 'refused', code: became.failure.code } : became;
 }
 
+/** Types a command of the program into its input line, past the box and what is written there. Rust leaves the Enter to the person. `false`: nothing stands there. */
+export async function typeCommand(terminal: string, command: string): Promise<boolean> {
+  const became = await send({ terminal, id: crypto.randomUUID(), text: command, limit: 'follows' });
+  return became.kind === 'typed-only';
+}
+
 /** This page's boxes: leaving a conversation, a task or the screen and coming back finds what was written. */
 export const talkBoxes = createTalkBoxes({ send, stop, newId: () => crypto.randomUUID(), now: Date.now, hold: (key, holds) => holdWords(`talk-box:${key}`, holds) });

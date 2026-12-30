@@ -1,4 +1,4 @@
-export { talkBoxes } from './model/page-talk-boxes';
+export { typeCommand, talkBoxes } from './model/page-talk-boxes';
 export { isTurnOpen, MessagesUnderWay, QueuedMark, underWayOf } from './ui/MessagesUnderWay';
 export { TalkBox, type BoxRests } from './ui/TalkBox';
 export { useTalkBox } from './ui/use-talk-box';
