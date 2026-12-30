@@ -210,7 +210,7 @@ Each worktree of the repository stands once, in the first group that fits:
 | **Other projects opened in Atlas** | the other repositories, by name | their build cache, once measured |
 
 A row's bar has one ink for each part, the same in every group: white for all that goes, so a worktree
-that goes whole is white throughout, one tone each for `node_modules` and the rest, and stripes for
+that goes whole is white throughout, one tone each for `node_modules` and the rest, and quiet stripes for
 build cache that stays, because it is in use or was built within the hour.
 
 A worktree outside the repository goes by the same rule as one inside. One on the base's own line goes

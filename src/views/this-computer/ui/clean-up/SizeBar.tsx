@@ -12,10 +12,10 @@ import type { RowStanding } from '../../model/clean-up-turns';
 /** What goes of a row: all of it, its build cache, or nothing. */
 export type Goes = 'whole' | 'cache' | 'nothing';
 
-/** What each ink of a bar is, whatever row it stands in: white goes, stripes are build cache that stays. */
+/** What each ink of a bar is, whatever row it stands in: white goes, quiet stripes are build cache that stays. */
 export const PART_INK: Record<PartName, string> = {
   cache: 'bg-[color:var(--color-text-primary)]',
-  stayingCache: 'bg-[repeating-linear-gradient(135deg,var(--color-text-primary)_0_2px,transparent_2px_5px)]',
+  stayingCache: 'bg-(--work-unheld-body) bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--work-unheld-body),var(--work-unheld))_0_1.5px,transparent_1.5px_8px)]',
   nodeModules: 'bg-(--work-unheld)',
   rest: 'bg-(--work-unheld-body)',
 };
@@ -38,7 +38,10 @@ export function SizeBar({ row, goes, standing, scale }: { row: CleanUpRow; goes:
   const drawn = drawnParts(row, scale, isWhole);
   const held = bytes ?? (parts ? heldOf(parts) : 0);
   const goesBytes = goes === 'cache' ? (parts?.cacheBytes ?? 0) : held;
-  const isInside = !isStaying && wholeGb(goesBytes) > 0 && fits(words(goesBytes), drawn.find(({ name }) => name === 'cache')?.width ?? 0);
+  // The piece that carries its own amount, where that has room; any other amount stands after the bar.
+  const told: PartName = goes === 'nothing' ? 'stayingCache' : 'cache';
+  const toldBytes = goes === 'nothing' ? (parts?.stayingCacheBytes ?? 0) : isStaying ? 0 : goesBytes;
+  const isInside = wholeGb(toldBytes) > 0 && fits(words(toldBytes), drawn.find(({ name }) => name === told)?.width ?? 0);
   const gb = wholeGb(bytes ?? 0);
   const leftShare = standing.isGone ? 0 : gb > 0 ? standing.leftGb / gb : 1;
   return (
@@ -50,8 +53,8 @@ export function SizeBar({ row, goes, standing, scale }: { row: CleanUpRow; goes:
           <span key={name} className={cn('relative h-full flex-none rounded-micro', !isFull && 'shadow-[inset_0_0_0_1px_var(--color-border-strong)]')} style={{ width }}>
             <motion.span initial={false} animate={{ scaleX: isGoing ? leftShare : 1 }} transition={move}
               className={cn('absolute inset-0 origin-left rounded-micro', PART_INK[isStaying && name === 'cache' ? 'stayingCache' : name], isStaying && 'opacity-60')} />
-            {name === 'cache' && isInside && isFull ? (
-              <span className="absolute inset-0 flex items-center pl-1.5 text-label leading-label font-[var(--font-weight-emphasis)] text-[color:var(--color-text-on-accent)]">{words(goesBytes)}</span>
+            {name === told && isInside && isFull ? (
+              <span className={cn('absolute inset-0 flex items-center pl-1.5 text-label leading-label font-[var(--font-weight-emphasis)]', isStaying ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-on-accent)]')}>{words(toldBytes)}</span>
             ) : null}
           </span>
         );
