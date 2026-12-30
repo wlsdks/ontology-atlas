@@ -338,9 +338,10 @@ define_class!(
         #[unsafe(method(webView:didCommitNavigation:))]
         fn comes(&self, view: &AnyObject, load: Option<&AnyObject>) {
             // SAFETY: the same message, with what it was called with.
-            let () = unsafe {
-                msg_send![&*self.ivars().refuses, webView: view, didCommitNavigation: load]
-            };
+            unsafe {
+                let _: () =
+                    msg_send![&*self.ivars().refuses, webView: view, didCommitNavigation: load];
+            }
             (self.ivars().tells)(News::Comes);
         }
 
@@ -352,12 +353,12 @@ define_class!(
             });
             // SAFETY: the same message, with a block of the same kind, which `wry` calls once.
             unsafe {
-                msg_send![
+                let _: () = msg_send![
                     &*self.ivars().refuses,
                     webView: view,
                     decidePolicyForNavigationAction: action,
                     decisionHandler: &*within
-                ]
+                ];
             }
         }
 
