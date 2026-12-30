@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 use granted_vault::{recent_repositories, vault_root_rejection};
 
 use super::{Address, CannotMake, NewProjects};
-use crate::repo::find_repo_root;
 
 pub(crate) const LONGEST_NAME: usize = 100;
 /// Not in a folder's name on one of the systems Atlas runs on.
@@ -49,7 +48,9 @@ impl NewProjects {
     /// The folder the project would get. Nothing stands there yet.
     pub(crate) fn folder_for(&self, wanted: &Wanted) -> Result<PathBuf, CannotMake> {
         let name = wanted.name();
-        if !is_a_name(name) {
+        // A repository may be called `.github`, but a person names no hidden folder.
+        let is_hidden = name.starts_with('.') && matches!(wanted, Wanted::Empty(_));
+        if is_hidden || !is_a_name(name) {
             return Err(CannotMake::BadName);
         }
         let place = self.place().ok_or(CannotMake::NoPlace)?;
@@ -57,10 +58,10 @@ impl NewProjects {
         if folder.symlink_metadata().is_ok() {
             return Err(CannotMake::Taken);
         }
-        match find_repo_root(&place) {
-            Ok(Some(_)) => Err(CannotMake::InsideRepository),
-            _ => Ok(folder),
+        if is_in_a_repository(&place) {
+            return Err(CannotMake::InsideRepository);
         }
+        Ok(folder)
     }
 }
 
@@ -72,12 +73,20 @@ pub(super) fn holds_projects(folder: &Path) -> Option<PathBuf> {
     (place.is_dir() && refused.is_none()).then_some(place)
 }
 
-/// Whether a folder can have it on every system, and neither hides nor reads as an option.
+/// Asked of the disk and not of Git, since it is asked as the person types.
+fn is_in_a_repository(place: &Path) -> bool {
+    place
+        .ancestors()
+        .any(|folder| folder.join(".git").symlink_metadata().is_ok())
+}
+
+/// Whether a folder can have it on every system, and it neither is Git's own nor reads as an option.
 fn is_a_name(name: &str) -> bool {
     let is_fit = |sign: char| !sign.is_control() && !NOT_IN_A_NAME.contains(sign);
     !name.is_empty()
         && name.chars().count() <= LONGEST_NAME
         && name.chars().all(is_fit)
-        && !name.starts_with(['.', '-'])
+        && !name.starts_with('-')
+        && !name.eq_ignore_ascii_case(".git")
         && !name.ends_with(['.', ' '])
 }

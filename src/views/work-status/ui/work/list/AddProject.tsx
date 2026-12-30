@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { Download, Folder, FolderGit2, FolderOpen, Plus } from 'lucide-react';
+import { FolderDown, Folder, FolderGit2, FolderOpen, Plus } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { call } from '@/shared/lib/atlas-client/call';
@@ -16,8 +16,8 @@ import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { isSameProject } from '../../../model/work/added-projects';
+import { newProjectWindow, type NewProjectKind } from '../../../model/work/new-project-window';
 import { FilePath } from '../FilePath';
-import { NewProjectDialog, type NewProjectKind } from '../new-project/NewProjectDialog';
 
 const MOST_RECENT = 6;
 /** The menu waits no longer for what it offers. */
@@ -30,7 +30,6 @@ export function AddProject({ shown, onAdd }: { shown: readonly { path: string }[
   const [menu, setMenu] = useState<HTMLElement | null>(null);
   const [recent, setRecent] = useState<readonly string[]>([]);
   const [isRefused, setRefused] = useState(false);
-  const [making, setMaking] = useState<{ kind: NewProjectKind; isOpen: boolean }>({ kind: 'clone', isOpen: false });
   const opening = useRef(0);
   // It mounts a frame after the press.
   useEffect(() => menu?.querySelector<HTMLElement>('[role=menuitem]')?.focus({ preventScroll: true }), [menu]);
@@ -64,9 +63,8 @@ export function AddProject({ shown, onAdd }: { shown: readonly { path: string }[
   };
   const begin = (kind: NewProjectKind) => {
     setOpen(false);
-    setMaking({ kind, isOpen: true });
+    newProjectWindow.open(kind);
   };
-  const endMaking = () => setMaking((before) => ({ ...before, isOpen: false }));
   const walk = (event: KeyboardEvent) => {
     const item = menuItemForKey(menu, event.key);
     if (!item) return;
@@ -92,20 +90,11 @@ export function AddProject({ shown, onAdd }: { shown: readonly { path: string }[
             </>
           ) : null}
           <Row icon={<FolderOpen aria-hidden />} testId="work-pick-folder" onChoose={() => void pick()}>{t('pickFolder')}</Row>
-          <Row icon={<Download aria-hidden />} testId="work-clone-project" onChoose={() => begin('clone')}>{t('clone')}</Row>
+          <Row icon={<FolderDown aria-hidden />} testId="work-clone-project" onChoose={() => begin('clone')}>{t('clone')}</Row>
           <Row icon={<FolderGit2 aria-hidden />} testId="work-make-project" onChoose={() => begin('empty')}>{t('newProject')}</Row>
           {isRefused ? <p role="alert" className="px-2.5 pb-1.5 pt-1 text-label leading-label text-[color:var(--color-status-warning)]">{t('notAProject')}</p> : null}
         </div>
       </Surface>
-      <NewProjectDialog
-        kind={making.kind}
-        isOpen={making.isOpen}
-        onClose={endMaking}
-        onMade={(folder) => {
-          endMaking();
-          onAdd(folder);
-        }}
-      />
     </div>
   );
 }

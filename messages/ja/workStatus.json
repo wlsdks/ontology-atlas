@@ -1069,7 +1069,7 @@
       "downloaded": "{size}を受信しました",
       "making": "作成中…",
       "stop": "停止",
-      "left": "ファイルが残ったフォルダ:",
+      "left": "ファイルが残ったフォルダ：",
       "clone": {
         "title": "リポジトリをClone",
         "field": "URL",
@@ -1087,21 +1087,10 @@
       },
       "refused": {
         "place": "そのフォルダにはプロジェクトを置けません。自分のフォルダから選んでください。",
-        "new-project-not-an-address": "Gitがダウンロードできるアドレスではありません。https://またはgit@で始まるアドレスを貼り付けてください。",
-        "new-project-bad-name": "フォルダには使えない名前です。",
-        "new-project-taken": "同じ名前のフォルダがすでにあります。",
-        "new-project-inside-repository": "ほかのGitリポジトリの中です。別のフォルダを選んでください。",
-        "new-project-no-place": "先に置くフォルダを選んでください。",
-        "new-project-place-changed": "その間にフォルダが変わりました。もう一度押してください。",
-        "new-project-no-identity": "Gitに名前とメールがありません。git configでuser.nameとuser.emailを設定してから、もう一度押してください。",
-        "new-project-no-git": "このコンピュータでGitを起動できませんでした。",
-        "new-project-sign-in-refused": "このコンピュータのGitのサインインでは開けないか、存在しないリポジトリです。",
-        "new-project-not-reached": "リポジトリが見つからないか、接続できませんでした。アドレスと接続を確認してください。",
-        "new-project-too-long": "時間がかかりすぎたため停止しました。",
-        "new-project-stopped": "停止しました。",
-        "new-project-git-refused": "Gitが完了できませんでした。",
-        "new-project-not-written": "そこにフォルダを作れませんでした。別のフォルダを選んでください。",
-        "unknown": "完了したかどうか分かりません。フォルダを確認してください。"
+        "unknown": "完了したかどうか分かりません。フォルダを確認してください。",
+        "notLooked": "いまフォルダを確認できませんでした。もう一度押してください。",
+        "busy": "別のプロジェクトを作成中です。終わってからもう一度押してください。",
+        "notBegun": "開始できず、何も変更していません。もう一度押してください。"
       }
     }
   },

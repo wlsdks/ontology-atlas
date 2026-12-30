@@ -123,11 +123,19 @@ impl NewProjects {
         true
     }
 
-    /// Ends the clone that runs now, as a press of Stop does.
-    pub(crate) fn stop(&self) {
-        if self.standing().filling.is_some() {
-            self.0.is_stopped.store(true, Ordering::Relaxed);
+    /// A press begins: what the last one said is over, and so is a Stop that was meant for it. From here on
+    /// a Stop counts, also one that comes before Git runs.
+    pub(crate) fn offered(&self) {
+        let mut standing = self.standing();
+        if standing.filling.is_none() {
+            *standing = Standing::default();
+            self.0.is_stopped.store(false, Ordering::Relaxed);
         }
+    }
+
+    /// Ends the clone that was pressed for, as a press of Stop does.
+    pub(crate) fn stop(&self) {
+        self.0.is_stopped.store(true, Ordering::Relaxed);
     }
 
     fn is_stopped(&self) -> bool {
@@ -143,7 +151,6 @@ impl NewProjects {
     }
 
     fn begins(&self, folder: &Path) {
-        self.0.is_stopped.store(false, Ordering::Relaxed);
         *self.standing() = Standing {
             filling: Some(folder.to_path_buf()),
             ..Standing::default()

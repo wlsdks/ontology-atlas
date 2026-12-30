@@ -352,5 +352,19 @@
   "ended-session-worktree-gone": "The worktree is gone or has no branch checked out. Check its folder.",
   "ended-session-has-task": "This worktree has a task already. Open that task in the list.",
   "ended-session-too-many-terminals": "12 terminals are open, which is the most Atlas runs at once. End one, then try again.",
-  "ended-session-not-opened": "Claude Code did not open. Check that the claude command runs in a terminal."
+  "ended-session-not-opened": "Claude Code did not open. Check that the claude command runs in a terminal.",
+  "new-project-not-an-address": "This is not an address Git can download from. Paste one that starts with https:// or git@.",
+  "new-project-bad-name": "A folder cannot have this name.",
+  "new-project-taken": "A folder with this name is already there.",
+  "new-project-inside-repository": "This place is inside another Git repository. Choose another folder.",
+  "new-project-no-place": "Choose where it goes first.",
+  "new-project-place-changed": "It would go into another folder now, shown above. Press again if that is right.",
+  "new-project-no-identity": "Git does not know your name and email yet. Set git config user.name and user.email, then press again.",
+  "new-project-no-git": "Git did not start on this computer.",
+  "new-project-sign-in-refused": "The repository asks for a sign-in that this computer's Git does not have, or it does not exist.",
+  "new-project-not-reached": "The repository was not found or could not be reached. Check the address and the connection.",
+  "new-project-too-long": "It took too long and was stopped.",
+  "new-project-stopped": "Stopped.",
+  "new-project-git-refused": "Git could not finish.",
+  "new-project-not-written": "The folder could not be made there. Choose another one."
 }

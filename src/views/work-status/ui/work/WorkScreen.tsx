@@ -50,6 +50,7 @@ import { LostLines } from './LostLines';
 import { useResultMarks } from './head/ResultMarks';
 import { SizeOffer } from './head/SizeOffer';
 import { WaitingMark } from './head/WaitingMark';
+import { NewProjectDialog } from './new-project/NewProjectDialog';
 import { PanelButton } from './panels/PanelButton';
 import { DeskForm, type DeskFormProps } from './new-worktree/DeskForm';
 import { NewWorktreeStage } from './new-worktree/NewWorktreeStage';
@@ -734,6 +735,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
       </div>
       <p role="status" data-testid="work-file-closed" className="sr-only">{file.closed === null ? null : t('file.closed', { name: file.closed })}</p>
       <MonitorSpeech monitor={monitor} />
+      <NewProjectDialog onMade={addProject} />
       {computer}
     </main>
   );

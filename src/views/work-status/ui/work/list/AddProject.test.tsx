@@ -2,13 +2,16 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { invokeOf } from '@/tests/helpers/fake-operations';
 import en from '../../../../../../messages/en.json';
 import { AddProject } from './AddProject';
 
+const native = vi.hoisted(() => ({ invoke: (_command: string, _input?: unknown): Promise<unknown> => Promise.reject(new Error('nothing answers')) }));
+vi.mock('@tauri-apps/api/core', async (original) => ({ ...(await original<object>()), isTauri: () => true, invoke: (command: string, input?: unknown) => native.invoke(command, input) }));
 const disk = vi.hoisted(() => ({ recent: [] as string[], pick: async (): Promise<string | null> => null }));
-vi.mock('@/shared/lib/atlas-client/call', async (original) => ({ ...(await original<object>()), call: async () => ({ kind: 'ok', value: { folders: disk.recent } }) }));
 vi.mock('@/shared/lib/vault-folder/native-vault/tauri-project-source', async (original) => ({ ...(await original<object>()), pickTauriSourceDirectory: () => disk.pick() }));
 
+native.invoke = invokeOf({ vault_recent_projects: () => ({ folders: disk.recent }) });
 const words = en.workStatus.startWork.list;
 const onAdd = vi.fn();
 const openMenu = async () => {

@@ -17,10 +17,10 @@ pub(crate) struct Address {
 impl Address {
     pub(crate) fn of(typed: &str) -> Option<Self> {
         let whole = typed.trim();
-        if whole
-            .chars()
-            .any(|sign| sign.is_whitespace() || sign.is_control())
-        {
+        // Git ends the host at any of these three too, and no address of a repository needs them.
+        let is_odd =
+            |sign: char| sign.is_whitespace() || sign.is_control() || "?#\\".contains(sign);
+        if whole.chars().any(is_odd) {
             return None;
         }
         let scheme = SCHEMES.iter().find(|scheme| starts_with(whole, scheme));
@@ -32,19 +32,19 @@ impl Address {
                 .split_once(':')
                 .filter(|(place, path)| !place.contains('/') && !path.starts_with(':'))?,
         };
+        // A password may hold a slash or a colon that was not escaped. What stands before it is then no
+        // host, and what stands behind it no name.
+        if path.contains('@') || place.matches('@').count() > 1 {
+            return None;
+        }
         let host = place.rsplit_once('@').map_or(place, |(_, host)| host);
         let host = if scheme.is_some() {
             without_port(host)
         } else {
             host
         };
-        // One letter is a Windows drive.
-        let is_host = host.chars().count() > 1
-            && host
-                .chars()
-                .all(|sign| sign.is_alphanumeric() || "-._[]:".contains(sign));
         // `ssh` reads a host or a person that begins with a dash as an option.
-        if !is_host || host.starts_with('-') || place.starts_with('-') {
+        if !is_host(host) || place.starts_with('-') {
             return None;
         }
         let last = path.trim_end_matches('/').rsplit('/').next()?;
@@ -77,6 +77,19 @@ impl Address {
     pub(crate) fn name(&self) -> &str {
         &self.name
     }
+}
+
+/// One letter is a Windows drive. Between brackets stands an address in numbers, which has colons.
+fn is_host(host: &str) -> bool {
+    let numbers = host
+        .strip_prefix('[')
+        .and_then(|rest| rest.strip_suffix(']'));
+    if let Some(numbers) = numbers {
+        let is_of_it = |sign: char| sign.is_ascii_hexdigit() || ":.".contains(sign);
+        return numbers.contains(':') && numbers.chars().all(is_of_it);
+    }
+    let is_of_it = |sign: char| sign.is_alphanumeric() || "-._".contains(sign);
+    host.chars().count() > 1 && !host.starts_with('-') && host.chars().all(is_of_it)
 }
 
 fn starts_with(text: &str, scheme: &str) -> bool {

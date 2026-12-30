@@ -2,7 +2,6 @@ use std::path::{Path, PathBuf};
 
 use act_door::{Became, Claim, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{Act, Budget, Halt, Operation, Text, wire};
-use git_calls::own_commit::has_identity;
 
 use super::new_project_clone::NewProjectMade;
 use crate::new_project::{CannotMake, LONGEST_NAME, NewProjectFailure, Wanted, made};
@@ -44,18 +43,12 @@ impl Performs<NewProjectMake> for Reads {
     type Seen = ();
 
     fn offer(&self, input: NewProjectMakeInput, _: &Budget) -> OfferOf<NewProjectMake, Self> {
+        self.new_projects.offered();
         let wanted = Wanted::Empty(input.name.as_str().to_string());
         let folder = self.new_projects.folder_for(&wanted);
         let folder = folder.map_err(|why| Halt::Refused(NewProjectFailure::Cannot(why)))?;
         if folder.to_string_lossy() != input.folder.as_str() {
             return Err(Halt::Refused(NewProjectFailure::PlaceChanged));
-        }
-        // Asked before anything is made, since a repository without its first commit starts no worktree.
-        let place = folder.parent().unwrap_or(&folder);
-        match has_identity(place, &[]) {
-            Ok(true) => {}
-            Ok(false) => return Err(Halt::Refused(NewProjectFailure::NoIdentity)),
-            Err(_) => return Err(Halt::Refused(NewProjectFailure::NoGit)),
         }
         Ok(Offered {
             shown: (),

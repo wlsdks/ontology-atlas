@@ -46,6 +46,7 @@ impl Performs<NewProjectClone> for Reads {
     type Seen = ();
 
     fn offer(&self, input: NewProjectCloneInput, _: &Budget) -> OfferOf<NewProjectClone, Self> {
+        self.new_projects.offered();
         let cannot = |why| Halt::Refused(NewProjectFailure::Cannot(why));
         let wanted = Wanted::clone_of(input.address.as_str()).map_err(cannot)?;
         let folder = self.new_projects.folder_for(&wanted).map_err(cannot)?;

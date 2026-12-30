@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use act_door::Turn;
 use atlas_contract::ByteSize;
+use git_calls::own_commit::has_identity;
 use granted_vault::grant_made_project;
 use hardened_git::as_own_run;
 
@@ -40,25 +41,37 @@ pub(crate) fn cloned(
     Err(gave_up(projects, folder, failed))
 }
 
-/// Makes a folder, a repository in it and an empty first commit, and lets Atlas read it.
+/// Makes a folder, a repository in it and an empty first commit, and lets Atlas read it. The commit is
+/// Atlas's own: it carries the person's name and starts no hook.
 pub(crate) fn made(
     turn: &Turn,
     projects: &NewProjects,
     folder: &Path,
 ) -> Result<(), NewProjectFailure> {
     make_folder(folder)?;
-    let commit = as_own_run(&["commit", "--quiet", "--allow-empty", "-m", FIRST_COMMIT]);
-    for (args, verb) in [(vec!["init", "--quiet"], "init"), (commit, "commit")] {
-        let failed = match run_git_write(turn, folder, &args) {
-            Ok(run) if run.success => continue,
-            Ok(run) => why(&run, verb),
-            Err(code) => not_run(&code),
-        };
+    if let Err(failed) = filled(turn, folder) {
+        // Made a moment ago by the `git init` above, and by nobody else.
+        let _ = std::fs::remove_dir_all(folder.join(".git"));
         return Err(gave_up(projects, folder, failed));
     }
     projects.ends(None, None);
     grant_made_project(folder);
     Ok(())
+}
+
+fn filled(turn: &Turn, folder: &Path) -> Result<(), (NewProjectFailure, Option<String>)> {
+    let run = |args: &[&str], verb: &str| match run_git_write(turn, folder, args) {
+        Ok(run) if run.success => Ok(()),
+        Ok(run) => Err(why(&run, verb)),
+        Err(code) => Err(not_run(&code)),
+    };
+    run(&["init", "--quiet"], "init")?;
+    // Asked in the repository, as the person's settings may name them by its place.
+    if !has_identity(folder, &[]).map_err(|code| not_run(&code))? {
+        return Err((NewProjectFailure::NoIdentity, None));
+    }
+    let commit = ["commit", "--quiet", "--allow-empty", "-m", FIRST_COMMIT];
+    run(&as_own_run(&commit), "commit")
 }
 
 /// Makes it, where nothing stands there: of two that make one name, one is refused.
@@ -91,8 +104,14 @@ fn why(run: &GitRun, verb: &str) -> (NewProjectFailure, Option<String>) {
     match code {
         "remote-auth" => (NewProjectFailure::SignInRefused, said),
         "remote-unreachable" => (NewProjectFailure::NotReached, said),
+        _ if said.as_deref().is_some_and(is_cut_off) => (NewProjectFailure::NotReached, said),
         _ => (NewProjectFailure::GitRefused, said),
     }
+}
+
+/// Whether Git says over `https` that no way leads to the host, as on a computer that is offline.
+fn is_cut_off(said: &str) -> bool {
+    said.contains("Could not resolve host") || said.contains("Failed to connect to")
 }
 
 /// `code` is of a run that gave no output.

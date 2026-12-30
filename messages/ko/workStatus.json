@@ -1072,11 +1072,11 @@
       "left": "파일이 남은 폴더:",
       "clone": {
         "title": "저장소 Clone",
-        "field": "URL",
+        "field": "저장소 URL",
         "place": "저장할 폴더",
         "does": "로그인은 이 컴퓨터의 Git 설정을 써요.",
         "from": "{host}에서 내려받아요. 로그인은 이 컴퓨터의 Git 설정을 써요.",
-        "press": "Clone"
+        "press": "Clone하기"
       },
       "empty": {
         "title": "새 프로젝트",
@@ -1087,21 +1087,10 @@
       },
       "refused": {
         "place": "그 폴더에는 프로젝트를 둘 수 없어요. 내 폴더 중에서 골라 주세요.",
-        "new-project-not-an-address": "Git이 내려받을 수 있는 주소가 아니에요. https:// 나 git@ 로 시작하는 주소를 붙여 넣어 주세요.",
-        "new-project-bad-name": "폴더 이름으로 쓸 수 없는 이름이에요.",
-        "new-project-taken": "같은 이름의 폴더가 이미 있어요.",
-        "new-project-inside-repository": "다른 Git 저장소 안이에요. 다른 폴더를 골라 주세요.",
-        "new-project-no-place": "둘 폴더를 먼저 골라 주세요.",
-        "new-project-place-changed": "그사이 폴더가 바뀌었어요. 다시 눌러 주세요.",
-        "new-project-no-identity": "Git에 이름과 이메일이 없어요. git config로 user.name과 user.email을 정한 뒤 다시 눌러 주세요.",
-        "new-project-no-git": "이 컴퓨터에서 Git을 실행하지 못했어요.",
-        "new-project-sign-in-refused": "이 컴퓨터의 Git 로그인으로는 열 수 없거나, 없는 저장소예요.",
-        "new-project-not-reached": "저장소를 찾지 못했거나 연결하지 못했어요. 주소와 인터넷 연결을 확인해 주세요.",
-        "new-project-too-long": "너무 오래 걸려서 멈췄어요.",
-        "new-project-stopped": "중지했어요.",
-        "new-project-git-refused": "Git이 끝내지 못했어요.",
-        "new-project-not-written": "그 자리에 폴더를 만들지 못했어요. 다른 폴더를 골라 주세요.",
-        "unknown": "끝났는지 알 수 없어요. 폴더를 확인해 주세요."
+        "unknown": "끝났는지 알 수 없어요. 폴더를 확인해 주세요.",
+        "notLooked": "지금 폴더를 확인하지 못했어요. 다시 눌러 주세요.",
+        "busy": "다른 프로젝트를 만드는 중이에요. 끝난 뒤 다시 눌러 주세요.",
+        "notBegun": "시작하지 못했고, 바뀐 것은 없어요. 다시 눌러 주세요."
       }
     }
   },

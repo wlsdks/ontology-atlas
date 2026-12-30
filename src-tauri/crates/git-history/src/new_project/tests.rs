@@ -17,6 +17,14 @@ fn git_ok(folder: &Path, args: &[&str]) -> String {
     String::from_utf8(ran.stdout).unwrap()
 }
 
+/// The real Git, after `first`.
+#[cfg(unix)]
+fn git_with(programs: &Path, first: &str) {
+    let real_path = std::env::var("PATH").unwrap();
+    let program = format!("{first}\nPATH='{real_path}' exec git \"$@\"");
+    test_git_settings::write_stand_in(&programs.join("git"), &program);
+}
+
 fn with_turn<T>(change: impl FnOnce(&act_door::Turn) -> T) -> T {
     change(&git_calls::test_git::a_turn())
 }
@@ -34,6 +42,8 @@ fn an_address_passes_only_where_it_names_another_computer() {
         ("git@github.com:example/blog.git", "github.com blog"),
         ("ssh://git@example.com:22/shop.git", "example.com shop"),
         ("work:shop", "work shop"),
+        ("https://github.com/acme/.github", "github.com .github"),
+        ("ssh://git@[::1]:22/shop", "[::1] shop"),
     ] {
         assert_eq!(told(typed).as_deref(), Some(host_and_name), "{typed}");
     }
@@ -54,6 +64,17 @@ fn an_address_passes_only_where_it_names_another_computer() {
         "https://github.com",
         "https://github.com/",
         "https://github.com/a b",
+        // Git asks the host before the sign, and the one behind it would be shown.
+        "https://evil.example?@github.com/a/shop",
+        "https://evil.example#@github.com/a/shop",
+        "https://evil.example\\@github.com/a/shop",
+        "https://a@evil.example@github.com/a/shop",
+        // Parts of a password.
+        "https://ann:pass/word@host.example/shop.git",
+        "https://tok/k3n@host.example/shop.git",
+        "https://ann:12/word@host.example/shop.git",
+        "me:ghp_tok3n@shop",
+        "https://ann:pass/shop.git",
         "https://github.com/a\n--config",
     ] {
         assert_eq!(told(typed), None, "{typed}");
@@ -77,6 +98,11 @@ fn a_folder_is_named_beside_the_place_shown_and_never_over_what_stands_there() {
     ] {
         assert_eq!(empty(name), Err(CannotMake::BadName), "{name}");
     }
+    let cloned = |typed: &str| projects.folder_for(&Wanted::clone_of(typed)?);
+    let hidden = cloned("https://github.com/acme/.github");
+    assert_eq!(hidden, Ok(dev.join(".github")));
+    let gits_own = cloned("https://github.com/acme/.git.git");
+    assert_eq!(gits_own, Err(CannotMake::BadName));
     git_ok(&dev, &["init"]);
     assert_eq!(empty("blog"), Err(CannotMake::InsideRepository));
     assert!(!projects.take_place(Path::new("/")));
@@ -103,14 +129,20 @@ fn a_clone_and_an_empty_project_are_there_whole_and_may_be_read() {
     assert!(is_source_granted(&copy) && !is_source_granted(&base));
     assert_eq!(projects.told(), (None, None, None));
 
-    // Somebody whose Git knows them, as the offer asks before.
+    // Somebody whose settings name them only in the repositories of this place.
     let programs = base.join("programs");
     fs::create_dir(&programs).unwrap();
-    let real_path = std::env::var("PATH").unwrap();
-    let known = "export GIT_AUTHOR_NAME=A GIT_AUTHOR_EMAIL=a@example.com GIT_COMMITTER_NAME=A GIT_COMMITTER_EMAIL=a@example.com";
-    test_git_settings::write_stand_in(
-        &programs.join("git"),
-        &format!("{known}\nPATH='{real_path}' exec git \"$@\""),
+    let (settings, name) = (base.join("settings"), base.join("name"));
+    let of_this_place = format!(
+        "[includeIf \"gitdir:{}/\"]\n\tpath = {}\n",
+        base.display(),
+        name.display()
+    );
+    fs::write(&settings, of_this_place).unwrap();
+    fs::write(&name, "[user]\n\tname = A\n\temail = a@example.com\n").unwrap();
+    git_with(
+        &programs,
+        &format!("export GIT_CONFIG_GLOBAL='{}'", settings.display()),
     );
     let _git = git_calls::test_git::stand_in::install(&programs, Duration::from_secs(60));
     let empty = base.join("empty");
@@ -151,8 +183,9 @@ fn a_press_of_stop_ends_the_clone_and_leaves_nothing() {
     let _git = git_calls::test_git::stand_in::install(&programs, Duration::from_secs(60));
     let _scope = EnforcedScope::granting(&[]);
     let projects = NewProjects::default();
-    // Nothing runs yet, so this one stops nothing.
+    // Meant for the one before, so it stops nothing.
     projects.stop();
+    projects.offered();
     let page = projects.clone();
     let presser = std::thread::spawn(move || {
         while page.told().0.is_none() {
@@ -167,4 +200,60 @@ fn a_press_of_stop_ends_the_clone_and_leaves_nothing() {
     assert_eq!(stopped, Err(NewProjectFailure::Stopped));
     assert!(!copy.exists());
     assert_eq!(projects.told(), (None, None, None));
+}
+
+/// The page has Stop as soon as Clone is pressed, which is before Git runs.
+#[test]
+fn a_stop_that_comes_before_git_runs_counts() {
+    let base = test_folder::TestFolder::canonical("new-project-stopped-early");
+    let _scope = EnforcedScope::granting(&[]);
+    let projects = NewProjects::default();
+    projects.offered();
+    projects.stop();
+    let copy = base.join("copy");
+    let address = Address::of("https://example.com/shop.git").unwrap();
+    let stopped = with_turn(|turn| cloned(turn, &projects, &address, &copy));
+    assert_eq!(stopped, Err(NewProjectFailure::Stopped));
+    assert!(!copy.exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn an_empty_project_without_a_name_for_its_commit_is_taken_back_whole() {
+    let base = test_folder::TestFolder::canonical("new-project-nameless");
+    let programs = base.join("programs");
+    fs::create_dir(&programs).unwrap();
+    let nameless = "for argument in \"$@\"; do [ \"$argument\" = var ] && exit 128; done";
+    git_with(&programs, nameless);
+    let _git = git_calls::test_git::stand_in::install(&programs, Duration::from_secs(60));
+    let _scope = EnforcedScope::granting(&[]);
+    let projects = NewProjects::default();
+    let empty = base.join("empty");
+    let made = with_turn(|turn| made(turn, &projects, &empty));
+    assert_eq!(made, Err(NewProjectFailure::NoIdentity));
+    assert!(!empty.exists() && !is_source_granted(&empty));
+    assert_eq!(projects.told(), (None, None, None));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_computer_that_is_offline_is_told_as_such_without_the_address() {
+    let base = test_folder::TestFolder::canonical("new-project-offline");
+    let programs = base.join("programs");
+    fs::create_dir(&programs).unwrap();
+    git_with(
+        &programs,
+        "echo \"fatal: unable to access 'https://me:tok3n@example.com/shop.git/': Could not resolve host: example.com\" >&2; exit 128",
+    );
+    let _git = git_calls::test_git::stand_in::install(&programs, Duration::from_secs(60));
+    let _scope = EnforcedScope::granting(&[]);
+    let projects = NewProjects::default();
+    let address = Address::of("https://me:tok3n@example.com/shop.git").unwrap();
+    let offline = with_turn(|turn| cloned(turn, &projects, &address, &base.join("copy")));
+    assert_eq!(offline, Err(NewProjectFailure::NotReached));
+    let said = projects.told().1.unwrap();
+    assert!(
+        said.contains("resolve host") && !said.contains("tok3n"),
+        "{said}"
+    );
 }

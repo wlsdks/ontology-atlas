@@ -352,5 +352,19 @@
   "ended-session-worktree-gone": "ワークツリーがないか、ブランチがない状態です。フォルダーを確認してください。",
   "ended-session-has-task": "このワークツリーにはすでに作業があります。一覧でその作業を開いてください。",
   "ended-session-too-many-terminals": "ターミナルは同時に12個までで、すでに12個開いています。1つ終了してから、もう一度お試しください。",
-  "ended-session-not-opened": "Claude Codeを開けませんでした。ターミナルでclaudeコマンドが動くか確認してください。"
+  "ended-session-not-opened": "Claude Codeを開けませんでした。ターミナルでclaudeコマンドが動くか確認してください。",
+  "new-project-not-an-address": "Gitがダウンロードできるアドレスではありません。https://またはgit@で始まるアドレスを貼り付けてください。",
+  "new-project-bad-name": "フォルダには使えない名前です。",
+  "new-project-taken": "同じ名前のフォルダがすでにあります。",
+  "new-project-inside-repository": "ほかのGitリポジトリの中です。別のフォルダを選んでください。",
+  "new-project-no-place": "先に置くフォルダを選んでください。",
+  "new-project-place-changed": "置き場所が変わりました。上のフォルダでよければ、もう一度押してください。",
+  "new-project-no-identity": "Gitに名前とメールがありません。git configでuser.nameとuser.emailを設定してから、もう一度押してください。",
+  "new-project-no-git": "このコンピュータでGitを起動できませんでした。",
+  "new-project-sign-in-refused": "このコンピュータのGitのサインインでは開けないか、存在しないリポジトリです。",
+  "new-project-not-reached": "リポジトリが見つからないか、接続できませんでした。アドレスと接続を確認してください。",
+  "new-project-too-long": "時間がかかりすぎたため停止しました。",
+  "new-project-stopped": "停止しました。",
+  "new-project-git-refused": "Gitが完了できませんでした。",
+  "new-project-not-written": "そこにフォルダを作れませんでした。別のフォルダを選んでください。"
 }

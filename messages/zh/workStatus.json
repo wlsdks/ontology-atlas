@@ -1087,21 +1087,10 @@
       },
       "refused": {
         "place": "该文件夹不能存放项目。请选择您自己的文件夹。",
-        "new-project-not-an-address": "这不是 Git 可以下载的地址。请粘贴以 https:// 或 git@ 开头的地址。",
-        "new-project-bad-name": "文件夹不能使用这个名称。",
-        "new-project-taken": "已有同名文件夹。",
-        "new-project-inside-repository": "此处位于另一个 Git 仓库内。请选择其他文件夹。",
-        "new-project-no-place": "请先选择存放的文件夹。",
-        "new-project-place-changed": "文件夹在此期间已更改。请再按一次。",
-        "new-project-no-identity": "Git 还没有您的姓名和邮箱。请用 git config 设置 user.name 和 user.email，然后再按一次。",
-        "new-project-no-git": "无法在这台电脑上启动 Git。",
-        "new-project-sign-in-refused": "这台电脑的 Git 登录无法打开该仓库，或仓库不存在。",
-        "new-project-not-reached": "找不到仓库或无法连接。请检查地址和网络连接。",
-        "new-project-too-long": "耗时过长，已停止。",
-        "new-project-stopped": "已停止。",
-        "new-project-git-refused": "Git 未能完成。",
-        "new-project-not-written": "无法在那里创建文件夹。请选择其他文件夹。",
-        "unknown": "无法确定是否完成。请查看文件夹。"
+        "unknown": "无法确定是否完成。请查看文件夹。",
+        "notLooked": "暂时无法检查文件夹。请再按一次。",
+        "busy": "正在创建另一个项目。完成后请再按一次。",
+        "notBegun": "未能开始，没有任何更改。请再按一次。"
       }
     }
   },
