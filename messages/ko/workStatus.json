@@ -1023,7 +1023,6 @@
       "newIn": "{project}에서 새 작업",
       "fold": "{project} 접기",
       "unfold": "{project} 펼치기",
-      "changeFolder": "다른 코드 폴더로 바꾸기",
       "options": "목록 정리",
       "groupBy": "묶는 기준",
       "byProject": "프로젝트",
@@ -1052,7 +1051,47 @@
       "sort": "폴더로 정리",
       "movedInto": "{project}, {folder} 폴더로 옮김",
       "movedOut": "{project}, {folder} 폴더에서 뺌",
-      "resizeHint": "끌어서 넓히거나 좁혀요. 두 번 누르면 처음 너비로 돌아가요."
+      "resizeHint": "끌어서 넓히거나 좁혀요. 두 번 누르면 처음 너비로 돌아가요.",
+      "addProject": "프로젝트 추가",
+      "recentProjects": "최근 프로젝트",
+      "pickFolder": "폴더 선택…",
+      "notAProject": "이 폴더는 프로젝트로 추가할 수 없어요. 홈 폴더 전체나 시스템 폴더 말고, 프로젝트 폴더를 골라 주세요.",
+      "clone": "저장소 Clone…",
+      "newProject": "새 프로젝트 만들기…"
+    },
+    "newProject": {
+      "close": "닫기",
+      "change": "바꾸기",
+      "choose": "고르기",
+      "noPlace": "고른 폴더가 없어요",
+      "pickPlace": "프로젝트를 둘 폴더 고르기",
+      "connecting": "연결하는 중…",
+      "downloaded": "{size} 받았어요",
+      "making": "만드는 중…",
+      "stop": "중지",
+      "left": "파일이 남은 폴더:",
+      "clone": {
+        "title": "저장소 Clone",
+        "field": "저장소 URL",
+        "place": "저장할 폴더",
+        "does": "로그인은 이 컴퓨터의 Git 설정을 써요.",
+        "from": "{host}에서 내려받아요. 로그인은 이 컴퓨터의 Git 설정을 써요.",
+        "press": "Clone하기"
+      },
+      "empty": {
+        "title": "새 프로젝트",
+        "field": "이름",
+        "place": "만들 폴더",
+        "does": "폴더와 Git 저장소, 빈 첫 커밋을 만들어요.",
+        "press": "만들기"
+      },
+      "refused": {
+        "place": "그 폴더에는 프로젝트를 둘 수 없어요. 내 폴더 중에서 골라 주세요.",
+        "unknown": "끝났는지 알 수 없어요. 폴더를 확인해 주세요.",
+        "notLooked": "지금 폴더를 확인하지 못했어요. 다시 눌러 주세요.",
+        "busy": "다른 프로젝트를 만드는 중이에요. 끝난 뒤 다시 눌러 주세요.",
+        "notBegun": "시작하지 못했고, 바뀐 것은 없어요. 다시 눌러 주세요."
+      }
     }
   },
   "conversation": {

@@ -1023,7 +1023,6 @@
       "newIn": "New task in {project}",
       "fold": "Fold {project}",
       "unfold": "Unfold {project}",
-      "changeFolder": "Change to another code folder",
       "options": "Arrange list",
       "groupBy": "Group by",
       "byProject": "Project",
@@ -1052,7 +1051,47 @@
       "sort": "Sort into folders",
       "movedInto": "{project} is in {folder}",
       "movedOut": "{project} is out of {folder}",
-      "resizeHint": "Drag to widen or narrow. Double-click for the usual width."
+      "resizeHint": "Drag to widen or narrow. Double-click for the usual width.",
+      "addProject": "Add a project",
+      "recentProjects": "Recent projects",
+      "pickFolder": "Choose a folder…",
+      "notAProject": "Atlas cannot open this folder as a project. Choose the project's own folder, not your whole home folder or one of the system's.",
+      "clone": "Clone a repository…",
+      "newProject": "New project…"
+    },
+    "newProject": {
+      "close": "Close",
+      "change": "Change",
+      "choose": "Choose",
+      "noPlace": "No folder chosen",
+      "pickPlace": "Choose where projects go",
+      "connecting": "Connecting…",
+      "downloaded": "{size} downloaded",
+      "making": "Making it…",
+      "stop": "Stop",
+      "left": "Files stayed in",
+      "clone": {
+        "title": "Clone a repository",
+        "field": "URL",
+        "place": "Save to",
+        "does": "Downloads it with this computer's own Git settings and sign-in.",
+        "from": "Downloads from {host} with this computer's own Git sign-in.",
+        "press": "Clone"
+      },
+      "empty": {
+        "title": "New project",
+        "field": "Name",
+        "place": "Create in",
+        "does": "Makes a folder, a Git repository and an empty first commit.",
+        "press": "Create"
+      },
+      "refused": {
+        "place": "Projects cannot go into that folder. Choose one of your own folders.",
+        "unknown": "It is not clear whether this finished. Look in the folder.",
+        "notLooked": "The folder could not be checked just now. Press again.",
+        "busy": "Another project is being made. Press again once it is done.",
+        "notBegun": "It did not start, and nothing was changed. Press again."
+      }
     }
   },
   "conversation": {

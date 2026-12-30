@@ -35,7 +35,7 @@
     "jev": "外部モデルでのレビュー",
     "tool-downloads": "コーディングエージェントのインストール",
     "connectors": "MCPサーバ",
-    "git-remote": "Gitのプッシュ・プル・フェッチ",
+    "git-remote": "Gitのクローン・プッシュ・プル・フェッチ",
     "git-auto-pull": "自動プル",
     "coding-tools": "コーディングエージェント",
     "coding-tools-with-hand": "コーディングエージェントが読んだ内容（許可したMacアプリの文字も含む）",

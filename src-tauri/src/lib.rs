@@ -39,7 +39,7 @@ use git_calls::{
     runner::{end_runs, environment_before_hardening, hardened_repository},
     worktree_places::{resolve_as_far_as_it_exists, worktree_folders},
 };
-use git_history::ToolReplies;
+use git_history::{NewProjects, ToolReplies};
 #[cfg(test)]
 use git_review::changed_file_count;
 use git_review::is_picture;
@@ -507,7 +507,7 @@ fn register_operations<R: tauri::Runtime>(
     work_status::register(catalogue, &work_status::Owners::of(app));
     document_recheck::operations::register(catalogue, &document_recheck::reads::Reads::of(app));
     agent_harness::operations::register(catalogue, &agent_harness::reads::Reads);
-    git_history::operations::register(catalogue, &git_history::reads::Reads::default());
+    git_history::operations::register(catalogue, &new_projects_of(app));
     git_review::operations::register(catalogue, &git_review::reads::Reads);
     vault::operations::register(
         catalogue,
@@ -609,6 +609,13 @@ fn what_codex_told<R: tauri::Runtime>(
     compositions::codex_plan::reads::Reads::of(move |asks| {
         app_shell::plan_use::codex_told(&app, asks)
     })
+}
+
+/// The folder the person shows for new projects is kept beside the reads that make one there.
+fn new_projects_of<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> git_history::reads::Reads {
+    let projects = NewProjects::default();
+    app.manage(projects.clone());
+    git_history::reads::Reads::beside(projects)
 }
 
 fn what_goes_on_here<R: tauri::Runtime>(
@@ -1399,6 +1406,7 @@ pub fn run() {
             app_shell::covered_window::window_covered,
             app_shell::quit::quit_words_held,
             app_shell::quit::quit_question_answered,
+            app_shell::new_project_place::new_project_place_pick,
             app_shell::new_task_place::new_task_place_pick,
             app_shell::new_task_place::new_task_settings_show_file,
             app_shell::opens_with_mac::opens_with_mac_set,

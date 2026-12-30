@@ -77,6 +77,15 @@ on the right, under
   **New folder** also stands in the list's options, and a project is dragged in and out or moved with `⌥↑` and `⌥↓`. A folder is a dark box around its projects, after those in none. Its name folds it
   to one row with up to four of their icons, how many there are and how many agents in it wait, or else work; `F2` renames it, and removing it leaves its projects. Folders are kept on this computer
   beside the order and touch nothing on disk. Grouped by state, the list shows none.
+- **Adding a project.** **+** over the list offers the repositories opened before, the one worked on last first, then **Choose a folder…**,
+  **Clone a repository…** and **New project…**. What is chosen stands in the list, with its box and terminal, beside the folder that is
+  open, and stays there after a restart; one that was hidden comes back. A folder without Git may stand there for its terminal, and the
+  box says that no task can start in it. Of an added project the sessions of other programs are not shown: those are read for the project
+  the screen is about.
+- **Clone and New project.** Each asks one thing, an address or a name, and shows the folder it goes into, beside the project
+  worked on last until **Change** shows another. While it is cloned the window tells how much has come and closes only by **Stop**.
+  Sign-in is the computer's own Git's; Atlas asks for no password. An empty project gets a first commit, since a
+  worktree starts from one. A refusal keeps what was typed, says why with Git's own line, and names what was left on the disk.
 - **No project yet.** Work asks which project to work in, and offers the repository around the open folder, or a folder of this
   computer. In a folder that is no Git repository the box is off and says why, and the terminal works.
 - **What a start says.** Until its agent draws in the terminal, the page shows what happens now, the branch and the

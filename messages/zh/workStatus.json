@@ -1023,7 +1023,6 @@
       "newIn": "在 {project} 中新建任务",
       "fold": "折叠 {project}",
       "unfold": "展开 {project}",
-      "changeFolder": "切换到其他代码文件夹",
       "options": "整理列表",
       "groupBy": "分组方式",
       "byProject": "项目",
@@ -1052,7 +1051,47 @@
       "sort": "整理到文件夹",
       "movedInto": "已将 {project} 移到“{folder}”",
       "movedOut": "已将 {project} 移出“{folder}”",
-      "resizeHint": "拖动可调宽或调窄。双击恢复默认宽度。"
+      "resizeHint": "拖动可调宽或调窄。双击恢复默认宽度。",
+      "addProject": "添加项目",
+      "recentProjects": "最近的项目",
+      "pickFolder": "选择文件夹…",
+      "notAProject": "无法将此文件夹添加为项目。请选择项目自己的文件夹，而不是整个主文件夹或系统文件夹。",
+      "clone": "Clone 仓库…",
+      "newProject": "新建项目…"
+    },
+    "newProject": {
+      "close": "关闭",
+      "change": "更改",
+      "choose": "选择",
+      "noPlace": "未选择文件夹",
+      "pickPlace": "选择存放项目的文件夹",
+      "connecting": "正在连接…",
+      "downloaded": "已下载 {size}",
+      "making": "正在创建…",
+      "stop": "停止",
+      "left": "残留文件所在的文件夹：",
+      "clone": {
+        "title": "Clone 仓库",
+        "field": "URL",
+        "place": "保存到",
+        "does": "使用这台电脑的 Git 设置登录。",
+        "from": "从 {host} 下载。使用这台电脑的 Git 设置登录。",
+        "press": "Clone"
+      },
+      "empty": {
+        "title": "新建项目",
+        "field": "名称",
+        "place": "创建于",
+        "does": "创建文件夹、Git 仓库和一个空的首次提交。",
+        "press": "创建"
+      },
+      "refused": {
+        "place": "该文件夹不能存放项目。请选择您自己的文件夹。",
+        "unknown": "无法确定是否完成。请查看文件夹。",
+        "notLooked": "暂时无法检查文件夹。请再按一次。",
+        "busy": "正在创建另一个项目。完成后请再按一次。",
+        "notBegun": "未能开始，没有任何更改。请再按一次。"
+      }
     }
   },
   "conversation": {

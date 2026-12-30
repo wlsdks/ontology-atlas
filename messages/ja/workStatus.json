@@ -1023,7 +1023,6 @@
       "newIn": "{project}で新しい作業",
       "fold": "{project}を折りたたむ",
       "unfold": "{project}を開く",
-      "changeFolder": "別のコードフォルダに切り替える",
       "options": "リストを整理",
       "groupBy": "グループ",
       "byProject": "プロジェクト",
@@ -1052,7 +1051,47 @@
       "sort": "フォルダに整理",
       "movedInto": "{project}を「{folder}」に移動しました",
       "movedOut": "{project}を「{folder}」から出しました",
-      "resizeHint": "ドラッグで幅を変えられます。ダブルクリックで元の幅に戻ります。"
+      "resizeHint": "ドラッグで幅を変えられます。ダブルクリックで元の幅に戻ります。",
+      "addProject": "プロジェクトを追加",
+      "recentProjects": "最近のプロジェクト",
+      "pickFolder": "フォルダを選択…",
+      "notAProject": "このフォルダはプロジェクトとして追加できません。ホームフォルダ全体やシステムのフォルダではなく、プロジェクトのフォルダを選んでください。",
+      "clone": "リポジトリをClone…",
+      "newProject": "新しいプロジェクト…"
+    },
+    "newProject": {
+      "close": "閉じる",
+      "change": "変更",
+      "choose": "選択",
+      "noPlace": "フォルダが選ばれていません",
+      "pickPlace": "プロジェクトを置くフォルダを選択",
+      "connecting": "接続中…",
+      "downloaded": "{size}を受信しました",
+      "making": "作成中…",
+      "stop": "停止",
+      "left": "ファイルが残ったフォルダ：",
+      "clone": {
+        "title": "リポジトリをClone",
+        "field": "URL",
+        "place": "保存先",
+        "does": "サインインにはこのコンピュータのGit設定を使います。",
+        "from": "{host}からダウンロードします。サインインにはこのコンピュータのGit設定を使います。",
+        "press": "Clone"
+      },
+      "empty": {
+        "title": "新しいプロジェクト",
+        "field": "名前",
+        "place": "作成先",
+        "does": "フォルダとGitリポジトリ、空の最初のコミットを作ります。",
+        "press": "作成"
+      },
+      "refused": {
+        "place": "そのフォルダにはプロジェクトを置けません。自分のフォルダから選んでください。",
+        "unknown": "完了したかどうか分かりません。フォルダを確認してください。",
+        "notLooked": "いまフォルダを確認できませんでした。もう一度押してください。",
+        "busy": "別のプロジェクトを作成中です。終わってからもう一度押してください。",
+        "notBegun": "開始できず、何も変更していません。もう一度押してください。"
+      }
     }
   },
   "conversation": {

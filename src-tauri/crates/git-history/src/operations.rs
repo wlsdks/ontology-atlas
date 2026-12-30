@@ -31,5 +31,10 @@ act_door::operations! {
     fetch last_work::LastWork;
     fetch merged_commits::MergedCommits;
     fetch merged_since::MergedSince;
+    act new_project_clone::NewProjectClone;
+    fetch new_project_look::NewProjectLook;
+    act new_project_make::NewProjectMake;
+    fetch new_project_standing::NewProjectStanding;
+    cue new_project_stop::NewProjectStop;
     fetch repository_refs::RepositoryRefs;
 }

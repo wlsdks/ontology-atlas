@@ -29,8 +29,20 @@ declare module '@/shared/lib/atlas-client/call' {
     merged_commits: { kind: 'fetch'; input: MergedCommitsInput; output: MergedCommitsRead; code: never };
     /** Where the list of changes merged since the person last looked starts, and when the remote was last asked. */
     merged_since: { kind: 'fetch'; input: MergedSinceInput; output: MergedSinceRead; code: never };
+    /** Which folder a cloned or an empty project would get, or why it cannot be made. */
+    new_project_look: { kind: 'fetch'; input: NewProjectLookInput; output: NewProjectSeen; code: never };
+    /** How far the clone under way is, or why the last one failed. */
+    new_project_standing: { kind: 'fetch'; input: NewProjectStandingInput; output: NewProjectNow; code: never };
+    /** Ends the clone under way. */
+    new_project_stop: { kind: 'cue'; input: NewProjectStopInput; output: null; code: never };
     /** Where the open folder's repository stands, with its branches, remote branches, tags, stashes, worktrees and submodules. */
     repository_refs: { kind: 'fetch'; input: RepositoryRefsInput; output: RepositoryRefsRead; code: never };
+  }
+  interface Acts {
+    /** Clones a repository into a new folder. */
+    new_project_clone: { kind: 'act'; input: NewProjectCloneInput; shown: null; did: NewProjectMade; code: 'new-project-bad-name' | 'new-project-git-refused' | 'new-project-inside-repository' | 'new-project-no-git' | 'new-project-no-identity' | 'new-project-no-place' | 'new-project-not-an-address' | 'new-project-not-reached' | 'new-project-not-written' | 'new-project-place-changed' | 'new-project-sign-in-refused' | 'new-project-stopped' | 'new-project-taken' | 'new-project-too-long' };
+    /** Makes a new folder with a Git repository and an empty first commit. */
+    new_project_make: { kind: 'act'; input: NewProjectMakeInput; shown: null; did: NewProjectMade; code: 'new-project-bad-name' | 'new-project-git-refused' | 'new-project-inside-repository' | 'new-project-no-git' | 'new-project-no-identity' | 'new-project-no-place' | 'new-project-not-an-address' | 'new-project-not-reached' | 'new-project-not-written' | 'new-project-place-changed' | 'new-project-sign-in-refused' | 'new-project-stopped' | 'new-project-taken' | 'new-project-too-long' };
   }
 }
 
@@ -148,6 +160,16 @@ export type BroughtBy = { hash: string, subject: string,
  * How many commits it brought, merges aside.
  */
 brought: Count, };
+
+/**
+ * A size in bytes; its field ends in `Bytes`.
+ */
+export type ByteSize = number;
+
+/**
+ * Why no project can be made of what was typed.
+ */
+export type CannotMake = "not-an-address" | "bad-name" | "taken" | "inside-repository" | "no-place";
 
 export type ChangedCode = { path: string,
 /**
@@ -576,6 +598,62 @@ below: Below,
  * `null` where the two share none.
  */
 meets: string | null, };
+
+export type NewProjectCloneInput = { address: string,
+/**
+ * As the look told it.
+ */
+folder: string, };
+
+export type NewProjectLookInput = { wanted?: NewProjectWanted | null, };
+
+/**
+ * The project that is there now, which Atlas may read.
+ */
+export type NewProjectMade = { folder: string, };
+
+export type NewProjectMakeInput = { name: string,
+/**
+ * As the look told it.
+ */
+folder: string, };
+
+export type NewProjectNow = {
+/**
+ * What a clone under way has downloaded; null while none runs.
+ */
+receivedBytes: ByteSize | null,
+/**
+ * What Git said of the last one that failed, without its address.
+ */
+said: string | null,
+/**
+ * The folder the last one that failed could not clear.
+ */
+left: string | null, };
+
+/**
+ * Where a project would be made of what is typed now.
+ */
+export type NewProjectSeen = {
+/**
+ * The folder that would hold it; null until the person shows one.
+ */
+place: string | null,
+/**
+ * Its own folder; null where it cannot be made.
+ */
+folder: string | null,
+/**
+ * The computer it is downloaded from.
+ */
+host: string | null, cannot: CannotMake | null, };
+
+export type NewProjectStandingInput = Record<symbol, never>;
+
+export type NewProjectStopInput = Record<symbol, never>;
+
+export type NewProjectWanted = { "kind": "clone", address: string, } | { "kind": "empty", name: string, };
 
 export type PastDefault = { defaultBranch: string,
 /**

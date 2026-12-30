@@ -519,3 +519,10 @@ it.each([['notSaved', words.fail.start, words.fail.notSaved], ['callFailed', wor
   expect(alert).toHaveTextContent(says);
   expect(alert.parentElement!.textContent).toBe(`${says}${cause}`);
 });
+
+it('says of a folder without Git that it has none, and not that a repository went away', async () => {
+  act(() => workDesk.editBox(NEW_TASK, { text: 'fix login', refusal: { is: 'noRepository' } }));
+  await drawWith(null, '/code/notes');
+  expect(await screen.findByText(en.workStatus.notRepository.replace('{folder}', 'notes'))).toBeVisible();
+  expect(screen.queryByText(en.workStatus.startWork.fail.noRepository)).toBeNull();
+});

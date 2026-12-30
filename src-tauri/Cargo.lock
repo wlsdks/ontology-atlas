@@ -2828,6 +2828,7 @@ dependencies = [
  "git-calls",
  "granted-vault",
  "hardened-git",
+ "log",
  "machine-calls",
  "model-calls",
  "name-match",

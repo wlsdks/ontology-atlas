@@ -340,6 +340,7 @@ shell_commands = [
   "agent_sign_in",
   "concept_code_file_pick",
   "log_webview_error",
+  "new_project_place_pick",
   "new_task_place_pick",
   "new_task_settings_show_file",
   "open_external_url",

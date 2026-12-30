@@ -477,6 +477,11 @@ pub fn grant_source_root(root: &Path) {
     });
 }
 
+/// Grants the folder of a project Atlas just made on the person's press, as if they had picked it.
+pub fn grant_made_project(folder: &Path) {
+    grant_source_root(folder);
+}
+
 /// Grants, for this launch only, a folder a verification run names in its launch
 /// environment. The picker's refusals of named positions (home, a filesystem root,
 /// system folders, app bundles) apply to the canonical path, so a symlink or `..` to

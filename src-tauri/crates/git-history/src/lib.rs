@@ -1,7 +1,7 @@
 //! What a repository's history tells: its commits and releases, what a remote holds that this computer
 //! does not, what GitHub's checks and deployments say of them, what was merged since a person looked, and
 //! the question a model answers about it. How the open folder stands in its repository is told here too,
-//! and so is the start of one: `git init` on a person's press is all this crate changes in a repository.
+//! and so is the start of one: `git init` on a person's press, and a project cloned or made in a new folder.
 //!
 //! It stands on what a change may show (`shown-changes`) and on the runs of Git (`git-calls`), and not on
 //! the code that commits, discards or pulls.
@@ -25,6 +25,7 @@ mod commits;
 mod enclosing;
 mod github_checks;
 mod incoming;
+mod new_project;
 pub mod operations;
 pub mod reads;
 mod releases;
@@ -44,3 +45,4 @@ use git_calls::{
 /// How the tool replies in a body about to leave are found. The root passes it in, as their owner stands
 /// beside this crate.
 pub use briefing::source_model::ToolReplies;
+pub use new_project::NewProjects;

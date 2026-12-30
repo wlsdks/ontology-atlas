@@ -35,7 +35,7 @@
     "jev": "외부 모델 리뷰",
     "tool-downloads": "코딩 에이전트 설치",
     "connectors": "MCP 서버",
-    "git-remote": "Git Push·Pull·원격 확인",
+    "git-remote": "Git Clone·Push·Pull·원격 확인",
     "git-auto-pull": "자동 Pull",
     "coding-tools": "코딩 에이전트",
     "coding-tools-with-hand": "코딩 에이전트가 읽은 글(허락한 Mac 앱의 글도 포함)",

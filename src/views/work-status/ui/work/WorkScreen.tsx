@@ -28,6 +28,7 @@ import { answeredAgentsOf } from '../../model/work/answered-agents';
 import { boxOf, canGoOn, NEW_TASK, shownPlainOf, stageTerminalOf } from '../../model/work/work-desk';
 import { isLeft, leftAt, leftBy, type LeftTree } from '../../model/work/left-to-do';
 import { asksSinceDone, isSaidMeanwhile, rowStandingApart, withThoseAtWork, type RowStanding } from '../../model/talk/row-standing';
+import { addedProjects, isSameProject } from '../../model/work/added-projects';
 import { useTaskProjects } from '../../model/work/task-projects';
 import { MonitorSpeech } from '../bar/MonitorSpeech';
 import { projectDesk, startedPrograms, workDesk } from './desk';
@@ -44,10 +45,12 @@ import { OpenFile } from './file/OpenFile';
 import { useOpenFile } from './file/use-open-file';
 import { keepLastTask, lastTaskOf, readLastTask } from './last-task';
 import { LeftToDo } from './left/LeftToDo';
+import { hiddenProjects } from './list/list-view';
 import { LostLines } from './LostLines';
 import { useResultMarks } from './head/ResultMarks';
 import { SizeOffer } from './head/SizeOffer';
 import { WaitingMark } from './head/WaitingMark';
+import { NewProjectDialog } from './new-project/NewProjectDialog';
 import { PanelButton } from './panels/PanelButton';
 import { DeskForm, type DeskFormProps } from './new-worktree/DeskForm';
 import { NewWorktreeStage } from './new-worktree/NewWorktreeStage';
@@ -294,11 +297,18 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   };
   /** The page a task starts on, with the cursor in its sentence. */
   const startNew = (path?: string) => {
-    if (path !== undefined && projects && path !== meantProject) desk.editBox(NEW_TASK, { project: path, branch: null, startsFrom: null, goesOnWith: null, account: null, place: null, model: null, rules: null, preview: null, newBranch: null, refusal: null });
+    if (path !== undefined && path !== (meantProject ?? root)) desk.editBox(NEW_TASK, { project: path, branch: null, startsFrom: null, goesOnWith: null, account: null, place: null, model: null, rules: null, preview: null, newBranch: null, refusal: null });
     projectDesk.enlarge(null);
     desk.openTask(NEW_TASK);
     select(null);
     setPresses((before) => (before ?? 0) + 1);
+  };
+  /** One that is in the list already comes back into sight there, as does the project of a folder inside it. */
+  const addProject = (picked: string) => {
+    const there = projects ? projects.open.find(({ path }) => isSameProject(path, picked))?.path : isSameProject(root, picked) ? root : undefined;
+    if (there === undefined) addedProjects.add(picked);
+    hiddenProjects.remove(there ?? picked);
+    startNew(there ?? picked);
   };
   // One chosen from elsewhere, as in the menu bar, goes to its tab as well.
   const chosenTab = elsewhere && tabOf(elsewhere);
@@ -692,7 +702,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
             openFolder={isProjectLarge ? project : null}
             branchOf={(path) => projectDesk.of(path).start?.branch}
             onOpenFolder={openProject}
-            onChooseFolder={onChooseFolder}
+            onAddProject={addProject}
             continuesThere={task && canGoOn(task) ? task.id : null}
             state={state}
             spellOf={spellOf}
@@ -756,6 +766,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
       </div>
       <p role="status" data-testid="work-file-closed" className="sr-only">{file.closed === null ? null : t('file.closed', { name: file.closed })}</p>
       <MonitorSpeech monitor={monitor} />
+      <NewProjectDialog onMade={addProject} />
       {computer}
     </main>
   );

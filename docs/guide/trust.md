@@ -68,7 +68,7 @@ The app lists every outbound path in Settings, under **Privacy · data** ›
 | Coding agent installs | When you press it | nodejs.org, npm registry | No |
 | GitHub PR descriptions | When you press it | api.github.com | No |
 | CI runs and deployments on GitHub | When you press it | api.github.com | No |
-| Git push, pull and fetch | When you press it | Your Git remote | What you send |
+| Git clone, push, pull and fetch | When you press it | Your Git remote | What you send |
 | MCP servers you add to the folder | When an agent uses them | Their addresses | Sent by the agent |
 | Coding agents | When an agent works | The agent's own provider | Atlas does not see it |
 
