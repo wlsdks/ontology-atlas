@@ -5,10 +5,13 @@ use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
-use super::through_the_door::{Atlas, data_of};
+use act_door::Became;
+
+use super::through_the_door::{Atlas, HOLDS_FILES, data_of};
 use super::{CACHE_TAG, Repo, arg, fetched, git_in, live_holders, verdicts};
+use crate::cleanup::kept_files;
 use crate::cleanup::plan::{self, Census, Guard};
-use crate::cleanup::removal::Merged;
+use crate::cleanup::removal::{Merged, remove};
 use crate::operations::{CleanupFailure, FetchState, KeptReason};
 
 const JUST_UNDER_A_DAY: Duration = Duration::from_hours(23);
@@ -88,33 +91,156 @@ fn each_thing_a_use_writes_keeps_it_for_a_day_by_itself() {
     }
 }
 
+fn write(folder: &Path, file: &str, text: &str) {
+    let place = folder.join(file);
+    fs::create_dir_all(place.parent().unwrap()).unwrap();
+    fs::write(place, text).unwrap();
+}
+
+/// The files that Git holds of removed worktrees.
+fn held_names(repo: &Repo) -> String {
+    repo.git(&["for-each-ref", "--format=%(refname)", "refs/atlas/tidied"])
+}
+
 #[test]
-fn one_without_work_stays_with_an_ignored_file_that_no_other_folder_holds() {
+fn put_back_brings_the_ignored_files_that_a_worktree_alone_had() {
     let repo = Repo::new("only-copy");
-    let note = "notes/2026/report.md";
-    let path = made_by_another_app(&repo, "research");
-    for (folder, text) in [(&repo.main, "main's report"), (&path, "a day of work")] {
-        fs::create_dir_all(folder.join("notes/2026")).unwrap();
-        fs::write(folder.join(note), text).unwrap();
-    }
-    let answer = || {
-        for inside in ["notes/2026", "notes"] {
-            let folder = File::open(path.join(inside)).unwrap();
-            folder.set_modified(SystemTime::now() - OVER_A_DAY).unwrap();
+    let merged = repo.merged_worktree("feat/one");
+    let unused = made_by_another_app(&repo, "research");
+    let detached = repo.dir.join("workspaces/detached");
+    repo.git(&["worktree", "add", "-q", "--detach", &arg(&detached)]);
+    write(&repo.main, "notes/2026/report.md", "main's report");
+    write(&repo.main, "notes/same.md", "in both");
+    for folder in [&merged, &unused, &detached] {
+        write(folder, "notes/2026/report.md", "a day of work");
+        write(folder, "notes/새 노트.md", "here alone");
+        write(folder, "notes/same.md", "in both");
+        for inside in ["notes", "notes/2026", "notes/same.md", "notes/새 노트.md"] {
+            let at = SystemTime::now() - OVER_A_DAY;
+            File::open(folder.join(inside))
+                .unwrap()
+                .set_modified(at)
+                .unwrap();
         }
-        left_alone_for(&path, OVER_A_DAY);
-        let census = census_beside(&repo, Some(Vec::new()));
-        answer_for(&repo, &census, "branch:research")
-    };
-    let only_here = Some(KeptReason::Files {
-        paths: vec![note.into()],
-        more: 0,
-    });
-    assert_eq!(answer(), only_here, "it is as long there, and reads otherwise");
-    fs::write(path.join(note), "main's report").unwrap();
-    assert_eq!(answer(), None);
-    fs::remove_file(repo.main.join(note)).unwrap();
-    assert_eq!(answer(), only_here, "it is not there");
+    }
+    left_alone_for(&unused, OVER_A_DAY);
+    left_alone_for(&detached, OVER_A_DAY);
+
+    let atlas = Atlas::over(&data_of(&repo));
+    let removal = atlas.removal_of(&repo);
+    assert_eq!(atlas.ends(&removal), ["nothing", "nothing", "nothing"]);
+    assert!(!merged.exists() && !unused.exists() && !detached.exists());
+    assert_eq!(held_names(&repo).lines().count(), 3);
+
+    let back = atlas.put_back_of(&removal).unwrap();
+    assert_eq!(atlas.ends(&back), ["whole", "whole", "whole"]);
+    for folder in [&merged, &unused, &detached] {
+        let read = |file: &str| fs::read_to_string(folder.join(file)).unwrap();
+        assert_eq!(read("notes/2026/report.md"), "a day of work");
+        assert_eq!(read("notes/새 노트.md"), "here alone");
+        assert_eq!(git_in(folder, &["status", "--porcelain"]), "");
+    }
+    assert_eq!(held_names(&repo), "", "nothing is held once it is back");
+}
+
+#[test]
+fn a_worktree_whose_files_cannot_be_held_stays() {
+    let repo = Repo::new("not-held");
+    let path = repo.merged_worktree("feat/one");
+    write(&repo.main, "notes/a.md", "main's");
+    write(&path, "notes/a.md", "mine");
+    let atlas = Atlas::that_holds_no_file(&data_of(&repo));
+    let removal = atlas.removal_of(&repo);
+    assert_eq!(atlas.ends(&removal), ["cleanup-changed"]);
+    assert_eq!(fs::read_to_string(path.join("notes/a.md")).unwrap(), "mine");
+    assert!(repo.head_of("feat/one").is_some());
+}
+
+#[test]
+fn files_come_back_into_a_folder_the_person_made_again_and_stay_held_until_then() {
+    let repo = Repo::new("made-again");
+    let path = repo.merged_worktree("feat/one");
+    write(&repo.main, "notes/a.md", "main's");
+    write(&path, "notes/a.md", "mine");
+    let atlas = Atlas::over(&data_of(&repo));
+    let sha = repo.head_of("feat/one").unwrap();
+    let removal = atlas.removal_of(&repo);
+    assert_eq!(atlas.ends(&removal), ["nothing"]);
+
+    repo.git(&["branch", "feat/one", &sha]);
+    repo.git(&["worktree", "add", "-q", &arg(&path), "feat/one"]);
+    write(&path, "notes/a.md", "written since");
+    let back = atlas.put_back_of(&removal).unwrap();
+    assert_eq!(atlas.ends(&back), ["files-held"]);
+    let text = || fs::read_to_string(path.join("notes/a.md")).unwrap();
+    assert_eq!(text(), "written since");
+    assert_ne!(held_names(&repo), "");
+
+    fs::remove_file(path.join("notes/a.md")).unwrap();
+    let back = atlas.put_back_of(&removal).unwrap();
+    assert_eq!(atlas.ends(&back), ["whole"]);
+    assert_eq!(text(), "mine");
+    assert_eq!(held_names(&repo), "");
+}
+
+#[test]
+fn a_worktree_whose_files_change_after_they_were_held_stays() {
+    let repo = Repo::new("changed-since-held");
+    let path = repo.merged_worktree("feat/one");
+    write(&repo.main, "notes/a.md", "main's");
+    write(&path, "notes/a.md", "mine");
+    let turn = crate::test_git::a_turn();
+    let atlas = Atlas::over(&data_of(&repo));
+    let seen = atlas.seen(&Merged::of(&repo.main, "feat/one"));
+    let held = (HOLDS_FILES.hold)(&turn, &path, &["notes/a.md".into()]).unwrap();
+    write(&path, "notes/a.md", "more");
+    let became = remove(&turn, Some("feat/one"), &seen, Some(&held));
+    assert_eq!(became, Became::NotDone(CleanupFailure::Changed));
+    assert_eq!(fs::read_to_string(path.join("notes/a.md")).unwrap(), "more");
+}
+
+#[test]
+fn what_is_held_goes_after_a_month_and_not_before() {
+    const DAY: u64 = 24 * 60 * 60;
+    let repo = Repo::new("held-for-a-month");
+    let path = repo.merged_worktree("feat/one");
+    write(&path, "notes/a.md", "mine");
+    let turn = crate::test_git::a_turn();
+    (HOLDS_FILES.hold)(&turn, &path, &["notes/a.md".into()]).unwrap();
+    let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
+    let now = now.unwrap().as_secs();
+    kept_files::let_go_of_old(&HOLDS_FILES, &turn, &repo.main, now + 29 * DAY);
+    assert_ne!(held_names(&repo), "");
+    kept_files::let_go_of_old(&HOLDS_FILES, &turn, &repo.main, now + 31 * DAY);
+    assert_eq!(held_names(&repo), "");
+}
+
+#[test]
+fn a_file_is_never_compared_with_itself_through_a_link_of_the_main_checkout() {
+    let repo = Repo::new("linked-notes");
+    let path = repo.merged_worktree("feat/one");
+    write(&path, "notes/report.md", "the only copy");
+    std::os::unix::fs::symlink(path.join("notes"), repo.main.join("notes")).unwrap();
+    write(&repo.main, ".git/info/exclude", "notes\n");
+    let atlas = Atlas::over(&data_of(&repo));
+    let removal = atlas.removal_of(&repo);
+    assert_eq!(atlas.ends(&removal), ["nothing"]);
+    let back = atlas.put_back_of(&removal).unwrap();
+    assert_eq!(atlas.ends(&back), ["whole"]);
+    let text = fs::read_to_string(path.join("notes/report.md")).unwrap();
+    assert_eq!(text, "the only copy");
+}
+
+#[test]
+fn the_certificates_of_a_python_environment_are_no_secret_of_a_person() {
+    let repo = Repo::new("python");
+    let path = repo.merged_worktree("feat/python");
+    fs::create_dir_all(path.join("inner/lib/certifi")).unwrap();
+    fs::write(path.join("inner/CACHEDIR.TAG"), CACHE_TAG).unwrap();
+    fs::write(path.join("inner/pyvenv.cfg"), "").unwrap();
+    fs::write(path.join("inner/lib/certifi/cacert.pem"), "public").unwrap();
+    let census = census_beside(&repo, Some(Vec::new()));
+    assert_eq!(answer_for(&repo, &census, "branch:feat/python"), None);
 }
 
 #[test]
@@ -131,10 +257,13 @@ fn one_without_work_stays_with_a_commit_that_its_log_alone_names() {
     left_alone_for(&detached, OVER_A_DAY);
 
     let answer = |key| answer_for(&repo, &census_beside(&repo, Some(Vec::new())), key);
-    assert_eq!(answer("branch:undone"), Some(KeptReason::NotInBase));
-    assert_eq!(answer("worktree:detached"), Some(KeptReason::NotInBase));
-    repo.git(&["branch", "kept", &sha]);
-    assert_eq!(answer("branch:undone"), None, "a branch has it");
+    assert_eq!(answer("branch:undone"), Some(KeptReason::CommitsInLogOnly));
+    assert_eq!(
+        answer("worktree:detached"),
+        Some(KeptReason::CommitsInLogOnly)
+    );
+    repo.git(&["tag", "kept", &sha]);
+    assert_eq!(answer("branch:undone"), None, "a tag has it");
 }
 
 #[test]

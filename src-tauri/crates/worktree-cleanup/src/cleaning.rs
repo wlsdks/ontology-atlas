@@ -1,7 +1,7 @@
 #[cfg(not(windows))]
 use act_door::Turns;
 #[cfg(not(windows))]
-use agents_at_work::running::{NeedsOfRunning, TaskFolders};
+use agents_at_work::running::{HoldsFiles, NeedsOfRunning, TaskFolders};
 #[cfg(not(windows))]
 use tauri::Manager;
 use tauri::{AppHandle, Runtime};
@@ -19,6 +19,8 @@ pub struct Cleaning {
     pub(crate) turns: Turns,
     #[cfg(not(windows))]
     pub(crate) task_folders: TaskFolders,
+    #[cfg(not(windows))]
+    pub(crate) holds_files: HoldsFiles,
 }
 
 impl Cleaning {
@@ -28,6 +30,7 @@ impl Cleaning {
             last_removal: last_removal_of(app),
             turns: app.state::<NeedsOfRunning>().turns_of_an_offer.clone(),
             task_folders: app.state::<NeedsOfRunning>().task_folders.clone(),
+            holds_files: app.state::<NeedsOfRunning>().holds_files,
         }
     }
 

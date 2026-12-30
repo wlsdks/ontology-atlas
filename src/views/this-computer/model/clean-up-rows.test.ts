@@ -63,7 +63,7 @@ describe('what a worktree says beside a build cache that goes', () => {
   const lineBeside = (reason: KeptReason) => rowsOf([MAIN, tree('done', { standing: 'merged' })], [disk('done', 9, 8)], plan([], [[item('branch:feat/done', 'feat/done', 'done'), reason]])).cache[0]!.line;
 
   it.each<[KeptReason, string]>([
-    [{ kind: 'files', ...NONE }, 'files'], [{ kind: 'filtered', ...NONE }, 'terminalOnly'], [{ kind: 'put-back' }, 'putBack'], [{ kind: 'unchecked' }, 'needsLook'],
+    [{ kind: 'files', ...NONE }, 'files'], [{ kind: 'filtered', ...NONE }, 'terminalOnly'], [{ kind: 'put-back' }, 'putBack'], [{ kind: 'unchecked' }, 'needsLook'], [{ kind: 'commits-in-log-only' }, 'commitsInLogOnly'],
   ])('is why its folder stays: %o', (reason, word) => {
     expect(lineBeside(reason)).toEqual({ kind: 'word', word, reason });
   });

@@ -75,6 +75,8 @@ pub(crate) enum KeptReason {
     InOther {
         branch: String,
     },
+    /// It has no work on its branch, and its logs name a commit that no branch or tag has.
+    CommitsInLogOnly,
     Uncommitted,
     Agent,
     Terminal,

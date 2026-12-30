@@ -96,14 +96,22 @@ pub(super) struct Item {
     pub(super) is_without_work: bool,
     /// The branch's own settings, put back with it.
     pub(super) settings: Vec<(String, String)>,
-    /// The ignored entries that would go with the worktree, as `git status` names them.
-    pub(super) ignored: Vec<String>,
+    /// As `git status` names them.
+    pub(super) ignored: Ignored,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(super) struct Ignored {
+    pub(super) entries: Vec<String>,
+    /// The files of `entries` that the main checkout does not hold with the same bytes, and no build
+    /// makes again.
+    pub(super) only_here: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Verdict {
     /// With the ignored entries that go too.
-    Remove(Vec<String>),
+    Remove(Ignored),
     Keep(KeptReason),
     /// Not a cleanup candidate, and no worktree the page shows: a branch alone that never moved.
     Unlisted,
@@ -351,7 +359,7 @@ impl Census {
                 last_commit_at: *at,
                 is_without_work: false,
                 settings: Vec::new(),
-                ignored: Vec::new(),
+                ignored: Ignored::default(),
             };
             out.push(Candidate {
                 item,
@@ -377,7 +385,7 @@ impl Census {
                     last_commit_at: None,
                     is_without_work: false,
                     settings: Vec::new(),
-                    ignored: Vec::new(),
+                    ignored: Ignored::default(),
                 };
                 out.push(Candidate {
                     item,
@@ -409,7 +417,7 @@ impl Census {
             last_commit_at: None,
             is_without_work: false,
             settings: Vec::new(),
-            ignored: Vec::new(),
+            ignored: Ignored::default(),
         };
         Candidate {
             item,
@@ -465,14 +473,15 @@ impl Census {
                     return Verdict::Keep(self.without_work(&target.path, KeptReason::NoWork));
                 }
                 Some(target) if self.on(Guard::OnlyHere) => {
-                    if let Some(reason) = self.only_here(item, target) {
+                    if only_here::has_commits_only_here(self, item, target) {
+                        let reason = KeptReason::CommitsInLogOnly;
                         return Verdict::Keep(self.without_work(&target.path, reason));
                     }
                 }
                 Some(_) => {}
             }
         }
-        let mut ignored = Vec::new();
+        let mut ignored = Ignored::default();
         if let (Some(target), Some(entry)) = (&item.worktree, entry) {
             if entry.head.as_deref() != Some(item.sha.as_str()) {
                 return Verdict::Keep(KeptReason::Changed);
@@ -508,8 +517,12 @@ impl Census {
             };
             // First what would be lost, since a person removes one with a submodule by hand.
             match self.files(&path, &submodules) {
-                Ok(found) => ignored = found,
+                Ok(entries) => ignored.entries = entries,
                 Err(reason) => return Verdict::Keep(reason),
+            }
+            match only_here::files_only_here(&self.main, &path, &ignored.entries) {
+                Ok(files) => ignored.only_here = files,
+                Err(only_here::NotCompared) => return Verdict::Keep(KeptReason::Unchecked),
             }
             if !submodules.is_empty() || target.git_dir.join("modules").exists() {
                 return Verdict::Keep(KeptReason::Submodule);
@@ -571,37 +584,6 @@ impl Census {
                 })
             })
             .unwrap_or(otherwise)
-    }
-
-    /// What of a worktree without work Put back would not bring again.
-    fn only_here(&self, item: &Item, target: &WorktreeTarget) -> Option<KeptReason> {
-        if only_here::has_commits_only_here(self, item, target) {
-            return Some(KeptReason::NotInBase);
-        }
-        let Some(now) = FilesNow::read(&target.path) else {
-            return Some(KeptReason::GitStopped);
-        };
-        match only_here::files_only_here(&self.main, &target.path, &now.ignored) {
-            Ok(files) if files.is_empty() => None,
-            Ok(files) => Some(self.secret_or_files(files)),
-            Err(only_here::NotCompared) => Some(KeptReason::Unchecked),
-        }
-    }
-
-    fn secret_or_files(&self, files: Vec<String>) -> KeptReason {
-        let (secret, other): (Vec<_>, Vec<_>) = files
-            .into_iter()
-            .partition(|file| self.on(Guard::Secret) && names_a_secret(Path::new(file)));
-        let (paths, more) = shortened(if secret.is_empty() {
-            other
-        } else {
-            secret.clone()
-        });
-        if secret.is_empty() {
-            KeptReason::Files { paths, more }
-        } else {
-            KeptReason::Secret { paths, more }
-        }
     }
 
     /// The branch whose history holds this one, when another local branch does.
@@ -907,9 +889,10 @@ fn is_proven_made(folder: &Path) -> bool {
 fn is_of_packages_or_cargo(folder: &Path) -> bool {
     folder.ends_with("node_modules")
         || (folder.ends_with("target") && folder.join(".rustc_info.json").exists())
+        || (folder.join("pyvenv.cfg").exists() && is_tagged_as_cache(folder))
 }
 
-/// The first line of a `CACHEDIR.TAG`, as <https://bford.info/cachedir/> has it.
+/// The first line that the Cache Directory Tagging Specification asks of a `CACHEDIR.TAG`.
 const CACHE_SIGNATURE: &[u8] = b"Signature: 8a477f597d28d172789f06886806bc55";
 
 fn is_tagged_as_cache(folder: &Path) -> bool {

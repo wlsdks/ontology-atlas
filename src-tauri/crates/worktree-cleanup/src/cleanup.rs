@@ -7,6 +7,8 @@
 #[cfg(not(windows))]
 mod grant;
 #[cfg(not(windows))]
+mod kept_files;
+#[cfg(not(windows))]
 mod now;
 #[cfg(not(windows))]
 mod occupants;

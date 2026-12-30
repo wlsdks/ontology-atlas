@@ -103,6 +103,7 @@
     "why": {
       "main": "主检出",
       "notInBase": "尚未进入 {base}",
+      "commitsInLogOnly": "有不在任何分支上的提交",
       "uncommitted": "未提交的更改",
       "agent": "代理正在工作",
       "terminal": "终端已打开",

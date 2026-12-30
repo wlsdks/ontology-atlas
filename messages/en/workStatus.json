@@ -254,6 +254,7 @@
       "heading": "{count} kept",
       "notInBase": "Not in {base} yet",
       "inOther": "In {branch}, which is not in {base} yet",
+      "commitsInLogOnly": "Its Git log names commits that no branch or tag has. Make a branch at them with git branch, or remove it with git worktree remove in a terminal.",
       "uncommitted": "Uncommitted changes",
       "agent": "An agent is working in it",
       "terminal": "A terminal is open in its folder. Close it, then clean up again.",
@@ -282,14 +283,15 @@
     },
     "putBack": {
       "button": "Put back",
-      "note": "Put back restores the branches and folders. Build folders such as node_modules and target return with your next install or build.",
+      "note": "Put back restores the branches and folders, with the files that only they had. Build folders such as node_modules and target return with your next install or build.",
       "done": "{count, plural, one {# of {total} is back in place.} other {# of {total} are back in place.}}",
       "partly": "Not put back: a branch or folder named {name} exists now.",
       "folderTaken": "The branch is back, but its folder is not: something is at {place} now. Move it away, then put back again.",
       "folderStopped": "The branch is back, but Git did not make its folder again. Put back again, or run git worktree add in a terminal to see why.",
       "unknown": "Atlas could not tell whether this was put back. Look at {place} in your repository.",
       "unknownBranch": "Atlas could not tell whether this branch was put back. Run git branch in a terminal to see.",
-      "settingsStopped": "It is back, but Git did not restore all of the branch's settings, such as the branch it follows. Put back again, or set them with git config in a terminal."
+      "settingsStopped": "It is back, but Git did not restore all of the branch's settings, such as the branch it follows. Put back again, or set them with git config in a terminal.",
+      "filesHeld": "The folder is back, but not all of the files that only it had. Git still keeps them: put back again."
     },
     "header": {
       "running": "Cleaning up · {done} of {total}",

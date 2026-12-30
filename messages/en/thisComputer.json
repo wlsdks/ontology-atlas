@@ -103,6 +103,7 @@
     "why": {
       "main": "Main checkout",
       "notInBase": "Not in {base} yet",
+      "commitsInLogOnly": "Commits on no branch",
       "uncommitted": "Uncommitted changes",
       "agent": "An agent is working",
       "terminal": "A terminal is open",

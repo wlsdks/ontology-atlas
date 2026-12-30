@@ -103,6 +103,7 @@
     "why": {
       "main": "メインのチェックアウト",
       "notInBase": "まだ{base}にありません",
+      "commitsInLogOnly": "ブランチにないコミットあり",
       "uncommitted": "コミットしていない変更",
       "agent": "エージェントが作業中",
       "terminal": "ターミナルが開いています",

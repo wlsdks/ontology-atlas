@@ -1,78 +1,137 @@
-//! What stands in one worktree and nowhere else. One without work of its own may hold a person's only
-//! copy of something in the files Git ignores, or in commits that no branch has any more.
+//! What stands in one worktree and nowhere else: a file Git ignores, or a commit that no branch has any
+//! more.
 
 use std::collections::HashSet;
 use std::fs::{self, File, Metadata};
-use std::io::{self, BufReader, Read};
+use std::io::{self, BufRead, BufReader};
 use std::path::{Path, PathBuf};
 
-use super::{Census, Item, WorktreeTarget, is_made_again, read};
+use super::staying::{MOST_BYTES, MOST_FILES};
+use super::{
+    Census, Item, WorktreeTarget, is_made_again, is_made_folder, is_proven_made, names_a_secret,
+    read,
+};
 use agents_at_work::worktrees_listed::is_plain_ref_name;
 
-const FILES_COMPARED: usize = 20_000;
+const BYTES_COMPARED: u64 = 512 * 1024 * 1024;
 /// They go to Git as arguments.
 const COMMITS_ASKED: usize = 2_000;
+const BLOCK: usize = 256 * 1024;
 const OF_THE_FINDER: &str = ".DS_Store";
 
-/// More than is compared, or one that could not be read.
+/// Folders that tools fill and name for themselves, and that hold no mark of a cache.
+const OF_TOOLS: [&str; 7] = [
+    ".gradle",
+    ".next",
+    ".nuxt",
+    ".parcel-cache",
+    ".svelte-kit",
+    ".turbo",
+    "__pycache__",
+];
+
+/// By its name, or as Cargo's `target` before the first build here, where the main checkout's is one.
+fn is_made_by_a_tool(main: &Path, worktree: &Path, place: &Path) -> bool {
+    OF_TOOLS.iter().any(|name| place.ends_with(name))
+        || (is_made_folder(&worktree.join(place)) && is_proven_made(&main.join(place)))
+}
+
+/// More than is compared and held, one that could not be read, or one with a secret name.
 pub(super) struct NotCompared;
 
+impl From<io::Error> for NotCompared {
+    fn from(_: io::Error) -> Self {
+        Self
+    }
+}
+
 /// The files below `ignored` that the main checkout does not hold with the same bytes. What a build makes
-/// again is passed over.
+/// again is passed over, and one whose name says a secret is never opened.
 pub(super) fn files_only_here(
     main: &Path,
     worktree: &Path,
     ignored: &[String],
 ) -> Result<Vec<String>, NotCompared> {
+    let main = fs::canonicalize(main)?;
     let mut only_here = Vec::new();
-    let mut compared = 0;
+    let (mut files, mut bytes, mut held_bytes) = (0, 0, 0);
     let mut places: Vec<PathBuf> = ignored.iter().map(PathBuf::from).collect();
     while let Some(place) = places.pop() {
-        if place.ends_with(OF_THE_FINDER) || is_made_again(worktree, &place) {
+        if place.ends_with(OF_THE_FINDER)
+            || is_made_again(worktree, &place)
+            || is_made_by_a_tool(&main, worktree, &place)
+        {
             continue;
         }
         let here = worktree.join(&place);
-        let found = fs::symlink_metadata(&here).map_err(|_| NotCompared)?;
+        let found = fs::symlink_metadata(&here)?;
         if found.is_dir() {
-            for inside in fs::read_dir(&here).map_err(|_| NotCompared)? {
-                places.push(place.join(inside.map_err(|_| NotCompared)?.file_name()));
+            for inside in fs::read_dir(&here)? {
+                places.push(place.join(inside?.file_name()));
             }
             continue;
         }
-        compared += 1;
-        if compared > FILES_COMPARED {
+        if names_a_secret(&place) {
             return Err(NotCompared);
         }
-        if !is_same_file(&here, &found, &main.join(&place)).map_err(|_| NotCompared)? {
-            only_here.push(place.to_string_lossy().into_owned());
+        let there = alike_in(&main, &place, &found);
+        files += 1;
+        bytes += there.as_ref().map_or(0, |_| found.len());
+        if bytes > BYTES_COMPARED {
+            return Err(NotCompared);
+        }
+        let is_there = match there {
+            None => false,
+            Some(there) if found.is_symlink() => fs::read_link(&here)? == fs::read_link(there)?,
+            Some(there) => holds_the_same(&here, &there)?,
+        };
+        if !is_there {
+            held_bytes += found.len();
+            only_here.push(place.to_str().ok_or(NotCompared)?.to_string());
+        }
+        if files > MOST_FILES || held_bytes > MOST_BYTES {
+            return Err(NotCompared);
         }
     }
     Ok(only_here)
 }
 
-fn is_same_file(here: &Path, found: &Metadata, there: &Path) -> io::Result<bool> {
-    let Ok(other) = fs::symlink_metadata(there) else {
-        return Ok(false);
-    };
-    if found.is_symlink() && other.is_symlink() {
-        return Ok(fs::read_link(here)? == fs::read_link(there)?);
+/// What stands at `place` in the main checkout, of the same kind and length. Through a link above it, it
+/// may be this very file.
+fn alike_in(main: &Path, place: &Path, found: &Metadata) -> Option<PathBuf> {
+    let folder = main.join(place.parent()?);
+    if fs::canonicalize(&folder).ok()? != folder {
+        return None;
     }
-    if !found.is_file() || !other.is_file() || found.len() != other.len() {
-        return Ok(false);
-    }
-    let mut mine = BufReader::new(File::open(here)?).bytes();
-    let mut theirs = BufReader::new(File::open(there)?).bytes();
+    let there = main.join(place);
+    let other = fs::symlink_metadata(&there).ok()?;
+    let are_links = found.is_symlink() && other.is_symlink();
+    let are_files = found.is_file() && other.is_file() && found.len() == other.len();
+    (are_links || are_files).then_some(there)
+}
+
+/// Of two files of one length.
+fn holds_the_same(here: &Path, there: &Path) -> io::Result<bool> {
+    let (mut here, mut there) = (
+        BufReader::with_capacity(BLOCK, File::open(here)?),
+        BufReader::with_capacity(BLOCK, File::open(there)?),
+    );
     loop {
-        match (mine.next().transpose()?, theirs.next().transpose()?) {
-            (None, None) => return Ok(true),
-            (one, other) if one != other => return Ok(false),
-            _ => {}
+        let (mine, theirs) = (here.fill_buf()?, there.fill_buf()?);
+        let shared = mine.len().min(theirs.len());
+        if shared == 0 {
+            return Ok(mine.is_empty() && theirs.is_empty());
         }
+        if mine[..shared] != theirs[..shared] {
+            return Ok(false);
+        }
+        here.consume(shared);
+        there.consume(shared);
     }
 }
 
-/// Whether a commit once stood here, by the log of the worktree's head or its branch, that no branch has
-/// now: the log goes with the folder. One that cannot be told counts.
+/// Whether a commit once stood here, by the log of the worktree's head or its branch, that no branch
+/// or tag has now: the log goes with the folder. One that cannot be told counts.
 pub(super) fn has_commits_only_here(census: &Census, item: &Item, target: &WorktreeTarget) -> bool {
     let logs = census.common_dir.join("logs").join("refs").join("heads");
     let of_branch = match &item.branch {
@@ -97,6 +156,12 @@ pub(super) fn has_commits_only_here(census: &Census, item: &Item, target: &Workt
     }
     let mut asked = vec!["rev-list", "--max-count=1"];
     asked.extend(stood.iter().map(String::as_str));
-    asked.extend(["--not", &census.base_sha, "--branches", "--remotes"]);
+    asked.extend([
+        "--not",
+        &census.base_sha,
+        "--branches",
+        "--remotes",
+        "--tags",
+    ]);
     read(&census.main, &asked).is_none_or(|found| !found.trim().is_empty())
 }

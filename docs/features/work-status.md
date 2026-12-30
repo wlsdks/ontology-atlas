@@ -937,8 +937,10 @@ terminal shell included), an
 ignored path that no build or package manager makes again and the main checkout does not also have, ignored,
 at the same place. Where the folder lies makes no difference. A use is a write to its head, its index, its top
 folder or its build output. One without a commit of its own also stays while a commit is named by its logs
-alone, or while an ignored file that no build makes is missing from the main checkout or reads otherwise there;
-of a merged one Atlas compares the place alone. A build folder is known by what the tool wrote in it: Cargo's
+alone. An ignored file in a folder both have, which the main checkout lacks or has with other bytes and no build
+makes, goes into Git first, under `refs/atlas/tidied/cleanup/`, is read back and compared, and Put back brings
+it. Git keeps it for 30 days, also after Atlas closed (`git stash apply <ref>`). Above 200 MB or 20,000 such
+files the worktree stays. A build folder is known by what the tool wrote in it: Cargo's
 `.rustc_info.json`, or a `CACHEDIR.TAG` with its standard first line. It keeps one
 that holds another worktree or a `.git` at any depth, one with a secret name at any depth of an ignored folder (`node_modules` and Cargo's
 `target` aside, and a marked cache where the main checkout has that folder too), one with more ignored files than it

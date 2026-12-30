@@ -1,3 +1,5 @@
+#[cfg(not(windows))]
+use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -5,7 +7,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager, Runtime};
 
 #[cfg(not(windows))]
-use act_door::Turns;
+use act_door::{Turn, Turns};
 use atlas_contract::{Budget, Late};
 use machine_calls::process_key::ProcessKey;
 pub use machine_facts::{HeldLoad, LoadReader};
@@ -33,6 +35,43 @@ pub struct NeedsOfRunning {
     /// For what an offer has to change before it can show anything: only Cleanup's fetch.
     #[cfg(not(windows))]
     pub turns_of_an_offer: Turns,
+    #[cfg(not(windows))]
+    pub holds_files: HoldsFiles,
+}
+
+/// How files that Git ignores in a worktree stay in Git while its folder is gone.
+#[cfg(not(windows))]
+#[derive(Clone, Copy)]
+pub struct HoldsFiles {
+    /// `None` where they could not be held and proved.
+    pub hold: fn(&Turn, &Path, &[String]) -> Option<FilesHeld>,
+    /// Whether all are in the folder again. They are held still.
+    pub give_back: fn(&Turn, &Path, &HeldAt, IntoFolder) -> bool,
+    pub let_go: fn(&Turn, &Path, &HeldAt),
+}
+
+/// The name in Git that points at `commit`, which has the files.
+#[cfg(not(windows))]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HeldAt {
+    pub name: String,
+    pub commit: String,
+}
+
+#[cfg(not(windows))]
+pub struct FilesHeld {
+    pub at: HeldAt,
+    /// Whether the folder holds this and nothing else, asked right before it goes.
+    pub is_all_of: Box<dyn Fn(&Path) -> bool>,
+}
+
+#[cfg(not(windows))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IntoFolder {
+    /// It stood there, and what is in it is somebody's.
+    Standing,
+    /// This press made it.
+    New,
 }
 
 /// For [`OpenTaskFolders`].
@@ -56,7 +95,8 @@ pub fn folders_of_tasks(started: &StartedWork) -> Option<Vec<PathBuf>> {
     folders_to_keep(stand, !started.lost().ok()?.is_empty())
 }
 
-/// A folder that Git moved is kept where it stands now too. A lost line may be of any folder.
+/// A folder that Git moved is kept where it stands now too. A lost line may be of any folder, and so may a
+/// task whose folder and branch both have other names by now.
 fn folders_to_keep(
     tasks: impl IntoIterator<Item = (PathBuf, Option<Place>)>,
     is_a_line_lost: bool,
@@ -65,7 +105,11 @@ fn folders_to_keep(
         Some(Place::Moved { to }) => vec![folder, to],
         _ => vec![folder],
     };
-    (!is_a_line_lost).then(|| tasks.into_iter().flat_map(places).collect())
+    let tasks: Vec<_> = tasks.into_iter().collect();
+    let is_one_unknown = tasks
+        .iter()
+        .any(|(_, place)| *place == Some(Place::Unknown));
+    (!is_a_line_lost && !is_one_unknown).then(|| tasks.into_iter().flat_map(places).collect())
 }
 
 /// What decides whether a started task's folder is looked at for sessions.
@@ -262,6 +306,8 @@ mod tests {
             None,
             "it may be of any folder"
         );
+        let elsewhere = (made("four"), Some(Place::Unknown));
+        assert_eq!(folders_to_keep([elsewhere], false), None);
     }
 
     #[test]

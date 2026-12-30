@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use act_door::OfferId;
+use agents_at_work::running::HeldAt;
 use tauri::{AppHandle, Manager, Runtime};
 
 use super::plan::WorktreeTarget;
@@ -22,6 +23,8 @@ pub(crate) struct Removed {
     /// Git kept it or Put back made it, so whatever it points at now is no other branch of the
     /// same name.
     pub(crate) is_branch_there: bool,
+    /// Its ignored files that no other checkout had.
+    pub(crate) files: Option<HeldAt>,
 }
 
 /// The app's one record; a clone is the same one.
