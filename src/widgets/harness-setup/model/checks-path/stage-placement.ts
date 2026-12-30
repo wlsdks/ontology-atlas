@@ -18,7 +18,11 @@ const PULL_REQUEST_EVENTS = ['pull_request', 'pull_request_target', 'merge_group
 const BY_HAND = 'workflow_dispatch';
 const BY_HAND_OR_CALL = new Set([BY_HAND, 'workflow_call']);
 
+/** The page is not told which branch is the repository's own. */
+const MAIN_BRANCHES = new Set(['main', 'master', '**']);
+
 const isBranchFiltered = (filter: EventFilter) => filter.branches !== null;
+const leavesMainOut = (filter: EventFilter) => (filter.branchesIgnore ?? []).some((branch) => MAIN_BRANCHES.has(branch));
 const isTagFiltered = (filter: EventFilter) => filter.tags !== null || filter.tagsIgnore !== null;
 
 function whenOf(workflow: ReadableWorkflow, events: readonly string[], byHandExtra: boolean): WhenFact | null {
@@ -37,15 +41,17 @@ function whenOf(workflow: ReadableWorkflow, events: readonly string[], byHandExt
 }
 
 /**
- * A `push` with a `branches` filter runs On main; with only tags, at a release; with neither (or
- * only `branches-ignore`) on every branch, so a pull request's commits too.
+ * A `push` with a `branches` filter runs On main; with only tags, at a release; with neither on every
+ * branch, so for a pull request's commits and On main, unless `branches-ignore` leaves main out.
  */
 export function workflowPlaces(workflow: ReadableWorkflow): WorkflowPlaces {
   const { triggers } = workflow;
   const push = triggers.get('push');
   const pullRequest = PULL_REQUEST_EVENTS.filter((event) => triggers.has(event));
-  if (push && !isBranchFiltered(push) && !isTagFiltered(push)) pullRequest.push('push');
-  const onMain = [push && isBranchFiltered(push) ? 'push' : null, triggers.has('schedule') ? 'schedule' : null].filter(
+  const isOnEveryBranch = push !== undefined && !isBranchFiltered(push) && !isTagFiltered(push);
+  if (isOnEveryBranch) pullRequest.push('push');
+  const isPushedMain = push !== undefined && (isBranchFiltered(push) || (isOnEveryBranch && !leavesMainOut(push)));
+  const onMain = [isPushedMain ? 'push' : null, triggers.has('schedule') ? 'schedule' : null].filter(
     (event): event is string => event !== null,
   );
   const release = [triggers.has('release') ? 'release' : null, push && isTagFiltered(push) ? 'push' : null].filter(

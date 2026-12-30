@@ -35,7 +35,7 @@ describe('workflowPlaces', () => {
     ['pull-request.yml', ['pullRequest', 'onMain']],
     ['path-filters.yml', ['pullRequest']],
     ['target-and-queue.yml', ['pullRequest']],
-    ['push-any.yml', ['pullRequest']],
+    ['push-any.yml', ['pullRequest', 'onMain']],
     ['push-tags.yml', ['release']],
     ['push-main-and-tags.yml', ['onMain', 'release']],
     ['release.yml', ['release']],
@@ -46,6 +46,15 @@ describe('workflowPlaces', () => {
     ['marks.yml', ['pullRequest']],
   ])('places %s in exactly the stages its triggers give', (file, expected) => {
     expect(stagesOf(file)).toEqual(expected);
+  });
+
+  it.each([
+    ['[main]', ['pullRequest']],
+    ['["wip/**"]', ['pullRequest', 'onMain']],
+  ])('reads whether branches-ignore %s leaves main out', (ignored, expected) => {
+    const workflow = workflowFacts('.github/workflows/push.yml', `on:\n  push:\n    branches-ignore: ${ignored}\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: node --test\n`, reader);
+    if (!workflow.readable) throw new Error('not readable');
+    expect(Object.entries(workflowPlaces(workflow)).flatMap(([place, when]) => (when ? [place] : []))).toEqual(expected);
   });
 
   it('adds "or by hand" for an extra dispatch, but not when dispatch is the only trigger', () => {
