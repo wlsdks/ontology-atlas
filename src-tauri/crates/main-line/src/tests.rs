@@ -32,6 +32,10 @@ fn both_sides_of_main_count_where_they_stand_apart() {
     )
     .unwrap();
     assert_eq!(apart.tips(), ["a", "b"]);
+    assert_eq!(
+        apart.names(),
+        ["refs/heads/main", "refs/remotes/origin/main"]
+    );
     let together = line_of(
         None,
         &[("refs/heads/main", "a"), ("refs/remotes/origin/main", "a")],

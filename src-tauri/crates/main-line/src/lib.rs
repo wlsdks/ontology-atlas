@@ -61,6 +61,12 @@ impl MainLine {
         is_there.map(|_| format!("{ORIGIN}{}", self.branch))
     }
 
+    /// Its full names, the one here first.
+    pub fn names(&self) -> Vec<String> {
+        let both = [self.name_here(), self.name_on_origin()];
+        both.into_iter().flatten().collect()
+    }
+
     /// The commits it stands at, the one here first; one where both sides stand at the same.
     pub fn tips(&self) -> Vec<String> {
         let on_origin = self.on_origin.iter();

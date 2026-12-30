@@ -61,11 +61,7 @@ impl GitNow {
             .collect();
         let main_line =
             MainLine::first_there(named, |name| tips.get(name).map(ToString::to_string));
-        let names = main_line
-            .iter()
-            .flat_map(|it| [it.name_here(), it.name_on_origin()]);
-        let main_line_names = names.flatten().collect();
-        let main_tips = main_line.as_ref().map(MainLine::tips).unwrap_or_default();
+        let main_tips = main_line.as_ref().map_or_default(MainLine::tips);
         let branches = tips.iter().filter_map(|(name, tip)| {
             let branch = name.strip_prefix(HEADS)?;
             Some((branch.to_string(), (*tip).to_string()))
@@ -74,7 +70,7 @@ impl GitNow {
             branches: branches.collect(),
             worktrees: worktrees(git, &folder, store.shared())?,
             git,
-            main_line: main_line_names,
+            main_line: main_line.as_ref().map_or_default(MainLine::names),
             main_tips,
             folder,
         })
