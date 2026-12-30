@@ -694,6 +694,7 @@ impl Drop for Session {
 #[test]
 fn no_read_answers_for_a_folder_nobody_granted() {
     let folder = repository();
+    std::fs::write(folder.path().join("icon.svg"), "<svg/>").expect("an icon");
     let reads = Reads::open();
     let nothing_granted = Reads::open_with_nothing_granted();
     let ask = |name: &str, more: &Value| reads.about(folder.path(), name, more);
@@ -704,6 +705,7 @@ fn no_read_answers_for_a_folder_nobody_granted() {
         ("work_status_read", json!({}), unread("ungranted"), true),
         ("work_status_fingerprint", json!({}), null(), true),
         ("work_status_activity_stamps", json!({}), null(), true),
+        ("project_picture", json!({}), null(), true),
         (
             "work_status_activity",
             json!({ "worktreeId": "main" }),

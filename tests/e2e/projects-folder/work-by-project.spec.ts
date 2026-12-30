@@ -78,8 +78,12 @@ test('means the project the person comes from', async ({ page }) => {
 });
 
 test('puts each task under its project, and the project over its terminal', async ({ page }) => {
-  const { web, blog } = await threeOpen(page);
+  const icon = { kind: 'svg' as const, base64: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><path d="M4 0 8 8H0z"/></svg>').toString('base64') };
+  const { web, blog } = await threeOpen(page, {}, { pictures: { [`${DEV}/blog`]: icon } });
   await toWork(page);
+  const signs = page.getByTestId('work-project-row').getByTestId('project-sign');
+  await expect(signs.nth(2), 'its own icon, a black figure on a light ground').toHaveAttribute('data-ground', 'light');
+  await expect(signs.nth(1), 'a letter where the project ships none').toHaveText('S');
   await expect(page.getByTestId('work-project-name'), 'each open project, in the order of the folder').toHaveText([project(DESKTOP_VAULT_ROOT).name, 'shop-web', 'blog']);
   for (const [sample, name] of [[web, 'shop-web'], [blog, 'blog']] as const) {
     await expect(page.getByTestId('work-project-group').filter({ has: page.getByTestId('work-project-name').getByText(name, { exact: true }) }).getByTestId('work-row')).toHaveCount(1);
@@ -95,7 +99,7 @@ test('puts an agent of the project folder on the line of its project, and folds 
   const [checkout, worktree, moved] = world.rows;
   await threeOpen(page, {}, {
     rows: [{ ...checkout!, agentProcesses: moved!.agentProcesses }, worktree!],
-    sessions: [world.sessions[0]!, { ...world.sessions[1]!, worktreeId: 'main' }],
+    sessions: [world.sessions[0]!, { ...world.sessions[1]!, worktreeId: 'main', name: undefined }],
     tasks: [taskOf(nowMs, inWorktree, { repository: DESKTOP_VAULT_ROOT })],
     inOwnTerminal: [inFolder.pid],
   });
@@ -106,6 +110,7 @@ test('puts an agent of the project folder on the line of its project, and folds 
   const line = front.getByTestId('work-row');
   await expect(line).toHaveCount(2);
   await expect(line.first().locator('[data-stem]')).toHaveAttribute('data-stem', 'own');
+  await expect(line.first().getByRole('button').first(), 'its branch stands over it already').toHaveAttribute('title', 'Claude Code');
   await expect(line.last().locator('[data-stem]')).toHaveAttribute('data-stem', 'worktree');
 
   await line.first().getByRole('button').first().click();
@@ -236,4 +241,76 @@ test('makes the list as wide as the person drags it, with the bar over it, and k
   expect(await width()).toBe(404);
   await edge.dblclick();
   await expect.poll(width).toBe(280);
+});
+
+test('lists the agent of a terminal in a project that is not in front, and opens its tab', async ({ page }) => {
+  const world = monitorWorld(Date.now(), [FIVE[0]!]);
+  await threeOpen(page, {}, { tasks: [], inOtherProject: { folder: `${DEV}/blog`, session: { ...world.sessions[0]!, pid: 7301, state: 'waitingAnswer', name: undefined } } });
+  await toWork(page);
+  const blog = page.getByTestId('work-project-group').nth(2);
+  await blog.getByTestId('work-project-row').click();
+  await expect(page.getByTestId('work-tabs')).toBeVisible();
+  await page.getByTestId('work-project-row').nth(1).click();
+
+  const row = blog.getByTestId('work-row');
+  await expect(row).toHaveCount(1);
+  await expect(row).toHaveAttribute('data-waits', 'true');
+  await expect(row.getByRole('button').first(), 'without a name it goes by its tool').toHaveAttribute('title', /^Claude Code/);
+  await expect(row.locator('[data-stem]')).toHaveAttribute('data-stem', 'own');
+  await expect(page.getByTestId('work-row'), 'under no other project').toHaveCount(1);
+
+  await row.getByRole('button').first().click();
+  await expect(row.getByRole('button').first()).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByTestId('work-tabs').getByRole('tab', { selected: true })).toBeVisible();
+});
+
+test('sorts projects into a folder of the person, by the menu, the pointer and the keys, and keeps it', async ({ page }) => {
+  await threeOpen(page);
+  await toWork(page);
+  const box = page.getByTestId('work-folder-box');
+  const names = page.getByTestId('work-project-name');
+  const inside = box.getByTestId('work-project-name');
+  await page.getByTestId('work-project-row').last().click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Move to a new folder' }).click();
+  await expect(page.getByTestId('work-folder-name')).toBeFocused();
+  await page.keyboard.type('Tests');
+  await page.keyboard.press('Enter');
+  const folder = page.getByTestId('work-folder');
+  await expect(folder).toHaveAttribute('title', 'Tests');
+  await expect(folder).toBeFocused();
+  await expect(inside).toHaveText(['blog']);
+  await page.keyboard.press('F2');
+  await expect(page.getByTestId('work-folder-name')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(folder).toBeFocused();
+
+  const from = (await page.getByTestId('work-project-row').nth(1).boundingBox())!;
+  const to = (await box.getByTestId('work-project-row').boundingBox())!;
+  await page.mouse.move(from.x + 60, from.y + 24);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 60, to.y + to.height, { steps: 8 });
+  await page.mouse.up();
+  await expect(inside, 'dragged under its name').toHaveText(['blog', 'shop-web']);
+
+  await page.getByTestId('work-project-row').last().focus();
+  await page.keyboard.press('Alt+ArrowUp');
+  await expect(inside).toHaveText(['shop-web', 'blog']);
+  await expect(page.getByTestId('work-project-row').nth(1), 'the keyboard goes along').toBeFocused();
+  await page.keyboard.press('Alt+ArrowUp');
+  await expect(inside, 'over the name it leaves').toHaveText(['blog']);
+  await page.keyboard.press('Alt+ArrowDown');
+
+  await folder.click();
+  await expect(folder).toHaveAttribute('aria-expanded', 'false');
+  await expect(names, 'only the project outside').toHaveCount(1);
+  await expect(page.getByTestId('work-folder-works'), 'the agents in it are still told').toHaveText('2');
+  await page.reload();
+  await expect(folder).toHaveAttribute('title', 'Tests');
+  await expect(folder).toHaveAttribute('aria-expanded', 'false');
+
+  await folder.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: /Remove folder/ }).click();
+  await expect(box).toHaveCount(0);
+  await expect(names, 'its projects stay').toHaveCount(3);
+  await expect(page.locator('[data-testid=work-project-row]:focus'), 'and the keyboard is on one of them').toHaveCount(1);
 });

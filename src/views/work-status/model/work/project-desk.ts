@@ -85,6 +85,7 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
     for (const listener of listeners) listener();
   };
 
+  const projectWith = (id: string): string | null => Object.keys(state).find((project) => of(project).tabs.some((tab) => tab.id === id)) ?? null;
   const isLive = (id: string) => !terminal(id).status().hasEnded;
 
   function askLater(afterMs: number) {
@@ -291,11 +292,13 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
     },
     /** As last read; another map once something in it changed. */
     programsSeen: () => there,
+    /** The project whose folder this terminal stands in; `null` where no tab holds it. */
+    projectWith,
     /** The tab in which the program of this number runs, as an agent of the list of sessions; `null` where no tab holds it. */
     tabOf(program: number): { project: string; id: string } | null {
       const terminal = [...there].find(([, programs]) => programs.includes(program))?.[0];
-      const project = terminal && Object.keys(state).find((each) => of(each).tabs.some(({ id }) => id === terminal));
-      return project ? { project, id: terminal } : null;
+      const project = terminal ? projectWith(terminal) : null;
+      return terminal && project !== null ? { project, id: terminal } : null;
     },
   };
 }
