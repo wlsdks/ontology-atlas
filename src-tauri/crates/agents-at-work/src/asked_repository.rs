@@ -37,6 +37,11 @@ impl AskedRepository {
     }
 }
 
+/// Every folder the person opened in Atlas, once, for an area that lists them.
+pub fn chosen_folders() -> Vec<PathBuf> {
+    granted_vault::chosen_folders()
+}
+
 /// The base branch a caller names, unchecked: whoever hands it to Git refuses one that could be read
 /// as an option or a path.
 #[derive(Deserialize, PageType)]

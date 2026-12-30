@@ -72,6 +72,8 @@ A folder goes only if all of this is true just before it goes:
 4. No program runs from inside the folder, and no `cargo` or `cargo-nextest` works in that worktree.
 5. Only `incremental`, `build`, `deps` and `.fingerprint` go. Cargo's own notes go first, so a delete that is cut off
    leaves a slower build and never a wrong one. Installers, finished programs and a person's files stay.
+6. For a person's press: the figure they pressed by counted it for this step, it is still that very folder (its device
+   and inode), and it would return at most a tenth more than was counted. The rule shows no figure and is not asked.
 
 **Two limits.** Output that `CARGO_TARGET_DIR` puts outside `target` is not found. And where it makes two worktrees share
 one `target`, a run of doctests in the other one holds no lock and works in no folder of ours: only the time of its last
@@ -103,10 +105,11 @@ before its engine. The days are an order, not a pace.
 ## Flow
 
 1. When the person opens Resources, a Disk bar shows used (total minus free) and free. Atlas reads what step one would
-   return, four folders at once, behind what the person waits for and without a lock. **Clear** works before the figure is there. The figure counts only
+   return, four folders at once, behind what the person waits for and without a lock. **Clear** works once the figure is there. The figure counts only
    files those folders hold alone, rounded down (to 5 GB above 20). An old one stays until the new one arrives.
-2. When they press **Clear**, Atlas does step one at once, reading each folder again first. **Stop** ends it after the
-   folder being cleared and goes away once the last delete is done.
+2. When they press **Clear**, Atlas does step one at once, in the folders the figure counted and no other, reading each
+   again first. **Stop** ends that clear after the folder being cleared, or before the first while it still waits for
+   another clear, and goes away once the last delete is done.
 3. When it ends, the line says how much free space grew, read from the disk. If that is under a tenth of the figure,
    Atlas keeps reading for 30 seconds before it says that it did not grow.
 4. When step two would return 1 GB or more, the button offers it with its amount. When nothing is left, the button
@@ -261,3 +264,18 @@ None.
   is read and cleared only where it lists that checkout as its own: a copied worktree, or a folder whose `.git`
   file names somebody's repository, reached builds nobody granted. A worktree moved by hand shows none until
   `git worktree repair`.
+- 2026-12-30: a press could take more than the page told, because the clear judged every folder afresh: a build of 40 GB
+  that was too new for the figure went with the 3 GB beside it once its hour had passed. A press now names the reading
+  it was pressed by, and rule 6 holds for it. A tenth more is allowed for each folder, so the whole press never returns
+  over a tenth more than was told: copies deleted elsewhere and a small build make a folder a little larger, and leaving
+  it for that would clear less than was asked. One that shrank goes. Atlas keeps the last two readings with worktrees
+  and the last two without, for each repository, in memory; a press by another is refused, clears nothing, and the page
+  measures again. So **Clear** waits for the figure. **Stop** names one clear: it ended whichever clear went on, the
+  rule's too, and one that still waited for its turn began all the same. Whether another repository is on the same
+  disk is told by its volume's device, no longer by an equal size; a second volume of one physical disk counts as
+  another disk, although it shares the free space.
+- 2026-12-30: one reading kept every folder of a repository that later readings offered. A `rustc` that ended after the
+  programs were listed keeps its number until its parent waits for it, up to 2.3 ms on this Mac, and tells no folder;
+  rule 4 then took it for a build that could be in any worktree. Atlas now asks for the list again, which leaves an
+  ended program out, and asks one that still runs for its folder again for up to 200 ms. One that runs and tells none
+  still keeps them all. That this was the cause of that reading is likely and not proved: its reason was not kept.

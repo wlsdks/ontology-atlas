@@ -50,7 +50,7 @@ function drawList(rows: WorkRow[], continuesThere: string | null = null, changes
         openFolder={null}
         branchOf={() => null}
         onOpenFolder={vi.fn()}
-        onChooseFolder={vi.fn()}
+        onAddProject={vi.fn()}
         projectNameOf={(path) => path.split('/').at(-1)!}
         agentNameOf={() => 'Claude Code'}
         tellsAccounts={false}

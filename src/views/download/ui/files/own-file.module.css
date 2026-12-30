@@ -1,0 +1,40 @@
+/* The visitor's own file on the download page, and the way to the others. */
+
+.own {
+  display: grid;
+  gap: 10px;
+  justify-items: end;
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.own > p {
+  max-width: 26rem;
+  text-align: right;
+  text-wrap: balance;
+}
+
+.own small {
+  font-size: 14px;
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (width < 1100px) {
+  .own {
+    gap: 4px;
+    justify-items: stretch;
+    margin-top: 20px;
+    text-align: center;
+  }
+
+  .own > p {
+    text-align: inherit;
+  }
+
+  .own > a:last-child {
+    justify-self: center;
+    min-height: 44px;
+    padding: 10px;
+  }
+}

@@ -1,5 +1,5 @@
 {
-  "leadDesktop": "Atlas 화면은 인터넷에 연결하지 않아요. 아래 목록에 있는 것만 밖으로 나가요.",
+  "leadDesktop": "Atlas 자체 화면은 인터넷에 연결하지 않아요. 아래 목록에 있는 것만 밖으로 나가요.",
   "outbound": {
     "title": "외부 전송",
     "keywords": "네트워크 인터넷 전송 업로드 외부 기록 로그 업데이트 확인 제공자",
@@ -18,14 +18,15 @@
     "automatic": "자동",
     "press": "누를 때",
     "agent-use": "에이전트가 쓸 때",
-    "menu-bar": "Mac 메뉴 막대의 창을 열 때"
+    "menu-bar": "Mac 메뉴 막대의 창이나 사용량 패널을 열 때"
   },
   "destinations": {
     "your-runner-address": "입력한 로컬 모델 서버 주소",
     "npm-registry": "npm 패키지 저장소",
     "your-connector-urls": "이 폴더의 MCP 서버(주소 또는 이 컴퓨터의 프로그램)",
     "your-git-remote": "Git 원격 저장소",
-    "your-coding-tool-provider": "코딩 에이전트의 제공자"
+    "your-coding-tool-provider": "코딩 에이전트의 제공자",
+    "your-web-addresses": "브라우저 탭에서 연 주소"
   },
   "paths": {
     "update-check": "업데이트 확인",
@@ -35,8 +36,9 @@
     "jev": "외부 모델 리뷰",
     "tool-downloads": "코딩 에이전트 설치",
     "connectors": "MCP 서버",
-    "git-remote": "Git Push·Pull·원격 확인",
+    "git-remote": "Git Clone·Push·Pull·원격 확인",
     "git-auto-pull": "자동 Pull",
+    "web-tab": "작업의 브라우저 탭",
     "coding-tools": "코딩 에이전트",
     "coding-tools-with-hand": "코딩 에이전트가 읽은 글(허락한 Mac 앱의 글도 포함)",
     "git-pr-descriptions": "GitHub PR 설명 조회",

@@ -15,7 +15,7 @@ created_by: "agent:unknown"
 
 Lets a visitor of the website compare the macOS, Windows and Linux files of one release, read what each needs and how far it is trusted, and decide whether to install the desktop app, on one page. The website opens no folder; the app is the only place Atlas works on a person's files.
 
-The first screen says what Atlas does with one of five moving pictures (`src/views/download/ui/opening/OpeningSection.tsx`) and holds the visitor's own file and what it needs (`src/views/download/ui/files/HeroDownload.tsx`). Below it, every file is a button, in the same order whatever computer the visitor uses; only the fill follows the visitor's system (`src/views/download/ui/files/FileButtons.tsx`). Under a button stands what a person must know before the press: the system the file needs, and that the Windows beta is unsigned. How a newer version arrives on each system stands lower on the page (`src/views/download/ui/files/Differences.tsx`).
+The first screen says what Atlas does over one still window of the app, at a finished task's report (`src/views/download/ui/files/FirstScreen.tsx`), and holds the visitor's own file and what it needs (`src/views/download/ui/files/OwnFile.tsx`). Below it, every file is a button, in the same order whatever computer the visitor uses; only the fill follows the visitor's system (`src/views/download/ui/files/FileButtons.tsx`). Under a button stands what a person must know before the press: the system the file needs, and that the Windows beta is unsigned. How a newer version arrives on each system stands lower on the page (`src/views/download/ui/files/Differences.tsx`).
 
 ## Includes
 

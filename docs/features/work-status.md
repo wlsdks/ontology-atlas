@@ -77,6 +77,17 @@ on the right, under
   **New folder** also stands in the list's options, and a project is dragged in and out or moved with `⌥↑` and `⌥↓`. A folder is a dark box around its projects, after those in none. Its name folds it
   to one row with up to four of their icons, how many there are and how many agents in it wait, or else work; `F2` renames it, and removing it leaves its projects. Folders are kept on this computer
   beside the order and touch nothing on disk. Grouped by state, the list shows none.
+- **Adding a project.** **+** over the list offers the repositories opened before, the one worked on last first, then **Choose a folder…**,
+  **Clone a repository…** and **New project…**. What is chosen stands in the list, with its box and terminal, beside the folder that is
+  open, and stays there after a restart; one that was hidden comes back. A folder without Git may stand there for its terminal, and the
+  box says that no task can start in it. Of an added project the sessions of other programs are not shown: those are read for the project
+  the screen is about.
+  Where there is one project, its name beside the lead line of a new task leads to **Choose another folder**, which
+  takes its place.
+- **Clone and New project.** Each asks one thing, an address or a name, and shows the folder it goes into, beside the project
+  worked on last until **Change** shows another. While it is cloned the window tells how much has come and closes only by **Stop**.
+  Sign-in is the computer's own Git's; Atlas asks for no password. An empty project gets a first commit, since a
+  worktree starts from one. A refusal keeps what was typed, says why with Git's own line, and names what was left on the disk.
 - **No project yet.** Work asks which project to work in, and offers the repository around the open folder, or a folder of this
   computer. In a folder that is no Git repository the box is off and says why, and the terminal works.
 - **What a start says.** Until its agent draws in the terminal, the page shows what happens now, the branch and the
@@ -91,6 +102,14 @@ on the right, under
   All terminals together are twelve at most. Quitting asks where a program runs in one of them, and not for a shell
   at its prompt in the project's folder. **+** shows the branch and the commands of the folder it opens in. An agent
   that waits in a tab leads there from its row.
+- **Browser tab.** **+** › **Browser** opens a tab after the terminals. It begins with an address field and, under it, the ports that programs
+  in this task's (or this folder's) terminals serve. An address is a web address, or a port of this computer such as `3000/cart`; a word is not searched for. The bar has back, forward, reload and
+  **Open in my browser**; `⌘L` goes to the address, and `Escape` from there puts the keyboard into the page, which `Tab` does not reach. The address is that of the page that stands: one that was asked for is
+  named as opening beside it until it comes, and none shows with a name in front of its host. A page takes no whole screen, no mouse and no keyboard unless a person pressed in it or came to it, floats no video, and a link opens no other app. Atlas's own keys keep working while the page has the keyboard. A page that does not come says why
+  and offers **Try again**. Each tab has a private store: closing the tab, without a question, ends its process and forgets its sign-ins, and
+  quitting Atlas closes them all. A link that asks for a new window opens in the same tab; a download is not taken, and a line offers the person's own browser
+  for one that has an address on the web. The page meets no command of Atlas (`src-tauri/src/app_shell/web_tab.rs`), and no address is written down. On Linux and Windows the
+  address opens in the person's own browser, and the row says so.
 
 - **New task.** `⌘N` (`Ctrl+Shift+N` elsewhere) comes to the sentence in Work, and on every other screen opens the same
   form in a window. One sentence and Enter: Atlas makes
@@ -152,17 +171,19 @@ on the right, under
   While the hand or the keyboard is in the list no row moves or grows,
   but each says its new state at once.
 - **The conversation.** A task opens on its agent's terminal; the conversation, a press away,
-  shows what was said to the agent and what it said, as Markdown. The steps between two texts fold to one chip of each kind
-  (files changed, commands, files read, other tools), which names the first files or the
-  command, how many more there are, and what was not usual, such as `1 failed`, or
-  `1 failed, then passed` where the same command went through later. A press opens the steps under the chips, a command to its whole text and
-  what it gave back, a changed file to its change, as far as those are kept. A
-  line leaves out a `cd` into the task's own folder that a command begins with. At the foot stands what the agent does now: the
-  command that runs with its age, **Working**, since when nothing was heard after
-  90 seconds, or when it finished with this turn's files. How long that took counts from when the person sent the
+  shows what was said to the agent and what it said, as Markdown. The person's words stand in a box with **You** at the left.
+  A sentence of the agent is a row, with what came of the steps after it at the right: the files and lines it changed, how many
+  commands it ran, and what was not usual, such as `1 failed`, or `1 failed, then passed` where the same command went through later.
+  A press opens the row in its place onto what the terminal showed: the commands and files in their order, files read one after another as one line, and the last paragraph the last command gave
+  back. A press on a command goes on to its whole text and all of the output, one on a changed file to its change, as far as those are kept.
+  Where the agent said no sentence, the row says what it wrote the steps are for, or names the files or the command. Only the row the agent is at
+  stands open, with its age, and it folds when it ends. In a turn that is over, more than eight rows fold into one, but for the last five. A
+  line leaves out a `cd` into the task's own folder that a command begins with. Under the answer stands when it finished and how long
+  that took, and under the last words **Working** where no row says it, and since when nothing was heard after
+  90 seconds. How long it took counts from when the person sent the
   message or the agent was started with it, and is left out where nobody knows. A question it asks has
   its card there. **Open the terminal** stands there after a failure or that
-  silence. Where the account was no longer signed in, its terminal names the account and offers **Sign in again**, which
+  silence. A dialog of Claude Code's own, such as an offer it makes once, is said there too, with the same button. Where the account was no longer signed in, its terminal names the account and offers **Sign in again**, which
   enters `/login` there, where the person chooses how to sign in, and **Manage accounts**. Every task's row says the same state as the foot of its conversation,
   open or not, in the place it had; one never heard says what Claude Code's own
   list tells. **Conversation | Terminal** at the right of the title bar, or `⌘J`
@@ -173,10 +194,10 @@ on the right, under
   the folder is answered, and where its conversation cannot be heard, the
   terminal stands there with one line that says so.
   A program that ended before a word leaves its terminal in front, which alone
-  can say why. A message the person writes brings the view back to the end. A
+  can say why, but where Continue was pressed in the conversation that one stays. A message the person writes brings the view back to the end. A
   plan stays as a row that says whether it was agreed to, and opens to its text.
 - **Pass an answer on.** Under the answer a turn ended with stand **Copy** and
-  **Pass to another task**; under an older one they come with the pointer or the
+  **Pass to another task**, as icons; under an older one they come with the pointer or the
   keyboard. The second lists the other tasks of the project whose Claude Code can
   be heard, each with its state, its account and whether it can take words now,
   and names both accounts where they differ. A press opens that task on its
@@ -285,7 +306,10 @@ on the right, under
 - **Come back.** After Atlas was closed the row says **Stopped**. The stage shows
   what was said in the task, to read, at its end; the message box under it says that the task is
   not running. What is written there and sent, by Enter or **Continue**, opens Claude Code again in its folder with
-  those words as the next message of that conversation; without words it only opens. No new conversation ever gets
+  those words as the next message of that conversation; without words it only opens. The conversation stays where it was read
+  while the agent opens, and the box says **Opening Claude Code** until it goes on there. A start
+  that takes over 12 seconds, as where Claude Code first asks in its terminal whether it may trust the folder, the box says too, beside **Open the terminal**: only a press turns to it. An agent that ends before
+  it goes on leaves the conversation, the reason and the words in the box. No new conversation ever gets
   them: where Claude Code does not go on with this one the words come back to the box, or stand under the terminal to
   copy. The title bar names the branch, and the folder is in its hint. Where nothing was said or its file is gone, the stage says so
   beside Continue. Continue on the task's row opens the task too, whatever stood
@@ -295,7 +319,10 @@ on the right, under
   keep says on its stage that the next start will not list it, and a note it cannot
   read is named at the list's foot. With no folder open, the
   [first screen](./first-run.md) counts the tasks and leads here.
-- **Rename, take off.** A name typed over the task's is kept. Taking a row off
+- **Its name.** A task is called by the first sentence of what it was asked. One begun with a greeting, or with
+  nothing, has its branch's name until its agent is sent the first request, in Atlas or in the terminal, and that one
+  names it. Later messages change nothing, and nor does one in another conversation of the terminal, as after `/clear`.
+- **Rename, take off.** A name typed over the task's is kept, and always stands before the one it got by itself. Taking a row off
   the list removes no file. Its line is gone at the press, so it stays off if Atlas
   quits at once, and **Put back** writes it again, for ten seconds, also after a look at another screen.
 - **Idle.** An agent that Continue opened says **Idle**, not Finished, until it is
@@ -399,7 +426,7 @@ website has none.
 
 | Part | What it says | A press |
 |---|---|---|
-| Plan use, at the left | for each Claude account with a figure, how much of its 5-hour and weekly plan is used, the account of new tasks first; one, two or three of them by the width of the window, then **+1**; with no figure yet, what brings the first one: signing in to Claude, or starting work with it | raises the panel of the plans |
+| Plan use, at the left | for each Claude account with a figure, how much of its 5-hour and weekly plan is used, the account of new tasks first; one, two or three of them by the width of the window, then **+1**; with no figure yet, what brings the first one: signing in to Claude, or starting work with it | raises the panel of the plans: every Claude account and, on a Mac that has Codex, a last row for it with the limits its own plan has. Codex is asked as the panel opens, as for [the menu bar](menu-bar.md#plan-use); until it first answers the row says so, and one with no figure says that |
 | **Worktrees** | how many there are, and what is left in them, on hover | opens the worktree board in Work |
 | **This computer** | CPU and memory as shares, and how many ports are open | raises the panel of this computer |
 | **61 GB left on disk**, in Work, only while the disk runs short | the space that is left | raises the same panel |
@@ -695,7 +722,7 @@ for the cores is named as the last minute's average, since cores can be free now
 Then the disk: its size, what is free, a bar of what is used, and how much of it is
 **build cache**, what Cargo leaves behind and makes again, for all worktrees of the repository. The free figure is
 amber under a tenth of the disk, when **Clear** is the filled button, and red under 5 GB.
-**Clear** works before the amount is known. It first takes what the next build misses least
+**Clear** appears once the amount is known, and takes only what that reading counted. It first takes what the next build misses least
 (it is slower, once); when that gives nothing more and 1 GB or more is left in whole
 folders, the button names that amount (**Clear 45 GB more**) and the note says that the
 next build starts over. A finished program that loads a library from the build folder, which is
@@ -814,13 +841,24 @@ that have the same file uncommitted, both changed within an hour, stand together
 while the pointer or the keyboard is among them.
 
 The chosen line opens beside the list: its name and request, what it asks with the answer in place (or where to answer it),
-the other agent on the same file with the way to it, or what it does now; then how far it is (Start, Change, Push, Merge),
+the other agent on the same file with **Compare changes** and the way to it, or what it does now; then how far it is (Start, Change, Push, Merge),
 what happened with its time (commits, tests, builds, pushes, work handed to subagents, and the last steps where that is
 little), and what it changed: up to eight files by name, more by folder. Work to merge has a neutral mark, says whether it is
 pushed, and **Tests not checked** where Atlas saw no test end. **Terminal**
 or a double press goes to the agent, **See its steps** to one in another app, **Hand to an agent** starts one on a branch nobody
 works on. After an answer the board stays. Which line is open is kept while Atlas runs and is not in the address. The board
 is worked out only while it is open, from what Work already reads.
+
+**Compare changes** puts what the two worktrees each changed in that file in the place of the panel
+(`ui/work/board/ComparePanel.tsx`, `model/board/two-changes.ts`). One sentence comes first: whether both changed the same
+lines, which conflict in a merge, or none. Then the places both changed, side by side, those only one changed, and those
+both changed alike. Changes that touch are one place, as in Git. Each side is counted from where its branch began,
+commits included; where the two began from different versions of the file, it says that it cannot tell. The text stays as
+it was read until the person asks for the newer one. Escape or the cross closes it.
+
+A line whose agent wrote with other sessions of Claude Code in the last 15 minutes lists them, with how often and when, and
+those have a mark in the list. Atlas reads only which session sent a message and when, never what it says, and only between
+sessions that are on this list. [The decision](../records/decisions/2026-12-30-board-tells-messages-and-compares-71bea966-cda5-43f8-80ab-2fcdcb72086a.md).
 
 **Clean up worktrees** stands in the title bar with no count, since the press asks origin first and
 can find more, a branch without a worktree among them; the question counts what goes. The Git screen's Ontology leads here when a

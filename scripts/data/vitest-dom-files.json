@@ -98,6 +98,7 @@
     "src/views/docs-vault/lib/doc-tabs/use-open-doc-tabs.test.ts",
     "src/views/docs-vault/lib/persistence.test.ts",
     "src/views/docs-vault/lib/vault-source/use-docs-vault-persistence.test.ts",
+    "src/views/download/lib/play/glass.test.ts",
     "src/views/home/lib/keyboard/topology-focus-return.test.ts",
     "src/views/home/model/agent/use-agent-connect-model.test.ts",
     "src/views/home/model/inspector/use-full-detail-model.test.ts",

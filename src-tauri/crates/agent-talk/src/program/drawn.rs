@@ -37,8 +37,23 @@ pub enum Look {
     EmptyLine,
     /// What stands there. Its spaces mean nothing.
     Words(String),
+    /// Words of which some rows are not drawn: all of them are in a terminal of `lacks_rows` rows more.
+    PartOfWords {
+        lacks_rows: u16,
+    },
     Menu,
     NotFound,
+}
+
+impl Look {
+    /// Whether the input line is there, whatever stands in it.
+    #[must_use]
+    pub const fn is_the_line(&self) -> bool {
+        matches!(
+            self,
+            Self::EmptyLine | Self::Words(_) | Self::PartOfWords { .. }
+        )
+    }
 }
 
 /// Never what stands there, which is the person's.
@@ -47,6 +62,7 @@ impl fmt::Debug for Look {
         f.write_str(match self {
             Self::EmptyLine => "EmptyLine",
             Self::Words(_) => "Words",
+            Self::PartOfWords { .. } => "PartOfWords",
             Self::Menu => "Menu",
             Self::NotFound => "NotFound",
         })

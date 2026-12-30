@@ -10,6 +10,7 @@ import type { Startable } from '../../../model/work/started-programs';
 import { projectDesk } from '../desk';
 import { StageStrip } from '../StageStrip';
 import { useRefusalWords } from '../use-refusal-words';
+import { ofProject, webTabs } from '../web-desk';
 import { PlainTerminal } from './PlainTerminal';
 import { StartLines } from './StartLines';
 import { TerminalFootHead } from './TerminalFootHead';
@@ -39,12 +40,17 @@ export function ProjectStage({ project, name, tabs: { start, tabs, shown, starts
   useEffect(arrive, [project]);
   // What is dictated, pasted or dropped there is no key.
   const takeLines = () => projectDesk.takeStartLines(project);
-  const enlarge = () => {
+  /** This terminal fills the page, in front of the project's browser tabs. */
+  const comesLarge = () => {
+    webTabs.show(ofProject(project), null);
     projectDesk.enlarge(project);
+  };
+  const enlarge = () => {
+    comesLarge();
     projectDesk.focus(project);
   };
   const startFromFoot = (program: Startable) => {
-    projectDesk.enlarge(project);
+    comesLarge();
     void (startsIn !== null && startsIn === shown ? projectDesk.startHere(project, program) : projectDesk.openTab(project, program));
   };
   return (

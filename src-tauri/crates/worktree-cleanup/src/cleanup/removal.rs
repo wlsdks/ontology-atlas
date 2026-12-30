@@ -13,10 +13,11 @@ use super::plan::{
     is_branch_in_use, plan_without_fetch, recheck, settings_of,
 };
 use super::removed::Removed;
+use super::stops::StopMark;
 use crate::cleaning::Cleaning;
 use crate::operations::{
-    CleanupFailure, CleanupItem, CleanupKept, CleanupLeft, CleanupPlan, CleanupRemoved, FetchState,
-    WorkStatusCleanup, WorkStatusCleanupInput,
+    CleanupFailure, CleanupItem, CleanupKept, CleanupLeft, CleanupPlan, CleanupRemoved,
+    CleanupStopId, FetchState, WorkStatusCleanup, WorkStatusCleanupInput,
 };
 use agents_at_work::asked_repository::AskedRepository;
 use agents_at_work::repository_refused::RepositoryRefused;
@@ -31,6 +32,7 @@ pub(crate) struct Merged {
     branch: Option<String>,
     /// Which base it is judged against.
     fetch: FetchState,
+    stop: StopMark,
 }
 
 /// What it was judged by, and all that Put back needs.
@@ -62,10 +64,11 @@ fn item_shown(root: &Path, item: &Item) -> CleanupItem {
     }
 }
 
-fn plan_shown(plan: &Plan) -> CleanupPlan {
+fn plan_shown(plan: &Plan, stop_id: Option<CleanupStopId>) -> CleanupPlan {
     let shown = |item| item_shown(&plan.root, item);
     let fetched_at = plan.fetch.at.and_then(|at| i64::try_from(at).ok());
     CleanupPlan {
+        stop_id,
         base_branch: plan.base_branch.clone(),
         fetch: plan.fetch.state,
         fetched_at: fetched_at.and_then(Moment::at_epoch_ms),
@@ -95,7 +98,7 @@ pub(crate) fn plan_as_last_fetched(
 ) -> Result<CleanupPlan, CleanupFailure> {
     let root = repository(asked).map_err(CleanupFailure::Repository)?;
     let plan = plan_without_fetch(&root, holders(), tasks).map_err(not_judged)?;
-    Ok(plan_shown(&plan))
+    Ok(plan_shown(&plan, None))
 }
 
 impl Performs<WorkStatusCleanup> for Cleaning {
@@ -107,7 +110,8 @@ impl Performs<WorkStatusCleanup> for Cleaning {
         let root = repository(&input.repository_path).map_err(refused)?;
         let plan = fetch_and_plan(&self.turns, &root, holders(), (self.task_folders)())
             .map_err(|why| Halt::Refused(not_judged(why)))?;
-        let shown = plan_shown(&plan);
+        let (stop_id, stop) = self.stops.offered();
+        let shown = plan_shown(&plan, Some(CleanupStopId(stop_id)));
         let fetch = match plan.fetch.state {
             FetchState::NoRemote => FetchState::NoRemote,
             FetchState::Fetched | FetchState::Failed | FetchState::NotFetched => {
@@ -128,6 +132,7 @@ impl Performs<WorkStatusCleanup> for Cleaning {
                 key: item.key,
                 branch: item.branch,
                 fetch,
+                stop: stop.clone(),
             };
             (target, seen)
         };
@@ -138,6 +143,10 @@ impl Performs<WorkStatusCleanup> for Cleaning {
     }
 
     fn look(&self, target: &Merged) -> Result<MergedSeen, CleanupFailure> {
+        // At the start of its turn alone: from here on it is finished whole.
+        if target.stop.is_set() {
+            return Err(CleanupFailure::Stopped);
+        }
         let root = still_granted(&target.root).map_err(CleanupFailure::Repository)?;
         // Read last, as `recheck` says.
         let nobody = Some(Vec::new());
@@ -372,6 +381,7 @@ impl Merged {
             key: format!("branch:{branch}"),
             branch: Some(branch.to_string()),
             fetch: FetchState::Fetched,
+            stop: StopMark::default(),
         }
     }
 }

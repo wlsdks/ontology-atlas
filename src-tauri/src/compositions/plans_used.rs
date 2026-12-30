@@ -12,7 +12,7 @@ use agent_programs::codex_plan_use::{Answers, PlanWindow as OfCodex, questions};
 use atlas_contract::Moment;
 use machine_calls::command_output::run_asked;
 
-use agent_programs::plan_use::{Lasts, Plan, PlanWindow, Plans, Used};
+use agent_programs::plan_use::{CODEX, Lasts, Plan, PlanWindow, Plans, Used};
 
 /// The person's startup files and its own question to OpenAI take a second or three.
 const ANSWERS_WITHIN: Duration = Duration::from_secs(8);
@@ -124,7 +124,7 @@ impl OfCodexPlan {
         });
         let windows: Vec<_> = windows.collect();
         (!windows.is_empty()).then_some(Plan {
-            agent: "Codex",
+            agent: CODEX,
             account: None,
             used: Some(Used {
                 windows,

@@ -683,7 +683,9 @@ describe('focused check suggestions', () => {
     for (const file of [
       'src/views/download/ui/overview/OverviewPage.tsx',
       'src/views/download/ui/overview/overview.module.css',
-      'src/views/download/ui/overview/use-lit-place.ts',
+      'src/views/download/ui/play/Player.tsx',
+      'src/views/download/ui/chapters/use-turns.ts',
+      'src/views/download/lib/play/glass.ts',
     ]) {
       const commands = domainCommands(suggestFocusedChecks([file]));
       assert.ok(commands.includes('pnpm exec playwright test tests/e2e/gateway/download-scroll-budget.spec.ts'), file);

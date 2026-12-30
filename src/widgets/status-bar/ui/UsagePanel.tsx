@@ -1,6 +1,6 @@
 import { useTranslations } from 'use-intl';
 
-import { useResetsIn, type AccountUse, type PlanUsage } from '@/features/agent-accounts';
+import { useResetsIn, type AccountUse, type CodexUsedLimit, type ShownCodexUse } from '@/features/agent-accounts';
 import { cn } from '@/shared/lib/cn';
 import { useClockTime } from '@/shared/lib/locale-text/use-clock-time';
 import { usePanelOverBar } from '@/shared/lib/overlays/use-panel-over-bar';
@@ -12,14 +12,18 @@ import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 
 import { CLAUDE_MARK } from './PlanUsageLine';
 
+const CODEX_MARK = '/acp-icons/codex-acp.svg';
+
 export interface UsagePanelProps {
   accounts: readonly AccountUse[];
+  /** Null where Codex is not here, or is not to be asked. */
+  codex: ShownCodexUse | null;
   nowMs: number;
   onManageAccounts: () => void;
 }
 
 /** How much of each account's plan is used and when it starts anew, over whatever screen is open: it rises from its line in the bar. */
-export function UsagePanel({ accounts, nowMs, onManageAccounts }: UsagePanelProps) {
+export function UsagePanel({ accounts, codex, nowMs, onManageAccounts }: UsagePanelProps) {
   const t = useTranslations('statusBar');
   const isOpen = useIsUsagePanelOpen();
   const panel = usePanelOverBar(usagePanel, isOpen, 'usage');
@@ -50,6 +54,7 @@ export function UsagePanel({ accounts, nowMs, onManageAccounts }: UsagePanelProp
       </header>
       <ul className="scrollbar-subtle grid min-h-0 grid-cols-[fit-content(11rem)_auto_auto_minmax(3.5rem,1fr)_auto] gap-x-4 gap-y-3 overflow-y-auto overscroll-contain px-5 pb-4 pt-1">
         {accounts.map((account) => <Account key={account.id} account={account} nowMs={nowMs} />)}
+        {codex ? <Codex usage={codex} nowMs={nowMs} /> : null}
       </ul>
       {lacksFigure ? <p className="flex-none border-t border-[color:var(--color-divider)] px-5 py-3 text-[color:var(--color-text-secondary)]">{t('figureComes')}</p> : null}
     </Surface>
@@ -70,7 +75,7 @@ function Account({ account: { id, name, opensNewTasks, usage }, nowMs }: { accou
       </div>
       {usage.is === 'figures' ? (
         <div className="col-span-4 grid grid-cols-subgrid">
-          <Limits usage={usage} nowMs={nowMs} />
+          <Limits limits={usage.limits.map(({ window, ...limit }) => ({ ...limit, name: t(window) }))} readAt={usage.readAt} isOld={usage.isOld} nowMs={nowMs} />
         </div>
       ) : (
         <span className="col-span-4 flex min-h-7 items-center text-[color:var(--color-text-tertiary)]">{t(usage.is === 'afterAnswer' ? 'noFigure' : usage.is)}</span>
@@ -79,25 +84,52 @@ function Account({ account: { id, name, opensNewTasks, usage }, nowMs }: { accou
   );
 }
 
+function Codex({ usage, nowMs }: { usage: ShownCodexUse; nowMs: number }) {
+  const t = useTranslations('statusBar');
+  const nameOf = ({ lasts }: CodexUsedLimit) => {
+    if (lasts.kind === 'week') return t('weekly');
+    return lasts.kind === 'untold' ? t('limit') : t(lasts.kind, { count: lasts.count });
+  };
+  return (
+    <li data-account="codex" className="col-span-full grid grid-cols-subgrid items-start">
+      <span className="flex h-7 min-w-0 items-center gap-2">
+        <MakerMark src={CODEX_MARK} size="line" />
+        <span className="min-w-0 truncate">Codex</span>
+      </span>
+      {usage.is === 'figures' ? (
+        <div className="col-span-4 grid grid-cols-subgrid">
+          <Limits limits={usage.limits.map((limit) => ({ ...limit, name: nameOf(limit) }))} readAt={usage.readAt} isOld={usage.isOld} nowMs={nowMs} />
+        </div>
+      ) : (
+        <span className="col-span-4 flex min-h-7 items-center text-[color:var(--color-text-tertiary)]">{t(usage.is === 'asking' ? 'askingCodex' : 'notGiven')}</span>
+      )}
+    </li>
+  );
+}
+
+type Limit = Omit<CodexUsedLimit, 'lasts'> & { name: string };
+
 /** Figures read long ago are drawn back, and say when they were read in place of when they start anew. */
-function Limits({ usage, nowMs }: { usage: PlanUsage['usage']; nowMs: number }) {
+function Limits({ limits, readAt, isOld, nowMs }: { limits: readonly Limit[]; readAt: number; isOld: boolean; nowMs: number }) {
   const t = useTranslations('statusBar');
   const tUsage = useTranslations('navRail.usage');
   const clock = useClockTime(nowMs);
   const resetsIn = useResetsIn(nowMs);
-  return usage.limits.map(({ window, percent, level, resetsAt }) => {
-    const needsPerson = level === 'warning' && !usage.isOld;
+  return limits.map(({ name, percent, level, resetsAt }, index) => {
+    const needsPerson = level === 'warning' && !isOld;
+    const resets = resetsAt === null ? null : resetsIn(resetsAt);
     return (
-      <div key={window} className="col-span-full grid h-7 grid-cols-subgrid items-center">
-        <span className="text-[color:var(--color-text-secondary)]">{t(window)}</span>
-        <span className={cn('tabular-nums', needsPerson ? 'text-[color:var(--color-status-warning)]' : usage.isOld && 'text-[color:var(--color-text-tertiary)]')}>{t('used', { percent })}</span>
+      // Two limits may last as long, and so have one name.
+      <div key={`${index} ${name}`} className="col-span-full grid h-7 grid-cols-subgrid items-center">
+        <span className="text-[color:var(--color-text-secondary)]">{name}</span>
+        <span className={cn('tabular-nums', needsPerson ? 'text-[color:var(--color-status-warning)]' : isOld && 'text-[color:var(--color-text-tertiary)]')}>{t('used', { percent })}</span>
         <span aria-hidden className="h-2 overflow-hidden rounded-micro bg-[color:var(--color-overlay-2)]">
           <span
-            className={cn('block h-full origin-left transition-transform duration-[var(--motion-base)] motion-reduce:transition-none', needsPerson ? 'bg-[color:var(--color-status-warning)]' : usage.isOld ? 'bg-[color:var(--color-text-quaternary)]' : 'bg-[color:var(--color-text-secondary)]')}
+            className={cn('block h-full origin-left transition-transform duration-[var(--motion-base)] motion-reduce:transition-none', needsPerson ? 'bg-[color:var(--color-status-warning)]' : isOld ? 'bg-[color:var(--color-text-quaternary)]' : 'bg-[color:var(--color-text-secondary)]')}
             style={{ transform: `scaleX(${Math.min(100, percent) / 100})` }}
           />
         </span>
-        <span title={tUsage('resets', { time: clock(resetsAt) })} className="text-right tabular-nums text-[color:var(--color-text-tertiary)]">{usage.isOld ? tUsage('asOf', { time: clock(usage.readAt) }) : resetsIn(resetsAt)}</span>
+        <span title={resetsAt === null ? undefined : tUsage('resets', { time: clock(resetsAt) })} className="text-right tabular-nums text-[color:var(--color-text-tertiary)]">{isOld ? tUsage('asOf', { time: clock(readAt) }) : resets}</span>
       </div>
     );
   });

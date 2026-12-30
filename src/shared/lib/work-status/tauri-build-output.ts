@@ -1,4 +1,4 @@
-import type { Amount, BuildOutputRead, BuildOutputStep } from '@/shared/contract/work-status';
+import type { Amount, BuildOutputElsewhere, BuildOutputRead, BuildOutputStep } from '@/shared/contract/work-status';
 
 import { offer, press, type Became, type Offer } from '../atlas-client/act';
 import { call, type Reply } from '../atlas-client/call';
@@ -16,7 +16,27 @@ export function readBuildOutput(repositoryPath: string, reads: DiskReads): Promi
   return call('build_output_read', { repositoryPath, readsFigure: reads !== 'space', readsWorktrees: reads === 'worktrees' });
 }
 
-const offerClear = (repositoryPath: string, step: BuildOutputStep, worktreeIds: string[] | null) => offer('build_output_clear', { repositoryPath, step, worktreeIds });
+/** The other repositories opened in Atlas, none measured. Hand a `path` back to `readBuildOutput` and `clearBuildOutput` on a press. */
+export function listBuildOutputElsewhere(repositoryPath: string): Promise<Reply<BuildOutputElsewhere | null>> {
+  if (!isWorkStatusAvailable()) return Promise.resolve(NO_APP);
+  return call('build_output_elsewhere', { repositoryPath });
+}
+
+/** One press of a person. */
+export interface BuildOutputPress {
+  repositoryPath: string;
+  step: BuildOutputStep;
+  /** `readingId` of the figure whose amounts the person saw: nothing goes that it did not count. */
+  readingId: string;
+  /** The worktrees it may clear; absent or `null` for every one that was counted. */
+  worktreeIds?: readonly string[] | null;
+  /** Hears how each folder ended, also where only the answer said it. */
+  onTurn?: (turn: FolderTurn) => void;
+  /** Aborted at any time, it ends this clear and no other: after the folder that goes now, or before the first. */
+  signal?: AbortSignal;
+}
+
+const offerClear = ({ repositoryPath, step, readingId, worktreeIds = null }: BuildOutputPress) => offer('build_output_clear', { repositoryPath, readingId, step, worktreeIds: worktreeIds && [...worktreeIds] });
 type Offered = Extract<Awaited<ReturnType<typeof offerClear>>, { kind: 'ok' }>['value'];
 type NameOf<Made> = Made extends Offer<infer Name> ? Name : never;
 
@@ -28,25 +48,30 @@ export interface FolderTurn {
   became: Became<NameOf<Offered>> | null;
 }
 
+/** Before any press: Rust says the same of each folder whose turn never came. */
+const STOPPED = { kind: 'failed', failure: { code: 'build-output-stopped', class: 'not-now', retry: { kind: 'ask' } } } as const;
+
 /**
  * Clears one step, folder by folder, and answers when the last one is done. The button says it all, so the
- * offer is pressed at once. What it came to is read with
- * `readBuildOutput`, which also tells a page that was reloaded meanwhile. `onTurn` hears how each folder
- * ended, also where only the answer said it. `only`: the ids of the worktrees it may clear; `null` for every one.
+ * offer is pressed at once. What it came to is read with `readBuildOutput`, which also tells a page that was
+ * reloaded meanwhile.
  */
-export async function clearBuildOutput(repositoryPath: string, step: BuildOutputStep, only: string[] | null = null, onTurn?: (turn: FolderTurn) => void) {
-  const offered = await offerClear(repositoryPath, step, only);
+export async function clearBuildOutput(clear: BuildOutputPress) {
+  const offered = await offerClear(clear);
   if (offered.kind !== 'ok') return offered;
-  if (!onTurn) return press(offered.value);
-  const { worktreeIds } = offered.value.shown;
+  if (clear.signal?.aborted) return STOPPED;
+  const { clearId, worktreeIds } = offered.value.shown;
+  const stop = () => void stopClearingBuildOutput(clearId);
+  clear.signal?.addEventListener('abort', stop, { once: true });
   const ended = new Set<number>();
   const pressed = await press(offered.value, ({ n, became }) => {
     if (became !== null) ended.add(n);
-    onTurn({ worktreeIds, n, became });
+    clear.onTurn?.({ worktreeIds, n, became });
   });
+  clear.signal?.removeEventListener('abort', stop);
   if (pressed.kind === 'failed') return pressed;
   worktreeIds.forEach((_, n) => {
-    if (!ended.has(n)) onTurn({ worktreeIds, n, became: pressed.kind === 'ok' ? (pressed.value[n] ?? { kind: 'unknown' }) : { kind: 'unknown' } });
+    if (!ended.has(n)) clear.onTurn?.({ worktreeIds, n, became: pressed.kind === 'ok' ? (pressed.value[n] ?? { kind: 'unknown' }) : { kind: 'unknown' } });
   });
   return pressed;
 }
@@ -60,5 +85,5 @@ export async function setBuildOutputRule(repositoryPath: string, amount: Amount 
 /** What Atlas cleared by itself, and whether a disk runs out all the same. */
 export const readRuleNews = () => call('build_output_rule_news', {});
 
-/** Ends a clear after the folder that goes now. */
-export const stopClearingBuildOutput = () => call('build_output_stop', {});
+/** Ends a clear that this page did not begin, by the id a read tells of it. For one it began, abort its `signal`. */
+export const stopClearingBuildOutput = (clearId: string) => call('build_output_stop', { clearId });

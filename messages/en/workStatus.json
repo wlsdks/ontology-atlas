@@ -117,7 +117,6 @@
     "seconds": "{seconds} s"
   },
   "computer": {
-    "name": "This computer",
     "verdict": {
       "first": "Reading",
       "over": "Overloaded",
@@ -193,7 +192,7 @@
     "cancel": "Cancel"
   },
   "live": {
-    "status": "Every 5 seconds while Work or This computer is open, or a ticket whose agent works, Atlas reads from {tool}'s own session files on this computer the last 15 minutes of each agent's and subagent's steps: the command or tool, what it works on, when each started and ended, whether it failed, the question it asks, a subagent's task, a script's description and the context size. It keeps all of this in memory only, never writes it down or sends it, and drops it when you switch this off.",
+    "status": "Every 5 seconds while Work or This computer is open, or a ticket whose agent works, Atlas reads from {tool}'s own session files on this computer the last 15 minutes of each agent's and subagent's steps: the command or tool, what it works on, when each started and ended, whether it failed, the question it asks, a subagent's task, a script's description, the context size and, where another session wrote to it, which one and when, never what it said. It keeps all of this in memory only, never writes it down or sends it, and drops it when you switch this off.",
     "off": "Atlas reads no step, so each row shows only its state."
   },
   "words": {
@@ -362,7 +361,6 @@
     "failed": "Failed"
   },
   "bar": {
-    "off": "{what} off",
     "unread": "{what} not read"
   },
   "list": {
@@ -376,18 +374,14 @@
     "cpu": "CPU",
     "memory": "Memory",
     "range": "{minutes} min",
-    "unitCores": "Cores in use / {total}",
-    "unitMemory": "Memory in use / {total} GB",
     "tools": "Tool uses <unit>per 20 s</unit>",
     "failed": "Failed",
     "commits": "{count, plural, one {commit} other {# commits}}",
     "uses": "{count, plural, one {# use} other {# uses}}",
     "wait": "Needs you",
     "recordedFrom": "Recorded from {time}",
-    "grows": "A new point comes every 5 seconds.",
     "first": "The first figure comes in about 5 seconds.",
     "running": "running",
-    "peak": "High {value}",
     "summary": "Now {now} · high {high} · {time}",
     "time": "Time",
     "toolsColumn": "Tool uses"
@@ -453,11 +447,7 @@
     },
     "low": "Disk <figure>{free}</figure> GB left",
     "rule": {
-      "label": "Auto-clear build cache when space is low",
       "stateOff": "Off",
-      "choice": "Below {size} GB",
-      "consent": "What the next build needs least goes first, without asking.",
-      "whileOpen": "In every worktree of this repository, while Atlas is open. After a large clear, the next build starts over.",
       "checked": "Auto-clear on",
       "missed": "Disk not checked for {age}",
       "refused": "The choice could not be saved",
@@ -997,6 +987,42 @@
       "failed": "The terminal did not open",
       "restart": "Start again"
     },
+    "browser": {
+      "name": "Browser",
+      "inOwnBrowser": "In your browser",
+      "close": "Close this tab",
+      "address": "Address",
+      "placeholder": "example.com or localhost:3000",
+      "back": "Back",
+      "forward": "Forward",
+      "reload": "Reload",
+      "stop": "Stop loading",
+      "opening": "Opening {address}",
+      "openOutside": "Open in your browser",
+      "servedHere": "Running here",
+      "opensOutside": "On this computer, pages open in your own browser.",
+      "wentOutside": "Opened in your browser.",
+      "notAnAddress": "Enter a web address, such as example.com or localhost:3000.",
+      "notOpened": "The page did not open. Try again.",
+      "again": "Try again",
+      "noDownloads": "Atlas does not download files.",
+      "offline": {
+        "title": "You are offline",
+        "body": "Connect to the internet and try again."
+      },
+      "noAnswer": {
+        "title": "{host} did not answer",
+        "body": "Check the address, and that the server is running."
+      },
+      "notSecure": {
+        "title": "The connection to {host} is not secure",
+        "body": "Its certificate could not be trusted, so the page was not opened."
+      },
+      "stopped": {
+        "title": "The page stopped",
+        "body": "Load it again to go on."
+      }
+    },
     "start": {
       "heading": "What should happen in {project}?",
       "lead": "Work happens on a new branch in its own folder. Your files stay as they are.",
@@ -1033,7 +1059,6 @@
       "newIn": "New task in {project}",
       "fold": "Fold {project}",
       "unfold": "Unfold {project}",
-      "changeFolder": "Change to another code folder",
       "options": "Arrange list",
       "groupBy": "Group by",
       "byProject": "Project",
@@ -1062,7 +1087,47 @@
       "sort": "Sort into folders",
       "movedInto": "{project} is in {folder}",
       "movedOut": "{project} is out of {folder}",
-      "resizeHint": "Drag to widen or narrow. Double-click for the usual width."
+      "resizeHint": "Drag to widen or narrow. Double-click for the usual width.",
+      "addProject": "Add a project",
+      "recentProjects": "Recent projects",
+      "pickFolder": "Choose a folder…",
+      "notAProject": "Atlas cannot open this folder as a project. Choose the project's own folder, not your whole home folder or one of the system's.",
+      "clone": "Clone a repository…",
+      "newProject": "New project…"
+    },
+    "newProject": {
+      "close": "Close",
+      "change": "Change",
+      "choose": "Choose",
+      "noPlace": "No folder chosen",
+      "pickPlace": "Choose where projects go",
+      "connecting": "Connecting…",
+      "downloaded": "{size} downloaded",
+      "making": "Making it…",
+      "stop": "Stop",
+      "left": "Files stayed in",
+      "clone": {
+        "title": "Clone a repository",
+        "field": "URL",
+        "place": "Save to",
+        "does": "Downloads it with this computer's own Git settings and sign-in.",
+        "from": "Downloads from {host} with this computer's own Git sign-in.",
+        "press": "Clone"
+      },
+      "empty": {
+        "title": "New project",
+        "field": "Name",
+        "place": "Create in",
+        "does": "Makes a folder, a Git repository and an empty first commit.",
+        "press": "Create"
+      },
+      "refused": {
+        "place": "Projects cannot go into that folder. Choose one of your own folders.",
+        "unknown": "It is not clear whether this finished. Look in the folder.",
+        "notLooked": "The folder could not be checked just now. Press again.",
+        "busy": "Another project is being made. Press again once it is done.",
+        "notBegun": "It did not start, and nothing was changed. Press again."
+      }
     }
   },
   "conversation": {
@@ -1080,7 +1145,7 @@
     "earlier": "The earlier conversation is not here. Look in the terminal.",
     "gap": "{from} to {to} is missing here. Look in the terminal.",
     "gapAround": "Something around {time} is missing here. Look in the terminal.",
-    "answeredThere": "went back to the terminal",
+    "answeredThere": "asked in the terminal",
     "asked": "Request",
     "refused": "Denied",
     "answered": "Finished at {time}",
@@ -1101,6 +1166,7 @@
     "changed": "Changed",
     "read": "Read",
     "failed": "failed",
+    "passed": "passed",
     "keptEnd": "Only the last {count, plural, one {line is} other {# lines are}} kept.",
     "keptEndCut": "Only the last part is kept.",
     "allWords": "Show all",
@@ -1109,7 +1175,10 @@
       "earlier": "Part of this conversation is not here.",
       "gap": "{from} to {to} is missing here.",
       "gapAround": "Something around {time} is missing here."
-    }
+    },
+    "files": "{count, plural, one {# file} other {# files}}",
+    "before": "{count, plural, one {# earlier step} other {# earlier steps}}",
+    "outputGone": "What it gave back is not kept."
   },
   "pass": {
     "copy": "Copy",
@@ -1358,11 +1427,35 @@
       "says": "{name} changed the same file",
       "more": "and {count} more",
       "goTo": "Go to {name}",
-      "when": "Here {mine}, in {name} {theirs}"
+      "when": "Here {mine}, in {name} {theirs}",
+      "compare": "Compare changes"
     },
     "answerInTerminal": "Answer in the terminal",
     "testsUnknown": "Tests not checked",
     "hourSteps": "Steps in every 2 minutes",
-    "hourFiles": "Files changed in every 2 minutes"
+    "hourFiles": "Files changed in every 2 minutes",
+    "compare": {
+      "name": "{file}, two changes compared",
+      "close": "Close comparison",
+      "files": "Files both changed",
+      "moved": "Changed again, show the new one",
+      "unknown": "The two worktrees began from different versions of this file, so Atlas cannot tell whether these are the same lines.",
+      "says": {
+        "same": "{count, plural, one {Both changed the same lines in # place.} other {Both changed the same lines in # places.}} Merged as they are, they can conflict.",
+        "alike": "Both made the same change.",
+        "apart": "Same file, but no line changed by both.",
+        "apartAndAlike": "The lines both changed are the same, and the rest do not touch."
+      },
+      "onlyIn": "Only in {name}",
+      "alike": "Changed alike"
+    },
+    "talks": {
+      "name": "Sessions it wrote with",
+      "sent": "{sent} sent",
+      "received": "{received} received",
+      "both": "{sent} sent · {received} received",
+      "withOpen": "Wrote with the session you have open",
+      "since": "last 15 minutes"
+    }
   }
 }

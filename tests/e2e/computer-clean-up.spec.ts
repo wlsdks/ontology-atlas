@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import type { Acts } from "../../src/shared/lib/atlas-client/call";
 
-import { MUCH, openCleanUp } from "./computer-clean-up-fixture";
+import { CACHE_ONLY, MUCH, openCleanUp, OTHERS } from "./computer-clean-up-fixture";
 import { bridgeCalls, failOnConsoleNoise, sentTo } from "./work-status-bridge";
 
 /** Clean up, a view of This computer: one press removes what is merged, then clears the build cache. */
@@ -15,20 +15,24 @@ const sent = async (page: Page) => (await bridgeCalls(page)).invoked
   .filter(({ command }) => (ACTS as readonly string[]).includes(command))
   .map(({ command, args }) => `${command} ${(JSON.parse(args) as { ask: string }).ask}`);
 
-test("one press sends both acts once and in order, the rows become outlines, and the next visit starts anew", async ({ page }) => {
+test("one press sends both acts once and in order, the rows say what went, and the next visit starts anew", async ({ page }) => {
   await openCleanUp(page, MUCH, { branches: ["fix/typo"] });
   const press = page.getByTestId("clean-up-press");
-  await expect(press).toHaveText("Clean up 104 GB");
+  await expect(page.getByTestId("computer-area-title")).toHaveText("104 GB can be cleared");
   expect(await sent(page)).toEqual([]);
 
   await press.click();
   const cleanUp = page.getByTestId("computer-clean-up");
   await expect(cleanUp).toHaveAttribute("data-state", "ended");
-  await expect(page.getByTestId("clean-up-says")).toHaveText("105 GB freed");
+  await expect(page.getByTestId("computer-area-title")).toHaveText("105 GB freed");
   const rows = page.getByTestId("clean-up-row");
   await expect(rows).toHaveCount(5);
   await expect(page.locator('[data-testid="clean-up-row"][data-gone]')).toHaveCount(5);
+  await expect(page.getByTestId("clean-up-says"), "the pressed button is gone, and the keyboard goes on from its place").toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(page.getByTestId("clean-up-put-back")).toBeFocused();
+  await expect(page.getByTestId("clean-up-named"), "the card of the press stays as what was done").toHaveCount(6);
+  await expect(page.locator('[data-testid="clean-up-named"][data-gone]')).toHaveCount(6);
   const order = await sent(page);
   expect(order).toEqual(["work_status_cleanup offer", "work_status_cleanup press", "build_output_clear offer", "build_output_clear press"]);
 
@@ -40,29 +44,61 @@ test("one press sends both acts once and in order, the rows become outlines, and
   await expect(page.getByTestId("clean-up-put-back")).toBeVisible();
 });
 
-for (const [length, samples] of [["long", MUCH], ["short", MUCH.slice(0, 3)]] as const) {
-  test(`the rule that clears by itself stands under a ${length} list, is picked, kept and switched off again`, async ({ page }) => {
-    await openCleanUp(page, samples);
-    const rule = page.getByTestId("monitor-disk-rule");
-    const choice = page.getByTestId("monitor-disk-rule-select");
-    await expect(rule).toContainText("Auto-clear build cache when space is low");
-    await choice.click();
-    const list = page.getByTestId("monitor-disk-rule-select-listbox");
-    await expect(list).toContainText("without asking");
-    await list.getByRole("option", { name: "Below 200 GB" }).click();
-    await expect(choice).toHaveText("Below 200 GB");
-    const views = page.getByTestId("computer-views").getByRole("tab");
-    await views.nth(1).click();
-    await expect(rule).toHaveCount(0);
-    await views.last().click();
-    await expect(rule).toHaveAttribute("data-keeps-free", "gb200");
-    await choice.focus();
-    await page.keyboard.press("Enter");
-    await page.keyboard.press("Home");
-    await page.keyboard.press("Enter");
-    await expect(rule).toHaveAttribute("data-keeps-free", "off");
-    await expect(choice).toBeFocused();
-    const asked = (await sentTo(page, "build_output_rule_set")) as { ask: string; input?: { amount: string | null } }[];
-    expect(asked.filter(({ ask }) => ask === "offer").map(({ input }) => input?.amount)).toEqual(["gb200", null]);
-  });
-}
+test("a stop while a worktree goes ends the whole press after it, and what it left can go on", async ({ page }) => {
+  await openCleanUp(page, MUCH, { branches: ["fix/typo"], cleanUp: { stepMs: 1500 } });
+  await page.getByTestId("clean-up-press").click();
+  await page.locator('[data-testid="clean-up-row"][data-says="removing"]').waitFor();
+  await page.getByTestId("clean-up-stop").click();
+  await expect(page.getByTestId("computer-area-title")).toHaveText("Stopping");
+  await expect(page.getByTestId("computer-clean-up")).toHaveAttribute("data-state", "ended");
+  await expect(page.getByTestId("computer-area-title")).toHaveText("Stopped");
+  await expect(page.locator('[data-testid="clean-up-row"][data-gone]'), "the one under way is finished whole").toHaveCount(1);
+  await expect(page.locator('[data-testid="clean-up-row"][data-says="notYet"]')).toHaveCount(4);
+  await expect(page.getByTestId("clean-up-again")).toBeVisible();
+  await expect(page.getByTestId("clean-up-put-back")).toBeVisible();
+  expect(await sent(page)).toEqual(["work_status_cleanup offer", "work_status_cleanup press"]);
+});
+
+test("the press takes the build cache of other repositories only once they were measured, and one refused hides no other", async ({ page }) => {
+  await openCleanUp(page, CACHE_ONLY, { cleanUp: { others: [{ ...OTHERS[0]!, isRefused: true }, ...OTHERS.slice(1)] } });
+  const does = page.getByTestId("clean-up-does");
+  await expect(page.getByTestId("clean-up-other")).toHaveCount(4);
+  await expect(does).not.toContainText("shop-api");
+  await page.getByTestId("clean-up-measure").click();
+  await expect(does).toContainText("shop-api41 GB");
+  await expect(does).toContainText("atlas-site18 GB");
+  await expect(does).not.toContainText("field-app");
+  await expect(page.getByTestId("computer-area-title")).toHaveText("130 GB can be cleared");
+
+  await page.getByTestId("clean-up-press").click();
+  await expect(page.getByTestId("computer-clean-up")).toHaveAttribute("data-state", "ended");
+  const cleared = (await sentTo(page, "build_output_clear")) as { ask: string; input?: { repositoryPath: string; step: string } }[];
+  expect(cleared.filter(({ ask }) => ask === "offer").map(({ input }) => input!.repositoryPath).slice(1)).toEqual(OTHERS.slice(0, 2).map(({ path }) => path));
+  await expect(page.locator('[data-testid="clean-up-other"][data-says="failed"]')).toHaveAttribute("data-path", OTHERS[0]!.path);
+  await expect(page.locator('[data-testid="clean-up-other"][data-gone]')).toHaveAttribute("data-path", OTHERS[1]!.path);
+  await expect(page.getByTestId("clean-up-again")).toHaveText("Try 41 GB again");
+  expect((await sent(page)).filter((ask) => ask.startsWith("work_status_cleanup"))).toEqual([]);
+});
+
+test("an arrow never sets the rule that clears by itself, and one picked is kept and can be switched off", async ({ page }) => {
+  await openCleanUp(page, MUCH);
+  const rule = page.getByTestId("monitor-disk-rule");
+  await rule.getByRole("radio", { name: "Off" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(rule.getByRole("radio", { name: "200 GB" })).toBeFocused();
+  await expect(rule).toHaveAttribute("data-keeps-free", "off");
+  await page.keyboard.press("Enter");
+  await expect(rule).toHaveAttribute("data-keeps-free", "gb200");
+  const views = page.getByTestId("computer-views").getByRole("tab");
+  await views.first().click();
+  await expect(rule).toHaveCount(0);
+  await views.last().click();
+  await expect(rule.getByRole("radio", { name: "200 GB" })).toBeChecked();
+  await rule.getByRole("radio", { name: "200 GB" }).press("Home");
+  await page.keyboard.press("Space");
+  await expect(rule).toHaveAttribute("data-keeps-free", "off");
+  await expect(rule.getByRole("radio", { name: "Off" })).toBeFocused();
+  const asked = (await sentTo(page, "build_output_rule_set")) as { ask: string; input?: { amount: string | null } }[];
+  expect(asked.filter(({ ask }) => ask === "offer").map(({ input }) => input?.amount)).toEqual(["gb200", null]);
+});

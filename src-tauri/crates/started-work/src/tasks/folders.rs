@@ -7,6 +7,7 @@ use uuid::Uuid;
 
 use super::{StartedWork, Task};
 use crate::answers::{Phase, Place, Refusal};
+use crate::git::ListedFolder;
 use crate::place::{is_same_place, seen_in};
 use crate::project::Checkout;
 use crate::terminals;
@@ -21,6 +22,8 @@ pub struct TaskFolders {
     pub main_line: Vec<String>,
     /// The first started first.
     pub tasks: Vec<TaskFolder>,
+    /// Every checkout with files that Git lists for the repository.
+    pub worktrees: Vec<PathBuf>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -77,8 +80,11 @@ impl StartedWork {
             id: task.id,
             stands: task.stands(&checkout),
         });
+        let with_files = |one: &&ListedFolder| !one.is_bare && !one.is_unfinished;
+        let worktrees = checkout.folders.iter().filter(with_files);
         Ok(TaskFolders {
             tasks: tasks.collect(),
+            worktrees: worktrees.map(|one| one.path.clone()).collect(),
             main_line,
             top: checkout.top.clone(),
             shared: checkout.shared().to_path_buf(),

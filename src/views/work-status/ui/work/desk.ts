@@ -11,12 +11,12 @@ import { createProjectDesk } from '../../model/work/project-desk';
 import { createStartedPrograms } from '../../model/work/started-programs';
 import { createTaskFolders, pressFolder } from '../../model/work/task-folders';
 import { createWorkDesk, endsWithAtlas } from '../../model/work/work-desk';
+import { ofProject, ofTask, webTabs } from './web-desk';
 
 /** What was started by a press in a terminal of either desk. */
 export const startedPrograms = createStartedPrograms(terminalRunsProgram, Date.now);
 
-/** This page's one desk: leaving Work and coming back finds every terminal as it was. */
-export const workDesk = createWorkDesk<OpenTerminal>({
+const tasksDesk = createWorkDesk<OpenTerminal>({
   folders: { tidy: (task) => taskFolders.tidy(task), bringBack: (task) => taskFolders.bringBack(task), letGo: (task, branchTip) => taskFolders.letGo(task, branchTip) },
   link: startedWorkLink,
   open: (id) => openTerminal(terminalLink(id)),
@@ -29,11 +29,30 @@ export const workDesk = createWorkDesk<OpenTerminal>({
   onAnswered: readSavedRulesAgain,
 });
 
+/** This page's one desk: leaving Work and coming back finds every terminal as it was. */
+export const workDesk: typeof tasksDesk = {
+  ...tasksDesk,
+  showTerminal(task, id) {
+    webTabs.show(ofTask(task), null);
+    tasksDesk.showTerminal(task, id);
+  },
+  openTerminal(task) {
+    webTabs.show(ofTask(task), null);
+    return tasksDesk.openTerminal(task);
+  },
+};
+// A task that left the list takes its browser tabs with it.
+tasksDesk.subscribe(() => {
+  const { tasks } = tasksDesk.read();
+  if (tasks === null) return;
+  const listed = new Set(tasks.map(({ id }) => ofTask(id)));
+  for (const place of webTabs.places()) if (place.startsWith(ofTask('')) && !listed.has(place)) webTabs.closeAll(place);
+});
+
 /** The presses on the folders of the tasks: clearing one away, and making it again. */
 export const taskFolders = createTaskFolders({ press: pressFolder, refresh: () => workDesk.refresh() });
 
-/** The terminals in the projects' own folders, held as those of the tasks are. */
-export const projectDesk = createProjectDesk<OpenTerminal>({
+const foldersDesk = createProjectDesk<OpenTerminal>({
   read: projectFolder,
   openShell: startedWorkLink.openTerminal,
   open: (id) => openTerminal(terminalLink(id)),
@@ -43,6 +62,19 @@ export const projectDesk = createProjectDesk<OpenTerminal>({
   programs: startedPrograms,
   isHidden: () => document.hidden,
 });
+
+/** The terminals in the projects' own folders, held as those of the tasks are. */
+export const projectDesk: typeof foldersDesk = {
+  ...foldersDesk,
+  choose(project, id) {
+    webTabs.show(ofProject(project), null);
+    foldersDesk.choose(project, id);
+  },
+  openTab(project, program) {
+    webTabs.show(ofProject(project), null);
+    return foldersDesk.openTab(project, program);
+  },
+};
 
 // Atlas ends every terminal and forgets every sentence that no agent was given, so quitting asks first.
 function tellWhatEnds() {

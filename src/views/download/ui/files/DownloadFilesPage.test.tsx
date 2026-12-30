@@ -6,8 +6,6 @@ import { releaseFilesOf, RELEASE_FILES } from '../../lib/release/release-files';
 import { LINUX_RELEASE_SOURCES } from '../../lib/release/release-files.fixture';
 import { DownloadFilesPage } from './DownloadFilesPage';
 
-// The pictures have tests of their own; jsdom paints no canvas.
-vi.mock('../opening/scenes', () => ({ fetchScene: () => new Promise(() => {}) }));
 vi.mock('@/features/locale-switch', () => ({ LocaleSwitch: () => <div data-testid="locale-switch" /> }));
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
 vi.mock('@/shared/lib/navigation/use-committed-address', async (importOriginal) => ({

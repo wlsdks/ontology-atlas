@@ -19,6 +19,7 @@ use agent_talk::program::{Look, TalkProgram};
 use agent_talk::{Order, TurnLimit};
 use machine_calls::process_key::ProcessKey;
 use machine_calls::processes::KernelProcesses;
+use machine_calls::resources::Resources as _;
 use uuid::Uuid;
 
 #[cfg(unix)]
@@ -175,7 +176,8 @@ impl Terminal {
 
     /// Words of theirs stand in its input line, or something is open there that an end would close.
     fn has_the_person(&self) -> bool {
-        matches!(self.hand().drawn().look(), Look::Words(_) | Look::Menu)
+        let look = self.hand().drawn().look();
+        matches!(look, Look::Words(_) | Look::PartOfWords { .. } | Look::Menu)
     }
 
     fn note_a_first_line(&self, text: &str) {
@@ -491,9 +493,7 @@ impl Terminals {
         if size.cols == 0 || size.rows == 0 {
             return Ok(());
         }
-        let terminal = self.find(id)?;
-        *terminal.size.lock().unwrap_or_else(PoisonError::into_inner) = size;
-        terminal.carried.change(|flow| flow.resize(size));
+        self.find(id)?.hand().tells_size(|_| Some(size));
         Ok(())
     }
 
@@ -622,6 +622,13 @@ impl Terminals {
             Some(programs_in(&KernelProcesses, &side, side.root(one.root)))
         });
         programs.unwrap_or_default()
+    }
+
+    /// The ports those programs listen on now. Empty where the system does not say.
+    pub fn ports_in(&self, id: &str) -> Vec<u16> {
+        let programs = self.programs_in(id).into_iter();
+        let ports = programs.filter_map(|program| KernelProcesses.listening_ports(program));
+        ports.flatten().collect()
     }
 
     fn program_files_in(&self, id: &str) -> Vec<PathBuf> {

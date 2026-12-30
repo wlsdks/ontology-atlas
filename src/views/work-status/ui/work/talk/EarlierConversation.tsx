@@ -5,11 +5,11 @@ import { cn } from '@/shared/lib/cn';
 import { createStrayKey } from '@/shared/lib/keyboard/stray-key';
 
 import { IsPastTalk } from './past-talk';
-import { COLUMN_CLASS } from './talk-classes';
+import { BOXES_CLASS } from './talk-classes';
 import { TalkWords, type TalkWordsProps } from './TalkWords';
 import type { TaskRests } from './task-rests';
 
-interface EarlierConversationProps extends Pick<TalkWordsProps, 'of' | 'folder' | 'talk' | 'name' | 'nowMs'> {
+export interface EarlierConversationProps extends Pick<TalkWordsProps, 'of' | 'folder' | 'talk' | 'name' | 'nowMs'> {
   /** `null`: the work cannot go on from here, and `children` say why in the place of the message box. */
   rests: TaskRests | null;
   children: ReactNode;
@@ -18,7 +18,8 @@ interface EarlierConversationProps extends Pick<TalkWordsProps, 'of' | 'folder' 
 const GROUND_CLASS = 'flex min-h-0 flex-1 flex-col bg-[color:var(--color-elevated)]';
 
 /** What was said in a task that no agent runs, and under it the box that goes on with it. */
-export default function EarlierConversation({ rests, children, ...words }: EarlierConversationProps) {
+export function EarlierConversation({ rests, children, of, folder, talk, name, nowMs }: EarlierConversationProps) {
+  const words = { of, folder, talk, name, nowMs };
   if (rests) return <GoingOn rests={rests} {...words} />;
   return (
     <div data-testid="work-earlier-talk" className={GROUND_CLASS}>
@@ -38,11 +39,11 @@ function GoingOn({ rests, ...words }: Omit<EarlierConversationProps, 'rests' | '
     <div ref={panelRef} data-testid="work-earlier-talk" className={GROUND_CLASS}>
       <IsPastTalk value>
         <TalkWords {...words} isShown goesOut={box.state.outgoing?.id}>
-          {talk ? <MessagesUnderWay box={box} view={talk} /> : null}
+          {() => (talk ? <MessagesUnderWay isOfWork box={box} view={talk} /> : null)}
         </TalkWords>
       </IsPastTalk>
       {talk ? (
-        <div className={cn(COLUMN_CLASS, 'flex-none pb-4 pt-2')}>
+        <div className={cn(BOXES_CLASS, 'flex-none pb-4 pt-2')}>
           <TalkBox box={box} view={talk} isAsked={false} inputRef={boxRef} panelRef={panelRef} rests={rests} strayKey={strayKey} />
         </div>
       ) : null}

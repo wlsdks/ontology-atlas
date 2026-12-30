@@ -82,21 +82,22 @@ const alignedLanding = `<!doctype html>
 const readCopy = (page) => JSON.parse(readFileSync(path.join(REPO_ROOT, "messages", "ko", `${page}.json`), "utf8"));
 const koDownloadCopy = readCopy("download");
 const koOverviewCopy = readCopy("overview");
-const { first, same, places, around } = koOverviewCopy;
+const { story, chapters, rest, end } = koOverviewCopy;
+const { start } = story.moments;
+const headed = Object.values(chapters).filter((each) => typeof each === "object");
 
 const alignedOverview = `<!doctype html>
 <main>
-  <h1><span>${first.head1}</span> <span>${first.head2}</span></h1>
-${[`${same.head1} ${same.head2}`, places.head, around.head].map((head) => `  <h2>${head}</h2>`).join("\n")}
-  <a href="https://github.com/wlsdks/ontology-atlas/releases/download/v1/ontology-atlas_1_aarch64.dmg">${koDownloadCopy.files.mac.get}</a>
-  <a href="/ko/download/#files">${koDownloadCopy.files.otherFiles}</a>
-  <p>${koOverviewCopy.end.honest}</p>
-  <h2>${koOverviewCopy.end.head}</h2>
+  <h1><span>${start.head1}</span> <span>${start.head2}</span></h1>
+${[...headed.map(({ head1, head2 }) => `${head1} ${head2}`), rest.title, end.title].map((head) => `  <h2>${head}</h2>`).join("\n")}
+  <a href="https://github.com/wlsdks/ontology-atlas/releases/download/v1/ontology-atlas_1_aarch64.dmg">${end.get}</a>
+  <a href="/ko/download/">Download</a>
+  <p>${story.note}</p>
 </main>`;
 
 const alignedFiles = `<!doctype html>
 <main>
-  <h1>${koDownloadCopy.openings.map.title}</h1>
+  <h1>${koDownloadCopy.window.title}</h1>
   <p><a href="https://github.com/wlsdks/ontology-atlas/releases/tag/v1.3.0">v1.3.0</a></p>
   <p>${koDownloadCopy.files.lead}</p>
 </main>`;
@@ -164,20 +165,19 @@ test("hosted download surface check rejects a files page without the GitHub Rele
 test("hosted download surface check rejects a files page without the files headline", async () => {
   await assert.rejects(
     evaluateWith({
-      "/ko/download/": { body: alignedFiles.replace(`<h1>${koDownloadCopy.openings.map.title}</h1>`, "<h1></h1>") },
+      "/ko/download/": { body: alignedFiles.replace(`<h1>${koDownloadCopy.window.title}</h1>`, "<h1></h1>") },
     }),
     /\/ko\/download\/ is missing expected text/,
   );
 });
 
-test("hosted download surface check takes an overview page with a file or the way to the earlier ones, and none with neither", async () => {
-  const { mac, missingEarlier } = koDownloadCopy.files;
-  await evaluateWith({ "/ko/overview/": { body: alignedOverview.replace(mac.get, missingEarlier.replace(/<[^>]+>/g, "")) } });
-  await assert.rejects(evaluateWith({ "/ko/overview/": { body: alignedOverview.replace(mac.get, "") } }), /\/ko\/overview\/ offers no file/);
+test("hosted download surface check takes an overview page with a file or the way to every file, and none with neither", async () => {
+  await evaluateWith({ "/ko/overview/": { body: alignedOverview.replace(end.get, koDownloadCopy.files.otherFiles) } });
+  await assert.rejects(evaluateWith({ "/ko/overview/": { body: alignedOverview.replace(end.get, "") } }), /\/ko\/overview\/ offers no file/);
 });
 
 test("hosted download surface check rejects an overview page that lost a section or the way to the files", async () => {
-  for (const gone of [koOverviewCopy.places.head, koOverviewCopy.end.honest, koDownloadCopy.files.otherFiles]) {
+  for (const gone of [chapters.merge.head2, rest.title, story.note, 'href="/ko/download/"']) {
     const body = alignedOverview.replace(gone, "");
     await assert.rejects(evaluateWith({ "/ko/overview/": { body } }), /\/ko\/overview\/ is missing expected text/, gone);
   }
@@ -189,9 +189,9 @@ test("hosted download surface check rejects an overview page that lost a section
  * haystack match. If this passes without rejecting, the detector is disarmed.
  */
 test("hosted download surface check rejects a renamed-away copy key instead of silently passing", async () => {
-  const overview = { "/ko/overview/": { body: alignedOverview.replace(koOverviewCopy.end.honest, "undefined") } };
+  const overview = { "/ko/overview/": { body: alignedOverview.replace(story.note, "undefined") } };
   await assert.rejects(
-    evaluateWith(overview, { koOverviewCopy: { ...koOverviewCopy, end: { ...koOverviewCopy.end, honest: undefined } } }),
+    evaluateWith(overview, { koOverviewCopy: { ...koOverviewCopy, story: { ...story, note: undefined } } }),
     /\/ko\/overview\/ check is misconfigured: 1 expected string/,
   );
 });
@@ -200,10 +200,7 @@ test("hosted download surface check rejects unstable latest-release URLs", async
   await assert.rejects(
     evaluateWith({
       "/ko/overview/": {
-        body: alignedOverview.replace(
-          'href="/ko/download/#files"',
-          'href="https://github.com/wlsdks/ontology-atlas/releases/latest"',
-        ),
+        body: alignedOverview.replace("</main>", '<a href="https://github.com/wlsdks/ontology-atlas/releases/latest">Latest</a></main>'),
       },
     }),
     /hosted pages still contains stale hosted-workbench text: https:\/\/github\.com\/wlsdks\/ontology-atlas\/releases\/latest/,

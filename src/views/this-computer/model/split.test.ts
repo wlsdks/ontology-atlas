@@ -5,7 +5,7 @@ import { factsOf } from '@/widgets/work-monitor';
 import { FIXTURE_NOW_MS as NOW, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
 
 import { sessionGroupsOf } from './glance';
-import { roomFor, splitOf } from './split';
+import { barPartsOf, splitOf } from './split';
 
 const GB = 1024 ** 3;
 const load = (cpuCores: number, gb: number) => ({ cpuCores, memoryBytes: gb * GB, groups: [] });
@@ -32,7 +32,7 @@ const drawn = (read: LoadRead, measure: 'cores' | 'gb') => split(read, measure)?
 
 it('splits what is used in the order of the rows, and the parts add up to the figure of the computer', () => {
   expect(drawn(sample, 'cores')).toEqual(['k1 3', 'k2 1', 'quiet 0.5', 'elsewhere 0.5', 'programs 3', 'system 1']);
-  expect(split(sample, 'cores')).toMatchObject({ total: 18, used: 9, left: 9 });
+  expect(split(sample, 'cores')).toMatchObject({ total: 18, used: 9 });
   expect(drawn(sample, 'gb')).toEqual(['k1 1', 'k2 4', 'quiet 2', 'elsewhere 2', 'programs 2', 'system 17']);
 });
 
@@ -46,9 +46,8 @@ it('tells nothing apart from macOS while the names are not read', () => {
   expect(drawn({ ...sample, outsidePrograms: null }, 'cores')).toEqual(['k1 3', 'k2 1', 'quiet 0.5', 'unnamed 4.5']);
 });
 
-it('changes the place of a name only once the width is clearly past the limit', () => {
-  expect(roomFor(100, [50, 100])).toBe(2);
-  expect([95, 94, 93].map((width) => roomFor(width, [50, 100], 2))).toEqual([2, 2, 1]);
-  expect([105, 106].map((width) => roomFor(width, [50, 100], 1))).toEqual([1, 2]);
-  expect(roomFor(20, [50, 100], 2)).toBe(0);
+it('gives a session its own part where it can be seen, or where it is chosen, and puts the others together', () => {
+  const partsAt = (chosen: string | null) => barPartsOf(split(sample, 'cores')!, 180, chosen).map(({ key, from, width }) => [key, from, width]);
+  expect(partsAt(null)).toEqual([['k1', 0, 30], ['sessions', 30, 15], ['elsewhere', 45, 5], ['programs', 50, 30], ['system', 80, 10]]);
+  expect(partsAt('k2')).toEqual([['k1', 0, 30], ['k2', 30, 10], ['sessions', 40, 5], ['elsewhere', 45, 5], ['programs', 50, 30], ['system', 80, 10]]);
 });

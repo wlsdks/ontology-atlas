@@ -13,10 +13,10 @@ const tree = (id: string, patch: Partial<WorktreeRow> = {}): WorktreeRow => ({
 });
 const MAIN = tree('main', { path: REPOSITORY, branch: 'main', mainCheckout: true, standing: 'base' });
 const item = (key: string, branch: string | null, worktree: string | null): CleanupItem => ({ key, branch, sha: 'abc', worktree, place: null, lastCommitAt: null, isWithoutWork: false });
-const plan = (remove: CleanupItem[], kept: [CleanupItem, KeptReason][] = []): CleanupPlan => ({ baseBranch: 'main', fetch: 'not-fetched', fetchedAt: null, remove, kept: kept.map(([each, reason]) => ({ item: each, reason })) });
-const disk = (worktreeId: string, heldGb: number, cacheGb = 0, outputStays: WhyOutputStays | null = null): WorktreeOnDisk => ({ worktreeId, heldBytes: heldGb * GB, wholeProfileBytes: cacheGb * GB, outputStays });
-const server = (folder: string) => ({ key: folder, folder, ports: [4173], server: { pid: 1 } }) as unknown as PortLine;
-const rowsOf = (worktrees: WorktreeRow[], held: WorktreeOnDisk[], of: CleanupPlan, servers: PortLine[] = []) => cleanUpRowsOf({ worktrees, held, plan: of, servers });
+const plan = (remove: CleanupItem[], kept: [CleanupItem, KeptReason][] = []): CleanupPlan => ({ stopId: null, baseBranch: 'main', fetch: 'not-fetched', fetchedAt: null, remove, kept: kept.map(([each, reason]) => ({ item: each, reason })) });
+const disk = (worktreeId: string, heldGb: number, cacheGb = 0, outputStays: WhyOutputStays | null = null): WorktreeOnDisk => ({ worktreeId, heldBytes: heldGb * GB, nodeModulesBytes: 0, wholeProfileBytes: cacheGb * GB, stayingOutputBytes: 0, outputStays });
+const server = (folder: string, worktreeId: string | null = 'done') => ({ key: folder, folder, worktreeId, ports: [4173], server: { pid: 1 } }) as unknown as PortLine;
+const rowsOf = (worktrees: WorktreeRow[], held: WorktreeOnDisk[], of: CleanupPlan, servers: PortLine[] = []) => cleanUpRowsOf({ worktrees, held, plan: of, servers, others: [], readingId: 'shown' });
 
 describe('which group a worktree stands in', () => {
   it('puts each worktree in the first group that fits, the largest first, and joins a plan item by branch or by id', () => {
@@ -44,6 +44,12 @@ describe('which group a worktree stands in', () => {
     expect(rows.kept[0]!.line).toMatchObject({ word: 'justUsed' });
   });
 
+  it('says of a build cache that could not be judged so, and nothing of one too small', () => {
+    const rows = rowsOf([MAIN, tree('unjudged'), tree('little')], [disk('main', 5, 0, 'untold'), disk('unjudged', 9, 0, 'untold'), disk('little', 1, 0, 'too-small')],
+      plan([], [[item('listed:0', 'main', 'shop'), { kind: 'main' }], [item('branch:feat/unjudged', 'feat/unjudged', 'unjudged'), { kind: 'not-in-base' }], [item('branch:feat/little', 'feat/little', 'little'), { kind: 'not-in-base' }]]));
+    expect(rows.kept.map(({ id, line }) => [id, line?.kind === 'word' && line.word])).toEqual([['main', 'untold'], ['unjudged', 'untold'], ['little', 'notInBase']]);
+  });
+
   it('takes a worktree outside the repository like any other, and says why one stays', () => {
     const away = (id: string) => tree(id, { path: `/Users/probe/elsewhere/${id}` });
     const rows = rowsOf([MAIN, away('gone'), away('task')], [disk('gone', 9), disk('task', 9, 8)],
@@ -52,9 +58,14 @@ describe('which group a worktree stands in', () => {
     expect(rows.cache[0]!.line).toEqual({ kind: 'word', word: 'task', reason: { kind: 'task' } });
   });
 
-  it('says of one that goes without work that nobody used it, and a branch its folder does not name', () => {
-    const rows = rowsOf([MAIN, tree('second', { branch: 'person/main' })], [disk('second', 9)], plan([{ ...item('branch:person/main', 'person/main', 'second'), isWithoutWork: true }]));
-    expect(rows.merged[0]!.line).toEqual({ kind: 'unused', branch: 'person/main' });
+  it('never says of one that goes without work that it was merged', () => {
+    const rows = rowsOf([MAIN, tree('second')], [disk('second', 9)], plan([{ ...item('branch:feat/second', 'feat/second', 'second'), isWithoutWork: true }]));
+    expect(rows.merged[0]!.line).toMatchObject({ word: 'noWork' });
+  });
+
+  it('parts what a worktree holds, with the build cache that stays apart from what goes', () => {
+    const held = { ...disk('cached', 20, 6), nodeModulesBytes: 3 * GB, stayingOutputBytes: 4 * GB };
+    expect(rowsOf([tree('cached')], [held], plan([])).cache[0]).toMatchObject({ bytes: 6 * GB, parts: { cacheBytes: 6 * GB, stayingCacheBytes: 4 * GB, nodeModulesBytes: 3 * GB, restBytes: 7 * GB } });
   });
 });
 
@@ -82,11 +93,16 @@ describe('the server that keeps a merged worktree', () => {
     expect(rowsOf([MAIN, merged], held, kept('program'), [server('done/web')]).cache[0]).toMatchObject({ server: { key: 'done/web' }, line: { kind: 'server' } });
   });
 
+  it('is offered beside a server of another folder of that name', () => {
+    const other = tree('other', { path: '/Users/probe/elsewhere/done' });
+    expect(rowsOf([MAIN, merged, other], held, kept('program'), [server('elsewhere/done', 'other'), server('done')]).cache[0]).toMatchObject({ server: { key: 'done' } });
+  });
+
   it.each([
     ['a terminal keeps it', [MAIN, merged], kept('terminal'), [server('done')]],
     ['it is not merged', [MAIN, tree('done')], kept('program'), [server('done')]],
     ['two servers run there', [MAIN, merged], kept('program'), [server('done'), server('done/web')]],
-    ['another worktree has the same folder name', [MAIN, merged, tree('other', { path: '/Users/probe/elsewhere/done' })], kept('program'), [server('done')]],
+    ['the one of its folder name runs in another project', [MAIN, merged], kept('program'), [server('done', null)]],
   ])('is not offered when %s', (_, worktrees, of, servers) => {
     expect(rowsOf(worktrees, held, of, servers).cache[0]!.server).toBeNull();
   });
@@ -94,10 +110,4 @@ describe('the server that keeps a merged worktree', () => {
 
 it('tells two folders of one name apart by the folders above them', () => {
   expect(namesApart(['/a/one/source', '/a/two/source', '/a/search'])).toEqual(['one/source', 'two/source', 'search']);
-});
-
-it('names the branch of a merged worktree only where the folder does not say it', () => {
-  const rows = rowsOf([tree('feat-cart', { branch: 'feat/cart' }), tree('cart', { branch: 'feat/cart-total' })], [],
-    plan([item('branch:feat/cart', 'feat/cart', 'feat-cart'), item('branch:feat/cart-total', 'feat/cart-total', 'cart')]));
-  expect(rows.merged.map(({ id, line }) => [id, line])).toEqual([['feat-cart', null], ['cart', { kind: 'branch', branch: 'feat/cart-total' }]]);
 });

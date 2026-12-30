@@ -1,109 +1,231 @@
 {
-  "first": {
-    "eye": "An agentic development environment (ADE)",
-    "head1": "Hand the coding to several AI agents.",
-    "head2": "Start your review with what they left out.",
-    "line": "Each task gets its own worktree and terminal; when it ends, the agent writes what it left out.",
-    "foot": "An example shop. The agent writes the report; Atlas does not check it.",
-    "windowAlt": "The Work screen. Of four tasks, one waits for an answer, two are working, and the finished one lists one thing left out and two not checked.",
-    "reportAlt": "The finished task’s report: one thing left out, two not checked."
-  },
-  "same": {
-    "head1": "Two agents changed different files.",
-    "head2": "Both changed Payments.",
-    "line": "Your agent draws this map. Payments is used by the three lit parts.",
-    "oneRowAlt": "Fix free shipping, finished four minutes ago.",
-    "oneAlt": "It changed two files in Payments. Another task also changed Payments: Search orders by phone.",
-    "twoRowAlt": "Search orders by phone, still working.",
-    "twoAlt": "It changed another file in Payments. Another task also changed Payments: Fix free shipping.",
-    "mapAlt": "The map with Payments chosen. Orders, Customer Support and Loyalty use it."
-  },
-  "places": {
-    "head": "There are twelve screens.",
-    "line": "They stand in this order at the left edge of the Mac app.",
-    "nav": "The twelve screens",
-    "map": {
-      "line": "Your agent divides the code into parts and draws what depends on what. See it as Flat, Hex or Neural.",
-      "alt": "The shop’s map in the Hex view. Payments and Customers each have one cell to look at again."
+  "story": {
+    "window": "Atlas with example content",
+    "jump": "Go straight to one of six things",
+    "steps": {
+      "handOff": "Hand off",
+      "answer": "Answer",
+      "report": "Report",
+      "overlap": "Overlap",
+      "merge": "Merge",
+      "account": "Pick account"
     },
-    "architecture": {
-      "only": "Rule versions, Conflicts: Mac, Linux",
-      "line": "Keep versions of the rules your agents read, and pick one for each model. It also finds branches that will conflict.",
-      "alt": "A list that sets which rules each model reads when it starts, and three saved versions of the rules."
-    },
-    "library": {
-      "line": "Why it was built this way: the reasons in your commits, joined to the code as it is now.",
-      "alt": "The shipping fee page: two reasons written in commits, each with how many lines of today’s code it accounts for."
-    },
-    "forYou": {
-      "only": "Claude Code sessions: Mac",
-      "line": "Agents that stopped for you and questions to answer, in one place.",
-      "alt": "One agent that waits for approval, and one question that the refunds document asks."
-    },
-    "workStatus": {
-      "line": "Give a task in one sentence; it makes a branch and worktree and starts Claude Code. Other agents open in a terminal tab.",
-      "alt": "The screen that asks what to do in shop. The task is written in one sentence, with the personal Claude Code account and a new branch chosen."
-    },
-    "tickets": {
-      "line": "What the agent set out to do, beside what really changed in Git.",
-      "alt": "The ticket for the free shipping bug. Two of three conditions are checked, and one file changed outside the scope.",
-      "changedAlt": "What really changed in Git: two files in Payments, and one coupon file outside the scope."
-    },
-    "changes": {
-      "line": "When the code changes, it asks if the description you wrote is still right.",
-      "alt": "It asks whether the free shipping description still fits the code, and shows the lines it cites.",
-      "thenAlt": "The code on the day the description was written.",
-      "nowAlt": "The code now. One line has changed."
-    },
-    "git": {
-      "line": "Commit only the files you pick. Drag a branch onto main, and it names the files that will conflict first.",
-      "alt": "Two of three changed files are ticked for a commit, and each file shows its changed lines."
-    },
-    "agents": {
-      "only": "Accounts: Mac, Linux",
-      "line": "Keep several Claude accounts, see what each has left, and pick one.",
-      "alt": "Two Claude accounts, each with its 5-hour and weekly usage. The personal one is chosen."
-    },
-    "atlasHand": {
-      "only": "Mac",
-      "line": "AI uses the apps you allow, behind your own windows. Turn it off and it stops at once.",
-      "alt": "Two picked apps. Reminders is allowed in macOS."
-    },
-    "thisComputer": {
-      "only": "Mac",
-      "line": "See what each task takes, stop forgotten servers, and clear merged worktrees and build cache.",
-      "alt": "A table of the CPU and memory each task uses. Search orders by phone takes 2.6 cores and 2.7 GB; Warn when stock runs low takes 1.2 cores and 1.9 GB."
-    },
-    "myConstellation": {
-      "line": "The days you worked with agents stay on a year’s calendar.",
-      "alt": "A year’s calendar with the days worked with agents filled in, brighter where more was done."
+    "again": "Start over",
+    "note": "Real app screens with example content. No agent runs on this page.",
+    "moments": {
+      "start": {
+        "head1": "Let several AI agents code.",
+        "head2": "Then see what they left out.",
+        "now": "Try it below: see what the agent says it left out. First press “Start”.",
+        "press": "Start"
+      },
+      "begins": {
+        "head1": "Type one sentence. An agent",
+        "head2": "starts on a new branch.",
+        "now": "It edits a separate copy. Your own files stay as they are."
+      },
+      "waits": {
+        "head1": "Type one sentence. An agent",
+        "head2": "starts on a new branch.",
+        "jump1": "A task that needs an answer",
+        "jump2": "moves to the top of the list.",
+        "now": "Meanwhile, another task needs your answer. Press the top one in the list.",
+        "press": "Order number in refund mail, needs your answer"
+      },
+      "asks": {
+        "head1": "A task that needs an answer",
+        "head2": "moves to the top of the list.",
+        "now": "It wants to send one test email. Press “Allow once”.",
+        "press": "Allow once"
+      },
+      "allowed": {
+        "head1": "You allowed that command",
+        "head2": "just this once.",
+        "now": "Meanwhile, your first task is almost done."
+      },
+      "finished": {
+        "head1": "You allowed that command",
+        "head2": "just this once.",
+        "jump1": "When a task finishes,",
+        "jump2": "see what it says it left out.",
+        "now": "Your first task has finished. Press the task at the top of the list.",
+        "press": "Fix the free shipping bug, finished"
+      },
+      "report": {
+        "head1": "Don’t stop at “done”.",
+        "head2": "Read what was left out.",
+        "now": "We typed a reply for you: fix the missed page too. Press Enter or click that line to send it.",
+        "nowOnPhone": "We typed a reply: fix the missed page too. Tap that line to send it.",
+        "press": "Fix the order history page too, send reply"
+      },
+      "goesOn": {
+        "head1": "One line sent the agent back",
+        "head2": "to finish the rest.",
+        "jump1": "Two tasks edited payments,",
+        "jump2": "each in different files.",
+        "now": "But another task overlaps with this one. Press the “Map” icon on the left.",
+        "press": "Map"
+      },
+      "map": {
+        "head1": "Two tasks edited payments,",
+        "head2": "each in different files.",
+        "now": "They are the shipping bug and the search by phone. Press “Payments” on the map.",
+        "press": "Payments"
+      },
+      "payments": {
+        "head1": "If you change Payments,",
+        "head2": "check these three parts too.",
+        "now": "Orders, Customer Support and Loyalty use it. Press the “Git” icon on the left.",
+        "press": "Git"
+      },
+      "branches": {
+        "head1": "Before you merge,",
+        "head2": "check for conflicts.",
+        "now": "Drag the branch “find-orders-by-phone” onto main at the top, or press it.",
+        "press": "Drag find-orders-by-phone onto main"
+      },
+      "conflict": {
+        "head1": "You see which files",
+        "head2": "will conflict.",
+        "now": "main changed shown.mjs too, so it conflicts. Nothing is merged yet, so press “Cancel”.",
+        "press": "Cancel"
+      },
+      "cancelled": {
+        "head1": "Cancel,",
+        "head2": "and nothing changes.",
+        "now": "Let’s hand off one more task. Press the “Work” icon on the left.",
+        "press": "Work"
+      },
+      "next": {
+        "head1": "Choose a Claude account",
+        "head2": "for each task.",
+        "now": "It is set to your personal account. Press “Personal” to change it.",
+        "press": "Claude Code, Personal account"
+      },
+      "accounts": {
+        "head1": "Check each account’s usage,",
+        "head2": "then choose one.",
+        "now": "This is company work, so choose “Company”.",
+        "press": "Company"
+      },
+      "workAccount": {
+        "head1": "The account you chose is",
+        "head2": "for this task only.",
+        "now": "Now press “Start”.",
+        "press": "Start"
+      },
+      "end": {
+        "head1": "Let several AI agents code.",
+        "head2": "Then see what they left out.",
+        "now": "That’s it. Now try it in your own repository."
+      }
     }
   },
-  "around": {
-    "head": "And outside that bar.",
+  "chapters": {
+    "label": "The six in more detail",
+    "replay": "Play again",
+    "tasks": {
+      "head1": "A folder for each task.",
+      "head2": "Run several at once.",
+      "lead": "Each task gets a new Git worktree, and Claude Code starts there. Two tasks can edit the same file without overwriting each other.",
+      "step1": "Watch it read, edit and test in the terminal",
+      "step2": "See what each subagent was given to do",
+      "step3": "Send it a message while it works",
+      "note": "Only Claude Code starts when you type a task here. Open other agents in a terminal tab and type there."
+    },
+    "waiting": {
+      "head1": "Don’t hunt for the terminal",
+      "head2": "that stopped.",
+      "lead": "An agent sometimes asks before it runs a command. Until you answer, that task is stuck.",
+      "step1": "On a Mac, the one waiting longest is on top",
+      "step2": "Read the command, then allow or deny it",
+      "step3": "If you deny it, you can say what to do instead",
+      "note": "On a Mac you can answer a short command from the menu bar, even with the Atlas window closed."
+    },
+    "report": {
+      "head1": "Tests can pass while work",
+      "head2": "is still missing.",
+      "lead": "In this example all 214 tests passed. The agent still wrote that it did not fix the order history page.",
+      "step1": "What the agent says it left out is on top",
+      "step2": "What it did not check or decided by itself is listed too",
+      "step3": "Open the changed files right under the report",
+      "note": "The agent writes the report. Atlas does not check it, and does not find what the agent did not mention."
+    },
+    "overlap": {
+      "head1": "Git sees no conflict,",
+      "head2": "but two tasks can overlap.",
+      "lead": "When the files differ, Git reports no conflict. The map lists files under parts such as Payments or Orders. If two tasks change files listed under the same part, Atlas tells you.",
+      "step1": "The changed files name the task they overlap with",
+      "step2": "Open the other task to see its files too",
+      "step3": "Check what is connected on the map, then merge",
+      "note": "Your agent reads the code and draws the map, so it can be wrong. You can hand off tasks without a map."
+    },
+    "merge": {
+      "head1": "See what would come in,",
+      "head2": "then decide to merge.",
+      "lead": "Dragging a branch onto main doesn’t merge it yet. First you get the number of commits and files.",
+      "step1": "No conflict: press Merge",
+      "step2": "A conflict: fix that file and commit",
+      "step3": "Merged without a conflict: you can undo it",
+      "note": "Atlas shows the undo button only right after a merge. It goes away once you push, commit again or quit Atlas."
+    },
+    "accounts": {
+      "head1": "Switch Claude accounts",
+      "head2": "without signing out.",
+      "lead": "Each account stays signed in, so company work and personal work can run at the same time.",
+      "step1": "Set the account that new tasks start with",
+      "step2": "See when each account’s usage resets",
+      "step3": "The list names the account of each working task",
+      "note": "On Mac and Linux. Usage appears after the first answer in a task with that account."
+    }
+  },
+  "rest": {
+    "title": "There is more",
+    "tickets": {
+      "name": "Tickets",
+      "line": "What the agent set out to do, beside what really changed in Git."
+    },
+    "changes": {
+      "name": "Review",
+      "only": "Mac, Linux",
+      "line": "When the code changes, Atlas asks whether the document about it is still right."
+    },
+    "architecture": {
+      "name": "Harness",
+      "only": "Mac, Linux",
+      "line": "Save versions of the rules Claude Code reads, and choose one for each model."
+    },
+    "library": {
+      "name": "Wiki",
+      "line": "Why it was built this way: the reasons in the commits behind the code still there."
+    },
+    "thisComputer": {
+      "name": "This computer",
+      "only": "Mac",
+      "line": "See the CPU and memory each task uses, and stop servers you forgot."
+    },
+    "atlasHand": {
+      "name": "Atlas Hand",
+      "only": "Mac",
+      "line": "In a chat, Claude uses the apps you allow while you work in other windows. Turn Atlas Hand off and it stops at once."
+    },
+    "myConstellation": {
+      "name": "My constellation",
+      "line": "Days you worked with agents, from commits and conversations, on a year’s calendar."
+    },
     "moru": {
       "name": "Moru",
-      "line": "Ask about the open folder, have it changed, and undo the change.",
-      "alt": "A chat with Moru. The two files it changed can be undone."
+      "line": "Chat inside the app. Ask about the open folder, have documents edited, and undo the edits."
     },
-    "projects": {
-      "name": "All projects",
-      "line": "See side by side which project waits for you.",
-      "alt": "Small maps of three projects. In shop, AI is waiting for an answer."
-    },
-    "menuBar": {
-      "name": "Menu bar",
-      "line": "See who waits with the window closed, and allow a command right there.",
-      "alt": "The window under the menu bar. The refund mail task wants to run a command, with the buttons Allow once and Deny."
-    },
-    "search": {
-      "name": "⌘K search",
-      "line": "Open a concept, a project or a screen by name."
+    "browser": {
+      "name": "Browser",
+      "only": "Mac",
+      "line": "Open the page you are building in a tab beside the task."
     }
   },
   "end": {
-    "honest": "Atlas sends only an update check by itself, and asks your Git remote where you turn Auto-pull on. On a Mac it joins your login items. Each can be turned off.",
-    "more": "Read more in the Guide",
-    "head": "Start in a repository you already have."
+    "title": "Start in a repository you already have.",
+    "get": "Download for Apple Silicon Mac",
+    "free": "Free and open source · macOS 14 or later"
   }
 }

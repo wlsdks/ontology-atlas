@@ -1,5 +1,7 @@
 import type { Browser, Page } from "@playwright/test";
 
+import { refuseRealWindow } from "./example-only";
+
 export interface Clip { x: number; y: number; width: number; height: number }
 
 /** The moment every picture is taken at, so the same build gives the same words about time. */
@@ -86,6 +88,7 @@ function textIn(page: Page, clip: Clip): Promise<{ seen: string; cut: string[] }
  * refuses an edge that runs through a line.
  */
 export async function shoot(page: Page, name: string, clip: Clip, promised: readonly string[], { noneCut = false } = {}): Promise<Buffer> {
+  await refuseRealWindow(page);
   const { seen, cut } = await textIn(page, clip);
   for (const text of promised) if (!seen.includes(text)) throw new Error(`${name}: the picture does not show "${text}"; it shows: ${seen}`);
   if (noneCut && cut.length > 0) throw new Error(`${name}: the picture's edge cuts "${cut.join('", "')}"`);

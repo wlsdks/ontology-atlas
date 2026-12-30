@@ -113,7 +113,10 @@ test("each kind of file says what the press does and what came of it", async ({ 
   await question(page).getByRole("button", { name: "Move to Trash" }).click();
   await expect(said(page)).toContainText("Moved new.ts to the Trash.");
   const steps = await page.getByTestId("git-file-step").allTextContents();
-  expect(steps[0], "the sentence it left is no file to step to").toBe(`1 / ${await page.getByTestId("git-file-row").count()}`);
+  // Which headings are drawn hangs on where the pane stands, so each of them is held to the count.
+  const count = await page.getByTestId("git-file-row").count();
+  expect(steps.map((step) => step.split(" / ")[1]), "the sentence it left is no file to step to").toEqual(steps.map(() => String(count)));
+  expect(steps.length).toBeGreaterThan(0);
   await said(page).getByRole("button", { name: "Show in Trash" }).click();
   expect(await repositoryCalls(page, "git_show_trashed")).toEqual([{ vaultPath: expect.any(String), trashed: 1 }]);
 

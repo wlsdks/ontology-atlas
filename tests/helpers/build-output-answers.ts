@@ -6,7 +6,7 @@ const GB = 1_000_000_000;
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
 const figure = (incrementalGb: number, wholeProfileGb: number, hasOutput = true): BuildOutputFigure => ({
-  incrementalBytes: incrementalGb * GB, wholeProfileBytes: wholeProfileGb * GB, hasOutput, worktrees: null, readAt: minutesAgo(0),
+  incrementalBytes: incrementalGb * GB, wholeProfileBytes: wholeProfileGb * GB, hasOutput, worktrees: null, readAt: minutesAgo(0), readingId: 'reading',
 });
 const rule = (keepsFree: AmountKept | null, patch: Partial<BuildOutputRuleTold> = {}): BuildOutputRuleTold => ({
   keepsFree, choices: ['gb100', 'gb200', 'gb300'], checkedAt: keepsFree && minutesAgo(0), isRunningOut: false, hasFailed: false, ...patch,
@@ -21,10 +21,10 @@ export const buildOutputAnswers = () => ({
   measuring: offered({ isMeasuring: true }),
   somethingToClear: offered({ figure: figure(81.4, 153.7) }),
   measuringAgain: offered({ figure: { ...figure(81.4, 153.7), readAt: minutesAgo(12) }, isMeasuring: true }),
-  clearing: offered({ figure: figure(81.4, 153.7), clearing: { phase: 'clearing', step: 'incremental' } }),
-  clearingAll: offered({ figure: figure(0, 46.2), clearing: { phase: 'clearing', step: 'whole-profile' } }),
-  stopping: offered({ figure: figure(81.4, 153.7), clearing: { phase: 'stopping', step: 'incremental' } }),
-  awaitingSpace: offered({ clearing: { phase: 'awaiting-space', step: 'incremental' } }),
+  clearing: offered({ figure: figure(81.4, 153.7), clearing: { phase: 'clearing', step: 'incremental', clearId: 'clear' } }),
+  clearingAll: offered({ figure: figure(0, 46.2), clearing: { phase: 'clearing', step: 'whole-profile', clearId: 'clear' } }),
+  stopping: offered({ figure: figure(81.4, 153.7), clearing: { phase: 'stopping', step: 'incremental', clearId: 'clear' } }),
+  awaitingSpace: offered({ clearing: { phase: 'awaiting-space', step: 'incremental', clearId: 'clear' } }),
   endedAndMeasuring: ended({ kind: 'cleared', gainedBytes: 78.9 * GB }, { freeBytes: 397.1 * GB, isMeasuring: true }),
   endedWithMore: ended({ kind: 'cleared', gainedBytes: 78.9 * GB }, { freeBytes: 397.1 * GB, figure: figure(0, 46.2) }),
   endedWithNothingMore: ended({ kind: 'cleared', gainedBytes: 44.8 * GB }, { freeBytes: 441.9 * GB, figure: figure(0, 0) }),
@@ -34,7 +34,7 @@ export const buildOutputAnswers = () => ({
   noOutput: offered({ figure: figure(0, 0, false) }),
   ruleChecked: offered({ figure: figure(81.4, 153.7), rule: rule('gb200') }),
   ruleCleared: ended({ kind: 'cleared', gainedBytes: 44.8 * GB }, { freeBytes: 201.4 * GB, figure: figure(0, 46.2), rule: rule('gb200') }),
-  ruleClearing: offered({ freeBytes: 196.3 * GB, clearing: { phase: 'clearing', step: 'incremental' }, rule: rule('gb200') }),
+  ruleClearing: offered({ freeBytes: 196.3 * GB, clearing: { phase: 'clearing', step: 'incremental', clearId: 'clear' }, rule: rule('gb200') }),
   ruleMissed: offered({ figure: figure(81.4, 153.7), rule: rule('gb200', { checkedAt: minutesAgo(25) }) }),
   ruleRunsOut: offered({ freeBytes: 61.2 * GB, isLow: true, figure: figure(0, 0), rule: rule('gb200', { isRunningOut: true }) }),
   ruleFailed: offered({ freeBytes: 61.2 * GB, isLow: true, rule: rule('gb200', { hasFailed: true, isRunningOut: true }) }),

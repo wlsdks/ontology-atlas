@@ -52,8 +52,8 @@ export function DocumentPath({ path, testId }: { path: string; testId: string })
   const nameAt = path.lastIndexOf('/') + 1;
   return (
     <span data-testid={testId} title={path} className="flex min-w-0 font-mono text-body leading-body text-[color:var(--color-text-tertiary)]">
-      {nameAt > 0 ? <span className="min-w-0 shrink-[999] truncate">{path.slice(0, nameAt)}</span> : null}
-      <span className="min-w-0 truncate font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{path.slice(nameAt)}</span>
+      {nameAt > 0 ? <span className="min-w-0 truncate">{path.slice(0, nameAt)}</span> : null}
+      <span className="max-w-full flex-none truncate font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">{path.slice(nameAt)}</span>
     </span>
   );
 }

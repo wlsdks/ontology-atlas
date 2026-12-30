@@ -13,6 +13,7 @@ import type {
   StepLine,
   SubagentRun,
   TerminalProgram,
+  HeardFrom,
   ToolUseStep,
   WorktreePulse,
   WorktreeActivity,
@@ -207,6 +208,8 @@ export interface RunningAgent {
   answeredAtMs: number | null;
   /** Its own tool uses and its running subagents', each once, per 20 s in the last hour; oldest first. */
   toolUsesPer20s: readonly ToolUseStep[];
+  /** The sessions here that wrote to it in the last 15 minutes, and when. */
+  heardFrom: readonly HeardFrom[];
   /** The key the seen set holds once this finish was looked at. */
   seenKey: string | null;
 }
@@ -753,6 +756,7 @@ function buildAgent(candidate: Candidate, input: RunningBoardInput, memory: Runn
     contextTokens: steps?.contextTokens ?? null,
     answeredAtMs,
     toolUsesPer20s: toolUsesOf(session, runs),
+    heardFrom: session?.heardFrom ?? [],
     seenKey: state === 'finished' || state === 'idle' ? finishSeenKey(candidate.key, finishedAtMs) : null,
   };
 }
@@ -866,6 +870,7 @@ function leftAgent(key: string, { agent, startedAtMs }: LastLeft, worktree: Work
     contextTokens: null,
     answeredAtMs: null,
     toolUsesPer20s: [],
+    heardFrom: [],
     seenKey: `${key}@${program}:${lastHereMs}`,
   };
 }

@@ -4,4 +4,5 @@ import { register } from "node:module";
 register("../../../lib/desktop-app/extensionless-ts-hooks.mjs", import.meta.url);
 
 export const loadReadmeWindows = () => import("./readme-windows.ts");
-export const loadSitePictures = () => import("./site-pictures.ts");
+export const loadExampleOnly = () => import("./example-only.ts");
+export const loadStory = () => import("../story/shoot-story.ts");

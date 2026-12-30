@@ -118,7 +118,12 @@ unsafe fn mouse(view: &AnyObject, kind: usize, x: f64, y: f64, clicks: isize) {
     }
 }
 
+/// Beside the modifiers of `key`: the view is asked for a key equivalent also without ⌘, as AppKit asks for Ctrl.
+const ASKS_FIRST: usize = 1;
+
 unsafe fn key(view: &AnyObject, chars: &str, code: u16, flags: usize) {
+    let asks_first = flags & (COMMAND | ASKS_FIRST) != 0;
+    let flags = flags & !ASKS_FIRST;
     unsafe {
         let window: *mut AnyObject = msg_send![view, window];
         let number: isize = msg_send![&*window, windowNumber];
@@ -132,7 +137,7 @@ unsafe fn key(view: &AnyObject, chars: &str, code: u16, flags: usize) {
                 let _: () = msg_send![view, keyUp: &*event];
                 continue;
             }
-            if flags & COMMAND != 0 {
+            if asks_first {
                 let handled: Bool = msg_send![view, performKeyEquivalent: &*event];
                 if handled.as_bool() {
                     continue;
@@ -199,6 +204,64 @@ unsafe fn shot(view: &AnyObject, path: String, done: impl FnOnce(String) + Send 
     let nil: *const AnyObject = std::ptr::null();
     unsafe {
         let _: () = msg_send![view, takeSnapshotWithConfiguration: nil, completionHandler: &*block];
+    }
+}
+
+/// The browser tab on show: the seat its page stands in, and the page.
+unsafe fn web_page(view: &AnyObject) -> Option<(*mut AnyObject, *mut AnyObject)> {
+    unsafe {
+        let window: *mut AnyObject = msg_send![view, window];
+        let content: *mut AnyObject = msg_send![&*window, contentView];
+        let views: *mut AnyObject = msg_send![&*content, subviews];
+        let count: usize = msg_send![&*views, count];
+        (0..count).find_map(|index| {
+            let seat: *mut AnyObject = msg_send![&*views, objectAtIndex: index];
+            let is_hidden: Bool = msg_send![&*seat, isHidden];
+            if (*seat).class().name().to_str() != Ok("AtlasWebSeat") || is_hidden.as_bool() {
+                return None;
+            }
+            let inside: *mut AnyObject = msg_send![&*seat, subviews];
+            let page: *mut AnyObject = msg_send![&*inside, firstObject];
+            (!page.is_null()).then_some((seat, page))
+        })
+    }
+}
+
+/// Runs `js` in that page, which has no bridge to answer through.
+unsafe fn web_eval(page: &AnyObject, js: &str, done: impl FnOnce(String) + Send + 'static) {
+    let done = Mutex::new(Some(done));
+    let block = block2::RcBlock::new(move |value: *mut AnyObject, _error: *mut AnyObject| {
+        let said = if value.is_null() {
+            "null".to_string()
+        } else {
+            let text: *mut AnyObject = unsafe { msg_send![&*value, description] };
+            unsafe { &*text.cast::<NSString>() }.to_string()
+        };
+        if let Some(done) = done.lock().unwrap().take() {
+            done(serde_json::to_string(&said).unwrap_or_default());
+        }
+    });
+    let js = NSString::from_str(js);
+    unsafe {
+        let _: () = msg_send![page, evaluateJavaScript: &*js, completionHandler: &*block];
+    }
+}
+
+/// What a press at `x`, `y` of the window would reach: the class of the view, and whether it is the page's.
+unsafe fn hit(view: &AnyObject, seat: Option<*mut AnyObject>, x: f64, y: f64) -> (*mut AnyObject, bool) {
+    unsafe {
+        let window: *mut AnyObject = msg_send![view, window];
+        let content: *mut AnyObject = msg_send![&*window, contentView];
+        let bounds: NSRect = msg_send![&*content, bounds];
+        let flipped: Bool = msg_send![&*content, isFlipped];
+        let at = NSPoint::new(x, if flipped.as_bool() { y } else { bounds.size.height - y });
+        let found: *mut AnyObject = msg_send![&*content, hitTest: at];
+        let is_page = !found.is_null()
+            && seat.is_some_and(|seat| {
+                let inside: Bool = msg_send![&*found, isDescendantOf: &*seat];
+                inside.as_bool()
+            });
+        (found, is_page)
     }
 }
 
@@ -273,6 +336,46 @@ fn answer(app: &tauri::AppHandle, act: serde_json::Value) {
                 let _: () = msg_send![view, insertText: &*typed, replacementRange: at];
             }
             "shot" => return shot(view, path, done),
+            "web" => {
+                let tab = web_page(view);
+                let Some((seat, page)) = tab else {
+                    return done("\"no page is shown\"".into());
+                };
+                match chars.as_str() {
+                    "js" => return web_eval(&*page, &path, done),
+                    "shot" => return shot(&*page, path, done),
+                    // As AppKit asks: the views before the menu, then the one with the keyboard.
+                    "key" if flags == 0 => key(&*page, &path, code, flags),
+                    "key" => key(&*seat, &path, code, flags | ASKS_FIRST),
+                    "text" => {
+                        let typed = NSString::from_str(&path);
+                        let at = NSRange { location: isize::MAX as usize, length: 0 };
+                        let _: () = msg_send![&*page, insertText: &*typed, replacementRange: at];
+                    }
+                    "focus" => {
+                        let window: *mut AnyObject = msg_send![view, window];
+                        let _: Bool = msg_send![&*window, makeFirstResponder: &*page];
+                        let first: *mut AnyObject = msg_send![&*window, firstResponder];
+                        let is_view: Bool = msg_send![&*first, isKindOfClass: class!(NSView)];
+                        let keeps = is_view.as_bool() && { let inside: Bool = msg_send![&*first, isDescendantOf: &*seat]; inside.as_bool() };
+                        return done(keeps.to_string());
+                    }
+                    _ => {
+                        let window: *mut AnyObject = msg_send![view, window];
+                        let (found, is_page) = hit(view, Some(seat), x, y);
+                        let class = if found.is_null() { "nothing".into() } else { (*found).class().name().to_string_lossy().into_owned() };
+                        let first: *mut AnyObject = msg_send![&*window, firstResponder];
+                        let typing: Bool = msg_send![&*first, isKindOfClass: class!(NSView)];
+                        let has_keys = typing.as_bool() && {
+                            let inside: Bool = msg_send![&*first, isDescendantOf: &*seat];
+                            inside.as_bool()
+                        };
+                        let frame: NSRect = msg_send![&*seat, frame];
+                        let program: i32 = msg_send![&*page, _webProcessIdentifier];
+                        return done(format!("{{\"hits\":\"{class}\",\"isPage\":{is_page},\"pageHasKeys\":{has_keys},\"program\":{program},\"seat\":[{},{},{},{}]}}", frame.origin.x, frame.origin.y, frame.size.width, frame.size.height));
+                    }
+                }
+            }
             "place" => return done(place(view, &chars)),
             "pids" => {
                 let page: i32 = msg_send![view, _webProcessIdentifier];

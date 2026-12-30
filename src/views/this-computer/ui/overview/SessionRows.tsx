@@ -1,93 +1,162 @@
-import { useId } from 'react';
+import type { Ref } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { newestStepOf } from '@/shared/lib/work-status/signals/running-board';
 import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 import { Button } from '@/shared/ui';
-import { WorkingText } from '@/shared/ui/agent-dock/working-text';
-import { RowDisclosure } from '@/shared/ui/controls/row-disclosure';
-import { StepLine } from '@/shared/ui/step-line/step-line';
-import { sessionColour, SessionTile, useAgeWords, type Command, type SessionFacts } from '@/widgets/work-monitor';
+import { isOnlyRunning, sessionColour, SessionTile, sumOf, useAgeWords, type Facts, type MonitorSession, type SessionFacts } from '@/widgets/work-monitor';
 
-import { FOCUS, Row, type RowProps } from './Row';
+import { DEED_ROW, ENDED_ROW_AT_LEAST, type SessionGroups } from '../../model/glance';
+import type { Deed } from '../../model/session-feed';
+import type { Story } from '../../model/story';
+import { LaneOf } from '../chart/LaneOf';
+import { FeedLine } from '../frame/Feed';
+import { useDeedWords } from '../frame/SessionFeed';
+import { Box, QUIET, rowClass, Strip, type RowHeights } from '../frame/Box';
+import { EMPHASIS, Figures, FOCUS, isWalkedTo, MemoryBar, Name, Toggle } from './cells';
 
-/** What a step's words have beside a session, in characters. */
-const STEP_ROOM = 26;
-
-export type Lit = Pick<RowProps, 'reach' | 'onLight'>;
+const HEIGHTS: Record<'full' | 'folded', RowHeights> = { full: { least: 40, most: 56 }, folded: { least: 48, most: 56 } };
+const ENDED = { least: ENDED_ROW_AT_LEAST, most: 56 };
+const WEIGHT = 5;
+const STATE = cn('min-w-0 truncate [grid-area:fact]', QUIET);
 
 export function useSince() {
   const words = useAgeWords();
   return (sinceMs: number, nowMs: number) => words(stepAgeOf(sinceMs, nowMs, 'active').text);
 }
 
-function Doing({ of, isLead, nowMs }: { of: SessionFacts; isLead: boolean; nowMs: number }) {
+/** What holds first: it waits for a person, it failed, it is quiet, it works. */
+function State({ of: { session: { agent }, quietSinceMs }, nowMs }: { of: SessionFacts; nowMs: number }) {
   const t = useTranslations('workStatus');
   const own = useTranslations('thisComputer');
   const since = useSince();
-  const { session: { agent }, quietSinceMs } = of;
-  if (isLead) return <span data-testid="computer-heaviest" className="text-[color:var(--color-text-primary)]">{own('heaviest')}</span>;
-  if (agent.group === 'needsYou') return <span className="text-[color:var(--color-status-warning)]">{t('group.needsYou')}</span>;
-  if (agent.state === 'failed') return <span className="text-[color:var(--workshop-act-text)]">{t('state.failed')}</span>;
-  if (quietSinceMs !== null) return own('quietFor', { age: since(quietSinceMs, nowMs) });
-  const newest = newestStepOf(agent);
-  if (newest?.running) return newest.kind ? own(`kind.${newest.kind}`) : <StepLine step={newest.step} room={STEP_ROOM} ink="secondary" />;
-  return <WorkingText working words={t('group.working')} />;
+  if (agent.group === 'needsYou') return <span data-testid="computer-state" className={cn(STATE, 'text-[color:var(--color-status-warning)]')}>{t('timeline.wait')}</span>;
+  if (agent.state === 'failed') return <span data-testid="computer-state" className={cn(STATE, 'text-[color:var(--color-danger-text-strong)]')}>{t('state.failed')}</span>;
+  return <span data-testid="computer-state" className={STATE}>{quietSinceMs === null ? t(isOnlyRunning(agent) && newestStepOf(agent) === null ? 'startWork.runs' : 'group.working') : own('quietFor', { age: since(quietSinceMs, nowMs) })}</span>;
 }
 
-function CommandRow({ command: { step, kind }, nowMs, ...rest }: { command: Command; nowMs: number; lights: string; ink: string } & Lit) {
+export interface SessionBoxProps {
+  groups: SessionGroups;
+  /** `null` while nothing is read: the rows then have no figures. */
+  facts: Facts | null;
+  isFolded: boolean;
+  /** What each did last, for the rows that have the room to say it. */
+  deeds: ReadonlyMap<string, readonly Deed[]>;
+  isStale: boolean;
+  /** The memory of the heaviest row, where the rows have bars of it and no lanes. */
+  mostGb: number | null;
+  story: Story;
+  laneWidth: number;
+  nowMs: number;
+  chosen: string | null;
+  /** The sessions are those of now, and not of before the page was left. */
+  canOpen: boolean;
+  isQuietOpen: boolean;
+  onQuiet: () => void;
+  onOpen: (key: string | null) => void;
+  onLight: (key: string | null) => void;
+  onBlock: (session: string, atMs: number) => void;
+  onWork: () => void;
+  /** Whose parent is the box, for what must know where its rows stand. */
+  firstRow: Ref<HTMLLIElement>;
+}
+
+/** The keyboard has one stop for all rows; the arrows walk along them. */
+function walk(event: React.KeyboardEvent<HTMLElement>) {
+  const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+  if (step === 0) return;
+  const rows = [...event.currentTarget.closest('ul')!.querySelectorAll<HTMLElement>('[data-session-row]')];
+  event.preventDefault();
+  rows[rows.indexOf(event.currentTarget) + step]?.focus();
+}
+
+export function SessionBox({ groups: { active, quiet }, facts, isFolded, deeds, isStale, mostGb, story, laneWidth, nowMs, chosen, canOpen, isQuietOpen, onQuiet, onOpen, onLight, onBlock, onWork, firstRow }: SessionBoxProps) {
   const own = useTranslations('thisComputer');
   const since = useSince();
-  const whole = step.line.full ?? step.line.words.join(' ');
+  const eventOf = useDeedWords(nowMs);
+  const heights = HEIGHTS[isFolded ? 'folded' : 'full'];
+  const shown = [...active, ...(isQuietOpen ? quiet : [])];
+  const count = active.length + (quiet.length > 0 ? 1 : 0) + (isQuietOpen ? quiet.length : 0);
+  if (count === 0) {
+    return (
+      <Box tone="raised" rows={1} weight={WEIGHT} heights={heights} label={own('sessions')} testId="computer-sessions">
+        <li ref={firstRow} className={rowClass()}>
+          <div className="computer-columns h-full">
+            <span className="text-body-lg leading-body-lg text-[color:var(--color-text-secondary)] [grid-column:sign/fact] [grid-row:1/-1]">{own('glance.noSession')}</span>
+            <Button size="xs" variant="fill" data-testid="computer-open-work" onClick={onWork} className="justify-self-start [grid-area:fact] @max-[860px]/list:[grid-area:1/3/3/5]">{own('glance.openWork')}</Button>
+          </div>
+        </li>
+      </Box>
+    );
+  }
+  const tallOf = (key: string) => DEED_ROW.head + (deeds.has(key) ? deeds.get(key)!.length * DEED_ROW.line + DEED_ROW.foot : 0);
+  /** The rows together where some say what they did, each then as tall as it needs. */
+  const tall = deeds.size === 0 ? 0 : shown.reduce((sum, { session }) => sum + tallOf(session.key), (count - shown.length) * DEED_ROW.head);
+  const stop = shown.find(({ session }) => session.key === chosen)?.session.key ?? shown[0]?.session.key;
+  const rowOf = (of: SessionFacts, index: number, lights: string) => {
+    const { session, uses } = of;
+    const isOpen = session.key === chosen;
+    const lane = story.lanes.get(session.key);
+    const did = deeds.get(session.key);
+    return (
+      <li key={session.key} style={tall === 0 ? undefined : { flex: `0 0 ${tallOf(session.key)}px` }} ref={index === 0 ? firstRow : undefined} data-glide={session.key} data-testid="computer-session" className={rowClass({ isOpen, canPress: canOpen })}
+        onPointerEnter={() => onLight(lights)} onPointerLeave={() => onLight(null)}>
+        <button type="button" data-session-row={session.key} tabIndex={session.key === stop ? 0 : -1} aria-current={isOpen || undefined} aria-label={`${own('glance.numbered', { number: session.number })} ${session.name}`} disabled={!canOpen}
+          onClick={() => onOpen(isOpen ? null : session.key)} onKeyDown={walk} onFocus={(event) => onLight(isWalkedTo(event) ? lights : null)} onBlur={() => onLight(null)} className={cn('!absolute inset-x-1.25 inset-y-px rounded-card', FOCUS)} />
+        <div className={cn('computer-columns pointer-events-none', did ? 'h-14' : 'h-full')}>
+          <span className="flex [grid-area:sign]"><SessionTile number={session.number} hue={session.hue} size={20} /></span>
+          <Name className={cn(EMPHASIS, 'text-[color:var(--color-text-primary)]')}>{session.name}</Name>
+          <State of={of} nowMs={nowMs} />
+          <span className={cn('contents', isStale && '[&>*]:text-[color:var(--color-text-tertiary)]')}><Figures uses={uses} /></span>
+          {mostGb !== null ? uses && <MemoryBar gb={uses.gb} most={mostGb} ink={sessionColour(session.hue)} /> : lane && laneWidth > 0 ? <LaneOf session={session} lane={lane} window={story.window} width={laneWidth} onPress={onBlock} /> : null}
+        </div>
+        {did ? <ol aria-label={own('glance.did')} data-testid="computer-last-deeds" className="pointer-events-none pl-12.5 pr-3.5">{did.map((deed, at) => <FeedLine key={deed.key} event={eventOf(deed, at)} />)}</ol> : null}
+      </li>
+    );
+  };
+  const together = facts && quiet.length > 0 ? sumOf(quiet.map(({ uses }) => uses), facts) : null;
+  const youngest = Math.max(...quiet.map(({ quietSinceMs }) => quietSinceMs ?? 0));
   return (
-    <Row {...rest} id={`${rest.lights}:${step.startedAtMs}`} size="part" isStill testId="computer-command" uses={null}
-      name={<span title={whole} className="block truncate">{kind ? own(`kind.${kind}`) : <StepLine step={step} room={34} ink="secondary" />}</span>}
-      does={own('runningFor', { age: since(step.startedAtMs, nowMs) })} />
+    <Box tone="raised" rows={count} weight={WEIGHT} heights={tall === 0 ? heights : { least: tall / count, most: tall / count }} label={own('sessions')} testId="computer-sessions">
+      {active.map((of, index) => rowOf(of, index, of.session.key))}
+      {quiet.length === 0 ? null : (
+        <li ref={active.length === 0 ? firstRow : undefined} data-glide="quiet" data-testid="computer-quiet" className={rowClass()} onPointerEnter={() => onLight('sessions')} onPointerLeave={() => onLight(null)}>
+          <div className="computer-columns h-full" title={own('quietFor', { age: since(youngest, nowMs) })}>
+            <span className="grid size-5 place-items-center rounded-chip bg-[color:var(--color-overlay-3)] text-label leading-label text-[color:var(--color-text-primary)] [grid-area:sign]">{quiet.length}</span>
+            <Name className="text-[color:var(--color-text-secondary)]">{own('quietSessions')}</Name>
+            <Toggle testId="computer-quiet-toggle" name={own('quietSessions')} isOpen={isQuietOpen} onPress={onQuiet} />
+            {together ? <Figures uses={together} /> : null}
+            {mostGb === null ? <span className="h-7 rounded-chip bg-[color:var(--color-canvas)] [grid-area:lane]" /> : together && <MemoryBar gb={together.gb} most={mostGb} ink="var(--work-session-more)" />}
+          </div>
+        </li>
+      )}
+      {isQuietOpen ? quiet.map((of) => rowOf(of, -1, 'sessions')) : null}
+    </Box>
   );
 }
 
-/** One session: what it does, what it holds and, unfolded, what it runs. */
-export function SessionRow({ of, isLead, isOpen, onToggle, onOpenSession, nowMs, lights, ...lit }: {
-  of: SessionFacts;
-  isLead: boolean;
-  isOpen: boolean;
-  onToggle: () => void;
-  onOpenSession: () => void;
-  nowMs: number;
-  lights: string;
-} & Lit) {
-  const t = useTranslations('workStatus');
+/** The sessions that ended lately, for a list that has the room. */
+export function EndedBox({ sessions, nowMs, onOpen }: { sessions: readonly MonitorSession[]; nowMs: number; onOpen: (key: string) => void }) {
   const own = useTranslations('thisComputer');
-  const parts = useId();
-  const { session, uses, kinds, commands } = of;
-  const colour = sessionColour(session.hue);
-  const partInk = `color-mix(in srgb, ${colour} var(--work-part-tint-strong), var(--color-canvas))`;
-  // One kind alone would only say the session's own figures again.
-  const hasParts = kinds.length > 1 || commands.length > 0;
+  const since = useSince();
+  if (sessions.length === 0) return null;
+  const label = own('glance.endedLately');
   return (
     <>
-      <Row {...lit} lights={lights} id={session.key} size="session" testId="computer-session" uses={uses} ink={colour}
-        sign={<SessionTile number={session.number} hue={session.hue} size={24} />}
-        name={hasParts
-          ? <button type="button" data-testid="computer-unfold" aria-expanded={isOpen} aria-controls={parts} title={session.name} onClick={onToggle} className={cn('-mx-1 block h-7 max-w-full truncate rounded-chip px-1 text-left', FOCUS)}>{session.name}</button>
-          : <span title={session.name} className="block truncate">{session.name}</span>}
-        does={<Doing of={of} isLead={isLead} nowMs={nowMs} />}
-        action={(
-          <Button size="sm" variant="fill" data-testid="computer-open-session" aria-label={`${own('openSession')}: ${session.name}`} onClick={onOpenSession}
-            className={cn('whitespace-nowrap', !isLead && 'opacity-0 transition-opacity duration-[var(--motion-fast)] focus-visible:opacity-100 group-hover/row:opacity-100 group-focus-within/row:opacity-100')}>
-            {own('openSession')}
-          </Button>
-        )} />
-      {hasParts ? (
-        <RowDisclosure open={isOpen} id={parts} className="-mx-2.5 px-2.5">
-          {kinds.map(({ key, group, uses: held }) => {
-            const name = group.tool === 'agent' ? t(`tool.${session.agent.tool}`) : t(`load.tool.${group.tool}`);
-            return <Row key={key} {...lit} lights={lights} id={`${session.key}:${key}`} size="part" isStill testId="computer-kind" uses={held} ink={partInk} name={<span className="block truncate">{name}</span>} />;
-          })}
-          {commands.map((command, index) => <CommandRow key={`${command.step.startedAtMs}:${index}`} {...lit} lights={lights} ink={partInk} command={command} nowMs={nowMs} />)}
-        </RowDisclosure>
-      ) : null}
+      <Strip label={label} />
+      <Box tone="raised" rows={sessions.length} heights={ENDED} label={label} testId="computer-ended">
+        {sessions.map(({ key, name, number, hue, endedAtMs }) => (
+          <li key={key} className={rowClass()}>
+            <div className="computer-columns h-full">
+              <span className="flex [grid-area:sign]"><SessionTile number={number} hue={hue} size={20} /></span>
+              <Name className="text-[color:var(--color-text-primary)]">{name}</Name>
+              <span className={cn('truncate [grid-column:fact/memory] [grid-row:1] @max-[860px]/list:[grid-area:fact]', QUIET)}>{own('glance.endedAgo', { age: since(endedAtMs!, nowMs) })}</span>
+              <Button size="xs" variant="fill" aria-label={`${own('openSession')}: ${name}`} onClick={() => onOpen(key)} className="justify-self-end [grid-area:lane]">{own('openSession')}</Button>
+            </div>
+          </li>
+        ))}
+      </Box>
     </>
   );
 }

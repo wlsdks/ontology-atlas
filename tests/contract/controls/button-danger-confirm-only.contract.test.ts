@@ -41,8 +41,8 @@ const CONFIRM_ROWS: Record<string, { row: string }> = {
   "src/views/this-computer/ui/clean-up/ServerQuestion.tsx": {
     row: "Stop the server that keeps a merged worktree — the question in the place of its bar after Stop was pressed, naming its port, beside Cancel.",
   },
-  "src/views/this-computer/ui/ports/ServerRows.tsx": {
-    row: "Stop a server — the question its row asks after Stop was pressed, naming its port, folder and file, beside Cancel.",
+  "src/views/this-computer/ui/ports/ServerArea.tsx": {
+    row: "Stop a server — the question in the place of its address after Stop server was pressed, naming its port, beside Cancel.",
   },
   "src/widgets/agent-talk-panel/ui/chat-panel/LeaveConversationQuestion.tsx": {
     row: "End an agent's work — the question New chat, a past chat or a run's request opens while it works, waits or left a command running, beside Keep this chat.",

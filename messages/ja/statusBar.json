@@ -25,5 +25,9 @@
   "fiveHour": "5時間",
   "weekly": "週間",
   "terminalAccount": "ターミナルのアカウント",
-  "worktreesTitle": "{says, select, none {{count}件} other {{count}件・{says}}}"
+  "worktreesTitle": "{says, select, none {{count}件} other {{count}件・{says}}}",
+  "askingCodex": "Codexに確認中",
+  "hours": "{count}時間",
+  "days": "{count}日間",
+  "limit": "上限"
 }

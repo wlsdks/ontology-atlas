@@ -1,4 +1,4 @@
-import type { FileText, StartedWorkFileOutput } from '@/shared/contract/work-changes';
+import type { FileRead, FileText, StartedWorkFileOutput } from '@/shared/contract/work-changes';
 import type { Reply } from '@/shared/lib/atlas-client/call';
 
 import type { TaskChangesRead } from './changes-reader';
@@ -8,7 +8,10 @@ export type FileAnswer = { is: 'text'; file: FileText } | { is: 'noLonger' } | {
 
 export function answerOf(reply: Reply<StartedWorkFileOutput>): FileAnswer {
   if (reply.kind === 'failed' || reply.value.kind !== 'asked') return { is: 'failed' };
-  const { answer } = reply.value;
+  return fileAnswerOf(reply.value.answer);
+}
+
+export function fileAnswerOf(answer: FileRead): FileAnswer {
   if (answer.kind === 'read') return { is: 'text', file: answer.file };
   if (answer.kind === 'no-longer-changed') return { is: 'noLonger' };
   return { is: answer.kind === 'not-read' && answer.why === 'gone' ? 'folderGone' : 'failed' };

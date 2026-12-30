@@ -5,8 +5,8 @@ import type { OpenTerminal } from '@/features/terminal';
 
 import { coveredRows, rowsKept, textHeight } from '../file/cover';
 
-/** In parts of the root's letters. */
-const CODE_LINE = 18 / 16;
+/** In parts of the root's letters: `leading-terminal`, on which the asked text stands. */
+const CODE_LINE = 20 / 16;
 /** Under the last line of what is asked. */
 const END_SPACE = 12 / 16;
 

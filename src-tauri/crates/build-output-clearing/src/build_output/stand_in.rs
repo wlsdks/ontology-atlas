@@ -2,6 +2,7 @@
 //! on it.
 
 use std::collections::HashSet;
+use std::ffi::CStr;
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -13,9 +14,9 @@ use machine_calls::disk::{Held, Volume};
 use machine_calls::processes::Processes;
 use machine_calls::scripted::ScriptedProcesses;
 
-use super::BuildOutput;
 use super::computer::Computer;
 use super::rule::RuleStore;
+use super::{BuildOutput, BuildOutputRead};
 
 /// Each file is this large, and each of its bytes stands for a thousand.
 pub const FILE: usize = 1 << 20;
@@ -82,12 +83,13 @@ impl Computer for StandIn {
         &self,
         folders: &[PathBuf],
         left_out: &[PathBuf],
+        apart: Option<&CStr>,
         should_stop: &dyn Fn() -> bool,
     ) -> io::Result<Option<Held>> {
         if let Some(act) = &mut *self.at_size.lock().expect("nobody panicked with it") {
             act(folders.first().expect("a folder to measure"));
         }
-        let read = machine_calls::disk::held_alone(folders, left_out, should_stop)?;
+        let read = machine_calls::disk::held_alone(folders, left_out, apart, should_stop)?;
         Ok(read.map(|held| held.times(SCALE)))
     }
 
@@ -115,6 +117,25 @@ pub fn on_a_made_up_disk(folder: &Path, settles_for: Duration) -> (Arc<StandIn>,
     let rules = RuleStore::in_folder(Some(folder.join("app-data")));
     let build_output = BuildOutput::on(Some(computer.clone()), settles_for, rules);
     (computer, build_output)
+}
+
+impl BuildOutput {
+    /// The name of a new reading of `root`, as a page has it before a press.
+    pub fn read_whole(&self, root: &Path) -> String {
+        let mut reads = true;
+        loop {
+            if let BuildOutputRead::Offered {
+                figure: Some(figure),
+                is_measuring: false,
+                ..
+            } = self.read(root, reads, false)
+            {
+                return figure.reading_id.0;
+            }
+            reads = false;
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
 }
 
 static NEXT_CONTENT: AtomicU64 = AtomicU64::new(1);

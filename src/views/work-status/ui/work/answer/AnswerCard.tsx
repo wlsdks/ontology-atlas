@@ -19,6 +19,7 @@ import { useTitleOf } from './asked-words';
 import { Decide } from './Decide';
 import { Questions } from './Questions';
 import { linesBelow, useAnswerCover, useBelow } from './use-answer-cover';
+import { TALK_CARD_CLASS } from '../talk/talk-classes';
 
 const CODE_KINDS: ReadonlySet<TaskAsk['what']['kind']> = new Set(['command', 'write', 'edit']);
 /** Less than this below is the rounding of a row. */
@@ -61,7 +62,7 @@ export function AnswerCard({ ask, draft = NO_DRAFT, press, at, count, terminal, 
   const shift = cover?.shift ?? 0;
   useEffect(() => onShift(shift), [onShift, shift]);
   return (
-    <section aria-labelledby="work-ask-title" data-is={ask.what.kind} style={cover?.height == null ? undefined : { height: cover.height }} className={cn('motion-swap-in pointer-events-auto flex min-h-0 flex-col bg-[color:var(--color-frame)]', isLarge ? 'rounded-panel [--card-pad:1rem]' : !terminal && 'rounded-card border border-[color:var(--color-border-soft)]')}>
+    <section aria-labelledby="work-ask-title" data-is={ask.what.kind} style={cover?.height == null ? undefined : { height: cover.height }} className={cn('motion-swap-in pointer-events-auto flex min-h-0 flex-col bg-[color:var(--color-frame)]', isLarge ? 'rounded-panel [--card-pad:1rem]' : !terminal && TALK_CARD_CLASS)}>
       <header ref={head} className={cn('flex flex-none items-center pl-[var(--card-pad)] pr-2', isLarge ? 'gap-2.5 pb-3 pt-4' : 'gap-3 pb-1.5 pt-2.5')}>
         {isLarge ? <StateGlyph glyph="waits" /> : null}
         <h3 ref={titleRef} id="work-ask-title" tabIndex={-1} data-testid="work-ask-title" className={cn('min-w-0 wrap-anywhere outline-none', isLarge ? 'text-title leading-title font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' : 'text-body leading-body text-[color:var(--color-text-secondary)]')}>{title}</h3>

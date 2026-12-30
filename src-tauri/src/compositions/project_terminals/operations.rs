@@ -9,4 +9,5 @@ act_door::operations! {
     fetch project_terminals::ProjectTerminals;
     fetch terminal_awaits_line::TerminalAwaitsLine;
     fetch terminal_place::TerminalPlace;
+    fetch terminal_ports::TerminalPorts;
 }

@@ -117,7 +117,6 @@
     "seconds": "{seconds} 秒"
   },
   "computer": {
-    "name": "这台电脑",
     "verdict": {
       "first": "读取中",
       "over": "过载",
@@ -193,7 +192,7 @@
     "cancel": "取消"
   },
   "live": {
-    "status": "工作页面、“这台电脑”页面或智能体正在处理的工单打开时，Atlas 每 5 秒从这台电脑上 {tool} 自己的会话文件读取智能体和子智能体最近 15 分钟的步骤：命令或工具及其对象、开始和结束时间、是否失败、提出的问题、子智能体的任务、脚本说明和上下文大小。只保存在内存中，从不记录或发送，关闭此项后立即丢弃。",
+    "status": "工作页面、“这台电脑”页面或智能体正在处理的工单打开时，Atlas 每 5 秒从这台电脑上 {tool} 自己的会话文件读取智能体和子智能体最近 15 分钟的步骤：命令或工具及其对象、开始和结束时间、是否失败、提出的问题、子智能体的任务、脚本说明、上下文大小，以及其他会话发来消息时是哪个会话、何时发来的，但不读取消息内容。只保存在内存中，从不记录或发送，关闭此项后立即丢弃。",
     "off": "不读取步骤，所以每一行只显示状态。"
   },
   "words": {
@@ -362,7 +361,6 @@
     "failed": "失败了"
   },
   "bar": {
-    "off": "{what} 已关闭",
     "unread": "{what} 未读取"
   },
   "list": {
@@ -376,18 +374,14 @@
     "cpu": "CPU",
     "memory": "内存",
     "range": "{minutes} 分钟",
-    "unitCores": "使用中的核 / {total}",
-    "unitMemory": "使用中的内存 / {total} GB",
     "tools": "工具使用 <unit> 每 20 秒 </unit>",
     "failed": "失败",
     "commits": "{count} 次提交",
     "uses": "{count} 次",
     "wait": "等你决定",
     "recordedFrom": "从 {time} 开始记录",
-    "grows": "每 5 秒添加一个点。",
     "first": "约 5 秒后显示第一个数值。",
     "running": "运行中",
-    "peak": "最高 {value}",
     "summary": "现在 {now} · 最高 {high} · {time}",
     "time": "时间",
     "toolsColumn": "工具使用"
@@ -453,11 +447,7 @@
     },
     "low": "磁盘剩余 <figure>{free}</figure> GB",
     "rule": {
-      "label": "空间不足时自动清除构建缓存",
       "stateOff": "关闭",
-      "choice": "剩余不足 {size} GB 时",
-      "consent": "先清除下次构建最用不到的，不再询问。",
-      "whileOpen": "在此仓库的所有工作树中、Atlas 打开时有效。清除较多时，下次构建会从头开始。",
       "checked": "自动清除已开启",
       "missed": "已有 {age} 未能检查磁盘",
       "refused": "无法保存所选的值",
@@ -997,6 +987,42 @@
       "failed": "终端未能打开",
       "restart": "重新启动"
     },
+    "browser": {
+      "name": "浏览器",
+      "inOwnBrowser": "在我的浏览器中打开",
+      "close": "关闭此标签页",
+      "address": "地址",
+      "placeholder": "example.com 或 localhost:3000",
+      "back": "后退",
+      "forward": "前进",
+      "reload": "重新加载",
+      "stop": "停止加载",
+      "opening": "正在打开 {address}",
+      "openOutside": "在我的浏览器中打开",
+      "servedHere": "正在此处运行",
+      "opensOutside": "在这台电脑上，页面会在你自己的浏览器中打开。",
+      "wentOutside": "已在你的浏览器中打开。",
+      "notAnAddress": "请输入网址，例如 example.com 或 localhost:3000。",
+      "notOpened": "页面没有打开，请重试。",
+      "again": "重试",
+      "noDownloads": "Atlas 不下载文件。",
+      "offline": {
+        "title": "没有连接到互联网",
+        "body": "请连接网络后重试。"
+      },
+      "noAnswer": {
+        "title": "{host} 没有响应",
+        "body": "请检查地址是否正确，以及服务器是否正在运行。"
+      },
+      "notSecure": {
+        "title": "无法安全地连接到 {host}",
+        "body": "无法信任其证书，因此没有打开页面。"
+      },
+      "stopped": {
+        "title": "页面已停止",
+        "body": "重新加载即可继续。"
+      }
+    },
     "start": {
       "heading": "要在 {project} 中做什么？",
       "lead": "会在新分支和新文件夹中进行，当前文件保持不变。",
@@ -1033,7 +1059,6 @@
       "newIn": "在 {project} 中新建任务",
       "fold": "折叠 {project}",
       "unfold": "展开 {project}",
-      "changeFolder": "切换到其他代码文件夹",
       "options": "整理列表",
       "groupBy": "分组方式",
       "byProject": "项目",
@@ -1062,7 +1087,47 @@
       "sort": "整理到文件夹",
       "movedInto": "已将 {project} 移到“{folder}”",
       "movedOut": "已将 {project} 移出“{folder}”",
-      "resizeHint": "拖动可调宽或调窄。双击恢复默认宽度。"
+      "resizeHint": "拖动可调宽或调窄。双击恢复默认宽度。",
+      "addProject": "添加项目",
+      "recentProjects": "最近的项目",
+      "pickFolder": "选择文件夹…",
+      "notAProject": "无法将此文件夹添加为项目。请选择项目自己的文件夹，而不是整个主文件夹或系统文件夹。",
+      "clone": "Clone 仓库…",
+      "newProject": "新建项目…"
+    },
+    "newProject": {
+      "close": "关闭",
+      "change": "更改",
+      "choose": "选择",
+      "noPlace": "未选择文件夹",
+      "pickPlace": "选择存放项目的文件夹",
+      "connecting": "正在连接…",
+      "downloaded": "已下载 {size}",
+      "making": "正在创建…",
+      "stop": "停止",
+      "left": "残留文件所在的文件夹：",
+      "clone": {
+        "title": "Clone 仓库",
+        "field": "URL",
+        "place": "保存到",
+        "does": "使用这台电脑的 Git 设置登录。",
+        "from": "从 {host} 下载。使用这台电脑的 Git 设置登录。",
+        "press": "Clone"
+      },
+      "empty": {
+        "title": "新建项目",
+        "field": "名称",
+        "place": "创建于",
+        "does": "创建文件夹、Git 仓库和一个空的首次提交。",
+        "press": "创建"
+      },
+      "refused": {
+        "place": "该文件夹不能存放项目。请选择您自己的文件夹。",
+        "unknown": "无法确定是否完成。请查看文件夹。",
+        "notLooked": "暂时无法检查文件夹。请再按一次。",
+        "busy": "正在创建另一个项目。完成后请再按一次。",
+        "notBegun": "未能开始，没有任何更改。请再按一次。"
+      }
     }
   },
   "conversation": {
@@ -1080,7 +1145,7 @@
     "earlier": "之前的对话不在这里。请到终端中查看。",
     "gap": "{from} 到 {to} 的对话不在这里。请到终端中查看。",
     "gapAround": "{time} 左右的部分对话不在这里。请到终端中查看。",
-    "answeredThere": "已回到终端",
+    "answeredThere": "在终端中询问",
     "asked": "请求",
     "refused": "已拒绝",
     "answered": "{time} 回答完毕",
@@ -1096,11 +1161,12 @@
     "usedTools": "使用工具 {count, number} 次",
     "andMore": "另有 {count, number} 个",
     "failedCount": "{count, number} 个失败",
-    "failedThenPassed": "{count, number} 个失败，之后通过",
+    "failedThenPassed": "失败 {count, number} 次后通过",
     "ran": "运行",
     "changed": "更改",
     "read": "读取",
     "failed": "失败",
+    "passed": "通过",
     "keptEnd": "只保留了最后 {count, number} 行。",
     "keptEndCut": "只保留了结尾部分。",
     "allWords": "显示全部",
@@ -1109,7 +1175,10 @@
       "earlier": "这段对话有一部分不在这里。",
       "gap": "{from} 到 {to} 的对话不在这里。",
       "gapAround": "{time} 前后的部分对话不在这里。"
-    }
+    },
+    "files": "{count, number} 个文件",
+    "before": "之前的 {count, number} 步",
+    "outputGone": "内容没有保留下来。"
   },
   "pass": {
     "copy": "复制",
@@ -1358,11 +1427,35 @@
       "says": "{name} 也改了同一个文件",
       "more": "另有 {count} 个",
       "goTo": "查看 {name}",
-      "when": "这里 {mine} 改过，{name} {theirs} 改过"
+      "when": "这里 {mine} 改过，{name} {theirs} 改过",
+      "compare": "比较两处更改"
     },
     "answerInTerminal": "在终端回答",
     "testsUnknown": "未确认测试",
     "hourSteps": "每 2 分钟的操作数",
-    "hourFiles": "每 2 分钟改动的文件数"
+    "hourFiles": "每 2 分钟改动的文件数",
+    "compare": {
+      "name": "比较 {file} 的两处更改",
+      "close": "关闭比较",
+      "files": "双方都改过的文件",
+      "moved": "又有更改，显示最新内容",
+      "unknown": "两个工作树从这个文件的不同版本开始，无法判断是否是同一行。",
+      "says": {
+        "same": "有 {count} 处改了同样的行。直接合并可能会冲突。",
+        "alike": "双方的更改完全相同。",
+        "apart": "同一个文件，但更改的行没有重叠。",
+        "apartAndAlike": "重叠的行更改相同，其余没有重叠。"
+      },
+      "onlyIn": "仅在 {name} 中更改",
+      "alike": "相同的更改"
+    },
+    "talks": {
+      "name": "互发过消息的会话",
+      "sent": "已发送 {sent} 条",
+      "received": "已收到 {received} 条",
+      "both": "已发送 {sent} 条 · 已收到 {received} 条",
+      "withOpen": "与当前打开的会话互发过消息",
+      "since": "最近 15 分钟"
+    }
   }
 }

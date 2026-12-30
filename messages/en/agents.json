@@ -398,7 +398,7 @@
       "afterFirstTask": "Start one task to see 5-hour and weekly use",
       "none": "The last answer brought no usage. Atlas looks again at the next answer in Work",
       "codex": "Codex usage can't be shown yet",
-      "codexInMenuBar": "See its usage in the menu bar"
+      "codexInMenuBar": "You can see it in the menu bar and in Usage, at the bottom left"
     },
     "refused": {
       "otherAccount": "This folder belongs to another account.",

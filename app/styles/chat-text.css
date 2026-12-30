@@ -8,6 +8,7 @@
     --text-caption--line-height: var(--leading-caption);
     --text-label--line-height: var(--leading-label);
     --text-code--line-height: var(--leading-code);
+    --text-terminal--line-height: var(--leading-terminal);
     --text-body--line-height: var(--leading-body);
     --text-body-lg--line-height: var(--leading-body-lg);
     --text-title--line-height: var(--leading-title);
@@ -20,11 +21,13 @@
     --leading-caption: 0.984375rem;
     --leading-label: 1.125rem;
     --text-code: 0.84375rem;
+    --text-terminal: 0.984375rem;
     --text-body: 0.9140625rem;
     --text-body-lg: 1.01953125rem;
     --text-title: 1.125rem;
     --text-reading: 1.125rem;
     --leading-code: 1.265625rem;
+    --leading-terminal: 1.40625rem;
     --leading-body: 1.40625rem;
     --leading-body-lg: 1.546875rem;
     --leading-title: 1.6875rem;
@@ -36,11 +39,13 @@
     --leading-caption: 1.09375rem;
     --leading-label: 1.25rem;
     --text-code: 0.9375rem;
+    --text-terminal: 1.09375rem;
     --text-body: 1.015625rem;
     --text-body-lg: 1.1328125rem;
     --text-title: 1.25rem;
     --text-reading: 1.25rem;
     --leading-code: 1.40625rem;
+    --leading-terminal: 1.5625rem;
     --leading-body: 1.5625rem;
     --leading-body-lg: 1.71875rem;
     --leading-title: 1.875rem;

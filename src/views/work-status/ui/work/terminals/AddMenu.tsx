@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { FolderGit2, GitBranch, Play, Plus, SquareTerminal } from 'lucide-react';
+import { FolderGit2, GitBranch, Globe, Play, Plus, SquareTerminal } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -8,6 +8,7 @@ import { newWorktreeKeyWords } from '@/shared/lib/keyboard/new-worktree-key';
 import { useDismissibleMenu } from '@/shared/lib/overlays/use-dismissible-menu';
 import { deadline } from '@/shared/lib/scheduling/delays';
 import { terminalPlace } from '@/shared/lib/started-work/tauri-started-work-link';
+import { pagesStandInAtlas } from '@/shared/lib/web-tab/tauri-web-tab';
 import { newWorktreeWindow } from '@/shared/lib/work-status/new-worktree-window';
 import { IconButton, Surface } from '@/shared/ui';
 import { menuRow, menuRule, menuSurface } from '@/shared/ui/surfaces/menu-surface';
@@ -34,10 +35,12 @@ export interface AddMenuProps {
   agents: readonly StartableAgent[];
   /** Without a program, a shell alone. */
   onOpen: (program?: Startable) => void;
+  /** A browser tab in the same place. */
+  onBrowse: () => void;
 }
 
 /** `+` behind the tabs: what opens in the folder they stand in, whose branch and commands are read at the press. */
-export function AddMenu({ branch, name, place, agents, onOpen }: AddMenuProps) {
+export function AddMenu({ branch, name, place, agents, onOpen, onBrowse }: AddMenuProps) {
   const t = useTranslations('workStatus.startWork');
   const { open, setOpen, ref } = useDismissibleMenu({ closeOnFocusAway: true });
   const button = useRef<HTMLButtonElement>(null);
@@ -85,6 +88,7 @@ export function AddMenu({ branch, name, place, agents, onOpen }: AddMenuProps) {
             <span title={stands} className="min-w-0 truncate font-terminal text-code leading-code">{stands}</span>
           </p>
           <Row icon={<SquareTerminal aria-hidden />} note={newTabKeyWords()} testId="work-add-terminal" onChoose={choose(() => onOpen())}>{t('terminal')}</Row>
+          <Row icon={<Globe aria-hidden />} note={pagesStandInAtlas() ? undefined : t('browser.inOwnBrowser')} testId="work-add-browser" onChoose={choose(onBrowse)}>{t('browser.name')}</Row>
           {agents.length > 0 ? <div role="separator" className={menuRule('app')} /> : null}
           {agents.map((agent) => <Row key={agent.line} icon={<AgentMark tool={agent.agent!} size="control" />} note={agent.isAccountUnknown ? t('tabs.accountUnknown') : agent.isSignedOut ? t('tabs.signIn') : undefined} testId="work-add-agent" onChoose={choose(() => onOpen(agent))}>{agent.name}</Row>)}
           {commands.length > 0 ? <div role="separator" className={menuRule('app')} /> : null}

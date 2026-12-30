@@ -7,7 +7,9 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import type { ProjectTabs as Tabs } from '../../../model/work/project-desk';
 import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { projectDesk, startedPrograms, workDesk } from '../desk';
+import { ofProject, webTabs } from '../web-desk';
 import type { Startables } from './use-startables';
+import type { PlaceWebTabs } from './use-web-tabs';
 import { WorkTabs, type WorkTab } from './WorkTabs';
 
 /** How a tab of a terminal reads: by what was started in it while that runs, else as the shell it is. */
@@ -25,7 +27,7 @@ export function useTerminalTab(): (id: string, number: number) => Pick<WorkTab, 
 }
 
 /** The terminals of the project's own folder, in the title bar while they fill the page. At its foot they have no tab, and one that `+` opens comes in large. */
-export function ProjectTabs({ project, name, tabs: { tabs, shown, start }, isLarge, startables, idPrefix }: { project: string; name: string; tabs: Tabs; isLarge: boolean; startables: Startables | null; idPrefix: string }) {
+export function ProjectTabs({ project, name, tabs: { tabs, shown, start }, isLarge, web, startables, idPrefix }: { project: string; name: string; tabs: Tabs; isLarge: boolean; web: PlaceWebTabs; startables: Startables | null; idPrefix: string }) {
   const t = useTranslations('workStatus.startWork');
   const tabOf = useTerminalTab();
   if (start === null) return null;
@@ -33,20 +35,23 @@ export function ProjectTabs({ project, name, tabs: { tabs, shown, start }, isLar
     <WorkTabs
       label={name}
       idPrefix={idPrefix}
-      shown={shown ?? ''}
-      tabs={(isLarge ? tabs : []).map(({ id, number }) => ({
+      shown={web.shown?.id ?? shown ?? ''}
+      tabs={[...(isLarge ? tabs : []).map(({ id, number }) => ({
         ...tabOf(id, number),
         testId: 'work-tab',
         said: projectDesk.terminal(id).status().hasEnded ? t('programFinished') : undefined,
         isClosable: true,
-      }))}
-      onChoose={(id) => projectDesk.choose(project, id)}
-      onFocus={() => projectDesk.focus(project)}
-      runsNothing={async (id) => projectDesk.terminal(id).status().hasEnded || workDesk.runsNothing([id])}
-      onClose={(id) => projectDesk.close(project, id)}
+      })), ...(isLarge ? web.row : [])]}
+      onChoose={(id) => (web.has(id) ? web.show(id) : projectDesk.choose(project, id))}
+      onFocus={() => (webTabs.of(ofProject(project)).shown === null ? projectDesk.focus(project) : web.focus())}
+      runsNothing={async (id) => web.has(id) || projectDesk.terminal(id).status().hasEnded || workDesk.runsNothing([id])}
+      onClose={async (id) => (web.has(id) ? web.close(id) : projectDesk.close(project, id))}
       add={{ branch: start.branch, name, place: start.id, agents: startables?.agents ?? [], onOpen: (program) => {
         projectDesk.enlarge(project);
         void projectDesk.openTab(project, program);
+      }, onBrowse: () => {
+        projectDesk.enlarge(project);
+        web.add();
       } }}
     />
   );

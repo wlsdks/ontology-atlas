@@ -1,368 +1,157 @@
-/* /overview: the app's window whole once, then the pieces of it that decide, at the app's own size. */
+/* /overview: what stands around and under the played window. */
 
-.page {
-  --gap: clamp(112px, 10vw, 176px);
-  --gutter: clamp(16px, 3.2vw, 48px);
-  --col: min(1336px, calc(100vw - 2 * var(--gutter)));
-  --edge: var(--color-border-strong);
-  /* The app's own ground under a chosen tile of its rail, and under its map. */
-  --chosen: #2f2e2c;
-  --map-ground: #08090c;
+.get {
+  display: grid;
+  gap: 8px;
+  justify-items: end;
 }
 
-/* These two write no spaces, so a line would break inside a word. Two classes win over `lang-cjk.css`. */
-.page.page:lang(ja) :is(h1, h2, h3, p, a) {
-  word-break: auto-phrase;
+.get p {
+  color: #c4c2bb;
+  font-size: 14px;
+  line-height: 28px;
 }
 
-.page.page:lang(zh) :is(h1, h2, h3, p) {
-  word-break: keep-all;
-}
-
-.page:lang(zh) {
-  line-break: strict;
-}
-
-.part {
-  padding-top: var(--gap);
-}
-
-/* More air before the two parts that begin something new. */
-.far {
-  padding-top: clamp(152px, 15vw, 248px);
-  scroll-margin-top: -96px;
-}
-
-.told {
-  max-width: 52rem;
-  margin: 0 auto 48px;
-  padding: 0 var(--gutter);
-  text-align: center;
-  word-break: keep-all;
+.get .noFile {
+  max-width: 30rem;
+  font-size: 15px;
+  line-height: 24px;
+  text-align: right;
   text-wrap: balance;
 }
 
-.loud {
-  max-width: 64rem;
-  margin-bottom: 56px;
+.others {
+  font-size: 14px;
+  line-height: 28px;
 }
 
-.label {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
-  font-size: var(--text-title);
-  font-weight: var(--font-weight-emphasis);
-  line-height: var(--leading-title);
+.again:focus-visible {
+  border-radius: 9px;
+  outline: 2px solid #8fb0ea;
+  outline-offset: 3px;
 }
 
-.tile {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-card);
-  background: var(--chosen);
-  box-shadow: inset 0 0 0 1px var(--edge);
-}
-
-.line {
-  margin-top: 14px;
-  font-size: var(--text-title);
-  line-height: 1.625rem;
-  color: var(--color-text-secondary);
+.rest {
+  width: min(1400px, calc(100vw - 128px));
+  margin: 0 auto;
+  padding-top: 120px;
   word-break: keep-all;
-  text-wrap: balance;
 }
 
-.foot {
-  margin-top: 6px;
-  font-size: var(--text-body);
-  line-height: var(--leading-body);
-  color: var(--color-text-tertiary);
-  word-break: keep-all;
-  text-wrap: balance;
-}
-
-.first {
-  padding-top: clamp(20px, 4.6svh, 56px);
-}
-
-.first .told {
-  margin-bottom: clamp(28px, 4.6svh, 48px);
-}
-
-.first h1 {
-  margin-bottom: 24px;
-}
-
-.eye {
-  margin-bottom: 8px;
-  font-size: 1.25rem;
-  font-weight: var(--font-weight-emphasis);
-  line-height: 1.75rem;
-}
-
-.window {
-  width: var(--col);
-  margin: 0 auto;
-}
-
-.window figcaption {
-  padding-top: 32px;
-  text-align: center;
-}
-
-.window .label {
-  margin-bottom: 0;
-}
-
-.window .line {
-  margin-top: 8px;
-}
-
-.meet {
+.rest ul {
   display: grid;
-  grid-template-columns: minmax(0, 305px) minmax(0, 680px) minmax(0, 305px);
-  align-items: start;
-  justify-content: space-between;
-  width: var(--col);
-  margin: 0 auto;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 36px 48px;
+  margin-top: 32px;
 }
 
-.second {
-  order: 2;
+.rest li {
+  font-size: 16px;
+  line-height: 25px;
 }
 
-.where {
-  order: 1;
+.rest h3 {
+  font-weight: 600;
 }
 
-.task {
-  display: grid;
-  gap: 12px;
-  margin-top: 128px;
-}
-
-/* A task's row in the list is as much narrower than its panel as it is in the app. */
-.task > :first-child {
-  width: 86.6%;
-  overflow: hidden;
-  border-radius: var(--radius-card);
-}
-
-.walk {
-  display: grid;
-  grid-template-columns: 188px minmax(0, 996px);
-  justify-content: space-between;
-  width: var(--col);
-  margin: 0 auto;
-}
-
-.rail {
-  position: sticky;
-  top: 96px;
-}
-
-.rail .apart {
-  margin-top: 20px;
-}
-
-.rail a {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  height: 40px;
-  padding: 0 10px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  font-size: var(--text-body-lg);
-  color: var(--color-text-tertiary);
-}
-
-.rail a:hover {
-  color: var(--color-text-primary);
-}
-
-.rail a[aria-current] {
-  border-color: var(--edge);
-  background: var(--chosen);
-  color: var(--color-text-primary);
-}
-
-.places {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 72px 32px;
-}
-
-.places li {
-  grid-column: 1 / -1;
-  scroll-margin-top: 88px;
-}
-
-.places .half {
-  display: flex;
-  flex-direction: column;
-  grid-column: auto;
-}
-
-.places .half .pictures {
-  margin-top: auto;
-}
-
-.pictures {
-  display: grid;
-  gap: 12px;
-}
-
-.places h3,
-.around h3 {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  font-size: 1.25rem;
-  font-weight: var(--font-weight-emphasis);
-  line-height: 1.75rem;
-}
-
-.places small,
-.around small {
-  font-size: var(--text-body);
-  line-height: 1.3;
+.rest small {
+  margin-left: 8px;
+  color: var(--quiet);
+  font-size: 14px;
   font-weight: 400;
-  color: var(--color-text-tertiary);
 }
 
-.places p,
-.around li p {
-  margin: 4px 0 18px;
-  font-size: var(--text-body-lg);
-  line-height: var(--leading-body-lg);
-  color: var(--color-text-secondary);
-  word-break: keep-all;
+.rest p {
+  margin-top: 4px;
+  color: #b9b7b0;
   text-wrap: pretty;
 }
 
-.around ul {
-  display: grid;
-  grid-template-columns: minmax(0, 496px) minmax(0, 568px);
-  grid-template-rows: auto auto 1fr;
-  gap: 40px 32px;
+.end {
+  padding: 160px 24px 150px;
+  text-align: center;
+  word-break: keep-all;
+}
+
+.end h2 {
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 52px;
+  letter-spacing: -.024em;
+  text-wrap: balance;
+}
+
+.end > div {
+  display: flex;
+  gap: 20px;
+  align-items: start;
   justify-content: center;
-  width: var(--col);
-  margin: 0 auto;
+  margin-top: 28px;
 }
 
-/* Moru over the search, the projects over the menu bar; each picture stands at the app's own size. */
-.around li:nth-child(1) {
-  grid-row: 1 / span 2;
+.end .get {
+  justify-items: center;
 }
 
-.around li:nth-child(3) {
-  grid-area: 2 / 2 / span 2;
-}
-
-.around li:nth-child(3) picture {
-  max-width: 416px;
-}
-
-.around li:nth-child(4) {
-  grid-area: 3 / 1;
-}
-
-.last {
-  padding: var(--gap) 32px 0;
+.end .noFile {
   text-align: center;
 }
 
-/* Too narrow for the rail beside its places: it lies over them, and the two tasks stand over their map. */
-@media (width < 80rem) {
-  .meet {
-    grid-template-columns: repeat(2, minmax(0, 305px));
-    justify-content: center;
-    gap: 32px;
+.again {
+  height: 48px;
+  padding: 0 20px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, .12);
+  font-size: 16px;
+  font-weight: 560;
+}
+
+.again:hover {
+  background: rgba(255, 255, 255, .18);
+}
+
+@media (width < 1100px) {
+  .get {
+    justify-items: stretch;
+    text-align: center;
   }
 
-  .where {
-    order: 3;
-    grid-column: 1 / -1;
+  .get p {
+    line-height: 20px;
   }
 
-  .task {
-    margin-top: 0;
+  .get .noFile {
+    text-align: center;
   }
 
-  .walk {
+  .rest {
+    width: min(640px, calc(100vw - 32px));
+    padding-top: 88px;
+  }
+
+  .rest ul {
     grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
   }
 
-  .rail {
-    position: static;
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    margin-bottom: 64px;
+  .end {
+    padding: 104px 16px;
   }
 
-  .rail .apart {
-    margin-top: 0;
+  .end h2 {
+    font-size: 28px;
+    line-height: 38px;
+  }
+
+  .end > div {
+    flex-direction: column;
+    gap: 12px;
+    align-items: center;
   }
 }
 
-@media (width < 48rem) {
-  .page {
-    --gap: 104px;
-    --gutter: 16px;
-  }
-
-  .told {
-    width: var(--col);
-    margin-bottom: 32px;
-    padding: 0 4px;
-  }
-
-  .first h1 span {
-    display: inline;
-  }
-
-  .far .loud {
-    margin-bottom: 36px;
-  }
-
-  .meet {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 28px;
-  }
-
-  .rail {
-    grid-template-columns: 1fr 1fr;
-    gap: 0 8px;
-    margin-bottom: 56px;
-  }
-
-  .rail a {
-    gap: 8px;
-    padding: 0 6px;
-  }
-
-  .places {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 64px;
-  }
-
-  .places .half {
-    grid-column: 1 / -1;
-  }
-
-  .places p {
-    margin-bottom: 16px;
-  }
-
-  .around ul {
-    display: flex;
-    flex-direction: column;
-    gap: 48px;
+@media (scripting: none) {
+  .again {
+    display: none;
   }
 }

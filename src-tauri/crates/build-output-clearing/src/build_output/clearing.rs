@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -12,12 +12,13 @@ use confined_files::{ClearEnd, ClearStep, HeldProfile, HeldProfileError, reposit
 use sha2::{Digest, Sha256};
 
 use super::computer::Computer;
+use super::counted::Counted;
 use super::find::{Place, Surroundings, checked_again, places_of};
-use super::measuring::Sizes;
+use super::measuring::{Measuring, Sizes};
 use super::{
-    BuildOutput, BuildOutputClearing, BuildOutputStep, BuildOutputToClear, ClearEnding, ClearPhase,
-    ClearedAlone, ClearedExtent, ClearedFolder, ClearingStep, FolderNotCleared,
-    LastBuildOutputClear, WorktreeId, this_moment,
+    BuildOutput, BuildOutputClearing, BuildOutputStep, BuildOutputToClear, ClearEnding, ClearId,
+    ClearPhase, ClearUnderWay, ClearedAlone, ClearedExtent, ClearedFolder, ClearingStep,
+    FolderNotCleared, LastBuildOutputClear, Now, WorktreeId, this_moment,
 };
 use agents_at_work::asked_repository::AskedRepository;
 use git_calls::worktree_places::open_regular_no_follow;
@@ -38,13 +39,17 @@ struct Press {
     root: PathBuf,
     repository: PathBuf,
     step: Step,
+    /// What the reading a person pressed from counted; `None` for a clear of the rule.
+    counted: Option<Arc<Counted>>,
+    clear_id: ClearId,
+    is_stopped: Arc<AtomicBool>,
     tally: Mutex<Tally>,
 }
 
 #[derive(Clone, Copy, Default)]
 struct Tally {
-    /// Which press it is and what was free, once the first folder had its turn.
-    begun: Option<(u64, u64)>,
+    /// What was free as the first folder had its turn; `None` before.
+    free_before: Option<u64>,
     cleared: u64,
     /// Folders with something that could not be deleted, those of which a part went included.
     failed: u64,
@@ -94,13 +99,15 @@ impl LeftAlone {
 type Folders = Offered<BuildOutputToClear, Folder, SystemTime>;
 
 impl BuildOutput {
-    /// Every folder that `step` may clear now in a worktree whose id `is_asked`, the longest unused first. How much each returns is read
-    /// at its turn.
+    /// Every folder that `step` may clear now in a worktree whose id `is_asked`, the longest unused first: of
+    /// those that `reading` counted, or of all where there is none, as for the rule. How much each returns is
+    /// read at its turn.
     pub(crate) fn offer_folders(
         &self,
         root: &Path,
         step: BuildOutputStep,
         is_asked: &dyn Fn(&str) -> bool,
+        reading: Option<&str>,
         budget: &Budget,
     ) -> Result<Folders, Halt<FolderNotCleared>> {
         let not_offered = Halt::Refused(FolderNotCleared::NotOffered);
@@ -110,6 +117,18 @@ impl BuildOutput {
             return Err(Halt::Refused(FolderNotCleared::NotOffered));
         }
         let step = Step::from(step);
+        let repository = repository_folder(root);
+        let counted = match reading {
+            Some(id) => Some(
+                self.counted_by(&repository, id)
+                    .ok_or(Halt::Refused(FolderNotCleared::ReadingUnknown))?,
+            ),
+            None => None,
+        };
+        let is_counted = |place: &Place| {
+            let counted = counted.as_ref();
+            counted.is_none_or(|counted| counted.holds(place, step))
+        };
         let surroundings = Surroundings::of(root, &*computer);
         let mut found = Vec::new();
         let worktrees = surroundings.worktrees_with_ids().iter();
@@ -117,6 +136,7 @@ impl BuildOutput {
             found.extend(
                 places_of(worktree, budget)?
                     .into_iter()
+                    .filter(is_counted)
                     .filter_map(|place| {
                         let mut parts = place.parts(step).into_iter();
                         parts.find(|part| part.exists())?;
@@ -130,18 +150,28 @@ impl BuildOutput {
             found.retain(|(place, last_used, _)| !now.left_alone.holds(place, step, *last_used));
         }
         if found.is_empty() {
-            self.told_as_ended(&repository_folder(root), ClearEnding::NothingToClear);
+            self.told_as_ended(&repository, ClearEnding::NothingToClear);
             return Err(Halt::Refused(FolderNotCleared::NothingToClear));
         }
         found.sort_by_key(|(_, last_used, _)| *last_used);
         let worktree_ids = found.iter().map(|(_, _, id)| WorktreeId(id.clone()));
         let worktree_ids = worktree_ids.collect();
+        let clear_id = ClearId(self.name());
+        let is_stopped = Arc::new(AtomicBool::new(false));
+        {
+            let offered = &mut self.now().offered;
+            offered.retain(|_, one| one.strong_count() > 0);
+            offered.insert(clear_id.clone(), Arc::downgrade(&is_stopped));
+        }
         let press = Arc::new(Press {
             of: self.clone(),
             computer,
             root: root.to_path_buf(),
-            repository: repository_folder(root),
+            repository,
             step,
+            counted,
+            clear_id: clear_id.clone(),
+            is_stopped,
             tally: Mutex::default(),
         });
         let folder = |(place, last_used, _)| {
@@ -149,7 +179,10 @@ impl BuildOutput {
             (Folder { place, press }, last_used)
         };
         Ok(Offered {
-            shown: BuildOutputToClear { worktree_ids },
+            shown: BuildOutputToClear {
+                clear_id,
+                worktree_ids,
+            },
             targets: found.into_iter().map(folder).collect(),
         })
     }
@@ -188,8 +221,7 @@ impl BuildOutput {
 impl Folder {
     /// Repeats every check of the rule, and says when the folder was last used.
     pub(crate) fn look(&self) -> Result<SystemTime, FolderNotCleared> {
-        self.press.begin();
-        if self.press.of.phase() != Some(ClearPhase::Clearing) {
+        if !self.press.goes_on() {
             return Err(FolderNotCleared::Stopped);
         }
         if self.press.of.has_made_room(self.press.free_soon()) {
@@ -206,8 +238,14 @@ impl Folder {
             root,
             step,
             computer,
+            counted,
             ..
         } = &*self.press;
+        if let Some(counted) = counted
+            && !counted.holds(&self.place, *step)
+        {
+            return Err(FolderNotCleared::Stays);
+        }
         checked_again(root, &self.place, *step, &**computer).map_err(|_| FolderNotCleared::Stays)
     }
 
@@ -286,13 +324,20 @@ impl Folder {
     /// Bytes the disk gains when the step's folders go now.
     fn returned_by(&self, should_stop: &dyn Fn() -> bool) -> Option<u64> {
         let folders = self.place.parts(self.press.step);
-        let held = self.press.computer.held_alone(&folders, &[], should_stop);
+        let held = self
+            .press
+            .computer
+            .held_alone(&folders, &[], None, should_stop);
         Some(held.ok()??.total())
     }
 
     fn cleared(&self, seen: SystemTime) -> Result<(ClearedExtent, u64), FolderNotCleared> {
         let Press {
-            of, computer, step, ..
+            of,
+            computer,
+            step,
+            counted,
+            ..
         } = &*self.press;
         let should_stop = || of.is_quitting();
         // Before the locks: it reads every file, and a build waits for them.
@@ -309,6 +354,11 @@ impl Folder {
             self.is_left_alone(seen);
             return Err(FolderNotCleared::Stays);
         };
+        if let Some(counted) = counted
+            && !counted.allows(&self.place, *step, clear.returned)
+        {
+            return Err(FolderNotCleared::Stays);
+        }
         let step = match step {
             Step::Incremental => ClearStep::Incremental { last_used: seen },
             Step::WholeProfile => ClearStep::WholeProfile,
@@ -349,8 +399,8 @@ impl Press {
     fn free_soon(&self) -> Option<u64> {
         let free = self.free()?;
         let tally = self.tally();
-        let begun = tally.begun.map_or(0, |(_, free)| free);
-        Some(free.max(begun.saturating_add(tally.returned)))
+        let free_before = tally.free_before.unwrap_or_default();
+        Some(free.max(free_before.saturating_add(tally.returned)))
     }
 
     /// Nobody watches a clear of the rule: that the person still wants it, and still grants the folder,
@@ -363,6 +413,10 @@ impl Press {
         self.of.still_keeps(&self.repository, keep) && asked.granted().is_ok()
     }
 
+    fn is_stopped(&self) -> bool {
+        self.is_stopped.load(Ordering::Relaxed)
+    }
+
     fn count(&self, count: impl FnOnce(&mut Tally)) {
         count(&mut self.tally());
     }
@@ -371,24 +425,34 @@ impl Press {
         self.tally.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// At the first folder's turn: an offer nobody presses clears nothing and ends nothing.
-    fn begin(&self) {
+    /// At each folder's turn; false once it was stopped. It begins at the first, since an offer nobody presses
+    /// clears nothing and ends nothing, and never where it was stopped before that, as while it waited for another.
+    fn goes_on(&self) -> bool {
         let mut tally = self.tally();
-        if tally.begun.is_some() {
-            return;
+        if tally.free_before.is_some() {
+            return !self.is_stopped();
         }
         let free = self.free().unwrap_or_default();
         let mut now = self.of.now();
-        now.presses += 1;
-        let clearing = BuildOutputClearing {
-            phase: ClearPhase::Clearing,
-            step: self.step.into(),
+        // A stop takes this lock, so none comes between.
+        if self.is_stopped() {
+            return false;
+        }
+        let under_way = ClearUnderWay {
+            is_by_rule: self.of.is_by_rule(),
+            told: BuildOutputClearing {
+                clear_id: self.clear_id.clone(),
+                phase: ClearPhase::Clearing,
+                step: self.step.into(),
+            },
         };
-        now.clearing = Some((self.repository.clone(), clearing));
-        if let Some(measuring) = now.measuring.take() {
+        now.clearing.insert(self.repository.clone(), under_way);
+        let is_of_it = |one: &mut Measuring| one.repository == self.repository;
+        if let Some(measuring) = now.measuring.take_if(is_of_it) {
             measuring.given_up.store(true, Ordering::Relaxed);
         }
-        tally.begun = Some((now.presses, free));
+        tally.free_before = Some(free);
+        true
     }
 }
 
@@ -396,7 +460,7 @@ impl Press {
 impl Drop for Press {
     fn drop(&mut self) {
         let tally = *self.tally();
-        let Some((press, free_before)) = tally.begun else {
+        let Some(free_before) = tally.free_before else {
             return;
         };
         let ends = Ends {
@@ -404,23 +468,23 @@ impl Drop for Press {
             computer: Arc::clone(&self.computer),
             root: self.root.clone(),
             repository: self.repository.clone(),
-            press,
+            clear_id: self.clear_id.clone(),
             free_before,
             tally,
         };
         if tally.cleared == 0 {
             ends.tell(match tally.failed {
-                0 if ends.was_stopped() => None,
+                0 if self.is_stopped() => None,
                 0 => Some(ClearEnding::NothingToClear),
                 _ => Some(ClearEnding::Failed),
             });
             return;
         }
         let mut now = self.of.now();
-        if now.presses == press
-            && let Some((_, clearing)) = &mut now.clearing
+        if let Some(under_way) = now.clearing.get_mut(&self.repository)
+            && under_way.told.clear_id == self.clear_id
         {
-            clearing.phase = ClearPhase::AwaitingSpace;
+            under_way.told.phase = ClearPhase::AwaitingSpace;
         }
         now.repositories
             .entry(self.repository.clone())
@@ -440,14 +504,16 @@ struct Ends {
     computer: Arc<dyn Computer>,
     root: PathBuf,
     repository: PathBuf,
-    press: u64,
+    clear_id: ClearId,
     free_before: u64,
     tally: Tally,
 }
 
 impl Ends {
-    fn was_stopped(&self) -> bool {
-        self.of.phase() == Some(ClearPhase::Stopping)
+    /// False once a later press in the same repository began.
+    fn is_under_way(&self, now: &Now) -> bool {
+        let under_way = now.clearing.get(&self.repository);
+        under_way.is_some_and(|one| one.told.clear_id == self.clear_id)
     }
 
     /// Space comes back a little after the delete, and other programs write meanwhile.
@@ -465,7 +531,7 @@ impl Ends {
                     _ => ClearEnding::ClearedInPart { gained_bytes },
                 };
             }
-            let is_overtaken = self.of.now().presses != self.press;
+            let is_overtaken = !self.is_under_way(&self.of.now());
             if since.elapsed() >= settles_for || is_overtaken || self.of.is_quitting() {
                 return match self.tally.failed {
                     0 => ClearEnding::FreeSpaceDidNotGrow,
@@ -482,10 +548,13 @@ impl Ends {
             self.of.told_as_ended(&self.repository, ending);
         }
         let mut now = self.of.now();
-        if now.presses == self.press {
-            now.clearing = None;
-            drop(now);
-            self.of.measure(&self.root, false);
+        if self.is_under_way(&now) {
+            now.clearing.remove(&self.repository);
+            // What is read now is another repository's, and its page waits for it.
+            if now.measuring.is_none() {
+                let (root, repository) = (&self.root, &self.repository);
+                self.of.measure_now(&mut now, root, repository, false);
+            }
         }
     }
 }

@@ -6,6 +6,7 @@ use agents_at_work::sampled_answers::{NOW_MS, assert_answers_and_hides_names};
 
 use crate::load::agents_elsewhere::AgentElsewhere;
 use crate::load::attribute::{LoadGroup, SessionLoad, ToolGroup};
+use crate::load::folders::ServerWorktreeId;
 use crate::load::ports::{PortHolder, PortRow};
 use crate::load::programs::{OutsideProgram, OutsidePrograms, ProgramSum, RestOfPrograms};
 use crate::load::weights::{WeighedHolder, Weight};
@@ -132,6 +133,7 @@ fn a_load_sample_answers_ports_and_programs_as_its_sample() {
                 app: None,
                 script: Some(text("vite.js")),
                 folder: vec![text("feat-export-csv"), text("web")],
+                worktree_id: Some(ServerWorktreeId("feat-export-csv".to_owned())),
                 started_at: Some(NOW_MS / 1000 - 2_460),
                 memory_bytes: Some(512 * MIB),
                 stop_pid: Some(311),
@@ -146,6 +148,7 @@ fn a_load_sample_answers_ports_and_programs_as_its_sample() {
                 app: Some(text("org.example.database")),
                 script: None,
                 folder: vec![],
+                worktree_id: None,
                 started_at: None,
                 memory_bytes: None,
                 stop_pid: None,
@@ -160,6 +163,7 @@ fn a_load_sample_answers_ports_and_programs_as_its_sample() {
                 app: None,
                 script: Some(text("serve-built-folder.mjs")),
                 folder: vec![text("sample-shop")],
+                worktree_id: None,
                 started_at: Some(NOW_MS / 1000 - 4_080),
                 memory_bytes: Some(128 * MIB),
                 stop_pid: None,

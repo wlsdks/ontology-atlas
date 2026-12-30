@@ -3,19 +3,26 @@
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime};
+use std::thread;
+use std::time::{Duration, Instant, SystemTime};
 
 use atlas_contract::{Budget, Halt, Late};
 use build_output::{Kept, Step};
 use confined_files::{is_same_folder, real_path};
+use machine_calls::process_key::ProcessKey;
 use machine_calls::processes::{Listed, Processes};
 
 use super::computer::Computer;
+use super::counted::FolderIdentity;
 use agents_at_work::asked_repository::AskedRepository;
 use agents_at_work::git_read::git_read;
 use agents_at_work::worktrees_listed::deepest_worktree;
 use git_calls::repo::top_without_git;
 use git_calls::worktree_places::worktree_folders;
+
+/// How long the build programs of one reading that tell no folder are asked again, all together.
+const FOLDERS_WITHIN: Duration = Duration::from_millis(200);
+const FOLDER_AGAIN: Duration = Duration::from_millis(20);
 
 /// One profile folder, `target/debug` for example. Every path is real: no part of it is a link.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,6 +45,21 @@ impl Place {
 
     pub(super) fn target(&self) -> PathBuf {
         self.package.join("target")
+    }
+
+    /// `None` where no folder stands there now.
+    #[cfg(unix)]
+    pub(super) fn identity(&self) -> Option<FolderIdentity> {
+        use std::os::unix::fs::MetadataExt;
+        let found = fs::symlink_metadata(&self.profile).ok()?;
+        found.is_dir().then(|| (found.dev(), found.ino()))
+    }
+
+    /// Clearing is offered on macOS alone.
+    #[cfg(not(unix))]
+    #[expect(clippy::unused_self, reason = "it answers as the one above does")]
+    pub(super) fn identity(&self) -> Option<FolderIdentity> {
+        None
     }
 }
 
@@ -129,7 +151,7 @@ pub(super) fn checked_again(
 /// The worktrees of the repository `checkout` is one of, by their real paths. None where that repository does
 /// not list `checkout` itself: its `.git` file then names a repository nobody granted, as in a copy of a linked
 /// worktree or a folder from somebody else.
-fn worktrees_with(checkout: &Path) -> Vec<(PathBuf, String)> {
+pub(super) fn worktrees_with(checkout: &Path) -> Vec<(PathBuf, String)> {
     let listed: Vec<_> = worktree_folders(checkout)
         .into_iter()
         .filter_map(|(folder, id)| Some((real_path(&folder).ok()?, id)))
@@ -141,7 +163,7 @@ fn worktrees_with(checkout: &Path) -> Vec<(PathBuf, String)> {
 
 /// The checkout `root` lies in, as a map is a folder of its repository: Work names that folder until it knows
 /// which code the map is of. `root` itself where Atlas may not read what is around it.
-fn checkout_around(root: &Path) -> PathBuf {
+pub(super) fn checkout_around(root: &Path) -> PathBuf {
     top_without_git(root)
         .filter(|top| {
             let top = AskedRepository::from(top.to_string_lossy().into_owned());
@@ -235,22 +257,58 @@ fn worktrees_built_in(
     worktrees: &[(PathBuf, String)],
 ) -> Option<Vec<PathBuf>> {
     let mut found = Vec::new();
+    let mut asked_until = None;
     for process in &processes.own().ok()? {
         let is_a_build = process.name.starts_with("cargo")
             || matches!(process.name.as_str(), "rustc" | "rustdoc" | "clippy-driver");
         if !is_a_build {
             continue;
         }
-        match processes.working_folder(process.key.pid()) {
-            Some(folder) => {
-                found.extend(deepest_worktree(&folder, worktrees).map(Path::to_path_buf));
-            }
-            None if processes.is_there(process.key) => return None,
-            // It ended since the list was read.
-            None => {}
+        let mut folder = processes.working_folder(process.key.pid());
+        if folder.is_none() {
+            let until = *asked_until.get_or_insert_with(|| Instant::now() + FOLDERS_WITHIN);
+            folder = match asked_again(processes, process.key, until) {
+                AskedAgain::WorksIn(folder) => Some(folder),
+                AskedAgain::Ended => None,
+                AskedAgain::Untold => return None,
+            };
         }
+        let worktree = folder.and_then(|folder| {
+            let deepest = deepest_worktree(&folder, worktrees)?;
+            Some(deepest.to_path_buf())
+        });
+        found.extend(worktree);
     }
     Some(found)
+}
+
+/// What a listed program that told no folder came to.
+enum AskedAgain {
+    WorksIn(PathBuf),
+    Ended,
+    /// It runs and tells none, or no new list came.
+    Untold,
+}
+
+/// Asks for the folder of `process` until `until`. One that ended has its number until its parent waits for
+/// it, a few milliseconds for a `rustc` of Cargo, and only a new list, which leaves it out, tells it from one
+/// that runs.
+fn asked_again(processes: &dyn Processes, process: ProcessKey, until: Instant) -> AskedAgain {
+    loop {
+        let Ok(runs) = processes.own() else {
+            return AskedAgain::Untold;
+        };
+        if !runs.iter().any(|row| row.key == process) {
+            return AskedAgain::Ended;
+        }
+        if let Some(folder) = processes.working_folder(process.pid()) {
+            return AskedAgain::WorksIn(folder);
+        }
+        if Instant::now() >= until {
+            return AskedAgain::Untold;
+        }
+        thread::sleep(FOLDER_AGAIN);
+    }
 }
 
 fn has_lock_file(profile: &Path) -> bool {

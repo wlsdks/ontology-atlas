@@ -17,6 +17,8 @@ const UPWARD_KEYS = new Set(['ArrowUp', 'PageUp', 'Home']);
 const WHEEL_LINE_PX = 40;
 const FRAME_MS = 1000 / 60;
 const MAX_STEP_MS = 64;
+/** For so long after rows left or got shorter the box may still be moved up for it; a fold gets shorter in each frame. */
+const SETTLES_MS = 100;
 
 function isEditable(target: EventTarget | null): boolean {
   return (
@@ -60,6 +62,8 @@ export function useTranscriptFollow({
     let lastClientHeight = scroller.clientHeight;
     // A wheel scrolls what the screen shows, two frames behind the layout: it can stop at the end that was.
     let laidOutHeight = scroller.scrollHeight;
+    let lastLookHeight = laidOutHeight;
+    let gaveWayAt = -Infinity;
     let nextOnScreenHeight = laidOutHeight;
     let onScreenHeight = laidOutHeight;
     const drawing = createFrameLoop(() => {
@@ -84,7 +88,8 @@ export function useTranscriptFollow({
     };
     const syncJump = (box: ScrollBox) => {
       const next = showsJump(stateRef.current, box);
-      if (next === jumpShown) return;
+      // Under a pointer that is down it would take the press from the row it comes over.
+      if (next === jumpShown || (next && isPressed)) return;
       jumpShown = next;
       setJumpVisible(next);
     };
@@ -95,7 +100,13 @@ export function useTranscriptFollow({
       const changedPx = box.clientHeight - lastClientHeight;
       // WebKit clamps between two changes of one drawing, against a height the box never keeps, so the change does not
       // say how far that went. With no pointer down none of it is a drag.
-      const tallerPx = changedPx !== 0 && !isPressed ? Infinity : changedPx;
+      // The same as rows fold or leave: what comes in their place pushes the end away before the move up is seen.
+      const now = performance.now();
+      if (box.scrollHeight < lastLookHeight) gaveWayAt = now;
+      lastLookHeight = box.scrollHeight;
+      // Folding rows move it less than one view; further, something else took the reader there, as a screen reader does.
+      const givenPx = now - gaveWayAt < SETTLES_MS ? box.clientHeight : 0;
+      const tallerPx = isPressed ? changedPx : changedPx !== 0 ? Infinity : givenPx;
       stateRef.current = afterScroll(stateRef.current, box, { grownPx, tallerPx });
     };
     const halt = () => {
@@ -184,11 +195,23 @@ export function useTranscriptFollow({
       event.target?.addEventListener('touchend', onTouchEnd, { once: true, passive: true });
       event.target?.addEventListener('touchcancel', onTouchEnd, { once: true, passive: true });
     };
-    const onPointerDown = () => {
+    // What is pressed stands still until its click is through, a frame after the pointer left.
+    const release = createFrameLoop(() => {
+      isPressed = false;
+      holding = false;
+      syncJump(read());
+      run();
+      return false;
+    });
+    const onPointerDown = ({ pointerType }: PointerEvent) => {
+      if (pointerType === 'touch') return;
+      release.cancel();
       isPressed = true;
+      holding = true;
+      halt();
     };
     const onPointerLeft = () => {
-      isPressed = false;
+      if (isPressed) release.request();
     };
     const observer = new ResizeObserver(() => {
       const box = read();
@@ -207,7 +230,10 @@ export function useTranscriptFollow({
     });
     // Late frames bring several changes at once, so a row that left is looked at before the next one comes.
     const removals = new MutationObserver((changes) => {
-      if (stateRef.current.following && changes.some(({ removedNodes }) => removedNodes.length > 0)) look(read());
+      if (stateRef.current.following && changes.some(({ removedNodes }) => removedNodes.length > 0)) {
+        gaveWayAt = performance.now();
+        look(read());
+      }
     });
     removals.observe(content, { childList: true, subtree: true });
     observer.observe(content);
@@ -231,6 +257,7 @@ export function useTranscriptFollow({
     };
     return () => {
       halt();
+      release.stop();
       drawing.stop();
       observer.disconnect();
       removals.disconnect();

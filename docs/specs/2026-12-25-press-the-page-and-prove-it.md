@@ -179,3 +179,5 @@ None open. The owner chose the engine on 2026-12-25; the figures of slice 0 come
 - 2026-12-25: first draft, after the engine was settled the same day.
 - 2026-12-25: the permission holds for every agent of the project, as the owner chose for desktop apps, and the record names who pressed.
 - 2026-12-25: slice 0 measured. The divider missed its line, so slice 1 begins with it; the pass lines stay as they were.
+- 2026-12-30: a browser tab in Work came first, and differs in three points: it opens any http or https page, not only this computer's; its sign-ins
+  last as long as the tab, not per project; and holes in the view let Atlas's menus stand over it, a picture only under a dialog or a dragged edge.

@@ -14,7 +14,7 @@ function scrollHostTo(page: Page, top: number | "bottom"): Promise<void> {
 
 /** Reduced motion is fully still; with scripting off every section's text is visible. */
 test.describe("overview — still", () => {
-  test("under reduced motion nothing animates and the finished task shows from the start", async ({ page }) => {
+  test("under reduced motion nothing animates and every scene stands on its last beat", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await seedFirstRunSeen(page);
@@ -57,20 +57,24 @@ test.describe("overview — still", () => {
     const transitionRuns = await page.evaluate(() => (window as unknown as { __transitionRuns: string[] }).__transitionRuns);
     expect([...new Set(transitionRuns)], "something moved under reduced motion").toEqual([]);
 
-    // The running task that gives way to the finished one is not shown at all.
-    await expect(page.getByTestId("overview-window").locator('img[alt=""]')).toBeHidden();
+    const beats = await page.getByTestId("overview-chapter").evaluateAll((all) => all.map((each) => `${each.dataset.scene} ${each.dataset.beat}`));
+    expect(beats).toEqual(Array.from({ length: 6 }, () => "rests 2"));
   });
 
   test.describe("with scripting off", () => {
     test.use({ javaScriptEnabled: false });
 
-    test("every section's words are visible", async ({ page }) => {
+    test("every section's words and one picture of each are there, and nothing asks for a press", async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto("/en/overview/", { waitUntil: "load" });
       const headings = page.locator("main h1, main h2");
-      expect(await headings.count()).toBe(5);
+      // The claim, six chapters, what else there is, and the end.
+      expect(await headings.count()).toBe(9);
       for (const heading of await headings.all()) await expect(heading).toBeVisible();
-      for (const id of ["overview-hero-others", "overview-hero-needs", "overview-closing-others", "overview-leaves"]) await expect(page.getByTestId(id)).toBeVisible();
+      await expect(page.getByTestId("overview-window").locator("img").first()).toBeVisible();
+      for (const stage of await page.getByTestId("chapter-stage").all()) await expect(stage.locator("img")).toBeVisible();
+      await expect(page.getByTestId("overview-press")).toHaveCount(0);
+      await expect(page.getByTestId("overview-now")).toBeHidden();
     });
   });
 });

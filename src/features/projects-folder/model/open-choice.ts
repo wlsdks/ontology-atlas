@@ -45,7 +45,7 @@ export function useOpenChoice(): Opened | null {
 export const standsIn = (place: string, project: string): boolean => place === project || place.startsWith(`${project}${project.includes('\\') ? '\\' : '/'}`);
 
 /** The open project that `place` is, or stands in, as its map does; of two, the inner one. */
-export function projectAround(opened: Opened | null, place: string | null): OpenProject | null {
+export function projectAround(opened: Pick<Opened, 'projects'> | null, place: string | null): OpenProject | null {
   const around = place === null ? [] : (opened?.projects ?? []).filter(({ path }) => standsIn(place, path));
   return around.reduce<OpenProject | null>((inner, one) => (inner === null || one.path.length > inner.path.length ? one : inner), null);
 }

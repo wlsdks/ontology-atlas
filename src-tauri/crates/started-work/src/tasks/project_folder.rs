@@ -1,6 +1,7 @@
 //! Terminals in a project's own folder, where no work was started: the person's shell and whatever they run
 //! in it. The page names the project by the id this run of Atlas gave its folder, never the folder.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use agent_accounts::{Account, Refusal as AccountRefusal};
@@ -165,6 +166,12 @@ impl StartedWork {
     /// Whether a line typed in this terminal now goes to its shell as a command. `None` where it cannot be told.
     pub fn awaits_a_line(&self, terminal: &str) -> Option<bool> {
         self.host.awaits_a_line(terminal).unwrap_or(Some(false))
+    }
+
+    /// The ports that the programs of these terminals listen on now, ascending and each once.
+    pub fn ports_served_in<'a>(&self, terminals: impl Iterator<Item = &'a str>) -> Vec<u16> {
+        let ports = terminals.flat_map(|terminal| self.host.ports_in(terminal));
+        ports.collect::<BTreeSet<u16>>().into_iter().collect()
     }
 
     fn own_folder(&self, id: Uuid) -> Option<PathBuf> {

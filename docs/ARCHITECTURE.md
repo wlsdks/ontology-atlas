@@ -76,7 +76,7 @@ stays in this file.
 │ ├─ /work-status            Work: tasks · sessions ·    │
 │ │                          worktrees                   │
 │ ├─ /this-computer          This computer: at a glance  │
-│ │                          · last 15 minutes           │
+│ │                          · ports · clean up          │
 │ ├─ /tickets                Tickets: what each agent    │
 │ │                          set out to do and left      │
 │ ├─ /agents                 Agent setup: chat · MCP ·   │
@@ -769,7 +769,8 @@ which no default covers; `tests/contract/security/web-csp-parity.contract.test.t
 holds the two together. The window itself loads only the app's own pages, and the dev server's in a
 dev build (`src-tauri/src/app_shell/own_pages.rs`): a link to another site opens in the system
 browser through `open_external_url`, an exported file is saved through `save_text_file`, the updater downloads in Rust, and an agent program opens its
-own sign-in page, so none of them needs the window. `pnpm dev` gets no meta, because refresh needs `eval`.
+own sign-in page, so none of them needs the window. A browser tab of Work is not that window: it is a second native view that Tauri does not know, with
+no command, scheme or permission of the app (`src-tauri/src/app_shell/web_tab.rs`, `tests/contract/security/web-tab-boundary.contract.test.ts`). `pnpm dev` gets no meta, because refresh needs `eval`.
 
 **What each surface is for.** The app is where the vault lives day to day: the
 place a person reads the map, judges it, and connects their AI agents. It is
@@ -1506,7 +1507,8 @@ in a test browser that installs the faked app runtime). The bundled
                            chart until 2026-12-29, redirects to `/this-computer?view=chart`
 /this-computer             This computer (tile and `g x`, on macOS): who uses its cores and memory
                            now, and its last minutes. `?view=` is one closed list
-                           (`COMPUTER_VIEWS`): `overview` (with `table`, the programs listed), `chart`,
+                           (`COMPUTER_VIEWS`): `overview` (its last minutes on one axis with the sessions; `table`
+                           with the programs listed, `chart` an older name of it),
                            `ports` (who has which port, and the stop of a server of this repository) or
                            `clean-up` (what of its worktrees can go from the disk, on one press), none the one left last; `session=`, `unit=`, `span=` and `at=` hold the chart's picture.
                            Work, the panel over any screen and this page share one reader,
@@ -1525,12 +1527,12 @@ in a test browser that installs the faked app runtime). The bundled
                            the query; an address with no slug returns to /projects. The per-slug
                            pages /project/[slug] and /project/[slug]/edit existed only for
                            bundled samples and are removed
-/overview                  the website's home and canonical page: every place of
-                           the app in pictures of it, the visitor's download button. Website only
+/overview                  the website's home and canonical page: one window
+                           of the app played by hand, six chapters, the download button. Website only
 /download                  one release's files: a card per platform, every file's full SHA-256
                            and build record, and the commands to check a file on each system,
                            all from the generated release facts. Old /download#faq-style
-                           section links forward to /overview. Website only
+                           section links forward to /overview or the guide. Website only
 /guide                     the project guide, several chapters rendering docs/guide/*.md vault
                            docs in English and docs-i18n/guide/<locale>/*.md in ko, ja, zh. Named `guide` and not `docs` because /docs is already the
                            vault workbench (2026-07-30 ledger). Order and slugs live once in

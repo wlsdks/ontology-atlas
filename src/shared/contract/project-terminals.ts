@@ -11,6 +11,8 @@ declare module '@/shared/lib/atlas-client/call' {
     terminal_awaits_line: { kind: 'fetch'; input: TerminalAwaitsLineInput; output: TerminalAwaitsLineOutput; code: never };
     /** What a press can start in the folder of a task or an opened project now, and its branch. */
     terminal_place: { kind: 'fetch'; input: TerminalPlaceInput; output: TerminalPlaceOutput; code: never };
+    /** The ports of this computer that the programs of some terminals listen on. */
+    terminal_ports: { kind: 'fetch'; input: TerminalPortsInput; output: TerminalPortsOutput; code: never };
   }
 }
 
@@ -97,3 +99,11 @@ branch: string | null,
  * Of `package.json`, three at most.
  */
 commands: Array<StartCommand>, } | { "kind": "unread", };
+
+export type TerminalPortsInput = { terminals: Array<string>, };
+
+export type TerminalPortsOutput = {
+/**
+ * Ascending, each once. Empty where the system does not say.
+ */
+ports: Array<number>, };

@@ -2,12 +2,12 @@
 
 use std::collections::BTreeSet;
 
-use agents_at_work::running::Running;
 use atlas_contract::{Budget, Late, Reading, Why};
 use machine_calls::resources::{Memory, Pressure};
 use machine_facts::{Known, Load};
 
 use super::{Asked, joined, rounded, source_reading};
+use crate::this_computer::ThisComputer;
 
 pub(crate) enum InALine {
     Read(Line),
@@ -35,13 +35,17 @@ impl Line {
 }
 
 /// The caller's thread waits, so it is a blocking one.
-pub(crate) fn in_a_line(running: &Running, budget: &Budget) -> Result<InALine, Late> {
+pub(crate) fn in_a_line(computer: &ThisComputer, budget: &Budget) -> Result<InALine, Late> {
     if source_reading() == Reading::NO_SOURCE {
         return Ok(InALine::Unread(Why::NoSource));
     }
-    Ok(match running.load(budget)? {
+    Ok(match computer.running.load(budget)? {
         None => InALine::Off,
-        Some(Known::Yes(load)) => InALine::Read(line_of(&load)),
+        Some(Known::Yes(load)) => {
+            let home = machine_calls::home::home_folder();
+            computer.servers_ended().take(&load, home.as_deref());
+            InALine::Read(line_of(&load))
+        }
         Some(Known::AsOf(_, Why::Late) | Known::Unknown(Why::Late)) => return Err(Late),
         Some(Known::AsOf(_, why) | Known::Unknown(why)) => InALine::Unread(why),
     })

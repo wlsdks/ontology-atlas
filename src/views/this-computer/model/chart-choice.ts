@@ -3,8 +3,8 @@ export type Unit = 'cpu' | 'memory';
 /** What the chart shows of the last minutes. */
 export interface ChartChoice {
   unit: Unit;
-  /** `null`: everything recorded, up to fifteen minutes. */
-  span: 5 | 15 | null;
+  /** In minutes. */
+  span: 5 | 15;
   /** The moment the crosshair was opened at. */
   at: number | null;
 }

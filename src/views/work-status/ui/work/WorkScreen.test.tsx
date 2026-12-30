@@ -22,7 +22,9 @@ import { monitorOf, sessionOf } from '@/widgets/work-monitor/model/monitor.fixtu
 import type { RowStanding } from '../../model/talk/row-standing';
 import { AGENT_IN_A_TAB } from '../../model/work/project-desk.fixture';
 import { endOf } from './came/came.fixture';
+import { addedProjects } from '../../model/work/added-projects';
 import { projectDesk, workDesk } from './desk';
+import { hiddenProjects } from './list/list-view';
 import WorkScreen from './WorkScreen';
 import { talkBoxes } from '@/features/talk-box';
 
@@ -49,6 +51,8 @@ const disk = vi.hoisted(() => ({ read: null as unknown }));
 vi.mock('@/shared/lib/work-status/tauri-build-output', async (original) => ({ ...(await original<object>()), readBuildOutput: async () => ({ kind: 'ok', value: disk.read }) }));
 const open = vi.hoisted(() => ({ projects: null as Opened | null, isOverAll: false }));
 vi.mock('@/features/projects-folder', async (original) => ({ ...(await original<object>()), useOpenChoice: () => open.projects, useIsOverAllProjects: () => open.isOverAll }));
+const pick = vi.hoisted(() => ({ folder: null as string | null }));
+vi.mock('@/shared/lib/vault-folder/native-vault/tauri-project-source', async (original) => ({ ...(await original<object>()), pickTauriSourceDirectory: async () => pick.folder }));
 // The map's places have their own tests.
 vi.mock('./start-place', () => ({ PlaceChoice: () => null, PlaceMeeting: () => null }));
 vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link'));
@@ -939,6 +943,37 @@ it('means the project the person came from, and none where they came from all of
   expect(offered.map(({ title }) => title)).toEqual(['/dev/shop', '/dev/blog']);
   fireEvent.click(offered[1]!);
   expect(screen.getByTestId('work-box-project')).toHaveTextContent('blog');
+});
+
+it('adds a picked folder as a project beside the one there is, starts there, and brings one taken out of the list back', async () => {
+  listed = [];
+  onTestFinished(() => {
+    listed = [first, second];
+    for (const path of ['/dev/blog', '/work/blog']) addedProjects.remove(path);
+  });
+  await act(() => workDesk.refresh());
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen isWhereArrived monitor={monitorOf({ root: '/dev/shop' })} notice={null} onChooseFolder={vi.fn()} />
+    </IntlProvider>,
+  );
+  const add = async (path: string) => {
+    pick.folder = path;
+    fireEvent.click(screen.getByTestId('work-add-project'));
+    fireEvent.click(await screen.findByTestId('work-pick-folder'));
+    await waitFor(() => expect(screen.getByTestId('work-add-project')).toHaveAttribute('aria-expanded', 'false'));
+  };
+  const names = () => screen.getAllByTestId('work-project-name').map(({ textContent }) => textContent);
+  await add('/dev/blog');
+  await waitFor(() => expect(names()).toEqual(['shop', 'blog']));
+  expect(screen.getByTestId('work-box-project')).toHaveTextContent('blog');
+  await add('/work/blog');
+  await waitFor(() => expect(names(), 'two of one name say where they are').toEqual(['shop', 'dev/blog', 'work/blog']));
+  act(() => hiddenProjects.toggle('/dev/shop'));
+  expect(names()).toEqual(['dev/blog', 'work/blog']);
+  await add('/dev/shop/docs');
+  await waitFor(() => expect(names()).toEqual(['shop', 'dev/blog', 'work/blog']));
+  expect(screen.getByTestId('work-box-project')).toHaveTextContent('shop');
 });
 
 const onV1: Partial<StartedTask> = { model: 'opus', rules: { version: 1, refused: null }, fromEarlierRun: null, canContinue: true };

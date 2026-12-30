@@ -270,6 +270,7 @@ const monitorSessionKey: SearchField<string> = (text) => (/^k\d{1,9}$/.test(text
 /** A started task by its id, or `new` for the box of a new one. */
 const workTask: SearchField<string> = (text) => (/^[\w-]{1,64}$/.test(text) ? text : undefined);
 const epochMs: SearchField<string> = (text) => (/^\d{1,15}$/.test(text) ? text : undefined);
+const portNumber: SearchField<string> = (text) => (/^[1-9]\d{0,4}$/.test(text) && Number(text) <= 65535 ? text : undefined);
 
 const monitorFields = {
   view: oneOf([...MONITOR_VIEWS, RETIRED_WORK_CHART_VIEW]),
@@ -283,8 +284,8 @@ export type MonitorSearch = ScreenSearch<typeof monitorFields>;
 export const monitorSearch = screenSearch(monitorFields);
 
 /**
- * The page of this computer: at a glance, its last minutes as a chart, who has which port, what can go from the disk;
- * and at a glance with every program listed (`table`).
+ * The page of this computer: at a glance, who has which port, what can go from the disk. `table` is the first with
+ * every program listed; `chart`, a view of its own until 2026-12-30, is an older name of the first.
  */
 export const COMPUTER_VIEWS = ["overview", "chart", "ports", "clean-up", "table"] as const;
 
@@ -294,11 +295,12 @@ const computerFields = {
   unit: oneOf(["cpu", "memory"]),
   span: oneOf(["5", "15"]),
   at: epochMs,
+  port: portNumber,
 };
 
 /**
- * This computer's query: the view (absent: the one left last), and for the chart the session, the unit,
- * the minutes shown and the moment the crosshair holds.
+ * This computer's query: the view (absent: the one left last); at a glance the opened session, the unit, the
+ * minutes shown and the moment the crosshair holds; in Ports the opened port.
  */
 export type ComputerSearch = ScreenSearch<typeof computerFields>;
 

@@ -11,4 +11,5 @@ act_door::operations! {
     fetch started_work_changes::StartedWorkChanges;
     fetch started_work_file::StartedWorkFile;
     fetch started_work_places::StartedWorkPlaces;
+    fetch worktree_file_compare::WorktreeFileCompare;
 }

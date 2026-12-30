@@ -11,3 +11,6 @@ export const CHAT_SEND_BUTTON_CLASS = controlClass({
   tone: 'onAccent',
   className: 'w-8 justify-center px-0',
 });
+
+/** Send as its word, where the box and its buttons are one line. */
+export const CHAT_SEND_WORD_CLASS = controlClass({ shape: 'chip', size: 'md', tone: 'onAccent', className: 'flex-none px-3.5' });

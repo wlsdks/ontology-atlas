@@ -340,6 +340,7 @@ shell_commands = [
   "agent_sign_in",
   "concept_code_file_pick",
   "log_webview_error",
+  "new_project_place_pick",
   "new_task_place_pick",
   "new_task_settings_show_file",
   "open_external_url",
@@ -378,6 +379,13 @@ shell_commands = [
   "update_install_target",
   "update_required_system_version",
   "window_covered",
+  "web_tab_close",
+  "web_tab_focus",
+  "web_tab_go",
+  "web_tab_open",
+  "web_tab_picture",
+  "web_tab_place",
+  "web_tab_step",
 ]
 
 kept_names = [

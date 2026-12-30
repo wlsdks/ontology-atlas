@@ -6,7 +6,7 @@ import type { CleanUpRow } from './clean-up-rows';
 import { cacheStanding, diskPart, mergedStanding, staysGbOf, turnsAgain, waitingTurns, withTurn, type CacheTurns } from './clean-up-turns';
 
 const GB = 1_000_000_000;
-const row = (id: string, gb: number): CleanUpRow => ({ id, planKey: `branch:${id}`, name: id, path: `/${id}`, bytes: gb * GB, line: null, server: null });
+const row = (id: string, gb: number): CleanUpRow => ({ id, planKey: `branch:${id}`, name: id, path: `/${id}`, bytes: gb * GB, parts: null, line: null, server: null, branch: null, lastCommitAtMs: null, isMerged: false });
 const [A, B] = [row('a', 20), row('b', 10)] as [CleanUpRow, CleanUpRow];
 const worktreeIds = ['a', 'a', 'b'];
 const done = { kind: 'done', did: { extent: 'whole', freeBytes: null } } as const;
@@ -31,6 +31,15 @@ describe('the build cache of a worktree through the clear', () => {
     const stopped = turn(turn(waitingTurns([A, B]), 0, done, 5), 1, refused('build-output-stopped'));
     expect(stopped.get('a')!.status).toBe('waiting');
     expect(cacheStanding(A, stopped.get('a'))).toMatchObject({ isGone: false, wentGb: 5, leftGb: 15 });
+  });
+
+  it('is told as gone in part where one of its folders stayed', () => {
+    const partly = turn(turn(waitingTurns([A, B]), 0, done, 5), 1, refused('build-output-stays'));
+    expect(cacheStanding(A, partly.get('a'))).toMatchObject({ says: 'partly', isGone: false, wentGb: 5, leftGb: 15, tone: 'stays' });
+  });
+
+  it('keeps why it failed', () => {
+    expect(turn(waitingTurns([A, B]), 2, refused('build-output-delete-failed')).get('b')!.code).toBe('build-output-delete-failed');
   });
 
   it('is said to be in use where it was refused at its turn', () => {

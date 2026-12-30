@@ -63,7 +63,7 @@ export interface WorkListProps {
   /** Of a project's own folder; `null` where there is none, `undefined` until it is read. */
   branchOf: (project: string) => string | null | undefined;
   onOpenFolder: (project: string) => void;
-  onChooseFolder: () => void;
+  onAddProject: (path: string) => void;
   /** The task whose stage offers Continue itself. */
   continuesThere: string | null;
   state: Pick<DeskState, 'endedAtMs' | 'refusal' | 'stopping' | 'takenOffAtMs' | 'removed' | 'going' | 'notDeleted' | 'removing'>;
@@ -102,7 +102,7 @@ const STANDINGS = ['waits', 'works', 'rests'] as const;
 const sessionRow = (session: ListRow): WorkRow => ({ kind: 'session', key: session.key, session });
 
 /** The projects with their tasks, who waits first in each; the agents started elsewhere. */
-export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cameOf, isNewShown, width, onWidth, projects, openFolder, branchOf, onOpenFolder, onChooseFolder, continuesThere, state, spellOf, nameOf, projectNameOf, agentNameOf, changesOf, notice, onNew, onChoose, onContinue, onPutBack, onDrawn, ref, tellsAccounts }: WorkListProps) {
+export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cameOf, isNewShown, width, onWidth, projects, openFolder, branchOf, onOpenFolder, onAddProject, continuesThere, state, spellOf, nameOf, projectNameOf, agentNameOf, changesOf, notice, onNew, onChoose, onContinue, onPutBack, onDrawn, ref, tellsAccounts }: WorkListProps) {
   const t = useTranslations('workStatus.startWork');
   const { nowMs } = monitor;
   const elsewhereId = useId();
@@ -323,7 +323,7 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
           <span aria-hidden className="ml-auto text-label leading-label font-normal text-[color:var(--color-text-tertiary)]">{newWorktreeKeyWords()}</span>
         </button>
       </div>
-      <ListHead projects={allGroups} onChooseFolder={onChooseFolder} onNewFolder={isByProject ? () => setRenaming(arrangement.make(null)) : undefined} />
+      <ListHead projects={allGroups} onAdd={onAddProject} onNewFolder={isByProject ? () => setRenaming(arrangement.make(null)) : undefined} />
       <p role="status" className="sr-only">{arrangement.said}</p>
       <div ref={pane} data-testid="work-rows" className="relative isolate min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 pt-1 [scrollbar-width:none]">
         {isByProject ? (

@@ -15,9 +15,12 @@ import { rootFontPx } from '@/shared/ui/tokens/root-font-size';
 import { createTalkGroups } from '../../../model/talk/talk-rows';
 import { FOCUS_CLASS } from '../work-classes';
 import { COLUMN_CLASS } from './talk-classes';
-import { GapClock, TalkGroupRows, useTalkMarkdown } from './TalkGroupRows';
-import type { TalkOf } from './use-agent-talk';
+import { GapClock } from './gap-clock';
 import { useMissingKeys } from './past-talk';
+import type { Doing } from './StepRows';
+import { TalkGroupRows, useTalkMarkdown } from './TalkGroupRows';
+import type { ToldAbove } from './TalkSeat';
+import { standsInTheMiddle, type TalkOf } from './use-agent-talk';
 import { usePinnedWords } from './use-pinned-words';
 import { TaskFolder } from './use-shown-command';
 
@@ -29,6 +32,16 @@ const seenAnswers = new Map<string, string>();
 const answerOf = ({ stands, turns }: TalkView): string | null => (stands === 'answered' ? (turns.at(-1)?.id ?? null) : null);
 
 const isSomethingMissingAbove = ({ earlier, letGo, hasUnheardPast }: TalkView, isEarlierLost: boolean) => isEarlierLost || (earlier === 0 && (letGo > 0 || hasUnheardPast));
+
+const topIn = (scroller: HTMLElement, group: HTMLElement) => group.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+/** The first part of the talk in sight, and where it stands. */
+function readIn(scroller: HTMLElement, column: HTMLElement | null) {
+  const { top } = scroller.getBoundingClientRect();
+  const group = [...(column?.querySelectorAll<HTMLElement>('[data-talk-group]') ?? [])].find((one) => one.getBoundingClientRect().bottom > top);
+  return group ? { group, at: topIn(scroller, group) } : null;
+}
+
+const doingOf = ({ stands }: TalkView): Doing => (stands === 'works' ? 'works' : stands === 'asks' || stands === 'asks-elsewhere' ? 'waits' : null);
 
 export interface TalkWordsProps {
   of: TalkOf;
@@ -44,16 +57,19 @@ export interface TalkWordsProps {
   nowMs: number;
   /** The message that goes out now: each new one takes the reader to the end. */
   goesOut?: string;
-  /** What stands under the last words. */
-  children?: ReactNode;
+  /** What stands under the last words, which say `told` already. */
+  children?: (told: ToldAbove) => ReactNode;
 }
+
+/** How far above its end the conversation that left the middle last was read. */
+let leftAt: { task: string; fromEnd: number } | null = null;
 
 /** What was said to one agent and what it said and did, read from its end up. */
 export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs, goesOut, children }: TalkWordsProps) {
   const t = useTranslations('workStatus.conversation');
   const missing = useMissingKeys();
   const chat = useTranslations('agentTalk');
-  const { talk, isEarlierLost } = useSyncExternalStore(store.subscribe, store.read);
+  const { talk, isEarlierLost, isStandIn = false } = useSyncExternalStore(store.subscribe, store.read);
   const [groupsOf] = useState(createTalkGroups);
   const [lines, turns] = [talk?.lines, talk?.turns];
   const groups = useMemo(() => (lines && turns ? groupsOf({ lines, turns }) : []), [groupsOf, lines, turns]);
@@ -63,20 +79,37 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
   const { look, pinned } = usePinnedWords(scrollerRef, columnRef, groups, (talk?.earlier ?? 0) > 0 || (talk?.letGo ?? 0) > 0 || talk?.hasUnheardPast === true);
 
   // Lines that come or go above the reader leave what is read where it is.
-  const heightBefore = useRef<number | null>(null);
-  useEffect(() => store.hearTopMoves(() => { heightBefore.current = scrollerRef.current?.scrollHeight ?? null; }), [store, scrollerRef]);
+  const placeBefore = useRef<{ height: number; top: number; read: { group: HTMLElement; at: number } | null } | null>(null);
+  useEffect(() => store.hearTopMoves(() => {
+    const scroller = scrollerRef.current;
+    placeBefore.current = scroller && { height: scroller.scrollHeight, top: scroller.scrollTop, read: readIn(scroller, columnRef.current) };
+  }), [store, scrollerRef, columnRef]);
   const first = talk?.lines[0]?.id;
   useLayoutEffect(() => {
-    if (heightBefore.current === null || !scrollerRef.current) return;
-    keepPlace(scrollerRef.current.scrollHeight - heightBefore.current);
-    heightBefore.current = null;
-  }, [first, keepPlace, scrollerRef]);
+    const [before, scroller] = [placeBefore.current, scrollerRef.current];
+    if (before === null || !scroller) return;
+    placeBefore.current = null;
+    // What is read says itself how far it went: the height also changes under it.
+    if (before.read?.group.isConnected) return keepPlace(topIn(scroller, before.read.group) - before.read.at);
+    // Where every line became another one the box fell back to its top.
+    const moved = scroller.scrollTop - before.top;
+    keepPlace(scroller.scrollHeight - before.height - moved);
+  }, [first, isStandIn, keepPlace, scrollerRef]);
 
   const loadEarlier = useCallback(() => {
     const scroller = scrollerRef.current;
     if (scroller && scroller.clientHeight > 0 && scroller.scrollTop < scroller.clientHeight) void store.loadEarlier();
   }, [store, scrollerRef]);
 
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!isShown || !scroller) return;
+    const leave = standsInTheMiddle({ of, talk: store });
+    return () => {
+      leave();
+      leftAt = { task: of.task, fromEnd: scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop };
+    };
+  }, [isShown, of, store, scrollerRef]);
   const isHere = talk !== null;
   const opened = useRef(false);
   useEffect(() => {
@@ -84,6 +117,14 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
     opened.current = true;
     restore();
     const [scroller, column, now] = [scrollerRef.current, columnRef.current, store.read().talk];
+    // It stood in the middle already, and goes on from where it was read.
+    if (isStandIn) {
+      if (scroller && leftAt?.task === of.task && leftAt.fromEnd > 1) {
+        stay();
+        scroller.scrollTop -= leftAt.fromEnd;
+      }
+      return look();
+    }
     const answered = now && answerOf(now);
     const last = column?.querySelectorAll<HTMLElement>('[data-testid=talk-words]');
     const words = last?.[last.length - 1];
@@ -94,16 +135,18 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
     }
     look();
     loadEarlier();
-  }, [isHere, isShown, restore, stay, look, loadEarlier, store, of, scrollerRef, columnRef]);
+  }, [isHere, isShown, isStandIn, restore, stay, look, loadEarlier, store, of, scrollerRef, columnRef]);
   useEffect(() => {
     if (goesOut) follow();
   }, [goesOut, follow]);
   // Whoever writes goes on at the end, wherever they read before.
-  const heldBefore = useRef<TalkView | null>(null);
+  const heldBefore = useRef<{ talk: TalkView | null; isStandIn: boolean }>({ talk: null, isStandIn });
   useEffect(() => {
-    if (heldBefore.current && talk && hasSaidMore(heldBefore.current, talk)) follow();
-    heldBefore.current = talk;
-  }, [talk, follow]);
+    const before = heldBefore.current;
+    // The record of the agent that opened again may hold other lines, none of them just said.
+    if (before.talk && talk && before.isStandIn === isStandIn && hasSaidMore(before.talk, talk)) follow();
+    heldBefore.current = { talk, isStandIn };
+  }, [talk, isStandIn, follow]);
   const answered = talk && answerOf(talk);
   useEffect(() => {
     if (isShown && answered) seenAnswers.set(of.terminal, answered);
@@ -116,6 +159,9 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
     scroller.scrollTop += group.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 12;
   };
   const queued = new Set(talk && isTurnOpen(talk) ? talk.lines.filter(({ turn, body }) => turn === null && body.kind === 'person').map(({ id }) => id) : []);
+  const atWork = groups.findLast(({ isOpen }) => isOpen);
+  const doing = talk ? doingOf(talk) : null;
+  const newest = groups.at(-1);
   return (
     <div className="relative flex min-h-45 flex-1 flex-col">
       <ChatTranscriptPane
@@ -134,15 +180,15 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
         }}
         onJumpToLatest={follow}
       >
-        <div ref={columnRef} className={cn(COLUMN_CLASS, 'flex flex-col gap-8 pb-5 pt-6 [overflow-anchor:none]')}>
+        <div ref={columnRef} className={cn(COLUMN_CLASS, 'flex flex-col gap-8 mt-auto pb-3 pt-6.5 [overflow-anchor:none]')}>
           {talk && isSomethingMissingAbove(talk, isEarlierLost) ? <p data-testid="talk-earlier" className="text-body leading-body text-[color:var(--color-text-secondary)]">{t(missing.earlier)}</p> : null}
-          <TaskFolder value={folder}><GapClock value={nowMs}>{groups.map((group) => <TalkGroupRows key={group.id} of={of} group={group} isNewest={group === groups.at(-1)} isQueued={queued.has(group.id)} markdown={markdown} onPress={stay} />)}</GapClock></TaskFolder>
-          {children}
+          <TaskFolder value={folder}><GapClock value={nowMs}>{groups.map((group) => <TalkGroupRows key={group.id} of={of} group={group} isNewest={group === newest} isAlone={groups.length === 1} doing={group === atWork ? doing : null} isQueued={queued.has(group.id)} markdown={markdown} onPress={stay} />)}</GapClock></TaskFolder>
+          {children?.({ work: doing !== null && atWork?.rows.at(-1)?.kind === 'steps', answer: newest?.answer != null && newest.end !== null })}
         </div>
       </ChatTranscriptPane>
       {pinned ? (
-        <div className="absolute inset-x-0 top-0 z-2 bg-[color:var(--color-elevated)]">
-          <button type="button" data-testid="talk-pinned" onClick={() => goTo(pinned.id)} className={cn(COLUMN_CLASS, 'block h-9 truncate border-b border-[color:var(--color-divider)] text-right text-body leading-body text-[color:var(--color-text-secondary)] transition-colors hover:text-[color:var(--color-text-primary)]', FOCUS_CLASS)}>{spelledOut(pinned.words)}</button>
+        <div className="absolute inset-x-0 top-0 z-2 border-b border-[color:var(--color-divider)] bg-[color:var(--color-elevated)]">
+          <button type="button" data-testid="talk-pinned" onClick={() => goTo(pinned.id)} className={cn(COLUMN_CLASS, 'block h-9 truncate text-left text-body leading-body text-[color:var(--color-text-secondary)] transition-colors hover:text-[color:var(--color-text-primary)]', FOCUS_CLASS)}>{spelledOut(pinned.words)}</button>
         </div>
       ) : null}
       {file ? <div className="pointer-events-none absolute inset-0 z-10">{file}</div> : null}

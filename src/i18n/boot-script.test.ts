@@ -1,6 +1,7 @@
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 
+import { CHAPTERS } from '@/views/download/lib/play/chapters';
 import { buildBootScript } from './boot-script';
 import { detectLocale } from './detect-locale';
 import { htmlLangOf, LOCALE_META } from './locales';
@@ -70,20 +71,22 @@ describe('boot script', () => {
   });
 
   it('sends an old section link to the overview section that now holds it, before paint', () => {
-    expect(run({ pathname: '/ja/download/', hash: '#faq' }).replaced).toEqual(['/ja/overview/#leaves']);
+    for (const page of ['overview', 'download']) {
+      const from = (hash: string) => run({ pathname: `/ja/${page}/`, hash }).replaced;
+      const top = page === 'download' ? '/ja/overview/' : '';
+      for (const old of ['#faq', '#leaves']) expect(from(old)).toEqual(['/ja/guide/trust/']);
+      expect(from('#teach')).toEqual(['/ja/guide/organization-folder/']);
+      expect(from('#wait')).toEqual([`${top}#waiting`]);
+      expect(from('#same-part')).toEqual([`${top}#overlap`]);
+      expect(from('#git')).toEqual([`${top}#merge`]);
+      expect(from('#review')).toEqual([`${top}#rest`]);
+    }
     expect(run({ pathname: '/ja/download', hash: '#screens' }).replaced).toEqual(['/ja/overview/']);
-    expect(run({ pathname: '/ja/download/', hash: '#source' }).replaced).toEqual(['/ja/overview/']);
-    expect(run({ pathname: '/ko/overview/', hash: '#faq' }).replaced).toEqual(['#leaves']);
-    for (const old of ['#build', '#start', '#loop', '#steps', '#open']) expect(run({ pathname: '/en/overview/', hash: old }).replaced).toEqual(['#map']);
-    expect(run({ pathname: '/en/overview/', hash: '#overlap' }).replaced).toEqual(['#same-part']);
-    for (const old of ['#refund', '#wait']) expect(run({ pathname: '/en/overview/', hash: old }).replaced).toEqual(['#forYou']);
-    expect(run({ pathname: '/en/overview/', hash: '#review' }).replaced).toEqual(['#changes']);
-    for (const page of ['overview', 'download']) expect(run({ pathname: `/en/${page}/`, hash: '#teach' }).replaced).toEqual(['/en/guide/organization-folder/']);
     expect(run({ pathname: '/en/overview/', hash: '#source' })).toMatchObject({ replaced: [], rewritten: ['/en/overview/'] });
-    expect(run({ pathname: '/en/overview/', hash: '#leaves' })).toMatchObject({ replaced: [], rewritten: [] });
+    for (const section of CHAPTERS) expect(run({ pathname: '/en/overview/', hash: `#${section}` })).toMatchObject({ replaced: [], rewritten: [] });
     expect(run({ pathname: '/ja/download/', hash: '#linux' }).replaced).toEqual([]);
     expect(run({ pathname: '/ja/download/' }).replaced).toEqual([]);
-    expect(run({ pathname: '/ja/download/', hash: '#faq', isTauri: true }).replaced).toEqual([]);
+    expect(run({ pathname: '/ja/download/', hash: '#wait', isTauri: true }).replaced).toEqual([]);
   });
 
   it('keeps the redirect on this site when the path begins with two slashes', () => {
