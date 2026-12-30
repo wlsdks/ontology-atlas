@@ -77,22 +77,27 @@ function PageBar({ tab, fieldRef, onGo }: { tab: WebTab; fieldRef: RefObject<HTM
   ]);
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (isImeComposing(event)) return;
+    if (event.key !== 'Enter' && event.key !== 'Escape') return;
+    // WebKit hands a key that no one took to whoever has the keyboard next, which is the page.
+    event.preventDefault();
     if (event.key === 'Enter') onGo(typed);
-    else if (event.key === 'Escape') {
+    else {
       event.stopPropagation();
       setTyped(address);
       webTabs.focus(id);
     }
   };
   return (
-    <div data-testid="work-browser-bar" className="flex min-h-10 flex-none items-start gap-0.5 border-b border-[color:var(--color-divider)] px-1.5 pt-1 pb-1">
-      <IconButton size="sm" label={t('back')} title={t('back')} data-testid="work-browser-back" disabled={!state?.canGoBack} onClick={step('back')}><ArrowLeft aria-hidden size={ICON_SIZE.md} /></IconButton>
-      <IconButton size="sm" label={t('forward')} title={t('forward')} data-testid="work-browser-forward" disabled={!state?.canGoForward} onClick={step('forward')}><ArrowRight aria-hidden size={ICON_SIZE.md} /></IconButton>
-      {state?.isLoading ? (
-        <IconButton size="sm" label={t('stop')} title={t('stop')} data-testid="work-browser-stop" onClick={step('stop')}><X aria-hidden size={ICON_SIZE.md} /></IconButton>
-      ) : (
-        <IconButton size="sm" label={t('reload')} title={t('reload')} data-testid="work-browser-reload" onClick={step('reload')}><RotateCw aria-hidden size={ICON_SIZE.md} /></IconButton>
-      )}
+    <div data-testid="work-browser-bar" className="flex min-h-10 flex-none items-start gap-1.5 border-b border-[color:var(--color-divider)] p-1.5">
+      <div className="flex h-7 flex-none items-center gap-0.5">
+        <IconButton size="sm" label={t('back')} title={t('back')} data-testid="work-browser-back" disabled={!state?.canGoBack} onClick={step('back')}><ArrowLeft aria-hidden size={ICON_SIZE.md} /></IconButton>
+        <IconButton size="sm" label={t('forward')} title={t('forward')} data-testid="work-browser-forward" disabled={!state?.canGoForward} onClick={step('forward')}><ArrowRight aria-hidden size={ICON_SIZE.md} /></IconButton>
+        {state?.isLoading ? (
+          <IconButton size="sm" label={t('stop')} title={t('stop')} data-testid="work-browser-stop" onClick={step('stop')}><X aria-hidden size={ICON_SIZE.md} /></IconButton>
+        ) : (
+          <IconButton size="sm" label={t('reload')} title={t('reload')} data-testid="work-browser-reload" onClick={step('reload')}><RotateCw aria-hidden size={ICON_SIZE.md} /></IconButton>
+        )}
+      </div>
       <Input
         ref={fieldRef}
         {...AS_AN_ADDRESS}
@@ -100,14 +105,16 @@ function PageBar({ tab, fieldRef, onGo }: { tab: WebTab; fieldRef: RefObject<HTM
         data-testid="work-browser-address"
         size="sm"
         value={typed}
-        error={tab.refused ? t(tab.refused === 'not-an-address' ? 'notAnAddress' : 'notOpened') : undefined}
+        error={tab.refused && typed !== address ? t(tab.refused === 'not-an-address' ? 'notAnAddress' : 'notOpened') : undefined}
         onChange={(event) => setTyped(event.target.value)}
         onMouseDown={takeWhole}
         onFocus={(event) => event.target.select()}
         onKeyDown={onKeyDown}
-        className="mx-1 min-w-0 flex-1 py-1.5"
+        className="min-w-0 flex-1"
       />
-      <IconButton size="sm" label={t('openOutside')} title={t('openOutside')} data-testid="work-browser-outside" disabled={address === ''} onClick={() => webTabLink.openInOwnBrowser(address)}><SquareArrowOutUpRight aria-hidden size={ICON_SIZE.md} /></IconButton>
+      <div className="flex h-7 flex-none items-center">
+        <IconButton size="sm" label={t('openOutside')} title={t('openOutside')} data-testid="work-browser-outside" disabled={address === ''} onClick={() => webTabLink.openInOwnBrowser(address)}><SquareArrowOutUpRight aria-hidden size={ICON_SIZE.md} /></IconButton>
+      </div>
     </div>
   );
 }
@@ -163,7 +170,9 @@ function Start({ tab, terminals, fieldRef, onGo }: { tab: WebTab; terminals: rea
         hint={pagesStandInAtlas() ? undefined : t(tab.wentOutside ? 'wentOutside' : 'opensOutside')}
         onChange={(event) => setTyped(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter' && !isImeComposing(event)) onGo(typed);
+          if (event.key !== 'Enter' || isImeComposing(event)) return;
+          event.preventDefault();
+          onGo(typed);
         }}
       />
       {ports && ports.length > 0 ? (
