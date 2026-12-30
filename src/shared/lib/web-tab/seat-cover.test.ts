@@ -38,3 +38,10 @@ it('takes a picture for a dialog or a moving edge, and none for a toast', () => 
   add('<div role="dialog" aria-modal="true"></div>', [400, 200, 400, 200]);
   expect(isWhollyCovered()).toBe(true);
 });
+
+it('leaves room for a notice that hangs over the page', () => {
+  const stage = add('<div></div>', [300, 80, 900, 720]);
+  add('<p role="alert"></p>', [320, 90, 304, 40]);
+  add('<p role="alert"></p>', [40, 90, 200, 40]);
+  expect(placeOf(stage).holes).toEqual([{ x: 20, y: 10, width: 304, height: 40, radius: 0 }]);
+});
