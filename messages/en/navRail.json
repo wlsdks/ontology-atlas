@@ -52,5 +52,6 @@
   "flow": "Flow",
   "today": "Today",
   "needsInputBadge": "{count, plural, one {# needs you} other {# need you}}",
-  "thisComputer": "This computer"
+  "thisComputer": "This computer",
+  "siteMenu": "Menu"
 }

@@ -24,7 +24,7 @@ const ROW = 'flex min-h-13 w-full items-center text-title leading-title';
  * profiles. It is a `details`, so it opens without the page's code. A press beside it or Escape closes it.
  */
 export function PhoneMenu({ pages, current, params }: PhoneMenuProps) {
-  const t = useTranslations('gatewayNav');
+  const t = useTranslations('navRail');
   const menu = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
@@ -45,7 +45,7 @@ export function PhoneMenu({ pages, current, params }: PhoneMenuProps) {
   return (
     <details ref={menu} onKeyDown={closeOnEscape} data-testid="site-menu" className="group ml-auto md:hidden">
       <summary
-        aria-label={t('menu')}
+        aria-label={t('siteMenu')}
         className="-mr-2.5 flex size-11 list-none items-center justify-center rounded-chip text-[color:var(--color-text-primary)] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[color:var(--color-indigo-focus-ring)] [&::-webkit-details-marker]:hidden"
       >
         <Menu size={ICON_SIZE.lg} aria-hidden className="size-5 group-open:hidden" />
