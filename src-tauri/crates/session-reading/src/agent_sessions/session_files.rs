@@ -597,7 +597,7 @@ impl FoundSubagents {
     ) -> SubagentsRead {
         let runs = self.running.iter().filter_map(|id| {
             let subagent = followed.get(id)?;
-            subagent.run(numbers.of(id), reading)
+            subagent.run(id, numbers.of(id), reading)
         });
         SubagentsRead {
             status: self.status,

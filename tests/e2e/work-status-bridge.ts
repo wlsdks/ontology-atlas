@@ -365,7 +365,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       const { steps: _steps, ...rest } = each;
       const { subagents } = rest;
       if (!subagents) return rest;
-      return { ...rest, subagents: { ...subagents, running: subagents.running.map(({ steps: _runSteps, task: _task, ...run }) => run) } };
+      return { ...rest, subagents: { ...subagents, running: subagents.running.map(({ steps: _runSteps, task: _task, id: _id, ...run }) => run) } };
     };
     /**
      * A stand-in for Rust's reduction: the lead-in (`cd`, `export`) dropped, the first command left
@@ -1107,6 +1107,8 @@ const syncSteps = (words: string[]): StepFixture[] =>
 
 export interface SubagentFixture {
   number: number;
+  /** Under which its conversation tells its steps. */
+  id?: string;
   task: string;
   /** Steps, oldest first; the last runs when its `endedAgoS` is `null`. */
   steps: StepFixture[];
@@ -1124,6 +1126,7 @@ export const subagentAt = (nowMs: number, run: SubagentFixture): SubagentRun => 
     lastRecordAtMs: last ? (last.endedAtMs ?? last.startedAtMs) : null,
     toolUses: [],
     number: run.number,
+    ...(run.id === undefined ? null : { id: run.id }),
     task: run.task,
     steps: { recent, background: [], question: null, contextTokens: null },
   };

@@ -44,9 +44,9 @@ const stepOf = (left: Left): 'commit' | 'push' | 'merge' | null => {
 };
 
 /** What is left to do, a card for each worktree: at rest the act and the words for it, and while the agent works only where its work is. */
-export function LeftToDo({ trees, base, isAtRest, saysNothingLeft = false }: { trees: readonly LeftTree[]; /** The base branch's name. */ base: string; /** Whether nobody works in it now. */ isAtRest: (tree: LeftTree) => boolean; saysNothingLeft?: boolean }) {
+export function LeftToDo({ trees, base, isAtRest, saysNothingLeft = false, onlyToDo = false }: { trees: readonly LeftTree[]; /** The base branch's name. */ base: string; /** Whether nobody works in it now. */ isAtRest: (tree: LeftTree) => boolean; saysNothingLeft?: boolean; /** Leaves out what nothing can be done about yet, as while an agent works on it. */ onlyToDo?: boolean }) {
   const t = useTranslations('workStatus.left');
-  const cards = trees.filter(isLeft);
+  const cards = trees.filter((tree) => isLeft(tree) && (!onlyToDo || (isAtRest(tree) && stepOf(tree.left) !== null)));
   const rest = saysNothingLeft ? trees.filter((tree) => !isLeft(tree)) : [];
   return (
     <>
