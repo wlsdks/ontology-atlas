@@ -113,6 +113,17 @@ describe('Button busy', () => {
     expect(screen.queryByText('Saving…')).toBeNull();
   });
 
+  it('never says the next act is under way for the work of the one before it', () => {
+    const { rerender } = render(<Button busy busyLabel="Bringing it back…">Bring back</Button>);
+    rerender(<Button busy={false} busyLabel="Clearing…">Clear</Button>);
+    const button = screen.getByRole('button', { name: 'Clear' });
+    expect(button).not.toHaveAttribute('aria-busy');
+    rerender(<Button busy busyLabel="Clearing 1 of 2…">Clear</Button>);
+    wait(BUSY_LABEL_DELAY_MS);
+    rerender(<Button busy busyLabel="Clearing 2 of 2…">Clear</Button>);
+    expect(button).toHaveAccessibleName('Clearing 2 of 2…');
+  });
+
   it('says at once what was already under way when it appeared', () => {
     render(save(true));
     expect(screen.getByRole('button')).toHaveAccessibleName('Saving…');
