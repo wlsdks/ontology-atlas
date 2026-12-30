@@ -81,6 +81,7 @@
     "turn": "{at} / {of}",
     "stopping": "清除完这个文件夹后停止",
     "awaiting": "正在等待空间恢复",
+    "removedCount": "已删除 {count} 个工作树",
     "freed": "已腾出 {size} GB",
     "again": "重新清除 {size} GB",
     "merged": "要删除的工作树和分支",

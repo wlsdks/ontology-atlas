@@ -70,7 +70,7 @@ export function WorktreeLineRow({ line, activity, baseBranch, selected, onSelect
     missing: () => t('worktree.missing'),
   };
   const standing = [
-    activity?.behind && baseBranch ? t('trees.behind', { count: activity.behind, base: baseBranch }) : null,
+    activity?.behind && baseBranch ? t('trees.behind', { count: activity.behind, base: worktree.branch === baseBranch ? `origin/${baseBranch}` : baseBranch }) : null,
     worktree.lastCommitAt === null ? null : t('trees.committed', { age: t('age.ago', { age: commitAge(nowMs - worktree.lastCommitAt * 1000) }) }),
   ].filter(Boolean).join(', ');
   const readAtMs = activity?.readAtMs;

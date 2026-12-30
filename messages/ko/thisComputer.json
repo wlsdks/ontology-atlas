@@ -81,6 +81,7 @@
     "turn": "{at} / {of}",
     "stopping": "이 폴더까지만 비워요",
     "awaiting": "공간이 돌아오는 중",
+    "removedCount": "워크트리 {count}개를 지웠어요",
     "freed": "{size} GB 비웠어요",
     "again": "{size} GB 다시 비우기",
     "merged": "지울 워크트리와 브랜치",

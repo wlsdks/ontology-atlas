@@ -81,6 +81,7 @@
     "turn": "{at} / {of}",
     "stopping": "Stopping after this folder",
     "awaiting": "Space is coming back",
+    "removedCount": "{count, plural, one {# worktree removed} other {# worktrees removed}}",
     "freed": "{size} GB freed",
     "again": "Try {size} GB again",
     "merged": "Worktrees and branches to remove",

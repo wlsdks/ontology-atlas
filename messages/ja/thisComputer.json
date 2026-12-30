@@ -81,6 +81,7 @@
     "turn": "{at} / {of}",
     "stopping": "このフォルダーで止めます",
     "awaiting": "空きが戻るのを待っています",
+    "removedCount": "ワークツリーを{count}件削除しました",
     "freed": "{size} GB空きました",
     "again": "{size} GBをもう一度削除",
     "merged": "削除するワークツリーとブランチ",
