@@ -1,12 +1,15 @@
 //! Names the code that makes a note's row (`src/producer.rs`) as `OPEN_FOLDER_ROWS_PRODUCER`.
 
-use std::path::Path;
+use std::path::PathBuf;
 
 #[path = "src/producer.rs"]
 mod producer;
 
 fn main() {
-    let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+    // Asked as it runs: a compiler cache hands one checkout the script another one built.
+    let here = PathBuf::from(
+        std::env::var_os("CARGO_MANIFEST_DIR").expect("cargo names the crate's folder"),
+    );
     let crates = here.join("..");
     let lock = here.join("../../Cargo.lock");
     for folder in producer::ROW_MAKERS {
