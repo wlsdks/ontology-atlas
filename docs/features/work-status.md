@@ -93,7 +93,7 @@ on the right, under
   that waits in a tab leads there from its row.
 - **Browser tab.** **+** › **Browser** opens a tab after the terminals. It begins with an address field and, under it, the ports that programs
   in this task's (or this folder's) terminals serve. An address is a web address, or a port of this computer such as `3000/cart`; a word is not searched for. The bar has back, forward, reload and
-  **Open in my browser**; `⌘L` goes to the address. The address is that of the page that stands: one that was asked for is
+  **Open in my browser**; `⌘L` goes to the address, and `Escape` from there puts the keyboard into the page, which `Tab` does not reach. The address is that of the page that stands: one that was asked for is
   named as opening beside it until it comes, and none shows with a name in front of its host. A page takes no whole screen, no mouse and no keyboard unless a person pressed in it or came to it, floats no video, and a link opens no other app. Atlas's own keys keep working while the page has the keyboard. A page that does not come says why
   and offers **Try again**. Each tab has a private store: closing the tab, without a question, ends its process and forgets its sign-ins, and
   quitting Atlas closes them all. A link that asks for a new window opens in the same tab; a download is not taken, and a line offers the person's own browser
