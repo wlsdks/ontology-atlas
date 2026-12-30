@@ -41,7 +41,7 @@ paths:
 
 # Workshop's written exceptions to local-first reads
 
-Eight of Workshop's sections of `surface-exceptions.md`, which owns the order,
+Nine of Workshop's sections of `surface-exceptions.md`, which owns the order,
 the other exceptions and the rule for adding one; numbering and meaning are its.
 
 ## Reading the person's own processes and the agents among them
@@ -271,3 +271,18 @@ The thirtieth, `work-tickets` (`docs/specs/2026-12-28-tickets-agents-write.md`;
 | Gate, record | `src-tauri/crates/work-tickets/tests/`, `src-tauri/crates/mcp-server/tests/writes_tickets.rs`, the tests in `src-tauri/src/compositions/tickets/`; `4c537888` |
 
 Another place, field with a person's words, reader or Git command needs a record.
+
+## Work: the icon a project ships
+
+The thirty-first, `project-picture`, for the page at `/work-status`:
+
+| | |
+|---|---|
+| Read | the first of eight fixed icon names in ten fixed folders of a project (`src-tauri/crates/worktree-files/src/project_picture.rs`): a regular file of at most 1 MiB, on this disk, that no link leads to |
+| When | once a project while the page runs, in a folder the person granted; it starts no process |
+| Returned | the bytes and their kind, only where they are an SVG, a PNG or an ICO |
+| Kept | by the page, a drawing of 56 pixels until Atlas closes; nothing stored |
+| Never | a folder listed; another name; a script of an SVG run or an address in it asked, since it is drawn as an image |
+| Gate, record | the tests beside it, `no_read_answers_for_a_folder_nobody_granted`; `5bb7acfd` |
+
+Another name of another kind of file needs a record.

@@ -13,6 +13,8 @@ declare module '@/shared/lib/atlas-client/call' {
     build_output_rule_news: { kind: 'fetch'; input: BuildOutputRuleNewsInput; output: RuleNews; code: never };
     /** Ends a clear of build output after the folder being cleared. */
     build_output_stop: { kind: 'cue'; input: BuildOutputStopInput; output: null; code: never };
+    /** The icon a project ships, from the few places a project keeps one; none where it has none. */
+    project_picture: { kind: 'fetch'; input: ProjectPictureInput; output: ProjectPicture | null; code: never };
     /** What one worktree is doing: its newest commits beyond the base branch, its uncommitted files, and how far it stands from the base and from its remotes. */
     work_status_activity: { kind: 'fetch'; input: WorkStatusActivityInput; output: WorktreeActivity | null; code: never };
     /** A stamp for each worktree that moves when it commits, switches branch or stages a change, when its branch is pushed and when the base moves. */
@@ -658,6 +660,8 @@ rest: RestOfPrograms | null,
  */
 agents: Array<AgentElsewhere>, };
 
+export type PictureKind = "svg" | "png" | "ico";
+
 /**
  * What a program without an app is to a person who does not know its name. A closed list: every other
  * program goes by its own name.
@@ -730,6 +734,14 @@ export type ProgramIcon = {
  * not switched on.
  */
 png: string | null, };
+
+export type ProjectPicture = { kind: PictureKind,
+/**
+ * The file as it is.
+ */
+base64: string, };
+
+export type ProjectPictureInput = { repositoryPath: AskedRepository, };
 
 export type PulseStep = {
 /**

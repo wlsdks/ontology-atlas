@@ -61,7 +61,7 @@ on the right, under
   the lines away. What is typed before the shell is ready goes behind the line; a shell that asks something at its
   start gets no line, and the terminal says so. Claude Code opens in a new tab where the project's account was changed
   since. An agent started so is an ordinary program: no worktree and no task, and its row leaves the list as it ends.
-- **The list.** Each open project is a ground of its own, in the folder's order until the person drags one by its name or moves it with `⌥↑` and `⌥↓`: its first letter as a sign, its name, and
+- **The list.** Each open project is a ground of its own, in the folder's order until the person drags one by its name or moves it with `⌥↑` and `⌥↓`: its own icon as a sign, or its first letter where the project ships none, its name, and
   under it the branch its own folder is on. A press on it opens that folder's terminals. The
   branch is read again as the window comes back, each minute, and once what ran in one of those terminals is over. A line comes down from the sign:
   an agent that runs in a tab of the project's own folder stands on the line, and each worktree branches off it. The

@@ -7,6 +7,7 @@ import { IconButton } from '@/shared/ui';
 import { MiddleCut } from '@/shared/ui/middle-cut-name/middle-cut-name';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
+import { ProjectSign } from '../ProjectSign';
 import { StateGlyph } from '../StateGlyph';
 import { FOCUS_CLASS } from '../work-classes';
 import type { ProjectGroup } from './project-groups';
@@ -41,9 +42,7 @@ export function ProjectHead({ group: { path, name, isOpen, rows }, branch, isSho
   const quiet = isLit ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]';
   const words = (
     <>
-      <span aria-hidden className="grid size-7 flex-none place-items-center rounded-chip bg-[color:var(--color-overlay-3)] text-body leading-body font-[var(--font-weight-strong)]">
-        {[...name][0]?.toUpperCase()}
-      </span>
+      <ProjectSign path={path} name={name} />
       <span className="grid min-w-0">
         <span data-testid="work-project-name" className="flex min-w-0 text-body-lg leading-body font-[var(--font-weight-strong)]"><MiddleCut name={name} keepEnd={8} wholeUpTo={20} /></span>
         {/* Its place is kept until it is read, so that the name does not move. */}

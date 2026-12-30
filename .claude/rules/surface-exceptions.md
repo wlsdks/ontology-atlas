@@ -20,8 +20,8 @@ outside the vault, in decision order: what it may read, run, send or write, its
 gate and its record (`surfaces.md` owns the bridge roster). Another exception
 needs a decision record and a section here.
 
-Eight of Workshop's (the third, fifth, sixth, ninth, thirteenth, fourteenth,
-twentieth and thirtieth) live in `surface-exceptions-workshop.md`, in the same order and
+Nine of Workshop's (the third, fifth, sixth, ninth, thirteenth, fourteenth,
+twentieth, thirtieth and thirty-first) live in `surface-exceptions-workshop.md`, in the same order and
 numbering; a folder a Workshop slice creates adds its path to that file in the
 same commit. The fifteenth, a terminal profile's Claude login, is gone
 (`cbd5ffbb`): no code reads a Claude sign-in.
