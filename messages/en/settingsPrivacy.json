@@ -18,7 +18,7 @@
     "automatic": "Automatic",
     "press": "When you press",
     "agent-use": "When an agent uses it",
-    "menu-bar": "When you open the Mac menu bar panel"
+    "menu-bar": "When you open the Mac menu bar panel or Usage"
   },
   "destinations": {
     "your-runner-address": "Local model server address you entered",

@@ -566,6 +566,13 @@ fn register_operations<R: tauri::Runtime>(
         app.state::<app_shell::projects_folder::ProjectsFolder>()
             .desk(),
     );
+    let asked = app.clone();
+    compositions::codex_plan::operations::register(
+        catalogue,
+        &compositions::codex_plan::reads::Reads::of(move |asks| {
+            app_shell::plan_use::codex_told(&asked, asks)
+        }),
+    );
     compositions::opens_with_mac::operations::register(
         catalogue,
         &compositions::opens_with_mac::reads::Reads::of(login_opening),

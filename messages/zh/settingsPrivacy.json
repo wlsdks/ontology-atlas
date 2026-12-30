@@ -18,7 +18,7 @@
     "automatic": "自动",
     "press": "按下时",
     "agent-use": "智能体使用时",
-    "menu-bar": "打开 Mac 菜单栏面板时"
+    "menu-bar": "打开 Mac 菜单栏面板或用量面板时"
   },
   "destinations": {
     "your-runner-address": "你填写的本地模型服务器地址",

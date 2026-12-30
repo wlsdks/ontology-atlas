@@ -398,7 +398,7 @@
       "afterFirstTask": "작업을 한 번 시작하면 5시간과 주간 사용량이 보여요",
       "none": "지난 답에 사용량이 없었어요. 작업에서 다음 답을 받으면 다시 확인해요",
       "codex": "Codex 사용량은 아직 볼 수 없어요",
-      "codexInMenuBar": "사용량은 메뉴 막대에서 볼 수 있어요"
+      "codexInMenuBar": "사용량은 메뉴 막대와 왼쪽 아래 사용량 패널에서 볼 수 있어요"
     },
     "refused": {
       "otherAccount": "다른 계정의 폴더예요.",

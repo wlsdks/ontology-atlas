@@ -6,6 +6,9 @@ use atlas_contract::Moment;
 
 const DAY_MIN: i64 = 24 * 60;
 
+/// The agent that is asked, as [`Plan::agent`] has it.
+pub const CODEX: &str = "Codex";
+
 /// What one account of an agent has used of its plan.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Plan {

@@ -25,5 +25,9 @@
   "fiveHour": "5 小时",
   "weekly": "每周",
   "terminalAccount": "终端账户",
-  "worktreesTitle": "{says, select, none {{count} 个} other {{count} 个 · {says}}}"
+  "worktreesTitle": "{says, select, none {{count} 个} other {{count} 个 · {says}}}",
+  "askingCodex": "正在询问 Codex",
+  "hours": "{count} 小时",
+  "days": "{count} 天",
+  "limit": "限额"
 }

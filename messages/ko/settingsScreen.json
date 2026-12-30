@@ -35,8 +35,8 @@
   "opensWithMacTurnedOff": "시스템 설정에서 꺼져 있어요. 켬을 누르면 그 설정이 열려요.",
   "opensWithMacRefused": "macOS가 바꾸지 못했어요. 시스템 설정 › 일반 › 로그인 항목을 확인해 주세요.",
   "opensWithMacKeywords": "로그인, 시작, 자동 실행, 부팅, 메뉴 막대",
-  "planUseLabel": "메뉴 막대에 사용 한도 보기",
-  "planUseCaption": "메뉴 막대를 열 때 Codex가 OpenAI에 물어봐요.",
+  "planUseLabel": "사용 한도 보기",
+  "planUseCaption": "메뉴 막대, 그리고 왼쪽 아래 사용량 패널의 Codex에 보여요. 열 때 Codex가 OpenAI에 물어봐요.",
   "planUseKeywords": "사용 한도, 사용량, 요금제, Claude, 클로드, Codex, 코덱스, 메뉴 막대",
   "viewModeKeywords": "보기 모드 개발 일반 쉬운 말 컴포넌트 접기",
   "groups": {

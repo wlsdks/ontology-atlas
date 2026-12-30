@@ -35,8 +35,8 @@
   "opensWithMacTurnedOff": "It is turned off in System Settings. Press On to open that page.",
   "opensWithMacRefused": "macOS did not take this. Look in System Settings › General › Login Items.",
   "opensWithMacKeywords": "login, startup, start, launch, menu bar, automatically",
-  "planUseLabel": "Plan use in the menu bar",
-  "planUseCaption": "Codex asks OpenAI as you open the menu bar panel.",
+  "planUseLabel": "Plan use",
+  "planUseCaption": "In the menu bar panel, and for Codex in the usage panel. Codex asks OpenAI as you open either.",
   "planUseKeywords": "plan, limit, quota, usage, Claude, Codex, menu bar",
   "viewModeKeywords": "view mode developer general plain language components fold",
   "groups": {
