@@ -126,8 +126,11 @@ jobs:
       # unsoundness warnings. GTK3's glib advisory is Linux-only in Tauri's tree.
       # It runs without a token: the check-run action it replaced failed trains
       # with "Not Found" while updating its own check run, after finding nothing.
+      # RUSTSEC-2026-0724: another program of the same Linux login can cut Atlas off from D-Bus. Tauri's
+      # notification, opener and single-instance plugins and the key store ask for zbus 5, which has no fix.
+      # Drop it once z-galaxy/zbus#2264 or tauri-apps/plugins-workspace#3716 is released.
       - name: Audit Rust dependencies
-        run: cargo audit --file src-tauri/Cargo.lock --deny unsound --ignore RUSTSEC-2024-0429
+        run: cargo audit --file src-tauri/Cargo.lock --deny unsound --ignore RUSTSEC-2024-0429 --ignore RUSTSEC-2026-0724
 
   # Rustfmt reads the same files on every OS, so it runs once, on the cheapest runner, beside the
   # plan and on every run; a formatting slip fails the run within a minute. No job waits for it:
