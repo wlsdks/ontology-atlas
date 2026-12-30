@@ -60,6 +60,8 @@ export interface WorkListProps {
   projectNameOf: (repository: string) => string;
   /** The account of an agent where it has several, else what the agent is called. */
   agentNameOf: (row: WorkRow) => string | null;
+  /** Several accounts work here, so a row's mark alone does not say whose agent it is. */
+  tellsAccounts: boolean;
   changesOf: (task: StartedTask) => TaskChangesRead | null;
   /** What the screen says of its own reads, at the list's foot. */
   notice: ReactNode;
@@ -78,7 +80,7 @@ const STANDINGS = ['waits', 'works', 'rests'] as const;
 const sessionRow = (session: ListRow): WorkRow => ({ kind: 'session', key: session.key, session });
 
 /** The projects with their tasks, who waits first in each; the agents started elsewhere. */
-export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cameOf, isNewShown, projects, openFolder, branchOf, onOpenFolder, onChooseFolder, continuesThere, state, spellOf, nameOf, projectNameOf, agentNameOf, changesOf, notice, onNew, onChoose, onContinue, onPutBack, onGone, ref }: WorkListProps) {
+export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cameOf, isNewShown, projects, openFolder, branchOf, onOpenFolder, onChooseFolder, continuesThere, state, spellOf, nameOf, projectNameOf, agentNameOf, changesOf, notice, onNew, onChoose, onContinue, onPutBack, onGone, ref, tellsAccounts }: WorkListProps) {
   const t = useTranslations('workStatus.startWork');
   const { nowMs } = monitor;
   const elsewhereId = useId();
@@ -127,6 +129,7 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
       held={held}
       project={!isByProject && groups.length > 1 && !outside.some(({ key }) => key === row.key) ? projectNameOf(row.kind === 'task' ? row.task.repository : placeOf(row.session)) : null}
       agentName={agentNameOf(row)}
+      isAgentNameSeen={tellsAccounts || row.session?.agent.tool === 'atlas'}
       isStopping={state.stopping.has(row.key)}
       stayedListed={state.refusal?.task === row.key && state.refusal.why.is === 'lineStays'}
       endedAtMs={state.endedAtMs[row.key] ?? null}

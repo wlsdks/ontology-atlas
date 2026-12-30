@@ -577,6 +577,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
             standsOf={standsOf}
             cameOf={cameOf}
             agentNameOf={agentNameOf}
+            tellsAccounts={accounts.length > 1}
             changesOf={changesOf}
             nameOf={nameOf}
             projectNameOf={projectNameOf}
