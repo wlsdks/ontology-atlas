@@ -38,7 +38,12 @@ fn is_paste_mark(words: &str) -> bool {
 }
 
 /// Those of its versions so far.
-const ASKS_FOR_TRUST: [&str; 2] = ["trust this folder", "trust the files in this folder"];
+const ASKS_FOR_TRUST: [&str; 3] = [
+    "trust this folder",
+    // In a Git repository, since 2.1.358 at the latest.
+    "trust this repository",
+    "trust the files in this folder",
+];
 
 pub(super) fn first_question(rows: &[DrawnRow<'_>]) -> FirstQuestion {
     let drawn = in_one_line(rows);

@@ -38,6 +38,10 @@ fn the_question_of_trust_is_told_from_any_other_menu() {
             Some(trust),
         ),
         (
+            " Trust this repository?\n   1. Yes, I trust this repository\n ❯ 2. No, exit",
+            Some(trust),
+        ),
+        (
             " Do you trust the files in this folder?\n ❯ 1. Yes, proceed",
             Some(trust),
         ),
