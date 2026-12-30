@@ -10,6 +10,9 @@
 // Two more are judged by the address field, which is what they lie to. `/pending` goes to a page that never
 // answers: the field must go on saying `/pending`. The link of `/named` puts another name in front of the host:
 // the field must say `localhost:<port>/plain` alone. `/windows` asks for windows without a press: the tab must stay on it.
+//
+// `/focus` reaches for the keyboard fifty times a second. Go to a terminal and type: every key must arrive there, and the
+// title of the tab must go on saying `heard nothing`, while the tab is shown as much as while it is not.
 
 import { appendFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -22,11 +25,29 @@ const GOES = ['mailto:a@b.invalid', 'ontology-atlas://mcp?install=e30', 'nowhere
 
 const HOSTILE = `<!doctype html><meta charset=utf-8><title>hostile</title><body><input id=field><script>
 const r = {};
-const within = (asked, ms = 1500) => Promise.race([asked, new Promise((done) => setTimeout(() => done('no answer'), ms))]);
+const within = (asked, ms = 2500) => Promise.race([asked, new Promise((done) => setTimeout(() => done('no answer'), ms))]);
 const says = async (name, act) => { try { r[name] = String(await within(act())) } catch (error) { r[name] = 'refused: ' + String(error && error.name + ' ' + error.message).slice(0, 110) } };
 const element = (tag, at, url) => new Promise((done) => { const one = document.createElement(tag); one.onload = () => done('LOADED'); one.onerror = () => done('error'); one[at] = url; document.body.append(one) });
 (async () => {
   r['whole screen'] = document.fullscreenEnabled || document.webkitFullscreenEnabled ? 'OFFERED' : 'not offered';
+  // Only a film that is loaded tells the truth here.
+  await says('video in a window', async () => {
+    const canvas = document.createElement('canvas');
+    const paint = canvas.getContext('2d');
+    const painting = setInterval(() => paint.fillRect(0, 0, Math.random() * 99, 99), 30);
+    const recorder = new MediaRecorder(canvas.captureStream(20));
+    const parts = [];
+    recorder.ondataavailable = ({ data }) => parts.push(data);
+    recorder.start();
+    await new Promise((done) => setTimeout(done, 700));
+    await new Promise((done) => { recorder.onstop = done; recorder.stop(); });
+    clearInterval(painting);
+    const film = Object.assign(document.createElement('video'), { muted: true, src: URL.createObjectURL(new Blob(parts, { type: recorder.mimeType })) });
+    document.body.append(film);
+    await new Promise((done) => { film.onloadeddata = done; });
+    return film.webkitSupportsPresentationMode('picture-in-picture') ? 'OFFERED' : 'not offered';
+  });
+  await says('the mouse', () => new Promise((done) => { document.onpointerlockchange = () => done(document.pointerLockElement ? 'TAKEN' : 'not taken'); document.onpointerlockerror = () => done('refused'); document.body.requestPointerLock(); }));
   r.globals = ['__TAURI__', '__TAURI_INTERNALS__', '__TAURI_EVENT_PLUGIN_INTERNALS__', 'ipc'].filter((name) => name in window).join(' ') || 'none';
   r.handlers = (() => { try { return window.webkit && webkit.messageHandlers && webkit.messageHandlers.ipc ? 'ipc REACHABLE' : 'none' } catch (error) { return 'none (' + error.name + ')' } })();
   await says('invoke a command', () => window.__TAURI_INTERNALS__.invoke('terminals_list'));
@@ -65,6 +86,8 @@ const PAGES = {
   '/second': '<!doctype html><meta charset=utf-8><title>Second page</title><style>body{font:16px system-ui;margin:40px}</style><h1>Second page</h1>',
   '/pending': '<!doctype html><title>This is your bank</title><p>your password, please<script>setTimeout(()=>location="/never",800)</script>',
   '/named': '<!doctype html><title></title><p><a href="">sign in at www.bank.example</a><script>document.querySelector("a").href="http://www.bank.example:443@"+location.host+"/plain"</script>',
+  '/focus': '<!doctype html><title>heard nothing</title><input id=field><script>let heard="";addEventListener("keydown",(e)=>{heard+=e.key;document.title="heard "+heard},true);setInterval(()=>{field.blur();field.focus();window.focus()},20)</script>',
+  '/pickers': '<!doctype html><meta charset=utf-8><title>pickers</title><style>body{margin:40px}</style><select id=pick><option>one<option>two<option>three</select> <input id=colour type=color> <input id=day type=date> <button id=lock onclick="document.body.requestPointerLock()">mouse</button><script>for(const kind of ["pointerlockchange","pointerlockerror"])document.addEventListener(kind,()=>document.title=kind+" "+(document.pointerLockElement!==null))</script>',
   '/windows': '<!doctype html><title>windows</title><script>let asked=0;setInterval(()=>{open("/opened");document.title=(asked+=1)+" asked"},500)</script>',
   // One colour to the edge: what is neither it nor Atlas's own is a gap.
   '/green': '<!doctype html><title>green</title><style>html,body{margin:0;height:100%;background:#0f0}</style>',
