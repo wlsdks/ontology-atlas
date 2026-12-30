@@ -13,31 +13,23 @@ export interface BootScriptOptions {
   storageKey: string;
 }
 
+const holds = (section: string, old: readonly string[]) => Object.fromEntries(old.map((id) => [id, section]));
+
 /**
  * Sections old `/download#…` and `/overview#…` links name, and the section of today's overview that
  * holds what each carried; `''` is the top of the page, and a path is another page of the site.
  */
 export const OLD_OVERVIEW_SECTIONS: Readonly<Record<string, string>> = {
-  faq: 'leaves',
-  screens: '',
-  demo: '',
-  ship: '',
-  source: '',
-  open: 'map',
-  build: 'map',
-  start: 'map',
-  loop: 'map',
-  steps: 'map',
-  search: 'map',
-  overlap: 'same-part',
-  refund: 'forYou',
-  wait: 'forYou',
-  again: 'workStatus',
-  review: 'changes',
-  stock: 'places',
-  tiles: 'places',
-  'every-day': 'places',
+  faq: '/guide/trust/',
+  leaves: '/guide/trust/',
   teach: '/guide/organization-folder/',
+  ...holds('', ['screens', 'demo', 'ship', 'source']),
+  ...holds('tasks', ['again', 'workStatus']),
+  ...holds('waiting', ['refund', 'wait', 'forYou']),
+  ...holds('overlap', ['map', 'open', 'build', 'start', 'loop', 'steps', 'search', 'same-part']),
+  ...holds('merge', ['git']),
+  ...holds('accounts', ['agents']),
+  ...holds('rest', ['review', 'stock', 'tiles', 'every-day', 'places', 'around', 'tickets', 'changes', 'architecture', 'library', 'thisComputer', 'atlasHand', 'myConstellation']),
 };
 
 export function buildBootScript({ htmlLang, defaultLocale, storageKey }: BootScriptOptions): string {

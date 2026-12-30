@@ -113,77 +113,12 @@
       "windows": "Needs {min} or later and a Git repository. Today tasks run with Claude Code, signed in; chat works with Codex too. This beta is unsigned, so SmartScreen may warn you. Tasks and chats have not been tried with a real agent on Windows yet.",
       "linux": "Needs glibc 2.35 or later and a Git repository. Today tasks run with Claude Code, signed in; chat works with Codex too."
     },
-    "filesTitle": "Pick the file for your computer",
-    "opening": {
-      "play": "Play",
-      "pause": "Pause",
-      "replay": "Play again",
-      "another": "Another scene",
-      "shown": {
-        "title": "Hand it over in one line. Check what was left out first.",
-        "lead": "The agent works in a new worktree, so the files in your folder stay as they are. When it finishes, the report it wrote comes first."
-      }
-    }
+    "filesTitle": "Pick the file for your computer"
   },
-  "openings": {
-    "map": {
-      "title": "Hand it to an AI agent. See what it left out.",
-      "legend": "An example. Each dot is one file. The agent writes the report; Atlas does not check it.",
-      "given": "Job",
-      "task": "Orders over $50 still pay shipping. Fix it.",
-      "left": "Left out",
-      "leftWhat": "Order history page",
-      "leftWhy1": "Orders that shipped free",
-      "leftWhy2": "still show a $3 fee.",
-      "unsure": "Not checked",
-      "unsureWhat1": "Real payment page",
-      "unsureWhat2": "Orders paid before today",
-      "alt": "A map of an example shop repository. The agent changed coupon.mjs, total.mjs and total.test.mjs and left out the order history page. It did not check the real payment page or orders paid before today."
-    },
-    "receipt": {
-      "title": "Get a receipt for what your AI agent did.",
-      "legend": "An invented example about a small online shop.",
-      "task": "Orders over $50 still pay shipping. Fix it.",
-      "agent": "Claude Code",
-      "branch": "New branch",
-      "start": "Start",
-      "minutes": "{minutes} min",
-      "took": "Took 18 min",
-      "left": "Left out",
-      "leftWhat": "Order history is not fixed.",
-      "leftWhy1": "Orders that shipped free still",
-      "leftWhy2": "show a $3 fee: history.mjs",
-      "unsure": "Not checked",
-      "unsureWhat1": "Real payment page (no key)",
-      "unsureWhat2": "Orders paid before today",
-      "changed": "Files changed 3",
-      "writtenBy1": "Written by the agent.",
-      "writtenBy2": "Atlas does not check it."
-    },
-    "word": {
-      "title": "Your AI says “All done.” See what it left out.",
-      "legend": "An example. The agent writes the report; Atlas does not check it.",
-      "saidWhen": "Claude Code’s answer after 18 minutes",
-      "word": "All done.",
-      "left": "Left out",
-      "leftWhat": "Order history is not fixed.",
-      "leftWhy": "Orders that shipped free still show a $3 fee."
-    },
-    "window": {
-      "title": "Hand work to an AI agent. Read the report first.",
-      "legend": "An example. The agent writes the report; Atlas does not check it."
-    },
-    "compass": {
-      "title": "Your AI agent writes down what it left out.",
-      "legend": "An example. The needle points to what the agent wrote that it left out; Atlas does not check it.",
-      "left": "Left out",
-      "leftWhat": "Order history page",
-      "leftWhy1": "Orders that shipped free",
-      "leftWhy2": "still show a $3 fee.",
-      "unsure": "Not checked",
-      "unsureWhat1": "Real payment page",
-      "unsureWhat2": "Orders paid before today",
-      "alt": "An example shaped like a compass. Past the files the agent changed, coupon.mjs, total.mjs and total.test.mjs, the needle points to what was left out: the order history page. Opposite are two things not checked: the real payment page, and orders paid before today."
-    }
+  "window": {
+    "title": "Hand work to an AI agent. Read the report first.",
+    "legend": "An example. The agent writes the report; Atlas does not check it.",
+    "alt": "Atlas with example content. An agent’s report on a finished task: one thing left out, the order history page, and one not checked, the real payment page.",
+    "try": "Try this screen yourself"
   }
 }

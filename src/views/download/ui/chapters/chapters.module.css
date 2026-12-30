@@ -1,0 +1,241 @@
+/* One subject fills one view: words at the left, a window of the app at the right. */
+
+.chapter {
+  /* The app's window: as wide as a wide screen lets it be, with a little more air beside it there. */
+  --wide: min(1400px, 100vw - 412px - 2 * max(32px, (100vw - 1400px) * .177));
+
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: max(min(100vh, var(--wide) * .5376 + 240px), 640px);
+  padding: 56px 0;
+  word-break: keep-all;
+}
+
+.chapter > div {
+  display: grid;
+  grid-template-columns: 372px var(--wide);
+  column-gap: 40px;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+.chapter:first-child {
+  margin-top: 100px;
+}
+
+.chapter::before {
+  position: absolute;
+  z-index: -1;
+  inset: -120px 0;
+  background: radial-gradient(980px min(470px, 48vh) at 62% 42%, #343432 0, #262625 42%, rgba(12, 12, 11, 0) 100%);
+  content: '';
+  pointer-events: none;
+}
+
+.words h2 {
+  margin-left: -1px;
+  letter-spacing: -.024em;
+}
+
+/* As large as the longest line of that language is whole in the column. */
+@media (width >= 1100px) {
+  .words h2:lang(en) {
+    font-size: 30px;
+  }
+
+  .words h2:lang(zh) {
+    font-size: 29px;
+  }
+
+  .words h2:lang(ja) {
+    font-size: 26.5px;
+  }
+}
+
+.words h2 b {
+  display: block;
+  font-weight: inherit;
+  white-space: nowrap;
+}
+
+.lead {
+  margin-top: 16px;
+  color: #d2d0c8;
+  font-size: 17px;
+  line-height: 28px;
+  text-wrap: pretty;
+}
+
+.words ol {
+  margin: 24px 0 0 -10px;
+}
+
+.words li button {
+  display: block;
+  width: calc(100% + 10px);
+  min-height: 36px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  color: var(--quiet);
+  font-size: 15px;
+  line-height: 26px;
+  text-align: left;
+  text-wrap: balance;
+  transition: color .4s, background-color .4s;
+}
+
+.words li button:hover {
+  color: #fff;
+}
+
+.words li [aria-current] {
+  background: rgba(255, 255, 255, .085);
+  color: #fff;
+}
+
+.note {
+  margin-top: 20px;
+  color: var(--quiet);
+  font-size: 15px;
+  line-height: 24px;
+  text-wrap: pretty;
+}
+
+.replay {
+  height: 32px;
+  margin: 14px 0 0 -10px;
+  padding: 0 10px;
+  border-radius: 7px;
+  color: #d2d0c8;
+  font-size: 15px;
+  transition: opacity .3s, background-color .15s;
+}
+
+.replay:hover {
+  background: rgba(255, 255, 255, .08);
+  color: #fff;
+}
+
+.off {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.words button:focus-visible {
+  outline: 2px solid #8fb0ea;
+  outline-offset: 2px;
+}
+
+.stage {
+  position: relative;
+  aspect-ratio: 1488 / 800;
+}
+
+.stage noscript {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.pane {
+  composes: window from '../look.module.css';
+  height: 100%;
+  container-type: inline-size;
+}
+
+.glass {
+  composes: glass from '../../lib/play/glass.module.css';
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.front {
+  position: absolute;
+  inset: 0;
+}
+
+@media (width < 1100px) {
+  .chapter {
+    min-height: 0;
+    padding: 72px 0;
+  }
+
+  .chapter:first-child {
+    margin-top: 24px;
+  }
+
+  .chapter::before {
+    inset: 0;
+    background: radial-gradient(420px 380px at 50% 70%, #2e2e2c, rgba(12, 12, 11, 0));
+  }
+
+  .chapter > div {
+    display: block;
+    width: min(358px, calc(100vw - 32px));
+    margin: 0 auto;
+  }
+
+  .words h2 {
+    font-size: calc(min(358px, 100vw - 32px) / 13.9);
+  }
+
+  .lead {
+    margin-top: 12px;
+    font-size: 16px;
+    line-height: 26px;
+  }
+
+  .words ol {
+    margin-top: 12px;
+  }
+
+  .words li button {
+    min-height: 44px;
+    padding: 9px 10px;
+    font-size: 16px;
+  }
+
+  .note {
+    margin-top: 12px;
+  }
+
+  .replay {
+    height: 44px;
+    margin-top: 2px;
+  }
+
+  .stage {
+    aspect-ratio: 358 / var(--slot);
+    margin-top: 8px;
+  }
+
+  .bare {
+    background: none;
+    box-shadow: none;
+  }
+
+  .bare::after {
+    display: none;
+  }
+
+  .bare .glass {
+    overflow: visible;
+    filter: drop-shadow(0 18px 22px rgba(0, 0, 0, .5));
+  }
+}
+
+/* Without the page's code no scene plays, so nothing offers it; the words and the last part stand. */
+@media (scripting: none) {
+  .replay {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .words li button {
+    transition: none;
+  }
+}

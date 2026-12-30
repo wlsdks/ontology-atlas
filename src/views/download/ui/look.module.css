@@ -1,0 +1,163 @@
+/* What the Overview and the download page share: their ground, its light, a window of the app, and the file's button. */
+
+.page {
+  --quiet: #b4b2aa;
+  isolation: isolate;
+  background: #0c0c0b;
+  color: #f3f2ee;
+}
+
+/* These two write no spaces, so a line would break inside a word. Two classes win over `lang-cjk.css`. */
+.page.page:lang(ja) :is(h1, h2, h3, p, a) {
+  word-break: auto-phrase;
+}
+
+.page.page:lang(zh) :is(h1, h2, h3, p) {
+  word-break: keep-all;
+}
+
+.page:lang(zh) {
+  line-break: strict;
+}
+
+/* One broad light behind the window's upper edge; it goes down where the map is the light. */
+.room {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 1240px;
+  background: radial-gradient(1050px 470px at 50% 292px, #494947 0, #3b3b39 24%, #2a2a28 48%, #191918 74%, rgba(12, 12, 11, 0) 100%);
+  transition: opacity .7s cubic-bezier(.32, .02, .16, 1);
+  pointer-events: none;
+}
+
+/* Grain, or so broad a gradient shows its steps. */
+.room::after {
+  position: absolute;
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  mask: linear-gradient(#000 60%, transparent);
+  opacity: .05;
+  content: '';
+}
+
+.lowRoom {
+  opacity: .42;
+}
+
+.window {
+  position: relative;
+  border-radius: 13px;
+  background: #1d1c1b;
+  box-shadow: 0 60px 70px -44px #000, 0 26px 50px -18px rgba(0, 0, 0, .72), 0 2px 5px rgba(0, 0, 0, .5);
+}
+
+/* The light's edge on the glass, brighter above. */
+.window::after {
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(rgba(255, 255, 255, .62), rgba(255, 255, 255, .1) 16px, rgba(255, 255, 255, .07));
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  content: '';
+  pointer-events: none;
+}
+
+.getButton {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  height: 48px;
+  padding: 0 24px;
+  border-radius: 9px;
+  background: #e9e6dd;
+  color: #1b1b19;
+  font-size: 16px;
+  font-weight: 590;
+  white-space: nowrap;
+  transition: background-color .15s;
+}
+
+.getButton:hover {
+  background: #f6f3ea;
+}
+
+.quietLink {
+  color: #d2d0c8;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, .3);
+  text-underline-offset: 4px;
+}
+
+.quietLink:hover {
+  color: #fff;
+  text-decoration-color: currentColor;
+}
+
+.getButton:focus-visible,
+.quietLink:focus-visible {
+  border-radius: 7px;
+  outline: 2px solid #8fb0ea;
+  outline-offset: 3px;
+}
+
+/* A section's title. */
+.heading {
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 42px;
+  letter-spacing: -.022em;
+}
+
+/* A whole phrase is often longer than a phone's line, and would then break before its comma. */
+@media (width < 1100px) {
+  .page.page:lang(zh) p {
+    word-break: normal;
+  }
+}
+
+@media (width < 440px) {
+  .getButton {
+    gap: 8px;
+    padding: 0 12px;
+  }
+
+  .getButton:lang(ja) {
+    font-size: 15px;
+  }
+}
+
+@media (width < 384px) {
+  .getButton {
+    height: auto;
+    min-height: 48px;
+    padding: 6px 8px;
+    font-size: 15px;
+    line-height: 20px;
+    white-space: normal;
+  }
+
+  .getButton:lang(ja) {
+    font-size: 14px;
+  }
+}
+
+@media (width < 1100px) {
+  .heading {
+    font-size: 26px;
+    line-height: 36px;
+  }
+
+  .room {
+    height: 900px;
+    background: radial-gradient(520px 420px at 50% 300px, #434341, #2c2c2a 45%, #191918 75%, rgba(12, 12, 11, 0));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room {
+    transition: none;
+  }
+}

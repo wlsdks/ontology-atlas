@@ -59,7 +59,7 @@ test.describe("the prerendered website", () => {
     });
 
     /**
-     * The Overview names twelve places of the app and says each in a sentence or two, in at most 500 words. A word is a
+     * The Overview's window, its six chapters and the rest of the app by name take at most 700 words. A word is a
      * whitespace-separated run with a letter or digit, read from the document's text nodes, so a separator such as
      * `·` is none. Left out: scripts, styles, `aria-hidden` subtrees and the colophon's legal `<footer>`.
      */
@@ -86,7 +86,7 @@ test.describe("the prerendered website", () => {
           heroControls: words([...hero.querySelectorAll("a, button")]),
         };
       });
-      expect(counts.page, "words in <main>").toBeLessThanOrEqual(500);
+      expect(counts.page, "words in <main>").toBeLessThanOrEqual(700);
       expect(counts.heroProse, "headline and paragraphs of the first screen").toBeLessThanOrEqual(96);
       expect(counts.heroControls, "control labels of the first screen").toBeLessThanOrEqual(20);
     });
