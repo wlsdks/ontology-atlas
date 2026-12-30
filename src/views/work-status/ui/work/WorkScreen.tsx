@@ -86,6 +86,8 @@ const placeKey = () => (isApplePlatform() ? { key: 'j', meta: true, withoutShift
 /** From the page's left edge: the list's button over the list's right end, then the tabs, 8 past the list. */
 const LIST_BUTTON_X = 244;
 const HEAD_X = 288;
+/** What is in it wraps to a line nobody sees once less than its own least width is left, so no name is cut to one letter. */
+const GONE_UNDER_ITS_LEAST_WIDTH = "flex h-4.5 flex-wrap overflow-hidden before:w-0 before:content-['']";
 
 /** Of the open tabs and their panels. */
 const TABS = 'work';
@@ -523,7 +525,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
             nameRef={nameButton}
           />
         ) : elsewhere ? <h2 title={elsewhere.name} className={cn(NAME_CLASS, 'flex items-center')}><span className="truncate">{elsewhere.name}</span></h2> : isNothingChosen && opensTerminal ? <ProjectTabs key={project} project={project} name={projectNameOf(project)} tabs={projectTabs} isLarge={isProjectLarge} startables={startables} idPrefix={TABS} /> : null}
-        {task ? <span title={task.folder} data-testid="work-branch" className="-ml-1 flex min-w-0 max-w-80 shrink-9 items-center gap-1.5 text-[color:var(--color-text-tertiary)]"><GitBranch aria-hidden size={13} className="flex-none" /><span className="truncate font-terminal text-code leading-code [font-variant-ligatures:none]">{task.branch}</span></span> : null}
+        {task ? <span title={task.folder} data-testid="work-branch" className={cn('-ml-1 min-w-0 max-w-80 shrink-9 text-[color:var(--color-text-tertiary)]', GONE_UNDER_ITS_LEAST_WIDTH)}><span className="flex min-w-20 max-w-full items-center gap-1.5"><GitBranch aria-hidden size={13} className="flex-none" /><span className="truncate font-terminal text-code leading-code [font-variant-ligatures:none]">{task.branch}</span></span></span> : null}
         {elsewhere?.agent.tool === 'atlas' ? <span className="flex-none text-body leading-body text-[color:var(--color-text-tertiary)]">{tool('atlas')}</span> : null}
         {task?.rules && !task.rules.refused ? <span data-testid="work-rules" title={task.terminals.some(runsAgent) ? ofRules('whileRuns', { number: task.rules.version }) : undefined} className="flex-none text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">{ofRules('rules', { number: task.rules.version })}</span> : null}
         {place ? <PlaceName name={status('tab.worktrees')} onClose={() => go.openTab('sessions')} /> : null}

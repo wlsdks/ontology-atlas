@@ -41,7 +41,7 @@ export function DiskLine({ run, onCleanUp }: { run: DiskRun | null; onCleanUp: (
   const cacheGb = cacheGbOf(run);
   const words = cacheGb === null ? (disk.isMeasuring ? t('measuring') : null) : cacheGb === 0 ? t('nothing') : t('line', { size: cacheGb });
   return (
-    <div data-testid="computer-disk" className="flex h-9.5 items-center gap-3 whitespace-nowrap pl-51 pt-2.5 text-body leading-body tabular-nums text-[color:var(--color-text-primary)]">
+    <div data-testid="computer-disk" className="flex h-9.5 items-center gap-3 whitespace-nowrap pl-53 pt-2.5 text-body leading-body tabular-nums text-[color:var(--color-text-primary)]">
       {cacheGb ? <ClearableMark /> : null}
       {words === null ? null : <span data-testid="computer-disk-line">{words}</span>}
       <Button size="sm" variant="ghost" data-testid="computer-open-clean-up" onClick={onCleanUp ?? undefined}>{own('view.cleanUp')}</Button>

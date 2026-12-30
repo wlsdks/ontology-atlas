@@ -901,7 +901,7 @@
         "both": "{first}, {second}",
         "nothing-missing": "says nothing is missing",
         "neither-said": "does not say what is missing",
-        "no-report": "ended without a report",
+        "no-report": "ended, no report",
         "failed": "failed, no report",
         "left": "closed while working",
         "not-heard": "Atlas closed, end not heard"
