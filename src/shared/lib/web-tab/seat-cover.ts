@@ -1,7 +1,7 @@
 import type { PageHole, PagePlace } from '@/shared/contract/web-tab';
 
-/** What of Atlas stands over a page for a moment, while the page stays live around it. */
-const OVER = '[data-transient-surface], [data-sonner-toast], [role="tooltip"], [role="alert"], [role="alertdialog"], [aria-modal="true"]';
+/** What of Atlas stands over a page for a moment, while the page stays live around it. A surface with a mark of its own needs no `data-over-page`. */
+const OVER = '[data-transient-surface], [data-sonner-toast], [role="tooltip"], [role="alert"], [role="alertdialog"], [aria-modal="true"], .app-update-card, [data-over-page]';
 /** What dims or moves the whole page: a dialog with its scrim, and an edge under the person's hand. */
 const OVER_ALL = '[aria-modal="true"], [data-transient-surface="sheet"], [role="separator"][data-dragging="true"]';
 

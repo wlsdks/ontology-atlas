@@ -149,7 +149,7 @@ export function MoruFigure({
   return (
     <>
       {carriedTo ? (
-        <span aria-hidden data-testid="moru-ghost" style={cellCorner(feet)} className="pointer-events-none fixed z-20 opacity-28">
+        <span aria-hidden data-testid="moru-ghost" data-over-page="" style={cellCorner(feet)} className="pointer-events-none fixed z-20 opacity-28">
           {size === 32 ? <MoruFace face="portrait" /> : <MoruSprite size={size} state="resting" stepKey={null} held={HELD_CELL.resting} restMoves={false} />}
         </span>
       ) : null}
@@ -157,6 +157,7 @@ export function MoruFigure({
         <span
           aria-hidden
           data-testid="moru-label"
+          data-over-page=""
           style={{ left: feet.x, top: Math.min(feet.y + LABEL_BELOW_FEET, view.height - LABEL_ROOM) }}
           className={cn(
             'pointer-events-none fixed z-20 w-max -translate-x-1/2 text-center text-[length:var(--app-nav-rail-label-size)] leading-caption',
@@ -166,13 +167,14 @@ export function MoruFigure({
           {label}
         </span>
       ) : null}
-      <span aria-hidden data-testid="moru-figure" data-moru-state={state} style={cellCorner(at)} className={cn('pointer-events-none fixed z-20', lifts && '-translate-y-px')}>
+      <span aria-hidden data-testid="moru-figure" data-over-page="" data-moru-state={state} style={cellCorner(at)} className={cn('pointer-events-none fixed z-20', lifts && '-translate-y-px')}>
         {size === 32 ? <MoruFace face={FACE[state]} /> : <MoruSprite size={size} state={state} stepKey={stepKey} held={held} restMoves={restMoves} />}
       </span>
       {dot && !isCarried ? (
         <span
           aria-hidden
           data-testid="moru-dot"
+          data-over-page=""
           style={{ left: at.x + fromFeet.x - 4, top: at.y + fromFeet.y - 4 }}
           className={cn('pointer-events-none fixed z-20 size-2 rounded-full ring-2 ring-[color:var(--color-canvas)]', dot)}
         />
@@ -181,6 +183,7 @@ export function MoruFigure({
         type="button"
         data-testid="moru"
         data-moru-own=""
+        data-over-page=""
         data-toast-wall="bottom"
         data-topology-camera-obstacle="none"
         aria-label={name}
