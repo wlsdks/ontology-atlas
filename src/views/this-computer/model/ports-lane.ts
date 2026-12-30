@@ -1,13 +1,15 @@
 const HOUR_MS = 3_600_000;
 /** How long a lane may be, and how far apart its hours then stand. */
 const SPANS = [[3, 1], [6, 2], [12, 4], [24, 8]] as const;
+/** The hours of a day fall evenly on each of these, so a short lane can take a wider one. */
+const STEPS = [1, 2, 4, 8, 12, 24];
 /** What stands after now. */
 const AFTER_NOW = 80;
 const BAR_AT_LEAST = 12;
 /** Between a bar and a word beside it, and round a word in a bar or at the lane's edge. */
 const GAP = 10;
 const EDGE = 8;
-/** An hour nearer than this to now or to the lane's edge would lie on another word. */
+/** An hour nearer than this to another, to now or to the lane's edge would lie on another word. */
 const HOUR_APART = 40;
 const HOUR_FROM_EDGE = 20;
 
@@ -23,8 +25,9 @@ export interface Lane {
 /** One scale for every server: the shortest that holds the earliest start, at most a day. */
 export function laneOf(startsMs: readonly number[], nowMs: number, width: number): Lane {
   const longest = nowMs - Math.min(nowMs, ...startsMs);
-  const [span, step] = SPANS.find(([hours]) => longest <= hours * HOUR_MS) ?? SPANS[3];
+  const [span, least] = SPANS.find(([hours]) => longest <= hours * HOUR_MS) ?? SPANS[3];
   const now = Math.max(0, width - AFTER_NOW);
+  const step = STEPS.find((each) => each >= least && (each / span) * now >= HOUR_APART) ?? 24;
   const fromMs = nowMs - span * HOUR_MS;
   const xOf = (atMs: number) => (atMs < fromMs ? null : ((atMs - fromMs) / (span * HOUR_MS)) * now);
   const hours: { atMs: number; x: number }[] = [];
