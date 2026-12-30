@@ -1,7 +1,7 @@
 import { createRef } from 'react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import type { OpenAsk, TaskAsk, TaskAsksSnapshot } from '@/shared/contract/task-asks';
 import type { WorktreeRow } from '@/shared/contract/work-status';
@@ -16,6 +16,7 @@ import { FIXTURE_NOW_MS, monitorOf, sessionOf } from '@/widgets/work-monitor/mod
 import type { ListRow, WorkRow } from '@/widgets/work-monitor';
 import { endOf, none, NOW_MS, notSaid, reportOf } from './came/came.fixture';
 import { rowCameOf, type RowCame } from './came/what-came';
+import { hiddenProjects } from './list/list-view';
 import type { TaskSpell } from './TaskState';
 import { WorkList } from './WorkList';
 
@@ -30,7 +31,7 @@ const atlas: RunningAsk = { kind: 'atlas', waitKey: 's:1', question: { kind: 'co
 const waiting = (number: number, ask: RunningAsk): ListRow => ({ ...sessionOf(number, { group: 'needsYou', state: ask.kind === 'atlas' ? 'asks' : 'waitingApproval', ask } satisfies Partial<RunningAgent>), group: 'needsYou' });
 const taskRow = (session: ListRow | null): WorkRow => ({ kind: 'task', key: startedTask.id, task: startedTask, session, here: [] });
 
-function drawList(rows: WorkRow[], continuesThere: string | null = null, changes: TaskChangesRead | null = null, spell: Partial<TaskSpell> = {}, open: { chosen: string; stands: RowStanding; readAtMs?: number } | null = null, came: RowCame | null = null) {
+function drawList(rows: WorkRow[], continuesThere: string | null = null, changes: TaskChangesRead | null = null, spell: Partial<TaskSpell> = {}, open: { chosen: string; stands: RowStanding; readAtMs?: number } | null = null, came: RowCame | null = null, takenOffAtMs: Record<string, number> = {}) {
   const list = (shown: WorkRow[], elsewhere: ListRow[] = [], inTabs: ListRow[] = []) => (
     <IntlProvider locale="en" messages={en}>
       <WorkList
@@ -43,6 +44,8 @@ function drawList(rows: WorkRow[], continuesThere: string | null = null, changes
         standsOf={() => open?.stands ?? null}
         cameOf={() => came}
         isNewShown={false}
+        width={{ width: 280, least: 240, most: 420, usual: 280, held: (width) => width, keep: vi.fn() }}
+        onWidth={vi.fn()}
         projects={[{ path: startedTask.repository, name: 'shop' }]}
         openFolder={null}
         branchOf={() => null}
@@ -52,7 +55,7 @@ function drawList(rows: WorkRow[], continuesThere: string | null = null, changes
         agentNameOf={() => 'Claude Code'}
         tellsAccounts={false}
         continuesThere={continuesThere}
-        state={{ endedAtMs: {}, refusal: null, stopping: new Set(), takenOffAtMs: {}, removed: {}, going: new Set(), notDeleted: new Set(), removing: new Set() }}
+        state={{ endedAtMs: {}, refusal: null, stopping: new Set(), takenOffAtMs, removed: {}, going: new Set(), notDeleted: new Set(), removing: new Set() }}
         spellOf={() => ({ doing: 'rests', isReopened: false, ...spell })}
         changesOf={() => changes}
         nameOf={(row) => row.key}
@@ -61,6 +64,7 @@ function drawList(rows: WorkRow[], continuesThere: string | null = null, changes
         onChoose={vi.fn()}
         onContinue={vi.fn()}
         onPutBack={vi.fn()}
+        onDrawn={vi.fn()}
       />
     </IntlProvider>
   );
@@ -112,6 +116,18 @@ it('says a new state at once under the hand, while no row moves or changes its h
   expect(rows().map((row) => row.dataset.glide)).toEqual(['b', 'a']);
   expect(rows()[0]!.style.height).toBe('');
   expect(screen.getByTestId('work-asked-command')).toHaveTextContent('ls');
+});
+
+it('shows a hidden project again while a task just deleted in it can be put back, and offers it in the menu though it is the only one', () => {
+  act(() => hiddenProjects.write([startedTask.repository]));
+  onTestFinished(() => hiddenProjects.write([]));
+  drawList([taskRow(null)]);
+  expect(screen.queryByTestId('work-project-group')).toBeNull();
+  fireEvent.click(screen.getByTestId('work-list-options'));
+  expect(screen.getByRole('menuitemcheckbox', { name: 'shop' })).toHaveAttribute('aria-checked', 'false');
+  cleanup();
+  drawList([taskRow(null)], null, null, {}, null, null, { [startedTask.id]: FIXTURE_NOW_MS });
+  expect(screen.getByTestId('work-project-group')).toBeInTheDocument();
 });
 
 it('keeps an answered session in its place under the hand, saying what it does now', () => {

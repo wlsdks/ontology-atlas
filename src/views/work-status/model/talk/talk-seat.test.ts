@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { FailedBy } from '@/shared/contract/task-asks';
+import type { FailedBy, TalkView } from '@/shared/contract/task-asks';
 
 import { lineOf, momentAt, ran, START, talkOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
-import { seatOf } from './talk-seat';
+import { lapsedSignInOf, seatOf } from './talk-seat';
 
 const LIMIT = 90_000;
 const seat = (patch: Parameters<typeof talkOf>[0], atSeconds = 0) => seatOf(talkOf(patch), { nowMs: START + atSeconds * 1000, silentAfterMs: LIMIT });
@@ -43,4 +43,11 @@ describe('the foot of a conversation', () => {
   it('draws nothing where nobody knows', () => {
     for (const stands of ['no-turn', 'unknown', 'ended'] as const) expect(seat({ stands })).toBeNull();
   });
+});
+
+it('names the turn that an ended sign-in stopped, and no other failure', () => {
+  const failedBy = (by: FailedBy, stands: TalkView['stands'] = 'failed') => lapsedSignInOf({ stands, turns: [turnOf('one'), turnOf('two', { endedAt: momentAt(5), ended: { kind: 'failed', by } })] });
+  expect(failedBy('sign-in')).toBe('two');
+  // A cloud's own sign-in is not made with a command of Claude Code.
+  expect([failedBy('cloud-sign-in'), failedBy('billing'), failedBy('sign-in', 'works'), lapsedSignInOf(null)]).toEqual([null, null, null, null]);
 });

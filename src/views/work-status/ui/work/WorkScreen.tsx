@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FocusEvent, type ReactNode } from 'react';
 import { GitBranch, Minimize2 } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -12,7 +12,7 @@ import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
 import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { arrivingSession } from '@/shared/lib/navigation/session-arrival';
-import { useIsComputerPanelOpen } from '@/shared/lib/work-status/computer-panel';
+import { useIsComputerPanelOpen } from '@/shared/lib/work-status/bar-panels';
 import { terminalAccount } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { useSavedRules, versionToAskAbout } from '@/shared/lib/started-work/saved-rules';
 import { newWorktreeWindow } from '@/shared/lib/work-status/new-worktree-window';
@@ -54,6 +54,7 @@ import { NewWorktreeStage } from './new-worktree/NewWorktreeStage';
 import type { WorktreeForm } from './new-worktree/use-worktree-form';
 import { useAskingTasks } from './new-worktree/use-asking-tasks';
 import { useStartAccounts } from './new-worktree/use-start-accounts';
+import { useListWidth } from './panels/list-width';
 import { usePanels } from './panels/use-panels';
 import { PassingContext } from './pass/passing';
 import { usePassing } from './pass/use-passing';
@@ -86,8 +87,9 @@ import { pageAsks } from './answer/page-asks';
 const placeKey = () => (isApplePlatform() ? { key: 'j', meta: true, withoutShift: true, withoutControl: true, alt: false } : { key: 'j', meta: true, shift: true, alt: false });
 
 /** From the page's left edge: the list's button over the list's right end, then the tabs, 8 past the list. */
-const LIST_BUTTON_X = 244;
-const HEAD_X = 288;
+/** From the list's right edge: its button, and what stands over the middle. */
+const LIST_BUTTON_X = -36;
+const HEAD_X = 8;
 /** What is in it wraps to a line nobody sees once less than its own least width is left, so no name is cut to one letter. */
 const GONE_UNDER_ITS_LEAST_WIDTH = "flex h-4.5 flex-wrap overflow-hidden before:h-full before:w-0 before:content-['']";
 
@@ -338,6 +340,8 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     [...listRowsOf(monitor.board, monitor.sessions), ...listRowsOf(monitor.inTasks.board, monitor.inTasks.sessions)].every((other) => other.key === key || other.endedAtMs !== null || !other.agent.worktreeIds.includes(id) || isAtRest(other));
   const restsThere = (tree: LeftTree) => isAtRest(elsewhere) && othersRestIn(tree, elsewhere?.key ?? null);
   const { room, open: stands, press: fold, listRef, resultRef, listButtonRef, resultButtonRef } = usePanels(task !== null || (changesThere && 'both'));
+  const listWidth = useListWidth(room);
+  const page = useRef<HTMLElement>(null);
   // The place first, as its own row does: a session open before it, or marked on it, is then in the pane.
   useScreenEscape(selected !== null || place !== null, () => {
     if (place) go.openTab('sessions');
@@ -558,11 +562,11 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const columns = (
     <>
       {place ? null : (
-        <div className="absolute inset-y-0 flex items-center" style={{ left: LIST_BUTTON_X }}>
+        <div className="absolute inset-y-0 flex items-center" style={{ left: `calc(var(--work-list-w) + ${LIST_BUTTON_X}px)` }}>
           <PanelButton ref={listButtonRef} panel="list" isOpen={stands.list} onPress={() => fold('list')} />
         </div>
       )}
-      <div className="absolute inset-y-0 right-2 flex items-center gap-4" style={{ left: HEAD_X }}>
+      <div className="absolute inset-y-0 right-2 flex items-center gap-4" style={{ left: `calc(var(--work-list-w) + ${HEAD_X}px)` }}>
         {hasBoard ? <BoardTab isOpen={place !== null} onPress={() => go.openTab(place ? 'sessions' : 'worktrees')} /> : null}
         {place ? <BackTab name={behindBoard} onPress={() => go.openTab('sessions')} /> : null}
         {task ? (
@@ -626,8 +630,8 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     />
   ) : null;
   return (
-    <main id="main" onFocus={onFocus} onBlur={onBlur} onKeyDownCapture={file.stopHeldKey} data-work-status-surface data-work-screen aria-busy={!isKnown} className="topology-ui-scale flex h-full min-h-0 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
-      <PageHeaderBar title={t('screen')} columns={{ from: LIST_BUTTON_X - 8, content: columns }} />
+    <main id="main" ref={page} style={{ '--work-list-w': `${listWidth.width}px` } as CSSProperties} onFocus={onFocus} onBlur={onBlur} onKeyDownCapture={file.stopHeldKey} data-work-status-surface data-work-screen aria-busy={!isKnown} className="topology-ui-scale flex h-full min-h-0 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
+      <PageHeaderBar title={t('screen')} columns={{ from: listWidth.width + LIST_BUTTON_X - 8, content: columns }} />
       <div className="flex min-h-0 flex-1">
         {stands.list && !place ? (
           <WorkList
@@ -638,6 +642,9 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
             placeOf={(session) => tabOf(session)?.project ?? monitor.root}
             chosen={chosen ?? inFrontTab}
             isNewShown={isStartShown}
+            width={listWidth}
+            // Straight to the page while the hand moves: the screen is worked out anew once it lets go.
+            onWidth={(width) => page.current?.style.setProperty('--work-list-w', `${listWidth.held(width)}px`)}
             projects={projects?.open ?? (opensTerminal ? [{ path: root, name: projectNameOf(root) }] : [])}
             openFolder={isProjectLarge ? project : null}
             branchOf={(path) => projectDesk.of(path).start?.branch}
@@ -662,6 +669,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
               void desk.continueTask(id);
             }}
             onPutBack={(id) => void desk.putBack(id)}
+            onDrawn={desk.sawRows}
           />
         ) : null}
         {board ?? <div className="flex min-w-0 flex-1">

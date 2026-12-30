@@ -488,3 +488,20 @@ test("tells in the row of a task that is not open how its agent stands, and leav
   await standsNow(page, { ...of, hears: "yes", stands: "asks-elsewhere", turnEndedAt: null });
   await expect(other.locator("[data-glyph]")).toHaveAttribute("data-glyph", "waits");
 });
+
+test("a task stopped by an ended sign-in begins a new one with one press under its terminal", async ({ page }) => {
+  const talk = answeredTalk("en");
+  const failed = { ...talk, stands: "failed" as const, turns: [talk.turns[0]!, { ...talk.turns[1]!, ended: { kind: "failed" as const, by: "sign-in" as const } }] };
+  await openTalk(page, { talk: failed });
+  const strip = page.getByTestId("work-sign-in");
+  await expect(strip, "the conversation says it in its own place").toHaveCount(0);
+  await page.getByTestId("talk-switch-terminal").click();
+  await expect(strip).toContainText("is no longer signed in");
+  await talkEnds(page, { send: { kind: "done", did: { kind: "command-entered" } } });
+  await strip.getByTestId("work-sign-in-again").click();
+  await expect(strip).toContainText("Choose how to sign in, in the terminal");
+  await expect(page.getByTestId("work-agent").locator("textarea.xterm-helper-textarea")).toBeFocused();
+  expect((await bridgeCalls(page)).sends.map(({ terminal, text }) => ({ terminal, text }))).toEqual([{ terminal: AGENT_TERMINAL, text: "/login" }]);
+  await teller(page, failed)({ kind: "stands", stands: "works" });
+  await expect(strip).toHaveCount(0);
+});

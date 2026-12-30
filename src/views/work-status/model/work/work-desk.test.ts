@@ -480,6 +480,17 @@ describe('ending and taking off', () => {
     expect(desk.read().open).toBe(NEW_TASK);
   });
 
+  it('opens the row next to it as the person sees the list, not as Monitor orders it', async () => {
+    const [over, under] = [{ ...startedTask, id: 'over' }, { ...startedTask, id: 'under' }];
+    const { desk } = deskOver([over, startedTask, under]);
+    await desk.refresh();
+    desk.keepLook({ order: [over.id, startedTask.id, under.id], root: '' });
+    desk.sawRows([under.id, startedTask.id, over.id]);
+    desk.openTask(startedTask.id);
+    void desk.takeOff(startedTask.id);
+    expect(desk.read().open).toBe(over.id);
+  });
+
   it('goes on with what the list says after End, also where another read asked again meanwhile', async () => {
     const running = { ...startedTask, terminals: [claude] };
     const { desk, folders, listed, link } = deskOver([running], { end: vi.fn(async () => { listed.tasks = [{ ...startedTask, terminals: [{ ...claude, isRunning: false }] }]; return { is: 'done', value: { is: 'over', stillRun: 0 } } as const; }) });

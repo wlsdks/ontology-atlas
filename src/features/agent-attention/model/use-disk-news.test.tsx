@@ -3,7 +3,7 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { invokeOf } from '../../../../tests/helpers/fake-operations';
-import { computerPanel } from '@/shared/lib/work-status/computer-panel';
+import { computerPanel } from '@/shared/lib/work-status/bar-panels';
 import { ToastProvider } from '@/shared/ui';
 import ko from '../../../../messages/ko.json';
 

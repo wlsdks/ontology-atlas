@@ -7,7 +7,7 @@ import { standsIn } from '@/features/projects-folder';
 import { cn } from '@/shared/lib/cn';
 import type { MonitorSearch } from '@/shared/lib/navigation/screen-searches';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
-import { computerPanel, useIsComputerPanelOpen } from '@/shared/lib/work-status/computer-panel';
+import { computerPanel, useIsComputerPanelOpen } from '@/shared/lib/work-status/bar-panels';
 import { isUngranted, isWorkStatusAvailable } from '@/shared/lib/work-status/tauri-work-status';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { Button, PageHeaderBar, RouteLoadingFallback } from '@/shared/ui';

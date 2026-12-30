@@ -158,3 +158,82 @@ test('says what is new once on the way up, and opens it with the others', async 
   await page.getByTestId('all-projects-news-open').click();
   await expect(page.getByTestId('all-projects-news-open')).toBeEnabled();
 });
+
+test('lets the person order the projects by hand and by key, and keeps it', async ({ page }) => {
+  await threeOpen(page);
+  await toWork(page);
+  const names = page.getByTestId('work-project-name');
+  const front = project(DESKTOP_VAULT_ROOT).name;
+  await expect(names).toHaveText([front, 'shop-web', 'blog']);
+  const heads = page.getByTestId('work-project-row');
+  const [blog, first] = [(await heads.last().boundingBox())!, (await page.getByTestId('work-project-group').first().boundingBox())!];
+  const x = blog.x + 60;
+  await page.mouse.move(x, blog.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(x, blog.y - 40, { steps: 6 });
+  await page.mouse.move(x, first.y - 10, { steps: 8 });
+  await page.mouse.up();
+  await expect(names).toHaveText(['blog', front, 'shop-web']);
+  await expect(heads.first(), 'the press that ended the drag opened nothing').not.toHaveAttribute('aria-current', 'true');
+
+  await heads.first().focus();
+  await page.keyboard.press('Enter');
+  await expect(heads.first(), 'a key after the drag is a press').toHaveAttribute('aria-current', 'true');
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect(names).toHaveText([front, 'blog', 'shop-web']);
+  await expect(heads.nth(1), 'the keyboard goes with it').toBeFocused();
+  await page.getByTestId('all-projects-crumb').click();
+  await expect(page.getByTestId('all-projects-headline')).toBeVisible();
+  await toWork(page);
+  await expect(names).toHaveText([front, 'blog', 'shop-web']);
+});
+
+test('leaves a hidden project out, and brings it back while a task in it waits', async ({ page }) => {
+  const nowMs = Date.now();
+  const [web, blog] = waitingSample([inAtlas(FIVE[0]!), inAtlas(FIVE[1]!)], FIVE[1]!.pid, ['pnpm', 'install'], 60);
+  const world = monitorWorld(nowMs, [web!, blog!]);
+  await threeOpen(page, {}, { rows: world.rows, sessions: world.sessions, tasks: [taskOf(nowMs, web!, { repository: `${DEV}/shop-web` }), taskOf(nowMs, blog!, { repository: `${DEV}/blog` })] });
+  await toWork(page);
+  await page.getByTestId('work-new').click();
+  const names = page.getByTestId('work-project-name');
+  await expect(names).toHaveCount(3);
+  await page.getByTestId('work-list-options').click();
+  const menu = page.getByTestId('work-list-menu');
+  await menu.getByRole('menuitemcheckbox', { name: 'shop-web' }).click();
+  await expect(names).toHaveText([project(DESKTOP_VAULT_ROOT).name, 'blog']);
+  await menu.getByRole('menuitemcheckbox', { name: 'blog' }).click();
+  await expect(menu.getByRole('menuitemcheckbox', { name: 'blog' })).toHaveAttribute('aria-checked', 'false');
+  await expect(names, 'one of its tasks waits').toHaveText([project(DESKTOP_VAULT_ROOT).name, 'blog']);
+  await menu.getByRole('menuitemcheckbox', { name: 'shop-web' }).click();
+  await expect(names).toHaveCount(3);
+});
+
+test('makes the list as wide as the person drags it, with the bar over it, and keeps it', async ({ page }) => {
+  await threeOpen(page);
+  await toWork(page);
+  const width = async () => Math.round((await page.getByTestId('work-list').boundingBox())!.width);
+  const button = async () => Math.round((await page.getByTestId('work-panel-list').boundingBox())!.x);
+  expect(await width()).toBe(280);
+  const [edge, at] = [page.getByTestId('work-list-resize'), await button()];
+  const box = (await edge.boundingBox())!;
+  await page.mouse.move(box.x + 4, 500);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 64, 500, { steps: 5 });
+  expect(await width(), 'while the hand still holds it').toBe(340);
+  await page.mouse.move(box.x + 900, 500, { steps: 5 });
+  await page.mouse.up();
+  expect(await width()).toBe(420);
+  expect(await button()).toBe(at + 140);
+  await edge.press('ArrowLeft');
+  await expect.poll(width).toBe(404);
+  await page.setViewportSize({ width: 1040, height: 720 });
+  const narrow = (await edge.boundingBox())!;
+  await page.mouse.click(narrow.x + 4, 500);
+  await page.setViewportSize({ width: 1512, height: 900 });
+  await expect.poll(width, 'a press that moved nothing in a narrow window').toBe(404);
+  await page.getByTestId('all-projects-crumb').click();
+  await toWork(page);
+  expect(await width()).toBe(404);
+  await edge.dblclick();
+  await expect.poll(width).toBe(280);
+});

@@ -19,8 +19,8 @@ export interface ChangedLine {
 const PART = 30;
 /** How far outside the window a part is drawn: a fling's worth, so nobody meets the empty box. */
 const NEAR = 1200;
-/** `--leading-code`, in parts of the root's letters. */
-const TERMINAL_LINE = 18 / 16;
+/** `--leading-terminal`, in parts of the root's letters. */
+const TERMINAL_LINE = 20 / 16;
 
 const INK: Record<ChangedLine["kind"], string> = {
   same: "text-[color:var(--color-text-secondary)]",
@@ -75,7 +75,7 @@ export const ChangedLines = memo(function ChangedLines({ lines, path, labels, co
   const reader = useMemo(() => (path === undefined ? null : lineReaderOf(path)), [path]);
   const isOneKind = lines.every((line) => line.kind === "added") || lines.every((line) => line.kind === "removed");
   return (
-    <div data-testid="changed-lines" className={cn("[font-variant-ligatures:none] [tab-size:2]", besideTerminal ? "font-terminal text-terminal leading-code [--git-code-line-h:var(--leading-code)]" : "font-mono text-body leading-[var(--git-code-line-h)]")}>
+    <div data-testid="changed-lines" className={cn("[font-variant-ligatures:none] [tab-size:2]", besideTerminal ? "font-terminal text-terminal leading-terminal [--git-code-line-h:var(--leading-terminal)]" : "font-mono text-body leading-[var(--git-code-line-h)]")}>
       {parts.map((part, index) => {
         const rows = () => part.map((line, at) => <Line key={at} line={line} isAfterOld={line.kind === "added" && (part[at - 1] ?? parts[index - 1]?.at(-1))?.kind === "removed"} reader={reader} labels={labels} measured={measured} isOneKind={isOneKind} />);
         return parts.length === 1 ? rows() : (

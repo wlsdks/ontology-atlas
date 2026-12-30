@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { BuildOutputRead } from '@/shared/contract/work-status';
 import { autoClearOffer } from '@/shared/lib/preferences/auto-clear-offer-preference';
 import type { DiskReads } from '@/shared/lib/work-status/tauri-build-output';
-import { computerPanel } from '@/shared/lib/work-status/computer-panel';
+import { computerPanel } from '@/shared/lib/work-status/bar-panels';
 import { ToastProvider } from '@/shared/ui';
 import ko from '../../../../../messages/ko.json';
 
