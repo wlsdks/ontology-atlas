@@ -16,7 +16,6 @@ import { inHeldOrder, isOnlyRunning, type ListRow, type Monitor, useFrozen, wait
 import { NEW_TASK, type DeskState } from '../../model/work/work-desk';
 import type { RowCame } from './came/what-came';
 import { TakenOffRow } from './TakenOffRow';
-import { lostPlaceOf } from './use-place-words';
 import type { TaskSpell } from './TaskState';
 import { useHandHold } from './use-hand-hold';
 import { ListHead } from './list/ListHead';
@@ -53,7 +52,7 @@ export interface WorkListProps {
   onChooseFolder: () => void;
   /** The task whose stage offers Continue itself. */
   continuesThere: string | null;
-  state: Pick<DeskState, 'endedAtMs' | 'refusal' | 'stopping' | 'takenOffAtMs'>;
+  state: Pick<DeskState, 'endedAtMs' | 'refusal' | 'stopping' | 'takenOffAtMs' | 'removed' | 'removing'>;
   spellOf: (row: WorkRow) => TaskSpell;
   nameOf: (row: WorkRow) => string;
   /** What the project of a repository is called. */
@@ -70,8 +69,6 @@ export interface WorkListProps {
   onChoose: (row: WorkRow) => void;
   onContinue: (task: string) => void;
   onPutBack: (task: string) => void;
-  /** A task taken off the list can no longer be put back. */
-  onGone: (task: string) => void;
   ref: RefObject<HTMLElement | null>;
 }
 
@@ -80,7 +77,7 @@ const STANDINGS = ['waits', 'works', 'rests'] as const;
 const sessionRow = (session: ListRow): WorkRow => ({ kind: 'session', key: session.key, session });
 
 /** The projects with their tasks, who waits first in each; the agents started elsewhere. */
-export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cameOf, isNewShown, projects, openFolder, branchOf, onOpenFolder, onChooseFolder, continuesThere, state, spellOf, nameOf, projectNameOf, agentNameOf, changesOf, notice, onNew, onChoose, onContinue, onPutBack, onGone, ref, tellsAccounts }: WorkListProps) {
+export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cameOf, isNewShown, projects, openFolder, branchOf, onOpenFolder, onChooseFolder, continuesThere, state, spellOf, nameOf, projectNameOf, agentNameOf, changesOf, notice, onNew, onChoose, onContinue, onPutBack, ref, tellsAccounts }: WorkListProps) {
   const t = useTranslations('workStatus.startWork');
   const { nowMs } = monitor;
   const elsewhereId = useId();
@@ -131,6 +128,7 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
       agentName={agentNameOf(row)}
       isAgentNameSeen={tellsAccounts || row.session?.agent.tool === 'atlas'}
       isStopping={state.stopping.has(row.key)}
+      isRemoving={state.removing.has(row.key)}
       stayedListed={state.refusal?.task === row.key && state.refusal.why.is === 'lineStays'}
       endedAtMs={state.endedAtMs[row.key] ?? null}
       spell={spellOf(row)}
@@ -146,7 +144,7 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
     />
   );
   const rowOf = (row: WorkRow, stem?: StemPlace) => state.takenOffAtMs[row.key] === undefined ? item(row, stem) : (
-    <TakenOffRow key={row.key} stem={stem} atMs={state.takenOffAtMs[row.key]!} isFolderThere={row.kind === 'task' && lostPlaceOf(row.task) === null} onPutBack={() => onPutBack(row.key)} onGone={() => onGone(row.key)} />
+    <TakenOffRow key={row.key} stem={stem} name={nameOf(row)} atMs={state.takenOffAtMs[row.key]!} removed={state.removed[row.key] ?? null} onPutBack={() => onPutBack(row.key)} />
   );
   /** Grouped by state a project's rows stand elsewhere, so its head folds nothing. */
   const headOf = (group: ProjectGroup, isFolded: boolean) => (

@@ -54,6 +54,16 @@ impl StartedWork {
     pub fn task_worktree(&self, id: Uuid) -> Result<TaskWorktree, Refusal> {
         self.bring_back();
         self.check_nothing_runs(id)?;
+        self.worktree_now(id)
+    }
+
+    /// The same while an agent or a terminal of the work runs there, to be read alone.
+    pub fn task_worktree_in_use(&self, id: Uuid) -> Result<TaskWorktree, Refusal> {
+        self.bring_back();
+        self.worktree_now(id)
+    }
+
+    fn worktree_now(&self, id: Uuid) -> Result<TaskWorktree, Refusal> {
         let place = self.place_now(id)?;
         let is_there = match place {
             Place::There => true,

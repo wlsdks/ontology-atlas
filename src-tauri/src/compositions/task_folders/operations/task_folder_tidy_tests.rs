@@ -293,6 +293,14 @@ fn a_task_that_runs_or_holds_what_git_does_not_keeps_its_folder() {
         Err("task-folder-in-use"),
         "its terminal runs"
     );
+    // The question that would end it names what goes before anything ends.
+    let facts = desk.facts(&task);
+    assert_eq!(facts["uncommitted"]["files"], 2, "{facts}");
+    assert_eq!(facts["goes"], json!({ "kind": "folder", "ignored": { "files": 0, "named": { "paths": [], "more": 0 } } }));
+    let env = task.folder.join(".env.local");
+    fs::write(&env, "KEY=1\n").unwrap();
+    assert_eq!(desk.facts(&task)["goes"]["why"]["kind"], "secret");
+    fs::remove_file(&env).unwrap();
     desk.end(&task);
     let exclude = desk.shop().join(".git/info");
     fs::create_dir_all(&exclude).unwrap();
@@ -346,7 +354,7 @@ fn a_file_git_is_told_to_pass_over_keeps_the_folder_and_an_ignored_one_is_held()
     let mine = task.folder.join("notes/only here.md");
     fs::write(&mine, "a day of work\n").unwrap();
     let facts = desk.facts(&task);
-    assert_eq!(facts["goes"], json!({ "kind": "folder", "ignored": 1 }));
+    assert_eq!(facts["goes"], json!({ "kind": "folder", "ignored": { "files": 1, "named": { "paths": ["notes/only here.md"], "more": 0 } } }));
     assert_eq!(press(&acts, TIDY, &task)["did"]["kind"], "whole");
     assert!(!mine.exists());
     assert_eq!(desk.row(&task).tidied.map(|it| it.files), Some(1));

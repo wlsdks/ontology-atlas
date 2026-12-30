@@ -52,7 +52,7 @@ function drawList(rows: WorkRow[], continuesThere: string | null = null, changes
         agentNameOf={() => 'Claude Code'}
         tellsAccounts={false}
         continuesThere={continuesThere}
-        state={{ endedAtMs: {}, refusal: null, stopping: new Set(), takenOffAtMs: {} }}
+        state={{ endedAtMs: {}, refusal: null, stopping: new Set(), takenOffAtMs: {}, removed: {}, removing: new Set() }}
         spellOf={() => ({ doing: 'rests', isReopened: false, ...spell })}
         changesOf={() => changes}
         nameOf={(row) => row.key}
@@ -61,7 +61,6 @@ function drawList(rows: WorkRow[], continuesThere: string | null = null, changes
         onChoose={vi.fn()}
         onContinue={vi.fn()}
         onPutBack={vi.fn()}
-        onGone={vi.fn()}
       />
     </IntlProvider>
   );

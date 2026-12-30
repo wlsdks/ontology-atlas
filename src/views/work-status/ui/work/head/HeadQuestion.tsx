@@ -28,7 +28,7 @@ export function HeadQuestion({ testId, className, children, yes, onYes, onStay, 
       <p id={`${testId}-text`} className="text-body leading-body text-[color:var(--color-text-primary)]">{children}</p>
       <div className="flex justify-end gap-2">
         <Button ref={stay} size="xs" variant="ghost" onClick={onStay}>{t('keepWorking')}</Button>
-        <Button size="xs" variant="danger" data-confirm-step onClick={onYes}>{yes}</Button>
+        <Button size="xs" variant="outline" data-confirm-step onClick={onYes}>{yes}</Button>
       </div>
     </div>
   );

@@ -449,6 +449,20 @@ describe('ending and taking off', () => {
     expect(desk.read()).toMatchObject({ takenOffAtMs: {}, refusal: { task: startedTask.id, why: { is: 'busy' } } });
   });
 
+  it('opens the row under the one that left the list, or the one over the last', async () => {
+    const [over, under] = [{ ...startedTask, id: 'over' }, { ...startedTask, id: 'under' }];
+    const { desk } = deskOver([over, startedTask, under]);
+    await desk.refresh();
+    desk.keepLook({ order: [over.id, startedTask.id, 'of-another-app', under.id], root: '' });
+    desk.openTask(startedTask.id);
+    void desk.takeOff(startedTask.id);
+    expect(desk.read().open).toBe(under.id);
+    void desk.takeOff(under.id);
+    expect(desk.read().open).toBe(over.id);
+    void desk.takeOff(over.id);
+    expect(desk.read().open).toBe(NEW_TASK);
+  });
+
   it('removes a task once its agent has ended and its folder is gone, and lets go of the rest only when nothing can be put back', async () => {
     const running = { ...startedTask, terminals: [claude] };
     const { desk, folders, listed, link } = deskOver([running], { end: vi.fn(async () => { listed.tasks = [{ ...startedTask, terminals: [{ ...claude, isRunning: false }] }]; return { is: 'done', value: { is: 'over', stillRun: 0 } } as const; }) });

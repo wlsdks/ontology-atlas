@@ -20,6 +20,8 @@ declare module '@/shared/lib/atlas-client/call' {
   }
 }
 
+export type CountedFiles = { files: number, named: NamedPaths, };
+
 /**
  * Some paths by name, and how many more there are.
  */
@@ -36,13 +38,13 @@ export type TaskFolderBroughtBack = { "kind": "whole" } | { "kind": "files-held"
 export type TaskFolderFactsInput = { task: string, };
 
 /**
- * Of a folder that stands. One that was cleared away is told by its task.
+ * Of a folder that stands, also while an agent or a terminal of the task is open in it. One that was cleared away is told by its task.
  */
 export type TaskFolderFactsOutput = {
 /**
  * Changed and new files. Null where Git could not hold them, or did not say.
  */
-uncommitted: Uncommitted | null, goes: WhatGoes, };
+uncommitted: CountedFiles | null, goes: WhatGoes, };
 
 export type TaskFolderLetGoInput = { task: string,
 /**
@@ -71,9 +73,7 @@ export type TaskFolderTidyShown = {
  */
 files: number, };
 
-export type Uncommitted = { files: number, named: NamedPaths, };
-
-export type WhatGoes = { "kind": "folder", ignored: number, } | { "kind": "nothing", why: WhyItStays, };
+export type WhatGoes = { "kind": "folder", ignored: CountedFiles, } | { "kind": "nothing", why: WhyItStays, };
 
 /**
  * Why the folder is not cleared away: in it is something that would not come back.

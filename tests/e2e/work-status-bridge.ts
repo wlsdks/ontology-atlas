@@ -645,6 +645,8 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       tickets_list: () => ({ kind: "read", rows: [], stamp: "none", hasMore: false, isStillReading: false }) as never,
       tickets_stamp: () => ({ stamp: "none" }),
       started_work_places: () => ({ kind: "read", places: [] }),
+      task_folder_facts: () => ({ uncommitted: { files: 3, named: { paths: ["README.md", "docs/install.md"], more: 1 } }, goes: { kind: "folder", ignored: { files: 2, named: { paths: [".DS_Store", "notes/draft.md"], more: 0 } } } }),
+      task_branch_facts: () => ({ kind: "goes", onlyHere: 2 }),
       terminal_awaits_line: () => ({ awaits: true }),
       code_folder_refs: () => ({ kind: "read", refs: structuredClone(refs) }),
       rule_versions: () => ({ kind: "read", rules: { versions: [], next: 1, folder: { kind: "new" }, canBeUsedHere: true } }),

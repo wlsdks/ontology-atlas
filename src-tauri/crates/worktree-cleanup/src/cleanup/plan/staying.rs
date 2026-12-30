@@ -56,6 +56,15 @@ pub enum Stays {
 /// The files Git ignores in `folder`, for the caller to hold: without what a package manager or a build
 /// makes again. An error where the folder stays.
 pub fn ignored_files(folder: &Path) -> Result<Vec<String>, Stays> {
+    ignored_files_beside(folder, true)
+}
+
+/// The same of a folder that is still worked in, for a question that names what goes before anything ends.
+pub fn ignored_files_while_used(folder: &Path) -> Result<Vec<String>, Stays> {
+    ignored_files_beside(folder, false)
+}
+
+fn ignored_files_beside(folder: &Path, holders_count: bool) -> Result<Vec<String>, Stays> {
     let holders = holders();
     // Without a fetch the base is as last seen, and nothing here is judged by it.
     let census =
@@ -81,7 +90,7 @@ pub fn ignored_files(folder: &Path) -> Result<Vec<String>, Stays> {
     }
     if let Some(why) = census
         .worktrees_inside(&path)
-        .or_else(|| census.held(&path))
+        .or_else(|| census.held(&path).filter(|_| holders_count))
         .or_else(|| census.filtered(head))
     {
         return Err(why.into());

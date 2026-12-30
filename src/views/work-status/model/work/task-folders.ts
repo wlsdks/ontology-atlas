@@ -19,7 +19,7 @@ export type FolderPress =
 export interface TaskFolders {
   subscribe: (listener: () => void) => () => void;
   read: () => ReadonlyMap<string, FolderPress>;
-  /** Whether the folder is gone. */
+  /** Whether the folder is gone, with nothing of it left on the disk. */
   tidy: (task: string) => Promise<boolean>;
   bringBack: (task: string) => Promise<void>;
   /** Deletes what is left of a task whose folder was cleared away. Whether it is off the list. */
@@ -37,7 +37,7 @@ export const pressFolder = {
 type Presses = typeof pressFolder;
 type Answer = Awaited<ReturnType<Presses[keyof Presses]>>;
 
-const isUnderWay = (press: FolderPress | undefined): boolean => press?.is === 'tidies' || press?.is === 'bringsBack' || press?.is === 'letsGo';
+export const isUnderWay = (press: FolderPress | undefined): boolean => press?.is === 'tidies' || press?.is === 'bringsBack' || press?.is === 'letsGo';
 
 const saidOf = (did: TaskFolderTidied | TaskFolderBroughtBack | TaskFolderLetGone): FolderPress | null => {
   if (did === 'whole') return null;
@@ -89,7 +89,7 @@ export function createTaskFolders({ refresh, press }: { refresh: () => Promise<u
     read: () => presses,
     tidy: async (task) => {
       const came = await run(task, () => press.tidy(task), { is: 'tidies' });
-      return came === null || came.is === 'leftOnDisk';
+      return came === null;
     },
     bringBack: async (task) => void (await run(task, () => press.bringBack(task), { is: 'bringsBack' })),
     letGo: async (task, deletesBranch) => (await run(task, () => press.letGo(task, deletesBranch), { is: 'letsGo' })) === null,

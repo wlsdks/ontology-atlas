@@ -317,6 +317,20 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     if (!isGone) set(stands(id));
     return isGone;
   }
+  /** Takes the row off for as long as the way back is open, whichever screen is shown by then. */
+  /** The task under `id` in the list, or the one over it: where the eye is once its row is gone. */
+  function besideInList(id: string): string {
+    const order = lastLook?.order ?? [];
+    const at = order.indexOf(id);
+    const listed = new Set(state.tasks?.map((task) => task.id).filter((task) => task !== id && state.takenOffAtMs[task] === undefined));
+    return [...order.slice(at + 1), ...order.slice(0, Math.max(at, 0)).reverse()].find((key) => listed.has(key)) ?? NEW_TASK;
+  }
+  async function takeRowOff(id: string, removed?: { deletesBranch: boolean }) {
+    const atMs = now();
+    set({ takenOffAtMs: { ...state.takenOffAtMs, [id]: atMs }, ...(removed ? { removed: { ...state.removed, [id]: removed } } : null), ...(state.open === id ? { open: besideInList(id) } : null) });
+    await sleep(PUT_BACK_WITHIN_MS);
+    if (state.takenOffAtMs[id] === atMs) await forget(id);
+  }
   /** The state in which a task that was off the list is on it again. */
   function stands(id: string): Pick<DeskState, 'takenOffAtMs' | 'removed'> {
     const { [id]: _at, ...takenOffAtMs } = state.takenOffAtMs;
@@ -567,7 +581,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     endTask,
     /** The row makes room for the way back; `forget` follows once that is gone. However Atlas ends before, the task is off the list. */
     async takeOff(id: string) {
-      set({ takenOffAtMs: { ...state.takenOffAtMs, [id]: now() }, ...(state.open === id ? { open: NEW_TASK } : null) });
+      void takeRowOff(id);
       await move(id, link.setAside);
     },
     async putBack(id: string) {
@@ -589,7 +603,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
         if (!ended || isOpen(ended)) return false;
         const isCleared = ended.tidied !== null || (await folders.tidy(id));
         if (!isCleared) return false;
-        set({ takenOffAtMs: { ...state.takenOffAtMs, [id]: now() }, removed: { ...state.removed, [id]: { deletesBranch } }, ...(state.open === id ? { open: NEW_TASK } : null) });
+        void takeRowOff(id, { deletesBranch });
         return true;
       } finally {
         set({ removing: without(state.removing, id) });
@@ -624,14 +638,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
       else if (!state.isPlaced) set({ isPlaced: true });
     },
     /** The screen is left; coming back settles anew what opens. */
-    async leave() {
-      set({ isPlaced: false });
-      // No row is there to end the way back, which stays open for as long as it does on the screen.
-      await Promise.all(Object.entries(state.takenOffAtMs).map(async ([id, atMs]) => {
-        await sleep(Math.max(0, atMs + PUT_BACK_WITHIN_MS - now()));
-        if (state.takenOffAtMs[id] === atMs) await forget(id);
-      }));
-    },
+    leave: () => set({ isPlaced: false }),
     showTerminal,
     keepFocus(terminal: string | null) {
       focused = terminal;

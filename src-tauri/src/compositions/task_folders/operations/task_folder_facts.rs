@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wire};
+use started_work::Refusal;
 
 use crate::compositions::task_folders::failure::TaskFolderFailure;
 use crate::compositions::task_folders::reads::{
@@ -16,18 +17,18 @@ pub(crate) struct TaskFolderFactsInput {
     task: Text<36>,
 }
 
-/// Of a folder that stands. One that was cleared away is told by its task.
+/// Of a folder that stands, also while an agent or a terminal of the task is open in it. One that was cleared away is told by its task.
 #[wire(output)]
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct TaskFolderFactsOutput {
     /// Changed and new files. Null where Git could not hold them, or did not say.
-    uncommitted: Option<Uncommitted>,
+    uncommitted: Option<CountedFiles>,
     goes: WhatGoes,
 }
 
 #[wire(output)]
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Uncommitted {
+pub(crate) struct CountedFiles {
     files: u32,
     named: NamedPaths,
 }
@@ -35,9 +36,9 @@ pub(crate) struct Uncommitted {
 #[wire(output)]
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum WhatGoes {
-    /// The folder may be cleared away. So many files that Git ignores are held too.
+    /// The folder may be cleared away. The files that Git ignores are held too.
     Folder {
-        ignored: u32,
+        ignored: CountedFiles,
     },
     Nothing {
         why: WhyItStays,
@@ -69,25 +70,33 @@ impl Fetches<TaskFolderFacts> for Reads {
     ) -> Result<TaskFolderFactsOutput, Halt<TaskFolderFailure>> {
         let refused = |why: TaskFolderFailure| Halt::Refused(why);
         let id = task_of(input.task.as_str()).map_err(refused)?;
-        let of = self
-            .work
-            .task_worktree(id)
-            .map_err(|why| refused(refused_as(&why)))?;
+        let (of, is_used) = match self.work.task_worktree(id) {
+            Err(Refusal::AgentRuns | Refusal::TerminalsRun) => {
+                (self.work.task_worktree_in_use(id), true)
+            }
+            rests => (rests, false),
+        };
+        let of = of.map_err(|why| refused(refused_as(&why)))?;
         if !of.is_there {
             return Err(refused(TaskFolderFailure::NotThere));
         }
-        let (uncommitted, goes) = match self.in_the_folder(&of.folder) {
+        let held = if is_used {
+            self.in_the_used_folder(&of.folder)
+        } else {
+            self.in_the_folder(&of.folder)
+        };
+        let (uncommitted, goes) = match held {
             Ok(held) => (
-                Some(Uncommitted::of(&held.files)),
+                Some(CountedFiles::of(&held.files)),
                 WhatGoes::Folder {
-                    ignored: count(held.ignored.len()),
+                    ignored: CountedFiles::of(&held.ignored),
                 },
             ),
             Err(why) => {
                 // The files that are not in the way of anything are told all the same.
                 let held = (self.needs.in_the_folder)(&of.folder).ok();
                 (
-                    held.map(|held| Uncommitted::of(&held.files)),
+                    held.map(|held| CountedFiles::of(&held.files)),
                     WhatGoes::Nothing { why },
                 )
             }
@@ -96,7 +105,7 @@ impl Fetches<TaskFolderFacts> for Reads {
     }
 }
 
-impl Uncommitted {
+impl CountedFiles {
     fn of(files: &[String]) -> Self {
         Self {
             files: count(files.len()),

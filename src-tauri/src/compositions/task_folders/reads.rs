@@ -139,6 +139,8 @@ pub(crate) struct Needs {
     pub(crate) is_opened: fn(&Path) -> bool,
     /// What Git ignores there and has to be held too.
     pub(crate) ignored_files: fn(&Path) -> Result<Vec<String>, WhyItStays>,
+    /// The same, whoever works in the folder.
+    pub(crate) ignored_files_while_used: fn(&Path) -> Result<Vec<String>, WhyItStays>,
     /// The same once the folder has another name.
     pub(crate) ignored_files_of_moved: fn(&Path) -> Result<Vec<String>, WhyItStays>,
     /// Without the ignored files.
@@ -172,11 +174,24 @@ impl Reads {
 
     /// All that clearing `folder` away has to hold, or why it stays.
     pub(super) fn in_the_folder(&self, folder: &Path) -> Result<InTheFolder, WhyItStays> {
+        self.in_a_folder(folder, self.needs.ignored_files)
+    }
+
+    /// The same before what works in `folder` has ended, which would only keep it until then.
+    pub(super) fn in_the_used_folder(&self, folder: &Path) -> Result<InTheFolder, WhyItStays> {
+        self.in_a_folder(folder, self.needs.ignored_files_while_used)
+    }
+
+    fn in_a_folder(
+        &self,
+        folder: &Path,
+        ignored_files: fn(&Path) -> Result<Vec<String>, WhyItStays>,
+    ) -> Result<InTheFolder, WhyItStays> {
         if (self.needs.is_opened)(folder) {
             return Err(WhyItStays::Opened);
         }
         let mut holds = (self.needs.in_the_folder)(folder)?;
-        holds.ignored = (self.needs.ignored_files)(folder)?;
+        holds.ignored = ignored_files(folder)?;
         Ok(holds)
     }
 }

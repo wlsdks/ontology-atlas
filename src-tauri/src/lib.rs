@@ -667,11 +667,17 @@ const WHAT_CLEARS_A_FOLDER: compositions::task_folders::reads::Needs = {
         #[cfg(not(windows))]
         ignored_files: |folder| work_screen::staying::ignored_files(folder).map_err(why),
         #[cfg(not(windows))]
+        ignored_files_while_used: |folder| {
+            work_screen::staying::ignored_files_while_used(folder).map_err(why)
+        },
+        #[cfg(not(windows))]
         ignored_files_of_moved: |folder| {
             work_screen::staying::ignored_files_of_moved(folder).map_err(why)
         },
         #[cfg(windows)]
         ignored_files: |_| Err(WhyItStays::Untold),
+        #[cfg(windows)]
+        ignored_files_while_used: |_| Err(WhyItStays::Untold),
         #[cfg(windows)]
         ignored_files_of_moved: |_| Err(WhyItStays::Untold),
         in_the_folder: |folder| match holding::Holdable::read(folder) {
