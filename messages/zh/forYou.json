@@ -83,7 +83,7 @@
     "act": {
       "work_status_cleanup": {
         "title": "Atlas 在记录删除 {on} 的结果之前就关闭了",
-        "look": "请在那里按“清理已合并的”。它会先列出还要删除什么，再询问你。"
+        "look": "请在那里按“清理工作树”。它会先列出还要删除什么，再询问你。"
       },
       "fix_worktree_delete": {
         "title": "Atlas 在记录删除修复 {on} 的结果之前就关闭了",

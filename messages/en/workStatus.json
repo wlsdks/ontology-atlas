@@ -209,10 +209,10 @@
   },
   "cleanup": {
     "button": "Clean up worktrees",
-    "buttonHint": "Fetches origin, then removes worktrees and branches whose work is already in {base}",
+    "buttonHint": "Fetches origin, then removes worktrees and branches whose work is in {base}, and worktrees unused for a day",
     "first": {
-      "title": "Remove what is already in {base}?",
-      "body": "It found {count, plural, one {# worktree or branch} other {# worktrees and branches}} whose last commit {base} already holds. It skips anything with uncommitted changes, a program open in its folder, or ignored files your main checkout does not have. Every commit stays in {base}, and Put back restores the branches and folders.",
+      "title": "Remove these worktrees and branches?",
+      "body": "It found {count, plural, one {# worktree or branch} other {# worktrees and branches}} whose work {base} already holds, or that nobody used for a day, also outside the project folder. It keeps one with uncommitted changes, a program open in it, or an ignored file or folder your main checkout does not have, unless a build makes it again. Put back restores the branches and folders.",
       "confirm": "Remove {count}"
     },
     "title": {
@@ -246,7 +246,8 @@
       "unknown": "Atlas could not tell whether this folder was removed. Look at {place} in your repository, then clean up again.",
       "unknownBranch": "Atlas could not tell whether this branch was removed. Run git branch in a terminal to see, then clean up again.",
       "folderLeft": "Git dropped this worktree but could not delete all of its folder, so its branch is kept. Look at {place} in your repository and delete what you do not need.",
-      "stillStands": "It still stands: nothing had been removed"
+      "stillStands": "It still stands: nothing had been removed",
+      "unused": "Unused for a day"
     },
     "freed": "About {size} of disk space freed",
     "kept": {
@@ -264,6 +265,7 @@
       "settings": "Some of this repository's Git settings apply only in certain places, so Atlas could not check what putting it back would start. If you know these settings, remove it in a terminal with git worktree remove.",
       "originAhead": "origin has commits this branch lacks",
       "task": "A task started in Work. It stays so that you can go back to its chat. Clear away now on its card clears it.",
+      "tasksUnknown": "Atlas could not read every task in Work, and this may be one, so it stays. Open Work and look at the task it could not read.",
       "changed": "Changed after Atlas checked it",
       "gitStopped": "Git stopped before removing it. Running git worktree remove in a terminal shows why.",
       "morePaths": "{paths} and {more} more",

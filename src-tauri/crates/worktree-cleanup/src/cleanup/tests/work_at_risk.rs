@@ -149,7 +149,7 @@ fn a_secret_deep_in_an_ignored_folder_keeps_its_worktree() {
         fs::create_dir_all(path.join(made)).unwrap();
         fs::write(path.join(made).join("keys.json"), "{}").unwrap();
     }
-    fs::write(path.join("notes/target/CACHEDIR.TAG"), "").unwrap();
+    fs::write(path.join("notes/target/CACHEDIR.TAG"), CACHE_TAG).unwrap();
     assert_eq!(reason_of(&repo, "branch:feat/one"), None);
 
     fs::write(path.join("notes/app/.env.local"), "KEY=1").unwrap();

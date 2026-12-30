@@ -111,6 +111,8 @@ pub(crate) enum KeptReason {
     OriginAhead,
     /// Atlas started this task, whose own card in Work clears it away.
     Task,
+    /// Which worktrees are tasks could not all be read, so each may be one.
+    TasksUnknown,
     Changed,
     GitStopped,
     /// The main checkout, which is never a candidate.

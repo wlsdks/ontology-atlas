@@ -73,7 +73,7 @@
     "used": "已用",
     "press": "清理 {size} GB",
     "nothing": "现在没有可清理的内容",
-    "foundMore": "发现新合并的内容",
+    "foundMore": "还有可以删除的内容",
     "checking": "正在检查 {base}",
     "removing": "正在删除",
     "clearing": "正在清除",
@@ -115,13 +115,14 @@
       "originAhead": "origin 有新提交",
       "putBack": "已放回",
       "noWork": "还没有提交",
-      "unused": "没有工作，超过一天未使用",
       "task": "在“工作”中开始",
+      "tasksUnknown": "任务未全部读取",
       "inProgress": "Git 操作未完成",
       "holdsWorktree": "包含另一个工作树",
       "liveLock": "已被会话锁定",
       "base": "在 {base} 分支上",
       "needsLook": "需要查看"
-    }
+    },
+    "unused": "超过一天未使用"
   }
 }

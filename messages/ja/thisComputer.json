@@ -73,7 +73,7 @@
     "used": "使用中",
     "press": "{size} GBを整理",
     "nothing": "今は整理するものがありません",
-    "foundMore": "新しくマージされたものがあります",
+    "foundMore": "削除できるものがほかにもあります",
     "checking": "{base}を確認中",
     "removing": "削除中",
     "clearing": "削除中",
@@ -115,13 +115,14 @@
       "originAhead": "originに新しいコミット",
       "putBack": "元に戻しました",
       "noWork": "まだコミットなし",
-      "unused": "作業なし・1日以上未使用",
       "task": "「作業」で開始",
+      "tasksUnknown": "タスクを読み切れず",
       "inProgress": "Gitの作業が未完了",
       "holdsWorktree": "中に別のワークツリー",
       "liveLock": "セッションがロック中",
       "base": "{base}ブランチ",
       "needsLook": "確認が必要です"
-    }
+    },
+    "unused": "1日以上未使用"
   }
 }

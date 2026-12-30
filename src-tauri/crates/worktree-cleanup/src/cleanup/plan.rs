@@ -3,6 +3,7 @@
 
 use act_door::Turns;
 use std::collections::{HashMap, HashSet};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -20,6 +21,7 @@ use hardened_git::{
 };
 
 mod last_use;
+mod only_here;
 pub mod staying;
 
 /// A kept row names at most this many paths; the rest are counted.
@@ -48,6 +50,7 @@ pub(super) enum Guard {
     InBase,
     Moved,
     LastUse,
+    OnlyHere,
     Task,
     Lock,
     Holders,
@@ -461,6 +464,11 @@ impl Census {
                 Some(target) if self.on(Guard::LastUse) && !is_unused(target) => {
                     return Verdict::Keep(self.without_work(&target.path, KeptReason::NoWork));
                 }
+                Some(target) if self.on(Guard::OnlyHere) => {
+                    if let Some(reason) = self.only_here(item, target) {
+                        return Verdict::Keep(self.without_work(&target.path, reason));
+                    }
+                }
                 Some(_) => {}
             }
         }
@@ -537,7 +545,7 @@ impl Census {
     /// and Git's record are gone; its own card clears it away and keeps both.
     fn of_a_task(&self, worktree: &Path) -> Option<KeptReason> {
         match &self.tasks {
-            None => Some(KeptReason::Unmatched),
+            None => Some(KeptReason::TasksUnknown),
             Some(tasks) => tasks.contains(worktree).then_some(KeptReason::Task),
         }
     }
@@ -563,6 +571,37 @@ impl Census {
                 })
             })
             .unwrap_or(otherwise)
+    }
+
+    /// What of a worktree without work Put back would not bring again.
+    fn only_here(&self, item: &Item, target: &WorktreeTarget) -> Option<KeptReason> {
+        if only_here::has_commits_only_here(self, item, target) {
+            return Some(KeptReason::NotInBase);
+        }
+        let Some(now) = FilesNow::read(&target.path) else {
+            return Some(KeptReason::GitStopped);
+        };
+        match only_here::files_only_here(&self.main, &target.path, &now.ignored) {
+            Ok(files) if files.is_empty() => None,
+            Ok(files) => Some(self.secret_or_files(files)),
+            Err(only_here::NotCompared) => Some(KeptReason::Unchecked),
+        }
+    }
+
+    fn secret_or_files(&self, files: Vec<String>) -> KeptReason {
+        let (secret, other): (Vec<_>, Vec<_>) = files
+            .into_iter()
+            .partition(|file| self.on(Guard::Secret) && names_a_secret(Path::new(file)));
+        let (paths, more) = shortened(if secret.is_empty() {
+            other
+        } else {
+            secret.clone()
+        });
+        if secret.is_empty() {
+            KeptReason::Files { paths, more }
+        } else {
+            KeptReason::Secret { paths, more }
+        }
     }
 
     /// The branch whose history holds this one, when another local branch does.
@@ -640,6 +679,19 @@ impl Census {
         }
     }
 
+    /// Whether a package manager or a build made the folder it is in, whose thousands of names say
+    /// nothing of a person's secrets. People tag large folders of their own as a cache too, so a tag
+    /// alone says it only within an ignored `entry` that the main checkout has as well.
+    fn is_among_made_names(&self, worktree: &Path, entry: &Path, path: &Path) -> bool {
+        let is_in_main = self.main.join(entry).exists();
+        let mut above = path.ancestors().skip(1);
+        above.any(|above| {
+            let folder = worktree.join(above);
+            !above.as_os_str().is_empty()
+                && (is_of_packages_or_cargo(&folder) || (is_in_main && is_made_folder(&folder)))
+        })
+    }
+
     /// The ignored entries, once nothing here would be lost with them: uncommitted or untracked
     /// changes; then, at any depth, what an ignored entry holds that names a secret, or a `.git`
     /// other than that of a submodule; then ignored entries that no build makes again and that the main
@@ -655,11 +707,11 @@ impl Census {
         }
         let ignored_entries: HashSet<&Path> = ignored.iter().map(Path::new).collect();
         let is_secret = |path: &Path| {
+            let mut above = path.ancestors();
             names_a_secret(path)
-                && path
-                    .ancestors()
-                    .any(|above| ignored_entries.contains(above))
-                && !is_in_a_made_folder(worktree, path)
+                && above
+                    .find(|above| ignored_entries.contains(above))
+                    .is_some_and(|entry| !self.is_among_made_names(worktree, entry, path))
         };
         let secret: Vec<String> = match found_inside(worktree, ENTRIES_LOOKED_AT, is_secret) {
             Ok(found) => found
@@ -712,7 +764,9 @@ impl Census {
         };
         let lacking: Vec<String> = ignored
             .iter()
-            .filter(|path| !ignored_in_main.contains(*path) && !is_made_again(worktree, path))
+            .filter(|path| {
+                !ignored_in_main.contains(*path) && !is_made_again(worktree, Path::new(path))
+            })
             .cloned()
             .collect();
         if lacking.is_empty() {
@@ -838,26 +892,36 @@ fn names_a_secret(path: &Path) -> bool {
         || path.ends_with(&format!("/{LOCAL_SETTINGS}"))
 }
 
-/// Whether a package manager or a build made the folder it is in, whose thousands of names say
-/// nothing of a person's secrets.
-fn is_in_a_made_folder(worktree: &Path, path: &Path) -> bool {
-    let mut above = path.ancestors().skip(1);
-    above.any(|above| !above.as_os_str().is_empty() && is_made_folder(&worktree.join(above)))
-}
-
-/// Whether what `folder` holds is made again by a package manager or a build. A cache holds a
-/// `CACHEDIR.TAG`; Cargo's `target` lacks one where a script made the folder before Cargo did.
+/// Whether what `folder` holds is made again by a package manager or a build. Cargo's `target` lacks the
+/// tag of a cache where a script made the folder before Cargo did.
 fn is_made_folder(folder: &Path) -> bool {
-    let is_of_cargo = || {
-        folder.ends_with("target")
-            && (folder.join(".rustc_info.json").exists()
-                || folder.with_file_name("Cargo.toml").exists())
-    };
-    folder.ends_with("node_modules") || folder.join("CACHEDIR.TAG").exists() || is_of_cargo()
+    is_proven_made(folder)
+        || (folder.ends_with("target") && folder.with_file_name("Cargo.toml").exists())
 }
 
-fn is_made_again(worktree: &Path, path: &str) -> bool {
-    is_made_folder(&worktree.join(path)) || is_in_a_made_folder(worktree, Path::new(path))
+/// The same by what the tool itself wrote there, for a folder that no other checkout has.
+fn is_proven_made(folder: &Path) -> bool {
+    is_of_packages_or_cargo(folder) || is_tagged_as_cache(folder)
+}
+
+fn is_of_packages_or_cargo(folder: &Path) -> bool {
+    folder.ends_with("node_modules")
+        || (folder.ends_with("target") && folder.join(".rustc_info.json").exists())
+}
+
+/// The first line of a `CACHEDIR.TAG`, as <https://bford.info/cachedir/> has it.
+const CACHE_SIGNATURE: &[u8] = b"Signature: 8a477f597d28d172789f06886806bc55";
+
+fn is_tagged_as_cache(folder: &Path) -> bool {
+    let mut first = [0; CACHE_SIGNATURE.len()];
+    std::fs::File::open(folder.join("CACHEDIR.TAG"))
+        .and_then(|mut tag| tag.read_exact(&mut first))
+        .is_ok_and(|()| first == CACHE_SIGNATURE)
+}
+
+fn is_made_again(worktree: &Path, path: &Path) -> bool {
+    let mut places = path.ancestors();
+    places.any(|place| !place.as_os_str().is_empty() && is_proven_made(&worktree.join(place)))
 }
 
 fn is_unused(target: &WorktreeTarget) -> bool {

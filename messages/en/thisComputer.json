@@ -73,7 +73,7 @@
     "used": "Used",
     "press": "Clean up {size} GB",
     "nothing": "Nothing to clean up now",
-    "foundMore": "Newly merged work was found",
+    "foundMore": "More was found to remove",
     "checking": "Checking {base}",
     "removing": "Removing",
     "clearing": "Clearing",
@@ -115,13 +115,14 @@
       "originAhead": "origin has newer commits",
       "putBack": "Put back",
       "noWork": "No commits yet",
-      "unused": "No work, unused for a day",
       "task": "Started in Work",
+      "tasksUnknown": "Tasks not all read",
       "inProgress": "Git work unfinished",
       "holdsWorktree": "Holds another worktree",
       "liveLock": "Locked by a session",
       "base": "On {base}",
       "needsLook": "Needs a look"
-    }
+    },
+    "unused": "Unused for a day"
   }
 }

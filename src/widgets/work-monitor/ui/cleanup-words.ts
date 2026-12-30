@@ -26,6 +26,7 @@ const KEPT_WORDS = {
   settings: 'settings',
   'origin-ahead': 'originAhead',
   task: 'task',
+  'tasks-unknown': 'tasksUnknown',
   changed: 'changed',
   'git-stopped': 'gitStopped',
   main: 'main',

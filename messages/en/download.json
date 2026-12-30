@@ -63,7 +63,7 @@
         "screens": "{map}, {library}, {tickets}, {git}, MCP",
         "code": "{changes} and {map} reading a connected code folder",
         "accounts": "Several Claude accounts, and plan use",
-        "cleanup": "{workStatus} › Clean up merged",
+        "cleanup": "{workStatus} › Clean up worktrees",
         "versions": "{architecture} › Rule versions",
         "conflicts": "{architecture} › Conflicts",
         "improve": "{architecture} › Improve",

@@ -73,7 +73,7 @@
     "used": "사용 중",
     "press": "{size} GB 정리하기",
     "nothing": "지금은 비울 것이 없어요",
-    "foundMore": "새로 머지된 것이 있어요",
+    "foundMore": "지울 것이 더 있어요",
     "checking": "{base} 확인하는 중",
     "removing": "지우는 중",
     "clearing": "비우는 중",
@@ -115,13 +115,14 @@
       "originAhead": "origin에 새 커밋이 있음",
       "putBack": "되돌려 놓음",
       "noWork": "아직 커밋이 없음",
-      "unused": "작업 없음, 하루 넘게 안 씀",
       "task": "작업 탭에서 시작함",
+      "tasksUnknown": "작업 목록을 다 못 읽음",
       "inProgress": "Git 작업이 안 끝남",
       "holdsWorktree": "안에 다른 워크트리가 있음",
       "liveLock": "세션이 잠가 둠",
       "base": "{base} 브랜치",
       "needsLook": "확인이 필요해요"
-    }
+    },
+    "unused": "하루 넘게 안 씀"
   }
 }

@@ -7,11 +7,13 @@ export const wholeGb = (bytes: number): number => Math.floor(bytes / BYTES_PER_G
 
 /** Why a worktree stays, in the short words of this page. */
 export type StayWord = 'main' | 'notInBase' | 'uncommitted' | 'agent' | 'terminal' | 'program' | 'inUse' | 'justUsed'
-  | 'files' | 'secret' | 'terminalOnly' | 'originAhead' | 'putBack' | 'noWork' | 'unused' | 'task' | 'inProgress' | 'holdsWorktree' | 'liveLock' | 'base' | 'needsLook';
+  | 'files' | 'secret' | 'terminalOnly' | 'originAhead' | 'putBack' | 'noWork' | 'task' | 'tasksUnknown' | 'inProgress' | 'holdsWorktree' | 'liveLock' | 'base' | 'needsLook';
 
 export type StayLine =
   | { kind: 'branch'; branch: string }
   | { kind: 'server' }
+  /** Nobody used it for a day; `branch` where its folder does not name it. */
+  | { kind: 'unused'; branch: string | null }
   | { kind: 'word'; word: StayWord; reason: KeptReason | null };
 
 /** One worktree, as this page shows it. */
@@ -89,7 +91,7 @@ function saidOf(plan: CleanupPlan | null) {
 const WORDS: Partial<Record<KeptReason['kind'], StayWord>> = {
   main: 'main', 'not-in-base': 'notInBase', 'in-other': 'notInBase', uncommitted: 'uncommitted', agent: 'agent', terminal: 'terminal', program: 'program',
   files: 'files', secret: 'secret', filtered: 'terminalOnly', settings: 'terminalOnly', submodule: 'terminalOnly', 'git-stopped': 'terminalOnly',
-  'origin-ahead': 'originAhead', 'put-back': 'putBack', 'no-work': 'noWork', task: 'task', 'in-progress': 'inProgress', 'holds-worktree': 'holdsWorktree', 'live-lock': 'liveLock', base: 'base',
+  'origin-ahead': 'originAhead', 'put-back': 'putBack', 'no-work': 'noWork', task: 'task', 'tasks-unknown': 'tasksUnknown', 'in-progress': 'inProgress', 'holds-worktree': 'holdsWorktree', 'live-lock': 'liveLock', base: 'base',
 };
 export const lineOf = (reason: KeptReason | null): StayLine => ({ kind: 'word', word: (reason && WORDS[reason.kind]) ?? 'needsLook', reason });
 /** Somebody at work there does not stop its build cache, so it is not said beside one that goes. */
@@ -126,9 +128,9 @@ export function cleanUpRowsOf({ worktrees, held, plan, servers }: { worktrees: r
     const server = serverOf(worktree, told?.reason ?? null, servers, folderNames);
     const row = { id, planKey: told?.planKey ?? null, name: names[index]!, path, bytes: disk?.heldBytes, server };
     if (told !== null && told.reason === null) {
-      const isNamedByFolder = branch === null || isFolderOf(lastOf(path), branch);
-      const named: StayLine | null = isNamedByFolder ? null : { kind: 'branch', branch };
-      merged.push({ ...row, line: told.isWithoutWork ? { kind: 'word', word: 'unused', reason: null } : named });
+      const unsaidBranch = branch === null || isFolderOf(lastOf(path), branch) ? null : branch;
+      const named: StayLine | null = unsaidBranch === null ? null : { kind: 'branch', branch: unsaidBranch };
+      merged.push({ ...row, line: told.isWithoutWork ? { kind: 'unused', branch: unsaidBranch } : named });
       return;
     }
     const line: StayLine = server ? { kind: 'server' } : lineOf(told?.reason ?? null);

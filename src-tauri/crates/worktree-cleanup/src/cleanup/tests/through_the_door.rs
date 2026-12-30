@@ -39,7 +39,15 @@ impl Atlas {
     }
 
     fn working_on(pool: Builder, data: &Path) -> Self {
-        let app = agents_at_work::atlas_in_tests::app();
+        Self::of(agents_at_work::atlas_in_tests::app(), pool, data)
+    }
+
+    pub(super) fn with_tasks(folders: Option<Vec<PathBuf>>, data: &Path) -> Self {
+        let app = agents_at_work::atlas_in_tests::app_with_tasks(folders);
+        Self::of(app, Builder::new_multi_thread(), data)
+    }
+
+    fn of(app: tauri::App<MockRuntime>, pool: Builder, data: &Path) -> Self {
         let cleaning = Cleaning::of(app.handle());
         let turns = Turns::shared_with_nobody();
         let door = Door::with_log_in(data.to_path_buf(), turns.clone());
@@ -61,6 +69,10 @@ impl Atlas {
 
     pub(super) fn seen(&self, target: &Merged) -> MergedSeen {
         Performs::<WorkStatusCleanup>::look(&self.cleaning, target).unwrap()
+    }
+
+    pub(super) fn refusal_of(&self, target: &Merged) -> Option<CleanupFailure> {
+        Performs::<WorkStatusCleanup>::look(&self.cleaning, target).err()
     }
 
     pub(super) fn put_back_of(&self, removal: &Value) -> Told {
@@ -251,7 +263,7 @@ fn the_plan_without_a_press_asks_no_remote_and_changes_nothing() {
     assert!(plan["fetchedAt"].is_string());
 
     // On this thread, whose Git is the stand-in.
-    fetch_and_plan(&atlas.turns, &repo.main, live_holders(), super::no_tasks()).unwrap();
+    fetch_and_plan(&atlas.turns, &repo.main, live_holders(), Some(Vec::new())).unwrap();
     assert!(asked_a_remote(), "a press does");
     let pressed = &atlas.removal_of(&repo)["shown"];
     assert_eq!(plan["remove"], pressed["remove"]);

@@ -83,7 +83,7 @@
     "act": {
       "work_status_cleanup": {
         "title": "Atlas closed before it recorded how removing {on} ended",
-        "look": "Press “Clean up merged” there. It asks first, and names what is still to remove."
+        "look": "Press “Clean up worktrees” there. It asks first, and names what is still to remove."
       },
       "fix_worktree_delete": {
         "title": "Atlas closed before it recorded how deleting the fix {on} ended",

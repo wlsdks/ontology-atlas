@@ -209,10 +209,10 @@
   },
   "cleanup": {
     "button": "清理工作树",
-    "buttonHint": "先获取 origin,再删除工作已在 {base} 中的工作树和分支",
+    "buttonHint": "先获取 origin，再删除工作已在 {base} 中的工作树和分支，以及超过一天未使用的工作树",
     "first": {
-      "title": "删除已在 {base} 中的内容？",
-      "body": "有 {count, plural, other {# 个工作树和分支}} 的最后一次提交已在 {base} 中。有未提交的更改、文件夹中有程序打开，或有主检出中没有的已忽略文件的，会跳过。所有提交都保留在 {base} 中，「放回」可以恢复分支和文件夹。",
+      "title": "删除这些工作树和分支？",
+      "body": "有 {count, plural, other {# 个}} 的工作已在 {base} 中，或超过一天未使用，其中也包括项目文件夹之外的。有未提交的更改、文件夹中有程序打开，或有主检出中没有的已忽略文件或文件夹的，会保留。构建会重新生成的文件夹会一并删除。「放回」可以恢复分支和文件夹。",
       "confirm": "删除 {count} 个"
     },
     "title": {
@@ -246,7 +246,8 @@
       "unknown": "Atlas 无法判断此文件夹是否已删除。请查看仓库中的 {place}，然后再清理一次。",
       "unknownBranch": "Atlas 无法判断此分支是否已删除。请在终端运行 git branch 查看，然后再清理一次。",
       "folderLeft": "Git 已取消登记此工作树，但没能删除整个文件夹，因此保留了分支。请查看仓库中的 {place}，并删除不需要的内容。",
-      "stillStands": "它仍在原处，没有删除任何内容"
+      "stillStands": "它仍在原处，没有删除任何内容",
+      "unused": "超过一天未使用"
     },
     "freed": "释放了约 {size} 的磁盘空间",
     "kept": {
@@ -264,6 +265,7 @@
       "settings": "此仓库的部分 Git 设置只在特定位置生效，Atlas 无法确认放回时会启动什么。如果您了解这些设置，请在终端运行 git worktree remove 删除",
       "originAhead": "origin 有此分支缺少的提交",
       "task": "这是在“工作”中开始的任务。保留它是为了能回到对话。可在该任务的卡片上用“立即清理”清理。",
+      "tasksUnknown": "未能读取“工作”中的全部任务。这个工作树也可能是任务，因此保留。请在“工作”中查看未能读取的任务。",
       "changed": "Atlas 检查之后发生了变化",
       "gitStopped": "Git 在删除前停止了。在终端运行 git worktree remove 可以看到原因。",
       "morePaths": "{paths} 等 {more} 个",

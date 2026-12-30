@@ -10,7 +10,7 @@ use atlas_contract::{Budget, Late};
 use machine_calls::process_key::ProcessKey;
 pub use machine_facts::{HeldLoad, LoadReader};
 use machine_facts::{Known, MachineFacts, ProcessFacts, ProcessTable};
-use started_work::{LostLine, StartedWork};
+use started_work::{Place, StartedWork};
 
 use git_calls::kept_indexes::PageIndexes;
 
@@ -52,11 +52,20 @@ pub fn folders_of_tasks(started: &StartedWork) -> Option<Vec<PathBuf>> {
         // A system without terminals lists no task.
         return Some(Vec::new());
     };
-    let is_whole_list_lost = |line: &LostLine| line.id.is_none();
-    if started.lost().ok()?.iter().any(is_whole_list_lost) {
-        return None;
-    }
-    Some(tasks.into_iter().map(|task| task.folder).collect())
+    let stand = tasks.into_iter().map(|task| (task.folder, task.place));
+    folders_to_keep(stand, !started.lost().ok()?.is_empty())
+}
+
+/// A folder that Git moved is kept where it stands now too. A lost line may be of any folder.
+fn folders_to_keep(
+    tasks: impl IntoIterator<Item = (PathBuf, Option<Place>)>,
+    is_a_line_lost: bool,
+) -> Option<Vec<PathBuf>> {
+    let places = |(folder, place)| match place {
+        Some(Place::Moved { to }) => vec![folder, to],
+        _ => vec![folder],
+    };
+    (!is_a_line_lost).then(|| tasks.into_iter().flat_map(places).collect())
 }
 
 /// What decides whether a started task's folder is looked at for sessions.
@@ -233,6 +242,26 @@ mod tests {
             indexes: PageIndexes::default(),
         };
         running.commands_under(ProcessKey::fixture(shell), LIMIT)
+    }
+
+    #[test]
+    fn a_task_is_kept_where_it_was_made_and_where_git_moved_it() {
+        let made = |name: &str| PathBuf::from(format!("/worktrees/{name}"));
+        let tasks = || {
+            let to = made("renamed");
+            [
+                (made("one"), Some(Place::There)),
+                (made("two"), Some(Place::Moved { to })),
+                (made("three"), None),
+            ]
+        };
+        let kept = ["one", "two", "renamed", "three"].map(made).to_vec();
+        assert_eq!(folders_to_keep(tasks(), false), Some(kept));
+        assert_eq!(
+            folders_to_keep(tasks(), true),
+            None,
+            "it may be of any folder"
+        );
     }
 
     #[test]

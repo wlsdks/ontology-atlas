@@ -209,12 +209,17 @@ fn live_holders() -> Option<Vec<Holder>> {
     Some(holders_of(&facts))
 }
 
-pub(super) fn no_tasks() -> Option<Vec<PathBuf>> {
-    Some(Vec::new())
-}
+/// As the tools that make a cache write it.
+pub(super) const CACHE_TAG: &str = "Signature: 8a477f597d28d172789f06886806bc55\n";
 
 fn census(repo: &Repo) -> Census {
-    Census::read(&repo.main, live_holders(), no_tasks(), FetchState::Fetched).unwrap()
+    Census::read(
+        &repo.main,
+        live_holders(),
+        Some(Vec::new()),
+        FetchState::Fetched,
+    )
+    .unwrap()
 }
 
 fn fetched() -> FetchOutcome {
@@ -355,14 +360,14 @@ fn plant_origin_ahead(repo: &Repo) {
 fn a_read_of_origins_refs_that_never_ends_leaves_nothing_to_remove() {
     let repo = Repo::new("origin-read-hangs");
     plant_origin_ahead(&repo);
-    assert!(Census::read(&repo.main, None, no_tasks(), FetchState::Fetched).is_ok());
+    assert!(Census::read(&repo.main, None, Some(Vec::new()), FetchState::Fetched).is_ok());
 
     let stand_ins = repo.dir.join("stand-ins");
     fs::create_dir_all(&stand_ins).unwrap();
     test_git_settings::git_that_never_finishes(&stand_ins, "refs/remotes/origin");
     let _installed =
         crate::test_git::stand_in::install(&stand_ins, std::time::Duration::from_secs(1));
-    let census = Census::read(&repo.main, None, no_tasks(), FetchState::Fetched);
+    let census = Census::read(&repo.main, None, Some(Vec::new()), FetchState::Fetched);
     assert_eq!(census.err(), Some("unreadable"));
 }
 
@@ -547,7 +552,7 @@ fn a_merge_on_origin_counts_only_after_a_fetch_and_a_failed_fetch_keeps_it() {
         &Turns::shared_with_nobody(),
         &repo.main,
         live_holders(),
-        no_tasks(),
+        Some(Vec::new()),
     )
     .unwrap();
     assert_eq!(offline.fetch.state, FetchState::Failed);
@@ -557,7 +562,7 @@ fn a_merge_on_origin_counts_only_after_a_fetch_and_a_failed_fetch_keeps_it() {
         Some(&Some(KeptReason::NotInBase))
     );
 
-    let unasked = plan_without_fetch(&repo.main, live_holders(), no_tasks()).unwrap();
+    let unasked = plan_without_fetch(&repo.main, live_holders(), Some(Vec::new())).unwrap();
     assert_eq!(unasked.fetch.state, FetchState::NotFetched);
     assert_eq!(unasked.fetch.at, offline.fetch.at);
     assert_eq!(verdicts(&unasked), verdicts(&offline));
@@ -567,7 +572,7 @@ fn a_merge_on_origin_counts_only_after_a_fetch_and_a_failed_fetch_keeps_it() {
         &Turns::shared_with_nobody(),
         &repo.main,
         live_holders(),
-        no_tasks(),
+        Some(Vec::new()),
     )
     .unwrap();
     assert_eq!(online.fetch.state, FetchState::Fetched);
@@ -592,13 +597,13 @@ fn a_merged_branch_that_moved_on_origin_since_stays_once_origin_is_asked() {
     git_in(&other, &["push", "-q", "origin", "feat/x"]);
 
     let of_x = |plan: &Plan| verdicts(plan).get("branch:feat/x").cloned().unwrap();
-    let unasked = plan_without_fetch(&repo.main, live_holders(), no_tasks()).unwrap();
+    let unasked = plan_without_fetch(&repo.main, live_holders(), Some(Vec::new())).unwrap();
     assert_eq!(of_x(&unasked), None);
     let asked = fetch_and_plan(
         &Turns::shared_with_nobody(),
         &repo.main,
         live_holders(),
-        no_tasks(),
+        Some(Vec::new()),
     )
     .unwrap();
     assert_eq!(of_x(&asked), Some(KeptReason::OriginAhead));
@@ -620,8 +625,8 @@ fn an_offer_never_fetches_beside_another_run_with_the_remote() {
     let config = act_door::Claim::file(&repo.main.join(".git/config"));
     let offer = || {
         std::thread::scope(|scope| {
-            let offer =
-                scope.spawn(|| fetch_and_plan(&turns, &repo.main, live_holders(), no_tasks()));
+            let offer = scope
+                .spawn(|| fetch_and_plan(&turns, &repo.main, live_holders(), Some(Vec::new())));
             offer.join().unwrap().unwrap().fetch.state
         })
     };

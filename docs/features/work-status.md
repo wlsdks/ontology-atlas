@@ -928,17 +928,20 @@ When the repository has a worktree besides the main checkout, Worktrees offers
 folder). One press runs `git fetch --prune origin` (the `git-remote` outbound
 row), then Rust lists every worktree and local branch whose head
 `origin/<base>` holds by the merged rule above, and keeps any of them that is
-the main checkout or the base, is the folder of a task Atlas lists (its own card clears it
-away), has no commit of its own (never moved, or on the
+the main checkout or the base, is the folder of a task Atlas lists, also where Git moved it (its own card
+clears it away), may be one because a task of that list could not be read, has no commit of its own (never moved, or on the
 base's own line) and was used within a day, has uncommitted or untracked
 changes, a live lock, any of the person's processes working inside (an idle
 terminal shell included), an
 `origin/<branch>` with commits it lacks, a nested `.git`, a secret name, or an
 ignored path that no build or package manager makes again and the main checkout does not also have, ignored,
 at the same place. Where the folder lies makes no difference. A use is a write to its head, its index, its top
-folder or its build output. It keeps one
-that holds another worktree or a `.git` at any depth, one with a secret name at any depth of an ignored folder (`node_modules` and a build cache
-marked with `CACHEDIR.TAG` aside), one with more ignored files than it
+folder or its build output. One without a commit of its own also stays while a commit is named by its logs
+alone, or while an ignored file that no build makes is missing from the main checkout or reads otherwise there;
+of a merged one Atlas compares the place alone. A build folder is known by what the tool wrote in it: Cargo's
+`.rustc_info.json`, or a `CACHEDIR.TAG` with its standard first line. It keeps one
+that holds another worktree or a `.git` at any depth, one with a secret name at any depth of an ignored folder (`node_modules` and Cargo's
+`target` aside, and a marked cache where the main checkout has that folder too), one with more ignored files than it
 looks through (a million entries) or a folder it cannot read, one with a submodule, which Git refuses to remove, and a
 worktree and its branch while a rebase, merge, pick, revert, `git am` or bisect is unfinished.
 A failed fetch judges from the last fetched `origin/<base>` and says when that

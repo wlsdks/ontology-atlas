@@ -183,8 +183,10 @@ Each worktree of the repository stands once, in the first group that fits:
 | **Build cache** | a worktree whose Cargo output can go by the rule of the clear | that output; folder and code stay, and the next build starts over |
 | **Worktrees that stay** | the rest, each with the reason and all it holds | nothing |
 
-A worktree outside the repository goes by the same rule as one inside. One without work goes once unused
-for a day and says so under its name; a task started in Work always stays.
+A worktree outside the repository goes by the same rule as one inside. One on the base's own line goes
+once unused for a day, where nothing in it is the only copy, and says so under its name with a branch that its
+folder does not name. A task started in Work always stays, and so does every worktree while one task there
+cannot be read.
 Each says in a few words why its folder stays, with the whole reason as its tooltip. Somebody at work there is
 not said beside a build cache that goes, since that does not stop it.
 Where a server is the one thing that keeps a merged worktree whose build cache can go,

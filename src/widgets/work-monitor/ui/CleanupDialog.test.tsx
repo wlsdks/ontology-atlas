@@ -67,8 +67,8 @@ describe('CleanupDialog', () => {
   it('the first press shows the plan, its kept groups, and Cancel holds the focus', () => {
     const planned = plan(3);
     const dialog = show({ ...IDLE_CLEANUP, phase: 'confirm', open: true, plan: planned, rows: rowsOf(planned) });
-    expect(dialog).toHaveTextContent('Remove what is already in origin/main?');
-    expect(dialog).toHaveTextContent('found 3 worktrees and branches whose last commit origin/main already holds');
+    expect(dialog).toHaveTextContent('Remove these worktrees and branches?');
+    expect(dialog).toHaveTextContent('found 3 worktrees and branches whose work origin/main already holds, or that nobody used for a day');
     expect(screen.getByTestId('cleanup-confirm')).toHaveTextContent('Remove 3');
     expect(screen.getByTestId('cleanup-cancel')).toHaveFocus();
     expect(within(screen.getByTestId('cleanup-rows')).getAllByText('Waiting')).toHaveLength(3);

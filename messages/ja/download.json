@@ -63,7 +63,7 @@
         "screens": "{map}、{library}、{tickets}、{git}、MCP",
         "code": "{changes}と{map}で、つないだコードフォルダーを読む",
         "accounts": "複数のClaudeアカウント、プランの使用量",
-        "cleanup": "{workStatus} › マージ済みを整理",
+        "cleanup": "{workStatus} › ワークツリーを整理",
         "versions": "{architecture} › ルールのバージョン",
         "conflicts": "{architecture} › コンフリクト",
         "improve": "{architecture} › 改善",

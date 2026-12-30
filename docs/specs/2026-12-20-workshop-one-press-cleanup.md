@@ -284,8 +284,9 @@ Tests named "same file" live in `src-tauri/src/work_status/cleanup/tests.rs` (ne
 1. **Remove anyway** for a worktree kept only for ignored files, behind `ed30a160`'s confirm. Next when `kept.files` appears in three presses.
 2. Squashed work and never-moved review branches, judged from the host's merged pull request. Next when a `kept.notInBase` branch has a merged pull request three times.
 3. Worktrees outside the repository folder: built on 2026-12-30, after the owner removed four by hand (`51fb331c`).
-4. Records whose folder is gone, and stale locks on unmerged work. Next when **to clean up** is still above zero after a press.
-5. Put back from the log after Close. Next when the owner asks for a branch back after closing.
+4. A file in an ignored folder of a merged worktree that the main checkout has too, by its place alone: today it goes, and Put back does not bring it. Hold such files in Git as **Clear away now** does. Next when somebody misses one, or before clean-up runs by itself.
+5. Records whose folder is gone, and stale locks on unmerged work. Next when **to clean up** is still above zero after a press.
+6. Put back from the log after Close. Next when the owner asks for a branch back after closing.
 
 ## Owner question
 

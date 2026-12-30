@@ -52,9 +52,9 @@ describe('which group a worktree stands in', () => {
     expect(rows.cache[0]!.line).toEqual({ kind: 'word', word: 'task', reason: { kind: 'task' } });
   });
 
-  it('says of one that goes without work that nobody used it, before the branch it is on', () => {
+  it('says of one that goes without work that nobody used it, and a branch its folder does not name', () => {
     const rows = rowsOf([MAIN, tree('second', { branch: 'person/main' })], [disk('second', 9)], plan([{ ...item('branch:person/main', 'person/main', 'second'), isWithoutWork: true }]));
-    expect(rows.merged[0]!.line).toEqual({ kind: 'word', word: 'unused', reason: null });
+    expect(rows.merged[0]!.line).toEqual({ kind: 'unused', branch: 'person/main' });
   });
 });
 
