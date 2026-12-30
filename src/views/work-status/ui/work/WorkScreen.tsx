@@ -27,7 +27,7 @@ import { agentDoingOf, agentTerminalOf, ComputerPanel, inHeldOrder, type ListRow
 import { answeredAgentsOf } from '../../model/work/answered-agents';
 import { boxOf, canGoOn, NEW_TASK, shownPlainOf, stageTerminalOf } from '../../model/work/work-desk';
 import { isLeft, leftAt, leftBy, type LeftTree } from '../../model/work/left-to-do';
-import { asksSinceDone, rowStandingApart, type RowStanding } from '../../model/talk/row-standing';
+import { asksSinceDone, rowStandingApart, withThoseAtWork, type RowStanding } from '../../model/talk/row-standing';
 import { useTaskProjects } from '../../model/work/task-projects';
 import { MonitorSpeech } from '../bar/MonitorSpeech';
 import { projectDesk, startedPrograms, workDesk } from './desk';
@@ -381,7 +381,8 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const standsOf = (row: WorkRow): RowStanding | null => {
     if (row.kind !== 'task' || isFolderAway(row.task)) return null;
     // Of the open task its conversation tells it first.
-    return (row.key === task?.id ? heardStanding : null) ?? rowStandingApart(standings[agentTerminalOf(row.task)?.id ?? ''], openAsks);
+    const says = (row.key === task?.id ? heardStanding : null) ?? rowStandingApart(standings[agentTerminalOf(row.task)?.id ?? ''], openAsks);
+    return withThoseAtWork(says, row.session?.agent.allSubagents ?? [], monitor.sessionsReadAtMs);
   };
   const { ends: cameOfTasks, settle } = useTaskEnds(state.tasks ?? [], standings);
   const cameOf = (row: WorkRow) => {
@@ -449,12 +450,15 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   // An agent that left and runs again is not away: what it said stands with its age, and an end with no words is over.
   const isBack = task !== null && task.terminals.some(runsAgent);
   const hasCame = end && !(isBack && end.came.told.kind === 'nothing' && headOf(end.came).is === 'left');
-  const came = hasCame ? <WhatCameBlock end={end} isBack={isBack} isWorking={task !== null && standings[agentTerminalOf(task)?.id ?? '']?.stands === 'works'} nowMs={nowMs} files={{ listed: paths, openPath: file.openPath, press: file.press }} titleOf={titleOf} onSettle={(id, as) => void settle(end.task, id, as)} /> : null;
+  // While its subagents go on, what it said last is no end.
+  const standsHere = shown ? standsOf(shown) : null;
+  const isHandedOn = standsHere?.is === 'works' && heardStanding?.is === 'done';
+  const came = hasCame && !isHandedOn ? <WhatCameBlock end={end} isBack={isBack} isWorking={task !== null && standings[agentTerminalOf(task)?.id ?? '']?.stands === 'works'} nowMs={nowMs} files={{ listed: paths, openPath: file.openPath, press: file.press }} titleOf={titleOf} onSettle={(id, as) => void settle(end.task, id, as)} /> : null;
 
   const taskRow = shown?.kind === 'task' ? shown : null;
   const restsHere = (tree: LeftTree) => taskRow !== null && isAtRest(taskRow.session, { of: taskRow.task, spell: spellOf(taskRow), stands: standsOf(taskRow) }) && othersRestIn(tree, taskRow.session?.key ?? null);
   const leftOfTask = task && !isTidiedAway(task) ? <LeftToDo trees={leftAt(task.folder, monitor)} base={monitor.baseBranch ?? ''} isAtRest={restsHere} onlyToDo /> : null;
-  const isAtWork = heardStanding ? heardStanding.is === 'works' || heardStanding.is === 'waits' : agent?.state === 'working' || waitsForPerson(shown?.session ?? null);
+  const isAtWork = standsHere ? standsHere.is === 'works' || standsHere.is === 'waits' : agent?.state === 'working' || waitsForPerson(shown?.session ?? null);
   const subagents = task && agentId ? (
     <TaskSubagents
       key={agentId}

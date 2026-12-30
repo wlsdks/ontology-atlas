@@ -219,14 +219,16 @@ on the right, under
   in the middle with its whole command, **Allow once** and **Deny**.
 - **Its subagents.** While the agent works, the top of the panel names who works in its conversation: the agent
   itself, as **Terminal** or **Conversation**, and under it each subagent by the task it was given, with what it does
-  now and for how long. Who waits for an answer comes first, then who works, then who is done with this turn; past
-  six rows the done ones fold. A press on one puts its record in the middle in place of the terminal: the work it was
+  now and for how long. Who waits for an answer comes first, then who works, then who is done
+  since the person's last message; past six rows the done ones fold. A press on one puts its record in the middle in place of the terminal: the work it was
   given and its steps in the order it did them, each opening to its output, the running one last. It can only be read;
   the back button, the agent's own row or `Esc` goes back, and one that waits leads to the agent, where it is
   answered. What a subagent wrote is not told, only what it did. Once all rest they are one line at the foot of the
-  panel. One is called done only when a list read after its last step no longer has it, or the turn is over. The name
+  panel. One is called done only when a list read after its last step no longer has it, or its program is gone. The name
   of its task comes from the step that started it; where nobody can tell which step that was, as for some that ran
-  side by side while Work was closed, its kind stands there. With none there is no card. The steps come from the
+  side by side while Work was closed, its kind stands there. With none there is no card.
+  Claude Code lets its subagents go on after it answered, and each end gives it a turn of its own: until the last of
+  them rests the task's row works, and what the agent said meanwhile is not shown as what came of it. The steps come from the
   same hooks as the conversation, so without them the rows stand there and open nothing.
 - **What came of it.** Over the changed files stands how and when the agent last came to
   rest, and what it said then: what it left out, what it did not check, what it
