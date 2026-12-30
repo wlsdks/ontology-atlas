@@ -220,8 +220,9 @@ map: string | null,
  */
 mapElsewhere: string | null,
 /**
- * Whether the map found holds a concept or an organization document, not only a README or the
- * app's records: then no agent is asked for a first map of it.
+ * Whether the map found holds a concept or an organization document, not only a README, the
+ * project's note, the starter's examples or the app's records: then no agent is asked for a first
+ * map of it.
  */
 holdsConcepts: boolean,
 /**
