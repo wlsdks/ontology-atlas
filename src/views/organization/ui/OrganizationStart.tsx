@@ -21,8 +21,10 @@ import { ConnectAgent, StopReading, usePressInPlace, useReadingWords, type Start
 /** The columns follow the page, not the window: the open conversation narrows the page. */
 const BAND = 'grid grid-cols-[18.75rem_minmax(0,1fr)] @[76rem]/organization-page:grid-cols-[22.5rem_minmax(0,1fr)] @[96rem]/organization-page:grid-cols-[25rem_minmax(0,1fr)]';
 const COLUMN = 'grid grid-cols-[minmax(0,40rem)] px-8 @[76rem]/organization-page:px-10 @[96rem]/organization-page:grid-cols-[minmax(0,45rem)]';
+/** A line that ends in a press, which stands at the card's end. */
+const TO_END = 'grid-cols-[minmax(0,1fr)] pr-5 @[76rem]/organization-page:pr-5 @[96rem]/organization-page:grid-cols-[minmax(0,1fr)]';
 const ROWS = 'pt-1 pb-2.5 @[76rem]/organization-page:pt-1.5 @[76rem]/organization-page:pb-3.5';
-const TINT = 'relative isolate transition-shadow duration-[var(--motion-fast)] ease-[var(--motion-ease)] before:absolute before:inset-0 before:-z-10 before:bg-[color:var(--color-indigo-a06)] before:opacity-0 before:transition-opacity before:duration-[var(--motion-fast)] before:ease-[var(--motion-ease)]';
+const TINT = 'relative isolate transition-shadow duration-[var(--motion-fast)] ease-[var(--motion-ease)] before:absolute before:inset-0 before:rounded-[inherit] before:-z-10 before:bg-[color:var(--color-indigo-a06)] before:opacity-0 before:transition-opacity before:duration-[var(--motion-fast)] before:ease-[var(--motion-ease)]';
 const OVER = 'ring-[color:var(--color-indigo-accent)] before:opacity-100';
 
 /** At most this many jobs are named; Teach the AI has them all. */
@@ -98,7 +100,7 @@ export function OrganizationStart(props: Props) {
             </button>
           ) : null}
         </div>
-        <div data-testid="organization-start-cell" className={cn(COLUMN, BAND_CELL, TINT, isOver && OVER, 'py-4')}>
+        <div data-testid="organization-start-cell" className={cn(COLUMN, BAND_CELL, TINT, isOver && OVER, 'rounded-tr-panel py-4')}>
           <div className="flex min-h-[4.9375rem] min-w-0 flex-col @[76rem]/organization-page:min-h-[6.375rem]">
             {hasFiles ? (
               <WaitingSourceRows
@@ -120,7 +122,7 @@ export function OrganizationStart(props: Props) {
           </div>
         </div>
         <div className={cn(BAND_LEFT, BAND_LINE)} />
-        <div className={cn(COLUMN, BAND_LINE, 'py-3 @[76rem]/organization-page:py-3.5')}>
+        <div className={cn(COLUMN, TO_END, BAND_LINE, 'py-3 @[76rem]/organization-page:py-3.5')}>
           <NextAct {...props} files={files.length} />
         </div>
       </section>
@@ -183,7 +185,7 @@ function Jobs({ rootPath, read }: { rootPath: string; read: FolderRead<JobList> 
       <div className={cn(BAND_LEFT, hasJobs ? 'pt-3.75 @[76rem]/organization-page:pt-4.25' : 'pt-5 @[76rem]/organization-page:pt-5.5')}>
         <h2 id="organization-start-jobs" className={cn(SECTION_WORD, 'tabular-nums')}>{hasJobs ? t('start.jobsCount', { count: jobs.length }) : t('start.jobs')}</h2>
       </div>
-      <div className={cn(COLUMN, ROWS)}>
+      <div className={cn(COLUMN, TO_END, ROWS)}>
         {hasJobs ? (
           <div className="min-w-0">
             <p className="pt-2.25 pb-0.75 text-body leading-body text-[color:var(--color-text-tertiary)] @[76rem]/organization-page:pb-1.25">{t('start.jobsUsable')}</p>

@@ -102,7 +102,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     const label = useRef<HTMLSpanElement>(null);
     const labelled = busyLabel !== undefined;
     // A button that loses its busy word mid-hold is another act by then, and is pressable at once.
-    const saysBusy = useBusyLabel(busy && labelled, label) && labelled;
+    const saysBusy = useBusyLabel(busy && labelled, label, busyLabel) && labelled;
     const working = busy || saysBusy;
     const waits = waiting && !working;
     const ignorePress = (event: MouseEvent<HTMLButtonElement>) => {

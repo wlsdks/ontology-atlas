@@ -13,13 +13,13 @@ import type { RowStanding } from '../../../model/talk/row-standing';
 import type { FolderPress } from '../../../model/work/task-folders';
 import { WorktreeCard } from './WorktreeCard';
 
-const told = vi.hoisted(() => ({ press: new Map<string, unknown>(), tidy: vi.fn(), bringBack: vi.fn(), forget: vi.fn(), endTask: vi.fn(), runsNothing: vi.fn(async () => false), copy: vi.fn(async (_text: string) => true) }));
+const told = vi.hoisted(() => ({ press: new Map<string, unknown>(), tidy: vi.fn(), bringBack: vi.fn(), forget: vi.fn(), endTask: vi.fn(), stoppedByEnding: vi.fn(async () => 'agent'), copy: vi.fn(async (_text: string) => true) }));
 const invoke = vi.hoisted(() => ({ now: (_command: string, _input?: unknown): Promise<unknown> => Promise.reject(new Error('nothing answers')) }));
 vi.mock('@tauri-apps/api/core', async (original) => ({ ...(await original<object>()), isTauri: () => true, invoke: (command: string, input?: unknown) => invoke.now(command, input) }));
 vi.mock('@/shared/lib/clipboard/copy-text', () => ({ copyText: told.copy }));
 vi.mock('../desk', () => ({
   taskFolders: { subscribe: () => () => undefined, read: () => told.press, tidy: told.tidy, bringBack: told.bringBack, forget: told.forget },
-  workDesk: { endTask: told.endTask, runsNothing: told.runsNothing, rename: vi.fn(async () => null) },
+  workDesk: { endTask: told.endTask, stoppedByEnding: told.stoppedByEnding, rename: vi.fn(async () => null) },
 }));
 
 const HELD = 'refs/atlas/tidied/one/two';
@@ -72,7 +72,7 @@ it('says why a worktree stays, and offers no press for it', async () => {
 it('offers to end what runs, asks where a program would be cut off, and reads no folder meanwhile', async () => {
   show(startedTask);
   fireEvent.click(screen.getByTestId('worktree-card-end'));
-  await waitFor(() => expect(card()).toHaveTextContent(en.workStatus.startWork.endAsk));
+  await waitFor(() => expect(card()).toHaveTextContent('End the agent? The worktree'));
   expect(told.endTask).not.toHaveBeenCalled();
   fireEvent.click(screen.getByTestId('worktree-card-end'));
   await waitFor(() => expect(told.endTask).toHaveBeenCalledWith(startedTask.id));

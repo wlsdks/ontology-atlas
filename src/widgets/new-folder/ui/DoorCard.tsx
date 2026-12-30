@@ -1,6 +1,8 @@
-import { forwardRef, type ComponentType } from 'react';
+import { forwardRef } from 'react';
 
 import { cn } from '@/shared/lib/cn';
+import type { AtlasIconName } from '@/shared/ui/atlas-icon/atlas-glyphs';
+import { AtlasIcon } from '@/shared/ui/atlas-icon/atlas-icon';
 import { controlClass } from '@/shared/ui/control-class';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
@@ -12,7 +14,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 export const DoorCard = forwardRef<
   HTMLButtonElement,
   {
-    Icon: ComponentType<{ size?: number; 'aria-hidden'?: boolean }>;
+    icon: AtlasIconName;
     title: string;
     /** What a title that is an abbreviation stands for, in parentheses after it. */
     meaning?: string;
@@ -24,7 +26,7 @@ export const DoorCard = forwardRef<
     disabled?: boolean;
     onClick: () => void;
   }
->(function DoorCard({ Icon, title, meaning, body, bodyMono = false, lead = false, testId, disabled, onClick }, ref) {
+>(function DoorCard({ icon, title, meaning, body, bodyMono = false, lead = false, testId, disabled, onClick }, ref) {
   return (
     <button
       ref={ref}
@@ -49,7 +51,7 @@ export const DoorCard = forwardRef<
           lead ? 'text-[color:var(--color-indigo-accent)]' : 'text-[color:var(--color-text-tertiary)]',
         )}
       >
-        <Icon size={ICON_SIZE.md} aria-hidden />
+        <AtlasIcon name={icon} size={ICON_SIZE.md} />
       </span>
       <span className="min-w-0">
         <span className="block text-body font-[var(--font-weight-signature)] text-[color:var(--color-text-primary)]">

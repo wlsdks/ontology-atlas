@@ -69,10 +69,10 @@ test("a few files take no stop of the keyboard, and a long name is cut inside it
 test("the page stays readable behind the question, and behind another window it is as dim as before", async ({ page }) => {
   await page.setViewportSize({ width: 1728, height: 1085 });
   const question = await ask(page);
-  expect(await scrimOf(question)).toBe("rgba(8, 9, 10, 0.4)");
+  expect(await scrimOf(question)).toBe("rgba(12, 11, 10, 0.4)");
   await page.keyboard.press("Escape");
   await expect(question).toHaveCount(0);
   await page.goto("/en/docs/?guides=off");
   await page.getByTestId("docs-sidebar-new-doc").click();
-  expect(await scrimOf(page.getByRole("dialog"))).toBe("rgba(8, 9, 10, 0.85)");
+  expect(await scrimOf(page.getByRole("dialog"))).toBe("rgba(12, 11, 10, 0.85)");
 });

@@ -19,6 +19,18 @@ export interface StructuralRow {
   places: WikiProblemWhere[];
 }
 
+/** A page without its frontmatter lacks every required line, which is one thing to repair: one row names them all. */
+function withMissingLinesOfAPageTogether(rows: readonly WikiReportRow[]): WikiReportRow[] {
+  const fieldsByPage = Map.groupBy(rows.filter((row) => row.detail?.key === "missing-field"), (row) => row.page);
+  return rows.flatMap((row) => {
+    if (row.detail?.key !== "missing-field") return [row];
+    const ofPage = fieldsByPage.get(row.page)!;
+    if (ofPage[0] !== row) return [];
+    const field = ofPage.map((one) => one.detail?.values?.field).filter((name) => name !== undefined).join(", ");
+    return [{ ...row, detail: { ...row.detail, values: { ...row.detail.values, field } } }];
+  });
+}
+
 export function collapseStructuralRows(
   rows: readonly WikiReportRow[],
   t: ReturnType<typeof useTranslations<"library">>,
@@ -26,7 +38,7 @@ export function collapseStructuralRows(
 ): StructuralRow[] {
   const out: StructuralRow[] = [];
   const at = new Map<string, number>();
-  for (const row of rows) {
+  for (const row of withMissingLinesOfAPageTogether(rows)) {
     const words = describeWikiProblem(row, t, context);
     // A unit separator between the fields, since a page path can hold any character a folder allows.
     const key = `${row.page}␟${words.sentence}`;

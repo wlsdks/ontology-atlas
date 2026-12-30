@@ -256,16 +256,16 @@ function Body({ task, isWorking, isStopping, nowMs, onSeeFiles }: Pick<WorktreeC
 function Running({ task, isWorking, isStopping }: { task: StartedTask; isWorking: boolean; isStopping: boolean }) {
   const t = useTranslations('workStatus.worktreeCard');
   const work = useTranslations('workStatus.startWork');
-  const [asks, setAsks] = useState(false);
+  const [stopsWhat, setStopsWhat] = useState<'agent' | 'programs' | 'both' | null>(null);
   const what = task.terminals.some(runsAgent) || task.phase.is === 'making' ? 'agent' : 'terminal';
   const end = async () => {
-    const running = task.terminals.filter(({ isRunning }) => isRunning).map(({ id }) => id);
-    if (asks || (await workDesk.runsNothing(running))) return workDesk.endTask(task.id);
-    setAsks(true);
+    const stopped = stopsWhat === null ? await workDesk.stoppedByEnding(task) : null;
+    if (stopped === null) return workDesk.endTask(task.id);
+    setStopsWhat(stopped);
   };
   return (
-    <Head title={t('running', { what: what === 'agent' && !isWorking && task.phase.is !== 'making' ? 'resting' : what })} text={asks ? work('endAsk') : t('runningText', { what })}>
-      <Button size="sm" variant="outline" data-testid="worktree-card-end" busy={isStopping} busyLabel={work('stopping')} onClick={() => void end()}>{asks ? work('endNow') : t('end', { what })}</Button>
+    <Head title={t('running', { what: what === 'agent' && !isWorking && task.phase.is !== 'making' ? 'resting' : what })} text={stopsWhat ? work('endAsk', { what: stopsWhat }) : t('runningText', { what })}>
+      <Button size="sm" variant="outline" data-testid="worktree-card-end" busy={isStopping} busyLabel={work('stopping')} onClick={() => void end()}>{stopsWhat ? work('endNow') : t('end', { what })}</Button>
     </Head>
   );
 }

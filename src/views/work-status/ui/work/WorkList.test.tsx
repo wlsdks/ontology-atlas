@@ -50,6 +50,7 @@ function drawList(rows: WorkRow[], continuesThere: string | null = null, changes
         onChooseFolder={vi.fn()}
         projectNameOf={(path) => path.split('/').at(-1)!}
         agentNameOf={() => 'Claude Code'}
+        tellsAccounts={false}
         continuesThere={continuesThere}
         state={{ endedAtMs: {}, refusal: null, stopping: new Set(), takenOffAtMs: {} }}
         spellOf={() => ({ doing: 'rests', isReopened: false, ...spell })}

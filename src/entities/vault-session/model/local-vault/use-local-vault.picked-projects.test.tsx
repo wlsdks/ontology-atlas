@@ -21,7 +21,7 @@ vi.mock('@/shared/lib/projects-folder/tauri-projects-folder', () => ({
 }));
 vi.mock('@/shared/lib/open-vault/tauri-open-vault-tree-facts', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  readPickedFolder: async () => ({ projectRoot: null, map: null, mapElsewhere: null, isCode: false, atlasTaken: false }),
+  readPickedFolder: async () => ({ projectRoot: null, map: null, mapElsewhere: null, holdsConcepts: false, isCode: false, atlasTaken: false }),
 }));
 vi.mock('@/shared/lib/open-vault/tauri-open-vault', async (importOriginal) => ({
   ...(await importOriginal<object>()),

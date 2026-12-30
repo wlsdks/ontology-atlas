@@ -52,6 +52,7 @@ export function TaskTabs({ task, name, shownPlain, state, agents, idPrefix, isTa
   const tool = useTranslations('workStatus.tool');
   const { open, setOpen, ref: box } = useDismissibleMenu({ closeOnFocusAway: true });
   const [step, setStep] = useState<'rename' | 'end' | null>(null);
+  const [stopsWhat, setStopsWhat] = useState<'agent' | 'programs' | 'both'>('agent');
   const [refusal, setRefusal] = useState<StartedWorkRefusal | null>(null);
   const wordsOf = useRefusalWords();
   const tabOf = useTerminalTab();
@@ -64,8 +65,9 @@ export function TaskTabs({ task, name, shownPlain, state, agents, idPrefix, isTa
     act();
   };
   const end = async () => {
-    const running = task.terminals.filter(({ isRunning }) => isRunning).map(({ id }) => id);
-    if (task.phase.is === 'making' || (await desk.runsNothing(running))) return desk.endTask(task.id);
+    const stopped = task.phase.is === 'making' ? null : await desk.stoppedByEnding(task);
+    if (stopped === null) return desk.endTask(task.id);
+    setStopsWhat(stopped);
     setStep('end');
   };
   const openTab = async (program?: Startable) => {
@@ -128,7 +130,7 @@ export function TaskTabs({ task, name, shownPlain, state, agents, idPrefix, isTa
               )}
             </Menu>
             {step === 'end' ? (
-              <HeadQuestion testId="work-end-ask" className="left-0 top-full mt-2.5" yes={t('endNow')} onYes={() => { setStep(null); void desk.endTask(task.id); }} onStay={() => { setStep(null); onFocus(); }}>{t('endAsk')}</HeadQuestion>
+              <HeadQuestion testId="work-end-ask" className="left-0 top-full mt-2.5" yes={t('endNow')} onYes={() => { setStep(null); void desk.endTask(task.id); }} onAway={() => setStep(null)} onStay={() => { setStep(null); onFocus(); }}>{t('endAsk', { what: stopsWhat })}</HeadQuestion>
             ) : null}
           </>
         }

@@ -219,7 +219,7 @@ on the right, under
   task's row is strong and says what is missing in place of its line counts, as does the title
   bar while the panel is folded. The arrow puts the block away to one line and brings
   it back. A next end is unread again. Where the agent worked on without a new report, the
-  report stays, and its first line and the row say how that later turn ended.
+  report stays, and its first line and the row say how that later turn ended, or that it works now.
 - **Ask for a report.** A switch in Settings › New task, on at first, has
   a start put one sentence behind the message, shown there word for word. An empty message
   and a command such as `/review` get none.
@@ -254,8 +254,8 @@ on the right, under
 - **More terminals.** `+` on the right opens a plain one in the same folder; at
   most twelve are open across all tasks. Leaving the screen ends none.
 - **End, and quit.** The menu at the task's name holds its branch, Rename and
-  End. End stops the task's programs and asks while one runs; the
-  folder and the branch stay. Quitting with terminals open asks first.
+  End. End stops the task's programs and asks while one runs, naming the agent, what runs in
+  the task's terminals, or both; the folder and the branch stay. Quitting with terminals open asks first.
 - **Come back.** After Atlas was closed the row says **Stopped**. The stage shows
   what was said in the task, to read, at its end; the message box under it says that the task is
   not running. What is written there and sent, by Enter or **Continue**, opens Claude Code again in its folder with
@@ -271,7 +271,7 @@ on the right, under
   [first screen](./first-run.md) counts the tasks and leads here.
 - **Rename, take off.** A name typed over the task's is kept. Taking a row off
   the list removes no file. Its line is gone at the press, so it stays off if Atlas
-  quits at once, and **Put back** writes it again.
+  quits at once, and **Put back** writes it again, for ten seconds, also after a look at another screen.
 - **Idle.** An agent that Continue opened says **Idle**, not Finished, until it is
   given something to do, and keeps its changed lines.
 - **Finished** counts from the agent's last answer, also one that ran no command.

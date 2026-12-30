@@ -72,9 +72,10 @@ export function ChatTranscriptPane({
       >
         <ChromeChip
           data-testid={jumpTestId}
-          icon={<ArrowDown aria-hidden className="text-[color:var(--color-indigo-accent)]" />}
+          icon={<ArrowDown aria-hidden className="text-[color:var(--color-text-tertiary)]" />}
           onClick={onJumpToLatest}
-          className="pointer-events-auto max-w-full"
+          // A chat stands on the app's warm ground, not on the map the chip was made for.
+          className="pointer-events-auto max-w-full border-[color:var(--color-border-strong)] bg-[color:var(--color-frame)] text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-frame)]"
         >
           {jumpLabel}
         </ChromeChip>

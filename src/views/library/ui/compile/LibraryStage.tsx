@@ -260,7 +260,7 @@ export function LibraryStage({
            * this stepper reads, so a state that needs a clause is caught by a test.
            */
           /* With no page yet the action row's one line says it all; a coverage line above it repeated step two. */
-          caption={model.wikiPages.length === 0 ? null : t(`stage.read.${coverage.key}`, coverage.values)}
+          caption={model.wikiPages.length === 0 || model.sources.length === 0 ? null : t(`stage.read.${coverage.key}`, coverage.values)}
           state={readState}
           t={t}
           action={

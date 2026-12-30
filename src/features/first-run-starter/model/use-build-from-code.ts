@@ -23,7 +23,7 @@ export interface BuildFromCodeState {
   /** The folder chosen in the picker, which is the map itself when one was picked. */
   picked: string | null;
   reusesExisting: boolean;
-  /** The map found stands under a name of its own and holds concepts already, so no agent is asked for a first map. */
+  /** The map found holds concepts already, so no agent is asked for a first map. */
   holdsConcepts: boolean;
   /** An `atlas/` there holds something that is no map, so none can be made in it. */
   atlasTaken: boolean;
@@ -71,7 +71,7 @@ export function useBuildFromCode({ openRecord, handoff }: BuildFromCodeDeps) {
       location: project ? { ...location, projectRoot: project } : location,
       picked,
       reusesExisting: map !== null,
-      holdsConcepts: elsewhere !== null,
+      holdsConcepts: folder?.holdsConcepts ?? false,
       atlasTaken: map === null && folder?.atlasTaken === true,
       errorText: null,
     });

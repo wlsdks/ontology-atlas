@@ -81,7 +81,9 @@ export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, pa
   const sendKey = chatSendKey.use();
   const [isEnterRefused, setIsEnterRefused] = useState(false);
   if (isEnterRefused && !isHeld) setIsEnterRefused(false);
-  const notice: BoxNotice | null = isEnterRefused ? ANSWER_FIRST : ownNotice ?? (stopping === 'not-told' ? { is: 'stop-not-told' } : null);
+  // The box itself says so once the end is known, and its button goes on with these words.
+  const isToldByRest = rests !== null && ownNotice?.is === 'refused' && ownNotice.code === 'talk-send-agent-gone';
+  const notice: BoxNotice | null = isEnterRefused ? ANSWER_FIRST : (isToldByRest ? null : ownNotice) ?? (stopping === 'not-told' ? { is: 'stop-not-told' } : null);
 
   const send = () => {
     if (rests ? rests.isStarting : isEmpty) return;

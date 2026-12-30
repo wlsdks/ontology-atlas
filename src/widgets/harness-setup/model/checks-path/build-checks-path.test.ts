@@ -118,9 +118,9 @@ describe('buildChecksPath', () => {
   it('lists After merge workflows On main and Release or by hand, counting each workflow once', () => {
     const merged = stage(path, 'merged');
     const files = (group: string) => rowsOf(merged, group).map((row) => (row as WorkflowRow).file);
-    expect(files('onMain')).toEqual(['job-conditions.yml', 'pull-request.yml', 'push-main-and-tags.yml', 'schedule.yml']);
+    expect(files('onMain')).toEqual(['job-conditions.yml', 'pull-request.yml', 'push-any.yml', 'push-main-and-tags.yml', 'schedule.yml']);
     expect(files('release')).toEqual(['call-only.yml', 'dispatch-only.yml', 'push-main-and-tags.yml', 'push-tags.yml', 'release.yml']);
-    expect(merged.count).toBe(8);
+    expect(merged.count).toBe(9);
   });
 
   it('selects Push on arrival, and the first stage with something without a pre-push', () => {
