@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useTranslations } from 'use-intl';
 
+import type { BranchWithoutTicket } from '@/shared/contract/tickets';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { writeTicket } from '@/shared/lib/tickets/ticket-acts';
 import { Button, Textarea } from '@/shared/ui';
@@ -11,9 +12,10 @@ import { SetOnStub } from '../opened/SetOnStub';
 import { OpenedHead } from '../opened/OpenedHead';
 import type { TicketWords } from '../use-ticket-words';
 
-/** Written in one sentence; the agent that takes it writes the rest. */
-export function NewTicket({ root, draft, onDraft, onMade, onCancel, words }: { root: string; draft: string; onDraft: (draft: string) => void; onMade: (number: string) => void; onCancel: () => void; words: TicketWords }) {
+/** Written in one sentence; the agent that takes it, or that works on `of` already, writes the rest. */
+export function NewTicket({ root, of, draft, onDraft, onMade, onCancel, words }: { root: string; of?: BranchWithoutTicket; draft: string; onDraft: (draft: string) => void; onMade: (number: string) => void; onCancel: () => void; words: TicketWords }) {
   const t = useTranslations('tickets');
+  const title = t(of ? 'newTicket.titleOf' : 'newTicket.title');
   const hintId = useId();
   const [isMaking, setMaking] = useState(false);
   const [hasFailed, setFailed] = useState(false);
@@ -24,21 +26,22 @@ export function NewTicket({ root, draft, onDraft, onMade, onCancel, words }: { r
     event?.preventDefault();
     if (!canMake || isMaking) return;
     setMaking(true);
-    const made = await writeTicket(root, asked);
+    const made = await writeTicket(root, asked, { worktree: of?.folder });
     setMaking(false);
     setFailed(made === null);
     if (made) onMade(made.number);
   };
   return (
     <>
-      <OpenedHead title={t('newTicket.title')} />
+      <OpenedHead title={title} />
       <LoneStub
         testId="ticket-new"
         className="mt-4.5 [--ticket-stub-w:min(680px,62%)]"
         stub={
           <form className="px-6 pb-5.5 pt-4.5" onSubmit={(event) => void make(event)}>
+            {of ? <p data-testid="ticket-new-of" className="mb-2.5 text-body leading-body text-[color:var(--color-text-secondary)]">{t.rich('newTicket.of', { branch: () => <span className="break-all font-mono">{of.branch}</span> })}</p> : null}
             <Textarea
-              aria-label={t('newTicket.title')}
+              aria-label={title}
               aria-describedby={hintId}
               data-testid="ticket-new-asked"
               autoFocus
@@ -53,7 +56,7 @@ export function NewTicket({ root, draft, onDraft, onMade, onCancel, words }: { r
               }}
             />
             <p id={hintId} role={over > 0 ? 'alert' : undefined} className={`mt-2.5 mb-3 text-body leading-body ${over > 0 ? 'text-[color:var(--color-danger-text)]' : 'text-[color:var(--color-text-tertiary)]'}`}>
-              {over > 0 ? t('newTicket.over', { most: MOST_CHARACTERS, over }) : t('newTicket.hint')}
+              {over > 0 ? t('newTicket.over', { most: MOST_CHARACTERS, over }) : t(of ? 'newTicket.hintOf' : 'newTicket.hint')}
             </p>
             <SetOnStub words={words} />
             {hasFailed ? <p role="alert" className="text-body leading-body text-[color:var(--color-danger-text)]">{t('newTicket.failed')}</p> : null}

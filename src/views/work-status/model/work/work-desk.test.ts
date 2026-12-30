@@ -4,7 +4,7 @@ import { plannedStart, scriptedStartedWork, startedTask } from '@/shared/lib/sta
 import type { StartedTask, StartedWorkLink, StartPreview, StartRequest, TaskTerminal, Told } from '@/shared/lib/started-work/started-work-link';
 
 import { quietFolders } from './project-desk.fixture';
-import { boxOf, createWorkDesk, endsWithAtlas, NEW_TASK, PUT_BACK_WITHIN_MS, shownPlainOf, canGoOn, plainTerminalsOf, stageTerminalOf } from './work-desk';
+import { boxOf, createWorkDesk, endsWithAtlas, NEW_TASK, ticketOf, PUT_BACK_WITHIN_MS, shownPlainOf, canGoOn, plainTerminalsOf, stageTerminalOf } from './work-desk';
 import { type AgentDoing } from '@/widgets/work-monitor';
 
 const claude = startedTask.terminals[0]!;
@@ -33,10 +33,10 @@ function deskOver(tasks: StartedTask[], calls: Partial<StartedWorkLink> = {}) {
     listed.tasks = listed.tasks.map((task) => ({ ...task, terminals: task.terminals.filter((terminal) => terminal.id !== id) }));
   });
   let id = 0;
-  const asks = { report: true };
+  const asks = { report: true, ticket: true };
   const runsProgram = vi.fn(async (): Promise<boolean | null> => null);
   const folders = { tidy: vi.fn(async (_task: string) => true), bringBack: vi.fn(async (_task: string) => {}), letGo: vi.fn(async (_task: string, _branchTip: string | null) => true) };
-  return { asks, end, runsProgram, folders, desk: createWorkDesk({ folders, link, open, end, runsProgram, now: () => clock.nowMs, newId: () => `box-${(id += 1)}`, asksReport: () => asks.report }), link, listed, open, opened, clock };
+  return { asks, end, runsProgram, folders, desk: createWorkDesk({ folders, link, open, end, runsProgram, now: () => clock.nowMs, newId: () => `box-${(id += 1)}`, asksReport: () => asks.report, writesTicket: () => asks.ticket }), link, listed, open, opened, clock };
 }
 
 describe('the desk', () => {
@@ -313,7 +313,7 @@ describe('starting from the box', () => {
     desk.openTask(NEW_TASK);
     desk.editBox(NEW_TASK, { text: 'fix login' });
     expect(await desk.startBox(NEW_TASK, '/code/shop')).toBe('box-1');
-    expect(link.start).toHaveBeenCalledWith('box-1', { repositoryPath: '/code/shop', message: 'fix login', branch: plannedStart.branch, asksReport: true }, expect.anything());
+    expect(link.start).toHaveBeenCalledWith('box-1', { repositoryPath: '/code/shop', message: 'fix login', branch: plannedStart.branch, asksReport: true, ticket: { is: 'written', asked: 'fix login' } }, expect.anything());
     expect(desk.read().open).toBe('box-1');
     expect(desk.read().boxes[NEW_TASK]).toMatchObject({ id: 'box-2', text: '', isStarting: false });
   });
@@ -331,6 +331,32 @@ describe('starting from the box', () => {
     asks.report = true;
     vi.mocked(link.preview).mockResolvedValue({ ...plannedStart, reportRequest: null });
     expect(await pressed()).toEqual([true, false]);
+  });
+
+  it('hands over the words as they were typed for the ticket, and none once Settings turned it off', async () => {
+    const { asks, desk, link } = deskOver([], { start: vi.fn(async () => ({ is: 'refused', why: { is: 'noCommit' } }) as const) });
+    const pressed = async () => {
+      await desk.startBox(NEW_TASK, '/code/shop');
+      return vi.mocked(link.start).mock.lastCall![1];
+    };
+    desk.editBox(NEW_TASK, { text: 'fix login', place: { slug: 'capabilities/login', title: 'Login', folder: 'src/login' } });
+    expect(await pressed()).toMatchObject({ ticket: { is: 'written', asked: 'fix login' }, message: 'fix login\n\nPlace: Login (src/login)' });
+    asks.ticket = false;
+    expect((await pressed()).ticket).toBeUndefined();
+    asks.ticket = true;
+    desk.editBox(NEW_TASK, { text: ' ' });
+    expect((await pressed()).ticket).toBeUndefined();
+  });
+
+  it('takes the ticket the box was filled from as long as the sentence names it and the task is of its repository', () => {
+    const takes = { ticket: 'T-12', repository: '/code/shop' };
+    const taken = { is: 'taken', number: 'T-12' };
+    const text = 'Show the heat\nT-12 티켓을 맡아서 해 주세요.';
+    expect(ticketOf({ text, takes }, '/code/shop', true)).toEqual(taken);
+    expect(ticketOf({ text, takes }, '/code/shop', false)).toEqual(taken);
+    expect(ticketOf({ text, takes }, '/code/till', true)).toEqual({ is: 'written', asked: text });
+    for (const other of ['fix login', 'as in T-120', 'as in XT-12']) expect(ticketOf({ text: other, takes }, '/code/shop', true)).toEqual({ is: 'written', asked: other });
+    expect(ticketOf({ text, takes: null }, '/code/shop', false)).toBeUndefined();
   });
 
   it('keeps the text and the id through a refusal, so the next press is the same one', async () => {
@@ -609,7 +635,7 @@ describe('ending and taking off', () => {
     const takeOff = vi.fn<StartedWorkLink['takeOff']>(async () => ({ is: 'refused', why: { is: 'busy' } }));
     const link = scriptedStartedWork({ list: async () => ({ is: 'done', value: [{ ...startedTask, terminals: [] }] }), takeOff });
     const onForgotten = vi.fn();
-    const desk = createWorkDesk({ folders: quietFolders, link, open: vi.fn(), end: vi.fn(), runsProgram: vi.fn(), now: () => 0, newId: () => 'box', asksReport: () => true, onForgotten });
+    const desk = createWorkDesk({ folders: quietFolders, link, open: vi.fn(), end: vi.fn(), runsProgram: vi.fn(), now: () => 0, newId: () => 'box', asksReport: () => true, writesTicket: () => false, onForgotten });
     await desk.forget(startedTask.id);
     expect(onForgotten).not.toHaveBeenCalled();
     takeOff.mockResolvedValue({ is: 'done', value: null });

@@ -43,6 +43,7 @@ const VALUES: Record<string, readonly unknown[]> = {
   'new-task-starting-point': ['develop'],
   'new-task-prefix': ['fix/'],
   'new-task-place': ['/Users/me/trees'],
+  'new-task-ticket': [true, false],
   'new-task-report': [true, false],
   'terminal-theme': TERMINAL_THEMES,
   'terminal-font': TERMINAL_FONTS,

@@ -7,6 +7,7 @@ import { endTerminal, terminalLink, terminalRunsProgram } from '@/shared/lib/ter
 import { openTerminal, type OpenTerminal } from '@/features/terminal';
 
 import { reportPreference } from '@/shared/lib/preferences/report-preference';
+import { ticketPreference } from '@/shared/lib/preferences/ticket-preference';
 import { createProjectDesk } from '../../model/work/project-desk';
 import { createStartedPrograms } from '../../model/work/started-programs';
 import { createTaskFolders, pressFolder } from '../../model/work/task-folders';
@@ -25,6 +26,7 @@ const tasksDesk = createWorkDesk<OpenTerminal>({
   now: Date.now,
   newId: () => crypto.randomUUID(),
   asksReport: () => reportPreference.read() === 'ask',
+  writesTicket: () => ticketPreference.read() === 'write',
   onForgotten: talkBoxes.forget,
   onAnswered: readSavedRulesAgain,
 });

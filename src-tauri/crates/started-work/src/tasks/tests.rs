@@ -30,6 +30,7 @@ mod new_tasks;
 mod on_an_account;
 mod project_folder;
 mod rules;
+mod tickets;
 mod tidying;
 
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -228,6 +229,7 @@ impl Desk {
             own: ForThisTask::default(),
             conversation: None,
             report: ReportAsked::No,
+            ticket: None,
             account: AccountId::Terminal,
             size: SIZE,
         }

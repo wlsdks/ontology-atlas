@@ -349,15 +349,20 @@ pub struct Plan {
 pub struct Taker {
     pub agent: Option<String>,
     pub place: WorkPlace,
+    /// Of work that went on without a ticket; with none it begins as the ticket does.
+    pub began: Option<Moment>,
+}
+
+fn title_of(new: &NewTicket, asked: &str) -> String {
+    let title = new.title.as_deref().map(|it| kept_line(it, LONGEST_TITLE));
+    let title = title.filter(|title| !title.is_empty());
+    title.unwrap_or_else(|| kept_line(asked, LONGEST_TITLE))
 }
 
 /// The text of a new ticket.
 pub(crate) fn written(number: TicketNumber, id: &str, new: &NewTicket, now: Moment) -> Page {
     let asked = kept_line(&new.asked, LONGEST_LINE);
-    let title = new.title.as_deref().map(|it| kept_line(it, LONGEST_TITLE));
-    let title = title.filter(|title| !title.is_empty());
-    let title = title.unwrap_or_else(|| kept_line(&asked, LONGEST_TITLE));
-    let mut page = Page::new(&title);
+    let mut page = Page::new(&title_of(new, &asked));
     page.set("format", FORMAT);
     page.set("number", &number.get().to_string());
     page.set("id", id);
@@ -413,19 +418,55 @@ pub(crate) fn add_plan(page: &mut Page, plan: &Plan) {
     }
 }
 
-/// The work begins now; the day the ticket was written stays beside it.
 pub(crate) fn take(page: &mut Page, taker: &Taker, now: Moment) {
-    page.set("began", &moment_text(now));
-    if let Some(agent) = &taker.agent {
+    page.set("began", &moment_text(taker.began.unwrap_or(now)));
+    name_agent(page, taker);
+    if let Some(start) = &taker.place.start {
+        page.set("start", start);
+    }
+    stand_at(page, &taker.place);
+}
+
+/// The first agent to say its plan in a ticket that waits for one. The work goes on from where it began.
+pub(crate) fn plan_as(page: &mut Page, by: &Taker, plan: &Plan, now: Moment) {
+    name_agent(page, by);
+    go_on_at(page, &by.place, now);
+    add_plan(page, plan);
+}
+
+/// What the agent calls the work it planned, which may be another than the task began with: a person asks
+/// on in the same terminal. Their first words stay, and later ones come behind them. A ticket that a person
+/// wrote themselves keeps what it says.
+pub(crate) fn ask_as(page: &mut Page, ticket: &Ticket, new: &NewTicket) {
+    if ticket.written_by == WrittenBy::Person {
+        return;
+    }
+    let asked = kept_line(&new.asked, LONGEST_LINE);
+    page.set_title(&title_of(new, &asked));
+    if new.asked_is == AskedIs::TheirWords && !ticket.asked.contains(&asked) {
+        page.add_words("Asked", &asked);
+    }
+}
+
+fn name_agent(page: &mut Page, by: &Taker) {
+    if let Some(agent) = &by.agent {
         page.set(
             "agent",
             &kept_line(agent_name::of_client(agent), LONGEST_LABEL),
         );
     }
-    if let Some(start) = &taker.place.start {
-        page.set("start", start);
+}
+
+fn go_on_at(page: &mut Page, place: &WorkPlace, now: Moment) {
+    let before = page.value("branch");
+    let newer = place.branch.as_ref();
+    if let Some(branch) = newer.filter(|it| before.as_ref() != Some(*it)) {
+        let quoted = |name: &str| serde_json::Value::from(name).to_string();
+        let from = before.map_or_default(|name| format!("{BEFORE}{}", quoted(&name)));
+        let at = moment_text(now);
+        page.add(WENT_ON, &format!("- {at} {}{from}", quoted(branch)));
     }
-    stand_at(page, &taker.place);
+    stand_at(page, place);
 }
 
 fn stand_at(page: &mut Page, place: &WorkPlace) {
@@ -502,19 +543,7 @@ pub(crate) fn add(
             // Looked at once more it holds for what stands now, so also the same words get a new time.
             mark_point(page, at, checked, true, by, now);
         }
-        Addition::Place(place) => {
-            let before = page.value("branch");
-            if let Some(branch) = place
-                .branch
-                .as_ref()
-                .filter(|now| before.as_ref() != Some(*now))
-            {
-                let quoted = |name: &str| serde_json::Value::from(name).to_string();
-                let from = before.map_or_default(|name| format!("{BEFORE}{}", quoted(&name)));
-                page.add(WENT_ON, &format!("- {at} {}{from}", quoted(branch)));
-            }
-            stand_at(page, place);
-        }
+        Addition::Place(place) => go_on_at(page, place, now),
         Addition::Git(facts) => add_git(page, facts),
         Addition::Close(close) => add_close(page, ticket, close, by, now)?,
         Addition::Settle { line, how } => {

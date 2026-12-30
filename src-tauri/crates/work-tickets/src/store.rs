@@ -21,7 +21,7 @@ use crate::git_now::GitNow;
 use crate::kept_text::now;
 use crate::page::Page;
 use crate::place::{self, Asking};
-use crate::ticket::{LeftLine, SettledAs, Ticket, TicketNumber};
+use crate::ticket::{LeftLine, SettledAs, Ticket, TicketNumber, WrittenBy};
 
 /// Longer, the agent goes on without its ticket.
 const LONGEST_WAIT: Duration = Duration::from_secs(2);
@@ -110,6 +110,7 @@ impl From<Unfit> for NotWritten {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Begun {
+    /// What was asked for stands in it: a new one, or one that waited for its agent.
     New(Ticket),
     /// The branch had one, or another agent had taken it. No ticket was written.
     AlreadyOpen(Ticket),
@@ -223,7 +224,8 @@ impl TicketStore {
         place::listed_as(listed, &repository.top).ok_or(NotWritten::NotThisRepository)
     }
 
-    /// Writes a ticket, or answers with the open one of the same branch.
+    /// Writes a ticket, or answers with the open one of the same branch. One that Atlas wrote as the task
+    /// started gets the plan of the first agent that says one.
     pub fn begin(&self, new: &NewTicket) -> Result<Begun, NotWritten> {
         self.begin_from(new, &[]).map(|(begun, _)| begun)
     }
@@ -243,25 +245,41 @@ impl TicketStore {
             Some(place) => self.finished_at(place)?,
             None => None,
         };
+        let agent = new.taker.as_ref();
+        let agent = agent.filter(|_| new.written_by == WrittenBy::Agent);
+        let moved = agent.and_then(|by| self.started_before_its_branch(&by.place));
         let turn = self.turn()?;
+        // Removed or planned while this waited for its turn.
+        let moved = moved.filter(|it| self.still_waits(it.number));
         let open = match place {
-            Some(place) => self.open_at(place, finished.as_ref())?,
+            Some(place) => self.open_at(place, finished.as_ref())?.or(moved),
             None => None,
         };
         let room = open.as_ref().map_or(0, |open| open.from.len());
         let (from, mut refused) = turn.sorted(lines, MOST_LINES_SETTLED.saturating_sub(room));
         let begun = match open {
             Some(open) => {
-                let naming = turn.change(open.number, |page, _| {
+                let mut is_planned = false;
+                let changed = turn.change(open.number, |page, ticket| {
+                    let by = agent.filter(|_| ticket.waits_for_a_plan());
+                    is_planned = by.is_some();
+                    if let Some(by) = by {
+                        form::plan_as(page, by, &new.plan, now());
+                        form::ask_as(page, ticket, new);
+                    }
                     form::add_from(page, &from);
                     Ok(())
                 });
-                let Ok(ticket) = naming else {
-                    let why = WhyNotSettled::NotSaved;
-                    refused.extend(from.into_iter().map(|line| NotSettled { line, why }));
-                    return Ok((Begun::AlreadyOpen(open), refused));
-                };
-                Begun::AlreadyOpen(ticket)
+                match changed {
+                    Ok(ticket) if is_planned => Begun::New(ticket),
+                    Ok(ticket) => Begun::AlreadyOpen(ticket),
+                    Err(why) if is_planned => return Err(why),
+                    Err(_) => {
+                        let why = WhyNotSettled::NotSaved;
+                        refused.extend(from.into_iter().map(|line| NotSettled { line, why }));
+                        return Ok((Begun::AlreadyOpen(open), refused));
+                    }
+                }
             }
             None => Begun::New(turn.create(new, &from)?),
         };
@@ -269,6 +287,28 @@ impl TicketStore {
         let not_saved = turn.settle_from(begun.ticket());
         refused.extend(not_saved.into_iter().filter(|it| from.contains(&it.line)));
         Ok((begun, refused))
+    }
+
+    fn still_waits(&self, number: TicketNumber) -> bool {
+        matches!(self.read(number), Ok(Found::Ticket(ticket)) if ticket.waits_for_a_plan())
+    }
+
+    /// The ticket of a started task whose agent made another branch in its folder before it said its plan.
+    fn started_before_its_branch(&self, place: &WorkPlace) -> Option<Ticket> {
+        let all = self.newest(NEWEST).ok()?.into_iter();
+        let waiting = all.filter_map(|(_, found)| match found {
+            Found::Ticket(ticket)
+                if ticket.waits_for_a_plan()
+                    && ticket.branch != place.branch
+                    && form::is_folder_of(&ticket, &place.folder) =>
+            {
+                Some(*ticket)
+            }
+            _ => None,
+        });
+        let started = waiting.max_by_key(Ticket::order)?;
+        let moved = self.moved_to(&GitNow::of(self).ok()?, &started)?;
+        (moved.branch == place.branch).then_some(started)
     }
 
     /// The ticket the work at `place` belongs to: of those that stand there, the one begun last.
@@ -316,17 +356,24 @@ impl TicketStore {
         }))
     }
 
-    /// Gives a ticket nobody works on to `by`, with what its plan adds. Where one stands open at the place of
+    /// Gives a ticket nobody works on to `by`, with what its plan adds, or its plan to the one of a started
+    /// task that waits for it at the same place. Where one stands open at the place of
     /// `by`, it answers with that one.
     pub fn take(&self, number: TicketNumber, by: &Taker, plan: &Plan) -> Result<Begun, NotWritten> {
         let finished = self.finished_at(&by.place)?;
+        let moved = self.started_before_its_branch(&by.place);
         let turn = self.turn()?;
         let open = self.open_at(&by.place, finished.as_ref())?;
         let open = open.filter(|open| open.number != number);
         let mut is_new = false;
         let ticket = turn.change(number, |page, ticket| {
-            is_new = !ticket.is_taken() && open.is_none();
-            if is_new {
+            let is_of_this_work = ticket.branch == by.place.branch
+                || moved.as_ref().is_some_and(|moved| moved.number == number);
+            let waits_here = ticket.waits_for_a_plan() && is_of_this_work;
+            is_new = open.is_none() && (!ticket.is_taken() || waits_here);
+            if is_new && waits_here {
+                form::plan_as(page, by, plan, now());
+            } else if is_new {
                 form::take(page, by, now());
                 form::add_plan(page, plan);
             }

@@ -91,6 +91,8 @@ ticket to ticket, past one that does not have it.
   leads to all of them. *Why it was done this way* has what the agent decided and
   found, and first what it did, where it wrote that down (*What and why*). *What
   T-460 wrote* has the lines of other tickets this one was made of.
+- **A task started in Atlas has its ticket from the press**, with the person's own words as what was asked. It
+  says where it may change and when it is done once its agent calls `start_ticket`. Settings › New task turns this off.
 - **What waits** stands over the tabs: the question of a task started in Atlas,
   answered in place by a press or in words. A question with several parts, or one
   Atlas does not know, is answered in Work.
@@ -107,7 +109,10 @@ ticket to ticket, past one that does not have it.
 - The one press at the top right opens the task in Work while it waits or works,
   and the changes in Git once it is merged.
 
-A ticket nobody took has the words to say to an agent, with Copy. One whose branch
+A ticket nobody took has **Start in Work**: it opens a new task with the ticket's
+title and number in its sentence, and a press on Start there gives the ticket to that
+task instead of writing a second one. A half-written sentence it replaces can be put
+back. Below stand the words to say to an agent that works already, with Copy. One whose branch
 is gone says so, and shows the command that brings back its last commit. One that cannot be
 read shows its text as it is and the way to its file. Deleting a ticket offers
 Undo, which opens it again.
@@ -117,7 +122,9 @@ Undo, which opens it again.
 - **New ticket**: one sentence, at most 300 characters. What is half written
   stays while the person is on another screen, until Atlas quits.
 - **Work without a ticket**: branches with commits that no ticket names, and what
-  to say to their agents.
+  to say to their agents. **Write a ticket** on one takes a sentence of the person and
+  ties the ticket to that branch, which counts from where it left main, so the
+  commits made before are in it; its agent adds the rest as it calls `start_ticket`.
 - **Left again and again**: what three tickets or more left in the last 30 days,
   under one name each, and one ticket that settles all of it.
 - **The first screen**, while there is no ticket: the rule that asks agents for

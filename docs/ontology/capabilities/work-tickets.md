@@ -18,7 +18,8 @@ Shows the tickets agents write for their work in a repository: what each set out
 Nobody types a state. The page puts a ticket under what Git and the running agents say of it (`src/views/tickets/model/ticket-groups.ts:L43-L52`), and of the open ones the one whose agent waits longest for the person comes first (`src/views/tickets/model/ticket-groups.ts:L25-L30`).
 
 ## Includes
-- Writing a ticket in one sentence, and answering the question of an agent that waits.
+- Writing a ticket in one sentence, for an agent to take or for a branch at work without one, and answering the question of an agent that waits.
+- Handing a ticket nobody took to a new task in Work (`src/views/tickets/ui/opened/StubAlone.tsx`), which takes it as it starts.
 - One state for each ticket (`src/views/tickets/model/ticket-standing.ts:L9-L24`).
 - The changed files compared with the scope that was set, by place.
 - Each condition for being done, marked while the work goes on, with how it was seen and how many files changed since.

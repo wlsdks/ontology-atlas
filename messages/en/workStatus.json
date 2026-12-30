@@ -1043,6 +1043,7 @@
       "wordsReplaced": "Your text was replaced with ticket {ticket}",
       "goOnCommits": "{count, plural, one {# commit} other {# commits}}",
       "goOnWords": "Finish the open points of ticket {ticket}: {title}",
+      "takeWords": "{title}\nTake ticket {ticket} and do it.",
       "recent": "Recent work",
       "toGoOn": "To continue",
       "finished": "Finished",

@@ -153,8 +153,9 @@
   },
   "notTaken": {
     "title": "Nobody has taken it yet",
-    "say": "Say this to an agent that works in this folder, and it takes the ticket.",
-    "words": "Take ticket {ticket} and do it"
+    "say": "If an agent works in this folder already, you can also say this to it.",
+    "words": "Take ticket {ticket} and do it",
+    "start": "Start in Work"
   },
   "gone": {
     "title": "The branch is gone",
@@ -181,17 +182,21 @@
     "over": "Up to {most} characters. {over} over.",
     "failed": "The ticket was not written. Your words are still here.",
     "cancel": "Cancel",
-    "later": "Once an agent takes it,\nits work gathers here"
+    "later": "Once an agent takes it,\nits work gathers here",
+    "of": "The ticket of the work on <branch></branch>.",
+    "hintOf": "One sentence is enough. The agent that works there writes the rest.",
+    "titleOf": "What is this work for?"
   },
   "without": {
-    "lede": "These branches have commits but no ticket. Say this to the agent doing the work, and it writes one.",
+    "lede": "These branches have commits and no ticket. Write one yourself, or say this to the agent that does the work.",
     "words": "Write a ticket for the work on this branch",
     "noScope": "No scope was set",
     "lastCommit": "last commit {time}",
     "notCounted": "Git did not tell in time which files changed",
     "none": "Every branch with commits has a ticket.",
     "unread": "These branches could not be read. Atlas keeps trying.",
-    "reading": "Reading the changed files"
+    "reading": "Reading the changed files",
+    "write": "Write a ticket"
   },
   "again": {
     "title": "Left again and again",

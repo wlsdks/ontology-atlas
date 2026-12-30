@@ -251,6 +251,27 @@ impl GitNow {
         Ok(None)
     }
 
+    /// Where the work of `place` left main, and when its first commit was made. `None` before it has one,
+    /// and where no commit of main is known.
+    pub fn went_on_from(&self, place: &WorkPlace) -> Result<Option<(String, Moment)>, GitRunError> {
+        let Some(tip) = place
+            .start
+            .as_deref()
+            .filter(|_| !self.main_tips.is_empty())
+        else {
+            return Ok(None);
+        };
+        let mut args = vec!["merge-base", tip];
+        args.extend(self.main_tips.iter().map(String::as_str));
+        let Some(fork) = self.lines(&args, None)?.pop() else {
+            return Ok(None);
+        };
+        let own = format!("{fork}..{tip}");
+        let made = self.lines(&["log", "--first-parent", "--format=%ct", &own], None)?;
+        let first = made.last().and_then(|at| at.parse().ok());
+        Ok(first.map(|at| (fork, at_seconds(at))))
+    }
+
     /// The files that differ from the commit `ticket` began at, new ones too: what an earlier ticket of the
     /// same branch changed is not among them. `None` where that commit or the worktree is gone.
     pub fn changed_since_start(

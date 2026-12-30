@@ -1043,6 +1043,7 @@
       "wordsReplaced": "쓴 글을 티켓 {ticket}의 문장으로 바꿨어요",
       "goOnCommits": "커밋 {count, number}개",
       "goOnWords": "티켓 {ticket}에 남은 항목을 마저 해 주세요: {title}",
+      "takeWords": "{title}\n{ticket} 티켓을 맡아서 해 주세요.",
       "recent": "최근 작업",
       "toGoOn": "이어 할 일",
       "finished": "끝낸 일",
