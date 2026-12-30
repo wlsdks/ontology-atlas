@@ -279,6 +279,10 @@ test('sorts projects into a folder of the person, by the menu, the pointer and t
   await expect(folder).toHaveAttribute('title', 'Tests');
   await expect(folder).toBeFocused();
   await expect(inside).toHaveText(['blog']);
+  await page.keyboard.press('F2');
+  await expect(page.getByTestId('work-folder-name')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(folder).toBeFocused();
 
   const from = (await page.getByTestId('work-project-row').nth(1).boundingBox())!;
   const to = (await box.getByTestId('work-project-row').boundingBox())!;
@@ -308,4 +312,5 @@ test('sorts projects into a folder of the person, by the menu, the pointer and t
   await page.getByRole('menuitem', { name: /Remove folder/ }).click();
   await expect(box).toHaveCount(0);
   await expect(names, 'its projects stay').toHaveCount(3);
+  await expect(page.locator('[data-testid=work-project-row]:focus'), 'and the keyboard is on one of them').toHaveCount(1);
 });

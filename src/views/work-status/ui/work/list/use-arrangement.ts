@@ -121,6 +121,8 @@ export function useArrangement({ all, isSeen, pane }: { all: readonly ProjectGro
     rename: (id: string, name: string) => projectFolders.write(folders.map((folder) => (folder.id === id ? { ...folder, name } : folder))),
     /** Its projects stand outside again. */
     remove(id: string) {
+      const first = shownFolders.find(({ folder }) => folder.id === id)?.groups[0] ?? loose[0];
+      keepsFocus.current = first ? folderRowKey(first.path) : null;
       projectFolders.write(folders.filter((folder) => folder.id !== id));
       foldedProjects.write(folded.filter((key) => key !== folderKey(id)));
     },

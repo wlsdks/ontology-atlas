@@ -1050,8 +1050,8 @@
       "folderHolds": "{count} 个项目",
       "folderEmpty": "把项目拖到这里",
       "sort": "整理到文件夹",
-      "movedInto": "已将{project}移到“{folder}”",
-      "movedOut": "已将{project}移出“{folder}”",
+      "movedInto": "已将 {project} 移到“{folder}”",
+      "movedOut": "已将 {project} 移出“{folder}”",
       "resizeHint": "拖动可调宽或调窄。双击恢复默认宽度。"
     }
   },
