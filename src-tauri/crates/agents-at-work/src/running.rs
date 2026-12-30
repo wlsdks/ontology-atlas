@@ -12,7 +12,7 @@ use atlas_contract::{Budget, Late};
 use machine_calls::process_key::ProcessKey;
 pub use machine_facts::{HeldLoad, LoadReader};
 use machine_facts::{Known, MachineFacts, ProcessFacts, ProcessTable};
-use started_work::{Place, StartedWork};
+use started_work::{Place, RunningThere, StartedWork};
 
 use git_calls::kept_indexes::PageIndexes;
 
@@ -25,12 +25,16 @@ use crate::script_name::script_name;
 /// The folder and id of each task Atlas started whose terminal it holds open now.
 pub type OpenTaskFolders = Arc<dyn Fn() -> Vec<(PathBuf, String)> + Send + Sync>;
 
+/// Each program in a terminal Atlas opened in a project's own folder, by its number, with that terminal's id.
+pub type InProjectTerminals = Arc<dyn Fn() -> Vec<(u32, String)> + Send + Sync>;
+
 /// The folder of each task Atlas lists, at work or not; `None` where its list could not be read.
 pub type TaskFolders = Arc<dyn Fn() -> Option<Vec<PathBuf>> + Send + Sync>;
 
 /// What the app hands over before the first ask, as managed state.
 pub struct NeedsOfRunning {
     pub open_task_folders: OpenTaskFolders,
+    pub in_project_terminals: InProjectTerminals,
     pub task_folders: TaskFolders,
     /// For what an offer has to change before it can show anything: only Cleanup's fetch.
     #[cfg(not(windows))]
@@ -85,6 +89,15 @@ pub fn folders_of_open_tasks(started: &StartedWork) -> Vec<(PathBuf, String)> {
     }))
 }
 
+/// For [`InProjectTerminals`].
+pub fn programs_in_project_terminals(started: &StartedWork) -> Vec<(u32, String)> {
+    let there = started.project_terminals().into_iter();
+    let programs = there.flat_map(|RunningThere { terminal, programs }| {
+        programs.into_iter().map(move |pid| (pid, terminal.clone()))
+    });
+    programs.collect()
+}
+
 /// For [`TaskFolders`].
 pub fn folders_of_tasks(started: &StartedWork) -> Option<Vec<PathBuf>> {
     let Ok(tasks) = started.list() else {
@@ -131,6 +144,7 @@ pub fn folders_of_open(tasks: impl IntoIterator<Item = TaskHeld>) -> Vec<(PathBu
 #[derive(Clone)]
 pub struct Running {
     open_task_folders: OpenTaskFolders,
+    in_project_terminals: InProjectTerminals,
     machine: MachineFacts,
     pub data_folder: Option<PathBuf>,
     pub indexes: PageIndexes,
@@ -141,6 +155,7 @@ impl Running {
         let needs = app.state::<NeedsOfRunning>();
         Self {
             open_task_folders: Arc::clone(&needs.open_task_folders),
+            in_project_terminals: Arc::clone(&needs.in_project_terminals),
             machine: machine_of(app),
             data_folder: app.path().app_data_dir().ok(),
             indexes: PageIndexes::of(app),
@@ -149,6 +164,10 @@ impl Running {
 
     pub fn open_task_folders(&self) -> Vec<(PathBuf, String)> {
         (self.open_task_folders)()
+    }
+
+    pub fn in_project_terminals(&self) -> Vec<(u32, String)> {
+        (self.in_project_terminals)()
     }
 
     /// What this computer spends; `None` while load is not switched on. The caller's thread waits, so
@@ -281,6 +300,7 @@ mod tests {
         let runtime = tauri::async_runtime::handle();
         let running = Running {
             open_task_folders: Arc::new(Vec::new),
+            in_project_terminals: Arc::new(Vec::new),
             machine: MachineFacts::of(runtime.inner(), computer, script_name),
             data_folder: None,
             indexes: PageIndexes::default(),
@@ -391,6 +411,7 @@ mod tests {
         let runtime = tauri::async_runtime::handle();
         let running = Running {
             open_task_folders: Arc::new(Vec::new),
+            in_project_terminals: Arc::new(Vec::new),
             machine: MachineFacts::of(runtime.inner(), computer, script_name),
             data_folder: None,
             indexes: PageIndexes::default(),
@@ -450,6 +471,7 @@ mod tests {
         let machine = MachineFacts::of(runtime.inner(), computer.clone(), script_name);
         let running = Running {
             open_task_folders: Arc::new(Vec::new),
+            in_project_terminals: Arc::new(Vec::new),
             machine,
             data_folder: None,
             indexes: PageIndexes::default(),

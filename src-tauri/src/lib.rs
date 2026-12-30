@@ -849,7 +849,7 @@ fn login_opening() -> LoginOpening {
 fn needs_of_running<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
 ) -> work_status::running::NeedsOfRunning {
-    let (app, of_tasks) = (app.clone(), app.clone());
+    let (app, of_tasks, of_projects) = (app.clone(), app.clone(), app.clone());
     work_status::running::NeedsOfRunning {
         task_folders: Arc::new(move || {
             let started = of_tasks.try_state::<started_work::StartedWork>()?;
@@ -858,6 +858,12 @@ fn needs_of_running<R: tauri::Runtime>(
         open_task_folders: Arc::new(move || {
             let started = app.try_state::<started_work::StartedWork>();
             started.map_or_default(|started| work_status::running::folders_of_open_tasks(&started))
+        }),
+        in_project_terminals: Arc::new(move || {
+            let started = of_projects.try_state::<started_work::StartedWork>();
+            started.map_or_default(|started| {
+                work_status::running::programs_in_project_terminals(&started)
+            })
         }),
         #[cfg(not(windows))]
         turns_of_an_offer: app_shell::act_door::turns_of_an_offer(),

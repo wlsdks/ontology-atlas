@@ -588,6 +588,33 @@ mod with_posix_paths {
         );
     }
 
+    /// A project's folder is no task's: another app's session may stand there, which the person sees
+    /// only with that project in front.
+    #[test]
+    fn in_another_projects_folder_a_session_counts_only_in_a_terminal_of_atlas() {
+        let folders = AllFolders {
+            in_terminals: vec![
+                (41, "tab-1".into()),
+                (43, "tab-1".into()),
+                (99, "tab-2".into()),
+            ],
+            ..AllFolders::of(vec![(PathBuf::from("/repo"), "main".to_string())], &[])
+        };
+        let places = ["/repo", "/other", "/other"];
+        let sessions: Vec<SeenSession> = (41..44).map(|pid| (pid, Some(1_700_000_000))).collect();
+        let list = (41..).zip(places);
+        let list = list.map(|(pid, folder)| listed(pid, 1_700_000_037_000, folder));
+        let mut reader = Reader::switched_on();
+        reader.take(ListRead::of_one_home(list.collect()));
+        let read = reader.answer(&sessions, &folders, None, true);
+        let told = |rows: Option<Vec<SessionRow>>| -> Vec<(u32, String)> {
+            let rows = rows.into_iter().flatten();
+            rows.map(|row| (row.pid, row.worktree_id)).collect()
+        };
+        assert_eq!(told(read.rows), [(41, "main".to_string())]);
+        assert_eq!(told(read.in_tasks), [(43, "tab-1".to_string())]);
+    }
+
     /// The page sends back the serial it holds; while nothing changed it gets no rows, so none is
     /// cloned or serialized.
     #[test]

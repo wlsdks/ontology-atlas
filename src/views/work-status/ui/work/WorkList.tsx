@@ -164,7 +164,8 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
     moved.current = null;
   }, [own]);
   const ownFolders = new Set(monitor.worktrees.flatMap(({ id, mainCheckout }) => (mainCheckout ? [id] : [])));
-  const stemOf = (row: WorkRow): StemPlace => (row.kind === 'session' && (row.session.agent.worktreeId === null || ownFolders.has(row.session.agent.worktreeId)) ? 'own' : 'worktree');
+  const isInOwnFolder = (session: ListRow) => session.agent.worktreeId === null || ownFolders.has(session.agent.worktreeId) || placeOf(session) !== monitor.root;
+  const stemOf = (row: WorkRow): StemPlace => (row.kind === 'session' && isInOwnFolder(row.session) ? 'own' : 'worktree');
   /** The line passes the project's own folder first, and the worktrees leave it below. */
   const onStemOf = (group: ProjectGroup) => group.rows.map((row) => ({ row, stem: stemOf(row) })).sort((a, b) => Number(a.stem === 'worktree') - Number(b.stem === 'worktree'));
   const drawn = (isByProject ? groups.flatMap((group) => onStemOf(group).map(({ row }) => row)) : STANDINGS.flatMap((standing) => rows.filter((row) => standingOf(row) === standing))).map(({ key }) => key);
