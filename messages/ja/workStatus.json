@@ -987,6 +987,42 @@
       "failed": "ターミナルを開けませんでした",
       "restart": "もう一度起動"
     },
+    "browser": {
+      "name": "ブラウザ",
+      "inOwnBrowser": "いつものブラウザで開く",
+      "close": "このタブを閉じる",
+      "address": "アドレス",
+      "placeholder": "example.comまたはlocalhost:3000",
+      "back": "戻る",
+      "forward": "進む",
+      "reload": "再読み込み",
+      "stop": "読み込みを中止",
+      "opening": "{address}を開いています",
+      "openOutside": "いつものブラウザで開く",
+      "servedHere": "ここで実行中",
+      "opensOutside": "このコンピューターでは、ページはいつものブラウザで開きます。",
+      "wentOutside": "いつものブラウザで開きました。",
+      "notAnAddress": "example.comやlocalhost:3000のように、Webアドレスを入力してください。",
+      "notOpened": "ページを開けませんでした。もう一度お試しください。",
+      "again": "もう一度試す",
+      "noDownloads": "Atlasではファイルをダウンロードしません。",
+      "offline": {
+        "title": "インターネットに接続されていません",
+        "body": "接続してから、もう一度お試しください。"
+      },
+      "noAnswer": {
+        "title": "{host}から応答がありません",
+        "body": "アドレスが正しいか、サーバーが動いているかを確認してください。"
+      },
+      "notSecure": {
+        "title": "{host}に安全に接続できません",
+        "body": "証明書を信頼できないため、ページを開きませんでした。"
+      },
+      "stopped": {
+        "title": "ページが停止しました",
+        "body": "再読み込みすると続けられます。"
+      }
+    },
     "start": {
       "heading": "{project}で何をしますか？",
       "lead": "新しいブランチとフォルダで作業します。今のファイルはそのままです。",

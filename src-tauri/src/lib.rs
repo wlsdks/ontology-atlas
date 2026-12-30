@@ -600,6 +600,11 @@ fn register_operations<R: tauri::Runtime>(
             WHAT_CLEARS_A_FOLDER,
         ),
     );
+    let web_pages = compositions::web_pages::reads::Reads::default();
+    compositions::web_pages::operations::register(catalogue, &web_pages);
+    app.manage(app_shell::web_tab::HearsPages(std::sync::Arc::new(
+        move |page, state| web_pages.tell(page, state),
+    )));
 }
 
 fn what_codex_told<R: tauri::Runtime>(
@@ -1222,6 +1227,7 @@ pub fn run() {
                     .state::<app_shell::quit::QuitQuestion>()
                     .forget_page();
                 app_shell::closed_window::page_loads(webview.app_handle());
+                app_shell::web_tab::close_all(webview.app_handle(), webview.label());
                 // The terminals run on, and the page that comes next is sent what they drew.
                 webview.state::<terminal_host::Terminals>().detach_pages();
                 agent_undo::end_the_turns_of_the_page();
@@ -1433,6 +1439,13 @@ pub fn run() {
             app_shell::terminal::terminal_end,
             app_shell::terminal::terminal_runs_program,
             app_shell::terminal::terminals_list,
+            app_shell::web_tab::web_tab_open,
+            app_shell::web_tab::web_tab_go,
+            app_shell::web_tab::web_tab_step,
+            app_shell::web_tab::web_tab_place,
+            app_shell::web_tab::web_tab_focus,
+            app_shell::web_tab::web_tab_picture,
+            app_shell::web_tab::web_tab_close,
             vault::commands::pick_source_directory,
             app_shell::projects_folder::projects_folder_add,
             app_shell::projects_folder::projects_folder_find,
@@ -1962,6 +1975,7 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             event: tauri::WindowEvent::Destroyed,
             ..
         } => {
+            app_shell::web_tab::close_all(app_handle, &label);
             llm::end_requests_of(Some(&label));
             vault_agent_tools::close_window(Some(&label));
             open_vault::forget_window(app_handle, &label);

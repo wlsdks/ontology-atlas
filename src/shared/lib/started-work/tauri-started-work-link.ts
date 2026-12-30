@@ -55,6 +55,13 @@ export async function terminalPlace(id: string): Promise<{ branch: string | null
   return reply.kind === 'ok' && reply.value.kind === 'read' ? reply.value : null;
 }
 
+/** The ports that the programs of these terminals listen on; `null` where they could not be read. */
+export async function terminalPorts(terminals: readonly string[]): Promise<readonly number[] | null> {
+  if (terminals.length === 0) return [];
+  const reply = await call('terminal_ports', { terminals: [...terminals] });
+  return reply.kind === 'ok' ? reply.value.ports : null;
+}
+
 /** The numbers of the programs in each terminal of the projects' own folders. */
 export async function projectTerminalPrograms(): Promise<ReadonlyMap<string, readonly number[]>> {
   const reply = await call('project_terminals', {});

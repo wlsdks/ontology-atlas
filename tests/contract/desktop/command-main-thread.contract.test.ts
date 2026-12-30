@@ -46,6 +46,11 @@ const MUST_STAY_ON_THE_MAIN_THREAD: { file: string; fn: string; because: string 
     fn: 'pick_harness_scope_file',
     because: 'NSOpenPanel must open on the main thread and runs its own modal event loop',
   },
+  ...['web_tab_open', 'web_tab_go', 'web_tab_step', 'web_tab_place', 'web_tab_focus', 'web_tab_close'].map((fn) => ({
+    file: 'app_shell/web_tab.rs',
+    fn,
+    because: 'the page of a tab is an AppKit view, which only the main thread may touch; WebKit loads it in programs of its own',
+  })),
 ];
 
 /** Sync commands that only read memory or hand off a signal, so they never wait on the main thread. */

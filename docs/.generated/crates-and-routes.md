@@ -36,6 +36,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `turn-door` | foundation | conversations | The local socket by which the agent of one conversation reaches tools of the running app, and the turn each of its calls belongs to |
 | `vault-document` | foundation | vault | Frontmatter, schema, documents, writes, side files, validation, Markdown tree, library and wiki of a vault |
 | `vault-index` | foundation | vault | Rebuildable full-text index of a vault's Markdown files, kept in the OS cache directory |
+| `web-address` | foundation | shared | The address of a web page a person typed: http or https, and how the page of a browser tab stands |
 | `whole-characters` | foundation | shared | JSON a JavaScript program wrote, with half of a UTF-16 pair read as U+FFFD |
 | `wire-shape` | foundation | shared | The attributes that spell a type for the wire, refuse a shape the page could misread, and list the codes of a failure |
 | `work-tickets` | foundation | hosted-sessions | The tickets agents write about their work, one Markdown file each in the Git folder all worktrees share, and what Git says of them |

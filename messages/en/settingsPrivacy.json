@@ -1,5 +1,5 @@
 {
-  "leadDesktop": "Atlas screens do not connect to the internet; only the paths below do.",
+  "leadDesktop": "Atlas's own screens do not connect to the internet; only the paths below do.",
   "outbound": {
     "title": "Outbound transfers",
     "keywords": "network internet send upload outbound transfer audit log update check provider",
@@ -25,7 +25,8 @@
     "npm-registry": "npm package registry",
     "your-connector-urls": "This folder's MCP servers, by address or as programs on this computer",
     "your-git-remote": "Your Git remote",
-    "your-coding-tool-provider": "Your coding agent's own provider"
+    "your-coding-tool-provider": "Your coding agent's own provider",
+    "your-web-addresses": "Pages you open in a browser tab"
   },
   "paths": {
     "update-check": "Update check",
@@ -37,6 +38,7 @@
     "connectors": "MCP servers",
     "git-remote": "Git clone, push, pull and fetch",
     "git-auto-pull": "Auto-pull",
+    "web-tab": "Browser tabs in Work",
     "coding-tools": "Coding agents",
     "coding-tools-with-hand": "Coding agents: what they read, including text in the Mac apps you allowed",
     "git-pr-descriptions": "GitHub PR descriptions",

@@ -987,6 +987,42 @@
       "failed": "终端未能打开",
       "restart": "重新启动"
     },
+    "browser": {
+      "name": "浏览器",
+      "inOwnBrowser": "在我的浏览器中打开",
+      "close": "关闭此标签页",
+      "address": "地址",
+      "placeholder": "example.com 或 localhost:3000",
+      "back": "后退",
+      "forward": "前进",
+      "reload": "重新加载",
+      "stop": "停止加载",
+      "opening": "正在打开 {address}",
+      "openOutside": "在我的浏览器中打开",
+      "servedHere": "正在此处运行",
+      "opensOutside": "在这台电脑上，页面会在你自己的浏览器中打开。",
+      "wentOutside": "已在你的浏览器中打开。",
+      "notAnAddress": "请输入网址，例如 example.com 或 localhost:3000。",
+      "notOpened": "页面没有打开，请重试。",
+      "again": "重试",
+      "noDownloads": "Atlas 不下载文件。",
+      "offline": {
+        "title": "没有连接到互联网",
+        "body": "请连接网络后重试。"
+      },
+      "noAnswer": {
+        "title": "{host} 没有响应",
+        "body": "请检查地址是否正确，以及服务器是否正在运行。"
+      },
+      "notSecure": {
+        "title": "无法安全地连接到 {host}",
+        "body": "无法信任其证书，因此没有打开页面。"
+      },
+      "stopped": {
+        "title": "页面已停止",
+        "body": "重新加载即可继续。"
+      }
+    },
     "start": {
       "heading": "要在 {project} 中做什么？",
       "lead": "会在新分支和新文件夹中进行，当前文件保持不变。",

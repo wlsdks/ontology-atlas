@@ -769,7 +769,8 @@ which no default covers; `tests/contract/security/web-csp-parity.contract.test.t
 holds the two together. The window itself loads only the app's own pages, and the dev server's in a
 dev build (`src-tauri/src/app_shell/own_pages.rs`): a link to another site opens in the system
 browser through `open_external_url`, an exported file is saved through `save_text_file`, the updater downloads in Rust, and an agent program opens its
-own sign-in page, so none of them needs the window. `pnpm dev` gets no meta, because refresh needs `eval`.
+own sign-in page, so none of them needs the window. A browser tab of Work is not that window: it is a second native view that Tauri does not know, with
+no command, scheme or permission of the app (`src-tauri/src/app_shell/web_tab.rs`, `tests/contract/security/web-tab-boundary.contract.test.ts`). `pnpm dev` gets no meta, because refresh needs `eval`.
 
 **What each surface is for.** The app is where the vault lives day to day: the
 place a person reads the map, judges it, and connects their AI agents. It is

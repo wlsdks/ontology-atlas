@@ -33,14 +33,14 @@
 
 - Each outbound path is a row of
   `src/widgets/app-settings-menu/model/outbound-paths.ts`, which Settings
-  lists; `outbound-inventory.contract.test.ts` fails on an unlisted host. Only
-  two run unasked: the update check, until turned off, and Auto-pull, once a
-  person turns it on for a repository. Another needs a decision record.
+  lists; `outbound-inventory.contract.test.ts` fails on an unlisted host. Two
+  run unasked: the update check, until turned off, and Auto-pull, once
+  turned on for a repository. A third needs a decision record.
 - An LLM connection (own key or local model) is opt-in, says what leaves,
   and logs each transfer locally.
 - External MCP and agents in terminals talk to their own provider; never claim
   `.ontology-atlas/llm-audit.jsonl` covers that traffic.
-- Never send vault data without the user knowing.
+- Never send vault data without the user knowing; a browser tab gets none.
 
 ## While writing code
 

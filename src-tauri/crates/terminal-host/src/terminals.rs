@@ -19,6 +19,7 @@ use agent_talk::program::{Look, TalkProgram};
 use agent_talk::{Order, TurnLimit};
 use machine_calls::process_key::ProcessKey;
 use machine_calls::processes::KernelProcesses;
+use machine_calls::resources::Resources as _;
 use uuid::Uuid;
 
 #[cfg(unix)]
@@ -621,6 +622,13 @@ impl Terminals {
             Some(programs_in(&KernelProcesses, &side, side.root(one.root)))
         });
         programs.unwrap_or_default()
+    }
+
+    /// The ports those programs listen on now. Empty where the system does not say.
+    pub fn ports_in(&self, id: &str) -> Vec<u16> {
+        let programs = self.programs_in(id).into_iter();
+        let ports = programs.filter_map(|program| KernelProcesses.listening_ports(program));
+        ports.flatten().collect()
     }
 
     fn program_files_in(&self, id: &str) -> Vec<PathBuf> {
