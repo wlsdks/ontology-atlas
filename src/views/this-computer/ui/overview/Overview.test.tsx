@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 import { tellThisComputer } from '@/shared/lib/work-status/this-computer';
-import type { Monitor } from '@/widgets/work-monitor';
+import type { Monitor, MonitorSession } from '@/widgets/work-monitor';
 import { FIXTURE_NOW_MS, monitorOf, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
 import { LOAD_PENDING, type WorktreeLoadState } from '@/widgets/work-monitor/model/use-worktree-load';
 import { SESSIONS_AWAITED_MS } from '@/widgets/work-monitor/ui/bar/use-shown-reading';
@@ -102,6 +102,31 @@ it('with nobody at work names the sessions that ended lately, the last first, an
   unmount();
   render(<Page sessions={[...over, sessionOf(3)]} root="/one-works" />);
   expect(screen.queryByTestId('computer-ended')).toBeNull();
+});
+
+it('leads from the count of those that wait to the one that waited longest, and then to the next', () => {
+  const waits = (number: number, agoS: number) => sessionOf(number, { group: 'needsYou', ask: { kind: 'outside', tool: 'claudeCode', waitsFor: 'answer', question: `Question ${number}`, sinceMs: FIXTURE_NOW_MS - agoS * 1000 } as MonitorSession['agent']['ask'] });
+  const used = SAMPLE.sessions[301]!;
+  render(<Page sessions={[waits(1, 10), sessionOf(2), waits(3, 90)]} sample={{ ...SAMPLE, sessions: { 301: used, 302: used, 303: used } }} root="/waits" />);
+  const count = screen.getByRole('button', { name: '2 wait for you' });
+  fireEvent.click(count);
+  expect(screen.getByTestId('computer-question')).toHaveTextContent('Question 3');
+  fireEvent.click(count);
+  expect(screen.getByTestId('computer-question')).toHaveTextContent('Question 1');
+});
+
+it('has macOS and the programs by their memory, and the others last', () => {
+  render(<Page />);
+  const rows = within(screen.getByTestId('computer-programs')).getAllByRole('listitem');
+  const gb = rows.map((row) => figuresOf(row)[1]!);
+  expect(gb.slice(0, -1)).toEqual(gb.slice(0, -1).toSorted((a, b) => b - a));
+  expect(rows.at(-1)).toHaveAttribute('data-testid', 'computer-programs-rest');
+});
+
+it('with the reading off names the sessions that ended under those at work', () => {
+  render(<Page sessions={[sessionOf(1), sessionOf(2, {}, { endedAtMs: FIXTURE_NOW_MS - 60_000 })]} sample={null} load={{ ...LOAD_PENDING, status: 'off' }} root="/off" />);
+  expect(within(screen.getByTestId('computer-list')).getByTestId('computer-ended')).toHaveTextContent('Sample session 2');
+  expect(screen.getAllByTestId('computer-ended')).toHaveLength(1);
 });
 
 it('says that the CPU is being measured, and never 0, while there is no rate', () => {

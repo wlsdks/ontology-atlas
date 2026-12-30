@@ -22,11 +22,13 @@ const MINUTE_MS = 60_000;
 const BRANCH_END = 18;
 const ROW = 'grid h-10 grid-cols-[minmax(0,130px)_minmax(0,1fr)_64px_76px] items-center gap-x-3 text-body-lg leading-body-lg';
 
-/** What it asks, as far as it is known. */
-const questionOf = (ask: RunningAsk): string | null =>
-  ask.kind === 'outside'
-    ? (ask.question ?? ask.step?.step.line.full ?? ask.step?.step.line.words.join(' ') ?? null)
-    : (ask.line?.full ?? ask.line?.words.join(' ') ?? ask.path ?? (ask.question.kind === 'card' ? ask.question.target : null));
+/** What it asks, as far as it is known: a question in words, else the command or the file it wants to go on with. */
+function requestOf(ask: RunningAsk): { text: string; isWords: boolean } | null {
+  if (ask.kind === 'outside' && ask.question) return { text: ask.question, isWords: true };
+  const line = ask.kind === 'outside' ? ask.step?.step.line : ask.line;
+  const text = line?.full ?? line?.words.join(' ') ?? (ask.kind === 'outside' ? null : ask.path ?? (ask.question.kind === 'card' ? ask.question.target : null));
+  return text ? { text, isWords: false } : null;
+}
 
 function Running({ of: { session, kinds, commands }, nowMs }: { of: SessionFacts; nowMs: number }) {
   const t = useTranslations('workStatus');
@@ -81,11 +83,11 @@ export function SessionArea({ monitor, session, of, nowMs, onClose, onOpen }: { 
   const { root, switches, trail } = monitor;
   const words = useLastWords(root, switches.words && session.endedAtMs === null ? pidOfAgentKey(session.agent.key) : null);
   const { ask } = session.agent;
-  const question = ask && questionOf(ask);
+  const request = ask && requestOf(ask);
   const { sessions, activity } = monitor;
   const minuteMs = Math.floor(nowMs / MINUTE_MS) * MINUTE_MS;
   const commits = useMemo(() => commitsOf(session, { sessions, activity }, minuteMs), [session, sessions, activity, minuteMs]);
-  const did = useMemo(() => deedsOf(stepsOf([session], trail.hands), STEPS_SHOWN, commits).length, [session, trail.hands, commits]);
+  const did = useMemo(() => deedsOf(stepsOf([session], trail.hands).filter(({ asked }) => !asked), STEPS_SHOWN, commits).length, [session, trail.hands, commits]);
   return (
     <>
       <AreaHead sign={<SessionTile number={session.number} hue={session.hue} size={24} />} title={<span title={session.name}>{session.name}</span>} second={<Second session={session} nowMs={nowMs} />}
@@ -99,11 +101,11 @@ export function SessionArea({ monitor, session, of, nowMs, onClose, onOpen }: { 
         {ask === null ? null : (
           <Card testId="computer-question">
             <p className="py-1.5 text-body-lg leading-body-lg text-[color:var(--color-status-warning)]">{t('timeline.wait')}</p>
-            {question ? <p className="whitespace-pre-wrap break-words pb-2 text-body-lg leading-body-lg text-[color:var(--color-text-primary)]">{question}</p> : null}
+            {request ? <p className={cn('whitespace-pre-wrap break-words pb-2 text-[color:var(--color-text-primary)]', request.isWords ? 'text-body-lg leading-body-lg' : 'font-terminal text-terminal')}>{request.text}</p> : null}
           </Card>
         )}
         {of ? <Running of={of} nowMs={nowMs} /> : null}
-        {did > 0 ? <FeedCard label={own('glance.did')} events={did} testId="computer-did"><SessionFeed session={session} hands={trail.hands} commits={commits} nowMs={nowMs} most={STEPS_SHOWN} /></FeedCard> : null}
+        {did > 0 ? <FeedCard label={own('glance.did')} events={did} testId="computer-did"><SessionFeed session={session} isAskTold hands={trail.hands} commits={commits} nowMs={nowMs} most={STEPS_SHOWN} /></FeedCard> : null}
         {words?.request ? <Card label={own('glance.request')} testId="computer-request"><p className="whitespace-pre-wrap break-words py-1.5 text-body-lg leading-body-lg text-[color:var(--color-text-primary)]">{words.request.text}</p></Card> : null}
       </AreaBody>
     </>

@@ -4,15 +4,18 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 import { Button } from '@/shared/ui';
-import { SessionTile, sumOf, useAgeWords, type Facts, type SessionFacts } from '@/widgets/work-monitor';
+import { SessionTile, sumOf, useAgeWords, type Facts, type MonitorSession, type SessionFacts } from '@/widgets/work-monitor';
 
 import type { SessionGroups } from '../../model/glance';
 import type { Story } from '../../model/story';
 import { LaneOf } from '../chart/LaneOf';
-import { Box, QUIET, rowClass, type RowHeights } from '../frame/Box';
+import { Box, QUIET, rowClass, Strip, type RowHeights } from '../frame/Box';
 import { EMPHASIS, Figures, FOCUS, isWalkedTo, Name, Toggle } from './cells';
 
 const HEIGHTS: Record<'full' | 'folded', RowHeights> = { full: { least: 40, most: 56 }, folded: { least: 48, most: 56 } };
+/** With nothing under them the rows take the room of the list. */
+const ALONE_AT_MOST = 144;
+const ENDED = { least: 40, most: 56 };
 const WEIGHT = 5;
 const STATE = cn('min-w-0 truncate [grid-area:fact]', QUIET);
 
@@ -36,6 +39,8 @@ export interface SessionBoxProps {
   /** `null` while nothing is read: the rows then have no figures. */
   facts: Facts | null;
   isFolded: boolean;
+  /** No other rows stand in the list. */
+  isAlone: boolean;
   isStale: boolean;
   story: Story;
   laneWidth: number;
@@ -62,7 +67,7 @@ function walk(event: React.KeyboardEvent<HTMLElement>) {
   rows[rows.indexOf(event.currentTarget) + step]?.focus();
 }
 
-export function SessionBox({ groups: { active, quiet }, facts, isFolded, isStale, story, laneWidth, nowMs, chosen, canOpen, isQuietOpen, onQuiet, onOpen, onLight, onBlock, onWork, firstRow }: SessionBoxProps) {
+export function SessionBox({ groups: { active, quiet }, facts, isFolded, isAlone, isStale, story, laneWidth, nowMs, chosen, canOpen, isQuietOpen, onQuiet, onOpen, onLight, onBlock, onWork, firstRow }: SessionBoxProps) {
   const own = useTranslations('thisComputer');
   const since = useSince();
   const heights = HEIGHTS[isFolded ? 'folded' : 'full'];
@@ -102,7 +107,7 @@ export function SessionBox({ groups: { active, quiet }, facts, isFolded, isStale
   };
   const youngest = Math.max(...quiet.map(({ quietSinceMs }) => quietSinceMs ?? 0));
   return (
-    <Box tone="raised" rows={count} weight={WEIGHT} heights={heights} label={own('sessions')} testId="computer-sessions">
+    <Box tone="raised" rows={count} weight={WEIGHT} heights={isAlone ? { ...heights, most: ALONE_AT_MOST } : heights} label={own('sessions')} testId="computer-sessions">
       {active.map((of, index) => rowOf(of, index, of.session.key))}
       {quiet.length === 0 ? null : (
         <li ref={active.length === 0 ? firstRow : undefined} data-glide="quiet" data-testid="computer-quiet" className={rowClass()} onPointerEnter={() => onLight('sessions')} onPointerLeave={() => onLight(null)}>
@@ -117,5 +122,30 @@ export function SessionBox({ groups: { active, quiet }, facts, isFolded, isStale
       )}
       {isQuietOpen ? quiet.map((of) => rowOf(of, -1, 'sessions')) : null}
     </Box>
+  );
+}
+
+/** The sessions that ended lately, for a list that has the room. */
+export function EndedBox({ sessions, nowMs, onOpen }: { sessions: readonly MonitorSession[]; nowMs: number; onOpen: (key: string) => void }) {
+  const own = useTranslations('thisComputer');
+  const since = useSince();
+  if (sessions.length === 0) return null;
+  const label = own('glance.endedLately');
+  return (
+    <>
+      <Strip label={label} />
+      <Box tone="raised" rows={sessions.length} heights={ENDED} label={label} testId="computer-ended">
+        {sessions.map(({ key, name, number, hue, endedAtMs }) => (
+          <li key={key} className={rowClass()}>
+            <div className="computer-columns h-full">
+              <span className="flex [grid-area:sign]"><SessionTile number={number} hue={hue} size={20} /></span>
+              <Name className="text-[color:var(--color-text-primary)]">{name}</Name>
+              <span className={cn('truncate [grid-column:fact/memory] [grid-row:1] @max-[860px]/list:[grid-area:fact]', QUIET)}>{own('glance.endedAgo', { age: since(endedAtMs!, nowMs) })}</span>
+              <Button size="xs" variant="fill" aria-label={`${own('openSession')}: ${name}`} onClick={() => onOpen(key)} className="justify-self-end [grid-area:lane]">{own('openSession')}</Button>
+            </div>
+          </li>
+        ))}
+      </Box>
+    </>
   );
 }

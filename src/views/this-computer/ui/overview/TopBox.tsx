@@ -137,7 +137,7 @@ export function TopBox({ facts, before = null, nowMs, isFolded, isOff = false, i
           <Bar index={1} id="gpu" name="GPU" track={track} isStale={isStale} figure={gpu == null ? (facts?.isWhole ? unread('unread') : null) : <>{bold(Math.round(gpu))} %</>}>
             {gpu == null ? null : <span className={PART_CLASS} style={{ background: 'var(--work-unheld)', clipPath: cutTo(track, 0, Math.max(SEAM, (gpu / 100) * track)) }} />}
           </Bar>
-          <Bar index={2} id="gb" name={t('memory')} track={track} isStale={isStale} figure={gb && own.rich('gbOf', { used: gb.used.toFixed(1), total: Math.round(gb.total), figure: bold })}>{partsOf(gb)}</Bar>
+          <Bar index={2} id="gb" name={t('memory')} track={track} isStale={isStale} figure={gb && <>{bold(gb.used.toFixed(1))} / {Math.round(gb.total)} GB</>}>{partsOf(gb)}</Bar>
         </>
       )}
       <DiskBar run={disk} track={track} onCleanUp={onCleanUp} />

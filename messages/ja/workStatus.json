@@ -117,7 +117,6 @@
     "seconds": "{seconds}秒"
   },
   "computer": {
-    "name": "このコンピュータ",
     "verdict": {
       "first": "読み取り中",
       "over": "過負荷",
@@ -362,7 +361,6 @@
     "failed": "失敗しました"
   },
   "bar": {
-    "off": "{what}オフ",
     "unread": "{what}未取得"
   },
   "list": {

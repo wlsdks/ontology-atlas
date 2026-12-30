@@ -117,7 +117,6 @@
     "seconds": "{seconds} 秒"
   },
   "computer": {
-    "name": "这台电脑",
     "verdict": {
       "first": "读取中",
       "over": "过载",
@@ -362,7 +361,6 @@
     "failed": "失败了"
   },
   "bar": {
-    "off": "{what} 已关闭",
     "unread": "{what} 未读取"
   },
   "list": {

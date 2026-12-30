@@ -23,6 +23,11 @@ const UNREAD: LoadRead = { status: 'read', sessions: {}, ports: null, outsidePro
 /** What is known of the sessions while nothing of their use is read. */
 export const sessionsAlone = (sessions: readonly MonitorSession[]): readonly SessionFacts[] => factsOf(UNREAD, sessions)?.sessions ?? [];
 
+const ENDED_AT_MOST = 5;
+/** Those that ended lately, as long as the page holds them, the last first. */
+export const endedLately = (sessions: readonly MonitorSession[]): readonly MonitorSession[] =>
+  sessions.filter(({ endedAtMs }) => endedAtMs !== null).sort((a, b) => b.endedAtMs! - a.endedAtMs!).slice(0, ENDED_AT_MOST);
+
 const PROGRAMS_AT_LEAST = 5;
 const SESSION_AT_MOST = 56;
 const OTHER_AT_MOST = 45;
@@ -49,6 +54,9 @@ export function orderAfter(before: readonly string[], ranked: readonly string[],
   const filled = kept.map((key) => key ?? waiting.shift()).filter((key) => key !== undefined);
   return [...filled, ...waiting.slice(0, Math.max(0, room - filled.length))];
 }
+
+/** macOS among the keys of the programs. */
+export const SYSTEM = '|system';
 
 /** What the page holds from reading to reading, so that no row jumps with each. */
 export interface Held {

@@ -11,6 +11,8 @@ const BLOCK_AT_LEAST_MS = 20_000;
 const USE_STEP_MS = 20_000;
 /** Between two signs of life this close the session was at work. */
 const JOINED_WITHIN_MS = 120_000;
+/** A sign of life older than this no longer says that the session works. */
+const SIGN_HOLDS_MS = 60_000;
 /** Commits this close share one mark. */
 const COMMITS_TOGETHER_MS = 40_000;
 
@@ -62,14 +64,15 @@ function blocksOf(steps: readonly SessionStep[], window: TimeWindow): Block[] {
 }
 
 /** `steps` are the session's own. O(steps log steps + tool uses). */
-export function laneOf(session: MonitorSession, isQuiet: boolean, steps: readonly SessionStep[], commits: readonly CommitMade[], window: TimeWindow): Lane {
+export function laneOf(session: MonitorSession, steps: readonly SessionStep[], commits: readonly CommitMade[], window: TimeWindow): Lane {
   const { agent, endedAtMs } = session;
   const stretches = [
-    ...steps.map(({ step }) => ({ fromMs: step.startedAtMs, toMs: step.endedAtMs ?? window.toMs })),
+    // Only a command is known to run until it ends; any other step without an end may as well hang.
+    ...steps.map(({ step, asked }) => ({ fromMs: step.startedAtMs, toMs: step.endedAtMs ?? (step.tool === 'Bash' && !asked ? window.toMs : step.startedAtMs) })),
     ...session.toolUsesPer20s.map(({ atMs }) => ({ fromMs: atMs, toMs: atMs + USE_STEP_MS })),
   ];
-  const lastMs = endedAtMs ?? agent.lastSignAtMs;
-  if (!isQuiet && endedAtMs === null) stretches.push({ fromMs: lastMs ?? window.toMs, toMs: window.toMs });
+  const lastMs = agent.lastSignAtMs;
+  if (endedAtMs === null && lastMs !== null) stretches.push({ fromMs: lastMs, toMs: window.toMs - lastMs <= SIGN_HOLDS_MS ? window.toMs : lastMs });
   const marks: CommitMark[] = [];
   for (const { atMs } of commits) {
     const last = marks.at(-1);

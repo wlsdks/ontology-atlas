@@ -7,7 +7,7 @@ import { FIXTURE_NOW_MS as NOW, sessionOf } from '@/widgets/work-monitor/model/m
 
 import { commitsMade } from './commits';
 import { goingOn, happenedIn } from './happened';
-import { laneWords, markPlaces } from './lane-words';
+import { laneWords, leadsPast, markPlaces } from './lane-words';
 import { laneOf, type Lane } from './lanes';
 import { stepsOf } from './steps';
 
@@ -29,7 +29,7 @@ const ago = (atMs: number) => (NOW - atMs) / S;
 const [one, two] = [sessionOf(1), sessionOf(2)];
 
 describe('a lane', () => {
-  const lane = (session: MonitorSession, steps: TrailStep[], isQuiet = false) => laneOf(session, isQuiet, stepsBy([session, steps]), [], window);
+  const lane = (session: MonitorSession, steps: TrailStep[]) => laneOf(session, stepsBy([session, steps]), [], window);
 
   it('has a block for a test or a build of 20 s, and none for what is short, waits or has no kind', () => {
     const { blocks } = lane(one, [step('pnpm test', 500, 400), step('pnpm test', 300, 290), step('sleep 200', 300, 100), step('node serve.mjs', 90, 20), step('pnpm build', 40, null)]);
@@ -40,11 +40,15 @@ describe('a lane', () => {
     expect(lane(one, [step('pnpm build', 500, 400), step('pnpm test', 450, 200)]).blocks.map(({ kind }) => kind)).toEqual(['test']);
   });
 
-  it('is alive from the first sign to the last, and to now while it works', () => {
+  it('is alive from the first sign to the last, and to now only while that is a minute old or a command runs', () => {
     const steps = [step('ls', 700, 699), step('ls', 600, 599), step('ls', 200, 199)];
     const signs = (of: Lane) => of.signs.map(({ fromMs, toMs }) => [ago(fromMs), ago(toMs)]);
-    expect(signs(lane(one, steps, true))).toEqual([[700, 599], [200, 199]]);
-    expect(signs(lane(sessionOf(1, { lastSignAtMs: NOW - 190 * S }), steps))).toEqual([[700, 599], [200, 0]]);
+    const last = (agoS: number | null) => sessionOf(1, { lastSignAtMs: agoS === null ? null : NOW - agoS * S });
+    expect(signs(lane(last(190), steps))).toEqual([[700, 599], [200, 190]]);
+    expect(signs(lane(last(100), steps))).toEqual([[700, 599], [200, 100]]);
+    expect(signs(lane(last(100), [...steps, step('Reading', 90, null, { tool: 'WebFetch' })]))).toEqual([[700, 599], [200, 90]]);
+    expect(signs(lane(last(50), [step('ls', 60, 59)]))).toEqual([[60, 0]]);
+    expect(signs(lane(last(null), [...steps, step('node serve.mjs', 150, null)]))).toEqual([[700, 599], [200, 0]]);
   });
 
   it('marks a failed command when it ended, and never says that the step a session asks about ran', () => {
@@ -57,19 +61,20 @@ describe('a lane', () => {
   it('writes a word with less room in its block before it loses it', () => {
     const at = (agoS: number) => NOW - agoS * S;
     const block = (key: string, fromAgoS: number, toAgoS: number) => ({ key, kind: 'test' as const, fromMs: at(fromAgoS), toMs: at(toAgoS) });
-    const words = laneWords({ signs: [], waits: null, commits: [], failures: [], blocks: [block('long', 900, 60), block('short', 45, 5), block('last', 3, 0)] }, window, 900, { kind: () => '테스트', commits: () => '' });
+    const words = laneWords({ signs: [], waits: null, commits: [], failures: [], blocks: [block('long', 900, 60), block('short', 45, 5), block('last', 3, 0)] }, window, 900, { kind: () => '테스트', commits: () => '', failed: '' });
     expect(words.map(({ key, place }) => [key, place])).toEqual([['long', 'inside'], ['short', 'inside']]);
   });
 
   it('writes a word in its block, else beside it, and never over a mark or a word', () => {
     const at = (agoS: number) => NOW - agoS * S;
     const words = laneWords({
-      signs: [], waits: null, failures: [],
+      signs: [], waits: null, failures: [at(600), at(695)],
       blocks: [{ key: 'wide', kind: 'test', fromMs: at(900), toMs: at(700) }, { key: 'thin', kind: 'test', fromMs: at(500), toMs: at(480) }, { key: 'last', kind: 'test', fromMs: at(20), toMs: at(0) }],
       commits: [{ atMs: at(470), count: 1 }],
-    }, window, 900, { kind: () => 'Test', commits: () => 'Commit' });
+    }, window, 900, { kind: () => 'Test', commits: () => 'Commit', failed: 'Failed' });
     const by = Object.fromEntries(words.map(({ key, x, place }) => [key, [place, Math.round(x)]]));
     expect(by.wide).toEqual(['inside', 8]);
+    expect(by[`failure:${at(600)}`]).toEqual(['beside', 310]);
     expect(by.thin![0]).toBe('beside');
     expect(by.thin![1], 'left of its block, since the commit stands right of it').toBeLessThan(400);
     expect(by.last![1]).toBeLessThan(880);
@@ -82,6 +87,13 @@ it('sets a mark on the edge of a block in the gap beside it, and leaves one with
   const block = (fromAgoS: number, toAgoS: number) => ({ key: `${fromAgoS}`, kind: 'test' as const, fromMs: at(fromAgoS), toMs: at(toAgoS) });
   const places = markPlaces({ signs: [], waits: null, blocks: [block(900, 700), block(300, 200), block(195, 100), block(84, 50)], commits: [{ atMs: at(298), count: 1 }, { atMs: at(500), count: 1 }], failures: [at(700), at(198), at(85)] }, window, 900);
   expect([298, 500, 700, 198, 85].map((agoS) => Math.round(places.get(at(agoS))!))).toEqual([591, 400, 209, 702, 808]);
+});
+
+it('leads the line of the high past no block of another session, and not beside now', () => {
+  const at = (agoS: number) => NOW - agoS * S;
+  const lane = laneOf(one, stepsBy([one, [step('pnpm test', 500, 400)]]), [], window);
+  const leads = (over: Lane[], agoS: number) => leadsPast(over, at(agoS), window, 900);
+  expect([leads([lane], 450), leads([], 450), leads([lane], 300), leads([], 20), leads([], 24)]).toEqual([false, true, true, false, true]);
 });
 
 describe('commits', () => {

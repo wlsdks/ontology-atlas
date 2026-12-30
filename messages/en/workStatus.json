@@ -117,7 +117,6 @@
     "seconds": "{seconds} s"
   },
   "computer": {
-    "name": "This computer",
     "verdict": {
       "first": "Reading",
       "over": "Overloaded",
@@ -362,7 +361,6 @@
     "failed": "Failed"
   },
   "bar": {
-    "off": "{what} off",
     "unread": "{what} not read"
   },
   "list": {

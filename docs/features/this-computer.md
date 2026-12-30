@@ -37,21 +37,25 @@ memory and disk. The parts of cores and memory are the sessions, the agents of o
 folders, the programs and macOS. A session has its own colour where its part is wide enough
 to be seen; the others stand together. The disk's bar says what is free and leads to
 [Clean up](#clean-up). Beside the bars a chart shows the cores or the memory of the last 5
-or 15 minutes, each session on what ran outside them, and a dashed line leads from the
-highest moment to the row of the session that held most of it then.
+or 15 minutes in total: each session's line lies on what is under it and is drawn whole while
+readings follow each other. A dashed line leads from the highest moment to the row of the
+session that held most of it then; beside now, or where it would cross what another session
+ran, it ends at the foot of the chart.
 
 **Sessions** have a row each, by number: what holds first of waits for you, failed, quiet
 for how long and working, then cores, memory and a lane. The lane lies under the chart on
-the same time axis: a line while the session gave a sign of life, a block for a command of 20
+the same time axis: a line while the session gave a sign of life, which ends at the last one
+once that is a minute old, a block for a command of 20
 seconds or more whose kind is known (tests, a build), a ring for a commit, a diamond for a
-step that failed, an amber line while it waits. Two or more sessions that did nothing for
+step that failed, each with its word where there is room, an amber line while it waits. Two or more sessions that did nothing for
 ten minutes, left nothing running and wait for nobody share one row, which a press opens.
+The count of those that wait is a press too: it opens the one that waited longest, then the next.
 
 **Agents in other folders** and **Programs** are only read, so their boxes lie lower than the
-sheet. Of the agents five have a row. macOS stands first of the programs and is what no row
-holds; then the others as one row, whose **Show all** lists each that Rust named; then the
-heaviest, as many as the window has room for and at least five, each with the number of ports it
-has open. All memory bars of both boxes share one scale. **The rows add up to the bars**: an
+sheet. Of the agents five have a row. macOS, which is what no row holds, and the
+heaviest programs stand by their memory, as many as the window has room for and at least five,
+each with the number of ports it has open. The others are one row, always the last, whose
+**Show all** lists each that Rust named; it stays in sight while its box scrolls. All memory bars of both boxes share one scale. **The rows add up to the bars**: an
 amount is counted another way than the computer's own, so where all together would pass it the
 later ones are cut. A program keeps its place until it is clearly out of the heaviest, and no
 row moves while the pointer is on the list. An app shows its own icon, any other
@@ -83,7 +87,7 @@ closes it.
 | First reading | the four words with empty bars, **Reading sessions and programs**; only if it lasts 200 ms |
 | CPU not measured yet | **Measuring CPU** beside its bar, a dash in the rows |
 | GPU or disk not read | an empty bar and **Not read** |
-| The load read is off | **Reading is off** and **Turn on** in the top box; the disk, the lanes and the area stay; cores, memory, agents and programs are absent |
+| The load read is off | **Reading is off** and **Turn on** in the top box; the disk, the lanes and the area stay, the sessions that ended in the last 15 minutes stand under those at work, and the rows take the room; cores, memory, agents and programs are absent |
 | A reading failed, or none for 15 seconds | the last figures dimmed, and that it failed over the sessions |
 | The screen was closed | nothing drawn for that time, with words where there is room for them |
 | Recorded for less than the span | the axis keeps the span, with **Recorded from** where the record begins |
@@ -151,16 +155,16 @@ its session. One process is one row, since a stop ends one process. Under them s
 ended since Atlas started, with when; where nobody looked for a while, both times are told, or in a short lane the later one.
 **Port for the next server** gives each worktree a free port that no other worktree is given, so that
 two servers never ask for the same. It changes once something takes it, lives in memory
-alone and is none of the common ports. A worktree says who works in it or its branch, and the address of a server that runs
-there, which opens it. Up to five have a row each while the list has the height; more stand in pairs, or in one
-column where pairs would leave more of the list bare. In a narrow window a pair keeps only the session's number. Twelve stand, those with a session or a server first; **N more** opens the rest. **Common ports** are eight,
+alone and is none of the common ports. While the list has the height, a worktree has a row of its own with
+who works in it or its branch, and the address of a server that runs there, which opens it; else two stand
+in a row. Twelve stand, those with a session or a server first; **N more** opens the rest. **Common ports** are eight,
 always the same: the free ones, then who holds the others. **Apps and macOS** follow with their
 ports and their memory, and nothing here ends one. Rows take the height that is left, then an app names more of its ports.
 
 | Opened | What the area says | What a press does |
 |---|---|---|
 | A server | its address, program, worktree, memory, since when, who started it, what changes if it stops, and the sessions at work in its worktree | **Open** in the browser, **Copy**, **Stop server**, **Open session** |
-| A server that ended | from when to when it ran, its worktree, and who has its port now | **Copy** its number, once it is free |
+| A server that ended | from when to when it ran, its worktree, and who has its port now | **Copy address** |
 | A worktree's next port | its branch, the servers and sessions there now | **Copy** |
 | macOS's AirPlay receiver, on 5000 or 7000 | the three steps to turn it off, what changes then, and the free ports nearby | opens the setting that turns it off |
 | Another app, or macOS | its name, its other ports, its memory and the free ports nearby | **Copy** |
@@ -187,7 +191,7 @@ was stopped and why. It never sends a second one by itself, and offers none whil
 The rule and what is logged are in
 [the written exception](../../.claude/rules/surface-exceptions-workshop.md).
 
-In a narrow window **Stop server** stands beside what changes if it stops, the worktree goes under the name, and who holds a common port gets a row of its own.
+In a narrow window the worktree goes under the name, and who holds a common port gets a row of its own.
 
 ## Clean up
 

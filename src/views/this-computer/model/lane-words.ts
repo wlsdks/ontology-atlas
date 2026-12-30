@@ -43,8 +43,15 @@ export function markPlaces(lane: Lane, { fromMs, toMs }: TimeWindow, width: numb
   }));
 }
 
+/** Nearer than this to now, the line of the high would stand on what runs. */
+const LINE_OFF_NOW = 24;
+
+/** Whether a line from the moment `atMs` may run down past the lanes `over` the one it means: not beside now, and through no block of theirs. */
+export const leadsPast = (over: readonly (Lane | undefined)[], atMs: number, { fromMs, toMs }: TimeWindow, width: number): boolean =>
+  (width * (toMs - atMs)) / (toMs - fromMs) >= LINE_OFF_NOW && over.every((lane) => lane === undefined || lane.blocks.every((block) => atMs < block.fromMs || atMs > block.toMs));
+
 /** In its block, else right of it, else left of it, else in its block with less room, else nowhere; a word never stands over a mark or another word. O(marks^2). */
-export function laneWords(lane: Lane, { fromMs, toMs }: TimeWindow, width: number, wordsOf: { kind: (kind: StepKind) => string; commits: (count: number) => string }): LaneWord[] {
+export function laneWords(lane: Lane, { fromMs, toMs }: TimeWindow, width: number, wordsOf: { kind: (kind: StepKind) => string; commits: (count: number) => string; failed: string }): LaneWord[] {
   const x = (atMs: number) => (width * (atMs - fromMs)) / (toMs - fromMs);
   const words: LaneWord[] = [];
   const marks = markPlaces(lane, { fromMs, toMs }, width);
@@ -72,5 +79,6 @@ export function laneWords(lane: Lane, { fromMs, toMs }: TimeWindow, width: numbe
     else if (!place(key, text, from, to) && spare >= 2 * LEAST_INSIDE_PAD) words.push({ key, text, x: from + spare / 2, place: 'inside' });
   }
   for (const { atMs, count } of lane.commits) place(`commit:${atMs}`, wordsOf.commits(count), marks.get(atMs)! - RING, marks.get(atMs)! + RING);
+  for (const atMs of lane.failures) place(`failure:${atMs}`, wordsOf.failed, marks.get(atMs)! - RING, marks.get(atMs)! + RING);
   return words;
 }

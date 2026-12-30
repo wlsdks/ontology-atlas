@@ -6,10 +6,12 @@ import { useRowGlide } from '@/shared/lib/list-rows/use-row-glide';
 import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
 import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
+import { Button } from '@/shared/ui';
 import { factsOf, useFrozen, useRoundAge, useShownReading, useToldFacts, type DiskRun, type Monitor } from '@/widgets/work-monitor';
 
 import type { Chart } from '../../model/chart-choice';
-import { holdGlance, NOTHING_HELD, programRoom, sessionGroupsOf, sessionsAlone } from '../../model/glance';
+import { endedLately, holdGlance, NOTHING_HELD, programRoom, sessionGroupsOf, sessionsAlone, SYSTEM } from '../../model/glance';
+import { leadsPast } from '../../model/lane-words';
 import { momentAt, windowOf } from '../../model/record';
 import { storyOf, usesAt } from '../../model/story';
 import { useBox, useBoxOf } from '../chart/Drawing';
@@ -22,7 +24,7 @@ import { Panes } from '../frame/Panes';
 import { FigureHeads } from './cells';
 import { HappenedArea } from './HappenedArea';
 import { SessionArea } from './SessionArea';
-import { SessionBox } from './SessionRows';
+import { EndedBox, SessionBox } from './SessionRows';
 import { SunkRows } from './SunkRows';
 import { TopBox } from './TopBox';
 
@@ -134,8 +136,8 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
   if (now !== held) setHeld(now);
 
   // By memory; while the pointer is on the list no row leaves its place.
-  const byKey = new Map((facts?.programs ?? []).map((program) => [program.key, program]));
-  const ranked = (showsAll ? [...now.standing, ...now.others] : now.standing).filter((key) => byKey.has(key)).toSorted((a, b) => byKey.get(b)!.uses.gb - byKey.get(a)!.uses.gb);
+  const gbOf = new Map([...(facts ? [[SYSTEM, facts.system.gb] as const] : []), ...(facts?.programs ?? []).map(({ key, uses }) => [key, uses.gb] as const)]);
+  const ranked = [SYSTEM, ...now.standing, ...(showsAll ? now.others : [])].filter((key) => gbOf.has(key)).toSorted((a, b) => gbOf.get(b)! - gbOf.get(a)!);
   const [order, setOrder] = useState<readonly string[]>([]);
   const arranged = isPointed ? [...order.filter((key) => ranked.includes(key)), ...ranked.filter((key) => !order.includes(key))] : ranked;
   if (arranged.join('\0') !== order.join('\0')) setOrder(arranged);
@@ -176,7 +178,11 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
 
   const hasFailed = !isOff && (load.status === 'failed' || (isStale && leftReadAtMs === null));
   const isDim = !isOff && (hasFailed || load.namesGone || leftReadAtMs !== null);
-  const waiting = groups.active.filter(({ session }) => session.agent.group === 'needsYou').length;
+  // Who has waited longest first; a press on the count goes on from the one that is open.
+  const waiting = groups.active.filter(({ session }) => session.agent.group === 'needsYou').map(({ session }) => session).sort((a, b) => (a.agent.ask?.sinceMs ?? Infinity) - (b.agent.ask?.sinceMs ?? Infinity) || a.number - b.number);
+  const nextWaiting = waiting[(waiting.findIndex(({ key }) => key === chosen) + 1) % waiting.length];
+  const ended = endedLately(monitor.sessions);
+  const openInWork = (session: string) => go.openTab('sessions', { session });
   const hasRows = facts !== null || isOff || hasFailed;
   const count = groups.active.length + groups.quiet.length;
 
@@ -184,7 +190,7 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
   const rowsShown = groups.active.length + (groups.quiet.length > 0 ? 1 : 0) + (isQuietOpen ? groups.quiet.length : 0);
   const rowHeight = (rowsBox - 2 * BOX_PADDING) / Math.max(1, rowsShown);
   const holderAt = groups.active.findIndex(({ session }) => session.key === high?.holder?.key);
-  const highTo = holderAt !== -1 && rowsBox > 0 ? ROWS_TOP + BOX_PADDING + rowHeight * (holderAt + 0.5) - BLOCK_UP : CHART_TOP + CHART_HEIGHT;
+  const highTo = high !== null && holderAt !== -1 && rowsBox > 0 && leadsPast(groups.active.slice(0, holderAt).map(({ session }) => story.lanes.get(session.key)), high.moment.atMs, story.window, timeWidth) ? ROWS_TOP + BOX_PADDING + rowHeight * (holderAt + 0.5) - BLOCK_UP : CHART_TOP + CHART_HEIGHT;
   const line = (atMs: number, to: number, testId: string, background: string) => (
     <span aria-hidden data-testid={testId} className="pointer-events-none absolute w-px opacity-50" style={{ left: x(atMs), top: CHART_TOP, height: to - CHART_TOP }}>
       {[[CHART_TOP, AXIS_WORDS[0]], [AXIS_WORDS[1], to]].map(([from, until]) => <i key={from} className="absolute inset-x-0" style={{ top: from! - CHART_TOP, height: Math.max(0, until! - from!), background }} />)}
@@ -207,15 +213,17 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
               <Strip label={own('sessions')} count={count}
                 note={hasFailed ? <span role="status" className="text-[color:var(--color-danger-text)]">{t('tower.failed')}</span>
                   : leftReadAtMs !== null ? <LeftAge readAtMs={leftReadAtMs} nowMs={nowMs} />
-                  : count === 0 ? undefined : <span data-testid="computer-waiting" className={waiting > 0 ? 'text-[color:var(--color-status-warning)]' : undefined}>{waiting > 0 ? own('glance.waiting', { count: waiting }) : own('glance.noneWaiting')}</span>}>
+                  : count === 0 ? undefined : nextWaiting ? <Button size="xs" variant="fill" data-testid="computer-waiting" disabled={!canOpen} onClick={() => go.select(nextWaiting.key)} className="text-[color:var(--color-status-warning)]">{own('glance.waiting', { count: waiting.length })}</Button>
+                  : <span data-testid="computer-waiting">{own('glance.noneWaiting')}</span>}>
                 {isOff || hasFailed || count === 0 ? null : <FigureHeads />}
               </Strip>
-              <SessionBox groups={groups} facts={facts} isFolded={isFolded} isStale={isDim} story={story} laneWidth={timeWidth} nowMs={nowMs} chosen={chosen} canOpen={canOpen} isQuietOpen={isQuietOpen}
+              <SessionBox groups={groups} facts={facts} isFolded={isFolded} isAlone={isOff} isStale={isDim} story={story} laneWidth={timeWidth} nowMs={nowMs} chosen={chosen} canOpen={canOpen} isQuietOpen={isQuietOpen}
                 onQuiet={() => setQuietOpen(!isQuietOpen)} onOpen={go.select} onLight={setLit} onBlock={openAt} onWork={onWork} firstRow={setFirstRow} />
+              {isOff ? <EndedBox sessions={ended} nowMs={nowMs} onOpen={openInWork} /> : null}
             </>
           )}
           {facts === null ? null : (
-            <SunkRows facts={facts} held={now} programs={arranged.map((key) => byKey.get(key)!)} ports={shown?.sample.ports ?? null} areAgentsOpen={areAgentsOpen} onAgents={() => setAgentsOpen(!areAgentsOpen)}
+            <SunkRows facts={facts} held={now} needsHeads={count === 0 || hasFailed} order={arranged} ports={shown?.sample.ports ?? null} areAgentsOpen={areAgentsOpen} onAgents={() => setAgentsOpen(!areAgentsOpen)}
               showsAll={showsAll} onAll={() => onShowAll(!showsAll)} onLight={setLit} />
           )}
           {isOff || moment !== null || high === null ? null : line(high.moment.atMs, highTo, 'computer-high-line', DASHED)}
@@ -230,8 +238,8 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
       area={(
         <div key={chosen ?? ''} className="motion-swap-in flex min-h-0 flex-1 flex-col">
           {selected
-            ? <SessionArea monitor={monitor} session={selected} of={(facts?.sessions ?? alone).find(({ session }) => session.key === chosen) ?? null} nowMs={nowMs} onClose={close} onOpen={() => go.openTab('sessions', { session: selected.key })} />
-            : hasRows ? <HappenedArea story={story} unit={unit} minutes={span} nowMs={frozen.nowMs} onSession={openAt} onMoment={hold} onPort={onPort} onOpen={(session) => go.openTab('sessions', { session })} />
+            ? <SessionArea monitor={monitor} session={selected} of={(facts?.sessions ?? alone).find(({ session }) => session.key === chosen) ?? null} nowMs={nowMs} onClose={close} onOpen={() => openInWork(selected.key)} />
+            : hasRows ? <HappenedArea story={story} unit={unit} minutes={span} nowMs={frozen.nowMs} ended={isOff || alone.length > 0 ? [] : ended} onSession={openAt} onMoment={hold} onPort={onPort} onOpen={openInWork} />
               : <AreaHead title={own('glance.happened', { minutes: span })} />}
         </div>
       )} />

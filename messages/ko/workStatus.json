@@ -117,7 +117,6 @@
     "seconds": "{seconds}초"
   },
   "computer": {
-    "name": "이 컴퓨터",
     "verdict": {
       "first": "읽는 중",
       "over": "과부하",
@@ -362,7 +361,6 @@
     "failed": "실패했어요"
   },
   "bar": {
-    "off": "{what} 꺼짐",
     "unread": "{what} 읽지 않음"
   },
   "list": {

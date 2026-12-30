@@ -15,7 +15,6 @@ import { useEndedWords, useTookWords } from '../frame/SessionFeed';
 import { useSince } from './SessionRows';
 
 const GOING_SHOWN = 5;
-const OVER_SHOWN = 5;
 const SIGN = { 'aria-hidden': true, className: 'size-4', strokeWidth: 1.6 } as const;
 const tileOf = ({ number, hue }: MonitorSession) => <SessionTile number={number} hue={hue} size={20} />;
 
@@ -24,6 +23,8 @@ interface HappenedAreaProps {
   unit: Unit;
   minutes: 5 | 15;
   nowMs: number;
+  /** The sessions that ended lately, where nobody is at work. */
+  ended: readonly MonitorSession[];
   onSession: (key: string, atMs: number) => void;
   onMoment: (atMs: number) => void;
   onPort: (port: number) => void;
@@ -32,7 +33,7 @@ interface HappenedAreaProps {
 }
 
 /** What goes on now, and under it what came to an end in the last minutes. */
-export function HappenedArea({ story, unit, minutes, nowMs, onSession, onMoment, onPort, onOpen }: HappenedAreaProps) {
+export function HappenedArea({ story, unit, minutes, nowMs, ended: over, onSession, onMoment, onPort, onOpen }: HappenedAreaProps) {
   const t = useTranslations('thisComputer');
   const own = useTranslations('thisComputer.glance');
   const work = useTranslations('workStatus');
@@ -80,8 +81,6 @@ export function HappenedArea({ story, unit, minutes, nowMs, onSession, onMoment,
       }
     }
   };
-  // With somebody at work the area is about them.
-  const over = story.sessions.some(({ endedAtMs }) => endedAtMs === null) ? [] : story.sessions.toSorted((a, b) => b.endedAtMs! - a.endedAtMs!).slice(0, OVER_SHOWN);
   const more = going.length - GOING_SHOWN;
   return (
     <>

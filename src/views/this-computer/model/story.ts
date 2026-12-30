@@ -43,9 +43,9 @@ export function storyOf({ sessions, activity, hands, history, ports }: Told, uni
   const quiet = alone.flatMap(({ session, quietSinceMs }) => (quietSinceMs !== null && session.endedAtMs === null ? [{ session, sinceMs: quietSinceMs }] : []));
   return {
     window, sessions, record, moments, high,
-    lanes: new Map(alone.map(({ session, quietSinceMs }) => [
+    lanes: new Map(sessions.map((session) => [
       session.key,
-      laneOf(session, quietSinceMs !== null, steps.filter((each) => each.session.key === session.key), commits.filter((made) => made.session?.key === session.key), window),
+      laneOf(session, steps.filter((each) => each.session.key === session.key), commits.filter((made) => made.session?.key === session.key), window),
     ])),
     going: goingOn(sessions, steps),
     happened: happenedIn({ steps, commits, quiet, servers: portLinesOf(ports ?? [], sessions), high }, window),

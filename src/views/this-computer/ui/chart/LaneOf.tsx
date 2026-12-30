@@ -31,7 +31,7 @@ export const LaneOf = memo(function LaneOf({ session, lane, window, width, onPre
   const across = ({ fromMs, toMs }: TimeWindow) => ({ left: x(fromMs), width: Math.max(2, x(toMs) - x(fromMs)) });
   const colour = sessionColour(session.hue);
   const marks = markPlaces(lane, window, width);
-  const words = laneWords(lane, window, width, { kind: (kind) => own(`kind.${kind}`), commits: (count) => (count === 1 ? own('glance.commit') : t('timeline.commits', { count })) });
+  const words = laneWords(lane, window, width, { kind: (kind) => own(`kind.${kind}`), commits: (count) => (count === 1 ? own('glance.commit') : t('timeline.commits', { count })), failed: t('timeline.failed') });
   const told = [
     ...lane.blocks.map(({ kind, fromMs }) => ({ atMs: fromMs, words: own(`kind.${kind}`) })),
     ...lane.commits.map(({ atMs, count }) => ({ atMs, words: t('timeline.commits', { count }) })),
