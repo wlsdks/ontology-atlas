@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import type { Opened } from '@/shared/contract/projects-folder';
 
 import { DESKTOP_VAULT_ROOT, installDesktopRailRuntime } from '../desktop-rail-arrival-harness';
-import { FIVE, monitorWorld } from '../monitor-sessions-fixture';
+import { FIVE, monitorWorld, waitingSample } from '../monitor-sessions-fixture';
 import { inAtlas, taskOf, workRowOf } from '../work-screen-fixture';
 import { installWorkStatusBridge } from '../work-status-bridge';
 import { DEV, fakeProjectsFolder, type FakeFolder } from './projects-folder-fixture';
@@ -108,11 +108,31 @@ test('puts an agent of the project folder on the line of its project, and folds 
   await expect(line.first().getByRole('button').first()).toHaveAttribute('aria-current', 'true');
   await expect(front.getByTestId('work-project-row'), 'its tab is open, not the folder as such').not.toHaveAttribute('aria-current', 'true');
 
-  await front.hover();
   await front.getByTestId('work-project-fold').click();
   await expect(line).toHaveCount(0);
+  await expect(front.getByTestId('work-project-works')).toHaveText('2');
   await front.getByTestId('work-project-fold').click();
   await expect(line).toHaveCount(2);
+});
+
+test('marks an agent of the project folder that waits, not its project, once its tab is open', async ({ page }) => {
+  const [inFolder] = waitingSample([{ ...FIVE[1]!, terminal: 'atlas' }], FIVE[1]!.pid, ['pnpm', 'install'], 60);
+  const world = monitorWorld(Date.now(), [inFolder!]);
+  await threeOpen(page, {}, {
+    rows: [{ ...world.rows[0]!, agentProcesses: world.rows[1]!.agentProcesses }],
+    sessions: [{ ...world.sessions[0]!, worktreeId: 'main' }],
+    tasks: [],
+    inOwnTerminal: [inFolder!.pid],
+  });
+  await toWork(page);
+  await page.getByTestId('work-new').click();
+  const front = page.getByTestId('work-project-group').first();
+  const row = front.getByTestId('work-row').getByRole('button').first();
+  await expect(front.getByTestId('work-row')).toHaveAttribute('data-waits', 'true');
+  await row.click();
+  await expect(page.getByTestId('work-tabs')).toBeVisible();
+  await expect(row).toHaveAttribute('aria-current', 'true');
+  await expect(front.getByTestId('work-project-row')).not.toHaveAttribute('aria-current', 'true');
 });
 
 test('keeps the open project named in the title bar over the narrow list', async ({ page }) => {

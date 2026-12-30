@@ -4,12 +4,12 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { OpenAsk, TaskAsk, TaskAsksSnapshot } from '@/shared/contract/task-asks';
+import type { WorktreeRow } from '@/shared/contract/work-status';
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { RunningAgent, RunningAsk } from '@/shared/lib/work-status/signals/running-board';
 
 import en from '../../../../../messages/en.json';
 import type { RowStanding } from '../../model/talk/row-standing';
-import type { WorktreeRow } from '@/shared/contract/work-status';
 import type { TaskChangesRead } from '../../model/work/changes-reader';
 import { changesIn, counted, folder } from '../../model/work/task-changes.fixture';
 import { FIXTURE_NOW_MS, monitorOf, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';

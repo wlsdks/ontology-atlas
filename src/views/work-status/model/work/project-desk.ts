@@ -96,12 +96,15 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
 
   /** Asks each terminal whether a program runs in it. */
   async function askWhatRuns() {
-    const before = busy.size;
+    const before = [...busy];
     await Promise.all([...terminals.keys()].filter(isLive).map(async (id) => {
       if (await runsProgram(id).then((runs) => runs === false, () => false)) busy.delete(id);
       else if (terminals.has(id)) busy.add(id);
     }));
-    if (busy.size !== before) tell();
+    if (busy.size !== before.length) tell();
+    // What ran there may have changed the branch.
+    const rests = before.filter((id) => terminals.has(id) && !busy.has(id));
+    await Promise.all(Object.keys(state).filter((project) => of(project).tabs.some(({ id }) => rests.includes(id))).map(seeBranch));
     if ([...busy].some((id) => terminals.has(id) && isLive(id))) askLater(ASKED_AGAIN_MS);
   }
 
@@ -191,6 +194,13 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
     return told;
   }
 
+  /** The branch of a project read before, as it is now: the word on the page stands until another comes. */
+  async function seeBranch(project: string): Promise<void> {
+    const told = await read(project).catch(() => null);
+    const { start } = of(project);
+    if (told?.is === 'done' && start !== null && start.branch !== told.value.branch) set(project, { start: { ...start, branch: told.value.branch } });
+  }
+
   function drop(project: string, id: string) {
     const { tabs, shown, startsIn } = of(project);
     const at = tabs.findIndex((tab) => tab.id === id);
@@ -231,6 +241,8 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
       tell();
     },
     look,
+    /** For the word under a project's name. */
+    seeStart: (project: string) => (of(project).start === null ? look(project) : seeBranch(project)),
     arrive,
     openTab: (project: string, program?: Startable) => openAnother(project, { program, hasStartLines: false }),
     /** Runs it in the terminal the start lines stand in. */

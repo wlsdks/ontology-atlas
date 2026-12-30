@@ -1022,7 +1022,8 @@
     },
     "list": {
       "projects": "项目",
-      "openFolder": "打开项目文件夹 {path}",
+      "openFolder": "打开项目文件夹的终端：{path}",
+      "notOpen": "未打开",
       "newIn": "在 {project} 中新建任务",
       "fold": "折叠 {project}",
       "unfold": "展开 {project}",

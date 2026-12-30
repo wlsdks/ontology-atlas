@@ -125,7 +125,7 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
       chosen={row.key === chosen}
       isAskedInFull={waitsForPerson(row.session) && row.key !== chosen && inFull.includes(row.key)}
       held={held}
-      project={grouping === 'state' && groups.length > 1 && row.kind === 'task' ? projectNameOf(row.task.repository) : null}
+      project={!isByProject && groups.length > 1 && !outside.some(({ key }) => key === row.key) ? projectNameOf(row.kind === 'task' ? row.task.repository : placeOf(row.session)) : null}
       agentName={agentNameOf(row)}
       isStopping={state.stopping.has(row.key)}
       stayedListed={state.refusal?.task === row.key && state.refusal.why.is === 'lineStays'}
@@ -145,16 +145,19 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
   const rowOf = (row: WorkRow, stem?: StemPlace) => state.takenOffAtMs[row.key] === undefined ? item(row, stem) : (
     <TakenOffRow key={row.key} stem={stem} atMs={state.takenOffAtMs[row.key]!} isFolderThere={row.kind === 'task' && lostPlaceOf(row.task) === null} onPutBack={() => onPutBack(row.key)} onGone={() => onGone(row.key)} />
   );
+  /** Grouped by state a project's rows stand elsewhere, so its head folds nothing. */
   const headOf = (group: ProjectGroup, isFolded: boolean) => (
     <ProjectHead
       group={group}
       branch={group.isOpen ? branchOf(group.path) : null}
       // The agent whose tab is in front is the open row then, not the folder.
-      isShown={openFolder === group.path && !inTabs.some(({ key }) => key === chosen)}
+      isShown={openFolder === group.path && !group.rows.some(({ key }) => key === chosen)}
       isFolded={isFolded}
+      holdsOpen={group.rows.some(({ key }) => key === chosen)}
       waiting={group.rows.filter((row) => standingOf(row) === 'waits').length}
+      working={group.rows.filter((row) => standingOf(row) === 'works').length}
       onOpen={() => onOpenFolder(group.path)}
-      onFold={() => foldedProjects.toggle(group.path)}
+      onFold={isByProject && group.rows.length > 0 ? () => foldedProjects.toggle(group.path) : undefined}
       onNew={() => onNew(group.path)}
     />
   );
@@ -190,7 +193,6 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
           );
         }) : (
           <>
-            {groups.filter(({ isOpen }) => isOpen).map((group) => <div key={group.path} className="mx-2">{headOf({ ...group, rows: [] }, false)}</div>)}
             {STANDINGS.map((standing) => {
               const standingRows = rows.filter((row) => standingOf(row) === standing);
               return standingRows.length === 0 ? null : (
@@ -200,6 +202,7 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
                 </section>
               );
             })}
+            <div className="pt-2">{groups.filter(({ isOpen }) => isOpen).map((group) => <div key={group.path} className="mx-2">{headOf(group, false)}</div>)}</div>
           </>
         )}
         {showsOutside && outside.length > 0 ? (

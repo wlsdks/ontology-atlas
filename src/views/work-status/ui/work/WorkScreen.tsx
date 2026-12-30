@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, 
 import { GitBranch, Minimize2 } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
+import { useGitLook } from '@/shared/lib/open-vault/git-look';
 import { cn } from '@/shared/lib/cn';
 import { useOpenFolderManifest } from '@/entities/vault-session';
 import { standsIn } from '@/features/projects-folder';
@@ -201,12 +202,15 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     if (isUsable && !isNothingChosen) void projectDesk.look(root);
   }, [isUsable, isNothingChosen, root]);
   const besideKey = JSON.stringify(projects?.open.map(({ path }) => path) ?? []);
+  const gitLook = useGitLook();
   useEffect(() => {
+    let isLeft = false;
     // For the branch under each name; one after another, as each asks Git.
     void (async () => {
-      for (const path of JSON.parse(besideKey) as string[]) if (projectDesk.of(path).start === null) await projectDesk.look(path);
+      for (const path of JSON.parse(besideKey) as string[]) if (!isLeft) await projectDesk.seeStart(path);
     })();
-  }, [besideKey]);
+    return () => void (isLeft = true);
+  }, [besideKey, gitLook]);
   useEffect(() => void startedPrograms.look(), [nowMs]);
   // An agent that runs in a tab of the project's folder is the tab's, not one of a terminal elsewhere.
   const maybeInTabs = [...work.inside, ...work.elsewhere, ...work.rows.flatMap((row) => (row.kind === 'session' ? [row.session] : [])), ...(elsewhere ? [elsewhere] : [])].flatMap(({ agent }) => (agent.terminal === 'atlas' && agent.pid !== null ? [agent.pid] : []));
@@ -217,7 +221,9 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   useSyncExternalStore(projectDesk.subscribe, projectDesk.programsSeen);
   const tabOf = ({ agent }: ListRow) => (agent.terminal === 'atlas' && agent.pid !== null ? projectDesk.tabOf(agent.pid) : null);
   const inTabs = work.inside.filter((session) => tabOf(session) !== null);
-  const inFrontTab = isProjectLarge ? (inTabs.find((session) => tabOf(session)?.id === projectTabs.shown)?.key ?? null) : null;
+  // One that waits stands among the rows.
+  const maybeInFront = [...inTabs, ...work.rows.flatMap((row) => (row.kind === 'session' ? [row.session] : []))];
+  const inFrontTab = isProjectLarge && projectTabs.shown !== null ? (maybeInFront.find((session) => tabOf(session)?.id === projectTabs.shown)?.key ?? null) : null;
   const terminalTab = useTerminalTab();
   const [chosenBefore, setChosenBefore] = useState<string | null>(null);
   if (chosenBefore !== chosen) {
