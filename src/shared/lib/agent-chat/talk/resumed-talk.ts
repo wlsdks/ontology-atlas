@@ -10,11 +10,16 @@ export const LOADS_WITHIN_MS = 12_000;
 export const TOLD_WITHIN_MS = 1000;
 
 const isWords = ({ body }: TalkLine) => body.kind === 'person' || body.kind === 'words';
-/** The last words that stood here are there again under their own name, and whole: they come empty first and then grow. */
-function hasToldAgain({ lines }: TalkView, before: TalkView): boolean {
+const hasTurnEnded = ({ turns }: TalkView, { turn }: TalkLine): boolean => (turns.find(({ id }) => id === turn)?.endedAt ?? null) !== null;
+/**
+ * The last words that stood here are there again under their own name, and whole: they come empty first and then grow.
+ * Where they ended their turn, that end is told as well: it comes on its own, just after them.
+ */
+function hasToldAgain(now: TalkView, before: TalkView): boolean {
   const last = before.lines.findLast(isWords);
-  const body = last && lines.findLast(({ id }) => id === last.id)?.body;
-  return body !== undefined && (body.kind !== 'words' || body.heard.kind !== 'growing');
+  const again = last && now.lines.findLast(({ id }) => id === last.id);
+  if (!last || !again || (again.body.kind === 'words' && again.body.heard.kind === 'growing')) return false;
+  return hasTurnEnded(now, again) || !hasTurnEnded(before, last);
 }
 
 /** It is known that no words will come. An end alone does not say so. */

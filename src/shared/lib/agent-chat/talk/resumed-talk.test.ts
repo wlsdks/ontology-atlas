@@ -4,7 +4,7 @@ import type { TalkView } from '@/shared/contract/task-asks';
 
 import { createResumedTalk, LOADS_WITHIN_MS, TOLD_WITHIN_MS } from './resumed-talk';
 import type { TaskTalk, TaskTalkState } from './task-talk';
-import { askedOf, lineOf, ran, saidOf, talkOf } from './talk.fixture';
+import { askedOf, lineOf, momentAt, ran, saidOf, talkOf, turnOf } from './talk.fixture';
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -12,7 +12,7 @@ afterEach(() => void vi.useRealTimers());
 const before = talkOf({ stands: 'ended', lines: [lineOf('p', askedOf('Round it down')), lineOf('w', saidOf('Done.'))] });
 const more = { ...before, stands: 'works' as const, lines: [...before.lines, lineOf('p2', askedOf('And the tests'))] };
 
-function reopened() {
+function reopened(stood: TalkView = before) {
   let state: TaskTalkState = { talk: null, isUnread: false, isEarlierLost: false };
   const heard = new Set<() => void>();
   const next: TaskTalk = {
@@ -21,7 +21,7 @@ function reopened() {
     hearTopMoves: () => () => {},
     loadEarlier: vi.fn(async () => {}),
   };
-  const talk = createResumedTalk(next, before);
+  const talk = createResumedTalk(next, stood);
   talk.subscribe(() => {});
   const tell = (view: TalkView | null, isUnread = false) => {
     state = { talk: view, isUnread, isEarlierLost: false };
@@ -106,4 +106,14 @@ it.each<[string, TalkView, number]>([['the same lines', more, 0], ['others', oth
   one.tell(told);
   expect(one.talk.read().isStandIn).toBeUndefined();
   expect(moves).toHaveBeenCalledTimes(times);
+});
+
+it('waits for the end of the turn whose last words stood here, which is told after them', () => {
+  const turn = before.lines.at(-1)!.turn!;
+  const stood = { ...before, turns: [turnOf(turn, { endedAt: momentAt(9), ended: { kind: 'whole' } })] };
+  const one = reopened(stood);
+  one.tell({ ...stood, stands: 'works', turns: [turnOf(turn)] });
+  expect(one.talk.read().isStandIn).toBe(true);
+  one.tell({ ...stood, stands: 'answered' });
+  expect(one.talk.read().isStandIn).toBeUndefined();
 });

@@ -195,8 +195,10 @@ export const TalkGroupRows = memo(function TalkGroupRows({ of, group, isNewest, 
     switch (row.kind) {
       case 'person': return <Fragment key={row.id}><Said text={row.text} added={row.added} />{isQueued && row.id === group.id ? <QueuedMark className="mt-2 pl-7" /> : null}</Fragment>;
       case 'words': {
-        const words = <div key={row.id} data-testid="talk-words" className={cn(CHAT_MARKDOWN, WORDS_CLASS, group.answer !== null && row.id !== group.answer && BEFORE_CLASS)}><ChatMarkdown text={spelledOutInProse(row.text)} components={markdown} /></div>;
-        return row.id === group.answer ? <div key={row.id} data-answer className="group/answer">{words}<AnswerFoot text={row.text} end={group.end} isNewest={isNewest} /></div> : words;
+        const isAnswer = row.id === group.answer;
+        const words = <div data-testid="talk-words" className={cn(CHAT_MARKDOWN, WORDS_CLASS, group.answer !== null && !isAnswer && BEFORE_CLASS)}><ChatMarkdown text={spelledOutInProse(row.text)} components={markdown} /></div>;
+        // The same element before and after its turn ends: words drawn anew would leave the page for a moment.
+        return <div key={row.id} data-answer={isAnswer ? '' : undefined} className={isAnswer ? 'group/answer' : undefined}>{words}{isAnswer ? <AnswerFoot text={row.text} end={group.end} isNewest={isNewest} /> : null}</div>;
       }
       case 'steps': return <StepRow key={row.id} of={of} row={row} doing={row === last ? doing : null} isLast={row === last} staysOpen={isShort && row === lastSteps} onPress={onPress} />;
       case 'picks': return <Picks key={row.id} picks={row.picks} />;
