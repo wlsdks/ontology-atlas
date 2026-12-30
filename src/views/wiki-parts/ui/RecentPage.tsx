@@ -58,7 +58,7 @@ export function RecentPage({ recent, isCut, parts, nowMs, scrollKey, isAway, onO
                 saysNoReason
                 over={<span className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">{nameOf(key)}</span>}
                 action={(
-                  <Link to="/$locale/library/" search={{ part: key, change: change.commit }} data-testid="wiki-recent-change" data-part={key} onClick={() => onOpenChange(key, change.commit)} className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), '-mr-3 flex-none px-3')}>
+                  <Link to="/$locale/library/" search={{ part: key, change: change.commit }} data-testid="wiki-recent-change" data-part={key} onClick={() => onOpenChange(key, change.commit)} className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), '-mr-3 flex-none px-3 text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]')}>
                     {t('open')}
                   </Link>
                 )}

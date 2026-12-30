@@ -136,7 +136,7 @@ function Changes({ part, head, read, tickets, openedAt, scrollKey, isAway, words
             headingRef={headingRef}
             saysNoReason={!isTitlesOnly}
             over={<span className="tabular-nums">{words.day(change.committedAt)}</span>}
-            action={<Link to="/$locale/git/" search={{ tab: 'history', commit: change.commit }} data-testid="wiki-change-git" className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), '-mr-3 flex-none px-3')}>{t('git')}</Link>}
+            action={<Link to="/$locale/git/" search={{ tab: 'history', commit: change.commit }} data-testid="wiki-change-git" className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), '-mr-3 flex-none px-3 text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)]')}>{t('git')}</Link>}
           />
         );
       }}

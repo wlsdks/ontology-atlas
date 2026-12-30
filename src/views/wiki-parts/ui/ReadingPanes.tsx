@@ -16,7 +16,7 @@ import { wrapOf } from './use-wiki-words';
 const FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
 /** Its words stand on the edge of the part's name, and its ground reaches out past them on both sides. */
 const ROW = cn('ml-11 flex w-[calc(100%-2.75rem)] items-baseline justify-between gap-3 rounded-card px-3 py-2 text-left text-body leading-body transition-colors duration-[var(--motion-fast)]', FOCUS);
-const HEADING = 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]';
+const HEADING = 'font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]';
 const COUNT = 'flex-none font-normal tabular-nums text-[color:var(--color-text-tertiary)]';
 const TWO_AREAS_PART = 'w-[clamp(20rem,40cqw,26rem)] flex-none @max-fold/page:w-auto @max-fold/page:flex-1';
 /** What a page with room for one area leaves out. */
@@ -146,12 +146,12 @@ export function ReadingPanes({ name, scrollKey, isAway, head, groups, renderSect
     </button>
   );
   const group = (one: TitleGroup, at: number) => {
-    const gap = at === 0 ? 'mt-5' : 'mt-4';
+    const gap = at === 0 ? 'mt-6' : 'mt-7';
     const [only] = one.titles;
     if (one.isOneSection && only) return <li key={one.key} className={gap}>{titleRow(only, HEADING, one.count)}</li>;
     if (one.fold) return <FoldedGroup key={one.key} group={one} fold={one.fold} className={gap} row={(title) => titleRow(title, 'text-[color:var(--color-text-tertiary)]')} />;
     return [
-      <li key={one.key} role="presentation" className={cn('ml-14 flex h-9 items-center text-body leading-body', gap, HEADING)}><h2>{one.heading}</h2></li>,
+      <li key={one.key} role="presentation" className={cn('ml-14 flex h-7 items-center text-body leading-body', gap, HEADING)}><h2>{one.heading}</h2></li>,
       ...one.titles.map((title) => <li key={title.id}>{titleRow(title, 'text-[color:var(--color-text-secondary)]')}</li>),
     ];
   };
