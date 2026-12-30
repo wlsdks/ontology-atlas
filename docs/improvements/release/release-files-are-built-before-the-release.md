@@ -24,12 +24,23 @@ names the workflow, the commit and the run that built it. The build empties thos
 their words cannot reach a file. A building job may report only the files it builds. Checks that
 already passed on the same tree count too.
 
-Since 29 December 2026 the macOS files are built apart from those of Windows and Linux, and last. Before,
+Since 29 December 2026 the macOS files are built apart from those of Windows and Linux. Before,
 one run built all of them and lost all of them together: a finished build of 56 minutes was thrown away
 because a test had to be repaired. A macOS machine is also the hardest to get: of 153 requests in three
 days, 70 got none within 15 minutes, and one release asked eight times. Now it asks for the macOS tests,
-the app, the program for Intel Macs and the signing, and only when all that needs no Mac has passed. The
-release itself builds nothing any more.
+the app, the program for Intel Macs and the signing. The release itself builds nothing any more.
+
+For one day the macOS work was also asked for last, once all that needs no Mac had passed, so that a
+repair threw no finished Mac build away. Since 30 December 2026 it starts with the rest. Preparing 2.21.0
+took 32 minutes for all that needs no Mac and then 159 for the Mac work, most of them without a machine:
+the build got one at its fifth request and the tests at their sixth. Side by side, the wait for a machine
+runs while the other checks do.
+
+The wait itself had a cause too. Of 158 requests for `macos-15` in nine days, 38 got a machine within a
+minute, 24 after about five, 14 after about ten and 2 at another time; 80 got none and were dropped after
+fifteen. Nothing came in between, so waiting longer than a minute mostly waits for the next offer, while a
+new request is offered a machine at once. Since 30 December 2026 the two release commands cancel a run
+whose macOS job has none after a minute and ask again for its unfinished jobs, one request at a time.
 
 A repair also repeats less. Of the 88 commits between 2.18.0 and 2.20.0 that only repaired a test or its
 setup, 38 would have kept the built files under the first rule; with the tests that lie beside the code
@@ -45,6 +56,10 @@ accepted the right commit and refused another commit, another workflow and one c
 faults planted in the script that takes the files, 6 in what the jobs report and 28 in the workflows
 were refused.
 
+Asking again was measured before it was built, on 30 December 2026 with a job that does nothing: 12 of 12
+rounds got a machine, after 1 to 13 requests, in 0 to 911 seconds, half of them within 116. That is one
+afternoon, and no release has used it yet.
+
 ## What we compared it with
 
 A build store that the release reads, refused: any job on main can write to it. The same commit in
@@ -57,9 +72,10 @@ of 681 and 55.2 MB in place of 52.1. It was taken on 2026-12-29 (`how-the-progra
 A build step that downloads something without a fixed version can give another result from the same
 tree. A merge after the preparation that brings more than such tests makes it useless.
 
-The macOS tests now start about 25 minutes later than before, so a fault only macOS shows is found
-later. Go back to starting everything at once if macOS becomes easy to get, or if two releases in a row
-are held by such a fault.
+A repair during the preparation now also throws away Mac work under way. Go back to asking for macOS last
+if two releases in a row lose a finished Mac build to a repair that one of the other checks asked for.
+Stop asking again if a release needs more than 20 requests for one job, or if GitHub offers a waiting job
+a machine more often than every five minutes.
 
 ## Where the idea came from
 
