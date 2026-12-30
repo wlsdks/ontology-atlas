@@ -277,15 +277,16 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     });
   }
 
-  async function refresh() {
+  /** Whether its answer was taken: one that a later question overtook says what was, not what is. */
+  async function refresh(): Promise<boolean> {
     const turn = (asked += 1);
     const told = await link.list();
-    // An answer that a later question overtook says what was, not what is.
-    if (turn !== asked) return;
+    if (turn !== asked) return false;
     for (const [id, answeredAt] of continuing) if (turn > answeredAt) continuing.delete(id);
     if (told.is === 'done') take(told.value);
     // Another system has no task, which is known, and not still being asked.
     else if (told.why.is === 'notSupportedHere' && state.tasks === null) take([]);
+    return true;
   }
 
   async function readLost() {
@@ -317,7 +318,6 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     if (!isGone) set(stands(id));
     return isGone;
   }
-  /** Takes the row off for as long as the way back is open, whichever screen is shown by then. */
   /** The task under `id` in the list, or the one over it: where the eye is once its row is gone. */
   function besideInList(id: string): string {
     const order = lastLook?.order ?? [];
@@ -325,6 +325,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     const listed = new Set(state.tasks?.map((task) => task.id).filter((task) => task !== id && state.takenOffAtMs[task] === undefined));
     return [...order.slice(at + 1), ...order.slice(0, Math.max(at, 0)).reverse()].find((key) => listed.has(key)) ?? NEW_TASK;
   }
+  /** Takes the row off for as long as the way back is open, whichever screen is shown by then. */
   async function takeRowOff(id: string, removed?: { deletesBranch: boolean }) {
     const atMs = now();
     set({ takenOffAtMs: { ...state.takenOffAtMs, [id]: atMs }, ...(removed ? { removed: { ...state.removed, [id]: removed } } : null), ...(state.open === id ? { open: besideInList(id) } : null) });
@@ -552,7 +553,8 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     if (told.is === 'refused') set({ refusal: { task: id, why: told.why } });
     else if (told.value.is === 'stopping') set({ stopping: new Set(state.stopping).add(id), refusal: null });
     else set({ refusal: null, stillRun: { ...state.stillRun, [id]: told.value.stillRun ?? 0 } });
-    await refresh();
+    // What follows an end needs the list as it is now, also where Monitor's clock asked again meanwhile.
+    while (!(await refresh()));
   }
 
   /** What End would cut off; `null` where nothing runs, so nothing needs to be asked. */

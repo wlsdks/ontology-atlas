@@ -463,6 +463,21 @@ describe('ending and taking off', () => {
     expect(desk.read().open).toBe(NEW_TASK);
   });
 
+  it('goes on with what the list says after End, also where another read asked again meanwhile', async () => {
+    const running = { ...startedTask, terminals: [claude] };
+    const { desk, folders, listed, link } = deskOver([running], { end: vi.fn(async () => { listed.tasks = [{ ...startedTask, terminals: [{ ...claude, isRunning: false }] }]; return { is: 'done', value: { is: 'over', stillRun: 0 } } as const; }) });
+    await desk.refresh();
+    // The read after End is under way as Monitor's clock asks again.
+    vi.mocked(link.list).mockImplementationOnce(async () => {
+      queueMicrotask(() => void desk.refresh());
+      await new Promise((go) => setTimeout(go));
+      return { is: 'done', value: listed.tasks };
+    });
+    vi.mocked(link.list).mockImplementationOnce(() => new Promise(() => {}));
+    expect(await desk.removeTask(running.id, true)).toBe(true);
+    expect(folders.tidy).toHaveBeenCalledOnce();
+  });
+
   it('removes a task once its agent has ended and its folder is gone, and lets go of the rest only when nothing can be put back', async () => {
     const running = { ...startedTask, terminals: [claude] };
     const { desk, folders, listed, link } = deskOver([running], { end: vi.fn(async () => { listed.tasks = [{ ...startedTask, terminals: [{ ...claude, isRunning: false }] }]; return { is: 'done', value: { is: 'over', stillRun: 0 } } as const; }) });

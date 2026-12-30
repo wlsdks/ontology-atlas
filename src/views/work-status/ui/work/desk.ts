@@ -53,7 +53,7 @@ function tellWhatEnds() {
   holdWords('start-work', holdsWords);
 }
 for (const { subscribe } of [workDesk, projectDesk, startedPrograms]) subscribe(tellWhatEnds);
-followRunning(workDesk.refresh);
+followRunning(async () => void (await workDesk.refresh()));
 followRunning(startedPrograms.look);
 followRunning(projectDesk.askWhatRuns);
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => void (document.hidden || projectDesk.askWhatRuns()));
