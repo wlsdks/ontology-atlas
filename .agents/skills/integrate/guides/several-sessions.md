@@ -54,5 +54,8 @@ owner takes something off.
   whatever else needs the owner is asked of the owner, by the lead, just before.
 - The branches of the sessions stay until `main` holds their heads. The lead
   stops no program and removes no worktree of another session.
+- A picture for the pull request is taken from sample data. The owner's own
+  screen, repositories, branches or sessions are never in one, also not in a
+  test build that shows them.
 - The owner hears from the lead in one list: what is in, what is awaited and
   from whom, and what nobody has tried.
