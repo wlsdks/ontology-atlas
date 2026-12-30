@@ -219,7 +219,8 @@ its row has the stop of the Ports view.
 
 The area beside the list says the amount, has the one **Clear** press, and names under
 **What the press does** each worktree, branch and repository it takes something of, with
-the size. Under it stand what finds more to clear, what can be cleared later and after what
+the size. While it works that list stays in its order and says of each what came of it, with
+the one at work kept in view; after the end it is **What was done**. Under it stand what finds more to clear, what can be cleared later and after what
 (a build an hour old, an agent or a terminal that ended, a merge), and the rule that clears
 by itself: **Off** or the free space it keeps. The rule holds for this repository alone
 and acts as soon as it is set, so an arrow key only moves along the amounts and Enter or
@@ -237,7 +238,7 @@ run ended since. Opening fetches nothing: what is merged is judged from `origin`
 fetched, and while nothing merged stands **Fetch** asks `origin` and shows what that found,
 removing nothing. **Clear**
 fetches, removes what is merged and then clears the build cache, one folder after
-another; the row in turn says so. **Stop** ends the whole run after the folder it is at; a removal has
+another; the row in turn says so. **Stop**, here or in the panel of the bar, ends the whole run after the folder it is at; a removal has
 none, and nor does a clear by the rule, which would begin again: **Off** ends that. Where the fetch finds merged work that no row showed, that press removes nothing:
 the page shows it, says **More was found to remove**, and waits for the next press. A removal
 that a quit cut off keeps its own question.
@@ -265,7 +266,7 @@ A worktree put back has no size, since its build output did not come back.
 | Nothing can go | **Nothing to clean up now** with **Fetch** and **Measure**, what holds the disk and why it stays, and what can be cleared later |
 | Another repository was not measured, could not be read, or lies on another disk | its row says so, and the press does not name it |
 | A clear or a removal goes on | the amount so far, the folder in turn, and **Stop** where there is one; the rows say what went |
-| A run ended | what the disk gained, **Put back**, and **Try N GB again** or the rest that a stop left |
+| A run ended | what the disk gained, or only that it was cleared where the disk could not be read; **Put back**; **Try N GB again** or the rest that a stop left; groups that went whole say **Removed** and **Cleared** |
 | The fetch failed | **Could not reach origin**, and the page as it was |
 | The disk is not told | what is merged and what stays, without figures; no build cache to clear |
 | The ports were not read | the box of servers says so, no app is listed, and the common ports are still tried |

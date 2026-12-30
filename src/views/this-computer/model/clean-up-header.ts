@@ -28,6 +28,8 @@ export type HeaderState =
       kind: 'ended';
       /** `null`: nothing was deleted, and `failed` says what would not go. */
       gainedGb: number | null;
+      /** Something was deleted, and the disk did not say what came back. */
+      isGainUnread: boolean;
       /** The worktrees that went whole. */
       removed: number;
       failed: 'cache' | 'removal' | null;
@@ -68,6 +70,7 @@ function endedState(run: CleanUpRun, cleanup: CleanupState): HeaderState {
   return {
     kind: 'ended',
     gainedGb: hasRemoved || hasCleared ? gainedGb(run.gainedBytes ?? 0) : null,
+    isGainUnread: (hasRemoved || hasCleared) && run.gainedBytes === null,
     removed: own?.rows.filter(({ status }) => status === 'removed').length ?? 0,
     failed: hasFailed ? 'cache' : own?.phase === 'failed' ? 'removal' : null,
     left: open.length === 0 ? null : { why: hasFailed ? 'failed' : 'stopped', sizeGb },

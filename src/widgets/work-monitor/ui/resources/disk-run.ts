@@ -104,8 +104,6 @@ const isWorktreesFresh = ({ worktrees, worktreesReadAtMs }: DiskRun) =>
   worktrees !== null && worktreesReadAtMs > changedAtMs && Date.now() - worktreesReadAtMs < WORKTREES_STAND_MS;
 /** Only the last ask is taken: one that began before a press or its end would tell of the time before. */
 let lastAsk = 0;
-/** The ask whose answer `run` holds. */
-let lastAnswer = 0;
 let cancelNext: CancelDelay | null = null;
 
 async function ask(reads: DiskReads): Promise<void> {
@@ -114,7 +112,6 @@ async function ask(reads: DiskReads): Promise<void> {
   const reply = await readBuildOutput(run.root, reads);
   if (mine !== lastAsk) return;
   const wasClearing = diskNow(run)?.clearing != null;
-  lastAnswer = mine;
   set(withAnswer(run, reply.kind === 'ok' && reply.value !== null ? reply.value : 'failed'));
   cancelNext = pollAgain(() => void ask(lacking()), isBusy(run, wasClearing) || lacking() === 'worktrees' ? BUSY_ASK_MS : REST_ASK_MS);
 }
@@ -179,52 +176,47 @@ export async function clearOther(path: string, onTurn: (turn: FolderTurn) => voi
   return cameOf(reply);
 }
 
-/** Until the disk shows what a clear in the repository at `path` freed, or does not answer. */
-export async function otherOnceSettled(path: string): Promise<void> {
+/** What is free once the disk shows what a clear in the repository at `path` freed, whatever screen is open; `null` where it did not answer. */
+export async function freeOnceSettled(path: string): Promise<number | null> {
   for (;;) {
     const reply = await readBuildOutput(path, 'space');
-    if (reply.kind !== 'ok' || reply.value?.kind !== 'offered' || reply.value.clearing === null) return;
+    if (reply.kind !== 'ok' || reply.value?.kind !== 'offered') return null;
+    if (reply.value.clearing === null) {
+      if (isWatched() && run.root === path) await ask('space');
+      return reply.value.freeBytes;
+    }
     await new Promise<void>(next => { pollAgain(next, BUSY_ASK_MS); });
   }
 }
 
-/** What is free once no clear goes on and the disk was asked since; `null` where the page turned to another repository. */
-export function freeOnceSettled(root: string): Promise<number | null> {
-  const isTold = run.press === null || run.press.state === 'told';
-  const since = isTold ? lastAsk + 1 : lastAsk;
-  if (isTold && isWatched()) void ask('space');
-  return new Promise(resolve => {
-    const leave = subscribe(() => {
-      const isHere = run.root === root;
-      const isSettled = lastAnswer >= since && (run.press === null || run.press.state === 'told') && diskNow(run)?.clearing == null;
-      if (isHere && !isSettled) return;
-      leave();
-      resolve(isHere ? (diskNow(run)?.freeBytes ?? null) : null);
-    });
-  });
+const stopListeners = new Set<() => void>();
+/** Hears every Stop, on whatever screen it is pressed. */
+export function followStops(listener: () => void): () => void {
+  stopListeners.add(listener);
+  return () => void stopListeners.delete(listener);
 }
 
 /** Ends the clear after the folder that goes now. */
 export async function pressStop(): Promise<void> {
+  for (const listener of stopListeners) listener();
   const clear = begun;
   if (clear === null || clear.isOver) await stopClearingBuildOutput();
   else {
     if (run.press !== null && clear.root === run.root) set({ ...run, press: { ...run.press, isStopWanted: true } });
-    await stopOnceHeard(clear);
+    await stopUntilOver(clear);
   }
   if (isWatched()) void ask('space');
 }
 
 /**
- * Rust hears a stop only from the first folder's turn; until then it looks through every worktree. So
- * the stop is kept, and sent once the read says that it clears, whatever screen is open by then.
+ * Rust hears a stop only from the first folder's turn; until then it looks through every worktree, or waits for the
+ * rule's own clear there, which a stop would hit instead. So it is sent until this clear is over, whatever screen is open.
  */
-async function stopOnceHeard(clear: { root: string; isOver: boolean }): Promise<void> {
+async function stopUntilOver(clear: { root: string; isOver: boolean }): Promise<void> {
   while (!clear.isOver) {
     const reply = await readBuildOutput(clear.root, 'space');
-    const isClearing = reply.kind === 'ok' && reply.value?.kind === 'offered' && reply.value.clearing !== null;
-    if (isClearing && (await stopClearingBuildOutput()).kind === 'ok') return;
-    await new Promise<void>(next => { pollAgain(next, BUSY_ASK_MS); });
+    if (reply.kind === 'ok' && reply.value?.kind === 'offered' && reply.value.clearing !== null) await stopClearingBuildOutput();
+    if (!clear.isOver) await new Promise<void>(next => { pollAgain(next, BUSY_ASK_MS); });
   }
 }
 

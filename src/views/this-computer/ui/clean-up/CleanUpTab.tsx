@@ -3,18 +3,18 @@ import { useTranslations } from 'use-intl';
 
 import type { WorktreeOnDisk } from '@/shared/contract/work-status';
 import { LiveAnnouncer } from '@/shared/ui';
-import { amountGb, basesOf, CleanupSeat, diskFiguresOf, diskNow, DiskRuleChoice, gainedGb, leaveQuestion, portLinesOf, putBackRemoved, rereadWorktrees, useCleanup, useDiskRun, useLastSamples, useServerStops, type DiskRun, type Monitor } from '@/widgets/work-monitor';
+import { amountGb, basesOf, CleanupSeat, diskFiguresOf, diskNow, DiskRuleChoice, gainedGb, leaveQuestion, portLinesOf, pressStop, putBackRemoved, rereadWorktrees, useCleanup, useDiskRun, useLastSamples, useServerStops, type DiskRun, type Monitor } from '@/widgets/work-monitor';
 
 import { headerStateOf } from '../../model/clean-up-header';
 import { clearableOthers } from '../../model/clean-up-others';
 import { cleanUpRowsOf, type CleanUpRow, type CleanUpRows } from '../../model/clean-up-rows';
-import { leaveCleanUp, pressAgain, pressCleanUp, stopCleanUp, useCleanUpRun } from '../../model/clean-up-run';
+import { leaveCleanUp, pressAgain, pressCleanUp, useCleanUpRun } from '../../model/clean-up-run';
 import { cacheStanding, diskPart, mergedStanding, staysGbOf } from '../../model/clean-up-turns';
 import { useBox } from '../chart/Drawing';
 import { Card, FactList } from '../frame/AreaParts';
 import { Box, QUIET } from '../frame/Box';
 import { Panes } from '../frame/Panes';
-import { LaterCard, MoreCard, PressCard, UndoneCard } from './AreaCards';
+import { LaterCard, MoreCard, PressCard } from './AreaCards';
 import { CleanUpArea } from './CleanUpArea';
 import { CleanUpList } from './CleanUpList';
 import { DiskPlate, type DiskShares, type LastClear } from './DiskPlate';
@@ -127,11 +127,10 @@ export function CleanUpTab({ monitor }: { monitor: Monitor }) {
           <CleanUpArea state={state} words={words} actions={{
             press: () => void pressCleanUp(root, rows, offered?.freeBytes ?? null),
             again: () => void pressAgain(),
-            stop: () => void stopCleanUp(),
+            stop: () => void pressStop(),
             putBack: () => void putBackRemoved(),
           }}>
-            {ownCleanup && state.kind === 'ended' ? <UndoneCard cleanup={ownCleanup} /> : null}
-            {state.kind === 'ready' ? <PressCard rows={rows} nowMs={nowMs} /> : null}
+            {run || state.kind === 'ready' ? <PressCard rows={rows} run={run} cleanup={ownCleanup} plan={plan} nowMs={nowMs} /> : null}
             {isAsking ? <MoreCard state={state} others={isUntold || others.repositories.length === 0 ? null : others} base={base} isFresh={isFresh} onFetch={() => void fetchPlan()} /> : null}
             {isMeasuring ? null : <LaterCard kept={rows.kept} plan={plan} />}
             <RuleCard run={disk} freeGb={freeGb} nowMs={nowMs} />

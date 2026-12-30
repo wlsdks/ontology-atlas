@@ -5,13 +5,12 @@ import { useTranslations } from 'use-intl';
 import type { CleanupPlan } from '@/shared/contract/work-status';
 import { cn } from '@/shared/lib/cn';
 import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
-import { MiddleCut } from '@/shared/ui/middle-cut-name/middle-cut-name';
-import { useRowWords, type CleanupState, type ServerStops } from '@/widgets/work-monitor';
+import { type CleanupState, type ServerStops } from '@/widgets/work-monitor';
 
-import type { CleanUpBranch, CleanUpRow, CleanUpRows } from '../../model/clean-up-rows';
+import type { CleanUpRow, CleanUpRows } from '../../model/clean-up-rows';
 import type { CleanUpRun } from '../../model/clean-up-run';
 import { barScaleOf, listSizesOf, type PartName } from '../../model/clean-up-sizes';
-import { cacheStanding, fetchedLine, mergedStanding, staysStanding, type RowStanding } from '../../model/clean-up-turns';
+import { cacheStanding, staysStanding, type RowStanding } from '../../model/clean-up-turns';
 import { Box, Strip } from '../frame/Box';
 import { FoldButton } from './FoldButton';
 import { ListRow } from './ListRow';
@@ -19,12 +18,12 @@ import { OtherRow } from './OtherRow';
 import { RowState, type RowNow } from './RowState';
 import { PART_INK, type Goes } from './SizeBar';
 import type { Others } from './use-others';
+import { useRowNow } from './use-row-now';
+import { WholeName } from './WholeName';
 import { WorktreeRow } from './WorktreeRow';
 
-const TOLD_AT_LENGTH: ReadonlySet<RowStanding['says']> = new Set(['failed', 'refused', 'branchLeft', 'putBack']);
 const STAYS_AFTER: ReadonlySet<RowStanding['says']> = new Set(['failed', 'refused']);
 const HEIGHTS = { full: { least: 36, most: 56 }, folded: { least: 48, most: 56 } };
-const KEEP_OF_BRANCH = 14;
 const KEYED = ['cache', 'nodeModules', 'rest'] as const satisfies readonly PartName[];
 
 /** What each ink of a bar is. */
@@ -58,25 +57,13 @@ export interface CleanUpListProps {
 /** Everything the press takes and everything it leaves, each worktree once. */
 export function CleanUpList({ disk, rows, others, width, isDiskTold, plan, run, cleanup, stops, isJustMeasured }: CleanUpListProps) {
   const t = useTranslations('thisComputer.cleanUp');
-  const wordsOf = useRowWords();
   const [areBranchesOpen, setBranchesOpen] = useState(false);
   useScreenEscape(areBranchesOpen, () => setBranchesOpen(false));
   const { isFolded, laneWidth } = listSizesOf(width);
   const heights = isFolded ? HEIGHTS.folded : HEIGHTS.full;
   const scale = barScaleOf(rows, laneWidth);
 
-  const mergedNow = (row: Pick<CleanUpRow, 'planKey' | 'bytes' | 'line'>): RowNow => {
-    const standing = mergedStanding(row, cleanup);
-    const found = cleanup?.rows.find(({ item }) => item.key === row.planKey);
-    const isTold = standing.says !== null && TOLD_AT_LENGTH.has(standing.says);
-    return { standing, line: standing.says === 'refused' ? fetchedLine(row, cleanup) : row.line, detail: found && isTold ? wordsOf(found).text : undefined };
-  };
-  const cacheNow = (row: CleanUpRow): RowNow => {
-    const standing = cacheStanding(row, run?.turns.get(row.id));
-    return { standing, line: standing.says === 'refused' ? { kind: 'word', word: 'inUse', reason: null } : row.line };
-  };
-  const branchNow = ({ planKey }: CleanUpBranch): RowNow => mergedNow({ planKey, bytes: 0, line: { kind: 'inBase' } });
-
+  const { mergedNow, cacheNow, branchNow } = useRowNow(run, cleanup);
   const hasEnded = run?.phase === 'ended';
   const placed = (of: readonly CleanUpRow[], nowOf: (row: CleanUpRow) => RowNow, goes: Goes) => of.map((row) => ({ row, now: nowOf(row), goes }));
   const all = [...placed(rows.merged, mergedNow, 'whole'), ...placed(rows.cache, cacheNow, 'cache')];
@@ -94,6 +81,9 @@ export function CleanUpList({ disk, rows, others, width, isDiskTold, plan, run, 
   const stood = branches.map(branchNow).find(({ standing }) => standing.says === 'failed' || standing.says === 'refused');
   const areBranchesGone = branches.length > 0 && branches.every((branch) => branchNow(branch).standing.isGone);
   const mergedCount = merged.length + branchCount;
+  const areGone = (group: typeof all) => group.every(({ now }) => now.standing.isGone);
+  const removeLabel = t(run && areGone(merged) && (areBranchesGone || branches.length === 0) ? 'removedGroup' : 'toRemove');
+  const cacheLabel = t(run && areGone(cache) ? 'clearedGroup' : 'cacheOnly');
   const key = isDiskTold && scale > 0 ? <Key /> : null;
 
   const { repositories } = others;
@@ -106,8 +96,8 @@ export function CleanUpList({ disk, rows, others, width, isDiskTold, plan, run, 
       {disk}
       {mergedCount > 0 ? (
         <>
-          <Strip label={t('toRemove')} count={merged.length || undefined}>{key}</Strip>
-          <Box tone="raised" rows={mergedCount} heights={heights} label={t('toRemove')}>
+          <Strip label={removeLabel} count={merged.length || undefined}>{key}</Strip>
+          <Box tone="raised" rows={mergedCount} heights={heights} label={removeLabel}>
             {rowsOf(merged)}
             {branches.length > 0 ? (
               <ListRow id="branches" place={place} isStrong sign={<GitBranch className="size-4" />} name={<span className="truncate">{t('branches', { count: branches.length })}</span>} marks={{ 'data-testid': 'clean-up-branches', 'data-gone': areBranchesGone || undefined }}
@@ -119,7 +109,7 @@ export function CleanUpList({ disk, rows, others, width, isDiskTold, plan, run, 
               const now = branchNow(branch);
               return (
                 <ListRow key={branch.planKey} id={branch.planKey} place={place} title={branch.name} isStrong={false} sign={null} fact={<RowState now={now} isRemoved plan={plan} />} marks={{ 'data-testid': 'clean-up-branch', 'data-says': now.standing.says ?? undefined }}
-                  name={<span className="flex min-w-0 font-terminal text-code leading-body-lg"><MiddleCut name={branch.name} keepEnd={KEEP_OF_BRANCH} /></span>} />
+                  name={<span className="flex min-w-0 font-terminal text-code leading-body-lg"><WholeName name={branch.name} /></span>} />
               );
             }) : null}
           </Box>
@@ -127,8 +117,8 @@ export function CleanUpList({ disk, rows, others, width, isDiskTold, plan, run, 
       ) : null}
       {cache.length > 0 ? (
         <>
-          <Strip label={t('cacheOnly')} count={cache.length}>{mergedCount > 0 ? null : key}</Strip>
-          <Box tone="raised" rows={cache.length} heights={heights} label={t('cacheOnly')}>{rowsOf(cache)}</Box>
+          <Strip label={cacheLabel} count={cache.length}>{mergedCount > 0 ? null : key}</Strip>
+          <Box tone="raised" rows={cache.length} heights={heights} label={cacheLabel}>{rowsOf(cache)}</Box>
         </>
       ) : null}
       {kept.length > 0 ? (

@@ -451,6 +451,12 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       const ends: Became<"build_output_clear">[] = [];
       for (const [n, id] of worktreeIds.entries()) {
         if (state.buildOutput.kind !== "offered") break;
+        if (state.buildOutput.clearing?.phase === "stopping") {
+          const stopped: Became<"build_output_clear"> = { kind: "not-done", failure: { code: "build-output-stopped", class: "not-now", retry: { kind: "ask" } } };
+          tell({ n, became: stopped });
+          ends.push(stopped);
+          continue;
+        }
         tell({ n, became: null });
         if (n === holdsAt) return new Promise<never>(() => {});
         await waitFor(stepMs);

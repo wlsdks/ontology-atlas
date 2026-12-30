@@ -5,7 +5,7 @@ import type { BuildOutputRead } from '@/shared/contract/work-status';
 import { buildOutputAnswers } from '@/tests/helpers/build-output-answers';
 import { invokeOf } from '@/tests/helpers/fake-operations';
 
-import { diskNow, pressClear, pressStop, rereadWorktrees, useDiskRun } from './disk-run';
+import { diskNow, freeOnceSettled, pressClear, pressStop, rereadWorktrees, useDiskRun } from './disk-run';
 
 const native = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: native.invoke, isTauri: () => true, Channel: class {} }));
@@ -15,12 +15,13 @@ beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
 const seconds = (count: number) => act(() => vi.advanceTimersByTimeAsync(count * 1000));
 
-it('keeps a Stop pressed before Rust clears, and sends it once Rust does, with the tab left by then', async () => {
+it('keeps a Stop pressed before Rust clears, and sends it until this clear is over, also where the rule cleared first', async () => {
+  let end = () => {};
   let told: BuildOutputRead = answers.somethingToClear;
   let stops = 0;
   native.invoke.mockImplementation(invokeOf({
     build_output_read: () => told,
-    build_output_clear: { offer: () => ({ shown: { worktreeIds: [] } }), press: () => new Promise<never>(() => undefined) },
+    build_output_clear: { offer: () => ({ shown: { worktreeIds: [] } }), press: () => new Promise<[]>((over) => { end = () => over([]); }) },
     build_output_stop: () => {
       stops += 1;
       return null;
@@ -37,7 +38,12 @@ it('keeps a Stop pressed before Rust clears, and sends it once Rust does, with t
   unmount();
   told = answers.clearingAll;
   await seconds(5);
-  expect(stops).toBe(1);
+  expect(stops, 'the first may have hit the clear of the rule').toBeGreaterThan(1);
+  end();
+  await seconds(1);
+  stops = 0;
+  await seconds(5);
+  expect(stops).toBe(0);
 });
 
 const FAILED = { code: 'atlas-defect', class: 'defect', retry: { kind: 'never' } } as const;
@@ -123,4 +129,18 @@ it('reads the worktrees again for a window that comes back only once that is fiv
   await seconds(1);
   rereadWorktrees();
   expect(await comeBack()).toBe(true);
+});
+
+it('reads what is free with no screen open once the clear settled, and tells none where the disk does not answer', async () => {
+  let told: BuildOutputRead = { ...answers.clearing, clearing: { phase: 'awaiting-space', step: 'whole-profile' } };
+  native.invoke.mockImplementation(invokeOf({ build_output_read: () => told }));
+  let free: number | null | undefined;
+  void freeOnceSettled('/left').then((bytes) => { free = bytes; });
+  await seconds(5);
+  expect(free).toBeUndefined();
+  told = { ...answers.somethingToClear, freeBytes: 77 };
+  await seconds(2);
+  expect(free).toBe(77);
+  native.invoke.mockImplementation(invokeOf({ build_output_read: () => ({ refused: FAILED }) }));
+  await expect(freeOnceSettled('/left')).resolves.toBeNull();
 });

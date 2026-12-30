@@ -31,7 +31,7 @@ export function RowState({ now: { standing, line, detail }, isRemoved, plan }: {
     if (says === 'puttingBack') return { words: cleanup('puttingBack'), ink: 'text-[color:var(--color-text-primary)]' };
     if (says === 'putBack') return { words: t('why.putBack'), title: detail };
     if (says === 'branchLeft') return { words: t('branchLeft'), title: detail };
-    if (standing.isGone && isRemoved && says === null) return { words: t('removed') };
+    if (standing.isGone && says === null) return { words: t(isRemoved ? 'removed' : 'cleared') };
     if (line === null) return null;
     if (line.kind === 'inBase') return { words: t('inBase', { base }) };
     if (line.kind === 'server') return { words: t('server') };

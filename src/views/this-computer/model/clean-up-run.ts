@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 import type { FolderTurn } from '@/shared/lib/work-status/tauri-build-output';
-import { clearOther, followCleanup, freeOnceSettled, IDLE_CLEANUP, otherOnceSettled, pressClear, pressStop, removeShown, rereadWorktrees, type CleanupState } from '@/widgets/work-monitor';
+import { clearOther, followCleanup, followStops, freeOnceSettled, IDLE_CLEANUP, pressClear, removeShown, rereadWorktrees, type CleanupState } from '@/widgets/work-monitor';
 
 import { mergedKeys, type CleanUpRow, type CleanUpRows } from './clean-up-rows';
 import { turnsAgain, turnsEndAs, waitingTurns, withTurn, type CacheTurns } from './clean-up-turns';
@@ -12,7 +12,7 @@ export interface CleanUpRun {
   /** As they stood at the press: nothing changes place while it clears. */
   rows: CleanUpRows;
   phase: 'removing' | 'clearing' | 'clearingOthers' | 'settling' | 'ended';
-  /** The person pressed Stop: nothing begins after the folder that goes now. */
+  /** The person pressed Stop, here or on another screen: nothing begins after the folder that goes now. */
   isStopWanted: boolean;
   /** The removal of this press as it was told last, whoever lets it go meanwhile; `null` where nothing merged was asked for. */
   removal: CleanupState | null;
@@ -21,7 +21,7 @@ export interface CleanUpRun {
   freeBeforeBytes: number | null;
   /** What the disk told last. */
   freeBytes: number | null;
-  /** How much free space grew; `null` until the disk was asked after the end. */
+  /** How much free space grew; `null` until the disk was read after the end, and where it did not answer. */
   gainedBytes: number | null;
 }
 
@@ -57,6 +57,7 @@ const waitingOf = (rows: readonly CleanUpRow[]) => rows.map(({ id }) => id).filt
 const takeTurn = (rows: readonly CleanUpRow[], turn: FolderTurn) => {
   const { run } = kept;
   if (!run) return;
+  if (turn.became?.kind === 'not-done' && turn.became.failure.code === 'build-output-stopped') change({ isStopWanted: true });
   const told = turn.became?.kind === 'done' ? turn.became.did.freeBytes : null;
   const freeBytes = told ?? run.freeBytes;
   change({ freeBytes, turns: withTurn(run.turns, rows, turn, (freeBytes ?? 0) - (run.freeBytes ?? 0)) });
@@ -64,7 +65,7 @@ const takeTurn = (rows: readonly CleanUpRow[], turn: FolderTurn) => {
 
 async function clearCache({ root, rows: { cache } }: CleanUpRun): Promise<void> {
   const worktreeIds = waitingOf(cache);
-  if (worktreeIds.length === 0) return;
+  if (worktreeIds.length === 0 || kept.run?.isStopWanted) return;
   change({ phase: 'clearing' });
   let offered: readonly string[] = [];
   const onTurn = (turn: FolderTurn) => {
@@ -73,6 +74,7 @@ async function clearCache({ root, rows: { cache } }: CleanUpRun): Promise<void> 
   };
   const came = await pressClear('whole-profile', { root, worktreeIds, onTurn });
   if (!kept.run) return;
+  if (came === 'stopped') change({ isStopWanted: true });
   const { turns } = kept.run;
   const isAsked = (id: string) => worktreeIds.includes(id);
   // A row without a folder in the offer can no longer be cleared.
@@ -87,6 +89,7 @@ async function clearOthers({ rows: { others } }: CleanUpRun): Promise<void> {
     change({ phase: 'clearingOthers' });
     // Its folders share its one row, whichever worktree of it they are in.
     const came = await clearOther(path, (turn) => takeTurn(others, { ...turn, worktreeIds: turn.worktreeIds.map(() => path) }));
+    if (came === 'stopped') change({ isStopWanted: true });
     if (kept.run && (came === 'nothing' || came === 'refused')) change({ turns: turnsEndAs(kept.run.turns, came === 'nothing' ? 'stays' : 'failed', (id) => id === path) });
   }
 }
@@ -97,16 +100,21 @@ async function clearAndSettle(root: string): Promise<void> {
   change({ phase: 'settling' });
   const { rows, turns } = kept.run ?? { rows: null, turns: new Map() };
   const hadTurn = (id: string) => turns.get(id)?.status !== 'waiting' || turns.get(id)?.hasCleared;
-  for (const { id } of rows?.others ?? []) if (hadTurn(id)) await otherOnceSettled(id);
-  const free = await freeOnceSettled(root);
+  for (const { id } of rows?.others ?? []) if (hadTurn(id)) await freeOnceSettled(id);
+  const freeBytes = await freeOnceSettled(root);
   const { run } = kept;
   rereadWorktrees();
   if (!run) return;
-  const freeBytes = free ?? run.freeBytes;
-  change({ phase: 'ended', freeBytes, gainedBytes: Math.max(0, (freeBytes ?? 0) - (run.freeBeforeBytes ?? 0)) });
+  unfollowStops();
+  change({ phase: 'ended', freeBytes, gainedBytes: freeBytes === null || run.freeBeforeBytes === null ? null : Math.max(0, freeBytes - run.freeBeforeBytes) });
 }
 
 let unfollow = () => {};
+let unfollowStops = () => {};
+const endAtAnyStop = () => {
+  unfollowStops();
+  unfollowStops = followStops(() => change({ isStopWanted: true }));
+};
 
 /** The page is the plan: one press removes the merged it shows, and clears the build cache it shows, of `rows.others` too. */
 export async function pressCleanUp(root: string, rows: CleanUpRows, freeBytes: number | null): Promise<void> {
@@ -114,6 +122,7 @@ export async function pressCleanUp(root: string, rows: CleanUpRows, freeBytes: n
   const keys = mergedKeys(rows);
   const hasRemoval = keys.size > 0;
   unfollow();
+  endAtAnyStop();
   set({ foundMoreIn: null, run: { root, rows, phase: 'removing', isStopWanted: false, removal: hasRemoval ? IDLE_CLEANUP : null, turns: waitingTurns([...rows.cache, ...rows.others]), freeBeforeBytes: freeBytes, freeBytes, gainedBytes: null } });
   if (hasRemoval) {
     // Work may close the one cleanup there is, or begin another: those are not this one.
@@ -122,6 +131,7 @@ export async function pressCleanUp(root: string, rows: CleanUpRows, freeBytes: n
     });
     const removal = await removeShown(root, keys);
     if (removal.came !== 'over') {
+      unfollowStops();
       set({ run: null, foundMoreIn: removal.came === 'foundMore' ? root : null, planChanges: kept.planChanges + 1 });
       return;
     }
@@ -135,13 +145,8 @@ export async function pressAgain(): Promise<void> {
   const { run } = kept;
   if (run?.phase !== 'ended') return;
   change({ turns: turnsAgain(run.turns), gainedBytes: null, isStopWanted: false });
+  endAtAnyStop();
   await clearAndSettle(run.root);
-}
-
-/** Ends the clear that goes on, of this press or not, after the folder that goes now. */
-export function stopCleanUp(): Promise<void> {
-  if (isUnderWay()) change({ isStopWanted: true });
-  return pressStop();
 }
 
 /** The page is left: what ended is over, and what goes on is told when the person comes back. */

@@ -45,5 +45,5 @@ export { ClearableMark, FREE_INK } from './ui/resources/DiskBlock';
 export { useToldFacts } from './ui/resources/use-told-facts';
 export { amountGb, diskFiguresOf, gainedGb } from './ui/resources/disk-row';
 export { DiskRuleChoice } from './ui/resources/DiskRuleChoice';
-export { clearOther, diskNow, type DiskRun, freeOnceSettled, otherOnceSettled, pressClear, pressStop, rereadWorktrees, useDiskRun } from './ui/resources/disk-run';
+export { clearOther, diskNow, type DiskRun, followStops, freeOnceSettled, pressClear, pressStop, rereadWorktrees, useDiskRun } from './ui/resources/disk-run';
 export { gigabytes } from './ui/resources/units';

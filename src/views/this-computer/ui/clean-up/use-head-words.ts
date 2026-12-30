@@ -16,10 +16,12 @@ export function useHeadWords(base: string, removalFailure: string | null) {
   const cleanup = useTranslations('workStatus.cleanup');
   const failure = useFailureLookup();
 
-  function ended({ gainedGb, removed, failed, left, putBack }: Extract<HeaderState, { kind: 'ended' }>): HeadWords {
+  function ended({ gainedGb, isGainUnread, removed, failed, left, putBack }: Extract<HeaderState, { kind: 'ended' }>): HeadWords {
     if (putBack) return { title: cleanup('putBack.done', putBack) };
     if (gainedGb !== null && gainedGb > 0) return { title: t('freed', { size: gainedGb }) };
-    if (gainedGb !== null) return removed > 0 ? { title: t('removedCount', { count: removed }) } : { title: disk('noGain'), second: disk('note.noGain') };
+    if (gainedGb !== null && removed > 0) return { title: t('removedCount', { count: removed }) };
+    if (isGainUnread) return { title: t('clearedUntold') };
+    if (gainedGb !== null) return { title: disk('noGain'), second: disk('note.noGain') };
     if (failed === 'cache') return { title: disk('failed') };
     if (failed === 'removal') return { title: t('failed'), second: failure(removalFailure ?? '') ?? cleanup('failed') };
     return { title: left === null ? t('nothing') : left.sizeGb > 0 ? t('title', { size: left.sizeGb }) : t('titleUntold') };

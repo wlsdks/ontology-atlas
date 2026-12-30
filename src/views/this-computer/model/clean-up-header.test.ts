@@ -51,6 +51,12 @@ it('says what the disk gained and offers again only what is left', () => {
   expect(state({ run: run('ended', 'cleared', 'waiting'), cleanup: removed })).toMatchObject({ left: { why: 'stopped', sizeGb: 8 } });
 });
 
+it('says that no figure came rather than that nothing was gained', () => {
+  const ended = run('ended', 'cleared', 'cleared');
+  expect(state({ run: { ...ended, gainedBytes: null }, cleanup: removed })).toMatchObject({ isGainUnread: true });
+  expect(state({ run: { ...ended, gainedBytes: 0 }, cleanup: removed })).toMatchObject({ isGainUnread: false, gainedGb: 0 });
+});
+
 it('claims no space where nothing was deleted', () => {
   expect(state({ run: { ...run('ended', 'failed', 'failed'), removal: null } })).toMatchObject({ gainedGb: null, failed: 'cache', left: { sizeGb: 28 } });
 });

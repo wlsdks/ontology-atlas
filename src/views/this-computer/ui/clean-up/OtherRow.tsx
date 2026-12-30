@@ -9,8 +9,8 @@ import type { RowStanding } from '../../model/clean-up-turns';
 import { ListRow } from './ListRow';
 import { RowState } from './RowState';
 import { SizeBar } from './SizeBar';
+import { WholeName } from './WholeName';
 
-const KEEP_OF_NAME = 11;
 const KEEP_OF_PATH = 16;
 
 /** Another repository opened in Atlas. `cleared` is what the press takes of it, `null` where that is nothing. */
@@ -26,9 +26,9 @@ export function OtherRow({ other: { path, name, shownPath, size }, cleared, scal
     return quiet(t(size.kind === 'unread' ? 'unknownSize' : 'small'));
   };
   return (
-    <ListRow id={path} title={path} place="" isAtWork={says === 'clearing'} isStrong={cleared !== null} sign={<Folder className="size-4" />} name={<MiddleCut name={name} keepEnd={KEEP_OF_NAME} />}
+    <ListRow id={path} title={path} place="" isAtWork={says === 'clearing'} isStrong={cleared !== null} sign={<Folder className="size-4" />} name={<WholeName name={name} />}
       marks={{ 'data-testid': 'clean-up-other', 'data-path': path, 'data-size': size.kind, 'data-says': says ?? undefined, 'data-gone': cleared?.standing.isGone || undefined }}
-      fact={says ? <RowState now={{ standing: cleared!.standing, line: { kind: 'word', word: 'inUse', reason: null } }} isRemoved={false} plan={null} /> : (
+      fact={says || cleared?.standing.isGone ? <RowState now={{ standing: cleared!.standing, line: { kind: 'word', word: 'inUse', reason: null } }} isRemoved={false} plan={null} /> : (
         <span title={path} className="flex min-w-0 font-terminal text-code leading-code text-[color:var(--color-text-tertiary)]"><MiddleCut name={shownPath} keepEnd={KEEP_OF_PATH} /></span>
       )}>
       {lane()}
