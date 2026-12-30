@@ -9,7 +9,7 @@ use std::ptr::NonNull;
 use block2::{Block, RcBlock};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, Bool, NSObject, Sel};
-use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send, sel};
 use objc2_app_kit::{
     NSApplication, NSAutoresizingMaskOptions, NSEvent, NSEventModifierFlags, NSEventType,
     NSResponder, NSView, NSWindow,
@@ -17,8 +17,8 @@ use objc2_app_kit::{
 use objc2_core_graphics::CGMutablePath;
 use objc2_foundation::{
     NSDictionary, NSError, NSKeyValueObservingOptions, NSNumber,
-    NSObjectNSKeyValueObserverRegistration as _, NSPoint, NSRect, NSSize, NSString, NSURL,
-    ns_string,
+    NSObjectNSKeyValueObserverRegistration as _, NSObjectProtocol as _, NSPoint, NSRect, NSSize,
+    NSString, NSURL, ns_string,
 };
 use objc2_quartz_core::{CACornerMask, CAShapeLayer, kCAFillRuleEvenOdd};
 use wry::raw_window_handle::{
@@ -204,6 +204,21 @@ impl Seat {
             self.ivars().is_given.set(is_given);
             if !is_given {
                 self.focus_atlas();
+            }
+        }
+        self.keeps_scripts_from_it(!self.ivars().is_given.get());
+    }
+
+    /// Whether WebKit leaves out what a script's `focus()` does to the window. To take the keyboard and get it
+    /// back at once would already end a syllable that is being written in Atlas. A press goes through AppKit, and
+    /// still gives it. Apple does not publish the name: where it is missing, the guard above stands alone.
+    fn keeps_scripts_from_it(&self, is_kept: bool) {
+        if let Some(page) = self.subviews().firstObject()
+            && page.respondsToSelector(sel!(_setShouldSuppressFirstResponderChanges:))
+        {
+            // SAFETY: the page answers to the name, which takes one BOOL, on the main thread.
+            unsafe {
+                let _: () = msg_send![&*page, _setShouldSuppressFirstResponderChanges: is_kept];
             }
         }
     }
@@ -519,6 +534,7 @@ impl SeatedPage {
         // those it takes the place of, and `Drop` takes the watch off before any of them goes.
         let watch = unsafe {
             stays_in_its_place(&page);
+            seat.keeps_scripts_from_it(true);
             let refuses: Option<Retained<NSObject>> = msg_send![&*page, navigationDelegate];
             let shows: Option<Retained<NSObject>> = msg_send![&*page, UIDelegate];
             let watch = Watch::alloc(mtm).set_ivars(WatchActs {
@@ -594,6 +610,7 @@ impl SeatedPage {
         self.window.makeFirstResponder(Some(&page_of(&self.view)));
         acts.is_giving.set(false);
         acts.is_given.set(self.seat.has_focus());
+        self.seat.keeps_scripts_from_it(!acts.is_given.get());
     }
 
     /// Stands the page in the window, over Atlas's own page and at `place`.
