@@ -195,7 +195,10 @@ impl Seat {
             return;
         }
         if !self.has_focus() {
-            self.ivars().is_given.set(false);
+            // A press that gave it, or came while it was given, is spent: held down, it gives nothing again.
+            if self.ivars().is_given.replace(false) {
+                self.was_pressed();
+            }
         } else if !self.ivars().is_given.get() {
             let is_given = self.was_pressed();
             self.ivars().is_given.set(is_given);
