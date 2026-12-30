@@ -988,10 +988,9 @@ impl StartedWork {
                 .filter(|one| begun.contains(one))
                 .collect();
             if !seen.is_empty() {
-                task.begun.extend(seen);
-                task.message = None;
-                if !task.has_begun {
-                    task.has_begun = true;
+                let is_first = !task.has_begun;
+                task.began_in(seen);
+                if is_first {
                     first_seen.push(task.id);
                 }
             }
@@ -1246,6 +1245,13 @@ impl Task {
 
     fn conversations(&self) -> impl Iterator<Item = Uuid> {
         std::iter::once(self.session).chain(self.spare)
+    }
+
+    /// These hold an answer, so what the person wrote first was read.
+    fn began_in(&mut self, conversations: impl IntoIterator<Item = Uuid>) {
+        self.begun.extend(conversations);
+        self.message = None;
+        self.has_begun = true;
     }
 
     /// The one its last Claude Code was started for.

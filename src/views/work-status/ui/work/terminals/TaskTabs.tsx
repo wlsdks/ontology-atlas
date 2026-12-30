@@ -130,7 +130,7 @@ export function TaskTabs({ task, name, shownPlain, state, agents, idPrefix, isTa
               )}
             </Menu>
             {step === 'end' ? (
-              <HeadQuestion testId="work-end-ask" className="left-0 top-full mt-2.5" yes={t('endNow')} onYes={() => { setStep(null); void desk.endTask(task.id); }} onStay={() => { setStep(null); onFocus(); }}>{t('endAsk', { what: stopsWhat })}</HeadQuestion>
+              <HeadQuestion testId="work-end-ask" className="left-0 top-full mt-2.5" yes={t('endNow')} onYes={() => { setStep(null); void desk.endTask(task.id); }} onAway={() => setStep(null)} onStay={() => { setStep(null); onFocus(); }}>{t('endAsk', { what: stopsWhat })}</HeadQuestion>
             ) : null}
           </>
         }
