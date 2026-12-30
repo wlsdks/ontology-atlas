@@ -10,6 +10,7 @@ use agent_talk::{Heard, Order};
 use atlas_contract::{DoorCode, FailureCode};
 use confined_files::{epoch_milliseconds, is_same_folder};
 use rule_versions::RuleVersions;
+use serde::Deserialize;
 use terminal_host::{Arrived, HearsTalk, NotTyped, OwnMessage, Sent, SignIns, Size, Terminals};
 use uuid::Uuid;
 
@@ -127,11 +128,21 @@ pub struct Ask {
     pub conversation: Option<EarlierConversation>,
     /// Whether the box showed the sentence [`Preview::Would`] gives, which then stands behind the message.
     pub report: ReportAsked,
-    /// The person's own words for the ticket of this work; `None` where they want none.
-    pub ticket: Option<String>,
+    /// `None` where the person wants none.
+    pub ticket: Option<TicketAsked>,
     /// The account the box showed. The task keeps it for good.
     pub account: AccountId,
     pub size: Size,
+}
+
+/// The ticket a task starts with.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(tag = "is", rename_all = "camelCase", deny_unknown_fields)]
+pub enum TicketAsked {
+    /// A new one, with the person's own words.
+    Written { asked: String },
+    /// One nobody has taken yet, by its number as they saw it.
+    Taken { number: String },
 }
 
 /// A conversation that no program has open.
@@ -163,7 +174,7 @@ pub trait WritesTickets: Send + Sync {
 pub struct WorkToWriteDown<'a> {
     /// The worktree, made and not worked in yet.
     pub folder: &'a Path,
-    pub asked: &'a str,
+    pub ticket: &'a TicketAsked,
     /// The command of the agent that is about to open; `None` for a terminal alone.
     pub agent: Option<&'static str>,
 }
@@ -357,16 +368,19 @@ impl StartedWork {
     }
 
     fn write_ticket(&self, ask: &Ask, folder: &Path) {
-        let (Some(asked), Some(tickets)) = (ask.ticket.as_deref(), self.tickets.get()) else {
+        let (Some(ticket), Some(tickets)) = (&ask.ticket, self.tickets.get()) else {
             return;
         };
-        let asks_for_work = !kept_words(asked).is_empty();
+        let asks_for_work = match ticket {
+            TicketAsked::Written { asked } => !kept_words(asked).is_empty(),
+            TicketAsked::Taken { .. } => true,
+        };
         if !asks_for_work {
             return;
         }
         tickets.work_starts(&WorkToWriteDown {
             folder,
-            asked,
+            ticket,
             agent: match ask.own.opens {
                 Opens::Agent => Some(self.settings.program.command()),
                 Opens::Shell => None,

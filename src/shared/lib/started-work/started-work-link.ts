@@ -3,6 +3,9 @@ import type { AccountId, AccountRefusal } from '@/shared/lib/agent-accounts/agen
 
 /** Times are milliseconds since 1970; folders are absolute paths; a branch is its plain name. */
 
+/** A new ticket with what the person typed, or one that nobody has taken yet. */
+export type TicketOfStart = { is: 'written'; asked: string } | { is: 'taken'; number: string };
+
 /** Where the new branch begins: the chosen branch, else the one Monitor compares with, as this computer last fetched it. */
 export interface StartingPoint {
   /** As Git shows it: `origin/main`, `main`, or a short commit id where no branch is checked out. */
@@ -347,8 +350,8 @@ export interface StartRequest {
   branch: string | null;
   /** Whether the preview's `reportRequest` is shown and goes with the message. It counts for the length. */
   asksReport?: boolean;
-  /** What the person typed, for the ticket Atlas writes before the agent opens. Left out, it writes none. */
-  ticket?: string;
+  /** The ticket of the task, before the agent opens. Left out, it gets none. */
+  ticket?: TicketOfStart;
   /** The account the box shows, so that no other opens. Left out, the project's own opens, else the one of new tasks. */
   account?: AccountId;
   /** What the person picked for this task alone. Left out, what the project keeps counts. */

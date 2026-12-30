@@ -122,6 +122,44 @@ fn taking_the_ticket_of_a_start_by_its_number_gives_it_the_plan_only_on_its_own_
 }
 
 #[test]
+fn a_persons_ticket_started_in_atlas_takes_the_plan_and_keeps_what_they_wrote() {
+    let shop = Shop::new();
+    let store = shop.store();
+    let by_a_person = NewTicket {
+        written_by: WrittenBy::Person,
+        taker: None,
+        ..started(&store, &shop.till(), None)
+    };
+    let taker = |folder: &Path| {
+        started(&store, folder, Some("claude"))
+            .taker
+            .expect("a worktree")
+    };
+    let plan = asked("", &["src/"]).plan;
+    let folders = [shop.worktree("by-number"), shop.worktree("by-asking")];
+    for (at, folder) in (1..).zip(&folders) {
+        store.begin(&by_a_person).expect("written");
+        let begun = store.take(number(at), &taker(folder), &Plan::default());
+        assert!(matches!(&begun, Ok(Begun::New(it)) if it.waits_for_a_plan()));
+    }
+    let by_number = store.take(number(1), &taker(&folders[0]), &plan);
+    let by_asking = store.begin(&NewTicket {
+        taker: Some(taker(&folders[1])),
+        ..asked("do T-2", &["src/"])
+    });
+    for begun in [by_number, by_asking] {
+        let begun = begun.expect("planned");
+        assert!(matches!(begun, Begun::New(_)));
+        let ticket = begun.ticket();
+        assert_eq!(
+            (ticket.title.as_str(), ticket.asked.as_str()),
+            (SENTENCE, SENTENCE)
+        );
+        assert_eq!(ticket.done_when.len(), 2);
+    }
+}
+
+#[test]
 fn an_agent_begun_by_hand_in_a_terminal_is_given_the_ticket_of_that_start() {
     let shop = Shop::new();
     let store = shop.store();

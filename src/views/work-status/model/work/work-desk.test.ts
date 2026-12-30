@@ -4,7 +4,7 @@ import { plannedStart, scriptedStartedWork, startedTask } from '@/shared/lib/sta
 import type { StartedTask, StartedWorkLink, StartPreview, StartRequest, TaskTerminal, Told } from '@/shared/lib/started-work/started-work-link';
 
 import { quietFolders } from './project-desk.fixture';
-import { boxOf, createWorkDesk, endsWithAtlas, NEW_TASK, PUT_BACK_WITHIN_MS, shownPlainOf, canGoOn, plainTerminalsOf, stageTerminalOf } from './work-desk';
+import { boxOf, createWorkDesk, endsWithAtlas, NEW_TASK, ticketOf, PUT_BACK_WITHIN_MS, shownPlainOf, canGoOn, plainTerminalsOf, stageTerminalOf } from './work-desk';
 import { type AgentDoing } from '@/widgets/work-monitor';
 
 const claude = startedTask.terminals[0]!;
@@ -313,7 +313,7 @@ describe('starting from the box', () => {
     desk.openTask(NEW_TASK);
     desk.editBox(NEW_TASK, { text: 'fix login' });
     expect(await desk.startBox(NEW_TASK, '/code/shop')).toBe('box-1');
-    expect(link.start).toHaveBeenCalledWith('box-1', { repositoryPath: '/code/shop', message: 'fix login', branch: plannedStart.branch, asksReport: true, ticket: 'fix login' }, expect.anything());
+    expect(link.start).toHaveBeenCalledWith('box-1', { repositoryPath: '/code/shop', message: 'fix login', branch: plannedStart.branch, asksReport: true, ticket: { is: 'written', asked: 'fix login' } }, expect.anything());
     expect(desk.read().open).toBe('box-1');
     expect(desk.read().boxes[NEW_TASK]).toMatchObject({ id: 'box-2', text: '', isStarting: false });
   });
@@ -340,12 +340,23 @@ describe('starting from the box', () => {
       return vi.mocked(link.start).mock.lastCall![1];
     };
     desk.editBox(NEW_TASK, { text: 'fix login', place: { slug: 'capabilities/login', title: 'Login', folder: 'src/login' } });
-    expect(await pressed()).toMatchObject({ ticket: 'fix login', message: 'fix login\n\nPlace: Login (src/login)' });
+    expect(await pressed()).toMatchObject({ ticket: { is: 'written', asked: 'fix login' }, message: 'fix login\n\nPlace: Login (src/login)' });
     asks.ticket = false;
     expect((await pressed()).ticket).toBeUndefined();
     asks.ticket = true;
     desk.editBox(NEW_TASK, { text: ' ' });
     expect((await pressed()).ticket).toBeUndefined();
+  });
+
+  it('takes the ticket the box was filled from as long as the sentence names it and the task is of its repository', () => {
+    const takes = { ticket: 'T-12', repository: '/code/shop' };
+    const taken = { is: 'taken', number: 'T-12' };
+    const text = 'Show the heat\nT-12 티켓을 맡아서 해 주세요.';
+    expect(ticketOf({ text, takes }, '/code/shop', true)).toEqual(taken);
+    expect(ticketOf({ text, takes }, '/code/shop', false)).toEqual(taken);
+    expect(ticketOf({ text, takes }, '/code/till', true)).toEqual({ is: 'written', asked: text });
+    for (const other of ['fix login', 'as in T-120', 'as in XT-12']) expect(ticketOf({ text: other, takes }, '/code/shop', true)).toEqual({ is: 'written', asked: other });
+    expect(ticketOf({ text, takes: null }, '/code/shop', false)).toBeUndefined();
   });
 
   it('keeps the text and the id through a refusal, so the next press is the same one', async () => {

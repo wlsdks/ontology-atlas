@@ -1043,6 +1043,7 @@
       "wordsReplaced": "你写的内容已替换为工单 {ticket} 的句子",
       "goOnCommits": "{count, number} 个提交",
       "goOnWords": "请完成工单 {ticket} 的剩余项：{title}",
+      "takeWords": "{title}\n请接手工单 {ticket} 并完成它。",
       "recent": "最近的工作",
       "toGoOn": "待继续",
       "finished": "已完成",

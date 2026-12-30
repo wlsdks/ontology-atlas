@@ -434,8 +434,12 @@ pub(crate) fn plan_as(page: &mut Page, by: &Taker, plan: &Plan, now: Moment) {
 }
 
 /// What the agent calls the work it planned, which may be another than the task began with: a person asks
-/// on in the same terminal. Their first words stay, and later ones come behind them.
+/// on in the same terminal. Their first words stay, and later ones come behind them. A ticket that a person
+/// wrote themselves keeps what it says.
 pub(crate) fn ask_as(page: &mut Page, ticket: &Ticket, new: &NewTicket) {
+    if ticket.written_by == WrittenBy::Person {
+        return;
+    }
     let asked = kept_line(&new.asked, LONGEST_LINE);
     page.set_title(&title_of(new, &asked));
     if new.asked_is == AskedIs::TheirWords && !ticket.asked.contains(&asked) {

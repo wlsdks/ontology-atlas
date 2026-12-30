@@ -5,12 +5,14 @@ use std::sync::{Arc, Mutex};
 use act_door::Turns;
 
 use super::{Desk, git};
-use crate::{Ask, ForThisTask, Opens, StartAnswer, StartedWork, WorkToWriteDown, WritesTickets};
+use crate::{
+    Ask, ForThisTask, Opens, StartAnswer, StartedWork, TicketAsked, WorkToWriteDown, WritesTickets,
+};
 
 #[derive(Debug, PartialEq, Eq)]
 struct Told {
     branch: String,
-    asked: String,
+    ticket: TicketAsked,
     agent: Option<&'static str>,
     terminals_open: usize,
 }
@@ -27,10 +29,16 @@ impl WritesTickets for Listens {
             branch: git(work.folder, &["branch", "--show-current"])
                 .trim()
                 .into(),
-            asked: work.asked.into(),
+            ticket: work.ticket.clone(),
             agent: work.agent,
             terminals_open: rows.iter().map(|row| row.terminals.len()).sum(),
         });
+    }
+}
+
+fn written(asked: &str) -> TicketAsked {
+    TicketAsked::Written {
+        asked: asked.into(),
     }
 }
 
@@ -42,9 +50,9 @@ fn the_words_are_written_down_in_the_new_worktree_before_anything_opens_there() 
         work: desk.work.clone(),
         told: Arc::clone(&told),
     }));
-    let start = |message: &str, ticket: Option<&str>, opens| {
+    let start = |message: &str, ticket: Option<TicketAsked>, opens| {
         let ask = Ask {
-            ticket: ticket.map(str::to_owned),
+            ticket,
             own: ForThisTask {
                 opens,
                 ..ForThisTask::default()
@@ -59,20 +67,33 @@ fn the_words_are_written_down_in_the_new_worktree_before_anything_opens_there() 
         let mut told = told.lock().unwrap();
         std::mem::take(&mut *told)
     };
-    let with_place = start("fix login\n\nPlace: Login", Some("fix login"), Opens::Agent);
+    let with_place = start(
+        "fix login\n\nPlace: Login",
+        Some(written("fix login")),
+        Opens::Agent,
+    );
     assert_eq!(with_place.len(), 1);
     assert_eq!(
         with_place[0],
         Told {
             branch: "fix-login".into(),
-            asked: "fix login".into(),
+            ticket: written("fix login"),
             agent: Some("claude"),
             terminals_open: 0,
         }
     );
     assert_eq!(start("fix logout", None, Opens::Agent), []);
-    let by_hand = start("look at the cart", Some("look at the cart"), Opens::Shell);
+    let by_hand = start(
+        "look at the cart",
+        Some(written("look at the cart")),
+        Opens::Shell,
+    );
     assert_eq!(by_hand[0].agent, None);
-    assert_eq!(start("", Some("  "), Opens::Shell), []);
-    assert_eq!(start("hello!", Some("hello!"), Opens::Agent), []);
+    assert_eq!(start("", Some(written("  ")), Opens::Shell), []);
+    assert_eq!(start("hello!", Some(written("hello!")), Opens::Agent), []);
+    let taken = TicketAsked::Taken {
+        number: "T-12".into(),
+    };
+    let of_a_ticket = start("do T-12", Some(taken.clone()), Opens::Agent);
+    assert_eq!(of_a_ticket[0].ticket, taken);
 }

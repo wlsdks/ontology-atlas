@@ -478,7 +478,11 @@ asked: string,
 /**
  * The lines this ticket takes up. They are settled by it.
  */
-from: Array<AskedLine>, };
+from: Array<AskedLine>,
+/**
+ * The worktree whose branch it is for, where work goes on without one; else it waits for an agent.
+ */
+worktree?: string | null, };
 
 export type TicketWritten = {
 /**

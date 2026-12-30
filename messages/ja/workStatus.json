@@ -1043,6 +1043,7 @@
       "wordsReplaced": "書いた文章をチケット{ticket}の文に置き換えました",
       "goOnCommits": "コミット{count, number}件",
       "goOnWords": "チケット{ticket}の残り項目を最後まで進めてください：{title}",
+      "takeWords": "{title}\nチケット{ticket}を引き受けて進めてください。",
       "recent": "最近の作業",
       "toGoOn": "続きの作業",
       "finished": "終わった作業",

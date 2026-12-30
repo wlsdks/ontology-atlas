@@ -361,12 +361,15 @@ impl TicketStore {
     /// `by`, it answers with that one.
     pub fn take(&self, number: TicketNumber, by: &Taker, plan: &Plan) -> Result<Begun, NotWritten> {
         let finished = self.finished_at(&by.place)?;
+        let moved = self.started_before_its_branch(&by.place);
         let turn = self.turn()?;
         let open = self.open_at(&by.place, finished.as_ref())?;
         let open = open.filter(|open| open.number != number);
         let mut is_new = false;
         let ticket = turn.change(number, |page, ticket| {
-            let waits_here = ticket.waits_for_a_plan() && ticket.branch == by.place.branch;
+            let is_of_this_work = ticket.branch == by.place.branch
+                || moved.as_ref().is_some_and(|moved| moved.number == number);
+            let waits_here = ticket.waits_for_a_plan() && is_of_this_work;
             is_new = open.is_none() && (!ticket.is_taken() || waits_here);
             if is_new && waits_here {
                 form::plan_as(page, by, plan, now());

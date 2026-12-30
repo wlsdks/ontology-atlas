@@ -577,13 +577,10 @@ fn register_operations<R: tauri::Runtime>(
     );
     branch_acts::register(catalogue, &branch_acts::BranchActs);
     git_auto_pull::register(catalogue, &auto_pull_of(app));
-    app.state::<started_work::StartedWork>()
-        .write_tickets_with(std::sync::Arc::new(
-            compositions::tickets::at_a_start::TicketsAtAStart,
-        ));
-    compositions::tickets::operations::register(
+    compositions::tickets::register(
         catalogue,
-        &compositions::tickets::reads::Reads::of(what_tickets_ask_of(app)),
+        what_tickets_ask_of(app),
+        app.state::<started_work::StartedWork>().inner(),
     );
     compositions::wiki::operations::register(
         catalogue,

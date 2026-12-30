@@ -49,3 +49,18 @@ fn no_words_and_a_line_that_is_none_write_nothing() {
     }
     assert!(shop.store().numbers().unwrap().is_empty());
 }
+
+#[test]
+fn a_ticket_for_work_that_goes_on_stands_on_its_branch_and_waits_for_the_plan() {
+    let shop = Shop::new();
+    shop.worktree("pay");
+    let of = |folder: PathBuf| json!({ "asked": "pay in parts", "from": [], "worktree": folder });
+    shop.press("ticket_write", of(shop.at("pay"))).unwrap();
+    let written = shop.ticket(TicketNumber::new(1).unwrap());
+    assert_eq!(written.branch.as_deref(), Some("pay"));
+    assert_eq!((written.written_by, written.agent.as_deref()), (WrittenBy::Person, None));
+    assert!(written.waits_for_a_plan());
+    let elsewhere = shop.press("ticket_write", of(shop.at("nowhere"))).unwrap();
+    assert_eq!(elsewhere["did"], json!(null), "{elsewhere}");
+    assert_eq!(shop.store().numbers().unwrap().len(), 1);
+}

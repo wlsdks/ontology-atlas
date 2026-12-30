@@ -292,6 +292,10 @@ words stay, and where the agent was asked for something else since, those words 
 branch the agent made in that folder first takes the ticket along. A switch in Settings › New task, on at first, turns it off for all
 projects: Atlas then writes none, and an agent still may. A ticket that cannot be written stops nothing.
 
+A ticket a person wrote starts from its own page: **Start in Work** puts its title and number into a new task, and that task takes the
+ticket, whatever the switch says, as long as the sentence names it. On a branch with work and no ticket a person writes one with a
+press. Both wait for the plan of the agent there, and keep the person's title and words.
+
 Slice 1 changes the public MCP contract, slice 2 adds a route and slice 4 changes what an agent may do. Each is a one-way change with its
 own decision record and review by places. The first record also answers `cab0d7e4`, and settles with `37f63e81` that **a task's
 numbered points are the ticket's `done_when`**, so that Moru and Tickets read one store.

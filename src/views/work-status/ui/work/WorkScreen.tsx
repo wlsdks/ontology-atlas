@@ -71,6 +71,7 @@ import { TalkSwitch } from './talk/TalkSwitch';
 import { useAgentTalk, useRowStanding, useTaskInTalk } from './talk/use-agent-talk';
 import { TaskStage } from './TaskStage';
 import { RecentWork, type RecentTask } from './start/RecentWork';
+import { useTicketToStart } from './start/use-ticket-to-start';
 import { PlaceMeeting } from './start-place';
 import { ProjectStage } from './terminals/ProjectStage';
 import { ProjectTabs, useTerminalTab } from './terminals/ProjectTabs';
@@ -312,7 +313,9 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     if (there === undefined) addedProjects.add(picked);
     hiddenProjects.remove(there ?? picked);
     startNew(there ?? picked);
+    return there ?? picked;
   };
+  useTicketToStart(desk, addProject);
   // One chosen from elsewhere, as in the menu bar, goes to its tab as well.
   const chosenTab = elsewhere && tabOf(elsewhere);
   const chosenTabId = chosenTab?.id ?? null;

@@ -185,7 +185,7 @@ fn answered(
         ))
     } else if ticket.closed.is_none() && ticket.waits_for_a_plan() {
         Some(
-            "Nothing was written. This task was started in Atlas and waits for your plan: call start_ticket in its worktree with asked, may_change and done_when."
+            "Nothing was written. This task was started in Atlas and waits for your plan: call start_ticket in its worktree with take, may_change and done_when."
                 .to_owned(),
         )
     } else if ticket.closed.is_none() {

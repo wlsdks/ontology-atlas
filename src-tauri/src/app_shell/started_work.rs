@@ -10,7 +10,7 @@ use atlas_contract::Text;
 use serde::Serialize;
 use started_work::{
     Ask, ChosenPlace, ChosenRules, ChosenStart, EndAnswer, ForThisTask, LostLine, Opens, Preview,
-    Refusal, ReportAsked, Size, StartAnswer, StartedTask, StartedWork,
+    Refusal, ReportAsked, Size, StartAnswer, StartedTask, StartedWork, TicketAsked,
 };
 use tauri::State;
 use uuid::Uuid;
@@ -67,8 +67,8 @@ pub(crate) async fn started_work_preview(
 /// Answers once the agent's terminal is open, which is after the repository's own set-up. Meanwhile
 /// `started_work_list` holds a row for it. `task` is the id of the box it was typed in. Without an
 /// `account` the task opens on the project's. `asks_report` says that the box showed the preview's
-/// `reportRequest`. `ticket` is what the person typed, for the ticket of the work; without it none is
-/// written. `goes_on_with` is a branch that is there, by its full name.
+/// `reportRequest`. `ticket` is the one written or taken for the work; without it, none is.
+/// `goes_on_with` is a branch that is there, by its full name.
 #[tauri::command]
 #[expect(clippy::too_many_arguments, reason = "each is one the page names")]
 pub(crate) async fn started_work_start(
@@ -78,7 +78,7 @@ pub(crate) async fn started_work_start(
     message: String,
     branch: Option<String>,
     asks_report: Option<bool>,
-    ticket: Option<String>,
+    ticket: Option<TicketAsked>,
     account: Option<AccountId>,
     starts_from: Option<ChosenStart>,
     place: Option<ChosenPlace>,

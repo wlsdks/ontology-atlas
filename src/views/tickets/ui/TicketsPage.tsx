@@ -104,9 +104,11 @@ function Tickets({ root, list, isStale, map, search }: { root: string; list: Tic
   const asks = useTaskAsks(list.rows.some((read) => rowOf(read)?.state === 'waits-for-you'));
 
   const [last, setLast] = useArrivalMemory<TicketsSearch>(`tickets:open:${root}`, {});
-  const [draft, setDraft] = useArrivalMemory<string>(`tickets:new:${root}`, '', (value) => value.trim() !== '');
   const asked = search.view || search.ticket ? search : last;
   const { view, about } = asked;
+  /** The branch a new ticket is written for, which has its own half-written words. */
+  const branchOfNew = view === 'new' ? about : undefined;
+  const [draft, setDraft] = useArrivalMemory<string>(`tickets:new:${root}${branchOfNew ? `:${branchOfNew}` : ''}`, '', (value) => value.trim() !== '');
   // Without one in the address the ticket already open stays, however the list moves around it.
   const isListed = list.rows.some((read) => numberOfRead(read) === asked.ticket);
   const opened = view ? null : (search.ticket ?? (isListed ? asked.ticket! : firstTicketOf(groups)));
@@ -139,8 +141,8 @@ function Tickets({ root, list, isStale, map, search }: { root: string; list: Tic
     return <Stage isWide><FirstScreen root={root} withoutTicket={list.withoutTicket.length} onWrite={() => open({ view: 'new' })} onWithoutTicket={() => open({ view: 'without-ticket' })} /></Stage>;
   }
   const page =
-    view === 'new' ? <NewTicket root={root} draft={draft} onDraft={setDraft} onCancel={() => openAndLand({ ticket: kept })} words={words} onMade={(number) => { setDraft(''); landIfShown(number); }} />
-    : view === 'without-ticket' ? <WithoutTicketPane root={root} map={map} words={words} />
+    view === 'new' ? <NewTicket key={branchOfNew} root={root} of={list.withoutTicket.find(({ branch }) => branch === branchOfNew)} draft={draft} onDraft={setDraft} onCancel={() => (branchOfNew ? open({ view: 'without-ticket' }) : openAndLand({ ticket: kept }))} words={words} onMade={(number) => { setDraft(''); landIfShown(number); }} />
+    : view === 'without-ticket' ? <WithoutTicketPane root={root} map={map} words={words} onWrite={(branch) => open({ view: 'new', about: branch })} />
     : view === 'left-again' ? <LeftAgain keeps={list.keeps} about={about} root={root} onChoose={(label) => open({ view: 'left-again', about: label })} onOpen={(ticket) => open({ ticket })} onMade={landIfShown} />
     : opened === null ? null
     : <OpenedPane key={opened} root={root} number={opened} map={map} list={list} asks={asks} words={words} onSeeAll={(label) => open({ view: 'left-again', about: label })} onOpen={(ticket) => open({ ticket })} onAgain={(asked) => { setDraft(asked); open({ view: 'new' }); }} onRemoved={() => landIfShown(firstTicketOf(groups, opened) ?? undefined)} onPutBack={landIfShown} />;
@@ -215,8 +217,8 @@ function TwoPanes({ hasPage, openCount, head, side, children }: { hasPage: boole
 /** Nothing is said of a question that is not known. */
 const questionTextOf = (row: TicketRow | null, asks: readonly TaskAsk[]): string | null => (row?.state === 'waits-for-you' ? (questionOf(asks, row.task)?.text ?? null) : null);
 
-function WithoutTicketPane({ root, map, words }: { root: string; map: MapAsked; words: TicketWords }) {
-  return <WithoutTicket work={useWorkWithoutTicket(root, map)} words={words} />;
+function WithoutTicketPane({ root, map, words, onWrite }: { root: string; map: MapAsked; words: TicketWords; onWrite: (branch: string) => void }) {
+  return <WithoutTicket work={useWorkWithoutTicket(root, map)} words={words} onWrite={onWrite} />;
 }
 
 interface OpenedPaneProps {

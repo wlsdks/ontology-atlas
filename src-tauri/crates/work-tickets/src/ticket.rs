@@ -260,11 +260,9 @@ impl Ticket {
         self.folder.is_some()
     }
 
-    /// Atlas wrote it as a task started, and no agent said yet what it may change and when it is done.
+    /// A person started a task with it in Atlas, and its agent did not say yet what it may change.
     pub fn waits_for_a_plan(&self) -> bool {
-        self.written_by == WrittenBy::Start
-            && self.may_change.is_empty()
-            && self.done_when.is_empty()
+        self.written_by != WrittenBy::Agent && self.is_taken() && self.may_change.is_empty()
     }
 
     /// All it may change by now.

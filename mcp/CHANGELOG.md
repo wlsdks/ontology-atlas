@@ -11,7 +11,8 @@
   person's first words stay in `asked`, and another request of theirs comes
   behind them. Every later call answers with it and writes nothing. `take` with
   its number does the same on its own branch, and `take` alone says that the
-  ticket waits for a plan.
+  ticket waits for a plan. A ticket a person wrote and started a task with, or
+  wrote for a branch at work, waits the same way and keeps its title and words.
 
 ### Added — a condition is marked while the work goes on (2026-12-29)
 

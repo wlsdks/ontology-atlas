@@ -4,7 +4,7 @@
 
 mod act_failure;
 pub(crate) mod agents;
-pub(crate) mod at_a_start;
+mod at_a_start;
 mod belongs;
 mod git_reads;
 mod held;
@@ -20,3 +20,13 @@ mod rows;
 mod rule;
 #[cfg(test)]
 pub(crate) mod shop_tests;
+
+/// What the page and a start ask of tickets, from now on.
+pub(crate) fn register(
+    catalogue: &mut act_door::CatalogueBuilder,
+    needs: reads::Needs,
+    work: &started_work::StartedWork,
+) {
+    at_a_start::TicketsAtAStart::stand_by(work);
+    operations::register(catalogue, &reads::Reads::of(needs));
+}
