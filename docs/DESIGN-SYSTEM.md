@@ -79,7 +79,11 @@ The page's sheet is the only ground. Lists, sidebars, tab rows and plain pages l
 | Open row | `areaRowClass`: what is open in a list or a tab row is a whole box, `rounded-card` on `--color-raised`, inside its own column. It ends 10px before the area, as every other row does, and never runs into it. |
 | Never boxed | A canvas, a page with nothing opened beside it, a dialog, the chat. |
 
-Needs you, Harness, Review, the Wiki, Documents, Tickets, Work, This computer (the steps beside its chart), Organization, Teach the AI, the MCP tab of Agents and Git, where the list is the area, stand so. The MCP tab's area and Organization before anything was read lie in the page's own column, so they take no space around them. A field or a comparison cut into an area follows its corner where it stands in one.
+Needs you, Harness, Review, the Wiki, Documents, Tickets, Work, This computer (`ground="computer"`, below), Organization, Teach the AI, the MCP tab of Agents and Git, where the list is the area, stand so. The MCP tab's area and Organization before anything was read lie in the page's own column, so they take no space around them. A field or a comparison cut into an area follows its corner where it stands in one.
+
+### Boxes in a list
+
+This computer lays several kinds of thing in one list, so each kind has a box of its own (`src/views/this-computer/ui/frame/`). A box that is only read lies **sunk**, on `--frame-canvas`; one whose rows can be opened, stopped or cleared is **raised**, on `--computer-work`, which is the ground of its area too; a card on the area and an open row lie on `--computer-card`. From the sheet each step is about 6 L\*, so a blurred picture still shows how many parts there are and which can be acted on. The name of a box stands on the sheet over it, never inside. All rows, column heads and the chart share `computer-columns`, so their edges meet. Room left over goes to the rows, up to a height each, and the last box ends at the foot.
 
 ### A list and its opened page
 
