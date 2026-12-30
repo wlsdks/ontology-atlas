@@ -8,7 +8,7 @@ import { memoryWords, neighboursOf, sessionsAt, timeOf, worktreeOf, type EndedSe
 import { AreaBody, AreaHead, Card, FactList } from '../frame/AreaParts';
 import { AirplayArea } from './AirplayArea';
 import { CopyButton, NumberChip, type Copier } from './copying';
-import { AddressLink, type NextPort } from './NextPorts';
+import { RunningServer, type NextPort } from './NextPorts';
 import { addressOf, FactsPlain, PortTitle, ServerArea } from './ServerArea';
 import { useServerName } from './ServerRows';
 import { SessionsHere } from './SessionsHere';
@@ -29,6 +29,7 @@ interface PortsAreaProps {
   stops: ServerStops;
   areaRef: RefObject<HTMLDivElement | null>;
   copier: Copier;
+  onOpen: (port: number) => void;
   isNarrow: boolean;
   /** The servers were read, so that none is none. */
   isRead: boolean;
@@ -42,7 +43,7 @@ function Chips({ label, ports, copier }: { label: string; ports: readonly number
 }
 
 /** What has the opened port, and what can be done about it. */
-export function PortsArea({ port, isNameless, factOf, next, ended, commonFree, monitor, stops, areaRef, copier, isNarrow, isRead }: PortsAreaProps) {
+export function PortsArea({ port, isNameless, factOf, next, ended, commonFree, monitor, stops, areaRef, copier, onOpen, isNarrow, isRead }: PortsAreaProps) {
   const t = useTranslations('thisComputer.ports');
   const tool = useTranslations('workStatus.load.tool');
   const nameOf = useServerName();
@@ -122,7 +123,7 @@ export function PortsArea({ port, isNameless, factOf, next, ended, commonFree, m
       <Shown key={port} testId="ports-next-area">
         <AreaHead title={<PortTitle port={port}>{planned.name}</PortTitle>} second={planned.branch === null ? undefined : <span title={planned.branch} className="flex min-w-0 font-terminal text-code"><MiddleCut name={planned.branch} keepEnd={18} wholeUpTo={30} /></span>} actions={<CopyButton text={String(port)} copier={copier} variant="primary" />} />
         <AreaBody>
-          {planned.servers.length === 0 ? null : <FactsPlain><FactList facts={[{ name: t('servers'), value: <span className="flex flex-wrap gap-x-4 font-terminal text-terminal">{planned.servers.map((each) => <AddressLink key={each} port={each} />)}</span> }]} /></FactsPlain>}
+          {planned.servers.length === 0 ? null : <FactsPlain><FactList facts={[{ name: t('servers'), value: <span className="flex flex-wrap gap-x-4 font-terminal text-terminal">{planned.servers.map((each) => <RunningServer key={each} port={each} onOpen={onOpen} />)}</span> }]} /></FactsPlain>}
           <SessionsHere place={planned.name} sessions={planned.sessions} monitor={monitor} />
           <Chips label={t('nearFree')} ports={nearest.slice(0, NEAREST)} copier={copier} />
         </AreaBody>

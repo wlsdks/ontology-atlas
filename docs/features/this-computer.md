@@ -148,12 +148,12 @@ the area shows the server started last.
 **Servers** stand one a row on one scale of time, the smallest of 3, 6, 12 or 24 hours that holds
 the earliest start: port, name, worktree, and a bar from its start to now in the colour of
 its session. One process is one row, since a stop ends one process. Under them stand up to five that
-ended since Atlas started, with when; where nobody looked for a while, both times are told.
+ended since Atlas started, with when; where nobody looked for a while, both times are told, or in a short lane the later one.
 **Port for the next server** gives each worktree a free port that no other worktree is given, so that
 two servers never ask for the same. It changes once something takes it, lives in memory
 alone and is none of the common ports. While the list has the height, a worktree has a row of its own with
-who works in it or its branch, and the address of a server that runs there; else two stand
-in a row. **Common ports** are eight,
+who works in it or its branch, and the address of a server that runs there, which opens it; else two stand
+in a row. Twelve stand, those with a session or a server first; **N more** opens the rest. **Common ports** are eight,
 always the same: the free ones, then who holds the others. **Apps and macOS** follow with their
 ports and their memory, and nothing here ends one. Rows take the height that is left, then an app names more of its ports.
 

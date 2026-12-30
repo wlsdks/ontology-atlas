@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { CALM, openResources, outsidePort } from "./monitor-resources-fixture";
-import { askedOf, bridgeCalls, failOnConsoleNoise, setEnded, setLoad, setStop } from "./work-status-bridge";
+import { askedOf, bridgeCalls, failOnConsoleNoise, mainRow, row, setEnded, setLoad, setRows, setStop } from "./work-status-bridge";
 
 /** The ports of This computer: one server without a session, found by its port and stopped once. */
 
@@ -96,16 +96,31 @@ test("tells two servers of one port apart, and a port set aside for a worktree i
   await setEnded(page, [{ ports: [3748], name: null, runtime: "node", script: "older.mjs", folder: ["sample"], startedAt: at(50), ended: { kind: "between", lastSeenAt: at(40), missedAt: at(30) } }]);
   await openTab(page);
   const ended = page.getByTestId("ports-ended");
-  await expect(ended).toContainText(/\d+:\d\d\D+\d+:\d\d/);
+  await expect(ended).toContainText(/Stopped (by|between)/);
   await ended.getByRole("button").click();
   await expect(title(page)).toHaveText("3748older.mjs");
   await expect(page.getByTestId("computer-area")).toContainText("serve.mjs uses it");
   await page.getByTestId("ports-server").filter({ hasText: "3748" }).getByRole("button").click();
   await expect(title(page)).toHaveText("3748serve.mjs");
 
-  const next = page.getByTestId("ports-next-port");
-  await expect(next.first()).toContainText("3001");
-  await next.first().locator("[data-port-row]").press("Enter");
+  await page.getByTestId("ports-next-port").filter({ hasText: "3001" }).locator("[data-port-row]").press("Enter");
   await expect(page.getByTestId("ports-next-area")).toContainText("2999");
   await expect(page.getByTestId("ports-next-area")).not.toContainText("3002");
+});
+
+test("twelve worktrees stand, one with a server first, and the rest behind a fold", async ({ page }) => {
+  await open(page);
+  await setRows(page, [mainRow(), ...Array.from({ length: 13 }, (_, index) => row(`feat/part-${index + 1}`)), row("sample")]);
+  await openTab(page);
+  const next = page.getByTestId("ports-next-port");
+  await expect(next).toHaveCount(12);
+  await expect(next.first()).toContainText("sample");
+  await page.getByTestId("ports-next-more").click();
+  await expect(next).toHaveCount(15);
+  await page.getByTestId("ports-next-more").click();
+  await expect(next).toHaveCount(12);
+  // The last one's port, which is behind the fold.
+  await page.getByTestId("ports-field").fill("part-13");
+  await expect(title(page)).toContainText("feat-part-13");
+  await expect(next).toHaveCount(15);
 });

@@ -29,16 +29,18 @@ export const appWeight = (lines: number, isFolded: boolean): number => 1 + ((lin
 export interface Rows {
   servers: number;
   worktrees: number;
+  /** A row under the worktrees opens the rest of them. */
+  hasFold: boolean;
   common: number;
   /** How many ports each app has, in the order of the rows. */
   apps: readonly number[];
 }
 
 /** One column of worktrees where that still fits, and further lines of ports only once every row is at its most. O(rows). */
-export function roomOf(height: number, isFolded: boolean, { servers, worktrees, common, apps }: Rows): { columns: 1 | 2; appLines: number[] } {
+export function roomOf(height: number, isFolded: boolean, { servers, worktrees, hasFold, common, apps }: Rows): { columns: 1 | 2; appLines: number[] } {
   const heights = HEIGHTS[isFolded ? 'folded' : 'full'];
   const tall = (end: keyof Heights, columns: 1 | 2) => {
-    const rows: [Kind, number][] = [['server', servers], ['next', Math.ceil(worktrees / columns)], ['common', common], ['app', apps.length]];
+    const rows: [Kind, number][] = [['server', servers], ['next', Math.ceil(worktrees / columns) + (hasFold ? 1 : 0)], ['common', common], ['app', apps.length]];
     return rows.reduce((sum, [kind, count]) => sum + (count === 0 ? 0 : STRIP + BOX_PADDING + count * heights[kind][end]), FIELD);
   };
   const columns = tall('least', 1) <= height ? 1 : 2;
@@ -49,6 +51,14 @@ export function roomOf(height: number, isFolded: boolean, { servers, worktrees, 
     return 1 + more;
   });
   return { columns, appLines };
+}
+
+const WORKTREES_SHOWN = 12;
+
+/** Those where something goes on, then the others, each as they came; `rest` stands behind a fold. */
+export function foldedOf<T>(worktrees: readonly T[], isBusy: (worktree: T) => boolean): { first: T[]; rest: T[] } {
+  const ordered = [...worktrees.filter(isBusy), ...worktrees.filter((each) => !isBusy(each))];
+  return { first: ordered.slice(0, WORKTREES_SHOWN), rest: ordered.slice(WORKTREES_SHOWN) };
 }
 
 export interface CommonCell {

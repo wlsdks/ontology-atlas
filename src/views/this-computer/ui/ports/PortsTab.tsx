@@ -6,7 +6,7 @@ import { Button, LiveAnnouncer } from '@/shared/ui';
 import { factsOf, leaveQuestion, portLinesOf, useLastSamples, useServerStops, type Monitor } from '@/widgets/work-monitor';
 
 import { appRowsOf, COMMON_PORTS, commonOf, factOf, inPlaces, inTabOrder, neighboursOf, newestOf, portOf, sessionsAt, withoutThoseShown, worktreeOf } from '../../model/ports';
-import { commonRowsOf, roomOf } from '../../model/ports-room';
+import { commonRowsOf, foldedOf, roomOf } from '../../model/ports-room';
 import { useBox } from '../chart/Drawing';
 import { Box, rowClass, Strip } from '../frame/Box';
 import { Panes } from '../frame/Panes';
@@ -63,6 +63,7 @@ export function PortsTab({ monitor, port: opened, onPort }: PortsTabProps) {
   const [text, setText] = useState('');
   /** Which row was pressed: an ended server and one that runs may have had one port. */
   const [picked, setPicked] = useState<string | null>(null);
+  const [isRestOpen, setRestOpen] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLDivElement>(null);
   const { width, height } = useBox(list) ?? NO_BOX;
@@ -81,10 +82,11 @@ export function PortsTab({ monitor, port: opened, onPort }: PortsTabProps) {
   const ended = withoutThoseShown(useServersEnded(root, latest, visible && !isOff && latest !== null), servers ?? []);
   // Of all of them: one that is left out would give its port up.
   const nextPorts = useNextPorts(root, monitor.worktrees.map(({ id }) => id), reading, visible);
-  const next = monitor.worktrees.filter(({ missing }) => !missing).map(({ id, path, branch }): NextPort => ({
+  const { first, rest } = foldedOf(monitor.worktrees.filter(({ missing }) => !missing).map(({ id, path, branch }): NextPort => ({
     worktreeId: id, name: path.split('/').at(-1)!, branch, port: nextPorts.get(id) ?? null, sessions: sessionsAt(sessions, id),
     servers: (servers ?? []).filter((line) => line.holder !== 'outsideAgent' && worktreeOf(line.folder, monitor.worktrees)?.id === id).map(({ ports }) => ports[0]!),
-  }));
+  })), (each) => each.sessions.length > 0 || each.servers.length > 0);
+  const next = [...first, ...rest];
   const facts = latest && lines ? factsOf(latest, sessions) : null;
   const unplaced = appRowsOf(others, facts);
   const [places, setPlaces] = useState<readonly string[]>([]);
@@ -130,9 +132,12 @@ export function PortsTab({ monitor, port: opened, onPort }: PortsTabProps) {
   const isAway = (ports: readonly number[], words: readonly (string | null)[]) => (typed !== null ? !ports.includes(typed) : typedName !== null && !has(words));
   const isFolded = width < FOLDED_UNDER;
   const laneWidth = Math.max(0, width - BEFORE_LANE[isFolded ? 'folded' : 'full'] - AFTER_LANE);
+  // What was asked for never hides behind the fold.
+  const isUnfolded = isRestOpen || rest.some(({ port }) => port !== null && port === shown);
+  const shownNext = isUnfolded ? next : first;
   const common = commonOf(fact);
   const commonRows = commonRowsOf(common, width, isFolded);
-  const { columns, appLines } = roomOf(height, isFolded, { servers: Math.max(1, (servers?.length ?? 0) + (isOff ? 0 : ended.length)), worktrees: next.length, common: commonRows.rows.length, apps: apps.map(({ ports }) => ports.length) });
+  const { columns, appLines } = roomOf(height, isFolded, { servers: Math.max(1, (servers?.length ?? 0) + (isOff ? 0 : ended.length)), worktrees: shownNext.length, hasFold: rest.length > 0, common: commonRows.rows.length, apps: apps.map(({ ports }) => ports.length) });
   const hasFailed = !isOff && (load.status === 'failed' || isStale);
   return (
     <>
@@ -150,14 +155,14 @@ export function PortsTab({ monitor, port: opened, onPort }: PortsTabProps) {
                     failed={hasFailed ? t('tower.failed') : null}
                     isAway={isAway} onOpen={open} nowMs={nowMs} laneWidth={laneWidth} isFolded={isFolded} />
                 )}
-                <NextPorts next={next} columns={columns} openPort={openLine || openEnded ? null : shown} isAway={isAway} onOpen={open} copier={copier} isFolded={isFolded} />
+                <NextPorts next={shownNext} behind={rest.length} isUnfolded={isUnfolded} onToggle={() => setRestOpen(!isUnfolded)} columns={columns} openPort={openLine || openEnded ? null : shown} isAway={isAway} onOpen={open} copier={copier} isFolded={isFolded} />
                 <CommonPorts {...commonRows} openPort={shown} isAway={isAway} onOpen={open} />
                 <AppRows apps={apps} lines={appLines} openPort={shown} isAway={isAway} onOpen={open} isFolded={isFolded} isStale={hasFailed} />
               </>
             )}
           </>
         )}
-        area={<PortsArea port={shown} isNameless={typedName !== null && named === null} factOf={fact} next={next} ended={openEnded} commonFree={common.free} monitor={monitor} stops={stops} areaRef={area} copier={copier} isNarrow={isFolded} isRead={servers !== null} />} />
+        area={<PortsArea port={shown} isNameless={typedName !== null && named === null} factOf={fact} next={next} ended={openEnded} commonFree={common.free} monitor={monitor} stops={stops} areaRef={area} copier={copier} onOpen={open} isNarrow={isFolded} isRead={servers !== null} />} />
       <LiveAnnouncer message={copier.copied === null ? stops.announced : own('copied')} />
     </>
   );

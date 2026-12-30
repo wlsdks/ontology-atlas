@@ -84,16 +84,16 @@ function useEndWords() {
   const t = useTranslations('thisComputer.ports');
   return ({ endedFromMs, endedToMs }: EndedServer) => {
     const [from, to] = [timeOf(endedFromMs), timeOf(endedToMs)];
-    return from === to ? { sentence: t('stoppedAt', { time: to }), times: to } : { sentence: t('stoppedBetween', { from, to }), times: `${from}–${to}` };
+    return from === to ? { sentence: t('stoppedAt', { time: to }), short: t('stoppedAt', { time: to }) } : { sentence: t('stoppedBetween', { from, to }), short: t('stoppedBy', { time: to }) };
   };
 }
 
 function EndedLane({ server, lane }: { server: EndedServer; lane: Lane }) {
-  const { sentence, times } = useEndWords()(server);
+  const { sentence, short } = useEndWords()(server);
   // Without its start only the end is known, so the bar is as short as one is drawn.
   const bar = barOf(lane, server.startedAtMs ?? server.endedFromMs, server.endedFromMs);
   const placeOf = (words: string) => wordPlace(bar, lane.width, textWidth(words, WORD_PX), ['end', 'after', 'before']);
-  const text = placeOf(sentence) === null ? times : sentence;
+  const text = placeOf(sentence) === null ? short : sentence;
   return (
     <Ground lane={lane}>
       <Bar {...bar} ink="var(--work-unheld-body)" />

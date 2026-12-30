@@ -6,10 +6,10 @@ import { MiddleCut } from '@/shared/ui/middle-cut-name/middle-cut-name';
 import { SessionTile, type MonitorSession } from '@/widgets/work-monitor';
 
 import { HEIGHTS } from '../../model/ports-room';
+import { FoldButton } from '../clean-up/FoldButton';
 import { Box, rowClass, Strip } from '../frame/Box';
 import { NumberChip, type Copier } from './copying';
 import { awayClass, EMPHASIS, FOCUS, PORT_FACE, useRowStop } from './row-parts';
-import { addressOf } from './ServerArea';
 
 const BRANCH_END = 12;
 
@@ -26,10 +26,16 @@ export interface NextPort {
   servers: readonly number[];
 }
 
-/** Opens in the browser, as the area's Open does. */
-export const AddressLink = ({ port, className }: { port: number; className?: string }) => (
-  <a href={addressOf(port)} target="_blank" rel="noreferrer" data-testid="ports-next-address" className={cn(PORT_FACE, FOCUS, 'rounded-micro text-[color:var(--color-text-secondary)] hover:text-[color:var(--color-text-primary)] hover:underline', className)}>{`localhost:${port}`}</a>
-);
+/** The address of a server that runs, which opens its row. */
+export function RunningServer({ port, onOpen }: { port: number; onOpen: (port: number) => void }) {
+  const t = useTranslations('thisComputer.ports');
+  return (
+    <button type="button" data-testid="ports-next-running" onClick={() => onOpen(port)} className={cn(FOCUS, 'group flex min-w-0 items-baseline gap-2 rounded-micro')}>
+      <span className={cn(PORT_FACE, 'truncate text-[color:var(--color-text-secondary)] group-hover:text-[color:var(--color-text-primary)] group-hover:underline')}>{`localhost:${port}`}</span>
+      <span className="flex-none text-body leading-body text-[color:var(--color-text-tertiary)]">{t('isRunning')}</span>
+    </button>
+  );
+}
 
 /** Who works in it, else its branch. */
 function InIt({ sessions, branch }: Pick<NextPort, 'sessions' | 'branch'>) {
@@ -45,6 +51,10 @@ function InIt({ sessions, branch }: Pick<NextPort, 'sessions' | 'branch'>) {
 
 interface NextPortsProps {
   next: readonly NextPort[];
+  /** How many more there are than stand while folded. */
+  behind: number;
+  isUnfolded: boolean;
+  onToggle: () => void;
   columns: 1 | 2;
   openPort: number | null;
   isAway: (ports: readonly number[], words: readonly (string | null)[]) => boolean;
@@ -54,7 +64,7 @@ interface NextPortsProps {
 }
 
 /** One port for each worktree, so that two servers never ask for the same. */
-export function NextPorts({ next, columns, openPort, isAway, onOpen, copier, isFolded }: NextPortsProps) {
+export function NextPorts({ next, behind, isUnfolded, onToggle, columns, openPort, isAway, onOpen, copier, isFolded }: NextPortsProps) {
   const t = useTranslations('thisComputer.ports');
   const stopOf = useRowStop(next.map(({ worktreeId }) => worktreeId), next.find(({ port }) => port !== null && port === openPort)?.worktreeId);
   if (next.length === 0) return null;
@@ -75,7 +85,7 @@ export function NextPorts({ next, columns, openPort, isAway, onOpen, copier, isF
           <div className="computer-columns pointer-events-none w-full">
             <span className="flex min-w-0 items-center gap-5 [grid-area:lane] *:pointer-events-auto">
               {chip}
-              {servers.map((each) => <AddressLink key={each} port={each} className="truncate" />)}
+              {servers.map((each) => <RunningServer key={each} port={each} onOpen={onOpen} />)}
             </span>
           </div>
         ) : chip}
@@ -85,8 +95,9 @@ export function NextPorts({ next, columns, openPort, isAway, onOpen, copier, isF
   return (
     <>
       <Strip label={t('next')} note={t('nextNote')} />
-      <Box tone="raised" rows={rows.length} heights={HEIGHTS[isFolded && isWhole ? 'folded' : 'full'].next} label={t('next')} testId="ports-next">
+      <Box tone="raised" rows={rows.length + (behind > 0 ? 1 : 0)} heights={HEIGHTS[isFolded && isWhole ? 'folded' : 'full'].next} label={t('next')} testId="ports-next">
         {rows.map((row) => <li key={row[0]!.worktreeId} className="flex min-h-0 flex-1">{row.map(cell)}</li>)}
+        {behind === 0 ? null : <li className={cn(rowClass(), 'flex items-center pl-12.5')}><FoldButton behind={behind} isUnfolded={isUnfolded} onToggle={onToggle} testId="ports-next-more" /></li>}
       </Box>
     </>
   );
