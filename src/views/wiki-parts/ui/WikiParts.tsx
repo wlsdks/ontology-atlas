@@ -9,7 +9,6 @@ import type { AskedMap, RecentChange } from '@/shared/contract/wiki';
 import { cn } from '@/shared/lib/cn';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
 import { FOLDED_AWAY_WIDE, useFoldedList } from '@/shared/lib/navigation/use-folded-list';
-import { forgetKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { useVisibleClock } from '@/shared/lib/render-timing/use-visible-clock';
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { Button, PageHeaderBar } from '@/shared/ui';
@@ -17,6 +16,7 @@ import { PageListButton } from '@/shared/ui/layout/page-list-button';
 import { Area } from '@/shared/ui/surfaces/area';
 import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 
+import { forgetReading } from '../model/kept-reading';
 import { useTicketLines } from '../model/from-tickets';
 import { useWikiPart } from '../model/use-wiki';
 import type { WikiPart } from '../model/parts';
@@ -56,7 +56,7 @@ export function WikiParts({ read, search, documents, isSettled }: {
   // A press for a change shows that change, also where the person had read on from it before.
   const [presses, setPresses] = useState(0);
   const onOpenChange = (key: string, commit: string) => {
-    forgetKeptScroll(scrollKeyOf(key, commit));
+    forgetReading(scrollKeyOf(key, commit));
     setPresses(presses + 1);
   };
   const trouble = troubleOf(read);

@@ -52,6 +52,7 @@ async function show(address = '/en/library/', vault = folder()) {
 
 beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  Element.prototype.scrollIntoView = () => undefined;
 });
 afterEach(() => {
   clearArrivalMemory();
@@ -78,6 +79,17 @@ describe('the Wiki that work writes', () => {
     expect(screen.queryByText('Tidy')).toBeNull();
     fireEvent.click(screen.getByTestId('wiki-rest'));
     expect(screen.getAllByText('Tidy').map((said) => said.closest('[data-testid]')?.getAttribute('data-testid'))).toEqual(['wiki-title', 'wiki-change']);
+  });
+
+  it('gives back the changes that were unfolded and the title that was marked', async () => {
+    git(() => TWO);
+    const { unmount } = await show('/en/library/?part=src%2Fpay');
+    fireEvent.click(await screen.findByTestId('wiki-rest'));
+    fireEvent.click(screen.getAllByTestId('wiki-title').at(-1)!);
+    unmount();
+    await show('/en/library/?part=src%2Fpay');
+    const marked = await waitFor(() => screen.getAllByTestId('wiki-title').find((title) => title.getAttribute('aria-current'))!);
+    expect(marked.textContent).toBe('Tidy');
   });
 
   it('finds a reason of the whole history that the first screen does not show', async () => {

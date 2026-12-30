@@ -11,6 +11,7 @@ import { RowList } from '@/shared/ui/controls/row-list';
 import { Area } from '@/shared/ui/surfaces/area';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
+import { useMarked } from '../model/kept-reading';
 import { wrapOf } from './use-wiki-words';
 
 const FOCUS = 'outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
@@ -65,7 +66,7 @@ const shownOf = ({ fold, titles }: TitleGroup) => (fold && !fold.isOpen ? NOTHIN
 export function ReadingPanes({ name, scrollKey, isAway, head, groups, renderSection, note, foot, wanted }: ReadingPanesProps) {
   const focus = useFocusIntent();
   const isOneArea = usePageFolds();
-  const [marked, setMarked] = useState(wanted);
+  const [marked, setMarked] = useMarked(scrollKey, wanted);
   const [isReading, setReading] = useState(() => wanted !== undefined || hasKeptScroll(scrollKey));
   const titlesBox = useRef<HTMLDivElement>(null);
   const sectionsBox = useRef<HTMLDivElement>(null);
@@ -73,8 +74,8 @@ export function ReadingPanes({ name, scrollKey, isAway, head, groups, renderSect
   const keptSections = useKeptScroll(scrollKey, sectionsBox);
   const ids = groups.flatMap((group) => shownOf(group).map(({ id }) => id));
   const current = marked !== undefined && ids.includes(marked) ? marked : ids[0];
-  // A pressed title keeps the mark until the person scrolls: the last sections never reach the top.
-  const isByHand = useRef(true);
+  // Only the person's own scrolling moves the mark: the last sections never reach the top, and a place given back is no scrolling.
+  const isByHand = useRef(false);
   const hasLanded = useRef(false);
   const isRead = ids.length > 0;
 
@@ -83,7 +84,6 @@ export function ReadingPanes({ name, scrollKey, isAway, head, groups, renderSect
     if (!isRead || hasLanded.current) return;
     hasLanded.current = true;
     if (wanted === undefined || hasKeptScroll(scrollKey)) return;
-    isByHand.current = false;
     sectionOf(wanted)?.scrollIntoView?.({ block: 'start' });
   }, [isRead, wanted, scrollKey, sectionOf]);
   useLayoutEffect(() => {

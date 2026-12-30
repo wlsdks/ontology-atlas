@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { topologyFocusAddress } from '@/entities/project';
@@ -9,6 +9,7 @@ import { Link } from '@/shared/ui/routing/link';
 import { DocumentPlaceMarks } from '@/widgets/docs-vault';
 
 import type { TicketLine } from '../model/from-tickets';
+import { useRest } from '../model/kept-reading';
 import type { WikiPart } from '../model/parts';
 import type { WikiPartRead } from '../model/use-wiki';
 import { ChangeSection } from './ChangeSection';
@@ -21,6 +22,7 @@ const QUIET = 'text-body leading-body text-[color:var(--color-text-tertiary)]';
 const SENTENCE = 'text-pretty text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]';
 /** Titles that one press adds. */
 const ROWS_A_PRESS = 20;
+const REST_AT_FIRST = { isOpen: null, asked: ROWS_A_PRESS };
 const TICKETS = 'tickets';
 
 type Read = Extract<WikiPartRead, { kind: 'read' }>;
@@ -88,9 +90,9 @@ function Changes({ part, head, read, tickets, openedAt, scrollKey, isAway, words
     return first ? [first, ...all.filter((one) => one !== first)] : all;
   }, [read?.rest, openedAt]);
   const holdsWanted = openedAt !== undefined && rest[0]?.commit === openedAt;
-  const [turned, setTurned] = useState<boolean | null>(null);
-  const [asked, setAsked] = useState(ROWS_A_PRESS);
-  const more = rest.slice(0, asked);
+  const [shownRest, setShownRest] = useRest(scrollKey, REST_AT_FIRST);
+  const isRestOpen = shownRest.isOpen ?? holdsWanted;
+  const more = rest.slice(0, shownRest.asked);
   const byCommit = new Map([...reasons, ...repairs, ...more].map((change) => [change.commit, change]));
   const titles = (changes: readonly WikiChange[]) => changes.map(({ commit, title }) => ({ id: commit, name: title.replaceAll('`', '') }));
   // Without a reason in words anywhere the changes stand by their titles, and the page says so.
@@ -106,9 +108,9 @@ function Changes({ part, head, read, tickets, openedAt, scrollKey, isAway, words
       titles: titles(more),
       count: t('count', { count: restCount }),
       fold: {
-        isOpen: turned ?? holdsWanted,
-        onTurn: () => setTurned(!(turned ?? holdsWanted)),
-        more: added > 0 ? { label: t('restMore', { count: added }), onPress: () => setAsked(asked + ROWS_A_PRESS) } : null,
+        isOpen: isRestOpen,
+        onTurn: () => setShownRest({ ...shownRest, isOpen: !isRestOpen }),
+        more: added > 0 ? { label: t('restMore', { count: added }), onPress: () => setShownRest({ ...shownRest, asked: shownRest.asked + ROWS_A_PRESS }) } : null,
       },
     },
   ];
