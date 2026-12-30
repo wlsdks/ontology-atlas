@@ -54,6 +54,8 @@ export interface State {
    * are read through `fileHandles` built from the bundled text; every write refuses.
    */
   example: boolean;
+  /** The open folder was filled by the open that shows it: there was no screen of it before. */
+  isNewlyMade: boolean;
 }
 
 export function withArrivedPart(s: State, partialTotal: number): State {
@@ -93,6 +95,7 @@ export function emptyState(status: Status = 'idle'): State {
     manifestHandle: null,
     partialTotal: 0,
     example: false,
+    isNewlyMade: false,
   };
 }
 

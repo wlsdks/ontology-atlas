@@ -19,7 +19,7 @@ import { resolveActiveNavRailItem } from "@/widgets/app-nav-rail";
 
 /**
  * Keeps a folder change from leaving the person on a screen the new folder's rail does not draw: it
- * opens that folder's first screen (`landingForVaultShape`) and a notice names it. A screen the new
+ * opens that folder's first screen (`landingForVaultShape`) and a notice names it, but for a folder made just now. A screen the new
  * rail draws stays, and so does one opened by a key, a link or a run's door while the folder was
  * already open. The folder is remembered per history entry, so Back to a screen of the last folder
  * is a folder change too.
@@ -29,7 +29,7 @@ export function FolderScreen({ pathname, busy, children }: { pathname: string; b
   const toast = useToast();
   const navigate = useNavigate({ from: "/$locale" });
   // Read per render, unmemoized: a memo keyed on the manifest would keep a switched-away folder alive.
-  const vault = useLocalVaultState("example", "handle", "manifest", "status");
+  const vault = useLocalVaultState("example", "handle", "isNewlyMade", "manifest", "status");
   const folder = vault.status === "loaded" && vault.handle && vault.manifest ? getTauriVaultRootPath(vault.handle) ?? vault.handle.name : null;
   const shape = folder !== null && vault.manifest ? contentsOfFolder(vault.manifest).shape : null;
   const tile = resolveActiveNavRailItem(stripLocalePrefix(pathname));
@@ -55,9 +55,9 @@ export function FolderScreen({ pathname, busy, children }: { pathname: string; b
     if (!strands || asked.current === entry) return;
     asked.current = entry;
     setLeaving(pathname);
-    toast.show(t("folderLanding", { folder: vault.handle?.name ?? "", page: t(landing) }), "info");
+    if (!vault.isNewlyMade) toast.show(t("folderLanding", { folder: vault.handle?.name ?? "", page: t(landing) }), "info");
     void navigate({ ...DESTINATION_ADDRESS[landing], replace: true });
-  }, [entry, landing, navigate, pathname, strands, t, toast, vault.handle]);
+  }, [entry, landing, navigate, pathname, strands, t, toast, vault.handle, vault.isNewlyMade]);
   if (leaving !== null && leaving !== pathname) setLeaving(null);
 
   if (strands || leaving === pathname) {
