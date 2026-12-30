@@ -183,10 +183,9 @@ export function TopologyCommandChrome({
     () => recentConceptSets(conceptSetStore.constellations, constellationCandidates, VIEW_MENU_RECENT_SETS),
     [conceptSetStore.constellations, constellationCandidates],
   );
-  const focusConceptSet = (id: string, memberSlugs: ReadonlySet<string>) => {
+  const focusConceptSet = (id: string, memberSlugs: ReadonlySet<string>, name: string) => {
     armMapLayoutMorph();
     writeMapView("flat");
-    const name = conceptSetStore.constellations.find((set) => set.folder.id === id)?.folder.name ?? null;
     setActiveConstellation({ id, name, memberSlugs });
     setSelectedEdge(null);
     setSelectedRelationActive(false);
@@ -280,7 +279,7 @@ export function TopologyCommandChrome({
                 name: saved.folder.name,
                 count: memberSlugs.size,
                 countLabel: tSets('memberCount', { count: memberSlugs.size }),
-                onSelect: () => focusConceptSet(saved.folder.id, memberSlugs),
+                onSelect: () => focusConceptSet(saved.folder.id, memberSlugs, saved.folder.name),
               })),
               onManageConceptSets: () => setConceptSetListOpen(true),
               recentChanges: {

@@ -24,7 +24,7 @@ interface Props {
   selectedSlug: string | null;
   intent?: string | null;
   activeId?: string | null;
-  onFocus: (id: string, memberSlugs: ReadonlySet<string>) => void;
+  onFocus: (id: string, memberSlugs: ReadonlySet<string>, name: string) => void;
   onClear: () => void;
   /** Hands the set to whoever answers in the chat; absent while nobody could. */
   onPrepare?: (saved: SavedConstellation) => void;
@@ -208,7 +208,7 @@ export function SavedConstellationsControl({
 
   const focus = (saved: SavedConstellation) => {
     const members = resolvedMembers(saved, candidates);
-    onFocus(saved.folder.id, new Set(members.map((member) => member.mapId)));
+    onFocus(saved.folder.id, new Set(members.map((member) => member.mapId)), saved.folder.name);
     setListOpen(false);
   };
 
@@ -378,6 +378,7 @@ export function SavedConstellationsControl({
         onClose={(done) => {
           setEditing(null);
           if (done) setListOpen(true);
+          if (done?.changed && done.changed.id === activeId) onFocus(done.changed.id, done.changed.memberSlugs, done.changed.name);
           if (intent === 'new' || (done?.deleted !== undefined && done.deleted === activeId)) onClear();
         }}
       />
