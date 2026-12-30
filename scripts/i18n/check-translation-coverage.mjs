@@ -146,6 +146,7 @@ export const ACCEPTED = {
   },
   ko: {
     residue: {
+      'workStatus.board.step.push': 'a Git command name, shown as developers type it',
       'footer.license': 'a licence line kept in English in the Korean footer',
       'footer.stack': 'a technology list kept in English in the Korean footer',
       'library.rounds.sheet.wherePlaceholder': 'an example of chat channels and database names',

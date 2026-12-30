@@ -2,12 +2,12 @@ import { act, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import enMessages from '../../../../../messages/en.json';
+import enMessages from '../../../../../../messages/en.json';
 import type { CleanupPlan } from '@/shared/contract/work-status';
 import { invokeOf } from '@/tests/helpers/fake-operations';
 
 import { cleanupPlanSeen, closeCleanupDialog, hideCleanup, pressCleanup, putBackRemoved } from '@/widgets/work-monitor/model/cleanup-run';
-import { CleanupButton } from './WorktreesTab';
+import { CleanupButton } from './CleanupButton';
 
 const native = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({

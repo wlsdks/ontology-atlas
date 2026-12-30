@@ -371,7 +371,7 @@ website has none.
 | Part | What it says | A press |
 |---|---|---|
 | Plan use, at the left | for each Claude account with a figure, how much of its 5-hour and weekly plan is used, the account of new tasks first; one, two or three of them by the width of the window, then **+1**; with no figure yet, what brings the first one: signing in to Claude, or starting work with it | opens the accounts in Agents |
-| **Worktrees** | how many there are, and what is left in them, on hover | opens the worktrees in Work, in the place of the task |
+| **Worktrees** | how many there are, and what is left in them, on hover | opens the worktree board in Work |
 | **This computer** | CPU and memory as shares, and how many ports are open | raises the panel of this computer |
 | **61 GB left on disk**, in Work, only while the disk runs short | the space that is left | raises the same panel |
 
@@ -380,16 +380,16 @@ what it says. The address does not change. The same press, Escape, a press besid
 lowers it. It shows what holds the cores, the memory, the disk and the ports now, with **Clear** for build
 cache; **See everything** opens [This computer](./this-computer.md), the page with the chart.
 
-The worktrees stand where a task would. The cross beside their name, Escape, any row of the
-list or Work in the menu goes back to the work; so does a second press on Worktrees.
+The worktree board takes the whole page of Work, its list too. Its tab in the title bar, **Worktree board**,
+stands beside the open task's name; that name, Escape or Work in the menu goes back to the work, and so does
+a second press on the tab or on Worktrees.
 
 The bar reads this computer every 15 seconds while the window is seen; Work reads it every 5 seconds and
 tells the bar, so the two never say different figures. A figure that was not read, or whose read is off, is
 a word, never a zero. Memory turns amber when macOS says that it is short, a plan from 85 % on. On Linux
 there is no **This computer**, since neither load nor ports are read there.
 
-In the worktrees and the panel of this computer one session can be marked: its worktrees, its programs and ports.
-The mark stays from one of them to the next.
+In the panel of this computer one session can be marked: its programs and ports.
 A press on it again lets it go; Escape goes back to the work, where that session is then open. Opening a place or leaving it adds a step to Back,
 and Back and Forward find the task that was open at each step. Marking a session does not. The address holds the view, a
 key such as `k3` that the page counts itself, and beside no place the open task (`task`): never a process id, a name or an id of Claude Code's. A key from before a
@@ -769,14 +769,28 @@ Atlas stays on disk unread. Why:
 
 ## Worktrees
 
-Unfinished (files not committed, or commits not merged), No changes, and Merged.
-A line gives the branch, its sessions, the files not committed as a count and a
-square each with the newest brightest, or its commits, then how far it is behind
-and its last commit, and how old the read is.
-**Clean up worktrees** stands at Merged with no count, since the press asks origin first and
+**Worktree board** shows ten or twenty worktrees at once (`src/views/work-status/model/board/`). Its list has one line for each
+agent and for each worktree without one, by who needs the person first: Waiting for you, Failed, Working, To merge, and
+folded No changes and Merged. The main checkout has a line only while something is left in it. A line says who, what now
+and, in a wide window, how busy the last hour was: thirty bars of two minutes, of the agent's steps, or of changed files
+where no steps are read. An agent that ended its last step five minutes ago, or runs a command that uses no processor
+time, reads **no change for 14 min**, also where it shares a file; a long build that works does not. Two agents at work
+that have the same file uncommitted, both changed within an hour, stand together, each with the file's name. No line moves
+while the pointer or the keyboard is among them.
+
+The chosen line opens beside the list: its name and request, what it asks with the answer in place (or where to answer it),
+the other agent on the same file with the way to it, or what it does now; then how far it is (Start, Change, Push, Merge),
+what happened with its time (commits, tests, builds, pushes, work handed to subagents, and the last steps where that is
+little), and what it changed: up to eight files by name, more by folder. Work to merge has a neutral mark, says whether it is
+pushed, and **Tests not checked** where Atlas saw no test end. **Terminal**
+or a double press goes to the agent, **See its steps** to one in another app, **Hand to an agent** starts one on a branch nobody
+works on. After an answer the board stays. Which line is open is kept while Atlas runs and is not in the address. The board
+is worked out only while it is open, from what Work already reads.
+
+**Clean up worktrees** stands in the title bar with no count, since the press asks origin first and
 can find more, a branch without a worktree among them; the question counts what goes. The Git screen's Ontology leads here when a
-worktree is merged. A pair of branches that collides shows as **1 conflict**, a
-link that opens Harness › Conflicts, while the repository is the one Harness reads.
+worktree is merged. A pair of branches that collides shows as **1 conflict**
+at To merge, a link that opens Harness › Conflicts, while the repository is the one Harness reads.
 Branches are compared only while Worktrees is open, since comparing runs Git in every changed worktree.
 
 ## What this screen reads
@@ -929,8 +943,8 @@ figure is.
 
 ## Clean up worktrees
 
-When the repository has a worktree besides the main checkout, Worktrees offers
-**Clean up worktrees**, at Merged (macOS app; not on Windows, which reads no process's working
+When the repository has a worktree besides the main checkout, the worktree board offers
+**Clean up worktrees** in the title bar (macOS app; not on Windows, which reads no process's working
 folder). One press runs `git fetch --prune origin` (the `git-remote` outbound
 row), then Rust lists every worktree and local branch whose head
 `origin/<base>` holds by the merged rule above, and keeps any of them that is

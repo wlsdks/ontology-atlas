@@ -151,8 +151,6 @@
     "programs": "{programs} 실행 중",
     "stepFailed": "실패",
     "shares": "{who}도 이 폴더를 함께 써요",
-    "running": "실행 {age}째",
-    "justStarted": "방금 시작",
     "uncommitted": "커밋 안 한 파일 {count}",
     "seeCommits": "커밋 {count}개 보기",
     "finished": "{age} 전 끝남",
@@ -360,14 +358,8 @@
     "concepts": "관련 개념",
     "citedFiles": "파일 {count}개"
   },
-  "worktree": {
-    "missing": "폴더 없음"
-  },
   "state": {
     "failed": "실패했어요"
-  },
-  "tab": {
-    "worktrees": "워크트리"
   },
   "bar": {
     "off": "{what} 꺼짐",
@@ -473,19 +465,11 @@
     }
   },
   "trees": {
-    "unfinished": "변경 남음",
     "unchanged": "변경 없음",
-    "merged": "머지됨",
-    "uncommitted": "<figure>{count}</figure> 커밋 안 한 파일",
-    "ahead": "커밋 {count}개, 머지 전",
-    "behind": "{base}보다 {count} 뒤",
-    "committed": "{age} 커밋",
-    "subagent": "{session}, 서브에이전트",
-    "read": "{age} 읽음",
-    "onlyMain": "지금은 메인 체크아웃만 있어요",
     "countUnfinished": "변경 남음 {count}",
     "countMerged": "머지됨 {count}",
-    "join": "{first}, {second}"
+    "join": "{first}, {second}",
+    "read": "{age} 읽음"
   },
   "platform": {
     "windows": "Windows에서는 워크트리만 읽어요. 실행 중인 프로그램은 읽지 않아요.",
@@ -910,7 +894,6 @@
       "open": "설정에서 보기",
       "undo": "되돌리기"
     },
-    "closePlace": "닫고 작업으로 돌아가기",
     "create": "시작",
     "createAgain": "다시 시작",
     "startOn": "브랜치",
@@ -1220,6 +1203,111 @@
     },
     "request": "마지막 부탁",
     "answer": "마지막 답",
-    "goesOn": "여기까지만 보여요. 나머지는 {terminal, select, none {그 앱} other {{terminal}}}에 있어요."
+    "goesOn": "여기까지만 보여요. 나머지는 {terminal, select, none {그 앱} other {{terminal}}}에 있어요.",
+    "lastLong": "마지막으로 한 일"
+  },
+  "board": {
+    "name": "워크트리 현황",
+    "tab": "워크트리 현황",
+    "back": "{name}(으)로 돌아가기",
+    "bare": "지금은 워크트리가 없어요. 작업을 시작하면 여기서 한눈에 보여요.",
+    "group": {
+      "asks": "내 답 기다림",
+      "failed": "실패",
+      "works": "일하는 중",
+      "left": "머지 전",
+      "unchanged": "변경 없음",
+      "merged": "머지됨"
+    },
+    "column": {
+      "now": "지금",
+      "hour": "지난 1시간 움직임"
+    },
+    "now": {
+      "now": "지금",
+      "waits": "답 기다림",
+      "waitsFor": "{age}째 기다림",
+      "failed": "실패",
+      "failedAgo": "{age} 전 실패",
+      "meets": "같은 파일 · {file}",
+      "stillFor": "{age}째 그대로",
+      "quiet": "움직임 없음",
+      "thinks": "생각하는 중",
+      "starts": "켜는 중",
+      "runs": "켜져 있음",
+      "unheard": "터미널을 봐 주세요",
+      "works": "일하는 중",
+      "does": {
+        "reads": "읽는 중",
+        "edits": "고치는 중",
+        "tests": "테스트 중",
+        "builds": "빌드 중",
+        "web": "웹 찾는 중",
+        "runs": "명령 실행 중"
+      },
+      "waitsForSubagents": "서브에이전트 {count}개가 일하는 중",
+      "subagentOf": "{name}의 서브에이전트",
+      "leftBoth": "커밋 {commits}개, 커밋 전 파일 {files}개",
+      "leftCommits": "커밋 {count}개",
+      "leftFiles": "커밋 전 파일 {count}개",
+      "changed": "파일 {count}개 바뀜",
+      "nothing": "변경 없음",
+      "reading": "확인하는 중",
+      "unread": "읽지 못함",
+      "missing": "폴더 없음",
+      "merged": "머지됨",
+      "leftPushed": "커밋 {count}개, Push함",
+      "leftUnpushed": "커밋 {count}개, Push 전"
+    },
+    "goes": {
+      "terminal": "터미널",
+      "open": "한 일 보기",
+      "goOn": "에이전트에게 맡기기"
+    },
+    "step": {
+      "start": "시작",
+      "change": "고치기",
+      "push": "Push",
+      "merge": "머지",
+      "yours": "내 허락 기다림"
+    },
+    "files": "파일 {count}개",
+    "story": "있었던 일",
+    "places": "고친 곳",
+    "morePlaces": "그 밖에 {count}곳",
+    "topFolder": "맨 위 폴더",
+    "noEvents": "아직 있었던 일이 없어요.",
+    "event": {
+      "asks": "내 답을 기다림",
+      "commit": "커밋",
+      "tested": "테스트 통과",
+      "testedFailed": "테스트 실패",
+      "built": "빌드 통과",
+      "builtFailed": "빌드 실패",
+      "pushed": "Push",
+      "handedOn": "서브에이전트에 맡김",
+      "answered": "답을 마침",
+      "started": "작업 시작",
+      "times": "{count}번",
+      "did": {
+        "reads": "읽음",
+        "edits": "고침",
+        "tests": "테스트",
+        "builds": "빌드",
+        "web": "웹 찾음",
+        "runs": "명령 실행"
+      },
+      "andMore": "{name} 외 {count}개"
+    },
+    "meeting": {
+      "says": "{name}도 같은 파일을 고쳤어요",
+      "more": "그 밖에 {count}개",
+      "goTo": "{name} 보기",
+      "when": "여기서 {mine}, {name}에서 {theirs}에 고침"
+    },
+    "answerInTerminal": "터미널에서 답하기",
+    "testsUnknown": "테스트 확인 안 됨",
+    "hourSteps": "2분마다 한 일의 수",
+    "hourFiles": "2분마다 바뀐 파일 수"
   }
 }

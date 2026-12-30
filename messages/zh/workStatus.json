@@ -151,8 +151,6 @@
     "programs": "正在运行 {programs}",
     "stepFailed": "失败",
     "shares": "与 {who} 共用文件夹",
-    "running": "已运行 {age}",
-    "justStarted": "刚开始",
     "uncommitted": "未提交文件 {count}",
     "seeCommits": "查看 {count} 个提交",
     "finished": "{age} 前结束",
@@ -360,14 +358,8 @@
     "concepts": "相关概念",
     "citedFiles": "{count} 个文件"
   },
-  "worktree": {
-    "missing": "文件夹不存在"
-  },
   "state": {
     "failed": "失败了"
-  },
-  "tab": {
-    "worktrees": "工作树"
   },
   "bar": {
     "off": "{what} 已关闭",
@@ -473,19 +465,11 @@
     }
   },
   "trees": {
-    "unfinished": "有剩余改动",
     "unchanged": "没有改动",
-    "merged": "已合并",
-    "uncommitted": "<figure>{count}</figure> 未提交文件",
-    "ahead": "{count} 个提交，未合并",
-    "behind": "落后 {base} {count} 个提交",
-    "committed": "{age} 提交",
-    "subagent": "{session}，子智能体",
-    "read": "{age} 读取",
-    "onlyMain": "目前只有主检出",
     "countUnfinished": "有剩余改动 {count}",
     "countMerged": "已合并 {count}",
-    "join": "{first}，{second}"
+    "join": "{first}，{second}",
+    "read": "{age} 读取"
   },
   "platform": {
     "windows": "在 Windows 上，Atlas 只读取工作树，不读取正在运行的程序。",
@@ -910,7 +894,6 @@
       "open": "在设置中查看",
       "undo": "撤销"
     },
-    "closePlace": "关闭并返回任务",
     "create": "开始",
     "createAgain": "重新开始",
     "startOn": "分支",
@@ -1220,6 +1203,111 @@
     },
     "request": "最后的请求",
     "answer": "最后的回复",
-    "goesOn": "这里只显示到此处，其余内容在{terminal, select, none {那个应用} other { {terminal} }}中。"
+    "goesOn": "这里只显示到此处，其余内容在{terminal, select, none {那个应用} other { {terminal} }}中。",
+    "lastLong": "最后做的事"
+  },
+  "board": {
+    "name": "工作树状况",
+    "tab": "工作树状况",
+    "back": "返回 {name}",
+    "bare": "现在没有工作树。开始一项任务后，这里可以一眼看到全部。",
+    "group": {
+      "asks": "等你回答",
+      "failed": "失败",
+      "works": "工作中",
+      "left": "待合并",
+      "unchanged": "没有改动",
+      "merged": "已合并"
+    },
+    "column": {
+      "now": "现在",
+      "hour": "过去 1 小时的动静"
+    },
+    "now": {
+      "now": "现在",
+      "waits": "等你回答",
+      "waitsFor": "已等待 {age}",
+      "failed": "失败",
+      "failedAgo": "{age} 前失败",
+      "meets": "同一文件 · {file}",
+      "stillFor": "{age} 没有变化",
+      "quiet": "没有动静",
+      "thinks": "思考中",
+      "starts": "启动中",
+      "runs": "已启动",
+      "unheard": "需要在终端查看",
+      "works": "工作中",
+      "does": {
+        "reads": "读取中",
+        "edits": "修改中",
+        "tests": "测试中",
+        "builds": "构建中",
+        "web": "搜索网页中",
+        "runs": "运行命令中"
+      },
+      "waitsForSubagents": "{count} 个子智能体工作中",
+      "subagentOf": "{name} 的子智能体",
+      "leftBoth": "{commits} 个提交，{files} 个文件未提交",
+      "leftCommits": "{count} 个提交",
+      "leftFiles": "{count} 个文件未提交",
+      "changed": "改了 {count} 个文件",
+      "nothing": "没有改动",
+      "reading": "检查中",
+      "unread": "无法读取",
+      "missing": "文件夹不存在",
+      "merged": "已合并",
+      "leftPushed": "{count} 个提交，已推送",
+      "leftUnpushed": "{count} 个提交，未推送"
+    },
+    "goes": {
+      "terminal": "终端",
+      "open": "查看做过的事",
+      "goOn": "交给智能体"
+    },
+    "step": {
+      "start": "开始",
+      "change": "修改",
+      "push": "推送",
+      "merge": "合并",
+      "yours": "等你允许"
+    },
+    "files": "{count} 个文件",
+    "story": "发生过的事",
+    "places": "修改位置",
+    "morePlaces": "另有 {count} 处",
+    "topFolder": "顶层文件夹",
+    "noEvents": "还没有发生什么。",
+    "event": {
+      "asks": "等你回答",
+      "commit": "提交",
+      "tested": "测试通过",
+      "testedFailed": "测试失败",
+      "built": "构建通过",
+      "builtFailed": "构建失败",
+      "pushed": "推送",
+      "handedOn": "交给子智能体",
+      "answered": "回答完毕",
+      "started": "开始工作",
+      "times": "{count} 次",
+      "did": {
+        "reads": "读取",
+        "edits": "修改",
+        "tests": "测试",
+        "builds": "构建",
+        "web": "搜索网页",
+        "runs": "运行命令"
+      },
+      "andMore": "{name} 等另外 {count} 个"
+    },
+    "meeting": {
+      "says": "{name} 也改了同一个文件",
+      "more": "另有 {count} 个",
+      "goTo": "查看 {name}",
+      "when": "这里 {mine} 改过，{name} {theirs} 改过"
+    },
+    "answerInTerminal": "在终端回答",
+    "testsUnknown": "未确认测试",
+    "hourSteps": "每 2 分钟的操作数",
+    "hourFiles": "每 2 分钟改动的文件数"
   }
 }

@@ -74,15 +74,18 @@ export interface TaskAnswerProps {
   isOverFile?: boolean;
   /** Gives the keyboard to the open file the card stood over; `false` where there is none. */
   focusFile?: () => boolean;
+  /** On the board of worktrees, where it is what the person came for: large, and never folded. */
+  isLarge?: boolean;
 }
 
 /** What the agent asks and the answers to it, over the top of its terminal or at the foot of its conversation; it says as well how the last one ended. */
-export function TaskAnswer({ view, terminal, focusBelow, titleRef, onShift = NO_SHIFT, isOverFile = false, focusFile = NO_FILE }: TaskAnswerProps) {
+export function TaskAnswer({ view, terminal, focusBelow, titleRef, onShift = NO_SHIFT, isOverFile = false, focusFile = NO_FILE, isLarge = false }: TaskAnswerProps) {
   const t = useTranslations('workStatus.answerHere');
   const titleOf = useTitleOf();
   const { task, state, asks, outcome, unsent, insideRef } = view;
   const isInTalk = terminal === null;
-  const shows = isInTalk ? shownInTalk(view) : view.shows;
+  const stands = isInTalk ? shownInTalk(view) : view.shows;
+  const shows = isLarge && stands === 'folded' ? 'card' : stands;
   const [wanted, setWanted] = useState<string | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const found = asks.findIndex(({ id }) => id === wanted);
@@ -157,7 +160,7 @@ export function TaskAnswer({ view, terminal, focusBelow, titleRef, onShift = NO_
         </div>
       ) : null}
       onTurn={(to) => setWanted(asks[at + to]?.id ?? null)}
-      onFold={() => pageAsks.fold(task)}
+      onFold={isLarge ? null : () => pageAsks.fold(task)}
       onShift={onShift}
       onDraft={(change) => pageAsks.draft(ask.id, change)}
       onAnswer={(answer) => void pageAsks.answer(ask.id, answer)}

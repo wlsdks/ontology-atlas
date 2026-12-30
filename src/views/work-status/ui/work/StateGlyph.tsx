@@ -1,7 +1,7 @@
 import { cn } from '@/shared/lib/cn';
 
-/** What a row's shape says: it waits for the person, works, has said nothing for a while, is done with its turn, was opened and given nothing yet, or stands still. */
-export type RowGlyph = 'waits' | 'works' | 'silent' | 'done' | 'idle' | 'stopped';
+/** What a row's shape says: it waits for the person, works, has said nothing for a while, is done with its turn, was opened and given nothing yet, stands still, or left work nobody merged yet. */
+export type RowGlyph = 'waits' | 'works' | 'silent' | 'done' | 'idle' | 'stopped' | 'left';
 
 const SHAPES = {
   waits: (
@@ -25,6 +25,12 @@ const SHAPES = {
     </>
   ),
   idle: <path d="M3 7h8" strokeWidth="1.6" className="stroke-[color:var(--color-text-secondary)]" />,
+  left: (
+    <>
+      <circle cx="7" cy="7" r="5.6" strokeWidth="1.6" className="stroke-[color:var(--color-text-secondary)]" />
+      <circle cx="7" cy="7" r="2.4" className="fill-[color:var(--color-text-secondary)]" />
+    </>
+  ),
   stopped: <rect x="3.2" y="3.2" width="7.6" height="7.6" rx="1.8" strokeWidth="1.4" className="stroke-[color:var(--color-text-tertiary)]" />,
 };
 

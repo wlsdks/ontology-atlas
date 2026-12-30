@@ -151,8 +151,6 @@
     "programs": "Running {programs}",
     "stepFailed": "failed",
     "shares": "Shares its folder with {who}",
-    "running": "running {age}",
-    "justStarted": "just started",
     "uncommitted": "{count, plural, one {# file not committed} other {# files not committed}}",
     "seeCommits": "{count, plural, one {See # commit} other {See # commits}}",
     "finished": "finished {age} ago",
@@ -360,14 +358,8 @@
     "concepts": "Related concepts",
     "citedFiles": "{count, plural, one {# file} other {# files}}"
   },
-  "worktree": {
-    "missing": "folder missing"
-  },
   "state": {
     "failed": "Failed"
-  },
-  "tab": {
-    "worktrees": "Worktrees"
   },
   "bar": {
     "off": "{what} off",
@@ -473,19 +465,11 @@
     }
   },
   "trees": {
-    "unfinished": "Changes left",
     "unchanged": "No changes",
-    "merged": "Merged",
-    "uncommitted": "<figure>{count}</figure> not committed",
-    "ahead": "{count, plural, one {# commit, not merged} other {# commits, not merged}}",
-    "behind": "{count} behind {base}",
-    "committed": "committed {age}",
-    "subagent": "{session}, subagent",
-    "read": "read {age}",
-    "onlyMain": "Only the main checkout is here",
     "countUnfinished": "Changes left in {count}",
     "countMerged": "{count} merged",
-    "join": "{first}, {second}"
+    "join": "{first}, {second}",
+    "read": "read {age}"
   },
   "platform": {
     "windows": "On Windows, Atlas reads worktrees only: it does not read running programs.",
@@ -910,7 +894,6 @@
       "open": "Open in Settings",
       "undo": "Undo"
     },
-    "closePlace": "Close and go back to the task",
     "create": "Start",
     "createAgain": "Start again",
     "startOn": "Branch",
@@ -1220,6 +1203,111 @@
     },
     "request": "Your last request",
     "answer": "Its last answer",
-    "goesOn": "The rest is in {terminal, select, none {that app} other {{terminal}}}."
+    "goesOn": "The rest is in {terminal, select, none {that app} other {{terminal}}}.",
+    "lastLong": "Did last"
+  },
+  "board": {
+    "name": "Worktree board",
+    "tab": "Worktree board",
+    "back": "Back to {name}",
+    "bare": "There are no worktrees now. Start a task and you see all of them here.",
+    "group": {
+      "asks": "Waiting for you",
+      "failed": "Failed",
+      "works": "Working",
+      "left": "To merge",
+      "unchanged": "No changes",
+      "merged": "Merged"
+    },
+    "column": {
+      "now": "Now",
+      "hour": "Last hour"
+    },
+    "now": {
+      "now": "now",
+      "waits": "waits for you",
+      "waitsFor": "waiting {age}",
+      "failed": "failed",
+      "failedAgo": "failed {age} ago",
+      "meets": "same file · {file}",
+      "stillFor": "no change for {age}",
+      "quiet": "no movement",
+      "thinks": "thinking",
+      "starts": "starting",
+      "runs": "running",
+      "unheard": "look in its terminal",
+      "works": "working",
+      "does": {
+        "reads": "reading",
+        "edits": "editing",
+        "tests": "testing",
+        "builds": "building",
+        "web": "searching the web",
+        "runs": "running a command"
+      },
+      "waitsForSubagents": "{count, plural, one {# subagent works} other {# subagents work}}",
+      "subagentOf": "subagent of {name}",
+      "leftBoth": "{commits, plural, one {# commit} other {# commits}}, {files, plural, one {# file} other {# files}} not committed",
+      "leftCommits": "{count, plural, one {# commit} other {# commits}}",
+      "leftFiles": "{count, plural, one {# file} other {# files}} not committed",
+      "changed": "{count, plural, one {# file} other {# files}} changed",
+      "nothing": "no changes",
+      "reading": "checking",
+      "unread": "could not be read",
+      "missing": "folder is gone",
+      "merged": "merged",
+      "leftPushed": "{count, plural, one {# commit} other {# commits}}, pushed",
+      "leftUnpushed": "{count, plural, one {# commit} other {# commits}}, not pushed"
+    },
+    "goes": {
+      "terminal": "Terminal",
+      "open": "See its steps",
+      "goOn": "Hand to an agent"
+    },
+    "step": {
+      "start": "Start",
+      "change": "Change",
+      "push": "Push",
+      "merge": "Merge",
+      "yours": "waits for your OK"
+    },
+    "files": "{count, plural, one {# file} other {# files}}",
+    "story": "What happened",
+    "places": "Changed in",
+    "morePlaces": "and {count} more",
+    "topFolder": "Top folder",
+    "noEvents": "Nothing has happened yet.",
+    "event": {
+      "asks": "Waits for your answer",
+      "commit": "Commit",
+      "tested": "Tests passed",
+      "testedFailed": "Tests failed",
+      "built": "Build passed",
+      "builtFailed": "Build failed",
+      "pushed": "Pushed",
+      "handedOn": "Handed to a subagent",
+      "answered": "Finished its answer",
+      "started": "Work began",
+      "times": "{count, plural, one {once} other {# times}}",
+      "did": {
+        "reads": "Read",
+        "edits": "Edited",
+        "tests": "Tested",
+        "builds": "Built",
+        "web": "Searched the web",
+        "runs": "Ran a command"
+      },
+      "andMore": "{name} and {count} more"
+    },
+    "meeting": {
+      "says": "{name} changed the same file",
+      "more": "and {count} more",
+      "goTo": "Go to {name}",
+      "when": "Here {mine}, in {name} {theirs}"
+    },
+    "answerInTerminal": "Answer in the terminal",
+    "testsUnknown": "Tests not checked",
+    "hourSteps": "Steps in every 2 minutes",
+    "hourFiles": "Files changed in every 2 minutes"
   }
 }
