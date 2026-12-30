@@ -18,15 +18,18 @@ import { useRowWords } from './came/use-came-words';
 import type { RowCame } from './came/what-came';
 import { WaitAge } from './head/WaitingMark';
 import { Lines } from './Lines';
+import { Stem, type StemPlace } from './list/Stem';
 import { askedCommandOf, glyphOf } from './row-line';
 import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { StateGlyph } from './StateGlyph';
 import { TaskState, type TaskSpell } from './TaskState';
 import { useAgeAt } from './use-age-at';
-import { FOCUS_CLASS, rowClass, rowPressClass } from './work-classes';
+import { FOCUS_CLASS, rowClass, rowOnGroundClass, rowPressClass } from './work-classes';
 
 export interface WorkRowItemProps {
   row: WorkRow;
+  /** Where it stands on its project's line; none in a list that has no projects. */
+  stem?: StemPlace;
   name: string;
   chosen: boolean;
   /** Its request stands in it with the whole command; otherwise its second line is the question. */
@@ -60,7 +63,7 @@ export interface WorkRowItemProps {
 }
 
 /** A task of the list, or an agent started elsewhere: its state as a shape, its name, and one line of what it does or asks. */
-export function WorkRowItem({ row, name, chosen, isAskedInFull, held, project, agentName, isStopping, stayedListed, endedAtMs, spell, stands: heard, came, changes, continuesThere, nowMs, sessionsReadAtMs, onChoose, onContinue, onCard }: WorkRowItemProps) {
+export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, project, agentName, isStopping, stayedListed, endedAtMs, spell, stands: heard, came, changes, continuesThere, nowMs, sessionsReadAtMs, onChoose, onContinue, onCard }: WorkRowItemProps) {
   const t = useTranslations('workStatus.startWork');
   const ofAge = useTranslations('workStatus.age');
   const ageAt = useAgeAt();
@@ -80,6 +83,7 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, project, a
   const askedAtMs = !waits ? null : heardAskedAt ? Date.parse(heardAskedAt) : isWaitListed ? session.agent.ask!.sinceMs : ask?.askedAt ? Date.parse(ask.askedAt) : null;
   const oldStep = oldStepOf(session, nowMs);
   const stillSinceMs = row.kind === 'session' ? stillSinceOf(row.session) : null;
+  const age = askedAtMs !== null ? <WaitAge sinceMs={askedAtMs} nowMs={nowMs} /> : waits ? null : came?.ageOfMs != null ? <RowAge sinceMs={came.ageOfMs} nowMs={nowMs} /> : stillSinceMs !== null ? <StillWords sinceMs={stillSinceMs} nowMs={nowMs} /> : oldStep ? ofAge(oldStep.isRunning ? 'for' : 'ago', { age: ageAt(oldStep.sinceMs, nowMs) }) : null;
   const line = useRef<HTMLLIElement>(null);
   useLayoutEffect(() => {
     const element = line.current;
@@ -98,8 +102,9 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, project, a
       data-waits={waits || undefined}
       data-unread={isUnread || undefined}
       onContextMenu={onCard && ((event) => { event.preventDefault(); onCard(event.currentTarget); })}
-      className={cn('relative overflow-hidden', rowClass(chosen))}
+      className={cn('group/row relative overflow-hidden', stem ? rowOnGroundClass(chosen) : rowClass(chosen))}
     >
+      {stem ? <Stem place={stem} /> : null}
       <button
         type="button"
         data-row-button={row.key}
@@ -107,11 +112,14 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, project, a
         title={project ? `${name}, ${project}` : name}
         onClick={onChoose}
         onKeyDown={onCard && ((event) => { if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) { event.preventDefault(); onCard(line.current!); } })}
-        className={cn('grid min-h-13 grid-cols-[0.875rem_minmax(0,1fr)_auto] content-center items-center gap-x-2.5 gap-y-0.5 py-1.75', rowPressClass)}
+        className={cn('grid min-h-13 grid-cols-[0.875rem_minmax(0,1fr)_auto] content-center items-center gap-x-2.5 gap-y-0.5 py-1.75', rowPressClass, stem === 'worktree' && 'pl-10')}
       >
         <span className="grid size-3.5">{glyph ? <StateGlyph glyph={glyph} isQuiet={came?.isUnread === false} /> : null}</span>
         <span className={cn('truncate text-body leading-body', (chosen || waits || isUnread) && 'font-[var(--font-weight-emphasis)]', chosen || waits || isUnseen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
-        <span className={cn('max-w-30 truncate text-label leading-label tabular-nums', waits ? 'text-[color:var(--color-status-warning)]' : 'text-[color:var(--color-text-tertiary)]')}>{askedAtMs !== null ? <WaitAge sinceMs={askedAtMs} nowMs={nowMs} /> : waits ? null : came?.ageOfMs != null ? <RowAge sinceMs={came.ageOfMs} nowMs={nowMs} /> : stillSinceMs !== null ? <StillWords sinceMs={stillSinceMs} nowMs={nowMs} /> : oldStep ? ofAge(oldStep.isRunning ? 'for' : 'ago', { age: ageAt(oldStep.sinceMs, nowMs) }) : project}</span>
+        <span className={cn('flex max-w-30 items-center gap-1.5 text-label leading-label tabular-nums', chosen ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>
+          {project ? <span className="min-w-0 truncate">{project}</span> : null}
+          {age === null ? null : <span className={cn('flex-none', waits && 'text-[color:var(--color-status-warning)]')}>{age}</span>}
+        </span>
         <span className={cn('col-start-2 -col-end-1 min-w-0', offersGoOn && 'pr-14')}>
           {isAskedInFull && waits ? <Asked session={session!} /> : (
             <span className="flex items-center gap-1.5">
@@ -124,7 +132,7 @@ export function WorkRowItem({ row, name, chosen, isAskedInFull, held, project, a
         </span>
       </button>
       {offersGoOn ? (
-        <button type="button" data-testid="work-row-continue" onClick={onContinue} className={cn('absolute bottom-1.25 right-1.25 h-6 rounded-chip px-2 text-label leading-label text-[color:var(--color-text-primary)] transition-colors hover:bg-[color:var(--color-overlay-3)]', FOCUS_CLASS)}>{t('continue')}</button>
+        <button type="button" data-testid="work-row-continue" onClick={onContinue} className={cn('absolute bottom-0.75 right-1.25 h-6 rounded-chip px-2 text-label leading-label text-[color:var(--color-text-primary)] transition-colors hover:bg-[color:var(--color-overlay-3)]', FOCUS_CLASS)}>{t('continue')}</button>
       ) : null}
     </li>
   );

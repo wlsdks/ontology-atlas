@@ -1022,7 +1022,8 @@
     },
     "list": {
       "projects": "Projects",
-      "folder": "Project folder",
+      "openFolder": "Open the terminal in the project folder: {path}",
+      "notOpen": "Not open",
       "newIn": "New task in {project}",
       "fold": "Fold {project}",
       "unfold": "Unfold {project}",

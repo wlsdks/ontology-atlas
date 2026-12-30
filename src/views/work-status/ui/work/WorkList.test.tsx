@@ -4,6 +4,7 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { OpenAsk, TaskAsk, TaskAsksSnapshot } from '@/shared/contract/task-asks';
+import type { WorktreeRow } from '@/shared/contract/work-status';
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { RunningAgent, RunningAsk } from '@/shared/lib/work-status/signals/running-board';
 
@@ -30,12 +31,14 @@ const waiting = (number: number, ask: RunningAsk): ListRow => ({ ...sessionOf(nu
 const taskRow = (session: ListRow | null): WorkRow => ({ kind: 'task', key: startedTask.id, task: startedTask, session, here: [] });
 
 function drawList(rows: WorkRow[], continuesThere: string | null = null, changes: TaskChangesRead | null = null, spell: Partial<TaskSpell> = {}, open: { chosen: string; stands: RowStanding; readAtMs?: number } | null = null, came: RowCame | null = null) {
-  const list = (shown: WorkRow[], elsewhere: ListRow[] = []) => (
+  const list = (shown: WorkRow[], elsewhere: ListRow[] = [], inTabs: ListRow[] = []) => (
     <IntlProvider locale="en" messages={en}>
       <WorkList
         ref={createRef()}
-        monitor={{ ...monitorOf(), root: startedTask.repository, sessionsReadAtMs: open?.readAtMs ?? 0 }}
-        list={{ rows: shown, elsewhere }}
+        monitor={{ ...monitorOf(), worktrees: [{ id: 'main', mainCheckout: true } as WorktreeRow], root: startedTask.repository, sessionsReadAtMs: open?.readAtMs ?? 0 }}
+        list={{ rows: shown, elsewhere, inside: [] }}
+        inTabs={inTabs}
+        placeOf={() => startedTask.repository}
         chosen={open?.chosen ?? null}
         standsOf={() => open?.stands ?? null}
         cameOf={() => came}
@@ -62,7 +65,7 @@ function drawList(rows: WorkRow[], continuesThere: string | null = null, changes
     </IntlProvider>
   );
   const { rerender } = render(list(rows));
-  return { show: (next: WorkRow[], elsewhere?: ListRow[]) => rerender(list(next, elsewhere)) };
+  return { show: (next: WorkRow[], elsewhere?: ListRow[], inTabs?: ListRow[]) => rerender(list(next, elsewhere, inTabs)) };
 }
 
 const rows = () => screen.getAllByTestId('work-row');
@@ -290,13 +293,13 @@ describe('what came of a task, in its row', () => {
 
 it('folds a project under its name with the number that waits, and hides resting tasks where they are not wanted', () => {
   const { show } = drawList([taskRow(waiting(1, outside))]);
-  const name = screen.getByTestId('work-project-name');
+  const fold = () => screen.getByTestId('work-project-fold');
   expect(screen.queryByTestId('work-project-waits')).toBeNull();
-  fireEvent.click(name);
-  expect(name).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(fold());
+  expect(fold()).toHaveAttribute('aria-expanded', 'false');
   expect(screen.queryByTestId('work-row')).toBeNull();
   expect(screen.getByTestId('work-project-waits')).toHaveTextContent('1');
-  fireEvent.click(name);
+  fireEvent.click(fold());
   show([taskRow(null)]);
   expect(rows()).toHaveLength(1);
   expect(screen.getByTestId('work-row-agent')).toHaveTextContent('Claude Code');
@@ -309,4 +312,11 @@ it('folds a project under its name with the number that waits, and hides resting
   fireEvent.click(screen.getByRole('menuitemradio', { name: en.workStatus.startWork.list.byState }));
   expect(screen.getByRole('region', { name: en.workStatus.startWork.list.waits })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('menuitemradio', { name: en.workStatus.startWork.list.byProject }));
+});
+
+it('puts an agent of the project\u2019s own folder on its line, before the worktrees beside it', () => {
+  const { show } = drawList([taskRow(null)]);
+  show([taskRow(null)], [], [{ ...sessionOf(7, { terminal: 'atlas', worktreeId: 'main' }), group: 'working' }]);
+  expect(rows().map((row) => row.querySelector<HTMLElement>('[data-stem]')?.dataset.stem)).toEqual(['own', 'worktree']);
+  expect(within(screen.getByTestId('work-project-group')).getAllByTestId('work-row')).toHaveLength(2);
 });

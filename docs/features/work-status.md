@@ -48,15 +48,21 @@ on the right, under
   **Undo** beside it.
 - **The terminal at the foot.** Called **Terminal in the project folder**: an agent started there changes those files
   directly. The person's own shell runs there from the start, with the
-  installed agents and the project's first command over it. A press on one of them, on **Enlarge**, twice on its head or on **Project
-  folder** in the list gives it the whole page with its tabs; **Back to the start page** or **New task** puts it back. It is one
+  installed agents and the project's first command over it. A press on one of them, on **Enlarge**, twice on its head or on the project's
+  name in the list gives it the whole page with its tabs; **Back to the start page** or **New task** puts it back. It is one
   shell throughout: nothing in it is lost or started again. Large, an empty one shows under its first prompt
   the agents, with how much of the plan is used, and up to three commands of `package.json`; the first key typed takes
   the lines away. What is typed before the shell is ready goes behind the line; a shell that asks something at its
   start gets no line, and the terminal says so. Claude Code opens in a new tab where the project's account was changed
-  since. An agent started so is an ordinary program: no worktree, and no task in the list.
-- **The list.** Each open project stands under its name, in the folder's order, and folds; a folded one says how many
-  of its tasks wait. Its **+** starts a task in it. Inside a project who waits stands first. Each row names the
+  since. An agent started so is an ordinary program: no worktree and no task, and its row leaves the list as it ends.
+- **The list.** Each open project is a ground of its own, in the folder's order: its first letter as a sign, its name, and
+  under it the branch its own folder is on. A press on it opens that folder's terminals. The
+  branch is read again as the window comes back, each minute, and once what ran in one of those terminals is over. A line comes down from the sign:
+  an agent that runs in a tab of the project's own folder stands on the line, and each worktree branches off it. The
+  list of sessions is read for the project in front alone, so an agent in a tab of another one shows no row yet. The
+  arrow at the name folds a project; a folded one says how many of its agents wait, or
+  else work, and is marked while the open row is one of its own. **+** starts a task in it. Inside a
+  project the agents of its own folder stand first, then who waits. Each row names the
   account of its agent, or the agent where it has one account alone. **List options** groups by project or by state and
   hides the resting tasks or the agents of other terminals; the choice is kept. A stopped row says how long ago, where
   that was seen, and an agent at work since when its newest step runs or is over, from five minutes on.
@@ -325,7 +331,7 @@ it. From the top:
 | Row | What opens beside the list |
 |---|---|
 | **New task** | the page a task starts on, over the project's terminal |
-| **Project folder**, under the name of each open project | the terminals of that folder |
+| The name of each open project | the terminals of its own folder |
 | Each task, and each conversation in Atlas's own chat | its conversation or terminal, and its result |
 | **Sessions in other apps**: each agent the person started in a terminal of their own | [what it does now](#an-agent-in-another-terminal), to look at |
 

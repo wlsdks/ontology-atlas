@@ -36,8 +36,9 @@ describe('workRowsOf', () => {
   });
 
   it('calls no agent of Atlas\u2019s own chat one of the other terminals, yet shows it while it waits', () => {
-    const { rows, elsewhere } = workRowsOf([], read([sessionOf(1, { terminal: 'atlas' }), sessionOf(2, { terminal: 'ghostty' }), sessionOf(3), sessionOf(4, { ...asks(1000), terminal: 'atlas' })]), {});
+    const { rows, elsewhere, inside } = workRowsOf([], read([sessionOf(1, { terminal: 'atlas' }), sessionOf(2, { terminal: 'ghostty' }), sessionOf(3), sessionOf(4, { ...asks(1000), terminal: 'atlas' })]), {});
     expect(elsewhere.map(({ key }) => key)).toEqual(['k2', 'k3']);
+    expect(inside.map(({ key }) => key)).toEqual(['k1']);
     expect(rows.map(({ key }) => key)).toEqual(['k4']);
   });
 
@@ -66,7 +67,7 @@ describe('workRowsOf', () => {
   it('takes no agent that only visits a task folder for the task, stopped or running, and lists it nowhere', () => {
     const inOneFolder = { worktreeId: 'feat-sample-1', folder: '/sample/repo/.claude/worktrees/feat-sample-1' };
     const visitor = sessionOf(1, { isVisitor: true, state: 'finished', group: 'finished', isListed: false });
-    expect(workRowsOf([task('one', 1, 10)], read([visitor]), {})).toEqual({ rows: [expect.objectContaining({ key: 'one', session: null })], elsewhere: [] });
+    expect(workRowsOf([task('one', 1, 10)], read([visitor]), {})).toEqual({ rows: [expect.objectContaining({ key: 'one', session: null })], elsewhere: [], inside: [] });
     const own = sessionOf(2, inOneFolder);
     const { rows, elsewhere } = workRowsOf([task('one', 1, 10)], read([visitor, own]), {});
     expect(rows.map(({ session }) => session?.key)).toEqual(['k2']);
@@ -75,7 +76,7 @@ describe('workRowsOf', () => {
 
   it('lets an agent that has just ended wait no more, and shows one read there later', () => {
     const rowEnded = (agoMs: number) => workRowsOf([task('one', 1, 10)], read([sessionOf(1, asks(60_000))]), { one: FIXTURE_NOW_MS - agoMs });
-    expect(rowEnded(1000)).toEqual({ rows: [expect.objectContaining({ key: 'one', session: null })], elsewhere: [] });
+    expect(rowEnded(1000)).toEqual({ rows: [expect.objectContaining({ key: 'one', session: null })], elsewhere: [], inside: [] });
     expect(rowEnded(10_000).rows[0]!.session?.key).toBe('k1');
   });
 

@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, 
 import { GitBranch, Minimize2 } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
+import { useGitLook } from '@/shared/lib/open-vault/git-look';
 import { cn } from '@/shared/lib/cn';
 import { useOpenFolderManifest } from '@/entities/vault-session';
 import { standsIn } from '@/features/projects-folder';
@@ -74,7 +75,8 @@ import { useTaskChanges } from './use-task-changes';
 import { useTaskEnds } from './use-task-ends';
 import { useTreesWords } from './use-trees-words';
 import { NAME_CLASS } from './work-classes';
-import { folderRowKey, WorkList } from './WorkList';
+import { folderRowKey } from './list/ProjectHead';
+import { WorkList } from './WorkList';
 import { pageAsks } from './answer/page-asks';
 
 /** From the conversation to its terminal and back; with Control alone the letter belongs to the program. */
@@ -187,9 +189,10 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const isNothingChosen = isShown && place === null && chosen === null;
   // With no task and no session chosen a new task starts here, over the terminal of the project's own folder.
   const isUsable = unusable === undefined;
-  const opensTerminal = isUsable || unusable.opensTerminal;
   const box = boxOf(state.boxes, NEW_TASK);
   const largeProject = useSyncExternalStore(projectDesk.subscribe, projectDesk.large);
+  // The terminals of an open project open by a press on its name, also before one is in front.
+  const opensTerminal = isUsable || unusable.opensTerminal || projects?.open.some(({ path }) => path === largeProject) === true;
   const meantProject = projects ? (box.project ?? projects.meant) : null;
   const project = largeProject ?? (meantProject === null || standsIn(meantProject, root) ? root : meantProject);
   const isProjectLarge = isNothingChosen && opensTerminal && largeProject !== null;
@@ -199,14 +202,29 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   useEffect(() => {
     if (isUsable && !isNothingChosen) void projectDesk.look(root);
   }, [isUsable, isNothingChosen, root]);
+  const besideKey = JSON.stringify(projects?.open.map(({ path }) => path) ?? []);
+  const gitLook = useGitLook();
+  useEffect(() => {
+    let isLeft = false;
+    // For the branch under each name; one after another, as each asks Git.
+    void (async () => {
+      for (const path of JSON.parse(besideKey) as string[]) if (!isLeft) await projectDesk.seeStart(path);
+    })();
+    return () => void (isLeft = true);
+  }, [besideKey, gitLook]);
   useEffect(() => void startedPrograms.look(), [nowMs]);
   // An agent that runs in a tab of the project's folder is the tab's, not one of a terminal elsewhere.
-  const inTabs = [...work.elsewhere, ...work.rows.flatMap((row) => (row.kind === 'session' ? [row.session] : [])), ...(elsewhere ? [elsewhere] : [])].flatMap(({ agent }) => (agent.terminal === 'atlas' && agent.pid !== null ? [agent.pid] : []));
-  const inTabsKey = inTabs.join();
+  const maybeInTabs = [...work.inside, ...work.elsewhere, ...work.rows.flatMap((row) => (row.kind === 'session' ? [row.session] : [])), ...(elsewhere ? [elsewhere] : [])].flatMap(({ agent }) => (agent.terminal === 'atlas' && agent.pid !== null ? [agent.pid] : []));
+  const inTabsKey = maybeInTabs.join();
   useEffect(() => {
     if (inTabsKey !== '') void projectDesk.seePrograms();
   }, [inTabsKey, projectTabs.tabs, nowMs]);
+  useSyncExternalStore(projectDesk.subscribe, projectDesk.programsSeen);
   const tabOf = ({ agent }: ListRow) => (agent.terminal === 'atlas' && agent.pid !== null ? projectDesk.tabOf(agent.pid) : null);
+  const inTabs = work.inside.filter((session) => tabOf(session) !== null);
+  // One that waits stands among the rows.
+  const maybeInFront = [...inTabs, ...work.rows.flatMap((row) => (row.kind === 'session' ? [row.session] : []))];
+  const inFrontTab = isProjectLarge && projectTabs.shown !== null ? (maybeInFront.find((session) => tabOf(session)?.id === projectTabs.shown)?.key ?? null) : null;
   const terminalTab = useTerminalTab();
   const [chosenBefore, setChosenBefore] = useState<string | null>(null);
   if (chosenBefore !== chosen) {
@@ -544,11 +562,13 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
             ref={listRef}
             monitor={monitor}
             list={work}
-            chosen={chosen}
+            inTabs={inTabs}
+            placeOf={(session) => tabOf(session)?.project ?? monitor.root}
+            chosen={chosen ?? inFrontTab}
             isNewShown={isStartShown}
             projects={projects?.open ?? (opensTerminal ? [{ path: root, name: projectNameOf(root) }] : [])}
             openFolder={isProjectLarge ? project : null}
-            branchOf={(path) => projectDesk.of(path).start?.branch ?? null}
+            branchOf={(path) => projectDesk.of(path).start?.branch}
             onOpenFolder={openProject}
             onChooseFolder={onChooseFolder}
             continuesThere={task && canGoOn(task) ? task.id : null}

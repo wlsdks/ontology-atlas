@@ -160,6 +160,23 @@ describe('the terminals of a project folder', () => {
     expect(desk.running()).toEqual([]);
   });
 
+  it('says the branch anew once what ran in the folder is over, and at a later look', async () => {
+    const { desk, sent, runs, folder } = deskOver();
+    await desk.arrive(ROOT);
+    await vi.advanceTimersByTimeAsync(1000);
+    folder.branch = 'fix/total';
+    sent.get('new-1')!('\r');
+    runs.set('new-1', true);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(desk.of(ROOT).start?.branch, 'it still runs').toBe('main');
+    runs.set('new-1', false);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(desk.of(ROOT).start?.branch).toBe('fix/total');
+    folder.branch = 'fix/tax';
+    await desk.seeStart(ROOT);
+    expect(desk.of(ROOT).start?.branch).toBe('fix/tax');
+  });
+
   it('finds the tab an agent runs in by the number of its program', async () => {
     const { desk } = deskOver();
     await desk.arrive(ROOT);

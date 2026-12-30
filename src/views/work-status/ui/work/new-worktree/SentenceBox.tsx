@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
+import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 
 import { PlaceChoice } from '../start-place';
 import { useSecondsSince } from '../use-seconds-since';
@@ -28,6 +29,7 @@ export interface SentenceBoxProps {
 /** What the agent should do, and at its foot who does it, on which branch, where, and the press that starts it. */
 export function SentenceBox({ form, field, isAgain, makingSinceMs, uncommittedOf, onPress, nowMs }: SentenceBoxProps) {
   const t = useTranslations('workStatus.startWork');
+  const tool = useTranslations('workStatus.tool');
   const { box, press, isMaking, isWordless, canPress, place, edit } = form;
   const seconds = useSecondsSince(makingSinceMs);
   const isOff = form.unusable !== undefined;
@@ -47,7 +49,10 @@ export function SentenceBox({ form, field, isAgain, makingSinceMs, uncommittedOf
         }}
       />
       <div className="flex items-end gap-2 p-2">
-        {isOff || place === null ? <span className="flex-1" /> : (
+        {isOff ? <span className="flex-1" /> : place === null ? (
+          // Who takes the words stands there before a project is chosen; what else can be chosen depends on the project.
+          <span data-testid="work-box-agent" className="flex h-9 min-w-0 flex-1 items-center gap-1.5 px-2.5 text-body leading-body text-[color:var(--color-text-secondary)]"><AgentMark tool="claudeCode" size="control" />{tool('claudeCode')}</span>
+        ) : (
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
             {leadsThere ? null : <AgentChoice form={form} onChosen={writeOn} />}
             <BranchChoice form={form} uncommittedOf={uncommittedOf} onChosen={writeOn} nowMs={nowMs} />

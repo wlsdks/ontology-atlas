@@ -1022,7 +1022,8 @@
     },
     "list": {
       "projects": "프로젝트",
-      "folder": "프로젝트 폴더",
+      "openFolder": "프로젝트 폴더의 터미널 열기: {path}",
+      "notOpen": "열려 있지 않음",
       "newIn": "{project}에서 새 작업",
       "fold": "{project} 접기",
       "unfold": "{project} 펼치기",
