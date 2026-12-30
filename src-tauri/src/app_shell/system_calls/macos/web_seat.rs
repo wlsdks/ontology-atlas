@@ -358,7 +358,6 @@ pub(crate) struct Reading {
     pub(crate) can_go_back: bool,
     pub(crate) can_go_forward: bool,
     pub(crate) is_loading: bool,
-    pub(crate) has_keyboard: bool,
 }
 
 impl SeatedPage {
@@ -433,7 +432,6 @@ impl SeatedPage {
                 can_go_back: msg_send![&*page, canGoBack],
                 can_go_forward: msg_send![&*page, canGoForward],
                 is_loading: msg_send![&*page, isLoading],
-                has_keyboard: self.seat.has_focus(),
             }
         }
     }

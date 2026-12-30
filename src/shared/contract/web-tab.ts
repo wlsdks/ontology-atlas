@@ -21,20 +21,4 @@ export type PagePlace = { x: number, y: number, width: number, height: number,
  */
 radius: number, holes: Array<PageHole>, };
 
-export type PageState = {
-/**
- * While a page did not come, the address that was asked for.
- */
-address: string, title: string, canGoBack: boolean, canGoForward: boolean, isLoading: boolean,
-/**
- * What the person types goes to the page.
- */
-hasKeyboard: boolean, trouble: PageTrouble | null,
-/**
- * The address of a file the page wanted to save, which a tab never does.
- */
-refusedDownload: string | null, };
-
 export type PageStep = "back" | "forward" | "reload" | "stop";
-
-export type PageTrouble = "offline" | "no-answer" | "not-secure" | "stopped";

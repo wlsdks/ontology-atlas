@@ -1,9 +1,13 @@
 //! What a browser tab may ask for: `http` and `https` with a host. A typed word is never sent to a search
 //! engine, so nothing leaves the computer that the person did not write as an address.
 
+mod page_state;
+
 use std::fmt;
 
 use url::{Host, Url};
+
+pub use page_state::{PageState, PageTrouble};
 
 /// Longer than any address a person types or a page needs, and short enough to hold and to show.
 const LONGEST: usize = 8 * 1024;

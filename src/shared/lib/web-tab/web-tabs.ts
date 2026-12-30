@@ -1,4 +1,5 @@
-import type { PagePlace, PageState, PageStep } from '@/shared/contract/web-tab';
+import type { PageState } from '@/shared/contract/web-pages';
+import type { PagePlace, PageStep } from '@/shared/contract/web-tab';
 
 import type { NotOpened, WebTabLink } from './web-tab-link';
 
@@ -46,6 +47,8 @@ export function createWebTabs(link: WebTabLink): WebTabs {
   const places = new Map<string, TabsOfPlace>();
   const listeners = new Set<() => void>();
   let last = 0;
+  /** `null` until the first page is asked for: a person who opens none has nothing listened for. */
+  let said: ReadonlyMap<number, PageState> | null = null;
 
   const of = (place: string) => places.get(place) ?? NONE;
   const set = (place: string, next: TabsOfPlace) => {
@@ -62,13 +65,28 @@ export function createWebTabs(link: WebTabLink): WebTabs {
     set(place, { tabs: tabs.map((tab) => (tab.id === id ? { ...tab, ...to } : tab)), shown });
   };
 
+  const listens = () => {
+    if (said) return;
+    said = new Map();
+    link.listen((pages) => {
+      said = pages;
+      for (const { tabs } of [...places.values()]) {
+        for (const { id, page, state } of tabs) {
+          const now = page === null ? undefined : pages.get(page);
+          if (now && now !== state) change(id, { state: now });
+        }
+      }
+    });
+  };
+
   const opens = async (id: string, address: string, at: PagePlace) => {
-    const opened = await link.open(address, at, (state) => change(id, { state }));
+    listens();
+    const opened = await link.open(address, at);
     if (tabOf(id) === undefined) {
       if (typeof opened === 'number') link.close(opened);
       return false;
     }
-    if (typeof opened === 'number') change(id, { page: opened, isOpening: false });
+    if (typeof opened === 'number') change(id, { page: opened, isOpening: false, state: said?.get(opened) ?? null });
     else change(id, { isOpening: false, wentOutside: opened === null, refused: opened });
     return typeof opened === 'number';
   };

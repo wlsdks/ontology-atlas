@@ -3,17 +3,17 @@
 
 use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::{Rc, Weak};
+use std::sync::Arc;
 
-use tauri::WebviewWindow;
-use tauri::ipc::Channel;
+use tauri::{Manager as _, WebviewWindow};
 use tokio::sync::oneshot;
-use web_address::{WebAddress, may_go};
+use web_address::{PageState, PageTrouble, WebAddress, may_go};
 use wry::{
     NewWindowResponse, PageLoadEvent, PermissionResponse, WebView, WebViewBuilder,
     WebViewBuilderExtDarwin as _,
 };
 
-use super::{OpenedPage, PageHole, PagePlace, PageState, PageStep, PageTrouble, coded};
+use super::{HearsPages, OpenedPage, PageHole, PagePlace, PageStep, coded};
 use crate::app_shell::system_calls::macos::web_seat::{News, Rounded, Seat, SeatedPage, Within};
 use crate::app_shell::webview_verify::stays_out_of_sight;
 
@@ -25,13 +25,13 @@ thread_local! {
 
 struct Held {
     window: String,
-    number: u32,
     page: Rc<Page>,
 }
 
 struct Page {
     seated: OnceCell<SeatedPage>,
-    changed: Channel<PageState>,
+    number: u32,
+    hears: Arc<dyn Fn(u32, Option<PageState>) + Send + Sync>,
     told: RefCell<Option<PageState>>,
     /// What was asked for last, or the address that did not come.
     asked: RefCell<String>,
@@ -43,13 +43,15 @@ pub(super) fn open(
     window: &WebviewWindow,
     address: &WebAddress,
     place: &PagePlace,
-    changed: Channel<PageState>,
 ) -> Result<OpenedPage, String> {
     let not_opened = || coded("web-tab-not-opened", "");
     let seat = Seat::over(window, place.whole()).ok_or_else(not_opened)?;
+    let number = LAST.get().wrapping_add(1);
+    LAST.set(number);
     let page = Rc::new(Page {
         seated: OnceCell::new(),
-        changed,
+        number,
+        hears: Arc::clone(&window.state::<HearsPages>().0),
         told: RefCell::default(),
         asked: RefCell::new(address.to_string()),
         trouble: Cell::new(None),
@@ -71,12 +73,9 @@ pub(super) fn open(
     });
     let _ = page.seated.set(seated.ok_or_else(not_opened)?);
     page.tell();
-    let number = LAST.get().wrapping_add(1);
-    LAST.set(number);
     PAGES.with_borrow_mut(|pages| {
         pages.push(Held {
             window: window.label().to_owned(),
-            number,
             page,
         });
     });
@@ -191,25 +190,28 @@ pub(super) fn picture(
 }
 
 pub(super) fn close(window: &WebviewWindow, number: u32) {
-    ends(|held| held.window == window.label() && held.number == number);
+    ends(|held| held.window == window.label() && held.page.number == number);
 }
 
-pub(super) fn close_all(window: &str) {
-    ends(|held| held.window == window);
+/// The numbers of those it ended.
+pub(super) fn close_all(window: &str) -> Vec<u32> {
+    ends(|held| held.window == window)
 }
 
-fn ends(goes: impl Fn(&Held) -> bool) {
+fn ends(goes: impl Fn(&Held) -> bool) -> Vec<u32> {
     let gone: Vec<Held> =
         PAGES.with_borrow_mut(|pages| pages.extract_if(.., |held| goes(held)).collect());
+    let numbers = gone.iter().map(|held| held.page.number).collect();
     // Outside the borrow: a view that goes may still tell of a change.
     drop(gone);
+    numbers
 }
 
 fn page_of(window: &WebviewWindow, number: u32) -> Result<Rc<Page>, String> {
     PAGES.with_borrow(|pages| {
         pages
             .iter()
-            .find(|held| held.window == window.label() && held.number == number)
+            .find(|held| held.window == window.label() && held.page.number == number)
             .map(|held| Rc::clone(&held.page))
             .ok_or_else(|| coded("web-tab-gone", ""))
     })
@@ -293,12 +295,12 @@ impl Page {
             can_go_back: now.can_go_back || is_behind,
             can_go_forward: now.can_go_forward,
             is_loading: now.is_loading && trouble.is_none(),
-            has_keyboard: now.has_keyboard,
+            has_keyboard: seated.seat().has_focus(),
             trouble,
             refused_download: self.refused_download.borrow().clone(),
         };
         if self.told.borrow().as_ref() != Some(&state) {
-            let _ = self.changed.send(state.clone());
+            (self.hears)(self.number, Some(state.clone()));
             self.told.replace(Some(state));
         }
     }

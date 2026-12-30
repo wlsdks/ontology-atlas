@@ -8708,6 +8708,7 @@ dependencies = [
 name = "web-address"
 version = "0.1.0"
 dependencies = [
+ "atlas-contract",
  "url",
 ]
 

@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 
-import type { PagePlace, PageState } from '@/shared/contract/web-tab';
+import type { PageState } from '@/shared/contract/web-pages';
+import type { PagePlace } from '@/shared/contract/web-tab';
 
 import type { WebTabLink } from './web-tab-link';
 import { createWebTabs } from './web-tabs';
@@ -9,7 +10,7 @@ const AT: PagePlace = { x: 0, y: 0, width: 800, height: 600, radius: 0, holes: [
 const STATE: PageState = { address: 'http://localhost:3000/', title: 'Shop', canGoBack: false, canGoForward: false, isLoading: false, hasKeyboard: false, trouble: null, refusedDownload: null };
 
 function fake(opens: () => ReturnType<WebTabLink['open']> = async () => 7) {
-  const link = { open: vi.fn<WebTabLink['open']>(opens), go: vi.fn(async () => null), step: vi.fn(), place: vi.fn(), focus: vi.fn(), picture: vi.fn(async () => null), close: vi.fn(), openInOwnBrowser: vi.fn() } satisfies WebTabLink;
+  const link = { open: vi.fn<WebTabLink['open']>(opens), listen: vi.fn<WebTabLink['listen']>(), go: vi.fn(async () => null), step: vi.fn(), place: vi.fn(), focus: vi.fn(), picture: vi.fn(async () => null), close: vi.fn(), openInOwnBrowser: vi.fn() } satisfies WebTabLink;
   return { link, tabs: createWebTabs(link) };
 }
 
@@ -35,11 +36,14 @@ it('keeps what the page says of itself, also before the answer names the page', 
   tabs.add('task');
   const { id } = tabs.of('task').tabs[0]!;
   const opened = tabs.go(id, '3000', AT);
-  link.open.mock.calls[0]![2](STATE);
-  expect(tabs.of('task').tabs[0]).toMatchObject({ page: null, isOpening: true, state: { title: 'Shop' } });
+  const says = link.listen.mock.calls[0]![0];
+  says(new Map([[3, STATE]]));
+  expect(tabs.of('task').tabs[0]).toMatchObject({ page: null, isOpening: true });
   answer(3);
   await opened;
-  expect(tabs.of('task').tabs[0]).toMatchObject({ page: 3, isOpening: false });
+  expect(tabs.of('task').tabs[0]).toMatchObject({ page: 3, isOpening: false, state: { title: 'Shop' } });
+  says(new Map([[3, { ...STATE, title: 'Cart' }]]));
+  expect(tabs.of('task').tabs[0]).toMatchObject({ state: { title: 'Cart' } });
 });
 
 it('ends a page that came after its tab was closed', async () => {

@@ -1,6 +1,8 @@
-import { Channel } from '@tauri-apps/api/core';
+import { isTauri } from '@tauri-apps/api/core';
 
-import type { OpenedPage, PageState } from '@/shared/contract/web-tab';
+import type { PageState } from '@/shared/contract/web-pages';
+import type { OpenedPage } from '@/shared/contract/web-tab';
+import { openStream } from '@/shared/lib/atlas-client/open-stream';
 import { hostPlatformFrom } from '@/shared/lib/desktop-shell/host-platform';
 import { parseNativeError } from '@/shared/lib/desktop-shell/native-error';
 import { nativeInvoke } from '@/shared/lib/desktop-shell/native-invoke';
@@ -17,14 +19,32 @@ const tell = (command: string, given: Record<string, unknown>) => void nativeInv
 
 /** Calls the commands of `src-tauri/src/app_shell/web_tab.rs`. No address is logged on either side. */
 export const webTabLink: WebTabLink = {
-  async open(address, place, onChange) {
+  async open(address, place) {
     const invoke = nativeInvoke();
     if (!invoke) return 'not-opened';
     try {
-      return (await invoke<OpenedPage>('web_tab_open', { address, place, changed: new Channel<PageState>(onChange) })).page;
+      return (await invoke<OpenedPage>('web_tab_open', { address, place })).page;
     } catch (error) {
       return whyNot(error);
     }
+  },
+  listen(hears) {
+    if (!isTauri()) return;
+    let pages = new Map<number, PageState>();
+    openStream('web_pages', {}, {
+      onSnapshot: (snapshot) => {
+        pages = new Map(snapshot.pages.map(({ page, state }) => [page, state]));
+        hears(pages);
+      },
+      onItem: (item) => {
+        pages = new Map(pages);
+        if (item.kind === 'closed') pages.delete(item.page);
+        else pages.set(item.standing.page, item.standing.state);
+        hears(pages);
+      },
+      // It ends with the app alone: the list lives as long as Rust does.
+      onFailed: () => undefined,
+    });
   },
   async go(page, address) {
     try {

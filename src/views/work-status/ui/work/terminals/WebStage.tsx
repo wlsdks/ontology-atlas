@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Mous
 import { ArrowLeft, ArrowRight, Globe, RotateCw, SquareArrowOutUpRight, X } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import type { PageState } from '@/shared/contract/web-tab';
+import type { PageState } from '@/shared/contract/web-pages';
 import { isApplePlatform } from '@/shared/lib/keyboard/command-key';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';

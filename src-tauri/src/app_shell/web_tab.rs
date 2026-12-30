@@ -6,12 +6,13 @@
     reason = "Tauri commands take owned arguments"
 )]
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use atlas_contract::{List, wire};
-use tauri::WebviewWindow;
-use tauri::ipc::{Channel, Response};
-use web_address::WebAddress;
+use tauri::ipc::Response;
+use tauri::{Manager, WebviewWindow};
+use web_address::{PageState, WebAddress};
 
 use crate::coded_error::coded;
 
@@ -67,31 +68,8 @@ pub(crate) struct OpenedPage {
     page: Option<u32>,
 }
 
-#[wire(output)]
-#[derive(Clone, PartialEq, Eq)]
-pub(crate) struct PageState {
-    /// While a page did not come, the address that was asked for.
-    address: String,
-    title: String,
-    can_go_back: bool,
-    can_go_forward: bool,
-    is_loading: bool,
-    /// What the person types goes to the page.
-    has_keyboard: bool,
-    trouble: Option<PageTrouble>,
-    /// The address of a file the page wanted to save, which a tab never does.
-    refused_download: Option<String>,
-}
-
-#[wire(output)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum PageTrouble {
-    Offline,
-    NoAnswer,
-    NotSecure,
-    /// The program that drew it ended.
-    Stopped,
-}
+/// Hears what the page of a number says of itself; `None` once it is closed.
+pub(crate) struct HearsPages(pub(crate) Arc<dyn Fn(u32, Option<PageState>) + Send + Sync>);
 
 /// Opens what a person typed. `place` is where the page will stand; it shows once `web_tab_place` says so.
 #[tauri::command]
@@ -99,9 +77,8 @@ pub(crate) fn web_tab_open(
     window: WebviewWindow,
     address: String,
     place: PagePlace,
-    changed: Channel<PageState>,
 ) -> Result<OpenedPage, String> {
-    pages::open(&window, &read(&address)?, &place, changed)
+    pages::open(&window, &read(&address)?, &place)
 }
 
 #[tauri::command]
@@ -147,11 +124,14 @@ pub(crate) async fn web_tab_picture(window: WebviewWindow, page: u32) -> Result<
 #[tauri::command]
 pub(crate) fn web_tab_close(window: WebviewWindow, page: u32) {
     pages::close(&window, page);
+    (window.state::<HearsPages>().0)(page, None);
 }
 
 /// Ends every page of the window: Atlas's own page went or loads anew, and with it what held their tabs.
-pub(crate) fn close_all(window: &str) {
-    pages::close_all(window);
+pub(crate) fn close_all<R: tauri::Runtime>(app: &impl Manager<R>, window: &str) {
+    for page in pages::close_all(window) {
+        (app.state::<HearsPages>().0)(page, None);
+    }
 }
 
 fn read(address: &str) -> Result<WebAddress, String> {

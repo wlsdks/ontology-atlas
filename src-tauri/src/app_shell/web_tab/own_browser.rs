@@ -2,17 +2,15 @@
 //! neither system is proven. The person's own browser opens instead.
 
 use tauri::WebviewWindow;
-use tauri::ipc::Channel;
 use tokio::sync::oneshot;
 use web_address::WebAddress;
 
-use super::{OpenedPage, PagePlace, PageState, PageStep, coded};
+use super::{OpenedPage, PagePlace, PageStep, coded};
 
 pub(super) fn open(
     _: &WebviewWindow,
     address: &WebAddress,
     _: &PagePlace,
-    _: Channel<PageState>,
 ) -> Result<OpenedPage, String> {
     // Its own refusal names the address, which this one leaves out.
     crate::app_shell::open_external_url(address.to_string())
@@ -42,7 +40,9 @@ pub(super) fn picture(_: &WebviewWindow, _: u32, tells: oneshot::Sender<Option<V
 
 pub(super) fn close(_: &WebviewWindow, _: u32) {}
 
-pub(super) fn close_all(_: &str) {}
+pub(super) fn close_all(_: &str) -> Vec<u32> {
+    Vec::new()
+}
 
 fn no_page() -> String {
     coded("web-tab-gone", "")

@@ -5,7 +5,7 @@ use std::path::Path;
 
 use atlas_contract::page_types::PageTypes;
 
-use super::{OpenedPage, PagePlace, PageState, PageStep};
+use super::{OpenedPage, PagePlace, PageStep};
 
 const GENERATED: &str = "src/shared/contract/web-tab.ts";
 const COMMAND: &str = "ATLAS_WRITE_CONTRACT=1 cargo test --manifest-path src-tauri/Cargo.toml -p ontology-atlas --lib generated_types";
@@ -16,7 +16,6 @@ fn the_committed_typescript_matches_the_rust_types() {
         .shared::<PagePlace>()
         .shared::<PageStep>()
         .shared::<OpenedPage>()
-        .shared::<PageState>()
         .text(COMMAND);
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("..")
