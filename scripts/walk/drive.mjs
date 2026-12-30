@@ -141,9 +141,9 @@ export class Drive {
     }
   }
 
-  async shot(name) {
+  async shot(name, op = "shot", fields = {}) {
     const [raw, picture] = [path.join(this.shots, `${name}.tiff`), path.join(this.shots, `${name}.png`)];
-    await this.send("shot", { path: raw });
+    await this.send(op, { ...fields, path: raw });
     this.pictures.push(run("/usr/bin/sips", ["-s", "format", "png", raw, "--out", picture]).finally(() => rmSync(raw, { force: true })));
     return picture;
   }
@@ -241,6 +241,22 @@ export const STEPS = {
     await wait(PLACED_AFTER_MS);
     const now = JSON.parse(await drive.send("place", { chars: state }));
     return { ...now, seenByPage: (await drive.page("return document.visibilityState")) === "visible" };
+  },
+  /** The page of the browser tab on show, which is no part of Atlas's: `js:<body>`, `key:Meta+w`, `type:<text>`, `focus`, `shot:<name>`, or `hit:x,y` for what a press there would reach. */
+  web: async (drive, act) => {
+    const [, what, argument] = /^(js|key|type|focus|shot|hit):?(.*)$/s.exec(act) ?? [];
+    const send = (chars, fields) => drive.send("web", { chars, ...fields }).then(JSON.parse);
+    if (what === "js") return send("js", { path: /\breturn\b/.test(argument) ? `(()=>{${argument}})()` : argument });
+    if (what === "type") return send("text", { path: argument });
+    if (what === "focus") return send("focus");
+    if (what === "key") {
+      const { chars, ...rest } = parseKey(argument);
+      return send("key", { path: chars, ...rest });
+    }
+    if (what === "shot") return drive.shot(argument, "web", { chars: "shot" });
+    if (what !== "hit") throw new Error(`web:${act}: use js, key, type, focus, shot or hit`);
+    const [x, y] = point(argument);
+    return send("hit", { x, y });
   },
   /** Closes the window as its red button does. */
   close: (drive) => drive.send("close").then(() => "asked"),
