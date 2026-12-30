@@ -25,6 +25,7 @@ pub fn app_with_tasks(folders: Option<Vec<PathBuf>>) -> tauri::App<MockRuntime> 
     let app = tauri::test::mock_app();
     app.manage(NeedsOfRunning {
         open_task_folders: Arc::new(Vec::new),
+        in_project_terminals: Arc::new(Vec::new),
         task_folders: Arc::new(move || folders.clone()),
         #[cfg(not(windows))]
         turns_of_an_offer: Turns::shared_with_nobody(),

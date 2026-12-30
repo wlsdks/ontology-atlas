@@ -19,7 +19,7 @@ declare module '@/shared/lib/atlas-client/call' {
     work_status_activity: { kind: 'fetch'; input: WorkStatusActivityInput; output: WorktreeActivity | null; code: never };
     /** A stamp for each worktree that moves when it commits, switches branch or stages a change, when its branch is pushed and when the base moves. */
     work_status_activity_stamps: { kind: 'fetch'; input: WorkStatusActivityStampsInput; output: { [key in string]: string } | null; code: never };
-    /** What each Claude Code session in the repository's worktrees or an open started task says of itself, and how the last read of the list went. */
+    /** What each Claude Code session in the repository's worktrees, an open started task or a terminal of a project's folder says of itself, and how the last read of the list went. */
     work_status_agent_sessions: { kind: 'fetch'; input: WorkStatusAgentSessionsInput; output: AgentSessionsRead | null; code: never };
     /** The icon of an app that a program of the last reading belongs to. */
     work_status_app_icon: { kind: 'fetch'; input: WorkStatusAppIconInput; output: ProgramIcon; code: never };

@@ -242,3 +242,24 @@ test('makes the list as wide as the person drags it, with the bar over it, and k
   await edge.dblclick();
   await expect.poll(width).toBe(280);
 });
+
+test('lists the agent of a terminal in a project that is not in front, and opens its tab', async ({ page }) => {
+  const world = monitorWorld(Date.now(), [FIVE[0]!]);
+  await threeOpen(page, {}, { tasks: [], inOtherProject: { folder: `${DEV}/blog`, session: { ...world.sessions[0]!, pid: 7301, state: 'waitingAnswer', name: undefined } } });
+  await toWork(page);
+  const blog = page.getByTestId('work-project-group').nth(2);
+  await blog.getByTestId('work-project-row').click();
+  await expect(page.getByTestId('work-tabs')).toBeVisible();
+  await page.getByTestId('work-project-row').nth(1).click();
+
+  const row = blog.getByTestId('work-row');
+  await expect(row).toHaveCount(1);
+  await expect(row).toHaveAttribute('data-waits', 'true');
+  await expect(row.getByRole('button').first(), 'without a name it goes by its tool').toHaveAttribute('title', /^Claude Code/);
+  await expect(row.locator('[data-stem]')).toHaveAttribute('data-stem', 'own');
+  await expect(page.getByTestId('work-row'), 'under no other project').toHaveCount(1);
+
+  await row.getByRole('button').first().click();
+  await expect(row.getByRole('button').first()).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByTestId('work-tabs').getByRole('tab', { selected: true })).toBeVisible();
+});
