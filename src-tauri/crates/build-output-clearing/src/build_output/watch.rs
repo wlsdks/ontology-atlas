@@ -130,7 +130,7 @@ impl BuildOutput {
         if keep.holds(free) {
             watched = Watched::from_now();
         } else if watched.looks_again_at.is_none_or(|at| Instant::now() >= at)
-            && !self.is_clearing()
+            && !self.is_clearing_anywhere()
         {
             // Told before a clear that can take minutes.
             self.tell_watched(repository, watched);
@@ -179,8 +179,8 @@ impl BuildOutput {
         })
     }
 
-    fn is_clearing(&self) -> bool {
-        self.phase().is_some()
+    fn is_clearing_anywhere(&self) -> bool {
+        !self.now().clearing.is_empty()
     }
 
     fn free_of(&self, root: &Path) -> Option<FreeBytes> {
@@ -221,7 +221,7 @@ impl Clear<'_> {
                 Err(RuleHalt::Refused(refused)) => Some(refused.code()),
             };
             if let Some(why) = why {
-                if self.of.is_quitting() || self.of.is_clearing() {
+                if self.of.is_quitting() || self.of.is_clearing_anywhere() {
                     return Left::Something;
                 }
                 log::warn!("build output was not cleared by the rule: {why}");
@@ -251,7 +251,7 @@ impl Clear<'_> {
     fn ending_once_space_shows(&self, ended_before: u64) -> Option<ClearEnding> {
         let settles_for = self.of.0.settles_for;
         let pause = settles_for / 30;
-        while self.of.is_clearing() && !self.of.is_quitting() {
+        while self.of.phase(self.repository).is_some() && !self.of.is_quitting() {
             std::thread::sleep(pause);
         }
         if self.clears_ended() == ended_before {

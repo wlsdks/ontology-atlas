@@ -2,6 +2,7 @@
 //! on it.
 
 use std::collections::HashSet;
+use std::ffi::CStr;
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -82,12 +83,13 @@ impl Computer for StandIn {
         &self,
         folders: &[PathBuf],
         left_out: &[PathBuf],
+        apart: Option<&CStr>,
         should_stop: &dyn Fn() -> bool,
     ) -> io::Result<Option<Held>> {
         if let Some(act) = &mut *self.at_size.lock().expect("nobody panicked with it") {
             act(folders.first().expect("a folder to measure"));
         }
-        let read = machine_calls::disk::held_alone(folders, left_out, should_stop)?;
+        let read = machine_calls::disk::held_alone(folders, left_out, apart, should_stop)?;
         Ok(read.map(|held| held.times(SCALE)))
     }
 

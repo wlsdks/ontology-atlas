@@ -23,7 +23,7 @@ use tauri::Manager;
 use super::computer::Computer;
 use super::measuring::figure_of;
 use super::rule::RuleStore;
-use super::stand_in::{DISK, FILE_BYTES, StandIn, age, built, on_a_made_up_disk, write};
+use super::stand_in::{DISK, FILE_BYTES, SCALE, StandIn, age, built, on_a_made_up_disk, write};
 use super::{Amount, BuildOutput, BuildOutputStep, BuildOutputToClear, Folder, FolderNotCleared};
 use crate::test_folder::TestFolder;
 use agents_at_work::atlas_in_tests::MINT;
@@ -1001,6 +1001,47 @@ fn a_worktree_says_why_build_output_of_it_stays() {
 }
 
 #[test]
+fn build_output_that_stays_is_told_beside_what_goes() {
+    let desk = desk();
+    let main = desk.main();
+    let before = desk.on_disk("main");
+    assert_eq!(before["stayingOutputBytes"], 0);
+    let goes = built(&main.join("target/debug"), 3 * HOUR);
+    let used = built(&main.join("target/used"), HOUR / 2);
+    let small = main.join("target/small");
+    fs::create_dir_all(small.join("deps")).unwrap();
+    fs::write(small.join(".cargo-lock"), "").unwrap();
+    fs::write(small.join("deps/app.d"), vec![7; 4096]).unwrap();
+    age(&small, 3 * HOUR);
+    let small_bytes = 4096 * SCALE;
+
+    let told = desk.on_disk("main");
+    assert_eq!(told["wholeProfileBytes"], 3 * FILE_BYTES);
+    assert_eq!(told["stayingOutputBytes"], 3 * FILE_BYTES + small_bytes);
+    let held = |told: &Value| told["heldBytes"].as_u64().unwrap();
+    // The two programs beside the build parts are neither.
+    assert_eq!(held(&told) - held(&before), 8 * FILE_BYTES + small_bytes);
+
+    // A build at work, with Cargo's lock held: it is read without the lock, and nothing moves.
+    let lock = File::open(used.join(".cargo-lock")).unwrap();
+    lock.try_lock().unwrap();
+    desk.runs("cargo", None, main.join("src"));
+    let building = desk.on_disk("main");
+    assert_eq!(building["wholeProfileBytes"], 0);
+    assert_eq!(building["stayingOutputBytes"], 6 * FILE_BYTES + small_bytes);
+    assert_eq!(building["heldBytes"], told["heldBytes"], "each file once");
+    assert_eq!(building["outputStays"], "in-use");
+    assert!(goes.join("deps").exists() && used.join("deps").exists());
+    let refused = desk.offer("whole-profile").unwrap_err();
+    assert_eq!(refused["code"], "build-output-nothing-to-clear");
+
+    *desk.computer.other_volume.lock().unwrap() = Some(main.join("target/elsewhere"));
+    built(&main.join("target/elsewhere"), 3 * HOUR);
+    let elsewhere = desk.on_disk("main")["stayingOutputBytes"].clone();
+    assert_eq!(elsewhere, building["stayingOutputBytes"], "not read apart");
+}
+
+#[test]
 fn an_ask_for_the_worktrees_takes_over_a_reading_of_build_output_alone() {
     let desk = desk();
     built(&desk.main().join("target/debug"), 3 * HOUR);
@@ -1602,4 +1643,275 @@ fn the_choice_has_its_line_and_no_path_in_it() {
     assert_eq!(log[0]["will"]["before-gb"], 0);
     assert_eq!(log[0]["will"]["keep-free-gb"], 200);
     assert!(!log[0].to_string().contains("main"), "{}", log[0]);
+}
+
+/// A repository beside the desk's, with a build that can go.
+fn beside(desk: &Desk, name: &str) -> PathBuf {
+    let folder = desk.folder.join(name);
+    fs::create_dir(&folder).unwrap();
+    git(&folder, &["init", "-q"]);
+    fs::write(folder.join("Cargo.toml"), "[workspace]\n").unwrap();
+    fs::write(folder.join(".gitignore"), "target/\n").unwrap();
+    git(&folder, &["add", "."]);
+    git(&folder, &["commit", "-qm", "one"]);
+    folder
+}
+
+/// The paths told from `root` while `chosen` alone is granted.
+fn told_elsewhere(desk: &Desk, root: &Path, chosen: &[&Path]) -> Vec<PathBuf> {
+    let chosen: Vec<_> = chosen.iter().map(|folder| folder.to_path_buf()).collect();
+    let _grant = granted_vault::EnforcedScope::granting(&chosen);
+    let told = desk.build_output.elsewhere(root);
+    assert!(!told.has_more);
+    let paths = told.repositories.into_iter().map(|one| one.path.into());
+    paths.collect()
+}
+
+#[test]
+fn another_opened_repository_is_told_once_by_a_path_that_can_be_handed_back() {
+    let desk = desk();
+    let shop = beside(&desk, "shop");
+    let aside = desk.folder.join("aside");
+    git(&shop, &["worktree", "add", "-q", "../aside"]);
+    let map = shop.join("docs");
+    fs::create_dir(&map).unwrap();
+    let bakery = beside(&desk, "Bakery");
+    let main = desk.main();
+    let chosen = [&main, &map, &aside, &shop, &bakery].map(PathBuf::as_path);
+    let told = told_elsewhere(&desk, &main, &chosen);
+    assert_eq!(told, [bakery, shop.clone()], "by name, the main checkout");
+    assert_eq!(
+        told_elsewhere(&desk, &desk.main(), &[&aside]),
+        [aside],
+        "its main checkout is not granted"
+    );
+
+    let _grant = granted_vault::EnforcedScope::granting(std::slice::from_ref(&shop));
+    let told = desk.build_output.elsewhere(&desk.main());
+    let [one] = &told.repositories[..] else {
+        panic!("{told:?}");
+    };
+    assert_eq!(one.name, "shop");
+    assert!(one.shown_path.ends_with("/shop"));
+    built(&shop.join("target/debug"), 3 * HOUR);
+    assert_eq!(offered_from(&desk, Path::new(&one.path)), 1);
+}
+
+#[test]
+fn the_repository_on_screen_is_never_told_by_any_of_its_worktrees() {
+    let desk = desk();
+    let map = desk.main().join("docs");
+    fs::create_dir(&map).unwrap();
+    let (main, other) = (desk.main(), desk.other());
+    let of_it: [&Path; 3] = [&main, &other, &map];
+    for root in of_it {
+        assert!(told_elsewhere(&desk, root, &of_it).is_empty(), "{root:?}");
+    }
+}
+
+#[test]
+fn a_folder_that_cannot_be_read_from_here_is_not_told() {
+    let desk = desk();
+    let shop = beside(&desk, "shop");
+    let told = |chosen: &Path| told_elsewhere(&desk, &desk.main(), &[chosen]);
+    assert_eq!(told(&shop).len(), 1);
+
+    let plain = desk.folder.join("plain");
+    fs::create_dir(&plain).unwrap();
+    assert!(told(&plain).is_empty(), "no Git repository");
+    assert!(told(&desk.folder.join("gone")).is_empty(), "not there");
+
+    let map = shop.join("docs");
+    fs::create_dir(&map).unwrap();
+    assert!(told(&map).is_empty(), "the repository is not granted");
+
+    git(&shop, &["worktree", "add", "-q", "../aside"]);
+    let copy = desk.folder.join("copy");
+    fs::create_dir(&copy).unwrap();
+    fs::copy(desk.folder.join("aside/.git"), copy.join(".git")).unwrap();
+    assert!(told(&copy).is_empty(), "a copied worktree");
+
+    desk.computer.is_apfs.store(false, SeqCst);
+    assert!(told(&shop).is_empty(), "another kind of disk");
+}
+
+#[test]
+fn no_more_repositories_are_told_than_a_page_can_hold() {
+    let desk = desk();
+    let made = |n: usize| {
+        let folder = desk.folder.join(format!("many-{n:02}"));
+        for part in ["objects", "refs"] {
+            fs::create_dir_all(folder.join(".git").join(part)).unwrap();
+        }
+        fs::write(folder.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+        folder
+    };
+    let folders: Vec<_> = (0..=super::elsewhere::MOST).map(made).collect();
+    let told = |folders: &[PathBuf]| {
+        let _grant = granted_vault::EnforcedScope::granting(folders);
+        let told = desk.build_output.elsewhere(&desk.main());
+        (told.repositories.len(), told.has_more)
+    };
+    assert_eq!(told(&folders), (super::elsewhere::MOST, true));
+    assert_eq!(told(&folders[1..]), (super::elsewhere::MOST, false));
+}
+
+#[test]
+fn nothing_is_measured_when_repositories_are_told() {
+    let desk = desk();
+    let shop = beside(&desk, "shop");
+    built(&shop.join("target/debug"), 3 * HOUR);
+    *desk.computer.at_size.lock().unwrap() = Some(Box::new(|folder| panic!("{folder:?}")));
+    assert_eq!(told_elsewhere(&desk, &desk.main(), &[&shop]).len(), 1);
+    assert!(desk.build_output.now().measuring.is_none());
+}
+
+#[test]
+fn a_clear_in_another_repository_takes_nothing_here_and_leaves_both_rules() {
+    let desk = desk();
+    let here = built(&desk.main().join("target/debug"), 9 * HOUR);
+    let shop = beside(&desk, "shop");
+    let there = built(&shop.join("target/debug"), 3 * HOUR);
+    desk.set_rule(&json!("gb100")).unwrap();
+    let figure_here = desk.at_rest(true)["figure"].clone();
+
+    let input = json!({ "repositoryPath": shop, "step": "whole-profile" });
+    let asked = json!({ "ask": "offer", "input": input });
+    let offer = desk.ask("build_output_clear", &asked).unwrap();
+    assert_eq!(offer["shown"]["worktreeIds"], json!(["main"]));
+    desk.press(&offer);
+
+    assert!(!there.join("deps").exists());
+    assert!(here.join("deps").exists() && here.join("incremental").exists());
+    let told = desk.read(false);
+    assert_eq!(told["figure"], figure_here);
+    assert!(told["lastClear"].is_null() && told["clearing"].is_null());
+    let rule = |root: &Path| desk.build_output.rule_of(root).unwrap();
+    assert_eq!(rule(&desk.main()), Some(Amount::Gb100));
+    assert_eq!(rule(&shop), None);
+}
+
+#[test]
+fn a_clear_in_another_repository_ends_no_reading_here_and_refuses_none() {
+    let desk = desk();
+    built(&desk.main().join("target/debug"), 3 * HOUR);
+    let shop = beside(&desk, "shop");
+    built(&shop.join("target/debug"), 3 * HOUR);
+    let reading = |root: &Path| {
+        let now = desk.build_output.now();
+        let one = now.measuring.as_ref().filter(|one| one.root == root);
+        one.map(|one| one.given_up.clone())
+    };
+    let budget = Budget::of(Duration::from_secs(20));
+    let step = BuildOutputStep::Incremental;
+    let offer = desk
+        .build_output
+        .offer_folders(&shop, step, &|_| true, &budget);
+    let offer = offer.ok().unwrap();
+    let one_at_a_time = desk.build_output.0.reads_one.lock().unwrap();
+    desk.build_output.read(&desk.main(), true, true);
+    let here = reading(&desk.main()).unwrap();
+    offer.targets[0].0.look().unwrap();
+    assert!(!here.load(SeqCst), "it goes on beside the clear");
+    desk.build_output.read(&shop, true, true);
+    assert!(reading(&shop).is_none(), "folders go there");
+    here.store(true, SeqCst);
+    desk.build_output.now().measuring = None;
+    desk.build_output.read(&desk.main(), true, true);
+    assert!(reading(&desk.main()).is_some(), "asked during the clear");
+    drop(offer);
+    assert!(reading(&desk.main()).is_some(), "still when it ended");
+    drop(one_at_a_time);
+    assert!(!desk.at_rest(false)["figure"]["worktrees"].is_null());
+}
+
+#[test]
+fn clears_in_two_repositories_at_once_end_each_by_itself() {
+    let desk = desk();
+    built(&desk.main().join("target/debug"), 3 * HOUR);
+    built(&desk.main().join("target/release"), 2 * HOUR);
+    let shop = beside(&desk, "shop");
+    let there = built(&shop.join("target/debug"), 3 * HOUR);
+    let budget = Budget::of(Duration::from_secs(20));
+    let offer = |root: &Path| {
+        let step = BuildOutputStep::Incremental;
+        let of = &desk.build_output;
+        of.offer_folders(root, step, &|_| true, &budget)
+            .ok()
+            .unwrap()
+    };
+    let clear = |(folder, seen): &(Folder, SystemTime)| {
+        folder.look().unwrap();
+        matches!(folder.clear(*seen), act_door::Became::Done(_))
+    };
+    let here = offer(&desk.main());
+    assert!(clear(&here.targets[0]));
+    let elsewhere = offer(&shop);
+    assert!(clear(&elsewhere.targets[0]));
+    drop(elsewhere);
+    assert!(!there.join("incremental").exists());
+    let ask = json!({ "repositoryPath": shop, "readsFigure": false, "readsWorktrees": false });
+    let since = Instant::now();
+    loop {
+        let told = desk.ask("build_output_read", &ask).unwrap();
+        if told["clearing"].is_null() {
+            assert_eq!(told["lastClear"]["ending"]["kind"], "cleared");
+            break;
+        }
+        assert!(since.elapsed() < Duration::from_secs(20), "{told}");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(desk.read(false)["clearing"]["phase"], "clearing");
+    assert!(clear(&here.targets[1]), "the other clear stopped nothing");
+}
+
+#[test]
+fn an_ask_of_one_repository_keeps_no_figure_of_another() {
+    let desk = desk();
+    let shop = beside(&desk, "shop");
+    desk.read(false);
+    let since = Instant::now();
+    desk.build_output.measure(&shop, false);
+    while desk.build_output.now().measuring.is_some() {
+        assert!(since.elapsed() < Duration::from_secs(20));
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let told = desk.build_output.read(&shop, false, false);
+    let told = serde_json::to_value(told).unwrap();
+    assert!(told["figure"].is_null(), "nobody asked after it");
+}
+
+#[test]
+fn a_worktree_tells_its_installed_packages_as_a_part_of_what_it_holds() {
+    let desk = desk();
+    git(&desk.main(), &["worktree", "add", "-q", "inner"]);
+    let main = desk.main();
+    let before = desk.on_disk("main");
+    assert_eq!(before["nodeModulesBytes"], 0);
+    let profile = built(&main.join("target/debug"), 3 * HOUR);
+    write(&main.join("node_modules/a/index.js"));
+    write(&main.join("node_modules/a/node_modules/b/index.js"));
+    write(&main.join("app/node_modules/c/index.js"));
+    write(&main.join("app/index.js"));
+    write(&main.join("inner/node_modules/of-inner.js"));
+    write(&main.join("target/package/node_modules/of-the-build.js"));
+    write(&profile.join("deps/node_modules/of-the-build.js"));
+    // As pnpm does with its store.
+    write(&desk.folder.join("store/linked.js"));
+    write(&desk.folder.join("store/cloned.js"));
+    let app = main.join("app/node_modules");
+    fs::hard_link(desk.folder.join("store/linked.js"), app.join("linked.js")).unwrap();
+    fs::copy(desk.folder.join("store/cloned.js"), app.join("cloned.js")).unwrap();
+    age(&profile, 3 * HOUR);
+
+    let after = desk.on_disk("main");
+    assert_eq!(after["nodeModulesBytes"], 3 * FILE_BYTES);
+    let held = |told: &Value| told["heldBytes"].as_u64().unwrap();
+    assert_eq!(held(&after) - held(&before), 10 * FILE_BYTES);
+    assert_eq!(after["wholeProfileBytes"], 4 * FILE_BYTES);
+    assert_eq!(desk.on_disk("inner")["nodeModulesBytes"], FILE_BYTES);
+
+    *desk.computer.other_volume.lock().unwrap() = Some(main.join("inner"));
+    let elsewhere = desk.on_disk("inner");
+    assert!(elsewhere["heldBytes"].is_null() && elsewhere["nodeModulesBytes"].is_null());
 }

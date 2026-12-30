@@ -26,17 +26,20 @@ pub fn volume(path: &Path) -> io::Result<Volume> {
 
 /// What the disk gains when `folders` go: the bytes of each file that no other file shares with it
 /// (`ATTR_CMNEXT_PRIVATESIZE`) and of which every hard link lies in one of them. So never more than it
-/// gains. A folder that is not there holds nothing, and one of `left_out` below them is not entered. `None`
-/// once `should_stop` says so, asked for each folder below. A folder on another volume, or one that cannot
-/// be read, is an error. O(files).
+/// gains. A folder that is not there holds nothing, and one of `left_out` below them is not entered. What
+/// lies below in a folder named `apart` is told by itself too ([`Held::apart`]). `None` once `should_stop`
+/// says so, asked for each folder below. A folder on another volume, or one that cannot be read, is an
+/// error. O(files).
 pub fn held_alone(
     folders: &[PathBuf],
     left_out: &[PathBuf],
+    apart: Option<&CStr>,
     should_stop: &dyn Fn() -> bool,
 ) -> io::Result<Option<Held>> {
     let left_out = left_out.iter().filter_map(|folder| stat(folder).ok());
     let mut held = HeldAlone {
         should_stop,
+        apart,
         buffer: vec![0; BUFFER_BYTES],
         volume: None,
         left_out: left_out.map(|folder| folder.st_ino).collect(),
@@ -45,7 +48,7 @@ pub fn held_alone(
     for folder in folders {
         let is_whole = match open(folder, FOLDER, Mode::empty()) {
             Err(Errno::NOENT) => true,
-            folder => held.add(&folder?)?,
+            folder => held.add(&folder?, false)?,
         };
         if !is_whole {
             return Ok(None);
@@ -84,6 +87,7 @@ const VDIR: u32 = 2;
 
 struct HeldAlone<'a> {
     should_stop: &'a dyn Fn() -> bool,
+    apart: Option<&'a CStr>,
     buffer: Vec<u8>,
     /// The device of the first folder.
     volume: Option<libc::dev_t>,
@@ -103,7 +107,7 @@ struct Entry {
 
 impl HeldAlone<'_> {
     /// False when it was stopped.
-    fn add(&mut self, folder: &OwnedFd) -> io::Result<bool> {
+    fn add(&mut self, folder: &OwnedFd, is_apart: bool) -> io::Result<bool> {
         let volume = rustix::fs::fstat(folder)?.st_dev;
         if *self.volume.get_or_insert(volume) != volume {
             return Err(io::ErrorKind::CrossesDevices.into());
@@ -119,17 +123,19 @@ impl HeldAlone<'_> {
             }
             for entry in entries {
                 if entry.kind != VDIR {
-                    self.held.add_file(entry.id, entry.links, entry.bytes);
+                    self.held
+                        .add_file(entry.id, entry.links, entry.bytes, is_apart);
                 } else if !self.left_out.contains(&entry.id) {
                     below.push(entry.name);
                 }
             }
         }
         for name in below {
+            let is_apart = is_apart || self.apart == Some(name.as_c_str());
             let is_whole = match openat(folder, name.as_c_str(), FOLDER, Mode::empty()) {
                 // Gone since the listing.
                 Err(Errno::NOENT) => true,
-                folder => self.add(&folder?)?,
+                folder => self.add(&folder?, is_apart)?,
             };
             if !is_whole {
                 return Ok(false);
@@ -254,7 +260,7 @@ mod tests {
 
     fn read(folders: &[&Path]) -> u64 {
         let folders: Vec<PathBuf> = folders.iter().map(|folder| folder.to_path_buf()).collect();
-        let held = held_alone(&folders, &[], &|| false).unwrap().unwrap();
+        let held = held_alone(&folders, &[], None, &|| false).unwrap().unwrap();
         *held.so_far().last().unwrap()
     }
 
@@ -301,7 +307,7 @@ mod tests {
         )
         .unwrap();
         let read = |folder: &PathBuf, left_out: &[PathBuf]| {
-            let read = held_alone(std::slice::from_ref(folder), left_out, &|| false);
+            let read = held_alone(std::slice::from_ref(folder), left_out, None, &|| false);
             read.unwrap().unwrap()
         };
         let part_alone = read(&part, &[]);
@@ -309,6 +315,32 @@ mod tests {
         assert_eq!((part_alone.total(), rest.total()), (0, FILE));
         assert_eq!(part_alone.with(rest).total(), 2 * FILE);
         assert_eq!(read(&top, &[]).total(), 2 * FILE);
+    }
+
+    #[test]
+    fn a_folder_counted_apart_holds_what_goes_with_all_of_its_name() {
+        let root = tempfile::tempdir().unwrap();
+        let place = |name: &str| root.path().join("top").join(name);
+        let (outer, second) = (place("node_modules"), place("packages/app/node_modules"));
+        write(&outer.join("a/index.js"));
+        write(&outer.join("a/node_modules/b/index.js"));
+        write(&second.join("c/index.js"));
+        write(&place("node_modules.md"));
+        fs::hard_link(outer.join("a/index.js"), second.join("linked")).unwrap();
+        let read = |left_out: &[PathBuf]| {
+            let (folders, name) = ([place("")], Some(c"node_modules"));
+            let read = held_alone(&folders, left_out, name, &|| false);
+            let read = read.unwrap().unwrap();
+            (read.apart(), read.total())
+        };
+        assert_eq!(read(&[]), (3 * FILE, 4 * FILE), "each file once");
+
+        write(&place("dist/bundle.js"));
+        fs::hard_link(place("dist/bundle.js"), second.join("bundle.js")).unwrap();
+        assert_eq!(read(&[]), (3 * FILE, 5 * FILE), "its other name stays");
+        fs::hard_link(second.join("c/index.js"), root.path().join("store")).unwrap();
+        assert_eq!(read(&[]), (2 * FILE, 4 * FILE), "a store keeps it");
+        assert_eq!(read(&[second]), (FILE, 2 * FILE));
     }
 
     #[test]
@@ -324,7 +356,7 @@ mod tests {
         let block = 4096;
         assert_eq!(read(&[root.path()]), 1_500 * block);
         let folders = [root.path().to_path_buf()];
-        assert!(held_alone(&folders, &[], &|| true).unwrap().is_none());
+        assert!(held_alone(&folders, &[], None, &|| true).unwrap().is_none());
     }
 
     #[test]
@@ -334,7 +366,10 @@ mod tests {
         assert!(here.is_local_apfs && here.free > 0 && here.free < here.total);
         assert!(!volume(Path::new("/dev")).unwrap().is_local_apfs);
         let both = [folder.path().to_path_buf(), "/dev/fd".into()];
-        assert!(held_alone(&both, &[], &|| false).is_err(), "another volume");
+        assert!(
+            held_alone(&both, &[], None, &|| false).is_err(),
+            "another volume"
+        );
     }
 
     #[test]

@@ -1,4 +1,4 @@
-import type { Amount, BuildOutputRead, BuildOutputStep } from '@/shared/contract/work-status';
+import type { Amount, BuildOutputElsewhere, BuildOutputRead, BuildOutputStep } from '@/shared/contract/work-status';
 
 import { offer, press, type Became, type Offer } from '../atlas-client/act';
 import { call, type Reply } from '../atlas-client/call';
@@ -14,6 +14,12 @@ export type DiskReads = 'space' | 'output' | 'worktrees';
 export function readBuildOutput(repositoryPath: string, reads: DiskReads): Promise<Reply<BuildOutputRead | null>> {
   if (!isWorkStatusAvailable()) return Promise.resolve(NO_APP);
   return call('build_output_read', { repositoryPath, readsFigure: reads !== 'space', readsWorktrees: reads === 'worktrees' });
+}
+
+/** The other repositories opened in Atlas, none measured. Hand a `path` back to `readBuildOutput` and `clearBuildOutput` on a press. */
+export function listBuildOutputElsewhere(repositoryPath: string): Promise<Reply<BuildOutputElsewhere | null>> {
+  if (!isWorkStatusAvailable()) return Promise.resolve(NO_APP);
+  return call('build_output_elsewhere', { repositoryPath });
 }
 
 const offerClear = (repositoryPath: string, step: BuildOutputStep, worktreeIds: string[] | null) => offer('build_output_clear', { repositoryPath, step, worktreeIds });

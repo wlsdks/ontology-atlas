@@ -5,10 +5,12 @@
 //!   that goes: for the offer, right before its turn, and once more with Cargo's locks held.
 //! - `clearing` clears one folder, and says how a whole press ended once its last folder is let go.
 //! - `measuring` reads what a press would give back, behind what a person waits for.
+//! - `elsewhere` names the other repositories a person opened, and measures nothing.
 //! - `rule` keeps under which amount Atlas clears by itself, and `watch` does it, once a minute.
 
 mod clearing;
 mod computer;
+mod elsewhere;
 mod find;
 mod measuring;
 mod rule;
@@ -38,10 +40,10 @@ use computer::Computer;
 use measuring::Measuring;
 use rule::{Rule, RuleStore};
 pub(super) use told::{
-    Amount, BuildOutputClearing, BuildOutputFigure, BuildOutputRead, BuildOutputRuleSet,
-    BuildOutputRuleTold, BuildOutputStep, BuildOutputToClear, ClearEnding, ClearPhase,
-    ClearedExtent, ClearedFolder, ClearingStep, FolderNotCleared, LastBuildOutputClear, RuleNotSet,
-    WhyNotOffered, WhyOutputStays, WorktreeId, WorktreeOnDisk,
+    Amount, BuildOutputClearing, BuildOutputElsewhere, BuildOutputFigure, BuildOutputRead,
+    BuildOutputRuleSet, BuildOutputRuleTold, BuildOutputStep, BuildOutputToClear, ClearEnding,
+    ClearPhase, ClearedExtent, ClearedFolder, ClearingStep, FolderNotCleared, LastBuildOutputClear,
+    RepositoryElsewhere, RuleNotSet, WhyNotOffered, WhyOutputStays, WorktreeId, WorktreeOnDisk,
 };
 pub use watch::watch_from_now_on;
 
@@ -74,12 +76,12 @@ struct Shared {
 #[derive(Default)]
 struct Now {
     repositories: HashMap<PathBuf, OfRepository>,
-    asked_at: Option<Instant>,
     measuring: Option<Measuring>,
-    /// How many presses began. One that began later takes `clearing` over from the one before.
+    /// How many presses began. One that began later takes `clearing` of its repository over from the one
+    /// before.
     presses: u64,
-    /// With the repository it is in: only its own page is told of it, and can stop it.
-    clearing: Option<(PathBuf, BuildOutputClearing)>,
+    /// By the repository it is in: only the pages of that one are told of it.
+    clearing: HashMap<PathBuf, ClearUnderWay>,
     /// How often a clear was asked to stop.
     stops: u64,
     watched: watch::WatchedAll,
@@ -90,6 +92,12 @@ struct Now {
     opened: HashMap<PathBuf, PathBuf>,
     /// What a clear of the rule found it could not clear.
     left_alone: LeftAlone,
+}
+
+/// The last press of one repository.
+struct ClearUnderWay {
+    press: u64,
+    told: BuildOutputClearing,
 }
 
 /// What Atlas last cleared with nobody pressing, in any repository. Clears that follow each other within
@@ -141,6 +149,8 @@ fn is_low(disk: Volume, rules: &[Option<watch::Watched>]) -> bool {
 
 #[derive(Clone, Default)]
 struct OfRepository {
+    /// A figure nobody asks after is given up, whatever is asked of another repository.
+    asked_at: Option<Instant>,
     figure: Option<BuildOutputFigure>,
     last_clear: Option<LastBuildOutputClear>,
     /// How many clears were told as ended: whether one ended since is no question for a clock that a
@@ -200,7 +210,8 @@ impl BuildOutput {
         let repository = repository_folder(root);
         {
             let mut now = self.now();
-            now.asked_at = Some(Instant::now());
+            let of_this = now.repositories.entry(repository.clone()).or_default();
+            of_this.asked_at = Some(Instant::now());
             now.opened.insert(repository.clone(), root.to_path_buf());
         }
         if reads_figure || reads_worktrees {
@@ -271,7 +282,7 @@ impl BuildOutput {
         volume.is_some_and(|disk| disk.is_local_apfs && rule::choices(disk.total).contains(&amount))
     }
 
-    /// Ends a clear after the folder that goes now.
+    /// Ends every clear after the folder that goes now.
     pub(super) fn stop(&self) {
         self.now().stop();
     }
@@ -321,24 +332,22 @@ impl BuildOutput {
 
 impl Now {
     fn clearing_in(&self, repository: &Path) -> Option<BuildOutputClearing> {
-        let (of, clearing) = self.clearing.as_ref()?;
-        (of == repository).then_some(*clearing)
+        self.clearing.get(repository).map(|one| one.told)
     }
 
     fn stop(&mut self) {
-        if let Some((_, clearing)) = &mut self.clearing
-            && clearing.phase == ClearPhase::Clearing
-        {
-            clearing.phase = ClearPhase::Stopping;
-            self.stops += 1;
+        for one in self.clearing.values_mut() {
+            if one.told.phase == ClearPhase::Clearing {
+                one.told.phase = ClearPhase::Stopping;
+                self.stops += 1;
+            }
         }
     }
 }
 
 impl BuildOutput {
-    fn phase(&self) -> Option<ClearPhase> {
-        let now = self.now();
-        now.clearing.as_ref().map(|(_, clearing)| clearing.phase)
+    fn phase(&self, repository: &Path) -> Option<ClearPhase> {
+        self.now().clearing_in(repository).map(|one| one.phase)
     }
 
     fn is_quitting(&self) -> bool {

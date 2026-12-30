@@ -129,7 +129,7 @@ pub(super) fn checked_again(
 /// The worktrees of the repository `checkout` is one of, by their real paths. None where that repository does
 /// not list `checkout` itself: its `.git` file then names a repository nobody granted, as in a copy of a linked
 /// worktree or a folder from somebody else.
-fn worktrees_with(checkout: &Path) -> Vec<(PathBuf, String)> {
+pub(super) fn worktrees_with(checkout: &Path) -> Vec<(PathBuf, String)> {
     let listed: Vec<_> = worktree_folders(checkout)
         .into_iter()
         .filter_map(|(folder, id)| Some((real_path(&folder).ok()?, id)))
@@ -141,7 +141,7 @@ fn worktrees_with(checkout: &Path) -> Vec<(PathBuf, String)> {
 
 /// The checkout `root` lies in, as a map is a folder of its repository: Work names that folder until it knows
 /// which code the map is of. `root` itself where Atlas may not read what is around it.
-fn checkout_around(root: &Path) -> PathBuf {
+pub(super) fn checkout_around(root: &Path) -> PathBuf {
     top_without_git(root)
         .filter(|top| {
             let top = AskedRepository::from(top.to_string_lossy().into_owned());

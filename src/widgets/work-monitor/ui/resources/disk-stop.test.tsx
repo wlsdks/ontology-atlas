@@ -76,7 +76,7 @@ it('goes on being read for the bar once the panel over it is closed', async () =
 });
 
 it('asks for what each worktree holds where the last reading left it out, and keeps the last until the next has it', async () => {
-  const worktrees = [{ worktreeId: 'one', heldBytes: 9, wholeProfileBytes: 5, outputStays: null }];
+  const worktrees = [{ worktreeId: 'one', heldBytes: 9, nodeModulesBytes: 0, wholeProfileBytes: 5, stayingOutputBytes: 0, outputStays: null }];
   const asked: boolean[] = [];
   let told: BuildOutputRead = { ...answers.somethingToClear, figure: { incrementalBytes: 0, wholeProfileBytes: 5, hasOutput: true, readAt: '', worktrees } };
   native.invoke.mockImplementation(invokeOf({

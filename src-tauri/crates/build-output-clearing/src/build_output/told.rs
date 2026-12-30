@@ -132,10 +132,38 @@ pub(crate) struct WorktreeOnDisk {
     /// The files nothing else holds; `null` where something in it could not be read, or where it lies on
     /// another disk than the repository.
     pub(super) held_bytes: Option<ByteSize>,
+    /// Its part of `heldBytes` in every `node_modules` folder, one inside another counted once, without those
+    /// in a `target` Cargo built in; 0 where there is none, `null` where `heldBytes` is. A file its package
+    /// manager also keeps in a store outside, linked or cloned, is in neither.
+    pub(super) node_modules_bytes: Option<ByteSize>,
     /// Its part of the figure's `wholeProfileBytes`.
     pub(super) whole_profile_bytes: ByteSize,
+    /// The build output in the same kind of folders that stays now, whatever `outputStays` says of it: a part
+    /// of `heldBytes` beside `wholeProfileBytes` and `nodeModulesBytes`. `null` where `heldBytes` is.
+    pub(super) staying_output_bytes: Option<ByteSize>,
     /// Why other build output of it stays; the first of these that holds for a folder, `null` where none stays.
     pub(super) output_stays: Option<WhyOutputStays>,
+}
+
+/// The other repositories the person opened in Atlas, by name.
+#[wire(output)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct BuildOutputElsewhere {
+    pub(super) repositories: Vec<RepositoryElsewhere>,
+    /// There are more than were told.
+    pub(super) has_more: bool,
+}
+
+/// One repository whose build output can be read and cleared from here. Nothing of it was measured.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct RepositoryElsewhere {
+    /// To hand back as `repositoryPath`: the main checkout, or a worktree where that one is not granted.
+    pub(super) path: String,
+    /// The name of that folder.
+    pub(super) name: String,
+    /// `path` for a person to read, the home folder as `~`.
+    pub(super) shown_path: String,
 }
 
 /// The first is told where folders of one worktree stay for several.

@@ -7,6 +7,8 @@ declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
     /** Opens the page of macOS's settings that holds the switch of its AirPlay receiver. */
     airplay_settings_open: { kind: 'fetch'; input: AirplaySettingsOpenInput; output: null; code: 'settings-not-opened' };
+    /** The other repositories opened in Atlas whose build output could be read and cleared; it measures none. */
+    build_output_elsewhere: { kind: 'fetch'; input: BuildOutputElsewhereInput; output: BuildOutputElsewhere; code: never };
     /** How full the disk is, how much Cargo build output of the repository's worktrees could go, and how the last clear ended. */
     build_output_read: { kind: 'fetch'; input: BuildOutputReadInput; output: BuildOutputRead; code: never };
     /** What Atlas cleared of build output by itself, and whether a disk runs out all the same. */
@@ -231,6 +233,21 @@ export type BuildOutputClearing = { phase: ClearPhase,
  * What was pressed, for a page that opened meanwhile.
  */
 step: ClearingStep, };
+
+/**
+ * The other repositories the person opened in Atlas, by name.
+ */
+export type BuildOutputElsewhere = { repositories: Array<RepositoryElsewhere>,
+/**
+ * There are more than were told.
+ */
+hasMore: boolean, };
+
+export type BuildOutputElsewhereInput = {
+/**
+ * The repository on screen, which is left out with all its worktrees. None is told while it is not granted.
+ */
+repositoryPath: AskedRepository, };
 
 /**
  * What a clear would give back: files nothing else holds, in folders that no build and no program
@@ -743,6 +760,23 @@ atMs: number, count: number, };
 export type PushTarget = { remote: string, refspecs: Array<string>, };
 
 /**
+ * One repository whose build output can be read and cleared from here. Nothing of it was measured.
+ */
+export type RepositoryElsewhere = {
+/**
+ * To hand back as `repositoryPath`: the main checkout, or a worktree where that one is not granted.
+ */
+path: string,
+/**
+ * The name of that folder.
+ */
+name: string,
+/**
+ * `path` for a person to read, the home folder as `~`.
+ */
+shownPath: string, };
+
+/**
  * The programs without a line of their own, as one sum.
  */
 export type RestOfPrograms = {
@@ -1138,9 +1172,20 @@ export type WorktreeOnDisk = { worktreeId: WorktreeId,
  */
 heldBytes: ByteSize | null,
 /**
+ * Its part of `heldBytes` in every `node_modules` folder, one inside another counted once, without those
+ * in a `target` Cargo built in; 0 where there is none, `null` where `heldBytes` is. A file its package
+ * manager also keeps in a store outside, linked or cloned, is in neither.
+ */
+nodeModulesBytes: ByteSize | null,
+/**
  * Its part of the figure's `wholeProfileBytes`.
  */
 wholeProfileBytes: ByteSize,
+/**
+ * The build output in the same kind of folders that stays now, whatever `outputStays` says of it: a part
+ * of `heldBytes` beside `wholeProfileBytes` and `nodeModulesBytes`. `null` where `heldBytes` is.
+ */
+stayingOutputBytes: ByteSize | null,
 /**
  * Why other build output of it stays; the first of these that holds for a folder, `null` where none stays.
  */

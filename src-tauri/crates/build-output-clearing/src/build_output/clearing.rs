@@ -13,11 +13,11 @@ use sha2::{Digest, Sha256};
 
 use super::computer::Computer;
 use super::find::{Place, Surroundings, checked_again, places_of};
-use super::measuring::Sizes;
+use super::measuring::{Measuring, Sizes};
 use super::{
     BuildOutput, BuildOutputClearing, BuildOutputStep, BuildOutputToClear, ClearEnding, ClearPhase,
-    ClearedAlone, ClearedExtent, ClearedFolder, ClearingStep, FolderNotCleared,
-    LastBuildOutputClear, WorktreeId, this_moment,
+    ClearUnderWay, ClearedAlone, ClearedExtent, ClearedFolder, ClearingStep, FolderNotCleared,
+    LastBuildOutputClear, Now, WorktreeId, this_moment,
 };
 use agents_at_work::asked_repository::AskedRepository;
 use git_calls::worktree_places::open_regular_no_follow;
@@ -189,7 +189,7 @@ impl Folder {
     /// Repeats every check of the rule, and says when the folder was last used.
     pub(crate) fn look(&self) -> Result<SystemTime, FolderNotCleared> {
         self.press.begin();
-        if self.press.of.phase() != Some(ClearPhase::Clearing) {
+        if self.press.of.phase(&self.press.repository) != Some(ClearPhase::Clearing) {
             return Err(FolderNotCleared::Stopped);
         }
         if self.press.of.has_made_room(self.press.free_soon()) {
@@ -286,7 +286,10 @@ impl Folder {
     /// Bytes the disk gains when the step's folders go now.
     fn returned_by(&self, should_stop: &dyn Fn() -> bool) -> Option<u64> {
         let folders = self.place.parts(self.press.step);
-        let held = self.press.computer.held_alone(&folders, &[], should_stop);
+        let held = self
+            .press
+            .computer
+            .held_alone(&folders, &[], None, should_stop);
         Some(held.ok()??.total())
     }
 
@@ -380,12 +383,16 @@ impl Press {
         let free = self.free().unwrap_or_default();
         let mut now = self.of.now();
         now.presses += 1;
-        let clearing = BuildOutputClearing {
-            phase: ClearPhase::Clearing,
-            step: self.step.into(),
+        let under_way = ClearUnderWay {
+            press: now.presses,
+            told: BuildOutputClearing {
+                phase: ClearPhase::Clearing,
+                step: self.step.into(),
+            },
         };
-        now.clearing = Some((self.repository.clone(), clearing));
-        if let Some(measuring) = now.measuring.take() {
+        now.clearing.insert(self.repository.clone(), under_way);
+        let is_of_it = |one: &mut Measuring| one.repository == self.repository;
+        if let Some(measuring) = now.measuring.take_if(is_of_it) {
             measuring.given_up.store(true, Ordering::Relaxed);
         }
         tally.begun = Some((now.presses, free));
@@ -417,10 +424,10 @@ impl Drop for Press {
             return;
         }
         let mut now = self.of.now();
-        if now.presses == press
-            && let Some((_, clearing)) = &mut now.clearing
+        if let Some(under_way) = now.clearing.get_mut(&self.repository)
+            && under_way.press == press
         {
-            clearing.phase = ClearPhase::AwaitingSpace;
+            under_way.told.phase = ClearPhase::AwaitingSpace;
         }
         now.repositories
             .entry(self.repository.clone())
@@ -447,7 +454,13 @@ struct Ends {
 
 impl Ends {
     fn was_stopped(&self) -> bool {
-        self.of.phase() == Some(ClearPhase::Stopping)
+        self.of.phase(&self.repository) == Some(ClearPhase::Stopping)
+    }
+
+    /// False once a later press in the same repository began.
+    fn is_under_way(&self, now: &Now) -> bool {
+        let under_way = now.clearing.get(&self.repository);
+        under_way.is_some_and(|one| one.press == self.press)
     }
 
     /// Space comes back a little after the delete, and other programs write meanwhile.
@@ -465,7 +478,7 @@ impl Ends {
                     _ => ClearEnding::ClearedInPart { gained_bytes },
                 };
             }
-            let is_overtaken = self.of.now().presses != self.press;
+            let is_overtaken = !self.is_under_way(&self.of.now());
             if since.elapsed() >= settles_for || is_overtaken || self.of.is_quitting() {
                 return match self.tally.failed {
                     0 => ClearEnding::FreeSpaceDidNotGrow,
@@ -482,10 +495,13 @@ impl Ends {
             self.of.told_as_ended(&self.repository, ending);
         }
         let mut now = self.of.now();
-        if now.presses == self.press {
-            now.clearing = None;
-            drop(now);
-            self.of.measure(&self.root, false);
+        if self.is_under_way(&now) {
+            now.clearing.remove(&self.repository);
+            // What is read now is another repository's, and its page waits for it.
+            if now.measuring.is_none() {
+                let (root, repository) = (&self.root, &self.repository);
+                self.of.measure_now(&mut now, root, repository, false);
+            }
         }
     }
 }
