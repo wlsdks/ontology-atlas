@@ -42,6 +42,7 @@
   "sent": "会发送给 {agent}。会找出并遮盖电话、邮箱、身份证号、银行卡和账号，但可能有遗漏。姓名和剩下的号码请自行删除。",
   "downloading": "正在下载智能体，已下载 {mb} MB。",
   "stop": "停止",
+  "unreadAnswer": "{agent} 已回答，但 Atlas 无法读取。你写的内容仍在。",
   "tryAgain": "重试",
   "cancel": "取消",
   "made": {

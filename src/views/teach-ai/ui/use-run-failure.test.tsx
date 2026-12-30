@@ -31,6 +31,11 @@ describe('what a run without an answer says', () => {
     expect(read('claude-acp', 'talk-open:talk-open-no-room').repair).toBeNull();
   });
 
+  it('tells an answer it could not read from no answer at all', () => {
+    expect(read('claude-acp', '', ['Here is a table'])).toEqual({ sentence: messages.teachAi.unreadAnswer.replace('{agent}', 'Claude Code'), repair: null, raw: 'Here is a table' });
+    expect(read('claude-acp', '').sentence).toBe('no answer');
+  });
+
   it('has nothing to open when the program said nothing, and hides the mark of a program that ended', () => {
     expect(read('claude-acp', '').raw).toBeNull();
     expect(read('claude-acp', 'agent-exited').raw).toBeNull();
