@@ -50,7 +50,7 @@ search and targeted reads for source and impact questions.
 Use `pnpm checks:changed` for candidates; run only checks needed for the
 change and its risks. Escalate on evidence, keep required CI, and do not repeat
 passing checks. This overrides conflicting test instructions.
-`.claude/rules/testing.md` owns test shape. Report evidence and limits.
+`.claude/rules/testing.md` owns test shape.
 
 Before you call a change done, use it as the person would, in the app, with a
 real agent if one acts: do the main action twice, leave and come back, and
@@ -88,7 +88,7 @@ media the product ships. Skill design:
 | Requested extraction from prose or wiki | `/ontology-extract`; a wiki page only through the user's registered third-party MCP |
 | Construction rules or MCP behavior that can change vault quality | `/ontology-field-trial`; wording-only changes that keep evidence/approval/write contracts skip it |
 | Authorized parallel work | `/delegate` to brief, `/integrate` to merge |
-| Returned or ready branches | Slices that need each other: `/integrate`; any other: `/merge`, then `pnpm pr:land` |
+| Returned or ready branches | Slices that need each other: `/integrate`; several sessions, one release: its `guides/several-sessions.md`; any other: `/merge`, then `pnpm pr:land` |
 
 Delegate only large, independent, parallelizable work; finish what a handful of
 tool calls can do yourself, and never delegate a check of your own
@@ -105,8 +105,6 @@ it. When a document and the code disagree, the code is the fact: fix the
 document in the same change. `pnpm record:new` creates immutable fragments; routine work needs none.
 
 ## Rendered work and source authorities
-
-Read the named authority only for its subject:
 
 | Subject | Authority |
 |---|---|
