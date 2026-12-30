@@ -61,8 +61,8 @@ pnpm desktop:release-preflight            # local pre-tag gate; its steps are th
     enumerates permissions by name instead of `core:default`; broad Tauri
     filesystem, shell, HTTP, and opener plugin families are blocked by prefix.
   - `src-tauri/Info.plist` states why the app asks for protected folders, lets
-    web content alone load plain `http` for the browser tab, and
-    declares the app's languages (`CFBundleLocalizations`), without which macOS
+    every web view load plain `http`, which only the browser tab does (Atlas's
+    own view is held by its CSP and `own_pages.rs`), and declares the app's languages (`CFBundleLocalizations`), without which macOS
     draws its own file panels and menu entries in English.
     `rust-locale-parity.contract.test.ts` holds that list to `src/i18n/locales.ts`.
 - The Rust bridge canonicalizes targets and their nearest existing parents, so

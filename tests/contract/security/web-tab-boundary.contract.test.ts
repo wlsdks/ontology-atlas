@@ -56,10 +56,15 @@ describe('the web page of a browser tab', () => {
     for (const capability of capabilities) expect(JSON.parse(capability)).not.toHaveProperty('remote');
   });
 
-  it('may go to a page without a certificate, and nothing else of the app may', () => {
+  it('may go to a page without a certificate, while a CSP and one list of its own pages hold Atlas\'s own view', () => {
     const plist = read('Info.plist');
     expect(plist).toMatch(/<key>NSAppTransportSecurity<\/key>\s*<dict>\s*<key>NSAllowsArbitraryLoadsInWebContent<\/key>\s*<true\/>\s*<\/dict>/);
     expect(plist).not.toContain('<key>NSAllowsArbitraryLoads</key>');
+    // The key speaks of every web view, so what holds the other one is asked here too.
+    const { csp } = (JSON.parse(read('tauri.conf.json')) as { app: { security: { csp: Record<string, string> } } }).app.security;
+    expect(csp['connect-src']).toBe("'self' ipc: http://ipc.localhost");
+    expect(Object.values(csp).join(' ').replaceAll('http://ipc.localhost', '')).not.toMatch(/\bhttp:/);
+    expect(read('src/lib.rs')).toContain('own_pages');
   });
 
   it('writes no address to a log', () => {

@@ -21,7 +21,8 @@
     <string>0</string>
   </dict>
   <!-- A browser tab of Work goes to `http` pages too: a server in the same network has no certificate.
-       It holds for web pages alone; what the app itself asks for stays under the system's rule. -->
+       It holds for every web view of the app, Atlas's own too; what keeps that one from the web is its
+       CSP and `src/app_shell/own_pages.rs`. What Rust asks for is not under this key. -->
   <key>NSAppTransportSecurity</key>
   <dict>
     <key>NSAllowsArbitraryLoadsInWebContent</key>
