@@ -5017,10 +5017,12 @@ dependencies = [
  "vault-records",
  "vault-screens",
  "vault-search",
+ "web-address",
  "work-screen",
  "work-tickets",
  "workarounds",
  "worktree-files",
+ "wry",
  "zip",
 ]
 
@@ -8700,6 +8702,13 @@ dependencies = [
  "dlib",
  "log",
  "pkg-config",
+]
+
+[[package]]
+name = "web-address"
+version = "0.1.0"
+dependencies = [
+ "url",
 ]
 
 [[package]]

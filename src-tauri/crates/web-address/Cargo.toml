@@ -1,0 +1,22 @@
+[package]
+name = "web-address"
+version = "0.1.0"
+description = "The address of a web page a person typed: http or https, and nothing else"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "shared"
+stands_on = []
+
+[lib]
+doctest = false
+
+[dependencies]
+url = "2"
+
+[lints]
+workspace = true

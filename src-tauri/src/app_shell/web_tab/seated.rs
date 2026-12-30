@@ -1,0 +1,363 @@
+//! macOS: each page is a view of `wry` in a [`Seat`] over Atlas's own page. It is built without an IPC handler
+//! and without a scheme of its own, refuses what a page could take, and keeps its data in memory alone.
+
+use std::cell::{Cell, OnceCell, RefCell};
+use std::rc::{Rc, Weak};
+
+use tauri::WebviewWindow;
+use tauri::ipc::Channel;
+use tokio::sync::oneshot;
+use web_address::{WebAddress, may_go};
+use wry::{
+    NewWindowResponse, PageLoadEvent, PermissionResponse, WebView, WebViewBuilder,
+    WebViewBuilderExtDarwin as _,
+};
+
+use super::{OpenedPage, PageHole, PagePlace, PageState, PageStep, PageTrouble, coded};
+use crate::app_shell::system_calls::macos::web_seat::{News, Rounded, Seat, SeatedPage, Within};
+use crate::app_shell::webview_verify::stays_out_of_sight;
+
+thread_local! {
+    /// WebKit lives on the main thread, and so do the pages.
+    static PAGES: RefCell<Vec<Held>> = const { RefCell::new(Vec::new()) };
+    static LAST: Cell<u32> = const { Cell::new(0) };
+}
+
+struct Held {
+    window: String,
+    number: u32,
+    page: Rc<Page>,
+}
+
+struct Page {
+    seated: OnceCell<SeatedPage>,
+    changed: Channel<PageState>,
+    told: RefCell<Option<PageState>>,
+    /// What was asked for last, or the address that did not come.
+    asked: RefCell<String>,
+    trouble: Cell<Option<PageTrouble>>,
+    refused_download: RefCell<Option<String>>,
+}
+
+pub(super) fn open(
+    window: &WebviewWindow,
+    address: &WebAddress,
+    place: &PagePlace,
+    changed: Channel<PageState>,
+) -> Result<OpenedPage, String> {
+    let not_opened = || coded("web-tab-not-opened", "");
+    let seat = Seat::over(window, place.whole()).ok_or_else(not_opened)?;
+    let page = Rc::new(Page {
+        seated: OnceCell::new(),
+        changed,
+        told: RefCell::default(),
+        asked: RefCell::new(address.to_string()),
+        trouble: Cell::new(None),
+        refused_download: RefCell::default(),
+    });
+    let view = match view_in(&seat, address, &page) {
+        Ok(view) => view,
+        Err(error) => {
+            log::warn!("web tab: no page was made: {error}");
+            seat.removeFromSuperview();
+            return Err(not_opened());
+        }
+    };
+    let listens = Rc::downgrade(&page);
+    let seated = SeatedPage::sit(view, seat, stays_out_of_sight(), move |news| {
+        if let Some(page) = listens.upgrade() {
+            page.hears(news);
+        }
+    });
+    let _ = page.seated.set(seated.ok_or_else(not_opened)?);
+    page.tell();
+    let number = LAST.get().wrapping_add(1);
+    LAST.set(number);
+    PAGES.with_borrow_mut(|pages| {
+        pages.push(Held {
+            window: window.label().to_owned(),
+            number,
+            page,
+        });
+    });
+    Ok(OpenedPage { page: Some(number) })
+}
+
+/// Every handler that refuses is set: without one, `wry` grants the camera, saves downloads and leaves the web.
+fn view_in(seat: &Seat, address: &WebAddress, page: &Rc<Page>) -> wry::Result<WebView> {
+    let of = |act: fn(&Page, String)| {
+        let page: Weak<Page> = Rc::downgrade(page);
+        move |url: String| {
+            if let Some(page) = page.upgrade() {
+                act(&page, url);
+            }
+        }
+    };
+    let asks_for_a_window = of(|page, url| {
+        if may_go(&url) {
+            page.load(url);
+        }
+    });
+    let wants_to_save = of(|page, url| {
+        page.refused_download.replace(Some(url));
+        page.tell();
+    });
+    let comes = of(|page, _| {
+        page.trouble.set(None);
+        page.refused_download.take();
+        page.tell();
+    });
+    let ended = of(|page, _| page.fails(None, PageTrouble::Stopped));
+    WebViewBuilder::new()
+        .with_url(address.as_str())
+        .with_incognito(true)
+        // Focused, `wry` would bring the whole app to the front.
+        .with_focused(false)
+        .with_devtools(false)
+        .with_back_forward_navigation_gestures(true)
+        .with_navigation_handler(|url| may_go(&url))
+        .with_new_window_req_handler(move |url, _| {
+            asks_for_a_window(url);
+            NewWindowResponse::Deny
+        })
+        .with_permission_handler(|_| PermissionResponse::Deny)
+        .with_download_started_handler(move |url, _| {
+            wants_to_save(url);
+            false
+        })
+        .with_on_page_load_handler(move |event, url| {
+            if matches!(event, PageLoadEvent::Started) {
+                comes(url);
+            }
+        })
+        .with_on_web_content_process_terminate_handler(move || ended(String::new()))
+        .build_as_child(&Within(seat))
+}
+
+pub(super) fn go(window: &WebviewWindow, number: u32, address: &WebAddress) -> Result<(), String> {
+    page_of(window, number)?.load(address.to_string());
+    Ok(())
+}
+
+pub(super) fn step(window: &WebviewWindow, number: u32, step: PageStep) -> Result<(), String> {
+    page_of(window, number)?.steps(step);
+    Ok(())
+}
+
+pub(super) fn place(
+    window: &WebviewWindow,
+    number: u32,
+    place: Option<PagePlace>,
+) -> Result<(), String> {
+    let page = page_of(window, number)?;
+    let Some(seat) = page.seated.get().map(SeatedPage::seat) else {
+        return Ok(());
+    };
+    let is_hidden = place.is_none();
+    if let Some(place) = place {
+        seat.place(place.whole());
+        let holes: Vec<Rounded> = place
+            .holes
+            .into_vec()
+            .iter()
+            .map(PageHole::rounded)
+            .collect();
+        seat.cut(&holes);
+    } else if seat.has_focus() {
+        seat.focus_atlas();
+    }
+    seat.setHidden(is_hidden);
+    Ok(())
+}
+
+pub(super) fn focus(window: &WebviewWindow, number: u32) -> Result<(), String> {
+    if let Some(seated) = page_of(window, number)?.seated.get() {
+        seated.focus();
+    }
+    Ok(())
+}
+
+pub(super) fn picture(
+    window: &WebviewWindow,
+    number: u32,
+    tells: oneshot::Sender<Option<Vec<u8>>>,
+) {
+    let page = page_of(window, number).ok();
+    if let Some(seated) = page.as_ref().and_then(|page| page.seated.get()) {
+        seated.picture(move |drawn| {
+            let _ = tells.send(drawn);
+        });
+    }
+}
+
+pub(super) fn close(window: &WebviewWindow, number: u32) {
+    ends(|held| held.window == window.label() && held.number == number);
+}
+
+pub(super) fn close_all(window: &str) {
+    ends(|held| held.window == window);
+}
+
+fn ends(goes: impl Fn(&Held) -> bool) {
+    let gone: Vec<Held> =
+        PAGES.with_borrow_mut(|pages| pages.extract_if(.., |held| goes(held)).collect());
+    // Outside the borrow: a view that goes may still tell of a change.
+    drop(gone);
+}
+
+fn page_of(window: &WebviewWindow, number: u32) -> Result<Rc<Page>, String> {
+    PAGES.with_borrow(|pages| {
+        pages
+            .iter()
+            .find(|held| held.window == window.label() && held.number == number)
+            .map(|held| Rc::clone(&held.page))
+            .ok_or_else(|| coded("web-tab-gone", ""))
+    })
+}
+
+impl Page {
+    fn hears(&self, news: News) {
+        match news {
+            News::Changed => self.tell(),
+            News::DidNotLoad { address, code } => self.fails(address, trouble_of(code)),
+        }
+    }
+
+    fn fails(&self, address: Option<String>, trouble: PageTrouble) {
+        let stood = self.seated.get().map(|seated| seated.reading().address);
+        let address = address.or(stood).filter(|address| !address.is_empty());
+        if let Some(address) = address {
+            self.asked.replace(address);
+        }
+        self.trouble.set(Some(trouble));
+        self.tell();
+    }
+
+    fn load(&self, url: String) {
+        self.trouble.set(None);
+        self.refused_download.take();
+        if let Some(seated) = self.seated.get() {
+            // It answers no failure: what does not come is told by the watch.
+            let _ = seated.view().load_url(&url);
+        }
+        self.asked.replace(url);
+        self.tell();
+    }
+
+    fn steps(&self, step: PageStep) {
+        let Some(seated) = self.seated.get() else {
+            return;
+        };
+        let trouble = self.trouble.take();
+        let has_a_page = !seated.reading().address.is_empty();
+        match step {
+            PageStep::Stop => seated.stop_loading(),
+            PageStep::Reload if trouble.is_some() || !has_a_page => {
+                let asked = self.asked.borrow().clone();
+                self.load(asked);
+            }
+            PageStep::Reload => {
+                let _ = seated.view().reload();
+            }
+            // The page before the one that did not come still stands behind it.
+            PageStep::Back if is_behind(trouble, has_a_page) => {}
+            PageStep::Back => {
+                let _ = seated.view().go_back();
+            }
+            PageStep::Forward => {
+                let _ = seated.view().go_forward();
+            }
+        }
+        self.tell();
+    }
+
+    fn tell(&self) {
+        let Some(seated) = self.seated.get() else {
+            return;
+        };
+        let now = seated.reading();
+        let trouble = self.trouble.get();
+        let is_behind = is_behind(trouble, !now.address.is_empty());
+        let address = if trouble.is_some() || now.address.is_empty() {
+            self.asked.borrow().clone()
+        } else {
+            now.address
+        };
+        let state = PageState {
+            address,
+            title: if trouble.is_some() {
+                String::new()
+            } else {
+                now.title
+            },
+            can_go_back: now.can_go_back || is_behind,
+            can_go_forward: now.can_go_forward,
+            is_loading: now.is_loading && trouble.is_none(),
+            trouble,
+            refused_download: self.refused_download.borrow().clone(),
+        };
+        if self.told.borrow().as_ref() != Some(&state) {
+            let _ = self.changed.send(state.clone());
+            self.told.replace(Some(state));
+        }
+    }
+}
+
+/// Whether a page stands behind the one that did not come. One whose program ended is gone itself.
+fn is_behind(trouble: Option<PageTrouble>, has_a_page: bool) -> bool {
+    has_a_page && trouble.is_some_and(|trouble| trouble != PageTrouble::Stopped)
+}
+
+/// By the numbers of `NSURLErrorDomain`.
+fn trouble_of(code: isize) -> PageTrouble {
+    match code {
+        -1009 => PageTrouble::Offline,
+        -1206..=-1200 | -1022 => PageTrouble::NotSecure,
+        _ => PageTrouble::NoAnswer,
+    }
+}
+
+impl PagePlace {
+    fn whole(&self) -> Rounded {
+        Rounded {
+            x: self.x.into(),
+            y: self.y.into(),
+            width: self.width.into(),
+            height: self.height.into(),
+            radius: self.radius.into(),
+        }
+    }
+}
+
+impl PageHole {
+    fn rounded(&self) -> Rounded {
+        Rounded {
+            x: self.x.into(),
+            y: self.y.into(),
+            width: self.width.into(),
+            height: self.height.into(),
+            radius: self.radius.into(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PageTrouble, is_behind, trouble_of};
+
+    #[test]
+    fn the_system_s_numbers_say_why_a_page_did_not_come() {
+        assert_eq!(trouble_of(-1009), PageTrouble::Offline);
+        assert_eq!(trouble_of(-1202), PageTrouble::NotSecure);
+        assert_eq!(trouble_of(-1004), PageTrouble::NoAnswer);
+        assert_eq!(trouble_of(-1003), PageTrouble::NoAnswer);
+    }
+
+    #[test]
+    fn back_from_a_page_that_did_not_come_is_the_page_before_it() {
+        assert!(is_behind(Some(PageTrouble::NoAnswer), true));
+        assert!(!is_behind(Some(PageTrouble::NoAnswer), false));
+        assert!(!is_behind(Some(PageTrouble::Stopped), true));
+        assert!(!is_behind(None, true));
+    }
+}

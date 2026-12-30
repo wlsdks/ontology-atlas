@@ -1,6 +1,6 @@
-//! The window shows the app's own pages and nothing else. A link to another site is opened by the
-//! system browser (`open_external_url`), and the updater and the agent programs' sign-in pages never
-//! use this window.
+//! Every view that Tauri makes shows the app's own pages and nothing else. A link to another site is opened
+//! by the system browser (`open_external_url`), and the updater and the agent programs' sign-in pages never
+//! use it. The web page of a browser tab stands beside it in a view that Tauri does not know (`web_tab.rs`).
 //!
 //! The limit: this rule sees only an address Rust can parse. `tauri-runtime-wry` 2.14.0 lets one it
 //! cannot parse through without asking.

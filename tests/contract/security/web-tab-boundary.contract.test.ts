@@ -1,0 +1,49 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * A page of the browser tab in Work can be any page of the web. What keeps it from Atlas is how its view is
+ * made: not by Tauri, with no bridge, and with every handler that refuses. A page that tries all of it is
+ * `scripts/walk/hostile-page.mjs`; this holds the source it proved.
+ */
+const TAURI = path.resolve(import.meta.dirname, '../../../src-tauri');
+const read = (file: string) => readFileSync(path.join(TAURI, file), 'utf8');
+const rustFiles = (folder: string): string[] =>
+  readdirSync(path.join(TAURI, folder), { recursive: true, encoding: 'utf8' })
+    .filter((file) => file.endsWith('.rs'))
+    .map((file) => path.join(folder, file));
+
+describe('the web page of a browser tab', () => {
+  const page = read('src/app_shell/web_tab/seated.rs');
+
+  it('is given no way to call Atlas', () => {
+    expect(page).toContain('WebViewBuilder::new()');
+    expect(page).not.toMatch(/with_ipc_handler|with_(?:asynchronous_)?custom_protocol|with_initialization_script/);
+  });
+
+  it('is refused what a page can take, and keeps its data in memory alone', () => {
+    expect(page).toContain('.with_incognito(true)');
+    expect(page).toContain('.with_focused(false)');
+    expect(page).toContain('.with_devtools(false)');
+    expect(page).toContain('.with_navigation_handler(|url| may_go(&url))');
+    expect(page).toContain('.with_permission_handler(|_| PermissionResponse::Deny)');
+    expect(page).toMatch(/\.with_new_window_req_handler\([^)]*\{\s*asks_for_a_window\(url\);\s*NewWindowResponse::Deny/);
+    expect(page).toMatch(/\.with_download_started_handler\([^)]*\{\s*wants_to_save\(url\);\s*false/);
+  });
+
+  it('is the only view made without Tauri, and Tauri makes none for the web', () => {
+    const builders = rustFiles('src').filter((file) => /\bWebViewBuilder\b/.test(read(file)));
+    expect(builders).toEqual(['src/app_shell/web_tab/seated.rs']);
+    const manifest = read('Cargo.toml');
+    expect(manifest, 'child webviews of Tauri could reach its own pages').not.toMatch(/^tauri = .*"unstable"/m);
+    const capabilities = readdirSync(path.join(TAURI, 'capabilities')).map((file) => read(`capabilities/${file}`));
+    for (const capability of capabilities) expect(JSON.parse(capability)).not.toHaveProperty('remote');
+  });
+
+  it('writes no address to a log', () => {
+    for (const file of ['src/app_shell/web_tab.rs', 'src/app_shell/web_tab/seated.rs', 'src/app_shell/web_tab/own_browser.rs', 'src/app_shell/system_calls/macos/web_seat.rs']) {
+      expect(read(file).match(/log::\w+!\([^;]*(?:url|address)[^;]*;/g), file).toBeNull();
+    }
+  });
+});

@@ -46,6 +46,7 @@ pub(crate) mod title_bar;
 pub(crate) mod tray;
 pub(crate) mod update_install;
 pub(crate) mod update_offer;
+pub(crate) mod web_tab;
 #[cfg(any(target_os = "linux", test))]
 pub(crate) mod webkit_graphics;
 pub(crate) mod webview_verify;
