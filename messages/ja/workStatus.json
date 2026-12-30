@@ -1022,7 +1022,7 @@
     },
     "list": {
       "projects": "プロジェクト",
-      "folder": "プロジェクトフォルダ",
+      "openFolder": "プロジェクトフォルダ {path} を開く",
       "newIn": "{project}で新しい作業",
       "fold": "{project}を折りたたむ",
       "unfold": "{project}を開く",

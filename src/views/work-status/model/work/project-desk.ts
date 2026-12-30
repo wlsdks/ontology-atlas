@@ -269,9 +269,14 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
     askWhatRuns,
     /** Reads anew which programs run in which terminal. */
     async seePrograms() {
-      there = await programsThere();
+      const now = await programsThere();
+      const isSame = now.size === there.size && [...now].every(([id, programs]) => there.get(id)?.join() === programs.join());
+      if (isSame) return;
+      there = now;
       tell();
     },
+    /** As last read; another map once something in it changed. */
+    programsSeen: () => there,
     /** The tab in which the program of this number runs, as an agent of the list of sessions; `null` where no tab holds it. */
     tabOf(program: number): { project: string; id: string } | null {
       const terminal = [...there].find(([, programs]) => programs.includes(program))?.[0];

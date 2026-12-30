@@ -1022,7 +1022,7 @@
     },
     "list": {
       "projects": "Projects",
-      "folder": "Project folder",
+      "openFolder": "Open the project folder {path}",
       "newIn": "New task in {project}",
       "fold": "Fold {project}",
       "unfold": "Unfold {project}",

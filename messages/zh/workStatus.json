@@ -1022,7 +1022,7 @@
     },
     "list": {
       "projects": "项目",
-      "folder": "项目文件夹",
+      "openFolder": "打开项目文件夹 {path}",
       "newIn": "在 {project} 中新建任务",
       "fold": "折叠 {project}",
       "unfold": "展开 {project}",

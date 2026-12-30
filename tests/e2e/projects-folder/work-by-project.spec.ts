@@ -15,16 +15,17 @@ const start = (page: Page) => page.getByTestId('work-box-start');
 const toWork = (page: Page) => page.getByTestId('app-nav-rail').getByRole('link', { name: 'Work', exact: true }).click();
 
 /** Three projects are open, a task works in each of the last two, and what a start was asked with is kept. */
-async function threeOpen(page: Page, more: Partial<FakeFolder> = {}) {
+async function threeOpen(page: Page, more: Partial<FakeFolder> = {}, { rows, ...work }: Partial<NonNullable<Parameters<typeof installWorkStatusBridge>[3]>> & { rows?: Parameters<typeof installWorkStatusBridge>[1] } = {}) {
   const nowMs = Date.now();
   const [web, blog] = [inAtlas(FIVE[0]!), inAtlas(FIVE[1]!)];
   const world = monitorWorld(nowMs, []);
   await installDesktopRailRuntime(page);
   await fakeProjectsFolder(page, { picks: [{ folder: DESKTOP_VAULT_ROOT }], looks: [{ kind: 'whole' }], closed: THREE, ...more });
-  await installWorkStatusBridge(page, world.rows, world.activity, {
+  await installWorkStatusBridge(page, rows ?? world.rows, world.activity, {
     over: true,
     system: 'macos',
     tasks: [taskOf(nowMs, web, { repository: `${DEV}/shop-web` }), taskOf(nowMs, blog, { repository: `${DEV}/blog` })],
+    ...work,
   });
   await page.addInitScript(() => {
     type Invoke = (command: string, input?: Record<string, unknown>, options?: unknown) => Promise<unknown>;
@@ -81,6 +82,37 @@ test('puts each task under its project, and the project over its terminal', asyn
     await workRowOf(page, sample.name).getByRole('button').first().click();
     await expect(page.getByTestId('work-project-line')).toContainText(name);
   }
+});
+
+test('puts an agent of the project folder on the line of its project, and folds a project away', async ({ page }) => {
+  const [inWorktree, inFolder] = [inAtlas(FIVE[0]!), { ...FIVE[1]!, terminal: 'atlas' as const }];
+  const nowMs = Date.now();
+  const world = monitorWorld(nowMs, [inWorktree, inFolder]);
+  const [checkout, worktree, moved] = world.rows;
+  await threeOpen(page, {}, {
+    rows: [{ ...checkout!, agentProcesses: moved!.agentProcesses }, worktree!],
+    sessions: [world.sessions[0]!, { ...world.sessions[1]!, worktreeId: 'main' }],
+    tasks: [taskOf(nowMs, inWorktree, { repository: DESKTOP_VAULT_ROOT })],
+    inOwnTerminal: [inFolder.pid],
+  });
+  await toWork(page);
+  // The page a task starts on opens the project's terminal.
+  await page.getByTestId('work-new').click();
+  const front = page.getByTestId('work-project-group').first();
+  const line = front.getByTestId('work-row');
+  await expect(line).toHaveCount(2);
+  await expect(line.first().locator('[data-stem]')).toHaveAttribute('data-stem', 'own');
+  await expect(line.last().locator('[data-stem]')).toHaveAttribute('data-stem', 'worktree');
+
+  await line.first().getByRole('button').first().click();
+  await expect(line.first().getByRole('button').first()).toHaveAttribute('aria-current', 'true');
+  await expect(front.getByTestId('work-project-row'), 'its tab is open, not the folder as such').not.toHaveAttribute('aria-current', 'true');
+
+  await front.hover();
+  await front.getByTestId('work-project-fold').click();
+  await expect(line).toHaveCount(0);
+  await front.getByTestId('work-project-fold').click();
+  await expect(line).toHaveCount(2);
 });
 
 test('keeps the open project named in the title bar over the narrow list', async ({ page }) => {

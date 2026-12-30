@@ -18,6 +18,8 @@ export interface WorkRows {
   rows: WorkRow[];
   /** Agents in terminals that are not Atlas's own, and the built-in one, that wait for nothing. */
   elsewhere: ListRow[];
+  /** Agents in Atlas's own terminals that wait for nothing and are no task's: a chat's, or one in a tab of a project's folder. */
+  inside: ListRow[];
 }
 
 /** The session on show, once the board tells of it no more: it ended, and says so until the person opens something else. */
@@ -122,6 +124,7 @@ export function workRowsOf(tasks: readonly StartedTask[], { board, sessions, sel
       return waitA === waitB ? startedAt(b) - startedAt(a) : waitA - waitB;
     }),
     elsewhere: others.filter((row) => row.agent.terminal !== 'atlas' && !waitsForPerson(row)),
+    inside: others.filter((row) => row.agent.terminal === 'atlas' && row.endedAtMs === null && !waitsForPerson(row)),
   };
 }
 

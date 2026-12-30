@@ -186,6 +186,8 @@ export interface OpenOptions {
   sessionsRead?: AgentSessionsReadStatus;
   /** The tasks started in Atlas, as `started_work_list` answers them; none by default. */
   tasks?: StartedTask[];
+  /** The numbers of the programs that run in the first terminal opened in a project's own folder; none by default. */
+  inOwnTerminal?: number[];
   /** The task a session that ended elsewhere goes on as, under the id the page gives it, once `refused` was said to one press each. */
   goesOnAs?: { task: StartedTask; refused: Acts["ended_session_go_on"]["code"][] };
   /** What each task changed, as `started_work_changes` answers it; no file by default. */
@@ -241,6 +243,7 @@ interface InitArgs {
   sessions: AgentSessionRow[];
   sessionsRead: AgentSessionsReadStatus;
   tasks: StartedTask[];
+  inOwnTerminal: number[];
   goesOnAs: OpenOptions["goesOnAs"] | null;
   changes: StartedWorkChangesOutput;
   ends: TaskEnd[];
@@ -285,6 +288,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     sessions: options.sessions ?? [],
     sessionsRead: options.sessionsRead ?? "read",
     tasks: options.tasks ?? [],
+    inOwnTerminal: options.inOwnTerminal ?? [],
     goesOnAs: options.goesOnAs ?? null,
     changes: options.changes ?? noChanges(options.tasks ?? []),
     ends: options.ends ?? [],
@@ -303,7 +307,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     system: options.system ?? "macos",
     monitor: monitorAnswers(),
   };
-  await page.addInitScript(({ accounts, readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, cleanUp, sessions: firstSessions, sessionsRead, tasks, goesOnAs, changes, ends, files, output, asks: firstAsks, standings, talks, talkBefore, earlierTalks, talkSteps, refs, root, commandLines, over, system, monitor }: InitArgs) => {
+  await page.addInitScript(({ accounts, readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, cleanUp, sessions: firstSessions, sessionsRead, tasks, inOwnTerminal, goesOnAs, changes, ends, files, output, asks: firstAsks, standings, talks, talkBefore, earlierTalks, talkSteps, refs, root, commandLines, over, system, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { on?: boolean };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown; unregisterCallback?: unknown };
     const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: sessionsRead, pulse, load, buildOutput };
@@ -627,7 +631,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       return asked.ask === "press" ? fake.press((step) => asked.steps?.onmessage(step)) : { act: name, id: `${name}-look`, ...fake.offer(asked.input) };
     };
 
-    /** Those the page opened, all of them in the project's own folder. */
+    /** Those the page opened, each in a project's own folder: `own-folder:<path>-<number>`. */
     const ownTerminals: string[] = [];
     /** What Rust answers a read with, for the rows and figures the spec set. */
     const operations: OperationFakes = {
@@ -635,9 +639,9 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       task_earlier_talk: ({ task }) => ({ terminal: earlierTalks[task] ?? null }),
       task_talk_before: ({ line }) => structuredClone(talkBefore[line]) ?? notHeld("task-talk-before-not-held"),
       task_talk_step: ({ step }) => structuredClone(talkSteps[step]) ?? notHeld("task-talk-step-not-held"),
-      project_start: ({ folder }) => ({ kind: "read", project: { id: "own-folder", folder, branch: "main", commands: [{ line: "pnpm dev", text: "vite" }], terminals: ownTerminals.map((terminal) => ({ terminal, isOnAccount: true })), isAccountUnknown: false } }),
+      project_start: ({ folder }) => ({ kind: "read", project: { id: `own-folder:${String(folder)}`, folder, branch: "main", commands: [{ line: "pnpm dev", text: "vite" }], terminals: ownTerminals.filter((terminal) => terminal.startsWith(`own-folder:${String(folder)}-`)).map((terminal) => ({ terminal, isOnAccount: true })), isAccountUnknown: false } }),
       terminal_place: () => ({ kind: "read", branch: "main", commands: [{ line: "pnpm dev", text: "vite" }] }),
-      project_terminals: () => ({ terminals: [] }),
+      project_terminals: () => ({ terminals: ownTerminals.slice(0, 1).map((terminal) => ({ terminal, programs: inOwnTerminal })) }),
       tickets_list: () => ({ kind: "read", rows: [], stamp: "none", hasMore: false, isStillReading: false }) as never,
       tickets_stamp: () => ({ stamp: "none" }),
       started_work_places: () => ({ kind: "read", places: [] }),
