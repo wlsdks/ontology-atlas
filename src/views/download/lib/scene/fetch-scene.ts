@@ -1,5 +1,5 @@
 import { withTimeout } from '@/shared/lib/scheduling/with-timeout';
-import type { MountScene, Scene, SceneText } from './scene';
+import type { Scene, SceneSurroundings, SceneText } from './scene';
 
 export interface StagedScene {
   text: SceneText;
@@ -38,10 +38,13 @@ function lettersArrived(letters: string): Promise<unknown> {
 }
 
 /** Puts a fetched scene on a stage. */
-export type StageScene = (stage: HTMLElement) => Scene;
+export type StageScene<S extends Scene = Scene> = (stage: HTMLElement) => S;
 
 /** Fetches a scene and the letters it paints. Nothing stands on a stage until the answer is called. */
-export async function fetchStaged(load: () => Promise<{ mount: MountScene }>, { text, letters, textBottom }: StagedScene): Promise<StageScene> {
+export async function fetchStaged<S extends Scene>(
+  load: () => Promise<{ mount: (stage: HTMLElement, surroundings: SceneSurroundings) => S }>,
+  { text, letters, textBottom }: StagedScene,
+): Promise<StageScene<S>> {
   const [{ mount }] = await Promise.all([load(), lettersArrived(letters)]);
   await stylesArrived();
   return (stage) => mount(stage, { text, textBottom: () => textBottom(stage) });

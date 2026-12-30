@@ -2,18 +2,23 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { LINUX_RELEASE, MACOS_RELEASE, WINDOWS_RELEASE } from "../../../src/views/download/model/macos-release.generated";
 import enDownload from "../../../messages/en/download.json" with { type: "json" };
+import jaDownload from "../../../messages/ja/download.json" with { type: "json" };
+import koDownload from "../../../messages/ko/download.json" with { type: "json" };
+import zhDownload from "../../../messages/zh/download.json" with { type: "json" };
 import { OPENINGS } from "../../../src/views/download/lib/scene/openings";
 import { waitFrames } from "../settle";
-import { ON_A_MAC, ON_LINUX_X64, ON_WINDOWS } from "../browsers-of-each-system";
+import { ON_A_MAC, ON_A_PHONE, ON_LINUX_X64, ON_WINDOWS } from "../browsers-of-each-system";
 
 /**
  * `/download` as the website serves it: one release's files, their full hashes and the commands to check
  * them, under the four site tabs, below a first screen that opens on one of four
- * drawn scenes, on a phone always the receipt, and above the app's own window with a task that ends in it.
+ * drawn scenes and the app's own window with a task that ends in it. A phone gets one story its finger
+ * moves and a button that sends the page to a computer.
  * What the first screen must hold without a scroll, and what stays with scripts off (every file a
  * button in one order whatever the guess), are measured.
  */
 
+const PHONE = { width: 393, height: 659 };
 const CELL_ORDER = ["download-cell-mac", "download-cell-windows", "download-cell-linux"];
 /** The page shows one release, so a system whose newest files are another release's has none here. */
 const RELEASE_HASHES = [MACOS_RELEASE, WINDOWS_RELEASE, LINUX_RELEASE]
@@ -32,8 +37,8 @@ const firstButtons = (page: Page) =>
   );
 
 /** What a reader of the first screen would trip over: words on other words, and words the window cuts. */
-const badlyPlacedWords = (page: Page) =>
-  page.getByTestId("download-opening").evaluate((opening) => {
+const badlyPlacedWords = (page: Page, testId: "download-opening" | "download-phone-story") =>
+  page.getByTestId(testId).evaluate((opening) => {
     const placed: { words: string; box: DOMRect }[] = [];
     const walker = document.createTreeWalker(opening, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -135,26 +140,113 @@ test.describe("the download page", () => {
     await context.close();
   });
 
-  // The other scenes need a window's width: on a phone their labels stood on the page's own words.
-  test("shows a phone the receipt under the words, whichever opening was asked for, and then the task alone", async ({ browser }) => {
-    for (const width of [390, 360]) {
-      const context = await browser.newContext({ viewport: { width, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+  test.describe("on a phone", () => {
+    /** Moves the finger's page to a share of the story, from 0 to 1. */
+    const toShare = (page: Page, share: number) =>
+      page.getByTestId("download-phone-story").evaluate((story, at) => {
+        let host = story.parentElement!;
+        while (!/auto|scroll/.test(getComputedStyle(host).overflowY)) host = host.parentElement!;
+        host.scrollTop = at * (story.clientHeight - host.clientHeight);
+      }, share);
+    const seenWords = (page: Page) =>
+      page.getByTestId("download-phone-story").getByRole("heading", { includeHidden: true }).evaluateAll((all) => all.flatMap((each) => (Number(getComputedStyle(each.parentElement!).opacity) > 0.9 ? [each.textContent!] : [])));
+
+    test("tells the receipt's story as the page moves, fetches no other scene, and keeps every word on the screen", async ({ browser }) => {
+      await Promise.all(
+        ([["ko", 393, 659], ["en", 375, 553], ["ja", 360, 640], ["zh", 430, 740]] as const).map(async ([locale, width, height]) => {
+          const context = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, userAgent: ON_A_PHONE });
+          const page = await context.newPage();
+          const drawn: string[] = [];
+          page.on("request", (request) => void (/\/assets\/(map|word|compass)-[\w-]{8}\.(js|css)|\/opening\/scenes\/(map|word|compass)/.test(request.url()) && drawn.push(request.url())));
+          const { phone } = { ko: koDownload, en: enDownload, ja: jaDownload, zh: zhDownload }[locale];
+          await page.goto(`/${locale}/download/?scene=compass`, { waitUntil: "load" });
+          await expect(page.getByTestId("download-phone-stage").locator("canvas")).toBeVisible();
+          await expect(page.getByTestId("download-opening")).toBeHidden();
+          await expect(page.getByTestId("download-window")).toBeHidden();
+          for (const [share, words] of [[0, phone.title], [0.55, phone.left.title], [1, phone.computer.title]] as const) {
+            await toShare(page, share);
+            await expect.poll(() => seenWords(page), `${locale} at ${share}`).toEqual([words]);
+            expect.soft(await badlyPlacedWords(page, "download-phone-story"), `${locale} at ${share}`).toEqual([]);
+          }
+          const [card, dock] = await Promise.all(["download-phone-card", "download-dock-send"].map((id) => page.getByTestId(id).boundingBox()));
+          await expect(page.getByTestId("download-phone-card")).toHaveCSS("opacity", "1");
+          expect.soft(card!.y + card!.height, `${locale}: the card under the button`).toBeLessThanOrEqual(dock!.y);
+          expect.soft(dock!.y + dock!.height, `${locale}: the button`).toBeLessThanOrEqual(height);
+          expect(drawn, "a scene no phone shows was fetched").toEqual([]);
+          await context.close();
+        }),
+      );
+    });
+
+    test("sends the page to a computer: through the share sheet, or by copying where there is none", async ({ browser }) => {
+      const context = await browser.newContext({ viewport: PHONE, isMobile: true, hasTouch: true, userAgent: ON_A_PHONE, permissions: ["clipboard-read", "clipboard-write"] });
       const page = await context.newPage();
-      const drawn: string[] = [];
-      page.on("request", (request) => void (/\/assets\/(map|word|compass)-[\w-]{8}\.(js|css)|\/opening\/scenes\/(map|word|compass)/.test(request.url()) && drawn.push(request.url())));
-      for (const locale of ["ko", "en", "ja", "zh"]) {
-        await page.goto(`/${locale}/download/?scene=compass`, { waitUntil: "load" });
-        await expect(page.getByTestId("download-stage-play")).toBeVisible();
-        expect.soft(await badlyPlacedWords(page), `${locale} at ${width}`).toEqual([]);
-        const [stage, others] = await Promise.all(["download-stage", "download-hero-others"].map((id) => page.getByTestId(id).boundingBox()));
-        expect.soft(stage!.y, `${locale} at ${width}: the scene on the words`).toBeGreaterThanOrEqual(others!.y + others!.height);
-        const shown = (await page.getByTestId("download-window").boundingBox())!;
-        expect.soft(shown.width, `${locale} at ${width}`).toBe(Math.min(358, width - 32));
-      }
-      await expect(page.getByTestId("download-stage-another")).toBeHidden();
-      expect(drawn, "a scene no phone shows was fetched").toEqual([]);
+      const shareWith = (share: string) => page.evaluate((how) => {
+        const shared: unknown[] = [];
+        Object.assign(window, { shared });
+        const answer = { sent: async (what: unknown) => void shared.push(what), closed: async () => { throw new DOMException("", "AbortError"); }, none: undefined }[how];
+        Object.defineProperty(navigator, "share", { value: answer, configurable: true });
+      }, share);
+      await page.goto("/en/download/?scene=map#files", { waitUntil: "load" });
+      const send = page.getByTestId("download-dock-send");
+      const address = new URL("/en/download/", page.url()).href;
+
+      await shareWith("sent");
+      await send.click();
+      expect(await page.evaluate(() => (window as unknown as { shared: { url: string }[] }).shared.map(({ url }) => url))).toEqual([address]);
+      await shareWith("closed");
+      await send.click();
+      await expect(send).toHaveText(enDownload.phone.send);
+      await shareWith("none");
+      await send.click();
+      await expect(send).toHaveText(enDownload.phone.sent);
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(address);
       await context.close();
-    }
+    });
+
+    test("keeps the site's pages in one menu, which Escape and a press beside it close", async ({ browser }) => {
+      const context = await browser.newContext({ viewport: PHONE, isMobile: true, hasTouch: true, userAgent: ON_A_PHONE });
+      const page = await context.newPage();
+      await page.goto("/en/download/", { waitUntil: "load" });
+      const menu = page.getByTestId("site-menu");
+      const guide = menu.getByTestId("gateway-tab-guide");
+      await menu.locator("summary").click();
+      await expect(guide).toBeVisible();
+      // It opens without the page's code, which must still know of it once it has come.
+      await expect(page.getByTestId("download-phone-stage").locator("canvas")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(guide).toBeHidden();
+      await menu.locator("summary").click();
+      await page.getByTestId("download-phone-story").click({ position: { x: 200, y: 560 } });
+      await expect(guide).toBeHidden();
+      await menu.locator("summary").click();
+      await guide.click();
+      await expect(page).toHaveURL(/\/en\/guide\/$/);
+      await context.close();
+    });
+
+    test("folds what a phone cannot use, and an address that points into a fold opens it", async ({ browser }) => {
+      const context = await browser.newContext({ viewport: PHONE, isMobile: true, hasTouch: true, userAgent: ON_A_PHONE });
+      const page = await context.newPage();
+      await page.goto("/en/download/", { waitUntil: "load" });
+      await expect(page.getByTestId("download-file-dmg")).toBeHidden();
+      await expect(page.getByTestId("download-parts")).toBeHidden();
+      await page.getByRole("button", { name: enDownload.files.differs.title }).click();
+      await expect(page.getByTestId("download-parts")).toBeVisible();
+      await page.goto("/en/download/?from=overview#files", { waitUntil: "load" });
+      await expect(page.getByTestId("download-file-dmg")).toBeVisible();
+      await context.close();
+    });
+
+    test("stands still, whole, when the visitor asked for less motion", async ({ browser }) => {
+      const context = await browser.newContext({ viewport: PHONE, isMobile: true, hasTouch: true, userAgent: ON_A_PHONE, reducedMotion: "reduce" });
+      const page = await context.newPage();
+      await page.goto("/ko/download/", { waitUntil: "load" });
+      await expect(page.getByTestId("download-phone-stage").locator("canvas")).toBeVisible();
+      expect(await seenWords(page)).toEqual([koDownload.phone.title, koDownload.phone.left.title, koDownload.phone.computer.title]);
+      await expect(page.getByTestId("download-phone-card")).toHaveCSS("opacity", "1");
+      await context.close();
+    });
   });
 
   test("ends the task in the app's window once it is seen, and plays it again on a press", async ({ page }) => {

@@ -17,6 +17,7 @@ export function CopyAction({ text, subject, testId }: { text: string; subject: s
         label={state === 'copied' ? t('copied') : t('copy')}
         ariaLabel={`${state === 'copied' ? t('copied') : t('copy')}: ${subject}`}
         onClick={() => void copy(text).then((ok) => setRefused(!ok))}
+        className="max-md:min-h-11 max-md:px-3 max-md:text-[color:var(--color-text-secondary)]"
         data-testid={testId}
       />
       {refused ? (

@@ -51,6 +51,11 @@
       "task": {
         "title": "Open Work and write the task in one sentence",
         "text": "Press Start. Atlas makes a new worktree and a branch, starts Claude Code there, and asks it to report what it left out. If Claude Code asks whether you trust the folder, choose Yes."
+      },
+      "handheld": {
+        "heading": "How to start on your computer",
+        "title": "Open the link and install Atlas",
+        "text": "It runs on Apple Silicon Macs, Windows (beta) and Linux."
       }
     },
     "differs": {
@@ -185,5 +190,21 @@
     "legend": "An example. The agent writes the report; Atlas does not check it.",
     "alt": "Atlas with example content. An agent’s report on a finished task: one thing left out, the order history page, and one not checked, the real payment page.",
     "try": "Try this screen yourself"
+  },
+  "phone": {
+    "title": "Get a receipt for what\nyour AI agent did.",
+    "what": "A desktop app for handing work to AI agents.",
+    "left": {
+      "title": "What was left out\ncomes first.",
+      "text": "Tests can pass while work is still missing."
+    },
+    "computer": {
+      "title": "Carry on\nat your computer.",
+      "text": "That is where your code is.",
+      "send": "Send yourself the link."
+    },
+    "send": "Send to my computer",
+    "sent": "Link copied",
+    "notSent": "Open this address on your computer: {address}"
   }
 }

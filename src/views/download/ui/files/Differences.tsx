@@ -4,8 +4,9 @@ import { useLocale, useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import type { SitePlatform } from '../../lib/release/release-files';
+import { Fold } from '../phone/Fold';
 import styles from './differences.module.css';
-import { BODY_CLASS, HEADING_CLASS } from './text-class';
+import { BODY_CLASS } from './text-class';
 import { SENTENCE_LINKS } from './way-in-links';
 
 const TITLE_ID = 'download-differs-title';
@@ -53,33 +54,32 @@ export function Differences({ told }: { told: SitePlatform | null }) {
   const install = (platform: SitePlatform) => (platform === told ? null : `${tNext(`${platform}.text`)}${gap}`);
   return (
     <section aria-labelledby={TITLE_ID} data-testid="download-differs">
-      <h2 id={TITLE_ID} className={HEADING_CLASS}>
-        {t('title')}
-      </h2>
-      <PartsTable parts={PARTS} testId="download-parts" />
-      <details data-testid="download-more-parts" className={styles.more}>
-        <summary>
-          <ChevronRight size={ICON_SIZE.lg} aria-hidden />
-          {t('more')}
-        </summary>
-        <PartsTable parts={MORE_PARTS} testId="download-parts-more" />
-      </details>
-      <dl className="mt-12 grid gap-x-12 gap-y-8 md:grid-cols-2">
-        <Note name={NAME.mac}>
-          {install('mac')}
-          {t('mac')}
-        </Note>
-        {/* SignPath Foundation requires the download page to name it and link the policy. */}
-        <Note name={NAME.windows} testId="download-windows-signing">
-          {install('windows')}
-          {t.rich('windows', SENTENCE_LINKS)}
-        </Note>
-        <Note name={NAME.linux}>
-          {install('linux')}
-          {t('linux')}
-        </Note>
-        <Note name={t('noneTitle')}>{t.rich('none', SENTENCE_LINKS)}</Note>
-      </dl>
+      <Fold titleId={TITLE_ID} title={t('title')}>
+        <PartsTable parts={PARTS} testId="download-parts" />
+        <details data-testid="download-more-parts" className={styles.more}>
+          <summary>
+            <ChevronRight size={ICON_SIZE.lg} aria-hidden />
+            {t('more')}
+          </summary>
+          <PartsTable parts={MORE_PARTS} testId="download-parts-more" />
+        </details>
+        <dl className="mt-12 grid gap-x-12 gap-y-8 md:grid-cols-2">
+          <Note name={NAME.mac}>
+            {install('mac')}
+            {t('mac')}
+          </Note>
+          {/* SignPath Foundation requires the download page to name it and link the policy. */}
+          <Note name={NAME.windows} testId="download-windows-signing">
+            {install('windows')}
+            {t.rich('windows', SENTENCE_LINKS)}
+          </Note>
+          <Note name={NAME.linux}>
+            {install('linux')}
+            {t('linux')}
+          </Note>
+          <Note name={t('noneTitle')}>{t.rich('none', SENTENCE_LINKS)}</Note>
+        </dl>
+      </Fold>
     </section>
   );
 }
@@ -117,14 +117,14 @@ function PartsTable({ parts, testId }: { parts: readonly Part[]; testId: string 
       </thead>
       <tbody role="rowgroup">
         {parts.map(({ part, on }) => (
-          <tr key={part} role="row">
+          <tr key={part} role="row" className={SYSTEMS.some((system) => typeof on[system] === 'string') ? styles.told : undefined}>
             <th role="rowheader" scope="row">
               {t(`rows.${part}`, screens)}
             </th>
             {SYSTEMS.map((system) => {
               const answer = on[system];
               return (
-                <td key={system} role="cell">
+                <td key={system} role="cell" data-system={NAME[system]}>
                   {answer === true || answer === 'tasksWindows' ? (
                     <>
                       <Check size={ICON_SIZE.lg} aria-hidden className={styles.works} />

@@ -2,8 +2,10 @@ import { useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { Shuffle } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
+import { useMediaQuery } from '@/shared/lib/use-media-query';
 import { Button } from '@/shared/ui';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { PHONE } from '../../lib/phone/width';
 import { currentOpening, nextOpening, OPENINGS, SERVED_OPENING, watchOpening } from '../../lib/scene/openings';
 import styles from './opening.module.css';
 import { PlayControl } from './PlayControl';
@@ -15,18 +17,19 @@ const TITLE_ID = 'download-claim';
 
 /**
  * The first screen of /download: a headline, and in the same place under all four of them what Atlas is
- * and the file (`children`), then what the file needs (`terms`). A drawn scene plays behind the words;
- * on a phone, always the same one, it stands under the file. The page is whole without a scene; one
- * that cannot be fetched leaves the stage empty and only the way to another.
+ * and the file (`children`), then what the file needs (`terms`). A drawn scene plays behind the words.
+ * The page is whole without a scene; one that cannot be fetched leaves the stage empty and only the way
+ * to another. A phone shows `PhoneStory` instead, and fetches no scene here.
  */
 export function OpeningSection({ children, terms }: { children: ReactNode; terms: ReactNode }) {
   const t = useTranslations('download');
   const words = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const hydrated = useHydrated();
+  const isPhone = useMediaQuery(PHONE);
   const opening = useSyncExternalStore(watchOpening, currentOpening, () => SERVED_OPENING);
   // Before hydration ends this still holds the served opening, not the one the page chose.
-  const { state, waiting, failed, press, point } = useScene(stage, useStagedOpening(hydrated ? opening : null, words));
+  const { state, waiting, failed, press, point } = useScene(stage, useStagedOpening(hydrated && !isPhone ? opening : null, words));
   const controls = useRef<HTMLDivElement>(null);
   useStageAboveControls(stage, controls, opening);
 

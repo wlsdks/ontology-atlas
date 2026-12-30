@@ -70,6 +70,8 @@ describe("what the app folder leaves out has no way in from the app", () => {
       "src/app/route-tree.gen.ts",
       "src/views/terminal-state/ui/NotFoundScreen.tsx",
       "src/widgets/gateway-chrome/ui/GatewayNav.tsx",
+      // The website bar's menu; the bar draws none in the app.
+      "src/widgets/gateway-chrome/ui/PhoneMenu.tsx",
     ]);
     // A typed address names the route below the language (`/$locale/download/`), a text one the path.
     const linksDownload = /["'](?:\/\$locale)?\/download\/?["'?#]/;
