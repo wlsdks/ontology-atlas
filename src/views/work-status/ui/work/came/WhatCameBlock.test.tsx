@@ -128,13 +128,14 @@ it('shows no count anywhere in a report that was cut, also not of the lines that
   expect(screen.getAllByTestId('work-came-line').slice(0, 6).map(({ textContent }) => textContent)).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
 });
 
-it('begins folded where the conversation beside it says the same, and open where Atlas adds a warning', () => {
-  const words = { told: { kind: 'words' as const, text: 'Done.', whole: 'yes' as const } };
-  const isOpenFor = (end: TaskEnd) => {
-    cleanup();
-    render(drawn(end, false, true));
-    return screen.getByTestId('work-came-fold').getAttribute('aria-expanded');
-  };
-  const plain = { ...endOf(words), report: 'no' as const };
-  expect([isOpenFor(plain), isOpenFor({ ...plain, came: { ...plain.came, how: { kind: 'at-rest', stillRuns: 'maybe' } } })]).toEqual(['false', 'true']);
+it('folds the words the conversation beside it says, and never what Atlas adds to them', () => {
+  const plain = { ...endOf({ told: { kind: 'words', text: 'All is done.', whole: 'yes' } }), report: 'no' as const };
+  const { rerender } = render(drawn(plain, false, true));
+  expect(screen.getByTestId('work-came-fold')).toHaveAttribute('aria-expanded', 'false');
+  expect(screen.queryByTestId('work-came-text')).toBeNull();
+  rerender(drawn({ ...plain, came: { ...plain.came, how: { kind: 'at-rest', stillRuns: 'maybe' } } }, false, true));
+  expect(screen.getByTestId('work-came-lines')).toBeVisible();
+  expect(block()).not.toHaveTextContent('All is done.');
+  fireEvent.click(screen.getByTestId('work-came-fold'));
+  expect(block()).toHaveTextContent('All is done.');
 });
