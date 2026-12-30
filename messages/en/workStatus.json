@@ -1031,6 +1031,17 @@
       "hiddenComesBack": "A hidden project comes back while a task in it waits for you.",
       "moved": "{project}, {place} of {count}",
       "resize": "Resize the list",
+      "newFolder": "New folder",
+      "intoNewFolder": "Move to a new folder",
+      "takeOut": "Take out of the folder",
+      "renameFolder": "Rename folder",
+      "removeFolder": "Remove folder, keep its projects",
+      "folderMenu": "Edit the folder {folder}",
+      "folderHolds": "{count, plural, =1 {1 project} other {{count} projects}}",
+      "folderEmpty": "Drag a project here",
+      "sort": "Sort into folders",
+      "movedInto": "{project} is in {folder}",
+      "movedOut": "{project} is out of {folder}",
       "resizeHint": "Drag to widen or narrow. Double-click for the usual width."
     }
   },

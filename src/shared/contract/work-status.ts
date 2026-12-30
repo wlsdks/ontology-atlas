@@ -15,11 +15,13 @@ declare module '@/shared/lib/atlas-client/call' {
     build_output_rule_news: { kind: 'fetch'; input: BuildOutputRuleNewsInput; output: RuleNews; code: never };
     /** Ends one clear of build output after the folder being cleared, or before its first. */
     build_output_stop: { kind: 'cue'; input: BuildOutputStopInput; output: null; code: never };
+    /** The icon a project ships, from the few places a project keeps one; none where it has none. */
+    project_picture: { kind: 'fetch'; input: ProjectPictureInput; output: ProjectPicture | null; code: never };
     /** What one worktree is doing: its newest commits beyond the base branch, its uncommitted files, and how far it stands from the base and from its remotes. */
     work_status_activity: { kind: 'fetch'; input: WorkStatusActivityInput; output: WorktreeActivity | null; code: never };
     /** A stamp for each worktree that moves when it commits, switches branch or stages a change, when its branch is pushed and when the base moves. */
     work_status_activity_stamps: { kind: 'fetch'; input: WorkStatusActivityStampsInput; output: { [key in string]: string } | null; code: never };
-    /** What each Claude Code session in the repository's worktrees or an open started task says of itself, and how the last read of the list went. */
+    /** What each Claude Code session in the repository's worktrees, an open started task or a project's terminal says of itself, and how the last read went. */
     work_status_agent_sessions: { kind: 'fetch'; input: WorkStatusAgentSessionsInput; output: AgentSessionsRead | null; code: never };
     /** The icon of an app that a program of the last reading belongs to. */
     work_status_app_icon: { kind: 'fetch'; input: WorkStatusAppIconInput; output: ProgramIcon; code: never };
@@ -727,6 +729,8 @@ rest: RestOfPrograms | null,
  */
 agents: Array<AgentElsewhere>, };
 
+export type PictureKind = "svg" | "png" | "ico";
+
 /**
  * What a program without an app is to a person who does not know its name. A closed list: every other
  * program goes by its own name.
@@ -803,6 +807,14 @@ export type ProgramIcon = {
  * not switched on.
  */
 png: string | null, };
+
+export type ProjectPicture = { kind: PictureKind,
+/**
+ * The file as it is.
+ */
+base64: string, };
+
+export type ProjectPictureInput = { repositoryPath: AskedRepository, };
 
 export type PulseStep = {
 /**
