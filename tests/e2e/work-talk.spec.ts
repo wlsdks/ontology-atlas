@@ -44,7 +44,8 @@ test("shows what was said and done, opens a row to what the terminal showed, and
   await expect(row.getByTestId("talk-step").filter({ hasText: "failed" })).toContainText("pnpm exec vitest run src/mail");
   expect((await head.boundingBox())!.y, "a pressed row stays where it is").toBeCloseTo(top, 0);
   const failed = row.getByTestId("talk-step").filter({ hasText: "failed" });
-  await expect(failed.getByTestId("talk-output"), "the end of what it gave back comes with the row").toContainText("1 failed | 27 passed");
+  await expect(row.getByTestId("talk-step").last(), "and what went through later").toContainText("passed");
+  await expect(failed.getByTestId("talk-output"), "a failure that is over does not open by itself").toHaveCount(0);
   await failed.getByRole("button").click();
   await expect(failed.getByTestId("talk-output")).toContainText("expected 'NaN' to be '55,000'");
   await expect(failed.getByTestId("talk-output-kept")).toHaveText("Only the last 14 lines are kept.");

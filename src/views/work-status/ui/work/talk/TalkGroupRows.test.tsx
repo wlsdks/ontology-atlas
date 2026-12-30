@@ -22,7 +22,7 @@ const seatTalk = (command: string) => talkOf({ stands: 'works', turns: [turnOf('
 function Talk({ bodies }: { bodies: LineBody[] }) {
   const markdown = useTalkMarkdown();
   const groups = createTalkGroups()({ lines: bodies.map((body, at) => lineOf(`l${at}`, body)), turns: [turnOf('one')] });
-  return <>{groups.map((group) => <TalkGroupRows key={group.id} of={of} group={group} isNewest isQueued={false} doing={null} markdown={markdown} onPress={() => {}} />)}</>;
+  return <>{groups.map((group) => <TalkGroupRows key={group.id} of={of} group={group} isNewest isAlone={false} isQueued={false} doing={null} markdown={markdown} onPress={() => {}} />)}</>;
 }
 const show = (...bodies: LineBody[]) => render(<IntlProvider locale="en" messages={en}><Talk bodies={bodies} /></IntlProvider>);
 
@@ -186,10 +186,10 @@ it('makes one line of the files read one after another, and opens it to each', (
   show(readOf('src/a.ts'), readOf('src/b.ts'), readOf('docs/c.md'), readOf('src/d.ts'), ran('ls'), readOf('src/e.ts'));
   openRow();
   const reads = screen.getByTestId('talk-reads');
-  expect(reads.textContent).toBe('Reada.ts, b.ts, c.mdand 1 more');
+  expect(reads.textContent).toBe('a.ts, b.ts, c.mdand 1 moreRead');
   fireEvent.click(within(reads).getByRole('button'));
   expect(within(reads).getAllByTestId('talk-step').map((step) => step.textContent)).toEqual(['src/a.ts', 'src/b.ts', 'docs/c.md', 'src/d.ts']);
-  expect(screen.getAllByTestId('talk-step').at(-1)!.textContent, 'one alone stands as itself').toBe('Readsrc/e.ts');
+  expect(screen.getAllByTestId('talk-step').at(-1)!.textContent, 'one alone stands as itself').toBe('src/e.tsRead');
 });
 
 it('lets one output stand open with its row, from where its last paragraph begins', async () => {
@@ -197,4 +197,43 @@ it('lets one output stand open with its row, from where its last paragraph begin
   show(withReturned(ran('pnpm lint'), 'kept'), withReturned(ran('pnpm test'), 'kept'));
   openRow();
   expect((await screen.findAllByTestId('talk-output')).map((output) => output.textContent)).toEqual(['Tests 1 failed\nTime 2 s']);
+});
+
+const rowText = () => within(screen.getByTestId('talk-steps')).getAllByRole('button')[0]!.textContent;
+
+it.each<[string, LineBody[], string]>([
+  ['a change that failed beside a command that passed later', [changed('src/a.ts', 1, 1), changed('src/b.ts', 1, 1, 'failed'), ran('pnpm test', 'failed'), ran('pnpm test')], '2 failed'],
+  ['a search that failed beside commands that went through', [ran('ls'), ran('pwd'), did({ tool: 'Grep', does: 'search', command: 'x' }, 'failed')], '1 failed'],
+  ['two of three commands beside a change', [changed('src/a.ts', 1, 1), ran('a', 'failed'), ran('b', 'failed'), ran('c')], '2 failed'],
+])('hides no failure of any kind: %s', (_, bodies, became) => {
+  show(...bodies);
+  expect(rowText()).toMatch(new RegExp(`${became}$`));
+});
+
+it('says of a step that stopped alone that it stopped', () => {
+  show(ran('pnpm test', 'stopped'));
+  openRow();
+  expect(screen.getByTestId('talk-step').textContent).toContain('Stopped');
+});
+
+it('shows a command of several lines as more than its first', () => {
+  show(ran('# check\nrm -rf build'));
+  expect(rowText()).toContain('rm -rf build');
+});
+
+it('reaches the command of a tool that said what it was for', async () => {
+  const command = 'tail -f log';
+  holds({ given: commandOf(command), returned: null });
+  show(did({ tool: 'Monitor', does: 'other', command, description: 'Watch the log' }));
+  openRow();
+  openStep();
+  expect((await screen.findByTestId('talk-given')).textContent).toBe(command);
+});
+
+it('says of folded rows what failed among them', () => {
+  const bodies = Array.from({ length: 10 }, (_, at) => [saidOf(`Step ${at}.`), at === 1 ? ran('pnpm test', 'failed') : ran(`ls ${at}`)]).flat();
+  const [group] = createTalkGroups()({ lines: [...bodies, saidOf('Done.')].map((body, at) => lineOf(`l${at}`, body)), turns: [turnOf('one', { endedAt: momentAt(5), ended: { kind: 'whole' } })] });
+  const Over = () => <TalkGroupRows of={of} group={group!} isNewest isAlone isQueued={false} doing={null} markdown={useTalkMarkdown()} onPress={() => {}} />;
+  render(<IntlProvider locale="en" timeZone="UTC" messages={en}><Over /></IntlProvider>);
+  expect(screen.getByTestId('talk-before').textContent).toBe('5 earlier steps1 failed');
 });

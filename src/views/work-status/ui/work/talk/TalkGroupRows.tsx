@@ -19,7 +19,7 @@ import { chatMarkdownFrames } from '@/shared/ui/chat-markdown/chat-markdown-fram
 import { Address } from '@/shared/ui/chat-markdown/plan-text';
 import { controlClass } from '@/shared/ui/control-class';
 
-import type { TalkGroup, TalkRow } from '../../../model/talk/talk-rows';
+import { failuresOf, type TalkGroup, type TalkRow } from '../../../model/talk/talk-rows';
 import { AskedThing } from '../answer/AskedThing';
 import { AnswerFoot } from '../pass/AnswerFoot';
 import { useMissingKeys } from './past-talk';
@@ -39,6 +39,9 @@ const ADDRESSES: Components = {
 
 /** A code block reaches as far as the other boxes, and its code stands in line with the words. */
 const WORDS_CLASS = 'select-text text-pretty [&>[data-chat-code]]:-mx-4 [&>[data-chat-code]]:rounded-panel [&>[data-chat-code]>div]:pl-3.75 [&>[data-chat-code]>div]:pr-2 [&>[data-chat-code]>pre]:px-3.75';
+
+/** Once a turn has its answer, what was said on the way there steps back behind it. */
+const BEFORE_CLASS = 'text-[color:var(--color-text-tertiary)] [&_*]:text-inherit!';
 
 /** A table lies free as the prose does: thin lines and no box, what is compared at its left. */
 const OPEN_TABLE: Components = {
@@ -145,6 +148,8 @@ function Gap({ from, to }: { from: string | null; to: string | null }) {
 /** More rows than this in a run stand folded in a turn that is over, but for the last ones. */
 const MOST_ROWS = 8;
 const LAST_ROWS = 5;
+/** A talk of one turn with so few rows keeps the last one open as it ends. */
+const SHORT_ROWS = 2;
 
 const isLined = ({ kind }: TalkRow): boolean => kind === 'steps' || kind === 'picks' || kind === 'plan' || kind === 'record';
 
@@ -167,10 +172,13 @@ function Run({ rows, isFolded, onPress, children }: { rows: readonly TalkRow[]; 
   const [isOpen, setIsOpen] = useState(false);
   if (!canFold) return <div>{rows.map(children)}</div>;
   const before = rows.slice(0, -LAST_ROWS);
-  const words = t('before', { count: before.length });
+  const steps = before.flatMap((row) => (row.kind === 'steps' ? [row] : []));
+  const failed = steps.reduce((sum, { kinds }) => sum + (failuresOf(kinds).passedSince ? 0 : failuresOf(kinds).failed), 0);
+  const words = t('before', { count: steps.reduce((sum, row) => sum + row.steps.length, before.length - steps.length) });
+  const end = [failed > 0 ? t('failedCount', { count: failed }) : '', before.some((row) => row.kind === 'record' && row.said === 'refused') ? t('refused') : ''].filter(Boolean).join(', ');
   return (
     <div>
-      <RowFrame testId="talk-before" ground="page" title={<span className="text-[color:var(--color-text-secondary)]">{words}</span>} label={words} isOpen={isOpen} onPress={() => { onPress(); setIsOpen(!isOpen); }}>
+      <RowFrame testId="talk-before" ground="page" title={<span className="text-[color:var(--color-text-secondary)]">{words}</span>} label={[words, end].filter(Boolean).join(', ')} end={end} isOpen={isOpen} onPress={() => { onPress(); setIsOpen(!isOpen); }}>
         <div className="-ml-7">{before.map(children)}</div>
       </RowFrame>
       {rows.slice(-LAST_ROWS).map(children)}
@@ -179,16 +187,18 @@ function Run({ rows, isFolded, onPress, children }: { rows: readonly TalkRow[]; 
 }
 
 /** One turn as it is drawn. It is drawn again only when something in it changed. */
-export const TalkGroupRows = memo(function TalkGroupRows({ of, group, isNewest, isQueued, doing, markdown, onPress }: { of: TalkOf; group: TalkGroup; /** Nothing was said after it. */ isNewest: boolean; /** Its message waits for the agent. */ isQueued: boolean; /** What its agent does in it now. */ doing: Doing; markdown: Components; onPress: () => void }) {
+export const TalkGroupRows = memo(function TalkGroupRows({ of, group, isNewest, isAlone, isQueued, doing, markdown, onPress }: { of: TalkOf; group: TalkGroup; /** Nothing was said after it. */ isNewest: boolean; /** The conversation has no other turn. */ isAlone: boolean; /** Its message waits for the agent. */ isQueued: boolean; /** What its agent does in it now. */ doing: Doing; markdown: Components; onPress: () => void }) {
   const last = group.rows.at(-1);
+  const lastSteps = group.rows.findLast(({ kind }) => kind === 'steps');
+  const isShort = isAlone && !group.isOpen && group.rows.filter(({ kind }) => kind === 'steps').length <= SHORT_ROWS;
   const drawn = (row: TalkRow): ReactNode => {
     switch (row.kind) {
       case 'person': return <Fragment key={row.id}><Said text={row.text} added={row.added} />{isQueued && row.id === group.id ? <QueuedMark className="mt-2 pl-7" /> : null}</Fragment>;
       case 'words': {
-        const words = <div key={row.id} data-testid="talk-words" className={cn(CHAT_MARKDOWN, WORDS_CLASS)}><ChatMarkdown text={spelledOutInProse(row.text)} components={markdown} /></div>;
+        const words = <div key={row.id} data-testid="talk-words" className={cn(CHAT_MARKDOWN, WORDS_CLASS, group.answer !== null && row.id !== group.answer && BEFORE_CLASS)}><ChatMarkdown text={spelledOutInProse(row.text)} components={markdown} /></div>;
         return row.id === group.answer ? <div key={row.id} data-answer className="group/answer">{words}<AnswerFoot text={row.text} end={group.end} isNewest={isNewest} /></div> : words;
       }
-      case 'steps': return <StepRow key={row.id} of={of} row={row} doing={row === last ? doing : null} isLast={row === last} onPress={onPress} />;
+      case 'steps': return <StepRow key={row.id} of={of} row={row} doing={row === last ? doing : null} isLast={row === last} staysOpen={isShort && row === lastSteps} onPress={onPress} />;
       case 'picks': return <Picks key={row.id} picks={row.picks} />;
       case 'plan': return <PlanRecord key={row.id} became={row.became} about={row.about} plan={row.plan} isBackInTerminal={row.isBackInTerminal} onPress={onPress} />;
       case 'record': return <Record key={row.id} {...row} />;

@@ -145,10 +145,11 @@ For the talk of a task in Work (`TalkGroupRows.tsx`): the person's words stand o
 | The person | `PersonWords`: `me` at the left in 13px, then a `--color-overlay-3` box as wide as the words. A short request is set as a title, a longer one as text. The one filled thing at rest. |
 | A sentence and its work | `RowFrame`, at least 40px: chevron, the sentence, and at the right what came of it. A thin line parts the rows. Without a sentence the row takes what its steps say they are for, then their files or command. |
 | Opened | The row and what it opens to become one block on `--terminal-ground`: commands, files and output in the terminal's letters, our own words in the page's. Height and ground move in `--motion-settle`. |
-| Inside it | Two inks: commands and changed files bright, what was read and every output dim. Files read one after another are one line. One output stands open, the last paragraph of the last command's; it hangs under its command. Figures and outcomes stand at the right edge, under those of the row. |
+| Inside it | At the left only `$`, so every command and file begins in one line; what was done and what came of it stand at the right edge, under the row's own. Two inks: commands and changed files bright, what was read and every output dim. Files read one after another are one line. One output stands open, the last paragraph of the last command's, and none of a failure that is over. |
+| Message box | The same box in one line. It has the keyboard as the talk opens, so its edge goes from `--color-border-soft` to `--color-border-strong` and takes no colour. |
 | At work | Only the row the agent is at stands open. It folds when it ends, unless the person opened it. |
-| Failure | Red only for the last thing done. One that passed later says so in one calm line. |
-| Answer | Free on the page. Its end under it: when, how long, and what a person does with it as icons. |
+| Failure | Every kind of step counts. Red only for the last thing done. It says that it passed only where all that failed went through later. |
+| Answer | Free on the page in primary ink; once it is there, what was said on the way to it steps back to tertiary. Its end under it: when, how long, and what a person does with it as icons. |
 
 ## Surfaces and hierarchy
 

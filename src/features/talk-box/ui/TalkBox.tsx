@@ -112,7 +112,7 @@ export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, pa
   };
 
   return (
-    <div data-testid="talk-box" data-toast-wall="bottom" onMouseDown={focusMessageField} className={cn(CHAT_COMPOSER_CARD_CLASS, 'rounded-panel bg-[color:var(--color-frame)] py-2 pl-2.25 pr-2')}>
+    <div data-testid="talk-box" data-toast-wall="bottom" onMouseDown={focusMessageField} className={cn(CHAT_COMPOSER_CARD_CLASS, 'rounded-panel border-[color:var(--color-border-soft)] bg-[color:var(--color-frame)] py-2 pl-2.25 pr-2 focus-within:border-[color:var(--color-border-strong)]')}>
       <div role="status" className={cn('flex min-w-0 items-center gap-2 text-body leading-body text-[color:var(--color-text-secondary)]', (notice ?? rests) && 'pb-1.5 pl-1.5 pt-0.5')}>
         {rests && !notice ? <p data-testid="talk-box-rests" className="min-w-0 break-keep">{rests.says}</p> : null}
         {notice ? <p data-testid="talk-box-notice" className="min-w-0 break-keep">{wordsOf(notice)}</p> : null}

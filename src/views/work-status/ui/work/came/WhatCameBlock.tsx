@@ -42,7 +42,9 @@ export function WhatCameBlock(props: WhatCameBlockProps) {
 function OneEnd({ end: { came, report: asked }, isBack = false, isWorking = false, isSaidBeside = false, nowMs, files, titleOf, onSettle }: WhatCameBlockProps) {
   const t = useTranslations('workStatus.startWork.came');
   const { id, told } = came;
-  const isRepeated = isSaidBeside && told.kind === 'words';
+  const lines = qualifiersOf(came, asked);
+  // What Atlas adds, such as that it did not finish, is said nowhere else.
+  const isRepeated = isSaidBeside && told.kind === 'words' && lines.length === 0;
   const [pressed, setPressed] = useState<boolean | null>(null);
   const isOpen = pressed ?? (came.settled !== 'put-away' && !isRepeated);
   const [isRead, setIsRead] = useState(came.settled !== 'not');
@@ -59,7 +61,6 @@ function OneEnd({ end: { came, report: asked }, isBack = false, isWorking = fals
   const head: CameHead = isBack && ended.is === 'left' ? { is: 'worked-on', atMs: ended.atMs } : ended;
   const headWords = useHeadWords(head, nowMs);
   const wentOnWords = useWentOnWords(laterEndOf(came), nowMs);
-  const lines = qualifiersOf(came, asked);
   const hasMore = lines.length > 0 || told.kind !== 'nothing';
   return (
     <section data-testid="work-came" data-how={head.is} aria-label={headWords} className={cn('flex min-h-11 shrink flex-col rounded-panel', RAISED_CLASS)}>

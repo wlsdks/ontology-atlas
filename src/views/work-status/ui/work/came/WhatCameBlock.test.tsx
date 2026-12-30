@@ -21,9 +21,9 @@ afterEach(() => {
 });
 
 const [onSettle, press] = [vi.fn(), vi.fn()];
-const drawn = (end: TaskEnd, isBack = false) => (
+const drawn = (end: TaskEnd, isBack = false, isSaidBeside = false) => (
   <IntlProvider locale="en" messages={en} timeZone="UTC">
-    <WhatCameBlock end={end} isBack={isBack} nowMs={NOW_MS} files={{ listed: ['src/total.mjs'], openPath: null, press }} titleOf={(concept) => `Title of ${concept}`} onSettle={onSettle} />
+    <WhatCameBlock end={end} isBack={isBack} isSaidBeside={isSaidBeside} nowMs={NOW_MS} files={{ listed: ['src/total.mjs'], openPath: null, press }} titleOf={(concept) => `Title of ${concept}`} onSettle={onSettle} />
   </IntlProvider>
 );
 const draw = (end: TaskEnd) => {
@@ -126,4 +126,15 @@ it('shows no count anywhere in a report that was cut, also not of the lines that
   expect(block().textContent).not.toMatch(/\d/);
   fireEvent.click(screen.getAllByTestId('work-came-more')[0]!);
   expect(screen.getAllByTestId('work-came-line').slice(0, 6).map(({ textContent }) => textContent)).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+});
+
+it('begins folded where the conversation beside it says the same, and open where Atlas adds a warning', () => {
+  const words = { told: { kind: 'words' as const, text: 'Done.', whole: 'yes' as const } };
+  const isOpenFor = (end: TaskEnd) => {
+    cleanup();
+    render(drawn(end, false, true));
+    return screen.getByTestId('work-came-fold').getAttribute('aria-expanded');
+  };
+  const plain = { ...endOf(words), report: 'no' as const };
+  expect([isOpenFor(plain), isOpenFor({ ...plain, came: { ...plain.came, how: { kind: 'at-rest', stillRuns: 'maybe' } } })]).toEqual(['false', 'true']);
 });

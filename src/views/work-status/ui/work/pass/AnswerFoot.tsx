@@ -38,6 +38,7 @@ export function AnswerFoot({ text, end, isNewest }: { text: string; end: TalkGro
       <span className="flex w-5 flex-none"><StateGlyph glyph="done" isQuiet={!isNewest} /></span>
       {end ? <Ended {...end} /> : null}
       <span className={cn('-mr-1.75 ml-auto flex items-center gap-1', !isNewest && 'opacity-0 transition-opacity focus-within:opacity-100 group-hover/answer:opacity-100 has-aria-expanded:opacity-100 motion-reduce:transition-none')}>
+        {state === 'failed' ? <span role="status" className="text-[color:var(--color-text-secondary)]">{t('copyFailed')}</span> : null}
         <IconButton size="sm" tone="secondary" hoverInk="strong" hoverSurface="lift" data-testid="talk-answer-copy" label={t(state === 'copied' ? 'copied' : state === 'failed' ? 'copyFailed' : 'copy')} onClick={() => void copy(text)}>
           {state === 'copied' ? <Check size={ICON_SIZE.md} aria-hidden /> : <Copy size={ICON_SIZE.md} aria-hidden />}
         </IconButton>

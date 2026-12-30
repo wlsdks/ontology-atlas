@@ -7,7 +7,7 @@ import { spelledOut, spelledOutInProse } from '@/features/agent-talk';
 import { ChatMarkdown } from '@/shared/ui/chat-markdown/chat-markdown';
 import { useAge } from '@/widgets/work-monitor';
 
-import { aboutStep, type StepLine, type StepsOfKind, type StepsRow } from '../../../model/talk/talk-rows';
+import { aboutStep, failuresOf, type StepLine, type StepsOfKind, type StepsRow } from '../../../model/talk/talk-rows';
 import { StateGlyph } from '../StateGlyph';
 import { Figures } from './Figures';
 import { RowFrame } from './RowFrame';
@@ -45,10 +45,9 @@ function useOutcome(): (kinds: readonly StepsOfKind[], isLast: boolean) => { wor
     // Of what was only looked at, what was done most often says it best.
     const kind = kinds[0]?.act === 'changed' ? kinds[0] : kinds.reduce<StepsOfKind | undefined>((most, one) => (most === undefined || one.steps.length > most.steps.length ? one : most), undefined);
     if (kind === undefined) return { words: '', drawn: null };
-    const ran = kinds.find(({ act }) => act === 'ran');
-    const failed = ran?.failed || kind.failed;
-    const passedSince = ran?.failed ? ran.passedSince : false;
-    const became = failed === 0 ? '' : passedSince ? t('failedThenPassed', { count: failed }) : ran?.steps.length === 1 || kind.steps.length === 1 ? t('failed') : t('failedCount', { count: failed });
+    const { failed, passedSince } = failuresOf(kinds);
+    const isOne = kinds.length === 1 && kind.steps.length === 1;
+    const became = failed === 0 ? '' : passedSince ? t('failedThenPassed', { count: failed }) : isOne ? t('failed') : t('failedCount', { count: failed });
     const did = kind.lines ? t('files', { count: kind.count }) : t(COUNTED[kind.act], { count: kind.count });
     const changes = kind.act === 'changed' ? <>{did}{kind.lines ? <Figures lines={kind.lines} /> : null}</> : null;
     if (became === '') return { words: did, drawn: changes ?? did };
@@ -81,17 +80,19 @@ function useUnsaid(): (steps: readonly StepLine[], kinds: readonly StepsOfKind[]
     const last = steps.at(-1);
     const { shown, whole } = shownOf(kind ? kind.names.join(', ') : last ? aboutStep(last.body.step) : '');
     const more = andMore(kind?.more ?? 0);
-    return { shown: shown.split('\n', 1)[0] + more, whole: whole + more, isProse: false };
+    return { shown: shown + more, whole: whole + more, isProse: false };
   };
 }
 
 /** One sentence of the agent and what it did after it. It opens to the lines of the terminal. */
-export const StepRow = memo(function StepRow({ of, row: { said, kinds, steps }, doing, isLast, onPress }: { of: TalkOf; row: StepsRow; doing: Doing; /** Nothing was said or done after it. */ isLast: boolean; onPress: () => void }) {
+export const StepRow = memo(function StepRow({ of, row: { said, kinds, steps }, doing, isLast, staysOpen = false, onPress }: { of: TalkOf; row: StepsRow; doing: Doing; /** Nothing was said or done after it. */ isLast: boolean; /** There is so little of the talk that folding it would leave an empty page. */ staysOpen?: boolean; onPress: () => void }) {
   const ofScreen = useTranslations('workStatus.group');
   // What a person opened or closed stays so. Else what the agent is at stands open, and folds once it is over.
   const [pressed, setPressed] = useState<boolean | null>(null);
-  const isOpen = steps.length > 0 && (pressed ?? doing !== null);
-  const outcome = useOutcome()(kinds, isLast);
+  const isOpen = steps.length > 0 && (pressed ?? (doing !== null || staysOpen));
+  const came = useOutcome()(kinds, isLast);
+  // Beside a sentence, that one command ran and went through tells nothing.
+  const outcome = said !== null && steps.length === 1 && kinds[0]?.act === 'ran' && steps[0]!.body.state === 'done' ? { words: '', drawn: null } : came;
   const unsaid = useUnsaid()(steps, kinds);
   const running = steps.filter(({ body }) => body.state === 'runs');
   const since = running.reduce((least, line) => Math.min(least, startOf(line)), Infinity);
@@ -106,7 +107,7 @@ export const StepRow = memo(function StepRow({ of, row: { said, kinds, steps }, 
       isOpen={isOpen}
       onPress={steps.length === 0 ? undefined : () => { onPress(); setPressed(!isOpen); }}
     >
-      <StepLines of={of} steps={steps} isAtWork={doing !== null && pressed === null} onPress={onPress} />
+      <StepLines of={of} steps={steps} passedSince={failuresOf(kinds).passedSince} isAtWork={doing !== null && pressed === null} onPress={onPress} />
     </RowFrame>
   );
 });

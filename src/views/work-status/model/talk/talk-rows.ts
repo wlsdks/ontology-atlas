@@ -104,7 +104,7 @@ function linesOf(act: Act, steps: readonly StepLine[]): StepsOfKind['lines'] {
 }
 
 /** Of a cut command nobody can tell here whether another one is the same. */
-const isRunAgain = ({ body: { step } }: StepLine, later: readonly StepLine[]): boolean =>
+export const isRunAgain = ({ body: { step } }: StepLine, later: readonly StepLine[]): boolean =>
   step.command !== null && !step.isCut && later.some((other) => isDone(other) && !other.body.step.isCut && other.body.step.command === step.command);
 
 /** `later`: every step after each, among which a command that failed may have gone through. */
@@ -113,6 +113,12 @@ function rowOf(key: string, act: Act, own: readonly StepLine[], since: readonly 
   const passedSince = act === 'ran' && failed.length > 0 && failed.every(({ line, later }) => isRunAgain(line, later));
   return { key, act, ...named(act, own), failed: failed.length, passedSince, lines: linesOf(act, own), steps: own };
 }
+
+/** What failed of all of it, and whether all of that went through later, which only a command can. */
+export const failuresOf = (kinds: readonly StepsOfKind[]): { failed: number; passedSince: boolean } => ({
+  failed: kinds.reduce((sum, kind) => sum + kind.failed, 0),
+  passedSince: kinds.some((kind) => kind.failed > 0) && kinds.every((kind) => kind.failed === 0 || kind.passedSince),
+});
 
 /** `since`: every step of the turn that came after these. */
 const kindsOf = (steps: readonly StepLine[], since: readonly StepLine[]): StepsOfKind[] =>
