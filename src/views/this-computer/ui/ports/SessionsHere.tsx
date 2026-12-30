@@ -1,30 +1,53 @@
+import { useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
+import type { HeldHands } from '@/shared/lib/work-status/signals/step-trail';
 import { Button } from '@/shared/ui';
 import { SessionTile, type Monitor, type MonitorSession } from '@/widgets/work-monitor';
 
+import { deedsOf } from '../../model/session-feed';
+import { stepsOf } from '../../model/steps';
+import { useBox } from '../chart/Drawing';
 import { Card } from '../frame/AreaParts';
 import { SessionFeed } from '../frame/SessionFeed';
 import { EMPHASIS } from './row-parts';
 
-const STEPS_SHOWN = 5;
+/** The trail holds fifteen minutes, and no more of it is read here. */
+const STEPS_AT_MOST = 40;
+const STEPS_AT_LEAST = 5;
+const STEP = { least: 48, most: 76 };
+/** The card's label and its padding, and the name of a session. */
+const AROUND = 42;
+const NAME = 48;
 
-/** Who works in the folder of `place`, which never says who started what runs there. */
-export function SessionsHere({ place, sessions, monitor }: { place: string; sessions: readonly MonitorSession[]; monitor: Monitor }) {
+function Session({ session, count, hands, monitor }: { session: MonitorSession; count: number; hands: HeldHands; monitor: Monitor }) {
   const t = useTranslations('thisComputer');
-  if (sessions.length === 0) return null;
+  const feed = useRef<HTMLDivElement>(null);
+  const height = useBox(feed)?.height ?? 0;
   return (
-    <Card label={t('ports.sessionsIn', { folder: place })} testId="ports-sessions-here">
-      {sessions.map((session) => (
-        <section key={session.key} aria-label={session.name}>
-          <div className="flex h-12 items-center gap-3">
-            <SessionTile number={session.number} hue={session.hue} size={20} />
-            <span title={session.name} className={`min-w-0 flex-1 truncate text-body-lg leading-body-lg text-[color:var(--color-text-primary)] ${EMPHASIS}`}>{session.name}</span>
-            <Button size="sm" variant="fill" data-testid="ports-open-session" onClick={() => monitor.go.openTab('sessions', { session: session.key })}>{t('openSession')}</Button>
-          </div>
-          <SessionFeed session={session} hands={monitor.trail.hands} nowMs={monitor.nowMs} most={STEPS_SHOWN} />
-        </section>
-      ))}
-    </Card>
+    <section aria-label={session.name} className="flex min-h-0 flex-col" style={{ flex: `${count} 0 ${NAME + Math.min(count, STEPS_AT_LEAST) * STEP.least}px` }}>
+      <div className="flex h-12 flex-none items-center gap-3">
+        <SessionTile number={session.number} hue={session.hue} size={20} />
+        <span title={session.name} className={`min-w-0 flex-1 truncate text-body-lg leading-body-lg text-[color:var(--color-text-primary)] ${EMPHASIS}`}>{session.name}</span>
+        <Button size="sm" variant="fill" data-testid="ports-open-session" onClick={() => monitor.go.openTab('sessions', { session: session.key })}>{t('openSession')}</Button>
+      </div>
+      {count === 0 ? null : <div ref={feed} className="relative min-h-0 flex-1"><div className="absolute inset-0"><SessionFeed session={session} hands={hands} nowMs={monitor.nowMs} most={Math.max(1, Math.floor(height / STEP.least))} /></div></div>}
+    </section>
+  );
+}
+
+/** Who works in the folder of `place`, which never says who started what runs there. As many steps of each stand as reach the foot. */
+export function SessionsHere({ place, sessions, monitor }: { place: string; sessions: readonly MonitorSession[]; monitor: Monitor }) {
+  const t = useTranslations('thisComputer.ports');
+  if (sessions.length === 0) return null;
+  const { hands } = monitor.trail;
+  const counts = sessions.map((session) => deedsOf(stepsOf([session], hands), STEPS_AT_MOST).length);
+  const tall = (step: number, atMost: number) => counts.reduce((sum, count) => sum + NAME + Math.min(count, atMost) * step, AROUND);
+  return (
+    <div data-testid="ports-sessions-here" className="flex flex-col" style={{ flex: `1 0 ${tall(STEP.least, STEPS_AT_LEAST)}px`, maxHeight: tall(STEP.most, STEPS_AT_MOST) }}>
+      <Card label={t('sessionsIn', { folder: place })} fills>
+        <div className="flex h-full flex-col">{sessions.map((session, index) => <Session key={session.key} session={session} count={counts[index]!} hands={hands} monitor={monitor} />)}</div>
+      </Card>
+    </div>
   );
 }

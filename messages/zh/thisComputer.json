@@ -51,6 +51,7 @@
     "worktree": "工作树",
     "startedAt": "{time} 启动",
     "stoppedAt": "{time} 停止",
+    "stoppedBetween": "{from}–{to} 之间停止",
     "lasts": "已 {age}",
     "next": "下一个服务器可用的端口",
     "nextNote": "每个工作树一个，互不重复",

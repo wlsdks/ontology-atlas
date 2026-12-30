@@ -145,16 +145,24 @@ the area shows the server started last.
 
 **Servers** stand one a row on one scale of time, the smallest of 3, 6, 12 or 24 hours that holds
 the earliest start: port, name, worktree, and a bar from its start to now in the colour of
-its session. One process is one row, since a stop ends one process. **Common ports** are eight,
+its session. One process is one row, since a stop ends one process. Under them stand up to five that
+ended since Atlas started, with when; where nobody looked for a while, both times are told.
+**Port for the next server** gives each worktree a free port that no other worktree is given, so that
+two servers never ask for the same. It changes once something takes it, lives in memory
+alone and is none of the common ports. While the list has the height, a worktree has a row of its own with
+who works in it or its branch, and the address of a server that runs there; else two stand
+in a row. **Common ports** are eight,
 always the same: the free ones, then who holds the others. **Apps and macOS** follow with their
-ports and their memory, and nothing here ends one.
+ports and their memory, and nothing here ends one. Rows take the height that is left, then an app names more of its ports.
 
 | Opened | What the area says | What a press does |
 |---|---|---|
 | A server | its address, program, worktree, memory, since when, who started it, what changes if it stops, and the sessions at work in its worktree | **Open** in the browser, **Copy**, **Stop server**, **Open session** |
-| macOS's AirPlay receiver, on 5000 or 7000 | the three steps to turn it off, what changes then, and the next free number | opens the setting that turns it off |
-| Another app, or macOS | its name, its other ports, its memory and the next free number | **Copy** |
-| A port of somebody Atlas cannot name | **In use, but Atlas cannot tell by what** | **Copy** the next free number |
+| A server that ended | from when to when it ran, its worktree, and who has its port now | **Copy address** |
+| A worktree's next port | its branch, the servers and sessions there now | **Copy** |
+| macOS's AirPlay receiver, on 5000 or 7000 | the three steps to turn it off, what changes then, and the free ports nearby | opens the setting that turns it off |
+| Another app, or macOS | its name, its other ports, its memory and the free ports nearby | **Copy** |
+| A port of somebody Atlas cannot name | **In use, but Atlas cannot tell by what** | **Copy** a free one nearby |
 | A free port | **Nothing uses it**, and the nearest free ones | **Copy** |
 
 Who started a server is said only where a session or an agent is known to have; a session that
@@ -248,7 +256,7 @@ A worktree put back has no size, since its build output did not come back.
 | No reading came yet | the totals of the foot of the window, or empty bars that say they are read, and **Reading sessions and programs** |
 | The read is off | **Reading is off** with **Turn on**; the chart keeps its tool uses |
 | A sample failed, or none came for 15 seconds | the last figures dim, with a word that they were not read; the chart breaks its line |
-| No server runs | **No server is running** in the place of the rows and in the area, with the common ports that are free |
+| No server runs | **No server is running** in the place of the rows, and the area opens the first worktree's next port |
 | Ten servers or more | the list scrolls under the field |
 | A name that nothing has | **Nothing by that name** in the area |
 | The worktrees are being measured | every worktree with an empty place for its size, and no press; the disk's bar already stands |

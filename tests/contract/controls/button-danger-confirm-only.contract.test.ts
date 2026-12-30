@@ -41,8 +41,8 @@ const CONFIRM_ROWS: Record<string, { row: string }> = {
   "src/views/this-computer/ui/clean-up/ServerQuestion.tsx": {
     row: "Stop the server that keeps a merged worktree — the question in the place of its bar after Stop was pressed, naming its port, beside Cancel.",
   },
-  "src/views/this-computer/ui/ports/ServerRows.tsx": {
-    row: "Stop a server — the question its row asks after Stop was pressed, naming its port, folder and file, beside Cancel.",
+  "src/views/this-computer/ui/ports/ServerArea.tsx": {
+    row: "Stop a server — the question in the place of its address after Stop server was pressed, naming its port, beside Cancel.",
   },
   "src/views/work-status/ui/work/head/HeadQuestion.tsx": {
     row: "End a task or close its terminal while a program runs there — the question over the task's head, beside Keep working.",

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { CALM, openResources, outsidePort } from "./monitor-resources-fixture";
-import { askedOf, bridgeCalls, failOnConsoleNoise, setLoad, setStop } from "./work-status-bridge";
+import { askedOf, bridgeCalls, failOnConsoleNoise, setEnded, setLoad, setStop } from "./work-status-bridge";
 
 /** The ports of This computer: one server without a session, found by its port and stopped once. */
 
@@ -88,4 +88,24 @@ test("says that no server runs only once the servers were read", async ({ page }
   await expect(page.getByTestId("ports-common-port")).toHaveCount(8);
   await setLoad(page, { ...CALM, ports: [AIRPLAY] });
   await expect(page.getByTestId("ports-no-servers")).toHaveText("No server is running");
+});
+
+test("tells two servers of one port apart, and a port set aside for a worktree is offered to no other", async ({ page }) => {
+  await open(page);
+  const at = (agoMin: number) => new Date(Date.now() - agoMin * 60_000).toISOString();
+  await setEnded(page, [{ ports: [3748], name: null, runtime: "node", script: "older.mjs", folder: ["sample"], startedAt: at(50), ended: { kind: "between", lastSeenAt: at(40), missedAt: at(30) } }]);
+  await openTab(page);
+  const ended = page.getByTestId("ports-ended");
+  await expect(ended).toContainText(/\d+:\d\d\D+\d+:\d\d/);
+  await ended.getByRole("button").click();
+  await expect(title(page)).toHaveText("3748older.mjs");
+  await expect(page.getByTestId("computer-area")).toContainText("serve.mjs uses it");
+  await page.getByTestId("ports-server").filter({ hasText: "3748" }).getByRole("button").click();
+  await expect(title(page)).toHaveText("3748serve.mjs");
+
+  const next = page.getByTestId("ports-next-port");
+  await expect(next.first()).toContainText("3001");
+  await next.first().locator("[data-port-row]").press("Enter");
+  await expect(page.getByTestId("ports-next-area")).toContainText("2999");
+  await expect(page.getByTestId("ports-next-area")).not.toContainText("3002");
 });

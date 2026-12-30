@@ -51,6 +51,7 @@
     "worktree": "ワークツリー",
     "startedAt": "{time}に起動",
     "stoppedAt": "{time}に停止",
+    "stoppedBetween": "{from}〜{to}の間に停止",
     "lasts": "{age}",
     "next": "次のサーバー用ポート",
     "nextNote": "ワークツリーごとに重ならないよう1つずつ",

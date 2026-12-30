@@ -1,15 +1,16 @@
 import type { ReactNode, RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { MiddleCut } from '@/shared/ui/middle-cut-name/middle-cut-name';
 import type { Monitor, PortLine, ServerStops } from '@/widgets/work-monitor';
 
-import { memoryWords, neighboursOf, timeOf, worktreeOf, type PortFact } from '../../model/ports';
+import { memoryWords, neighboursOf, sessionsAt, timeOf, worktreeOf, type EndedServer, type PortFact } from '../../model/ports';
 import { AreaBody, AreaHead, Card, FactList } from '../frame/AreaParts';
 import { AirplayArea } from './AirplayArea';
 import { CopyButton, NumberChip, type Copier } from './copying';
-import type { NextPort } from './NextPorts';
+import { AddressLink, type NextPort } from './NextPorts';
 import { addressOf, FactsPlain, PortTitle, ServerArea } from './ServerArea';
-import type { EndedServer } from './ServerRows';
+import { useServerName } from './ServerRows';
 import { SessionsHere } from './SessionsHere';
 
 const NEAREST = 5;
@@ -21,7 +22,8 @@ interface PortsAreaProps {
   isNameless: boolean;
   factOf: (port: number) => PortFact;
   next: readonly NextPort[];
-  ended: readonly EndedServer[];
+  /** The ended server that is open; it stands before who has its port now. */
+  ended: EndedServer | undefined;
   commonFree: readonly number[];
   monitor: Monitor;
   stops: ServerStops;
@@ -43,6 +45,7 @@ function Chips({ label, ports, copier }: { label: string; ports: readonly number
 export function PortsArea({ port, isNameless, factOf, next, ended, commonFree, monitor, stops, areaRef, copier, isNarrow, isRead }: PortsAreaProps) {
   const t = useTranslations('thisComputer.ports');
   const tool = useTranslations('workStatus.load.tool');
+  const nameOf = useServerName();
   if (isNameless) return <Shown testId="ports-area"><AreaHead title={t('noName')} /></Shown>;
   if (port === null) {
     return (
@@ -52,29 +55,53 @@ export function PortsArea({ port, isNameless, factOf, next, ended, commonFree, m
       </Shown>
     );
   }
-  const sessionsIn = (id: string | undefined) => (id === undefined ? [] : monitor.sessions.filter(({ agent, endedAtMs }) => endedAtMs === null && agent.worktreeIds.includes(id)));
-  const sessionsOf = ({ folder, holder }: PortLine) => (holder === 'outsideAgent' ? [] : sessionsIn(worktreeOf(folder, monitor.worktrees)?.id));
+  const sessionsIn = (folder: string | null) => sessionsAt(monitor.sessions, worktreeOf(folder, monitor.worktrees)?.id);
+  const holderName = (line: PortLine) => (line.holder === 'macos' ? t('answer.macos') : t('answer.app', { name: line.isServer ? nameOf(line) : (line.name ?? tool(line.tool)) }));
   const fact = factOf(port);
-  const nearest = neighboursOf(port).filter((each) => factOf(each)?.kind === 'free');
+  // One set aside for a worktree is no choice for another.
+  const nearest = neighboursOf(port).filter((each) => factOf(each)?.kind === 'free' && !next.some((one) => one.port === each));
   const following = nearest.find((each) => each > port);
-  const leaveOn = following === undefined ? null : (
+  const near = <Chips label={t('nearFree')} ports={nearest.filter((each) => each !== following).slice(0, NEAREST)} copier={copier} />;
+  const leaveOn = following === undefined ? near : (
+    <>
     <Card label={t('leaveOn')} testId="ports-leave-on">
       <div className="flex items-center gap-4">
         <div className="min-w-0 flex-1"><FactList facts={[{ name: t('nextFree'), value: <span className="font-terminal text-terminal">{following}<span className="ml-2.5 font-sans text-body-lg text-[color:var(--color-text-tertiary)]">{t('freeCount')}</span></span> }]} /></div>
         <CopyButton text={String(following)} copier={copier} />
       </div>
     </Card>
+    {near}
+    </>
   );
+
+  if (ended) {
+    return (
+      <Shown key={ended.key} testId="ports-ended-area">
+        <AreaHead title={<PortTitle port={port}>{nameOf(ended)}</PortTitle>} actions={<CopyButton text={addressOf(port)} copier={copier} label={t('copyAddress')} />} />
+        <AreaBody>
+          <FactsPlain>
+            <FactList facts={[
+              ...(ended.startedAtMs === null ? [] : [{ name: t('fact.since'), value: timeOf(ended.startedAtMs) }]),
+              { name: t('fact.stopped'), value: [...new Set([timeOf(ended.endedFromMs), timeOf(ended.endedToMs)])].join('–') },
+              ...(ended.folder === null ? [] : [{ name: t('worktree'), value: <span title={ended.folder} className="truncate">{ended.folder}</span> }]),
+              ...(fact === null ? [] : [{ name: t('fact.now'), value: fact.kind === 'held' ? holderName(fact.line) : t(`answer.${fact.kind}`) }]),
+            ]} />
+          </FactsPlain>
+          {ended.folder === null ? null : <SessionsHere place={ended.folder.split('/')[0]!} sessions={sessionsIn(ended.folder)} monitor={monitor} />}
+        </AreaBody>
+      </Shown>
+    );
+  }
 
   if (fact?.kind === 'held') {
     const { line } = fact;
-    if (line.isServer) return <ServerArea key={line.key} line={line} port={port} monitor={monitor} stops={stops} sessions={sessionsOf(line)} areaRef={areaRef} copier={copier} isNarrow={isNarrow} />;
+    if (line.isServer) return <ServerArea key={line.key} line={line} port={port} monitor={monitor} stops={stops} sessions={line.holder === 'outsideAgent' ? [] : sessionsIn(line.folder)} areaRef={areaRef} copier={copier} isNarrow={isNarrow} />;
     if (line.isAirplay && (port === 5000 || port === 7000)) return <AirplayArea key={port} port={port} line={line} leaveOn={leaveOn} />;
     const name = line.name ?? tool(line.tool);
     const others = line.ports.filter((each) => each !== port);
     return (
       <Shown key={port} testId="ports-area">
-        <AreaHead title={<PortTitle port={port}>{line.holder === 'macos' ? t('answer.macos') : t('answer.app', { name })}</PortTitle>} />
+        <AreaHead title={<PortTitle port={port}>{holderName(line)}</PortTitle>} />
         <AreaBody>
           <FactsPlain>
             <FactList facts={[
@@ -89,31 +116,16 @@ export function PortsArea({ port, isNameless, factOf, next, ended, commonFree, m
     );
   }
 
-  const after = ended.find(({ ports }) => ports.includes(port));
-  if (after) {
-    return (
-      <Shown key={after.key} testId="ports-ended-area">
-        <AreaHead title={<PortTitle port={port}>{after.name}</PortTitle>} actions={<CopyButton text={addressOf(port)} copier={copier} label={t('copyAddress')} />} />
-        <AreaBody>
-          <FactsPlain>
-            <FactList facts={[
-              { name: t('fact.since'), value: timeOf(after.startedAtMs) },
-              { name: t('fact.stopped'), value: timeOf(after.endedAtMs) },
-              ...(after.folder === null ? [] : [{ name: t('worktree'), value: after.folder }]),
-              ...(fact === null ? [] : [{ name: t('fact.now'), value: t(`answer.${fact.kind}`) }]),
-            ]} />
-          </FactsPlain>
-        </AreaBody>
-      </Shown>
-    );
-  }
-
   const planned = next.find((each) => each.port === port);
   if (planned && (fact === null || fact.kind === 'free')) {
     return (
       <Shown key={port} testId="ports-next-area">
-        <AreaHead title={<PortTitle port={port}>{planned.name}</PortTitle>} actions={<CopyButton text={String(port)} copier={copier} variant="primary" />} />
-        <AreaBody><SessionsHere place={planned.name} sessions={sessionsIn(planned.worktreeId)} monitor={monitor} /></AreaBody>
+        <AreaHead title={<PortTitle port={port}>{planned.name}</PortTitle>} second={planned.branch === null ? undefined : <span title={planned.branch} className="flex min-w-0 font-terminal text-code"><MiddleCut name={planned.branch} keepEnd={18} wholeUpTo={30} /></span>} actions={<CopyButton text={String(port)} copier={copier} variant="primary" />} />
+        <AreaBody>
+          {planned.servers.length === 0 ? null : <FactsPlain><FactList facts={[{ name: t('servers'), value: <span className="flex flex-wrap gap-x-4 font-terminal text-terminal">{planned.servers.map((each) => <AddressLink key={each} port={each} />)}</span> }]} /></FactsPlain>}
+          <SessionsHere place={planned.name} sessions={planned.sessions} monitor={monitor} />
+          <Chips label={t('nearFree')} ports={nearest.slice(0, NEAREST)} copier={copier} />
+        </AreaBody>
       </Shown>
     );
   }

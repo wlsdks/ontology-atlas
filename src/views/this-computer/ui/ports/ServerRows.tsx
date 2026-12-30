@@ -5,13 +5,13 @@ import { cn } from '@/shared/lib/cn';
 import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 import { hasServerEnded, sessionColour, useAgeWords, useOpenFor, type PortLine, type ServerStanding, type ServerStops } from '@/widgets/work-monitor';
 
-import { sinceOf, timeOf } from '../../model/ports';
-import { barOf, laneOf, wordPlace, type Lane, type WordPlace } from '../../model/ports-lane';
+import { sinceOf, timeOf, type EndedServer } from '../../model/ports';
 import { textWidth } from '../../model/lane-words';
+import { HEIGHTS } from '../../model/ports-room';
+import { barOf, laneOf, wordPlace, type Lane, type WordPlace } from '../../model/ports-lane';
 import { Box, rowClass, Strip } from '../frame/Box';
 import { awayClass, EMPHASIS, FOCUS, PORT_FACE, SaidBox, useRowStop } from './row-parts';
 
-const HEIGHTS = { full: { least: 40, most: 56 }, folded: { least: 48, most: 56 } };
 const WORD_PX = 11.5;
 /** A bar narrower than this would become a pill. */
 const THIN = 20;
@@ -79,26 +79,27 @@ function RunningLane({ line, lane, nowMs, isStopping }: { line: PortLine; lane: 
   );
 }
 
-function EndedLane({ server, lane }: { server: EndedServer; lane: Lane }) {
+/** When it ended, and both times where nobody looked in between. */
+function useEndWords() {
   const t = useTranslations('thisComputer.ports');
-  const bar = barOf(lane, server.startedAtMs, server.endedAtMs);
-  const words = t('stoppedAt', { time: timeOf(server.endedAtMs) });
+  return ({ endedFromMs, endedToMs }: EndedServer) => {
+    const [from, to] = [timeOf(endedFromMs), timeOf(endedToMs)];
+    return from === to ? { sentence: t('stoppedAt', { time: to }), times: to } : { sentence: t('stoppedBetween', { from, to }), times: `${from}–${to}` };
+  };
+}
+
+function EndedLane({ server, lane }: { server: EndedServer; lane: Lane }) {
+  const { sentence, times } = useEndWords()(server);
+  // Without its start only the end is known, so the bar is as short as one is drawn.
+  const bar = barOf(lane, server.startedAtMs ?? server.endedFromMs, server.endedFromMs);
+  const placeOf = (words: string) => wordPlace(bar, lane.width, textWidth(words, WORD_PX), ['end', 'after', 'before']);
+  const text = placeOf(sentence) === null ? times : sentence;
   return (
     <Ground lane={lane}>
       <Bar {...bar} ink="var(--work-unheld-body)" />
-      <Word text={words} place={wordPlace(bar, lane.width, textWidth(words, WORD_PX), ['end', 'after', 'before'])} ink="text-[color:var(--color-text-primary)]" />
+      <Word text={text} place={placeOf(text)} ink="text-[color:var(--color-text-primary)]" />
     </Ground>
   );
-}
-
-/** A server that ran since Atlas started and listens no more. */
-export interface EndedServer {
-  key: string;
-  ports: readonly number[];
-  name: string;
-  folder: string | null;
-  startedAtMs: number;
-  endedAtMs: number;
 }
 
 interface ServerRowsProps {
@@ -112,7 +113,8 @@ interface ServerRowsProps {
   stops: ServerStops;
   openKey: string | undefined;
   isAway: (ports: readonly number[], words: readonly (string | null)[]) => boolean;
-  onOpen: (port: number) => void;
+  /** `key` tells one of two servers that had the same port. */
+  onOpen: (port: number, key: string) => void;
   nowMs: number;
   laneWidth: number;
   isFolded: boolean;
@@ -123,7 +125,7 @@ export function ServerRows({ servers, ended, notRead, failed, stops, openKey, is
   const t = useTranslations('thisComputer.ports');
   const nameOf = useServerName();
   const running = servers ?? [];
-  const starts = [...running.map(({ startedAtMs }) => startedAtMs ?? nowMs), ...ended.map(({ startedAtMs }) => startedAtMs)].join();
+  const starts = [...running.map(({ startedAtMs }) => startedAtMs ?? nowMs), ...ended.map(({ startedAtMs, endedFromMs }) => startedAtMs ?? endedFromMs)].join();
   const lane = useMemo(() => laneOf(starts === '' ? [] : starts.split(',').map(Number), nowMs, laneWidth), [starts, nowMs, laneWidth]);
   const stopOf = useRowStop([...running, ...ended].map(({ key }) => key), openKey);
   const count = running.length + ended.length;
@@ -132,7 +134,7 @@ export function ServerRows({ servers, ended, notRead, failed, stops, openKey, is
     const isOpen = openKey === key;
     return (
       <li key={key} data-testid={isEnded ? 'ports-ended' : 'ports-server'} data-port={ports[0]} data-away={away || undefined} {...attributes} className={cn(rowClass({ isOpen, canPress: true }), awayClass(away, failed !== null))}>
-        <button type="button" {...stopOf(key)} data-away={away || undefined} aria-current={isOpen || undefined} onClick={() => onOpen(ports[0]!)} className={cn('computer-columns size-full rounded-panel text-left', FOCUS)}>
+        <button type="button" {...stopOf(key)} data-away={away || undefined} aria-current={isOpen || undefined} onClick={() => onOpen(ports[0]!, key)} className={cn('computer-columns size-full rounded-panel text-left', FOCUS)}>
           <span className="flex min-w-0 items-center [grid-column:sign/name] [grid-row:1]">
             <span title={ports.join(', ')} className={cn(PORT_FACE, 'w-15.5 flex-none', isEnded ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-primary)]')}>{ports[0]}</span>
             <span title={name} className={cn('max-w-49 truncate text-body-lg leading-body-lg', isEnded ? 'text-[color:var(--color-text-secondary)]' : cn(EMPHASIS, 'text-[color:var(--color-text-primary)]'))}>{name}</span>
@@ -157,7 +159,7 @@ export function ServerRows({ servers, ended, notRead, failed, stops, openKey, is
         )}
       </Strip>
       {count === 0 ? <SaidBox tone="raised" testId="ports-no-servers">{servers === null ? notRead : t('noServers')}</SaidBox> : (
-        <Box tone="raised" rows={count} heights={HEIGHTS[isFolded ? 'folded' : 'full']} label={t('servers')} testId="ports-servers">
+        <Box tone="raised" rows={count} heights={HEIGHTS[isFolded ? 'folded' : 'full'].server} label={t('servers')} testId="ports-servers">
           {running.map((line) => {
             const { outcome, isStopping } = stops.standingOf(line);
             const said = isStopping ? undefined : outcome?.words;
@@ -165,7 +167,7 @@ export function ServerRows({ servers, ended, notRead, failed, stops, openKey, is
               ? <RunningLane line={line} lane={lane} nowMs={nowMs} isStopping={isStopping} />
               : <span data-testid="ports-outcome" title={said} className="truncate text-body leading-body text-[color:var(--color-text-primary)] [grid-area:lane]">{said}</span>, { 'data-status': outcome?.outcome.kind });
           })}
-          {ended.map((server) => row(server.key, server.ports, server.name, server.folder, true, <EndedLane server={server} lane={lane} />))}
+          {ended.map((server) => row(server.key, server.ports, nameOf(server), server.folder, true, <EndedLane server={server} lane={lane} />))}
         </Box>
       )}
     </>

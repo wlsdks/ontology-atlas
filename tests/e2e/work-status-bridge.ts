@@ -6,7 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { AccountRow } from "../../src/shared/lib/agent-accounts/agent-accounts-link";
 import type {
   AgentSessionRow, AgentSessionState, AgentSessionsReadStatus, AgentSteps, AgentStep, Amount, BuildOutputRead, BuildOutputStep, CommandLineRead, FilePulseRead, LastWords, LoadAnswer, LoadGroup, LoadRead, StepKind, SnapshotStatus, StepTrailRead, SubagentRun, TerminalProgram,
-  WorktreeActivity, WorktreeLock, WorktreeProcess, WorktreeRow,
+  WorktreeActivity, WorktreeLock, WorktreeProcess, WorktreeRow, ServerEnded,
 } from "../../src/shared/contract/work-status";
 import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
 import type { Operations } from "../../src/shared/lib/atlas-client/call";
@@ -69,11 +69,14 @@ export interface MonitorAnswers {
   /** What the opened session's file says, by its process. */
   words?: Record<number, LastWords>;
   stop: ServerStop;
+  /** The servers that ended since Atlas started, the newest first. */
+  ended: ServerEnded[];
 }
 
 const monitorAnswers = (): MonitorAnswers => ({
   trail: sampleAnswer("step-trail"),
   stop: { kind: "stopped", memoryBytes: 512 * 1024 ** 2 },
+  ended: [],
 });
 
 export type Row = WorktreeRow;
@@ -758,6 +761,8 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       },
       work_status_app_icon: () => ({ png: null }),
       airplay_settings_open: () => null,
+      work_status_servers_ended: () => structuredClone(monitor.ended),
+      work_status_ports_next: ({ worktreeIds }) => worktreeIds.map((worktreeId, n) => ({ worktreeId, port: 3001 + n })),
       work_status_ports_free: ({ ports }) => ports.map((port) => ({ port, state: state.load && "ports" in state.load && state.load.ports?.some((row) => row.ports.includes(port)) ? "taken" : "free" })),
       work_status_this_computer: () => {
         const { load } = state;
@@ -1029,6 +1034,8 @@ export const setTrail = (page: Page, trail: StepTrailRead | null) => setMonitor(
 export const setWords = (page: Page, words: Record<number, LastWords>) => setMonitor(page, { words });
 
 export const setStop = (page: Page, stop: ServerStop) => setMonitor(page, { stop });
+
+export const setEnded = (page: Page, ended: ServerEnded[]) => setMonitor(page, { ended });
 
 /** Hides or shows the page as macOS hides and shows the app's window. */
 export const setHidden = (page: Page, on: boolean) =>

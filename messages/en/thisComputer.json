@@ -51,6 +51,7 @@
     "worktree": "Worktree",
     "startedAt": "Started {time}",
     "stoppedAt": "Stopped {time}",
+    "stoppedBetween": "Stopped between {from} and {to}",
     "lasts": "for {age}",
     "next": "Port for the next server",
     "nextNote": "One for each worktree, so none meet",

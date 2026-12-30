@@ -51,6 +51,7 @@
     "worktree": "워크트리",
     "startedAt": "{time}에 켜짐",
     "stoppedAt": "{time}에 꺼짐",
+    "stoppedBetween": "{from}–{to} 사이에 꺼짐",
     "lasts": "{age}째",
     "next": "다음 서버에 쓸 포트",
     "nextNote": "워크트리마다 겹치지 않게 하나씩",

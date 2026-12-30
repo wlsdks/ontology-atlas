@@ -1,6 +1,7 @@
+import type { ServerEnded } from '@/shared/contract/work-status';
 import type { PortTried, WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 import { calendarDaysBetween } from '@/shared/lib/locale-text/calendar-days';
-import { appPortsOf, type Facts, gigabytes, type PortLine } from '@/widgets/work-monitor';
+import { appPortsOf, type Facts, gigabytes, type MonitorSession, type PortLine } from '@/widgets/work-monitor';
 
 /** The ports most development servers and databases start on. */
 export const COMMON_PORTS = [3000, 4000, 5000, 5173, 5432, 7000, 8000, 8080] as const;
@@ -96,6 +97,29 @@ export function inPlaces(rows: readonly AppRow[], keys: readonly string[]): AppR
   const place = new Map(keys.map((key, index) => [key, index]));
   return rows.toSorted((a, b) => (place.get(a.key) ?? keys.length) - (place.get(b.key) ?? keys.length));
 }
+
+/** A server that ran since Atlas started and listens no more. */
+export interface EndedServer extends Pick<PortLine, 'ports' | 'script' | 'name' | 'tool' | 'folder' | 'startedAtMs'> {
+  key: string;
+  /** It ended between these two, which are one where the end was seen. */
+  endedFromMs: number;
+  endedToMs: number;
+}
+
+export const endedOf = (read: readonly ServerEnded[]): EndedServer[] => read.map(({ ports, script, name, runtime, folder, startedAt, ended }) => {
+  const [from, to] = ended.kind === 'at' ? [ended.at, ended.at] : [ended.lastSeenAt, ended.missedAt];
+  return {
+    key: `ended:${ports.join()}:${startedAt}:${to}`, ports, script, name, tool: runtime ?? 'other', folder: folder.length > 0 ? folder.join('/') : null,
+    startedAtMs: startedAt === null ? null : Date.parse(startedAt), endedFromMs: Date.parse(from), endedToMs: Date.parse(to),
+  };
+});
+
+/** `ended` without the server whose running row still says what its stop came to. */
+export const withoutThoseShown = (ended: readonly EndedServer[], servers: readonly PortLine[]): EndedServer[] =>
+  ended.filter(({ ports, startedAtMs }) => !servers.some((line) => line.startedAtMs !== null && startedAtMs !== null && Math.abs(line.startedAtMs - startedAtMs) < 2000 && line.ports.some((port) => ports.includes(port))));
+
+export const sessionsAt = (sessions: readonly MonitorSession[], worktreeId: string | undefined): MonitorSession[] =>
+  worktreeId === undefined ? [] : sessions.filter(({ agent, endedAtMs }) => endedAtMs === null && agent.worktreeIds.includes(worktreeId));
 
 /** The worktree that `folder`, one or two names of a path, begins at; `null` where its name tells none or more than one. */
 export function worktreeOf(folder: string | null, worktrees: readonly WorktreeRow[]): WorktreeRow | null {
