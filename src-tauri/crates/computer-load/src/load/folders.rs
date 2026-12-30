@@ -4,11 +4,13 @@
 #[cfg(test)]
 mod tests;
 
+use std::fmt;
 use std::path::{Path, PathBuf};
 
 use agents_at_work::plain_text::PlainText;
 use agents_at_work::script_name::FILE_NAME_MAX;
 use agents_at_work::worktrees_listed::deepest_worktree;
+use atlas_contract::wire;
 use secret_text::holds_secret;
 
 const NAME_MAX_CHARS: usize = 40;
@@ -17,6 +19,18 @@ const TEMPORARY: [&str; 4] = ["/tmp", "/private/tmp", "/var/tmp", "/private/var/
 /// macOS's temporary folders of one account: `<two letters>/<id>/T`.
 const TEMPORARY_BY_ACCOUNT: [&str; 2] = ["/var/folders", "/private/var/folders"];
 const TEMPORARY_BY_ACCOUNT_DEPTH: usize = 3;
+
+/// The worktree of the open repository a server runs in, by its id in the list of worktrees.
+#[wire(output)]
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) struct ServerWorktreeId(pub(crate) String);
+
+/// Git names a worktree after its folder, and no such name belongs in a log.
+impl fmt::Debug for ServerWorktreeId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("ServerWorktreeId(..)")
+    }
+}
 
 /// How folders are named to the page: by at most two names and never by a path, the home folder's
 /// name or a name the shared mask would change.
@@ -30,6 +44,24 @@ impl FolderNames<'_> {
     /// against, no folder is known to lie outside. O(worktrees).
     pub(super) fn is_outside(&self, folder: &Path) -> bool {
         !self.worktrees.is_empty() && deepest_worktree(folder, self.worktrees).is_none()
+    }
+
+    /// The deepest worktree `folder` lies in, by the paths and never by a name. O(worktrees).
+    pub(super) fn worktree_id(&self, folder: &Path) -> Option<ServerWorktreeId> {
+        let deepest = deepest_worktree(folder, self.worktrees)?;
+        let (_, id) = self.worktrees.iter().find(|(path, _)| path == deepest)?;
+        Some(ServerWorktreeId(id.clone()))
+    }
+
+    /// The worktrees a `folder` that lies in none would be taken for: those of its own name.
+    /// O(worktrees).
+    pub(super) fn namesakes(&self, folder: &Path) -> impl Iterator<Item = &Path> {
+        let name = folder
+            .file_name()
+            .filter(|_| self.is_outside(folder))
+            .map(ToOwned::to_owned);
+        let worktrees = self.worktrees.iter().map(|(path, _)| path.as_path());
+        worktrees.filter(move |path| name.is_some() && path.file_name() == name.as_deref())
     }
 
     /// `folder`'s own name, after its worktree's when it lies in one; empty when it has none to

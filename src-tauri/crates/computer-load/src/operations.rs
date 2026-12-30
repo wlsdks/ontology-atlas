@@ -9,6 +9,8 @@ act_door::operations! {
     fetch work_status_app_icon::WorkStatusAppIcon;
     fetch work_status_load::WorkStatusLoad;
     fetch work_status_ports_free::WorkStatusPortsFree;
+    fetch work_status_ports_next::WorkStatusPortsNext;
+    fetch work_status_servers_ended::WorkStatusServersEnded;
     fetch work_status_this_computer::WorkStatusThisComputer;
 }
 

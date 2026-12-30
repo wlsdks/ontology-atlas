@@ -1,0 +1,56 @@
+import type { ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+
+import { cn } from '@/shared/lib/cn';
+import { Button } from '@/shared/ui';
+import { readsOneOrMore, type Uses } from '@/widgets/work-monitor';
+
+export const EMPHASIS = 'font-[var(--font-weight-emphasis)]';
+export const FOCUS = 'outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
+
+/** For what a focus shows only to who walks by keyboard: a pointer's press, and the focus given back after it, show nothing. */
+export const isWalkedTo = ({ target }: { target: Element }) => target.matches(':focus-visible');
+
+export function Figure({ value, className }: { value: number | null; className?: string }) {
+  return (
+    <span data-testid="computer-figure" className={cn('text-right text-body-lg leading-body-lg', value !== null && readsOneOrMore(value) ? cn(EMPHASIS, 'text-[color:var(--color-text-primary)]') : 'text-[color:var(--color-text-tertiary)]', className)}>
+      {value === null ? '-' : value.toFixed(1)}
+    </span>
+  );
+}
+
+/** Nothing where a session's programs were not read, a dash for cores that are still measured. */
+export const Figures = ({ uses }: { uses: Uses | null }) => uses === null ? null : (
+  <>
+    <Figure value={uses.cores} className="[grid-area:cores]" />
+    <Figure value={uses.gb} className="[grid-area:memory]" />
+  </>
+);
+
+/** The heads over `Figures`, in a `Strip`. */
+export function FigureHeads() {
+  const t = useTranslations('workStatus.resources');
+  const head = 'justify-self-end whitespace-nowrap';
+  return (
+    <>
+      <span className={cn(head, '[grid-area:cores]')}><span className="@max-[860px]/list:hidden">{t('cpuCores')}</span><span className="hidden @max-[860px]/list:inline">{t('cpu')}</span></span>
+      <span className={cn(head, '[grid-area:memory]')}><span className="@max-[860px]/list:hidden">{t('memoryGb')}</span><span className="hidden @max-[860px]/list:inline">{t('memory')}</span></span>
+    </>
+  );
+}
+
+/** Unfolds what one row stands for; on a narrow list it stands at the end of the name. */
+export function Toggle({ isOpen, onPress, testId, name }: { isOpen: boolean; onPress: () => void; testId: string; name: string }) {
+  const own = useTranslations('thisComputer');
+  const words = own(isOpen ? 'showLess' : 'showAll');
+  return (
+    <Button size="xs" variant="fill" data-testid={testId} aria-expanded={isOpen} aria-label={`${words}: ${name}`} onClick={onPress}
+      className="justify-self-start [grid-area:fact] @max-[860px]/list:justify-self-end @max-[860px]/list:[grid-column:name] @max-[860px]/list:[grid-row:1/3]">
+      {words}
+    </Button>
+  );
+}
+
+export const Name = ({ children, className }: { children: ReactNode; className?: string }) => (
+  <span title={typeof children === 'string' ? children : undefined} className={cn('min-w-0 truncate pr-1.5 text-body-lg leading-body-lg [grid-area:name]', className)}>{children}</span>
+);

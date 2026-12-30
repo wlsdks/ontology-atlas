@@ -22,6 +22,8 @@ export interface PortLine {
   script: string | null;
   /** Such as `main-5/web`; `null` when the folder has no name to show. */
   folder: string | null;
+  /** The worktree of this repository it runs in, as Rust tells it by the path; `null`: in none. */
+  worktreeId: string | null;
   startedAtMs: number | null;
   memoryBytes: number | null;
   /** `null`: no Stop for it. */
@@ -46,7 +48,7 @@ export function portLinesOf(rows: readonly PortRow[], sessions: readonly Monitor
   const byPid = new Map(sessions.map(session => [session.agent.pid, session]));
   const seen = new Map<string, number>();
   return rows
-    .flatMap(({ ports, holder, tool, name, app, isServer, isAirplay, script, folder, startedAt, memoryBytes, stopPid }): PortLine[] => {
+    .flatMap(({ ports, holder, tool, name, app, isServer, isAirplay, script, folder, worktreeId, startedAt, memoryBytes, stopPid }): PortLine[] => {
       const session = holder.kind === 'session' ? (byPid.get(holder.pid) ?? null) : null;
       if (holder.kind === 'session' && session === null) return [];
       const place = `${ports[0]}:${session?.key ?? `${holder.kind}:${script ?? name ?? tool}`}`;
@@ -64,6 +66,7 @@ export function portLinesOf(rows: readonly PortRow[], sessions: readonly Monitor
         isAirplay,
         script,
         folder: folder.length > 0 ? folder.join('/') : null,
+        worktreeId,
         startedAtMs: startedAt === null ? null : startedAt * 1000,
         memoryBytes,
         server: stopPid === null || startedAt === null ? null : { pid: stopPid, startSecond: startedAt, ports, sessionPid: holder.kind === 'session' ? holder.pid : null },

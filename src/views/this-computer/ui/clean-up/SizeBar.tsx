@@ -5,25 +5,63 @@ import { cn } from '@/shared/lib/cn';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { MOTION } from '@/shared/motion/tokens';
 
+import { wholeGb, type CleanUpRow } from '../../model/clean-up-rows';
+import { drawnParts, heldOf, type PartName } from '../../model/clean-up-sizes';
 import type { RowStanding } from '../../model/clean-up-turns';
 
-const LAYER = 'absolute inset-0 flex items-center rounded-chip pl-2.5 text-body-lg font-[var(--font-weight-strong)]';
+/** What goes of a row: all of it, its build cache, or nothing. */
+export type Goes = 'whole' | 'cache' | 'nothing';
 
-/** Light goes, grey stays; the outline under it is what went. */
-export function SizeBar({ width, height, gb, standing: { tone, leftGb } }: { width: number; height: number; gb: number; standing: RowStanding }) {
+/** What each ink of a bar is, whatever row it stands in: white goes, quiet stripes are build cache that stays. */
+export const PART_INK: Record<PartName, string> = {
+  cache: 'bg-[color:var(--color-text-primary)]',
+  stayingCache: 'bg-(--work-unheld-body) bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--work-unheld-body),var(--work-unheld))_0_1.5px,transparent_1.5px_8px)]',
+  nodeModules: 'bg-(--work-unheld)',
+  rest: 'bg-(--work-unheld-body)',
+};
+
+const LETTER = 7.5;
+const BESIDE_WORD = 6;
+const fits = (words: string, width: number) => words.length * LETTER + 2 * BESIDE_WORD <= width;
+
+/** All a folder holds, white where it goes; an outline is left of what went. */
+export function SizeBar({ row, goes, standing, scale }: { row: CleanUpRow; goes: Goes; standing: RowStanding; scale: number }) {
   const t = useTranslations('thisComputer.cleanUp');
   const isReduced = usePrefersReducedMotion();
-  const move = isReduced ? { duration: 0 } : MOTION.expressive;
-  const wentShare = gb > 0 ? 1 - leftGb / gb : 0;
+  const move = isReduced ? { duration: 0 } : MOTION.slow;
+  const { bytes, parts } = row;
+  if (bytes === undefined) return <span data-testid="clean-up-unread" className="text-body text-[color:var(--color-text-tertiary)]">{t('measuringSize')}</span>;
+  if (bytes === null && parts === null) return <span className="text-body text-[color:var(--color-text-tertiary)]">{t('unknownSize')}</span>;
+  const words = (of: number) => (wholeGb(of) > 0 ? t('gb', { size: wholeGb(of) }) : t('small'));
+  const isStaying = goes === 'nothing' || standing.tone === 'stays';
+  const isWhole = goes === 'whole' && !isStaying;
+  const drawn = drawnParts(row, scale, isWhole);
+  const held = bytes ?? (parts ? heldOf(parts) : 0);
+  const goesBytes = goes === 'cache' ? (parts?.cacheBytes ?? 0) : held;
+  // The piece that carries its own amount, where that has room; any other amount stands after the bar.
+  const told: PartName = goes === 'nothing' ? 'stayingCache' : 'cache';
+  const toldBytes = goes === 'nothing' ? (parts?.stayingCacheBytes ?? 0) : isStaying ? 0 : goesBytes;
+  const isInside = wholeGb(toldBytes) > 0 && fits(words(toldBytes), drawn.find(({ name }) => name === told)?.width ?? 0);
+  const gb = wholeGb(bytes ?? 0);
+  const leftShare = standing.isGone ? 0 : gb > 0 ? standing.leftGb / gb : 1;
   return (
-    <span data-testid="clean-up-bar" data-tone={tone} data-left={leftGb} className="relative block flex-none" style={{ width, height }}>
-      <span className={cn(LAYER, 'text-[color:var(--color-text-secondary)] shadow-[inset_0_0_0_1px_var(--color-border-strong)]')}>
-        <span aria-hidden>{gb}</span><span className="sr-only">{t('gb', { size: gb })}</span>
-      </span>
-      <motion.span aria-hidden initial={false} animate={{ clipPath: `inset(0% ${wentShare * 100}% 0% 0%)` }} transition={move}
-        className={cn(LAYER, tone === 'goes' ? 'bg-[color:var(--color-text-secondary)] text-[color:var(--frame-canvas)]' : 'bg-[color:var(--work-part-unheld)] text-[color:var(--color-text-primary)]')}>
-        {gb}
-      </motion.span>
+    <span data-testid="clean-up-bar" data-tone={standing.tone} data-left={standing.leftGb} className="flex h-5 items-center gap-0.5 whitespace-nowrap">
+      {drawn.map(({ name, width }) => {
+        const isGoing = name === 'cache' && (!isStaying || standing.wentGb > 0);
+        const isFull = !isGoing || leftShare === 1;
+        return (
+          <span key={name} className={cn('relative h-full flex-none rounded-micro', !isFull && 'shadow-[inset_0_0_0_1px_var(--color-border-strong)]')} style={{ width }}>
+            <motion.span initial={false} animate={{ scaleX: isGoing ? leftShare : 1 }} transition={move}
+              className={cn('absolute inset-0 origin-left rounded-micro', PART_INK[isStaying && name === 'cache' ? 'stayingCache' : name], isStaying && 'opacity-60')} />
+            {name === told && isInside && isFull ? (
+              <span className={cn('absolute inset-0 flex items-center pl-1.5 text-label leading-label font-[var(--font-weight-emphasis)]', isStaying ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-on-accent)]')}>{words(toldBytes)}</span>
+            ) : null}
+          </span>
+        );
+      })}
+      {isInside || standing.isGone ? null : (
+        <span className={cn('pl-2', !isStaying && wholeGb(goesBytes) > 0 ? 'text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' : 'text-body text-[color:var(--color-text-tertiary)]')}>{words(goesBytes)}</span>
+      )}
     </span>
   );
 }

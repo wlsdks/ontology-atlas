@@ -7,7 +7,7 @@ import { Button } from '@/shared/ui';
 import { ChatMarkdown } from '@/shared/ui/chat-markdown/chat-markdown';
 import { CHAT_MARKDOWN } from '@/shared/ui/chat-markdown/chat-markdown-classes';
 
-import type { WordsOfSession } from '../../../model/use-last-words';
+import type { WordsOfSession } from '@/widgets/work-monitor';
 import { useTalkMarkdown } from '../talk/TalkGroupRows';
 import { closingOf } from './closing-of';
 import { useTerminalName } from './StateSentence';

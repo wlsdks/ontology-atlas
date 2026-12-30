@@ -6,7 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { AccountRow } from "../../src/shared/lib/agent-accounts/agent-accounts-link";
 import type {
   AgentSessionRow, AgentSessionState, AgentSessionsReadStatus, AgentSteps, AgentStep, Amount, BuildOutputRead, BuildOutputStep, CommandLineRead, FilePulseRead, LastWords, LoadAnswer, LoadGroup, LoadRead, ProjectPicture, StepKind, SnapshotStatus, StepTrailRead, SubagentRun, TerminalProgram,
-  WorktreeActivity, WorktreeLock, WorktreeProcess, WorktreeRow,
+  WorktreeActivity, WorktreeLock, WorktreeProcess, WorktreeRow, ServerEnded,
 } from "../../src/shared/contract/work-status";
 import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
 import type { Operations } from "../../src/shared/lib/atlas-client/call";
@@ -69,11 +69,14 @@ export interface MonitorAnswers {
   /** What the opened session's file says, by its process. */
   words?: Record<number, LastWords>;
   stop: ServerStop;
+  /** The servers that ended since Atlas started, the newest first. */
+  ended: ServerEnded[];
 }
 
 const monitorAnswers = (): MonitorAnswers => ({
   trail: sampleAnswer("step-trail"),
   stop: { kind: "stopped", memoryBytes: 512 * 1024 ** 2 },
+  ended: [],
 });
 
 export type Row = WorktreeRow;
@@ -162,9 +165,13 @@ export interface CleanUpFake {
   bytes: number[];
   /** The worktree whose build output cannot be deleted. */
   failsAt?: string;
+  /** The removal stays at this target for a look. */
+  removalHoldsAt?: number;
   /** The clear stays at this folder for a look. */
   holdsAt?: number;
   stepMs?: number;
+  /** The other repositories opened in Atlas, each with the build cache that can go there. */
+  others?: { path: string; cacheBytes: number; isRefused?: boolean; /** The size on the page is known no more at the first press. */ isChanged?: boolean }[];
 }
 
 export interface OpenOptions {
@@ -394,6 +401,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       key: `branch:${branch}`, branch, sha: `${(index + 10).toString(16)}c4e1f9a7b20d3`, worktree: worktree ? branch.replace("/", "-") : null, place: worktree ? `.claude/worktrees/${branch.replace("/", "-")}` : null, lastCommitAt: new Date((1_766_200_000 + index) * 1_000).toISOString(), isWithoutWork: false,
     });
     const cleanupPlan = (): CleanupPlan => ({
+      stopId: "stop",
       baseBranch: "main",
       fetch: "fetched",
       fetchedAt: new Date(Date.now() - 4_000).toISOString(),
@@ -418,14 +426,40 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     const clearing = (phase: "clearing" | "stopping", step?: BuildOutputStep) => {
       if (state.buildOutput.kind !== "offered") return;
       const pressed = step ?? state.buildOutput.clearing?.step;
-      if (pressed) state.buildOutput = { ...state.buildOutput, clearing: { phase, step: pressed } };
+      if (pressed) state.buildOutput = { ...state.buildOutput, clearing: { phase, step: pressed, clearId: "clear" } };
     };
 
     const waitFor = (ms: number) => new Promise<void>((next) => { setTimeout(next, ms); });
-    const removeAsSaid = async ({ plan, removedBytes, stepMs = 40 }: CleanUpFake, tell: (step: Step<"work_status_cleanup">) => void) => {
+    const others = new Map((cleanUp?.others ?? []).map((each) => [each.path, { ...each, readAt: null as string | null }]));
+    let clearsIn = "";
+    const otherDisk = (path: string, readsFigure: boolean): BuildOutputRead | null => {
+      const other = others.get(path);
+      if (!other || state.buildOutput.kind !== "offered") return null;
+      if (readsFigure) other.readAt = new Date().toISOString();
+      const figure = other.readAt === null ? null : { incrementalBytes: 0, wholeProfileBytes: other.cacheBytes, hasOutput: other.cacheBytes > 0, worktrees: null, readAt: other.readAt, readingId: `of ${path}` };
+      return { ...state.buildOutput, figure, isMeasuring: false, clearing: null, lastClear: null };
+    };
+    const clearOther = async (other: { cacheBytes: number; isRefused?: boolean }, tell: (step: Step<"build_output_clear">) => void): Promise<Became<"build_output_clear">[]> => {
+      tell({ n: 0, became: null });
+      await waitFor(cleanUp?.stepMs ?? 40);
+      if (other.isRefused || state.buildOutput.kind !== "offered") return [{ kind: "not-done", failure: { code: "build-output-delete-failed", class: "not-now", retry: { kind: "ask" } } }];
+      const freeBytes = state.buildOutput.freeBytes + other.cacheBytes;
+      state.buildOutput = { ...state.buildOutput, freeBytes };
+      other.cacheBytes = 0;
+      return [{ kind: "done", did: { freeBytes, extent: "whole" } }];
+    };
+    let isRemovalStopped = false;
+    const removeAsSaid = async ({ plan, removedBytes, removalHoldsAt, stepMs = 40 }: CleanUpFake, tell: (step: Step<"work_status_cleanup">) => void) => {
       const ends: Became<"work_status_cleanup">[] = [];
       for (const n of plan.remove.keys()) {
+        if (isRemovalStopped) {
+          const stopped = { kind: "not-done", failure: { code: "cleanup-stopped", class: "not-now", retry: { kind: "ask" } } } as const;
+          tell({ n, became: stopped });
+          ends.push(stopped);
+          continue;
+        }
         tell({ n, became: null });
+        if (n === removalHoldsAt) return new Promise<never>(() => {});
         await waitFor(stepMs);
         const freeBeforeBytes = state.buildOutput.kind === "offered" ? state.buildOutput.freeBytes : 0;
         const freeAfterBytes = freeBeforeBytes + (removedBytes[n] ?? 0);
@@ -440,6 +474,12 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       const ends: Became<"build_output_clear">[] = [];
       for (const [n, id] of worktreeIds.entries()) {
         if (state.buildOutput.kind !== "offered") break;
+        if (state.buildOutput.clearing?.phase === "stopping") {
+          const stopped: Became<"build_output_clear"> = { kind: "not-done", failure: { code: "build-output-stopped", class: "not-now", retry: { kind: "ask" } } };
+          tell({ n, became: stopped });
+          ends.push(stopped);
+          continue;
+        }
         tell({ n, became: null });
         if (n === holdsAt) return new Promise<never>(() => {});
         await waitFor(stepMs);
@@ -527,11 +567,21 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         press: () => (cleanUp?.found ?? cleanUp?.plan ?? cleanupPlan()).remove.map(() => ({ kind: "done", did: "whole" }) as const),
       },
       build_output_clear: {
-        offer: ({ step }) => {
+        offer: ({ step, repositoryPath }) => {
           pressedStep = step;
-          return { shown: { worktreeIds: cleanUp?.worktreeIds ?? [] } };
+          clearsIn = repositoryPath;
+          const other = others.get(clearsIn);
+          if (other?.isChanged) {
+            other.isChanged = false;
+            other.cacheBytes += 4_000_000_000;
+            return { refused: { code: "build-output-reading-unknown", class: "changed", retry: { kind: "never" } } };
+          }
+          if (other) return { shown: { worktreeIds: ["main"], clearId: "clear" } };
+          return { shown: { worktreeIds: cleanUp?.worktreeIds ?? [], clearId: "clear" } };
         },
         press: async (tell) => {
+          const other = others.get(clearsIn);
+          if (other) return clearOther(other, tell);
           clearing("clearing", pressedStep);
           if (cleanUp) return clearAsSaid(cleanUp, tell);
           return [{ kind: "done", did: { freeBytes: null, extent: "whole" } }];
@@ -697,9 +747,14 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
           startingPoint: { kept: null, automatic: "origin/main", branches: refs.branches.map(({ name }) => ({ reference: `refs/heads/${name}`, name, isRemote: false })) },
         },
       }),
-      build_output_read: () => structuredClone(state.buildOutput),
+      build_output_read: ({ repositoryPath, readsFigure }) => otherDisk(repositoryPath, readsFigure) ?? structuredClone(state.buildOutput),
       work_status_cleanup_plan: () => cleanUp?.plan ?? cleanupPlan(),
+      build_output_elsewhere: () => ({ repositories: [...others.keys()].map((path) => ({ path, name: path.split("/").at(-1)!, shownPath: path.replace("/Users/probe", "~"), isOnSameDisk: true })), hasMore: false }),
       build_output_rule_news: () => ({ isOn: false, shortFreeBytes: null, gainedBytes: 0 }),
+      work_status_cleanup_stop: () => {
+        isRemovalStopped = true;
+        return null;
+      },
       build_output_stop: () => {
         clearing("stopping");
         return null;
@@ -748,6 +803,8 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       project_picture: ({ repositoryPath }) => pictures[repositoryPath] ?? null,
       work_status_app_icon: () => ({ png: null }),
       airplay_settings_open: () => null,
+      work_status_servers_ended: () => structuredClone(monitor.ended),
+      work_status_ports_next: ({ worktreeIds }) => worktreeIds.map((worktreeId, n) => ({ worktreeId, port: 3001 + n })),
       work_status_ports_free: ({ ports }) => ports.map((port) => ({ port, state: state.load && "ports" in state.load && state.load.ports?.some((row) => row.ports.includes(port)) ? "taken" : "free" })),
       work_status_this_computer: () => {
         const { load } = state;
@@ -939,7 +996,7 @@ export async function openWorkStatus(page: Page, rows: Row[], activity: Activity
   await page.mouse.move(0, 0);
 }
 
-/** Opens what the bar at the foot of the window leads to: the worktrees, the panel of this computer over Work, or from it the chart on its page. */
+/** Opens what the bar at the foot of the window leads to: the worktrees, the panel of this computer over Work, or from it its page, with the chart. */
 export async function openView(page: Page, view: "chart" | "resources" | "worktrees") {
   if (view === "worktrees") {
     // Where this computer is not read, nothing leads to it.
@@ -951,7 +1008,7 @@ export async function openView(page: Page, view: "chart" | "resources" | "worktr
     return;
   }
   const isOnPage = (await page.getByTestId("this-computer").count()) > 0;
-  if (view === "chart" && isOnPage) return page.getByTestId("computer-views").getByRole("tab", { name: "Last 15 minutes" }).click();
+  if (view === "chart" && isOnPage) return page.getByTestId("computer-views").getByRole("tab").first().click();
   // Over its own page the panel does not stand.
   if (isOnPage) await page.getByTestId("app-nav-rail-item-workStatus").click();
   await expect(page.getByTestId("this-computer")).toHaveCount(0);
@@ -960,7 +1017,7 @@ export async function openView(page: Page, view: "chart" | "resources" | "worktr
   await expect(page.getByTestId("monitor-resources")).toBeVisible();
   if (view !== "chart") return;
   await page.getByTestId("monitor-see-all").click();
-  await page.getByTestId("computer-views").getByRole("tab", { name: "Last 15 minutes" }).click();
+  await page.getByTestId("computer-views").getByRole("tab").first().click();
 }
 
 export const setRows = (page: Page, next: Row[]) =>
@@ -1020,6 +1077,8 @@ export const setTrail = (page: Page, trail: StepTrailRead | null) => setMonitor(
 export const setWords = (page: Page, words: Record<number, LastWords>) => setMonitor(page, { words });
 
 export const setStop = (page: Page, stop: ServerStop) => setMonitor(page, { stop });
+
+export const setEnded = (page: Page, ended: ServerEnded[]) => setMonitor(page, { ended });
 
 /** Hides or shows the page as macOS hides and shows the app's window. */
 export const setHidden = (page: Page, on: boolean) =>

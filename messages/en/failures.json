@@ -219,6 +219,7 @@
   "cleanup-changed": "This changed after Atlas checked it, so Atlas kept it. Clean up again to see it as it is now.",
   "cleanup-files-not-held": "It stays, because Git could not keep the files that only this folder has. Move the ones you need, then remove it with git worktree remove in a terminal.",
   "cleanup-git-stopped": "Git refused this step, so nothing changed here. Run git worktree list in a terminal to see how it stands, then try again.",
+  "cleanup-stopped": "You stopped the cleanup before its turn, so it is still here unchanged. Clean up again to remove it.",
   "cleanup-unsupported": "Atlas cannot clean up worktrees on this system, because it cannot tell which folders are in use. Remove one in a terminal with git worktree remove.",
   "cleanup-nothing-to-put-back": "Atlas no longer holds what this cleanup removed. The commits are still in your main branch, so you can make a branch from them in a terminal.",
   "cleanup-branch-taken": "Another branch has this name now, so Atlas did not put the old one back. Rename the new branch, then put back again.",

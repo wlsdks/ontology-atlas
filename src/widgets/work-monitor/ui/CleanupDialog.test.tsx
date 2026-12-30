@@ -24,6 +24,7 @@ const kept: CleanupKept[] = [
 ];
 
 const plan = (count: number, fetch: CleanupPlan['fetch'] = 'fetched', fetchedAt: string | null = '2026-12-20T07:40:00Z'): CleanupPlan => ({
+  stopId: 'stop',
   baseBranch: 'main',
   fetch,
   fetchedAt,

@@ -117,7 +117,6 @@
     "seconds": "{seconds} 秒"
   },
   "computer": {
-    "name": "这台电脑",
     "verdict": {
       "first": "读取中",
       "over": "过载",
@@ -362,7 +361,6 @@
     "failed": "失败了"
   },
   "bar": {
-    "off": "{what} 已关闭",
     "unread": "{what} 未读取"
   },
   "list": {
@@ -376,18 +374,14 @@
     "cpu": "CPU",
     "memory": "内存",
     "range": "{minutes} 分钟",
-    "unitCores": "使用中的核 / {total}",
-    "unitMemory": "使用中的内存 / {total} GB",
     "tools": "工具使用 <unit> 每 20 秒 </unit>",
     "failed": "失败",
     "commits": "{count} 次提交",
     "uses": "{count} 次",
     "wait": "等你决定",
     "recordedFrom": "从 {time} 开始记录",
-    "grows": "每 5 秒添加一个点。",
     "first": "约 5 秒后显示第一个数值。",
     "running": "运行中",
-    "peak": "最高 {value}",
     "summary": "现在 {now} · 最高 {high} · {time}",
     "time": "时间",
     "toolsColumn": "工具使用"
@@ -453,11 +447,7 @@
     },
     "low": "磁盘剩余 <figure>{free}</figure> GB",
     "rule": {
-      "label": "空间不足时自动清除构建缓存",
       "stateOff": "关闭",
-      "choice": "剩余不足 {size} GB 时",
-      "consent": "先清除下次构建最用不到的，不再询问。",
-      "whileOpen": "在此仓库的所有工作树中、Atlas 打开时有效。清除较多时，下次构建会从头开始。",
       "checked": "自动清除已开启",
       "missed": "已有 {age} 未能检查磁盘",
       "refused": "无法保存所选的值",

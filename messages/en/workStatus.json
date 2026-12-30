@@ -117,7 +117,6 @@
     "seconds": "{seconds} s"
   },
   "computer": {
-    "name": "This computer",
     "verdict": {
       "first": "Reading",
       "over": "Overloaded",
@@ -362,7 +361,6 @@
     "failed": "Failed"
   },
   "bar": {
-    "off": "{what} off",
     "unread": "{what} not read"
   },
   "list": {
@@ -376,18 +374,14 @@
     "cpu": "CPU",
     "memory": "Memory",
     "range": "{minutes} min",
-    "unitCores": "Cores in use / {total}",
-    "unitMemory": "Memory in use / {total} GB",
     "tools": "Tool uses <unit>per 20 s</unit>",
     "failed": "Failed",
     "commits": "{count, plural, one {commit} other {# commits}}",
     "uses": "{count, plural, one {# use} other {# uses}}",
     "wait": "Needs you",
     "recordedFrom": "Recorded from {time}",
-    "grows": "A new point comes every 5 seconds.",
     "first": "The first figure comes in about 5 seconds.",
     "running": "running",
-    "peak": "High {value}",
     "summary": "Now {now} · high {high} · {time}",
     "time": "Time",
     "toolsColumn": "Tool uses"
@@ -453,11 +447,7 @@
     },
     "low": "Disk <figure>{free}</figure> GB left",
     "rule": {
-      "label": "Auto-clear build cache when space is low",
       "stateOff": "Off",
-      "choice": "Below {size} GB",
-      "consent": "What the next build needs least goes first, without asking.",
-      "whileOpen": "In every worktree of this repository, while Atlas is open. After a large clear, the next build starts over.",
       "checked": "Auto-clear on",
       "missed": "Disk not checked for {age}",
       "refused": "The choice could not be saved",

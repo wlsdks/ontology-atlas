@@ -233,7 +233,6 @@ the middle, never inside a Hangul syllable.
 - Removing a kept worktree anyway (Later 1); missing-folder records and unmerged stale locks, whose
   commands stay in the room panel (Later 4); Put back after Close (Later 5).
 - Stopping the program that holds a folder: `ed30a160` never signals a terminal's job.
-- A Stop button: Hide covers waiting, Put back a mistaken press.
 
 ## Acceptance criteria
 
@@ -300,3 +299,4 @@ and nothing else changes.
 - 2026-12-20: built. Removing a worktree with a 5.1 GB `target` (15,180 files) took 1.6 s, so rows do not show sizes (Risk 3). Added copy: `cleanup.cancel`, `cleanup.failed`, `cleanup.kept.morePaths`.
 - 2026-12-24: the cleanup and its Put back became acts of the door (`docs/architecture/acts.md`), with the log line in `acts.log`; `workshop-cleanup.log` stays on disk, untouched and unread. Also kept from then on: a worktree that holds another repository at any depth, one with a submodule, one with more ignored files than Atlas looks through, and a worktree and branch in an unfinished rebase, merge, pick, revert, `git am` or bisect. A row says when Atlas cannot tell what happened, and Put back is offered until everything is whole.
 - 2026-12-30: worktrees outside the repository folder go too, as do those without work once unused for a day; a build folder that a build makes again keeps none; a task Atlas lists always stays (`51fb331c`).
+- 2026-12-30: a removal can be stopped, which was out of scope: with worktrees of many gigabytes beside a clear that has a Stop, waiting was no answer. **Stop** names one removal (`work_status_cleanup_stop`). The one being removed is finished, folder and branch; those after it stay and say `cleanup-stopped`; Put back holds what went.

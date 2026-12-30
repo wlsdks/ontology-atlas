@@ -35,10 +35,6 @@ async function openSamples(page: Page, samples: readonly SampleSession[], option
 
 /** The agent opened beside Work's list. */
 const opened = (page: Page) => page.getByTestId("work-elsewhere-stage");
-const scrolls = (page: Page, testId: string) => page.getByTestId(testId).evaluate((list) => {
-  list.scrollTop = 9_999;
-  return list.scrollTop > 0 && list.scrollHeight > list.clientHeight;
-});
 
 test.describe("Monitor's states", () => {
   // Until the first answer the screen takes the system from the browser, and the computer drawn here is a Mac.
@@ -85,7 +81,7 @@ test.describe("Monitor's states", () => {
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("monitor-resources")).toHaveCount(0);
     await openView(page, "chart");
-    await expect(page.getByTestId("timeline-plot")).toBeVisible();
+    await expect(page.getByTestId("timeline-chart")).toBeVisible();
   });
 
   test("reading another folder: this computer goes on being told, and the worktrees say they are read", async ({ page }) => {
@@ -200,17 +196,18 @@ test.describe("Monitor's states", () => {
     });
   }
 
-  test("first minute: the figures come with a sample, and Timeline begins at the first", async ({ page }) => {
+  test("first minute: the figures come with a sample, and the chart says when it began", async ({ page }) => {
     await openTimeline(page, { recordedS: 30 });
     await expect(computer(page)).toContainText(A_FIGURE);
-    await expect(page.getByTestId("timeline-now")).toBeVisible();
-    await expect(page.getByTestId("timeline-time")).toHaveText([/^\d\d:\d\d:\d\d$/, /^\d\d:\d\d:\d\d$/, /^\d\d:\d\d:\d\d$/]);
+    await expect(page.getByTestId("computer-bar-cores")).toContainText("14.4 / 18 cores");
+    await expect(page.getByTestId("timeline-chart")).toContainText("Recorded from 09:3");
+    await expect(page.getByTestId("timeline-time")).toHaveText([/^\d\d:\d\d$/, /^\d\d:\d\d$/, /^\d\d:\d\d$/, "now"]);
   });
 
-  test("hidden over ten seconds: Timeline shows the gap, and the steps go", async ({ page }) => {
-    await openTimeline(page, { recordedS: 600, hidden: [420, 290] });
-    await expect(page.getByTestId("timeline-plot")).toContainText("Not recorded while this screen was closed");
-    await expect(page.getByTestId("timeline-band").first()).toBeVisible();
+  test("hidden over ten seconds: the chart shows the gap, and the steps go", async ({ page }) => {
+    await openTimeline(page, { width: 1920, height: 1050, recordedS: 600, hidden: [560, 290] });
+    await expect(page.getByTestId("timeline-chart")).toContainText("Not recorded while this screen was closed");
+    await expect(page.getByTestId("computer-lane-block").first()).toBeVisible();
 
     const nowMs = await page.evaluate(() => Date.now());
     await setHidden(page, true);
@@ -219,7 +216,7 @@ test.describe("Monitor's states", () => {
     await page.clock.runFor(11_000);
     await setHidden(page, false);
     await page.clock.runFor(2_000);
-    await expect(page.getByTestId("timeline-band")).toHaveCount(0);
+    await expect(page.getByTestId("computer-lane-block")).toHaveCount(0);
   });
 
   test("no session: Work is a terminal in the project and lists no agent", async ({ page }) => {
@@ -232,7 +229,8 @@ test.describe("Monitor's states", () => {
   test("no session: this computer on its own", async ({ page }) => {
     await openWorkStatus(page, [main], {}, { view: "chart", width: 1440, height: 900, sessions: [], load: { ...CALM, sessions: {}, ports: [] } });
     await expect(computer(page)).toContainText(A_FIGURE);
-    await expect(page.getByTestId("timeline-watch")).toHaveCount(1);
+    await expect(page.getByTestId("computer-sessions")).toContainText("No session is open");
+    await expect(page.getByTestId("computer-open-work")).toBeVisible();
     await openView(page, "resources");
     await expect(page.locator("[data-testid=monitor-programs-row][data-session]")).toHaveCount(0);
     await expect(page.getByTestId("monitor-programs")).toContainText("Used by");
@@ -251,11 +249,14 @@ test.describe("Monitor's states", () => {
     await expect(opened(page).getByTestId("monitor-subagent")).toHaveCount(8);
   });
 
-  test("twelve sessions: Timeline lists each beside this computer, and scrolls", async ({ page }) => {
+  test("twelve sessions: this computer gives each a row, and scrolls", async ({ page }) => {
     await openSamples(page, TWELVE, { view: "chart", load: TWELVE_LOADED });
     await page.setViewportSize({ width: 1440, height: 420 });
-    await expect(page.getByTestId("timeline-watch")).toHaveCount(13);
-    expect(await scrolls(page, "timeline-watch-list")).toBe(true);
+    await expect(page.getByTestId("computer-session")).toHaveCount(12);
+    expect(await page.getByTestId("computer-list").evaluate((list) => {
+      list.scrollTop = 9_999;
+      return list.scrollTop > 0 && list.scrollHeight > list.clientHeight;
+    })).toBe(true);
   });
 
   test("waiting: each with its command on Work, the longest first, and still there beside every place", async ({ page }) => {
@@ -300,30 +301,30 @@ test.describe("Monitor's states", () => {
     await expect.poll(() => inkOf(page.getByTestId("monitor-cause")), { timeout: 40_000 }).not.toBe(calm);
   });
 
-  test("load off, then failed: the tool uses stay, and nothing reads as zero", async ({ page }) => {
+  test("load off, then failed: the lanes stay, and nothing reads as zero", async ({ page }) => {
     await openTimeline(page, { recordedS: 60 });
     await passTime(page, 5, 0, () => failedLoad);
-    await expect(page.getByTestId("timeline-chart")).toContainText("Atlas could not read this computer's load just now and tries again in 5 seconds.");
+    await expect(page.getByTestId("computer-overview")).toContainText("Atlas could not read this computer's load just now and tries again in 5 seconds.");
     await openView(page, "worktrees");
     await page.getByTestId("work-status-reads-open").click();
     await page.getByTestId("work-status-read-load").getByRole("radio", { name: "Off" }).click();
     await page.keyboard.press("Escape");
     await expect(computer(page)).toContainText("Reading is off");
     await openView(page, "chart");
-    await expect(page.getByTestId("timeline-chart")).toContainText("Tool uses");
-    await expect(page.getByTestId("timeline-off")).toContainText("Atlas does not read memory, CPU, GPU or ports.");
+    await expect(page.getByTestId("computer-lane").first()).toBeVisible();
+    await expect(page.getByTestId("computer-figure")).toHaveCount(0);
+    await expect(page.getByTestId("computer-off")).toContainText("Atlas does not read memory, CPU, GPU or ports.");
     await openView(page, "resources");
     await expect(page.getByTestId("monitor-resources")).toContainText("Atlas does not read memory, CPU, GPU or ports.");
     await expect(page.getByTestId("monitor-load-turn-on")).toBeVisible();
   });
 
-  test("steps off: Timeline keeps its chart and says nothing of steps", async ({ page }) => {
+  test("steps off: this computer keeps its chart and says nothing of steps", async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("atlas.workStatus.stepsRead", "off"));
     await openSamples(page, FIVE, { view: "chart" });
     await expect(page.getByTestId("timeline-chart")).toBeVisible();
-    await expect(page.getByTestId("timeline-band")).toHaveCount(0);
-    await expect(page.getByTestId("timeline-failure")).toHaveCount(0);
-    await expect(page.getByTestId("timeline-chart")).toContainText("Tool uses");
+    await expect(page.getByTestId("computer-lane-block")).toHaveCount(0);
+    await expect(page.getByTestId("computer-lane-failure")).toHaveCount(0);
   });
 
   test("session status off: the agents stay by their worktree, with no wait, and its switch brings the wait back", async ({ page }) => {

@@ -698,7 +698,7 @@ for the cores is named as the last minute's average, since cores can be free now
 Then the disk: its size, what is free, a bar of what is used, and how much of it is
 **build cache**, what Cargo leaves behind and makes again, for all worktrees of the repository. The free figure is
 amber under a tenth of the disk, when **Clear** is the filled button, and red under 5 GB.
-**Clear** works before the amount is known. It first takes what the next build misses least
+**Clear** appears once the amount is known, and takes only what that reading counted. It first takes what the next build misses least
 (it is slower, once); when that gives nothing more and 1 GB or more is left in whole
 folders, the button names that amount (**Clear 45 GB more**) and the note says that the
 next build starts over. A finished program that loads a library from the build folder, which is

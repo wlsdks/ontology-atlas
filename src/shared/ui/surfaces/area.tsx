@@ -13,6 +13,8 @@ const BRIGHT_MARKS = cn(
 const GROUND = {
   raised: cn('bg-[color:var(--color-elevated)]', BRIGHT_MARKS),
   terminal: 'bg-(--terminal-ground)',
+  /** Holds cards, each a step over it. */
+  computer: cn('bg-(--computer-work)', BRIGHT_MARKS),
 } as const;
 
 const TOP = {

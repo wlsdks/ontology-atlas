@@ -76,7 +76,7 @@ stays in this file.
 │ ├─ /work-status            Work: tasks · sessions ·    │
 │ │                          worktrees                   │
 │ ├─ /this-computer          This computer: at a glance  │
-│ │                          · last 15 minutes           │
+│ │                          · ports · clean up          │
 │ ├─ /tickets                Tickets: what each agent    │
 │ │                          set out to do and left      │
 │ ├─ /agents                 Agent setup: chat · MCP ·   │
@@ -1506,7 +1506,8 @@ in a test browser that installs the faked app runtime). The bundled
                            chart until 2026-12-29, redirects to `/this-computer?view=chart`
 /this-computer             This computer (tile and `g x`, on macOS): who uses its cores and memory
                            now, and its last minutes. `?view=` is one closed list
-                           (`COMPUTER_VIEWS`): `overview` (with `table`, the programs listed), `chart`,
+                           (`COMPUTER_VIEWS`): `overview` (its last minutes on one axis with the sessions; `table`
+                           with the programs listed, `chart` an older name of it),
                            `ports` (who has which port, and the stop of a server of this repository) or
                            `clean-up` (what of its worktrees can go from the disk, on one press), none the one left last; `session=`, `unit=`, `span=` and `at=` hold the chart's picture.
                            Work, the panel over any screen and this page share one reader,

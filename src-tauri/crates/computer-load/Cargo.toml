@@ -23,6 +23,7 @@ typescript = ["dep:ts-rs", "agents-at-work/typescript", "atlas-contract/typescri
 
 [dependencies]
 act-door = { path = "../act-door" }
+actor-kit = { path = "../actor-kit" }
 agents-at-work = { path = "../agents-at-work" }
 atlas-contract = { path = "../atlas-contract" }
 # An icon crosses to the page as text; the workspace already has it. MIT OR Apache-2.0.

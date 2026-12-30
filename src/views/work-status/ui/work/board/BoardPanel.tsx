@@ -14,7 +14,7 @@ import { workStepsOf, type WorkStep } from '../../../model/board/work-steps';
 import { workStoryOf } from '../../../model/board/work-story';
 import { linesOf } from '../../../model/work/changed-parts';
 import type { TaskChangesRead } from '../../../model/work/changes-reader';
-import { useLastWords } from '../../../model/use-last-words';
+import { useLastWords } from '@/widgets/work-monitor';
 import { DoingNow, stepNowOf } from '../elsewhere/DoingNow';
 import { useLettersAcross } from '../elsewhere/use-letters-across';
 import { Lines } from '../Lines';
