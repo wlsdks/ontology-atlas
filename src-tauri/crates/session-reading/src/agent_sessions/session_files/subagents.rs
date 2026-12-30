@@ -241,11 +241,12 @@ impl Subagent {
     }
 
     /// What the page shows of a known subagent.
-    pub(crate) fn run(&self, number: u32, reading: &Reading) -> Option<SubagentRun> {
+    pub(crate) fn run(&self, id: &str, number: u32, reading: &Reading) -> Option<SubagentRun> {
         let now_ms = reading.now_ms;
         let known = self.known.as_ref()?;
         Some(SubagentRun {
             number,
+            id: reading.steps.then(|| id.to_owned()),
             task: reading.steps.then(|| known.task.clone()),
             steps: reading.steps.then(|| self.file.trail.steps(false)),
             kind: known.kind.clone(),
