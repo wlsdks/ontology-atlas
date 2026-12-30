@@ -551,6 +551,35 @@ test("preparing waits for what it started, and starts it once", () => {
   assert.deepEqual(startedBy(result), ["checks.yml", "build-release-files-macos.yml"]);
 });
 
+test("a macOS job without a runner is asked for again, and no other queue is touched", () => {
+  const waitingForMac = { jobs: [{ name: "job", status: "queued", labels: ["macos-15"], runner_name: "", created_at: "2026-12-29T04:00:00Z" }] };
+  const underway = { status: "in_progress", conclusion: null, run_attempt: 1 };
+  const cancelled = { ...underway, status: "completed", conclusion: "cancelled" };
+  // A question about the run's jobs counts as one about the run, so the second answer goes to it. One look lists each kind of run twice.
+  const inTurn = [underway, waitingForMac, cancelled, { ...underway, run_attempt: 2 }];
+  const runsInTurn = Object.fromEntries([4, 5, 88].map((id) => [`actions/runs/${id}`, { inTurn }]));
+  const asked = (over, later) => {
+    const result = waiting({
+      "/jobs?filter=latest": waitingForMac,
+      ...answersAbout({ ...MAC_DONE, ...over }),
+      ...runsInTurn,
+      "run cancel": "",
+      "run rerun": "",
+      ...later,
+    });
+    assert.deepEqual(startedBy(result), [], "a second run was started beside the one asked for again");
+    assert.equal(result.status, 0, result.stderr);
+    return result.calls.filter((line) => /^run (?:cancel|rerun)/.test(line)).map((line) => line.split(" --repo")[0]);
+  };
+  const files = "build-release-files-macos.yml/runs";
+  assert.deepEqual(asked({ macFiles: "" }, { [files]: { inTurn: [...Array(2).fill({ workflow_runs: [macRunOf(underway)] }), { workflow_runs: [macRunOf()] }] } }), ["run cancel 88", "run rerun 88 --failed"]);
+  const rust = "--workflow windows-beta-check.yml";
+  const passed = answersAbout(MAC_DONE);
+  const goingFirst = (over) => ({ ...passed, [rust]: { inTurn: [...Array(2).fill(answersAbout({ ...MAC_DONE, ...over })[rust]), passed[rust]] }, ...runsInTurn });
+  assert.deepEqual(asked({ macRust: "" }, goingFirst({ macRust: "" })), ["run cancel 5", "run rerun 5 --failed"]);
+  assert.deepEqual(asked({ rust: "" }, goingFirst({ rust: "" })), [], "a run that needs no Mac was cancelled");
+});
+
 test("a run cancelled after its start, and a refusal by GitHub, end the wait with their names", () => {
   const cancelled = waiting(answersAbout({ ...MAC_DONE, checks: "cancelled" }));
   assert.equal(cancelled.status, 1);

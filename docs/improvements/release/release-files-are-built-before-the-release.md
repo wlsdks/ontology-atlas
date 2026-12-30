@@ -36,6 +36,12 @@ took 32 minutes for all that needs no Mac and then 159 for the Mac work, most of
 the build got one at its fifth request and the tests at their sixth. Side by side, the wait for a machine
 runs while the other checks do.
 
+The wait itself had a cause too. Of 158 requests for `macos-15` in nine days, 38 got a machine within a
+minute, 24 after about five, 14 after about ten and 2 at another time; 80 got none and were dropped after
+fifteen. Nothing came in between, so waiting longer than a minute mostly waits for the next offer, while a
+new request is offered a machine at once. Since 30 December 2026 the two release commands cancel a run
+whose macOS job has none after a minute and ask again for its unfinished jobs, one request at a time.
+
 A repair also repeats less. Of the 88 commits between 2.18.0 and 2.20.0 that only repaired a test or its
 setup, 38 would have kept the built files under the first rule; with the tests that lie beside the code
 it is 57. The browser suite stands after 22 of them and the Rust tests after 27. The preparation names
@@ -49,6 +55,10 @@ earlier run. Measured is only the refusal (2026-12-19): on the real installer of
 accepted the right commit and refused another commit, another workflow and one changed byte. 17
 faults planted in the script that takes the files, 6 in what the jobs report and 28 in the workflows
 were refused.
+
+Asking again was measured before it was built, on 30 December 2026 with a job that does nothing: 12 of 12
+rounds got a machine, after 1 to 13 requests, in 0 to 911 seconds, half of them within 116. That is one
+afternoon, and no release has used it yet.
 
 ## What we compared it with
 
@@ -64,6 +74,8 @@ tree. A merge after the preparation that brings more than such tests makes it us
 
 A repair during the preparation now also throws away Mac work under way. Go back to asking for macOS last
 if two releases in a row lose a finished Mac build to a repair that one of the other checks asked for.
+Stop asking again if a release needs more than 20 requests for one job, or if GitHub offers a waiting job
+a machine more often than every five minutes.
 
 ## Where the idea came from
 

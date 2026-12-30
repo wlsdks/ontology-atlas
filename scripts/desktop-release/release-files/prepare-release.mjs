@@ -12,6 +12,7 @@
  */
 import { spawnSync } from "node:child_process";
 
+import { askForMacAgain } from "../ask-for-mac-again.mjs";
 import { checksOf, startCheck } from "./release-checks.mjs";
 import { CHANNEL, REPO, ghJson, parseOptions } from "./release-files.mjs";
 
@@ -19,6 +20,8 @@ const PREFIX = "release-prepare";
 const log = (line) => console.log(`[${PREFIX}] ${line}`);
 /** GitHub lists a started run within seconds. After this many looks without one, it was cancelled or never came. */
 const LOOKS_FOR_A_START = 4;
+/** A macOS runner asked for again comes at once or not, so the next look is soon after its minute. */
+const LOOK_AFTER_ASKING_SECONDS = 65;
 
 /** What `admit-release` runs on the tag that a pushed tree can already fail. */
 const ADMISSION_CHECKS = ["download:release-facts:check"];
@@ -101,7 +104,11 @@ async function finishChecks(checks, target, { waitMinutes, pollSeconds, beforeSt
     const waiting = verdicts.filter(({ verdict }) => !verdict.ok).map(({ check, verdict }) => (started.has(check) && isStartable(verdict) ? `${check.file} was just started` : verdict.message));
     if (Date.now() >= deadline) throw new Error(`the checks are not finished on ${target.ref}: ${waiting.join(" ")} Run this again to go on.`);
     log(`waiting: ${waiting.join(" ")}`);
-    await new Promise((resolve) => setTimeout(resolve, pollSeconds * 1000));
+    const asked = verdicts
+      .filter(({ check, verdict }) => check.needsMac && verdict.state === "running" && verdict.run)
+      .filter(({ verdict }) => askForMacAgain({ repo: target.repo, runId: verdict.run.databaseId, log }));
+    const seconds = asked.length > 0 ? Math.min(pollSeconds, LOOK_AFTER_ASKING_SECONDS) : pollSeconds;
+    await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
   }
 }
 

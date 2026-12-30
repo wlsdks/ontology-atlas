@@ -22,7 +22,7 @@ function listRuns({ repo, sha, tree }, workflow, isHarmless = null) {
   return Array.isArray(runs) ? runs : refuse(`the runs of ${workflow} are no list`);
 }
 
-const going = (message) => ({ ok: false, state: "running", run: null, message });
+const going = (message, run = null) => ({ ok: false, state: "running", run, message });
 
 /**
  * The verdict to act on. The gates read the newest finished run, which must refuse a publish; here a run
@@ -31,7 +31,7 @@ const going = (message) => ({ ok: false, state: "running", run: null, message })
 function orStillToCome(verdict, { repo, runs, counts }) {
   const { running } = newestCountedRuns(runs, counts);
   const isNewer = running && Date.parse(running.createdAt) >= Date.parse(verdict.run?.createdAt ?? 0);
-  if (!verdict.ok && isNewer) return going(`${running.displayTitle || "a newer run"} is ${running.status}${running.url ? ` (${running.url})` : ""}.`);
+  if (!verdict.ok && isNewer) return going(`${running.displayTitle || "a newer run"} is ${running.status}${running.url ? ` (${running.url})` : ""}.`, running);
   if (verdict.state === "red" && isAboutToRerun(repo, readRun(repo, verdict.run.databaseId))) {
     return going(`a job of run ${verdict.run.databaseId} got no runner and is asked for again.`);
   }
@@ -75,6 +75,7 @@ const pullRequestRuns = ({ repo, sha }) => ({
 const rustChecks = (target, workflow) => ({
   file: workflow.file,
   inputs: workflow.inputs,
+  needsMac: workflow === RUST_ON_MAC,
   judge: () => {
     const runs = listRuns(target, workflow.file, workflow.isHarmless);
     const jobsOf = (id) => listRunJobs({ repo: target.repo, id, fail: refuse });
@@ -85,12 +86,13 @@ const rustChecks = (target, workflow) => ({
 /** A failed build of this very tree is red, so it is named and not repeated; one of an older tree is history. */
 const releaseFiles = (target, name) => ({
   file: BUILDS[name].file,
+  needsMac: name === "macos",
   judge: () => {
     const builds = readBuilds(target);
     const pair = choosePair({ ...builds, ...target });
     const { run, going: building } = pair[name];
     if (run) return { ok: true, state: "success", run, message: `run ${run.id} built what this release ships.` };
-    if (building) return going(`run ${building.id} is building what this release ships (${building.html_url ?? building.status}).`);
+    if (building) return going(`run ${building.id} is building what this release ships (${building.html_url ?? building.status}).`, { databaseId: building.id });
     const [newest] = builds.runsOf(BUILDS[name])
       .filter((one) => one.head_commit?.tree_id === target.tree)
       .toSorted((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));

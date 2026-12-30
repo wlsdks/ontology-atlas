@@ -355,6 +355,14 @@ The files can stand because a release build empties all of those tests before it
 builds. Prepared files are kept seven days. A job that no runner took is asked for
 again up to six times (`rerun-lost-jobs.yml`).
 
+GitHub offers a waiting macOS job a runner at once and then only about every five
+minutes, and drops it after fifteen. So while the preparation or
+`pnpm desktop:release` watches a run whose macOS job has had none for a minute, it
+cancels the run and reruns its unfinished jobs (`ask-for-mac-again.mjs`), never
+while another job of that run works, and up to 40 attempts. Finished jobs stay. A
+run with many short attempts is therefore no fault. Interrupted between the two, it
+is a cancelled run: `gh run rerun <run> --failed` goes on with it.
+
 ```bash
 pnpm desktop:release-prepare -- --ref=<version branch>
 PREPARED="$(git rev-parse origin/<version branch>)"
