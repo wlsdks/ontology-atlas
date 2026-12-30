@@ -44,6 +44,12 @@ describe('which group a worktree stands in', () => {
     expect(rows.kept[0]!.line).toMatchObject({ word: 'justUsed' });
   });
 
+  it('says of a build cache that could not be judged so, and nothing of one too small', () => {
+    const rows = rowsOf([MAIN, tree('unjudged'), tree('little')], [disk('main', 5, 0, 'untold'), disk('unjudged', 9, 0, 'untold'), disk('little', 1, 0, 'too-small')],
+      plan([], [[item('listed:0', 'main', 'shop'), { kind: 'main' }], [item('branch:feat/unjudged', 'feat/unjudged', 'unjudged'), { kind: 'not-in-base' }], [item('branch:feat/little', 'feat/little', 'little'), { kind: 'not-in-base' }]]));
+    expect(rows.kept.map(({ id, line }) => [id, line?.kind === 'word' && line.word])).toEqual([['main', 'untold'], ['unjudged', 'untold'], ['little', 'notInBase']]);
+  });
+
   it('takes a worktree outside the repository like any other, and says why one stays', () => {
     const away = (id: string) => tree(id, { path: `/Users/probe/elsewhere/${id}` });
     const rows = rowsOf([MAIN, away('gone'), away('task')], [disk('gone', 9), disk('task', 9, 8)],

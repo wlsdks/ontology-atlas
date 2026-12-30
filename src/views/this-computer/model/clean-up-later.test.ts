@@ -10,6 +10,10 @@ const kept = (name: string, word: StayWord, heldGb: number, cacheGb = 0, isMerge
 });
 
 it('names only what a condition that ends will give, and of one in use its build cache alone', () => {
-  const later = laterRowsOf([kept('built', 'justUsed', 30, 9), kept('branch', 'notInBase', 12), kept('changed', 'uncommitted', 50), kept('open', 'agent', 40), kept('merged', 'agent', 20, 0, true)]);
-  expect(later.map(({ row, when, bytes }) => [row.name, when, bytes])).toEqual([['merged', 'agent', 20 * GB], ['branch', 'base', 12 * GB], ['built', 'justUsed', 9 * GB]]);
+  const later = laterRowsOf([kept('built', 'justUsed', 30, 9), kept('branch', 'notInBase', 12), kept('unjudged', 'untold', 30, 3), kept('changed', 'uncommitted', 50), kept('open', 'agent', 40), kept('merged', 'agent', 20, 0, true)]);
+  expect(later.map(({ row, when, bytes }) => [row.name, when, bytes])).toEqual([['merged', 'agent', 20 * GB], ['branch', 'base', 12 * GB], ['built', 'justUsed', 9 * GB], ['unjudged', 'untold', 3 * GB]]);
+});
+
+it('leaves out what would give less than 1 GB', () => {
+  expect(laterRowsOf([kept('branch', 'notInBase', 0.9), kept('built', 'justUsed', 30, 0.9), kept('open', 'inUse', 30)])).toEqual([]);
 });

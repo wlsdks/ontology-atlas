@@ -151,7 +151,9 @@ the area shows the server started last.
 
 **Servers** stand one a row on one scale of time, the smallest of 3, 6, 12 or 24 hours that holds
 the earliest start: port, name, worktree, and a bar from its start to now in the colour of
-its session. One process is one row, since a stop ends one process. Under them stand up to five that
+its session. One process is one row, since a stop ends one process. A server belongs to
+the worktree its folder lies in, by the path; one of another project in a folder of a worktree's name is
+told with the folder above it (`projects/shop`) and stands under no worktree. Under them stand up to five that
 ended since Atlas started, with when; where nobody looked for a while, both times are told, or in a short lane the later one.
 **Port for the next server** gives each worktree a free port that no other worktree is given, so that
 two servers never ask for the same. It changes once something takes it, lives in memory
@@ -197,7 +199,7 @@ In a narrow window **Stop server** stands beside what changes if it stops, the w
 
 One look says what can go from this computer's disk and what stays, and one press takes it.
 The page is the plan, so no question comes between. The disk stands over the list as one
-bar: what is used, what can be cleared, what is free, and the last clear Atlas knows of
+bar: what is used, what can be cleared, what is free, and the last clear of this repository's build cache that Atlas knows of
 since it started. White goes, and a GB is as wide in one row as in the next.
 
 Each worktree of the repository stands once, in the first group that fits:
@@ -211,7 +213,7 @@ Each worktree of the repository stands once, in the first group that fits:
 
 A row's bar has one ink for each part, the same in every group: white for all that goes, so a worktree
 that goes whole is white throughout, one tone each for `node_modules` and the rest, and quiet stripes for
-build cache that stays, because it is in use or was built within the hour.
+build cache that stays, because it is in use, was built within the hour, or could not be judged.
 
 A worktree outside the repository goes by the same rule as one inside. One on the base's own line goes
 once unused for a day, and says so under its name with a branch that its
@@ -227,7 +229,7 @@ worktrees or branches, over a line that counts all it deletes and clears, and **
 **What the press does** each worktree, branch and repository it takes something of, with
 the size, other projects under a head of their own with their paths. While it works that list is **Progress**, stays in its order and says of each what came of it, with
 the one at work kept in view and each line counted; after the end it is **What was done**. Build cache does not come back with a worktree, and the list says so before the press. Under it stand what finds more to clear, what can be cleared later and after what
-(a build an hour old, an agent or a terminal that ended, a merge), and the rule that clears
+(1 GB or more, after a build an hour old, a cache that can be judged again, an agent or a terminal that ended, a merge), and the rule that clears
 by itself: **Off** or the free space it keeps. The rule holds for this repository alone
 and acts as soon as it is set, so an arrow key only moves along the amounts and Enter or
 Space picks one.
@@ -240,7 +242,9 @@ refuses holds no other back. One on another disk is named and never cleared from
 
 The view reads the size of every file of every worktree as it opens and shows no press
 before that ended. A window that comes back within five minutes keeps those sizes, unless a
-run ended since. Opening fetches nothing: what is merged is judged from `origin` as last
+run ended since. Where a build cache could not be judged, its row says so and the view reads the sizes
+again by itself: after 5 seconds, then at most every 30, five times in all, never while something is
+cleared or measured or a question is open, nor after a press. The old sizes stand until the new ones came. Opening fetches nothing: what is merged is judged from `origin` as last
 fetched, and while nothing merged stands **Fetch** asks `origin` and shows what that found,
 removing nothing. The press
 fetches, removes what is merged and then clears the build cache, one folder after

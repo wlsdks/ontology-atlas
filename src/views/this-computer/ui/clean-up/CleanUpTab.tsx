@@ -1,10 +1,10 @@
-import { useEffect, useEffectEvent, useMemo, useRef } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { WorktreeOnDisk } from '@/shared/contract/work-status';
 import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { LiveAnnouncer } from '@/shared/ui';
-import { amountGb, basesOf, CleanupSeat, diskFiguresOf, diskNow, DiskRuleChoice, gainedGb, leaveQuestion, portLinesOf, pressStop, putBackRemoved, rereadWorktrees, useCleanup, useDiskRun, useLastSamples, useServerStops, type DiskRun, type Monitor } from '@/widgets/work-monitor';
+import { amountGb, basesOf, CleanupSeat, diskFiguresOf, diskNow, DiskRuleChoice, gainedGb, isCleanupBusy, leaveQuestion, portLinesOf, pressStop, putBackRemoved, rereadWorktrees, useCleanup, useDiskRun, useLastSamples, useServerStops, type DiskRun, type Monitor } from '@/widgets/work-monitor';
 
 import { headerStateOf } from '../../model/clean-up-header';
 import { clearableOthers } from '../../model/clean-up-others';
@@ -22,6 +22,7 @@ import { DiskPlate, type DiskShares, type LastClear } from './DiskPlate';
 import { useCleanupPlan } from './use-cleanup-plan';
 import { useHeadWords } from './use-head-words';
 import { useOthers } from './use-others';
+import { useSizesAgain } from './use-sizes-again';
 
 const JUST_NOW_MS = 5 * 60_000;
 
@@ -90,6 +91,12 @@ export function CleanUpTab({ monitor }: { monitor: Monitor }) {
   const unreadIds = run || disk.worktrees === null ? '' : worktrees.filter(({ id, missing }) => !missing && !disk.worktrees!.some(({ worktreeId }) => worktreeId === id)).map(({ id }) => id).join('\n');
   useEffect(() => { if (unreadIds !== '') rereadWorktrees(); }, [unreadIds]);
   const now = cleanUpRowsOf({ worktrees, held, plan: told, servers: stops.servers ?? [], others: isUntold ? [] : clearableOthers(others.repositories), readingId: disk.worktreesReadingId });
+  // A cache that could not be judged is read again by itself, until the first press: from there each reading has its own reason.
+  const [pressedIn, setPressedIn] = useState<string | null>(null);
+  const hasUntold = disk.worktrees?.some(({ worktreeId, outputStays }) => outputStays === 'untold' && !now.merged.some(({ id }) => id === worktreeId)) ?? false;
+  const isAtRest = run === null && !isElsewhere && !isCleanupBusy(cleanup) && offered?.clearing === null && !offered.isMeasuring && !others.isMeasuring;
+  const isAskedOfServer = stops.servers?.some((line) => { const { asked, isStopping } = stops.standingOf(line); return asked !== null || isStopping; }) ?? false;
+  useSizesAgain(root, visible && hasUntold && isAtRest && pressedIn !== root && !isAskedOfServer);
   const areOwnRead = wanted.isOwn && disk.worktrees !== null;
   const takeOwn = useEffectEvent(() => takeOwnSizes(now));
   useEffect(() => { if (areOwnRead) takeOwn(); }, [areOwnRead]);
@@ -137,7 +144,10 @@ export function CleanUpTab({ monitor }: { monitor: Monitor }) {
         ) : <>{plate}<Box tone="raised" rows={1} heights={{ least: 40, most: 56 }}><li className={`flex flex-1 items-center px-5 ${QUIET}`}>{t('cleanUp.checking', { base })}</li></Box></>}
         area={(
           <CleanUpArea state={state} words={words} actions={{
-            press: () => void pressCleanUp(root, rows, offered?.freeBytes ?? null),
+            press: () => {
+              setPressedIn(root);
+              void pressCleanUp(root, rows, offered?.freeBytes ?? null);
+            },
             again: () => void pressAgain(),
             stop: () => void pressStop(),
           }}>

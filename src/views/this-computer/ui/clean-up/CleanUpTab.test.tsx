@@ -82,7 +82,10 @@ beforeEach(() => {
     }, press: () => says.clears },
   }));
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const pressed = (name: string) => native.invoke.mock.calls.filter(([command, sent]) => command === name && (sent as { ask: string }).ask === 'press').length;
 const open = async () => {
@@ -301,4 +304,51 @@ it('says why no worktree could go, also where the build cache then went', async 
   await ended();
   expect(row('large')).toHaveAttribute('data-gone', 'true');
   expect(screen.getByTestId('clean-up-removal-failure')).toHaveTextContent(en.failures['cleanup-unsupported']);
+});
+
+const UNJUDGED: BuildOutputRead = { ...measured, figure: { ...measured.figure!, worktrees: [held('done', 9), held('more', 7), { ...held('large', 30), stayingOutputBytes: 7 * GB, outputStays: 'untold' }, held('small', 12, 8)] } };
+const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+
+it('reads a build cache that could not be judged again by itself, a few times, and offers it once it can go', async () => {
+  vi.useFakeTimers();
+  says.disk = UNJUDGED;
+  await open();
+  expect(row('large')).toHaveTextContent(words.why.untold);
+  const before = worktreeReads;
+  await wait(4000);
+  expect(worktreeReads).toBe(before);
+  await wait(2000);
+  expect(worktreeReads).toBe(before + 1);
+  await wait(25_000);
+  expect(worktreeReads, 'the next no sooner than 30 s after').toBe(before + 1);
+  await wait(200_000);
+  expect(worktreeReads).toBe(before + 5);
+  cleanup();
+  await open();
+  const again = worktreeReads;
+  says.disk = measured;
+  await wait(6000);
+  expect(rowThatGoes('large')).toBeDefined();
+  await wait(100_000);
+  expect(worktreeReads).toBe(again + 1);
+});
+
+it('never reads again by itself under an open menu, nor after a press', async () => {
+  vi.useFakeTimers();
+  says.disk = UNJUDGED;
+  says.plan = planOf('done');
+  says.found = planOf('done', 'more');
+  await open();
+  const menu = document.body.appendChild(document.createElement('div'));
+  menu.setAttribute('role', 'menu');
+  const before = worktreeReads;
+  await wait(20_000);
+  expect(worktreeReads).toBe(before);
+  menu.remove();
+  fireEvent.click(screen.getByTestId('clean-up-press'));
+  await wait(100);
+  expect(screen.getByTestId('clean-up-says')).toHaveTextContent(words.foundMore);
+  const after = worktreeReads;
+  await wait(100_000);
+  expect(worktreeReads).toBe(after);
 });

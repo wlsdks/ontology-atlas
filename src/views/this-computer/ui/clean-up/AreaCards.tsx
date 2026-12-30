@@ -213,7 +213,7 @@ export function LaterCard({ kept, plan }: { kept: readonly CleanUpRow[]; plan: C
           <li key={row.id} className="col-span-3 grid min-h-9 grid-cols-subgrid items-center">
             <span title={row.path} className={cn(NAME, 'flex min-w-0')}><WholeName name={row.name} /></span>
             <span className={cn(QUIET, 'max-w-60 truncate')} title={t(`when.${when}`, { base })}>{t(`when.${when}`, { base })}</span>
-            <span className={cn(QUIET, 'text-right')}>{bytes === null ? null : wholeGb(bytes) > 0 ? t('gb', { size: wholeGb(bytes) }) : t('small')}</span>
+            <span className={cn(QUIET, 'text-right')}>{bytes === null ? null : t('gb', { size: wholeGb(bytes) })}</span>
           </li>
         ))}
       </ul>

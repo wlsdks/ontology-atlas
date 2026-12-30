@@ -1,4 +1,4 @@
-import type { CleanupPlan, KeptReason, WorktreeOnDisk, WorktreeRow } from '@/shared/contract/work-status';
+import type { CleanupPlan, KeptReason, WhyOutputStays, WorktreeOnDisk, WorktreeRow } from '@/shared/contract/work-status';
 import type { PortLine } from '@/widgets/work-monitor';
 
 const BYTES_PER_GB = 1_000_000_000;
@@ -6,7 +6,7 @@ const BYTES_PER_GB = 1_000_000_000;
 export const wholeGb = (bytes: number): number => Math.floor(bytes / BYTES_PER_GB);
 
 /** Why a worktree stays, in the short words of this page. */
-export type StayWord = 'main' | 'notInBase' | 'uncommitted' | 'agent' | 'terminal' | 'program' | 'inUse' | 'justUsed'
+export type StayWord = 'main' | 'notInBase' | 'uncommitted' | 'agent' | 'terminal' | 'program' | 'inUse' | 'justUsed' | 'untold'
   | 'commitsInLogOnly' | 'files' | 'secret' | 'terminalOnly' | 'originAhead' | 'putBack' | 'noWork' | 'task' | 'tasksUnknown' | 'inProgress' | 'holdsWorktree' | 'liveLock' | 'base' | 'needsLook';
 
 export type StayLine =
@@ -119,6 +119,8 @@ const WORDS: Partial<Record<KeptReason['kind'], StayWord>> = {
   'origin-ahead': 'originAhead', 'put-back': 'putBack', 'no-work': 'noWork', task: 'task', 'tasks-unknown': 'tasksUnknown', 'in-progress': 'inProgress', 'holds-worktree': 'holdsWorktree', 'live-lock': 'liveLock', base: 'base',
 };
 export const lineOf = (reason: KeptReason | null): StayLine => ({ kind: 'word', word: (reason && WORDS[reason.kind]) ?? 'needsLook', reason });
+/** Why its build cache stays, said in place of why the folder does. One too small to offer needs no word. */
+const CACHE_WORDS: Partial<Record<WhyOutputStays, StayWord>> = { 'in-use': 'inUse', 'just-used': 'justUsed', untold: 'untold' };
 /** Somebody at work there does not stop its build cache, so it is not said beside one that goes. */
 const NOT_SAID_BESIDE_CACHE: ReadonlySet<StayWord> = new Set(['agent', 'terminal', 'program']);
 
@@ -173,7 +175,7 @@ export function cleanUpRowsOf({ worktrees, held, plan, servers, others, readingI
       cache.push({ ...row, bytes: disk.wholeProfileBytes, line: line.kind === 'word' && (line.reason === null || NOT_SAID_BESIDE_CACHE.has(line.word)) ? null : line });
       return;
     }
-    const busy = disk?.outputStays === 'in-use' ? 'inUse' : disk?.outputStays === 'just-used' ? 'justUsed' : null;
+    const busy = (disk?.outputStays && CACHE_WORDS[disk.outputStays]) ?? null;
     const isOutsideAndChanged = told?.reason?.kind === 'uncommitted' && !path.startsWith(`${repository}/`);
     kept.push({
       row: { ...row, line: busy ? { kind: 'word', word: busy, reason: null } : line },

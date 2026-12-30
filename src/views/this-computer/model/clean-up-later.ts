@@ -1,6 +1,6 @@
-import type { CleanUpRow, StayWord } from './clean-up-rows';
+import { wholeGb, type CleanUpRow, type StayWord } from './clean-up-rows';
 
-export type LaterWord = 'justUsed' | 'program' | 'agent' | 'terminal' | 'base';
+export type LaterWord = 'justUsed' | 'untold' | 'program' | 'agent' | 'terminal' | 'base';
 
 export interface LaterRow {
   row: CleanUpRow;
@@ -11,7 +11,7 @@ export interface LaterRow {
 }
 
 /** Only its build cache would go. */
-const OF_CACHE: Partial<Record<StayWord, LaterWord>> = { justUsed: 'justUsed', inUse: 'program' };
+const OF_CACHE: Partial<Record<StayWord, LaterWord>> = { justUsed: 'justUsed', inUse: 'program', untold: 'untold' };
 /** A merged worktree goes whole once whoever is in it left. */
 const OF_MERGED: Partial<Record<StayWord, LaterWord>> = { agent: 'agent', terminal: 'terminal', program: 'program' };
 const MOST = 4;
@@ -20,11 +20,11 @@ function laterOf(row: CleanUpRow): LaterRow | null {
   if (row.line?.kind !== 'word') return null;
   const { word } = row.line;
   const cache = OF_CACHE[word];
-  if (cache) return { row, when: cache, bytes: row.parts?.stayingCacheBytes || null };
+  if (cache) return { row, when: cache, bytes: row.parts?.stayingCacheBytes ?? null };
   const when = word === 'notInBase' ? 'base' : row.isMerged ? OF_MERGED[word] : undefined;
   return when ? { row, when, bytes: row.bytes ?? null } : null;
 }
 
-/** The kept worktrees that give something once a condition ends, the largest first. */
+/** The kept worktrees that give 1 GB or more once a condition ends, or an amount not known, the largest first. */
 export const laterRowsOf = (kept: readonly CleanUpRow[]): LaterRow[] =>
-  kept.flatMap((row) => laterOf(row) ?? []).sort((a, b) => (b.bytes ?? b.row.bytes ?? 0) - (a.bytes ?? a.row.bytes ?? 0)).slice(0, MOST);
+  kept.flatMap((row) => laterOf(row) ?? []).filter(({ bytes }) => bytes === null || wholeGb(bytes) > 0).sort((a, b) => (b.bytes ?? b.row.bytes ?? 0) - (a.bytes ?? a.row.bytes ?? 0)).slice(0, MOST);
