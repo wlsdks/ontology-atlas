@@ -38,7 +38,7 @@
       "taken": "使用中，来源不明",
       "unsure": "未能确认"
     },
-    "openAirplay": "打开关闭它的设置",
+    "openAirplay": "打开设置",
     "servers": "服务器",
     "noServers": "没有正在运行的服务器",
     "now": "现在",
@@ -53,6 +53,7 @@
     "stoppedAt": "{time} 停止",
     "stoppedBetween": "{from}–{to} 之间停止",
     "stoppedBy": "{time} 前停止",
+    "between": "{from}–{to} 之间",
     "lasts": "已 {age}",
     "next": "下一个服务器可用的端口",
     "nextNote": "每个工作树一个，互不重复",
@@ -63,7 +64,6 @@
     "portCount": "端口 {count}",
     "open": "打开",
     "copy": "复制",
-    "copyAddress": "复制地址",
     "copied": "已复制",
     "clear": "清除",
     "details": "详情",
@@ -77,11 +77,18 @@
       "now": "现在"
     },
     "ifStopped": "停止后的变化",
-    "opensNoMore": "无法再打开",
-    "inBrowser": "浏览器中的 localhost:{port}",
+    "stops": {
+      "access": "访问",
+      "accessWhat": "浏览器中将无法打开 localhost:{port}",
+      "accessShort": "localhost:{port} 将无法打开",
+      "port": "端口",
+      "portWhat": "{ports} 会空出来",
+      "files": "文件",
+      "filesOf": "{folder} 中的文件不变",
+      "filesHere": "此文件夹中的文件不变"
+    },
     "freed": "释放的端口",
     "staysAsIs": "保持不变",
-    "filesStay": "{folder} 中的文件、工作中的会话",
     "sessionsIn": "在 {folder} 中工作的会话",
     "airplay": {
       "title": "隔空播放接收器",
@@ -101,7 +108,7 @@
       "backHow": "随时可在同一处重新打开"
     },
     "leaveOn": "如果保留它",
-    "nextFree": "使用相邻端口",
+    "nextFree": "使用下一个端口",
     "nearFree": "附近的空闲端口",
     "noName": "没有找到该名称",
     "answer": {

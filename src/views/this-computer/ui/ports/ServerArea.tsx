@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
 import { useLocale, useTranslations } from 'use-intl';
 
 import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
+import { josa } from '@/shared/lib/locale-text/ko-josa';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { Button } from '@/shared/ui';
 import { buttonVariants } from '@/shared/ui/controls/button';
@@ -13,6 +14,9 @@ import { CopyButton, type Copier } from './copying';
 import { PORT_FACE } from './row-parts';
 import { hasStopped, offersStop, useServerName } from './ServerRows';
 import { SessionsHere } from './SessionsHere';
+
+/** A folder with a longer name is not named in a sentence, which would take a second line. */
+const NAMED_UP_TO = { wide: 26, narrow: 11 };
 
 export const addressOf = (port: number): string => `http://localhost:${port}`;
 
@@ -99,6 +103,7 @@ export function ServerArea({ line, port, monitor, stops, sessions, areaRef, copi
     ...(startedAtMs === null || isGone ? [] : [{ name: t('fact.since'), value: <OnSince atMs={startedAtMs} nowMs={monitor.nowMs} /> }]),
     ...(isGone ? [] : [{ name: t('fact.startedBy'), value: <StartedBy line={line} /> }]),
   ];
+  const stop = offersStop(standing) || isStopping ? <Button size={isNarrow ? 'xs' : 'sm'} variant="fill" data-stop data-testid="ports-stop" busy={isStopping} busyLabel={act('stopping')} disabled={stops.isHeld || asked !== null} onClick={standing.ask}>{act('button')}</Button> : null;
   const second = asked ? <Asked question={asked} takesFocus={stops.takesFocus} />
     : outcome ? <Line><p data-testid="ports-area-outcome" className="break-keep">{outcome.words}</p></Line>
     : (
@@ -115,18 +120,18 @@ export function ServerArea({ line, port, monitor, stops, sessions, areaRef, copi
         second={second}
         actions={isGone ? undefined : (
           <>
-            {offersStop(standing) || isStopping ? <Button size="sm" variant="fill" data-testid="ports-stop" busy={isStopping} busyLabel={act('stopping')} disabled={stops.isHeld || asked !== null} onClick={standing.ask}>{act('button')}</Button> : null}
+            {isNarrow ? null : stop}
             <a href={addressOf(port)} target="_blank" rel="noreferrer" data-testid="ports-open" className={buttonVariants({ variant: 'primary', size: 'sm' })}>{t('open')}</a>
           </>
         )} />
       <AreaBody>
         <FactsPlain><FactList facts={facts} /></FactsPlain>
-        {offersStop(standing) || isStopping ? (
-          <Card label={t('ifStopped')}>
+        {stop ? (
+          <Card label={t('ifStopped')} aside={isNarrow ? stop : undefined}>
             <FactList facts={[
-              { name: t('opensNoMore'), value: t('inBrowser', { port: String(port) }) },
-              { name: t('freed'), value: line.ports.join(', ') },
-              ...(folder === null ? [] : [{ name: t('staysAsIs'), value: <span className="break-keep">{t('filesStay', { folder })}</span> }]),
+              { name: t('stops.access'), value: t(isNarrow ? 'stops.accessShort' : 'stops.accessWhat', { port: String(port), josa: josa(String(port), 'subject') }) },
+              { name: t('stops.port'), value: t('stops.portWhat', { ports: line.ports.join(', '), josa: josa(String(line.ports.at(-1)), 'subject') }) },
+              ...(folder === null ? [] : [{ name: t('stops.files'), value: <span title={folder}>{folder.length <= NAMED_UP_TO[isNarrow ? 'narrow' : 'wide'] ? t('stops.filesOf', { folder }) : t('stops.filesHere')}</span> }]),
             ]} />
           </Card>
         ) : null}

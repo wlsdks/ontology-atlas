@@ -38,7 +38,7 @@
       "taken": "Used, not known by what",
       "unsure": "Could not check"
     },
-    "openAirplay": "Open its setting",
+    "openAirplay": "Open settings",
     "servers": "Servers",
     "noServers": "No server is running",
     "now": "now",
@@ -53,6 +53,7 @@
     "stoppedAt": "Stopped {time}",
     "stoppedBetween": "Stopped between {from} and {to}",
     "stoppedBy": "Stopped by {time}",
+    "between": "Between {from} and {to}",
     "lasts": "for {age}",
     "next": "Port for the next server",
     "nextNote": "One for each worktree, so none meet",
@@ -63,7 +64,6 @@
     "portCount": "{count, plural, one {# port} other {# ports}}",
     "open": "Open",
     "copy": "Copy",
-    "copyAddress": "Copy address",
     "copied": "Copied",
     "clear": "Clear",
     "details": "Details",
@@ -77,11 +77,18 @@
       "now": "Now"
     },
     "ifStopped": "What changes if it stops",
-    "opensNoMore": "Opens no more",
-    "inBrowser": "localhost:{port} in a browser",
+    "stops": {
+      "access": "Access",
+      "accessWhat": "localhost:{port} no longer opens in a browser",
+      "accessShort": "localhost:{port} stops opening",
+      "port": "Port",
+      "portWhat": "{ports} becomes free",
+      "files": "Files",
+      "filesOf": "Files in {folder} stay",
+      "filesHere": "Files in this folder stay"
+    },
     "freed": "Freed",
     "staysAsIs": "Stays",
-    "filesStay": "Files in {folder}, sessions at work",
     "sessionsIn": "Sessions at work in {folder}",
     "airplay": {
       "title": "AirPlay Receiver",

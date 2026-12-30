@@ -11,7 +11,7 @@ import { AreaBody, AreaHead, Card, FactList } from '../frame/AreaParts';
 import { EMPHASIS } from './row-parts';
 import { FactsPlain, PortTitle } from './ServerArea';
 
-function Step({ at, name, note, isLast = false, children }: { at: number; name: string; note?: string; isLast?: boolean; children?: ReactNode }) {
+function Step({ at, name, note, isLast = false }: { at: number; name: string; note?: string; isLast?: boolean }) {
   return (
     <li className="relative flex gap-3.5 pb-4 last:pb-1.5">
       {isLast ? null : <i aria-hidden className="absolute bottom-1 left-[9px] top-6 w-0.5 rounded-full bg-[color:var(--color-text-primary)] opacity-24" />}
@@ -19,7 +19,6 @@ function Step({ at, name, note, isLast = false, children }: { at: number; name: 
       <div className="min-w-0 flex-1">
         <p className={`text-body-lg leading-body-lg text-[color:var(--color-text-primary)] ${EMPHASIS}`}>{name}</p>
         {note === undefined ? null : <p className="break-keep text-body leading-body text-[color:var(--color-text-tertiary)]">{note}</p>}
-        {children}
       </div>
     </li>
   );
@@ -49,12 +48,7 @@ export function AirplayArea({ port, line, leaveOn }: { port: number; line: PortL
           <ol className="pt-2.5">
             <Step at={1} name={t('airplay.step1')} note={t('airplay.step1Note')} />
             <Step at={2} name={t('airplay.step2')} note={t('airplay.step2Note')} />
-            <Step at={3} name={t('airplay.step3')} isLast>
-              <div aria-hidden className="mt-2 flex h-12 items-center justify-between rounded-chip bg-[color:var(--color-overlay-2)] px-4 text-body-lg leading-body-lg text-[color:var(--color-text-primary)]">
-                {t('airplay.title')}
-                <span className="flex h-5.5 w-9.5 items-center rounded-full bg-(--frame-canvas) px-0.5"><i className="size-4.5 rounded-full bg-[color:var(--color-text-secondary)]" /></span>
-              </div>
-            </Step>
+            <Step at={3} name={t('airplay.step3')} isLast />
           </ol>
         </Card>
         <Card label={t('ifStopped')}>

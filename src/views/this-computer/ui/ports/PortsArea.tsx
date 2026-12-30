@@ -9,7 +9,7 @@ import { AreaBody, AreaHead, Card, FactList } from '../frame/AreaParts';
 import { AirplayArea } from './AirplayArea';
 import { CopyButton, NumberChip, type Copier } from './copying';
 import { RunningServer, type NextPort } from './NextPorts';
-import { addressOf, FactsPlain, PortTitle, ServerArea } from './ServerArea';
+import { FactsPlain, PortTitle, ServerArea } from './ServerArea';
 import { useServerName } from './ServerRows';
 import { SessionsHere } from './SessionsHere';
 
@@ -57,6 +57,10 @@ export function PortsArea({ port, isNameless, factOf, next, ended, commonFree, m
     );
   }
   const sessionsIn = (folder: string | null) => sessionsAt(monitor.sessions, worktreeOf(folder, monitor.worktrees)?.id);
+  const endWords = ({ endedFromMs, endedToMs }: EndedServer) => {
+    const [from, to] = [timeOf(endedFromMs), timeOf(endedToMs)];
+    return from === to ? to : t('between', { from, to });
+  };
   const holderName = (line: PortLine) => (line.holder === 'macos' ? t('answer.macos') : t('answer.app', { name: line.isServer ? nameOf(line) : (line.name ?? tool(line.tool)) }));
   const fact = factOf(port);
   // One set aside for a worktree is no choice for another.
@@ -78,14 +82,14 @@ export function PortsArea({ port, isNameless, factOf, next, ended, commonFree, m
   if (ended) {
     return (
       <Shown key={ended.key} testId="ports-ended-area">
-        <AreaHead title={<PortTitle port={port}>{nameOf(ended)}</PortTitle>} actions={<CopyButton text={addressOf(port)} copier={copier} label={t('copyAddress')} />} />
+        <AreaHead title={<PortTitle port={port}>{nameOf(ended)}</PortTitle>} />
         <AreaBody>
           <FactsPlain>
             <FactList facts={[
               ...(ended.startedAtMs === null ? [] : [{ name: t('fact.since'), value: timeOf(ended.startedAtMs) }]),
-              { name: t('fact.stopped'), value: [...new Set([timeOf(ended.endedFromMs), timeOf(ended.endedToMs)])].join('–') },
+              { name: t('fact.stopped'), value: endWords(ended) },
               ...(ended.folder === null ? [] : [{ name: t('worktree'), value: <span title={ended.folder} className="truncate">{ended.folder}</span> }]),
-              ...(fact === null ? [] : [{ name: t('fact.now'), value: fact.kind === 'held' ? holderName(fact.line) : t(`answer.${fact.kind}`) }]),
+              ...(fact === null ? [] : [{ name: t('fact.now'), value: fact.kind === 'held' ? holderName(fact.line) : <span className="flex items-center gap-3">{t(`answer.${fact.kind}`)}{fact.kind === 'free' ? <NumberChip port={port} copier={copier} /> : null}</span> }]),
             ]} />
           </FactsPlain>
           {ended.folder === null ? null : <SessionsHere place={ended.folder.split('/')[0]!} sessions={sessionsIn(ended.folder)} monitor={monitor} />}

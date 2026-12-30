@@ -1,6 +1,7 @@
 import { useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react';
 
 import { cn } from '@/shared/lib/cn';
+import { MiddleCut } from '@/shared/ui/middle-cut-name/middle-cut-name';
 
 import { Box, rowClass, type RowHeights, type Tone } from '../frame/Box';
 
@@ -29,6 +30,13 @@ export function useRowStop(keys: readonly string[], openKey: string | undefined)
     },
   });
 }
+
+const NAME_END = 12;
+
+/** Of a long name both ends stay, as the end is where two worktrees differ. */
+export const WorktreeName = ({ name, title = name, className }: { name: string; title?: string; className?: string }) => (
+  <span title={title} className={cn('flex min-w-0', className)}><MiddleCut name={name} keepEnd={NAME_END} wholeUpTo={2 * NAME_END} /></span>
+);
 
 const ONE_ROW: RowHeights = { least: 40, most: 56 };
 

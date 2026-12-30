@@ -39,6 +39,12 @@ test("a typed port names who has it, one yes sends one stop, and no port is trie
   await expect(page.getByTestId("ports-stop-cancel")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("ports-stop")).toBeFocused();
+  // In a narrow window Stop stands lower, after Copy, and still gets the keyboard back.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.getByTestId("ports-stop").click();
+  await expect(page.getByTestId("ports-stop-cancel")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("ports-stop")).toBeFocused();
   await page.getByTestId("ports-stop").click();
   // measurement window: a press answers nothing for half a second, and the page shows no sign of its end.
   await page.waitForTimeout(600);

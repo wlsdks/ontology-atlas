@@ -3,10 +3,10 @@ import type { CommonHolder } from './ports';
 /** How the list of ports takes its height: which boxes stand in one column, and how many ports an app names. */
 
 interface Heights { least: number; most: number }
-type Kind = 'server' | 'next' | 'common' | 'app';
+type Kind = 'server' | 'next' | 'nextPair' | 'common' | 'app';
 export const HEIGHTS: Record<'full' | 'folded', Record<Kind, Heights>> = {
-  full: { server: { least: 40, most: 56 }, next: { least: 40, most: 50 }, common: { least: 32, most: 44 }, app: { least: 32, most: 44 } },
-  folded: { server: { least: 48, most: 56 }, next: { least: 48, most: 56 }, common: { least: 32, most: 44 }, app: { least: 48, most: 56 } },
+  full: { server: { least: 40, most: 56 }, next: { least: 40, most: 50 }, nextPair: { least: 48, most: 56 }, common: { least: 32, most: 44 }, app: { least: 32, most: 44 } },
+  folded: { server: { least: 48, most: 56 }, next: { least: 48, most: 56 }, nextPair: { least: 40, most: 50 }, common: { least: 32, most: 44 }, app: { least: 48, most: 56 } },
 };
 const FIELD = 40;
 const STRIP = 32;
@@ -36,20 +36,43 @@ export interface Rows {
   apps: readonly number[];
 }
 
-/** One column of worktrees where that still fits, and further lines of ports only once every row is at its most. O(rows). */
-export function roomOf(height: number, isFolded: boolean, { servers, worktrees, hasFold, common, apps }: Rows): { columns: 1 | 2; appLines: number[] } {
+/** From here on worktrees stand in pairs, unless that leaves the list emptier. */
+const PAIRS_FROM = 6;
+const BARE_AT_MOST = 0.05;
+/** Where a row of one column ends: at its lane, after the chip and an address. */
+const ROW_ENDS = { full: 818, folded: 668 };
+
+export interface Room {
+  columns: 1 | 2;
+  /** Of ports, for each app. */
+  appLines: number[];
+}
+
+/** How the rows share the list, `bare` being the part of it where nothing stands: under the last box and right of the worktrees. O(rows). */
+function roomIn(columns: 1 | 2, { width, height }: { width: number; height: number }, isFolded: boolean, { servers, worktrees, hasFold, common, apps }: Rows): Room & { isTooTall: boolean; bare: number } {
   const heights = HEIGHTS[isFolded ? 'folded' : 'full'];
-  const tall = (end: keyof Heights, columns: 1 | 2) => {
-    const rows: [Kind, number][] = [['server', servers], ['next', Math.ceil(worktrees / columns) + (hasFold ? 1 : 0)], ['common', common], ['app', apps.length]];
-    return rows.reduce((sum, [kind, count]) => sum + (count === 0 ? 0 : STRIP + BOX_PADDING + count * heights[kind][end]), FIELD);
+  const next = columns === 2 ? heights.nextPair : heights.next;
+  const lines = Math.ceil(worktrees / columns);
+  const tall = (end: keyof Heights) => {
+    const rows: [Heights, number][] = [[heights.server, servers], [next, lines + (hasFold ? 1 : 0)], [heights.common, common], [heights.app, apps.length]];
+    return rows.reduce((sum, [each, count]) => sum + (count === 0 ? 0 : STRIP + BOX_PADDING + count * each[end]), FIELD);
   };
-  const columns = tall('least', 1) <= height ? 1 : 2;
-  let left = height - tall('most', columns);
+  let left = height - tall('most');
   const appLines = apps.map((ports) => {
     const more = Math.max(0, Math.min(Math.ceil((ports - 1) / IN_A_LINE) - 1, Math.floor(left / LINE)));
     left -= more * LINE;
     return 1 + more;
   });
+  const beside = columns === 1 ? Math.max(0, width - ROW_ENDS[isFolded ? 'folded' : 'full']) * lines : (width / 2) * (worktrees % 2);
+  return { columns, appLines, isTooTall: tall('least') > height, bare: (Math.max(0, left) * width + beside * next.most) / (width * height) };
+}
+
+/** A few worktrees have a row each while that fits; more stand in pairs, or as leaves less of the list bare. */
+export function roomOf(list: { width: number; height: number }, isFolded: boolean, rows: Rows): Room {
+  const one = roomIn(1, list, isFolded, rows);
+  const two = roomIn(2, list, isFolded, rows);
+  const isPaired = one.isTooTall || (rows.worktrees >= PAIRS_FROM && (two.bare <= BARE_AT_MOST || two.bare <= one.bare));
+  const { columns, appLines } = isPaired ? two : one;
   return { columns, appLines };
 }
 

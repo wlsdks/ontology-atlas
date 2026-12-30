@@ -39,14 +39,13 @@ export function NumberChip({ port, copier, className }: { port: number; copier: 
   );
 }
 
-/** `label` says what is copied to who hears the page. */
-export function CopyButton({ text, copier, variant = 'fill', label }: { text: string; copier: Copier; variant?: 'fill' | 'primary'; label?: string }) {
+export function CopyButton({ text, copier, variant = 'fill' }: { text: string; copier: Copier; variant?: 'fill' | 'primary' }) {
   const t = useTranslations('thisComputer.ports');
   const isCopied = copier.copied === text;
   return (
-    <Button size="sm" variant={variant} data-testid="ports-copy" aria-label={`${label ?? t('copy')} ${text}`} onClick={() => copier.copy(text)} className="min-w-19">
+    <Button size="sm" variant={variant} data-testid="ports-copy" aria-label={`${t('copy')} ${text}`} onClick={() => copier.copy(text)} className="min-w-19">
       <span className="grid place-items-center">
-        <span className={cn('col-start-1 row-start-1', isCopied && 'invisible')}>{label ?? t('copy')}</span>
+        <span className={cn('col-start-1 row-start-1', isCopied && 'invisible')}>{t('copy')}</span>
         {isCopied ? <Check aria-hidden className="col-start-1 row-start-1 size-4" /> : null}
       </span>
     </Button>

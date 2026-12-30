@@ -137,7 +137,7 @@ export function PortsTab({ monitor, port: opened, onPort }: PortsTabProps) {
   const shownNext = isUnfolded ? next : first;
   const common = commonOf(fact);
   const commonRows = commonRowsOf(common, width, isFolded);
-  const { columns, appLines } = roomOf(height, isFolded, { servers: Math.max(1, (servers?.length ?? 0) + (isOff ? 0 : ended.length)), worktrees: shownNext.length, hasFold: rest.length > 0, common: commonRows.rows.length, apps: apps.map(({ ports }) => ports.length) });
+  const { columns, appLines } = roomOf({ width, height }, isFolded, { servers: Math.max(1, (servers?.length ?? 0) + (isOff ? 0 : ended.length)), worktrees: shownNext.length, hasFold: rest.length > 0, common: commonRows.rows.length, apps: apps.map(({ ports }) => ports.length) });
   const hasFailed = !isOff && (load.status === 'failed' || isStale);
   return (
     <>

@@ -10,7 +10,7 @@ import { textWidth } from '../../model/lane-words';
 import { HEIGHTS } from '../../model/ports-room';
 import { barOf, laneOf, wordPlace, type Lane, type WordPlace } from '../../model/ports-lane';
 import { Box, rowClass, Strip } from '../frame/Box';
-import { awayClass, EMPHASIS, FOCUS, PORT_FACE, SaidBox, useRowStop } from './row-parts';
+import { awayClass, EMPHASIS, FOCUS, PORT_FACE, SaidBox, useRowStop, WorktreeName } from './row-parts';
 
 const WORD_PX = 11.5;
 /** A bar narrower than this would become a pill. */
@@ -139,7 +139,7 @@ export function ServerRows({ servers, ended, notRead, failed, stops, openKey, is
             <span title={ports.join(', ')} className={cn(PORT_FACE, 'w-15.5 flex-none', isEnded ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-primary)]')}>{ports[0]}</span>
             <span title={name} className={cn('max-w-49 truncate text-body-lg leading-body-lg', isEnded ? 'text-[color:var(--color-text-secondary)]' : cn(EMPHASIS, 'text-[color:var(--color-text-primary)]'))}>{name}</span>
           </span>
-          <span title={folder ?? undefined} className="truncate text-body leading-body text-[color:var(--color-text-tertiary)] [grid-area:fact] @max-[860px]/list:pl-8">{folder?.split('/')[0]}</span>
+          {folder === null ? null : <WorktreeName name={folder.split('/')[0]!} title={folder} className="pr-4 text-body leading-body text-[color:var(--color-text-tertiary)] [grid-column:fact/memory] [grid-row:1] @max-[860px]/list:[grid-area:fact] @max-[860px]/list:pl-8 @max-[860px]/list:pr-0" />}
           {drawn}
         </button>
       </li>

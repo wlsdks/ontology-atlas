@@ -38,7 +38,7 @@
       "taken": "使用中（使用元は不明）",
       "unsure": "確認できませんでした"
     },
-    "openAirplay": "オフにする設定を開く",
+    "openAirplay": "設定を開く",
     "servers": "サーバー",
     "noServers": "動いているサーバーはありません",
     "now": "今",
@@ -53,6 +53,7 @@
     "stoppedAt": "{time}に停止",
     "stoppedBetween": "{from}〜{to}の間に停止",
     "stoppedBy": "{time}までに停止",
+    "between": "{from}〜{to}の間",
     "lasts": "{age}",
     "next": "次のサーバー用ポート",
     "nextNote": "ワークツリーごとに重ならないよう1つずつ",
@@ -63,7 +64,6 @@
     "portCount": "ポート {count}",
     "open": "開く",
     "copy": "コピー",
-    "copyAddress": "アドレスをコピー",
     "copied": "コピーしました",
     "clear": "消去",
     "details": "詳細",
@@ -77,11 +77,18 @@
       "now": "今"
     },
     "ifStopped": "止めると変わること",
-    "opensNoMore": "開けなくなるもの",
-    "inBrowser": "ブラウザのlocalhost:{port}",
+    "stops": {
+      "access": "接続",
+      "accessWhat": "ブラウザでlocalhost:{port}が開かなくなります",
+      "accessShort": "localhost:{port}が開かなくなります",
+      "port": "ポート",
+      "portWhat": "{ports}が空きます",
+      "files": "ファイル",
+      "filesOf": "{folder}のファイルはそのままです",
+      "filesHere": "このフォルダのファイルはそのままです"
+    },
     "freed": "空くポート",
     "staysAsIs": "そのまま残るもの",
-    "filesStay": "{folder}のファイル、作業中のセッション",
     "sessionsIn": "{folder}で作業中のセッション",
     "airplay": {
       "title": "AirPlayレシーバー",
@@ -101,7 +108,7 @@
       "backHow": "同じ場所でいつでもオンにできます"
     },
     "leaveOn": "そのままにするには",
-    "nextFree": "隣の番号を使う",
+    "nextFree": "次の番号を使う",
     "nearFree": "近くの空きポート",
     "noName": "その名前のものは見つかりません",
     "answer": {

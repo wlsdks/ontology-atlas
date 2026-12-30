@@ -38,7 +38,7 @@
       "taken": "누가 쓰는지 알 수 없음",
       "unsure": "확인하지 못함"
     },
-    "openAirplay": "끄는 곳 열기",
+    "openAirplay": "설정 열기",
     "servers": "서버",
     "noServers": "켜 둔 서버가 없어요",
     "now": "지금",
@@ -53,6 +53,7 @@
     "stoppedAt": "{time}에 꺼짐",
     "stoppedBetween": "{from}–{to} 사이에 꺼짐",
     "stoppedBy": "{time} 전에 꺼짐",
+    "between": "{from}–{to} 사이",
     "lasts": "{age}째",
     "next": "다음 서버에 쓸 포트",
     "nextNote": "워크트리마다 겹치지 않게 하나씩",
@@ -63,7 +64,6 @@
     "portCount": "포트 {count}",
     "open": "열기",
     "copy": "복사",
-    "copyAddress": "주소 복사",
     "copied": "복사했어요",
     "clear": "지우기",
     "details": "자세히",
@@ -77,11 +77,18 @@
       "now": "지금"
     },
     "ifStopped": "끄면 달라지는 것",
-    "opensNoMore": "열리지 않는 것",
-    "inBrowser": "브라우저의 localhost:{port}",
+    "stops": {
+      "access": "접속",
+      "accessWhat": "브라우저에서 localhost:{port}{josa} 열리지 않아요",
+      "accessShort": "localhost:{port}{josa} 안 열려요",
+      "port": "포트",
+      "portWhat": "{ports}{josa} 비어요",
+      "files": "파일",
+      "filesOf": "{folder}의 파일은 그대로예요",
+      "filesHere": "이 폴더의 파일은 그대로예요"
+    },
     "freed": "비는 포트",
     "staysAsIs": "그대로인 것",
-    "filesStay": "{folder}의 파일, 일하는 세션",
     "sessionsIn": "{folder}에서 일하는 세션",
     "airplay": {
       "title": "AirPlay 수신 모드",
@@ -101,7 +108,7 @@
       "backHow": "같은 곳에서 언제든 다시 켜요"
     },
     "leaveOn": "그대로 두려면",
-    "nextFree": "옆 번호로 켜기",
+    "nextFree": "다음 번호 쓰기",
     "nearFree": "가까운 빈 포트",
     "noName": "그 이름으로 찾은 것이 없어요",
     "answer": {

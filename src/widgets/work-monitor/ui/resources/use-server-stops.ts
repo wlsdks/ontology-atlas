@@ -114,7 +114,7 @@ export function useServerStops({ root, list, lines, begunAfterMs, offersStand, n
     }
     if (returnTo.current === null) return;
     const row = rowOf(returnTo.current);
-    const button = row?.querySelector<HTMLButtonElement>('button:not(:disabled)');
+    const button = row?.querySelector<HTMLButtonElement>('[data-stop]:not(:disabled)') ?? row?.querySelector<HTMLButtonElement>('button:not(:disabled)');
     const personMovedOn = document.activeElement !== row && !isKeyboardFree(list.current);
     if (!personMovedOn) (button ?? row)?.focus({ preventScroll: true });
     if (personMovedOn || button || offersStand) returnTo.current = null;
