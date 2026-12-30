@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { createPortal } from 'react-dom';
 import type { LocalFsHandleRecord } from '@/entities/local-fs-handle';
 import { useLocalVault } from '@/entities/vault-session';
+import { fieldBeingWritten } from '@/shared/lib/focus-intent/field-being-written';
 import { useDismissibleMenu } from '@/shared/lib/overlays/use-dismissible-menu';
 import { blockingSurfaceOpen } from '@/shared/lib/keyboard/use-destination-shortcuts';
 import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
@@ -92,7 +93,8 @@ export function VaultSwitchChip({ onNew, standIn }: { onNew?: () => void; standI
   const vault = useLocalVault('example', 'handle', 'recentVaults', 'status');
   const { open: pickFolder, openRecent, forgetRecent, tellRemovals, close: closeFolder, status: vaultStatus } = vault;
   const navigate = useNavigate({ from: '/$locale' });
-  const { open, setOpen, ref, surfaceRef } = useDismissibleMenu({ closeOnFocusAway: true });
+  const writtenInRef = useRef<HTMLElement | null>(null);
+  const { open, setOpen, ref, surfaceRef } = useDismissibleMenu({ closeOnFocusAway: true, returnToRef: writtenInRef });
   const headerFact = useContext(SwitcherHeaderFactContext);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const setTrigger = useCallback((node: HTMLButtonElement | null) => {
@@ -124,8 +126,10 @@ export function VaultSwitchChip({ onNew, standIn }: { onNew?: () => void; standI
   const toggle = useCallback(() => {
     if (open) {
       // WebKit does not focus a pressed button, so the press that closes the popover hands focus to the chip.
-      triggerRef.current?.focus({ preventScroll: true });
+      const writtenIn = writtenInRef.current;
+      (writtenIn?.isConnected ? writtenIn : triggerRef.current)?.focus({ preventScroll: true });
     } else {
+      writtenInRef.current = fieldBeingWritten();
       measure();
     }
     setOpen((wasOpen) => !wasOpen);
@@ -249,6 +253,7 @@ export function VaultSwitchChip({ onNew, standIn }: { onNew?: () => void; standI
   useTypingShortcuts([
     {
       combo: { key: 'o', meta: true, withoutShift: true },
+      inFields: true,
       disabled: !named && !(vault.example && vaultStatus === 'loaded'),
       onFire: () => {
         if (!triggerRef.current || blockingSurfaceOpen()) return;

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::Instant;
 
-use agent_talk::{Heard, ItemKey, KeptSession, Said, SaidAt};
+use agent_talk::{Ended, Heard, ItemKey, KeptSession, Said, SaidAt};
 use atlas_contract::wire;
 use terminal_host::HearsTalk;
 use uuid::Uuid;
@@ -53,6 +53,8 @@ struct Hearing {
     /// The person went on with another conversation in this terminal, as by `/resume` or `/clear`. What is
     /// said there is not of the task, and Continue does not open it.
     is_elsewhere: bool,
+    /// The task's own conversation this terminal said it goes on with.
+    conversation: Option<Uuid>,
 }
 
 struct Turn {
@@ -85,12 +87,17 @@ impl OfTask {
     fn note(&self, heard: &Heard) {
         let at = milliseconds(heard.at);
         let mut hearing = self.hearing.lock().unwrap_or_else(PoisonError::into_inner);
-        let Hearing { turn, is_elsewhere } = &mut *hearing;
+        let Hearing {
+            turn,
+            is_elsewhere,
+            conversation,
+        } = &mut *hearing;
         let is_of =
             |turn: &Option<Turn>, of: &ItemKey| turn.as_ref().is_some_and(|turn| turn.of == *of);
         match &heard.said {
             Said::GoesOnAs { session } => {
-                *is_elsewhere = !self.is_of_the_task(session.as_ref());
+                *conversation = self.own_conversation(session.as_ref());
+                *is_elsewhere = conversation.is_none();
                 if *is_elsewhere {
                     self.rests(open(turn), &Rest::NotTold, at);
                 }
@@ -114,20 +121,35 @@ impl OfTask {
                     left_running: *left_running,
                 };
                 self.rests(turn.as_mut(), &rest, at);
+                if *how == Ended::Whole && !*is_elsewhere {
+                    self.answered_in(*conversation);
+                }
             }
             Said::Gone => self.rests(open(turn), &Rest::AgentLeft, at),
             _ => {}
         }
     }
 
-    fn is_of_the_task(&self, session: Option<&KeptSession>) -> bool {
-        let session = session.and_then(|kept| kept.name.as_str().parse::<Uuid>().ok());
-        let (Some(session), Some(work)) = (session, self.work.upgrade()) else {
-            return false;
-        };
+    fn own_conversation(&self, session: Option<&KeptSession>) -> Option<Uuid> {
+        let session = session?.name.as_str().parse::<Uuid>().ok()?;
+        let work = self.work.upgrade()?;
         let mut held = work.held();
-        let task = held.find(self.task);
-        task.is_some_and(|task| task.conversations().any(|own| own == session))
+        held.find(self.task)?
+            .conversations()
+            .find(|own| *own == session)
+    }
+
+    /// An answer that was heard shows its conversation, also where Claude Code's own list is not read.
+    fn answered_in(&self, told: Option<Uuid>) {
+        let Some(work) = self.work.upgrade() else {
+            return;
+        };
+        work.change(self.task, |task, _| {
+            let only = task.spare.is_none().then_some(task.session);
+            if let Some(conversation) = told.or(only) {
+                task.began_in([conversation]);
+            }
+        });
     }
 
     fn begins(&self, of: &ItemKey, at: i64) -> Turn {

@@ -86,7 +86,7 @@ export function WorkTabs({ label, idPrefix, tabs, shown, onChoose, onFocus, runs
       {hanging}
       {asking && canClose(asking.key) ? (
         <div className="absolute top-full" style={{ left: asking.left }}>
-          <HeadQuestion key={asking.key} testId="work-close-ask" className="left-0 mt-2.5" yes={t('closeNow')} onYes={() => void closeNow(asking.key, 'press')} onStay={() => { setAsking(null); focusShown(); }}>{t('closeAsk')}</HeadQuestion>
+          <HeadQuestion key={asking.key} testId="work-close-ask" className="left-0 mt-2.5" yes={t('closeNow')} onYes={() => void closeNow(asking.key, 'press')} onAway={() => setAsking(null)} onStay={() => { setAsking(null); focusShown(); }}>{t('closeAsk')}</HeadQuestion>
         </div>
       ) : null}
     </div>

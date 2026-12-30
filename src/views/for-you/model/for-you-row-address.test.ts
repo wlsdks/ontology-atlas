@@ -11,8 +11,9 @@ describe('forYouRowAddress', () => {
     expect(textOfAddress(forYouRowAddress({ ...question, line: null }))).toBe('/changes/?view=unverified');
   });
 
-  it('opens Agents from a waiting session, the screen its Show in Agents names', () => {
+  it('opens Work from a waiting session, on the task itself where Atlas started it', () => {
     const session = { kind: 'session', worktreeId: 'feat-a', worktree: 'feat-a', task: null, branch: null, path: null, state: 'approval', firstSeenMs: 0 } as const;
     expect(textOfAddress(forYouRowAddress(session))).toBe('/work-status/');
+    expect(textOfAddress(forYouRowAddress({ ...session, task: { id: 'task-1', name: 'Refund mail' } }))).toBe('/work-status/?task=task-1');
   });
 });

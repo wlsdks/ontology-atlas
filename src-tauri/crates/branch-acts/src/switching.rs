@@ -35,7 +35,7 @@ use crate::stashes;
 use crate::stashes::putting_aside::{Notes, PutAside, left, put_aside};
 use crate::stashes::set_aside::Alone;
 
-mod elsewhere;
+pub(crate) mod elsewhere;
 #[cfg(test)]
 mod tests;
 
@@ -561,7 +561,7 @@ struct NewBranch<'a> {
 }
 
 /// The settings of the branch `name`, in their order.
-fn branch_settings(top: &Path, name: &str) -> Result<Vec<(String, String)>, String> {
+pub(crate) fn branch_settings(top: &Path, name: &str) -> Result<Vec<(String, String)>, String> {
     let section = format!("branch.{name}.");
     let all = run_git(top, &["config", "--local", "--null", "--list"])?;
     let lines = all.stdout.split('\0').filter_map(|it| it.split_once('\n'));

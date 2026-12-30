@@ -14,18 +14,20 @@ export function TalkSwitch({ place, isLocked, onChoose }: { place: TalkPlace; is
   const t = useTranslations('workStatus.conversation.view');
   const key = isApplePlatform() ? KEY : KEY_ON_LINUX;
   return (
-    <SegmentedControl
-      size="md"
-      ariaLabel={`${t('talk')}, ${t('terminal')}`}
-      testId="talk-switch"
-      className="flex-none whitespace-nowrap"
-      value={place}
-      busy={isLocked}
-      onChange={onChoose}
-      options={[
-        { value: 'talk', label: t('talk'), title: key, testId: 'talk-switch-talk' },
-        { value: 'terminal', label: t('terminal'), title: `${t('terminalHint')} ${key}`, testId: 'talk-switch-terminal' },
-      ]}
-    />
+    <span data-talk-switch className="contents">
+      <SegmentedControl
+        size="md"
+        ariaLabel={`${t('talk')}, ${t('terminal')}`}
+        testId="talk-switch"
+        className="flex-none whitespace-nowrap"
+        value={place}
+        busy={isLocked}
+        onChange={onChoose}
+        options={[
+          { value: 'talk', label: t('talk'), title: key, testId: 'talk-switch-talk' },
+          { value: 'terminal', label: t('terminal'), title: `${t('terminalHint')} ${key}`, testId: 'talk-switch-terminal' },
+        ]}
+      />
+    </span>
   );
 }

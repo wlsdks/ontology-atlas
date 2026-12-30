@@ -328,7 +328,7 @@
     "row": {
       "waiting": "Waits",
       "working": "Working",
-      "changing": "Files changing",
+      "changing": "Changing",
       "open": "Open"
     }
   },

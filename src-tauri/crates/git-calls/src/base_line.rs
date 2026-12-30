@@ -11,6 +11,11 @@ pub const BASE_CANDIDATES: &[&str] = &["main", "master"];
 const INTEGRATION_CANDIDATES: &[&str] =
     &["main", "master", "develop", "development", "dev", "trunk"];
 
+/// Whether work is merged into a branch of this name by custom, whatever `origin/HEAD` says.
+pub fn is_integration_name(branch: &str) -> bool {
+    INTEGRATION_CANDIDATES.contains(&branch)
+}
+
 /// A branch and the reference it is measured at (`base_reference`).
 pub struct BaseLine {
     pub branch: String,

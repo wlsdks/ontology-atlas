@@ -350,8 +350,8 @@
    * Dark tone surface — for areas making "darker than surroundings" like
    * modal backdrop / sticky nav background / strong panels. Deepens canvas tone directly.
    */
-  --color-backdrop-strong: rgba(8, 9, 10, 0.85);
-  --color-backdrop-medium: rgba(8, 9, 10, 0.6);
+  --color-backdrop-strong: rgba(12, 11, 10, 0.85);
+  --color-backdrop-medium: rgba(12, 11, 10, 0.6);
 
   /* Font family */
   /* Latin, digits and symbols from Pretendard's small subsets first, then all of its subsets, Hangul

@@ -67,7 +67,7 @@ export function DocReadingOutlineRail({
                   stacked: true,
                   size: "sm",
                   tone: isActive ? "default" : "muted",
-                  className: `block truncate border-l-2 py-1.5 pl-2.5 leading-body ${
+                  className: `line-clamp-2 border-l-2 py-1.5 pl-2.5 leading-body ${
                     isActive
                       ? "border-[color:var(--color-indigo-accent)]"
                       : "border-transparent hover:text-[color:var(--color-text-secondary)]"

@@ -7,6 +7,7 @@ use std::fs::{self, Permissions};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -15,6 +16,9 @@ use crate::ready;
 /// Set only for the first run of the shared file, which then ends before any body.
 const FIRST_RUN: &str = "ATLAS_STAND_IN_FIRST_RUN";
 const FIRST_RUN_LIMIT: Duration = Duration::from_mins(5);
+
+/// The unfinished file bears the process's number alone, so the threads of one take turns.
+static MAKING: Mutex<()> = Mutex::new(());
 
 /// A body lies beside its stand-in, or beside what a link leads to.
 const SHARED: &str = "#!/bin/sh
@@ -114,6 +118,7 @@ pub fn place_program(path: &Path) {
 }
 
 fn small_program() -> PathBuf {
+    let _turn = MAKING.lock().unwrap_or_else(PoisonError::into_inner);
     let folder = ready::of_this_program();
     let shared = folder.join("program");
     if !shared.exists() {
@@ -139,6 +144,7 @@ fn small_program() -> PathBuf {
 
 /// Read-only, since a write through any of its links would change them all.
 fn shared_program() -> PathBuf {
+    let _turn = MAKING.lock().unwrap_or_else(PoisonError::into_inner);
     let folder = ready::of_this_program();
     let shared = folder.join("stand-in");
     if !shared.exists() {

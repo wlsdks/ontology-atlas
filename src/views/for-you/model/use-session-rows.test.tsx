@@ -44,7 +44,7 @@ it('calls a session by the name of the task Atlas started in its folder, and by 
   listTasks.mockResolvedValue({ is: 'done', value: [{ ...startedTask, folder: path, name: 'Refund mail' }] });
   const named = renderHook(() => useSessionRows('/repo'));
   await settle(0);
-  expect(named.result.current.read).toMatchObject({ status: 'ready', rows: [{ task: 'Refund mail' }] });
+  expect(named.result.current.read).toMatchObject({ status: 'ready', rows: [{ task: { id: startedTask.id, name: 'Refund mail' } }] });
   named.unmount();
   listTasks.mockRejectedValue(new Error('atlas-defect'));
   const { result } = renderHook(() => useSessionRows('/repo'));

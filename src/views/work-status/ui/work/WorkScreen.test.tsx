@@ -56,17 +56,17 @@ const heard = vi.hoisted(() => ({ ends: new Map<string, TaskEnd>(), stands: null
 vi.mock('./use-task-ends', () => ({ useTaskEnds: () => ({ ends: heard.ends, settle: async () => true }) }));
 vi.mock('./talk/use-agent-talk', async (original) => ({ ...(await original<object>()), useRowStanding: () => heard.stands }));
 vi.mock('./desk', async () => {
-  const { quietProjectDesk } = await import('../../model/work/project-desk.fixture');
+  const { quietFolders, quietProjectDesk } = await import('../../model/work/project-desk.fixture');
   const { createWorkDesk } = await import('../../model/work/work-desk');
   const { scriptedStartedWork } = await import('@/shared/lib/started-work/started-work.fixture');
   const link = scriptedStartedWork({
     list: async () => ({ is: 'done', value: listed }),
     lost: async () => ({ is: 'done', value: unreadLines }),
-    rename: async () => ({ is: 'refused', why: { is: 'tooLong', most: 80, count: 93 } }),
+    rename: async (_task: string, name: string) => (name.length > 80 ? { is: 'refused', why: { is: 'tooLong', most: 80, count: name.length } } : { is: 'done', value: null }),
     continueTask: async () => ({ is: 'refused', why: { is: 'folderGone' } }),
     takeOff: async () => ({ is: 'refused', why: { is: 'lineStays', reason: 'read-only' } }),
   });
-  return { ...quietProjectDesk(() => focusOf.get('project')?.()), workDesk: createWorkDesk({ link, open: (id) => ({ library: { cols: 1, rows: 1 }, grid: () => null, onGrid: () => () => undefined, focus: () => focusOf.get(id)?.(), close: vi.fn(), onEnter: vi.fn(), onResizedText: () => () => undefined, onKeyTyped: () => () => undefined, status: () => ({ hasEnded: false }), onStatus: vi.fn() }), end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => 'box', asksReport: () => true }) };
+  return { ...quietProjectDesk(() => focusOf.get('project')?.()), workDesk: createWorkDesk({ folders: quietFolders, link, open: (id) => ({ library: { cols: 1, rows: 1 }, grid: () => null, onGrid: () => () => undefined, focus: () => focusOf.get(id)?.(), close: vi.fn(), onEnter: vi.fn(), onResizedText: () => () => undefined, onKeyTyped: () => () => undefined, status: () => ({ hasEnded: false }), onStatus: vi.fn() }), end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => 'box', asksReport: () => true }) };
 });
 
 afterEach(() => {
@@ -644,6 +644,26 @@ it('keeps a name that is too long in the field, and says how long it may be', as
   expect(screen.queryByTestId('work-name-refused')).toBeNull();
 });
 
+it('takes a new name in the row itself, by a double click or F2, and says there why one was not taken', async () => {
+  await drawKept();
+  const row = screen.getAllByTestId('work-row')[0]!;
+  const press = row.querySelector<HTMLElement>('[data-row-button]')!;
+  fireEvent.doubleClick(press);
+  const field = within(row).getByRole('textbox');
+  expect(field).toHaveFocus();
+  fireEvent.change(field, { target: { value: 'x'.repeat(93) } });
+  fireEvent.keyDown(field, { key: 'Enter' });
+  expect(await within(row).findByRole('alert')).toHaveTextContent('80');
+  fireEvent.keyDown(field, { key: 'Escape' });
+  expect(within(row).queryByRole('textbox')).toBeNull();
+  expect(press).toHaveFocus();
+  fireEvent.keyDown(press, { key: 'F2' });
+  fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'Refunds' } });
+  fireEvent.keyDown(within(row).getByRole('textbox'), { key: 'Enter' });
+  await waitFor(() => expect(within(row).queryByRole('textbox')).toBeNull());
+  expect(within(row).queryByRole('alert')).toBeNull();
+});
+
 it('says in the row that a task could not be taken off', async () => {
   await drawKept();
   await act(() => workDesk.forget('first'));
@@ -654,9 +674,9 @@ it('says in the row that a task could not be taken off', async () => {
 it('keeps what was written to a task that could not be taken off', async () => {
   await drawKept();
   talkBoxes.write('first', 'Half a thought');
-  // Its time to be put back is over at once, as this desk's clock stands at 0.
   await act(() => workDesk.takeOff('first'));
-  await waitFor(() => expect(workDesk.read()).toMatchObject({ takenOffAtMs: {}, refusal: { task: 'first', why: { is: 'lineStays' } } }));
+  await act(() => workDesk.forget('first'));
+  expect(workDesk.read()).toMatchObject({ takenOffAtMs: {}, refusal: { task: 'first', why: { is: 'lineStays' } } });
   expect(talkBoxes.read('first').draft).toBe('Half a thought');
 });
 
@@ -695,7 +715,8 @@ it('puts Take off list forward only where the words tell to', async () => {
 it('says nothing of a folder that is gone when its task is taken off', async () => {
   await drawKept({ place: { is: 'gone', branchIsThere: true }, canContinue: false });
   fireEvent.click(screen.getByTestId('work-take-off-lost'));
-  expect(screen.getByTestId('work-taken-off').querySelector('p')).toHaveTextContent(/^Off the list\.$/);
+  expect(within(screen.getByTestId('work-taken-off')).getByRole('status')).toHaveTextContent(/Off the list$/);
+  await act(() => workDesk.putBack('first'));
 });
 
 it('speaks of no trust question once the terminal it was asked in has ended', async () => {

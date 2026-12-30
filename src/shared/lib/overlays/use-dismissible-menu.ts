@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
 import { useEscapeLayer } from './escape-layers';
 
@@ -7,6 +7,8 @@ export interface DismissibleMenuOptions {
   closeOnFocusAway?: boolean;
   /** Back closes it and leaves the page, as it does a dialog. */
   closeOnBack?: boolean;
+  /** Where Escape gives the keyboard back to while it holds an element: a key opened the surface over it. */
+  returnToRef?: RefObject<HTMLElement | null>;
 }
 
 /**
@@ -14,7 +16,7 @@ export interface DismissibleMenuOptions {
  * to the control that opened it. One copy, so consumers cannot drift on what
  * `shared/ui/surfaces/transient-surface.ts` keeps uniform.
  */
-export function useDismissibleMenu({ closeOnFocusAway = false, closeOnBack = false }: DismissibleMenuOptions = {}) {
+export function useDismissibleMenu({ closeOnFocusAway = false, closeOnBack = false, returnToRef }: DismissibleMenuOptions = {}) {
   const [open, setOpenInternal] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
   /**
@@ -54,7 +56,8 @@ export function useDismissibleMenu({ closeOnFocusAway = false, closeOnBack = fal
     open,
     onEscape: () => {
       setOpenInternal(false);
-      openerRef.current?.focus({ preventScroll: true });
+      const returnTo = returnToRef?.current;
+      (returnTo?.isConnected ? returnTo : openerRef.current)?.focus({ preventScroll: true });
     },
     within: [ref, surfaceRef],
     closesOnBack: closeOnBack,

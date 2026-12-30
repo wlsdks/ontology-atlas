@@ -141,6 +141,10 @@
         "title": "Bringing a worktree back was cut off: {on}",
         "look": "Open the task in Work and press Bring back. What was kept is still there."
       },
+      "task_folder_let_go": {
+        "title": "Deleting a worktree for good was cut off: {on}",
+        "look": "If the task is still on the list in Work, open its card and delete it again."
+      },
       "ended_session_go_on": {
         "title": "Going on with a session of another app was cut off: {on}",
         "look": "If this worktree is on the list in Work, it went on. If not, press again."
@@ -251,7 +255,8 @@
       "when": "Cancel it",
       "then": "Nothing is written."
     },
-    "workshop": "Opens Work. If you started this in Atlas, answer it there. Otherwise answer in the terminal or app it runs in."
+    "workshop": "Opens Work. Answer in the terminal or app this session runs in.",
+    "task": "Opens this task in Work, where you answer it."
   },
   "document": {
     "includes": "Covers",

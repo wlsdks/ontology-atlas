@@ -41,6 +41,7 @@ const CUT_OFF_SCREENS: Partial<Record<keyof Acts, CutOffScreen>> = {
   ended_session_go_on: { ...MONITOR, address: DESTINATION_ADDRESS.workStatus },
   task_folder_tidy: { ...MONITOR, address: DESTINATION_ADDRESS.workStatus },
   task_folder_bring_back: { ...MONITOR, address: DESTINATION_ADDRESS.workStatus },
+  task_folder_let_go: { ...MONITOR, address: DESTINATION_ADDRESS.workStatus },
   fix_worktree_delete: { address: withSearch(DESTINATION_ADDRESS.map, { lens: 'workarounds' }), button: 'map', shows: 'inOpenFolder' },
   ticket_write: TICKETS,
   ticket_settle: TICKETS,
@@ -71,7 +72,7 @@ export function forYouRowAddress(row: ForYouRow): AppAddress {
     case 'ask':
       return row.door;
     case 'session':
-      return DESTINATION_ADDRESS.workStatus;
+      return row.task === null ? DESTINATION_ADDRESS.workStatus : withSearch(DESTINATION_ADDRESS.workStatus, { task: row.task.id });
     case 'kept':
       return documentAddress(row.slug);
     case 'question':

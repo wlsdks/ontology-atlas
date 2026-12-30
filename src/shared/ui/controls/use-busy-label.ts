@@ -11,9 +11,12 @@ export const BUSY_LABEL_HOLD_MS = 400;
  * Whether the busy label stands: late to appear, and never gone before it could be read. Work already
  * under way when the button appears is said at once, since no press is being answered. A surface
  * fading out keeps its last render, busy or not, so inside one (`inert`) no word appears any more.
+ * `word` is held for its own work alone: a button that turned into another act never says that one's.
  */
-export function useBusyLabel(busy: boolean, label: RefObject<HTMLElement | null>): boolean {
+export function useBusyLabel(busy: boolean, label: RefObject<HTMLElement | null>, word?: string): boolean {
   const [shown, setShown] = useState(busy);
+  const [workedWord, setWorkedWord] = useState(word);
+  if (busy && workedWord !== word) setWorkedWord(word);
   const shownAt = useRef<number | null>(null);
   // Withdrawn in the commit that ends the work: a word that came after it would swallow the next press.
   useLayoutEffect(() => {
@@ -28,5 +31,5 @@ export function useBusyLabel(busy: boolean, label: RefObject<HTMLElement | null>
       setShown(busy);
     }, wait);
   }, [busy, shown, label]);
-  return shown;
+  return shown && (busy || workedWord === word);
 }

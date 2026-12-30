@@ -140,7 +140,7 @@ describe('For you', () => {
   });
 
   it('calls a waiting task Atlas started by its name in Work, in the list and on its item', () => {
-    renderView({ ...calm, sessions: { status: 'ready', rows: [{ kind: 'session', worktreeId: 'w', worktree: 'main-1f', task: 'Refund mail', branch: 'atlas/main-1f', path: '/repo/main-1f', state: 'approval', firstSeenMs: NOW - 180_000 }] } });
+    renderView({ ...calm, sessions: { status: 'ready', rows: [{ kind: 'session', worktreeId: 'w', worktree: 'main-1f', task: { id: 'task-1', name: 'Refund mail' }, branch: 'atlas/main-1f', path: '/repo/main-1f', state: 'approval', firstSeenMs: NOW - 180_000 }] } });
     expect(rowTitles()).toEqual(['Refund mail']);
     expect(within(stage()).getByTestId('for-you-who')).toHaveTextContent('Claude CodeRefund mail');
     expect(within(stage()).getByTestId('for-you-ask')).toHaveTextContent(enMessages.forYou.session.row.approval);

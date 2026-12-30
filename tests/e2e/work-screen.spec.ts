@@ -37,6 +37,33 @@ async function expectSideBySide(page: Page, stage: Locator) {
 test.describe("Work at 1040 x 720", () => {
   failOnConsoleNoise();
 
+  test("a deleted task leaves the list, and comes back whole while its row counts down", async ({ page }) => {
+    const world = monitorWorld(Date.now(), [inAtlas({ ...FIVE[0]!, state: "replied" }), inAtlas({ ...FIVE[1]!, state: "working" })]);
+    const tasks = [taskOf(Date.now(), inAtlas(FIVE[0]!)), taskOf(Date.now(), inAtlas(FIVE[1]!))];
+    await openWorkStatus(page, world.rows, world.activity, { system: "macos", ...WINDOW, sessions: world.sessions, tasks });
+    const row = workRowOf(page, tasks[0]!.title);
+    const remove = async () => {
+      await row.getByRole("button").first().click({ button: "right" });
+      await page.getByTestId("worktree-card-remove").click();
+      const question = page.getByTestId("work-remove-ask");
+      await expect(question).toContainText("commits on no other branch");
+      await expectInWindow(question, "the question");
+      await question.getByTestId("work-remove").click();
+    };
+    await remove();
+    const left = page.getByTestId("work-taken-off");
+    await expect(left).toContainText("Deleted");
+    await expect(row).toHaveCount(0);
+    await left.getByTestId("work-put-back").click();
+    await expect(row).toBeVisible();
+    await expect(left).toHaveCount(0);
+    await remove();
+    await expect(left).toContainText("Deleted");
+    await expect(left).toHaveCount(0, { timeout: 15_000 });
+    await expect(row).toHaveCount(0);
+    expect((await bridgeCalls(page)).invoked.filter(({ command, args }) => command.includes("task_folder_let_go") && args.includes('"press"'))).toHaveLength(1);
+  });
+
   test("a waiting task stands first with its question, a stopped one offers Continue, and nothing overlaps", async ({ page }) => {
     const nowMs = Date.now();
     const [works, asks, stopped] = withSample(FIVE.slice(0, 3).map(inAtlas), 502, { state: "waitingAnswer", question: QUESTION, subagents: [] });

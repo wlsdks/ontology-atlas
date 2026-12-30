@@ -137,6 +137,21 @@ fn an_end_is_kept_on_the_line_and_is_the_same_after_a_restart() {
     assert_eq!(after.came, end.came);
 }
 
+/// Claude Code's own list may be off, or not read yet, when the agent is ended.
+#[test]
+fn an_answer_that_was_heard_shows_its_conversation_and_a_turn_without_one_does_not() {
+    let desk = Desk::new();
+    let task = begun(&desk);
+    let agent = agent_of(&desk, task.id);
+    desk.work.end(&Turns::of_the_app(), task.id).unwrap();
+    let unsent = || desk.row(task.id).unsent;
+    agent.hear("t", vec![works(10), ends(10, 20, FAILED)], Instant::now());
+    assert_eq!(unsent().as_deref(), Some("fix login"));
+    agent.hear("t", vec![works(30), rests(30, 40, "Done.")], Instant::now());
+    assert_eq!(unsent(), None);
+    assert_eq!(line_of(&desk, &task)["hasBegun"], json!(true));
+}
+
 #[test]
 fn a_turn_the_last_atlas_did_not_see_end_is_told_as_not_heard_and_a_report_before_it_stays() {
     let mut desk = Desk::new();

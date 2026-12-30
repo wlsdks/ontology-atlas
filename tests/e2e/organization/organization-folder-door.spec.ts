@@ -108,7 +108,9 @@ test.describe("organization folder door", () => {
     await expect(dialog).toHaveCount(0);
     await expect.poll(() => railOrder(page), { timeout: 30_000 }).toEqual(["teach", "organization", "git", "agents", "thisComputer"]);
     await expect(page).toHaveURL(/\/en\/teach\/$/);
-    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "claims-engagement does not have the screen you were on, so this opened Teach the AI." })).toBeVisible();
+    // The person asked for this folder, so nothing tells them which screen it lacks.
+    await expect(page.getByTestId("app-nav-rail-item-teach")).toHaveAttribute("data-active", "true");
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "does not have the screen you were on" })).toHaveCount(0);
     expect(await listDesktopFiles(page, emptyRoot)).toContain("organization/_template.md");
   });
 

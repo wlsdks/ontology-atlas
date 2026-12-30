@@ -18,10 +18,11 @@ const seen = vi.hoisted(() => ({
   entry: "1",
   opened: [] as string[],
   said: [] as string[],
+  isNewlyMade: false,
 }));
 vi.mock("use-intl", () => ({ useTranslations: () => (key: string, values?: { folder: string; page: string }) => (values ? `${values.folder} > ${values.page}` : key) }));
 vi.mock("@/entities/vault-session", () => ({
-  useLocalVaultState: () => ({ example: false, status: seen.folder ? "loaded" : "loading", handle: seen.folder && { name: seen.folder.name }, manifest: seen.folder }),
+  useLocalVaultState: () => ({ example: false, isNewlyMade: seen.isNewlyMade, status: seen.folder ? "loaded" : "loading", handle: seen.folder && { name: seen.folder.name }, manifest: seen.folder }),
 }));
 vi.mock("@/shared/lib/vault-folder/folder-contents", () => ({ contentsOfFolder: (manifest: { shape: object }) => manifest }));
 vi.mock("@/shared/lib/vault-folder/native-vault/tauri-vault-runtime", async (original) => ({ ...(await original<object>()), getTauriVaultRootPath: () => undefined }));
@@ -44,7 +45,7 @@ function change(from: typeof CODE, pathname: string, to: typeof CODE, busy?: Rea
 
 beforeEach(() => {
   clearArrivalMemory();
-  Object.assign(seen, { opened: [], said: [] });
+  Object.assign(seen, { opened: [], said: [], isNewlyMade: false });
 });
 
 describe("FolderScreen", () => {
@@ -68,6 +69,13 @@ describe("FolderScreen", () => {
     change(from, pathname, to);
     expect(screen.getByText("the screen")).toBeInTheDocument();
     expect(seen.opened).toEqual([]);
+  });
+
+  it("opens the first screen of a folder made just now without a word: it had no other screen", () => {
+    seen.isNewlyMade = true;
+    change(CODE, "/en/topology/", FRESH);
+    expect(seen.opened).toEqual(["/teach/"]);
+    expect(seen.said).toEqual([]);
   });
 
   it("keeps Automations while its tile is back for a run", () => {

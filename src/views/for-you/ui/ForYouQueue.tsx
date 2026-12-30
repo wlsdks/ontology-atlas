@@ -52,7 +52,7 @@ export function useRowTitle(): (row: ForYouRow) => string {
         if (row.card && row.card.files.length > 1) return t('ask.files', { agent: row.agent, count: row.card.files.length });
         return t(`ask.${row.action}`, { agent: row.agent, target: row.target ?? '' });
       case 'session':
-        return row.task ?? row.worktree;
+        return row.task?.name ?? row.worktree;
       case 'kept':
       case 'question':
         return conceptNameOf(row);

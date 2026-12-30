@@ -173,8 +173,16 @@ impl KeptWords {
         if message.trim().is_empty() {
             return None;
         }
-        let read = Blocks::last_in(end_of(message)).map(|blocks| blocks.kept());
-        Some(read.unwrap_or_else(|| first_words(message)))
+        let end = end_of(message);
+        let Some(blocks) = Blocks::last_in(end) else {
+            return Some(first_words(message));
+        };
+        // Four times nothing, as behind an answer to a greeting, tells less than the answer does.
+        if blocks.says_nothing() && end.len() == message.len() {
+            let answer: String = message.split_inclusive('\n').take(blocks.at).collect();
+            return (!answer.trim().is_empty()).then(|| first_words(&answer));
+        }
+        Some(blocks.kept())
     }
 
     pub(crate) fn told(&self) -> AgentTold {
@@ -261,6 +269,8 @@ fn masked_apart(message: &str) -> String {
 
 /// The lines under each heading of one report, in the order it has them.
 struct Blocks {
+    /// How many lines stand before the first heading.
+    at: usize,
     under: Vec<(Heading, Vec<Entry>)>,
     is_whole: bool,
 }
@@ -295,6 +305,7 @@ impl Blocks {
         }
         let run = headings.get(headings.len() - last..)?;
         let mut blocks = Self {
+            at: run.first()?.0,
             under: Vec::new(),
             is_whole: true,
         };
@@ -307,6 +318,14 @@ impl Blocks {
             blocks.under.push((*heading, entries));
         }
         Some(blocks)
+    }
+
+    fn says_nothing(&self) -> bool {
+        self.is_whole
+            && self
+                .under
+                .iter()
+                .all(|(_, entries)| matches!(entries.as_slice(), [only] if says_none(&only.text)))
     }
 
     fn under(&self, heading: Heading) -> &[Entry] {

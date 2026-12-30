@@ -8,7 +8,7 @@ import { AuthoredText } from '@/shared/ui/authored-text/authored-text';
 import { Link } from '@/shared/ui/routing/link';
 
 import type { Question } from '../../model/task-asks';
-import { answerQuestion } from '../../model/use-task-asks';
+import { answerQuestion } from '../../model/answer-question';
 
 /** What the ticket's agent asks, and the answers to it. A request that is more than one choice is answered in Work. */
 export function TicketQuestion({ row, question }: { row: TicketRow; question: Question }) {

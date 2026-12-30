@@ -7,6 +7,7 @@ export { goesOnHereOf } from './model/tasks/goes-on-here';
 export { rowNameOf, taskNamesOf, withNames } from './model/tasks/task-names';
 export { agentTerminalOf, hasEnded, runsAgent, type AgentDoing } from './model/tasks/task-terminals';
 export { agentDoingOf, inHeldOrder, runsElsewhere, seenDoing, type SeenDoing, type WorkRow, type WorkRows, waitsForPerson, workRowsOf } from './model/tasks/work-rows';
+export { useTaskAsks } from './model/tasks/use-task-asks';
 export { useArrivingSession, useOpenArrivingTask } from './model/use-arriving-session';
 export { type MonitorRead, useMonitor } from './model/use-monitor';
 export { usePageVisible } from './model/use-visible-clock';

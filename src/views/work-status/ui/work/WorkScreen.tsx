@@ -24,6 +24,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { Monitor, SessionListLine } from '@/widgets/work-monitor';
 import { agentDoingOf, agentTerminalOf, ComputerPanel, inHeldOrder, type ListRow, listRowsOf, rowNameOf, runsAgent, runsElsewhere, seenDoing, taskNamesOf, useLowDisk, useOpenArrivingTask, waitsForPerson, withNames, type WorkRow, workRowsOf, WorkStatusReads } from '@/widgets/work-monitor';
+import { answeredAgentsOf } from '../../model/work/answered-agents';
 import { boxOf, canGoOn, NEW_TASK, shownPlainOf, stageTerminalOf } from '../../model/work/work-desk';
 import { isLeft, leftAt, leftBy, type LeftTree } from '../../model/work/left-to-do';
 import { asksSinceDone, rowStandingApart, type RowStanding } from '../../model/talk/row-standing';
@@ -87,6 +88,8 @@ const placeKey = () => (isApplePlatform() ? { key: 'j', meta: true, withoutShift
 /** From the page's left edge: the list's button over the list's right end, then the tabs, 8 past the list. */
 const LIST_BUTTON_X = 244;
 const HEAD_X = 288;
+/** What is in it wraps to a line nobody sees once less than its own least width is left, so no name is cut to one letter. */
+const GONE_UNDER_ITS_LEAST_WIDTH = "flex h-4.5 flex-wrap overflow-hidden before:h-full before:w-0 before:content-['']";
 
 /** Of the open tabs and their panels. */
 const TABS = 'work';
@@ -135,10 +138,6 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     if (!reading) desk.sawAgents(looked.current);
     void desk.tidyTabs();
   }, [desk, looked, reading, nowMs]);
-  useEffect(() => {
-    // Only an answer names a model.
-    for (const row of work.rows) if (row.kind === 'task' && row.session?.agent.model != null) desk.sawAnswer(agentTerminalOf(row.task)?.id ?? '');
-  });
   const spellOf = (row: WorkRow): TaskSpell => {
     const { key } = row;
     const does = doing.get(key) ?? 'rests';
@@ -157,7 +156,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const isKnown = state.tasks !== null && !reading;
   const isShown = state.isPlaced || isKnown;
   useEffect(() => () => void desk.leave(), [desk]);
-  const selectedTask = work.rows.find((row) => row.kind === 'task' && row.session !== null && row.session.key === selected?.key)?.key ?? null;
+  const selectedTask = work.rows.find((row) => row.kind === 'task' && state.takenOffAtMs[row.key] === undefined && row.session !== null && row.session.key === selected?.key)?.key ?? null;
   const longestWait = work.rows.find((row) => row.kind === 'task' && waitsForPerson(row.session))?.key ?? null;
   const newest = work.rows.find((row) => row.kind === 'task')?.key ?? NEW_TASK;
   // The first drawing shows it already: a row drawn for another one would slide away under the hand.
@@ -185,7 +184,12 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
 
   // The agent of the open task that just ended is still the task's, not another terminal's.
   const isOpenTasks = work.rows.some((row) => row.kind === 'task' && row.key === state.open && row.session === null && selected !== null && row.here.includes(selected.key));
-  const elsewhere = place === null && selected && !selectedTask && !isOpenTasks ? ([...work.elsewhere, ...listRowsOf(monitor.board, monitor.sessions)].find(({ key }) => key === selected.key) ?? null) : null;
+  // Nor is it one whose task was just deleted or taken off, while the row under it opens.
+  const isOfOneTakenOff = selected !== null && work.rows.some((row) => row.kind === 'task' && state.takenOffAtMs[row.key] !== undefined && row.here.includes(selected.key));
+  useEffect(() => {
+    if (isOfOneTakenOff) go.select(null);
+  }, [isOfOneTakenOff, go]);
+  const elsewhere = place === null && selected && !selectedTask && !isOpenTasks && !isOfOneTakenOff ? ([...work.elsewhere, ...listRowsOf(monitor.board, monitor.sessions)].find(({ key }) => key === selected.key) ?? null) : null;
   const openTask = state.isPlaced ? state.open : isKnown ? opensFirst : null;
   const shown = elsewhere || place ? null : (work.rows.find((row) => row.kind === 'task' && row.key === openTask) ?? null);
   const chosen = elsewhere?.key ?? shown?.key ?? null;
@@ -316,7 +320,9 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   useEffect(() => {
     if (task) keepLastTask(task);
   }, [task]);
-  const changesOf = useTaskChanges(monitor, work.rows, task?.repository ?? (isStartShown ? project : root));
+  const standings = useSyncExternalStore(pageAsks.subscribe, () => pageAsks.read().standings);
+  useEffect(() => answeredAgentsOf(work.rows, standings).forEach(desk.sawAnswer));
+  const changesOf = useTaskChanges(monitor, work.rows, task?.repository ?? (isStartShown ? project : root), standings);
   const { docs } = useOpenFolderManifest();
   const titles = useMemo(() => new Map(docs.map(({ slug, title }) => [slug, title])), [docs]);
   const titleOf = (note: string) => titles.get(note) || note;
@@ -356,7 +362,6 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const agent = shown?.kind === 'task' && !reading && monitor.sessionList === 'read' ? (shown.session?.agent ?? null) : null;
   const agentTalk = useAgentTalk({ task: task?.id ?? null, terminal: agentId ?? null, isRunning: (task && agentTerminalOf(task)?.isRunning) === true, isListed: shown?.session?.agent.isListed === true });
   const heardStanding = useRowStanding(agentTalk);
-  const standings = useSyncExternalStore(pageAsks.subscribe, () => pageAsks.read().standings);
   const openAsks = useSyncExternalStore(pageAsks.subscribe, () => pageAsks.read().asks);
   const standsOf = (row: WorkRow): RowStanding | null => {
     if (row.kind !== 'task' || isFolderAway(row.task)) return null;
@@ -428,7 +433,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   // An agent that left and runs again is not away: what it said stands with its age, and an end with no words is over.
   const isBack = task !== null && task.terminals.some(runsAgent);
   const hasCame = end && !(isBack && end.came.told.kind === 'nothing' && headOf(end.came).is === 'left');
-  const came = hasCame ? <WhatCameBlock end={end} isBack={isBack} nowMs={nowMs} files={{ listed: paths, openPath: file.openPath, press: file.press }} titleOf={titleOf} onSettle={(id, as) => void settle(end.task, id, as)} /> : null;
+  const came = hasCame ? <WhatCameBlock end={end} isBack={isBack} isWorking={task !== null && standings[agentTerminalOf(task)?.id ?? '']?.stands === 'works'} nowMs={nowMs} files={{ listed: paths, openPath: file.openPath, press: file.press }} titleOf={titleOf} onSettle={(id, as) => void settle(end.task, id, as)} /> : null;
 
   const taskRow = shown?.kind === 'task' ? shown : null;
   const restsHere = (tree: LeftTree) => taskRow !== null && isAtRest(taskRow.session, { of: taskRow.task, spell: spellOf(taskRow), stands: standsOf(taskRow) }) && othersRestIn(tree, taskRow.session?.key ?? null);
@@ -574,7 +579,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
             nameRef={nameButton}
           />
         ) : elsewhere ? <h2 title={elsewhere.name} className={cn(NAME_CLASS, 'flex items-center')}><span className="truncate">{elsewhere.name}</span></h2> : isNothingChosen && opensTerminal ? <ProjectTabs key={project} project={project} name={projectNameOf(project)} tabs={projectTabs} isLarge={isProjectLarge} startables={startables} idPrefix={TABS} /> : null}
-        {task ? <span title={task.folder} data-testid="work-branch" className="-ml-1 flex min-w-0 max-w-80 shrink-9 items-center gap-1.5 text-[color:var(--color-text-tertiary)]"><GitBranch aria-hidden size={13} className="flex-none" /><span className="truncate font-terminal text-code leading-code [font-variant-ligatures:none]">{task.branch}</span></span> : null}
+        {task ? <span title={task.folder} data-testid="work-branch" className={cn('-ml-1 min-w-0 max-w-80 shrink-9 text-[color:var(--color-text-tertiary)]', GONE_UNDER_ITS_LEAST_WIDTH)}><span className="flex min-w-20 max-w-full items-center gap-1.5"><GitBranch aria-hidden size={13} className="flex-none" /><span className="truncate font-terminal text-code leading-code [font-variant-ligatures:none]">{task.branch}</span></span></span> : null}
         {elsewhere?.agent.tool === 'atlas' ? <span className="flex-none text-body leading-body text-[color:var(--color-text-tertiary)]">{tool('atlas')}</span> : null}
         {task?.rules && !task.rules.refused ? <span data-testid="work-rules" title={task.terminals.some(runsAgent) ? ofRules('whileRuns', { number: task.rules.version }) : undefined} className="flex-none text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">{ofRules('rules', { number: task.rules.version })}</span> : null}
         {longest && !place && waitsForPerson(longest.session) ? <WaitingMark name={projects ? `${projects.nameOf(longest.kind === 'task' ? longest.task.repository : root)} · ${nameOf(longest)}` : nameOf(longest)} session={longest.session} more={waiting.length - 1} nowMs={nowMs} onPress={() => open(longest)} /> : null}
@@ -644,6 +649,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
             standsOf={standsOf}
             cameOf={cameOf}
             agentNameOf={agentNameOf}
+            tellsAccounts={accounts.length > 1}
             changesOf={changesOf}
             nameOf={nameOf}
             projectNameOf={projectNameOf}
@@ -656,7 +662,6 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
               void desk.continueTask(id);
             }}
             onPutBack={(id) => void desk.putBack(id)}
-            onGone={(id) => void desk.forget(id)}
           />
         ) : null}
         {board ?? <div className="flex min-w-0 flex-1">

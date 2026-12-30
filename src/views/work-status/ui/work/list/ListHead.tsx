@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Check, Plus, SlidersHorizontal } from 'lucide-react';
+import { Check, FolderGit2, SlidersHorizontal } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -11,7 +11,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { listGrouping, listShowsOutside, listShowsResting } from './list-view';
 
-/** Over the projects: what the list shows of them, and the way to one more. */
+/** Over the projects: what the list shows of them, and the way to another folder. */
 export function ListHead({ onChooseFolder }: { onChooseFolder: () => void }) {
   const t = useTranslations('workStatus.startWork');
   const { open, setOpen, ref } = useDismissibleMenu({ closeOnFocusAway: true });
@@ -22,7 +22,7 @@ export function ListHead({ onChooseFolder }: { onChooseFolder: () => void }) {
     <div ref={ref} className="relative mx-2 flex h-8 flex-none items-center gap-0.5 pl-3 pr-1">
       <h2 className="mr-auto text-label leading-label text-[color:var(--color-text-tertiary)]">{t('list.projects')}</h2>
       <IconButton label={t('list.options')} title={t('list.options')} size="sm" data-testid="work-list-options" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><SlidersHorizontal size={ICON_SIZE.md} aria-hidden /></IconButton>
-      <IconButton label={t('chooseFolder')} title={t('chooseFolder')} size="sm" data-testid="work-add-project" onClick={onChooseFolder}><Plus size={ICON_SIZE.md} aria-hidden /></IconButton>
+      <IconButton label={t('list.changeFolder')} title={t('list.changeFolder')} size="sm" data-testid="work-change-folder" onClick={onChooseFolder}><FolderGit2 size={ICON_SIZE.md} aria-hidden /></IconButton>
       <Surface open={open} origin="top right" role="menu" aria-label={t('list.options')} data-testid="work-list-menu" {...transientSurface('anchored')} className={cn(menuSurface('raised'), 'absolute right-1 top-[calc(100%+4px)] z-20 w-60')}>
         <GroupLabel>{t('list.groupBy')}</GroupLabel>
         <Choice role="menuitemradio" isOn={grouping === 'project'} onPress={() => listGrouping.write('project')}>{t('list.byProject')}</Choice>

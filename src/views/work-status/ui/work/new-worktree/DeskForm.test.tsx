@@ -36,10 +36,11 @@ vi.mock('@/shared/ui/routing/link', () => import('@/tests/helpers/address-link')
 const link = vi.hoisted(() => ({ calls: {} as Partial<StartedWorkLink>, tasks: [] as StartedTask[] }));
 vi.mock('../desk', async () => {
   const { createWorkDesk } = await import('../../../model/work/work-desk');
+  const { quietFolders } = await import('../../../model/work/project-desk.fixture');
   const { scriptedStartedWork: scripted } = await import('@/shared/lib/started-work/started-work.fixture');
   const answers = scripted();
   const calls = new Proxy(answers, { get: (of, name) => (name === 'list' ? async () => ({ is: 'done', value: link.tasks }) : ((link.calls as Record<string | symbol, unknown>)[name] ?? Reflect.get(of, name))) });
-  return { workDesk: createWorkDesk({ link: calls, open: () => ({ library: { cols: 1, rows: 1 }, focus: vi.fn(), close: vi.fn(), onEnter: vi.fn(), onResizedText: () => () => undefined, onKeyTyped: () => () => undefined, status: () => ({ hasEnded: false }), onStatus: vi.fn() }) as never, end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => `box-${Math.random()}`, asksReport: () => true }) };
+  return { workDesk: createWorkDesk({ folders: quietFolders, link: calls, open: () => ({ library: { cols: 1, rows: 1 }, focus: vi.fn(), close: vi.fn(), onEnter: vi.fn(), onResizedText: () => () => undefined, onKeyTyped: () => () => undefined, status: () => ({ hasEnded: false }), onStatus: vi.fn() }) as never, end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => `box-${Math.random()}`, asksReport: () => true }) };
 });
 
 const words = en.workStatus.startWork;
