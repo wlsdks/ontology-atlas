@@ -71,7 +71,7 @@ export function forYouRowAddress(row: ForYouRow): AppAddress {
     case 'ask':
       return row.door;
     case 'session':
-      return DESTINATION_ADDRESS.workStatus;
+      return row.task === null ? DESTINATION_ADDRESS.workStatus : withSearch(DESTINATION_ADDRESS.workStatus, { task: row.task.id });
     case 'kept':
       return documentAddress(row.slug);
     case 'question':

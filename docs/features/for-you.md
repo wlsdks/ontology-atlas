@@ -216,8 +216,8 @@ Needs input); its Korean title means "things to answer" since 2026-12-30, and th
   tile's hint says so, on screen where the rail shows names and spoken where
   it draws icons alone. While it is open, the rail and the page's head count the
   same rows.
-- Sessions open Work without pointing at the row: Work takes no
-  address for one yet. See the conversation opens Review's Unverified tab at the question's line
+- A session Atlas did not start opens Work without pointing at its row: Work takes no
+  address for one yet. A task Atlas started opens as itself. See the conversation opens Review's Unverified tab at the question's line
   (`/changes?view=unverified&line=<slug>:<line>`, see [unknowns.md](unknowns.md)). The link is absent
   while any other agent of Atlas works or waits in the folder, because a dock opened there would end that
   turn; it returns when the work ends. A dock that holds another conversation moves to this one, and

@@ -23,7 +23,7 @@ import { useWholeCommands } from '@/shared/lib/work-status/use-whole-commands';
 import { withAnsweredRows, withGoneQuestions, type ConceptLabels, type DraftedQuestion, type InHand } from './answered-rows';
 import { useSayListedSessions } from './listed-sessions';
 import { useFolderAnswers, type FolderAnswers } from './sent-answers';
-import { useTaskNamesByFolder } from './started-task-names';
+import { useTasksByFolder, type NamedTask } from './started-tasks';
 import { useWaitingTaskRows, withWaitingTasks } from './waiting-tasks';
 import { withCommandReads } from './with-command-reads';
 import type { ForYouAskRow, ForYouKeptRow, ForYouQuestionRow, ForYouSessionRow } from './for-you-row';
@@ -210,7 +210,7 @@ const firstSeen = new Map<string, number>();
 const waitState = (row: AgentSessionRow): ForYouSessionRow['state'] | null =>
   row.state === 'waitingApproval' ? 'approval' : row.state === 'waitingAnswer' ? 'answer' : null;
 
-export function sessionRowsOf(rows: readonly AgentSessionRow[], worktrees: WorkStatusSnapshot['worktrees'], taskNames: ReadonlyMap<string, string>, nowMs: number, seen: Map<string, number> = firstSeen): ForYouSessionRow[] {
+export function sessionRowsOf(rows: readonly AgentSessionRow[], worktrees: WorkStatusSnapshot['worktrees'], tasks: ReadonlyMap<string, NamedTask>, nowMs: number, seen: Map<string, number> = firstSeen): ForYouSessionRow[] {
   const waiting = new Set<string>();
   const out = rows.flatMap((row): ForYouSessionRow[] => {
     const state = waitState(row);
@@ -219,7 +219,7 @@ export function sessionRowsOf(rows: readonly AgentSessionRow[], worktrees: WorkS
     waiting.add(id);
     if (!seen.has(id)) seen.set(id, nowMs);
     const worktree = worktrees.find((candidate) => candidate.id === row.worktreeId);
-    return [{ kind: 'session', worktreeId: row.worktreeId, worktree: worktree ? folderName(worktree.path) : row.worktreeId, task: (worktree && taskNames.get(worktree.path)) ?? null, branch: worktree?.branch ?? null, path: worktree?.path ?? null, state, firstSeenMs: seen.get(id)! }];
+    return [{ kind: 'session', worktreeId: row.worktreeId, worktree: worktree ? folderName(worktree.path) : row.worktreeId, task: (worktree && tasks.get(worktree.path)) ?? null, branch: worktree?.branch ?? null, path: worktree?.path ?? null, state, firstSeenMs: seen.get(id)! }];
   });
   for (const id of seen.keys()) if (!waiting.has(id)) seen.delete(id);
   return out;
@@ -279,8 +279,8 @@ function useSessionsRead(rootPath: string | null): SessionsRead {
   const repository = held?.status === 'ready' ? held.root : null;
   const list = useAgentSessions(repository, listOn, namesOn);
   const worktrees = held?.status === 'ready' ? held.worktrees : null;
-  const taskNames = useTaskNamesByFolder();
-  const rows = useMemo(() => (worktrees && taskNames ? sessionRowsOf(list.rows, worktrees, taskNames, list.readAtMs) : []), [list.rows, list.readAtMs, taskNames, worktrees]);
+  const startedTasks = useTasksByFolder();
+  const rows = useMemo(() => (worktrees && startedTasks ? sessionRowsOf(list.rows, worktrees, startedTasks, list.readAtMs) : []), [list.rows, list.readAtMs, startedTasks, worktrees]);
   const working = useMemo(() => (worktrees ? workingWorktreesOf(list.rows, worktrees) : []), [list.rows, worktrees]);
   const refused = list.status === 'refused';
   const answered = sessionReadOf(list.status);
@@ -293,7 +293,7 @@ function useSessionsRead(rootPath: string | null): SessionsRead {
   // A folder outside any repository has no sessions to wait; the shared stage says why elsewhere.
   if (snapshot && snapshot.rootPath === rootPath && held?.status !== 'ready') return { read: { status: 'ready', rows: [] }, working: null };
   if (listRead === 'failed') return { read: { status: 'failed', ...(refused && { refused }) }, working: null };
-  if (listRead === 'pending' || !worktrees || !taskNames) return { read: { status: 'pending' }, working: null };
+  if (listRead === 'pending' || !worktrees || !startedTasks) return { read: { status: 'pending' }, working: null };
   return { read: { status: 'ready', rows, isLate, ...(refused && { refused }) }, working };
 }
 

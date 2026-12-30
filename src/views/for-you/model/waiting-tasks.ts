@@ -7,18 +7,18 @@ import { folderName } from '@/shared/lib/work-status/work-tracks';
 import { useTaskAsks } from '@/widgets/work-monitor';
 
 import type { ForYouSessionRow } from './for-you-row';
-import { taskNamesByFolder } from './started-task-names';
+import { tasksByFolder } from './started-tasks';
 
 const holds = (folder: string, path: string) => path === folder || path.startsWith(`${folder}/`);
 const decides = ({ what }: TaskAsk): ForYouSessionRow['state'] => (what.kind === 'choice' || what.kind === 'plan' ? 'answer' : 'approval');
 
 /** One row for each task of the open folder's project whose agent asks, with its first question's age. O(asks × tasks). */
 export function waitingTaskRowsOf(asks: readonly TaskAsk[], tasks: readonly StartedTask[], rootPath: string, nowMs: number): ForYouSessionRow[] {
-  const names = taskNamesByFolder(tasks);
+  const named = tasksByFolder(tasks);
   return tasks.flatMap((task): ForYouSessionRow[] => {
     const ask = asks.find((asked) => asked.task === task.id);
     if (!ask || !(holds(task.repository, rootPath) || holds(task.folder, rootPath))) return [];
-    return [{ kind: 'session', worktreeId: task.id, worktree: folderName(task.folder), task: names.get(task.folder) ?? null, branch: task.branch, path: task.folder, state: decides(ask), firstSeenMs: ask.askedAt === null ? nowMs : Date.parse(ask.askedAt) }];
+    return [{ kind: 'session', worktreeId: task.id, worktree: folderName(task.folder), task: { id: task.id, name: named.get(task.folder)?.name ?? task.branch }, branch: task.branch, path: task.folder, state: decides(ask), firstSeenMs: ask.askedAt === null ? nowMs : Date.parse(ask.askedAt) }];
   });
 }
 

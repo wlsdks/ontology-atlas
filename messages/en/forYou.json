@@ -251,7 +251,8 @@
       "when": "Cancel it",
       "then": "Nothing is written."
     },
-    "workshop": "Opens Work. If you started this in Atlas, answer it there. Otherwise answer in the terminal or app it runs in."
+    "workshop": "Opens Work. Answer in the terminal or app this session runs in.",
+    "task": "Opens this task in Work, where you answer it."
   },
   "document": {
     "includes": "Covers",
