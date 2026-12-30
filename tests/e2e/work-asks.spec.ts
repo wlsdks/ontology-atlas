@@ -11,6 +11,8 @@ import { FOLD_RESULT, LEAVE_TERMINAL } from "./system-keys";
  */
 
 const WINDOWS = [{ width: 1512, height: 900 }, { width: 1040, height: 720 }];
+/** A row of the terminal, and a line of the asked text beside it. */
+const ROW = 20;
 const card = (page: Page) => page.getByTestId("work-ask");
 const terminal = (page: Page) => page.getByTestId("work-agent").locator("textarea.xterm-helper-textarea");
 const calls = async (page: Page, command: string) => (await bridgeCalls(page)).invoked.filter((each) => each.command === command);
@@ -32,7 +34,7 @@ for (const { width, height } of WINDOWS) {
       await expect(terminal(page), "a request takes no keyboard").toBeFocused();
       const [stage, section] = [await boxOf(page, "work-agent"), (await card(page).locator("section").boundingBox())!];
       expect([section.x, section.y, section.width]).toEqual([stage.x, stage.y, stage.width]);
-      expect(section.height % 18, "whole rows of the terminal").toBe(0);
+      expect(section.height % ROW, "whole rows of the terminal").toBe(0);
 
       await page.getByTestId("work-ask-allow").click();
       expect(await answers(page), "too early to be read").toEqual([]);
@@ -50,7 +52,7 @@ for (const { width, height } of WINDOWS) {
       await openAsking(page, { width, height, asks: [askOf("long")] });
       const [stage, section, text] = [await boxOf(page, "work-agent"), (await card(page).locator("section").boundingBox())!, await boxOf(page, "work-ask-text")];
       expect(stage.y + stage.height - (section.y + section.height)).toBeGreaterThanOrEqual(180);
-      expect(text.height % 18).toBe(0);
+      expect(text.height % ROW).toBe(0);
       await expect(page.getByTestId("work-ask-below")).toContainText("more lines below");
       await page.getByTestId("work-ask-text").evaluate((box) => box.scrollTo(0, box.scrollHeight));
       await expect(page.getByTestId("work-ask-below")).toBeHidden();
@@ -59,8 +61,9 @@ for (const { width, height } of WINDOWS) {
     test("keeps the end of a young session in sight", async ({ page }) => {
       await openAsking(page, { width, height, asks: [askOf("choice")], isYoung: true });
       const section = (await card(page).locator("section").boundingBox())!;
-      const cursor = async () => (await page.getByTestId("work-agent").locator(".xterm-helpers textarea").evaluate((field) => field.getBoundingClientRect().top));
-      await expect.poll(cursor).toBeGreaterThan(section.y + section.height - 1);
+      // What it said before may go under the card: two rows of words and an empty one. The question under them may not.
+      const question = async () => (await page.getByTestId("work-agent").locator(".xterm-screen").boundingBox())!.y + 3 * ROW;
+      await expect.poll(question).toBeGreaterThan(section.y + section.height - 1);
     });
 
     test("is reached and left by the keyboard, and what is written in it is not typed in the terminal", async ({ page }) => {
