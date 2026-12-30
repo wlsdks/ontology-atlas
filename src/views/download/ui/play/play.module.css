@@ -414,8 +414,10 @@
     line-height: 26px;
   }
 
+  /* Safari knows no phrases, and would run a whole Japanese sentence past the screen. */
   .now:lang(ja) {
     font-size: 16px;
+    word-break: normal;
   }
 
   .now p {

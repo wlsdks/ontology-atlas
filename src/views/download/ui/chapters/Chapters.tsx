@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
@@ -9,6 +9,7 @@ import { BEAT_STARTS, BEATS, CHAPTERS, ENDS_ON, PHONE_SLOTS, PHONE_WIDTH, RESTS_
 import { pictureFile } from '../../lib/play/pictures';
 import { loadPlaces, type Measured } from '../../lib/play/places';
 import look from '../look.module.css';
+import { FoldTitle, useFold } from '../phone/Fold';
 import { NARROW } from '../play/use-form';
 import { Stage } from './Stage';
 import { useTurns } from './use-turns';
@@ -32,7 +33,10 @@ export function Chapters() {
   }, [isAnyNear, locale]);
 
   return (
-    <div role="group" aria-label={t('label')} data-testid="overview-chapters">
+    <div role="group" aria-label={t('label')} data-testid="overview-chapters" className={styles.chapters}>
+      <p aria-hidden className={styles.more}>
+        {t('label')}
+      </p>
       {CHAPTERS.map((id) => {
         const scene = isStill && scenes[id].is === 'waits' ? STILL : scenes[id];
         return (
@@ -55,30 +59,37 @@ function Chapter({ id, scene, isStill, onEvent, children }: ChapterProps) {
   const t = useTranslations('overview.chapters');
   const titleId = `overview-${id}-title`;
   const replayId = `overview-${id}-replay`;
+  const bodyId = `overview-${id}-body`;
+  /** Japanese and Chinese set no space between the two halves, but a line may end there. */
+  const gap = ['ja', 'zh'].includes(useLocale()) ? '\u200b' : ' ';
+  const fold = useRef<HTMLDivElement>(null);
+  const { isOpen, toggle } = useFold(fold);
   useSceneClock(scene, onEvent);
   return (
     <section id={id} aria-labelledby={titleId} data-testid="overview-chapter" data-scene={scene.is} data-beat={scene.beat ?? undefined} className={styles.chapter}>
-      <div>
+      <div ref={fold} data-open={isOpen || undefined}>
         <div className={styles.words}>
-          <h2 id={titleId} className={look.heading}>
+          <FoldTitle id={titleId} name={`${t(`${id}.head1`)}${gap}${t(`${id}.head2`)}`} heading={look.heading} isOpen={isOpen} opens={bodyId} onPress={toggle}>
             <b>{t(`${id}.head1`)}</b> <b>{t(`${id}.head2`)}</b>
-          </h2>
-          <p className={styles.lead}>{t(`${id}.lead`)}</p>
-          <ol>
-            {BEATS.map((beat) => (
-              <li key={beat}>
-                <button type="button" aria-current={scene.beat === beat ? 'step' : undefined} onClick={() => onEvent({ kind: 'chosen', beat })}>
-                  {t(`${id}.${(['step1', 'step2', 'step3'] as const)[beat]}`)}
-                </button>
-              </li>
-            ))}
-          </ol>
-          <p className={styles.note}>{t(`${id}.note`)}</p>
-          {isStill ? null : (
-            <button id={replayId} type="button" aria-labelledby={`${replayId} ${titleId}`} className={cn(styles.replay, scene.is !== 'rests' && styles.off)} onClick={() => onEvent({ kind: 'replay' })}>
-              {t('replay')}
-            </button>
-          )}
+          </FoldTitle>
+          <div id={bodyId} className={styles.body}>
+            <p className={styles.lead}>{t(`${id}.lead`)}</p>
+            <ol>
+              {BEATS.map((beat) => (
+                <li key={beat}>
+                  <button type="button" aria-current={scene.beat === beat ? 'step' : undefined} onClick={() => onEvent({ kind: 'chosen', beat })}>
+                    {t(`${id}.${(['step1', 'step2', 'step3'] as const)[beat]}`)}
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <p className={styles.note}>{t(`${id}.note`)}</p>
+            {isStill ? null : (
+              <button id={replayId} type="button" aria-labelledby={`${replayId} ${titleId}`} className={cn(styles.replay, scene.is !== 'rests' && styles.off)} onClick={() => onEvent({ kind: 'replay' })}>
+                {t('replay')}
+              </button>
+            )}
+          </div>
         </div>
         {children}
       </div>
