@@ -207,7 +207,7 @@ export function OrganizationMapPage() {
     for (const { slug, x, y } of rootPath ? heldPositionsOf(rootPath) : []) if (places.has(slug)) places.set(slug, { x, y });
     return clearPlace(controls.current?.centre() ?? { x: 0, y: 0 }, [...places.values()]);
   };
-  const addFromHeader = () => openAdd(null, newPlace());
+  const addFromHeader = () => openAdd(null, newPlace(), state === 'empty' ? FIRST_KIND : undefined);
   // "Add by hand" on another screen lands here with the form open on the kind that screen lacks.
   const askedPlace = useEffectEvent(newPlace);
   const formReady = state === 'empty' || state === 'ready';
@@ -640,6 +640,9 @@ export function OrganizationMapPage() {
   );
 }
 
+/** What an empty map asks for first, whichever screen the form is opened from. */
+const FIRST_KIND = 'unit';
+
 /** The map of a folder with no document: its own component, so an agent is looked for only while it shows. */
 function EmptyMapStage({ rootPath, addButton }: { rootPath: string | null; addButton: ReactNode }) {
   const t = useTranslations('organization');
@@ -651,7 +654,7 @@ function EmptyMapStage({ rootPath, addButton }: { rootPath: string | null; addBu
       title={t('map.emptyTitle')}
       rootPath={rootPath}
       agentMissing={route === 'unavailable'}
-      kind="unit"
+      kind={FIRST_KIND}
       byHand={addButton}
     />
   );
@@ -668,7 +671,7 @@ function SevenTypes() {
     return { type, x: size / 2 + Math.cos(angle) * ring, y: size / 2 + Math.sin(angle) * ring };
   });
   return (
-    <div aria-hidden className="relative" style={{ width: size, height: size }}>
+    <div aria-hidden className="relative mx-auto" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="absolute inset-0 text-[color:var(--organization-map-link)]">
         {points.map((point, index) => {
           const next = points[(index + 2) % points.length];
