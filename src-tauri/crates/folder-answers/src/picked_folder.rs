@@ -11,6 +11,7 @@ use std::path::Path;
 use confined_files::{
     ConfinedPath, ListedName, VAULT_NOTE_MAX_BYTES, VaultRoot, vault_walk_skips_folder,
 };
+use meaning_findings::is_starter_example;
 use organization_documents::DocumentType;
 use serde::Serialize;
 #[cfg(feature = "typescript")]
@@ -32,6 +33,7 @@ pub const NOTE_FOLDERS: [&str; 5] = [
 pub const RECORDS_FOLDER: &str = ".ontology-atlas";
 /// The vault's own README names this kind.
 const README_KIND: &str = "vault-readme";
+const PROJECT_KIND: &str = "project";
 
 /// A build says the folder is code before a file of it is counted.
 const BUILD_FILES: [&str; 21] = [
@@ -141,8 +143,9 @@ pub struct PickedFolder {
     /// A folder that is a map under a name of its own (`docs-map`, `docs/meaning`), looked for only when
     /// `map` is `null`. It may be a sample, so a person is asked before it opens.
     pub map_elsewhere: Option<String>,
-    /// Whether the map found holds a concept or an organization document, not only a README or the
-    /// app's records: then no agent is asked for a first map of it.
+    /// Whether the map found holds a concept or an organization document, not only a README, the
+    /// project's note, the starter's examples or the app's records: then no agent is asked for a first
+    /// map of it.
     pub holds_concepts: bool,
     /// Holds a build file, or more source files than notes.
     pub is_code: bool,
@@ -290,11 +293,13 @@ fn holds_records(root: &VaultRoot, folder: &str) -> bool {
 enum MapNote {
     /// The map's own README.
     Readme,
+    /// What stands there before the code is read: the project's own note, or an example of the starter.
+    Beginning,
     /// A concept, or an organization document.
     Concept,
 }
 
-const ANY_MAP_NOTE: [MapNote; 2] = [MapNote::Readme, MapNote::Concept];
+const ANY_MAP_NOTE: [MapNote; 3] = [MapNote::Readme, MapNote::Beginning, MapNote::Concept];
 
 /// Whether a note in one of `folders` says it is one of `wanted`, each with whether its subfolders count.
 /// A project below that has its own build file, or its own place for a map, answers for itself.
@@ -377,11 +382,30 @@ fn map_note(root: &VaultRoot, path: &str, allowance: &Allowance) -> Option<MapNo
         && frontmatter
             .text("type")
             .is_some_and(|name| DocumentType::parse(name.trim()).is_some());
-    if is_organization_note || kind.is_some_and(|kind| MAP_KINDS.contains(&kind)) {
-        Some(MapNote::Concept)
-    } else {
-        (kind == Some(README_KIND)).then_some(MapNote::Readme)
+    if is_organization_note {
+        return Some(MapNote::Concept);
     }
+    match kind? {
+        README_KIND => Some(MapNote::Readme),
+        PROJECT_KIND => Some(MapNote::Beginning),
+        kind if MAP_KINDS.contains(&kind) => {
+            let title = frontmatter.text("title").unwrap_or_default();
+            let is_example = is_starter_example(slug_in_map(path), kind, title);
+            Some(if is_example {
+                MapNote::Beginning
+            } else {
+                MapNote::Concept
+            })
+        }
+        _ => None,
+    }
+}
+
+/// The note's address inside its map: the folder of its kind and its name, wherever the map stands.
+fn slug_in_map(path: &str) -> &str {
+    let slug = path.strip_suffix(".md").unwrap_or(path);
+    let from = slug.rmatch_indices('/').nth(1).map_or(0, |(at, _)| at + 1);
+    &slug[from..]
 }
 
 fn is_code(root: &VaultRoot, top: &[ListedName]) -> bool {
@@ -537,6 +561,23 @@ mod tests {
         }
         assert!(picked(&[shop, ("docs-map/domains/pay.md", CONCEPT)]).holds_concepts);
         assert!(!picked(&[shop]).holds_concepts);
+    }
+
+    #[test]
+    fn the_starters_own_examples_are_no_concepts_of_the_code() {
+        let shop = ("package.json", "{}");
+        let project = "---\nkind: project\ntitle: My project\n---\n";
+        let example = "---\nkind: capability\ntitle: Example capability\n---\n";
+        for place in ["", "atlas/", "docs/ontology/"] {
+            let own = format!("{place}project.md");
+            let copied = format!("{place}capabilities/example-capability.md");
+            let written = format!("{place}capabilities/pay.md");
+            let starter = [shop, (own.as_str(), project), (copied.as_str(), example)];
+            let look = picked(&starter);
+            assert!(look.map.is_some() && !look.holds_concepts, "{place}");
+            let filled = [starter.as_slice(), &[(written.as_str(), CONCEPT)]].concat();
+            assert!(picked(&filled).holds_concepts, "{place}");
+        }
     }
 
     #[test]
