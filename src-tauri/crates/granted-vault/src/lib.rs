@@ -42,6 +42,7 @@ pub mod operations;
 mod project_binding;
 mod read;
 pub mod reads;
+mod recent_projects;
 mod record_reads;
 mod removal;
 mod remove_entry;

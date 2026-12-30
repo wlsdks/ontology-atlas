@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Check, FolderGit2, SlidersHorizontal } from 'lucide-react';
+import { Check, SlidersHorizontal } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -9,11 +9,12 @@ import { menuRow, menuRule, menuSurface } from '@/shared/ui/surfaces/menu-surfac
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
+import { AddProject } from './AddProject';
 import { hiddenProjects, listGrouping, listShowsOutside, listShowsResting, taskOrder } from './list-view';
 import type { ProjectGroup } from './project-groups';
 
-/** Over the projects: how the list stands and what it shows, and the way to another folder. */
-export function ListHead({ projects, onChooseFolder }: { projects: readonly Pick<ProjectGroup, 'path' | 'name'>[]; onChooseFolder: () => void }) {
+/** Over the projects: how the list stands and what it shows, and what adds one. */
+export function ListHead({ projects, onAdd }: { projects: readonly Pick<ProjectGroup, 'path' | 'name' | 'isOpen'>[]; onAdd: (path: string) => void }) {
   const t = useTranslations('workStatus.startWork');
   const { open, setOpen, ref } = useDismissibleMenu({ closeOnFocusAway: true });
   const grouping = listGrouping.use();
@@ -25,7 +26,7 @@ export function ListHead({ projects, onChooseFolder }: { projects: readonly Pick
     <div ref={ref} className="relative mx-2 flex h-8 flex-none items-center gap-0.5 pl-3 pr-1">
       <h2 className="mr-auto text-label leading-label text-[color:var(--color-text-tertiary)]">{t('list.projects')}</h2>
       <IconButton label={t('list.options')} title={t('list.options')} size="sm" data-testid="work-list-options" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><SlidersHorizontal size={ICON_SIZE.md} aria-hidden /></IconButton>
-      <IconButton label={t('list.changeFolder')} title={t('list.changeFolder')} size="sm" data-testid="work-change-folder" onClick={onChooseFolder}><FolderGit2 size={ICON_SIZE.md} aria-hidden /></IconButton>
+      <AddProject shown={projects.filter(({ path, isOpen }) => isOpen && !hidden.includes(path))} onAdd={onAdd} />
       {/* Beside the list, so that what a press changes is seen as it changes. */}
       <Surface open={open} origin="top left" role="menu" aria-label={t('list.options')} data-testid="work-list-menu" {...transientSurface('anchored')} className={cn(menuSurface('raised'), 'atlas-scroll-quiet absolute left-[calc(100%+14px)] top-0 z-20 max-h-[70vh] w-64 overflow-y-auto')}>
         <GroupLabel>{t('list.groupBy')}</GroupLabel>

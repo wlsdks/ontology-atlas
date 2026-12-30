@@ -19,6 +19,7 @@ act_door::operations! {
     fetch vault_finished_check::VaultFinishedCheck;
     fetch vault_open_lines::VaultOpenLines;
     fetch vault_rounds_ledger::VaultRoundsLedger;
+    fetch vault_recent_projects::VaultRecentProjects;
     fetch vault_removals_told::VaultRemovalsTold;
     fetch vault_sent_log::VaultSentLog;
     fetch vault_settled_answers::VaultSettledAnswers;
