@@ -5,6 +5,7 @@ import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { settleTaskEnd, startedWorkEnds } from '@/shared/lib/started-work/tauri-started-work-link';
 
 import { createTaskEnds, type TaskEnds } from '../../model/work/task-ends';
+import { workDesk } from './desk';
 
 /** This page's one: leaving Work and coming back finds the last answer. */
 const taskEnds = createTaskEnds({
@@ -26,5 +27,10 @@ export function useTaskEnds(tasks: readonly StartedTask[], standings: Readonly<R
   useEffect(() => {
     if (listed !== '') void taskEnds.want();
   }, [listed, stand]);
+  // Rust calls a task that began with a greeting by the first request its agent hears, and the list is asked for it.
+  const hasUnnamed = tasks.some(({ title, branch }) => title === branch);
+  useEffect(() => {
+    if (hasUnnamed) void workDesk.refresh();
+  }, [hasUnnamed, stand]);
   return { ends, settle: taskEnds.settle };
 }
