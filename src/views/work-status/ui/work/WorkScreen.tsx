@@ -64,7 +64,7 @@ import type { TaskSpell } from './TaskState';
 import { TalkSwitch } from './talk/TalkSwitch';
 import { useAgentTalk, useRowStanding } from './talk/use-agent-talk';
 import { TaskStage } from './TaskStage';
-import { GoOnRows } from './start/GoOnRows';
+import { RecentWork, type RecentTask } from './start/RecentWork';
 import { PlaceMeeting } from './start-place';
 import { ProjectStage } from './terminals/ProjectStage';
 import { ProjectTabs, useTerminalTab } from './terminals/ProjectTabs';
@@ -167,6 +167,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const opensFirst = selectedTask ?? named ?? longestWait ?? state.open ?? lastTaskOf(lastTask, state.tasks ?? [])?.id ?? newest;
   // Of the form on the page; `null` until something was chosen, so a first arrival is told from a pane that emptied by itself.
   const [presses, setPresses] = useState<number | null>(null);
+  const [recentChosen, setRecentChosen] = useState<string | null>(null);
   // A choice made on another screen is followed once: a session Monitor later finds in another folder moves no view.
   const followed = useRef<string | null>(null);
   const selectedKey = selected?.key ?? null;
@@ -321,7 +322,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   }, [task]);
   const standings = useSyncExternalStore(pageAsks.subscribe, () => pageAsks.read().standings);
   useEffect(() => answeredAgentsOf(work.rows, standings).forEach(desk.sawAnswer));
-  const changesOf = useTaskChanges(monitor, work.rows, task, standings);
+  const changesOf = useTaskChanges(monitor, work.rows, task?.repository ?? (isStartShown ? project : root), standings);
   const { docs } = useOpenFolderManifest();
   const titles = useMemo(() => new Map(docs.map(({ slug, title }) => [slug, title])), [docs]);
   const titleOf = (note: string) => titles.get(note) || note;
@@ -473,7 +474,6 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     onOutside: (worktree, repository) => arrivingSession.write({ worktree, repository, isOfOpenFolder: repository === monitor.root }),
   };
   const projectNameOf = (path: string) => projects?.nameOf(path) ?? folderName(path);
-  const tasksOn = new Set((state.tasks ?? []).map(({ branch }) => branch));
   // A session of the list says itself what its worktree holds.
   const listedIn = new Set([...work.elsewhere, ...work.rows.flatMap(({ session }) => (session ? [session] : []))].flatMap(({ agent }) => agent.worktreeId ?? []));
   const { accounts } = useStartAccounts(isUsable ? root : null);
@@ -499,11 +499,51 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
       desk.terminal(terminal).focus();
     },
   });
+  const recentTasksOf = (at: string): RecentTask[] => work.rows.flatMap((row) => {
+    if (row.kind !== 'task' || row.task.phase.is !== 'ready' || state.takenOffAtMs[row.key] !== undefined) return [];
+    const { task: one } = row;
+    if (!standsIn(one.repository, at) && !standsIn(at, one.repository)) return [];
+    const stands = standsOf(row);
+    const waits = stands?.is === 'waits' || waitsForPerson(row.session) || openAsks.some((ask) => ask.task === row.key);
+    const read = changesOf(one);
+    const end = cameOfTasks.get(row.key);
+    return [{
+      id: row.key,
+      branch: one.branch,
+      name: nameOf(row),
+      task: one,
+      isAtRest: !waits && !state.stopping.has(row.key) && lostPlaceOf(one) === null && isAtRest(row.session, { of: one, spell: spellOf(row), stands }),
+      hasLanded: read === null ? null : read.kind === 'read' && read.landed === 'whole',
+      atMs: end ? Date.parse(end.came.at) : one.startedAt,
+      changes: read,
+      end,
+      left: leftAt(one.folder, monitor)[0] ?? null,
+      baseBranch: monitor.baseBranch ?? 'main',
+    }];
+  });
   const below = (form: WorktreeForm) => {
     if (form.place === null || form.unusable !== undefined) return null;
     if (form.box.place && form.press.does === 'create' && !form.box.opensTerminalOnly) return <PlaceMeeting project={form.place} place={form.box.place} onOpenTask={newWorktree.onTask} />;
-    const isRead = standsIn(form.place, root) || standsIn(root, form.place);
-    return <GoOnRows form={form} worktrees={isRead ? monitor.worktrees.filter(({ id }) => !listedIn.has(id)) : []} tasksOn={tasksOn} baseBranch={monitor.baseBranch ?? 'main'} onChosen={() => setPresses((before) => (before ?? 0) + 1)} nowMs={nowMs} />;
+    const { place: at } = form;
+    const isRead = standsIn(at, root) || standsIn(root, at);
+    return (
+      <RecentWork
+        key={at}
+        form={form}
+        worktrees={isRead ? monitor.worktrees.filter(({ id }) => !listedIn.has(id)) : []}
+        tasks={recentTasksOf(at)}
+        commitsOf={(id) => (monitor.activity.get(id)?.commits ?? []).map(({ subject }) => subject)}
+        titleOf={titleOf}
+        onChosen={() => setPresses((before) => (before ?? 0) + 1)}
+        onOpenTask={(one) => {
+          newWorktree.onTask(one.id);
+          if (canGoOn(one)) void desk.continueTask(one.id);
+        }}
+        chosen={recentChosen}
+        onChoose={setRecentChosen}
+        nowMs={nowMs}
+      />
+    );
   };
   const focusTab = () => {
     const now = task && (shownPlainOf(task, desk.read().shown) ?? stageTerminalOf(task));
@@ -650,7 +690,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
             ) : isNothingChosen ? (
               <>
                 {isStartShown ? (
-                  <NewWorktreeStage testId="work-new-task">
+                  <NewWorktreeStage testId="work-new-task" isWide>
                     {/* On arrival the sentence has the typing focus, as from a press; the first press on New then counts as another. */}
                     <DeskForm {...newWorktree} presses={presses === null ? 1 : presses && presses + 1} below={below} nowMs={nowMs} />
                   </NewWorktreeStage>

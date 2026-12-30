@@ -997,13 +997,17 @@
       "shrink": "返回开始页面",
       "chooseAccount": "选择账户",
       "chooseAccountFirst": "这个项目使用的账户不在列表中。选择账户后即可开始。",
-      "goOnTitle": "未完成的工单和分支",
       "wordsReplaced": "你写的内容已替换为工单 {ticket} 的句子",
-      "goOnTicket": "工单 {ticket} 的未完成项",
-      "goOnPoints": "{count, number} 项",
-      "goOnBranch": "尚未进入 {base} 的分支",
       "goOnCommits": "{count, number} 个提交",
-      "goOnWords": "请完成工单 {ticket} 的剩余项：{title}"
+      "goOnWords": "请完成工单 {ticket} 的剩余项：{title}",
+      "recent": "最近的工作",
+      "toGoOn": "待继续",
+      "finished": "已完成",
+      "open": "打开",
+      "leftPoints": "剩余 {count, number} 项",
+      "openPoints": "剩余项",
+      "ticket": "工单 {ticket}",
+      "more": "再显示 {count, number} 项"
     },
     "list": {
       "projects": "项目",

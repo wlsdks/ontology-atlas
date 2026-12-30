@@ -997,13 +997,17 @@
       "shrink": "시작 화면으로 돌아가기",
       "chooseAccount": "계정 고르기",
       "chooseAccountFirst": "이 프로젝트가 쓰던 계정이 목록에 없어요. 계정을 고르면 시작할 수 있어요.",
-      "goOnTitle": "남은 티켓과 브랜치",
       "wordsReplaced": "쓴 글을 티켓 {ticket}의 문장으로 바꿨어요",
-      "goOnTicket": "티켓 {ticket}에 남은 항목",
-      "goOnPoints": "{count, number}개",
-      "goOnBranch": "{base}에 아직 없는 브랜치",
       "goOnCommits": "커밋 {count, number}개",
-      "goOnWords": "티켓 {ticket}에 남은 항목을 마저 해 주세요: {title}"
+      "goOnWords": "티켓 {ticket}에 남은 항목을 마저 해 주세요: {title}",
+      "recent": "최근 작업",
+      "toGoOn": "이어 할 일",
+      "finished": "끝낸 일",
+      "open": "열기",
+      "leftPoints": "남은 항목 {count, number}",
+      "openPoints": "남은 항목",
+      "ticket": "티켓 {ticket}",
+      "more": "{count, number}개 더 보기"
     },
     "list": {
       "projects": "프로젝트",
