@@ -74,7 +74,9 @@ const agentOf = ({ row }: BoardAgent): RunningAgent | null => row.session?.agent
 function worksNow({ doing, ...board }: BoardAgent, nowMs: number): Now {
   const agent = agentOf({ doing, ...board });
   if (doing === 'unheard') return { is: 'unheard' };
-  if (agent === null || doing === 'starts' || doing === 'runs') return { is: doing === 'starts' ? 'starts' : 'runs' };
+  if (doing === 'starts' || doing === 'runs') return { is: doing };
+  // Its terminal says that it works; what at is read only from a session.
+  if (agent === null) return { is: 'works' };
   if (agent.state === 'quiet') return { is: 'quiet', sinceMs: agent.lastSignAtMs };
   if (!agent.isListed && agent.tool !== 'atlas') return { is: 'runs' };
   if (agent.line.kind === 'step' && agent.line.noCpuSinceMs !== null) return { is: 'still', sinceMs: agent.line.noCpuSinceMs };
