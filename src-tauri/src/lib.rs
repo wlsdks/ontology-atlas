@@ -631,6 +631,14 @@ fn new_projects_of<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> git_history:
     git_history::reads::Reads::beside(projects)
 }
 
+/// The acts that clone or make a project, in a place that a test planted.
+#[cfg(all(test, unix))]
+fn register_new_projects_in(place: &std::path::Path, catalogue: &mut act_door::CatalogueBuilder) {
+    let projects = NewProjects::default();
+    assert!(projects.take_place(place));
+    git_history::operations::register(catalogue, &git_history::reads::Reads::beside(projects));
+}
+
 fn what_goes_on_here<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
 ) -> compositions::ended_sessions::reads::Reads {

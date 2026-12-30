@@ -4,7 +4,6 @@ use std::fs;
 use std::path::PathBuf;
 
 use act_door::{CatalogueBuilder, Door};
-use git_history::NewProjects;
 use serde_json::json;
 
 use super::branch_scenes::git;
@@ -37,8 +36,6 @@ pub(super) fn new_project_scene(act: &str, door: Door) -> Scene {
     );
     test_git_settings::write_stand_in(&programs.join("git"), &program);
 
-    let projects = NewProjects::default();
-    assert!(projects.take_place(&place));
     let (made, mut input) = if act == "new_project_clone" {
         (place.join("shop"), json!({ "address": ADDRESS }))
     } else {
@@ -46,7 +43,7 @@ pub(super) fn new_project_scene(act: &str, door: Door) -> Scene {
     };
     input["folder"] = json!(made);
     let mut catalogue = CatalogueBuilder::with_door(door);
-    git_history::operations::register(&mut catalogue, &git_history::reads::Reads::beside(projects));
+    crate::register_new_projects_in(&place, &mut catalogue);
     Scene {
         catalogue,
         input,
