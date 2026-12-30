@@ -30,13 +30,25 @@ export type TalkRow =
   /** `added` is the request for a report that Atlas put behind the person's words. */
   | { kind: 'person'; id: string; text: string; added: string | null }
   | { kind: 'words'; id: string; text: string }
-  | { kind: 'steps'; id: string; kinds: readonly StepsOfKind[] }
+  /** What was done after one sentence of the agent. */
+  | StepsRow
   | { kind: 'picks'; id: string; picks: readonly { question: string; answer: string }[] }
   | { kind: 'record'; id: string; said: 'refused' | 'asked'; about: string; isBackInTerminal: boolean }
   /** `became` is `asked` where nobody can tell what was answered. */
   | { kind: 'plan'; id: string; became: 'planAllowed' | 'planKept' | 'asked'; about: string; plan: string; isBackInTerminal: boolean }
   /** `from` and `to` are the times it lies between, as far as they are known. */
   | { kind: 'gap'; id: string; from: string | null; to: string | null };
+
+export interface StepsRow {
+  kind: 'steps';
+  id: string;
+  /** The sentence that says what they are for; `null` where the agent said none, or more than one line can hold. */
+  said: string | null;
+  /** The steps that are over, by what they did. */
+  kinds: readonly StepsOfKind[];
+  /** Every step in the order they began, one that runs too. */
+  steps: readonly StepLine[];
+}
 
 /** What was said and done from one message to the agent to the next. */
 export interface TalkGroup {
@@ -46,12 +58,16 @@ export interface TalkGroup {
   rows: readonly TalkRow[];
   /** The row of the answer its turn ended with; `null` while the turn runs, and where it ended without one. */
   answer: string | null;
+  /** When its turn was answered, and how long that took from the message on. */
+  end: { at: string; tookMs: number | null } | null;
+  /** Its turn runs, or waits for the person. */
+  isOpen: boolean;
 }
 
 const ACT_OF: Record<Does, Act> = { change: 'changed', run: 'ran', read: 'read', search: 'used', agent: 'used', other: 'used' };
 export const actOf = ({ does }: Pick<Step, 'does'>): Act => ACT_OF[does];
 
-const fileName = (path: string): string => path.slice(path.lastIndexOf('/') + 1) || path;
+export const fileName = (path: string): string => path.slice(path.lastIndexOf('/') + 1) || path;
 const distinct = (names: readonly string[]): string[] => [...new Set(names)];
 const isDone = ({ body }: StepLine): boolean => body.state === 'done';
 const lengthOf = ({ body: { startedAt, endedAt } }: StepLine): number => (startedAt === null || endedAt === null ? -1 : Date.parse(endedAt) - Date.parse(startedAt));
@@ -98,10 +114,11 @@ function rowOf(key: string, act: Act, own: readonly StepLine[], since: readonly 
   return { key, act, ...named(act, own), failed: failed.length, passedSince, lines: linesOf(act, own), steps: own };
 }
 
-const kindsOf = (steps: readonly StepLine[]): StepsOfKind[] =>
+/** `since`: every step of the turn that came after these. */
+const kindsOf = (steps: readonly StepLine[], since: readonly StepLine[]): StepsOfKind[] =>
   ACTS.flatMap((act) => {
     const own = steps.filter(({ body }) => actOf(body.step) === act);
-    return own.length === 0 ? [] : [rowOf(act, act, own)];
+    return own.length === 0 ? [] : [rowOf(act, act, own, since)];
   });
 
 /** One subagent's steps in the order they were done, those of one kind in a row as one: it says no words between them. */
@@ -167,21 +184,53 @@ function wordsRows(id: string, saidAt: string | null, { text, heard }: Extract<L
 /** Whether the row of the answer says what became of the step it was asked for. */
 const tellsOfStep = ({ asked, answer }: AnswerBody): boolean => asked.kind === 'plan' || answer.kind === 'refused' || answer.kind === 'chose' || (answer.kind === 'elsewhere' && asked.kind === 'choice');
 
+/** Longer than this a sentence is read as text and heads no row. */
+const LONGEST_SENTENCE = 160;
+const BEGINS_A_BLOCK = /^(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|>|\||```|~~~)/;
+const HOLDS_A_LINK = /\]\(|https?:/;
+
+/** A single line of prose, which can stand as the head of what was done after it. */
+function sentenceOf(text: string): string | null {
+  const said = text.trim();
+  return said === '' || said.length > LONGEST_SENTENCE || said.includes('\n') || BEGINS_A_BLOCK.test(said) || HOLDS_A_LINK.test(said) ? null : said;
+}
+
+const isRunning = ({ body }: StepLine): boolean => body.state === 'runs';
+
+/** A sentence heads the steps that follow it. One that nothing was done after is read as text, unless the agent may still do it. */
+function headed(rows: readonly TalkRow[], isOver: boolean): TalkRow[] {
+  const made: TalkRow[] = [];
+  rows.forEach((row, at) => {
+    const last = made.at(-1);
+    if (row.kind === 'steps' && last?.kind === 'steps' && last.said !== null && last.steps.length === 0) {
+      made[made.length - 1] = { ...row, id: last.id, said: last.said };
+      return;
+    }
+    const said = row.kind === 'words' && !(isOver && at === rows.length - 1) ? sentenceOf(row.text) : null;
+    made.push(said === null ? row : { kind: 'steps', id: row.id, said, kinds: [], steps: [] });
+  });
+  return made.map((row, at) => (row.kind === 'steps' && row.said !== null && row.steps.length === 0 && at < made.length - 1 ? { kind: 'words', id: row.id, text: row.said } : row));
+}
+
 function rowsOf(lines: readonly TalkLine[], turn: TalkTurn | undefined): TalkRow[] {
   const told = new Set(lines.flatMap(({ body }) => (body.kind === 'answer' && body.step !== null && tellsOfStep(body) ? [body.step] : [])));
   const stateOf = new Map(lines.flatMap(({ id, body }) => (body.kind === 'step' ? [[id, body.state] as const] : [])));
+  const all = lines.filter((line): line is StepLine => line.body.kind === 'step');
   const rows: TalkRow[] = [];
   let stretch: { id: string; steps: StepLine[] } | null = null;
   const close = () => {
-    if (stretch && stretch.steps.length > 0) rows.push({ kind: 'steps', id: stretch.id, kinds: kindsOf(stretch.steps) });
+    if (stretch && stretch.steps.length > 0) {
+      const end = all.indexOf(stretch.steps.at(-1)!) + 1;
+      rows.push({ kind: 'steps', id: stretch.id, said: null, kinds: kindsOf(stretch.steps.filter((line) => !isRunning(line)), all.slice(end)), steps: stretch.steps });
+    }
     stretch = null;
   };
-  for (const { id, turn: ofTurn, saidAt, body } of lines) {
+  for (const line of lines) {
+    const { id, saidAt, body } = line;
     if (body.kind === 'step') {
       // Its id is that of its first step, shown yet or not, so a row stays the same one while steps end.
       stretch ??= { id, steps: [] };
-      // One that runs stands at the foot.
-      if (body.state !== 'runs' && !told.has(id)) stretch.steps.push({ id, turn: ofTurn, saidAt, body });
+      if (!told.has(id)) stretch.steps.push(line as StepLine);
       continue;
     }
     const own: TalkRow[] =
@@ -194,7 +243,7 @@ function rowsOf(lines: readonly TalkLine[], turn: TalkTurn | undefined): TalkRow
     rows.push(...own);
   }
   close();
-  return rows;
+  return headed(rows, turn === undefined || turn.ended !== null);
 }
 
 /** The lines parted before each message that begins a turn, and where a turn begins without one. */
@@ -211,20 +260,25 @@ function parted(lines: readonly TalkLine[]): TalkLine[][] {
   return parts;
 }
 
-interface HeldGroup { lines: readonly TalkLine[]; ended: string | undefined; group: TalkGroup }
-const isSame = (held: HeldGroup, lines: readonly TalkLine[], ended: string | undefined) =>
-  held.ended === ended && held.lines.length === lines.length && held.lines.every((line, at) => line === lines[at]);
+/** When a turn was answered, and how long it took from the message that asked. */
+export function endOf(turn: TalkTurn | undefined): TalkGroup['end'] {
+  if (turn === undefined || turn.endedAt === null) return null;
+  return { at: turn.endedAt, tookMs: turn.askedAt === null ? null : Math.max(0, Date.parse(turn.endedAt) - Date.parse(turn.askedAt)) };
+}
 
-const isSameSteps = (before: readonly StepsOfKind[], now: readonly StepsOfKind[]) =>
-  before.length === now.length &&
-  before.every(({ act, steps }, at) => act === now[at]!.act && steps.length === now[at]!.steps.length && steps.every(({ body }, step) => body === now[at]!.steps[step]!.body));
+interface HeldGroup { lines: readonly TalkLine[]; turn: TalkTurn | undefined; group: TalkGroup }
+const isSame = (held: HeldGroup, lines: readonly TalkLine[], turn: TalkTurn | undefined) =>
+  held.turn?.ended?.kind === turn?.ended?.kind && held.turn?.endedAt === turn?.endedAt && (held.turn === undefined) === (turn === undefined) && held.lines.length === lines.length && held.lines.every((line, at) => line === lines[at]);
+
+const isSameSteps = (before: StepsRow, now: StepsRow) =>
+  before.said === now.said && before.kinds.every(({ passedSince }, at) => passedSince === now.kinds[at]?.passedSince) && before.steps.length === now.steps.length && before.steps.every(({ id, body }, at) => id === now.steps[at]!.id && body === now.steps[at]!.body);
 
 /** Rows whose steps did not change keep the object they were drawn from, so one more word draws one row. */
 function kept(before: readonly TalkRow[], now: TalkRow[]): TalkRow[] {
   const steps = new Map(before.flatMap((row) => (row.kind === 'steps' ? [[row.id, row] as const] : [])));
   return now.map((row) => {
     const same = row.kind === 'steps' ? steps.get(row.id) : undefined;
-    return same && row.kind === 'steps' && isSameSteps(same.kinds, row.kinds) ? same : row;
+    return same && row.kind === 'steps' && isSameSteps(same, row) ? same : row;
   });
 }
 
@@ -239,14 +293,14 @@ export function createTalkGroups(): (talk: Pick<TalkView, 'lines' | 'turns'>) =>
       const turn = turnOf.get(part.findLast((line) => line.turn !== null)?.turn ?? '');
       const before = held.get(first.id);
       const opening = first.body.kind === 'person' ? ownWords(first.body) : null;
-      const ended = turn?.ended?.kind;
-      if (before && isSame(before, part, ended)) {
+      if (before && isSame(before, part, turn)) {
         next.set(first.id, before);
         continue;
       }
       const rows = kept(before?.group.rows ?? [], rowsOf(part, turn));
       const last = rows.at(-1);
-      next.set(first.id, { lines: part, ended, group: { id: first.id, opening, rows, answer: ended === 'whole' && last?.kind === 'words' ? last.id : null } });
+      const answer = turn?.ended?.kind === 'whole' && last?.kind === 'words' ? last.id : null;
+      next.set(first.id, { lines: part, turn, group: { id: first.id, opening, rows, answer, end: answer === null ? null : endOf(turn), isOpen: turn !== undefined && turn.ended === null } });
     }
     held = next;
     return [...next.values()].map(({ group }) => group);

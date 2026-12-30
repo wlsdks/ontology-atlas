@@ -22,6 +22,8 @@ export interface WhatCameBlockProps {
   isBack?: boolean;
   /** That agent is at a turn now. */
   isWorking?: boolean;
+  /** The conversation beside it shows the agent's last words, so the same words begin folded here. */
+  isSaidBeside?: boolean;
   /** Whose words they are. */
   nowMs: number;
   /** The files that can be opened from the words. */
@@ -37,17 +39,19 @@ export function WhatCameBlock(props: WhatCameBlockProps) {
   return <OneEnd key={props.end.came.id} {...props} />;
 }
 
-function OneEnd({ end: { came, report: asked }, isBack = false, isWorking = false, nowMs, files, titleOf, onSettle }: WhatCameBlockProps) {
+function OneEnd({ end: { came, report: asked }, isBack = false, isWorking = false, isSaidBeside = false, nowMs, files, titleOf, onSettle }: WhatCameBlockProps) {
   const t = useTranslations('workStatus.startWork.came');
   const { id, told } = came;
-  const [isOpen, setIsOpen] = useState(came.settled !== 'put-away');
+  const isRepeated = isSaidBeside && told.kind === 'words';
+  const [pressed, setPressed] = useState<boolean | null>(null);
+  const isOpen = pressed ?? (came.settled !== 'put-away' && !isRepeated);
   const [isRead, setIsRead] = useState(came.settled !== 'not');
-  useReadInSight(isOpen && !isRead, () => {
+  useReadInSight((isOpen || isRepeated) && !isRead, () => {
     setIsRead(true);
     onSettle(id, 'read');
   });
   const press = () => {
-    setIsOpen(!isOpen);
+    setPressed(!isOpen);
     setIsRead(true);
     if (isOpen && came.settled !== 'put-away') onSettle(id, 'put-away');
   };

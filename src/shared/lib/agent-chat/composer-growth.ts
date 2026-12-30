@@ -61,6 +61,7 @@ export interface ComposerGrowth {
 export function composerGrowth(
   metrics: ComposerMetrics,
   maxRows: number = COMPOSER_MAX_ROWS,
+  minRows: number = COMPOSER_MIN_ROWS,
 ): ComposerGrowth | null {
   const { lineHeight, paddingBlock, borderBlock, contentHeight } = metrics;
   if (!Number.isFinite(lineHeight) || lineHeight <= 0) return null;
@@ -68,10 +69,10 @@ export function composerGrowth(
   if (!Number.isFinite(contentHeight) || contentHeight <= 0) return null;
 
   // A cap below the starting size would make the growing input shrink instead.
-  const cap = Math.max(COMPOSER_MIN_ROWS, Math.floor(maxRows));
+  const cap = Math.max(minRows, Math.floor(maxRows));
   const textHeight = contentHeight - paddingBlock;
   const wanted = Math.max(1, Math.round(textHeight / lineHeight));
-  const rows = Math.min(Math.max(wanted, COMPOSER_MIN_ROWS), cap);
+  const rows = Math.min(Math.max(wanted, minRows), cap);
   return {
     height: rows * lineHeight + paddingBlock + borderBlock,
     rows,

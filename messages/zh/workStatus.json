@@ -1096,7 +1096,7 @@
     "usedTools": "使用工具 {count, number} 次",
     "andMore": "另有 {count, number} 个",
     "failedCount": "{count, number} 个失败",
-    "failedThenPassed": "{count, number} 个失败，之后通过",
+    "failedThenPassed": "失败 {count, number} 次后通过",
     "ran": "运行",
     "changed": "更改",
     "read": "读取",
@@ -1109,7 +1109,10 @@
       "earlier": "这段对话有一部分不在这里。",
       "gap": "{from} 到 {to} 的对话不在这里。",
       "gapAround": "{time} 前后的部分对话不在这里。"
-    }
+    },
+    "files": "{count, number} 个文件",
+    "before": "之前的 {count, number} 步",
+    "outputGone": "内容没有保留下来。"
   },
   "pass": {
     "copy": "复制",

@@ -20,34 +20,40 @@ const talk = (page: Page) => page.getByTestId("work-talk");
 const scroller = (page: Page) => page.getByTestId("talk-scroller");
 const box = (page: Page) => page.getByTestId("talk-box-text");
 const seat = (page: Page) => page.getByTestId("talk-seat");
+/** What the agent is at, or did last. */
+const atWork = (page: Page) => page.getByTestId("talk-steps").last();
+const foot = (page: Page) => page.getByTestId("talk-answer-foot").last();
 const terminal = (page: Page) => page.getByTestId("work-agent").locator("textarea.xterm-helper-textarea");
 const calls = async (page: Page, command: string) => (await bridgeCalls(page)).invoked.filter((each) => each.command === command).length;
 const fromEnd = (page: Page) => scroller(page).evaluate((box) => Math.round(box.scrollHeight - box.clientHeight - box.scrollTop));
 const stood = (page: Page) => page.waitForTimeout(600); // measurement window: a card takes no press before that time
 const line = (id: string, body: TalkLine["body"], turn = "two"): TalkLine => ({ id, turn, saidAt: new Date().toISOString(), body });
 
-test("shows what was said and done, opens a step to its output, and folds the step that ends", async ({ page }) => {
+test("shows what was said and done, opens a row to what the terminal showed, and folds the one that ends", async ({ page }) => {
   const now = shopTalk("en");
   await openTalk(page, { talk: now });
   const tell = teller(page, now);
-  await expect(seat(page)).toContainText(PICTURES);
+  await expect(atWork(page).getByTestId("talk-step").last(), "what it is at stands open").toContainText(PICTURES);
+  await expect(seat(page), "and is said once").toHaveCount(0);
   await expect(page.getByTestId("talk-person").last()).toHaveText(SAID.en.second);
-  const commands = page.getByTestId("talk-steps").and(page.locator("[data-act=ran]"));
-  await expect(commands.nth(2)).toHaveAccessibleName(/^Ran 6 commands, pnpm exec vitest run src\/mail/);
-  await expect(commands.nth(2)).toContainText("1 failed");
-  const top = (await commands.nth(2).boundingBox())!.y;
-  await commands.nth(2).click();
-  await page.getByTestId("talk-step").getByRole("button", { name: /^Ran, pnpm exec vitest run src\/mail, failed$/ }).click();
-  await expect(page.getByTestId("talk-output")).toContainText("expected 'NaN' to be '55,000'");
-  await expect(page.getByTestId("talk-output-kept")).toHaveText("Only the last 14 lines are kept.");
-  expect((await commands.nth(2).boundingBox())!.y, "a pressed row stays where it is").toBeCloseTo(top, 0);
+  const row = page.getByTestId("talk-steps").filter({ hasText: "1 failed, then passed" });
+  const head = row.getByRole("button").first();
+  await expect(head).toHaveAttribute("aria-expanded", "false");
+  const top = (await head.boundingBox())!.y;
+  await head.click();
+  await expect(row.getByTestId("talk-step").filter({ hasText: "failed" })).toContainText("pnpm exec vitest run src/mail");
+  expect((await head.boundingBox())!.y, "a pressed row stays where it is").toBeCloseTo(top, 0);
+  const failed = row.getByTestId("talk-step").filter({ hasText: "failed" });
+  await expect(failed.getByTestId("talk-output"), "the end of what it gave back comes with the row").toContainText("1 failed | 27 passed");
+  await failed.getByRole("button").click();
+  await expect(failed.getByTestId("talk-output")).toContainText("expected 'NaN' to be '55,000'");
+  await expect(failed.getByTestId("talk-output-kept")).toHaveText("Only the last 14 lines are kept.");
 
-  await expect(commands.last()).toHaveAccessibleName(/^Ran 2 commands/);
   const at = new Date().toISOString();
-  await tell({ kind: "step-became", id: "live", state: "done", startedAt: at, endedAt: at, returned: "nothing" });
-  await expect(seat(page)).toHaveText("Working");
-  await expect(commands.last()).toHaveAccessibleName(/^Ran 1 command,/);
-  await expect(page.getByTestId("talk-output"), "an opened row stays open").toBeVisible();
+  await tell({ kind: "step-became", id: "live", state: "done", startedAt: at, endedAt: at, returned: "nothing" }, { kind: "added", before: null, line: line("w8", words("The pictures are new. I will look at them.")) });
+  await expect(atWork(page)).toContainText("The pictures are new.");
+  await expect(page.getByTestId("talk-steps").filter({ hasText: SAID.en.pictures }).getByRole("button").first(), "one that is over folds").toHaveAttribute("aria-expanded", "false");
+  await expect(head, "one the person opened stays open").toHaveAttribute("aria-expanded", "true");
 });
 
 test("turns to the terminal and back by its key and its switch, sends nothing and moves nothing", async ({ page }) => {
@@ -88,12 +94,12 @@ test("answers a question from the conversation, and the next one from the termin
   await askNow(page, ask);
   const card = talk(page).getByTestId("work-ask");
   await expect(card.getByTestId("work-ask-text")).toContainText(PICTURES);
-  await expect(seat(page)).toHaveCount(0);
+  await expect(atWork(page), "the row says that it waits").toContainText("Needs you");
   await stood(page);
   await card.getByTestId("work-ask-allow").click();
   await tell({ kind: "ask-over", id: ask.id }, { kind: "stands", stands: "works" });
   await expect(card).toHaveCount(0);
-  await expect(seat(page)).toContainText(PICTURES);
+  await expect(atWork(page)).toContainText(PICTURES);
   await expect(box(page), "the keyboard goes back to the box").toBeFocused();
 
   await page.keyboard.press(TURN_CONVERSATION);
@@ -135,7 +141,7 @@ test("loads earlier parts above without moving what is read, and says where ther
   const first = page.getByTestId("talk-person").filter({ hasText: SAID.en.first });
   await scroller(page).evaluate((box) => box.scrollTo(0, 200));
   const y = (await first.boundingBox())!.y;
-  await expect(page.getByTestId("talk-words").filter({ hasText: "Earlier 7." })).toHaveCount(1);
+  await expect(page.getByText("Earlier 7.")).toHaveCount(1);
   expect((await first.boundingBox())!.y).toBeCloseTo(y, 0);
   await expect(page.getByTestId("talk-earlier")).toHaveText("The earlier conversation is not here. Look in the terminal.");
 });
@@ -152,7 +158,7 @@ test("shows what happened while the person was on another screen", async ({ page
   const now = shopTalk("en");
   await openTalk(page, { talk: now, height: 420 });
   const tell = teller(page, now);
-  await expect(seat(page)).toContainText(PICTURES);
+  await expect(atWork(page)).toContainText(PICTURES);
   await page.getByTestId("app-nav-rail").getByRole("link", { name: "Wiki" }).click();
   await expect(talk(page)).toHaveCount(0);
   const end = answeredTalk("en");
@@ -163,8 +169,7 @@ test("shows what happened while the person was on another screen", async ({ page
     { kind: "stands", stands: "answered" },
   );
   await page.goBack();
-  await expect(seat(page)).toContainText("Finished at");
-  await expect(seat(page)).toContainText("3 files this time");
+  await expect(foot(page)).toContainText("Finished at");
   const answer = page.getByTestId("talk-words").last();
   const [box, view] = [(await answer.boundingBox())!, (await scroller(page).boundingBox())!];
   expect(box.height, "an answer longer than the view").toBeGreaterThan(view.height);
@@ -232,7 +237,7 @@ test("keeps a plan the person agreed to, to be read again", async ({ page }) => 
     { kind: "added", before: null, line: line("plan-ask", { kind: "answer", step: "plan-step", helper: null, asked: { kind: "plan", plan: "# Move the rule\n\n1. Read `src/total.mjs`" }, answer: { kind: "allowed" } }) },
   );
   const plan = page.getByTestId("talk-plan");
-  await expect(plan).toContainText("Going ahead with the plan");
+  await expect(plan).toContainText("Go ahead");
   await expect(talk(page)).not.toContainText("ExitPlanMode");
   await plan.getByRole("button").click();
   await expect(page.getByTestId("talk-plan-text")).toContainText("Read src/total.mjs");
@@ -264,7 +269,7 @@ test("tells one state in the open task's row and at the foot of its conversation
 
   const end = answeredTalk("en");
   await tell({ kind: "ask-over", id: askOf("choice").id }, { kind: "turned", turn: end.turns[1]! }, { kind: "stands", stands: "answered" });
-  await expect(seat(page)).toContainText("Finished at");
+  await expect(foot(page)).toContainText("Finished at");
   await expect(row.locator("[data-glyph]")).toHaveAttribute("data-glyph", "done");
   await expect(row.getByTestId("work-task-state")).toHaveText("finished 1 min ago");
   expect(await names()).toEqual(order);
@@ -291,16 +296,15 @@ test("sends what is written in the box, shows it until it is said back, and queu
   await openTalk(page, { talk: now });
   const tell = teller(page, now);
   await expect(box(page)).toBeFocused();
-  await expect(seat(page), "the next message goes into the box").not.toContainText("Open the terminal");
+  await expect(page.getByTestId("talk-open-terminal"), "the next message goes into the box").toHaveCount(0);
   await page.keyboard.type("Take the pictures again.");
   await page.keyboard.press("Shift+Enter");
   await page.keyboard.type("In WebKit.");
-  await expect(seat(page)).toContainText("Finished at");
+  await expect(foot(page)).toContainText("Finished at");
   await page.getByTestId("talk-box-send").click();
   await expect(box(page)).toHaveValue("");
   await expect(box(page), "the next words go on in the box").toBeFocused();
-  await expect(underWay(page)).toHaveText("Take the pictures again.\nIn WebKit.");
-  await expect(seat(page), "that was the turn before").toHaveCount(0);
+  await expect(underWay(page)).toContainText("Take the pictures again.\nIn WebKit.");
   await expect.poll(() => fromEnd(page)).toBeLessThanOrEqual(1);
   const [message] = await sent(page);
   expect(message).toMatchObject({ terminal: AGENT_TERMINAL, text: "Take the pictures again.\nIn WebKit." });
@@ -394,7 +398,7 @@ test("gives words back that never left the page, and none that may have arrived"
   await box(page).press("Enter");
   const third = (await sent(page))[2]!;
   await tell({ kind: "sending", message: { ...third, state: { kind: "not-told" } } });
-  await expect(underWay(page)).toHaveText(/^Written since\.This may not have arrived\. Look at the terminal before sending again\./);
+  await expect(underWay(page)).toContainText(/Written since\.This may not have arrived\. Look at the terminal before sending again\./);
   await expect(box(page)).toHaveValue("");
 });
 

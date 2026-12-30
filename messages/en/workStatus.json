@@ -1109,7 +1109,10 @@
       "earlier": "Part of this conversation is not here.",
       "gap": "{from} to {to} is missing here.",
       "gapAround": "Something around {time} is missing here."
-    }
+    },
+    "files": "{count, plural, one {# file} other {# files}}",
+    "before": "{count, plural, one {# earlier step} other {# earlier steps}}",
+    "outputGone": "What it gave back is not kept."
   },
   "pass": {
     "copy": "Copy",

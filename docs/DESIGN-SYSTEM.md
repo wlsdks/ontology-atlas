@@ -125,7 +125,7 @@ For one question that has several answers and that a person settles. Used by Org
 
 ### A request and its work
 
-For a talk with an agent, where the work matters more than the talk. Used by the chat panel (`TranscriptRows.tsx`) and the talk of a task in Work (`TalkGroupRows.tsx`); the parts are in `src/shared/ui/agent-dock/`.
+For a talk with an agent, where the work matters more than the talk. Used by the chat panel (`TranscriptRows.tsx`); the parts are in `src/shared/ui/agent-dock/`.
 
 | Part | Rule |
 |---|---|
@@ -134,6 +134,21 @@ For a talk with an agent, where the work matters more than the talk. Used by the
 | Opened step | Its lines under its row on the same ground, mono. Added lines take primary ink with the new words on `--color-success-a20`, removed ones tertiary. No bands of colour. |
 | Answer | Free under the body in primary ink, its text on the edge of the body's text, its code as wide as the body. |
 | Next steps | Small outlined buttons under an answer; the rows of one body at rest. |
+
+### A talk over a terminal
+
+For the talk of a task in Work (`TalkGroupRows.tsx`): the person's words stand out, the agent's sentences are a list of what it did, and each opens onto the terminal below them.
+
+| Part | Rule |
+|---|---|
+| Two edges | Words begin and end at the column (`COLUMN_CLASS`). Every box, the composer too, reaches 1rem beyond it on both sides (`BOXES_CLASS`) with `--radius-panel` corners, so the words inside a box stand in line with the words outside. |
+| The person | `PersonWords`: `me` at the left in 13px, then a `--color-overlay-3` box as wide as the words. A short request is set as a title, a longer one as text. The one filled thing at rest. |
+| A sentence and its work | `RowFrame`, at least 40px: chevron, the sentence, and at the right what came of it. A thin line parts the rows. Without a sentence the row takes what its steps say they are for, then their files or command. |
+| Opened | The row and what it opens to become one block on `--terminal-ground`: commands, files and output in the terminal's letters, our own words in the page's. Height and ground move in `--motion-settle`. |
+| Inside it | Two inks: commands and changed files bright, what was read and every output dim. Files read one after another are one line. One output stands open, the last paragraph of the last command's; it hangs under its command. Figures and outcomes stand at the right edge, under those of the row. |
+| At work | Only the row the agent is at stands open. It folds when it ends, unless the person opened it. |
+| Failure | Red only for the last thing done. One that passed later says so in one calm line. |
+| Answer | Free on the page. Its end under it: when, how long, and what a person does with it as icons. |
 
 ## Surfaces and hierarchy
 

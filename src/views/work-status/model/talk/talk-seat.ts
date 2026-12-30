@@ -1,6 +1,6 @@
 import type { FailedBy, OpenAsk, TalkTurn, TalkView } from '@/shared/contract/task-asks';
 
-import { aboutStep, type StepLine } from './talk-rows';
+import { aboutStep, endOf, type StepLine } from './talk-rows';
 
 /** What a person can do something about, by what they would do. */
 export type FailureHelp = 'usageLimit' | 'signIn' | 'payment' | 'tooLong';
@@ -41,10 +41,10 @@ function runningSeat(running: readonly StepLine[]): TalkSeat {
 }
 
 function answeredSeat(turn: TalkTurn | undefined): TalkSeat {
-  if (turn === undefined || turn.endedAt === null) return null;
-  const from = timeOf(turn.askedAt);
+  const end = endOf(turn);
+  if (turn === undefined || end === null) return null;
   const isCounted = turn.uncounted === 0 && turn.added + turn.removed > 0;
-  return { is: 'answered', at: turn.endedAt, tookMs: from === null ? null : Math.max(0, Date.parse(turn.endedAt) - from), files: turn.files, lines: isCounted ? { added: turn.added, removed: turn.removed } : null };
+  return { is: 'answered', ...end, files: turn.files, lines: isCounted ? { added: turn.added, removed: turn.removed } : null };
 }
 
 export function seatOf({ stands, lines, turns, asks, lastHeardAt }: TalkView, { nowMs, silentAfterMs }: { nowMs: number; silentAfterMs: number }): TalkSeat {

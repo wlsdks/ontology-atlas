@@ -21,7 +21,7 @@ import { WaitAge } from '../head/WaitingMark';
 import { SUBAGENT_GLYPH, SubagentTime } from '../result/SubagentsCard';
 import { StateGlyph } from '../StateGlyph';
 import { FOCUS_CLASS, RAISED_CLASS } from '../work-classes';
-import { StepRows } from './StepRows';
+import { KindRow } from './StepRows';
 import { COLUMN_CLASS } from './talk-classes';
 import type { TalkOf } from './use-agent-talk';
 import { useMissingKeys } from './past-talk';
@@ -114,7 +114,7 @@ export default function SubagentRecord({ of, folder, talk: store, row, place, no
           )}
           {isCut && !canLoad ? <p className="text-body leading-body text-[color:var(--color-text-secondary)]">{ofTalk(missing.earlier)}</p> : null}
           <TaskFolder value={folder}>
-            {rows.length > 0 ? <StepRows of={of} kinds={rows} isJoined={false} onPress={stay} /> : null}
+            {rows.length > 0 ? <div>{rows.map((kind) => <KindRow key={kind.key} of={of} kind={kind} onPress={stay} />)}</div> : null}
             {now ? <Now line={now} asks={row.does === 'waits'} nowMs={nowMs} /> : null}
           </TaskFolder>
         </div>

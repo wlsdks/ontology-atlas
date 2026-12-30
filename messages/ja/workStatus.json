@@ -1096,7 +1096,7 @@
     "usedTools": "ツール使用{count, number}回",
     "andMore": "ほか{count, number}件",
     "failedCount": "{count, number}件失敗",
-    "failedThenPassed": "{count, number}件失敗、その後成功",
+    "failedThenPassed": "{count, number}回失敗、その後成功",
     "ran": "実行",
     "changed": "変更",
     "read": "読取",
@@ -1109,7 +1109,10 @@
       "earlier": "この会話の一部はここにありません。",
       "gap": "{from}から{to}までの会話はここにありません。",
       "gapAround": "{time}ごろの会話の一部がここにありません。"
-    }
+    },
+    "files": "{count, number}ファイル",
+    "before": "これより前の作業{count, number}件",
+    "outputGone": "内容は残っていません。"
   },
   "pass": {
     "copy": "コピー",
