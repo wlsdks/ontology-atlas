@@ -5,7 +5,7 @@ import { cn } from '@/shared/lib/cn';
 
 import type { Unit } from '../../model/chart-choice';
 import { clock, clockMinute } from '../../model/clock';
-import { textWidth } from '../../model/lane-words';
+import { highPlace, textWidth } from '../../model/lane-words';
 import { momentAt, movedTo, type Moment, type MomentMove } from '../../model/record';
 import { usesAt, type Story } from '../../model/story';
 import { QUIET } from '../frame/Box';
@@ -17,7 +17,8 @@ import { useSlide } from './use-slide';
 const MINUTE_MS = 60_000;
 const BODY_PX = 13;
 /** This near the left edge the word of the high stands right of its line. */
-const NEAR_THE_EDGE = 150;
+/** The first time begins at the edge and the second stands about its moment: closer than this they touch. */
+const APART_FROM_THE_FIRST = 62;
 const GAP_WORDS_FROM = 120;
 
 const MOVES: Partial<Record<string, [plain: MomentMove, shifted: MomentMove]>> = {
@@ -89,7 +90,9 @@ export function TimeChart({ story, unit, minutes, width, isStale, chosen, crossh
   const reading = shown ?? moments.at(-1);
   const spoken = reading && wordsOf({ moment: reading, unit, sessions, toolUses: usesRead ? usesAt(sessions, reading.atMs) : null });
   const summary = high ? t('timeline.summary', { now: moments.at(-1)!.value.toFixed(1), high: high.moment.value.toFixed(1), time: clockMinute(high.moment.atMs) }) : name;
-  const highX = high && x(high.moment.atMs);
+  const highOf = { value: high?.moment.value.toFixed(1) ?? '', unit };
+  // Its figure is set in a heavier face, which is a little wider.
+  const place = high && highPlace(x(high.moment.atMs), width, textWidth(name, BODY_PX), textWidth(own.markup('highest', { ...highOf, figure: (words) => words }), BODY_PX) + 3);
   const parts = minutes === 5 ? 5 : 3;
   const labels = Array.from({ length: parts + 1 }, (_, index) => window.fromMs + (index * minutes * MINUTE_MS) / parts);
   return (
@@ -105,7 +108,7 @@ export function TimeChart({ story, unit, minutes, width, isStale, chosen, crossh
           return <p key={fromMs} className={cn('absolute bottom-2 px-2.5', why === 'before' ? 'text-right' : 'text-center', QUIET)} style={{ left: x(fromMs), width: room }}>{words}</p>;
         })}
       </div>
-      <p aria-hidden className={cn('pointer-events-none absolute left-3 top-1.5 whitespace-nowrap', QUIET)}>{name}</p>
+      {place?.hidesName && shown === null ? null : <p aria-hidden data-testid="timeline-name" className={cn('pointer-events-none absolute left-3 top-1.5 whitespace-nowrap', QUIET)}>{name}</p>}
       <div
         ref={slider} role="slider" tabIndex={0} aria-label={summary} aria-orientation="horizontal" aria-valuemin={window.fromMs} aria-valuemax={window.toMs} aria-valuenow={reading?.atMs ?? window.toMs}
         aria-valuetext={spoken && reading ? [clock(reading.atMs), spoken.head, ...spoken.lines.map((line) => `${line.name} ${line.value}`)].join(' · ') : undefined}
@@ -118,18 +121,18 @@ export function TimeChart({ story, unit, minutes, width, isStale, chosen, crossh
         onBlur={() => onHold(null)}
         onKeyDown={onKeyDown}
       />
-      {high === null || highX === null || shown !== null ? null : (
+      {high === null || place === null || shown !== null ? null : (
         <button type="button" data-testid="timeline-high" onClick={() => onHold(high.moment.atMs)}
           className={cn('absolute top-1.5 whitespace-nowrap rounded-micro text-body leading-body text-[color:var(--color-text-primary)] outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]', isStale && 'opacity-(--opacity-stale)')}
-          style={highX < NEAR_THE_EDGE ? { left: Math.max(highX + 6, 12 + textWidth(name, BODY_PX) + 16) } : { right: width - highX + 6 }}>
-          {own.rich('highest', { value: high.moment.value.toFixed(1), unit, figure: (words) => <b className="font-[var(--font-weight-emphasis)]">{words}</b> })}
+          style={{ left: place.left }}>
+          {own.rich('highest', { ...highOf, figure: (words) => <b className="font-[var(--font-weight-emphasis)]">{words}</b> })}
         </button>
       )}
-      {labels.map((atMs, index) => (
+      {labels.map((atMs, index) => (index === 1 && width / parts < APART_FROM_THE_FIRST ? null : (
         <span key={index} aria-hidden data-testid="timeline-time" className={cn('absolute', QUIET, index === 0 ? '' : index === parts ? '-translate-x-full' : '-translate-x-1/2')} style={{ left: x(atMs), top: CHART_HEIGHT + 6 }}>
           {index === parts ? own('now') : clockMinute(atMs)}
         </span>
-      ))}
+      )))}
     </div>
   );
 }

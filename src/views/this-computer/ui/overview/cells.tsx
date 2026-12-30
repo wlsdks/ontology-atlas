@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
-import { readsOneOrMore, type Uses } from '@/widgets/work-monitor';
+import { NOTHING, readsOneOrMore, type Uses } from '@/widgets/work-monitor';
 
 export const EMPHASIS = 'font-[var(--font-weight-emphasis)]';
 export const FOCUS = 'outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
@@ -25,6 +25,13 @@ export const Figures = ({ uses }: { uses: Uses | null }) => uses === null ? null
     <Figure value={uses.cores} className="[grid-area:cores]" />
     <Figure value={uses.gb} className="[grid-area:memory]" />
   </>
+);
+
+/** The memory of a row on the scale of the heaviest, in the place of its lane. */
+export const MemoryBar = ({ gb, most, ink }: { gb: number; most: number; ink: string }) => (
+  <span aria-hidden className="relative h-3.5 [grid-area:lane]">
+    {gb < NOTHING ? null : <i data-testid="computer-memory-bar" className="absolute inset-0 min-w-0.5 transition-[clip-path] duration-(--motion-slow) ease-(--motion-ease) motion-reduce:transition-none" style={{ background: ink, clipPath: `inset(0 min(calc(100% - 2px), ${(1 - Math.min(1, gb / most)) * 100}%) 0 0 round var(--radius-micro))` }} />}
+  </span>
 );
 
 /** The heads over `Figures`, in a `Strip`. */

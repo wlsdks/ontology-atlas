@@ -26,7 +26,8 @@ interface HappenedAreaProps {
   /** The sessions that ended lately, where nobody is at work. */
   ended: readonly MonitorSession[];
   onSession: (key: string, atMs: number) => void;
-  onMoment: (atMs: number) => void;
+  /** `null` where no chart shows a moment. */
+  onMoment: ((atMs: number) => void) | null;
   onPort: (port: number) => void;
   /** To a session in Work, also one that ended. */
   onOpen: (key: string) => void;
@@ -80,7 +81,7 @@ export function HappenedArea({ story, unit, minutes, nowMs, ended: over, onSessi
       case 'high': {
         const { moment, holder } = event.high;
         return {
-          ...base, mark: <Screen {...SIGN} />, title: own('high', { measure: work(`timeline.${unit}`), value: moment.value.toFixed(1), unit }), onPress: () => onMoment(atMs),
+          ...base, mark: <Screen {...SIGN} />, title: own('high', { measure: work(`timeline.${unit}`), value: moment.value.toFixed(1), unit }), onPress: onMoment ? () => onMoment(atMs) : undefined,
           detail: event.kind && holder ? { text: own('highWhile', { number: holder.number, kind: t(`kind.${event.kind}`) }), face: 'words' } : undefined,
         };
       }

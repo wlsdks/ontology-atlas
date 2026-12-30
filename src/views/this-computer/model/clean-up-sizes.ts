@@ -2,8 +2,10 @@ import type { CleanUpRow, CleanUpRows, HeldParts } from './clean-up-rows';
 
 /** Under it a list box folds, as `computer-columns` does. */
 const FULL_LIST = 860;
+/** Under it the lane of a row begins right after its name, as `ListRow` says. */
+const NARROW_LIST = 660;
 /** What stands beside the lane in a row of `computer-columns`, both ends included. */
-const BESIDE_LANE = { full: 576, folded: 426 };
+const BESIDE_LANE = { full: 576, folded: 426, narrow: 260 };
 /** After the longest bar stands its amount. */
 const AMOUNT = 74;
 const LEAST_PART = 2;
@@ -15,7 +17,7 @@ export interface ListSizes {
 
 export function listSizesOf(listWidth: number): ListSizes {
   const isFolded = listWidth < FULL_LIST;
-  return { isFolded, laneWidth: Math.max(0, listWidth - (isFolded ? BESIDE_LANE.folded : BESIDE_LANE.full)) };
+  return { isFolded, laneWidth: Math.max(0, listWidth - BESIDE_LANE[listWidth < NARROW_LIST ? 'narrow' : isFolded ? 'folded' : 'full']) };
 }
 
 export const heldOf = ({ cacheBytes, stayingCacheBytes, nodeModulesBytes, restBytes }: HeldParts): number => cacheBytes + stayingCacheBytes + nodeModulesBytes + restBytes;

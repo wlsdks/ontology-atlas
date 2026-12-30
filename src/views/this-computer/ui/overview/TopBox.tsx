@@ -14,7 +14,6 @@ import { LABEL, Plate, QUIET } from '../frame/Box';
 const BAR = 26;
 const FIRST_AT = 27;
 const LAST_AT = 151;
-const TRACK = { full: 336, folded: 162 };
 const WORD_PX = 11.5;
 const WORD_PAD = 6;
 const SEAM = 2;
@@ -105,7 +104,8 @@ interface TopBoxProps {
   /** The last ones that told the cores: while these are measured again, their bar stays as it was. */
   before?: Facts | null;
   nowMs: number;
-  isFolded: boolean;
+  /** How wide a bar is. */
+  track: number;
   isOff?: boolean;
   isStale?: boolean;
   chosen?: string | null;
@@ -117,11 +117,10 @@ interface TopBoxProps {
 }
 
 /** How much of this computer is taken, by whom, and beside it the last minutes. */
-export function TopBox({ facts, before = null, nowMs, isFolded, isOff = false, isStale = false, chosen = null, lit = null, disk, onCleanUp, children }: TopBoxProps) {
+export function TopBox({ facts, before = null, nowMs, track, isOff = false, isStale = false, chosen = null, lit = null, disk, onCleanUp, children }: TopBoxProps) {
   const t = useTranslations('workStatus.resources');
   const own = useTranslations('thisComputer.glance');
   const unread = useTranslations('workStatus.computer.verdict');
-  const track = isFolded ? TRACK.folded : TRACK.full;
   const splitAt = (from: Facts | null, measure: Measure) => from && splitOf(from, sessionGroupsOf(from.sessions, nowMs, chosen), measure);
   const [read, gb] = [splitAt(facts, 'cores'), splitAt(facts, 'gb')];
   const isMeasuring = facts !== null && read === null;

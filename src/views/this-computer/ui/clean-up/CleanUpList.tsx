@@ -30,7 +30,7 @@ function Key({ hasStayingCache }: { hasStayingCache: boolean }) {
   const names: Record<PartName, string> = { cache: t('goes'), nodeModules: 'node_modules', rest: t('rest'), stayingCache: t('stayingCache') };
   const keyed: PartName[] = ['cache', 'nodeModules', 'rest', ...(hasStayingCache ? ['stayingCache' as const] : [])];
   return (
-    <span className="flex min-w-0 gap-4 overflow-hidden whitespace-nowrap [grid-area:lane]">
+    <span className="flex h-5 min-w-0 flex-wrap gap-4 overflow-hidden whitespace-nowrap [grid-area:lane] @max-[660px]/list:[grid-column:cores/lane]">
       {keyed.map((part) => <span key={part} className="flex items-center gap-1.5"><i aria-hidden className={cn('size-2.5 rounded-micro', PART_INK[part])} />{names[part]}</span>)}
     </span>
   );
@@ -135,7 +135,7 @@ export function CleanUpList({ disk, rows, others, width, isDiskTold, isMeasuring
       ) : null}
       {isDiskTold && repositories.length > 0 ? (
         <>
-          <Strip label={t('others')} count={others.hasMore ? undefined : repositories.length}>{otherNote ? <span className="truncate [grid-area:lane]">{otherNote}</span> : null}</Strip>
+          <Strip label={t('others')} count={others.hasMore ? undefined : repositories.length}>{otherNote ? <span className="truncate [grid-area:lane] @max-[660px]/list:[grid-column:cores/lane]">{otherNote}</span> : null}</Strip>
           <Box tone={isAnyMeasured ? 'raised' : 'sunk'} rows={repositories.length} heights={heights} label={t('others')} testId="clean-up-others">
             {repositories.map((other) => <OtherRow key={other.path} other={other} cleared={cleared.get(other.path) ?? null} scale={scale} />)}
           </Box>

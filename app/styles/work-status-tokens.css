@@ -60,4 +60,9 @@
   @container list (width < 860px) {
     grid-template: "sign name cores memory . lane" "sign fact cores memory . lane" / 30px 196px 66px 70px 30px minmax(0, 1fr);
   }
+
+  /* At a glance without room for a chart: the lanes are short bars, and the names take what that leaves. */
+  [data-bars-only] & {
+    grid-template: "sign name cores memory . lane" "sign fact cores memory . lane" / 30px minmax(0, 2.4fr) 66px 70px 20px minmax(0, 1fr);
+  }
 }
