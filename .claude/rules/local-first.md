@@ -36,6 +36,8 @@
   lists; `outbound-inventory.contract.test.ts` fails on an unlisted host. Only
   two run unasked: the update check, until turned off, and Auto-pull, once a
   person turns it on for a repository. Another needs a decision record.
+- A browser tab goes where the person sends it, private until closed; Atlas
+  hands it no vault data and keeps no address.
 - An LLM connection (own key or local model) is opt-in, says what leaves,
   and logs each transfer locally.
 - External MCP and agents in terminals talk to their own provider; never claim

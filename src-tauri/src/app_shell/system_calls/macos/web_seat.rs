@@ -444,8 +444,7 @@ impl SeatedPage {
     }
 
     pub(crate) fn focus(&self) {
-        self.window
-            .makeFirstResponder(Some(&page_of(&self.view)));
+        self.window.makeFirstResponder(Some(&page_of(&self.view)));
     }
 
     /// What the page shows now, as WebKit draws it, in JPEG; nothing where it draws none.

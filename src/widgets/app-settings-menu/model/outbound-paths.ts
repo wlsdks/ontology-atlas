@@ -12,6 +12,7 @@ export const OUTBOUND_DESTINATION_PLACEHOLDERS = [
   'your-connector-urls',
   'your-git-remote',
   'your-coding-tool-provider',
+  'your-web-addresses',
 ] as const;
 
 export type OutboundDestinationPlaceholder = (typeof OUTBOUND_DESTINATION_PLACEHOLDERS)[number];
@@ -109,6 +110,14 @@ export const OUTBOUND_PATHS: readonly OutboundPath[] = [
     trigger: 'automatic',
     hosts: ['your-git-remote'],
     carries: 'no-folder-content',
+    recordedIn: null,
+  },
+  {
+    // A page gets what the person types or picks in it; Atlas hands it nothing of a folder.
+    id: 'web-tab',
+    trigger: 'press',
+    hosts: ['your-web-addresses'],
+    carries: 'what-you-send',
     recordedIn: null,
   },
   {

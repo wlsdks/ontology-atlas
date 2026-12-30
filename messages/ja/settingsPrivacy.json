@@ -1,5 +1,5 @@
 {
-  "leadDesktop": "Atlasの画面はインターネットに接続しません。外に出るのは、下の一覧にあるものだけです。",
+  "leadDesktop": "Atlas自身の画面はインターネットに接続しません。外に出るのは、下の一覧にあるものだけです。",
   "outbound": {
     "title": "外部への送信",
     "keywords": "ネットワーク インターネット 送信 アップロード 外部 転送 監査 ログ 更新 確認 プロバイダ　network internet send upload outbound transfer audit log update check provider",
@@ -25,7 +25,8 @@
     "npm-registry": "npmパッケージレジストリ",
     "your-connector-urls": "このフォルダのMCPサーバ（アドレス、またはこのコンピュータ上のプログラム）",
     "your-git-remote": "お使いのGitリモート",
-    "your-coding-tool-provider": "コーディングエージェント自身のプロバイダ"
+    "your-coding-tool-provider": "コーディングエージェント自身のプロバイダ",
+    "your-web-addresses": "ブラウザタブで開いたアドレス"
   },
   "paths": {
     "update-check": "アップデートの確認",
@@ -37,6 +38,7 @@
     "connectors": "MCPサーバ",
     "git-remote": "Gitのプッシュ・プル・フェッチ",
     "git-auto-pull": "自動プル",
+    "web-tab": "作業のブラウザタブ",
     "coding-tools": "コーディングエージェント",
     "coding-tools-with-hand": "コーディングエージェントが読んだ内容（許可したMacアプリの文字も含む）",
     "git-pr-descriptions": "GitHub PRの説明の取得",
