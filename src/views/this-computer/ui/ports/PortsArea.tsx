@@ -9,7 +9,7 @@ import { AreaBody, AreaHead, Card, FactList } from '../frame/AreaParts';
 import { AirplayArea } from './AirplayArea';
 import { CopyButton, NumberChip, type Copier } from './copying';
 import { RunningServer, type NextPort } from './NextPorts';
-import { FactsPlain, PortTitle, ServerArea } from './ServerArea';
+import { FactsPlain, Line, PortTitle, ServerArea } from './ServerArea';
 import { useServerName } from './ServerRows';
 import { SessionsHere } from './SessionsHere';
 
@@ -30,6 +30,8 @@ interface PortsAreaProps {
   areaRef: RefObject<HTMLDivElement | null>;
   copier: Copier;
   onOpen: (port: number) => void;
+  /** Stop was pressed for the server of this port. */
+  onStop: (port: number) => void;
   isNarrow: boolean;
   /** The servers were read, so that none is none. */
   isRead: boolean;
@@ -43,7 +45,7 @@ function Chips({ label, ports, copier }: { label: string; ports: readonly number
 }
 
 /** What has the opened port, and what can be done about it. */
-export function PortsArea({ port, isNameless, factOf, next, ended, commonFree, monitor, stops, areaRef, copier, onOpen, isNarrow, isRead }: PortsAreaProps) {
+export function PortsArea({ port, isNameless, factOf, next, ended, commonFree, monitor, stops, areaRef, copier, onOpen, onStop, isNarrow, isRead }: PortsAreaProps) {
   const t = useTranslations('thisComputer.ports');
   const tool = useTranslations('workStatus.load.tool');
   const nameOf = useServerName();
@@ -79,9 +81,12 @@ export function PortsArea({ port, isNameless, factOf, next, ended, commonFree, m
   );
 
   if (ended) {
+    const answer = ended.lineKey === undefined ? null : stops.standingOf({ key: ended.lineKey }).outcome;
+    const said = answer?.atMs === ended.endedToMs ? answer.words : null;
     return (
+      <div ref={areaRef} className="contents">
       <Shown key={ended.key} testId="ports-ended-area">
-        <AreaHead title={<PortTitle port={port}>{nameOf(ended)}</PortTitle>} />
+        <AreaHead title={<PortTitle port={port}>{nameOf(ended)}</PortTitle>} second={said === null ? undefined : <Line><p data-testid="ports-area-outcome" className="break-keep">{said}</p></Line>} />
         <AreaBody>
           <FactsPlain>
             <FactList facts={[
@@ -94,12 +99,13 @@ export function PortsArea({ port, isNameless, factOf, next, ended, commonFree, m
           <SessionsHere worktreeId={ended.worktreeId} monitor={monitor} />
         </AreaBody>
       </Shown>
+      </div>
     );
   }
 
   if (fact?.kind === 'held') {
     const { line } = fact;
-    if (line.isServer) return <ServerArea key={line.key} line={line} port={port} monitor={monitor} stops={stops} areaRef={areaRef} copier={copier} isNarrow={isNarrow} />;
+    if (line.isServer) return <ServerArea key={line.key} line={line} port={port} monitor={monitor} stops={stops} areaRef={areaRef} copier={copier} onStop={onStop} isNarrow={isNarrow} />;
     if (line.isAirplay && (port === 5000 || port === 7000)) return <AirplayArea key={port} port={port} line={line} leaveOn={leaveOn} />;
     const name = line.name ?? tool(line.tool);
     const others = line.ports.filter((each) => each !== port);

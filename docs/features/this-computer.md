@@ -189,8 +189,9 @@ Git checkout inside the project, and never under an agent Atlas started. Atlas k
 Claude Code and Codex by their programs; a server of another agent in a terminal reads as one
 without a session. The question stands in the area in the place of the address, with **Cancel** under the keyboard;
 another row opened takes it back. A yes looks
-again and sends one `SIGTERM`; the row and the area then say that it stopped, that it still runs and where
-to end it, that it started again, that another program took the port, or that nothing
+again and sends one `SIGTERM`. A server that stopped stands at once with those that
+ended, with its worktree and its bar up to the stop, and the area says so over the facts of an ended server.
+Else the row and the area say that it still runs and where to end it, that it started again, or that nothing
 was stopped and why. It never sends a second one by itself, and offers none while it says so.
 The rule and what is logged are in
 [the written exception](../../.claude/rules/surface-exceptions-workshop.md).

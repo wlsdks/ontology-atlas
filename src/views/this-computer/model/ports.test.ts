@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 
 import type { Facts, PortLine } from '@/widgets/work-monitor';
 
-import { appRowsOf, commonOf, factOf, inPlaces, inTabOrder, memoryWords, neighboursOf, newestOf, portOf, serversAt, sinceOf } from './ports';
+import { appRowsOf, commonOf, endedHereOf, endedTogether, factOf, inPlaces, inTabOrder, memoryWords, neighboursOf, newestOf, portOf, serversAt, sinceOf } from './ports';
 
 const line = (port: number, patch: Partial<PortLine> = {}): PortLine => ({ key: `${port}`, ports: [port], session: null, holder: 'outside', isServer: false, isAirplay: false, tool: 'other', name: 'Sample', app: null, script: null, folder: null, worktreeId: null, startedAtMs: null, memoryBytes: null, server: null, ...patch });
 
@@ -59,4 +59,23 @@ it('says since when by the clock for two days, then by the date', () => {
   const now = new Date(2026, 11, 29, 9, 59).getTime();
   const since = (day: number) => sinceOf(new Date(2026, 11, day, 14, 9).getTime(), now, 'en');
   expect([since(28), since(27)]).toEqual([{ on: 'yesterday', time: '14:09' }, { on: 'day', date: 'December 27' }]);
+});
+
+it('keeps a server that was stopped here as it stood once Rust tells it too, and each server once', () => {
+  const ran = line(3748, { startedAtMs: 1_000_000, folder: 'sample', worktreeId: 'sample' });
+  const here = endedHereOf(ran, 5_000_000);
+  const told = { ...here, key: 'ended:3748', lineKey: undefined, endedFromMs: 4_900_000, endedToMs: 5_004_000 };
+  const older = { ...told, key: 'ended:older', startedAtMs: 500_000, endedToMs: 900_000 };
+  const minuteLater = 5_060_000;
+  expect(here).toMatchObject({ folder: 'sample', worktreeId: 'sample', startedAtMs: 1_000_000, endedFromMs: 5_000_000, endedToMs: 5_000_000 });
+  expect(endedTogether([older], [here], [], 5_001_000)).toEqual([here, older]);
+  expect(endedTogether([told, older], [here], [here], minuteLater)).toEqual([here, older]);
+  expect(endedTogether([older], [here], [], minuteLater)).toEqual([older]);
+});
+
+it('has a server known by its answer alone only until Rust tells it', () => {
+  const answered = endedHereOf(line(3748, { startedAtMs: 1_000_000 }), 5_000_000);
+  const told = { ...answered, key: 'ended:3748', folder: 'sample', worktreeId: 'sample' };
+  expect(endedTogether([], [], [answered], 5_001_000)).toEqual([answered]);
+  expect(endedTogether([told], [], [answered], 5_005_000)).toEqual([told]);
 });

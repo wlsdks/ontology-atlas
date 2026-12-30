@@ -147,7 +147,7 @@ export function ServerRows({ servers, ended, notRead, failed, stops, openKey, is
   };
   return (
     <>
-      <Strip label={t('servers')} count={servers === null ? undefined : t('running', { count: servers.filter((line) => !hasStopped(stops.standingOf(line))).length })} note={failed === null ? undefined : <span className="text-[color:var(--color-danger-text)]">{failed}</span>}>
+      <Strip label={t('servers')} count={servers === null ? undefined : t('running', { count: servers.length })} note={failed === null ? undefined : <span className="text-[color:var(--color-danger-text)]">{failed}</span>}>
         {count === 0 || failed !== null ? null : (
           <>
             <span className="[grid-area:fact] @max-[860px]/list:hidden">{t('worktree')}</span>

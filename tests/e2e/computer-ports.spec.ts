@@ -62,6 +62,36 @@ test("a typed port names who has it, one yes sends one stop, and no port is trie
   expect(await tries(page)).toBe(atLeave);
 });
 
+test("a server stopped here keeps its worktree and its times, and stays once the next reading tells it too", async ({ page }) => {
+  await open(page);
+  await openTab(page);
+  // Without a port in the address, the older server would open by itself once this one is gone.
+  await expect(title(page)).toHaveText("3748serve.mjs");
+  await setStop(page, { kind: "stopped", memoryBytes: null });
+  await page.getByTestId("ports-stop").click();
+  // measurement window: a press answers nothing for half a second, and the page shows no sign of its end.
+  await page.waitForTimeout(600);
+  // Its port is free from the stop on, before any reading says so.
+  await setLoad(page, { ...CALM, ports: PORTS.slice(1) });
+  await page.getByTestId("ports-stop-confirm").click();
+  const area = page.getByTestId("computer-area");
+  const ended = page.getByTestId("ports-ended");
+  await expect(ended).toHaveText(/3748serve\.mjssampleStopped \d+:\d\d$/);
+  await expect(page.getByTestId("ports-server")).toHaveCount(1);
+  await expect(page.getByTestId("ports-area-outcome")).toHaveText(/3748/);
+  await expect(area).toContainText(/Worktree\s*sample/);
+  await expect(area).toContainText("Nothing uses it");
+  await expect(page.locator("[data-ports-heading]")).toBeFocused();
+  const before = await ended.innerText();
+  const told = new Date().toISOString();
+  await setEnded(page, [{ ports: [3748], name: null, runtime: "node", script: "serve.mjs", folder: ["sample"], worktreeId: "sample", startedAt: new Date(left.startedAt! * 1000).toISOString(), ended: { kind: "between", lastSeenAt: new Date(Date.now() - 900_000).toISOString(), missedAt: told } }]);
+  const asked = (await askedOf(page, "work_status_servers_ended")).length;
+  await expect.poll(async () => (await askedOf(page, "work_status_servers_ended")).length, { timeout: 15_000 }).toBeGreaterThan(asked);
+  await expect(ended).toHaveCount(1);
+  expect(await ended.innerText()).toBe(before);
+  await expect(title(page)).toHaveText("3748serve.mjs");
+});
+
 test("a name finds a server, the arrows walk the rows, and AirPlay's port leads to its setting", async ({ page }) => {
   await open(page);
   await openTab(page);

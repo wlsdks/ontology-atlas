@@ -37,8 +37,8 @@ export function useServersEnded(root: string, reading: unknown, asks: boolean): 
   return read === null ? NO_SERVER : endedOf(read);
 }
 
-/** A free port for each of `worktreeIds`, by its id; `undefined` until it was read. */
-export function useNextPorts(root: string, worktreeIds: readonly string[], reading: unknown, asks: boolean): ReadonlyMap<string, NextPort['port']> {
-  const read = useAsked(asks && worktreeIds.length > 0 ? (at) => readNextPorts(at, [...worktreeIds]) : null, root, reading, worktreeIds.join('\n'));
+/** A free port for each of `worktreeIds`, by its id, asked again once a stop has `freed` some; `undefined` until it was read. */
+export function useNextPorts(root: string, worktreeIds: readonly string[], reading: unknown, asks: boolean, freed: readonly number[]): ReadonlyMap<string, NextPort['port']> {
+  const read = useAsked(asks && worktreeIds.length > 0 ? (at) => readNextPorts(at, [...worktreeIds]) : null, root, reading, [...worktreeIds, ...freed].join('\n'));
   return new Map(read?.map(({ worktreeId, port }) => [worktreeId, port]));
 }

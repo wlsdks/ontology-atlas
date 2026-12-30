@@ -12,7 +12,7 @@ import { memoryWords, sinceOf } from '../../model/ports';
 import { AreaBody, AreaHead, Card, FactList } from '../frame/AreaParts';
 import { CopyButton, type Copier } from './copying';
 import { PORT_FACE } from './row-parts';
-import { hasStopped, offersStop, useServerName } from './ServerRows';
+import { offersStop, useServerName } from './ServerRows';
 import { SessionsHere } from './SessionsHere';
 
 /** A folder with a longer name is not named in a sentence, which would take a second line. */
@@ -28,7 +28,7 @@ export const PortTitle = ({ port, children }: { port: number; children?: ReactNo
 /** Under the head, from one side of the words to the other. */
 export const FactsPlain = ({ children }: { children: ReactNode }) => <div className="flex-none px-4.5 pb-1">{children}</div>;
 
-const Line = ({ children }: { children: ReactNode }) => <div className="mt-3.5 flex min-h-9 items-center gap-2 text-body-lg leading-body-lg text-[color:var(--color-text-primary)]">{children}</div>;
+export const Line = ({ children }: { children: ReactNode }) => <div className="mt-3.5 flex min-h-9 items-center gap-2 text-body-lg leading-body-lg text-[color:var(--color-text-primary)]">{children}</div>;
 
 /** Cancel has the focus, and one press sends one signal. */
 function Asked({ question, takesFocus }: { question: StopQuestion; takesFocus: () => boolean }) {
@@ -81,28 +81,28 @@ interface ServerAreaProps {
   /** What gives the keyboard back once a question is gone. */
   areaRef: RefObject<HTMLDivElement | null>;
   copier: Copier;
+  onStop: (port: number) => void;
   /** The area has no room for a long name in its head. */
   isNarrow: boolean;
 }
 
 /** One server that runs: where it answers, what it is, and its stop. */
-export function ServerArea({ line, port, monitor, stops, areaRef, copier, isNarrow }: ServerAreaProps) {
+export function ServerArea({ line, port, monitor, stops, areaRef, copier, onStop, isNarrow }: ServerAreaProps) {
   const t = useTranslations('thisComputer.ports');
   const act = useTranslations('workStatus.act.devServer');
   const nameOf = useServerName();
   const standing = stops.standingOf(line);
   const { asked, isStopping, outcome } = standing;
-  const isGone = hasStopped(standing);
   const name = nameOf(line);
   const { folder, memoryBytes, startedAtMs } = line;
   const facts = [
     { name: t('fact.program'), value: <Program line={line} withScript={isNarrow} /> },
     ...(folder === null ? [] : [{ name: t('worktree'), value: <span title={folder} className="truncate">{folder}</span> }]),
-    ...(memoryBytes === null || isGone ? [] : [{ name: t('fact.memory'), value: memoryWords(memoryBytes) }]),
-    ...(startedAtMs === null || isGone ? [] : [{ name: t('fact.since'), value: <OnSince atMs={startedAtMs} nowMs={monitor.nowMs} /> }]),
-    ...(isGone ? [] : [{ name: t('fact.startedBy'), value: <StartedBy line={line} /> }]),
+    ...(memoryBytes === null ? [] : [{ name: t('fact.memory'), value: memoryWords(memoryBytes) }]),
+    ...(startedAtMs === null ? [] : [{ name: t('fact.since'), value: <OnSince atMs={startedAtMs} nowMs={monitor.nowMs} /> }]),
+    { name: t('fact.startedBy'), value: <StartedBy line={line} /> },
   ];
-  const stop = offersStop(standing) || isStopping ? <Button size={isNarrow ? 'xs' : 'sm'} variant="fill" data-stop data-testid="ports-stop" busy={isStopping} busyLabel={act('stopping')} disabled={stops.isHeld || asked !== null} onClick={standing.ask}>{act('button')}</Button> : null;
+  const stop = offersStop(standing) || isStopping ? <Button size={isNarrow ? 'xs' : 'sm'} variant="fill" data-stop data-testid="ports-stop" busy={isStopping} busyLabel={act('stopping')} disabled={stops.isHeld || asked !== null} onClick={() => { onStop(port); standing.ask(); }}>{act('button')}</Button> : null;
   const second = asked ? <Asked question={asked} takesFocus={stops.takesFocus} />
     : outcome ? <Line><p data-testid="ports-area-outcome" className="break-keep">{outcome.words}</p></Line>
     : (
@@ -117,7 +117,7 @@ export function ServerArea({ line, port, monitor, stops, areaRef, copier, isNarr
       <AreaHead
         title={<PortTitle port={port}>{name}</PortTitle>}
         second={second}
-        actions={isGone ? undefined : (
+        actions={(
           <>
             {isNarrow ? null : stop}
             <a href={addressOf(port)} target="_blank" rel="noreferrer" data-testid="ports-open" className={buttonVariants({ variant: 'primary', size: 'sm' })}>{t('open')}</a>

@@ -3,9 +3,9 @@ import { useLocale, useTranslations } from 'use-intl';
 
 import { writeLoadRead } from '@/shared/lib/preferences/work-status-preferences';
 import { Button, LiveAnnouncer } from '@/shared/ui';
-import { factsOf, leaveQuestion, portLinesOf, useLastSamples, useServerStops, type Monitor } from '@/widgets/work-monitor';
+import { factsOf, leaveQuestion, portLinesOf, useLastSamples, useServerStops, type Monitor, type PortLine } from '@/widgets/work-monitor';
 
-import { appRowsOf, COMMON_PORTS, commonOf, factOf, inPlaces, inTabOrder, neighboursOf, newestOf, portOf, serversAt, sessionsAt, withoutThoseShown } from '../../model/ports';
+import { appRowsOf, COMMON_PORTS, commonOf, endedHereOf, endedTogether, factOf, inPlaces, inTabOrder, neighboursOf, newestOf, portOf, serversAt, sessionsAt, withoutThoseShown } from '../../model/ports';
 import { commonRowsOf, foldedOf, roomOf } from '../../model/ports-room';
 import { useBox } from '../chart/Drawing';
 import { Box, rowClass, Strip } from '../frame/Box';
@@ -17,7 +17,8 @@ import { NextPorts, type NextPort } from './NextPorts';
 import { PortField } from './PortField';
 import { PortsArea } from './PortsArea';
 import { EMPHASIS } from './row-parts';
-import { ServerRows, useServerName } from './ServerRows';
+import { hasStopped, ServerRows, useServerName } from './ServerRows';
+import { useEndedHere } from './use-ended-here';
 import { usePortsTried } from './use-ports-tried';
 import { useNextPorts, useServersEnded } from './use-repository-ports';
 
@@ -63,6 +64,8 @@ export function PortsTab({ monitor, port: opened, onPort }: PortsTabProps) {
   const [text, setText] = useState('');
   /** Which row was pressed: an ended server and one that runs may have had one port. */
   const [picked, setPicked] = useState<string | null>(null);
+  /** The port whose Stop was pressed: its server stays open whatever its end leaves to choose from. */
+  const [stopped, setStopped] = useState<number | null>(null);
   const [isRestOpen, setRestOpen] = useState(false);
   const list = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLDivElement>(null);
@@ -76,12 +79,16 @@ export function PortsTab({ monitor, port: opened, onPort }: PortsTabProps) {
   const sessions = monitor.sessions.filter((session) => session.endedAtMs === null);
   const lines = isOff || load.namesGone || !latest?.ports ? null : portLinesOf(latest.ports, sessions);
   const stops = useServerStops({ root, list: area, lines, begunAfterMs: load.begunAfterMs, offersStand, nowMs });
-  const servers = stops.servers && inTabOrder(stops.servers);
+  const hasEnded = (line: PortLine) => hasStopped(stops.standingOf(line));
+  const servers = stops.servers && inTabOrder(stops.servers.filter((line) => !hasEnded(line)));
+  const answered = stops.servers?.filter(hasEnded) ?? [];
+  const freed = answered.filter((line) => stops.standingOf(line).outcome?.outcome.kind === 'stopped').flatMap(({ ports }) => ports);
   const others = lines?.filter(({ isServer }) => !isServer) ?? [];
   const reading = isOff ? Math.floor(nowMs / TRY_MS) : latest;
-  const ended = withoutThoseShown(useServersEnded(root, latest, visible && !isOff && latest !== null), servers ?? []);
+  const read = useServersEnded(root, latest, visible && !isOff && latest !== null);
+  const ended = withoutThoseShown(endedTogether(read, useEndedHere(root, stops), answered.map((line) => endedHereOf(line, stops.standingOf(line).outcome!.atMs)), nowMs), servers ?? []);
   // Of all of them: one that is left out would give its port up.
-  const nextPorts = useNextPorts(root, monitor.worktrees.map(({ id }) => id), reading, visible);
+  const nextPorts = useNextPorts(root, monitor.worktrees.map(({ id }) => id), reading, visible, freed);
   const { first, rest } = foldedOf(monitor.worktrees.filter(({ missing }) => !missing).map(({ id, path, branch }): NextPort => ({
     worktreeId: id, name: path.split('/').at(-1)!, branch, port: nextPorts.get(id) ?? null, sessions: sessionsAt(sessions, id),
     servers: serversAt(servers ?? [], id).map(({ ports }) => ports[0]!),
@@ -103,20 +110,22 @@ export function PortsTab({ monitor, port: opened, onPort }: PortsTabProps) {
     ?? null
   );
   const byItself = (servers && newestOf(servers)?.ports[0]) ?? next.find(({ port }) => port !== null)?.port ?? null;
-  const shown = typed ?? named ?? opened ?? byItself;
+  const shown = typed ?? stopped ?? named ?? opened ?? byItself;
 
   const isTyping = typed !== null;
   const asked = shown === null || COMMON_PORTS.some((each) => each === shown) ? COMMON_PORTS : [...COMMON_PORTS, shown];
-  const tried = usePortsTried(reading, asked, { isTyping, visible });
+  const tried = usePortsTried(reading, asked, { isTyping, visible, freed });
   const isServerShown = servers?.some(({ ports }) => shown !== null && ports.includes(shown)) ?? false;
-  const near = usePortsTried(reading, shown === null || isServerShown ? [] : neighboursOf(shown), { isTyping, visible });
-  const held = [...(stops.servers ?? []), ...others];
+  const near = usePortsTried(reading, shown === null || isServerShown ? [] : neighboursOf(shown), { isTyping, visible, freed });
+  const held = [...(servers ?? []), ...others];
   const fact = (port: number) => factOf(port, held, tried) ?? factOf(port, [], near);
 
   const holdsShown = ({ ports }: { ports: readonly number[] }) => shown !== null && ports.includes(shown);
   const pickedEnded = typed === null && named === null ? ended.find((server) => server.key === picked && holdsShown(server)) : undefined;
-  const openLine = pickedEnded ? undefined : servers?.find(holdsShown);
-  const openEnded = pickedEnded ?? (held.some(holdsShown) ? undefined : ended.find(holdsShown));
+  const stoppedHere = stopped !== shown ? undefined : ended.find((server) => server.lineKey !== undefined && holdsShown(server) && !servers?.some(({ key }) => key === server.lineKey));
+  const openedEnded = stoppedHere ?? pickedEnded;
+  const openLine = openedEnded ? undefined : servers?.find(holdsShown);
+  const openEnded = openedEnded ?? (held.some(holdsShown) ? undefined : ended.find(holdsShown));
   const askedLine = servers?.find((line) => stops.standingOf(line).asked !== null);
   const isQuestionLeft = askedLine !== undefined && askedLine.key !== openLine?.key;
   useEffect(() => {
@@ -127,6 +136,7 @@ export function PortsTab({ monitor, port: opened, onPort }: PortsTabProps) {
   const open = (port: number, key: string | null = null) => {
     setText('');
     setPicked(key);
+    setStopped(null);
     onPort?.(port);
   };
   const isAway = (ports: readonly number[], words: readonly (string | null)[]) => (typed !== null ? !ports.includes(typed) : typedName !== null && !has(words));
@@ -145,7 +155,7 @@ export function PortsTab({ monitor, port: opened, onPort }: PortsTabProps) {
         listLabel={own('servers')} areaLabel={own('details')} listRef={list}
         list={(
           <>
-            <PortField text={text} onText={setText} onDown={() => list.current?.querySelector<HTMLElement>('[data-port-row]:not([data-away])')?.focus()} />
+            <PortField text={text} onText={(next) => { setText(next); setStopped(null); }} onDown={() => list.current?.querySelector<HTMLElement>('[data-port-row]:not([data-away])')?.focus()} />
             {width === 0 ? null : (
               <>
                 {isOff ? <><Strip label={own('servers')} /><LoadIsOff /></> : (
@@ -162,7 +172,7 @@ export function PortsTab({ monitor, port: opened, onPort }: PortsTabProps) {
             )}
           </>
         )}
-        area={<PortsArea port={shown} isNameless={typedName !== null && named === null} factOf={fact} next={next} ended={openEnded} commonFree={common.free} monitor={monitor} stops={stops} areaRef={area} copier={copier} onOpen={open} isNarrow={isFolded} isRead={servers !== null} />} />
+        area={<PortsArea port={shown} isNameless={typedName !== null && named === null} factOf={fact} next={next} ended={openEnded} commonFree={common.free} monitor={monitor} stops={stops} areaRef={area} copier={copier} onOpen={open} onStop={setStopped} isNarrow={isFolded} isRead={servers !== null} />} />
       <LiveAnnouncer message={copier.copied === null ? stops.announced : own('copied')} />
     </>
   );

@@ -101,7 +101,10 @@ export function inPlaces(rows: readonly AppRow[], keys: readonly string[]): AppR
 /** A server that ran since Atlas started and listens no more. */
 export interface EndedServer extends Pick<PortLine, 'ports' | 'script' | 'name' | 'tool' | 'folder' | 'startedAtMs'> {
   key: string;
-  worktreeId: string;
+  /** `null` only where a stop was answered on another tab and Rust has not told the server yet. */
+  worktreeId: string | null;
+  /** The key of its line while it ran, for one that a stop from here ended. */
+  lineKey?: string;
   /** It ended between these two, which are one where the end was seen. */
   endedFromMs: number;
   endedToMs: number;
@@ -115,9 +118,31 @@ export const endedOf = (read: readonly ServerEnded[]): EndedServer[] => read.map
   };
 });
 
+type Ran = Pick<PortLine, 'ports' | 'startedAtMs'>;
+const isSameServer = (a: Ran, b: Ran): boolean =>
+  a.startedAtMs !== null && b.startedAtMs !== null && Math.abs(a.startedAtMs - b.startedAtMs) < 2000 && a.ports.some((port) => b.ports.includes(port));
+
 /** `ended` without the server whose running row still says what its stop came to. */
 export const withoutThoseShown = (ended: readonly EndedServer[], servers: readonly PortLine[]): EndedServer[] =>
-  ended.filter(({ ports, startedAtMs }) => !servers.some((line) => line.startedAtMs !== null && startedAtMs !== null && Math.abs(line.startedAtMs - startedAtMs) < 2000 && line.ports.some((port) => ports.includes(port))));
+  ended.filter((server) => !servers.some((line) => isSameServer(line, server)));
+
+/** `line` as it stood when a stop from here ended it at `atMs`. */
+export const endedHereOf = ({ key, ports, script, name, tool, folder, worktreeId, startedAtMs }: PortLine, atMs: number): EndedServer =>
+  ({ key: `here:${key}:${startedAtMs}`, lineKey: key, ports, script, name, tool, folder, worktreeId, startedAtMs, endedFromMs: atMs, endedToMs: atMs });
+
+/** As long as a reading may take to tell of a server that ended. */
+const TOLD_WITHIN_MS = 60_000;
+
+/**
+ * The newest first, each server once. One this tab saw to its end (`here`) stands as it was, so that nothing
+ * moves once Rust tells it too; one known by its answer alone (`answered`) stands until then.
+ */
+export function endedTogether(read: readonly EndedServer[], here: readonly EndedServer[], answered: readonly EndedServer[], nowMs: number): EndedServer[] {
+  const isIn = (list: readonly EndedServer[], server: EndedServer) => list.some((each) => isSameServer(each, server));
+  const seen = here.filter((server) => nowMs - server.endedToMs < TOLD_WITHIN_MS || isIn(read, server));
+  const told = read.filter((server) => !isIn(seen, server));
+  return [...seen, ...answered.filter((server) => !isIn(seen, server) && !isIn(told, server)), ...told].sort((a, b) => b.endedToMs - a.endedToMs);
+}
 
 /** The servers that run in the worktree `id`, whoever started them. */
 export const serversAt = (servers: readonly PortLine[], id: string): PortLine[] => servers.filter(({ worktreeId }) => worktreeId === id);

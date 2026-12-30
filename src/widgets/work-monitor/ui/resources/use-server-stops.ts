@@ -34,6 +34,8 @@ function useOutcomeWords() {
 export interface StopOutcome {
   outcome: ServerStop;
   words: string;
+  /** When the stop was answered. */
+  atMs: number;
 }
 
 /** What stands in the row of a server. */
@@ -56,7 +58,7 @@ export interface ServerStops {
   /** `null`: no list in this sample. */
   servers: readonly PortLine[] | null;
   apps: readonly AppPorts[];
-  standingOf: (line: PortLine) => ServerStanding;
+  standingOf: (line: Pick<PortLine, 'key'>) => ServerStanding;
   /** No Stop can be pressed now. */
   isHeld: boolean;
   takesFocus: () => boolean;
@@ -95,7 +97,7 @@ export function useServerStops({ root, list, lines, begunAfterMs, offersStand, n
     const now = lines?.find(line => line.key === answer.question.line.key) ?? null;
     const outcome = standingOutcome(answer, now, begunAfterMs, nowMs);
     if (!outcome) continue;
-    standing.set(answer.question.line.key, { outcome, words: wordsOf(answer, outcome) });
+    standing.set(answer.question.line.key, { outcome, words: wordsOf(answer, outcome), atMs: answer.atMs });
     kept.push(answer.question.line);
   }
   const present = new Map(lines?.map(line => [line.key, line]));
