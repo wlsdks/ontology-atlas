@@ -59,24 +59,25 @@ afterEach(() => {
 });
 
 describe('the Wiki that work writes', () => {
-  it('shows without a press what changed last and why, and opens the part of one with that change unfolded', async () => {
+  it('shows without a press what changed last and why, and opens the part of one on that change', async () => {
     git(() => TWO);
     await show();
-    const [first] = await screen.findAllByTestId('wiki-recent-change');
-    expect(first!.textContent).toContain('Count the till, because it broke.');
-    await act(async () => { fireEvent.click(first!); });
+    const [said] = await screen.findAllByTestId('wiki-change-said');
+    expect(said!.textContent).toContain('Count the till, because it broke. Nobody saw it.');
+    await act(async () => { fireEvent.click(screen.getAllByTestId('wiki-recent-change')[0]!); });
+    await screen.findByTestId('wiki-part');
     const opened = await waitFor(() => screen.getAllByTestId('wiki-change').find((row) => row.dataset.commit === hash('a'))!);
-    expect(within(opened).getByTestId('wiki-change-said').textContent).toContain('Nobody saw it.');
     expect(within(opened).getByTestId('wiki-change-git').getAttribute('href')).toContain(hash('a'));
+    expect(screen.getAllByTestId('wiki-title').find((title) => title.getAttribute('aria-current'))?.textContent).toBe('Count the till');
   });
 
-  it('keeps repairs apart, and tells the rest only when it is asked for', async () => {
+  it('keeps repairs apart, and tells the rest, in both columns, only when it is asked for', async () => {
     git(() => TWO);
     await show('/en/library/?part=src%2Fpay');
     expect(await screen.findByRole('heading', { name: 'What went wrong here' })).toBeTruthy();
     expect(screen.queryByText('Tidy')).toBeNull();
     fireEvent.click(screen.getByTestId('wiki-rest'));
-    expect(screen.getByText('Tidy')).toBeTruthy();
+    expect(screen.getAllByText('Tidy').map((said) => said.closest('[data-testid]')?.getAttribute('data-testid'))).toEqual(['wiki-title', 'wiki-change']);
   });
 
   it('finds a reason of the whole history that the first screen does not show', async () => {
@@ -92,13 +93,13 @@ describe('the Wiki that work writes', () => {
 
   it('opens a change that no reason names before the others like it, and brings it to where it is seen', async () => {
     const seen = vi.fn();
-    Element.prototype.scrollIntoView = function (this: Element) { seen(this.getAttribute('data-commit')); };
+    Element.prototype.scrollIntoView = function (this: Element) { seen(this.getAttribute('data-section')); };
     const rest = ['c', 'e', 'f'].map((letter) => change(letter, `Tidy ${letter}`, { lead: '', paragraphs: [] }));
     git(() => TWO, () => ({ ...PART, rest, restCount: 3 }));
     await show(`/en/library/?part=src%2Fpay&change=${hash('f')}`);
     await screen.findByTestId('wiki-part');
     const told = await waitFor(() => screen.getAllByTestId('wiki-change').map((row) => row.dataset.commit));
-    expect(told).toEqual([hash('a'), hash('b'), hash('f')]);
+    expect(told).toEqual(['a', 'b', 'f', 'c', 'e'].map(hash));
     expect(seen).toHaveBeenCalledWith(hash('f'));
   });
 

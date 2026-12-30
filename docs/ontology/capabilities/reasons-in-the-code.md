@@ -19,7 +19,8 @@ Git names the commit behind every line at HEAD; one where a shallow clone cuts t
 
 ## Includes
 - The newest reasons by day, each part once.
-- A part with at most five reasons and three repairs, those with the most lines first, each with how many of today's lines it wrote.
+- The parts as folders that fold: under their domains, or by folder without a map.
+- A part with at most five reasons and three repairs, those with the most lines first: their titles, and beside them each reason whole with how many of its lines stand.
 - A search of every commit's words, and what tickets decided, found and left there.
 
 ## Excludes

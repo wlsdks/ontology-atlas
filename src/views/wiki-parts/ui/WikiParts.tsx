@@ -1,15 +1,15 @@
-import { useCallback, useId, useMemo, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useLocalVaultState } from '@/entities/vault-session';
 import { useCodeFolderOffer } from '@/features/project-source-binding';
 import { projectSlugs, type CodeRepository } from '@/features/harness-report';
 import { useOntologyInsight } from '@/features/vault-ontology';
-import type { AskedMap, RecentChange, WikiChange } from '@/shared/contract/wiki';
+import type { AskedMap, RecentChange } from '@/shared/contract/wiki';
 import { cn } from '@/shared/lib/cn';
 import type { LibrarySearch } from '@/shared/lib/navigation/screen-searches';
-import { FOLDED_AWAY, useFoldedList } from '@/shared/lib/navigation/use-folded-list';
-import { hasKeptScroll, useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
+import { FOLDED_AWAY_WIDE, useFoldedList } from '@/shared/lib/navigation/use-folded-list';
+import { forgetKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { useVisibleClock } from '@/shared/lib/render-timing/use-visible-clock';
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { Button, PageHeaderBar } from '@/shared/ui';
@@ -17,10 +17,10 @@ import { PageListButton } from '@/shared/ui/layout/page-list-button';
 import { Area } from '@/shared/ui/surfaces/area';
 import { ReadFailedStage } from '@/shared/ui/status/read-failed-stage';
 
+import { useTicketLines } from '../model/from-tickets';
 import { useWikiPart } from '../model/use-wiki';
-import { keyOfPlace, type WikiPart } from '../model/parts';
+import type { WikiPart } from '../model/parts';
 import type { WikiPartsRead } from '../model/use-wiki-parts';
-import { FromTickets } from './FromTickets';
 import { PartPage } from './PartPage';
 import { PartsList, type WikiDocuments } from './PartsList';
 import { RecentPage } from './RecentPage';
@@ -43,7 +43,7 @@ export function WikiParts({ read, search, documents, isSettled }: {
 }) {
   const title = useTranslations('library.workspace')('title');
   const listId = useId();
-  const folded = useFoldedList(true, '[data-row]');
+  const folded = useFoldedList(true, 'a[data-row]');
   const nowMs = useVisibleClock(DAY_TICK_MS);
   const words = useWikiWords(nowMs);
   const { repository, map, parts, recent } = read;
@@ -51,51 +51,45 @@ export function WikiParts({ read, search, documents, isSettled }: {
   const opened = search.part ?? null;
   const part = opened === null ? undefined : byKey.get(opened);
   const changes = recent?.kind === 'read' ? recent.recent : NO_CHANGES;
-  const scrollKey = repository.root && `wiki:${repository.root}:${opened ?? ''}:${search.change ?? ''}`;
-  const keptScroll = useKeptScroll(scrollKey);
+  const scrollKeyOf = (key: string, change: string) => `wiki:${repository.root ?? ''}:${key}:${change}`;
+  const scrollKey = scrollKeyOf(opened ?? '', search.change ?? '');
+  // A press for a change shows that change, also where the person had read on from it before.
+  const [presses, setPresses] = useState(0);
+  const onOpenChange = (key: string, commit: string) => {
+    forgetKeptScroll(scrollKeyOf(key, commit));
+    setPresses(presses + 1);
+  };
   const trouble = troubleOf(read);
   return (
     <main id="main" tabIndex={-1} data-testid="wiki-parts" data-may-give-way={isSettled ? undefined : true} className="topology-ui-scale flex min-h-0 w-full flex-1 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)] outline-none">
-      <PageHeaderBar title={title} titleAs="p" list={<PageListButton list={folded} name="parts" count={parts.length} controls={listId} />} />
+      <PageHeaderBar title={title} titleAs="p" foldsAt="wide" list={<PageListButton list={folded} name="parts" count={parts.length} controls={listId} foldsAt="wide" />} />
       <div className="flex min-h-0 flex-1">
-        <nav id={listId} aria-label={title} data-testid="wiki-list" onClickCapture={folded.onClickCapture} className={cn('flex w-[var(--docs-list-width)] flex-none flex-col @max-fold/page:w-full', !folded.isShown && FOLDED_AWAY)}>
-          <PartsList parts={parts} recent={changes} documents={documents} root={trouble ? null : repository.root} map={map} opened={opened} nowMs={nowMs} words={words} />
+        <nav id={listId} aria-label={title} data-testid="wiki-list" onClickCapture={folded.onClickCapture} className={cn('flex w-[var(--docs-list-width)] flex-none flex-col @max-wide/page:w-full', !folded.isShown && FOLDED_AWAY_WIDE)}>
+          <PartsList parts={parts} documents={documents} root={trouble ? null : repository.root} map={map} opened={opened} onOpenChange={onOpenChange} />
         </nav>
-        <Area
-          left="fold"
-          right="sheet"
-          key={scrollKey}
-          ref={keptScroll}
-          data-testid="wiki-page"
-          className={cn('atlas-scroll-quiet @container/wiki flex-1 overflow-y-auto', folded.isShown && FOLDED_AWAY)}
-        >
-          {trouble ? <Trouble trouble={trouble} repository={repository} /> : (
-            <div className="mx-auto w-full max-w-[1172px] px-10 pb-10 pt-5.5 @max-[900px]/wiki:pr-6">
-              {opened !== null && repository.root !== null ? (
-                part ? <OpenedPart key={part.key} part={part} root={repository.root} map={map} attempt={repository.attempt} change={search.change} newest={changes.find((one) => keyOfPlace(one.part) === part.key)?.change} scrollKey={scrollKey ?? ''} words={words} />
-                : <Reading />
-              ) : recent?.kind === 'read' ? <RecentPage recent={changes} isCut={recent.isCut} parts={byKey} nowMs={nowMs} words={words} /> : <Reading />}
-            </div>
-          )}
-        </Area>
+        {trouble ? <Plain isAway={folded.isShown}><Trouble trouble={trouble} repository={repository} /></Plain>
+          : opened !== null && repository.root !== null && part ? (
+            <OpenedPart key={`${scrollKey} ${presses}`} part={part} root={repository.root} map={map} attempt={repository.attempt} change={search.change} scrollKey={scrollKey} isAway={folded.isShown} words={words} />
+          ) : opened === null && recent?.kind === 'read' ? (
+            <RecentPage recent={changes} isCut={recent.isCut} parts={byKey} nowMs={nowMs} scrollKey={scrollKey} isAway={folded.isShown} onOpenChange={onOpenChange} words={words} />
+          ) : <Plain isAway={folded.isShown}><Reading /></Plain>}
       </div>
     </main>
   );
 }
 
-function OpenedPart({ part, root, map, attempt, change, newest, scrollKey, words }: { part: WikiPart; root: string; map: AskedMap | null; attempt: number; change: string | undefined; newest: WikiChange | undefined; scrollKey: string; words: WikiWords }) {
+function OpenedPart({ part, root, map, attempt, change, scrollKey, isAway, words }: { part: WikiPart; root: string; map: AskedMap | null; attempt: number; change: string | undefined; scrollKey: string; isAway: boolean; words: WikiWords }) {
   const { value, hasFailed } = useWikiPart(root, map, part.place, attempt);
-  const isReturn = useCallback(() => hasKeptScroll(scrollKey), [scrollKey]);
-  return (
-    <>
-      <PartPage key={change} part={part} read={value?.kind === 'read' ? value : undefined} hasFailed={value ? value.kind === 'unread' : hasFailed} openedAt={change} newest={newest} isReturn={isReturn} words={words} />
-      <FromTickets root={root} map={map} place={part.place} />
-    </>
-  );
+  const tickets = useTicketLines(root, map, part.place);
+  return <PartPage part={part} read={value?.kind === 'read' ? value : undefined} hasFailed={value ? value.kind === 'unread' : hasFailed} tickets={tickets} openedAt={change} scrollKey={scrollKey} isAway={isAway} words={words} />;
+}
+
+function Plain({ isAway, children }: { isAway: boolean; children: ReactNode }) {
+  return <Area left="foldWide" right="sheet" data-testid="wiki-page" className={cn('atlas-scroll-quiet flex-1 overflow-y-auto', isAway && FOLDED_AWAY_WIDE)}>{children}</Area>;
 }
 
 function Reading() {
-  return <p role="status" data-testid="wiki-reading" className="route-loading-in text-body leading-body text-[color:var(--color-text-tertiary)]">{useTranslations('wikiParts.part')('reading')}</p>;
+  return <p role="status" data-testid="wiki-reading" className="route-loading-in px-10 pt-7 text-body leading-body text-[color:var(--color-text-tertiary)]">{useTranslations('wikiParts.part')('reading')}</p>;
 }
 
 type TroubleKind = 'folder-gone' | 'not-granted' | 'no-repository' | 'no-commit' | 'unreadable' | 'bare';
