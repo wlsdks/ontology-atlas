@@ -473,7 +473,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const isBack = task !== null && task.terminals.some(runsAgent);
   const hasCame = end && !(isBack && end.came.told.kind === 'nothing' && headOf(end.came).is === 'left');
   const isMeanwhile = end !== null && end !== undefined && isSaidMeanwhile(Date.parse(end.came.at), agent?.allSubagents ?? []);
-  const came = hasCame && !isMeanwhile ? <WhatCameBlock end={end} isBack={isBack} isWorking={task !== null && standings[agentTerminalOf(task)?.id ?? '']?.stands === 'works'} nowMs={nowMs} files={{ listed: paths, openPath: file.openPath, press: file.press }} titleOf={titleOf} onSettle={(id, as) => void settle(end.task, id, as)} /> : null;
+  const came = hasCame && !isMeanwhile ? <WhatCameBlock end={end} isBack={isBack} isSaidBeside={isInTalk} isWorking={task !== null && standings[agentTerminalOf(task)?.id ?? '']?.stands === 'works'} nowMs={nowMs} files={{ listed: paths, openPath: file.openPath, press: file.press }} titleOf={titleOf} onSettle={(id, as) => void settle(end.task, id, as)} /> : null;
 
   const taskRow = shown?.kind === 'task' ? shown : null;
   const restsHere = (tree: LeftTree) => taskRow !== null && isAtRest(taskRow.session, { of: taskRow.task, spell: spellOf(taskRow), stands: standsOf(taskRow) }) && othersRestIn(tree, taskRow.session?.key ?? null);

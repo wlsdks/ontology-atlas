@@ -72,7 +72,7 @@ export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, pa
   const wordsOf = useNoticeWords();
   const mirrorRef = useRef<HTMLTextAreaElement>(null);
   const { draft, isStopping: isStopSent, notice: ownNotice } = box.state;
-  useComposerSizing({ draft, inputRef, mirrorRef, panelRef, composerFocusRequest: 0 });
+  useComposerSizing({ draft, inputRef, mirrorRef, panelRef, composerFocusRequest: 0, minRows: 1 });
 
   const isHeld = isAsked || stands === 'asks' || stands === 'asks-elsewhere';
   const isWorking = stands === 'works';
@@ -112,30 +112,33 @@ export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, pa
   };
 
   return (
-    <div data-testid="talk-box" data-toast-wall="bottom" onMouseDown={focusMessageField} className={cn(CHAT_COMPOSER_CARD_CLASS, 'bg-[color:var(--color-frame)]')}>
-      <ComposerText
-        inputRef={inputRef}
-        mirrorRef={mirrorRef}
-        mirrorTestId="talk-box-mirror"
-        testId="talk-box-text"
-        label={t(rests ? 'goOn' : 'label')}
-        placeholder={t(rests ? 'goOn' : 'label')}
-        text={draft}
-        onWrite={box.write}
-        takesKey={takesKey}
-        onSubmit={send}
-      />
-      <div className="mt-2 flex min-w-0 items-center justify-end gap-2">
-        <div role="status" className="flex min-w-0 flex-1 items-center gap-2 text-body leading-body text-[color:var(--color-text-secondary)]">
-          {rests && !notice ? <p data-testid="talk-box-rests" className="min-w-0 break-keep">{rests.says}</p> : null}
-          {notice ? <p data-testid="talk-box-notice" className="min-w-0 break-keep">{wordsOf(notice)}</p> : null}
-          {notice && needsTerminal(notice) ? <OpenTerminal onPress={box.openTerminal} /> : null}
+    <div data-testid="talk-box" data-toast-wall="bottom" onMouseDown={focusMessageField} className={cn(CHAT_COMPOSER_CARD_CLASS, 'rounded-panel border-[color:var(--color-border-soft)] bg-[color:var(--color-frame)] py-2 pl-2.25 pr-2 focus-within:border-[color:var(--color-border-strong)]')}>
+      <div role="status" className={cn('flex min-w-0 items-center gap-2 text-body leading-body text-[color:var(--color-text-secondary)]', (notice ?? rests) && 'pb-1.5 pl-1.5 pt-0.5')}>
+        {rests && !notice ? <p data-testid="talk-box-rests" className="min-w-0 break-keep">{rests.says}</p> : null}
+        {notice ? <p data-testid="talk-box-notice" className="min-w-0 break-keep">{wordsOf(notice)}</p> : null}
+        {notice && needsTerminal(notice) ? <OpenTerminal onPress={box.openTerminal} /> : null}
+      </div>
+      <div className="flex min-w-0 items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <ComposerText
+            inputRef={inputRef}
+            mirrorRef={mirrorRef}
+            mirrorTestId="talk-box-mirror"
+            testId="talk-box-text"
+            label={t(rests ? 'goOn' : 'label')}
+            placeholder={t(isWorking ? 'readsNext' : 'goOn')}
+            text={draft}
+            isLine
+            onWrite={box.write}
+            takesKey={takesKey}
+            onSubmit={send}
+          />
         </div>
-        <span className="flex flex-none items-center gap-1">
+        <span className="flex flex-none items-center gap-1.5">
           {isWorking ? <ComposerStop label={t(isStopping ? 'stopping' : 'stop')} testId="talk-box-stop" isDisabled={isStopping || isHeld} onStop={stop} /> : null}
-          {rests ? <>{rests.more}<Button size="xs" variant="primary" data-testid="work-continue" disabled={rests.isStarting} onClick={({ detail }) => { if (detail <= 1) send(); }}>{rests.word}</Button></> : null}
+          {rests ? <>{rests.more}<Button size="sm" variant="primary" data-testid="work-continue" disabled={rests.isStarting} onClick={({ detail }) => { if (detail <= 1) send(); }}>{rests.word}</Button></> : null}
           {/* It stands also while there is nothing to send, so a second click after sending is never on Stop. */}
-          {rests ? null : <ComposerSend label={t('send')} hint={isHeld ? t('sendWhenAnswered') : sendKey === 'enter' ? t('hint') : t('hintCommand', { key: commandKey() })} testId="talk-box-send" isDisabled={isEmpty || isHeld} onSend={send} />}
+          {rests ? null : <ComposerSend isWord label={t('send')} hint={isHeld ? t('sendWhenAnswered') : sendKey === 'enter' ? t('hint') : t('hintCommand', { key: commandKey() })} testId="talk-box-send" isDisabled={isEmpty || isHeld} onSend={send} />}
         </span>
       </div>
     </div>

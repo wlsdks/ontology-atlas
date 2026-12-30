@@ -17,6 +17,8 @@ const UPWARD_KEYS = new Set(['ArrowUp', 'PageUp', 'Home']);
 const WHEEL_LINE_PX = 40;
 const FRAME_MS = 1000 / 60;
 const MAX_STEP_MS = 64;
+/** For so long after rows left or got shorter the box may still be moved up for it; a fold gets shorter in each frame. */
+const SETTLES_MS = 100;
 
 function isEditable(target: EventTarget | null): boolean {
   return (
@@ -60,6 +62,8 @@ export function useTranscriptFollow({
     let lastClientHeight = scroller.clientHeight;
     // A wheel scrolls what the screen shows, two frames behind the layout: it can stop at the end that was.
     let laidOutHeight = scroller.scrollHeight;
+    let lastLookHeight = laidOutHeight;
+    let gaveWayAt = -Infinity;
     let nextOnScreenHeight = laidOutHeight;
     let onScreenHeight = laidOutHeight;
     const drawing = createFrameLoop(() => {
@@ -95,7 +99,12 @@ export function useTranscriptFollow({
       const changedPx = box.clientHeight - lastClientHeight;
       // WebKit clamps between two changes of one drawing, against a height the box never keeps, so the change does not
       // say how far that went. With no pointer down none of it is a drag.
-      const tallerPx = changedPx !== 0 && !isPressed ? Infinity : changedPx;
+      // The same as rows fold or leave: what comes in their place pushes the end away before the move up is seen.
+      const now = performance.now();
+      if (box.scrollHeight < lastLookHeight) gaveWayAt = now;
+      lastLookHeight = box.scrollHeight;
+      const isLayouts = changedPx !== 0 || now - gaveWayAt < SETTLES_MS;
+      const tallerPx = isLayouts && !isPressed ? Infinity : changedPx;
       stateRef.current = afterScroll(stateRef.current, box, { grownPx, tallerPx });
     };
     const halt = () => {
@@ -207,7 +216,10 @@ export function useTranscriptFollow({
     });
     // Late frames bring several changes at once, so a row that left is looked at before the next one comes.
     const removals = new MutationObserver((changes) => {
-      if (stateRef.current.following && changes.some(({ removedNodes }) => removedNodes.length > 0)) look(read());
+      if (stateRef.current.following && changes.some(({ removedNodes }) => removedNodes.length > 0)) {
+        gaveWayAt = performance.now();
+        look(read());
+      }
     });
     removals.observe(content, { childList: true, subtree: true });
     observer.observe(content);

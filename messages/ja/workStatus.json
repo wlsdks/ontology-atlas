@@ -1109,7 +1109,7 @@
     "earlier": "以前の会話はここにありません。ターミナルを見てください。",
     "gap": "{from}から{to}までの会話はここにありません。ターミナルを見てください。",
     "gapAround": "{time}ごろの会話の一部がここにありません。ターミナルを見てください。",
-    "answeredThere": "ターミナルに戻りました",
+    "answeredThere": "ターミナルで確認",
     "asked": "依頼",
     "refused": "拒否",
     "answered": "{time}に回答完了",
@@ -1125,11 +1125,12 @@
     "usedTools": "ツール使用{count, number}回",
     "andMore": "ほか{count, number}件",
     "failedCount": "{count, number}件失敗",
-    "failedThenPassed": "{count, number}件失敗、その後成功",
+    "failedThenPassed": "{count, number}回失敗、その後成功",
     "ran": "実行",
     "changed": "変更",
     "read": "読取",
     "failed": "失敗",
+    "passed": "成功",
     "keptEnd": "最後の{count, number}行だけが残っています。",
     "keptEndCut": "最後の部分だけが残っています。",
     "allWords": "すべて表示",
@@ -1138,7 +1139,10 @@
       "earlier": "この会話の一部はここにありません。",
       "gap": "{from}から{to}までの会話はここにありません。",
       "gapAround": "{time}ごろの会話の一部がここにありません。"
-    }
+    },
+    "files": "{count, number}ファイル",
+    "before": "これより前の作業{count, number}件",
+    "outputGone": "内容は残っていません。"
   },
   "pass": {
     "copy": "コピー",

@@ -2,6 +2,7 @@ import { ArrowUp, Square } from 'lucide-react';
 import type { AriaAttributes, KeyboardEvent, MouseEventHandler, RefObject } from 'react';
 
 import { COMPOSER_MIN_ROWS } from '@/shared/lib/agent-chat/composer-growth';
+import { cn } from '@/shared/lib/cn';
 import { firstPress } from '@/shared/lib/first-press';
 import { useCaretAfterText } from '@/shared/lib/focus-intent/caret-after-text';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
@@ -12,7 +13,7 @@ import { Chip } from '../controls/controls';
 import { Textarea } from '../fields/input';
 import { Tooltip } from '../hints/tooltip';
 import { ICON_SIZE } from '../tokens/icon-size';
-import { CHAT_SEND_BUTTON_CLASS } from './chat-composer-card';
+import { CHAT_SEND_BUTTON_CLASS, CHAT_SEND_WORD_CLASS } from './chat-composer-card';
 import { PicturesOfBox, usePicturePaste } from './message-pictures';
 
 export interface ComposerTextProps {
@@ -28,6 +29,8 @@ export interface ComposerTextProps {
   /** Where the caret stands in `text`; `null` while some of it is selected. */
   onCaret?: (text: string, at: number | null) => void;
   isDisabled?: boolean;
+  /** It begins as one line, in the size of the words above it. */
+  isLine?: boolean;
   onFocusChange?: (isFocused: boolean) => void;
   /** A key for something other than the text; `true` when it was taken. No Enter of a composition comes here. */
   takesKey?: (event: KeyboardEvent<HTMLTextAreaElement>) => boolean;
@@ -36,8 +39,10 @@ export interface ComposerTextProps {
   list?: AriaAttributes;
 }
 
+const LINE_CLASS = 'block px-1.5 py-1.25 text-body-lg leading-body-lg';
+
 /** The text of a message: the key a person chose sends it, and Enter breaks the line where it does not. */
-export function ComposerText({ inputRef, mirrorRef, mirrorTestId, testId, label, placeholder, text, onWrite, onCaret, isDisabled = false, onFocusChange, takesKey, onSubmit, list }: ComposerTextProps) {
+export function ComposerText({ inputRef, mirrorRef, mirrorTestId, testId, label, placeholder, text, onWrite, onCaret, isDisabled = false, isLine = false, onFocusChange, takesKey, onSubmit, list }: ComposerTextProps) {
   useCaretAfterText(inputRef);
   const textSize = chatTextSize.use();
   const { isLost, onPaste } = usePicturePaste(onWrite);
@@ -51,12 +56,12 @@ export function ComposerText({ inputRef, mirrorRef, mirrorTestId, testId, label,
         data-testid={testId}
         placeholder={placeholder}
         frame="bare"
-        className="w-full"
-        rows={COMPOSER_MIN_ROWS}
+        className={cn('w-full', isLine && LINE_CLASS)}
+        rows={isLine ? 1 : COMPOSER_MIN_ROWS}
         value={text}
         disabled={isDisabled}
         style={{
-          minHeight: 'var(--touch-target-min)',
+          minHeight: isLine ? undefined : 'var(--touch-target-min)',
           transitionProperty: 'height',
           transitionDuration: 'var(--motion-base)',
           transitionTimingFunction: 'var(--motion-ease)',
@@ -91,7 +96,7 @@ export function ComposerText({ inputRef, mirrorRef, mirrorTestId, testId, label,
         frame="bare"
         rows={1}
         data-testid={mirrorTestId}
-        className="pointer-events-none invisible absolute inset-x-0 top-0 h-0 overflow-hidden"
+        className={cn('pointer-events-none invisible absolute inset-x-0 top-0 h-0 overflow-hidden', isLine && LINE_CLASS)}
       />
     </div>
   );
@@ -107,8 +112,8 @@ export function ComposerStop({ label, hint, testId, isDisabled = false, onStop }
   );
 }
 
-/** `hint` is what the pointer reads: the same as `label`, or why it cannot send now. */
-export function ComposerSend({ label, hint, testId, isDisabled, onSend }: { label: string; hint: string; testId: string; isDisabled: boolean; onSend: () => void }) {
+/** `hint` is what the pointer reads: the same as `label`, or why it cannot send now. `isWord`: it says what it does instead of a sign. */
+export function ComposerSend({ label, hint, testId, isDisabled, isWord = false, onSend }: { label: string; hint: string; testId: string; isDisabled: boolean; isWord?: boolean; onSend: () => void }) {
   return (
     <Tooltip content={hint} side="top">
       <button
@@ -120,9 +125,9 @@ export function ComposerSend({ label, hint, testId, isDisabled, onSend }: { labe
         // The keyboard stays in the message box, and what is open over it for that.
         onMouseDown={(event) => event.preventDefault()}
         onClick={firstPress(onSend)}
-        className={CHAT_SEND_BUTTON_CLASS}
+        className={isWord ? CHAT_SEND_WORD_CLASS : CHAT_SEND_BUTTON_CLASS}
       >
-        <ArrowUp size={ICON_SIZE.md} aria-hidden />
+        {isWord ? label : <ArrowUp size={ICON_SIZE.md} aria-hidden />}
       </button>
     </Tooltip>
   );

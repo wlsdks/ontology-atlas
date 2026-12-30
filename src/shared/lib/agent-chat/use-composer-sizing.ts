@@ -11,12 +11,15 @@ export function useComposerSizing({
   mirrorRef,
   panelRef,
   composerFocusRequest,
+  minRows,
 }: {
   draft: string;
   inputRef: RefObject<HTMLTextAreaElement | null>;
   mirrorRef: RefObject<HTMLTextAreaElement | null>;
   panelRef: RefObject<HTMLElement | null>;
   composerFocusRequest: number;
+  /** The lines it is high while it holds none. */
+  minRows?: number;
 }) {
   const textSize = chatTextSize.use();
   useLayoutEffect(() => {
@@ -35,12 +38,13 @@ export function useComposerSizing({
         contentHeight: mirror.scrollHeight,
       },
       composerMaxRows(panelRef.current?.clientHeight ?? 0, lineHeight),
+      minRows,
     );
 
     if (!growth) return;
     input.style.height = `${growth.height}px`;
     input.scrollTop = snapScrollTop(input.scrollTop, lineHeight);
-  }, [draft, textSize, inputRef, mirrorRef, panelRef]);
+  }, [draft, textSize, minRows, inputRef, mirrorRef, panelRef]);
 
   // Each request lands once the commit that asked for it, and any focus return it set off, is done.
   const focusIntent = useFocusIntent();

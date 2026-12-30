@@ -161,14 +161,16 @@ on the right, under
   While the hand or the keyboard is in the list no row moves or grows,
   but each says its new state at once.
 - **The conversation.** A task opens on its agent's terminal; the conversation, a press away,
-  shows what was said to the agent and what it said, as Markdown. The steps between two texts fold to one chip of each kind
-  (files changed, commands, files read, other tools), which names the first files or the
-  command, how many more there are, and what was not usual, such as `1 failed`, or
-  `1 failed, then passed` where the same command went through later. A press opens the steps under the chips, a command to its whole text and
-  what it gave back, a changed file to its change, as far as those are kept. A
-  line leaves out a `cd` into the task's own folder that a command begins with. At the foot stands what the agent does now: the
-  command that runs with its age, **Working**, since when nothing was heard after
-  90 seconds, or when it finished with this turn's files. How long that took counts from when the person sent the
+  shows what was said to the agent and what it said, as Markdown. The person's words stand in a box with **You** at the left.
+  A sentence of the agent is a row, with what came of the steps after it at the right: the files and lines it changed, how many
+  commands it ran, and what was not usual, such as `1 failed`, or `1 failed, then passed` where the same command went through later.
+  A press opens the row in its place onto what the terminal showed: the commands and files in their order, files read one after another as one line, and the last paragraph the last command gave
+  back. A press on a command goes on to its whole text and all of the output, one on a changed file to its change, as far as those are kept.
+  Where the agent said no sentence, the row says what it wrote the steps are for, or names the files or the command. Only the row the agent is at
+  stands open, with its age, and it folds when it ends. In a turn that is over, more than eight rows fold into one, but for the last five. A
+  line leaves out a `cd` into the task's own folder that a command begins with. Under the answer stands when it finished and how long
+  that took, and under the last words **Working** where no row says it, and since when nothing was heard after
+  90 seconds. How long it took counts from when the person sent the
   message or the agent was started with it, and is left out where nobody knows. A question it asks has
   its card there. **Open the terminal** stands there after a failure or that
   silence. Where the account was no longer signed in, its terminal names the account and offers **Sign in again**, which
@@ -185,7 +187,7 @@ on the right, under
   can say why. A message the person writes brings the view back to the end. A
   plan stays as a row that says whether it was agreed to, and opens to its text.
 - **Pass an answer on.** Under the answer a turn ended with stand **Copy** and
-  **Pass to another task**; under an older one they come with the pointer or the
+  **Pass to another task**, as icons; under an older one they come with the pointer or the
   keyboard. The second lists the other tasks of the project whose Claude Code can
   be heard, each with its state, its account and whether it can take words now,
   and names both accounts where they differ. A press opens that task on its

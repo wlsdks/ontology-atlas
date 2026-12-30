@@ -5,7 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import { createStrayKey } from '@/shared/lib/keyboard/stray-key';
 
 import { IsPastTalk } from './past-talk';
-import { COLUMN_CLASS } from './talk-classes';
+import { BOXES_CLASS } from './talk-classes';
 import { TalkWords, type TalkWordsProps } from './TalkWords';
 import type { TaskRests } from './task-rests';
 
@@ -38,11 +38,11 @@ function GoingOn({ rests, ...words }: Omit<EarlierConversationProps, 'rests' | '
     <div ref={panelRef} data-testid="work-earlier-talk" className={GROUND_CLASS}>
       <IsPastTalk value>
         <TalkWords {...words} isShown goesOut={box.state.outgoing?.id}>
-          {talk ? <MessagesUnderWay box={box} view={talk} /> : null}
+          {() => (talk ? <MessagesUnderWay isOfWork box={box} view={talk} /> : null)}
         </TalkWords>
       </IsPastTalk>
       {talk ? (
-        <div className={cn(COLUMN_CLASS, 'flex-none pb-4 pt-2')}>
+        <div className={cn(BOXES_CLASS, 'flex-none pb-4 pt-2')}>
           <TalkBox box={box} view={talk} isAsked={false} inputRef={boxRef} panelRef={panelRef} rests={rests} strayKey={strayKey} />
         </div>
       ) : null}

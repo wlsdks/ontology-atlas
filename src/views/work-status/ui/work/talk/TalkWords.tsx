@@ -15,9 +15,12 @@ import { rootFontPx } from '@/shared/ui/tokens/root-font-size';
 import { createTalkGroups } from '../../../model/talk/talk-rows';
 import { FOCUS_CLASS } from '../work-classes';
 import { COLUMN_CLASS } from './talk-classes';
-import { GapClock, TalkGroupRows, useTalkMarkdown } from './TalkGroupRows';
-import type { TalkOf } from './use-agent-talk';
+import { GapClock } from './gap-clock';
 import { useMissingKeys } from './past-talk';
+import type { Doing } from './StepRows';
+import { TalkGroupRows, useTalkMarkdown } from './TalkGroupRows';
+import type { ToldAbove } from './TalkSeat';
+import type { TalkOf } from './use-agent-talk';
 import { usePinnedWords } from './use-pinned-words';
 import { TaskFolder } from './use-shown-command';
 
@@ -29,6 +32,8 @@ const seenAnswers = new Map<string, string>();
 const answerOf = ({ stands, turns }: TalkView): string | null => (stands === 'answered' ? (turns.at(-1)?.id ?? null) : null);
 
 const isSomethingMissingAbove = ({ earlier, letGo, hasUnheardPast }: TalkView, isEarlierLost: boolean) => isEarlierLost || (earlier === 0 && (letGo > 0 || hasUnheardPast));
+
+const doingOf = ({ stands }: TalkView): Doing => (stands === 'works' ? 'works' : stands === 'asks' || stands === 'asks-elsewhere' ? 'waits' : null);
 
 export interface TalkWordsProps {
   of: TalkOf;
@@ -44,8 +49,8 @@ export interface TalkWordsProps {
   nowMs: number;
   /** The message that goes out now: each new one takes the reader to the end. */
   goesOut?: string;
-  /** What stands under the last words. */
-  children?: ReactNode;
+  /** What stands under the last words, which say `told` already. */
+  children?: (told: ToldAbove) => ReactNode;
 }
 
 /** What was said to one agent and what it said and did, read from its end up. */
@@ -116,6 +121,9 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
     scroller.scrollTop += group.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 12;
   };
   const queued = new Set(talk && isTurnOpen(talk) ? talk.lines.filter(({ turn, body }) => turn === null && body.kind === 'person').map(({ id }) => id) : []);
+  const atWork = groups.findLast(({ isOpen }) => isOpen);
+  const doing = talk ? doingOf(talk) : null;
+  const newest = groups.at(-1);
   return (
     <div className="relative flex min-h-45 flex-1 flex-col">
       <ChatTranscriptPane
@@ -134,15 +142,15 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
         }}
         onJumpToLatest={follow}
       >
-        <div ref={columnRef} className={cn(COLUMN_CLASS, 'flex flex-col gap-8 pb-5 pt-6 [overflow-anchor:none]')}>
+        <div ref={columnRef} className={cn(COLUMN_CLASS, 'flex flex-col gap-8 mt-auto pb-3 pt-6.5 [overflow-anchor:none]')}>
           {talk && isSomethingMissingAbove(talk, isEarlierLost) ? <p data-testid="talk-earlier" className="text-body leading-body text-[color:var(--color-text-secondary)]">{t(missing.earlier)}</p> : null}
-          <TaskFolder value={folder}><GapClock value={nowMs}>{groups.map((group) => <TalkGroupRows key={group.id} of={of} group={group} isNewest={group === groups.at(-1)} isQueued={queued.has(group.id)} markdown={markdown} onPress={stay} />)}</GapClock></TaskFolder>
-          {children}
+          <TaskFolder value={folder}><GapClock value={nowMs}>{groups.map((group) => <TalkGroupRows key={group.id} of={of} group={group} isNewest={group === newest} isAlone={groups.length === 1} doing={group === atWork ? doing : null} isQueued={queued.has(group.id)} markdown={markdown} onPress={stay} />)}</GapClock></TaskFolder>
+          {children?.({ work: doing !== null && atWork?.rows.at(-1)?.kind === 'steps', answer: newest?.answer != null && newest.end !== null })}
         </div>
       </ChatTranscriptPane>
       {pinned ? (
-        <div className="absolute inset-x-0 top-0 z-2 bg-[color:var(--color-elevated)]">
-          <button type="button" data-testid="talk-pinned" onClick={() => goTo(pinned.id)} className={cn(COLUMN_CLASS, 'block h-9 truncate border-b border-[color:var(--color-divider)] text-right text-body leading-body text-[color:var(--color-text-secondary)] transition-colors hover:text-[color:var(--color-text-primary)]', FOCUS_CLASS)}>{spelledOut(pinned.words)}</button>
+        <div className="absolute inset-x-0 top-0 z-2 border-b border-[color:var(--color-divider)] bg-[color:var(--color-elevated)]">
+          <button type="button" data-testid="talk-pinned" onClick={() => goTo(pinned.id)} className={cn(COLUMN_CLASS, 'block h-9 truncate text-left text-body leading-body text-[color:var(--color-text-secondary)] transition-colors hover:text-[color:var(--color-text-primary)]', FOCUS_CLASS)}>{spelledOut(pinned.words)}</button>
         </div>
       ) : null}
       {file ? <div className="pointer-events-none absolute inset-0 z-10">{file}</div> : null}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown } from 'lucide-react';
+import { Forward } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -9,14 +9,13 @@ import { menuItemForKey } from '@/shared/lib/keyboard/menu-keys';
 import { placeAnchoredPopover } from '@/shared/lib/overlays/anchored-popover';
 import { useDismissibleMenu } from '@/shared/lib/overlays/use-dismissible-menu';
 import { useDelayedVisible } from '@/shared/lib/render-timing/use-presence';
-import { Surface } from '@/shared/ui';
+import { IconButton, Surface } from '@/shared/ui';
 import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { menuRow, menuRule, menuSurface } from '@/shared/ui/surfaces/menu-surface';
 import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { StateGlyph } from '../StateGlyph';
-import { footButton } from './foot-button';
 import { charactersOf, LONGEST_PASSED, type NotPassed, type Passing, type Receiver } from './passing';
 
 const WIDTH = 440;
@@ -116,18 +115,21 @@ export function PassMenu({ passing, text }: { passing: Passing; text: string }) 
   };
   return (
     <div ref={ref} className="min-w-0 flex-none">
-      <button
-        type="button"
+      <IconButton
+        size="sm"
+        tone="secondary"
+        hoverInk="strong"
+        hoverSurface="lift"
+        active={open}
+        label={t('pass')}
         aria-haspopup="menu"
         aria-expanded={open || undefined}
         data-testid="talk-pass"
         onPointerDown={({ currentTarget }) => { held.current = selectedIn(currentTarget.closest('[data-answer]')); }}
         onClick={({ currentTarget }) => press(currentTarget)}
-        className={footButton(open ? 'bg-[color:var(--color-overlay-3)] text-[color:var(--color-text-primary)]' : undefined)}
       >
-        {t('pass')}
-        <ChevronDown size={ICON_SIZE.md} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" />
-      </button>
+        <Forward size={ICON_SIZE.md} aria-hidden />
+      </IconButton>
       {place === null ? null : createPortal(
         <Surface ref={takeMenu} open={open} origin={place.top === undefined ? 'bottom left' : 'top left'} role="menu" aria-label={t('tasksOf', { project: passing.project })} data-testid="talk-pass-menu" {...transientSurface('anchored')} className={cn(menuSurface('raised'), 'atlas-scroll-quiet fixed z-40 overflow-y-auto')} style={place}>
           <div onKeyDown={walk}>

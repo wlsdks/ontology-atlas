@@ -21,9 +21,9 @@ afterEach(() => {
 });
 
 const [onSettle, press] = [vi.fn(), vi.fn()];
-const drawn = (end: TaskEnd, isBack = false) => (
+const drawn = (end: TaskEnd, isBack = false, isSaidBeside = false) => (
   <IntlProvider locale="en" messages={en} timeZone="UTC">
-    <WhatCameBlock end={end} isBack={isBack} nowMs={NOW_MS} files={{ listed: ['src/total.mjs'], openPath: null, press }} titleOf={(concept) => `Title of ${concept}`} onSettle={onSettle} />
+    <WhatCameBlock end={end} isBack={isBack} isSaidBeside={isSaidBeside} nowMs={NOW_MS} files={{ listed: ['src/total.mjs'], openPath: null, press }} titleOf={(concept) => `Title of ${concept}`} onSettle={onSettle} />
   </IntlProvider>
 );
 const draw = (end: TaskEnd) => {
@@ -126,4 +126,16 @@ it('shows no count anywhere in a report that was cut, also not of the lines that
   expect(block().textContent).not.toMatch(/\d/);
   fireEvent.click(screen.getAllByTestId('work-came-more')[0]!);
   expect(screen.getAllByTestId('work-came-line').slice(0, 6).map(({ textContent }) => textContent)).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+});
+
+it('folds the words the conversation beside it says, and never what Atlas adds to them', () => {
+  const plain = { ...endOf({ told: { kind: 'words', text: 'All is done.', whole: 'yes' } }), report: 'no' as const };
+  const { rerender } = render(drawn(plain, false, true));
+  expect(screen.getByTestId('work-came-fold')).toHaveAttribute('aria-expanded', 'false');
+  expect(screen.queryByTestId('work-came-text')).toBeNull();
+  rerender(drawn({ ...plain, came: { ...plain.came, how: { kind: 'at-rest', stillRuns: 'maybe' } } }, false, true));
+  expect(screen.getByTestId('work-came-lines')).toBeVisible();
+  expect(block()).not.toHaveTextContent('All is done.');
+  fireEvent.click(screen.getByTestId('work-came-fold'));
+  expect(block()).toHaveTextContent('All is done.');
 });

@@ -15,6 +15,7 @@ import { StateGlyph } from '../StateGlyph';
 import { AnswerCard } from './AnswerCard';
 import { firstLineOf, useTitleOf } from './asked-words';
 import { pageAsks } from './page-asks';
+import { TALK_CARD_CLASS } from '../talk/talk-classes';
 
 /** How long the page says what was given. */
 const SAID_MS = 2_000;
@@ -204,7 +205,7 @@ function saidOf(ask: TaskAsk, is: Said) {
 /** One row in place of the card. */
 function Line({ titleRef, isInTalk = false, state, words, more, children }: { titleRef?: RefObject<HTMLHeadingElement | null>; isInTalk?: boolean; state: 'folded' | 'said' | 'late'; words: string; more: string | null; children?: ReactNode }) {
   return (
-    <section data-testid={`work-ask-${state}`} data-state={state} className={cn('motion-swap-in pointer-events-auto flex items-center bg-[color:var(--color-frame)] pl-[var(--card-pad)] pr-2', isInTalk ? 'min-h-10 gap-2 rounded-card border border-[color:var(--color-border-soft)]' : 'h-9 gap-3')}>
+    <section data-testid={`work-ask-${state}`} data-state={state} className={cn('motion-swap-in pointer-events-auto flex items-center bg-[color:var(--color-frame)] pl-[var(--card-pad)] pr-2', isInTalk ? cn('min-h-10 gap-2', TALK_CARD_CLASS) : 'h-9 gap-3')}>
       {isInTalk && state === 'folded' ? <StateGlyph glyph="waits" /> : null}
       <h3 ref={titleRef} tabIndex={-1} className="min-w-0 truncate text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] outline-none">{words}</h3>
       <span className="min-w-0 flex-1 truncate font-terminal text-terminal leading-terminal text-[color:var(--color-text-tertiary)]">{more}</span>

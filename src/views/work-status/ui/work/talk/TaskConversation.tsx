@@ -5,9 +5,9 @@ import { cn } from '@/shared/lib/cn';
 import { createStrayKey } from '@/shared/lib/keyboard/stray-key';
 
 import { shownInTalk, TaskAnswer, type TaskAnswerView } from '../answer/TaskAnswer';
-import { COLUMN_CLASS } from './talk-classes';
+import { BOXES_CLASS } from './talk-classes';
 import type { TaskRests } from './task-rests';
-import { TalkSeat } from './TalkSeat';
+import { TalkSeat, TalkStands } from './TalkSeat';
 import { TalkWords, type TalkWordsProps } from './TalkWords';
 import { TaskFolder } from './use-shown-command';
 
@@ -47,11 +47,16 @@ export default function TaskConversation({ of, folder, talk: store, name, isShow
   return (
     <div ref={panelRef} data-testid="work-talk" data-work-talk hidden={!isShown} className={cn('absolute inset-0 z-1 min-h-0 flex-col bg-[color:var(--color-elevated)]', isShown && 'flex')}>
       <TalkWords of={of} folder={folder} talk={store} name={name} isShown={isShown} file={file} nowMs={nowMs} goesOut={box.state.outgoing?.id}>
-        {talk ? <MessagesUnderWay box={box} view={talk} /> : null}
+        {(told) => talk ? (
+          <>
+            <TaskFolder value={folder}><TalkStands talk={talk} nowMs={nowMs} told={told} isMessageUnderWay={underWayOf(box.state, talk.sending).length > 0} onOpenTerminal={onOpenTerminal} /></TaskFolder>
+            <MessagesUnderWay isOfWork box={box} view={talk} />
+          </>
+        ) : null}
       </TalkWords>
-      <div className={cn(COLUMN_CLASS, 'flex min-h-0 flex-none shrink flex-col gap-2 pb-4 pt-2')}>
+      <div className={cn(BOXES_CLASS, 'flex min-h-0 flex-none shrink flex-col gap-2 pb-4 pt-2')}>
         {isShown ? <TaskAnswer view={answer} terminal={null} focusBelow={focusAfterCard} titleRef={titleRef} focusFile={focusFile} /> : null}
-        {talk && (card === null || card === 'late') ? <TaskFolder value={folder}><TalkSeat talk={talk} nowMs={nowMs} isMessageUnderWay={underWayOf(box.state, talk.sending).length > 0} onOpenTerminal={onOpenTerminal} /></TaskFolder> : null}
+        {talk && (card === null || card === 'late') ? <TaskFolder value={folder}><TalkSeat talk={talk} nowMs={nowMs} onOpenTerminal={onOpenTerminal} /></TaskFolder> : null}
         {talk ? <TalkBox box={box} view={talk} isAsked={isAsked} rests={rests} inputRef={boxRef} panelRef={panelRef} strayKey={strayKey} /> : null}
       </div>
     </div>

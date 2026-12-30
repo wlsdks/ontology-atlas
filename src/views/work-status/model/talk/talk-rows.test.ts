@@ -52,14 +52,32 @@ describe('the steps between two texts', () => {
     expect(kindsOf(...bodies)[0]!.passedSince).toBe(passedSince);
   });
 
-  it('leave out one that still runs, and keep their row when it ends', () => {
+  it('hold one that still runs, count it once it ends, and keep their row', () => {
     const fold = createTalkGroups();
     const [first, second] = [lineOf('s1', ran('ls', 'runs')), lineOf('s2', ran('pwd'))];
     const before = fold({ lines: [first, second], turns: [] })[0]!.rows;
     const after = fold({ lines: [lineOf('s1', ran('ls')), second], turns: [] })[0]!.rows;
     expect(before[0]).toMatchObject({ kind: 'steps', id: 's1', kinds: [{ count: 1 }] });
     expect(after[0]).toMatchObject({ kind: 'steps', id: 's1', kinds: [{ count: 2 }] });
-    expect(rowsOf(ran('ls', 'runs'))).toEqual([]);
+    expect(rowsOf(ran('ls', 'runs'))).toMatchObject([{ kind: 'steps', kinds: [], steps: [{ id: 'l0' }] }]);
+  });
+});
+
+describe('a sentence', () => {
+  const turn = (ended: boolean) => [turnOf('one', ended ? { ended: { kind: 'whole' }, endedAt: momentAt(5) } : {})];
+  const told = (bodies: LineBody[], ended = false) => groupsOf(bodies.map((body, at) => lineOf(`l${at}`, body)), turn(ended))[0]!.rows.map((row) => (row.kind === 'steps' ? [row.id, row.said, row.steps.length] : [row.id, row.kind]));
+
+  it('heads the steps after it, in the row it began as', () => {
+    expect(told([saidOf('I will look.')])).toEqual([['l0', 'I will look.', 0]]);
+    expect(told([saidOf('I will look.'), ran('ls', 'runs'), ran('pwd')])).toEqual([['l0', 'I will look.', 2]]);
+  });
+
+  it('is text where nothing was done after it, and as the last thing of a turn that is over', () => {
+    expect(told([saidOf('One.'), saidOf('Two.'), ran('ls'), saidOf('Done.')], true)).toEqual([['l0', 'words'], ['l1', 'Two.', 1], ['l3', 'words']]);
+  });
+
+  it.each(['Two\nlines', '- a point', '# A heading', '1. First', 'See [this](https://a.test)', 'x'.repeat(161)])('heads nothing where it is more than a line of prose: %s', (text) => {
+    expect(told([saidOf(text), ran('ls')])).toEqual([['l0', 'words'], ['l1', null, 1]]);
   });
 });
 
@@ -107,13 +125,13 @@ describe('what was not heard', () => {
   const cut = (behind: string[]): LineBody => ({ kind: 'words', text: 'Begins', heard: { kind: 'not-whole', behind } });
 
   it('is a gap where more was heard behind it', () => {
-    expect(rowsOf(cut(['and ends'])).map(({ kind }) => kind)).toEqual(['words', 'gap', 'words']);
+    expect(rowsOf(cut(['and ends'])).map(({ kind }) => kind)).toEqual(['words', 'gap', 'steps']);
   });
 
   it('is no gap while the turn may still say it, and one once the turn is over', () => {
     const lines = [lineOf('w', cut([]))];
     const fold = createTalkGroups();
-    expect(fold({ lines, turns: [turnOf('one')] })[0]!.rows.map(({ kind }) => kind)).toEqual(['words']);
+    expect(fold({ lines, turns: [turnOf('one')] })[0]!.rows.map(({ kind }) => kind)).toEqual(['steps']);
     expect(fold({ lines, turns: [turnOf('one', { ended: { kind: 'whole' }, endedAt: momentAt(5) })] })[0]!.rows.map(({ kind }) => kind)).toEqual(['words', 'gap']);
   });
 });
