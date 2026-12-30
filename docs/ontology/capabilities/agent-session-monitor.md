@@ -21,6 +21,7 @@ A task begins with one sentence, with the account, the branch and the place on t
 - What a task's agent asks, answered once in Atlas or in its terminal (`src-tauri/src/compositions/task_asks/talks.rs`).
 - Agents in the repository's worktrees, and the steps each took, on macOS; which agents, on Linux.
 - This computer's load, on macOS: in the bar at the foot of the window, in a panel over any screen and on a page of its own, `/this-computer`; stopping one dev server, with or without a session, and who has a port.
+- A board of all worktrees at once: who waits, who works, which two agents have the same file uncommitted (`src/views/work-status/model/board/board-lines.ts`).
 - Cleaning up merged worktrees.
 
 ## Excludes

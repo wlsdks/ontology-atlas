@@ -170,7 +170,7 @@ test.describe("A folder of pages and no nodes opens on the Library", () => {
      * The index draws one list and the header names the Wiki's page count, so that count proves the
      * page arrived; the list itself is one press away.
      */
-    await expect(page.getByTestId("library-wiki-count")).toHaveText("1", { timeout: 30_000 });
+    await expect(page.getByTestId("library-wiki-count")).toHaveText("1 page", { timeout: 30_000 });
     await expect(page).toHaveURL(/\/en\/library\/?/);
     expect(await page.evaluate(() => (window as unknown as { mapMounted?: boolean }).mapMounted ?? false)).toBe(false);
     /*

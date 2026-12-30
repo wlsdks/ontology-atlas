@@ -49,7 +49,7 @@ use program_is_there::LONGEST_LOOK;
 use project_folder::OwnFolder;
 pub use project_folder::{OwnTerminal, ProjectFolder, RunningThere, TerminalPlace};
 use tidying::refused_for;
-pub use tidying::{FolderClaimed, TaskWorktree};
+pub use tidying::{FolderClaimed, TaskBranch, TaskWorktree};
 use who_is_signed_in::OpensWith;
 pub use who_is_signed_in::signed_in;
 
@@ -272,6 +272,8 @@ struct Task {
     let_go: Option<String>,
     /// Its folder is being cleared away or made again.
     is_folder_claimed: bool,
+    /// Atlas made its branch. Else it is the person's own, or an older line does not say.
+    has_made_branch: bool,
     left_before: Vec<Left>,
     set_up: Option<SetUp>,
     terminals: Vec<String>,
@@ -687,6 +689,7 @@ impl StartedWork {
             tidied: None,
             let_go: None,
             is_folder_claimed: false,
+            has_made_branch: is_new || destination.makes == Makes::FollowingBranchAndWorktree,
             left_before,
             set_up: None,
             terminals: Vec::new(),
@@ -988,10 +991,9 @@ impl StartedWork {
                 .filter(|one| begun.contains(one))
                 .collect();
             if !seen.is_empty() {
-                task.begun.extend(seen);
-                task.message = None;
-                if !task.has_begun {
-                    task.has_begun = true;
+                let is_first = !task.has_begun;
+                task.began_in(seen);
+                if is_first {
                     first_seen.push(task.id);
                 }
             }
@@ -1246,6 +1248,13 @@ impl Task {
 
     fn conversations(&self) -> impl Iterator<Item = Uuid> {
         std::iter::once(self.session).chain(self.spare)
+    }
+
+    /// These hold an answer, so what the person wrote first was read.
+    fn began_in(&mut self, conversations: impl IntoIterator<Item = Uuid>) {
+        self.begun.extend(conversations);
+        self.message = None;
+        self.has_begun = true;
     }
 
     /// The one its last Claude Code was started for.

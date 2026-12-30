@@ -49,14 +49,16 @@ describe('terminal colours', () => {
   });
 
   it('names a colour too faint to read', () => {
-    expect(faults({ ...GRAPHITE, colours: { ...GRAPHITE.colours, blue: '#2a4a6a' } })).toEqual(['blue on the ground: 1.85']);
+    expect(faults({ ...GRAPHITE, colours: { ...GRAPHITE.colours, blue: '#2a4a6a' } })).toEqual(['blue on the ground: 1.86']);
   });
 
   it.each(OFFERED)('is softer than white in the $name theme', ({ colours }) => {
     expect(ratio(colours.foreground, colours.ground)).toBeLessThanOrEqual(15);
   });
 
-  it("stands on the app's darkest surface, so the panels beside it are one step up", () => {
-    expect(GRAPHITE.colours.ground).toBe(valueOf('--color-canvas'));
+  it("stands as dark as the app's frame, so the panels beside it are one step up", () => {
+    const { ground } = GRAPHITE.colours;
+    expect(ratio(ground, valueOf('--color-canvas'))).toBeLessThan(1.05);
+    expect(ratio(ground, valueOf('--color-elevated'))).toBeGreaterThan(1.1);
   });
 });

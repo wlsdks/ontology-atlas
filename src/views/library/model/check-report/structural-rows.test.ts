@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { WikiProblemWords } from "@/features/library";
 
-import { isStructurallyClean, doorPlaces, pageSlug, sentenceShape, sharedRule, type StructuralRow } from "./structural-rows";
+import { collapseStructuralRows, isStructurallyClean, doorPlaces, pageSlug, sentenceShape, sharedRule, type StructuralRow } from "./structural-rows";
 
 function words(overrides: Partial<WikiProblemWords> = {}): WikiProblemWords {
   return {
@@ -25,6 +25,15 @@ describe("isStructurallyClean", () => {
   it("does not call a wiki clean while a page is still unread", () => {
     expect(isStructurallyClean({ groups: [], unmeasured: ["wiki/a"] })).toBe(false);
     expect(isStructurallyClean({ groups: [], unmeasured: [] })).toBe(true);
+  });
+});
+
+describe("collapseStructuralRows", () => {
+  it("names every missing line of a page in one row, and keeps two pages apart", () => {
+    const t = Object.assign((path: string) => path, { has: () => true, raw: () => "no {field} line" }) as never;
+    const missing = (page: string, field: string) => ({ page, code: `missing-field:${field}`, message: "", detail: { key: "missing-field", values: { field } } });
+    const rows = collapseStructuralRows([missing("wiki/a.md", "title"), missing("wiki/b.md", "title"), missing("wiki/a.md", "kind")], t, {});
+    expect(rows.map(({ row: { page }, words: { sentence } }) => [page, sentence])).toEqual([["wiki/a.md", "no title, kind line"], ["wiki/b.md", "no title line"]]);
   });
 });
 

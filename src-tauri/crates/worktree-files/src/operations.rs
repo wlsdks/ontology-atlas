@@ -2,6 +2,7 @@ use agents_at_work::running::Running;
 
 act_door::operations! {
     pub register_typed for Running;
+    fetch project_picture::ProjectPicture;
     fetch work_status_activity::WorkStatusActivity;
     fetch work_status_activity_stamps::WorkStatusActivityStamps;
     fetch work_status_file_pulse::WorkStatusFilePulse;

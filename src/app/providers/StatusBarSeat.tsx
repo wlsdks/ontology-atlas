@@ -14,7 +14,7 @@ import { resolveActiveNavDestination } from '@/shared/lib/navigation/nav-destina
 import { autoClearOffer } from '@/shared/lib/preferences/auto-clear-offer-preference';
 import { useHydrated } from '@/shared/lib/render-timing/use-hydrated';
 import { pollAgain } from '@/shared/lib/scheduling/delays';
-import { computerPanel, useIsComputerPanelOpen } from '@/shared/lib/work-status/computer-panel';
+import { computerPanel, usagePanel, useIsComputerPanelOpen } from '@/shared/lib/work-status/bar-panels';
 import { isWorkStatusAvailable } from '@/shared/lib/work-status/tauri-work-status';
 import { SilentSuspense } from '@/shared/ui/fallbacks/silent-suspense';
 import { StatusBar } from '@/widgets/status-bar';
@@ -68,7 +68,10 @@ function Seat({ pathname }: { pathname: string }) {
   // A layout effect, so that a screen which opens it on arrival does so afterwards.
   const shownOver = useRef(pathname);
   useLayoutEffect(() => {
-    if (shownOver.current !== pathname) computerPanel.close();
+    if (shownOver.current !== pathname) {
+      computerPanel.close();
+      usagePanel.close();
+    }
     shownOver.current = pathname;
   }, [pathname]);
   useEffect(() => {
@@ -87,7 +90,7 @@ function Seat({ pathname }: { pathname: string }) {
         onComputer={computerPanel.toggle}
         // The session that is open in Work is open there again after the worktrees.
         onTrees={() => void leaveFor({ to: '/$locale/work-status/', search: previous => ({ session: isOnWork ? (previous as MonitorSearch).session : undefined, view: isOnTrees ? undefined : 'worktrees' }) })}
-        onUsage={() => void leaveFor(AGENTS_CHAT_ADDRESS)}
+        onManageAccounts={() => void leaveFor(AGENTS_CHAT_ADDRESS)}
       />
     </>
   );

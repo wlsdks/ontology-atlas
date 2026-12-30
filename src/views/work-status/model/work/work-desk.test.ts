@@ -3,12 +3,17 @@ import { describe, expect, it, vi } from 'vitest';
 import { plannedStart, scriptedStartedWork, startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { StartedTask, StartedWorkLink, StartPreview, StartRequest, TaskTerminal, Told } from '@/shared/lib/started-work/started-work-link';
 
-import { boxOf, createWorkDesk, endsWithAtlas, NEW_TASK, shownPlainOf, canGoOn, plainTerminalsOf, stageTerminalOf } from './work-desk';
+import { quietFolders } from './project-desk.fixture';
+import { boxOf, createWorkDesk, endsWithAtlas, NEW_TASK, PUT_BACK_WITHIN_MS, shownPlainOf, canGoOn, plainTerminalsOf, stageTerminalOf } from './work-desk';
 import { type AgentDoing } from '@/widgets/work-monitor';
 
 const claude = startedTask.terminals[0]!;
 const shell: TaskTerminal = { id: 's1', kind: 'shell', isRunning: true, agent: null };
 const endedClaude: TaskTerminal = { ...claude, agent: { is: 'ended', status: 0 } };
+
+const WHOLE = { branchTip: 'a1b2', leavesBranch: false };
+const asTold = async () => true;
+const RESTS: StartedTask = { ...startedTask, terminals: [] };
 
 function deskOver(tasks: StartedTask[], calls: Partial<StartedWorkLink> = {}) {
   const listed = { tasks };
@@ -30,7 +35,8 @@ function deskOver(tasks: StartedTask[], calls: Partial<StartedWorkLink> = {}) {
   let id = 0;
   const asks = { report: true };
   const runsProgram = vi.fn(async (): Promise<boolean | null> => null);
-  return { asks, runsProgram, desk: createWorkDesk({ link, open, end, runsProgram, now: () => clock.nowMs, newId: () => `box-${(id += 1)}`, asksReport: () => asks.report }), link, listed, open, opened, clock };
+  const folders = { tidy: vi.fn(async (_task: string) => true), bringBack: vi.fn(async (_task: string) => {}), letGo: vi.fn(async (_task: string, _branchTip: string | null) => true) };
+  return { asks, end, runsProgram, folders, desk: createWorkDesk({ folders, link, open, end, runsProgram, now: () => clock.nowMs, newId: () => `box-${(id += 1)}`, asksReport: () => asks.report }), link, listed, open, opened, clock };
 }
 
 describe('the desk', () => {
@@ -60,6 +66,36 @@ describe('the desk', () => {
     await desk.refresh();
     await desk.closeTerminal('s2');
     expect([desk.numberOf('t1'), desk.numberOf('s1'), desk.numberOf('s3')]).toEqual([1, 1, 3]);
+  });
+
+  it('shows the terminal beside a closed one, and the agent once none is left', async () => {
+    const shells = ['s1', 's2', 's3'].map((id) => ({ ...shell, id }));
+    const { desk, listed } = deskOver([{ ...startedTask, terminals: [claude, ...shells] }]);
+    await desk.refresh();
+    const close = async (id: string) => {
+      desk.showTerminal(startedTask.id, id);
+      const left = listed.tasks[0]!.terminals.filter((terminal) => terminal.id !== id);
+      const closing = desk.closeTerminal(id);
+      listed.tasks = [{ ...startedTask, terminals: left }];
+      await closing;
+      return shownPlainOf(desk.read().tasks![0]!, desk.read().shown)?.id ?? null;
+    };
+    expect(await close('s3')).toBe('s2');
+    expect(await close('s1')).toBe('s2');
+    expect(await close('s2')).toBeNull();
+  });
+
+  it('shows the terminal beside a closed one also where its exit is heard before the end answers', async () => {
+    const shells = ['s1', 's2', 's3'].map((id) => ({ ...shell, id }));
+    const { desk, end, listed } = deskOver([{ ...startedTask, terminals: [claude, ...shells] }]);
+    end.mockImplementationOnce(async () => {
+      listed.tasks = [{ ...startedTask, terminals: [claude, ...shells.slice(0, 2)] }];
+      await desk.refresh();
+    });
+    await desk.refresh();
+    desk.showTerminal(startedTask.id, 's3');
+    await desk.closeTerminal('s3');
+    expect(shownPlainOf(desk.read().tasks![0]!, desk.read().shown)?.id).toBe('s2');
   });
 
   it('shows and focuses a terminal the person opened, at the size of the one in its place', async () => {
@@ -430,6 +466,101 @@ describe('ending and taking off', () => {
     expect(desk.read()).toMatchObject({ takenOffAtMs: {}, refusal: { task: startedTask.id, why: { is: 'busy' } } });
   });
 
+  it('opens the row under the one that left the list, or the one over the last', async () => {
+    const [over, under] = [{ ...startedTask, id: 'over' }, { ...startedTask, id: 'under' }];
+    const { desk } = deskOver([over, startedTask, under]);
+    await desk.refresh();
+    desk.keepLook({ order: [over.id, startedTask.id, 'of-another-app', under.id], root: '' });
+    desk.openTask(startedTask.id);
+    void desk.takeOff(startedTask.id);
+    expect(desk.read().open).toBe(under.id);
+    void desk.takeOff(under.id);
+    expect(desk.read().open).toBe(over.id);
+    void desk.takeOff(over.id);
+    expect(desk.read().open).toBe(NEW_TASK);
+  });
+
+  it('opens the row next to it as the person sees the list, not as Monitor orders it', async () => {
+    const [over, under] = [{ ...startedTask, id: 'over' }, { ...startedTask, id: 'under' }];
+    const { desk } = deskOver([over, startedTask, under]);
+    await desk.refresh();
+    desk.keepLook({ order: [over.id, startedTask.id, under.id], root: '' });
+    desk.sawRows([under.id, startedTask.id, over.id]);
+    desk.openTask(startedTask.id);
+    void desk.takeOff(startedTask.id);
+    expect(desk.read().open).toBe(over.id);
+  });
+
+  it('goes on with what the list says after End, also where another read asked again meanwhile', async () => {
+    const running = { ...startedTask, terminals: [claude] };
+    const { desk, folders, listed, link } = deskOver([running], { end: vi.fn(async () => { listed.tasks = [{ ...startedTask, terminals: [{ ...claude, isRunning: false }] }]; return { is: 'done', value: { is: 'over', stillRun: 0 } } as const; }) });
+    await desk.refresh();
+    // The read after End is under way as Monitor's clock asks again.
+    vi.mocked(link.list).mockImplementationOnce(async () => {
+      queueMicrotask(() => void desk.refresh());
+      await new Promise((go) => setTimeout(go));
+      return { is: 'done', value: listed.tasks };
+    });
+    vi.mocked(link.list).mockImplementationOnce(() => new Promise(() => {}));
+    expect(await desk.removeTask(running.id, WHOLE, asTold)).toBe('gone');
+    expect(folders.tidy).toHaveBeenCalledOnce();
+  });
+
+  it('removes a task once its agent has ended and its folder is gone, and lets go of the rest only when nothing can be put back', async () => {
+    const running = { ...startedTask, terminals: [claude] };
+    const { desk, folders, listed, link } = deskOver([running], { end: vi.fn(async () => { listed.tasks = [{ ...startedTask, terminals: [{ ...claude, isRunning: false }] }]; return { is: 'done', value: { is: 'over', stillRun: 0 } } as const; }) });
+    await desk.refresh();
+    desk.openTask(running.id);
+    expect(await desk.removeTask(running.id, WHOLE, asTold)).toBe('gone');
+    expect(link.end).toHaveBeenCalledExactlyOnceWith(running.id);
+    expect(folders.tidy).toHaveBeenCalledExactlyOnceWith(running.id);
+    expect(desk.read()).toMatchObject({ takenOffAtMs: { [running.id]: 1000 }, open: NEW_TASK });
+    await desk.putBack(running.id);
+    expect(folders.bringBack).toHaveBeenCalledExactlyOnceWith(running.id);
+    expect(desk.read()).toMatchObject({ takenOffAtMs: {}, removed: {}, open: running.id });
+    expect(link.putBack, 'its line never went').not.toHaveBeenCalled();
+    await desk.removeTask(running.id, { branchTip: null, leavesBranch: true }, asTold);
+    await desk.forget(running.id);
+    expect(folders.letGo).toHaveBeenCalledExactlyOnceWith(running.id, null);
+    expect(link.takeOff).not.toHaveBeenCalled();
+  });
+
+  it('keeps the row of a task whose folder stays, or that could not go for good', async () => {
+    const { desk, folders } = deskOver([RESTS]);
+    await desk.refresh();
+    folders.tidy.mockResolvedValueOnce(false);
+    expect(await desk.removeTask(startedTask.id, WHOLE, asTold)).toBe('stays');
+    expect(desk.read()).toMatchObject({ takenOffAtMs: {}, removed: {} });
+    await desk.removeTask(startedTask.id, WHOLE, asTold);
+    folders.letGo.mockResolvedValueOnce(false);
+    await desk.forget(startedTask.id);
+    expect(desk.read()).toMatchObject({ takenOffAtMs: {}, removed: {}, notDeleted: new Set([startedTask.id]) });
+  });
+
+  it('clears nothing away where more would go than the person was told of', async () => {
+    const { desk, folders } = deskOver([RESTS]);
+    await desk.refresh();
+    expect(await desk.removeTask(startedTask.id, WHOLE, async () => false)).toBe('changed');
+    expect(folders.tidy).not.toHaveBeenCalled();
+    expect(desk.read()).toMatchObject({ takenOffAtMs: {}, removing: new Set() });
+  });
+
+  it('puts nothing back once the last of a task goes, and says so of the row', async () => {
+    const { desk, folders } = deskOver([RESTS]);
+    await desk.refresh();
+    await desk.removeTask(startedTask.id, WHOLE, asTold);
+    let isGone = (_did: boolean) => {};
+    folders.letGo.mockImplementationOnce(() => new Promise((resolve) => { isGone = resolve; }));
+    const forgets = desk.forget(startedTask.id);
+    expect(desk.read().going.has(startedTask.id)).toBe(true);
+    await desk.putBack(startedTask.id);
+    expect(folders.bringBack).not.toHaveBeenCalled();
+    expect(desk.read().takenOffAtMs[startedTask.id], 'it is not shown as saved').toBeDefined();
+    isGone(true);
+    await forgets;
+    expect(desk.read().going.size).toBe(0);
+  });
+
   it('takes the kept line away at the press, and writes it back only after that', async () => {
     const calls: string[] = [];
     let isRemoved = () => {};
@@ -453,25 +584,38 @@ describe('ending and taking off', () => {
     expect(desk.read()).toMatchObject({ takenOffAtMs: {}, refusal: { task: startedTask.id, why } });
   });
 
-  it('forgets what was taken off as the screen is left, where the way back stood', async () => {
-    const { desk, link } = deskOver([startedTask]);
-    await desk.refresh();
-    await desk.takeOff(startedTask.id);
-    await desk.leave();
-    expect(link.takeOff).toHaveBeenCalledExactlyOnceWith(startedTask.id);
+  it('keeps the way back of a removed task while another screen is shown, and forgets the task once its time is over', async () => {
+    vi.useFakeTimers();
+    try {
+      const { desk, link } = deskOver([startedTask]);
+      await desk.refresh();
+      await desk.takeOff(startedTask.id);
+      void desk.leave();
+      await vi.advanceTimersByTimeAsync(PUT_BACK_WITHIN_MS - 1000);
+      expect(link.takeOff).not.toHaveBeenCalled();
+      await desk.putBack(startedTask.id);
+      await vi.advanceTimersByTimeAsync(PUT_BACK_WITHIN_MS);
+      expect(link.takeOff).not.toHaveBeenCalled();
+      await desk.takeOff(startedTask.id);
+      void desk.leave();
+      await vi.advanceTimersByTimeAsync(PUT_BACK_WITHIN_MS);
+      expect(link.takeOff).toHaveBeenCalledExactlyOnceWith(startedTask.id);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it('tells that a task is forgotten once Rust forgot it, also as the screen is left, and not where it stays', async () => {
+  it('tells that a task is forgotten once Rust forgot it, and not where it stays', async () => {
     const takeOff = vi.fn<StartedWorkLink['takeOff']>(async () => ({ is: 'refused', why: { is: 'busy' } }));
     const link = scriptedStartedWork({ list: async () => ({ is: 'done', value: [{ ...startedTask, terminals: [] }] }), takeOff });
     const onForgotten = vi.fn();
-    const desk = createWorkDesk({ link, open: vi.fn(), end: vi.fn(), runsProgram: vi.fn(), now: () => 0, newId: () => 'box', asksReport: () => true, onForgotten });
+    const desk = createWorkDesk({ folders: quietFolders, link, open: vi.fn(), end: vi.fn(), runsProgram: vi.fn(), now: () => 0, newId: () => 'box', asksReport: () => true, onForgotten });
     await desk.forget(startedTask.id);
     expect(onForgotten).not.toHaveBeenCalled();
     takeOff.mockResolvedValue({ is: 'done', value: null });
     await desk.takeOff(startedTask.id);
     expect(onForgotten).not.toHaveBeenCalled();
-    await desk.leave();
+    await desk.forget(startedTask.id);
     expect(onForgotten).toHaveBeenCalledExactlyOnceWith(startedTask.id);
   });
 
@@ -511,6 +655,16 @@ describe('ending and taking off', () => {
     expect(await desk.runsNothing(['s1', 's2'])).toBe(true);
     runsProgram.mockResolvedValueOnce(true);
     expect(await desk.runsNothing(['s1', 's2'])).toBe(false);
+  });
+
+  it('names what ending a task cuts off, and nothing where only shells stand', async () => {
+    const { desk, runsProgram } = deskOver([]);
+    const task = { ...startedTask, terminals: [claude, shell] };
+    expect(await desk.stoppedByEnding(task)).toBe('both');
+    expect(await desk.stoppedByEnding({ ...task, terminals: [shell] })).toBe('programs');
+    runsProgram.mockResolvedValue(false);
+    expect(await desk.stoppedByEnding(task)).toBe('agent');
+    expect(await desk.stoppedByEnding({ ...task, terminals: [shell] })).toBeNull();
   });
 
   it('counts what quitting would end: open terminals, sentences no agent was given, and works it could not keep', async () => {

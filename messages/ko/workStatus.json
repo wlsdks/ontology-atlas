@@ -151,8 +151,6 @@
     "programs": "{programs} 실행 중",
     "stepFailed": "실패",
     "shares": "{who}도 이 폴더를 함께 써요",
-    "running": "실행 {age}째",
-    "justStarted": "방금 시작",
     "uncommitted": "커밋 안 한 파일 {count}",
     "seeCommits": "커밋 {count}개 보기",
     "finished": "{age} 전 끝남",
@@ -256,11 +254,11 @@
       "inOther": "{branch}에 들어갔지만 그 브랜치가 아직 {base}에 없음",
       "commitsInLogOnly": "어느 브랜치나 태그에도 없는 커밋이 이 워크트리의 Git 기록에 남아 있어요. 필요하면 git branch로 브랜치를 만들고, 필요 없으면 터미널에서 git worktree remove로 지워 주세요.",
       "uncommitted": "커밋하지 않은 변경 있음",
-      "agent": "에이전트가 작업 중",
+      "agent": "에이전트가 열려 있음",
       "terminal": "이 폴더에 터미널이 열려 있어요. 닫은 뒤 다시 정리해 주세요.",
       "program": "이 폴더에서 프로그램이 돌고 있음",
       "liveLock": "실행 중인 세션이 잠가 둠",
-      "files": "메인 체크아웃에 없는 무시된 파일이 있음: {paths}",
+      "files": "Git이 무시하는 파일 중 메인 체크아웃에 없는 것이 있어요: {paths}. 필요 없으면 지운 뒤 다시 정리해 주세요.",
       "secret": "{paths} 파일이 있음. Atlas는 이 파일을 지우지 않아요",
       "filtered": "{paths} 파일이 있음. 이 파일은 터미널의 Git만 다시 만들 수 있어요. 터미널에서 git worktree remove로 지우세요",
       "settings": "이 저장소의 Git 설정 일부가 정해진 곳에서만 적용돼서, 되돌릴 때 무엇이 실행될지 Atlas가 확인할 수 없어요. 아는 설정이라면 터미널에서 git worktree remove로 지우세요",
@@ -360,14 +358,8 @@
     "concepts": "관련 개념",
     "citedFiles": "파일 {count}개"
   },
-  "worktree": {
-    "missing": "폴더 없음"
-  },
   "state": {
     "failed": "실패했어요"
-  },
-  "tab": {
-    "worktrees": "워크트리"
   },
   "bar": {
     "off": "{what} 꺼짐",
@@ -473,19 +465,11 @@
     }
   },
   "trees": {
-    "unfinished": "변경 남음",
     "unchanged": "변경 없음",
-    "merged": "머지됨",
-    "uncommitted": "<figure>{count}</figure> 커밋 안 한 파일",
-    "ahead": "커밋 {count}개, 머지 전",
-    "behind": "{base}보다 {count} 뒤",
-    "committed": "{age} 커밋",
-    "subagent": "{session}, 서브에이전트",
-    "read": "{age} 읽음",
-    "onlyMain": "지금은 메인 체크아웃만 있어요",
     "countUnfinished": "변경 남음 {count}",
     "countMerged": "머지됨 {count}",
-    "join": "{first}, {second}"
+    "join": "{first}, {second}",
+    "read": "{age} 읽음"
   },
   "platform": {
     "windows": "Windows에서는 워크트리만 읽어요. 실행 중인 프로그램은 읽지 않아요.",
@@ -529,6 +513,23 @@
     "notListed": "고른 계정이 목록에 없어서 시작하지 않았어요.",
     "textKept": "적은 내용은 그대로 있어요.",
     "both": "{first} {then}"
+  },
+  "subagents": {
+    "label": "서브에이전트",
+    "working": "서브에이전트 {count}개가 일하는 중",
+    "allDone": "서브에이전트가 모두 끝났어요",
+    "done": "끝난 서브에이전트 {count}개",
+    "doneToo": "끝난 {count}개",
+    "needsYou": "답해 주세요",
+    "given": "맡은 일",
+    "viewOnly": "서브에이전트의 기록은 보기만 할 수 있어요"
+  },
+  "signInLapsed": {
+    "says": "{name, select, none {터미널 계정} other {{name} 계정}}의 로그인이 풀려서 멈췄어요.",
+    "press": "다시 로그인",
+    "entered": "터미널에서 로그인 방법을 골라 주세요. 마친 뒤 ‘계속’이라고 보내면 이어서 해요.",
+    "unsure": "터미널에 /login이 적혀 있으면 Enter를 눌러 주세요. 없으면 직접 입력해 주세요.",
+    "byHand": "터미널에 /login을 입력해 주세요."
   },
   "answerHere": {
     "writeFile": "{file} 파일을 쓰려고 해요",
@@ -609,14 +610,16 @@
     "closeTerminal": "이 터미널 닫기",
     "elsewhere": "다른 앱에서 켠 세션",
     "computer": "이 컴퓨터",
-    "end": "워크트리와 브랜치는 두고 끝내기",
-    "endAsk": "아직 실행 중인 것이 있어요. 에이전트를 끝낼까요? 워크트리와 브랜치, 저장한 파일은 남아요.",
+    "endAsk": "{what, select, agent {에이전트를 끝낼까요?} programs {터미널에서 실행 중인 프로그램을 끝낼까요?} other {에이전트와 터미널에서 실행 중인 프로그램을 모두 끝낼까요?}} 워크트리와 브랜치, 저장한 파일은 남아요.",
     "ended": "끝났어요. 워크트리와 브랜치는 그대로 있어요.",
     "continue": "이어서",
     "rename": "이름 바꾸기",
     "takeOff": "목록에서 빼기",
-    "takenOff": "목록에서 뺐어요. 워크트리와 브랜치는 그대로 있어요.",
+    "takenOff": "목록에서 뺌",
     "putBack": "되돌리기",
+    "putBackFor": "{seconds}초",
+    "removed": "삭제함",
+    "removedBranchKept": "브랜치 빼고 삭제함",
     "notHere": "Atlas에서 작업을 시작하는 기능은 아직 macOS와 Linux에서만 돼요. 이 컴퓨터에서는 쓰던 터미널에서 에이전트를 시작해 주세요.",
     "reads": "여기서 시작한 작업은 내 셸에서 돌아가요. Atlas는 터미널을 보여 주기만 하고, 거기 적힌 내용은 저장하지 않아요. 일마다 에이전트가 마지막에 한 말만, 알아볼 수 있는 비밀값을 가리고 남겨요. Atlas에서 쓴 첫 메시지는 에이전트가 끝날 때까지 이 컴퓨터의 실행 중인 프로그램 목록에 보여요. 다시 켠 뒤에도 이어서 할 수 있게, 무슨 일이었고 어떻게 끝났는지와 폴더, 브랜치를 일마다 한 줄씩 이 컴퓨터에 남겨요.",
     "pane": {
@@ -788,7 +791,6 @@
       "clear": "망가진 기록 지우기",
       "notCleared": "망가진 기록을 지우지 못했어요. 잠시 뒤에 다시 해 주세요."
     },
-    "takenOffAlone": "목록에서 뺐어요.",
     "notKept": "Atlas를 다시 켜면 이 작업은 목록에 없어요. 워크트리와 브랜치는 남아요.",
     "agentEndedUnknown": "Claude Code가 끝났어요. 이어서를 누르면 이 워크트리에서 다시 열려요. 아직 나눈 대화가 없었다면 할 일을 거기에 다시 적어 주세요.",
     "runsElsewhere": "다른 터미널이나 앱에서 연 Claude Code가 이 워크트리에서 돌고 있어요. 거기서 끝내면 여기서 이어서 할 수 있어요.",
@@ -873,6 +875,7 @@
         "did": "한 일"
       },
       "line": {
+        "works-on": "지금 더 일하고 있어요. 이건 그 전에 한 말이에요.",
         "went-on": "그 뒤로 더 일했고, 새 보고는 없어요.",
         "cut": "보고가 길어서 일부만 남겼어요. 나머지는 터미널에 있어요.",
         "no-report": "따로 보고하지 않았어요. 빼놓은 일이 있는지 읽어 보세요.",
@@ -910,7 +913,6 @@
       "open": "설정에서 보기",
       "undo": "되돌리기"
     },
-    "closePlace": "닫고 작업으로 돌아가기",
     "create": "시작",
     "createAgain": "다시 시작",
     "startOn": "브랜치",
@@ -966,7 +968,7 @@
     "openTerminal": "터미널 열기",
     "project": "프로젝트",
     "makingFor": "만드는 중 {seconds}초",
-    "keepsMaking": "닫아도 계속 만들어요",
+    "keepsMaking": "다른 화면에 가도 계속 만들어요",
     "noCommitYet": "첫 커밋을 만든 뒤에 만들 수 있어요",
     "noCommitName": "커밋 없음",
     "notice": {
@@ -1012,13 +1014,17 @@
       "shrink": "시작 화면으로 돌아가기",
       "chooseAccount": "계정 고르기",
       "chooseAccountFirst": "이 프로젝트가 쓰던 계정이 목록에 없어요. 계정을 고르면 시작할 수 있어요.",
-      "goOnTitle": "남은 티켓과 브랜치",
       "wordsReplaced": "쓴 글을 티켓 {ticket}의 문장으로 바꿨어요",
-      "goOnTicket": "티켓 {ticket}에 남은 항목",
-      "goOnPoints": "{count, number}개",
-      "goOnBranch": "{base}에 아직 없는 브랜치",
       "goOnCommits": "커밋 {count, number}개",
-      "goOnWords": "티켓 {ticket}에 남은 항목을 마저 해 주세요: {title}"
+      "goOnWords": "티켓 {ticket}에 남은 항목을 마저 해 주세요: {title}",
+      "recent": "최근 작업",
+      "toGoOn": "이어 할 일",
+      "finished": "끝낸 일",
+      "open": "열기",
+      "leftPoints": "남은 항목 {count, number}",
+      "openPoints": "남은 항목",
+      "ticket": "티켓 {ticket}",
+      "more": "{count, number}개 더 보기"
     },
     "list": {
       "projects": "프로젝트",
@@ -1027,7 +1033,8 @@
       "newIn": "{project}에서 새 작업",
       "fold": "{project} 접기",
       "unfold": "{project} 펼치기",
-      "options": "목록 보기 설정",
+      "changeFolder": "다른 코드 폴더로 바꾸기",
+      "options": "목록 정리",
       "groupBy": "묶는 기준",
       "byProject": "프로젝트",
       "byState": "상태",
@@ -1035,7 +1042,27 @@
       "resting": "쉬는 작업",
       "waits": "내 답을 기다림",
       "works": "일하는 중",
-      "rests": "쉬는 중"
+      "rests": "쉬는 중",
+      "tasks": "작업 {count}개",
+      "taskOrder": "작업 순서",
+      "waitingFirst": "답 기다리는 작업 먼저",
+      "newestFirst": "최근에 만든 작업 먼저",
+      "shownProjects": "보일 프로젝트",
+      "hiddenComesBack": "숨긴 프로젝트도 답을 기다리는 작업이 있으면 다시 보여요.",
+      "moved": "{project}, {count}개 중 {place}번째",
+      "resize": "목록 너비 조절",
+      "newFolder": "새 폴더",
+      "intoNewFolder": "새 폴더로 옮기기",
+      "takeOut": "폴더에서 빼기",
+      "renameFolder": "폴더 이름 바꾸기",
+      "removeFolder": "폴더 없애기 (프로젝트는 남아요)",
+      "folderMenu": "{folder} 폴더 편집",
+      "folderHolds": "프로젝트 {count}개",
+      "folderEmpty": "프로젝트를 여기로 끌어 오세요",
+      "sort": "폴더로 정리",
+      "movedInto": "{project}, {folder} 폴더로 옮김",
+      "movedOut": "{project}, {folder} 폴더에서 뺌",
+      "resizeHint": "끌어서 넓히거나 좁혀요. 두 번 누르면 처음 너비로 돌아가요."
     }
   },
   "conversation": {
@@ -1122,27 +1149,17 @@
     "card": "{name}의 워크트리",
     "doing": "{who}, {what}",
     "reads": "폴더를 살펴보는 중…",
-    "readsText": "정리해도 되는지 확인하고 있어요.",
-    "goes": "{count, plural, =0 {변경한 파일은 모두 커밋돼 있어요} other {정리해도 파일 {count}개는 남아요}}",
-    "goesText": "{count, plural, =0 {브랜치는 그대로 두고 폴더만 지워요.} other {이 컴퓨터의 Git에 보관하고 폴더만 지워요.}}",
-    "tidy": "지금 정리",
-    "tidying": "정리하는 중…",
-    "kept": "남는 것",
-    "gone": "없어지는 것",
     "uncommitted": "커밋 안 한 파일 {count}개",
     "files": "보관한 파일 {count}개",
     "ignored": "Git이 무시하는 파일 {count}개",
     "more": "외 {count}개",
-    "comesBack": "다시 꺼내면 돌아와요. 설치나 빌드는 다시 해야 할 수 있어요.",
     "see": "보기",
     "copy": "복사",
     "copyPath": "경로 복사",
     "fileManager": "{app, select, finder {Finder에서 보기} explorer {탐색기에서 보기} other {파일 관리자에서 보기}}",
-    "running": "{what, select, terminal {터미널이 열려 있어요} resting {에이전트가 열려 있어요} other {일하는 동안은 그대로 둬요}}",
-    "runningText": "{what, select, terminal {터미널을 끝내면 정리할 수 있어요.} other {에이전트를 끝내면 정리할 수 있어요.}}",
     "end": "{what, select, terminal {터미널 끝내기} other {에이전트 끝내기}}",
-    "tidied": "정리한 워크트리예요",
-    "tidiedText": "{age} 전에 폴더만 지웠어요.",
+    "tidied": "폴더만 정리한 작업이에요",
+    "tidiedText": "{age} 전에 정리했어요. 다시 꺼내면 이어서 할 수 있어요.",
     "bringBack": "다시 꺼내기",
     "bringingBack": "다시 꺼내는 중…",
     "held": "파일 {count}개를 아직 돌려놓지 못했어요",
@@ -1150,27 +1167,48 @@
     "heldName": "안 돌아오면 에이전트에게 이 이름을 주세요.",
     "copyHeldName": "Git 이름 복사",
     "giveBack": "파일 돌려놓기",
-    "stays": "지금은 정리할 수 없어요",
     "stay": {
-      "agent": "에이전트가 이 폴더에서 일하고 있어요.",
-      "program": "다른 프로그램이 이 폴더를 쓰고 있어요. 그 프로그램을 끝낸 뒤 이 카드를 다시 열어 주세요.",
-      "terminal": "다른 앱의 터미널이 이 폴더에 열려 있어요. 닫은 뒤 이 카드를 다시 열어 주세요.",
+      "agent": "에이전트가 이 폴더에 열려 있어요. 끝낸 뒤 다시 해 주세요.",
+      "program": "다른 프로그램이 이 폴더를 쓰고 있어요. 그 프로그램을 끝낸 뒤 다시 해 주세요.",
+      "terminal": "다른 앱의 터미널이 이 폴더에 열려 있어요. 닫은 뒤 다시 해 주세요.",
       "locked": "Git에서 잠가 둔 워크트리예요. 터미널에서 git worktree unlock으로 풀 수 있어요.",
-      "unfinished": "머지나 리베이스가 끝나지 않았어요. 끝내거나 취소한 뒤 이 카드를 다시 열어 주세요.",
+      "unfinished": "머지나 리베이스가 끝나지 않았어요. 끝내거나 취소한 뒤 다시 해 주세요.",
       "holds-worktree": "이 폴더 안에 다른 워크트리가 있어요.",
       "submodule": "서브모듈이 있는 워크트리는 그대로 되돌릴 수 없어서 남겨 둬요.",
-      "secret": "비밀 값이 들어 있을 수 있는 파일이 있어요. 옮긴 뒤 이 카드를 다시 열어 주세요.",
-      "too-much": "Git에 보관하기에는 파일이 너무 크거나 많아요. 옮기거나 지운 뒤 이 카드를 다시 열어 주세요.",
-      "cannot-hold": "Git이 그대로 보관하지 못하는 파일이 있어요. 커밋하거나 옮긴 뒤 이 카드를 다시 열어 주세요.",
-      "being-written": "지금 쓰이고 있는 파일이 있어요. 잠시 뒤 이 카드를 다시 열어 주세요.",
-      "no-branch": "브랜치가 없는 워크트리라 남겨 둬요. 브랜치를 만든 뒤 이 카드를 다시 열어 주세요.",
-      "opened": "이 폴더가 Atlas의 폴더 목록에 있어요. 목록에서 뺀 뒤 이 카드를 다시 열어 주세요.",
-      "untold": "폴더의 상태를 다 확인하지 못해서 남겨 둬요. 잠시 뒤 이 카드를 다시 열어 주세요."
+      "secret": "비밀 값이 들어 있을 수 있는 파일은 Atlas가 삭제하지 않아요. 옮기거나 지운 뒤 다시 해 주세요.",
+      "too-much": "파일이 너무 크거나 많아서, 삭제하면 되돌릴 수 없어요. 옮기거나 지운 뒤 다시 해 주세요.",
+      "cannot-hold": "삭제하면 되돌릴 수 없는 파일이 있어요. 커밋하거나 옮긴 뒤 다시 해 주세요.",
+      "being-written": "지금 쓰이고 있는 파일이 있어요. 잠시 뒤 다시 해 주세요.",
+      "no-branch": "브랜치가 없는 워크트리라 남겨 둬요. 브랜치를 만든 뒤 다시 해 주세요.",
+      "opened": "이 폴더가 Atlas의 폴더 목록에 있어요. 목록에서 뺀 뒤 다시 해 주세요.",
+      "untold": "폴더의 상태를 다 확인하지 못해서 남겨 둬요. 잠시 뒤 다시 해 주세요."
     },
     "leftOnDisk": "폴더를 다 지우지 못했어요. 남은 파일은 {folder}에 있어요.",
     "inTheWay": "폴더는 돌아왔지만 파일 {count}개는 아직 돌려놓지 못했어요. 이 컴퓨터의 Git에 그대로 보관돼 있어요.",
     "stillHeld": "이번에는 돌려놓지 못했어요.",
-    "notKnown": "어떻게 끝났는지 확인하지 못했어요. 이 카드를 다시 열면 지금 상태를 볼 수 있어요."
+    "notKnown": "어떻게 끝났는지 확인하지 못했어요. 이 카드를 다시 열면 지금 상태를 볼 수 있어요.",
+    "stillListed": "삭제는 끝났는데, 이 컴퓨터에 기록을 남기지 못해서 목록에 남아 있어요.",
+    "noUncommitted": "커밋 안 한 파일이 없어요"
+  },
+  "removal": {
+    "press": "작업 삭제",
+    "title": "작업을 삭제할까요?",
+    "text": "{ends, select, agent {에이전트를 끝내고 } terminal {터미널을 끝내고 } other {}}{what, select, worktreeAndBranch {워크트리와 브랜치를} heldAndBranch {보관한 파일과 브랜치를} held {보관한 파일을} other {워크트리를}} 삭제해요.",
+    "goes": "삭제하고 {seconds}초가 지나면 되돌릴 수 없어요",
+    "nothingLost": "없어지는 변경은 없어요.",
+    "commits": "다른 브랜치에 없는 커밋 {count}개",
+    "stays": "남아요",
+    "keepBranch": "브랜치는 남기기",
+    "cancel": "취소",
+    "remove": "삭제",
+    "removing": "삭제하는 중…",
+    "cannot": "지금은 삭제할 수 없어요",
+    "close": "닫기",
+    "takeOff": "목록에서 빼기",
+    "notEnded": "아직 실행 중인 것이 있어서 삭제하지 않았어요. 잠시 뒤 다시 눌러 주세요.",
+    "changed": "묻고 난 뒤에 바뀐 것이 있어서 아직 삭제하지 않았어요. 없어지는 것을 다시 확인해 주세요.",
+    "branchOpen": "브랜치는 {folder} 폴더에 열려 있어서 남아요.",
+    "notDeleted": "삭제하지 못함"
   },
   "outside": {
     "works": "일하고 있어요.",
@@ -1220,6 +1258,111 @@
     },
     "request": "마지막 부탁",
     "answer": "마지막 답",
-    "goesOn": "여기까지만 보여요. 나머지는 {terminal, select, none {그 앱} other {{terminal}}}에 있어요."
+    "goesOn": "여기까지만 보여요. 나머지는 {terminal, select, none {그 앱} other {{terminal}}}에 있어요.",
+    "lastLong": "마지막으로 한 일"
+  },
+  "board": {
+    "name": "워크트리 현황",
+    "tab": "워크트리 현황",
+    "back": "{name}(으)로 돌아가기",
+    "bare": "지금은 워크트리가 없어요. 작업을 시작하면 여기서 한눈에 보여요.",
+    "group": {
+      "asks": "내 답 기다림",
+      "failed": "실패",
+      "works": "일하는 중",
+      "left": "머지 전",
+      "unchanged": "변경 없음",
+      "merged": "머지됨"
+    },
+    "column": {
+      "now": "지금",
+      "hour": "지난 1시간 움직임"
+    },
+    "now": {
+      "now": "지금",
+      "waits": "답 기다림",
+      "waitsFor": "{age}째 기다림",
+      "failed": "실패",
+      "failedAgo": "{age} 전 실패",
+      "meets": "같은 파일 · {file}",
+      "stillFor": "{age}째 그대로",
+      "quiet": "움직임 없음",
+      "thinks": "생각하는 중",
+      "starts": "켜는 중",
+      "runs": "켜져 있음",
+      "unheard": "터미널을 봐 주세요",
+      "works": "일하는 중",
+      "does": {
+        "reads": "읽는 중",
+        "edits": "고치는 중",
+        "tests": "테스트 중",
+        "builds": "빌드 중",
+        "web": "웹 찾는 중",
+        "runs": "명령 실행 중"
+      },
+      "waitsForSubagents": "서브에이전트 {count}개가 일하는 중",
+      "subagentOf": "{name}의 서브에이전트",
+      "leftBoth": "커밋 {commits}개, 커밋 전 파일 {files}개",
+      "leftCommits": "커밋 {count}개",
+      "leftFiles": "커밋 전 파일 {count}개",
+      "changed": "파일 {count}개 바뀜",
+      "nothing": "변경 없음",
+      "reading": "확인하는 중",
+      "unread": "읽지 못함",
+      "missing": "폴더 없음",
+      "merged": "머지됨",
+      "leftPushed": "커밋 {count}개, Push함",
+      "leftUnpushed": "커밋 {count}개, Push 전"
+    },
+    "goes": {
+      "terminal": "터미널",
+      "open": "한 일 보기",
+      "goOn": "에이전트에게 맡기기"
+    },
+    "step": {
+      "start": "시작",
+      "change": "고치기",
+      "push": "Push",
+      "merge": "머지",
+      "yours": "내 허락 기다림"
+    },
+    "files": "파일 {count}개",
+    "story": "있었던 일",
+    "places": "고친 곳",
+    "morePlaces": "그 밖에 {count}곳",
+    "topFolder": "맨 위 폴더",
+    "noEvents": "아직 있었던 일이 없어요.",
+    "event": {
+      "asks": "내 답을 기다림",
+      "commit": "커밋",
+      "tested": "테스트 통과",
+      "testedFailed": "테스트 실패",
+      "built": "빌드 통과",
+      "builtFailed": "빌드 실패",
+      "pushed": "Push",
+      "handedOn": "서브에이전트에 맡김",
+      "answered": "답을 마침",
+      "started": "작업 시작",
+      "times": "{count}번",
+      "did": {
+        "reads": "읽음",
+        "edits": "고침",
+        "tests": "테스트",
+        "builds": "빌드",
+        "web": "웹 찾음",
+        "runs": "명령 실행"
+      },
+      "andMore": "{name} 외 {count}개"
+    },
+    "meeting": {
+      "says": "{name}도 같은 파일을 고쳤어요",
+      "more": "그 밖에 {count}개",
+      "goTo": "{name} 보기",
+      "when": "여기서 {mine}, {name}에서 {theirs}에 고침"
+    },
+    "answerInTerminal": "터미널에서 답하기",
+    "testsUnknown": "테스트 확인 안 됨",
+    "hourSteps": "2분마다 한 일의 수",
+    "hourFiles": "2분마다 바뀐 파일 수"
   }
 }

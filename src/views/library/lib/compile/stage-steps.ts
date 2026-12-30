@@ -101,13 +101,13 @@ export function libraryStepStates(
               ? "done"
               : "next";
   /*
-   * Reading is done only when every source is covered; with pages on the shelf and sources still
-   * waiting, reading is what to do next.
+   * Reading is done only when every source is covered; with pages on the shelf and no source yet, or
+   * some still waiting, reading is what to do next.
    */
   const read: LibraryStepState =
     model.wikiPages.length === 0
       ? "waiting"
-      : model.needsCompileCount > 0
+      : model.needsCompileCount > 0 || sourceCount === 0
         ? "next"
         : checkingCount > 0
           ? "checking"

@@ -8,12 +8,17 @@ import { Select } from '@/shared/ui/fields/select';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { TaskProjects } from '../../../model/work/task-projects';
+import { FilePath } from '../FilePath';
+import { ProjectSign } from '../ProjectSign';
 import { FOCUS_CLASS } from '../work-classes';
 
 /** From here on they stand in a list. */
 const MOST_TILES = 4;
 const OTHER = 'other';
 const folderIcon = <Folder size={ICON_SIZE.lg} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" />;
+
+/** The card names the project already, so beside it stands where that is. */
+const folderAround = (path: string) => path.slice(0, Math.max(1, path.lastIndexOf('/')));
 
 /** Under the sentence, where several projects are open and none was chosen. */
 export function PickProject({ projects: { open }, onChoose }: { projects: TaskProjects; onChoose: (path: string) => void }) {
@@ -28,9 +33,9 @@ export function PickProject({ projects: { open }, onChoose }: { projects: TaskPr
         <div role="group" aria-labelledby={labelId} className="grid grid-cols-2 gap-x-3 gap-y-2">
           {open.map(({ path, name }) => (
             <button key={path} type="button" data-testid="work-box-project" title={path} onClick={() => onChoose(path)} className={cn('flex h-10.5 min-w-0 items-center gap-2.5 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] px-3.25 text-left text-body leading-body transition-colors hover:border-[color:var(--color-border-strong)]', FOCUS_CLASS)}>
-              {folderIcon}
+              <ProjectSign path={path} name={name} size="sm" />
               <span className="min-w-0 flex-none truncate font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{name}</span>
-              <span className="ml-auto min-w-0 truncate font-mono text-label leading-label text-[color:var(--color-text-tertiary)]">{homeShort(path)}</span>
+              <FilePath path={homeShort(folderAround(path))} className="ml-auto text-label leading-label text-[color:var(--color-text-tertiary)]" />
             </button>
           ))}
         </div>
@@ -51,7 +56,7 @@ export function ProjectInHead({ place, name, projects, isLocked, onChoose, onCho
     <Select
       quiet
       size="md"
-      icon={folderIcon}
+      icon={place === null ? folderIcon : <ProjectSign path={place} name={name} size="sm" />}
       className={cn('min-w-0 max-w-70', className)}
       ariaLabel={t('project')}
       data-testid={projects ? 'work-box-project' : 'work-status-choose'}

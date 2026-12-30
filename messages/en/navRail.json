@@ -36,6 +36,11 @@
   "usage": {
     "agentFallback": "Your agent",
     "resets": "Resets {time}",
+    "resetsIn": {
+      "days": "resets in {days} d{hours, plural, =0 {} other { # h}}",
+      "hours": "resets in {hours} h{minutes, plural, =0 {} other { # min}}",
+      "minutes": "resets in {minutes} min"
+    },
     "asOf": "as of {time}",
     "conversation": "This conversation",
     "context": "Context",

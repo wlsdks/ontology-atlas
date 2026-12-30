@@ -75,7 +75,7 @@ function SeatLine({ seat, nowMs, open }: { seat: Exclude<Seat, null>; nowMs: num
       const { shown, whole } = shownOf(seat.about);
       return (
         <StateLine glyph="works" end={seat.startedAtMs === null ? null : <RunningAge key={seat.startedAtMs} sinceMs={seat.startedAtMs} />}>
-          <span title={whole} data-testid="talk-running" className="min-w-0 truncate pl-1 font-terminal text-terminal leading-code [font-variant-ligatures:none]">{shown}</span>
+          <span title={whole} data-testid="talk-running" className="min-w-0 truncate pl-1 font-terminal text-terminal leading-terminal [font-variant-ligatures:none]">{shown}</span>
           {seat.more > 0 ? <span className={cn('flex-none', TERTIARY)}>{t('andMore', { count: seat.more })}</span> : null}
         </StateLine>
       );
@@ -86,7 +86,7 @@ function SeatLine({ seat, nowMs, open }: { seat: Exclude<Seat, null>; nowMs: num
       return (
         <StateLine glyph="done" end={seat.files > 0 ? <><span>{t('turnFiles', { count: seat.files })}</span>{seat.lines ? <Figures lines={seat.lines} /> : null}</> : null}>
           <span>{t('answered', { time: clock(Date.parse(seat.at)) })}</span>
-          {seat.tookMs === null ? null : <span className={TERTIARY}>{t('took', { duration: ageWords(stepAgeOf(0, seat.tookMs, 'active').text) })}</span>}
+          {seat.tookMs === null || seat.tookMs < 1000 ? null : <span className={TERTIARY}>{t('took', { duration: ageWords(stepAgeOf(0, seat.tookMs, 'active').text) })}</span>}
         </StateLine>
       );
     case 'stopped': return <StateLine glyph="stopped">{ofScreen('startWork.stopped')}</StateLine>;

@@ -68,6 +68,7 @@ export function ShellKeyboardSurfaces({ disabled }: { disabled: boolean }) {
     {
       combo: { key: ",", meta: true },
       disabled,
+      inFields: true,
       onFire: () => {
         if (blockingSurfaceOpen()) return;
         requestSettingsOpen();

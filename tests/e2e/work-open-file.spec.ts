@@ -9,7 +9,7 @@ import { bridgeCalls, failOnConsoleNoise, setSessions, setTold } from "./work-st
  * and `ui/work/file/open-file.test.tsx`.
  */
 
-const WINDOWS = [{ width: 1440, height: 900, rows: 14, lines: 29, linesAsked: 17 }, { width: 1040, height: 720, rows: 14, lines: 19, linesAsked: 7 }];
+const WINDOWS = [{ width: 1440, height: 900, rows: 14, lines: 24, linesAsked: 12 }, { width: 1040, height: 720, rows: 14, lines: 15, linesAsked: 3 }];
 const text = (page: Page) => page.getByTestId("work-file-text");
 const lineOf = (page: Page, said: string) => text(page).locator("[data-change=added]").filter({ hasText: said });
 const file = (page: Page) => page.getByTestId("work-open-file");
@@ -34,9 +34,9 @@ for (const { width, height, rows, lines, linesAsked } of WINDOWS) {
       await expect(rowOf(page, "src/total.mjs")).toHaveAttribute("aria-pressed", "true");
 
       const [box, stage] = [(await file(page).boundingBox())!, (await page.getByTestId("work-agent").boundingBox())!];
-      expect([box.x, box.y, box.width, box.height], "head, lines and foot, in whole rows of the terminal").toEqual([stage.x, stage.y, stage.width, rows * 18]);
+      expect([box.x, box.y, box.width, box.height], "head, lines and foot, in whole rows of the terminal").toEqual([stage.x, stage.y, stage.width, rows * 20]);
       const line = (await text(page).locator("[data-line]").first().boundingBox())!;
-      expect(line.height).toBe(18);
+      expect(line.height).toBe(20);
 
       await page.keyboard.press("ArrowRight");
       await expect(file(page)).toHaveAttribute("data-path", "src/total.mjs");
@@ -88,7 +88,7 @@ for (const { width, height, rows, lines, linesAsked } of WINDOWS) {
       await setSessions(page, world.sessionAs("waitingApproval"));
       await rowOf(page, "src/long.ts").click();
       await expect(text(page).locator("[data-change=added]").first()).toBeVisible();
-      const inSight = async () => Math.round((await text(page).boundingBox())!.height / 18);
+      const inSight = async () => Math.round((await text(page).boundingBox())!.height / 20);
       await expect.poll(inSight).toBe(linesAsked);
       await page.keyboard.press("PageDown");
       await setSessions(page, world.sessionAs("replied"));
@@ -112,7 +112,7 @@ for (const { width, height, rows, lines, linesAsked } of WINDOWS) {
       await expect(rowOf(page, "src/long.ts")).toBeVisible();
       await rowOf(page, "src/long.ts").click();
       await expect(text(page).locator("[data-change=added]").first()).toBeVisible();
-      await text(page).evaluate((element) => { element.scrollTop = 36 + 18 * 20; });
+      await text(page).evaluate((element) => { element.scrollTop = 40 + 20 * 20; });
       const top = () => text(page).evaluate((element) => {
         const edge = element.getBoundingClientRect().top;
         return [...element.querySelectorAll("[data-line]")].find((row) => row.getBoundingClientRect().bottom > edge + 1)?.lastElementChild?.lastChild?.textContent;
@@ -160,9 +160,9 @@ test.describe("a changed file longer than its place", () => {
     expect([words.y >= place.y + place.height - 1, words.y + words.height <= box.y + box.height + 1], "in the foot").toEqual([true, true]);
     await expect(below).not.toHaveAttribute("role", "status");
 
-    await text(page).evaluate((element) => { element.scrollTop += 180; });
+    await text(page).evaluate((element) => { element.scrollTop += 200; });
     await expect(below).toHaveText(`${first - 10} more changed lines below`);
-    const end = (rows: number) => text(page).evaluate((element, up) => { element.scrollTop = element.scrollHeight - element.clientHeight - up * 18; }, rows);
+    const end = (rows: number) => text(page).evaluate((element, up) => { element.scrollTop = element.scrollHeight - element.clientHeight - up * 20; }, rows);
     await end(1);
     await expect(below).toHaveText("1 more changed line below");
     await end(0);
@@ -174,11 +174,11 @@ test.describe("a changed file longer than its place", () => {
     await written(page, task, { changes: LONG_WORLD.changes(task.id), files: LONG_WORLD.files });
     await rowOf(page, "src/long.ts").click();
     await expect(page.getByTestId("work-file-below")).not.toBeEmpty();
-    const inSight = async () => Math.round((await text(page).boundingBox())!.height / 18);
-    expect(await inSight()).toBe(29);
+    const inSight = async () => Math.round((await text(page).boundingBox())!.height / 20);
+    expect(await inSight()).toBe(24);
     const before = await resizes(page);
     await terminal(page).focus();
-    await expect.poll(inSight).toBe(17);
+    await expect.poll(inSight).toBe(12);
     await page.keyboard.type("commit it");
     await expect.poll(() => typed(page)).toBe("commit it");
     await expect(file(page)).toBeVisible();

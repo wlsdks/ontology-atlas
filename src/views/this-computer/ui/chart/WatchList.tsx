@@ -10,6 +10,7 @@ import type { Monitor, MonitorSession } from '@/widgets/work-monitor';
 import { SessionTile } from '@/widgets/work-monitor';
 import { Drawing } from './Drawing';
 import { hueToken, paintSpark } from './paint-plot';
+import { sessionCardsOf } from './session-cards';
 import { momentsIn, recordOf, windowOf, type LoadRecord, type TimeWindow } from './timeline-series';
 import { figure } from './timeline-words';
 
@@ -76,18 +77,19 @@ function newestUsage(history: LoadHistory) {
   return moment && !('missing' in moment) ? { ...moment, old: history.moments.at(-1) !== moment } : null;
 }
 
-/** What the chart can show, over it: this computer first, then every session, each with its last fifteen minutes on this computer's scale. */
+/** What the chart can show, over it: this computer first, then every session, a continued task once, each with its last fifteen minutes on this computer's scale. */
 /** `endsOnArea`: the steps stand open under it, so its cards end where their box does. */
 export function WatchList({ monitor, endsOnArea }: { monitor: Monitor; endsOnArea: boolean }) {
   const t = useTranslations('workStatus.computer');
   const { sessions, load, nowMs, selected, go } = monitor;
   const { history } = load;
+  const cards = useMemo(() => sessionCardsOf(sessions, selected?.key ?? null), [sessions, selected?.key]);
   const sparks = useMemo(() => {
     const window = windowOf(history, nowMs, 15);
     const computer = recordOf(history, [], null, 'cpu', window);
     const top = Math.max(2, ...momentsIn(computer, window).map(({ value }) => value));
-    return { window, top, computer, sessions: sessions.map(session => recordOf(history, sessions, session, 'cpu', window)) };
-  }, [history, nowMs, sessions]);
+    return { window, top, computer, sessions: cards.map(session => recordOf(history, sessions, session, 'cpu', window)) };
+  }, [cards, history, nowMs, sessions]);
   const newest = newestUsage(history);
   const old = newest?.old ?? false;
   const usageOf = ({ agent, endedAtMs }: MonitorSession) => {
@@ -97,7 +99,7 @@ export function WatchList({ monitor, endsOnArea }: { monitor: Monitor; endsOnAre
   return (
     <ul data-testid="timeline-watch-list" className={cn('scrollbar-subtle grid max-h-39 flex-none auto-rows-[4rem] grid-cols-[repeat(auto-fit,minmax(12.5rem,1fr))] gap-2 overflow-y-auto pl-5 pt-4 text-body leading-body', endsOnArea ? 'pr-(--area-gap)' : 'pr-5')} style={{ maxWidth: `${(sessions.length + 1) * WIDEST_CARD_REM}rem` }}>
       <WatchCard old={old} selected={selected === null} onSelect={() => go.select(null)} tile={<ComputerTile />} name={t('name')} usage={newest?.mac ?? null} spark={{ record: sparks.computer, window: sparks.window, top: sparks.top, token: '--color-text-secondary' }} />
-      {sessions.map((session, index) => (
+      {cards.map((session, index) => (
         <WatchCard
           key={session.key}
           old={old}

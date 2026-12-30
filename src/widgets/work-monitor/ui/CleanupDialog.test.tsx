@@ -123,7 +123,7 @@ describe('CleanupDialog', () => {
     expect(groups.querySelectorAll('[data-kept-group]')).toHaveLength(3);
     expect(groups).toHaveTextContent('In integration/lens, which is not in origin/main yet2');
     expect(groups).toHaveTextContent('A terminal is open in its folder. Close it, then clean up again.');
-    expect(groups).toHaveTextContent('Holds ignored files your main checkout does not have: notes');
+    expect(groups).toHaveTextContent('Git ignores files here that your main checkout does not have: notes.');
     expect(screen.getByTestId('cleanup-put-back')).toBeInTheDocument();
     expect(screen.getByTestId('cleanup-close')).toBeInTheDocument();
     expect(document.querySelector('.motion-run-pulse')).toBeNull();

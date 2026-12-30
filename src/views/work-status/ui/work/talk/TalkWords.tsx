@@ -141,7 +141,7 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
         </div>
       </ChatTranscriptPane>
       {pinned ? (
-        <div className="absolute inset-x-0 top-0 bg-[color:var(--color-elevated)]">
+        <div className="absolute inset-x-0 top-0 z-2 bg-[color:var(--color-elevated)]">
           <button type="button" data-testid="talk-pinned" onClick={() => goTo(pinned.id)} className={cn(COLUMN_CLASS, 'block h-9 truncate border-b border-[color:var(--color-divider)] text-right text-body leading-body text-[color:var(--color-text-secondary)] transition-colors hover:text-[color:var(--color-text-primary)]', FOCUS_CLASS)}>{spelledOut(pinned.words)}</button>
         </div>
       ) : null}

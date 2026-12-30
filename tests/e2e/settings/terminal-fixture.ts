@@ -72,8 +72,6 @@ export async function openTask(page: Page, index: number): Promise<void> {
   await workRowOf(page, FIVE[index]!.name).getByRole('button').first().click();
   const agentTab = page.getByTestId('work-name');
   if ((await agentTab.getAttribute('aria-selected')) === 'false') await agentTab.click();
-  // A task opens at its conversation; once turned to the terminal, it stays there.
-  await page.getByTestId('talk-switch-terminal').click();
   await expect(page.getByTestId('work-agent').locator('.xterm-screen')).toBeVisible();
 }
 

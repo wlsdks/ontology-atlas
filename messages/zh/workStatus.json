@@ -151,8 +151,6 @@
     "programs": "正在运行 {programs}",
     "stepFailed": "失败",
     "shares": "与 {who} 共用文件夹",
-    "running": "已运行 {age}",
-    "justStarted": "刚开始",
     "uncommitted": "未提交文件 {count}",
     "seeCommits": "查看 {count} 个提交",
     "finished": "{age} 前结束",
@@ -256,11 +254,11 @@
       "inOther": "已进入 {branch},但该分支尚未进入 {base}",
       "commitsInLogOnly": "此工作树的 Git 记录中有任何分支或标签都没有的提交。需要时请用 git branch 建立分支，不需要时请在终端运行 git worktree remove 删除。",
       "uncommitted": "有未提交的更改",
-      "agent": "有代理正在其中工作",
+      "agent": "有智能体在其中打开",
       "terminal": "此文件夹中打开着终端。关闭后再清理一次。",
       "program": "此文件夹中有程序在运行",
       "liveLock": "运行中的会话锁定了它",
-      "files": "有主检出中没有的已忽略文件：{paths}",
+      "files": "Git 忽略的文件中有主检出里没有的：{paths}。如果不需要，请删除后再清理。",
       "secret": "包含 {paths},Atlas 从不删除它",
       "filtered": "包含 {paths}，只有您自己终端中的 Git 才能重新写出它。请在终端运行 git worktree remove 删除",
       "settings": "此仓库的部分 Git 设置只在特定位置生效，Atlas 无法确认放回时会启动什么。如果您了解这些设置，请在终端运行 git worktree remove 删除",
@@ -360,14 +358,8 @@
     "concepts": "相关概念",
     "citedFiles": "{count} 个文件"
   },
-  "worktree": {
-    "missing": "文件夹不存在"
-  },
   "state": {
     "failed": "失败了"
-  },
-  "tab": {
-    "worktrees": "工作树"
   },
   "bar": {
     "off": "{what} 已关闭",
@@ -473,19 +465,11 @@
     }
   },
   "trees": {
-    "unfinished": "有剩余改动",
     "unchanged": "没有改动",
-    "merged": "已合并",
-    "uncommitted": "<figure>{count}</figure> 未提交文件",
-    "ahead": "{count} 个提交，未合并",
-    "behind": "落后 {base} {count} 个提交",
-    "committed": "{age} 提交",
-    "subagent": "{session}，子智能体",
-    "read": "{age} 读取",
-    "onlyMain": "目前只有主检出",
     "countUnfinished": "有剩余改动 {count}",
     "countMerged": "已合并 {count}",
-    "join": "{first}，{second}"
+    "join": "{first}，{second}",
+    "read": "{age} 读取"
   },
   "platform": {
     "windows": "在 Windows 上，Atlas 只读取工作树，不读取正在运行的程序。",
@@ -529,6 +513,23 @@
     "notListed": "所选账户不在列表中，因此没有开始。",
     "textKept": "你输入的内容仍然保留。",
     "both": "{first}{then}"
+  },
+  "subagents": {
+    "label": "子智能体",
+    "working": "{count} 个子智能体正在工作",
+    "allDone": "子智能体都已完成",
+    "done": "{count} 个子智能体已完成",
+    "doneToo": "{count} 个已完成",
+    "needsYou": "请回答",
+    "given": "分到的任务",
+    "viewOnly": "子智能体的记录只能查看"
+  },
+  "signInLapsed": {
+    "says": "{name, select, none {终端账户} other {{name} 账户}}的登录已失效，因此已停止。",
+    "press": "重新登录",
+    "entered": "请在终端中选择登录方式。完成后发送“继续”即可接着做。",
+    "unsure": "如果终端里已有 /login，请按 Enter；如果没有，请自行输入。",
+    "byHand": "请在终端中输入 /login。"
   },
   "answerHere": {
     "writeFile": "想要写入 {file}",
@@ -609,14 +610,16 @@
     "closeTerminal": "关闭此终端",
     "elsewhere": "在其他应用中打开的会话",
     "computer": "这台电脑",
-    "end": "结束，保留工作树和分支",
-    "endAsk": "这里还有正在运行的内容。要结束智能体吗？工作树、分支和已保存的文件会保留。",
+    "endAsk": "{what, select, agent {要结束智能体吗？} programs {要结束终端里正在运行的程序吗？} other {要结束智能体和终端里正在运行的程序吗？}}工作树、分支和已保存的文件会保留。",
     "ended": "已结束。工作树和分支仍在。",
     "continue": "继续",
     "rename": "重命名",
     "takeOff": "从列表中移除",
-    "takenOff": "已从列表中移除。工作树和分支仍在原处。",
+    "takenOff": "已移除",
     "putBack": "放回",
+    "putBackFor": "{seconds} 秒",
+    "removed": "已删除",
+    "removedBranchKept": "仅保留分支",
     "notHere": "目前只有 macOS 和 Linux 能从 Atlas 开始工作。在这台电脑上，请在你自己的终端里启动智能体。",
     "reads": "在这里开始的工作在你自己的 shell 里运行。Atlas 只显示终端，不保存其中的内容，只保留每个任务中智能体的最后一条消息，并隐藏能识别出的机密值。在 Atlas 中写的第一条消息，在智能体结束之前会显示在这台电脑正在运行的程序列表中。为了重启后能继续，Atlas 会在这台电脑上为每个任务保留一行：任务内容、结束情况、文件夹和分支。",
     "pane": {
@@ -788,7 +791,6 @@
       "clear": "清除损坏的记录",
       "notCleared": "无法清除损坏的记录。请稍后再试。"
     },
-    "takenOffAlone": "已从列表中移除。",
     "notKept": "重新打开 Atlas 后，这个任务不会在列表中。工作树和分支会保留。",
     "agentEndedUnknown": "Claude Code 已结束。点“继续”会在这个工作树里重新打开。如果之前还没有对话，请在那里重新写下要做的事。",
     "runsElsewhere": "Claude Code 正在另一个终端或应用中，在这个工作树里运行。在那里结束后，就可以在这里继续。",
@@ -873,6 +875,7 @@
         "did": "做了的事"
       },
       "line": {
+        "works-on": "它现在还在继续工作。这是之前说的话。",
         "went-on": "之后它继续工作，但没有新的报告。",
         "cut": "报告较长，这里只保留了一部分。其余内容在终端中。",
         "no-report": "它没有给出报告。请读一读，看是否有没做的事。",
@@ -910,7 +913,6 @@
       "open": "在设置中查看",
       "undo": "撤销"
     },
-    "closePlace": "关闭并返回任务",
     "create": "开始",
     "createAgain": "重新开始",
     "startOn": "分支",
@@ -966,7 +968,7 @@
     "openTerminal": "打开终端",
     "project": "项目",
     "makingFor": "创建中 {seconds} 秒",
-    "keepsMaking": "关闭后仍会继续创建",
+    "keepsMaking": "切换到其他页面也会继续创建",
     "noCommitYet": "完成首次提交后即可创建",
     "noCommitName": "没有提交",
     "notice": {
@@ -1012,13 +1014,17 @@
       "shrink": "返回开始页面",
       "chooseAccount": "选择账户",
       "chooseAccountFirst": "这个项目使用的账户不在列表中。选择账户后即可开始。",
-      "goOnTitle": "未完成的工单和分支",
       "wordsReplaced": "你写的内容已替换为工单 {ticket} 的句子",
-      "goOnTicket": "工单 {ticket} 的未完成项",
-      "goOnPoints": "{count, number} 项",
-      "goOnBranch": "尚未进入 {base} 的分支",
       "goOnCommits": "{count, number} 个提交",
-      "goOnWords": "请完成工单 {ticket} 的剩余项：{title}"
+      "goOnWords": "请完成工单 {ticket} 的剩余项：{title}",
+      "recent": "最近的工作",
+      "toGoOn": "待继续",
+      "finished": "已完成",
+      "open": "打开",
+      "leftPoints": "剩余 {count, number} 项",
+      "openPoints": "剩余项",
+      "ticket": "工单 {ticket}",
+      "more": "再显示 {count, number} 项"
     },
     "list": {
       "projects": "项目",
@@ -1027,7 +1033,8 @@
       "newIn": "在 {project} 中新建任务",
       "fold": "折叠 {project}",
       "unfold": "展开 {project}",
-      "options": "列表选项",
+      "changeFolder": "切换到其他代码文件夹",
+      "options": "整理列表",
       "groupBy": "分组方式",
       "byProject": "项目",
       "byState": "状态",
@@ -1035,7 +1042,27 @@
       "resting": "空闲任务",
       "waits": "等待你的答复",
       "works": "工作中",
-      "rests": "空闲"
+      "rests": "空闲",
+      "tasks": "{count} 个任务",
+      "taskOrder": "任务顺序",
+      "waitingFirst": "等你回复的任务在前",
+      "newestFirst": "最新创建的任务在前",
+      "shownProjects": "显示的项目",
+      "hiddenComesBack": "隐藏的项目中有任务在等你回复时，会重新显示。",
+      "moved": "{project}，第 {place} 个，共 {count} 个",
+      "resize": "调整列表宽度",
+      "newFolder": "新建文件夹",
+      "intoNewFolder": "移到新文件夹",
+      "takeOut": "移出文件夹",
+      "renameFolder": "重命名文件夹",
+      "removeFolder": "删除文件夹（保留项目）",
+      "folderMenu": "编辑文件夹“{folder}”",
+      "folderHolds": "{count} 个项目",
+      "folderEmpty": "把项目拖到这里",
+      "sort": "整理到文件夹",
+      "movedInto": "已将 {project} 移到“{folder}”",
+      "movedOut": "已将 {project} 移出“{folder}”",
+      "resizeHint": "拖动可调宽或调窄。双击恢复默认宽度。"
     }
   },
   "conversation": {
@@ -1122,27 +1149,17 @@
     "card": "{name} 的工作树",
     "doing": "{who}, {what}",
     "reads": "正在查看文件夹…",
-    "readsText": "正在确认能否清理。",
-    "goes": "{count, plural, =0 {改动的文件都已提交} other {清理后仍保留 {count} 个文件}}",
-    "goesText": "{count, plural, =0 {分支保留，只删除文件夹。} other {由本机的 Git 保管，只删除文件夹。}}",
-    "tidy": "立即清理",
-    "tidying": "正在清理…",
-    "kept": "保留",
-    "gone": "删除",
     "uncommitted": "{count} 个未提交的文件",
     "files": "已保管 {count} 个文件",
     "ignored": "{count} 个 Git 忽略的文件",
     "more": "等另外 {count} 个",
-    "comesBack": "取回时会恢复。可能需要重新安装或构建。",
     "see": "查看",
     "copy": "复制",
     "copyPath": "复制路径",
     "fileManager": "{app, select, finder {在 Finder 中显示} explorer {在资源管理器中显示} other {在文件管理器中显示}}",
-    "running": "{what, select, terminal {终端还开着} resting {智能体还开着} other {工作期间保持原样}}",
-    "runningText": "{what, select, terminal {结束终端后即可清理。} other {结束智能体后即可清理。}}",
     "end": "{what, select, terminal {结束终端} other {结束智能体}}",
-    "tidied": "这个工作树已清理",
-    "tidiedText": "{age} 前只删除了文件夹。",
+    "tidied": "只清理了文件夹的任务",
+    "tidiedText": "{age} 前清理。取回后可以继续。",
     "bringBack": "取回",
     "bringingBack": "正在取回…",
     "held": "还有 {count} 个文件没有放回",
@@ -1150,27 +1167,48 @@
     "heldName": "如果放不回来，请把这个名称告诉智能体。",
     "copyHeldName": "复制 Git 名称",
     "giveBack": "放回文件",
-    "stays": "现在无法清理",
     "stay": {
-      "agent": "有智能体正在这个文件夹里工作。",
-      "program": "其他程序正在使用这个文件夹。请先结束它，再重新打开这张卡片。",
-      "terminal": "其他应用的终端开在这个文件夹里。请先关闭它，再重新打开这张卡片。",
+      "agent": "有智能体在这个文件夹里打开。结束它后，请再试一次。",
+      "program": "其他程序正在使用这个文件夹。请先结束它，再试一次。",
+      "terminal": "其他应用的终端开在这个文件夹里。请先关闭它，再试一次。",
       "locked": "这个工作树在 Git 中被锁定。可在终端用 git worktree unlock 解锁。",
-      "unfinished": "合并或变基尚未完成。请完成或中止后再重新打开这张卡片。",
+      "unfinished": "合并或变基尚未完成。请完成或中止后再试一次。",
       "holds-worktree": "这个文件夹里还有其他工作树。",
       "submodule": "它含有子模块，无法原样恢复，因此保留。",
-      "secret": "其中有可能包含机密的文件。请先移走，再重新打开这张卡片。",
-      "too-much": "文件过大或过多，Git 无法保管。请移走或删除，再重新打开这张卡片。",
-      "cannot-hold": "其中有 Git 无法原样保管的文件。请提交或移走后再重新打开这张卡片。",
-      "being-written": "有文件正在写入。请稍后再打开这张卡片。",
-      "no-branch": "它不在任何分支上。请先创建分支，再重新打开这张卡片。",
-      "opened": "这个文件夹在 Atlas 的文件夹列表中。请先从列表中移除，再重新打开这张卡片。",
-      "untold": "未能完整读取文件夹的状态，因此保留。请稍后再打开这张卡片。"
+      "secret": "Atlas 不会删除可能包含机密的文件。请移走或删除后再试一次。",
+      "too-much": "文件过大或过多，删除后无法恢复。请移走或删除后再试一次。",
+      "cannot-hold": "其中有删除后无法恢复的文件。请提交或移走后再试一次。",
+      "being-written": "有文件正在写入。请稍后再试。",
+      "no-branch": "它不在任何分支上。请先创建分支，再试一次。",
+      "opened": "这个文件夹在 Atlas 的文件夹列表中。请先从列表中移除，再试一次。",
+      "untold": "未能完整读取文件夹的状态，因此保留。请稍后再试。"
     },
     "leftOnDisk": "文件夹未能全部删除，剩下的文件在 {folder}。",
     "inTheWay": "文件夹已恢复，但还有 {count} 个文件没有放回，仍由本机的 Git 保管。",
     "stillHeld": "这次没能放回。",
-    "notKnown": "无法确认结果。重新打开这张卡片可查看当前状态。"
+    "notKnown": "无法确认结果。重新打开这张卡片可查看当前状态。",
+    "stillListed": "内容已删除，但无法在本机写入记录，因此任务仍在列表中。",
+    "noUncommitted": "没有未提交的文件"
+  },
+  "removal": {
+    "press": "删除任务",
+    "title": "要删除这个任务吗？",
+    "text": "{ends, select, agent {将结束智能体，并} terminal {将结束终端，并} other {将}}删除{what, select, worktreeAndBranch {工作树和分支} heldAndBranch {已保管的文件和分支} held {已保管的文件} other {工作树}}。",
+    "goes": "删除 {seconds} 秒后将无法恢复",
+    "nothingLost": "不会丢失任何改动。",
+    "commits": "{count} 个其他分支没有的提交",
+    "stays": "保留",
+    "keepBranch": "保留分支",
+    "cancel": "取消",
+    "remove": "删除",
+    "removing": "正在删除…",
+    "cannot": "现在无法删除",
+    "close": "关闭",
+    "takeOff": "从列表中移除",
+    "notEnded": "其中仍有程序在运行，因此没有删除。请稍后再试。",
+    "changed": "询问之后有内容发生了变化，因此尚未删除。请再次确认会消失的内容。",
+    "branchOpen": "分支正在 {folder} 文件夹中打开，因此会保留。",
+    "notDeleted": "未能删除"
   },
   "outside": {
     "works": "正在工作。",
@@ -1220,6 +1258,111 @@
     },
     "request": "最后的请求",
     "answer": "最后的回复",
-    "goesOn": "这里只显示到此处，其余内容在{terminal, select, none {那个应用} other { {terminal} }}中。"
+    "goesOn": "这里只显示到此处，其余内容在{terminal, select, none {那个应用} other { {terminal} }}中。",
+    "lastLong": "最后做的事"
+  },
+  "board": {
+    "name": "工作树状况",
+    "tab": "工作树状况",
+    "back": "返回 {name}",
+    "bare": "现在没有工作树。开始一项任务后，这里可以一眼看到全部。",
+    "group": {
+      "asks": "等你回答",
+      "failed": "失败",
+      "works": "工作中",
+      "left": "待合并",
+      "unchanged": "没有改动",
+      "merged": "已合并"
+    },
+    "column": {
+      "now": "现在",
+      "hour": "过去 1 小时的动静"
+    },
+    "now": {
+      "now": "现在",
+      "waits": "等你回答",
+      "waitsFor": "已等待 {age}",
+      "failed": "失败",
+      "failedAgo": "{age} 前失败",
+      "meets": "同一文件 · {file}",
+      "stillFor": "{age} 没有变化",
+      "quiet": "没有动静",
+      "thinks": "思考中",
+      "starts": "启动中",
+      "runs": "已启动",
+      "unheard": "需要在终端查看",
+      "works": "工作中",
+      "does": {
+        "reads": "读取中",
+        "edits": "修改中",
+        "tests": "测试中",
+        "builds": "构建中",
+        "web": "搜索网页中",
+        "runs": "运行命令中"
+      },
+      "waitsForSubagents": "{count} 个子智能体工作中",
+      "subagentOf": "{name} 的子智能体",
+      "leftBoth": "{commits} 个提交，{files} 个文件未提交",
+      "leftCommits": "{count} 个提交",
+      "leftFiles": "{count} 个文件未提交",
+      "changed": "改了 {count} 个文件",
+      "nothing": "没有改动",
+      "reading": "检查中",
+      "unread": "无法读取",
+      "missing": "文件夹不存在",
+      "merged": "已合并",
+      "leftPushed": "{count} 个提交，已推送",
+      "leftUnpushed": "{count} 个提交，未推送"
+    },
+    "goes": {
+      "terminal": "终端",
+      "open": "查看做过的事",
+      "goOn": "交给智能体"
+    },
+    "step": {
+      "start": "开始",
+      "change": "修改",
+      "push": "推送",
+      "merge": "合并",
+      "yours": "等你允许"
+    },
+    "files": "{count} 个文件",
+    "story": "发生过的事",
+    "places": "修改位置",
+    "morePlaces": "另有 {count} 处",
+    "topFolder": "顶层文件夹",
+    "noEvents": "还没有发生什么。",
+    "event": {
+      "asks": "等你回答",
+      "commit": "提交",
+      "tested": "测试通过",
+      "testedFailed": "测试失败",
+      "built": "构建通过",
+      "builtFailed": "构建失败",
+      "pushed": "推送",
+      "handedOn": "交给子智能体",
+      "answered": "回答完毕",
+      "started": "开始工作",
+      "times": "{count} 次",
+      "did": {
+        "reads": "读取",
+        "edits": "修改",
+        "tests": "测试",
+        "builds": "构建",
+        "web": "搜索网页",
+        "runs": "运行命令"
+      },
+      "andMore": "{name} 等另外 {count} 个"
+    },
+    "meeting": {
+      "says": "{name} 也改了同一个文件",
+      "more": "另有 {count} 个",
+      "goTo": "查看 {name}",
+      "when": "这里 {mine} 改过，{name} {theirs} 改过"
+    },
+    "answerInTerminal": "在终端回答",
+    "testsUnknown": "未确认测试",
+    "hourSteps": "每 2 分钟的操作数",
+    "hourFiles": "每 2 分钟改动的文件数"
   }
 }

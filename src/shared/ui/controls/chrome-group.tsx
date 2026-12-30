@@ -16,6 +16,9 @@ const GROUP_CLASS =
 /** The same group on a title bar, which is its surface: no box of its own. */
 export const CHROME_GROUP_ON_BAR = 'h-[var(--control-h-sm)] border-0 bg-transparent px-0 shadow-none' as const;
 
+/** One door alone on a title bar: outlined as the bar's own buttons are, on the bar's ground. */
+export const CHROME_DOOR_ON_BAR = 'bg-transparent shadow-none' as const;
+
 export const ChromeGroup = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
   ({ className, ...rest }, ref) => (
     <div ref={ref} role="group" data-chrome-group="" className={cn(GROUP_CLASS, className)} {...rest} />

@@ -20,7 +20,7 @@ const AGENT_INSETS = 36;
 export const bothStandFrom = (cell: number, rail: number): number => rail + SHEET_GAP + LIST_WIDTH + RESULT_MOST + AGENT_COLUMNS * cell + AGENT_INSETS;
 
 /** In root letters, as each panel is drawn at its widest, and the least that is read as a middle. */
-const LIST_REM = 17.5;
+export const LIST_REM = 17.5;
 const RESULT_REM = 23.75;
 const MIDDLE_REM = 36;
 
@@ -31,6 +31,14 @@ export function roomIn(width: number, { cell, rem, rail }: { cell: number; rem: 
   const middleBeside = (panels: number) => width - rail - SHEET_GAP - panels;
   if (width >= bothStandFrom(cell, rail) && middleBeside((LIST_REM + RESULT_REM) * rem) >= MIDDLE_REM * rem) return 'both';
   return middleBeside(LIST_REM * rem) >= MIDDLE_REM * rem ? 'one' : 'none';
+}
+
+const MOST_LIST_REM = 26.25;
+
+/** How wide the list may be made: what stands beside it keeps the room that `room` was given for. Never under its usual width. */
+export function mostListWidth(width: number, room: Room, { cell, rem, rail }: { cell: number; rem: number; rail: number }): number {
+  const beside = room === 'both' ? Math.max(RESULT_MOST + AGENT_COLUMNS * cell + AGENT_INSETS, (RESULT_REM + MIDDLE_REM) * rem) : room === 'one' ? MIDDLE_REM * rem : 0;
+  return Math.max(LIST_REM * rem, Math.min(MOST_LIST_REM * rem, width - rail - SHEET_GAP - beside));
 }
 
 export const FIRST_CHOICE: PanelChoice = { wide: { list: true, result: true }, narrow: 'list' };

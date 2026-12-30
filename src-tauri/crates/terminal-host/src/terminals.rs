@@ -267,6 +267,10 @@ impl Terminals {
         }
     }
 
+    #[cfg_attr(
+        not(any(test, feature = "test-hooks")),
+        expect(clippy::unused_self, reason = "only a test names another program")
+    )]
     fn reporter(&self) -> Option<Reporter> {
         #[cfg(any(test, feature = "test-hooks"))]
         let ours = self.reports_by.clone();

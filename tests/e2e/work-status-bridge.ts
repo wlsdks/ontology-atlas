@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import type { AccountRow } from "../../src/shared/lib/agent-accounts/agent-accounts-link";
 import type {
-  AgentSessionRow, AgentSessionState, AgentSessionsReadStatus, AgentSteps, AgentStep, Amount, BuildOutputRead, BuildOutputStep, CommandLineRead, FilePulseRead, LastWords, LoadAnswer, LoadGroup, LoadRead, StepKind, SnapshotStatus, StepTrailRead, SubagentRun, TerminalProgram,
+  AgentSessionRow, AgentSessionState, AgentSessionsReadStatus, AgentSteps, AgentStep, Amount, BuildOutputRead, BuildOutputStep, CommandLineRead, FilePulseRead, LastWords, LoadAnswer, LoadGroup, LoadRead, ProjectPicture, StepKind, SnapshotStatus, StepTrailRead, SubagentRun, TerminalProgram,
   WorktreeActivity, WorktreeLock, WorktreeProcess, WorktreeRow,
 } from "../../src/shared/contract/work-status";
 import type { ServerStop } from "../../src/shared/lib/work-status/tauri-work-status";
@@ -188,6 +188,8 @@ export interface OpenOptions {
   tasks?: StartedTask[];
   /** The numbers of the programs that run in the first terminal opened in a project's own folder; none by default. */
   inOwnTerminal?: number[];
+  /** A session that runs in the first terminal of another project's folder, once one is open there. */
+  inOtherProject?: { folder: string; session: AgentSessionRow };
   /** The task a session that ended elsewhere goes on as, under the id the page gives it, once `refused` was said to one press each. */
   goesOnAs?: { task: StartedTask; refused: Acts["ended_session_go_on"]["code"][] };
   /** What each task changed, as `started_work_changes` answers it; no file by default. */
@@ -224,6 +226,8 @@ export interface OpenOptions {
   view?: "chart" | "resources" | "worktrees";
   /** macOS by default. Linux has the same Work and tabs, and says of Timeline and Resources that it reads neither. Figures come from `load` on both. */
   system?: "macos" | "linux";
+  /** The icon each project ships, by its folder; none by default, so that its letter stands. */
+  pictures?: Record<string, ProjectPicture>;
   /** The Claude accounts of Atlas's list, whose use of their plans the bar shows; none by default. */
   accounts?: AccountRow[];
   /** The page's locale; English by default. */
@@ -244,6 +248,7 @@ interface InitArgs {
   sessionsRead: AgentSessionsReadStatus;
   tasks: StartedTask[];
   inOwnTerminal: number[];
+  inOtherProject: OpenOptions["inOtherProject"] | null;
   goesOnAs: OpenOptions["goesOnAs"] | null;
   changes: StartedWorkChangesOutput;
   ends: TaskEnd[];
@@ -257,6 +262,7 @@ interface InitArgs {
   talkSteps: Record<string, KeptDetail>;
   refs: ListedRefs;
   root: string;
+  pictures: Record<string, ProjectPicture>;
   commandLines: Record<string, CommandLineAnswer>;
   over: boolean;
   system: "macos" | "linux";
@@ -289,6 +295,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     sessionsRead: options.sessionsRead ?? "read",
     tasks: options.tasks ?? [],
     inOwnTerminal: options.inOwnTerminal ?? [],
+    inOtherProject: options.inOtherProject ?? null,
     goesOnAs: options.goesOnAs ?? null,
     changes: options.changes ?? noChanges(options.tasks ?? []),
     ends: options.ends ?? [],
@@ -302,12 +309,13 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     talkSteps: options.talkSteps ?? {},
     refs: options.refs ?? refsWith(),
     root: options.root ?? REPO_ROOT,
+    pictures: options.pictures ?? {},
     commandLines: options.commandLines ?? {},
     over: options.over ?? false,
     system: options.system ?? "macos",
     monitor: monitorAnswers(),
   };
-  await page.addInitScript(({ accounts, readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, cleanUp, sessions: firstSessions, sessionsRead, tasks, inOwnTerminal, goesOnAs, changes, ends, files, output, asks: firstAsks, standings, talks, talkBefore, earlierTalks, talkSteps, refs, root, commandLines, over, system, monitor }: InitArgs) => {
+  await page.addInitScript(({ accounts, readStatus, initial, reads, pulse, load, agentProcessesRead, buildOutput, cleanUp, sessions: firstSessions, sessionsRead, tasks, inOwnTerminal, inOtherProject, goesOnAs, changes, ends, files, output, asks: firstAsks, standings, talks, talkBefore, earlierTalks, talkSteps, refs, pictures, root, commandLines, over, system, monitor }: InitArgs) => {
     type Args = Record<string, unknown> & { on?: boolean };
     type Internals = { invoke: (command: string, args?: Args, options?: unknown) => Promise<unknown>; transformCallback?: unknown; unregisterCallback?: unknown };
     const state = { rows: initial, version: 1, activity: reads, activityVersion: 1, sessionStatus: sessionsRead, pulse, load, buildOutput };
@@ -357,7 +365,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       const { steps: _steps, ...rest } = each;
       const { subagents } = rest;
       if (!subagents) return rest;
-      return { ...rest, subagents: { ...subagents, running: subagents.running.map(({ steps: _runSteps, task: _task, ...run }) => run) } };
+      return { ...rest, subagents: { ...subagents, running: subagents.running.map(({ steps: _runSteps, task: _task, id: _id, ...run }) => run) } };
     };
     /**
      * A stand-in for Rust's reduction: the lead-in (`cd`, `export`) dropped, the first command left
@@ -443,6 +451,13 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       return ends;
     };
 
+    /** Deleting a task and putting it back, as Rust changes its line. */
+    let pressedTask = "";
+    const onTask = ({ task }: { task: string }) => {
+      pressedTask = task;
+      return { shown: null };
+    };
+    const change = (task: string, patch: Partial<StartedTask>) => tasks.splice(tasks.findIndex(({ id }) => id === task), 1, { ...tasks.find(({ id }) => id === task)!, ...patch });
     let wantedTask = "";
     const acts: ActFakes = {
       ended_session_go_on: {
@@ -455,6 +470,27 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
           if (code !== undefined) return [{ kind: "not-done", failure: { code, class: "not-now", retry: { kind: "ask" } } }];
           tasks.push({ ...goesOnAs!.task, id: wantedTask });
           return [{ kind: "done", did: "in-a-terminal" }];
+        },
+      },
+      task_folder_tidy: {
+        offer: (given) => ({ ...onTask(given), shown: { files: 5 } }),
+        press: () => {
+          change(pressedTask, { place: { is: "gone", branchIsThere: true }, tidied: { at: Date.now(), files: 5, name: "refs/atlas/held/sample" } });
+          return [{ kind: "done", did: { kind: "whole" } }];
+        },
+      },
+      task_folder_bring_back: {
+        offer: onTask,
+        press: () => {
+          change(pressedTask, { place: null, tidied: null });
+          return [{ kind: "done", did: { kind: "whole" } }];
+        },
+      },
+      task_folder_let_go: {
+        offer: onTask,
+        press: () => {
+          tasks.splice(tasks.findIndex(({ id }) => id === pressedTask), 1);
+          return [{ kind: "done", did: "whole" }];
         },
       },
       work_status_cleanup: {
@@ -645,6 +681,8 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       tickets_list: () => ({ kind: "read", rows: [], stamp: "none", hasMore: false, isStillReading: false }) as never,
       tickets_stamp: () => ({ stamp: "none" }),
       started_work_places: () => ({ kind: "read", places: [] }),
+      task_folder_facts: () => ({ uncommitted: { files: 3, named: { paths: ["README.md", "docs/install.md"], more: 1 } }, goes: { kind: "folder", ignored: { files: 2, named: { paths: [".DS_Store", "notes/draft.md"], more: 0 } } } }),
+      task_branch_facts: () => ({ branch: { kind: "goes", tip: "a1b2c3", onlyHere: 2, isMadeHere: true }, heldOnly: 0 }),
       terminal_awaits_line: () => ({ awaits: true }),
       code_folder_refs: () => ({ kind: "read", refs: structuredClone(refs) }),
       rule_versions: () => ({ kind: "read", rules: { versions: [], next: 1, folder: { kind: "new" }, canBeUsedHere: true } }),
@@ -677,13 +715,15 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         // Names off: Rust keeps none, so no answer carries one.
         const listed = structuredClone(sessions).map((each) => withoutSteps(calls.namesOn === false ? { ...each, name: undefined } : each, args.steps));
         // Rust raises the serial when what it says changes, and leaves the rows out for the serial the page holds.
-        const said = JSON.stringify({ status: state.sessionStatus, rows: listed });
+        const opened = inOtherProject && ownTerminals.find((terminal) => terminal.startsWith(`own-folder:${inOtherProject.folder}-`));
+        const inTasks = opened ? [{ ...inOtherProject.session, worktreeId: opened }] : undefined;
+        const said = JSON.stringify({ status: state.sessionStatus, rows: listed, inTasks });
         if (said !== sessionsSaid) {
           sessionsSaid = said;
           sessionsSerial += 1;
         }
         const answer = { status: state.sessionStatus, readSerial: sessionsSerial };
-        return args.readSerial === sessionsSerial ? answer : { ...answer, rows: listed };
+        return args.readSerial === sessionsSerial ? answer : { ...answer, rows: listed, inTasks };
       },
       work_status_command_line: ({ command }) => {
         calls.commandLines.push(command);
@@ -701,6 +741,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         if (read && "sessions" in read) read.sessions = Object.fromEntries(Object.entries(read.sessions).filter(([pid]) => sent.has(pid)));
         return read;
       },
+      project_picture: ({ repositoryPath }) => pictures[repositoryPath] ?? null,
       work_status_app_icon: () => ({ png: null }),
       airplay_settings_open: () => null,
       work_status_ports_free: ({ ports }) => ports.map((port) => ({ port, state: state.load && "ports" in state.load && state.load.ports?.some((row) => row.ports.includes(port)) ? "taken" : "free" })),
@@ -728,6 +769,11 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
     const startedWork: Record<string, (args: Args) => unknown> = {
       started_work_list: () => ({ is: "done", value: structuredClone(tasks) }),
       started_work_lost: () => ({ is: "done", value: [] }),
+      started_work_end: ({ task }) => {
+        const { terminals } = tasks.find(({ id }) => id === task)!;
+        change(String(task), { terminals: terminals.map((terminal) => ({ ...terminal, isRunning: false, agent: terminal.agent && { is: "ended", status: 0 } })), canContinue: true });
+        return { is: "done", value: { is: "over", stillRun: 0 } };
+      },
       started_work_open_terminal: ({ task }) => {
         const id = `${String(task)}-${ownTerminals.length + 1}`;
         ownTerminals.push(id);
@@ -871,7 +917,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
 
 /** Chooses another folder for Work, over its list. */
 export async function chooseOtherFolder(page: Page): Promise<void> {
-  await page.getByTestId("work-add-project").click();
+  await page.getByTestId("work-change-folder").click();
 }
 
 export async function openWorkStatus(page: Page, rows: Row[], activity: Activity = {}, options: OpenOptions = {}) {
@@ -1061,6 +1107,8 @@ const syncSteps = (words: string[]): StepFixture[] =>
 
 export interface SubagentFixture {
   number: number;
+  /** Under which its conversation tells its steps. */
+  id?: string;
   task: string;
   /** Steps, oldest first; the last runs when its `endedAgoS` is `null`. */
   steps: StepFixture[];
@@ -1078,6 +1126,7 @@ export const subagentAt = (nowMs: number, run: SubagentFixture): SubagentRun => 
     lastRecordAtMs: last ? (last.endedAtMs ?? last.startedAtMs) : null,
     toolUses: [],
     number: run.number,
+    ...(run.id === undefined ? null : { id: run.id }),
     task: run.task,
     steps: { recent, background: [], question: null, contextTokens: null },
   };

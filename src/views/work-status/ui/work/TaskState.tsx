@@ -70,7 +70,7 @@ function Heard({ stands, asked, step, nowMs }: { stands: RowStanding; asked: str
 }
 
 /** A row's second line, 16px high: the question it waits with, what its agent does, or its branch while Monitor has not read the agent. */
-export function TaskState({ task, session, ask, chosen, isStopping, stayedListed, endedAtMs, spell, stands, nowMs }: { task: StartedTask | null; session: ListRow | null; ask: TaskAsk | null; chosen: boolean; isStopping: boolean; stayedListed: boolean; endedAtMs: number | null; spell: TaskSpell; stands: RowStanding | null; nowMs: number }) {
+export function TaskState({ task, session, ask, chosen, isStopping, isRemoving, stayedListed, isNotDeleted, endedAtMs, spell, stands, nowMs }: { task: StartedTask | null; session: ListRow | null; ask: TaskAsk | null; chosen: boolean; isStopping: boolean; isRemoving: boolean; stayedListed: boolean; isNotDeleted: boolean; endedAtMs: number | null; spell: TaskSpell; stands: RowStanding | null; nowMs: number }) {
   const t = useTranslations('workStatus');
   const titleOf = useTitleOf();
   const question = useAskQuestion(t('startWork.answerThere'));
@@ -80,6 +80,8 @@ export function TaskState({ task, session, ask, chosen, isStopping, stayedListed
   const isAtRest = session?.agent.state === 'finished' || session?.agent.state === 'idle';
   const said = () => {
     if (stayedListed) return t('startWork.stayedListed');
+    if (isRemoving) return t('removal.removing');
+    if (isNotDeleted) return t('removal.notDeleted');
     if (isStopping) return t('startWork.stopping');
     if (task?.phase.is === 'failed') return <Red>{t('startWork.notStarted')}</Red>;
     if (task?.phase.is === 'making') return <Making startedAt={task.startedAt} />;

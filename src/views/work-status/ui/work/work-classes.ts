@@ -10,12 +10,10 @@ export const RESULT_WIDTH_CLASS = 'w-[clamp(20rem,22vw,23.75rem)]';
 export const RESULT_GROUND_CLASS = 'bg-[color:var(--color-canvas)] px-2 py-3';
 /** What stands above the ground of the list or of a page: a button, a group, a card. */
 export const RAISED_CLASS = 'bg-[color:var(--color-overlay-2)] shadow-[inset_0_1px_0_var(--color-overlay-2)]';
-/** A group of a place from the list's foot. */
-export const PLACE_CARD_CLASS = cn('rounded-panel', RAISED_CLASS);
 /** A row of the list. The open one is the box every open row is (`areaRowClass`). */
 export const rowClass = (isOpen: boolean) => cn('mx-2 rounded-card transition-colors', isOpen ? 'bg-[color:var(--color-raised)]' : 'hover:bg-[color:var(--color-overlay-2)]');
-/** The same on the ground of its project, over which `raised` would not show. */
-export const rowOnGroundClass = (isOpen: boolean) => cn('mx-1 rounded-card transition-colors', isOpen ? 'bg-[color:var(--color-overlay-3)]' : 'hover:bg-[color:var(--color-overlay-2)]');
+/** The same on the ground of its project, over which `raised` would not show: the row's press wears it, so that it begins where the row's branch ends. */
+export const rowOnGroundClass = (isOpen: boolean) => cn('rounded-card transition-colors', isOpen ? 'bg-[color:var(--color-overlay-3)]' : 'group-hover/row:bg-[color:var(--color-overlay-2)]');
 export const rowPressClass = cn('w-full rounded-[inherit] px-3 text-left', FOCUS_CLASS);
 /** A menu or a question that hangs from a name in the title bar or in a panel's head. */
 export const HANGING_CLASS = cn(menuSurface('app'), 'absolute z-10 w-76 border-[color:var(--color-border-strong)] bg-[color:var(--color-frame)]');

@@ -37,6 +37,34 @@ async function expectSideBySide(page: Page, stage: Locator) {
 test.describe("Work at 1040 x 720", () => {
   failOnConsoleNoise();
 
+  test("a deleted task leaves the list, and comes back whole while its row counts down", async ({ page }) => {
+    const world = monitorWorld(Date.now(), [inAtlas({ ...FIVE[0]!, state: "replied" }), inAtlas({ ...FIVE[1]!, state: "working" })]);
+    const tasks = [taskOf(Date.now(), inAtlas(FIVE[0]!)), taskOf(Date.now(), inAtlas(FIVE[1]!))];
+    await openWorkStatus(page, world.rows, world.activity, { system: "macos", ...WINDOW, sessions: world.sessions, tasks });
+    const row = workRowOf(page, tasks[0]!.title);
+    const remove = async () => {
+      await row.getByRole("button").first().click({ button: "right" });
+      await page.getByTestId("worktree-card-remove").click();
+      const question = page.getByTestId("work-remove-ask");
+      await expect(question).toContainText("commits on no other branch");
+      await expectInWindow(question, "the question");
+      await question.getByTestId("work-remove").click();
+    };
+    await remove();
+    const left = page.getByTestId("work-taken-off");
+    await expect(left).toContainText("Deleted");
+    await expect(row).toHaveCount(0);
+    await left.getByTestId("work-put-back").click();
+    await expect(row).toBeVisible();
+    await expect(left).toHaveCount(0);
+    await expect(page.getByTestId("worktree-card"), "the card it was deleted from stays closed").toHaveCount(0);
+    await remove();
+    await expect(left).toContainText("Deleted");
+    await expect(left).toHaveCount(0, { timeout: 15_000 });
+    await expect(row).toHaveCount(0);
+    expect((await bridgeCalls(page)).invoked.filter(({ command, args }) => command.includes("task_folder_let_go") && args.includes('"press"'))).toHaveLength(1);
+  });
+
   test("a waiting task stands first with its question, a stopped one offers Continue, and nothing overlaps", async ({ page }) => {
     const nowMs = Date.now();
     const [works, asks, stopped] = withSample(FIVE.slice(0, 3).map(inAtlas), 502, { state: "waitingAnswer", question: QUESTION, subagents: [] });
@@ -74,18 +102,19 @@ test.describe("Work at 1040 x 720", () => {
     await workRowOf(page, stopped!.name).getByRole("button").first().click();
     await expect(chosen).toContainText(stopped!.name);
     await page.getByTestId("work-worktrees").click();
-    await workRowOf(page, works!.name).getByRole("button").first().click();
+    await page.getByTestId("board-row").filter({ hasText: works!.name }).click();
+    await page.getByTestId("board-enter").click();
     await expect(chosen).toContainText(works!.name);
 
     const isOpen = async (name: string) => {
-      if (name === "Worktrees") await expect(page.getByRole("heading", { level: 2, name, exact: true })).toBeVisible();
+      if (name === "the board") await expect(page.getByTestId("work-board-tab")).toHaveAttribute("aria-current", "page");
       else await expect(chosen).toContainText(name);
     };
-    for (const name of ["Worktrees", stopped!.name]) {
+    for (const name of ["the board", stopped!.name]) {
       await page.goBack();
       await isOpen(name);
     }
-    for (const name of ["Worktrees", works!.name]) {
+    for (const name of ["the board", works!.name]) {
       await page.goForward();
       await isOpen(name);
     }

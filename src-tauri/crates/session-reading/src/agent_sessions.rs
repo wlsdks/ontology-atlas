@@ -354,12 +354,18 @@ pub(super) struct Folders {
     /// The folder of each task Atlas started whose terminal is open here, with the task's id. Rust
     /// takes them from its own list and never from the page.
     pub(super) tasks: Vec<(PathBuf, String)>,
+    /// Each program in a terminal Atlas opened in a project's own folder, with that terminal's id.
+    /// By its number and not by the folder, where another app's session may stand too.
+    pub(super) in_project_terminals: Vec<(u32, String)>,
 }
 
 impl Folders {
     fn all(&self) -> AllFolders {
         let worktrees = self.root.as_deref().map(worktree_folders);
-        AllFolders::of(worktrees.unwrap_or_default(), &self.tasks)
+        AllFolders {
+            in_terminals: self.in_project_terminals.clone(),
+            ..AllFolders::of(worktrees.unwrap_or_default(), &self.tasks)
+        }
     }
 }
 
@@ -367,6 +373,7 @@ struct AllFolders {
     folders: Vec<(PathBuf, String)>,
     /// How many of `folders`, from the first, are worktrees of the repository.
     worktrees: usize,
+    in_terminals: Vec<(u32, String)>,
 }
 
 impl AllFolders {
@@ -379,14 +386,38 @@ impl AllFolders {
                 folders.push((folder, task.clone()));
             }
         }
-        Self { folders, worktrees }
+        Self {
+            folders,
+            worktrees,
+            in_terminals: Vec::new(),
+        }
     }
 
-    fn is_of_task(&self, id: &str) -> bool {
-        self.folders
-            .iter()
-            .skip(self.worktrees)
-            .any(|(_, task)| task == id)
+    /// `joined`, and what runs in a project's terminal that no folder here holds, under the terminal's
+    /// id. O(listed × (sessions + folders + programs)).
+    fn joined<'a>(
+        &self,
+        listed: impl IntoIterator<Item = &'a ListedSession>,
+        sessions: &[SeenSession],
+    ) -> Vec<(&'a ListedSession, String)> {
+        let listed: Vec<&ListedSession> = listed.into_iter().collect();
+        let mut all = joined(listed.iter().copied(), sessions, &self.folders);
+        let running = listed.into_iter().filter(|one| still_runs(one, sessions));
+        let in_terminals = running.filter_map(|entry| {
+            let mut programs = self.in_terminals.iter();
+            let (_, terminal) = programs.find(|(pid, _)| *pid == entry.pid)?;
+            let is_in_no_folder = worktree_of(&entry.folder, &self.folders).is_none();
+            is_in_no_folder.then(|| (entry, terminal.clone()))
+        });
+        all.extend(in_terminals);
+        all
+    }
+
+    /// Of a task, or in a project's terminal, outside the repository asked for.
+    fn is_outside(&self, id: &str) -> bool {
+        let mut tasks = self.folders.iter().skip(self.worktrees);
+        let mut in_terminals = self.in_terminals.iter();
+        tasks.any(|(_, task)| task == id) || in_terminals.any(|(_, terminal)| terminal == id)
     }
 }
 
@@ -428,7 +459,7 @@ fn read_held(
         && (reader.status == ReadStatus::Read || !reader.held.sessions().is_empty())
     {
         reader.records_pace.read_at(Instant::now());
-        let joined = joined(reader.held.sessions(), &sessions, worktrees);
+        let joined = all.joined(reader.held.sessions(), &sessions);
         let homes = config_homes();
         if reader
             .follower
@@ -447,8 +478,8 @@ fn read_held(
     #[cfg(target_os = "macos")]
     if with_steps && steps_ask {
         // The trail draws one repository.
-        let mut joined = joined(reader.held.sessions(), &sessions, worktrees);
-        joined.retain(|(_, id)| !all.is_of_task(id));
+        let mut joined = all.joined(reader.held.sessions(), &sessions);
+        joined.retain(|(_, id)| !all.is_outside(id));
         step_trail::publish(root, known_hands(&joined, &reader.follower), now_ms());
     }
     Some(reader.answer(&sessions, &all, held_serial, steps_ask))
@@ -739,7 +770,7 @@ impl Reader {
         steps_ask: bool,
     ) -> SessionsRead {
         let now_ms = now_ms();
-        let joined = joined(self.held.sessions(), sessions, &all.folders);
+        let joined = all.joined(self.held.sessions(), sessions);
         let answered: Vec<AnsweredRow> = joined
             .iter()
             .map(|(entry, worktree_id)| AnsweredRow {
@@ -761,7 +792,7 @@ impl Reader {
                 rows.into_iter().map(SessionRow::without_steps).collect()
             };
             rows.into_iter()
-                .partition::<Vec<_>, _>(|row| !all.is_of_task(&row.worktree_id))
+                .partition::<Vec<_>, _>(|row| !all.is_outside(&row.worktree_id))
         });
         let (rows, in_tasks) = rows.unzip();
         SessionsRead {

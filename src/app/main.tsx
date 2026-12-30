@@ -7,12 +7,15 @@ import '../../app/globals.css';
 import './fonts.css';
 
 import { restWhileCovered } from '@/shared/lib/desktop-shell/tauri-covered-window';
+import { hideIdleWebViewMenu } from '@/shared/lib/desktop-shell/web-view-menu';
+import { isTauriVaultRuntime } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
 
 import { readEmbeddedPage, SiteDocument } from './document/SiteDocument';
 import { createAtlasRouter } from './router/create-atlas-router';
 import { replayBuildFacts } from './routes/-site/build-facts';
 
 restWhileCovered();
+if (isTauriVaultRuntime()) hideIdleWebViewMenu();
 
 const page = readEmbeddedPage();
 const router = createAtlasRouter({ buildFacts: replayBuildFacts(page?.entry?.recordedFacts ?? {}) });

@@ -498,6 +498,14 @@ pub fn make_room(turn: &Turn, main: &Path, folder: &Path, back: &ToMakeAgain<'_>
     }
 }
 
+/// Whether Atlas ended while it cleared `folder` away, before Git forgot the worktree: all of it stands
+/// under another name still, and [`make_room`] gives it its own back.
+pub fn was_cut_off(folder: &Path, points_at: &str) -> bool {
+    let aside = Aside::of(folder, points_at);
+    let record = aside.and_then(|aside| record_of(&aside.moved));
+    record.is_some_and(|record| stands(&record))
+}
+
 /// What is known of a worktree whose folder is gone.
 pub struct ToMakeAgain<'a> {
     pub branch: &'a str,

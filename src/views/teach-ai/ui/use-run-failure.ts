@@ -20,6 +20,7 @@ export interface RunFailure {
 /** What a run that gave no answer says: the chat's own sentence where it knows the trouble, else `otherwise`. */
 export function useRunFailure(): (failed: { refusal: unknown; noAnswer: NoAnswer | null }, otherwise: string) => RunFailure {
   const t = useTranslations('agentTalk.trouble');
+  const tTeach = useTranslations('teachAi');
   const tNotBegun = useTranslations('agentTalk.talk.notBegun');
   const knownFailure = useKnownFailure();
   return useCallback(({ refusal, noAnswer }, otherwise) => {
@@ -37,11 +38,11 @@ export function useRunFailure(): (failed: { refusal: unknown; noAnswer: NoAnswer
         const refusal = openRefusalOf(error);
         return { sentence: refusal.is === 'refused' ? knownFailure({ code: refusal.code }) ?? otherwise : tNotBegun(refusal.why as WhyNotBegun | 'not-heard', { program: nameOfProgram('claude-code') }), repair: refusal.is === 'refused' && isOfTheAccount(refusal.code) ? { runtimeId } : null, raw: lines.join('\n') || null };
       }
+      case 'unknown': return { sentence: error === '' && lines.length > 0 ? tTeach('unreadAnswer', { agent: nameOfProgram('claude-code') }) : otherwise, repair: null, raw };
       case 'exited':
       case 'talkGone':
       case 'talkElsewhere':
-      case 'talkLost':
-      case 'unknown': return { sentence: otherwise, repair: null, raw };
+      case 'talkLost': return { sentence: otherwise, repair: null, raw };
     }
-  }, [knownFailure, t, tNotBegun]);
+  }, [knownFailure, t, tNotBegun, tTeach]);
 }

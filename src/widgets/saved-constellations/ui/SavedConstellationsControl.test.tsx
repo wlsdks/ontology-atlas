@@ -123,6 +123,30 @@ describe('SavedConstellationsControl — the member picker', () => {
     expect(mocks.save.mock.calls[0][0].members).toEqual([expect.objectContaining({ uid: expectedUid })]);
   });
 
+  it.each([
+    ['shows a set on the map again with what an edit added', FOLDER_ID, 1],
+    ['leaves the map alone when the edited set is not the one shown', null, 0],
+  ] as const)('%s', async (_label, activeId, times) => {
+    mocks.save.mockReset();
+    mocks.save.mockResolvedValueOnce(FOLDER_ID);
+    const onFocus = vi.fn();
+    render(
+      <IntlProvider locale="ko" messages={koMessages}>
+        <SavedConstellationsControl
+          handle={{ kind: 'directory', name: 'vault' } as FileSystemDirectoryHandle}
+          candidates={candidates} selectedSlug={null} activeId={activeId} onFocus={onFocus} onClear={vi.fn()} listOpen onListOpenChange={vi.fn()}
+        />
+      </IntlProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /: 편집$/ }));
+    fireEvent.change(screen.getByRole('textbox', { name: '이름' }), { target: { value: '새 이름' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /두 번째/ }));
+    fireEvent.click(screen.getByRole('button', { name: koMessages.constellations.save }));
+    await waitFor(() => expect(screen.queryByTestId('saved-constellation-editor')).toBeNull());
+    expect(onFocus).toHaveBeenCalledTimes(times);
+    if (times) expect(onFocus).toHaveBeenCalledWith(FOLDER_ID, new Set([candidates[0]!.mapId, candidates[1]!.mapId]), '새 이름');
+  });
+
   it.each([null, 'element:missing'])('starts with no member when selection is %s', async (selectedSlug) => {
     renderControl(candidates, selectedSlug);
     fireEvent.click(screen.getByRole('button', { name: koMessages.constellations.openLabel }));

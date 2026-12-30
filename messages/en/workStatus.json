@@ -151,8 +151,6 @@
     "programs": "Running {programs}",
     "stepFailed": "failed",
     "shares": "Shares its folder with {who}",
-    "running": "running {age}",
-    "justStarted": "just started",
     "uncommitted": "{count, plural, one {# file not committed} other {# files not committed}}",
     "seeCommits": "{count, plural, one {See # commit} other {See # commits}}",
     "finished": "finished {age} ago",
@@ -256,11 +254,11 @@
       "inOther": "In {branch}, which is not in {base} yet",
       "commitsInLogOnly": "Its Git log names commits that no branch or tag has. Make a branch at them with git branch, or remove it with git worktree remove in a terminal.",
       "uncommitted": "Uncommitted changes",
-      "agent": "An agent is working in it",
+      "agent": "An agent is open in it",
       "terminal": "A terminal is open in its folder. Close it, then clean up again.",
       "program": "A program is running in its folder",
       "liveLock": "A running session locked it",
-      "files": "Holds ignored files your main checkout does not have: {paths}",
+      "files": "Git ignores files here that your main checkout does not have: {paths}. If you do not need them, delete them and clean up again.",
       "secret": "Holds {paths}, which Atlas never deletes",
       "filtered": "Holds {paths}, which only Git in your own terminal can write back. Remove it there with git worktree remove.",
       "settings": "Some of this repository's Git settings apply only in certain places, so Atlas could not check what putting it back would start. If you know these settings, remove it in a terminal with git worktree remove.",
@@ -360,14 +358,8 @@
     "concepts": "Related concepts",
     "citedFiles": "{count, plural, one {# file} other {# files}}"
   },
-  "worktree": {
-    "missing": "folder missing"
-  },
   "state": {
     "failed": "Failed"
-  },
-  "tab": {
-    "worktrees": "Worktrees"
   },
   "bar": {
     "off": "{what} off",
@@ -473,19 +465,11 @@
     }
   },
   "trees": {
-    "unfinished": "Changes left",
     "unchanged": "No changes",
-    "merged": "Merged",
-    "uncommitted": "<figure>{count}</figure> not committed",
-    "ahead": "{count, plural, one {# commit, not merged} other {# commits, not merged}}",
-    "behind": "{count} behind {base}",
-    "committed": "committed {age}",
-    "subagent": "{session}, subagent",
-    "read": "read {age}",
-    "onlyMain": "Only the main checkout is here",
     "countUnfinished": "Changes left in {count}",
     "countMerged": "{count} merged",
-    "join": "{first}, {second}"
+    "join": "{first}, {second}",
+    "read": "read {age}"
   },
   "platform": {
     "windows": "On Windows, Atlas reads worktrees only: it does not read running programs.",
@@ -529,6 +513,23 @@
     "notListed": "The chosen account is not on the list, so nothing was started.",
     "textKept": "What you typed is kept.",
     "both": "{first} {then}"
+  },
+  "subagents": {
+    "label": "Subagents",
+    "working": "{count, plural, =1 {1 subagent at work} other {{count} subagents at work}}",
+    "allDone": "Every subagent is done",
+    "done": "{count, plural, =1 {1 subagent done} other {{count} subagents done}}",
+    "doneToo": "{count} done",
+    "needsYou": "Needs your answer",
+    "given": "Its task",
+    "viewOnly": "A subagent’s record can only be read"
+  },
+  "signInLapsed": {
+    "says": "Stopped: {name, select, none {the terminal account} other {the {name} account}} is no longer signed in.",
+    "press": "Sign in again",
+    "entered": "Choose how to sign in, in the terminal. Once done, send “continue”.",
+    "unsure": "If /login stands in the terminal, press Enter. If not, type it there.",
+    "byHand": "Type /login in the terminal."
   },
   "answerHere": {
     "writeFile": "Wants to write {file}",
@@ -609,14 +610,16 @@
     "closeTerminal": "Close this terminal",
     "elsewhere": "Sessions in other apps",
     "computer": "This computer",
-    "end": "End, keep the worktree and branch",
-    "endAsk": "Something is still running here. End the agent? The worktree, the branch and saved files stay.",
+    "endAsk": "{what, select, agent {End the agent?} programs {End what runs in the terminals?} other {End the agent and what runs in the terminals?}} The worktree, the branch and saved files stay.",
     "ended": "Ended. The worktree and the branch are still here.",
     "continue": "Continue",
     "rename": "Rename",
     "takeOff": "Take off the list",
-    "takenOff": "Off the list. The worktree and the branch are still there.",
+    "takenOff": "Off the list",
     "putBack": "Put back",
+    "putBackFor": "{seconds} s",
+    "removed": "Deleted",
+    "removedBranchKept": "Only branch kept",
     "notHere": "Starting work from Atlas needs macOS or Linux for now. On this computer, start your agent in your own terminal.",
     "reads": "Work you start here runs in your own shell. Atlas shows the terminal and saves nothing that is written in it, except the agent's last message about each task, with secrets hidden where Atlas can tell them. The first message you type in Atlas shows in this computer's list of running programs until the agent ends. To go on after a restart, Atlas keeps one line per task on this computer: what it was, how it ended, its folder and its branch.",
     "pane": {
@@ -788,7 +791,6 @@
       "clear": "Clear these notes",
       "notCleared": "The damaged notes could not be cleared. Try again in a moment."
     },
-    "takenOffAlone": "Off the list.",
     "notKept": "After a restart of Atlas this task is not in the list. Its worktree and branch stay.",
     "agentEndedUnknown": "Claude Code ended. Continue opens it again in this worktree. If there was no conversation yet, write there again what to do.",
     "runsElsewhere": "Claude Code is already running in this worktree, in another terminal or app. End it there, and you can continue here.",
@@ -873,6 +875,7 @@
         "did": "Did"
       },
       "line": {
+        "works-on": "It is working on now. This is what it said before.",
         "went-on": "It worked on after this and gave no new report.",
         "cut": "Only part of this long report is kept. The terminal has the rest.",
         "no-report": "It gave no report. Read whether anything was left out.",
@@ -900,7 +903,7 @@
         "both": "{first}, {second}",
         "nothing-missing": "says nothing is missing",
         "neither-said": "does not say what is missing",
-        "no-report": "ended without a report",
+        "no-report": "ended, no report",
         "failed": "failed, no report",
         "left": "closed while working",
         "not-heard": "Atlas closed, end not heard"
@@ -910,7 +913,6 @@
       "open": "Open in Settings",
       "undo": "Undo"
     },
-    "closePlace": "Close and go back to the task",
     "create": "Start",
     "createAgain": "Start again",
     "startOn": "Branch",
@@ -966,7 +968,7 @@
     "openTerminal": "Open terminal",
     "project": "Project",
     "makingFor": "Creating {seconds}s",
-    "keepsMaking": "Goes on if you close this",
+    "keepsMaking": "Goes on while you look at another screen",
     "noCommitYet": "Make a first commit, then create one",
     "noCommitName": "No commits",
     "notice": {
@@ -1012,13 +1014,17 @@
       "shrink": "Back to the start page",
       "chooseAccount": "Choose account",
       "chooseAccountFirst": "The account this project used is not on the list. Choose an account to start.",
-      "goOnTitle": "Open tickets and branches",
       "wordsReplaced": "Your text was replaced with ticket {ticket}",
-      "goOnTicket": "Open points of ticket {ticket}",
-      "goOnPoints": "{count, number}",
-      "goOnBranch": "Branch not in {base} yet",
       "goOnCommits": "{count, plural, one {# commit} other {# commits}}",
-      "goOnWords": "Finish the open points of ticket {ticket}: {title}"
+      "goOnWords": "Finish the open points of ticket {ticket}: {title}",
+      "recent": "Recent work",
+      "toGoOn": "To continue",
+      "finished": "Finished",
+      "open": "Open",
+      "leftPoints": "{count, number} open",
+      "openPoints": "Open points",
+      "ticket": "Ticket {ticket}",
+      "more": "Show {count, number} more"
     },
     "list": {
       "projects": "Projects",
@@ -1027,7 +1033,8 @@
       "newIn": "New task in {project}",
       "fold": "Fold {project}",
       "unfold": "Unfold {project}",
-      "options": "List options",
+      "changeFolder": "Change to another code folder",
+      "options": "Arrange list",
       "groupBy": "Group by",
       "byProject": "Project",
       "byState": "State",
@@ -1035,7 +1042,27 @@
       "resting": "Resting tasks",
       "waits": "Waiting for you",
       "works": "At work",
-      "rests": "Resting"
+      "rests": "Resting",
+      "tasks": "{count, plural, =1 {1 task} other {{count} tasks}}",
+      "taskOrder": "Task order",
+      "waitingFirst": "Waiting for you first",
+      "newestFirst": "Newest first",
+      "shownProjects": "Projects shown",
+      "hiddenComesBack": "A hidden project comes back while a task in it waits for you.",
+      "moved": "{project}, {place} of {count}",
+      "resize": "Resize the list",
+      "newFolder": "New folder",
+      "intoNewFolder": "Move to a new folder",
+      "takeOut": "Take out of the folder",
+      "renameFolder": "Rename folder",
+      "removeFolder": "Remove folder, keep its projects",
+      "folderMenu": "Edit the folder {folder}",
+      "folderHolds": "{count, plural, =1 {1 project} other {{count} projects}}",
+      "folderEmpty": "Drag a project here",
+      "sort": "Sort into folders",
+      "movedInto": "{project} is in {folder}",
+      "movedOut": "{project} is out of {folder}",
+      "resizeHint": "Drag to widen or narrow. Double-click for the usual width."
     }
   },
   "conversation": {
@@ -1122,27 +1149,17 @@
     "card": "Worktree of {name}",
     "doing": "{who}, {what}",
     "reads": "Looking at the folder…",
-    "readsText": "Checking whether it can be cleared away.",
-    "goes": "{count, plural, =0 {Every changed file is committed} one {# file stays when you clear this away} other {# files stay when you clear this away}}",
-    "goesText": "{count, plural, =0 {The branch stays, and only the folder goes.} other {Git keeps them here. Only the folder goes.}}",
-    "tidy": "Clear away now",
-    "tidying": "Clearing away…",
-    "kept": "Stays",
-    "gone": "Goes",
     "uncommitted": "{count, plural, one {# uncommitted file} other {# uncommitted files}}",
     "files": "{count, plural, one {# kept file} other {# kept files}}",
     "ignored": "{count, plural, one {# file Git ignores} other {# files Git ignores}}",
     "more": "and {count} more",
-    "comesBack": "Comes back. You may have to install or build again.",
     "see": "See",
     "copy": "Copy",
     "copyPath": "Copy path",
     "fileManager": "{app, select, finder {Show in Finder} explorer {Show in Explorer} other {Show in file manager}}",
-    "running": "{what, select, terminal {A terminal is open in it} resting {An agent is open in it} other {It stays while the agent works}}",
-    "runningText": "{what, select, terminal {End the terminal to clear the worktree away.} other {End the agent to clear the worktree away.}}",
     "end": "{what, select, terminal {End terminal} other {End agent}}",
-    "tidied": "This worktree is cleared away",
-    "tidiedText": "Only its folder was removed, {age} ago.",
+    "tidied": "Only its folder was cleared away",
+    "tidiedText": "Cleared away {age} ago. Bring it back to go on.",
     "bringBack": "Bring back",
     "bringingBack": "Bringing back…",
     "held": "{count, plural, one {# file is not back yet} other {# files are not back yet}}",
@@ -1150,27 +1167,48 @@
     "heldName": "If they stay away, give your agent this name.",
     "copyHeldName": "Copy Git name",
     "giveBack": "Put files back",
-    "stays": "It cannot be cleared away now",
     "stay": {
-      "agent": "An agent works in this folder.",
-      "program": "Another program uses this folder. End it, then open this card again.",
-      "terminal": "A terminal of another app is open in this folder. Close it, then open this card again.",
+      "agent": "An agent is open in this folder. End it, then try again.",
+      "program": "Another program uses this folder. End it, then try again.",
+      "terminal": "A terminal of another app is open in this folder. Close it, then try again.",
       "locked": "Git holds this worktree locked. Unlock it in a terminal with git worktree unlock.",
-      "unfinished": "A merge or rebase is not finished. Finish or abort it, then open this card again.",
+      "unfinished": "A merge or rebase is not finished. Finish or abort it, then try again.",
       "holds-worktree": "Another worktree lies in this folder.",
       "submodule": "It has a submodule, which could not be brought back as it is.",
-      "secret": "It has files that may hold secrets. Move them, then open this card again.",
-      "too-much": "Its files are too large or too many to keep in Git. Move or remove them, then open this card again.",
-      "cannot-hold": "It has files that Git cannot keep as they are. Commit or move them, then open this card again.",
-      "being-written": "Files in it are being written now. Open this card again in a moment.",
-      "no-branch": "It is on no branch. Make one, then open this card again.",
-      "opened": "This folder is on Atlas's list of folders. Take it off the list, then open this card again.",
-      "untold": "Atlas could not read all of the folder, so it stays. Open this card again in a moment."
+      "secret": "Atlas does not delete files that may hold secrets. Move or remove them, then try again.",
+      "too-much": "Its files are too large or too many to be put back once deleted. Move or remove them, then try again.",
+      "cannot-hold": "It has files that could not be put back once deleted. Commit or move them, then try again.",
+      "being-written": "Files in it are being written now. Try again in a moment.",
+      "no-branch": "It is on no branch. Make one, then try again.",
+      "opened": "This folder is on Atlas's list of folders. Take it off the list, then try again.",
+      "untold": "Atlas could not read all of the folder, so it stays. Try again in a moment."
     },
     "leftOnDisk": "Not all of the folder could be removed. What is left of it is in {folder}.",
     "inTheWay": "The folder is back, but {count, plural, one {# file is} other {# files are}} not yet. Git keeps them on this computer.",
     "stillHeld": "They could not be put back this time.",
-    "notKnown": "Atlas could not tell how it ended. Open this card again to see how it stands."
+    "notKnown": "Atlas could not tell how it ended. Open this card again to see how it stands.",
+    "stillListed": "What was to go is deleted, but Atlas could not write its note on this computer, so the task is still listed.",
+    "noUncommitted": "No uncommitted files"
+  },
+  "removal": {
+    "press": "Delete task",
+    "title": "Delete this task?",
+    "text": "This {ends, select, agent {ends the agent and } terminal {ends the terminal and } other {}}deletes {what, select, worktreeAndBranch {the worktree and the branch} heldAndBranch {the kept files and the branch} held {the kept files} other {the worktree}}.",
+    "goes": "Cannot be put back {seconds} seconds after deleting",
+    "nothingLost": "No changes are lost.",
+    "commits": "{count, plural, one {# commit on no other branch} other {# commits on no other branch}}",
+    "stays": "Stays",
+    "keepBranch": "Keep branch",
+    "cancel": "Cancel",
+    "remove": "Delete",
+    "removing": "Deleting…",
+    "cannot": "It cannot be deleted now",
+    "close": "Close",
+    "takeOff": "Take off the list",
+    "notEnded": "Something still runs in it, so nothing was deleted. Try again in a moment.",
+    "changed": "Something changed after this question, so nothing was deleted yet. Check again what goes.",
+    "branchOpen": "The branch stays, as it is open in {folder}.",
+    "notDeleted": "Not deleted"
   },
   "outside": {
     "works": "Working.",
@@ -1220,6 +1258,111 @@
     },
     "request": "Your last request",
     "answer": "Its last answer",
-    "goesOn": "The rest is in {terminal, select, none {that app} other {{terminal}}}."
+    "goesOn": "The rest is in {terminal, select, none {that app} other {{terminal}}}.",
+    "lastLong": "Did last"
+  },
+  "board": {
+    "name": "Worktree board",
+    "tab": "Worktree board",
+    "back": "Back to {name}",
+    "bare": "There are no worktrees now. Start a task and you see all of them here.",
+    "group": {
+      "asks": "Waiting for you",
+      "failed": "Failed",
+      "works": "Working",
+      "left": "To merge",
+      "unchanged": "No changes",
+      "merged": "Merged"
+    },
+    "column": {
+      "now": "Now",
+      "hour": "Last hour"
+    },
+    "now": {
+      "now": "now",
+      "waits": "waits for you",
+      "waitsFor": "waiting {age}",
+      "failed": "failed",
+      "failedAgo": "failed {age} ago",
+      "meets": "same file · {file}",
+      "stillFor": "no change for {age}",
+      "quiet": "no movement",
+      "thinks": "thinking",
+      "starts": "starting",
+      "runs": "running",
+      "unheard": "look in its terminal",
+      "works": "working",
+      "does": {
+        "reads": "reading",
+        "edits": "editing",
+        "tests": "testing",
+        "builds": "building",
+        "web": "searching the web",
+        "runs": "running a command"
+      },
+      "waitsForSubagents": "{count, plural, one {# subagent works} other {# subagents work}}",
+      "subagentOf": "subagent of {name}",
+      "leftBoth": "{commits, plural, one {# commit} other {# commits}}, {files, plural, one {# file} other {# files}} not committed",
+      "leftCommits": "{count, plural, one {# commit} other {# commits}}",
+      "leftFiles": "{count, plural, one {# file} other {# files}} not committed",
+      "changed": "{count, plural, one {# file} other {# files}} changed",
+      "nothing": "no changes",
+      "reading": "checking",
+      "unread": "could not be read",
+      "missing": "folder is gone",
+      "merged": "merged",
+      "leftPushed": "{count, plural, one {# commit} other {# commits}}, pushed",
+      "leftUnpushed": "{count, plural, one {# commit} other {# commits}}, not pushed"
+    },
+    "goes": {
+      "terminal": "Terminal",
+      "open": "See its steps",
+      "goOn": "Hand to an agent"
+    },
+    "step": {
+      "start": "Start",
+      "change": "Change",
+      "push": "Push",
+      "merge": "Merge",
+      "yours": "waits for your OK"
+    },
+    "files": "{count, plural, one {# file} other {# files}}",
+    "story": "What happened",
+    "places": "Changed in",
+    "morePlaces": "and {count} more",
+    "topFolder": "Top folder",
+    "noEvents": "Nothing has happened yet.",
+    "event": {
+      "asks": "Waits for your answer",
+      "commit": "Commit",
+      "tested": "Tests passed",
+      "testedFailed": "Tests failed",
+      "built": "Build passed",
+      "builtFailed": "Build failed",
+      "pushed": "Pushed",
+      "handedOn": "Handed to a subagent",
+      "answered": "Finished its answer",
+      "started": "Work began",
+      "times": "{count, plural, one {once} other {# times}}",
+      "did": {
+        "reads": "Read",
+        "edits": "Edited",
+        "tests": "Tested",
+        "builds": "Built",
+        "web": "Searched the web",
+        "runs": "Ran a command"
+      },
+      "andMore": "{name} and {count} more"
+    },
+    "meeting": {
+      "says": "{name} changed the same file",
+      "more": "and {count} more",
+      "goTo": "Go to {name}",
+      "when": "Here {mine}, in {name} {theirs}"
+    },
+    "answerInTerminal": "Answer in the terminal",
+    "testsUnknown": "Tests not checked",
+    "hourSteps": "Steps in every 2 minutes",
+    "hourFiles": "Files changed in every 2 minutes"
   }
 }

@@ -1,7 +1,7 @@
 import type { LineSpacing } from '@/shared/lib/preferences/terminal-preferences';
 
-/** A row's share of the letters' size: 14px D2Coding stands on 18px. A font taller than its row keeps its own height. */
-const ROW_PER_SIZE: Readonly<Record<LineSpacing, number>> = { tight: 1.15, normal: 1.29, wide: 1.5 };
+/** A row's share of the letters' size: 14px D2Coding stands on 20px. A font taller than its row keeps its own height. */
+const ROW_PER_SIZE: Readonly<Record<LineSpacing, number>> = { tight: 1.15, normal: 1.43, wide: 1.64 };
 
 /**
  * The library's `lineHeight` that gives a row of whole device pixels. It rounds a letter's height up and the

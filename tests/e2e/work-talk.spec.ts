@@ -70,12 +70,13 @@ test("turns to the terminal and back by its key and its switch, sends nothing an
   await expect(terminal(page)).toBeFocused();
   expect([await calls(page, "terminal_write"), await calls(page, "terminal_resize")]).toEqual([0, resizes]);
 
-  // The choice is of this terminal: another task still opens on its own, and this one comes back as it was left.
+  // The choice is of this terminal: another task still opens on its own terminal, and this one comes back as it was left.
+  await page.getByTestId("talk-switch-talk").click();
   await page.getByTestId("work-row").first().getByRole("button").first().click();
   await expect(page.getByTestId("work-task")).not.toHaveAttribute("data-task", "fix-free-shipping");
   await page.getByTestId("work-row").filter({ hasText: SAID.en.name }).getByRole("button").first().click();
-  await expect(page.getByTestId("talk-switch-terminal")).toBeChecked();
-  await expect(talk(page)).toBeHidden();
+  await expect(page.getByTestId("talk-switch-talk")).toBeChecked();
+  await expect(talk(page)).toBeVisible();
 });
 
 test("answers a question from the conversation, and the next one from the terminal", async ({ page }) => {
@@ -179,6 +180,8 @@ test("leaves the terminal in front where no conversation is heard", async ({ pag
   await expect(talk(page)).toBeHidden();
   await teller(page, silent)({ kind: "heard", hears: "yes", lastHeardAt: new Date().toISOString() }, { kind: "added", before: null, line: line("p9", person("Go on"), "nine") });
   await expect(page.getByTestId("talk-off")).toHaveCount(0);
+  await expect(page.getByTestId("talk-switch-terminal"), "a conversation heard later takes no place by itself").toBeChecked();
+  await page.getByTestId("talk-switch-talk").click();
   await expect(talk(page)).toContainText("Go on");
 });
 
@@ -484,4 +487,21 @@ test("tells in the row of a task that is not open how its agent stands, and leav
   await expect(other.getByTestId("work-task-state")).toHaveText("finished 2 min ago");
   await standsNow(page, { ...of, hears: "yes", stands: "asks-elsewhere", turnEndedAt: null });
   await expect(other.locator("[data-glyph]")).toHaveAttribute("data-glyph", "waits");
+});
+
+test("a task stopped by an ended sign-in begins a new one with one press under its terminal", async ({ page }) => {
+  const talk = answeredTalk("en");
+  const failed = { ...talk, stands: "failed" as const, turns: [talk.turns[0]!, { ...talk.turns[1]!, ended: { kind: "failed" as const, by: "sign-in" as const } }] };
+  await openTalk(page, { talk: failed });
+  const strip = page.getByTestId("work-sign-in");
+  await expect(strip, "the conversation says it in its own place").toHaveCount(0);
+  await page.getByTestId("talk-switch-terminal").click();
+  await expect(strip).toContainText("is no longer signed in");
+  await talkEnds(page, { send: { kind: "done", did: { kind: "command-entered" } } });
+  await strip.getByTestId("work-sign-in-again").click();
+  await expect(strip).toContainText("Choose how to sign in, in the terminal");
+  await expect(page.getByTestId("work-agent").locator("textarea.xterm-helper-textarea")).toBeFocused();
+  expect((await bridgeCalls(page)).sends.map(({ terminal, text }) => ({ terminal, text }))).toEqual([{ terminal: AGENT_TERMINAL, text: "/login" }]);
+  await teller(page, failed)({ kind: "stands", stands: "works" });
+  await expect(strip).toHaveCount(0);
 });

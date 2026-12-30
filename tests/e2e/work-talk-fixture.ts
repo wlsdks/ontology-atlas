@@ -221,6 +221,12 @@ export interface TalkOpen {
 }
 
 /** Work, open on a task whose agent's conversation is heard, among others that are at work. */
+/** A task opens on its terminal; its conversation is one press away, and that terminal keeps the choice. */
+export async function turnToTalk(page: Page): Promise<void> {
+  await page.getByTestId("talk-switch-talk").click();
+  await expect(page.getByTestId("talk-scroller")).toBeVisible();
+}
+
 export async function openTalk(page: Page, { talk, width = 1512, height = 900, locale = "en", asks = [], before = {}, sample = {}, task: patch = {}, more = {} }: TalkOpen): Promise<StartedTask> {
   const nowMs = Date.now();
   const samples = [inAtlas(FIVE[0]!), inAtlas({ ...FIVE[1]!, branch: "fix/free-shipping", name: SAID[locale].name, subagents: [], state: asks.length > 0 ? "waitingApproval" : talk.stands === "answered" ? "replied" : "working", ...sample }), inAtlas(FIVE[2]!)];
@@ -231,5 +237,6 @@ export async function openTalk(page: Page, { talk, width = 1512, height = 900, l
   await workRows(page).filter({ hasText: SAID[locale].name }).getByRole("button").first().click();
   await page.getByTestId("work-agent").locator(".xterm-screen").waitFor({ state: "attached" });
   await expect.poll(async () => (await page.getByTestId("work-agent").boundingBox())?.y).toBeLessThan(110);
+  if (talk.hears === "yes") await turnToTalk(page);
   return task;
 }

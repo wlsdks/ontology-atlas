@@ -10,7 +10,7 @@ import { readFlatGraphTokens } from "../../flat-graph/tokens";
 import { impactWalkedRelations } from "../../flat-graph/attention";
 import type { FlatGraphTokens } from "../../flat-graph/flat-graph-shapes";
 import { tierAssemblyAppear } from "../../morph/tier-assembly";
-import { spotlightRevealsHidden } from "../../model/visibility/tier-visibility";
+import { RECENT_SPOTLIGHT_REVEAL_MAX, spotlightRevealsHidden } from "../../model/visibility/tier-visibility";
 import { passState, effectiveAlphaByIdReused } from "./frame-state";
 import { paintFocusLineCaptions } from "./labels/line-captions";
 import type { FrameInputs } from "./frame-begin";
@@ -34,6 +34,13 @@ function pathEndsFirst(path: ReadonlySet<string> | null): readonly string[] | nu
   if (path === null || path.size === 0) return null;
   const walk = [...path];
   return walk.length < 3 ? walk : [walk[0]!, walk.at(-1)!, ...walk.slice(1, -1)];
+}
+
+/** The concepts the open lens names before every other. A set wider than the map can read names only its first. */
+export function namedFirst(lensKind: string, spotlightIds: ReadonlySet<string> | null): readonly string[] | null {
+  if (lensKind === "path") return pathEndsFirst(spotlightIds);
+  if (lensKind === "constellation" && spotlightIds !== null) return [...spotlightIds].slice(0, RECENT_SPOTLIGHT_REVEAL_MAX);
+  return null;
 }
 
 function paintOwnedDial(frame: FrameInputs, contextAlphas?: ReadonlyMap<string, number>, contextInkAlphas?: ReadonlyMap<string, number>): DialFrameResult | null {
@@ -67,7 +74,7 @@ function paintOwnedDial(frame: FrameInputs, contextAlphas?: ReadonlyMap<string, 
   }
   const input: DialFrameInput = {
     requiredBranchIds, contextInkAlphas,
-    askedIds: frame.mapLensKind === "path" ? pathEndsFirst(frame.spotlightIds) : null,
+    askedIds: namedFirst(frame.mapLensKind, frame.spotlightIds),
     contextAlphas, deferPaint: contextAlphas !== undefined,
     ctx, dial, worldKey: world,
     nodeScreen: (id) => {

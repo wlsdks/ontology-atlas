@@ -360,6 +360,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
         manifestHandle: handle,
         partialTotal: 0,
         example: false,
+        isNewlyMade: starterWritten > 0,
       });
       setGoneHandle(null);
       carryOldDraftsOf(handle, current.fileHandles);
@@ -644,6 +645,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     mapAnalysisRecord: state.mapAnalysisRecord,
     /** The bundled example is open, read only; see `openExample`. */
     example: state.example,
+    isNewlyMade: state.isNewlyMade,
     recentVaults,
     awaitingVaultChoice,
     storedVaultRecord,

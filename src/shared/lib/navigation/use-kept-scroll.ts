@@ -16,6 +16,11 @@ export function hasKeptScroll(key: string): boolean {
   return (readArrivalMemory<number>(memoryOf(key)) ?? 0) > 0;
 }
 
+/** For a press that names its own place: what is kept under `key` would win over it. */
+export function forgetKeptScroll(key: string): void {
+  writeArrivalMemory(memoryOf(key), 0);
+}
+
 /**
  * A ref for a scroller that stands where the person left it when they come back to its screen, by
  * Back or by the rail alike. The place is kept in memory for the app's run under `key`, which names the

@@ -425,7 +425,7 @@
     --overlay-enter-translate: 8px;
     /*
      * Scrim is color alpha only (backdrop-blur/glow prohibited) — up to here follows locked spec
-     * exactly. However, value aliases existing `--color-backdrop-strong` (rgba(8,9,10,0.85)) rather than spec text's `--color-overlay-3` (rgba(255,255,255,
+     * exactly. However, value aliases existing `--color-backdrop-strong` (rgba(12,11,10,0.85)) rather than spec text's `--color-overlay-3` (rgba(255,255,255,
      * 0.10) — light white wash for panel hover/elevation).
      * DEVIATION (reason): GlobalSearch already used dark scrim "actually occluding back content" as rgba(8,9,12,0.66), SearchPalette
      * as `--color-backdrop-strong` (0.85) — using `--color-overlay-3` directly for scrim would leave back canvas/document list nearly visible, visually eliminating modality (focus still trapped but "occluded" visual signal lost — composer
@@ -433,7 +433,7 @@
      */
     --overlay-scrim: var(--color-backdrop-strong);
     /* Behind a question about what the page shows, which must stay readable while it is answered (`Dialog` `scrim="light"`). */
-    --overlay-scrim-light: rgba(8, 9, 10, 0.4);
+    --overlay-scrim-light: rgba(12, 11, 10, 0.4);
     /* Audit trail preservation token for SearchPalette's deprecated low-damping spring (stiffness:320/damping:28) literal — not consumed by layout (width/height). Elevates these two numbers from inline magic numbers to token, leaving grep contract (value itself replaced by critical damping spring above, no longer used in motion). */
     /* Overlay close button default 32px — coarse-pointer promoted to --touch-target-min (44px) in existing
        `@media (pointer: coarse)` block below (single source pattern matching other chrome controls). */

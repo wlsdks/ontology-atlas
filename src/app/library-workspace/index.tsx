@@ -102,6 +102,10 @@ function Documents({ search, canGoBack }: { search: LibrarySearch; canGoBack: bo
   useEffect(() => {
     if (folderRead && preferredSegment === null) writeLibraryIndexSegment(firstLibraryIndexSegment({ sources: sourceCount, wikiPages: wikiCount }));
   }, [folderRead, preferredSegment, sourceCount, wikiCount]);
+  // A link names its place in the address alone, and the rail, which names none, comes back to it.
+  useEffect(() => {
+    if (requested === 'sources' || requested === 'wiki') writeLibraryIndexSegment(requested);
+  }, [requested]);
   const handle = selectOpenVaultHandle(vault.status, vault.handle);
   const [toolsHost, setToolsHost] = useState<HTMLDivElement | null>(null);
   const [countHost, setCountHost] = useState<HTMLSpanElement | null>(null);
@@ -132,7 +136,7 @@ function Documents({ search, canGoBack }: { search: LibrarySearch; canGoBack: bo
           titleAs="p"
           door={canGoBack ? <BackToParts /> : undefined}
           meta={vault.manifest ? (
-            <span ref={setCountHost} data-testid="library-wiki-count" title={t('workspace.wikiCount')} className="text-label tabular-nums text-[color:var(--color-text-tertiary)]" />
+            <span ref={setCountHost} data-testid="library-wiki-count" className="text-label tabular-nums text-[color:var(--color-text-tertiary)]" />
           ) : null}
           actions={(
             <>

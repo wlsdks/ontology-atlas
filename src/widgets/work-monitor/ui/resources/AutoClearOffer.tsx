@@ -4,7 +4,7 @@ import { useTranslations } from 'use-intl';
 import { autoClearOffer } from '@/shared/lib/preferences/auto-clear-offer-preference';
 import { loadRead } from '@/shared/lib/preferences/work-status-preferences';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
-import { computerPanel } from '@/shared/lib/work-status/computer-panel';
+import { computerPanel } from '@/shared/lib/work-status/bar-panels';
 import { readBuildOutput } from '@/shared/lib/work-status/tauri-build-output';
 import { useToast } from '@/shared/ui';
 

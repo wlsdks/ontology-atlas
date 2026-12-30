@@ -126,7 +126,7 @@ describe('For you rows', () => {
     const waiting = [{ worktreeId: 'w1', pid: 9, state: 'waitingApproval' as const }];
     expect(sessionRowsOf(waiting, worktrees, new Map(), 100, seen)).toEqual([{ kind: 'session', worktreeId: 'w1', worktree: 'feat-a', task: null, branch: 'feat/a', path: '/repo/.claude/worktrees/feat-a', state: 'approval', firstSeenMs: 100 }]);
     expect(sessionRowsOf(waiting, worktrees, new Map(), 900, seen)[0]?.firstSeenMs).toBe(100);
-    expect(sessionRowsOf(waiting, worktrees, new Map([['/repo/.claude/worktrees/feat-a', 'Refund mail']]), 900, seen)[0]?.task).toBe('Refund mail');
+    expect(sessionRowsOf(waiting, worktrees, new Map([['/repo/.claude/worktrees/feat-a', { id: 'task-1', name: 'Refund mail' }]]), 900, seen)[0]?.task?.name).toBe('Refund mail');
     expect(sessionRowsOf([{ ...waiting[0]!, state: 'working' as const }], worktrees, new Map(), 1_000, seen)).toEqual([]);
     expect(seen.size).toBe(0);
   });

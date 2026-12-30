@@ -979,7 +979,7 @@
     "title": "Wiki",
     "sources": "資料",
     "wiki": "Wiki",
-    "wikiCount": "Wikiページ"
+    "wikiCount": "{count, number}ページ"
   },
   "collections": {
     "title": "概念セット",

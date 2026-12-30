@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use super::homes::project_folders;
 use super::parse::SessionKey;
 use super::session_facts::{SessionFacts, SubagentsRead, SubagentsStatus};
-use super::worktree_of;
+use super::{normalize, worktree_of};
 use crate::step_trail::{HandKey, KnownHand};
 use agents_at_work::plain_text::PlainText;
 use file_read::FileRead;
@@ -66,6 +66,21 @@ pub(crate) struct Target<'a> {
     /// The session's folder as its list gives it, which names its files' folder.
     pub(crate) cwd: &'a Path,
     pub(crate) worktree_id: &'a str,
+}
+
+impl Target<'_> {
+    /// Whether a file whose session works in `cwd` is its own. One in a project's terminal stands in no
+    /// folder of `worktrees`, and its own folder tells.
+    fn is_of(&self, cwd: &Path, worktrees: &[(PathBuf, String)]) -> bool {
+        worktree_of(cwd, worktrees).map_or_else(
+            || {
+                worktree_of(self.cwd, worktrees).is_none()
+                    && normalize(&cwd.to_string_lossy())
+                        .starts_with(normalize(&self.cwd.to_string_lossy()))
+            },
+            |id| id == self.worktree_id,
+        )
+    }
 }
 
 /// Every followed session, by key. Holds offsets, counts and the facts last read; no text but the
@@ -237,7 +252,7 @@ impl Followed {
             Verdict::Pending
         };
         for file in self.files.iter_mut().filter(|file| file.verdict == due) {
-            file.read(target.worktree_id, worktrees, reading, &mut budget);
+            file.read(target, worktrees, reading, &mut budget);
             if file.verdict == Verdict::Accepted {
                 break;
             }
@@ -404,7 +419,7 @@ impl SessionFile {
     /// records are only searched for one; another worktree's file is rejected and never read again.
     fn read(
         &mut self,
-        worktree_id: &str,
+        target: &Target,
         worktrees: &[(PathBuf, String)],
         reading: &Reading,
         budget: &mut u64,
@@ -419,7 +434,7 @@ impl SessionFile {
                 }
                 return;
             };
-            if worktree_of(Path::new(cwd), worktrees).as_deref() == Some(worktree_id) {
+            if target.is_of(Path::new(cwd), worktrees) {
                 self.verdict = Verdict::Accepted;
             } else {
                 self.verdict = Verdict::Rejected;
@@ -582,7 +597,7 @@ impl FoundSubagents {
     ) -> SubagentsRead {
         let runs = self.running.iter().filter_map(|id| {
             let subagent = followed.get(id)?;
-            subagent.run(numbers.of(id), reading)
+            subagent.run(id, numbers.of(id), reading)
         });
         SubagentsRead {
             status: self.status,

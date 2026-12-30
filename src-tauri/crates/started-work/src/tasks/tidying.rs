@@ -31,6 +31,18 @@ pub struct TaskWorktree {
     pub tidied: Option<Tidied>,
 }
 
+/// The branch of one work, whatever runs in its folder.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TaskBranch {
+    /// The project's own checkout.
+    pub main: PathBuf,
+    pub folder: PathBuf,
+    pub branch: String,
+    /// Atlas made it for the work. Else it is the person's own, or that is not known.
+    pub is_made_here: bool,
+    pub tidied: Option<Tidied>,
+}
+
 /// While it lives no terminal opens in the folder and the work stays on the list.
 pub struct FolderClaimed<'a> {
     work: &'a StartedWork,
@@ -54,10 +66,28 @@ impl StartedWork {
     pub fn task_worktree(&self, id: Uuid) -> Result<TaskWorktree, Refusal> {
         self.bring_back();
         self.check_nothing_runs(id)?;
+        self.worktree_now(id, false)
+    }
+
+    /// The same of a work that only goes for good: its branch may be open in another folder by now.
+    pub fn task_worktree_that_went(&self, id: Uuid) -> Result<TaskWorktree, Refusal> {
+        self.bring_back();
+        self.check_nothing_runs(id)?;
+        self.worktree_now(id, true)
+    }
+
+    /// The same while an agent or a terminal of the work runs there, to be read alone.
+    pub fn task_worktree_in_use(&self, id: Uuid) -> Result<TaskWorktree, Refusal> {
+        self.bring_back();
+        self.worktree_now(id, false)
+    }
+
+    fn worktree_now(&self, id: Uuid, may_be_open_elsewhere: bool) -> Result<TaskWorktree, Refusal> {
         let place = self.place_now(id)?;
         let is_there = match place {
             Place::There => true,
             Place::Gone { .. } => false,
+            Place::Moved { .. } if may_be_open_elsewhere => false,
             other => return Err(refused_for(other)),
         };
         let (asked, whose, folder, branch, tidied) = {
@@ -87,6 +117,28 @@ impl StartedWork {
             branch,
             is_there,
             tidied,
+        })
+    }
+
+    pub fn task_branch(&self, id: Uuid) -> Result<TaskBranch, Refusal> {
+        self.bring_back();
+        let (asked, of) = {
+            let mut held = self.held();
+            let task = held.find(id).ok_or(Refusal::Unknown)?;
+            let of = TaskBranch {
+                main: PathBuf::new(),
+                folder: task.folder.clone(),
+                branch: task.branch.clone(),
+                is_made_here: task.has_made_branch,
+                tidied: task.tidied.clone(),
+            };
+            (task.asked_in(), of)
+        };
+        let checkout = Checkout::granted(&asked, &self.settings)?;
+        let main = checkout.folders.first().ok_or(Refusal::NoRepository)?;
+        Ok(TaskBranch {
+            main: main.path.clone(),
+            ..of
         })
     }
 

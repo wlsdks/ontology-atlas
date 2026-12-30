@@ -8,11 +8,11 @@ use serde_json::{Value, json};
 use super::super::homes::folder_name;
 use super::super::parse::{ListedSession, parse_sessions};
 use super::super::{SessionRow, joined, rows, targets};
-use super::Follower;
 use super::records::read_record;
 use super::steps::{STEP_COUNT_CAP, STEP_MS, ToolUseSteps};
 use super::tail::{Cursor, READ_CAP_BYTES, opened, read_appended, read_back, read_within};
 use super::trail::STEPS_KEPT;
+use super::{Follower, Target};
 use agents_at_work::plain_text::{MODEL_MAX_CHARS, PlainText};
 
 const PLANTED: &str = "ATLAS_PLANTED_7f3c";
@@ -334,6 +334,32 @@ fn read_at(plants: &Plants, follower: &mut Follower, now_ms: i64) -> bool {
     follower.read(&targets(&joined), &plants.homes, &worktrees, now_ms)
 }
 
+/// In a project's terminal it stands in no folder that is asked about: its files are read by its own, and
+/// another folder's file under its name is not.
+#[test]
+fn a_session_in_a_projects_terminal_is_read_by_its_own_folder() {
+    let plants = plant("in-terminal");
+    let listed = listed(&plants.repo, SESSION_ID);
+    let worktrees = [(plants.repo.with_file_name("front"), "main".to_string())];
+    let joined: Vec<_> = listed
+        .iter()
+        .map(|one| (one, "tab-1".to_string()))
+        .collect();
+    let mut follower = Follower::default();
+    follower.read(&targets(&joined), &plants.homes, &worktrees, plants.now_ms);
+    let row = &payload(&rows_of(&joined, &follower))[0];
+    assert_eq!(row["worktreeId"], "tab-1");
+    assert!(row["model"].is_string(), "its own file is read: {row}");
+
+    let target = Target {
+        cwd: &plants.repo,
+        ..targets(&joined)[0]
+    };
+    assert!(target.is_of(&plants.repo.join("src"), &worktrees));
+    assert!(!target.is_of(&plants.repo.with_file_name("other"), &worktrees));
+    assert!(!target.is_of(&worktrees[0].0, &worktrees));
+}
+
 /// A read in which the planted session is no target.
 fn read_without(plants: &Plants, follower: &mut Follower, now_ms: i64) {
     let worktrees = [(plants.repo.clone(), "main".to_string())];
@@ -408,7 +434,23 @@ fn the_planted_cases_read_as_measured() {
 fn no_planted_string_session_id_or_path_reaches_a_payload_or_its_debug_form() {
     let plants = plant("leak");
     let mut follower = reading_steps();
-    let rows = read_rows(&plants, &mut follower);
+    let mut rows = read_rows(&plants, &mut follower);
+    let stepless: Vec<_> = rows
+        .iter()
+        .cloned()
+        .map(SessionRow::without_steps)
+        .collect();
+    let stepless = format!("{} {stepless:?}", payload(&stepless));
+    assert!(!stepless.contains("a01"), "an id without steps: {stepless}");
+    // With steps, a subagent's id is told, in its own field and nowhere else.
+    let mut ids = Vec::new();
+    for subagents in rows
+        .iter_mut()
+        .filter_map(|row| row.files.subagents.as_mut())
+    {
+        ids.extend(subagents.running.iter_mut().filter_map(|run| run.id.take()));
+    }
+    assert!(ids.iter().any(|id| id == "a01"), "{ids:?}");
     let text = format!("{} {rows:?}", payload(&rows));
     for secret in [
         PLANTED,
@@ -1265,7 +1307,7 @@ mod steps_lease {
             sessions_read(
                 &crate::agent_sessions::Folders {
                     root: Some(plants.repo.clone()),
-                    tasks: Vec::new(),
+                    ..crate::agent_sessions::Folders::default()
                 },
                 Some(std::slice::from_ref(&process)),
                 &plants.repo,
