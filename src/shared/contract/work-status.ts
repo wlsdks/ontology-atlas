@@ -39,8 +39,12 @@ declare module '@/shared/lib/atlas-client/call' {
     work_status_open_worktree: { kind: 'fetch'; input: WorkStatusOpenWorktreeInput; output: OpenWorktree | null; code: never };
     /** Whether a server could start on each of a few ports now. */
     work_status_ports_free: { kind: 'fetch'; input: WorkStatusPortsFreeInput; output: Array<PortTried>; code: never };
+    /** A free port for the next server of each asked worktree, no two alike and each the same while it stays free. */
+    work_status_ports_next: { kind: 'fetch'; input: WorkStatusPortsNextInput; output: Array<NextPort>; code: never };
     /** Which agent session holds which worktree of a repository, and how each worktree stands against the base branch. */
     work_status_read: { kind: 'fetch'; input: WorkStatusReadInput; output: WorkStatusSnapshot; code: never };
+    /** The last five servers of the repository's worktrees that ended since Atlas started, the newest first. */
+    work_status_servers_ended: { kind: 'fetch'; input: WorkStatusServersEndedInput; output: Array<ServerEnded>; code: never };
     /** The steps of the last 15 minutes that started or changed since the answer the page holds, for every session and subagent. */
     work_status_step_trail: { kind: 'fetch'; input: WorkStatusStepTrailInput; output: StepTrailRead | null; code: never };
     /** How busy this Mac's cores and memory are, and how many ports are listened on. */
@@ -631,6 +635,17 @@ export type MemoryPressure = "normal" | "warning" | "critical";
  */
 export type Moment = string;
 
+export type NextPort = { worktreeId: NextPortWorktreeId,
+/**
+ * `null` where none was found, or this system lets no port be tried.
+ */
+port: number | null, };
+
+/**
+ * A worktree's id, as the page sent it.
+ */
+export type NextPortWorktreeId = string;
+
 export type OpenWorktree = {
 /**
  * Moves with a commit, a switch, a staged change, a push, and a merge or a rebase that stops.
@@ -811,6 +826,31 @@ text: string,
  * More was said than `text` holds.
  */
 isCut: boolean, };
+
+export type ServerEnd = { "kind": "at", at: Moment, } | { "kind": "between", lastSeenAt: Moment, missedAt: Moment, };
+
+/**
+ * A server of the repository that ended while Atlas ran.
+ */
+export type ServerEnded = {
+/**
+ * Ascending, never empty: those it listened on when it was last seen listening.
+ */
+ports: Array<number>,
+/**
+ * The program's name; `null` where `runtime` says it, or it had none to show.
+ */
+name: string | null, runtime: ServerRuntime | null,
+/**
+ * The file name of the script it ran; `null` when it had none to show.
+ */
+script: string | null,
+/**
+ * The name of its working folder, after its worktree's when that is another.
+ */
+folder: Array<string>, startedAt: Moment | null, ended: ServerEnd, };
+
+export type ServerRuntime = "node" | "python";
 
 /**
  * The server as its row shows it. The offer refuses one that is no longer so.
@@ -1044,7 +1084,11 @@ export type WorkStatusPortsFreeInput = {
  */
 ports: AskedPorts, };
 
+export type WorkStatusPortsNextInput = { repositoryPath: AskedRepository, worktreeIds: Array<string>, };
+
 export type WorkStatusReadInput = { repositoryPath: AskedRepository, };
+
+export type WorkStatusServersEndedInput = { repositoryPath: AskedRepository, };
 
 export type WorkStatusSnapshot = { status: SnapshotStatus,
 /**

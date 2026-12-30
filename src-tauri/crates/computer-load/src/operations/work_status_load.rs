@@ -54,6 +54,6 @@ impl Fetches<WorkStatusLoad> for ThisComputer {
             session_pids: input.session_pids.unwrap_or_default(),
             step_starts_ms: input.step_starts_ms,
         };
-        Ok(load_shown(&self.running, &root, &shown, budget)?)
+        Ok(load_shown(self, &root, &shown, budget)?)
     }
 }

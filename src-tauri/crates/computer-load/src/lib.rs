@@ -3,6 +3,7 @@
 //! - [`load`]: the memory and CPU of each session and the ports its programs listen on.
 //! - [`load_choice`]: whether the person lets any of it be read.
 //! - [`process_signal`]: which dev server may be stopped, and the one signal a stop sends.
+//! - `next_ports`: a port for the next server of each worktree.
 //! - `dev_server_stop`: the act itself.
 #![deny(unsafe_code)]
 #![cfg_attr(
@@ -28,6 +29,7 @@ mod dev_server_stop;
 pub mod load;
 #[cfg(target_os = "macos")]
 pub mod load_choice;
+mod next_ports;
 pub mod operations;
 pub mod process_signal;
 pub mod this_computer;

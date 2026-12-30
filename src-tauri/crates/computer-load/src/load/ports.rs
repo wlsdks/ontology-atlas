@@ -114,7 +114,11 @@ pub(super) struct Server<'a, 'b> {
 }
 
 impl Server<'_, '_> {
-    fn folder<'l>(&self, load: &'l Load) -> Option<&'l Path> {
+    pub(super) fn pid(&self) -> u32 {
+        self.process.fact.pid
+    }
+
+    pub(super) fn folder<'l>(&self, load: &'l Load) -> Option<&'l Path> {
         load.folder(self.process.fact.pid)
             .filter(|_| !self.is_macos_own())
     }

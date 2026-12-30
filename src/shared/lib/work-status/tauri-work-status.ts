@@ -1,7 +1,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 
 import type {
-  AgentSessionsRead, CommandLineRead, ComputerInALine, FilePulseRead, LastWords, LoadAnswer, OpenWorktree, ServerStopInput, ServerStopped, StepTrailRead, WorkStatusSnapshot, WorktreeActivity,
+  AgentSessionsRead, CommandLineRead, ComputerInALine, FilePulseRead, LastWords, LoadAnswer, NextPort, OpenWorktree, ServerEnded, ServerStopInput, ServerStopped, StepTrailRead, WorkStatusSnapshot, WorktreeActivity,
 } from '@/shared/contract/work-status';
 
 import { offer, press } from '../atlas-client/act';
@@ -165,6 +165,16 @@ export async function readLoad(
     if (at !== undefined && Number.isSafeInteger(at)) starts[pid] = at;
   }
   return call('work_status_load', { repositoryPath, sessionPids: pids, stepStartsMs: starts });
+}
+
+/** The last five servers of the repository's worktrees that ended since Atlas started, by the readings `readLoad` makes: ask after its answer. */
+export async function readServersEnded(repositoryPath: string): Promise<Reply<ServerEnded[] | null>> {
+  return isWorkStatusAvailable() ? call('work_status_servers_ended', { repositoryPath }) : NO_APP;
+}
+
+/** A free port for the next server of each worktree, in the order asked. It tries the ports, so ask only while they show. */
+export async function readNextPorts(repositoryPath: string, worktreeIds: string[]): Promise<Reply<NextPort[] | null>> {
+  return isWorkStatusAvailable() ? call('work_status_ports_next', { repositoryPath, worktreeIds }) : NO_APP;
 }
 
 /** This Mac in a few figures, of the reading `readLoad` shares: no repository, no program and no folder. */

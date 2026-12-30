@@ -23,6 +23,7 @@ pub(super) mod ports;
 pub(super) mod programs;
 #[cfg(all(test, target_os = "macos"))]
 mod script_names_tests;
+pub(super) mod servers_ended;
 pub(super) mod shown;
 #[cfg(all(test, target_os = "macos"))]
 pub(super) mod stand_ins;
