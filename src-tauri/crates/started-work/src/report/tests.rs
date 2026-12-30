@@ -259,6 +259,18 @@ fn what_is_kept_reads_as_what_was_said() {
     assert_eq!(again, kept);
 }
 
+#[test]
+fn an_answer_with_four_times_nothing_behind_it_is_that_answer() {
+    let nothing = "Did:\n- None\n\nDecided:\n- None\n\nLeft out:\n- None\n\nNot checked:\n- None";
+    let AgentTold::Words { text, whole } = told(&format!("Hello! What is next?\n\n{nothing}")) else {
+        panic!("a report was made of nothing");
+    };
+    assert_eq!((text.as_str(), whole), ("Hello! What is next?", Whole::Yes));
+    assert_eq!(told(nothing), AgentTold::Nothing);
+    let one = nothing.replacen("None", "Read the links", 1);
+    assert_eq!(texts(&report(&one).did), ["Read the links"]);
+}
+
 proptest::proptest! {
     #[test]
     fn any_message_is_read_without_a_fault_and_fits(

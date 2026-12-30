@@ -8,7 +8,8 @@ pub const REPORT_REQUEST: &str = "When the work is over, end your last message w
 headings, in English exactly as here: `Did:`, `Decided:`, `Left out:`, `Not checked:`. Under each write a \
 short list in the language of this message: what you did, what you decided for me, what I asked for that \
 you left out and why, and what you did not check. Write `- None` where there is nothing. Put the name of a \
-file in backticks.";
+file in backticks. Leave all four headings out of an answer to a greeting or a question, and wherever all \
+four would say None.";
 
 /// Between the person's words and the request.
 pub const BEFORE_REQUEST: &str = "\n\n";
