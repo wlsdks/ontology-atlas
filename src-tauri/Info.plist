@@ -28,6 +28,9 @@
     <key>NSAllowsArbitraryLoadsInWebContent</key>
     <true/>
   </dict>
+  <!-- macOS shows this when it asks whether the app may reach other devices of the network. -->
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Ontology Atlas opens the pages you go to in a browser tab, including ones on your local network.</string>
   <key>LSRequiresCarbon</key>
   <false/>
   <key>NSPrincipalClass</key>
