@@ -261,8 +261,7 @@
       "partly": "일부만 비움",
       "partlyWhy": "쓰는 중이거나 크기가 달라진 폴더는 남겼어요",
       "changed": "크기가 달라짐"
-    },
-    "removalGoesOn": "워크트리를 지우는 동안에는 멈출 수 없어요"
+    }
   },
   "glance": {
     "waiting": "{count}개가 답을 기다려요",

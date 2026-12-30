@@ -103,6 +103,7 @@ export function cacheStanding(row: CleanUpRow, turn: CacheTurn | undefined, hasE
 /** What a row still gives, drawn between what stays and what is free. */
 const givesGb = ({ tone, leftGb }: RowStanding): number => (tone === 'goes' ? leftGb : 0);
 
+const STOPPED = 'cleanup-stopped';
 const hasNotBegun = (cleanup: CleanupState | null) => cleanup === null || cleanup.phase === 'fetching' || cleanup.phase === 'confirm' || cleanup.phase === 'idle';
 
 /** How one merged worktree or branch stands in the cleanup of this page, `null` before that began; `hasEnded`: the whole press is over. */
@@ -130,7 +131,7 @@ export function mergedStanding(row: Pick<CleanUpRow, 'planKey' | 'bytes'>, clean
     case 'stillStands':
       return standing(row, { tone: 'stays' });
     case 'kept':
-      return standing(row, { tone: 'stays', says: 'refused' });
+      return found.code === STOPPED ? standing(row, { says: 'notYet' }) : standing(row, { tone: 'stays', says: 'refused' });
     case 'folderLeft':
     case 'unknown':
       return standing(row, { says: 'failed' });

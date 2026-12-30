@@ -87,15 +87,17 @@ function endedState(run: CleanUpRun, cleanup: CleanupState): HeaderState {
   const isReading = turns.some(({ status }) => status === 'changed');
   const isReadAgain = open.some(({ id }) => run.turns.get(id)?.isRemeasured);
   const hasLeft = hasMerged || open.length > 0;
+  // A stop that came too late left nothing: what failed or changed was not left by it.
+  const isStopped = run.isStopWanted && (hasMerged || open.some(({ id }) => { const turn = run.turns.get(id); return turn?.status !== 'failed' && !turn?.isRemeasured; }));
   return {
     kind: 'ended',
-    isStopped: run.isStopWanted && hasLeft,
+    isStopped,
     sizes: isReading ? 'reading' : isReadAgain ? 'readAgain' : null,
     gainedGb: hasRemoved || hasCleared ? gainedGb(run.gainedBytes ?? 0) : null,
     isGainUnread: (hasRemoved || hasCleared) && run.gainedBytes === null,
     removed: own?.rows.filter(({ status }) => status === 'removed').length ?? 0,
     failed: hasFailed ? 'cache' : own?.phase === 'failed' ? 'removal' : null,
-    left: hasLeft && !isReading ? { why: hasFailed ? 'failed' : isReadAgain && !run.isStopWanted ? 'changed' : 'stopped', sizeGb, hasMerged } : null,
+    left: hasLeft && !isReading ? { why: hasFailed ? 'failed' : isReadAgain && !isStopped ? 'changed' : 'stopped', sizeGb, hasMerged } : null,
     canPutBack: own !== null && own === cleanup && canPutBack(own),
     putBack: own?.putBack === 'done' ? { count: putBackCount(own), total: putBackAsked(own) } : null,
   };
@@ -103,7 +105,7 @@ function endedState(run: CleanUpRun, cleanup: CleanupState): HeaderState {
 
 function runState(run: CleanUpRun, { cleanup, clearing }: HeaderFacts): HeaderState {
   const own = run.removal;
-  const working = (act: 'removing' | 'clearing'): HeaderState => ({ kind: 'working', act, turn: turnOf(run.rows, run.turns, own), canStop: act === 'clearing', isByRule: false });
+  const working = (act: 'removing' | 'clearing'): HeaderState => ({ kind: 'working', act, turn: turnOf(run.rows, run.turns, own), canStop: true, isByRule: false });
   if (run.phase === 'ended') return endedState(run, cleanup);
   if (run.phase === 'removing' && run.isStopWanted) return { kind: 'stopping' };
   if (run.phase === 'removing') return own?.phase === 'removing' || own?.phase === 'done' ? working('removing') : { kind: 'checking' };

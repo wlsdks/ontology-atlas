@@ -52,7 +52,7 @@ const item = (branch: string, worktree: string | null): CleanupItem => ({
 export const rowsOf = (samples: readonly Sample[]): Row[] => samples.map((sample) => sample.branch === "main" ? mainRow() : row(sample.branch, { path: sample.path ?? `${REPO_ROOT}/.claude/worktrees/${idOf(sample)}`, standing: sample.reason ? "ahead" : "merged" }));
 
 export const planOf = (samples: readonly Sample[], branches: readonly string[] = []): CleanupPlan => ({
-  baseBranch: "main", fetch: "not-fetched", fetchedAt: null,
+  stopId: "stop", baseBranch: "main", fetch: "not-fetched", fetchedAt: null,
   remove: [...samples.filter(({ reason }) => reason === null).map((sample) => item(sample.branch, idOf(sample))), ...branches.map((branch) => item(branch, null))],
   kept: samples.flatMap((sample) => sample.reason ? [{ item: sample.branch === "main" ? { ...item("main", "repo"), key: "listed:0" } : item(sample.branch, idOf(sample)), reason: sample.reason }] : []),
 });

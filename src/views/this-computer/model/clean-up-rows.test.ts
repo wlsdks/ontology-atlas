@@ -13,7 +13,7 @@ const tree = (id: string, patch: Partial<WorktreeRow> = {}): WorktreeRow => ({
 });
 const MAIN = tree('main', { path: REPOSITORY, branch: 'main', mainCheckout: true, standing: 'base' });
 const item = (key: string, branch: string | null, worktree: string | null): CleanupItem => ({ key, branch, sha: 'abc', worktree, place: null, lastCommitAt: null, isWithoutWork: false });
-const plan = (remove: CleanupItem[], kept: [CleanupItem, KeptReason][] = []): CleanupPlan => ({ baseBranch: 'main', fetch: 'not-fetched', fetchedAt: null, remove, kept: kept.map(([each, reason]) => ({ item: each, reason })) });
+const plan = (remove: CleanupItem[], kept: [CleanupItem, KeptReason][] = []): CleanupPlan => ({ stopId: null, baseBranch: 'main', fetch: 'not-fetched', fetchedAt: null, remove, kept: kept.map(([each, reason]) => ({ item: each, reason })) });
 const disk = (worktreeId: string, heldGb: number, cacheGb = 0, outputStays: WhyOutputStays | null = null): WorktreeOnDisk => ({ worktreeId, heldBytes: heldGb * GB, nodeModulesBytes: 0, wholeProfileBytes: cacheGb * GB, stayingOutputBytes: 0, outputStays });
 const server = (folder: string) => ({ key: folder, folder, ports: [4173], server: { pid: 1 } }) as unknown as PortLine;
 const rowsOf = (worktrees: WorktreeRow[], held: WorktreeOnDisk[], of: CleanupPlan, servers: PortLine[] = []) => cleanUpRowsOf({ worktrees, held, plan: of, servers, others: [], readingId: 'shown' });

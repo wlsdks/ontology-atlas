@@ -188,6 +188,8 @@ let state: CleanupState = IDLE_CLEANUP;
 let held: Offer<Removal> | null = null;
 /** The removals cut off before, which the open question answers for. */
 let asksOf: readonly CutOffAct[] = [];
+/** What stops the removal that the question is about, where a page asked for it. */
+let heldSignal: AbortSignal | undefined;
 const listeners = new Set<() => void>();
 
 function set(next: CleanupState) {
@@ -250,9 +252,13 @@ export function useCutOffRemoval(repositoryPath: string, enabled: boolean): bool
   return cutOffIn === repositoryPath;
 }
 
-async function startRun(offered: Offer<Removal>, answersFor: readonly CutOffAct[] = []): Promise<void> {
+async function startRun(offered: Offer<Removal>, answersFor: readonly CutOffAct[] = [], signal?: AbortSignal): Promise<void> {
+  const { stopId } = offered.shown;
+  const stop = () => { if (stopId !== null) void call('work_status_cleanup_stop', { stopId }); };
+  signal?.addEventListener('abort', stop, { once: true });
   set({ ...state, phase: 'removing', open: !state.isOnPage, plan: offered.shown, rows: rowsOf(offered.shown) });
   const answer = await press(offered, step => set(applyRemoval(state, step, Date.now())));
+  signal?.removeEventListener('abort', stop);
   if (answer.kind === 'failed') {
     set({ ...state, phase: 'failed', failure: answer.failure.code });
     return;
@@ -289,6 +295,7 @@ interface OfferedRemoval {
 async function offerFor(repositoryPath: string, from: Partial<Pick<CleanupState, 'open' | 'isOnPage'>>): Promise<OfferedRemoval | null> {
   held = null;
   asksOf = [];
+  heldSignal = undefined;
   set({ ...IDLE_CLEANUP, ...from, phase: 'fetching', root: repositoryPath });
   const [answer, cutOff] = await Promise.all([offerRemoval(repositoryPath), cutOffRemovals(repositoryPath)]);
   if (answer.kind === 'failed') {
@@ -324,7 +331,7 @@ const removalOver = (): Promise<void> => new Promise((resolve) => {
  * Removes what is merged for a page that showed each in `shown`, by its key with whether it had a worktree, and
  * whose press is the yes. An offer is pressed whole, so `foundMore`, where the fetch found one the page did not show
  * or not so, removes nothing. `left`: the question about a cut-off removal was let go, or another cleanup goes on.
- * `stopped`: `signal` came before the first folder; one that comes later ends nothing here.
+ * `signal` ends it after the folder that goes then; `stopped`: before the first.
  */
 export async function removeShown(repositoryPath: string, shown: ReadonlyMap<string, boolean>, signal: AbortSignal): Promise<{ came: 'over'; free: CleanupState['free'] } | { came: 'foundMore' | 'left' | 'stopped' }> {
   if (isCleanupBusy(state)) return { came: 'left' };
@@ -340,18 +347,23 @@ export async function removeShown(repositoryPath: string, shown: ReadonlyMap<str
     return { came: 'foundMore' };
   }
   if (!offered.asksAgain) {
-    await startRun(offered.offer);
+    await startRun(offered.offer, [], signal);
     return over();
   }
   question(offered);
+  heldSignal = signal;
+  const letGo = () => { if (state.phase === 'confirm') closeCleanupDialog(); };
+  signal.addEventListener('abort', letGo, { once: true });
   await removalOver();
-  return state.phase === 'idle' ? { came: 'left' } : over();
+  signal.removeEventListener('abort', letGo);
+  if (state.phase !== 'idle') return over();
+  return { came: signal.aborted ? 'stopped' : 'left' };
 }
 
 export function confirmCleanup() {
   if (state.phase !== 'confirm' || !held) return;
   cleanupPlanSeen.write('seen-with-unused');
-  void startRun(held, asksOf.filter(({ inCodeFolder }) => inCodeFolder === true));
+  void startRun(held, asksOf.filter(({ inCodeFolder }) => inCodeFolder === true), heldSignal);
 }
 
 export function hideCleanup() {

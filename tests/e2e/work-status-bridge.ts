@@ -389,6 +389,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       key: `branch:${branch}`, branch, sha: `${(index + 10).toString(16)}c4e1f9a7b20d3`, worktree: worktree ? branch.replace("/", "-") : null, place: worktree ? `.claude/worktrees/${branch.replace("/", "-")}` : null, lastCommitAt: new Date((1_766_200_000 + index) * 1_000).toISOString(), isWithoutWork: false,
     });
     const cleanupPlan = (): CleanupPlan => ({
+      stopId: "stop",
       baseBranch: "main",
       fetch: "fetched",
       fetchedAt: new Date(Date.now() - 4_000).toISOString(),
@@ -435,9 +436,16 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       other.cacheBytes = 0;
       return [{ kind: "done", did: { freeBytes, extent: "whole" } }];
     };
+    let isRemovalStopped = false;
     const removeAsSaid = async ({ plan, removedBytes, removalHoldsAt, stepMs = 40 }: CleanUpFake, tell: (step: Step<"work_status_cleanup">) => void) => {
       const ends: Became<"work_status_cleanup">[] = [];
       for (const n of plan.remove.keys()) {
+        if (isRemovalStopped) {
+          const stopped = { kind: "not-done", failure: { code: "cleanup-stopped", class: "not-now", retry: { kind: "ask" } } } as const;
+          tell({ n, became: stopped });
+          ends.push(stopped);
+          continue;
+        }
         tell({ n, became: null });
         if (n === removalHoldsAt) return new Promise<never>(() => {});
         await waitFor(stepMs);
@@ -731,6 +739,10 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
       work_status_cleanup_plan: () => cleanUp?.plan ?? cleanupPlan(),
       build_output_elsewhere: () => ({ repositories: [...others.keys()].map((path) => ({ path, name: path.split("/").at(-1)!, shownPath: path.replace("/Users/probe", "~"), isOnSameDisk: true })), hasMore: false }),
       build_output_rule_news: () => ({ isOn: false, shortFreeBytes: null, gainedBytes: 0 }),
+      work_status_cleanup_stop: () => {
+        isRemovalStopped = true;
+        return null;
+      },
       build_output_stop: () => {
         clearing("stopping");
         return null;

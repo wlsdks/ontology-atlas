@@ -261,8 +261,7 @@
       "partly": "已清除一部分",
       "partlyWhy": "正在使用或大小已变化的文件夹已保留",
       "changed": "大小已变化"
-    },
-    "removalGoesOn": "删除工作树期间无法停止"
+    }
   },
   "glance": {
     "waiting": "{count} 个在等你回答",

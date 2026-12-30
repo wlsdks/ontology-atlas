@@ -43,7 +43,7 @@ export function useHeadWords(base: string, removalFailure: string | null) {
       case 'puttingBack':
         return words(cleanup('title.puttingBack'));
       case 'ready':
-        return words(state.sizeGb > 0 ? t('title', { size: state.sizeGb }) : t('titleUntold'), state.hasFoundMore ? t('foundMore') : null, ...(takesMerged(state.takes) ? [t('takes', { ...state.takes }), t('removalGoesOn')] : []));
+        return words(state.sizeGb > 0 ? t('title', { size: state.sizeGb }) : t('titleUntold'), state.hasFoundMore ? t('foundMore') : null, takesMerged(state.takes) ? t('takes', { ...state.takes }) : null);
       case 'nothing':
         return words(t('nothing'));
       case 'working':

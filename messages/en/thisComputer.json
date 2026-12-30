@@ -261,8 +261,7 @@
       "partly": "Cleared in part",
       "partlyWhy": "Folders in use, or of another size by now, stay",
       "changed": "Size changed"
-    },
-    "removalGoesOn": "While worktrees are removed it cannot be stopped"
+    }
   },
   "glance": {
     "waiting": "{count, plural, one {# waits for you} other {# wait for you}}",

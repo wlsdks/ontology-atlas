@@ -244,7 +244,7 @@ run ended since. Opening fetches nothing: what is merged is judged from `origin`
 fetched, and while nothing merged stands **Fetch** asks `origin` and shows what that found,
 removing nothing. The press
 fetches, removes what is merged and then clears the build cache, one folder after
-another; the row in turn says so. **Stop**, here or in the panel of the bar, ends the whole run after the folder it is at, and every other clear under way. It works while `origin` is asked too; a removal that began has none, and the page says so before the press. The page then says **Stopped**, what went and what did not have its turn, with a button that goes on with those alone. A clear by the rule has no stop, since it would begin again: **Off** ends that. Where the fetch finds merged work that no row showed, that press removes nothing:
+another; the row in turn says so. **Stop**, here or in the panel of the bar, ends the whole run after the folder it is at, a removal too, and every other clear under way. The page says **Stopped** only once the answers name something the stop left; one that came too late ends as any other run. It then says what went and what did not have its turn, with a button that goes on with those alone. A clear by the rule has no stop, since it would begin again: **Off** ends that. Where the fetch finds merged work that no row showed, that press removes nothing:
 the page shows it, says **More was found to remove**, and waits for the next press. A removal
 that a quit cut off keeps its own question.
 
@@ -274,7 +274,7 @@ A worktree put back has no size, since its build output did not come back.
 | The worktrees are being measured | every worktree with an empty place for its size, and no press; the disk's bar already stands |
 | Nothing can go | **Nothing to clean up now** with **Fetch** and **Measure**, what holds the disk and why it stays, and what can be cleared later |
 | Another repository was not measured, could not be read, or lies on another disk | its row says so, and the press does not name it |
-| A clear or a removal goes on | the amount so far, the line in turn, and **Stop**, but not while worktrees are removed; the rows say what went |
+| A clear or a removal goes on | the amount so far, the line in turn, and **Stop**, while `origin` is asked and worktrees go too; the rows say what went |
 | A run ended | what the disk gained, or only that it was cleared where the disk could not be read; **Put worktrees back**; **Try N GB again**; groups that went whole say **Removed** and **Cleared** |
 | A person stopped it | **Stopped**, what went or **Nothing was cleared**, **Not cleared yet** on what is left, and the press that goes on |
 | The sizes of one were too old to press | **Size changed** on it while it is measured again, beside what came of the rest; then its new amount and a press for it |

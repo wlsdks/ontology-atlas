@@ -35,9 +35,9 @@ it('offers no press while a clear or a cleanup goes on that was not pressed here
   expect(state({ cleanup: { ...IDLE_CLEANUP, phase: 'removing' } })).toMatchObject({ kind: 'working', act: 'removing', canStop: false });
 });
 
-it('says each step of a press, each but the removal with a stop, and counts every line of its card', () => {
+it('says each step of a press, each with a stop, and counts every line of its card', () => {
   expect(state({ run: run('removing'), cleanup: { ...IDLE_CLEANUP, phase: 'fetching' } }).kind).toBe('checking');
-  expect(state({ run: run('removing'), cleanup: { ...IDLE_CLEANUP, phase: 'removing' } })).toMatchObject({ act: 'removing', turn: { at: 1, of: 3 }, canStop: false });
+  expect(state({ run: run('removing'), cleanup: { ...IDLE_CLEANUP, phase: 'removing' } })).toMatchObject({ act: 'removing', turn: { at: 1, of: 3 }, canStop: true });
   expect(state({ run: { ...run('removing'), isStopWanted: true }, cleanup: { ...IDLE_CLEANUP, phase: 'removing' } }).kind).toBe('stopping');
   const branches = ['a', 'b'].map((name) => ({ planKey: name, name, lastCommitAtMs: null }));
   expect(state({ run: { ...run('removing'), rows: { ...ROWS, branches } }, cleanup: { ...IDLE_CLEANUP, phase: 'removing' } })).toMatchObject({ turn: { at: 1, of: 5 } });
@@ -94,10 +94,11 @@ it('counts all that the press deletes, and only what it has', () => {
 });
 
 it('says stopped, and offers the merged that the stop left with the rest', () => {
-  const kept = { ...IDLE_CLEANUP, root: '/shop', phase: 'fetching' as const };
+  const kept = { ...removed, rows: [{ item: { key: 'branch:done' }, status: 'kept', code: 'cleanup-stopped' } as unknown as CleanupRow] };
   const stopped = { ...run('ended'), isStopWanted: true, gainedBytes: 0 };
   expect(state({ run: stopped, cleanup: kept })).toMatchObject({ isStopped: true, gainedGb: null, left: { why: 'stopped', sizeGb: 37, hasMerged: true } });
   expect(state({ run: { ...run('ended', 'cleared', 'cleared'), isStopWanted: true }, cleanup: removed })).toMatchObject({ isStopped: false, left: null });
+  expect(state({ run: { ...run('ended', 'cleared', 'failed'), isStopWanted: true }, cleanup: removed }), 'the stop came in the last folder').toMatchObject({ isStopped: false, left: { why: 'failed' } });
 });
 
 it('offers nothing while a size is read again, tells what failed beside it, and then offers the new size', () => {
