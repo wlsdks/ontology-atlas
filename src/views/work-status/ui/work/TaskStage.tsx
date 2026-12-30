@@ -6,11 +6,12 @@ import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import type { LeftBehind, RulesUnusable, StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { Button } from '@/shared/ui';
 import { SilentSuspense } from '@/shared/ui/fallbacks/silent-suspense';
-import { talkBoxes } from '@/features/talk-box';
+import { OpenTerminal as LookInTerminal, talkBoxes } from '@/features/talk-box';
 import { TerminalPane, type OpenTerminal } from '@/features/terminal';
 
 import { isLeftOut, isOpen, stageTerminalOf, type DeskState, type WorkDesk } from '../../model/work/work-desk';
 import { agentTerminalOf, hasEnded, runsAgent } from '@/widgets/work-monitor';
+import { StateGlyph } from './StateGlyph';
 import { AgentsLink } from './AgentsLink';
 import { pageAsks } from './answer/page-asks';
 import { TaskAnswer, useTaskAnswer } from './answer/TaskAnswer';
@@ -119,6 +120,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   const t = useTranslations('workStatus.startWork');
   const ofAccount = useTranslations('workStatus.taskAccount');
   const ofTalk = useTranslations('workStatus.conversation');
+  const ofChat = useTranslations('agentTalk');
   const tool = useTranslations('workStatus.tool');
   const wordsOf = useRefusalWords();
   const placeWords = usePlaceWords();
@@ -184,11 +186,22 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
     : offersTakeOff(place) && !isOpen(task) ? <Button size="xs" variant={place.next === 'takeOff' ? 'primary' : 'outline'} data-testid="work-take-off-lost" className="flex-none" onClick={() => void desk.takeOff(task.id)}>{t('takeOff')}</Button> : null;
 
   // Atlas offers no Continue while it opens the agent, and the box stays through that.
-  const rests: TaskRests | null = !ended || copy || place || isElsewhere || !(task.canContinue || isStarting) ? null : {
-    says: refused ?? account?.text ?? unusableRules ?? t('rests'),
+  const lookThere = <LookInTerminal onPress={() => agentTalk.choose('terminal')} />;
+  const { resumes } = agentTalk;
+  const asksThere = resumes?.asksFirst === 'trusts-the-folder' ? 'trusts' : resumes?.asksFirst ? 'another' : isUnheard ? 'unheard' : null;
+  const rests: TaskRests | null = resumes && !ended ? {
+    says: asksThere ? ofChat(`talk.away.${asksThere}`, { program: tool('claudeCode') }) : t('agentOpens'),
+    word: t('continue'),
+    more: asksThere ? lookThere : undefined,
+    mark: <StateGlyph glyph={asksThere ? 'waits' : 'works'} />,
+    isStarting: true,
+    onStart,
+  } : !ended || copy || place || isElsewhere || !(task.canContinue || isStarting) ? null : {
+    says: refused ?? account?.text ?? unusableRules ?? (isStarting ? t('agentOpens') : resumes ? endedWords : t('rests')),
     word: account?.door ? ofAccount('tryAgain') : needsTheFoldersRules ? ofRules('onFolder') : rulesRefused ? ofRules('tryAgain') : t('continue'),
-    more: account?.door ? <AgentsLink door={account.door} /> : rulesRefused && !needsTheFoldersRules ? onFoldersRules : undefined,
+    more: account?.door ? <AgentsLink door={account.door} /> : rulesRefused && !needsTheFoldersRules ? onFoldersRules : resumes ? lookThere : undefined,
     isStarting,
+    mark: isStarting ? <StateGlyph glyph="works" /> : undefined,
     onStart,
   };
 
@@ -351,7 +364,7 @@ function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, se
           {/* The conversation's own ground, so the terminal never shows for the moment it loads in. */}
           {isTalkShown ? <div aria-hidden className="absolute inset-0 bg-[color:var(--color-elevated)]" /> : null}
           <SilentSuspense>
-            <TaskConversation of={of} folder={folder} talk={talk} name={name} isShown={isTalkShown} answer={answer} titleRef={titleRef} file={isTalkShown ? file?.(true) : null} focusFile={focusFile} onOpenTerminal={() => choose('terminal')} onSentToTerminal={openForCommand} rests={rests} nowMs={nowMs} />
+            <TaskConversation of={of} folder={folder} talk={talk} name={name} isShown={isTalkShown} answer={answer} titleRef={titleRef} file={isTalkShown ? file?.(true) : null} focusFile={focusFile} saidIn={agentTalk.resumes?.saidIn} onOpenTerminal={() => choose('terminal')} onSentToTerminal={openForCommand} rests={rests} nowMs={nowMs} />
           </SilentSuspense>
         </>
       ) : null}

@@ -15,13 +15,15 @@ export interface TaskConversationProps extends Omit<TalkWordsProps, 'goesOut' | 
   answer: TaskAnswerView;
   titleRef: RefObject<HTMLHeadingElement | null>;
   focusFile: () => boolean;
+  /** While the agent opens the conversation again: where what stands there was said. */
+  saidIn?: TalkWordsProps['of'];
   onOpenTerminal: () => void;
   onSentToTerminal: () => void;
   rests: TaskRests | null;
 }
 
 /** What was said to one agent and what it said and did, over its terminal, with what it does now at the foot. */
-export default function TaskConversation({ of, folder, talk: store, name, isShown, answer, titleRef, file, focusFile, onOpenTerminal, onSentToTerminal, rests, nowMs }: TaskConversationProps) {
+export default function TaskConversation({ of, folder, talk: store, name, isShown, answer, titleRef, file, focusFile, saidIn, onOpenTerminal, onSentToTerminal, rests, nowMs }: TaskConversationProps) {
   const { talk } = useSyncExternalStore(store.subscribe, store.read);
   const isHere = talk !== null;
   const boxRef = useRef<HTMLTextAreaElement>(null);
@@ -46,7 +48,7 @@ export default function TaskConversation({ of, folder, talk: store, name, isShow
   const isAsked = answer.asks.length > 0;
   return (
     <div ref={panelRef} data-testid="work-talk" data-work-talk hidden={!isShown} className={cn('absolute inset-0 z-1 min-h-0 flex-col bg-[color:var(--color-elevated)]', isShown && 'flex')}>
-      <TalkWords of={of} folder={folder} talk={store} name={name} isShown={isShown} file={file} nowMs={nowMs} goesOut={box.state.outgoing?.id}>
+      <TalkWords of={saidIn ?? of} isGoingOn={saidIn !== undefined} folder={folder} talk={store} name={name} isShown={isShown} file={file} nowMs={nowMs} goesOut={box.state.outgoing?.id}>
         {(told) => talk ? (
           <>
             <TaskFolder value={folder}><TalkStands talk={talk} nowMs={nowMs} told={told} isMessageUnderWay={underWayOf(box.state, talk.sending).length > 0} onOpenTerminal={onOpenTerminal} /></TaskFolder>

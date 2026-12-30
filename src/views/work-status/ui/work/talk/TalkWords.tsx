@@ -20,7 +20,7 @@ import { useMissingKeys } from './past-talk';
 import type { Doing } from './StepRows';
 import { TalkGroupRows, useTalkMarkdown } from './TalkGroupRows';
 import type { ToldAbove } from './TalkSeat';
-import type { TalkOf } from './use-agent-talk';
+import { standsInTheMiddle, type TalkOf } from './use-agent-talk';
 import { usePinnedWords } from './use-pinned-words';
 import { TaskFolder } from './use-shown-command';
 
@@ -49,12 +49,17 @@ export interface TalkWordsProps {
   nowMs: number;
   /** The message that goes out now: each new one takes the reader to the end. */
   goesOut?: string;
+  /** It stood in the middle already, as its agent was opened again, and goes on from where the reader was. */
+  isGoingOn?: boolean;
   /** What stands under the last words, which say `told` already. */
   children?: (told: ToldAbove) => ReactNode;
 }
 
+/** How far above its end the conversation that left the middle last was read. */
+let leftAt: { task: string; fromEnd: number } | null = null;
+
 /** What was said to one agent and what it said and did, read from its end up. */
-export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs, goesOut, children }: TalkWordsProps) {
+export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs, goesOut, isGoingOn = false, children }: TalkWordsProps) {
   const t = useTranslations('workStatus.conversation');
   const missing = useMissingKeys();
   const chat = useTranslations('agentTalk');
@@ -82,6 +87,15 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
     if (scroller && scroller.clientHeight > 0 && scroller.scrollTop < scroller.clientHeight) void store.loadEarlier();
   }, [store, scrollerRef]);
 
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    if (!isShown || !scroller) return;
+    const leave = standsInTheMiddle({ of, talk: store });
+    return () => {
+      leave();
+      leftAt = { task: of.task, fromEnd: scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop };
+    };
+  }, [isShown, of, store, scrollerRef]);
   const isHere = talk !== null;
   const opened = useRef(false);
   useEffect(() => {
@@ -89,6 +103,13 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
     opened.current = true;
     restore();
     const [scroller, column, now] = [scrollerRef.current, columnRef.current, store.read().talk];
+    if (isGoingOn) {
+      if (scroller && leftAt?.task === of.task && leftAt.fromEnd > 1) {
+        stay();
+        scroller.scrollTop -= leftAt.fromEnd;
+      }
+      return look();
+    }
     const answered = now && answerOf(now);
     const last = column?.querySelectorAll<HTMLElement>('[data-testid=talk-words]');
     const words = last?.[last.length - 1];
@@ -99,7 +120,7 @@ export function TalkWords({ of, folder, talk: store, name, isShown, file, nowMs,
     }
     look();
     loadEarlier();
-  }, [isHere, isShown, restore, stay, look, loadEarlier, store, of, scrollerRef, columnRef]);
+  }, [isHere, isShown, isGoingOn, restore, stay, look, loadEarlier, store, of, scrollerRef, columnRef]);
   useEffect(() => {
     if (goesOut) follow();
   }, [goesOut, follow]);

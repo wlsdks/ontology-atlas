@@ -104,6 +104,8 @@ export interface DeskState {
    * short, which nothing says, so such an agent is not said to have finished.
    */
   reopened: ReadonlySet<string>;
+  /** Agent terminals that Continue opened, each going on with the conversation before it. */
+  continued: ReadonlySet<string>;
   /** When this page first saw a task's agent gone, by task. */
   endedAtMs: Readonly<Record<string, number>>;
   /** Since when a task's agent is seen starting, by task. */
@@ -210,7 +212,7 @@ export const canGoOn = (task: StartedTask): boolean => hasEnded(task) && task.ca
  * screen ends and forgets nothing: every listed terminal stays open and read, shown or not.
  */
 export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, runsProgram, now, newId, asksReport, folders, onForgotten, onAnswered }: DeskParts<Shown>) {
-  let state: DeskState = { tasks: null, open: null, isPlaced: false, shown: {}, answered: new Set(), enterAtMs: {}, seenEnds: new Set(), begun: new Set(), answeredBack: new Set(), reopened: new Set(), endedAtMs: {}, startingSinceMs: {}, boxes: { [NEW_TASK]: { ...boxOf({}, ''), id: newId() } }, stopping: new Set(), takenOffAtMs: {}, removed: {}, going: new Set(), notDeleted: new Set(), removing: new Set(), stillRun: {}, refusal: null, lost: [], isLostKeptOn: false };
+  let state: DeskState = { tasks: null, open: null, isPlaced: false, shown: {}, answered: new Set(), enterAtMs: {}, seenEnds: new Set(), begun: new Set(), answeredBack: new Set(), reopened: new Set(), continued: new Set(), endedAtMs: {}, startingSinceMs: {}, boxes: { [NEW_TASK]: { ...boxOf({}, ''), id: newId() } }, stopping: new Set(), takenOffAtMs: {}, removed: {}, going: new Set(), notDeleted: new Set(), removing: new Set(), stillRun: {}, refusal: null, lost: [], isLostKeptOn: false };
   const listeners = new Set<() => void>();
   const terminals = new Map<string, Shown>();
   let lastLook: ListLook | null = null;
@@ -431,7 +433,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     const task = taskOf(id);
     // One that still holds the first message goes to work on it by itself, and one never begun is not opened again.
     const isReopened = message.trim() === '' && task?.holdsMessage === false && task.fromEarlierRun !== 'noAgentOpened';
-    const terminal = await openAnother(id, task && agentTerminalOf(task), ask, () => ({ shown: showing(id, null) }));
+    const terminal = await openAnother(id, task && agentTerminalOf(task), ask, (opened) => ({ shown: showing(id, null), continued: new Set(state.continued).add(opened) }));
     if (terminal !== null && isReopened) set({ reopened: new Set(state.reopened).add(terminal) });
     return terminal;
   }

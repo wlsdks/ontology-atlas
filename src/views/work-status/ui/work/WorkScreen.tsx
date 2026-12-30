@@ -396,7 +396,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const paths = (arranged?.parts ?? []).flatMap(({ files }) => files.map(({ path }) => path));
   // Of an agent whose list was not read just now nothing is known, so it is not known to rest.
   const agent = shown?.kind === 'task' && !reading && monitor.sessionList === 'read' ? (shown.session?.agent ?? null) : null;
-  const agentTalk = useAgentTalk({ task: task?.id ?? null, terminal: agentId ?? null, isRunning: (task && agentTerminalOf(task)?.isRunning) === true, isListed: shown?.session?.agent.isListed === true });
+  const agentTalk = useAgentTalk({ task: task?.id ?? null, terminal: agentId ?? null, isRunning: (task && agentTerminalOf(task)?.isRunning) === true, isListed: shown?.session?.agent.isListed === true, isContinued: agentId != null && state.continued.has(agentId) });
   const heardStanding = useRowStanding(agentTalk);
   const [recordOpen, setRecordOpen] = useState<{ terminal: string; subagent: string } | null>(null);
   const subagentOpen = recordOpen && !plain && !webTab && recordOpen.terminal === agentId ? recordOpen.subagent : null;
@@ -424,7 +424,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const unreadWords = useRowWords(cameHere?.isUnread ? cameHere.says : null, nowMs);
   const marks = useResultMarks(unreadWords, task && changesOf(task), taskName);
   const isInTalk = agentTalk.place === 'talk';
-  const heardHere = agentTalk.offer === 'both' ? agentId : null;
+  const heardHere = agentTalk.offer === 'both' && agentTalk.resumes === null ? agentId : null;
   useEffect(() => {
     if (heardHere) desk.sawBegin([heardHere]);
   }, [desk, heardHere]);
