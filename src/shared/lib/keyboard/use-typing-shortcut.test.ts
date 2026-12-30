@@ -112,6 +112,19 @@ describe('useTypingShortcuts', () => {
       expect(undo).not.toHaveBeenCalled();
     });
 
+    it('leaves Control with a letter to the text of a field on a Mac', () => {
+      vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+      const onFire = vi.fn();
+      renderHook(() => useTypingShortcuts([{ combo: { key: 'k', meta: true }, inFields: true, onFire }]));
+      const field = document.body.appendChild(document.createElement('textarea'));
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', ctrlKey: true, bubbles: true }));
+      expect(onFire).not.toHaveBeenCalled();
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', metaKey: true, bubbles: true }));
+      expect(onFire).toHaveBeenCalledOnce();
+      field.remove();
+      vi.restoreAllMocks();
+    });
+
     it('leaves the key to a field that used it, and to a field inside a modal', () => {
       const onFire = vi.fn();
       renderHook(() => useTypingShortcuts([{ combo: { key: 'k', meta: true }, inFields: true, onFire }]));

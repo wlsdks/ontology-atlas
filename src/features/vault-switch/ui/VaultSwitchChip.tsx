@@ -249,6 +249,7 @@ export function VaultSwitchChip({ onNew, standIn }: { onNew?: () => void; standI
   useTypingShortcuts([
     {
       combo: { key: 'o', meta: true, withoutShift: true },
+      inFields: true,
       disabled: !named && !(vault.example && vaultStatus === 'loaded'),
       onFire: () => {
         if (!triggerRef.current || blockingSurfaceOpen()) return;
