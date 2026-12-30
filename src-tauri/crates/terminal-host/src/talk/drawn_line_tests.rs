@@ -1,5 +1,6 @@
-//! Every drawing here is MADE UP, from what the manual of Claude Code says and how it is remembered. None
-//! was recorded, so these tests say that the reader is careful and not that it knows the real line.
+//! The drawings here are MADE UP, from what the manual of Claude Code says and how it is remembered, so these
+//! tests say that the reader is careful and not that it knows the real line. The rules that hide rows alone
+//! are as Claude Code 2.1.358 was recorded to draw them.
 
 use std::time::Instant;
 
@@ -120,6 +121,54 @@ fn what_is_no_line_or_may_be_a_menu_is_never_called_a_line() {
 }
 
 #[test]
+fn a_line_with_more_rows_than_are_drawn_says_how_many_it_lacks_and_never_what_stands_there() {
+    let rule = "─".repeat(40);
+    let above = "─── ↑ 4 more ───────────────────────────";
+    let under = "─── ↓ 3 more ───────────────────────────";
+    let footer = "  ⏵⏵ auto mode on (shift+tab to cycle)";
+    let part = |hidden: u16| Look::PartOfWords {
+        lacks_rows: hidden.saturating_mul(2),
+    };
+    for (screen, look) in [
+        (
+            format!("{above}\n  the end\n\n  of it\n{rule}\n{footer}"),
+            part(4),
+        ),
+        (
+            format!("{rule}\n❯\u{a0}begins\n  so\n{under}\n{footer}"),
+            part(3),
+        ),
+        (format!("{above}\n  the middle\n{under}\n{footer}"), part(7)),
+        // A narrow panel leaves two signs before the number.
+        (
+            format!("── ↑ 12 more ──\n  end\n{rule}\n{footer}"),
+            part(12),
+        ),
+        // An earlier drawing stands above.
+        (
+            format!("{rule}\n❯ old\n{rule}\n{above}\n  end\n{rule}"),
+            part(4),
+        ),
+        (
+            format!("{above}\nnot indented\n{rule}\n{footer}"),
+            Look::NotFound,
+        ),
+        (format!("{above}\n  end\n{rule}\n ❯ 1. Yes"), Look::Menu),
+        (
+            format!("─── ↑ some more ───\n  end\n{rule}"),
+            Look::NotFound,
+        ),
+        // Whatever number a program draws can be reckoned with.
+        (
+            "─── ↑ 65535 more ───\n  middle\n─── ↓ 65535 more ───".into(),
+            part(u16::MAX),
+        ),
+    ] {
+        assert_eq!(look_at(&screen), look, "{screen}");
+    }
+}
+
+#[test]
 fn a_letter_with_dim_words_behind_it_is_no_empty_line() {
     for typed in ["a", "a ", "\x1b[1ma\x1b[22m"] {
         let line = framed(&format!("❯ {typed}\x1b[2m and what is offered\x1b[22m"));
@@ -207,6 +256,7 @@ fn what_the_reader_decides_of_a_recorded_terminal() {
         let look = match drawn.look() {
             Look::EmptyLine => "found, empty",
             Look::Words(_) => "found, holds words",
+            Look::PartOfWords { .. } => "found, holds more words than are drawn",
             Look::Menu => "not found, a menu stands",
             Look::NotFound => "not found",
         };

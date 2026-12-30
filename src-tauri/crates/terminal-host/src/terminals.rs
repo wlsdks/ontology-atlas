@@ -175,7 +175,8 @@ impl Terminal {
 
     /// Words of theirs stand in its input line, or something is open there that an end would close.
     fn has_the_person(&self) -> bool {
-        matches!(self.hand().drawn().look(), Look::Words(_) | Look::Menu)
+        let look = self.hand().drawn().look();
+        matches!(look, Look::Words(_) | Look::PartOfWords { .. } | Look::Menu)
     }
 
     fn note_a_first_line(&self, text: &str) {
@@ -491,9 +492,7 @@ impl Terminals {
         if size.cols == 0 || size.rows == 0 {
             return Ok(());
         }
-        let terminal = self.find(id)?;
-        *terminal.size.lock().unwrap_or_else(PoisonError::into_inner) = size;
-        terminal.carried.change(|flow| flow.resize(size));
+        self.find(id)?.hand().tells_size(|_| Some(size));
         Ok(())
     }
 

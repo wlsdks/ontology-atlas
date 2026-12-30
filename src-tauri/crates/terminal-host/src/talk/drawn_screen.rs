@@ -27,6 +27,12 @@ const MOST_CELLS: u32 = 200_000;
 
 pub(super) type Clock = fn() -> Instant;
 
+/// Of a screen so wide that is read.
+pub(super) fn most_rows(cols: u16) -> u16 {
+    let rows = MOST_CELLS / u32::from(cols.max(1));
+    u16::try_from(rows).map_or(LONGEST_SIDE, |rows| rows.min(LONGEST_SIDE))
+}
+
 pub(crate) struct Drawn {
     /// None once it faulted, or for a screen too large to be read.
     /// `None` in a plain shell, where nobody knows an input line.
@@ -52,8 +58,7 @@ impl Drawn {
     ) -> Self {
         let at_least_one = |cells: u16| NonZeroU16::new(cells).unwrap_or(NonZeroU16::MIN);
         let (rows, cols) = (at_least_one(size.rows), at_least_one(size.cols));
-        let is_read = rows.get().max(cols.get()) <= LONGEST_SIDE
-            && u32::from(rows.get()) * u32::from(cols.get()) <= MOST_CELLS;
+        let is_read = cols.get() <= LONGEST_SIDE && rows.get() <= most_rows(cols.get());
         Self {
             program,
             parser: is_read.then(|| Parser::new(rows, cols, 0)),
@@ -111,6 +116,11 @@ impl Drawn {
 
     pub(crate) fn look(&self) -> Look {
         self.input_line().map_or(Look::NotFound, |line| line.look)
+    }
+
+    /// Whether all that was drawn is read and shows no input line. What is not read yet says nothing of one.
+    pub(super) fn lacks_the_line(&self) -> bool {
+        self.whole().is_some() && !self.look().is_the_line()
     }
 
     /// What stands there in the place of an input line, where that is a question.

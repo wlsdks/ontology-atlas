@@ -6,7 +6,6 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use agent_talk::WhyNotEntered;
-use agent_talk::program::Look;
 
 use super::Terminal;
 use crate::sending::{NotTyped, OwnMessage, Sent};
@@ -132,7 +131,7 @@ fn until_begun(terminal: &Weak<Terminal>, waits_for: WaitsFor, is_found: &mut bo
                 hooks.asks_first(asks);
                 asked = asks;
             }
-            if matches!(look, Look::EmptyLine | Look::Words(_)) {
+            if look.is_the_line() {
                 let line_since: Instant = *line_since.get_or_insert_with(Instant::now);
                 if waits_for == WaitsFor::TheLine && line_since.elapsed() >= LINE_STANDS_FOR {
                     return true;

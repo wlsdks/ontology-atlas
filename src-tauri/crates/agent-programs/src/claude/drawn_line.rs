@@ -1,7 +1,8 @@
 //! Reads what Claude Code drew, to say whether its input line is there and what stands in it. What it does not know for certain it calls not found.
 //!
 //! It knows one drawing: between two rules a line that begins with `❯`, and under it lines that are
-//! indented. That is held against no recording of Claude Code yet, only against drawings made up here.
+//! indented. Where they are more than there is room for, one of the rules says how many it hides, and the
+//! first line may be one of those. That was held against recordings of Claude Code 2.1.358.
 
 use agent_talk::FirstQuestion;
 use agent_talk::program::{DrawnCell, DrawnRow, Escape, InputLine, Look, in_one_line};
@@ -59,21 +60,41 @@ fn is_a_placeholder(typed: &[DrawnCell<'_>]) -> bool {
     begins && rest.all(|cell| cell.is_dim)
 }
 
+/// The input line has half of the terminal's rows, as measured with Claude Code 2.1.358.
+const ROWS_FOR_A_HIDDEN_ONE: u16 = 2;
+
+/// How many rows of the input line the rule `text` hides behind it, as `─── ↑ 4 more ───` does. `None` for
+/// what is no rule.
+fn hidden_behind(text: &str) -> Option<u16> {
+    let label = || {
+        let inside = text.trim_end().strip_prefix('─')?.strip_suffix('─')?;
+        let label = inside.trim_matches('─').strip_prefix(' ')?;
+        let rows = label.strip_prefix(['↑', '↓'])?.strip_suffix(" more ")?;
+        rows.trim_start().parse().ok()
+    };
+    label().or_else(|| text.starts_with(RULE).then_some(0))
+}
+
 /// What `rows` show, from their lowest two rules.
 pub(super) fn input_line(rows: &[DrawnRow<'_>]) -> InputLine {
     let texts: Vec<String> = rows.iter().map(DrawnRow::text).collect();
     let mut rules = texts.iter().enumerate().rev();
-    let mut next_rule = || {
-        rules
-            .find(|(_, text)| text.starts_with(RULE))
-            .map(|(row, _)| row)
-    };
+    let mut next_rule = || rules.find_map(|(row, text)| Some((row, hidden_behind(text)?)));
     // The lowest two rules alone: an input line higher up is what is left of an earlier drawing.
     let (end, start) = (next_rule(), next_rule());
-    let below = end.and_then(|end| texts.get(end + 1..)).unwrap_or_default();
-    let line = start.zip(end).and_then(|(start, end)| {
-        let inside = start + 1..end;
-        between_the_rules(texts.get(inside.clone())?, rows.get(inside)?)
+    let below = end.and_then(|(end, _)| texts.get(end + 1..));
+    let below = below.unwrap_or_default();
+    let line = start.zip(end).and_then(|((start, above), (end, under))| {
+        let inside = texts.get(start + 1..end)?;
+        let hidden = above.saturating_add(under);
+        let part = Look::PartOfWords {
+            lacks_rows: hidden.saturating_mul(ROWS_FOR_A_HIDDEN_ONE),
+        };
+        if above > 0 {
+            return inside.iter().all(|text| is_indented(text)).then_some(part);
+        }
+        let line = between_the_rules(inside, rows.get(start + 1..end)?)?;
+        Some(if under > 0 { part } else { line })
     });
     let look = match line {
         // What stands above the line was said before, by whoever, and may have any sign in it.
@@ -90,12 +111,15 @@ pub(super) fn input_line(rows: &[DrawnRow<'_>]) -> InputLine {
     }
 }
 
+fn is_indented(text: &str) -> bool {
+    text.starts_with("  ") || text.trim().is_empty()
+}
+
 /// `None` for rows that are no input line.
 fn between_the_rules(inside: &[String], cells: &[DrawnRow<'_>]) -> Option<Look> {
     let (first, more) = inside.split_first()?;
     let words = first.strip_prefix(PROMPT)?;
-    let is_indented = |text: &String| text.starts_with("  ") || text.trim().is_empty();
-    if !words.starts_with(char::is_whitespace) || !more.iter().all(is_indented) {
+    if !words.starts_with(char::is_whitespace) || !more.iter().all(|text| is_indented(text)) {
         return None;
     }
     let (first_cells, more_cells) = cells.split_first()?;

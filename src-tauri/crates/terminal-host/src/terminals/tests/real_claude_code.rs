@@ -449,6 +449,36 @@ fn a_command_runs_as_where_it_is_typed_and_its_menu_is_left_to_the_person() {
 
 #[test]
 #[ignore = "runs the installed Claude Code"]
+fn a_message_longer_than_a_small_panel_shows_is_sent_whole() {
+    let talk = Talk::begin_in("default", "HELLO", Questions::told);
+    talk.screen.wait_for("said");
+    // An offer after a first turn is declined.
+    thread::sleep(Duration::from_secs(2));
+    talk.desk.terminals.write(&talk.id, "\x1b").unwrap();
+    let words = "이 폴더의 역량과 요소 가운데 `path`가 비어 있는 것을 찾아 줘. ".repeat(6);
+    for (nth, (cols, rows)) in [(40, 22), (40, 26), (30, 14), (32, 7), (80, 24)]
+        .into_iter()
+        .enumerate()
+    {
+        let size = Size { cols, rows };
+        talk.desk.terminals.resize(&talk.id, size).unwrap();
+        thread::sleep(Duration::from_secs(1));
+        let (begins, ends) = (format!("BEGINS-{nth}"), format!("ENDS-{nth}"));
+        let message = format!("{begins} {words}\n\n{ends}");
+        let own = OwnMessage::new(Uuid::new_v4(), &message).unwrap();
+        let sent = talk.desk.terminals.send(&talk.id, &own);
+        assert_eq!(sent, Ok(Sent::Entered), "{cols}x{rows}");
+        let is_whole = || {
+            let asked = talk.model.asked.lock().unwrap();
+            asked.contains(&begins) && asked.contains(&ends)
+        };
+        until("the whole message", is_whole, || talk.screen.text());
+        assert_eq!(talk.desk.terminals.size(&talk.id).unwrap(), size);
+    }
+}
+
+#[test]
+#[ignore = "runs the installed Claude Code"]
 fn a_message_that_ends_in_the_name_of_a_file_is_sent_and_the_file_is_read() {
     let talk = Talk::begin_in("default", "HELLO", Questions::told);
     let work = talk.desk.work();
