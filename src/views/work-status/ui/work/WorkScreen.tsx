@@ -34,8 +34,10 @@ import { projectDesk, startedPrograms, workDesk } from './desk';
 import { useRowWords } from './came/use-came-words';
 import { WhatCameBlock } from './came/WhatCameBlock';
 import { KeepRulesAsk } from './result/KeepRulesAsk';
-import { PlaceName } from './computer/PlaceName';
-import { PlaceStage } from './computer/PlaceStage';
+import { boardAgentOf, hasWorktree } from './board/board-agent';
+import { BoardStage } from './board/BoardStage';
+import { BackTab, BoardTab } from './board/BoardTab';
+import { BoardCleanup } from './board/CleanupButton';
 import { ElsewhereChanged } from './elsewhere/ElsewhereChanged';
 import { ElsewhereStage } from './elsewhere/ElsewhereStage';
 import { OpenFile } from './file/OpenFile';
@@ -109,7 +111,6 @@ export interface UnusableFolder {
 export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, onChooseFolder, unusable, isWhereArrived }: { monitor: Monitor; notice: ReactNode; /** Worktrees that change the same lines. */ conflicts?: number; /** What is said of the reads of sessions, beside their switches; none where no repository is read. */ readsLine?: SessionListLine; onChooseFolder: () => void; unusable?: UnusableFolder; /** The repository on show is the one to look in for what was pressed in the menu bar. */ isWhereArrived: boolean }) {
   const t = useTranslations('workStatus.startWork');
   const tool = useTranslations('workStatus.tool');
-  const status = useTranslations('workStatus');
   const placeWords = usePlaceWords();
   const desk = workDesk;
   const state = useSyncExternalStore(desk.subscribe, desk.read, desk.read);
@@ -147,6 +148,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const nameOf = rowNameOf;
 
   // Beside the list a task's agent has the task's name, as in it, and keeps it once it ended.
+  const listedApart = [...work.elsewhere, ...work.inside];
   const taskNames = JSON.stringify(taskNamesOf(work.rows, monitor));
   const renamed = useMemo(() => withNames(monitor, JSON.parse(taskNames) as [string, string][]), [monitor, taskNames]);
 
@@ -510,12 +512,19 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
 
   const computer = <ComputerPanel monitor={renamed} readsLine={readsLine} onChooseFolder={unusable && !unusable.isGranted ? onChooseFolder : undefined} />;
   if (isUnusable) return <>{state.tasks === null ? unusable.unknown : unusable.withoutTasks}{computer}</>;
+  const hasBoard = unusable === undefined;
+  const behind = work.rows.find(({ key }) => key === openTask);
+  const behindBoard = behind ? nameOf(behind) : projectNameOf(project);
   const columns = (
     <>
-      <div className="absolute inset-y-0 flex items-center" style={{ left: LIST_BUTTON_X }}>
-        <PanelButton ref={listButtonRef} panel="list" isOpen={stands.list} onPress={() => fold('list')} />
-      </div>
+      {place ? null : (
+        <div className="absolute inset-y-0 flex items-center" style={{ left: LIST_BUTTON_X }}>
+          <PanelButton ref={listButtonRef} panel="list" isOpen={stands.list} onPress={() => fold('list')} />
+        </div>
+      )}
       <div className="absolute inset-y-0 right-2 flex items-center gap-4" style={{ left: HEAD_X }}>
+        {hasBoard ? <BoardTab isOpen={place !== null} onPress={() => go.openTab(place ? 'sessions' : 'worktrees')} /> : null}
+        {place ? <BackTab name={behindBoard} onPress={() => go.openTab('sessions')} /> : null}
         {task ? (
           <TaskTabs
             key={task.id}
@@ -533,11 +542,11 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
         {task ? <span title={task.folder} data-testid="work-branch" className={cn('-ml-1 min-w-0 max-w-80 shrink-9 text-[color:var(--color-text-tertiary)]', GONE_UNDER_ITS_LEAST_WIDTH)}><span className="flex min-w-20 max-w-full items-center gap-1.5"><GitBranch aria-hidden size={13} className="flex-none" /><span className="truncate font-terminal text-code leading-code [font-variant-ligatures:none]">{task.branch}</span></span></span> : null}
         {elsewhere?.agent.tool === 'atlas' ? <span className="flex-none text-body leading-body text-[color:var(--color-text-tertiary)]">{tool('atlas')}</span> : null}
         {task?.rules && !task.rules.refused ? <span data-testid="work-rules" title={task.terminals.some(runsAgent) ? ofRules('whileRuns', { number: task.rules.version }) : undefined} className="flex-none text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">{ofRules('rules', { number: task.rules.version })}</span> : null}
-        {place ? <PlaceName name={status('tab.worktrees')} onClose={() => go.openTab('sessions')} /> : null}
-        {longest && waitsForPerson(longest.session) ? <WaitingMark name={projects ? `${projects.nameOf(longest.kind === 'task' ? longest.task.repository : root)} · ${nameOf(longest)}` : nameOf(longest)} session={longest.session} more={waiting.length - 1} nowMs={nowMs} onPress={() => open(longest)} /> : null}
+        {longest && !place && waitsForPerson(longest.session) ? <WaitingMark name={projects ? `${projects.nameOf(longest.kind === 'task' ? longest.task.repository : root)} · ${nameOf(longest)}` : nameOf(longest)} session={longest.session} more={waiting.length - 1} nowMs={nowMs} onPress={() => open(longest)} /> : null}
         <span className="flex-1" />
         <SizeOffer terminal={inSight && (plain || !isInTalk) ? desk.terminal(inSight) : isProjectLarge && projectTabs.shown ? projectDesk.terminal(projectTabs.shown) : null} />
         {isProjectLarge ? <IconButton label={t('start.shrink')} title={t('start.shrink')} size="md" data-testid="work-terminal-shrink" onClick={() => startNew()}><Minimize2 size={ICON_SIZE.md} aria-hidden /></IconButton> : null}
+        {place ? <BoardCleanup monitor={monitor} /> : null}
         {/* Beside the worktrees too: on Linux this computer has no row, and nowhere else are the sessions switched on again. */}
         {place && readsLine ? <WorkStatusReads line={readsLine} choices={monitor.switches} /> : null}
         {/* Over the open result, so that what is said of a terminal stands over the terminal; it gives way before anything is cut. */}
@@ -558,11 +567,29 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   );
 
   const isResultBeside = stands.result && hasResultBeside;
+  const board = place ? (
+    <BoardStage
+      monitor={renamed}
+      agents={[...work.rows, ...listedApart.map((session): WorkRow => ({ kind: 'session', key: session.key, session }))]
+        .filter((row) => hasWorktree(row) && state.takenOffAtMs[row.key] === undefined)
+        .map((row) => boardAgentOf(row, { nameOf, spellOf, standsOf, asks: openAsks, changes: row.kind === 'task' ? changesOf(row.task) : null }))}
+      conflicts={conflicts}
+      notice={notice}
+      changesOf={(row) => (row.kind === 'task' ? changesOf(row.task) : null)}
+      projectOf={(row) => (row.kind === 'task' && !standsIn(row.task.repository, root) ? projectNameOf(row.task.repository) : null)}
+      onEnter={open}
+      onGoOn={(branch) => {
+        startNew(root);
+        desk.editBox(NEW_TASK, { goesOnWith: `refs/heads/${branch}`, preview: null });
+      }}
+      onNew={() => startNew()}
+    />
+  ) : null;
   return (
     <main id="main" onFocus={onFocus} onBlur={onBlur} onKeyDownCapture={file.stopHeldKey} data-work-status-surface data-work-screen aria-busy={!isKnown} className="topology-ui-scale flex h-full min-h-0 flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]">
       <PageHeaderBar title={t('screen')} columns={{ from: LIST_BUTTON_X - 8, content: columns }} />
       <div className="flex min-h-0 flex-1">
-        {stands.list ? (
+        {stands.list && !place ? (
           <WorkList
             ref={listRef}
             monitor={monitor}
@@ -597,12 +624,10 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
             onPutBack={(id) => void desk.putBack(id)}
           />
         ) : null}
-        <div className="flex min-w-0 flex-1">
+        {board ?? <div className="flex min-w-0 flex-1">
           <Area left={stands.list ? 'pane' : 'sheet'} right={isResultBeside ? 'pane' : 'sheet'} className="flex-1">
             {task && projects ? <ProjectLine task={task} project={projects.nameOf(task.repository)} /> : null}
-            {place ? (
-              <PlaceStage monitor={renamed} conflicts={conflicts} notice={stands.list ? null : notice} />
-            ) : elsewhere ? (
+            {elsewhere ? (
               <ElsewhereStage
                 key={elsewhere.key}
                 monitor={renamed}
@@ -636,7 +661,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
           </Area>
           {elsewhere && hasResultBeside && stands.result ? <ElsewhereChanged key={`changed-${elsewhere.key}`} ref={resultRef} monitor={monitor} session={elsewhere} trees={leftThere} isAtRest={restsThere} form="beside" commitsAsked={commitsAsked} /> : null}
           {task && stands.result ? <ResultPane key={`result-${task.id}`} ref={resultRef} left={leftOfTask} came={<>{came}{keepRules}</>} isTidied={isTidiedAway(task)} read={changes} arranged={arranged} file={file} taskName={taskName} titleOf={titleOf} nowMs={nowMs} /> : null}
-        </div>
+        </div>}
       </div>
       <p role="status" data-testid="work-file-closed" className="sr-only">{file.closed === null ? null : t('file.closed', { name: file.closed })}</p>
       <MonitorSpeech monitor={monitor} />

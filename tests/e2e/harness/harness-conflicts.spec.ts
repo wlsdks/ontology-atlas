@@ -259,7 +259,7 @@ test.describe("harness conflicts", () => {
 
   test("Work's Worktrees says nothing when no pair conflicts", async ({ page }) => {
     await open(page, read(), { path: "/en/work-status/?view=worktrees" });
-    await expect(page.getByTestId("monitor-worktrees")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("board-list")).toBeVisible({ timeout: 30_000 });
     await expect.poll(async () => (await reads(page)).length).toBeGreaterThan(0);
     await expect(page.getByTestId("work-status-conflicts")).toHaveCount(0);
   });

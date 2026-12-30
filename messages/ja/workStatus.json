@@ -151,8 +151,6 @@
     "programs": "{programs}を実行中",
     "stepFailed": "失敗",
     "shares": "{who}とフォルダを共有",
-    "running": "実行{age}",
-    "justStarted": "開始直後",
     "uncommitted": "未コミットのファイル{count}",
     "seeCommits": "コミット{count}件を見る",
     "finished": "{age}前に終了",
@@ -360,14 +358,8 @@
     "concepts": "関連する概念",
     "citedFiles": "ファイル{count}件"
   },
-  "worktree": {
-    "missing": "フォルダなし"
-  },
   "state": {
     "failed": "失敗しました"
-  },
-  "tab": {
-    "worktrees": "ワークツリー"
   },
   "bar": {
     "off": "{what}オフ",
@@ -473,19 +465,11 @@
     }
   },
   "trees": {
-    "unfinished": "変更あり",
     "unchanged": "変更なし",
-    "merged": "マージ済み",
-    "uncommitted": "<figure>{count}</figure>未コミットのファイル",
-    "ahead": "コミット{count}件、未マージ",
-    "behind": "{base}より{count}件遅れ",
-    "committed": "{age}にコミット",
-    "subagent": "{session}、サブエージェント",
-    "read": "{age}に読み取り",
-    "onlyMain": "いまはメインのチェックアウトだけです",
     "countUnfinished": "変更あり{count}件",
     "countMerged": "マージ済み{count}件",
-    "join": "{first}、{second}"
+    "join": "{first}、{second}",
+    "read": "{age}に読み取り"
   },
   "platform": {
     "windows": "Windowsではワークツリーだけを読み取ります。実行中のプログラムは読み取りません。",
@@ -912,7 +896,6 @@
       "open": "設定で見る",
       "undo": "元に戻す"
     },
-    "closePlace": "閉じて作業に戻る",
     "create": "開始",
     "createAgain": "もう一度開始",
     "startOn": "ブランチ",
@@ -1231,6 +1214,111 @@
     },
     "request": "最後の依頼",
     "answer": "最後の返答",
-    "goesOn": "ここまで表示しています。続きは{terminal, select, none {そのアプリ} other {{terminal}}}にあります。"
+    "goesOn": "ここまで表示しています。続きは{terminal, select, none {そのアプリ} other {{terminal}}}にあります。",
+    "lastLong": "最後にしたこと"
+  },
+  "board": {
+    "name": "ワークツリーの状況",
+    "tab": "ワークツリーの状況",
+    "back": "{name}に戻る",
+    "bare": "いまワークツリーはありません。作業を始めると、ここで一目で見られます。",
+    "group": {
+      "asks": "あなたの返事待ち",
+      "failed": "失敗",
+      "works": "作業中",
+      "left": "マージ前",
+      "unchanged": "変更なし",
+      "merged": "マージ済み"
+    },
+    "column": {
+      "now": "いま",
+      "hour": "この1時間の動き"
+    },
+    "now": {
+      "now": "いま",
+      "waits": "返事待ち",
+      "waitsFor": "{age}待っています",
+      "failed": "失敗",
+      "failedAgo": "{age}前に失敗",
+      "meets": "同じファイル · {file}",
+      "stillFor": "{age}変化なし",
+      "quiet": "動きなし",
+      "thinks": "考え中",
+      "starts": "起動中",
+      "runs": "起動しています",
+      "unheard": "ターミナルで確認が必要",
+      "works": "作業中",
+      "does": {
+        "reads": "読み取り中",
+        "edits": "編集中",
+        "tests": "テスト中",
+        "builds": "ビルド中",
+        "web": "ウェブを検索中",
+        "runs": "コマンドを実行中"
+      },
+      "waitsForSubagents": "サブエージェント{count}個が作業中",
+      "subagentOf": "{name}のサブエージェント",
+      "leftBoth": "コミット{commits}件、未コミット{files}ファイル",
+      "leftCommits": "コミット{count}件",
+      "leftFiles": "未コミット{count}ファイル",
+      "changed": "{count}ファイルを変更",
+      "nothing": "変更なし",
+      "reading": "確認中",
+      "unread": "読み取れません",
+      "missing": "フォルダーなし",
+      "merged": "マージ済み",
+      "leftPushed": "コミット{count}件、プッシュ済み",
+      "leftUnpushed": "コミット{count}件、未プッシュ"
+    },
+    "goes": {
+      "terminal": "ターミナル",
+      "open": "したことを見る",
+      "goOn": "エージェントに任せる"
+    },
+    "step": {
+      "start": "開始",
+      "change": "変更",
+      "push": "プッシュ",
+      "merge": "マージ",
+      "yours": "あなたの許可待ち"
+    },
+    "files": "{count}ファイル",
+    "story": "これまでのこと",
+    "places": "変更した場所",
+    "morePlaces": "ほか{count}か所",
+    "topFolder": "最上位フォルダー",
+    "noEvents": "まだ何も起きていません。",
+    "event": {
+      "asks": "あなたの返事を待っています",
+      "commit": "コミット",
+      "tested": "テスト成功",
+      "testedFailed": "テスト失敗",
+      "built": "ビルド成功",
+      "builtFailed": "ビルド失敗",
+      "pushed": "プッシュ",
+      "handedOn": "サブエージェントに任せた",
+      "answered": "返事を終えた",
+      "started": "作業開始",
+      "times": "{count}回",
+      "did": {
+        "reads": "読み取り",
+        "edits": "編集",
+        "tests": "テスト",
+        "builds": "ビルド",
+        "web": "ウェブ検索",
+        "runs": "コマンド実行"
+      },
+      "andMore": "{name}ほか{count}件"
+    },
+    "meeting": {
+      "says": "{name}も同じファイルを変更しました",
+      "more": "ほか{count}件",
+      "goTo": "{name}を見る",
+      "when": "ここでは{mine}、{name}では{theirs}に変更"
+    },
+    "answerInTerminal": "ターミナルで答える",
+    "testsUnknown": "テスト未確認",
+    "hourSteps": "2分ごとの作業数",
+    "hourFiles": "2分ごとの変更ファイル数"
   }
 }
