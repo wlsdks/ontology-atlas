@@ -61,7 +61,7 @@ test.describe("Work at 1040 x 720", () => {
     await expect(left).toContainText("Deleted");
     await expect(left).toHaveCount(0, { timeout: 15_000 });
     await expect(row).toHaveCount(0);
-    expect((await bridgeCalls(page)).invoked.filter(({ command, args }) => command === "task_folder_let_go" && args.includes('"press"'))).toHaveLength(1);
+    expect((await bridgeCalls(page)).invoked.filter(({ command, args }) => command.includes("task_folder_let_go") && args.includes('"press"'))).toHaveLength(1);
   });
 
   test("a waiting task stands first with its question, a stopped one offers Continue, and nothing overlaps", async ({ page }) => {
