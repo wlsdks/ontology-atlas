@@ -126,7 +126,8 @@ export function forYouRowKey(row: ForYouRow): string {
     case 'ask':
       return `ask:${row.key}`;
     case 'session':
-      return `session:${row.worktreeId}`;
+      // The session list and Atlas's own agents name one worktree by different ids; its folder is the same.
+      return `session:${row.path ?? row.worktreeId}`;
     case 'kept':
       return `kept:${row.slug}`;
     case 'question':

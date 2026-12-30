@@ -22,10 +22,14 @@ export function waitingTaskRowsOf(asks: readonly TaskAsk[], tasks: readonly Star
   });
 }
 
-/** The session list's rows, and the waiting tasks it does not have. */
+/** The session list's rows, each as old as the question Atlas heard there, and the waiting tasks the list does not have. O(listed × waiting). */
 export function withWaitingTasks(listed: readonly ForYouSessionRow[], waiting: readonly ForYouSessionRow[]): readonly ForYouSessionRow[] {
-  const missing = waiting.filter(({ path }) => !listed.some((row) => row.path === path));
-  return missing.length === 0 ? listed : [...listed, ...missing];
+  if (waiting.length === 0) return listed;
+  const aged = listed.map((row) => {
+    const heard = waiting.find(({ path }) => path === row.path);
+    return heard && heard.firstSeenMs < row.firstSeenMs ? { ...row, firstSeenMs: heard.firstSeenMs } : row;
+  });
+  return [...aged, ...waiting.filter(({ path }) => !listed.some((row) => row.path === path))];
 }
 
 const NONE: readonly ForYouSessionRow[] = [];

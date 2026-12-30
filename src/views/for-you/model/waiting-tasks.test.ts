@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import type { TaskAsk } from '@/shared/contract/task-asks';
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 
+import { forYouRowKey } from './for-you-row';
 import { waitingTaskRowsOf, withWaitingTasks } from './waiting-tasks';
 
 const NOW = 1_800_000_000_000;
@@ -24,6 +25,14 @@ it('leaves out another project, also one whose name only begins the same, and a 
 it('adds only the tasks the session list does not have', () => {
   const [waiting] = waitingTaskRowsOf([write], [startedTask], startedTask.repository, NOW);
   const listed = [{ ...waiting!, worktreeId: 'w', state: 'answer' as const }];
-  expect(withWaitingTasks(listed, [waiting!])).toBe(listed);
+  expect(withWaitingTasks(listed, [waiting!])).toEqual(listed);
+  expect(withWaitingTasks(listed, [])).toBe(listed);
   expect(withWaitingTasks([], [waiting!])).toEqual([waiting]);
+});
+
+it('keeps the row and the age of a waiting task once the session list has it too', () => {
+  const [waiting] = waitingTaskRowsOf([write], [startedTask], startedTask.repository, NOW);
+  const [merged] = withWaitingTasks([{ ...waiting!, worktreeId: 'w', firstSeenMs: NOW }], [waiting!]);
+  expect(merged!.firstSeenMs).toBe(NOW - 60_000);
+  expect(forYouRowKey(merged!)).toBe(forYouRowKey(waiting!));
 });
