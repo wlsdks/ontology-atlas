@@ -18,12 +18,19 @@ import { usePortsTried } from './use-ports-tried';
 const WIDE = 1140;
 const BESIDE_THE_CLOCK = 180 + 300 + 220;
 
+interface PortsTabProps {
+  monitor: Monitor;
+  /** The opened port. */
+  port?: number;
+  onPort?: (port: number | null) => void;
+}
+
 /** Which program has a port, and the stop of a server of this repository. */
-export function PortsTab({ monitor }: { monitor: Monitor }) {
+export function PortsTab({ monitor, port: opened, onPort }: PortsTabProps) {
   const t = useTranslations('workStatus');
   const { load, root, nowMs, visible } = monitor;
   const { latest, isStale, offersStand } = useLastSamples(monitor);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(opened === undefined ? '' : String(opened));
   const page = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const box = useBox(content);
@@ -50,7 +57,11 @@ export function PortsTab({ monitor }: { monitor: Monitor }) {
         {hasFailed ? <p className="pb-2 text-[color:var(--color-text-tertiary)]">{t('tower.failed')}</p> : null}
         {box === null ? null : (
           <div className={cn(hasFailed && 'opacity-55')}>
-            <PortCells factOf={fact} typed={typed} perRow={isWide ? 8 : 4} onPick={(port) => setText(port === typed ? '' : String(port))} />
+            <PortCells factOf={fact} typed={typed} perRow={isWide ? 8 : 4} onPick={(port) => {
+              const next = port === typed ? null : port;
+              setText(next === null ? '' : String(next));
+              onPort?.(next);
+            }} />
             <div className="-mx-8 mt-9 border-t border-[color:var(--color-divider)] px-8 pt-4.5">
               <ServerRows servers={stops.servers && inTabOrder(stops.servers)} notRead={notRead} stops={stops} typed={typed} nowMs={nowMs} timeWidth={isWide ? width - BESIDE_THE_CLOCK : 0} />
               {lines ? <AppCells groups={appGroupsOf(lines)} width={width} most={isWide ? 5 : 3} typed={typed} /> : null}
