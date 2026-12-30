@@ -30,7 +30,7 @@ function deskOver(tasks: StartedTask[], calls: Partial<StartedWorkLink> = {}) {
   let id = 0;
   const asks = { report: true };
   const runsProgram = vi.fn(async (): Promise<boolean | null> => null);
-  return { asks, runsProgram, desk: createWorkDesk({ link, open, end, runsProgram, now: () => clock.nowMs, newId: () => `box-${(id += 1)}`, asksReport: () => asks.report }), link, listed, open, opened, clock };
+  return { asks, end, runsProgram, desk: createWorkDesk({ link, open, end, runsProgram, now: () => clock.nowMs, newId: () => `box-${(id += 1)}`, asksReport: () => asks.report }), link, listed, open, opened, clock };
 }
 
 describe('the desk', () => {
@@ -77,6 +77,19 @@ describe('the desk', () => {
     expect(await close('s3')).toBe('s2');
     expect(await close('s1')).toBe('s2');
     expect(await close('s2')).toBeNull();
+  });
+
+  it('shows the terminal beside a closed one also where its exit is heard before the end answers', async () => {
+    const shells = ['s1', 's2', 's3'].map((id) => ({ ...shell, id }));
+    const { desk, end, listed } = deskOver([{ ...startedTask, terminals: [claude, ...shells] }]);
+    end.mockImplementationOnce(async () => {
+      listed.tasks = [{ ...startedTask, terminals: [claude, ...shells.slice(0, 2)] }];
+      await desk.refresh();
+    });
+    await desk.refresh();
+    desk.showTerminal(startedTask.id, 's3');
+    await desk.closeTerminal('s3');
+    expect(shownPlainOf(desk.read().tasks![0]!, desk.read().shown)?.id).toBe('s2');
   });
 
   it('shows and focuses a terminal the person opened, at the size of the one in its place', async () => {

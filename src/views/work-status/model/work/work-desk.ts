@@ -313,19 +313,21 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
 
   async function closeTerminal(id: string) {
     const terminal = state.tasks?.flatMap((task) => task.terminals).find((listed) => listed.id === id);
+    // Read before it ends: once Rust has heard the exit it lists the terminal no more, and its place is lost.
+    const beside = besideOf(id);
     if (terminal?.isRunning !== false) await end(id).catch(async (problem: unknown) => { await refresh(); throw problem; });
     if (terminal?.kind === 'claude') closed.add(id);
-    showBesideClosed(id);
+    const task = state.tasks?.find((listed) => state.shown[listed.id] === id);
+    if (task) showTerminal(task.id, beside);
     await refresh();
   }
 
-  /** The tab before the closed one, else the one after it; the agent's once no other terminal is left. */
-  function showBesideClosed(id: string) {
-    const task = state.tasks?.find((listed) => state.shown[listed.id] === id);
-    if (!task) return;
-    const beside = plainTerminalsOf(task);
-    const at = beside.findIndex((terminal) => terminal.id === id);
-    showTerminal(task.id, (beside[at - 1] ?? beside[at + 1])?.id ?? null);
+  /** The tab before this one, else the one after it; `null` is the agent's, once there is no other terminal. */
+  function besideOf(id: string): string | null {
+    const task = state.tasks?.find((listed) => listed.terminals.some((terminal) => terminal.id === id));
+    const plain = task ? plainTerminalsOf(task) : [];
+    const at = plain.findIndex((terminal) => terminal.id === id);
+    return (plain[at - 1] ?? plain[at + 1])?.id ?? null;
   }
 
   /**
@@ -511,7 +513,6 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     }
   }
 
-  /** Whether the terminals can end without a question: nothing but their shells is known to run in them. */
   /** What End would cut off; `null` where nothing runs, so nothing needs to be asked. */
   async function stoppedByEnding(task: StartedTask): Promise<'agent' | 'programs' | 'both' | null> {
     const others = task.terminals.filter((terminal) => terminal.isRunning && !runsAgent(terminal)).map(({ id }) => id);
@@ -520,6 +521,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     return endsPrograms ? 'programs' : null;
   }
 
+  /** Whether the terminals can end without a question: nothing but their shells is known to run in them. */
   async function runsNothing(ids: readonly string[]): Promise<boolean> {
     try {
       return (await Promise.all(ids.map(runsProgram))).every((runs) => runs === false);
