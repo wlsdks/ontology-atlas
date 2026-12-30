@@ -12,6 +12,7 @@ use super::{
     read,
 };
 use agents_at_work::worktrees_listed::is_plain_ref_name;
+use confined_files::verbatim::canonicalize;
 
 const BYTES_COMPARED: u64 = 512 * 1024 * 1024;
 /// They go to Git as arguments.
@@ -56,7 +57,7 @@ pub(super) fn files_only_here(
     worktree: &Path,
     ignored: &[String],
 ) -> Result<Vec<String>, NotCompared> {
-    let main = fs::canonicalize(main)?;
+    let main = canonicalize(main)?;
     let mut only_here = Vec::new();
     let (mut files, mut bytes, mut held_bytes) = (0, 0, 0);
     let mut places: Vec<PathBuf> = ignored.iter().map(PathBuf::from).collect();
@@ -105,7 +106,7 @@ pub(super) fn files_only_here(
 /// may be this very file.
 fn alike_in(main: &Path, place: &Path, found: &Metadata) -> Option<PathBuf> {
     let folder = main.join(place.parent()?);
-    if fs::canonicalize(&folder).ok()? != folder {
+    if canonicalize(&folder).ok()? != folder {
         return None;
     }
     let there = main.join(place);
@@ -127,7 +128,7 @@ fn holds_the_same(here: &Path, there: &Path) -> io::Result<bool> {
         if shared == 0 {
             return Ok(mine.is_empty() && theirs.is_empty());
         }
-        if mine[..shared] != theirs[..shared] {
+        if mine.get(..shared) != theirs.get(..shared) {
             return Ok(false);
         }
         here.consume(shared);

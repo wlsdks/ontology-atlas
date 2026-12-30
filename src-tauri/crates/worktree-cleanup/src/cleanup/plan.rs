@@ -519,22 +519,9 @@ impl Census {
                 return Verdict::Keep(KeptReason::GitStopped);
             };
             // First what would be lost, since a person removes one with a submodule by hand.
-            match self.files(&path, &submodules) {
-                Ok(entries) => ignored.entries = entries,
+            match self.ignored(&path, &submodules) {
+                Ok(found) => ignored = found,
                 Err(reason) => return Verdict::Keep(reason),
-            }
-            match only_here::files_only_here(&self.main, &path, &ignored.entries) {
-                Ok(files) => {
-                    ignored.only_here = files;
-                    ignored.main.clone_from(&self.main);
-                }
-                Err(NotCompared::Secret(path)) if self.on(Guard::Secret) => {
-                    let paths = vec![path];
-                    return Verdict::Keep(KeptReason::Secret { paths, more: 0 });
-                }
-                Err(NotCompared::Secret(_) | NotCompared::Unread) => {
-                    return Verdict::Keep(KeptReason::Unchecked);
-                }
             }
             if !submodules.is_empty() || target.git_dir.join("modules").exists() {
                 return Verdict::Keep(KeptReason::Submodule);
@@ -596,6 +583,23 @@ impl Census {
                 })
             })
             .unwrap_or(otherwise)
+    }
+
+    fn ignored(&self, path: &Path, submodules: &[PathBuf]) -> Result<Ignored, KeptReason> {
+        let entries = self.files(path, submodules)?;
+        let only_here = match only_here::files_only_here(&self.main, path, &entries) {
+            Ok(files) => files,
+            Err(NotCompared::Secret(path)) if self.on(Guard::Secret) => {
+                let paths = vec![path];
+                return Err(KeptReason::Secret { paths, more: 0 });
+            }
+            Err(NotCompared::Secret(_) | NotCompared::Unread) => return Err(KeptReason::Unchecked),
+        };
+        Ok(Ignored {
+            entries,
+            only_here,
+            main: self.main.clone(),
+        })
     }
 
     /// The branch whose history holds this one, when another local branch does.
