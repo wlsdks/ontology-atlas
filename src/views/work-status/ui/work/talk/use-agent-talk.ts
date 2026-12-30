@@ -67,7 +67,7 @@ export interface AgentTalk {
   of: TalkOf | null;
   talk: TaskTalk | null;
   /** While the agent opens this conversation again: what stands there was said in the terminal before. */
-  resumes: { saidIn: TalkOf; asksFirst: FirstQuestion | null } | null;
+  resumes: { saidIn: TalkOf; asksFirst: FirstQuestion | null; isSlow: boolean } | null;
 }
 
 /** What the open conversation says of its task's row. A word more in it draws nothing again. */
@@ -93,6 +93,7 @@ export function useAgentTalk({ task, terminal, isRunning, isListed, isContinued 
   const subscribe = talk?.subscribe ?? NOTHING_TO_HEAR;
   const hears = useSyncExternalStore(subscribe, () => (talk ? hearingOf(talk.read()) : 'unread'));
   const isStandIn = useSyncExternalStore(subscribe, () => talk?.read().isStandIn === true);
+  const isSlow = useSyncExternalStore(subscribe, () => talk?.read().isSlow === true);
   const asksFirst = useSyncExternalStore(subscribe, () => talk?.read().talk?.asksFirst ?? null);
   const chosen = useSyncExternalStore(places.subscribe, () => places.of(terminal));
   // It stays so also after a look at another task.
@@ -107,6 +108,6 @@ export function useAgentTalk({ task, terminal, isRunning, isListed, isContinued 
     choose: (to) => terminal !== null && places.choose(terminal, to),
     of,
     talk,
-    resumes: isStandIn && saidIn !== null ? { saidIn, asksFirst } : null,
+    resumes: isStandIn && saidIn !== null ? { saidIn, asksFirst, isSlow } : null,
   };
 }

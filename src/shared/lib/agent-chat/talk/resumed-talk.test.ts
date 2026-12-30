@@ -1,10 +1,13 @@
-import { expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { TalkView } from '@/shared/contract/task-asks';
 
-import { createResumedTalk } from './resumed-talk';
+import { createResumedTalk, LOADS_WITHIN_MS, TOLD_WITHIN_MS } from './resumed-talk';
 import type { TaskTalk, TaskTalkState } from './task-talk';
 import { askedOf, lineOf, saidOf, talkOf } from './talk.fixture';
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
 
 const before = talkOf({ stands: 'ended', lines: [lineOf('p', askedOf('Round it down')), lineOf('w', saidOf('Done.'))] });
 const more = { ...before, stands: 'works' as const, lines: [...before.lines, lineOf('p2', askedOf('And the tests'))] };
@@ -64,4 +67,29 @@ it('asks for no earlier part under names the new agent does not know', async () 
   one.tell(more);
   await one.talk.loadEarlier();
   expect(one.next.loadEarlier).toHaveBeenCalledOnce();
+});
+
+it('waits until all that stood is told again, not for its first line', () => {
+  const one = reopened();
+  one.tell({ ...before, stands: 'no-turn', lines: before.lines.slice(0, 1) });
+  expect([one.talk.read().isStandIn, words(one)]).toEqual([true, ['p', 'w']]);
+  one.tell({ ...before, stands: 'no-turn' });
+  expect(one.talk.read().isStandIn).toBeUndefined();
+});
+
+it('goes over to a record that holds less than stood here once it had the time to tell it', () => {
+  const one = reopened();
+  one.tell({ ...before, stands: 'no-turn', lines: before.lines.slice(0, 1) });
+  vi.advanceTimersByTime(TOLD_WITHIN_MS);
+  expect([one.talk.read().isStandIn, words(one)]).toEqual([undefined, ['p']]);
+});
+
+it('says that the agent is slow to open, and no more once it is heard', () => {
+  const one = reopened();
+  vi.advanceTimersByTime(LOADS_WITHIN_MS - 1);
+  expect(one.talk.read().isSlow).toBe(false);
+  vi.advanceTimersByTime(1);
+  expect(one.talk.read().isSlow).toBe(true);
+  one.tell(more);
+  expect(one.talk.read().isSlow).toBeUndefined();
 });
