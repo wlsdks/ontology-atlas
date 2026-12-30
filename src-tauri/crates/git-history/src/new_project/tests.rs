@@ -1,5 +1,6 @@
 use std::fs;
 use std::path::Path;
+#[cfg(unix)]
 use std::time::Duration;
 
 use granted_vault::{EnforcedScope, is_source_granted};

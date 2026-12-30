@@ -600,11 +600,19 @@ fn register_operations<R: tauri::Runtime>(
             WHAT_CLEARS_A_FOLDER,
         ),
     );
+    compositions::web_pages::operations::register(catalogue, &web_pages_of(app));
+}
+
+/// What a page of a browser tab says of itself reaches those who read it here.
+fn web_pages_of<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+) -> compositions::web_pages::reads::Reads {
     let web_pages = compositions::web_pages::reads::Reads::default();
-    compositions::web_pages::operations::register(catalogue, &web_pages);
+    let told = web_pages.clone();
     app.manage(app_shell::web_tab::HearsPages(std::sync::Arc::new(
-        move |page, state| web_pages.tell(page, state),
+        move |page, state| told.tell(page, state),
     )));
+    web_pages
 }
 
 fn what_codex_told<R: tauri::Runtime>(
