@@ -13,8 +13,16 @@ const DRAWN_AFTER = 3;
 /** What can move the page, or bring something of Atlas over it. */
 const HEARD = ['pointerover', 'pointerdown', 'pointerup', 'keydown', 'focusin', 'focusout', 'transitionrun', 'animationstart'] as const;
 
-/** What gives the keyboard to Atlas for good: a press, or a field of its own. */
-const TAKEN = ['pointerdown', 'focusin'] as const;
+/** What tells that Atlas has the keyboard, and whether for good: a key, a press, or a field of its own. */
+const TAKEN = ['keydown', 'pointerdown', 'focusin'] as const;
+
+interface Keyboard {
+  isThere: boolean;
+  /** The page had it, and nothing of Atlas has taken it for good since. */
+  isOwed: boolean;
+  /** Where a menu that closed put the focus of Atlas's own page while the web page had the keyboard. */
+  rests: Element | null;
+}
 
 /**
  * Keeps the native page `page` where `stage` is drawn, with holes for what of Atlas lies over it. Under a dialog
@@ -23,11 +31,12 @@ const TAKEN = ['pointerdown', 'focusin'] as const;
  */
 export function useSeat(stage: RefObject<HTMLElement | null>, page: number | null, hasKeyboard: boolean): string | null {
   const [picture, setPicture] = useState<string | null>(null);
-  const keyboard = useRef({ isThere: false, isOwed: false });
+  const keyboard = useRef<Keyboard>({ isThere: false, isOwed: false, rests: null });
   useEffect(() => {
     keyboard.current.isThere = hasKeyboard;
     if (!hasKeyboard) return;
-    keyboard.current.isOwed = true;
+    keyboard.current = { isThere: true, isOwed: true, rests: null };
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     // A press in the page tells Atlas nothing else: what hangs over the page closes, as by a press beside it.
     stage.current?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
   }, [stage, hasKeyboard]);
@@ -85,8 +94,9 @@ export function useSeat(stage: RefObject<HTMLElement | null>, page: number | nul
       still += 1;
       const isSwapping = stands !== null && (stands.isLeaving || stands.frames <= DRAWN_AFTER);
       const goesOn = isSwapping || still < RESTS_AFTER;
-      const { isThere, isOwed } = keyboard.current;
-      if (!goesOn && isOwed && !isThere && !isCovered && document.activeElement === document.body) webTabLink.focus(page);
+      const { isThere, isOwed, rests } = keyboard.current;
+      const isFree = document.activeElement === document.body || document.activeElement === rests;
+      if (!goesOn && isOwed && !isThere && !isCovered && isFree) webTabLink.focus(page);
       return goesOn;
     });
     const look = () => {
@@ -101,7 +111,11 @@ export function useSeat(stage: RefObject<HTMLElement | null>, page: number | nul
     for (const kind of HEARD) document.addEventListener(kind, look, true);
     window.addEventListener('resize', look);
     const takes = (event: Event) => {
-      if (event.type === 'pointerdown' ? event.isTrusted : !isOverPage(event.target as Element)) keyboard.current.isOwed = false;
+      const now = keyboard.current;
+      if (event.type === 'keydown') now.isThere = false;
+      else if (event.type === 'pointerdown') now.isOwed &&= !event.isTrusted;
+      else if (now.isThere) now.rests = event.target as Element;
+      else if (event.target !== now.rests && !isOverPage(event.target as Element)) now.isOwed = false;
     };
     for (const kind of TAKEN) document.addEventListener(kind, takes, true);
     look();
