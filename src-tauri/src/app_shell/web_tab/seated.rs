@@ -8,10 +8,7 @@ use std::sync::Arc;
 use tauri::{Manager as _, WebviewWindow};
 use tokio::sync::oneshot;
 use web_address::{PageState, PageTrouble, WebAddress, may_go};
-use wry::{
-    NewWindowResponse, PageLoadEvent, PermissionResponse, WebView, WebViewBuilder,
-    WebViewBuilderExtDarwin as _,
-};
+use wry::{PermissionResponse, WebView, WebViewBuilder, WebViewBuilderExtDarwin as _};
 
 use super::{HearsPages, OpenedPage, PageHole, PagePlace, PageStep, coded};
 use crate::app_shell::system_calls::macos::web_seat::{News, Rounded, Seat, SeatedPage, Within};
@@ -53,11 +50,11 @@ pub(super) fn open(
         number,
         hears: Arc::clone(&window.state::<HearsPages>().0),
         told: RefCell::default(),
-        asked: RefCell::new(address.to_string()),
+        asked: RefCell::default(),
         trouble: Cell::new(None),
         refused_download: RefCell::default(),
     });
-    let view = match view_in(&seat, address, &page) {
+    let view = match view_in(&seat, &page) {
         Ok(view) => view,
         Err(error) => {
             log::warn!("web tab: no page was made: {error}");
@@ -72,7 +69,8 @@ pub(super) fn open(
         }
     });
     let _ = page.seated.set(seated.ok_or_else(not_opened)?);
-    page.tell();
+    // Only now: what `SeatedPage::sit` takes from a page holds from its first load on.
+    page.load(address.to_string());
     PAGES.with_borrow_mut(|pages| {
         pages.push(Held {
             window: window.label().to_owned(),
@@ -83,7 +81,8 @@ pub(super) fn open(
 }
 
 /// Every handler that refuses is set: without one, `wry` grants the camera, saves downloads and leaves the web.
-fn view_in(seat: &Seat, address: &WebAddress, page: &Rc<Page>) -> wry::Result<WebView> {
+/// What `wry` cannot refuse, [`SeatedPage::sit`] does.
+fn view_in(seat: &Seat, page: &Rc<Page>) -> wry::Result<WebView> {
     let of = |act: fn(&Page, String)| {
         let page: Weak<Page> = Rc::downgrade(page);
         move |url: String| {
@@ -92,42 +91,22 @@ fn view_in(seat: &Seat, address: &WebAddress, page: &Rc<Page>) -> wry::Result<We
             }
         }
     };
-    let asks_for_a_window = of(|page, url| {
-        if may_go(&url) {
-            page.load(url);
-        }
-    });
     let wants_to_save = of(|page, url| {
         page.refused_download.replace(Some(url));
         page.tell();
     });
-    let comes = of(|page, _| {
-        page.trouble.set(None);
-        page.refused_download.take();
-        page.tell();
-    });
     let ended = of(|page, _| page.fails(None, PageTrouble::Stopped));
     WebViewBuilder::new()
-        .with_url(address.as_str())
         .with_incognito(true)
         // Focused, `wry` would bring the whole app to the front.
         .with_focused(false)
         .with_devtools(false)
         .with_back_forward_navigation_gestures(true)
         .with_navigation_handler(|url| may_go(&url))
-        .with_new_window_req_handler(move |url, _| {
-            asks_for_a_window(url);
-            NewWindowResponse::Deny
-        })
         .with_permission_handler(|_| PermissionResponse::Deny)
         .with_download_started_handler(move |url, _| {
             wants_to_save(url);
             false
-        })
-        .with_on_page_load_handler(move |event, url| {
-            if matches!(event, PageLoadEvent::Started) {
-                comes(url);
-            }
         })
         .with_on_web_content_process_terminate_handler(move || ended(String::new()))
         .build_as_child(&Within(seat))
@@ -152,20 +131,22 @@ pub(super) fn place(
     let Some(seat) = page.seated.get().map(SeatedPage::seat) else {
         return Ok(());
     };
-    let is_hidden = place.is_none();
-    if let Some(place) = place {
-        seat.place(place.whole());
-        let holes: Vec<Rounded> = place
-            .holes
-            .into_vec()
-            .iter()
-            .map(PageHole::rounded)
-            .collect();
-        seat.cut(&holes);
-    } else if seat.has_focus() {
-        seat.focus_atlas();
-    }
-    seat.setHidden(is_hidden);
+    let Some(place) = place else {
+        if seat.has_focus() {
+            seat.focus_atlas();
+        }
+        seat.setHidden(true);
+        return Ok(());
+    };
+    seat.place(place.whole());
+    let holes: Vec<Rounded> = place
+        .holes
+        .into_vec()
+        .iter()
+        .map(PageHole::rounded)
+        .collect();
+    seat.cut(&holes);
+    seat.setHidden(false);
     Ok(())
 }
 
@@ -221,6 +202,16 @@ impl Page {
     fn hears(&self, news: News) {
         match news {
             News::Changed => self.tell(),
+            News::Comes => {
+                self.trouble.set(None);
+                self.refused_download.take();
+                self.tell();
+            }
+            News::WantsWindow(url) => {
+                if may_go(&url) {
+                    self.load(url);
+                }
+            }
             News::DidNotLoad { address, code } => self.fails(address, trouble_of(code)),
         }
     }

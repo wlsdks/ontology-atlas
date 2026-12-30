@@ -28,8 +28,17 @@ describe('the web page of a browser tab', () => {
     expect(page).toContain('.with_devtools(false)');
     expect(page).toContain('.with_navigation_handler(|url| may_go(&url))');
     expect(page).toContain('.with_permission_handler(|_| PermissionResponse::Deny)');
-    expect(page).toMatch(/\.with_new_window_req_handler\([^)]*\{\s*asks_for_a_window\(url\);\s*NewWindowResponse::Deny/);
     expect(page).toMatch(/\.with_download_started_handler\([^)]*\{\s*wants_to_save\(url\);\s*false/);
+  });
+
+  it('takes no whole screen, opens no window and calls no other app, from its first load on', () => {
+    const seat = read('src/app_shell/system_calls/macos/web_seat.rs');
+    expect(seat).toContain('setElementFullscreenEnabled: false');
+    expect(seat).toContain('setJavaScriptCanOpenWindowsAutomatically: false');
+    expect(seat).toMatch(/if answer == GOES \{ GOES_WITHIN_THE_TAB \}/);
+    expect(seat).toMatch(/fn wants_window\([^]*?\n {12}None\n {8}\}/);
+    expect(page, 'an address given to the builder loads before all of that holds').not.toContain('.with_url');
+    expect(page, 'the window handler of `wry` ends the program without a screen').not.toContain('with_new_window_req_handler');
   });
 
   it('is the only view made without Tauri, and Tauri makes none for the web', () => {

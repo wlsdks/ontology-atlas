@@ -6,7 +6,7 @@ use std::cell::RefCell;
 use std::ffi::c_void;
 use std::ptr::NonNull;
 
-use block2::RcBlock;
+use block2::{Block, RcBlock};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
@@ -273,13 +273,25 @@ pub(crate) enum News {
         address: Option<String>,
         code: isize,
     },
+    /// A page took the place of the one before.
+    Comes,
+    /// It asks for a window of its own, at this address.
+    WantsWindow(String),
 }
 
 pub(crate) struct WatchActs {
     tells: Box<dyn Fn(News)>,
-    /// The delegate `wry` gave the page, which refuses what a page may not do. It is asked as before.
+    /// The delegates `wry` gave the page, which refuse what a page may not do. They are asked as before.
     refuses: Retained<NSObject>,
+    shows: Retained<NSObject>,
 }
+
+/// `WKNavigationActionPolicyAllow`.
+const GOES: isize = 1;
+/// WebKit's `_WKNavigationActionPolicyAllowWithoutTryingAppLink`. After a plain `Allow` it first asks the system
+/// for an app that opens such links, and a page could send the person out of Atlas. No public answer keeps a
+/// load here, and one that WebKit did not know would go nowhere.
+const GOES_WITHIN_THE_TAB: isize = 3;
 
 define_class!(
     // SAFETY: NSObject asks nothing of a subclass, and nothing is done on drop.
@@ -316,18 +328,70 @@ define_class!(
             });
         }
 
+        #[unsafe(method(webView:didCommitNavigation:))]
+        fn comes(&self, view: &AnyObject, load: Option<&AnyObject>) {
+            // SAFETY: the same message, with what it was called with.
+            let () = unsafe {
+                msg_send![&*self.ivars().refuses, webView: view, didCommitNavigation: load]
+            };
+            (self.ivars().tells)(News::Comes);
+        }
+
+        #[unsafe(method(webView:decidePolicyForNavigationAction:decisionHandler:))]
+        fn decides(&self, view: &AnyObject, action: &AnyObject, answers: &Block<dyn Fn(isize)>) {
+            let answers = answers.copy();
+            let within = RcBlock::new(move |answer: isize| {
+                answers.call((if answer == GOES { GOES_WITHIN_THE_TAB } else { answer },));
+            });
+            // SAFETY: the same message, with a block of the same kind, which `wry` calls once.
+            unsafe {
+                msg_send![
+                    &*self.ivars().refuses,
+                    webView: view,
+                    decidePolicyForNavigationAction: action,
+                    decisionHandler: &*within
+                ]
+            }
+        }
+
+        /// Never a window. Asked instead, `wry` would end the program while Atlas's window is on no screen.
+        #[unsafe(method_id(webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:))]
+        fn wants_window(
+            &self,
+            _view: &AnyObject,
+            _set_up: &AnyObject,
+            action: &AnyObject,
+            _features: &AnyObject,
+        ) -> Option<Retained<AnyObject>> {
+            // SAFETY: plain properties of the live action, each answered in its own type.
+            let address = unsafe {
+                let request: Option<Retained<AnyObject>> = msg_send![action, request];
+                let url: Option<Retained<NSURL>> =
+                    request.and_then(|request| msg_send![&*request, URL]);
+                url.and_then(|url| url.absoluteString())
+            };
+            if let Some(address) = address {
+                (self.ivars().tells)(News::WantsWindow(address.to_string()));
+            }
+            None
+        }
+
         #[unsafe(method(respondsToSelector:))]
         fn responds_to(&self, asked: Sel) -> bool {
             // SAFETY: both ask an object whether it has a method, and send nothing else.
             unsafe {
                 let here: bool = msg_send![super(self), respondsToSelector: asked];
                 here || msg_send![&*self.ivars().refuses, respondsToSelector: asked]
+                    || msg_send![&*self.ivars().shows, respondsToSelector: asked]
             }
         }
 
         #[unsafe(method_id(forwardingTargetForSelector:))]
-        fn forwards_to(&self, _asked: Sel) -> Option<Retained<AnyObject>> {
-            Some(self.ivars().refuses.clone().into())
+        fn forwards_to(&self, asked: Sel) -> Option<Retained<AnyObject>> {
+            let WatchActs { refuses, shows, .. } = self.ivars();
+            // SAFETY: asks an object whether it has a method, and sends nothing else.
+            let is_of_the_load: bool = unsafe { msg_send![&**refuses, respondsToSelector: asked] };
+            Some(if is_of_the_load { refuses } else { shows }.clone().into())
         }
     }
 );
@@ -373,16 +437,20 @@ impl SeatedPage {
         let page = page_of(&view);
         page.setFrame(seat.bounds());
         page.setAutoresizingMask(follows_its_parent());
-        // SAFETY: the live WKWebView, on the main thread. It holds its delegate weakly, so the watch keeps
-        // the one it takes the place of, and `Drop` takes the watch off before either goes.
+        // SAFETY: the live WKWebView, on the main thread. It holds its delegates weakly, so the watch keeps
+        // those it takes the place of, and `Drop` takes the watch off before any of them goes.
         let watch = unsafe {
+            stays_in_its_place(&page);
             let refuses: Option<Retained<NSObject>> = msg_send![&*page, navigationDelegate];
+            let shows: Option<Retained<NSObject>> = msg_send![&*page, UIDelegate];
             let watch = Watch::alloc(mtm).set_ivars(WatchActs {
                 tells: Box::new(tells),
                 refuses: refuses?,
+                shows: shows?,
             });
             let watch: Retained<Watch> = msg_send![super(watch), init];
             let _: () = msg_send![&*page, setNavigationDelegate: &*watch];
+            let _: () = msg_send![&*page, setUIDelegate: &*watch];
             for key in WATCHED {
                 page.addObserver_forKeyPath_options_context(
                     &watch,
@@ -476,9 +544,24 @@ impl Drop for SeatedPage {
             self.window
                 .removeObserver_forKeyPath(&self.watch, &NSString::from_str(RESPONDER));
             let _: () = msg_send![&*page, setNavigationDelegate: &*self.watch.ivars().refuses];
+            let _: () = msg_send![&*page, setUIDelegate: &*self.watch.ivars().shows];
         }
         self.stop_loading();
         self.seat.removeFromSuperview();
+    }
+}
+
+/// Takes back what `wry` gives every page: the whole screen, and windows that no press asked for.
+///
+/// # Safety
+/// `page` is a live `WKWebView`, and this is the main thread.
+unsafe fn stays_in_its_place(page: &NSView) {
+    // SAFETY: as above. The set-up is answered as a copy that shares its preferences with the page.
+    unsafe {
+        let set_up: Retained<AnyObject> = msg_send![page, configuration];
+        let allows: Retained<AnyObject> = msg_send![&*set_up, preferences];
+        let _: () = msg_send![&*allows, setElementFullscreenEnabled: false];
+        let _: () = msg_send![&*allows, setJavaScriptCanOpenWindowsAutomatically: false];
     }
 }
 
