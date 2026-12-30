@@ -99,6 +99,33 @@ pub fn read(request: &Request<'_>) -> FileRead {
         .map_or(FileRead::KeepsChanging, |why| FileRead::NotRead { why })
 }
 
+/// Whether the file `path` was the same text where the two reads count from, so that their old line
+/// numbers name the same lines. `false` too where Git does not say.
+pub fn had_one_text(request: &Request<'_>, one: &FileText, other: &FileText) -> bool {
+    let before = |file: &FileText| match &file.how {
+        How::New => None,
+        How::Renamed { before } => Some(format!("{}:{before}", file.since)),
+        How::Edited | How::Deleted => Some(format!("{}:{}", file.since, request.path)),
+    };
+    match (before(one), before(other)) {
+        (None, None) => true,
+        (Some(one), Some(other)) if one == other => true,
+        (Some(one), Some(other)) => {
+            let git = Git::new(
+                request.environment.to_vec(),
+                limits(Instant::now() + request.time),
+            );
+            let folder = &request.worktree.folder;
+            let printed = git.printed(folder, &["rev-parse", &one, &other], None);
+            printed.is_ok_and(|blobs| {
+                let mut blobs = blobs.split(|byte| *byte == b'\n');
+                blobs.next() == blobs.next()
+            })
+        }
+        _ => false,
+    }
+}
+
 fn limits(until: Instant) -> Limits {
     Limits {
         whole_question: until.saturating_duration_since(Instant::now()),

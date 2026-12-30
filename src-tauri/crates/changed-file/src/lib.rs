@@ -24,6 +24,6 @@ mod sides;
 pub use answer::{
     Change, Encoding, FileRead, FileText, Line, LineEnd, LineText, Row, Shows, Withheld,
 };
-pub use read::{Changed, Request, SecretRules, read};
+pub use read::{Changed, Request, SecretRules, had_one_text, read};
 pub use rows::{AROUND_A_CHANGE, LONGEST_LINE, MOST_ROWS};
 pub use sides::MOST_BYTES;

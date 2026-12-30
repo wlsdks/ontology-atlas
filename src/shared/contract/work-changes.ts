@@ -11,6 +11,8 @@ declare module '@/shared/lib/atlas-client/call' {
     started_work_file: { kind: 'fetch'; input: StartedWorkFileInput; output: StartedWorkFileOutput; code: never };
     /** Which concepts of the map have code in a repository, each with the folder it stands in. */
     started_work_places: { kind: 'fetch'; input: StartedWorkPlacesInput; output: StartedWorkPlacesOutput; code: never };
+    /** What two worktrees of a repository each changed in one file, line by line, and whether they began from one text of it. */
+    worktree_file_compare: { kind: 'fetch'; input: WorktreeFileCompareInput; output: WorktreeFileCompareOutput; code: never };
   }
 }
 
@@ -257,3 +259,23 @@ export type Unread = "not-supported-here" | "not-granted" | "no-repository";
  * Why no text of the file is sent.
  */
 export type Withheld = "secret-name" | "login-file" | "unclear-name" | "link" | "not-a-file" | "from-secret" | "unknown-origin" | "filter" | "converted";
+
+export type WorktreeFileCompareInput = {
+/**
+ * Any folder of the repository the person opened.
+ */
+repositoryPath: string,
+/**
+ * The two worktrees. Only one that Git lists for that repository is read.
+ */
+here: string, there: string,
+/**
+ * From the top of the repository.
+ */
+path: string, };
+
+export type WorktreeFileCompareOutput = { "kind": "asked", here: FileRead, there: FileRead,
+/**
+ * Both began from one text of the file, so an old line number names one line in both.
+ */
+hadOneText: boolean, } | { "kind": "no-such-worktree" } | { "kind": "unread", why: Unread, };

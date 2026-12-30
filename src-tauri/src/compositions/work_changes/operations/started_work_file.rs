@@ -102,4 +102,4 @@ impl Reads {
 
 #[cfg(all(test, unix))]
 #[path = "started_work_file_tests.rs"]
-mod tests;
+pub(super) mod tests;
