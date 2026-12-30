@@ -5,6 +5,9 @@ const OVER = '[data-transient-surface], [data-sonner-toast], [role="tooltip"], [
 /** What dims or moves the whole page: a dialog with its scrim, and an edge under the person's hand. */
 const OVER_ALL = '[aria-modal="true"], [data-transient-surface="sheet"], [role="separator"][data-dragging="true"]';
 
+/** Whether it is part of what stands over a page for a moment. */
+export const isOverPage = (element: Element): boolean => element.closest(OVER) !== null;
+
 const isDrawn = (element: Element): boolean => {
   const { width, height } = element.getBoundingClientRect();
   if (width === 0 || height === 0) return false;

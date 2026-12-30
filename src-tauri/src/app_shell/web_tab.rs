@@ -76,6 +76,8 @@ pub(crate) struct PageState {
     can_go_back: bool,
     can_go_forward: bool,
     is_loading: bool,
+    /// What the person types goes to the page.
+    has_keyboard: bool,
     trouble: Option<PageTrouble>,
     /// The address of a file the page wanted to save, which a tab never does.
     refused_download: Option<String>,

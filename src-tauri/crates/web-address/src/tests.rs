@@ -16,6 +16,7 @@ fn a_typed_address_is_read_as_a_browser_would() {
         ("192.168.0.4", "http://192.168.0.4/"),
         ("[::1]:3000", "http://[::1]:3000/"),
         ("3000", "http://localhost:3000/"),
+        (":3000/cart?id=1", "http://localhost:3000/cart?id=1"),
         (":5173", "http://localhost:5173/"),
         ("devbox:3000", "http://devbox:3000/"),
         ("한글.kr", "https://xn--bj0bj06e.kr/"),

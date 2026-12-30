@@ -41,6 +41,12 @@ describe('the web page of a browser tab', () => {
     for (const capability of capabilities) expect(JSON.parse(capability)).not.toHaveProperty('remote');
   });
 
+  it('may go to a page without a certificate, and nothing else of the app may', () => {
+    const plist = read('Info.plist');
+    expect(plist).toMatch(/<key>NSAppTransportSecurity<\/key>\s*<dict>\s*<key>NSAllowsArbitraryLoadsInWebContent<\/key>\s*<true\/>\s*<\/dict>/);
+    expect(plist).not.toContain('<key>NSAllowsArbitraryLoads</key>');
+  });
+
   it('writes no address to a log', () => {
     for (const file of ['src/app_shell/web_tab.rs', 'src/app_shell/web_tab/seated.rs', 'src/app_shell/web_tab/own_browser.rs', 'src/app_shell/system_calls/macos/web_seat.rs']) {
       expect(read(file).match(/log::\w+!\([^;]*(?:url|address)[^;]*;/g), file).toBeNull();

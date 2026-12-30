@@ -25,7 +25,11 @@ export type PageState = {
 /**
  * While a page did not come, the address that was asked for.
  */
-address: string, title: string, canGoBack: boolean, canGoForward: boolean, isLoading: boolean, trouble: PageTrouble | null,
+address: string, title: string, canGoBack: boolean, canGoForward: boolean, isLoading: boolean,
+/**
+ * What the person types goes to the page.
+ */
+hasKeyboard: boolean, trouble: PageTrouble | null,
 /**
  * The address of a file the page wanted to save, which a tab never does.
  */

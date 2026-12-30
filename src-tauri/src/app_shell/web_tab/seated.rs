@@ -293,6 +293,7 @@ impl Page {
             can_go_back: now.can_go_back || is_behind,
             can_go_forward: now.can_go_forward,
             is_loading: now.is_loading && trouble.is_none(),
+            has_keyboard: now.has_keyboard,
             trouble,
             refused_download: self.refused_download.borrow().clone(),
         };

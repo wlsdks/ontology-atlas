@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
 import { ArrowLeft, ArrowRight, Globe, RotateCw, SquareArrowOutUpRight, X } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -27,6 +27,13 @@ const PORTS_AGAIN_MS = 2000;
 const AS_AN_ADDRESS = { inputMode: 'url', spellCheck: false, autoCapitalize: 'off', autoCorrect: 'off', autoComplete: 'off' } as const;
 const withCommand = (key: string) => (isApplePlatform() ? { key, meta: true, withoutShift: true, withoutControl: true, alt: false } : { key, meta: true, shift: true, alt: false });
 
+/** The first press takes the whole address, as in a browser; the next one sets the cursor. */
+const takeWhole = (event: MouseEvent<HTMLInputElement>) => {
+  if (document.activeElement === event.currentTarget) return;
+  event.preventDefault();
+  event.currentTarget.focus();
+};
+
 export interface WebStageProps {
   tab: WebTab;
   /** Of the task or the project it stands in, whose terminals may serve a page. */
@@ -41,7 +48,7 @@ export function WebStage({ tab, terminals, idPrefix, name, fieldRef }: WebStageP
   const seat = useRef<HTMLDivElement>(null);
   const { id, state } = tab;
   const isAsked = tab.page !== null || tab.isOpening;
-  const picture = useSeat(seat, state?.trouble ? null : tab.page);
+  const picture = useSeat(seat, state?.trouble ? null : tab.page, state?.hasKeyboard === true);
   const go = useCallback(async (address: string) => {
     if (address.trim() === '' || !seat.current) return;
     if (await webTabs.go(id, address, placeOf(seat.current))) webTabs.focus(id);
@@ -78,7 +85,7 @@ function PageBar({ tab, fieldRef, onGo }: { tab: WebTab; fieldRef: RefObject<HTM
     }
   };
   return (
-    <div data-testid="work-browser-bar" className="flex min-h-10 flex-none items-center gap-0.5 border-b border-[color:var(--color-divider)] px-1.5">
+    <div data-testid="work-browser-bar" className="flex min-h-10 flex-none items-start gap-0.5 border-b border-[color:var(--color-divider)] px-1.5 pt-1 pb-1">
       <IconButton size="sm" label={t('back')} title={t('back')} data-testid="work-browser-back" disabled={!state?.canGoBack} onClick={step('back')}><ArrowLeft aria-hidden size={ICON_SIZE.md} /></IconButton>
       <IconButton size="sm" label={t('forward')} title={t('forward')} data-testid="work-browser-forward" disabled={!state?.canGoForward} onClick={step('forward')}><ArrowRight aria-hidden size={ICON_SIZE.md} /></IconButton>
       {state?.isLoading ? (
@@ -95,6 +102,7 @@ function PageBar({ tab, fieldRef, onGo }: { tab: WebTab; fieldRef: RefObject<HTM
         value={typed}
         error={tab.refused ? t(tab.refused === 'not-an-address' ? 'notAnAddress' : 'notOpened') : undefined}
         onChange={(event) => setTyped(event.target.value)}
+        onMouseDown={takeWhole}
         onFocus={(event) => event.target.select()}
         onKeyDown={onKeyDown}
         className="mx-1 min-w-0 flex-1 py-1.5"

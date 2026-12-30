@@ -16,7 +16,7 @@ use objc2_app_kit::{
 use objc2_core_graphics::CGMutablePath;
 use objc2_foundation::{
     NSDictionary, NSError, NSKeyValueObservingOptions, NSObjectNSKeyValueObserverRegistration as _,
-    NSPoint, NSRect, NSSize, NSString, ns_string,
+    NSPoint, NSRect, NSSize, NSString, NSURL, ns_string,
 };
 use objc2_quartz_core::{CACornerMask, CAShapeLayer, kCAFillRuleEvenOdd};
 use wry::raw_window_handle::{
@@ -266,7 +266,7 @@ impl HasWindowHandle for Within<'_> {
 /// What WebKit tells of a page.
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum News {
-    /// Its address, its title, its way back or forward, or whether it loads.
+    /// Its address, its title, its way back or forward, whether it loads, or whether it has the keyboard.
     Changed,
     /// It never came: the address, where WebKit names it, and the system's number for why.
     DidNotLoad {
@@ -307,8 +307,9 @@ define_class!(
                 return;
             }
             let info = error.userInfo();
-            let address = info.objectForKey(ns_string!("NSErrorFailingURLStringKey"));
-            let address = address.and_then(|address| address.downcast::<NSString>().ok());
+            let address = info.objectForKey(ns_string!("NSErrorFailingURLKey"));
+            let address = address.and_then(|address| address.downcast::<NSURL>().ok());
+            let address = address.and_then(|address| address.absoluteString());
             (self.ivars().tells)(News::DidNotLoad {
                 address: address.map(|address| address.to_string()),
                 code: error.code(),
@@ -337,6 +338,8 @@ fn gave_way(domain: &str, code: isize) -> bool {
     code == -999 || (domain == "WebKitErrorDomain" && code == 102)
 }
 
+/// Of the window: who has the keyboard.
+const RESPONDER: &str = "firstResponder";
 const WATCHED: [&str; 5] = ["URL", "title", "loading", "canGoBack", "canGoForward"];
 
 /// A page of `wry` in its seat, watched until it is dropped.
@@ -344,6 +347,7 @@ pub(crate) struct SeatedPage {
     view: WebView,
     watch: Retained<Watch>,
     seat: Retained<Seat>,
+    window: Retained<NSWindow>,
 }
 
 /// What the page says of itself now.
@@ -354,6 +358,7 @@ pub(crate) struct Reading {
     pub(crate) can_go_back: bool,
     pub(crate) can_go_forward: bool,
     pub(crate) is_loading: bool,
+    pub(crate) has_keyboard: bool,
 }
 
 impl SeatedPage {
@@ -365,6 +370,7 @@ impl SeatedPage {
         tells: impl Fn(News) + 'static,
     ) -> Option<Self> {
         let mtm = MainThreadMarker::new()?;
+        let window = seat.window()?;
         let page = page_of(&view);
         page.setFrame(seat.bounds());
         page.setAutoresizingMask(follows_its_parent());
@@ -386,12 +392,23 @@ impl SeatedPage {
                     std::ptr::null_mut(),
                 );
             }
+            window.addObserver_forKeyPath_options_context(
+                &watch,
+                &NSString::from_str(RESPONDER),
+                NSKeyValueObservingOptions::empty(),
+                std::ptr::null_mut(),
+            );
             if is_unseen {
                 let _: () = msg_send![&*page, _setWindowOcclusionDetectionEnabled: false];
             }
             watch
         };
-        Some(Self { view, watch, seat })
+        Some(Self {
+            view,
+            watch,
+            seat,
+            window,
+        })
     }
 
     pub(crate) fn seat(&self) -> &Seat {
@@ -416,6 +433,7 @@ impl SeatedPage {
                 can_go_back: msg_send![&*page, canGoBack],
                 can_go_forward: msg_send![&*page, canGoForward],
                 is_loading: msg_send![&*page, isLoading],
+                has_keyboard: self.seat.has_focus(),
             }
         }
     }
@@ -426,9 +444,8 @@ impl SeatedPage {
     }
 
     pub(crate) fn focus(&self) {
-        if let Some(window) = self.seat.window() {
-            window.makeFirstResponder(Some(&page_of(&self.view)));
-        }
+        self.window
+            .makeFirstResponder(Some(&page_of(&self.view)));
     }
 
     /// What the page shows now, as WebKit draws it, in JPEG; nothing where it draws none.
@@ -459,6 +476,8 @@ impl Drop for SeatedPage {
             for key in WATCHED {
                 page.removeObserver_forKeyPath(&self.watch, &NSString::from_str(key));
             }
+            self.window
+                .removeObserver_forKeyPath(&self.watch, &NSString::from_str(RESPONDER));
             let _: () = msg_send![&*page, setNavigationDelegate: &*self.watch.ivars().refuses];
         }
         self.stop_loading();

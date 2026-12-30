@@ -15,19 +15,21 @@ pub struct WebAddress(Url);
 pub struct NotAnAddress;
 
 impl WebAddress {
-    /// Reads what a person typed: a whole address, `example.com/path`, `localhost:3000`, or a port alone.
+    /// Reads what a person typed: a whole address, `example.com/path`, `localhost:3000`, or a port of this
+    /// computer: `3000/cart`.
     pub fn typed(text: &str) -> Result<Self, NotAnAddress> {
         let text = text.trim();
         if text.is_empty() || text.len() > LONGEST || text.contains(is_no_part_of_an_address) {
             return Err(NotAnAddress);
         }
-        let port = text.strip_prefix(':').unwrap_or(text);
+        let after = text.strip_prefix(':').unwrap_or(text);
+        let (port, rest) = after.split_at(after.find(['/', '?', '#']).unwrap_or(after.len()));
         if port.bytes().all(|byte| byte.is_ascii_digit()) {
             return port
                 .parse::<u16>()
                 .ok()
                 .filter(|port| *port > 0)
-                .and_then(|port| Self::of(&format!("http://localhost:{port}/")))
+                .and_then(|port| Self::of(&format!("http://localhost:{port}{rest}")))
                 .ok_or(NotAnAddress);
         }
         if has_a_scheme(text) {

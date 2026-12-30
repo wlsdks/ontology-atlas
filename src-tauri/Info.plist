@@ -20,6 +20,13 @@
     <key>MallocLargeCache</key>
     <string>0</string>
   </dict>
+  <!-- A browser tab of Work goes to `http` pages too: a server in the same network has no certificate.
+       It holds for web pages alone; what the app itself asks for stays under the system's rule. -->
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <key>NSAllowsArbitraryLoadsInWebContent</key>
+    <true/>
+  </dict>
   <key>LSRequiresCarbon</key>
   <false/>
   <key>NSPrincipalClass</key>

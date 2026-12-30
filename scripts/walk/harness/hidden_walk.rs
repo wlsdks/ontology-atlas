@@ -118,7 +118,12 @@ unsafe fn mouse(view: &AnyObject, kind: usize, x: f64, y: f64, clicks: isize) {
     }
 }
 
+/// Beside the modifiers of `key`: the view is asked for a key equivalent also without ⌘, as AppKit asks for Ctrl.
+const ASKS_FIRST: usize = 1;
+
 unsafe fn key(view: &AnyObject, chars: &str, code: u16, flags: usize) {
+    let asks_first = flags & (COMMAND | ASKS_FIRST) != 0;
+    let flags = flags & !ASKS_FIRST;
     unsafe {
         let window: *mut AnyObject = msg_send![view, window];
         let number: isize = msg_send![&*window, windowNumber];
@@ -132,7 +137,7 @@ unsafe fn key(view: &AnyObject, chars: &str, code: u16, flags: usize) {
                 let _: () = msg_send![view, keyUp: &*event];
                 continue;
             }
-            if flags & COMMAND != 0 {
+            if asks_first {
                 let handled: Bool = msg_send![view, performKeyEquivalent: &*event];
                 if handled.as_bool() {
                     continue;
@@ -340,7 +345,8 @@ fn answer(app: &tauri::AppHandle, act: serde_json::Value) {
                     "js" => return web_eval(&*page, &path, done),
                     "shot" => return shot(&*page, path, done),
                     // As AppKit asks: the views before the menu, then the one with the keyboard.
-                    "key" => key(&*(if flags == 0 { page } else { seat }), &path, code, flags),
+                    "key" if flags == 0 => key(&*page, &path, code, flags),
+                    "key" => key(&*seat, &path, code, flags | ASKS_FIRST),
                     "text" => {
                         let typed = NSString::from_str(&path);
                         let at = NSRange { location: isize::MAX as usize, length: 0 };

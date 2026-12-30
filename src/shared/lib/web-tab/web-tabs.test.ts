@@ -6,7 +6,7 @@ import type { WebTabLink } from './web-tab-link';
 import { createWebTabs } from './web-tabs';
 
 const AT: PagePlace = { x: 0, y: 0, width: 800, height: 600, radius: 0, holes: [] };
-const STATE: PageState = { address: 'http://localhost:3000/', title: 'Shop', canGoBack: false, canGoForward: false, isLoading: false, trouble: null, refusedDownload: null };
+const STATE: PageState = { address: 'http://localhost:3000/', title: 'Shop', canGoBack: false, canGoForward: false, isLoading: false, hasKeyboard: false, trouble: null, refusedDownload: null };
 
 function fake(opens: () => ReturnType<WebTabLink['open']> = async () => 7) {
   const link = { open: vi.fn<WebTabLink['open']>(opens), go: vi.fn(async () => null), step: vi.fn(), place: vi.fn(), focus: vi.fn(), picture: vi.fn(async () => null), close: vi.fn(), openInOwnBrowser: vi.fn() } satisfies WebTabLink;

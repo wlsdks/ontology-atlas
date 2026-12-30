@@ -1,8 +1,8 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 
 import type { PagePlace } from '@/shared/contract/web-tab';
 import { createFrameLoop } from '@/shared/lib/scheduling/frame-loop';
-import { isWhollyCovered, placeOf } from '@/shared/lib/web-tab/seat-cover';
+import { isOverPage, isWhollyCovered, placeOf } from '@/shared/lib/web-tab/seat-cover';
 import { webTabLink } from '@/shared/lib/web-tab/tauri-web-tab';
 
 /** Frames without a change after which nothing moves: longer than a menu takes to open. */
@@ -11,14 +11,26 @@ const RESTS_AFTER = 24;
 const DRAWN_AFTER = 3;
 
 /** What can move the page, or bring something of Atlas over it. */
-const HEARD = ['pointerover', 'pointerdown', 'pointerup', 'focusin', 'focusout', 'transitionrun', 'animationstart'] as const;
+const HEARD = ['pointerover', 'pointerdown', 'pointerup', 'keydown', 'focusin', 'focusout', 'transitionrun', 'animationstart'] as const;
+
+/** What gives the keyboard to Atlas for good: a press, or a field of its own. */
+const TAKEN = ['pointerdown', 'focusin'] as const;
 
 /**
  * Keeps the native page `page` where `stage` is drawn, with holes for what of Atlas lies over it. Under a dialog
  * or a moving edge its picture stands in for it: the answer is that picture's address. `null` shows no page.
+ * `hasKeyboard` is the page's own word; a key of Atlas takes the keyboard from it, and it goes back when nothing took it.
  */
-export function useSeat(stage: RefObject<HTMLElement | null>, page: number | null): string | null {
+export function useSeat(stage: RefObject<HTMLElement | null>, page: number | null, hasKeyboard: boolean): string | null {
   const [picture, setPicture] = useState<string | null>(null);
+  const keyboard = useRef({ isThere: false, isOwed: false });
+  useEffect(() => {
+    keyboard.current.isThere = hasKeyboard;
+    if (!hasKeyboard) return;
+    keyboard.current.isOwed = true;
+    // A press in the page tells Atlas nothing else: what hangs over the page closes, as by a press beside it.
+    stage.current?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+  }, [stage, hasKeyboard]);
   useEffect(() => {
     const element = stage.current;
     if (page === null || !element) return undefined;
@@ -72,7 +84,10 @@ export function useSeat(stage: RefObject<HTMLElement | null>, page: number | nul
       if (!isCovered && !stands) isAsked = false;
       still += 1;
       const isSwapping = stands !== null && (stands.isLeaving || stands.frames <= DRAWN_AFTER);
-      return isSwapping || still < RESTS_AFTER;
+      const goesOn = isSwapping || still < RESTS_AFTER;
+      const { isThere, isOwed } = keyboard.current;
+      if (!goesOn && isOwed && !isThere && !isCovered && document.activeElement === document.body) webTabLink.focus(page);
+      return goesOn;
     });
     const look = () => {
       still = 0;
@@ -85,9 +100,10 @@ export function useSeat(stage: RefObject<HTMLElement | null>, page: number | nul
     changed.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'aria-modal', 'data-dragging', 'data-transient-surface'] });
     for (const kind of HEARD) document.addEventListener(kind, look, true);
     window.addEventListener('resize', look);
-    // A press in the page takes the keyboard and tells Atlas nothing else: what hangs over the page closes, as by a press beside it.
-    const left = () => element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-    window.addEventListener('blur', left);
+    const takes = (event: Event) => {
+      if (event.type === 'pointerdown' ? event.isTrusted : !isOverPage(event.target as Element)) keyboard.current.isOwed = false;
+    };
+    for (const kind of TAKEN) document.addEventListener(kind, takes, true);
     look();
     return () => {
       isGone = true;
@@ -96,7 +112,7 @@ export function useSeat(stage: RefObject<HTMLElement | null>, page: number | nul
       changed.disconnect();
       for (const kind of HEARD) document.removeEventListener(kind, look, true);
       window.removeEventListener('resize', look);
-      window.removeEventListener('blur', left);
+      for (const kind of TAKEN) document.removeEventListener(kind, takes, true);
       letGo();
       webTabLink.place(page, null);
     };
