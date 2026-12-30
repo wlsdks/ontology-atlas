@@ -497,9 +497,9 @@ test("a task stopped by an ended sign-in begins a new one with one press under i
   await expect(strip, "the conversation says it in its own place").toHaveCount(0);
   await page.getByTestId("talk-switch-terminal").click();
   await expect(strip).toContainText("is no longer signed in");
-  await talkEnds(page, { send: { kind: "done", did: { kind: "typed-only" } } });
+  await talkEnds(page, { send: { kind: "done", did: { kind: "command-entered" } } });
   await strip.getByTestId("work-sign-in-again").click();
-  await expect(strip).toContainText("Press Enter in the terminal to sign in");
+  await expect(strip).toContainText("Choose how to sign in, in the terminal");
   await expect(page.getByTestId("work-agent").locator("textarea.xterm-helper-textarea")).toBeFocused();
   expect((await bridgeCalls(page)).sends.map(({ terminal, text }) => ({ terminal, text }))).toEqual([{ terminal: AGENT_TERMINAL, text: "/login" }]);
   await teller(page, failed)({ kind: "stands", stands: "works" });

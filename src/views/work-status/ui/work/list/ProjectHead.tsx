@@ -1,4 +1,4 @@
-import type { HTMLAttributes } from 'react';
+import type { HTMLAttributes, MouseEvent } from 'react';
 import { ChevronDown, Plus, SquareTerminal } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -26,7 +26,7 @@ interface ProjectHeadProps {
   holdsOpen: boolean;
   waiting: number;
   working: number;
-  onOpen: () => void;
+  onOpen: (event: MouseEvent) => void;
   /** What moves it among the others, by the pointer and the keys. Absent where it has no place of its own to move from. */
   moves?: HTMLAttributes<HTMLElement>;
   /** Absent where it has no rows under it. */

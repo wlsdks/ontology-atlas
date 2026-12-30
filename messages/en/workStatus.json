@@ -517,7 +517,8 @@
   "signInLapsed": {
     "says": "Stopped: {name, select, none {the terminal account} other {the {name} account}} is no longer signed in.",
     "press": "Sign in again",
-    "typed": "Press Enter in the terminal to sign in. Once done, send “continue”.",
+    "entered": "Choose how to sign in, in the terminal. Once done, send “continue”.",
+    "unsure": "If /login stands in the terminal, press Enter. If not, type it there.",
     "byHand": "Type /login in the terminal."
   },
   "answerHere": {
