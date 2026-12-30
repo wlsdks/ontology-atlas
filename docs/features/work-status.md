@@ -59,6 +59,7 @@ on the right, under
   under it the branch its own folder is on. A press on it opens that folder's terminals. The
   branch is read again as the window comes back, each minute, and once what ran in one of those terminals is over. A line comes down from the sign:
   an agent that runs in a tab of the project's own folder stands on the line, and each worktree branches off it. The
+  list of sessions is read for the project in front alone, so an agent in a tab of another one shows no row yet. The
   arrow at the name folds a project; a folded one says how many of its agents wait, or
   else work, and is marked while the open row is one of its own. **+** starts a task in it. Inside a
   project the agents of its own folder stand first, then who waits. Each row names the
