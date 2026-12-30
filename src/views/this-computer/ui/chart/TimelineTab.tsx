@@ -13,7 +13,8 @@ import { Plot } from './Plot';
 import { SessionSteps } from './SessionSteps';
 import { STEPS_GAP, STEPS_WIDTH, type TimelineSize } from './timeline-layout';
 import { momentAt, momentsIn, recordOf, windowOf } from './timeline-series';
-import { commitsOf, failuresOf, stepsOf } from './timeline-work';
+import { commitsOf, failuresOf } from './timeline-work';
+import { stepsOf } from '../../model/steps';
 import { WatchList } from './WatchList';
 
 const BYTES_PER_GB = 1024 ** 3;

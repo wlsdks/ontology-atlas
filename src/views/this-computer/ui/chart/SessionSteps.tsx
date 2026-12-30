@@ -6,8 +6,8 @@ import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 import { StepLine } from '@/shared/ui/step-line/step-line';
 import { Area } from '@/shared/ui/surfaces/area';
 import { RunningBar, type SessionHue, useAgeWords } from '@/widgets/work-monitor';
-import type { SessionStep } from './timeline-work';
-import { clock } from './timeline-words';
+import type { SessionStep } from '../../model/steps';
+import { clock } from '../../model/clock';
 
 /** Past the text edges, the time and the word at the right. */
 const SIDES_PX = 130;

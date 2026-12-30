@@ -1,8 +1,7 @@
-import { pidOfAgentKey } from '@/shared/lib/work-status/signals/running-board';
-import type { TrailStep, WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
+import type { WorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
 
-import type { HeldHand } from '@/shared/lib/work-status/signals/step-trail';
 import type { Monitor, MonitorSession } from '@/widgets/work-monitor';
+import type { SessionStep } from '../../model/steps';
 import type { TimeWindow } from './timeline-series';
 
 /** What the sessions did under the line: commands, failed steps, commits and tool uses. */
@@ -14,31 +13,6 @@ export const USE_STEP_MS = 20_000;
 const COMMITS_TOGETHER_MS = 40_000;
 /** A sample's figure is of the time since the one before it. */
 export const SAMPLE_REACH_MS = 5000;
-
-export interface SessionStep {
-  session: MonitorSession;
-  subagent: number | null;
-  step: TrailStep;
-  /** The step the session asks about: it has not begun, so nothing says it ran. */
-  asked: boolean;
-}
-
-const handsOf = (session: MonitorSession, hands: ReadonlyMap<string, HeldHand>): HeldHand[] => {
-  const pid = pidOfAgentKey(session.agent.key);
-  return [...hands.values()].filter(hand => hand.pid === pid);
-};
-
-/** Every step of `sessions` that is still held, newest first. O(steps log steps). */
-export function stepsOf(sessions: readonly MonitorSession[], hands: ReadonlyMap<string, HeldHand>): SessionStep[] {
-  const all = sessions.flatMap(session => {
-    const { ask, liftedBy } = session.agent;
-    return handsOf(session, hands).flatMap(({ subagent, steps }) => {
-      const asked = ask !== null && subagent === (liftedBy?.number ?? null) ? steps.findLast(step => step.endedAtMs === null) : undefined;
-      return steps.map(step => ({ session, subagent, step, asked: step === asked }));
-    });
-  });
-  return all.sort((a, b) => b.step.startedAtMs - a.step.startedAtMs || b.step.seq - a.step.seq);
-}
 
 const ranFor = ({ step }: SessionStep, untilMs: number) => Math.min(step.endedAtMs ?? untilMs, untilMs) - step.startedAtMs;
 /** A command that only waits says nothing of what ran. */

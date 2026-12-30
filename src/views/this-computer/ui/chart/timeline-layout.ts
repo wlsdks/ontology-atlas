@@ -1,5 +1,5 @@
 import type { Moment, Peak, ShownWindow, TimeWindow } from './timeline-series';
-import type { SessionStep } from './timeline-work';
+import type { SessionStep } from '../../model/steps';
 
 /** Where everything on the plot stands, in px from the plot pane's corner. */
 

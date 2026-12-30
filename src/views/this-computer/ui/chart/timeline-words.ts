@@ -5,8 +5,6 @@ import type { TrailStep } from '@/shared/lib/work-status/tauri-work-status';
 import { fitWords } from '@/shared/ui/step-line/fit-words';
 import { textWidth, type TimelineSize } from './timeline-layout';
 
-export const clock = (atMs: number): string => new Date(atMs).toTimeString().slice(0, 8);
-export const clockMinute = (atMs: number): string => clock(atMs).slice(0, 5);
 export const figure = (value: number): string => value.toFixed(1);
 
 export const BODY_PX = 13;

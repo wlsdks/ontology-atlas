@@ -6,8 +6,9 @@ import { StepLine } from '@/shared/ui/step-line/step-line';
 import { type MonitorSession, SessionTile } from '@/widgets/work-monitor';
 import { PLATE_HEIGHT, type PlacedPlate } from './timeline-layout';
 import type { Holder } from './timeline-series';
-import type { SessionStep } from './timeline-work';
-import { clock, figure } from './timeline-words';
+import type { SessionStep } from '../../model/steps';
+import { figure } from './timeline-words';
+import { clock } from '../../model/clock';
 
 export interface PeakWords {
   /** Nobody when no session held a quarter, and on one session's own chart. */

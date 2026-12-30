@@ -5,7 +5,8 @@ import type { TrailStep, WorktreeActivity } from '@/shared/lib/work-status/tauri
 import type { HeldHand } from '@/shared/lib/work-status/signals/step-trail';
 import { FIXTURE_NOW_MS as NOW, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
 import type { MonitorSession } from '@/widgets/work-monitor';
-import { bandsOf, commandIn, commandOfHolders, commitsOf, failuresOf, stepsOf, usesAt, usesOf } from './timeline-work';
+import { bandsOf, commandIn, commandOfHolders, commitsOf, failuresOf, usesAt, usesOf } from './timeline-work';
+import { stepsOf } from '../../model/steps';
 
 const S = 1000;
 const MIN = 60 * S;

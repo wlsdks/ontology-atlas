@@ -7,7 +7,8 @@ import type { PlotFrame } from './timeline-layout';
 import { NAMED_FROM, type Moment } from './timeline-series';
 import type { Unit } from '../../model/chart-choice';
 import { totalOf } from './timeline-work';
-import { clock, figure } from './timeline-words';
+import { figure } from './timeline-words';
+import { clock } from '../../model/clock';
 
 const WIDTH = 264;
 const SESSIONS_NAMED = 5;

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
 import { frameOf, placeBands, placePlates, placeTiles, PLATE_HEIGHT, timeLabelsOf, xOf, yOf } from './timeline-layout';
 import type { Moment, Peak } from './timeline-series';
-import type { SessionStep } from './timeline-work';
+import type { SessionStep } from '../../model/steps';
 
 const window = { fromMs: 0, toMs: 900_000 };
 const frame = frameOf(1088, 808, 4, 'computer');

@@ -12,8 +12,10 @@ import { PeakPlates, PLATE_ROOM } from './PeakPlates';
 import { frameOf, LANE, placeBands, placePlates, placeTiles, textWidth, timeLabelsOf, timeOf, xOf, yOf, type TimelineSize } from './timeline-layout';
 import { holdersOf, momentAt, movedTo, peaksOf, scaleOf, type LoadRecord, type Moment, type MomentMove, type ShownWindow } from './timeline-series';
 import type { Unit } from '../../model/chart-choice';
-import { bandsOf, commandOfHolders, SAMPLE_REACH_MS, usesAt, usesOf, type CommitMark, type SessionStep } from './timeline-work';
-import { BAND_ROOM, BODY_PX, clock, clockMinute, figure, LABEL_PX, useStepWidth } from './timeline-words';
+import { bandsOf, commandOfHolders, SAMPLE_REACH_MS, usesAt, usesOf, type CommitMark } from './timeline-work';
+import type { SessionStep } from '../../model/steps';
+import { BAND_ROOM, BODY_PX, figure, LABEL_PX, useStepWidth } from './timeline-words';
+import { clock, clockMinute } from '../../model/clock';
 
 const WORDS_CLASS = 'pointer-events-none absolute whitespace-nowrap text-label text-[color:var(--color-text-tertiary)]';
 const TICK_OFF_NOW = 17;
