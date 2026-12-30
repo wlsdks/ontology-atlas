@@ -25,5 +25,9 @@
   "fiveHour": "5-hour",
   "weekly": "Weekly",
   "terminalAccount": "Terminal account",
-  "worktreesTitle": "{says, select, none {{count}} other {{count} · {says}}}"
+  "worktreesTitle": "{says, select, none {{count}} other {{count} · {says}}}",
+  "askingCodex": "Asking Codex",
+  "hours": "{count}-hour",
+  "days": "{count}-day",
+  "limit": "Limit"
 }

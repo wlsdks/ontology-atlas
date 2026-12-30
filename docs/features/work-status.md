@@ -399,7 +399,7 @@ website has none.
 
 | Part | What it says | A press |
 |---|---|---|
-| Plan use, at the left | for each Claude account with a figure, how much of its 5-hour and weekly plan is used, the account of new tasks first; one, two or three of them by the width of the window, then **+1**; with no figure yet, what brings the first one: signing in to Claude, or starting work with it | raises the panel of the plans |
+| Plan use, at the left | for each Claude account with a figure, how much of its 5-hour and weekly plan is used, the account of new tasks first; one, two or three of them by the width of the window, then **+1**; with no figure yet, what brings the first one: signing in to Claude, or starting work with it | raises the panel of the plans: every Claude account and, on a Mac that has Codex, a last row for it with the limits its own plan has. Codex is asked as the panel opens, as for [the menu bar](menu-bar.md#plan-use); until it first answers the row says so, and one with no figure says that |
 | **Worktrees** | how many there are, and what is left in them, on hover | opens the worktree board in Work |
 | **This computer** | CPU and memory as shares, and how many ports are open | raises the panel of this computer |
 | **61 GB left on disk**, in Work, only while the disk runs short | the space that is left | raises the same panel |

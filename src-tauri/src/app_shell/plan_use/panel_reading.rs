@@ -4,11 +4,11 @@ use std::pin::pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime};
 
-use agent_programs::plan_use::{Plan, PlanWindow, Plans};
+use agent_programs::plan_use::{CODEX, Plan, PlanWindow, Plans, Used};
 use atlas_contract::Moment;
 use confined_files::{KeptChoice, ReadChoice};
 use futures_util::future::select;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, Runtime};
 use tokio::sync::oneshot;
 use tokio::time::sleep;
 
@@ -42,7 +42,7 @@ pub(super) fn keeps(app: &AppHandle, is_on: bool) {
 }
 
 /// Not where no page ever said it either: then nothing is asked before one does.
-fn is_allowed(app: &AppHandle) -> bool {
+fn is_allowed(app: &AppHandle<impl Runtime>) -> bool {
     let choice = app.try_state::<Choice>();
     choice.is_some_and(|choice| choice.0.kept() == Some(true))
 }
@@ -51,6 +51,17 @@ fn is_allowed(app: &AppHandle) -> bool {
 pub(crate) fn known(app: &AppHandle) -> Vec<Plan> {
     let plans = app.try_state::<Plans>().filter(|_| is_allowed(app));
     plans.map_or_default(|plans| still_running((plans.known)(), now()))
+}
+
+pub(super) fn codex_told(app: &AppHandle<impl Runtime>, asks: bool) -> Option<Used> {
+    let plans = app.try_state::<Plans>().filter(|_| is_allowed(app))?;
+    if asks {
+        (plans.asks)();
+    }
+    let plans = still_running((plans.known)(), now());
+    let codex = plans.into_iter().find(|plan| plan.agent == CODEX)?;
+    // It may have been switched off while it was asked.
+    codex.used.filter(|_| is_allowed(app))
 }
 
 /// Gives what is known at once. `tells` hears it again as the agents answer, and `None` once the person
@@ -135,7 +146,7 @@ fn now() -> Moment {
 
 #[cfg(test)]
 mod tests {
-    use agent_programs::plan_use::{Lasts, Used};
+    use agent_programs::plan_use::Lasts;
 
     use super::*;
 

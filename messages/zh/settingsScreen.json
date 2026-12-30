@@ -35,8 +35,8 @@
   "opensWithMacTurnedOff": "已在系统设置中关闭。按「开」即可前往该设置。",
   "opensWithMacRefused": "macOS 未能更改。请查看 系统设置 › 通用 › 登录项。",
   "opensWithMacKeywords": "登录 启动 自动 菜单栏　login startup launch menu bar",
-  "planUseLabel": "在菜单栏显示用量",
-  "planUseCaption": "打开菜单栏时，Codex 会向 OpenAI 查询。",
+  "planUseLabel": "显示用量",
+  "planUseCaption": "显示在菜单栏，以及左下角用量面板的 Codex 一行。打开时，Codex 会向 OpenAI 查询。",
   "planUseKeywords": "用量 限额 套餐 Claude Codex 菜单栏",
   "viewModeKeywords": "视图模式 开发者 通用 通俗 组件 view mode plain",
   "groups": {

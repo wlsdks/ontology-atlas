@@ -2,7 +2,7 @@ import { useLayoutEffect, type MouseEvent } from 'react';
 import { GitBranch, Monitor, Plug } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import { usePlanUsage } from '@/features/agent-accounts';
+import { useCodexUse, usePlanUsage } from '@/features/agent-accounts';
 import { cn } from '@/shared/lib/cn';
 import { hostPlatformFrom } from '@/shared/lib/desktop-shell/host-platform';
 import { useLoadReadEnabled } from '@/shared/lib/preferences/work-status-preferences';
@@ -43,6 +43,7 @@ export function StatusBar({ isComputerOpen, isOnComputer, isOnTrees, onComputer,
   const work = useWorkInTheBar();
   const isUsageOpen = useIsUsagePanelOpen();
   const plans = usePlanUsage(isUsageOpen);
+  const codex = useCodexUse(isUsageOpen, plans.nowMs);
   // Known without a reading, which nobody asks for while it is off.
   const isUnreadLinux = !isLoadOn && hostPlatformFrom(navigator.userAgent) === 'linux';
   useLayoutEffect(() => {
@@ -52,7 +53,7 @@ export function StatusBar({ isComputerOpen, isOnComputer, isOnTrees, onComputer,
   }, []);
   return (
     <>
-    <UsagePanel accounts={plans.listed} nowMs={plans.nowMs} onManageAccounts={onManageAccounts} />
+    <UsagePanel accounts={plans.listed} codex={codex} nowMs={plans.nowMs} onManageAccounts={onManageAccounts} />
     <section aria-label={t('label')} data-testid="status-bar" className="z-10 flex flex-none items-center justify-between gap-4 bg-[color:var(--color-canvas)] px-2 text-label leading-label text-[color:var(--color-text-tertiary)]" style={{ height: HEIGHT_PX }}>
       <PlanUsageLine plans={plans} isOpen={isUsageOpen} onPress={once(usagePanel.toggle)} />
       <span className="ml-auto flex flex-none items-center gap-1">
