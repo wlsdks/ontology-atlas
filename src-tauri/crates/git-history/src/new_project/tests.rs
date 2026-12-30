@@ -158,7 +158,8 @@ fn a_clone_that_fails_leaves_no_folder_and_a_folder_already_there_is_not_touched
     let _scope = EnforcedScope::granting(&[]);
     let projects = NewProjects::default();
     let copy = base.join("copy");
-    let gone = Address::of_folder(&base.join("no-such-repository"));
+    // From the folder of the clone: Git on Windows reads the `:` of a whole path as the end of a host.
+    let gone = Address::of_folder(Path::new("../no-such-repository"));
     let failed = with_turn(|turn| cloned(turn, &projects, &gone, &copy));
     assert_eq!(failed, Err(NewProjectFailure::GitRefused));
     assert!(!copy.exists() && !is_source_granted(&copy));
