@@ -1,6 +1,5 @@
 import type { VaultDoc } from '@/entities/docs-vault';
-import type { RecentChange, WikiPlace } from '@/shared/contract/wiki';
-import { groupedBy } from '@/shared/lib/grouped-by';
+import type { WikiPlace } from '@/shared/contract/wiki';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
 import { normalizeForMatch } from '@/shared/lib/search-match/normalize-for-match';
 
@@ -9,9 +8,11 @@ export interface WikiPart {
   /** What the address names it by: the concept's slug, or the folder's path. */
   key: string;
   place: WikiPlace;
+  /** What it is called in full: a folder by its whole path. */
   name: string;
-  /** The domain it belongs to, or the first folders of its path. */
+  /** The domain it belongs to; empty without one, and for a folder. */
   group: string;
+  /** What holds it: the domain, or the folder above. */
   groupName: string;
   definition: string | null;
 }
@@ -45,54 +46,112 @@ export function conceptParts(docs: readonly VaultDoc[], locale: string, noGroup:
   return parts.sort(byName(locale));
 }
 
-const headOf = (path: string, names: number) => path.split('/').slice(0, names).join('/');
-
-/** Folders that hold code, by path: those that share their first two names are a group, or else their first; one alone stands with the others. */
-export function folderParts(folders: readonly string[], locale: string, words: { topFolder: string; otherFolders: string }): WikiPart[] {
-  const byTwo = groupedBy(folders, (path) => headOf(path, 2));
-  const lone = folders.filter((path) => byTwo.get(headOf(path, 2))!.length === 1);
-  const byOne = groupedBy(lone, (path) => headOf(path, 1));
-  const groupOf = (path: string) => {
-    if (byTwo.get(headOf(path, 2))!.length > 1) return headOf(path, 2);
-    return byOne.get(headOf(path, 1))!.length > 1 ? headOf(path, 1) : '';
-  };
-  const parts = folders.map((path): WikiPart => {
-    const group = groupOf(path);
-    const name = path === '.' ? words.topFolder : group === '' || path === group ? path : path.slice(group.length + 1);
-    return { key: path, place: { kind: 'folder', path }, name, group, groupName: group || words.otherFolders, definition: null };
-  });
-  return parts.sort(byName(locale));
+/** The folders that hold code, by path. */
+export function folderParts(folders: readonly string[], locale: string, topFolder: string): WikiPart[] {
+  const { compare } = new Intl.Collator(locale, { numeric: true });
+  return folders
+    .map((path): WikiPart => ({
+      key: path,
+      place: { kind: 'folder', path },
+      name: path === '.' ? topFolder : path,
+      group: '',
+      groupName: path.slice(0, Math.max(0, path.lastIndexOf('/'))),
+      definition: null,
+    }))
+    .sort((one, other) => Number(one.key === '.') - Number(other.key === '.') || compare(one.key, other.key));
 }
 
-export type ListItem =
-  | { kind: 'group'; key: string; name: string; count: number }
-  /** `isAfterDays`: the first without a day below those that have one. */
-  | { kind: 'part'; key: string; part: WikiPart; isAfterDays: boolean }
-  /** `next`: the part that the press shows first. */
-  | { kind: 'all'; key: string; group: string; count: number; next: string };
+/** A row of the tree: a part, what holds parts, or a folder that is both. */
+export interface WikiNode {
+  key: string;
+  name: string;
+  mark: 'domain' | 'part' | 'folder';
+  part: WikiPart | null;
+  children: WikiNode[];
+  /** The parts below it. */
+  count: number;
+}
 
-/** How many parts of a group stand before its rest is asked for, and up to how many it is always whole. */
-const FEW = 3;
-const MOST_WHOLE = 6;
+/** The parts under their domains, those without one last; folders under the folders above them. */
+export function treeOf(parts: readonly WikiPart[]): WikiNode[] {
+  return parts.some(({ place }) => place.kind === 'folder') ? folderTree(parts) : domainTree(parts);
+}
 
-/** Where each part stands among those that changed, the newest first. */
-export const newestFirst = (recent: readonly RecentChange[]): ReadonlyMap<string, number> =>
-  new Map(recent.flatMap(({ part, change }, at) => (change.committedAt === null ? [] : [[keyOfPlace(part), at] as const])));
+function domainTree(parts: readonly WikiPart[]): WikiNode[] {
+  const roots: WikiNode[] = [];
+  const domains = new Map<string, WikiNode>();
+  for (const part of parts) {
+    const row: WikiNode = { key: part.key, name: part.name, mark: 'part', part, children: [], count: 0 };
+    if (part.group === '') {
+      roots.push(row);
+      continue;
+    }
+    let domain = domains.get(part.group);
+    if (!domain) {
+      domain = { key: part.group, name: part.groupName, mark: 'domain', part: null, children: [], count: 0 };
+      domains.set(part.group, domain);
+      roots.push(domain);
+    }
+    domain.children.push(row);
+    domain.count += 1;
+  }
+  return roots;
+}
 
-/** The rows of the list: in each group the parts that changed last, then the others by name. A large group shows a few until its rest is asked for. */
-export function listItems(parts: readonly WikiPart[], newness: ReadonlyMap<string, number>, unfolded: ReadonlySet<string>, opened: string | null): ListItem[] {
-  const at = ({ key }: WikiPart) => newness.get(key) ?? Number.MAX_SAFE_INTEGER;
-  return [...groupedBy(parts, ({ group }) => group)].flatMap(([group, its]): ListItem[] => {
-    const ordered = [...its].sort((one, other) => at(one) - at(other));
-    const isWhole = its.length <= MOST_WHOLE || unfolded.has(group);
-    const shown = isWhole ? ordered : ordered.filter(({ key }, place) => place < FEW || key === opened);
-    const undated = isWhole ? ordered.findIndex(({ key }) => !newness.has(key)) : -1;
-    const next = ordered.find((part) => !shown.includes(part));
-    return [
-      { kind: 'group', key: `group ${group}`, name: its[0]!.groupName, count: its.length },
-      ...shown.map((part, place): ListItem => ({ kind: 'part', key: part.key, part, isAfterDays: place > 0 && place === undated })),
-      ...(next ? [{ kind: 'all', key: `all ${group}`, group, count: its.length, next: next.key } satisfies ListItem] : []),
-    ];
+function folderTree(parts: readonly WikiPart[]): WikiNode[] {
+  const top: WikiNode = { key: '', name: '', mark: 'folder', part: null, children: [], count: 0 };
+  const byPath = new Map([['', top]]);
+  const at = (path: string): WikiNode => {
+    const known = byPath.get(path);
+    if (known) return known;
+    const cut = path.lastIndexOf('/');
+    const node: WikiNode = { key: path, name: path.slice(cut + 1), mark: 'folder', part: null, children: [], count: 0 };
+    byPath.set(path, node);
+    at(path.slice(0, Math.max(0, cut))).children.push(node);
+    return node;
+  };
+  for (const part of parts) {
+    const node = at(part.key);
+    node.part = part;
+    if (part.key === '.') node.name = part.name;
+  }
+  return top.children.map(settled);
+}
+
+/** Joins a folder that holds one folder and no code to that folder, and counts what is below. */
+function settled(node: WikiNode): WikiNode {
+  const children = node.children.map(settled);
+  const [only] = children;
+  if (node.part === null && children.length === 1 && only) return { ...only, name: `${node.name}/${only.name}` };
+  return { ...node, children, count: children.reduce((sum, child) => sum + child.count + Number(child.part !== null), 0) };
+}
+
+/** Up to how many parts the list stands unfolded whole. */
+const MOST_WHOLE = 12;
+
+/** The rows that hold `key`, from the outermost in. */
+export function holdersOf(tree: readonly WikiNode[], key: string | null): string[] {
+  if (key === null) return [];
+  for (const node of tree) {
+    if (node.key === key) return [];
+    if (node.children.some((child) => child.key === key)) return [node.key];
+    const inner = holdersOf(node.children, key);
+    if (inner.length > 0) return [node.key, ...inner];
+  }
+  return [];
+}
+
+export interface TreeRow {
+  node: WikiNode;
+  depth: number;
+  isUnfolded: boolean;
+}
+
+/** The rows that are seen. `turned` holds what the person, or an opened part, folded or unfolded. */
+export function rowsOf(tree: readonly WikiNode[], turned: ReadonlyMap<string, boolean>, partCount: number, depth = 0): TreeRow[] {
+  return tree.flatMap((node) => {
+    const isUnfolded = node.children.length > 0 && (turned.get(node.key) ?? partCount <= MOST_WHOLE);
+    return [{ node, depth, isUnfolded }, ...(isUnfolded ? rowsOf(node.children, turned, partCount, depth + 1) : [])];
   });
 }
 

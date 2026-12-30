@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
+import { cn } from '@/shared/lib/cn';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { CloseButton } from '@/shared/ui/controls/close-button';
 import { RowDisclosure } from '@/shared/ui/controls/row-disclosure';
@@ -85,8 +86,9 @@ export function NewWorktreeForm({ form, task, presses, titleId, makingSinceMs = 
           </div>
         )}
       </RowDisclosure>
-      {note === null ? null : (
-        <div className="flex items-center gap-2.5 break-keep px-1 pt-3 text-body leading-body text-[color:var(--color-text-secondary)]">
+      {/* Over rows its place is kept: a line that comes at a press would move them under the hand. */}
+      {note === null ? (below && !isUnplaced ? <div aria-hidden className="h-7.5" /> : null) : (
+        <div className={cn('flex items-center gap-2.5 break-keep px-1 text-body leading-body text-[color:var(--color-text-secondary)]', below ? 'min-h-7.5 pt-2.5' : 'pt-3')}>
           <div data-testid="new-worktree-note">{note}</div>
           {form.lacksAgent && !isMaking ? <AgentsLink door="setUp" /> : null}
         </div>

@@ -36,7 +36,7 @@ export function ListHead({ projects, onChooseFolder }: { projects: readonly Pick
         <Choice role="menuitemradio" isOn={order === 'waiting'} onPress={() => taskOrder.write('waiting')}>{t('list.waitingFirst')}</Choice>
         <Choice role="menuitemradio" isOn={order === 'newest'} onPress={() => taskOrder.write('newest')}>{t('list.newestFirst')}</Choice>
         <div role="separator" className={menuRule('app')} />
-        {projects.length > 1 ? (
+        {projects.length > 1 || projects.some(({ path }) => hidden.includes(path)) ? (
           <>
             <GroupLabel>{t('list.shownProjects')}</GroupLabel>
             {projects.map(({ path, name }) => <Choice key={path} role="menuitemcheckbox" isOn={!hidden.includes(path)} title={path} onPress={() => hiddenProjects.toggle(path)}>{name}</Choice>)}

@@ -81,7 +81,7 @@ function FileRow({ file, name, isNow, isInPart, presses }: { file: ChangedFile; 
 }
 
 /** A concept by its title, a folder by its last name, or by its whole path where two would read the same. */
-function usePlaceName(places: readonly PlaceOf[], titleOf: (note: string) => string): (of: PlaceOf) => string {
+export function usePlaceName(places: readonly PlaceOf[], titleOf: (note: string) => string): (of: PlaceOf) => string {
   const t = useTranslations('workStatus.startWork.pane');
   const plain = (of: PlaceOf) => {
     if (of.kind === 'folder') return of.folder === '' ? t('top') : t('folderOf', { name: lastNameOf(of.folder) });

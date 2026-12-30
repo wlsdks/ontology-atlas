@@ -20,10 +20,11 @@ async function stop(terminal: string): Promise<StopBecame> {
   return became.kind === 'not-done' ? { kind: 'refused', code: became.failure.code } : became;
 }
 
-/** Types a command of the program into its input line, past the box and what is written there. Rust leaves the Enter to the person. `false`: nothing stands there. */
-export async function typeCommand(terminal: string, command: string): Promise<boolean> {
+/** Enters a command of the program at its input line, past the box and what is written there. `unsure`: it may stand there without its Enter; `refused`: nothing was typed. */
+export async function enterCommand(terminal: string, command: string): Promise<'entered' | 'unsure' | 'refused'> {
   const became = await send({ terminal, id: crypto.randomUUID(), text: command, limit: 'follows' });
-  return became.kind === 'typed-only';
+  if (became.kind === 'command-entered') return 'entered';
+  return became.kind === 'refused' || became.kind === 'needs-new-start' ? 'refused' : 'unsure';
 }
 
 /** This page's boxes: leaving a conversation, a task or the screen and coming back finds what was written. */

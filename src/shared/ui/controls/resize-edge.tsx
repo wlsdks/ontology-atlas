@@ -28,7 +28,7 @@ export interface ResizeEdgeProps {
 export function ResizeEdge({ side, width, min, max, usual, label, hint, testId, onWidth, onCommit }: ResizeEdgeProps) {
   const [isDragged, setIsDragged] = useState(false);
   /** From where the drag began: relative movement is what keeps the edge from jumping. */
-  const drag = useRef<{ x: number; from: number; to: number } | null>(null);
+  const drag = useRef<{ x: number; from: number; to: number | null } | null>(null);
   const widens = side === 'right' ? 1 : -1;
 
   const end = (event: PointerEvent<HTMLDivElement>) => {
@@ -37,7 +37,8 @@ export function ResizeEdge({ side, width, min, max, usual, label, hint, testId, 
     drag.current = null;
     setIsDragged(false);
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
-    onCommit(dragged.to);
+    // A press that moved nothing keeps what was kept: a narrow window may show less of it.
+    if (dragged.to !== null) onCommit(dragged.to);
   };
   const onKeyDown = (event: KeyboardEvent) => {
     const by = event.key === 'ArrowRight' ? STEP_PX : event.key === 'ArrowLeft' ? -STEP_PX : 0;
@@ -61,14 +62,16 @@ export function ResizeEdge({ side, width, min, max, usual, label, hint, testId, 
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         event.preventDefault();
-        drag.current = { x: event.clientX, from: width, to: width };
+        drag.current = { x: event.clientX, from: width, to: null };
         setIsDragged(true);
         // A fast drag would otherwise leave the edge, and the panel stop following the hand.
         event.currentTarget.setPointerCapture(event.pointerId);
       }}
       onPointerMove={(event) => {
         if (!drag.current) return;
-        drag.current.to = drag.current.from + (event.clientX - drag.current.x) * widens;
+        const by = event.clientX - drag.current.x;
+        if (by === 0 && drag.current.to === null) return;
+        drag.current.to = drag.current.from + by * widens;
         onWidth(drag.current.to);
       }}
       onPointerUp={end}

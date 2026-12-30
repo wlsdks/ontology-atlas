@@ -517,7 +517,8 @@
   "signInLapsed": {
     "says": "Stopped: {name, select, none {the terminal account} other {the {name} account}} is no longer signed in.",
     "press": "Sign in again",
-    "typed": "Press Enter in the terminal to sign in. Once done, send “continue”.",
+    "entered": "Choose how to sign in, in the terminal. Once done, send “continue”.",
+    "unsure": "If /login stands in the terminal, press Enter. If not, type it there.",
     "byHand": "Type /login in the terminal."
   },
   "answerHere": {
@@ -1003,13 +1004,17 @@
       "shrink": "Back to the start page",
       "chooseAccount": "Choose account",
       "chooseAccountFirst": "The account this project used is not on the list. Choose an account to start.",
-      "goOnTitle": "Open tickets and branches",
       "wordsReplaced": "Your text was replaced with ticket {ticket}",
-      "goOnTicket": "Open points of ticket {ticket}",
-      "goOnPoints": "{count, number}",
-      "goOnBranch": "Branch not in {base} yet",
       "goOnCommits": "{count, plural, one {# commit} other {# commits}}",
-      "goOnWords": "Finish the open points of ticket {ticket}: {title}"
+      "goOnWords": "Finish the open points of ticket {ticket}: {title}",
+      "recent": "Recent work",
+      "toGoOn": "To continue",
+      "finished": "Finished",
+      "open": "Open",
+      "leftPoints": "{count, number} open",
+      "openPoints": "Open points",
+      "ticket": "Ticket {ticket}",
+      "more": "Show {count, number} more"
     },
     "list": {
       "projects": "Projects",

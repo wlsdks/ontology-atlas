@@ -214,6 +214,8 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
   const listeners = new Set<() => void>();
   const terminals = new Map<string, Shown>();
   let lastLook: ListLook | null = null;
+  /** The rows as the person sees them: under their projects, in the order they chose. */
+  let seenRows: readonly string[] = [];
   /** The terminal the person last typed in, until something else on the screen has the focus. */
   let focused: string | null = null;
   /** Terminals Claude Code left that were closed; Rust lists them on, with what they last showed. */
@@ -332,7 +334,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
   }
   /** The task under `id` in the list, or the one over it: where the eye is once its row is gone. */
   function besideInList(id: string): string {
-    const order = lastLook?.order ?? [];
+    const order = seenRows.includes(id) ? seenRows : (lastLook?.order ?? []);
     const at = order.indexOf(id);
     const listed = new Set(state.tasks?.map((task) => task.id).filter((task) => task !== id && state.takenOffAtMs[task] === undefined));
     return [...order.slice(at + 1), ...order.slice(0, Math.max(at, 0)).reverse()].find((key) => listed.has(key)) ?? NEW_TASK;
@@ -703,6 +705,9 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     numberOf: (terminal: string): number => numbers.get(terminal) ?? 1,
     /** How the list last stood, for coming back before Monitor has read who waits. */
     lastLook: () => lastLook,
+    sawRows(order: readonly string[]) {
+      seenRows = order;
+    },
     keepLook(look: ListLook) {
       const { branch, goesOnWith, model, rules, place } = boxOf(state.boxes, NEW_TASK);
       // A branch was named or chosen for one project, where another may need or have a different one.

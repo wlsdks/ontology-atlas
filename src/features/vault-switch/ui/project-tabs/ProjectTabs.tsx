@@ -103,7 +103,7 @@ function TabRow({ projects, onNew }: { projects: ProjectTabsState; onNew: () => 
   const standing = tabs.filter(({ key }) => isShown(key));
   const hidden = tabs.filter(({ key }) => !isShown(key));
   const keys = standing.map(({ key }) => key);
-  const { draggedKey, offsetOf, handlersOf, wasDragged } = useLineDrag({ axis: 'x', keys, nodes: tabNodes, gapPx: GAP_PX, onArrange: arrange });
+  const { draggedKey, offsetOf, handlersOf, endsDrag } = useLineDrag({ axis: 'x', keys, nodes: tabNodes, gapPx: GAP_PX, onArrange: arrange });
 
   useLayoutEffect(() => {
     if (openTab) takePassedFocus(openTab);
@@ -183,7 +183,7 @@ function TabRow({ projects, onNew }: { projects: ProjectTabsState; onNew: () => 
                   {...handlersOf(tab.key)}
                   onClick={(event) => {
                     if ((event.target as Element).closest('[data-tab-close]')) closeTab(tab.key);
-                    else if (!wasDragged.current) open(tab.key);
+                    else if (!endsDrag(event)) open(tab.key);
                   }}
                   onAuxClick={(event) => {
                     if (event.button === 1) closeTab(tab.key);
