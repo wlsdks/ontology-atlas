@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
@@ -9,11 +9,13 @@ import { listDirectory, readText, realPath } from './fake-filesystem.mjs';
 import { GIT_STORE_LEFT_OUT, makeGitStore } from './git-store.mjs';
 import { organizationAnswers, organizationFolder } from './organization-folder.mjs';
 import { makeBridge } from './native-bridge.mjs';
-import { loadSitePictures } from './work/load-capture-scenes.mjs';
+import { loadExampleOnly } from './work/load-capture-scenes.mjs';
 import wireCases from '../../../tests/fixtures/map-wire-cases.json' with { type: 'json' };
 import { changeEntry, gitHistory, relativeTime } from './repo-history.mjs';
 import { STORE_CODE_FIRST } from './store-code.mjs';
 import { STORE_CONCEPTS, STORE_FIRST_COMMIT_AT, makeStoreRepository } from './store-repository.mjs';
+
+const exampleOnly = await loadExampleOnly();
 
 describe('fake roots', () => {
   it('maps the fake vault root to docs/ontology and the fake source root to the repository', () => {
@@ -218,14 +220,14 @@ describe('the Git picture', () => {
   });
 });
 
-describe("the website's Overview pictures", () => {
-  it('are the ones the capture makes or the app gave, in both languages, each with its size', async () => {
-    const { SITE_LOCALES, SITE_SCENES, TAKEN_IN_THE_APP } = await loadSitePictures();
-    const folder = path.join(REPO, 'public/gateway/overview');
-    const names = [...SITE_SCENES.flatMap(({ pictures }) => Object.keys(pictures)), ...Object.keys(TAKEN_IN_THE_APP)].sort();
-    assert.equal(new Set(names).size, names.length);
-    assert.deepEqual(Object.keys(JSON.parse(readFileSync(path.join(folder, 'sizes.json'), 'utf8'))).sort(), names);
-    const files = names.flatMap((name) => SITE_LOCALES.map((locale) => `${name}.${locale}.webp`));
-    assert.deepEqual(readdirSync(folder).filter((file) => file.endsWith('.webp')).sort(), files.sort());
+describe('what a picture may hold', () => {
+  const { foreignIn } = exampleOnly;
+  const own = ['maria', '/Users/maria', 'maria-mac', 'fix/secret-thing'];
+  it('finds the names of this computer, whole words in any case', () => {
+    assert.deepEqual(foreignIn('Last run by Maria on fix/secret-thing', own), ['maria', 'fix/secret-thing']);
+    assert.deepEqual(foreignIn('marianne wrote it', own), []);
+  });
+  it('lets the example’s home through and no other', () => {
+    assert.deepEqual(foreignIn('/Users/dana/dev/shop and /Users/someone/dev', own), ['/Users/someone']);
   });
 });

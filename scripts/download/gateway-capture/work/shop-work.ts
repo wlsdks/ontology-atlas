@@ -8,8 +8,7 @@ import type { OpenOptions, Activity, Row } from "../../../../tests/e2e/work-stat
 import { shopTalk, step, stepBody } from "../../../../tests/e2e/work-talk-fixture";
 
 import { CAPTURED_AT } from "./app-page";
-import { siteWordsOf } from "./site-words";
-import type { CaptureLocale, CaptureWords } from "./words";
+import { wordsOf, type CaptureLocale, type CaptureWords } from "./words";
 
 type ShopTask = "ship" | "refund" | "search" | "stock";
 
@@ -27,7 +26,7 @@ const HOUR_MS = 3_600_000;
 
 /** The two Claude accounts of the shop: the terminal's, where its tasks run, and the one new tasks open on. */
 export function shopAccounts(locale: CaptureLocale): AccountRow[] {
-  const { work, own } = siteWordsOf(locale);
+  const { work, own } = wordsOf(locale).accounts;
   const limit = (percent: number, hours: number) => ({ percent, resetsAt: CAPTURED_AT + hours * HOUR_MS });
   const account = (id: string, name: string, address: string, five: number, week: number, opensNewTasks: boolean): AccountRow => ({
     id, name, address, folder: id === "computer" ? null : `/Users/dana/.claude-${id}`, shellDecides: false, isSignedOut: false, folderIsThere: true, opensNewTasks, usedIn: [],
@@ -45,11 +44,11 @@ export interface ShopWork {
 type TalkLine = TalkView["lines"][number];
 
 /** Four tasks in a small online store: one finished with a report, one that waits for an answer, two that run. */
-export function shopWork(locale: CaptureLocale, words: CaptureWords["shop"], now: number, isShipDone = true): ShopWork {
+export function shopWork(locale: CaptureLocale, words: CaptureWords["shop"], now: number): ShopWork {
   const ago = (seconds: number) => new Date(now - seconds * 1000).toISOString();
   const runs = (command: string, startedAgoS: number) => [{ words: command.split(" "), startedAgoS, endedAgoS: null }];
   const samples: SampleSession[] = [
-    inAtlas({ branch: "fix/free-shipping", pid: 501, name: words.ship, state: isShipDone ? "replied" : "working", steps: isShipDone ? [{ words: ["pnpm", "test"], startedAgoS: 300, endedAgoS: 200 }] : runs("pnpm test", 12) }),
+    inAtlas({ branch: "fix/free-shipping", pid: 501, name: words.ship, state: "replied", steps: [{ words: ["pnpm", "test"], startedAgoS: 300, endedAgoS: 200 }] }),
     inAtlas({
       branch: "feat/refund-order-number", pid: 502, name: words.refund, state: "waitingApproval",
       steps: runs(MAIL_COMMAND, 100),
@@ -66,8 +65,8 @@ export function shopWork(locale: CaptureLocale, words: CaptureWords["shop"], now
   };
   const standings: AgentStanding[] = tasks.map((task, index) => ({
     task: task.id, terminal: `terminal-${501 + index}`, hears: "yes",
-    stands: task.id === ship ? (isShipDone ? "answered" : "works") : task.id === refund ? "asks" : "works",
-    turnEndedAt: task.id === ship && isShipDone ? ago(FINISHED_AGO_S) : null,
+    stands: task.id === ship ? "answered" : task.id === refund ? "asks" : "works",
+    turnEndedAt: task.id === ship ? ago(FINISHED_AGO_S) : null,
   }));
   const talks = talksOf(locale, words, now);
   const refundTalk: TalkView = {
@@ -80,10 +79,10 @@ export function shopWork(locale: CaptureLocale, words: CaptureWords["shop"], now
     options: {
       system: "macos", root: SHOP_ROOT, sessions: world.sessions, tasks, standings,
       asks: [ask],
-      ends: isShipDone ? [endOf(ship, words, now)] : [],
+      ends: [endOf(ship, words, now)],
       changes: changesOfShop(ship, search, words),
       files: SHOP_TEXTS,
-      talks: { "terminal-501": isShipDone ? talks.ship : stillAtWork(talks.ship, now), "terminal-502": refundTalk, "terminal-503": talks.search, "terminal-504": talks.stock },
+      talks: { "terminal-501": talks.ship, "terminal-502": refundTalk, "terminal-503": talks.search, "terminal-504": talks.stock },
       load: {
         status: "read", sessions: {}, ports: null, outsidePrograms: null, weights: [],
         mac: SHOP_MAC,
@@ -171,17 +170,6 @@ function talksOf(locale: CaptureLocale, words: CaptureWords["shop"], now: number
       did("s2", "Edit", "change", "src/orders/list.mjs", 600, { added: 2, removed: 1 }), did("s3", "Edit", "change", "src/shown.mjs", 500, { added: 1, removed: 1 }), running(SEARCH_TESTS),
     ], "works", 700, { files: 2, added: 3, removed: 2 }),
     stock: open([asked(words.stockAsked, 60), said("w1", words.stockBegins, 50), running(STOCK_SEARCH)], "works", 60),
-  };
-}
-
-/** The same conversation before its last words: the tests run. */
-function stillAtWork(ship: TalkView, now: number): TalkView {
-  const ago = (seconds: number) => new Date(now - seconds * 1000).toISOString();
-  const lines = ship.lines.filter(({ id }) => id !== "w3");
-  return {
-    ...ship, stands: "works", lastHeardAt: ago(3),
-    lines: [...lines, { id: "live", turn: "one", saidAt: ago(12), body: stepBody(step("Bash", "run", "pnpm test"), "runs", ago(12), null) }],
-    turns: [{ ...ship.turns[0]!, endedAt: null, ended: null }],
   };
 }
 
