@@ -8,7 +8,7 @@ license = "MIT"
 publish = false
 
 [package.metadata.atlas]
-kind = "rule"
+kind = "foundation"
 domain = "repository"
 stands_on = []
 
