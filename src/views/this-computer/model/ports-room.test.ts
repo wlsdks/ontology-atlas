@@ -20,6 +20,12 @@ describe('the room of the ports list', () => {
     expect(roomOf(list(942), false, { servers: 5, worktrees: 12, hasFold: true, common: 2, apps: [3, 9, 1, 1] }).columns).toBe(2);
   });
 
+  it('never pairs worktrees where a port would lie on the next name', () => {
+    const rows = { ...ROWS, worktrees: 8 };
+    expect(roomOf({ width: 659, height: 400 }, true, rows).columns).toBe(1);
+    expect(roomOf({ width: 660, height: 400 }, true, rows).columns).toBe(2);
+  });
+
   it('names more ports only with what every row and strip at its most leaves', () => {
     const rows = { ...ROWS, worktrees: 3 };
     const most = 40 + 4 * 68 + 2 * 56 + 3 * 50 + 44 + 3 * 44;

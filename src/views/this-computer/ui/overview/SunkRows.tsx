@@ -5,11 +5,11 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import type { PortRow } from '@/shared/lib/work-status/tauri-work-status';
 import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
-import { NOTHING, sumOf, useProgramName, type Facts, type ProgramFacts, type Uses } from '@/widgets/work-monitor';
+import { sumOf, useProgramName, type Facts, type ProgramFacts, type Uses } from '@/widgets/work-monitor';
 
-import { heaviestGb, SYSTEM, type Held } from '../../model/glance';
+import { SYSTEM } from '../../model/glance';
 import { Box, QUIET, rowClass, Strip } from '../frame/Box';
-import { FigureHeads, Figures, isWalkedTo, Name, Toggle } from './cells';
+import { FigureHeads, Figures, isWalkedTo, MemoryBar, Name, Toggle } from './cells';
 import { ProgramIcon } from './program-icon';
 
 const HEIGHTS = { least: 32, most: 45 };
@@ -44,9 +44,7 @@ function SunkRow({ id, testId, lights, sign, name, fact, uses, most, ink, isLast
         {typeof fact === 'string' ? <span className={cn('truncate [grid-area:fact] @max-[860px]/list:hidden', QUIET)}>{fact}</span> : fact}
         <Figures uses={uses} />
         {uses === null ? null : (
-          <span aria-hidden className="relative h-3.5 [grid-area:lane]">
-            {uses.gb < NOTHING ? null : <i data-testid="computer-memory-bar" className="absolute inset-0 min-w-0.5 transition-[clip-path] duration-(--motion-slow) ease-(--motion-ease) motion-reduce:transition-none" style={{ background: ink, clipPath: `inset(0 min(calc(100% - 2px), ${(1 - Math.min(1, uses.gb / most)) * 100}%) 0 0 round var(--radius-micro))` }} />}
-          </span>
+          <MemoryBar gb={uses.gb} most={most} ink={ink} />
         )}
       </div>
     </li>
@@ -68,7 +66,8 @@ function portsBy(rows: readonly PortRow[] | null): (program: ProgramFacts['progr
 
 export interface SunkRowsProps {
   facts: Facts;
-  held: Held;
+  /** The memory of the heaviest row, which has the longest bar. */
+  most: number;
   /** No strip above names the columns yet. */
   needsHeads: boolean;
   /** What has a row, in its order: `SYSTEM` or the key of a program. */
@@ -82,11 +81,10 @@ export interface SunkRowsProps {
 }
 
 /** What runs outside the sessions of this page: agents in other folders, then macOS and the programs, the heaviest first. */
-export function SunkRows({ facts, held, needsHeads, order, ports, areAgentsOpen, onAgents, showsAll, onAll, onLight }: SunkRowsProps) {
+export function SunkRows({ facts, most, needsHeads, order, ports, areAgentsOpen, onAgents, showsAll, onAll, onLight }: SunkRowsProps) {
   const t = useTranslations('workStatus');
   const own = useTranslations('thisComputer');
   const nameOf = useProgramName();
-  const most = heaviestGb(facts, held);
   const portsOf = portsBy(ports);
   const lit = { most, onLight };
   const agents = areAgentsOpen ? facts.agents : facts.agents.slice(0, AGENTS_SHOWN);

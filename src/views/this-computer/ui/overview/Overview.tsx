@@ -7,10 +7,11 @@ import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
 import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
 import type { LoadRead } from '@/shared/lib/work-status/tauri-work-status';
 import { Button } from '@/shared/ui';
-import { factsOf, useFrozen, useRoundAge, useShownReading, useToldFacts, type DiskRun, type Monitor, type SessionFacts } from '@/widgets/work-monitor';
+import { factsOf, sumOf, useFrozen, useRoundAge, useShownReading, useToldFacts, type DiskRun, type Monitor, type SessionFacts } from '@/widgets/work-monitor';
 
 import type { Chart } from '../../model/chart-choice';
-import { DEED_ROW, deedRoom, endedLately, holdGlance, NOTHING_HELD, OVER_THE_ROWS, programRoom, sessionGroupsOf, sessionsAlone, SYSTEM } from '../../model/glance';
+import { DEED_ROW, deedRoom, endedLately, heaviestGb, holdGlance, NOTHING_HELD, OVER_THE_ROWS, programRoom, sessionGroupsOf, sessionsAlone, SYSTEM } from '../../model/glance';
+import { glanceSizesOf } from '../../model/glance-sizes';
 import { BOX_PADDING } from '../../model/heights';
 import { leadsPast } from '../../model/lane-words';
 import { momentAt, windowOf } from '../../model/record';
@@ -30,12 +31,6 @@ import { EndedBox, SessionBox } from './SessionRows';
 import { SunkRows } from './SunkRows';
 import { TopBox } from './TopBox';
 
-/** `computer-columns`: under this the rows fold, and their lanes begin further left. */
-const FOLDS_UNDER = 860;
-const LANE_FROM = { full: 562, folded: 412 };
-/** From the list's right edge to its lanes, and from a lane's ends to its first and last moment. */
-const LANE_OFF_THE_END = 14;
-const TIME_IN_LANE = 8;
 const CHART_TOP = 14;
 /** A block begins this far over the middle of its row. */
 const BLOCK_UP = 11;
@@ -72,23 +67,21 @@ function Reading() {
 function useListWidth() {
   const inside = useRef<HTMLDivElement>(null);
   const width = useBox(inside)?.width ?? 0;
-  const isFolded = width > 0 && width < FOLDS_UNDER;
-  const timeFrom = LANE_FROM[isFolded ? 'folded' : 'full'] + TIME_IN_LANE;
-  return { inside, isFolded, timeFrom, timeWidth: Math.max(0, width - timeFrom - TIME_IN_LANE - LANE_OFF_THE_END), width };
+  return { inside, width, ...glanceSizesOf(width) };
 }
 
-const List = ({ inside, onPointed, children }: { inside: React.RefObject<HTMLDivElement | null>; onPointed?: (isPointed: boolean) => void; children: ReactNode }) => (
-  <div ref={inside} data-testid="computer-overview" className="relative flex flex-auto flex-col" onPointerEnter={() => onPointed?.(true)} onPointerLeave={() => onPointed?.(false)}>{children}</div>
+const List = ({ inside, isBarsOnly, onPointed, children }: { inside: React.RefObject<HTMLDivElement | null>; isBarsOnly: boolean; onPointed?: (isPointed: boolean) => void; children: ReactNode }) => (
+  <div ref={inside} data-testid="computer-overview" data-bars-only={isBarsOnly || undefined} className="relative flex flex-auto flex-col" onPointerEnter={() => onPointed?.(true)} onPointerLeave={() => onPointed?.(false)}>{children}</div>
 );
 
 /** The page before it is known which folder it reads by: what is known already, in its place. */
 export function OverviewToCome({ minutes }: { minutes: 5 | 15 }) {
   const own = useTranslations('thisComputer');
   const told = useToldFacts();
-  const { inside, isFolded } = useListWidth();
+  const { inside, track, isBarsOnly } = useListWidth();
   return (
     <Panes listLabel={own('glance.list')} areaLabel={own('glance.details')} area={<AreaHead title={own('glance.happened', { minutes })} />}
-      list={<List inside={inside}><TopBox facts={told} nowMs={0} isFolded={isFolded} disk={null} onCleanUp={null} /><Reading /></List>} />
+      list={<List inside={inside} isBarsOnly={isBarsOnly}><TopBox facts={told} nowMs={0} track={track} disk={null} onCleanUp={null} /><Reading /></List>} />
   );
 }
 
@@ -118,7 +111,7 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
 
   const list = useRef<HTMLDivElement>(null);
   const height = useBox(list)?.height ?? 0;
-  const { inside, isFolded, timeFrom, timeWidth, width } = useListWidth();
+  const { inside, isFolded, isBarsOnly, track, timeFrom, timeWidth, width } = useListWidth();
   const [firstRow, setFirstRow] = useState<HTMLLIElement | null>(null);
   const rowsBox = useBoxOf(firstRow?.parentElement ?? null)?.height ?? 0;
   const rowsTop = OVER_THE_ROWS + (useBoxOf(firstRow?.parentElement?.previousElementSibling as HTMLElement | null)?.height ?? 0);
@@ -135,6 +128,9 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
   const now = facts ? holdGlance(held, facts, programRoom(height, groups.active.length + (groups.quiet.length > 0 ? 1 : 0), Math.min(facts.agents.length, 6))) : held;
   if (now !== held) setHeld(now);
 
+  // Sessions have a bar only where they have no lane, and share the scale there.
+  const mostGb = facts ? Math.max(heaviestGb(facts, now), ...(isBarsOnly ? [...groups.active.map(({ uses }) => uses?.gb ?? 0), sumOf(groups.quiet.map(({ uses }) => uses), facts).gb] : [])) : 0;
+
   // By memory; while the pointer is on the list no row leaves its place.
   const gbOf = new Map([...(facts ? [[SYSTEM, facts.system.gb] as const] : []), ...(facts?.programs ?? []).map(({ key, uses }) => [key, uses.gb] as const)]);
   const ranked = [SYSTEM, ...now.standing, ...(showsAll ? now.others : [])].filter((key) => gbOf.has(key)).toSorted((a, b) => gbOf.get(b)! - gbOf.get(a)!);
@@ -144,7 +140,9 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
   useRowGlide(inside, [...groups.active.map(({ session }) => session.key), '|', ...arranged].join('\0'));
 
   const [pointedMs, setPointedMs] = useState<number | null>(null);
-  const [heldMs, setHeldMs] = useState(chart.at);
+  const [askedMs, setHeldMs] = useState(chart.at);
+  // Without a chart nothing shows a moment, so none is held.
+  const heldMs = isBarsOnly ? null : askedMs;
   const [openedAt, setOpenedAt] = useState(chart.at);
   if (openedAt !== chart.at) {
     setOpenedAt(chart.at);
@@ -172,8 +170,8 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
   const moment = momentAt(moments, pointedMs) ?? momentAt(moments, heldMs);
 
   const openAt = (session: string, atMs: number) => {
-    chart.choose({ session, at: atMs });
-    setHeldMs(atMs);
+    chart.choose({ session, at: isBarsOnly ? null : atMs });
+    if (!isBarsOnly) setHeldMs(atMs);
   };
   const close = () => {
     go.select(null);
@@ -211,8 +209,8 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
   return (
     <Panes listRef={list} listLabel={own('glance.list')} areaLabel={own('glance.details')}
       list={(
-        <List inside={inside} onPointed={setPointed}>
-          <TopBox facts={facts ?? told} before={before} nowMs={nowMs} isFolded={isFolded} isOff={isOff} isStale={isDim} chosen={chosen} lit={lit} disk={disk} onCleanUp={onCleanUp}>
+        <List inside={inside} isBarsOnly={isBarsOnly} onPointed={setPointed}>
+          <TopBox facts={facts ?? told} before={before} nowMs={nowMs} track={track} isOff={isOff} isStale={isDim} chosen={chosen} lit={lit} disk={disk} onCleanUp={onCleanUp}>
             {isOff || timeWidth === 0 ? null : (
               <div className="absolute top-0" style={{ left: timeFrom }}>
                 <TimeChart story={story} unit={unit} minutes={span} width={timeWidth} isStale={isDim} chosen={chosen} recordedFromMs={history.startedAtMs} usesRead={monitor.switches.list} crosshair={{ shown: moment, heldMs, onPoint: setPointedMs, onHold: hold }} />
@@ -228,16 +226,16 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
                   : <span data-testid="computer-waiting">{own('glance.noneWaiting')}</span>}>
                 {isOff || hasFailed || count === 0 ? null : <FigureHeads />}
               </Strip>
-              <SessionBox groups={rows} facts={facts} isFolded={isFolded} deeds={deeds} isStale={isDim} story={story} laneWidth={timeWidth} nowMs={nowMs} chosen={chosen} canOpen={canOpen} isQuietOpen={isQuietOpen}
+              <SessionBox groups={rows} facts={facts} isFolded={isFolded} deeds={deeds} isStale={isDim} mostGb={isBarsOnly ? mostGb : null} story={story} laneWidth={timeWidth} nowMs={nowMs} chosen={chosen} canOpen={canOpen} isQuietOpen={isQuietOpen}
                 onQuiet={() => setQuietOpen(!isQuietOpen)} onOpen={go.select} onLight={setLit} onBlock={openAt} onWork={onWork} firstRow={setFirstRow} />
               {isOff ? <EndedBox sessions={ended} nowMs={nowMs} onOpen={openInWork} /> : null}
             </>
           )}
           {facts === null ? null : (
-            <SunkRows facts={facts} held={now} needsHeads={count === 0 || hasFailed} order={arranged} ports={shown?.sample.ports ?? null} areAgentsOpen={areAgentsOpen} onAgents={() => setAgentsOpen(!areAgentsOpen)}
+            <SunkRows facts={facts} most={mostGb} needsHeads={count === 0 || hasFailed} order={arranged} ports={shown?.sample.ports ?? null} areAgentsOpen={areAgentsOpen} onAgents={() => setAgentsOpen(!areAgentsOpen)}
               showsAll={showsAll} onAll={() => onShowAll(!showsAll)} onLight={setLit} />
           )}
-          {isOff || moment !== null || high === null ? null : line(high.moment.atMs, highTo, 'computer-high-line', DASHED)}
+          {isOff || isBarsOnly || moment !== null || high === null ? null : line(high.moment.atMs, highTo, 'computer-high-line', DASHED)}
           {isOff || moment === null ? null : (
             <>
               {line(moment.atMs, rowsTop + rowsBox, 'computer-crosshair', 'var(--color-text-primary)')}
@@ -250,7 +248,7 @@ export function Overview({ monitor, disk, chart, showsAll, onShowAll, onPort, on
         <div key={chosen ?? ''} className="motion-swap-in flex min-h-0 flex-1 flex-col">
           {selected
             ? <SessionArea monitor={monitor} session={selected} unit={unit} of={(facts?.sessions ?? alone).find(({ session }) => session.key === chosen) ?? null} nowMs={nowMs} onClose={close} onOpen={() => openInWork(selected.key)} />
-            : hasRows ? <HappenedArea story={story} unit={unit} minutes={span} nowMs={frozen.nowMs} ended={isOff || alone.length > 0 ? [] : ended} onSession={openAt} onMoment={hold} onPort={onPort} onOpen={openInWork} />
+            : hasRows ? <HappenedArea story={story} unit={unit} minutes={span} nowMs={frozen.nowMs} ended={isOff || alone.length > 0 ? [] : ended} onSession={openAt} onMoment={isBarsOnly ? null : hold} onPort={onPort} onOpen={openInWork} />
               : <AreaHead title={own('glance.happened', { minutes: span })} />}
         </div>
       )} />

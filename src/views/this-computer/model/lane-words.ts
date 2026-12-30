@@ -26,6 +26,19 @@ export interface LaneWord {
 /** About how wide `text` is in the page's face: Han and kana take a whole em, Hangul less, a digit or letter some 0.6. */
 export const textWidth = (text: string, emPx: number): number => [...text].reduce((sum, char) => sum + (char >= '\uac00' && char <= '\ud7a3' ? 0.87 : char > '\u2fff' ? 1 : /[ .,·:]/.test(char) ? 0.32 : 0.6), 0) * emPx;
 
+const NAME_FROM = 12;
+const WORDS_APART = 16;
+const OFF_THE_LINE = 6;
+/** Where the words of a chart's high stand beside its line at `x`, clear of the name in the chart's corner; without the room for both, the name goes. */
+export function highPlace(x: number, width: number, nameWidth: number, wordsWidth: number): { left: number; hidesName: boolean } {
+  const nameEnd = NAME_FROM + nameWidth + WORDS_APART;
+  const before = x - OFF_THE_LINE - wordsWidth;
+  if (before >= nameEnd) return { left: before, hidesName: false };
+  const after = Math.max(x + OFF_THE_LINE, nameEnd);
+  if (after + wordsWidth <= width) return { left: after, hidesName: false };
+  return { left: before >= OFF_THE_LINE ? before : x + OFF_THE_LINE, hidesName: true };
+}
+
 const LABEL_PX = 11.5;
 
 /** Where the marks of commits and failures stand: one that would lie on the edge of a block stands in the gap beside it. O(marks x blocks). */

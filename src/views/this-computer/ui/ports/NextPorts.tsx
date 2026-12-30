@@ -98,7 +98,7 @@ export function NextPorts({ next, behind, isUnfolded, onToggle, columns, openPor
         </button>
         {look === 'narrowPair' ? chip : (
           <div className={cn(CELL[look], 'pointer-events-none w-full')}>
-            {look === 'row' ? <span className="flex min-w-0 items-center gap-5 [grid-area:lane] *:pointer-events-auto">{chip}{running(servers.length)}</span>
+            {look === 'row' ? <span className="flex min-w-0 items-center gap-5 [grid-area:lane] *:pointer-events-auto @max-[660px]/list:[grid-column:cores/lane]">{chip}{running(isFolded ? 1 : servers.length)}</span>
               : <><span className="col-start-3 *:pointer-events-auto">{chip}</span><span className="col-start-4 min-w-0 *:pointer-events-auto">{running(1)}</span></>}
           </div>
         )}

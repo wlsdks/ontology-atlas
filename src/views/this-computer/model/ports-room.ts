@@ -38,6 +38,8 @@ export interface Rows {
 /** From here on worktrees stand in pairs, unless that leaves the list emptier. */
 const PAIRS_FROM = 6;
 const BARE_AT_MOST = 0.05;
+/** Under it the port of one worktree would lie on the name of the next. */
+const PAIRS_FIT_FROM = 660;
 /** Where a row of one column ends: at its lane, after the chip and an address. */
 const ROW_ENDS = { full: 818, folded: 668 };
 
@@ -70,7 +72,7 @@ function roomIn(columns: 1 | 2, { width, height }: { width: number; height: numb
 export function roomOf(list: { width: number; height: number }, isFolded: boolean, rows: Rows): Room {
   const one = roomIn(1, list, isFolded, rows);
   const two = roomIn(2, list, isFolded, rows);
-  const isPaired = one.isTooTall || (rows.worktrees >= PAIRS_FROM && (two.bare <= BARE_AT_MOST || two.bare <= one.bare));
+  const isPaired = list.width >= PAIRS_FIT_FROM && (one.isTooTall || (rows.worktrees >= PAIRS_FROM && (two.bare <= BARE_AT_MOST || two.bare <= one.bare)));
   const { columns, appLines } = isPaired ? two : one;
   return { columns, appLines };
 }

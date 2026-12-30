@@ -97,6 +97,8 @@ closes it.
 | No session | **No session is open** and **Open Work**; under the feed the sessions that ended in the last 15 minutes, each with **Open session** |
 | Many sessions | the rows get lower, then the list scrolls |
 | A narrow list | what a session does stands under its name; an agent's tool and a program's ports are left out |
+| A list under 742 px, where the times of the chart would run into each other | no chart, no lanes and no moment to hold: the bars of the computer take that room, and each session has a bar of its memory on the scale of the programs |
+| A session that only its process tells of | **Running**, and never **Working** |
 | No folder of code, or no Mac | one box that says so |
 
 The record starts when Work or this page first reads the load, lives in memory only and stays
@@ -161,7 +163,7 @@ ended since Atlas started, with when; where nobody looked for a while, both time
 two servers never ask for the same. It changes once something takes it, lives in memory
 alone and is none of the common ports. A worktree says who works in it or its branch, and the address of a server that runs
 there, which opens it. Up to five have a row each while the list has the height; more stand in pairs, or in one
-column where pairs would leave more of the list bare. In a narrow window a pair keeps only the session's number. Twelve stand, those with a session or a server first; **N more** opens the rest. **Common ports** are eight,
+column where pairs would leave more of the list bare. In a narrow window a pair keeps only the session's number, and under 660 px each worktree has a row of its own. Twelve stand, those with a session or a server first; **N more** opens the rest. **Common ports** are eight,
 always the same: the free ones, then who holds the others. **Apps and macOS** follow with their
 ports and their memory, and nothing here ends one. An app names more of its ports where the list has the height.
 

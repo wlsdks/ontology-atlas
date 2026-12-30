@@ -191,3 +191,8 @@ it('comes back with what it showed, says how old it is, and forgets it after ten
     vi.useRealTimers();
   }
 });
+
+it('says of a session that only its process tells of that it runs, and never that it works', () => {
+  render(<Page sessions={[sessionOf(1, { isListed: false }), sessionOf(2)]} sample={{ ...SAMPLE, sessions: { 301: SAMPLE.sessions[301]!, 302: SAMPLE.sessions[301]! } }} root="/only-runs" />);
+  expect(screen.getAllByTestId('computer-state').map(({ textContent }) => textContent)).toEqual([en.workStatus.startWork.runs, en.workStatus.group.working]);
+});

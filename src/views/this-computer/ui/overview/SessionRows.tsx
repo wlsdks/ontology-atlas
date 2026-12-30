@@ -2,9 +2,10 @@ import type { Ref } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { newestStepOf } from '@/shared/lib/work-status/signals/running-board';
 import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 import { Button } from '@/shared/ui';
-import { SessionTile, sumOf, useAgeWords, type Facts, type MonitorSession, type SessionFacts } from '@/widgets/work-monitor';
+import { isOnlyRunning, sessionColour, SessionTile, sumOf, useAgeWords, type Facts, type MonitorSession, type SessionFacts } from '@/widgets/work-monitor';
 
 import { DEED_ROW, ENDED_ROW_AT_LEAST, type SessionGroups } from '../../model/glance';
 import type { Deed } from '../../model/session-feed';
@@ -13,7 +14,7 @@ import { LaneOf } from '../chart/LaneOf';
 import { FeedLine } from '../frame/Feed';
 import { useDeedWords } from '../frame/SessionFeed';
 import { Box, QUIET, rowClass, Strip, type RowHeights } from '../frame/Box';
-import { EMPHASIS, Figures, FOCUS, isWalkedTo, Name, Toggle } from './cells';
+import { EMPHASIS, Figures, FOCUS, isWalkedTo, MemoryBar, Name, Toggle } from './cells';
 
 const HEIGHTS: Record<'full' | 'folded', RowHeights> = { full: { least: 40, most: 56 }, folded: { least: 48, most: 56 } };
 const ENDED = { least: ENDED_ROW_AT_LEAST, most: 56 };
@@ -32,7 +33,7 @@ function State({ of: { session: { agent }, quietSinceMs }, nowMs }: { of: Sessio
   const since = useSince();
   if (agent.group === 'needsYou') return <span data-testid="computer-state" className={cn(STATE, 'text-[color:var(--color-status-warning)]')}>{t('timeline.wait')}</span>;
   if (agent.state === 'failed') return <span data-testid="computer-state" className={cn(STATE, 'text-[color:var(--color-danger-text-strong)]')}>{t('state.failed')}</span>;
-  return <span data-testid="computer-state" className={STATE}>{quietSinceMs === null ? t('group.working') : own('quietFor', { age: since(quietSinceMs, nowMs) })}</span>;
+  return <span data-testid="computer-state" className={STATE}>{quietSinceMs === null ? t(isOnlyRunning(agent) && newestStepOf(agent) === null ? 'startWork.runs' : 'group.working') : own('quietFor', { age: since(quietSinceMs, nowMs) })}</span>;
 }
 
 export interface SessionBoxProps {
@@ -43,6 +44,8 @@ export interface SessionBoxProps {
   /** What each did last, for the rows that have the room to say it. */
   deeds: ReadonlyMap<string, readonly Deed[]>;
   isStale: boolean;
+  /** The memory of the heaviest row, where the rows have bars of it and no lanes. */
+  mostGb: number | null;
   story: Story;
   laneWidth: number;
   nowMs: number;
@@ -68,7 +71,7 @@ function walk(event: React.KeyboardEvent<HTMLElement>) {
   rows[rows.indexOf(event.currentTarget) + step]?.focus();
 }
 
-export function SessionBox({ groups: { active, quiet }, facts, isFolded, deeds, isStale, story, laneWidth, nowMs, chosen, canOpen, isQuietOpen, onQuiet, onOpen, onLight, onBlock, onWork, firstRow }: SessionBoxProps) {
+export function SessionBox({ groups: { active, quiet }, facts, isFolded, deeds, isStale, mostGb, story, laneWidth, nowMs, chosen, canOpen, isQuietOpen, onQuiet, onOpen, onLight, onBlock, onWork, firstRow }: SessionBoxProps) {
   const own = useTranslations('thisComputer');
   const since = useSince();
   const eventOf = useDeedWords(nowMs);
@@ -106,12 +109,13 @@ export function SessionBox({ groups: { active, quiet }, facts, isFolded, deeds, 
           <Name className={cn(EMPHASIS, 'text-[color:var(--color-text-primary)]')}>{session.name}</Name>
           <State of={of} nowMs={nowMs} />
           <span className={cn('contents', isStale && '[&>*]:text-[color:var(--color-text-tertiary)]')}><Figures uses={uses} /></span>
-          {lane ? <LaneOf session={session} lane={lane} window={story.window} width={laneWidth} onPress={onBlock} /> : null}
+          {mostGb !== null ? uses && <MemoryBar gb={uses.gb} most={mostGb} ink={sessionColour(session.hue)} /> : lane && laneWidth > 0 ? <LaneOf session={session} lane={lane} window={story.window} width={laneWidth} onPress={onBlock} /> : null}
         </div>
         {did ? <ol aria-label={own('glance.did')} data-testid="computer-last-deeds" className="pointer-events-none pl-12.5 pr-3.5">{did.map((deed, at) => <FeedLine key={deed.key} event={eventOf(deed, at)} />)}</ol> : null}
       </li>
     );
   };
+  const together = facts && quiet.length > 0 ? sumOf(quiet.map(({ uses }) => uses), facts) : null;
   const youngest = Math.max(...quiet.map(({ quietSinceMs }) => quietSinceMs ?? 0));
   return (
     <Box tone="raised" rows={count} weight={WEIGHT} heights={tall === 0 ? heights : { least: tall / count, most: tall / count }} label={own('sessions')} testId="computer-sessions">
@@ -122,8 +126,8 @@ export function SessionBox({ groups: { active, quiet }, facts, isFolded, deeds, 
             <span className="grid size-5 place-items-center rounded-chip bg-[color:var(--color-overlay-3)] text-label leading-label text-[color:var(--color-text-primary)] [grid-area:sign]">{quiet.length}</span>
             <Name className="text-[color:var(--color-text-secondary)]">{own('quietSessions')}</Name>
             <Toggle testId="computer-quiet-toggle" name={own('quietSessions')} isOpen={isQuietOpen} onPress={onQuiet} />
-            {facts ? <Figures uses={sumOf(quiet.map(({ uses }) => uses), facts)} /> : null}
-            <span className="h-7 rounded-chip bg-[color:var(--color-canvas)] [grid-area:lane]" />
+            {together ? <Figures uses={together} /> : null}
+            {mostGb === null ? <span className="h-7 rounded-chip bg-[color:var(--color-canvas)] [grid-area:lane]" /> : together && <MemoryBar gb={together.gb} most={mostGb} ink="var(--work-session-more)" />}
           </div>
         </li>
       )}

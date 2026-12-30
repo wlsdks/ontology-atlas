@@ -93,6 +93,8 @@ test.describe("This computer at a glance", () => {
     expect(await lit.evaluateAll((all) => new Set(all.map((each) => each.getAttribute("data-part"))).size)).toBe(1);
     await page.mouse.move(0, 0);
     await expect(lit).toHaveCount(0);
+    // Until the first reading of its own, the page shows the last one and opens no row.
+    await expect(sessionRow(page, "Rename the export").getByRole("button")).toBeEnabled();
     // A press before it, so that the focus is one of the keyboard.
     await page.keyboard.press("Shift");
     await sessionRow(page, "Rename the export").getByRole("button").focus();
@@ -162,6 +164,80 @@ test.describe("This computer at a glance", () => {
 });
 
 /** The accessibility ratchet opens this page with no figure in it, so the words that come with one are measured here. */
+/** Pairs of words in the list that lie on one another, and words in the 8 px before its edge; what a box cuts off is not counted. */
+const wordsInTheWay = (page: Page) => page.getByTestId("computer-list").evaluate((list) => {
+  const walker = document.createTreeWalker(list, NodeFilter.SHOW_TEXT);
+  const seen: { words: string; left: number; right: number; top: number; bottom: number }[] = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.textContent?.trim()) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    let { left, right, top, bottom } = range.getBoundingClientRect();
+    for (let box = node.parentElement; box && box !== list; box = box.parentElement) {
+      const { overflowX, clipPath, position } = getComputedStyle(box);
+      if (overflowX === "visible" && clipPath === "none") continue;
+      const edge = box.getBoundingClientRect();
+      [left, right, top, bottom] = [Math.max(left, edge.left), Math.min(right, edge.right), Math.max(top, edge.top), Math.min(bottom, edge.bottom)];
+      if (position === "absolute" && edge.width <= 1) right = left;
+    }
+    if (right - left > 1 && bottom - top > 1) seen.push({ words: node.textContent.trim(), left, right, top, bottom });
+  }
+  const edge = list.getBoundingClientRect().right - 8;
+  const meet = seen.flatMap((one, index) => seen.slice(index + 1).filter((other) => Math.min(one.right, other.right) - Math.max(one.left, other.left) > 1 && Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top) > 4).map((other) => `${one.words} | ${other.words}`));
+  return { count: seen.length, inTheWay: [...meet, ...seen.filter(({ right }) => right > edge).map(({ words }) => `${words} | the edge`)] };
+});
+/** The list beside the agent panel in a window of 1440, and in one of 1040. */
+const NARROW = [[928, 492], [1040, 604]] as const;
+
+test.describe("This computer in a narrow list", () => {
+  failOnConsoleNoise();
+
+  test("at a glance has bars and no chart where its times would meet, and from the first width on has it whole", async ({ page }) => {
+    await openTimeline(page, { width: 928, height: 1300, loadOf: (agoS) => ({ ...loadAt(agoS), ports: everyKind(), outsidePrograms: BUSY.outsidePrograms }) });
+    const sessions = page.getByTestId("computer-session");
+    for (const [width, list] of NARROW) {
+      await page.setViewportSize({ width, height: 1300 });
+      await expect.poll(() => page.getByTestId("computer-list").evaluate((element, asked) => Math.abs(element.getBoundingClientRect().width - asked), list)).toBeLessThanOrEqual(2);
+      for (const drawn of ["timeline-chart", "computer-lane", "computer-high-line"]) await expect(page.getByTestId(drawn)).toHaveCount(0);
+      await expect(sessions.getByTestId("computer-memory-bar")).toHaveCount(await sessions.count());
+      const { count, inTheWay } = await wordsInTheWay(page);
+      expect(count).toBeGreaterThan(30);
+      expect(inTheWay).toEqual([]);
+    }
+    // The first window with a chart, where it is at its narrowest.
+    await page.setViewportSize({ width: 1180, height: 1300 });
+    for (const minutes of ["15 min", "5 min"]) {
+      await page.getByRole("radio", { name: minutes, exact: true }).click();
+      await expect(page.getByTestId("timeline-chart")).toBeVisible();
+      await expect(sessions.getByTestId("computer-memory-bar")).toHaveCount(0);
+      expect((await wordsInTheWay(page)).inTheWay).toEqual([]);
+    }
+  });
+
+  // Low, or six worktrees would stand in one column at any width.
+  test("in Ports lays no word and no port on another", async ({ page }) => {
+    await openTimeline(page, { width: 928, height: 760, loadOf: (agoS) => ({ ...loadAt(agoS), ports: everyKind() }) });
+    await page.getByRole("tab", { name: "Ports" }).click();
+    await page.clock.runFor(1_500);
+    for (const [width] of NARROW) {
+      await page.setViewportSize({ width, height: 760 });
+      await expect(page.getByTestId("ports-next-port").first().getByText(/^\d{4}$/)).toBeVisible();
+      await expect.poll(async () => (await wordsInTheWay(page)).inTheWay).toEqual([]);
+      const past = () => page.getByTestId("ports-next-port").evaluateAll((cells) => cells.flatMap((cell) => [...cell.querySelectorAll("button")].filter((each) => each.getBoundingClientRect().right > cell.getBoundingClientRect().right + 1).map((each) => each.textContent)));
+      await expect.poll(past).toEqual([]);
+    }
+  });
+
+  test("in Clean up lays no word on another", async ({ page }) => {
+    await openCleanUp(page, MUCH, { branches: ["fix/typo"], width: 928, height: 1300 });
+    for (const [width] of NARROW) {
+      await page.setViewportSize({ width, height: 1300 });
+      await expect(page.getByTestId("clean-up-row")).not.toHaveCount(0);
+      await expect.poll(async () => (await wordsInTheWay(page)).inTheWay).toEqual([]);
+    }
+  });
+});
+
 test.describe("The words of This computer reach 4.5:1", () => {
   // The installed app's content security policy refuses the inline axe script.
   test.use({ bypassCSP: true });
