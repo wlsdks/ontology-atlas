@@ -504,6 +504,13 @@
     "textKept": "What you typed is kept.",
     "both": "{first} {then}"
   },
+  "signInLapsed": {
+    "says": "Stopped: {name, select, none {the terminal account} other {the {name} account}} is no longer signed in.",
+    "press": "Sign in again",
+    "entered": "Choose how to sign in, in the terminal. Once done, send “continue”.",
+    "unsure": "If /login stands in the terminal, press Enter. If not, type it there.",
+    "byHand": "Type /login in the terminal."
+  },
   "answerHere": {
     "writeFile": "Wants to write {file}",
     "changesFile": "Wants to change a file",
@@ -592,7 +599,7 @@
     "putBack": "Put back",
     "putBackFor": "{seconds} s",
     "removed": "Deleted",
-    "removedBranchKept": "Branch kept",
+    "removedBranchKept": "Only branch kept",
     "notHere": "Starting work from Atlas needs macOS or Linux for now. On this computer, start your agent in your own terminal.",
     "reads": "Work you start here runs in your own shell. Atlas shows the terminal and saves nothing that is written in it, except the agent's last message about each task, with secrets hidden where Atlas can tell them. The first message you type in Atlas shows in this computer's list of running programs until the agent ends. To go on after a restart, Atlas keeps one line per task on this computer: what it was, how it ended, its folder and its branch.",
     "pane": {
@@ -987,13 +994,17 @@
       "shrink": "Back to the start page",
       "chooseAccount": "Choose account",
       "chooseAccountFirst": "The account this project used is not on the list. Choose an account to start.",
-      "goOnTitle": "Open tickets and branches",
       "wordsReplaced": "Your text was replaced with ticket {ticket}",
-      "goOnTicket": "Open points of ticket {ticket}",
-      "goOnPoints": "{count, number}",
-      "goOnBranch": "Branch not in {base} yet",
       "goOnCommits": "{count, plural, one {# commit} other {# commits}}",
-      "goOnWords": "Finish the open points of ticket {ticket}: {title}"
+      "goOnWords": "Finish the open points of ticket {ticket}: {title}",
+      "recent": "Recent work",
+      "toGoOn": "To continue",
+      "finished": "Finished",
+      "open": "Open",
+      "leftPoints": "{count, number} open",
+      "openPoints": "Open points",
+      "ticket": "Ticket {ticket}",
+      "more": "Show {count, number} more"
     },
     "list": {
       "projects": "Projects",
@@ -1003,7 +1014,7 @@
       "fold": "Fold {project}",
       "unfold": "Unfold {project}",
       "changeFolder": "Change to another code folder",
-      "options": "List options",
+      "options": "Arrange list",
       "groupBy": "Group by",
       "byProject": "Project",
       "byState": "State",
@@ -1011,7 +1022,16 @@
       "resting": "Resting tasks",
       "waits": "Waiting for you",
       "works": "At work",
-      "rests": "Resting"
+      "rests": "Resting",
+      "tasks": "{count, plural, =1 {1 task} other {{count} tasks}}",
+      "taskOrder": "Task order",
+      "waitingFirst": "Waiting for you first",
+      "newestFirst": "Newest first",
+      "shownProjects": "Projects shown",
+      "hiddenComesBack": "A hidden project comes back while a task in it waits for you.",
+      "moved": "{project}, {place} of {count}",
+      "resize": "Resize the list",
+      "resizeHint": "Drag to widen or narrow. Double-click for the usual width."
     }
   },
   "conversation": {
@@ -1124,9 +1144,9 @@
       "unfinished": "A merge or rebase is not finished. Finish or abort it, then try again.",
       "holds-worktree": "Another worktree lies in this folder.",
       "submodule": "It has a submodule, which could not be brought back as it is.",
-      "secret": "It has files that may hold secrets. Move them, then try again.",
-      "too-much": "Its files are too large or too many to keep in Git. Move or remove them, then try again.",
-      "cannot-hold": "It has files that Git cannot keep as they are. Commit or move them, then try again.",
+      "secret": "Atlas does not delete files that may hold secrets. Move or remove them, then try again.",
+      "too-much": "Its files are too large or too many to be put back once deleted. Move or remove them, then try again.",
+      "cannot-hold": "It has files that could not be put back once deleted. Commit or move them, then try again.",
       "being-written": "Files in it are being written now. Try again in a moment.",
       "no-branch": "It is on no branch. Make one, then try again.",
       "opened": "This folder is on Atlas's list of folders. Take it off the list, then try again.",
@@ -1143,7 +1163,7 @@
     "press": "Delete task",
     "title": "Delete this task?",
     "text": "This {ends, select, agent {ends the agent and } terminal {ends the terminal and } other {}}deletes {what, select, worktreeAndBranch {the worktree and the branch} heldAndBranch {the kept files and the branch} held {the kept files} other {the worktree}}.",
-    "goes": "Gone unless put back within {seconds} seconds",
+    "goes": "Cannot be put back {seconds} seconds after deleting",
     "nothingLost": "No changes are lost.",
     "commits": "{count, plural, one {# commit on no other branch} other {# commits on no other branch}}",
     "stays": "Stays",
@@ -1154,7 +1174,10 @@
     "cannot": "It cannot be deleted now",
     "close": "Close",
     "takeOff": "Take off the list",
-    "notEnded": "Something still runs in it, so nothing was deleted. Try again in a moment."
+    "notEnded": "Something still runs in it, so nothing was deleted. Try again in a moment.",
+    "changed": "Something changed after this question, so nothing was deleted yet. Check again what goes.",
+    "branchOpen": "The branch stays, as it is open in {folder}.",
+    "notDeleted": "Not deleted"
   },
   "outside": {
     "works": "Working.",

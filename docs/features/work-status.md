@@ -41,11 +41,17 @@ on the right, under
   the project open on is taken, and Atlas never changes it by itself. Where that one left the list the choice says
   **Choose account**, and Start waits until one is picked. Codex starts in the terminal, not as a task. Where
   Claude Code is not installed the choice says **Install an agent** and leads to Agents.
-- **Open tickets and branches.** Under the box stand at most three things to go on with: tickets closed with points nobody
-  settled, and branches with commits the base branch lacks. What an agent works on now, and what the list shows as a
-  task or a session, is not among them. A press writes the sentence or chooses the branch, and starts nothing.
-  It never adds to a sentence: the words of the row pressed before leave, and what the person wrote is replaced with an
-  **Undo** beside it.
+- **Recent work.** Under the box stands what was worked on in the project, the newest first. **To continue** lists tasks at
+  rest whose commits the base branch lacks, tickets closed with points nobody settled, and worktrees whose branch has commits it lacks;
+  **Finished** lists tasks the base branch has, and tickets it took in the last three days. Each work stands once: a task for
+  its ticket and branch, a ticket for its branch. What an agent works on now, or what waits for an answer, is in the list at
+  the left alone. Nothing here is written by a model: it is what Git, the tickets and the agents' own reports say.
+  The chosen one is open beside the rows: what was asked, what the agent did, left out and did not check, or its last words,
+  where files changed and how far the commits got. Seeing it here marks nothing as read. The arrows go from row to row.
+  **Continue** opens a task and goes on with its conversation, or **Open** where its agent still runs. For a ticket or a
+  branch it writes the sentence or chooses the branch, and starts nothing. It never adds to a sentence: the words of the
+  ticket before leave, and what the person wrote is replaced with an **Undo** beside it. The chosen row stays chosen when
+  a task is opened and left again. The rows come once tickets and changes were read, all at a time.
 - **The terminal at the foot.** Called **Terminal in the project folder**: an agent started there changes those files
   directly. The person's own shell runs there from the start, with the
   installed agents and the project's first command over it. A press on one of them, on **Enlarge**, twice on its head or on the project's
@@ -55,16 +61,17 @@ on the right, under
   the lines away. What is typed before the shell is ready goes behind the line; a shell that asks something at its
   start gets no line, and the terminal says so. Claude Code opens in a new tab where the project's account was changed
   since. An agent started so is an ordinary program: no worktree and no task, and its row leaves the list as it ends.
-- **The list.** Each open project is a ground of its own, in the folder's order: its first letter as a sign, its name, and
+- **The list.** Each open project is a ground of its own, in the folder's order until the person drags one by its name or moves it with `⌥↑` and `⌥↓`: its first letter as a sign, its name, and
   under it the branch its own folder is on. A press on it opens that folder's terminals. The
   branch is read again as the window comes back, each minute, and once what ran in one of those terminals is over. A line comes down from the sign:
   an agent that runs in a tab of the project's own folder stands on the line, and each worktree branches off it. The
   list of sessions is read for the project in front alone, so an agent in a tab of another one shows no row yet. The
-  arrow at the name folds a project; a folded one says how many of its agents wait, or
+  arrow at the name, there while the project is pointed at or folded, folds it; a folded one says how many tasks it holds and how many of its agents wait, or
   else work, and is marked while the open row is one of its own. **+** starts a task in it. Inside a
   project the agents of its own folder stand first, then who waits. Each row names the
-  account of its agent, or the agent where it has one account alone. **List options** groups by project or by state and
-  hides the resting tasks or the agents of other terminals; the choice is kept. A stopped row says how long ago, where
+  account of its agent, or the agent where it has one account alone. **Arrange list** groups by project or by state,
+  puts who waits or the newest task first, and hides projects, the resting tasks or the agents of other terminals; the choice is
+  kept on this computer. A hidden project comes back while a task in it waits or is open. The list's right edge drags it from 240 to 420 px, as far as the terminal keeps its 80 columns, and a double press gives the usual 280 back. A stopped row says how long ago, where
   that was seen, and an agent at work since when its newest step runs or is over, from five minutes on.
 - **No project yet.** Work asks which project to work in, and offers the repository around the open folder, or a folder of this
   computer. In a folder that is no Git repository the box is off and says why, and the terminal works.
@@ -151,7 +158,8 @@ on the right, under
   90 seconds, or when it finished with this turn's files. How long that took counts from when the person sent the
   message or the agent was started with it, and is left out where nobody knows. A question it asks has
   its card there. **Open the terminal** stands there after a failure or that
-  silence. Every task's row says the same state as the foot of its conversation,
+  silence. Where the account was no longer signed in, its terminal names the account and offers **Sign in again**, which
+  enters `/login` there, where the person chooses how to sign in, and **Manage accounts**. Every task's row says the same state as the foot of its conversation,
   open or not, in the place it had; one never heard says what Claude Code's own
   list tells. **Conversation | Terminal** at the right of the title bar, or `⌘J`
   (`Ctrl+Shift+J` on Linux), turns to the agent's terminal and back; it sends and
@@ -353,11 +361,12 @@ Finder. **Rename** gives the task another name there, as does a double click on 
 | It is back, and other content stood in the way of kept files | how many are kept still; **Put files back**, and **Copy Git name** for an agent to get them by where the press cannot |
 
 **Delete task**, there and in the menu of the task's tab, asks first and names what goes: uncommitted files and
-files Git ignores by name, and how many commits no other branch has. A box keeps the branch. It then ends what
-runs, clears the worktree away and leaves the row for ten seconds with **Put back**, which makes the same folder
+files Git ignores by name, and how many commits no other branch has. A box keeps the branch, ticked at first for a
+branch Atlas did not make. It then ends what runs, asks again where that wrote or committed something meanwhile, clears the worktree away and leaves the row for ten seconds with **Put back**, which makes the same folder
 again at the same place with those files as they were. After that the kept files, the branch and the row are
-gone, and commits that only the branch had with them. The task under it in the list opens at once. The base branch and a branch open in another
-folder always stay. Closing Atlas within the ten seconds leaves the task as cleared away.
+gone, and commits that only the branch had with them. The task under it in the list opens at once. A base branch (`main`, `develop` and the like)
+and a branch open in another folder stay, and the rest goes. A branch with a commit made after the question is not
+deleted: the task is back in the list as **Not deleted**, and its card says why. Closing Atlas within the ten seconds leaves the task as cleared away.
 
 A worktree with anything that could not be put back is not deleted, and the question says why: a file whose name may
 hold a secret and that the branch's newest commit does not have, ignored, new or staged, more than 200 MB of ignored files, another
@@ -373,10 +382,16 @@ website has none.
 
 | Part | What it says | A press |
 |---|---|---|
-| Plan use, at the left | for each Claude account with a figure, how much of its 5-hour and weekly plan is used, the account of new tasks first; one, two or three of them by the width of the window, then **+1**; with no figure yet, what brings the first one: signing in to Claude, or starting work with it | opens the accounts in Agents |
+| Plan use, at the left | for each Claude account with a figure, how much of its 5-hour and weekly plan is used, the account of new tasks first; one, two or three of them by the width of the window, then **+1**; with no figure yet, what brings the first one: signing in to Claude, or starting work with it | raises the panel of the plans |
 | **Worktrees** | how many there are, and what is left in them, on hover | opens the worktree board in Work |
 | **This computer** | CPU and memory as shares, and how many ports are open | raises the panel of this computer |
 | **61 GB left on disk**, in Work, only while the disk runs short | the space that is left | raises the same panel |
+
+**The panel of the plans** rises over its line and lists every Claude account, the one of new tasks first: for each
+limit how much is used, how long until it starts anew, and from 85 % on in amber. Figures more than an hour old are
+drawn back and say when they were read. An account without a figure says why: none came yet, nobody is signed in, the
+last answer brought none, the shell decides the account, or its folder is not there. **Manage accounts** opens them in
+Agents. It closes as the panel of this computer does, and only one of the two is open at a time.
 
 **This computer** is a panel, not a screen: it rises from the bar over whatever is open and is as high as
 what it says. The address does not change. The same press, Escape, a press beside it or another screen

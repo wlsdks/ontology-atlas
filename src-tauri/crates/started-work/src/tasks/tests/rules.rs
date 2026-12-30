@@ -12,10 +12,11 @@ const READS_RULES: &str = r#"#!/usr/bin/env node
 case "$*" in *--session-id*|*--resume*) ;; *) exit 0 ;; esac
 said="$HOME/said"
 [ "$1" != --resume ] || [ -e "$said/began-$2" ] || exit 1
+rm -f "$said/read"
 echo "$*" | sed "s|--settings=[^ ]*|--settings|" >> "$said/calls"
 for word in "$@"; do case "$word" in --settings=*) cat "${word#--settings=}" > "$said/settings" ;; esac; done
-rm -f "$said/read"
-( cd .claude/rules/atlas-version 2>/dev/null && find . -type f | sort | while read -r file; do echo "$file: $(cat "$file")"; done ) > "$said/read"
+( cd .claude/rules/atlas-version 2>/dev/null && find . -type f | sort | while read -r file; do echo "$file: $(cat "$file")"; done ) > "$said/reading"
+mv "$said/reading" "$said/read"
 touch "$said/began-$2"
 read -r typed
 exit 0

@@ -67,6 +67,12 @@ export function seatOf({ stands, lines, turns, asks, lastHeardAt }: TalkView, { 
   }
 }
 
+/** The turn that failed as the account of Claude Code is no longer signed in, by its id. A cloud's own sign-in is not made in the terminal. */
+export function lapsedSignInOf(talk: Pick<TalkView, 'stands' | 'turns'> | null): string | null {
+  const last = talk?.stands === 'failed' ? talk.turns.at(-1) : undefined;
+  return last?.ended?.kind === 'failed' && last.ended.by === 'sign-in' ? last.id : null;
+}
+
 /** When a page that shows `seat` next has to draw it again though nothing was heard. */
 export const silentFrom = ({ stands, lastHeardAt }: Pick<TalkView, 'stands' | 'lastHeardAt'>, silentAfterMs: number): number | null =>
   stands === 'works' && lastHeardAt !== null ? Date.parse(lastHeardAt) + silentAfterMs : null;

@@ -26,3 +26,9 @@ export function projectGroupsOf(rows: readonly WorkRow[], open: readonly TaskPro
   }
   return groups;
 }
+
+/** `groups` in the person's own order; one they never moved keeps its place after those. */
+export function inOwnOrder(groups: readonly ProjectGroup[], order: readonly string[]): ProjectGroup[] {
+  const place = new Map(order.map((path, index) => [path, index]));
+  return groups.toSorted((a, b) => (place.get(a.path) ?? order.length) - (place.get(b.path) ?? order.length));
+}

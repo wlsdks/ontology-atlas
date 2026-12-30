@@ -17,7 +17,7 @@ export const startedPrograms = createStartedPrograms(terminalRunsProgram, Date.n
 
 /** This page's one desk: leaving Work and coming back finds every terminal as it was. */
 export const workDesk = createWorkDesk<OpenTerminal>({
-  folders: { tidy: (task) => taskFolders.tidy(task), bringBack: (task) => taskFolders.bringBack(task), letGo: (task, deletesBranch) => taskFolders.letGo(task, deletesBranch) },
+  folders: { tidy: (task) => taskFolders.tidy(task), bringBack: (task) => taskFolders.bringBack(task), letGo: (task, branchTip) => taskFolders.letGo(task, branchTip) },
   link: startedWorkLink,
   open: (id) => openTerminal(terminalLink(id)),
   end: endTerminal,

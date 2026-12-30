@@ -5,32 +5,29 @@
     "find": "查找部分、原因、文档",
     "pages": "文档",
     "sources": "资料",
-    "none": "暂无",
     "back": "返回部分列表",
-    "all": "显示全部 {count} 处",
     "noGroup": "无领域",
     "topFolder": "顶层文件夹",
-    "otherFolders": "其他文件夹",
     "found": "{count, plural, =0 {没有找到} other {找到 # 条}}",
     "reasons": "原因",
     "parts": "部分",
     "finding": "正在提交中查找",
-    "findFailed": "无法在提交中查找。"
+    "findFailed": "无法在提交中查找。",
+    "documents": "文档和资料",
+    "fold": "收起 {name}",
+    "unfold": "展开 {name}"
   },
   "first": {
     "title": "最近改了什么，为什么",
-    "lede": "这些是提交里写下的原因。点开某一部分，就能看到那段代码为什么是这样。",
+    "lede": "这些是提交里写下的原因。",
     "today": "今天",
     "yesterday": "昨天",
-    "more": "再显示 {count} 处",
-    "quiet": "最近的提交没有写明原因。在左侧选择一个部分，可以看到是哪些改动写下了它的代码。"
+    "quiet": "最近的提交没有写明原因。在左侧选择一个部分，可以看到是哪些改动写下了它的代码。",
+    "open": "查看这个部分"
   },
   "part": {
-    "now": "现有 {total, number} 行代码中",
     "why": "为什么是这样",
-    "newest": "最新的原因：{day}",
     "wrong": "这里出过的问题",
-    "rest": "显示写了其余代码的 {count} 次改动",
     "restMore": "再显示 {count} 次改动",
     "files": "另有 {count} 个文件",
     "lines": "{count, number} 行",
@@ -42,7 +39,10 @@
     "gone": "最后一次提交中没有这个部分的代码。",
     "cut": "这个仓库只获取了最近的历史，因此无法得知较早的代码行由谁、为何而写。运行 <c>{command}</c> 获取完整历史后，理由会自动出现。",
     "unread": "{count, plural, other {有 # 个文件无法读取或过长，未包括在内。}}",
-    "undated": "日期未知"
+    "undated": "日期未知",
+    "standing": "现有代码中保留 {count, number} 行",
+    "others": "其他改动",
+    "count": "{count, number}"
   },
   "empty": {
     "commit": "从第一次提交开始积累原因",

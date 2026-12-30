@@ -35,6 +35,11 @@
   "usage": {
     "agentFallback": "エージェント",
     "resets": "{time}にリセット",
+    "resetsIn": {
+      "days": "{days}日{hours, plural, =0 {} other {#時間}}後にリセット",
+      "hours": "{hours}時間{minutes, plural, =0 {} other {#分}}後にリセット",
+      "minutes": "{minutes}分後にリセット"
+    },
     "asOf": "{time}時点",
     "conversation": "この会話",
     "context": "コンテキスト",

@@ -36,6 +36,11 @@
   "usage": {
     "agentFallback": "에이전트",
     "resets": "{time}에 초기화",
+    "resetsIn": {
+      "days": "{days}일{hours, plural, =0 {} other { #시간}} 뒤 초기화",
+      "hours": "{hours}시간{minutes, plural, =0 {} other { #분}} 뒤 초기화",
+      "minutes": "{minutes}분 뒤 초기화"
+    },
     "asOf": "{time} 기준",
     "conversation": "이 대화",
     "context": "컨텍스트",

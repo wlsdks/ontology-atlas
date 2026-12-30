@@ -38,8 +38,8 @@ export default function TaskConversation({ of, folder, talk: store, name, isShow
   }, [strayKey, focusTalk]);
   useEffect(() => {
     const focused = document.activeElement;
-    // The terminal had the keyboard, or was to get it from the task's row that was pressed, or nothing has it any more.
-    const isHandedOn = focused === document.body || focused?.closest('[data-terminal], [data-row-button]') != null;
+    // The terminal had the keyboard, or was to get it from the task's row that was pressed, or the person turned here by the switch, or nothing has it any more.
+    const isHandedOn = focused === document.body || focused?.closest('[data-terminal], [data-row-button], [data-talk-switch]') != null;
     if (isShown && isHere && isHandedOn && !focused?.closest('[data-work-talk]')) focusTalk();
   }, [isShown, isHere, focusTalk]);
   const card = shownInTalk(answer);

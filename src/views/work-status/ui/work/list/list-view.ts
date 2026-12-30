@@ -8,31 +8,42 @@ export const listGrouping = definePreference<'project' | 'state'>({ key: 'work-l
 export const listShowsResting = onOffPreference('work-list-resting', true);
 export const listShowsOutside = onOffPreference('work-list-outside', true);
 
-const FOLDED_KEY = 'work-list-folded';
+/** In what order tasks stand under their project: who waits for the person first, or from the newest, where a row never moves by itself. */
+export const taskOrder = definePreference<'waiting' | 'newest'>({ key: 'work-list-task-order', values: ['waiting', 'newest'], fallback: 'waiting' });
+
 const NONE: readonly string[] = [];
 const isPaths = (kept: unknown): kept is string[] => Array.isArray(kept) && kept.every((path) => typeof path === 'string');
 
-let folded: readonly string[] | null = null;
-const listeners = new Set<() => void>();
-function readFolded(): readonly string[] {
-  if (folded === null) {
-    const kept = readStoredJson(FOLDED_KEY);
-    folded = isPaths(kept) ? kept : NONE;
-  }
-  return folded;
+/** Paths of projects this computer keeps for the list. */
+function keptPaths(key: string) {
+  let paths: readonly string[] | null = null;
+  const listeners = new Set<() => void>();
+  const read = (): readonly string[] => {
+    if (paths === null) {
+      const kept = readStoredJson(key);
+      paths = isPaths(kept) ? kept : NONE;
+    }
+    return paths;
+  };
+  const write = (next: readonly string[]) => {
+    paths = next;
+    writeStoredJson(key, next);
+    for (const listener of listeners) listener();
+  };
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+  };
+  return {
+    write,
+    toggle: (path: string) => write(read().includes(path) ? read().filter((one) => one !== path) : [...read(), path]),
+    use: (): readonly string[] => useSyncExternalStore(subscribe, read, () => NONE),
+  };
 }
 
-/** The projects whose rows are folded away under their name, by path. */
-export const foldedProjects = {
-  toggle(path: string) {
-    const before = readFolded();
-    folded = before.includes(path) ? before.filter((one) => one !== path) : [...before, path];
-    writeStoredJson(FOLDED_KEY, folded);
-    for (const listener of listeners) listener();
-  },
-  use: (): readonly string[] =>
-    useSyncExternalStore((listener) => {
-      listeners.add(listener);
-      return () => void listeners.delete(listener);
-    }, readFolded, () => NONE),
-};
+/** The projects whose rows are folded away under their name. */
+export const foldedProjects = keptPaths('work-list-folded');
+/** The order the person gave the projects. One that is not in it stands after them, in its folder's order. */
+export const projectOrder = keptPaths('work-list-project-order');
+/** The projects the person took out of the list. */
+export const hiddenProjects = keptPaths('work-list-hidden');

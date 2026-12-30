@@ -20,5 +20,12 @@ async function stop(terminal: string): Promise<StopBecame> {
   return became.kind === 'not-done' ? { kind: 'refused', code: became.failure.code } : became;
 }
 
+/** Enters a command of the program at its input line, past the box and what is written there. `unsure`: it may stand there without its Enter; `refused`: nothing was typed. */
+export async function enterCommand(terminal: string, command: string): Promise<'entered' | 'unsure' | 'refused'> {
+  const became = await send({ terminal, id: crypto.randomUUID(), text: command, limit: 'follows' });
+  if (became.kind === 'command-entered') return 'entered';
+  return became.kind === 'refused' || became.kind === 'needs-new-start' ? 'refused' : 'unsure';
+}
+
 /** This page's boxes: leaving a conversation, a task or the screen and coming back finds what was written. */
 export const talkBoxes = createTalkBoxes({ send, stop, newId: () => crypto.randomUUID(), now: Date.now, hold: (key, holds) => holdWords(`talk-box:${key}`, holds) });

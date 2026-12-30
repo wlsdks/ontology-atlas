@@ -398,12 +398,7 @@
       "afterFirstTask": "开始一次任务后即可看到 5 小时和每周用量",
       "none": "上次的回答没有附带用量。在“工作”中收到下一次回答时会再次查看",
       "codex": "暂时无法查看 Codex 用量",
-      "codexInMenuBar": "可在菜单栏查看用量",
-      "resetsIn": {
-        "days": "{days} 天{hours, plural, =0 {} other { # 小时}}后重置",
-        "hours": "{hours} 小时{minutes, plural, =0 {} other { # 分钟}}后重置",
-        "minutes": "{minutes} 分钟后重置"
-      }
+      "codexInMenuBar": "可在菜单栏查看用量"
     },
     "refused": {
       "otherAccount": "这个文件夹属于另一个账户。",

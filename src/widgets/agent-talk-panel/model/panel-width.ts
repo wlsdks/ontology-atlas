@@ -15,7 +15,6 @@ export const CHAT_WIDTH_DEFAULT = 520;
  * map needs in a 1040 window. Neither a drag nor a default crosses it.
  */
 export const MAP_MIN_WIDTH = 540;
-export const CHAT_WIDTH_STEP = 16;
 
 export function maxChatWidth(viewportWidth: number, railWidth: number): number {
   if (!Number.isFinite(viewportWidth)) return CHAT_WIDTH_DEFAULT;

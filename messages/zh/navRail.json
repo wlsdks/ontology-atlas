@@ -35,6 +35,11 @@
   "usage": {
     "agentFallback": "智能体",
     "resets": "{time} 重置",
+    "resetsIn": {
+      "days": "{days} 天{hours, plural, =0 {} other { # 小时}}后重置",
+      "hours": "{hours} 小时{minutes, plural, =0 {} other { # 分钟}}后重置",
+      "minutes": "{minutes} 分钟后重置"
+    },
     "asOf": "截至 {time}",
     "conversation": "本次对话",
     "context": "上下文",

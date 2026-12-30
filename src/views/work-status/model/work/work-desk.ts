@@ -115,7 +115,11 @@ export interface DeskState {
   /** When a task was taken off the list, by task. Its kept line went then; Rust forgets the task once it can no longer be put back. */
   takenOffAtMs: Readonly<Record<string, number>>;
   /** Of those, the tasks removed with their worktree: whether the branch goes too once they can no longer be put back. */
-  removed: Readonly<Record<string, { deletesBranch: boolean }>>;
+  removed: Readonly<Record<string, RemovedTask>>;
+  /** Of those off the list, the tasks that nothing puts back any more. */
+  going: ReadonlySet<string>;
+  /** Tasks that stand on the list again, as the last step of deleting them was refused. */
+  notDeleted: ReadonlySet<string>;
   /** Tasks on their way out, whose agent is being ended or whose folder is being cleared. */
   removing: ReadonlySet<string>;
   /** Programs that outlived their task's End, by task. */
@@ -127,6 +131,15 @@ export interface DeskState {
   /** The person pressed to clear the damaged ones, and at least one stayed. */
   isLostKeptOn: boolean;
 }
+
+/** How a task was deleted: the newest commit of its branch as the person was told of it, or `null` where the branch is not deleted. */
+export interface RemovedTask {
+  branchTip: string | null;
+  leavesBranch: boolean;
+}
+
+/** `changed`: more would go by now than the person was told of, so nothing went. */
+export type Removal = 'gone' | 'stays' | 'changed';
 
 /** Long enough to read the line that stands in a removed task's place and to change one's mind. */
 export const PUT_BACK_WITHIN_MS = 10_000;
@@ -197,10 +210,12 @@ export const canGoOn = (task: StartedTask): boolean => hasEnded(task) && task.ca
  * screen ends and forgets nothing: every listed terminal stays open and read, shown or not.
  */
 export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, runsProgram, now, newId, asksReport, folders, onForgotten, onAnswered }: DeskParts<Shown>) {
-  let state: DeskState = { tasks: null, open: null, isPlaced: false, shown: {}, answered: new Set(), enterAtMs: {}, seenEnds: new Set(), begun: new Set(), answeredBack: new Set(), reopened: new Set(), endedAtMs: {}, startingSinceMs: {}, boxes: { [NEW_TASK]: { ...boxOf({}, ''), id: newId() } }, stopping: new Set(), takenOffAtMs: {}, removed: {}, removing: new Set(), stillRun: {}, refusal: null, lost: [], isLostKeptOn: false };
+  let state: DeskState = { tasks: null, open: null, isPlaced: false, shown: {}, answered: new Set(), enterAtMs: {}, seenEnds: new Set(), begun: new Set(), answeredBack: new Set(), reopened: new Set(), endedAtMs: {}, startingSinceMs: {}, boxes: { [NEW_TASK]: { ...boxOf({}, ''), id: newId() } }, stopping: new Set(), takenOffAtMs: {}, removed: {}, going: new Set(), notDeleted: new Set(), removing: new Set(), stillRun: {}, refusal: null, lost: [], isLostKeptOn: false };
   const listeners = new Set<() => void>();
   const terminals = new Map<string, Shown>();
   let lastLook: ListLook | null = null;
+  /** The rows as the person sees them: under their projects, in the order they chose. */
+  let seenRows: readonly string[] = [];
   /** The terminal the person last typed in, until something else on the screen has the focus. */
   let focused: string | null = null;
   /** Terminals Claude Code left that were closed; Rust lists them on, with what they last showed. */
@@ -309,24 +324,23 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     await refresh();
     return told;
   }
-  const forgetting = new Set<string>();
   /** A removed task that could not go stands on the list again, and its card says why. */
   async function forgotten(id: string): Promise<boolean> {
     const removed = state.removed[id];
     if (!removed) return (await move(id, link.takeOff)).is === 'done';
-    const isGone = await folders.letGo(id, removed.deletesBranch);
-    if (!isGone) set(stands(id));
+    const isGone = await folders.letGo(id, removed.branchTip);
+    if (!isGone) set({ ...stands(id), notDeleted: new Set(state.notDeleted).add(id) });
     return isGone;
   }
   /** The task under `id` in the list, or the one over it: where the eye is once its row is gone. */
   function besideInList(id: string): string {
-    const order = lastLook?.order ?? [];
+    const order = seenRows.includes(id) ? seenRows : (lastLook?.order ?? []);
     const at = order.indexOf(id);
     const listed = new Set(state.tasks?.map((task) => task.id).filter((task) => task !== id && state.takenOffAtMs[task] === undefined));
     return [...order.slice(at + 1), ...order.slice(0, Math.max(at, 0)).reverse()].find((key) => listed.has(key)) ?? NEW_TASK;
   }
   /** Takes the row off for as long as the way back is open, whichever screen is shown by then. */
-  async function takeRowOff(id: string, removed?: { deletesBranch: boolean }) {
+  async function takeRowOff(id: string, removed?: RemovedTask) {
     const atMs = now();
     set({ takenOffAtMs: { ...state.takenOffAtMs, [id]: atMs }, ...(removed ? { removed: { ...state.removed, [id]: removed } } : null), ...(state.open === id ? { open: besideInList(id) } : null) });
     await sleep(PUT_BACK_WITHIN_MS);
@@ -340,9 +354,9 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
   }
   /** Rust forgets the task; from here on nothing puts it back. It may refuse, and the task is listed again. */
   async function forget(id: string) {
-    if (forgetting.has(id)) return;
-    forgetting.add(id);
-    const isGone = await forgotten(id).finally(() => forgetting.delete(id));
+    if (state.going.has(id)) return;
+    set({ going: new Set(state.going).add(id) });
+    const isGone = await forgotten(id).finally(() => set({ going: without(state.going, id) }));
     if (!isGone) return;
     emptyBox(id);
     onForgotten?.(id);
@@ -589,26 +603,29 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
       await move(id, link.setAside);
     },
     async putBack(id: string) {
+      // Too late: a press now would show the task as saved while it goes.
+      if (state.going.has(id)) return;
       const wasRemoved = state.removed[id] !== undefined;
       set({ ...stands(id), open: id });
       await (wasRemoved ? folders.bringBack(id) : move(id, link.putBack));
     },
     /**
      * Ends what runs, clears the folder away and takes the row off. Until `forget` all of it can be put back; a
-     * task whose folder stays keeps its row. Answers with whether the row is off the list.
+     * task whose folder stays keeps its row. `isAsTold` is asked once nothing runs in it any more.
      */
-    async removeTask(id: string, deletesBranch: boolean): Promise<boolean> {
-      if (state.removing.has(id)) return false;
-      set({ removing: new Set(state.removing).add(id), refusal: null });
+    async removeTask(id: string, removed: RemovedTask, isAsTold: () => Promise<boolean>): Promise<Removal> {
+      if (state.removing.has(id)) return 'stays';
+      set({ removing: new Set(state.removing).add(id), notDeleted: without(state.notDeleted, id), refusal: null });
       try {
         const task = taskOf(id);
         if (task && isOpen(task)) await endTask(id);
         const ended = taskOf(id);
-        if (!ended || isOpen(ended)) return false;
+        if (!ended || isOpen(ended)) return 'stays';
+        if (!(await isAsTold())) return 'changed';
         const isCleared = ended.tidied !== null || (await folders.tidy(id));
-        if (!isCleared) return false;
-        void takeRowOff(id, { deletesBranch });
-        return true;
+        if (!isCleared) return 'stays';
+        void takeRowOff(id, removed);
+        return 'gone';
       } finally {
         set({ removing: without(state.removing, id) });
       }
@@ -688,6 +705,9 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
     numberOf: (terminal: string): number => numbers.get(terminal) ?? 1,
     /** How the list last stood, for coming back before Monitor has read who waits. */
     lastLook: () => lastLook,
+    sawRows(order: readonly string[]) {
+      seenRows = order;
+    },
     keepLook(look: ListLook) {
       const { branch, goesOnWith, model, rules, place } = boxOf(state.boxes, NEW_TASK);
       // A branch was named or chosen for one project, where another may need or have a different one.

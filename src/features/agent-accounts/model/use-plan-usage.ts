@@ -11,12 +11,16 @@ import { usageOf, type ShownUsage } from './account-state';
 /** A window starts anew at a minute. */
 const READ_MS = 60_000;
 
-export interface PlanUsage {
+/** One Claude account with what is known of its plan, or why nothing is. */
+export interface AccountUse {
   id: string;
   /** Null for the terminal's own account until the person names it. */
   name: string | null;
-  usage: Extract<ShownUsage, { is: 'figures' }>;
+  opensNewTasks: boolean;
+  usage: ShownUsage | { is: 'signedOut' | 'shellDecides' | 'folderGone' };
 }
+
+export type PlanUsage = AccountUse & { usage: Extract<ShownUsage, { is: 'figures' }> };
 
 /** What the person does to see a figure where no account has one. */
 export type UsageNeeds = 'signIn' | 'work';
@@ -37,12 +41,22 @@ function needsOf(rows: readonly AccountRow[]): UsageNeeds | null {
   return usable.every(({ isSignedOut }) => isSignedOut) ? 'signIn' : 'work';
 }
 
+/** The figures of an account that nobody is signed in to, or whose folder went, belong to nobody who is here. */
+function shownOf({ usage, shellDecides, isSignedOut, folderIsThere }: AccountRow, nowMs: number): AccountUse['usage'] {
+  if (!folderIsThere) return { is: 'folderGone' };
+  if (shellDecides) return { is: 'shellDecides' };
+  return isSignedOut ? { is: 'signedOut' } : usageOf(usage, nowMs);
+}
+
+const hasFigures = (account: AccountUse): account is PlanUsage => account.usage.is === 'figures';
+
 /**
  * How much of each Claude account's plan is used, for a line that stands on every screen: from Atlas's own list
- * alone, so no tool is asked who is signed in. The account new tasks open with comes first. Those without a figure are left out,
- * and `needs` says what is missing when none has one.
+ * alone, so no tool is asked who is signed in. The account new tasks open with comes first. `accounts` leaves out
+ * those without a figure that stand in `listed`, and `needs` says what is missing when none has one. `isLookedAt` reads it
+ * anew as a person opens it.
  */
-export function usePlanUsage(): { accounts: PlanUsage[]; needs: UsageNeeds | null; nowMs: number } {
+export function usePlanUsage(isLookedAt = false): { accounts: PlanUsage[]; listed: AccountUse[]; needs: UsageNeeds | null; nowMs: number } {
   const nowMs = useVisibleClock(READ_MS);
   const [rows, setRows] = useState<readonly AccountRow[]>([]);
   useEffect(() => {
@@ -50,12 +64,10 @@ export function usePlanUsage(): { accounts: PlanUsage[]; needs: UsageNeeds | nul
     read();
     const leave = [onAgentRuntimesChanged(read), onAccountsChanged(read)];
     return () => leave.forEach(stop => stop());
-  }, [nowMs]);
-  const accounts = rows
+  }, [nowMs, isLookedAt]);
+  const listed = rows
     .toSorted((a, b) => Number(b.opensNewTasks) - Number(a.opensNewTasks))
-    .flatMap(({ id, name, usage, shellDecides, isSignedOut, folderIsThere }): PlanUsage[] => {
-      const shown = shellDecides || isSignedOut || !folderIsThere ? null : usageOf(usage, nowMs);
-      return shown?.is === 'figures' ? [{ id, name, usage: shown }] : [];
-    });
-  return { accounts, needs: accounts.length > 0 ? null : needsOf(rows), nowMs };
+    .map((row): AccountUse => ({ id: row.id, name: row.name, opensNewTasks: row.opensNewTasks, usage: shownOf(row, nowMs) }));
+  const accounts = listed.filter(hasFigures);
+  return { accounts, listed, needs: accounts.length > 0 ? null : needsOf(rows), nowMs };
 }

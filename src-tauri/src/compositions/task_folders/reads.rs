@@ -105,6 +105,7 @@ pub(crate) struct BranchStands {
     /// Commits that no other branch and no tag has.
     pub(crate) only_here: usize,
     pub(crate) is_base: bool,
+    pub(crate) open_in: Option<PathBuf>,
 }
 
 /// Told where all is held, or `None` where nothing is any more. Whether that is written down.
@@ -150,9 +151,13 @@ pub(crate) struct Needs {
     /// Whether all is in the folder again. It is held still.
     pub(crate) give_back: fn(&Turn, &Path, &Tidied, Into) -> bool,
     pub(crate) let_go: fn(&Turn, &Path, name: &str, commit: &str),
-    /// `None` where there is no such branch, an `Err` where Git did not say.
-    pub(crate) branch: fn(&Path, branch: &str) -> Result<Option<BranchStands>, ()>,
-    /// Only while it points at `at` and no worktree is on it. Whether it is gone.
+    /// `None` where there is no such branch, an `Err` where Git did not say. `own` is the task's folder.
+    pub(crate) branch: fn(&Path, branch: &str, own: &Path) -> Result<Option<BranchStands>, ()>,
+    /// How many commits up to this one no branch and no tag has.
+    pub(crate) on_no_branch: fn(&Path, commit: &str) -> Result<usize, ()>,
+    /// Whether Atlas ended before Git forgot the worktree, all of which stands beside its place.
+    pub(crate) was_cut_off: fn(folder: &Path, points_at: &str) -> bool,
+    /// Only while it points at `at` and no checkout has it. Whether it is gone.
     pub(crate) end_branch: fn(&Turn, &Path, branch: &str, at: &str) -> bool,
     /// Does it on a thread that nobody waits for.
     pub(crate) later: fn(Later),

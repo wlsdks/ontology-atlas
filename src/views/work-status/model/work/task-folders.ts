@@ -22,8 +22,8 @@ export interface TaskFolders {
   /** Whether the folder is gone, with nothing of it left on the disk. */
   tidy: (task: string) => Promise<boolean>;
   bringBack: (task: string) => Promise<void>;
-  /** Deletes what is left of a task whose folder was cleared away. Whether it is off the list. */
-  letGo: (task: string, deletesBranch: boolean) => Promise<boolean>;
+  /** Deletes what is left of a task whose folder was cleared away, its branch while that ends at the commit the person was told of. Whether it is off the list. */
+  letGo: (task: string, branchTip: string | null) => Promise<boolean>;
   /** What was said of the last press is read. */
   forget: (task: string) => void;
 }
@@ -32,7 +32,7 @@ export interface TaskFolders {
 export const pressFolder = {
   tidy: (task: string) => offerAndPress('task_folder_tidy', { task }),
   bringBack: (task: string) => offerAndPress('task_folder_bring_back', { task }),
-  letGo: (task: string, deletesBranch: boolean) => offerAndPress('task_folder_let_go', { task, deletesBranch }),
+  letGo: (task: string, branchTip: string | null) => offerAndPress('task_folder_let_go', { task, branchTip }),
 };
 type Presses = typeof pressFolder;
 type Answer = Awaited<ReturnType<Presses[keyof Presses]>>;
@@ -92,7 +92,7 @@ export function createTaskFolders({ refresh, press }: { refresh: () => Promise<u
       return came === null;
     },
     bringBack: async (task) => void (await run(task, () => press.bringBack(task), { is: 'bringsBack' })),
-    letGo: async (task, deletesBranch) => (await run(task, () => press.letGo(task, deletesBranch), { is: 'letsGo' })) === null,
+    letGo: async (task, branchTip) => (await run(task, () => press.letGo(task, branchTip), { is: 'letsGo' })) === null,
     forget(task) {
       if (presses.has(task) && !isUnderWay(presses.get(task))) say(task, null);
     },

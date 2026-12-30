@@ -207,7 +207,7 @@ function Line({ titleRef, isInTalk = false, state, words, more, children }: { ti
     <section data-testid={`work-ask-${state}`} data-state={state} className={cn('motion-swap-in pointer-events-auto flex items-center bg-[color:var(--color-frame)] pl-[var(--card-pad)] pr-2', isInTalk ? 'min-h-10 gap-2 rounded-card border border-[color:var(--color-border-soft)]' : 'h-9 gap-3')}>
       {isInTalk && state === 'folded' ? <StateGlyph glyph="waits" /> : null}
       <h3 ref={titleRef} tabIndex={-1} className="min-w-0 truncate text-body leading-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] outline-none">{words}</h3>
-      <span className="min-w-0 flex-1 truncate font-terminal text-terminal leading-code text-[color:var(--color-text-tertiary)]">{more}</span>
+      <span className="min-w-0 flex-1 truncate font-terminal text-terminal leading-terminal text-[color:var(--color-text-tertiary)]">{more}</span>
       <span className="flex flex-none items-center gap-3">{children}</span>
     </section>
   );

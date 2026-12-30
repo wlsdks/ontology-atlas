@@ -17,11 +17,11 @@ const reader = createChangesReader(startedWorkChanges, Date.now);
 const heardOf = (standing: AgentStanding | undefined) => (standing ? `${standing.stands} ${standing.turnEndedAt ?? ''}` : '');
 
 /**
- * What each task changed, for the list, the title bar and the panel alike. Asked as Work opens, a task is chosen, an
+ * What each task changed, for the list, the title bar and the panel alike, in the open repository and in `beside`. Asked as Work opens, a task of another one is chosen, an
  * agent's state changes, a folder goes or comes back or the window comes back, and a rest after files were written in a task's folder. Each look at
  * Git asks too, once a minute, for a computer whose file notices are off.
  */
-export function useTaskChanges(monitor: Monitor, rows: readonly WorkRow[], chosen: StartedTask | null, standings: Readonly<Record<string, AgentStanding>>): (task: StartedTask) => TaskChangesRead | null {
+export function useTaskChanges(monitor: Monitor, rows: readonly WorkRow[], beside: string, standings: Readonly<Record<string, AgentStanding>>): (task: StartedTask) => TaskChangesRead | null {
   const state = useSyncExternalStore(reader.subscribe, reader.read, reader.read);
   const { manifest } = useLocalVault('manifest');
   const look = useGitLook();
@@ -30,7 +30,7 @@ export function useTaskChanges(monitor: Monitor, rows: readonly WorkRow[], chose
 
   const tasks = rows.flatMap((row) => (row.kind === 'task' ? [row] : []));
   const asks = visible && !reading && tasks.length > 0;
-  const question: ChangesQuestion = { repositories: [...new Set([root, chosen?.repository ?? root])], map: at && { ...at, look } };
+  const question: ChangesQuestion = { repositories: [...new Set([root, beside])], map: at && { ...at, look } };
   const agents = tasks.map(({ key, task, session }) => `${key} ${task.phase.is} ${task.place?.is ?? ''} ${task.terminals.filter(({ isRunning }) => isRunning).length} ${session?.agent.state ?? ''} ${task.terminals.map(({ id }) => heardOf(standings[id])).join(' ')}`).sort().join('\n');
   const folders = new Set(tasks.map(({ task }) => task.folder));
   const written = worktrees.flatMap(({ id, path }) => (folders.has(path) ? [`${id} ${pulse?.[id]?.lastChangeAtMs ?? ''}`] : [])).join('\n');
@@ -38,7 +38,7 @@ export function useTaskChanges(monitor: Monitor, rows: readonly WorkRow[], chose
   const newest = useLatestRef(question);
   useEffect(() => {
     if (asks) reader.want(newest.current);
-  }, [asks, newest, root, chosen?.id, agents, at, look]);
+  }, [asks, newest, root, beside, agents, at, look]);
   const writtenBefore = useRef(written);
   useEffect(() => {
     if (writtenBefore.current === written) return;

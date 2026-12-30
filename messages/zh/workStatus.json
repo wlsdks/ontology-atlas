@@ -504,6 +504,13 @@
     "textKept": "你输入的内容仍然保留。",
     "both": "{first}{then}"
   },
+  "signInLapsed": {
+    "says": "{name, select, none {终端账户} other {{name} 账户}}的登录已失效，因此已停止。",
+    "press": "重新登录",
+    "entered": "请在终端中选择登录方式。完成后发送“继续”即可接着做。",
+    "unsure": "如果终端里已有 /login，请按 Enter；如果没有，请自行输入。",
+    "byHand": "请在终端中输入 /login。"
+  },
   "answerHere": {
     "writeFile": "想要写入 {file}",
     "changesFile": "想要更改一个文件",
@@ -592,7 +599,7 @@
     "putBack": "放回",
     "putBackFor": "{seconds} 秒",
     "removed": "已删除",
-    "removedBranchKept": "已保留分支",
+    "removedBranchKept": "仅保留分支",
     "notHere": "目前只有 macOS 和 Linux 能从 Atlas 开始工作。在这台电脑上，请在你自己的终端里启动智能体。",
     "reads": "在这里开始的工作在你自己的 shell 里运行。Atlas 只显示终端，不保存其中的内容，只保留每个任务中智能体的最后一条消息，并隐藏能识别出的机密值。在 Atlas 中写的第一条消息，在智能体结束之前会显示在这台电脑正在运行的程序列表中。为了重启后能继续，Atlas 会在这台电脑上为每个任务保留一行：任务内容、结束情况、文件夹和分支。",
     "pane": {
@@ -987,13 +994,17 @@
       "shrink": "返回开始页面",
       "chooseAccount": "选择账户",
       "chooseAccountFirst": "这个项目使用的账户不在列表中。选择账户后即可开始。",
-      "goOnTitle": "未完成的工单和分支",
       "wordsReplaced": "你写的内容已替换为工单 {ticket} 的句子",
-      "goOnTicket": "工单 {ticket} 的未完成项",
-      "goOnPoints": "{count, number} 项",
-      "goOnBranch": "尚未进入 {base} 的分支",
       "goOnCommits": "{count, number} 个提交",
-      "goOnWords": "请完成工单 {ticket} 的剩余项：{title}"
+      "goOnWords": "请完成工单 {ticket} 的剩余项：{title}",
+      "recent": "最近的工作",
+      "toGoOn": "待继续",
+      "finished": "已完成",
+      "open": "打开",
+      "leftPoints": "剩余 {count, number} 项",
+      "openPoints": "剩余项",
+      "ticket": "工单 {ticket}",
+      "more": "再显示 {count, number} 项"
     },
     "list": {
       "projects": "项目",
@@ -1003,7 +1014,7 @@
       "fold": "折叠 {project}",
       "unfold": "展开 {project}",
       "changeFolder": "切换到其他代码文件夹",
-      "options": "列表选项",
+      "options": "整理列表",
       "groupBy": "分组方式",
       "byProject": "项目",
       "byState": "状态",
@@ -1011,7 +1022,16 @@
       "resting": "空闲任务",
       "waits": "等待你的答复",
       "works": "工作中",
-      "rests": "空闲"
+      "rests": "空闲",
+      "tasks": "{count} 个任务",
+      "taskOrder": "任务顺序",
+      "waitingFirst": "等你回复的任务在前",
+      "newestFirst": "最新创建的任务在前",
+      "shownProjects": "显示的项目",
+      "hiddenComesBack": "隐藏的项目中有任务在等你回复时，会重新显示。",
+      "moved": "{project}，第 {place} 个，共 {count} 个",
+      "resize": "调整列表宽度",
+      "resizeHint": "拖动可调宽或调窄。双击恢复默认宽度。"
     }
   },
   "conversation": {
@@ -1124,9 +1144,9 @@
       "unfinished": "合并或变基尚未完成。请完成或中止后再试一次。",
       "holds-worktree": "这个文件夹里还有其他工作树。",
       "submodule": "它含有子模块，无法原样恢复，因此保留。",
-      "secret": "其中有可能包含机密的文件。请先移走，再试一次。",
-      "too-much": "文件过大或过多，Git 无法保管。请移走或删除，再试一次。",
-      "cannot-hold": "其中有 Git 无法原样保管的文件。请提交或移走后再试一次。",
+      "secret": "Atlas 不会删除可能包含机密的文件。请移走或删除后再试一次。",
+      "too-much": "文件过大或过多，删除后无法恢复。请移走或删除后再试一次。",
+      "cannot-hold": "其中有删除后无法恢复的文件。请提交或移走后再试一次。",
       "being-written": "有文件正在写入。请稍后再试。",
       "no-branch": "它不在任何分支上。请先创建分支，再试一次。",
       "opened": "这个文件夹在 Atlas 的文件夹列表中。请先从列表中移除，再试一次。",
@@ -1143,7 +1163,7 @@
     "press": "删除任务",
     "title": "要删除这个任务吗？",
     "text": "{ends, select, agent {将结束智能体，并} terminal {将结束终端，并} other {将}}删除{what, select, worktreeAndBranch {工作树和分支} heldAndBranch {已保管的文件和分支} held {已保管的文件} other {工作树}}。",
-    "goes": "{seconds} 秒内不恢复就会消失",
+    "goes": "删除 {seconds} 秒后将无法恢复",
     "nothingLost": "不会丢失任何改动。",
     "commits": "{count} 个其他分支没有的提交",
     "stays": "保留",
@@ -1154,7 +1174,10 @@
     "cannot": "现在无法删除",
     "close": "关闭",
     "takeOff": "从列表中移除",
-    "notEnded": "其中仍有程序在运行，因此没有删除。请稍后再试。"
+    "notEnded": "其中仍有程序在运行，因此没有删除。请稍后再试。",
+    "changed": "询问之后有内容发生了变化，因此尚未删除。请再次确认会消失的内容。",
+    "branchOpen": "分支正在 {folder} 文件夹中打开，因此会保留。",
+    "notDeleted": "未能删除"
   },
   "outside": {
     "works": "正在工作。",

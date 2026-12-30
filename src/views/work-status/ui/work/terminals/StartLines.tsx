@@ -64,7 +64,7 @@ function Line({ icon, name, title, isAgent = false, onPress, children }: { icon:
   return (
     <li>
       {/* The keyboard stays in the terminal, where the next key belongs. */}
-      <button type="button" data-testid="work-start-line" title={title} onMouseDown={(event) => event.preventDefault()} onClick={onPress} className={cn('grid h-10 w-full grid-cols-[28px_182px_minmax(0,1fr)] items-center rounded-card px-3.5 text-left font-terminal text-terminal leading-code text-[color:var(--color-text-tertiary)] transition-colors hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}>
+      <button type="button" data-testid="work-start-line" title={title} onMouseDown={(event) => event.preventDefault()} onClick={onPress} className={cn('grid h-10 w-full grid-cols-[28px_182px_minmax(0,1fr)] items-center rounded-card px-3.5 text-left font-terminal text-terminal leading-terminal text-[color:var(--color-text-tertiary)] transition-colors hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}>
         <span aria-hidden className="flex">{icon}</span>
         <span className={cn('truncate pr-3', isAgent ? 'font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
         <span className="truncate">{children}</span>

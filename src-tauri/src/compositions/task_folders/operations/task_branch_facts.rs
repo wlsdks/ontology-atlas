@@ -3,7 +3,7 @@ use std::time::Duration;
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wire};
 
 use crate::compositions::task_folders::failure::TaskFolderFailure;
-use crate::compositions::task_folders::reads::{Reads, refused_as, task_of};
+use crate::compositions::task_folders::reads::{BranchStands, Reads, refused_as, task_of};
 
 pub(crate) struct TaskBranchFacts;
 
@@ -14,11 +14,29 @@ pub(crate) struct TaskBranchFactsInput {
 
 #[wire(output)]
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum TaskBranchFactsOutput {
+pub(crate) struct TaskBranchFactsOutput {
+    branch: BranchGoes,
+    /// Commits of a folder that was cleared away which no branch and no tag has: they are held for the task alone.
+    held_only: u32,
+}
+
+#[wire(output)]
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum BranchGoes {
     /// It may be deleted, with so many commits that no other branch and no tag has.
-    Goes { only_here: u32 },
+    Goes {
+        /// Its newest commit, which the press gives back.
+        tip: String,
+        only_here: u32,
+        /// Atlas made it for the task. Else it is the person's own, or that is not known.
+        is_made_here: bool,
+    },
     /// Work is merged into it.
     Stays,
+    /// Another checkout has it.
+    Open {
+        folder: String,
+    },
     Gone,
 }
 
@@ -47,18 +65,35 @@ impl Fetches<TaskBranchFacts> for Reads {
     ) -> Result<TaskBranchFactsOutput, Halt<TaskFolderFailure>> {
         let id = task_of(input.task.as_str()).map_err(Halt::Refused)?;
         // An agent may still run there: the question that names these comes before its end.
-        let (main, branch) = self
+        let of = self
             .work
             .task_branch(id)
             .map_err(|why| Halt::Refused(refused_as(&why)))?;
-        let stands = (self.needs.branch)(&main, &branch)
-            .map_err(|()| Halt::Refused(TaskFolderFailure::GitStopped))?;
-        Ok(match stands {
-            None => TaskBranchFactsOutput::Gone,
-            Some(stands) if stands.is_base => TaskBranchFactsOutput::Stays,
-            Some(stands) => TaskBranchFactsOutput::Goes {
-                only_here: u32::try_from(stands.only_here).unwrap_or(u32::MAX),
+        let untold = |()| Halt::Refused(TaskFolderFailure::GitStopped);
+        let stands = (self.needs.branch)(&of.main, &of.branch, &of.folder).map_err(untold)?;
+        let held = of.tidied.as_ref();
+        let held_only = held.map_or(Ok(0), |held| {
+            (self.needs.on_no_branch)(&of.main, &held.head)
+        });
+        let count = |commits: usize| u32::try_from(commits).unwrap_or(u32::MAX);
+        let branch = match stands {
+            None => BranchGoes::Gone,
+            Some(stands) if stands.is_base => BranchGoes::Stays,
+            Some(BranchStands {
+                open_in: Some(folder),
+                ..
+            }) => BranchGoes::Open {
+                folder: folder.display().to_string(),
             },
+            Some(stands) => BranchGoes::Goes {
+                only_here: count(stands.only_here),
+                tip: stands.at,
+                is_made_here: of.is_made_here,
+            },
+        };
+        Ok(TaskBranchFactsOutput {
+            branch,
+            held_only: count(held_only.map_err(untold)?),
         })
     }
 }
