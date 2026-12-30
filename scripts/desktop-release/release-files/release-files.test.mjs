@@ -476,58 +476,59 @@ function answersAbout(over = {}) {
     ...Object.fromEntries([1, 2, 4, 5, 77, 88, 30].map((id) => [`actions/runs/${id}`, { id, ...state("failure") }])),
   };
 }
+/** The macOS work done, for a case about the rest. */
+const MAC_DONE = { macRust: "success", macFiles: "success" };
 const PREPARE = ["--", "--ref=release/v9.8.7", "--wait-minutes=0"];
 const prepare = (over, answers = {}, env = {}) => command("prepare-release.mjs", PREPARE, { ...answers, ...answersAbout(over) }, env);
 const started = ({ calls }) => calls.filter((line) => line.startsWith("workflow run"));
 const startedBy = (result) => started(result).map((line) => line.split(" ")[2]);
 
-test("preparing starts everything that needs no macOS runner at once, and nothing that needs one", () => {
+test("preparing starts all that is missing at once, the macOS work with it", () => {
   const first = prepare({ checks: null, browser: null, rust: null, files: null });
-  assert.deepEqual(startedBy(first), ["checks.yml", "e2e.yml", "windows-beta-check.yml", "build-release-files.yml"]);
+  assert.deepEqual(startedBy(first), ["checks.yml", "e2e.yml", "windows-beta-check.yml", "windows-beta-check.yml", "build-release-files.yml", "build-release-files-macos.yml"]);
   assert.equal(first.status, 1);
-  assert.match(first.stderr, /what needs no macOS runner is not finished[\s\S]*Run this again to go on/);
+  assert.match(first.stderr, /the checks are not finished[\s\S]*Run this again to go on/);
   // A version branch is no `main`, so the systems have to be named, and `rust-impact.mjs` takes these words.
   assert.match(started(first)[2], / --ref release\/v9\.8\.7 -f systems=windows linux$/);
+  assert.match(started(first)[3], / --ref release\/v9\.8\.7 -f systems=macos$/);
   assert.deepEqual(systemsByHand({ systems: "windows linux", ref: "refs/heads/release/v9.8.7" }), ["windows", "linux"]);
 });
 
-test("a macOS runner is asked for only when all else is green, the Windows and Linux files among it", () => {
-  const green = prepare({});
-  assert.deepEqual(startedBy(green), ["windows-beta-check.yml", "build-release-files-macos.yml"], green.stderr);
-  assert.match(started(green)[0], / -f systems=macos$/);
-  const unfinished = [["checks", ""], ["browser", ""], ["rust", ""], ["files", ""], ["checks", "cancelled"], ["browser", "failure"], ["rust", "failure"], ["files", "failure"], ["files", null]];
-  for (const [name, conclusion] of unfinished) {
-    const held = prepare({ [name]: conclusion });
-    assert.equal(held.status, 1);
-    assert.ok(!started(held).some((line) => line.includes("macos")), `a macOS runner was asked for with ${name} ${conclusion ?? "absent"}`);
+test("the macOS work waits for nothing that is still going, and nothing starts beside a red run", () => {
+  for (const name of ["checks", "browser", "rust", "files"]) {
+    const going = prepare({ [name]: "" });
+    assert.equal(going.status, 1);
+    assert.deepEqual(startedBy(going), ["windows-beta-check.yml", "build-release-files-macos.yml"], name);
+    const red = prepare({ [name]: "failure" });
+    assert.equal(red.status, 1);
+    assert.deepEqual(startedBy(red), [], `something was started beside a red run of ${name}`);
   }
 });
 
 test("preparing ends well only when the macOS work is green too, and then starts nothing", () => {
-  const whole = { macRust: "success", macFiles: "success" };
-  const ready = prepare(whole);
+  const ready = prepare(MAC_DONE);
   assert.equal(ready.status, 0, ready.stderr);
   assert.deepEqual(startedBy(ready), []);
   assert.match(ready.stdout, new RegExp(`ready: ${built}`));
   for (const over of [{ macRust: "" }, { macFiles: "" }, { macRust: "failure" }, { macFiles: "failure" }]) {
-    assert.equal(prepare({ ...whole, ...over }).status, 1, JSON.stringify(over));
+    assert.equal(prepare({ ...MAC_DONE, ...over }).status, 1, JSON.stringify(over));
   }
-  assert.match(prepare({ ...whole, macFiles: "failure" }).stderr, /run 88 of build-release-files-macos\.yml concluded failure[\s\S]*gh run rerun 88 --failed/);
+  assert.match(prepare({ ...MAC_DONE, macFiles: "failure" }).stderr, /run 88 of build-release-files-macos\.yml concluded failure[\s\S]*gh run rerun 88 --failed/);
 });
 
 test("main moving on costs nothing, except when its workflows are no longer the branch's", () => {
   const workflows = (sha) => [{ name: "workflows", sha }];
   const askedOf = (over) => command("prepare-release.mjs", PREPARE, { ...answersAbout(over), "contents/.github?": { inTurn: [workflows("1"), workflows("2")] } });
   assert.equal(startedBy(prepare({})).length, 2);
-  for (const refused of [askedOf({}), askedOf({ macRust: "success", macFiles: "success" })]) {
+  for (const refused of [askedOf({}), askedOf(MAC_DONE)]) {
     assert.equal(refused.status, 1);
     assert.match(refused.stderr, /main's \.github\/workflows are not release\/v9\.8\.7's/);
     assert.deepEqual(startedBy(refused), []);
   }
 });
 
-test("a stable release published meanwhile stops the preparation before a macOS runner and before the landing", () => {
-  for (const over of [{}, { macRust: "success", macFiles: "success" }]) {
+test("a stable release published meanwhile stops the preparation before a start and before the landing", () => {
+  for (const over of [{}, MAC_DONE]) {
     const refused = command("prepare-release.mjs", PREPARE, { ...answersAbout(over), "compare/v9.8.6...": { status: "diverged" } });
     assert.equal(refused.status, 1);
     assert.match(refused.stderr, /release\/v9\.8\.7 does not contain v9\.8\.6, the newest stable release/);
@@ -537,32 +538,50 @@ test("a stable release published meanwhile stops the preparation before a macOS 
 
 const waiting = (answers) => command("prepare-release.mjs", ["--", "--ref=release/v9.8.7", "--wait-minutes=1", "--poll-seconds=0"], answers);
 
-test("preparing waits for what it started, starts it once, and asks for a macOS runner after it", () => {
+test("preparing waits for what it started, and starts it once", () => {
   const answers = answersAbout({ macRust: "success" });
   const [passed] = answers["--workflow checks.yml"];
   const underway = { ...passed, status: "in_progress", conclusion: "" };
-  const builds = (...runs) => ({ workflow_runs: runs });
   const result = waiting({
     ...answers,
     "--workflow checks.yml": { inTurn: [[], [], [underway], [underway], [passed]] },
-    "build-release-files-macos.yml/runs": { inTurn: [...Array(6).fill(builds()), builds(macRunOf())] },
+    "build-release-files-macos.yml/runs": { inTurn: [...Array(6).fill({ workflow_runs: [] }), { workflow_runs: [macRunOf()] }] },
   });
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(startedBy(result), ["checks.yml", "build-release-files-macos.yml"]);
-  const askedForMac = result.calls.findIndex((line) => line.startsWith("workflow run build-release-files-macos.yml"));
-  assert.equal(result.calls.slice(0, askedForMac).filter((line) => line.includes("--workflow checks.yml")).length, 5, "the macOS build waited for Checks");
 });
 
-test("a result of the first stage that falls away during the second is made again before the end", () => {
-  const files = { workflow_runs: [runOf()] };
-  const result = command("prepare-release.mjs", PREPARE, { ...answersAbout({ macRust: "success", macFiles: "success" }), "build-release-files.yml/runs": { inTurn: [files, files, { workflow_runs: [] }] } });
-  assert.equal(result.status, 1);
-  assert.doesNotMatch(result.stdout, /ready:/);
-  assert.deepEqual(startedBy(result), ["build-release-files.yml"]);
+test("a macOS job without a runner is asked for again, and no other queue is touched", () => {
+  const waitingForMac = { jobs: [{ name: "job", status: "queued", labels: ["macos-15"], runner_name: "", created_at: "2026-12-29T04:00:00Z" }] };
+  const underway = { status: "in_progress", conclusion: null, run_attempt: 1 };
+  const cancelled = { ...underway, status: "completed", conclusion: "cancelled" };
+  // A question about the run's jobs counts as one about the run, so the second answer goes to it. One look lists each kind of run twice.
+  const inTurn = [underway, waitingForMac, cancelled, { ...underway, run_attempt: 2 }];
+  const runsInTurn = Object.fromEntries([4, 5, 88].map((id) => [`actions/runs/${id}`, { inTurn }]));
+  const asked = (over, later) => {
+    const result = waiting({
+      "/jobs?filter=latest": waitingForMac,
+      ...answersAbout({ ...MAC_DONE, ...over }),
+      ...runsInTurn,
+      "run cancel": "",
+      "run rerun": "",
+      ...later,
+    });
+    assert.deepEqual(startedBy(result), [], "a second run was started beside the one asked for again");
+    assert.equal(result.status, 0, result.stderr);
+    return result.calls.filter((line) => /^run (?:cancel|rerun)/.test(line)).map((line) => line.split(" --repo")[0]);
+  };
+  const files = "build-release-files-macos.yml/runs";
+  assert.deepEqual(asked({ macFiles: "" }, { [files]: { inTurn: [...Array(2).fill({ workflow_runs: [macRunOf(underway)] }), { workflow_runs: [macRunOf()] }] } }), ["run cancel 88", "run rerun 88 --failed"]);
+  const rust = "--workflow windows-beta-check.yml";
+  const passed = answersAbout(MAC_DONE);
+  const goingFirst = (over) => ({ ...passed, [rust]: { inTurn: [...Array(2).fill(answersAbout({ ...MAC_DONE, ...over })[rust]), passed[rust]] }, ...runsInTurn });
+  assert.deepEqual(asked({ macRust: "" }, goingFirst({ macRust: "" })), ["run cancel 5", "run rerun 5 --failed"]);
+  assert.deepEqual(asked({ rust: "" }, goingFirst({ rust: "" })), [], "a run that needs no Mac was cancelled");
 });
 
 test("a run cancelled after its start, and a refusal by GitHub, end the wait with their names", () => {
-  const cancelled = waiting(answersAbout({ checks: "cancelled" }));
+  const cancelled = waiting(answersAbout({ ...MAC_DONE, checks: "cancelled" }));
   assert.equal(cancelled.status, 1);
   assert.match(cancelled.stderr, /checks\.yml was started on release\/v9\.8\.7, but no run of it counts[\s\S]*cancelled/);
   assert.deepEqual(startedBy(cancelled), ["checks.yml"]);
@@ -572,7 +591,7 @@ test("a run cancelled after its start, and a refusal by GitHub, end the wait wit
   assert.match(refused.stderr, /HTTP 404/);
 });
 
-test("the pull request's own red run holds the macOS runner back, and an older red one of the same workflow does not", () => {
+test("the pull request's own red run stops the preparation, and an older red one of the same workflow does not", () => {
   const own = (id, conclusion, created_at) => ({ id, workflow_id: 5, name: "Checks", status: "completed", conclusion, created_at, html_url: `https://github.test/${id}` });
   const asked = (...runs) => command("prepare-release.mjs", PREPARE, { ...answersAbout(), "/actions/runs?event=pull_request": { workflow_runs: runs } });
   const red = asked(own(30, "failure", "2026-12-29T05:00:00Z"), own(29, "success", "2026-12-29T04:00:00Z"));
@@ -587,7 +606,7 @@ test("every red run is named at once, with what may still turn red before the re
 });
 
 test("preparing waits for a second browser suite after a red one, and for a run that lost its runner", () => {
-  const answers = answersAbout({ browser: "failure" });
+  const answers = answersAbout({ ...MAC_DONE, browser: "failure" });
   const [red] = answers["--workflow e2e.yml"];
   const suites = [red, { ...red, databaseId: 3, conclusion: "", status: "in_progress", createdAt: "2026-12-29T05:00:00Z" }];
   const again = command("prepare-release.mjs", PREPARE, { ...answers, "--workflow e2e.yml": suites });
@@ -601,11 +620,11 @@ test("preparing waits for a second browser suite after a red one, and for a run 
 });
 
 test("preparing names the command to type when GitHub refuses a start, and takes no silence for an absence", () => {
-  const { "workflow run": _accepted, ...refusing } = answersAbout({ files: null });
+  const { "workflow run": _accepted, ...refusing } = answersAbout({ ...MAC_DONE, files: null });
   const refused = command("prepare-release.mjs", PREPARE, refusing);
   assert.equal(refused.status, 1);
   assert.match(refused.stderr, /could not start build-release-files\.yml[\s\S]*gh workflow run build-release-files\.yml/);
-  const { "--workflow checks.yml": _unanswered, ...silent } = answersAbout({});
+  const { "--workflow checks.yml": _unanswered, ...silent } = answersAbout(MAC_DONE);
   const unread = command("prepare-release.mjs", PREPARE, silent);
   assert.equal(unread.status, 1);
   assert.deepEqual(startedBy(unread), []);

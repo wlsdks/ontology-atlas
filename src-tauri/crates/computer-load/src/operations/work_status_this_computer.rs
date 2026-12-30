@@ -53,7 +53,7 @@ impl Fetches<WorkStatusThisComputer> for ThisComputer {
         _: WorkStatusThisComputerInput,
         budget: &Budget,
     ) -> Result<ComputerInALine, Halt<Infallible>> {
-        Ok(match in_a_line(&self.running, budget)? {
+        Ok(match in_a_line(self, budget)? {
             InALine::Off => ComputerInALine::Off,
             InALine::Unread(why) => ComputerInALine::Unread { why },
             InALine::Read(line) => ComputerInALine::Read {

@@ -1,3 +1,4 @@
+use std::ffi::CStr;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -11,11 +12,13 @@ use agents_at_work::computer;
 /// What clearing asks the computer it runs on, beside its files and Git.
 pub(super) trait Computer: Send + Sync {
     fn volume(&self, path: &Path) -> io::Result<Volume>;
-    /// What the disk gains when `folders` go, but for what is in `left_out`; `None` when stopped.
+    /// What the disk gains when `folders` go, but for what is in `left_out`, those named `apart` by
+    /// themselves too; `None` when stopped.
     fn held_alone(
         &self,
         folders: &[PathBuf],
         left_out: &[PathBuf],
+        apart: Option<&CStr>,
         should_stop: &dyn Fn() -> bool,
     ) -> io::Result<Option<Held>>;
     fn processes(&self) -> &dyn Processes;
@@ -47,9 +50,10 @@ impl Computer for ThisMac {
         &self,
         folders: &[PathBuf],
         left_out: &[PathBuf],
+        apart: Option<&CStr>,
         should_stop: &dyn Fn() -> bool,
     ) -> io::Result<Option<Held>> {
-        machine_calls::disk::held_alone(folders, left_out, should_stop)
+        machine_calls::disk::held_alone(folders, left_out, apart, should_stop)
     }
 
     fn processes(&self) -> &dyn Processes {

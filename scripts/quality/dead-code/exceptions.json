@@ -606,6 +606,12 @@
       "reason": "The test makes throwaway certificates with the system openssl, the program a person makes the real one with; Node.js cannot issue a certificate.",
       "consumer": "scripts/desktop-release/recipient-certificate.test.mjs",
       "witness": "openssl"
+    },
+    {
+      "key": "scripts:runtime:files:scripts/walk/hostile-page.mjs:scripts/walk/hostile-page.mjs",
+      "reason": "A person or an agent starts this page by hand for a walk of the browser tab in the built app; no program of the repository imports it.",
+      "consumer": "tests/contract/security/web-tab-boundary.contract.test.ts",
+      "witness": "scripts/walk/hostile-page.mjs"
     }
   ]
 }

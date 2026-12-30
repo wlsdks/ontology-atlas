@@ -23,11 +23,14 @@
     --work-unheld-body: #65635d;
     /* What a worktree did in the last hour, on the board of worktrees. */
     --board-bar: #6d6962;
-    /* On the page of this computer a part is a tint of its hue on the sheet, with primary text in it. */
-    --work-part-tint: 32%;
-    /* A memory column beside its CPU column, in one hue. */
-    --work-part-tint-strong: 42%;
+    /* What is counted together, beside what has a name: the least of three steps. */
     --work-part-unheld: color-mix(in srgb, var(--work-unheld) 34%, var(--color-elevated));
+    /*
+     * The page of this computer: a box that is only read lies sunk on `--frame-canvas`, one that can be acted on is
+     * raised on `-work`, and `-card` lies on the area. Each step is about 6 L*, so the kinds part at a glance.
+     */
+    --computer-work: color-mix(in srgb, var(--sheet-elevated) 70%, var(--sheet-frame));
+    --computer-card: color-mix(in srgb, var(--sheet-frame) 96%, var(--color-text-primary));
 
     /*
      * Workshop's measure forms (src/shared/ui/measure). Fine is grey;
@@ -40,5 +43,21 @@
     --workshop-watch: var(--color-status-warning);
     --workshop-act: var(--color-status-danger);
     --workshop-act-text: #f4a6a6;
+  }
+}
+
+/*
+ * One set of columns for every row of the page of this computer, its heads and its chart, so that they share their
+ * edges. In a box under 860 px the second fact goes under the name.
+ */
+@utility computer-columns {
+  display: grid;
+  align-content: center;
+  align-items: center;
+  padding-inline: 20px 14px;
+  grid-template: "sign name fact cores memory . lane" / 30px 238px 100px 76px 78px 20px minmax(0, 1fr);
+
+  @container list (width < 860px) {
+    grid-template: "sign name cores memory . lane" "sign fact cores memory . lane" / 30px 196px 66px 70px 30px minmax(0, 1fr);
   }
 }

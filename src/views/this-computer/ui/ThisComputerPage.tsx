@@ -12,18 +12,15 @@ import { SegmentedControl } from '@/shared/ui/fields/segmented-control';
 import { useComputerFolder, useDiskRun, useNamedMonitor, usePageVisible, type MonitorGo, type MonitorRead } from '@/widgets/work-monitor';
 
 import type { Chart, ChartChoice } from '../model/chart-choice';
-import { windowOf } from './chart/timeline-series';
-import { TimelineTab } from './chart/TimelineTab';
 import { CleanUpTab } from './clean-up/CleanUpTab';
-import { Overview, OverviewToCome, type Side } from './overview/Overview';
+import { Overview, OverviewToCome } from './overview/Overview';
 import { PortsTab } from './ports/PortsTab';
 
 type View = (typeof COMPUTER_VIEWS)[number];
-const TAB_VIEWS = ['overview', 'chart', 'ports', 'clean-up'] as const satisfies readonly View[];
+const TAB_VIEWS = ['overview', 'ports', 'clean-up'] as const satisfies readonly View[];
 type Tab = (typeof TAB_VIEWS)[number];
-/** What the first tab shows at each address of it. */
-const SIDE_AT: Record<'overview' | 'table', Side> = { overview: 'glance', table: 'programs' };
-const VIEW_OF: Record<Side, View> = { glance: 'overview', programs: 'table' };
+/** The first tab answers to three addresses: `chart`, which was a tab of its own, and `table`, with all programs. */
+const tabOf = (view: View): Tab => (view === 'chart' || view === 'table' ? 'overview' : view);
 
 const subscribe = () => () => {};
 const notInBrowser = () => false;
@@ -43,13 +40,25 @@ const Panel = ({ tab, children }: { tab: Tab; children: ReactNode }) => (
   <div role="tabpanel" id={`${TABS}-tabpanel-${tab}`} aria-labelledby={`${TABS}-tab-${tab}`} className="flex min-h-0 flex-1 flex-col">{children}</div>
 );
 
+/** What stands in the way of reading this computer, and what to press about it. */
+function Instead({ testId, words, children }: { testId: string; words: string; children?: ReactNode }) {
+  return (
+    <div className="grid min-h-0 flex-1 place-items-center p-6">
+      <div data-testid={testId} className="flex w-full max-w-120 flex-col items-start gap-5 rounded-panel bg-(--computer-work) p-7.5">
+        <p className="text-body-lg leading-body-lg text-[color:var(--color-text-primary)]">{words}</p>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 /** Which view the address opens; the plain one, which the rail links to, opens the view left last. */
 function useViews(search: ComputerSearch) {
   const own = useTranslations('thisComputer');
   const replaceSearch = useReplaceSearch<ComputerSearch>();
   const [left, remember] = useArrivalMemory<Tab>('this-computer:view', 'overview');
   const view: View = search.view ?? left;
-  const tab: Tab = view === 'table' ? 'overview' : view;
+  const tab = tabOf(view);
   useEffect(() => {
     if (tab !== left) remember(tab);
   }, [tab, left, remember]);
@@ -62,7 +71,7 @@ function useViews(search: ComputerSearch) {
   return { view, tab, show, tabs };
 }
 
-/** This computer now, its last minutes as a chart, who has which port, and what can go from the disk. */
+/** This computer now and in its last minutes, who has which port, and what can go from the disk. */
 export function ThisComputerPage({ search }: { search: ComputerSearch }) {
   const t = useTranslations('workStatus');
   const connect = useTranslations('codeFolder');
@@ -71,14 +80,11 @@ export function ThisComputerPage({ search }: { search: ComputerSearch }) {
   const { tab, tabs } = useViews(search);
   // The bridge answers after hydration; until then the header stands alone.
   if (!isNative) return <Page />;
-  if (!isRootKnown) return <Page tabs={tabs}>{tab === 'overview' ? <Panel tab={tab}><OverviewToCome /></Panel> : null}</Page>;
+  if (!isRootKnown) return <Page tabs={tabs}>{tab === 'overview' ? <Panel tab={tab}><OverviewToCome minutes={search.span === '5' ? 5 : 15} /></Panel> : null}</Page>;
   if (needsFolder) {
     return (
       <Page>
-        <div data-testid="computer-needs-folder" className="px-8 pt-5 text-body leading-body">
-          <p className="text-[color:var(--color-text-secondary)]">{t('resources.needsFolder')}</p>
-          <Button size="md" variant="primary" className="mt-4" onClick={() => void choose()}>{connect('pickerTitle')}</Button>
-        </div>
+        <Instead testId="computer-needs-folder" words={t('resources.needsFolder')}><Button size="md" variant="primary" onClick={() => void choose()}>{connect('pickerTitle')}</Button></Instead>
       </Page>
     );
   }
@@ -88,7 +94,7 @@ export function ThisComputerPage({ search }: { search: ComputerSearch }) {
 /** The chart opens as the person left it, unless the address says otherwise. */
 function useChart(root: string, search: ComputerSearch): Chart {
   const replaceSearch = useReplaceSearch<ComputerSearch>();
-  const [kept, keep] = useArrivalMemory<Pick<ChartChoice, 'unit' | 'span'>>(`this-computer:chart:${root}`, { unit: 'cpu', span: null });
+  const [kept, keep] = useArrivalMemory<Pick<ChartChoice, 'unit' | 'span'>>(`this-computer:chart:${root}`, { unit: 'cpu', span: 15 });
   const unit = search.unit ?? kept.unit;
   const span = search.span === undefined ? kept.span : search.span === '5' ? 5 : 15;
   const at = search.at === undefined ? null : Number(search.at);
@@ -103,7 +109,7 @@ function useChart(root: string, search: ComputerSearch): Chart {
         ...previous,
         session: session ?? previous.session,
         unit: next.unit,
-        span: next.span === null ? undefined : next.span === 5 ? '5' : '15',
+        span: next.span === 5 ? '5' : '15',
         at: next.at === null ? undefined : String(Math.round(next.at)),
       }));
     },
@@ -116,34 +122,32 @@ function Computer({ read, search }: { read: Omit<MonitorRead, 'search' | 'go'>; 
   const replaceSearch = useReplaceSearch<ComputerSearch>();
   const { view, tab, show, tabs } = useViews(search);
   const go = useMemo<MonitorGo>(() => ({
-    openTab: (tab, to) => void navigate({ to: '/$locale/work-status/', search: { view: tab === 'sessions' ? undefined : tab, session: to?.session ?? undefined } }),
+    openTab: (to, { session } = {}) => void navigate({ to: '/$locale/work-status/', search: { view: to === 'sessions' ? undefined : to, session: session ?? undefined } }),
     select: (session) => void replaceSearch((previous) => ({ ...previous, session: session ?? undefined })),
     nameTask: () => undefined,
   }), [navigate, replaceSearch]);
-  const { session } = search;
-  const disk = useDiskRun(read.root, usePageVisible() && tab === 'overview');
-  // Commits stand on the chart alone.
-  const readsChanges = tab === 'chart';
-  const monitor = useNamedMonitor({ ...read, watchesFiles: false, readsChanges, search: useMemo(() => ({ session }), [session]), go });
+  const { session, port } = search;
+  const isAtAGlance = tab === 'overview';
+  const disk = useDiskRun(read.root, usePageVisible() && isAtAGlance);
+  // Commits stand on the lanes of the first tab alone.
+  const monitor = useNamedMonitor({ ...read, watchesFiles: false, readsChanges: isAtAGlance, search: useMemo(() => ({ session }), [session]), go });
   const chart = useChart(read.root, search);
-  if (monitor.platform !== 'macos') {
-    return <Page><p data-testid="monitor-platform" className="max-w-prose px-8 pt-5 text-body leading-body text-[color:var(--color-text-secondary)]">{t(`platform.${monitor.platform}`)}</p></Page>;
-  }
-  const isOff = !monitor.switches.load;
-  const { minutes } = windowOf(monitor.load.history, monitor.nowMs, chart.span ?? (isOff ? 15 : null));
-  const actions = view !== 'chart' ? null : (
+  if (monitor.platform !== 'macos') return <Page><Instead testId="monitor-platform" words={t(`platform.${monitor.platform}`)} /></Page>;
+  const openPort = (next: number | null) => void replaceSearch((previous) => ({ ...previous, view: 'ports', port: next === null ? undefined : String(next) }));
+  const actions = !isAtAGlance ? null : (
     <div className="flex flex-none items-center gap-2">
-      {isOff ? null : <SegmentedControl ariaLabel={`${t('timeline.cpu')}, ${t('timeline.memory')}`} testId="timeline-unit" value={chart.unit} options={[{ value: 'cpu', label: t('timeline.cpu') }, { value: 'memory', label: t('timeline.memory') }]} onChange={(unit) => chart.choose({ unit })} />}
-      <SegmentedControl ariaLabel={t('timeline.time')} testId="timeline-span" value={minutes} options={([5, 15] as const).map((each) => ({ value: each, label: t('timeline.range', { minutes: each }) }))} onChange={(span) => chart.choose({ span })} />
+      {monitor.switches.load ? <SegmentedControl size="md" ariaLabel={`${t('timeline.cpu')}, ${t('timeline.memory')}`} testId="timeline-unit" value={chart.unit} options={[{ value: 'cpu', label: t('timeline.cpu') }, { value: 'memory', label: t('timeline.memory') }]} onChange={(unit) => chart.choose({ unit })} /> : null}
+      <SegmentedControl size="md" ariaLabel={t('timeline.time')} testId="timeline-span" value={chart.span} options={([5, 15] as const).map((each) => ({ value: each, label: t('timeline.range', { minutes: each }) }))} onChange={(span) => chart.choose({ span })} />
     </div>
   );
   return (
     <Page tabs={tabs} actions={actions}>
       <Panel tab={tab}>
-        {view === 'chart' ? <TimelineTab monitor={monitor} chart={chart} /> : null}
-        {view === 'ports' ? <PortsTab monitor={monitor} /> : null}
-        {view === 'clean-up' ? <CleanUpTab monitor={monitor} /> : null}
-        {view === 'overview' || view === 'table' ? <Overview monitor={monitor} disk={disk} side={SIDE_AT[view]} onSide={(side) => show(VIEW_OF[side])} onCleanUp={() => show('clean-up')} /> : null}
+        {tab === 'overview' ? (
+          <Overview monitor={monitor} disk={disk} chart={chart} showsAll={view === 'table'} onShowAll={(isAll) => show(isAll ? 'table' : 'overview')} onPort={openPort} onCleanUp={() => show('clean-up')} onWork={() => go.openTab('sessions')} />
+        ) : null}
+        {tab === 'ports' ? <PortsTab monitor={monitor} port={port === undefined ? undefined : Number(port)} onPort={openPort} /> : null}
+        {tab === 'clean-up' ? <CleanUpTab monitor={monitor} /> : null}
       </Panel>
     </Page>
   );

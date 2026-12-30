@@ -219,6 +219,7 @@
   "cleanup-changed": "Atlas 检查之后它发生了变化，因此已保留。再清理一次即可查看当前状态。",
   "cleanup-files-not-held": "Git 无法保管只有此文件夹才有的文件，因此予以保留。请先移走需要的文件，再在终端运行 git worktree remove 删除。",
   "cleanup-git-stopped": "Git 拒绝了这一步，因此这里没有变化。请在终端运行 git worktree list 查看状态，然后重试。",
+  "cleanup-stopped": "轮到它之前清理已停止，因此它原样保留。再清理一次即可删除。",
   "cleanup-unsupported": "在此系统上 Atlas 无法判断哪些文件夹正在使用，因此不能清理工作树。请在终端运行 git worktree remove 删除。",
   "cleanup-nothing-to-put-back": "Atlas 已不再保留这次清理所删除内容的记录。提交仍在主分支中，您可以在终端用它们重新创建分支。",
   "cleanup-branch-taken": "现在已有另一个同名分支，因此没有放回原来的分支。请重命名新分支，然后再放回一次。",
@@ -352,5 +353,19 @@
   "ended-session-worktree-gone": "工作树已不存在，或没有检出分支。请检查其文件夹。",
   "ended-session-has-task": "此工作树已有任务。请在列表中打开该任务。",
   "ended-session-too-many-terminals": "已打开 12 个终端，这是 Atlas 同时运行的上限。请结束一个后重试。",
-  "ended-session-not-opened": "无法打开 Claude Code。请确认终端中可以运行 claude 命令。"
+  "ended-session-not-opened": "无法打开 Claude Code。请确认终端中可以运行 claude 命令。",
+  "new-project-not-an-address": "这不是 Git 可以下载的地址。请粘贴以 https:// 或 git@ 开头的地址。",
+  "new-project-bad-name": "文件夹不能使用这个名称。",
+  "new-project-taken": "已有同名文件夹。",
+  "new-project-inside-repository": "此处位于另一个 Git 仓库内。请选择其他文件夹。",
+  "new-project-no-place": "请先选择存放的文件夹。",
+  "new-project-place-changed": "存放的文件夹已更改。如果上面的文件夹正确，请再按一次。",
+  "new-project-no-identity": "Git 还没有您的姓名和邮箱。请用 git config 设置 user.name 和 user.email，然后再按一次。",
+  "new-project-no-git": "无法在这台电脑上启动 Git。",
+  "new-project-sign-in-refused": "这台电脑的 Git 登录无法打开该仓库，或仓库不存在。",
+  "new-project-not-reached": "找不到仓库或无法连接。请检查地址和网络连接。",
+  "new-project-too-long": "耗时过长，已停止。",
+  "new-project-stopped": "已停止。",
+  "new-project-git-refused": "Git 未能完成。",
+  "new-project-not-written": "无法在那里创建文件夹。请选择其他文件夹。"
 }

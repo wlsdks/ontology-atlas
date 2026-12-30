@@ -1,0 +1,23 @@
+[package]
+name = "web-address"
+version = "0.1.0"
+description = "The address of a web page a person typed: http or https, and how the page of a browser tab stands"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "shared"
+stands_on = []
+
+[lib]
+doctest = false
+
+[dependencies]
+atlas-contract = { path = "../atlas-contract" }
+url = "2"
+
+[lints]
+workspace = true

@@ -10,12 +10,14 @@ import { stepAgeOf } from '@/shared/lib/work-status/signals/step-age';
 import { Button } from '@/shared/ui';
 
 import { seatOf, silentFrom, type FailureHelp, type TalkSeat as Seat } from '../../../model/talk/talk-seat';
-import { useAge, useAgeWords } from '@/widgets/work-monitor';
+import { useAgeWords } from '@/widgets/work-monitor';
 import { AskedThing } from '../answer/AskedThing';
 import { useTitleOf } from '../answer/asked-words';
 import { StateGlyph, type RowGlyph } from '../StateGlyph';
-import { Figures } from './StepRows';
+import { Figures } from './Figures';
+import { RunningAge } from './StepRows';
 import { useShownCommand } from './use-shown-command';
+import { TALK_CARD_CLASS } from './talk-classes';
 
 const TERTIARY = 'text-[color:var(--color-text-tertiary)]';
 /** How long a question that can be answered here may stand without its card. */
@@ -25,17 +27,11 @@ const CARD_COMES_MS = 1_000;
 function StateLine({ glyph, hasButton = false, isBoxed = false, end, children }: { glyph: RowGlyph; hasButton?: boolean; /** In a card of its own; else it begins and ends with the words above it. */ isBoxed?: boolean; end?: ReactNode; children: ReactNode }) {
   return (
     <div data-testid="talk-state-line" className={cn('flex min-h-10 flex-wrap items-center gap-x-2 py-1 text-body leading-body text-[color:var(--color-text-primary)] @sm:flex-nowrap', isBoxed && 'pl-[var(--card-pad)]', isBoxed && (hasButton ? 'pr-2' : 'pr-[var(--card-pad)]'))}>
-      <StateGlyph glyph={glyph} />
+      <span className="flex w-5 flex-none"><StateGlyph glyph={glyph} /></span>
       <div className="flex min-w-0 flex-1 basis-[calc(100%-2rem)] items-baseline gap-x-2 @sm:basis-0">{children}</div>
       {end ? <div className={cn('flex min-w-14 flex-none items-center justify-end gap-2 tabular-nums max-@sm:ml-auto', TERTIARY)}>{end}</div> : null}
     </div>
   );
-}
-
-function RunningAge({ sinceMs }: { sinceMs: number }) {
-  const t = useTranslations('workStatus.age');
-  const [nowMs] = useState(() => Date.now());
-  return <span data-testid="talk-age">{t('for', { age: useAge(sinceMs, nowMs).words })}</span>;
 }
 
 /** What only the terminal can answer: the asked thing without its answers. */
@@ -117,29 +113,56 @@ function useSaid(seat: Seat, nowMs: number): string {
   }
 }
 
-/** What the agent does now, or came to. Nothing stands here where nobody knows. */
-export function TalkSeat({ talk, nowMs, isMessageUnderWay = false, onOpenTerminal }: {
-  talk: TalkView;
-  nowMs: number;
-  /** One stands right above, and the end of the turn before would read as said of it. */
-  isMessageUnderWay?: boolean;
-  onOpenTerminal: () => void;
-}) {
-  const t = useTranslations('workStatus.conversation');
+/** What stands in the conversation already, so that no line says it again. */
+export interface ToldAbove {
+  /** The row its agent is at says that it works. */
+  work: boolean;
+  /** The answer has its end under it. */
+  answer: boolean;
+}
+
+function useSeat(talk: TalkView, nowMs: number): Seat {
   const [silentAtMs, setSilentAtMs] = useState(0);
   const silent = silentFrom(talk, TURN_SILENCE_LIMIT_MS);
   useTimeout(() => setSilentAtMs(silent!), silent === null ? null : { at: silent });
-  const stood = seatOf(talk, { nowMs: Math.max(nowMs, silentAtMs), silentAfterMs: TURN_SILENCE_LIMIT_MS });
-  const seat = isMessageUnderWay && stood?.is === 'answered' ? null : stood;
+  return seatOf(talk, { nowMs: Math.max(nowMs, silentAtMs), silentAfterMs: TURN_SILENCE_LIMIT_MS });
+}
+
+const OpenTerminal = ({ onPress }: { onPress: () => void }) => {
+  const t = useTranslations('workStatus.conversation');
+  return <Button size="xs" variant="outline" data-testid="talk-open-terminal" onClick={onPress}>{t('open')}</Button>;
+};
+
+/** What the agent does now, or came to, under the last words. Nothing stands here where nobody knows, and where those words say it. */
+export function TalkStands({ talk, nowMs, told, isMessageUnderWay = false, onOpenTerminal }: {
+  talk: TalkView;
+  nowMs: number;
+  told: ToldAbove;
+  /** One stands right below, and the end of the turn before would read as said of it. */
+  isMessageUnderWay?: boolean;
+  onOpenTerminal: () => void;
+}) {
+  const seat = useSeat(talk, nowMs);
+  if (seat === null || seat.is === 'asksThere') return null;
+  if (seat.is === 'answered' && (told.answer || isMessageUnderWay)) return null;
+  if (told.work && (seat.is === 'step' || (seat.is === 'works' && seat.silentSince === null))) return null;
+  return <div data-testid="talk-seat" data-is={seat.is} className="@container -mt-5"><SeatLine seat={seat} nowMs={nowMs} open={<OpenTerminal onPress={onOpenTerminal} />} /></div>;
+}
+
+/** Says the state to a screen reader, and shows a question that only the terminal can answer. */
+export function TalkSeat({ talk, isAskedInTerminal, nowMs, onOpenTerminal }: { talk: TalkView; /** Its list says so of a dialog of the program's own, which no conversation tells of. */ isAskedInTerminal: boolean; nowMs: number; onOpenTerminal: () => void }) {
+  const told = useSeat(talk, nowMs);
+  const isAtWork = told?.is === 'step' || told?.is === 'works' || told?.is === 'asksThere';
+  const seat: Seat = isAskedInTerminal && !isAtWork ? { is: 'asksThere', ask: null } : told;
   const said = useSaid(seat, nowMs);
   return (
     <>
       <p role="status" className="sr-only">{said}</p>
-      {seat === null ? null : (
-        <div data-testid="talk-seat" data-is={seat.is} className={cn('@container flex min-h-0 flex-col rounded-card border', seat.is === 'asksThere' ? 'border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)]' : 'border-transparent')}>
-          <SeatLine seat={seat} nowMs={nowMs} open={<Button size="xs" variant="outline" data-testid="talk-open-terminal" onClick={onOpenTerminal}>{t('open')}</Button>} />
+      {seat?.is === 'asksThere' ? (
+        <div data-testid="talk-seat" data-is={seat.is} className={cn('@container flex min-h-0 flex-col bg-[color:var(--color-overlay-1)]', TALK_CARD_CLASS)}>
+          <SeatLine seat={seat} nowMs={nowMs} open={<OpenTerminal onPress={onOpenTerminal} />} />
         </div>
-      )}
+      ) : null}
     </>
   );
 }

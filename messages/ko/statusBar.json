@@ -25,5 +25,9 @@
   "fiveHour": "5시간",
   "weekly": "주간",
   "terminalAccount": "터미널 계정",
-  "worktreesTitle": "{says, select, none {{count}개} other {{count}개 · {says}}}"
+  "worktreesTitle": "{says, select, none {{count}개} other {{count}개 · {says}}}",
+  "askingCodex": "Codex에 묻는 중",
+  "hours": "{count}시간",
+  "days": "{count}일",
+  "limit": "한도"
 }

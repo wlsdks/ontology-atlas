@@ -1,0 +1,45 @@
+import { useTranslations } from 'use-intl';
+
+import type { CleanupPlan } from '@/shared/contract/work-status';
+import { cn } from '@/shared/lib/cn';
+import { basesOf, useReasonText } from '@/widgets/work-monitor';
+
+import type { StayLine } from '../../model/clean-up-rows';
+import type { RowStanding } from '../../model/clean-up-turns';
+
+/** How a row stands now, and why. */
+export interface RowNow {
+  standing: RowStanding;
+  line: StayLine | null;
+  /** The long form of what `standing` says. */
+  detail?: string;
+}
+
+const PLAIN = 'text-[color:var(--color-text-tertiary)]';
+
+/** Beside a name: what happens to it now, else why it goes or stays. */
+export function RowState({ now: { standing, line, detail }, isRemoved, plan }: { now: RowNow; /** It went whole. */ isRemoved: boolean; plan: CleanupPlan | null }) {
+  const t = useTranslations('thisComputer.cleanUp');
+  const cleanup = useTranslations('workStatus.cleanup.row');
+  const reasonText = useReasonText(plan);
+  const { says } = standing;
+  const { base } = basesOf(plan);
+
+  function told(): { words: string; title?: string; ink?: string } | null {
+    if (says === 'failed') return { words: t(isRemoved ? 'failed' : 'notCleared'), title: detail, ink: 'text-[color:var(--color-danger-text-strong)]' };
+    if (says === 'notYet') return { words: t(isRemoved ? 'notYetRemoved' : 'notYetCleared') };
+    if (says === 'partly' || says === 'changed') return { words: t(`says.${says}`), title: detail };
+    if (says === 'removing' || says === 'clearing') return { words: t(says), ink: 'text-[color:var(--color-text-primary)]' };
+    if (says === 'puttingBack') return { words: cleanup('puttingBack'), ink: 'text-[color:var(--color-text-primary)]' };
+    if (says === 'putBack') return { words: t('why.putBack'), title: detail };
+    if (says === 'branchLeft') return { words: t('branchLeft'), title: detail };
+    if (standing.isGone && says === null) return { words: t(isRemoved ? 'removed' : 'cleared') };
+    if (line === null) return null;
+    if (line.kind === 'inBase') return { words: t('inBase', { base }) };
+    if (line.kind === 'server') return { words: t('server') };
+    return { words: t(`why.${line.word}`, { base }), title: detail ?? (line.reason ? reasonText(line.reason) : undefined) };
+  }
+  const say = told();
+  if (say === null) return null;
+  return <span title={say.title ?? say.words} className={cn('min-w-0 truncate text-body leading-body', say.ink ?? PLAIN)}>{say.words}</span>;
+}

@@ -65,7 +65,7 @@ function PairedLabel({ label, other }: { label: string; other: string }) {
 const HEIGHT = 'h-12';
 
 /** The light part of the disk's bar, and beside the words that name it. */
-export const ClearableMark = () => <i aria-hidden data-testid="monitor-disk-mark" className="h-3.5 w-1 flex-none rounded-micro bg-[color:var(--color-text-primary)]" />;
+const ClearableMark = () => <i aria-hidden data-testid="monitor-disk-mark" className="h-3.5 w-1 flex-none rounded-micro bg-[color:var(--color-text-primary)]" />;
 
 /** How much of the disk is in use; nothing until it is read, or where Atlas offers nothing for it. */
 export function DiskMeter({ run }: { run: DiskRun }) {

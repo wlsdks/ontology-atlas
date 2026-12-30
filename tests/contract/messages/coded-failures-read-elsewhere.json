@@ -734,5 +734,43 @@
       }
     ],
     "why": "The question names the version and says that a task may still be on it; the list behind it is read anew, and names that task."
+  },
+  "web-tab-not-an-address": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/work-status/ui/work/terminals/WebStage.tsx",
+        "sentence": "workStatus.startWork.browser.notAnAddress"
+      }
+    ],
+    "why": "The line under the address field says what an address looks like, which is the whole remedy."
+  },
+  "web-tab-not-opened": {
+    "reader": "screen",
+    "read": [
+      {
+        "file": "src/views/work-status/ui/work/terminals/WebStage.tsx",
+        "sentence": "workStatus.startWork.browser.notOpened"
+      }
+    ],
+    "why": "The line under the address field says that the page did not open, and Enter tries again."
+  },
+  "web-tab-gone": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src/shared/lib/web-tab/tauri-web-tab.ts"
+      }
+    ],
+    "why": "The tab was closed while it was asked something, so nothing is left to tell anyone about."
+  },
+  "web-tab-no-picture": {
+    "reader": "background",
+    "read": [
+      {
+        "file": "src/shared/lib/web-tab/tauri-web-tab.ts"
+      }
+    ],
+    "why": "The page stays in sight with a hole for the dialog instead of a picture under it."
   }
 }

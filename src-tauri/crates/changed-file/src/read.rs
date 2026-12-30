@@ -31,7 +31,17 @@ pub struct Request<'a> {
     pub secret: SecretRules<'a>,
     /// Whether a name is that of a picture.
     pub is_picture: &'a dyn Fn(&str) -> bool,
+    pub lines_by: LinesBy,
     pub time: Duration,
+}
+
+/// How Git tells which lines changed.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum LinesBy {
+    /// As `git diff` does, and so the counts of the list.
+    Diff,
+    /// As `git merge` does, so that two changes meet where a merge would stop.
+    Merge,
 }
 
 #[derive(Clone, Copy)]
@@ -97,6 +107,33 @@ pub fn read(request: &Request<'_>) -> FileRead {
     }
     why.not_read()
         .map_or(FileRead::KeepsChanging, |why| FileRead::NotRead { why })
+}
+
+/// Whether the file `path` was the same text where the two reads count from, so that their old line
+/// numbers name the same lines. `false` too where Git does not say.
+pub fn had_one_text(request: &Request<'_>, one: &FileText, other: &FileText) -> bool {
+    let before = |file: &FileText| match &file.how {
+        How::New => None,
+        How::Renamed { before } => Some(format!("{}:{before}", file.since)),
+        How::Edited | How::Deleted => Some(format!("{}:{}", file.since, request.path)),
+    };
+    match (before(one), before(other)) {
+        (None, None) => true,
+        (Some(one), Some(other)) if one == other => true,
+        (Some(one), Some(other)) => {
+            let git = Git::new(
+                request.environment.to_vec(),
+                limits(Instant::now() + request.time),
+            );
+            let folder = &request.worktree.folder;
+            let printed = git.printed(folder, &["rev-parse", &one, &other], None);
+            printed.is_ok_and(|blobs| {
+                let mut blobs = blobs.split(|byte| *byte == b'\n');
+                blobs.next() == blobs.next()
+            })
+        }
+        _ => false,
+    }
 }
 
 fn limits(until: Instant) -> Limits {
@@ -252,13 +289,33 @@ impl Look<'_> {
         }
     }
 
-    /// By the person's own settings for a diff, as the counts of the list.
     fn patch(&self, name_before: &str, filters: &Filters) -> Result<Patch, NoRows> {
         let before = format!("{}:{name_before}", self.since);
-        let asked = ["diff", "-p", "--no-color", &before, "--", &self.file.path];
         let folder = &self.request.worktree.folder;
+        let mut asked = vec!["diff", "-p", "--no-color"];
+        let algorithm = match self.request.lines_by {
+            LinesBy::Diff => None,
+            LinesBy::Merge => Some(self.algorithm_of_a_merge()?),
+        };
+        asked.extend(algorithm.as_deref());
+        asked.extend([&before, "--", &self.file.path]);
         let printed = self.git.printed(folder, &filters.kept_off(&asked), None)?;
         Patch::parsed(&printed).ok_or(NoRows::Refused)
+    }
+
+    /// The person's own where they set one, which a merge follows too.
+    fn algorithm_of_a_merge(&self) -> Result<String, NoRows> {
+        let asked = [
+            "config",
+            "--default",
+            "histogram",
+            "--get",
+            "diff.algorithm",
+        ];
+        let folder = &self.request.worktree.folder;
+        let printed = self.git.printed(folder, &asked, None)?;
+        let named = String::from_utf8_lossy(&printed);
+        Ok(format!("--diff-algorithm={}", named.trim()))
     }
 
     fn is_not_counted(&self, why: NotCounted) -> bool {

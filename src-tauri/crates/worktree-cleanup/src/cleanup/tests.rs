@@ -1,4 +1,5 @@
 mod further_reach;
+mod stopped;
 mod through_the_door;
 mod work_at_risk;
 

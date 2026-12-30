@@ -20,6 +20,17 @@
     <key>MallocLargeCache</key>
     <string>0</string>
   </dict>
+  <!-- A browser tab of Work goes to `http` pages too: a server in the same network has no certificate.
+       It holds for every web view of the app, Atlas's own too; what keeps that one from the web is its
+       CSP and `src/app_shell/own_pages.rs`. What Rust asks for is not under this key. -->
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <key>NSAllowsArbitraryLoadsInWebContent</key>
+    <true/>
+  </dict>
+  <!-- macOS shows this when it asks whether the app may reach other devices of the network. -->
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>A page you open in a browser tab, or a program running in a terminal in Ontology Atlas, wants to reach a device on your local network.</string>
   <key>LSRequiresCarbon</key>
   <false/>
   <key>NSPrincipalClass</key>

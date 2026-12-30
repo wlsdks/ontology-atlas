@@ -40,9 +40,13 @@ use crate::workarounds::fix_worktree::deletion::Fixes;
 use crate::workarounds::fix_worktree::{FixStarts, start_in};
 
 mod branch_scenes;
+#[cfg(unix)]
+mod new_project_scenes;
 mod pull_scenes;
 
 use branch_scenes::branch_scene;
+#[cfg(unix)]
+use new_project_scenes::new_project_scene;
 use pull_scenes::pull_scene;
 
 /// One thing an act can change, ready to be offered.
@@ -92,6 +96,14 @@ const SCENES: &[(&str, SceneBehind)] = &[
     ("hand_unpick", |door| hand_scene("hand_unpick", door)),
     ("main_forward", |door| pull_scene("main_forward", door)),
     ("merge_undo", |door| branch_scene("merge_undo", door)),
+    #[cfg(unix)]
+    ("new_project_clone", |door| {
+        new_project_scene("new_project_clone", door)
+    }),
+    #[cfg(unix)]
+    ("new_project_make", |door| {
+        new_project_scene("new_project_make", door)
+    }),
     ("new_task_setting_keep", keep_scene),
     ("new_task_settings_start_over", start_over_scene),
     ("projects_folder_change", change_scene),
@@ -173,6 +185,9 @@ const OF_A_TERMINAL: [&str; 8] = [
     "task_end_settle",
 ];
 
+/// Tried where a script can stand in for Git, which would ask another computer or want a name for the commit.
+const OF_A_NEW_PROJECT: [&str; 2] = ["new_project_clone", "new_project_make"];
+
 /// What an agent waits for or was stopped at is in Atlas's memory alone, so a crash leaves nothing of
 /// this act that could be compared: the next Atlas has no agent that waits.
 const OF_THE_MEMORY: [&str; 1] = ["hand_go_on"];
@@ -196,6 +211,8 @@ fn hand_scene(act: &str, door: Door) -> Scene {
 
 const ACT: &str = "ATLAS_CRASH_ACT";
 const FOLDER: &str = "ATLAS_CRASH_FOLDER";
+/// In that folder, and looked in first: a scene may put a program there that stands in for a real one.
+const PROGRAMS: &str = "programs";
 /// How `confined_files::fault_points` is told where a program dies, and how it then ends.
 const DIES: &str = "ATLAS_TEST_FAULT";
 const DIED: i32 = 9;
@@ -362,6 +379,10 @@ fn crashed(act: &str, at: usize) -> (bool, Left) {
     let own_temporary = tempfile::Builder::new().prefix("").rand_bytes(4).tempdir();
     let own_temporary = own_temporary.unwrap();
     let test = "act_crash_tests::an_atlas_that_dies_as_it_acts";
+    let own_programs = folder.join(PROGRAMS);
+    let programs = std::env::var_os("PATH").unwrap_or_default();
+    let programs = std::iter::once(own_programs).chain(std::env::split_paths(&programs));
+    let programs = std::env::join_paths(programs).unwrap();
     // Whatever it made goes with these two folders: it dies before it could clear up.
     let atlas = Command::new(std::env::current_exe().unwrap())
         .args([test, "--ignored", "--exact", "--nocapture"])
@@ -369,6 +390,7 @@ fn crashed(act: &str, at: usize) -> (bool, Left) {
         .env(FOLDER, &*folder)
         .env(DIES, format!("dies:{at}:{}", log_folder(&folder).display()))
         .env("TMPDIR", own_temporary.path())
+        .env("PATH", programs)
         .output()
         .unwrap();
     let has_died = atlas.status.code() == Some(DIED);
@@ -429,6 +451,9 @@ fn every_act_tells_the_truth_after_a_crash_at_each_step() {
     if !cfg!(target_os = "macos") {
         assert!(OF_THE_DISK.iter().all(|act| registered.remove(act)));
         assert!(OF_A_TERMINAL.iter().all(|act| registered.remove(act)));
+    }
+    if !cfg!(unix) {
+        assert!(OF_A_NEW_PROJECT.iter().all(|act| registered.remove(act)));
     }
     let with_scene: BTreeSet<_> = SCENES.iter().map(|(act, _)| *act).collect();
     assert_eq!(

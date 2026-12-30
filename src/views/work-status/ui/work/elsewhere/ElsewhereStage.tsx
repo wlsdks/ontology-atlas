@@ -6,7 +6,7 @@ import { Button } from '@/shared/ui';
 
 import { pidOfAgentKey } from '@/shared/lib/work-status/signals/running-board';
 import { type AskAnswer, goesOnHereOf, type ListRow, type Monitor, type MonitorActions, PROBE } from '@/widgets/work-monitor';
-import { useLastWords } from '../../../model/use-last-words';
+import { useLastWords } from '@/widgets/work-monitor';
 import { useAnswerSaid } from '../../ask/ask-words';
 import { WaitCard } from '../../ask/WaitCard';
 import { BackgroundSteps, LastSteps } from './LastSteps';

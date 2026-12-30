@@ -1,3 +1,4 @@
+pub(crate) mod codex_plan;
 pub(crate) mod cut_off_acts;
 pub(crate) mod ended_sessions;
 pub(crate) mod hand_in_talks;
@@ -10,5 +11,6 @@ pub(crate) mod projects_folder;
 pub(crate) mod task_asks;
 pub(crate) mod task_folders;
 pub(crate) mod tickets;
+pub(crate) mod web_pages;
 pub(crate) mod wiki;
 pub(crate) mod work_changes;

@@ -1,8 +1,9 @@
 //! What came of a task as its line keeps it, over a restart and beside another build of Atlas.
 
-use agent_talk::report_request::REPORT_REQUEST;
+use agent_talk::report_request::{BEFORE_REQUEST, REPORT_REQUEST};
 use agent_talk::{
     Ended, FailedBy, Heard, ItemKey, KeptSession, LastWords, RunsOn, Said, SaidAt, SessionName,
+    Written,
 };
 use serde_json::{Value, json};
 use terminal_host::HearsTalk;
@@ -105,6 +106,65 @@ fn begun(desk: &Desk) -> StartedTask {
     let task = desk.started("fix login");
     desk.wait_for_begin(task.id);
     task
+}
+
+fn asks(at: u64, text: &str) -> Heard {
+    let person = Said::Person {
+        of: ItemKey::new(format!("person-{at}")),
+        turn: None,
+        text: Some(text.to_owned()),
+        written: Written::Elsewhere,
+    };
+    heard(at, person)
+}
+
+#[test]
+fn a_task_begun_with_a_greeting_is_called_by_the_first_request_after_it() {
+    let mut desk = Desk::new();
+    let task = desk.started("안녕");
+    desk.wait_for_begin(task.id);
+    let title = |desk: &Desk| desk.row(task.id).title;
+    assert_eq!(title(&desk), task.branch);
+    let agent = agent_of(&desk, task.id);
+    let hears = |said| agent.hear("t", vec![said], Instant::now());
+
+    let greeting = format!("안녕{BEFORE_REQUEST}{REPORT_REQUEST}");
+    hears(asks(10, &greeting));
+    assert_eq!(
+        title(&desk),
+        task.branch,
+        "Atlas's own request names nothing"
+    );
+
+    hears(goes_on_as(20, Uuid::from_u128(7)));
+    hears(asks(30, "delete the old pages"));
+    assert_eq!(
+        title(&desk),
+        task.branch,
+        "it was asked in another conversation"
+    );
+
+    hears(goes_on_as(40, task.session));
+    hears(asks(
+        50,
+        &format!("fix the login with {TOKEN}. And the logout"),
+    ));
+    let named = title(&desk);
+    assert!(named.starts_with("fix the login with "), "{named}");
+    assert!(!named.contains(TOKEN), "{named}");
+    hears(asks(60, "now the menu"));
+    assert_eq!(title(&desk), named, "the first request alone names it");
+
+    desk.restart();
+    assert_eq!(desk.work.list().unwrap()[0].title, named);
+}
+
+#[test]
+fn a_task_begun_with_a_request_keeps_its_name() {
+    let desk = Desk::new();
+    let task = begun(&desk);
+    agent_of(&desk, task.id).hear("t", vec![asks(10, "and the menu")], Instant::now());
+    assert_eq!(desk.row(task.id).title, "fix login");
 }
 
 #[test]

@@ -348,6 +348,23 @@ it('calls the project by its repository where the map lies in a folder of it', a
   expect(screen.getByTestId('work-status-choose')).toHaveTextContent('shop');
 });
 
+it('leads from the only folder to another one, and says it once where that folder cannot be used', async () => {
+  const onChooseFolder = vi.fn();
+  const at = (unusable?: string) => (
+    <IntlProvider locale="en" messages={en}>
+      <DeskForm repository="/code/shop" projects={null} unusable={unusable} waiting={new Set()} onChooseFolder={onChooseFolder} onTask={vi.fn()} onOutside={vi.fn()} presses={1} nowMs={0} />
+    </IntlProvider>
+  );
+  const { rerender } = render(at());
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
+  fireEvent.click(screen.getByTestId('work-status-choose'));
+  fireEvent.click(await screen.findByRole('option', { name: en.codeFolder.chooseOther }));
+  expect(onChooseFolder).toHaveBeenCalledOnce();
+  rerender(at('No Git here.'));
+  expect(screen.queryByTestId('work-status-choose')).toBeNull();
+  expect(screen.getByTestId('new-worktree-pick-folder')).toBeVisible();
+});
+
 it('asks for the tasks as it opens, so a worktree taken since is not offered as free', async () => {
   link.tasks = [startedTask];
   await draw();
@@ -519,4 +536,11 @@ it.each([['notSaved', words.fail.start, words.fail.notSaved], ['callFailed', wor
   const alert = await screen.findByRole('alert');
   expect(alert).toHaveTextContent(says);
   expect(alert.parentElement!.textContent).toBe(`${says}${cause}`);
+});
+
+it('says of a folder without Git that it has none, and not that a repository went away', async () => {
+  act(() => workDesk.editBox(NEW_TASK, { text: 'fix login', refusal: { is: 'noRepository' } }));
+  await drawWith(null, '/code/notes');
+  expect(await screen.findByText(en.workStatus.notRepository.replace('{folder}', 'notes'))).toBeVisible();
+  expect(screen.queryByText(en.workStatus.startWork.fail.noRepository)).toBeNull();
 });

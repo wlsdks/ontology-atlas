@@ -11,7 +11,7 @@ use serde::Serialize;
 
 use super::Observed;
 use super::attribute::{ToolGroup, group_for};
-use super::folders::FolderNames;
+use super::folders::{FolderNames, ServerWorktreeId};
 use super::holder::{Holder, agent_of};
 use super::programs::{shown_app, shown_name};
 use agents_at_work::plain_text::PlainText;
@@ -61,6 +61,8 @@ pub(crate) struct PortRow {
     /// The name of its working folder, after the name of one above it when that tells more; empty
     /// when there is none to show.
     pub(crate) folder: Vec<PlainText>,
+    /// None where its working folder lies in no worktree of the open repository, or was not read.
+    pub(crate) worktree_id: Option<ServerWorktreeId>,
     /// When it started, in seconds since the epoch.
     pub(crate) started_at: Option<i64>,
     /// Its own memory; none when not read.
@@ -100,6 +102,8 @@ pub(super) struct StopQuestion<'a> {
 pub(super) struct ServerFacts<'a> {
     pub(super) load: &'a Load,
     pub(super) names: &'a FolderNames<'a>,
+    /// A folder outside that has the name of a worktree is told by one above it too.
+    pub(super) is_told_from_worktrees: bool,
 }
 
 /// One process that listens on a port no process above it listens on.
@@ -114,7 +118,11 @@ pub(super) struct Server<'a, 'b> {
 }
 
 impl Server<'_, '_> {
-    fn folder<'l>(&self, load: &'l Load) -> Option<&'l Path> {
+    pub(super) fn pid(&self) -> u32 {
+        self.process.fact.pid
+    }
+
+    pub(super) fn folder<'l>(&self, load: &'l Load) -> Option<&'l Path> {
         load.folder(self.process.fact.pid)
             .filter(|_| !self.is_macos_own())
     }
@@ -143,7 +151,7 @@ impl Server<'_, '_> {
         group_for(&self.process.fact.name, self.process.fact.tool)
     }
 
-    fn holder(&self, ServerFacts { load, names }: &ServerFacts<'_>) -> PortHolder {
+    fn holder(&self, ServerFacts { load, names, .. }: &ServerFacts<'_>) -> PortHolder {
         match self.process.holder {
             Holder::Session(pid) => PortHolder::Session { pid },
             Holder::Outside if self.is_macos_own() => PortHolder::Macos,
@@ -272,6 +280,7 @@ pub(super) fn port_rows(
                     .script(facts.load)
                     .and_then(|script| names.shown(script, FILE_NAME_MAX)),
                 folder: folder.map_or_else(Vec::new, |folder| names.names(folder)),
+                worktree_id: folder.and_then(|folder| names.worktree_id(folder)),
                 started_at: process.fact.started_at,
                 memory_bytes: process.load.memory_bytes,
                 stop_pid,
@@ -292,6 +301,12 @@ pub(super) fn port_rows(
                 .iter()
                 .filter(|(_, other)| reads_as(row) == reads_as(other))
                 .filter_map(|(other, _)| other.filter(|other| *other != folder))
+                .chain(
+                    (facts.is_told_from_worktrees)
+                        .then(|| names.namesakes(folder))
+                        .into_iter()
+                        .flatten(),
+                )
                 .collect();
             (!read_alike.is_empty())
                 .then(|| names.names_apart(folder, &read_alike))

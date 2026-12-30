@@ -5,19 +5,28 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useAgentAccounts } from '@/features/agent-accounts';
 import type { AccountRow, AccountUsage } from '@/shared/lib/agent-accounts/agent-accounts-link';
 import { twoAccounts } from '@/shared/lib/agent-accounts/agent-accounts.fixture';
+import { planUsePreference } from '@/shared/lib/preferences/plan-use-preference';
 import { computerPanel, usagePanel } from '@/shared/lib/work-status/bar-panels';
 import type { ComputerLine, ThisComputer } from '@/shared/lib/work-status/this-computer';
 import type { WorkInTheBar } from '@/shared/lib/work-status/work-in-the-bar';
+import { type AnswerOf, invokeOf } from '@/tests/helpers/fake-operations';
 import { waitFor } from '@/tests/helpers/wait-for';
 import en from '../../../../messages/en.json';
 
 const told = vi.hoisted(() => ({ computer: 'reading' as unknown, work: null as unknown, isLoadOn: true, accounts: [] as unknown[] }));
+const native = vi.hoisted(() => ({ invoke: (_command: string, _input?: unknown): Promise<unknown> => Promise.reject(new Error('nothing answers')) }));
 vi.mock('@/shared/lib/work-status/this-computer', () => ({ useThisComputer: () => told.computer }));
 vi.mock('@/shared/lib/work-status/work-in-the-bar', () => ({ useWorkInTheBar: () => told.work }));
 vi.mock('@/shared/lib/preferences/work-status-preferences', async (original) => ({ ...(await original<object>()), useLoadReadEnabled: () => told.isLoadOn }));
 vi.mock('@/shared/lib/agent-accounts/tauri-agent-accounts-link', () => ({ agentAccountsLink: { list: async () => ({ is: 'done', value: { accounts: told.accounts, chosen: null } }), whoIsSignedIn: async () => null, rename: async () => ({ is: 'done', value: null }) } }));
+vi.mock('@tauri-apps/api/core', async (original) => ({ ...(await original<object>()), isTauri: () => true, invoke: (command: string, input?: unknown) => native.invoke(command, input) }));
+vi.mock('@/shared/lib/agent-chat/agent-runtimes', async (original) => ({ ...(await original<object>()), detectAgentRuntimes: async () => [{ id: 'codex-acp', cliPath: '/bin/codex' }] }));
 
 import { StatusBar } from './StatusBar';
+
+type CodexAnswer = AnswerOf<'codex_plan_use'>;
+const codex = vi.fn<(input: { asks: boolean }) => CodexAnswer | Promise<CodexAnswer>>();
+native.invoke = invokeOf({ codex_plan_use: codex });
 
 const calm: ComputerLine = { cpuPercent: 14, cpuCores: 2.5, coreCount: 18, memoryPercent: 48, memoryUsedGb: 31, memoryTotalGb: 64, memoryUsedBytes: 31 * 1024 ** 3, memoryTotalBytes: 64 * 1024 ** 3, isMemoryShort: false, ports: 10 };
 const tell = (computer: ThisComputer, work: WorkInTheBar | null = null) => Object.assign(told, { computer, work });
@@ -33,6 +42,7 @@ function draw() {
 
 beforeEach(() => {
   Object.assign(told, { computer: 'reading', work: null, isLoadOn: true, accounts: [] });
+  codex.mockReset().mockReturnValue(null);
   vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)');
 });
 afterEach(() => {
@@ -195,4 +205,52 @@ it('is the open page on the page of the computer, where it raises no dialog', ()
   expect(button).toHaveAttribute('aria-current', 'page');
   expect(button).not.toHaveAttribute('aria-expanded');
   expect(button).not.toHaveAttribute('aria-haspopup');
+});
+
+it('asks Codex only while the panel is up and the reading is on, and names each limit as long as it lasts', async () => {
+  told.accounts = [{ ...terminal, usage: figures(43) }];
+  const at = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+  const use: CodexAnswer = { readAt: at(0), limits: [{ percent: 88, lasts: { kind: 'hours', count: 5 }, resetsAt: at(1) }, { percent: 12, lasts: { kind: 'days', count: 30 }, resetsAt: null }, { percent: 99, lasts: { kind: 'week' }, resetsAt: at(-1) }] };
+  let answer: (reply: CodexAnswer) => void = () => undefined;
+  codex.mockImplementation(({ asks }) => (asks ? new Promise((done) => { answer = done; }) : null));
+  draw();
+  const line = await screen.findByTestId('status-bar-usage');
+  expect(codex).not.toHaveBeenCalled();
+  fireEvent.click(line);
+  const codexRow = () => screen.getByTestId('usage-panel').querySelector('[data-account="codex"]');
+  await waitFor(() => expect(codexRow()).not.toBeNull());
+  const row = codexRow()!;
+  await waitFor(() => expect(codex).toHaveBeenLastCalledWith({ asks: true }));
+  expect(row).toHaveTextContent(en.statusBar.askingCodex);
+  await act(async () => answer(use));
+  expect(row).toHaveTextContent(/Codex5-hour88% usedresets in 1 h.*30-day12% used$/);
+  expect(row).not.toHaveTextContent('99%');
+  cleanup();
+  usagePanel.close();
+  codex.mockClear();
+  planUsePreference.write(false);
+  draw();
+  fireEvent.click(await screen.findByTestId('status-bar-usage'));
+  expect(codex).not.toHaveBeenCalled();
+  expect(screen.getByTestId('usage-panel').querySelector('[data-account="codex"]')).toBeNull();
+  planUsePreference.write(true);
+});
+
+it('says that Codex told no figure where it answered with none', async () => {
+  told.accounts = [{ ...terminal, usage: figures(43) }];
+  draw();
+  fireEvent.click(await screen.findByTestId('status-bar-usage'));
+  await waitFor(() => expect(screen.getByTestId('usage-panel').querySelector('[data-account="codex"]')).toHaveTextContent(en.statusBar.notGiven));
+});
+
+it('asks Codex nothing once the panel is closed, also where it closed before the last figures were read', async () => {
+  told.accounts = [{ ...terminal, usage: figures(43) }];
+  let readLast: (reply: CodexAnswer) => void = () => undefined;
+  codex.mockImplementation(() => new Promise((done) => { readLast = done; }));
+  draw();
+  fireEvent.click(await screen.findByTestId('status-bar-usage'));
+  await waitFor(() => expect(codex).toHaveBeenCalledWith({ asks: false }));
+  act(() => usagePanel.close());
+  await act(async () => readLast(null));
+  expect(codex).not.toHaveBeenCalledWith({ asks: true });
 });

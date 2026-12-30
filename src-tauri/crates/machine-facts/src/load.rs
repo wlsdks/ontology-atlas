@@ -96,6 +96,11 @@ impl Load {
         self.apps.folder(identifier)
     }
 
+    /// When the reading began: no other one has the same moment.
+    pub const fn began(&self) -> Moment {
+        self.began
+    }
+
     /// Whether it began at least `age` ago.
     pub(crate) fn is_older_than(&self, age: Duration) -> bool {
         self.began.is_older_than(age)

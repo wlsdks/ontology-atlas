@@ -251,7 +251,7 @@ describe('useAgentSessions', () => {
   it('holds no step, question or task 10 s after it is hidden, and asks for all of it at once when shown', async () => {
     const steps: AgentSteps = { recent: [{ tool: 'Bash', line: { words: ['PLANTED'], full: null, description: null, scriptLines: null, kind: null }, startedAtMs: 1, endedAtMs: null, failed: false }], background: [], question: 'PLANTED', contextTokens: 1 };
     const subagents: AgentSubagents = { status: 'read', unknown: 0, running: [{ type: 'implementer', model: null, worktreeId: null, startedAtMs: null, lastRecordAtMs: null, toolUses: [], number: 1, task: 'PLANTED', steps }] };
-    const row: AgentSessionRow = { worktreeId: 'feat-a', pid: 41, state: 'working', name: 'feat-a-x1', steps, subagents };
+    const row: AgentSessionRow = { worktreeId: 'feat-a', pid: 41, state: 'working', name: 'feat-a-x1', steps, subagents, heardFrom: [{ fromPid: 42, atMs: 1 }] };
     native.readAgentSessions.mockResolvedValue({ status: 'read', readSerial: 1, rows: [row] });
     const { result } = renderHook(() => useAgentSessions('/repo', true, true, undefined, true));
     await settle(0);
@@ -264,6 +264,7 @@ describe('useAgentSessions', () => {
     expect(result.current.rows).toEqual([row]);
     await settle(1);
     expect(JSON.stringify(result.current)).not.toContain('PLANTED');
+    expect(result.current.rows[0]).not.toHaveProperty('heardFrom');
     expect(result.current.rows).toMatchObject([{ pid: 41, name: 'feat-a-x1', subagents: { running: [{ type: 'implementer', number: 1 }] } }]);
 
     act(() => show('visible'));

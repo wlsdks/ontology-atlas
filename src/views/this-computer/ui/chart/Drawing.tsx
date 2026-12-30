@@ -11,22 +11,29 @@ export interface Box {
   height: number;
 }
 
+function watchBox(measured: HTMLElement, tell: (next: (now: Box | null) => Box) => void): () => void {
+  const measure = () => {
+    const next = { width: measured.clientWidth, height: measured.clientHeight };
+    tell(now => (now?.width === next.width && now.height === next.height ? now : next));
+  };
+  measure();
+  const resized = new ResizeObserver(measure);
+  resized.observe(measured);
+  return () => resized.disconnect();
+}
+
 /** The size of an element, `null` until it is measured. */
 export function useBox(element: RefObject<HTMLElement | null>): Box | null {
   const [box, setBox] = useState<Box | null>(null);
-  useLayoutEffect(() => {
-    const measured = element.current;
-    if (!measured) return undefined;
-    const measure = () => {
-      const next = { width: measured.clientWidth, height: measured.clientHeight };
-      setBox(now => (now?.width === next.width && now.height === next.height ? now : next));
-    };
-    measure();
-    const resized = new ResizeObserver(measure);
-    resized.observe(measured);
-    return () => resized.disconnect();
-  }, [element]);
+  useLayoutEffect(() => (element.current ? watchBox(element.current, setBox) : undefined), [element]);
   return box;
+}
+
+/** The same of an element that comes and goes while the page stands. */
+export function useBoxOf(element: HTMLElement | null): Box | null {
+  const [box, setBox] = useState<Box | null>(null);
+  useLayoutEffect(() => (element ? watchBox(element, setBox) : undefined), [element]);
+  return element && box;
 }
 
 /** A canvas that is painted again when its size or `paint` changes, and not otherwise. */

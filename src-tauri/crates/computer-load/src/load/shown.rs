@@ -3,10 +3,11 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use agents_at_work::running::Running;
 use atlas_contract::{Budget, Late, Reading, Why};
 use git_calls::worktree_places::{MAIN_CHECKOUT_ID, worktree_folders};
 use machine_facts::Known;
+
+use crate::this_computer::ThisComputer;
 
 use super::{Asked, LoadAnswer, LoadRead, joined, source_reading};
 
@@ -18,7 +19,7 @@ pub(crate) struct Shown {
 
 /// The worktrees of the repository at `root`. A folder of no repository is a place of its own, so an
 /// agent that works in another one is still told apart from the system's programs.
-fn places_of(root: &Path) -> Vec<(PathBuf, String)> {
+pub(crate) fn places_of(root: &Path) -> Vec<(PathBuf, String)> {
     let listed = worktree_folders(root);
     if listed.is_empty() {
         return vec![(root.to_path_buf(), MAIN_CHECKOUT_ID.to_string())];
@@ -29,7 +30,7 @@ fn places_of(root: &Path) -> Vec<(PathBuf, String)> {
 /// What this computer spends, for the sessions `shown` of the granted repository `root`. `None`
 /// while load is not switched on. The caller's thread waits, so it is a blocking one.
 pub(crate) fn load_shown(
-    running: &Running,
+    computer: &ThisComputer,
     root: &Path,
     shown: &Shown,
     budget: &Budget,
@@ -38,7 +39,7 @@ pub(crate) fn load_shown(
         return Ok(Some(LoadAnswer::NoSource));
     }
     let worktrees = places_of(root);
-    let Some(told) = running.load(budget)? else {
+    let Some(told) = computer.running.load(budget)? else {
         return Ok(None);
     };
     let load = match told {
@@ -52,6 +53,7 @@ pub(crate) fn load_shown(
         }
     };
     let home = machine_calls::home::home_folder();
+    computer.servers_ended().take(&load, home.as_deref());
     let asked = Asked {
         worktrees: &worktrees,
         home: home.as_deref(),

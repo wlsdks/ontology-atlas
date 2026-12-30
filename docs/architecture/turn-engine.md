@@ -114,10 +114,11 @@ conversation is one fold of what runners say. Both sides speak `agent-talk`, a f
 - **A report carries the time its hook began.** The runner holds one for 50 ms and tells them in the order of those
   times, as two hooks that run at once may connect in either order. One that comes later still is placed by its time.
 - **One owner types for Atlas** (`talk/desk/typing.rs`). It pastes a message only into an input line it sees empty, and
-  presses Enter only where the whole message is seen there, alone. The program's own file in
-  `agent-programs` alone reads what is drawn, and what it does not know it calls not found. The last look and Enter, or the Escape of a stop, share the lock under
-  which the program's output is read and the person's keys pass, and nothing goes while output waits unread, so only
-  what the program had not written yet can come between.
+  presses Enter only where the whole message is seen there, alone. Where the terminal is too low for all of it, or
+  for the line itself, it has more rows until then (`Taller`). The program's own file in `agent-programs` alone reads
+  what is drawn, and what it does not know it calls not found. The last look and Enter, or the Escape of a stop,
+  share the lock under which the program's output is read and the person's keys pass, and nothing goes while output
+  waits unread, so only what the program had not written yet can come between.
 - **What a program draws can neither fault nor hold Atlas** (`talk/drawn_screen.rs`). The held output is copied under
   the lock and read outside it, in small pieces, for 100 ms at most, and 10 ms under the lock for what came since. A
   reading that is not whole by then, or that faults, is not found. A fault at one terminal leaves the others heard.

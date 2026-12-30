@@ -111,6 +111,60 @@ describe('useTranscriptFollow', () => {
     expect(view.queryByText('jump')).toBeNull();
   });
 
+  it('keeps following when a row leaves and a longer one stands in its place before anything is reported', async () => {
+    const { view, scroller, layOut } = transcriptOf(5_000);
+    const row = scroller.firstElementChild!.appendChild(document.createElement('p'));
+    await act(async () => {
+      layOut(4_960, { reported: false });
+      layOut(5_045, { reported: false });
+      row.remove();
+    });
+    layOut(5_045);
+    expect(scroller.scrollTop).toBe(4_445);
+    expect(view.queryByText('jump')).toBeNull();
+  });
+
+  it('keeps following when text comes while a row is still folding', () => {
+    const { view, scroller, layOut } = transcriptOf(5_000);
+    layOut(4_990);
+    layOut(4_970, { reported: false });
+    layOut(5_060);
+    expect(scroller.scrollTop).toBe(4_460);
+    expect(view.queryByText('jump')).toBeNull();
+  });
+
+  it('leaves a reader whom something took further up than one view while a row folds', () => {
+    const { scroller, layOut } = transcriptOf(5_000);
+    layOut(4_990);
+    scroller.scrollTop = 1_000;
+    fireEvent.scroll(scroller);
+    layOut(5_060);
+    expect(scroller.scrollTop).toBe(1_000);
+  });
+
+  it('leaves a person who drags the bar up while a row folds', () => {
+    const { scroller, layOut } = transcriptOf(5_000);
+    layOut(4_990);
+    fireEvent.pointerDown(scroller);
+    scroller.scrollTop = 3_000;
+    fireEvent.scroll(scroller);
+    layOut(5_060);
+    expect(scroller.scrollTop).toBe(3_000);
+  });
+
+  it('stands still under a press while text comes, with nothing over the pressed row, and goes on after it', () => {
+    const { view, scroller, layOut } = transcriptOf(5_000);
+    const before = scroller.scrollTop;
+    fireEvent.pointerDown(scroller);
+    layOut(5_400);
+    expect(scroller.scrollTop).toBe(before);
+    expect(view.container).toHaveTextContent('at the end');
+    fireEvent.pointerUp(window);
+    act(() => drawFrames());
+    expect(scroller.scrollTop).toBe(5_400 - CLIENT_HEIGHT);
+    expect(view.container).toHaveTextContent('at the end');
+  });
+
   it('brings a reader back to their line after the screen was away while more text came', () => {
     const { scroller, layOut } = transcriptOf(5_000);
     fireEvent.wheel(scroller, { deltaY: -400 });

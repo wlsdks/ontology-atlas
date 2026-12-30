@@ -15,6 +15,8 @@ use super::app;
 use super::scenes::{Atlas, Merged, REMOVAL, dev_server, merged_worktree};
 use crate::work_status::Owners;
 #[cfg(target_os = "macos")]
+use crate::work_status::build_output::BuildOutput;
+#[cfg(target_os = "macos")]
 use crate::work_status::build_output::stand_in::{built, on_a_made_up_disk};
 
 const PUT_BACK: &str = "work_status_cleanup_put_back";
@@ -31,6 +33,9 @@ struct Desk {
     repo: Merged,
     removed: Value,
     server: Value,
+    /// The name of a reading that counted the build.
+    #[cfg(target_os = "macos")]
+    reading: String,
 }
 
 impl Desk {
@@ -40,6 +45,8 @@ impl Desk {
         #[cfg(target_os = "macos")]
         app.manage(on_a_made_up_disk(&repo.dir, Duration::from_millis(300)).1);
         let (stops, server) = dev_server(&repo.main, repo.dir.join("ended"));
+        #[cfg(target_os = "macos")]
+        let build_output = BuildOutput::of(app.handle());
         let owners = Owners::of(app.handle()).stopping_on(stops);
         let atlas = Atlas::of(&repo.data(), app, owners);
 
@@ -64,6 +71,8 @@ impl Desk {
             atlas,
             removed: removal["id"].clone(),
             server,
+            #[cfg(target_os = "macos")]
+            reading: build_output.read_whole(&repo.main),
             repo,
         }
     }
@@ -75,7 +84,9 @@ impl Desk {
             PUT_BACK => json!({ "removal": self.removed }),
             STOP => self.server.clone(),
             #[cfg(target_os = "macos")]
-            CLEAR => json!({ "repositoryPath": root, "step": "incremental" }),
+            CLEAR => {
+                json!({ "repositoryPath": root, "readingId": self.reading, "step": "incremental" })
+            }
             #[cfg(target_os = "macos")]
             RULE => json!({ "repositoryPath": root, "amount": "gb200" }),
             unknown => panic!("{unknown} is no act of these"),

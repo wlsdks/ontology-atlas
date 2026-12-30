@@ -14,13 +14,14 @@ import { workStepsOf, type WorkStep } from '../../../model/board/work-steps';
 import { workStoryOf } from '../../../model/board/work-story';
 import { linesOf } from '../../../model/work/changed-parts';
 import type { TaskChangesRead } from '../../../model/work/changes-reader';
-import { useLastWords } from '../../../model/use-last-words';
+import { useLastWords } from '@/widgets/work-monitor';
 import { DoingNow, stepNowOf } from '../elsewhere/DoingNow';
 import { useLettersAcross } from '../elsewhere/use-letters-across';
 import { Lines } from '../Lines';
 import { StateGlyph } from '../StateGlyph';
 import { SessionAskCard, TaskAskCard } from './AskCard';
 import { MeetingCard } from './MeetingCard';
+import { Talks } from './Talks';
 import { basename, boardGlyphOf, nowInkOf, useNowWords } from './use-now-words';
 import { WorkStepsLine, type StepTone } from './WorkStepsLine';
 import { WorkStory } from './WorkStory';
@@ -54,11 +55,13 @@ interface BoardPanelProps {
   monitor: Monitor;
   changes: TaskChangesRead | null;
   onChoose: (key: string) => void;
+  /** Lays what this one and the line `key` made of the same files beside each other. */
+  onCompare: (key: string) => void;
   onEnter: () => void;
 }
 
 /** One worktree: what the person has to do for it, how far it has come, what happened and where it changed files. */
-export function BoardPanel({ line, monitor, changes, onChoose, onEnter }: BoardPanelProps) {
+export function BoardPanel({ line, monitor, changes, onChoose, onCompare, onEnter }: BoardPanelProps) {
   const t = useTranslations('workStatus.board');
   const ago = useTranslations('workStatus.age');
   const age = useCommitAge();
@@ -123,7 +126,7 @@ export function BoardPanel({ line, monitor, changes, onChoose, onEnter }: BoardP
         {isLive ? (
           <div className="grid gap-3 empty:hidden *:-mx-4">
             {isWaiting && task ? <TaskAskCard key={task.id} task={task} session={session} monitor={monitor} focusBelow={focusOpenRow} onEnter={onEnter} /> : isWaiting && session ? <SessionAskCard session={session} monitor={monitor} onAnswer={null} /> : null}
-            {line.meets.length > 0 ? <MeetingCard meets={line.meets} nowMs={nowMs} onGoTo={onChoose} /> : null}
+            {line.meets.length > 0 ? <MeetingCard meets={line.meets} nowMs={nowMs} onCompare={onCompare} onGoTo={onChoose} /> : null}
             {isDoingShown ? <DoingNow agent={agent!} nowMs={nowMs} letters={letters} /> : null}
           </div>
         ) : null}
@@ -137,6 +140,13 @@ export function BoardPanel({ line, monitor, changes, onChoose, onEnter }: BoardP
               nowMs={nowMs}
             />
           </section>
+          {folders.length > 0 || line.talks.length > 0 ? <div className="grid content-start gap-8">
+          {line.talks.length > 0 ? (
+            <section aria-label={t('talks.name')} data-testid="board-talks">
+              <h3 className={cn(HEADING_CLASS, 'mb-2 flex items-baseline justify-between gap-4')}>{t('talks.name')}<span className="flex-none text-body leading-body font-normal text-[color:var(--color-text-tertiary)]">{t('talks.since')}</span></h3>
+              <Talks talks={line.talks} nowMs={nowMs} onGoTo={onChoose} />
+            </section>
+          ) : null}
           {folders.length > 0 ? (
             <section aria-label={t('places')} data-testid="board-places">
               <h3 className={cn(HEADING_CLASS, 'mb-2 flex items-center justify-between gap-4')}>{t('places')}{changes?.kind === 'read' ? <Lines sum={changes.total} /> : null}</h3>
@@ -151,6 +161,7 @@ export function BoardPanel({ line, monitor, changes, onChoose, onEnter }: BoardP
               {!isByName && folders.length > MOST_FOLDERS ? <p className="text-body leading-body text-[color:var(--color-text-tertiary)]">{t('morePlaces', { count: folders.length - MOST_FOLDERS })}</p> : null}
             </section>
           ) : null}
+          </div> : null}
         </div>
       </div>
     </section>

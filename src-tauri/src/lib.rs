@@ -39,7 +39,7 @@ use git_calls::{
     runner::{end_runs, environment_before_hardening, hardened_repository},
     worktree_places::{resolve_as_far_as_it_exists, worktree_folders},
 };
-use git_history::ToolReplies;
+use git_history::{NewProjects, ToolReplies};
 #[cfg(test)]
 use git_review::changed_file_count;
 use git_review::is_picture;
@@ -507,7 +507,7 @@ fn register_operations<R: tauri::Runtime>(
     work_status::register(catalogue, &work_status::Owners::of(app));
     document_recheck::operations::register(catalogue, &document_recheck::reads::Reads::of(app));
     agent_harness::operations::register(catalogue, &agent_harness::reads::Reads);
-    git_history::operations::register(catalogue, &git_history::reads::Reads::default());
+    git_history::operations::register(catalogue, &new_projects_of(app));
     git_review::operations::register(catalogue, &git_review::reads::Reads);
     vault::operations::register(
         catalogue,
@@ -566,6 +566,7 @@ fn register_operations<R: tauri::Runtime>(
         app.state::<app_shell::projects_folder::ProjectsFolder>()
             .desk(),
     );
+    compositions::codex_plan::operations::register(catalogue, &what_codex_told(app));
     compositions::opens_with_mac::operations::register(
         catalogue,
         &compositions::opens_with_mac::reads::Reads::of(login_opening),
@@ -599,6 +600,35 @@ fn register_operations<R: tauri::Runtime>(
             WHAT_CLEARS_A_FOLDER,
         ),
     );
+    compositions::web_pages::operations::register(catalogue, &web_pages_of(app));
+}
+
+/// What a page of a browser tab says of itself reaches those who read it here.
+fn web_pages_of<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+) -> compositions::web_pages::reads::Reads {
+    let web_pages = compositions::web_pages::reads::Reads::default();
+    let told = web_pages.clone();
+    app.manage(app_shell::web_tab::HearsPages(std::sync::Arc::new(
+        move |page, state| told.tell(page, state),
+    )));
+    web_pages
+}
+
+fn what_codex_told<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+) -> compositions::codex_plan::reads::Reads {
+    let app = app.clone();
+    compositions::codex_plan::reads::Reads::of(move |asks| {
+        app_shell::plan_use::codex_told(&app, asks)
+    })
+}
+
+/// The folder the person shows for new projects is kept beside the reads that make one there.
+fn new_projects_of<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> git_history::reads::Reads {
+    let projects = NewProjects::default();
+    app.manage(projects.clone());
+    git_history::reads::Reads::beside(projects)
 }
 
 fn what_goes_on_here<R: tauri::Runtime>(
@@ -1205,6 +1235,7 @@ pub fn run() {
                     .state::<app_shell::quit::QuitQuestion>()
                     .forget_page();
                 app_shell::closed_window::page_loads(webview.app_handle());
+                app_shell::web_tab::close_all(webview.app_handle(), webview.label());
                 // The terminals run on, and the page that comes next is sent what they drew.
                 webview.state::<terminal_host::Terminals>().detach_pages();
                 agent_undo::end_the_turns_of_the_page();
@@ -1389,6 +1420,7 @@ pub fn run() {
             app_shell::covered_window::window_covered,
             app_shell::quit::quit_words_held,
             app_shell::quit::quit_question_answered,
+            app_shell::new_project_place::new_project_place_pick,
             app_shell::new_task_place::new_task_place_pick,
             app_shell::new_task_place::new_task_settings_show_file,
             app_shell::opens_with_mac::opens_with_mac_set,
@@ -1415,6 +1447,13 @@ pub fn run() {
             app_shell::terminal::terminal_end,
             app_shell::terminal::terminal_runs_program,
             app_shell::terminal::terminals_list,
+            app_shell::web_tab::web_tab_open,
+            app_shell::web_tab::web_tab_go,
+            app_shell::web_tab::web_tab_step,
+            app_shell::web_tab::web_tab_place,
+            app_shell::web_tab::web_tab_focus,
+            app_shell::web_tab::web_tab_picture,
+            app_shell::web_tab::web_tab_close,
             vault::commands::pick_source_directory,
             app_shell::projects_folder::projects_folder_add,
             app_shell::projects_folder::projects_folder_find,
@@ -1944,6 +1983,7 @@ fn on_run_event(app_handle: &tauri::AppHandle, event: RunEvent) {
             event: tauri::WindowEvent::Destroyed,
             ..
         } => {
+            app_shell::web_tab::close_all(app_handle, &label);
             llm::end_requests_of(Some(&label));
             vault_agent_tools::close_window(Some(&label));
             open_vault::forget_window(app_handle, &label);

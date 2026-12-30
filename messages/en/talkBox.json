@@ -24,5 +24,7 @@
     "gone": "Not sent, because {program} ended or was paused.",
     "nothing-holds": "Not sent, because {program} tells Atlas nothing here and Atlas could not hold it to what this message allows. Its hooks may be off or not trusted.",
     "left-to-the-person": "Passed on from another task. Not sent yet."
-  }
+  },
+  "me": "You",
+  "readsNext": "Write what it should read next"
 }

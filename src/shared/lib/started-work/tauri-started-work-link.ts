@@ -55,6 +55,13 @@ export async function terminalPlace(id: string): Promise<{ branch: string | null
   return reply.kind === 'ok' && reply.value.kind === 'read' ? reply.value : null;
 }
 
+/** The ports that the programs of these terminals listen on; `null` where they could not be read. */
+export async function terminalPorts(terminals: readonly string[]): Promise<readonly number[] | null> {
+  if (terminals.length === 0) return [];
+  const reply = await call('terminal_ports', { terminals: [...terminals] });
+  return reply.kind === 'ok' ? reply.value.ports : null;
+}
+
 /** The numbers of the programs in each terminal of the projects' own folders. */
 export async function projectTerminalPrograms(): Promise<ReadonlyMap<string, readonly number[]>> {
   const reply = await call('project_terminals', {});
@@ -90,6 +97,9 @@ export const startedWorkAtPlace = (repositoryPath: string, map: AskedMap, concep
 
 /** What a task changed in one file of the list, line by line. The answer holds the file's own text: keep it in memory alone. */
 export const startedWorkFile = (repositoryPath: string, task: string, path: string) => call('started_work_file', { repositoryPath, task, path });
+
+/** What two worktrees each changed in one file. The answer holds the file's own text: keep it in memory alone. */
+export const worktreeFileCompare = (repositoryPath: string, here: string, there: string, path: string) => call('worktree_file_compare', { repositoryPath, here, there, path });
 
 /** What the new tasks of the project start with now, and what they can start with. */
 export const newTaskSettings = (repositoryPath: string) => call('new_task_settings', { repositoryPath });

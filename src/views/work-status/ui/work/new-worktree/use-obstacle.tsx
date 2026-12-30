@@ -33,6 +33,7 @@ function FreeName({ typed, free, onTake }: { typed: string; free: string; onTake
 
 export function useObstacle(form: WorktreeForm, { task, onChooseFolder }: { task?: StartedTask; onChooseFolder?: () => void }): Obstacle | null {
   const t = useTranslations('workStatus.startWork');
+  const ofWork = useTranslations('workStatus');
   const ofFolder = useTranslations('codeFolder');
   const wordsOf = useRefusalWords();
   const keptAtFault = useKeptAtFault();
@@ -43,6 +44,8 @@ export function useObstacle(form: WorktreeForm, { task, onChooseFolder }: { task
     const free = refusal?.is === 'nameTaken' ? refusal.free : null;
     return { says: t(free === null ? 'name.invalid' : 'name.taken'), detail: <span className="font-mono">{newName}</span>, door: free === null ? undefined : <FreeName typed={newName} free={free} onTake={() => edit({ branch: free })} />, isFault: true };
   }
+  // The words of a refusal speak of a task's own repository; a folder without Git was added on purpose.
+  if (task === undefined && refusal?.is === 'noRepository') return { says: ofWork('notRepository', { folder: form.name }), isFault: false };
   if (form.didNotStart && refusal !== null && !hasNoCommit) {
     const cause = wordsOf(refusal);
     const isKnown = cause !== t('fail.other');

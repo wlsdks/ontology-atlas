@@ -52,6 +52,17 @@ pub struct Worktree {
     pub counted_from: Option<String>,
 }
 
+impl Worktree {
+    /// One of which nothing but its folder is known.
+    pub fn at(folder: PathBuf) -> Self {
+        Self {
+            folder,
+            began_at: None,
+            counted_from: None,
+        }
+    }
+}
+
 pub struct Outcome {
     /// In the order they were asked.
     pub tasks: Vec<(String, Result<Arc<Changes>, NotRead>)>,

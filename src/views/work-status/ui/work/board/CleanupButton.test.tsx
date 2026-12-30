@@ -23,7 +23,7 @@ vi.mock('@tauri-apps/api/core', () => ({
 
 const REPOSITORY = '/work/shop';
 const remove = ['one', 'two'].map(name => ({ key: `branch:${name}`, branch: name, sha: 'abc1234', worktree: name, place: `trees/${name}`, lastCommitAt: null, isWithoutWork: false }));
-const plan: CleanupPlan = { baseBranch: 'main', fetch: 'fetched', fetchedAt: null, remove, kept: [] };
+const plan: CleanupPlan = { stopId: 'stop', baseBranch: 'main', fetch: 'fetched', fetchedAt: null, remove, kept: [] };
 
 afterEach(() => act(() => closeCleanupDialog()));
 

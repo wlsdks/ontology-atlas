@@ -48,10 +48,10 @@
       }
     ],
     "rest": {
-      "programs": 12,
       "count": 31,
       "cpuCores": 0.25,
-      "memoryBytes": 1073741824
+      "memoryBytes": 1073741824,
+      "programs": 12
     }
   },
   "ports": [
@@ -65,6 +65,7 @@
         "kind": "session",
         "pid": 301
       },
+      "isAirplay": false,
       "isServer": true,
       "memoryBytes": 536870912,
       "name": null,
@@ -74,8 +75,8 @@
       "script": "vite.js",
       "startedAt": 1766397540,
       "stopPid": 311,
-      "isAirplay": false,
-      "tool": "node"
+      "tool": "node",
+      "worktreeId": "feat-export-csv"
     },
     {
       "app": "org.example.database",
@@ -83,6 +84,7 @@
       "holder": {
         "kind": "outside"
       },
+      "isAirplay": false,
       "isServer": false,
       "memoryBytes": null,
       "name": "Sample Database",
@@ -93,8 +95,8 @@
       "script": null,
       "startedAt": null,
       "stopPid": null,
-      "isAirplay": false,
-      "tool": "other"
+      "tool": "other",
+      "worktreeId": null
     },
     {
       "app": null,
@@ -104,6 +106,7 @@
       "holder": {
         "kind": "outsideAgent"
       },
+      "isAirplay": false,
       "isServer": true,
       "memoryBytes": 134217728,
       "name": null,
@@ -114,8 +117,8 @@
       "script": "serve-built-folder.mjs",
       "startedAt": 1766395920,
       "stopPid": null,
-      "isAirplay": false,
-      "tool": "node"
+      "tool": "node",
+      "worktreeId": null
     }
   ],
   "sessions": {

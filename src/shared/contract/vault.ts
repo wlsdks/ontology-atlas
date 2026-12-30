@@ -21,6 +21,8 @@ declare module '@/shared/lib/atlas-client/call' {
     vault_finished_check: { kind: 'fetch'; input: VaultRecordAsked; output: FinishedCheckRead; code: 'starting' | 'vault-missing' | 'vault-record-unreadable' | 'vault-root-not-granted' | 'vault-unreadable' };
     /** What the documents of a vault say they do not know, by domain. */
     vault_open_lines: { kind: 'fetch'; input: VaultOpenLinesInput; output: OpenLines; code: 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** The Git repositories among the folders the person already opened to Atlas, newest work first. */
+    vault_recent_projects: { kind: 'fetch'; input: VaultRecentProjectsInput; output: RecentProjects; code: never };
     /** What taking folders off the folder list takes with it: which maps lose their code. */
     vault_removals_told: { kind: 'fetch'; input: VaultRemovalsToldInput; output: RemovalsTold; code: 'folder-list-not-read' | 'folder-list-unreadable' };
     /** What ran in a vault, from its rounds ledger. */
@@ -521,6 +523,12 @@ export type PassOutcome = "rechecked" | "held" | "reviewed" | "stale" | "redraft
  */
 export type PassTrigger = "clock" | "manual" | "catch-up" | "saved";
 
+export type RecentProjects = {
+/**
+ * Their folders, the one worked on last first.
+ */
+folders: Array<string>, };
+
 export type RecheckConcept = { slug: string,
 /**
  * Vault-relative document.
@@ -840,6 +848,8 @@ export type VaultOpenLinesInput = { vaultPath: AskedVault,
  * `en`, `ko`, ...: the language documents are named in.
  */
 locale: string, };
+
+export type VaultRecentProjectsInput = Record<symbol, never>;
 
 export type VaultRecordAsked = { vaultPath: AskedVault, };
 

@@ -27,6 +27,8 @@ pub struct Held {
     so_far: Vec<u64>,
     /// Of the files with one name.
     bytes: u64,
+    /// Those of them in a folder counted apart.
+    bytes_apart: u64,
     /// Those with more, by their number on the volume.
     linked: HashMap<u64, Linked>,
 }
@@ -35,6 +37,7 @@ pub struct Held {
 struct Linked {
     names: u32,
     names_seen: u32,
+    names_apart: u32,
     bytes: u64,
 }
 
@@ -51,10 +54,19 @@ impl Held {
         whole.fold(self.bytes, |all, file| all.saturating_add(file.bytes))
     }
 
+    /// The part of [`Self::total`] that goes with the folders counted apart: a file with another name beside
+    /// them is not in it. O(files with several names).
+    pub fn apart(&self) -> u64 {
+        let whole = self.linked.values();
+        let whole = whole.filter(|file| file.names_apart >= file.names);
+        whole.fold(self.bytes_apart, |all, file| all.saturating_add(file.bytes))
+    }
+
     /// Both, where neither holds a folder of the other. O(files with several names).
     #[must_use]
     pub fn with(mut self, other: Self) -> Self {
         self.bytes = self.bytes.saturating_add(other.bytes);
+        self.bytes_apart = self.bytes_apart.saturating_add(other.bytes_apart);
         for (id, file) in other.linked {
             self.add_linked(id, file);
         }
@@ -63,15 +75,19 @@ impl Held {
     }
 
     #[cfg(target_os = "macos")]
-    pub(crate) fn add_file(&mut self, id: u64, names: u32, bytes: u64) {
+    pub(crate) fn add_file(&mut self, id: u64, names: u32, bytes: u64, is_apart: bool) {
         if names <= 1 {
             self.bytes = self.bytes.saturating_add(bytes);
+            if is_apart {
+                self.bytes_apart = self.bytes_apart.saturating_add(bytes);
+            }
             return;
         }
         let names_seen = 1;
         let file = Linked {
             names,
             names_seen,
+            names_apart: u32::from(is_apart),
             bytes,
         };
         self.add_linked(id, file);
@@ -87,6 +103,7 @@ impl Held {
             Entry::Occupied(mut known) => {
                 let known = known.get_mut();
                 known.names_seen = known.names_seen.saturating_add(file.names_seen);
+                known.names_apart = known.names_apart.saturating_add(file.names_apart);
             }
             Entry::Vacant(place) => {
                 place.insert(file);
@@ -99,6 +116,7 @@ impl Held {
     #[must_use]
     pub fn times(mut self, scale: u64) -> Self {
         self.bytes *= scale;
+        self.bytes_apart *= scale;
         self.so_far.iter_mut().for_each(|bytes| *bytes *= scale);
         for file in self.linked.values_mut() {
             file.bytes *= scale;

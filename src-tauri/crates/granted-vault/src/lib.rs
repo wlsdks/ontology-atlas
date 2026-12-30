@@ -42,6 +42,7 @@ pub mod operations;
 mod project_binding;
 mod read;
 pub mod reads;
+mod recent_projects;
 mod record_reads;
 mod removal;
 mod remove_entry;
@@ -64,6 +65,8 @@ pub use asked_vault::{AskedVault, VaultRefused};
 pub use granted::{GrantedSource, GrantedVault};
 /// The folders the person chose, for whoever asks which project a session belongs to.
 pub use grants::chosen_folders;
+/// For a project Atlas makes on a press: its grant, and the repositories one can lie beside.
+pub use grants::grant_made_project;
 /// Whether a vault lies in this folder, or is it.
 pub use grants::holds_a_vault_root;
 /// Why a code folder was refused, with the newer Atlas that keeps its grant when one does.
@@ -74,6 +77,7 @@ pub use grants::{is_source_granted, is_vault_granted};
 pub use location::{
     allow_as_one, allow_chosen_projects, folder_to_look_through, may_open_project, open_granted,
 };
+pub use recent_projects::recent_projects as recent_repositories;
 /// Whether the disk may be asked about a path that a file or the page names.
 pub use scope::may_look_at;
 /// Why a folder is never a vault nor code: home, a system folder, an app.

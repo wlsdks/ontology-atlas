@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use act_door::{Door, RuleHalt};
-use atlas_contract::{Act, Budget, FailureCode, Halt, Moment};
+use atlas_contract::{Act, Budget, FailureCode, Halt, Moment, Text};
 use build_output::{FreeBytes, KeepFree};
 use confined_files::repository_folder;
 use tauri::{AppHandle, Manager, Runtime};
@@ -130,7 +130,7 @@ impl BuildOutput {
         if keep.holds(free) {
             watched = Watched::from_now();
         } else if watched.looks_again_at.is_none_or(|at| Instant::now() >= at)
-            && !self.is_clearing()
+            && !self.is_clearing_anywhere()
         {
             // Told before a clear that can take minutes.
             self.tell_watched(repository, watched);
@@ -179,8 +179,8 @@ impl BuildOutput {
         })
     }
 
-    fn is_clearing(&self) -> bool {
-        self.phase().is_some()
+    fn is_clearing_anywhere(&self) -> bool {
+        !self.now().clearing.is_empty()
     }
 
     fn free_of(&self, root: &Path) -> Option<FreeBytes> {
@@ -206,6 +206,8 @@ impl Clear<'_> {
             let ended_before = self.clears_ended();
             let input = BuildOutputClearInput {
                 worktree_ids: None,
+                // No page told an amount, and the rule is asked for none.
+                reading_id: Text::of(String::new()).expect("no text is too long by being empty"),
                 repository_path: self.root.to_string_lossy().into_owned().into(),
                 step,
             };
@@ -221,7 +223,7 @@ impl Clear<'_> {
                 Err(RuleHalt::Refused(refused)) => Some(refused.code()),
             };
             if let Some(why) = why {
-                if self.of.is_quitting() || self.of.is_clearing() {
+                if self.of.is_quitting() || self.of.is_clearing_anywhere() {
                     return Left::Something;
                 }
                 log::warn!("build output was not cleared by the rule: {why}");
@@ -251,7 +253,7 @@ impl Clear<'_> {
     fn ending_once_space_shows(&self, ended_before: u64) -> Option<ClearEnding> {
         let settles_for = self.of.0.settles_for;
         let pause = settles_for / 30;
-        while self.of.is_clearing() && !self.of.is_quitting() {
+        while self.of.phase(self.repository).is_some() && !self.of.is_quitting() {
             std::thread::sleep(pause);
         }
         if self.clears_ended() == ended_before {

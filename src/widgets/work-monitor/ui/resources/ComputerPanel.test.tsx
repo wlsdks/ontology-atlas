@@ -16,7 +16,7 @@ const GB = 1024 ** 3;
 const SAMPLE: LoadRead = {
   status: 'read', sessions: { 301: { cpuCores: 0, memoryBytes: 0, groups: [], stepCpuCores: null } }, outsidePrograms: null, weights: [],
   mac: { memoryUsedBytes: 31 * GB, memoryTotalBytes: 64 * GB, pressure: 'normal', cpuCores: 9, coreCount: 18, gpuPercent: null, loadAverage1: null },
-  ports: [{ ports: [8080], holder: { kind: 'outside' }, isServer: false, isAirplay: false, tool: 'other', name: 'Sample Server', app: null, script: null, folder: ['sample-folder'], startedAt: null, memoryBytes: null, stopPid: null }],
+  ports: [{ ports: [8080], holder: { kind: 'outside' }, isServer: false, isAirplay: false, tool: 'other', name: 'Sample Server', app: null, script: null, folder: ['sample-folder'], worktreeId: null, startedAt: null, memoryBytes: null, stopPid: null }],
 };
 const tab = (load: Partial<WorktreeLoadState>, more: Partial<Monitor> = {}) => (
   <IntlProvider locale="en" messages={en}>

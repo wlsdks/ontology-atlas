@@ -23,6 +23,7 @@ export function MoruWords({ open, place, tone = 'plain', tailFromEdge, testId, c
   return (
     <div
       data-moru-own=""
+      data-over-page=""
       data-testid={testId}
       data-topology-camera-obstacle="none"
       inert={exiting}

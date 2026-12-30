@@ -19,6 +19,7 @@ pub(crate) mod deep_link;
 pub(crate) mod hand_control;
 #[cfg(target_os = "macos")]
 pub(crate) mod hand_guide;
+pub(crate) mod new_project_place;
 pub(crate) mod new_task_place;
 #[cfg(target_os = "macos")]
 pub(crate) mod occasions;
@@ -46,6 +47,7 @@ pub(crate) mod title_bar;
 pub(crate) mod tray;
 pub(crate) mod update_install;
 pub(crate) mod update_offer;
+pub(crate) mod web_tab;
 #[cfg(any(target_os = "linux", test))]
 pub(crate) mod webkit_graphics;
 pub(crate) mod webview_verify;

@@ -7,7 +7,7 @@ paths:
   - "src-tauri/capabilities/**"
   - "src-tauri/*.json"
   - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-setup,agent-undo,agents-at-work,automations,branch-acts,build-depth,build-output-clearing,changed-file,computer-load,confined-files,connected-code,document-recheck,folder-projects,git-auto-pull,git-calls,git-history,git-review,granted-vault,gray-area,hardened-git,mcp-server,open-folder,project-source,repository-survey,session-reading,shown-changes,source-library,source-reads,source-scan,standing-reasons,started-work,stopped-merge,task-changes,vault-agent,vault-archives,vault-index,vault-screens,vault-search,vault-validation,work-screen,work-tickets,workarounds,worktree-cleanup,worktree-conflicts,worktree-files}/**"
-  - "src-tauri/crates/terminal-host/**"
+  - "src-tauri/crates/{terminal-host,web-address}/**"
   - "tests/e2e/web-surface-smoke.spec.ts"
   - "tests/e2e/design-audits/responsive-overflow-audit.spec.ts"
   - "src/shared/config/mcp/mcp-server-launch.ts"
@@ -82,6 +82,7 @@ fork.
 | API-key agent tools | `src/shared/lib/llm-connection/tauri-vault-agent-tools.ts`, `src-tauri/crates/vault-agent/src/vault_agent_tools.rs` | runs the bundled MCP server per conversation for a granted vault, allowlisted to the construction profile plus `get_constellation`, for the turn Rust runs; the page applies a held write by its id; each reply sent is in the local audit log |
 | A folder of several projects | `src-tauri/src/app_shell/projects_folder.rs`, `src-tauri/src/compositions/projects_folder/`, `src-tauri/crates/folder-projects/` | the native picker, then a look that says which projects the folder holds and grants none (twenty-second exception) |
 | Small features | `src-tauri/src/features.rs` lists them | each one's operations are in its own folder, with no row here (`docs/architecture/small-features.md`) |
+| Browser tab in Work | `src/shared/lib/web-tab/`, `src-tauri/src/app_shell/web_tab.rs`, `src-tauri/crates/web-address/` | shows any http or https page in a native view beside Tauri, on macOS; elsewhere the person's own browser. Never give that view a command, a scheme, a permission or a download, and write no address down |
 | Work: terminals and agents | `src/shared/lib/started-work/`, `src/shared/lib/terminal-host/`, `src-tauri/src/app_shell/started_work.rs`, `src-tauri/src/app_shell/terminal.rs`, `src-tauri/crates/started-work/`, `src-tauri/crates/{task-changes,changed-file}/`, `src-tauri/crates/terminal-host/` | starts the person's agent, or their shell, in a terminal in a new worktree beside the repository, on a press, and their shell in an opened project's own folder, and draws it (thirteenth exception); counts what each task changed (fourteenth); macOS and Linux |
 
 Reads, runs and writes outside the vault are written exceptions, each with its

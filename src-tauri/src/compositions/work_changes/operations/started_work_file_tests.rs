@@ -43,13 +43,13 @@ const PLANTED: &str = "hunter2";
 const SECRET: &str = "TOKEN=hunter2\nPORT=1\nHOST=a\nUSER=b\n";
 
 /// A repository whose `main` holds `files`, and one task started in it.
-struct Desk {
-    root: TestFolder,
-    reads: Reads,
+pub(in super::super) struct Desk {
+    pub(in super::super) root: TestFolder,
+    pub(in super::super) reads: Reads,
 }
 
 impl Desk {
-    fn with(files: &[(&str, &str)]) -> Self {
+    pub(in super::super) fn with(files: &[(&str, &str)]) -> Self {
         let root = TestFolder::canonical("work-file");
         let home = root.join("home");
         let kept = home.join("started-work");
@@ -85,7 +85,7 @@ impl Desk {
         Self { root, reads }
     }
 
-    fn task(&self) -> PathBuf {
+    pub(in super::super) fn task(&self) -> PathBuf {
         self.root.join("task")
     }
 
@@ -119,18 +119,18 @@ impl Desk {
     }
 }
 
-fn write(folder: &Path, name: &str, text: &str) {
+pub(in super::super) fn write(folder: &Path, name: &str, text: &str) {
     let path = folder.join(name);
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, text).unwrap();
 }
 
-fn git(folder: &Path, args: &[&str]) {
+pub(in super::super) fn git(folder: &Path, args: &[&str]) {
     let ended = Command::new("git").args(args).current_dir(folder).status();
     assert!(ended.unwrap().success(), "git {args:?}");
 }
 
-fn commit(folder: &Path, message: &str) {
+pub(in super::super) fn commit(folder: &Path, message: &str) {
     git(folder, &["add", "-Af"]);
     git(folder, &["commit", "-qm", message]);
 }

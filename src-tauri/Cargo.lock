@@ -2828,6 +2828,7 @@ dependencies = [
  "git-calls",
  "granted-vault",
  "hardened-git",
+ "log",
  "machine-calls",
  "model-calls",
  "name-match",
@@ -4911,7 +4912,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "ontology-atlas"
-version = "2.21.1"
+version = "2.22.0"
 dependencies = [
  "act-door",
  "actor-kit",
@@ -5017,10 +5018,12 @@ dependencies = [
  "vault-records",
  "vault-screens",
  "vault-search",
+ "web-address",
  "work-screen",
  "work-tickets",
  "workarounds",
  "worktree-files",
+ "wry",
  "zip",
 ]
 
@@ -8700,6 +8703,14 @@ dependencies = [
  "dlib",
  "log",
  "pkg-config",
+]
+
+[[package]]
+name = "web-address"
+version = "0.1.0"
+dependencies = [
+ "atlas-contract",
+ "url",
 ]
 
 [[package]]
