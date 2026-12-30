@@ -5,13 +5,16 @@ import { GatewayNav } from '@/widgets/gateway-chrome';
 import { filesFor, publishedDayUtc, RELEASE_FILES, type ReleaseFiles } from '../../lib/release/release-files';
 import { noFileReason, useVisitorDesktopPlatform, visitorCardPlatform } from '../../lib/release/visitor-platform';
 import look from '../look.module.css';
+import { OpeningSection } from '../opening/OpeningSection';
+import opening from '../opening/opening.module.css';
 import { SiteFooter } from '../SiteFooter';
+import { ShownWindow } from '../window/ShownWindow';
 import { Differences } from './Differences';
 import { FileButtons } from './FileButtons';
 import { FileCheckSection } from './FileCheckSection';
-import { FirstScreen } from './FirstScreen';
 import { NextSteps } from './NextSteps';
-import styles from './first-screen.module.css';
+import { OwnFile } from './OwnFile';
+import { Terms } from './Terms';
 import { HEADING_CLASS, NOTE_CLASS } from './text-class';
 import { INLINE_LINK_CLASS, SENTENCE_LINKS } from './way-in-links';
 
@@ -24,12 +27,13 @@ export interface ReleaseNote {
 /** Everything under the pictures stands in one column on the page's middle. */
 const COLUMN = 'mx-auto w-full max-w-[65rem] min-w-0';
 const FILES_TITLE_ID = 'download-files-title';
+const NEEDS_ID = 'download-needs';
 
 /**
- * Serves /download, the first page of Atlas many people meet: the visitor's own file
- * and one window of the app at the report; then every file, what to do once it
- * is here, what differs per system, and the file check folded. Every name, size and hash comes from
- * the generated release facts.
+ * Serves /download, the first page of Atlas many people meet: a moving picture of what Atlas shows,
+ * with the visitor's own file on it; the app's window with a task that ends in its report; then every
+ * file, what to do once it is here, what differs per system, and the file check folded. Every name,
+ * size and hash comes from the generated release facts.
  */
 export function DownloadFilesPage({ releaseNote, release = RELEASE_FILES }: { releaseNote: ReleaseNote | null; release?: ReleaseFiles }) {
   const t = useTranslations('download.files');
@@ -43,15 +47,19 @@ export function DownloadFilesPage({ releaseNote, release = RELEASE_FILES }: { re
     <div className={`${look.page} relative flex min-h-full w-full flex-col`}>
       <GatewayNav overPicture />
       <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col">
-        <FirstScreen release={release} thisComputer={thisComputer} noFile={noFile} />
-        <div className={styles.below}>
+        <OpeningSection terms={<Terms id={NEEDS_ID} release={release} thisComputer={thisComputer} />}>
+          <p className={opening.lead}>{t('lead')}</p>
+          <OwnFile release={release} thisComputer={thisComputer} noFile={noFile} testId="download-hero" needsId={NEEDS_ID} />
+        </OpeningSection>
+        <ShownWindow />
+        <div className="px-4 md:px-6">
           <section id="files" aria-labelledby={FILES_TITLE_ID} className={cn(COLUMN, 'scroll-mt-16 pt-24')}>
             <h2 id={FILES_TITLE_ID} className={HEADING_CLASS}>
               {t('filesTitle')}
             </h2>
             <ReleaseLine release={release} releaseNote={releaseNote} />
             <div className="mt-12">
-              {release.published ? <FileButtons release={release} thisComputer={thisComputer} /> : <p className={NOTE_CLASS}>{t.rich('missingEarlier', SENTENCE_LINKS)}</p>}
+              {release.published ? <FileButtons release={release} thisComputer={thisComputer} /> : <p className={cn(NOTE_CLASS, 'text-center')}>{t.rich('missingEarlier', SENTENCE_LINKS)}</p>}
             </div>
           </section>
           {release.published ? (
@@ -80,7 +88,7 @@ function ReleaseLine({ release, releaseNote }: { release: ReleaseFiles; releaseN
     ? t('release', { tag: release.tag, date: format.dateTime(day, { dateStyle: 'long', timeZone: 'UTC' }) }).split(release.tag)
     : ['', ` ${tDownload('factUnpublished')}`];
   return (
-    <p data-testid="download-release" className={cn(NOTE_CLASS, 'mt-3')}>
+    <p data-testid="download-release" className={cn(NOTE_CLASS, 'mt-3 text-center')}>
       {before}
       <a href={release.releaseUrl} target="_blank" rel="noreferrer noopener" className={INLINE_LINK_CLASS}>
         {release.tag}

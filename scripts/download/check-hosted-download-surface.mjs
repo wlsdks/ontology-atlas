@@ -292,7 +292,7 @@ export async function evaluateHostedSurface({ baseUrl, timeoutMs = DEFAULT_TIMEO
   ]);
 
   // The headline and the lead render in both release states, so an empty files page fails.
-  assertIncludes(downloadText, downloadPath, [koDownloadCopy.window?.title, koDownloadCopy.files?.lead]);
+  assertIncludes(downloadText, downloadPath, [koDownloadCopy.openings?.map?.title, koDownloadCopy.files?.lead]);
   assertIncludes(download.body, downloadPath, [releasesUrl]);
   assertExcludes(
     [root, overview, download, enRoot, enOverview, enDownload].map((page) => page.body).join("\n"),

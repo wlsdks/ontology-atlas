@@ -5,7 +5,7 @@ import { filesFor } from '../../lib/release/release-files';
 import type { OwnFileProps } from './OwnFile';
 import { useServedForMac } from './served-for-mac';
 import { SENTENCE_LINKS } from './way-in-links';
-import styles from './first-screen.module.css';
+import styles from '../opening/opening.module.css';
 
 /** Under a first screen's button, what a person must know before pressing it. */
 export function Terms({ id, release, thisComputer }: { id: string } & Pick<OwnFileProps, 'release' | 'thisComputer'>) {

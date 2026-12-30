@@ -1,39 +1,44 @@
-/* The visitor's own file on the download page, and the way to the others. */
+/* The visitor's own file on the download page, and the way to the others beside it. */
 
 .own {
-  display: grid;
-  gap: 10px;
-  justify-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 24px;
   font-size: 15px;
   line-height: 24px;
 }
 
 .own > p {
-  max-width: 26rem;
-  text-align: right;
+  max-width: 30rem;
+  font-size: 16px;
+  font-weight: 560;
   text-wrap: balance;
+  word-break: keep-all;
 }
 
 .own small {
+  white-space: nowrap;
   font-size: 14px;
   font-weight: 450;
   font-variant-numeric: tabular-nums;
 }
 
-@media (width < 1100px) {
+@media (width < 48rem) {
   .own {
-    gap: 4px;
-    justify-items: stretch;
     margin-top: 20px;
-    text-align: center;
   }
 
-  .own > p {
-    text-align: inherit;
+  /* One line on a small phone: the size stands in the list of files too. */
+  @media (width < 23.75rem) {
+    .own small:lang(ja) {
+      display: none;
+    }
   }
 
   .own > a:last-child {
-    justify-self: center;
     min-height: 44px;
     padding: 10px;
   }

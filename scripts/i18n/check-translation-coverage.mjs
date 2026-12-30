@@ -110,6 +110,7 @@ export const ACCEPTED = {
       'connectors.source.claude': 'a lowercase connector identifier shown as written',
       'connectors.source.codex': 'a lowercase connector identifier shown as written',
       'connectors.source.cursor': 'a lowercase connector identifier shown as written',
+      'download.openings.receipt.agent': 'a product name',
       'overview.rest.atlasHand.name': "the hand's own name",
       'overview.rest.browser.only': 'a system name, the same in every language',
       'overview.rest.atlasHand.only': 'a system name, the same in every language',

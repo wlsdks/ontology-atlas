@@ -27,18 +27,34 @@ reduced motion, shows the new page at once.
   it is the canonical home and the sitemap's only page at priority 1.
 - **`/download`** (remade 2026-12-28) is where many people first meet Atlas, so
   its first screen shows what Atlas does and hands over the file. Top to bottom:
-  one headline, two lines of what the app is, the visitor's own file as the one
-  filled button and what it needs; the app's own window, still, at a finished
-  task's report, with a link to the same step of the Overview's window
-  (`/overview#step-3`); every file as a button, under the release line (the tag,
+  one of four openings with its own headline, two lines of what the app is, the
+  visitor's own file as the one filled button and what it needs; the app's own
+  window, where a task ends, with a link to the same step of the Overview's
+  window (`/overview#step-3`); every file as a button, under the release line (the tag,
   linked to the GitHub release, its day in UTC and *What changed*, which links
   to that release's changelog entry); three steps after the download; what
   differs per system; the file check, folded. Every name, size, hash and date
   comes from the generated release facts (`lib/release/release-files.ts` reads
   `macos-release.generated.ts`). It carries the `SoftwareApplication` JSON-LD.
-- **One still window** (`FirstScreen.tsx`): the picture `wide-report` that the
-  Overview plays, with nothing to press. A phone shows the report alone, at its
-  own width. No scene plays here (the five openings of 2026-12-28 are gone).
+- **The four openings** (`ui/opening/`, `lib/scene/openings.ts`; gone for a day
+  and back on 2026-12-31) tell one made-up job, free shipping in a small store,
+  with the same facts as the window under them: a map at night whose left-out
+  part rises as an eclipse, a receipt that prints the report, the word "Done."
+  whose shadow says what was not done, and a compass whose needle turns to the
+  gap. A script in the page picks one before the first paint, never the one this
+  browser saw last (kept in its localStorage, never sent); `?scene=map`,
+  `receipt`, `word` or `compass` asks for one. Only that scene's code is
+  fetched. A scene plays once when most of it is seen, rests on its last frame
+  and then answers the pointer; one button stops, goes on or replays it and
+  another shows the next. It stops out of sight and in a hidden tab. Under
+  reduced motion it stands on its last frame. With scripts off the words stand
+  without a picture. Under 48rem wide the page shows the receipt alone, the one
+  upright scene, in the page's flow under the button, whatever was asked for.
+- **The window under it** (`ui/window/ShownWindow.tsx`): once 45% of it is seen,
+  the Overview's own pictures play a task to its end and the agent's report comes
+  forward; it plays once, rests there and offers *Play again*. A phone sees the
+  task's part of the window alone. Under reduced motion it stands at the report;
+  with scripts off the report's picture stands there.
 - **Whose file** is settled in the browser. The served page holds the Mac's; a
   script marks the visitor's system before the first paint, so on any other
   computer the button's place stays empty until its own file stands there. A
@@ -59,8 +75,9 @@ reduced motion, shows the new page at once.
 - **The three steps** end at a started task: install, open a Git repository with
   **Browse** (not the Code card, which makes a map), and open a new worktree in Work. The
   first is the visitor's system's and names it. *What differs on each computer*
-  is a table, each part of the app by system, with how a newer version arrives and
-  what signs the file (`Differences.tsx`; a phone lays each part's three answers
+  is a table: six rows that decide whether to install Atlas on a system, with how a
+  newer version arrives and what signs the file, and the other nine parts folded
+  under them (`Differences.tsx`; a phone lays each part's three answers
   under its name). A changed platform gate in the code changes its row. Under it
   stand how every other system's file is installed, what Linux needs and where to
   turn the login item off. The Windows step sends a
