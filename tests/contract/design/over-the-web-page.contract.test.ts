@@ -8,11 +8,12 @@ import { expect, it } from 'vitest';
  */
 const SRC = path.resolve(import.meta.dirname, '../../../src');
 const MARK = /transientSurface\(|data-transient-surface|aria-modal|role="(?:alert|alertdialog|tooltip)"|app-update-card|data-over-page/;
+/** A panel beside the camera of the map stands on the map alone. */
+const ON_THE_MAP = /data-topology-camera-obstacle="side-panel"/;
 const FIXED = /["'`\s]fixed\s(?=[^\n]*\b(?:z-|inset-))/;
 const NEVER_OVER_IT: Readonly<Record<string, string>> = {
   'app/providers/ColdStartCover.tsx': 'leaves before a page can be opened',
   'app/providers/MapNavigationOverlay.tsx': 'stands on the map',
-  'features/gray-area/ui/GrayAreaInspector.tsx': 'stands on the map',
   'features/moru/ui/MoruFadesOut.tsx': 'the last 120 ms of Moru',
   'features/moru/ui/MoruFlightLayer.tsx': 'is as large as the window and draws one small flight',
   'features/moru/ui/MoruSeated.tsx': 'stands in the head of the panel beside the page',
@@ -26,7 +27,7 @@ const code = (file: string) => readFileSync(path.join(SRC, file), 'utf8').replac
 const unmarked = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
   .filter((file) => file.endsWith('.tsx') && !file.includes('.test.'))
   .map((file) => file.split(path.sep).join('/'))
-  .filter((file) => FIXED.test(code(file)) && !MARK.test(code(file)));
+  .filter((file) => FIXED.test(code(file)) && !MARK.test(code(file)) && !ON_THE_MAP.test(code(file)));
 
 it('cuts what stands over the window out of a web page, or says why it never meets one', () => {
   expect(unmarked.filter((file) => !(file in NEVER_OVER_IT)), 'give it data-over-page, or a reason').toEqual([]);
