@@ -27,7 +27,7 @@ export function useLineDrag({ axis, keys, nodes, gapPx, onArrange }: {
   keys: readonly string[];
   nodes: RefObject<ReadonlyMap<string, HTMLElement>>;
   gapPx: number;
-  onArrange: (keys: readonly string[]) => void;
+  onArrange: (keys: readonly string[], moved: string) => void;
 }) {
   const held = useRef<Held | null>(null);
   /** The press that ends a drag is no press on what was dragged. */
@@ -97,7 +97,7 @@ export function useLineDrag({ axis, keys, nodes, gapPx, onArrange }: {
       if (dragged === null) return;
       if (dragged.to !== at(dragged.key)) {
         const others = keys.filter((one) => one !== dragged.key);
-        onArrange(others.toSpliced(dragged.to, 0, dragged.key));
+        onArrange(others.toSpliced(dragged.to, 0, dragged.key), dragged.key);
       }
       setDragged(null);
     },
