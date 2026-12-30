@@ -26,8 +26,9 @@ export function useLineDrag({ axis, keys, nodes, gapPx, onArrange }: {
   /** Those that stand in the line, in order. */
   keys: readonly string[];
   nodes: RefObject<ReadonlyMap<string, HTMLElement>>;
-  gapPx: number;
-  onArrange: (keys: readonly string[]) => void;
+  /** Between two of them; one of its own for each where they differ. */
+  gapPx: number | ((key: string) => number);
+  onArrange: (keys: readonly string[], moved: string) => void;
 }) {
   const held = useRef<Held | null>(null);
   /** The press that ends a drag is no press on what was dragged. */
@@ -90,14 +91,14 @@ export function useLineDrag({ axis, keys, nodes, gapPx, onArrange }: {
         return box.from < own.from ? middle <= own.from + byPx : middle < own.to + byPx;
       };
       const to = press.boxes.filter((box) => box !== own && isBefore(box)).length;
-      setDragged({ key: press.key, byPx, to, stepPx: own.to - own.from + gapPx });
+      setDragged({ key: press.key, byPx, to, stepPx: own.to - own.from + (typeof gapPx === 'number' ? gapPx : gapPx(press.key)) });
     },
     onPointerUp: () => {
       held.current = null;
       if (dragged === null) return;
       if (dragged.to !== at(dragged.key)) {
         const others = keys.filter((one) => one !== dragged.key);
-        onArrange(others.toSpliced(dragged.to, 0, dragged.key));
+        onArrange(others.toSpliced(dragged.to, 0, dragged.key), dragged.key);
       }
       setDragged(null);
     },
