@@ -814,6 +814,8 @@ fn the_fingerprint_moves_with_a_commit_where_git_keeps_its_references_in_a_refta
         return;
     }
     let topic = repo.worktree("feat/topic");
+    // On a branch the commit moves the shared table as well, and the worktree's own proves nothing.
+    repo.git(&topic, &["checkout", "-q", "--detach"]);
     let digest = || admin_fingerprint(&repo.main, &Agents::default()).expect("a digest");
     for checkout in [&repo.main, &topic] {
         let before = digest();
