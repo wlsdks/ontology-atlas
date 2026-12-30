@@ -24,6 +24,7 @@ import { withAnsweredRows, withGoneQuestions, type ConceptLabels, type DraftedQu
 import { useSayListedSessions } from './listed-sessions';
 import { useFolderAnswers, type FolderAnswers } from './sent-answers';
 import { useTaskNamesByFolder } from './started-task-names';
+import { useWaitingTaskRows, withWaitingTasks } from './waiting-tasks';
 import { withCommandReads } from './with-command-reads';
 import type { ForYouAskRow, ForYouKeptRow, ForYouQuestionRow, ForYouSessionRow } from './for-you-row';
 
@@ -245,9 +246,19 @@ interface SessionsRead {
  * worktree list is read once per visit, for each row's worktree name.
  */
 export function useSessionRows(rootPath: string | null): SessionsRead {
-  const sessions = useSessionsRead(rootPath);
+  const listed = useSessionsRead(rootPath);
+  const waiting = useWaitingTaskRows(rootPath);
+  const sessions = useMemo(() => withTasksHeard(listed, waiting), [listed, waiting]);
   useSayListedSessions(sessions.read.status === 'ready' ? sessions.read.rows.length : 0);
   return sessions;
+}
+
+/** A list that could not be read hides no task Atlas itself heard ask. */
+function withTasksHeard(listed: SessionsRead, waiting: readonly ForYouSessionRow[]): SessionsRead {
+  if (waiting.length === 0) return listed;
+  const { read } = listed;
+  if (read.status === 'ready') return { ...listed, read: { ...read, rows: withWaitingTasks(read.rows, waiting) } };
+  return { ...listed, read: { status: 'ready', rows: waiting, ...(read.status === 'failed' && { isLate: true, ...(read.refused && { refused: true }) }) } };
 }
 
 function useSessionsRead(rootPath: string | null): SessionsRead {
