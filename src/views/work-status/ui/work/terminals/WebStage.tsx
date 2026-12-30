@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from 'react';
 import { ArrowLeft, ArrowRight, Globe, RotateCw, SquareArrowOutUpRight, X } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -50,13 +50,16 @@ export function WebStage({ tab, terminals, idPrefix, name, fieldRef }: WebStageP
   const isAsked = tab.page !== null || tab.isOpening;
   const picture = useSeat(seat, state?.trouble ? null : tab.page, state?.hasKeyboard === true);
   const go = useCallback(async (address: string) => {
-    if (address.trim() === '' || !seat.current) return;
-    if (await webTabs.go(id, address, placeOf(seat.current))) webTabs.focus(id);
+    if (address.trim() === '' || !seat.current) return false;
+    const isOpened = await webTabs.go(id, address, placeOf(seat.current));
+    // The person may have gone to another tab, or left Work, before the answer.
+    if (isOpened && seat.current) webTabs.focus(id);
+    return isOpened;
   }, [id]);
   return (
     <section role="tabpanel" id={`${idPrefix}-tabpanel-${id}`} aria-labelledby={`${idPrefix}-tab-${id}`} aria-label={name} data-testid="work-browser" className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {isAsked ? <PageBar key={state?.address ?? ''} tab={tab} fieldRef={fieldRef} onGo={go} /> : null}
-      {state?.refusedDownload ? <DownloadStrip address={state.refusedDownload} /> : null}
+      {isAsked ? <PageBar tab={tab} fieldRef={fieldRef} onGo={go} /> : null}
+      {state?.refusedDownload != null ? <DownloadStrip address={state.refusedDownload} /> : null}
       <div ref={seat} aria-busy={state?.isLoading === true} data-testid="work-browser-seat" className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {picture ? <img src={picture} alt="" className="absolute top-0 left-0 h-full max-w-none object-cover object-left-top" /> : null}
         {!isAsked ? <Start tab={tab} terminals={terminals} fieldRef={fieldRef} onGo={go} /> : state?.trouble ? <DidNotCome trouble={state.trouble} address={state.address} onAgain={() => webTabs.step(id, 'reload')} /> : null}
@@ -65,11 +68,33 @@ export function WebStage({ tab, terminals, idPrefix, name, fieldRef }: WebStageP
   );
 }
 
-function PageBar({ tab, fieldRef, onGo }: { tab: WebTab; fieldRef: RefObject<HTMLInputElement | null>; onGo: (address: string) => void }) {
+/** What the person wrote over the address; `isSent` once they asked for it, until a page answers or nothing loads. */
+interface Draft {
+  text: string;
+  isSent: boolean;
+}
+
+function PageBar({ tab, fieldRef, onGo }: { tab: WebTab; fieldRef: RefObject<HTMLInputElement | null>; onGo: (address: string) => Promise<boolean> }) {
   const t = useTranslations('workStatus.startWork.browser');
   const { id, state } = tab;
   const address = state?.address ?? '';
-  const [typed, setTyped] = useState(address);
+  const isLoading = state?.isLoading === true;
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [said, setSaid] = useState({ address, isLoading });
+  if (said.address !== address || said.isLoading !== isLoading) {
+    setSaid({ address, isLoading });
+    if (draft?.isSent && (said.address !== address || !isLoading)) setDraft(null);
+  }
+  const typed = draft?.text ?? address;
+  const isWritten = draft !== null;
+  useLayoutEffect(() => {
+    // An address that changes under the typing focus stays selected, so the next key replaces it.
+    if (!isWritten && document.activeElement === fieldRef.current) fieldRef.current?.select();
+  }, [address, isWritten, fieldRef]);
+  const send = async () => {
+    setDraft({ text: typed, isSent: true });
+    if (!(await onGo(typed))) setDraft((now) => now && { ...now, isSent: false });
+  };
   const step = (to: 'back' | 'forward' | 'reload' | 'stop') => () => webTabs.step(id, to);
   useTypingShortcuts([
     { combo: withCommand('l'), inFields: true, once: true, onFire: () => fieldRef.current?.select() },
@@ -80,10 +105,10 @@ function PageBar({ tab, fieldRef, onGo }: { tab: WebTab; fieldRef: RefObject<HTM
     if (event.key !== 'Enter' && event.key !== 'Escape') return;
     // WebKit hands a key that no one took to whoever has the keyboard next, which is the page.
     event.preventDefault();
-    if (event.key === 'Enter') onGo(typed);
+    if (event.key === 'Enter') void send();
     else {
       event.stopPropagation();
-      setTyped(address);
+      setDraft(null);
       webTabs.focus(id);
     }
   };
@@ -92,7 +117,7 @@ function PageBar({ tab, fieldRef, onGo }: { tab: WebTab; fieldRef: RefObject<HTM
       <div className="flex h-7 flex-none items-center gap-0.5">
         <IconButton size="sm" label={t('back')} title={t('back')} data-testid="work-browser-back" disabled={!state?.canGoBack} onClick={step('back')}><ArrowLeft aria-hidden size={ICON_SIZE.md} /></IconButton>
         <IconButton size="sm" label={t('forward')} title={t('forward')} data-testid="work-browser-forward" disabled={!state?.canGoForward} onClick={step('forward')}><ArrowRight aria-hidden size={ICON_SIZE.md} /></IconButton>
-        {state?.isLoading ? (
+        {isLoading ? (
           <IconButton size="sm" label={t('stop')} title={t('stop')} data-testid="work-browser-stop" onClick={step('stop')}><X aria-hidden size={ICON_SIZE.md} /></IconButton>
         ) : (
           <IconButton size="sm" label={t('reload')} title={t('reload')} data-testid="work-browser-reload" onClick={step('reload')}><RotateCw aria-hidden size={ICON_SIZE.md} /></IconButton>
@@ -105,8 +130,8 @@ function PageBar({ tab, fieldRef, onGo }: { tab: WebTab; fieldRef: RefObject<HTM
         data-testid="work-browser-address"
         size="sm"
         value={typed}
-        error={tab.refused && typed !== address ? t(tab.refused === 'not-an-address' ? 'notAnAddress' : 'notOpened') : undefined}
-        onChange={(event) => setTyped(event.target.value)}
+        error={tab.refused && isWritten ? t(tab.refused === 'not-an-address' ? 'notAnAddress' : 'notOpened') : undefined}
+        onChange={(event) => setDraft({ text: event.target.value, isSent: false })}
         onMouseDown={takeWhole}
         onFocus={(event) => event.target.select()}
         onKeyDown={onKeyDown}
@@ -141,7 +166,7 @@ function usePorts(terminals: readonly string[]): readonly number[] | null {
   return ports;
 }
 
-function Start({ tab, terminals, fieldRef, onGo }: { tab: WebTab; terminals: readonly string[]; fieldRef: RefObject<HTMLInputElement | null>; onGo: (address: string) => void }) {
+function Start({ tab, terminals, fieldRef, onGo }: { tab: WebTab; terminals: readonly string[]; fieldRef: RefObject<HTMLInputElement | null>; onGo: (address: string) => Promise<boolean> }) {
   const t = useTranslations('workStatus.startWork.browser');
   const ports = usePorts(terminals);
   const [typed, setTyped] = useState('');
@@ -172,14 +197,14 @@ function Start({ tab, terminals, fieldRef, onGo }: { tab: WebTab; terminals: rea
         onKeyDown={(event) => {
           if (event.key !== 'Enter' || isImeComposing(event)) return;
           event.preventDefault();
-          onGo(typed);
+          void onGo(typed);
         }}
       />
       {ports && ports.length > 0 ? (
         <ul ref={rows} aria-label={t('servedHere')} className="motion-swap-in mt-3">
           {ports.map((port) => (
             <li key={port}>
-              <button type="button" data-testid="work-browser-port" onClick={() => onGo(String(port))} className={cn('flex h-10 w-full items-center gap-3 rounded-chip px-3 text-left text-[color:var(--color-text-secondary)] transition-colors hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)]', FOCUS_CLASS)}>
+              <button type="button" data-testid="work-browser-port" onClick={() => void onGo(String(port))} className={cn('flex h-10 w-full items-center gap-3 rounded-chip px-3 text-left text-[color:var(--color-text-secondary)] transition-colors hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)]', FOCUS_CLASS)}>
                 <Globe aria-hidden size={ICON_SIZE.md} className="flex-none text-[color:var(--color-text-tertiary)]" />
                 <span className="font-terminal text-code leading-code">{`localhost:${port}`}</span>
               </button>
@@ -201,5 +226,7 @@ function DidNotCome({ trouble, address, onAgain }: { trouble: NonNullable<PageSt
 
 function DownloadStrip({ address }: { address: string }) {
   const t = useTranslations('workStatus.startWork.browser');
-  return <StageStrip testId="work-browser-download" text={t('noDownloads')} action={<Button size="xs" variant="outline" onClick={() => webTabLink.openInOwnBrowser(address)}>{t('openOutside')}</Button>} />;
+  // A file that the page made itself has no address outside it.
+  const isOnTheWeb = /^https?:/i.test(address);
+  return <StageStrip testId="work-browser-download" text={t('noDownloads')} action={isOnTheWeb ? <Button size="xs" variant="outline" onClick={() => webTabLink.openInOwnBrowser(address)}>{t('openOutside')}</Button> : undefined} />;
 }
