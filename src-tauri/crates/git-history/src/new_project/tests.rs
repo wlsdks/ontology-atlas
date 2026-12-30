@@ -84,7 +84,7 @@ fn an_address_passes_only_where_it_names_another_computer() {
 
 #[test]
 fn a_folder_is_named_beside_the_place_shown_and_never_over_what_stands_there() {
-    let base = test_folder::TestFolder::canonical("new-project-place");
+    let base = test_folder::TestFolder::plain("new-project-place");
     let (dev, inside) = (base.join("dev"), base.join("dev/shop"));
     fs::create_dir_all(&inside).unwrap();
     let _scope = EnforcedScope::granting(&[]);
@@ -112,7 +112,7 @@ fn a_folder_is_named_beside_the_place_shown_and_never_over_what_stands_there() {
 #[cfg(unix)]
 #[test]
 fn a_clone_and_an_empty_project_are_there_whole_and_may_be_read() {
-    let base = test_folder::TestFolder::canonical("new-project-made");
+    let base = test_folder::TestFolder::plain("new-project-made");
     let origin = base.join("origin");
     fs::create_dir_all(&origin).unwrap();
     test_git_settings::repository(&origin, &test_git_settings::TESTER);
@@ -154,11 +154,12 @@ fn a_clone_and_an_empty_project_are_there_whole_and_may_be_read() {
 
 #[test]
 fn a_clone_that_fails_leaves_no_folder_and_a_folder_already_there_is_not_touched() {
-    let base = test_folder::TestFolder::canonical("new-project-failed");
+    let base = test_folder::TestFolder::plain("new-project-failed");
     let _scope = EnforcedScope::granting(&[]);
     let projects = NewProjects::default();
     let copy = base.join("copy");
-    let gone = Address::of_folder(&base.join("no-such-repository"));
+    // From the folder of the clone: Git on Windows reads the `:` of a whole path as the end of a host.
+    let gone = Address::of_folder(Path::new("../no-such-repository"));
     let failed = with_turn(|turn| cloned(turn, &projects, &gone, &copy));
     assert_eq!(failed, Err(NewProjectFailure::GitRefused));
     assert!(!copy.exists() && !is_source_granted(&copy));
@@ -177,7 +178,7 @@ fn a_clone_that_fails_leaves_no_folder_and_a_folder_already_there_is_not_touched
 #[cfg(unix)]
 #[test]
 fn a_press_of_stop_ends_the_clone_and_leaves_nothing() {
-    let base = test_folder::TestFolder::canonical("new-project-stopped");
+    let base = test_folder::TestFolder::plain("new-project-stopped");
     let programs = base.join("programs");
     fs::create_dir(&programs).unwrap();
     test_git_settings::git_that_never_finishes(&programs, "clone");
@@ -206,7 +207,7 @@ fn a_press_of_stop_ends_the_clone_and_leaves_nothing() {
 /// The page has Stop as soon as Clone is pressed, which is before Git runs.
 #[test]
 fn a_stop_that_comes_before_git_runs_counts() {
-    let base = test_folder::TestFolder::canonical("new-project-stopped-early");
+    let base = test_folder::TestFolder::plain("new-project-stopped-early");
     let _scope = EnforcedScope::granting(&[]);
     let projects = NewProjects::default();
     projects.offered();
@@ -221,7 +222,7 @@ fn a_stop_that_comes_before_git_runs_counts() {
 #[cfg(unix)]
 #[test]
 fn an_empty_project_without_a_name_for_its_commit_is_taken_back_whole() {
-    let base = test_folder::TestFolder::canonical("new-project-nameless");
+    let base = test_folder::TestFolder::plain("new-project-nameless");
     let programs = base.join("programs");
     fs::create_dir(&programs).unwrap();
     let nameless = "for argument in \"$@\"; do [ \"$argument\" = var ] && exit 128; done";
@@ -239,7 +240,7 @@ fn an_empty_project_without_a_name_for_its_commit_is_taken_back_whole() {
 #[cfg(unix)]
 #[test]
 fn a_computer_that_is_offline_is_told_as_such_without_the_address() {
-    let base = test_folder::TestFolder::canonical("new-project-offline");
+    let base = test_folder::TestFolder::plain("new-project-offline");
     let programs = base.join("programs");
     fs::create_dir(&programs).unwrap();
     git_with(
@@ -262,7 +263,7 @@ fn a_computer_that_is_offline_is_told_as_such_without_the_address() {
 #[cfg(unix)]
 #[test]
 fn a_place_turned_to_another_folder_after_the_look_is_told_from_the_one_seen() {
-    let base = test_folder::TestFolder::canonical("new-project-turned");
+    let base = test_folder::TestFolder::plain("new-project-turned");
     let (first, second, shown) = (base.join("first"), base.join("second"), base.join("dev"));
     fs::create_dir(&first).unwrap();
     fs::create_dir(&second).unwrap();

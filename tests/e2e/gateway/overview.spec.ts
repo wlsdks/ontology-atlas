@@ -155,9 +155,16 @@ test.describe("on a phone", () => {
     const window = (await page.getByTestId("overview-window").boundingBox())!;
     const touch = await page.context().newCDPSession(page);
     const from = { x: window.x + window.width / 2, y: window.y + window.height * 0.7 };
-    await touch.send("Input.synthesizeScrollGesture", { ...from, yDistance: -300, gestureSourceType: "touch" });
-    await waitFrames(page, 3);
-    expect((await page.getByTestId("overview-window").boundingBox())!.y).toBeLessThan(window.y - 200);
+    // Moved step by step as a finger does: a whole scroll asked of Chromium at once moved no page on Linux.
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
+    for (let moved = 20; moved <= 300; moved += 20) {
+      await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x, y: from.y - moved }] });
+      await waitFrames(page, 1);
+    }
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(async () => {
+      expect((await page.getByTestId("overview-window").boundingBox())!.y).toBeLessThan(window.y - 200);
+    }).toPass({ timeout: 5_000 });
   });
 
   for (const locale of ["en", "ko", "ja", "zh"]) {
