@@ -60,13 +60,15 @@ export function OpeningSection({ children, terms }: { children: ReactNode; terms
             ))}
           </p>
         )}
-        {state ? <PlayControl state={state} disabled={waiting} onPress={press} testId="download-stage-play" /> : null}
-        {hydrated ? (
-          <Button variant="ghost" size="sm" data-testid="download-stage-another" className={styles.another} onClick={() => nextOpening(opening)}>
-            <Shuffle size={ICON_SIZE.sm} aria-hidden />
-            {t('files.opening.another')}
-          </Button>
-        ) : null}
+        <span>
+          {state ? <PlayControl state={state} disabled={waiting} onPress={press} testId="download-stage-play" /> : null}
+          {hydrated ? (
+            <Button variant="ghost" size="sm" data-testid="download-stage-another" className={styles.another} onClick={() => nextOpening(opening)}>
+              <Shuffle size={ICON_SIZE.sm} aria-hidden />
+              {t('files.opening.another')}
+            </Button>
+          ) : null}
+        </span>
       </div>
     </section>
   );

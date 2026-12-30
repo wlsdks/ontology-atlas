@@ -132,11 +132,11 @@
       "title": "交给 AI 智能体，先看它漏了什么。",
       "legend": "示例。每个点是一个文件。报告由智能体写，Atlas 不检查对错。",
       "given": "任务",
-      "task": "满 200 元还收运费，修一下。",
+      "task": "满 50 美元还收运费，修一下。",
       "left": "遗漏",
       "leftWhat": "订单记录页面",
       "leftWhy1": "已免运费的订单",
-      "leftWhy2": "仍显示 12 元运费。",
+      "leftWhy2": "仍显示 3 美元运费。",
       "unsure": "未检查",
       "unsureWhat": "真实支付页面",
       "alt": "示例商店仓库的地图。智能体修改了 total.mjs 和 total.test.mjs，漏掉了订单记录页面。它没有检查真实支付页面。"
@@ -144,7 +144,7 @@
     "receipt": {
       "title": "AI 智能体做了什么，给你一张小票。",
       "legend": "以一家小网店为题材虚构的示例。",
-      "task": "满 200 元还收运费，修一下。",
+      "task": "满 50 美元还收运费，修一下。",
       "agent": "Claude Code",
       "branch": "新分支",
       "start": "开始",
@@ -153,7 +153,7 @@
       "left": "遗漏",
       "leftWhat": "订单记录页面没有改。",
       "leftWhy1": "已免运费的订单",
-      "leftWhy2": "仍显示 12 元运费：history.mjs",
+      "leftWhy2": "仍显示 3 美元运费：history.mjs",
       "unsure": "未检查",
       "unsureWhat": "真实支付页面，没有密钥",
       "changed": "修改的文件 2",
@@ -167,7 +167,7 @@
       "word": "全部完成。",
       "left": "遗漏",
       "leftWhat": "订单记录页面没有改。",
-      "leftWhy": "已免运费的订单仍显示 12 元运费。"
+      "leftWhy": "已免运费的订单仍显示 3 美元运费。"
     },
     "compass": {
       "title": "AI 智能体会写下自己漏掉的事。",
@@ -175,7 +175,7 @@
       "left": "遗漏",
       "leftWhat": "订单记录页面",
       "leftWhy1": "已免运费的订单",
-      "leftWhy2": "仍显示 12 元运费。",
+      "leftWhy2": "仍显示 3 美元运费。",
       "unsure": "未检查",
       "unsureWhat": "真实支付页面",
       "alt": "指南针形状的示例。指针越过智能体修改的 total.mjs 和 total.test.mjs，指向漏掉的订单记录页面。对面是没有检查的一件事：真实支付页面。"

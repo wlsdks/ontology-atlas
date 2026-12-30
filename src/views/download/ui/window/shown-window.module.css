@@ -14,6 +14,8 @@
   z-index: -1;
   inset: 60px calc(50% - 50vw) -40px;
   background: radial-gradient(1000px 440px at 50% 46%, #393937 0, #272726 46%, transparent 100%);
+  /* On a short window the light would begin and end in a line. */
+  mask: linear-gradient(transparent, #000 140px calc(100% - 140px), transparent);
   content: '';
   pointer-events: none;
 }
@@ -63,6 +65,8 @@
 }
 
 .shown figcaption {
+  /* Above the window's shadow. */
+  position: relative;
   display: flex;
   gap: 24px;
   align-items: center;

@@ -18,7 +18,7 @@
 .opening {
   position: relative;
   overflow: hidden;
-  min-height: 50rem;
+  min-height: 48rem;
   height: min(100svh, 65rem);
   margin-top: calc(-4rem - 1px);
   text-align: center;
@@ -76,6 +76,11 @@
   word-break: keep-all;
 }
 
+.controls > span {
+  display: flex;
+  gap: 8px;
+}
+
 .controls {
   position: absolute;
   z-index: 1;
@@ -123,7 +128,7 @@
     position: relative;
     inset: auto;
     order: 1;
-    height: 500px;
+    height: 430px;
     /* To the phone's edges, or the picture's light would end in a line. */
     margin: 0 -16px;
     mask: linear-gradient(transparent, #000 52px);

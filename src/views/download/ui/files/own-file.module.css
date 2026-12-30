@@ -20,6 +20,7 @@
 }
 
 .own small {
+  white-space: nowrap;
   font-size: 14px;
   font-weight: 450;
   font-variant-numeric: tabular-nums;
@@ -28,6 +29,13 @@
 @media (width < 48rem) {
   .own {
     margin-top: 20px;
+  }
+
+  /* One line on a small phone: the size stands in the list of files too. */
+  @media (width < 23.75rem) {
+    .own small:lang(ja) {
+      display: none;
+    }
   }
 
   .own > a:last-child {

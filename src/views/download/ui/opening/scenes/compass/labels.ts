@@ -44,10 +44,14 @@ export function compassLabels(text: SceneText) {
   box.setAttribute('role', 'img');
   box.setAttribute('aria-label', text('alt'));
 
+  /** Clear of the ring; on a narrow stage the words need the room more. */
+  const fromBreak = ({ radius, width }: CompassPlace) => radius * 0.2 + (width < 1100 ? 0 : 16);
+
   return {
     box,
-    lay({ x, radius, width }: CompassPlace) {
-      leftOut.style.maxWidth = `${Math.max(120, width - x - radius * DIAGONAL - radius * 0.2 - 14)}px`;
+    lay(place: CompassPlace) {
+      const { x, radius, width } = place;
+      leftOut.style.maxWidth = `${Math.max(120, width - x - radius * DIAGONAL - fromBreak(place) - 14)}px`;
     },
     /** Each file's name comes out as the needle passes it, with a line from the ring to it. */
     nameFiles(paint: CanvasRenderingContext2D, { x, y, radius, width }: CompassPlace, passed: number) {
@@ -68,10 +72,11 @@ export function compassLabels(text: SceneText) {
       }
     },
     /** What was left out stands by the break, and what was not checked by the one opposite it. */
-    nameBreaks({ x, y, radius }: CompassPlace, leftOutShown: number, unsureShown: number) {
+    nameBreaks(place: CompassPlace, leftOutShown: number, unsureShown: number) {
+      const { x, y, radius } = place;
       const aside = radius * DIAGONAL;
       const lifted = 46 + Math.max(0, leftOut.offsetHeight - 102);
-      moveTo(leftOut, x + aside + radius * 0.2, y - aside - lifted + 8 * (1 - leftOutShown), leftOutShown);
+      moveTo(leftOut, x + aside + fromBreak(place), y - aside - lifted + 8 * (1 - leftOutShown), leftOutShown);
       moveTo(unsure, x - aside - radius * 0.16 - unsure.offsetWidth, y + aside - 20, unsureShown);
     },
   };

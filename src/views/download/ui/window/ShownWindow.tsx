@@ -8,6 +8,7 @@ import { useMediaQuery } from '@/shared/lib/use-media-query';
 import { Button } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { comeForward, STAGE } from '../../lib/play/chapters';
 import { createFore, FADES_MS } from '../../lib/play/fore';
 import { createGlass } from '../../lib/play/glass';
 import { COOLER_DARK } from '../../lib/play/lamp';
@@ -23,6 +24,8 @@ const TASK = ['begins', 'searches', 'edits', 'report'] as const;
 const COMES_AT_MS = [0, 900, 2300, 4300] as const;
 const REPORT_RISES_MS = 700;
 const RESTS_AT_MS = COMES_AT_MS[3] + REPORT_RISES_MS + 900;
+/** Under the report in the window, where a line ends and the next has not begun. */
+const BETWEEN_LINES = [50, 108] as const;
 /** So much of the window is seen before the task begins. */
 const PLAYS_FROM = 0.45;
 
@@ -67,7 +70,16 @@ export function ShownWindow() {
     const glass = createGlass(pane.current!, { dark: COOLER_DARK });
     const fore = createFore(front.current!, pictureNamed);
     glass.resize(places.size);
-    const watch = new ResizeObserver(([entry]) => fore.resize(entry!.contentRect.width, entry!.contentRect.height));
+    const watch = new ResizeObserver(([entry]) => {
+      const { width: across, height: down } = entry!.contentRect;
+      fore.resize(across, down);
+      if (isNarrow) return;
+      // It comes to rest between two lines of the window behind it, never on one.
+      const { y, scale } = comeForward({ picture: report.picture, box: report.box }, across, down);
+      const [, top, , height] = report.box;
+      const rests = BETWEEN_LINES.map((under) => ((top + height + under) * across) / STAGE[0] - height * scale);
+      front.current!.style.translate = `0 ${Math.max(0, Math.round((rests.find((at) => at >= y) ?? y) - y))}px`;
+    });
     watch.observe(front.current!);
     const show = (index: number, isAtOnce: boolean) => void glass.show(pictures[index]!, { fadeMs: isAtOnce ? 0 : FADES_MS, isClear: isNarrow });
     const bringReport = (isAtOnce: boolean) => {
