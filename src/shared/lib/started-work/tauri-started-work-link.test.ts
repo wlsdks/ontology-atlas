@@ -63,10 +63,10 @@ describe('startedWorkLink', () => {
 
   it('sends word of the report only where the box showed its sentence', async () => {
     await startedWorkLink.preview({ ...request, asksReport: true });
-    await startedWorkLink.start(startedTask.id, { ...request, asksReport: true }, size);
+    await startedWorkLink.start(startedTask.id, { ...request, asksReport: true, ticket: 'as typed' }, size);
     expect(native.invoke.mock.calls).toEqual([
       ['started_work_preview', { ...request, asksReport: true }],
-      ['started_work_start', { task: startedTask.id, ...request, asksReport: true, ...size }],
+      ['started_work_start', { task: startedTask.id, ...request, asksReport: true, ticket: 'as typed', ...size }],
     ]);
   });
 

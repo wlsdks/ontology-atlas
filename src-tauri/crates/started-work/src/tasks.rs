@@ -127,6 +127,8 @@ pub struct Ask {
     pub conversation: Option<EarlierConversation>,
     /// Whether the box showed the sentence [`Preview::Would`] gives, which then stands behind the message.
     pub report: ReportAsked,
+    /// The person's own words for the ticket of this work; `None` where they want none.
+    pub ticket: Option<String>,
     /// The account the box showed. The task keeps it for good.
     pub account: AccountId,
     pub size: Size,
@@ -152,6 +154,20 @@ pub trait Talks: Send + Sync {
     fn left_the_list(&self, task: Uuid);
 }
 
+/// Writes down what a person asked for. It says nothing back: work starts with its ticket or without.
+pub trait WritesTickets: Send + Sync {
+    fn work_starts(&self, work: &WorkToWriteDown<'_>);
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct WorkToWriteDown<'a> {
+    /// The worktree, made and not worked in yet.
+    pub folder: &'a Path,
+    pub asked: &'a str,
+    /// The command of the agent that is about to open; `None` for a terminal alone.
+    pub agent: Option<&'static str>,
+}
+
 /// The tasks of this run of Atlas and those kept from earlier ones. A clone is the same tasks.
 #[derive(Clone)]
 pub struct StartedWork {
@@ -164,6 +180,8 @@ pub struct StartedWork {
     held: Arc<Shared>,
     /// Who holds what the agents say; nobody until the app listens.
     talks: Arc<OnceLock<Arc<dyn Talks>>>,
+    /// Nobody until the app says who.
+    tickets: Arc<OnceLock<Arc<dyn WritesTickets>>>,
 }
 
 #[derive(Default)]
@@ -324,12 +342,36 @@ impl StartedWork {
             longest_look: LONGEST_LOOK,
             held: Arc::default(),
             talks: Arc::default(),
+            tickets: Arc::default(),
         }
     }
 
     /// Has `talks` told what every agent says that is opened from then on, once for a run of Atlas.
     pub fn tell_talks(&self, talks: Arc<dyn Talks>) {
         let _ = self.talks.set(talks);
+    }
+
+    /// Has `tickets` write down every piece of work that starts from then on, once for a run of Atlas.
+    pub fn write_tickets_with(&self, tickets: Arc<dyn WritesTickets>) {
+        let _ = self.tickets.set(tickets);
+    }
+
+    fn write_ticket(&self, ask: &Ask, folder: &Path) {
+        let (Some(asked), Some(tickets)) = (ask.ticket.as_deref(), self.tickets.get()) else {
+            return;
+        };
+        let asks_for_work = !kept_words(asked).is_empty();
+        if !asks_for_work {
+            return;
+        }
+        tickets.work_starts(&WorkToWriteDown {
+            folder,
+            asked,
+            agent: match ask.own.opens {
+                Opens::Agent => Some(self.settings.program.command()),
+                Opens::Shell => None,
+            },
+        });
     }
 
     fn talk_of(&self, task: Uuid, folder: &Path) -> Option<Arc<dyn HearsTalk>> {
@@ -535,9 +577,12 @@ impl StartedWork {
                 return self.answer(id, |task| StartAnswer::Failed { task });
             }
         };
-        making.succeed(folder, set_up);
+        making.succeed(folder.clone(), set_up);
         // With Git's own spelling of the folder.
         self.keep(id);
+        if !is_broken_off() {
+            self.write_ticket(ask, &folder);
+        }
         let opened = match ask.own.opens {
             Opens::Agent => self.open_first_agent(id, ask.size),
             Opens::Shell => self.open_first_shell(id, ask.size),

@@ -30,6 +30,8 @@ export interface DeskParts<Shown extends DeskTerminal> {
   newId: () => string;
   /** Whether the box asks each new task for a report, as the person last chose. */
   asksReport: () => boolean;
+  /** Whether a task gets its ticket as it starts, as the person last chose. */
+  writesTicket: () => boolean;
   /** What stands of a removed task between its press and its end. */
   folders: Pick<TaskFolders, 'tidy' | 'bringBack' | 'letGo'>;
   /** The task is off the list for good, and what else was kept for it can go. */
@@ -211,7 +213,7 @@ export const canGoOn = (task: StartedTask): boolean => hasEnded(task) && task.ca
  * The started tasks and their terminals as this page holds them. It lives beside the page, so leaving the
  * screen ends and forgets nothing: every listed terminal stays open and read, shown or not.
  */
-export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, runsProgram, now, newId, asksReport, folders, onForgotten, onAnswered }: DeskParts<Shown>) {
+export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, runsProgram, now, newId, asksReport, writesTicket, folders, onForgotten, onAnswered }: DeskParts<Shown>) {
   let state: DeskState = { tasks: null, open: null, isPlaced: false, shown: {}, answered: new Set(), enterAtMs: {}, seenEnds: new Set(), begun: new Set(), answeredBack: new Set(), reopened: new Set(), continued: new Set(), endedAtMs: {}, startingSinceMs: {}, boxes: { [NEW_TASK]: { ...boxOf({}, ''), id: newId() } }, stopping: new Set(), takenOffAtMs: {}, removed: {}, going: new Set(), notDeleted: new Set(), removing: new Set(), stillRun: {}, refusal: null, lost: [], isLostKeptOn: false };
   const listeners = new Set<() => void>();
   const terminals = new Map<string, Shown>();
@@ -536,7 +538,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
       if (preview.problem) return stay(null);
       const request = requestOf(box, repositoryPath);
       // Only a sentence that stands in the box is sent.
-      const answering = link.start(box.id, { ...request, branch: box.goesOnWith === null ? preview.branch : null, asksReport: request.asksReport && preview.reportRequest !== null }, SIZE_BEFORE_SHOWN);
+      const answering = link.start(box.id, { ...request, branch: box.goesOnWith === null ? preview.branch : null, asksReport: request.asksReport && preview.reportRequest !== null, ticket: writesTicket() && box.text.trim() !== '' ? box.text : undefined }, SIZE_BEFORE_SHOWN);
       let isAnswered = false;
       const settle = () => void (isAnswered = true);
       answering.then(settle, settle);

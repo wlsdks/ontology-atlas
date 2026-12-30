@@ -15,6 +15,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use support::{INITIALIZED, Live, call, request};
+use work_tickets::{AskedIs, NewTicket, Plan, Taker, TicketStore, WrittenBy};
 
 const WAIT: Duration = Duration::from_secs(20);
 const GOES_ON: &str = "Nothing was written; go on with the work.";
@@ -287,6 +288,43 @@ fn an_open_ticket_of_the_branch_is_answered_and_nothing_is_written() {
         );
     }
     assert_eq!(shop.ticket(1), before);
+    assert!(!shop.tickets().join("T-2.md").exists());
+}
+
+/// As Atlas writes it when a person starts a task.
+fn started_in(folder: &Path, asked: &str) {
+    let store = TicketStore::of(folder).expect("a store");
+    let new = NewTicket {
+        written_by: WrittenBy::Start,
+        asked: asked.into(),
+        asked_is: AskedIs::TheirWords,
+        title: None,
+        plan: Plan::default(),
+        taker: Some(Taker {
+            agent: Some("claude".into()),
+            place: store.place_of(folder).expect("a worktree"),
+        }),
+    };
+    store.begin(&new).expect("written");
+}
+
+#[test]
+fn the_ticket_of_a_started_task_takes_the_plan_of_its_agent_and_keeps_the_persons_words() {
+    let shop = Shop::new();
+    started_in(&shop.at("heat"), "is this Mac too hot?");
+    let mut agent = shop.agent_in("heat");
+    let planned = agent.gets("start_ticket", &heat());
+    assert_eq!(
+        (&planned["ticket"], &planned["already_open"]),
+        (&json!("T-1"), &json!(false))
+    );
+    assert_eq!(
+        (&planned["written_by"], &planned["asked"]),
+        (&json!("start"), &json!("is this Mac too hot?"))
+    );
+    assert_eq!(planned["done_when"], heat()["done_when"]);
+    let again = agent.gets("start_ticket", &heat());
+    assert_eq!(again["already_open"], true);
     assert!(!shop.tickets().join("T-2.md").exists());
 }
 

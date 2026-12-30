@@ -272,6 +272,9 @@ on the right, under
   no work, as after a greeting, and a report whose four headings all say None is shown as the answer above it.
   In the conversation the message shows the person's own words; one folded line under them, *Atlas
   asked for a report*, opens to what Atlas put behind them.
+- **Write a ticket at the start.** A switch in Settings › New task, on at first, has a start write a ticket
+  with the person's own words before the agent opens. A branch with an open ticket goes on with that one; a greeting, or
+  no words, makes none. The agent adds what it may change and when it is done. Without it the task starts all the same.
 - **What is left to do.** On top stands the same card as beside an agent in another terminal, for the task's own worktree, in the open project: while it rests, by the same mark as its row, the
   next step and a sentence to copy. While the agent works, and with nothing left, there is no card.
 - **Changed files.** Above the terminals stand the files the task changed since

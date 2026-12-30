@@ -4,6 +4,7 @@
 
 mod act_failure;
 pub(crate) mod agents;
+pub(crate) mod at_a_start;
 mod belongs;
 mod git_reads;
 mod held;

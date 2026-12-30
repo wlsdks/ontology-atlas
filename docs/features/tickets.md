@@ -91,6 +91,8 @@ ticket to ticket, past one that does not have it.
   leads to all of them. *Why it was done this way* has what the agent decided and
   found, and first what it did, where it wrote that down (*What and why*). *What
   T-460 wrote* has the lines of other tickets this one was made of.
+- **A task started in Atlas has its ticket from the press**, with the person's own words as what was asked. It
+  says where it may change and when it is done once its agent calls `start_ticket`. Settings › New task turns this off.
 - **What waits** stands over the tabs: the question of a task started in Atlas,
   answered in place by a press or in words. A question with several parts, or one
   Atlas does not know, is answered in Work.

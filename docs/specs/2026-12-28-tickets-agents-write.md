@@ -284,7 +284,12 @@ terminal with no agent:
 | On a branch that has an open ticket | That ticket goes on; none is made |
 | On a branch whose ticket is merged or that has none | A new one |
 | A sentence, a terminal only | A new one, not begun; an agent begun there by hand is given it when it asks for a ticket on that branch |
-| No sentence, a terminal only | None; it shows as work without a ticket once files change |
+| No sentence, or a greeting alone | None; it shows as work without a ticket once files change |
+
+Built on 2026-12-31. The ticket is written once the worktree is made and before the agent opens, with no scope and no conditions. The
+first agent that calls `start_ticket` there gives it both and its name, and the person's words stay; `already_open` is then `false`. A
+branch the agent made in that folder first takes the ticket along. A switch in Settings › New task, on at first, turns it off for all
+projects: Atlas then writes none, and an agent still may. A ticket that cannot be written stops nothing.
 
 Slice 1 changes the public MCP contract, slice 2 adds a route and slice 4 changes what an agent may do. Each is a one-way change with its
 own decision record and review by places. The first record also answers `cab0d7e4`, and settles with `37f63e81` that **a task's
@@ -378,3 +383,5 @@ leftovers, its second gave them to the next agent. After trial 1 it advised agai
   steps left the first tab for one of their own, *Activity*; under the paper stands what was checked since the last edit. *Left* is no
   tab any more. A trail tells only the first command of a line, so `pnpm test | tail` reads there as `pnpm test`: *passed* is said only
   of a check whose whole command was seen in the row of its session, and which nothing hides behind.
+- 2026-12-31: slice 3's first half is built: a task started in Atlas has its ticket. Of 52 pull requests of the two days before, two
+  had one, so the rule alone does not bring them. A greeting makes none, and the owner asked for the switch.
