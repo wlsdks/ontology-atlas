@@ -286,7 +286,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
   const ownGo = useMonitorGo(address);
   const go = givenGo ?? ownGo;
   useAddressCorrections(address, { reading: reading || processesUnread !== null, sessions }, go);
-  useSelectArriving(arrival.notFound, isWhereArrived, sessions, address, go.select);
+  useSelectArriving(arrival.notFound, isWhereArrived, { sessions, worktrees }, address, go.select);
 
   return {
     nowMs,

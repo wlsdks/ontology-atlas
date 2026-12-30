@@ -11,6 +11,7 @@ import type {
   ConflictSide,
   HarnessConflictsRead,
 } from '@/shared/lib/harness-conflicts/tauri-harness-conflicts';
+import { pressedSession } from '@/shared/lib/navigation/session-arrival';
 import { waitFor } from '@/tests/helpers/wait-for';
 
 const clipboard = vi.hoisted(() => ({ texts: [] as string[] }));
@@ -76,7 +77,7 @@ const conflictsOf = (answer: HarnessConflictsRead, last: Read | null = answer.st
 
 const view = (conflicts: HarnessConflicts) => (
   <IntlProvider locale="en" messages={enMessages} timeZone="UTC" now={new Date(Date.UTC(2026, 11, 14, 10, 0))}>
-    <HarnessConflictsView repoRoot={null} conflicts={conflicts} />
+    <HarnessConflictsView repoRoot="/Users/probe/storefront" openFolder="/Users/probe/storefront/atlas" conflicts={conflicts} />
   </IntlProvider>
 );
 
@@ -84,6 +85,7 @@ const pairNamed = (name: RegExp) => screen.getByRole('button', { name });
 
 afterEach(() => {
   clipboard.texts = [];
+  pressedSession.write(null);
 });
 
 describe('HarnessConflictsView with colliding pairs', () => {
@@ -143,6 +145,20 @@ describe('HarnessConflictsView with colliding pairs', () => {
     expect(screen.getByTestId('harness-conflicts-pair')).toHaveAccessibleName('fix/coupon-dates and main conflict in cart-total.ts');
     expect(screen.getByTestId('harness-conflicts-copy-a')).toBeInTheDocument();
     expect(screen.queryByTestId('harness-conflicts-copy-b')).toBeNull();
+  });
+});
+
+describe('HarnessConflictsView on the way to Work', () => {
+  it('opens the session of the pressed side by its folder, whichever program runs there', () => {
+    render(view(conflictsOf(read({ pairs: [COLLIDING] }))));
+    fireEvent.click(screen.getByRole('button', { name: 'Open the session on fix/coupon-dates in Work' }));
+    expect(pressedSession.read()).toEqual({ worktreePath: B.path, repository: '/Users/probe/storefront', folders: ['/Users/probe/storefront/atlas'], others: [] });
+  });
+
+  it('offers nothing for a side where no agent runs, nor for the base branch', () => {
+    render(view(conflictsOf(read({ pairs: [pair(side('feat/idle'), BASE, [COUPON], { bIsBase: true })] }))));
+    expect(screen.getByTestId('harness-conflicts')).toHaveTextContent('feat/idle');
+    expect(screen.queryByRole('button', { name: /in Work$/ })).toBeNull();
   });
 });
 

@@ -3,6 +3,7 @@ import { useFormatter, useNow, useTranslations } from 'use-intl';
 
 import type { ConflictsAnswer, HarnessConflicts } from '@/entities/harness-conflicts';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { openWorktreeInWork } from '@/shared/lib/navigation/session-arrival';
 import type { CleanPair, ConflictPair, HarnessConflictsRead } from '@/shared/lib/harness-conflicts/tauri-harness-conflicts';
 import { cn } from '@/shared/lib/cn';
 import { holdFor } from '@/shared/lib/scheduling/delays';
@@ -118,7 +119,7 @@ const NO_ROWS: readonly BranchRow[] = [];
  * lines that clash in the chosen pair. It settles nothing and writes nowhere but the clipboard, on a press.
  * A failed read keeps the last map under it, named with its time.
  */
-export function HarnessConflictsView({ repoRoot, conflicts }: { repoRoot: string | null; conflicts: HarnessConflicts; listSeat?: HTMLElement | null }) {
+export function HarnessConflictsView({ repoRoot, openFolder, conflicts }: { repoRoot: string | null; openFolder: string | null; conflicts: HarnessConflicts; listSeat?: HTMLElement | null }) {
   const t = useTranslations('harnessConflicts');
   const format = useFormatter();
   const now = useNow({ updateInterval: MINUTE_MS });
@@ -162,6 +163,10 @@ export function HarnessConflictsView({ repoRoot, conflicts }: { repoRoot: string
       return next;
     });
 
+  const openWork = (worktreePath: string) => {
+    if (repoRoot !== null && openFolder !== null) openWorktreeInWork({ worktreePath }, { repository: repoRoot, openFolder });
+  };
+
   return (
     <section data-testid="harness-conflicts" data-state={answer.state} aria-labelledby={titleId} className="flex min-h-0 flex-1 flex-col">
       <HarnessPanes columns="single">
@@ -195,7 +200,7 @@ export function HarnessConflictsView({ repoRoot, conflicts }: { repoRoot: string
               />
             </div>
           ) : null}
-          {clash ? <FacingSides key={clash.id} pair={clash} hues={hues} /> : null}
+          {clash ? <FacingSides key={clash.id} pair={clash} hues={hues} onOpenWork={openWork} /> : null}
           {common ? <SharedFiles pair={common} t={t} /> : null}
         </HarnessListPane>
       </HarnessPanes>
