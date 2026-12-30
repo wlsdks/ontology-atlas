@@ -9,7 +9,7 @@ import { BOXES_CLASS } from './talk-classes';
 import { TalkWords, type TalkWordsProps } from './TalkWords';
 import type { TaskRests } from './task-rests';
 
-interface EarlierConversationProps extends Pick<TalkWordsProps, 'of' | 'folder' | 'talk' | 'name' | 'nowMs'> {
+export interface EarlierConversationProps extends Pick<TalkWordsProps, 'of' | 'folder' | 'talk' | 'name' | 'nowMs'> {
   /** `null`: the work cannot go on from here, and `children` say why in the place of the message box. */
   rests: TaskRests | null;
   children: ReactNode;
@@ -18,7 +18,8 @@ interface EarlierConversationProps extends Pick<TalkWordsProps, 'of' | 'folder' 
 const GROUND_CLASS = 'flex min-h-0 flex-1 flex-col bg-[color:var(--color-elevated)]';
 
 /** What was said in a task that no agent runs, and under it the box that goes on with it. */
-export default function EarlierConversation({ rests, children, ...words }: EarlierConversationProps) {
+export function EarlierConversation({ rests, children, of, folder, talk, name, nowMs }: EarlierConversationProps) {
+  const words = { of, folder, talk, name, nowMs };
   if (rests) return <GoingOn rests={rests} {...words} />;
   return (
     <div data-testid="work-earlier-talk" className={GROUND_CLASS}>

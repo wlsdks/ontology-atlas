@@ -36,8 +36,7 @@ import { PassedStrip } from './pass/PassedStrip';
 import { PlainTerminal } from './terminals/PlainTerminal';
 import { STAGE_TAB } from './terminals/TaskTabs';
 
-const TaskConversation = lazy(() => import('./talk/TaskConversation'));
-const EarlierConversation = lazy(() => import('./talk/EarlierConversation'));
+const Conversation = lazy(() => import('./talk/Conversation'));
 
 const NOBODY: ReadonlySet<string> = new Set();
 
@@ -218,9 +217,9 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
           {leftBefore}
           {earlier.is === 'reads' ? <div data-testid="work-earlier-reads" aria-busy className="flex-1" /> : (
             <SilentSuspense>
-              <EarlierConversation of={earlier.of} folder={task.folder} talk={earlier.talk} name={`${name}, ${tool('claudeCode')}`} rests={rests} nowMs={nowMs}>
+              <Conversation is="earlier" of={earlier.of} folder={task.folder} talk={earlier.talk} name={`${name}, ${tool('claudeCode')}`} rests={rests} nowMs={nowMs}>
                 <RestingRow text={refused ?? account?.text ?? unusableRules ?? (isWordsLeft ? endedWords : t('rests'))} lines={words}>{goesOn}</RestingRow>
-              </EarlierConversation>
+              </Conversation>
             </SilentSuspense>
           )}
           {otherConversation}
@@ -364,7 +363,7 @@ function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, se
           {/* The conversation's own ground, so the terminal never shows for the moment it loads in. */}
           {isTalkShown ? <div aria-hidden className="absolute inset-0 bg-[color:var(--color-elevated)]" /> : null}
           <SilentSuspense>
-            <TaskConversation of={of} folder={folder} talk={talk} name={name} isShown={isTalkShown} answer={answer} titleRef={titleRef} file={isTalkShown ? file?.(true) : null} focusFile={focusFile} saidIn={agentTalk.resumes?.saidIn} onOpenTerminal={() => choose('terminal')} onSentToTerminal={openForCommand} rests={rests} nowMs={nowMs} />
+            <Conversation is="task" of={of} folder={folder} talk={talk} name={name} isShown={isTalkShown} answer={answer} titleRef={titleRef} file={isTalkShown ? file?.(true) : null} focusFile={focusFile} saidIn={agentTalk.resumes?.saidIn} onOpenTerminal={() => choose('terminal')} onSentToTerminal={openForCommand} rests={rests} nowMs={nowMs} />
           </SilentSuspense>
         </>
       ) : null}

@@ -33,12 +33,23 @@ const NEVER = () => false;
 
 /** The conversation in the middle now, whoever draws it. */
 let standing: { of: TalkOf; talk: TaskTalk } | null = null;
+const lookers = new Set<() => void>();
+const stands = (now: typeof standing) => {
+  standing = now;
+  lookers.forEach((look) => look());
+};
 export function standsInTheMiddle(one: { of: TalkOf; talk: TaskTalk }): () => void {
-  standing = one;
+  stands(one);
   return () => {
-    if (standing === one) standing = null;
+    if (standing === one) stands(null);
   };
 }
+const lookAtTheMiddle = (look: () => void) => {
+  lookers.add(look);
+  return () => void lookers.delete(look);
+};
+/** The task whose conversation stands in the middle, also one that no agent runs. */
+export const useTaskInTalk = (): string | null => useSyncExternalStore(lookAtTheMiddle, () => standing?.of.task ?? null);
 
 /** What Continue opened goes on from the conversation that stood there as it was pressed. */
 function goingOn(of: TalkOf) {

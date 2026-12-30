@@ -23,7 +23,7 @@ export interface TaskConversationProps extends Omit<TalkWordsProps, 'goesOut' | 
 }
 
 /** What was said to one agent and what it said and did, over its terminal, with what it does now at the foot. */
-export default function TaskConversation({ of, folder, talk: store, name, isShown, answer, titleRef, file, focusFile, saidIn, onOpenTerminal, onSentToTerminal, rests, nowMs }: TaskConversationProps) {
+export function TaskConversation({ of, folder, talk: store, name, isShown, answer, titleRef, file, focusFile, saidIn, onOpenTerminal, onSentToTerminal, rests, nowMs }: TaskConversationProps) {
   const { talk } = useSyncExternalStore(store.subscribe, store.read);
   const isHere = talk !== null;
   const boxRef = useRef<HTMLTextAreaElement>(null);

@@ -68,7 +68,7 @@ import { usePanelOrder } from './result/use-panel-order';
 import type { TaskSpell } from './TaskState';
 import { SubagentStage } from './talk/SubagentStage';
 import { TalkSwitch } from './talk/TalkSwitch';
-import { useAgentTalk, useRowStanding } from './talk/use-agent-talk';
+import { useAgentTalk, useRowStanding, useTaskInTalk } from './talk/use-agent-talk';
 import { TaskStage } from './TaskStage';
 import { RecentWork, type RecentTask } from './start/RecentWork';
 import { PlaceMeeting } from './start-place';
@@ -424,6 +424,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const unreadWords = useRowWords(cameHere?.isUnread ? cameHere.says : null, nowMs);
   const marks = useResultMarks(unreadWords, task && changesOf(task), taskName);
   const isInTalk = agentTalk.place === 'talk';
+  const taskInTalk = useTaskInTalk();
   const heardHere = agentTalk.offer === 'both' && agentTalk.resumes === null ? agentId : null;
   useEffect(() => {
     if (heardHere) desk.sawBegin([heardHere]);
@@ -480,7 +481,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const isBack = task !== null && task.terminals.some(runsAgent);
   const hasCame = end && !(isBack && end.came.told.kind === 'nothing' && headOf(end.came).is === 'left');
   const isMeanwhile = end !== null && end !== undefined && isSaidMeanwhile(Date.parse(end.came.at), agent?.allSubagents ?? []);
-  const came = hasCame && !isMeanwhile ? <WhatCameBlock end={end} isBack={isBack} isSaidBeside={isInTalk} isWorking={task !== null && standings[agentTerminalOf(task)?.id ?? '']?.stands === 'works'} nowMs={nowMs} files={{ listed: paths, openPath: file.openPath, press: file.press }} titleOf={titleOf} onSettle={(id, as) => void settle(end.task, id, as)} /> : null;
+  const came = hasCame && !isMeanwhile ? <WhatCameBlock end={end} isBack={isBack} isSaidBeside={task !== null && taskInTalk === task.id} isWorking={task !== null && standings[agentTerminalOf(task)?.id ?? '']?.stands === 'works'} nowMs={nowMs} files={{ listed: paths, openPath: file.openPath, press: file.press }} titleOf={titleOf} onSettle={(id, as) => void settle(end.task, id, as)} /> : null;
 
   const taskRow = shown?.kind === 'task' ? shown : null;
   const restsHere = (tree: LeftTree) => taskRow !== null && isAtRest(taskRow.session, { of: taskRow.task, spell: spellOf(taskRow), stands: standsOf(taskRow) }) && othersRestIn(tree, taskRow.session?.key ?? null);
