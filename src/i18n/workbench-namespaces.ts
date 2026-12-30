@@ -55,7 +55,7 @@ export const LAYOUT_NAMESPACES = [
 ] as const;
 
 /** What the app's talk reads beyond the layout: its words come with its code, after the first screen (`src/app/talk/talk-piece.ts`). */
-export const TALK_NAMESPACES = ['agentSetup', 'analysisWorkbench', 'moru', 'saveTextFile', 'vaultAgentPanel'] as const;
+export const TALK_NAMESPACES = ['agentSetup', 'analysisWorkbench', 'saveTextFile', 'vaultAgentPanel'] as const;
 
 /** What the panel of this computer reads beyond the layout on a screen that is not Work, brought at its first press (`src/app/providers/StatusBarSeat.tsx`). */
 export const COMPUTER_NAMESPACES = ['codeFolder', 'workStatus'] as const;
