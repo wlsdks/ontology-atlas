@@ -1,6 +1,6 @@
 [package]
 name = "ontology-atlas"
-version = "2.21.0"
+version = "2.21.1"
 description = "Ontology Atlas desktop app: a Markdown map you and your AI agent keep"
 authors = ["ontology-atlas contributors"]
 edition.workspace = true
