@@ -35,6 +35,8 @@ describe('the web page of a browser tab', () => {
     const seat = read('src/app_shell/system_calls/macos/web_seat.rs');
     expect(seat).toContain('setElementFullscreenEnabled: false');
     expect(seat).toContain('setJavaScriptCanOpenWindowsAutomatically: false');
+    expect(seat).toMatch(/numberWithBool\(false\)[^;]*;\s*let _: \(\) =\s*msg_send!\[[^;]*"allowsPictureInPictureMediaPlayback"/);
+    expect(seat).toMatch(/_webViewDidRequestPointerLock:completionHandler:[^}]*Bool::NO/);
     expect(seat).toMatch(/if answer == GOES \{ GOES_WITHIN_THE_TAB \}/);
     expect(seat).toMatch(/fn wants_window\([^]*?\n {12}None\n {8}\}/);
     expect(page, 'an address given to the builder loads before all of that holds').not.toContain('.with_url');

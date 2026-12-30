@@ -8,7 +8,7 @@ use std::ptr::NonNull;
 
 use block2::{Block, RcBlock};
 use objc2::rc::Retained;
-use objc2::runtime::{AnyObject, NSObject, Sel};
+use objc2::runtime::{AnyObject, Bool, NSObject, Sel};
 use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_app_kit::{
     NSApplication, NSAutoresizingMaskOptions, NSEvent, NSEventModifierFlags, NSEventType,
@@ -16,8 +16,9 @@ use objc2_app_kit::{
 };
 use objc2_core_graphics::CGMutablePath;
 use objc2_foundation::{
-    NSDictionary, NSError, NSKeyValueObservingOptions, NSObjectNSKeyValueObserverRegistration as _,
-    NSPoint, NSRect, NSSize, NSString, NSURL, ns_string,
+    NSDictionary, NSError, NSKeyValueObservingOptions, NSNumber,
+    NSObjectNSKeyValueObserverRegistration as _, NSPoint, NSRect, NSSize, NSString, NSURL,
+    ns_string,
 };
 use objc2_quartz_core::{CACornerMask, CAShapeLayer, kCAFillRuleEvenOdd};
 use wry::raw_window_handle::{
@@ -421,6 +422,12 @@ define_class!(
             }
         }
 
+        /// Never the mouse. WebKit refuses as well where no delegate answers this, which nothing public says.
+        #[unsafe(method(_webViewDidRequestPointerLock:completionHandler:))]
+        fn wants_the_mouse(&self, _view: &AnyObject, answers: &Block<dyn Fn(Bool)>) {
+            answers.call((Bool::NO,));
+        }
+
         /// Never a window. Asked instead, `wry` would end the program while Atlas's window is on no screen.
         #[unsafe(method_id(webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:))]
         fn wants_window(
@@ -642,7 +649,8 @@ impl Drop for SeatedPage {
     }
 }
 
-/// Takes back what `wry` gives every page: the whole screen, and windows that no press asked for.
+/// Takes back what `wry` gives every page: the whole screen, a video in a window of its own, and windows that no
+/// press asked for.
 ///
 /// # Safety
 /// `page` is a live `WKWebView`, and this is the main thread.
@@ -653,6 +661,9 @@ unsafe fn stays_in_its_place(page: &NSView) {
         let allows: Retained<AnyObject> = msg_send![&*set_up, preferences];
         let _: () = msg_send![&*allows, setElementFullscreenEnabled: false];
         let _: () = msg_send![&*allows, setJavaScriptCanOpenWindowsAutomatically: false];
+        // The very key `wry` turns on: a video that floats over every program is a window too.
+        let no = NSNumber::numberWithBool(false);
+        let _: () = msg_send![&*allows, setValue: &*no, forKey: ns_string!("allowsPictureInPictureMediaPlayback")];
     }
 }
 
