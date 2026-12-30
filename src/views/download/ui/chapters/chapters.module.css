@@ -29,7 +29,7 @@
   position: absolute;
   z-index: -1;
   inset: -120px 0;
-  background: radial-gradient(980px min(470px, 48vh) at 62% 42%, #343432 0, #262625 42%, rgba(12, 12, 11, 0) 100%);
+  background: radial-gradient(980px min(470px, 48vh) at 62% 42%, #343432 0, #262625 42%, transparent 100%);
   content: '';
   pointer-events: none;
 }
@@ -169,7 +169,7 @@
 
   .chapter::before {
     inset: 0;
-    background: radial-gradient(420px 380px at 50% 70%, #2e2e2c, rgba(12, 12, 11, 0));
+    background: radial-gradient(420px 380px at 50% 70%, #2e2e2c, transparent);
   }
 
   .chapter > div {

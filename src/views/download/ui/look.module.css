@@ -26,7 +26,7 @@
   z-index: -1;
   inset: 0 0 auto;
   height: 1240px;
-  background: radial-gradient(1050px 470px at 50% 292px, #494947 0, #3b3b39 24%, #2a2a28 48%, #191918 74%, rgba(12, 12, 11, 0) 100%);
+  background: radial-gradient(1050px 470px at 50% 292px, #494947 0, #3b3b39 24%, #2a2a28 48%, #191918 74%, transparent 100%);
   transition: opacity .7s cubic-bezier(.32, .02, .16, 1);
   pointer-events: none;
 }
@@ -152,7 +152,7 @@
 
   .room {
     height: 900px;
-    background: radial-gradient(520px 420px at 50% 300px, #434341, #2c2c2a 45%, #191918 75%, rgba(12, 12, 11, 0));
+    background: radial-gradient(520px 420px at 50% 300px, #434341, #2c2c2a 45%, #191918 75%, transparent);
   }
 }
 
