@@ -35,7 +35,7 @@ export function createResumedTalk(next: TaskTalk, before: TalkView): TaskTalk {
   let onTopMoves: (() => void) | null = null;
   const standIn = ({ talk }: TaskTalkState): TaskTalkState => ({
     // Until it has ended the box gives no words back: they are on their way.
-    talk: { ...before, hears: 'yes', stands: talk?.stands === 'ended' ? 'ended' : 'no-turn', asks: [], sending: null, stopping: null, asksFirst: talk?.asksFirst ?? null },
+    talk: { ...before, hears: 'yes', stands: talk?.stands === 'ended' ? 'ended' : 'no-turn', asks: [], sending: null, stopping: null, asksFirst: null },
     isUnread: false,
     isEarlierLost: false,
     isStandIn: true,

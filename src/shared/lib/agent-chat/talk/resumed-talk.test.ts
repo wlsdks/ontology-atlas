@@ -48,12 +48,6 @@ it('says ended only once the new agent is, so words on their way are not given b
   expect([one.talk.read().isStandIn === true, one.talk.read().talk?.stands, words(one)]).toEqual([true, 'ended', ['p', 'w']]);
 });
 
-it('tells what only the terminal can answer', () => {
-  const one = reopened();
-  one.tell(talkOf({ hears: 'not-yet', asksFirst: 'trusts-the-folder' }));
-  expect([one.talk.read().isStandIn === true, one.talk.read().talk?.asksFirst]).toEqual([true, 'trusts-the-folder']);
-});
-
 it.each(['nothing', 'unreadable', 'no-more'] as const)('steps aside where nothing will be heard: %s', (hears) => {
   const one = reopened();
   one.tell(talkOf({ hears }));

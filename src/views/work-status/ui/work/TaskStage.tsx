@@ -189,12 +189,11 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
   // Atlas offers no Continue while it opens the agent, and the box stays through that.
   const lookThere = <LookInTerminal onPress={() => agentTalk.choose('terminal')} />;
   const { resumes } = agentTalk;
-  const asksThere = resumes?.asksFirst === 'trusts-the-folder' ? 'trusts' : resumes?.asksFirst ? 'another' : resumes?.isSlow ? 'unheard' : null;
   const rests: TaskRests | null = resumes && !ended ? {
-    says: asksThere ? ofChat(`talk.away.${asksThere}`, { program: tool('claudeCode') }) : t('agentOpens'),
+    says: resumes.isSlow ? ofChat('talk.away.unheard', { program: tool('claudeCode') }) : t('agentOpens'),
     word: t('continue'),
-    more: asksThere ? lookThere : undefined,
-    mark: <StateGlyph glyph={asksThere ? 'waits' : 'works'} />,
+    more: resumes.isSlow ? lookThere : undefined,
+    mark: <StateGlyph glyph={resumes.isSlow ? 'waits' : 'works'} />,
     isStarting: true,
     onStart,
   } : !ended || copy || place || isElsewhere || !(task.canContinue || isStarting) ? null : {

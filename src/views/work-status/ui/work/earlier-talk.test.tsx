@@ -3,6 +3,7 @@ import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { TalkView } from '@/shared/contract/task-asks';
+import { LOADS_WITHIN_MS } from '@/shared/lib/agent-chat/talk/resumed-talk';
 import { askedOf, lineOf, saidOf, talkOf, turnOf } from '@/shared/lib/agent-chat/talk/talk.fixture';
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
@@ -217,12 +218,14 @@ it('stays in the conversation as Continue opens it again, says so, and goes on i
   expect(screen.getAllByTestId('talk-person')).toHaveLength(2);
 });
 
-it('moves nobody to the terminal for what only it can answer, but says so with the way there', async () => {
+it('moves nobody to the terminal where the start takes long, but says so with the way there', async () => {
   await open(resting);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
   await goOn();
-  await act(async () => tellNew!(talkOf({ hears: 'not-yet', asksFirst: 'trusts-the-folder' })));
+  await act(async () => vi.advanceTimersByTimeAsync(LOADS_WITHIN_MS));
+  vi.useRealTimers();
   expect(screen.getByTestId('work-talk')).toBeVisible();
-  expect(screen.getByTestId('talk-box-rests')).toHaveTextContent(/asks in the terminal whether you trust this folder/);
+  expect(screen.getByTestId('talk-box-rests')).toHaveTextContent(/may be asking something in the terminal/i);
   fireEvent.click(screen.getByTestId('talk-box-open-terminal'));
   expect(screen.getByTestId('work-talk')).not.toBeVisible();
 });

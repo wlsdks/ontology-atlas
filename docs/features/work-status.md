@@ -307,8 +307,8 @@ on the right, under
   what was said in the task, to read, at its end; the message box under it says that the task is
   not running. What is written there and sent, by Enter or **Continue**, opens Claude Code again in its folder with
   those words as the next message of that conversation; without words it only opens. The conversation stays where it was read
-  while the agent opens, and the box says **Opening Claude Code** until it goes on there. What only the terminal can answer first,
-  and a start that takes over 12 seconds, the box says too, beside **Open the terminal**: only a press turns to it. An agent that ends before
+  while the agent opens, and the box says **Opening Claude Code** until it goes on there. A start
+  that takes over 12 seconds, as where Claude Code first asks in its terminal whether it may trust the folder, the box says too, beside **Open the terminal**: only a press turns to it. An agent that ends before
   it goes on leaves the conversation, the reason and the words in the box. No new conversation ever gets
   them: where Claude Code does not go on with this one the words come back to the box, or stand under the terminal to
   copy. The title bar names the branch, and the folder is in its hint. Where nothing was said or its file is gone, the stage says so

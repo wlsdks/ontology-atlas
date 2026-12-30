@@ -6,7 +6,6 @@ import { openStream } from '@/shared/lib/atlas-client/open-stream';
 
 import { createPlaceChoice, hearingOf, talkOffer, type TalkOffer, type TalkPlace } from '../../../model/talk/talk-place';
 import { rowStandingOf, type RowStanding } from '../../../model/talk/row-standing';
-import type { FirstQuestion } from '@/shared/contract/task-asks';
 import { createResumedTalk } from '@/shared/lib/agent-chat/talk/resumed-talk';
 import { createTaskTalk, type TaskTalk } from '@/shared/lib/agent-chat/talk/task-talk';
 
@@ -67,7 +66,7 @@ export interface AgentTalk {
   of: TalkOf | null;
   talk: TaskTalk | null;
   /** While the agent opens this conversation again: what stands there was said in the terminal before. */
-  resumes: { saidIn: TalkOf; asksFirst: FirstQuestion | null; isSlow: boolean } | null;
+  resumes: { saidIn: TalkOf; isSlow: boolean } | null;
 }
 
 /** What the open conversation says of its task's row. A word more in it draws nothing again. */
@@ -94,7 +93,6 @@ export function useAgentTalk({ task, terminal, isRunning, isListed, isContinued 
   const hears = useSyncExternalStore(subscribe, () => (talk ? hearingOf(talk.read()) : 'unread'));
   const isStandIn = useSyncExternalStore(subscribe, () => talk?.read().isStandIn === true);
   const isSlow = useSyncExternalStore(subscribe, () => talk?.read().isSlow === true);
-  const asksFirst = useSyncExternalStore(subscribe, () => talk?.read().talk?.asksFirst ?? null);
   const chosen = useSyncExternalStore(places.subscribe, () => places.of(terminal));
   // It stays so also after a look at another task.
   useEffect(() => {
@@ -108,6 +106,6 @@ export function useAgentTalk({ task, terminal, isRunning, isListed, isContinued 
     choose: (to) => terminal !== null && places.choose(terminal, to),
     of,
     talk,
-    resumes: isStandIn && saidIn !== null ? { saidIn, asksFirst, isSlow } : null,
+    resumes: isStandIn && saidIn !== null ? { saidIn, isSlow } : null,
   };
 }
