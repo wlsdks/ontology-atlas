@@ -2,7 +2,8 @@
 //! record's time and `cwd`, an assistant record's `model` and how many tool uses it holds, and a
 //! user record's `<task-notification>` id and status. With the steps read on (`a4745bcf`) it also
 //! keeps each tool use's id, name and a closed list of its input's fields, each tool result's id
-//! and error mark, a notification's tool-use id, and an assistant record's token usage. Every
+//! and error mark, a notification's tool-use id, an assistant record's token usage, and of a
+//! message from another session the number of the program that sent it. Every
 //! other value, message text, a tool result's content, Write `content` and a `prompt` among them,
 //! is skipped by the parser and never becomes a string; with the steps read off, no tool name,
 //! input or result is read either.
@@ -38,6 +39,8 @@ pub(crate) struct Record {
     pub(crate) is_answer: bool,
     /// With steps: an assistant record's input, cache-read and cache-creation tokens, summed.
     pub(crate) context_tokens: Option<u64>,
+    /// With steps: the program of the session that sent this message, as Claude Code verified it.
+    pub(crate) sent_by: Option<u32>,
 }
 
 pub(crate) struct TaskEnd {
@@ -102,6 +105,7 @@ pub(crate) fn read_record(line: &[u8], steps: bool) -> Option<Record> {
             .and_then(rfc3339_time::Timestamp::parse)
             .map(|at| at.unix_milliseconds()),
         cwd: line.cwd,
+        sent_by: line.sent_by,
         ..Record::default()
     };
     let Some(message) = line.message else {
@@ -155,6 +159,7 @@ struct Line {
     timestamp: Option<String>,
     cwd: Option<String>,
     message: Option<Message>,
+    sent_by: Option<u32>,
 }
 
 struct Message {
@@ -317,6 +322,7 @@ impl<'de> Visitor<'de> for LineSeed {
             timestamp: None,
             cwd: None,
             message: None,
+            sent_by: None,
         };
         while let Some(Key(key)) = map.next_key::<Key>()? {
             match key.as_str() {
@@ -325,6 +331,10 @@ impl<'de> Visitor<'de> for LineSeed {
                 "cwd" => line.cwd = map.next_value::<Text>()?.0,
                 "message" => {
                     line.message = map.next_value_seed(MessageSeed { steps: self.steps })?;
+                }
+                "origin" if self.steps => line.sent_by = map.next_value::<Origin>()?.sender(),
+                "attachment" if self.steps => {
+                    line.sent_by = map.next_value::<Attachment>()?.0.sender();
                 }
                 _ => {
                     map.next_value::<IgnoredAny>()?;
@@ -569,6 +579,130 @@ impl<'de> Deserialize<'de> for Flag {
             }
         }
         deserializer.deserialize_any(FlagVisitor)
+    }
+}
+
+/// Where a message came from; its words, its sender's name and address are skipped unread.
+#[derive(Default)]
+struct Origin {
+    is_session: bool,
+    is_verified: bool,
+    pid: Option<u32>,
+}
+
+impl Origin {
+    /// Only where Claude Code itself checked which program of this computer sent it.
+    fn sender(self) -> Option<u32> {
+        self.pid.filter(|_| self.is_session && self.is_verified)
+    }
+}
+
+impl<'de> Deserialize<'de> for Origin {
+    fn deserialize<De: Deserializer<'de>>(deserializer: De) -> Result<Self, De::Error> {
+        struct OriginVisitor;
+        impl<'de> Visitor<'de> for OriginVisitor {
+            type Value = Origin;
+            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+                formatter.write_str("where a message came from")
+            }
+            skip_other_forms!(Origin, Origin::default());
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Origin, A::Error> {
+                let mut origin = Origin::default();
+                while let Some(Key(key)) = map.next_key::<Key>()? {
+                    match key.as_str() {
+                        "kind" => {
+                            origin.is_session =
+                                map.next_value::<Text>()?.0.as_deref() == Some("peer");
+                        }
+                        "verifiedLocal" => origin.is_verified = map.next_value::<Flag>()?.0,
+                        "verifiedPeerPid" => origin.pid = map.next_value::<Number>()?.0,
+                        _ => {
+                            map.next_value::<IgnoredAny>()?;
+                        }
+                    }
+                }
+                Ok(origin)
+            }
+            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Origin, A::Error> {
+                while seq.next_element::<IgnoredAny>()?.is_some() {}
+                Ok(Origin::default())
+            }
+        }
+        deserializer.deserialize_any(OriginVisitor)
+    }
+}
+
+/// A message that came while the agent worked stands in a record of its own; only its origin is read.
+struct Attachment(Origin);
+
+impl<'de> Deserialize<'de> for Attachment {
+    fn deserialize<De: Deserializer<'de>>(deserializer: De) -> Result<Self, De::Error> {
+        struct AttachmentVisitor;
+        impl<'de> Visitor<'de> for AttachmentVisitor {
+            type Value = Attachment;
+            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+                formatter.write_str("an attachment")
+            }
+            skip_other_forms!(Attachment, Attachment(Origin::default()));
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Attachment, A::Error> {
+                let mut origin = Origin::default();
+                while let Some(Key(key)) = map.next_key::<Key>()? {
+                    if key == "origin" {
+                        origin = map.next_value::<Origin>()?;
+                    } else {
+                        map.next_value::<IgnoredAny>()?;
+                    }
+                }
+                Ok(Attachment(origin))
+            }
+            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Attachment, A::Error> {
+                while seq.next_element::<IgnoredAny>()?.is_some() {}
+                Ok(Attachment(Origin::default()))
+            }
+        }
+        deserializer.deserialize_any(AttachmentVisitor)
+    }
+}
+
+/// A process number; any other value is skipped unread.
+struct Number(Option<u32>);
+
+impl<'de> Deserialize<'de> for Number {
+    fn deserialize<De: Deserializer<'de>>(deserializer: De) -> Result<Self, De::Error> {
+        struct NumberVisitor;
+        impl<'de> Visitor<'de> for NumberVisitor {
+            type Value = Number;
+            fn expecting(&self, formatter: &mut fmt::Formatter) -> fmt::Result {
+                formatter.write_str("a process number")
+            }
+            fn visit_u64<E: serde::de::Error>(self, value: u64) -> Result<Number, E> {
+                Ok(Number(u32::try_from(value).ok()))
+            }
+            fn visit_i64<E: serde::de::Error>(self, _: i64) -> Result<Number, E> {
+                Ok(Number(None))
+            }
+            fn visit_f64<E: serde::de::Error>(self, _: f64) -> Result<Number, E> {
+                Ok(Number(None))
+            }
+            fn visit_bool<E: serde::de::Error>(self, _: bool) -> Result<Number, E> {
+                Ok(Number(None))
+            }
+            fn visit_str<E: serde::de::Error>(self, _: &str) -> Result<Number, E> {
+                Ok(Number(None))
+            }
+            fn visit_unit<E: serde::de::Error>(self) -> Result<Number, E> {
+                Ok(Number(None))
+            }
+            fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Number, A::Error> {
+                while seq.next_element::<IgnoredAny>()?.is_some() {}
+                Ok(Number(None))
+            }
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Number, A::Error> {
+                while map.next_entry::<IgnoredAny, IgnoredAny>()?.is_some() {}
+                Ok(Number(None))
+            }
+        }
+        deserializer.deserialize_any(NumberVisitor)
     }
 }
 

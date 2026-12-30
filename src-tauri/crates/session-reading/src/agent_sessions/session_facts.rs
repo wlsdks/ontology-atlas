@@ -25,10 +25,15 @@ pub(crate) struct SessionFacts {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(any(test, feature = "typescript"), ts(optional))]
     pub(crate) steps: Option<AgentSteps>,
+    /// The listed sessions that wrote to this one in the last hour, oldest first; absent while the
+    /// steps read is off.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(any(test, feature = "typescript"), ts(optional, as = "Option<_>"))]
+    pub(crate) heard_from: Vec<HeardFrom>,
 }
 
 impl SessionFacts {
-    /// The facts as a stepless ask gets them: no steps, no subagent task or steps. What is held
+    /// The facts as a stepless ask gets them: no steps, no message, no subagent task or steps. What is held
     /// stays as it is.
     pub(crate) fn without_steps(&self) -> Self {
         Self {
@@ -43,6 +48,7 @@ impl SessionFacts {
                 ..*subagents
             }),
             steps: None,
+            heard_from: vec![],
         }
     }
 
@@ -56,6 +62,16 @@ impl SessionFacts {
             ..Self::default()
         }
     }
+}
+
+/// One message of another session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(any(test, feature = "typescript"), derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct HeardFrom {
+    pub(crate) from_pid: u32,
+    /// Milliseconds since the epoch.
+    pub(crate) at_ms: i64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

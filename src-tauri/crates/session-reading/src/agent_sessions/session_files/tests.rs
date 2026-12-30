@@ -1,3 +1,5 @@
+mod heard;
+
 use std::fs;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};

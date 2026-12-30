@@ -5,6 +5,7 @@
 //! every path stay in Rust.
 
 mod file_read;
+mod heard;
 pub(super) mod ran_with;
 mod records;
 mod steps;
@@ -25,6 +26,7 @@ use super::{normalize, worktree_of};
 use crate::step_trail::{HandKey, KnownHand};
 use agents_at_work::plain_text::PlainText;
 use file_read::FileRead;
+use heard::Heard;
 use records::Record;
 use subagents::{MetaSays, Subagent, in_order, listed_ids, transcript_path};
 
@@ -223,6 +225,7 @@ struct SessionFile {
     ended: HashSet<String>,
     /// Subagent ids a notification ended with a status Atlas does not know.
     odd: HashSet<String>,
+    heard: Heard,
 }
 
 impl Followed {
@@ -300,6 +303,7 @@ impl Followed {
                     tool_uses: file.file.tool_uses.read(reading.now_ms),
                     subagents: Some(found.read(&self.subagents, &self.numbers, reading)),
                     steps: reading.steps.then(|| file.file.trail.steps(true)),
+                    heard_from: file.heard.read(reading.now_ms),
                 };
                 self.running = found.running;
                 facts
@@ -412,6 +416,7 @@ impl SessionFile {
             model: None,
             ended: HashSet::new(),
             odd: HashSet::new(),
+            heard: Heard::default(),
         }
     }
 
@@ -452,6 +457,7 @@ impl SessionFile {
             self.model = model;
         }
         self.file.take(&record, now_ms);
+        self.heard.take(&record);
         self.take_end(record);
     }
 
@@ -461,6 +467,7 @@ impl SessionFile {
             self.model = records.iter().rev().find_map(shown_model).flatten();
         }
         for record in records {
+            self.heard.take(&record);
             self.take_end(record);
         }
     }
