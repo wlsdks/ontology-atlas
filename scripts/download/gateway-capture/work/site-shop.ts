@@ -8,17 +8,12 @@ import { DESKTOP_VAULT_ROOT, installDesktopRailRuntime } from "../../../../tests
 import { fakeOperations, fakeStream } from "../../../../tests/e2e/fake-operations";
 import { speakOf } from "./app-page";
 import { SHOP_ROOT } from "./shop-work";
-import type { SiteWords } from "./site-words";
 import type { CaptureLocale } from "./words";
-
-export interface SiteShot { locale: CaptureLocale; words: SiteWords }
-/** A window of the app: its size, and what brings it to the moment the picture shows. `held`: settling would undo that. */
-export interface SiteWindow { size: { width: number; height: number }; open: (page: Page, shot: SiteShot) => Promise<"held" | void> }
 
 const SAMPLES = path.resolve(import.meta.dirname, "../../../../samples");
 
 /** The sample shop's notes by path, in the page's language. */
-export function shopNotes(locale: CaptureLocale): Record<string, string> {
+function shopNotes(locale: CaptureLocale): Record<string, string> {
   const root = path.join(SAMPLES, locale === "en" ? "storefront" : `storefront.${locale}`);
   return Object.fromEntries((readdirSync(root, { recursive: true }) as string[]).filter((file) => file.endsWith(".md")).map((file) => [file, readFileSync(path.join(root, file), "utf8")]));
 }
@@ -45,7 +40,6 @@ export async function finishFades(page: Page): Promise<void> {
   await page.evaluate(() => document.getAnimations().forEach((each) => each.finish()));
 }
 
-
 /** Answers `command` with `answers[command]`, over the stand-ins installed before. */
 const answer = (said: Record<string, unknown>) => {
   type Invoke = (command: string, input?: unknown, options?: unknown) => Promise<unknown>;
@@ -54,5 +48,3 @@ const answer = (said: Record<string, unknown>) => {
   shell.invoke = (command, input, options) => (Object.hasOwn(said, command) ? Promise.resolve(structuredClone(said[command])) : below(command, input, options));
 };
 export const answering = (page: Page, answers: Record<string, unknown>) => page.addInitScript(answer, answers);
-/** The same on the page that already stands. */
-export const answerNow = (page: Page, answers: Record<string, unknown>) => page.evaluate(answer, answers);

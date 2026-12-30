@@ -208,13 +208,12 @@ names the ones a change reaches.
   loops that show running work, which the `infinite-motion` contract lists and
   which stop with the work. Ambient, decorative and character motion (Moru,
   `docs/design/brand.md`) has no time limit: it loops while visible and
-  reduced motion stops it; only the download page draws a visible pause for
-  its loops (WCAG 2.2.2); the map's canvas ambience sleeps 30 s after the
+  reduced motion stops it; the map's canvas ambience sleeps 30 s after the
   last input. The website's pages (`/overview`, `/download`, `/guide`,
   `/changelog`, the gateway chrome) carry rich motion graphics that show what
   Atlas does, by its real UI or a picture that says it is an example; light
-  carries the claim, never decoration. Each keeps a stop control, a
-  reduced-motion still and smoothness.
+  carries the claim, never decoration. A scene there plays once and rests, or
+  keeps a stop control (WCAG 2.2.2), with a reduced-motion still and smoothness.
 - A primitive owns an `app/styles/motion-*.css` part or a `src/shared/motion`
   module, a reduced equivalent, and a line in "Motion primitives". It needs no
   decision record.

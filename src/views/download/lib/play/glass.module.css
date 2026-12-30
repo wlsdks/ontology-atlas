@@ -1,0 +1,53 @@
+/* What a glass draws. Its holder is a size container and says how many of the picture's pixels go across it. */
+
+@property --opened {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 170%;
+}
+
+.glass {
+  --u: calc(100cqw / var(--across));
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.picture,
+.picture > img:first-child,
+.lamp {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.picture > img + img {
+  position: absolute;
+}
+
+.lamp {
+  mix-blend-mode: color-burn;
+  transition: opacity .12s;
+}
+
+.rows {
+  position: absolute;
+  inset: 0;
+}
+
+.rows > i {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: calc(10 * var(--u));
+}
+
+.rows > i:first-child {
+  border-radius: 0;
+}
+
+.opens {
+  mask: radial-gradient(circle farthest-side at var(--opens-at), #000 calc(var(--opened) - 26%), transparent var(--opened));
+}

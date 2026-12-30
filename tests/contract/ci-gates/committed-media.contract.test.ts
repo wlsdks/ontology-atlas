@@ -17,7 +17,7 @@ const PRODUCT_MEDIA: ReadonlyArray<readonly [RegExp, string]> = [
   [/^public\/(logo|og-image|brand-icon-512|icon|apple-icon)\.png$/, "site identity and the pages' icons"],
   [/^public\/og\/[^/]+\.png$/, "social cards"],
   [/^public\/(brand|gateway|demo)\/[^/]+$/, "the app's mascot and the download page"],
-  [/^public\/gateway\/overview\/[^/]+\.webp$/, "the app in the website's pictures, each sized by sizes.json"],
+  [/^public\/gateway\/overview\/[^/]+\.webp$/, "the app in the website's pictures, each measured in places.<locale>.json"],
   [/^public\/brand\/moru-figure\/[^/]+$/, "Moru as he stands on a screen, each sheet named by figure-clips.json"],
   [/^src-tauri\/icons\//, "the desktop app's icons"],
   [/^docs\/assets\/readme\/[^/]+$/, "README pictures"],

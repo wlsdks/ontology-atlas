@@ -1,0 +1,46 @@
+/* A part of the window that has come forward, at its own size; the page moves and shrinks it as one. */
+
+.fore {
+  transition-property: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  border-radius: 11px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .12), 0 34px 60px -16px #000, 0 10px 24px rgba(0, 0, 0, .5);
+  isolation: isolate;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.rises {
+  animation: rise 620ms cubic-bezier(.32, .02, .16, 1) backwards;
+}
+
+@keyframes rise {
+  from { box-shadow: none; }
+}
+
+.sheet {
+  position: absolute;
+}
+
+/* What to read in it: the light of the glass, drawn as the shadow around it. */
+.fore > i {
+  position: absolute;
+  border-radius: 6px;
+  box-shadow: 0 0 16px 2000px rgb(237, 237, 237);
+  opacity: 0;
+  mix-blend-mode: color-burn;
+  transition: opacity .5s cubic-bezier(.32, .02, .16, 1);
+}
+
+.fore > .lit {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fore > i {
+    transition: none;
+  }
+}

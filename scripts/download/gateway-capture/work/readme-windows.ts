@@ -3,7 +3,7 @@ import type { Browser, Page } from "@playwright/test";
 import { installMapCheckBridge, installWorkStatusBridge, navigateInApp, openFolderFromFirstRun, PAY, VAULT_ROOT, workRows } from "./app-fixtures";
 import { appPage, CAPTURED_AT, settle, shoot, speakOf } from "./app-page";
 import { SHOP_ROOT, shopAccounts, shopWork } from "./shop-work";
-import { answerNow, finishFades, offerHand, type SiteShot, type SiteWindow } from "./site-shop";
+import { offerHand } from "./site-shop";
 import { wordsOf, type CaptureLocale, type CaptureWords } from "./words";
 
 const WINDOW = { width: 1336, height: 860 };
@@ -55,10 +55,10 @@ async function installShopFolder(page: Page, { words }: ShopShot): Promise<void>
 }
 
 /** The page on the task named `task`: the list, its conversation, its report if it gave one, and its changed files. */
-async function openTask(page: Page, shot: ShopShot, task: string, isShipDone = true): Promise<void> {
+async function openTask(page: Page, shot: ShopShot, task: string): Promise<void> {
   // The app takes a finish as read, and its row says less, once it stood a second in the window in front.
   await page.addInitScript(() => { document.hasFocus = () => false; });
-  const work = shopWork(shot.locale, shot.words.shop, CAPTURED_AT, isShipDone);
+  const work = shopWork(shot.locale, shot.words.shop, CAPTURED_AT);
   const accounts = shopAccounts(shot.locale);
   await installWorkStatusBridge(page, work.rows, work.activity, { ...work.options, accounts, over: true });
   await offerHand(page);
@@ -66,7 +66,7 @@ async function openTask(page: Page, shot: ShopShot, task: string, isShipDone = t
   await navigateInApp(page, `/${shot.locale}/work-status/`);
   await workRows(page).filter({ hasText: task }).getByRole("button").first().click();
   // The list tells what the finished task left out a moment after the task itself.
-  if (isShipDone) await workRows(page).filter({ hasText: shot.words.shop.ship }).filter({ hasText: /left out|빼놓은 일/ }).waitFor();
+  await workRows(page).filter({ hasText: shot.words.shop.ship }).filter({ hasText: /left out|빼놓은 일/ }).waitFor();
 }
 
 async function shootReportWindow(browser: Browser, shot: Shot): Promise<Buffer> {
@@ -104,51 +104,3 @@ export async function shootReadmeWindows(browser: Browser, { baseUrl, locale }: 
   const [report, review] = await Promise.all([shootReportWindow(browser, shot), shootReviewWindow(browser, shot)]);
   return { "work-report": report, review };
 }
-
-const NEW_TASK = { width: 1344, height: 640 };
-
-/** The screen on which a person says what the next task is. */
-async function openNewTask(page: Page, { locale, words }: SiteShot): Promise<"held"> {
-  await installShopFolder(page, { locale, words: wordsOf(locale) });
-  await openTask(page, { locale, words: wordsOf(locale) }, words.shop.ship);
-  // Over the stand-ins of the page that stands, whose own answer names the terminal's account.
-  await answerNow(page, { agent_accounts_list: { is: "done", value: { accounts: shopAccounts(locale), chosen: { is: "account", id: "own", isOwn: false } } } });
-  await page.getByTestId("work-new").click();
-  await page.keyboard.type(words.newTask);
-  await page.waitForTimeout(700);
-  await finishFades(page);
-  return "held";
-}
-
-/** The same screen as a narrow window lays it out; the tasks beside it need a wide one to be opened from. */
-const openNarrowTask: SiteWindow["open"] = async (page, shot) => {
-  const narrow = page.viewportSize()!;
-  await page.setViewportSize(NEW_TASK);
-  await openNewTask(page, shot);
-  await page.setViewportSize(narrow);
-  await page.waitForTimeout(700);
-  await finishFades(page);
-  return "held";
-};
-
-const openSiteReview: SiteWindow["open"] = (page, { locale }) => openReview(page, { locale, words: wordsOf(locale) });
-
-/** The windows of the website's Overview over the same four tasks. */
-const taskWindow = (task: "ship" | "search", isShipDone = true): SiteWindow => ({
-  size: { width: 1336, height: 760 },
-  async open(page, { locale, words }) {
-    const shot = { locale, words: wordsOf(locale) };
-    await installShopFolder(page, shot);
-    await openTask(page, shot, words.shop[task], isShipDone);
-  },
-});
-export const SITE_WORK_WINDOWS = {
-  workRunning: taskWindow("ship", false),
-  workDone: taskWindow("ship"),
-  workOverlap: taskWindow("search"),
-  newTask: { size: NEW_TASK, open: openNewTask },
-  newTaskNarrow: { size: { width: 460, height: 640 }, open: openNarrowTask },
-  review: { size: { width: 1365, height: 760 }, open: openSiteReview },
-  /** So narrow that the question and the code break into lines a phone has room for. */
-  reviewNarrow: { size: { width: 490, height: 900 }, open: openSiteReview },
-} satisfies Record<string, SiteWindow>;

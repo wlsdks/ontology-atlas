@@ -14,6 +14,7 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..
 const readCopy = (page) => JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "messages", "ko", `${page}.json`), "utf8"));
 const shippedDownloadCopy = readCopy("download");
 const shippedOverviewCopy = readCopy("overview");
+const CHAPTERS = ["tasks", "waiting", "report", "overlap", "merge", "accounts"];
 
 const DEFAULT_BASE_URL = "https://ontologyatlas.com";
 const DEFAULT_TIMEOUT_MS = 15000;
@@ -23,8 +24,8 @@ function printHelp() {
 
 Verifies the deployed website's Overview and Download tabs and the updater feed:
 - /ko/ exists as HTML and carries the product identity
-- /ko/overview/ carries every section's headline, what leaves the computer and
-  the way to every file
+- /ko/overview/ carries every section's headline, the line that says its screens hold an
+  example, and the way to every file
 - /ko/download/ is the files page: its headline, its lead and the stable GitHub
   Releases link
 - /en/ and /en/overview/ canonicalize to /en/overview/, and /en/download/ to
@@ -276,23 +277,22 @@ export async function evaluateHostedSurface({ baseUrl, timeoutMs = DEFAULT_TIMEO
   assertIncludes(overviewText, overviewPath, [
     // One headline a section, so a section dropping out of a deployment is caught. Needles must
     // survive `renderedText()`, which collapses whitespace runs to one space.
-    koOverviewCopy.first?.head2,
-    koOverviewCopy.same?.head2,
-    koOverviewCopy.places?.head,
-    koOverviewCopy.around?.head,
-    koOverviewCopy.end?.head,
-    // The honesty fact: where the code and the map stay, and what the agent's provider receives.
-    koOverviewCopy.end?.honest,
-    koDownloadCopy.files?.otherFiles,
+    koOverviewCopy.story?.moments?.start?.head2,
+    ...CHAPTERS.map((chapter) => koOverviewCopy.chapters?.[chapter]?.head2),
+    koOverviewCopy.rest?.title,
+    koOverviewCopy.end?.title,
+    // The honesty fact: real screens, example content, and no agent at work on the page.
+    koOverviewCopy.story?.note,
   ]);
+  assertIncludes(overview.body, overviewPath, [`href="${downloadPath}`]);
   // The HTML holds the Mac's button, or, where a release has no files, the way to the earlier ones.
   assertIncludesOneOf(overviewText, overviewPath, [
-    koDownloadCopy.files?.mac?.get,
-    koDownloadCopy.files?.missingEarlier?.replace(/<[^>]+>/g, ""),
+    koOverviewCopy.end?.get,
+    koDownloadCopy.files?.otherFiles,
   ]);
 
   // The headline and the lead render in both release states, so an empty files page fails.
-  assertIncludes(downloadText, downloadPath, [koDownloadCopy.openings?.map?.title, koDownloadCopy.files?.lead]);
+  assertIncludes(downloadText, downloadPath, [koDownloadCopy.window?.title, koDownloadCopy.files?.lead]);
   assertIncludes(download.body, downloadPath, [releasesUrl]);
   assertExcludes(
     [root, overview, download, enRoot, enOverview, enDownload].map((page) => page.body).join("\n"),

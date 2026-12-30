@@ -1,69 +1,66 @@
+import { useRef } from 'react';
 import { useTranslations } from 'use-intl';
 import { GatewayNav } from '@/widgets/gateway-chrome';
-import { cn } from '@/shared/lib/cn';
 import { RELEASE_FILES, type ReleaseFiles } from '../../lib/release/release-files';
 import { noFileReason, useVisitorDesktopPlatform, visitorCardPlatform } from '../../lib/release/visitor-platform';
-import { WorkWindow } from '../app-picture/WorkWindow';
-import { OwnFile, type OwnFileProps } from '../files/OwnFile';
-import { Terms } from '../files/Terms';
+import { Chapters } from '../chapters/Chapters';
+import look from '../look.module.css';
+import { Player, type PlayerHandle } from '../play/Player';
 import { SiteFooter } from '../SiteFooter';
-import { AroundSection } from './AroundSection';
-import { LastSection } from './LastSection';
+import { GetFile } from './GetFile';
 import styles from './overview.module.css';
-import { PlaceLabel } from './PlaceLabel';
-import { PlacesSection } from './PlacesSection';
-import { SamePartSection } from './SamePartSection';
-import { CLAIM_CLASS } from './text-class';
 
-const TITLE_ID = 'overview-start-title';
-const NEEDS_ID = 'overview-hero-needs';
+const REST_TITLE_ID = 'overview-rest-title';
+const END_TITLE_ID = 'overview-end-title';
+
+/** What the page names after the six things a visitor did by hand. */
+const REST = ['tickets', 'changes', 'architecture', 'library', 'thisComputer', 'atlasHand', 'myConstellation', 'moru', 'browser'] as const;
+/** The systems a thing runs on, where that is not all of them. */
+const ONLY_ON = ['changes', 'architecture', 'thisComputer', 'atlasHand', 'browser'] as const;
+type OnlyOnSome = (typeof ONLY_ON)[number];
+const isOnlyOnSome = (id: string): id is OnlyOnSome => (ONLY_ON as readonly string[]).includes(id);
 
 /**
- * Serves /overview in pictures of the app itself: the Work window whole, the part of the map two tasks
- * both changed, every place of the app beside its own rail, what stands outside the rail, and the
- * file once more. Every word and picture stands in the prerendered HTML.
+ * Serves /overview: one window of the app that the visitor plays by hand, six subjects from it that show
+ * themselves one by one, the rest of the app by name, and the file once more. Every word and the first picture stand in the prerendered HTML.
  */
 export function OverviewPage({ release = RELEASE_FILES }: { release?: ReleaseFiles }) {
   const visitor = useVisitorDesktopPlatform();
-  const thisComputer = visitorCardPlatform(visitor);
-  const download = { release, thisComputer, noFile: noFileReason(visitor) } as const;
+  const download = { release, thisComputer: visitorCardPlatform(visitor), noFile: noFileReason(visitor) };
+  const player = useRef<PlayerHandle>(null);
+  const t = useTranslations('overview');
 
   return (
-    <div className={`${styles.page} relative flex min-h-full w-full flex-col`}>
+    <div className={`${look.page} relative flex min-h-full w-full flex-col`}>
       <GatewayNav overPicture />
       <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col overflow-x-clip">
-        <FirstSection {...download} />
-        <SamePartSection />
-        <PlacesSection />
-        <AroundSection />
-        <LastSection {...download} />
+        <Player ref={player} download={<GetFile {...download} testId="overview-hero" />} />
+        <Chapters />
+        <section id="rest" aria-labelledby={REST_TITLE_ID} data-testid="overview-rest" className={styles.rest}>
+          <h2 id={REST_TITLE_ID} className={look.heading}>{t('rest.title')}</h2>
+          <ul>
+            {REST.map((id) => (
+              <li key={id}>
+                <h3>
+                  {t(`rest.${id}.name`)}
+                  {isOnlyOnSome(id) ? <small>{t(`rest.${id}.only`)}</small> : null}
+                </h3>
+                <p>{t(`rest.${id}.line`)}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <section aria-labelledby={END_TITLE_ID} data-testid="overview-closing" className={styles.end}>
+          <h2 id={END_TITLE_ID}>{t('end.title')}</h2>
+          <div>
+            <GetFile {...download} testId="overview-closing" />
+            <button type="button" className={styles.again} onClick={(event) => player.current?.startOver(event.detail === 0)}>
+              {t('story.again')}
+            </button>
+          </div>
+        </section>
         <SiteFooter />
       </main>
     </div>
-  );
-}
-
-/** The claim, the visitor's own file with its terms, and the Work window with one task that ends before their eyes. */
-function FirstSection(download: Pick<OwnFileProps, 'release' | 'thisComputer' | 'noFile'>) {
-  const t = useTranslations('overview.first');
-  return (
-    <section aria-labelledby={TITLE_ID} data-testid="overview-start" className={cn(styles.part, styles.first)}>
-      <div className={cn(styles.told, styles.loud)}>
-        <p className={styles.eye}>{t('eye')}</p>
-        <h1 id={TITLE_ID} className={CLAIM_CLASS}>
-          <span className="block">{t('head1')}</span> <span className="block">{t('head2')}</span>
-        </h1>
-        <OwnFile {...download} testId="overview-hero" needsId={NEEDS_ID} />
-        <Terms id={NEEDS_ID} release={download.release} thisComputer={download.thisComputer} />
-      </div>
-      <figure className={styles.window}>
-        <WorkWindow first testId="overview-window" />
-        <figcaption>
-          <PlaceLabel id="workStatus" />
-          <p className={styles.line}>{t('line')}</p>
-          <p className={styles.foot}>{t('foot')}</p>
-        </figcaption>
-      </figure>
-    </section>
   );
 }

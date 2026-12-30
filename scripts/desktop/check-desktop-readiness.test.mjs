@@ -143,7 +143,7 @@ test("desktop readiness check proves Tauri macOS shell prerequisites", () => {
   );
   assert.match(
     result.stdout,
-    /✓ hosted website verifier sources expected copy from the message catalog, requires what the overview says leaves the computer and its way to every file, and the download tab's lead and Releases link/,
+    /✓ hosted website verifier sources expected copy from the message catalog, requires the overview's word that its screens hold an example and its way to every file, and the download tab's lead and Releases link/,
   );
   // Hosting is GitHub Pages only: the hosted website verifier above and the Pages workflow check
   // below cover the deployment contract.

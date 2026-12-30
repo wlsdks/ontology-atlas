@@ -1,0 +1,40 @@
+{
+  "tasks": {
+    "ship": { "title": "Fix the free shipping bug", "asked": "Fix the free shipping bug. Orders over $50 still pay for shipping." },
+    "stock": { "title": "Alert on low stock", "asked": "" },
+    "search": { "title": "Find orders by phone", "asked": "" },
+    "refund": { "title": "Order number in refund mail", "asked": "Put the order number in the refund mail, not our own id." },
+    "photos": { "title": "Let reviews carry photos", "asked": "Let reviews carry photos" }
+  },
+  "ship": {
+    "begins": "I'll start with where the shipping fee is worked out.",
+    "comment": "Free shipping looks at the price before the coupon.",
+    "done": "Fixed. All 214 tests pass.",
+    "leftOut": "The order history page. It still shows $3 for shipping on orders that ship free:",
+    "notChecked": "The real payment page. This computer has no payment key",
+    "did": ["Checkout looks at the price before the coupon", "Added 1 test, 214 pass"],
+    "reply": "Fix the order history page too"
+  },
+  "refund": {
+    "why": "Send one refund mail to the test mailbox",
+    "line": "Order",
+    "helpers": ["Order number in the mail test", "Check the Korean refund mail"],
+    "otherMail": "src/mail/refund.ko.mjs",
+    "instead": "Don't send it, just show me the mail",
+    "alsoDo": "Fix the Korean mail too"
+  },
+  "search": { "asked": "Let the order list find orders by phone number too.", "begins": "The list only looks at the order number. I'll let it look at the phone number as well." },
+  "stock": { "why": "Write the list of products that run low" },
+  "photos": { "begins": "Reviews keep only text now. I'll keep the photos' addresses beside it." },
+  "money": { "over": "50", "fee": "3" },
+  "parts": { "payments": "Payments", "orders": "Orders", "refunds": "Refund Processing" },
+  "accounts": { "own": "Personal", "work": "Company" },
+  "past": ["Keep the cart when the tab closes", "Count shipping again after a partial cancel", "Charge extra for remote areas", "Show the shipping fee before payment"],
+  "commits": {
+    "main": ["Change basket counts in place", "Tidy the list of shipping areas", "Fix the wording on the coupon screen"],
+    "ship": "Free shipping by the price before the coupon",
+    "search": "Match numbers typed without hyphens",
+    "refund": "Use the order number in the mail"
+  },
+  "app": { "view": "Map view", "reading": "Reading", "cancel": "Cancel", "seeChanges": "See the changes", "undo": "Undo", "usedBy": "Used by 3" }
+}

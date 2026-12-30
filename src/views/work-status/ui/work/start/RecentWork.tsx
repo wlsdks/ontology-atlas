@@ -101,7 +101,7 @@ export function RecentWork({ form, worktrees, tasks, commitsOf, titleOf, onChose
   return (
     <section aria-label={t('recent')} data-testid="work-recent" className="@container/recent motion-swap-in mt-2.5 motion-reduce:[animation:none]">
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 @min-[52rem]/recent:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <div data-recent-list className="grid gap-3">
+        <div data-recent-list className="grid grid-cols-[minmax(0,1fr)] gap-3">
           <Group title={t('toGoOn')} works={toGoOn} most={MOST_TO_GO_ON} openKey={open.key} row={(work) => rowOf(work, false)} />
           <Group title={t('finished')} works={finished} most={MOST_FINISHED} openKey={open.key} row={(work) => rowOf(work, true)} />
         </div>

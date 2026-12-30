@@ -1,4 +1,5 @@
 {
+  "accounts": { "own": "My own", "work": "Work" },
   "shop": {
     "ship": "Fix free shipping",
     "refund": "Fix the refund mail",

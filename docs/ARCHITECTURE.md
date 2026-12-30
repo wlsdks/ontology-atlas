@@ -1527,12 +1527,12 @@ in a test browser that installs the faked app runtime). The bundled
                            the query; an address with no slug returns to /projects. The per-slug
                            pages /project/[slug] and /project/[slug]/edit existed only for
                            bundled samples and are removed
-/overview                  the website's home and canonical page: every place of
-                           the app in pictures of it, the visitor's download button. Website only
+/overview                  the website's home and canonical page: one window
+                           of the app played by hand, six chapters, the download button. Website only
 /download                  one release's files: a card per platform, every file's full SHA-256
                            and build record, and the commands to check a file on each system,
                            all from the generated release facts. Old /download#faq-style
-                           section links forward to /overview. Website only
+                           section links forward to /overview or the guide. Website only
 /guide                     the project guide, several chapters rendering docs/guide/*.md vault
                            docs in English and docs-i18n/guide/<locale>/*.md in ko, ja, zh. Named `guide` and not `docs` because /docs is already the
                            vault workbench (2026-07-30 ledger). Order and slugs live once in

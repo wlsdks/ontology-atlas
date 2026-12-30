@@ -11,8 +11,9 @@
  * Usage (against the built page; the dev server's compile waits make captures flaky):
  *
  *   pnpm build
- *   node scripts/web/serve-built-folder.mjs --port=3198 --dir=src-tauri/target/desktop-frontend --fallback=index.html &
- *   pnpm gateway:capture -- [--only=work,git] [--locales=ko,en] [--base-url=http://127.0.0.1:3198] [--out=<scratch folder>]
+ *   pnpm gateway:capture -- --app=src-tauri/target/desktop-frontend [--only=work,git] [--locales=ko,en] [--out=<scratch folder>]
+ *
+ * `--app` serves that folder for this run; `--base-url=http://127.0.0.1:3198` takes an app that is served already.
  *
  * Without `--only` it makes the pictures each README language set shows:
  *
@@ -23,11 +24,12 @@
  * `map` (this repository's own `docs/ontology`) and the `fde-*` screens (`map-screen.mjs`) are the
  * README's English pictures, made only when named.
  *
- * `site`, also only when named, makes every picture of the website's Overview page into
- * `public/gateway/overview/`, with `sizes.json` saying how many CSS pixels each one covers. It always
- * shoots both languages, because the two versions of a picture share one size.
+ * `site`, also only when named, makes every picture of the story the website's Overview page tells into
+ * `public/gateway/overview/`, and `src/views/download/lib/play/places.<locale>.json`, which says where each
+ * thing to press and to light stands on them. A thing the app no longer shows fails the run.
  */
-import { mkdirSync, writeFileSync } from "node:fs";
+import { once } from "node:events";
+import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 
 import { chromium } from "@playwright/test";
@@ -36,8 +38,9 @@ import { FAKE_ORGANIZATION_ROOT, REPO } from "./gateway-capture/capture-context.
 import { GIT_STORE_DAY, GIT_STORE_LEFT_OUT, makeGitStore } from "./gateway-capture/git-store.mjs";
 import { makeBridge } from "./gateway-capture/native-bridge.mjs";
 import { ORGANIZATION_FIXTURE_DAY, organizationAnswers, organizationFolder } from "./gateway-capture/organization-folder.mjs";
-import { loadReadmeWindows, loadSitePictures } from "./gateway-capture/work/load-capture-scenes.mjs";
+import { loadReadmeWindows, loadStory } from "./gateway-capture/work/load-capture-scenes.mjs";
 import { FDE_SCREENS, MAP_SCREEN } from "./map-screen.mjs";
+import { startStaticExportServer } from "../web/serve-built-folder.mjs";
 import { writeWebp } from "./webp.mjs";
 
 const VIEWPORT = { width: 1336, height: 860 };
@@ -51,13 +54,13 @@ const args = Object.fromEntries(
       return [key, rest.join("=") || "true"];
     }),
 );
-const BASE_URL = args["base-url"] ?? "http://127.0.0.1:3198";
+/** Where the app is served; `--app` serves it for this run alone. */
+let BASE_URL = args["base-url"] ?? "http://127.0.0.1:3198";
 const OUT_DIR = path.resolve(REPO, args.out ?? "public/gateway");
 /** Where the README's windows go: beside the other pictures when `--out` names a scratch folder. */
 const README_DIR = args.out ? OUT_DIR : path.join(REPO, "docs/assets/readme");
 /** Where the Overview page's pictures go, which the page loads by name and language. */
 const SITE_DIR = args.out ? OUT_DIR : path.join(OUT_DIR, "overview");
-const SITE_QUALITY = 0.88;
 const ONLY = args.only ? new Set(args.only.split(",")) : null;
 const VERBOSE = args.verbose === "true";
 
@@ -193,24 +196,28 @@ async function shootWork(browser, locale) {
   }
 }
 
-/** Every picture of the website's Overview page (`work/site-pictures.ts`), and the size each was cut at. */
+/** Every picture of the website's Overview page, and beside the page's code where each thing on them stands (`story/shoot-story.ts`). */
 async function shootSite(browser) {
-  if (args.locales) throw new Error("--only=site shoots Korean and English together, because both share one size; leave out --locales");
-  mkdirSync(SITE_DIR, { recursive: true });
-  const { shootSitePictures, TAKEN_IN_THE_APP } = await loadSitePictures();
-  const sizes = { ...TAKEN_IN_THE_APP };
-  for await (const { name, size, png } of shootSitePictures(browser, BASE_URL)) {
-    sizes[name] = size;
-    for (const [locale, bytes] of Object.entries(png)) await writeWebp(browser, bytes, path.join(SITE_DIR, `${name}.${locale}.webp`), SITE_QUALITY);
-    console.log(`captured ${name} ${size.join("x")}`);
-  }
-  const lines = Object.keys(sizes).sort().map((name) => `  ${JSON.stringify(name)}: [${sizes[name].join(", ")}]`);
-  writeFileSync(path.join(SITE_DIR, "sizes.json"), `{\n${lines.join(",\n")}\n}\n`);
+  const { shootStory } = await loadStory();
+  const folders = { pictures: SITE_DIR, places: args.out ? OUT_DIR : path.join(REPO, "src/views/download/lib/play") };
+  for (const folder of Object.values(folders)) mkdirSync(folder, { recursive: true });
+  for (const locale of LOCALES) await shootStory(browser, { baseUrl: BASE_URL, locale, folders });
+}
+
+/** Serves a built app folder on a free port, for this run alone. */
+async function serveApp(dir) {
+  const root = path.resolve(REPO, dir);
+  if (!existsSync(path.join(root, "index.html"))) throw new Error(`${root} holds no built app: run pnpm build, or name another folder with --app`);
+  const server = startStaticExportServer({ root, port: 0, fallback: "index.html" });
+  await once(server, "listening");
+  BASE_URL = `http://127.0.0.1:${server.address().port}`;
+  return server;
 }
 
 async function main() {
   for (const folder of [OUT_DIR, README_DIR]) mkdirSync(folder, { recursive: true });
   const unstubbed = new Set();
+  const server = args.app ? await serveApp(args.app) : null;
   const browser = await chromium.launch();
 
   const bridgeFor = (folder) =>
@@ -236,6 +243,7 @@ async function main() {
   }
 
   await browser.close();
+  server?.close();
   if (unstubbed.size) console.log(`unstubbed native commands: ${[...unstubbed].sort().join(", ")}`);
 }
 

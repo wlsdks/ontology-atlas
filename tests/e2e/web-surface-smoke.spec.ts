@@ -22,7 +22,7 @@ test.describe("web smoke: the gateway offers the app", () => {
     await gotoSettled(page, "/ko/overview/");
 
     await expect(page.getByTestId("download-gnb")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("overview-hero-others")).toBeVisible();
+    await expect(page.getByTestId("overview-window")).toBeVisible();
     await expect(page.getByTestId("ontology-map-canvas")).toHaveCount(0);
 
     // A computer the app does not run on takes the Download page, which names the MCP server run

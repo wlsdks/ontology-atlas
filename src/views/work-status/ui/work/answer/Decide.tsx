@@ -2,6 +2,7 @@ import type { KeyboardEvent, RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { GivenAnswer, TaskAsk } from '@/shared/contract/task-asks';
+import { cn } from '@/shared/lib/cn';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import { Button, Textarea } from '@/shared/ui';
 import { answeredIn, type Draft } from '@/shared/lib/agent-chat/choice-draft';
@@ -66,10 +67,10 @@ export function Decide({ ask, isLarge, draft, sending, trouble, guard: { ref, pr
   const field = t(isPlan ? 'planReason' : 'reason');
   return (
     <div className="grid gap-1.5">
-      <div ref={box} className="flex items-start gap-2">
+      <div ref={box} className="flex flex-wrap items-start gap-2">
         <Button size="sm" variant={isLarge ? 'primary' : 'outline'} waiting={hasWords} className={hasWords ? WAITS : undefined} disabled={sending === 'refuse'} busy={sending === 'allow-once'} busyLabel={t('sending')} data-testid="work-ask-allow" {...press(() => (hasWords ? onWordsWait() : onAnswer({ kind: 'allow-once' })))}>{isPlan ? t('planGo') : p('allowOnce')}</Button>
         <Button size="sm" variant={isLarge ? 'fill' : 'outline'} disabled={sending === 'allow-once'} busy={sending === 'refuse'} busyLabel={t('sending')} data-testid="work-ask-deny" {...refusal}>{hasWords ? t(isPlan ? 'planKeepSend' : 'denySend') : isPlan ? t('planKeep') : p('reject')}</Button>
-        <Textarea size="md" rows={1} autoGrow maxRows={3} maxLength={MOST_LETTERS} readOnly={sending !== null} data-testid="work-ask-reason" aria-label={field} placeholder={field} value={reason} onChange={(event) => onDraft({ reason: event.target.value })} onKeyDown={onKeyDown} className={`${FIELD} flex-1`} />
+        <Textarea size="md" rows={1} autoGrow maxRows={3} maxLength={MOST_LETTERS} readOnly={sending !== null} data-testid="work-ask-reason" aria-label={field} placeholder={field} value={reason} onChange={(event) => onDraft({ reason: event.target.value })} onKeyDown={onKeyDown} className={cn(FIELD, 'min-w-52 flex-1')} />
       </div>
       {saysWordsWait && hasWords ? <p role="status" data-testid="work-ask-words-wait" className={SAID}>{t(isPlan ? 'planWordsWait' : 'wordsWait')}</p> : null}
       {said}

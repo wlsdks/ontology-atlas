@@ -8,7 +8,7 @@ import { controlClass } from '@/shared/ui/control-class';
  * links are real destinations.
  */
 export function GatewayEntryFallback({ locale }: { locale: string }) {
-  const t = useTranslations('overview.first');
+  const t = useTranslations('overview.story.moments.start');
   const tDownload = useTranslations('download');
 
   return (
@@ -29,7 +29,7 @@ export function GatewayEntryFallback({ locale }: { locale: string }) {
           <span className="block">{t('head2')}</span>
         </h1>
         <p className="mt-3 max-w-xl break-keep text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">
-          {t('line')}
+          {tDownload('files.lead')}
         </p>
       </div>
 

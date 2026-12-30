@@ -3,6 +3,9 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { CHAPTERS, ENDS_ON, PHONE_SLOTS, PHONE_WIDTH, STAGE } from '@/views/download/lib/play/chapters';
+import { CARRIED, MOMENTS, type Places } from '@/views/download/lib/play/moments';
+import type { Measured } from '@/views/download/lib/play/places';
 import { webpSize } from '../lib/webp-size';
 
 /**
@@ -12,7 +15,7 @@ import { webpSize } from '../lib/webp-size';
  */
 const DIR = join(process.cwd(), 'public', 'gateway');
 const OVERVIEW = join(DIR, 'overview');
-const SHOWN_IN = ['overview', 'app-picture'].map((folder) => join(process.cwd(), 'src', 'views', 'download', 'ui', folder));
+const PLACES = join(process.cwd(), 'src', 'views', 'download', 'lib', 'play');
 
 describe('gateway screen captures: one per locale', () => {
   it('holds the Git screen in English and Korean, whole, and nothing no page or README reads', () => {
@@ -23,29 +26,41 @@ describe('gateway screen captures: one per locale', () => {
     expect(korean!.equals(english!), 'a Korean reader sees the English screen').toBe(false);
   });
 
-  it('holds every picture the Overview shows in both languages at twice its written size, and no other', () => {
-    const sizes = JSON.parse(readFileSync(join(OVERVIEW, 'sizes.json'), 'utf8')) as Record<string, [number, number]>;
-    const names = Object.keys(sizes);
-    expect(names.length).toBeGreaterThan(20);
-    expect(readdirSync(OVERVIEW).sort()).toEqual([...names.flatMap((name) => [`${name}.en.webp`, `${name}.ko.webp`]), 'sizes.json'].sort());
-
-    const page = SHOWN_IN.flatMap((folder) => readdirSync(folder).map((file) => join(folder, file)))
-      .filter((file) => /\.tsx?$/.test(file))
-      .map((file) => readFileSync(file, 'utf8'))
-      .join('\n');
-    expect(names.filter((name) => !new RegExp(`['"]${name}['"]`).test(page)), 'pictures the page never shows').toEqual([]);
-
-    const copies: string[] = [];
-    for (const name of names) {
-      const [english, korean] = ['en', 'ko'].map((locale) => readFileSync(join(OVERVIEW, `${name}.${locale}.webp`)));
-      for (const picture of [english!, korean!]) {
-        const { width, height } = webpSize(picture);
-        const [cssWidth, cssHeight] = sizes[name]!;
-        expect(Math.max(Math.abs(width - 2 * cssWidth), Math.abs(height - 2 * cssHeight)), `${name}: ${width}x${height} at scale 2`).toBeLessThanOrEqual(2);
+  it('holds every picture the website asks for, in both languages at the size it was measured at, and no other', () => {
+    const wanted = new Set<string>();
+    const sizes = new Map<string, readonly [number, number]>();
+    for (const locale of ['en', 'ko'] as const) {
+      const { chapters, ...forms } = JSON.parse(readFileSync(join(PLACES, `places.${locale}.json`), 'utf8')) as Measured;
+      const differs = Object.assign({}, ...Object.values(forms).map((form) => form.differs)) as Places['differs'];
+      const want = (name: string, size: readonly [number, number]) => {
+        const difference = differs[name];
+        if (difference) expect(differs[difference.from], `${name} lies over ${difference.from}, which is not whole itself`).toBeUndefined();
+        if (difference && !difference.box) return;
+        wanted.add(`${name}.${locale}.webp`);
+        sizes.set(`${name}.${locale}.webp`, difference?.box ? [difference.box[2], difference.box[3]] : size);
+      };
+      for (const [form, { size }] of Object.entries(forms)) for (const moment of [...MOMENTS, ...CARRIED]) want(`${form}-${moment}`, size);
+      for (const chapter of CHAPTERS) {
+        expect(chapters[chapter]).toHaveLength(3);
+        for (const { picture, part, phone } of chapters[chapter]) {
+          for (const name of [picture, ...(part ? [part.picture] : [])]) want(name, STAGE);
+          want(phone.picture, [PHONE_WIDTH, PHONE_SLOTS[chapter]]);
+        }
+        expect(chapters[chapter][2]!.phone.picture, 'what stands there without the page’s code').toBe(ENDS_ON[chapter]);
       }
-      if (korean!.equals(english!)) copies.push(name);
+      want('plate', forms.wide.carry.plate);
+      want('report', forms.phone.alone!.report!);
+      // The download page shows this one by itself.
+      expect(differs['wide-report'], 'the still window is kept whole').toBeUndefined();
     }
-    // These two hold lines of code and no word of the app.
-    expect(copies, 'a Korean reader sees the English screen').toEqual(['review-is', 'review-was']);
+    expect(readdirSync(OVERVIEW).sort()).toEqual([...wanted].sort());
+
+    for (const [file, [width, height]] of sizes) {
+      const scale = /^(?:phone|part|report)/.test(file) ? 3 : 2;
+      const picture = webpSize(readFileSync(join(OVERVIEW, file)));
+      expect(Math.max(Math.abs(picture.width - scale * width), Math.abs(picture.height - scale * height)), `${file}: ${picture.width}x${picture.height}`).toBeLessThanOrEqual(2);
+    }
+    const copies = [...wanted].filter((file) => file.endsWith('.ko.webp') && wanted.has(file.replace('.ko.', '.en.')) && readFileSync(join(OVERVIEW, file)).equals(readFileSync(join(OVERVIEW, file.replace('.ko.', '.en.')))));
+    expect(copies, 'a Korean reader sees the English screen').toEqual([]);
   });
 });
