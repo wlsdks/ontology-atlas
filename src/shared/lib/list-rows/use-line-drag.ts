@@ -7,8 +7,8 @@ const SLACK_PX = 5;
 
 interface Held {
   key: string;
-  startX: number;
-  boxes: { key: string; left: number; right: number }[];
+  startPx: number;
+  boxes: { key: string; from: number; to: number }[];
 }
 
 interface Dragged {
@@ -16,20 +16,21 @@ interface Dragged {
   byPx: number;
   /** Where it would stand. */
   to: number;
-  /** How far the tabs it passes give way. */
+  /** How far the ones it passes give way. */
   stepPx: number;
 }
 
-/** Moves a tab along its row by the pointer; the others give way as its edge passes their middle. Escape puts it back. */
-export function useTabDrag({ keys, tabNodes, gapPx, onArrange }: {
-  /** The tabs that stand in the row, in order. */
+/** Moves one of several along their row or column by the pointer; the others give way as its edge passes their middle. Escape puts it back. */
+export function useLineDrag({ axis, keys, nodes, gapPx, onArrange }: {
+  axis: 'x' | 'y';
+  /** Those that stand in the line, in order. */
   keys: readonly string[];
-  tabNodes: RefObject<Map<string, HTMLElement>>;
+  nodes: RefObject<ReadonlyMap<string, HTMLElement>>;
   gapPx: number;
   onArrange: (keys: readonly string[]) => void;
 }) {
   const held = useRef<Held | null>(null);
-  /** The press that ends a drag is no press on the tab. */
+  /** The press that ends a drag is no press on what was dragged. */
   const wasDragged = useRef(false);
   const [dragged, setDragged] = useState<Dragged | null>(null);
   const cancel = () => {
@@ -38,6 +39,7 @@ export function useTabDrag({ keys, tabNodes, gapPx, onArrange }: {
   };
   useEscapeLayer({ open: dragged !== null, onEscape: cancel });
 
+  const along = (event: PointerEvent) => (axis === 'x' ? event.clientX : event.clientY);
   const at = (key: string) => keys.indexOf(key);
   const offsetOf = (key: string): number => {
     if (dragged === null) return 0;
@@ -56,30 +58,30 @@ export function useTabDrag({ keys, tabNodes, gapPx, onArrange }: {
       // A captured pointer's click would land on the tab, not on its cross.
       if ((event.target as Element).closest('[data-tab-close]')) return;
       const boxes = keys.flatMap((one) => {
-        const box = tabNodes.current.get(one)?.getBoundingClientRect();
-        return box ? [{ key: one, left: box.left, right: box.right }] : [];
+        const box = nodes.current.get(one)?.getBoundingClientRect();
+        return box ? [{ key: one, ...(axis === 'x' ? { from: box.left, to: box.right } : { from: box.top, to: box.bottom }) }] : [];
       });
-      held.current = { key, startX: event.clientX, boxes };
+      held.current = { key, startPx: along(event), boxes };
       event.currentTarget.setPointerCapture(event.pointerId);
     },
     onPointerMove: (event: PointerEvent<HTMLElement>) => {
       const press = held.current;
       if (!press) return;
-      const wanted = event.clientX - press.startX;
+      const wanted = along(event) - press.startPx;
       if (dragged === null && Math.abs(wanted) < SLACK_PX) return;
       const own = press.boxes.find((box) => box.key === press.key);
       const first = press.boxes[0];
       const last = press.boxes.at(-1);
       if (!own || !first || !last) return;
       wasDragged.current = true;
-      const byPx = Math.max(first.left - own.left, Math.min(last.right - own.right, wanted));
-      // By its leading edge: a wide tab's middle never comes before that of a narrow one at the end of the row.
+      const byPx = Math.max(first.from - own.from, Math.min(last.to - own.to, wanted));
+      // By its leading edge: a long one's middle never comes before that of a short one at the end of the line.
       const isBefore = (box: Held['boxes'][number]) => {
-        const middle = (box.left + box.right) / 2;
-        return box.left < own.left ? middle <= own.left + byPx : middle < own.right + byPx;
+        const middle = (box.from + box.to) / 2;
+        return box.from < own.from ? middle <= own.from + byPx : middle < own.to + byPx;
       };
       const to = press.boxes.filter((box) => box !== own && isBefore(box)).length;
-      setDragged({ key: press.key, byPx, to, stepPx: own.right - own.left + gapPx });
+      setDragged({ key: press.key, byPx, to, stepPx: own.to - own.from + gapPx });
     },
     onPointerUp: () => {
       held.current = null;

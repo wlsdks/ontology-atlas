@@ -55,16 +55,17 @@ on the right, under
   the lines away. What is typed before the shell is ready goes behind the line; a shell that asks something at its
   start gets no line, and the terminal says so. Claude Code opens in a new tab where the project's account was changed
   since. An agent started so is an ordinary program: no worktree and no task, and its row leaves the list as it ends.
-- **The list.** Each open project is a ground of its own, in the folder's order: its first letter as a sign, its name, and
+- **The list.** Each open project is a ground of its own, in the folder's order until the person drags one by its name or moves it with `⌥↑` and `⌥↓`: its first letter as a sign, its name, and
   under it the branch its own folder is on. A press on it opens that folder's terminals. The
   branch is read again as the window comes back, each minute, and once what ran in one of those terminals is over. A line comes down from the sign:
   an agent that runs in a tab of the project's own folder stands on the line, and each worktree branches off it. The
   list of sessions is read for the project in front alone, so an agent in a tab of another one shows no row yet. The
-  arrow at the name folds a project; a folded one says how many of its agents wait, or
+  arrow at the name, there while the project is pointed at or folded, folds it; a folded one says how many tasks it holds and how many of its agents wait, or
   else work, and is marked while the open row is one of its own. **+** starts a task in it. Inside a
   project the agents of its own folder stand first, then who waits. Each row names the
-  account of its agent, or the agent where it has one account alone. **List options** groups by project or by state and
-  hides the resting tasks or the agents of other terminals; the choice is kept. A stopped row says how long ago, where
+  account of its agent, or the agent where it has one account alone. **Arrange list** groups by project or by state,
+  puts who waits or the newest task first, and hides projects, the resting tasks or the agents of other terminals; the choice is
+  kept on this computer. A hidden project comes back while a task in it waits or is open. The list's right edge drags it from 240 to 420 px, as far as the terminal keeps its 80 columns, and a double press gives the usual 280 back. A stopped row says how long ago, where
   that was seen, and an agent at work since when its newest step runs or is over, from five minutes on.
 - **No project yet.** Work asks which project to work in, and offers the repository around the open folder, or a folder of this
   computer. In a folder that is no Git repository the box is off and says why, and the terminal works.

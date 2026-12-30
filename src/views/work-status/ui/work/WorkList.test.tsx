@@ -43,6 +43,8 @@ function drawList(rows: WorkRow[], continuesThere: string | null = null, changes
         standsOf={() => open?.stands ?? null}
         cameOf={() => came}
         isNewShown={false}
+        width={{ width: 280, least: 240, most: 420, usual: 280, held: (width) => width, keep: vi.fn() }}
+        onWidth={vi.fn()}
         projects={[{ path: startedTask.repository, name: 'shop' }]}
         openFolder={null}
         branchOf={() => null}

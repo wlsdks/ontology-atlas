@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { AppWindow, Plus } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -7,6 +7,8 @@ import { isApplePlatform } from '@/shared/lib/keyboard/command-key';
 import { newWorktreeKeyWords } from '@/shared/lib/keyboard/new-worktree-key';
 
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { useLineDrag } from '@/shared/lib/list-rows/use-line-drag';
+import { ResizeEdge } from '@/shared/ui/controls/resize-edge';
 import { useRowGlide } from '@/shared/lib/list-rows/use-row-glide';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
@@ -19,11 +21,12 @@ import { TakenOffRow } from './TakenOffRow';
 import type { TaskSpell } from './TaskState';
 import { useHandHold } from './use-hand-hold';
 import { ListHead } from './list/ListHead';
-import { foldedProjects, listGrouping, listShowsOutside, listShowsResting } from './list/list-view';
-import { projectGroupsOf, type ProjectGroup } from './list/project-groups';
-import { ProjectHead } from './list/ProjectHead';
+import { foldedProjects, hiddenProjects, listGrouping, listShowsOutside, listShowsResting, projectOrder, taskOrder } from './list/list-view';
+import { inOwnOrder, projectGroupsOf, type ProjectGroup } from './list/project-groups';
+import { folderRowKey, ProjectHead } from './list/ProjectHead';
 import type { StemPlace } from './list/Stem';
 import type { TaskProject } from '../../model/work/task-projects';
+import type { ListWidth } from './panels/list-width';
 import { RAISED_CLASS, rowPressClass } from './work-classes';
 import { WorkRowItem } from './WorkRowItem';
 import { WorktreeCard } from './worktree-card/WorktreeCard';
@@ -45,6 +48,9 @@ export interface WorkListProps {
   /** What came of a task, for its row. */
   cameOf: (row: WorkRow) => RowCame | null;
   isNewShown: boolean;
+  width: ListWidth;
+  /** While its edge is dragged. */
+  onWidth: (width: number) => void;
   /** The projects a task can start in, in their folder's order. */
   projects: readonly TaskProject[];
   /** The one whose own folder fills the page with its terminals, which stand beside no task. */
@@ -75,18 +81,23 @@ export interface WorkListProps {
   ref: RefObject<HTMLElement | null>;
 }
 
+/** Between the boxes of two projects. */
+const GROUP_GAP_PX = 8;
 const STANDINGS = ['waits', 'works', 'rests'] as const;
 
 const sessionRow = (session: ListRow): WorkRow => ({ kind: 'session', key: session.key, session });
 
 /** The projects with their tasks, who waits first in each; the agents started elsewhere. */
-export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cameOf, isNewShown, projects, openFolder, branchOf, onOpenFolder, onChooseFolder, continuesThere, state, spellOf, nameOf, projectNameOf, agentNameOf, changesOf, notice, onNew, onChoose, onContinue, onPutBack, ref, tellsAccounts }: WorkListProps) {
+export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cameOf, isNewShown, width, onWidth, projects, openFolder, branchOf, onOpenFolder, onChooseFolder, continuesThere, state, spellOf, nameOf, projectNameOf, agentNameOf, changesOf, notice, onNew, onChoose, onContinue, onPutBack, ref, tellsAccounts }: WorkListProps) {
   const t = useTranslations('workStatus.startWork');
   const { nowMs } = monitor;
   const elsewhereId = useId();
   const pane = useRef<HTMLDivElement>(null);
   const held = useHandHold(pane);
-  const [keys] = useFrozen(list.rows.map((row) => row.key), held);
+  const order = taskOrder.use();
+  const startedAt = (row: WorkRow) => (row.kind === 'task' ? row.task.startedAt : 0);
+  const listed = order === 'newest' ? list.rows.toSorted((a, b) => startedAt(b) - startedAt(a)) : list.rows;
+  const [keys] = useFrozen(listed.map((row) => row.key), held);
   // Under the hand a row says its new state at once, but none moves, leaves or grows: only those that stood in full stay so.
   const [inFull] = useFrozen(list.rows.filter((row) => waitsForPerson(row.session) && row.key !== chosen).map((row) => row.key), held);
   const sessions = [...list.elsewhere, ...list.rows.flatMap((row) => (row.kind === 'session' ? [row.session] : []))];
@@ -109,10 +120,44 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
   };
   // What the person has not looked at yet is no row at rest, and neither is the one that is open.
   const isPutAway = (row: WorkRow) => !showsResting && row.key !== chosen && state.takenOffAtMs[row.key] === undefined && cameOf(row)?.isUnread !== true && standingOf(row) === 'rests';
-  const all = inHeldOrder([...list.rows.filter((row) => row.kind === 'task'), ...sessions.filter(({ key }) => !below.has(key)).map(sessionRow)], held ? keys : list.rows.map(({ key }) => key));
-  const rows = [...(showsResting ? all : all.filter((row) => !isPutAway(row))), ...inAtlas.map(sessionRow)];
+  const all = inHeldOrder([...list.rows.filter((row) => row.kind === 'task'), ...sessions.filter(({ key }) => !below.has(key)).map(sessionRow)], held ? keys : listed.map(({ key }) => key));
+  const allRows = [...(showsResting ? all : all.filter((row) => !isPutAway(row))), ...inAtlas.map(sessionRow)];
   const isByProject = grouping === 'project';
-  const groups = projectGroupsOf(rows, projects, placeOf, projectNameOf);
+  const own = projectOrder.use();
+  const hidden = hiddenProjects.use();
+  const allGroups = inOwnOrder(projectGroupsOf(allRows, projects, placeOf, projectNameOf), own);
+  // A hidden project is seen while it needs the person, or while they are in it.
+  const isSeen = ({ path, rows: ofIt }: ProjectGroup) => !hidden.includes(path) || openFolder === path || ofIt.some((row) => row.key === chosen || standingOf(row) === 'waits');
+  const groups = allGroups.filter(isSeen);
+  const seen = new Set(groups.flatMap((group) => group.rows.map(({ key }) => key)));
+  const rows = allRows.filter(({ key }) => seen.has(key));
+  const paths = groups.map(({ path }) => path);
+  const boxes = useRef(new Map<string, HTMLElement>());
+  const [said, setSaid] = useState('');
+  const moved = useRef<string | null>(null);
+  /** Those not seen keep their places among the others. */
+  const arrange = (next: readonly string[]) => {
+    const places = next.values();
+    projectOrder.write(allGroups.map(({ path }) => (paths.includes(path) ? places.next().value! : path)));
+  };
+  const { draggedKey, offsetOf, handlersOf, wasDragged } = useLineDrag({ axis: 'y', keys: paths, nodes: boxes, gapPx: GROUP_GAP_PX, onArrange: arrange });
+  const moveByKey = (event: KeyboardEvent, { path, name }: ProjectGroup) => {
+    const by = event.key === 'ArrowUp' ? -1 : event.key === 'ArrowDown' ? 1 : 0;
+    if (by === 0 || !event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const to = paths.indexOf(path) + by;
+    if (to < 0 || to >= paths.length) return;
+    moved.current = path;
+    arrange(paths.filter((one) => one !== path).toSpliced(to, 0, path));
+    setSaid(t('list.moved', { project: name, place: to + 1, count: paths.length }));
+  };
+  // A box that is put elsewhere in the page loses the keyboard.
+  useLayoutEffect(() => {
+    if (moved.current === null) return;
+    pane.current?.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(folderRowKey(moved.current))}"]`)?.focus();
+    moved.current = null;
+  }, [own]);
   const ownFolders = new Set(monitor.worktrees.flatMap(({ id, mainCheckout }) => (mainCheckout ? [id] : [])));
   const stemOf = (row: WorkRow): StemPlace => (row.kind === 'session' && (row.session.agent.worktreeId === null || ownFolders.has(row.session.agent.worktreeId)) ? 'own' : 'worktree');
   useRowGlide(pane, [...rows, ...outside].map(({ key }) => `${key}:${inFull.includes(key)}`).join());
@@ -163,13 +208,16 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
       holdsOpen={group.rows.some(({ key }) => key === chosen)}
       waiting={group.rows.filter((row) => standingOf(row) === 'waits').length}
       working={group.rows.filter((row) => standingOf(row) === 'works').length}
-      onOpen={() => onOpenFolder(group.path)}
+      moves={isByProject && paths.length > 1 ? { ...handlersOf(group.path), onKeyDown: (event) => moveByKey(event, group) } : undefined}
+      onOpen={() => {
+        if (!wasDragged.current) onOpenFolder(group.path);
+      }}
       onFold={isByProject && group.rows.length > 0 ? () => foldedProjects.toggle(group.path) : undefined}
       onNew={() => onNew(group.path)}
     />
   );
   return (
-    <nav ref={ref} aria-label={t('screen')} data-testid="work-list" className="flex w-70 flex-none flex-col pt-3">
+    <nav ref={ref} aria-label={t('screen')} data-testid="work-list" className="relative flex w-(--work-list-w) flex-none flex-col pt-3">
       <div className={cn('mx-2 mb-1.5 flex-none rounded-card transition-colors', RAISED_CLASS, isNewShown ? 'bg-[color:var(--color-overlay-3)]' : 'hover:bg-[color:var(--color-overlay-3)]')}>
         <button
           type="button"
@@ -186,14 +234,26 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
           <span aria-hidden className="ml-auto text-label leading-label font-normal text-[color:var(--color-text-tertiary)]">{newWorktreeKeyWords()}</span>
         </button>
       </div>
-      <ListHead onChooseFolder={onChooseFolder} />
+      <ListHead projects={allGroups} onChooseFolder={onChooseFolder} />
+      <p role="status" className="sr-only">{said}</p>
       <div ref={pane} data-testid="work-rows" className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2 pt-1 [scrollbar-width:none]">
         {isByProject ? groups.map((group) => {
           const isFolded = folded.includes(group.path);
           // The line passes the project's own folder first, and the worktrees leave it below.
           const onStem = group.rows.map((row) => ({ row, stem: stemOf(row) })).sort((a, b) => Number(a.stem === 'worktree') - Number(b.stem === 'worktree'));
           return (
-            <section key={group.path} aria-label={group.name} data-testid="work-project-group" className={cn('mx-2 mb-2 rounded-panel', RAISED_CLASS)}>
+            <section
+              key={group.path}
+              ref={(node) => {
+                if (!node) return undefined;
+                boxes.current.set(group.path, node);
+                return () => void boxes.current.delete(group.path);
+              }}
+              aria-label={group.name}
+              data-testid="work-project-group"
+              style={offsetOf(group.path) === 0 ? undefined : { transform: `translateY(${offsetOf(group.path)}px)` }}
+              className={cn('mx-2 mb-2 rounded-panel', RAISED_CLASS, draggedKey !== null && (draggedKey === group.path ? 'relative z-1 cursor-grabbing bg-[color:var(--color-raised)]' : 'transition-transform duration-(--motion-fast) motion-reduce:transition-none'))}
+            >
               {headOf(group, isFolded)}
               {isFolded || onStem.length === 0 ? null : <ul className="grid pb-1">{onStem.map(({ row, stem }) => rowOf(row, stem))}</ul>}
             </section>
@@ -220,6 +280,7 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
         ) : null}
       </div>
       {notice}
+      <ResizeEdge side="right" width={width.width} min={width.least} max={width.most} usual={width.usual} label={t('list.resize')} hint={t('list.resizeHint')} testId="work-list-resize" onWidth={onWidth} onCommit={width.keep} />
       {cardRow?.kind === 'task' && card ? (
         <WorktreeCard
           key={card.task}

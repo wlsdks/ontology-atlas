@@ -1019,7 +1019,7 @@
       "fold": "Fold {project}",
       "unfold": "Unfold {project}",
       "changeFolder": "Change to another code folder",
-      "options": "List options",
+      "options": "Arrange list",
       "groupBy": "Group by",
       "byProject": "Project",
       "byState": "State",
@@ -1027,7 +1027,16 @@
       "resting": "Resting tasks",
       "waits": "Waiting for you",
       "works": "At work",
-      "rests": "Resting"
+      "rests": "Resting",
+      "tasks": "{count, plural, =1 {1 task} other {{count} tasks}}",
+      "taskOrder": "Task order",
+      "waitingFirst": "Waiting for you first",
+      "newestFirst": "Newest first",
+      "shownProjects": "Projects shown",
+      "hiddenComesBack": "A hidden project comes back while a task in it waits for you.",
+      "moved": "{project}, {place} of {count}",
+      "resize": "Resize the list",
+      "resizeHint": "Drag to widen or narrow. Double-click for the usual width."
     }
   },
   "conversation": {
