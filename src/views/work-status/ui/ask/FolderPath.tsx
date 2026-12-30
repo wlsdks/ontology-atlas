@@ -28,8 +28,9 @@ export function FolderPath({ path, className }: { path: string; className?: stri
   const tail = cut ? '/' + parts.slice(-TAIL_FOLDERS).join('/') : short;
   return (
     <span className={cn('flex min-w-0 font-mono', className)} title={path}>
-      {cut ? <span className={cn('shrink-[9999] truncate', cut.length > START_KEPT ? 'min-w-[7.5ch]' : 'flex-none')}>{cut}</span> : null}
-      <span className="min-w-0 truncate">{tail}</span>
+      {cut ? <span className={cn('truncate', cut.length > START_KEPT ? 'min-w-[7.5ch]' : 'flex-none')}>{cut}</span> : null}
+      {/* It takes no part in the shrinking: a hundredth of a pixel less, and WebKit cuts its last letter. */}
+      <span className={cn('truncate', cut ? 'max-w-[calc(100%-7.5ch)] flex-none' : 'min-w-0')}>{tail}</span>
     </span>
   );
 }

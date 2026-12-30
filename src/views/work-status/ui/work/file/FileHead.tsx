@@ -37,8 +37,8 @@ export function FileHead({ path: named, sum, how, found, hasKeyboard, hasOthers,
   return (
     <header data-testid="work-file-head" className="flex h-10 flex-none items-center gap-2.5 pl-4.5 pr-2 text-label leading-label text-[color:var(--color-text-tertiary)]">
       <span title={path} className="flex min-w-0 font-terminal text-code leading-code [font-variant-ligatures:none]">
-        <span className="min-w-0 shrink-[999] truncate">{path.slice(0, cut)}</span>
-        <span className="min-w-0 truncate text-[color:var(--color-text-primary)]">{path.slice(cut)}</span>
+        <span className="min-w-0 truncate">{path.slice(0, cut)}</span>
+        <span className="max-w-full flex-none truncate text-[color:var(--color-text-primary)]">{path.slice(cut)}</span>
       </span>
       {sum.added + sum.removed > 0 ? <Lines sum={sum} /> : null}
       {kind ? <span className={WORD_CLASS}>{kind}</span> : null}
