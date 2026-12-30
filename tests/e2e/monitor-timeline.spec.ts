@@ -65,7 +65,7 @@ test.describe("The chart of this computer", () => {
   });
 
   test("leads the high to the lane of the session that held most, and tells it beside the list", async ({ page }) => {
-    await openTimeline(page, { width: 1728, height: 1085, loadOf: (agoS) => loadAt(agoS === 600 ? 5 : Math.max(agoS, 20)) });
+    await openTimeline(page, { width: 1728, height: 1085, loadOf: (agoS) => loadAt(agoS === 600 ? 10 : Math.max(agoS, 20)) });
     await expect(high(page)).toHaveText("High 16.4 cores");
     const [line, lane] = await Promise.all([page.getByTestId("computer-high-line").boundingBox(), lanes(page).nth(1).boundingBox()]);
     expect(Math.abs(line!.y + line!.height - lane!.y), "ends at the top of its lane").toBeLessThanOrEqual(4);
