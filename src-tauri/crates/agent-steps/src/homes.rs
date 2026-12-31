@@ -23,7 +23,7 @@ pub(crate) struct Homes {
 }
 
 /// The files of so many that went are asked for within one call of an agent. Of more, each may have held any.
-const MOST_ASKED: usize = 12;
+const MOST_ASKED: usize = 6;
 
 /// One that is gone.
 struct Gone {

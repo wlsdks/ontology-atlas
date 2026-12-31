@@ -352,6 +352,38 @@ fn a_repository_said_in_another_way_keeps_its_list_of_stashes() {
     assert!(!practice.shop().join("ours.txt").exists());
 }
 
+/// A tag, a branch of a remote and what is checked out alone may go without a word.
+#[test]
+fn a_branch_that_only_something_else_held_is_missed_at_once() {
+    for (holds, goes) in [
+        ("git tag held mine", "git tag -d held"),
+        (
+            "git update-ref refs/remotes/origin/mine mine",
+            "git update-ref -d refs/remotes/origin/mine",
+        ),
+        ("git switch -q --detach mine", "git switch -q main"),
+    ] {
+        let practice = Practice::new();
+        let shop = practice.shop();
+        let agent = practice.agent("claude", &shop);
+        sh(
+            &shop,
+            "git switch -qc mine; echo PERSON >> a.txt; git commit -qam mine; git switch -q main",
+        );
+        runs(&agent, &shop, "git checkout -q mine -- a.txt");
+        sh(
+            &shop,
+            &format!("git commit -qm fetched; {holds}; git branch -qD mine"),
+        );
+        runs(&agent, &shop, "echo ours > ours.txt");
+        sh(&shop, goes);
+        runs(&agent, &shop, "echo ours > more.txt");
+        practice.take(&practice.of("claude"));
+        assert!(practice.text("a.txt").contains("PERSON"), "{holds}");
+        assert!(!shop.join("more.txt").exists(), "{holds}");
+    }
+}
+
 /// As after a clean-up. The next call waits for the look, so Git is not asked about each.
 #[test]
 fn many_branches_that_go_at_once_hold_no_call_up() {

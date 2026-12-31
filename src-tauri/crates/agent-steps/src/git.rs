@@ -161,17 +161,15 @@ impl Git<'_> {
         })
     }
 
-    /// Those of `commits` that no branch, no tag and nothing checked out leads to, and what comes before them.
+    /// Those of `commits` that no branch of this computer leads to, and what comes before them. What a tag, a
+    /// branch of a remote or a stash holds would go with that, and nobody would hear of it.
     pub(crate) fn led_to_by_none(&self, commits: &[&str]) -> Answer<BTreeSet<String>> {
         let asked = [
             "rev-list",
             "--ignore-missing",
             "--stdin",
             "--not",
-            // A branch that only a stash leads to would go with that stash.
-            "--exclude=refs/stash",
-            "--all",
-            "HEAD",
+            "--branches",
         ];
         let printed = self.printed(&asked, Some(commits.join("\n").as_bytes()))?;
         let printed = String::from_utf8_lossy(&printed);
@@ -182,7 +180,12 @@ impl Git<'_> {
     pub(crate) fn files_of_branch(&self, tip: &str) -> Answer<BTreeSet<String>> {
         let base = self.ended(&["merge-base", tip, "HEAD"], None, MOST_NAMES)?;
         if base.success() {
-            return self.between(text(&base.stdout).trim(), tip);
+            let base = text(&base.stdout);
+            // Checked out without a branch it differs in nothing, and may have been fetched from before.
+            return match base.trim() {
+                base if base == tip => Err(NoAnswer),
+                base => self.between(base, tip),
+            };
         }
         let files = self.files_of(tip)?.into_iter();
         Ok(files.map(|file| file.name).collect())
