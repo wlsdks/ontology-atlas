@@ -34,6 +34,8 @@ function land(find: Find): boolean {
   // Focus on something smaller than the page is where the person put it.
   if (held && !held.contains(place)) return true;
   place.focus({ preventScroll: true });
+  // A ticket opens at its top, so its name is in view; a row to come back to may stand far below.
+  place.closest('[data-linked]')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   return document.activeElement === place;
 }
 

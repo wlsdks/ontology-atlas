@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import { DESKTOP_VAULT_ROOT, installDesktopRailRuntime, storefrontSampleFiles } from "../desktop-rail-arrival-harness";
 import { fakeOperations } from "../fake-operations";
@@ -134,33 +134,64 @@ test("every line a ticket was made of is reached by one press, and nothing moves
   await expect(page.getByTestId("ticket-standing")).toBeInViewport();
 });
 
+/** Whether the row or name that holds `element` lies inside the pane that scrolls it, and how far that is scrolled. */
+const inPane = (element: Locator) => element.evaluate((node) => {
+  let pane = node.parentElement!;
+  while (!/auto|scroll/.test(getComputedStyle(pane).overflowY)) pane = pane.parentElement!;
+  const [box, view] = [(node.closest("[data-linked]") ?? node).getBoundingClientRect(), pane.getBoundingClientRect()];
+  return { isInside: box.top >= view.top - 1 && box.bottom <= Math.min(view.bottom, innerHeight) + 1, scrolled: pane.scrollTop };
+});
+
 test("by keyboard a linked ticket is read from its name, and Back returns to the row that was pressed", async ({ page }) => {
   await openTickets(page, "?ticket=T-20", (planted) => madeOfMany(planted, 14));
   const pressed = linked(page).locator('[data-linked="T-1"]').getByRole("button");
   const name = page.locator('[data-testid="ticket-open"][data-ticket="T-1"] h2');
-  const scrolled = () => opened(page).evaluate((pane) => {
-    const tops: number[] = [];
-    for (let at: Element | null = pane; at; at = at.parentElement) tops.push(at.scrollTop);
-    return Math.max(...tops);
-  });
   await linked(page).getByRole("button", { name: "Show 11 earlier tickets" }).press("Enter");
   await pressed.focus();
   for (const key of ["Enter", "Space"]) {
     await page.keyboard.press(key);
     await expect(name).toBeFocused();
     await expect(name).toHaveCSS("outline-style", "none");
-    expect(await scrolled()).toBe(0);
+    expect((await inPane(name)).scrolled).toBe(0);
     await page.goBack();
     await expect(pressed).toBeFocused();
-    expect(await scrolled()).toBe(0);
+    expect(await inPane(pressed)).toEqual({ isInside: true, scrolled: expect.any(Number) });
+    expect((await inPane(pressed)).scrolled).toBeGreaterThan(0);
   }
   await page.goForward();
   await expect(name).toBeFocused();
+  // Forward too comes to a row, where the ticket was left by one.
+  const onward = linked(page).locator('[data-linked="T-20"]').getByRole("button");
+  await onward.press("Enter");
+  await expect(opened(page)).toHaveAttribute("data-ticket", "T-20");
+  await page.goBack();
+  await expect(onward).toBeFocused();
+  await page.goBack();
+  await expect(pressed).toBeFocused();
+  await page.goForward();
+  await expect(onward).toBeFocused();
+  expect((await inPane(onward)).isInside).toBe(true);
   // Focus the person put elsewhere stays there.
   await row(page, "T-22").focus();
   await page.goBack();
   await expect(linked(page).locator('[data-linked="T-1"]')).toContainText("Work of T-1");
   await expect(row(page, "T-22")).toBeFocused();
+});
+
+test("Back to a linked ticket that is in view moves nothing", async ({ page }) => {
+  await openTickets(page, "?ticket=T-20", (planted) => madeOfMany(planted, 14));
+  await page.setViewportSize({ width: 1440, height: 1800 });
+  const first = linked(page).locator('[data-linked="T-12"]');
+  const pressed = first.getByRole("button");
+  await expect(first).toContainText("Work of T-12");
+  // The first row stands in view, and the rows under it still leave the pane something to scroll.
+  const { y, height } = (await first.boundingBox())!;
+  await page.setViewportSize({ width: 1440, height: Math.ceil(y + height) + 80 });
+  await pressed.press("Enter");
+  await expect(opened(page)).toHaveAttribute("data-ticket", "T-12");
+  await page.goBack();
+  await expect(pressed).toBeFocused();
+  expect(await inPane(pressed)).toEqual({ isInside: true, scrolled: 0 });
 });
 
 test("a linked ticket that cannot be shown takes focus on the name that says so", async ({ page }) => {

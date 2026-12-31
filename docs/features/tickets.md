@@ -111,7 +111,7 @@ ticket to ticket, past one that does not have it.
   ticket took up, or a line of another it was made of. Words such as "see T-460" and shared files link nothing. It lists by number what
   the ticket was made of and what that was made of, this ticket, and what took up its lines and what took up theirs, each with
   its state and with what it left or took up. Three stand on each side and a press shows the rest. A press on one opens it
-  with focus on its name, and Back returns to the row that was pressed.
+  with focus on its name, and Back returns to the row that was pressed, in view.
   A deleted ticket keeps its number. Atlas follows the links through at most 40 tickets or for 200 ms, and says where they go on.
 - **A task started in Atlas has its ticket from the press**, with the person's own words as what was asked. It
   says where it may change and when it is done once its agent calls `start_ticket`. Settings › New task turns this off.
