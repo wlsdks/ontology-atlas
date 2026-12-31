@@ -44,17 +44,21 @@ pub(crate) fn between(
 ) -> Result<(), GitFailed> {
     let git = Git { folder, stop };
     for pairs in pairs.chunks(PAIRS_AT_ONCE) {
-        let there = git.those_there(pairs)?;
-        let has = |id: &CommitId| there.contains(id.as_str());
-        let (there, gone): (Vec<_>, Vec<_>) = pairs
-            .iter()
-            .partition(|pair| has(&pair.base) && has(&pair.commit));
-        for pair in gone {
-            told(pair, Between::NotInGit);
+        let pairs = git.with_both(Part::Commit, pairs.iter().collect(), told)?;
+        if !git.compare(&pairs, told)? {
+            // Asked only now: Git has to open each commit for it.
+            let pairs = git.with_both(Part::Tree, pairs, told)?;
+            git.compare_in_halves(&pairs, told)?;
         }
-        git.compare(&there, told)?;
     }
     Ok(())
+}
+
+/// What Git is asked of a commit. A clone without trees has it and not its files' names.
+#[derive(Clone, Copy)]
+enum Part {
+    Commit,
+    Tree,
 }
 
 struct Git<'a> {
@@ -78,30 +82,48 @@ impl Git<'_> {
         }
     }
 
-    /// The commits of `pairs` that Git has with their files' names, which a clone without trees lacks. One
-    /// it lacks would end the comparison of all, or be passed over without a word.
-    fn those_there(&self, pairs: &[Pair]) -> Result<HashSet<String>, GitFailed> {
+    /// Those of `pairs` whose two commits Git has this part of, and tells of the others. One it lacks would
+    /// end the comparison of all, or be passed over without a word.
+    fn with_both<'p>(
+        &self,
+        part: Part,
+        pairs: Vec<&'p Pair>,
+        told: &mut dyn FnMut(&Pair, Between),
+    ) -> Result<Vec<&'p Pair>, GitFailed> {
         let ids: HashSet<&str> = pairs
             .iter()
             .flat_map(|pair| [pair.base.as_str(), pair.commit.as_str()])
             .collect();
-        let asked: String = ids
-            .iter()
-            .flat_map(|id| [id, "^{tree} ", id, "\n"])
-            .collect();
+        let (of_it, kind) = match part {
+            Part::Commit => (" ", "commit "),
+            Part::Tree => ("^{tree} ", "tree "),
+        };
+        let asked: String = ids.iter().flat_map(|id| [id, of_it, id, "\n"]).collect();
         let check = "--batch-check=%(objecttype) %(rest)";
         let rows = self.printed(&["cat-file", check], &asked)?;
-        let there = rows.lines().filter_map(|row| row.strip_prefix("tree "));
-        Ok(there.map(str::to_string).collect())
+        let there: HashSet<&str> = rows
+            .lines()
+            .filter_map(|row| row.strip_prefix(kind))
+            .collect();
+        let has = |id: &CommitId| there.contains(id.as_str());
+        let (there, gone) = pairs
+            .into_iter()
+            .partition(|pair| has(&pair.base) && has(&pair.commit));
+        let gone: Vec<&Pair> = gone;
+        for pair in gone {
+            told(pair, Between::NotInGit);
+        }
+        Ok(there)
     }
 
+    /// False where Git could not compare them all in one run.
     fn compare(
         &self,
         pairs: &[&Pair],
         told: &mut dyn FnMut(&Pair, Between),
-    ) -> Result<(), GitFailed> {
+    ) -> Result<bool, GitFailed> {
         if pairs.is_empty() {
-            return Ok(());
+            return Ok(true);
         }
         // With one parent named, Git takes it for the commit's own. `--always` has it name a commit that
         // changed nothing too. A moved file is its old name gone and its new one come, which is all that is
@@ -126,10 +148,21 @@ impl Git<'_> {
             Err(GitFailed::Run(GitRunError::OutputTooLarge) | GitFailed::Ended(_)) => None,
             printed => Some(printed?),
         };
-        if let Some(all) = printed.and_then(|printed| changed_in_turn(&printed, pairs)) {
-            for (pair, files) in pairs.iter().zip(all) {
-                told(pair, Between::Files(files));
-            }
+        let Some(all) = printed.and_then(|printed| changed_in_turn(&printed, pairs)) else {
+            return Ok(false);
+        };
+        for (pair, files) in pairs.iter().zip(all) {
+            told(pair, Between::Files(files));
+        }
+        Ok(true)
+    }
+
+    fn compare_in_halves(
+        &self,
+        pairs: &[&Pair],
+        told: &mut dyn FnMut(&Pair, Between),
+    ) -> Result<(), GitFailed> {
+        if self.compare(pairs, told)? {
             return Ok(());
         }
         if let [pair] = pairs {
@@ -137,8 +170,8 @@ impl Git<'_> {
             return Ok(());
         }
         let (one, other) = pairs.split_at(pairs.len() / 2);
-        self.compare(one, told)?;
-        self.compare(other, told)
+        self.compare_in_halves(one, told)?;
+        self.compare_in_halves(other, told)
     }
 }
 

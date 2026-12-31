@@ -41,9 +41,10 @@ the 30,000 pairs, with 63,544 moved files, both ways named the same files.
 ## What it can miss, and when to go back
 
 A ticket edited by hand within one millisecond of the last write and to the same length is not read again. A
-ticket without a written `base` has no files here: Atlas writes that commit when it lists the tickets. If a
+ticket that Git lacks the commits of is asked for again at each look, since a fetch may bring them. A ticket
+without a written `base` has no files here: Atlas writes that commit when it lists the tickets. If a
 page needs to know which old name became which new one, pairing has to come back, for the files of that page
-alone.
+alone. Two names that are not UTF-8 and differ only there count as one file.
 
 ## Where the idea came from
 
