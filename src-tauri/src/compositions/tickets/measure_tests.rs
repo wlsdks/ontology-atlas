@@ -3,7 +3,7 @@
 //!
 //! The lines at 1,000 and 30,000 tickets: `how_long_the_lines_take` in place of `tickets::measure_tests`. Read, for
 //! each count, `first`, the longest of the stamps meanwhile and the median of `lines`; and that of `lines, 100 settled`,
-//! which stands beside `lines`, for no earlier build has it. Before the lines could be settled: `0133735140`.
+//! and of `one opened that settles a line`, which stand beside `lines`, for no earlier build has them. Before the lines could be settled: `0133735140`.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -419,6 +419,10 @@ fn lines_measured(count: usize, map: &Path, notes: &[String], folders: &[String]
     println!("  {} of {SETTLED} settled lines", told_of(&ask()));
     say(&format!("{what}, lines, {SETTLED} settled"), || {
         assert_eq!(ask()["kind"], "told");
+    });
+    say(&format!("{what}, one opened that settles a line"), || {
+        let told = shop.told::<TicketOpen>(json!({ "number": "T-1", "map": held_map() }));
+        assert_eq!(told["ticket"]["isLineAwaited"], false, "{told}");
     });
 }
 

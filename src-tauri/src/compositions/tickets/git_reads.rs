@@ -108,9 +108,23 @@ pub(super) fn committed(folder: &Path, base: &str, commit: &str) -> Option<Vec<C
     Some(changed)
 }
 
-/// The commits up to `tips`, made since the second `since`, that a later one took back: by `This reverts commit`,
-/// as Git writes it. One whose taking back was taken back itself is none of them.
-pub(super) fn taken_back(folder: &Path, tips: &[String], since: i64) -> Option<HashSet<String>> {
+/// The commits that later ones took back, by the names those give them: whole, or short as from
+/// `git revert --reference`.
+#[derive(Debug, Default)]
+pub(super) struct TakenBack(HashSet<String>);
+
+/// Git abbreviates to no fewer letters by itself.
+const SHORTEST_NAME: usize = 7;
+
+impl TakenBack {
+    pub(super) fn has(&self, commit: &str) -> bool {
+        self.0.contains(commit) || self.0.iter().any(|name| commit.starts_with(name))
+    }
+}
+
+/// What the commits up to `tips` made since the second `since` took back, by `This reverts commit` as Git
+/// writes it. One whose taking back was taken back itself is none of them.
+pub(super) fn taken_back(folder: &Path, tips: &[String], since: i64) -> Option<TakenBack> {
     if tips.is_empty() {
         return None;
     }
@@ -120,24 +134,27 @@ pub(super) fn taken_back(folder: &Path, tips: &[String], since: i64) -> Option<H
         "-z",
         "--topo-order",
         &since,
+        // Whatever the person's `grep.patternType` is.
+        "--basic-regexp",
         "--grep=^This reverts commit ",
         "--format=%H%n%B",
     ];
     args.extend(tips.iter().map(String::as_str));
     args.push("--");
     let printed = printed(folder, &args)?;
-    let mut taken_back = HashSet::new();
+    let mut taken_back = TakenBack::default();
     // The newest first, so of each it is known by then whether it still holds.
     for commit in printed.split(|byte| *byte == 0) {
         let commit = String::from_utf8_lossy(commit);
         let mut lines = commit.lines();
-        let by = lines.next().unwrap_or_default();
-        if taken_back.contains(by) {
+        if taken_back.has(lines.next().unwrap_or_default()) {
             continue;
         }
         let named = lines.filter_map(|line| line.strip_prefix("This reverts commit "));
-        let named = named.map(|name| name.split(|one: char| !one.is_ascii_hexdigit()).next());
-        taken_back.extend(named.flatten().map(str::to_string));
+        let named =
+            named.filter_map(|name| name.split(|one: char| !one.is_ascii_hexdigit()).next());
+        let named = named.filter(|name| name.len() >= SHORTEST_NAME);
+        taken_back.0.extend(named.map(str::to_string));
     }
     Some(taken_back)
 }

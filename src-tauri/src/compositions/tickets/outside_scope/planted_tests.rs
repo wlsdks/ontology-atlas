@@ -67,6 +67,18 @@ impl Shop {
         shop
     }
 
+    pub(crate) fn does_what_is_held(&self) {
+        let mut works = Vec::new();
+        self.plays(|played| {
+            if let Background::Holds(held) = &mut played.background {
+                works.append(held);
+            }
+        });
+        for work in works {
+            work();
+        }
+    }
+
     /// One commit that changes each of `files`.
     pub(crate) fn change(&self, files: &[&str]) -> Change {
         let base = self.git("shop", &["rev-parse", "HEAD"]);

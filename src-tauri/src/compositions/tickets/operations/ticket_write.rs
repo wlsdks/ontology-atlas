@@ -102,7 +102,14 @@ impl Reads {
             Err(NotYet::Unread(why)) => return refused(TicketActFailure::of_unread(why)),
         };
         let map = line.map.as_ref();
-        let Ok(compared) = Compared::of(&ground.ties, self, map, &ground.tops, now_ms()) else {
+        let Ok(compared) = Compared::of(
+            &ground.ties,
+            self,
+            map,
+            &ground.tops,
+            &ground.files_now,
+            now_ms(),
+        ) else {
             return refused(TicketActFailure::Busy);
         };
         let ends = [&line.from, &line.to].map(PartPlace::from);

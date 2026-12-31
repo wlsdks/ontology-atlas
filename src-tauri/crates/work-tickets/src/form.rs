@@ -84,6 +84,8 @@ const BY: &str = "(by ";
 const UNNAMED: &str = "another agent";
 
 const CONCEPT_UIDS: &str = "concept_uids";
+/// Two places and never a third: a build reads any other count as no line. What more a line is to say takes a key
+/// of its own.
 const MENDS: &str = "mends";
 const SEEN_IN: &str = "seen_in";
 const DONE_WHEN: &str = "Done when";

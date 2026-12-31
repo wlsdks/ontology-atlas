@@ -38,7 +38,7 @@ export const openedOf = (patch: Partial<OpenedTicket> = {}): OpenedTicket => ({
   doneWhen: [],
   found: [],
   did: [],
-  decided: [], from: [], settles: null,
+  decided: [], from: [], settles: null, isLineAwaited: false,
   left: [],
   commits: { base: null, newest: null, newestAt: null, landed: null, made: [] },
   changes: { kind: 'read', total: 0, outside: 0, places: [] },

@@ -307,6 +307,9 @@ impl Reads {
     }
 }
 
+/// A landing may be dated by when it was seen, and taken back before: so many seconds.
+const SEEN_LATE_BY: i64 = 30 * 24 * 60 * 60;
+
 /// Git is asked only where a line was settled in the last days, and once for each place main stands at.
 fn taken_back(asked: &Asked, present: &Present, ties: &Ties) -> HashSet<TicketNumber> {
     let now_ms = now_ms();
@@ -320,8 +323,8 @@ fn taken_back(asked: &Asked, present: &Present, ties: &Ties) -> HashSet<TicketNu
         return HashSet::new();
     };
     let (top, tips) = (asked.store.top(), git.now.main_tips());
-    let commits = (asked.repository).taken_back(top, tips, first.epoch_ms() / 1000);
-    let taken_back = landed.filter(|(_, commit, _)| commits.contains(*commit));
+    let commits = (asked.repository).taken_back(top, tips, first.epoch_ms() / 1000 - SEEN_LATE_BY);
+    let taken_back = landed.filter(|(_, commit, _)| commits.has(commit));
     taken_back.map(|(number, _, _)| number).collect()
 }
 

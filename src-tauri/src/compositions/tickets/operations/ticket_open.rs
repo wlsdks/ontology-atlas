@@ -16,7 +16,8 @@ use crate::compositions::tickets::belongs::{asks_the_map, count_outside, grouped
 use crate::compositions::tickets::git_reads::{Changed, committed_at};
 use crate::compositions::tickets::held::Read;
 use crate::compositions::tickets::keeps_left::also_left_by;
-use crate::compositions::tickets::outside_scope::compared::Compared;
+use crate::compositions::tickets::outside_scope::compared::{Compared, MapGone};
+use crate::compositions::tickets::outside_scope::ties_read::NotYet;
 use crate::compositions::tickets::reads::{Asked, Reads, Tops, now_ms};
 use crate::compositions::tickets::repository::{Present, Stands, base_at, base_of, locked};
 use crate::compositions::tickets::row::{
@@ -100,8 +101,10 @@ pub(crate) struct OpenedTicket {
     /// The left lines of other tickets that it was written from.
     pub(crate) from: Vec<WrittenFrom>,
     /// The line between two parts of the code it was written to settle, as Relations tells it now; `null` too
-    /// where the map does not have one of them any more, and while the tickets are still read.
+    /// where the map does not have one of them any more.
     pub(crate) settles: Option<LineEnds>,
+    /// `settles` cannot be told yet, as the tickets are still read or the map moved: ask again soon.
+    pub(crate) is_line_awaited: bool,
     /// The worktree it is done in; `null` until it is taken.
     pub(crate) folder: Option<String>,
     /// Where the sessions of its agent are told; `null` where Git lists its worktree no more.
@@ -433,8 +436,8 @@ impl Fetches<TicketOpen> for Reads {
                     names.follow(ticket);
                 }
                 let settles = ticket.mends.as_ref();
-                let settles = settles
-                    .and_then(|mends| self.line_of(number, &mends.seen_in, folder, map, budget));
+                let settles =
+                    settles.map(|mends| self.line_of(number, &mends.seen_in, folder, map, budget));
                 let opened = draft.told(self, map, &ticket, settles, markdown, path);
                 TicketOpenOutput::Open {
                     ticket: Box::new(opened),
@@ -458,6 +461,9 @@ fn text_of(path: &Path, most: u64) -> Option<(String, bool)> {
     Some((String::from_utf8_lossy(&bytes).into_owned(), is_cut))
 }
 
+/// The tickets are still read, or the map moved on.
+struct LineAwaited;
+
 /// An opened ticket before the map was asked.
 struct Draft {
     session_place: Option<SessionPlace>,
@@ -472,7 +478,7 @@ struct Draft {
 }
 
 impl Reads {
-    /// The line that the ticket is to settle, as Relations tells it. `None` too while the tickets are still read.
+    /// The line that the ticket is to settle, as Relations tells it.
     fn line_of(
         &self,
         number: TicketNumber,
@@ -480,19 +486,27 @@ impl Reads {
         folder: &str,
         map: Option<&AskedMap>,
         budget: &Budget,
-    ) -> Option<LineEnds> {
-        let ground = self.ground(folder, budget).ok()?.ok()?;
-        let compared = Compared::of(&ground.ties, self, map, &ground.tops, now_ms()).ok()?;
-        let (from, to) = compared.settled_by(number)?;
+    ) -> Result<Option<LineEnds>, LineAwaited> {
+        let ground = match self.ground(folder, budget).map_err(|_late| LineAwaited)? {
+            Ok(ground) => ground,
+            Err(NotYet::Reading(_)) => return Err(LineAwaited),
+            Err(NotYet::Unread(_)) => return Ok(None),
+        };
+        let (ties, files_now) = (&ground.ties, &ground.files_now);
+        let compared = Compared::of(ties, self, map, &ground.tops, files_now, now_ms());
+        let compared = compared.map_err(|MapGone| LineAwaited)?;
+        let Some((from, to)) = compared.settled_by(number) else {
+            return Ok(None);
+        };
         let seen_in = seen_in.iter().map(|number| TicketNamed {
             number: number.to_string(),
             is_there: ground.store.file_of(*number).exists(),
         });
-        Some(LineEnds {
+        Ok(Some(LineEnds {
             from,
             to,
             seen_in: seen_in.collect(),
-        })
+        }))
     }
 
     fn draft_of(
@@ -666,7 +680,7 @@ impl Draft {
         reads: &Reads,
         map: Option<&AskedMap>,
         ticket: &Ticket,
-        settles: Option<LineEnds>,
+        settles: Option<Result<Option<LineEnds>, LineAwaited>>,
         markdown: String,
         path: String,
     ) -> OpenedTicket {
@@ -740,7 +754,8 @@ impl Draft {
             asked: ticket.asked.clone(),
             asked_is: ticket.asked_is.into(),
             from: self.from,
-            settles,
+            is_line_awaited: matches!(settles, Some(Err(LineAwaited))),
+            settles: settles.and_then(Result::ok).flatten(),
             session_place: self.session_place,
             folder: ticket
                 .folder

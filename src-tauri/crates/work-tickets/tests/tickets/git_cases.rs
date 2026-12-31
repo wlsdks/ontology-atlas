@@ -7,7 +7,7 @@ use work_tickets::{
     Addition, AgentNow, Begun, GitFacts, GitNow, GitSays, Ticket, TicketState, state,
 };
 
-use crate::shop::{Shop, commit, commit_with, git, ticket};
+use crate::shop::{Shop, commit, commit_with, git, git_at, ticket};
 
 /// What Atlas does each time it looks: the branch the work moved to, the newest commit made in the work, and the commit of main that
 /// has it, go into the ticket.
@@ -497,6 +497,28 @@ fn work_that_main_was_moved_up_to_landed_when_it_moved_and_not_when_it_was_made(
     let landed = ticket(&shop.store(), 1).landed.expect("main has it");
     let at = landed.at.expect("its time").epoch_ms() / 1000;
     assert_eq!(at, made + 3600);
+}
+
+#[test]
+fn work_that_main_was_moved_up_to_without_a_log_landed_when_it_was_seen_and_once() {
+    let shop = Shop::new();
+    let (main, till) = (shop.main(), shop.till());
+    shop.begin(&till);
+    shop.began_long_ago(1);
+    commit(&till, "mine", "1");
+    let made = git(&till, &["log", "-1", "--format=%ct"]);
+    let made = made.parse::<i64>().expect("seconds") - 3600;
+    git_at(&till, made, &["commit", "-q", "--amend", "--no-edit"]);
+    git(&main, &["merge", "-q", "--ff-only", "till"]);
+    std::fs::remove_file(main.join(".git/logs/refs/heads/main")).expect("a log");
+    look(&shop, 1);
+    let landed = || ticket(&shop.store(), 1).landed.expect("main has it");
+    let seen = landed();
+    let at = seen.at.expect("its time").epoch_ms() / 1000;
+    assert!(at > made + 1800, "{at} {made}");
+    commit(&main, "theirs", "1");
+    look(&shop, 1);
+    assert_eq!(landed(), seen);
 }
 
 #[test]

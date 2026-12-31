@@ -305,9 +305,13 @@ export type OpenedTicket = { row: TicketRow, writtenBy: WrittenBy, asked: string
 from: Array<WrittenFrom>,
 /**
  * The line between two parts of the code it was written to settle, as Relations tells it now; `null` too
- * where the map does not have one of them any more, and while the tickets are still read.
+ * where the map does not have one of them any more.
  */
 settles: LineEnds | null,
+/**
+ * `settles` cannot be told yet, as the tickets are still read or the map moved: ask again soon.
+ */
+isLineAwaited: boolean,
 /**
  * The worktree it is done in; `null` until it is taken.
  */

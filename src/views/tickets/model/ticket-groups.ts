@@ -67,4 +67,3 @@ export function firstTicketOf(groups: readonly TicketGroup[], besides: string | 
   for (const read of groups.flatMap(readsOf)) if (numberOfRead(read) !== besides) return numberOfRead(read);
   return null;
 }
-

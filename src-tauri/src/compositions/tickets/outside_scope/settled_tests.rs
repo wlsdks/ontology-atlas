@@ -7,7 +7,7 @@ use work_tickets::TicketNumber;
 use super::super::planted_tests::{Merged, PAY, concept, folder, planted};
 use crate::compositions::tickets::operations::TicketOpen;
 use crate::compositions::tickets::reads::now_ms;
-use crate::compositions::tickets::shop_tests::{Shop, held_map};
+use crate::compositions::tickets::shop_tests::{Background, Shop, held_map};
 
 const DAY: i64 = 24 * 60 * 60 * 1000;
 const TO_HOOKS: &str = "  - src/pay/\n  - api/webhooks/\n";
@@ -387,6 +387,42 @@ fn without_a_map_nothing_is_offered_while_a_ticket_for_a_concept_stands() {
     std::fs::remove_file(shop.file_of_ticket(41)).unwrap();
     assert_eq!(work(), json!({ "kind": "none" }));
     assert!(ask().is_ok());
+}
+
+#[test]
+fn a_change_is_seen_taken_back_whatever_a_search_of_the_person_looks_like() {
+    for revert in [
+        &["revert", "--no-edit"][..],
+        &["revert", "--no-edit", "--reference"],
+    ] {
+        let shop = Shop::with_background();
+        planted(&shop, "src/pay/", &[]);
+        shop.maps(&[]);
+        settled(&shop, TO_HOOKS, "", 10);
+        shop.git("shop", &["config", "grep.patternType", "fixed"]);
+        shop.git("shop", &[revert, &["HEAD"]].concat());
+        assert_eq!(only(&shop.outside()).2, json!({ "kind": "none" }));
+    }
+}
+
+#[test]
+fn an_opened_ticket_says_that_its_line_is_still_read() {
+    let shop = Shop::with_background();
+    planted(&shop, "src/pay/", &[]);
+    shop.maps(&[]);
+    settled(&shop, TO_HOOKS, "", 10);
+    shop.plays(|played| played.background = Background::Holds(Vec::new()));
+    let ask = || {
+        let asked = json!({ "number": "T-50", "map": held_map() });
+        let ticket = shop.told::<TicketOpen>(asked)["ticket"].take();
+        (
+            ticket["settles"]["from"].clone(),
+            ticket["isLineAwaited"].clone(),
+        )
+    };
+    assert_eq!(ask(), (Value::Null, json!(true)));
+    shop.does_what_is_held();
+    assert_eq!(ask(), (folder("src/pay"), json!(false)));
 }
 
 #[test]

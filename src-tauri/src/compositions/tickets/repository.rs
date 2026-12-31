@@ -64,7 +64,7 @@ pub(super) struct Repository {
     pub(super) uncommitted: Mutex<Kept>,
     pub(super) ties: Arc<TiesRead>,
     /// What main took back, while it stands at these commits.
-    taken_back: Mutex<Option<(TakenBackAt, Arc<HashSet<String>>)>>,
+    taken_back: Mutex<Option<(TakenBackAt, Arc<TakenBack>)>>,
 }
 
 /// The newest commits of main, and since when they were looked through.
@@ -407,14 +407,8 @@ impl Repository {
         Some(read)
     }
 
-    /// The commits between the two, read again only for another two.
     /// The commits of main that main took back again since `since`, in seconds; none where Git does not tell.
-    pub(super) fn taken_back(
-        &self,
-        top: &Path,
-        tips: &[String],
-        since: i64,
-    ) -> Arc<HashSet<String>> {
+    pub(super) fn taken_back(&self, top: &Path, tips: &[String], since: i64) -> Arc<TakenBack> {
         let at = (tips.to_vec(), since);
         if let Some((of, known)) = locked(&self.taken_back).as_ref()
             && *of == at
@@ -429,6 +423,7 @@ impl Repository {
         read
     }
 
+    /// The commits between the two, read again only for another two.
     pub(super) fn made_between(
         &self,
         top: &Path,
