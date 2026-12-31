@@ -17,7 +17,7 @@ import type { TicketWords } from '../use-ticket-words';
 import { AllParts } from './AllParts';
 import { FewTickets } from './FewTickets';
 import { LeftAgain, LeftAgainRows } from './LeftAgain';
-import { LineRows } from './LineRows';
+import { CalmerRows, LineRows } from './LineRows';
 import { OpenedLine } from './OpenedLine';
 import { OpenedPart } from './OpenedPart';
 import { OutsideHead } from './OutsideHead';
@@ -56,7 +56,8 @@ export function Relations({ root, map, stamp, keeps, asked, words, unread, onSho
   const outside = useTicketsOutsideScope(root, map, stamp);
   const { last } = outside;
   const told = last?.told ?? null;
-  const { numbered, weaker } = useMemo(() => linesOf(told), [told]);
+  const { numbered, weaker, calmer } = useMemo(() => linesOf(told), [told]);
+  const unnumbered = useMemo(() => [...weaker, ...calmer], [weaker, calmer]);
   const opened = openedRelation(asked, told, keeps);
   const behind = useTicketsOfLine(root, askedOf(opened), last?.map ?? null, stamp);
   const names = useRelationWords(words, told);
@@ -84,18 +85,19 @@ export function Relations({ root, map, stamp, keeps, asked, words, unread, onSho
           <div ref={list} data-testid="tickets-relations-list" style={isStacked ? undefined : scrollEdgeMask(edges)} className="flex w-90 min-w-0 flex-none flex-col overflow-y-auto overscroll-contain pb-5 pt-1 [scrollbar-width:none] @max-fold/page:w-full @max-fold/page:overflow-visible @wide/page:w-100 @min-[1540px]/page:w-110 @min-[1840px]/page:w-120">
             {last && !isStage ? <OutsideHead last={last} isStale={outside.isStale} names={names} /> : null}
             {numbered.length > 0 ? <LineRows numbered={numbered} weaker={weaker} label={t('title')} opened={opened?.kind === 'line' ? opened.key : null} pointed={pointed} names={names} onPress={pressLine} onPoint={setPointed} /> : null}
+            {calmer.length > 0 ? <CalmerRows lines={calmer} opened={opened?.kind === 'line' ? opened.key : null} pointed={pointed} names={names} onPress={pressLine} onPoint={setPointed} /> : null}
             {keeps.groups.length > 0 ? <LeftAgainRows groups={keeps.groups} opened={isGroup ? opened.group : undefined} onChoose={(about) => press('group', about)} /> : null}
           </div>
           <Area ref={area} left="fold" right="sheet" data-testid="tickets-relations-page" className="atlas-scroll-quiet relative flex-1 overflow-y-auto @max-fold/page:flex-none @max-fold/page:overflow-visible">
             {stage ? <div className={PAGE_STAGE_FILL}>{stage}</div> : (
               <>
-                {kind === 'lines' && !isGroup ? <Picture numbered={numbered} weaker={weaker} chosen={opened} pointed={pointed} names={names} onLine={pressLine} onPart={pressPart} onPoint={setPointed} /> : null}
+                {kind === 'lines' && !isGroup ? <Picture numbered={numbered} weaker={unnumbered} chosen={opened} pointed={pointed} names={names} onLine={pressLine} onPart={pressPart} onPoint={setPointed} /> : null}
                 <div className="px-6 pb-10 pt-5 @wide/page:px-10 @wide/page:pt-5.5">
                   <div className="relative mx-auto w-full @min-[1540px]/page:max-w-[960px]">
                     {opened ? <CloseButton label={t('close')} title={t('close')} data-testid="tickets-relations-close" onClick={close} className="absolute right-0 top-0 z-10 -mt-1" /> : null}
                     {isGroup ? <LeftAgain key={opened.key} group={opened.group} root={root} onOpen={onOpen} onMade={onMade} onSettle={settling} />
                     : told === null ? null
-                    : opened?.kind === 'line' ? <OpenedLine key={opened.key} line={opened.line} tickets={behind} names={names} onOpen={onOpen} />
+                    : opened?.kind === 'line' ? <OpenedLine key={opened.key} line={opened.line} root={root} map={last?.map ?? null} hasMap={told.map === 'read'} tickets={behind} names={names} onOpen={onOpen} onWritten={outside.askAgain} />
                     : opened?.kind === 'part' ? <OpenedPart key={opened.key} part={opened.part} lines={[...numbered, ...weaker]} isJudged={kind !== 'too-many-without-scope'} fewestTickets={told.fewestTickets} tickets={behind} names={names} onLine={pressLine} onOpen={onOpen} />
                     : told.standing.kind === 'few' ? <FewTickets tickets={told.standing.tickets} names={names} onOpen={onOpen} />
                     : <AllParts parts={told.parts} numbered={numbered} names={names} text={text} onText={setText} onPart={pressPart} />}
@@ -133,7 +135,7 @@ function useSaid(opened: OpenedRelation | null, { last, progress }: OutsideScope
   // What is opened is told itself, and the answer is not told after it.
   const waits = opened === null && (progress !== null || hasWaited);
   if (waits !== hasWaited) setHasWaited(waits);
-  if (opened?.kind === 'line') return names.said(opened.line);
+  if (opened?.kind === 'line') return names.saidOfRow({ ...opened.line, number: null });
   if (opened?.kind === 'part') return `${names.nameOf(opened.part.place).text}, ${t('ofPart', { n: opened.part.tickets })}`;
   if (opened || !hasWaited || last === null) return '';
   return answerOf(last.told, t);

@@ -63,7 +63,22 @@
     "last": "The last one was merged on {day}",
     "toList": "Show the list",
     "readingGit": "Asking Git what each ticket changed",
-    "close": "Close"
+    "close": "Close",
+    "onIt": "{ticket} · {state}",
+    "since": "Since <press>{ticket}</press>, {k, number} of {n, number}",
+    "sinceNone": "No ticket for {a} since <press>{ticket}</press>",
+    "sinceNoneHere": "No ticket with this scope since {ticket}",
+    "calmer": "Calmer now",
+    "calmerSays": "Fewer than one in three did this since their ticket was merged.",
+    "putOnMap": "Put on the map",
+    "link": "Link on the map",
+    "takeApart": "Take the code apart",
+    "putOnMapAsked": "Tickets for {a} often change {b} too, and no concept on the map covers it. Read the code there, add a concept for it, and link the two.",
+    "linkAsked": "Tickets for {a} often change {b} too. Find out why, and write on the map how the two depend on each other.",
+    "takeApartAsked": "Tickets for {a} often change {b} too. Find out why, and change the code so that work on one no longer has to touch the other.",
+    "holds": "{n, plural, one {The ticket also names both places and the ticket that changed them.} other {The ticket also names both places and the # newest tickets that changed them.}}",
+    "lineGone": "This is no longer on the list, so no ticket was written. Your words are still here.",
+    "lineTaken": "There is a ticket for this already. Your words are still here."
   },
   "row": {
     "outside": "{count, plural, one {# file outside} other {# files outside}}",
@@ -419,5 +434,10 @@
     "none": "No ticket is about this concept.",
     "failed": "These tickets could not be read. Atlas will try again shortly.",
     "map": "Show on the map"
+  },
+  "settles": {
+    "title": "What this ticket is to settle",
+    "said": "Tickets for {a} often changed {b} too.",
+    "show": "Show in Relations"
   }
 }

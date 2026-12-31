@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import type { LeftInTicket, OpenedTicket } from '@/shared/contract/tickets';
+import type { LeftInTicket, LineEnds, OpenedTicket } from '@/shared/contract/tickets';
 import { cn } from '@/shared/lib/cn';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { settleLines, writeTicket } from '@/shared/lib/tickets/ticket-acts';
@@ -10,8 +10,10 @@ import { AuthoredText } from '@/shared/ui/authored-text/authored-text';
 import { TextPress } from '@/shared/ui/controls/text-press';
 
 import { leftLines, type OpenLeft } from '../../model/left-lines';
+import { lineKeyOf } from '../../model/relations/place-key';
 import { useIsThere, type TicketsRead } from '../../model/use-is-there';
 import { ByAgent } from '../TicketMarks';
+import { useRelationWords } from '../relations/use-relation-words';
 import type { TicketWords } from '../use-ticket-words';
 
 const TERTIARY = 'text-[color:var(--color-text-tertiary)]';
@@ -61,14 +63,15 @@ export function WhatIsLeft({ ticket, list, root, onSeeAll, onOpen }: LeftProps) 
   );
 }
 
-/** What was done and why, and the lines of other tickets this one was made of. */
-export function BelowTicket({ ticket, words, onOpen }: { ticket: OpenedTicket; words: TicketWords; onOpen: (number: string) => void }) {
+/** What was done and why, and what this ticket was made of: lines of other tickets, or what Relations showed. */
+export function BelowTicket({ ticket, words, onOpen, onSeeLine }: { ticket: OpenedTicket; words: TicketWords; onOpen: (number: string) => void; onSeeLine: (line: string) => void }) {
   const hasWhy = ticket.did.length + ticket.decided.length + ticket.found.length > 0;
-  if (!hasWhy && ticket.from.length === 0) return null;
+  if (!hasWhy && ticket.from.length === 0 && ticket.settles === null) return null;
   return (
     <div className="mt-7 grid gap-y-7">
       {hasWhy ? <Why ticket={ticket} words={words} /> : null}
       {ticket.from.length > 0 ? <WrittenFrom ticket={ticket} onOpen={onOpen} /> : null}
+      {ticket.settles ? <Settles line={ticket.settles} words={words} onSeeLine={onSeeLine} /> : null}
     </div>
   );
 }
@@ -180,6 +183,20 @@ function Rest({ of: { length }, isWhole, onPress }: { of: readonly unknown[]; is
       <TextPress aria-expanded={isWhole} onClick={onPress}>{isWhole ? t('whyLess') : t('whyMore', { count: hidden })}</TextPress>
     </div>
   ) : null;
+}
+
+/** The two places other tickets often changed together, which this one is to settle. */
+function Settles({ line, words, onSeeLine }: { line: LineEnds; words: TicketWords; onSeeLine: (line: string) => void }) {
+  const t = useTranslations('tickets.settles');
+  const names = useRelationWords(words, null);
+  return (
+    <Part id="ticket-settles" title={t('title')}>
+      <p data-testid="ticket-settles" className={cn('break-words pb-3 pt-2.75 text-body-lg leading-body-lg', RULE)}>
+        {t('said', { a: names.inSentence(line.from), b: names.inSentence(line.to) })}
+        <TextPress className="ml-3" onClick={() => onSeeLine(lineKeyOf(line))}>{t('show')}</TextPress>
+      </p>
+    </Part>
+  );
 }
 
 /** The lines other tickets left that this one was made of, as they were written there. */

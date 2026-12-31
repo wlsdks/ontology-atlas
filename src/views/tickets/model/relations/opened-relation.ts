@@ -14,14 +14,16 @@ export interface ListedLine extends ScopeLine {
 /** The one thing the tab has open. */
 export type OpenedRelation = { kind: 'line'; key: string; line: ListedLine } | { kind: 'part'; key: string; part: Part } | { kind: 'group'; key: string; group: LeftGroup };
 
-export function linesOf(told: OutsideScopeTold | null): { numbered: ListedLine[]; weaker: ListedLine[] } {
-  if (told?.standing.kind !== 'lines') return { numbered: [], weaker: [] };
-  const { lines, weaker } = told.standing;
+export function linesOf(told: OutsideScopeTold | null): { numbered: ListedLine[]; weaker: ListedLine[]; calmer: ListedLine[] } {
+  const { lines, weaker } = told?.standing.kind === 'lines' ? told.standing : { lines: [], weaker: [] };
   return {
     numbered: lines.map((line, at) => ({ ...line, key: lineKeyOf(line), number: at + 1 })),
-    weaker: weaker.map((line) => ({ ...line, key: lineKeyOf(line), number: null })),
+    weaker: weaker.map(unnumbered),
+    calmer: (told?.calmer ?? []).map(unnumbered),
   };
 }
+
+const unnumbered = (line: ScopeLine): ListedLine => ({ ...line, key: lineKeyOf(line), number: null });
 
 /**
  * What the address names, where the answer has it: a line or a part that is gone, and a group that was settled,
@@ -29,8 +31,8 @@ export function linesOf(told: OutsideScopeTold | null): { numbered: ListedLine[]
  */
 export function openedRelation({ line, part, about, view }: TicketsSearch, told: OutsideScopeTold | null, { groups }: KeepsBeingLeft): OpenedRelation | null {
   if (line !== undefined) {
-    const { numbered, weaker } = linesOf(told);
-    const found = [...numbered, ...weaker].find(({ key }) => key === line);
+    const { numbered, weaker, calmer } = linesOf(told);
+    const found = [...numbered, ...weaker, ...calmer].find(({ key }) => key === line);
     return found ? { kind: 'line', key: line, line: found } : null;
   }
   if (part !== undefined) {

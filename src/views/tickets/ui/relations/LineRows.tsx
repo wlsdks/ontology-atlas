@@ -9,6 +9,9 @@ import { areaRowClass } from '@/shared/ui/surfaces/area';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import type { ListedLine } from '../../model/relations/opened-relation';
+import { standingOf } from '../../model/ticket-standing';
+import { GroupHead, LIST_SAYS } from '../list/TicketList';
+import { StandingMark } from '../Standing';
 import { Fold } from './Fold';
 import { FOCUS, LineTag, PlaceName, SECONDARY, TERTIARY } from './marks';
 import type { RelationWords } from './use-relation-words';
@@ -60,9 +63,24 @@ export function LineRows({ numbered, weaker, label, ...rows }: LineRowsProps & {
   );
 }
 
+/** The lines that a ticket settled and that seldom come up since. */
+export function CalmerRows({ lines, ...rows }: LineRowsProps & { lines: readonly ListedLine[] }) {
+  const t = useTranslations('tickets.relations');
+  return (
+    <>
+      <GroupHead name={t('calmer')} />
+      <p className={cn(LIST_SAYS, 'pb-2.5')}>{t('calmerSays')}</p>
+      <RowList label={t('calmer')} testId="tickets-relations-calmer" className="gap-1 pl-2">
+        {lines.map((line) => <LineRow key={line.key} line={line} {...rows} />)}
+      </RowList>
+    </>
+  );
+}
+
 function LineRow({ line, opened, pointed, names, onPress, onPoint }: LineRowsProps & { line: ListedLine }) {
   const t = useTranslations('tickets.relations');
-  const { key, number, from, to, changed, of } = line;
+  const { key, number, from, to, changed, of, work } = line;
+  const came = names.workSaid(line);
   const isOpened = key === opened;
   return (
     <li>
@@ -92,6 +110,12 @@ function LineRow({ line, opened, pointed, names, onPress, onPoint }: LineRowsPro
           <ArrowRight aria-hidden size={ICON_SIZE.sm} className="flex-none" />
           <PlaceName name={names.shortOf(to)} pathClassName="text-code leading-body" />
         </span>
+        {came === null ? null : (
+          <span data-line-work={work.kind} className={cn('col-start-2 flex h-5 min-w-0 items-center gap-1.75 text-body leading-body tabular-nums', SECONDARY)}>
+            {work.kind === 'on-it' ? <StandingMark standing={standingOf(work.row)} /> : null}
+            <span className="truncate" title={came}>{came}</span>
+          </span>
+        )}
       </button>
     </li>
   );

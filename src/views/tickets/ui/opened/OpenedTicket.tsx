@@ -53,12 +53,13 @@ interface OpenedTicketProps extends AloneProps {
   list: TicketsRead;
   question: Question | null;
   onSeeAll: (about: string) => void;
+  onSeeLine: (line: string) => void;
   onOpen: (number: string) => void;
   onAgain: (asked: string) => void;
 }
 
 /** One ticket that somebody took: what its agent does now or waits for, and under it the plan and what came of it, the last quarter of an hour, and all that happened. */
-export function OpenedTicket({ opensGit, list, question, onSeeAll, onOpen, onAgain, ...alone }: OpenedTicketProps) {
+export function OpenedTicket({ opensGit, list, question, onSeeAll, onSeeLine, onOpen, onAgain, ...alone }: OpenedTicketProps) {
   const { ticket, root, words } = alone;
   const { row } = ticket;
   const isTearing = useTears(row.state);
@@ -75,7 +76,7 @@ export function OpenedTicket({ opensGit, list, question, onSeeAll, onOpen, onAga
             {row.state === 'gone' ? <Gone {...alone} onAgain={onAgain} /> : <TicketPaper ticket={ticket} isTearing={isTearing} words={words} />}
             {told === 'told' ? <ChecksSinceEdit files={files} steps={steps} /> : null}
             <WhatIsLeft ticket={ticket} list={list} root={root} onSeeAll={onSeeAll} onOpen={onOpen} />
-            <BelowTicket ticket={ticket} words={words} onOpen={onOpen} />
+            <BelowTicket ticket={ticket} words={words} onOpen={onOpen} onSeeLine={onSeeLine} />
           </>
         }
         activity={told === 'not-told' ? null : <ActivityStrip steps={steps} files={files} isRead={told === 'told'} />}

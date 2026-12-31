@@ -1,27 +1,29 @@
 import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import type { WidenedFor } from '@/shared/contract/tickets';
+import type { AskedMap, WidenedFor } from '@/shared/contract/tickets';
 import { cn } from '@/shared/lib/cn';
 import type { TicketsOfLine } from '@/shared/lib/tickets/use-tickets-of-line';
 import { AuthoredText } from '@/shared/ui/authored-text/authored-text';
 import { TextPress } from '@/shared/ui/controls/text-press';
 
 import type { ListedLine } from '../../model/relations/opened-relation';
+import { LineWork } from './LineWork';
 import { HEAD_IN_OPENED, OPENED_HEAD, PRIMARY, TERTIARY } from './marks';
 import { BeforeTickets, TICKET_GRID, TicketsBehind, useWaitSaid } from './TicketsBehind';
 import type { RelationWords } from './use-relation-words';
 
 const REASONS_AT_FIRST = 3;
 
-/** One line in words: how many tickets went that way, why some widened their scope for it, and all of them. */
-export function OpenedLine({ line, tickets, names, onOpen }: { line: ListedLine; tickets: TicketsOfLine; names: RelationWords; onOpen: (number: string) => void }) {
+/** One line in words: how many tickets went that way, what is done about it, why some widened their scope for it, and all of them. */
+export function OpenedLine({ line, root, map, hasMap, tickets, names, onOpen, onWritten }: { line: ListedLine; root: string; map: AskedMap | null; hasMap: boolean; tickets: TicketsOfLine; names: RelationWords; onOpen: (number: string) => void; onWritten: () => void }) {
   const t = useTranslations('tickets.relations');
   const { read, unread, readMore } = tickets;
   const isWaitSaid = useWaitSaid(read === null && unread === null);
   return (
     <>
       <h2 tabIndex={-1} data-opened-head className={cn(OPENED_HEAD, 'pr-10')}>{names.saidRich(line)}</h2>
+      <LineWork line={line} root={root} map={map} hasMap={hasMap} names={names} onOpen={onOpen} onWritten={onWritten} />
       <BeforeTickets tickets={tickets} isWaitSaid={isWaitSaid} />
       {read && !isWaitSaid ? (
         <>

@@ -63,7 +63,22 @@
     "last": "最后一张工单合并于 {day}",
     "toList": "显示列表",
     "readingGit": "正在用 Git 确认每张工单改动了什么",
-    "close": "关闭"
+    "close": "关闭",
+    "onIt": "{ticket} · {state}",
+    "since": "<press>{ticket}</press> 之后，{n, number} 张中 {k, number} 张",
+    "sinceNone": "<press>{ticket}</press> 之后没有范围是 {a} 的工单",
+    "sinceNoneHere": "{ticket} 之后没有此范围的工单",
+    "calmer": "已经减少的位置",
+    "calmerSays": "工单合并后，同时改动那里的工单不到三分之一。",
+    "putOnMap": "添加到地图",
+    "link": "在地图上连接",
+    "takeApart": "拆分代码",
+    "putOnMapAsked": "范围是 {a} 的工单经常也改动 {b}，而地图上没有对应的概念。请阅读那里的代码，添加概念，并把两者连接起来。",
+    "linkAsked": "范围是 {a} 的工单经常也改动 {b}。请查明原因，并在地图上写明两者如何相互依赖。",
+    "takeApartAsked": "范围是 {a} 的工单经常也改动 {b}。请查明原因，并拆分代码，让改动其中一处时不必再改另一处。",
+    "holds": "工单还会写下这两个位置，以及同时改动它们的最新 {n, number} 张工单的编号。",
+    "lineGone": "列表中已没有这一项，所以没有创建工单。你写的话还在。",
+    "lineTaken": "这里已经有工单了。你写的话还在。"
   },
   "row": {
     "outside": "范围外文件 {count}",
@@ -419,5 +434,10 @@
     "none": "没有工单涉及这个概念。",
     "failed": "没能读取这些工单，稍后会再试。",
     "map": "在地图上查看"
+  },
+  "settles": {
+    "title": "这张工单要解决的事",
+    "said": "范围是 {a} 的工单经常也改动了 {b}。",
+    "show": "在关系中查看"
   }
 }

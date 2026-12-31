@@ -25,7 +25,7 @@ afterEach(() => {
 
 const MAP: AskedMap = { openId: 1, revision: 1, look: 0 };
 const told = (compared: number): TicketsOutsideScopeOutput => ({
-  kind: 'told', standing: { kind: 'no-line' }, parts: [], map: 'read', fewestTickets: 8, isKept: true,
+  kind: 'told', standing: { kind: 'no-line' }, parts: [], map: 'read', fewestTickets: 8, isKept: true, calmer: [],
   basis: { days: 90, merged: compared, compared, withoutScope: 0, needsMap: 0, notReadable: 0, openTickets: 0, lastMergedAt: null },
 });
 const reading = (read: number): TicketsOutsideScopeOutput => ({ kind: 'reading', progress: { read, of: 30_000 } });

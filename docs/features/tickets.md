@@ -156,6 +156,20 @@ again, the cross or Escape closes it. A ticket opens in List, and Back leads to 
 The address names a line by its two places, not by its number, which can change; one that is
 no line any more opens the tab without it.
 
+**An opened line leads to one ticket.** Under its sentence stands what can be done: *Put on the map*, where
+the place that changed too has no concept, or *Link on the map*, where it has one, and *Take the code apart*;
+without a readable map the last one alone. A press shows the ticket that would be written, in
+words that can be changed, and says what it will name besides: both places and the newest tickets that changed
+them, 20 at most. Nothing is written until **Make a ticket**, and two quick presses write one. The person stays
+on the line. If it could not be written, if the line is gone, or if a ticket was made elsewhere meanwhile, that is said and the words stay.
+
+**The line then tells what came of it.** It names its ticket with the ticket's state, and offers nothing more. If the ticket
+is deleted or its branch is gone, the acts come back. Once main has the ticket, the line says *Since T-812, 1 of 9*: the
+same count over the tickets begun after that. It stays for 90 days whatever the limits say of it. From 8 tickets
+on, fewer than a third moves it to a list of its own, **Calmer now**; a third or more brings the acts back.
+A ticket that nobody merged keeps its line for 90 days from the day it was written.
+The ticket says under *What this ticket is to settle* which two places it is about, and leads back to the line.
+
 Under the heading stands how many tickets this rests on, and how many could not be compared
 and why. Where there are too few to tell, the tab shows the merged tickets one by one, each
 with its scope and what it changed outside. It also says so where nothing stands out, where

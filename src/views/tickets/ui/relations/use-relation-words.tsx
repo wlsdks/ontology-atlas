@@ -6,6 +6,7 @@ import type { PartPlace, ScopeLine } from '@/shared/contract/tickets';
 import { foldersApart } from '../../model/relations/folders-apart';
 import type { ListedLine, OutsideScopeTold } from '../../model/relations/opened-relation';
 import { keyOf } from '../../model/relations/place-key';
+import { standingOf } from '../../model/ticket-standing';
 import type { TicketWords } from '../use-ticket-words';
 
 export interface PlaceNamed {
@@ -21,6 +22,7 @@ const FOLDER_IN_SENTENCE = 'inline-block max-w-full break-words font-mono text-t
 /** What the places, the lines and the days of Relations are called. */
 export function useRelationWords(words: TicketWords, told: OutsideScopeTold | null) {
   const t = useTranslations('tickets.relations');
+  const standings = useTranslations('tickets.standing');
   const format = useFormatter();
   const nameOf = (place: PartPlace): PlaceNamed => {
     const name = words.place(place);
@@ -31,15 +33,28 @@ export function useRelationWords(words: TicketWords, told: OutsideScopeTold | nu
   const values = ({ from, to, changed, of }: ScopeLine) => ({ a: inSentence(nameOf(from)), b: inSentence(nameOf(to)), k: changed, n: of });
   const asItIs = (chunks: string) => chunks;
   const said = (line: ScopeLine): string => t.markup('said', { ...values(line), from: asItIs, to: asItIs });
+  /** What came of a line, `null` where nobody had anything done about it. */
+  const workSaid = ({ work }: ScopeLine): string | null => {
+    if (work.kind === 'on-it') return t('onIt', { ticket: work.row.number, state: standings(standingOf(work.row)) });
+    if (work.kind === 'none') return null;
+    return work.of === 0 ? t('sinceNoneHere', { ticket: work.ticket }) : t.markup('since', { ticket: work.ticket, k: work.changed, n: work.of, press: asItIs });
+  };
   return {
     nameOf,
+    workSaid,
+    /** The same for the opened line, with its ticket drawn by `ticket`. */
+    sinceRich: ({ from, work }: ScopeLine, ticket: (chunks: ReactNode) => ReactNode): ReactNode => {
+      if (work.kind !== 'since') return null;
+      const drawn = { ticket: work.ticket, press: ticket };
+      return work.of === 0 ? t.rich('sinceNone', { ...drawn, a: inSentence(nameOf(from)) }) : t.rich('since', { ...drawn, k: work.changed, n: work.of });
+    },
     /** For a row or a box, which may cut it. */
     shortOf: (place: PartPlace): PlaceNamed => ({ ...nameOf(place), short: shortNames.get(keyOf(place)) }),
     inSentence: (place: PartPlace) => inSentence(nameOf(place)),
     /** The whole sentence of a line, for a voice. */
     said,
     /** The same in a list, after the number its row shows. */
-    saidOfRow: (line: ListedLine): string => (line.number === null ? said(line) : `${line.number}. ${said(line)}`),
+    saidOfRow: (line: ListedLine): string => [line.number === null ? said(line) : `${line.number}. ${said(line)}`, workSaid(line)].filter(Boolean).join('. '),
     /** The same with its folders in their own letters. */
     saidRich: (line: ScopeLine): ReactNode => {
       const drawn = (place: PartPlace) => {
@@ -59,10 +74,10 @@ export function useRelationWords(words: TicketWords, told: OutsideScopeTold | nu
 /** The folders that stand beside each other: the ends of the lines, or the places of a few tickets. */
 function foldersInRows(told: OutsideScopeTold | null): string[] {
   const standing = told?.standing;
-  const places = standing?.kind === 'lines' ? [...standing.lines, ...standing.weaker].flatMap(({ from, to }) => [from, to])
-    : standing?.kind === 'few' ? standing.tickets.flatMap(({ meantFor, wentTo }) => [...meantFor, ...(wentTo ?? []).map(({ place }) => place)])
+  const lines = [...(standing?.kind === 'lines' ? [...standing.lines, ...standing.weaker] : []), ...(told?.calmer ?? [])];
+  const few = standing?.kind === 'few' ? standing.tickets.flatMap(({ meantFor, wentTo }) => [...meantFor, ...(wentTo ?? []).map(({ place }) => place)])
     : [];
-  return places.filter(({ kind }) => kind === 'folder').map(keyOf);
+  return [...lines.flatMap(({ from, to }) => [from, to]), ...few].filter(({ kind }) => kind === 'folder').map(keyOf);
 }
 
 export type RelationWords = ReturnType<typeof useRelationWords>;

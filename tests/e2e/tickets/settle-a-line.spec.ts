@@ -1,0 +1,169 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import type { TicketRow } from "../../../src/shared/contract/tickets";
+import { openTickets } from "./open-tickets";
+import { outsideAnswers, settledLines } from "./outside-answers";
+import type { PlantedTickets } from "./ticket-fakes";
+
+/** A line of Relations leads to one ticket, and tells what came of it. */
+
+const TAB = "?tab=relations";
+const openLines = (page: Page, change: (planted: PlantedTickets) => void = () => {}, width?: number) => openTickets(page, TAB, (planted) => {
+  planted.outside = outsideAnswers(Date.now()).lines;
+  change(planted);
+}, width);
+const rowOf = (planted: PlantedTickets, number: string): TicketRow => {
+  const read = planted.list.kind === "read" ? planted.list.rows.find((each) => each.kind === "ticket" && each.row.number === number) : undefined;
+  if (read?.kind !== "ticket") throw new Error(`${number} is planted`);
+  return read.row;
+};
+const withSettled = (planted: PlantedTickets) => { planted.outside = settledLines(Date.now(), rowOf(planted, "T-23")); };
+const ticketsOf = ({ list }: PlantedTickets) => (list.kind === "read" ? list.rows.length : 0);
+
+const line = (page: Page, number: number) => page.getByTestId("tickets-relations-lines").getByRole("button", { name: `${number}. ` });
+const calmer = (page: Page) => page.getByTestId("tickets-relations-calmer").getByRole("button");
+const act = (page: Page, name: "putOnMap" | "link" | "takeApart") => page.getByTestId(`tickets-line-act-${name}`);
+const anyAct = (page: Page) => page.locator('[data-testid^="tickets-line-act-"]');
+const draft = (page: Page) => page.getByTestId("tickets-line-draft");
+const words = (page: Page) => draft(page).getByRole("textbox");
+const make = (page: Page) => draft(page).getByRole("button", { name: "Make a ticket" });
+const settling = (page: Page) => page.getByTestId("tickets-line-ticket");
+const failure = (page: Page) => page.getByTestId("tickets-line-failure");
+
+async function leaveAndReturn(page: Page) {
+  await page.getByTestId("app-nav-rail-item-git").click();
+  await expect(page.getByTestId("tickets")).toBeHidden();
+  await page.getByTestId("app-nav-rail-item-tickets").click();
+  await expect(page.getByTestId("tickets-relations")).toBeVisible();
+}
+
+test("the act says what the ticket will hold, writes one of two quick presses, and stays on the line, which names it", async ({ page }) => {
+  const { planted } = await openLines(page);
+  const before = ticketsOf(planted);
+  await line(page, 3).click();
+  await expect(anyAct(page)).toHaveText(["Link on the map", "Take the code apart"]);
+  await line(page, 1).click();
+  await expect(anyAct(page)).toHaveText(["Put on the map", "Take the code apart"]);
+  await act(page, "putOnMap").click();
+  await expect(words(page)).toBeFocused();
+  await expect(words(page)).toHaveValue("Tickets for “Checkout” often change src/mail/ too, and no concept on the map covers it. Read the code there, add a concept for it, and link the two.");
+  await expect(draft(page)).toContainText("names both places and the 7 newest tickets");
+  await words(page).fill("Name the mail folder on the map.");
+  expect(ticketsOf(planted), "nothing is written without the press").toBe(before);
+  await make(page).dblclick();
+  await expect(settling(page)).toHaveText("T-25 Not begun");
+  await expect(settling(page)).toBeFocused();
+  await expect(anyAct(page)).toHaveCount(0);
+  await expect(line(page, 1)).toHaveAccessibleName(/T-25 · Not begun$/);
+  expect(ticketsOf(planted)).toBe(before + 1);
+  expect(rowOf(planted, "T-25").title).toBe("Name the mail folder on the map.");
+});
+
+test("its ticket opens in List, says what it is to settle, and both ways lead back to the line, twice", async ({ page }) => {
+  await openLines(page);
+  await line(page, 1).click();
+  await act(page, "takeApart").click();
+  await make(page).click();
+  for (let round = 0; round < 2; round += 1) {
+    await settling(page).click();
+    await expect(page.getByTestId("ticket-open")).toHaveAttribute("data-ticket", "T-25");
+    await expect(page.locator('p[data-testid="ticket-settles"]')).toContainText("Tickets for “Checkout” often changed src/mail/ too.");
+    if (round === 0) await page.goBack();
+    else await page.getByRole("button", { name: "Show in Relations" }).click();
+    await expect(line(page, 1)).toHaveAttribute("aria-pressed", "true");
+    await expect(settling(page)).toHaveText("T-25 Not begun");
+  }
+});
+
+test("typed words outlast a failure, a visit elsewhere and Cancel, and are not spent on another act", async ({ page }) => {
+  const { planted } = await openLines(page, (each) => { each.refusesWrite = "ticket-not-saved"; });
+  const before = ticketsOf(planted);
+  await line(page, 1).click();
+  await act(page, "takeApart").click();
+  await words(page).fill("Split the mail from the checkout.");
+  await make(page).click();
+  await expect(failure(page)).toHaveText("The ticket was not written. Your words are still here.");
+  await expect(words(page)).toHaveValue("Split the mail from the checkout.");
+  await leaveAndReturn(page);
+  await expect(words(page)).toHaveValue("Split the mail from the checkout.");
+  await draft(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(act(page, "takeApart")).toBeFocused();
+  await act(page, "putOnMap").click();
+  await expect(words(page)).toHaveValue(/^Tickets for/);
+  await act(page, "takeApart").click();
+  await expect(words(page)).toHaveValue("Split the mail from the checkout.");
+  expect(ticketsOf(planted)).toBe(before);
+  planted.refusesWrite = undefined;
+  await make(page).click();
+  await expect(settling(page)).toHaveText("T-25 Not begun");
+});
+
+test("where the line is gone, or has a ticket by now, it says so and writes nothing", async ({ page }) => {
+  const { planted, changed } = await openLines(page, (each) => { each.refusesWrite = "ticket-not-there"; });
+  await line(page, 1).click();
+  await act(page, "takeApart").click();
+  await words(page).fill("Mine");
+  await make(page).click();
+  await expect(failure(page)).toContainText("no longer on the list");
+  await expect(words(page)).toHaveValue("Mine");
+  withSettled(planted);
+  if (planted.outside.kind === "told" && planted.outside.standing.kind === "lines") {
+    const { standing } = planted.outside;
+    standing.lines = standing.lines.map((each, at) => (at === 0 ? { ...each, work: standing.lines[1]!.work } : each));
+  }
+  changed();
+  await expect(settling(page)).toHaveText("T-23 Working");
+  await expect(failure(page)).toContainText("There is a ticket for this already");
+  await expect(words(page)).toHaveValue("Mine");
+  await expect(make(page)).toBeDisabled();
+  await draft(page).getByRole("button", { name: "Cancel" }).click();
+  await expect(settling(page)).toBeFocused();
+});
+
+test("a line tells its ticket's state, then the tickets since, and may have another once it is as often as before", async ({ page }) => {
+  await openLines(page, withSettled);
+  const since = page.getByTestId("tickets-line-since");
+  await expect(line(page, 2)).toHaveAccessibleName(/T-23 · Working$/);
+  await expect(line(page, 3)).toContainText("Since T-19, 1 of 5");
+  await expect(line(page, 4)).toContainText("No ticket with this scope since T-19");
+  await line(page, 2).click();
+  await expect(settling(page)).toHaveText("T-23 Working");
+  await expect(anyAct(page)).toHaveCount(0);
+  await line(page, 3).click();
+  await expect(since).toHaveText("Since T-19, 1 of 5");
+  await expect(anyAct(page)).toHaveCount(0);
+  await line(page, 4).click();
+  await expect(since).toHaveText("No ticket for src/orders/ since T-19");
+  await expect(anyAct(page)).toHaveCount(0);
+  await line(page, 5).click();
+  await expect(since).toHaveText("Since T-19, 3 of 9");
+  await expect(anyAct(page)).toHaveCount(2);
+  await leaveAndReturn(page);
+  await expect(since).toHaveText("Since T-19, 3 of 9");
+  await since.getByRole("button", { name: "T-19" }).click();
+  await expect(page.getByTestId("ticket-open")).toHaveAttribute("data-ticket", "T-19");
+  await page.goBack();
+  await expect(line(page, 5)).toBeFocused();
+});
+
+test("lines that went calmer stand in a list of their own, open from it, and offer nothing", async ({ page }) => {
+  const { planted, changed } = await openLines(page, withSettled);
+  await expect(calmer(page)).toHaveCount(2);
+  await expect(page.getByTestId("tickets-relations-lines")).not.toContainText("1 of 20");
+  await calmer(page).first().click();
+  await expect(page.getByTestId("tickets-line-since")).toHaveText("Since T-19, 1 of 20");
+  await expect(anyAct(page)).toHaveCount(0);
+  await expect(page.getByTestId("tickets-relations-picture").locator("[data-wire-weaker]")).toHaveCount(1);
+  if (planted.outside.kind !== "told") throw new Error("lines are planted");
+  planted.outside.standing = { kind: "no-line" };
+  changed();
+  await expect(page.getByTestId("tickets-relations-lines")).toHaveCount(0);
+  await expect(calmer(page).first()).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("tickets-line-since")).toBeVisible();
+});
+
+test("without a map only the code can be taken apart", async ({ page }) => {
+  await openTickets(page, TAB, (planted) => { planted.outside = outsideAnswers(Date.now())["no-map"]; });
+  await line(page, 1).click();
+  await expect(anyAct(page)).toHaveText(["Take the code apart"]);
+});

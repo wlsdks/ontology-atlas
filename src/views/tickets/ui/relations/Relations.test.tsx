@@ -135,7 +135,7 @@ describe('says the words and figures of the answer', () => {
 it('draws as many amber pieces as tickets changed, and says the same figures', async () => {
   for (const [changed, of] of [[1, 1], [7, 8], [41, 42], [22, 43], [999, 1_000], [1_999, 2_000]] as const) {
     clearArrivalMemory();
-    const lines = [{ from: folder('a'), to: folder('b'), changed, of }];
+    const lines = [{ from: folder('a'), to: folder('b'), changed, of, work: { kind: 'none' } } as const];
     const { unmount } = await show(told(NOW, { kind: 'lines', lines, weaker: [] }, { parts: partsOf(lines) }));
     const says = `${changed.toLocaleString('en')} of ${of.toLocaleString('en')}`;
     expect(screen.getByTestId('tickets-relations-lines').textContent).toContain(says);
@@ -158,7 +158,7 @@ it('leaves out the parts no ticket had as its scope while there are many, and sh
 
 it('names folders that would be cut to the same words by what differs, and keeps the whole path for a voice and the pointer', async () => {
   const deep = (part: string) => folder(`src/integrations/payment-providers/${part}/reconciliation-of-late-refunds/server`);
-  const lines = [{ from: deep('card'), to: deep('bank'), changed: 7, of: 8 }];
+  const lines = [{ from: deep('card'), to: deep('bank'), changed: 7, of: 8, work: { kind: 'none' } } as const];
   await show(told(NOW, { kind: 'lines', lines, weaker: [] }, { parts: partsOf(lines) }));
   const [first] = screen.getAllByText('…/card/…/server/');
   expect(first!.parentElement!.title).toBe('src/integrations/payment-providers/card/reconciliation-of-late-refunds/server/');
