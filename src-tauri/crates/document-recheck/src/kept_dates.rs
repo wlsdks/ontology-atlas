@@ -218,6 +218,7 @@ impl KeptRepository {
             dates_a_path
         });
         self.state = state.clone();
+        self.checks = KeptChecks::default();
         self.id = id;
         self.is_unwritten = true;
         Ok(self)
