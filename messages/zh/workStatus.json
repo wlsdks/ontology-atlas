@@ -1024,6 +1024,7 @@
     "makingFor": "创建中 {seconds} 秒",
     "keepsMaking": "切换到其他页面也会继续创建",
     "noCommitYet": "完成首次提交后即可创建",
+    "noCommitAskAgent": "还没有提交。在下面的终端里让 Claude Code 完成首次提交，然后就能开始新任务。",
     "noCommitName": "没有提交",
     "notice": {
       "made": "已创建工作树“{branch}”",

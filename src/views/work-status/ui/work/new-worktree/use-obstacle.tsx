@@ -10,6 +10,7 @@ import { AgentsLink, doorOf } from '../AgentsLink';
 import { namesOf } from '../left-behind';
 import { useKeptAtFault } from '../use-kept-at-fault';
 import { useRefusalWords } from '../use-refusal-words';
+import { useGitStart } from './use-git-start';
 import type { WorktreeForm } from './use-worktree-form';
 
 const WHY_NOT_MADE = { failed: 'fail.folder', timedOut: 'fail.timedOut', busy: 'fail.repositoryBusy' } as const;
@@ -31,12 +32,13 @@ function FreeName({ typed, free, onTake }: { typed: string; free: string; onTake
   return <Button size="xs" variant="outline" data-testid="new-worktree-free-name" title={free} className="flex-none" onClick={onTake}>{added === null || !/^-\d+$/.test(added) ? t('useFree') : t('append', { suffix: added })}</Button>;
 }
 
-export function useObstacle(form: WorktreeForm, { task, onChooseFolder }: { task?: StartedTask; onChooseFolder?: () => void }): Obstacle | null {
+export function useObstacle(form: WorktreeForm, { task, isOverTerminal, onChooseFolder }: { task?: StartedTask; /** The folder's own terminal stands under the form. */ isOverTerminal: boolean; onChooseFolder?: () => void }): Obstacle | null {
   const t = useTranslations('workStatus.startWork');
   const ofWork = useTranslations('workStatus');
   const ofFolder = useTranslations('codeFolder');
   const wordsOf = useRefusalWords();
   const keptAtFault = useKeptAtFault();
+  const gitStart = useGitStart(form);
   const { unusable, refusal, isNameAtFault, newName, hasNoCommit, would, goesOn, edit } = form;
   const picksFolder = onChooseFolder && <Button size="xs" variant="outline" data-testid="new-worktree-pick-folder" className="flex-none" onClick={onChooseFolder}>{ofFolder('chooseOther')}</Button>;
   if (unusable !== undefined) return { says: unusable, door: picksFolder, isFault: true };
@@ -45,7 +47,9 @@ export function useObstacle(form: WorktreeForm, { task, onChooseFolder }: { task
     return { says: t(free === null ? 'name.invalid' : 'name.taken'), detail: <span className="font-mono">{newName}</span>, door: free === null ? undefined : <FreeName typed={newName} free={free} onTake={() => edit({ branch: free })} />, isFault: true };
   }
   // The words of a refusal speak of a task's own repository; a folder without Git was added on purpose.
-  if (task === undefined && refusal?.is === 'noRepository') return { says: ofWork('notRepository', { folder: form.name }), isFault: false };
+  if (task === undefined && refusal?.is === 'noRepository') {
+    return { says: isOverTerminal ? t('cannot.notRepository', { folder: form.name }) : ofWork('notRepository', { folder: form.name }), detail: gitStart.fault, door: gitStart.button, isFault: gitStart.fault !== undefined };
+  }
   if (form.didNotStart && refusal !== null && !hasNoCommit) {
     const cause = wordsOf(refusal);
     const isKnown = cause !== t('fail.other');

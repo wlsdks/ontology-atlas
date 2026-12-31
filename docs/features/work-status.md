@@ -79,8 +79,9 @@ on the right, under
   beside the order and touch nothing on disk. Grouped by state, the list shows none.
 - **Adding a project.** **+** over the list offers the repositories opened before, the one worked on last first, then **Choose a folder…**,
   **Clone a repository…** and **New project…**. What is chosen stands in the list, with its box and terminal, beside the folder that is
-  open, and stays there after a restart; one that was hidden comes back. A folder without Git may stand there for its terminal, and the
-  box says that no task can start in it. Of an added project the sessions of other programs are not shown: those are read for the project
+  open, and stays there after a restart; one that was hidden comes back. A folder without Git may stand there for its terminal; the
+  box says that no task can start in it, with **Initialize Git repository** beside it (`git init` alone, at the press). Where there is
+  no commit yet, it says to ask Claude Code in the terminal below for the first one, and looks again as the person comes back to the box. Of an added project the sessions of other programs are not shown: those are read for the project
   the screen is about.
   Where there is one project, its name beside the lead line of a new task leads to **Choose another folder**, which
   takes its place.

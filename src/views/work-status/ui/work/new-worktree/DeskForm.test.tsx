@@ -538,9 +538,36 @@ it.each([['notSaved', words.fail.start, words.fail.notSaved], ['callFailed', wor
   expect(alert.parentElement!.textContent).toBe(`${says}${cause}`);
 });
 
+it('makes a repository of a folder without Git at a press, says why one was not made, and then asks for the first commit', async () => {
+  native.isApp = true;
+  const inits: unknown[] = [];
+  let answers: () => Promise<unknown> = () => Promise.reject(new Error('disk is full'));
+  const others = invokeOf({});
+  native.invoke = (command, input) => {
+    if (command !== 'git_init') return others(command, input as never);
+    inits.push(input);
+    return answers();
+  };
+  const preview = vi.fn(async () => ({ is: 'refused', why: { is: 'noRepository' } }) as never);
+  link.calls = { start, preview };
+  await draw({ repository: '/code/notes', onClose: undefined });
+  const press = await screen.findByTestId('new-worktree-git-start');
+  expect(inits, 'nothing is made by looking').toEqual([]);
+  fireEvent.click(press);
+  expect(await screen.findByText(/disk is full/)).toBeVisible();
+  answers = async () => ({ initialized: true, reason: null, repoRoot: '/code/notes', branch: 'main', changedCount: 1 });
+  preview.mockImplementation(async () => ({ is: 'refused', why: { is: 'noCommit' } }) as never);
+  fireEvent.click(screen.getByTestId('new-worktree-git-start'));
+  expect(await screen.findByText(words.noCommitAskAgent)).toBeVisible();
+  expect(inits).toHaveLength(2);
+  expect(screen.queryByTestId('new-worktree-git-start')).toBeNull();
+});
+
 it('says of a folder without Git that it has none, and not that a repository went away', async () => {
+  link.calls = { start, preview: vi.fn(async () => ({ is: 'refused', why: { is: 'noRepository' } }) as never) };
   act(() => workDesk.editBox(NEW_TASK, { text: 'fix login', refusal: { is: 'noRepository' } }));
-  await drawWith(null, '/code/notes');
-  expect(await screen.findByText(en.workStatus.notRepository.replace('{folder}', 'notes'))).toBeVisible();
+  await draw({ repository: '/code/notes', onClose: undefined });
+  expect(await screen.findByText(words.cannot.notRepository.replace('{folder}', 'notes'))).toBeVisible();
+  expect(screen.queryByText(words.start.lead), 'no branch can be promised here').toBeNull();
   expect(screen.queryByText(en.workStatus.startWork.fail.noRepository)).toBeNull();
 });

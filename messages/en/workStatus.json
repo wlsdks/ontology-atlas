@@ -1024,6 +1024,7 @@
     "makingFor": "Creating {seconds}s",
     "keepsMaking": "Goes on while you look at another screen",
     "noCommitYet": "Make a first commit, then create one",
+    "noCommitAskAgent": "No commits yet. Ask Claude Code in the terminal below for a first commit, then start a task.",
     "noCommitName": "No commits",
     "notice": {
       "made": "Created the worktree ‘{branch}’",
