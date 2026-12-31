@@ -9,7 +9,7 @@ import { readStampOf, readTicket, readTickets, readTicketsAbout } from './tauri-
 import { createTicketsAbout, type TicketsAbout } from './tickets-about';
 
 /** As often as Work looks at what its agents do. */
-const LOOK_MS = 1_500;
+export const LOOK_MS = 1_500;
 /** What Git and the agents do moves no ticket, so an answer stands only this long. */
 const BEAT_MS = 10_000;
 /** While the agent of the opened ticket works, so its files are seen to change; a read of one worktree takes about 0.2 s. */

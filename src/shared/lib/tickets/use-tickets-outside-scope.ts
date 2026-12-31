@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 
 import type { AskedMap, TicketsOutsideScopeOutput, TicketsReadSoFar, TicketsUnread } from '@/shared/contract/tickets';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
+import { useLatestRef } from '@/shared/lib/use-latest-ref';
 
 import { createLastInTurn } from './last-in-turn';
 import { readOutsideScope } from './tauri-tickets';
@@ -53,13 +54,21 @@ export function useTicketsOutsideScope(repositoryPath: string, map: AskedMap | n
   const refused = useRef<{ map: string | null; times: number }>({ map: null, times: 0 });
   const [presses, setPresses] = useState(0);
   const [inTurn] = useState(createLastInTurn);
+  const shownPath = useLatestRef(repositoryPath);
+  const [askedOf, setAskedOf] = useState(repositoryPath);
+  if (askedOf !== repositoryPath) {
+    setAskedOf(repositoryPath);
+    setNow(NOTHING);
+    setUnreadMap(null);
+  }
 
   const name = nameOf(steadyMap);
   const isMapUnread = name !== null && name === unreadMap;
   const ask = useCallback(async (): Promise<number | null> => {
     const askedMap = isMapUnread ? null : steadyMap;
     const reply = await inTurn(() => readOutsideScope(repositoryPath, askedMap)).catch(() => 'overtaken' as const);
-    if (reply === 'overtaken') return null;
+    // What is said of another repository is not told as this one's.
+    if (reply === 'overtaken' || shownPath.current !== repositoryPath) return null;
     if (reply.kind === 'ok') {
       const { value } = reply;
       if (value.kind === 'told') {
@@ -85,7 +94,7 @@ export function useTicketsOutsideScope(repositoryPath: string, map: AskedMap | n
     }
     setNow({ ...NOTHING, unread: 'unreadable', isStale: true });
     return AFTER_A_FAILURE_MS;
-  }, [repositoryPath, steadyMap, name, isMapUnread, inTurn, setLast]);
+  }, [repositoryPath, steadyMap, name, isMapUnread, inTurn, shownPath, setLast]);
   useAskedWhileShown(isWaiting ? null : ask, `${stamp} ${presses}`);
 
   const askAgain = useCallback(() => {

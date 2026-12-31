@@ -393,6 +393,20 @@
     "deleteFailed": "Could not delete the file. Try again.",
     "documentMade": "Made the document for “{name}”"
   },
+  "outside": {
+    "num": "Tickets",
+    "offMap": "not on the map",
+    "noLine": "no line on the map",
+    "see": "See the tickets",
+    "why": "The scope is not on the map, so there is no line.",
+    "sameDisc": "Both are inside “{p}” on the map now. Zoom in to see the line.",
+    "folded": "“{a}” is inside “{p}” on the map now.",
+    "howTitle": "How it is counted",
+    "order": "The highest share comes first.",
+    "fewMerged": "{n, plural, one {# ticket was merged in the last 90 days.} other {# tickets were merged in the last 90 days.}}",
+    "nearOnMap": "Once {fewest, number} tickets have the same place as their scope, Atlas shows whether other places often changed too. {a} has the most so far: {k, number}.",
+    "mapUnread": "The map could not be read, so no lines can be drawn."
+  },
   "workarounds": {
     "what": "Code that moved on without fixing the cause. Fewer is better.",
     "chip": "{count, plural, one {# workaround} other {# workarounds}}",
