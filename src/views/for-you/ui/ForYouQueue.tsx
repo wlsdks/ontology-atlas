@@ -73,7 +73,7 @@ function useRowSub(): (row: ForYouRow) => { text: string; mono: boolean } | null
       case 'ask':
         return row.target ? { text: row.target, mono: row.action === 'execute' } : null;
       case 'session':
-        return { text: t(`session.row.${row.state}`), mono: false };
+        return { text: [row.project, t(`session.row.${row.state}`)].filter(Boolean).join(' · '), mono: false };
       case 'kept':
         return { text: askedAndWhy(keptAsk(row)).asked, mono: false };
       case 'question':

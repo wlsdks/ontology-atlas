@@ -17,10 +17,18 @@ it('lists a task of the open project whose agent asks, also where a folder insid
   expect(waitingTaskRowsOf([asked({ kind: 'plan', plan: 'long' })], [startedTask], [startedTask.repository], NOW)).toMatchObject([{ state: 'answer' }]);
 });
 
-it('leaves out another project, also one whose name only begins the same, and a task that asks nothing', () => {
-  expect(waitingTaskRowsOf([write], [startedTask], [`${startedTask.repository}-api`], NOW)).toEqual([]);
-  expect(waitingTaskRowsOf([write], [startedTask], ['/map', startedTask.repository], NOW), 'a task of either folder').toHaveLength(1);
+it('names the project of a task that is of neither folder, and leaves out a task that asks nothing', () => {
+  expect(waitingTaskRowsOf([write], [startedTask], [`${startedTask.repository}-api`], NOW)).toMatchObject([{ path: startedTask.folder, project: 'shop' }]);
+  expect(waitingTaskRowsOf([write], [startedTask], ['/map', startedTask.repository], NOW)[0], 'a task of either folder').not.toHaveProperty('project');
   expect(waitingTaskRowsOf([], [startedTask], [startedTask.repository], NOW)).toEqual([]);
+});
+
+it('says what the agent asks in one line', () => {
+  const asksOf = (what: TaskAsk['what']) => waitingTaskRowsOf([asked(what)], [startedTask], [startedTask.repository], NOW)[0]!.asks;
+  expect(asksOf({ kind: 'write', file: 'src/a.md', text: '', others: [] })).toBe('src/a.md');
+  expect(asksOf({ kind: 'command', command: '\npnpm test\npnpm build', description: null, inBackground: false, limitMs: null, others: [] })).toBe('pnpm test');
+  expect(asksOf({ kind: 'plan', plan: '# Two steps\n1. a' })).toBe('Two steps');
+  expect(asksOf({ kind: 'choice', questions: [{ text: 'Which cart?', takesSeveral: false, options: [] }] })).toBe('Which cart?');
 });
 
 it('adds only the tasks the session list does not have', () => {

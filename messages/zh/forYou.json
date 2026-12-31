@@ -263,6 +263,7 @@
     "excludes": "不涵盖"
   },
   "fact": {
+    "project": "项目",
     "task": "交代的工作",
     "branch": "分支",
     "folder": "文件夹",

@@ -83,16 +83,16 @@ function AutoPullStage({ row, onOpen }: { row: ForYouAutoPullRow; onOpen: (row: 
 }
 
 /**
- * A Claude Code session waiting in a worktree. Atlas never reads what it asks (decision 37ad7ca2),
- * so it holds what the session and worktree lists say: which worktree, what it waits for and
- * since when.
+ * An agent waiting in a worktree. Of a session that Atlas did not start it holds only what the session
+ * and worktree lists say (decision 37ad7ca2); the agent of a task tells Atlas its question itself.
  */
 function SessionStage({ row, onOpen }: { row: ForYouSessionRow; onOpen: (row: ForYouRow) => void }) {
   const t = useTranslations('forYou');
   const facts: Fact[] = [
+    ...(row.project ? [{ id: 'project', label: t('fact.project'), value: row.project }] : []),
     ...(row.branch && row.branch !== row.worktree ? [{ id: 'branch', label: t('fact.branch'), value: row.branch, mono: true }] : []),
     ...(row.path ? [{ id: 'folder', label: t('fact.folder'), value: displayFolderPath(row.path), title: row.path, mono: true }] : []),
-    { id: 'asks', label: t('fact.asks'), value: t('session.unread') },
+    { id: 'asks', label: t('fact.asks'), value: row.asks || t('session.unread') },
   ];
   return (
     <StageCard

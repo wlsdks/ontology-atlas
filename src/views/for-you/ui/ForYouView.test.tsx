@@ -147,6 +147,13 @@ describe('For you', () => {
     expect(within(stage()).getByTestId('for-you-fact-folder')).toHaveTextContent('main-1f');
   });
 
+  it('names the project of a task from elsewhere and shows what its agent asks', () => {
+    renderView({ ...calm, sessions: { status: 'ready', rows: [{ kind: 'session', worktreeId: 'w', worktree: 'main-1f', task: { id: 'task-1', name: 'Refund mail' }, branch: 'atlas/main-1f', path: '/shop/main-1f', state: 'approval', project: 'shop', asks: 'pnpm test', firstSeenMs: NOW - 180_000 }] } });
+    expect(screen.getByTestId('for-you-row')).toHaveTextContent(`shop · ${enMessages.forYou.session.row.approval}`);
+    expect(within(stage()).getByTestId('for-you-fact-project')).toHaveTextContent('shop');
+    expect(within(stage()).getByTestId('for-you-fact-asks')).toHaveTextContent('pnpm test');
+  });
+
   it('opens the first row on Enter while the focus is on the title, where arriving leaves it', () => {
     const onOpen = vi.fn();
     renderView({ ...calm, sessions: { status: 'ready', rows: [{ kind: 'session', worktreeId: 'w', worktree: 'feat-a', task: null, branch: null, path: null, state: 'answer', firstSeenMs: NOW - 180_000 }] } }, { onOpen });
