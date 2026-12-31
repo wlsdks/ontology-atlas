@@ -21,7 +21,7 @@ import { clearAgentPlan, hideAgentRings, planAgentMarks, readAgentOuts, tintAgen
 import { clearArrivalPlan, planArrivals, restingFlowShare, tintArrivedNames } from "../arrival/arrival-plan";
 import { planFanPushes } from "./fan-push";
 import { LineBows } from "./line-bows";
-import { alternateHeld, handOverNames, planName, placeName, NAME_RANKS, nameRanks, plannedNames, plannedShows, nameRank, blockShows, memberBlockShows, noteLitNames, planNameFallbacks, standsOnFallback, keepsOffTags } from "./name-plan";
+import { alternateHeld, handOverNames, planName, placeName, NAME_RANKS, nameRanks, plannedNames, plannedShows, nameRank, blockShows, memberBlockShows, noteLitNames, planNameFallbacks, standsOnFallback, keepsOffTags, endsLensLine } from "./name-plan";
 import { grownMarks, collectGrownMarks, collectLeavingNames, sideClearOfNames, stepsFromName } from "./name-room";
 import { arrangeExitTags, exitedShare, obstaclesWithTags, restartExitTags } from "./exit-tags";
 import { hueOf, loadGlowShare, loadMarkInk, inkOf, screenOf, screenAt, onScreen, pickable, radiusNow, discRadius, grownIds, openedRadius, dotRadius, planOpenStars, lensHidden, ownerStepBack, radiusOf, radiusAt, unsteppedScreen, easedPx } from "./place";
@@ -390,7 +390,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     elementLabel: input.elementLabel, staleByDomain: measured ? evidence!.staleByDomain : null,
     lit: contextMode ? null : a.lit, focusId: a.focusId, attentionKey: contextMode ? `context|${a.key}` : a.key, openStarId: F.starNow ? input.focusedNodeId : null,
     selected: a.selected, named: a.named, reach: a.reach, lines: contextMode ? NO_LINES : a.lines,
-    discRadius: stepRadius, sizesAt: restSizesAt, elementSpacingPx, hubCaption: null, zoomFloorScale, tails: input.lensTails ?? null, asked: contextMode ? input.askedIds ?? null : null,
+    discRadius: stepRadius, sizesAt: restSizesAt, elementSpacingPx, hubCaption: null, zoomFloorScale, tails: input.lensTails ?? null, heldSides: input.lensNameSides ?? null, asked: contextMode ? input.askedIds ?? null : null,
     fresh: agent?.changedItself ?? null,
   });
   collectGrownMarks();
@@ -453,7 +453,8 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
   for (let nIndex = 0; nIndex < admission.names.length;) {
     const end = nameBlockEnd(admission.names, nIndex);
     const id = admission.names[nIndex]!.id;
-    const under = keepsOffTags(id) ? chrome : input.lensTails?.has(id) === true ? edgeTagged : tagged;
+    const givesWayToLines = input.lensNameSides !== undefined && id !== attention.focusId && !endsLensLine(id);
+    const under = keepsOffTags(id) && !givesWayToLines ? chrome : input.lensTails?.has(id) === true ? edgeTagged : tagged;
     const show = memberOfStar(id) ? memberBlockShows(admission.names, nIndex, end, under)
       : blockShows(admission.names, nIndex, end, under, contextMode ? null : selectedId) && !(end === nIndex + 1 && standsOnFallback(admission.names[nIndex]!, admission.fallbacks.get(id), tagged));
     for (let i = nIndex; i < end; i += 1) {
@@ -478,7 +479,9 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
         shows[nIndex] = true;
       }
     }
-    if (!shows[nIndex] && !memberOfStar(id) && end === nIndex + 1) underChrome.add(id);
+    // A name in the way of a lens's line goes rather than moves, or it would stand elsewhere after every hover.
+    const isOnlyUnderLine = input.lensNameSides !== undefined && blockShows(planned, nIndex, end, edgeTagged, null);
+    if (!shows[nIndex] && !memberOfStar(id) && end === nIndex + 1 && !isOnlyUnderLine) underChrome.add(id);
     for (let i = nIndex; i < end; i += 1) {
       const n = planned[i]!;
       if (!ranked && shows[i]) planName(n, alphas, n.id === leaving ? mix : 1, false);

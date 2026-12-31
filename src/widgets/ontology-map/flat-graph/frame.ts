@@ -8,7 +8,7 @@ import type { FlatGraphLayout, FlatGraphTokens } from "./flat-graph-shapes";
 import { agentPlan } from "./agent/agent-plan";
 import { arrivalLight } from "./arrival/arrival-plan";
 import { clipOutNames, paintPlan } from "./frame/paint";
-import { discRadius, dotRadius, forgetSettledStars, lensHidden, radiusAt, screenOf } from "./frame/place";
+import { discRadius, dotRadius, forgetSettledStars, lensHidden, radiusAt, radiusNow, screenOf } from "./frame/place";
 import { drawnFlowKeys, buildPlan } from "./frame/plan";
 import { pool, fillProbeMarks } from "./frame/probe";
 import { alphaCache, cacheFor, frameChords, framePlan, type Arc, type Disc, type FramePlan, type Name, F } from "./frame/state";
@@ -62,8 +62,13 @@ export function lastProjectDiscs(): readonly Disc[] {
   return framePlan.project;
 }
 
-/** A concept's mark on screen: its centre and drawn radius. */
-export interface MarkStand { id: string; x: number; y: number; r: number }
+/** Whether the last Flat frame drew one project, whose domains' titles stand below their discs or above them. */
+export function lastDrewOneProject(): boolean {
+  return F.model.projects.length <= 1;
+}
+
+/** A concept's mark on screen: its centre, its drawn radius, and the one it rests at with nothing pointed at or opened. */
+export interface MarkStand { id: string; x: number; y: number; r: number; restR: number }
 
 /**
  * Where the last Flat frame stands a concept, inside the view or beyond it: on its own mark, or on the
@@ -75,13 +80,13 @@ export function lastStandOf(id: string): MarkStand | null {
   const isElement = !model.capabilityById.has(id) && !model.domainById.has(id) && !model.projects.some((project) => project.id === id) && !layout.orphanIds.includes(id);
   if (!isElement) {
     const { x, y } = screenOf(id);
-    return { id, x, y, r: model.projects.some((project) => project.id === id) ? radiusAt(id, F.growth) : discRadius(id) };
+    return { id, x, y, r: model.projects.some((project) => project.id === id) ? radiusAt(id, F.growth) : discRadius(id), restR: radiusNow(id) };
   }
   const isDrawn = (cacheFor(alphaCache, layout).get(id) ?? 0) > 0;
   const holder = model.capabilityOf.get(id) ?? model.domainOf.get(id) ?? null;
   if (!isDrawn) return holder === null ? null : lastStandOf(holder);
   const { x, y } = screenOf(id);
-  return { id, x, y, r: dotRadius(id) };
+  return { id, x, y, r: dotRadius(id), restR: radiusNow(id) };
 }
 
 const linkProbeCache = new WeakMap<DialModel, DialMarksResult["flows"]["links"]>();

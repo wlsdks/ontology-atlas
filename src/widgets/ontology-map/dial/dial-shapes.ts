@@ -7,6 +7,8 @@ export type DialKind = "project" | "domain" | "capability" | "element";
 export type DialEvidence = "current" | "stale" | "unknown";
 export interface Point { x: number; y: number;
 }
+/** Where a name stands beside, under or over its mark. */
+export type NameSide = "right" | "left" | "below" | "above";
 export interface Box { minX: number; minY: number; maxX: number; maxY: number;
 }
 export type MeasureText = (text: string, font: string) => number;
@@ -228,6 +230,8 @@ export interface DialFrameInput {
    * for the count, and never sink below `lensNameInk`, so a counted place always says what it is.
    */
   lensTails?: ReadonlyMap<string, number>; lensNameInk?: number;
+  /** The side of its mark each end of a lens's lines keeps its name on. The same map while none moves, so the names are not placed again. */
+  lensNameSides?: ReadonlyMap<string, NameSide>;
   /** The lens's rank tags as the last frame drew them: a name the selection does not light gives way to one. */
   lensTagBoxes?: readonly Box[];
   ctx: CanvasRenderingContext2D; dial: DialWorld; worldKey: object;

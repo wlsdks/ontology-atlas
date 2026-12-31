@@ -48,11 +48,11 @@ const REST: Attention = { lit: null, focusId: null, attentionKey: "rest", select
 
 const capabilitiesOf = ({ capabilityById }: DialModel) => [...capabilityById.keys()];
 
-function namesAt(attention: Attention, tails: ReadonlyMap<string, number> | null, positions = layout.positions) {
+function namesAt(attention: Attention, tails: ReadonlyMap<string, number> | null, positions = layout.positions, heldSides: NameInput["heldSides"] = null) {
   return admittedNames({
     model, layout: { ...layout, positions }, tokens: TOKENS.paint, labels: LABELS, measureText: measure, fontFamily: "sans-serif", scale: FIT, growth: 1,
     elementLabel: (id) => id, staleByDomain: null, discRadius: () => 4,
-    elementSpacingPx: 0, hubCaption: null, tails, ...attention,
+    elementSpacingPx: 0, hubCaption: null, tails, heldSides, ...attention,
   }).names;
 }
 
@@ -97,6 +97,30 @@ describe("the ends of a lens's lines", () => {
       return { minX: x * FIT + box.minX, maxX: x * FIT + box.maxX, minY: y * FIT + box.minY, maxY: y * FIT + box.maxY };
     });
     expect(a!.minX < b!.maxX && b!.minX < a!.maxX && a!.minY < b!.maxY && b!.minY < a!.maxY).toBe(false);
+  });
+
+  it("stand on the side the lines hold for them, over a disc that crowds it, and stay there under the pointer", () => {
+    const ends = [...crowd.keys()].slice(0, 2);
+    const tails = new Map(ends.map((id) => [id, 0]));
+    const alignOf = (attention: Attention, sides: ReadonlyMap<string, "right" | "left">) =>
+      ends.map((id) => namesAt(attention, tails, positions, sides).find((n) => n.id === id)?.align);
+    const pointed = cachedGraphAttention(model, ends[0]!, false);
+    const hover: Attention = { lit: pointed.lit, focusId: pointed.focusId, attentionKey: pointed.key, selected: false, named: pointed.named, reach: pointed.reach, lines: pointed.lines, openStarId: null };
+    for (const [first, second] of [["left", "right"], ["right", "left"]] as const) {
+      const sides = new Map([[ends[0]!, first], [ends[1]!, second]]);
+      const stands = [first, second].map((side) => (side === "right" ? "left" : "right"));
+      expect(alignOf(REST, sides)).toEqual(stands);
+      expect(alignOf(hover, sides)).toEqual(stands);
+    }
+  });
+
+  it("a domain's title held above stands over its disc, and over one that crowds it there", () => {
+    const id = [...model.domainById.keys()][0]!;
+    const { x, y } = layout.positions.get(id)!;
+    const crowded = new Map(layout.positions).set(capabilitiesOf(model)[0]!, { x, y: y - 30 / FIT });
+    const titleOf = (sides: NameInput["heldSides"]) => namesAt(REST, new Map([[id, 0]]), crowded, sides).find((n) => n.id === id && n.role === "domain")!;
+    expect(titleOf(null).box.minY).toBeGreaterThan(0);
+    expect(titleOf(new Map([[id, "above"]])).box.maxY).toBeLessThan(0);
   });
 });
 

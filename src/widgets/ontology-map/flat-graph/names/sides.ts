@@ -1,5 +1,5 @@
 import type { MeasureText } from "../../dial/dial-shapes";
-import type { Box, Point } from "../../dial/dial-shapes";
+import type { Box, NameSide, Point } from "../../dial/dial-shapes";
 import { FONT_WEIGHT } from "@/shared/ui/tokens/font-weight";
 import type { FlatGraphLayout, FlatGraphPaintTokens } from "../flat-graph-shapes";
 import { fanDotBox, fanSidesOf } from "../open";
@@ -20,7 +20,7 @@ export function chooseSide<T>(tries: readonly T[], free: (t: T) => boolean, cros
   return fallback === null ? null : { side: fallback, backed: true };
 }
 
-export type NameShape = Pick<NameInput, "model" | "tokens" | "measureText" | "fontFamily" | "selected" | "focusId" | "discRadius" | "growth" | "named" | "lit" | "labels" | "reach" | "openStarId" | "tails"> & {
+export type NameShape = Pick<NameInput, "model" | "tokens" | "measureText" | "fontFamily" | "selected" | "focusId" | "discRadius" | "growth" | "named" | "lit" | "labels" | "reach" | "openStarId" | "tails" | "heldSides"> & {
   /** The layout the names stand in, which tells the side a selection's fan took; a camera judging names before the fan opens has none. */
   layout?: FlatGraphLayout;
 };
@@ -53,13 +53,24 @@ export function memberNameReachPx(input: { tokens: Pick<FlatGraphPaintTokens, "n
   return t.nameGapPx + input.measureText(label, font(FONT_WEIGHT.emphasis, t.capNamePx, input.fontFamily));
 }
 
+/** The side a lens's lines hold `id`'s name on; null for a selection's name or an open star's member, which have places of their own. */
+export function heldSideOf(input: Pick<NameShape, "model" | "openStarId" | "selected" | "focusId" | "heldSides">, id: string): NameSide | null {
+  const held = input.heldSides?.get(id);
+  return held === undefined || (input.selected && id === input.focusId) || isStarMember(input, id) ? null : held;
+}
+
+/** Whether pointing at a concept leaves every name on the side it rests on: the lines a lens draws are read against them. */
+export function keepsRestSides(input: Pick<NameShape, "heldSides" | "selected">): boolean {
+  return !!input.heldSides && !input.selected;
+}
+
 /** Whether `id`'s name takes the sides a name at rest tries: neither the selection, a name the lit picture asks for, nor an open star's member. */
 export function restsBeside(input: Pick<NameShape, "model" | "openStarId" | "named" | "selected" | "focusId">, id: string): boolean {
   return !(input.selected && id === input.focusId) && !input.named.has(id) && !isStarMember(input, id);
 }
 
 /** Where a name stands on its disc's row, in the order it tries them. */
-const ROW_PLACES = ["right", "left", "below", "above"] as const;
+const ROW_PLACES: readonly NameSide[] = ["right", "left", "below", "above"];
 
 /**
  * How many of a resting capability's sides stand on its disc's row. Its sides past them slide its
@@ -121,6 +132,8 @@ function untailedSideNames(input: NameShape, id: string, role: "capability" | "e
   const below = x + px / 2;
   const centred = (dy: number): PlacedName[] => [{ id, role, text, font: f, dx: 0, dy, align: "center", box: { minX: -w / 2 - t.namePadPx, maxX: w / 2 + t.namePadPx, minY: dy - half, maxY: dy + half } }];
   const rowSide = { right: sides[0]!, left: sides[1]!, below: centred(below), above: centred(-below) };
+  const held = heldSideOf(input, id);
+  if (held !== null) return [rowSide[held]];
   const onRow = ROW_PLACES.map((place) => rowSide[place]);
   const rise = px + t.namePadPx * 2;
   const diagonal = (side: 1 | -1, dy: number, leader = true): PlacedName[] => [{
@@ -133,7 +146,7 @@ function untailedSideNames(input: NameShape, id: string, role: "capability" | "e
   // At rest a capability tries beside its disc first, then under and over it, then half a row up or
   // down beside it: a star squeezed by a small window still names every capability with a side clear,
   // rather than dropping it.
-  if (restsBeside(input, id)) return role === "capability" ? [...onRow, ...slid()] : sides;
+  if (restsBeside(input, id) || keepsRestSides(input)) return role === "capability" ? [...onRow, ...slid()] : sides;
   // Only a selection's far end leaves its row: a pointed-at name must stay under the pointer.
   if (!input.selected || id === input.focusId) return onRow;
   const offRow = [diagonal(1, -rise), diagonal(-1, -rise), diagonal(1, rise), diagonal(-1, rise)];
