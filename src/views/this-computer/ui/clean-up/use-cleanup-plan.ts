@@ -13,13 +13,15 @@ interface Told {
 const NOTHING_TOLD: Told = { isAnswered: false, plan: null, fetch: 'none' };
 
 /**
- * The plan of a cleanup without a fetch, read again whenever `madeOf` changes; the last one stands until then.
- * `fetch` has origin asked first, and removes nothing.
+ * The plan of a cleanup without a fetch, read again whenever `madeOf` changes; the last one stands until then,
+ * and with none yet the first to arrive does, though a newer one is on its way. `fetch` has origin asked first,
+ * and removes nothing.
  */
 export function useCleanupPlan(root: string, isAsking: boolean, madeOf: string): Told & { fetchPlan: () => Promise<void> } {
   const [told, setTold] = useState(NOTHING_TOLD);
-  /** Only the last ask is taken: one that began before a fetch would tell of the time before. */
   const lastAsk = useRef(0);
+  /** Asks up to this one are dropped: one that began before a fetch would tell of the time before. */
+  const droppedTo = useRef(0);
   /** Each ask has Git look at every file of every worktree, so the next one waits, and those it overtakes are never sent. */
   const running = useRef({ root, ended: Promise.resolve() });
   useEffect(() => {
@@ -28,7 +30,9 @@ export function useCleanupPlan(root: string, isAsking: boolean, madeOf: string):
     const ask = async () => {
       if (mine !== lastAsk.current) return;
       const reply = await readCleanupPlan(root);
-      if (mine === lastAsk.current) setTold((before) => ({ isAnswered: true, plan: reply.kind === 'ok' ? reply.value : before.plan, fetch: before.fetch }));
+      if (mine <= droppedTo.current || running.current.root !== root) return;
+      const isOvertaken = mine !== lastAsk.current;
+      setTold((before) => (isOvertaken && before.isAnswered ? before : { isAnswered: true, plan: reply.kind === 'ok' ? reply.value : before.plan, fetch: before.fetch }));
     };
     const before = running.current.root === root ? running.current.ended : Promise.resolve();
     running.current = { root, ended: before.then(ask, ask) };
@@ -38,6 +42,7 @@ export function useCleanupPlan(root: string, isAsking: boolean, madeOf: string):
     setTold((before) => ({ ...before, fetch: 'running' }));
     const plan = await fetchCleanupPlan(root);
     lastAsk.current += 1;
+    droppedTo.current = lastAsk.current;
     setTold((before) => ({ isAnswered: true, plan: plan ?? before.plan, fetch: plan === null || plan.fetch === 'failed' ? 'failed' : 'none' }));
   };
   return { ...told, fetchPlan };
