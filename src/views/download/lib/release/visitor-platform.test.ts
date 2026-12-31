@@ -31,6 +31,15 @@ describe('detectVisitorDesktopPlatform', () => {
     expect(detectVisitorDesktopPlatform('Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1')).toBe('handheld');
   });
 
+  it.each([
+    ['KakaoTalk on an iPhone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 KAKAOTALK 11.4.0'],
+    ['KakaoTalk on Android', 'Mozilla/5.0 (Linux; Android 14; SM-S921N; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36 KAKAOTALK/11.4.0 (INAPP)'],
+    ['Instagram', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 350.0.0.0.0'],
+    ['Facebook', 'Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/140.0.0.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/480.0.0.0.0;]'],
+  ])('knows a phone in the browser of an app: %s', (_, ua) => {
+    expect(detectVisitorDesktopPlatform(ua)).toBe('handheld');
+  });
+
   it('tells Linux x64 from Arm Linux', () => {
     expect(detectVisitorDesktopPlatform('Mozilla/5.0 (X11; Linux x86_64; rv:127.0) Gecko/20100101 Firefox/127.0')).toBe('linux');
     expect(detectVisitorDesktopPlatform('Mozilla/5.0 (X11; Linux aarch64; rv:127.0) Gecko/20100101 Firefox/127.0')).toBe('linux-arm');

@@ -119,12 +119,14 @@
 }
 
 .again {
+  flex: none;
   height: 32px;
   margin-left: 8px;
   padding: 0 14px;
   border-radius: 7px;
   background: var(--press-ground);
   font-size: 15px;
+  white-space: nowrap;
 }
 
 .again:hover {
@@ -397,9 +399,13 @@
     padding-top: 20px;
   }
 
+  /* Higher only where a phone's larger letters need more lines. */
   .headline {
-    height: 72px;
+    height: auto;
+    min-height: 72px;
     margin-left: 0;
+    text-wrap: balance;
+    white-space: normal;
     font-size: calc(min(358px, 100vw - 32px) / 13.9);
     line-height: 36px;
     letter-spacing: -.024em;
@@ -408,14 +414,17 @@
   .now {
     gap: 8px;
     align-items: flex-start;
-    height: 52px;
+    min-height: 52px;
     margin-top: 10px;
     font-size: 17px;
     line-height: 26px;
   }
 
+  /* Safari knows no phrases, and would run a whole Japanese sentence past the screen. */
   .now:lang(ja) {
     font-size: 16px;
+    word-break: normal;
+    word-break: auto-phrase;
   }
 
   .now p {
@@ -547,19 +556,16 @@
   }
 }
 
-/* A window this narrow, or one zoomed to it: the names take a second row, and the line under the claim a third. */
+/* A window this narrow, or one zoomed to it: the names stand in two rows of three, and the line under the claim takes a third. */
 @media (width < 352px) {
   .steps {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
   }
 
   .step:not(:last-child)::after {
-    width: 12px;
-    flex: none;
-  }
-
-  .step:not(:last-child) {
-    flex: none;
+    display: none;
   }
 
   .now {

@@ -51,7 +51,7 @@ export function PhoneMenu({ pages, current, params }: PhoneMenuProps) {
         <Menu size={ICON_SIZE.lg} aria-hidden className="size-5 group-open:hidden" />
         <X size={ICON_SIZE.lg} aria-hidden className="size-5 hidden group-open:block" />
       </summary>
-      <div className="absolute inset-x-0 top-full max-h-[calc(100svh-3.5rem)] overflow-y-auto border-b border-[color:var(--color-divider)] bg-[color:var(--color-canvas)] px-5 pb-6 pt-2 shadow-[var(--shadow-elevation-2)]">
+      <div className="absolute inset-x-0 top-full max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-b border-[color:var(--color-divider)] bg-[color:var(--color-canvas)] px-5 pb-6 pt-2 shadow-[var(--shadow-elevation-2)]">
         <ul>
           {pages.map(({ page, to, label }) => (
             <li key={page}>

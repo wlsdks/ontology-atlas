@@ -6,7 +6,7 @@ import { filesFor, type ReleaseFiles, type SitePlatform } from '../../lib/releas
 import type { NoFileReason } from '../../lib/release/visitor-platform';
 import { formatAssetSize } from '../../lib/release/release-state';
 import look from '../look.module.css';
-import { SendToComputer } from '../phone/SendToComputer';
+import { ShareLink } from '../phone/ShareLink';
 import styles from './own-file.module.css';
 import { useServedForMac } from './served-for-mac';
 
@@ -36,7 +36,7 @@ export function OwnFile({ release, thisComputer, noFile, testId, needsId, isAlon
   return (
     <div className={styles.own}>
       {noFile ? <p data-testid={`${testId}-none`}>{t(noFile)}</p> : null}
-      {noFile === 'handheld' ? <SendToComputer testId={`${testId}-send`} /> : null}
+      {noFile === 'handheld' ? <ShareLink testId={`${testId}-send`} /> : null}
       {file?.platform === 'linux' ? (
         <a href="#linux" data-testid={`${testId}-file`} className={look.getButton}>
           {icon}

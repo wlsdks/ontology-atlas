@@ -66,13 +66,16 @@ reduced motion, shows the new page at once.
   turns over into the app's own report. The slip's first item comes out by
   itself; everything after follows the finger both ways, the page's scroll is
   never caught, and nothing is drawn while it rests. A button stays under the
-  thumb: on a phone or tablet *Send to my computer* opens the system's share
-  sheet with this page's address, copies it where there is none, and shows it
-  where neither works; in a narrow window on a computer it is the visitor's own
+  thumb: on a phone or tablet *Share link* opens the system's share sheet with the
+  address of the page it is on, copies it where there is none, as inside many chat
+  and social apps, and shows it where neither works; in a narrow window on a computer it is the visitor's own
   file. Then the steps, the first of which opens the link, and three folds: the
   files, what differs, the file check. An address that points into a fold opens
   it. Under reduced motion, on a phone on its side and with scripts off the same
-  parts stand one under the other.
+  parts stand one under the other. Apps' own browsers differ in two more ways: some
+  count their bars into the height, so the pinned part follows the height that is
+  there (`dvh`), and Android's enlarge every letter by the phone's setting, so words
+  take the lines they need and the picture takes what is left.
 - **After a release** a browser may keep the older page for ten minutes, and that
   page's files are gone. A script in every page's head sees one of them fail, asks
   for the page anew and opens it when it is a newer one, once
@@ -166,6 +169,13 @@ left out, and leaves knowing what each part of Atlas does for that.*
   A window of the browser 700 px high or higher shows the played window and its
   steps whole. From 720 to 1100 wide the download stands beside the headline and
   each chapter's part beside its words.
+- **On a phone** (under 48rem; `ui/phone/PhoneDeck.tsx`) the window is played first,
+  with nothing over it. Then the six subjects are one pile of cards: each comes up
+  as the finger moves and lies down on the ones before it, and the pile goes into a
+  computer (`lib/phone/deck.ts`). A page let go between two cards settles on the
+  way it was pushed. The *Share link* button of `/download` stays from there on. The
+  chapters are folds under it, and an address that names one opens it.
+  The closing words, which ask to start in a repository, stay away there.
 - **Pictures** come from `pnpm gateway:capture -- --only=site`: the running app
   with an example shop, in Korean and in English, which Japanese and Chinese
   visitors see too, as the page says. `lib/play/places.<ko|en>.json` holds where

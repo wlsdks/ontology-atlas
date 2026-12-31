@@ -1,0 +1,185 @@
+/* The Overview's six subjects on a phone: one pile of cards that stays while the finger moves the page under it. */
+
+.deck {
+  display: none;
+}
+
+@media (width < 48rem) {
+  .deck {
+    --deck-warm: rgba(248, 172, 70, .5);
+    --deck-warm-edge: rgba(206, 126, 38, .2);
+    --button-room: 98px;
+
+    position: relative;
+    display: block;
+    /* One screen, and most of another for each of the six turns. */
+    height: 540dvh;
+    margin-top: 48px;
+    word-break: keep-all;
+  }
+
+  .deck:lang(ja) {
+    word-break: normal;
+    word-break: auto-phrase;
+  }
+
+  .pinned {
+    position: sticky;
+    top: 0;
+    display: grid;
+    /* The words' row is as high for every subject, whatever letters the phone is set to, so the cards lie on each other. */
+    grid-template: minmax(140px, auto) minmax(0, 1fr) / minmax(0, 1fr);
+    height: 100dvh;
+    /* A high screen has more air above the words, not all of it under them. */
+    padding: calc(clamp(64px, 11dvh, 74px) + max(0px, (100dvh - 700px) * .36)) 0 var(--button-room);
+    overflow: clip;
+    isolation: isolate;
+  }
+
+  .glow {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: radial-gradient(120% 39% at 50% 60%, var(--deck-warm), var(--deck-warm-edge) 44%, transparent);
+    opacity: .45;
+  }
+
+  .stop {
+    display: grid;
+    grid-area: 1 / 1 / 3 / 2;
+    grid-template: 140px minmax(0, 1fr) / minmax(0, 1fr);
+    grid-template-rows: subgrid;
+  }
+
+  /* The pile goes in front of the screen it goes into. */
+  .stop:not(:last-child) {
+    z-index: 1;
+  }
+
+  .words {
+    padding: 0 20px;
+    text-align: center;
+  }
+
+  /* Until the page's code tells the story, its first subject stands. */
+  .stop:not(:nth-child(2)) :is(.words, .card) {
+    visibility: hidden;
+  }
+
+  .words h2 {
+    font-size: clamp(23px, 7.1vw, 31px);
+    font-weight: 640;
+    line-height: 1.27;
+    letter-spacing: -.03em;
+    text-wrap: balance;
+    white-space: pre-line;
+  }
+
+  .words p {
+    margin-top: 12px;
+    color: #d2d0c8;
+    font-size: 16px;
+    line-height: 25px;
+    text-wrap: balance;
+  }
+
+  .words p > span {
+    display: inline-block;
+  }
+
+  .place {
+    display: grid;
+    place-items: center;
+    container-type: size;
+  }
+
+  .card {
+    --card-edge: rgba(255, 255, 255, .12);
+    --card-light: rgba(255, 186, 84, .4);
+    --card-light-edge: rgba(255, 170, 60, .16);
+    --card-width: min(400px, 90cqw, (100cqh - 36px) * 358 / 262);
+
+    position: relative;
+    width: var(--card-width);
+    aspect-ratio: 358 / 262;
+    margin-top: 24px;
+    overflow: hidden;
+    border-radius: 14px;
+    background: #373534;
+    box-shadow: 0 0 0 1px var(--card-edge), 0 30px 50px -14px #000;
+  }
+
+  .card img {
+    width: 100%;
+    max-width: none;
+    height: auto;
+    margin-top: calc(var(--card-width) * var(--from) / -358);
+    clip-path: inset(0 0 calc(100% - var(--card-width) * var(--to) / 358) 0);
+  }
+
+  /* The scenes' amber light, on what the sentence speaks of. */
+  .card::before {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    background: radial-gradient(64% 46% at var(--light-x) var(--light-y), var(--card-light), var(--card-light-edge) 55%, transparent);
+    mix-blend-mode: screen;
+    opacity: var(--lit, 1);
+    content: '';
+  }
+
+  .card::after {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    background: #262523;
+    opacity: var(--shade, 0);
+    content: '';
+  }
+
+  .computer {
+    width: min(380px, 92cqw, (100cqh - 24px) * 1.7);
+    opacity: 0;
+  }
+}
+
+/* Nothing moves: each subject stands with its card, one under the other. */
+@media (width < 48rem) and (prefers-reduced-motion: reduce), (width < 48rem) and (height < 30rem), (width < 48rem) and (scripting: none) {
+  .deck {
+    height: auto;
+  }
+
+  .pinned {
+    position: relative;
+    display: grid;
+    grid-template: none;
+    gap: 64px;
+    height: auto;
+    padding: 24px 0;
+  }
+
+  .stop {
+    display: block;
+    grid-area: auto;
+  }
+
+  .stop:not(:nth-child(2)) :is(.words, .card) {
+    visibility: visible;
+  }
+
+  .place {
+    container-type: inline-size;
+  }
+
+  .card,
+  .computer {
+    --card-width: min(400px, 90cqw);
+
+    margin-top: 20px;
+    opacity: 1;
+  }
+
+  .computer {
+    width: min(380px, 92cqw);
+  }
+}

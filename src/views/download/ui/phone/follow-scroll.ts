@@ -20,9 +20,9 @@ export interface ScrollFollower {
 /**
  * Draws a tall section's way past the screen, from 0 to 1, as the page scrolls: a frame only while
  * something moves. `draw` answers whether it needs another frame of its own. `settle` says where the
- * picture goes on to once the page has come to rest; the page itself is never moved.
+ * picture goes on to once the page has come to rest from a push down or up it; the page itself is never moved.
  */
-export function followScroll(section: HTMLElement, { draw, settle }: { draw(at: number, elapsedMs: number): boolean; settle?: (at: number) => number }): ScrollFollower {
+export function followScroll(section: HTMLElement, { draw, settle }: { draw(at: number, elapsedMs: number): boolean; settle?: (at: number, isForward: boolean) => number }): ScrollFollower {
   const scroller = scrollerOf(section) ?? document.documentElement;
   const place = () => {
     const { top, height } = section.getBoundingClientRect();
@@ -30,7 +30,9 @@ export function followScroll(section: HTMLElement, { draw, settle }: { draw(at: 
   };
   let isResting = true;
   let cancelRest: CancelDelay = () => {};
-  const wanted = () => (settle && isResting ? settle(place()) : place());
+  let isForward = true;
+  let lastTop = scroller.scrollTop;
+  const wanted = () => (settle && isResting ? settle(place(), isForward) : place());
   let at = wanted();
   let last: number | null = null;
   const frames = createFrameLoop((now) => {
@@ -42,6 +44,8 @@ export function followScroll(section: HTMLElement, { draw, settle }: { draw(at: 
     return goesOn;
   });
   const move = () => {
+    if (scroller.scrollTop !== lastTop) isForward = scroller.scrollTop > lastTop;
+    lastTop = scroller.scrollTop;
     isResting = false;
     cancelRest();
     cancelRest = afterRest(() => {

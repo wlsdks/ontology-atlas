@@ -34,6 +34,10 @@
   pointer-events: none;
 }
 
+.more {
+  display: none;
+}
+
 .words h2 {
   margin-left: -1px;
   letter-spacing: -.024em;
@@ -238,6 +242,63 @@
   }
 
   .stage {
+    margin-top: 0;
+  }
+}
+
+/* A phone has seen the six as cards; here each folds what tells more of it, with its scene. */
+@media (width < 48rem) {
+  .chapters {
+    padding: 72px 20px 0;
+  }
+
+  /* White among grey says enough where a box would stand out past the words. */
+  .words li [aria-current] {
+    background: none;
+  }
+
+  .more {
+    display: block;
+    margin-bottom: 16px;
+    font-size: 27px;
+    font-weight: 600;
+    line-height: 36px;
+    letter-spacing: -.024em;
+  }
+
+  .chapter {
+    padding: 0;
+    border-top: 1px solid var(--color-divider);
+    scroll-margin-top: 57px;
+  }
+
+  .chapter:first-of-type {
+    margin-top: 0;
+  }
+
+  .chapter::before {
+    display: none;
+  }
+
+  .chapter > div {
+    width: 100%;
+  }
+
+  .words h2 {
+    margin-left: 0;
+  }
+
+  @media (scripting: enabled) {
+    .chapter > div:not([data-open]) :is(.body, .stage) {
+      display: none;
+    }
+  }
+
+  .chapter > [data-open] {
+    padding-bottom: 32px;
+  }
+
+  .lead {
     margin-top: 0;
   }
 }
