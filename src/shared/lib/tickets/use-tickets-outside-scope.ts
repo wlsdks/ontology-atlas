@@ -34,9 +34,10 @@ export interface OutsideScope {
   unread: TicketsUnread | null;
   /** The last question failed, and the answer is from before it. */
   isStale: boolean;
+  askAgain: () => void;
 }
 
-const NOTHING: Omit<OutsideScope, 'last'> = { progress: null, unread: null, isStale: false };
+const NOTHING: Omit<OutsideScope, 'last' | 'askAgain'> = { progress: null, unread: null, isStale: false };
 const nameOf = (map: AskedMap | null) => (map ? `${map.openId} ${map.revision} ${map.look}` : null);
 
 /**
@@ -50,15 +51,15 @@ export function useTicketsOutsideScope(repositoryPath: string, map: AskedMap | n
   const [now, setNow] = useState(NOTHING);
   const [unreadMap, setUnreadMap] = useState<string | null>(null);
   const refused = useRef<{ map: string | null; times: number }>({ map: null, times: 0 });
+  const [presses, setPresses] = useState(0);
   const [inTurn] = useState(createLastInTurn);
 
   const name = nameOf(steadyMap);
   const isMapUnread = name !== null && name === unreadMap;
   const ask = useCallback(async (): Promise<number | null> => {
     const askedMap = isMapUnread ? null : steadyMap;
-    const reply = await inTurn(() => readOutsideScope(repositoryPath, askedMap)).catch(() => null);
-    // Another question took its place.
-    if (reply === null) return null;
+    const reply = await inTurn(() => readOutsideScope(repositoryPath, askedMap)).catch(() => 'overtaken' as const);
+    if (reply === 'overtaken') return null;
     if (reply.kind === 'ok') {
       const { value } = reply;
       if (value.kind === 'told') {
@@ -85,7 +86,8 @@ export function useTicketsOutsideScope(repositoryPath: string, map: AskedMap | n
     setNow({ ...NOTHING, unread: 'unreadable', isStale: true });
     return AFTER_A_FAILURE_MS;
   }, [repositoryPath, steadyMap, name, isMapUnread, inTurn, setLast]);
-  useAskedWhileShown(isWaiting ? null : ask, stamp);
+  useAskedWhileShown(isWaiting ? null : ask, `${stamp} ${presses}`);
 
-  return last ? { ...NOTHING, last, isStale: now.isStale } : { ...now, last };
+  const askAgain = useCallback(() => setPresses((times) => times + 1), []);
+  return last ? { ...NOTHING, last, isStale: now.isStale, askAgain } : { ...now, last, askAgain };
 }

@@ -44,3 +44,8 @@ export function openedRelation({ line, part, about, view }: TicketsSearch, told:
 }
 
 const PARTS_SHOWN: ReadonlySet<OutsideScopeTold['standing']['kind']> = new Set(['lines', 'no-line', 'too-many-without-scope']);
+
+/** The keys of the address that name what is open here. */
+export type OpenedAddress = Pick<TicketsSearch, 'line' | 'part' | 'about'>;
+
+export const addressOfOpened = (kind: OpenedRelation['kind'], key: string): OpenedAddress => ({ [kind === 'group' ? 'about' : kind]: key });

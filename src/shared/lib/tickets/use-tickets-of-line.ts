@@ -56,8 +56,8 @@ export function useTicketsOfLine(repositoryPath: string, line: RelationAsked | n
         whole = whole ? { ...next, rows: [...whole.rows, ...next.rows] } : next;
         if (!next.hasMore || next.rows.length === 0 || whole.rows.length >= rows) return whole;
       }
-    }).catch(() => null);
-    if (told === null) return null;
+    }).catch(() => 'overtaken' as const);
+    if (told === 'overtaken') return null;
     if (told !== 'failed' && told.kind === 'read') {
       setKept({ key, read: told, unread: null });
       return null;
