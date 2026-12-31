@@ -78,8 +78,15 @@ export function CleanUpList({ disk, rows, others, width, isDiskTold, isMeasuring
   const cache = all.filter((each) => each.goes === 'cache' && !isLeft(each));
   const kept = [...all.filter(isLeft), ...placed(rows.kept, (row) => ({ standing: staysStanding(row), line: row.line }), 'nothing')];
   const place = [merged, cache, kept].map((group) => group.map(({ row }) => row.id).join('\n')).join('\n\n');
+  // Where the plan moves a row, its list takes the place of the counted one, so that no row slides through another.
+  // Settled once, as the plan comes: a press later moves the rows of the list that stands.
+  const [counted, setCounted] = useState<{ order: string; isReplaced: boolean | null } | null>(null);
+  if (isMeasuring && (counted?.order !== place || counted.isReplaced !== null)) setCounted({ order: place, isReplaced: null });
+  if (!isMeasuring && counted?.isReplaced === null) setCounted({ ...counted, isReplaced: place !== counted.order });
+  const listed = counted?.isReplaced ? 'planned' : 'counted';
+  const isArrival = listed === 'planned' && hasArrived;
   const rowsOf = (group: typeof all, isSunk = false) => group.map(({ row, now, goes }) => (
-    <WorktreeRow key={row.id} row={row} now={now} goes={isSunk ? 'nothing' : goes} scale={isCounting ? countingScaleOf(row, laneWidth) : scale} isDiskTold={isDiskTold} isWaiting={isMeasuring} isCounting={isCounting} plan={plan} stops={stops} place={place} />
+    <WorktreeRow key={row.id} row={row} now={now} goes={isSunk ? 'nothing' : goes} scale={isCounting ? countingScaleOf(row, laneWidth) : scale} isDiskTold={isDiskTold} isWaiting={isMeasuring} isCounting={isCounting} plan={plan} stops={stops} place={place} comesWithList={isArrival} />
   ));
 
   const { branches } = rows;
@@ -94,11 +101,6 @@ export function CleanUpList({ disk, rows, others, width, isDiskTold, isMeasuring
   const hasStayingCache = all.some((each) => each.goes === 'cache' && (each.row.parts?.stayingCacheBytes ?? 0) > 0) || kept.some(({ row: { parts } }) => parts !== null && parts.stayingCacheBytes + parts.cacheBytes > 0);
   const key = isDiskTold && !isMeasuring && scale > 0 ? <Key hasStayingCache={hasStayingCache} /> : null;
 
-  // Where the plan moves a row, its list takes the place of the counted one, so that no row slides through another.
-  const [countedOrder, setCountedOrder] = useState<string | null>(null);
-  if (isMeasuring && countedOrder !== place) setCountedOrder(place);
-  const listed = isMeasuring || (run === null && place === countedOrder) ? 'counted' : 'planned';
-
   const { repositories } = others;
   const cleared = new Map(rows.others.map((row) => [row.id, { row, now: cacheNow(row) }]));
   const isAnyMeasured = cleared.size > 0 || repositories.some(({ size }) => size.kind === 'measured');
@@ -107,7 +109,7 @@ export function CleanUpList({ disk, rows, others, width, isDiskTold, isMeasuring
   return (
     <>
       {disk}
-      <div key={listed} className={cn('flex flex-auto flex-col', listed === 'planned' && hasArrived && 'clean-up-list-in')}>
+      <div key={listed} className={cn('flex flex-auto flex-col', isArrival && 'clean-up-list-in')}>
         <LayoutGroup id={listed}>
           {mergedCount > 0 ? (
             <>

@@ -26,6 +26,7 @@
   @media (prefers-reduced-motion: reduce) {
     .motion-year-day {
       transition-duration: var(--motion-fast) !important;
+      transition-timing-function: var(--motion-ease) !important;
       transition-delay: 0ms !important;
     }
 

@@ -158,13 +158,13 @@ export function CleanUpTab({ monitor }: { monitor: Monitor }) {
             again: () => void pressAgain(),
             stop: () => void pressStop(),
           }}>
-            {hasPress ? <div className={cn('flex-none', arrival.hasArrived && 'clean-up-press-in')}><PressCard rows={rows} run={run} cleanup={ownCleanup} plan={plan} nowMs={nowMs} failure={isWhyInHead ? null : removalFailure} onPutBack={isOwnBack && canPutBack ? putBack : null} /></div> : null}
+            {hasPress ? <div className={cn('flex-none', arrival.hasArrived && 'clean-up-card-in')}><PressCard rows={rows} run={run} cleanup={ownCleanup} plan={plan} nowMs={nowMs} failure={isWhyInHead ? null : removalFailure} onPutBack={isOwnBack && canPutBack ? putBack : null} /></div> : null}
             {!isOwnBack && canPutBack ? <PutBackCard cleanup={cleanup} onPutBack={putBack} /> : null}
             <motion.div layout={isReduced ? false : 'position'} layoutDependency={hasNews} transition={MOTION.settle} className="flex-none">
               <RuleCard run={disk} freeGb={freeGb} nowMs={nowMs} />
             </motion.div>
             {isAsking ? <MoreCard state={state} others={isUntold || others.repositories.length === 0 ? null : others} base={base} isFresh={isFresh} onFetch={() => void fetchPlan()} /> : null}
-            {isMeasuring ? null : <LaterCard kept={rows.kept} plan={plan} />}
+            {isMeasuring ? null : <div className={cn('flex-none empty:hidden', arrival.hasArrived && 'clean-up-card-in')}><LaterCard kept={rows.kept} plan={plan} /></div>}
           </CleanUpArea>
         )} />
       <LiveAnnouncer message={announced} />

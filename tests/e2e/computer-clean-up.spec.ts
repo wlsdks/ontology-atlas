@@ -141,14 +141,26 @@ test("where the plan moves no row the counted list stays, and only its words cha
   expect(await row.evaluate((element) => (element as HTMLElement & { stood?: boolean }).stood)).toBe(true);
 });
 
+test("a press on Clean up leaves the list it stands in, also where the plan moved no row", async ({ page }) => {
+  const alike = KEPT_ONLY.slice(0, 1);
+  await openCleanUp(page, alike, { isRead: false, cleanUp: { others: OTHERS } });
+  await page.evaluate((disk) => (window as unknown as { __workStatusBuildOutput: (next: unknown) => void }).__workStatusBuildOutput(disk), diskOf(alike));
+  await page.getByTestId("clean-up-measure").click();
+  const row = page.getByTestId("clean-up-kept");
+  await row.evaluate((element) => { (element as HTMLElement & { stood?: boolean }).stood = true; });
+  await page.getByTestId("clean-up-press").click();
+  await expect(page.getByTestId("computer-clean-up")).toHaveAttribute("data-state", "ended");
+  expect(await row.evaluate((element) => (element as HTMLElement & { stood?: boolean }).stood)).toBe(true);
+});
+
 for (const reducedMotion of ["no-preference", "reduce"] as const) {
   test(`the plan takes the counted list's place with no row travelling and nothing gone from sight, motion ${reducedMotion}`, async ({ page }) => {
     await page.emulateMedia({ reducedMotion });
     await openCleanUp(page, MUCH, { isRead: false });
     await expect(page.getByTestId("clean-up-kept").first()).toBeVisible();
-    const seen = page.evaluate(() => new Promise<{ moved: string[]; faintest: number; ruleFaintest: number; shortest: number | null }>((resolve) => {
+    const seen = page.evaluate(() => new Promise<{ moved: string[]; faintest: number; ruleFaintest: number; whyFaintest: number; shortest: number | null }>((resolve) => {
       const moved = new Set<string>();
-      let [faintest, ruleFaintest, quietFrames] = [1, 1, 0];
+      let [faintest, ruleFaintest, whyFaintest, quietFrames] = [1, 1, 1, 0];
       let shortest: number | null = null;
       const seenAt = (part: Element | null | undefined) => {
         let opacity = part ? 1 : 0;
@@ -162,20 +174,24 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
         }
         const going = document.querySelector('[data-testid="clean-up-row"]');
         const opacity = seenAt((going ?? document.querySelector('[data-testid="clean-up-kept"]'))?.closest("ul"));
+        // Why a row goes stood in the counted list already.
+        const why = [...document.querySelectorAll('[data-worktree="feat-checkout"] span')].find((part) => part.childElementCount === 0 && part.textContent!.startsWith("Merged"));
+        if (going) whyFaintest = Math.min(whyFaintest, seenAt(why));
         // How far the longest bar had grown as the plan came.
         if (going === null) shortest = Math.max(...[...document.querySelectorAll('[data-testid="clean-up-bar"] > span')].map((bar) => bar.getBoundingClientRect().width));
         faintest = Math.min(faintest, opacity);
         ruleFaintest = Math.min(ruleFaintest, seenAt(document.querySelector('[data-testid="monitor-disk-rule"]')));
         quietFrames = going && opacity === 1 ? quietFrames + 1 : 0;
-        if (quietFrames > 20) resolve({ moved: [...moved], faintest, ruleFaintest, shortest });
+        if (quietFrames > 20) resolve({ moved: [...moved], faintest, ruleFaintest, whyFaintest, shortest });
         else requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
     }));
     await page.evaluate((disk) => (window as unknown as { __workStatusBuildOutput: (next: unknown) => void }).__workStatusBuildOutput(disk), diskOf(MUCH));
-    const { moved, faintest, ruleFaintest, shortest } = await seen;
+    const { moved, faintest, ruleFaintest, whyFaintest, shortest } = await seen;
     expect(moved).toEqual([]);
     expect(faintest).toBeGreaterThanOrEqual(0.3);
+    expect(whyFaintest, "a reason that stood went from sight").toBeGreaterThanOrEqual(0.3);
     expect(ruleFaintest, "the card of the rule went from sight").toBe(1);
     if (reducedMotion === "reduce") return;
     const final = await page.getByTestId("clean-up-bar").evaluateAll((bars) => Math.max(...bars.map((bar) => bar.firstElementChild!.getBoundingClientRect().width)));

@@ -20,7 +20,7 @@ export interface RowNow {
 const PLAIN = 'text-[color:var(--color-text-tertiary)]';
 
 /** Beside a name: what happens to it now, else why it goes or stays. */
-export function RowState({ now: { standing, line, detail }, isRemoved, plan, isWaiting = false }: { now: RowNow; /** It went whole. */ isRemoved: boolean; plan: CleanupPlan | null; /** Its words are on their way. */ isWaiting?: boolean }) {
+export function RowState({ now: { standing, line, detail }, isRemoved, plan, isWaiting = false, comesWithList = false }: { now: RowNow; /** It went whole. */ isRemoved: boolean; plan: CleanupPlan | null; /** Its words are on their way. */ isWaiting?: boolean; /** Its list brightens as a whole, so it has no fade of its own. */ comesWithList?: boolean }) {
   const t = useTranslations('thisComputer.cleanUp');
   const cleanup = useTranslations('workStatus.cleanup.row');
   const reasonText = useReasonText(plan);
@@ -44,5 +44,5 @@ export function RowState({ now: { standing, line, detail }, isRemoved, plan, isW
   const say = told();
   // Holds the line, so that the name over it stands still as the words come.
   if (say === null) return isWaiting ? <span className="text-body leading-body">{'\u00a0'}</span> : null;
-  return <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={MOTION.base} title={say.title ?? say.words} className={cn('min-w-0 truncate text-body leading-body', say.ink ?? PLAIN)}>{say.words}</motion.span>;
+  return <motion.span initial={comesWithList ? false : { opacity: 0 }} animate={{ opacity: 1 }} transition={MOTION.base} title={say.title ?? say.words} className={cn('min-w-0 truncate text-body leading-body', say.ink ?? PLAIN)}>{say.words}</motion.span>;
 }

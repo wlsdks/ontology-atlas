@@ -2,7 +2,7 @@
 title: "A screen stands until the next one has drawn"
 doc_type: improvement
 status: current
-area: app-shell
+area: desktop
 date: 2026-12-31
 result: "No bare moment on the way to the map, where 40 to 250 ms of empty ground stood between two screens"
 ---
