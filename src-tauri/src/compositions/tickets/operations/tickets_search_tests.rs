@@ -88,7 +88,8 @@ fn a_part_has_the_tickets_whose_scope_names_it_or_its_code_and_no_others() {
     };
     shop.store().add(widened, &[more]).unwrap();
     let merged_long_ago = |text: String| {
-        let lands = "landed: 0123456789012345678901234567890123456789\nlanded_at: 2026-01-01T00:00:00Z";
+        let lands =
+            "landed: 0123456789012345678901234567890123456789\nlanded_at: 2026-01-01T00:00:00Z";
         text.replacen("---\n#", &format!("{lands}\n---\n#"), 1)
     };
     shop.edit(of_a_file, merged_long_ago);
@@ -106,10 +107,14 @@ fn a_part_has_the_tickets_whose_scope_names_it_or_its_code_and_no_others() {
     assert_eq!(numbers_of(&about(&shop, untold, 0)), ["T-6"]);
 
     let folder = json!({ "text": "", "skip": 0, "part": { "kind": "folder", "path": "src/pay" } });
-    assert_eq!(numbers_of(&shop.told::<TicketsSearch>(folder)), ["T-5", "T-1"]);
+    assert_eq!(
+        numbers_of(&shop.told::<TicketsSearch>(folder)),
+        ["T-5", "T-1"]
+    );
 
     let moved = json!({ "openId": 1, "revision": 4, "look": 0 });
-    let moved = json!({ "text": "", "skip": 0, "part": { "kind": "concept", "slug": PAY, "map": moved } });
+    let moved =
+        json!({ "text": "", "skip": 0, "part": { "kind": "concept", "slug": PAY, "map": moved } });
     assert_eq!(shop.told::<TicketsSearch>(moved)["kind"], "map-moved");
 }
 

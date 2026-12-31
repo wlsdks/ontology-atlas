@@ -53,8 +53,7 @@ pub(crate) enum TicketsSearchOutput {
 
 impl Operation for TicketsSearch {
     const NAME: &'static str = "tickets_search";
-    const SUMMARY: &'static str =
-        "The tickets of a repository that hold the words asked for or are about a part of the code, finished ones included.";
+    const SUMMARY: &'static str = "The tickets of a repository that hold the words asked for or are about a part of the code, finished ones included.";
 }
 
 impl Fetch for TicketsSearch {
