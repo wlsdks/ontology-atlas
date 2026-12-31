@@ -99,7 +99,7 @@ impl JudgesCalls for OfAgent {
             folder: self.folder.clone(),
             open: BTreeMap::new(),
             asked: BTreeSet::new(),
-            heard: 0,
+            heard: None,
         }))
     }
 }
@@ -111,8 +111,8 @@ struct KeepsSteps {
     open: BTreeMap<String, CallWrites>,
     /// Those of the open ones that the person was asked about, with no answer that is known.
     asked: BTreeSet<String>,
-    /// When the call that is told of next was heard, in milliseconds since 1970.
-    heard: i64,
+    /// When what is told next was heard, in milliseconds since 1970.
+    heard: Option<i64>,
 }
 
 fn written_by(writes: &MayWrite) -> Option<CallWrites> {
@@ -128,11 +128,17 @@ fn written_by(writes: &MayWrite) -> Option<CallWrites> {
 }
 
 impl KeepsSteps {
+    fn heard_at(&mut self) -> i64 {
+        let now = || epoch_milliseconds(SystemTime::now());
+        self.heard.take().unwrap_or_else(now)
+    }
+
     fn opens(&mut self, call: &str, writes: &MayWrite) -> bool {
         let Some(writes) = written_by(writes) else {
             return false;
         };
-        self.talk.before_one_heard(call, &writes, self.heard);
+        let heard = self.heard_at();
+        self.talk.before_one_heard(call, &writes, heard);
         self.open.insert(call.to_owned(), writes);
         true
     }
@@ -140,7 +146,7 @@ impl KeepsSteps {
 
 impl KeepsTurns for KeepsSteps {
     fn hears(&mut self, at: SystemTime) {
-        self.heard = epoch_milliseconds(at);
+        self.heard = Some(epoch_milliseconds(at));
     }
 
     /// The first call takes the look, so nothing is waited for here.
@@ -201,12 +207,13 @@ impl KeepsTurns for KeepsSteps {
     fn ended(&mut self, call: &ToolCall, how: CallEnd) {
         self.asked.remove(&call.id);
         let writes = self.open.remove(&call.id);
+        let heard = self.heard_at();
         let names_its_files = matches!(writes, Some(CallWrites::These(_)));
         if how == CallEnd::FailedOrStopped && names_its_files {
             // A tool that failed mostly wrote nothing, so a change of its file may be the person's.
             self.talk.may_have_run(&call.id);
         } else {
-            self.talk.ended_at(&call.id, self.heard);
+            self.talk.ended_at(&call.id, heard);
         }
     }
 

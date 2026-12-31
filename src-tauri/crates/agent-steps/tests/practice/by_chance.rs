@@ -69,13 +69,22 @@ const COMMANDS: [&str; 39] = [
     "(sleep 0.02; echo agent N >> F) &",
 ];
 
+const WORDS: &str = "(PERSON|OTHER)[0-9]+E";
+
 /// Every word of the person's and the other agent's that stands in a file of the folder.
 fn words(shop: &Path) -> BTreeSet<String> {
-    let found = sh(
-        shop,
-        "grep -rhoE '(PERSON|OTHER)[0-9]+E' --exclude-dir=.git . || true",
+    let found = format!("grep -rhoE '{WORDS}' --exclude-dir=.git . || true");
+    sh(shop, &found).lines().map(str::to_owned).collect()
+}
+
+/// The words that a stash or a branch holds. One that is only partly popped stays, and nothing of it is lost.
+fn words_elsewhere(shop: &Path) -> BTreeSet<String> {
+    let found = format!(
+        "for one in $(git for-each-ref --format='%(objectname)' refs/heads) \
+         $(git stash list --format='%H %H^3'); do \
+         git grep -hoE '{WORDS}' $one 2> /dev/null || true; done"
     );
-    found.lines().map(str::to_owned).collect()
+    sh(shop, &found).lines().map(str::to_owned).collect()
 }
 
 struct Round {
@@ -277,6 +286,7 @@ fn no_word_of_anybody_else_goes_with_an_undo() {
         let undone = practice.take(&picked);
         taken += undone.files.iter().filter(|file| !file.has_moved).count();
         let after = words(&practice.shop());
+        let after = &after | &words_elsewhere(&practice.shop());
         let gone: Vec<_> = before.difference(&after).collect();
         if !gone.is_empty() {
             lost.push(format!(
