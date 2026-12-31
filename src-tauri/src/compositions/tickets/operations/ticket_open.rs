@@ -11,10 +11,14 @@ use task_changes::{Limits, Lines, PlaceOf, Request, Worktree, read};
 use work_tickets::{Left, LeftLine, Scope, SettledAs, Ticket, TicketNumber};
 
 use crate::compositions::tickets::agents::TalkNow;
-use crate::compositions::tickets::belongs::{asks_the_map, count_outside, grouped, kept, place_of};
+use super::tickets_outside_scope::PartPlace;
+use crate::compositions::tickets::belongs::{
+    asks_the_map, count_outside, grouped, kept, place_of, stands_in,
+};
 use crate::compositions::tickets::git_reads::{Changed, committed_at};
 use crate::compositions::tickets::held::Read;
 use crate::compositions::tickets::keeps_left::also_left_by;
+use crate::compositions::tickets::outside_scope::compared::{one_file, part_of};
 use crate::compositions::tickets::reads::{Asked, Reads, Tops, now_ms};
 use crate::compositions::tickets::repository::{Present, Stands, base_at, base_of, locked};
 use crate::compositions::tickets::row::{
@@ -60,6 +64,13 @@ pub(crate) enum TicketOpenOutput {
     },
 }
 
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct LineEnds {
+    pub(crate) from: PartPlace,
+    pub(crate) to: PartPlace,
+}
+
 /// How Work's session list is asked for the agents of a ticket. The list tells no worktree of a repository
 /// it is asked for by another folder than its top, such as the one that has the map.
 #[wire(output)]
@@ -79,6 +90,9 @@ pub(crate) struct OpenedTicket {
     pub(crate) asked_is: AskedIs,
     /// The left lines of other tickets that it was written from.
     pub(crate) from: Vec<WrittenFrom>,
+    /// The line between two parts of the code it was written to settle, as the map has them now; `null` too
+    /// where the map does not have one of them any more.
+    pub(crate) settles: Option<LineEnds>,
     /// The worktree it is done in; `null` until it is taken.
     pub(crate) folder: Option<String>,
     /// Where the sessions of its agent are told; `null` where Git lists its worktree no more.
@@ -627,6 +641,13 @@ impl Draft {
         let scopes = ticket.scope();
         let read = self.files.as_ref().map_or_default(Vec::as_slice);
         let names: Vec<&[String]> = read.iter().map(|(_, file)| file.names.as_slice()).collect();
+        let ends = ticket.mends.as_ref();
+        let ends = ends.map(|mends| [&mends.from, &mends.to].map(|end| (end, file_in(end))));
+        let of_ends = ends.iter().flatten().filter_map(|(_, file)| file.as_ref());
+        let names: Vec<&[String]> = names
+            .into_iter()
+            .chain(of_ends.map(|file| file.names.as_slice()))
+            .collect();
         let places = scopes.iter().chain(&ticket.must_not_change);
         let of_others: Vec<Scope> = self.others.iter().flat_map(|it| it.0.scope()).collect();
         let places = places.chain(&of_others);
@@ -641,6 +662,7 @@ impl Draft {
                 .map(|(told, file)| (told, file, belongs.next().flatten()))
                 .collect::<Vec<_>>()
         });
+        let settles = ends.and_then(|ends| line_now(&ends, belongs.by_ref()));
         let needs_map = |files: &Vec<(TicketFile, Changed, Option<Belonging>)>| {
             let mut unplaced = files.iter().filter(|(_, _, belongs)| belongs.is_none());
             unplaced.any(|(_, file, _)| asks_the_map(&scopes, file))
@@ -694,6 +716,7 @@ impl Draft {
             asked: ticket.asked.clone(),
             asked_is: ticket.asked_is.into(),
             from: self.from,
+            settles,
             session_place: self.session_place,
             folder: ticket
                 .folder
@@ -715,6 +738,34 @@ impl Draft {
             path,
         }
     }
+}
+
+/// The two ends of a line as the map has them; `belongs` tells of the file in each folder of them, in turn.
+fn line_now(
+    ends: &[(&Scope, Option<Changed>); 2],
+    mut belongs: impl Iterator<Item = Option<Belonging>>,
+) -> Option<LineEnds> {
+    let [from, to] = ends.each_ref().map(|(end, file)| match (end, file) {
+        (Scope::Concept(concept), _) => Some(PartPlace::Concept {
+            concept: concept.clone(),
+        }),
+        (_, Some(file)) => Some(part_of(stands_in(file, belongs.next().flatten().as_ref()))),
+        (_, None) => None,
+    });
+    Some(LineEnds {
+        from: from?,
+        to: to?,
+    })
+}
+
+/// Any file in the folder that `place` is, by which the map tells whose folder it is.
+fn file_in(place: &Scope) -> Option<Changed> {
+    let Scope::Path(path) = place else {
+        return None;
+    };
+    let folder = path.trim_start_matches("./").trim_end_matches('/');
+    let below = if folder.is_empty() { "" } else { "/" };
+    Some(one_file(&format!("{folder}{below}any file")))
 }
 
 /// It reads Git's small files and starts no program.

@@ -75,9 +75,21 @@ pub(crate) struct Compared<'a> {
     above: Vec<Option<PartId>>,
     /// By the index of each file; `None` of one that does not count.
     files: Vec<Option<PlacedFile>>,
+    /// The lines that tickets were written to settle, the newest ticket first.
+    pub(super) mending: Vec<Mending>,
     pub(crate) last_merged_at: Option<Moment>,
     is_any_merged: bool,
     pub(crate) map: MapRead,
+}
+
+/// A ticket that settles the line between two places of today.
+pub(super) struct Mending {
+    pub(super) number: TicketNumber,
+    /// When main took it; `None` too where nobody wrote that down.
+    pub(super) landed_at: Option<Moment>,
+    pub(super) is_landed: bool,
+    pub(super) from: PartId,
+    pub(super) to: PartId,
 }
 
 struct PlacedFile {
@@ -102,22 +114,32 @@ struct ScopeNow {
 struct Scopes<'a> {
     each: Vec<&'a Meant>,
     of: Vec<Vec<ScopeId>>,
+    mended: Vec<(&'a Tie, [ScopeId; 2])>,
 }
 
 impl<'a> Scopes<'a> {
-    fn of(ties: impl Iterator<Item = &'a Tie>) -> Self {
+    /// The two ends of the lines that `mending` settle are placed as a scope is.
+    fn of(ties: impl Iterator<Item = &'a Tie>, mending: impl Iterator<Item = &'a Tie>) -> Self {
         let mut ids: HashMap<&Meant, ScopeId> = HashMap::new();
-        let mut scopes = Self::default();
+        let Self {
+            mut each,
+            mut of,
+            mut mended,
+        } = Self::default();
+        let mut id_of = |place: &'a Meant| {
+            *ids.entry(place).or_insert_with(|| {
+                each.push(place);
+                each.len() - 1
+            })
+        };
         for tie in ties {
-            let of = tie.first_scope.iter().map(|place| {
-                *ids.entry(place).or_insert_with(|| {
-                    scopes.each.push(place);
-                    scopes.each.len() - 1
-                })
-            });
-            scopes.of.push(of.collect());
+            of.push(tie.first_scope.iter().map(&mut id_of).collect());
         }
-        scopes
+        for tie in mending {
+            let ends = tie.mends.as_ref();
+            mended.extend(ends.map(|ends| (tie, ends.each_ref().map(&mut id_of))));
+        }
+        Self { each, of, mended }
     }
 }
 
@@ -134,7 +156,7 @@ fn named_now(place: &Meant, names: &NamesNow) -> Scope {
 
 /// A file as the map and [`is_in`] are asked about it. A moved one stands in the ticket by both its names,
 /// each as a file of its own.
-fn one_file(path: &str) -> git_reads::Changed {
+pub(crate) fn one_file(path: &str) -> git_reads::Changed {
     git_reads::Changed {
         names: vec![path.to_string()],
         lines: None,
@@ -142,7 +164,7 @@ fn one_file(path: &str) -> git_reads::Changed {
     }
 }
 
-fn part_of(place: PlaceOf) -> PartPlace {
+pub(crate) fn part_of(place: PlaceOf) -> PartPlace {
     match place {
         PlaceOf::Concept { note, .. } | PlaceOf::ModuleOf { note, .. } => PartPlace::Concept {
             concept: note.strip_suffix(".md").unwrap_or(&note).to_string(),
@@ -311,6 +333,12 @@ fn stands(tie: &Tie, scopes: &[&ScopeNow], map: MapRead) -> Stands {
     }
 }
 
+/// The part that the end of a settled line is; without a map a concept is none.
+fn end_now(end: &ScopeNow, map: MapRead) -> Option<PartId> {
+    let is_concept = matches!(end.scope, Scope::Concept(_));
+    end.part.filter(|_| !is_concept || map == MapRead::Read)
+}
+
 /// In which round each place was met last, so that no round clears what the one before left.
 struct Met {
     round: usize,
@@ -389,7 +417,8 @@ impl<'a> Compared<'a> {
         let lately = merged_lately(dated.clone(), now_ms);
 
         let names_now = reads.names_on(map);
-        let Scopes { each, of } = Scopes::of(lately.iter().map(|(tie, _)| *tie));
+        let mending = ties.tickets.iter().rev().filter(|tie| tie.mends.is_some());
+        let Scopes { each, of, mended } = Scopes::of(lately.iter().map(|(tie, _)| *tie), mending);
         let scopes = each.iter().map(|place| named_now(place, &names_now));
         let scopes: Vec<Scope> = scopes.collect();
         let known = Known::of(ties, &lately);
@@ -429,6 +458,17 @@ impl<'a> Compared<'a> {
             }
         });
         let scopes: Vec<ScopeNow> = scopes.collect();
+        let mending = mended.into_iter().filter_map(|(tie, ends)| {
+            let [from, to] = ends.map(|end| end_now(scopes.get(end)?, on_the_map.read));
+            Some(Mending {
+                number: tie.number,
+                landed_at: tie.landed.as_ref().and_then(|landed| landed.at),
+                is_landed: tie.landed.is_some(),
+                from: from?,
+                to: to?,
+            })
+        });
+        let mending: Vec<Mending> = mending.collect();
         let covering = Covering::of(&scopes);
         let mut by_index: Vec<Option<PlacedFile>> = Vec::new();
         by_index.resize_with(ties.file_count(), || None);
@@ -444,6 +484,7 @@ impl<'a> Compared<'a> {
 
         let mut compared = Self {
             lately: Vec::new(),
+            mending,
             is_any_merged: merged.count() > 0,
             last_merged_at: dated.map(|(_, at)| at).max(),
             names: names_now,

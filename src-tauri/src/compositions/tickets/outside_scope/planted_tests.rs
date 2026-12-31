@@ -158,5 +158,5 @@ pub(crate) fn planted(shop: &Shop, scope: &str, uids: &[&str]) {
 }
 
 pub(crate) fn line(from: &Value, to: &Value, changed: usize, of: usize) -> Value {
-    json!({ "from": from, "to": to, "changed": changed, "of": of })
+    json!({ "from": from, "to": to, "changed": changed, "of": of, "work": { "kind": "none" } })
 }

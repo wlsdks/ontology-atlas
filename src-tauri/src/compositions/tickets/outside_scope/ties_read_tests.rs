@@ -51,7 +51,7 @@ fn a_repository_taken_off_the_list_meanwhile_leaves_nothing_kept() {
     planted(&shop, "src/pay/", &[]);
     let ask = || shop.told::<TicketsOutsideScope>(json!({}));
     let kept = || {
-        let kept = std::fs::read_dir(shop.at("cache/ticket-ties/2"));
+        let kept = std::fs::read_dir(shop.at("cache/ticket-ties/3"));
         kept.map_or(0, Iterator::count)
     };
     shop.plays(|played| played.background = Background::Holds(Vec::new()));

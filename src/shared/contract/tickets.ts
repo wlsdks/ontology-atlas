@@ -203,6 +203,27 @@ alsoLeftBy: Count, };
 
 export type LeftLine = { ticket: string, line: string, text: string, };
 
+export type LineEnds = { from: PartPlace, to: PartPlace, };
+
+export type LineToSettle = { from: AskedPlace, to: AskedPlace,
+/**
+ * As for the lines.
+ */
+map?: AskedMap | null, };
+
+/**
+ * What a person had done about a line.
+ */
+export type LineWork = { "kind": "none" } | { "kind": "on-it", row: TicketRow, } | { "kind": "since",
+/**
+ * `T-214`.
+ */
+ticket: string, changed: Count, of: Count,
+/**
+ * It is as often as before, so another ticket may be written.
+ */
+mayWrite: boolean, };
+
 export type LinesChanged = { added: Count, removed: Count, };
 
 export type MapRead = "read" | "not-asked" | "unread";
@@ -254,6 +275,11 @@ export type OpenedTicket = { row: TicketRow, writtenBy: WrittenBy, asked: string
  * The left lines of other tickets that it was written from.
  */
 from: Array<WrittenFrom>,
+/**
+ * The line between two parts of the code it was written to settle, as the map has them now; `null` too
+ * where the map does not have one of them any more.
+ */
+settles: LineEnds | null,
 /**
  * The worktree it is done in; `null` until it is taken.
  */
@@ -354,9 +380,12 @@ by: string | null, text: string, };
 /**
  * Of `of` tickets whose first scope names `from`, `changed` also changed `to`, which lies outside it. A folder
  * is told as deep as the limits still hold, for the files below it that belong to no concept: no other line
- * from the same part leads to one above or below it.
+ * from the same part leads to one above or below it, unless a ticket settles one of the two.
+ *
+ * A line stays while a ticket of the last 90 days is to settle it, and for 90 days after main took that one,
+ * also where the limits do not hold any more.
  */
-export type ScopeLine = { from: PartPlace, to: PartPlace, changed: Count, of: Count, };
+export type ScopeLine = { from: PartPlace, to: PartPlace, changed: Count, of: Count, work: LineWork, };
 
 export type ScopesStand = { "kind": "none-merged" } | { "kind": "none-lately" } | { "kind": "too-many-without-scope" } | { "kind": "few",
 /**
@@ -580,6 +609,12 @@ asked: string,
  */
 from: Array<AskedLine>,
 /**
+ * The line it is to settle, by the two places it was told with, and no `from` or `worktree` beside it. The
+ * ticket names both, and the newest tickets behind the line. Refused where there is no such line any
+ * more, and where a ticket is on it already.
+ */
+line?: LineToSettle | null,
+/**
  * The worktree whose branch it is for, where work goes on without one; else it waits for an agent.
  */
 worktree?: string | null, };
@@ -676,6 +711,11 @@ repositoryPath: string,
 map?: AskedMap | null, };
 
 export type TicketsOutsideScopeOutput = { "kind": "reading", progress: TicketsReadSoFar, } | { "kind": "told", basis: Basis, standing: ScopesStand,
+/**
+ * The lines a ticket settled that fewer than a third of the 8 or more tickets begun since went again,
+ * for 90 days. No other list has them.
+ */
+calmer: Array<ScopeLine>,
 /**
  * Every part a compared ticket was meant for and each end of a line. The one with the most tickets first.
  * Tests, documents and translations are none.
