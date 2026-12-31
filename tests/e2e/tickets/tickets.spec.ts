@@ -195,7 +195,7 @@ function madeInAChain(planted: PlantedTickets) {
 test("Back returns to the row that was pressed in a chain, also once the rows before it come", async ({ page }) => {
   const { fakes } = await openTickets(page, "?ticket=T-20", madeInAChain);
   const links = fakes.ticket_links!;
-  let hold: Promise<void> | undefined;
+  let hold = Promise.resolve();
   await fakeOperations(page, { ...fakes, ticket_links: async (input) => { await hold; return links(input); } });
   const pressed = linked(page).locator('[data-linked="T-14"]').getByRole("button");
   await expect(linked(page).locator('[data-linked="T-12"]')).toContainText("Work of T-12");
