@@ -92,7 +92,7 @@ fn scope_of(place: &PartPlace) -> Option<Scope> {
         PartPlace::Folder { folder } if folder.is_empty() => "./".to_string(),
         PartPlace::Folder { folder } => format!("{folder}/"),
     };
-    Scope::of(&text).filter(|scope| scope.text() == text)
+    Scope::of_line(&text).filter(|scope| scope.text() == text)
 }
 
 impl Reads {
@@ -120,9 +120,11 @@ impl Reads {
         let told = ground.lines(&standing, &compared).lines;
         let mut told = told.into_iter();
         let found = told.find(|(line, _)| (Some(line.from), Some(line.to)) == (from, to));
-        let [from, to] = ends.each_ref().map(scope_of);
-        let (Some((line, work)), Some(from), Some(to)) = (found, from, to) else {
+        let Some((line, work)) = found else {
             return refused(TicketActFailure::NotThere);
+        };
+        let [Some(from), Some(to)] = ends.each_ref().map(scope_of) else {
+            return refused(TicketActFailure::NotNameable);
         };
         if !work.may_begin() {
             return refused(TicketActFailure::HasOne);

@@ -68,13 +68,18 @@ fn a_line_written_by_hand_counts_only_where_it_is_two_places() {
     );
     let told = told.expect("a line");
     assert_eq!((told.from.text(), told.to.text()), ("src/pay/", "api"));
-    assert_eq!(told.seen_in, mends("a", "b", 1..21).seen_in);
+    assert_eq!(told.seen_in, mends("a", "b", 1..19).seen_in);
+    let hidden = "  - src/pay/\n  - \"api\\u202e/\"\n";
+    let endless = format!("  - src/pay/\n  - {}api/\n", "./".repeat(100));
     for none in [
         "",
         "  - src/pay/\n",
         "  - src/pay/\n  - ../out\n",
         "  - src/pay/\n  - api/\n  - lib/\n",
         "  - /etc/\n  - api/\n",
+        "  - src/pay/\n  - api/\n  -\n",
+        hidden,
+        &endless,
     ] {
         assert_eq!(read(none, ""), None, "{none:?}");
     }

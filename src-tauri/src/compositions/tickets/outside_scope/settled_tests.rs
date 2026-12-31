@@ -259,6 +259,29 @@ fn one_press_writes_one_ticket_and_the_line_names_it_until_it_is_gone() {
 }
 
 #[test]
+fn a_folder_whose_name_hides_a_character_gets_no_ticket_and_the_press_says_why() {
+    let shop = Shop::with_background();
+    planted(&shop, "src/pay/", &[]);
+    shop.maps(&[]);
+    let hidden = "api/\u{202e}skoohbew";
+    let change = shop.change(&["src/pay/till.ts", &format!("{hidden}/in.ts")]);
+    for number in 60..70 {
+        let merged = Merged {
+            scope: &["src/pay/"],
+            change: &change,
+            days: 1,
+            uids: &[],
+        };
+        shop.merged(number, &merged);
+    }
+    let told = shop.outside();
+    let to: Vec<Value> = lines(&told).iter().map(|it| it["to"].clone()).collect();
+    assert!(to.contains(&folder(hidden)), "{told}");
+    let pressed = press(&shop, &folder("src/pay"), &folder(hidden));
+    assert_eq!(pressed, Err("ticket-not-nameable"));
+}
+
+#[test]
 fn an_old_ticket_nobody_took_keeps_no_line_the_limits_do_not_hold_for() {
     let shop = Shop::with_background();
     planted(&shop, "src/pay/", &[]);

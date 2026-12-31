@@ -187,16 +187,16 @@ fn ticket_of(number: TicketNumber, page: &Page) -> Option<Ticket> {
 
 /// Anyone may have written it by hand, so it counts only where it is two places.
 fn mends_of(page: &Page) -> Option<Mends> {
-    let places = page.list(MENDS);
-    let [from, to] = places.as_slice() else {
+    let mut places = page.items(MENDS);
+    let (Some(from), Some(to), None) = (places.next(), places.next(), places.next()) else {
         return None;
     };
-    let seen_in = page.list(SEEN_IN);
-    let seen_in = seen_in.iter().filter_map(|it| TicketNumber::parse(it));
+    let seen_in = page.items(SEEN_IN).take(MOST_SEEN_IN);
+    let seen_in = seen_in.filter_map(|it| TicketNumber::parse(&it));
     Some(Mends {
-        from: Scope::of(from)?,
-        to: Scope::of(to)?,
-        seen_in: seen_in.take(MOST_SEEN_IN).collect(),
+        from: Scope::of_line(&from)?,
+        to: Scope::of_line(&to)?,
+        seen_in: seen_in.collect(),
     })
 }
 
