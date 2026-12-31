@@ -6,8 +6,9 @@ use std::path::Path;
 
 use hardened_git::CommitId;
 
-use super::raw_diff::{SUBMODULE, UNPAIRED, read_changes};
-use super::{COMMITS_PER_RUN, is_secret_name, read_together};
+use super::origin::secret_origins;
+use super::raw_diff::{DiffedFile, SUBMODULE, UNPAIRED, read_changes};
+use super::{COMMITS_PER_RUN, LOG_OF_FILES, is_secret_name, read_together};
 use crate::runner::{hardened_repository, run_git};
 use atlas_contract::coded_error::coded;
 
@@ -40,8 +41,8 @@ pub struct SecretLines {
 
 impl SecretLines {
     /// Of each text that a secret name held at the commit `from`, at `to`, or in the commits only one
-    /// of them has: whatever a commit there replaced or took away, a merge against each of its parents. An error when one
-    /// of them is not on this computer.
+    /// of them has: whatever a commit there replaced or took away, a merge against each of its
+    /// parents. An error when one of them is not on this computer.
     pub fn between(repo_root: &Path, from: &str, to: &str) -> Result<Self, String> {
         let failed = |error| coded("git-command-failed", error);
         let log = [
@@ -97,6 +98,38 @@ impl SecretLines {
             lines.add(&String::from_utf8_lossy(&text));
         }
         Ok(lines)
+    }
+
+    /// Of the secret files that the text of `path` came from in a commit up to `end`, as [`origin`]
+    /// follows it. A text that is not on this computer is left out: the file is an ordinary one by
+    /// now, and only what this finds is held against it.
+    ///
+    /// [`origin`]: super::origin
+    pub fn before(repo_root: &Path, end: &str, path: &str) -> Self {
+        let mut lines = Self::default();
+        let names = secret_origins(repo_root, end, path);
+        if names.is_empty() {
+            return lines;
+        }
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let log = [&LOG_OF_FILES[..], &["--full-history"], &UNPAIRED].concat();
+        let changes = read_changes(repo_root, &log, &[end], &names).unwrap_or_default();
+        let files = changes.iter().flat_map(|change| &change.files);
+        let ids: BTreeSet<&str> = files.flat_map(DiffedFile::texts).collect();
+        let ids: Vec<CommitId> = ids.into_iter().filter_map(CommitId::new).collect();
+        let texts = hardened_repository(repo_root).blobs_by_id(&ids);
+        for text in texts.unwrap_or_default().into_iter().flatten() {
+            lines.add(&String::from_utf8_lossy(&text));
+        }
+        lines
+    }
+
+    /// Looks for the lines of `other` too.
+    pub fn join(&mut self, other: Self) {
+        self.whole.extend(other.whole);
+        for (start, lines) in other.by_start {
+            self.by_start.entry(start).or_default().extend(lines);
+        }
     }
 
     fn add(&mut self, text: &str) {
