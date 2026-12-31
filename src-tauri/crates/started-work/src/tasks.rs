@@ -666,10 +666,10 @@ impl StartedWork {
 
     /// Everything that can be refused before anything is made, and the row that reserves the name.
     fn begin(&self, ask: &Ask) -> Result<(Project, Destination, Making<'_>), NotBegun> {
-        let running = terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
+        terminals::all(&self.host).ok_or(Refusal::NotSupportedHere)?;
         self.held().check_box(ask.id)?;
         checked_for(ask.own.opens, &ask.message, ask.report)?;
-        if terminals::is_full(&running) {
+        if self.host.is_full() {
             let most = terminal_host::MOST_TERMINALS;
             return Err(Refusal::TooManyTerminals { most }.into());
         }
