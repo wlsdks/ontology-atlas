@@ -87,7 +87,7 @@ impl Fetches<TicketsSearch> for Reads {
             let held: HashMap<_, _> = present.read.iter().map(|(at, read)| (*at, read)).collect();
             let mut names = None;
             let part = match &input.part {
-                Some(named) => match self.part_of(named, &present.tops(&asked.store)) {
+                Some(of) => match self.part_of(of, &present.tops(&asked.store)) {
                     Some(part) => Some(part),
                     None => return TicketsSearchOutput::MapMoved,
                 },
@@ -103,12 +103,11 @@ impl Fetches<TicketsSearch> for Reads {
                     break;
                 }
                 if let Some(part) = &part {
-                    let is_about = match held.get(number) {
-                        Some(read) => read.ticket().is_some_and(|it| part.has(&Places::of(it))),
-                        None => {
-                            let kept = asked.repository.places_of(&asked.store, *number);
-                            kept.is_some_and(|one| part.has(&one.places))
-                        }
+                    let is_about = if let Some(read) = held.get(number) {
+                        read.ticket().is_some_and(|it| part.has(&Places::of(it)))
+                    } else {
+                        let kept = asked.repository.places_of(&asked.store, *number);
+                        kept.is_some_and(|one| part.has(&one.places))
                     };
                     // One the page has already is not read.
                     if !is_about || (words.is_empty() && found.passes()) {

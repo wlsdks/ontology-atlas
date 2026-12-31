@@ -264,7 +264,11 @@ fn how_long_a_search_takes() {
             let part = json!({ "kind": "concept", "slug": slug, "map": held_map() });
             let part = || ask(json!({ "text": "", "skip": 0, "part": part }));
             let began = Instant::now();
-            println!("{count}, about {slug}: {:?} in {:?}", part(), began.elapsed());
+            println!(
+                "{count}, about {slug}: {:?} in {:?}",
+                part(),
+                began.elapsed()
+            );
             say(&format!("{count}, about {slug} again"), || {
                 part();
             });

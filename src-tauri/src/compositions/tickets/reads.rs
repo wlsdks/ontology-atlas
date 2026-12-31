@@ -162,8 +162,8 @@ impl Reads {
     }
 
     /// `None` when the folder is not held at that revision any more.
-    pub(super) fn part_of(&self, named: &PartNamed, tops: &Tops) -> Option<PartNow> {
-        let (slug, map) = match named {
+    pub(super) fn part_of(&self, asked: &PartNamed, tops: &Tops) -> Option<PartNow> {
+        let (slug, map) = match asked {
             PartNamed::Folder { path } => {
                 return Some(PartNow {
                     part: Part::folder(path.as_str()),
