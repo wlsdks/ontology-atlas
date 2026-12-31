@@ -20,6 +20,8 @@ const SLOT_ABOVE = 15;
 const BRIEF_ROOM = 206;
 /** What is left of the room's lamp once the slip burns. */
 const LAMP_LOW = 0.34;
+/** How long the light takes to come through the paper, in seconds. */
+const LIGHT_COMES = 0.55;
 
 const WALL_LIGHT = [
   [0, 58, 56, 50, 1],
@@ -50,10 +52,17 @@ export interface TornSlip {
 export interface ReceiptScene extends Scene {
   /** When the whole slip is out; the light comes after it. */
   readonly printedMs: number;
+  /** When the light has come through the paper; nothing changes after it. */
+  readonly litMs: number;
   /** When what was left out can be read and no line lies half in the slot. */
   readonly restsMs: number;
+  /** How much of the slip is out at an instant, from 0 to 1, and the instant at which so much is out. */
+  outAt(ms: number): number;
+  whenOut(share: number): number;
   /** The lit slip as a picture of its own. */
   tear(): TornSlip;
+  /** The slip no longer trembles as the printer pushes: a finger pulls it. */
+  steady(): void;
   /** Whether the slip is drawn, or only the machine it came from. */
   holdSlip(isHeld: boolean): void;
 }
@@ -98,6 +107,7 @@ export const mount = (stage: HTMLElement, { text, textBottom }: SceneSurrounding
   let box = NO_BOX;
   let laid: ReturnType<typeof lay> | null = null;
   let isHeld = true;
+  let trembles = 1;
 
   /** The button is pressed and gives way to how long the agent has been at it. */
   function drawMachine(ms: number, lamp: number, burn: number) {
@@ -125,7 +135,7 @@ export const mount = (stage: HTMLElement, { text, textBottom }: SceneSurrounding
     const { width, height, dpr, slot, scale, lid, sheet } = fitted();
     const t = ms / 1000;
     const lamp = mix(1, LAMP_LOW, smooth(between(t, lampDown, lampDown + 0.45)));
-    const spread = between(t, burnsAt, burnsAt + 0.55);
+    const spread = between(t, burnsAt, burnsAt + LIGHT_COMES);
     const burn = easeOut(spread);
     const out = lengthAt(ms);
     const paperWidth = slip.width * scale;
@@ -147,7 +157,7 @@ export const mount = (stage: HTMLElement, { text, textBottom }: SceneSurrounding
       lean: pointer ? pointer.k * clamp((pointer.x - width / 2) / (width / 2), -1, 1) : 0,
       lift: pointer ? pointer.k * clamp((slot.y - pointer.y) / (slip.length * scale)) : 0,
       // It trembles as it is pushed, and once more when the last push ends.
-      shake: t > done ? Math.exp(-(t - done) * 5) * Math.sin((t - done) * 21) * 2.2 : Math.sin(out * 0.21) * 0.8,
+      shake: trembles * (t > done ? Math.exp(-(t - done) * 5) * Math.sin((t - done) * 21) * 2.2 : Math.sin(out * 0.21) * 0.8),
     });
     if (isHeld) castShadow(paint, points.at(-1)!, slot, paperWidth, 0.085 * lamp);
 
@@ -196,9 +206,15 @@ export const mount = (stage: HTMLElement, { text, textBottom }: SceneSurrounding
   return {
     total: Math.ceil((burnsAt + 1.15) * 1000),
     printedMs: doneMs,
+    litMs: Math.ceil((burnsAt + LIGHT_COMES) * 1000),
     restsMs: msAt(slip.restsAt),
+    outAt: (ms) => lengthAt(ms) / slip.length,
+    whenOut: (share) => msAt(share * slip.length),
     draw,
     tear,
+    steady: () => {
+      trembles = 0;
+    },
     holdSlip: (held) => {
       isHeld = held;
     },

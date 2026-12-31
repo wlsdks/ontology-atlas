@@ -28,7 +28,7 @@ describe('storyAt', () => {
   it('changes paper for card only where both are seen from their edge', () => {
     const turns = WAY.flatMap((at) => storyAt(at, 0).flight ?? []);
     const first = turns.findIndex(({ side }) => side === 'card');
-    expect(turns[first - 1]!.turned).toBeGreaterThan(88);
+    expect(turns[first - 1]!.turned).toBeGreaterThan(85);
     expect(turns[first]!.turned).toBeLessThan(-85);
     expect(turns.at(-1)).toMatchObject({ side: 'card', gone: 1, stretched: 1, computer: { seen: 1, rises: 0, opened: 1, dark: 0 } });
     expect(turns.at(-1)!.turned).toBeCloseTo(0);

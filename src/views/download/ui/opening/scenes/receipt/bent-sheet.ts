@@ -5,6 +5,10 @@ import type { Slip } from './slip-lines';
 import { litSlip, printedSlip } from './slip-picture';
 
 const SHADE_STEPS = 48;
+/** A shift of less than this many pixels is not seen. */
+const UNSEEN = 0.3;
+/** While the light eats outwards each row has its own strength, so only so many are drawn as one. */
+const BURNING_BAND = 4;
 
 interface SheetLight {
   /** How bright the room's lamp is. */
@@ -15,8 +19,8 @@ interface SheetLight {
 }
 
 /**
- * Draws the flat slip bent along its middle line, one row of the screen at a time, on a sheet of its
- * own; the shade and the light are then laid over the whole sheet. Everything it draws on is kept.
+ * Draws the flat slip bent along its middle line, in bands as low as one row of the screen, on a
+ * sheet of its own; the shade and the light are then laid over the whole sheet. Everything it draws on is kept.
  */
 export function bentSheet({ slip, face, scale, dpr }: { slip: Slip; face: string; scale: number; dpr: number }) {
   const density = Math.ceil(dpr * Math.max(1, scale) * 1.25);
@@ -50,17 +54,31 @@ export function bentSheet({ slip, face, scale, dpr }: { slip: Slip; face: string
     }
   }
 
+  const burns = (row: number) => place[row]! >= slip.burnTop - 1 && place[row]! <= slip.burnFoot + 1;
+
+  /** The upright part of the slip hardly bends, so rows that one picture shows as well are drawn as one, up to where the light ends. */
+  function bandEnd(row: number, rows: number, longest: number, pace: number): number {
+    const isAlike = (next: number) =>
+      burns(next) === burns(row) &&
+      Math.abs(wide[next]! - wide[row]!) < UNSEEN && Math.abs(left[next]! - left[row]!) < UNSEEN && Math.abs(place[next]! - place[row]! - pace * (next - row)) * density < UNSEEN;
+    let next = row + 1;
+    while (next < rows && next - row < longest && isAlike(next)) next += 1;
+    return next;
+  }
+
   function drawRows(rows: number, { spread, burn }: SheetLight) {
     const { burnTop, burnFoot } = slip;
-    for (let row = 0; row < rows; row += 1) {
+    for (let row = 0, next = 0; row < rows; row = next) {
       const from = place[row]!;
-      const high = Math.max(1, (place[Math.min(rows - 1, row + 1)]! - from) * density);
-      paper.drawImage(printed, 0, Math.min(printed.height - high, from * density), printed.width, high, left[row]! - 1.5, row, wide[row]! + 3, 1);
-      if (burn === 0 || from < burnTop - 1 || from > burnFoot + 1) continue;
+      const pace = row + 1 < rows ? place[row + 1]! - from : 0;
+      next = bandEnd(row, rows, burn > 0 && spread < 1 ? BURNING_BAND : rows, pace);
+      const high = Math.max(1, (next < rows ? place[next]! - from : pace * (next - row)) * density);
+      paper.drawImage(printed, 0, Math.min(printed.height - high, from * density), printed.width, high, left[row]! - 1.5, row, wide[row]! + 3, next - row);
+      if (burn === 0 || !burns(row)) continue;
       // It burns through at the line's own words first and eats outwards.
       const share = (from - burnTop) / (burnFoot - burnTop);
       light.globalAlpha = smooth(clamp(spread * 2.1 - Math.abs(share - 0.38) * 1.5));
-      light.drawImage(lit, 0, clamp(from * density, burnTop * density, burnFoot * density - high), lit.width, high, left[row]!, row, wide[row]!, 1);
+      light.drawImage(lit, 0, clamp(from * density, burnTop * density, burnFoot * density - high), lit.width, high, left[row]!, row, wide[row]!, next - row);
     }
   }
 

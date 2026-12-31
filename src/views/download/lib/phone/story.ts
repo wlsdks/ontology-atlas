@@ -2,7 +2,7 @@ import { between, easeOut, mix, smooth } from '../scene/easing';
 
 /** What the receipt's part of the page shows at one place of the finger's way through it, from 0 to 1. */
 export interface StoryPose {
-  /** How much of the slip has been printed, and how far the light has burned through it. */
+  /** How much of the slip is out, as evenly as the finger pulls, and how far the light has burned through it. */
   printed: number;
   burnt: number;
   /** The three sentences: how clearly each is seen, and how far it stands under its place, in pixels. */
@@ -30,8 +30,8 @@ export interface Flight {
 }
 
 const PRINTED_AT = 0.33;
-const BURNS = [0.36, 0.52] as const;
-const FLIES = [0.66, 0.9] as const;
+const BURNS = [0.35, 0.56] as const;
+const FLIES = [0.62, 0.92] as const;
 const WORDS_MOVE = 24;
 
 /** One sentence is gone before the next comes: two never stand in one place. */
@@ -50,8 +50,8 @@ export function storyAt(at: number, alone: number): StoryPose {
     burnt,
     words: [
       sentence(at, null, [0.33, 0.355]),
-      sentence(at, [0.36, 0.41], [0.63, 0.66]),
-      sentence(at, [0.665, 0.7], null),
+      sentence(at, [0.36, 0.41], [0.59, 0.62]),
+      sentence(at, [0.625, 0.66], null),
     ],
     glow: mix(0.55 * between(burnt, 0.3, 1), 1, between(way, 0.3, 0.8)),
     flight: way === 0 ? null : flightAt(way),
@@ -67,7 +67,8 @@ function flightAt(way: number): Flight {
     arc: Math.sin(Math.PI * gone),
     stretched: smooth(between(way, 0.4, 0.72)),
     side: isPaper ? 'paper' : 'card',
-    turned: isPaper ? 90 * smooth(turn * 2) : -90 * (1 - easeOut(turn * 2 - 1)),
+    // As fast on both sides of the edge, or it would stop there and start again.
+    turned: isPaper ? 90 * (turn * 2) ** 2 : -90 * (2 - turn * 2) ** 2,
     sunk: smooth(between(way, 0, 0.4)),
     machine: 1 - between(way, 0.04, 0.22),
     computer: {

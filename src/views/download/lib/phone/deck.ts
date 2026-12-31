@@ -1,7 +1,7 @@
 import { between } from '../scene/easing';
 
 /** The first part of a stop's way brings it; in the rest it stands to be read. */
-const ARRIVES = 0.42;
+const ARRIVES = 0.56;
 
 /** How far a stop has come at a place of the finger's way, both counted in stops; the first one stands from the start. */
 export const arrivedAt = (turn: number, stop: number): number => (stop === 0 ? 1 : between(turn, stop - ARRIVES, stop));
