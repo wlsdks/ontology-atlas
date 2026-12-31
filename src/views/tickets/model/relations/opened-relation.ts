@@ -25,7 +25,7 @@ export function linesOf(told: OutsideScopeTold | null): { numbered: ListedLine[]
 
 /**
  * What the address names, where the answer has it: a line or a part that is gone, and a group that was settled,
- * leave nothing open. The older address `view=left-again` meant the groups, so it opens the first of them.
+ * leave nothing open. The older address `view=left-again` meant the groups, so it opens the first of them where it names none.
  */
 export function openedRelation({ line, part, about, view }: TicketsSearch, told: OutsideScopeTold | null, { groups }: KeepsBeingLeft): OpenedRelation | null {
   if (line !== undefined) {
@@ -39,7 +39,7 @@ export function openedRelation({ line, part, about, view }: TicketsSearch, told:
     const found = parts.find(({ place }) => keyOf(place) === part);
     return found ? { kind: 'part', key: part, part: found } : null;
   }
-  const group = groups.find((each) => each.about === about) ?? (view === 'left-again' ? groups[0] : undefined);
+  const group = about === undefined && view === 'left-again' ? groups[0] : groups.find((each) => each.about === about);
   return group ? { kind: 'group', key: group.about, group } : null;
 }
 

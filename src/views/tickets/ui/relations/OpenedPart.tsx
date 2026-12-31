@@ -38,7 +38,8 @@ export function OpenedPart({ part, lines, isJudged, fewestTickets, tickets, name
     <>
       <h2 tabIndex={-1} data-opened-head className={cn(OPENED_HEAD, 'pr-10')}>
         <span className={name.isPath ? 'font-mono text-terminal font-[var(--font-weight-emphasis)]' : undefined}>{name.text}</span>
-        <span className={cn('ml-2.5 whitespace-nowrap text-body font-normal tabular-nums', TERTIARY)}>{t('ofPart', { n: part.tickets })}</span>
+        {' '}
+        <span className={cn('ml-1.5 whitespace-nowrap text-body font-normal tabular-nums', TERTIARY)}>{t('ofPart', { n: part.tickets })}</span>
       </h2>
       {from.length > 0 ? <Lines head={t('outOf')} lines={from} other="to" names={names} onLine={onLine} />
       : isJudged && part.tickets > 0 ? <p className={cn('mt-2 text-body-lg leading-body-lg', SECONDARY)}>{t(part.tickets < fewestTickets ? 'tooFew' : 'seldom')}</p> : null}
@@ -57,7 +58,7 @@ function Lines({ head, lines, other, names, onLine }: { head: string; lines: rea
       <RowList label={head}>
         {lines.map((line) => (
           <li key={line.key}>
-            <button type="button" data-row aria-label={names.said(line)} onClick={() => onLine(line.key)} className={cn('grid h-10 w-full grid-cols-[2rem_minmax(0,1fr)_auto] items-center border-t border-[color:var(--color-border-soft)] text-left transition-colors hover:bg-[color:var(--color-overlay-1)] active:bg-[color:var(--color-overlay-2)]', FOCUS)}>
+            <button type="button" data-row aria-label={names.saidOfRow(line)} onClick={() => onLine(line.key)} className={cn('grid h-10 w-full grid-cols-[2rem_minmax(0,1fr)_auto] items-center border-t border-[color:var(--color-border-soft)] text-left transition-colors hover:bg-[color:var(--color-overlay-1)] active:bg-[color:var(--color-overlay-2)]', FOCUS)}>
               <span className="flex">{line.number === null ? null : <LineTag number={line.number} />}</span>
               <PlaceName name={names.nameOf(line[other])} className={cn('text-body-lg leading-body-lg', PRIMARY)} pathClassName="text-code leading-body-lg" />
               <span className={cn('whitespace-nowrap pl-3 text-body tabular-nums', TERTIARY)}>{t('line', { k: line.changed, n: line.of })}</span>

@@ -64,7 +64,7 @@ export function outsideAnswers(nowMs: number) {
     merged(nowMs, 16, "Tidy the names in the export", 3, [], [inside(folder("scripts/exports"), 4), inside(folder("src/orders"), 2)], 0),
   ] }, { parts: partsOf([], { "order-cancel": 4, cart: 2, "points-redemption": 1 }), basis: { merged: 5, compared: 3, withoutScope: 1, notReadable: 1 } });
   return {
-    lines: told(nowMs, { kind: "lines", lines: LINES, weaker: WEAKER }, { parts: partsOf([...LINES, ...WEAKER], MORE) }),
+    lines: told(nowMs, { kind: "lines", lines: [...LINES], weaker: [...WEAKER] }, { parts: partsOf([...LINES, ...WEAKER], MORE) }),
     few,
     "no-line": told(nowMs, { kind: "no-line" }, { parts: partsOf([], { cart: 62, checkout: 8, "coupon-redeem": 24, ...MORE }) }),
     "too-many-without-scope": told(nowMs, { kind: "too-many-without-scope" }, { parts: partsOf([], { cart: 62, checkout: 8, "coupon-redeem": 24, ...MORE }), basis: { merged: 420, compared: 208, withoutScope: 200 } }),

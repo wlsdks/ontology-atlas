@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { PartPlace, ScopesStand } from '@/shared/contract/tickets';
+import type { TicketsSearch } from '@/shared/lib/navigation/screen-searches';
 
 import { addressOfOpened, linesOf, openedRelation, type OutsideScopeTold } from './opened-relation';
 
@@ -31,10 +32,11 @@ describe('what the address has open', () => {
     expect(openedRelation({ part: 'capabilities/cart' }, told({ kind: 'few', tickets: [] }), keeps), 'none is shown there').toBeNull();
   });
 
-  it.each([
+  it.each<[string, TicketsSearch]>([
     ['a line that is gone', { line: 'capabilities/cart>src/gone/' }],
     ['a part that is gone', { part: 'src/gone/' }],
     ['a group that was settled', { about: 'gone' }],
+    ['a group that was settled, by its older address', { view: 'left-again', about: 'gone' }],
     ['nothing', {}],
   ])('is nothing for %s', (_, search) => {
     expect(openedRelation(search, lines, keeps)).toBeNull();

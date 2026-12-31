@@ -81,7 +81,7 @@ test("a tab is pressed or walked to in place, and List gets back what it had", a
   const steps = await page.evaluate(() => window.history.length);
   for (let round = 0; round < 2; round += 1) {
     await tab(page, "relations").click();
-    await expect(groupRow(page, "Not tried")).toHaveAttribute("aria-current", "true");
+    await expect(groupRow(page, "Not tried")).not.toHaveAttribute("aria-current", "true");
     await expect(tab(page, "relations")).toBeFocused();
     expect(query(page)).toBe("?tab=relations");
     await page.keyboard.press("Tab");
@@ -117,7 +117,8 @@ test("the page left on a tab opens on it, and Back from there finds it although 
   await openTickets(page, "?ticket=T-20", twoGroups);
   for (let round = 0; round < 2; round += 1) {
     await tab(page, "relations").click();
-    await expect(page.getByTestId("tickets-relations")).toBeVisible();
+    if (round === 0) await groupRow(page, "Not tried").click();
+    await expect(groupRow(page, "Not tried")).toHaveAttribute("aria-current", "true");
     await page.getByTestId("app-nav-rail-item-git").click();
     await expect(page.getByTestId("tickets")).toBeHidden();
     await page.getByTestId("app-nav-rail-item-tickets").click();
@@ -152,12 +153,16 @@ test("a group is settled and taken back, and one that becomes a ticket opens it 
   changed();
   await expect(groupRow(page, "Speed")).toHaveCount(0);
   await expect(groupRow(page, "Not tried")).toBeFocused();
+  await expect(page.getByRole("button", { name: "None needed" })).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await expect(groupRow(page, "Not tried")).toHaveAttribute("aria-current", "true");
   keeps.groups = [];
   await page.getByRole("button", { name: "None needed" }).click();
-  await expect(page.getByTestId("tickets-relations-none")).toHaveText("Nothing is left in three or more tickets.");
+  await expect(page.getByTestId("tickets-left-again-groups")).toHaveCount(0);
   await expect(tab(page, "relations")).toBeFocused();
   keeps.groups = [speed];
   changed();
+  await groupRow(page, "Speed").click();
   await page.getByRole("button", { name: "Make a ticket" }).click();
   await expect(opened(page)).toHaveAttribute("data-ticket", "T-25");
   await expect(row(page, "T-25")).toBeFocused();
@@ -170,6 +175,7 @@ test("a page with room for one thing opens the ticket and not the list, and one 
   await page.getByTestId("page-list-button").click();
   await expect(page.getByTestId("tickets-list")).toBeVisible();
   await tab(page, "relations").click();
+  await groupRow(page, "Not tried").click();
   await page.getByTestId("tickets-left-again-ends").getByRole("button", { name: "T-19" }).click();
   await expect(opened(page)).toBeVisible();
   await expect(page.getByTestId("tickets-list")).toBeHidden();

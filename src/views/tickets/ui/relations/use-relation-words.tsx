@@ -3,6 +3,7 @@ import { useFormatter, useTranslations } from 'use-intl';
 
 import type { PartPlace, ScopeLine } from '@/shared/contract/tickets';
 
+import type { ListedLine } from '../../model/relations/opened-relation';
 import type { TicketWords } from '../use-ticket-words';
 
 export interface PlaceNamed {
@@ -24,11 +25,14 @@ export function useRelationWords(words: TicketWords) {
   const inSentence = ({ text, isPath }: PlaceNamed) => (isPath ? text : t('quoted', { name: text }));
   const values = ({ from, to, changed, of }: ScopeLine) => ({ a: inSentence(nameOf(from)), b: inSentence(nameOf(to)), k: changed, n: of });
   const asItIs = (chunks: string) => chunks;
+  const said = (line: ScopeLine): string => t.markup('said', { ...values(line), from: asItIs, to: asItIs });
   return {
     nameOf,
     inSentence: (place: PartPlace) => inSentence(nameOf(place)),
     /** The whole sentence of a line, for a voice. */
-    said: (line: ScopeLine): string => t.markup('said', { ...values(line), from: asItIs, to: asItIs }),
+    said,
+    /** The same in a list, after the number its row shows. */
+    saidOfRow: (line: ListedLine): string => (line.number === null ? said(line) : `${line.number}. ${said(line)}`),
     /** The same with its folders in their own letters. */
     saidRich: (line: ScopeLine): ReactNode => {
       const drawn = (place: PartPlace) => {

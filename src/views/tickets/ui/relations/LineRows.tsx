@@ -64,7 +64,6 @@ function LineRow({ line, opened, pointed, names, onPress, onPoint }: LineRowsPro
   const t = useTranslations('tickets.relations');
   const { key, number, from, to, changed, of } = line;
   const isOpened = key === opened;
-  const said = names.said(line);
   return (
     <li>
       <button
@@ -73,7 +72,7 @@ function LineRow({ line, opened, pointed, names, onPress, onPoint }: LineRowsPro
         data-relation={key}
         data-opened={isOpened || undefined}
         aria-pressed={isOpened}
-        aria-label={number === null ? said : `${number}. ${said}`}
+        aria-label={names.saidOfRow(line)}
         onClick={() => onPress(key)}
         onPointerEnter={() => onPoint(key)}
         onPointerLeave={() => onPoint(null)}
