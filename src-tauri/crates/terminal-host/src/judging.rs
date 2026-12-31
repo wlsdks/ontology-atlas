@@ -3,6 +3,7 @@
 
 use std::fmt;
 use std::sync::Arc;
+use std::time::SystemTime;
 
 use agent_talk::program::ToolCall;
 use agent_talk::{RunsOn, TurnLimit, WhyHeldBack, WhyNoUndo, WriteNote, WrittenBy};
@@ -107,6 +108,12 @@ pub trait JudgesCalls: Send + Sync {
     /// The agent waits for it, so it takes a moment at most.
     fn judge(&self, call: &CallToJudge<'_>, limit: TurnLimit) -> Judged;
 
+    /// Whether it ever says no to a call. One that never does is not asked about a limit either, and a call goes
+    /// where it does not answer.
+    fn may_hold_back(&self) -> bool {
+        true
+    }
+
     /// `None` for a run whose changes are not kept here.
     fn keeps_turns(&self) -> Option<Box<dyn KeepsTurns>>;
 
@@ -154,6 +161,8 @@ pub enum CallEnd {
 
 /// Told in order. No call of it is made while another runs.
 pub trait KeepsTurns: Send {
+    /// What is told next was heard at `_at`. It may have waited for what was told before.
+    fn hears(&mut self, _at: SystemTime) {}
     /// Before anything is written. The name the undo of the turn has. `still_running` are the calls of
     /// helpers that began in the turn before, and `left_running` says whether it left a program behind.
     fn begin(
@@ -163,8 +172,18 @@ pub trait KeepsTurns: Send {
     ) -> Result<String, WhyNoUndo>;
     /// `call` may write from now on. It still waits, so what stands changed is not its own.
     fn before_a_write(&mut self, call: &str, writes: &MayWrite);
+    /// [`Self::before_a_write`] of `call` took too long, and it went before that was done.
+    fn went_meanwhile(&mut self, _call: &str) {}
     /// The same of a call that nobody could wait for.
     fn may_have_written(&mut self, call: &str, writes: &MayWrite);
+    /// The person is asked whether `call` may run, and until they answer it writes nothing. `None` where nobody
+    /// can say which call it is.
+    fn asks(&mut self, _call: Option<&str>) {}
+    /// They let `call` go, and it waits until this returns.
+    fn goes_on(&mut self, _call: &str) {}
+    /// They pressed a key in the terminal at `_at` that may be a yes, a no or no answer. Told of the first two
+    /// keys alone. Where the call ends after one, that was the yes.
+    fn may_go_on(&mut self, _call: &str, _at: SystemTime) {}
     /// The program or Atlas refused `call`, as far as was said.
     fn never_ran(&mut self, call: &str);
     fn ended(&mut self, call: &ToolCall, how: CallEnd);

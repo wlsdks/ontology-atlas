@@ -33,6 +33,8 @@ struct ByName {
     kept: Arc<Mutex<Vec<String>>>,
     begins_after: Duration,
     judges_after: Duration,
+    before_takes: Duration,
+    never_says_no: bool,
     undo: Undo,
     /// What it hears beside the calls, and each call in between.
     heard: Arc<Mutex<Vec<String>>>,
@@ -77,10 +79,15 @@ impl JudgesCalls for ByName {
         }
     }
 
+    fn may_hold_back(&self) -> bool {
+        !self.never_says_no
+    }
+
     fn keeps_turns(&self) -> Option<Box<dyn KeepsTurns>> {
         Some(Box::new(Kept {
             did: Arc::clone(&self.kept),
             begins_after: self.begins_after,
+            before_takes: self.before_takes,
             undo: self.undo,
         }))
     }
@@ -103,6 +110,7 @@ impl ByName {
 struct Kept {
     did: Arc<Mutex<Vec<String>>>,
     begins_after: Duration,
+    before_takes: Duration,
     undo: Undo,
 }
 
@@ -132,11 +140,28 @@ impl KeepsTurns for Kept {
     }
 
     fn before_a_write(&mut self, call: &str, _: &MayWrite) {
+        thread::sleep(self.before_takes);
         self.did(format!("before {call}"));
+    }
+
+    fn went_meanwhile(&mut self, call: &str) {
+        self.did(format!("went meanwhile {call}"));
     }
 
     fn may_have_written(&mut self, call: &str, _: &MayWrite) {
         self.did(format!("may have written {call}"));
+    }
+
+    fn asks(&mut self, call: Option<&str>) {
+        self.did(format!("asks {}", call.unwrap_or("about one")));
+    }
+
+    fn goes_on(&mut self, call: &str) {
+        self.did(format!("{call} waits and goes on"));
+    }
+
+    fn may_go_on(&mut self, call: &str, _: SystemTime) {
+        self.did(format!("{call} may go on"));
     }
 
     fn never_ran(&mut self, call: &str) {
@@ -696,6 +721,36 @@ fn a_call_whose_report_cannot_be_read_asks_and_says_that_nobody_looked() {
 }
 
 #[test]
+fn where_the_judge_never_says_no_a_call_that_cannot_be_read_goes_unasked_and_is_kept() {
+    let scene = Scene::new(ByName {
+        never_says_no: true,
+        ..ByName::default()
+    });
+    scene.prompt("write");
+    let report = unreadable("a");
+    assert_eq!(
+        said(starts_with(scene.folder.path(), BEFORE_A_CALL, &report)),
+        None
+    );
+    assert_eq!(scene.did(), ["begin", "before a"]);
+    assert!(scene.codes("a").is_empty());
+}
+
+#[test]
+fn a_call_that_went_before_its_files_were_looked_at_is_told_as_one() {
+    let scene = Scene::new(ByName {
+        never_says_no: true,
+        before_takes: Duration::from_millis(3_500),
+        ..ByName::default()
+    });
+    scene.prompt("write");
+    assert_eq!(scene.call("a", "Write"), None);
+    until("told", || {
+        scene.did() == ["begin", "before a", "went meanwhile a"]
+    });
+}
+
+#[test]
 fn a_question_that_cannot_be_read_is_told_as_one_of_the_terminal() {
     for report in [unreadable, too_long] {
         let scene = Scene::new(ByName::default());
@@ -708,7 +763,12 @@ fn a_question_that_cannot_be_read_is_told_as_one_of_the_terminal() {
         until("told", || {
             scene.talk.lock().unwrap().view().stands == TalkStanding::AsksElsewhere
         });
-        assert_eq!(scene.did(), ["begin", "before a"], "it is no call to judge");
+        let did = scene.did();
+        assert_eq!(
+            did,
+            ["begin", "before a", "asks about one"],
+            "it is no call to judge"
+        );
     }
 }
 
@@ -969,4 +1029,79 @@ fn the_judge_knows_of_a_call_that_the_person_lets_go_before_the_agent_does() {
     assert_eq!(scene.door().answer(order), Arrived::Sent);
     assert!(heard(&told).is_empty(), "nobody knows of which call it is");
     said(hook);
+}
+
+/// The question about `call`, whose id only the call itself has.
+fn asks_about(call: &Value) -> Value {
+    let mut asks = call.clone();
+    asks["hook_event_name"] = json!("PermissionRequest");
+    asks.as_object_mut().unwrap().remove("tool_use_id");
+    asks
+}
+
+/// `end` is what becomes of the question.
+fn asked_about_a_write(end: impl FnOnce(&Scene, Child)) -> Vec<String> {
+    let scene = Scene::new(ByName {
+        never_says_no: true,
+        ..ByName::default()
+    });
+    scene.prompt("write");
+    let write = call("a", "Write");
+    scene.tells(&write);
+    until("its step", || scene.step("a").is_some());
+    let hook = scene.starts(&asks_about(&write));
+    asked(&scene);
+    until("asked", || scene.did().len() == 3);
+    end(&scene, hook);
+    until("told", || scene.did().len() == 4);
+    let did = scene.did();
+    assert_eq!(did[..3], ["begin", "before a", "asks a"]);
+    did
+}
+
+#[test]
+fn whoever_keeps_the_turn_hears_what_became_of_a_question_before_the_agent_does() {
+    let did = asked_about_a_write(|scene, hook| {
+        let right = RightToAnswer::of(asked(scene));
+        let leave = Leave::Once;
+        let order = Order::LetGo {
+            right,
+            leave,
+            noted: (),
+        };
+        assert_eq!(scene.door().answer(order), Arrived::Sent);
+        assert_eq!(scene.did().last().unwrap(), "a waits and goes on");
+        assert!(said(hook).is_some());
+    });
+    assert_eq!(did[3], "a waits and goes on");
+
+    let did = asked_about_a_write(|scene, hook| {
+        let right = RightToAnswer::of(asked(scene));
+        let reason = String::new();
+        scene.door().answer(Order::<()>::Refuse { right, reason });
+        assert!(said(hook).is_some());
+    });
+    assert_eq!(did[3], "never ran a");
+
+    let did = asked_about_a_write(|scene, _| {
+        // An arrow, words beside an answer and a way out of them answer nothing.
+        for key in ["\x1b[B", "\t", "\x1b", "1"] {
+            scene.door().passes(key, || ());
+        }
+    });
+    assert_eq!(did[3], "a may go on");
+}
+
+#[test]
+fn of_more_keys_than_one_nobody_is_told_which_was_the_answer() {
+    for keys in [&["x", "1", "y"][..], &["x1"]] {
+        asked_about_a_write(|scene, _| {
+            for key in keys {
+                scene.door().passes(key, || ());
+            }
+            until("told of two", || scene.did().len() == 5);
+            assert_eq!(scene.did()[3..], ["a may go on", "a may go on"]);
+            scene.kept.lock().unwrap().pop();
+        });
+    }
 }

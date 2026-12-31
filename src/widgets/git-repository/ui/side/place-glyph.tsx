@@ -1,4 +1,4 @@
-import { Archive, CirclePlay, Cloud, FileDiff, Folder, GitBranch, GitCommitHorizontal, History, Package, Tag, Waypoints, type LucideIcon } from "lucide-react";
+import { Archive, Bot, CirclePlay, Cloud, FileDiff, Folder, GitBranch, GitCommitHorizontal, History, Package, Tag, Waypoints, type LucideIcon } from "lucide-react";
 
 import type { GitPlace } from "../../lib/git-place";
 import type { SideSection } from "../../lib/side-rows";
@@ -16,6 +16,7 @@ export const SECTION_GLYPH: Readonly<Record<SideSection, LucideIcon>> = {
 export const PLACE_GLYPH: Readonly<Record<GitPlace["kind"], LucideIcon>> = {
   changes: FileDiff,
   history: History,
+  agents: Bot,
   github: CirclePlay,
   ontology: Waypoints,
   branch: SECTION_GLYPH.branches,

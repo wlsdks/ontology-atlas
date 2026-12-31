@@ -99,6 +99,7 @@ impl Runner {
         });
         let form = AnswerForm {
             call,
+            asked: of.as_ref().map(|id| id.as_str().to_owned()),
             ..AnswerForm::of(input, Arc::clone(&what), as_written)
         };
         let copies = 1 + usize::from(!form.input.is_empty()) + usize::from(form.call.is_some());
@@ -194,6 +195,14 @@ impl Runner {
         self.steps.iter().filter(move |step| {
             step.tool == tool && step.given == given && step.agent.as_deref() == agent
         })
+    }
+
+    /// The call that `request` is of, by the program's own name for it, where no other was given the same.
+    pub(in crate::talk) fn call_asked_for(&self, request: &Request) -> Option<String> {
+        let given = request.of_call.as_ref().unwrap_or(&request.input);
+        let given = self.hashes.hash_one(given);
+        let step = self.step_asked_for(&request.tool, given, request.by.agent_id.as_deref())?;
+        Some(step.as_str().to_owned())
     }
 
     fn step_asked_for(&self, tool: &str, given: u64, agent: Option<&str>) -> Option<ItemKey> {

@@ -367,5 +367,12 @@
   "new-project-too-long": "It took too long and was stopped.",
   "new-project-stopped": "Stopped.",
   "new-project-git-refused": "Git could not finish.",
-  "new-project-not-written": "The folder could not be made there. Choose another one."
+  "new-project-not-written": "The folder could not be made there. Choose another one.",
+  "agent-changes-not-granted": "Atlas may not work in this folder. Open the project again.",
+  "agent-changes-no-repository": "The folder is gone or in no Git repository, so nothing was changed.",
+  "agent-changes-not-kept": "This change is not kept any more, so nothing was changed.",
+  "agent-changes-agent-works": "An agent is working in this folder, so nothing was changed. Press again once it is done.",
+  "agent-changes-git-is-at-work": "A merge or rebase is not finished in this folder, so nothing was changed. Finish it first.",
+  "agent-changes-not-read": "A file could not be read, so nothing was changed.",
+  "agent-changes-not-saved": "The disk took no note of it, so nothing was changed."
 }

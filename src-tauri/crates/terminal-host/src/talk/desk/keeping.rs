@@ -7,7 +7,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use agent_talk::program::ToolCall;
 use agent_talk::{RunsOn, SaidAt, TurnUndo, WhyNoUndo};
@@ -31,7 +31,13 @@ struct Turn {
     number: u64,
     copy: Copy,
     works: bool,
+    /// The calls that the person is asked about, and how many keys that may answer they pressed since, two at
+    /// the most.
+    asked: BTreeMap<String, u8>,
 }
+
+/// One key may be the answer. Of two nobody knows which.
+const KEYS_THAT_COUNT: u8 = 2;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 enum Copy {
@@ -57,8 +63,23 @@ enum Moment {
         waits: Waits,
     },
     WritesNothing(String),
+    /// The person is asked about one, or about one that nobody can name.
+    Asks(Option<String>),
+    /// The call waits until this is done.
+    GoesOn {
+        call: String,
+        done: Sender<()>,
+    },
+    MayGoOn {
+        call: String,
+        at: SystemTime,
+    },
     NeverRan(String),
-    Ended(Box<ToolCall>, CallEnd),
+    Ended {
+        call: Box<ToolCall>,
+        how: CallEnd,
+        heard: SystemTime,
+    },
     Rests {
         turn: u64,
         left_running: RunsOn,
@@ -74,6 +95,7 @@ pub(super) enum CallOf {
 
 struct Waits {
     until: Instant,
+    heard: SystemTime,
     done: Sender<()>,
 }
 
@@ -82,6 +104,7 @@ impl Waits {
         let (done, is_done) = channel();
         let waits = Self {
             until: Instant::now() + WAITS_FOR,
+            heard: SystemTime::now(),
             done,
         };
         (waits, is_done)
@@ -143,6 +166,7 @@ impl Keeper {
         let turn = locked(&self.turn).number;
         let waits = Waits {
             until: Instant::now(),
+            heard: SystemTime::now(),
             done: channel().0,
         };
         self.tell(Moment::Writes {
@@ -187,7 +211,49 @@ impl Keeper {
         }
     }
 
+    /// The person is asked whether `call` may run; `None` where the question cannot be read or is of no
+    /// call that is known.
+    pub(super) fn asks(&self, call: Option<String>) {
+        if let Some(call) = &call {
+            locked(&self.turn).asked.insert(call.clone(), 0);
+        }
+        self.tell(Moment::Asks(call));
+    }
+
+    /// The person let it go here. Returns once what they wrote until now is told from what the call will
+    /// write, or that takes too long.
+    pub(super) fn is_let_go(&self, call: &str) {
+        if self.is_asked_no_more(call) {
+            let (done, is_done) = channel();
+            self.tell(Moment::GoesOn {
+                call: call.to_owned(),
+                done,
+            });
+            let _ = is_done.recv_timeout(WAITS_FOR);
+        }
+    }
+
+    /// They pressed so many keys in the terminal that may answer a question there. Which of them did, and
+    /// whether with a yes, is told of by nothing until the call ends.
+    pub(super) fn may_be_answered(&self, keys: u8) {
+        let at = SystemTime::now();
+        let mut now = locked(&self.turn);
+        for (call, pressed) in &mut now.asked {
+            let counted = pressed.saturating_add(keys).min(KEYS_THAT_COUNT);
+            for _ in *pressed..counted {
+                let call = call.clone();
+                self.tell(Moment::MayGoOn { call, at });
+            }
+            *pressed = counted;
+        }
+    }
+
+    fn is_asked_no_more(&self, call: &str) -> bool {
+        locked(&self.turn).asked.remove(call).is_some()
+    }
+
     pub(super) fn never_ran(&self, call: String) {
+        self.is_asked_no_more(&call);
         self.tell(Moment::NeverRan(call));
     }
 
@@ -197,12 +263,15 @@ impl Keeper {
     }
 
     pub(super) fn ended(&self, call: Box<ToolCall>, how: CallEnd) {
-        self.tell(Moment::Ended(call, how));
+        self.is_asked_no_more(&call.id);
+        let heard = SystemTime::now();
+        self.tell(Moment::Ended { call, how, heard });
     }
 
     pub(super) fn rests(&self, left_running: RunsOn) {
         let mut now = locked(&self.turn);
         now.works = false;
+        now.asked.clear();
         let turn = now.number;
         self.tell(Moment::Rests { turn, left_running });
     }
@@ -256,8 +325,12 @@ impl Keeps {
                     self.begin(turn, at);
                 }
                 if self.is_open {
+                    self.turns.hears(waits.heard);
                     if waits.goes_on() {
                         self.turns.before_a_write(&call, &writes);
+                        if !waits.goes_on() {
+                            self.turns.went_meanwhile(&call);
+                        }
                     } else {
                         self.turns.may_have_written(&call, &writes);
                     }
@@ -272,13 +345,33 @@ impl Keeps {
                     self.end_at_rest();
                 }
             }
+            Moment::Asks(call) => {
+                let is_writing = call
+                    .as_ref()
+                    .is_none_or(|call| self.writing.contains_key(call));
+                if self.is_open && is_writing {
+                    self.turns.asks(call.as_deref());
+                }
+            }
+            Moment::GoesOn { call, done } => {
+                if self.is_open && self.writing.contains_key(&call) {
+                    self.turns.goes_on(&call);
+                }
+                let _ = done.send(());
+            }
+            Moment::MayGoOn { call, at } => {
+                if self.is_open && self.writing.contains_key(&call) {
+                    self.turns.may_go_on(&call, at);
+                }
+            }
             Moment::WritesNothing(call) => {
                 self.writes_nothing.insert(call);
             }
-            Moment::Ended(call, how) => {
+            Moment::Ended { call, how, heard } => {
                 let is_heard_of = self.writing.remove(&call.id).is_some();
                 let writes_nothing = self.writes_nothing.remove(&call.id);
                 if self.is_open && !writes_nothing {
+                    self.turns.hears(heard);
                     if is_heard_of {
                         self.turns.ended(&call, how);
                     } else {

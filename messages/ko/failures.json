@@ -367,5 +367,12 @@
   "new-project-too-long": "너무 오래 걸려서 멈췄어요.",
   "new-project-stopped": "중지했어요.",
   "new-project-git-refused": "Git이 끝내지 못했어요.",
-  "new-project-not-written": "그 자리에 폴더를 만들지 못했어요. 다른 폴더를 골라 주세요."
+  "new-project-not-written": "그 자리에 폴더를 만들지 못했어요. 다른 폴더를 골라 주세요.",
+  "agent-changes-not-granted": "Atlas가 이 폴더에서 작업할 수 없어요. 프로젝트를 다시 열어 주세요.",
+  "agent-changes-no-repository": "폴더가 없거나 Git 저장소가 아니어서 아무것도 바꾸지 않았어요.",
+  "agent-changes-not-kept": "이 변경은 이제 보관돼 있지 않아서 아무것도 바꾸지 않았어요.",
+  "agent-changes-agent-works": "이 폴더에서 에이전트가 일하고 있어서 아무것도 바꾸지 않았어요. 끝난 뒤 다시 눌러 주세요.",
+  "agent-changes-git-is-at-work": "이 폴더에 끝나지 않은 Merge나 Rebase가 있어서 아무것도 바꾸지 않았어요. 먼저 끝내 주세요.",
+  "agent-changes-not-read": "파일을 읽지 못해서 아무것도 바꾸지 않았어요.",
+  "agent-changes-not-saved": "디스크에 기록하지 못해서 아무것도 바꾸지 않았어요."
 }

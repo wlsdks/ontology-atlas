@@ -11,7 +11,9 @@ use atlas_contract::{DoorCode, FailureCode};
 use confined_files::{epoch_milliseconds, is_same_folder};
 use rule_versions::RuleVersions;
 use serde::Deserialize;
-use terminal_host::{Arrived, HearsTalk, NotTyped, OwnMessage, Sent, SignIns, Size, Terminals};
+use terminal_host::{
+    Arrived, HearsTalk, JudgesCalls, NotTyped, OwnMessage, Sent, SignIns, Size, Terminals,
+};
 use uuid::Uuid;
 
 use crate::answers::{
@@ -166,6 +168,12 @@ pub trait Talks: Send + Sync {
     fn left_the_list(&self, task: Uuid);
 }
 
+/// Hears each call of the agent of a task before it goes, and what became of it.
+pub trait WatchesCalls: Send + Sync {
+    /// `agent` is the command of its program, which works in `folder`.
+    fn of_task(&self, task: Uuid, agent: &str, folder: &Path) -> Arc<dyn JudgesCalls>;
+}
+
 /// Writes down what a person asked for. It says nothing back: work starts with its ticket or without.
 pub trait WritesTickets: Send + Sync {
     fn work_starts(&self, work: &WorkToWriteDown<'_>);
@@ -194,6 +202,8 @@ pub struct StartedWork {
     talks: Arc<OnceLock<Arc<dyn Talks>>>,
     /// Nobody until the app says who.
     tickets: Arc<OnceLock<Arc<dyn WritesTickets>>>,
+    /// The same.
+    watch: Arc<OnceLock<Arc<dyn WatchesCalls>>>,
 }
 
 #[derive(Default)]
@@ -355,6 +365,7 @@ impl StartedWork {
             held: Arc::default(),
             talks: Arc::default(),
             tickets: Arc::default(),
+            watch: Arc::default(),
         }
     }
 
@@ -366,6 +377,11 @@ impl StartedWork {
     /// Has `tickets` write down every piece of work that starts from then on, once for a run of Atlas.
     pub fn write_tickets_with(&self, tickets: Arc<dyn WritesTickets>) {
         let _ = self.tickets.set(tickets);
+    }
+
+    /// Has `watch` hear the calls of every agent that is opened from then on, once for a run of Atlas.
+    pub fn watch_calls_with(&self, watch: Arc<dyn WatchesCalls>) {
+        let _ = self.watch.set(watch);
     }
 
     fn write_ticket(&self, ask: &Ask, folder: &Path) {
@@ -914,6 +930,10 @@ impl StartedWork {
                 talk: self.talk_of(id, &folder),
                 model,
                 other_rules,
+                judge: self
+                    .watch
+                    .get()
+                    .map(|watch| watch.of_task(id, self.settings.program.command(), &folder)),
             },
         )?;
         let mut held = self.held();

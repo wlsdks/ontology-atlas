@@ -8,6 +8,7 @@ const KNOWN_AGENT_NAMES: Readonly<Record<string, string>> = {
   'codex-mcp-client': 'Codex',
   codex: 'Codex',
   'codex-acp': 'Codex',
+  claude: 'Claude Code',
   'claude-code': 'Claude Code',
   'claude-mcp-client': 'Claude Code',
   'claude-acp': 'Claude Code',

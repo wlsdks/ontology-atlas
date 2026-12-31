@@ -1,0 +1,165 @@
+//! What is the person's own stays, however an agent's call touches it.
+
+use crate::stand_in::{Practice, lines, runs, sh};
+
+#[test]
+fn an_ignored_file_of_the_person_that_a_call_lets_git_see_stays_and_is_not_copied() {
+    let ways = [
+        ("the rules go", "echo other/ > .gitignore"),
+        ("a switch to other rules", "git switch -q open"),
+        ("it is staged", "git add -f out/notes.txt"),
+        (
+            "it is committed",
+            "git add -f out/notes.txt; git commit -qm n",
+        ),
+        ("it is moved out", "mv out/notes.txt notes.txt"),
+        ("its folder is moved out", "mv out shown"),
+        ("a repository in it goes", "rm -rf vendor/.git"),
+        (
+            "a repository in it goes and a file of it is written anew",
+            "rm -rf vendor/.git; cp vendor/own.txt x; echo more >> x; mv x vendor/own.txt",
+        ),
+    ];
+    for (what, script) in ways {
+        let practice = Practice::new();
+        let shop = practice.shop();
+        let before = "git switch -qc open; git rm -q .gitignore; git commit -qm open; git switch -q main; \
+                      mkdir out; echo MYOWNWORDS > out/notes.txt; \
+                      git init -q vendor; echo MYOWNWORDS > vendor/own.txt; sleep 0.05";
+        sh(&shop, before);
+        let agent = practice.agent("claude", &shop);
+        runs(&agent, &shop, script);
+        let kept = sh(practice.root.path(), "grep -rl MYOWNWORDS kept || true");
+        assert_eq!(kept, "", "{what}: it was copied");
+        practice.take(&practice.of("claude"));
+        let still = sh(&shop, "grep -rl MYOWNWORDS --exclude-dir=.git . | sort");
+        assert_eq!(still.lines().count(), 2, "{what}: {still}");
+    }
+}
+
+/// Whoever writes a file anew gives it a new time of its making, as a file that came has.
+#[test]
+fn an_ignored_file_that_a_call_writes_anew_and_shows_is_still_the_persons() {
+    let anew = "sed -i.old s/second/2nd/ notes.log; rm notes.log.old";
+    let below = "sed -i.old s/second/2nd/ mine/plan.txt; rm mine/plan.txt.old";
+    let ways: &[&[&str]] = &[
+        &[anew, "rm .gitignore"],
+        &["mv notes.log x; (cat x; echo more) > notes.log; rm x; rm .gitignore"],
+        &["git stash -qa; git stash pop -q; rm .gitignore"],
+        &["git stash -qa", "git stash pop -q; rm .gitignore"],
+        &["rm .gitignore; SED"],
+        &["SED; git add -f notes.log"],
+        &["SED; git add -f notes.log; git commit -qm n"],
+        &["BELOW; rm .gitignore"],
+        &["BELOW; git add -f mine/plan.txt"],
+        &["BELOW; git add -f mine/plan.txt; git commit -qm n"],
+    ];
+    for scripts in ways {
+        let practice = Practice::new();
+        let shop = practice.shop();
+        let before = "printf 'notes.log*\\nmine/\\n' >> .gitignore; git add .gitignore; git commit -qm rules; \
+                      mkdir mine; printf 'MYOWNWORDS\\nsecond\\n' | tee notes.log > mine/plan.txt; sleep 0.05";
+        sh(&shop, before);
+        let agent = practice.agent("claude", &shop);
+        for script in *scripts {
+            let script = script.replace("SED", anew).replace("BELOW", below);
+            runs(&agent, &shop, &script);
+        }
+        let kept = sh(practice.root.path(), "grep -rl MYOWNWORDS kept || true");
+        assert_eq!(kept, "", "{scripts:?}: it was copied");
+        practice.take(&practice.of("claude"));
+        let still = sh(&shop, "cat notes.log mine/plan.txt | grep -c MYOWNWORDS");
+        assert_eq!(still.trim(), "2", "{scripts:?}");
+    }
+}
+
+#[test]
+fn a_file_the_agent_moved_goes_back_all_the_same() {
+    for script in [
+        "mv a.txt moved.txt",
+        "git mv a.txt moved.txt",
+        "git mv a.txt moved.txt; git commit -qm moved",
+        "mv deep deeper",
+        "git mv deep deeper; git commit -qm moved",
+        "mv mine.txt yours.txt",
+    ] {
+        let practice = Practice::new();
+        let shop = practice.shop();
+        sh(&shop, "echo mine > mine.txt; sleep 0.05");
+        let agent = practice.agent("claude", &shop);
+        runs(&agent, &shop, script);
+        practice.take(&practice.of("claude"));
+        let there = sh(&shop, "find . -name '*.txt' -not -path './.git/*' | sort");
+        assert_eq!(
+            there, "./a.txt\n./b.txt\n./deep/c.txt\n./mine.txt\n",
+            "{script}"
+        );
+        assert_eq!(practice.text("deep/c.txt"), lines("deep/c.txt"));
+    }
+}
+
+/// As where the disk takes `a.txt` and `A.txt` for one name. Here a second name of the same file plays that.
+#[test]
+fn two_names_of_one_file_are_never_a_file_that_goes() {
+    for script in [
+        "ln a.txt z.txt; git rm -q --cached a.txt; git add z.txt",
+        "ln a.txt z.txt; git rm -q --cached a.txt; git add z.txt; git commit -qm name",
+        "ln a.txt x.txt; echo more >> x.txt",
+    ] {
+        let practice = Practice::new();
+        let shop = practice.shop();
+        let agent = practice.agent("claude", &shop);
+        runs(&agent, &shop, script);
+        let names = sh(&shop, "ls");
+        practice.take(&practice.of("claude"));
+        assert_eq!(sh(&shop, "ls"), names, "{script}");
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_new_case_of_a_name_leaves_the_one_file_there_is() {
+    for script in [
+        "git mv a.txt A.txt",
+        "git mv a.txt A.txt; git commit -qm name",
+        "git mv a.txt A.txt; cp A.txt x; echo more >> x; mv x A.txt",
+    ] {
+        let practice = Practice::new();
+        let shop = practice.shop();
+        let agent = practice.agent("claude", &shop);
+        runs(&agent, &shop, script);
+        let stood = practice.text("a.txt");
+        practice.take(&practice.of("claude"));
+        assert_eq!(practice.text("a.txt"), stood, "{script}");
+    }
+}
+
+/// The person's own change to a file of which Git was told to look past every change shows once that ends.
+#[test]
+fn a_change_git_was_told_to_look_past_is_not_the_agents() {
+    for flag in ["skip-worktree", "assume-unchanged"] {
+        for script in [
+            "true",
+            "echo more >> a.txt",
+            "sed -i.old s/1/one/ a.txt; rm a.txt.old",
+        ] {
+            let practice = Practice::new();
+            let shop = practice.shop();
+            sh(
+                &shop,
+                &format!("git update-index --{flag} a.txt; echo MYOWNWORDS >> a.txt; sleep 0.05"),
+            );
+            let agent = practice.agent("claude", &shop);
+            runs(
+                &agent,
+                &shop,
+                &format!("git update-index --no-{flag} a.txt; {script}"),
+            );
+            practice.take(&practice.of("claude"));
+            assert!(
+                practice.text("a.txt").contains("MYOWNWORDS"),
+                "{flag}: {script}"
+            );
+        }
+    }
+}

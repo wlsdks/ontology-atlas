@@ -494,6 +494,18 @@ times and file names, no words. Only `tickets_outside_scope` and `tickets_of_lin
 have it read, in the background. It goes with the last folder of the
 repository off the list and with Clear all, and lost or damaged it is made again from the tickets and Git.
 
+### Agent steps (installed app)
+
+`src-tauri/crates/agent-steps` keeps, per repository, what each request to an agent of a
+task changed (`agent-steps/<hash of the shared Git folder>/`): `steps.jsonl`, a line for
+each step with its files before and after, and `copies/`, a content store of
+`agent-undo`. `src-tauri/src/compositions/agent_changes` hears each call through
+`terminal-host`, whose judge for tasks never holds one back, looks at the worktree before
+and after it, and answers the Git screen. A step belongs to a task, an agent and a
+request; its ticket is worked out from the branch and the time as it is read. Taking back
+is `git merge-file` over each file, and is a step itself. Nothing in it is read as the
+ontology.
+
 ### Agent undo store (installed app)
 
 `src-tauri/crates/agent-undo` keeps, per vault, copies of the user's own files

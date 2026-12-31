@@ -83,6 +83,7 @@ function answerWith(answers: Record<string, Answer> = {}, fakes: OperationFakes 
 const called = (command: string) => native.invoke.mock.calls.filter(([name]) => name === command).map(([, args]) => args);
 /** What the page may ask without a press. None of them changes a file, a commit or a setting of the person's. */
 const READS = [
+  "agent_changes",
   "git_probe",
   "git_status",
   "git_incoming",

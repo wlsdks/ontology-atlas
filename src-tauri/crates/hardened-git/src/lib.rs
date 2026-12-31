@@ -71,7 +71,8 @@ pub use renames::Renames;
 pub use replaced_filters::{Filtered, filtered_files, replaces_a_filter};
 pub use repo_path::RepoPath;
 pub use repository::{
-    BlobAt, CommitId, CommitSummary, GitReadError, OperationInProgress, Repository, RepositoryFacts,
+    BlobAt, CommitId, CommitSummary, GitReadError, OperationInProgress, Repository,
+    RepositoryFacts, working_tree_by_a_kept_index,
 };
 pub use runner::{
     GitInvocation, GitOutput, GitRunError, Heard, ResumeSuspended, check_run, hardened_command,

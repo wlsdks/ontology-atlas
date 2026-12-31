@@ -8,6 +8,7 @@ use agent_talk::Heard;
 use agent_talk::program::{AgentProgram, ModelName, TalkProgram};
 use uuid::Uuid;
 
+use crate::judging::JudgesCalls;
 use crate::ruled_run::RuledRun;
 
 /// In bytes: the message is one argument of the agent. macOS starts no program with more than 1 MiB of
@@ -43,6 +44,8 @@ pub struct Opening {
     pub model: Option<ModelName>,
     /// For [`Program::Talk`]. None has it read the folder's.
     pub other_rules: Option<OtherRules>,
+    /// For [`Program::Talk`]. Hears each call before it goes. None leaves every call to the program, unheard.
+    pub judge: Option<Arc<dyn JudgesCalls>>,
 }
 
 /// Rules that an agent reads in place of the folder's own. Where it is not certain that it reads these alone, it

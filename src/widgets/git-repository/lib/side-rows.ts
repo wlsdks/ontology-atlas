@@ -2,7 +2,7 @@ import type { ListedRefs, LocalBranch, PastDefault, Stash } from "@/shared/contr
 
 import type { AgentState } from "./agents-on-branches";
 import { BRANCHES_AT_A_LOOK, type BranchesByNeed } from "./branches-by-need";
-import { CHANGES, GITHUB, HISTORY, ONTOLOGY, placeId, type GitPlace } from "./git-place";
+import { AGENTS, CHANGES, GITHUB, HISTORY, ONTOLOGY, placeId, type GitPlace } from "./git-place";
 import type { ListItem } from "./list-items";
 
 /** What the foot of the sidebar holds. */
@@ -101,6 +101,8 @@ interface SideFacts {
   typed: string;
   /** Uncommitted files; `null` before they are counted. */
   changes: number | null;
+  /** Agents of tasks changed something here. */
+  hasAgents?: boolean;
   /** `origin` names GitHub. */
   hasGithub: boolean;
   hasOntology: boolean;
@@ -113,10 +115,11 @@ type SideName = Pick<NameRow, "place" | "section" | "name"> & Partial<NameRow>;
 const nameRow = (said: SideName): NameRow => ({ kind: "name", key: placeId(said.place), title: said.name, level: 1, branch: null, agent: null, commits: null, ...said });
 
 /** Every line of the sidebar in order: the places, the branches, the foot. While `typed` holds words, what matches stands flat instead of the branches. */
-export function sideRows({ refs, need, past, folds, typed, changes, hasGithub, hasOntology, dropped = [], left = [] }: SideFacts): SideRow[] {
+export function sideRows({ refs, need, past, folds, typed, changes, hasAgents = false, hasGithub, hasOntology, dropped = [], left = [] }: SideFacts): SideRow[] {
   const places: SideRow[] = [
     { kind: "place", key: "changes", place: CHANGES, count: changes === 0 ? null : changes },
     { kind: "place", key: "history", place: HISTORY, count: null },
+    ...(hasAgents ? [{ kind: "place", key: "agents", place: AGENTS, count: null } as const] : []),
     ...(hasGithub ? [{ kind: "place", key: "github", place: GITHUB, count: null } as const] : []),
     ...(hasOntology ? [{ kind: "place", key: "ontology", place: ONTOLOGY, count: null } as const] : []),
   ];

@@ -45,7 +45,11 @@ fn the_script_and_the_relay_look_for_one_mark_of_a_limit() {
 
 /// What the hook of a call says where Atlas does not answer.
 fn unanswered(folder: &Path, report: &Value) -> String {
-    let hooks = hooks(&Codex, &Reporter::here(), folder, IsJudged::Yes).unwrap();
+    unanswered_of(IsJudged::Yes, folder, report)
+}
+
+fn unanswered_of(judged: IsJudged, folder: &Path, report: &Value) -> String {
+    let hooks = hooks(&Codex, &Reporter::here(), folder, judged).unwrap();
     let command = hooks["PreToolUse"][0]["hooks"][0]["command"].as_str();
     let mut hook = Command::new("/bin/sh")
         .args(["-c", command.unwrap()])
@@ -83,6 +87,14 @@ fn a_call_that_codex_asks_nobody_about_is_refused_where_atlas_is_gone_or_hangs()
         fs::write(folder.join(LIMIT), "").unwrap();
         assert!(unanswered(folder, &call("default")).contains("deny"));
     }
+}
+
+#[test]
+fn a_call_that_atlas_only_looks_at_goes_where_atlas_is_gone() {
+    let gone = tempfile::tempdir().unwrap();
+    let call = json!({ "tool_name": "Bash", "tool_input": { "command": "ls" },
+        "permission_mode": "bypassPermissions", "tool_use_id": "a" });
+    assert_eq!(unanswered_of(IsJudged::WaitsAlone, gone.path(), &call), "");
 }
 
 /// As where the variable of the folder did not come through: `cd` would stay where the agent works.

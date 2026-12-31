@@ -89,7 +89,8 @@ impl Judging {
         } = call;
         let judged = match &tool {
             ToJudge::Seen(tool) => self.found_of(tool, limit),
-            ToJudge::NotSeen(_) => not_seen(limit),
+            ToJudge::NotSeen(_) if self.judge.may_hold_back() => not_seen(limit),
+            ToJudge::NotSeen(_) => heard_alone(),
         };
         let tool = match tool {
             ToJudge::Seen(tool) => Some(tool),
@@ -174,6 +175,14 @@ fn not_seen(limit: TurnLimit) -> Judged {
             Goes::OnlyAsked
         },
         notes: vec![of_the_guard(NOT_SEEN_BY_THE_GUARD)],
+        may_write: MayWrite::WhatACommandChanges,
+    }
+}
+
+fn heard_alone() -> Judged {
+    Judged {
+        goes: Goes::AsTheProgramFinds,
+        notes: Vec::new(),
         may_write: MayWrite::WhatACommandChanges,
     }
 }
