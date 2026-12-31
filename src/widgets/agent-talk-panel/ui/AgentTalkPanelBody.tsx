@@ -1105,8 +1105,8 @@ export function AgentTalkPanelBody({
         note={handNote ?? t('connection.note', { program: runtimeLabel })}
       />}
 
-      {/* What is asked stands right under the work it came from. */}
-      <div className={cn('relative flex min-h-0 flex-col', pending !== null && shownTerminal === null ? 'shrink' : 'flex-1')}>
+      {/* What is asked stands right under the work it came from. The work gives way first, however long it is: an even share would leave the question none. */}
+      <div className={cn('relative flex min-h-0 flex-col', pending !== null && shownTerminal === null ? 'shrink-[9999]' : 'flex-1')}>
       <ChatTranscriptPane
         listTestId="talk-transcript"
         jumpTestId="talk-jump-latest"
