@@ -18,8 +18,8 @@ const TITLE_ID = 'download-claim';
 /**
  * The first screen of /download: a headline, and in the same place under all four of them what Atlas is
  * and the file (`children`), then what the file needs (`terms`). A drawn scene plays behind the words.
- * The page is whole without a scene; one that cannot be fetched leaves the stage empty and only the way
- * to another. A phone shows `PhoneStory` instead, and fetches no scene here.
+ * The page is whole without a scene; one that cannot be fetched gives its place up and leaves only the
+ * way to another. A phone shows `PhoneStory` instead, and fetches no scene here.
  */
 export function OpeningSection({ children, terms }: { children: ReactNode; terms: ReactNode }) {
   const t = useTranslations('download');
@@ -30,6 +30,7 @@ export function OpeningSection({ children, terms }: { children: ReactNode; terms
   const opening = useSyncExternalStore(watchOpening, currentOpening, () => SERVED_OPENING);
   // Before hydration ends this still holds the served opening, not the one the page chose.
   const { state, waiting, failed, press, point } = useScene(stage, useStagedOpening(hydrated && !isPhone ? opening : null, words));
+  const isMissing = failed && !waiting;
   const controls = useRef<HTMLDivElement>(null);
   useStageAboveControls(stage, controls, opening);
 
@@ -37,6 +38,7 @@ export function OpeningSection({ children, terms }: { children: ReactNode; terms
     <section
       aria-labelledby={TITLE_ID}
       data-testid="download-opening"
+      data-picture={isMissing ? 'missing' : undefined}
       className={styles.opening}
       onPointerMove={(event) => event.pointerType !== 'touch' && point(event)}
       onPointerLeave={() => point(null)}
@@ -54,7 +56,7 @@ export function OpeningSection({ children, terms }: { children: ReactNode; terms
         {terms}
       </div>
       <div ref={controls} className={styles.controls}>
-        {failed && !waiting ? null : (
+        {isMissing ? null : (
           <p>
             {OPENINGS.map((name) => (
               <span key={name} data-only={name} className={styles.only}>
