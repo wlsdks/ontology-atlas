@@ -4,7 +4,8 @@
   "tabs": {
     "overview": "概览",
     "download": "下载",
-    "label": "站点页面"
+    "label": "站点页面",
+    "menu": "菜单"
   },
   "files": {
     "title": "下载 Ontology Atlas",

@@ -4,7 +4,8 @@
   "tabs": {
     "overview": "개요",
     "download": "다운로드",
-    "label": "사이트 페이지"
+    "label": "사이트 페이지",
+    "menu": "메뉴"
   },
   "files": {
     "title": "Ontology Atlas 받기",
