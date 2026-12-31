@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: git
 date: 2026-12-31
-result: "My constellation: 1,879 to 322 ms, with a third of the processor time"
+result: "My constellation: 1,879 to 322 ms, with a quarter of the processor time"
 ---
 
 # A year of commits compares only what counts
