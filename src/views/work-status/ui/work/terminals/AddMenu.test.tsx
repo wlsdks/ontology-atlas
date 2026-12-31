@@ -17,10 +17,10 @@ afterEach(() => {
 });
 
 const onBrowse = vi.fn();
-const press = async () => {
+const press = async (isProjectFolder = false) => {
   render(
     <IntlProvider locale="en" messages={{ workStatus: messages }}>
-      <AddMenu branch="main" name="shop" place="task-1" agents={[]} onOpen={vi.fn()} onBrowse={onBrowse} />
+      <AddMenu branch="main" name="shop" place="task-1" agents={[{ line: 'claude', name: 'Claude Code', agent: 'claudeCode', isSignedOut: false, isAccountUnknown: false, usage: null }]} isProjectFolder={isProjectFolder} onOpen={vi.fn()} onBrowse={onBrowse} />
     </IntlProvider>,
   );
   fireEvent.click(screen.getByTestId('work-add-tab'));
@@ -33,6 +33,16 @@ it('offers the commands of the very folder and names the branch it is on as it o
   expect(terminalPlace).toHaveBeenCalledWith('task-1');
   expect(screen.getByTestId('work-add-where')).toHaveTextContent('fix/cart');
   expect(screen.getByTestId('work-add-command')).toHaveAttribute('title', 'vitest --run --project unit');
+});
+
+it('says of a project\'s own folder whose it is, and that an agent there changes its files', async () => {
+  terminalPlace.mockResolvedValue({ branch: 'main', commands: [] });
+  await press();
+  expect(screen.queryByTestId('work-add-changes'), 'a worktree is the task\'s own').toBeNull();
+  cleanup();
+  await press(true);
+  expect(screen.getByTestId('work-add-where')).toHaveTextContent('shop · main');
+  expect(screen.getByTestId('work-add-changes')).toHaveTextContent('Changes the files in the project folder directly');
 });
 
 it('opens with what it knows where the folder answers late', async () => {

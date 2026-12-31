@@ -6,8 +6,9 @@ use std::path::Path;
 
 use hardened_git::CommitId;
 
-use super::raw_diff::{SUBMODULE, UNPAIRED, read_changes};
-use super::{COMMITS_PER_RUN, is_secret_name, read_together};
+use super::origin::{AS_SPELLED, secret_origins};
+use super::raw_diff::{DiffedFile, SUBMODULE, UNPAIRED, read_changes};
+use super::{COMMITS_PER_RUN, LOG_OF_FILES, is_secret_name, read_together};
 use crate::runner::{hardened_repository, run_git};
 use atlas_contract::coded_error::coded;
 
@@ -33,12 +34,15 @@ pub struct SecretLines {
     /// Whether this computer has every text the commits in between changed. Following the secrets
     /// ([`super::GuardedChange::follow_secrets`]) reads them and withholds every file when one lacks.
     pub are_all_here: bool,
+    /// Whether `from` leads up to `to`. Where it does not, a secret moved on its own branch is in no
+    /// commit of `from..to`.
+    pub is_from_before_to: bool,
 }
 
 impl SecretLines {
-    /// Of each text that a secret name held at the commit `from`, at `to`, or in between: whatever
-    /// a commit there replaced or took away, a merge against each of its parents. An error when one
-    /// of them is not on this computer.
+    /// Of each text that a secret name held at the commit `from`, at `to`, or in the commits only one
+    /// of them has: whatever a commit there replaced or took away, a merge against each of its
+    /// parents. An error when one of them is not on this computer.
     pub fn between(repo_root: &Path, from: &str, to: &str) -> Result<Self, String> {
         let failed = |error| coded("git-command-failed", error);
         let log = [
@@ -52,7 +56,11 @@ impl SecretLines {
         ];
         let log = log.concat();
         let commits = commits_between(repo_root, from, to)?;
-        let commits: Vec<&str> = commits.lines().collect();
+        let is_from_before_to = !commits.contains('<');
+        let commits: Vec<&str> = commits
+            .lines()
+            .map(|line| line.trim_start_matches(['<', '>']))
+            .collect();
         let runs: Vec<_> = commits.chunks(COMMITS_PER_RUN).collect();
         let read = read_together(&runs, |commits| {
             let changes = read_changes(repo_root, &log, commits, &[])?;
@@ -82,9 +90,43 @@ impl SecretLines {
                 let has_all = hardened_repository(repo_root).has_all(&ids);
                 has_all.unwrap_or_default()
             }),
+            is_from_before_to,
             ..Self::default()
         };
         for text in secrets {
+            let text = text.ok_or_else(|| failed("a text is not here".to_string()))?;
+            lines.add(&String::from_utf8_lossy(&text));
+        }
+        Ok(lines)
+    }
+
+    /// Of the secret files that the text of `path` came from in a commit up to `end`, as [`origin`]
+    /// follows it. An error when Git cannot tell, or one of their texts is not on this computer.
+    ///
+    /// [`origin`]: super::origin
+    pub fn before(repo_root: &Path, end: &str, path: &str) -> Result<Self, String> {
+        let failed = |error| coded("git-command-failed", error);
+        let mut lines = Self::default();
+        let names = secret_origins(repo_root, end, path)?;
+        if names.is_empty() {
+            return Ok(lines);
+        }
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let log = [
+            &AS_SPELLED[..],
+            &LOG_OF_FILES,
+            &["--full-history"],
+            &UNPAIRED,
+        ];
+        let changes = read_changes(repo_root, &log.concat(), &[end], &names)?;
+        let files = changes.iter().flat_map(|change| &change.files);
+        let ids: BTreeSet<&str> = files.flat_map(DiffedFile::texts).collect();
+        let ids: Option<Vec<CommitId>> = ids.into_iter().map(CommitId::new).collect();
+        let ids = ids.ok_or_else(|| failed("an id that is none".to_string()))?;
+        let texts = hardened_repository(repo_root)
+            .blobs_by_id(&ids)
+            .map_err(|error| failed(error.to_string()))?;
+        for text in texts {
             let text = text.ok_or_else(|| failed("a text is not here".to_string()))?;
             lines.add(&String::from_utf8_lossy(&text));
         }
@@ -139,8 +181,10 @@ impl SecretLines {
     }
 }
 
+/// The commits only one of the two has, `from`'s after a `<` and `to`'s after a `>`.
 fn commits_between(repo_root: &Path, from: &str, to: &str) -> Result<String, String> {
-    let out = run_git(repo_root, &["rev-list", &format!("{from}..{to}")])?;
+    let either = format!("{from}...{to}");
+    let out = run_git(repo_root, &["rev-list", "--left-right", &either])?;
     out.success
         .then_some(out.stdout)
         .ok_or_else(|| coded("git-command-failed", out.stderr))

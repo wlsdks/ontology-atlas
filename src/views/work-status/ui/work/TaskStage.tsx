@@ -30,6 +30,7 @@ import { namesOf } from './left-behind';
 import { isFolderAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
 import { isAboutPlace, useAccountWords, useRefusalWords, useRulesRefusalWords } from './use-refusal-words';
 import { BeginningTask, WhileBlank } from './BeginningTask';
+import { NextStepFoot } from './left/next-step-row';
 import { BringBack } from './worktree-card/BringBack';
 import { useSecondsSince } from './use-seconds-since';
 import { PassedStrip } from './pass/PassedStrip';
@@ -224,6 +225,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
             </SilentSuspense>
           )}
           {otherConversation}
+          {rests ? null : <NextStepFoot />}
         </>
       );
     }
@@ -239,6 +241,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
           {place ? placeAction : goesOn}
         </RestingStage>
         {otherConversation}
+        <NextStepFoot />
       </>
     );
   }
@@ -264,6 +267,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
       {place ? <StageStrip testId="work-place" text={place.text} lines={place.lines} action={placeAction} /> : isRestSaid ? null : account ? <StageStrip testId="work-agent-ended" text={account.text} lines={words} action={<>{copy}{tryAccount}</>} /> : unusableRules ? <StageStrip testId="work-rules-refused" text={unusableRules} lines={words} action={<>{copy}{tryRules}</>} /> : agent.agent?.is === 'notFound' ? <StageStrip testId="work-agent-missing" text={t('fail.agent')} action={<span className="flex flex-none gap-2">{again(t('again'))}<AgentsLink door="setUp" /></span>} /> : ended ? (
         <StageStrip testId="work-agent-ended" text={endedWords} lines={words ?? notHeard} action={<>{copy ?? (notHeard && <CopyWords text={outgoing!.text} />)}{again(t('continue'))}</>} />
       ) : null}
+      {agentTalk.place === 'terminal' ? <NextStepFoot /> : null}
     </>
   );
 }
@@ -312,7 +316,9 @@ interface AgentTerminalProps extends Pick<TaskStageProps, 'goesOn' | 'sessionsRe
 /** The agent's terminal, and over it its conversation, or over its top what the agent asks or the changed file that is open. */
 function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, sessionsReadAtMs, onLeave, file, filePath, focusFile, agentTalk, record, isAskedInTerminal, rests, beginning, nowMs }: AgentTerminalProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const [shift, setShift] = useState(0);
+  /** Of the card over it: how far the terminal moves down for it, and where the card ends. */
+  const [{ shift, end }, setCover] = useState({ shift: 0, end: 0 });
+  const onShift = useCallback((px: number, to: number) => setCover((before) => (before.shift === px && before.end === to ? before : { shift: px, end: to })), []);
   const isTalkShown = agentTalk.place === 'talk';
   const [wasTalkShown, setWasTalkShown] = useState(isTalkShown);
   if (isTalkShown && !wasTalkShown) setWasTalkShown(true);
@@ -345,10 +351,10 @@ function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, se
     hadRecord.current = record !== null;
   }, [record, isTalkShown, terminal]);
   return (
-    <div data-testid="work-agent" data-terminal={id} className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+    <div data-testid="work-agent" data-terminal={id} className={cn('relative flex min-h-0 flex-1 flex-col overflow-hidden', end > 0 && !isTalkShown && 'bg-[color:var(--color-canvas)]')}>
       {/* The library stacks its own layers; none may reach above the file. Under its conversation it stays as large as it is, so the program draws nothing anew. */}
       {/* Beside the result its ground ends 16 px before the cards, as they do before the page's edge. */}
-      <div inert={record !== null || (isTalkShown && offer === 'both')} className="isolate flex min-h-0 flex-1 flex-col" style={shift > 0 && !isTalkShown ? { transform: `translateY(${shift}px)` } : undefined}>
+      <div inert={record !== null || (isTalkShown && offer === 'both')} className="isolate flex min-h-0 flex-1 flex-col" style={end > 0 && !isTalkShown ? { transform: `translateY(${shift}px)`, clipPath: `inset(calc(${end - shift}px + 0.5rem) 0 0 0 round var(--radius-panel) var(--radius-panel) 0 0)` } : undefined}>
         <TerminalPane terminal={terminal} name={name} isEndSaid={isEndSaid} onLeave={() => (titleRef.current ? titleRef.current.focus({ preventScroll: true }) : onLeave())} />
       </div>
       {beginning && !isTalkShown ? <WhileBlank terminal={terminal}>{beginning}</WhileBlank> : null}
@@ -356,7 +362,7 @@ function AgentTerminal({ task, folder, id, terminal, name, isEndSaid, goesOn, se
         <>
           {/* The card takes the file's place until it is answered; a row of it stands above the file. */}
           {answer.shows === 'card' ? null : <div className={cn('pointer-events-none absolute inset-x-0 bottom-0 z-1', answer.shows === null ? 'top-0' : 'top-9')}>{file?.(answer.shows === 'folded')}</div>}
-          <TaskAnswer view={answer} terminal={terminal} focusBelow={focusTerminal} titleRef={titleRef} onShift={setShift} isOverFile={file !== null} focusFile={focusFile} />
+          <TaskAnswer view={answer} terminal={terminal} focusBelow={focusTerminal} titleRef={titleRef} onShift={onShift} isOverFile={file !== null} focusFile={focusFile} />
         </>
       )}
       {wasTalkShown && of && talk ? (

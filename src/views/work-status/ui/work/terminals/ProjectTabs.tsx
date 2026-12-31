@@ -46,7 +46,7 @@ export function ProjectTabs({ project, name, tabs: { tabs, shown, start }, isLar
       onFocus={() => (webTabs.of(ofProject(project)).shown === null ? projectDesk.focus(project) : web.focus())}
       runsNothing={async (id) => web.has(id) || projectDesk.terminal(id).status().hasEnded || workDesk.runsNothing([id])}
       onClose={async (id) => (web.has(id) ? web.close(id) : projectDesk.close(project, id))}
-      add={{ branch: start.branch, name, place: start.id, agents: startables?.agents ?? [], onOpen: (program) => {
+      add={{ branch: start.branch, name, place: start.id, agents: startables?.agents ?? [], isProjectFolder: true, onOpen: (program) => {
         projectDesk.enlarge(project);
         void projectDesk.openTab(project, program);
       }, onBrowse: () => {

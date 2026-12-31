@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { OutlineFolder } from '@/shared/lib/open-vault/tree-facts-protocol';
@@ -43,6 +43,7 @@ export interface MapStartScreenProps {
   onSetUpAgent: () => void;
   /** Where the setup that runs is shown. */
   onOpenConversation: () => void;
+  isConversationOpen: boolean;
   onStop: (() => void) | null;
   onCreateByHand: () => void;
   onChooseFolder: () => void;
@@ -53,6 +54,8 @@ export interface MapStartScreenProps {
   /** Offered only for notes that may be a customer organization's. */
   onUseAsOrganization: (() => void) | null;
   organizationBusy: boolean;
+  /** The person chose that kind as they opened the folder. */
+  isOrganizationChosen: boolean;
 }
 
 const QUIET = controlClass({
@@ -74,7 +77,7 @@ function Quiet({ testId, onClick, busy, children }: { testId: string; onClick: (
 export function MapStartScreen(props: MapStartScreenProps) {
   const { project, folders, pictureReady, holds, stage, read } = props;
   const t = useTranslations('mapStart');
-  const working = stage.kind === 'drawing' || stage.kind === 'asking' || stage.kind === 'connecting';
+  const isAtRest = stage.kind !== 'drawing' && stage.kind !== 'asking' && stage.kind !== 'connecting' && stage.kind !== 'ended';
   const notes = holds.kind === 'notes';
   return (
     <section
@@ -90,7 +93,7 @@ export function MapStartScreen(props: MapStartScreenProps) {
         label={t(notes ? 'pictureNotes' : 'pictureCode', { name: project })}
         reading={stage.kind === 'drawing' ? stage.reading : null}
         read={read}
-        working={working}
+        isAtRest={isAtRest}
       />
       <div role="status" aria-live="polite" className="pointer-events-auto mt-8 flex w-full max-w-[var(--measure-stage-column)] shrink-0 flex-col items-center [@media(max-height:760px)]:mt-4">
         <Words {...props} />
@@ -102,6 +105,7 @@ export function MapStartScreen(props: MapStartScreenProps) {
 function Words(props: MapStartScreenProps) {
   const { holds, stage } = props;
   const t = useTranslations('mapStart');
+  const [isMapWanted, setIsMapWanted] = useState(false);
   if (stage.kind === 'drawing') return <Drawing {...props} stage={stage} />;
   if (stage.kind === 'asking') {
     return (
@@ -122,7 +126,16 @@ function Words(props: MapStartScreenProps) {
     return (
       <Column title={t(stage.stopped ? 'ended.stoppedTitle' : 'ended.title')} body={t(stage.stopped ? 'ended.stoppedBody' : 'ended.body')}>
         <Button size="lg" data-testid="map-start-build" onClick={props.onBuild}>{t('ended.again')}</Button>
-        <Quiet testId="map-start-conversation" onClick={props.onOpenConversation}>{t('openConversation')}</Quiet>
+        {props.isConversationOpen ? null : <Quiet testId="map-start-conversation" onClick={props.onOpenConversation}>{t('openConversation')}</Quiet>}
+      </Column>
+    );
+  }
+  const isMapAsked = isMapWanted || stage.kind === 'connecting' || stage.kind === 'queued';
+  if (holds.kind === 'notes' && props.isOrganizationChosen && props.onUseAsOrganization && !isMapAsked) {
+    return (
+      <Column title={t('organizationChosen.title', { count: holds.count })} body={t('organizationChosen.body')}>
+        <Button size="lg" data-testid="map-start-use-organization" busy={props.organizationBusy} onClick={props.onUseAsOrganization}>{t('organizationUse')}</Button>
+        <Quiet testId="map-start-map-instead" busy={props.organizationBusy} onClick={() => setIsMapWanted(true)}>{t('organizationChosen.mapInstead')}</Quiet>
       </Column>
     );
   }

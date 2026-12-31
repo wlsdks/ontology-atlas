@@ -17,6 +17,8 @@ declare module '@/shared/lib/atlas-client/call' {
     talk_left_running: { kind: 'fetch'; input: TalkLeftRunningInput; output: LeftRunning; code: never };
     /** Which models the program of a conversation offers the account it is signed in with. */
     talk_models: { kind: 'fetch'; input: TalkModelsInput; output: TalkModelsOffered; code: 'talk-models-no-folder' | 'talk-models-not-told' };
+    /** What would become of a file that the agent of a started task asks to write anew, line by line, or why that is not shown. */
+    task_ask_file: { kind: 'fetch'; input: TaskAskFileInput; output: TaskAskFileOutput; code: never };
     /** Where the conversation of a task without an agent is told, read from its program's own file. */
     task_earlier_talk: { kind: 'fetch'; input: TaskEarlierTalkInput; output: TaskEarlierTalkOutput; code: never };
     /** What came of each started task when its agent last came to rest, in the agent's own words. */
@@ -109,6 +111,13 @@ export type AtlasServerFor = { "kind": "nobody", } | { "kind": "the-folder", sou
 export type Brief = { "kind": "leave", step: Step, } | { "kind": "plan", plan: string, } | { "kind": "choice", questions: Array<AskedQuestion>, };
 
 /**
+ * A size in bytes; its field ends in `Bytes`.
+ */
+export type ByteSize = number;
+
+export type Change = "same" | "added" | "removed";
+
+/**
  * How many.
  */
 export type Count = number;
@@ -123,6 +132,8 @@ export type EarlierLines = { lines: Array<TalkLine>, turns: Array<TalkTurn>,
  * How many are held before these.
  */
 earlier: Count, };
+
+export type Encoding = "utf8" | "not-utf8";
 
 /**
  * Of one end of one task and no later one, also after a restart.
@@ -231,6 +242,24 @@ export type LeftRunning = { "kind": "commands", names: Array<string>, } | { "kin
  */
 export type LimitNow = "follows" | "asks-each-write" | "reads-only";
 
+export type Line = {
+/**
+ * Its number in the file as it was, from 1; null for an added one.
+ */
+before: number | null,
+/**
+ * Its number in the file as it is; null for a removed one.
+ */
+after: number | null, change: Change,
+/**
+ * Its first 2,000 characters.
+ */
+text: LineText,
+/**
+ * How many more characters it has; null for a line that is here whole.
+ */
+cut: Count | null, end: LineEnd, };
+
 export type LineBody = { "kind": "person", text: string,
 /**
  * The request for a report that Atlas added, with which `text` ends.
@@ -250,6 +279,16 @@ heldBack: WhyHeldBack | null,
 notes: Array<WriteNote>, } | { "kind": "answer", step: ItemKey | null, helper: HelperAgent | null, asked: Brief, answer: AnswerGiven, } | { "kind": "gap", sinceAt: Moment | null, };
 
 export type LineCount = { added: Count, removed: Count, };
+
+/**
+ * How the line ends in the file it is shown from.
+ */
+export type LineEnd = "lf" | "crlf" | "no-newline";
+
+/**
+ * One line without its end.
+ */
+export type LineText = string;
 
 export type ListedPanel = { "kind": "of-the-folder" } | { "kind": "of-a-job", job: string, };
 
@@ -305,6 +344,8 @@ export type ModelId = string;
 export type Moment = string;
 
 export type Named = { "kind": "file", path: string, } | { "kind": "concept", concept: string, };
+
+export type NotShown = "secret" | "binary" | "too-large" | "outside" | "link" | "unreadable";
 
 /**
  * What the agent itself offers beside a question: allowed so, it does not ask the same again.
@@ -388,6 +429,8 @@ export type Returned = "nothing" | "kept" | "let-go";
 
 export type RoundChanges = "nothing" | "pages" | "pages-and-sources";
 
+export type Row = { "kind": "line", line: Line, } | { "kind": "gap", rows: Count, };
+
 /**
  * As the agent named each last. `None` where it never did.
  */
@@ -421,6 +464,8 @@ export type SentState = { "kind": "typing" } | { "kind": "entered" } | { "kind":
 export type Settled = "not" | "read" | "put-away";
 
 export type SettledAs = "read" | "put-away";
+
+export type Shows = { "kind": "rows", rows: Array<Row>, added: Count, removed: Count, encoding: Encoding, } | { "kind": "empty" } | { "kind": "only-name" } | { "kind": "only-mode" } | { "kind": "image" } | { "kind": "binary" } | { "kind": "too-many-lines", changed: Count, limit: Count, } | { "kind": "too-large", limitBytes: ByteSize, } | { "kind": "withheld", why: Withheld, };
 
 /**
  * Whether the agent worked on behind it without another report, which then stands for the task no more
@@ -833,6 +878,27 @@ ask: string,
  */
 answer: GivenAnswer, };
 
+export type TaskAskFileInput = {
+/**
+ * As the list of requests has it. Which file is meant is taken from the request, never from the page.
+ */
+ask: string, };
+
+export type TaskAskFileOutput = { "kind": "new" } | { "kind": "there",
+/**
+ * How many lines it has now.
+ */
+lines: Count,
+/**
+ * As the rows of a changed file. Null where neither text has a line.
+ */
+shows: Shows | null,
+/**
+ * Whether the newest commit of the branch has it as it is now, so that Git could give it back. Null
+ * where Git does not say.
+ */
+isCommitted: boolean | null, } | { "kind": "not-shown", why: NotShown, } | { "kind": "not-asked" };
+
 export type TaskAsksInput = Record<symbol, never>;
 
 export type TaskAsksItem = { "kind": "stands", standing: AgentStanding, } | { "kind": "left", terminal: AskingTerminal, } | { "kind": "came", ask: TaskAsk, } | { "kind": "went", id: ItemKey, };
@@ -970,6 +1036,11 @@ export type WhyNotBegun = "no-program" | "wrapped" | "ended-at-once" | "did-not-
 export type WhyNotEntered = "person-typed" | "asks" | "menu-stands" | "line-not-found" | "not-there" | "gone" | "nothing-holds" | "left-to-the-person";
 
 export type WhyStopped = "by-the-person" | "failed" | "agent-left" | "not-heard";
+
+/**
+ * Why no text of the file is sent.
+ */
+export type Withheld = "secret-name" | "login-file" | "unclear-name" | "link" | "not-a-file" | "from-secret" | "unknown-origin" | "filter" | "converted";
 
 /**
  * What does not fit in a page as a step writes it. It is written all the same, and can be undone.

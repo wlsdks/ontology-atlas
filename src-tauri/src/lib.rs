@@ -294,6 +294,8 @@ fn what_panels_ask_of<R: tauri::Runtime>(
             let files = worktree_files::named_files::NamedFiles::read_on(on.inner());
             move |folder, typed, budget| files.that_fit(folder, typed, budget)
         }),
+        is_withheld,
+        environment: STARTED_WORK.environment,
     }
 }
 
@@ -1886,6 +1888,11 @@ pub(crate) const WHAT_IS_SECRET: changed_file::SecretRules<'static> = changed_fi
         }
     },
 };
+
+/// By its name alone, for a file that is read before Git knows of it.
+fn is_withheld(name: &str) -> bool {
+    (WHAT_IS_SECRET.of_name)(name).is_some() || (WHAT_IS_SECRET.of_the_list)(name)
+}
 
 fn withheld_for(name: PrivateName) -> Withheld {
     match name {

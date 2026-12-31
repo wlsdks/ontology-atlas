@@ -51,7 +51,10 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
   button. A project that has a map goes on with it, and an `atlas` folder that
   holds something else offers the project as it is or another folder. FDE and
   Empty then ask where in the pane: the home folder (`~/Ontology Atlas/`, no
-  picker) or a chosen empty folder, with Empty's Holds choice above. A code
+  picker) or a chosen empty folder, with Empty's Holds choice above; one that
+  holds documents opens as it was, and a notice says that nothing was created;
+  where FDE was chosen, the first screen leads on with that, and a map stays one
+  press away. A code
   folder chosen for a map gets the question Code asks, for `<project>/atlas`. Back
   and Escape return focus to the card that led there. The cards carry no
   separate Preview: the creation step's stage plays what the starter makes. In a pane
@@ -203,8 +206,8 @@ not. **Build it yourself** opens the create card on Project in every state with 
 is never counted as documents, and Atlas's own README is not one either; documents that may be a
 customer organization's carry the offer to use the folder as one. An empty folder starts with a
 project, or with choosing a code folder. While nothing runs, one light travels from a folder to the
-project now and then, and sleeps after half a minute without a hand on the screen; reduced motion
-draws neither it nor the arrival.
+project now and then, and sleeps after half a minute without a hand on the screen; none does once a
+first map ended without a concept. Reduced motion draws neither it nor the arrival.
 
 A folder that cannot be written is not named here; the refusal shows when the first file is written.
 

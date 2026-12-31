@@ -38,6 +38,8 @@ import type { OpenVaultRevisionState } from "@/features/vault-ontology";
 import { isImeComposing } from "@/shared/lib/keyboard/ime-composition";
 import { describeMatchReason, REASON_LINE_CLASS } from "../lib/match-reason";
 import { screensNamed, type SearchScreen } from "../lib/screen-matches";
+import { tasksNamed, type SearchTask } from "../lib/task-matches";
+import { TaskRows } from "./TaskRows";
 import { DESTINATION_ICON } from "@/shared/config/destinations";
 import type { AppAddress } from "@/shared/lib/navigation/app-address";
 import { AtlasIcon } from "@/shared/ui/atlas-icon/atlas-icon";
@@ -113,11 +115,16 @@ export interface GlobalSearchProps {
   /** The screens the open folder has, found by name or by the work done there. */
   screens?: readonly SearchScreen[];
   onOpenScreen?: (address: AppAddress) => void;
+  /** The tasks of Work, found by name, project or branch and opened by `onOpenScreen`. */
+  tasks?: readonly SearchTask[];
+  /** On Work a task is what a person looks for, so tasks stand over the concepts. */
+  leadsWithTasks?: boolean;
   /** Asks the agent beside the map about a name nothing here matches; map only. */
   onAskAgent?: (query: string) => void;
 }
 
 const NO_SCREENS: readonly SearchScreen[] = [];
+const NO_TASKS: readonly SearchTask[] = [];
 
 /** A concept row's box, which a filter value and the offered row share so the list keeps one row shape. */
 const ROW_CLASS =
@@ -173,6 +180,8 @@ export function GlobalSearch({
   onOpenDocuments,
   screens = NO_SCREENS,
   onOpenScreen,
+  tasks = NO_TASKS,
+  leadsWithTasks = false,
   onAskAgent,
 }: GlobalSearchProps) {
   const tf = useTranslations("searchWidgets.globalSearch.filters");
@@ -350,7 +359,11 @@ export function GlobalSearch({
   const listsNames = ontologyResults.length > 0 || listsProjects;
   // While the next query settles, the last "nothing matches" stays, as the lists do: taken away and
   // put back on every letter, the sentence blinks.
-  const listsNothing = answer !== null && answeredQuery.trim() !== "" && projectsFailure === null && !listsNames && textResults.length === 0;
+  // With no concept to search nothing is asked, so no answer ever carries the query.
+  const screenQuery = totalCorpus > 0 ? answeredQuery : query;
+  const hasFilter = selectedKinds.size > 0 || selectedProjectIds.size > 0 || (filtering && applied.length > 0);
+  const { rows: taskResults, total: taskTotal } = useMemo(() => tasksNamed(screenQuery, hasFilter ? NO_TASKS : tasks), [hasFilter, screenQuery, tasks]);
+  const listsNothing = answer !== null && answeredQuery.trim() !== "" && projectsFailure === null && !listsNames && textResults.length === 0 && taskResults.length === 0;
   const [unmatchedQuery, setUnmatchedQuery] = useState<string | null>(null);
   const nextUnmatchedQuery = !listsNothing ? null : textSearch.kind === "asking" ? unmatchedQuery : answeredQuery;
   if (nextUnmatchedQuery !== unmatchedQuery) setUnmatchedQuery(nextUnmatchedQuery);
@@ -358,20 +371,20 @@ export function GlobalSearch({
   const unsearched = textSearch.kind === "asking" ? heldUnsearched : unsearchedText(textSearch);
   if (unsearched !== heldUnsearched) setHeldUnsearched(unsearched);
   const filtersActive = filtering && applied.length > 0;
-  const hasFilter = selectedKinds.size > 0 || selectedProjectIds.size > 0 || filtersActive;
   const firstNameRow = ontologyResults[0]
     ? `ontology:${ontologyResults[0].node.id}`
     : listsProjects && projectResults[0]
       ? `project:${projectResults[0].project.slug}`
       : "";
-  // With no concept to search nothing is asked, so no answer ever carries the query.
-  const screenQuery = totalCorpus > 0 ? answeredQuery : query;
   // A customer's folder holds no concept. Its text is searched in the Wiki, which its menu leaves out.
   const isCustomerFolder = screens.some((screen) => screen.id === "organization");
   const screenResults = useMemo(() => screensNamed(screenQuery, hasFilter ? NO_SCREENS : screens), [hasFilter, screenQuery, screens]);
   /** A document may still match, so Enter must not open the screen listed after the documents yet. */
   const documentsOut = totalCorpus > 0 && textSearch.kind === "asking";
-  const firstRowValue = firstNameRow
+  const firstTaskRow = taskResults[0] ? `task:${taskResults[0].task.id}` : "";
+  const firstRowValue = (leadsWithTasks ? firstTaskRow : "")
+    || firstNameRow
+    || firstTaskRow
     || (textResults[0] ? `ontology:${textResults[0].id}` : "")
     || (screenResults[0] ? `screen:${screenResults[0].screen.id}` : "");
   const narrowed = filtering ? (answer?.narrowed ?? null) : null;
@@ -417,7 +430,7 @@ export function GlobalSearch({
   const scope = scopeName ?? t(placed("scopeFallback"));
   // The footer number is what was found, with the same card-and-node subtraction as `totalCorpus`.
   const projectNodeMatches = ontologyPage.totalByKind.project ?? 0;
-  const totalMatches = ontologyPage.total + Math.max(0, projectPage.total - projectNodeMatches) + textResults.length + screenResults.length;
+  const totalMatches = ontologyPage.total + Math.max(0, projectPage.total - projectNodeMatches) + textResults.length + taskTotal + screenResults.length;
   const unmatchedSentence =
     nextUnmatchedQuery === null
       ? null
@@ -574,7 +587,7 @@ export function GlobalSearch({
       search.askAgain();
       return;
     }
-    if (search.behind || (documentsOut && !listsNames && screenResults.length > 0)) {
+    if (search.behind || (documentsOut && !listsNames && taskResults.length === 0 && screenResults.length > 0)) {
       event.preventDefault();
       setEnterFor(inputKeyOf(query, selectedKinds, selectedProjectIds, narrowingKeyOf(narrowing)));
     }
@@ -595,21 +608,29 @@ export function GlobalSearch({
     closeAndClear();
     onOpenScreen?.(screen.address);
   };
+  const openTask = (task: SearchTask) => {
+    selectedResultRef.current = true;
+    closeAndClear();
+    onOpenScreen?.(task.address);
+  };
+  const firstTask = taskResults[0]?.task ?? null;
   const firstConcept = ontologyResults[0]?.node ?? null;
   const firstProject = listsProjects ? (projectResults[0]?.project ?? null) : null;
   // The remembered Enter acts once, on the answer it waited for: a failure or an empty answer forgets it.
   const firstDocument = textResults[0] ?? null;
   const firstScreen = documentsOut ? null : (screenResults[0]?.screen ?? null);
-  const enterOpens = enterDue && !failure && (firstConcept !== null || firstProject !== null || firstDocument !== null || firstScreen !== null);
+  const enterOpens = enterDue && !failure && (firstTask !== null || firstConcept !== null || firstProject !== null || firstDocument !== null || firstScreen !== null);
   if (enterDue && !enterOpens && (failure || !documentsOut)) setEnterFor(null);
   useEffect(() => {
     if (!enterOpens) return;
-    if (firstConcept) openConcept(firstConcept);
+    if (firstTask && leadsWithTasks) openTask(firstTask);
+    else if (firstConcept) openConcept(firstConcept);
     else if (firstProject) openProject(firstProject);
+    else if (firstTask) openTask(firstTask);
     else if (firstDocument) openConcept(firstDocument);
     else if (firstScreen) openScreen(firstScreen);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- acts on the answer's arrival only; the openers are rebuilt each render.
-  }, [enterOpens, firstConcept, firstProject, firstDocument, firstScreen]);
+  }, [enterOpens, firstTask, leadsWithTasks, firstConcept, firstProject, firstDocument, firstScreen]);
 
   const conceptRow = ({ node, matched }: Pick<OntologySearchPage["results"][number], "node" | "matched">) => {
     // File-path element titles are demoted to mono tertiary, never hidden, because
@@ -657,6 +678,10 @@ export function GlobalSearch({
       </Command.Item>
     );
   };
+
+  const taskRows = (
+    <TaskRows tasks={taskResults} query={screenQuery} rowClass={ROW_CLASS} onOpen={openTask} heading={<span className={GROUP_HEADING_CLASS}>{t("groupTasks")}</span>} />
+  );
 
   const failureNote = (testId: string, code: string, sentence: string) => (
     <div data-testid={testId} data-code={code} className="flex flex-col items-center gap-3 px-3 py-6 text-center" onKeyDown={keepEnterOnTheFocusedControl}>
@@ -1095,6 +1120,7 @@ export function GlobalSearch({
             </Command.Empty>
           )}
 
+          {leadsWithTasks ? taskRows : null}
           {ontologyResults.length > 0 ? (
             <Command.Group
               heading={filtersActive ? undefined :
@@ -1163,6 +1189,7 @@ export function GlobalSearch({
             ? failureNote("global-search-projects-failed", projectsFailure, t("projectsFailed"))
             : null}
 
+          {leadsWithTasks ? null : taskRows}
           {textResults.length > 0 ? (
             <Command.Group
               data-testid="global-search-text-group"
@@ -1242,7 +1269,7 @@ export function GlobalSearch({
                     ? `${t("matches", { count: totalMatches })}. ${t("projectsFailed")}`
                     : filtersActive && narrowed
                     ? tf("shownOfTotal", { shown: ontologyPage.total, total: ontologySize })
-                    : listsNames || textResults.length > 0 || screenResults.length > 0
+                    : listsNames || textResults.length > 0 || taskResults.length > 0 || screenResults.length > 0
                     ? isEmptyQuery
                       ? t("indexed", { count: totalCorpus })
                       : t("matches", { count: totalMatches })

@@ -5,7 +5,15 @@
 //! or mostly new text once it is committed, an edited one Git was not told of until it is staged,
 //! the second of two edited copies, a rename made by the merge commit itself, and in a stash a
 //! tracked file with an edited copy of what was staged as new under a secret name. The one diff that
-//! leaves the computer has no such limit: it is searched for the secret files' own lines.
+//! leaves the computer has no such limit: it is searched for the secret files' own lines. Of a file
+//! that was secret before that diff starts, those are found by the renames Git pairs, and where Git
+//! fails at it, as in a partial clone that lacks one of the texts, the file is withheld. So a text
+//! copied by hand into another file before then is an ordinary one here, and so is one that another
+//! file took after the start from a file that was secret before it. Also missed are, before the start:
+//! names that were added, taken away or rewritten in over 200 commits, all names of one step back
+//! together; a secret moved over a near copy of it, which Git reads as an edit; a text that both sides
+//! of a merge held and one of them typed by hand; what a merge wrote itself, as a rename made while
+//! merging, the start or any before it; and the files of a folder that the start does not have.
 
 use std::collections::{BTreeSet, HashMap};
 use std::fs;

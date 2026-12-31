@@ -552,6 +552,10 @@ files: Array<string>,
  */
 havingIt: Array<string>,
 /**
+ * The part of the first of them that tells the rule, as it stands there, twelve lines at most.
+ */
+linesThere: string | null,
+/**
  * `files` is one file that is not there yet. Where it is two, `AGENTS.md` may still have to be made.
  */
 isNew: boolean,

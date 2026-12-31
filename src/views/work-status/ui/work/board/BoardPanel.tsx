@@ -81,7 +81,7 @@ export function BoardPanel({ line, monitor, changes, onChoose, onCompare, onEnte
   const trailSteps = useMemo(() => (pid === null ? [] : [...trail.hands.values()].filter((hand) => hand.pid === pid).flatMap(({ steps }) => steps)), [trail.hands, pid]);
   const newest = agent ? newestStepOf(agent)?.step : null;
   const story = workStoryOf(line, activity, trailSteps, newest?.startedAtMs ?? null);
-  const steps = workStepsOf(line, activity);
+  const steps = workStepsOf(line, activity, monitor.hasRemote);
   const files: ChangedFileLine[] = changes?.kind === 'read' ? changes.files.map((file) => ({ path: file.path, lines: linesOf(file), atMs: null })) : activity ? changedFilesOf(activity) : [];
   const folders = changedFoldersOf(files.map(({ path }) => path));
   const fileCount = changes?.kind === 'read' ? changes.total.files : Math.max(files.length, activity?.committedCount ?? 0);
@@ -123,7 +123,7 @@ export function BoardPanel({ line, monitor, changes, onChoose, onCompare, onEnte
             </Button>
           ) : null}
         </header>
-        {isLive ? (
+        {isLive || line.meets.length > 0 ? (
           <div className="grid gap-3 empty:hidden *:-mx-4">
             {isWaiting && task ? <TaskAskCard key={task.id} task={task} session={session} monitor={monitor} focusBelow={focusOpenRow} onEnter={onEnter} /> : isWaiting && session ? <SessionAskCard session={session} monitor={monitor} onAnswer={null} /> : null}
             {line.meets.length > 0 ? <MeetingCard meets={line.meets} nowMs={nowMs} onCompare={onCompare} onGoTo={onChoose} /> : null}

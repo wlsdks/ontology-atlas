@@ -263,6 +263,7 @@
     "excludes": "다루지 않는 것"
   },
   "fact": {
+    "project": "프로젝트",
     "task": "맡긴 일",
     "branch": "브랜치",
     "folder": "폴더",

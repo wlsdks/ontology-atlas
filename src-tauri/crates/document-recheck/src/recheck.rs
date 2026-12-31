@@ -301,6 +301,10 @@ struct CodeSince {
     followed: HashSet<String>,
     /// The lines of the secret files, `None` when they cannot be read.
     secrets: HashMap<String, Option<SecretLines>>,
+    /// By the commit and a cited name, the lines of the secret files its text came from before that
+    /// commit; `None` for a file that is withheld whole. An ordinary file can have been one, so they
+    /// are held against this file alone.
+    secrets_before: HashMap<(String, String), Option<SecretLines>>,
 }
 
 impl CodeSince {
@@ -314,6 +318,7 @@ impl CodeSince {
             changes: HashMap::new(),
             followed: HashSet::new(),
             secrets: HashMap::new(),
+            secrets_before: HashMap::new(),
         }
     }
 
@@ -335,6 +340,10 @@ impl CodeSince {
     /// one held, or that cannot be told. The secret files' lines are read meanwhile: most diffs are
     /// shown, and then need them.
     fn may_hold_secret(&mut self, commit: &str, name: &str) -> bool {
+        let asked = (commit.to_string(), name.to_string());
+        if let Some(told) = self.secrets_before.get(&asked) {
+            return told.is_none();
+        }
         let Ok(path) = normalize_relative_path(name) else {
             return true;
         };
@@ -346,45 +355,64 @@ impl CodeSince {
             changes,
             followed,
             secrets,
+            secrets_before,
         } = self;
         let root = &*root;
-        std::thread::scope(|scope| {
+        let (is_withheld, before) = std::thread::scope(|scope| {
+            // The file was an ordinary one by then, so only its secret's own lines are looked for.
+            let before = scope.spawn(|| SecretLines::before(root, commit, &path));
             let lines = secrets.entry(commit.to_string());
-            let all_here = scope.spawn(|| {
+            let is_short_way_sure = scope.spawn(|| {
                 let lines = lines.or_insert_with(|| SecretLines::between(root, commit, head).ok());
-                lines.as_ref().is_some_and(|lines| lines.are_all_here)
+                // Read from the file, a text that is missing elsewhere would go unsaid, and so would
+                // a secret moved on a branch that is not checked out.
+                let is_sure = |lines: &SecretLines| lines.are_all_here && lines.is_from_before_to;
+                lines.as_ref().is_some_and(is_sure)
             });
-            let change = changes
-                .entry(commit.to_string())
-                .or_insert_with(|| GuardedChange::of_ends(root, commit, head).ok());
-            // Another Unicode spelling of a name the change holds is that file to Git on macOS.
-            let is_as_spelled = |change: &GuardedChange| path.is_ascii() || change.reaches(&path);
-            let Some(change) = change
-                .as_mut()
-                .filter(|change| !change.would_print(&path) && is_as_spelled(change))
-            else {
-                return true;
+            let is_withheld = || {
+                let change = changes
+                    .entry(commit.to_string())
+                    .or_insert_with(|| GuardedChange::of_ends(root, commit, head).ok());
+                // Another Unicode spelling of a name the change holds is that file to Git on macOS.
+                let is_as_spelled =
+                    |change: &GuardedChange| path.is_ascii() || change.reaches(&path);
+                let Some(change) = change
+                    .as_mut()
+                    .filter(|change| !change.would_print(&path) && is_as_spelled(change))
+                else {
+                    return true;
+                };
+                if followed.contains(commit) {
+                    return false;
+                }
+                let origin = came_from_secret(root, &format!("{commit}..{head}"), &path);
+                let is_sure = is_short_way_sure.join().unwrap_or_default();
+                origin.filter(|_| is_sure).unwrap_or_else(|| {
+                    change.follow_secrets(root, &format!("{commit}...{head}"));
+                    followed.insert(commit.to_string());
+                    change.would_print(&path)
+                })
             };
-            if followed.contains(commit) {
-                return false;
-            }
-            let range = format!("{commit}..{head}");
-            let origin = came_from_secret(root, &range, &path);
-            let all_here = all_here.join().unwrap_or_default();
-            // Read from the file, a text that is missing elsewhere would go unsaid.
-            origin.filter(|_| all_here).unwrap_or_else(|| {
-                change.follow_secrets(root, &range);
-                followed.insert(commit.to_string());
-                change.would_print(&path)
-            })
-        })
+            (is_withheld(), before.join())
+        });
+        let told = before.ok().and_then(Result::ok).filter(|_| !is_withheld);
+        let is_withheld = told.is_none();
+        secrets_before.insert(asked, told);
+        is_withheld
     }
 
-    /// Whether the diff holds a line of a secret-named file, moved or copied in whatever way, or
-    /// that cannot be told.
-    fn holds_secret_line(&self, commit: &str, diff: &str) -> bool {
+    /// Whether the diff of the file cited by `names` holds a line of a secret-named file, moved or
+    /// copied in whatever way, or that cannot be told.
+    fn holds_secret_line(&self, commit: &str, names: &[String], diff: &str) -> bool {
+        let before = names
+            .iter()
+            .filter_map(|name| self.secrets_before.get(&(commit.to_string(), name.clone())));
         let lines = self.secrets.get(commit).and_then(Option::as_ref);
-        !diff.is_empty() && lines.is_none_or(|lines| lines.are_in(diff))
+        !diff.is_empty()
+            && (lines.is_none_or(|lines| lines.are_in(diff))
+                || before
+                    .into_iter()
+                    .any(|lines| lines.as_ref().is_none_or(|lines| lines.are_in(diff))))
     }
 }
 
@@ -480,7 +508,7 @@ fn cited_diff(
     if !out.success {
         return answer;
     }
-    if since.holds_secret_line(&answer.commit, &out.kept) {
+    if since.holds_secret_line(&answer.commit, &names, &out.kept) {
         answer.refused = true;
         return answer;
     }

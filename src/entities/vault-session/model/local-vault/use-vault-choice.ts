@@ -474,6 +474,7 @@ export function useVaultChoice({
               partialTotal: 0,
               example: false,
               isNewlyMade: false,
+              isOrganizationChosen: false,
             });
           }
           return;
@@ -526,6 +527,7 @@ export function useVaultChoice({
           partialTotal: 0,
           example: false,
           isNewlyMade: false,
+          isOrganizationChosen: false,
         });
       }
     })()
@@ -563,6 +565,7 @@ export function useVaultChoice({
           partialTotal: 0,
           example: false,
           isNewlyMade: false,
+          isOrganizationChosen: false,
         });
       })
       .finally(() => {

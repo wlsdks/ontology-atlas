@@ -891,6 +891,11 @@ describe('AppSettingsMenu changed settings and deep links', () => {
     expect(screen.queryByTestId('app-settings-reset-all')).toBeNull();
   });
 
+  it('counts no changed setting in the field while none is changed', () => {
+    openSheet();
+    expect(screen.queryByTestId('app-settings-changed-only')).toBeNull();
+  });
+
   it('offers every setting when the words match no changed one', () => {
     window.localStorage.setItem('atlas.appearance.map-drag-speed', '2');
     openSheet();

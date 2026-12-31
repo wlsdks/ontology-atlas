@@ -3,7 +3,7 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 
 use super::super::{GuardedChange, is_secret_name};
-use super::{MOST_PAIRED, came_from_secret};
+use super::{MOST_PAIRED, came_from_secret, secret_origins};
 use crate::test_support::Scratch;
 
 /// The files of a commit: each name as Git quotes it, and its text ([`text`]).
@@ -247,4 +247,60 @@ fn a_folder_a_name_nothing_changed_and_a_file_replaced_too_often_are_not_read_ba
         came_from_secret(&scratch.work, &range, "docs/notes"),
         Some(true)
     );
+}
+
+/// Up to a commit there is no second way to ask, so a name is asked for as it is spelled, and one
+/// that Git's answer does not give whole is an error.
+#[test]
+fn a_past_is_followed_through_any_name_or_said_to_be_untold() {
+    let scratch = Scratch::new("withheld-origin-past");
+    for (at, (_, commits, _)) in CASES.iter().enumerate().take(5) {
+        import(&scratch, &format!("case{at}"), commits);
+    }
+    let of = |at: usize, name: &str| {
+        let end = format!("case{at}-3");
+        secret_origins(&scratch.work, &end, name).map(|names| names.into_iter().collect::<Vec<_>>())
+    };
+    assert_eq!(of(0, "two").unwrap(), [".env"]);
+    assert!(of(0, "free").unwrap().is_empty());
+    assert_eq!(of(1, "x").unwrap(), [".env"], "a name macOS composes");
+    assert!(of(2, "x").is_err(), "no UTF-8");
+    assert_eq!(of(3, ":(glob)\u{e9}").unwrap(), [".env"], "quoted");
+    assert_eq!(of(4, "case").unwrap(), [".env"], "by case alone");
+}
+
+/// A document's code that nobody touched since is the ordinary case. It is told from the file alone,
+/// and only of a file that stands there under this very name.
+#[test]
+fn a_file_no_commit_touched_took_no_text_over() {
+    let scratch = Scratch::new("withheld-origin-untouched");
+    let still: &[(&str, &str)] = &[("src/still", "C"), (r"caf\303\251", "D")];
+    let with = |more: &[(&'static str, &'static str)]| [still, more].concat();
+    let files = [
+        with(&[(".env", "A"), ("free", "F")]),
+        with(&[("taken", "A"), ("free", "F")]),
+        with(&[("taken", "B"), ("free", "F3")]),
+    ];
+    let parents: [&[usize]; 3] = [&[], &[0], &[1]];
+    let commits: Vec<(&[usize], Files<'_>)> = parents
+        .into_iter()
+        .zip(&files)
+        .map(|(parents, files)| (parents, files.as_slice()))
+        .collect();
+    import(&scratch, "untouched", &commits);
+    let range = "untouched-0..untouched-2";
+    let told = |name: &str| came_from_secret(&scratch.work, range, name);
+    let mut followed = GuardedChange::default();
+    followed.follow_secrets(&scratch.work, range);
+    assert!(!followed.would_print("src/still"));
+    assert_eq!(told("src/still"), Some(false));
+    assert_eq!(told("taken"), Some(true));
+    assert_eq!(told("src"), None, "a folder");
+    assert_eq!(told("SRC/still"), None, "another file's name");
+    assert_eq!(
+        told("caf\u{e9}"),
+        None,
+        "a name with more than one spelling"
+    );
+    assert_eq!(told(".env"), Some(true));
 }

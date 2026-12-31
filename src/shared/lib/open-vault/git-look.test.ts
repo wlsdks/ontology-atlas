@@ -1,7 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
+import { useEffect, useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { lookAtGitAgain, useGitLook } from './git-look';
+import { isPastLook, lookAtGitAgain, useGitLook } from './git-look';
 
 describe('when Git is looked at again', () => {
   beforeEach(() => {
@@ -47,6 +48,20 @@ describe('when Git is looked at again', () => {
       raised = lookAtGitAgain();
     });
     expect(result.current).toBe(raised);
+    unmount();
+  });
+
+  it('has a question go out once from a page that looks again as it opens', () => {
+    const asked: number[] = [];
+    const { unmount } = renderHook(() => {
+      const look = useGitLook();
+      useEffect(() => { if (!isPastLook(look)) asked.push(look); }, [look]);
+      useLayoutEffect(() => { lookAtGitAgain(); }, []);
+      return look;
+    });
+    expect(asked).toHaveLength(1);
+    act(() => void lookAtGitAgain());
+    expect(asked).toEqual([asked[0], asked[0]! + 1]);
     unmount();
   });
 });

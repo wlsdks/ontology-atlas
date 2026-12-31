@@ -104,8 +104,8 @@ it('says at rest what is left to do with the words for the agent, which one pres
   vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }));
   render(changed(activityOf([], COMMITTED)));
   const card = screen.getByTestId('work-left');
-  expect(card.querySelector('h3')).toHaveTextContent('Ask the agent to push');
-  expect(card).toHaveTextContent('1 commit is only on this computer');
+  expect(card.querySelector('h3')).toHaveTextContent('1 commit is only on this computer');
+  expect(card).toHaveTextContent('Tell the agent this');
   expect(screen.getByTestId('work-left-words')).toHaveTextContent('Push branch feat/sample-1');
   fireEvent.click(screen.getByTestId('work-left-copy'));
   expect(writeText).toHaveBeenCalledWith('Push branch feat/sample-1');

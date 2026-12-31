@@ -23,10 +23,10 @@ is an FDE folder. It opens on **Teach the AI**, with **Organization**,
 
 ## Start one
 
-Press **New** › **FDE**, or turn a folder of notes into one with **Use as an
-organization folder** on the map's first card. Atlas adds only
-`organization/_template.md` and an empty `sources/`, and moves or deletes none
-of your files.
+Press **New** › **FDE**, or open a folder of notes and turn it into one with
+**Use as an FDE folder** on the map's first card. Atlas adds
+`organization/_template.md` and `sources/`, into which it copies the notes, and
+moves or deletes none of your files.
 
 ## Add what you heard and read
 

@@ -15,6 +15,14 @@ let look = 0;
 const listeners = new Set<() => void>();
 let stopWatching: (() => void) | null = null;
 
+/**
+ * Whether a newer look has followed this one: the render it makes asks, so an effect still holding the older number
+ * leaves its question out. A page that looks again as it opens would have each one answered twice.
+ */
+export function isPastLook(asked: number): boolean {
+  return asked !== look;
+}
+
 /** Every question on screen is asked again, of Git as it is now. */
 export function lookAtGitAgain(): number {
   look += 1;

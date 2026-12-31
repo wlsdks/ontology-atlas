@@ -798,6 +798,21 @@ fn a_second_message_while_it_works_waits_for_its_turn() {
 }
 
 #[test]
+fn a_message_sent_right_after_another_waits_until_the_line_has_let_that_one_go() {
+    let scene = Scene::resting();
+    scene.does("keeps entered words a while");
+    let first = Scene::message("one");
+    let sent = scene.desk.terminals.send(&scene.id, &first);
+    assert_eq!(sent, Ok(Sent::Entered));
+    assert_eq!(scene.keys(), [""; 0], "its words still stand in the line");
+    let second = Scene::message("two");
+    let sent = scene.desk.terminals.send(&scene.id, &second);
+    assert_eq!(sent, Ok(Sent::Entered));
+    until("both", || scene.keys().len() == 2, || scene.screen.text());
+    assert_eq!(scene.keys(), ["entered one", "entered two"]);
+}
+
+#[test]
 fn a_terminal_that_ends_meanwhile_takes_no_message_and_says_so() {
     let scene = Scene::resting();
     scene.does("slow");

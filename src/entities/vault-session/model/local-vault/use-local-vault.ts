@@ -361,6 +361,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
         partialTotal: 0,
         example: false,
         isNewlyMade: starterWritten > 0,
+        isOrganizationChosen: options.starter?.shape?.organization === true && !contentsOfFolder(current.manifest).shape.organization,
       });
       setGoneHandle(null);
       carryOldDraftsOf(handle, current.fileHandles);
@@ -646,6 +647,7 @@ export function useLocalVaultInternal({ pickerTitle = '' }: { pickerTitle?: stri
     /** The bundled example is open, read only; see `openExample`. */
     example: state.example,
     isNewlyMade: state.isNewlyMade,
+    isOrganizationChosen: state.isOrganizationChosen,
     recentVaults,
     awaitingVaultChoice,
     storedVaultRecord,

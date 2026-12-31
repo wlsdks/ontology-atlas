@@ -466,7 +466,7 @@ fn judge_place(
 /// them. `history.repository`, and each one connected, carries the stop: once it says so the answer is [`GitRunError::Stopped`] and no part of it is kept.
 ///
 /// O(concepts + cited and named paths) beside sorting the findings: one Git walk for each
-/// 512 paths or crowded folder, and two short runs for each project and domain.
+/// crowded folder and every few neighbouring paths, and two short runs for each project and domain.
 pub fn check_map(
     documents: &[LoadedDocument],
     unreadable: &[String],

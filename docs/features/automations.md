@@ -28,7 +28,7 @@ when the question is cancelled. Pressing a row, or Enter on it, selects it: the 
 reads "Run history · <name>", shows only that schedule's runs, and a **Show all** chip clears the
 selection. The row's own buttons never select it. With nothing selected the history shows every
 run of the lane. While a lane has no schedule the page
-asks one question, "Choose what to run on a schedule", over a row for each thing the lane can run:
+asks one question, "Choose what to set up", over a row for each thing the lane can run:
 Recheck concepts whose code changed, Propose one ontology improvement and Check the map by fixed
 rules on Ontology; Check sources against the wiki and Import from a connected service on Documents.
 A row is a button as wide as the page: the block's own name and sentence, and at its right whether a

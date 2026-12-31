@@ -16,14 +16,18 @@
 #![forbid(unsafe_code)]
 
 mod answer;
+mod in_a_commit;
 mod patch;
 mod read;
 mod rows;
 mod sides;
+mod two_texts;
 
 pub use answer::{
     Change, Encoding, FileRead, FileText, Line, LineEnd, LineText, Row, Shows, Withheld,
 };
+pub use in_a_commit::is_in_newest_commit;
 pub use read::{Changed, LinesBy, Request, SecretRules, had_one_text, read};
 pub use rows::{AROUND_A_CHANGE, LONGEST_LINE, MOST_ROWS};
 pub use sides::MOST_BYTES;
+pub use two_texts::between;

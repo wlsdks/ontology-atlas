@@ -828,7 +828,7 @@
   "noProjectBody": "コードフォルダはプロジェクトに接続しますが、このフォルダにはまだプロジェクトがありません。1つ作成してからここに戻り、コードフォルダを選んでください。",
   "noProjectAction": "最初のプロジェクトを作成",
   "ownFiles": {
-    "title": "このフォルダでエージェントが読むもの",
+    "title": "エージェントが読むファイル",
     "readEverySession": "セッションを始めるたびに読みます",
     "sendsToAgentsMd": "Claude CodeをAGENTS.mdへ案内します",
     "connectsClaude": "Claude Codeにこのマップをつなぎます",

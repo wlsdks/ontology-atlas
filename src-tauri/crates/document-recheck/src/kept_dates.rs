@@ -1,15 +1,14 @@
 //! Commit dates of paths, kept while the history they were read from stands.
 //!
-//! Dating is one `git log` per 512 paths, over as many as 3,000 commits, or one for a folder that
-//! holds more of them than that. It reads committed history
-//! only, so a date holds until [`HistoryState`] changes: the MCP server's rule
+//! Dating is one `git log` per few neighbouring paths, over as many as 3,000 commits, or one for a
+//! folder that holds more than 512 of them. It reads committed history only, so a date holds until [`HistoryState`] changes: the MCP server's rule
 //! (`crates/vault-validation/src/kept_history.rs`). Dates are kept per path and not per request,
 //! because the page asks for new paths alone. A walk starts at the commit its state names and not at
 //! `HEAD`, which may move and come back; nothing read while any other part moved is kept.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use confined_files::FileStamp;
@@ -33,18 +32,13 @@ const MAX_KEPT_VERDICTS: usize = 20_000;
 const MAX_KEPT_MOVES: usize = 20_000;
 /// Repositories kept, the last few asked: a session opens one or two.
 const MAX_KEPT_REPOSITORIES: usize = 4;
-/// `git log` runs at once, so a first read of a large folder leaves cores for the screen.
-const WALK_THREADS: usize = 4;
 
 /// One walk over history for at most [`MAX_DATED_PATHS`] paths, as `source_scan::date_paths` does it.
-pub(super) type Walk<'a> = &'a (
-        dyn Fn(
+pub(super) type Walk<'a> = &'a dyn Fn(
     &Repository,
     &CommitId,
     &[WantedPath],
-) -> Result<Vec<Option<DatingCommit>>, GitReadError>
-            + Sync
-    );
+) -> Result<Vec<Option<DatingCommit>>, GitReadError>;
 
 /// `None` is an answer: nothing in the window touched the path.
 type KeptDate = Option<Arc<DatingCommit>>;
@@ -409,44 +403,17 @@ fn walk_every(
     clippy::option_option,
     reason = "the outer None is not asked or not read, the inner None is asked and empty"
 )]
-/// Walks for `wanted` 512 at a time on at most [`WALK_THREADS`] threads. A path whose walk did not
-/// finish is `None`; `Err` only when `git` cannot start.
+/// Walks for `wanted` 512 at a time, one after another: [`source_scan::date_paths`] spreads each over
+/// threads. A path whose walk did not finish is `None`; `Err` only when `git` cannot start.
 fn walk_in_chunks(
     repository: &Repository,
     from: &CommitId,
     wanted: &[WantedPath],
     walk: Walk<'_>,
 ) -> Result<Vec<Option<Option<DatingCommit>>>, GitReadError> {
-    type Walked = Result<Vec<Option<DatingCommit>>, GitReadError>;
-    let chunks: Vec<&[WantedPath]> = wanted.chunks(MAX_DATED_PATHS).collect();
-    let next = AtomicUsize::new(0);
-    let walk_some = || {
-        let mut done: Vec<(usize, Walked)> = Vec::new();
-        loop {
-            let at = next.fetch_add(1, Ordering::Relaxed);
-            let Some(chunk) = chunks.get(at) else {
-                return done;
-            };
-            done.push((at, walk(repository, from, chunk)));
-        }
-    };
-    let mut answers: Vec<(usize, Walked)> = std::thread::scope(|scope| {
-        let walkers: Vec<_> = (0..WALK_THREADS.min(chunks.len()))
-            .map(|_| scope.spawn(walk_some))
-            .collect();
-        walkers
-            .into_iter()
-            .flat_map(|walker| {
-                walker
-                    .join()
-                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
-            })
-            .collect()
-    });
-    answers.sort_unstable_by_key(|(at, _)| *at);
     let mut dates = Vec::with_capacity(wanted.len());
-    for ((_, answer), chunk) in answers.into_iter().zip(&chunks) {
-        match answer {
+    for chunk in wanted.chunks(MAX_DATED_PATHS) {
+        match walk(repository, from, chunk) {
             Ok(chunk_dates) => dates.extend(chunk_dates.into_iter().map(Some)),
             Err(GitReadError::Run(GitRunError::Spawn(cause))) => {
                 return Err(GitReadError::Run(GitRunError::Spawn(cause)));

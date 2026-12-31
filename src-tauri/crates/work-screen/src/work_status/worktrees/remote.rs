@@ -1,9 +1,27 @@
 const SLUG_PART_MAX_LEN: usize = 100;
 
-/// The host and `owner/name` of `origin`, never its user information.
-pub(super) fn origin(read: &dyn Fn(&[&str]) -> Option<String>) -> (Option<String>, Option<String>) {
-    read(&["config", "--get", "remote.origin.url"])
-        .map_or((None, None), |url| host_and_slug(url.trim()))
+/// What the repository's settings say of its remotes.
+#[derive(Default)]
+pub(super) struct Remotes {
+    /// Whether one is set, whatever its name.
+    pub(super) is_any: bool,
+    /// The host and `owner/name` of `origin`, never its user information.
+    pub(super) host: Option<String>,
+    pub(super) slug: Option<String>,
+}
+
+pub(super) fn remotes(read: &dyn Fn(&[&str]) -> Option<String>) -> Remotes {
+    let Some(set) = read(&["config", "--get-regexp", r"^remote\..*\.url$"]) else {
+        return Remotes::default();
+    };
+    let of_origin = |line: &str| line.strip_prefix("remote.origin.url ").map(str::to_string);
+    let origin = set.lines().filter_map(of_origin).next_back();
+    let (host, slug) = origin.map_or((None, None), |url| host_and_slug(url.trim()));
+    Remotes {
+        is_any: true,
+        host,
+        slug,
+    }
 }
 
 /// Reads `https://[user@]host[:port]/owner/name(.git)`, `ssh://…` and scp-like `[user@]host:owner/name`.

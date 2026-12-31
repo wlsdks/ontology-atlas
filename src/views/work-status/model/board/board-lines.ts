@@ -3,6 +3,7 @@ import { newestStepOf } from '@/shared/lib/work-status/signals/running-board';
 import type { WorktreeActivity, WorktreePulse, WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 import type { SeenDoing, WorkRow } from '@/widgets/work-monitor';
 
+import type { LeftInRow } from '../work/left-to-do';
 import { doesOf, type StepDoes } from './step-does';
 import { meetingsOf, type SharedFile } from './shared-files';
 import { talksOf, type Talk } from './talks';
@@ -23,11 +24,12 @@ export type Now =
   | { is: 'waitsForSubagents'; count: number }
   /** Another session's subagent works in it. */
   | { is: 'subagentOf'; name: string }
-  /** `isPushed`: the remote has every commit; `null` where that is not known. */
+  /** `isPushed`: the remote has every commit; `null` where there is none, or that is not known. */
   | { is: 'left'; commits: number; files: number; isPushed: boolean | null }
   /** Of a task in a project Git is not asked about here: only how many files it changed is known. */
   | { is: 'changed'; files: number }
-  | { is: 'nothing' | 'reading' | 'unread' | 'missing' | 'merged' };
+  /** `noBase`: the repository has no branch to measure its work against. */
+  | { is: 'nothing' | 'reading' | 'unread' | 'noBase' | 'missing' | 'merged' };
 
 /** An agent as the Work screen already judges it. */
 export interface BoardAgent {
@@ -41,6 +43,8 @@ export interface BoardAgent {
   hasFailed: boolean;
   /** The files its task changed, where they were counted. */
   changedFiles: number | null;
+  /** What its row in the list says is left, for a task whose worktree the board does not hold. */
+  left: LeftInRow | null;
 }
 
 export interface BoardLine {
@@ -91,15 +95,24 @@ function worksNow({ doing, ...board }: BoardAgent, nowMs: number): Now {
   return restsMs >= THINKS_AFTER_MS ? { is: 'thinks' } : { is: 'does', does: doesOf(step) };
 }
 
+/** The same words as the list has for a task of another project, once Git was asked about it. */
+function restsElsewhere({ left, changedFiles }: Pick<BoardAgent, 'left' | 'changedFiles'>): { group: BoardGroupKey; now: Now } {
+  if (left?.is === 'merged') return { group: 'merged', now: { is: 'merged' } };
+  if (left?.is === 'uncommitted') return { group: 'left', now: { is: 'left', commits: 0, files: left.count, isPushed: null } };
+  if (left && 'count' in left) return { group: 'left', now: { is: 'left', commits: left.count, files: 0, isPushed: left.is === 'beyond' ? null : left.is === 'pushed' } };
+  if (left === null && changedFiles === null) return { group: 'left', now: { is: 'unread' } };
+  return left === null && changedFiles ? { group: 'left', now: { is: 'changed', files: changedFiles } } : { group: 'unchanged', now: { is: 'nothing' } };
+}
+
 /** What stands in a worktree where nobody works. A branch the base already holds is over, whatever its commits are. */
-function restsNow(worktree: WorktreeRow | null, activity: WorktreeActivity | undefined, changedFiles: number | null = null): { group: BoardGroupKey; now: Now } {
-  if (worktree === null) return changedFiles ? { group: 'left', now: { is: 'changed', files: changedFiles } } : { group: 'unchanged', now: { is: changedFiles === null ? 'unread' : 'nothing' } };
+function restsNow(worktree: WorktreeRow, activity: WorktreeActivity | undefined, { hasNoBase, hasRemote }: Pick<BoardRead, 'hasNoBase' | 'hasRemote'>): { group: BoardGroupKey; now: Now } {
   if (worktree.missing) return { group: 'unchanged', now: { is: 'missing' } };
   const files = activity?.uncommitted ?? 0;
   const isMerged = worktree.standing === 'merged' || activity?.inBase === true;
   const commits = isMerged ? 0 : (worktree.ahead ?? 0);
-  if (files > 0 || commits > 0) return { group: 'left', now: { is: 'left', commits, files, isPushed: activity?.unpushed == null ? null : activity.unpushed === 0 } };
+  if (files > 0 || commits > 0) return { group: 'left', now: { is: 'left', commits, files, isPushed: activity?.unpushed == null || hasRemote === false ? null : activity.unpushed === 0 } };
   if (isMerged) return { group: 'merged', now: { is: 'merged' } };
+  if (activity?.uncommitted !== null && worktree.standing === 'unknown' && hasNoBase) return { group: 'left', now: { is: 'noBase' } };
   if (activity?.uncommitted === null || worktree.standing === 'unknown') return { group: 'left', now: { is: 'unread' } };
   return { group: 'unchanged', now: { is: activity ? 'nothing' : 'reading' } };
 }
@@ -109,11 +122,15 @@ interface BoardRead {
   worktrees: readonly WorktreeRow[];
   activity: ReadonlyMap<string, WorktreeActivity>;
   pulse: Readonly<Record<string, WorktreePulse>> | null;
+  /** Git answered, and named no branch the work goes into. */
+  hasNoBase: boolean;
+  /** `null` while it is not known. */
+  hasRemote: boolean | null;
   nowMs: number;
 }
 
 /** One line an agent, and one for each worktree where none is. O(worktrees x agents + files log files). */
-function linesOf({ agents, worktrees, activity, pulse, nowMs }: BoardRead): BoardLine[] {
+function linesOf({ agents, worktrees, activity, pulse, nowMs, ...repository }: BoardRead): BoardLine[] {
   const byId = new Map(worktrees.map((worktree) => [worktree.id, worktree]));
   const byFolder = new Map(worktrees.map((worktree) => [trimSlash(worktree.path), worktree]));
   const helpedBy = new Map<string, string>();
@@ -134,14 +151,16 @@ function linesOf({ agents, worktrees, activity, pulse, nowMs }: BoardRead): Boar
         ? { group: 'failed', now: { is: 'failed', sinceMs: agent ? (newestStepOf(agent)?.step.endedAtMs ?? agent.lastSignAtMs) : null } }
         : goesOn !== false
           ? { group: 'works', now: worksNow(board, nowMs) }
-          : restsNow(worktree, worktree ? activity.get(worktree.id) : undefined, board.changedFiles);
+          : worktree
+            ? restsNow(worktree, activity.get(worktree.id), repository)
+            : restsElsewhere(board);
     return { key: row.key, name, agent: board, worktree, meets: [], talks: [], ...stands, ...hourOf(worktree, agent) };
   });
   for (const worktree of worktrees) {
     if (taken.has(worktree.id)) continue;
     const { id } = worktree;
     const helped = helpedBy.get(id);
-    const stands = helped === undefined ? restsNow(worktree, activity.get(id)) : { group: 'works' as const, now: { is: 'subagentOf' as const, name: helped } };
+    const stands = helped === undefined ? restsNow(worktree, activity.get(id), repository) : { group: 'works' as const, now: { is: 'subagentOf' as const, name: helped } };
     // The project's own folder is no worktree somebody made: it stands here for what it holds alone.
     if (worktree.mainCheckout && stands.group === 'unchanged') continue;
     lines.push({ key: `worktree:${id}`, name: worktree.branch ?? worktree.path, agent: null, worktree, meets: [], talks: [], ...stands, ...hourOf(worktree, null) });
@@ -149,20 +168,20 @@ function linesOf({ agents, worktrees, activity, pulse, nowMs }: BoardRead): Boar
   return lines;
 }
 
-const LIVE: ReadonlySet<BoardGroupKey> = new Set(['asks', 'failed', 'works']);
+const HOLDS_WORK: ReadonlySet<BoardGroupKey> = new Set(['asks', 'failed', 'works', 'left']);
 
 const isStill = ({ now }: BoardLine) => now.is === 'still' || now.is === 'quiet';
 
-/** Only where work goes on in both do two worktrees meet; what lies finished waits for its merge. */
+/** Finished work meets too: until one of the two is committed, a merge of both may stop at that file. */
 function withMeetings(lines: readonly BoardLine[], activity: BoardRead['activity'], nowMs: number): BoardLine[] {
-  const live = new Map<string, BoardLine>();
-  for (const line of lines) if (line.worktree && LIVE.has(line.group) && !live.has(line.worktree.id)) live.set(line.worktree.id, line);
-  const meetings = meetingsOf(new Map([...live.keys()].map((id) => [id, activity.get(id)?.files ?? []])), nowMs);
+  const holding = new Map<string, BoardLine>();
+  for (const line of lines) if (line.worktree && HOLDS_WORK.has(line.group) && !holding.has(line.worktree.id)) holding.set(line.worktree.id, line);
+  const meetings = meetingsOf(new Map([...holding.keys()].map((id) => [id, activity.get(id)?.files ?? []])), nowMs);
   return lines.map((line) => {
     const id = line.worktree?.id;
-    const found = id !== undefined && live.get(id) === line ? meetings.get(id) : undefined;
+    const found = id !== undefined && holding.get(id) === line ? meetings.get(id) : undefined;
     if (!found) return line;
-    const meets = found.map(({ with: other, files }) => ({ key: live.get(other)!.key, name: live.get(other)!.name, files }));
+    const meets = found.map(({ with: other, files }) => ({ key: holding.get(other)!.key, name: holding.get(other)!.name, files }));
     // That it stands still says more than whom it meets, which its mark tells all the same.
     return { ...line, meets, now: line.group === 'works' && !isStill(line) ? { is: 'meets', path: meets[0]!.files[0]!.path, at: line.now } : line.now };
   });

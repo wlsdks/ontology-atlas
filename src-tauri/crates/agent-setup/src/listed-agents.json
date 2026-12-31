@@ -559,21 +559,6 @@
       }
     },
     {
-      "id": "opencode-v2",
-      "name": "OpenCode (legacy ID)",
-      "description": "Compatibility entry for existing opencode-v2 installations. Select OpenCode (opencode) for new installations.",
-      "website": "https://opencode.ai",
-      "license": "MIT",
-      "verified": false,
-      "icon": "/acp-icons/opencode-v2.svg",
-      "brandInk": null,
-      "cli": null,
-      "launch": {
-        "kind": "binary",
-        "command": "opencode"
-      }
-    },
-    {
       "id": "pi-acp",
       "name": "pi ACP",
       "description": "ACP adapter for pi coding agent",

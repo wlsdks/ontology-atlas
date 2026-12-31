@@ -27,7 +27,7 @@ const repository = vi.hoisted(() => ({ root: '/shop', isShownInGit: true }));
 vi.mock('@/features/harness-report', async (original) => ({ ...(await original<object>()), useCodeRepository: () => ({ root: repository.root, isShownInGit: repository.isShownInGit, goneProject: null, attempt: 0, readAgain: () => undefined }) }));
 
 const LANGUAGES = { en, ja, ko, zh };
-const RULE: Extract<TicketsRuleOutput, { kind: 'read' }> = { kind: 'read', files: ['AGENTS.md'], havingIt: [], isNew: false, text: 'Write a ticket first.', seen: 'x' };
+const RULE: Extract<TicketsRuleOutput, { kind: 'read' }> = { kind: 'read', files: ['AGENTS.md'], havingIt: [], linesThere: null, isNew: false, text: 'Write a ticket first.', seen: 'x' };
 const closed = { kind: 'closed', closedAt: '2026-12-28T05:52:00.000Z', left: 0 } as const;
 
 /** Goes on from test to test, so that no answer of an earlier one still stands. */
@@ -334,14 +334,19 @@ describe('the first screen', () => {
     expect(screen.getByTestId('tickets-rule-text').previousElementSibling!.textContent).toBe('CLAUDE.md에 아래 글을 더해요. AGENTS.md에는 이미 있어요.');
   });
 
-  it('offers no press where every file has the rule, and names them', async () => {
-    shop([], { rule: { ...RULE, files: [], havingIt: both } });
-    await show();
-    expect((await screen.findByTestId('tickets-rule-says')).textContent).toContain('규칙은 이미 AGENTS.md와 CLAUDE.md에 있어요');
+  const CONNECTED = { mcpJson: true, mcpJsonValid: true, codexConfig: false, mcpExample: false };
+  it.each([
+    ['a task where an agent can write one', openFolder('/shop', CONNECTED), '새 작업 시작', '/ko/work-status/?task=new'],
+    ['the connection where it cannot yet', openFolder('/shop', { mcpJson: false, codexConfig: false, mcpExample: false }), 'Atlas 연결하기', '/ko/agents/?tab=mcp'],
+  ])('shows the lines of a rule that is there, and leads to %s', async (_, vault, press, address) => {
+    shop([], { rule: { ...RULE, files: [], havingIt: both, linesThere: 'Work begins with start_ticket.' } });
+    await show('/ko/tickets/', vault);
+    expect((await screen.findByTestId('tickets-rule-says')).textContent).toBe('규칙은 이미 AGENTS.md와 CLAUDE.md에 있어요');
+    expect(screen.getByTestId('tickets-rule-there').textContent).toBe('Work begins with start_ticket.');
+    expect(screen.getByRole('link', { name: press }).getAttribute('href')).toBe(address);
     expect(screen.queryByTestId('tickets-rule-add')).toBeNull();
   });
 
-  const CONNECTED = { mcpJson: true, mcpJsonValid: true, codexConfig: false, mcpExample: false };
   it.each([
     ['is silent where the repository has a file that connects an agent', openFolder('/shop', CONNECTED), false],
     ['waits while those files are read', openFolder('/shop', null), false],

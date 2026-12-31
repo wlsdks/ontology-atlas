@@ -334,17 +334,50 @@
     "title": "剩余事项",
     "nothing": "没有剩余事项",
     "step": {
-      "commit": "让智能体提交更改",
-      "push": "让智能体推送",
-      "merge": "决定是否合并到 {base}"
+      "commit": "让智能体提交",
+      "push": "让智能体 Push",
+      "merge": "合并到 {base}"
+    },
+    "continue": {
+      "commit": "继续对话并提交",
+      "push": "继续对话并 Push",
+      "merge": "继续对话并合并到 {base}"
+    },
+    "again": {
+      "ask": "再次 {step}",
+      "commit": "智能体已答完，但还没有提交。请在对话中查看原因。",
+      "push": "智能体已答完，但还没有 Push。请在对话中查看原因。",
+      "merge": "智能体已答完，但还没有合并到 {base}。请在对话中查看原因。"
+    },
+    "others": "等另外 {count} 个",
+    "sending": "正在发送…",
+    "sent": {
+      "commit": "已交代提交",
+      "push": "已交代 Push",
+      "merge": "已交代合并",
+      "then": "完成后，下一步会显示在这里",
+      "asks": "回答智能体的问题后会继续"
+    },
+    "merge": {
+      "asks": "要合并到 {base} 吗？",
+      "goesIn": "{of, select, both {会并入 {commits} 个提交、{files} 个文件} other {会并入 {commits} 个提交}}",
+      "shared": "其他任务也在用 {base} 分支",
+      "cancel": "取消",
+      "go": "让智能体合并"
+    },
+    "failed": {
+      "notOpened": "无法重新打开对话，所以没有发送。",
+      "inTerminal": "未能发送。文字可能还留在终端里，请在那里发送或清除。",
+      "notTold": "无法确定是否送达。再次发送前请先看看终端。"
     },
     "says": {
       "uncommitted": "有 {count} 个文件未提交",
       "here": "{count} 个提交只在这台电脑上",
-      "pushed": "{count} 个提交已推送，但还不在 {base} 中",
+      "pushed": "{count} 个提交还不在 {base} 中",
       "beyond": "{count} 个提交还不在 {base} 中",
       "checking": "正在确认提交到了哪里"
     },
+    "tell": "请这样告诉智能体",
     "words": {
       "commit": "提交{of, select, branch {分支} other {工作树}} <code>{name}</code> 中的更改",
       "push": "推送{of, select, branch {分支} other {工作树}} <code>{name}</code> 的提交",
@@ -356,7 +389,15 @@
     "files": "{count} 个已更改的文件",
     "count": "{count} 个",
     "concepts": "相关概念",
-    "citedFiles": "{count} 个文件"
+    "citedFiles": "{count} 个文件",
+    "row": {
+      "uncommitted": "{count} 个文件待提交",
+      "here": "{count} 个提交待 Push",
+      "pushed": "{count} 个提交待合并",
+      "beyond": "{count} 个提交待合并",
+      "merged": "已合并",
+      "unchanged": "没有改动"
+    }
   },
   "state": {
     "failed": "失败了"
@@ -436,7 +477,7 @@
     "partly": "部分构建缓存无法删除",
     "nothing": "没有可清除的构建缓存",
     "cleanUp": "{count, plural, =0 {查找已合并的} other {清理 # 个已合并的工作树}}",
-    "none": "没有 Cargo 构建缓存",
+    "none": "此文件夹没有 Cargo 构建缓存",
     "note": {
       "slower": "代码和已完成的应用都会保留，只是下次构建会变慢。",
       "startsOver": "代码会保留，下次构建从头开始。",
@@ -524,13 +565,14 @@
   },
   "answerHere": {
     "writeFile": "想要写入 {file}",
+    "createsFile": "想要创建 {file}",
+    "overwritesFile": "想要覆盖 {file}",
     "changesFile": "想要更改一个文件",
     "writesFile": "想要写入一个文件",
     "usesTool": "它想使用一个工具",
     "plan": "计划做好了。要就这样进行吗？",
     "choose": "它请你做选择",
     "questions": "它有 {count} 个问题",
-    "same": "与终端中的问题相同，在任一处回答即可。",
     "startsHere": "在此工作树中开始",
     "startsOutside": "在此任务的文件夹之外开始：",
     "worksOutside": "Claude Code 正在此任务的文件夹之外工作：",
@@ -538,17 +580,37 @@
     "background": "在后台运行",
     "limitMinutes": "时限 {count} 分钟",
     "limitSeconds": "时限 {count} 秒",
-    "wholeFile": "文件将只保留上面的内容。如果文件已存在，现有内容会丢失。",
-    "emptiesFile": "这会清空该文件。",
+    "allGoes": "现有的 <goes>{gone, number}</goes> 行会全部消失，写入 <comes>{come, number}</comes> 行",
+    "someGoes": "现有的 {all, number} 行中，<goes>{gone, number}</goes> 行会消失，写入 <comes>{come, number}</comes> 行",
+    "onlyComes": "现有的 {all, number} 行保持不变，写入 <comes>{come, number}</comes> 行",
+    "onlyGoes": "现有的 {all, number} 行中，<goes>{gone, number}</goes> 行会消失",
+    "emptiesAll": "现有的 <goes>{gone, number}</goes> 行会全部消失，文件变为空",
+    "sameText": "与现有内容完全相同",
+    "onlyBreaks": "文字不变，只有换行符会变",
+    "newFile": "文件尚不存在，会写入 <comes>{come, number}</comes> 行",
+    "newEmptyFile": "文件尚不存在，会创建为空文件",
+    "wasEmpty": "文件现在是空的，会写入 <comes>{come, number}</comes> 行",
+    "goesUnseen": "现有内容会全部消失，只保留下面的内容",
+    "emptiesUnseen": "现有内容会全部消失，文件变为空",
+    "mayGo": "如果文件已存在，现有内容会全部消失",
+    "lastCopy": "当前内容不在最近一次提交中，Git 可能无法恢复",
+    "lastCopyUnknown": "无法确认现有内容是否已提交",
+    "readingNow": "正在读取现有内容",
+    "whyOutside": "文件在任务文件夹之外，所以 Atlas 不读取现有内容。",
+    "whySecret": "从名称看可能是含有机密信息的文件，所以 Atlas 不读取现有内容。",
     "everywhere": "文件中所有这段内容都会更改。",
     "lastBreakGoes": "末尾的换行也会去掉，下一行会接到这一行后面。",
     "lastBreakComes": "末尾也会加上一个换行。",
     "planAsks": "继续之后，需要许可的操作仍会逐一询问。",
     "moreLines": "下面还有 {count} 行",
+    "linesBelow": "下方还有{of, select, gone {将删除的 {gone, number} 行} come {将加入的 {come, number} 行} other {将删除的 {gone, number} 行、将加入的 {come, number} 行}}",
     "goesOn": "下面还有内容",
     "denySend": "拒绝并发送",
     "reason": "应该改为怎么做？",
     "wordsWait": "你写的内容只会随拒绝一起发送。要允许，请先清空。",
+    "changedMeanwhile": "文件在此期间已更改。请再次查看现在会删除的内容。",
+    "changedCount": "文件在此期间已更改：会删除的行从 {before, number} 行变为 {now, number} 行",
+    "notCheckedAgain": "无法确认文件是否未变。仍要允许的话，请再按一次。",
     "planGo": "就这样进行",
     "planKeep": "继续完善计划",
     "planKeepSend": "发送并继续完善",
@@ -589,7 +651,6 @@
     "branch": "分支名",
     "from": "基准分支",
     "agentMissing": "在终端里没有找到 Claude Code。",
-    "workingCopy": "工作树 {name}",
     "tooLong": "第一条消息最多 {max} 个字符，现在有 {count} 个。请存成文件后拖到这里。",
     "offMap": "{count} 个正在运行的任务更改的位置不在地图上",
     "making": "正在创建工作树… {seconds} 秒",
@@ -813,6 +874,8 @@
       "onlyMode": "内容未变，只更改了执行权限。",
       "empty": "这是一个空文件。",
       "fold": "{count, number} 行未更改",
+      "foldGone": "再显示 {count, number} 行将删除的内容",
+      "unfoldedGone": "收起将删除的行",
       "restOfLine": "此行其余 {count, number} 个字符不显示",
       "image": "这是图片文件，没有可显示的文字。",
       "binary": "这不是文本文件，没有可显示的行。",
@@ -822,6 +885,8 @@
       "notShown": "Atlas 不显示此文件的内容。",
       "tooManyLines": "更改共有 {count, number} 行，此处最多显示 3,000 行。",
       "tooLarge": "此文件超过 8 MB，因此不在此处显示。",
+      "tooLargeHere": "文件超过 1 MB，这里不显示现有内容。",
+      "tooManyHere": "有超过 3,000 行会改变，这里不显示。",
       "reading": "正在读取文件",
       "failed": "无法读取此文件。",
       "changedAgain": "阅读期间又有更改",
@@ -852,7 +917,7 @@
       "more": "还有 {count} 个",
       "moreUncounted": "显示更多",
       "head": {
-        "finished": "{age} 前结束",
+        "finished": "{age} 前答复完毕",
         "worked-on": "{age} 前",
         "stopped": "{age} 前由你停止",
         "failed": "{age} 前失败",
@@ -869,7 +934,6 @@
         "works-on": "它现在还在继续工作。这是之前说的话。",
         "went-on": "之后它继续工作，但没有新的报告。",
         "cut": "报告较长，这里只保留了一部分。其余内容在终端中。",
-        "no-report": "它没有给出报告。请读一读，看是否有没做的事。",
         "stopped-early": "它在报告之前就停止了，所以不知道哪些事没有做、哪些没有检查。",
         "not-finished": "它没有完成工作，也没有报告。",
         "not-heard": "它工作时 Atlas 被关闭，所以不知道它是怎样结束的。文件是现在从工作树中读取的。",
@@ -894,7 +958,6 @@
         "both": "{first}，{second}",
         "nothing-missing": "称没有遗漏",
         "neither-said": "没有说明是否有遗漏",
-        "no-report": "结束时没有报告",
         "failed": "失败，没有报告",
         "left": "在工作中关闭",
         "not-heard": "Atlas 已关闭，没有听到结束"
@@ -960,7 +1023,9 @@
     "project": "项目",
     "makingFor": "创建中 {seconds} 秒",
     "keepsMaking": "切换到其他页面也会继续创建",
+    "gitAskAgent": "在下面的终端里让 Claude Code 初始化 Git 并完成首次提交，然后就能开始新任务。",
     "noCommitYet": "完成首次提交后即可创建",
+    "noCommitAskAgent": "还没有提交。在下面的终端里让 Claude Code 完成首次提交，然后就能开始新任务。",
     "noCommitName": "没有提交",
     "notice": {
       "made": "已创建工作树“{branch}”",
@@ -976,6 +1041,7 @@
     "noTerminalOpen": "此工作树中没有打开的终端。",
     "shellStarts": "正在启动 shell。",
     "tabs": {
+      "asks": "正在等待你的回答",
       "add": "新标签页",
       "agents": "智能体",
       "commands": "项目命令",
@@ -1381,6 +1447,7 @@
       "nothing": "没有改动",
       "reading": "检查中",
       "unread": "无法读取",
+      "noBase": "没有可比较的分支",
       "missing": "文件夹不存在",
       "merged": "已合并",
       "leftPushed": "{count} 个提交，已推送",

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { openLibraryWorkScenario } from '../library-work-harness';
 
@@ -14,10 +14,17 @@ const ASKS: Record<string, Ask> = {
 };
 const WINDOWS = [{ width: 1512, height: 900 }, { width: 1040, height: 720 }];
 
-async function openCard(page: Page, ask: Ask, size: { width: number; height: number }) {
+/** Far more work above the request than any window shows. */
+const LONG_WORK = [Array.from({ length: 80 }, (_, index) => `Paragraph ${index} of what the agent did before it asked.`).join('\n\n')];
+
+async function openCard(page: Page, ask: Ask, size: { width: number; height: number }, workBefore: readonly string[] = []) {
   await page.setViewportSize(size);
   await page.addInitScript(() => localStorage.setItem('atlas.acp-chat.width', '344'));
   const harness = await openLibraryWorkScenario(page, ask);
+  if (workBefore.length > 0) {
+    await harness.stream(page, workBefore, { perSecond: 60 });
+    await expect(page.getByTestId('talk-transcript')).toContainText('Paragraph 79');
+  }
   await harness.read(page);
   await harness.wait(page);
   const card = page.getByTestId('talk-permission-card');
@@ -72,3 +79,17 @@ for (const size of WINDOWS) test(`a command longer than the card says it goes on
   expect(await outOfReach(page)).toEqual([]);
 });
 
+for (const size of WINDOWS) test(`a long conversation takes no room from the change that is asked at ${size.width}×${size.height}`, async ({ page, browser }) => {
+  const ask: Ask = { filePermission: true, permissionFile: 'wiki/risk.md', permissionText: Array.from({ length: 12 }, (_, index) => `Line ${index} of the page.`).join('\n') };
+  const shown = (card: Locator) => card.getByTestId('talk-permission-body-scroll').evaluate((el) => {
+    const [box, frame] = [el, el.parentElement!].map((part) => part.getBoundingClientRect());
+    return Math.round(Math.min(box!.bottom, frame!.bottom) - Math.max(box!.top, frame!.top));
+  });
+  const afterShortWork = await shown(await openCard(page, ask, size));
+  const later = await (await browser.newContext()).newPage();
+  const afterLongWork = await shown(await openCard(later, ask, size, LONG_WORK));
+  expect(afterShortWork, 'the change is readable to begin with').toBeGreaterThanOrEqual(96);
+  expect(afterLongWork).toBe(afterShortWork);
+  expect(await outOfReach(later), 'cut off or covered').toEqual([]);
+  await later.context().close();
+});

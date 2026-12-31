@@ -2,6 +2,7 @@ import { useId, useRef } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { groupedBy } from '@/shared/lib/grouped-by';
 import { Button, buttonVariants, LiveAnnouncer } from '@/shared/ui';
 
 import type { MonitorSession } from '../../model/monitor-view';
@@ -41,7 +42,7 @@ export function PortList({ root, lines, begunAfterMs, notRead, selected, offersS
   const headings = useId();
   const stopLabel = t('resources.stop');
   const whose = { outsideAgent: t('resources.outsideAgent'), agent: t('tool.unknown'), macos: t('resources.macos'), outside: t('resources.outside') };
-  const groups = [...Map.groupBy(servers ?? [], ({ session, holder }) => session?.key ?? holder)];
+  const groups = [...groupedBy(servers ?? [], ({ session, holder }) => session?.key ?? holder)];
   return (
     <section ref={list} data-testid="monitor-ports" aria-label={t('resources.ports')} className="min-w-0 text-body leading-body">
       <h3 tabIndex={-1} data-ports-heading className="sr-only">{t('resources.ports')}</h3>

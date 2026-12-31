@@ -6,8 +6,8 @@ use std::sync::Arc;
 use agent_accounts::Account;
 use agent_talk::program::{AgentProgram, ModelName, TalkProgram};
 use terminal_host::{
-    AccountFolder, HearsTalk, Kind, Listed, MOST_TERMINALS, Opening, OtherRules, Program,
-    Refusal as HostRefusal, Size, State, StatusLine, TalkStart, Terminals,
+    AccountFolder, HearsTalk, Kind, Listed, Opening, OtherRules, Program, Refusal as HostRefusal,
+    Size, State, StatusLine, TalkStart, Terminals,
 };
 use uuid::Uuid;
 
@@ -55,10 +55,6 @@ impl Conversation {
 /// Every terminal of the app, the person's other ones too; `None` where Atlas runs none.
 pub(crate) fn all(host: &Terminals) -> Option<Vec<TaskTerminal>> {
     Some(host.list().ok()?.into_iter().map(shown).collect())
-}
-
-pub(crate) fn is_full(terminals: &[TaskTerminal]) -> bool {
-    terminals.iter().filter(|one| one.is_running).count() >= MOST_TERMINALS
 }
 
 fn shown(listed: Listed) -> TaskTerminal {
@@ -173,7 +169,7 @@ fn open(
     };
     host.open(opening).map_err(|refusal| match refusal {
         HostRefusal::TooMany => UnopenedAgent::TooManyTerminals {
-            most: MOST_TERMINALS,
+            most: host.count_running(),
         },
         HostRefusal::UnknownProgramFile(file) => UnopenedAgent::UnknownProgramFile { file },
         refusal => UnopenedAgent::NoTerminal {

@@ -38,7 +38,7 @@ vi.mock('@/shared/lib/git/tauri-recheck', () => ({
 
 const stale = vi.hoisted(() => ({ notes: new Map<string, object>(), isRead: true }));
 vi.mock('./use-stale-notes', () => ({ useStaleNotes: (isNeeded: boolean) => (isNeeded ? stale : { notes: null, isRead: false }) }));
-vi.mock('@/shared/lib/open-vault/git-look', () => ({ lookAtGitAgain: git.look, useGitLook: () => branch.look }));
+vi.mock('@/shared/lib/open-vault/git-look', () => ({ lookAtGitAgain: git.look, useGitLook: () => branch.look, isPastLook: (asked: number) => asked !== branch.look }));
 
 const turn = vi.hoisted(() => ({ wait: null as unknown }));
 vi.mock('@/shared/lib/git/repository/turn-wait', () => ({ useTurnWait: () => turn.wait }));
@@ -159,6 +159,21 @@ describe('useRecheckBoard', () => {
     expect(result.current.ungrouped).toBe(false);
     await waitFor(() => expect(groupsOf(result.current)).toEqual(['change b', 'change c']));
     expect(git.causes).toHaveBeenLastCalledWith('/vault', [C]);
+  });
+
+  it('asks Git once what an equal list stands on, though the list comes again before the answer', async () => {
+    git.causes.mockImplementation(named);
+    git.state.mockClear();
+    let answer = () => {};
+    git.state.mockImplementation((_root: string, listed?: readonly ListedRow[]) => (listed ? new Promise((resolve) => { answer = () => resolve(stateAt('d'.repeat(40), listed)); }) : Promise.resolve(null)));
+    const { result, rerender } = renderHook(({ list }) => useRecheckBoard(list, reviews, true), { initialProps: { list: listOf(SHA) } });
+    rerender({ list: listOf(SHA) });
+    const row = listOf(SHA).groups[0].rows[0];
+    expect(git.state.mock.calls.filter(([, listed]) => listed)).toHaveLength(1);
+    act(() => answer());
+    await waitFor(() => expect(result.current.changesOf(row)?.areCommitsRead).toBe(true));
+    rerender({ list: listOf(SHA, B) });
+    expect(git.state.mock.calls.filter(([, listed]) => listed)).toHaveLength(2);
   });
 
   it('counts a press only once the rows have stood still, so a double press never marks the next concept', async () => {

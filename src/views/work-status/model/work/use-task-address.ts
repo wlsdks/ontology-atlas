@@ -14,8 +14,9 @@ export interface TaskAddressParts {
 
 /**
  * Keeps the open task and the address the same. What the person opens is written into the entry on
- * show; an entry that Back or Forward brings names its own task, and that one opens. A write arrives
- * later than it is made, so those on their way are known and none is taken for a move of the person's.
+ * show, which `MonitorGo.step` made for it; an entry that Back or Forward brings names its own task, and that
+ * one opens. A write arrives later than it is made, so those on their way are known and none is taken
+ * for a move of the person's.
  */
 export function useTaskAddress({ address: { tab, task }, open, isListed, openTask, nameTask }: TaskAddressParts) {
   const seen = useRef<string | null>(null);

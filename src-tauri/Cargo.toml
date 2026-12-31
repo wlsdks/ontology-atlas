@@ -216,13 +216,14 @@ workarounds = { path = "crates/workarounds", features = ["test-hooks"] }
 test-git-settings = { path = "crates/test-git-settings" }
 # The server the app brings, for the first map built in a panel's conversation.
 mcp-server = { path = "crates/mcp-server", features = ["test-hooks"] }
-# No test names the next six. Cargo gives a library the features its selected crates ask for, so each
+# No test names the next seven. Cargo gives a library the features its selected crates ask for, so each
 # selection that asked for one more had a build of the whole app of its own. With these the app's tests
 # ask for all of them, and there is one build (`docs/improvements/checks/one-build-of-the-app.md`).
 flate2 = "1"
 once_cell = "1"
 icu_collator = { version = "=2.4.1", default-features = false, features = ["compiled_data"] }
 icu_provider = { version = "=2.4.0", default-features = false, features = ["sync"] }
+similar = { version = "2.7", features = ["inline"] }
 hardened-git = { path = "crates/hardened-git", features = ["test-hooks"] }
 vault-index = { path = "crates/vault-index", features = ["test-hooks"] }
 tokio = { version = "1.53.3", features = ["test-util"] }

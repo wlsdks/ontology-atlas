@@ -24,6 +24,8 @@ pub(crate) enum TicketsRuleOutput {
         files: Vec<String>,
         /// Those that have the rule already.
         having_it: Vec<String>,
+        /// The part of the first of them that tells the rule, as it stands there, twelve lines at most.
+        lines_there: Option<String>,
         /// `files` is one file that is not there yet. Where it is two, `AGENTS.md` may still have to be made.
         is_new: bool,
         /// The lines that are added at the end of each, word for word.
@@ -70,6 +72,7 @@ impl Fetches<TicketsRule> for Reads {
             Ok(files) => TicketsRuleOutput::Read {
                 files: files.to_write(),
                 having_it: files.having_it(),
+                lines_there: files.lines_there(),
                 is_new: files.is_new(),
                 text: RULE.to_string(),
                 seen: files.seen(),

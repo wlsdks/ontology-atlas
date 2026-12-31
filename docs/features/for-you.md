@@ -42,8 +42,8 @@ Needs input); its Korean title means "things to answer" since 2026-12-30, and th
   **Stopped agents**, the longest wait first (an agent in one of
   Atlas's docks stopped on a permission card, and a Claude Code session
   waiting for approval or an answer in a worktree of the folder's
-  repository; a task Atlas started stands here as soon as its agent asks, also where
-  the session list is off or cannot be read); **Questions in documents** (the questions the documents ask, by
+  repository; a task Atlas started stands here as soon as its agent asks, in whichever project it is,
+  with the first line of what it asks, also where the session list is off or cannot be read); **Questions in documents** (the questions the documents ask, by
   concept); **Documents left for you to decide** (concepts kept for a person, `review_state: human_decides`).
   A document's row is titled by its name, with its question under it on two lines at most; a session's
   by its task's name in Work, or its worktree where Atlas did not start it, with what it waits for; the whole of a cut line is its tooltip. The mark is an amber
@@ -197,7 +197,8 @@ Needs input); its Korean title means "things to answer" since 2026-12-30, and th
   you takes a session's state, its worktree and when it first saw it waiting.
   They are those of the repository Work shows: the connected code folder's, else the open folder's
   (`agentsFolderOf`). Where the connected one is not granted on this computer the page says so and
-  lets the person choose it there. A task Atlas started is listed from either folder's project.
+  lets the person choose it there. A task Atlas started is listed from any project, named where it is of neither folder
+  (`waitingTaskRowsOf`, decision `cb81a897`).
 - The rail: `AppNavRail` draws one count on For you's tile, the open asks and
   documents' rows less the answered questions (`useForYouCount`), each task Atlas
   started whose agent asks (`useWaitingTaskRows`), and the Claude Code sessions that wait: those

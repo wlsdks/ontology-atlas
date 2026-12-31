@@ -3,6 +3,8 @@ use git_calls::test_git::a_turn;
 use shown_changes::test_support::Scratch;
 use std::fs;
 
+mod earlier_secrets;
+
 fn git_recheck_state(vault_path: String) -> Result<RecheckGitState, String> {
     recheck_state(&vault_path)
 }
@@ -1805,4 +1807,170 @@ fn a_text_missing_beside_a_moved_secret_withholds_every_file() {
     commit(&[["100644", &missing, "other.txt"]], ".env");
     commit(&[["100644", &secret, ".env"]], "other.txt");
     assert!(ask());
+}
+
+/// The code a document was checked against can lie on a branch that is not checked out, and what was
+/// secret there is in none of the commits up to the one that is.
+#[test]
+fn a_secret_moved_on_a_branch_that_is_not_checked_out_is_withheld() {
+    let (scratch, vault) = vault_in_repository("recheck-diff-other-branch");
+    let commit = |files: &[(&str, &str)]| {
+        for (name, text) in files {
+            fs::write(scratch.work.join(name), text).unwrap();
+        }
+        scratch.git(&["add", "-Af"]);
+        scratch.git(&["commit", "-qm", "code"]);
+        scratch.git(&["rev-parse", "HEAD"])
+    };
+    let base = commit(&[("pay.ts", "pay\n"), ("tax.ts", "tax\n")]);
+    commit(&[(".env", "a value of its own\n")]);
+    fs::rename(scratch.work.join(".env"), scratch.work.join("pay.ts")).unwrap();
+    let from = commit(&[("tax.ts", "more tax\n")]);
+    scratch.git(&["checkout", "-q", "--detach", &base]);
+    let ask = |also: &str| {
+        let request = |path: &str| RecheckDiffRequest {
+            commit: from.clone(),
+            path: path.into(),
+            earlier_names: Vec::new(),
+            source: None,
+        };
+        let asked = vec![request("pay.ts"), request("tax.ts")];
+        let diffs = git_recheck_diffs(vault.clone(), asked, 50).unwrap();
+        assert!(diffs[0].refused && diffs[0].diff.is_none(), "{also}");
+        let tax = diffs[1].diff.as_deref().unwrap();
+        assert!(tax.contains("-more tax"), "{also}: {tax}");
+    };
+    ask("back at the commit both have");
+    commit(&[("other.ts", "other\n")]);
+    ask("on a branch of its own");
+}
+
+/// The commit a document was checked at can come after a secret file took an ordinary name. What was
+/// secret then is still so when a later commit takes it out.
+#[test]
+fn a_secret_that_was_renamed_before_the_compared_commit_is_withheld() {
+    let (scratch, vault) = vault_in_repository("recheck-diff-renamed-before");
+    let commit = |files: &[(&str, String)]| {
+        for (name, text) in files {
+            fs::write(scratch.work.join(name), text).unwrap();
+        }
+        scratch.git(&["add", "-Af"]);
+        scratch.git(&["commit", "-qm", "code"]);
+        scratch.git(&["rev-parse", "HEAD"])
+    };
+    let rename = |from: &str, to: &str| {
+        fs::rename(scratch.work.join(from), scratch.work.join(to)).unwrap();
+    };
+    let with = |first: &str, last: &str| {
+        let plain: String = (0..12).map(|n| format!("plain text {n}\n")).collect();
+        format!("{first}\n{plain}{last}\n")
+    };
+    let secret = "a value of its own";
+    commit(&[(".env", with(secret, "end")), ("tax.ts", "tax\n".into())]);
+    rename(".env", "first.ts");
+    commit(&[]);
+    rename("first.ts", "pay.ts");
+    let from = commit(&[]);
+    let ask = |name: &str| {
+        let request = RecheckDiffRequest {
+            commit: from.clone(),
+            path: name.into(),
+            earlier_names: Vec::new(),
+            source: None,
+        };
+        git_recheck_diffs(vault.clone(), vec![request], 50)
+            .unwrap()
+            .remove(0)
+    };
+    commit(&[
+        ("pay.ts", with(secret, "more")),
+        ("tax.ts", "more tax\n".into()),
+    ]);
+    assert!(
+        ask("pay.ts").refused,
+        "the lines around the change were the secret file's too"
+    );
+    commit(&[("pay.ts", with("nothing", "end"))]);
+    let pay = ask("pay.ts");
+    assert!(pay.refused && pay.diff.is_none());
+    assert!(ask("tax.ts").diff.unwrap().contains("+more tax"));
+}
+
+/// Git follows one side of a merge by a name that stands there at its end, and an earlier name of the
+/// file stands nowhere.
+#[test]
+fn a_secret_renamed_twice_on_a_merged_branch_is_withheld() {
+    let (scratch, vault) = vault_in_repository("recheck-diff-renamed-on-a-branch");
+    let write = |name: &str, text: &str| fs::write(scratch.work.join(name), text).unwrap();
+    let commit = || {
+        scratch.git(&["add", "-Af"]);
+        scratch.git(&["commit", "-qm", "code"]);
+    };
+    let rename = |from: &str, to: &str| {
+        fs::rename(scratch.work.join(from), scratch.work.join(to)).unwrap();
+        commit();
+    };
+    let plain: String = (0..12).map(|n| format!("plain text {n}\n")).collect();
+    write(".env", &format!("a value of its own\n{plain}"));
+    commit();
+    let trunk = scratch.git(&["rev-parse", "--abbrev-ref", "HEAD"]);
+    scratch.git(&["switch", "-qc", "side"]);
+    rename(".env", "first.ts");
+    rename("first.ts", "pay.ts");
+    scratch.git(&["switch", "-q", trunk.trim()]);
+    write("tax.ts", "tax\n");
+    commit();
+    scratch.git(&["merge", "-q", "--no-ff", "-m", "merge", "side"]);
+    let from = scratch.git(&["rev-parse", "HEAD"]);
+    write("pay.ts", &format!("nothing\n{plain}"));
+    commit();
+    let request = RecheckDiffRequest {
+        commit: from.trim().into(),
+        path: "pay.ts".into(),
+        earlier_names: Vec::new(),
+        source: None,
+    };
+    let pay = git_recheck_diffs(vault, vec![request], 50)
+        .unwrap()
+        .remove(0);
+    assert!(pay.refused && pay.diff.is_none());
+}
+
+/// Code can stand once under a name that says secret. Its lines are looked for in that file, and are
+/// no reason to withhold another one of the same request, whichever is asked first.
+#[test]
+fn what_one_file_came_from_withholds_no_other_file() {
+    let (scratch, vault) = vault_in_repository("recheck-diff-came-from-one");
+    let write = |name: &str, text: &str| fs::write(scratch.work.join(name), text).unwrap();
+    let commit = || {
+        scratch.git(&["add", "-Af"]);
+        scratch.git(&["commit", "-qm", "code"]);
+        scratch.git(&["rev-parse", "HEAD"]).trim().to_string()
+    };
+    let plain: String = (0..12).map(|n| format!("plain text {n}\n")).collect();
+    write(".env", &format!("connect(server, administrator);\n{plain}"));
+    write("tax.ts", "tax\n");
+    commit();
+    fs::rename(scratch.work.join(".env"), scratch.work.join("pay.ts")).unwrap();
+    let from = commit();
+    write("pay.ts", &format!("nothing\n{plain}"));
+    write("tax.ts", "connect(server, administrator);\n");
+    commit();
+    let request = |name: &str| RecheckDiffRequest {
+        commit: from.clone(),
+        path: name.into(),
+        earlier_names: Vec::new(),
+        source: None,
+    };
+    for order in [["pay.ts", "tax.ts"], ["tax.ts", "pay.ts"]] {
+        let asked = order.iter().map(|name| request(name)).collect();
+        for told in git_recheck_diffs(vault.clone(), asked, 50).unwrap() {
+            assert_eq!(
+                told.refused,
+                told.path == "pay.ts",
+                "{order:?} {}",
+                told.path
+            );
+        }
+    }
 }

@@ -135,10 +135,10 @@ it('leads to the tab of an agent that waits in the project folder, from its row 
   await workDesk.refresh();
   const waits = elsewhereIn(1, { pid: AGENT_IN_A_TAB, terminal: 'atlas', group: 'needsYou', state: 'waitingApproval', ask: { kind: 'outside', tool: 'claudeCode', waitsFor: 'approval', sinceMs: 0, folder: '/sample/repo', step: null, terminal: null, question: null, push: null } as unknown as RunningAgent['ask'] });
   const [session] = waits.sessions;
-  const select = vi.fn();
+  const [select, step] = [vi.fn(), vi.fn()];
   const drawn = (selected: Monitor['selected']) => (
     <IntlProvider locale="en" messages={en}>
-      <WorkScreen isWhereArrived monitor={{ ...waits, selected, go: { ...waits.go, select } }} notice={null} onChooseFolder={vi.fn()} />
+      <WorkScreen isWhereArrived monitor={{ ...waits, selected, go: { ...waits.go, select, step } }} notice={null} onChooseFolder={vi.fn()} />
     </IntlProvider>
   );
   const view = render(drawn(null));
@@ -152,6 +152,7 @@ it('leads to the tab of an agent that waits in the project folder, from its row 
   view.rerender(drawn(session!));
   await waitFor(() => expect(select).toHaveBeenLastCalledWith(null));
   screen.getByText('This session’s terminal is in Atlas.');
+  expect(step, 'one chosen elsewhere leaves no step, or Back would lead here again').not.toHaveBeenCalled();
 });
 
 const NOBODY = { groups: [], counts: { agents: 0, subagents: 0, worktrees: 1 } };
@@ -224,7 +225,7 @@ it('goes to the commits of the session they were asked for on, not of the one op
 it.each([
   ['a program that runs in another terminal', [], { state: 'finished' }, 'works', false],
   ['an agent at work', startedTask.terminals, { state: 'working' }, 'works', false],
-  ['an agent that finished', startedTask.terminals, { state: 'finished' }, 'done', true],
+  ['an agent that finished', startedTask.terminals, { state: 'finished' }, 'left', true],
 ] as const)('advises the next step beside %s as its row marks it', async (_whose, terminals, agent, glyph, advises) => {
   listed = [{ ...first, terminals: [...terminals] }];
   onTestFinished(() => void (listed = [first, second]));
@@ -242,7 +243,7 @@ it.each([
   fireEvent.click(screen.getByTestId('work-panel-result'));
   await screen.findByTestId('work-result');
   expect(screen.queryAllByTestId('work-left'), 'a card with nothing to do yet').toHaveLength(advises ? 1 : 0);
-  expect(screen.queryAllByTestId('work-left-words')).toHaveLength(advises ? 1 : 0);
+  expect(screen.queryAllByTestId('work-left-do')).toHaveLength(advises ? 1 : 0);
 });
 
 it.each([
@@ -462,6 +463,20 @@ it('numbers Claude Code only beside another of its own', async () => {
   await workDesk.refresh();
   await waitFor(() => expect(inFront()).toBe('first, Claude Code'));
   expect(beside()).toEqual([]);
+});
+
+it('marks the tab of an agent that asks while another tab is in front', async () => {
+  const [left, live] = [{ ...ended, id: 't-left' }, { ...ended, id: 't-now', agent: { is: 'running' } }] as const;
+  listed = [{ ...first, terminals: [left, live] }];
+  heard.stands = { is: 'waits', ask: null };
+  await workDesk.refresh();
+  render(screenOf());
+  fireEvent.click(rowOf('first'));
+  const agentTab = await screen.findByTestId('work-name');
+  expect(agentTab.querySelector('[data-glyph]'), 'its question stands below it').toBeNull();
+  fireEvent.click(screen.getByTestId('work-tab'));
+  await waitFor(() => expect(agentTab.querySelector('[data-glyph="waits"]')).toBeInTheDocument());
+  expect(agentTab).toHaveAccessibleName(`first, ${words.tabs.asks}`);
 });
 
 it('gives the terminal its focus back on return, and only where the person had it there', async () => {
@@ -925,11 +940,13 @@ async function overThree(isOverAll: boolean) {
   fireEvent.click(await screen.findByTestId('work-new'));
 }
 
-it('puts each task under its project in the folder order, and the project over its terminal', async () => {
+it('puts each task under its project in the folder order, and names a project that is not the open one over its task', async () => {
   await overThree(false);
   expect(screen.getAllByTestId('work-project-name').map(({ textContent }) => textContent)).toEqual(['shop', 'blog']);
   fireEvent.click(rowOf('second'));
-  expect(await screen.findByTestId('work-project-line')).toHaveTextContent('blog');
+  expect(await screen.findByTestId('work-of-project')).toHaveTextContent('blog');
+  fireEvent.click(rowOf('first'));
+  await waitFor(() => expect(screen.queryByTestId('work-of-project')).toBeNull());
 });
 
 it('means the project the person came from, and none where they came from all of them', async () => {
@@ -943,6 +960,43 @@ it('means the project the person came from, and none where they came from all of
   expect(offered.map(({ title }) => title)).toEqual(['/dev/shop', '/dev/blog']);
   fireEvent.click(offered[1]!);
   expect(screen.getByTestId('work-box-project')).toHaveTextContent('blog');
+});
+
+it('means the project of the task on show, unless a sentence already waits for another', async () => {
+  workDesk.editBox('new', { text: '', project: null });
+  await overThree(false);
+  fireEvent.click(rowOf('second'));
+  await screen.findByTestId('work-of-project');
+  fireEvent.click(screen.getByTestId('work-new'));
+  expect(screen.getByTestId('work-box-project')).toHaveTextContent('blog');
+  fireEvent.click(rowOf('first'));
+  act(() => newWorktreeWindow.open());
+  await waitFor(() => expect(screen.getByTestId('work-box-project'), 'by the key as by the button').toHaveTextContent('shop'));
+  act(() => workDesk.editBox('new', { text: 'fix: pay' }));
+  fireEvent.click(rowOf('second'));
+  fireEvent.click(screen.getByTestId('work-new'));
+  expect(screen.getByTestId('work-box-project')).toHaveTextContent('shop');
+  act(() => workDesk.editBox('new', { text: '' }));
+});
+
+it('leaves a step for Back as another task opens, and none for the one on show', async () => {
+  await workDesk.refresh();
+  const monitor = monitorOf({});
+  const step = vi.fn();
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen isWhereArrived monitor={{ ...monitor, go: { ...monitor.go, step } }} notice={null} onChooseFolder={vi.fn()} />
+    </IntlProvider>,
+  );
+  fireEvent.click(await waitFor(() => rowOf('first')));
+  step.mockClear();
+  fireEvent.click(rowOf('second'));
+  fireEvent.click(rowOf('second'));
+  expect(step).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByTestId('work-new'));
+  expect(step).toHaveBeenCalledTimes(2);
+  fireEvent.click(rowOf('first'));
+  expect(step, 'the page of a new task is only passed through').toHaveBeenCalledTimes(2);
 });
 
 it('adds a picked folder as a project beside the one there is, starts there, and brings one taken out of the list back', async () => {

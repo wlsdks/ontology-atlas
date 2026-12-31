@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 
 import { MessagesUnderWay, TalkBox, talkBoxes, underWayOf, useTalkBox } from '@/features/talk-box';
 import { cn } from '@/shared/lib/cn';
 import { createStrayKey } from '@/shared/lib/keyboard/stray-key';
 
 import { shownInTalk, TaskAnswer, type TaskAnswerView } from '../answer/TaskAnswer';
+import { NextStepRow } from '../left/next-step-row';
 import { BOXES_CLASS } from './talk-classes';
 import type { TaskRests } from './task-rests';
 import { TalkSeat, TalkStands } from './TalkSeat';
@@ -28,6 +29,7 @@ export interface TaskConversationProps extends Omit<TalkWordsProps, 'goesOut' | 
 export function TaskConversation({ of, folder, talk: store, name, isShown, answer, titleRef, file, focusFile, saidIn, isAskedInTerminal, onOpenTerminal, onSentToTerminal, rests, nowMs }: TaskConversationProps) {
   const { talk } = useSyncExternalStore(store.subscribe, store.read);
   const isHere = talk !== null;
+  const nextStep = useContext(NextStepRow);
   const boxRef = useRef<HTMLTextAreaElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const box = useTalkBox({ boxKey: of.task, terminal: of.terminal, talk: store, onOpenTerminal, onSentToTerminal, onStart: rests?.onStart });
@@ -61,7 +63,7 @@ export function TaskConversation({ of, folder, talk: store, name, isShown, answe
       <div className={cn(BOXES_CLASS, 'flex min-h-0 flex-none shrink flex-col gap-2 pb-4 pt-2')}>
         {isShown ? <TaskAnswer view={answer} terminal={null} focusBelow={focusAfterCard} titleRef={titleRef} focusFile={focusFile} /> : null}
         {talk && (card === null || card === 'late') ? <TaskFolder value={folder}><TalkSeat talk={talk} isAskedInTerminal={isAskedInTerminal} nowMs={nowMs} onOpenTerminal={onOpenTerminal} /></TaskFolder> : null}
-        {talk ? <TalkBox box={box} view={talk} isAsked={isAsked} rests={rests} inputRef={boxRef} panelRef={panelRef} strayKey={strayKey} /> : null}
+        {talk ? <TalkBox box={box} view={talk} isAsked={isAsked} above={isShown ? nextStep : null} rests={rests} inputRef={boxRef} panelRef={panelRef} strayKey={strayKey} /> : null}
       </div>
     </div>
   );

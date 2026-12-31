@@ -172,6 +172,47 @@ fn a_conversation_reads_as_it_was_said() {
 }
 
 #[test]
+fn what_the_person_refused_did_not_fail() {
+    let mut planted = Planted::new();
+    planted.asks("p1", "정리해 줘");
+    let refusals = [
+        "The person refused this.",
+        "The person refused this: 다른 파일에\n적어 줘",
+        "The user doesn't want to proceed with this tool use. The tool use was rejected",
+        "The person refused this one time in a log",
+    ];
+    for (number, refusal) in refusals.iter().enumerate() {
+        let call = format!("t{number}");
+        planted.calls(
+            &format!("a{number}"),
+            &call,
+            "Write",
+            json!({ "file_path": "/work/a.md" }),
+        );
+        planted.add(
+            &format!("r{number}"),
+            "user",
+            gave_back(&call, refusal, true),
+        );
+    }
+    planted.calls("a9", "t9", "Bash", json!({ "command": "cat log" }));
+    planted.add("r9", "user", gave_back("t9", refusals[0], false));
+    planted.write();
+    assert_eq!(
+        shown(&planted.read()),
+        [
+            "person: 정리해 줘",
+            "Write a.md Refused",
+            "Write a.md Refused",
+            "person: 다른 파일에\n적어 줘",
+            "Write a.md Refused",
+            "Write a.md Failed",
+            "Bash  Done",
+        ]
+    );
+}
+
+#[test]
 fn a_turn_ends_with_its_own_last_word_and_not_with_the_next_message() {
     let mut planted = Planted::new();
     planted.asks("p1", "one").says("a1", "first");

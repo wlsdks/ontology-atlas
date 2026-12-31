@@ -46,11 +46,12 @@ export function useNewFolder({ onCodeCreated }: { onCodeCreated?: (location: Pro
     (error: unknown) => showToast(failureSentence(error, t('starterFailed')).sentence, 'error'),
     [showToast, failureSentence, t],
   );
+  const leftAsItWas = useCallback(() => showToast(t('leftAsItWas'), 'info'), [showToast, t]);
   const homeCreated = useCallback(
     (path: string) => showToast(t('homeToast', { path }), 'success'),
     [showToast, t],
   );
-  const { handleCreate, scaffolding, actionError, setActionError } = useVaultCreateFlow(vault, locale, { starterFailed });
+  const { handleCreate, scaffolding, actionError, setActionError } = useVaultCreateFlow(vault, locale, { starterFailed, leftAsItWas });
   const { start: startInHome, busy: homeBusy, actionError: homeError } = useNamedHomeStart(vault, locale, {
     created: homeCreated,
     starterFailed,

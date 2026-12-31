@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale } from 'use-intl';
 import type { VaultDoc } from '@/entities/docs-vault';
 import { ownWrite, useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import type { useReviewMark } from '@/entities/vault-session';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
-import { lookAtGitAgain, useGitLook } from '@/shared/lib/open-vault/git-look';
+import { isPastLook, lookAtGitAgain, useGitLook } from '@/shared/lib/open-vault/git-look';
 import { holdFor } from '@/shared/lib/scheduling/delays';
 import { gitRecheckCauses, gitRecheckCommit, gitRecheckState, gitRecheckUndo, gitUncommittedPaths, type RecheckGitState } from '@/shared/lib/git/tauri-recheck';
 import { readTauriVaultText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
@@ -100,9 +100,11 @@ function tell(desk: RecheckDesk, scope: string, notice: BoardNotice | null): voi
   desk.change(({ notices }) => ({ notices: notice ? { ...notices, [scope]: notice } : without(notices, scope) }));
 }
 
+const namedToGit = (rows: readonly RecheckRow[]) => rows.map((row) => ({ document: documentPath(row.docSlug!), source: row.source ?? null, path: row.path!, commit: row.commit ?? null }));
+
 /** What `rows` stand on now, by `rowStand`; throws when Git does not say. O(rows). */
 async function standingOf(bridge: SettleBridge, rows: readonly RecheckRow[]): Promise<Map<string, StandingRow>> {
-  const state = await bridge.state(rows.map((row) => ({ document: documentPath(row.docSlug!), source: row.source ?? null, path: row.path!, commit: row.commit ?? null })));
+  const state = await bridge.state(namedToGit(rows));
   if (!state?.standing) throw new Error(NO_ANSWER);
   const { parts, changes = [] } = state.standing;
   const byDocument = new Map(parts.map((part) => [part.document, { part, ...changesBehind(part, changes), commits: commitsBehind(part, changes) }]));
@@ -224,11 +226,21 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   const asked = useMemo(() => recheck.groups.flatMap((group) => group.rows).filter((row) => canMarkStillTrue(row) && !listedParts.has(rowStand(row)) && !unanswered.has(rowStand(row))), [listedParts, recheck, unanswered]);
   const readingStanding = bridge !== null && asked.length > 0;
   const awaiting = useMemo(() => new Set(readingStanding ? asked.map(rowKey) : []), [asked, readingStanding]);
+  /** On its way to Git. An equal list comes again while the page fills, and waits for the same answer. */
+  const outstanding = useRef<{ bridge: SettleBridge; names: string; answer: ReturnType<typeof standingOf> } | null>(null);
   useEffect(() => {
     if (!bridge || asked.length === 0) return;
     let live = true;
+    const names = JSON.stringify([namedToGit(asked), asked.map(rowStand)]);
+    const held = outstanding.current;
+    const question = held?.bridge === bridge && held.names === names ? held : { bridge, names, answer: standingOf(bridge, asked) };
+    outstanding.current = question;
+    const arrived = () => {
+      if (outstanding.current === question) outstanding.current = null;
+    };
+    question.answer.then(arrived, arrived);
     const missed = (found: ReadonlyMap<string, StandingRow>) => setUnanswered((before) => new Set([...before, ...asked.map(rowStand).filter((stand) => !found.has(stand))]));
-    standingOf(bridge, asked).then((found) => {
+    question.answer.then((found) => {
       if (!live) return;
       const shown = new Set([...recheck.groups.flatMap((group) => group.rows), ...settledRowsOf(desk.read().presses)].map(rowStand));
       desk.change(({ listed }) => ({ listed: new Map([...listed, ...found].filter(([stand]) => shown.has(stand))) }));
@@ -259,7 +271,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   const canMark = useMemo(() => recheck.groups.some((group) => group.rows.some(canMarkStillTrue)), [recheck]);
   // A branch switched outside Atlas is found by the next look at Git, which the window's return makes.
   useEffect(() => {
-    if (!bridge || !canMark) return;
+    if (!bridge || !canMark || isPastLook(look)) return;
     let live = true;
     // Unanswered, the last answer stands, and a press asks Git again before it commits.
     void bridge.state().then((state) => {
@@ -274,7 +286,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   const markable = useMemo(() => (markableNames === '' ? [] : markableNames.split('\0')), [markableNames]);
   const [uncommitted, setUncommitted] = useState(NO_SLUGS);
   useEffect(() => {
-    if (!bridge || markable.length === 0) return;
+    if (!bridge || markable.length === 0 || isPastLook(look)) return;
     let live = true;
     // Unanswered, the last answer stands, and a press asks Git again before it commits.
     bridge.uncommitted(markable.map(documentPath)).then((paths) => {
@@ -289,7 +301,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   // A list that still names a settled row is older than its mark, or read on a branch without it. A
   // reading equal to the last one changes nothing here, so each look at Git asks again.
   useEffect(() => {
-    if (!bridge || doubted.length === 0) return;
+    if (!bridge || doubted.length === 0 || isPastLook(look)) return;
     let live = true;
     standingOf(bridge, doubted).then((found) => {
       const unmarked = new Map([...found].filter(([, { part }]) => part.isListed));

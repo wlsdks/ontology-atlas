@@ -33,7 +33,8 @@ export type TalkRow =
   /** What was done after one sentence of the agent. */
   | StepsRow
   | { kind: 'picks'; id: string; picks: readonly { question: string; answer: string }[] }
-  | { kind: 'record'; id: string; said: 'refused' | 'asked'; about: string; isBackInTerminal: boolean }
+  /** `notLetGo`: a step refused with no answer heard here, so nobody can tell whether the person or a rule did it. */
+  | { kind: 'record'; id: string; said: 'refused' | 'asked' | 'notLetGo'; about: string; isBackInTerminal: boolean }
   /** `became` is `asked` where nobody can tell what was answered. */
   | { kind: 'plan'; id: string; became: 'planAllowed' | 'planKept' | 'asked'; about: string; plan: string; isBackInTerminal: boolean }
   /** `from` and `to` are the times it lies between, as far as they are known. */
@@ -233,14 +234,15 @@ function rowsOf(lines: readonly TalkLine[], turn: TalkTurn | undefined): TalkRow
   };
   for (const line of lines) {
     const { id, saidAt, body } = line;
-    if (body.kind === 'step') {
+    if (body.kind === 'step' && (body.state !== 'refused' || told.has(id))) {
       // Its id is that of its first step, shown yet or not, so a row stays the same one while steps end.
       stretch ??= { id, steps: [] };
       if (!told.has(id)) stretch.steps.push(line as StepLine);
       continue;
     }
     const own: TalkRow[] =
-      body.kind === 'person' ? [{ kind: 'person', id, text: ownWords(body), added: body.added }]
+      body.kind === 'step' ? [{ kind: 'record', id, said: 'notLetGo', about: aboutStep(body.step), isBackInTerminal: false }]
+      : body.kind === 'person' ? [{ kind: 'person', id, text: ownWords(body), added: body.added }]
       : body.kind === 'words' ? wordsRows(id, saidAt, body, turn)
       : body.kind === 'answer' ? answerRows(id, body, stateOf)
       : [{ kind: 'gap', id, from: body.sinceAt, to: saidAt }];

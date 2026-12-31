@@ -134,6 +134,8 @@ pub(super) struct RepositoryRead {
     pub(super) root: PathBuf,
     pub(super) repository: String,
     pub(super) host: Option<String>,
+    /// `None` where Git was late.
+    pub(super) has_remote: Option<bool>,
     pub(super) base_branch: Option<String>,
     pub(super) rows: Vec<WorktreeRow>,
     /// Git was late for no part of it.
@@ -232,15 +234,17 @@ fn list_repository(chosen: &Path, budget: &Budget) -> Result<Listing, Halt<Unrea
         .collect();
 
     let naming = budget.share(NAMING_SHARE);
-    let origin = unless_late(&root, &naming, remote::origin);
+    let remotes = unless_late(&root, &naming, |read| Some(remote::remotes(read)));
     let named = unless_late(&root, &naming, |read| {
         let line = git_calls::base_line::base_line(&read)?;
         let head = verified_head(read, &line.reference);
         Some((line.branch, head))
     });
-    let has_names = origin.is_ok() && named.is_ok();
-    let (host, slug) = origin.unwrap_or_default();
-    let repository = slug.unwrap_or_else(|| folder_name(&root));
+    let has_names = remotes.is_ok() && named.is_ok();
+    let remotes = remotes.ok().flatten();
+    let has_remote = remotes.as_ref().map(|remotes| remotes.is_any);
+    let remotes = remotes.unwrap_or_default();
+    let repository = remotes.slug.unwrap_or_else(|| folder_name(&root));
     let (base_branch, base_head) = named
         .ok()
         .flatten()
@@ -289,7 +293,8 @@ fn list_repository(chosen: &Path, budget: &Budget) -> Result<Listing, Halt<Unrea
         read: RepositoryRead {
             root,
             repository,
-            host,
+            host: remotes.host,
+            has_remote,
             base_branch,
             rows,
             is_whole,

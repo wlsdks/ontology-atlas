@@ -458,7 +458,7 @@ export function AppSettingsMenu({
                           if (!changedOnly && cursor.active) openResult(cursor.active);
                         }}
                         inputRef={searchRef}
-                        trailing={
+                        trailing={changedIds.length === 0 && !changedOnly ? undefined :
                           <SettingsChangedOnlyToggle
                             on={changedOnly}
                             count={changedIds.length}

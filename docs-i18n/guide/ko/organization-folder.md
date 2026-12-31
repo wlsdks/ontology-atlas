@@ -16,8 +16,8 @@
 ## 시작하기
 
 **새로 만들기** › **FDE**를 누르거나, 메모가 든 폴더에서 지도의 첫 카드에 있는
-**조직 폴더로 쓰기**를 눌러요. Atlas는 `organization/_template.md`와 빈
-`sources/`만 더하고, 내 파일은 옮기거나 지우지 않아요.
+**FDE 폴더로 쓰기**를 눌러요. Atlas는 `organization/_template.md`와 `sources/`를
+더하고 메모를 `sources/`에 복사해요. 내 파일은 옮기거나 지우지 않아요.
 
 ## 들은 것과 읽은 것 더하기
 

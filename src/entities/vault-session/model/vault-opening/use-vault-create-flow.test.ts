@@ -38,6 +38,18 @@ describe('useVaultCreateFlow', () => {
     expect(result.current.actionError).toBeNull();
   });
 
+  it.each([
+    ['a folder that held documents was left as it was', { opened: true, starterWritten: 0, starterError: null }, 1],
+    ['a starter was written', { opened: true, starterWritten: 2, starterError: null }, 0],
+    ['nothing was picked', { opened: false, starterWritten: 0, starterError: null }, 0],
+    ['the starter failed', { opened: true, starterWritten: 0, starterError: new Error('disk full') }, 0],
+  ])('tells whether the folder was left as it was: %s', async (_case, answer, told) => {
+    const leftAsItWas = vi.fn();
+    const { result } = renderHook(() => useVaultCreateFlow(makeVault(answer), 'ko', { leftAsItWas, starterFailed: vi.fn() }));
+    await act(async () => { await result.current.handleCreate(); });
+    expect(leftAsItWas).toHaveBeenCalledTimes(told);
+  });
+
   it('keeps a starter failure on screen as a code for a host that stays mounted', async () => {
     const vault = makeVault({
       opened: true,

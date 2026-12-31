@@ -41,7 +41,7 @@ on the right, under
   the project open on is taken, and Atlas never changes it by itself. Where that one left the list the choice says
   **Choose account**, and Start waits until one is picked. Codex starts in the terminal, not as a task. Where
   Claude Code is not installed the choice says **Install an agent** and leads to Agents.
-- **Recent work.** Under the box stands what was worked on in the project, the newest first. **To continue** lists tasks at
+- **Recent work.** Under the box stands what was worked on in the project, the newest first and a task that changed nothing last. **To continue** lists tasks at
   rest whose commits the base branch lacks, tickets closed with points nobody settled, and worktrees whose branch has commits it lacks;
   **Finished** lists tasks the base branch has, and tickets it took in the last three days. Each work stands once: a task for
   its ticket and branch, a ticket for its branch. What an agent works on now, or what waits for an answer, is in the list at
@@ -79,8 +79,9 @@ on the right, under
   beside the order and touch nothing on disk. Grouped by state, the list shows none.
 - **Adding a project.** **+** over the list offers the repositories opened before, the one worked on last first, then **Choose a folder…**,
   **Clone a repository…** and **New project…**. What is chosen stands in the list, with its box and terminal, beside the folder that is
-  open, and stays there after a restart; one that was hidden comes back. A folder without Git may stand there for its terminal, and the
-  box says that no task can start in it. Of an added project the sessions of other programs are not shown: those are read for the project
+  open, and stays there after a restart; one that was hidden comes back. A folder without Git may stand there for its terminal; the
+  box says so. There, and where there is no commit yet, it says what to ask Claude Code for in the terminal below, and looks again
+  as the person comes back to the box. Of an added project the sessions of other programs are not shown: those are read for the project
   the screen is about.
   Where there is one project, its name beside the lead line of a new task leads to **Choose another folder**, which
   takes its place.
@@ -105,7 +106,7 @@ on the right, under
 - **Browser tab.** **+** › **Browser** opens a tab after the terminals. It begins with an address field and, under it, the ports that programs
   in this task's (or this folder's) terminals serve. An address is a web address, or a port of this computer such as `3000/cart`; a word is not searched for. The bar has back, forward, reload and
   **Open in my browser**; `⌘L` goes to the address, and `Escape` from there puts the keyboard into the page, which `Tab` does not reach. The address is that of the page that stands: one that was asked for is
-  named as opening beside it until it comes, and none shows with a name in front of its host. A page takes no whole screen, no mouse and no keyboard unless a person pressed in it or came to it, floats no video, and a link opens no other app. Atlas's own keys keep working while the page has the keyboard. A page that does not come says why
+  named as opening beside it until it comes, also after another screen was open, and stands in the field once it is stopped; none shows with a name in front of its host. A page takes no whole screen, no mouse and no keyboard unless a person pressed in it or came to it, floats no video, and a link opens no other app. Atlas's own keys keep working while the page has the keyboard. A page that does not come says why
   and offers **Try again**. Each tab has a private store: closing the tab, without a question, ends its process and forgets its sign-ins, and
   quitting Atlas closes them all. A link that asks for a new window opens in the same tab; a download is not taken, and a line offers the person's own browser
   for one that has an address on the web. The page meets no command of Atlas (`src-tauri/src/app_shell/web_tab.rs`), and no address is written down. On Linux and Windows the
@@ -232,9 +233,14 @@ on the right, under
   quitting asks first.
 - **Answer here.** What the agent asks stands over the top of its terminal, or at the foot of its conversation, whole:
   a command one step a line, an edit as changed lines with a line end that alone
-  changes said in words, a file's text, a plan (as its source where Markdown
+  changes said in words, a whole file by the lines that go and come, a plan (as its source where Markdown
   would leave a letter out), or its questions with their options and a line for
-  an own answer. **Allow once**, **Deny** and what it should do instead, or **Send answer**. The same question
+  an own answer. Over a file that is there it says how many of its lines go, each in red with its number, more
+  than eight in a row folded after the third; where Atlas cannot show them, that they go and why: a name that may hold a
+  secret, a place outside the task's folder, a link, no text, over 1 MB. It says as well where the present text was
+  not in the last commit, so that Git may not bring it back, and then neither answer stands out. **Allow once** waits up to two
+  seconds for that, **Deny** never; a file that changed since
+  it was shown is shown anew before an Allow counts, and one that cannot be looked at again takes a second press. **Allow once**, **Deny** and what it should do instead, or **Send answer**. The same question
   stands in the terminal and one answer counts; any key or click there takes it
   back, and half-written words stay to be copied. Buttons take no press in the
   first half second. `⌘;` goes to it from the terminal, `Esc` back. Folded, or
@@ -262,7 +268,7 @@ on the right, under
   there. Stopped by the person, failed, closed while working and not heard, because Atlas was closed,
   are told apart; nothing is called done. A changed file it names opens as from the
   list below. Until the block has stood for a second in the window in front, the
-  task's row is strong and says what is missing in place of its line counts, as does the title
+  task's row is strong, and where the report names something missing says that, as does the title
   bar while the panel is folded. The arrow puts the block away to one line and brings
   it back. A next end is unread again. Where the agent worked on without a new report, the
   report stays, and its first line and the row say how that later turn ended, or that it works now.
@@ -279,8 +285,21 @@ on the right, under
   of another repository, one chosen here, or a task whose worktree is not listed, it is words alone.
   Beside the branch an opened task shows its ticket's number, which leads to it in Tickets, where
   the task belongs to the repository Tickets shows.
-- **What is left to do.** On top stands the same card as beside an agent in another terminal, for the task's own worktree, in the open project: while it rests, by the same mark as its row, the
-  next step and a sentence to copy. While the agent works, and with nothing left, there is no card.
+- **What is left, in every row.** Once a task's agent rests and nothing went wrong, its row says what its worktree
+  still holds, in the board's words and marks: files to commit, commits to push or to merge under a ring, merged under a
+  green check, no changes under a dash. Until Git has answered it says how long ago the agent answered. In the open project
+  that is what the screen reads anyway; the tasks of the others are read one project after another as Work opens or the
+  window comes back, and one project again as a turn in it ends. Continue shows on a row under the pointer or the keyboard.
+- **What is left to do.** On top stands a card for the task's own worktree, in any open project: files not committed,
+  commits only on this computer, or commits not in the main branch. While the agent rests, by the same mark as its row, its
+  button hands the next step to that agent: **Ask the agent to commit** or **to push** at once, **Merge into** the main
+  branch only after a second press, as other tasks use it. The words go through the same way as the message box and leave
+  what is half written there. An ended conversation is continued with them. The card then says what was asked until the
+  agent's turn ended and Git was read again, or that the agent waits for an answer, and shows what is next. One that was not
+  sent says why, and so does one after which the same is still left. An agent in another
+  app gets the sentence to copy instead. While the agent works on something else, and with nothing left, there is no card.
+  While that panel is folded, as in a small window, the same step is the top line of the message box, or stands under the
+  terminal, and the merge asks its question there.
 - **Changed files.** Above the terminals stand the files the task changed since
   its branch left the main one, under the map concept that cites them or their
   folder. Up to 16 files stand in full; more fold into five places, and every row
@@ -346,6 +365,9 @@ on the right, under
   terminal.
 - **What opens first** is who waits longest, else the task last in front, also
   after a restart.
+- **What was refused stays refused.** A step the person said no to, in Atlas or in the terminal, reads refused also once
+  Atlas was opened again, with the reason they gave in Atlas. Atlas knows it by the words it hands the agent with a refusal and by Claude
+  Code's own for a No in its terminal. A step that was allowed does not say who allowed it.
 - **A task's name** is the first sentence of its message, without its period and
   at most 80 characters, the same after a restart.
 - **A disk that runs short** is told in the bar at the foot of the window; a press opens
@@ -688,8 +710,8 @@ That panel says what is **left to do**, a card for each worktree the session wor
 command in while Atlas looked, where something was written or committed since the session began, no other session
 stands and something is left. A worktree says the first of these that is true: files not committed; commits only on this computer; commits
 pushed but not in the main branch; commits not in the main branch, where no remote has that one either. While the agent works
-the card says that and names the branch. At rest its heading is what to do next (ask the agent to commit or to push, or decide
-whether to merge), and a sentence to give the agent stands under it to copy; Atlas sends nothing. After a push or a merge the card says that it checks how far the
+the card says that and names the branch. At rest a sentence
+to give the agent stands under it to copy; Atlas sends nothing to an agent of another app. After a push or a merge the card says that it checks how far the
 commits got, until Git has answered again, which takes up to a minute where many worktrees are read. Beside an agent
 that is silent in its turn, or while another one still works in the same worktree, no next step is said either; nor where Git did not
 answer. A branch whose changes a commit of the main branch has as other commits, as after a squash merge, has nothing left, also once the main branch changed the same files again. That commit is looked for among the newest 64 of the main branch that touched the branch's files, so a branch that is not found there is said to be not found, never missing. Only a commit from after the two parted counts, and work the main branch took back later still counts as merged. A session's own worktree with nothing left is one line. Commits that another local branch holds too are not told apart yet.
@@ -843,12 +865,13 @@ agent and for each worktree without one, by who needs the person first: Waiting 
 folded No changes and Merged. The main checkout has a line only while something is left in it. A line says who, what now
 and, in a wide window, how busy the last hour was: thirty bars of two minutes, of the agent's steps, or of changed files
 where no steps are read. An agent that ended its last step five minutes ago, or runs a command that uses no processor
-time, reads **no change for 14 min**, also where it shares a file; a long build that works does not. Two agents at work
-that have the same file uncommitted, both changed within an hour, stand together, each with the file's name. No line moves
+time, reads **no change for 14 min**, also where it shares a file; a long build that works does not. Two worktrees
+that have the same file uncommitted, both changed within an hour, carry a mark and lead to **Compare changes**, also once
+their agents finished; two at work stand together, each with the file's name. No line moves
 while the pointer or the keyboard is among them.
 
 The chosen line opens beside the list: its name and request, what it asks with the answer in place (or where to answer it),
-the other agent on the same file with **Compare changes** and the way to it, or what it does now; then how far it is (Start, Change, Push, Merge),
+the other agent on the same file with **Compare changes** and the way to it, or what it does now; then how far it is (Start, Change, Push, Merge; no Push where the repository has no remote),
 what happened with its time (commits, tests, builds, pushes, work handed to subagents, and the last steps where that is
 little), and what it changed: up to eight files by name, more by folder. Work to merge has a neutral mark, says whether it is
 pushed, and **Tests not checked** where Atlas saw no test end. **Terminal**
@@ -1099,7 +1122,7 @@ took 1.6 s on this Mac. Spec:
 | Reading | the bar says **Reading**, without a figure, until this computer is read once |
 | No agent at work | the page a task starts on; this computer alone in its panel |
 | A load sample failed, or none came for 15 seconds | **Not read** in the bar once its own reading fails too; the panel keeps the last figures dim, with no Stop on an old port; the return is spoken |
-| Build output: no amount yet · clearing · nothing left · none at all | **Measuring build cache** · **Clearing build cache** · **No build cache to clear** · **No Cargo build cache**, without a note |
+| Build output: no amount yet · clearing · nothing left · none at all | **Measuring build cache** · **Clearing build cache** · **No build cache to clear** · **No Cargo build cache in this folder**, without a note |
 | A clear failed, or free space did not grow | `workStatus.disk.failed`, `workStatus.disk.partly` (something in a folder could not be deleted) or `workStatus.disk.noGain`, with **Clear**; when free space did not grow and only whole folders are left, their amount on the button and the note that the next build starts over |
 | Auto-clear is on: nothing to do yet or cleared · could not look for 10 minutes · the last try did not help · the choice was not kept | `workStatus.disk.rule.checked` or `workStatus.disk.rule.result` · `workStatus.disk.rule.missed` with how long · `workStatus.disk.failed` or `workStatus.disk.noGain` · `workStatus.disk.rule.refused` in the row, and what stood before stands |
 | The disk was not read, or clearing is not offered there | no disk block |

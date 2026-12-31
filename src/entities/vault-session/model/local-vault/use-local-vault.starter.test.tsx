@@ -202,6 +202,19 @@ describe('useLocalVaultInternal: the starter files of a created vault are part o
     expect(hook.result.current.consumeSelfWrittenSlugs(observed)).toEqual(new Set());
   });
 
+  it('keeps that an organization folder was chosen where documents kept it from being made', async () => {
+    disk.files.set('notes.md', '# Notes\n');
+    const { hook } = await mountHook();
+    await act(async () => {
+      await hook.result.current.openRecent(record(), { starter: { locale: 'en', shape: { map: false, wiki: false, organization: true } } });
+    });
+    expect(written()).toEqual(['notes.md']);
+    expect(hook.result.current.isOrganizationChosen).toBe(true);
+    await act(async () => { hook.result.current.close(); });
+    await act(async () => { await hook.result.current.openRecent(record()); });
+    expect(hook.result.current.isOrganizationChosen, 'opened again with nothing chosen').toBe(false);
+  });
+
   it('writes nothing to a folder that already has documents', async () => {
     disk.files.set('notes.md', '# Notes\n');
     const { hook } = await mountHook();

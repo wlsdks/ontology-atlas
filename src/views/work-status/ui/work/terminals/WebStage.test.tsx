@@ -1,38 +1,58 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { createRef } from 'react';
+import { createRef, useSyncExternalStore } from 'react';
 import { IntlProvider } from 'use-intl';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import messages from '../../../../../../messages/en/workStatus.json';
 import type { PageState } from '@/shared/contract/web-pages';
 
-const webTabs = vi.hoisted(() => ({ go: vi.fn(async () => true), step: vi.fn(), focus: vi.fn() }));
-vi.mock('../web-desk', () => ({ webTabs }));
+type Hears = (pages: ReadonlyMap<number, PageState>) => void;
+const said = vi.hoisted(() => ({ hears: null as unknown }));
+const link = vi.hoisted(() => ({
+  open: vi.fn(async () => 1), listen: (hears: unknown) => void (said.hears = hears), go: vi.fn<() => Promise<'not-an-address' | null>>(async () => null),
+  step: vi.fn(), place: vi.fn(), focus: vi.fn(), picture: vi.fn(async () => null), close: vi.fn(), openInOwnBrowser: vi.fn(),
+}));
+vi.mock('@/shared/lib/web-tab/tauri-web-tab', () => ({ webTabLink: link, pagesStandInAtlas: () => true }));
 vi.mock('./use-seat', () => ({ useSeat: () => null }));
 
+import { webTabs } from '../web-desk';
 import { WebStage } from './WebStage';
 
 const STATE: PageState = { address: 'https://evil.test/', title: '', canGoBack: false, canGoForward: false, isLoading: false, hasKeyboard: false, trouble: null, refusedDownload: null };
+const PLACE = 'task a';
 const fieldRef = createRef<HTMLInputElement>();
-const stage = (state: Partial<PageState> = {}) => (
-  <IntlProvider locale="en" messages={{ workStatus: messages }}>
-    <WebStage tab={{ id: 'web-1', page: 1, state: { ...STATE, ...state }, isOpening: false, refused: null, wentOutside: false }} terminals={[]} idPrefix="t" name="evil" fieldRef={fieldRef} />
-  </IntlProvider>
-);
+function Stage() {
+  const { tabs } = useSyncExternalStore(webTabs.subscribe, () => webTabs.of(PLACE));
+  return <WebStage tab={tabs[0]!} terminals={[]} idPrefix="t" name="evil" fieldRef={fieldRef} />;
+}
+const draw = () => render(<IntlProvider locale="en" messages={{ workStatus: messages }}><Stage /></IntlProvider>);
+/** What the page of the tab says of itself. */
+const says = (state: Partial<PageState> = {}) => act(() => (said.hears as Hears)(new Map([[1, { ...STATE, ...state }]])));
 const field = () => screen.getByTestId<HTMLInputElement>('work-browser-address');
+const ask = async (address: string) => {
+  fireEvent.change(field(), { target: { value: address } });
+  await act(async () => void fireEvent.keyDown(field(), { key: 'Enter' }));
+};
+
+beforeEach(async () => {
+  webTabs.closeAll(PLACE);
+  webTabs.add(PLACE);
+  await webTabs.go(webTabs.of(PLACE).tabs[0]!.id, 'evil.test', { x: 0, y: 0, width: 8, height: 6, radius: 0, holes: [] });
+  says();
+});
 
 afterEach(() => {
   cleanup();
-  vi.clearAllMocks();
+  for (const did of [link.go, link.step, link.focus, link.openInOwnBrowser]) did.mockClear();
 });
 
 it('keeps what the person writes, and the typing focus, while the page changes its own address', () => {
-  const { rerender } = render(stage());
+  draw();
   const first = field();
   act(() => first.focus());
   fireEvent.change(first, { target: { value: 'examp' } });
-  rerender(stage({ address: 'https://evil.test/#1' }));
-  rerender(stage({ address: 'https://evil.test/#2' }));
+  says({ address: 'https://evil.test/#1' });
+  says({ address: 'https://evil.test/#2' });
   expect(field()).toBe(first);
   expect(first).toHaveFocus();
   expect(first).toHaveValue('examp');
@@ -41,27 +61,26 @@ it('keeps what the person writes, and the typing focus, while the page changes i
 });
 
 it('follows the page while nothing is written, and keeps all of it selected under the focus', () => {
-  const { rerender } = render(stage());
+  draw();
   act(() => field().focus());
-  rerender(stage({ address: 'https://evil.test/next' }));
+  says({ address: 'https://evil.test/next' });
   expect(field()).toHaveValue('https://evil.test/next');
   expect([field().selectionStart, field().selectionEnd]).toEqual([0, 'https://evil.test/next'.length]);
 });
 
 it('names the page that stands while another is asked for, and says beside it which one is opening', async () => {
-  const { rerender } = render(stage());
-  const ask = async () => {
-    fireEvent.change(field(), { target: { value: 'example.com' } });
-    await act(async () => void fireEvent.keyDown(field(), { key: 'Enter' }));
-    rerender(stage({ isLoading: true }));
+  draw();
+  const asks = async () => {
+    await ask('example.com');
+    says({ isLoading: true });
     expect(field()).toHaveValue('https://evil.test/');
     expect(screen.getByRole('status')).toHaveTextContent('Opening example.com');
   };
-  await ask();
-  rerender(stage({ isLoading: false }));
+  await asks();
+  says({ isLoading: false });
   expect(screen.queryByRole('status'), 'it was stopped').toBeNull();
-  await ask();
-  rerender(stage({ isLoading: true, address: 'https://example.com/' }));
+  await asks();
+  says({ isLoading: true, address: 'https://example.com/' });
   expect(field()).toHaveValue('https://example.com/');
   expect(screen.queryByRole('status')).toBeNull();
 });
@@ -69,12 +88,8 @@ it('names the page that stands while another is asked for, and says beside it wh
 it('goes on saying what opens when its load takes the place of another, and says it of no later one', async () => {
   vi.useFakeTimers();
   try {
-    const { rerender } = render(stage());
-    const ask = async (address: string) => {
-      fireEvent.change(field(), { target: { value: address } });
-      await act(async () => void fireEvent.keyDown(field(), { key: 'Enter' }));
-    };
-    const loads = (isLoading: boolean) => rerender(stage({ isLoading }));
+    draw();
+    const loads = (isLoading: boolean) => says({ isLoading });
     await ask('one.test');
     loads(true);
     await ask('two.test');
@@ -94,31 +109,52 @@ it('goes on saying what opens when its load takes the place of another, and says
   }
 });
 
+it('gives the address back for the field where a page that does not answer is stopped', async () => {
+  draw();
+  await ask('localhost:4872/hang');
+  says({ isLoading: true });
+  fireEvent.click(screen.getByTestId('work-browser-stop'));
+  says({ isLoading: false });
+  expect(field()).toHaveValue('localhost:4872/hang');
+  fireEvent.keyDown(field(), { key: 'Escape' });
+  expect(field()).toHaveValue('https://evil.test/');
+});
+
+it('still says what opens after the person was on another screen', async () => {
+  const { unmount } = draw();
+  await ask('localhost:4872/hang');
+  says({ isLoading: true });
+  unmount();
+  draw();
+  expect(screen.getByRole('status')).toHaveTextContent('Opening localhost:4872/hang');
+});
+
 it('keeps an address that was refused, to be corrected', async () => {
-  webTabs.go.mockResolvedValueOnce(false);
-  const { rerender } = render(stage());
+  link.go.mockResolvedValueOnce('not-an-address');
+  draw();
   fireEvent.change(field(), { target: { value: 'exampel' } });
   await act(async () => void fireEvent.keyDown(field(), { key: 'Enter' }));
-  rerender(stage({ address: 'https://evil.test/#1' }));
+  says({ address: 'https://evil.test/#1' });
   expect(field()).toHaveValue('exampel');
-  expect(webTabs.focus).not.toHaveBeenCalled();
+  expect(link.focus).not.toHaveBeenCalled();
 });
 
 it('gives no keyboard to a page whose stage is gone by the time it opened', async () => {
-  let answer: (isOpened: boolean) => void = () => undefined;
-  webTabs.go.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
-  const { unmount } = render(stage());
+  let answer: (refused: null) => void = () => undefined;
+  link.go.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+  const { unmount } = draw();
   fireEvent.change(field(), { target: { value: 'example.com' } });
   fireEvent.keyDown(field(), { key: 'Enter' });
   unmount();
-  await act(async () => answer(true));
-  expect(webTabs.focus).not.toHaveBeenCalled();
+  await act(async () => answer(null));
+  expect(link.focus).not.toHaveBeenCalled();
 });
 
 it('offers the person\'s own browser for a file of the web alone', () => {
-  const { rerender } = render(stage({ refusedDownload: 'https://evil.test/a.csv' }));
+  draw();
+  says({ refusedDownload: 'https://evil.test/a.csv' });
   const strip = () => screen.getByTestId('work-browser-download');
   expect(strip().querySelector('button')).not.toBeNull();
-  rerender(stage({ refusedDownload: 'blob:https://evil.test/1' }));
+  says({ refusedDownload: 'blob:https://evil.test/1' });
   expect(strip().querySelector('button')).toBeNull();
 });

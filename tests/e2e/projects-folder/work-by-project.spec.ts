@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { Opened } from '@/shared/contract/projects-folder';
+import type { Wanted } from '@/shared/contract/task-asks';
 
 import { DESKTOP_VAULT_ROOT, installDesktopRailRuntime } from '../desktop-rail-arrival-harness';
 import { FIVE, monitorWorld, waitingSample } from '../monitor-sessions-fixture';
@@ -70,14 +71,18 @@ test('starts nothing from all projects before one is chosen, and then in that on
   await expect(page.getByTestId('work-box-project')).toContainText('blog');
 });
 
-test('means the project the person comes from', async ({ page }) => {
-  await threeOpen(page);
+test('means the project of the work on show, and that of the list line it is pressed on', async ({ page }) => {
+  const { web } = await threeOpen(page);
   await toWork(page);
+  await workRowOf(page, web.name).getByRole('button').first().click();
+  await expect(page.getByTestId('work-of-project')).toContainText('shop-web');
   await page.getByTestId('work-new').click();
+  await expect(page.getByTestId('work-box-project')).toContainText('shop-web');
+  await page.getByRole('button', { name: `New task in ${project(DESKTOP_VAULT_ROOT).name}` }).click();
   await expect(page.getByTestId('work-box-project')).toContainText(project(DESKTOP_VAULT_ROOT).name);
 });
 
-test('puts each task under its project, and the project over its terminal', async ({ page }) => {
+test('puts each task under its project, and names the project of another over its task', async ({ page }) => {
   const icon = { kind: 'svg' as const, base64: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><path d="M4 0 8 8H0z"/></svg>').toString('base64') };
   const { web, blog } = await threeOpen(page, {}, { pictures: { [`${DEV}/blog`]: icon } });
   await toWork(page);
@@ -88,7 +93,7 @@ test('puts each task under its project, and the project over its terminal', asyn
   for (const [sample, name] of [[web, 'shop-web'], [blog, 'blog']] as const) {
     await expect(page.getByTestId('work-project-group').filter({ has: page.getByTestId('work-project-name').getByText(name, { exact: true }) }).getByTestId('work-row')).toHaveCount(1);
     await workRowOf(page, sample.name).getByRole('button').first().click();
-    await expect(page.getByTestId('work-project-line')).toContainText(name);
+    await expect(page.getByTestId('work-of-project')).toContainText(name);
   }
 });
 
@@ -313,4 +318,17 @@ test('sorts projects into a folder of the person, by the menu, the pointer and t
   await expect(box).toHaveCount(0);
   await expect(names, 'its projects stay').toHaveCount(3);
   await expect(page.locator('[data-testid=work-project-row]:focus'), 'and the keyboard is on one of them').toHaveCount(1);
+});
+
+test('tells in Needs you of a task that asks in another project, and opens it there', async ({ page }) => {
+  const blog = taskOf(Date.now(), inAtlas(FIVE[1]!));
+  const what: Wanted = { kind: 'command', command: 'pnpm test --run', description: null, inBackground: false, limitMs: null, others: [] };
+  await threeOpen(page, {}, { asks: [{ id: 'ask-1', task: blog.id, terminal: blog.terminals[0]!.id, askedAt: new Date(Date.now() - 180_000).toISOString(), elsewhere: null, what }] });
+  await page.getByTestId('app-nav-rail').getByRole('link', { name: /Needs you/ }).click();
+  const row = page.getByTestId('for-you-row').first();
+  await expect(row).toContainText('blog · ');
+  await expect(page.getByTestId('for-you-fact-asks')).toContainText('pnpm test --run');
+  await page.getByRole('button', { name: 'Show in Work' }).click();
+  await expect(workRowOf(page, FIVE[1]!.name!).getByRole('button').first()).toHaveAttribute('aria-current', 'true');
+  await expect(page).toHaveURL(new RegExp(`task=${blog.id}`));
 });

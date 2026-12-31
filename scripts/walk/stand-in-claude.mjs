@@ -22,6 +22,8 @@ import { handSteps, joinServer, SERVER, workByHand } from "./stand-in-claude-han
 const VERSION = "2.1.358";
 const ANSWER = { lines: 6, everyMs: 60 };
 const SLOW_ANSWER = { lines: 60, everyMs: 1000 };
+/** The beginning of what Claude Code gives back for a No in its terminal. */
+const NO_IN_THE_TERMINAL = "The user doesn't want to proceed with this tool use.";
 const PAGE = "---\nkind: wiki\ntitle: Written\n---\n# Written\n";
 const LONGEST_DRAWN = { letters: 800, lines: 3 };
 
@@ -109,6 +111,7 @@ async function talk(args) {
   let line = "";
   let pasted = [];
   let question = null;
+  let refusal = NO_IN_THE_TERMINAL;
   let turn = null;
 
   const draw = () => {
@@ -131,8 +134,10 @@ async function talk(args) {
   const isAllowed = async ({ tool_use_id: _, ...call }, words) => {
     const inTheTerminal = new Promise((answer) => { question = { words, answer }; });
     draw();
-    const byTheHook = hook("PermissionRequest", call)
-      .then((told) => (told?.decision ? told.decision.behavior === "allow" : inTheTerminal));
+    const byTheHook = hook("PermissionRequest", call).then((told) => {
+      refusal = told?.decision?.message ?? NO_IN_THE_TERMINAL;
+      return told?.decision ? told.decision.behavior === "allow" : inTheTerminal;
+    });
     const answer = await Promise.race([inTheTerminal, byTheHook]);
     question = null;
     draw();
@@ -149,7 +154,7 @@ async function talk(args) {
       writeFileSync(call.tool_input.file_path, PAGE);
       await hook("PostToolUse", { ...call, tool_response: { type: "create", filePath: call.tool_input.file_path, content: PAGE, originalFile: null } });
     }
-    record.keep("user", [{ type: "tool_result", tool_use_id: call.tool_use_id, is_error: !mayWrite, content: mayWrite ? "Written." : "Refused." }]);
+    record.keep("user", [{ type: "tool_result", tool_use_id: call.tool_use_id, is_error: !mayWrite, content: mayWrite ? "Written." : refusal }]);
     return mayWrite ? "Wrote it." : "Did not write it.";
   };
 
