@@ -92,9 +92,6 @@
     "allSettled": "全部确认完毕。没有文档比它引用的代码更旧。",
     "seeMerged": "查看已合并的变更",
     "documentSays": "文档的说法",
-    "holdBranch": "“仍然正确”无法在 {branch} 上保存。",
-    "holdBranchAsk": "请智能体新建分支",
-    "holdBranchPrompt": "此文件夹所在的仓库目前在默认分支 {branch} 上。请从这里新建一个工作分支并切换过去。未提交的改动保持原样，不要编辑文件、提交或推送。完成后告诉我新分支的名称。",
     "holdGit": "现在无法保存。{reason}",
     "heldBranch": "未标记：{branch} 是远程的默认分支，Atlas 只在工作分支上提交标记。",
     "heldGit": "未标记。{reason}",
@@ -128,7 +125,16 @@
     "uncommitted": "这份文档有尚未提交的修改。先提交，就可以回答“仍然正确”。",
     "unmarkable": "文档开头无法加入你确认的提交这一行，所以保持原样。请打开确认。",
     "openInGit": "在 Git 中查看这份文档",
-    "openInGitLabel": "在 Git 中查看 {concept} 的文档"
+    "openInGitLabel": "在 Git 中查看 {concept} 的文档",
+    "aside": {
+      "count": "已回答 {count, number} 份文档",
+      "where": "为了不改动默认分支，已提交到 {branch} 分支。",
+      "ask": "请求合并",
+      "askTitle": "会起草一条按此仓库方式合并的请求。请阅读后自己发送。",
+      "prompt": "{branch} 分支上有对照代码检查 {count, number} 份本体文档的提交。请保持当前检出不变，按这个仓库接收变更的方式把它们合入默认分支。如果仓库使用 Pull request，请创建 PR 并告诉我链接。如果有冲突，请停下来问我。",
+      "foreign": "{branch} 分支上有不是 Atlas 创建的提交，因此没有保存到那里。请重命名或合并该分支后再试。",
+      "open": "{branch} 分支已在工作树 {folder} 中打开，无法保存。请在那里切换到其他分支后再试。"
+    }
   },
   "review": {
     "asks": "“{concept}”的说明现在还符合代码吗？",
@@ -172,7 +178,10 @@
       "small": "小改动",
       "tidy": "仅整理提交",
       "large": "大改动",
-      "other": "未引用行"
+      "other": "未引用行",
+      "wrong": "已不正确",
+      "unsure": "无法判断",
+      "unread": "尚未阅读"
     },
     "notSure": "不确定，下一个问题",
     "notSureShort": "不确定",
@@ -229,6 +238,63 @@
         "command": "另一个对话启动的命令可能仍在运行。等它结束或按“停止”后即可发送。",
         "unread": "无法读取文档，因此没有发送。你写的内容仍保留。",
         "noAgent": "没有可更正文档的代理。连接后回来，你写的内容仍会保留。"
+      }
+    },
+    "nothingYet": "代理仍在阅读",
+    "reading": {
+      "wrong": "代理建议按下面这样修改。",
+      "wrongNoEdit": "代理认为此说明已不正确，但没有指出要改的句子。",
+      "unsure": "代理无法确认此说明是否正确。"
+    },
+    "correction": {
+      "accept": "就这样修改",
+      "acceptNote": "按绿色文字修改文档并提交。",
+      "keep": "现在的说明是对的",
+      "own": "自己修改",
+      "ownNote": "改成你写的句子并提交。",
+      "doubted": "另一个代理对这句话有疑问",
+      "unchecked": "这句话没有经过第二次检查。请查看代码后自己修改。",
+      "now": "现在的句子：{passage}",
+      "field": "修改后的句子",
+      "save": "这样修改",
+      "done": "已修改“{concept}”文档并提交。"
+    },
+    "handover": {
+      "title": "不必把 {count, number} 项都看完",
+      "body": "代理先阅读，只留下需要修改和无法判断的内容。",
+      "press": "先交给 {agent}",
+      "again": "让 {agent} 继续",
+      "sends": "{count, number} 份说明和变更的代码会发送到 {agent} 所连接的服务。它不会改写句子。",
+      "otherRuns": "计划“{name}”结束后即可交给代理。",
+      "begins": "{agent} 已开始阅读",
+      "progress": "已读 {read, number} 项，剩余 {left, number} 项",
+      "stopping": "正在停止…",
+      "stop": "停止",
+      "connect": "连接代理",
+      "noAgent": "要让代理先读，需要在这台电脑上登录 Claude Code。",
+      "left": "还有 {count, number} 项尚未阅读。",
+      "cut": {
+        "stopped": "阅读已停止",
+        "no-agent": "没有可用的代理，已停止",
+        "hold": "无法保存检查结果，已停止",
+        "unreadable": "无法读取代理的回答，已停止",
+        "not-saved": "无法提交检查结果，已停止",
+        "failed": "代理未能完成"
+      }
+    },
+    "confirmed": {
+      "title": "这次变更没有问题",
+      "kicker": "代理已对照变更的代码阅读",
+      "noReason": "这次变更没有让任何句子出错",
+      "read": "对照的代码：{file}{count, plural, =1 {} other {（共 {count, number} 个文件）}}",
+      "undo": "撤销，我来看",
+      "undoing": "正在撤销…",
+      "undoNote": "去掉检查标记，重新变为问题。关于这次未变更代码的句子没有检查。",
+      "next": "下一个",
+      "notUndone": {
+        "busy": "其他运行结束后即可撤销。",
+        "gone": "这次检查的提交不在当前分支上，无法撤销。",
+        "changed": "文档在那之后有改动，因此保持原样。"
       }
     }
   },

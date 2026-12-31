@@ -1,6 +1,7 @@
+import { withEdits, type ProposedEdit } from '@/features/library-rounds';
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
 import { markEvidenceChecked } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
-import type { ListedRow, RecheckCommitResult, RecheckDocumentWrite, RecheckGitState, RecheckUndoResult, SeenPart } from '@/shared/lib/git/tauri-recheck';
+import type { GitHold, ListedRow, RecheckCommitResult, RecheckDocumentWrite, RecheckGitState, RecheckUndoResult, SeenPart } from '@/shared/lib/git/tauri-recheck';
 
 /**
  * A person's Still true on Recheck: the scheduled recheck's own mark, written and committed by its
@@ -16,6 +17,8 @@ export interface SettleTarget {
   docSlug: string;
   /** What the row stood on when it was listed; null when the list had already fallen behind it. */
   seen: SeenPart | null;
+  /** What the person accepted into the document, made with the mark in one commit. */
+  edits?: readonly ProposedEdit[];
 }
 
 /** One press that committed, so one Undo can take it back. */
@@ -62,7 +65,7 @@ function notBegun(error: unknown): NotBegun | null {
 export type SettleOutcome =
   | ({ kind: 'settled'; press: SettledPress } & SavedMeanwhile & LeftRows)
   | ({ kind: 'edited' } & LeftRows)
-  | { kind: 'held'; reason: 'branch' | 'git'; detail: string }
+  | { kind: 'held'; reason: GitHold['reason']; detail: string }
   | { kind: 'head-moved' }
   | { kind: 'refused'; detail: string }
   | NotBegun
@@ -70,7 +73,7 @@ export type SettleOutcome =
 
 export type UndoOutcome =
   | { kind: 'undone'; keys: string[] }
-  | { kind: 'held'; reason: 'branch' | 'git'; detail: string }
+  | { kind: 'held'; reason: GitHold['reason']; detail: string }
   | NotBegun
   | { kind: 'refused'; detail: string };
 
@@ -87,6 +90,10 @@ const plural = (count: number) => (count === 1 ? 'concept' : 'concepts');
 
 export function stillTrueMessage(slugs: readonly string[]): string {
   return [`docs: mark ${slugs.length} ${plural(slugs.length)} still true against the code`, '', 'Marked by a person on Recheck:', ...slugs.map((slug) => `- ${slug}`)].join('\n') + '\n';
+}
+
+export function correctedMessage(slugs: readonly string[]): string {
+  return [`docs: correct ${slugs.length} ${plural(slugs.length)} against the code`, '', 'Accepted by a person in Review:', ...slugs.map((slug) => `- ${slug}`)].join('\n') + '\n';
 }
 
 export function stillTrueUndoMessage(slugs: readonly string[]): string {
@@ -142,10 +149,11 @@ export async function settleStillTrue(bridge: SettleBridge, targets: readonly Se
       continue;
     }
     const before = read.text;
-    const marked = before === null ? null : await markEvidenceChecked(before, target.seen.head).then((text) => ({ text }), (error: unknown) => ({ error }));
+    const text = before === null ? null : withEdits(before, target.edits ?? []);
+    const marked = text === null ? null : await markEvidenceChecked(text, target.seen.head).then((after) => ({ after }), (error: unknown) => ({ error }));
     if (marked && 'error' in marked) return { kind: 'failed', detail: detailOf(marked.error) };
-    const after = marked?.text ?? null;
-    if (before === null) edited.push(target.key);
+    const after = marked?.after ?? null;
+    if (before === null || text === null) edited.push(target.key);
     else if (after === null) unmarkable.push(target.key);
     else {
       documents.push({ path, before, after });
@@ -156,7 +164,7 @@ export async function settleStillTrue(bridge: SettleBridge, targets: readonly Se
   const left: LeftRows = { edited, uncommitted, unmarkable, unread, moved, offBranch: [] };
   if (documents.length === 0) return { kind: 'edited', ...left };
   const result = await bridge
-    .commit({ roundId: RECHECK_PAGE_ROUND, passId, expectedHead: head, message: stillTrueMessage(documents.map((document) => slugOf(document.path))), documents, seen })
+    .commit({ roundId: RECHECK_PAGE_ROUND, passId, expectedHead: head, message: (targets.some((target) => target.edits) ? correctedMessage : stillTrueMessage)(documents.map((document) => slugOf(document.path))), documents, seen })
     .catch((error: unknown) => notBegun(error) ?? ({ outcome: 'refused', detail: detailOf(error) } as RecheckCommitResult));
   if (!result) return { kind: 'failed', detail: 'Git did not answer' };
   if ('kind' in result) return result;

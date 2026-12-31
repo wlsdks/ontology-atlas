@@ -61,14 +61,14 @@ describe('scheduled checks held by the app session beside the wiki check', () =>
     workRuns.finishScheduled(key, { stopped: false, result: held(4) }, 9_000);
     expect(scheduled(key)).toMatchObject({ phase: 'ended', card: 'open', unseen: true, endedAt: 9_000 });
     expect(seated()).toEqual([key]);
-    workRuns.enterAutomations();
+    workRuns.enterScheduledStage('automations');
     expect(scheduled(key)).toMatchObject({ unseen: false, card: 'closed' });
     expect(workCardHoldsSeat(workRuns.read())).toBe(false);
   });
 
   it('draws a result on Automations itself, with no card and nothing unseen', () => {
     const key = beginScheduled('pass-1', 1_000);
-    workRuns.enterAutomations();
+    workRuns.enterScheduledStage('automations');
     expect(seated()).toEqual([]);
     workRuns.finishScheduled(key, { stopped: false, result: held(0) }, 2_000);
     expect(scheduled(key)).toMatchObject({ card: 'closed', unseen: false });
@@ -76,9 +76,9 @@ describe('scheduled checks held by the app session beside the wiki check', () =>
 
   it('leaves a result to the card when a navigation is leaving Automations', () => {
     const key = beginScheduled('pass-1', 1_000);
-    workRuns.enterAutomations(() => false);
+    workRuns.enterScheduledStage('automations', () => false);
     workRuns.finishScheduled(key, { stopped: false, result: held(0) }, 2_000);
-    workRuns.leaveAutomations();
+    workRuns.leaveScheduledStage('automations');
     expect(scheduled(key)).toMatchObject({ card: 'open', unseen: true });
     expect(seated()).toEqual([key]);
   });

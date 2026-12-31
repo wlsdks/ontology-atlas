@@ -1,0 +1,186 @@
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
+
+import { installAgentTalks, type AgentTalks } from "./agent-talks";
+import { expectToFit, installMapCheckBridge, recheckCommits, words, type MapCheckFixture } from "./automations-map-check-fixture";
+import { FIT_LOCALES } from "./locales";
+import { navigateInApp, visitInApp } from "./navigate-in-app";
+import { openFolderFromFirstRun } from "./open-folder";
+import { SMALLEST_WINDOW } from "./page-fit";
+import { waitForPageSettled } from "./settle";
+
+/**
+ * Review handed to an agent: it reads what waits, ten documents a run, and leaves a person what is wrong and what it
+ * could not tell. What it writes is the mark alone; a document's words change only on a person's press.
+ */
+
+const CONCEPTS = [
+  ["refund", "Give money back", "Money goes back to the card it came from.", "A refund is sent once, and a second request for the same payment is refused.", "- A refund over 500 needs a second person."],
+  ["invoice", "Send an invoice", "An invoice is numbered as it is made.", "It goes out by email within a minute.", "- The number never has a gap."],
+  ["retry", "Try a failed payment again", "A failed payment is tried three times.", "The first try comes after an hour, the next after a day.", "- A card reported stolen is never tried again."],
+  ...["address", "basket", "currency", "discount", "export", "fee", "gift", "history", "import", "journal", "key"].map((name) => [name, `Keep the ${name}`, `The ${name} is kept with the order.`, `Changing the ${name} makes a new order.`, `- The ${name} is shown on the receipt.`]),
+] as [string, string, string, string, string][];
+
+/** Enough of a document that its last sentence begins below the pane. */
+const HOW_IT_IS_DECIDED = ["## How it is decided", "", ...Array.from({ length: 12 }, (_, at) => [`Step ${at + 1} asks whether the payment was settled, whether the person who asks may ask, and whether the bank still takes it back. Where one of them is not so, nothing is sent and the request says why.`, ""]).flat()];
+
+const documentOf = ([slug, title, first, second, bullet]: (typeof CONCEPTS)[number]) =>
+  ["---", "kind: capability", `title: ${title}`, "domain: domains/billing", `path: src/${slug}.ts`, "---", "", `${first} ${second} (\`src/${slug}.ts:L1-L3\`)`, "", ...(slug === "refund" ? HOW_IT_IS_DECIDED : []), "## Includes", "", bullet, ""].join("\n");
+
+const REPLACEMENT = "- A refund over 200 needs a second person.";
+
+function answerTo(brief: string): string {
+  const slugs = [...brief.matchAll(/^## Concept \d+: (\S+)$/gm)].map(([, slug]) => slug!);
+  const answers = slugs.map((slug) => {
+    if (slug === "capabilities/refund") return { slug, verdict: "outdated", reason: "The limit in src/refund.ts went from 500 to 200.", edits: [{ passage: "- A refund over 500 needs a second person.", replacement: REPLACEMENT }] };
+    if (slug === "capabilities/invoice") return { slug, verdict: "outdated", reason: "src/invoice.ts now sends it in a nightly run.", edits: [{ passage: "It goes out by email within a minute.", replacement: "It always goes out by email in the nightly run." }] };
+    if (slug === "capabilities/retry") return { slug, verdict: "unsure", reason: "The times are read from a setting that is not in this repository.", passage: "The first try comes after an hour, the next after a day." };
+    return { slug, verdict: "accurate", reason: "The change only renames a helper this description does not name." };
+  });
+  return `\`\`\`json\n${JSON.stringify({ answers })}\n\`\`\``;
+}
+
+/** The second agent finds the one place that breaks an "always". */
+function secondRead(brief: string): string {
+  const checks = brief.split(/^## Correction \d+: /m).slice(1).map((correction, at) => (correction.includes("It always goes out")
+    ? { id: at + 1, holds: false, reason: "src/invoice.ts sends an urgent invoice at once, so “always” is false." }
+    : { id: at + 1, holds: true, reason: "" }));
+  return `\`\`\`json\n${JSON.stringify({ checks })}\n\`\`\``;
+}
+
+const isSecondRead = (brief: string) => brief.includes("## Correction 1");
+
+async function openReview(page: Page, locale: string, agent: (brief: string) => string | null, fixture: MapCheckFixture = {}): Promise<AgentTalks> {
+  await installMapCheckBridge(page, {
+    docs: Object.fromEntries(CONCEPTS.map((concept) => [`capabilities/${concept[0]}.md`, documentOf(concept)])),
+    stalePaths: CONCEPTS.map(([slug]) => `src/${slug}.ts`),
+    isAgentSignedIn: true,
+    ...fixture,
+  });
+  const talks = await installAgentTalks(page, {
+    onAsked: (talk, brief) => {
+      const reply = agent(brief);
+      if (reply !== null) talk.answers(reply);
+    },
+  });
+  await openFolderFromFirstRun(page, locale);
+  await navigateInApp(page, `/${locale}/changes/`);
+  await expect(page.getByTestId("review-handover")).toBeVisible({ timeout: 30_000 });
+  return talks;
+}
+
+const readsAll = (brief: string) => (isSecondRead(brief) ? secondRead(brief) : answerTo(brief));
+
+async function capture(page: Page, testInfo: TestInfo, name: string) {
+  await waitForPageSettled(page);
+  const path = testInfo.outputPath(`${name}.png`);
+  await page.screenshot({ path });
+  await testInfo.attach(name, { path, contentType: "image/png" });
+}
+
+const fileOf = (page: Page, path: string) => page.evaluate((name) => (window as unknown as { __roundsStubFiles: Record<string, string> }).__roundsStubFiles[name], path);
+const heap = (page: Page, name: string) => page.locator(`[data-testid="review-heap"][data-heap="${name}"]`);
+
+test.beforeEach(async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.setViewportSize({ width: 1728, height: 1085 });
+});
+
+for (const locale of FIT_LOCALES) {
+  test(`an agent reads what waits and leaves what is wrong or unsure, in ${locale}`, async ({ page }, testInfo) => {
+    const t = words(locale, "changeBriefing.review");
+    const talks = await openReview(page, locale, readsAll);
+    await capture(page, testInfo, `${locale}-1-before`);
+    await expectToFit(page, '[data-testid="recheck-section"]', `the hand-over in ${locale}`);
+    await page.setViewportSize({ width: 1728, height: 1085 });
+
+    await page.getByTestId("review-handover-start").click();
+    await expect(heap(page, "wrong")).toContainText(t("heaps.wrong"), { timeout: 30_000 });
+    await expect(heap(page, "unsure")).toContainText(t("heaps.unsure"));
+    await expect(page.getByTestId("review-confirmed")).toContainText("11");
+    await expect(heap(page, "unread")).toHaveCount(0);
+    await expect(page.getByTestId("review-handover")).toHaveCount(0);
+    await expect(page.getByTestId("changes-tab-recheck")).toContainText("3");
+    expect(talks.asked, "ten documents a run, and each run's corrections read once more").toHaveLength(4);
+    expect(await fileOf(page, "capabilities/refund.md"), "the agent changes no sentence").toContain("over 500");
+    await capture(page, testInfo, `${locale}-2-after`);
+    await expectToFit(page, '[data-testid="recheck-section"]', `what an agent left in ${locale}`);
+  });
+}
+
+test("a correction goes into the document on a press, and a doubted one gives way to the reason", async ({ page }, testInfo) => {
+  const t = words("en", "changeBriefing.review");
+  await openReview(page, "en", readsAll);
+  await page.getByTestId("review-handover-start").click();
+  await expect(heap(page, "wrong")).toContainText("2", { timeout: 30_000 });
+  await page.getByTestId("review-row").filter({ hasText: "Give money back" }).click();
+  await expect(page.getByTestId("review-question").locator("ins")).toContainText("200");
+  await expect(page.getByTestId("review-question").locator("ins"), "a long document opens at the words that would change").toBeInViewport();
+  const before = (await recheckCommits(page)).length;
+  await page.getByTestId("review-accept").click();
+  await expect(page.getByTestId("recheck-settled").getByRole("status")).toHaveText(t("correction.done", { concept: "Give money back" }));
+  const commits = await recheckCommits(page);
+  expect(commits).toHaveLength(before + 1);
+  expect(await fileOf(page, "capabilities/refund.md")).toContain(REPLACEMENT);
+  await page.getByTestId("recheck-undo").click();
+  await expect(page.getByTestId("review-row").filter({ hasText: "Give money back" }), "what the agent said of it stands again").toContainText("No longer right");
+  expect(await fileOf(page, "capabilities/refund.md")).toContain("over 500");
+
+  await page.getByTestId("review-row").filter({ hasText: "Send an invoice" }).click();
+  await expect(page.getByTestId("review-doubt")).toContainText("urgent invoice");
+  await expect(page.getByTestId("review-accept")).toHaveCount(0);
+  await capture(page, testInfo, "3-doubted");
+  await page.getByTestId("review-row").filter({ hasText: "Try a failed payment again" }).click();
+  await capture(page, testInfo, "4-unsure");
+});
+
+test("what is right stays to be looked at, and Undo makes it a question again", async ({ page }, testInfo) => {
+  await openReview(page, "en", readsAll);
+  await page.getByTestId("review-handover-start").click();
+  await expect(page.getByTestId("review-confirmed")).toContainText("11", { timeout: 30_000 });
+  await page.getByTestId("review-confirmed").getByRole("button").first().click();
+  await page.getByTestId("review-confirmed-row").filter({ hasText: "Keep the basket" }).click();
+  await expect(page.getByTestId("review-confirmed-pane")).toContainText("only renames a helper");
+  await capture(page, testInfo, "5-confirmed");
+  await page.getByTestId("review-confirmed-undo").click();
+  await expect(page.getByTestId("review-row").filter({ hasText: "Keep the basket" })).toBeVisible();
+  await expect(page.getByTestId("review-confirmed")).toContainText("10");
+});
+
+test("a person answers while the agent reads, leaves, comes back and stops it", async ({ page }, testInfo) => {
+  let runs = 0;
+  const talks = await openReview(page, "en", (brief) => (isSecondRead(brief) ? secondRead(brief) : (runs += 1) === 1 ? answerTo(brief) : null));
+  await page.getByTestId("review-handover-start").click();
+  await expect(page.getByTestId("review-handover")).toHaveAttribute("data-state", "reading");
+  await expect(page.getByTestId("review-handover")).toContainText("10", { timeout: 30_000 });
+  await capture(page, testInfo, "6-reading");
+  await page.getByTestId("review-row").filter({ hasText: "Keep the key" }).click();
+  await page.getByTestId("review-still-right").click();
+  await expect.poll(() => fileOf(page, "capabilities/key.md")).toContain("evidence_checked");
+  await visitInApp(page, "/en/git/");
+  await visitInApp(page, "/en/changes/");
+  await expect(page.getByTestId("review-handover")).toHaveAttribute("data-state", "reading");
+  await page.getByTestId("review-handover-stop").click();
+  await expect(page.getByTestId("review-handover")).toHaveAttribute("data-state", "stopped", { timeout: 30_000 });
+  await expect(heap(page, "unread"), "what the agent will not read any more waits for the person again").toHaveCount(0);
+  await expect(page.getByTestId("changes-tab-recheck")).toContainText("4");
+  await capture(page, testInfo, "7-stopped");
+  expect(talks.working).toBeUndefined();
+});
+
+test("with main checked out the answers wait on a branch of their own", async ({ page }, testInfo) => {
+  await openReview(page, "en", readsAll, { branch: "main" });
+  await page.getByTestId("review-handover-start").click();
+  await expect(page.getByTestId("review-aside")).toContainText("11", { timeout: 30_000 });
+  expect(await fileOf(page, "capabilities/basket.md"), "the checkout stays as it was").not.toContain("evidence_checked");
+  await capture(page, testInfo, "8-aside");
+});
+
+test("the hand-over fits the smallest window", async ({ page }, testInfo) => {
+  await page.setViewportSize(SMALLEST_WINDOW);
+  await openReview(page, "en", readsAll);
+  await expect(page.getByTestId("review-handover-start")).toBeInViewport();
+  await capture(page, testInfo, "9-smallest");
+  await page.getByTestId("review-handover-start").click();
+  await expect(heap(page, "wrong")).toBeVisible({ timeout: 30_000 });
+  await capture(page, testInfo, "10-smallest-after");
+});

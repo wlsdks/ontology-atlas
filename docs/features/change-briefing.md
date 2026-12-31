@@ -109,6 +109,16 @@ the questions that can be told are still asked.
   and End choose, and Enter goes into the question. At its foot stand the two things it cannot hold yet, that no code
   could be compared and when the nightly check last finished, each with its next step; what that check found follows the
   questions.
+- **An agent reads them first** (`ui/recheck/agent/`, `docs/specs/2026-12-31-review-read-by-an-agent-first.md`): from three questions on, a card over the
+  list hands them to Claude Code in one press and says what goes to its service. It reads ten a run
+  (`src/views/library/lib/rounds/recheck-handover.ts`), each run's results come as it ends, and the person may go on answering, leave or stop it.
+  The questions then stand as **No longer right**, **Cannot tell** and what no agent read, and the tab counts these alone. What it called accurate is
+  marked and folded under **Nothing wrong after this change**, for a week, each with its reason and **Undo, I will look**. A reading counts only
+  while document and code are the ones it was made of (`model/use-agent-readings.ts`).
+- **A proposed correction** is drawn in the document (`src/widgets/docs-vault/lib/viewer/drawn-edits.ts`), the old words struck through beside the new, and the
+  document opens there; one in a heading or a table stands over the text. **Correct it like this** writes those words and the mark in one commit, **Write it
+  myself** the person's own, and Undo takes both back. A second agent that never saw the first one's reason looks for what makes the new words
+  false (`src/features/library-rounds/model/recheck-second-reader.ts`): where it doubts them, its reason stands in the place of the button.
 - **An open question and a changed document** stand in the document, which is drawn whole by the same reader as its own
   page (`src/widgets/docs-vault/ui/asked/AskedDocument.tsx`, which Needs you shares): "is it right as it is now?" under the
   title of one that changed after it was checked. The column is the
@@ -204,12 +214,14 @@ right**.
   **No longer right** opens again; it and Escape close the field. **See the conversation** stands there once a correction ended, since
   why it did not go stands in the conversation alone. Decision `2026-12-28-answers-are-written-where-they-are-asked`.
 - **Still right where code moved** adds one line to the document and commits it, never on the remote's default
-  branch. With that branch checked out **Ask an agent for a branch** stands in its place, and while Git can make no
-  commit the way to the Git screen does, each with the reason under it (`ui/recheck/HoldNote.tsx`); an answer that needs no commit shows no such line. Where only a name and email for the commit are
+  branch. With that branch checked out it is committed on the local branch `atlas/recheck`, without a checkout
+  (`src-tauri/crates/document-recheck/src/recheck/aside.rs`): the files, the index and the checked-out branch stay as they are, and the
+  document is not asked about again while `HEAD` has the text it was answered on. How many were answered there stands at the foot of the list or
+  under "nothing is left", with **Ask to merge**, which leaves a request in the map's conversation for the person to read and send
+  (`ui/recheck/agent/AsideLine.tsx`). A branch of that name with a commit Atlas did not make, or open in a worktree, is not written to. While Git can make no
+  commit the way to the Git screen stands in the place of the answer, with the reason under it (`ui/recheck/HoldNote.tsx`); an answer that needs no commit shows no such line. Where only a name and email for the commit are
   missing, the press opens the Git screen's two fields, and once they are set the same answer is given
-  (`ui/recheck/NameForAnswer.tsx`). No screen switches a branch,
-  so **Ask an agent for a branch** leaves a request in the map's
-  conversation for the person to read and send; a branch switched there or in a terminal is seen when the
+  (`ui/recheck/NameForAnswer.tsx`). A branch switched in a terminal is seen when the
   window is focused again, or within a minute.
 - **Still right where the document changed**, and **Right without the file** where the cited file is gone, is the Documents view's own press
   (`useReviewMark`): it writes the date and time of the review and does not commit. The line under each press says in the same

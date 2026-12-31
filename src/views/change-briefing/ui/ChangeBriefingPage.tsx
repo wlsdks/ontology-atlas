@@ -5,6 +5,7 @@ import type { VaultDoc } from '@/entities/docs-vault';
 import { useLocalVaultActions, useLocalVaultState, useReviewMark, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { useBoundCodeFolder } from '@/features/harness-report';
 import { projectSlugsOfDocs } from '@/features/project-source-binding';
+import { useScheduledStage } from '@/features/work-run';
 import type { SchedulesRunnerValue } from '@/features/library-rounds';
 import { cutHistories, useOpenFolderRoot } from '@/features/vault-ontology';
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
@@ -61,6 +62,7 @@ import { useOpeningTab } from '../model/use-opening-tab';
 import { useReviewSteps, type StepAddress } from '../model/use-review-steps';
 import { useCorrectedRows } from '../model/use-corrections';
 import { useRecheckBoard } from '../model/use-recheck-board';
+import { useAgentReadings } from '../model/use-agent-readings';
 import { useReviewQueue } from '../model/use-review-queue';
 import { asksNow } from './recheck/asks-now';
 import { ChangeDigest, EmptyDigest, type DigestSelection } from './digest/ChangeDigest';
@@ -158,10 +160,11 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
   const reviews = useReviewMark();
   const recheck = useRecheck(runner);
   const board = useRecheckBoard(recheck.recheck, reviews, recheck.availability === 'measured' && !recheck.unread, useCorrectedRows(useOpenFolderRoot()));
-  const listRead = !recheck.reading && !board.readingCauses;
-  const queue = useReviewQueue(board, listRead);
+  const agent = useAgentReadings(runner);
+  const listRead = !recheck.reading && !board.readingCauses && agent.isRead;
+  const queue = useReviewQueue(board, listRead, agent);
   const askedConcepts = useMemo(() => new Set(queue.heaps.flatMap(({ questions }) => questions.map(({ key }) => key))), [queue.heaps]);
-  const recheckTab = useRecheckTabLabel(recheck, board.triage.total);
+  const recheckTab = useRecheckTabLabel(recheck, board.triage.total - (queue.heaps.find(({ name }) => name === 'unread')?.questions.length ?? 0));
   /*
    * The page opens on To review (decision 11505f44); Merged is the evidence behind it, two tabs over.
    * With no tab chosen and nothing to ask there, it opens on Merged, which begins with the last work
@@ -201,6 +204,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
   } : null);
   const tab = addressedTab ?? (steps.key !== null ? 'merged' : addressedRead ? 'recheck' : chosenTab ?? opening);
   const showsRecheck = hasTabs && tab === 'recheck';
+  useScheduledStage('review', showsRecheck);
   const showsUnverified = hasTabs && tab === 'unverified';
   useKeepsOwnTalk(showsUnverified);
   const isOpening = hasTabs && tab === null;
@@ -581,7 +585,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
     <WaitStage mark="reading" delayed data-testid="changes-opening" className={PAGE_WAIT_LIFT} title={t('recheck.listReading')} />
   </div>;
   const recheckPanel = isOpening ? openingPanel : <div role="tabpanel" id="changes-tabpanel-recheck" aria-labelledby="changes-tab-recheck" className={isAsking ? 'flex min-h-0 flex-1 flex-col' : cn(PAGE_FRAME, 'flex flex-1 flex-col pt-0 md:pt-0')}>
-    <RecheckSection reading={recheck} board={board} queue={queue} addressedRead={addressedRead} list={questionList} listId={questionListId} onOpenFolder={vault.example ? null : () => void openFolder()} onSeeMerged={() => chooseTab('merged')} />
+    <RecheckSection reading={recheck} board={board} queue={queue} agent={agent} runner={runner} addressedRead={addressedRead} list={questionList} listId={questionListId} onOpenFolder={vault.example ? null : () => void openFolder()} onSeeMerged={() => chooseTab('merged')} />
   </div>;
   /* Merged's panel, named by its tab only when the page has tabs. */
   const mergedPanel = hasTabs ? { role: 'tabpanel', id: 'changes-tabpanel-merged', 'aria-labelledby': 'changes-tab-merged' } : {};

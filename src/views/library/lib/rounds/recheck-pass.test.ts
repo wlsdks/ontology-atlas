@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { RoundPassEntry } from "@/entities/library-round";
-import { RECHECK_MAX_SENT_BYTES, recheckBasis, type RecheckCandidate } from "@/features/library-rounds";
+import { RECHECK_MAX_SENT_BYTES, leftBefore, recheckBasis, type RecheckCandidate } from "@/features/library-rounds";
 import type { RecheckCommitResult, RecheckGitState } from "@/shared/lib/git/tauri-recheck";
 
 import { buildRecheckPassEntry, refusedLastCommit, runRecheckPass, type RecheckPassPorts, type RecheckTurn } from "./recheck-pass";
@@ -13,7 +13,7 @@ const HEAD = "a".repeat(40);
 const doc = (title: string) => `---\nkind: capability\ntitle: ${title}\nevidence:\n  - src/${title}.ts\n---\n\n${title} body.\n`;
 
 function candidate(slug: string, at: string, moved = [`src/${slug.split("/")[1]}.ts`]): RecheckCandidate {
-  return { slug, path: `${slug}.md`, source: null, comparedFrom: `c-${slug}`, docChangedAt: at, moved, earlierNames: {}, basis: recheckBasis(`c-${slug}`, moved.map((path) => ({ path, commit: "x" }))) };
+  return { slug, path: `${slug}.md`, source: null, comparedFrom: `c-${slug}`, docChangedAt: at, moved, row: { document: `${slug}.md`, commit: "x", path: moved[0]!, source: null }, earlierNames: {}, basis: recheckBasis(`c-${slug}`, moved.map((path) => ({ path, commit: "x" }))) };
 }
 
 const ready: RecheckGitState = { repository: true, repoRoot: "/repo", head: HEAD, branch: "work", remoteDefault: "main", hold: null };
@@ -38,9 +38,65 @@ function ports(overrides: Partial<RecheckPassPorts> = {}, candidates = [candidat
   return { ...base, ...overrides };
 }
 
+const corrected = (edits: unknown) => answer([{ slug: "capabilities/pay", verdict: "accurate" }, { slug: "capabilities/ship", verdict: "outdated", reason: "ships twice", edits }]);
+
 const input = (port: RecheckPassPorts, overrides: Partial<Parameters<typeof runRecheckPass>[0]> = {}) => ({
   ports: port, roundId: "r1", limit: 10, trigger: "clock" as const, passId: "p1", vaultRoot: "/repo/docs", locale: "en",
-  agentReady: true, previous: [] as RoundPassEntry[], raised: new Set<string>(), ...overrides,
+  agentReady: true, previous: [] as RoundPassEntry[], parked: new Map<string, string>(), raised: new Set<string>(), ...overrides,
+});
+
+describe("the corrections of a recheck run", () => {
+  const edits = [{ passage: "ship body.", replacement: "ship body, twice." }];
+
+  it("are read again by an agent that does not see the first one's reason, and wait beside their document", async () => {
+    const agentTurn = vi.fn<RecheckPassPorts["agentTurn"]>()
+      .mockResolvedValueOnce(turnWith(corrected(edits)))
+      .mockResolvedValueOnce(turnWith(`\`\`\`json\n{"checks":[{"id":1,"holds":false,"reason":"Only src/ship.ts does"}]}\n\`\`\``));
+    const port = ports({ agentTurn });
+    const result = await runRecheckPass(input(port));
+    expect(agentTurn).toHaveBeenCalledTimes(2);
+    expect(agentTurn.mock.calls[1]![0]).not.toContain("ships twice");
+    expect(result.agentTurns).toBe(2);
+    expect(result.recheck.concepts[1]).toMatchObject({ outcome: "outdated", reason: "ships twice", edits: [{ ...edits[0], check: "doubted", doubt: "Only src/ship.ts does" }] });
+    expect(vi.mocked(port.commit).mock.calls[0]![0].documents.map(({ path }) => path)).toEqual(["capabilities/pay.md"]);
+  });
+
+  it("stay unchecked when the second agent does not finish, and the marks are committed all the same", async () => {
+    const agentTurn = vi.fn<RecheckPassPorts["agentTurn"]>().mockResolvedValueOnce(turnWith(corrected(edits))).mockResolvedValueOnce(turnWith("", { failed: true, reply: null }));
+    const result = await runRecheckPass(input(ports({ agentTurn })));
+    expect(result.outcome).toBe("rechecked");
+    expect(result.recheck.commit).toBe("b".repeat(40));
+    expect(result.recheck.concepts[1]!.edits).toMatchObject([{ check: "unchecked" }]);
+  });
+
+  it("are left out where the document does not say the passage once", async () => {
+    const agentTurn = vi.fn<RecheckPassPorts["agentTurn"]>(async () => turnWith(corrected([{ passage: "not there", replacement: "x" }])));
+    const result = await runRecheckPass(input(ports({ agentTurn })));
+    expect(agentTurn).toHaveBeenCalledTimes(1);
+    expect(result.recheck.concepts[1]!.edits ?? []).toEqual([]);
+  });
+});
+
+describe("code that moves while the agent reads", () => {
+  const part = (document: string) => ({ document, source: null, head: HEAD, codeHead: HEAD, files: [], movedTo: null, isListed: true });
+  const standing = (documents: string[]) => ({ ...ready, standing: { parts: documents.map(part) } }) as unknown as RecheckGitState;
+
+  it("is judged by document at the commit, so an answer given meanwhile stops nothing", async () => {
+    const now = "c".repeat(40);
+    const gitState = vi.fn<RecheckPassPorts["gitState"]>()
+      .mockResolvedValueOnce(ready).mockResolvedValueOnce(standing(["capabilities/pay.md", "capabilities/ship.md"])).mockResolvedValue({ ...ready, head: now });
+    const port = ports({ gitState });
+    await runRecheckPass(input(port));
+    expect(vi.mocked(port.commit).mock.calls[0]![0]).toMatchObject({ expectedHead: now, seen: [{ document: "capabilities/pay.md", head: HEAD }] });
+  });
+
+  it("is judged by HEAD alone where Git did not say what each document stands on", async () => {
+    const port = ports();
+    await runRecheckPass(input(port));
+    const call = vi.mocked(port.commit).mock.calls[0]![0];
+    expect(call.expectedHead).toBe(HEAD);
+    expect(call.seen).toBeUndefined();
+  });
 });
 
 describe("a recheck run", () => {
@@ -178,10 +234,10 @@ describe("a recheck run", () => {
     };
     const undo: RoundPassEntry = { ...run, id: "u1", written: [pay.path], recheck: { concepts: [], sentBytes: 0, waiting: 0, skippedUncommitted: 0, ignored: 0, undoOf: "p1", undone: [pay.path] } };
     const marked = ports({}, [pay]);
-    await runRecheckPass(input(marked, { previous: [run] }));
+    await runRecheckPass(input(marked, { parked: leftBefore([run], "r1") }));
     expect(marked.agentTurn).toHaveBeenCalledTimes(1);
     const undone = ports({}, [pay]);
-    await runRecheckPass(input(undone, { previous: [run, undo] }));
+    await runRecheckPass(input(undone, { parked: leftBefore([run, undo], "r1") }));
     expect(undone.agentTurn).not.toHaveBeenCalled();
   });
 

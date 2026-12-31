@@ -92,9 +92,6 @@
     "allSettled": "All settled. No document is older than the code it cites.",
     "seeMerged": "See what was merged",
     "documentSays": "What the document says",
-    "holdBranch": "“Still right” cannot be saved on {branch}.",
-    "holdBranchAsk": "Ask an agent for a branch",
-    "holdBranchPrompt": "The repository that holds this folder is on {branch}, its default branch. Start a new working branch from here and switch to it. Keep any uncommitted changes as they are, and do not edit a file, commit or push. Tell me the new branch's name when it is done.",
     "holdGit": "This cannot be saved now. {reason}",
     "heldBranch": "Not marked: {branch} is the remote's default branch, and Atlas commits a mark only on a working branch.",
     "heldGit": "Not marked. {reason}",
@@ -128,7 +125,16 @@
     "uncommitted": "This document has edits that are not committed. Commit them first, then you can mark it as still right.",
     "unmarkable": "The head of this document takes no line for the commit you checked, so it was left as it is. Open it to check.",
     "openInGit": "See this document in Git",
-    "openInGitLabel": "See the document of {concept} in Git"
+    "openInGitLabel": "See the document of {concept} in Git",
+    "aside": {
+      "count": "{count, plural, one {# document} other {# documents}} answered",
+      "where": "Committed on the branch {branch}, so that the default branch stays as it is.",
+      "ask": "Ask to merge",
+      "askTitle": "Drafts a request to merge them the way this repository does. You read it and send it.",
+      "prompt": "The branch {branch} holds commits that check {count, plural, one {# ontology document} other {# ontology documents}} against the code. Leave the current checkout as it is and bring them into the default branch the way this repository takes changes. If it uses pull requests, open one and give me the link. If there is a conflict, stop and ask me.",
+      "foreign": "The branch {branch} holds commits Atlas did not make, so nothing was saved there. Rename or merge that branch, then try again.",
+      "open": "The branch {branch} is open in the worktree {folder}, so nothing can be saved there. Switch that worktree to another branch, then try again."
+    }
   },
   "review": {
     "asks": "Is the description of “{concept}” still right for the code today?",
@@ -172,7 +178,10 @@
       "small": "Small change",
       "tidy": "Tidy-up commits only",
       "large": "Large change",
-      "other": "No lines cited"
+      "other": "No lines cited",
+      "wrong": "No longer right",
+      "unsure": "Cannot tell",
+      "unread": "Not read yet"
     },
     "notSure": "Not sure, next question",
     "notSureShort": "Not sure",
@@ -229,6 +238,63 @@
         "command": "A command another conversation started may still be running. You can send it once that ends or you press Stop.",
         "unread": "The document could not be read, so nothing was sent. Your words are kept.",
         "noAgent": "No agent is connected to correct the document. Your words stay while you connect one."
+      }
+    },
+    "nothingYet": "The agent is still reading",
+    "reading": {
+      "wrong": "The agent would correct it as below.",
+      "wrongNoEdit": "The agent found this description no longer right, and named no words to change.",
+      "unsure": "The agent could not tell whether this description is right."
+    },
+    "correction": {
+      "accept": "Correct it like this",
+      "acceptNote": "Puts the green words in the document and commits it.",
+      "keep": "The description is right",
+      "own": "Write it myself",
+      "ownNote": "Puts your own words in the document and commits it.",
+      "doubted": "Another agent doubted this wording",
+      "unchecked": "This wording had no second check. Look at the code and write it yourself.",
+      "now": "Now: {passage}",
+      "field": "The corrected words",
+      "save": "Correct it",
+      "done": "Corrected “{concept}” and committed it."
+    },
+    "handover": {
+      "title": "You need not read all {count, number}",
+      "body": "An agent reads them first and leaves you only what is wrong or what it cannot tell.",
+      "press": "Have {agent} read them first",
+      "again": "Have {agent} go on",
+      "sends": "{count, number} descriptions and the code that changed go to the service {agent} is connected to. It rewrites nothing.",
+      "otherRuns": "You can hand them over once the schedule “{name}” has ended.",
+      "begins": "{agent} has begun to read",
+      "progress": "{read, number} read, {left, number} left",
+      "stopping": "Stopping…",
+      "stop": "Stop",
+      "connect": "Connect an agent",
+      "noAgent": "To read them first, Claude Code has to be signed in on this computer.",
+      "left": "{count, plural, one {# is} other {# are}} still unread.",
+      "cut": {
+        "stopped": "Reading was stopped",
+        "no-agent": "It stopped: no agent could be used",
+        "hold": "It stopped: what was checked could not be saved",
+        "unreadable": "It stopped: the agent’s answer could not be read",
+        "not-saved": "It stopped: what was checked could not be committed",
+        "failed": "The agent did not finish"
+      }
+    },
+    "confirmed": {
+      "title": "Nothing wrong after this change",
+      "kicker": "An agent read it against the code that changed",
+      "noReason": "This change made no sentence wrong",
+      "read": "Read against {file}{count, plural, =1 {} other {, one of {count, number} files}}",
+      "undo": "Undo, I will look",
+      "undoing": "Undoing…",
+      "undoNote": "Takes the mark out and makes it a question again. Sentences about code that did not change were not checked.",
+      "next": "Next",
+      "notUndone": {
+        "busy": "You can undo it once the other run has ended.",
+        "gone": "The commit of this mark is not on this branch, so it cannot be undone.",
+        "changed": "The document changed since, so it was left as it is."
       }
     }
   },

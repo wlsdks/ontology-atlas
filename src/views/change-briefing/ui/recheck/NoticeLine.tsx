@@ -26,7 +26,7 @@ export function NoticeLine({ notice, className }: { notice: BoardNotice | { kind
       case 'disk-differs':
         return t('diskDiffers', { names: notice.names.join(', ') });
       case 'held':
-        return notice.reason === 'branch' ? t('heldBranch', { branch: notice.detail }) : t('heldGit', { reason: gitHold(notice.detail) });
+        return notice.reason === 'branch' ? t('heldBranch', { branch: notice.detail }) : t('heldGit', { reason: gitHold(notice) });
       case 'head-moved':
         return t('headMoved');
       case 'waits':
@@ -38,7 +38,7 @@ export function NoticeLine({ notice, className }: { notice: BoardNotice | { kind
       case 'failed':
         return t('failed', { detail: notice.detail });
       case 'undo-held':
-        return notice.reason === 'branch' ? t('undoHeldBranch', { branch: notice.detail }) : t('undoHeldGit', { reason: gitHold(notice.detail) });
+        return notice.reason === 'branch' ? t('undoHeldBranch', { branch: notice.detail }) : t('undoHeldGit', { reason: gitHold(notice) });
       case 'undo-refused':
         return t('undoRefused', { detail: notice.detail });
     }

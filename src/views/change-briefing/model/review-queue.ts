@@ -1,21 +1,32 @@
+import type { RecheckEdit, RecheckReadingOfAgent } from '@/features/library-rounds';
 import type { CitedCode } from '@/shared/contract/document-recheck';
 import type { RecheckRow } from './recheck';
 import { rowKey, type RecheckTriage } from './recheck-triage';
 
 /**
- * What a question is answered from: a person's own mark, a file that is gone, changes that only
- * tidied code, how much of the cited lines changed, or neither known.
+ * What a question is answered from: what an agent said of it (`wrong`, `unsure`), a person's own mark,
+ * a file that is gone, changes that only tidied code, how much of the cited lines changed, or neither
+ * known. `unread`: the agent has still to read it.
  */
-export type HeapName = 'decide' | 'gone' | 'tidy' | 'small' | 'large' | 'other';
+export type HeapName = 'wrong' | 'unsure' | 'unread' | 'decide' | 'gone' | 'tidy' | 'small' | 'large' | 'other';
 
-const HEAP_ORDER: readonly HeapName[] = ['decide', 'small', 'tidy', 'gone', 'large', 'other'];
+const HEAP_ORDER: readonly HeapName[] = ['wrong', 'unsure', 'decide', 'small', 'tidy', 'gone', 'large', 'other', 'unread'];
 /** Past half of its cited lines, a description is read against new code rather than a change. */
 const SMALL_CHANGE_SHARE = 0.5;
 
 export interface Question {
   key: string;
   row: RecheckRow;
+  /** What an agent said of it, while the document and its code are still the ones it read. */
+  reading: RecheckReadingOfAgent | null;
 }
+
+/** What agents said, by `documentOf`, and whether one reads the rest now. */
+export interface AgentReadings {
+  byDocument: ReadonlyMap<string, RecheckReadingOfAgent>;
+  isReading: boolean;
+}
+export const NO_READINGS: AgentReadings = { byDocument: new Map(), isReading: false };
 
 export interface Heap {
   name: HeapName;
@@ -44,13 +55,14 @@ const changedShare = ({ total, changed, added }: CitedCount) => (changed + added
 const newFirst = (one: Question, other: Question) => Number(other.row.isNew ?? false) - Number(one.row.isNew ?? false);
 
 /** The questions of the list in the order they are asked: what the last check found new, then the least to read, in each heap. O(rows log rows). */
-export function reviewHeaps(triage: RecheckTriage, cited: CitedByDocument): Heap[] {
+export function reviewHeaps(triage: RecheckTriage, cited: CitedByDocument, readings: AgentReadings = NO_READINGS): Heap[] {
   const heaps = new Map<HeapName, { question: Question; share: number }[]>(HEAP_ORDER.map((name) => [name, []]));
   for (const { tier, groups } of [triage.first, triage.tidy]) {
     for (const row of groups.flatMap((group) => group.rows)) {
+      const reading = readings.byDocument.get(documentOf(row) ?? '') ?? null;
       const count = citedCount(cited.get(documentOf(row) ?? ''));
       const share = count === null ? 0 : changedShare(count);
-      heaps.get(heapOf(row, tier === 'tidy', count))!.push({ question: { key: rowKey(row), row }, share });
+      heaps.get(agentHeapOf(row, reading, readings.isReading) ?? heapOf(row, tier === 'tidy', count))!.push({ question: { key: rowKey(row), row, reading }, share });
     }
   }
   return HEAP_ORDER.flatMap((name) => {
@@ -59,6 +71,17 @@ export function reviewHeaps(triage: RecheckTriage, cited: CitedByDocument): Heap
     return [{ name, questions: asked.sort((one, other) => newFirst(one.question, other.question) || one.share - other.share).map(({ question }) => question) }];
   });
 }
+
+/** `null` where no agent's word sorts the row: it asks about more than its code, or a person took the mark back. */
+function agentHeapOf(row: RecheckRow, reading: RecheckReadingOfAgent | null, isReading: boolean): HeapName | null {
+  if (row.reason !== 'stale' || row.pathGone) return null;
+  if (reading === null) return isReading ? 'unread' : null;
+  if (reading.concept.outcome === 'outdated') return 'wrong';
+  return reading.concept.outcome === 'left' ? 'unsure' : null;
+}
+
+/** What an agent would write in the question's document; none where it found no words to change. */
+export const editsOf = ({ reading }: Question): readonly RecheckEdit[] => (reading?.concept.outcome === 'outdated' ? reading.concept.edits ?? [] : []);
 
 function heapOf(row: RecheckRow, onlyTidied: boolean, count: CitedCount | null): HeapName {
   if (row.reason !== 'stale') return 'decide';

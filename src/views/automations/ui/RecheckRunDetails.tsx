@@ -42,7 +42,7 @@ export function useRecheckLead(): (entry: RoundPassEntry, recheck: RecheckRecord
     if (recheck.error === 'commit-held') {
       const hold = recheck.hold;
       if (hold?.reason === 'branch') return { text: t('commitHeldBranch', { branch: hold.detail }), warning: true };
-      return { text: t('commitHeldGit', { reason: gitHold(hold?.detail) }), warning: true };
+      return { text: t('commitHeldGit', { reason: gitHold(hold) }), warning: true };
     }
     if (recheck.error === 'commit-rewritten') {
       const [rewritten, diskDiffers] = [recheck.rewritten ?? [], recheck.diskDiffers ?? []];
@@ -56,7 +56,7 @@ export function useRecheckLead(): (entry: RoundPassEntry, recheck: RecheckRecord
       const detail = recheck.hold.detail;
       if (recheck.hold.reason === 'branch') return { text: t('heldBranch', { branch: detail }), warning: true };
       if (recheck.hold.reason === 'refused') return { text: t('heldRefused'), warning: true, raw: detail };
-      return { text: t('heldGit', { reason: gitHold(detail) }), warning: true };
+      return { text: t('heldGit', { reason: gitHold(recheck.hold) }), warning: true };
     }
     if (recheck.error === 'reply-unreadable') return { text: t('replyUnreadable'), warning: true };
     if (recheck.error === 'head-moved') return { text: t('headMoved'), warning: true };
@@ -157,7 +157,7 @@ export function RecheckResults({ entry, recheck, ledger, onUndo }: {
     const skipped = result.skipped.map((path) => t('undo.skipped', { document: path })).join(' ');
     if (result.outcome === 'gone') return { text: t('undo.gone'), warning: true };
     if (result.outcome === 'held') {
-      const text = result.hold?.reason === 'branch' ? t('undo.heldBranch', { branch: result.hold.detail }) : t('undo.heldGit', { reason: gitHold(result.hold?.detail) });
+      const text = result.hold?.reason === 'branch' ? t('undo.heldBranch', { branch: result.hold.detail }) : t('undo.heldGit', { reason: gitHold(result.hold) });
       return { text: [text, skipped].filter(Boolean).join(' '), warning: true };
     }
     if (result.outcome === 'refused') return { text: [t('undo.failed'), skipped].filter(Boolean).join(' '), warning: true, raw: result.detail };

@@ -12,10 +12,11 @@ import { RowDisclosure } from '@/shared/ui/controls/row-disclosure';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import type { RecheckRow } from '../../model/recheck';
 import { canMarkChecked, canMarkStillTrue, rowKey, rowScope } from '../../model/recheck-triage';
-import type { Heap, Question } from '../../model/review-queue';
+import { editsOf, type Heap, type Question } from '../../model/review-queue';
 import { useShownTurn } from '@/widgets/agent-talk-panel';
 import { forgetCorrection, isStanding, useCorrectionOf, useRunningCorrections } from '../../model/use-corrections';
 import type { RecheckBoard } from '../../model/use-recheck-board';
+import { AcceptCorrection, OwnWords } from './agent/ProposedCorrection';
 import { ANSWER_NOTE } from './answer-note';
 import { GUTTER, ONLY_NARROW, ONLY_WIDE } from './code-question-layout';
 import { Correction } from './Correction';
@@ -45,8 +46,11 @@ const LAYOUT = {
 /** Under the way to the next question, on the line of the notes; on a line of its own where that column is narrow. */
 const TIDIED = '@min-[60rem]/code:col-start-3 @min-[60rem]/code:row-start-1 @min-[60rem]/code:self-end @min-[60rem]/code:justify-self-end @max-[60rem]/code:col-span-full @max-[60rem]/code:justify-self-start @max-[60rem]/code:mt-1.5';
 
+/** Beside a proposed correction: accept it, keep the text, write it oneself, and the way on. */
+const FOUR_SLOTS = 'grid-cols-[repeat(3,minmax(0,16rem))_minmax(0,1fr)] @max-[60rem]/code:grid-cols-2';
+
 /** The two answers to one question, each with what it does under it, and what an answer opens. */
-export function AnswerColumn({ question: { key, row }, heap, board, code, isReading, onSkip, onUndone, isInText = false }: {
+export function AnswerColumn({ question, heap, board, code, isReading, onSkip, onUndone, isInText = false }: {
   question: Question;
   heap: Heap;
   board: RecheckBoard;
@@ -59,6 +63,9 @@ export function AnswerColumn({ question: { key, row }, heap, board, code, isRead
   /** Inside a document's text, where what an answer opens follows the answers. */
   isInText?: boolean;
 }) {
+  const { key, row } = question;
+  const edits = editsOf(question);
+  const hasEdits = edits.length > 0;
   const t = useTranslations('changeBriefing.review');
   const recheck = useTranslations('changeBriefing.recheck');
   const rootPath = useOpenFolderRoot();
@@ -86,6 +93,11 @@ export function AnswerColumn({ question: { key, row }, heap, board, code, isRead
     if (isMark) board.settle(scope, [row], place);
     else board.check(row, isFileGone(row) ? recheck('checkedGone') : undefined);
   };
+  const correct = (words: typeof edits | Parameters<RecheckBoard['correct']>[1]) => {
+    if (!waits) board.correct(row, words, place);
+  };
+  /** The document takes a change now: nothing of the person's waits in it, and Git can commit. */
+  const takesChange = board.hold === null && !board.uncommitted.has(row.docSlug ?? '');
   const press = () => {
     if (!wantsName) return answer();
     setWrong({ key, isOpen: false });
@@ -109,7 +121,8 @@ export function AnswerColumn({ question: { key, row }, heap, board, code, isRead
 
   const opened = <div data-testid="review-opened" className={layout.opened}>
     <RowDisclosure key={`fix:${key}`} id={`review-fix:${key}`} open={isWrong}>
-      {row.docSlug === null ? null : <Correction row={row} docSlug={row.docSlug} code={code} mustCommit={isMark && board.uncommitted.has(row.docSlug)} onLeave={leaveWrong} />}
+      {row.docSlug === null ? null : hasEdits && !isHeldOpen ? <OwnWords key={key} memoryKey={`review-own-words:${rootPath}:${question.reading!.runId}:${row.docSlug}`} edits={edits} isBusy={board.busy.has(scope)} isWaiting={waits} onSave={correct} />
+        : <Correction row={row} docSlug={row.docSlug} code={code} mustCommit={isMark && board.uncommitted.has(row.docSlug)} onLeave={leaveWrong} />}
     </RowDisclosure>
     <RowDisclosure key={`name:${key}`} id={`review-name:${key}`} open={isNaming}>
       {rootPath === null ? null : <NameForAnswer key={scope} vaultPath={rootPath} onNamed={answer} onCancel={cancelNaming} />}
@@ -118,18 +131,19 @@ export function AnswerColumn({ question: { key, row }, heap, board, code, isRead
       <PressReceipts board={board} onUndone={onUndone} askedAbove={scope} />
     </RowDisclosure>
   </div>;
-  const skip = onSkip === null ? null : <button type="button" data-testid="review-skip" aria-label={t('notSure')} onClick={onSkip} className={controlClass({ shape: 'link', size: 'lg', tone: 'secondary', hoverInk: 'strong', className: cn('whitespace-nowrap', !isInText && 'col-start-3 row-start-1 h-10 justify-self-end') })}>
+  const skip = onSkip === null ? null : <button type="button" data-testid="review-skip" aria-label={t('notSure')} onClick={onSkip} className={controlClass({ shape: 'link', size: 'lg', tone: 'secondary', hoverInk: 'strong', className: cn('whitespace-nowrap', !isInText && (hasEdits ? 'h-10 justify-self-end @max-[60rem]/code:justify-self-start' : 'col-start-3 row-start-1 h-10 justify-self-end')) })}>
     {isInText ? t('notSure') : <><span className={ONLY_WIDE}>{t('notSure')}</span><span className={ONLY_NARROW}>{t('notSureShort')}</span></>}
   </button>;
   const tidied = <AllTidied heap={heap} board={board} rootPath={rootPath} place={place} className={isInText ? undefined : TIDIED} />;
-  const slots = <div className={layout.slots}>
+  const slots = <div className={cn(layout.slots, hasEdits && FOUR_SLOTS)}>
     {board.canWrite ? <>
-      <StillRight ref={rightButton} row={row} board={board} isWaiting={waits} isNaming={isNaming} wantsName={wantsName} onPress={press} />
+      {hasEdits && takesChange ? <AcceptCorrection edits={edits} isBusy={board.busy.has(scope)} isWaiting={waits} onAccept={() => correct(edits)} /> : null}
+      <StillRight ref={rightButton} says={hasEdits ? t('correction.keep') : undefined} row={row} board={board} isWaiting={waits} isNaming={isNaming} wantsName={wantsName} onPress={press} />
       {row.docSlug === null ? null : <div className="min-w-0">
-        <Button ref={wrongButton} variant="outline" size="md" data-testid="review-wrong" aria-expanded={isWrong} disabled={isHeldOpen} aria-label={t('noLabel', { concept: row.name })} className={cn(WIDE, isWrong && 'border-[color:var(--color-text-primary)]')} onClick={() => openWrong(!isWrong)}>
-          <X size={ICON_SIZE.md} aria-hidden />{t('no')}
+        <Button ref={wrongButton} variant="outline" size="md" data-testid="review-wrong" aria-expanded={isWrong} disabled={isHeldOpen} aria-label={hasEdits ? undefined : t('noLabel', { concept: row.name })} className={cn(WIDE, isWrong && 'border-[color:var(--color-text-primary)]')} onClick={() => openWrong(!isWrong)}>
+          {hasEdits ? t('correction.own') : <><X size={ICON_SIZE.md} aria-hidden />{t('no')}</>}
         </Button>
-        <p className={ANSWER_NOTE}>{t('noNote')}</p>
+        <p className={ANSWER_NOTE}>{t(hasEdits ? 'correction.ownNote' : 'noNote')}</p>
       </div>}
     </> : <p data-testid="review-read-only" className="col-span-2 flex min-h-10 items-center text-body text-[color:var(--color-text-secondary)] [word-break:keep-all] @max-[36rem]/pane:col-span-1">{t('exampleReadOnly')}</p>}
     {isInText ? null : <>{skip}{tidied}</>}
@@ -140,8 +154,10 @@ export function AnswerColumn({ question: { key, row }, heap, board, code, isRead
 }
 
 /** Still right, or what stands in its place while it cannot be given. */
-function StillRight({ ref, row, board, isWaiting, isNaming, wantsName, onPress }: {
+function StillRight({ ref, says: ownWords, row, board, isWaiting, isNaming, wantsName, onPress }: {
   ref: React.Ref<HTMLButtonElement>;
+  /** In place of the usual answer. */
+  says?: string;
   row: RecheckRow;
   board: RecheckBoard;
   isWaiting: boolean;
@@ -166,7 +182,7 @@ function StillRight({ ref, row, board, isWaiting, isNaming, wantsName, onPress }
   if (isMark && board.hold === null && board.uncommitted.has(row.docSlug!)) return <UncommittedNote docSlug={row.docSlug!} concept={row.name} />;
   if (isMark && board.hold !== null && !wantsName) return <HoldNote hold={board.hold} docSlug={row.docSlug!} concept={row.name} />;
   const isGone = isFileGone(row);
-  const says = t(isGone ? 'yesWithoutFile' : 'yes');
+  const says = ownWords ?? t(isGone ? 'yesWithoutFile' : 'yes');
   return <div className="min-w-0">
     <Button ref={ref} variant="outline" size="md" data-testid="review-still-right" className={WIDE} busy={isMark ? board.busy.has(rowScope(row)) : board.checking} busyLabel={saving} waiting={isWaiting && !wantsName}
       aria-expanded={wantsName ? isNaming : undefined} aria-label={recheck('stillTrueLabel', { concept: row.name, answer: says })} onClick={onPress}>

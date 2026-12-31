@@ -5,7 +5,7 @@ import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import type { RecheckRow } from './recheck';
 import type { RecheckBoard } from './use-recheck-board';
 import { useCitedCounts } from './use-cited-code';
-import { isAnswered, openingQuestion, questionAfter, reviewHeaps, type CitedByDocument, type Heap, type Question } from './review-queue';
+import { isAnswered, openingQuestion, questionAfter, reviewHeaps, type AgentReadings, type CitedByDocument, type Heap, type Question } from './review-queue';
 
 export interface ReviewQueue {
   heaps: readonly Heap[];
@@ -31,11 +31,11 @@ const questionsOf = (heaps: readonly Heap[]) => heaps.flatMap((heap) => heap.que
  * visit takes its first one only when `isListRead`: the rows, what changed behind each and what the
  * last check found new are all known, and so is the group each row sorts into. The one taken stays.
  */
-export function useReviewQueue(board: RecheckBoard, isListRead: boolean): ReviewQueue {
+export function useReviewQueue(board: RecheckBoard, isListRead: boolean, readings: AgentReadings): ReviewQueue {
   const { triage } = board;
   const rows = useMemo<RecheckRow[]>(() => [triage.first, triage.tidy].flatMap(({ groups }) => groups.flatMap((group) => group.rows)), [triage]);
   const { cited, isRead } = useCitedCounts(rows);
-  const heaps = useMemo(() => reviewHeaps(triage, cited), [triage, cited]);
+  const heaps = useMemo(() => reviewHeaps(triage, cited, readings), [triage, cited, readings]);
   const [chosen, setChosen] = useArrivalMemory<string | null>(`${useVaultSessionIdentityScope()}:recheck-chosen`, null);
   const [stood, setStood] = useState<{ heaps: readonly Heap[]; key: string | null }>({ heaps, key: null });
   const listed = useMemo(() => questionsOf(heaps), [heaps]);

@@ -554,18 +554,36 @@ leftPath: string | null,
  * The document's dating commit and its files' commits, so an unchanged concept left undecided
  * is not sent again.
  */
-basis: string | null, };
+basis: string | null,
+/**
+ * The corrections the agent proposed.
+ */
+edits: Array<RecheckEdit> | null, };
 
 /**
  * How Atlas settled one concept of a recheck run.
  */
 export type RecheckConceptOutcome = "accurate" | "outdated" | "left";
 
+/**
+ * A passage of a document and what an agent would write in its place.
+ */
+export type RecheckEdit = { passage: string, replacement: string, check: RecheckEditCheck,
+/**
+ * What the second agent found, when `check` is `doubted`.
+ */
+doubt: string | null, };
+
+/**
+ * What a second agent, reading the code, said of a proposed correction.
+ */
+export type RecheckEditCheck = "holds" | "doubted" | "unchecked";
+
 export type RecheckError = "reply-unreadable" | "head-moved" | "commit-held" | "commit-refused" | "commit-rewritten" | "interrupted";
 
 export type RecheckHold = { reason: RecheckHoldReason, detail: string, };
 
-export type RecheckHoldReason = "git" | "branch" | "refused";
+export type RecheckHoldReason = "git" | "branch" | "aside" | "refused";
 
 /**
  * Why a concept was left "Not decided", when the agent's own reason is not the reason.

@@ -28,7 +28,7 @@ describe('the order questions are asked in', () => {
   });
 
   it('goes on to the next question of the heap, then back in it, then to the next heap', () => {
-    const heap = (name: Heap['name'], keys: string[]): Heap => ({ name, questions: keys.map((key) => ({ key, row: row(key) })) });
+    const heap = (name: Heap['name'], keys: string[]): Heap => ({ name, questions: keys.map((key) => ({ key, row: row(key), reading: null })) });
     const stood = [heap('small', ['a', 'b', 'c']), heap('large', ['d'])];
     const without = (...gone: string[]) => stood.map(({ name, questions }) => ({ name, questions: questions.filter(({ key }) => !gone.includes(key)) }));
     expect(questionAfter('b', stood, without('b'))?.key).toBe('c');
@@ -38,7 +38,7 @@ describe('the order questions are asked in', () => {
   });
 
   it('goes on from a question that was checked and stays listed, and to a checked one only when no other is left', () => {
-    const asked = (name: string, checkedOn?: string) => ({ key: name, row: row(name, { pathGone: true, checkedOn }) });
+    const asked = (name: string, checkedOn?: string) => ({ key: name, row: row(name, { pathGone: true, checkedOn }), reading: null });
     const stood = [{ name: 'gone' as const, questions: [asked('a'), asked('b')] }];
     const checked = [{ name: 'gone' as const, questions: [asked('a'), asked('b', '2026-12-25')] }];
     const all = [{ name: 'gone' as const, questions: [asked('a', '2026-12-25'), asked('b', '2026-12-25')] }];

@@ -12,7 +12,6 @@ vi.mock('@/shared/ui/routing/link', () => ({
 vi.mock('@tanstack/react-router', async (actual) => ({ ...(await actual<object>()), useNavigate: () => vi.fn() }));
 vi.mock('../../model/use-read-beside', () => ({ useReadBeside: () => ({ doc: null, open: vi.fn(), leave: vi.fn() }) }));
 import { LocalVaultProvider } from '@/entities/vault-session';
-import { consumeQueuedAgentChatIntent } from '@/shared/lib/agent-chat/agent-chat-intent';
 import { ownDraftKey } from '@/features/question-answer';
 import { workRuns } from '@/features/work-run';
 import type { MapCheckRecheck } from '@/features/library-rounds';
@@ -25,7 +24,7 @@ import type { RecheckReading } from '../../model/use-recheck';
 import type { RowChanges } from '../../model/recheck-changes';
 import type { CitedCode, CitedPlace } from '@/shared/contract/document-recheck';
 import { clearArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
-import type { CitedByDocument } from '../../model/review-queue';
+import { NO_READINGS, type CitedByDocument } from '../../model/review-queue';
 import { useReviewQueue } from '../../model/use-review-queue';
 import { useFoldedList } from '@/shared/lib/navigation/use-folded-list';
 import { RecheckSection } from './RecheckSection';
@@ -74,16 +73,17 @@ const allTidied = (recheck: Recheck) => new Map<string, ChangesBehind>([...every
 const NOW = new Date('2026-12-17T09:00:00Z');
 
 function boardFor(recheck: Recheck, extra: Partial<RecheckBoard> = {}, causes: ReadonlyMap<string, RecheckCauseInfo> = new Map()): RecheckBoard {
-  return { triage: triageRecheck(recheck, causes, 'en', { behind: allTidied(recheck) }), settled: 0, readingCauses: false, ungrouped: false, causesUnread: false, check: vi.fn(), uncheckOf: () => null, checking: false, steady: true, areaOf: () => 'Vault index', changesOf: () => null, presses: {}, notices: {}, busy: new Set(), awaiting: new Set(), uncommitted: new Set(), canWrite: true, hold: null, settle: vi.fn(), undo: vi.fn(), ...extra };
+  return { triage: triageRecheck(recheck, causes, 'en', { behind: allTidied(recheck) }), settled: 0, readingCauses: false, ungrouped: false, causesUnread: false, check: vi.fn(), uncheckOf: () => null, checking: false, steady: true, areaOf: () => 'Vault index', changesOf: () => null, presses: {}, notices: {}, busy: new Set(), awaiting: new Set(), uncommitted: new Set(), canWrite: true, hold: null, aside: null, settle: vi.fn(), correct: vi.fn(), undo: vi.fn(), ...extra };
 }
 
 const AROUND = { root: '/work/atlas-code', connected: false, reached: true, cited: true };
 const untoldIn = (source: CodeSource, count: number): RecheckReading['untold'] => new Map(Array.from({ length: count }, (_, at) => [`capability:untold-${at}`, source]));
+const UNREAD_BY_AGENTS = { ...NO_READINGS, confirmed: [], handover: null, cutShort: null, isRead: true };
 const onOpenFolder = vi.fn();
 function Reviewed(props: { reading: RecheckReading; board: RecheckBoard; onSeeMerged: () => void }) {
-  const queue = useReviewQueue(props.board, !props.reading.reading && !props.board.readingCauses);
+  const queue = useReviewQueue(props.board, !props.reading.reading && !props.board.readingCauses, NO_READINGS);
   const list = useFoldedList(true, '[data-review-row]');
-  return <RecheckSection {...props} queue={queue} list={list} listId="review-questions" onOpenFolder={onOpenFolder} />;
+  return <RecheckSection {...props} queue={queue} agent={UNREAD_BY_AGENTS} runner={null} list={list} listId="review-questions" onOpenFolder={onOpenFolder} />;
 }
 const view = (reading: Omit<RecheckReading, 'intact' | 'searched' | 'unreached' | 'untold' | 'unread'> & Partial<RecheckReading>, locale: 'en' | 'ko' = 'en', board: RecheckBoard = boardFor(reading.recheck), onSeeMerged = vi.fn()) => (
   <IntlProvider locale={locale} messages={locale === 'ko' ? ko : en} now={NOW} timeZone="UTC">
@@ -495,19 +495,9 @@ describe('Review', () => {
     });
   });
 
-  it('says before any press why it cannot be marked on the default branch, and drafts the request that changes it', () => {
+  it('says before any press why it cannot be marked while Git waits for something', () => {
     const { page } = parts(1);
-    const { rerender } = render(page([], { hold: { reason: 'branch', detail: 'main' } }));
-    const note = screen.getByTestId('recheck-hold');
-    expect(note).toHaveTextContent('“Still right” cannot be saved on main.');
-    expect(screen.queryByTestId('review-still-right'), 'the act stands in its place').toBeNull();
-    expect(screen.getByTestId('review-wrong')).toBeEnabled();
-    const ask = within(note).getByRole('link', { name: 'Ask an agent for a branch' });
-    ask.addEventListener('click', (event) => event.preventDefault());
-    fireEvent.click(ask);
-    expect(consumeQueuedAgentChatIntent()).toMatchObject({ mode: 'draft', prompt: expect.stringContaining('is on main, its default branch') });
-
-    rerender(page([], { hold: { reason: 'git', detail: 'merge in progress' } }));
+    const { rerender } = render(page([], { hold: { reason: 'git', detail: 'merge in progress' } }));
     expect(screen.getByTestId('recheck-hold')).toHaveTextContent(/This cannot be saved now\. \S/);
     expect(within(screen.getByTestId('recheck-hold')).getByRole('link', { name: 'See the document of part 0 in Git' })).toBeInTheDocument();
     expect(screen.queryByTestId('review-still-right')).toBeNull();
