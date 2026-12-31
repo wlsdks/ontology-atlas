@@ -503,6 +503,7 @@ fn a_rename_moves_the_note_and_its_referrers_and_reports_one_it_cannot_change() 
 fn uids_after_the_rename(
     notes: &[(&str, &str)],
     named: &[&str],
+    moves_referrers: bool,
     is_enough: impl Fn(usize) -> bool,
 ) -> Vec<ConceptUid> {
     let folder = Folder::with(notes);
@@ -532,7 +533,7 @@ fn uids_after_the_rename(
         "elements/lookup".into(),
         Vec::new(),
         folder.seen("elements/search"),
-        None,
+        Some(moves_referrers),
     ))
     .expect("renames");
     let ends = std::time::Instant::now() + std::time::Duration::from_secs(1);
@@ -553,21 +554,22 @@ fn uids_after_the_rename(
 fn a_rename_tells_an_older_ticket_which_concept_it_meant_by_each_slug_it_had() {
     let note = format!("---\nuid: {UID_A}\nslug: elements/find\nkind: element\n---\n");
     let named = ["elements/search", "elements/find"];
-    let uids = uids_after_the_rename(&[("elements/search.md", &note)], &named, |told| told == 2);
-    assert_eq!(
-        uids,
-        named.map(|slug| ConceptUid::of(slug, UID_A).expect("a uid"))
-    );
+    let meant = named.map(|slug| ConceptUid::of(slug, UID_A).expect("a uid"));
+    for moves_referrers in [true, false] {
+        let notes = [("elements/search.md", &*note)];
+        let uids = uids_after_the_rename(&notes, &named, moves_referrers, |told| told == 2);
+        assert_eq!(uids, meant);
+    }
 }
 
 #[test]
 fn a_rename_tells_no_ticket_a_uid_that_a_copy_of_the_note_has_too() {
     let note = format!("---\nuid: {UID_A}\nkind: element\n---\n");
     let notes = [("elements/search.md", &*note), ("elements/copy.md", &*note)];
-    assert_eq!(
-        uids_after_the_rename(&notes, &["elements/search"], |_| false),
-        []
-    );
+    for moves_referrers in [true, false] {
+        let uids = uids_after_the_rename(&notes, &["elements/search"], moves_referrers, |_| false);
+        assert_eq!(uids, []);
+    }
 }
 
 #[test]

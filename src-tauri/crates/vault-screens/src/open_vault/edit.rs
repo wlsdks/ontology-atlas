@@ -167,6 +167,7 @@ fn check_patch(before: &NodeFields, changes: &[KeyChange]) -> Result<(), String>
 }
 
 /// A note's new text, ready to write: everything that may refuse it has been asked.
+#[derive(Clone)]
 struct PlannedSave {
     slug: String,
     before: String,
@@ -683,7 +684,8 @@ async fn save_rename(
         .await;
     }
     reply.written.insert(0, new_slug);
-    keep_in_tickets(&root_path, &old_slug, &planned.moved);
+    let notes = planned.documents.as_ref().map(|read| &*read.documents);
+    keep_in_tickets(&root_path, &old_slug, &planned.moved, notes);
     let moved: Vec<String> = std::iter::once(old_slug)
         .chain(reply.written.iter().cloned())
         .collect();
