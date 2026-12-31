@@ -504,7 +504,9 @@ fn a_record_outside_the_chosen_folder_needs_its_worktree_to_point_back() {
 
 #[test]
 fn a_repository_says_whether_it_has_a_remote_whatever_its_name() {
-    let read = |repo: &Repo| read_within(repo, Duration::from_secs(20));
+    let read = |repo: &Repo| {
+        read_repository(&repo.main, &Agents::default(), &unhurried()).expect("repository reads")
+    };
     let alone = Repo::new("no-remote");
     assert_eq!(read(&alone).has_remote, Some(false));
     let other = Repo::new("other-remote");
