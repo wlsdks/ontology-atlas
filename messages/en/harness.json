@@ -828,7 +828,7 @@
   "noProjectBody": "A code folder is connected to a project, and this folder has no project yet. Create one, then come back here to choose the code folder.",
   "noProjectAction": "Create the first project",
   "ownFiles": {
-    "title": "What an agent reads in this folder",
+    "title": "Files agents read",
     "readEverySession": "Read at the start of every session",
     "sendsToAgentsMd": "Sends Claude Code to AGENTS.md",
     "connectsClaude": "Connects this map to Claude Code",

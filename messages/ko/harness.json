@@ -828,7 +828,7 @@
   "noProjectBody": "코드 폴더는 프로젝트에 연결하는데, 이 폴더에는 아직 프로젝트가 없어요. 하나 만든 뒤 여기로 돌아와 코드 폴더를 고르세요.",
   "noProjectAction": "첫 프로젝트 만들기",
   "ownFiles": {
-    "title": "에이전트가 이 폴더에서 읽는 것",
+    "title": "에이전트가 읽는 파일",
     "readEverySession": "세션을 시작할 때마다 읽어요",
     "sendsToAgentsMd": "Claude Code를 AGENTS.md로 보내요",
     "connectsClaude": "Claude Code에 이 지도를 연결해요",

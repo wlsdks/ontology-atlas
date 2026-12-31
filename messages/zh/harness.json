@@ -828,7 +828,7 @@
   "noProjectBody": "代码文件夹需要连接到项目，而此文件夹中还没有项目。请先创建一个，再回到这里选择代码文件夹。",
   "noProjectAction": "创建第一个项目",
   "ownFiles": {
-    "title": "智能体在此文件夹中读取的内容",
+    "title": "智能体读取的文件",
     "readEverySession": "每次开始会话时读取",
     "sendsToAgentsMd": "把 Claude Code 引到 AGENTS.md",
     "connectsClaude": "将此地图连接到 Claude Code",
