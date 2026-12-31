@@ -3,6 +3,8 @@ use git_calls::test_git::a_turn;
 use shown_changes::test_support::Scratch;
 use std::fs;
 
+mod earlier_secrets;
+
 fn git_recheck_state(vault_path: String) -> Result<RecheckGitState, String> {
     recheck_state(&vault_path)
 }
