@@ -73,8 +73,8 @@ describe('why a step failed', () => {
     expect(failureOfStep(line, returned('The person refused this.'))).toBeNull();
   });
 
-  it.each(['claude', 'codex'])('knows the words Atlas refuses with to %s', (program) => {
+  it.each([['claude', 'REFUSED', REFUSED_WITHOUT_A_REASON.slice(0, -1)], ['codex', 'NO_REASON', REFUSED_WITHOUT_A_REASON]])('knows the words Atlas refuses with to %s', (program, name, words) => {
     const answers = readFileSync(`src-tauri/crates/agent-programs/src/${program}/answer.rs`, 'utf8');
-    expect(answers).toContain(`const NO_REASON: &str = "${REFUSED_WITHOUT_A_REASON}";`);
+    expect(answers).toContain(`const ${name}: &str = "${words}";`);
   });
 });

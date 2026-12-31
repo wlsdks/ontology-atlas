@@ -26,7 +26,10 @@ fn an_answer_reaches_the_request_it_was_given_to_once_and_the_log_says_no_word_o
         press(&acts, &offer(&acts, &second, &refuse).unwrap()),
         "done"
     );
-    assert_eq!(desk.decision(1)["message"], "s3cret 이유");
+    assert_eq!(
+        desk.decision(1)["message"],
+        "The person refused this: s3cret 이유"
+    );
 
     let logs = fs::read_dir(desk.log()).unwrap();
     let lines = logs.filter_map(|file| fs::read_to_string(file.unwrap().path()).ok());
@@ -123,7 +126,7 @@ fn a_full_disk_lets_no_leave_go_and_still_sends_a_refusal() {
     let leave = offer(&acts, &one, &json!({ "kind": "allow-once" })).unwrap();
     assert_eq!(press(&acts, &leave), "done");
     assert_eq!(desk.decision(0)["behavior"], "allow");
-    assert_eq!(desk.decision(1)["message"], "no");
+    assert_eq!(desk.decision(1)["message"], "The person refused this: no");
 }
 
 #[test]
