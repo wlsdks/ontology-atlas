@@ -76,12 +76,12 @@ export function ForYouPage() {
   const [settledAt, setSettledAt] = useState(0);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [inHand, setInHand] = useState<InHand | null>(null);
-  const { reads, rootPath, turns } = useForYouSources(settledAt, inHand);
+  const { reads, rootPath, agentsFolder, turns } = useForYouSources(settledAt, inHand);
   const nowMs = useNow();
 
-  const latest = useRef({ reads, rootPath });
+  const latest = useRef({ reads, rootPath, agentsFolder });
   useEffect(() => {
-    latest.current = { reads, rootPath };
+    latest.current = { reads, rootPath, agentsFolder };
   });
   // A document's row is read again before it opens; a person who left the page or pressed
   // another row meanwhile is not carried to it.
@@ -96,8 +96,8 @@ export function ForYouPage() {
             setSettledAt(Date.now());
             return;
           }
-          const folder = latest.current.rootPath;
-          if (row.kind === 'session' && row.task === null && folder !== null) return openWorktreeInWork({ worktree: row.worktreeId }, { repository: folder, openFolder: folder });
+          const { rootPath: openFolder, agentsFolder: repository } = latest.current;
+          if (row.kind === 'session' && row.task === null && openFolder !== null && repository !== null) return openWorktreeInWork({ worktree: row.worktreeId }, { repository, openFolder });
           if (row.kind === 'ask') seatAsker(row.door, null);
           void navigate(forYouRowAddress(row));
         },

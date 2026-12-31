@@ -195,6 +195,9 @@ Needs input); its Korean title means "things to answer" since 2026-12-30, and th
   page is visible and the session-list switch is on, under the fifth exception
   of `.claude/rules/surface-exceptions-workshop.md` (decision `37ad7ca2`). For
   you takes a session's state, its worktree and when it first saw it waiting.
+  They are those of the repository Work shows: the connected code folder's, else the open folder's
+  (`agentsFolderOf`). Where the connected one is not granted on this computer the page says that it could not
+  read them. A task Atlas started is listed from either folder's project.
 - The rail: `AppNavRail` draws one count on For you's tile, the open asks and
   documents' rows less the answered questions (`useForYouCount`), each task Atlas
   started whose agent asks (`useWaitingTaskRows`), and while
@@ -216,8 +219,9 @@ Needs input); its Korean title means "things to answer" since 2026-12-30, and th
   tile's hint says so, on screen where the rail shows names and spoken where
   it draws icons alone. While it is open, the rail and the page's head count the
   same rows.
-- A session Atlas did not start opens Work without pointing at its row: Work takes no
-  address for one yet. A task Atlas started opens as itself. See the conversation opens Review's Unverified tab at the question's line
+- With a code folder of another repository connected, a Claude Code session that Atlas did not start in the
+  map's own repository is not listed, as in Work.
+- A session Atlas did not start opens Work on itself, held in memory and in no address. A task Atlas started opens as itself. See the conversation opens Review's Unverified tab at the question's line
   (`/changes?view=unverified&line=<slug>:<line>`, see [unknowns.md](unknowns.md)). The link is absent
   while any other agent of Atlas works or waits in the folder, because a dock opened there would end that
   turn; it returns when the work ends. A dock that holds another conversation moves to this one, and
