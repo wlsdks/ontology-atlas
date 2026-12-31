@@ -349,8 +349,8 @@ describe('starting from the box', () => {
   });
 
   it('takes the ticket the box was filled from as long as the sentence names it and the task is of its repository', () => {
-    const takes = { ticket: 'T-12', repository: '/code/shop' };
-    const taken = { is: 'taken', number: 'T-12' };
+    const takes = { ticket: 'T-12', repository: '/code/shop/atlas', project: '/code/shop' };
+    const taken = { is: 'taken', number: 'T-12', repository: '/code/shop/atlas' };
     const text = 'Show the heat\nT-12 티켓을 맡아서 해 주세요.';
     expect(ticketOf({ text, takes }, '/code/shop', true)).toEqual(taken);
     expect(ticketOf({ text, takes }, '/code/shop', false)).toEqual(taken);
@@ -366,6 +366,21 @@ describe('starting from the box', () => {
     expect(desk.read().boxes[NEW_TASK]).toMatchObject({ id: 'box-1', text: 'fix login', refusal: { is: 'noCommit' }, isStarting: false });
     await desk.startBox(NEW_TASK, '/code/shop');
     expect(vi.mocked(link.start).mock.calls.map(([id]) => id)).toEqual(['box-1', 'box-1']);
+  });
+
+  it('still takes its ticket after a refusal that came while the person was at the next task', async () => {
+    let refuse = () => {};
+    const start = vi.fn(() => new Promise<{ is: 'refused'; why: { is: 'noCommit' } }>((resolve) => { refuse = () => resolve({ is: 'refused', why: { is: 'noCommit' } }); }));
+    const { desk } = deskOver([], { start });
+    const takes = { ticket: 'T-5', repository: '/code/shop', project: '/code/shop' };
+    desk.editBox(NEW_TASK, { text: 'Take ticket T-5 and do it.', takes });
+    const pressed = desk.startBox(NEW_TASK, '/code/shop');
+    await vi.waitFor(() => expect(start).toHaveBeenCalled());
+    desk.openTask(NEW_TASK);
+    expect(desk.read().boxes[NEW_TASK]!.takes).toBeNull();
+    refuse();
+    await pressed;
+    expect(desk.read().boxes[NEW_TASK]).toMatchObject({ text: 'Take ticket T-5 and do it.', takes });
   });
 
   it('shows what is asked of the project it means now, whichever answers last', async () => {

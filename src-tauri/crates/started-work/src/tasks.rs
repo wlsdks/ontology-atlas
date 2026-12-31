@@ -141,8 +141,9 @@ pub struct Ask {
 pub enum TicketAsked {
     /// A new one, with the person's own words.
     Written { asked: String },
-    /// One nobody has taken yet, by its number as they saw it.
-    Taken { number: String },
+    /// One nobody has taken yet, by its number as they saw it. A task of another repository than the one
+    /// `repository` is a folder of takes none.
+    Taken { number: String, repository: PathBuf },
 }
 
 /// A conversation that no program has open.

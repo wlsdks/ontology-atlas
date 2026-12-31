@@ -185,7 +185,10 @@
     "later": "Once an agent takes it,\nits work gathers here",
     "of": "The ticket of the work on <branch></branch>.",
     "hintOf": "One sentence is enough. The agent that works there writes the rest.",
-    "titleOf": "What is this work for?"
+    "titleOf": "What is this work for?",
+    "hasOne": "<branch></branch> has ticket {ticket} by now. Your words are still here.",
+    "noWork": "<branch></branch> is no longer on the list. Your words are still here.",
+    "openIt": "Open {ticket}"
   },
   "without": {
     "lede": "These branches have commits and no ticket. Write one yourself, or say this to the agent that does the work.",

@@ -251,8 +251,9 @@ impl GitNow {
         Ok(None)
     }
 
-    /// Where the work of `place` left main, and when its first commit was made. `None` before it has one,
-    /// and where no commit of main is known.
+    /// Where the work of `place` began, and when its first commit was made: where its branch left main, or
+    /// later, where it was made on other work. `None` before it has a commit of its own, and where no commit of
+    /// main is known.
     pub fn went_on_from(&self, place: &WorkPlace) -> Result<Option<(String, Moment)>, GitRunError> {
         let Some(tip) = place
             .start
@@ -266,10 +267,33 @@ impl GitNow {
         let Some(fork) = self.lines(&args, None)?.pop() else {
             return Ok(None);
         };
-        let own = format!("{fork}..{tip}");
+        let begins = match self.made_at(place)? {
+            Some(made) if self.is_ancestor(&fork, &made)? && self.is_ancestor(&made, tip)? => made,
+            _ => fork,
+        };
+        let own = format!("{begins}..{tip}");
         let made = self.lines(&["log", "--first-parent", "--format=%ct", &own], None)?;
         let first = made.last().and_then(|at| at.parse().ok());
-        Ok(first.map(|at| (fork, at_seconds(at))))
+        Ok(first.map(|at| (begins, at_seconds(at))))
+    }
+
+    /// The commit the branch of `place` was made at. `None` where Git's log of it no longer says, and of one
+    /// that came from origin under its own name, which began before it was here.
+    fn made_at(&self, place: &WorkPlace) -> Result<Option<String>, GitRunError> {
+        let Some(branch) = &place.branch else {
+            return Ok(None);
+        };
+        let moves = head_moves(&format!("{HEADS}{branch}"), |args| {
+            let printed = self.git.asked(&self.folder, args, None);
+            printed.map(|it| it.map(String::into_bytes))
+        })?;
+        Ok(moves.last().and_then(|first| {
+            let from = first.why.strip_prefix("branch: Created from ")?;
+            let is_from_origin = from
+                .strip_suffix(branch.as_str())
+                .is_some_and(|it| it.ends_with("origin/"));
+            (!is_from_origin).then(|| first.commit.clone())
+        }))
     }
 
     /// The files that differ from the commit `ticket` began at, new ones too: what an earlier ticket of the

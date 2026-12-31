@@ -4,7 +4,7 @@
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
     /** Opens the file of a ticket as text, or shows it in its folder, also one that is damaged. */
-    ticket_file_show: { kind: 'cue'; input: TicketFileShowInput; output: null; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-saved' | 'ticket-not-there' };
+    ticket_file_show: { kind: 'cue'; input: TicketFileShowInput; output: null; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-has-one' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-saved' | 'ticket-not-there' };
     /** One ticket whole: what was set at its start beside the files that changed, and what was left. */
     ticket_open: { kind: 'fetch'; input: TicketOpenInput; output: TicketOpenOutput; code: never };
     /** The open tickets of a repository and the last finished ones, where each stands, and what keeps being left. */
@@ -20,11 +20,11 @@ declare module '@/shared/lib/atlas-client/call' {
   }
   interface Acts {
     /** Takes a ticket's file away, or puts back one that was removed since Atlas opened. */
-    ticket_remove: { kind: 'act'; input: TicketRemoveInput; shown: null; did: null; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-saved' | 'ticket-not-there' };
+    ticket_remove: { kind: 'act'; input: TicketRemoveInput; shown: null; did: null; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-has-one' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-saved' | 'ticket-not-there' };
     /** Marks lines that tickets left as not needed, or opens them again. */
-    ticket_settle: { kind: 'act'; input: TicketSettleInput; shown: null; did: TicketSettled; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-saved' | 'ticket-not-there' };
+    ticket_settle: { kind: 'act'; input: TicketSettleInput; shown: null; did: TicketSettled; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-has-one' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-saved' | 'ticket-not-there' };
     /** Writes a ticket in the person's own words, for an agent to take, and settles by it what others left. */
-    ticket_write: { kind: 'act'; input: TicketWriteInput; shown: null; did: TicketWritten; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-saved' | 'ticket-not-there' };
+    ticket_write: { kind: 'act'; input: TicketWriteInput; shown: null; did: TicketWritten; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-has-one' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-saved' | 'ticket-not-there' };
     /** Adds the rule that asks agents to write tickets at the end of each instruction file of the repository that agents read. */
     tickets_rule_add: { kind: 'act'; input: TicketsRuleAddInput; shown: null; did: null; code: 'tickets-rule-already-there' | 'tickets-rule-file-changed' | 'tickets-rule-file-unread' | 'tickets-rule-no-repository' | 'tickets-rule-not-granted' | 'tickets-rule-not-saved' };
   }

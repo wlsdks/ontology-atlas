@@ -18,6 +18,8 @@ pub(crate) enum TicketActFailure {
     NotSaved,
     /// It asks for nothing: no words, or a line that is none.
     Empty,
+    /// The branch it is for got one meanwhile.
+    HasOne,
 }
 
 #[lists_codes]
@@ -32,13 +34,14 @@ impl FailureCode for TicketActFailure {
             Self::Busy => "ticket-busy",
             Self::NotSaved => "ticket-not-saved",
             Self::Empty => "ticket-empty",
+            Self::HasOne => "ticket-has-one",
         }
     }
 
     fn class(&self) -> FailureClass {
         match self {
             Self::NotGranted => FailureClass::NotAllowed,
-            Self::NoRepository | Self::NotThere => FailureClass::Changed,
+            Self::NoRepository | Self::NotThere | Self::HasOne => FailureClass::Changed,
             Self::Newer | Self::Damaged | Self::NotSaved => FailureClass::Outside,
             Self::Busy => FailureClass::NotNow,
             Self::Empty => FailureClass::Invalid,

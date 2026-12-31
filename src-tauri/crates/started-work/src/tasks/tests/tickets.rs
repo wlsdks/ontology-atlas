@@ -93,6 +93,7 @@ fn the_words_are_written_down_in_the_new_worktree_before_anything_opens_there() 
     assert_eq!(start("hello!", Some(written("hello!")), Opens::Agent), []);
     let taken = TicketAsked::Taken {
         number: "T-12".into(),
+        repository: "/shop".into(),
     };
     let of_a_ticket = start("do T-12", Some(taken.clone()), Opens::Agent);
     assert_eq!(of_a_ticket[0].ticket, taken);

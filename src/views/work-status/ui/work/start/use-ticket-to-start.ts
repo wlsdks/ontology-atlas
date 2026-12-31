@@ -17,14 +17,14 @@ export function useTicketToStart(desk: { read: () => DeskState; editBox: (key: s
   const arrive = useEffectEvent(() => {
     const ticket = ticketToStart.take();
     if (ticket === null) return;
-    const repository = begin(ticket.repository);
     const before = boxOf(desk.read().boxes, NEW_TASK);
+    const project = begin(ticket.repository);
     const text = t('takeWords', { ticket: ticket.number, title: ticket.title });
-    desk.editBox(NEW_TASK, { text, takes: { ticket: ticket.number, repository }, goesOnWith: null, preview: null });
+    desk.editBox(NEW_TASK, { text, takes: { ticket: ticket.number, repository: ticket.repository, project }, goesOnWith: null, preview: null });
     if (before.text.trim() === '' || before.text === text) return;
     const putBack = () => {
       const now = boxOf(desk.read().boxes, NEW_TASK);
-      if (now.id === before.id && now.text === text && !now.isStarting) desk.editBox(NEW_TASK, { text: before.text, takes: before.takes, goesOnWith: before.goesOnWith, preview: null });
+      if (now.id === before.id && now.text === text && !now.isStarting) desk.editBox(NEW_TASK, { ...before, preview: null });
     };
     toast.show(t('wordsReplaced', { ticket: ticket.number }), 'info', { label: ofUndo('undo'), onClick: putBack, undoes: true });
   });
