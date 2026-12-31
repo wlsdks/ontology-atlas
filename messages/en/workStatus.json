@@ -335,15 +335,41 @@
     "step": {
       "commit": "Ask the agent to commit",
       "push": "Ask the agent to push",
-      "merge": "Decide whether to merge into {base}"
+      "merge": "Merge into {base}"
+    },
+    "continue": {
+      "commit": "Continue and commit",
+      "push": "Continue and push",
+      "merge": "Continue and merge into {base}"
+    },
+    "goesOn": "Goes on with the ended conversation",
+    "sending": "Sending…",
+    "sent": {
+      "commit": "Asked to commit",
+      "push": "Asked to push",
+      "merge": "Asked to merge",
+      "then": "What is next shows here when it is done"
+    },
+    "merge": {
+      "asks": "Merge into {base}?",
+      "goesIn": "{of, select, both {{commits, plural, one {# commit} other {# commits}} and {files, plural, one {# file} other {# files}} go in} other {{commits, plural, one {# commit goes} other {# commits go}} in}}",
+      "shared": "Other tasks use {base} too",
+      "cancel": "Cancel",
+      "go": "Ask the agent"
+    },
+    "failed": {
+      "notOpened": "Not sent: the conversation could not be opened again.",
+      "inTerminal": "Not sent. The words may still stand in the terminal; send or clear them there.",
+      "notTold": "Nobody can tell whether it arrived. Look at the terminal before you send it again."
     },
     "says": {
       "uncommitted": "{count, plural, one {# file isn’t committed} other {# files aren’t committed}}",
       "here": "{count, plural, one {# commit is} other {# commits are}} only on this computer",
-      "pushed": "{count, plural, one {# commit is} other {# commits are}} pushed but not in {base} yet",
+      "pushed": "{count, plural, one {# commit is} other {# commits are}} not in {base} yet",
       "beyond": "{count, plural, one {# commit is} other {# commits are}} not in {base} yet",
       "checking": "Checking how far its commits got"
     },
+    "tell": "Tell the agent this",
     "words": {
       "commit": "Commit the changes in {of, select, branch {branch} other {worktree}} <code>{name}</code>",
       "push": "Push {of, select, branch {branch} other {the commits of worktree}} <code>{name}</code>",
@@ -523,13 +549,14 @@
   },
   "answerHere": {
     "writeFile": "Wants to write {file}",
+    "createsFile": "Wants to create {file}",
+    "overwritesFile": "Wants to overwrite {file}",
     "changesFile": "Wants to change a file",
     "writesFile": "Wants to write a file",
     "usesTool": "It wants to use a tool",
     "plan": "It has a plan and waits for your word",
     "choose": "It asks you to choose",
     "questions": "It asks {count} questions",
-    "same": "The same question as in the terminal. Answer in either.",
     "startsHere": "Starts in this worktree",
     "startsOutside": "Starts outside this task's folder:",
     "worksOutside": "Claude Code works outside this task's folder:",
@@ -537,8 +564,21 @@
     "background": "Runs in the background",
     "limitMinutes": "Time limit {count} min",
     "limitSeconds": "Time limit {count} s",
-    "wholeFile": "The file will hold only the text above. If it already exists, what is in it now is lost.",
-    "emptiesFile": "This leaves the file empty.",
+    "allGoes": "{gone, plural, one {The <goes># line</goes> there now goes} other {All <goes># lines</goes> there now go}}, and {come, plural, one {<comes># line</comes> comes} other {<comes># lines</comes> come}} in",
+    "someGoes": "Of {all, plural, one {# line} other {# lines}} there now, {gone, plural, one {<goes>#</goes> goes} other {<goes>#</goes> go}} and {come, plural, one {<comes>#</comes> comes} other {<comes>#</comes> come}} in",
+    "onlyComes": "{all, plural, one {The # line there now stays} other {The # lines there now stay}}, and {come, plural, one {<comes># line</comes> comes} other {<comes># lines</comes> come}} in",
+    "onlyGoes": "Of {all, plural, one {# line} other {# lines}} there now, {gone, plural, one {<goes>#</goes> goes} other {<goes>#</goes> go}}",
+    "emptiesAll": "{gone, plural, one {The <goes># line</goes> there now goes} other {All <goes># lines</goes> there now go}}, which leaves the file empty",
+    "sameText": "Same as what is there now",
+    "newFile": "Not there yet; {come, plural, one {<comes># line</comes> comes} other {<comes># lines</comes> come}} in",
+    "newEmptyFile": "Not there yet; it starts empty",
+    "wasEmpty": "Empty now; {come, plural, one {<comes># line</comes> comes} other {<comes># lines</comes> come}} in",
+    "goesUnseen": "All that is there now goes; only the text below stays",
+    "emptiesUnseen": "All that is there now goes, which leaves the file empty",
+    "mayGo": "If the file exists, all that is in it now goes",
+    "readingNow": "Reading what is there now",
+    "whyOutside": "It is outside the task’s folder, so Atlas does not read it.",
+    "whySecret": "Its name suggests secrets, so Atlas does not read it.",
     "everywhere": "Every place in the file with this text changes.",
     "lastBreakGoes": "The line break at the end goes too, so the next line joins this one.",
     "lastBreakComes": "A line break comes at the end too.",
@@ -588,7 +628,6 @@
     "branch": "Branch name",
     "from": "Base branch",
     "agentMissing": "Claude Code was not found in your terminal.",
-    "workingCopy": "worktree {name}",
     "tooLong": "The first message can hold {max} characters, and this has {count}. Save it as a file and drop the file here.",
     "offMap": "{count, plural, one {# running task changes} other {# running tasks change}} places that are not on the map",
     "making": "Making the worktree… {seconds}s",
@@ -812,6 +851,7 @@
       "onlyMode": "Only the permission to run changed. The text is the same.",
       "empty": "This file is empty.",
       "fold": "{count, plural, one {# unchanged line} other {# unchanged lines}}",
+      "foldGone": "{count, plural, one {# more line that goes} other {# more lines that go}}",
       "restOfLine": "The other {count, number} characters of this line are not shown",
       "image": "This is an image, so there is no text to show.",
       "binary": "This is not a text file, so there are no lines to show.",
@@ -821,6 +861,8 @@
       "notShown": "Atlas does not show the text of this file.",
       "tooManyLines": "The change is {count, number} lines long. Up to 3,000 can be shown here.",
       "tooLarge": "This file is over 8 MB, so it is not shown here.",
+      "tooLargeHere": "The file is over 1 MB, so what is there now is not shown here.",
+      "tooManyHere": "More than 3,000 lines change, so they are not shown here.",
       "reading": "Reading the file",
       "failed": "The file could not be read.",
       "changedAgain": "Changed again while you read",

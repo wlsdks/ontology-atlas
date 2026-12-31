@@ -20,6 +20,7 @@ mod patch;
 mod read;
 mod rows;
 mod sides;
+mod two_texts;
 
 pub use answer::{
     Change, Encoding, FileRead, FileText, Line, LineEnd, LineText, Row, Shows, Withheld,
@@ -27,3 +28,4 @@ pub use answer::{
 pub use read::{Changed, LinesBy, Request, SecretRules, had_one_text, read};
 pub use rows::{AROUND_A_CHANGE, LONGEST_LINE, MOST_ROWS};
 pub use sides::MOST_BYTES;
+pub use two_texts::between;

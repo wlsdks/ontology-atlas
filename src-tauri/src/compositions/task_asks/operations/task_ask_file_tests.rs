@@ -19,7 +19,7 @@ fn told(desk: &Desk, ask: &str) -> Value {
 fn writes(file: &str) -> (&'static str, Value) {
     (
         "Write",
-        json!({ "file_path": file, "content": "s3cret new" }),
+        json!({ "file_path": file, "content": "one\nnew\n" }),
     )
 }
 
@@ -39,7 +39,7 @@ fn not_shown(why: &str) -> Value {
 }
 
 #[test]
-fn tells_what_a_file_holds_that_would_be_written_anew_and_that_nothing_is_there_yet() {
+fn tells_which_lines_go_from_a_file_that_would_be_written_anew_and_that_nothing_is_there_yet() {
     let desk = Desk::asking(&[
         writes("cart.ts"),
         writes("src/new.ts"),
@@ -47,17 +47,23 @@ fn tells_what_a_file_holds_that_would_be_written_anew_and_that_nothing_is_there_
     ]);
     fs::write(desk.folder().join("cart.ts"), "one\ntwo\n").unwrap();
     fs::write(desk.folder().join("장바구니.md"), "").unwrap();
-    let there = |text: &str| json!({ "kind": "there", "text": text });
+    // The lines there are, and how many of them go and come.
+    let there = |ask: &str| {
+        let told = told(&desk, ask);
+        assert_eq!(told["kind"], "there");
+        let shows = &told["shows"];
+        [&told["lines"], &shows["removed"], &shows["added"]].map(|count| count.as_u64().unwrap())
+    };
     let cart = ask_of(&desk, "cart.ts");
-    assert_eq!(told(&desk, &cart), there("one\ntwo\n"));
-    assert_eq!(told(&desk, &ask_of(&desk, "장바구니.md")), there(""));
+    assert_eq!(there(&cart), [2, 1, 1]);
+    assert_eq!(there(&ask_of(&desk, "장바구니.md")), [0, 0, 2]);
     assert_eq!(
         told(&desk, &ask_of(&desk, "new.ts")),
         json!({ "kind": "new" })
     );
     // As it is now, not as it was when the agent asked.
     fs::write(desk.folder().join("cart.ts"), "three\n").unwrap();
-    assert_eq!(told(&desk, &cart), there("three\n"));
+    assert_eq!(there(&cart), [1, 1, 2]);
 }
 
 #[test]

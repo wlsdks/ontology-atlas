@@ -1,14 +1,17 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { spelledOut } from '@/features/agent-talk';
-import type { Field, TaskAsk } from '@/shared/contract/task-asks';
+import type { Field, Row, TaskAsk } from '@/shared/contract/task-asks';
 import { cn } from '@/shared/lib/cn';
 import { ChangedLines } from '@/shared/ui/changed-lines/changed-lines';
 import { lastBreakOf, linesBetween } from '@/shared/ui/changed-lines/lines-between';
 import { PlanText } from '@/shared/ui/chat-markdown/plan-text';
 
 import { commandSteps } from '../../../model/work/command-steps';
+import { blocksOf, withGoneFolded, type LineRange } from '../../../model/work/file-lines';
+import type { WriteEffect } from '../../../model/work/written-file';
+import { FileLines } from '../file/FileLines';
 
 const CODE = 'font-terminal text-terminal leading-terminal [font-variant-ligatures:none] [tab-size:2]';
 const TEXT = `${CODE} whitespace-pre-wrap wrap-anywhere text-[color:var(--color-text-primary)]`;
@@ -18,11 +21,11 @@ const COLUMNS = 90;
 const SANDBOX_OFF = 'dangerouslyDisableSandbox';
 const leavesSandbox = (others: readonly Field[]) => others.some(({ name, value }) => name === SANDBOX_OFF && value === 'true');
 
-/** What is asked, whole: nothing the agent sent is left out. A choice is drawn by `Questions`. */
-export function AskedThing({ what }: { what: Exclude<TaskAsk['what'], { kind: 'choice' }> }) {
+/** What is asked, whole: nothing the agent sent is left out. A choice is drawn by `Questions`. `written`: the lines that go and come where a whole file is written anew. */
+export function AskedThing({ what, written = null }: { what: Exclude<TaskAsk['what'], { kind: 'choice' }>; written?: readonly Row[] | null }) {
   switch (what.kind) {
     case 'command': return <><Lines text={what.command} steps /><Fields fields={leavesSandbox(what.others) ? what.others.filter(({ name }) => name !== SANDBOX_OFF) : what.others} below /></>;
-    case 'write': return <><Lines text={what.text} /><Fields fields={what.others} below /></>;
+    case 'write': return <>{written ? <Written rows={written} /> : what.text === '' ? null : <Lines text={what.text} />}<Fields fields={what.others} below /></>;
     case 'edit': return <><Edit before={what.before} after={what.after} /><Fields fields={what.others} below /></>;
     case 'tool': return <><p className={TEXT}>{spelledOut(what.name)}</p><Fields fields={what.fields} below /></>;
     case 'plan': return <PlanText plan={spelledOut(what.plan)} source={<Lines text={what.plan} />} />;
@@ -48,6 +51,16 @@ function Lines({ text, steps = false }: { text: string; steps?: boolean }) {
   );
 }
 
+function Written({ rows }: { rows: readonly Row[] }) {
+  const [opened, setOpened] = useState<{ same: readonly LineRange[]; gone: readonly LineRange[] }>({ same: [], gone: [] });
+  const blocks = useMemo(() => withGoneFolded(blocksOf(rows, opened.same), opened.gone), [rows, opened]);
+  return (
+    <div data-testid="work-ask-written" className={cn(CODE, '-mx-[var(--card-pad)] [--line-fold:2.5rem] [--line-pad:var(--card-pad)]')}>
+      <FileLines blocks={blocks} isWhole={false} onOpenFold={(range) => setOpened(({ same, gone }) => ({ same: [...same, range], gone }))} onOpenGone={(range) => setOpened(({ same, gone }) => ({ same, gone: [...gone, range] }))} />
+    </div>
+  );
+}
+
 function Edit({ before, after }: { before: string; after: string }) {
   const t = useTranslations('workStatus.startWork.file');
   const lines = useMemo(() => linesBetween({ before, after }), [before, after]);
@@ -69,6 +82,26 @@ function Fields({ fields, below = false }: { fields: readonly Field[]; below?: b
   );
 }
 
+const RISK = 'text-body leading-body text-[color:var(--color-status-warning)]';
+const WHY = { secret: 'whySecret', outside: 'whyOutside' } as const;
+const WHY_OF_FILE = { binary: 'binary', 'too-large': 'tooLargeHere', unreadable: 'failed', late: 'failed', 'too-many-lines': 'tooManyHere' } as const;
+
+/** Under the title: how much of the file goes, or that nobody can see it here, and why. */
+export function WhatGoes({ effect }: { effect: WriteEffect }) {
+  const t = useTranslations('workStatus.answerHere');
+  const ofFile = useTranslations('workStatus.startWork.file');
+  const { says, all, gone, come, why } = effect;
+  const count = (ink: string) => function Count(inner: ReactNode) {
+    return <span className={cn('font-[var(--font-weight-emphasis)]', ink)}>{inner}</span>;
+  };
+  return (
+    <div data-testid="work-ask-effect" data-says={says} className="pt-0.5 text-body leading-body tabular-nums break-keep text-[color:var(--color-text-secondary)]">
+      <p className={cn(why && RISK)}>{t.rich(says, { all, gone, come, goes: count('text-[color:var(--color-danger-text-strong)]'), comes: count('text-[color:var(--terminal-green)]') })}</p>
+      {why ? <p data-testid="work-ask-why">{why === 'secret' || why === 'outside' ? t(WHY[why]) : ofFile(WHY_OF_FILE[why])}</p> : null}
+    </div>
+  );
+}
+
 const QUIET = 'text-body leading-body text-[color:var(--color-text-tertiary)]';
 const SAID = 'wrap-anywhere text-body leading-body text-[color:var(--color-text-secondary)]';
 const MINUTE_MS = 60_000;
@@ -79,14 +112,11 @@ export function AboutAsked({ ask }: { ask: TaskAsk }) {
   return lines.length === 0 ? null : <div className="grid gap-0.5">{lines}</div>;
 }
 
-const RISK = 'text-body leading-body text-[color:var(--color-status-warning)]';
-
 function useAboutLines({ what, elsewhere }: TaskAsk): ReactNode[] {
   const t = useTranslations('workStatus.answerHere');
   const lines: ReactNode[] = [];
   const say = (key: string, words: ReactNode, className: string = SAID) => lines.push(<p key={key} className={className}>{words}</p>);
   if (what.kind === 'plan') say('plan', t('planAsks'));
-  if (what.kind === 'write') say('write', t(what.text === '' ? 'emptiesFile' : 'wholeFile'));
   if (what.kind === 'edit') {
     const lastBreak = lastBreakOf(what);
     if (lastBreak) say('lastBreak', t(lastBreak === 'goes' ? 'lastBreakGoes' : 'lastBreakComes'));

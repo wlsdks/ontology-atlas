@@ -9,7 +9,9 @@ export interface LineRange {
   to: number;
 }
 
-export type Block = { is: 'line'; line: Line } | ({ is: 'fold'; lines: readonly Line[] } & LineRange) | { is: 'gap'; count: number };
+export type Block = { is: 'line'; line: Line } | ({ is: 'fold'; lines: readonly Line[] } & LineRange) | { is: 'gap'; count: number }
+  /** Lines that go, of which the first stand above it; its numbers are of the old file. */
+  | ({ is: 'gone'; count: number } & LineRange);
 
 const isLine = (row: Row): row is Extract<Row, { kind: 'line' }> => row.kind === 'line';
 
@@ -40,6 +42,32 @@ export function blocksOf(rows: readonly Row[], opened: readonly LineRange[]): Bl
   }
   if (same.length > 0) flush(true);
   return blocks;
+}
+
+const GONE_SHOWN = 3;
+const MOST_GONE = 8;
+
+/** Shortens each longer run of removed lines that was not opened, or what takes their place would stand far below. */
+export function withGoneFolded(blocks: readonly Block[], opened: readonly LineRange[]): Block[] {
+  const out: Block[] = [];
+  let at = 0;
+  while (at < blocks.length) {
+    const from = at;
+    const run: Line[] = [];
+    for (let block = blocks[at]; block?.is === 'line' && block.line.change === 'removed'; block = blocks[at]) {
+      run.push(block.line);
+      at += 1;
+    }
+    if (run.length === 0) {
+      out.push(blocks[at]!);
+      at += 1;
+      continue;
+    }
+    const [first, last] = [run[GONE_SHOWN]?.before ?? 0, run.at(-1)!.before!];
+    if (run.length <= MOST_GONE || opened.some((each) => each.from === first)) out.push(...blocks.slice(from, at));
+    else out.push(...blocks.slice(from, from + GONE_SHOWN), { is: 'gone', count: run.length - GONE_SHOWN, from: first, to: last });
+  }
+  return out;
 }
 
 export const linesIn = (rows: readonly Row[]): Line[] => rows.filter(isLine).map(({ line }) => line);

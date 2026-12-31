@@ -3,12 +3,17 @@ import { useCallback, useLayoutEffect, useState, type RefObject } from 'react';
 import { rootFontPx } from '@/shared/ui/tokens/root-font-size';
 import type { OpenTerminal } from '@/features/terminal';
 
+import { countBelow } from '../../../model/work/file-lines';
 import { coveredRows, rowsKept, textHeight } from '../file/cover';
 
 /** In parts of the root's letters: `leading-terminal`, on which the asked text stands. */
 const CODE_LINE = 20 / 16;
+/** Over the first line of code and under the last one. */
+const CODE_SPACE = 8 / 16;
 /** Under the last line of what is asked. */
-const END_SPACE = 12 / 16;
+const END_SPACE = CODE_SPACE;
+/** The card reaches this much into the row after its last, which its ground hides with 8 px more. */
+const OVER_THE_ROW = 2;
 
 export interface AnswerCover {
   /** `null`: as tall as its content, or as its place lets it be. */
@@ -43,10 +48,10 @@ export function useAnswerCover(terminal: OpenTerminal | null, { text: textRef, h
     if (!grid || !headRef.current || !bodyRef.current || !footRef.current) return;
     const sizes = { head: headRef.current.offsetHeight, body: bodyRef.current.offsetHeight, foot: footRef.current.offsetHeight };
     const rows = coveredRows({ ...sizes, rowHeight: grid.rowHeight, rows: grid.rows, keep: rowsKept(false) });
-    const height = rows * grid.rowHeight;
+    const height = rows * grid.rowHeight + OVER_THE_ROW;
     const room = height - sizes.head - sizes.foot;
     const isCut = sizes.body > room;
-    const text = !isCut ? sizes.body : isCode ? textHeight(height, sizes.head, sizes.foot, rootFontPx() * CODE_LINE) : room;
+    const text = !isCut ? sizes.body : isCode ? textHeight(height, sizes.head + CODE_SPACE * rootFontPx(), sizes.foot, rootFontPx() * CODE_LINE) + CODE_SPACE * rootFontPx() : room;
     const shift = Math.max(0, Math.min(rows, grid.rows - grid.lastRow - 1)) * grid.rowHeight;
     setCover((before) => (before?.height === height && before.text === text && before.isCut === isCut && before.shift === shift ? before : { height, text, isCut, shift }));
   }, [terminal, textRef, headRef, bodyRef, footRef, isCode]);
@@ -62,13 +67,25 @@ export function useAnswerCover(terminal: OpenTerminal | null, { text: textRef, h
   return cover;
 }
 
-/** How many pixels of what is asked stand below what is in sight. */
-export function useBelow(box: RefObject<HTMLElement | null>, drawn: unknown): number {
-  const [below, setBelow] = useState(0);
+export interface Below {
+  px: number;
+  /** Lines that go or come. */
+  changed: number;
+}
+
+/** How much of what is asked stands below what is in sight. */
+export function useBelow(box: RefObject<HTMLElement | null>, drawn: unknown): Below {
+  const [below, setBelow] = useState<Below>({ px: 0, changed: 0 });
   useLayoutEffect(() => {
     const element = box.current;
     if (!element) return undefined;
-    const look = () => setBelow(Math.max(0, element.scrollHeight - element.clientHeight - element.scrollTop - END_SPACE * rootFontPx()));
+    const look = () => {
+      const px = Math.max(0, element.scrollHeight - element.clientHeight - element.scrollTop - END_SPACE * rootFontPx());
+      const lines = element.querySelectorAll('[data-change=added], [data-change=removed]');
+      const edge = element.getBoundingClientRect().bottom + 1;
+      const changed = countBelow(lines.length, (at) => lines[at]!.getBoundingClientRect().bottom, edge);
+      setBelow((before) => (before.px === px && before.changed === changed ? before : { px, changed }));
+    };
     element.addEventListener('scroll', look, { passive: true });
     look();
     return () => element.removeEventListener('scroll', look);

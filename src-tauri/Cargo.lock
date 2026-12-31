@@ -1160,6 +1160,7 @@ dependencies = [
  "confined-files",
  "secret-text",
  "serde_json",
+ "similar",
  "task-changes",
  "tempfile",
  "test-git-settings",

@@ -2,10 +2,12 @@ use std::convert::Infallible;
 use std::path::Path;
 use std::time::Duration;
 
-use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Text, wire};
+use atlas_contract::{Budget, Count, Fetch, Fetches, Halt, Operation, Text, wire};
+use changed_file::Shows;
 use confined_files::{PlainParts, ProbeFolder, RepositoryFileRefusal};
 
 use crate::compositions::task_asks::reads::Reads;
+use crate::compositions::task_asks::talks::AskedFile;
 
 const LONGEST_ID: usize = 64;
 /// More than a person reads through before an answer.
@@ -22,12 +24,16 @@ pub(crate) struct TaskAskFileInput {
 }
 
 #[wire(output)]
-#[derive(PartialEq, Eq)]
 pub(crate) enum TaskAskFileOutput {
     /// Nothing is there yet, so nothing goes.
     New,
-    /// What the file holds now.
-    There { text: String },
+    /// Something is there, and this is what would become of it.
+    There {
+        /// How many lines it has now.
+        lines: Count,
+        /// As the rows of a changed file. Null where neither text has a line.
+        shows: Option<Shows>,
+    },
     /// Something is there, or may be, and its text is not told.
     NotShown { why: NotShown },
     /// No request of this id waits to write a whole file.
@@ -48,7 +54,7 @@ pub(crate) enum NotShown {
 
 impl Operation for TaskAskFile {
     const NAME: &'static str = "task_ask_file";
-    const SUMMARY: &'static str = "What a file holds now that the agent of a started task asks to write anew, or why that is not shown.";
+    const SUMMARY: &'static str = "What would become of a file that the agent of a started task asks to write anew, line by line, or why that is not shown.";
 }
 
 impl Fetch for TaskAskFile {
@@ -65,34 +71,37 @@ impl Fetches<TaskAskFile> for Reads {
         _: &Budget,
     ) -> Result<TaskAskFileOutput, Halt<Infallible>> {
         let asked = self.talks.file_asked_for(ask.as_str());
-        Ok(asked.map_or(TaskAskFileOutput::NotAsked, |(folder, file)| {
-            what_stands_at(&folder, &file, self.app.is_withheld)
+        Ok(asked.map_or(TaskAskFileOutput::NotAsked, |asked| {
+            what_would_become_of(asked, self.app.is_withheld)
         }))
     }
 }
 
-/// `file` as a request names it: from the folder, or its whole path where it lies outside.
-fn what_stands_at(folder: &Path, file: &str, is_withheld: fn(&str) -> bool) -> TaskAskFileOutput {
+fn what_would_become_of(
+    AskedFile { folder, file, text }: AskedFile,
+    is_withheld: fn(&str) -> bool,
+) -> TaskAskFileOutput {
     let not_shown = |why| TaskAskFileOutput::NotShown { why };
-    if Path::new(file).has_root() {
+    if Path::new(&file).has_root() {
         return not_shown(NotShown::Outside);
     }
     // Before anything is looked for: that a file with such a name is there says something too.
-    if is_withheld(file) {
+    if is_withheld(&file) {
         return not_shown(NotShown::Secret);
     }
     let parts: Vec<&str> = file.split('/').collect();
-    let (Ok(parts), Ok(folder)) = (PlainParts::new(&parts), ProbeFolder::open(folder)) else {
+    let (Ok(parts), Ok(folder)) = (PlainParts::new(&parts), ProbeFolder::open(&folder)) else {
         return not_shown(NotShown::Unreadable);
     };
     match folder.read_judged_file(&parts, MOST_BYTES, &is_withheld) {
         Ok(read) if read.bytes.iter().take(BINARY_WITHIN).any(|byte| *byte == 0) => {
             not_shown(NotShown::Binary)
         }
-        Ok(read) => String::from_utf8(read.bytes).map_or_else(
-            |_| not_shown(NotShown::Binary),
-            |text| TaskAskFileOutput::There { text },
-        ),
+        Ok(read) if std::str::from_utf8(&read.bytes).is_err() => not_shown(NotShown::Binary),
+        Ok(read) => TaskAskFileOutput::There {
+            lines: lines_in(&read.bytes),
+            shows: changed_file::between(read.bytes, text.into_bytes()),
+        },
         Err(RepositoryFileRefusal::NotFound) => TaskAskFileOutput::New,
         Err(RepositoryFileRefusal::ThroughLink) => not_shown(NotShown::Outside),
         Err(RepositoryFileRefusal::HiddenOrCredential) => not_shown(NotShown::Secret),
@@ -103,6 +112,11 @@ fn what_stands_at(folder: &Path, file: &str, is_withheld: fn(&str) -> bool) -> T
             | RepositoryFileRefusal::Unreadable,
         ) => not_shown(NotShown::Unreadable),
     }
+}
+
+fn lines_in(text: &[u8]) -> Count {
+    let lines = text.split_inclusive(|byte| *byte == b'\n').count();
+    Count::of(u64::try_from(lines).unwrap_or(u64::MAX))
 }
 
 #[cfg(all(test, target_os = "macos"))]
