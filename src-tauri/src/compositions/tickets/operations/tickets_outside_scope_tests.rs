@@ -300,3 +300,46 @@ fn a_map_that_moved_on_and_a_folder_that_is_not_granted_are_told() {
     let told = shop.told_of::<TicketsOutsideScope>("not-granted", json!({}));
     assert_eq!(told, json!({ "kind": "unread", "why": "not-granted" }));
 }
+
+#[test]
+fn a_change_git_cannot_compare_is_told_as_not_readable_beside_the_figures() {
+    let shop = Shop::with_background();
+    planted(&shop, "src/pay/", &[]);
+    let broken = shop.change(&["lib/names.ts"]);
+    let tree = shop.git("shop", &["rev-parse", "HEAD:lib"]);
+    let (folder, name) = tree.split_at(2);
+    let objects = shop.at("shop/.git/objects");
+    std::fs::remove_file(objects.join(folder).join(name)).unwrap();
+    shop.merged(
+        41,
+        &Merged {
+            scope: &["lib/"],
+            change: &broken,
+            days: 1,
+            uids: &[],
+        },
+    );
+    let told = shop.outside();
+    assert_eq!(told["basis"]["compared"], 40);
+    assert_eq!(told["basis"]["notReadable"], 1);
+    assert_eq!(lines(&told).as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn a_ticket_none_of_whose_places_could_be_kept_has_no_scope_and_left_none() {
+    let shop = Shop::with_background();
+    let left = shop.change(&["src/pay/till.ts", "api/webhooks/in.ts"]);
+    for number in 1..=8 {
+        let merged = Merged {
+            scope: &["./C:/x"],
+            change: &left,
+            days: 1,
+            uids: &[],
+        };
+        shop.merged(number, &merged);
+    }
+    let told = shop.outside();
+    assert_eq!(told["basis"]["withoutScope"], 8);
+    assert_eq!(told["basis"]["compared"], 0);
+    assert_eq!(told["standing"]["kind"], "too-many-without-scope");
+}

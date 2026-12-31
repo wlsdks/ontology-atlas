@@ -221,7 +221,11 @@ impl Reading<'_> {
         let mut asked: HashMap<Pair, Vec<TicketNumber>> = HashMap::new();
         let mut pairs = Vec::new();
         let mut not_ids = Vec::new();
-        for (number, entry) in &self.book.tickets {
+        let asked_up_to = self.book.asked_up_to;
+        let is_behind = |(number, _): &(&TicketNumber, &Entry)| Some(**number) > asked_up_to;
+        let tickets = self.book.tickets.iter();
+        let (behind, up_to) = (tickets.clone().filter(is_behind), tickets);
+        for (number, entry) in behind.chain(up_to.filter(|one| !is_behind(one))) {
             let Some(tie) = entry
                 .tie
                 .as_ref()
@@ -250,8 +254,14 @@ impl Reading<'_> {
             return Ok(());
         }
         let (top, watch) = (self.store.top().to_path_buf(), self.watch);
+        let mut last_broken = None;
         let ended = between(&top, &pairs, watch.stop, &mut |pair, told| {
             let changed = match told {
+                Between::Broken => {
+                    let of_the_pair = asked.get(pair).and_then(|numbers| numbers.first());
+                    last_broken = of_the_pair.copied();
+                    return;
+                }
                 Between::NotInGit => Changed::NotInGit,
                 Between::Files(files) => {
                     Changed::Files(files.into_iter().map(|path| self.id_of(path)).collect())
@@ -265,6 +275,10 @@ impl Reading<'_> {
             Err(GitFailed::Run(GitRunError::Stopped)) => Err(NotRead::Stopped),
             // What Git did not tell is not known, and asked for next time.
             told => {
+                let is_cut_short = matches!(told, Err(GitFailed::Compare(broken)) if broken >= GitFailed::MOST_BROKEN);
+                let asked_up_to = last_broken.filter(|_| is_cut_short);
+                self.is_new |= self.book.asked_up_to != asked_up_to;
+                self.book.asked_up_to = asked_up_to;
                 self.git_failed = told.err();
                 Ok(())
             }

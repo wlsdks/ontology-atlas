@@ -4,7 +4,7 @@
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use ticket_ties::{NotRead, Progress, Ties, Watch};
+use ticket_ties::{GitFailed, NotRead, Progress, Ties, Watch};
 use work_tickets::TicketStore;
 
 use crate::compositions::tickets::reads::{Asked, Reads};
@@ -91,7 +91,12 @@ impl OneRead {
             }
         });
         let ended = ended.and_then(|ties| match &ties.git_failed {
-            // Counted without those Git told nothing of, a part would seem to stay in its scope.
+            // These alone are untold, and the answer says of how many.
+            Some(error @ GitFailed::Compare(_)) => {
+                log::warn!("{error}");
+                Ok(ties)
+            }
+            // Git told nothing at all, and that is no news of the tickets.
             Some(error) => {
                 log::warn!("Git did not tell what the tickets changed: {error}");
                 Err(TicketsUnread::Unreadable)

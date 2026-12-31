@@ -13,7 +13,7 @@ mod shop;
 
 use std::cell::Cell;
 
-use ticket_ties::{Changed, FileKind, NotRead};
+use ticket_ties::{Changed, FileKind, GitFailed, NotRead};
 
 use shop::{Commits, Shop, files};
 
@@ -222,6 +222,64 @@ fn a_clone_without_trees_tells_of_the_tickets_it_can() {
     assert_eq!(files(&ties, &ties.tickets[0]), ["src/one.ts"]);
     assert_eq!(ties.tickets[1].changed, Changed::NotInGit);
     assert_eq!(files(&ties, &ties.tickets[2]), ["src/one.ts"]);
+}
+
+/// Takes a folder's list of files out of Git, as a damaged disk does.
+fn lose_tree(shop: &Shop, tree: &str) {
+    let tree = shop.git(&["rev-parse", tree]);
+    let (folder, name) = tree.split_at(2);
+    std::fs::remove_file(shop.top().join(".git/objects").join(folder).join(name)).unwrap();
+}
+
+#[test]
+fn a_pair_git_has_and_cannot_compare_is_not_said_to_be_gone() {
+    let shop = Shop::new();
+    let base = shop.git(&["rev-parse", "HEAD"]);
+    let known = shop.commit("lib/one.ts", "one");
+    let broken = shop.commit("src/two.ts", "two");
+    lose_tree(&shop, "HEAD:src");
+    for (number, commit) in [(1, &known), (2, &broken), (3, &known)] {
+        let commits = Commits {
+            base: Some(&base),
+            commit: Some(commit),
+            landed: None,
+        };
+        shop.ticket(number, &["src/"], commits);
+    }
+    for _look in 1..=2 {
+        let ties = shop.ties();
+        assert!(matches!(ties.git_failed, Some(GitFailed::Compare(1))));
+        assert_eq!(files(&ties, &ties.tickets[0]), ["lib/one.ts"]);
+        assert_eq!(ties.tickets[1].changed, Changed::NotKnown);
+        assert_eq!(files(&ties, &ties.tickets[2]), ["lib/one.ts"]);
+    }
+}
+
+#[test]
+fn a_look_ends_after_a_few_broken_pairs_and_the_next_goes_on_behind_them() {
+    let shop = Shop::new();
+    let base = shop.git(&["rev-parse", "HEAD"]);
+    let known = shop.commit("lib/one.ts", "one");
+    let broken: Vec<String> = (1..=12)
+        .map(|n| shop.commit("src/two.ts", &n.to_string()))
+        .collect();
+    for commit in &broken {
+        lose_tree(&shop, &format!("{commit}:src"));
+    }
+    for (number, commit) in (1..).zip(broken.iter().chain([&known])) {
+        let commits = Commits {
+            base: Some(&base),
+            commit: Some(commit),
+            landed: None,
+        };
+        shop.ticket(number, &["src/"], commits);
+    }
+    let is_told = || {
+        let ties = shop.ties();
+        assert!(matches!(ties.git_failed, Some(GitFailed::Compare(5))));
+        matches!(ties.tickets[12].changed, Changed::Files(_))
+    };
+    assert_eq!([is_told(), is_told(), is_told()], [false, false, true]);
 }
 
 #[test]

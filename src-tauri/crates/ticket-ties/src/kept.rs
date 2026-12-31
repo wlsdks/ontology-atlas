@@ -39,6 +39,8 @@ pub(crate) struct Entry {
 pub(crate) struct Book {
     pub paths: Vec<String>,
     pub tickets: BTreeMap<TicketNumber, Entry>,
+    /// The ticket Git was asked of last, where it could not compare too many to be asked of all.
+    pub asked_up_to: Option<TicketNumber>,
 }
 
 /// A place on the disk for one repository's book, and the version of it that was read.
@@ -84,6 +86,7 @@ impl Shelf {
             repository: self.repository.clone(),
             paths: book.paths.clone(),
             tickets: book.tickets.iter().map(row_of).collect(),
+            asked_up_to: book.asked_up_to.map(TicketNumber::get),
         };
         let text = serde_json::to_vec(&row)?;
         if text.len() as u64 > MOST_BYTES {
@@ -135,6 +138,8 @@ struct File {
     repository: String,
     paths: Vec<String>,
     tickets: Vec<Row>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    asked_up_to: Option<u32>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -205,6 +210,7 @@ fn book_in(bytes: &[u8], repository: &str) -> serde_json::Result<Book> {
         .collect();
     Ok(Book {
         paths: file.paths,
+        asked_up_to: file.asked_up_to.and_then(TicketNumber::new),
         tickets: tickets.ok_or_else(|| serde_json::Error::custom("a value no ticket has"))?,
     })
 }
