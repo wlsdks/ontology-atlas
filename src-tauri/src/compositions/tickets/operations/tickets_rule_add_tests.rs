@@ -38,6 +38,30 @@ fn the_rule_makes_the_file_and_is_added_once() {
 }
 
 #[test]
+fn a_rule_in_the_projects_own_words_is_shown_as_it_stands_there() {
+    let there = |text: &str| {
+        let shop = Shop::new();
+        shop.write("shop", "AGENTS.md", text);
+        shown(&shop)["linesThere"].take()
+    };
+    assert_eq!(there("# Shop\n\nBe kind.\n"), Value::Null);
+    let own = "# Shop\r\n\r\nWork begins with\r\n`start_ticket`, always.\r\n\r\nBe kind.\r\n";
+    assert_eq!(
+        there(own),
+        json!("Work begins with\n`start_ticket`, always.")
+    );
+    assert_eq!(there("call start_ticket"), json!("call start_ticket"));
+    let long = format!(
+        "{}`start_ticket` first\n{}",
+        "a line\n".repeat(40),
+        "after\n".repeat(40)
+    );
+    let lines = there(&long);
+    let lines: Vec<&str> = lines.as_str().unwrap().lines().collect();
+    assert_eq!((lines.len(), lines[0]), (12, "`start_ticket` first"));
+}
+
+#[test]
 fn a_lone_claude_md_gets_the_rule_in_its_line_ends_and_an_agents_md_beside_it() {
     let shop = Shop::new();
     shop.write("shop", "CLAUDE.md", "# Shop\r\n\r\nBe kind.");

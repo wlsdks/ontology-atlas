@@ -16,6 +16,8 @@ export interface TaskNow {
   isAtRest: boolean;
   /** Whether main has its commits; `null` until its changes were read. */
   hasLanded: boolean | null;
+  /** It changed no file. */
+  isUnchanged: boolean;
   /** When its agent last came to rest, else when it was started. */
   atMs: number;
 }
@@ -37,7 +39,7 @@ const newestFirst = (one: RecentWork, other: RecentWork) => other.atMs - one.atM
 const isBusy = ({ state, agentNow }: TicketRow) => state === 'working' || state === 'waits-for-you' || agentNow === 'works' || agentNow === 'waits-for-you';
 
 /**
- * Earlier work, each once and the newest first: what main does not have yet, and what it has. A task stands for its ticket and its
+ * Earlier work, each once and the newest first, a task that changed nothing after the others: what main does not have yet, and what it has. A task stands for its ticket and its
  * branch, a ticket for its branch. A ticket that main lacks is listed while it has open points. O(n log n).
  */
 export function recentWorkOf({ tickets, worktrees, tasks }: EarlierWork): Recent {
@@ -69,5 +71,7 @@ export function recentWorkOf({ tickets, worktrees, tasks }: EarlierWork): Recent
     if (branch === null || mainCheckout || missing || standing !== 'ahead' || agentProcesses.length > 0 || taken.has(branch)) continue;
     toGoOn.push({ is: 'branch', key: `branch ${branch}`, branch, worktree: id, commits: ahead, atMs: (lastCommitAt ?? 0) * 1000 });
   }
-  return { toGoOn: toGoOn.sort(newestFirst), finished: finished.sort(newestFirst) };
+  const unchanged = new Set(tasks.flatMap(({ id, isUnchanged }) => (isUnchanged ? [`task ${id}`] : [])));
+  const changedFirst = (one: RecentWork, other: RecentWork) => Number(unchanged.has(one.key)) - Number(unchanged.has(other.key)) || newestFirst(one, other);
+  return { toGoOn: toGoOn.sort(changedFirst), finished: finished.sort(newestFirst) };
 }

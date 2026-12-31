@@ -30,6 +30,7 @@ import { namesOf } from './left-behind';
 import { isFolderAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
 import { isAboutPlace, useAccountWords, useRefusalWords, useRulesRefusalWords } from './use-refusal-words';
 import { BeginningTask, WhileBlank } from './BeginningTask';
+import { NextStepFoot } from './left/next-step-row';
 import { BringBack } from './worktree-card/BringBack';
 import { useSecondsSince } from './use-seconds-since';
 import { PassedStrip } from './pass/PassedStrip';
@@ -224,6 +225,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
             </SilentSuspense>
           )}
           {otherConversation}
+          {rests ? null : <NextStepFoot />}
         </>
       );
     }
@@ -239,6 +241,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
           {place ? placeAction : goesOn}
         </RestingStage>
         {otherConversation}
+        <NextStepFoot />
       </>
     );
   }
@@ -264,6 +267,7 @@ function StageBody({ task, name, desk, state, isListed, isUnheard, hasAnswered, 
       {place ? <StageStrip testId="work-place" text={place.text} lines={place.lines} action={placeAction} /> : isRestSaid ? null : account ? <StageStrip testId="work-agent-ended" text={account.text} lines={words} action={<>{copy}{tryAccount}</>} /> : unusableRules ? <StageStrip testId="work-rules-refused" text={unusableRules} lines={words} action={<>{copy}{tryRules}</>} /> : agent.agent?.is === 'notFound' ? <StageStrip testId="work-agent-missing" text={t('fail.agent')} action={<span className="flex flex-none gap-2">{again(t('again'))}<AgentsLink door="setUp" /></span>} /> : ended ? (
         <StageStrip testId="work-agent-ended" text={endedWords} lines={words ?? notHeard} action={<>{copy ?? (notHeard && <CopyWords text={outgoing!.text} />)}{again(t('continue'))}</>} />
       ) : null}
+      {agentTalk.place === 'terminal' ? <NextStepFoot /> : null}
     </>
   );
 }

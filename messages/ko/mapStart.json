@@ -13,8 +13,13 @@
   "byHand": "에이전트 없이 직접 만들기",
   "openDocuments": "문서 열기",
   "openConversation": "대화 열기",
-  "organizationAsk": "고객 조직의 문서인가요?",
-  "organizationUse": "조직 폴더로 쓰기",
+  "organizationAsk": "고객사 문서인가요?",
+  "organizationUse": "FDE 폴더로 쓰기",
+  "organizationChosen": {
+    "title": "문서 {count}개를 FDE 자료로 써요",
+    "body": "문서를 sources 폴더에 복사하고 조직 화면을 열어요. 원본은 그대로 남아요.",
+    "mapInstead": "FDE 대신 지도 만들기"
+  },
   "checking": "에이전트 확인 중…",
   "connecting": "{agent} 연결 중…",
   "queued": "에이전트가 지금 하는 일이 끝나면 시작해요.",
@@ -61,6 +66,6 @@
     "action": "프로젝트 만들기",
     "chooseFolder": "코드 폴더 고르기"
   },
-  "organizationFailed": "조직 폴더로 바꾸지 못했어요. 폴더의 쓰기 권한을 확인해 주세요.",
+  "organizationFailed": "FDE 폴더로 바꾸지 못했어요. 폴더의 쓰기 권한을 확인해 주세요.",
   "unknownProvider": "쓰는 AI 서비스"
 }

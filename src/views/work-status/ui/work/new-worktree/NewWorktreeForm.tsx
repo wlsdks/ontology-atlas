@@ -50,14 +50,16 @@ export function NewWorktreeForm({ form, task, presses, titleId, makingSinceMs = 
     element.setSelectionRange(element.value.length, element.value.length);
   }, [presses]);
 
-  const obstacle = useObstacle(form, { task, onChooseFolder });
-  const note = useStartNote(form, makingSinceMs !== null, uncommittedOf);
+  const isOverTerminal = onClose === undefined;
+  const obstacle = useObstacle(form, { task, isOverTerminal, onChooseFolder });
+  const note = useStartNote(form, makingSinceMs !== null, isOverTerminal, uncommittedOf);
   const isUnplaced = projects !== null && place === null;
+  const waitsForGit = form.hasNoCommit || form.refusal?.is === 'noRepository';
   // The only folder has no other to choose from, so its choice is the way to another one; a folder that cannot be used says so with that way.
   const choosesOther = onChooseFolder !== undefined && form.unusable === undefined;
   const projectInHead = isUnplaced ? null : <ProjectInHead place={place} name={form.name} projects={projects} isLocked={isMaking} onChoose={form.chooseProject} onChooseFolder={onChooseFolder} className={onClose ? undefined : '-mr-3'} />;
   return (
-    <div data-testid="work-box" aria-busy={isMaking || undefined}>
+    <div data-testid="work-box" aria-busy={isMaking || undefined} onFocusCapture={waitsForGit ? form.askAgain : undefined}>
       {onClose ? (
         <div className="mb-4.5 flex h-8 items-center justify-between gap-4">
           <h2 id={titleId} className={TITLE_CLASS}>{t('new')}</h2>
@@ -70,7 +72,7 @@ export function NewWorktreeForm({ form, task, presses, titleId, makingSinceMs = 
         <div className="mb-5">
           <h2 id={titleId} className={TITLE_CLASS}>{place === null || form.name === '' ? t(isUnplaced ? 'start.pick' : 'new') : t('start.heading', { project: form.name })}</h2>
           <div className="mt-1.5 flex min-h-6 items-center justify-between gap-4">
-            {form.unusable === undefined ? <p className="break-keep text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{t(isUnplaced ? 'start.pickLead' : form.goesOn ? 'start.leadThere' : 'start.lead')}</p> : <span />}
+            {form.unusable === undefined && !waitsForGit ? <p className="break-keep text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{t(isUnplaced ? 'start.pickLead' : form.goesOn ? 'start.leadThere' : 'start.lead')}</p> : <span />}
             {projects || choosesOther ? <span className="flex-none">{projectInHead}</span> : null}
           </div>
         </div>

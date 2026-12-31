@@ -83,6 +83,8 @@ export interface WorktreeForm {
   press: StartPress;
   canPress: boolean;
   edit: (patch: Partial<StartBox>) => void;
+  /** Asks anew what a start would do here, after something was done to the folder. */
+  askAgain: () => void;
   chooseProject: (path: string) => void;
 }
 
@@ -181,6 +183,11 @@ export function useWorktreeForm({ boxKey, task, repository, repositoryName, proj
     press,
     canPress: cannot === undefined && place !== null && !hasNothingToStart && !lacksAccount && !cannotOffer && (savedRules !== undefined || !isPicked) && (leadsThere || (standing === null && !isCounting && !isGone && chosen?.stand.is !== 'missing')),
     edit: (patch) => desk.editBox(boxKey, { ...patch, refusal: null }),
+    askAgain: () => {
+      if (readable === null || isMaking) return;
+      // What stands there goes only with the answer, so that no line blinks at a mere look.
+      void desk.previewBox(boxKey, readable).then(() => desk.editBox(boxKey, { refusal: null }));
+    },
     chooseProject: (path) => {
       desk.editBox(boxKey, { project: path, branch: null, startsFrom: null, goesOnWith: null, account: null, place: null, model: null, rules: null, preview: null, newBranch: null, refusal: null });
     },

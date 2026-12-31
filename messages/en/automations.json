@@ -576,7 +576,7 @@
     "undoRefused": "It could not be undone, and nothing was changed."
   },
   "start": {
-    "title": "Choose what to run on a schedule",
+    "title": "Choose what to set up",
     "body": "What uses an agent starts when you press Run now. The rest runs at the time you pick, while Atlas is open.",
     "agent": {
       "used": "Uses an agent",

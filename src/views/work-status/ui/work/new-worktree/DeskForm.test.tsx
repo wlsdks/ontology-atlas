@@ -538,9 +538,26 @@ it.each([['notSaved', words.fail.start, words.fail.notSaved], ['callFailed', wor
   expect(alert.parentElement!.textContent).toBe(`${says}${cause}`);
 });
 
+it('says how a folder without Git or without a commit gets there, and looks again as the person comes back to the box', async () => {
+  const preview = vi.fn(async () => ({ is: 'refused', why: { is: 'noRepository' } }) as never);
+  link.calls = { start, preview };
+  await draw({ repository: '/code/notes', onClose: undefined });
+  expect(await screen.findByText(words.gitAskAgent)).toBeVisible();
+  preview.mockImplementation(async () => ({ is: 'refused', why: { is: 'noCommit' } }) as never);
+  const field = screen.getByTestId('work-box-text');
+  act(() => { field.blur(); field.focus(); });
+  expect(await screen.findByText(words.noCommitAskAgent)).toBeVisible();
+  preview.mockImplementation(async () => plannedStart as never);
+  act(() => { field.blur(); field.focus(); });
+  expect(await screen.findByText(words.start.lead)).toBeVisible();
+  expect(screen.queryByText(words.noCommitAskAgent)).toBeNull();
+});
+
 it('says of a folder without Git that it has none, and not that a repository went away', async () => {
+  link.calls = { start, preview: vi.fn(async () => ({ is: 'refused', why: { is: 'noRepository' } }) as never) };
   act(() => workDesk.editBox(NEW_TASK, { text: 'fix login', refusal: { is: 'noRepository' } }));
-  await drawWith(null, '/code/notes');
+  await draw({ repository: '/code/notes', onClose: undefined });
   expect(await screen.findByText(en.workStatus.notRepository.replace('{folder}', 'notes'))).toBeVisible();
+  expect(screen.queryByText(words.start.lead), 'no branch can be promised here').toBeNull();
   expect(screen.queryByText(en.workStatus.startWork.fail.noRepository)).toBeNull();
 });

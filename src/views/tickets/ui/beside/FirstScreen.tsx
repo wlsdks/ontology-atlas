@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
+import type { TicketsRuleOutput } from '@/shared/contract/tickets';
 import { useTicketsRule } from '@/shared/lib/tickets/use-tickets-rule';
-import { Button } from '@/shared/ui';
+import { Button, buttonVariants } from '@/shared/ui';
 import { textPressClass, TextPress } from '@/shared/ui/controls/text-press';
 import { Link } from '@/shared/ui/routing/link';
 import { PaperTicket } from '@/shared/ui/paper-ticket/paper-ticket';
@@ -13,14 +14,27 @@ import { OpenedHead } from '../opened/OpenedHead';
 
 const HOLDS = ['asked', 'scope', 'mustNot', 'doneWhen', 'left'] as const;
 const CAP = 'text-body-lg leading-body-lg font-[var(--font-weight-emphasis)]';
+const LINES = 'atlas-scroll-quiet max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] px-4 py-3 font-mono text-code leading-code outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
 const SECONDARY = 'text-[color:var(--color-text-secondary)]';
+
+/** The names of one or two files: AGENTS.md, and CLAUDE.md where it does not import that one. */
+function useFileNames() {
+  const t = useTranslations('tickets.first');
+  const path = (name: string) => <span className="font-mono text-body">{name}</span>;
+  return {
+    joined: ([first = '', second]: string[]): string => (second === undefined ? first : t.markup('both', { first: () => first, second: () => second })),
+    file: ([first = '', second]: string[]) => (): ReactNode => (second === undefined ? path(first) : t.rich('both', { first: () => path(first), second: () => path(second) })),
+  };
+}
 
 /** No ticket yet: what one holds, and the rule that has the agents of this project write them. */
 export function FirstScreen({ root, withoutTicket, onWrite, onWithoutTicket }: { root: string; withoutTicket: number; onWrite: () => void; onWithoutTicket: () => void }) {
   const t = useTranslations('tickets.first');
+  const read = useTicketsRule(root);
+  const isThere = read.rule?.kind === 'read' && read.rule.files.length === 0;
   return (
     <div data-testid="tickets-empty" className="m-auto w-full max-w-[67.5rem] pb-10">
-      <OpenedHead title={t('title')} lede={t('lede')} />
+      <OpenedHead title={t('title')} lede={t(isThere ? 'there.lede' : 'lede')} />
       <PaperTicket
         testId="tickets-first"
         className="mt-4.5 [--ticket-stub-w:min(400px,42%)]"
@@ -38,17 +52,36 @@ export function FirstScreen({ root, withoutTicket, onWrite, onWithoutTicket }: {
             </dl>
           </div>
         }
-        body={<div className="h-full pb-5 pl-7.5 pr-7 pt-4.5"><Rule root={root} onWrite={onWrite} /></div>}
+        body={<div className="h-full pb-5 pl-7.5 pr-7 pt-4.5">{read.rule?.kind === 'read' && isThere ? <RuleThere root={root} rule={read.rule} onWrite={onWrite} /> : <Rule root={root} read={read} onWrite={onWrite} />}</div>}
       />
       {withoutTicket > 0 ? <p className={`mt-6 text-body-lg leading-body-lg ${SECONDARY}`}>{t.rich('without', { count: withoutTicket, see: () => <TextPress data-testid="tickets-first-without" onClick={onWithoutTicket} className="ml-1.5 inline-flex">{t('seeWithout')}</TextPress> })}</p> : null}
     </div>
   );
 }
 
-function Rule({ root, onWrite }: { root: string; onWrite: () => void }) {
+/** The rule is there, so what is left is a task, or first the connection its agent writes with. */
+function RuleThere({ root, rule, onWrite }: { root: string; rule: Extract<TicketsRuleOutput, { kind: 'read' }>; onWrite: () => void }) {
+  const t = useTranslations('tickets.first');
+  const { file } = useFileNames();
+  const connected = useReadsConnected(root);
+  return (
+    <div className="flex h-full flex-col">
+      <h3 data-testid="tickets-rule-says" className={`${CAP} mb-3.5`}>{t.rich('there.title', { file: file(rule.havingIt) })}</h3>
+      {rule.linesThere === null ? null : <pre data-testid="tickets-rule-there" tabIndex={0} aria-label={t('there.text')} className={LINES}>{rule.linesThere}</pre>}
+      {connected === null ? null : <p data-testid={connected ? undefined : 'tickets-needs-atlas'} className={`mt-3.5 text-body-lg leading-body-lg ${SECONDARY}`}>{t(connected ? 'there.ready' : 'there.unconnected')}</p>}
+      <div className="mt-auto flex flex-wrap gap-2 pt-5">
+        {connected === true ? <Link to="/$locale/work-status/" search={{ task: 'new' }} className={buttonVariants()}>{t('there.start')}</Link> : null}
+        {connected === false ? <Link to="/$locale/agents/" search={{ tab: 'mcp' }} className={buttonVariants()}>{t('there.connect')}</Link> : null}
+        <Button variant="ghost" data-testid="tickets-first-write" onClick={onWrite}>{t('write')}</Button>
+      </div>
+    </div>
+  );
+}
+
+function Rule({ root, read: { rule, add }, onWrite }: { root: string; read: ReturnType<typeof useTicketsRule>; onWrite: () => void }) {
   const t = useTranslations('tickets.first');
   const toast = useToast();
-  const { rule, add } = useTicketsRule(root);
+  const { joined, file } = useFileNames();
   const [isAdding, setAdding] = useState(false);
   const [refused, setRefused] = useState<'file-changed' | 'failed' | null>(null);
   const press = async () => {
@@ -58,10 +91,6 @@ function Rule({ root, onWrite }: { root: string; onWrite: () => void }) {
     setRefused(came === 'added' ? null : came);
     if (came === 'added' && rule?.kind === 'read') toast.show(t('added', { file: joined(rule.files) }), 'success');
   };
-  // At most two: AGENTS.md, and CLAUDE.md where it does not import that one.
-  const joined = ([first = '', second]: string[]) => (second === undefined ? first : t.markup('both', { first: () => first, second: () => second }));
-  const path = (name: string) => <span className="font-mono text-body">{name}</span>;
-  const file = ([first = '', second]: string[]) => () => (second === undefined ? path(first) : t.rich('both', { first: () => path(first), second: () => path(second) }));
   const write = <Button variant="ghost" data-testid="tickets-first-write" onClick={onWrite}>{t('write')}</Button>;
   return (
     <div className="flex h-full flex-col">
@@ -69,7 +98,7 @@ function Rule({ root, onWrite }: { root: string; onWrite: () => void }) {
       {rule?.kind === 'read' && rule.files.length > 0 ? (
         <>
           <p className={`mb-3.5 mt-1 text-body-lg leading-body-lg ${SECONDARY}`}>{t.rich(rule.isNew ? 'addsNew' : 'adds', { file: file(rule.files) })}{rule.havingIt.length > 0 ? <> {t.rich('have', { file: file(rule.havingIt) })}</> : null}</p>
-          <pre data-testid="tickets-rule-text" tabIndex={0} aria-label={t('text')} className="atlas-scroll-quiet max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-chip border border-[color:var(--color-border-soft)] bg-[color:var(--color-canvas)] px-4 py-3 font-mono text-code leading-code outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]">{rule.text.trimEnd()}</pre>
+          <pre data-testid="tickets-rule-text" tabIndex={0} aria-label={t('text')} className={LINES}>{rule.text.trimEnd()}</pre>
           <p className="mt-3 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('isARequest')}</p>
           {refused ? <p role="alert" className="mt-2 text-body leading-body text-[color:var(--color-danger-text)]">{t(refused, { file: joined(rule.files) })}</p> : null}
           <div className="mt-auto flex flex-wrap gap-2 pt-5">
@@ -80,7 +109,7 @@ function Rule({ root, onWrite }: { root: string; onWrite: () => void }) {
         </>
       ) : rule ? (
         <>
-          <p data-testid="tickets-rule-says" className={`mt-1 text-body-lg leading-body-lg ${SECONDARY}`}>{rule.kind === 'unread' ? t('ruleUnread') : rule.kind === 'read' ? t.rich('already', { file: file(rule.havingIt) }) : t.rich('fileUnread', { file: file([rule.file]) })}</p>
+          <p data-testid="tickets-rule-says" className={`mt-1 text-body-lg leading-body-lg ${SECONDARY}`}>{rule.kind === 'file-unread' ? t.rich('fileUnread', { file: file([rule.file]) }) : t('ruleUnread')}</p>
           <div className="mt-auto flex gap-2 pt-5"><Button variant="outline" data-testid="tickets-first-write" onClick={onWrite}>{t('write')}</Button></div>
           <NeedsAtlas root={root} />
         </>

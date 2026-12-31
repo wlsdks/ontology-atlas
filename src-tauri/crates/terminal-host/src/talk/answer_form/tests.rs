@@ -80,7 +80,7 @@ fn leave_is_given_as_asked_and_a_refusal_carries_the_reason_whole() {
     let refused = |reason: &str| decision(&request, &refuse(reason)).unwrap();
     assert_eq!(
         refused(" use \"파일\"\nnot this "),
-        json!({ "behavior": "deny", "message": "use \"파일\"\nnot this" })
+        json!({ "behavior": "deny", "message": "The person refused this: use \"파일\"\nnot this" })
     );
     assert_eq!(refused(" \n")["message"], NO_REASON);
     assert!(request.line(&ClaudeCode, &picked(&[&["Red"]])).is_none());

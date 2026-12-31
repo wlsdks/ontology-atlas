@@ -1,3 +1,5 @@
+import { groupedBy } from '@/shared/lib/grouped-by';
+
 /** A folder the person made to sort projects into: it is no folder on the disk. */
 export interface ProjectFolder {
   id: string;
@@ -52,7 +54,7 @@ export function arranged<Project extends { path: string }>(projects: readonly Pr
     const place = new Map(paths.map((path, index) => [path, index]));
     return some.toSorted((a, b) => (place.get(a.path) ?? paths.length) - (place.get(b.path) ?? paths.length));
   };
-  const sorted = Map.groupBy(projects, ({ path }) => folderOf(folders, path)?.id ?? null);
+  const sorted = groupedBy(projects, ({ path }) => folderOf(folders, path)?.id ?? null);
   return {
     loose: inOrder(sorted.get(null) ?? [], order),
     folders: folders.map((folder) => ({ folder, projects: inOrder(sorted.get(folder.id) ?? [], folder.projects) })),

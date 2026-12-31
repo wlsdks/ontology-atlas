@@ -22,10 +22,15 @@ interface Found {
   turn: number;
 }
 
-/** A read that failed says less than the one before it, and an equal one says nothing new. */
+/** Whether the newest commit has the text is another matter than the text. */
+const textOf = (file: AskedFile) => JSON.stringify(file.kind === 'there' ? { ...file, isCommitted: null } : file);
+
+/** A read that failed says less than the one before it. A turn is another text, and Git's word on the same one opens none. */
 function newer(before: Found | null, id: string, file: AskedFile): Found {
   if (before?.id !== id) return { id, file, turn: (before?.turn ?? 0) + 1 };
-  return file.kind === 'late' || JSON.stringify(before.file) === JSON.stringify(file) ? before : { id, file, turn: before.turn + 1 };
+  if (file.kind === 'late') return before;
+  if (textOf(before.file) !== textOf(file)) return { id, file, turn: before.turn + 1 };
+  return file.kind !== 'there' || file.isCommitted === null ? before : { ...before, file };
 }
 
 /** `null`: the request waits no more, and leaves the page by itself. */
@@ -40,12 +45,9 @@ export function useAskedFile({ id, what }: Pick<TaskAsk, 'id' | 'what'>): { file
   const isAsked = what.kind === 'write';
   const [found, setFound] = useState<Found | null>(null);
   const shown = useRef(found);
-  const take = useCallback((file: AskedFile): boolean => {
-    const next = newer(shown.current, id, file);
-    const isSame = next === shown.current;
-    shown.current = next;
-    setFound(next);
-    return isSame;
+  const take = useCallback((file: AskedFile) => {
+    shown.current = newer(shown.current, id, file);
+    setFound(shown.current);
   }, [id]);
   const [saidOf, setSaidOf] = useState<string | null>(null);
   useEffect(() => {
@@ -70,13 +72,16 @@ export function useAskedFile({ id, what }: Pick<TaskAsk, 'id' | 'what'>): { file
     };
   }, [id, isAsked, take]);
   const lookAgain = useCallback(async (): Promise<LookedAgain> => {
+    // What stood there as the person pressed: a read that was under way may put another text on show meanwhile.
+    const pressedOn = shown.current;
     // Who allows what nobody could read has nothing to compare.
-    if (!isAsked || shown.current?.file.kind === 'late') return 'same';
+    if (!isAsked || pressedOn?.file.kind === 'late') return 'same';
     const late = new Promise<AskedFile>((resolve) => void deadline(() => resolve({ kind: 'late' }), MOST_WAIT_MS));
     const file = await Promise.race([readFileOf(id), late]);
     if (file === null) return 'same';
     if (file.kind === 'late') return 'unread';
-    return take(file) ? 'same' : 'changed';
+    take(file);
+    return shown.current?.id === pressedOn?.id && shown.current?.turn === pressedOn?.turn ? 'same' : 'changed';
   }, [id, isAsked, take]);
   const file: AskedFileRead = !isAsked ? null : found?.id === id ? { is: 'read', file: found.file, turn: found.turn } : { is: 'reads', isSaid: saidOf === id };
   return { file, lookAgain };

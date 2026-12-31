@@ -9,7 +9,9 @@ import { useToast } from '@/shared/ui/toast/toast';
 
 import { canBeChosen } from '../../../model/work/branch-choices';
 import type { TaskChangesRead } from '../../../model/work/changes-reader';
+import { leftInRow, type LeftInRow } from '../../../model/work/left-to-do';
 import { recentWorkOf, type RecentWork as Work, type TaskNow } from '../../../model/work/recent-work';
+import { LEFT_GLYPH, useLeftWords } from '../left/use-left-words';
 import { Lines } from '../Lines';
 import type { WorktreeForm } from '../new-worktree/use-worktree-form';
 import { useWhen } from '../new-worktree/use-when';
@@ -96,7 +98,7 @@ export function RecentWork({ form, worktrees, tasks, commitsOf, titleOf, onChose
     const says = task ? (task.changes?.kind === 'read' ? <Lines sum={task.changes.total} /> : null)
       : work.is === 'ticket' ? (work.points > 0 ? t('leftPoints', { count: work.points }) : null)
         : work.is === 'branch' && work.commits !== null ? t('goOnCommits', { count: work.commits }) : null;
-    return <Row key={work.key} work={work} name={name} isFinished={isFinished} says={says} isOpen={work.key === open.key} nowMs={nowMs} onChoose={() => onChoose(work.key)} />;
+    return <Row key={work.key} work={work} name={name} isFinished={isFinished} left={task?.left ? leftInRow({ trees: [task.left] }) : null} says={says} isOpen={work.key === open.key} nowMs={nowMs} onChoose={() => onChoose(work.key)} />;
   };
   return (
     <section aria-label={t('recent')} data-testid="work-recent" className="@container/recent motion-swap-in mt-2.5 motion-reduce:[animation:none]">
@@ -147,8 +149,9 @@ function Group({ title, works, most, openKey, row }: { title: string; works: rea
   );
 }
 
-function Row({ work, name, isFinished, says, isOpen, nowMs, onChoose }: { work: Work; name: string; isFinished: boolean; says: ReactNode; isOpen: boolean; nowMs: number; onChoose: () => void }) {
+function Row({ work, name, isFinished, left, says, isOpen, nowMs, onChoose }: { work: Work; name: string; isFinished: boolean; /** What the list says of the same task. */ left: LeftInRow | null; says: ReactNode; isOpen: boolean; nowMs: number; onChoose: () => void }) {
   const when = useWhen(nowMs);
+  const leftWords = useLeftWords(left);
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
     const rows = [...(event.currentTarget.closest('[data-recent-list]')?.querySelectorAll<HTMLButtonElement>('[data-recent-row]') ?? [])];
@@ -169,9 +172,9 @@ function Row({ work, name, isFinished, says, isOpen, nowMs, onChoose }: { work: 
         onKeyDown={onKeyDown}
         className={cn('flex h-10.5 w-full items-center gap-2.5 rounded-card px-3 text-left transition-colors', isOpen ? 'bg-[color:var(--color-raised)]' : 'hover:bg-[color:var(--color-overlay-2)]', FOCUS_CLASS)}
       >
-        <StateGlyph glyph={isFinished ? 'done' : 'left'} isQuiet={isFinished} />
+        <StateGlyph glyph={isFinished ? 'done' : left ? LEFT_GLYPH[left.is] : 'left'} isQuiet={isFinished} />
         <span className={cn('min-w-0 flex-1 truncate', work.is === 'branch' ? 'font-terminal text-terminal leading-code [font-variant-ligatures:none]' : 'text-body-lg leading-body-lg', isOpen && 'font-[var(--font-weight-emphasis)]', isFinished && !isOpen ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-primary)]')}>{name}</span>
-        <span className="flex-none text-label leading-label tabular-nums text-[color:var(--color-text-secondary)]">{says}</span>
+        <span className="flex-none text-label leading-label tabular-nums text-[color:var(--color-text-secondary)]">{isFinished || leftWords === null ? says : leftWords}</span>
         <span className="min-w-16 flex-none text-right text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">{when(work.atMs)}</span>
       </button>
     </li>

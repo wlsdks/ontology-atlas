@@ -6,14 +6,14 @@ import { useStandWords } from './StandWords';
 import type { WorktreeForm } from './use-worktree-form';
 
 /** One line at most under the box: what blocks first, then what becomes of the text, then what stands on the branch that was chosen. */
-export function useStartNote(form: WorktreeForm, isMaking: boolean, uncommittedOf?: (folder: string) => number | null): ReactNode {
+export function useStartNote(form: WorktreeForm, isMaking: boolean, isOverTerminal: boolean, uncommittedOf?: (folder: string) => number | null): ReactNode {
   const t = useTranslations('workStatus.startWork');
   const ofRules = useTranslations('ruleVersions');
   const standWords = useStandWords();
   const { box, press, chosen, isEmpty, place, projects, hasNoCommit, lacksAgent } = form;
   if (isMaking) return t('keepsMaking');
   if (projects && place === null) return null;
-  if (hasNoCommit) return t('noCommitYet');
+  if (hasNoCommit) return t(isOverTerminal ? 'noCommitAskAgent' : 'noCommitYet');
   if (lacksAgent) return t('agentMissing');
   if (form.lacksAccount) return t('start.chooseAccountFirst');
   if (press.does === 'openTask') return isEmpty ? null : t('openItNote');

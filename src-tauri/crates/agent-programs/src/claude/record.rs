@@ -15,6 +15,7 @@ use atlas_contract::Moment;
 use serde::Deserialize;
 use serde_json::Value;
 
+use super::answer::refused_by_the_person;
 use super::step::{is_tool_of, step};
 use super::tool_words::wanted;
 
@@ -379,20 +380,31 @@ impl<'a> Telling<'a> {
             let returned = part
                 .get("content")
                 .map(|content| texts_of(content).join("\n"));
+            let refused = returned.as_deref().filter(|_| has_failed);
+            let refused = refused.and_then(refused_by_the_person);
+            let why = refused.and_then(|no| no.reason).map(|reason| Said::Person {
+                of: ItemKey::new(format!("{id}-refused")),
+                turn: Some(turn.clone()),
+                text: Some(reason.to_owned()),
+                written: Written::Here,
+            });
             self.say(Said::Step {
                 of: ItemKey::new(id),
                 turn,
                 what: None,
-                state: if has_failed {
-                    StepState::Failed
-                } else {
-                    StepState::Done
+                state: match (has_failed, refused) {
+                    (_, Some(_)) => StepState::Refused,
+                    (true, None) => StepState::Failed,
+                    (false, None) => StepState::Done,
                 },
                 detail: StepDetail {
                     given: None,
                     returned,
                 },
             });
+            if let Some(why) = why {
+                self.say(why);
+            }
         }
     }
 }

@@ -6,6 +6,7 @@ import { IntlProvider } from "use-intl";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { KnowledgeGraphNode } from "@/entities/knowledge-graph";
 import type { Project } from "@/entities/project";
+import type { SearchTask } from "../lib/task-matches";
 import { DESTINATION_ADDRESS, destinationsForVaultShape } from "@/shared/config/destinations";
 import type { OpenVaultRevisionState } from "@/features/vault-ontology";
 import { codedFailure } from "@/shared/lib/failures/failure-code";
@@ -263,7 +264,7 @@ describe("GlobalSearch", () => {
 
     it("promises screens in the field only while a filter does not leave them out", () => {
       render(<Search open onOpenChange={vi.fn()} nodes={nodes} onSelectNode={vi.fn()} screens={[automations]} />);
-      expect(searchField()).toHaveAttribute("placeholder", "Search concepts and screens");
+      expect(searchField()).toHaveAttribute("placeholder", "Search concepts, tasks and screens");
       fireEvent.click(screen.getByRole("button", { name: "Capability" }));
       expect(searchField()).toHaveAttribute("placeholder", "Search within these filters");
     });
@@ -314,6 +315,36 @@ describe("GlobalSearch", () => {
       fireEvent.click(screen.getByRole("button", { name: "Capability" }));
       await typeAndSettle("automations");
       expect(screen.queryByTestId("global-search-screens")).toBeNull();
+    });
+
+    const coupon = { id: "t1", address: { to: "/$locale/work-status/", search: { task: "t1" } }, name: "Map check for coupons", project: "shop", branch: "coupon" } satisfies SearchTask;
+    const palette = (props: Partial<ComponentProps<typeof GlobalSearch>>) => render(<Search open onOpenChange={vi.fn()} nodes={nodes} onSelectNode={vi.fn()} tasks={[coupon]} {...props} />);
+
+    it("finds a task after the concepts, and before them where the person is on Work", async () => {
+      const [onSelectNode, onOpenScreen] = [vi.fn(), vi.fn()];
+      const { unmount } = palette({ onSelectNode, onOpenScreen });
+      await typeAndSettle("map check");
+      expect(screen.getByTestId("global-search-tasks")).toHaveTextContent("Map check for couponsshop");
+      expect(screen.getByTestId("global-search-footer-count")).toHaveTextContent("2");
+      fireEvent.keyDown(searchField(), { key: "Enter" });
+      expect([onSelectNode.mock.calls.length, onOpenScreen.mock.calls.length]).toEqual([1, 0]);
+      unmount();
+      palette({ onSelectNode, onOpenScreen, leadsWithTasks: true });
+      await typeAndSettle("map check");
+      expect(screen.getAllByRole("option")[0]).toHaveTextContent("Map check for coupons");
+      fireEvent.keyDown(searchField(), { key: "Enter" });
+      expect(onOpenScreen).toHaveBeenCalledWith(coupon.address);
+      expect(onSelectNode).toHaveBeenCalledTimes(1);
+    });
+
+    it("says nothing is found only where no task is either, and leaves tasks out of a filter", async () => {
+      palette({});
+      await typeAndSettle("coupon");
+      expect(screen.getByTestId("global-search-tasks")).toBeInTheDocument();
+      expect(screen.queryByText(/matches "coupon"/)).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Capability" }));
+      await caughtUp();
+      expect(screen.queryByTestId("global-search-tasks")).toBeNull();
     });
 
     it("sends a customer's folder, which holds no concept, to the Wiki that searches its text", () => {

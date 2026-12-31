@@ -250,7 +250,7 @@ it('shows the lines that go from a file before it is overwritten, and folds a lo
   expect(text).toHaveTextContent('old 3');
   expect(text).not.toHaveTextContent('old 4');
   expect(text).toHaveTextContent('new');
-  expect(screen.getByTestId('work-ask-last-copy')).toHaveTextContent('never committed');
+  expect(screen.getByTestId('work-ask-last-copy')).toHaveTextContent('not in the last commit');
   fireEvent.click(screen.getByRole('button', { name: 'Show 9 more lines that go' }));
   expect(text).toHaveTextContent('old 12');
   fireEvent.click(screen.getByRole('button', { name: 'Fold the lines that go' }));
@@ -320,4 +320,52 @@ it('sends an Allow for a request that the program took back meanwhile, which the
   held({ kind: 'not-asked' });
   await press('work-ask-allow');
   expect(send).toHaveBeenCalledTimes(1);
+});
+
+const overwrites = (lines: number, isCommitted: boolean | null = true): TaskAskFileOutput => ({ kind: 'there', lines, isCommitted, shows: { kind: 'rows', rows: [row('added', 1, 'new')], added: 1, removed: lines, encoding: 'utf8' } });
+
+it('holds an Allow where a read that was under way put another loss on show after the press', async () => {
+  held(overwrites(1));
+  show();
+  asked(write('one', 'new\n'));
+  await act(() => vi.advanceTimersByTimeAsync(ANSWER_GUARD_MS + 1));
+  const answers: ((file: TaskAskFileOutput) => void)[] = [];
+  runtime.invoke.mockImplementation(invokeOf({ task_ask_file: () => new Promise<TaskAskFileOutput>((resolve) => answers.push(resolve)) }));
+  act(() => void window.dispatchEvent(new Event('focus')));
+  await press('work-ask-allow');
+  expect(answers).toHaveLength(2);
+  await act(async () => answers[0]!(overwrites(39)));
+  await act(async () => answers[1]!(overwrites(39)));
+  expect(send).not.toHaveBeenCalled();
+  expect(screen.getByTestId('work-ask-held')).toHaveTextContent('39 lines go now, not 1');
+});
+
+it('drops an Allow that still looks at the file once the person refuses or types', async () => {
+  held(overwrites(1));
+  show();
+  asked(write('one', 'new\n'));
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  const answers: ((file: TaskAskFileOutput) => void)[] = [];
+  runtime.invoke.mockImplementation(invokeOf({ task_ask_file: () => new Promise<TaskAskFileOutput>((resolve) => answers.push(resolve)) }));
+  await press('work-ask-allow');
+  expect(screen.getByTestId('work-ask-allow')).toHaveAttribute('aria-busy', 'true');
+  fireEvent.change(screen.getByTestId('work-ask-reason'), { target: { value: 'keep it' } });
+  await act(async () => answers[0]!(overwrites(1)));
+  expect(send, 'words that only a refusal carries').not.toHaveBeenCalled();
+  fireEvent.change(screen.getByTestId('work-ask-reason'), { target: { value: '' } });
+  await press('work-ask-allow');
+  send.mockResolvedValue('failed');
+  await press('work-ask-deny');
+  await act(async () => answers[1]!(overwrites(1)));
+  expect(send.mock.calls).toEqual([['one', { kind: 'refuse', reason: '' }]]);
+});
+
+it('lets an Allow out where only what Git says of the same text is new', async () => {
+  held(overwrites(1, null));
+  show();
+  asked(write('one', 'new\n'));
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  held(overwrites(1, false));
+  await press('work-ask-allow');
+  expect(send.mock.calls).toEqual([['one', { kind: 'allow-once' }]]);
 });

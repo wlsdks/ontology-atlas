@@ -398,7 +398,7 @@
     "chip": "{count, plural, other {その場しのぎ#件}}",
     "chipSince": "{direction, select, up {{weeks, number}週間で{amount, number}件増} down {{weeks, number}週間で{amount, number}件減} other {{weeks, number}週間前と同じ}}",
     "chipFixWaiting": "{count, plural, other {マージ待ちの修正#件}}",
-    "chipCounting": "その場しのぎを数えています · 12週のうち{week, number}週目",
+    "chipCounting": "その場しのぎを数えています · {week, number}/12",
     "chipLabel": "コードのその場しのぎ{count, number}件。押すと地図上のどこにあるかが表示されます。",
     "chipLabelChange": "いまコードのその場しのぎは{count, number}件、{direction, select, up {{weeks, number}週間で{amount, number}件増えました} down {{weeks, number}週間で{amount, number}件減りました} other {{weeks, number}週間前と同じです}}（増えた数から減った数を引いた値）。少ないほど良い状態です。押すと地図上のどこにあるかが表示されます。",
     "viewMenuRow": "その場しのぎを表示",

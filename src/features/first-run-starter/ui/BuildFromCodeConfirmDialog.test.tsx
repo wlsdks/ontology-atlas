@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -38,6 +38,19 @@ describe('the confirm for a map beside the code', () => {
     renderConfirm(false, true);
     expect(screen.getByTestId('build-from-code-open-as-is')).toBeInTheDocument();
     expect(screen.getByTestId('build-from-code-go')).toBeInTheDocument();
+  });
+
+  it('names both acts on the button only where an agent starts reading', () => {
+    renderConfirm(false);
+    expect(screen.getByTestId('build-from-code-go')).toHaveTextContent(koMessages.firstRunStarter.buildFromCodeCreateGo);
+    cleanup();
+    render(
+      <IntlProvider locale="ko" messages={koMessages}>
+        <BuildFromCodeConfirmDialog build={confirmFor(false)} agent={{ id: 'claude-code', label: 'Claude Code' }} />
+      </IntlProvider>,
+    );
+    expect(screen.getByTestId('build-from-code-go')).toHaveTextContent(koMessages.firstRunStarter.buildFromCodeCreateReadGo);
+    expect(screen.getByTestId('build-from-code-agent-reads')).toHaveTextContent('Claude Code');
   });
 
   it('neither asks nor offers to create when the atlas folder already holds other files', () => {

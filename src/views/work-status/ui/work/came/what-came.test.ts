@@ -17,7 +17,7 @@ describe('the head and what qualifies it', () => {
     ['a report', {}, 'yes', 'finished', []],
     ['a cut report', { told: cut }, 'yes', 'finished', ['cut']],
     ['something left running', { how: stillRuns }, 'yes', 'finished', ['may-still-run']],
-    ['words where a report was asked for', { told: words }, 'yes', 'finished', ['no-report']],
+    ['words where a report was asked for', { told: words }, 'yes', 'finished', []],
     ['words where none was', { told: words }, 'no', 'finished', []],
     ['nothing said', { told: nothing }, 'yes', 'finished', ['words-not-heard']],
     ['nothing said nor asked', { told: nothing }, 'no', 'finished', []],
@@ -69,7 +69,7 @@ describe('the row', () => {
   });
 
   it.each<[string, Partial<WhatCame>, object]>([
-    ['at rest without a report', { told: words }, { glyph: 'done', says: { is: 'no-report' }, ageOfMs: AT_MS }],
+    ['at rest without a report', { told: words }, { glyph: 'done', says: { is: 'finished-at', atMs: AT_MS }, ageOfMs: null }],
     ['failed', { how: early('failed'), told: words }, { glyph: 'stopped', says: { is: 'failed' }, ageOfMs: AT_MS }],
     ['closed', { how: early('agent-left'), told: nothing }, { glyph: 'stopped', says: { is: 'left' }, ageOfMs: AT_MS }],
     ['not heard', { how: early('not-heard'), told: nothing }, { glyph: 'idle', says: { is: 'not-heard' }, ageOfMs: null }],

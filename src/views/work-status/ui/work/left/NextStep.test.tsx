@@ -27,7 +27,7 @@ beforeEach(() => {
 
 afterEach(() => void vi.useRealTimers());
 
-const tree = (left: Left, readAtMs = 0): LeftTree => ({ id: 'w', name: 'cart', isBranch: true, path: '/w', left, read: { readAtMs, committedCount: 2 } as LeftTree['read'] });
+const tree = (left: Left, readAtMs = 0): LeftTree => ({ id: 'w', name: 'cart', isBranch: true, path: '/w', left, isMerged: false, read: { readAtMs, committedCount: 2 } as LeftTree['read'] });
 const onContinue = vi.fn(async () => 'terminal' as string | null);
 const element = (patch: Partial<NextStepProps>) => (
   <IntlProvider locale="en" messages={en}>
@@ -113,4 +113,21 @@ it('says that the agent waits for an answer, that Git is looked at, and that the
 it('offers nothing while the message of the start still waits, which Continue would send too', () => {
   render(element({ task: { ...startedTask, id: 'held', holdsMessage: true } }));
   expect(screen.queryByTestId('work-left')).toBeNull();
+});
+
+it('stands as a row by the message box while its card is folded: the merge asks in it, and work it asked for is told above', async () => {
+  const { rerender, container } = render(element({ form: 'row', tree: tree({ is: 'pushed', count: 2 }) }));
+  await click('work-left-do');
+  expect(screen.getByRole('heading')).toHaveTextContent('Merge into main?');
+  expect(screen.getByTestId('work-left')).toHaveTextContent('2 commits and 2 files go in. Other tasks use main too');
+  await click('work-left-confirm');
+  expect(post).toHaveBeenCalledTimes(1);
+  rerender(element({ form: 'row', tree: tree({ is: 'pushed', count: 2 }), isAtRest: false }));
+  expect(container).toBeEmptyDOMElement();
+});
+
+it('says in the row what is left also where nothing can be sent', () => {
+  render(element({ form: 'row', isElsewhere: true }));
+  expect(screen.getByRole('heading')).toHaveTextContent('1 file isn’t committed');
+  expect(screen.queryByRole('button')).toBeNull();
 });
