@@ -1,8 +1,8 @@
 /**
- * Line breaks and tabs stay: they are part of how a script reads. The listed letters draw as nothing, and more than
- * four marks on one letter are drawn over the lines beside it.
+ * Line breaks and tabs stay: they are part of how a script reads. The listed letters draw as nothing, more than
+ * four marks on one letter are drawn over the lines beside it, and a variation selector tells only an emoji from a sign.
  */
-const HIDDEN = String.raw`(?![\n\t])[\p{Cc}\p{Cf}\u2028\u2029\u034F\u115F\u1160\u2800\u3164\uFFA0]|(?<=\p{M}{4})\p{M}`;
+const HIDDEN = String.raw`(?![\n\t])[\p{Cc}\p{Cf}\u2028\u2029\u034F\u115F\u1160\u2800\u3164\uFFA0]|(?<=\p{M}{4})\p{M}|(?!(?<=[\p{Extended_Pictographic}\p{Emoji_Modifier}#*0-9])\uFE0F|(?<=\p{Extended_Pictographic})\uFE0E)\p{Variation_Selector}`;
 const HIDDEN_IN_PROSE = new RegExp(HIDDEN, 'gu');
 /** In a command a space that is no plain one is another letter, however it looks. */
 const HIDDEN_CHARACTER = new RegExp(String.raw`${HIDDEN}|(?! )\p{Zs}`, 'gu');

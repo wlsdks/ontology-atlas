@@ -23,6 +23,7 @@ use source_scan::{
 };
 use vault_validation::EvidencePair;
 
+use crate::evidence::checked_code::KeptChecks;
 use crate::evidence::folder_history::FolderHistory;
 
 mod on_disk;
@@ -74,6 +75,7 @@ struct KeptRepository {
     verdicts: HashMap<EvidencePair, (FileStamp, bool)>,
     /// By the path a file left, where it went.
     moves: HashMap<RepoPath, KeptMove>,
+    checks: KeptChecks,
     bytes: usize,
 }
 
@@ -90,6 +92,7 @@ impl KeptRepository {
             commits: HashMap::new(),
             verdicts: HashMap::new(),
             moves: HashMap::new(),
+            checks: KeptChecks::default(),
             bytes: 0,
         }
     }
@@ -215,6 +218,7 @@ impl KeptRepository {
             dates_a_path
         });
         self.state = state.clone();
+        self.checks = KeptChecks::default();
         self.id = id;
         self.is_unwritten = true;
         Ok(self)
@@ -463,6 +467,27 @@ impl KeptDates {
         kept.moves.extend(traced);
         kept.is_unwritten = true;
         Ok(found.into_iter().chain(known).collect())
+    }
+
+    /// Runs `read` over what `history` said of checks so far, and keeps what it adds. A second reader
+    /// meanwhile starts from nothing. `None` where these dates are no longer kept.
+    pub(super) fn with_checks<T>(
+        &self,
+        history: u64,
+        read: impl FnOnce(&CommitId, &mut KeptChecks) -> T,
+    ) -> Option<T> {
+        let (head, mut checks) = {
+            let mut repositories = self.locked();
+            let kept = repositories.iter_mut().find(|kept| kept.id == history)?;
+            let checks = std::mem::take(&mut kept.checks);
+            (kept.state.head().clone(), checks)
+        };
+        let answer = read(&head, &mut checks);
+        let mut repositories = self.locked();
+        if let Some(kept) = repositories.iter_mut().find(|kept| kept.id == history) {
+            kept.checks = checks;
+        }
+        Some(answer)
     }
 
     /// Whether the file of `pair` was found unchanged by reading it under `history`,

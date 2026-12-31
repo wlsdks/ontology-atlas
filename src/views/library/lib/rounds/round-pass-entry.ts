@@ -21,7 +21,7 @@ interface FinishedPassFacts {
   written: readonly string[];
   refused: string[];
   called: string[];
-  agentTurns: 0 | 1;
+  agentTurns: number;
   answer: string | null;
   undone: RoundUndone[];
   leftAsIs: string[];

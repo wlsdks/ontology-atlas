@@ -36,7 +36,7 @@ import { useManualWriteUndo, type ChosenConcept } from '@/features/manual-write-
 import { useSaveTextFile } from '@/features/save-text-file';
 import { useToast } from '@/shared/ui';
 import { TimeoutError, withTimeout } from '@/shared/lib/scheduling/with-timeout';
-import { bodyStartOffset } from '@/widgets/docs-vault';
+import { bodyStartOffset } from '@/shared/lib/document-prose';
 import { kindChangeReceipt } from '../lib/doc-actions/kind-change-receipt';
 import { reclassifyMoveTarget } from '../lib/doc-actions/kind-folder-move';
 import { buildDocsVaultPopoutHtml } from '../lib/doc-actions/popout-template';

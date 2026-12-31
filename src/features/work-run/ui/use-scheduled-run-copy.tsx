@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { checkedNothing, isMapCheckResult, type ScheduledRun } from '../model/scheduled-run';
+import { checkedNothing, isMapCheckResult, stageOf, type ScheduledRun } from '../model/scheduled-run';
 import type { MoruState } from './WorkRunMoru';
 import { displayPageName, type WorkRunMarks } from './use-work-run-copy';
 
@@ -40,9 +40,18 @@ export function scheduledMoru(run: ScheduledRun): MoruState {
 /** What a scheduled run says on the card, in the dialog and on its Automations stage. */
 export function useScheduledRunCopy(run: ScheduledRun, elapsed: string | null, marks: WorkRunMarks): ScheduledRunCopy {
   const t = useTranslations('workCard.scheduled');
+  const review = useTranslations('workCard.review');
   const name = run.name;
   const tint = scheduledTint(run);
   const moru = scheduledMoru(run);
+  if (stageOf(run) === 'review') {
+    const facts = { tint, moru, figures: run.phase === 'running' ? elapsed : null };
+    const { result } = run;
+    if (run.phase === 'running' || !result) return { ...facts, title: name, line: run.phase === 'running' ? t(run.step) : t('stopped') };
+    return result.outcome === 'failed'
+      ? { ...facts, title: t('failedTitle', { name }), line: review('failedBody') }
+      : { ...facts, title: review('endedTitle', { count: result.stale }), line: review('endedBody', { count: result.checked }) };
+  }
   if (run.phase === 'running') {
     const count = run.checkedCount;
     return {

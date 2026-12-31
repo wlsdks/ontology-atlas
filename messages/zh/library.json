@@ -1136,6 +1136,14 @@
       "dayAria": "哪几天",
       "valueMinutes": "每 {count} 分钟",
       "valueHours": "每 {count} 小时"
+    },
+    "leftReason": {
+      "noAnswer": "智能体的回复里没有这个概念。",
+      "changedMeanwhile": "智能体读取期间文档有了改动。",
+      "refusedPath": "{path} 从名称看存有密钥或密码，或位于此文件夹之外，所以 Atlas 不会把它发送给智能体。",
+      "cutUnread": "{path} 中的改动太长，只发送了一部分，而智能体没有读取该文件，所以没有采用它的回答。",
+      "tooLarge": "这份文档及其引用文件的改动超过了一次运行能发送的量，所以 Atlas 没有把它发给智能体。",
+      "markFailed": "Atlas 没能在这份文档里写入“证据已核对”那一行，所以它仍是待复核的概念。"
     }
   },
   "progress": {

@@ -46,5 +46,6 @@ function candidateOf(note: StaleNote): RecheckCandidate {
     moved: note.moved.map((file) => file.path),
     earlierNames: Object.fromEntries(note.moved.filter((file) => file.earlierNames.length > 0).map((file) => [file.path, file.earlierNames])),
     basis: recheckBasis(note.commit, note.moved),
+    row: { document: note.path, source: note.source, path: note.moved[0]?.path ?? note.path, commit: note.moved[0]?.commit ?? null },
   };
 }

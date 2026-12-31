@@ -56,14 +56,18 @@ for (const locale of FIT_LOCALES) {
   });
 }
 
-test("on the default branch the request for a branch stands in the place of Still right", async ({ page }) => {
-  const t = words("ko", "changeBriefing.recheck");
+test("on the default branch a concept is answered as on any other, on a branch of its own", async ({ page }) => {
+  const t = words("ko", "changeBriefing.recheck.aside");
   await installMapCheckBridge(page, { branch: "main", lastWork: { work: work("main"), patches } });
   await openFolderFromFirstRun(page, "ko");
   await navigateInApp(page, "/ko/changes/");
   const pane = page.getByTestId("review-question");
-  await expect(pane.getByTestId("recheck-hold")).toContainText(t("holdBranch", { branch: "main" }), { timeout: 30_000 });
-  await expect(pane.getByRole("link", { name: t("holdBranchAsk") })).toBeVisible();
-  await expect(pane.getByTestId("review-still-right")).toHaveCount(0);
-  await expect(pane.getByTestId("review-wrong")).toBeEnabled();
+  const stillRight = pane.getByTestId("review-still-right");
+  await expect(stillRight).toBeVisible({ timeout: 30_000 });
+  await expect(pane.getByTestId("recheck-hold")).toHaveCount(0);
+  await expect.poll(async () => {
+    await stillRight.click().catch(() => undefined);
+    return page.getByTestId("review-aside").textContent({ timeout: 1_000 }).catch(() => "");
+  }).toContain(t("count", { count: 1 }));
+  await expect(page.getByTestId("review-aside").getByRole("link", { name: t("ask") })).toBeVisible();
 });

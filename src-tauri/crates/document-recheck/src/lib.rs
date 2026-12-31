@@ -35,6 +35,8 @@ pub use evidence::folder_history::FolderHistory;
 pub use evidence::{code_dates, note_dates};
 /// The dates read before. The app holds one and every [`FolderHistory`] is read through it.
 pub use kept_dates::KeptDates;
+/// The branch a recheck's results go to while the remote's default branch is checked out.
+pub use recheck::ASIDE_BRANCH;
 /// The first line of each of a few commits.
 pub use recheck::causes::causes_across;
 /// What changed in cited files since a commit, without the lines a person must not see.

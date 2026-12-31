@@ -6,7 +6,7 @@ export {
   type WorkRunOutcome,
 } from './model/work-run';
 export {
-  isScheduledActive,
+  isScheduledActive, stageOf,
   type ScheduledRun,
 } from './model/scheduled-run';
 export type { MeaningRunObservation } from './model/meaning-run';
@@ -38,7 +38,7 @@ export {
   useFolderMappingRun,
   useMappingSessions,
   useMappingStage,
-  useAutomationsStage,
+  useScheduledStage,
   useWaitsStage,
   useMeaningProgress,
   useFolderWorkRun,

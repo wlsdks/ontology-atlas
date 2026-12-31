@@ -55,3 +55,35 @@ describe('a document drawn by the page that asks its question', () => {
     expect(drawn(TEXT, { settled: new Map([["(a person's answer, 2026-12-27)", 'x']]) })[3]).toMatch(/^paragraph/);
   });
 });
+
+describe('a proposed correction', () => {
+  const source = 'Writes with care.\n\n- The checkpoint every `write` waits at. See [the rule](rule.md) first.\n- One lock.\n';
+  const blocks = (marks: DocumentAnswerMarks) => {
+    const tree = unified().use(remarkParse).use(remarkGfm).parse(source) as unknown as MarkdownNode;
+    remarkAnswers(marks)(tree, { value: source });
+    return tree.children![1]!.children![0]!.children![0]!;
+  };
+
+  it('stands in its own paragraph, and what is beside it keeps its marks', () => {
+    const paragraph = blocks({ edits: [{ passage: 'every `write` waits at.', replacement: 'every `write` but a preview waits at.' }] });
+    expect(paragraph.data?.hProperties).toHaveProperty('data-edited');
+    expect(paragraph.children!.map(({ type, data }) => data?.hName ?? type)).toEqual(['text', 'text', 'inlineCode', 'text', 'ins', 'text', 'text', 'link', 'text']);
+  });
+
+  it('is left to the page where the document no longer says it', () => {
+    expect(blocks({ edits: [{ passage: 'gone', replacement: 'here' }] }).data).toBeUndefined();
+  });
+
+  it('stands over the text where it cannot be drawn into its own place', () => {
+    const table = '| Limit |\n| --- |\n| Over 500 |\n';
+    const tree = unified().use(remarkParse).use(remarkGfm).parse(table) as unknown as MarkdownNode;
+    remarkAnswers({ edits: [{ passage: 'Over 500', replacement: 'Over 200' }, { passage: 'gone', replacement: 'here' }] })(tree, { value: table });
+    expect(tree.children!.map(({ type }) => type)).toEqual(['paragraph', 'table']);
+    expect(tree.children![0]!.children!.map(({ data }) => data?.hName)).toEqual([undefined, 'del', 'ins']);
+  });
+
+  it('marks the paragraph an agent named, whose words may be cut', () => {
+    expect(blocks({ named: 'The checkpoint every `write`…' }).data?.hProperties).toHaveProperty('data-cited');
+    expect(blocks({ named: '- The checkpoint every `write`' }).data?.hProperties, 'copied with its bullet').toHaveProperty('data-cited');
+  });
+});

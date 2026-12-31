@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useLocale } from "use-intl";
+import { useLocale, useTranslations } from "use-intl";
 
-import type { VaultSourceFile } from "@/entities/docs-vault";
+import type { VaultDoc, VaultSourceFile } from "@/entities/docs-vault";
 import {
   DEFAULT_RECHECK_LIMIT,
   type MapCheckRun,
@@ -38,13 +38,16 @@ import {
 import { appendWikiLog, buildCompileBrief, deleteWikiFile, keepCopy, replaceWikiFile } from "@/features/library";
 import {
   TICK_MS,
+  RECHECK_HANDOVER_ROUND,
   afterPass,
+  settledBases,
   buildServiceRoundBrief,
   buildOntologyRoundBrief,
   citedSourcePaths,
   createLandings,
   createPassPages,
   isLongOverdue,
+  leftBefore,
   planTick,
   readOrMissing,
   readPassPages,
@@ -55,7 +58,7 @@ import {
 import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import { knowForClosedWindow } from "@/shared/lib/desktop-shell/closed-window";
 import { windowReturns } from "@/shared/lib/desktop-shell/window-returns";
-import type { AgentReadiness, MapCheckRunnerValue, RecheckUndoOutcome, RoundUnrecorded, RoundsRunnerValue, RoundsStoreStatus, RunHistory, SchedulesRunnerValue } from "@/features/library-rounds";
+import type { AgentReadiness, MapCheckRunnerValue, RecheckHandover, RecheckUndoOutcome, RoundUnrecorded, RoundsRunnerValue, RoundsStoreStatus, RunHistory, SchedulesRunnerValue } from "@/features/library-rounds";
 import { readVaultConnectors } from "@/features/mcp-connectors";
 import { workRuns } from "@/features/work-run";
 import { answerTurns } from "@/widgets/agent-talk-panel";
@@ -73,12 +76,9 @@ import { readNoteText } from "@/shared/lib/vault-folder/native-vault/tauri-note-
 import { selectOpenVaultHandle } from "@/shared/lib/vault-folder/select-open-vault-handle";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import {
-  gitRecheckCommit,
-  gitRecheckDiffs,
   gitRecheckRecover,
   gitRecheckState,
   gitRecheckUndo,
-  gitUncommittedPaths,
 } from "@/shared/lib/git/tauri-recheck";
 
 import { askRoundLibrary } from "./ask-round-library";
@@ -86,7 +86,8 @@ import { runMapCheckPass } from "./map-check-pass";
 import { runRoundTalkTurn } from "./round-talk-turn";
 import { unallowedRoundIds } from "./round-allowance";
 import { reconcileRoundDueTimes } from "./round-due-times";
-import { readStaleCandidates } from "./recheck-candidates";
+import { recheckPorts } from "./recheck-ports";
+import { HANDOVER_BATCH, runHandover } from "./recheck-handover";
 import {
   type RecheckPassResult,
   buildInterruptedRecheckEntry,
@@ -138,6 +139,14 @@ const emptyPassData = (): PassData => ({
 async function isFromService(text: string): Promise<boolean> {
   return typeof (await readNoteText(text)).frontmatter.source_url === "string";
 }
+
+/** The concepts a person keeps to decide themselves. */
+const raisedIn = (docs: readonly VaultDoc[]): ReadonlySet<string> => new Set(docs.filter((doc) => doc.frontmatter.review_state === "human_decides").map((doc) => doc.slug));
+
+/** The person's press on Review as the run list and the agent's turn name a run. It is in no schedule file. */
+const handoverRound = (name: string, at: Date): RoundRecord => ({
+  id: RECHECK_HANDOVER_ROUND, name, kind: "recheck", cadence: { every: "hour" }, enabled: false, createdAt: at.toISOString(), nextDueAt: at.toISOString(),
+});
 
 function newId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
@@ -380,13 +389,13 @@ export function useRoundsRunner(): SchedulesRunnerValue {
   }, [handle, manifestRef, rootPath]);
 
   /** Takes the one turn every pass waits for; the caller gives it back when its record is written. */
-  const claimTurn = useCallback((schedule: ScheduleRecord, startedAt: Date): PassClaim => {
+  const claimTurn = useCallback((schedule: ScheduleRecord, startedAt: Date, isAllowed: () => boolean = () => allowedNow(schedule)): PassClaim => {
     const passId = newId();
     const seatKey = workRuns.beginScheduled({
       id: passId,
       roundId: schedule.id,
       name: schedule.name,
-      lane: isOntologyRoundKind(schedule.kind) ? "ontology" : "documents",
+      lane: schedule.id === RECHECK_HANDOVER_ROUND ? "review" : isOntologyRoundKind(schedule.kind) ? "ontology" : "documents",
       folder: workRuns.read().folder,
       startedAt: startedAt.getTime(),
     });
@@ -409,7 +418,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       roundId: schedule.id,
       stop: stopByPerson,
       stopIfNotAllowed: () => {
-        if (!allowedNow(schedule)) stopByPerson();
+        if (!isAllowed()) stopByPerson();
       },
       leaveFolder: () => {
         claim.folderLeft ||= !claim.stopped;
@@ -560,7 +569,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       let leftAsIs: string[] = [];
       let failed = false;
       let turnError: string | null = null;
-      let agentTurns: 0 | 1 = 0;
+      let agentTurns = 0;
       let note: RoundPassEntry["note"];
       /** Service round: the documents this pass was sent to refresh — what `checked` counts there. */
       let refreshed = 0;
@@ -571,10 +580,13 @@ export function useRoundsRunner(): SchedulesRunnerValue {
           claim.stopped = true;
           return unasked;
         }
-        const claimed = await claimRun(store, round, passId, new Date());
-        if (claimed === "taken") throw new RunTaken();
-        if (claimed === "unsaved") throw new Error(`${SCHEDULE_FILE} was not saved, so no agent was asked`);
-        claim.spent = true;
+        // A second turn belongs to the run the first one claimed.
+        if (!claim.spent) {
+          const claimed = await claimRun(store, round, passId, new Date());
+          if (claimed === "taken") throw new RunTaken();
+          if (claimed === "unsaved") throw new Error(`${SCHEDULE_FILE} was not saved, so no agent was asked`);
+          claim.spent = true;
+        }
         if (claim.stopped) return unasked;
         const read = readOrMissing(vault, (path) => readTauriVaultText(rootPath, path));
         const landings = createLandings(data.pages, read);
@@ -658,29 +670,13 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         const docs = manifestOfPass()?.docs;
         if (!docs) throw new Error("no-manifest");
         recheck = await runRecheckPass({
-          ports: {
-            gitState: () => gitRecheckState(rootPath),
-            staleCandidates: () => readStaleCandidates(() => heldFolderOf(manifestOfPass())?.identity ?? null, revisionPast),
-            uncommitted: async (vaultPaths, codePaths, source) => {
-              const answer = await gitUncommittedPaths(rootPath, vaultPaths, codePaths, source);
-              // A path Git was not asked about counts as changed, so its concept is skipped.
-              return answer ? [...answer.changed, ...answer.unchecked] : null;
-            },
-            readDocument: async (path) => {
-              workRuns.observeScheduledDocument(seatKey, path, true);
-              // Unread, the concept is skipped this run and stays a candidate for the next.
-              return readTauriVaultText(rootPath, path).catch((error: unknown) => {
-                reportWebviewError("unhandledrejection", error);
-                return null;
-              });
-            },
-            diffs: (requests, maxLines) => gitRecheckDiffs(rootPath, requests, maxLines),
-            agentTurn: async (brief) => {
-              const result = await turn(brief);
-              return { ...result, stopped: claim.stopped };
-            },
-            commit: (input) => gitRecheckCommit({ vaultPath: rootPath, ...input }),
-          },
+          ports: recheckPorts({
+            rootPath,
+            seatKey,
+            openFolder: () => heldFolderOf(manifestOfPass())?.identity ?? null,
+            revisionPast,
+            agentTurn: async (brief) => ({ ...(await turn(brief)), stopped: claim.stopped }),
+          }),
           roundId: round.id,
           limit: round.limit ?? DEFAULT_RECHECK_LIMIT,
           trigger,
@@ -689,7 +685,9 @@ export function useRoundsRunner(): SchedulesRunnerValue {
           locale,
           agentReady: Boolean(agentReady && runtimeId),
           previous,
-          raised: new Set(docs.filter((doc) => doc.frontmatter.review_state === "human_decides").map((doc) => doc.slug)),
+          parked: leftBefore(previous, round.id),
+          raised: raisedIn(docs),
+          keep: (kept) => ledger.append(buildRecheckPassEntry({ start, endedAt: new Date(), result: kept })).catch((error: unknown) => reportWebviewError("unhandledrejection", error)),
         });
       } else {
         /*
@@ -767,6 +765,66 @@ export function useRoundsRunner(): SchedulesRunnerValue {
       }
     }
   }, [agentReady, allowedNow, claimTurn, handle, isOpenFolder, ledger, locale, manifestRef, moveOn, readPassData, refresh, releaseTurn, revisionPast, rootPath, runtimeId, store, talkTurn]);
+
+  const handoverName = useTranslations("workCard.review")("name");
+  const [handover, setHandover] = useState<RecheckHandover | null>(null);
+  /** On the person's press alone, which is its permission: no schedule file names it and no clock starts it. */
+  const handOver = useCallback(async () => {
+    await settlingRef.current;
+    if (!passesRef.current) await refresh();
+    if (!ledger || !rootPath || !agentReady || !runtimeId || !passesRef.current || !isOpenFolder() || runningRef.current) return;
+    const settled = settledBases(passesRef.current);
+    const startedAt = new Date();
+    const id = newId();
+    const round = handoverRound(handoverName, startedAt);
+    const claim = claimTurn(round, startedAt, () => true);
+    const seat = { key: claim.seatKey, counts: false };
+    seatRef.current = seat;
+    setHandover({ id, startedAt: startedAt.toISOString(), read: 0, left: null, isStopping: false });
+    const openDocs = () => (isOpenFolder() ? manifestRef.current?.docs : undefined);
+    let runs: RoundPassEntry[] = [];
+    try {
+      const ports = recheckPorts({
+        rootPath,
+        seatKey: claim.seatKey,
+        openFolder: () => (isOpenFolder() ? heldFolderOf(manifestRef.current)?.identity ?? null : null),
+        revisionPast,
+        agentTurn: async (brief) => {
+          claim.mark("agent");
+          return { ...(await talkTurn(round, brief, claim.aborted, () => {})), stopped: claim.stopped };
+        },
+      });
+      runs = await runHandover({
+        readNext: (passId, parked, keep) => runRecheckPass({
+          ports: { ...ports, commit: async (input) => (await answersEnd(rootPath, claim.aborted), ports.commit(input)) },
+          roundId: round.id, limit: HANDOVER_BATCH, trigger: "manual", passId, vaultRoot: rootPath, locale, agentReady: true, previous: NO_ENTRIES, parked, raised: raisedIn(openDocs() ?? []), keep,
+        }),
+        record: async (entry) => {
+          await ledger.append(entry).catch((error: unknown) => reportWebviewError("unhandledrejection", error));
+          lookAtGitAgain();
+          await refresh();
+        },
+        isStopped: () => claim.stopped,
+        onProgress: (progress) => setHandover((now) => now && { ...now, ...progress }),
+      }, { id, name: handoverName, settled });
+    } finally {
+      abortRef.current = null;
+      if (seatRef.current === seat) seatRef.current = null;
+      setHandover(null);
+      releaseTurn();
+      const concepts = runs.flatMap((run) => run.recheck?.concepts ?? []);
+      const last = runs.at(-1);
+      const hasFailed = last?.outcome === "failed" || last?.recheck?.hold !== undefined;
+      const unread = (last?.recheck?.waiting ?? 0) + (last?.recheck?.skippedUncommitted ?? 0);
+      const forThePerson = concepts.filter((concept) => concept.outcome !== "accurate").length + unread;
+      if (!claim.stopped && last) knowForClosedWindow({ lastRun: { id, name: handoverName, result: hasFailed ? "failed" : "toCheck", count: forThePerson } });
+      workRuns.finishScheduled(claim.seatKey, claim.stopped ? { stopped: true }
+        : { stopped: false, result: { outcome: hasFailed ? "failed" : "rechecked", checked: concepts.length, stale: forThePerson, written: runs.reduce((sum, run) => sum + run.written.length, 0), summary: "" } }, Date.now());
+    }
+  }, [agentReady, claimTurn, handoverName, isOpenFolder, ledger, locale, manifestRef, refresh, releaseTurn, revisionPast, rootPath, runtimeId, talkTurn]);
+  const stopHandover = useCallback(() => {
+    if (stopPassFor(RECHECK_HANDOVER_ROUND)) setHandover((now) => now && { ...now, isStopping: true });
+  }, [stopPassFor]);
 
   /** An id both files use names the map check, the one of the two that can do nothing but read. */
   const findSchedule = useCallback(
@@ -978,7 +1036,8 @@ export function useRoundsRunner(): SchedulesRunnerValue {
   }, [isOpenFolder, ledger, refresh, rootPath, store]);
 
   const undoRecheck = useCallback(async (runId: string, paths?: readonly string[]): Promise<RecheckUndoOutcome | null> => {
-    if (!rootPath || !ledger || runningRef.current) return null;
+    // Beside a handover a person goes on answering, and each commit waits its turn in Rust.
+    if (!rootPath || !ledger || (runningRef.current && runningRef.current.roundId !== RECHECK_HANDOVER_ROUND)) return null;
     const passes = passesRef.current ?? NO_ENTRIES;
     const run = passes.find((entry) => entry.id === runId);
     const runCommit = run?.recheck?.commit;
@@ -1000,6 +1059,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     if (result.outcome === "undone" && result.undone.length > 0) {
       unrecorded = await ledger.append(buildRecheckUndoEntry({ id: newId(), run, at: new Date(), commit: result.commit, undone: result.undone }))
         .then(() => false, () => true);
+      lookAtGitAgain();
       await refresh();
     }
     return { outcome: result.outcome, undone: result.undone, skipped: result.skipped, detail: result.detail, hold: result.hold, ...(unrecorded ? { unrecorded } : {}) };
@@ -1072,12 +1132,27 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     setEnabled,
     runNow,
     undoRecheck,
+    handover,
+    handOver: () => void handOver(),
+    stopHandover,
     refresh,
     mapCheck,
   }), [
-    agent, agentLabel, allow, changedSinceAllowed, history, inRepository, mapCheck, notAllowedHere, refresh, remove, revision,
-    rounds, runNow, running, save, setEnabled, shownStoreStatus, state, undoRecheck, unrecorded, update,
+    agent, agentLabel, allow, changedSinceAllowed, handOver, handover, history, inRepository, mapCheck, notAllowedHere, refresh, remove, revision,
+    rounds, runNow, running, save, setEnabled, shownStoreStatus, state, stopHandover, undoRecheck, unrecorded, update,
   ]);
+}
+
+/** What is committed while an answer is written would join that answer's undo. */
+function answersEnd(rootPath: string, aborted: Promise<void>): Promise<void> {
+  if (!answerTurns.underWay(rootPath)) return Promise.resolve();
+  let leave = () => {};
+  const ended = new Promise<void>((resolve) => {
+    leave = answerTurns.subscribe(() => {
+      if (!answerTurns.underWay(rootPath)) resolve();
+    });
+  });
+  return Promise.race([ended, aborted]).finally(() => leave());
 }
 
 async function changeInPlace(store: RoundStore<ScheduleRecord>, next: ScheduleRecord): Promise<boolean> {

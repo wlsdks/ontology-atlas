@@ -44,7 +44,7 @@ pub(crate) fn merged(
     for (name, bytes) in [("now", now), ("base", base), ("other", other)] {
         fs::write(folder.path().join(name), bytes)?;
     }
-    let args = ["merge-file", "-p", "-q", "now", "base", "other"].map(str::to_owned);
+    let args = ["merge-file", "-p", "now", "base", "other"].map(str::to_owned);
     let mut invocation = GitInvocation::new(folder.path(), &args);
     invocation.max_output = now.len() + other.len() + base.len() + 1024 * 1024;
     invocation.timeout = LONGEST;

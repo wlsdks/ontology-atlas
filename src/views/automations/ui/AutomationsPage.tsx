@@ -7,7 +7,7 @@ import { OpenVaultCta } from "@/features/docs-vault-local";
 import { isOntologyRoundKind, type MapCheckRun, type MapCheckSchedule, type RoundRecord, type ScheduleRecord } from "@/entities/library-round";
 import { useLocalVaultState } from "@/entities/vault-session";
 import type { SchedulesRunnerValue } from "@/features/library-rounds";
-import { isScheduledActive, useAutomationsStage, useScheduledRuns } from "@/features/work-run";
+import { isScheduledActive, useScheduledRuns, useScheduledStage } from "@/features/work-run";
 import { useNavigate } from '@tanstack/react-router';
 import { useHydrated } from "@/shared/lib/render-timing/use-hydrated";
 import { cn } from "@/shared/lib/cn";
@@ -79,7 +79,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
   const selected = rounds.find((round) => round.id === chosenId) ?? null;
   const history = useLaneHistory(runner, lane, rounds, selected);
   // This screen is the stage of every scheduled run: the card stands down and results read here.
-  useAutomationsStage(hydrated);
+  useScheduledStage("automations", hydrated);
   const scheduledRuns = useScheduledRuns();
   const stagedRun = scheduledRuns.findLast(isScheduledActive) ?? null;
   const landedRunId = search.run;

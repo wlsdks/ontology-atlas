@@ -27,6 +27,10 @@ When the app closes, the answers stay in the folder's index (`src-tauri/crates/v
 about 110 KB here, and the next start begins from them. Each folder keeps only its own notes and the code
 they cite, so deleting its index leaves nothing of it in a neighbour's.
 
+The commits at which descriptions were last checked are kept beside the dates. All of them
+are compared with the current one in one run of Git for up to 32, and the answer is kept until the
+history changes (`src-tauri/crates/document-recheck/src/evidence/checked_code.rs`).
+
 ## What it saved
 
 Release build, 436 paths, one Mac, other work running, 31 December 2026; the middle of three runs:
@@ -42,6 +46,10 @@ Release build, 436 paths, one Mac, other work running, 31 December 2026; the mid
 Three and five merges back lies one note whose conflict a merge resolved; asking for it anew is most of
 that time. In no run did an answer differ from the whole read. A question repeated in the server took 1,030 ms before and 118 ms after the
 answers were first kept (pull request 1807, September 2026).
+
+Comparing 60 commits, spread over the last 6,000 of this repository, took 1.35 to 1.41 s with one run
+each and 0.38 to 0.39 s in two runs (2026-12-31, three tries, Git alone). The first form asked on every
+refresh; the kept one asks once for each new commit.
 
 ## What we compared it with
 

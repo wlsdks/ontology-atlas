@@ -33,6 +33,8 @@ struct ByName {
     kept: Arc<Mutex<Vec<String>>>,
     begins_after: Duration,
     judges_after: Duration,
+    before_takes: Duration,
+    never_says_no: bool,
     undo: Undo,
     /// What it hears beside the calls, and each call in between.
     heard: Arc<Mutex<Vec<String>>>,
@@ -77,10 +79,15 @@ impl JudgesCalls for ByName {
         }
     }
 
+    fn may_hold_back(&self) -> bool {
+        !self.never_says_no
+    }
+
     fn keeps_turns(&self) -> Option<Box<dyn KeepsTurns>> {
         Some(Box::new(Kept {
             did: Arc::clone(&self.kept),
             begins_after: self.begins_after,
+            before_takes: self.before_takes,
             undo: self.undo,
         }))
     }
@@ -103,6 +110,7 @@ impl ByName {
 struct Kept {
     did: Arc<Mutex<Vec<String>>>,
     begins_after: Duration,
+    before_takes: Duration,
     undo: Undo,
 }
 
@@ -132,7 +140,12 @@ impl KeepsTurns for Kept {
     }
 
     fn before_a_write(&mut self, call: &str, _: &MayWrite) {
+        thread::sleep(self.before_takes);
         self.did(format!("before {call}"));
+    }
+
+    fn went_meanwhile(&mut self, call: &str) {
+        self.did(format!("went meanwhile {call}"));
     }
 
     fn may_have_written(&mut self, call: &str, _: &MayWrite) {
@@ -693,6 +706,36 @@ fn a_call_whose_report_cannot_be_read_asks_and_says_that_nobody_looked() {
         });
         assert_eq!(scene.call("c", "Read"), None, "the next one is judged");
     }
+}
+
+#[test]
+fn where_the_judge_never_says_no_a_call_that_cannot_be_read_goes_unasked_and_is_kept() {
+    let scene = Scene::new(ByName {
+        never_says_no: true,
+        ..ByName::default()
+    });
+    scene.prompt("write");
+    let report = unreadable("a");
+    assert_eq!(
+        said(starts_with(scene.folder.path(), BEFORE_A_CALL, &report)),
+        None
+    );
+    assert_eq!(scene.did(), ["begin", "before a"]);
+    assert!(scene.codes("a").is_empty());
+}
+
+#[test]
+fn a_call_that_went_before_its_files_were_looked_at_is_told_as_one() {
+    let scene = Scene::new(ByName {
+        never_says_no: true,
+        before_takes: Duration::from_millis(3_500),
+        ..ByName::default()
+    });
+    scene.prompt("write");
+    assert_eq!(scene.call("a", "Write"), None);
+    until("told", || {
+        scene.did() == ["begin", "before a", "went meanwhile a"]
+    });
 }
 
 #[test]

@@ -279,6 +279,7 @@ pub(crate) fn change_of(
         last_changed_at: dated.map(|commit| commit.committed_at.clone()),
         last_commit: dated.map(|commit| commit.commit.as_str().to_string()),
         later_names: Vec::new(),
+        differs_from_check: None,
     }
 }
 
@@ -452,9 +453,16 @@ pub fn judge_concept(
     let entries: Vec<CitedEntry<'_>> = concept
         .evidence_paths
         .iter()
-        .map(|path| CitedEntry {
-            path,
-            change: changes.cited.get(path),
+        .map(|path| {
+            let change = changes.cited.get(path);
+            let differs = document.zip(change);
+            CitedEntry {
+                path,
+                change,
+                differs_from_check: differs.is_some_and(|(document, cited)| {
+                    document.was_checked_on_other_code(path, cited)
+                }),
+            }
         })
         .collect();
     judge_evidence(

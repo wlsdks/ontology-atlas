@@ -1,16 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bodyStartOffset, firstEmptySectionOffset, insertLinkEdit, lineRange, prefixLineEdit, stripFrontmatterBlock, wrapSelectionEdit } from './editor-text-edit';
-
-describe('bodyStartOffset', () => {
-  it('lands on the first prose line after the frontmatter and its blank lines', () => {
-    const content = '---\nkind: capability\n---\n\n# Title\n';
-    expect(content.slice(bodyStartOffset(content))).toBe('# Title\n');
-  });
-
-  it('starts at the top of a document without frontmatter', () => {
-    expect(bodyStartOffset('# Title')).toBe(0);
-  });
-});
+import { firstEmptySectionOffset, insertLinkEdit, lineRange, prefixLineEdit, wrapSelectionEdit } from './editor-text-edit';
 
 describe('firstEmptySectionOffset', () => {
   it.each([
@@ -65,13 +54,6 @@ describe('insertLinkEdit', () => {
 
   it('uses the fallback text for an empty selection', () => {
     expect(insertLinkEdit('', 0, 0, 'link text').content).toBe('[link text](url)');
-  });
-});
-
-describe('stripFrontmatterBlock', () => {
-  it('drops a leading frontmatter block only', () => {
-    expect(stripFrontmatterBlock('---\nkind: domain\n---\n# Body\n---\nrule')).toBe('# Body\n---\nrule');
-    expect(stripFrontmatterBlock('# Body')).toBe('# Body');
   });
 });
 
