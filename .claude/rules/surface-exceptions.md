@@ -344,7 +344,7 @@ Built (`docs/specs/2026-12-31-undo-by-agent-task-and-ticket.md`):
 | Keep | `<app data>/agent-steps/<hash of the Git folder>/`: each changed file as it was and as it became, the task's id, the agent's command, the request's id and time, the branch; the rights of one that goes, where the repository lies; none of the person's words. 14 days, 1 GiB a repository, also while the app stays open; gone with the folder's row or with Clear all |
 | Run | on a press alone: `git merge-file -p` in a private folder below the same place, gone with the merge |
 | Write | on that press, the files that were shown, in a worktree Git lists for a granted repository, each only while it is as it was shown, once the step is written down; no index, commit or branch |
-| Never | a hook that holds a call back; a path through a link; a file whose same lines somebody else changed since; a copy of a secret-named file, of one with its text, of one Git ignores or showed only after a call; the copies read as the ontology or sent |
+| Never | a hook that holds a call back; a path through a link; a file whose same lines somebody else changed since; a copy of a secret-named file, of a whole copy of one that a look finds, of one Git ignores or showed only after a call (a value inside other text, a rewritten one, and what a person pasted before an undo can still be copied); the copies read as the ontology or sent |
 | Not proved | Claude Code's own hook on macOS with this; an agent that Atlas did not start, as one opened in a tab, is not seen |
 | Gate | `src-tauri/crates/agent-steps/tests/`; `src-tauri/src/compositions/agent_changes/` |
 | Record | `d5f9a9e0` |

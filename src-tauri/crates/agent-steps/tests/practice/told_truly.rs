@@ -243,6 +243,9 @@ fn the_text_of_a_secret_file_is_not_copied_under_another_name() {
             "ignored",
             "cp .env settings.txt; git add -A; git commit -qm x",
         ),
+        ("deep", "cp hidden/prod/eu/.env settings.txt"),
+        ("deep", "mv hidden/prod/eu/.env settings.txt"),
+        ("large", "cp .env settings.txt"),
         ("new", "mv .env settings.txt"),
         ("new", "(echo '# mine'; cat .env) > settings.txt"),
     ];
@@ -253,6 +256,15 @@ fn the_text_of_a_secret_file_is_not_copied_under_another_name() {
         match stands {
             "committed" => drop(sh(&shop, "git add -A; git commit -qm env")),
             "ignored" => drop(sh(&shop, "echo .env >> .gitignore; git commit -qam i")),
+            "deep" => drop(sh(
+                &shop,
+                "mkdir -p hidden/prod/eu; mv .env hidden/prod/eu; echo hidden/ >> .gitignore; git commit -qam i",
+            )),
+            "large" => {
+                let filled = format!("{secret}{}", "FILLED_LINE=0123456789\n".repeat(60_000));
+                fs::write(shop.join(".env"), filled).unwrap();
+                sh(&shop, "echo .env >> .gitignore; git commit -qam i");
+            }
             _ => {}
         }
         sleep(Duration::from_millis(30));

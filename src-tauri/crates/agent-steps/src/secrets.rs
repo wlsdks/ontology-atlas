@@ -2,20 +2,22 @@
 //!
 //! Only sums of their lines are held, and only in memory.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::{BuildHasher as _, RandomState};
 use std::path::Path;
 
 use confined_files::FileStamp;
 
-use crate::files::{Stands, stamp, stands};
+use crate::files::{MOST_OF_A_FILE, Stands, entries_in, is_there, stamp, stands};
 use crate::git::{Answer, Git, NamedObject};
 
 /// A shorter line says little, as a brace does.
 const SHORTEST_LINE: usize = 8;
-/// A key or a file of settings is far smaller.
-const LARGEST: u64 = 1024 * 1024;
 const MOST_FILES: usize = 500;
+/// Bytes that one gathering reads of files not read before.
+const MOST_AT_ONCE: u64 = 64 * 1024 * 1024;
+/// Names that one gathering looks through in the folders Git ignores.
+const MOST_HIDDEN: usize = 20_000;
 
 #[derive(Default)]
 struct Lines {
@@ -45,7 +47,7 @@ impl Secrets {
         if let Some(head) = head.filter(|head| !self.commits.contains(*head)) {
             let named = git.files_of(head)?.into_iter();
             let is_wanted = |one: &NamedObject| {
-                one.size <= LARGEST
+                one.size <= MOST_OF_A_FILE
                     && is_withheld(&one.name)
                     && !self.committed.contains_key(&one.object)
             };
@@ -61,11 +63,11 @@ impl Secrets {
             }
             self.commits.insert(head.to_owned());
         }
-        let hidden = git.ignored()?;
-        let hidden = hidden.into_iter().flat_map(|name| inside(git.top, name));
+        let hidden = files_below(git.top, git.ignored()?);
         let names = differs.chain(hidden).filter(|name| is_withheld(name));
+        let mut read = 0;
         for name in names.take(MOST_FILES) {
-            let Some(now) = stamp(git.top, &name).filter(|now| now.size() <= LARGEST) else {
+            let Some(now) = stamp(git.top, &name).filter(|now| now.size() <= MOST_OF_A_FILE) else {
                 continue;
             };
             if self
@@ -74,6 +76,10 @@ impl Secrets {
                 .is_some_and(|(then, _)| *then == now)
             {
                 continue;
+            }
+            read += now.size();
+            if read > MOST_AT_ONCE {
+                break;
             }
             if let Stands::File { bytes, .. } = stands(git.top, &name) {
                 let lines = self.lines_of(&bytes);
@@ -112,11 +118,29 @@ impl Secrets {
     }
 }
 
-/// The files right in an ignored folder, which Git gives as one name.
-fn inside(top: &Path, name: String) -> Vec<String> {
-    if !name.ends_with('/') {
-        return vec![name];
+/// Of names as Git gives them, a folder with a slash at its end: the files, and those in the folders, the
+/// ones that lie nearest first. O(names), and [`MOST_HIDDEN`] at most.
+fn files_below(top: &Path, names: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut waiting: VecDeque<String> = names.into_iter().collect();
+    let mut files = Vec::new();
+    let mut left = MOST_HIDDEN;
+    while let Some(name) = waiting.pop_front() {
+        if !name.ends_with('/') {
+            files.push(name);
+            continue;
+        }
+        if holds_only_what_can_be_made_again(top, &name) {
+            continue;
+        }
+        let inside = entries_in(&top.join(&name), left);
+        left -= inside.len();
+        waiting.extend(inside.into_iter().map(|one| format!("{name}{one}")));
     }
-    let names = crate::files::names_in(&top.join(&name), MOST_FILES);
-    names.iter().map(|one| format!("{name}{one}")).collect()
+    files
+}
+
+/// Packages, and what a build tool marked as its cache (<https://bford.info/cachedir/>).
+fn holds_only_what_can_be_made_again(top: &Path, folder: &str) -> bool {
+    let is_packages = folder.trim_end_matches('/').ends_with("node_modules");
+    is_packages || is_there(&top.join(folder).join("CACHEDIR.TAG"))
 }

@@ -33,7 +33,7 @@ Only the conversation of the map undoes a turn, and a code file that a command a
 - **Commits that were not made in this worktree during the call**, by the log of `HEAD` (a pull, a switch, a colleague's), brought files in. They are not its own.
 - **A file new to the look that stood on the disk before** (Git ignored it, or it lay elsewhere) is the person's: named, not copied, never deleted. Only where a file with the same bytes is gone did the agent move it.
 - **Two names of one file on the disk** (`a.txt`, `A.txt` on a Mac) are never taken for a file that came and one that went.
-- **Never copied:** a file whose name may hold a secret, one that holds the text of such a file, one Git ignores, one over 8 MB. The step says that it left some out. The secret-named files are read for that, and only sums of their lines are held, in memory.
+- **Never copied:** a file whose name may hold a secret, a whole copy of such a file or one that shares half its lines, one Git ignores, one over 8 MB. A single value inside other text, or lines that were rewritten, are not known again. The step says that it left some out. The secret-named files are read for that, and only sums of their lines are held, in memory.
 - The call waits for the state before it, two seconds at most; calls that come at once wait one after another. After that it goes. What it wrote is not known then, and the step says so. The same where Git did not answer. After three slow looks nobody waits for five minutes.
 
 ## How it is taken back
@@ -79,8 +79,8 @@ That the code still builds once the lines are out: the tests say that.
 The twelve set cases passed: half by shell, two agents on one file, the same line, both picked, two calls at once, committed, a merge inside the
 call, one ticket over two agents and two squash-merged worktrees that are gone, pushed, secret names, binary and large files, an undo undone.
 
-Tried since in the app on macOS by another session: one request beside another's lines and the person's, a ticket after its merge, and back again. What went wrong there is in the last
-revision, and what was repaired has not been tried there again.
+Tried since in the app on macOS by another session: one request beside another's lines and the person's, a ticket after its merge, and back again. What went wrong there is in the
+revisions. The repaired version was tried there again on 2026-12-31 with the real Claude Code: what held and what did not is in the last revision.
 
 ## Where it goes
 
@@ -93,3 +93,4 @@ revision, and what was repaired has not been tried there again.
 - 2026-12-31: first draft, with the trial on practice repositories.
 - 2026-12-31: as built: `agent-steps`, the judge of tasks in `terminal-host`, `compositions/agent_changes` and *Agent changes* on the Git screen. The ticket is worked out as a step is read, from its branch and time, so one written later is found too. A step holds no words of the person. A call that Atlas could not look at in time still goes; what it wrote is named and not taken back.
 - 2026-12-31: a review and a trial in the app found 14 faults, three of which could delete the person's own work; those that Linux can show were made to fail in a test first, and names of another case have a test that only a Mac runs. New: files that stood there before, calls that are asked about, two names of one file, secret text under another name, what is undone by the files themselves, the step before the files, the limits while the app is open, blame only for the same lines, and how the page names what it does not know. Left as they are: the person's saves during a command, which the page says, and agents in a tab.
+- 2026-12-31: a second review and a second trial in the app. Held: an ignored file that Git came to show, edits while a question in Atlas waits (let go and refused), a rename that changes only the case, a ticket after its merge and without its worktree, and a repository of 19,471 files, where each of 26 commands that wrote was recorded (median 0.39 s a call against 0.12 s without Atlas). **Three faults stand before this may land.** (1) Any key but Escape and Tab in the terminal ends the wait for an answer, also one that Claude Code ignores: what the person saves after it, before the call runs, is recorded as the agent's. After a *no* in the terminal the call stays open until the turn ends. (2) An ignored file that a call replaces (`sed -i`, `mv` and rewrite, `git stash -a`) and shows to Git counts as new, so it is copied and an undo deletes it. (3) An undo copies a file as it stands without the look for secret text. Repaired with this revision: a secret file more than one level down in an ignored folder, or over 1 MB, was copied under its new name.

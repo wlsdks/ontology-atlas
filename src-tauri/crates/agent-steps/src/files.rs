@@ -196,9 +196,14 @@ pub(crate) fn rights(_: &Path, _: &str) -> Option<u32> {
 }
 
 /// The names right in `folder`, `most` at the most.
-pub(crate) fn names_in(folder: &Path, most: usize) -> Vec<String> {
+/// What lies right in a folder, a folder with a slash at its end. A link is none.
+pub(crate) fn entries_in(folder: &Path, most: usize) -> Vec<String> {
     let entries = fs::read_dir(folder).into_iter().flatten().flatten();
-    let names = entries.map(|entry| entry.file_name().to_string_lossy().into_owned());
+    let names = entries.map(|entry| {
+        let is_folder = entry.file_type().is_ok_and(|kind| kind.is_dir());
+        let end = if is_folder { "/" } else { "" };
+        format!("{}{end}", entry.file_name().to_string_lossy())
+    });
     names.take(most).collect()
 }
 
