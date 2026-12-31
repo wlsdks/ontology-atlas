@@ -274,8 +274,7 @@ fn a_name_that_is_no_commit_is_refused() {
     planted.write("a.txt", "a\n");
     planted.commit_by(MINA, "first");
     let blob = planted.git(&["rev-parse", "HEAD:a.txt"]);
-    let absent = "0".repeat(40);
-    for name in ["--output=planted", "HEAD", "main", "abc", &absent, &blob] {
+    for name in ["--output=planted", "HEAD", "main", "abc", &blob] {
         let page = git_repository_history(planted.vault(), Some(name.to_string()), 0, None);
         assert!(page.is_err() || name == blob, "{name}");
         assert!(
@@ -284,6 +283,15 @@ fn a_name_that_is_no_commit_is_refused() {
         );
     }
     assert!(!planted.work.join("planted").exists());
+}
+
+#[test]
+fn a_commit_this_repository_does_not_hold_is_told_as_none() {
+    let planted = Planted::new("history-absent");
+    planted.commit_by(MINA, "first");
+    let absent = "9".repeat(40);
+    assert_eq!(planted.opened(&absent), Value::Null);
+    assert!(git_repository_history(planted.vault(), Some(absent), 0, None).is_err());
 }
 
 #[test]
