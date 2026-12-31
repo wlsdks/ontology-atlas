@@ -480,6 +480,26 @@ fn a_merge_that_is_only_tried_leaves_nothing_in_the_repository() {
 }
 
 #[test]
+fn work_that_main_was_moved_up_to_landed_when_it_moved_and_not_when_it_was_made() {
+    let shop = Shop::new();
+    let (main, till) = (shop.main(), shop.till());
+    shop.begin(&till);
+    commit(&till, "mine", "1");
+    let made = git(&till, &["log", "-1", "--format=%ct"]);
+    let made: i64 = made.parse().expect("seconds");
+    git_at(&main, made + 3600, &["merge", "-q", "--ff-only", "till"]);
+    git_at(
+        &main,
+        made + 7200,
+        &["commit", "-q", "--allow-empty", "-m", "later"],
+    );
+    look(&shop, 1);
+    let landed = ticket(&shop.store(), 1).landed.expect("main has it");
+    let at = landed.at.expect("its time").epoch_ms() / 1000;
+    assert_eq!(at, made + 3600);
+}
+
+#[test]
 fn a_file_only_main_changed_is_not_of_the_work() {
     let shop = Shop::new();
     let (main, till) = (shop.main(), shop.till());

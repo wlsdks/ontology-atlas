@@ -11,7 +11,7 @@ use main_line::{
 };
 
 use crate::additions::{GitFacts, WorkPlace};
-use crate::kept_text::at_seconds;
+use crate::kept_text::{at_seconds, now};
 use crate::place::{Asking, worktrees};
 use crate::state::GitSays;
 use crate::store::TicketStore;
@@ -356,12 +356,55 @@ impl GitNow {
         self.landing_of(commit, seen)
     }
 
+    /// Where main was moved up to the work, Git's time of its commit is when that was made, and main has it since
+    /// later: since the log of main says so, and without a log only now is known to be late enough.
+    fn landed_as(&self, commit: &str, of_main: &OfMain) -> Result<Landed, GitRunError> {
+        let made_at = at_seconds(of_main.at_seconds);
+        let at = if of_main.commit == commit {
+            let came = self.came_to_main(commit)?;
+            made_at.max(came.map_or_else(now, at_seconds))
+        } else {
+            made_at
+        };
+        Ok(Landed {
+            commit: of_main.commit.clone(),
+            at: Some(at),
+        })
+    }
+
+    /// Since when main has `commit`, in seconds, by the logs of its names. O(log moves of main) questions.
+    fn came_to_main(&self, commit: &str) -> Result<Option<i64>, GitRunError> {
+        let mut first = None;
+        for name in &self.main_line {
+            let moves = head_moves(name, |args| {
+                let printed = self.git.asked(&self.folder, args, None);
+                printed.map(|it| it.map(String::into_bytes))
+            })?;
+            let (mut having, mut lacking) = (0, moves.len());
+            while having < lacking {
+                let between = usize::midpoint(having, lacking);
+                let has_it = match moves.get(between) {
+                    Some(row) => self.is_ancestor(commit, &row.commit)?,
+                    None => false,
+                };
+                if has_it {
+                    having = between + 1;
+                } else {
+                    lacking = between;
+                }
+            }
+            let came = having.checked_sub(1).and_then(|last| moves.get(last));
+            first = first.into_iter().chain(came.map(|row| row.at)).min();
+        }
+        Ok(first)
+    }
+
     fn landing_of(&self, commit: &str, seen: &[String]) -> Result<Landing, GitRunError> {
         let ask = |question: &Question<'_>| self.git.about_main(&self.folder, question);
         Ok(
             match in_main(&ask, &self.objects, &self.main_tips, seen, commit)? {
                 InMain::Merged(of_main) | InMain::AsOtherCommits(of_main) => {
-                    Landing::InMain(landed_as(&of_main))
+                    Landing::InMain(self.landed_as(commit, &of_main)?)
                 }
                 InMain::NotSeen | InMain::NothingOfItsOwn => Landing::NotSeen,
                 InMain::NotKnown => Landing::NotKnown,
@@ -385,13 +428,6 @@ impl Landing {
             Self::InMain(landed) => Some(landed),
             Self::NotSeen | Self::NotKnown => None,
         }
-    }
-}
-
-fn landed_as(of_main: &OfMain) -> Landed {
-    Landed {
-        commit: of_main.commit.clone(),
-        at: Some(at_seconds(of_main.at_seconds)),
     }
 }
 

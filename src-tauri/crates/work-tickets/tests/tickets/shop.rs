@@ -183,18 +183,28 @@ pub fn commit_with(folder: &Path, file: &str, line: &str, more: &[&str]) {
 
 #[track_caller]
 pub fn git(folder: &Path, args: &[&str]) -> String {
-    let output = tries(folder, args);
+    said_by(tries(folder, args, &[]), args)
+}
+
+/// [`git`] at another time, in seconds.
+pub fn git_at(folder: &Path, seconds: i64, args: &[&str]) -> String {
+    let date = format!("@{seconds} +0000");
+    said_by(tries(folder, args, &[("GIT_COMMITTER_DATE", &date)]), args)
+}
+
+fn said_by(output: Output, args: &[&str]) -> String {
     let said = [output.stdout, output.stderr].map(|it| String::from_utf8_lossy(&it).into_owned());
     assert!(output.status.success(), "git {args:?}: {said:?}");
     said[0].trim().to_string()
 }
 
-fn tries(folder: &Path, args: &[&str]) -> Output {
+fn tries(folder: &Path, args: &[&str], more: &[(&str, &str)]) -> Output {
     Command::new("git")
         .args(args)
         .current_dir(folder)
         .stdin(Stdio::null())
         .env("GIT_EDITOR", "true")
+        .envs(more.iter().copied())
         .output()
         .expect("git starts")
 }
