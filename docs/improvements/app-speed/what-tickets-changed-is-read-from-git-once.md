@@ -32,6 +32,20 @@ commits of this repository and some 5 KB of words. First: the middle of 3 runs. 
 | 1,000 | 0.31 s | 0.014 s | 0.025 s | 2.0 MB |
 | 30,000 | 6.0 s | 0.17 s | 0.27 s | 21.4 MB |
 
+The question behind the relations tab, which places every file on the map and counts, took this long with the file
+kept, the same day, at a load of 4 to 15 (three runs, each the median of 21):
+
+| Tickets | Concepts on the map | First version | Now |
+|---|---|---|---|
+| 1,000 | 99 | 0.06 s | 0.06 s |
+| 30,000 | 99 | 0.44 s | 0.35 to 0.39 s |
+| 30,000 | 2,000 | 0.62 to 0.68 s | 0.36 to 0.39 s |
+
+Two things took the time: each file was held against every concept a scope names, and the pairs of places were
+counted in hash maps. Now a file finds its concepts by the notes that cite it
+(`src-tauri/crates/folder-answers/src/evidence/file_concepts/places.rs`), and the figures of one place after the
+other stand in one row.
+
 ## What we compared it with
 
 The first version had Git pair each moved file with its old name (`-M`). 30,000 tickets then took 24 s, and Git

@@ -119,6 +119,19 @@ fn a_ticket_for_two_parts_counts_once_for_each() {
 }
 
 #[test]
+fn two_parts_that_left_for_the_same_one_are_counted_apart() {
+    let mut tickets = planted(6, 10, 6, 40);
+    tickets.extend((0..8).map(|at| ticket(&['c'], if at < 5 { &[TILL] } else { &[] })));
+    tickets.extend((0..12).map(|_| ticket(&[ELSEWHERE], &[])));
+    let told = lines(&tickets);
+    let told: Vec<_> = told
+        .iter()
+        .map(|line| (letter(line.from), line.changed, line.of))
+        .collect();
+    assert_eq!(told, [('c', 5, 8), (SHOP, 6, 10)]);
+}
+
+#[test]
 fn lines_stand_by_share_then_by_count_then_by_part_in_every_run() {
     let mut tickets: Vec<Parts> = Vec::new();
     for (from, to, changed, of) in [
