@@ -88,7 +88,9 @@ export function rowCameOf({ came, report: asked }: Pick<TaskEnd, 'came' | 'repor
   const head = endedHeadOf(came);
   const glyph = GLYPH_OF[head.is];
   if (head.is === 'stopped') return { isUnread: false, glyph, says: { is: 'stopped-at', atMs: head.atMs }, ageOfMs: null };
-  if (!isUnread(came)) return { isUnread: false, glyph: isOver ? glyph : null, says: isOver ? readSays(head) : null, ageOfMs: null };
+  // The row of an agent that is still there tells its end by itself, but not that this end was a failure.
+  const tellsEnd = isOver || head.is === 'failed';
+  if (!isUnread(came)) return { isUnread: false, glyph: tellsEnd ? glyph : null, says: tellsEnd ? readSays(head) : null, ageOfMs: null };
   const says = unreadSays(came, head, asked);
   return { isUnread: true, glyph, says, ageOfMs: says === null || 'atMs' in says ? null : head.atMs };
 }
