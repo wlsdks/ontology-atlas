@@ -85,12 +85,12 @@ function LineRow({ line, opened, pointed, names, onPress, onPoint }: LineRowsPro
       >
         <span className="mt-0.75 flex h-4">{number === null ? null : <LineTag number={number} isFilled={isOpened} />}</span>
         <span className="flex min-w-0 items-baseline gap-3 text-body-lg leading-body-lg">
-          <PlaceName name={names.nameOf(from)} className={cn('flex-1', isOpened && 'font-[var(--font-weight-emphasis)]')} pathClassName="text-body" />
+          <PlaceName name={names.shortOf(from)} className={cn('flex-1', isOpened && 'font-[var(--font-weight-emphasis)]')} pathClassName="text-body leading-body-lg" />
           <span className={cn('flex-none whitespace-nowrap text-body tabular-nums', TERTIARY)}>{t('line', { k: changed, n: of })}</span>
         </span>
         <span className={cn('col-start-2 flex min-w-0 items-center gap-1.75 text-body leading-body', isOpened ? SECONDARY : TERTIARY)}>
           <ArrowRight aria-hidden size={ICON_SIZE.sm} className="flex-none" />
-          <PlaceName name={names.nameOf(to)} pathClassName="text-code leading-body" />
+          <PlaceName name={names.shortOf(to)} pathClassName="text-code leading-body" />
         </span>
       </button>
     </li>

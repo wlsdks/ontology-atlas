@@ -60,7 +60,7 @@ function Lines({ head, lines, other, names, onLine }: { head: string; lines: rea
           <li key={line.key}>
             <button type="button" data-row aria-label={names.saidOfRow(line)} onClick={() => onLine(line.key)} className={cn('grid h-10 w-full grid-cols-[2rem_minmax(0,1fr)_auto] items-center border-t border-[color:var(--color-border-soft)] text-left transition-colors hover:bg-[color:var(--color-overlay-1)] active:bg-[color:var(--color-overlay-2)]', FOCUS)}>
               <span className="flex">{line.number === null ? null : <LineTag number={line.number} />}</span>
-              <PlaceName name={names.nameOf(line[other])} className={cn('text-body-lg leading-body-lg', PRIMARY)} pathClassName="text-code leading-body-lg" />
+              <PlaceName name={names.shortOf(line[other])} className={cn('text-body-lg leading-body-lg', PRIMARY)} pathClassName="text-code leading-body-lg" />
               <span className={cn('whitespace-nowrap pl-3 text-body tabular-nums', TERTIARY)}>{t('line', { k: line.changed, n: line.of })}</span>
             </button>
           </li>

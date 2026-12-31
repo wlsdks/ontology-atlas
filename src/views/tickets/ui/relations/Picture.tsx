@@ -61,7 +61,7 @@ export function Picture({ numbered, weaker, chosen, pointed, names, onLine, onPa
     if (part !== undefined) onPart(part);
   };
   const columns = `round(down, calc((100% - ${gutter}px) / 2), 1px)`;
-  const seated = (box: PlacedBox) => <div key={keyOf(box.place)} data-part={keyOf(box.place)} data-picture-box className={cn(BOX, 'flex items-center px-3')} style={{ top: box.y, height: box.height }}><PlaceName name={names.nameOf(box.place)} className={NAME} pathClassName="text-code font-normal" /></div>;
+  const seated = (box: PlacedBox) => <div key={keyOf(box.place)} data-part={keyOf(box.place)} data-picture-box className={cn(BOX, 'flex items-center px-3')} style={{ top: box.y, height: box.height }}><PlaceName name={names.shortOf(box.place)} className={NAME} pathClassName="text-code leading-body font-normal" /></div>;
   return (
     <div className="px-6 @wide/page:px-10">
       <div
@@ -81,7 +81,7 @@ export function Picture({ numbered, weaker, chosen, pointed, names, onLine, onPa
             const isWholeDim = isBoxDim(box, 'from');
             return (
               <div key={keyOf(box.place)} data-picture-box className={cn(BOX, 'px-3 py-1', isWholeDim && DIM)} style={{ top: box.y, height: box.height }}>
-                <div data-part={keyOf(box.place)} className="flex"><PlaceName name={names.nameOf(box.place)} className={NAME} pathClassName="text-code font-normal" /></div>
+                <div data-part={keyOf(box.place)} className="flex"><PlaceName name={names.shortOf(box.place)} className={NAME} pathClassName="text-code leading-body font-normal" /></div>
                 {box.lines.map((at) => {
                   const line = numbered[at]!;
                   return <div key={line.key} data-line={line.key} className={cn('flex h-5 items-center justify-end transition-opacity', !isWholeDim && isDim(line) && DIM)}><Track changed={line.changed} of={line.of} /></div>;
@@ -103,7 +103,7 @@ export function Picture({ numbered, weaker, chosen, pointed, names, onLine, onPa
           <span className={HEAD}>{t('to')}</span>
           {placed.changed.map((box) => (
             <div key={keyOf(box.place)} data-part={keyOf(box.place)} data-picture-box className={cn(BOX, 'flex items-center px-3', isBoxDim(box, 'to') && DIM)} style={{ top: box.y, height: box.height }}>
-              <PlaceName name={names.nameOf(box.place)} className={NAME} pathClassName="text-code font-normal" />
+              <PlaceName name={names.shortOf(box.place)} className={NAME} pathClassName="text-code leading-body font-normal" />
             </div>
           ))}
           {placed.weaker?.changed ? seated(placed.weaker.changed) : null}
@@ -128,10 +128,10 @@ function Track({ changed, of }: { changed: number; of: number }) {
       {pieces.kind === 'each'
         ? Array.from({ length: of }, (_, at) => <i key={at} style={ROUNDED} data-changed={at >= pieces.rest || undefined} className={cn(PIECE, 'min-w-0 flex-1', at >= pieces.rest ? CHANGED_INK : REST_INK)} />)
         : (
-          <>
-            {pieces.rest > 0 ? <i style={ROUNDED} className={cn(PIECE, 'min-w-0 flex-1', REST_INK)} /> : null}
-            <i data-changed className={cn(PIECE, 'flex-none', CHANGED_INK)} style={{ ...ROUNDED, width: pieces.changedWidth }} />
-          </>
+          <span style={ROUNDED} className="flex w-full overflow-hidden">
+            <i className={cn(PIECE, 'min-w-0 flex-1', REST_INK)} />
+            <i data-changed className={cn(PIECE, 'flex-none', CHANGED_INK)} style={{ width: pieces.changedWidth }} />
+          </span>
         )}
     </span>
   );

@@ -19,7 +19,7 @@
     "relations": "Relations"
   },
   "relations": {
-    "title": "Often changed outside the scope",
+    "title": "Scopes tickets often went beyond",
     "titleFew": "Changed outside the scope",
     "counts": "A scope is the place a ticket was meant to change when it began. Changes to tests, documents and translations are not counted.",
     "basis": "{n, plural, one {From # ticket merged in the last 90 days} other {From # tickets merged in the last 90 days}}",
@@ -50,7 +50,7 @@
     "tooFew": "Too few tickets to tell yet",
     "none": "No place outside a scope changed especially often",
     "many": "{k, number} of {n, number} merged tickets have no scope to compare with",
-    "manyWhy": "Too many are missing to tell what often changed. A scope can be compared when it names concepts or folders, not the whole repository.",
+    "manyWhy": "Too many are missing to tell what often changed. Ask your agents to name concepts or folders as the scope, not the whole repository.",
     "few": "{n, plural, one {The one ticket merged in the last 90 days.} other {The # tickets merged in the last 90 days.}}",
     "fewOf": "The newest 20 of {n, number} tickets merged in the last 90 days.",
     "near": "Once {fewest, number} tickets have the same place as their scope, this page shows whether other places often changed too. {a} has the most so far: {k, number}.",
@@ -61,6 +61,7 @@
     "open": "{n, plural, one {# ticket is open} other {# tickets are open}}",
     "noneLately": "No ticket was merged in the last 90 days",
     "last": "The last one was merged on {day}",
+    "toList": "Show the list",
     "readingGit": "Asking Git what each ticket changed",
     "close": "Close"
   },

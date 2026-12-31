@@ -139,13 +139,15 @@ Undo, which opens it again.
 
 ## Relations
 
-**Often changed outside the scope** compares the tickets merged in the last 90 days with
+**Scopes tickets often went beyond** compares the tickets merged in the last 90 days with
 the scope each had when it began. A numbered line says that of the tickets with one part as
 their scope, many also changed another: *7 of 8*. At most five stand in the list at the left
-and in the picture beside it, where one amber piece is one ticket up to 42 of them, and a
-bar has their share above that. Lines that hold less often wait behind one press, and are
-drawn only while they are open. Below the picture stands every part with its number of
-tickets, and a field to find one.
+and in the picture beside it, where one amber piece is one ticket up to 42 of them, and
+above that one unbroken bar has their share. Folders that a row would cut to the same words
+are told by the folder that differs, as `…/card/…/server/`; the whole path is in the tooltip. Lines that hold less often wait behind one press, and are
+drawn only while they are open. Below the picture stand the parts with their number of
+tickets, and with more than 14 of them a field to find one, which also finds those that no
+ticket had as its scope.
 
 A press on a line, in the list or the picture, opens the sentence in full, the reasons its
 tickets gave when they widened their scope to include that place, and the tickets, 50 at a
@@ -157,7 +159,8 @@ no line any more opens the tab without it.
 Under the heading stands how many tickets this rests on, and how many could not be compared
 and why. Where there are too few to tell, the tab shows the merged tickets one by one, each
 with its scope and what it changed outside. It also says so where nothing stands out, where
-too many tickets have no scope to compare with, and where none was merged. Without an open map
+too many tickets have no scope to compare with, and where none was merged,
+with a way to the list. Without an open map
 the parts are folders. The first reading of a repository shows how far it is; after that
 the last answer stays while the next one is read. Nothing is asked while List or another
 page is shown, or while the window is hidden.
