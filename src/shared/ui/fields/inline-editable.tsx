@@ -138,7 +138,7 @@ export function InlineEditable({
   };
 
   const leaveRef = useLatestRef(() => {
-    if (editing && !asks) void commit();
+    if (holds && !asks) void commit();
   });
   useEffect(() => () => leaveRef.current(), [leaveRef]);
 

@@ -127,7 +127,7 @@ function useSessionRegistry(root: string, agents: readonly RunningAgent[], workt
   return useMemo(() => (refused ? current.sessions.filter(session => agents.includes(session.agent)) : current.sessions), [refused, current, agents]);
 }
 
-/** Pushes on a tab change, replaces for everything within a tab. */
+/** Pushes on a tab change and a step, replaces for everything else within a tab. */
 function useMonitorGo(address: MonitorAddress): MonitorGo {
   const navigate = useNavigate({ from: '/$locale/work-status' });
   const router = useRouter();
@@ -140,6 +140,7 @@ function useMonitorGo(address: MonitorAddress): MonitorGo {
     };
     return {
       openTab,
+      step: () => router.history.push(router.history.location.href),
       select: session => replace({ ...address, session }),
       nameTask(task) {
         // Made by a render, which may be one press behind: over the entry a place has just taken it would undo that press.

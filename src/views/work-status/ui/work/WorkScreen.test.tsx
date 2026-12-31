@@ -242,7 +242,7 @@ it.each([
   fireEvent.click(screen.getByTestId('work-panel-result'));
   await screen.findByTestId('work-result');
   expect(screen.queryAllByTestId('work-left'), 'a card with nothing to do yet').toHaveLength(advises ? 1 : 0);
-  expect(screen.queryAllByTestId('work-left-words')).toHaveLength(advises ? 1 : 0);
+  expect(screen.queryAllByTestId('work-left-do')).toHaveLength(advises ? 1 : 0);
 });
 
 it.each([
@@ -925,11 +925,13 @@ async function overThree(isOverAll: boolean) {
   fireEvent.click(await screen.findByTestId('work-new'));
 }
 
-it('puts each task under its project in the folder order, and the project over its terminal', async () => {
+it('puts each task under its project in the folder order, and names a project that is not the open one over its task', async () => {
   await overThree(false);
   expect(screen.getAllByTestId('work-project-name').map(({ textContent }) => textContent)).toEqual(['shop', 'blog']);
   fireEvent.click(rowOf('second'));
-  expect(await screen.findByTestId('work-project-line')).toHaveTextContent('blog');
+  expect(await screen.findByTestId('work-of-project')).toHaveTextContent('blog');
+  fireEvent.click(rowOf('first'));
+  await waitFor(() => expect(screen.queryByTestId('work-of-project')).toBeNull());
 });
 
 it('means the project the person came from, and none where they came from all of them', async () => {
@@ -943,6 +945,43 @@ it('means the project the person came from, and none where they came from all of
   expect(offered.map(({ title }) => title)).toEqual(['/dev/shop', '/dev/blog']);
   fireEvent.click(offered[1]!);
   expect(screen.getByTestId('work-box-project')).toHaveTextContent('blog');
+});
+
+it('means the project of the task on show, unless a sentence already waits for another', async () => {
+  workDesk.editBox('new', { text: '', project: null });
+  await overThree(false);
+  fireEvent.click(rowOf('second'));
+  await screen.findByTestId('work-of-project');
+  fireEvent.click(screen.getByTestId('work-new'));
+  expect(screen.getByTestId('work-box-project')).toHaveTextContent('blog');
+  fireEvent.click(rowOf('first'));
+  act(() => newWorktreeWindow.open());
+  await waitFor(() => expect(screen.getByTestId('work-box-project'), 'by the key as by the button').toHaveTextContent('shop'));
+  act(() => workDesk.editBox('new', { text: 'fix: pay' }));
+  fireEvent.click(rowOf('second'));
+  fireEvent.click(screen.getByTestId('work-new'));
+  expect(screen.getByTestId('work-box-project')).toHaveTextContent('shop');
+  act(() => workDesk.editBox('new', { text: '' }));
+});
+
+it('leaves a step for Back as another task opens, and none for the one on show', async () => {
+  await workDesk.refresh();
+  const monitor = monitorOf({});
+  const step = vi.fn();
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen isWhereArrived monitor={{ ...monitor, go: { ...monitor.go, step } }} notice={null} onChooseFolder={vi.fn()} />
+    </IntlProvider>,
+  );
+  fireEvent.click(await waitFor(() => rowOf('first')));
+  step.mockClear();
+  fireEvent.click(rowOf('second'));
+  fireEvent.click(rowOf('second'));
+  expect(step).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByTestId('work-new'));
+  expect(step).toHaveBeenCalledTimes(2);
+  fireEvent.click(rowOf('first'));
+  expect(step, 'the page of a new task is only passed through').toHaveBeenCalledTimes(2);
 });
 
 it('adds a picked folder as a project beside the one there is, starts there, and brings one taken out of the list back', async () => {

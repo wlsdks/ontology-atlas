@@ -27,6 +27,8 @@ confined-files = { path = "../confined-files" }
 secret-text = { path = "../secret-text" }
 # Which files changed, from which commit, by the same runs of Git the counts come from.
 task-changes = { path = "../task-changes" }
+# Compares two texts that Git has not seen, by lines. Already in the graph through insta.
+similar = { version = "2.7", default-features = false }
 
 [dev-dependencies]
 serde_json = "1.0.157"

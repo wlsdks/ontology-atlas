@@ -2,6 +2,7 @@
 //! file of the run is made from here on.
 
 use std::collections::BTreeSet;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -93,6 +94,10 @@ pub(crate) struct OfTheApp {
     pub(crate) codex_models: Box<FindModels>,
     /// The files and folders below a folder whose names fit what is typed, the best first. It waits for them.
     pub(crate) files_named: Box<FindFiles>,
+    /// Whether the name of a file says that its text is not shown.
+    pub(crate) is_withheld: fn(&str) -> bool,
+    /// What Git starts from.
+    pub(crate) environment: fn() -> Vec<(OsString, OsString)>,
 }
 
 pub(crate) fn kind_of(run: &TalkRun) -> RunKind {

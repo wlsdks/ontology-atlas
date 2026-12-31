@@ -44,7 +44,8 @@ import { ElsewhereStage } from './elsewhere/ElsewhereStage';
 import { OpenFile } from './file/OpenFile';
 import { useOpenFile } from './file/use-open-file';
 import { keepLastTask, lastTaskOf, readLastTask } from './last-task';
-import { LeftToDo } from './left/LeftToDo';
+import { NextStep, sawStandings } from './left/NextStep';
+import { useLeftOfTask } from './left/use-left-of-task';
 import { hiddenProjects } from './list/list-view';
 import { LostLines } from './LostLines';
 import { useResultMarks } from './head/ResultMarks';
@@ -63,7 +64,6 @@ import { useListWidth } from './panels/list-width';
 import { usePanels } from './panels/use-panels';
 import { PassingContext } from './pass/passing';
 import { usePassing } from './pass/use-passing';
-import { ProjectLine } from './ProjectLine';
 import { ResultPane } from './result/ResultPane';
 import { TaskSubagents } from './result/TaskSubagents';
 import { usePanelOrder } from './result/use-panel-order';
@@ -287,23 +287,36 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     if (place) go.openTab('sessions', { session: key });
     else if (key !== (selected?.key ?? null)) go.select(key);
   };
+  /** Before `next` opens: what is on show stays behind for Back. The page of a new task is only passed through, and a place makes its own entry. */
+  const stepTo = (next: string) => {
+    if (place === null && chosen !== null && chosen !== next) go.step();
+  };
   const show = (row: Extract<WorkRow, { kind: 'task' }>) => {
+    stepTo(row.key);
     followed.current = row.session?.key ?? null;
     desk.openTask(row.key);
     // Only Monitor's own sessions have a place in the address.
     select(monitor.sessions.some(({ key }) => key === row.session?.key) ? row.session : null);
   };
   /** The terminals of a project's own folder over the whole page. */
-  const openProject = (path: string, tab?: string) => {
+  const showProject = (path: string, tab?: string) => {
     desk.openTask(NEW_TASK);
     select(null);
     if (tab !== undefined) projectDesk.choose(path, tab);
     projectDesk.enlarge(path);
     if (webTabs.of(ofProject(path)).shown === null) projectDesk.focus(path);
   };
+  const openProject = (path: string, tab?: string) => {
+    stepTo(NEW_TASK);
+    showProject(path, tab);
+  };
+  const projectOnShow = shown?.kind === 'task' ? projects?.open.find(({ path }) => isSameProject(path, shown.task.repository))?.path : undefined;
   /** The page a task starts on, with the cursor in its sentence. */
-  const startNew = (path?: string) => {
+  const startNew = (pressed?: string) => {
+    // With no project pressed it is meant for the one of the work on show, unless a sentence already waits for another.
+    const path = pressed ?? (box.text.trim() === '' ? projectOnShow : undefined);
     if (path !== undefined && path !== (meantProject ?? root)) desk.editBox(NEW_TASK, { project: path, branch: null, startsFrom: null, goesOnWith: null, account: null, place: null, model: null, rules: null, preview: null, newBranch: null, refusal: null });
+    stepTo(NEW_TASK);
     projectDesk.enlarge(null);
     desk.openTask(NEW_TASK);
     select(null);
@@ -318,11 +331,11 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     return there ?? picked;
   };
   useTicketToStart(desk, addProject);
-  // One chosen from elsewhere, as in the menu bar, goes to its tab as well.
+  // One chosen from elsewhere, as in the menu bar, goes to its tab as well. No step: Back would lead here again.
   const chosenTab = elsewhere && tabOf(elsewhere);
   const chosenTabId = chosenTab?.id ?? null;
   const leadToTab = useEffectEvent(() => {
-    if (chosenTab) openProject(chosenTab.project, chosenTab.id);
+    if (chosenTab) showProject(chosenTab.project, chosenTab.id);
   });
   useEffect(() => {
     if (chosenTabId !== null) leadToTab();
@@ -330,7 +343,9 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const open = (row: WorkRow) => {
     if (row.kind === 'session') {
       const tab = tabOf(row.session);
-      return tab === null ? select(row.session) : openProject(tab.project, tab.id);
+      if (tab !== null) return openProject(tab.project, tab.id);
+      stepTo(row.key);
+      return select(row.session);
     }
     show(row);
     // What waits for the person stands in its agent's tab.
@@ -358,6 +373,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   }, [task]);
   const standings = useSyncExternalStore(pageAsks.subscribe, () => pageAsks.read().standings);
   useEffect(() => answeredAgentsOf(work.rows, standings).forEach(desk.sawAnswer));
+  useEffect(() => sawStandings(standings), [standings]);
   const changesOf = useTaskChanges(monitor, work.rows, task?.repository ?? (isStartShown ? project : root), standings);
   const { docs } = useOpenFolderManifest();
   const titles = useMemo(() => new Map(docs.map(({ slug, title }) => [slug, title])), [docs]);
@@ -397,6 +413,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const webTab = task || isProjectLarge ? web.shown : null;
   const inSight = task && !webTab && (plain ?? stageTerminalOf(task))?.id;
   const changes = task && changesOf(task);
+  const left = useLeftOfTask(task, changes, monitor);
   const arranged = usePanelOrder(task?.id ?? null, changes);
   const paths = (arranged?.parts ?? []).flatMap(({ files }) => files.map(({ path }) => path));
   // Of an agent whose list was not read just now nothing is known, so it is not known to rest.
@@ -495,7 +512,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
 
   const taskRow = shown?.kind === 'task' ? shown : null;
   const restsHere = (tree: LeftTree) => taskRow !== null && isAtRest(taskRow.session, { of: taskRow.task, spell: spellOf(taskRow), stands: standsOf(taskRow) }) && othersRestIn(tree, taskRow.session?.key ?? null);
-  const leftOfTask = task && !isTidiedAway(task) ? <LeftToDo trees={leftAt(task.folder, monitor)} base={monitor.baseBranch ?? ''} isAtRest={restsHere} onlyToDo /> : null;
+  const leftOfTask = task && !isTidiedAway(task) ? <NextStep key={`next-${task.id}`} task={task} tree={left.trees[0] ?? null} base={left.base} isAtRest={left.trees.every(restsHere)} isAsked={standings[agentTerminalOf(task)?.id ?? '']?.stands === 'asks'} isElsewhere={runsElsewhere(task, shown?.session ?? null)} onContinue={(words) => desk.continueTask(task.id, words)} nowMs={nowMs} /> : null;
   const standsHere = shown ? standsOf(shown) : null;
   const isAtWork = standsHere ? standsHere.is === 'works' || standsHere.is === 'waits' : agent?.state === 'working' || waitsForPerson(shown?.session ?? null);
   const subagents = task && agentId ? (
@@ -659,6 +676,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
             nameRef={nameButton}
           />
         ) : elsewhere ? <h2 title={elsewhere.name} className={cn(NAME_CLASS, 'flex items-center')}><span className="truncate">{elsewhere.name}</span></h2> : isNothingChosen && opensTerminal ? <ProjectTabs key={project} project={project} name={projectNameOf(project)} tabs={projectTabs} isLarge={isProjectLarge} web={web} startables={startables} idPrefix={TABS} /> : null}
+        {task && projects && !standsIn(task.repository, root) ? <span title={task.repository} data-testid="work-of-project" className="max-w-32 flex-none truncate text-body leading-body text-[color:var(--color-text-secondary)]">{projects.nameOf(task.repository)}</span> : null}
         {task ? <span title={task.folder} data-testid="work-branch" className={cn('-ml-1 min-w-0 max-w-80 shrink-9 text-[color:var(--color-text-tertiary)]', GONE_UNDER_ITS_LEAST_WIDTH)}><TaskBranch task={task} isInGit={isInGit && monitor.worktrees.some(({ path }) => path === task.folder)} /></span> : null}
         {task ? <TaskTicket task={task} shown={ticketsOf} /> : null}
         {elsewhere?.agent.tool === 'atlas' ? <span className="flex-none text-body leading-body text-[color:var(--color-text-tertiary)]">{tool('atlas')}</span> : null}
@@ -751,7 +769,6 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
         ) : null}
         {board ?? <div className="flex min-w-0 flex-1">
           <Area left={stands.list ? 'pane' : 'sheet'} right={isResultBeside ? 'pane' : 'sheet'} className="flex-1">
-            {task && projects ? <ProjectLine task={task} project={projects.nameOf(task.repository)} /> : null}
             {webTab ? (
               <WebStage key={webTab.id} tab={webTab} terminals={task ? task.terminals.filter(({ isRunning }) => isRunning).map(({ id }) => id) : projectTabs.tabs.map(({ id }) => id)} idPrefix={TABS} name={web.nameOf(webTab)} fieldRef={web.fieldRef} />
             ) : elsewhere ? (

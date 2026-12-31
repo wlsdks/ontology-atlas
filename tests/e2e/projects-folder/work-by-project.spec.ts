@@ -71,14 +71,18 @@ test('starts nothing from all projects before one is chosen, and then in that on
   await expect(page.getByTestId('work-box-project')).toContainText('blog');
 });
 
-test('means the project the person comes from', async ({ page }) => {
-  await threeOpen(page);
+test('means the project of the work on show, and that of the list line it is pressed on', async ({ page }) => {
+  const { web } = await threeOpen(page);
   await toWork(page);
+  await workRowOf(page, web.name).getByRole('button').first().click();
+  await expect(page.getByTestId('work-of-project')).toContainText('shop-web');
   await page.getByTestId('work-new').click();
+  await expect(page.getByTestId('work-box-project')).toContainText('shop-web');
+  await page.getByRole('button', { name: `New task in ${project(DESKTOP_VAULT_ROOT).name}` }).click();
   await expect(page.getByTestId('work-box-project')).toContainText(project(DESKTOP_VAULT_ROOT).name);
 });
 
-test('puts each task under its project, and the project over its terminal', async ({ page }) => {
+test('puts each task under its project, and names the project of another over its task', async ({ page }) => {
   const icon = { kind: 'svg' as const, base64: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><path d="M4 0 8 8H0z"/></svg>').toString('base64') };
   const { web, blog } = await threeOpen(page, {}, { pictures: { [`${DEV}/blog`]: icon } });
   await toWork(page);
@@ -89,7 +93,7 @@ test('puts each task under its project, and the project over its terminal', asyn
   for (const [sample, name] of [[web, 'shop-web'], [blog, 'blog']] as const) {
     await expect(page.getByTestId('work-project-group').filter({ has: page.getByTestId('work-project-name').getByText(name, { exact: true }) }).getByTestId('work-row')).toHaveCount(1);
     await workRowOf(page, sample.name).getByRole('button').first().click();
-    await expect(page.getByTestId('work-project-line')).toContainText(name);
+    await expect(page.getByTestId('work-of-project')).toContainText(name);
   }
 });
 

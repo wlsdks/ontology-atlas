@@ -70,12 +70,12 @@ export interface TaskAnswerProps {
   /** Gives the keyboard to what it stands over. */
   focusBelow: () => void;
   titleRef: RefObject<HTMLHeadingElement | null>;
-  onShift?: (px: number) => void;
+  onShift?: (px: number, end: number) => void;
   /** A changed file stands right under the row, in place of the terminal. */
   isOverFile?: boolean;
   /** Gives the keyboard to the open file the card stood over; `false` where there is none. */
   focusFile?: () => boolean;
-  /** On the board of worktrees, where it is what the person came for: large, and never folded. */
+  /** On the board of worktrees, where it is what the person came for: never folded. */
   isLarge?: boolean;
 }
 
@@ -95,7 +95,7 @@ export function TaskAnswer({ view, terminal, focusBelow, titleRef, onShift = NO_
   const left = unsent?.ask ?? outcome?.ask ?? null;
   useTimeout(() => pageAsks.dismiss(task), view.shows === 'said' ? { after: SAID_MS } : null);
   useEffect(() => {
-    if (shows !== 'card') onShift(0);
+    if (shows !== 'card') onShift(0, 0);
   }, [shows, onShift]);
 
   // The keyboard goes on to what stands now: the next request, or the words that were not sent. To the terminal, where
@@ -183,7 +183,7 @@ export function TaskAnswer({ view, terminal, focusBelow, titleRef, onShift = NO_
           onPointerDown={() => { insideRef.current = true; }}
           onKeyDown={onKeyDown}
           // The strip under it hides a row of the terminal that would show in part.
-          className={isInTalk ? 'flex min-h-0 flex-col' : cn('pointer-events-none absolute inset-x-0 top-0 z-2 bg-[color:var(--color-canvas)]', (shows === 'card' || !isOverFile) && 'pb-2.5')}
+          className={isInTalk ? 'flex min-h-0 flex-col' : cn('pointer-events-none absolute inset-x-0 top-0 z-2 bg-[color:var(--color-canvas)]', (shows === 'card' ? 'pb-2' : !isOverFile && 'pb-2.5'))}
         >
           {card}
         </div>

@@ -40,6 +40,7 @@ act_door::operations! {
     act talk_stop::TalkStop;
     act task_ask_answer::TaskAskAnswer;
     act task_end_settle::TaskEndSettle;
+    fetch task_ask_file::TaskAskFile;
     fetch task_ends::TaskEnds;
     stream task_asks::TaskAsks;
     stream task_talk::TaskTalk;
