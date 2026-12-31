@@ -29,7 +29,7 @@ async function readLeft({ repository, tasks }: LeftQuestion): Promise<ReadonlyMa
     if (read.kind !== 'ok' || !read.value?.whole) continue;
     const tree = treeOf(worktree, read.value);
     // Its id is one of its own repository, where the open one has another worktree of that name.
-    if (tree) found.set(id, { trees: [{ ...tree, id: `${repository} ${tree.id}` }], base: baseBranch ?? '' });
+    found.set(id, tree ? { trees: [{ ...tree, id: `${repository} ${tree.id}` }], base: baseBranch ?? '' } : NOTHING);
   }
   return found;
 }

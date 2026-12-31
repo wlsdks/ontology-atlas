@@ -57,6 +57,18 @@ it('asks a project again only as a turn in it ends or the changes of its open ta
   await waitFor(() => expect(git.readWorkStatus).toHaveBeenCalledTimes(3));
 });
 
+it('takes back what it said once a commit leaves nothing it could count, as where no branch stands to compare with', async () => {
+  const pay = taskIn('/dev/bank', 'pay');
+  answers([pay]);
+  git.readWorktreeActivity.mockResolvedValue(holds(1));
+  const { result, rerender } = renderHook((props: ReturnType<typeof read>) => useLeftOfTasks(props, openProject), { initialProps: read([pay], { open: pay, listedAtMs: 1 }) });
+  await waitFor(() => expect(result.current(pay).trees[0]?.left).toEqual({ is: 'uncommitted', count: 1 }));
+  const committed = holds(0);
+  git.readWorktreeActivity.mockResolvedValue({ ...committed, value: { ...committed.value, commits: null } } as never);
+  rerender(read([pay], { open: pay, listedAtMs: 2 }));
+  await waitFor(() => expect(result.current(pay).trees).toEqual([]));
+});
+
 it('says nothing of a worktree where another agent than its own stands', async () => {
   const pay = { ...taskIn('/dev/bank', 'pay'), terminals: [] };
   answers([pay], { agentProcesses: [{}] });
