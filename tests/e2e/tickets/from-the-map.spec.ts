@@ -158,6 +158,7 @@ for (const locale of ["en", "ko", "ja", "zh"]) {
     const ask = page.getByTestId("map-detail-panel-action-ask-agent");
     const reach = page.locator('[data-testid="map-detail-panel"] [data-reach-zone]');
     await expect(ask).toBeVisible();
+    await expect(reach.locator("li > button").first(), "the relations are read").toBeVisible();
     const boxes = async () => Promise.all([footer, ask, reach].map((part) => part.boundingBox()));
     await expect(async () => {
       const at = await boxes();
