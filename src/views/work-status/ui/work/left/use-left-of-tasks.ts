@@ -40,22 +40,26 @@ export interface TasksToRead {
   /** Another answer about the open task's changes has its project asked again. */
   changes: TaskChangesRead | null;
   standings: Readonly<Record<string, AgentStanding>>;
+  /** Of each task whose agent runs in another app, by the task's id: what that agent does. */
+  elsewhere: ReadonlyMap<string, string>;
+  /** When the sessions were last listed: the project of the open task is asked again with them, as a program started there since is no task's. */
+  listedAtMs: number | null;
 }
 
 /** This page's one reader: leaving Work and coming back finds the last answer. */
 const reader = createLeftReader(readLeft);
 
 /** A turn of its agent that ended may have left something, and so may an agent that went. */
-const signOf = ({ id, terminals }: StartedTask, standings: TasksToRead['standings']) =>
-  `${id} ${terminals.map((terminal) => `${terminal.isRunning} ${standings[terminal.id]?.turnEndedAt ?? ''}`).join(' ')}`;
+const signOf = ({ id, terminals }: StartedTask, { standings, elsewhere }: Pick<TasksToRead, 'standings' | 'elsewhere'>) =>
+  `${id} ${elsewhere.get(id) ?? ''} ${terminals.map((terminal) => `${terminal.isRunning} ${standings[terminal.id]?.turnEndedAt ?? ''}`).join(' ')}`;
 
 /** One question a project that is not the open one, the project of the open task first. */
-function questionsOf({ tasks, open, changes, standings }: TasksToRead, isHere: (task: StartedTask) => boolean): LeftQuestion[] {
+function questionsOf({ tasks, open, changes, standings, elsewhere, listedAtMs }: TasksToRead, isHere: (task: StartedTask) => boolean): LeftQuestion[] {
   const byProject = groupedBy(tasks.filter((task) => task.phase.is === 'ready' && !isHere(task)), ({ repository }) => repository);
   return [...byProject].map(([repository, own]) => ({
     repository,
-    tasks: own.map((task) => ({ id: task.id, folder: task.folder, hasAgent: agentTerminalOf(task) !== null && !hasEnded(task) })),
-    signs: [own.map((task) => signOf(task, standings)).join('\n'), repository === open?.repository && changes?.kind === 'read' ? changes : null],
+    tasks: own.map((task) => ({ id: task.id, folder: task.folder, hasAgent: elsewhere.has(task.id) || (agentTerminalOf(task) !== null && !hasEnded(task)) })),
+    signs: [own.map((task) => signOf(task, { standings, elsewhere })).join('\n'), repository === open?.repository && changes?.kind === 'read' ? changes : null, repository === open?.repository ? listedAtMs : null],
   })).sort((a, b) => Number(b.repository === open?.repository) - Number(a.repository === open?.repository));
 }
 

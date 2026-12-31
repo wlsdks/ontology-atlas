@@ -387,8 +387,8 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const leftThere = elsewhere === null ? [] : leftBy(elsewhere, monitor);
   const changesThere = leftThere.some(isLeft);
   // An agent that still writes in the same worktree would have its half-written files committed.
-  const othersRestIn = ({ id }: LeftTree, key: string | null) =>
-    [...listRowsOf(monitor.board, monitor.sessions), ...listRowsOf(monitor.inTasks.board, monitor.inTasks.sessions)].every((other) => other.key === key || other.endedAtMs !== null || !other.agent.worktreeIds.includes(id) || isAtRest(other));
+  const othersRestIn = ({ id }: LeftTree, key: string | null, taskId: string | null = null) =>
+    [...listRowsOf(monitor.board, monitor.sessions), ...listRowsOf(monitor.inTasks.board, monitor.inTasks.sessions)].every((other) => other.key === key || other.endedAtMs !== null || !other.agent.worktreeIds.some((worktree) => worktree === id || worktree === taskId) || isAtRest(other));
   const restsThere = (tree: LeftTree) => isAtRest(elsewhere) && othersRestIn(tree, elsewhere?.key ?? null);
   const { room, open: stands, press: fold, listRef, resultRef, listButtonRef, resultButtonRef } = usePanels(task !== null || (changesThere && 'both'));
   const listWidth = useListWidth(room);
@@ -414,7 +414,8 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const webTab = task || isProjectLarge ? web.shown : null;
   const inSight = task && !webTab && (plain ?? stageTerminalOf(task))?.id;
   const changes = task && changesOf(task);
-  const leftOf = useLeftOfTasks({ tasks: work.rows.flatMap((row) => (row.kind === 'task' ? [row.task] : [])), open: task, changes, standings }, monitor);
+  const agentsElsewhere = new Map(work.rows.flatMap((row) => (row.kind === 'task' && row.session && runsElsewhere(row.task, row.session) ? [[row.task.id, row.session.agent.state] as const] : [])));
+  const leftOf = useLeftOfTasks({ tasks: work.rows.flatMap((row) => (row.kind === 'task' ? [row.task] : [])), open: task, changes, standings, elsewhere: agentsElsewhere, listedAtMs: monitor.sessionsReadAtMs }, monitor);
   const left = task && leftOf(task);
   const arranged = usePanelOrder(task?.id ?? null, changes);
   const paths = (arranged?.parts ?? []).flatMap(({ files }) => files.map(({ path }) => path));
@@ -513,7 +514,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const came = hasCame && !isMeanwhile ? <WhatCameBlock end={end} isBack={isBack} isSaidBeside={task !== null && taskInTalk === task.id} isWorking={task !== null && standings[agentTerminalOf(task)?.id ?? '']?.stands === 'works'} nowMs={nowMs} files={{ listed: paths, openPath: file.openPath, press: file.press }} titleOf={titleOf} onSettle={(id, as) => void settle(end.task, id, as)} /> : null;
 
   const taskRow = shown?.kind === 'task' ? shown : null;
-  const restsHere = (tree: LeftTree) => taskRow !== null && isAtRest(taskRow.session, { of: taskRow.task, spell: spellOf(taskRow), stands: standsOf(taskRow) }) && othersRestIn(tree, taskRow.session?.key ?? null);
+  const restsHere = (tree: LeftTree) => taskRow !== null && isAtRest(taskRow.session, { of: taskRow.task, spell: spellOf(taskRow), stands: standsOf(taskRow) }) && othersRestIn(tree, taskRow.session?.key ?? null, taskRow.task.id);
   const leftOfTask = task && left && !isTidiedAway(task) ? <NextStep key={`next-${task.id}`} form={stands.result ? 'card' : 'row'} task={task} tree={left.trees[0] ?? null} base={left.base} isAtRest={left.trees.every(restsHere)} isAsked={standings[agentTerminalOf(task)?.id ?? '']?.stands === 'asks'} isElsewhere={runsElsewhere(task, shown?.session ?? null)} onContinue={(words) => desk.continueTask(task.id, words)} nowMs={nowMs} /> : null;
   const standsHere = shown ? standsOf(shown) : null;
   const isAtWork = standsHere ? standsHere.is === 'works' || standsHere.is === 'waits' : agent?.state === 'working' || waitsForPerson(shown?.session ?? null);

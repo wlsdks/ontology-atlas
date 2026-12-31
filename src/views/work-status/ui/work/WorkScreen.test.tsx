@@ -135,10 +135,10 @@ it('leads to the tab of an agent that waits in the project folder, from its row 
   await workDesk.refresh();
   const waits = elsewhereIn(1, { pid: AGENT_IN_A_TAB, terminal: 'atlas', group: 'needsYou', state: 'waitingApproval', ask: { kind: 'outside', tool: 'claudeCode', waitsFor: 'approval', sinceMs: 0, folder: '/sample/repo', step: null, terminal: null, question: null, push: null } as unknown as RunningAgent['ask'] });
   const [session] = waits.sessions;
-  const select = vi.fn();
+  const [select, step] = [vi.fn(), vi.fn()];
   const drawn = (selected: Monitor['selected']) => (
     <IntlProvider locale="en" messages={en}>
-      <WorkScreen isWhereArrived monitor={{ ...waits, selected, go: { ...waits.go, select } }} notice={null} onChooseFolder={vi.fn()} />
+      <WorkScreen isWhereArrived monitor={{ ...waits, selected, go: { ...waits.go, select, step } }} notice={null} onChooseFolder={vi.fn()} />
     </IntlProvider>
   );
   const view = render(drawn(null));
@@ -152,6 +152,7 @@ it('leads to the tab of an agent that waits in the project folder, from its row 
   view.rerender(drawn(session!));
   await waitFor(() => expect(select).toHaveBeenLastCalledWith(null));
   screen.getByText('This session’s terminal is in Atlas.');
+  expect(step, 'one chosen elsewhere leaves no step, or Back would lead here again').not.toHaveBeenCalled();
 });
 
 const NOBODY = { groups: [], counts: { agents: 0, subagents: 0, worktrees: 1 } };

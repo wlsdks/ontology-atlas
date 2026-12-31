@@ -70,14 +70,23 @@ export function AnswerCard({ ask, draft = NO_DRAFT, press, at, count, terminal, 
   const goesOn = isCut && below.px > SEEN_TO_THE_END_PX;
   const guard = useAnswerGuard(`${drawn} ${cover?.height}`);
   const [checks, setChecks] = useState(false);
+  /** Rises with each answer and typed word, so an Allow whose look is still under way is known to be overtaken. */
+  const presses = useRef(0);
+  const overtake = () => {
+    presses.current += 1;
+    setChecks(false);
+  };
   /** Why the last Allow did not go out; `before` is how many lines the person had seen go. */
   const [held, setHeld] = useState<{ why: 'changed' | 'unread'; before: number } | null>(null);
   /** An Allow counts for what the person saw: a file that was changed since is shown first, and one that cannot be looked at again takes a second press. */
   const answer = async (given: GivenAnswer) => {
+    if (given.kind === 'allow-once' && checks) return undefined;
+    overtake();
     if (given.kind !== 'allow-once' || what.kind !== 'write') return onAnswer(given);
-    if (checks) return undefined;
+    const mine = presses.current;
     setChecks(true);
     const looked = await lookAgain();
+    if (mine !== presses.current) return undefined;
     setChecks(false);
     if (looked === 'same' || (looked === 'unread' && held?.why === 'unread')) {
       setHeld(null);
@@ -134,7 +143,7 @@ export function AnswerCard({ ask, draft = NO_DRAFT, press, at, count, terminal, 
         {unsent}
         {isCut ? <p data-testid="work-ask-below" className={cn('text-body leading-body tabular-nums', goesOn ? 'text-[color:var(--color-text-secondary)]' : 'invisible')}>{!isCode ? t('goesOn') : below.gone + below.come > 0 ? t('linesBelow', { gone: below.gone, come: below.come, of: below.gone === 0 ? 'come' : below.come === 0 ? 'gone' : 'both' }) : t('moreLines', { count: linesBelow(below.px) })}</p> : null}
         <AboutAsked ask={ask} />
-        <Decide ask={ask} isReading={isReading} isGrave={effect !== null && mayLose(effect)} draft={draft} sending={sending} notice={isInHead ? null : notice} guard={guard} trouble={press === 'failed' || press === 'unknown' ? press : null} saysWordsWait={saysWordsWait} onWordsWait={() => setSaysWordsWait(true)} onDraft={(change) => { setSaysWordsWait(false); onDraft(change); }} onAnswer={(given) => void answer(given)} />
+        <Decide ask={ask} isReading={isReading} isChecking={checks} isGrave={effect !== null && mayLose(effect)} draft={draft} sending={sending} notice={isInHead ? null : notice} guard={guard} trouble={press === 'failed' || press === 'unknown' ? press : null} saysWordsWait={saysWordsWait} onWordsWait={() => setSaysWordsWait(true)} onDraft={(change) => { setSaysWordsWait(false); overtake(); onDraft(change); }} onAnswer={(given) => void answer(given)} />
       </footer>
       </div>
     </section>
