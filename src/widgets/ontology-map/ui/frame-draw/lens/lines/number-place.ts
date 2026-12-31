@@ -1,11 +1,11 @@
-import type { Box } from "../../../../dial/dial-shapes";
+import type { Box, Point } from "../../../../dial/dial-shapes";
 import type { ArcPath } from "../../../../flat-graph/marks";
-import { onMark, rankTagSpots, standTag, type LensDisc } from "../rank-tag";
-import { boxAt, numberFits, pointOn, type Concession, type LineScene } from "./line-scene";
+import { onMark, rankTagBox, rankTagSpots, standTag, type LensDisc } from "../rank-tag";
+import { boxAt, numberFits, pointOn, type Concession, type LineScene, type Placed } from "./line-scene";
 import { NUMBER_ON_DISC_FROM_PX, NUMBER_SHARES, NUMBERS_APART_PX } from "./line-values";
 
-/** Where a line's number was given its place: at a share of the line's visible part, or beside the disc it leaves. */
-export type NumberPlace = { at: "line"; share: number } | { at: "disc" };
+/** Where a line's number was given its place: at a share of the line's visible part, or so far from the centre of the disc it leaves. */
+export type NumberPlace = { at: "line"; share: number } | { at: "disc"; offset?: Point };
 
 const VISIBLE_SAMPLES = 40;
 
@@ -32,37 +32,44 @@ export function visiblePart(path: ArcPath, free: Box): { from: number; to: numbe
  * The number's box on its line: where `held` put it while that place breaks no rule, else the first
  * share that is free with the least given up. Null when the line has no room for it. O(shares × scene).
  */
-export function numberOnLine(path: ArcPath, held: NumberPlace | null, scene: LineScene, numbers: readonly Box[], otherLines: readonly ArcPath[]): { box: Box; place: NumberPlace } | null {
+export function numberOnLine(path: ArcPath, held: NumberPlace | null, scene: LineScene, placed: Placed): { box: Box; place: NumberPlace } | null {
   const visible = visiblePart(path, scene.free);
   if (visible === null) return null;
   const boxOf = (share: number) => boxAt(pointOn(path, visible.from + (visible.to - visible.from) * share), scene.half);
   if (held?.at === "line") {
     const box = boxOf(held.share);
-    if (numberFits(box, scene, numbers, otherLines, LAST_CONCESSION)) return { box, place: held };
+    if (numberFits(box, scene, placed, LAST_CONCESSION)) return { box, place: held };
   }
   for (const concession of CONCESSIONS) for (const share of NUMBER_SHARES) {
     const box = boxOf(share);
-    if (numberFits(box, scene, numbers, otherLines, concession)) return { box, place: { at: "line", share } };
+    if (numberFits(box, scene, placed, concession)) return { box, place: { at: "line", share } };
   }
   return null;
 }
 
-/** A number beside its disc, or on it when no side is free; null for a disc off the free map. */
-export function numberBesideDisc(disc: LensDisc, scene: LineScene, numbers: readonly Box[], gapPx: number): Box | null {
+/**
+ * A number beside its disc: clear of everything, else over dim names and discs, else on the disc
+ * itself. Null for a disc off the free map.
+ */
+export function numberBesideDisc(disc: LensDisc, scene: LineScene, placed: Placed, gapPx: number): Box | null {
   const name = scene.names.find(({ id }) => id === disc.id)?.box ?? null;
-  return standTag({
-    disc, spots: rankTagSpots(leanOf(disc, name), disc.r + gapPx + scene.half), half: scene.half, name, tags: numbers,
+  const spots = rankTagSpots(leanOf(disc, name), disc.r + gapPx + scene.half);
+  const clear = standTag({
+    disc, spots, half: scene.half, name, tags: [...placed.numbers, ...placed.heads],
     free: scene.free, obstacles: scene.obstacles,
     occupied: { labels: scene.names.map(({ id, box }) => ({ ...box, nodeId: id })), discs: scene.discs() },
   });
+  const beside = spots.map((spot) => rankTagBox(spot, scene.half, disc.x, disc.y));
+  if (clear === null || beside.some(({ minX, minY }) => minX === clear.minX && minY === clear.minY)) return clear;
+  return beside.find((box) => numberFits(box, scene, placed, LAST_CONCESSION)) ?? clear;
 }
 
 /** The number of a line whose two ends share one disc: at the centre of a disc that shows round it, else beside it. */
-export function numberOnDisc(disc: LensDisc, scene: LineScene, numbers: readonly Box[], gapPx: number): Box | null {
-  if (disc.r < NUMBER_ON_DISC_FROM_PX) return numberBesideDisc(disc, scene, numbers, gapPx);
+export function numberOnDisc(disc: LensDisc, scene: LineScene, placed: Placed, gapPx: number): Box | null {
+  if (disc.r < NUMBER_ON_DISC_FROM_PX) return numberBesideDisc(disc, scene, placed, gapPx);
   if (disc.x < scene.free.minX || disc.x > scene.free.maxX || disc.y < scene.free.minY || disc.y > scene.free.maxY) return null;
   const name = scene.names.find(({ id }) => id === disc.id)?.box ?? null;
-  return onMark(disc, rankTagSpots(leanOf(disc, name), 1)[0]!, scene.half, numbers, NUMBERS_APART_PX);
+  return onMark(disc, rankTagSpots(leanOf(disc, name), 1)[0]!, scene.half, [...placed.numbers, ...placed.heads], NUMBERS_APART_PX);
 }
 
 function leanOf(disc: LensDisc, name: Box | null): { x: number; y: number } | null {

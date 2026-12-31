@@ -1,14 +1,16 @@
-import type { Box } from "../../../../dial/dial-shapes";
-import { cutOutDrawnNames, lastDomainDiscs, lastDrawnDiscs, lastDrawnDots, lastDrawnNames, lastDrawnRings, lastProjectDiscs, lastStandOf } from "../../../../flat-graph/frame";
+import type { Box, NameSide, Point } from "../../../../dial/dial-shapes";
+import { cutOutDrawnNames, lastDomainDiscs, lastDrawnDiscs, lastDrawnDots, lastDrawnNames, lastDrawnRings, lastDrewOneProject, lastProjectDiscs, lastStandOf } from "../../../../flat-graph/frame";
 import { DRAWN_INK } from "../../../../flat-graph/frame/state";
+import type { PlacedName } from "../../../../flat-graph/names/placed-name";
 import { readFlatGraphTokens } from "../../../../flat-graph/tokens";
 import { labelFontFamily } from "../../../../render/labels";
 import type { FrameInputs } from "../../frame-begin";
 import { rankTagHalf, type LensDisc } from "../rank-tag";
 import type { LineScene, SceneName } from "./line-scene";
+import type { EndName } from "./name-seats";
 import type { LensLineSet } from "./line-set";
 import { paintLines } from "./paint-lines";
-import { planLines, type LensLinePlan } from "./plan-lines";
+import { planLines, type EndStand, type LensLinePlan } from "./plan-lines";
 
 /** The most a frame moves the camera, in screen px and as a share of the zoom, for it to count as landed. */
 const STILL_PX = 0.5;
@@ -38,22 +40,54 @@ function cameraState(set: LensLineSet, { camera, now, reducedMotion }: FrameInpu
   const since = isStill ? seen.since : now;
   set.seen = { x, y, scale, since };
   const isMoving = now - since < STILL_MS;
+  if (!isStill) set.isArranged = false;
   return { isMoving, isSettled: reducedMotion || !isMoving || now - set.arrivedAt > LONGEST_WAIT_MS };
 }
 
+/** Notes the free map and the chrome over it: a panel that opens or closes lets everything take its place again. */
+function noteRoom(set: LensLineSet, room: readonly Box[]): void {
+  const isSame = room.length === set.room.length && room.every((box, k) => {
+    const was = set.room[k]!;
+    return box.minX === was.minX && box.maxX === was.maxX && box.minY === was.minY && box.maxY === was.maxY;
+  });
+  if (isSame) return;
+  set.room = room;
+  set.isArranged = false;
+}
+
 /** The end's disc on screen, a ring round it included, so a line stops outside the ring. */
-function standingDisc(id: string, rings: ReturnType<typeof lastDrawnRings>, ringPx: number): LensDisc | null {
+function standingDisc(id: string, rings: ReturnType<typeof lastDrawnRings>, ringPx: number): EndStand | null {
   const stand = lastStandOf(id);
   const ring = stand && rings.find(({ x, y }) => x === stand.x && y === stand.y);
   return stand && ring ? { ...stand, r: Math.max(stand.r, ring.r + ringPx) } : stand;
 }
 
-function namesAmong(lit: ReadonlySet<string>): SceneName[] {
-  return lastDrawnNames().flatMap(({ name, x, y, ink, fading }) => {
-    if (fading || ink < DRAWN_INK) return [];
-    const { box, dx, dy } = name;
-    return [{ id: name.id, isLit: lit.has(name.id), box: { minX: x - dx + box.minX, maxX: x - dx + box.maxX, minY: y - dy + box.minY, maxY: y - dy + box.maxY } }];
-  });
+const NAME_SIDES: readonly NameSide[] = ["right", "left", "below", "above"];
+const TITLE_SIDES: readonly NameSide[] = ["below", "above"];
+
+/** An end's name as it may stand round its disc at `at`. */
+function endNameOf({ id, role, align, dy, box }: PlacedName, at: Point): EndName {
+  const drawn: NameSide = align === "left" ? "right" : align === "right" ? "left" : dy > 0 ? "below" : "above";
+  const reach = { right: box.minX, left: -box.maxX, below: box.minY, above: -box.maxY }[drawn];
+  return { id, at: { x: at.x, y: at.y }, width: box.maxX - box.minX, height: box.maxY - box.minY, reach, drawn, sides: role === "domain" ? TITLE_SIDES : NAME_SIDES };
+}
+
+/** The names the frame drew: those of the lines' ends that may change side, and every other. */
+function namesAmong(lit: ReadonlyMap<string, LensDisc>, selectedId: string | null): { names: SceneName[]; ends: EndName[] } {
+  const names: SceneName[] = [];
+  const ends: EndName[] = [];
+  for (const { name, x, y, ink, fading } of lastDrawnNames()) {
+    if (fading || ink < DRAWN_INK) continue;
+    const { id, role, box, dx, dy } = name;
+    const disc = lit.get(id);
+    const isConcept = role === "capability" || role === "element";
+    const maySit = disc !== undefined && !name.leader && id !== selectedId;
+    const titled = maySit && role === "units" ? ends.find((end) => end.id === id) : undefined;
+    if (maySit && (isConcept || (role === "domain" && lastDrewOneProject()))) ends.push(endNameOf(name, disc));
+    else if (titled) titled.withCensus = { width: Math.max(titled.width, box.maxX - box.minX), height: box.maxY - titled.reach };
+    else names.push({ id, isLit: disc !== undefined, isTitle: !isConcept, box: { minX: x - dx + box.minX, maxX: x - dx + box.maxX, minY: y - dy + box.minY, maxY: y - dy + box.maxY } });
+  }
+  return { names, ends };
 }
 
 function drawnMarks(): readonly LensDisc[] {
@@ -64,19 +98,22 @@ function drawnMarks(): readonly LensDisc[] {
 export function paintLineOverlay(frame: FrameInputs, set: LensLineSet, { ramp, isOpen, free, tagRadiusPx }: { ramp: number; isOpen: boolean; free: Box; tagRadiusPx: number }): readonly Box[] {
   const { paint, inks } = readFlatGraphTokens();
   const rings = lastDrawnRings();
-  const stands = new Map<string, LensDisc>();
+  const stands = new Map<string, EndStand>();
   for (const { from, to } of set.lines) for (const id of [from, to]) {
     const disc = id === null || stands.has(id) ? null : standingDisc(id, rings, paint.selectedRingPx);
     if (id !== null && disc) stands.set(id, disc);
   }
-  const lit = new Map([...stands.values()].map((disc) => [disc.id, disc]));
+  const lit = new Map([...stands.values()].map((stand) => [stand.id, { id: stand.id, x: stand.x, y: stand.y, r: stand.restR }]));
+  const obstacles = frame.panelInsets?.nameObstacles;
+  noteRoom(set, obstacles ? [free, ...obstacles] : [free]);
+  const { names, ends } = namesAmong(lit, frame.focusedNodeId);
   let marks: readonly LensDisc[] | null = null;
   const scene: LineScene = {
-    free, obstacles: frame.panelInsets?.nameObstacles, names: namesAmong(new Set(lit.keys())), litDiscs: [...lit.values()],
+    free, obstacles, names, litDiscs: [...lit.values()],
     discs: () => (marks ??= drawnMarks()), half: rankTagHalf(paint.capNamePx),
   };
   const plan = planLines({
-    set, scene, stands, ramp, ...cameraState(set, frame), pointed: frame.hoveredNodeId,
+    set, scene, ends, stands, ramp, ...cameraState(set, frame), pointed: frame.hoveredNodeId,
     restInk: paint.restHue, nameGapPx: paint.nameGapPx, now: frame.now, reducedMotion: frame.reducedMotion,
   });
   paintLines(frame.ctx, plan, {

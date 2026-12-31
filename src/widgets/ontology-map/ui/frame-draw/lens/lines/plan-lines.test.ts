@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { LensDisc } from "../rank-tag";
 import { withChosenLine, nextLineSet, pointAtLine, type LensLineSet, type MapLensLine } from "./line-set";
 import { disc, HALF, sceneOf } from "./lines.fixture";
 import { lineAt, numberAt } from "./pick-lines";
-import { planLines, type LinePlanInput } from "./plan-lines";
+import { planLines, type EndStand, type LinePlanInput } from "./plan-lines";
 
 const DISCS = [disc("a", 200, 300), disc("b", 500, 300), disc("c", 800, 300), disc("big", 1000, 500, 16)];
 const line = (from: string, to: string | null, number: MapLensLine["number"]): MapLensLine => ({ from, to, number });
@@ -11,9 +10,9 @@ const setOf = (lines: MapLensLine[], more: { before?: LensLineSet; chosen?: MapL
   nextLineSet(more.before ?? null, lines, more.chosen ?? null, { now: 0, wake: more.wake ?? (() => {}) });
 
 /** Plans `set` with each end on the disc `folded` names for it, else its own. */
-function plan(set: LensLineSet, { folded = {}, discs = DISCS, ...more }: Partial<LinePlanInput> & { folded?: Record<string, string>; discs?: LensDisc[] } = {}) {
+function plan(set: LensLineSet, { folded = {}, discs = DISCS, ...more }: Partial<LinePlanInput> & { folded?: Record<string, string>; discs?: EndStand[] } = {}) {
   const byId = new Map(discs.map((d) => [d.id, d]));
-  const stands = new Map<string, LensDisc>();
+  const stands = new Map<string, EndStand>();
   for (const { from, to } of set.lines) for (const id of [from, to]) {
     const stand = id === null ? undefined : byId.get(folded[id] ?? id);
     if (id !== null && stand) stands.set(id, stand);
@@ -85,13 +84,44 @@ describe("the lines a lens draws", () => {
 
   it("brings a number back onto its line once a moving camera shows the line, and never on a map at rest", () => {
     const set = setOf([line("a", "b", 1)]);
-    const hidden = sceneOf(DISCS.slice(0, 2), { free: { minX: 0, maxX: 205, minY: 0, maxY: 800 } });
+    const hidden = sceneOf(DISCS.slice(0, 2), { free: { minX: 0, maxX: 222, minY: 0, maxY: 800 } });
     plan(set, { scene: hidden });
-    expect(set.held.get("a>b")!.number).toEqual({ at: "disc" });
+    expect(set.held.get("a>b")!.number).toMatchObject({ at: "disc" });
     plan(set);
-    expect(set.held.get("a>b")!.number).toEqual({ at: "disc" });
+    expect(set.held.get("a>b")!.number).toMatchObject({ at: "disc" });
     plan(set, { isMoving: true });
     expect(set.held.get("a>b")!.number).toEqual({ at: "line", share: 0.5 });
+  });
+
+  it("draws nothing of a line outside the free map, where no number can say whose it is", () => {
+    const { curves, numbers } = plan(setOf([line("a", "b", 1), line("b", "a", null)]), { scene: sceneOf(DISCS.slice(0, 2), { free: { minX: 0, maxX: 1400, minY: 400, maxY: 800 } }) });
+    expect([curves, numbers]).toEqual([[], []]);
+    // Only the line's top shows, too thin a strip for its number.
+    const strip = plan(setOf([line("a", "b", 1)]), { scene: sceneOf(DISCS.slice(0, 2), { free: { minX: 0, maxX: 1400, minY: 268, maxY: 280 } }) });
+    expect([strip.curves, strip.numbers]).toEqual([[], []]);
+  });
+
+  it("chooses once more where the camera lands for a line the longest wait placed in flight, and never again", () => {
+    const set = setOf([line("a", "b", 1)]);
+    plan(set, { isMoving: true });
+    expect(set.held.get("a>b")!.bow!.side).toBe("left");
+    const litAbove = sceneOf(DISCS.slice(0, 2), { dim: [disc("dim", 350, 274, 12)] });
+    set.isArranged = false;
+    plan(set, { scene: litAbove });
+    expect(set.held.get("a>b")!.bow!.side).toBe("right");
+    set.isArranged = false;
+    plan(set);
+    expect(set.held.get("a>b")!.bow!.side).toBe("right");
+  });
+
+  it("moves no number when a pointed disc grows, and gives the line itself way", () => {
+    const set = setOf([line("a", "b", 1), line("c", null, 2)]);
+    const rest = plan(set);
+    const before = [rest.numbers.map(({ box }) => box), rest.curves[0]!.path.a.x, rest.stubs[0]!.stub.from.x];
+    const grown = plan(set, { discs: DISCS.map((d) => ({ ...d, r: d.r + 3 })), pointed: "a" });
+    expect(grown.numbers.map(({ box }) => box)).toEqual(before[0]);
+    expect(grown.curves[0]!.path.a.x).toBeGreaterThan(before[1] as number);
+    expect(grown.stubs[0]!.stub.from.x).toBeGreaterThan(before[2] as number);
   });
 
   it("keeps a line's bow when the list changes round it", () => {

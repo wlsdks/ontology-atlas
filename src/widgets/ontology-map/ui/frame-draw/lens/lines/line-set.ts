@@ -1,3 +1,4 @@
+import type { Box, NameSide } from "../../../../dial/dial-shapes";
 import type { MapLensMark } from "../lens-view";
 import { emptyArcPath, type ArcPath } from "../../../../flat-graph/marks";
 import type { Bow } from "./bow";
@@ -20,12 +21,17 @@ export interface HeldLine {
   bow: Bow | null;
   number: NumberPlace | null;
   look: LineLook;
+  /** Whether the longest wait placed it on a moving map, so it chooses its bow once more where the camera lands. */
+  isProvisional: boolean;
   /** When it was placed on the still map and began to fade in; null while the camera has yet to land. */
   bornAt: number | null;
+  /** The line as it is drawn, from disc to disc as they stand now. */
   path: ArcPath;
+  /** The same line between the discs at rest, by which everything takes its place, so pointing at a disc moves nothing. */
+  still: ArcPath;
 }
 
-/** The lines the lens draws. The frames write `stands`, `held`, `stubs` and `seen`; the pointer moves by `pointAtLine`. */
+/** The lines the lens draws. The frames write everything that is not read only; the pointer moves by `pointAtLine`. */
 export interface LensLineSet {
   /** The strongest first and the weaker one last. */
   readonly lines: readonly MapLensLine[];
@@ -33,6 +39,12 @@ export interface LensLineSet {
   readonly arrivedAt: number;
   /** Every concept a line stands on, a folded one by what is drawn for it; no figure keeps room after its name. */
   stands: ReadonlyMap<string, number>;
+  /** The side of its disc each end's name keeps, by the concept a line stands on. */
+  sides: ReadonlyMap<string, NameSide>;
+  /** Whether everything stands where this camera, this free map and these lines put it. */
+  isArranged: boolean;
+  /** The free map and the chrome over it as last seen. */
+  room: readonly Box[];
   readonly held: Map<string, HeldLine>;
   /** By the concept a stub leaves. */
   readonly stubs: Map<string, StubPlace>;
@@ -64,12 +76,13 @@ export function nextLineSet(previous: LensLineSet | null, lines: readonly MapLen
   const held = new Map<string, HeldLine>();
   for (const line of lines) {
     const key = lineKey(line);
-    held.set(key, previous?.held.get(key) ?? { bow: null, number: null, look: stillLook(), bornAt: null, path: emptyArcPath() });
+    held.set(key, previous?.held.get(key) ?? { bow: null, number: null, look: stillLook(), isProvisional: false, bornAt: null, path: emptyArcPath(), still: emptyArcPath() });
   }
   return {
     lines: [...lines].sort((a, b) => place(a) - place(b)),
     chosen: keyAmong(held, chosen), arrivedAt: now,
     stands: new Map(endsOf(lines).map((id) => [id, NO_FIGURES])),
+    sides: previous?.sides ?? new Map(), isArranged: false, room: previous?.room ?? [],
     held, stubs: new Map(previous?.stubs), seen: previous?.seen ?? null, underPointer: null, wake,
   };
 }

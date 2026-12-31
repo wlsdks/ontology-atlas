@@ -2,13 +2,15 @@ import type { Box, Point } from "../../../../dial/dial-shapes";
 import { arcCrossesBox, LINE_SAMPLES, segmentCrossesBox } from "../../../../flat-graph/names/lit-lines";
 import type { ArcPath } from "../../../../flat-graph/marks";
 import { inside, overlaps, touches, under, type LensDisc } from "../rank-tag";
-import { LIT_DISC_CLEAR_PX, NUMBERS_APART_PX } from "./line-values";
+import { HEAD_KEPT_HALF_PX, HEAD_KEPT_LONG_PX, LIT_DISC_CLEAR_PX, NUMBERS_APART_PX } from "./line-values";
 
 export interface SceneName {
   id: string;
   box: Box;
   /** The name of a concept a line stands on. */
   isLit: boolean;
+  /** A title, which gives no other name its place. */
+  isTitle?: boolean;
 }
 
 /** What the lines stand among. "Lit" is being an end of a line: a hover changes a mark's ink, never this. */
@@ -22,6 +24,20 @@ export interface LineScene {
   /** Half a number's side. */
   half: number;
 }
+
+/** The box round a line's arrowhead at its largest, wherever pointing at its disc moves it. */
+export function headBox(tip: Point, from: Point): Box {
+  const length = Math.hypot(tip.x - from.x, tip.y - from.y) || 1;
+  const [ux, uy] = [(tip.x - from.x) / length, (tip.y - from.y) / length];
+  const back = { x: tip.x - ux * HEAD_KEPT_LONG_PX, y: tip.y - uy * HEAD_KEPT_LONG_PX };
+  const [wide, tall] = [Math.abs(uy) * HEAD_KEPT_HALF_PX, Math.abs(ux) * HEAD_KEPT_HALF_PX];
+  return {
+    minX: Math.min(tip.x, back.x - wide), maxX: Math.max(tip.x, back.x + wide),
+    minY: Math.min(tip.y, back.y - tall), maxY: Math.max(tip.y, back.y + tall),
+  };
+}
+
+export const headOf = ({ b, c }: ArcPath): Box => headBox(b, c);
 
 export function boxAt({ x, y }: Point, half: number): Box {
   return { minX: x - half, maxX: x + half, minY: y - half, maxY: y + half };
@@ -74,27 +90,42 @@ export function curvesCross(one: ArcPath, other: ArcPath): boolean {
   return false;
 }
 
-/** What a number may give up to find a place; it never gives up the free map, a lit name or disc, or another number. */
+/** What a number may give up to find a place; it never gives up the free map, an arrowhead, a lit name or disc, or another number. */
 export interface Concession {
   overLine: boolean;
+  /** Over a dim name, and over a dim disc unless it keeps `clearPx` of every disc. */
   overDim: boolean;
+  /** The air kept from every disc and dot but its own; none given lets it touch one with `overDim`. */
+  clearPx?: number;
+}
+
+/** What is already placed that a number or a stub keeps off. */
+export interface Placed {
+  numbers: readonly Box[];
+  heads: readonly Box[];
+  /** The other lines. */
+  lines: readonly ArcPath[];
 }
 
 /** Whether a number may stand at `box` with `concession`. O(names + numbers + lines + discs). */
-export function numberFits(box: Box, scene: LineScene, numbers: readonly Box[], otherLines: readonly ArcPath[], { overLine, overDim }: Concession): boolean {
+export function numberFits(box: Box, scene: LineScene, { numbers, heads, lines }: Placed, { overLine, overDim, clearPx }: Concession, own: string | null = null): boolean {
   if (!inside(box, scene.free) || under(box, scene.obstacles)) return false;
   const kept = grown(box, NUMBERS_APART_PX);
-  if (numbers.some((other) => overlaps(kept, other))) return false;
+  if (numbers.some((other) => overlaps(kept, other)) || heads.some((head) => overlaps(kept, head))) return false;
   if (scene.names.some((name) => (name.isLit || !overDim) && overlaps(box, name.box))) return false;
   if (scene.litDiscs.some((disc) => touches(kept, disc))) return false;
-  if (!overLine && otherLines.some((path) => arcCrossesBox(path, box))) return false;
-  return overDim || !scene.discs().some((disc) => touches(box, disc));
+  if (!overLine && lines.some((path) => arcCrossesBox(path, box))) return false;
+  if (overDim && clearPx === undefined) return true;
+  const clear = grown(box, clearPx ?? 0);
+  return !scene.discs().some((disc) => disc.id !== own && touches(clear, disc));
 }
 
 /** Whether the straight piece from `a` to `b` may run there. */
-export function dashFits(a: Point, b: Point, own: string, scene: LineScene, otherLines: readonly ArcPath[], { overLine, overDim }: Concession): boolean {
+export function dashFits(a: Point, b: Point, own: string, scene: LineScene, { heads, lines }: Placed, { overLine, overDim, clearPx }: Concession): boolean {
   if (scene.names.some((name) => (name.isLit || !overDim) && segmentCrossesBox(a.x, a.y, b.x, b.y, name.box))) return false;
   if (scene.litDiscs.some((disc) => disc.id !== own && gapToSegment(disc, a, b) < disc.r + LIT_DISC_CLEAR_PX)) return false;
-  if (!overLine && otherLines.some((path) => pointsOn(path).some((p, k, all) => k > 0 && segmentsCross(all[k - 1]!, p, a, b)))) return false;
-  return overDim || !scene.discs().some((disc) => disc.id !== own && gapToSegment(disc, a, b) < disc.r);
+  if (heads.some((head) => segmentCrossesBox(a.x, a.y, b.x, b.y, head))) return false;
+  if (!overLine && lines.some((path) => pointsOn(path).some((p, k, all) => k > 0 && segmentsCross(all[k - 1]!, p, a, b)))) return false;
+  if (overDim && clearPx === undefined) return true;
+  return !scene.discs().some((disc) => disc.id !== own && gapToSegment(disc, a, b) < disc.r + (clearPx ?? 0));
 }

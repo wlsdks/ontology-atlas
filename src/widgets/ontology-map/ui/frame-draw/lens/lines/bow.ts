@@ -2,9 +2,10 @@ import type { Point } from "../../../../dial/dial-shapes";
 import { curveInto, type ArcPath } from "../../../../flat-graph/marks";
 import { arcCrossesBox } from "../../../../flat-graph/names/lit-lines";
 import { inside, overlaps, under, type LensDisc } from "../rank-tag";
-import { boxAt, curvesCross, gapToCurve, pointOn, type LineScene } from "./line-scene";
+import { boxAt, curvesCross, gapToCurve, headOf, pointOn, type LineScene } from "./line-scene";
+import { visiblePart } from "./number-place";
 import {
-  BOW_FAULT, BOW_TRIES, CLOSE_BOW_TRIES, CLOSE_ENDS_PX, DISC_GAP_PX, ENDS_APART_PX, HEAD_PX, LIT_DISC_CLEAR_PX, NUMBERS_APART_PX,
+  BOW_FAULT, BOW_TRIES, CLOSE_BOW_TRIES, CLOSE_ENDS_PX, DISC_GAP_PX, ENDS_APART_PX, LIT_DISC_CLEAR_PX, NUMBERS_APART_PX,
   RISE_MIN_PX, RISE_SHARE,
 } from "./line-values";
 
@@ -34,14 +35,20 @@ export function bowInto(path: ArcPath, a: LensDisc, b: LensDisc, { side, steps }
   curveInto(path, a, b, ((side === "left" ? -2 : 2) * rise) / distance, a.r + DISC_GAP_PX, b.r + DISC_GAP_PX);
 }
 
+/** The middle of what the free map shows of a line, where its number goes first. */
+function middleInView(path: ArcPath, { free }: LineScene): Point {
+  const { from, to } = visiblePart(path, free) ?? { from: 0, to: 1 };
+  return pointOn(path, (from + to) / 2);
+}
+
 /** What is wrong with a line at `bow`: the lowest wins. O(names + discs + lines). */
 export function bowFaults(path: ArcPath, bow: Bow, from: string, to: string, scene: LineScene, laid: readonly LaidLine[]): number {
-  const middle = pointOn(path, 0.5);
+  const middle = middleInView(path, scene);
   const number = boxAt(middle, scene.half);
   const clearOfNumber = boxAt(middle, scene.half + NUMBERS_APART_PX);
-  const back = apart(path.b, path.c) || 1;
-  const head = boxAt({ x: path.b.x + ((path.c.x - path.b.x) / back) * (HEAD_PX / 2), y: path.b.y + ((path.c.y - path.b.y) / back) * (HEAD_PX / 2) }, HEAD_PX / 2);
+  const head = headOf(path);
   let cost = (bow.steps - 1) * BOW_FAULT.extraStep + (bow.side === "right" ? BOW_FAULT.rightOfTravel : 0);
+  if (overlaps(clearOfNumber, head)) cost += BOW_FAULT.numberOnHead;
   if (!inside(number, scene.free) || under(number, scene.obstacles)) cost += BOW_FAULT.numberOffMap;
   for (const name of scene.names) {
     if (name.isLit && overlaps(head, name.box)) cost += BOW_FAULT.headOnLitName;
@@ -55,23 +62,28 @@ export function bowFaults(path: ArcPath, bow: Bow, from: string, to: string, sce
   for (const other of laid) {
     // An opposite line's left is this one's right, so two sides that differ in name are one curve.
     if (other.from === to && other.to === from && other.bow.side !== bow.side && other.bow.steps === bow.steps) cost += BOW_FAULT.sameAsOpposite;
-    const otherNumber = boxAt(pointOn(other.path, 0.5), scene.half + NUMBERS_APART_PX);
+    const otherNumber = boxAt(middleInView(other.path, scene), scene.half + NUMBERS_APART_PX);
+    if (overlaps(clearOfNumber, headOf(other.path)) || overlaps(otherNumber, head)) cost += BOW_FAULT.numberOnHead;
     if (overlaps(clearOfNumber, otherNumber) || arcCrossesBox(other.path, clearOfNumber) || arcCrossesBox(path, otherNumber)) cost += BOW_FAULT.numberOnLine;
-    for (const end of [path.a, path.b]) for (const theirs of [other.path.a, other.path.b]) if (apart(end, theirs) < ENDS_APART_PX) cost += BOW_FAULT.endsMeet;
+    for (const end of [path.a, path.b]) for (const theirs of [other.path.a, other.path.b]) if (apart(end, theirs) < ENDS_APART_PX) {
+      cost += end === path.b && theirs === other.path.b ? BOW_FAULT.headsMeet : BOW_FAULT.endsMeet;
+    }
+    if (arcCrossesBox(path, headOf(other.path)) || arcCrossesBox(other.path, head)) cost += BOW_FAULT.lineOnHead;
     if (curvesCross(path, other.path)) cost += BOW_FAULT.crossesLine;
   }
   return cost;
 }
 
-/** The bow with the fewest faults, left before right and low before high at a tie. `path` is written over. */
-export function chooseBow(path: ArcPath, a: LensDisc, b: LensDisc, scene: LineScene, laid: readonly LaidLine[]): Bow {
-  let best: Bow = { side: "left", steps: 1 };
-  let least = Infinity;
-  for (const steps of apart(a, b) < CLOSE_ENDS_PX ? CLOSE_BOW_TRIES : BOW_TRIES) for (const side of ["left", "right"] as const) {
+/** Every bow from `a` to `b` with its faults, the fewest first, left before right and low before high at a tie. `path` is written over. */
+export function bowsByFault(path: ArcPath, a: LensDisc, b: LensDisc, scene: LineScene, laid: readonly LaidLine[]): { bow: Bow; faults: number }[] {
+  return (apart(a, b) < CLOSE_ENDS_PX ? CLOSE_BOW_TRIES : BOW_TRIES).flatMap((steps) => (["left", "right"] as const).map((side) => {
     const bow: Bow = { side, steps };
     bowInto(path, a, b, bow);
-    const cost = bowFaults(path, bow, a.id, b.id, scene, laid);
-    if (cost < least) [best, least] = [bow, cost];
-  }
-  return best;
+    return { bow, faults: bowFaults(path, bow, a.id, b.id, scene, laid) };
+  })).sort((one, other) => one.faults - other.faults);
+}
+
+/** The bow with the fewest faults. `path` is written over. */
+export function chooseBow(path: ArcPath, a: LensDisc, b: LensDisc, scene: LineScene, laid: readonly LaidLine[]): Bow {
+  return bowsByFault(path, a, b, scene, laid)[0]!.bow;
 }

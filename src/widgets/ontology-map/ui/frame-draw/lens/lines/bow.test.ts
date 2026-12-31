@@ -74,11 +74,30 @@ describe("a lens line's bow", () => {
     expect(chosen(sceneOf([A, B], { obstacles: chrome })).side).toBe("right");
   });
 
+  it("counts a number on an arrowhead and two heads that meet as heavily as they hide the way a line goes", () => {
+    const near = disc("near", 240, 300);
+    const plain = faults(A, B, LEFT, []);
+    expect(faults(A, near, LEFT, [])).toBeGreaterThanOrEqual(200);
+    expect(faults(A, near, { side: "left", steps: 2 }, [])).toBeLessThan(200);
+    const top = pointOn(pathOf(A, B, LEFT), 0.5);
+    // It ends at the first line's number.
+    expect(faults(A, B, LEFT, [laid(disc("c", top.x, 60), disc("d", top.x, top.y + 8), LEFT)]) - plain).toBeGreaterThanOrEqual(200);
+    // It meets the first line at its arrowhead and nowhere else, once with its own arrowhead and once with its start.
+    const far = disc("e", 560, 60);
+    expect(faults(A, B, LEFT, [laid(far, B, { side: "right", steps: 2 })]) - faults(A, B, LEFT, [])).toBe(60);
+    expect(faults(A, B, LEFT, [laid(B, far, { side: "left", steps: 2 })]) - faults(A, B, LEFT, [])).toBe(15);
+  });
+
   it("does not cross another line where the other side is free", () => {
     // It runs through the left bow far from either number, so the crossing alone decides.
-    const across = laid(disc("c", 440, 180), disc("d", 440, 300), LEFT);
+    const across = laid(disc("d", 440, 300), disc("c", 440, 180), { side: "right", steps: 1 });
     expect(faults(A, B, LEFT, [across]) - faults(A, B, LEFT, [])).toBe(10);
     expect(chosen(sceneOf([A, B]), [across]).side).toBe("right");
+  });
+
+  it("counts running over another's arrowhead, or being run over at its own, far above a crossing", () => {
+    const through = laid(disc("c", 470, 100), disc("d", 440, 296), LEFT);
+    expect(faults(A, B, LEFT, [through]) - faults(A, B, LEFT, [])).toBeGreaterThanOrEqual(60);
   });
 
   it("tries a third step only where the ends stand close", () => {

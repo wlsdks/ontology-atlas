@@ -11,7 +11,7 @@ import { forgetLinePlan, paintLineOverlay } from "./lines/lines-frame";
 import { paintLensMarks, planLensMarks, type LensName, type LensPaintTokens, type LensPlan } from "./paint-lens";
 
 const measure = createMeasureText();
-type LensDialInput = Pick<DialFrameInput, "lensInk" | "lensDim" | "lensTails" | "lensNameInk" | "lensTagBoxes">;
+type LensDialInput = Pick<DialFrameInput, "lensInk" | "lensDim" | "lensTails" | "lensNameInk" | "lensNameSides" | "lensTagBoxes">;
 const NO_LENS: LensDialInput = Object.freeze({});
 let lastPlan: LensPlan | null = null;
 let lineYieldBoxes: readonly Box[] | undefined;
@@ -72,7 +72,7 @@ export function lensDialInput(frame: FrameInputs): LensDialInput {
   const { view, ramp } = open;
   const rest = frame.tokens.pathRestAlpha;
   const { lines } = view;
-  return { lensInk: (id) => lensInkOf(view, ramp, rest, id), lensDim: 1 - ramp * (1 - rest), lensTails: lines?.stands ?? view.tails, lensNameInk: rest * ramp, lensTagBoxes: lines ? lineYieldBoxes : lastPlan?.tagBoxes };
+  return { lensInk: (id) => lensInkOf(view, ramp, rest, id), lensDim: 1 - ramp * (1 - rest), lensTails: lines?.stands ?? view.tails, lensNameSides: lines?.sides, lensNameInk: rest * ramp, lensTagBoxes: lines ? lineYieldBoxes : lastPlan?.tagBoxes };
 }
 
 const occupiedMarks: LensDisc[] = [];
