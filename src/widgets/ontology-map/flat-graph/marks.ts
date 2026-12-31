@@ -217,9 +217,15 @@ function setPoint(p: Point, x: number, y: number): void {
  * False when the discs leave no room for a curve.
  */
 export function arcPathInto(path: ArcPath, from: Point, to: Point, bow: number, trimStart: number, trimEnd: number): boolean {
+  if (Math.hypot(to.x - from.x, to.y - from.y) <= trimStart + trimEnd + 1) return false;
+  curveInto(path, from, to, bow, trimStart, trimEnd);
+  return true;
+}
+
+/** `arcPathInto` for discs with no room between them, when the bow alone carries the curve clear of both. */
+export function curveInto(path: ArcPath, from: Point, to: Point, bow: number, trimStart: number, trimEnd: number): void {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
-  if (Math.hypot(dx, dy) <= trimStart + trimEnd + 1) return false;
   const cx = (from.x + to.x) / 2 - dy * bow;
   const cy = (from.y + to.y) / 2 + dx * bow;
   const toStart = Math.hypot(cx - from.x, cy - from.y) || 1;
@@ -231,7 +237,6 @@ export function arcPathInto(path: ArcPath, from: Point, to: Point, bow: number, 
   setPoint(path.b, bx, by);
   const angle = Math.atan2(by - cy, bx - cx);
   if (path.angle !== angle) path.angle = angle;
-  return true;
 }
 
 export function hexRgb(hex: string): [number, number, number] {

@@ -1,0 +1,99 @@
+import type { MapLensMark } from "../lens-view";
+import { emptyArcPath, type ArcPath } from "../../../../flat-graph/marks";
+import type { Bow } from "./bow";
+import { stillLook, type LineLook } from "./line-look";
+import type { NumberPlace } from "./number-place";
+import type { StubPlace } from "./stub-place";
+
+/**
+ * One line a lens draws between two concepts: `to` is null for a folder that is not on the map, and
+ * `number` is its place in the lens's list, null for the weaker line after the fifth.
+ */
+export interface MapLensLine {
+  from: string;
+  to: string | null;
+  number: 1 | 2 | 3 | 4 | 5 | null;
+}
+
+/** What a line keeps from the moment it was first placed until it leaves. */
+export interface HeldLine {
+  bow: Bow | null;
+  number: NumberPlace | null;
+  look: LineLook;
+  /** When it was placed on the still map and began to fade in; null while the camera has yet to land. */
+  bornAt: number | null;
+  path: ArcPath;
+}
+
+/** The lines the lens draws. The frames write `stands`, `held`, `stubs` and `seen`; the pointer moves by `pointAtLine`. */
+export interface LensLineSet {
+  /** The strongest first and the weaker one last. */
+  readonly lines: readonly MapLensLine[];
+  readonly chosen: string | null;
+  readonly arrivedAt: number;
+  /** Every concept a line stands on, a folded one by what is drawn for it; no figure keeps room after its name. */
+  stands: ReadonlyMap<string, number>;
+  readonly held: Map<string, HeldLine>;
+  /** By the concept a stub leaves. */
+  readonly stubs: Map<string, StubPlace>;
+  seen: { x: number; y: number; scale: number; since: number } | null;
+  underPointer: string | null;
+  /** Wakes a sleeping map, so a change of look runs its course. */
+  readonly wake: () => void;
+}
+
+/** Names a line. Two concepts keep their line's bow when its number changes. */
+export function lineKey(line: MapLensLine): string {
+  return line.to === null ? `${line.from}>#${line.number ?? ""}` : `${line.from}>${line.to}`;
+}
+
+const NO_FIGURES = 0;
+const place = (line: MapLensLine): number => line.number ?? Infinity;
+
+function endsOf(lines: readonly MapLensLine[]): string[] {
+  return lines.flatMap(({ from, to }) => (to === null ? [from] : [from, to]));
+}
+
+/** The lines' ends as the lens's marks: lit and framed, with nothing counted and no rank drawn. */
+export function lineEndMarks(lines: readonly MapLensLine[]): MapLensMark[] {
+  return [...new Set(endsOf(lines))].map((conceptId) => ({ conceptId, count: 0, rank: 1, level: true }));
+}
+
+/** The set for `lines`; a line that was drawn before keeps where it stood. O(lines). */
+export function nextLineSet(previous: LensLineSet | null, lines: readonly MapLensLine[], chosen: MapLensLine | null, { now, wake }: { now: number; wake: () => void }): LensLineSet {
+  const held = new Map<string, HeldLine>();
+  for (const line of lines) {
+    const key = lineKey(line);
+    held.set(key, previous?.held.get(key) ?? { bow: null, number: null, look: stillLook(), bornAt: null, path: emptyArcPath() });
+  }
+  return {
+    lines: [...lines].sort((a, b) => place(a) - place(b)),
+    chosen: keyAmong(held, chosen), arrivedAt: now,
+    stands: new Map(endsOf(lines).map((id) => [id, NO_FIGURES])),
+    held, stubs: new Map(previous?.stubs), seen: previous?.seen ?? null, underPointer: null, wake,
+  };
+}
+
+/** The same lines with another one chosen. */
+export function withChosenLine(set: LensLineSet, chosen: MapLensLine | null): LensLineSet {
+  const key = keyAmong(set.held, chosen);
+  return key === set.chosen ? set : { ...set, chosen: key };
+}
+
+/** Tells the lines which one the pointer is on; null for none. */
+export function pointAtLine(set: LensLineSet, key: string | null): void {
+  if (set.underPointer === key) return;
+  set.underPointer = key;
+  set.wake();
+}
+
+/** The concepts the last frame's lines stood on, the same map while they stay, so the names are not placed again. */
+export function standOn(set: LensLineSet, ids: ReadonlySet<string>): void {
+  if (ids.size === set.stands.size && [...ids].every((id) => set.stands.has(id))) return;
+  set.stands = new Map([...ids].map((id) => [id, NO_FIGURES]));
+}
+
+function keyAmong(held: ReadonlyMap<string, HeldLine>, line: MapLensLine | null): string | null {
+  const key = line === null ? null : lineKey(line);
+  return key !== null && held.has(key) ? key : null;
+}

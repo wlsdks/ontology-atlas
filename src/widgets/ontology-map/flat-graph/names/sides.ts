@@ -96,7 +96,7 @@ export function withTail(n: PlacedName, figures: number, measureText: MeasureTex
 /** Each try's name line with room for the concept's count, when a lens counts it. O(tries). */
 function tailed(input: NameShape, id: string, tries: PlacedName[][]): PlacedName[][] {
   const figures = input.tails?.get(id);
-  if (figures === undefined) return tries;
+  if (!figures) return tries;
   return tries.map((group) => group.map((n) => (n.role === "capability" || n.role === "element") && !n.pieces ? withTail(n, figures, input.measureText) : n));
 }
 

@@ -46,9 +46,11 @@ const FIT = Math.min(1410 / (layout.extent.maxX - layout.extent.minX), 840 / (la
 type Attention = Pick<NameInput, "lit" | "focusId" | "attentionKey" | "selected" | "named" | "reach" | "lines" | "openStarId">;
 const REST: Attention = { lit: null, focusId: null, attentionKey: "rest", selected: false, named: new Set(), reach: null, lines: [], openStarId: null };
 
-function namesAt(attention: Attention, tails: ReadonlyMap<string, number> | null) {
+const capabilitiesOf = ({ capabilityById }: DialModel) => [...capabilityById.keys()];
+
+function namesAt(attention: Attention, tails: ReadonlyMap<string, number> | null, positions = layout.positions) {
   return admittedNames({
-    model, layout: { ...layout }, tokens: TOKENS.paint, labels: LABELS, measureText: measure, fontFamily: "sans-serif", scale: FIT, growth: 1,
+    model, layout: { ...layout, positions }, tokens: TOKENS.paint, labels: LABELS, measureText: measure, fontFamily: "sans-serif", scale: FIT, growth: 1,
     elementLabel: (id) => id, staleByDomain: null, discRadius: () => 4,
     elementSpacingPx: 0, hubCaption: null, tails, ...attention,
   }).names;
@@ -77,6 +79,24 @@ describe("a place the lens counts keeps its name", () => {
     const names = named(namesAt({ lit: a.lit, focusId: a.focusId, attentionKey: a.key, selected: true, named: a.named, reach: a.reach, lines: a.lines, openStarId: null }, tails));
     expect(names.has(focus)).toBe(true);
     for (const id of tails.keys()) expect(names.has(id), id).toBe(true);
+  });
+});
+
+describe("the ends of a lens's lines", () => {
+  /** Two ends between four more discs that crowd them, in screen px, with the rest of the map well below. */
+  const crowd = new Map([[25, -5], [50, 0], [-50, 0], [55, -15], [-5, -25], [15, 25]].map((at, k) => [capabilitiesOf(model)[k]!, at]));
+  const placeOf = (id: string, y: number) => crowd.has(id) ? { x: layout.extent.minX + (400 + crowd.get(id)![0]!) / FIT, y: layout.extent.minY + (100 + crowd.get(id)![1]!) / FIT } : { x: layout.positions.get(id)!.x, y: y + 400 / FIT };
+  const positions = new Map([...layout.positions].map(([id, { y }]) => [id, placeOf(id, y)]));
+
+  it("are named with no room kept for a count, and not over each other while a side is clear of names", () => {
+    const ends = [...crowd.keys()].slice(0, 2);
+    const names = namesAt(REST, new Map(ends.map((id) => [id, 0])), positions).filter((n) => ends.includes(n.id));
+    expect(names.map((n) => n.tail)).toEqual([undefined, undefined]);
+    const [a, b] = names.map(({ id, box }) => {
+      const { x, y } = positions.get(id)!;
+      return { minX: x * FIT + box.minX, maxX: x * FIT + box.maxX, minY: y * FIT + box.minY, maxY: y * FIT + box.maxY };
+    });
+    expect(a!.minX < b!.maxX && b!.minX < a!.maxX && a!.minY < b!.maxY && b!.minY < a!.maxY).toBe(false);
   });
 });
 

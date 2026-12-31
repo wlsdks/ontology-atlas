@@ -466,7 +466,8 @@ export function admit(
       }
     }
     if (!fit && mayOverprint && tries.length > 0) {
-      const apart = yields ? tries.filter((group) => !hits(words, at, group) && leaderClear(group) && (!cand.element || (offTitles(at, group) && offRing(group)))) : [];
+      // The end of a lens's line, which carries no count, stands over another name only with no side clear of names.
+      const apart = yields || input.tails?.get(cand.id) === 0 ? tries.filter((group) => !hits(words, at, group) && leaderClear(group) && (!cand.element || (offTitles(at, group) && offRing(group)))) : [];
       const offMarks = apart.filter((group) => offAllMarks(at, group));
       const clear = tries.filter((group) => offTitles(at, group, cand.id === selectedId ? tokens.selectedTitleGapPx : 0));
       const offTitle = clear.length > 0 ? clear : tries;
