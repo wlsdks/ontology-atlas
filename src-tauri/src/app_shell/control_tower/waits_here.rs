@@ -1,0 +1,61 @@
+//! How many sessions wait in each repository the person chose, for Atlas's own page. It counts what Needs
+//! you lists while it is open: a session of a repository, in a window or terminal, that waits now.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
+
+use control_tower::{Doing, Row, Standing as RowStanding};
+use tower_watch::Standing;
+
+use super::Asking;
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct WaitsHere {
+    /// The folders the person chose of this repository.
+    pub(crate) folders: Vec<PathBuf>,
+    /// Those that no question Atlas heard is of.
+    pub(crate) sessions: u32,
+    /// The tasks whose question Atlas heard, which it tells the page by itself.
+    pub(crate) tasks: BTreeSet<String>,
+}
+
+/// One for each repository in which somebody waits. O(sessions × questions).
+pub(super) fn waits_here(standing: &Standing, asking: &Asking) -> Vec<WaitsHere> {
+    if standing.not_asked.is_some() {
+        return vec![];
+    }
+    let mut of_repositories: BTreeMap<PathBuf, WaitsHere> = BTreeMap::new();
+    let rows = standing.answer.projects.iter().flat_map(|one| &one.rows);
+    for row in rows.filter(|row| waits(row) && !asking.answered.contains(&row.agent)) {
+        let Some(at) = standing.whereabouts(row) else {
+            continue;
+        };
+        let here = of_repositories.entry(at.repository).or_default();
+        here.folders = at.folders;
+        match task_of(row, asking) {
+            Some(task) => {
+                here.tasks.insert(task.to_owned());
+            }
+            None => here.sessions += 1,
+        }
+    }
+    of_repositories.into_values().collect()
+}
+
+fn waits(row: &Row) -> bool {
+    row.standing == RowStanding::Now
+        && !row.is_in_background
+        && matches!(row.doing, Doing::WaitsForLeave | Doing::WaitsForAnswer)
+}
+
+/// The task that asks through this session right now.
+fn task_of<'a>(row: &Row, asking: &'a Asking) -> Option<&'a str> {
+    let is_of_it = |terminal: &String| asking.sessions.get(terminal) == Some(&row.agent);
+    let mut requests = asking.requests.iter();
+    let request = requests.find(|one| is_of_it(&one.terminal))?;
+    Some(&request.task.id)
+}
+
+#[cfg(test)]
+#[path = "waits_here_tests.rs"]
+mod tests;

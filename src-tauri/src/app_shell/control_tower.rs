@@ -3,6 +3,7 @@
 
 mod long_waits;
 mod long_work;
+mod waits_here;
 mod who_asks;
 
 use std::path::{Path, PathBuf};
@@ -23,6 +24,8 @@ use tower_watch::{NotAsked, Standing, Surroundings, ToldHome, TowerWatch};
 use self::long_waits::LongWaits;
 pub(super) use self::long_work::Ended;
 use self::long_work::LongWork;
+pub(crate) use self::waits_here::WaitsHere;
+use self::waits_here::waits_here;
 pub(super) use self::who_asks::Asking;
 use self::who_asks::WhoAsks;
 use super::asks_of_tasks::{AsksOfTasks, Request};
@@ -104,6 +107,8 @@ pub(crate) struct Sources {
     pub(crate) when_opened: fn(&AppHandle, Box<dyn Fn() + Send + Sync>),
     /// Whether the person looks at Atlas, where a notice would tell them nothing.
     pub(crate) is_in_front: fn(&AppHandle) -> bool,
+    /// Tells Atlas's own page who waits, after each change of it.
+    pub(crate) tells_page: fn(&AppHandle, Vec<WaitsHere>),
     pub(crate) data_folder: PathBuf,
 }
 
@@ -154,7 +159,7 @@ enum News {
 /// Watches until Atlas ends. The menu bar shows what is known now, and each change of it.
 pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources, asks_of_tasks: AsksOfTasks) {
     let (when_switched, when_opened) = (sources.when_switched, sources.when_opened);
-    let is_in_front = sources.is_in_front;
+    let (is_in_front, tells_page) = (sources.is_in_front, sources.tells_page);
     let runtime = tauri::async_runtime::handle();
     let settings = sources.settings();
     let mut requests = (asks_of_tasks.follow)(app);
@@ -176,6 +181,7 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources, asks_of_tasks
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let mut shown: Option<Appearance> = None;
+        let mut page_was_told = vec![];
         let mut long_waits = LongWaits::default();
         let mut long_work = LongWork::default();
         let mut who_asks = WhoAsks::default();
@@ -215,6 +221,11 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources, asks_of_tasks
             let asking = who_asks.known(&standing, last_look_began(&app), |terminal| {
                 (asks(&app).programs_in)(&app, terminal)
             });
+            let waits = waits_here(&standing, &asking);
+            if waits != page_was_told {
+                tells_page(&app, waits.clone());
+                page_was_told = waits;
+            }
             let now = tray::appearance(&standing, &asking, leaves(&app).is_some());
             if shown.as_ref() != Some(&now) {
                 let (tells, told) = oneshot::channel();
