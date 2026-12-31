@@ -350,9 +350,12 @@ impl CodeSince {
         let root = &*root;
         std::thread::scope(|scope| {
             let lines = secrets.entry(commit.to_string());
-            let all_here = scope.spawn(|| {
+            let is_short_way_sure = scope.spawn(|| {
                 let lines = lines.or_insert_with(|| SecretLines::between(root, commit, head).ok());
-                lines.as_ref().is_some_and(|lines| lines.are_all_here)
+                // Read from the file, a text that is missing elsewhere would go unsaid, and so would
+                // a secret moved on a branch that is not checked out.
+                let is_sure = |lines: &SecretLines| lines.are_all_here && lines.is_from_before_to;
+                lines.as_ref().is_some_and(is_sure)
             });
             let change = changes
                 .entry(commit.to_string())
@@ -368,12 +371,10 @@ impl CodeSince {
             if followed.contains(commit) {
                 return false;
             }
-            let range = format!("{commit}..{head}");
-            let origin = came_from_secret(root, &range, &path);
-            let all_here = all_here.join().unwrap_or_default();
-            // Read from the file, a text that is missing elsewhere would go unsaid.
-            origin.filter(|_| all_here).unwrap_or_else(|| {
-                change.follow_secrets(root, &range);
+            let origin = came_from_secret(root, &format!("{commit}..{head}"), &path);
+            let is_sure = is_short_way_sure.join().unwrap_or_default();
+            origin.filter(|_| is_sure).unwrap_or_else(|| {
+                change.follow_secrets(root, &format!("{commit}...{head}"));
                 followed.insert(commit.to_string());
                 change.would_print(&path)
             })

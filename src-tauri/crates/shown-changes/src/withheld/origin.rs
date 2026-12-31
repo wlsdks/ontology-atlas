@@ -25,8 +25,9 @@ const MOST_PAIRED: usize = 200;
 const EDITS_PER_RUN: usize = 16;
 
 /// Whether `path`, or a file its text came from in a commit of `range`, has a secret name. `None`
-/// when this way cannot tell: a folder, a text that is not on this computer, a name Git does not
-/// find when it is asked for it, or too much to pair.
+/// when this way cannot tell: a folder, a text of this file that is not on this computer, a name Git
+/// does not find when it is asked for it, or too much to pair. Of other files' texts it says nothing:
+/// the caller asks for them ([`super::SecretLines::are_all_here`]).
 pub fn came_from_secret(repo_root: &Path, range: &str, path: &str) -> Option<bool> {
     let mut followed = BTreeSet::new();
     let mut next = BTreeSet::from([path.to_string()]);

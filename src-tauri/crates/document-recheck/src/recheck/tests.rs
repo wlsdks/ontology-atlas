@@ -1806,3 +1806,39 @@ fn a_text_missing_beside_a_moved_secret_withholds_every_file() {
     commit(&[["100644", &secret, ".env"]], "other.txt");
     assert!(ask());
 }
+
+/// The code a document was checked against can lie on a branch that is not checked out, and what was
+/// secret there is in none of the commits up to the one that is.
+#[test]
+fn a_secret_moved_on_a_branch_that_is_not_checked_out_is_withheld() {
+    let (scratch, vault) = vault_in_repository("recheck-diff-other-branch");
+    let commit = |files: &[(&str, &str)]| {
+        for (name, text) in files {
+            fs::write(scratch.work.join(name), text).unwrap();
+        }
+        scratch.git(&["add", "-Af"]);
+        scratch.git(&["commit", "-qm", "code"]);
+        scratch.git(&["rev-parse", "HEAD"])
+    };
+    let base = commit(&[("pay.ts", "pay\n"), ("tax.ts", "tax\n")]);
+    commit(&[(".env", "a value of its own\n")]);
+    fs::rename(scratch.work.join(".env"), scratch.work.join("pay.ts")).unwrap();
+    let from = commit(&[("tax.ts", "more tax\n")]);
+    scratch.git(&["checkout", "-q", "--detach", &base]);
+    let ask = |also: &str| {
+        let request = |path: &str| RecheckDiffRequest {
+            commit: from.clone(),
+            path: path.into(),
+            earlier_names: Vec::new(),
+            source: None,
+        };
+        let asked = vec![request("pay.ts"), request("tax.ts")];
+        let diffs = git_recheck_diffs(vault.clone(), asked, 50).unwrap();
+        assert!(diffs[0].refused && diffs[0].diff.is_none(), "{also}");
+        let tax = diffs[1].diff.as_deref().unwrap();
+        assert!(tax.contains("-more tax"), "{also}: {tax}");
+    };
+    ask("back at the commit both have");
+    commit(&[("other.ts", "other\n")]);
+    ask("on a branch of its own");
+}
