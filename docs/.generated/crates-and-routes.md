@@ -47,6 +47,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `automation-flow` | rule | standing-work | An automation as a Markdown file: its blocks, the lines between them and the AI steps' instructions; the judge every writer passes, the layout order, the parts of its sentence and the writer |
 | `build-depth` | rule | connected-source | What a first map still lacks against the code it describes: rules without read lines, dependencies both ways, and the cites a node makes |
 | `build-output` | rule | machine | Which build output may be cleared, and which goes next when free space runs short |
+| `carried-history` | rule | repository | Carries what was read of a Git history on to a newer commit: which of the commits between changed each path, by Git's own way through merges |
 | `changed-file` | rule | hosted-sessions | What changed in one file of a started task, line by line, or why its text is not shown |
 | `control-tower` | rule | hosted-sessions | Which agent waits for the person, over every project, and what is not known about it |
 | `document-absorption` | rule | library | The plan for absorbing a rules document into typed vault nodes: split at headings, classify, flag instruction hijacks, and write the slim pointer that replaces the source |

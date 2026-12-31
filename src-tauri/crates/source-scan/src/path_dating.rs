@@ -46,6 +46,31 @@ pub struct DatingCommit {
     pub committed_at: String,
 }
 
+/// What is known of a path once its history was read.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PathDate {
+    /// `None` when nothing in the window touched it.
+    pub date: Option<DatingCommit>,
+    /// Of a concept document, the bytes it held in the window, the present ones first, each once.
+    pub past: Vec<HeldBytes>,
+}
+
+impl PathDate {
+    /// [`Self::past`] when it is all there is to know: a document whose name a folder had last is
+    /// dated without its bytes.
+    pub fn known_past(&self) -> Option<&[HeldBytes]> {
+        (self.date.is_none() || !self.past.is_empty()).then_some(&self.past)
+    }
+}
+
+/// Bytes a document held, and the first commit that left it with them; `None` for a commit a shallow
+/// clone cuts the history at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HeldBytes {
+    pub blob: String,
+    pub first: Option<DatingCommit>,
+}
+
 /// `%cI` with a zero offset in one form: older git writes `+00:00` and newer git writes `Z`
 /// for the same instant, so the answer would depend on the installed git. Another offset is
 /// written the same by both and kept, so a commit still says the time zone it was made in.
@@ -77,9 +102,20 @@ pub fn date_paths(
     wanted: &[WantedPath],
     max_commits: usize,
 ) -> Result<Vec<Option<DatingCommit>>, GitReadError> {
+    let read = read_path_dates(repository, from, wanted, max_commits)?;
+    Ok(read.into_iter().map(|path| path.date).collect())
+}
+
+/// [`date_paths`] with what each document held before.
+pub fn read_path_dates(
+    repository: &Repository,
+    from: Option<&CommitId>,
+    wanted: &[WantedPath],
+    max_commits: usize,
+) -> Result<Vec<PathDate>, GitReadError> {
     let asked = wanted.get(..MAX_DATED_PATHS).unwrap_or(wanted);
     if asked.is_empty() {
-        return Ok(vec![None; wanted.len()]);
+        return Ok(vec![PathDate::default(); wanted.len()]);
     }
     let cut_at = repository.shallow_commits()?;
     let mut places: Vec<usize> = (0..asked.len()).collect();
@@ -94,7 +130,7 @@ pub fn date_paths(
         let commits = repository.touch_history(from, &paths, max_commits)?;
         Ok(fold_dating(&group, &commits, &cut_at))
     });
-    let mut dated = vec![None; wanted.len()];
+    let mut dated = vec![PathDate::default(); wanted.len()];
     for (group, dates) in groups.iter().zip(walked) {
         for (place, date) in group.iter().zip(dates?) {
             if let Some(slot) = dated.get_mut(*place) {
@@ -103,6 +139,29 @@ pub fn date_paths(
         }
     }
     Ok(dated)
+}
+
+/// The newest commit that touched each of a few paths, each asked by itself: it costs as much as the
+/// commits since that one, so it is for paths known to have changed lately.
+pub fn date_recently_touched(
+    repository: &Repository,
+    from: &CommitId,
+    paths: &[RepoPath],
+) -> Result<Vec<Option<DatingCommit>>, GitReadError> {
+    let cut_at = repository.shallow_commits()?;
+    let newest = each_at_once(WALKS_AT_ONCE, paths, |path| {
+        repository.newest_touch(from, path)
+    });
+    newest
+        .into_iter()
+        .map(|found| {
+            let found = found?.filter(|(commit, _)| !cut_at.contains(commit));
+            Ok(found.map(|(commit, committed_at)| DatingCommit {
+                commit,
+                committed_at: one_utc_form(&committed_at),
+            }))
+        })
+        .collect()
 }
 
 /// [`date_paths`] for any number of paths below `folder`, asked by the folder's name alone. Git
@@ -115,7 +174,7 @@ pub fn date_folder(
     folder: &RepoPath,
     wanted: &[WantedPath],
     max_commits: usize,
-) -> Result<Option<Vec<Option<DatingCommit>>>, GitReadError> {
+) -> Result<Option<Vec<PathDate>>, GitReadError> {
     let commits = repository.touch_history(from, std::slice::from_ref(folder), max_commits)?;
     if commits.len() >= max_commits {
         return Ok(None);
@@ -126,8 +185,8 @@ pub fn date_folder(
 
 /// What [`date_crowded_folders`] found out.
 pub struct CrowdedDates {
-    /// In the order asked; `None` for a path nothing dates and for one still in `open`.
-    pub dates: Vec<Option<DatingCommit>>,
+    /// In the order asked; without a date for a path nothing dates and for one still in `open`.
+    pub dates: Vec<PathDate>,
     /// The places of the paths still to be dated by name, in the order of the paths, so that a page
     /// of [`MAX_DATED_PATHS`] opens few folders in every commit.
     pub open: Vec<usize>,
@@ -147,7 +206,7 @@ pub fn date_crowded_folders(
         let folder = folder.map_or("", |(folder, _)| folder);
         by_folder.entry(folder).or_default().push(place);
     }
-    let mut dates: Vec<Option<DatingCommit>> = vec![None; wanted.len()];
+    let mut dates = vec![PathDate::default(); wanted.len()];
     let mut open = Vec::new();
     for (folder, places) in by_folder {
         let root = folder.is_empty().then(RepoPath::root);
@@ -181,9 +240,10 @@ pub fn date_crowded_folders(
 /// What is known about one wanted path while the commits are read newest first.
 #[derive(Default)]
 struct Reading {
-    /// The blob its newest touch left, which later commits are compared with.
-    present_blob: Option<String>,
     dated_by: Option<usize>,
+    /// As [`PathDate::past`], each with the place of its commit. Empty when the newest commit that
+    /// touched the document's name touched a folder of that name.
+    held: Vec<(String, usize)>,
 }
 
 /// The rule of [`date_paths`] over the commits git listed, newest first, with `cut_at` the ones a
@@ -194,7 +254,7 @@ fn fold_dating(
     wanted: &[WantedPath],
     commits: &[TouchedCommit],
     cut_at: &HashSet<CommitId>,
-) -> Vec<Option<DatingCommit>> {
+) -> Vec<PathDate> {
     let mut by_place: HashMap<&str, Vec<usize>> = HashMap::new();
     for (position, path) in wanted.iter().enumerate() {
         by_place
@@ -224,31 +284,49 @@ fn fold_dating(
             }
         }
     }
+    let dating = |place: usize| {
+        let commit = commits
+            .get(place)
+            .filter(|commit| !cut_at.contains(&commit.commit))?;
+        Some(DatingCommit {
+            commit: commit.commit.clone(),
+            committed_at: one_utc_form(&commit.committed_at),
+        })
+    };
     readings
-        .iter()
-        .map(|reading| {
-            let commit = commits
-                .get(reading.dated_by?)
-                .filter(|commit| !cut_at.contains(&commit.commit))?;
-            Some(DatingCommit {
-                commit: commit.commit.clone(),
-                committed_at: one_utc_form(&commit.committed_at),
-            })
+        .into_iter()
+        .map(|reading| PathDate {
+            date: reading.dated_by.and_then(dating),
+            past: reading
+                .held
+                .into_iter()
+                .map(|(blob, place)| HeldBytes {
+                    blob,
+                    first: dating(place),
+                })
+                .collect(),
         })
         .collect()
 }
 
 impl Reading {
     fn touched(&mut self, dating: Dating, blob: &str, exact: bool, commit_position: usize) {
-        match (&self.present_blob, dating, exact) {
-            (None, _, _) => {
-                self.present_blob = Some(blob.to_string());
-                self.dated_by = Some(commit_position);
+        let is_newest = self.dated_by.is_none();
+        self.dated_by.get_or_insert(commit_position);
+        let notes_bytes = dating == Dating::FirstCommitWithPresentBytes && exact;
+        if !notes_bytes || (!is_newest && self.held.is_empty()) {
+            return;
+        }
+        match self.held.iter().position(|(held, _)| held == blob) {
+            Some(place) => {
+                if let Some((_, first)) = self.held.get_mut(place) {
+                    *first = commit_position;
+                }
+                if place == 0 {
+                    self.dated_by = Some(commit_position);
+                }
             }
-            (Some(present), Dating::FirstCommitWithPresentBytes, true) if present == blob => {
-                self.dated_by = Some(commit_position);
-            }
-            _ => {}
+            None => self.held.push((blob.to_string(), commit_position)),
         }
     }
 }
@@ -280,9 +358,10 @@ mod tests {
         }
     }
 
-    fn at(dated: &[Option<DatingCommit>], position: usize) -> Option<&str> {
+    fn at(dated: &[PathDate], position: usize) -> Option<&str> {
         dated
             .get(position)?
+            .date
             .as_ref()
             .map(|dating| dating.committed_at.as_str())
     }

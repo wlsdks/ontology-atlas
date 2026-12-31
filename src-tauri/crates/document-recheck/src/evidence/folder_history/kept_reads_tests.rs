@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 use hardened_git::{CommitId, GitReadError, Repository};
-use source_scan::DatingCommit;
+use source_scan::PathDate;
 
 use super::super::{RepoEntry, entry_at, tests::case_git};
 use super::tests::around;
@@ -19,7 +19,7 @@ fn minutes(count: u64) -> atlas_contract::Budget {
     atlas_contract::Budget::of(std::time::Duration::from_mins(count))
 }
 
-type Dates = Result<Vec<Option<DatingCommit>>, GitReadError>;
+type Dates = Result<Vec<PathDate>, GitReadError>;
 /// What each `git log` was started for.
 type Walks = Vec<Vec<String>>;
 /// Whether it exists, is a folder, when it last changed and by which commit.
@@ -44,7 +44,7 @@ fn facts(change: &PathChange) -> Facts {
 }
 
 fn date(repository: &Repository, from: &CommitId, wanted: &[WantedPath]) -> Dates {
-    date_paths(repository, Some(from), wanted, DATING_WINDOW_COMMITS)
+    read_path_dates(repository, Some(from), wanted, DATING_WINDOW_COMMITS)
 }
 
 fn texts(paths: &[&str]) -> Vec<String> {
@@ -187,7 +187,11 @@ fn every_move_of_the_history_is_read_as_a_first_read_would() {
     for (name, make) in moves {
         make();
         let (shown, walks) = folder.read(&kept);
-        assert!(!walks.is_empty(), "{name} walks again");
+        match name {
+            "a commit" => assert_eq!(walks, Walks::new(), "{name} is carried on to"),
+            "a replacement ref" => assert_eq!(walks.concat().len(), 6, "{name} dates all anew"),
+            _ => {}
+        }
         assert_ne!(shown, before, "{name} changes a date in this test");
         assert_eq!(shown, folder.first_read(), "{name}");
         assert_eq!(folder.read(&kept).1, Walks::new(), "a save after {name}");
@@ -474,5 +478,41 @@ fn a_part_that_is_not_one_plain_name_is_not_looked_at() {
     if cfg!(windows) {
         assert_eq!(at("C:/Windows"), RepoEntry::Unread);
         assert_eq!(at("src/C:"), RepoEntry::Unread);
+    }
+}
+
+#[test]
+fn another_run_of_the_app_begins_where_this_one_ended() {
+    let (scratch, _scope, folder) = shop("kept-reads-next-run");
+    scratch.git(&["mv", "src/ship.ts", "src/sail.ts"]);
+    scratch.git(&["commit", "-qm", "moved"]);
+    let kept = KeptDates::default();
+    let history = read_history(&kept, &folder);
+    let mut written = String::new();
+    kept.write_down(&history, |_| false);
+    kept.write_down(&history, |text| {
+        written = text.to_string();
+        true
+    });
+    kept.write_down(&history, |_| panic!("nothing was read since"));
+
+    let next_run = |text: &str| {
+        let kept = KeptDates::default();
+        kept.recall(&folder.root, || Some(text.to_string()));
+        kept
+    };
+    let same_commit = folder.read(&next_run(&written));
+    assert_eq!(same_commit, (folder.first_read(), Walks::new()));
+
+    // An undo, whose date is the one the note had with these bytes.
+    scratch.commit("docs/pay.md", "first docs/pay.md");
+    scratch.commit("src/sail.ts", "third");
+    let later = folder.read(&next_run(&written));
+    assert_eq!(later, (folder.first_read(), Walks::new()));
+
+    let another_format = written.replace("\"format\":1", "\"format\":0");
+    for unread in ["", "{", &another_format] {
+        let (shown, walks) = folder.read(&next_run(unread));
+        assert_eq!((shown, walks.len()), (folder.first_read(), 1), "{unread}");
     }
 }

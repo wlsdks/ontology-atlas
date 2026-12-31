@@ -9,8 +9,8 @@ use confined_files::{FileStamp, now_nanoseconds};
 use folder_answers::evidence::{CodeFacts, CodeSource, GitFacts};
 use hardened_git::{CommitId, GitReadError, RepoPath, Repository};
 use source_scan::{
-    DATING_WINDOW_COMMITS, DatingCommit, EvidenceRequest, MAX_EVIDENCE_PAIRS, WantedPath,
-    date_paths,
+    DATING_WINDOW_COMMITS, EvidenceRequest, MAX_EVIDENCE_PAIRS, PathDate, WantedPath,
+    read_path_dates,
 };
 use vault_validation::{CodeBaselines, EvidencePair, PathChange, is_same_code};
 
@@ -50,8 +50,8 @@ fn walk_dates(
     repository: &Repository,
     from: &CommitId,
     wanted: &[WantedPath],
-) -> Result<Vec<Option<DatingCommit>>, GitReadError> {
-    date_paths(repository, Some(from), wanted, DATING_WINDOW_COMMITS)
+) -> Result<Vec<PathDate>, GitReadError> {
+    read_path_dates(repository, Some(from), wanted, DATING_WINDOW_COMMITS)
 }
 
 /// What the connected folder `source` says of `paths`, and from which of its commits the documents
@@ -281,6 +281,12 @@ impl From<PathLastChange> for PathChange {
 }
 
 impl FolderHistory {
+    /// Whether anything was read from the repository at `root`.
+    pub(crate) fn is_of(&self, root: &Path) -> bool {
+        let read = self.code.iter().flatten();
+        read.into_iter().any(|code| code.repo_root == root)
+    }
+
     /// Dates `documents`, paths under the granted folder `root`, and `cited`: per source, the paths
     /// cited in it. The first source is the repository around `root`. `None` when history moved under
     /// every attempt. Fails for a folder in no repository and a computer without Git.
