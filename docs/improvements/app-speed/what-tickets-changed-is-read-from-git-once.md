@@ -41,6 +41,16 @@ kept, the same day, at a load of 4 to 15 (three runs, each the median of 21):
 | 30,000 | 99 | 0.44 s | 0.35 to 0.39 s |
 | 30,000 | 2,000 | 0.62 to 0.68 s | 0.36 to 0.39 s |
 
+Since then each answer also asks Git for the names of the files there are now, so that a file that moved is not
+called outside. The clone it was measured on had no list of files before, and has one of some 19,700 here. Two
+alternating runs the same day, load 4 to 9, medians of 21:
+
+| Tickets | Concepts on the map | Without the names | With them |
+|---|---|---|---|
+| 1,000 | 99 | 0.068 to 0.071 s | 0.078 s |
+| 30,000 | 99 | 0.434 s | 0.444 to 0.446 s |
+| 30,000 | 2,000 | 0.441 to 0.443 s | 0.444 to 0.445 s |
+
 Two things took the time: each file was held against every concept a scope names, and the pairs of places were
 counted in hash maps. Now a file finds its concepts by the notes that cite it
 (`src-tauri/crates/folder-answers/src/evidence/file_concepts/places.rs`), and the figures of one place after the

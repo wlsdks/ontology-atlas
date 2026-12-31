@@ -136,7 +136,7 @@ pub(crate) struct Part {
     /// The told lines from it or to it, the weaker ones included.
     pub(crate) lines: Count,
     /// Whether what is told of it is all there is to say. Not where a line of it was left out for their number,
-    /// nor where of each of its tickets nobody can tell what lay outside its scope.
+    /// nor where of too few of its tickets anybody can tell what lay outside its scope.
     pub(crate) is_judged: bool,
 }
 
@@ -281,9 +281,14 @@ fn told(ground: &Ground, compared: &Compared<'_>) -> TicketsOutsideScopeOutput {
         .lately
         .iter()
         .filter(|it| it.is_compared() && !it.has_untold);
-    let judged: HashSet<PartId> = (judged.flat_map(|ticket| &ticket.parts.meant_for))
-        .copied()
-        .collect();
+    let mut judged_of: HashMap<PartId, usize> = HashMap::new();
+    for place in judged.flat_map(|ticket| &ticket.parts.meant_for) {
+        *judged_of.entry(*place).or_default() += 1;
+    }
+    let is_judged = |place: &PartId| {
+        let judged = judged_of.get(place).copied().unwrap_or_default();
+        judged >= FEWEST_TICKETS && !cut.contains(place)
+    };
     let mut parts: HashMap<PartId, (usize, usize)> = HashMap::new();
     for (place, tickets) in counted.meant_for.each() {
         parts.entry(place).or_default().0 = tickets;
@@ -297,7 +302,7 @@ fn told(ground: &Ground, compared: &Compared<'_>) -> TicketsOutsideScopeOutput {
         place: compared.place(place),
         tickets: count(tickets),
         lines: count(lines),
-        is_judged: judged.contains(&place) && !cut.contains(&place),
+        is_judged: is_judged(&place),
     });
     TicketsOutsideScopeOutput::Told {
         basis: Basis {

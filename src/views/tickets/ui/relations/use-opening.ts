@@ -29,8 +29,17 @@ export function useOpening({ opened, isStacked, onShow }: Opening) {
     const note = ({ target }: FocusEvent) => {
       focused.current = target as Element;
     };
+    // A press on empty space takes the focus away, and the person with it.
+    const settle = () => {
+      const { activeElement } = document;
+      focused.current = here?.contains(activeElement) ? activeElement : null;
+    };
     here?.addEventListener('focusin', note);
-    return () => here?.removeEventListener('focusin', note);
+    document.addEventListener('pointerup', settle);
+    return () => {
+      here?.removeEventListener('focusin', note);
+      document.removeEventListener('pointerup', settle);
+    };
   }, []);
 
   useEffect(() => {

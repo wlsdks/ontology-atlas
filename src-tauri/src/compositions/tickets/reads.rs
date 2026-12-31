@@ -83,6 +83,11 @@ pub(super) fn now_ms() -> i64 {
     confined_files::epoch_milliseconds(SystemTime::now())
 }
 
+/// `folder`, or the nearest one it lay in.
+fn still_there(folder: &Path) -> Option<&Path> {
+    folder.ancestors().find(|folder| folder.exists())
+}
+
 impl Reads {
     pub(crate) fn of(needs: Needs) -> Self {
         Self {
@@ -143,26 +148,26 @@ impl Reads {
         left.dedup();
         let stays = OnceCell::new();
         for root in left {
-            let store = root.exists().then(|| store_of(root)).flatten();
-            // Of a folder that is gone, its own Git folder.
+            // A map folder that is gone lay in the repository above it.
+            let there = still_there(root);
+            let own = root.join(".git");
+            // Of a repository that is gone, its own Git folder.
+            let is_gone = there != Some(root) && ticket_ties::is_kept(&cache, &own);
+            let store = there.filter(|_| !is_gone).and_then(&store_of);
             let shared = store
                 .as_ref()
-                .map_or_else(|| root.join(".git"), |store| store.shared().to_path_buf());
+                .map_or(own, |store| store.shared().to_path_buf());
             let is_asked = locked(&self.repositories).contains_key(&shared);
             if !is_asked && !ticket_ties::is_kept(&cache, &shared) {
                 continue;
             }
-            let holds = |folder: &PathBuf| {
-                let top = store.as_ref().map(TicketStore::top);
-                top.is_some_and(|top| confined_files::is_within(folder, top))
-            };
             let still = || {
-                let stores = staying.iter().filter_map(|folder| store_of(folder));
+                let stores = staying
+                    .iter()
+                    .filter_map(|folder| store_of(still_there(folder)?));
                 stores.collect::<Vec<TicketStore>>()
             };
-            if staying.iter().any(holds)
-                || (stays.get_or_init(still).iter()).any(|other| other.shared() == shared)
-            {
+            if (stays.get_or_init(still).iter()).any(|other| other.shared() == shared) {
                 continue;
             }
             if let Some(repository) = locked(&self.repositories).get(&shared) {

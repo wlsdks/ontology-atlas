@@ -318,7 +318,7 @@ tickets: Count,
 lines: Count,
 /**
  * Whether what is told of it is all there is to say. Not where a line of it was left out for their number,
- * nor where of each of its tickets nobody can tell what lay outside its scope.
+ * nor where of too few of its tickets anybody can tell what lay outside its scope.
  */
 isJudged: boolean, };
 

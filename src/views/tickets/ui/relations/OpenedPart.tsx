@@ -35,7 +35,7 @@ export const OpenedPart = memo(function OpenedPart({ part, lines, isJudged, fewe
   const isAsked = part.tickets > 0;
   const isWaitSaid = useWaitSaid(isAsked && read === null && unread === null);
   const name = names.nameOf(part.place);
-  const says = !isJudged || !isAsked ? null : part.tickets < fewestTickets ? 'tooFew' : part.isJudged ? 'seldom' : null;
+  const says = !isJudged || !isAsked ? null : part.tickets < fewestTickets ? 'tooFew' : part.isJudged ? 'seldom' : 'cannotTell';
   return (
     <>
       <h2 tabIndex={-1} data-opened-head className={cn(OPENED_HEAD, 'pr-10')}>

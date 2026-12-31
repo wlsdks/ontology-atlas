@@ -291,6 +291,25 @@ describe('what is opened', () => {
     });
   });
 
+  it('leaves the focus alone once a press on empty space took it away', async () => {
+    await show(answers.lines);
+    const { standing } = answers.lines as Extract<TicketsOutsideScopeOutput, { kind: 'told' }>;
+    const { lines } = standing as Extract<typeof standing, { kind: 'lines' }>;
+    const third = screen.getByRole('button', { name: /^3\. / });
+    third.focus();
+    fireEvent.click(third);
+    await screen.findByTestId('tickets-relations-close');
+    act(() => third.blur());
+    fireEvent.pointerUp(tab());
+    const answer = { ...answers.lines, standing: { ...standing, lines: lines.filter(({ changed }) => changed !== 49) } } as TicketsOutsideScopeOutput;
+    const tabOfPage = document.body.appendChild(Object.assign(document.createElement('button'), { id: 'tickets-tab-relations' }));
+    invoke.mockImplementation(invokeOf({ tickets_outside_scope: () => answer }, () => Promise.resolve(null)));
+    act(() => setStamp.now('s2'));
+    await waitFor(() => expect(screen.queryByRole('button', { name: /49 of the 62/ })).toBeNull());
+    expect(document.activeElement).toBe(document.body);
+    tabOfPage.remove();
+  });
+
   it('tells how many weaker lines there are beyond those it shows', async () => {
     const standing = { kind: 'lines' as const, lines: [...LINES], weaker: [WEAKER[0]!], beyond: 1_094 };
     await show(told(NOW, standing, { parts: partsOf(LINES) }));
@@ -303,6 +322,7 @@ describe('what is opened', () => {
     await show(told(NOW, { kind: 'no-line' }, { parts: [{ place, tickets: 9, lines: 0, isJudged }] }), { part: 'src/orders/' });
     await screen.findByTestId('tickets-of-line');
     expect(tab().textContent!.includes(en.tickets.relations.seldom)).toBe(isJudged);
+    expect(tab().textContent!.includes(en.tickets.relations.cannotTell)).toBe(!isJudged);
   });
 
   it('shows no line that is gone', async () => {

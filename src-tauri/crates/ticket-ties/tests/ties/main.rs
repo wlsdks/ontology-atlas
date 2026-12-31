@@ -470,8 +470,13 @@ fn what_every_build_kept_of_a_repository_goes_and_of_another_one_stays() {
     };
     std::fs::create_dir(shop.cache().join("ticket-ties/1")).unwrap();
     std::fs::copy(file("2"), file("1")).unwrap();
-    // A file no build made there, and one in the place of a kept file that cannot go.
+    // No build made this one.
     std::fs::write(shop.cache().join("ticket-ties/.DS_Store"), "").unwrap();
+    ticket_ties::forget(&shop.cache(), &shared).unwrap();
+    assert!(!file("1").exists() && !file("2").exists());
+    std::fs::write(file("1"), "").unwrap();
+    std::fs::write(file("2"), "").unwrap();
+    // One in the place of a kept file cannot go.
     std::fs::create_dir_all(file("0")).unwrap();
     assert!(ticket_ties::forget(&shop.cache(), &shared).is_err());
     assert!(!file("1").exists() && !file("2").exists());

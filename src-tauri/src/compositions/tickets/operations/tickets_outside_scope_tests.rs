@@ -670,8 +670,35 @@ fn a_ticket_one_of_whose_places_cannot_be_read_is_without_a_scope() {
     planted(&shop, "src/pay/", &[]);
     for number in 1..=10 {
         let number = work_tickets::TicketNumber::new(number).unwrap();
-        shop.edit(number, |text| text.replace("src/pay/", "../beside"));
+        shop.edit(number, |text| {
+            text.replace("src/pay/", "src/pay/\n  - ../beside")
+        });
     }
     let told = shop.outside();
     assert_eq!(told["basis"]["withoutScope"], 10, "{told}");
+}
+
+#[test]
+fn a_part_is_judged_once_enough_of_its_tickets_can_be_told() {
+    let shop = Shop::with_background();
+    let (told, untold) = (
+        shop.change(&["src/pay/till.ts"]),
+        shop.change(&["src/old/a.ts"]),
+    );
+    shop.maps(&[("capabilities/pay", CITES_PAY)]);
+    let one = |number, change| {
+        let merged = Merged {
+            scope: &["capabilities/pay"],
+            change,
+            days: 1,
+            uids: &[],
+        };
+        shop.merged(number, &merged);
+    };
+    let is_judged = || shop.outside()["parts"][0]["isJudged"].take();
+    (1..=9).for_each(|number| one(number, &untold));
+    (10..=16).for_each(|number| one(number, &told));
+    assert_eq!(is_judged(), false);
+    one(17, &told);
+    assert_eq!(is_judged(), true);
 }

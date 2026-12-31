@@ -47,6 +47,7 @@
     "lineFrom": "scope of number {n} in the list",
     "outOf": "Tickets with this scope also changed",
     "into": "Tickets with these scopes also changed it",
+    "cannotTell": "Atlas cannot tell yet whether its tickets often went beyond it",
     "seldom": "No place outside this scope changed especially often",
     "tooFew": "Too few tickets to tell yet",
     "none": "No place outside a scope changed especially often",

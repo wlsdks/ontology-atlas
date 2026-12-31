@@ -101,6 +101,7 @@ fn only_the_last_folder_of_a_repository_that_leaves_the_list_takes_what_is_kept(
     assert_eq!(kept(&shop), 1);
     takes_off(&shop, "shop", &["beside"]);
     takes_off(&shop, "shop", &["shop/docs/map"]);
+    takes_off(&shop, "shop", &["shop/docs/gone"]);
     takes_off(&shop, "shop/docs/map", &["other", "shop"]);
     takes_off(&shop, "other", &["shop"]);
     assert_eq!(kept(&shop), 1);
@@ -130,13 +131,33 @@ fn stores_asked(shop: &Shop, left: &Path) -> usize {
 fn what_stays_is_asked_about_once_and_only_where_something_would_go() {
     let shop = Shop::with_background();
     planted(&shop, "src/pay/", &[]);
-    assert_eq!(
-        stores_asked(&shop, &shop.at("none")),
-        9,
-        "one that is gone is not asked about"
-    );
+    assert_eq!(stores_asked(&shop, &shop.at("none")), 10);
     shop.outside();
     assert_eq!(stores_asked(&shop, &shop.at("shop")), 10 + 20);
+    assert_eq!(kept(&shop), 0);
+}
+
+#[test]
+fn a_map_folder_that_is_gone_takes_what_is_kept_of_the_repository_it_lay_in() {
+    let shop = Shop::with_background();
+    planted(&shop, "src/pay/", &[]);
+    shop.outside();
+    assert_eq!(kept(&shop), 1);
+    takes_off(&shop, "shop/docs/map", &["shop/docs"]);
+    assert_eq!(kept(&shop), 1, "a folder of it stays");
+    takes_off(&shop, "shop/docs/map", &[]);
+    assert_eq!(kept(&shop), 0);
+}
+
+#[test]
+fn a_repository_that_is_gone_takes_what_is_kept_of_it_and_not_of_the_one_it_lay_in() {
+    let shop = Shop::with_background();
+    test_git_settings::repository(&shop.at(""), &test_git_settings::TESTER);
+    planted(&shop, "src/pay/", &[]);
+    shop.outside();
+    let there = confined_files::real_path(&shop.at("shop")).unwrap();
+    std::fs::rename(&there, shop.at("away")).unwrap();
+    shop.reads.forget(std::iter::once(there.as_path()), &[]);
     assert_eq!(kept(&shop), 0);
 }
 
