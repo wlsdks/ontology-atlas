@@ -3,8 +3,9 @@
 
 use std::path::Path;
 
+use atlas_contract::Moment;
 use work_tickets::{
-    Addition, AgentNow, Begun, GitFacts, GitNow, GitSays, Ticket, TicketState, state,
+    Addition, AgentNow, Begun, GitFacts, GitNow, GitSays, Landed, Ticket, TicketState, state,
 };
 
 use crate::shop::{Shop, commit, commit_with, git, git_at, ticket};
@@ -545,6 +546,20 @@ fn work_that_main_was_moved_up_to_without_a_log_landed_when_it_was_seen_and_once
     assert!(at > made + 1800, "{at} {made}");
     commit(&main, "theirs", "1");
     look(&shop, 1);
+    assert_eq!(landed(), seen);
+    let an_hour_later = seen
+        .at
+        .and_then(|at| Moment::at_epoch_ms(at.epoch_ms() + 3_600_000));
+    let seen_later = GitFacts {
+        landed: Some(Landed {
+            at: an_hour_later,
+            ..seen.clone()
+        }),
+        ..GitFacts::default()
+    };
+    let number = ticket(&shop.store(), 1).number;
+    let added = shop.store().add(number, &[Addition::Git(seen_later)]);
+    added.expect("written");
     assert_eq!(landed(), seen);
 }
 

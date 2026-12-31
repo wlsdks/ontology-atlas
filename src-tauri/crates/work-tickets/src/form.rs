@@ -630,7 +630,10 @@ fn add_git(page: &mut Page, facts: &GitFacts) {
         page.remove("landed");
         page.remove("landed_at");
     }
-    let landed = facts.landed.as_ref();
+    let is_written = |landed: &&Landed| {
+        page.value("landed").as_ref() == Some(&landed.commit) && page.value("landed_at").is_some()
+    };
+    let landed = facts.landed.as_ref().filter(|it| !is_written(it));
     let landed_at = landed.and_then(|landed| landed.at).map(moment_text);
     for (key, value) in [
         ("base", facts.base.as_ref()),
