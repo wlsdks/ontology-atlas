@@ -29,7 +29,7 @@ export function offersOrganization(shape: FolderShape): boolean {
  * press wrote and nobody changed since.
  */
 export function useOrganizationOffer(shape: FolderShape | null, folderPath: string | null) {
-  const { handle, manifest } = useLocalVaultState('handle', 'manifest');
+  const { handle, isOrganizationChosen, manifest } = useLocalVaultState('handle', 'isOrganizationChosen', 'manifest');
   const { markSelfWrite, refresh, scaffoldOntology } = useLocalVaultActions();
   const locale = useLocale();
   const t = useTranslations('mapStart');
@@ -82,5 +82,5 @@ export function useOrganizationOffer(shape: FolderShape | null, folderPath: stri
   }, [failureSentence, handle, locale, manifest, markSelfWrite, navigate, scaffoldOntology, t, tTurned, toast, undo]);
   // A map inside a code project was made from the code door, so what it holds is already answered.
   if (!shape || !offersOrganization(shape) || (folderPath && projectRootForVault(folderPath))) return null;
-  return { turnIntoOrganization, busy };
+  return { turnIntoOrganization, busy, isChosen: isOrganizationChosen };
 }

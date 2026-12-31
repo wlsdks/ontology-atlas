@@ -122,6 +122,7 @@ export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeni
       onOpenHarness={isCode && placeRoot !== null && openedCodeOf(placeRoot) !== null && harnessReadsHere() ? () => void navigate(DESTINATION_ADDRESS.architecture) : null}
       onUseAsOrganization={organizationOffer ? () => void organizationOffer.turnIntoOrganization() : null}
       organizationBusy={organizationOffer?.busy ?? false}
+      isOrganizationChosen={organizationOffer?.isChosen ?? false}
     />
   );
 }

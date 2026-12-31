@@ -30,6 +30,7 @@
   "buildFromCodeWillCreate": "{project}の中にatlasフォルダを作りますか？",
   "buildFromCodeReuse": "{project}にはすでに地図があります",
   "buildFromCodeCreateGo": "作成",
+  "buildFromCodeCreateReadGo": "作成して読み始める",
   "buildFromCodeReuseGo": "続ける",
   "buildFromCodeCreating": "作成中…",
   "buildFromCodeCancel": "キャンセル",

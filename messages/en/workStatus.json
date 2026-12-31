@@ -1041,6 +1041,7 @@
     "noTerminalOpen": "No terminal is open in this worktree.",
     "shellStarts": "The shell is starting.",
     "tabs": {
+      "asks": "Waiting for your answer",
       "add": "New tab",
       "agents": "Agents",
       "commands": "Project commands",

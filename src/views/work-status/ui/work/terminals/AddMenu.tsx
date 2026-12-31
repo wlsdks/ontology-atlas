@@ -33,6 +33,8 @@ export interface AddMenuProps {
   /** The task or the project whose folder it is. */
   place: string;
   agents: readonly StartableAgent[];
+  /** The project's own folder, whose files an agent there changes; else a task's worktree. */
+  isProjectFolder: boolean;
   /** Without a program, a shell alone. */
   onOpen: (program?: Startable) => void;
   /** A browser tab in the same place. */
@@ -40,7 +42,7 @@ export interface AddMenuProps {
 }
 
 /** `+` behind the tabs: what opens in the folder they stand in, whose branch and commands are read at the press. */
-export function AddMenu({ branch, name, place, agents, onOpen, onBrowse }: AddMenuProps) {
+export function AddMenu({ branch, name, place, agents, isProjectFolder, onOpen, onBrowse }: AddMenuProps) {
   const t = useTranslations('workStatus.startWork');
   const { open, setOpen, ref } = useDismissibleMenu({ closeOnFocusAway: true });
   const button = useRef<HTMLButtonElement>(null);
@@ -75,7 +77,8 @@ export function AddMenu({ branch, name, place, agents, onOpen, onBrowse }: AddMe
     act();
   };
   const { commands = [] } = now ?? {};
-  const stands = (now ? now.branch : branch) ?? name;
+  const onBranch = now ? now.branch : branch;
+  const stands = onBranch === null ? name : isProjectFolder ? `${name} · ${onBranch}` : onBranch;
   return (
     <div ref={ref} className="relative ml-1.5 flex-none">
       <IconButton ref={button} label={t('tabs.add')} title={t('tabs.add')} size="lg" data-testid="work-add-tab" aria-haspopup="menu" aria-expanded={open} onClick={press} className="size-(--control-h-md) rounded-card bg-[color:var(--color-overlay-2)] hover:bg-[color:var(--color-overlay-3)]">
@@ -91,6 +94,7 @@ export function AddMenu({ branch, name, place, agents, onOpen, onBrowse }: AddMe
           <Row icon={<Globe aria-hidden />} note={pagesStandInAtlas() ? undefined : t('browser.inOwnBrowser')} testId="work-add-browser" onChoose={choose(onBrowse)}>{t('browser.name')}</Row>
           {agents.length > 0 ? <div role="separator" className={menuRule('app')} /> : null}
           {agents.map((agent) => <Row key={agent.line} icon={<AgentMark tool={agent.agent!} size="control" />} note={agent.isAccountUnknown ? t('tabs.accountUnknown') : agent.isSignedOut ? t('tabs.signIn') : undefined} testId="work-add-agent" onChoose={choose(() => onOpen(agent))}>{agent.name}</Row>)}
+          {isProjectFolder && agents.length > 0 ? <p data-testid="work-add-changes" className="px-2.5 pb-1.5 pl-9.5 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('changesFolder')}</p> : null}
           {commands.length > 0 ? <div role="separator" className={menuRule('app')} /> : null}
           {commands.map((command) => <Row key={command.line} icon={<Play aria-hidden />} title={command.text} testId="work-add-command" onChoose={choose(() => onOpen(command))}><span className="font-terminal text-code leading-code">{command.name}</span></Row>)}
           <div role="separator" className={menuRule('app')} />

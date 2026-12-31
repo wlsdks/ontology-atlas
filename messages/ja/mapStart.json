@@ -15,6 +15,11 @@
   "openConversation": "会話を開く",
   "organizationAsk": "顧客先の文書ですか？",
   "organizationUse": "FDEフォルダとして使う",
+  "organizationChosen": {
+    "title": "文書{count}件をFDEの資料として使う",
+    "body": "文書をsourcesフォルダにコピーし、組織の画面を開きます。元の文書はそのまま残ります。",
+    "mapInstead": "代わりにマップを作る"
+  },
   "checking": "エージェントを確認中…",
   "connecting": "{agent}に接続中…",
   "queued": "エージェントの今の作業が終わりしだい始めます。",

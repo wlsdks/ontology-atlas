@@ -465,6 +465,20 @@ it('numbers Claude Code only beside another of its own', async () => {
   expect(beside()).toEqual([]);
 });
 
+it('marks the tab of an agent that asks while another tab is in front', async () => {
+  const [left, live] = [{ ...ended, id: 't-left' }, { ...ended, id: 't-now', agent: { is: 'running' } }] as const;
+  listed = [{ ...first, terminals: [left, live] }];
+  heard.stands = { is: 'waits', ask: null };
+  await workDesk.refresh();
+  render(screenOf());
+  fireEvent.click(rowOf('first'));
+  const agentTab = await screen.findByTestId('work-name');
+  expect(agentTab.querySelector('[data-glyph]'), 'its question stands below it').toBeNull();
+  fireEvent.click(screen.getByTestId('work-tab'));
+  await waitFor(() => expect(agentTab.querySelector('[data-glyph="waits"]')).toBeInTheDocument());
+  expect(agentTab).toHaveAccessibleName(`first, ${words.tabs.asks}`);
+});
+
 it('gives the terminal its focus back on return, and only where the person had it there', async () => {
   const focus = vi.fn();
   focusOf.set('t-live', focus);

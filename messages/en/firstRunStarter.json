@@ -30,6 +30,7 @@
   "buildFromCodeWillCreate": "Create an atlas folder in {project}?",
   "buildFromCodeReuse": "{project} already has a map",
   "buildFromCodeCreateGo": "Create",
+  "buildFromCodeCreateReadGo": "Create and start reading",
   "buildFromCodeReuseGo": "Continue",
   "buildFromCodeCreating": "Creating…",
   "buildFromCodeCancel": "Cancel",

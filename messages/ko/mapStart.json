@@ -15,6 +15,11 @@
   "openConversation": "대화 열기",
   "organizationAsk": "고객사 문서인가요?",
   "organizationUse": "FDE 폴더로 쓰기",
+  "organizationChosen": {
+    "title": "문서 {count}개를 FDE 자료로 써요",
+    "body": "문서를 sources 폴더에 복사하고 조직 화면을 열어요. 원본은 그대로 남아요.",
+    "mapInstead": "FDE 대신 지도 만들기"
+  },
   "checking": "에이전트 확인 중…",
   "connecting": "{agent} 연결 중…",
   "queued": "에이전트가 지금 하는 일이 끝나면 시작해요.",

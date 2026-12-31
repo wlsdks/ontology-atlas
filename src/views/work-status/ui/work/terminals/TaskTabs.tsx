@@ -19,6 +19,7 @@ import { startedPrograms, workDesk } from '../desk';
 import { HeadQuestion } from '../head/HeadQuestion';
 import { isRemovable, RemoveQuestion } from '../removal/RemoveQuestion';
 import { lostPlaceOf } from '../use-place-words';
+import { StateGlyph } from '../StateGlyph';
 import { useRename } from '../use-rename';
 import { FOCUS_CLASS, HANGING_CLASS, NAME_CLASS } from '../work-classes';
 import { useTerminalTab } from './ProjectTabs';
@@ -37,6 +38,8 @@ export interface TaskTabsProps {
   name: string;
   /** The terminal whose tab is chosen beside the agent's; `null` while that is. */
   shownPlain: string | null;
+  /** The agent waits for the person's answer. */
+  isAsking: boolean;
   /** Its browser tabs. */
   web: PlaceWebTabs;
   state: Pick<DeskState, 'stopping' | 'seenEnds'>;
@@ -51,7 +54,7 @@ export interface TaskTabsProps {
 }
 
 /** The chosen task in the title bar: its agent, by the task's name, and the terminals beside it. Under the name is what is done once a task: its branch, another name, its end. */
-export function TaskTabs({ task, name, shownPlain, web, state, agents, idPrefix, isTakenOffBelow, onFocus, nameRef }: TaskTabsProps) {
+export function TaskTabs({ task, name, shownPlain, isAsking, web, state, agents, idPrefix, isTakenOffBelow, onFocus, nameRef }: TaskTabsProps) {
   const t = useTranslations('workStatus.startWork');
   const tool = useTranslations('workStatus.tool');
   const ofCard = useTranslations('workStatus.worktreeCard');
@@ -62,6 +65,8 @@ export function TaskTabs({ task, name, shownPlain, web, state, agents, idPrefix,
   const rename = useRename(task.id);
   const tabOf = useTerminalTab();
   const isRenaming = step === 'rename';
+  const shown = web.shown?.id ?? shownPlain ?? STAGE_TAB;
+  const asksUnseen = isAsking && shown !== STAGE_TAB;
   const isStopping = state.stopping.has(task.id);
   const desk = workDesk;
   const terminals = plainTerminalsOf(task);
@@ -86,12 +91,14 @@ export function TaskTabs({ task, name, shownPlain, web, state, agents, idPrefix,
       <WorkTabs
         label={name}
         idPrefix={idPrefix}
-        shown={web.shown?.id ?? shownPlain ?? STAGE_TAB}
+        shown={shown}
         tabs={[
           ...(isRenaming ? [] : [{
             key: STAGE_TAB,
             name,
-            icon: task.isWithoutAgent ? <SquareTerminal size={ICON_SIZE.md} /> : <AgentMark tool="claudeCode" />,
+            icon: asksUnseen ? <StateGlyph glyph="waits" /> : task.isWithoutAgent ? <SquareTerminal size={ICON_SIZE.md} /> : <AgentMark tool="claudeCode" />,
+            ariaLabel: asksUnseen ? `${name}, ${t('tabs.asks')}` : undefined,
+            title: asksUnseen ? `${name} · ${t('tabs.asks')}` : undefined,
             testId: 'work-name',
             buttonRef: nameRef,
             isClosable: false,
@@ -121,7 +128,7 @@ export function TaskTabs({ task, name, shownPlain, web, state, agents, idPrefix,
           startedPrograms.forget(id);
           await desk.closeTerminal(id);
         }}
-        add={task.phase.is === 'ready' && lostPlaceOf(task) === null ? { branch: task.branch, name, place: task.id, agents, onOpen: (program) => void openTab(program), onBrowse: web.add } : null}
+        add={task.phase.is === 'ready' && lostPlaceOf(task) === null ? { branch: task.branch, name, place: task.id, agents, isProjectFolder: false, onOpen: (program) => void openTab(program), onBrowse: web.add } : null}
         hanging={
           <>
             {rename.refused ? <p role="alert" data-testid="work-name-refused" className={cn(HANGING_CLASS, 'left-0 top-full mt-2.5 px-3 py-2 text-body leading-body text-[color:var(--color-text-primary)]')}>{rename.refused}</p> : null}

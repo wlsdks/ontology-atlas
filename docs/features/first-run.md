@@ -52,7 +52,9 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
   holds something else offers the project as it is or another folder. FDE and
   Empty then ask where in the pane: the home folder (`~/Ontology Atlas/`, no
   picker) or a chosen empty folder, with Empty's Holds choice above; one that
-  holds documents opens as it was, and a notice says that nothing was created. A code
+  holds documents opens as it was, and a notice says that nothing was created;
+  where FDE was chosen, the first screen leads on with that, and a map stays one
+  press away. A code
   folder chosen for a map gets the question Code asks, for `<project>/atlas`. Back
   and Escape return focus to the card that led there. The cards carry no
   separate Preview: the creation step's stage plays what the starter makes. In a pane

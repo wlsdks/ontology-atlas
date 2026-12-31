@@ -15,6 +15,11 @@
   "openConversation": "Open the conversation",
   "organizationAsk": "Are these a customer's documents?",
   "organizationUse": "Use as an FDE folder",
+  "organizationChosen": {
+    "title": "{count, plural, one {Use this # document as a customer''s} other {Use these # documents as a customer''s}}",
+    "body": "Your documents are copied into the sources folder and Organization opens. The originals stay as they are.",
+    "mapInstead": "Build a map instead"
+  },
   "checking": "Checking for agents…",
   "connecting": "Connecting to {agent}…",
   "queued": "Starts when the agent finishes what it is doing.",

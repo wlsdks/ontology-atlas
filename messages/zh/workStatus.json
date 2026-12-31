@@ -1041,6 +1041,7 @@
     "noTerminalOpen": "此工作树中没有打开的终端。",
     "shellStarts": "正在启动 shell。",
     "tabs": {
+      "asks": "正在等待你的回答",
       "add": "新标签页",
       "agents": "智能体",
       "commands": "项目命令",

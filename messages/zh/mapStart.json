@@ -15,6 +15,11 @@
   "openConversation": "打开对话",
   "organizationAsk": "是客户的文档吗？",
   "organizationUse": "用作 FDE 文件夹",
+  "organizationChosen": {
+    "title": "把 {count} 篇文档用作 FDE 资料",
+    "body": "文档会复制到 sources 文件夹，然后打开 “组织”页面。原文档保持不变。",
+    "mapInstead": "改为创建地图"
+  },
   "checking": "正在检查智能体…",
   "connecting": "正在连接 {agent}…",
   "queued": "智能体完成当前工作后就会开始。",
