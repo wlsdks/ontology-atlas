@@ -114,7 +114,8 @@
     "hours": "{minutes, plural, =0 {{hours}時間} other {{hours}時間{minutes}分}}",
     "ago": "{age}前",
     "for": "{age}",
-    "seconds": "{seconds}秒"
+    "seconds": "{seconds}秒",
+    "days": "{days}日"
   },
   "computer": {
     "verdict": {
@@ -1133,7 +1134,6 @@
       "byProject": "プロジェクト",
       "byState": "状態",
       "show": "表示",
-      "resting": "休止中の仕事",
       "waits": "返事を待っています",
       "works": "作業中",
       "rests": "休止中",
@@ -1162,7 +1162,20 @@
       "pickFolder": "フォルダを選択…",
       "notAProject": "このフォルダはプロジェクトとして追加できません。ホームフォルダ全体やシステムのフォルダではなく、プロジェクトのフォルダを選んでください。",
       "clone": "リポジトリをClone…",
-      "newProject": "新しいプロジェクト…"
+      "newProject": "新しいプロジェクト…",
+      "restCount": "休止中のタスク{count}件",
+      "restUnread": "未確認の結果{count}件",
+      "restWaits": "返事待ち{count}件",
+      "justEnded": "たった今終了",
+      "endedAgo": "{age}前に終了",
+      "putAway": "終わったタスクを休止中にまとめる",
+      "putAwayAfter": {
+        "30m": "30分後",
+        "1h": "1時間後",
+        "3h": "3時間後",
+        "1d": "1日後",
+        "never": "まとめない"
+      }
     },
     "newProject": {
       "close": "閉じる",
@@ -1326,7 +1339,11 @@
     "stillHeld": "今回は戻せませんでした。",
     "notKnown": "どう終わったか確認できませんでした。カードを開き直すと今の状態が分かります。",
     "stillListed": "削除は終わりましたが、このコンピューターに記録を残せなかったためリストに残っています。",
-    "noUncommitted": "未コミットのファイルはありません"
+    "noUncommitted": "未コミットのファイルはありません",
+    "putAway": "休止中のタスクにまとめ済み",
+    "keepInList": "リストに残す",
+    "keptInList": "リストに残しています",
+    "mayPutAway": "休止したらまとめる"
   },
   "removal": {
     "press": "作業を削除",

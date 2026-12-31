@@ -114,7 +114,8 @@
     "hours": "{minutes, plural, =0 {{hours}시간} other {{hours}시간 {minutes}분}}",
     "ago": "{age} 전",
     "for": "{age}째",
-    "seconds": "{seconds}초"
+    "seconds": "{seconds}초",
+    "days": "{days}일"
   },
   "computer": {
     "verdict": {
@@ -1133,7 +1134,6 @@
       "byProject": "프로젝트",
       "byState": "상태",
       "show": "목록에 보이기",
-      "resting": "쉬는 작업",
       "waits": "내 답을 기다림",
       "works": "일하는 중",
       "rests": "쉬는 중",
@@ -1162,7 +1162,20 @@
       "pickFolder": "폴더 선택…",
       "notAProject": "이 폴더는 프로젝트로 추가할 수 없어요. 홈 폴더 전체나 시스템 폴더 말고, 프로젝트 폴더를 골라 주세요.",
       "clone": "저장소 Clone…",
-      "newProject": "새 프로젝트 만들기…"
+      "newProject": "새 프로젝트 만들기…",
+      "restCount": "쉬는 작업 {count}개",
+      "restUnread": "안 본 결과 {count}개",
+      "restWaits": "답 기다림 {count}개",
+      "justEnded": "방금 끝남",
+      "endedAgo": "{age} 전 끝남",
+      "putAway": "끝난 작업을 쉬는 작업으로 접기",
+      "putAwayAfter": {
+        "30m": "30분 뒤",
+        "1h": "1시간 뒤",
+        "3h": "3시간 뒤",
+        "1d": "하루 뒤",
+        "never": "접지 않기"
+      }
     },
     "newProject": {
       "close": "닫기",
@@ -1326,7 +1339,11 @@
     "stillHeld": "이번에는 돌려놓지 못했어요.",
     "notKnown": "어떻게 끝났는지 확인하지 못했어요. 이 카드를 다시 열면 지금 상태를 볼 수 있어요.",
     "stillListed": "삭제는 끝났는데, 이 컴퓨터에 기록을 남기지 못해서 목록에 남아 있어요.",
-    "noUncommitted": "커밋 안 한 파일이 없어요"
+    "noUncommitted": "커밋 안 한 파일이 없어요",
+    "putAway": "쉬는 작업에 접어 둠",
+    "keepInList": "목록에 계속 보이기",
+    "keptInList": "목록에 계속 보임",
+    "mayPutAway": "쉬면 접기"
   },
   "removal": {
     "press": "작업 삭제",

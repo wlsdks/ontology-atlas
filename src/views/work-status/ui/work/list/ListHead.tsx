@@ -10,7 +10,7 @@ import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { AddProject } from './AddProject';
-import { hiddenProjects, listGrouping, listShowsOutside, listShowsResting, taskOrder } from './list-view';
+import { hiddenProjects, listGrouping, listShowsOutside, putAwayAfter, taskOrder } from './list-view';
 import type { ProjectGroup } from './project-groups';
 import { Choice } from './SortMenu';
 
@@ -19,7 +19,7 @@ export function ListHead({ projects, onAdd, onNewFolder }: { projects: readonly 
   const t = useTranslations('workStatus.startWork');
   const { open, setOpen, ref } = useDismissibleMenu({ closeOnFocusAway: true });
   const grouping = listGrouping.use();
-  const showsResting = listShowsResting.use();
+  const putsAway = putAwayAfter.use();
   const showsOutside = listShowsOutside.use();
   const order = taskOrder.use();
   const hidden = hiddenProjects.use();
@@ -49,8 +49,10 @@ export function ListHead({ projects, onAdd, onNewFolder }: { projects: readonly 
             <div role="separator" className={menuRule('app')} />
           </>
         ) : null}
+        <GroupLabel>{t('list.putAway')}</GroupLabel>
+        {putAwayAfter.values.map((after) => <Choice key={after} role="menuitemradio" isOn={putsAway === after} onPress={() => putAwayAfter.write(after)}>{t(`list.putAwayAfter.${after}`)}</Choice>)}
+        <div role="separator" className={menuRule('app')} />
         <GroupLabel>{t('list.show')}</GroupLabel>
-        <Choice role="menuitemcheckbox" isOn={showsResting} onPress={() => listShowsResting.write(!showsResting)}>{t('list.resting')}</Choice>
         <Choice role="menuitemcheckbox" isOn={showsOutside} onPress={() => listShowsOutside.write(!showsOutside)}>{t('elsewhere')}</Choice>
       </Surface>
     </div>

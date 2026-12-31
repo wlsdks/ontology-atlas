@@ -114,7 +114,8 @@
     "hours": "{minutes, plural, =0 {{hours} 小时} other {{hours} 小时 {minutes} 分钟}}",
     "ago": "{age} 前",
     "for": "{age}",
-    "seconds": "{seconds} 秒"
+    "seconds": "{seconds} 秒",
+    "days": "{days} 天"
   },
   "computer": {
     "verdict": {
@@ -1133,7 +1134,6 @@
       "byProject": "项目",
       "byState": "状态",
       "show": "显示",
-      "resting": "空闲任务",
       "waits": "等待你的答复",
       "works": "工作中",
       "rests": "空闲",
@@ -1162,7 +1162,20 @@
       "pickFolder": "选择文件夹…",
       "notAProject": "无法将此文件夹添加为项目。请选择项目自己的文件夹，而不是整个主文件夹或系统文件夹。",
       "clone": "Clone 仓库…",
-      "newProject": "新建项目…"
+      "newProject": "新建项目…",
+      "restCount": "{count} 个空闲任务",
+      "restUnread": "{count} 个结果未查看",
+      "restWaits": "{count} 个在等你回复",
+      "justEnded": "刚刚结束",
+      "endedAgo": "{age} 前结束",
+      "putAway": "将结束的任务收进空闲任务",
+      "putAwayAfter": {
+        "30m": "30 分钟后",
+        "1h": "1 小时后",
+        "3h": "3 小时后",
+        "1d": "一天后",
+        "never": "不收起"
+      }
     },
     "newProject": {
       "close": "关闭",
@@ -1326,7 +1339,11 @@
     "stillHeld": "这次没能放回。",
     "notKnown": "无法确认结果。重新打开这张卡片可查看当前状态。",
     "stillListed": "内容已删除，但无法在本机写入记录，因此任务仍在列表中。",
-    "noUncommitted": "没有未提交的文件"
+    "noUncommitted": "没有未提交的文件",
+    "putAway": "已收进空闲任务",
+    "keepInList": "保留在列表中",
+    "keptInList": "一直保留在列表中",
+    "mayPutAway": "空闲时收起"
   },
   "removal": {
     "press": "删除任务",

@@ -12,7 +12,7 @@ import type { TaskChangesRead } from '../../model/work/changes-reader';
 import type { LeftInRow } from '../../model/work/left-to-do';
 import { isAnsweredUnseen } from '../../model/work/task-asks';
 import { canGoOn } from '../../model/work/work-desk';
-import { hasEnded, runsElsewhere, useAge, useRoundAge, waitsForPerson, type WorkRow } from '@/widgets/work-monitor';
+import { runsElsewhere, useAge, waitsForPerson, type WorkRow } from '@/widgets/work-monitor';
 import { useAskQuestion } from '../ask/ask-words';
 import type { ListRow } from '@/widgets/work-monitor';
 import { pageAsks } from './answer/page-asks';
@@ -22,11 +22,12 @@ import { LEFT_GLYPH, useLeftWords } from './left/use-left-words';
 import { WaitAge } from './head/WaitingMark';
 import { Lines } from './Lines';
 import { Stem, type StemPlace } from './list/Stem';
+import { isUnseen as isUnseenEnd } from './list/rests/rest-of-row';
 import { askedCommandOf, glyphOf, saysLeft } from './row-line';
 import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { StateGlyph } from './StateGlyph';
 import { TaskState, type TaskSpell } from './TaskState';
-import { useAgeAt } from './use-age-at';
+import { useAgeAt, useRoundAgeAt } from './use-age-at';
 import { useRename } from './use-rename';
 import { FOCUS_CLASS, rowClass, rowOnGroundClass, rowPressClass } from './work-classes';
 
@@ -88,18 +89,19 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
   const offersGoOn = task !== null && !waits && !continuesThere && canGoOn(task) && !runsElsewhere(task, session);
   const cameWords = useRowWords(came?.says ?? null, nowMs);
   const isUnread = came?.isUnread === true;
-  const isUnseen = came ? isUnread : task !== null && !hasEnded(task) && spell.doing === 'rests' && !spell.isReopened && session?.agent.state === 'finished';
+  const isUnseen = task ? isUnseenEnd({ task, session, spell, came }) : isUnread;
   const agentGlyph = came?.glyph ?? glyphOf(task, session, spell, stands);
   const restsWell = task !== null && !waits && !isStopping && saysLeft(task, { came, glyph: agentGlyph, stands, isReopened: spell.isReopened });
   const left = restsWell ? leftThere : null;
   const leftWords = useLeftWords(left);
-  const glyph = waits ? 'waits' : left ? LEFT_GLYPH[left.is] : agentGlyph;
+  // What nobody looked at is news before what is left of it.
+  const glyph = waits ? 'waits' : left && !isUnread ? LEFT_GLYPH[left.is] : agentGlyph;
   const heardAskedAt = stands?.is === 'waits' ? stands.ask?.askedAt : null;
   const askedAtMs = !waits ? null : heardAskedAt ? Date.parse(heardAskedAt) : isWaitListed ? session.agent.ask!.sinceMs : ask?.askedAt ? Date.parse(ask.askedAt) : null;
   const oldStep = oldStepOf(session, nowMs);
   const stillSinceMs = row.kind === 'session' ? stillSinceOf(row.session) : null;
   const restedAtMs = left ? (came?.ageOfMs ?? (came?.says && 'atMs' in came.says ? came.says.atMs : null) ?? (stands?.is === 'done' ? stands.atMs : null) ?? (session?.agent.line.kind === 'finished' ? session.agent.line.endedAtMs : null)) : (came?.ageOfMs ?? null);
-  const age = askedAtMs !== null ? <WaitAge sinceMs={askedAtMs} nowMs={nowMs} /> : waits ? null : restedAtMs !== null ? <RowAge sinceMs={restedAtMs} nowMs={nowMs} /> : stillSinceMs !== null ? <StillWords sinceMs={stillSinceMs} nowMs={nowMs} /> : oldStep ? ofAge(oldStep.isRunning ? 'for' : 'ago', { age: ageAt(oldStep.sinceMs, nowMs) }) : null;
+  const age = askedAtMs !== null ? <WaitAge sinceMs={askedAtMs} nowMs={nowMs} /> : waits ? null : restedAtMs !== null ? <EndedAgo sinceMs={restedAtMs} nowMs={nowMs} /> : stillSinceMs !== null ? <StillWords sinceMs={stillSinceMs} nowMs={nowMs} /> : oldStep ? ofAge(oldStep.isRunning ? 'for' : 'ago', { age: ageAt(oldStep.sinceMs, nowMs) }) : null;
   const [isRenaming, setIsRenaming] = useState(false);
   const rename = useRename(row.key);
   const line = useRef<HTMLLIElement>(null);
@@ -138,11 +140,11 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
         } : undefined}
         className={cn('grid min-h-13 grid-cols-[0.875rem_minmax(0,1fr)_auto] content-center items-center gap-x-2.5 gap-y-0.5 py-1.75', rowPressClass, stem && rowOnGroundClass(chosen), stem === 'worktree' && 'pl-1.75')}
       >
-        <span className="grid size-3.5">{glyph ? <StateGlyph glyph={glyph} isQuiet={restsWell ? left === null : came?.isUnread === false} /> : null}</span>
+        <span className="grid size-3.5">{glyph ? <StateGlyph glyph={glyph} isQuiet={restsWell ? !isUnread && left === null : came?.isUnread === false} /> : null}</span>
         <span className={cn('truncate text-body leading-body', isRenaming && 'invisible', (chosen || waits || isUnread) && 'font-[var(--font-weight-emphasis)]', chosen || waits || isUnseen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
         <span className={cn('flex max-w-30 items-center gap-1.5 text-label leading-label tabular-nums', chosen ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>
           {project ? <span className="min-w-0 truncate">{project}</span> : null}
-          {age === null ? null : <span className={cn('flex-none', waits && 'text-[color:var(--color-status-warning)]')}>{age}</span>}
+          {age === null ? null : <span className={cn('flex-none', waits ? 'text-[color:var(--color-status-warning)]' : restedAtMs !== null && 'text-[color:var(--color-text-secondary)]')}>{age}</span>}
         </span>
         <span className={cn('col-start-2 -col-end-1 min-w-0', offersGoOn && 'group-focus-within/row:pr-14 group-hover/row:pr-14')}>
           {rename.refused ? <span role="alert" className="block text-label leading-label text-[color:var(--color-text-primary)]">{rename.refused}</span> : isAskedInFull && waits ? <Asked session={session!} /> : (
@@ -183,9 +185,11 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
   );
 }
 
-
-function RowAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
-  return useRoundAge(sinceMs, nowMs);
+/** When it ended, by the clock of the list. */
+function EndedAgo({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
+  const t = useTranslations('workStatus.startWork.list');
+  const age = useRoundAgeAt()(sinceMs, nowMs);
+  return age === null ? t('justEnded') : t('endedAgo', { age });
 }
 
 /** From here on a step's age says something: under it an agent is simply at work. */

@@ -70,9 +70,14 @@ on the right, under
   else work, and is marked while the open row is one of its own. **+** starts a task in it. Inside a
   project the agents of its own folder stand first, then who waits. Each row names the
   account of its agent, or the agent where it has one account alone. **Arrange list** groups by project or by state,
-  puts who waits or the newest task first, and hides projects, the resting tasks or the agents of other terminals; the choice is
+  puts who waits or the newest task first, and hides projects or the agents of other terminals; the choice is
   kept on this computer. A hidden project comes back while a task in it waits or is open. The list's right edge drags it from 240 to 420 px, as far as the terminal keeps its 80 columns, and a double press gives the usual 280 back. A stopped row says how long ago, where
   that was seen, and an agent at work since when its newest step runs or is over, from five minutes on.
+- **Resting tasks.** A task that ended says so in its row ("just ended", "12 min ago"). An hour later it goes into one line at the end of its project, **7 resting tasks**, which says how many results nobody
+  has looked at and opens in place, the newest first, each with its age and the files not committed. A single one stands as a low row without the line; grouped by state one line ends **Resting**.
+  **Put ended tasks away** in **Arrange list** sets 30 minutes, an hour, 3 hours, a day or never. For a result nobody looked at the time counts from when the list was first seen with it, and nothing moves
+  while the pointer or the keyboard is in the list or another window is in front. The open task, one that waits, one with a server or a command running and one that failed unread stay in full.
+  **Keep in list** in a task's card keeps it there for good, and **Put away at rest** lets it go again.
 - **Folders in the list.** A person sorts projects into folders of their own (in-house, experiments): right-click, `⇧F10` or the menu key on a project moves it to a folder, a new one or out;
   **New folder** also stands in the list's options, and a project is dragged in and out or moved with `⌥↑` and `⌥↓`. A folder is a dark box around its projects, after those in none. Its name folds it
   to one row with up to four of their icons, how many there are and how many agents in it wait, or else work; `F2` renames it, and removing it leaves its projects. Folders are kept on this computer
