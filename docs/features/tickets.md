@@ -54,7 +54,9 @@ same in the list and at the head of the opened ticket. Nobody sets it.
   change does not count. The same rule gives the panel its number and the Wiki its *From
   tickets*. Where the search stands, the concept's name now leads back to the map and the
   cross brings the whole list back beside the ticket that is open. **Tickets** in the rail
-  always opens the whole list.
+  always opens the whole list. Where the page has room for the list or a ticket alone, the
+  list stands first until one is chosen, and the button that brings it back says **This
+  concept's tickets** with their number. A read that fails is said there and tried again.
 - At its foot stand **Work without a ticket** and **Left again and again**, each
   with its number, and neither where there is nothing.
 - `↑` and `↓` walk the rows, `Enter` opens one, `Esc` ends the search.

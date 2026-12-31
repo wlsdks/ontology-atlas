@@ -39,7 +39,7 @@ let stamp = 0;
 const asked = { settled: [] as string[], opened: [] as string[], written: [] as unknown[] };
 
 /** One repository's tickets as Rust keeps them: a removed one is gone from the list until it is put back. */
-function shop(rows: TicketRow[], { rule = RULE, unread = null, opened = {}, groups = [], older = [], settles = true, about = {}, written = Promise.resolve(), withoutTicket = [] }: { withoutTicket?: BranchWithoutTicket[]; rule?: TicketsRuleOutput; unread?: TicketsUnread | null; opened?: Partial<OpenedTicket>; groups?: LeftGroup[]; /** Finished ones the list leaves out. */ older?: TicketRow[]; settles?: boolean; /** The numbers Rust finds about a concept, by its slug. */ about?: Record<string, string[]>; /** Until this, a ticket is still being written. */ written?: Promise<void> } = {}) {
+function shop(rows: TicketRow[], { rule = RULE, unread = null, opened = {}, groups = [], older = [], settles = true, about = {}, isAboutUnread = false, written = Promise.resolve(), withoutTicket = [] }: { withoutTicket?: BranchWithoutTicket[]; rule?: TicketsRuleOutput; unread?: TicketsUnread | null; opened?: Partial<OpenedTicket>; groups?: LeftGroup[]; /** Finished ones the list leaves out. */ older?: TicketRow[]; settles?: boolean; /** The numbers Rust finds about a concept, by its slug. */ about?: Record<string, string[]>; isAboutUnread?: boolean; /** Until this, a ticket is still being written. */ written?: Promise<void> } = {}) {
   stamp += 1;
   const removed = new Set<string>();
   const listed = () => rows.filter(({ number }) => !removed.has(number));
@@ -52,6 +52,7 @@ function shop(rows: TicketRow[], { rule = RULE, unread = null, opened = {}, grou
       return row ? { kind: 'open', ticket: openedOf({ row, asked: row.title, ...opened }) } : { kind: 'gone' };
     },
     tickets_search: ({ part }) => {
+      if (isAboutUnread) return { kind: 'unread', why: 'unreadable' };
       const numbers = part?.kind === 'concept' ? (about[part.slug] ?? []) : [];
       return { kind: 'read', rows: [...listed(), ...older].filter(({ number }) => numbers.includes(number)).map((row) => ({ kind: 'ticket', row })), hasMore: false, isStillReading: false };
     },
@@ -406,6 +407,26 @@ describe('the tickets about one concept', () => {
     expect(await screen.findByText(en.tickets.place.none)).toBeTruthy();
     expect(openedNumber()).toBe('T-5');
     expect(numbers()).toEqual([]);
+  });
+
+  it('stand first where the page has room for one thing alone, under their own name and number, until one is chosen', async () => {
+    shop(rows, { older: [old], about: { 'capabilities/pay': ['T-4', 'T-1'] } });
+    await show('/en/tickets/?place=capabilities/pay', mapped);
+    await waitFor(() => expect(numbers()).toEqual(['T-4', 'T-1']));
+    const button = screen.getByTestId('page-list-button');
+    expect(button).toHaveTextContent("This concept's tickets2");
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByTestId('ticket-row-T-1'));
+    await waitFor(() => expect(button).toHaveAttribute('aria-pressed', 'false'));
+  });
+
+  it('that cannot be read say so, and no other ticket stands in for them', async () => {
+    shop(rows, { isAboutUnread: true });
+    await show('/en/tickets/?place=capabilities/pay', mapped);
+    expect(await screen.findByText(en.tickets.place.failed)).toBeTruthy();
+    expect(screen.queryByText(en.tickets.findFailed)).toBeNull();
+    expect(screen.getByTestId('page-list-button')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('page-list-button')).toHaveTextContent(/^This concept's tickets$/);
   });
 
   it('are named without a way to the map where the map does not have the concept', async () => {

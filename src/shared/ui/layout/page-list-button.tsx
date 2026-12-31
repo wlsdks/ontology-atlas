@@ -9,7 +9,7 @@ import { controlClass } from '../control-class';
 import { Tooltip } from '../hints/tooltip';
 import { ICON_SIZE } from '../tokens/icon-size';
 
-export type PageListName = 'files' | 'commits' | 'hooks' | 'agents' | 'cases' | 'waiting' | 'proposals' | 'kept' | 'conflicts' | 'experiments' | 'tickets' | 'parts' | 'unknowns' | 'settled';
+export type PageListName = 'files' | 'commits' | 'hooks' | 'agents' | 'cases' | 'waiting' | 'proposals' | 'kept' | 'conflicts' | 'experiments' | 'tickets' | 'ticketsOfConcept' | 'parts' | 'unknowns' | 'settled';
 
 /** In the title bar of a page too narrow for its list and its content: what the list holds, and the press that brings it. */
 export function PageListButton({ list, name, count, controls, alarm = null, foldsAt = 'fold' }: {

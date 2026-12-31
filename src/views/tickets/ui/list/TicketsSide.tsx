@@ -121,7 +121,7 @@ export function TicketsSide({ place, root, map, list, groups, opened, view, isSt
         {!isSearching ? <LiveTicketList groups={groups} {...rows} after={list.older > 0 ? t('older', { count: list.older }) : null} /> : found ? <TicketList groups={found} {...rows} /> : null}
         {isSearching ? (
           <p role="status" data-testid="tickets-found" className={cn(LIST_SAYS, 'pt-4')}>
-            {search.hasFailed ? t('findFailed') : search.rows?.length === 0 && !search.isStillReading ? none : search.isStillReading ? t('findGoesOn') : null}
+            {search.hasFailed ? t(place ? 'place.failed' : 'findFailed') : search.rows?.length === 0 && !search.isStillReading ? none : search.isStillReading ? t('findGoesOn') : null}
             {search.hasMore ? <TextPress onClick={search.readMore}>{t('findMore')}</TextPress> : null}
           </p>
         ) : null}

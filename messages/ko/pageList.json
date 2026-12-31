@@ -11,6 +11,7 @@
   "experiments": "실험 기록",
   "parts": "코드의 부분",
   "tickets": "열린 티켓",
+  "ticketsOfConcept": "이 개념의 티켓",
   "unknowns": "모르는 것",
   "show": "대화는 그대로 두고 목록 보기",
   "hide": "목록 닫기",

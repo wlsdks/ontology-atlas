@@ -9,10 +9,13 @@ import { countedOver, ticketFakes, type PlantedTickets } from "./ticket-fakes";
 /** From a concept on the map to the tickets about it and to the Wiki's page of its code, and back. */
 
 const CANCEL = "capabilities/order-cancel";
+/** The smallest window, which has room for the list or for a ticket. */
+const SMALLEST = { width: 1040, height: 720 };
+const ABOUT = ["T-20", "T-12"];
 const DAY_MS = 86_400_000;
 
 /** T-12 changed a file of the concept and was merged ten days ago, T-20 names the concept, and T-22 names all of `src/`. */
-function plant(planted: PlantedTickets) {
+function plant(planted: PlantedTickets, about: string[]) {
   const named = planted.opened["T-20"];
   if (planted.list.kind !== "read" || named?.kind !== "open") throw new Error("the shop's tickets are read");
   const { list } = planted;
@@ -24,17 +27,17 @@ function plant(planted: PlantedTickets) {
   planted.opened["T-12"] = old;
   list.rows.push({ kind: "ticket", row: old.ticket.row });
   for (const read of list.rows) if (read.kind === "ticket" && read.row.number === "T-22") read.row.places = [{ kind: "path", path: "src/" }];
-  planted.about = { [CANCEL]: ["T-20", "T-12"] };
+  planted.about = { [CANCEL]: about };
 }
 
-async function openConcept(page: Page, hasGit = true) {
-  await page.setViewportSize({ width: 1512, height: 949 });
+async function openConcept(page: Page, { hasGit = true, about = ABOUT, size = { width: 1512, height: 949 } } = {}) {
+  await page.setViewportSize(size);
   const files = storefrontSampleFiles();
   const note = `${CANCEL}.md`;
   files[note] = files[note]!.replace("\ndomain:", "\npath: src/orders/cancel.ts\ndomain:");
   await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true, vaultPick: DESKTOP_VAULT_ROOT, folders: { [DESKTOP_VAULT_ROOT]: files } });
   const planted = shopTickets(Date.now());
-  plant(planted);
+  plant(planted, about);
   if (!hasGit) planted.list = { kind: "unread", why: "no-repository" };
   await fakeOperations(page, {
     ...ticketFakes(countedOver(planted, files)).fakes,
@@ -96,10 +99,46 @@ test("a concept leads to the Wiki's page of its code, which has the lines both t
 });
 
 test("without Git a concept leads to the page that connects the code, and says nothing of tickets", async ({ page }) => {
-  await openConcept(page, false);
+  await openConcept(page, { hasGit: false });
   await expect(page.getByTestId("map-detail-panel-links")).toHaveText("Why it is this way");
   await page.getByTestId("map-detail-panel-why").click();
   await expect(page.getByRole("button", { name: "Connect code folder" })).toBeVisible();
   await page.goBack();
   await expect(page.getByTestId("map-detail-panel-links")).toHaveText("Why it is this way");
+});
+
+test("in the smallest window the concept's tickets are listed before one is opened, and the way back holds them all", async ({ page }) => {
+  await openConcept(page, { size: SMALLEST, about: ["T-24", "T-22", ...ABOUT] });
+  await page.getByTestId("map-detail-panel-tickets").click();
+  await expect(rows(page)).toHaveCount(4);
+  await expect(page.getByTestId("ticket-row-T-12")).toBeInViewport();
+  await expect(opened(page)).toBeHidden();
+  await expect(page.getByTestId("ticket-branch"), "the title bar tells of no ticket that is not shown").toHaveCount(0);
+
+  await page.getByTestId("ticket-row-T-12").click();
+  await expect(opened(page)).toBeVisible();
+  await expect(opened(page)).toHaveAttribute("data-ticket", "T-12");
+  await expect(page.getByTestId("ticket-branch")).toBeVisible();
+  const back = page.getByTestId("page-list-button");
+  await expect(back).toHaveText("This concept's tickets4");
+  await expect(back).toBeFocused();
+  await back.click();
+  await expect(rows(page)).toHaveCount(4);
+
+  await page.getByTestId("tickets-place-all").click();
+  await expect(page.getByTestId("ticket-row-T-23")).toBeVisible();
+  await expect(page.getByTestId("tickets-find")).toBeFocused();
+  await expect(opened(page)).toBeHidden();
+  await page.goBack();
+  await expect(page.getByTestId("map-detail-panel")).toContainText("Order Cancellation");
+});
+
+test("in the smallest window a concept without tickets says so, and the cross brings the whole list", async ({ page }) => {
+  await openConcept(page, { size: SMALLEST, about: [] });
+  await page.goto(`/en/tickets/?place=${CANCEL}`);
+  await expect(page.getByTestId("tickets-found")).toHaveText("No ticket is about this concept.");
+  await expect(opened(page)).toBeHidden();
+  await page.getByTestId("tickets-place-all").click();
+  await expect(page.getByTestId("ticket-row-T-24")).toBeInViewport();
+  await expect(page.getByTestId("tickets-find")).toBeFocused();
 });
