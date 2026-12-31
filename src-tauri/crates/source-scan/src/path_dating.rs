@@ -94,8 +94,9 @@ pub(crate) fn one_utc_form(committed_at: &str) -> String {
 /// The paths are asked in small groups of neighbours, each a walk of its own with its own window, so a
 /// busy file takes no room from a quiet one of another group.
 ///
-/// Known limit: where both sides of a merge made the same change, the date of a path can depend on
-/// which paths are asked with it, because Git drops a side that adds nothing to the asked paths.
+/// Known limit: Git leaves out a side of a merge only when that adds nothing to any path of a group. So
+/// where a merge took one side of a path and both sides had changed it, its date can depend on which
+/// paths are asked with it. A date carried on (`carry_dates`) is always the one of the path alone.
 pub fn date_paths(
     repository: &Repository,
     from: Option<&CommitId>,

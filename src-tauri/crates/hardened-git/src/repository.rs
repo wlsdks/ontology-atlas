@@ -552,15 +552,16 @@ impl Repository {
     ) -> Result<Option<(CommitId, String)>, GitReadError> {
         let args = [
             "log",
+            "--stdin",
             "--max-count=1",
             "--no-merges",
             "--format=%H %cI",
             "--no-renames",
-            from.as_str(),
-            "--",
-            path.as_str(),
         ];
-        let printed = self.succeeded_read(&args)?.stdout_text();
+        // Never an argument: on macOS Git composes the letters of one, and finds no name a commit
+        // holds decomposed.
+        let asked = format!("{}\n--\n{}\n", from.as_str(), path.as_str());
+        let printed = self.history_read(&args, &asked)?;
         Ok(printed
             .trim()
             .split_once(' ')

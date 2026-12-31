@@ -33,6 +33,12 @@ pub struct Change<'a> {
     pub path: &'a str,
 }
 
+impl Change<'_> {
+    pub(crate) fn takes_away(&self) -> bool {
+        self.mode == "000000"
+    }
+}
+
 /// Reads what `git log` with [`LOG_OPTIONS`] printed. A path is the whole token behind its line, so a
 /// name may hold a tab, a quote or [`COMMIT_START`]. `None` for a text of another shape.
 pub fn steps_in(printed: &str) -> Option<Vec<Step<'_>>> {

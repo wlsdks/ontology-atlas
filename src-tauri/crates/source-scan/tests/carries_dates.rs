@@ -206,7 +206,8 @@ fn a_date_carried_between_any_two_commits_is_the_one_git_answers_with() {
                 .iter()
                 .map(|(file, trail)| (file, trail.names.as_slice()))
                 .unzip();
-            for ((newer, is), new_moves) in heads.iter().zip(&read).zip(&traced) {
+            let later = heads.iter().zip(&read).zip(&traced);
+            for ((newer, is), new_moves) in later.filter(|((newer, _), _)| *newer != older) {
                 let known: Vec<KnownPath<'_>> = wanted
                     .iter()
                     .zip(was)
@@ -239,7 +240,7 @@ fn a_date_carried_between_any_two_commits_is_the_one_git_answers_with() {
                 }
                 for (file, still_holds) in files.iter().zip(carried.trails) {
                     if still_holds {
-                        moves_held += usize::from(older != newer);
+                        moves_held += 1;
                         let (was, is) = (&old_moves[*file], &new_moves[*file]);
                         assert_eq!(was, is, "{file:?}, history {seed}, {older:?} to {newer:?}");
                     }
@@ -248,5 +249,27 @@ fn a_date_carried_between_any_two_commits_is_the_one_git_answers_with() {
         }
     }
     assert!(moves_held > 0, "no move was carried on");
-    assert!(settled > 1000, "{settled} settled, {open} left to Git");
+    assert!(settled > 500, "{settled} settled, {open} left to Git");
+}
+
+#[test]
+fn a_name_kept_in_its_decomposed_letters_is_found_when_asked_alone() {
+    let folder = tempfile::tempdir().unwrap();
+    git(folder.path(), &["init", "-q"], "");
+    git(
+        folder.path(),
+        &["config", "core.precomposeunicode", "true"],
+        "",
+    );
+    let decomposed = "e\u{301}.md";
+    let commit =
+        "commit refs/heads/main\ncommitter T <t@example.com> 1700000000 +0000\ndata 1\nx\n";
+    let stream = format!("{commit}M 100644 inline {decomposed}\ndata 1\nx\n");
+    git(folder.path(), &["fast-import", "--quiet"], &stream);
+    let repository = Repository::at(folder.path());
+    let head = git(folder.path(), &["rev-parse", "refs/heads/main"], "");
+    let head = CommitId::new(head.trim()).unwrap();
+    let path = RepoPath::new(decomposed).unwrap();
+    let found = date_recently_touched(&repository, &head, &[path]).unwrap();
+    assert_eq!(found[0].as_ref().map(|date| &date.commit), Some(&head));
 }

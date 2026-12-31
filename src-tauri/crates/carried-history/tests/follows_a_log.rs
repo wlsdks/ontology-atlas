@@ -107,3 +107,13 @@ fn a_name_that_looks_like_a_commit_stays_a_name_and_another_text_is_refused() {
     assert_eq!(steps_in(&log).expect("a log")[0].changes[0].path, "\u{1e}x");
     assert_eq!(steps_in("fatal: not a log\0"), None);
 }
+
+#[test]
+fn a_file_a_merge_took_away_is_left_to_git_for_a_folder_may_stand_there() {
+    let log = [
+        "new main side | a=- a/x=both",
+        "main old | a=ours",
+        "side old | a=- a/x=theirs",
+    ];
+    assert_eq!(newest(&log, "a"), "Unknown");
+}

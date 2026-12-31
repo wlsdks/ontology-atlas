@@ -449,8 +449,9 @@ become overlapping pairs, so a Korean term is found inside a word that carries
 a particle. The palette reads only the hit files to show their matching lines.
 
 What the app read of the Git history behind the folder is one entry of `search.sqlite`'s `meta`
-(`vault-index::kept_history`): paths, commit ids and commit times, never an author or a message, with the
-state of the history they were read at. The next run of the app takes it up and asks Git only about the
+(`vault-index::kept_history`): the repository's folder, the paths of the folder's own notes and of the code
+they cite, the ids of the contents a note had, commit ids and commit times, never an author or a message,
+with the state of the history they were read at. The next run of the app takes it up and asks Git only about the
 commits since (`document-recheck/src/kept_dates.rs`). An entry, and not a file, so that whatever ends
 an index ends it too, in an older build as well.
 

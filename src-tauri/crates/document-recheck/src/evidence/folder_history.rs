@@ -42,6 +42,8 @@ pub struct FolderHistory {
 /// The history of the repository one source's code is in.
 struct CodeHistory {
     repo_root: PathBuf,
+    /// Where the folder's notes stand in it; `None` in a repository they only cite.
+    notes_below: Option<RepoPath>,
     /// What `kept_dates` knows it by; `None` when nothing read under it may be kept.
     history: Option<u64>,
 }
@@ -108,6 +110,7 @@ fn connected_history(
     }
     let history = CodeHistory {
         repo_root: places.repo_root,
+        notes_below: None,
         history: under.history,
     };
     Ok(Some((code, Some(history))))
@@ -262,6 +265,7 @@ impl EvidencePlaces {
             facts,
             code: vec![Some(CodeHistory {
                 repo_root: self.repo_root.clone(),
+                notes_below: self.vault.clone(),
                 history: under.history,
             })],
         }
@@ -285,6 +289,23 @@ impl FolderHistory {
     pub(crate) fn is_of(&self, root: &Path) -> bool {
         let read = self.code.iter().flatten();
         read.into_iter().any(|code| code.repo_root == root)
+    }
+
+    /// Where the folder's notes stand in the repository at `root`.
+    pub(crate) fn notes_below(&self, root: &Path) -> Option<&RepoPath> {
+        let read = self.code.iter().flatten();
+        let mut here = read.filter(|code| code.repo_root == root);
+        here.find_map(|code| code.notes_below.as_ref())
+    }
+
+    /// By repository, the paths asked as code.
+    pub(crate) fn cited(&self) -> impl Iterator<Item = (PathBuf, HashSet<RepoPath>)> {
+        let sources = self.facts.code.iter().zip(&self.code);
+        sources.filter_map(|(facts, history)| {
+            let asked = facts.cited.keys();
+            let asked = asked.filter_map(|raw| Some(EvidencePlaces::code(raw)?.resolved));
+            Some((history.as_ref()?.repo_root.clone(), asked.collect()))
+        })
     }
 
     /// Dates `documents`, paths under the granted folder `root`, and `cited`: per source, the paths

@@ -255,8 +255,8 @@ pub struct KeptDates {
     repositories: Mutex<Vec<KeptRepository>>,
     /// Held while dates are carried on, so that another ask waits for them instead of walking too.
     carrying: Mutex<()>,
-    /// The folders whose written dates were looked for.
-    recalled: Mutex<HashSet<PathBuf>>,
+    /// The folders whose written dates were looked for, and what each cites, by repository.
+    folders: Mutex<HashMap<PathBuf, HashMap<PathBuf, HashSet<RepoPath>>>>,
     last_id: AtomicU64,
     max_paths: usize,
     max_bytes: usize,
@@ -273,7 +273,7 @@ impl KeptDates {
         Self {
             repositories: Mutex::default(),
             carrying: Mutex::default(),
-            recalled: Mutex::default(),
+            folders: Mutex::default(),
             last_id: AtomicU64::new(0),
             max_paths,
             max_bytes,
@@ -283,16 +283,18 @@ impl KeptDates {
     /// Takes up what an earlier run of the app wrote down for `folder`, once: `read` gives the text of
     /// [`Self::write_down`]. A repository read since is left as it is.
     pub fn recall(&self, folder: &Path, read: impl FnOnce() -> Option<String>) {
-        let mut recalled = self.recalled.lock().unwrap_or_else(PoisonError::into_inner);
-        if !recalled.insert(folder.to_path_buf()) {
+        let mut folders = self.folders.lock().unwrap_or_else(PoisonError::into_inner);
+        if folders.contains_key(folder) {
             return;
         }
+        let cites = folders.entry(folder.to_path_buf()).or_default();
         let Some(text) = read() else {
             return;
         };
         let found = on_disk::read(&text, || self.new_id());
         let mut repositories = self.locked();
         for kept in found {
+            cites.insert(kept.root.clone(), kept.code.keys().cloned().collect());
             let is_new = repositories.iter().all(|other| other.root != kept.root);
             if is_new && repositories.len() < MAX_KEPT_REPOSITORIES {
                 repositories.push(kept);
@@ -300,11 +302,21 @@ impl KeptDates {
         }
     }
 
-    /// Hands `write` what is kept of the repositories `history` was read from, when any of it is newer
-    /// than what was last written. `write` answers whether it kept them; if not, the next read hands
-    /// them over again.
-    pub fn write_down(&self, history: &FolderHistory, write: impl FnOnce(&str) -> bool) {
+    /// Hands `write` what is kept of the notes of `folder` and the code they cite, when any of the
+    /// repositories `history` was read from holds more than was last written. Nothing of another folder
+    /// of the same repository is in it. `write` answers whether it kept them; if not, the next read
+    /// hands them over again.
+    pub fn write_down(
+        &self,
+        folder: &Path,
+        history: &FolderHistory,
+        write: impl FnOnce(&str) -> bool,
+    ) {
         let (text, handed) = {
+            let mut folders = self.folders.lock().unwrap_or_else(PoisonError::into_inner);
+            let cites = folders.entry(folder.to_path_buf()).or_default();
+            // A read of the notes alone names no code, and what the folder cites stays.
+            cites.extend(history.cited().filter(|(_, cited)| !cited.is_empty()));
             let mut repositories = self.locked();
             let mut read_from: Vec<&mut KeptRepository> = repositories
                 .iter_mut()
@@ -316,7 +328,11 @@ impl KeptDates {
             for kept in &mut read_from {
                 kept.is_unwritten = false;
             }
-            let text = on_disk::written(read_from.iter().map(|kept| &**kept));
+            let text = on_disk::written(read_from.iter().map(|kept| on_disk::Share {
+                kept,
+                notes_below: history.notes_below(&kept.root),
+                cites: cites.get(&kept.root),
+            }));
             let handed: Vec<PathBuf> = read_from.iter().map(|kept| kept.root.clone()).collect();
             (text, handed)
         };
@@ -387,6 +403,8 @@ impl KeptDates {
             repositories.remove(at)
         };
         match older.carried_to(repository, state, self.new_id()) {
+            // Read while a graft or a replacement ref came and went, it may be of another history.
+            Ok(_) if repository.history_state().ok().as_ref() != Some(state) => {}
             Ok(carried) => self.locked().push(carried),
             Err(error) => log::info!("dates are read anew: {error}"),
         }

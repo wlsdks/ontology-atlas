@@ -4,7 +4,7 @@ doc_type: improvement
 status: current
 area: git
 date: 2026-12-31
-result: "the first look after a new commit went from 1,301 to 63 ms"
+result: "the first look after a new commit went from 1,274 to 33 ms"
 ---
 
 # Dates from Git are carried from one commit to the next
@@ -20,25 +20,27 @@ repository the walk takes 1.2 to 1.5 seconds, and agents commit many times an ho
 
 After a new commit only the commits in between are read, in one `git log`. For each path we follow the
 same way through merges that Git follows, and so know whether its last change is one of them. If it is not,
-the old answer stands. Where a merge wrote something neither side had, we do not guess: that path is
-asked by itself. The rule is `src-tauri/crates/carried-history`, which knows nothing of Atlas.
+the old answer stands. Where a merge wrote something neither side had, or took a file away, we do not
+guess: that path is asked by itself. The rule is `src-tauri/crates/carried-history`, which knows nothing of Atlas.
 
 When the app closes, the answers stay in the folder's index (`src-tauri/crates/vault-index/src/kept_history.rs`),
-about 110 KB here, and the next start begins from them.
+about 110 KB here, and the next start begins from them. Each folder keeps only its own notes and the code
+they cite, so deleting its index leaves nothing of it in a neighbour's.
 
 ## What it saved
 
-Release build, 436 paths, one Mac, other work running, 31 December 2026; one run for each row:
+Release build, 436 paths, one Mac, other work running, 31 December 2026; the middle of three runs:
 
 | Merges since the last look | Everything read | Carried | Less | After a restart |
 |---|---|---|---|---|
-| 1 | 1,301 ms | 63 ms | 95 % | 31 ms |
-| 3 | 1,473 ms | 153 ms | 90 % | 146 ms |
-| 25 | 1,307 ms | 103 ms | 92 % | 90 ms |
-| 100 | 1,258 ms | 421 ms | 67 % | not measured |
+| 1 | 1,274 ms | 33 ms | 97 % | 28 ms |
+| 3 | 1,271 ms | 140 ms | 89 % | 137 ms |
+| 5 | 1,294 ms | 142 ms | 89 % | 140 ms |
+| 25 | 1,289 ms | 88 ms | 93 % | 85 ms |
+| 100 | 1,296 ms | 385 ms | 70 % | 376 ms |
 
-In an earlier run 5 merges took 196 instead of 1,255 ms, 84 % less. In every run no answer differed
-from the whole read. A question repeated in the server took 1,030 ms before and 118 ms after the
+Three and five merges back lies one note whose conflict a merge resolved; asking for it anew is most of
+that time. In no run did an answer differ from the whole read. A question repeated in the server took 1,030 ms before and 118 ms after the
 answers were first kept (pull request 1807, September 2026).
 
 ## What we compared it with
@@ -50,6 +52,12 @@ answers were first kept (pull request 1807, September 2026).
   of this work, so not built.
 
 ## What it can miss, and when to go back
+
+The whole read asks for 32 paths at a time, and Git may then answer for one of them by way of a side
+that only its neighbours need. Where both sides of a merge had changed a file and one was taken, the
+carried date is the one Git gives for that file alone, and the whole read may name another. It also
+sees past the 3,000 commits the whole read ends at. An independent review built such histories by hand;
+in this repository we found none.
 
 Past 3,000 commits in between, or when a shallow clone, a graft or a replacement ref changed,
 everything is read anew. A new rule for dates must raise `FORMAT` in `kept_dates/on_disk.rs`, or a

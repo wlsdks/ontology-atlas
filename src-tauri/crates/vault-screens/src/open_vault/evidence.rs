@@ -276,7 +276,7 @@ fn read_beginning_where_it_ended(
     });
     let history = read()?;
     if let Some(history) = &history {
-        kept.write_down(history, |text| {
+        kept.write_down(root, history, |text| {
             vault_index::write_kept_history(root, text).unwrap_or_else(|error| {
                 log::info!("the dates are not kept for the next start: {error}");
                 false

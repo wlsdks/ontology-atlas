@@ -160,7 +160,8 @@ impl<'a> Ways<'a> {
                     way.group = None;
                 }
             }
-            [_, second] if is_whole => {
+            // Below a file taken away a folder may stand, which the second parent may have otherwise.
+            [_, second] if is_whole && !change.takes_away() => {
                 way.expected = Some(value);
                 self.send(place, second);
             }

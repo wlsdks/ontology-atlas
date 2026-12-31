@@ -489,12 +489,12 @@ fn another_run_of_the_app_begins_where_this_one_ended() {
     let kept = KeptDates::default();
     let history = read_history(&kept, &folder);
     let mut written = String::new();
-    kept.write_down(&history, |_| false);
-    kept.write_down(&history, |text| {
+    kept.write_down(&folder.root, &history, |_| false);
+    kept.write_down(&folder.root, &history, |text| {
         written = text.to_string();
         true
     });
-    kept.write_down(&history, |_| panic!("nothing was read since"));
+    kept.write_down(&folder.root, &history, |_| panic!("nothing was read since"));
 
     let next_run = |text: &str| {
         let kept = KeptDates::default();
@@ -514,5 +514,44 @@ fn another_run_of_the_app_begins_where_this_one_ended() {
     for unread in ["", "{", &another_format] {
         let (shown, walks) = folder.read(&next_run(unread));
         assert_eq!((shown, walks.len()), (folder.first_read(), 1), "{unread}");
+    }
+}
+
+#[test]
+fn a_folder_leaves_nothing_of_its_neighbour_and_takes_each_name_up_as_it_is() {
+    let scratch = Scratch::new("kept-reads-neighbours");
+    for folder in ["team", " team", "private"] {
+        std::fs::create_dir_all(scratch.work.join(folder)).unwrap();
+        scratch.commit(&format!("{folder}/note.md"), folder);
+        scratch.commit(&format!("{folder}/-dash.ts"), folder);
+    }
+    let folders = ["team", " team", "private"].map(|name| scratch.work.join(name));
+    let (_scope, real) = granted(&[&folders[0], &folders[1], &folders[2]]);
+    let vaults = ["team", " team", "private"].map(|name| format!("{name}/-dash.ts"));
+    let vaults: Vec<Folder> = real
+        .iter()
+        .zip(&vaults)
+        .map(|(root, code)| Folder::of(root, &["note.md"], &[code]))
+        .collect();
+    let kept = KeptDates::default();
+    let histories: Vec<_> = vaults
+        .iter()
+        .map(|each| read_history(&kept, each))
+        .collect();
+    for (vault, history) in vaults.iter().zip(&histories) {
+        let kept = KeptDates::default();
+        read_history(&kept, &vaults[2]);
+        read_history(&kept, vault);
+        let mut written = String::new();
+        kept.write_down(&vault.root, history, |text| {
+            written = text.to_string();
+            true
+        });
+        let is_private = vault.root == vaults[2].root;
+        assert_eq!(written.contains("\"private/"), is_private, "{written}");
+
+        let next = KeptDates::default();
+        next.recall(&vault.root, || Some(written));
+        assert_eq!(vault.read(&next), (vault.first_read(), Walks::new()));
     }
 }

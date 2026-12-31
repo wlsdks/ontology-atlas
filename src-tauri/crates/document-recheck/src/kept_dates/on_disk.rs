@@ -1,7 +1,7 @@
 //! The kept dates as text, so that the app begins where it left off. They are read back as what was
 //! kept at an older commit: the commits since then are asked before any of it is an answer.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -30,8 +30,8 @@ struct Kept {
 struct Repository {
     root: PathBuf,
     head: String,
-    shallow: Vec<u8>,
-    grafts: Vec<u8>,
+    shallow: String,
+    grafts: String,
     replaced: String,
     commits: Vec<(String, String)>,
     /// Each with the bytes it held, where they are known.
@@ -47,10 +47,31 @@ struct Move {
     moved: Option<(Vec<String>, Commit)>,
 }
 
-pub(super) fn written<'a>(repositories: impl Iterator<Item = &'a KeptRepository>) -> String {
+/// What one folder may leave in its index of a repository that other folders are kept from too.
+pub(super) struct Share<'a> {
+    pub(super) kept: &'a KeptRepository,
+    /// Where its notes stand; `None` in a repository it only cites.
+    pub(super) notes_below: Option<&'a RepoPath>,
+    pub(super) cites: Option<&'a HashSet<RepoPath>>,
+}
+
+impl Share<'_> {
+    fn has_note(&self, path: &RepoPath) -> bool {
+        self.notes_below.is_some_and(|folder| {
+            let below = path.as_str().strip_prefix(folder.as_str());
+            *folder == RepoPath::root() || below.is_some_and(|below| below.starts_with('/'))
+        })
+    }
+
+    fn has_code(&self, path: &RepoPath) -> bool {
+        self.cites.is_some_and(|cites| cites.contains(path))
+    }
+}
+
+pub(super) fn written<'a>(shares: impl Iterator<Item = Share<'a>>) -> String {
     let kept = Kept {
         format: FORMAT,
-        repositories: repositories.map(Repository::of).collect(),
+        repositories: shares.filter_map(|share| Repository::of(&share)).collect(),
     };
     serde_json::to_string(&kept).unwrap_or_default()
 }
@@ -91,16 +112,20 @@ fn paths(texts: &[String]) -> Option<Vec<RepoPath>> {
 }
 
 fn path_of(text: &str) -> Option<RepoPath> {
-    if text == RepoPath::root().as_str() {
-        return Some(RepoPath::root());
-    }
-    RepoPath::new(text)
+    // By its parts, as the folders were placed: a name may begin with a space.
+    RepoPath::from_parts(text.split('/'))
 }
 
 impl Repository {
-    fn of(kept: &KeptRepository) -> Self {
+    /// `None` when its shallow file or its grafts are no text.
+    fn of(share: &Share<'_>) -> Option<Self> {
+        let kept = share.kept;
         let mut commits = Commits::default();
-        let documents = kept.documents.iter().map(|(path, date)| {
+        let notes = kept
+            .documents
+            .iter()
+            .filter(|(path, _)| share.has_note(path));
+        let documents = notes.map(|(path, date)| {
             let past = kept.pasts.get(path).map(|past| {
                 past.iter()
                     .map(|held| {
@@ -113,12 +138,14 @@ impl Repository {
             (path.as_str().to_string(), date, past)
         });
         let documents = documents.collect();
-        let code = kept.code.iter().map(|(path, date)| {
+        let code = kept.code.iter().filter(|(path, _)| share.has_code(path));
+        let code = code.map(|(path, date)| {
             let date = date.as_deref().map(|date| commits.place(date));
             (path.as_str().to_string(), date)
         });
         let code = code.collect();
-        let moves = kept.moves.values().map(|kept| Move {
+        let moves = kept.moves.iter().filter(|(path, _)| share.has_code(path));
+        let moves = moves.map(|(_, kept)| Move {
             names: texts(&kept.names),
             moved: kept.moved.as_deref().map(|moved| {
                 let dated = commits.place(&moved.dated);
@@ -127,23 +154,23 @@ impl Repository {
         });
         let moves = moves.collect();
         let (shallow, grafts, replaced) = kept.state.rewritten_parents();
-        Self {
+        Some(Self {
             root: kept.root.clone(),
             head: kept.state.head().as_str().to_string(),
-            shallow: shallow.to_vec(),
-            grafts: grafts.to_vec(),
+            shallow: str::from_utf8(shallow).ok()?.to_string(),
+            grafts: str::from_utf8(grafts).ok()?.to_string(),
             replaced: replaced.to_string(),
             commits: commits.listed,
             documents,
             code,
             moves,
-        }
+        })
     }
 
     /// `None` when a part does not read as what it was written as.
     fn kept(self, id: u64) -> Option<KeptRepository> {
         let head = CommitId::new(&self.head)?;
-        let state = HistoryState::new(head, self.shallow, self.grafts, self.replaced);
+        let state = HistoryState::new(head, self.shallow.into(), self.grafts.into(), self.replaced);
         let commits: Vec<DatingCommit> = self
             .commits
             .into_iter()
