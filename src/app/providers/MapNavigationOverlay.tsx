@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { useNavigate } from '@tanstack/react-router';
 import { useCommittedAddress } from '@/shared/lib/navigation/use-committed-address';
 import { cancelMapNavigation, isBeforeMapPress, useMapNavigationPending } from '@/shared/lib/navigation/map-navigation-pending';
+import { keepCanvasesIn } from '@/shared/lib/map-canvas/release-canvas';
 import { keepScreen, type KeptScreen } from '@/shared/lib/navigation/kept-screen';
 import { isMapCanvasRoute, stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { cn } from '@/shared/lib/cn';
@@ -27,6 +28,14 @@ export function MapNavigationOverlay() {
   // The screen being left stands whole until the map has drawn, also once the map is in its place.
   const kept = useRef<KeptScreen | null>(null);
   const keptHost = useRef<HTMLDivElement>(null);
+  const holdKept = useCallback((host: HTMLDivElement) => {
+    keptHost.current = host;
+    const giveUp = keepCanvasesIn(host);
+    return () => {
+      giveUp();
+      keptHost.current = null;
+    };
+  }, []);
   const pendingId = pending?.id ?? null;
   useLayoutEffect(() => {
     if (pendingId === null) return;
@@ -56,7 +65,7 @@ export function MapNavigationOverlay() {
           : "bottom-[calc(var(--app-status-bar-height,0px)+var(--page-sheet-gap))] right-[max(var(--page-sheet-gap),var(--app-right-dock-width,0px))] top-[var(--app-title-bar-height)] rounded-b-page bg-[color:var(--color-map-ground)]",
         // Over the map's first frame it stands at once; over a screen that waits long it comes in.
         isMapInPlace && "data-[surface-state=entered]:animate-none")}>
-      <div ref={keptHost} inert aria-hidden data-testid="map-navigation-kept" />
+      <div ref={holdKept} inert aria-hidden data-testid="map-navigation-kept" />
       {sceneVisible ? (
         <div className="map-overlay-in relative w-full flex-1 bg-[color:var(--color-canvas)]">
           <MapEntryLoadingScene
