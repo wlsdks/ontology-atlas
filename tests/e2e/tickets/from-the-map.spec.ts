@@ -30,11 +30,11 @@ function plant(planted: PlantedTickets, about: string[]) {
   planted.about = { [CANCEL]: about };
 }
 
-async function openConcept(page: Page, { hasGit = true, about = ABOUT, size = { width: 1512, height: 949 } } = {}) {
+async function openConcept(page: Page, { hasGit = true, hasCode = true, about = ABOUT, size = { width: 1512, height: 949 }, locale = "en", counted = null as Promise<number> | null } = {}) {
   await page.setViewportSize(size);
   const files = storefrontSampleFiles();
   const note = `${CANCEL}.md`;
-  files[note] = files[note]!.replace("\ndomain:", "\npath: src/orders/cancel.ts\ndomain:");
+  if (hasCode) files[note] = files[note]!.replace("\ndomain:", "\npath: src/orders/cancel.ts\ndomain:");
   await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true, vaultPick: DESKTOP_VAULT_ROOT, folders: { [DESKTOP_VAULT_ROOT]: files } });
   const planted = shopTickets(Date.now());
   plant(planted, about);
@@ -44,7 +44,12 @@ async function openConcept(page: Page, { hasGit = true, about = ABOUT, size = { 
     wiki_recent: () => (hasGit ? { kind: "read", recent: [], folders: [], isCut: false } : { kind: "unread", why: "no-repository" }),
     wiki_part: () => ({ kind: "read", lines: 120, filesUnread: 0, reasons: [], repairs: [], rest: [], restCount: 0, isCut: false }),
   });
-  await openMapOnApp(page, `/en/topology/?p=${CANCEL}&guides=off`);
+  if (counted) {
+    await fakeOperations(page, {
+      tickets_search: async () => ({ kind: "read", rows: Array.from({ length: await counted }, (_, at) => ({ kind: "newer", number: `T-${at + 1}` })), hasMore: false, isStillReading: false }),
+    });
+  }
+  await openMapOnApp(page, `/${locale}/topology/?p=${CANCEL}&guides=off`);
   await expect(page.getByTestId("map-detail-panel")).toBeVisible();
 }
 
@@ -144,3 +149,27 @@ test("in the smallest window a concept without tickets says so, and the cross br
   await expect(page.getByTestId("ticket-row-T-24")).toBeInViewport();
   await expect(page.getByTestId("tickets-find")).toBeFocused();
 });
+
+for (const locale of ["en", "ko", "ja", "zh"]) {
+  test(`in ${locale} the tickets of a concept without code come late, move nothing and stand clear of the actions`, async ({ page }) => {
+    let count = (_: number) => {};
+    await openConcept(page, { hasCode: false, size: SMALLEST, locale, counted: new Promise<number>((told) => { count = told; }) });
+    const footer = page.getByTestId("map-detail-panel-footer");
+    const ask = page.getByTestId("map-detail-panel-action-ask-agent");
+    const reach = page.locator('[data-testid="map-detail-panel"] [data-reach-zone]');
+    await expect(ask).toBeVisible();
+    const boxes = async () => Promise.all([footer, ask, reach].map((part) => part.boundingBox()));
+    await expect(async () => {
+      const at = await boxes();
+      expect(await boxes(), "the panel has come to rest").toEqual(at);
+    }).toPass();
+    const before = await boxes();
+    await expect(page.getByTestId("map-detail-panel-tickets")).toHaveCount(0);
+    count(50);
+    const tickets = footer.getByTestId("map-detail-panel-tickets");
+    await expect(tickets).toContainText("50");
+    expect(await boxes()).toEqual(before);
+    const link = (await tickets.boundingBox())!;
+    expect(link.x + link.width, "the link ends before the first action").toBeLessThanOrEqual(before[1]!.x);
+  });
+}

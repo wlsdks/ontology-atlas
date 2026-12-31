@@ -7,7 +7,7 @@ import type { TicketsSearchOutput } from "@/shared/contract/tickets";
 import { invokeOf } from "@/tests/helpers/fake-operations";
 import { waitFor } from "@/tests/helpers/wait-for";
 
-import { ConceptLinks, useTicketsLink } from "./ConceptLinks";
+import { ConceptLinks, TicketsInFooter, useTicketsLink } from "./ConceptLinks";
 import type { ConceptWaysOut } from "./detail-panel-props";
 
 vi.mock("@/shared/ui/routing/link", () => import("@/tests/helpers/address-link"));
@@ -29,7 +29,9 @@ function answers(answer: TicketsSearchOutput) {
 const counted = (count: number): TicketsSearchOutput => ({ kind: "read", rows: Array.from({ length: count }, (_, at) => ({ kind: "newer", number: `T-${at + 1}` })), hasMore: false, isStillReading: false });
 
 function Line({ waysOut, isShown = true }: { waysOut: ConceptWaysOut; isShown?: boolean }) {
-  return <ConceptLinks slug={waysOut.slug} hasWiki={waysOut.hasWikiPage} tickets={useTicketsLink(waysOut, isShown)} above="row" />;
+  const tickets = useTicketsLink(waysOut, isShown);
+  if (waysOut.hasWikiPage) return <ConceptLinks slug={waysOut.slug} tickets={tickets} isBelowNote={false} />;
+  return tickets && <TicketsInFooter slug={waysOut.slug} tickets={tickets} />;
 }
 const show = (more: Partial<ConceptWaysOut> = {}, isShown?: boolean) =>
   render(<Line waysOut={{ slug: "capabilities/pay", hasWikiPage: true, repository: `/shop-${repository}`, map: { openId: 1, revision: 1, look: 0 }, ...more }} isShown={isShown} />, {
@@ -66,8 +68,9 @@ it("says nothing of no tickets, and nothing where there is no Git", async () => 
 it("gives an element, which has no page in the Wiki, the tickets alone", async () => {
   answers({ kind: "read", rows: [], hasMore: true, isStillReading: false });
   show({ hasWikiPage: false });
-  expect(screen.queryByTestId("map-detail-panel-links")).toBeNull();
-  expect(await screen.findByTestId("map-detail-panel-links")).toHaveTextContent(/^Tickets$/);
+  expect(screen.queryByTestId("map-detail-panel-tickets")).toBeNull();
+  expect(await screen.findByTestId("map-detail-panel-tickets")).toHaveTextContent(/^Tickets$/);
+  expect(screen.queryByTestId("map-detail-panel-why")).toBeNull();
 });
 
 it("reads nothing while the panel is closed, and knows a count of before at once", async () => {
@@ -81,4 +84,13 @@ it("reads nothing while the panel is closed, and knows a count of before at once
   second.unmount();
   show();
   expect(screen.getByTestId("map-detail-panel-tickets")).toHaveTextContent("3 tickets");
+});
+
+it("keeps the words it stood with while the panel leaves, also where nobody could count", async () => {
+  invoke.mockImplementation(invokeOf({ tickets_stamp: () => { throw new Error("unread"); } }));
+  const waysOut: ConceptWaysOut = { slug: "elements/till", hasWikiPage: false, repository: `/shop-${repository}`, map: { openId: 1, revision: 1, look: 0 } };
+  const { rerender } = show(waysOut);
+  await screen.findByTestId("map-detail-panel-tickets");
+  rerender(<Line waysOut={waysOut} isShown={false} />);
+  expect(screen.getByTestId("map-detail-panel-tickets")).toHaveTextContent(/^Tickets$/);
 });
