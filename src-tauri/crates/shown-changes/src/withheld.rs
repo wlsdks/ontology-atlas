@@ -5,7 +5,8 @@
 //! or mostly new text once it is committed, an edited one Git was not told of until it is staged,
 //! the second of two edited copies, a rename made by the merge commit itself, and in a stash a
 //! tracked file with an edited copy of what was staged as new under a secret name. The one diff that
-//! leaves the computer has no such limit: it is searched for the secret files' own lines.
+//! leaves the computer has no such limit: it is searched for the secret files' own lines. Its limit is
+//! where it starts: a secret file renamed in a commit before that is an ordinary one here.
 
 use std::collections::{BTreeSet, HashMap};
 use std::fs;
