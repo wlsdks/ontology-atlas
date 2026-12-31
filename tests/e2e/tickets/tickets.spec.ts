@@ -178,6 +178,41 @@ test("by keyboard a linked ticket is read from its name, and Back returns to the
   await expect(row(page, "T-22")).toBeFocused();
 });
 
+/** Makes T-20 of a line of T-14, that of one of T-13, and so on down to T-1. */
+function madeInAChain(planted: PlantedTickets) {
+  const made = planted.opened["T-20"]!;
+  if (made.kind !== "open") throw new Error("T-20 is planted open");
+  const line = made.ticket.left[0]!;
+  made.ticket.from.push({ ticket: "T-14", line: "L1", text: "What T-14 left" });
+  for (let at = 1; at <= 14; at += 1) {
+    const number = `T-${at}`;
+    const by = at === 14 ? "T-20" : `T-${at + 1}`;
+    const from = at === 1 ? [] : [{ ticket: `T-${at - 1}`, line: "L1", text: `What T-${at - 1} left` }];
+    planted.opened[number] = { kind: "open", ticket: { ...made.ticket, row: { ...made.ticket.row, number, title: `Work of ${number}` }, from, left: [{ ...line, text: `What ${number} left`, settled: { kind: "by-ticket", settledAt: new Date().toISOString(), ticket: by } }] } };
+  }
+}
+
+test("Back returns to the row that was pressed in a chain, also once the rows before it come", async ({ page }) => {
+  const { fakes } = await openTickets(page, "?ticket=T-20", madeInAChain);
+  const links = fakes.ticket_links!;
+  let hold: Promise<void> | undefined;
+  await fakeOperations(page, { ...fakes, ticket_links: async (input) => { await hold; return links(input); } });
+  const pressed = linked(page).locator('[data-linked="T-14"]').getByRole("button");
+  await expect(linked(page).locator('[data-linked="T-12"]')).toContainText("Work of T-12");
+  await pressed.press("Enter");
+  await expect(opened(page)).toHaveAttribute("data-ticket", "T-14");
+  let answer = () => {};
+  hold = new Promise<void>((resolve) => { answer = resolve; });
+  await page.goBack();
+  await expect(pressed).toBeFocused();
+  await expect(linked(page).locator('[data-linked="T-12"]')).toHaveCount(0);
+  expect((await inPane(pressed)).isInside).toBe(true);
+  answer();
+  await expect(linked(page).locator('[data-linked="T-12"]')).toContainText("Work of T-12");
+  await expect(pressed).toBeFocused();
+  expect((await inPane(pressed)).isInside).toBe(true);
+});
+
 test("Back to a linked ticket that is in view moves nothing", async ({ page }) => {
   await openTickets(page, "?ticket=T-20", (planted) => madeOfMany(planted, 14));
   await page.setViewportSize({ width: 1440, height: 1800 });

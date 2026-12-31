@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { OpenedTicket, TicketRow, TookUp } from '@/shared/contract/tickets';
@@ -21,6 +21,13 @@ export function LinkedTickets({ ticket, root }: { ticket: OpenedTicket; root: st
   const t = useTranslations('tickets.line');
   const links = useLinkedTickets(root, ticket);
   const { before, after } = linkedRows(ticket, links);
+  const list = useRef<HTMLUListElement>(null);
+  const isAnswered = links !== null;
+  // The first answer puts rows in above the one Back returned to, and a later read moves nobody's page.
+  useLayoutEffect(() => {
+    if (!isAnswered || !list.current?.contains(document.activeElement)) return;
+    document.activeElement?.closest('[data-linked]')?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  }, [isAnswered]);
   const follow = useFollowTicket(ticket.row.number);
   // Kept, so that Back finds the row that was pressed and not the end folded over it.
   const [shows, setShows] = useArrivalMemory(`tickets:linked:${root}:${ticket.row.number}`, { before: false, after: false });
@@ -32,10 +39,10 @@ export function LinkedTickets({ ticket, root }: { ticket: OpenedTicket; root: st
         <MorePress isWhole={shows[side]} onPress={() => setShows({ ...shows, [side]: !shows[side] })}>{t(side, { count: hidden })}</MorePress>
       </li>
     ) : null;
-  const row = (linked: LinkedRow) => <LinkedLine key={linked.number} linked={linked} opened={ticket.row.number} onOpen={follow} />;
+  const row = (linked: LinkedRow) => <LinkedLine key={linked.number} linked={linked} isAnswered={isAnswered} opened={ticket.row.number} onOpen={follow} />;
   return (
     <Part id="ticket-linked" title={t('title')} count={count}>
-      <ul data-testid="ticket-linked">
+      <ul ref={list} data-testid="ticket-linked">
         {more('before', before.length - TICKETS_AT_FIRST)}
         {(shows.before ? before : before.slice(-TICKETS_AT_FIRST)).map(row)}
         <li aria-current="true" data-linked={ticket.row.number} className={cn('py-2.5 text-body-lg leading-body-lg', RULE)}>
@@ -45,7 +52,7 @@ export function LinkedTickets({ ticket, root }: { ticket: OpenedTicket; root: st
         {(shows.after ? after : after.slice(0, TICKETS_AT_FIRST)).map(row)}
         {more('after', after.length - TICKETS_AT_FIRST)}
       </ul>
-      {links?.goesOn ? <p data-testid="ticket-linked-goes-on" className={cn('pt-2.5 text-body leading-body', TERTIARY, RULE)}>{t('goesOn', { count })}</p> : null}
+      {links === 'unread' || links?.goesOn ? <p data-testid="ticket-linked-goes-on" className={cn('pt-2.5 text-body leading-body', TERTIARY, RULE)}>{t('goesOn')}</p> : null}
     </Part>
   );
 }
@@ -74,7 +81,7 @@ function Named({ number, children }: { number: string; children: ReactNode }) {
   );
 }
 
-function LinkedLine({ linked: { number, read, left, tookUp }, opened, onOpen }: { linked: LinkedRow; opened: string; onOpen: (number: string) => void }) {
+function LinkedLine({ linked: { number, read, left, tookUp }, isAnswered, opened, onOpen }: { linked: LinkedRow; isAnswered: boolean; opened: string; onOpen: (number: string) => void }) {
   const t = useTranslations('tickets.line');
   const [isWhole, setWhole] = useState(false);
   const row = read?.kind === 'ticket' ? read.row : null;
@@ -89,7 +96,7 @@ function LinkedLine({ linked: { number, read, left, tookUp }, opened, onOpen }: 
       <FirstLine row={row}>
         {read === null ? <Named number={number}><span className={TERTIARY}>{t('deleted')}</span></Named> : (
           <TextPress lead onClick={() => onOpen(number)} className="min-w-0 flex-1 shrink items-start gap-0 whitespace-normal pt-0.5 text-left text-body-lg leading-body-lg font-normal">
-            <Named number={number}>{row ? row.title : read ? <span className={TERTIARY}>{t('unread')}</span> : null}</Named>
+            <Named number={number}>{row ? row.title : read || isAnswered ? <span className={TERTIARY}>{t('unread')}</span> : null}</Named>
           </TextPress>
         )}
       </FirstLine>

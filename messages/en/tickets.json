@@ -58,7 +58,7 @@
     "after": "{count, plural, one {Show # later ticket} other {Show # later tickets}}",
     "deleted": "Deleted",
     "unread": "Cannot be read",
-    "goesOn": "More tickets are linked. Only the nearest {count, number} can be seen here."
+    "goesOn": "More tickets may be linked than are listed here."
   },
   "seeChanges": "View changes",
   "openInWork": "Open in Work",

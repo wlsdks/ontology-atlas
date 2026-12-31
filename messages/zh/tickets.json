@@ -58,7 +58,7 @@
     "after": "再显示后面的 {count} 张",
     "deleted": "工单已删除",
     "unread": "工单无法读取",
-    "goesOn": "还有更多相关联的工单，这里最多能看到离当前工单最近的 {count, number} 张。"
+    "goesOn": "可能还有更多相关联的工单没有在这里列出。"
   },
   "seeChanges": "查看改动",
   "openInWork": "在工作中打开",

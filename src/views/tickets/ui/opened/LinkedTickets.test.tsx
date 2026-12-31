@@ -80,3 +80,36 @@ it('holds back all but the nearest three on a side', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Show 2 earlier tickets' }));
   expect(shown()).toEqual(['T-1', 'T-2', 'T-3', 'T-4', 'T-5', 'T-50']);
 });
+
+it('presses nothing onto the screen the person has gone on to', async () => {
+  now.answer = () => Promise.resolve(read(linked('T-9'), linked('T-50')));
+  const { router } = await show(madeOf('T-9'));
+  const press = await screen.findByRole('button', { name: /T-9/ });
+  await act(async () => {
+    const left = router.navigate({ href: '/en/library/' });
+    fireEvent.click(press);
+    await left;
+  });
+  await act(async () => router.load());
+  expect(router.latestLocation.href).toBe('/en/library/');
+});
+
+it('says of a ticket it did not come to that it was not read, and that there may be more', async () => {
+  now.answer = () => Promise.resolve({ ...read(linked('T-9'), linked('T-50')), goesOn: true });
+  await show(madeOf('T-8', 'T-9'));
+  await screen.findByText('Work of T-9');
+  expect(linesOf('T-8')).toBe('T-8Cannot be readLeft over: “left by T-8”');
+  expect(screen.getByTestId('ticket-linked-goes-on').textContent).toBe('More tickets may be linked than are listed here.');
+});
+
+it.each([['refuses', () => Promise.reject(new Error('gone'))], ['answers that it could not read', () => Promise.resolve({ kind: 'unread' as const, why: 'unreadable' as const })]])('says the same where the first read %s, until one is answered', async (_, answer) => {
+  now.answer = answer;
+  const { rerender } = await show(madeOf('T-9'));
+  await waitFor(() => expect(linesOf('T-9')).toBe('T-9Cannot be readLeft over: “left by T-9”'));
+  expect(screen.getByTestId('ticket-linked-goes-on')).toBeDefined();
+  now.answer = () => Promise.resolve(read(linked('T-9'), linked('T-50')));
+  now.ticket = madeOf('T-9');
+  await act(async () => rerender());
+  await waitFor(() => expect(linesOf('T-9')).toBe('T-9Work of T-9Working'));
+  expect(screen.queryByTestId('ticket-linked-goes-on')).toBeNull();
+});
