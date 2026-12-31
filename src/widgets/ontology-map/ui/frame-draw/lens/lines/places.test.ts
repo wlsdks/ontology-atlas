@@ -86,6 +86,11 @@ describe("the number of a line within one disc", () => {
 });
 
 describe("a stub to a folder", () => {
+  const eight = [-45, -135, 45, 135, -90, 90, 180, 0];
+  const between = [-22.5, -67.5, -157.5, -112.5, 22.5, 67.5, 157.5, 112.5];
+  const placesAt = (angles: readonly number[]) => angles.flatMap((degrees) => [22, 40].map((length) => ({ degrees, length, box: stubAt(A, degrees, length, 1, HALF).row[0]! })));
+  const litNamesAt = (angles: readonly number[]) => placesAt(angles).map(({ degrees, length, box }) => name(`${degrees}@${length}`, box, true));
+
   it("leaves up and to the right, 22 px long, four px off its disc", () => {
     const { stub, place } = placeStub(A, 1, null, sceneOf([A]), NOTHING)!;
     expect(place).toEqual({ at: "angle", degrees: -45, length: 22 });
@@ -138,27 +143,40 @@ describe("a stub to a folder", () => {
 
   it("puts no number or dash on a concept it does not lead to, and lets go of a place one came under", () => {
     const concept = disc("concept", A.x + 48, A.y - 48, 22);
-    const elsewhere = [-135, 45, 135, -90, 90, 180, 0].flatMap((degrees) => [22, 40].map((length) => name(`${degrees}@${length}`, stubAt(A, degrees, length, 1, HALF).row[0]!, true)));
+    const elsewhere = litNamesAt(eight.slice(1));
     const held = { at: "angle", degrees: -45, length: 40 } as const;
     const crowded = (more: { domains?: string[]; concepts?: string[] }) => sceneOf([A], { dim: [concept], names: elsewhere, ...more });
     expect(placeStub(A, 1, held, crowded({}), NOTHING)!.place).toEqual(held);
-    expect(placeStub(A, 1, held, crowded({ domains: [concept.id] }), NOTHING)).toBeNull();
-    expect(placeStub(A, 1, held, crowded({ concepts: [concept.id] }), NOTHING)).toBeNull();
-    const { from, to } = stubAt(A, -45, 40, 1, HALF);
-    const underDash = { ...concept, x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, r: 3 };
-    expect(placeStub(A, 1, held, sceneOf([A], { dim: [underDash] }), NOTHING)!.place).toEqual(held);
-    expect(placeStub(A, 1, held, sceneOf([A], { dim: [underDash], concepts: [concept.id] }), NOTHING)!.place).not.toEqual(held);
+    expect(placeStub(A, 1, held, crowded({ domains: [concept.id] }), NOTHING)?.place).not.toEqual(held);
+    expect(placeStub(A, 1, held, crowded({ concepts: [concept.id] }), NOTHING)?.place).not.toEqual(held);
+    expect(placeStub(A, 1, null, sceneOf([A], { dim: [{ ...concept, x: A.x, y: A.y, r: 90 }], concepts: [concept.id] }), NOTHING)).toBeNull();
+    const { from, to, row } = stubAt(A, -45, 40, 1, HALF);
+    const underDash = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+    const underNumber = { x: row[0]!.maxX, y: row[0]!.minY };
+    for (const at of [underDash, underNumber]) {
+      const small = { ...concept, ...at, r: 3 };
+      expect(placeStub(A, 1, held, sceneOf([A], { dim: [small] }), NOTHING)!.place).toEqual(held);
+      expect(placeStub(A, 1, held, sceneOf([A], { dim: [small], concepts: [concept.id] }), NOTHING)!.place).not.toEqual(held);
+    }
   });
 
   it("touches a dot only once no angle at either length is free of every dot", () => {
     // A dot stands under every number but the last one tried, which passes a dot at one px and lies on a dim name.
-    const rows = [-45, -135, 45, 135, -90, 90, 180, 0].flatMap((degrees) => [22, 40].map((length) => ({ degrees, length, box: stubAt(A, degrees, length, 1, HALF).row[0]! })));
+    const rows = placesAt([...between, ...eight]);
     const last = rows.at(-1)!;
     const under = rows.slice(0, -1).map(({ degrees, length, box }) => disc(`${degrees}@${length}`, centre(box).x, centre(box).y + 4, 1));
     const beside = disc("beside", centre(last.box).x, last.box.maxY + 2, 1);
     const names = [name("c", last.box, false)];
     expect(placed({ dim: [...under, beside], names })).toEqual({ at: "angle", degrees: 0, length: 40 });
     expect(placed({ dim: [...under, { ...beside, y: last.box.maxY }], names })).toEqual({ at: "angle", degrees: -45, length: 22 });
+  });
+
+  it("tries the angles between only once the eight have failed clear of every disc, before it touches a dot", () => {
+    const dotsUnder = (angles: readonly number[]) => placesAt(angles).map(({ degrees, length, box }) => disc(`${degrees}@${length}`, centre(box).x, centre(box).y, 1));
+    expect(placed({ dim: dotsUnder(eight.slice(0, -1)) })).toMatchObject({ degrees: 0 });
+    expect(between).toContain((placed({ dim: dotsUnder(eight) }) as { degrees: number }).degrees);
+    expect(placed({ dim: dotsUnder([...eight, ...between]) })).toEqual({ at: "angle", degrees: -45, length: 22 });
+    expect(between).toContain((placed({ names: litNamesAt(eight), dim: dotsUnder(between) }) as { degrees: number }).degrees);
   });
 
   it("ends clear of an arrowhead, its dashes too", () => {

@@ -53,6 +53,8 @@ export const STUB_LONG_PX = 40;
 export const STUB_DASH: number[] = [4, 4];
 /** The angles a stub tries: 0 points right, -90 up. */
 export const STUB_ANGLES: readonly number[] = [-45, -135, 45, 135, -90, 90, 180, 0];
+/** The angles halfway between them, for a stub that finds none of those free. */
+export const STUB_ANGLES_BETWEEN: readonly number[] = [-22.5, -67.5, -157.5, -112.5, 22.5, 67.5, 157.5, 112.5];
 export const ROW_GAP_PX = 4;
 
 export const NUMBER_PRESS_PX = 24;

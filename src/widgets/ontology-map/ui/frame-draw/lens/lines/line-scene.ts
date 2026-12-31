@@ -137,8 +137,7 @@ export function numberFits(box: Box, scene: LineScene, { numbers, heads, lines }
   if (scene.names.some((name) => (name.isLit || !overDim) && overlaps(box, name.box))) return false;
   if (scene.litDiscs.some((disc) => touches(kept, disc))) return false;
   if (!overLine && lines.some((path) => arcCrossesBox(path, box))) return false;
-  if (own !== null && scene.meetsDisc(own, (disc) => touches(box, disc))) return false;
-  if (overDim && clearPx === undefined) return true;
+  if (overDim && clearPx === undefined) return own === null || !scene.meetsDisc(own, (disc) => touches(box, disc));
   const clear = grown(box, clearPx ?? 0);
   return !scene.discs().some((disc) => disc.id !== own && touches(clear, disc));
 }
@@ -149,7 +148,6 @@ export function dashFits(a: Point, b: Point, own: string, scene: LineScene, { he
   if (scene.litDiscs.some((disc) => disc.id !== own && gapToSegment(disc, a, b) < disc.r + LIT_DISC_CLEAR_PX)) return false;
   if (heads.some((head) => segmentCrossesBox(a.x, a.y, b.x, b.y, head))) return false;
   if (!overLine && lines.some((path) => pointsOn(path).some((p, k, all) => k > 0 && segmentsCross(all[k - 1]!, p, a, b)))) return false;
-  if (scene.meetsDisc(own, (disc) => gapToSegment(disc, a, b) < disc.r)) return false;
-  if (overDim && clearPx === undefined) return true;
+  if (overDim && clearPx === undefined) return !scene.meetsDisc(own, (disc) => gapToSegment(disc, a, b) < disc.r);
   return !scene.discs().some((disc) => disc.id !== own && gapToSegment(disc, a, b) < disc.r + (clearPx ?? 0));
 }
