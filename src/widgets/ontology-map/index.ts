@@ -13,7 +13,7 @@ export type { FlatDialState, FlatPlacedStore } from './ui/loop/topology-loop-con
 export { FLAT_LINE_BITS } from './flat-graph/attention';
 export type { OntologyMapNode, OntologyMapEdge, } from './ui/OntologyMap';
 export { OntologyMapDetailPanel } from './ui/OntologyMapDetailPanel';
-export type { ConceptReview } from './ui/detail-panel/detail-panel-props';
+export type { ConceptReview, ConceptWaysOut } from './ui/detail-panel/detail-panel-props';
 export { OntologyMapEdgeHoverCard } from './ui/OntologyMapEdgeHoverCard';
 export { DOUBLE_TAP_SLOP_PX, DOUBLE_TAP_WINDOW_MS } from './ui/input/topology-pointer-release';
 export { tellMapRoomMoves } from './interaction/room-moves';

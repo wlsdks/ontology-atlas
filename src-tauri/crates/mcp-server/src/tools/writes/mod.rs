@@ -7,6 +7,7 @@ mod add_concepts;
 mod add_relations;
 mod answer_fields;
 mod concept_effect;
+mod concept_in_tickets;
 mod connect_project_source;
 mod delete_concept;
 mod disconnect_project_source;

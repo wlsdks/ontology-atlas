@@ -19,7 +19,7 @@ const CHANGED_DOT_CLASS = "h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--col
 export function CodeRow({ row }: { row: NonNullable<OntologyMapDetailPanelProps["codeRow"]> }) {
   const t = useTranslations("codeReader");
   return (
-    <div className="px-[var(--map-panel-pad)] pb-3">
+    <div className="px-[var(--map-panel-pad)]">
       <button
         type="button"
         onClick={row.onToggle}

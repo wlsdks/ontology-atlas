@@ -20,7 +20,7 @@ const taskEnds = createTaskEnds({
  * What came of each task. Asked as Work opens, as its list of tasks changes, and as the stream of the tasks'
  * agents tells that one works or rests anew: an end is noted before the stream tells of it.
  */
-export function useTaskEnds(tasks: readonly StartedTask[], standings: Readonly<Record<string, AgentStanding>>): { ends: TaskEnds; settle: typeof taskEnds.settle } {
+export function useTaskEnds(tasks: readonly StartedTask[], standings: Readonly<Record<string, AgentStanding>>): { ends: TaskEnds; settle: typeof taskEnds.settle; /** An answer came since Atlas opened. */ isTold: boolean } {
   const ends = useSyncExternalStore(taskEnds.subscribe, taskEnds.read, taskEnds.read);
   const listed = tasks.map(({ id }) => id).sort().join('\n');
   const stand = Object.values(standings).map(({ terminal, stands, turnEndedAt }) => `${terminal} ${stands} ${turnEndedAt ?? ''}`).sort().join('\n');
@@ -32,5 +32,5 @@ export function useTaskEnds(tasks: readonly StartedTask[], standings: Readonly<R
   useEffect(() => {
     if (hasUnnamed) void workDesk.refresh();
   }, [hasUnnamed, stand]);
-  return { ends, settle: taskEnds.settle };
+  return { ends, settle: taskEnds.settle, isTold: taskEnds.isTold() };
 }

@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { newWorktreeWindow } from '@/shared/lib/work-status/new-worktree-window';
 
 import en from '../../../../../../messages/en.json';
-import { NEW_TASK } from '../../../model/work/work-desk';
+import { NEW_TASK } from '../../../model/work/start-boxes';
 import { workDesk } from '../desk';
 import type { DeskFormProps } from './DeskForm';
 import { NewWorktreeApart } from './NewWorktreeApart';

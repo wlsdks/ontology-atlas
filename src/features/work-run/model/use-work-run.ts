@@ -9,7 +9,8 @@ import { isMeaningActive, type MeaningProgress } from './meaning-run';
 import { isScheduledActive, stageOf, type ScheduledRun, type ScheduledStage } from './scheduled-run';
 import { elapsedMs, isRunActive, type WorkRun } from './work-run';
 import { isLibraryTurn, isTurnActive, type TurnRun } from './turn-run';
-import { workRuns, type SeatRun, type WorkRunSnapshot } from './work-run-store';
+import type { SeatRun, WorkRunSnapshot } from './run-snapshot';
+import { workRuns } from './work-run-store';
 
 export function useWorkRunSnapshot(): WorkRunSnapshot {
   return useSyncExternalStore(workRuns.subscribe, workRuns.read, workRuns.readServer);

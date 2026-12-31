@@ -8,6 +8,7 @@
     reason = "Tauri commands take owned arguments"
 )]
 
+mod older_tickets;
 mod protocol;
 
 #[cfg(test)]
@@ -28,6 +29,7 @@ use vault_edit::{
     mark_evidence_checked, preview_patch,
 };
 
+use self::older_tickets::keep_in_tickets;
 use self::protocol::{
     EditErrorCode, EditReply, HeadingRename, KeptListEntry, KeyUpdate, MovedListEntry,
     NewFileReply, NewNodeRequest, ReferrerOutcome, RelationRequest, alongside,
@@ -165,6 +167,7 @@ fn check_patch(before: &NodeFields, changes: &[KeyChange]) -> Result<(), String>
 }
 
 /// A note's new text, ready to write: everything that may refuse it has been asked.
+#[derive(Clone)]
 struct PlannedSave {
     slug: String,
     before: String,
@@ -681,6 +684,8 @@ async fn save_rename(
         .await;
     }
     reply.written.insert(0, new_slug);
+    let notes = planned.documents.as_ref().map(|read| &*read.documents);
+    keep_in_tickets(&root_path, &old_slug, &planned.moved, notes);
     let moved: Vec<String> = std::iter::once(old_slug)
         .chain(reply.written.iter().cloned())
         .collect();

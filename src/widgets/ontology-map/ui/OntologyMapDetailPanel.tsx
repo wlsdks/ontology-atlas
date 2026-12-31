@@ -34,8 +34,9 @@ import { CopyWords, GoneFileNote, useSaysGone } from "@/shared/ui/fields/gone-fi
 import { Input } from "@/shared/ui/fields/input";
 import { OutsideChangeChoice, useSaveOverLabel } from "@/shared/ui/fields/outside-change-choice";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
-import { CodeLinkRow } from "./detail-panel/CodeLinkRow";
+import { CodeLinkRow, isCodeLinkShown } from "./detail-panel/CodeLinkRow";
 import { CodeRow } from "./detail-panel/CodeRow";
+import { ConceptLinks, TicketsInFooter, useTicketsLink } from "./detail-panel/ConceptLinks";
 import { type DetailActionItem, DetailActionMenu } from "./detail-panel/DetailActionMenu";
 import { IdentityZone } from "./detail-panel/IdentityZone";
 import {
@@ -99,6 +100,7 @@ export function OntologyMapDetailPanel({
   featureActions = [],
   codeRow,
   codeLink = null,
+  waysOut = null,
   suppressPrimaryAction = false,
   onClose,
   closeButtonRef,
@@ -262,6 +264,9 @@ export function OntologyMapDetailPanel({
       : []),
   ];
   // Nothing to say between the two rules: one rule then divides the header from the relations.
+  const tickets = useTicketsLink(waysOut, open);
+  const hasWiki = Boolean(waysOut?.hasWikiPage && codeRow);
+  const codeLinkShown = !codeRow && codeLink !== null && isCodeLinkShown(codeLink);
   const meaningEmpty = definitionUnread && !projectLayout && !codeRow;
   const moreActions: DetailActionItem[] = [
     ...(showInlineHandoff
@@ -529,7 +534,10 @@ export function OntologyMapDetailPanel({
             </div>
           )}
 
-          {codeRow ? <CodeRow row={codeRow} /> : codeLink ? <CodeLinkRow link={codeLink} /> : null}
+          <div className={codeRow || codeLinkShown ? "pb-3" : undefined}>
+            {codeRow ? <CodeRow row={codeRow} /> : codeLinkShown ? <CodeLinkRow link={codeLink} /> : null}
+            {waysOut && hasWiki ? <ConceptLinks slug={waysOut.slug} tickets={tickets} isBelowNote={Boolean(codeRow?.changedEvidence)} /> : null}
+          </div>
 
           {meaningEmpty && judgmentItems.length === 0 ? null : (
             <hr className="h-px border-0 bg-[color:var(--map-panel-zone-divider)]" />
@@ -547,6 +555,7 @@ export function OntologyMapDetailPanel({
         </div>
         <PanelFooter
           labels={labels}
+          before={waysOut && !hasWiki && tickets ? <TicketsInFooter slug={waysOut.slug} tickets={tickets} /> : null}
           onAskAgent={onAskAgent}
           documentAction={isDocument && documentAddress ? { address: documentAddress, filled: !lead && emphasis === "open-document" } : null}
           onOpenFullDetail={onOpenFullDetail}

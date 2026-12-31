@@ -1,3 +1,4 @@
+import type { AskedMap } from "@/shared/contract/tickets";
 import type { MapFeatureAction } from "@/shared/lib/features/map-seat";
 import type { ConceptCodeLink } from "@/shared/lib/project-source/concept-code-link";
 import type { RefObject } from "react";
@@ -63,6 +64,17 @@ export interface ConceptReview {
   unverifiable: boolean;
   /** `reviewed_at` as written, only while the confirmation still matches the file. */
   reviewedOn: string | null;
+}
+
+/** Where the ways out of a concept lead: to the tickets about it, and to the Wiki's page of why its code is so. */
+export interface ConceptWaysOut {
+  /** The slug of its own document, which the Wiki and the tickets name it by. */
+  slug: string;
+  /** The Wiki has a page for it. */
+  hasWikiPage: boolean;
+  /** The folder of the code whose tickets are asked for; null while it is not known, and where its folder is gone. */
+  repository: string | null;
+  map: AskedMap | null;
 }
 
 /** What the panel changes in place. */
@@ -170,6 +182,8 @@ export interface OntologyMapDetailPanelProps {
   };
   /** Naming a code file by hand; drawn only while there is no `codeRow`. */
   codeLink?: ConceptCodeLink | null;
+  /** Absent for a kind that has neither, and where no app reads the folder. */
+  waysOut?: ConceptWaysOut | null;
   /** Quiet this panel's filled control while another surface owns the primary next step. */
   suppressPrimaryAction?: boolean;
   onClose: () => void;

@@ -13,7 +13,8 @@ import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { Button } from '@/shared/ui';
 import { Checkbox } from '@/shared/ui/fields/checkbox';
 
-import { isOpen, PUT_BACK_WITHIN_MS, type Removal } from '../../../model/work/work-desk';
+import { PUT_BACK_WITHIN_MS, type Removal } from '../../../model/work/off-the-list';
+import { isOpen } from '../../../model/work/task-terminals';
 import { runsAgent } from '@/widgets/work-monitor';
 import { taskFolders, workDesk } from '../desk';
 import { isTidiedAway, lostPlaceOf } from '../use-place-words';

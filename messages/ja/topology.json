@@ -51,7 +51,7 @@
     "domainLinks": "このドメインとの関係{count, number}件",
     "handoffCopied": "プロンプトをコピーしました。エージェントに貼り付けてください。",
     "handoffCopyFailed": "コピーできませんでした。もう一度お試しください。",
-    "openFullDetail": "詳細を開く",
+    "openFullDetail": "詳細",
     "actionsGroupLabel": "概念の操作",
     "actionDocument": "文書を開く",
     "actionMentionDocument": "言及箇所",

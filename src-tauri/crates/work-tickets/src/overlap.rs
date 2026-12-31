@@ -56,6 +56,7 @@ fn named_by_both(
     let reach = |scopes: &[Scope]| -> Vec<Scope> {
         let paths = scopes.iter().flat_map(|scope| match scope {
             Scope::Path(_) => vec![scope.clone()],
+            Scope::LostConcept(_) => Vec::new(),
             Scope::Concept(slug) if shared.contains(slug) => Vec::new(),
             Scope::Concept(slug) => paths_of(slug),
         });

@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { FileText, Folder, GitBranch, SquareTerminal } from 'lucide-react';
+import { FileText, Folder, GitBranch, Pin, SquareTerminal } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
@@ -16,7 +16,7 @@ import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 
 import type { RowStanding } from '../../../model/talk/row-standing';
 import { isUnderWay } from '../../../model/work/task-folders';
-import { isOpen } from '../../../model/work/work-desk';
+import { isOpen } from '../../../model/work/task-terminals';
 import { runsAgent, useAge } from '@/widgets/work-monitor';
 import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { taskFolders, workDesk } from '../desk';
@@ -43,12 +43,15 @@ export interface WorktreeCardProps {
   endedAtMs: number | null;
   isStopping: boolean;
   nowMs: number;
+  /** It is put away in the line of its project, or the person keeps it in the list; `null` where neither is so. */
+  place: 'away' | 'kept' | null;
+  onKeep: (stays: boolean) => void;
   onSeeFiles: () => void;
   onClose: () => void;
 }
 
 /** The worktree of one task, beside its row: what is in it, and the presses that end or delete it. */
-export function WorktreeCard({ task, name, beside, state, stands, endedAtMs, isStopping, nowMs, onSeeFiles, onClose }: WorktreeCardProps) {
+export function WorktreeCard({ task, name, beside, state, stands, endedAtMs, isStopping, nowMs, place, onKeep, onSeeFiles, onClose }: WorktreeCardProps) {
   const t = useTranslations('workStatus.worktreeCard');
   const card = useRef<HTMLElement | null>(null);
   const [top, setTop] = useState(beside.top);
@@ -61,16 +64,19 @@ export function WorktreeCard({ task, name, beside, state, stands, endedAtMs, isS
   useLayoutEffect(() => {
     const element = card.current;
     if (!element) return;
-    const place = () => setTop(Math.max(MARGIN, Math.min(beside.top, window.innerHeight - element.offsetHeight - MARGIN)));
-    place();
-    const watch = new ResizeObserver(place);
+    const fit = () => setTop(Math.max(MARGIN, Math.min(beside.top, window.innerHeight - element.offsetHeight - MARGIN)));
+    fit();
+    const watch = new ResizeObserver(fit);
     watch.observe(element);
     return () => watch.disconnect();
   }, [beside]);
 
   const backToRow = () => {
     onClose();
-    document.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(task.id)}"]`)?.focus({ preventScroll: true });
+    const name = CSS.escape(task.id);
+    // On its way to the line it stands in both places, and stays in the line alone; closed, the line stands for it.
+    const row = [`[data-rest-row="${name}"] button`, `[data-row-button="${name}"]`, `[data-holds~="${name}"]`].map((one) => document.querySelector<HTMLElement>(one)).find((one) => one !== null);
+    row?.focus({ preventScroll: true });
   };
   useEscapeLayer({ open: true, onEscape: backToRow, within: [card] });
   const close = useEffectEvent(onClose);
@@ -133,7 +139,7 @@ export function WorktreeCard({ task, name, beside, state, stands, endedAtMs, isS
         )}
         {rename.refused ? <p role="alert" className="mt-1 text-body leading-body text-[color:var(--color-text-primary)]">{rename.refused}</p> : null}
       </div>
-      <Body task={task} isStopping={isStopping} nowMs={nowMs} onSeeFiles={onSeeFiles} onRemove={() => setAsksRemoval(true)} />
+      <Body task={task} isStopping={isStopping} nowMs={nowMs} place={place} onKeep={onKeep} onSeeFiles={onSeeFiles} onRemove={() => setAsksRemoval(true)} />
       </>}
     </Surface>
   );
@@ -160,7 +166,7 @@ function Ended({ who, sinceMs, nowMs }: { who: string; sinceMs: number; nowMs: n
   return t('worktreeCard.doing', { who, what: t('row.finished', { age: useAge(sinceMs, nowMs).words }) });
 }
 
-function Body({ task, isStopping, nowMs, onSeeFiles, onRemove }: Pick<WorktreeCardProps, 'task' | 'isStopping' | 'nowMs' | 'onSeeFiles'> & { onRemove: () => void }) {
+function Body({ task, isStopping, nowMs, place, onKeep, onSeeFiles, onRemove }: Pick<WorktreeCardProps, 'task' | 'isStopping' | 'nowMs' | 'place' | 'onKeep' | 'onSeeFiles'> & { onRemove: () => void }) {
   const t = useTranslations('workStatus.worktreeCard');
   const ofRemoval = useTranslations('workStatus.removal');
   const placeWords = usePlaceWords();
@@ -176,6 +182,7 @@ function Body({ task, isStopping, nowMs, onSeeFiles, onRemove }: Pick<WorktreeCa
   const branch = <Fact icon={GitBranch} name={task.branch} isCode acts={<Copy text={task.branch} testId="worktree-card-copy-branch">{t('copy')}</Copy>} />;
   const copyFolder = <Copy text={task.folder} testId="worktree-card-copy-folder">{t('copyPath')}</Copy>;
   const folder = <Fact icon={Folder} name={folderName(task.folder)} isCode acts={<><Act testId="worktree-card-show" onPress={() => void call('task_folder_show', { task: task.id })}>{t('fileManager', { app: fileManager() })}</Act>{copyFolder}</>} />;
+  const inList = place === null ? null : <Fact icon={Pin} name={t(place === 'kept' ? 'keptInList' : 'putAway')} acts={<Act testId="worktree-card-keep" onPress={() => onKeep(place === 'away')}>{t(place === 'kept' ? 'mayPutAway' : 'keepInList')}</Act>} />;
 
   if (tidied && lost?.is === 'gone') {
     return (
@@ -184,6 +191,7 @@ function Body({ task, isStopping, nowMs, onSeeFiles, onRemove }: Pick<WorktreeCa
         <Band isRaised>
           {tidied.files > 0 ? <Fact icon={FileText} name={t('files', { count: tidied.files })} /> : null}
           {branch}
+          {inList}
         </Band>
         <Acts>{bringBack(t('bringBack'))}{remove}</Acts>
       </>
@@ -197,6 +205,7 @@ function Body({ task, isStopping, nowMs, onSeeFiles, onRemove }: Pick<WorktreeCa
           <Fact icon={FileText} name={t('files', { count: tidied.files })} note={t('heldName')} acts={<Copy text={tidied.name} testId="worktree-card-copy-held">{t('copyHeldName')}</Copy>} />
           {branch}
           {folder}
+          {inList}
         </Band>
         <Acts>{bringBack(t('giveBack'))}</Acts>
       </>
@@ -211,6 +220,7 @@ function Body({ task, isStopping, nowMs, onSeeFiles, onRemove }: Pick<WorktreeCa
           {tidied && tidied.files > 0 ? <Fact icon={FileText} name={t('files', { count: tidied.files })} /> : null}
           {branch}
           {tidied ? <Fact icon={Folder} name={folderName(task.folder)} isCode acts={copyFolder} /> : null}
+          {inList}
         </Band>
         {isRemovable(task) ? <Acts>{remove}</Acts> : null}
       </>
@@ -224,6 +234,7 @@ function Body({ task, isStopping, nowMs, onSeeFiles, onRemove }: Pick<WorktreeCa
         <Fact icon={FileText} isQuiet={!uncommitted?.files} name={facts.is === 'reads' ? t('reads') : uncommitted === null ? t('stay.untold') : uncommitted.files === 0 ? t('noUncommitted') : t('uncommitted', { count: uncommitted.files })} acts={uncommitted?.files ? <Act testId="worktree-card-see" onPress={onSeeFiles}>{t('see')}</Act> : null} />
         {branch}
         {folder}
+        {inList}
       </Band>
       {said ? <p role="alert" data-testid="worktree-card-said" className="px-3.5 pt-3 text-body leading-body text-[color:var(--color-text-primary)]">{said}</p> : null}
       {isOpen(task) ? <Running task={task} isStopping={isStopping}>{remove}</Running> : <Acts>{remove}</Acts>}

@@ -10,4 +10,5 @@ act_door::operations! {
     fetch wiki_recent::WikiRecent;
 }
 
+pub(crate) use wiki_part::PartNamed;
 pub(super) use wiki_recent::WikiRecentOutput;

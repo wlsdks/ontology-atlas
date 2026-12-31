@@ -1,8 +1,8 @@
-import type { AskedMap, OpenedTicket, RowRead, TicketPlace, TicketRow } from '@/shared/contract/tickets';
+import type { AskedMap, OpenedTicket, PartNamed, RowRead, TicketRow } from '@/shared/contract/tickets';
 import type { WikiPlace } from '@/shared/contract/wiki';
 import { useLiveFact } from '@/shared/lib/live-fact/use-live-fact';
 import { readTicket } from '@/shared/lib/tickets/tauri-tickets';
-import { useTickets } from '@/shared/lib/tickets/use-tickets';
+import { useTicketsOfPart } from '@/shared/lib/tickets/use-tickets';
 
 import { keyOfPlace } from './parts';
 
@@ -17,14 +17,10 @@ const MOST_TICKETS = 3;
 const MOST_LINES = 6;
 const EVERY_MS = 10_000;
 
-const isIn = (part: WikiPlace) => (place: TicketPlace) =>
-  part.kind === 'concept' ? place.kind === 'concept' && place.concept === part.slug : place.kind === 'path' && (place.path === part.path || place.path.startsWith(`${part.path}/`));
-
-/** The numbers of the newest tickets that were written to change `part`. */
-export function ticketsAbout(part: WikiPlace, reads: readonly RowRead[]): string[] {
+/** The numbers of the tickets with the newest words among `reads`. */
+export function newestOf(reads: readonly RowRead[]): string[] {
   const rows = reads.flatMap((read): TicketRow[] => (read.kind === 'ticket' ? [read.row] : []));
-  const about = rows.filter(({ places }) => places.some(isIn(part)));
-  return about.sort((one, other) => Date.parse(other.lastWordAt) - Date.parse(one.lastWordAt)).slice(0, MOST_TICKETS).map(({ number }) => number);
+  return rows.sort((one, other) => Date.parse(other.lastWordAt) - Date.parse(one.lastWordAt)).slice(0, MOST_TICKETS).map(({ number }) => number);
 }
 
 /** What a ticket keeps for the next one who comes here: what was decided, what was found, and what is still left. */
@@ -37,8 +33,10 @@ const NONE: TicketLine[] = [];
 
 /** The lines tickets left about `part`; none while they are read, and none where there are no tickets. */
 export function useTicketLines(repositoryPath: string, map: AskedMap | null, part: WikiPlace): readonly TicketLine[] {
-  const { value: list } = useTickets(repositoryPath, map);
-  const numbers = list?.kind === 'read' ? ticketsAbout(part, list.rows) : [];
+  // A concept is asked for once the map is there to say where its code lies.
+  const named: PartNamed | null = part.kind === 'folder' ? part : map && { ...part, map };
+  const { value: about = [] } = useTicketsOfPart(repositoryPath, named);
+  const numbers = newestOf(about);
   const name = JSON.stringify(['tickets about', keyOfPlace(part), numbers]);
   const { value = NONE } = useLiveFact(numbers.length === 0 ? null : { name, repository: repositoryPath, everyMs: EVERY_MS }, async () => {
     const replies = await Promise.all(numbers.map((number) => readTicket(repositoryPath, number, map)));

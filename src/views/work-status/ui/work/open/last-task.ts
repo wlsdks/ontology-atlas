@@ -1,10 +1,12 @@
+import { useEffect } from 'react';
+
 import { readStoredJson, writeStoredJson } from '@/shared/lib/preferences/preference-storage/browser-storage';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
 const KEY = 'work-last-task';
 
 /** The task last in front, by its conversation: a restart of Atlas gives the task an id of its own, and keeps that. */
-export const keepLastTask = ({ session }: StartedTask): void => void writeStoredJson(KEY, session);
+const keepLastTask = ({ session }: StartedTask): void => void writeStoredJson(KEY, session);
 
 export function lastTaskOf(kept: unknown, tasks: readonly StartedTask[]): StartedTask | null {
   if (typeof kept !== 'string') return null;
@@ -12,3 +14,9 @@ export function lastTaskOf(kept: unknown, tasks: readonly StartedTask[]): Starte
 }
 
 export const readLastTask = (): unknown => readStoredJson(KEY);
+
+export function useKeepLastTask(task: StartedTask | null): void {
+  useEffect(() => {
+    if (task) keepLastTask(task);
+  }, [task]);
+}

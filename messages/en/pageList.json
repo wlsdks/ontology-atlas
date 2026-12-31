@@ -11,6 +11,7 @@
   "experiments": "Experiments",
   "parts": "Parts of the code",
   "tickets": "Open tickets",
+  "ticketsOfConcept": "This concept's tickets",
   "unknowns": "Not known",
   "show": "Show the list and keep the chat open",
   "hide": "Hide the list",
