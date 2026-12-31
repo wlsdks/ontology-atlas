@@ -217,6 +217,13 @@ impl Compared<'_> {
         went.or(on_map)
     }
 
+    /// The two places of the line that a ticket was written to settle.
+    pub(crate) fn settled_by(&self, number: TicketNumber) -> Option<(PartPlace, PartPlace)> {
+        let mut mending = self.mending.iter();
+        let one = mending.find(|one| one.number == number)?;
+        Some((self.place(one.from), self.place(one.to)))
+    }
+
     /// The part that has exactly this name.
     fn part_named(&self, scope: &Scope) -> Option<PartId> {
         self.id_of(&match scope {

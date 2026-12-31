@@ -321,8 +321,12 @@ fn a_folder_with_a_file_of_its_own_that_a_concept_has_keeps_its_ticket() {
     shop.maps(&[("capabilities/gate", "path: server/server-gate.ts")]);
     let (pay, server) = (folder("src/pay"), folder("server"));
     assert_eq!(work_of(&shop, &server), json!({ "kind": "none" }));
-    assert!(press(&shop, &pay, &server).is_ok());
+    let written = press(&shop, &pay, &server).unwrap();
+    assert_eq!(written["did"]["number"], "T-68");
     assert_eq!(work_of(&shop, &server)["kind"], "on-it");
+    let opened = shop.told::<TicketOpen>(json!({ "number": "T-68", "map": held_map() }));
+    let settles = json!({ "from": pay, "to": server });
+    assert_eq!(opened["ticket"]["settles"], settles);
     assert_eq!(press(&shop, &pay, &server), Err("ticket-has-one"));
 }
 

@@ -276,8 +276,8 @@ export type OpenedTicket = { row: TicketRow, writtenBy: WrittenBy, asked: string
  */
 from: Array<WrittenFrom>,
 /**
- * The line between two parts of the code it was written to settle, as the map has them now; `null` too
- * where the map does not have one of them any more.
+ * The line between two parts of the code it was written to settle, as Relations tells it now; `null` too
+ * where the map does not have one of them any more, and while the tickets are still read.
  */
 settles: LineEnds | null,
 /**
