@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use control_tower::{Doing, Row, Standing as RowStanding};
+use tauri::AppHandle;
 use tower_watch::Standing;
 
 use super::Asking;
@@ -19,9 +20,32 @@ pub(crate) struct WaitsHere {
     pub(crate) tasks: BTreeSet<String>,
 }
 
+/// Atlas's own page, told who waits after each change of it alone.
+pub(super) struct PageHears {
+    tells: fn(&AppHandle, Vec<WaitsHere>),
+    told: Vec<WaitsHere>,
+}
+
+impl PageHears {
+    pub(super) fn by(tells: fn(&AppHandle, Vec<WaitsHere>)) -> Self {
+        Self {
+            tells,
+            told: vec![],
+        }
+    }
+
+    pub(super) fn hears(&mut self, app: &AppHandle, standing: &Standing, asking: &Asking) {
+        let now = waits_here(standing, asking);
+        if now != self.told {
+            (self.tells)(app, now.clone());
+            self.told = now;
+        }
+    }
+}
+
 /// One for each repository, also where nobody waits: a folder belongs to the deepest that holds it, which
 /// takes knowing them all. O(folders + sessions × (sessions + questions)).
-pub(super) fn waits_here(standing: &Standing, asking: &Asking) -> Vec<WaitsHere> {
+fn waits_here(standing: &Standing, asking: &Asking) -> Vec<WaitsHere> {
     if standing.not_asked.is_some() {
         return vec![];
     }
