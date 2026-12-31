@@ -34,7 +34,7 @@ const RANKED: MapLensMark[] = [
   { conceptId: "far", count: 1, rank: null },
 ];
 
-function lens(initial: readonly MapLensMark[] | null, fits: () => boolean = () => true, { lensFit = null, cameBack = false }: { lensFit?: readonly string[] | null; cameBack?: boolean } = {}) {
+function lens(initial: readonly MapLensMark[] | null, fits: () => boolean = () => true, { lensFit = null, cameBack = false, wholeMap = null }: { lensFit?: readonly string[] | null; cameBack?: boolean; wholeMap?: (() => ReadonlySet<string>) | null } = {}) {
   const deps = {
     flatDialRef: ref<{ lens: MapLensView | null }>({ lens: null }),
     lensFitIdsRef: ref<ReadonlySet<string> | null>(null),
@@ -49,7 +49,7 @@ function lens(initial: readonly MapLensMark[] | null, fits: () => boolean = () =
   };
   deps.userDrivenCameraRef.current = cameBack;
   let props: { lensAsk: string | null; lensFit: readonly string[] | null; lensMarks: readonly MapLensMark[] | null; lensSelectedId: string | null } = { lensAsk: initial && "workarounds", lensFit, lensMarks: initial, lensSelectedId: null };
-  const hook = renderHook((p: typeof props) => useLensMarks({ ...p, ...deps }), { initialProps: props });
+  const hook = renderHook((p: typeof props) => useLensMarks({ ...p, ...deps, wholeMap }), { initialProps: props });
   return {
     deps,
     rerender: (lensMarks: readonly MapLensMark[] | null) => hook.rerender((props = { ...props, lensMarks, lensAsk: lensMarks && (props.lensAsk ?? "workarounds") })),
@@ -124,6 +124,16 @@ describe("the lens frames its ranked concepts", () => {
     later.ask("outside a", ["a"]);
     later.deps.lineSightRef.current.wanted!.keep();
     expect([...later.deps.lensFitIdsRef.current!]).toEqual(["a", "b"]);
+  });
+
+  it("keeps the whole map in frame while its lines have one end between them, and frames two ends alone", () => {
+    const wholeMap = () => new Set(["a", "b", "far", "home"]);
+    const { deps, rerender } = lens([RANKED[0]!], () => true, { wholeMap });
+    expect([...deps.lensFitIdsRef.current!]).toEqual(["a", "b", "far", "home"]);
+    expect([...deps.lensLitIdsRef.current!]).toEqual(["a"]);
+    rerender(RANKED);
+    expect([...deps.lensFitIdsRef.current!]).toEqual(["a", "b"]);
+    expect([...lens([RANKED[0]!]).deps.lensFitIdsRef.current!]).toEqual(["a"]);
   });
 
   it("keeps to what was found in sight, as the room beside it changes", () => {

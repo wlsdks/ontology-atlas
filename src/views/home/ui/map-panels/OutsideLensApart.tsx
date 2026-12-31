@@ -12,7 +12,7 @@ const seatIn = (locale: AppLocale) => lazy(async () => {
 });
 const SEATS: Record<AppLocale, ReturnType<typeof seatIn>> = { en: seatIn('en'), ko: seatIn('ko'), ja: seatIn('ja'), zh: seatIn('zh') };
 
-/** The list with its code and words, which come as the lens opens and are no part of the map. */
+/** The lens with its code and words, which come as it first opens and are no part of the map. */
 export function OutsideLensApart(props: ComponentProps<(typeof SEATS)[AppLocale]>) {
   const Seat = SEATS[useLocale() as AppLocale];
   return <SilentSuspense><Seat {...props} /></SilentSuspense>;

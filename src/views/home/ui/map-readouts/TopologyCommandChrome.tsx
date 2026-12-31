@@ -53,7 +53,7 @@ import { TopologyTrailChip } from "./TopologyTrailChip";
 import { TopologyWorkaroundsChip, useKeptWorkaroundsChip } from "./TopologyWorkaroundsChip";
 import { SET_CHIP_FOLD_CLASS, useToolbarFold } from "./use-toolbar-fold";
 import type { WorkaroundsLensWiring } from "../../model/workarounds/use-workarounds-lens";
-import type { OutsideLensWiring } from "../../model/outside/use-outside-lens";
+import type { OutsideLensDoor } from "../../model/outside/use-outside-lens-door";
 
 const MoruTile = lazy(() => import("./MoruWhileOff").then((module) => ({ default: module.MoruTile })));
 
@@ -134,7 +134,7 @@ interface TopologyCommandChromeProps {
   /** The workarounds lens's chip and View menu row. */
   workaroundsLens: Pick<WorkaroundsLensWiring, "open" | "toggle" | "chip" | "offered">;
   /** The View menu row of the lens of scopes, which has no chip. */
-  outsideLens: Pick<OutsideLensWiring, "isOpen" | "toggle" | "isOffered">;
+  outsideLens: Pick<OutsideLensDoor, "isOpen" | "toggle" | "isOffered">;
   agentChanges: Pick<AgentChangesWiring, "feed" | "isOffered" | "isOpen" | "toggle" | "close" | "toldElsewhere" | "keptAtWork">;
 }
 

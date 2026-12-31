@@ -7,7 +7,8 @@ import type { FrameInputs } from "../frame-begin";
 import { lensInkOf, lensRamp, type MapLensView } from "./lens-view";
 import { lastVisitTags } from "./visit-tags";
 import type { LensDisc } from "./rank-tag";
-import { forgetLinePlan, paintLineOverlay, type LineRoom } from "./lines/lines-frame";
+import { lineDrawing } from "./line-drawing";
+import type { LineRoom } from "./lines/lines-frame";
 import { paintLensMarks, planLensMarks, type LensName, type LensPaintTokens, type LensPlan } from "./paint-lens";
 
 const measure = createMeasureText();
@@ -93,7 +94,7 @@ export function paintLensOverlay(frame: FrameInputs, free: Box, labels: readonly
     lastMarks = null;
     if (lineRoom !== undefined) {
       lineRoom = undefined;
-      forgetLinePlan();
+      lineDrawing()?.forgetLinePlan();
     }
     return;
   }
@@ -101,7 +102,7 @@ export function paintLensOverlay(frame: FrameInputs, free: Box, labels: readonly
   if (view.lines !== null) {
     lastPlan = null;
     lastMarks = null;
-    lineRoom = paintLineOverlay(frame, view.lines, { ramp, isOpen: view.on, free, tagRadiusPx: microRadiusPx() });
+    lineRoom = lineDrawing()?.paintLineOverlay(frame, view.lines, { ramp, isOpen: view.on, free, tagRadiusPx: microRadiusPx() });
     return;
   }
   if (lastMarks === null || lastMarksOf !== view.marks) {

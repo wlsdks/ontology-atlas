@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import type { FlatDialFrameProps } from "../../loop/topology-loop-contract";
-import { nextLensView, withLensSelection, type MapLensMark } from "./lens-view";
+import { nextLensView, withLensSelection, type MapLensMark, type MapLensView } from "./lens-view";
 import type { LineSight } from "./lines/line-set";
 
 export interface LensMarksInput {
@@ -9,6 +9,8 @@ export interface LensMarksInput {
   lensAsk: string | null;
   /** The concepts a new `lensAsk` frames instead of all the ranked ones. */
   lensFit: readonly string[] | null;
+  /** Every concept of the map, for a lens whose lone ranked concept is framed in the whole map; null for one that frames it alone. */
+  wholeMap: (() => ReadonlySet<string>) | null;
   lineSightRef: RefObject<LineSight>;
   lensMarks: readonly MapLensMark[] | null;
   /** The counted concept the lens has selected (`OntologyMapProps.lensSelectedId`). */
@@ -27,6 +29,11 @@ export interface LensMarksInput {
   pendingSpotlightFitRef: RefObject<boolean>;
 }
 
+/** What the camera frames for all the lens ranks: one concept alone would stand in an empty map, so where the lens has a `wholeMap` that is framed. */
+function framedForAll({ rankedIds }: MapLensView, wholeMap: LensMarksInput["wholeMap"]): ReadonlySet<string> {
+  return wholeMap !== null && rankedIds.size < 2 ? wholeMap() : rankedIds;
+}
+
 /** What an ask still owes the camera: to frame what it asks for, or only to bring it into sight. */
 type OwedFit = "frame" | "bring-in" | null;
 
@@ -38,7 +45,7 @@ type OwedFit = "frame" | "bring-in" | null;
  * An ask for some concepts alone, put to a lens that has framed or to a map come back to, moves the
  * camera only where they are out of sight.
  */
-export function useLensMarks({ lensAsk, lensFit, lineSightRef, lensMarks, lensSelectedId, flatDialRef, lensFitIdsRef, lensLitIdsRef, lastActiveMsRef, reducedMotionRef, runSpotlightFitRef, pendingSpotlightFitRef, userDrivenCameraRef, cameraGestureRevisionRef }: LensMarksInput): void {
+export function useLensMarks({ lensAsk, lensFit, wholeMap, lineSightRef, lensMarks, lensSelectedId, flatDialRef, lensFitIdsRef, lensLitIdsRef, lastActiveMsRef, reducedMotionRef, runSpotlightFitRef, pendingSpotlightFitRef, userDrivenCameraRef, cameraGestureRevisionRef }: LensMarksInput): void {
   const owedRef = useRef<OwedFit>(null);
   const mountedRef = useRef(false);
   const askedRef = useRef<string | null>(null);
@@ -73,9 +80,9 @@ export function useLensMarks({ lensAsk, lensFit, lineSightRef, lensMarks, lensSe
     const now = performance.now();
     dial.lens = withLensSelection(nextLensView(dial.lens, lensMarks, now, reducedMotionRef.current), selectedRef.current);
     lastActiveMsRef.current = now;
-    lensFitIdsRef.current = dial.lens?.on ? framedRef.current ?? dial.lens.rankedIds : null;
+    lensFitIdsRef.current = dial.lens?.on ? framedRef.current ?? framedForAll(dial.lens, wholeMap) : null;
     lensLitIdsRef.current = dial.lens?.on ? framedRef.current ?? new Set(dial.lens.marks.keys()) : null;
-  }, [lensMarks, flatDialRef, lensFitIdsRef, lensLitIdsRef, lastActiveMsRef, reducedMotionRef]);
+  }, [lensMarks, wholeMap, flatDialRef, lensFitIdsRef, lensLitIdsRef, lastActiveMsRef, reducedMotionRef]);
   useEffect(() => {
     const view = flatDialRef.current.lens;
     const owed = owedRef.current;
@@ -85,7 +92,7 @@ export function useLensMarks({ lensAsk, lensFit, lineSightRef, lensMarks, lensSe
     const isMoved = () => openedAtGestureRef.current !== cameraGestureRevisionRef.current;
     const keepTo = () => {
       framedRef.current = ends && ends.length > 1 ? new Set(ends) : null;
-      lensFitIdsRef.current = framedRef.current ?? view.rankedIds;
+      lensFitIdsRef.current = framedRef.current ?? framedForAll(view, wholeMap);
       lensLitIdsRef.current = framedRef.current ?? new Set(view.marks.keys());
     };
     const frame = () => {
@@ -98,7 +105,7 @@ export function useLensMarks({ lensAsk, lensFit, lineSightRef, lensMarks, lensSe
       lineSightRef.current.wanted = { ends, show: () => { if (!isMoved()) frame(); }, keep: () => { if (!isMoved()) keepTo(); } };
       lastActiveMsRef.current = performance.now();
     }
-  }, [lensAsk, lensMarks, lensFitRef, lineSightRef, flatDialRef, lastActiveMsRef, cameraGestureRevisionRef, lensFitIdsRef, lensLitIdsRef, runSpotlightFitRef, pendingSpotlightFitRef]);
+  }, [lensAsk, lensMarks, wholeMap, lensFitRef, lineSightRef, flatDialRef, lastActiveMsRef, cameraGestureRevisionRef, lensFitIdsRef, lensLitIdsRef, runSpotlightFitRef, pendingSpotlightFitRef]);
 }
 
 /**

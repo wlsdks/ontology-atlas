@@ -12,7 +12,6 @@ import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault
 import type { MapLensLine } from '@/widgets/ontology-map';
 
 import { shouldSuppressGlobalShortcuts } from '../../lib/keyboard/blocking-surface';
-import { useLensOnFlat } from '../map-canvas/use-lens-on-flat';
 import type { HomeRouteState } from '../route-state/url-state';
 import type { HomeRouteStateUpdateOptions } from '../route-state/use-home-route-state';
 import { createLensSight, type LensSightStore } from './lens-sight';
@@ -22,8 +21,9 @@ import { lineOnDisc } from './stand-note';
 const NUMBER_KEYS = ['1', '2', '3', '4', '5'] as const;
 const VIEW_BUTTON = '[data-testid="topology-view-3d"]';
 
-interface Options {
-  routeLens: HomeRouteState['lens'];
+export interface OutsideLensOptions {
+  isOpen: boolean;
+  close: () => void;
   /** The chosen line on the address, so Back, the menu and a relaunch return to it. */
   routeLine: string | null;
   /** The map shows one path alone, which Escape leaves first. */
@@ -31,8 +31,6 @@ interface Options {
   /** The concept whose card is open: Escape lets it go before the lens. */
   openConceptId: string | null;
   setRouteState: (updater: Partial<HomeRouteState>, options?: HomeRouteStateUpdateOptions) => void;
-  /** The open folder's path in the app; null on the website and before a folder opens. */
-  vaultRoot: string | null;
   nodeByDocument: NodeOfDocument;
   keysBlocked: { createNodeOpen: boolean; agentAwaitingDecision: boolean };
 }
@@ -62,15 +60,15 @@ export interface OutsideOnMap {
   onStands: (stands: ReadonlyMap<string, string>) => void;
 }
 
-export interface OutsideLensWiring {
-  isOpen: boolean;
-  /** Whether the View menu offers the lens: the app with a folder open. */
-  isOffered: boolean;
-  toggle: () => void;
-  panel: OutsidePanel | null;
+/** What the page itself needs of the lens, which draws its own list. */
+export interface OutsideLensOnPage {
   onMap: OutsideOnMap | null;
   /** A concept pressed on the map: an end of a line chooses it and answers true; any other press is the map's own. */
   selectConcept: (conceptId: string) => boolean;
+}
+
+export interface OutsideLensWiring extends OutsideLensOnPage {
+  panel: OutsidePanel | null;
 }
 
 /** What the camera was asked for last: all lines on opening, then each line a person chose. */
@@ -82,11 +80,10 @@ interface Asked {
 const ALL_LINES: Asked = { ask: 'outside', fit: null };
 
 /**
- * The scopes tickets often went beyond, on the map: `?lens=outside`, one line chosen by `line`, the
+ * The scopes tickets often went beyond, on the map: one line chosen by `line` on the address, the
  * question Tickets asks too, `1`-`5` and Escape. Closed it asks nothing and gives the map nothing.
  */
-export function useOutsideLens({ routeLens, routeLine, isPathShown, openConceptId, setRouteState, vaultRoot, nodeByDocument, keysBlocked }: Options): OutsideLensWiring {
-  const isOpen = routeLens === 'outside' && vaultRoot !== null;
+export function useOutsideLens({ isOpen, close, routeLine, isPathShown, openConceptId, setRouteState, nodeByDocument, keysBlocked }: OutsideLensOptions): OutsideLensWiring {
   const outside = useAnswer(isOpen);
   const { repository, scope } = outside;
   const { goneProject } = repository;
@@ -126,18 +123,11 @@ export function useOutsideLens({ routeLens, routeLine, isPathShown, openConceptI
     if (!isOpen) sight.clear();
   }, [isOpen, sight]);
 
-  const close = useCallback(() => setRouteState({ lens: null }), [setRouteState]);
   const focus = useFocusIntent();
   const closeToView = () => {
     close();
     focus.focus(() => document.querySelector<HTMLElement>(VIEW_BUTTON));
   };
-  const showFlat = useLensOnFlat(isOpen, close);
-  const toggle = useCallback(() => {
-    if (isOpen) return close();
-    showFlat();
-    setRouteState({ lens: 'outside' });
-  }, [close, isOpen, setRouteState, showFlat]);
   const chosenKey = chosen?.line.key ?? null;
   const choose = useCallback((key: string) => {
     if (key !== chosenKey) setRouteState({ lensLine: key }, { replace: true });
@@ -207,7 +197,7 @@ export function useOutsideLens({ routeLens, routeLine, isPathShown, openConceptI
         onClose: closeToView,
       }
     : null;
-  return { isOpen, isOffered: vaultRoot !== null, toggle, panel, onMap, selectConcept };
+  return { panel, onMap, selectConcept };
 }
 
 type DrawnRow = PlacedRow & { mapLine: MapLensLine };

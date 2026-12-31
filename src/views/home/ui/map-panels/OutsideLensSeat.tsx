@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useLayoutEffect, useSyncExternalStore } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useConceptTitles } from '@/entities/vault-session';
@@ -7,16 +7,29 @@ import { titleOfSlug } from '@/shared/lib/tickets/relations/title-of-slug';
 import { Surface } from '@/shared/ui';
 import { OutsideLens, type LensNote } from '@/widgets/outside-lens';
 
-import type { OutsidePanel } from '../../model/outside/use-outside-lens';
+import { useOutsideLens, type OutsideLensOnPage, type OutsideLensOptions, type OutsidePanel } from '../../model/outside/use-outside-lens';
 import { standNote } from '../../model/outside/stand-note';
 
-interface OutsideLensSeatProps extends OutsidePanel {
+interface OutsideLensSeatProps extends OutsideLensOptions, Pick<OutsideListProps, 'titleOfNode'> {
+  /** Told what the page needs of the lens, and null as it goes. */
+  hearPage: (onPage: OutsideLensOnPage | null) => void;
+}
+
+/** The lens with its list, which stays on the page once it was opened and asks nothing while it is closed. */
+export function OutsideLensSeat({ hearPage, titleOfNode, ...options }: OutsideLensSeatProps) {
+  const { panel, onMap, selectConcept } = useOutsideLens(options);
+  useLayoutEffect(() => hearPage({ onMap, selectConcept }), [hearPage, onMap, selectConcept]);
+  useLayoutEffect(() => () => hearPage(null), [hearPage]);
+  return panel && <OutsideList {...panel} titleOfNode={titleOfNode} />;
+}
+
+interface OutsideListProps extends OutsidePanel {
   /** The title of a concept of the map by its id. */
   titleOfNode: (id: string) => string | undefined;
 }
 
 /** The list in the concept list's seat, with what the map tells it: the line under the pointer and the discs its ends stand on. */
-export function OutsideLensSeat({ sight, titleOfNode, ...panel }: OutsideLensSeatProps) {
+function OutsideList({ sight, titleOfNode, ...panel }: OutsideListProps) {
   const topFolder = useTranslations('tickets')('topFolder');
   const titles = useConceptTitles();
   const { pointedOnMap, stands } = useSyncExternalStore(sight.subscribe, sight.get);

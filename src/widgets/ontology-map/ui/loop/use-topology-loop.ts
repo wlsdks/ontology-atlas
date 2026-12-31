@@ -54,7 +54,8 @@ import type { AgentMotion } from "../../flat-graph/agent/agent-motion";
 import { useAgentMotion } from "../../flat-graph/agent/use-agent-motion";
 import { useArrivalMotion } from "../../flat-graph/arrival/use-arrival-motion";
 import type { LineSight } from "../frame-draw/lens/lines/line-set";
-import { useLensLines, useLineEndMarks } from "../frame-draw/lens/lines/use-lens-lines";
+import { useLineDrawing } from "../frame-draw/lens/line-drawing";
+import { useLensLines, useLineEndMarks } from "../frame-draw/lens/use-lens-lines";
 import { useLensMarks, useVisitsFit } from "../frame-draw/lens/use-lens-marks";
 import { useHeldCamera } from "../camera/held-camera";
 import { useKeptLeftView } from "../camera/use-kept-left-view";
@@ -498,9 +499,12 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     expandedParentsRef,
     clusteredIdsRef,
   });
-  const marksDrawn = useLineEndMarks(lensLines, lensMarks);
-  useLensMarks({ lensAsk, lensFit, lineSightRef, lensMarks: marksDrawn, lensSelectedId, flatDialRef, lensFitIdsRef, lensLitIdsRef, lastActiveMsRef, reducedMotionRef, runSpotlightFitRef, pendingSpotlightFitRef, userDrivenCameraRef, cameraGestureRevisionRef });
-  useLensLines({ lensLines, chosenLensLine, pointedLensLine, onLensStands, lineSightRef, flatDialRef, lastActiveMsRef });
+  const drawing = useLineDrawing(lensLines !== null);
+  const marksDrawn = useLineEndMarks(drawing, lensLines, lensMarks);
+  const drawsLines = drawing !== null && lensLines !== null;
+  const wholeMap = useMemo(() => (drawsLines ? () => new Set(worldRef.current?.nodes.map(({ id }) => id)) : null), [drawsLines, worldRef]);
+  useLensMarks({ lensAsk, lensFit, wholeMap, lineSightRef, lensMarks: marksDrawn, lensSelectedId, flatDialRef, lensFitIdsRef, lensLitIdsRef, lastActiveMsRef, reducedMotionRef, runSpotlightFitRef, pendingSpotlightFitRef, userDrivenCameraRef, cameraGestureRevisionRef });
+  useLensLines({ drawing, lensLines, chosenLensLine, pointedLensLine, onLensStands, lineSightRef, flatDialRef, lastActiveMsRef });
   useVisitsFit({ visitsOpen, visitedTrail, lensFitIdsRef, runSpotlightFitRef, pendingSpotlightFitRef });
   useTopologyCameraNavigation({
     isAside,

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { PointerEvent as ReactPointerEvent } from "react";
 
 vi.mock("../../tokens/topology-read-tokens", () => ({ readOntologyMapTokensOrNull: vi.fn(() => ({ hysteresisPx: 4 }) as unknown) }));
@@ -8,6 +8,7 @@ vi.mock("../frame-draw/lens/lines/lines-frame", () => ({ lastLinePlan: () => dra
 import { disc, sceneOf } from "../frame-draw/lens/lines/lines.fixture";
 import { nextLineSet, type MapLensLine } from "../frame-draw/lens/lines/line-set";
 import { planLines, type LensLinePlan } from "../frame-draw/lens/lines/plan-lines";
+import { loadLineDrawing } from "../frame-draw/lens/line-drawing";
 import { createTopologyPointerHandlers } from "./topology-pointer-handlers";
 import type { PointerHandlerRefs } from "./topology-pointer-types";
 
@@ -20,6 +21,7 @@ const NUMBER = { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 };
 const { a, c, b } = plan.curves[0]!.path;
 const ON_LINE = { x: a.x * 0.5625 + c.x * 0.375 + b.x * 0.0625, y: a.y * 0.5625 + c.y * 0.375 + b.y * 0.0625 };
 
+beforeAll(async () => { await loadLineDrawing(); });
 afterEach(() => { drawn.plan = null; });
 
 /** A click at `point`, where the press found `nodeId` under it. */

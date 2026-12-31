@@ -35,7 +35,7 @@ function open(start: Partial<HomeRouteState> = {}) {
   return renderHook(() => {
     const [state, setState] = useState<HomeRouteState>({ ...DEFAULT_HOME_ROUTE_STATE, lens: 'outside', ...start });
     const lens = useOutsideLens({
-      routeLens: state.lens, routeLine: state.lensLine, isPathShown: false, openConceptId: null, vaultRoot: '/map', nodeByDocument,
+      isOpen: state.lens === 'outside', close: () => {}, routeLine: state.lensLine, isPathShown: false, openConceptId: null, nodeByDocument,
       setRouteState: (updater) => setState((current) => ({ ...current, ...updater })),
       keysBlocked: { createNodeOpen: false, agentAwaitingDecision: false },
     });

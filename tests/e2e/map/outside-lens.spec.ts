@@ -72,6 +72,8 @@ async function openByView(page: Page) {
 }
 
 test("a map without the lens asks nothing of the tickets", async ({ page }) => {
+  const ofTheLens: string[] = [];
+  page.on("request", (request) => { if (/\/lens\/lines\/|use-outside-lens\.ts|use-tickets-outside-scope|widgets\/outside-lens/.test(request.url())) ofTheLens.push(request.url()); });
   const asked = await openMap(page);
   await expect(page.getByTestId("ontology-map-canvas")).toBeVisible();
   await page.getByTestId(VIEW).click();
@@ -81,10 +83,12 @@ test("a map without the lens asks nothing of the tickets", async ({ page }) => {
   await page.mouse.wheel(0, -200);
   await page.waitForTimeout(1_500);
   expect(asked).toEqual([]);
+  expect(ofTheLens).toEqual([]);
   expect(await page.evaluate(() => (window.__atlasMap as unknown as { lensLines?: () => unknown }).lensLines?.() ?? null)).toBeNull();
   await openByView(page);
   await expect(lens(page)).toHaveAttribute("data-stand", "lines");
   expect(asked.length).toBeGreaterThan(0);
+  expect(ofTheLens.length).toBeGreaterThan(0);
 });
 
 test("View opens and closes it, and Escape, the cross and Back close it too", async ({ page }) => {

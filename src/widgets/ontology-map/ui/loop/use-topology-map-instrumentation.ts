@@ -29,7 +29,7 @@ import type {
 } from "../input/topology-pointer-types";
 import { describeLastDialFrame, lastDialFrame } from "../../dial/frame/frame";
 import { lastLensMarks, lastLensPlan } from "../frame-draw/lens/lens-frame";
-import { lastLinePlan } from "../frame-draw/lens/lines/lines-frame";
+import { lineDrawing } from "../frame-draw/lens/line-drawing";
 import { lastVisitTags } from "../frame-draw/lens/visit-tags";
 import type { DialProbe } from "../../dial/dial-shapes";
 import { lastAgentMarks } from "../../flat-graph/agent/agent-plan";
@@ -471,7 +471,7 @@ export function useTopologyMapInstrumentation({
             /** The lens's marks the last Flat frame drew with: concept, count and rank. */
             lensMarks: () => lastLensMarks(),
             /** The lens's lines the last Flat frame drew, or null while no open lens draws lines. */
-            lensLines: () => lastLinePlan(),
+            lensLines: () => lineDrawing()?.lastLinePlan() ?? null,
             /** Whether the drawn attention motion has landed; cheap enough to poll every frame. */
             dialMotionSettled: () => lastDialFrame()?.branchMembersAnimating !== true,
             relationCaptions: () => lastDrawnRelationCaptions(),

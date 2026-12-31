@@ -9,9 +9,8 @@ import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import type { CameraAxes } from "@/shared/lib/map-canvas/camera/camera";
 import { computeZoomRatio, DEFAULT_TIER_REVEAL, isNodeHittable } from "../../model/visibility/tier-visibility";
 import { lastFocusLines, type DrawnFocusLine } from "../../flat-graph/frame";
-import { lastLinePlan } from "../frame-draw/lens/lines/lines-frame";
-import { pointAtLine } from "../frame-draw/lens/lines/line-set";
-import { lineAt, numberAt, type LineHit } from "../frame-draw/lens/lines/pick-lines";
+import { lineDrawing } from "../frame-draw/lens/line-drawing";
+import type { LineHit } from "../frame-draw/lens/lines/pick-lines";
 import { focusLineCandidates, pressesFocusLine } from "./focus-line-hit";
 import { EDGE_PRESS_REACH_PX, type EdgeHitCandidate } from "./topology-edge-hit";
 import {
@@ -354,20 +353,24 @@ export function createPointerHitTests(ctx: PointerContext) {
   /** A press on a drawn line is never a press on bare ground, so it never lets the selection go. */
   const hitsFocusLine = (x: number, y: number) => pressesFocusLine(selectionLines(), x, y, EDGE_PRESS_REACH_PX);
   /** The lens's lines while a press on one is asked for. Their numbers answer before a concept, the lines after it. */
-  const lensLines = () => (onLensLinePress ? lastLinePlan() : null);
+  const lensLines = () => {
+    const drawing = onLensLinePress ? lineDrawing() : null;
+    const plan = drawing?.lastLinePlan();
+    return drawing && plan ? { drawing, plan } : null;
+  };
   const hitLensNumber = (x: number, y: number): LineHit | null => {
     const lines = lensLines();
-    return lines && numberAt(lines, { x, y });
+    return lines && lines.drawing.numberAt(lines.plan, { x, y });
   };
   const hitLensLine = (x: number, y: number): LineHit | null => {
     const lines = lensLines();
-    return lines && lineAt(lines, { x, y }, EDGE_PRESS_REACH_PX);
+    return lines && lines.drawing.lineAt(lines.plan, { x, y }, EDGE_PRESS_REACH_PX);
   };
   const pointAtLensLine = (hit: LineHit | null) => {
     const lines = lensLines();
     const key = hit?.key ?? null;
-    if (!lines || lines.set.underPointer === key) return;
-    pointAtLine(lines.set, key);
+    if (!lines || lines.plan.set.underPointer === key) return;
+    lines.drawing.pointAtLine(lines.plan.set, key);
     onLensLinePoint?.(hit?.line ?? null);
   };
   return { hitLensNumber, hitLensLine, pointAtLensLine, hitDialAction, hitTestClusterChip, hitVisibleNode, buildEdgeCandidates, hitsFocusLine };

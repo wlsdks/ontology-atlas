@@ -70,7 +70,7 @@ import { AgentChangesPanel } from "./map-readouts/AgentChangesPanel";
 import { nodesByDocument } from "../lib/workarounds/lens-marks";
 import { letsSecondPressThrough, SECOND_PRESS_CLASS } from "../model/second-press";
 import { useWorkaroundsLens } from "../model/workarounds/use-workarounds-lens";
-import { useOutsideLens } from "../model/outside/use-outside-lens";
+import { useOutsideLensDoor } from "../model/outside/use-outside-lens-door";
 import { usePlaceReplacesList } from "../model/workarounds/use-place-replaces-list";
 import { useDockForFix, useMapRequestTakesDock } from "@/features/workarounds-fix";
 import { useFailureSentence } from "@/shared/lib/failures/use-failure-sentence";
@@ -543,22 +543,10 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
     },
   });
   const conceptByDocument = useMemo(() => nodesByDocument(ontologyInsight?.nodes ?? NO_NODES), [ontologyInsight?.nodes]);
-  const outsideLens = useOutsideLens({
-    routeLens: routeState.lens,
-    routeLine: routeState.lensLine,
-    isPathShown: analysisMode === "path",
-    openConceptId: topologyVaultReadModel.selectedOntologyNode?.id ?? null,
-    setRouteState,
-    vaultRoot: gitVaultPath,
-    nodeByDocument: conceptByDocument,
-    keysBlocked: {
-      createNodeOpen: topologyAuthoring.createNodeOpen,
-      agentAwaitingDecision: topologyAuthoring.talkTurnActivityFrame?.activity.state === "blocked",
-    },
-  });
+  const outsideLens = useOutsideLensDoor({ routeLens: routeState.lens, vaultRoot: gitVaultPath, setRouteState });
   // With a lens open, a concept it counts or a line of it ends at chooses that, and opens no concept panel.
   const { selectConcept: selectCountedConcept } = workaroundsLens;
-  const { selectConcept: selectLineAt } = outsideLens;
+  const { selectConcept: selectLineAt, onMap: outsideOnMap } = outsideLens.onPage;
   // The walk is read without a chosen concept, whose panel and star would stand over it.
   const canvasProjection = useMemo(() => (visits.isOpen ? { ...topologyGraphProjection, canvasSelectedSlug: null } : topologyGraphProjection), [topologyGraphProjection, visits.isOpen]);
   const canvasNavigationActions = useMemo(() => ({
@@ -773,9 +761,9 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           impactLensActive={impactMode !== "none" && selectedSlug !== null}
           selectionReframeToken={codeReaderRoom.seatToken}
           lensMarks={workaroundsLens.lensMarks ?? agentChanges.marks}
-          lensOpen={workaroundsLens.open || agentChanges.isOpen || outsideLens.onMap !== null}
-          lensAsk={workaroundsLens.open ? "workarounds" : agentChanges.isOpen ? agentChanges.turnId : outsideLens.onMap?.ask ?? null}
-          outsideOnMap={outsideLens.onMap}
+          lensOpen={workaroundsLens.open || agentChanges.isOpen || outsideOnMap !== null}
+          lensAsk={workaroundsLens.open ? "workarounds" : agentChanges.isOpen ? agentChanges.turnId : outsideOnMap?.ask ?? null}
+          outsideOnMap={outsideOnMap}
           visitsOpen={visits.isOpen}
           census={conceptIndex?.census ?? null}
           keysBlocked={shouldSuppressGlobalShortcuts({
@@ -803,7 +791,21 @@ function HomePageImpl({ mapEntryTicket, search }: { mapEntryTicket: number | nul
           onHoverEntry={handleFootprintBrush}
         />
         {workaroundsLens.lensProps ? <SilentSuspense><WorkaroundsLens {...workaroundsLens.lensProps} placeReplacesList={placeReplacesList} /></SilentSuspense> : null}
-        {outsideLens.panel ? <OutsideLensApart {...outsideLens.panel} titleOfNode={(id) => { const node = ontologyInsight?.nodes.find((each) => each.id === id); return node?.display ?? node?.title; }} /> : null}
+        {outsideLens.isBrought ? <OutsideLensApart
+          isOpen={outsideLens.isOpen}
+          close={outsideLens.close}
+          hearPage={outsideLens.hearPage}
+          routeLine={routeState.lensLine}
+          isPathShown={analysisMode === "path"}
+          openConceptId={topologyVaultReadModel.selectedOntologyNode?.id ?? null}
+          setRouteState={setRouteState}
+          nodeByDocument={conceptByDocument}
+          keysBlocked={{
+            createNodeOpen: topologyAuthoring.createNodeOpen,
+            agentAwaitingDecision: topologyAuthoring.talkTurnActivityFrame?.activity.state === "blocked",
+          }}
+          titleOfNode={(id) => { const node = ontologyInsight?.nodes.find((each) => each.id === id); return node?.display ?? node?.title; }}
+        /> : null}
         <AgentChangesPanel
           isOpen={agentChanges.isOpen}
           feed={agentChanges.feed}
