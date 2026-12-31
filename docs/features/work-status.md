@@ -232,9 +232,12 @@ on the right, under
   quitting asks first.
 - **Answer here.** What the agent asks stands over the top of its terminal, or at the foot of its conversation, whole:
   a command one step a line, an edit as changed lines with a line end that alone
-  changes said in words, a file's text, a plan (as its source where Markdown
+  changes said in words, a whole file by the lines that go and come, a plan (as its source where Markdown
   would leave a letter out), or its questions with their options and a line for
-  an own answer. **Allow once**, **Deny** and what it should do instead, or **Send answer**. The same question
+  an own answer. Over a file that is there it says how many of its lines go, each in red with its number, more
+  than eight in a row folded after the third; where Atlas cannot show them, that they go and why: a name that may hold a
+  secret, a place outside the task's folder, no text, over 1 MB. **Allow once** waits up to two seconds for that,
+  **Deny** never. **Allow once**, **Deny** and what it should do instead, or **Send answer**. The same question
   stands in the terminal and one answer counts; any key or click there takes it
   back, and half-written words stay to be copied. Buttons take no press in the
   first half second. `⌘;` goes to it from the terminal, `Esc` back. Folded, or
@@ -279,8 +282,14 @@ on the right, under
   of another repository, one chosen here, or a task whose worktree is not listed, it is words alone.
   Beside the branch an opened task shows its ticket's number, which leads to it in Tickets, where
   the task belongs to the repository Tickets shows.
-- **What is left to do.** On top stands the same card as beside an agent in another terminal, for the task's own worktree, in the open project: while it rests, by the same mark as its row, the
-  next step and a sentence to copy. While the agent works, and with nothing left, there is no card.
+- **What is left to do.** On top stands a card for the task's own worktree, in any open project: files not committed,
+  commits only on this computer, or commits not in the main branch. While the agent rests, by the same mark as its row, its
+  button hands the next step to that agent: **Ask the agent to commit** or **to push** at once, **Merge into** the main
+  branch only after a second press, as other tasks use it. The words go through the same way as the message box and leave
+  what is half written there. An ended conversation is continued with them. The card then says what was asked until the
+  agent's turn ended and Git was read again, and shows what is next; one that was not sent says why. An agent in another
+  app gets the sentence to copy instead. While the agent works on something else, and with nothing left, there is no card.
+  In a project that is not the open one Git is asked as the task opens, its agent comes to rest or the window comes back.
 - **Changed files.** Above the terminals stand the files the task changed since
   its branch left the main one, under the map concept that cites them or their
   folder. Up to 16 files stand in full; more fold into five places, and every row
@@ -688,8 +697,8 @@ That panel says what is **left to do**, a card for each worktree the session wor
 command in while Atlas looked, where something was written or committed since the session began, no other session
 stands and something is left. A worktree says the first of these that is true: files not committed; commits only on this computer; commits
 pushed but not in the main branch; commits not in the main branch, where no remote has that one either. While the agent works
-the card says that and names the branch. At rest its heading is what to do next (ask the agent to commit or to push, or decide
-whether to merge), and a sentence to give the agent stands under it to copy; Atlas sends nothing. After a push or a merge the card says that it checks how far the
+the card says that and names the branch. At rest a sentence
+to give the agent stands under it to copy; Atlas sends nothing to an agent of another app. After a push or a merge the card says that it checks how far the
 commits got, until Git has answered again, which takes up to a minute where many worktrees are read. Beside an agent
 that is silent in its turn, or while another one still works in the same worktree, no next step is said either; nor where Git did not
 answer. A branch whose changes a commit of the main branch has as other commits, as after a squash merge, has nothing left, also once the main branch changed the same files again. That commit is looked for among the newest 64 of the main branch that touched the branch's files, so a branch that is not found there is said to be not found, never missing. Only a commit from after the two parted counts, and work the main branch took back later still counts as merged. A session's own worktree with nothing left is one line. Commits that another local branch holds too are not told apart yet.
