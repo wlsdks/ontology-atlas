@@ -23,6 +23,7 @@ A commit takes each file as it was shown or none: a file that changed since then
 - Bringing new commits of `origin`'s default branch into the local one every 10 minutes, by fast-forward only, once a person switched it on for the repository; it waits while a rule holds it (`src-tauri/crates/git-auto-pull/src/rules.rs`).
 - Making a branch and switching to one, with the uncommitted files brought along or put in a stash first, or making one in a new worktree; making, bringing back, deleting and restoring a stash (`src/widgets/git-repository/model/use-branch-acts.ts`).
 - Merging a branch into the checked-out one after a look at what it brings, and taking that merge back while nothing came after it (`src/widgets/git-repository/model/use-merge.ts`).
+- What each request to an agent of a started task changed, by ticket, task or agent, and taking exactly that back by a merge of each file (`src-tauri/crates/agent-steps/src/take_back.rs`).
 - Discarding one file's change, with a way to put it back.
 - What GitHub says of a commit's CI runs and of how far the default branch is deployed, asked on a press over the public API without a sign-in, and drawn on the commits Git already shows (`src-tauri/crates/git-history/src/github_checks.rs`).
 - The name and address a commit here is written with, seen and changed for this repository (`src/features/commit-author/`).

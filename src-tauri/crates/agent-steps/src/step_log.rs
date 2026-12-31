@@ -19,6 +19,7 @@ const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 /// What nothing names any more may lie there up to this, as taking it out writes the rest anew.
 const LEFT_LYING: u64 = 64 * 1024 * 1024;
 const FORMAT: u32 = 1;
+pub(crate) const STEPS: &str = "steps.jsonl";
 const COPIES: &str = "copies";
 pub(crate) const MERGES: &str = "merges";
 
@@ -67,6 +68,7 @@ pub(crate) struct StepLog {
     pub(crate) copies: ContentStore,
     /// The oldest first.
     pub(crate) steps: Vec<Step>,
+    has_newer: bool,
 }
 
 impl StepLog {
@@ -75,55 +77,61 @@ impl StepLog {
         let mut steps = Vec::new();
         let mut has_newer = false;
         let since = now_ms() - KEEP_FOR_DAYS * DAY_MS;
-        let log = OwnLog::lock_and_open(
-            &folder.join("steps.jsonl"),
-            &folder.join("steps.lock"),
-            |held| {
-                let lines: Vec<&[u8]> = held
-                    .split(|byte| *byte == b'\n')
-                    .filter(|line| !line.is_empty())
-                    .collect();
-                let mut kept = Vec::new();
-                let mut named = HashSet::new();
-                let mut bytes = 0;
-                // The newest first, as those stay.
-                for line in lines.iter().rev() {
-                    match read(line) {
-                        Read::Newer => {
-                            has_newer = true;
-                            kept.push(*line);
-                        }
-                        Read::Damaged => {}
-                        Read::Step(step) => {
-                            for hash in step.hashes() {
-                                if !named.contains(hash) {
-                                    named.insert(hash.to_owned());
-                                    bytes += copies.length_of(hash).unwrap_or(0);
-                                }
+        let log = OwnLog::lock_and_open(&folder.join(STEPS), &folder.join("steps.lock"), |held| {
+            let lines: Vec<&[u8]> = held
+                .split(|byte| *byte == b'\n')
+                .filter(|line| !line.is_empty())
+                .collect();
+            let mut kept = Vec::new();
+            let mut named = HashSet::new();
+            let mut bytes = 0;
+            // The newest first, as those stay.
+            for line in lines.iter().rev() {
+                match read(line) {
+                    Read::Newer => {
+                        has_newer = true;
+                        kept.push(*line);
+                    }
+                    Read::Damaged => {}
+                    Read::Step(step) => {
+                        for hash in step.hashes() {
+                            if !named.contains(hash) {
+                                named.insert(hash.to_owned());
+                                bytes += copies.length_of(hash).unwrap_or(0);
                             }
-                            if step.ended_at < since || bytes > MOST_KEPT {
-                                continue;
-                            }
-                            steps.push(*step);
-                            kept.push(*line);
                         }
+                        if step.ended_at < since || bytes > MOST_KEPT {
+                            continue;
+                        }
+                        steps.push(*step);
+                        kept.push(*line);
                     }
                 }
-                steps.reverse();
-                kept.reverse();
-                let is_whole =
-                    kept.len() == lines.len() && held.last().is_none_or(|last| *last == b'\n');
-                (!is_whole).then(|| {
-                    let lines = kept.iter().flat_map(|line| line.iter().chain(b"\n"));
-                    lines.copied().collect()
-                })
-            },
-        )?;
-        let opened = Self { log, copies, steps };
+            }
+            steps.reverse();
+            kept.reverse();
+            let is_whole =
+                kept.len() == lines.len() && held.last().is_none_or(|last| *last == b'\n');
+            (!is_whole).then(|| {
+                let lines = kept.iter().flat_map(|line| line.iter().chain(b"\n"));
+                lines.copied().collect()
+            })
+        })?;
+        let opened = Self {
+            log,
+            copies,
+            steps,
+            has_newer,
+        };
         if !has_newer {
             opened.sweep();
         }
         Ok(opened)
+    }
+
+    /// Nothing is kept in it, not even of a newer Atlas.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.steps.is_empty() && !self.has_newer
     }
 
     fn sweep(&self) {

@@ -2,6 +2,8 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ffi::OsString;
+use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -13,8 +15,9 @@ use uuid::Uuid;
 
 use crate::git::Git;
 use crate::looks::{Changed, Known, Look, Looker};
-use crate::step::{OfRequest, Step, StepFile, StepId, Untold, What};
-use crate::step_log::{StepLog, now_ms};
+use crate::merge;
+use crate::step::{FileCopy, OfRequest, Step, StepFile, StepId, Untold, What};
+use crate::step_log::{MERGES, STEPS, StepLog, now_ms};
 
 pub struct Settings {
     /// Atlas's own folder for these alone.
@@ -41,8 +44,8 @@ pub struct StepDesk {
     pub(crate) settings: Settings,
     indexes: KeptIndexes,
     folders: Mutex<HashMap<PathBuf, Arc<Mutex<Folder>>>>,
-    /// By the Git folder that the worktrees of a repository share. `None` where it cannot be written.
-    logs: Mutex<HashMap<PathBuf, Option<SharedLog>>>,
+    /// By [`name_of`]. `None` where it cannot be written.
+    logs: Mutex<HashMap<String, Option<SharedLog>>>,
 }
 
 pub(crate) type SharedLog = Arc<Mutex<StepLog>>;
@@ -137,27 +140,103 @@ impl StepDesk {
 
     /// `shared` is the Git folder of the repository.
     pub(crate) fn log_of(&self, shared: &Path) -> Option<SharedLog> {
-        let shared = real_path(shared).ok()?;
+        let name = name_of(shared)?;
         let mut logs = locked(&self.logs);
-        if let Some(known) = logs.get(&shared) {
+        if let Some(known) = logs.get(&name) {
             return known.clone();
         }
-        let name = Sha256::digest(shared.as_os_str().as_encoded_bytes());
-        let name: String = name
-            .iter()
-            .take(8)
-            .map(|byte| format!("{byte:02x}"))
-            .collect();
-        let log = StepLog::open(&self.settings.folder.join(name)).ok();
+        let log = StepLog::open(&self.settings.folder.join(&name)).ok();
         let log = log.map(|log| Arc::new(Mutex::new(log)));
-        logs.insert(shared, log.clone());
+        logs.insert(name, log.clone());
         log
+    }
+
+    /// Lets go what is past its days, also of repositories that nobody opens any more.
+    pub fn tidy(&self) {
+        self.indexes.sweep();
+        merge::sweep(&self.settings.folder.join(MERGES));
+        let Ok(kept) = fs::read_dir(&self.settings.folder) else {
+            return;
+        };
+        for entry in kept.flatten() {
+            let logs = locked(&self.logs);
+            let is_open = entry
+                .file_name()
+                .to_str()
+                .is_none_or(|name| logs.contains_key(name));
+            if is_open || !entry.path().join(STEPS).is_file() {
+                continue;
+            }
+            if let Ok(log) = StepLog::open(&entry.path())
+                && log.is_empty()
+            {
+                drop(log);
+                // It goes the next time where the disk did not let it.
+                let _ = fs::remove_dir_all(entry.path());
+            }
+        }
+    }
+
+    /// Deletes all that is kept of the repository whose worktree `top` is, and nothing where `top` lies
+    /// deeper in one.
+    pub fn forget(&self, top: &Path) -> io::Result<()> {
+        self.indexes.clear();
+        let Ok(top) = real_path(top) else {
+            return Ok(());
+        };
+        if !top.join(".git").exists() {
+            return Ok(());
+        }
+        let name = self
+            .git(&top)
+            .folders()
+            .ok()
+            .and_then(|(shared, _)| name_of(&shared));
+        name.map_or(Ok(()), |name| self.removes(&name))
+    }
+
+    /// The same of every repository.
+    pub fn forget_all(&self) -> io::Result<()> {
+        self.indexes.clear();
+        let kept = match fs::read_dir(&self.settings.folder) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+            kept => kept?,
+        };
+        for entry in kept {
+            if let Some(name) = entry?.file_name().to_str() {
+                self.removes(name)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn removes(&self, name: &str) -> io::Result<()> {
+        let mut folders = locked(&self.folders);
+        let mut logs = locked(&self.logs);
+        if let Some(Some(log)) = logs.remove(name) {
+            // An agent that works there begins anew with its next call.
+            folders.retain(|_, folder| {
+                let folder = folder.try_lock();
+                folder.is_ok_and(|folder| !Arc::ptr_eq(&folder.log, &log))
+            });
+        }
+        match fs::remove_dir_all(self.settings.folder.join(name)) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        }
     }
 
     /// Every step of the repository that is still kept, the oldest first.
     pub fn steps(&self, shared: &Path) -> Vec<Step> {
         let log = self.log_of(shared);
         log.map_or_else(Vec::new, |log| locked(&log).steps.clone())
+    }
+
+    /// What a copy of the repository holds: `None` where none was made or it cannot be read any more.
+    pub fn copied(&self, shared: &Path, copy: &FileCopy) -> Option<Vec<u8>> {
+        let log = self.log_of(shared)?;
+        let hash = copy.hash.as_deref()?;
+        locked(&log).copies.get(hash).ok()
     }
 
     /// For the agent of `task` that begins to work in the worktree `folder`.
@@ -334,10 +413,11 @@ impl WatchedTalk {
         }
     }
 
-    /// What the agent does from now on is of this request.
-    pub fn asked(&mut self, at: i64) {
+    /// What the agent does from now on is of the request that is answered.
+    pub fn asked(&mut self, at: i64) -> Uuid {
         self.of.request = Uuid::new_v4();
         self.of.asked_at = at;
+        self.of.request
     }
 
     /// `call` waits until this returns.
@@ -385,10 +465,6 @@ impl WatchedTalk {
         folder.open.insert(self.key(call), opens);
     }
 
-    pub fn never_ran(&self, call: &str) {
-        self.ended(call);
-    }
-
     pub fn ended(&self, call: &str) {
         if let Some(folder) = self.watched() {
             self.closes(&mut locked(&folder), &[self.key(call)]);
@@ -431,6 +507,18 @@ impl Drop for WatchedTalk {
     fn drop(&mut self) {
         self.ends();
     }
+}
+
+/// The folder in which the steps of a repository are kept, by the Git folder that its worktrees share.
+fn name_of(shared: &Path) -> Option<String> {
+    let shared = real_path(shared).ok()?;
+    let hash = Sha256::digest(shared.as_os_str().as_encoded_bytes());
+    Some(
+        hash.iter()
+            .take(8)
+            .map(|byte| format!("{byte:02x}"))
+            .collect(),
+    )
 }
 
 /// The name of `path` from the top of the worktree. `None` for one that lies elsewhere.

@@ -367,5 +367,12 @@
   "new-project-too-long": "耗时过长，已停止。",
   "new-project-stopped": "已停止。",
   "new-project-git-refused": "Git 未能完成。",
-  "new-project-not-written": "无法在那里创建文件夹。请选择其他文件夹。"
+  "new-project-not-written": "无法在那里创建文件夹。请选择其他文件夹。",
+  "agent-changes-not-granted": "Atlas 无法在这个文件夹中工作。请重新打开项目。",
+  "agent-changes-no-repository": "文件夹不存在或不是 Git 仓库，因此没有更改任何内容。",
+  "agent-changes-not-kept": "这项更改已不再保留，因此没有更改任何内容。",
+  "agent-changes-agent-works": "有智能体正在这个文件夹中工作，因此没有更改任何内容。请在它完成后再试。",
+  "agent-changes-git-is-at-work": "这个文件夹中有未完成的 Merge 或 Rebase，因此没有更改任何内容。请先完成它。",
+  "agent-changes-not-read": "无法读取文件，因此没有更改任何内容。",
+  "agent-changes-not-saved": "无法写入磁盘记录，因此没有更改任何内容。"
 }

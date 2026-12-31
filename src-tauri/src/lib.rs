@@ -603,6 +603,7 @@ fn register_operations<R: tauri::Runtime>(
             WHAT_CLEARS_A_FOLDER,
         ),
     );
+    compositions::agent_changes::register(app, catalogue);
     compositions::web_pages::operations::register(catalogue, &web_pages_of(app));
     compositions::waiting_agents::operations::register(catalogue, &waiting_agents(app));
 }
@@ -1225,6 +1226,7 @@ pub fn run() {
         .manage(vault::launch::KeptOfFolders {
             forget_improve_history: harness_improve::runtime::forget,
             forget_workaround_weeks: workarounds::count::forget,
+            forget_agent_steps: compositions::agent_changes::forget,
             delete_search_index: vault_search::launch::delete_index,
             clear_kept_indexes,
             chosen_projects,
@@ -1351,11 +1353,23 @@ pub fn run() {
                 work.keep_in(&store.join("started-work"));
                 work.keep_settings_in(&store);
                 work.keep_rules_in(&store);
+                if let Ok(cache) = app.path().app_cache_dir() {
+                    compositions::agent_changes::watch_from_now_on(
+                        app.handle(),
+                        agent_steps::Settings {
+                            folder: store.join("agent-steps"),
+                            indexes: cache.join("agent-steps-indexes"),
+                            environment: STARTED_WORK.environment,
+                            is_withheld,
+                        },
+                    );
+                }
                 let launched = app_shell::webview_verify::launch_folders();
                 let app_data = store.clone();
                 let launching = app.handle().clone();
                 std::thread::spawn(move || {
                     sweep_kept_indexes(&launching);
+                    compositions::agent_changes::tidy(&launching);
                     vault::launch::finish_removals(launched);
                     #[cfg(target_os = "macos")]
                     isolation::end_copy_at_start(&app_data);
@@ -2263,6 +2277,7 @@ mod startup_tests {
              tell_held:open_vault::folder_changed,}))",
             "vault::launch::KeptOfFolders{forget_improve_history:harness_improve::runtime::forget,\
              forget_workaround_weeks:workarounds::count::forget,\
+             forget_agent_steps:compositions::agent_changes::forget,\
              delete_search_index:vault_search::launch::delete_index,\
              clear_kept_indexes,chosen_projects,})",
             "letOk(cache)=app.path().app_cache_dir(){app.manage(PageIndexes::inside(&cache));}",
@@ -2278,6 +2293,7 @@ mod startup_tests {
             "manage(ToolReplies(vault_agent_tools::replies_sent_in))",
             "letlaunched=app_shell::webview_verify::launch_folders();",
             "std::thread::spawn(move||{sweep_kept_indexes(&launching);\
+             compositions::agent_changes::tidy(&launching);\
              vault::launch::finish_removals(launched);",
         ];
         let unwired: Vec<_> = hooks.iter().filter(|hook| !code.contains(**hook)).collect();

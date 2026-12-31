@@ -9,6 +9,8 @@ use std::time::Duration;
 use hardened_git::{GitInvocation, run_git};
 
 const LONGEST: Duration = Duration::from_secs(20);
+/// No merge takes so long, so what is older was left by a process that was killed.
+const LEFT_BEHIND: Duration = Duration::from_hours(24);
 const MOST_CONFLICTS: i32 = 127;
 
 pub(crate) enum Merged {
@@ -52,5 +54,20 @@ pub(crate) fn merged(
         Some(0) => Ok(Merged::Whole(ended.stdout)),
         Some(1..=MOST_CONFLICTS) => Ok(Merged::Conflicts),
         _ => Err(io::Error::other("git did not merge the three texts")),
+    }
+}
+
+/// Removes the texts that a killed process left in `beside`.
+pub(crate) fn sweep(beside: &Path) {
+    let Ok(entries) = fs::read_dir(beside) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let changed = entry.metadata().and_then(|facts| facts.modified());
+        let is_left = changed.is_ok_and(|at| at.elapsed().is_ok_and(|since| since > LEFT_BEHIND));
+        if is_left {
+            // It goes the next time where the disk did not let it.
+            let _ = fs::remove_dir_all(entry.path());
+        }
     }
 }

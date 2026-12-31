@@ -483,6 +483,43 @@ fn the_ends_of_lines_come_back_as_they_were_on_the_disk() {
     assert_eq!(practice.text("w.txt"), "one\r\ntwo\r\n");
 }
 
+/// The one file that holds the steps of the shop.
+fn step_file(practice: &Practice) -> PathBuf {
+    let kept = fs::read_dir(practice.root.path().join("kept")).unwrap();
+    let mut files = kept.map(|entry| entry.unwrap().path().join("steps.jsonl"));
+    files.find(|file| file.is_file()).unwrap()
+}
+
+#[test]
+fn a_newer_step_is_kept_as_it_is() {
+    let practice = Practice::new();
+    let shop = practice.shop();
+    let agent = practice.agent("claude", &shop);
+    runs(&agent, &shop, "echo new > new.txt");
+    drop(agent);
+    let file = step_file(&practice);
+    let ours = fs::read_to_string(&file).unwrap();
+    let newer = "{\"format\":2,\"span\":{\"of\":\"a later Atlas\"}}\n";
+    let old = ours.replace("\"endedAt\":", "\"endedAt\":1,\"was\":");
+    assert_ne!(old, ours);
+    fs::write(&file, format!("{newer}{old}")).unwrap();
+    let Practice { root, desk } = practice;
+    drop(desk);
+
+    let desk = desk_in(root.path());
+    desk.tidy();
+    assert_eq!(
+        fs::read_to_string(&file).unwrap(),
+        newer,
+        "ours was past its days"
+    );
+    assert_eq!(desk.steps(&shop.join(".git")), []);
+    drop(desk);
+    fs::write(&file, "").unwrap();
+    desk_in(root.path()).tidy();
+    assert!(!file.exists(), "nothing is kept, so the folder goes too");
+}
+
 /// Numbers that are the same on every run.
 struct Dice(u64);
 

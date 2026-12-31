@@ -1098,5 +1098,79 @@
     "unfamiliar": "None of the last 200 commits carries this email",
     "fromHere": "Set for this repository",
     "hint": "Commits as {name}"
+  },
+  "agents": {
+    "place": "Agent changes",
+    "facts": "What agents of tasks changed, kept for 14 days",
+    "by": {
+      "label": "Group by",
+      "ticket": "Tickets",
+      "task": "Tasks",
+      "agent": "Agents"
+    },
+    "noTicket": "Without a ticket",
+    "taskGone": "A task that is off the list",
+    "asked": "Asked {when}",
+    "files": "{count, plural, one {# file} other {# files}}",
+    "filesOf": "{count, plural, one {# file} other {# files}} in {requests, plural, one {# request} other {# requests}}",
+    "stands": {
+      "partly": "Partly undone",
+      "takenBack": "Undone"
+    },
+    "how": {
+      "added": "New",
+      "removed": "Deleted"
+    },
+    "takeBack": "Undo",
+    "bringBack": "Bring back",
+    "undone": "Undone since",
+    "doneBefore": "Undone here",
+    "takenAt": "{count, plural, one {Undid # file, {when}} other {Undid # files, {when}}}",
+    "broughtAt": "{count, plural, one {Brought # file back, {when}} other {Brought # files back, {when}}}",
+    "reading": "Reading",
+    "none": "Nothing yet. What agents change in tasks from now on is listed here.",
+    "notRead": "What agents changed could not be read.",
+    "notKept": "Cannot be undone",
+    "notKeptBody": "No copy of this file is kept, so its lines are not shown.",
+    "noText": "This file is not text.",
+    "onlyMode": "Only its permissions changed.",
+    "empty": "The file is empty.",
+    "noLines": "The lines of this file are not shown here.",
+    "sharedFiles": "{count, plural, one {# file changed while another agent worked in the same folder, so it is not undone: {names}} other {# files changed while another agent worked in the same folder, so they are not undone: {names}}}",
+    "secretFiles": "{count, plural, one {# file that may hold a secret also changed. Atlas keeps no copy of it.} other {# files that may hold a secret also changed. Atlas keeps no copy of them.}}",
+    "fromGit": "{count, plural, one {# file came with commits that were there before, as with a pull. It is not the agent's work.} other {# files came with commits that were there before, as with a pull. They are not the agent's work.}}",
+    "ask": {
+      "looking": "Working out what would change",
+      "refused": "Nothing was undone",
+      "refusedBody": "Try again.",
+      "nothing": "There is nothing to undo",
+      "nothingBody": "None of this change stands in this folder any more.",
+      "takeBack": "{count, plural, one {Undo # file?} other {Undo # files?}}",
+      "bringBack": "{count, plural, one {Bring # file back?} other {Bring # files back?}}",
+      "takeBackBody": "Only the lines the agent changed go back. What you or others wrote since stays, and nothing is committed.",
+      "bringBackBody": "The lines that were undone come back. What was written since stays, and nothing is committed.",
+      "takeBackGo": "Undo",
+      "bringBackGo": "Bring back",
+      "cancel": "Cancel",
+      "close": "Close",
+      "again": "Try again",
+      "here": "Undo in the folder that is open here, not in the agent's",
+      "inFolder": "In {folder}",
+      "removed": "Will be deleted",
+      "madeAgain": "Will be made again",
+      "stays": "{count, plural, one {# file stays as it is} other {# files stay as they are}}",
+      "notCopied": "It was too large to be copied.",
+      "changedSince": "The same lines were changed again since.",
+      "changedSinceBy": "{agent} changed the same lines again in the request of {when}.",
+      "asTheyAre": "{count, plural, one {In # more file nothing is left to undo.} other {In # more files nothing is left to undo.}}"
+    },
+    "said": {
+      "takenBack": "{count, plural, one {Undid # file} other {Undid # files}}",
+      "broughtBack": "{count, plural, one {Brought # file back} other {Brought # files back}}",
+      "nothing": "Nothing was changed",
+      "notCommitted": "It is not committed. You can look at it in Changes.",
+      "moved": "{count, plural, one {# file changed in the meantime and was left as it is: {names}} other {# files changed in the meantime and were left as they are: {names}}}",
+      "unknown": "Atlas cannot tell whether all of it was done. Look in Changes."
+    }
   }
 }

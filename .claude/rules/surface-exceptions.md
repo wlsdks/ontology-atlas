@@ -6,7 +6,7 @@ paths:
   - "src-tauri/src/**"
   - "src-tauri/capabilities/**"
   - "src-tauri/*.json"
-  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-setup,agent-undo,agents-at-work,atlas-hand,automations,branch-acts,build-depth,build-output-clearing,changed-file,computer-load,confined-files,connected-code,document-recheck,folder-projects,git-auto-pull,git-calls,git-history,git-review,granted-vault,gray-area,hand-rules,hardened-git,mac-hand,mcp-server,open-folder,project-source,repository-survey,session-reading,shown-changes,source-library,source-reads,source-scan,standing-reasons,started-work,stopped-merge,task-changes,turn-door,vault-agent,vault-archives,vault-index,vault-screens,vault-search,vault-validation,work-screen,work-tickets,workarounds,worktree-cleanup,worktree-conflicts,worktree-files}/**"
+  - "src-tauri/crates/{act-door,agent-file-scan,agent-harness,agent-setup,agent-steps,agent-undo,agents-at-work,atlas-hand,automations,branch-acts,build-depth,build-output-clearing,changed-file,computer-load,confined-files,connected-code,document-recheck,folder-projects,git-auto-pull,git-calls,git-history,git-review,granted-vault,gray-area,hand-rules,hardened-git,mac-hand,mcp-server,open-folder,project-source,repository-survey,session-reading,shown-changes,source-library,source-reads,source-scan,standing-reasons,started-work,stopped-merge,task-changes,turn-door,vault-agent,vault-archives,vault-index,vault-screens,vault-search,vault-validation,work-screen,work-tickets,workarounds,worktree-cleanup,worktree-conflicts,worktree-files}/**"
   - "tests/e2e/web-surface-smoke.spec.ts"
   - "tests/e2e/design-audits/responsive-overflow-audit.spec.ts"
   - "src/shared/config/mcp/mcp-server-launch.ts"
@@ -332,6 +332,24 @@ Built (`docs/specs/2026-12-29-git-auto-pull.md`), off until a person switches Au
 | Record | `1b5ed682`, in place of "on a press" of `208cc002` and `7e2f7689` for this one act |
 
 Another branch, another Git command or a seventh thing it looks at needs a record.
+
+## Git: what agents of tasks changed, kept and taken back
+
+Built (`docs/specs/2026-12-31-undo-by-agent-task-and-ticket.md`):
+
+| | |
+|---|---|
+| Read | in the worktree of a task Atlas started, before and after each call of its agent that may write: `git status`, and the bytes of each file that differs from `HEAD`, 8 MB at most; `git diff` between two commits a call moved between; never a file Git ignores, nor the text of one whose name may hold a secret |
+| When | while that agent runs, told by the hook of its own calls; a look ahead as it starts and at each message. It waits 1.8 s at most and says no to no call |
+| Keep | `<app data>/agent-steps/<hash of the Git folder>/`: each changed file as it was and as it became, the task's id, the agent's command, the request's id and time, the branch; none of the person's words. 14 days, 1 GiB a repository; gone with the folder's row or with Clear all |
+| Run | on a press alone: `git merge-file -p` in a private folder below the same place, gone with the merge |
+| Write | on that press, the files that were shown, in a worktree Git lists for a granted repository, each only while it is as it was shown; no index, commit or branch |
+| Never | a hook that holds a call back; a path through a link; a file whose same lines somebody else changed since; the copies read as the ontology or sent |
+| Not proved | Claude Code's own hook on macOS with this; an agent that Atlas did not start is not seen |
+| Gate | `src-tauri/crates/agent-steps/tests/practice.rs`; `src-tauri/src/compositions/agent_changes/` |
+| Record | `d5f9a9e0` |
+
+Copies of another folder, for longer, or an act without a press needs a record.
 
 ## Mac apps: the apps of this Mac and the picked ones
 

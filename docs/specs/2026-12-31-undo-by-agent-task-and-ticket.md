@@ -1,10 +1,10 @@
 ---
 title: "Take back what an agent changed, by request, agent, task or ticket"
 doc_type: spec
-status: draft
+status: current
 area: git
 date: 2026-12-31
-decisions: []
+decisions: [d5f9a9e0]
 ---
 
 # Take back what an agent changed, by request, agent, task or ticket
@@ -44,7 +44,7 @@ what stood before the step. A text that is not there any more, or never came to 
 | Others changed the same lines since | The whole file is left as it is and named, with whose change is in the way; picking that one too takes both back |
 | Committed | History is not rewritten. The reversal is an uncommitted change |
 | Merged, squashed, the worktree gone | The same steps are taken back in the project's own folder |
-| Pushed | The same. The screen says that the remote has it until a new commit is pushed |
+| Pushed | The same. The screen says that the way back is not committed |
 | Binary, link | Taken back only where it stands as the step left it |
 
 It shows first what goes, what stays and why, and then waits for a press. Just before it writes, each file is looked at again, and one that moved
@@ -77,3 +77,6 @@ Not tried yet: a real agent, macOS, the app.
 - A place of its own on the Git screen, grouped by ticket, task and agent. Review and the list of Work stay as they are.
 
 ## Revisions
+
+- 2026-12-31: first draft, with the trial on practice repositories.
+- 2026-12-31: as built: `agent-steps`, the judge of tasks in `terminal-host`, `compositions/agent_changes` and *Agent changes* on the Git screen. The ticket is worked out as a step is read, from its branch and time, so one written later is found too. A step holds no words of the person. A call that Atlas could not look at in time still goes; what it wrote is named and not taken back.

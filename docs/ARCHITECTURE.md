@@ -488,6 +488,18 @@ of a folder's past weeks held: paths and counts, no text. It goes with the
 folder's row, or two weeks after it was last written. Another build of the app,
 or a damaged file, counts the weeks again.
 
+### Agent steps (installed app)
+
+`src-tauri/crates/agent-steps` keeps, per repository, what each request to an agent of a
+task changed (`agent-steps/<hash of the shared Git folder>/`): `steps.jsonl`, a line for
+each step with its files before and after, and `copies/`, a content store of
+`agent-undo`. `src-tauri/src/compositions/agent_changes` hears each call through
+`terminal-host`, whose judge for tasks never holds one back, looks at the worktree before
+and after it, and answers the Git screen. A step belongs to a task, an agent and a
+request; its ticket is worked out from the branch and the time as it is read. Taking back
+is `git merge-file` over each file, and is a step itself. Nothing in it is read as the
+ontology.
+
 ### Agent undo store (installed app)
 
 `src-tauri/crates/agent-undo` keeps, per vault, copies of the user's own files

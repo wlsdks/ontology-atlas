@@ -13,7 +13,8 @@ and works the same without any ontology. Three columns, each holding what the
 open row of the one before it names: a **sidebar** of everything the repository
 names, the **list** of what is open there, and the **page** of what is open in
 the list. **Changes** is what is not committed and the form that commits it,
-**History** the commits of the checked-out branch. **Ontology** reads the open
+**History** the commits of the checked-out branch. **Agent changes** what each request
+to an agent of a task changed, to take back. **Ontology** reads the open
 folder's changes by concept and document. The page keeps nothing of its own: Git
 holds the history, and Atlas runs the Git installed on this computer.
 
@@ -212,12 +213,13 @@ less often.
   its commits the default branch does not have; for the default branch that is its
   distance from the remote's. When an agent waits or works on it, that comes first. A
   press opens the list of branches. On no branch it shows the short commit and says so.
-- **Places**: Changes with its number of files, History, [GitHub](#github) where `origin`
+- **Places**: Changes with its number of files, History, [Agent changes](#agent-changes) once
+  an agent of a task changed something, [GitHub](#github) where `origin`
   names it, and Ontology,
   called *Documents* in a folder without concepts and left out for one without
   documents. A plain arrival opens Changes when a file is uncommitted, else
   History; the next one opens what was left. The address names every place:
-  `?tab=changes`, `history`, `github` or `ontology`, and `?at=branch:<name>`, `remote:`,
+  `?tab=changes`, `history`, `agents`, `github` or `ontology`, and `?at=branch:<name>`, `remote:`,
   `tag:`, `stash:<commit>` or `worktree:<folder>`. `?commit=<hash>` alone opens
   History, and an address that names something gone falls back to a plain arrival; of a commit
   this repository does not hold, a line over the list says so.
@@ -649,6 +651,36 @@ has an answer.
   answer from before stays under that notice. Atlas never tries again by itself.
 - The sidebar counts the branches that wait for a person and those that failed.
 
+## Agent changes
+
+What each request to an agent of a task changed in this repository, whether a tool or a
+command wrote it, kept for 14 days. The list groups the requests by ticket, by task or by
+agent; under it stands what was taken back here. A press on a group or on one request
+opens its files with their changed lines.
+
+**Undo** first shows what it would do, file by file: the lines that go, the files that
+are deleted or made again, and those that stay, with the reason. The next press does
+that and no more:
+
+- What the person or another agent wrote since stays. Where they changed the same lines,
+  the whole file is left as it is and names the request that is in the way; undoing that
+  one's group too takes both back.
+- Nothing is committed and no history is rewritten: the way back stands in Changes.
+- It works in the folder the agent worked in or, once that is gone or on a tick, in the
+  open one, so work that was merged or squashed can be taken back too.
+- A file that changed after it was shown is left and named. While an agent works in the
+  folder, or a merge is not finished, nothing is changed.
+- **Bring back** undoes an undo in the same way.
+
+A request belongs to the ticket whose branch it worked on, the last one begun by then.
+
+What cannot be undone here: a file whose name may hold a secret, one Git ignores or one
+over 8 MB, none of which is copied; a file changed while two agents ran commands in one
+folder, which is named; what a pull or a switch brought in; and anything outside the
+folder. What the person saves while a command of the agent runs counts as the agent's.
+Only agents of tasks started in Atlas are seen, from the version that has this place on.
+Whether the code still builds once the lines are out, the tests say.
+
 ## An unfinished merge
 
 A merge can stop halfway, after a Pull or in a terminal. The band of the branch names it,
@@ -738,6 +770,7 @@ or the remote is one press by the person, with two exceptions. A Discard or Put
 back that was cut off, by a crash for example, is finished at the next visit: the
 file is back or in the list of files that can be put back. And
 [Auto-pull](#auto-pull), where a person switched it on, moves the default branch forward.
+The copies behind [Agent changes](#agent-changes) lie in Atlas's own data folder.
 
 ## The map's comparison with committed history
 

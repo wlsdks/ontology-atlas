@@ -4950,6 +4950,7 @@ dependencies = [
  "agent-harness",
  "agent-programs",
  "agent-setup",
+ "agent-steps",
  "agent-talk",
  "answer-format",
  "atlas-contract",

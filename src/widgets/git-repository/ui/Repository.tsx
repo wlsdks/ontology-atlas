@@ -17,6 +17,7 @@ import { useBranchInks } from "../model/tree/use-branch-inks";
 import { useBranchTree } from "../model/tree/use-branch-tree";
 import type { NameCommit, OpenedCommit } from "../model/use-opened-commit";
 import { useRepositoryChanges, type ReadBeside } from "../model/use-repository-changes";
+import { AgentsView } from "./agents/AgentsView";
 import { ChangesView } from "./ChangesView";
 import { CommitsView } from "./CommitsView";
 import { placeOfSaid } from "../model/branch-acts";
@@ -140,6 +141,7 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
       />
     );
   }
+  if (place.kind === "agents") return <AgentsView key={vaultPath} vaultPath={vaultPath} top={status.repoRoot ?? null} onActed={() => void readAgain()} listSeat={listSeat} />;
   if (place.kind === "github") return github === null ? null : <GithubView key={vaultPath} vaultPath={vaultPath} github={github} inks={inks} commit={commit} nameCommit={nameCommit} listSeat={listSeat} />;
   if (place.kind === "stash") {
     const stash = looked?.kind === "stash" ? looked.stash : (branchActs.dropped.find((each) => each.stash.hash === place.hash)?.stash ?? null);
