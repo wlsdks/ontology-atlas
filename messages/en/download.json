@@ -4,7 +4,8 @@
   "tabs": {
     "overview": "Overview",
     "download": "Download",
-    "label": "Site pages"
+    "label": "Site pages",
+    "menu": "Menu"
   },
   "files": {
     "title": "Download Ontology Atlas",
