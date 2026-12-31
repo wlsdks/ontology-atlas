@@ -108,7 +108,8 @@ function lookForWanted(plan: LensLinePlan, stands: ReadonlyMap<string, EndStand>
   const { wanted } = set.sight;
   if (wanted === null || !set.isArranged) return;
   set.sight.wanted = null;
-  if (!isInSight(wanted.ends, plan, stands, free)) wanted.show();
+  if (isInSight(wanted.ends, plan, stands, free)) wanted.keep();
+  else wanted.show();
 }
 
 /** What the next frame's names give way to: any dim name to the boxes, a title to the lines too. */

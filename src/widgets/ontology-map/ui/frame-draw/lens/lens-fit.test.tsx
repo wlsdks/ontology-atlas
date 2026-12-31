@@ -117,6 +117,16 @@ describe("the lens frames its ranked concepts", () => {
     }
   });
 
+  it("keeps to what was found in sight, as the room beside it changes", () => {
+    const { deps, ask, rerender } = lens(RANKED, () => true, { lensFit: ["b"] });
+    ask("outside a", ["a"]);
+    deps.lineSightRef.current.wanted!.keep();
+    expect(deps.runSpotlightFitRef.current).toHaveBeenCalledTimes(1);
+    expect([...deps.lensFitIdsRef.current!]).toEqual(["a"]);
+    rerender([...RANKED]);
+    expect([...deps.lensLitIdsRef.current!]).toEqual(["a"]);
+  });
+
   it("does not take the camera back from a person who moved it after the choice", () => {
     const { deps, ask } = lens(RANKED);
     ask("outside a", ["a"]);

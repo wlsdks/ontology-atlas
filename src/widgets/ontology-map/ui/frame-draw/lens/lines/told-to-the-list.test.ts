@@ -35,16 +35,19 @@ describe("which disc each end stands on", () => {
 describe("what a choice wants to see", () => {
   const wants = (map: LinesOnFlat, line: MapLensLine) => {
     const show = vi.fn();
+    const keep = vi.fn();
     map.choose(line);
-    map.sight.wanted = { ends: [line.from, line.to!], show };
+    map.sight.wanted = { ends: [line.from, line.to!], show, keep };
     map.run();
-    return show;
+    return { show, keep };
   };
 
   it("moves nothing while its ends and its number are in the free map", () => {
     const map = new LinesOnFlat(store, [CART, TO_ELEMENT]);
     map.run();
-    expect(wants(map, CART)).not.toHaveBeenCalled();
+    const { show, keep } = wants(map, CART);
+    expect(show).not.toHaveBeenCalled();
+    expect(keep).toHaveBeenCalledTimes(1);
     expect(map.sight.wanted).toBeNull();
   });
 
@@ -52,9 +55,10 @@ describe("what a choice wants to see", () => {
     const map = new LinesOnFlat(store, [CART, TO_ELEMENT]);
     map.run();
     map.free = { ...map.free, maxX: map.free.minX + 40 };
-    const show = wants(map, CART);
+    const { show, keep } = wants(map, CART);
     expect(show).toHaveBeenCalledTimes(1);
     map.run();
     expect(show).toHaveBeenCalledTimes(1);
+    expect(keep).not.toHaveBeenCalled();
   });
 });

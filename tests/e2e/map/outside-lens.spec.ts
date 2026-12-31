@@ -125,9 +125,18 @@ test("the search for screens leads to it", async ({ page }) => {
 });
 
 test("a row and its line choose each other, and each lights the other under the pointer", async ({ page }) => {
-  await openMap(page);
+  const asked = await openMap(page);
   await openByView(page);
   await numbersOn(page);
+  // The answer comes again with every new stamp and look at the window, with the same lines.
+  const before = asked.length;
+  await page.evaluate(() => {
+    for (const state of ["hidden", "visible"]) {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }
+  });
+  await expect.poll(() => asked.length).toBeGreaterThan(before);
 
   await row(page, CART).click();
   await expect(row(page, CART)).toHaveAttribute("aria-pressed", "true");

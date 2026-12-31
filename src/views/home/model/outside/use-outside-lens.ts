@@ -110,6 +110,8 @@ export function useOutsideLens({ routeLens, routeLine, isPathShown, openConceptI
   }
 
   const drawn = useMemo(() => [...(lines?.rows ?? []), weaker].filter(isDrawnRow), [lines, weaker]);
+  // The map forgets what the pointer was on as lines are handed to it.
+  useEffect(() => sight.set({ pointedOnMap: null }), [drawn, sight]);
   const [asked, setAsked] = useState<Asked | null>(null);
   const isAskedFor = chosen !== null && chosen.line.key === routeLine && chosen.mapLine !== null;
   const nextAsked = drawn.length === 0 ? (isOpen ? asked : null) : isAskedFor ? askOf(chosen) : (asked ?? ALL_LINES);
@@ -171,7 +173,7 @@ export function useOutsideLens({ routeLens, routeLine, isPathShown, openConceptI
   const shownAsk = nextAsked ?? ALL_LINES;
   const onMap = useMemo((): OutsideOnMap | null => {
     if (drawn.length === 0) return null;
-    const keyOf = (line: MapLensLine | null) => (line === null ? null : (drawn.find(({ mapLine }) => mapLine === line)?.line.key ?? null));
+    const keyOf = (line: MapLensLine | null) => (line === null ? null : (drawn.find(({ mapLine }) => isSameLine(mapLine, line))?.line.key ?? null));
     return {
       lines: drawn.map(({ mapLine }) => mapLine),
       chosen: chosen?.mapLine ?? null,
@@ -209,6 +211,8 @@ export function useOutsideLens({ routeLens, routeLine, isPathShown, openConceptI
 }
 
 type DrawnRow = PlacedRow & { mapLine: MapLensLine };
+/** The map keeps the lines of an answer that was repeated, so a line it names is another object than ours. */
+const isSameLine = (one: MapLensLine, other: MapLensLine) => one.from === other.from && one.to === other.to && one.number === other.number;
 const isDrawnRow = (row: PlacedRow | null): row is DrawnRow => row !== null && row.mapLine !== null;
 
 const askOf = ({ line, mapLine }: PlacedRow): Asked => ({ ask: `outside ${line.key}`, fit: [mapLine!.from, mapLine!.to].filter((end) => end !== null) });
@@ -219,7 +223,7 @@ function useAnswer(isOpen: boolean) {
   const map = useAskedMap();
   const isMapOpening = useLocalVaultState('status').status === 'opening';
   const stamp = useTicketsStamp(repository.root);
-  const isWaiting = repository.root === null || stamp === undefined || (map === null && isMapOpening);
-  const scope = useTicketsOutsideScope(repository.root ?? '', isWaiting ? undefined : map, stamp ?? '');
+  const isWaiting = repository.root === null || stamp === undefined;
+  const scope = useTicketsOutsideScope(repository.root ?? '', map === null && isMapOpening ? undefined : map, isWaiting ? null : stamp);
   return { repository, scope };
 }

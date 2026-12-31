@@ -44,7 +44,7 @@ export function useLensMarks({ lensAsk, lensFit, lineSightRef, lensMarks, lensSe
   const askedRef = useRef<string | null>(null);
   const openedAtGestureRef = useRef<number | null>(null);
   const lensFitRef = useLatestRef(lensFit);
-  /** The concepts the camera framed alone, which it keeps to as the room beside it changes. */
+  /** The concepts the camera framed alone or found in sight, which it keeps to as the room beside it changes. */
   const framedRef = useRef<ReadonlySet<string> | null>(null);
   useEffect(() => {
     const cameBack = !mountedRef.current && userDrivenCameraRef.current;
@@ -80,16 +80,19 @@ export function useLensMarks({ lensAsk, lensFit, lineSightRef, lensMarks, lensSe
     const ends = lensFitRef.current;
     owedRef.current = null;
     const isMoved = () => openedAtGestureRef.current !== cameraGestureRevisionRef.current;
-    const frame = () => {
+    const keepTo = () => {
       framedRef.current = ends && new Set(ends);
       lensFitIdsRef.current = framedRef.current ?? view.rankedIds;
       lensLitIdsRef.current = framedRef.current ?? new Set(view.marks.keys());
+    };
+    const frame = () => {
+      keepTo();
       if (!(runSpotlightFitRef.current?.() ?? false)) pendingSpotlightFitRef.current = true;
     };
     if (isMoved()) return;
     if (owed === "frame") frame();
     else if (ends !== null) {
-      lineSightRef.current.wanted = { ends, show: () => { if (!isMoved()) frame(); } };
+      lineSightRef.current.wanted = { ends, show: () => { if (!isMoved()) frame(); }, keep: () => { if (!isMoved()) keepTo(); } };
       lastActiveMsRef.current = performance.now();
     }
   }, [lensAsk, lensMarks, lensFitRef, lineSightRef, flatDialRef, lastActiveMsRef, cameraGestureRevisionRef, lensFitIdsRef, lensLitIdsRef, runSpotlightFitRef, pendingSpotlightFitRef]);

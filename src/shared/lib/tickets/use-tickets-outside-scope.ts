@@ -43,12 +43,15 @@ const nameOf = (map: AskedMap | null) => (map ? `${map.openId} ${map.revision} $
 
 /**
  * Where merged work often left its scope. Asked again when `stamp`, that of the repository's list, or the map is
- * another; `map` is `undefined` while the window still opens one, and then nothing is asked.
+ * another; `map` is `undefined` while the window still opens one, and `stamp` `null` while none is known, and then
+ * nothing is asked. An answer by the concepts of another map is none of this one's.
  */
-export function useTicketsOutsideScope(repositoryPath: string, map: AskedMap | null | undefined, stamp: string): OutsideScope {
+export function useTicketsOutsideScope(repositoryPath: string, map: AskedMap | null | undefined, stamp: string | null): OutsideScope {
   const steadyMap = useSteadyMap(map ?? null);
-  const isWaiting = map === undefined;
-  const [last, setLast] = useArrivalMemory<ToldBy | null>(`tickets:outside-scope:${repositoryPath}`, null);
+  const isWaiting = map === undefined || stamp === null;
+  const [lastTold, setLast] = useArrivalMemory<ToldBy | null>(`tickets:outside-scope:${repositoryPath}`, null);
+  const isOfAnotherMap = map !== null && lastTold !== null && lastTold.map !== null && lastTold.map.openId !== map?.openId;
+  const last = isOfAnotherMap ? null : lastTold;
   const [now, setNow] = useState(NOTHING);
   const [unreadMap, setUnreadMap] = useState<string | null>(null);
   const refused = useRef<{ map: string | null; times: number }>({ map: null, times: 0 });

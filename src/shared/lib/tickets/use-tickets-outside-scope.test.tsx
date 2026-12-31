@@ -80,6 +80,22 @@ describe('where work left its scope', () => {
     expect(compared(result.current.last), 'before anything answered').toBe(9);
   });
 
+  it('is not told of another map on the same repository, and stays while the same map moves', async () => {
+    shop(told(9));
+    const { result, rerender } = ask();
+    await pass(0);
+    invoke.mockImplementation(() => new Promise(() => {}));
+    rerender({ map: { ...MAP, revision: 2, look: 1 }, stamp: 's1' });
+    await pass(0);
+    expect(compared(result.current.last)).toBe(9);
+    rerender({ map: { ...MAP, openId: 2 }, stamp: 's1' });
+    expect(result.current.last).toBeNull();
+    rerender({ map: undefined, stamp: 's1' });
+    expect(result.current.last, 'while the next map opens').toBeNull();
+    rerender({ map: null, stamp: 's1' });
+    expect(compared(result.current.last), 'where no map is open').toBe(9);
+  });
+
   it('of a repository that was left is never told as that of the one after it', async () => {
     const answers = new Map<string, (answer: TicketsOutsideScopeOutput) => void>();
     invoke.mockImplementation(invokeOf({ tickets_outside_scope: ({ repositoryPath }) => new Promise<TicketsOutsideScopeOutput>((answer) => answers.set(repositoryPath, answer)) }));

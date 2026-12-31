@@ -59,9 +59,9 @@ export interface LensLineSet {
   readonly wake: () => void;
 }
 
-/** The ends a choice wants to see, looked for once the lines stand: `show` runs where one of them, or the chosen number, is out of sight. */
+/** The ends a choice wants to see, looked for once the lines stand: `show` runs where one of them, or the chosen number, is out of sight, else `keep`. */
 export interface LineSight {
-  wanted: { ends: readonly string[]; show: () => void } | null;
+  wanted: { ends: readonly string[]; show: () => void; keep: () => void } | null;
 }
 
 /** Names a line. Two concepts keep their line's bow when its number changes. */
