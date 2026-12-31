@@ -843,8 +843,9 @@ agent and for each worktree without one, by who needs the person first: Waiting 
 folded No changes and Merged. The main checkout has a line only while something is left in it. A line says who, what now
 and, in a wide window, how busy the last hour was: thirty bars of two minutes, of the agent's steps, or of changed files
 where no steps are read. An agent that ended its last step five minutes ago, or runs a command that uses no processor
-time, reads **no change for 14 min**, also where it shares a file; a long build that works does not. Two agents at work
-that have the same file uncommitted, both changed within an hour, stand together, each with the file's name. No line moves
+time, reads **no change for 14 min**, also where it shares a file; a long build that works does not. Two worktrees
+that have the same file uncommitted, both changed within an hour, carry a mark and lead to **Compare changes**, also once
+their agents finished; two at work stand together, each with the file's name. No line moves
 while the pointer or the keyboard is among them.
 
 The chosen line opens beside the list: its name and request, what it asks with the answer in place (or where to answer it),

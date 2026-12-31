@@ -123,7 +123,7 @@ export function BoardPanel({ line, monitor, changes, onChoose, onCompare, onEnte
             </Button>
           ) : null}
         </header>
-        {isLive ? (
+        {isLive || line.meets.length > 0 ? (
           <div className="grid gap-3 empty:hidden *:-mx-4">
             {isWaiting && task ? <TaskAskCard key={task.id} task={task} session={session} monitor={monitor} focusBelow={focusOpenRow} onEnter={onEnter} /> : isWaiting && session ? <SessionAskCard session={session} monitor={monitor} onAnswer={null} /> : null}
             {line.meets.length > 0 ? <MeetingCard meets={line.meets} nowMs={nowMs} onCompare={onCompare} onGoTo={onChoose} /> : null}

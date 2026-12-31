@@ -93,7 +93,10 @@ function worksNow({ doing, ...board }: BoardAgent, nowMs: number): Now {
 
 /** What stands in a worktree where nobody works. A branch the base already holds is over, whatever its commits are. */
 function restsNow(worktree: WorktreeRow | null, activity: WorktreeActivity | undefined, changedFiles: number | null = null): { group: BoardGroupKey; now: Now } {
-  if (worktree === null) return changedFiles ? { group: 'left', now: { is: 'changed', files: changedFiles } } : { group: 'unchanged', now: { is: changedFiles === null ? 'unread' : 'nothing' } };
+  if (worktree === null) {
+    if (changedFiles === null) return { group: 'left', now: { is: 'unread' } };
+    return changedFiles > 0 ? { group: 'left', now: { is: 'changed', files: changedFiles } } : { group: 'unchanged', now: { is: 'nothing' } };
+  }
   if (worktree.missing) return { group: 'unchanged', now: { is: 'missing' } };
   const files = activity?.uncommitted ?? 0;
   const isMerged = worktree.standing === 'merged' || activity?.inBase === true;
@@ -149,20 +152,20 @@ function linesOf({ agents, worktrees, activity, pulse, nowMs }: BoardRead): Boar
   return lines;
 }
 
-const LIVE: ReadonlySet<BoardGroupKey> = new Set(['asks', 'failed', 'works']);
+const HOLDS_WORK: ReadonlySet<BoardGroupKey> = new Set(['asks', 'failed', 'works', 'left']);
 
 const isStill = ({ now }: BoardLine) => now.is === 'still' || now.is === 'quiet';
 
-/** Only where work goes on in both do two worktrees meet; what lies finished waits for its merge. */
+/** Finished work meets too: until one of the two is committed, a merge of both may stop at that file. */
 function withMeetings(lines: readonly BoardLine[], activity: BoardRead['activity'], nowMs: number): BoardLine[] {
-  const live = new Map<string, BoardLine>();
-  for (const line of lines) if (line.worktree && LIVE.has(line.group) && !live.has(line.worktree.id)) live.set(line.worktree.id, line);
-  const meetings = meetingsOf(new Map([...live.keys()].map((id) => [id, activity.get(id)?.files ?? []])), nowMs);
+  const holding = new Map<string, BoardLine>();
+  for (const line of lines) if (line.worktree && HOLDS_WORK.has(line.group) && !holding.has(line.worktree.id)) holding.set(line.worktree.id, line);
+  const meetings = meetingsOf(new Map([...holding.keys()].map((id) => [id, activity.get(id)?.files ?? []])), nowMs);
   return lines.map((line) => {
     const id = line.worktree?.id;
-    const found = id !== undefined && live.get(id) === line ? meetings.get(id) : undefined;
+    const found = id !== undefined && holding.get(id) === line ? meetings.get(id) : undefined;
     if (!found) return line;
-    const meets = found.map(({ with: other, files }) => ({ key: live.get(other)!.key, name: live.get(other)!.name, files }));
+    const meets = found.map(({ with: other, files }) => ({ key: holding.get(other)!.key, name: holding.get(other)!.name, files }));
     // That it stands still says more than whom it meets, which its mark tells all the same.
     return { ...line, meets, now: line.group === 'works' && !isStill(line) ? { is: 'meets', path: meets[0]!.files[0]!.path, at: line.now } : line.now };
   });
