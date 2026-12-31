@@ -8,6 +8,7 @@ use hardened_git::CommitId;
 
 use crate::additions::{Addition, Checked, Close, GitFacts, WorkPlace};
 use crate::agent_name;
+use crate::follow::MentionedUid;
 use crate::kept_text::{kept_line, moment_text};
 use crate::page::{Bullet, Page};
 use crate::scope::Scope;
@@ -80,6 +81,7 @@ const BY: &str = "(by ";
 /// It gave no name, and the ticket's agent has one.
 const UNNAMED: &str = "another agent";
 
+const CONCEPT_UIDS: &str = "concept_uids";
 const DONE_WHEN: &str = "Done when";
 const WENT_ON: &str = "Went on";
 /// Between the branch it went on in and the one it came from.
@@ -131,7 +133,7 @@ fn ticket_of(number: TicketNumber, page: &Page) -> Option<Ticket> {
         commit,
         at: moment("landed_at"),
     });
-    Some(Ticket {
+    let mut ticket = Ticket {
         number,
         id: page.value("id")?,
         // One a later Atlas knows is trusted no further than an agent.
@@ -160,6 +162,7 @@ fn ticket_of(number: TicketNumber, page: &Page) -> Option<Ticket> {
             .collect(),
         may_change: scopes("may_change"),
         must_not_change: scopes("must_not_change"),
+        concept_uids: Vec::new(),
         title: page.title(),
         asked: page.words("Asked"),
         must_not: texts("Must not").collect(),
@@ -172,7 +175,11 @@ fn ticket_of(number: TicketNumber, page: &Page) -> Option<Ticket> {
         left_out: texts(LEFT_OUT).filter_map(|it| left_of(&it)).collect(),
         not_checked: texts(NOT_CHECKED).filter_map(|it| left_of(&it)).collect(),
         settled: texts("Settled").filter_map(|it| settled_of(&it)).collect(),
-    })
+    };
+    let uids = page.list(CONCEPT_UIDS);
+    let uids = uids.iter().filter_map(|it| MentionedUid::parse(it));
+    ticket.concept_uids = uids.filter(|it| ticket.names(it)).collect();
+    Some(ticket)
 }
 
 /// The time a line begins with, and the rest of it.
@@ -534,7 +541,13 @@ pub(crate) fn add(
             let places = may_change.iter().map(|place| format!("`{}`", place.text()));
             let places = places.collect::<Vec<_>>().join(", ");
             let widened = signed(by, &format!("{places}: {}", line(why)));
-            add_new(page, "Widened", &format!("{at} {widened}"));
+            let widened = format!("{at} {widened}");
+            // By the same words a concept may be another one now, so each time it is named stands.
+            if may_change.iter().any(|it| matches!(it, Scope::Concept(_))) {
+                page.add("Widened", &format!("- {widened}"));
+            } else {
+                add_new(page, "Widened", &widened);
+            }
         }
         Addition::Check { point, checked } => {
             let points = ticket.done_when.len();
@@ -556,6 +569,11 @@ pub(crate) fn add(
                 SettledAs::OpenAgain => OPEN_AGAIN.to_string(),
             };
             page.add("Settled", &format!("- {at} {line}: {how}"));
+        }
+        Addition::ConceptUids { uids, of } => {
+            let new = ticket.uids_to_learn(uids, *of);
+            let new: Vec<String> = new.iter().map(ToString::to_string).collect();
+            page.add_to_list(CONCEPT_UIDS, &new);
         }
     }
     Ok(())

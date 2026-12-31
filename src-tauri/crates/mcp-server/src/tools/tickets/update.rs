@@ -7,12 +7,12 @@ use folder_answers::evidence::FileMark;
 use serde::Serialize;
 use task_changes::{Asked, Kept, Limits, NotRead, Request, Worktree};
 use work_tickets::{
-    Addition, Check, Found, GitFacts, GitNow, Met, NotWritten, Scope, Ticket, TicketNumber,
-    TicketStore, WorkPlace,
+    Addition, Check, Found, GitFacts, GitNow, Mention, Met, NotWritten, Scope, Ticket,
+    TicketNumber, TicketStore, WorkPlace,
 };
 
 use super::asked::Update;
-use super::concept_places::ConceptPlaces;
+use super::concept_places::{ConceptPlaces, Own, Uids};
 use super::{Standing, places, standing};
 use crate::answer::ToolOutput;
 use crate::arguments::Arguments;
@@ -57,6 +57,7 @@ pub(super) fn call(
     let update = Update::read(arguments)?;
     let here = standing(context.config(), update.folder.as_deref())?;
     let mut more = Vec::new();
+    let mut named_now = Vec::new();
     let mut added = Vec::new();
     if update.folder.is_some() {
         more.push(Addition::Place(here.place.clone()));
@@ -72,13 +73,14 @@ pub(super) fn call(
         added.push("found");
     }
     if let Some(widen) = update.widen {
+        named_now = places(
+            &widen.may_change,
+            "widen.may_change",
+            &here.place.folder,
+            context.config(),
+        )?;
         more.push(Addition::Widen {
-            may_change: places(
-                &widen.may_change,
-                "widen.may_change",
-                &here.place.folder,
-                context.config(),
-            )?,
+            may_change: named_now.clone(),
             why: widen.why,
         });
         added.push("widen");
@@ -102,7 +104,14 @@ pub(super) fn call(
         why => why.into(),
     })?;
     let ends = here.ends;
-    answered(context, &here.afterwards(), ends, &ticket, added)
+    answered(
+        context,
+        &here.afterwards(),
+        ends,
+        &ticket,
+        added,
+        &named_now,
+    )
 }
 
 /// An agent may make its branch after its ticket.
@@ -123,24 +132,41 @@ fn answered(
     context: &CallContext<'_>,
     store: &TicketStore,
     ends: Instant,
-    ticket: &Ticket,
+    written: &Ticket,
     added: Vec<&'static str>,
+    named_now: &[Scope],
 ) -> Result<ToolOutput, ToolError> {
     let changed = GitNow::of(store).ok().and_then(|now| {
-        keep_newest_commit(store, &now, ticket);
-        changed_files(store, &now, ticket, ends)
+        keep_newest_commit(store, &now, written);
+        changed_files(store, &now, written, ends)
     });
-    let scope = ticket.scope();
-    let must_not = &ticket.must_not_change;
-    let added_later = ticket.scope_added();
-    let top = ticket.folder.as_deref().unwrap_or_else(|| store.top());
+    let top = written.folder.as_deref().unwrap_or_else(|| store.top());
+    let mut ticket = written.clone();
+    let own = Own {
+        ticket: &mut ticket,
+        uids: match written.widened.last() {
+            Some(widened) if !named_now.is_empty() => Uids::Of {
+                named: named_now,
+                there: Mention::Widened(widened.at),
+            },
+            _ => Uids::Left,
+        },
+    };
+    let scope_and_kept =
+        |ticket: &Ticket| [ticket.scope(), ticket.must_not_change.clone()].concat();
     let map = ConceptPlaces::of(
         context,
         store,
         ends,
         Some(top),
-        scope.iter().chain(must_not),
+        own,
+        &mut [],
+        scope_and_kept,
     );
+    let ticket = &ticket;
+    let scope = ticket.scope();
+    let must_not = &ticket.must_not_change;
+    let added_later = ticket.scope_added();
     let (mut outside, mut kept) = (None, None);
     if let Some(changed) = changed {
         let changed = with_concepts(changed, top, &map);
@@ -322,6 +348,7 @@ fn lies_in(
     near_counts: bool,
 ) -> bool {
     scopes.iter().any(|scope| match scope {
+        Scope::LostConcept(_) => false,
         Scope::Path(_) => scope.covers(name),
         Scope::Concept(slug) => map.holds(slug, marks, near_counts),
     })

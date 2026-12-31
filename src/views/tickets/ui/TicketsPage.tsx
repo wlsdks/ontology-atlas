@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import { GitBranch } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -15,11 +15,13 @@ import { FOLDED_AWAY_WIDE, useFoldedList } from '@/shared/lib/navigation/use-fol
 import { usePageFolds } from '@/shared/lib/navigation/use-page-folds';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { useVisibleClock } from '@/shared/lib/render-timing/use-visible-clock';
+import type { TicketSearch } from '@/shared/lib/tickets/use-ticket-search';
+import { useTicketsOfConcept } from '@/shared/lib/tickets/use-tickets-of-concept';
 import { useOpenTicket, useTickets } from '@/shared/lib/tickets/use-tickets';
 import { useWorkWithoutTicket } from '@/shared/lib/tickets/use-work-without-ticket';
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { PageHeaderBar, WaitStage } from '@/shared/ui';
-import { PageListButton } from '@/shared/ui/layout/page-list-button';
+import { PageListButton, type PageListName } from '@/shared/ui/layout/page-list-button';
 import { MakerMark } from '@/shared/ui/marks/service-marks/vendor-mark';
 import { ReadFailedStage, type ReadFailedAction } from '@/shared/ui/status/read-failed-stage';
 import { Area } from '@/shared/ui/surfaces/area';
@@ -104,14 +106,24 @@ function Tickets({ root, opensGit, list, isStale, map, search }: { root: string;
   const asks = useTaskAsks(list.rows.some((read) => rowOf(read)?.state === 'waits-for-you'));
 
   const [last, setLast] = useArrivalMemory<TicketsSearch>(`tickets:open:${root}`, {});
-  const asked = search.view || search.ticket ? search : last;
+  const { place } = search;
+  const ofPlace = useTicketsOfConcept(root, place ?? null, map, list.stamp);
+  const placeGroups = useMemo(() => (ofPlace.rows ? ticketGroups(ofPlace.rows, nowMs) : null), [ofPlace.rows, nowMs]);
+  const asked = search.view || search.ticket || place !== undefined ? search : last;
   const { view, about } = asked;
   /** The branch a new ticket is written for, which has its own half-written words. */
   const branchOfNew = view === 'new' ? about : undefined;
   const [draft, setDraft] = useArrivalMemory<string>(`tickets:new:${root}${branchOfNew ? `:${branchOfNew}` : ''}`, '', (value) => value.trim() !== '');
   // Without one in the address the ticket already open stays, however the list moves around it.
-  const isListed = list.rows.some((read) => numberOfRead(read) === asked.ticket);
-  const opened = view ? null : (search.ticket ?? (isListed ? asked.ticket! : firstTicketOf(groups)));
+  const isListed = list.rows.some((read) => numberOfRead(read) === last.ticket);
+  const standing = isListed ? last.ticket! : firstTicketOf(groups);
+  // The first of a concept's tickets is opened once, and stays while the list moves around it.
+  const [firstOf, setFirstOf] = useState<{ place: string; ticket: string } | null>(null);
+  const firstOfPlace = placeGroups && firstTicketOf(placeGroups);
+  if (place !== undefined && firstOfPlace && firstOf?.place !== place) setFirstOf({ place, ticket: firstOfPlace });
+  const isPlaceRead = placeGroups === null ? ofPlace.hasFailed : placeGroups.length > 0 || !ofPlace.isStillReading;
+  const inPlace = firstOf?.place === place && firstOf ? firstOf.ticket : (firstOfPlace ?? (isPlaceRead ? standing : null));
+  const opened = view ? null : (search.ticket ?? (place === undefined ? standing : inPlace));
   // Behind a page that is no ticket the ticket that was open waits.
   const kept = opened ?? last.ticket;
   useEffect(() => {
@@ -124,11 +136,14 @@ function Tickets({ root, opensGit, list, isStale, map, search }: { root: string;
     void replaceSearch((previous) => ({ ...previous, ticket: undefined, view: undefined, about: undefined, ...to }));
   };
   const focus = useFocusIntent();
+  const isNarrow = usePageFolds('wide');
   /** For a press whose own place goes away with what it did. */
   const openAndLand = (to: TicketsSearch) => {
     open(to);
     focus.focus(() => document.querySelector<HTMLElement>(to.ticket ? `[data-testid="ticket-row-${to.ticket}"]` : '[data-testid="tickets-new"]'));
   };
+
+  const closePlace = () => void replaceSearch((previous) => ({ ...previous, place: undefined, ticket: opened ?? previous.ticket }));
 
   useShownRepository(root);
   /** For what a press comes to: it may outlive this screen. Elsewhere the ticket is only what the way back opens, and another repository's tickets stay as they are. */
@@ -144,22 +159,27 @@ function Tickets({ root, opensGit, list, isStale, map, search }: { root: string;
     view === 'new' ? <NewTicket key={branchOfNew} root={root} of={branchOfNew === undefined ? undefined : branchIn(list, branchOfNew)} onOpen={(ticket) => open({ ticket })} draft={draft} onDraft={setDraft} onCancel={() => (branchOfNew ? open({ view: 'without-ticket' }) : openAndLand({ ticket: kept }))} words={words} onMade={(number) => { setDraft(''); landIfShown(number); }} />
     : view === 'without-ticket' ? <WithoutTicketPane root={root} map={map} words={words} onWrite={(branch) => open({ view: 'new', about: branch })} />
     : view === 'left-again' ? <LeftAgain keeps={list.keeps} about={about} root={root} onChoose={(label) => open({ view: 'left-again', about: label })} onOpen={(ticket) => open({ ticket })} onMade={landIfShown} />
-    : opened === null ? null
-    : <OpenedPane key={opened} root={root} opensGit={opensGit} number={opened} map={map} list={list} asks={asks} words={words} onSeeAll={(label) => open({ view: 'left-again', about: label })} onOpen={(ticket) => open({ ticket })} onAgain={(asked) => { setDraft(asked); open({ view: 'new' }); }} onRemoved={() => landIfShown(firstTicketOf(groups, opened) ?? undefined)} onPutBack={landIfShown} />;
-  const row = rowOf(list.rows.find((read) => numberOfRead(read) === opened));
+    : opened === null ? (place === undefined || isPlaceRead ? null : <div className="relative h-[60dvh]"><WaitStage mark="reading" delayed data-testid="tickets-place-reading" title={t('reading')} /></div>)
+    : <OpenedPane key={opened} root={root} opensGit={opensGit} number={opened} map={map} list={list} asks={asks} words={words} onSeeAll={(label) => open({ view: 'left-again', about: label })} onOpen={(ticket) => open({ ticket })} onAgain={(asked) => { setDraft(asked); open({ view: 'new' }); }} onRemoved={() => landIfShown(firstTicketOf(placeGroups?.length ? placeGroups : groups, opened) ?? undefined)} onPutBack={landIfShown} />;
+  const row = rowOf([...list.rows, ...(ofPlace.rows ?? [])].find((read) => numberOfRead(read) === opened));
   const [first] = groups;
-  const openCount = first?.kind === 'open' ? first.tickets.length : 0;
+  const holds: ListHolds = place === undefined ? { name: 'tickets', count: first?.kind === 'open' ? first.tickets.length : 0 } : { name: 'ticketsOfConcept', count: countOf(ofPlace) };
+  // Of a concept's tickets a narrow page shows the list until one is chosen, and where there are none it says so.
+  const isListFirst = place !== undefined && !view && (search.ticket === undefined || (isPlaceRead && placeGroups?.length === 0));
   return (
     <TwoPanes
-      hasPage={page !== null}
-      openCount={openCount}
+      hasPage={page !== null && !isListFirst}
+      holds={holds}
       head={view === 'new' ? <PageName name={t('new')} /> : opened ? <PageName name={opened} row={row} words={words} /> : null}
-      side={<TicketsSide root={root} list={list} groups={groups} opened={opened} view={view} isStale={isStale} nowMs={nowMs} questionOf={(read) => questionTextOf(rowOf(read), asks)} words={words} onOpen={open} />}
+      side={(showList) => <TicketsSide root={root} map={map} list={list} groups={groups} opened={isListFirst && isNarrow ? null : opened} view={view} isStale={isStale} nowMs={nowMs} questionOf={(read) => questionTextOf(rowOf(read), asks)} words={words} onOpen={open} place={place === undefined ? null : { concept: place, search: ofPlace, groups: placeGroups, onClose: () => { showList(); closePlace(); } }} />}
     >
       {page}
     </TwoPanes>
   );
 }
+
+/** As it is written: `50+` where there are more, and nothing while old tickets may still add to it. */
+const countOf = ({ rows, hasMore, isStillReading }: TicketSearch) => (rows === null ? null : hasMore ? `${rows.length}+` : isStillReading ? null : rows.length);
 
 function branchIn(list: TicketsRead, name: string): BranchOfNew {
   const without = list.withoutTicket.find(({ branch }) => branch === name);
@@ -194,24 +214,35 @@ function PageName({ name, row = null, words }: { name: string; row?: TicketRow |
   );
 }
 
+interface ListHolds {
+  name: PageListName;
+  count: number | string | null;
+}
+
 /** The list and the page beside it, one at a time where the window is narrow. */
-function TwoPanes({ hasPage, openCount, head, side, children }: { hasPage: boolean; openCount: number; head: ReactNode; side: ReactNode; children: ReactNode }) {
+function TwoPanes({ hasPage, holds, head, side, children }: { hasPage: boolean; holds: ListHolds; head: ReactNode; side: (showList: () => void) => ReactNode; children: ReactNode }) {
   const t = useTranslations('tickets');
   const listId = useId();
   const folded = useFoldedList(hasPage, '[data-row]');
+  const { buttonRef } = folded;
   const folds = usePageFolds('wide');
+  // The first ticket that is chosen takes the list away, and the row that was pressed with it.
+  useLayoutEffect(() => {
+    const focused = document.activeElement;
+    if (hasPage && focused instanceof HTMLElement && focused.closest('[data-row]') && focused.offsetParent === null) buttonRef.current?.focus({ preventScroll: true });
+  }, [hasPage, buttonRef]);
   return (
     <Frame>
       <PageHeaderBar
         foldsAt="wide"
         title={t('title')}
-        list={<PageListButton list={folded} name="tickets" count={openCount} controls={listId} foldsAt="wide" />}
+        list={<PageListButton list={folded} name={holds.name} count={holds.count} controls={listId} foldsAt="wide" isPressable={hasPage} />}
         columns={folds ? undefined : { from: NAMES_END_PX, content: <div className={cn('absolute inset-y-0 right-10 flex items-center gap-4', HEAD_START)}>{head}</div> }}
-        meta={folds && head ? <div className="flex min-w-0 max-w-[60cqw] items-center gap-4">{head}</div> : undefined}
+        meta={folds && hasPage && head ? <div className="flex min-w-0 max-w-[60cqw] items-center gap-4">{head}</div> : undefined}
       />
       <div className="flex min-h-0 flex-1">
         <nav aria-label={t('title')} id={listId} data-testid="tickets-list" onClickCapture={folded.onClickCapture} className={cn('flex min-w-0 flex-none flex-col @max-wide/page:w-full', LIST_WIDTH, !folded.isShown && FOLDED_AWAY_WIDE)}>
-          {side}
+          {side(folded.showList)}
         </nav>
         <Area left="foldWide" right="sheet" data-testid="tickets-page" className={cn('atlas-scroll-quiet @container/ticket flex-1 overflow-y-auto', folded.isShown && FOLDED_AWAY_WIDE)}>
           <div className="mx-auto w-full max-w-[1440px] px-6 pb-10 pt-5 [--ticket-names:180px] @wide/page:px-10 @wide/page:pt-5.5 @min-[900px]/ticket:[--ticket-names:236px] @min-[1060px]/ticket:[--ticket-names:270px] @min-[1160px]/ticket:[--ticket-names:312px] @max-[1000px]/ticket:[--ticket-stub-w:268px] @max-[720px]/ticket:[--ticket-stub-w:200px]">{children}</div>

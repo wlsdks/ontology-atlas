@@ -2,6 +2,7 @@
 
 use std::path::PathBuf;
 
+use crate::follow::{ConceptUid, Mention};
 use crate::scope::Scope;
 use crate::ticket::{Landed, LineId, Met, SettledAs, SettledBy};
 
@@ -46,6 +47,15 @@ pub struct Close {
     pub not_checked: Vec<NewLeft>,
 }
 
+/// Which mentions of a slug a uid is written for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mentions {
+    /// Those of the call that brings the uids, which has just written them.
+    Just(Mention),
+    /// Every one without a uid: as the concept changes its slug, each still means it.
+    WithoutUid,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Addition {
     Found(Vec<String>),
@@ -65,5 +75,10 @@ pub enum Addition {
     Settle {
         line: LineId,
         how: SettledAs,
+    },
+    /// Which concept a slug of the ticket means. One it does not name is left out.
+    ConceptUids {
+        uids: Vec<ConceptUid>,
+        of: Mentions,
     },
 }

@@ -364,5 +364,11 @@
       "testNotKnownRunsAgain": "上次测试的结果未知，现在正在重新运行",
       "edited": "{files, plural, =0 {{minutes} 分钟内没有文件变化} other {{minutes} 分钟内有 # 个文件变化}}"
     }
+  },
+  "place": {
+    "all": "查看所有工单",
+    "none": "没有工单涉及这个概念。",
+    "failed": "没能读取这些工单，稍后会再试。",
+    "map": "在地图上查看"
   }
 }

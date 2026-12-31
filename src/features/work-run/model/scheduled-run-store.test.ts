@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { workRuns, type SeatRun } from './work-run-store';
+import type { SeatRun } from './run-snapshot';
+import { workRuns } from './work-run-store';
 import { seatRuns, workCardHoldsSeat } from './use-work-run';
 import type { ScheduledRunResult } from './scheduled-run';
 

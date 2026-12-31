@@ -4,7 +4,7 @@ import type { AccountRefusal } from '@/shared/lib/agent-accounts/agent-accounts-
 import type { RulesUnusable, StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { homeShort } from '@/shared/lib/work-status/home-short';
 
-import type { Refusal } from '../../model/work/work-desk';
+import type { Refusal } from '../../model/work/start-boxes';
 import { doorOf, type AgentsDoor } from './AgentsLink';
 
 const PLACE_KEY = { notGranted: 'notGranted', folderUnfinished: 'unfinished', folderUnknown: 'unknown', folderReplaced: 'replaced' } as const;

@@ -16,7 +16,7 @@ import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 
 import type { RowStanding } from '../../../model/talk/row-standing';
 import { isUnderWay } from '../../../model/work/task-folders';
-import { isOpen } from '../../../model/work/work-desk';
+import { isOpen } from '../../../model/work/task-terminals';
 import { runsAgent, useAge } from '@/widgets/work-monitor';
 import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { taskFolders, workDesk } from '../desk';

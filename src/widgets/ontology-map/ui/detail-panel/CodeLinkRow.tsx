@@ -3,12 +3,14 @@ import { useTranslations } from "use-intl";
 import type { ConceptCodeLink } from "@/shared/lib/project-source/concept-code-link";
 import { Button } from "@/shared/ui";
 
+/** Whether there is a row to draw. */
+export const isCodeLinkShown = (link: ConceptCodeLink) => link.isWanted && (link.folder === "ready" || link.folder === "uncompared");
+
 /** Stands where the concept's code row does once a file is linked, at the same height. */
 export function CodeLinkRow({ link }: { link: ConceptCodeLink }) {
   const t = useTranslations("codeReader.link");
-  if (!link.isWanted || (link.folder !== "ready" && link.folder !== "uncompared")) return null;
   return (
-    <div className="px-[var(--map-panel-pad)] pb-3">
+    <div className="px-[var(--map-panel-pad)]">
       <Button
         size="xs"
         variant="outline"

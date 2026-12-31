@@ -7,14 +7,17 @@ use std::time::{Duration, Instant, SystemTime};
 
 use crate::agent_sessions::for_tickets::AgentSeen;
 use atlas_contract::{Budget, Late};
-use folder_answers::evidence::Belonging;
+use confined_files::{composed_name, segments_below};
+use folder_answers::evidence::{Belonging, ConceptNames, NameNow};
 use hardened_git::ending_by;
 use task_changes::TaskId;
-use work_tickets::{NotWritten, Scope, TicketStore};
+use work_tickets::{ConceptUid, NotWritten, OnMap, Scope, Ticket, TicketStore};
 
+use super::about_a_part::{Part, Places};
 use super::agents::TalkNow;
 use super::repository::{Present, Repository, locked};
 use super::row::TicketsUnread;
+use crate::compositions::wiki::operations::PartNamed;
 use crate::compositions::work_changes::operations::{AskedMap, MapRead};
 use crate::open_vault::FilesAndCode;
 
@@ -22,6 +25,9 @@ use crate::open_vault::FilesAndCode;
 /// code of the named concepts lies; `None` when the folder is not held at that revision any more.
 pub(crate) type FindBelongings =
     dyn Fn(&AskedMap, &[Vec<String>], &[String]) -> Option<FilesAndCode> + Send + Sync;
+
+/// The uids of the concepts of that map; `None` as for [`FindBelongings`].
+type FindNames = dyn Fn(&AskedMap) -> Option<Arc<ConceptNames>> + Send + Sync;
 
 /// Work for the background.
 pub(crate) type Later = Box<dyn FnOnce() + Send>;
@@ -33,6 +39,7 @@ type FindTasks = dyn Fn(&Path) -> Vec<(TaskId, PathBuf)> + Send + Sync;
 pub(crate) struct Needs {
     pub(crate) is_granted: fn(&Path) -> bool,
     pub(crate) belongings: Box<FindBelongings>,
+    pub(crate) names: Box<FindNames>,
     /// The agents in the worktrees of the repository. `None` where this computer does not tell. It may take
     /// seconds, so only the background asks.
     pub(crate) sessions: Box<FindSessions>,
@@ -143,6 +150,38 @@ impl Reads {
         }))
     }
 
+    /// The names the concepts of `tickets` have on the map now. It is asked only where a ticket says which
+    /// concept a slug of it meant.
+    pub(super) fn names_for<'a>(
+        &self,
+        map: Option<&AskedMap>,
+        mut tickets: impl Iterator<Item = &'a Arc<Ticket>>,
+    ) -> NamesNow {
+        let map = map.filter(|_| tickets.any(|ticket| !ticket.concept_uids.is_empty()));
+        NamesNow(map.and_then(|map| (self.needs.names)(map)))
+    }
+
+    /// `None` when the folder is not held at that revision any more.
+    pub(super) fn part_of(&self, asked: &PartNamed, tops: &Tops) -> Option<PartNow> {
+        let (slug, map) = match asked {
+            PartNamed::Folder { path } => {
+                return Some(PartNow {
+                    part: Part::folder(path.as_str()),
+                    names: NamesNow(None),
+                });
+            }
+            PartNamed::Concept { slug, map } => (slug.as_str().to_string(), map),
+        };
+        let mut told = (self.needs.belongings)(map, &[], std::slice::from_ref(&slug))?;
+        let code = told.code_of.remove(&slug).unwrap_or_default();
+        let names = NamesNow((self.needs.names)(map));
+        let code = code.iter().filter_map(|whole| tops.below(whole));
+        Some(PartNow {
+            part: Part::concept(names.of(&slug, None).unwrap_or(&slug), code),
+            names,
+        })
+    }
+
     /// Where `files` stand on the map, and where the code of the concepts of `scopes` lies.
     pub(super) fn on_the_map<'a>(
         &self,
@@ -185,6 +224,56 @@ impl Reads {
             code_of,
             missing,
             read: MapRead::Read,
+        }
+    }
+}
+
+/// What the concepts are called by now, where a map told.
+pub(super) struct NamesNow(Option<Arc<ConceptNames>>);
+
+/// A part of the code, and what the concepts are called while it is asked about.
+pub(super) struct PartNow {
+    part: Part,
+    names: NamesNow,
+}
+
+impl PartNow {
+    pub(super) fn has(&self, places: &Places) -> bool {
+        places.is_about(&self.part, &self.names)
+    }
+}
+
+impl NamesNow {
+    #[cfg(test)]
+    pub(super) const fn untold() -> Self {
+        Self(None)
+    }
+
+    /// The slug of the document of the concept that a ticket calls `slug`, which had `uid` where it was
+    /// written; `None` where the map does not have that one any more.
+    pub(super) fn of<'a>(&'a self, slug: &'a str, uid: Option<&str>) -> Option<&'a str> {
+        let Some(names) = &self.0 else {
+            return Some(slug);
+        };
+        match uid.map_or(NameNow::AsWritten, |uid| names.now(slug, uid)) {
+            NameNow::AsWritten => Some(names.note_of(slug).unwrap_or(slug)),
+            NameNow::Under(now) => Some(now),
+            NameNow::Lost => None,
+        }
+    }
+
+    /// Only a ticket that names a concept by a name it had is made anew.
+    pub(super) fn follow(&self, ticket: &mut Arc<Ticket>) {
+        let Some(names) = &self.0 else {
+            return;
+        };
+        let now = |one: &ConceptUid| match names.now(one.slug(), one.uid()) {
+            NameNow::AsWritten => OnMap::AsWritten,
+            NameNow::Under(slug) => OnMap::Under(slug.to_string()),
+            NameNow::Lost => OnMap::Lost,
+        };
+        if let Some(followed) = ticket.followed(now) {
+            *ticket = Arc::new(followed);
         }
     }
 }
@@ -233,8 +322,13 @@ impl Tops {
     }
 
     fn place_of(&self, whole: &Path) -> Option<Scope> {
+        Scope::of(&self.below(whole)?)
+    }
+
+    /// `whole` from the top of its worktree, as a ticket spells it.
+    fn below(&self, whole: &Path) -> Option<String> {
         let mut tops = self.all.iter();
-        let below = tops.find_map(|top| whole.strip_prefix(top).ok())?;
-        Scope::of(&below.to_string_lossy())
+        let below = tops.find_map(|top| segments_below(top, whole))?;
+        Some(composed_name(&below.join("/")).into_owned())
     }
 }

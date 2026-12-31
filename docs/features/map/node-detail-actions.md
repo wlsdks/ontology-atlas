@@ -38,6 +38,14 @@ routes: [/topology]
   box. The rest open under a plain "+N more". A concept with no review mark
   shows no row and no review word. A project's source receipt sits below it,
   and its remedy is the project's filled action.
+- Under the code of a capability one line leads on: **Why it is this way** opens its page of
+  the Wiki, and **N tickets** the tickets about it (`../tickets.md`, finished ones too). An
+  element, and a capability whose code no file names, has the tickets alone, at the left end
+  of the panel's footer. No tickets, or a
+  folder without Git, says nothing. Past 50, without leave to read them, or while old ones are
+  still read, it says **Tickets** without a number. In both places the
+  number moves nothing as it comes. It is counted only while the panel is open, and again once
+  the tickets or the map changed.
 - A question the open documents ask about the concept leads the panel: how many wait, and
   **Answer**, which opens that question's row in Needs you.
 - The footer holds **Ask** in the installed app, the edit actions,

@@ -8,12 +8,12 @@ use std::time::Instant;
 
 use serde::Serialize;
 use work_tickets::{
-    Begun, Found, GitNow, GitSays, LeftLine, NewTicket, NotWritten, Plan, Scope, Taker, Ticket,
-    TicketNumber, TicketStore, WrittenBy, may_change_the_same,
+    Begun, Found, GitNow, GitSays, LeftLine, Mention, NewTicket, NotWritten, Plan, Scope, Taker,
+    Ticket, TicketNumber, TicketStore, WrittenBy, may_change_the_same,
 };
 
 use super::asked::{Start, StartCall};
-use super::concept_places::ConceptPlaces;
+use super::concept_places::{ConceptPlaces, Own, Uids};
 use super::{newest, places, standing};
 use crate::answer::ToolOutput;
 use crate::arguments::Arguments;
@@ -24,6 +24,16 @@ const MOST_LINES_QUOTED: usize = 20;
 const MOST_SHARING: usize = 10;
 const MOST_SAME: usize = 20;
 const MOST_LABELS: usize = 20;
+
+/// How the call came to the ticket it answers with.
+enum Came {
+    /// It wrote the ticket, or the first plan into it, and `named` these places.
+    Wrote { named: Vec<Scope> },
+    /// It stood open, and nothing was written.
+    WasOpen,
+    /// It was asked only to read it.
+    Read,
+}
 
 #[derive(Serialize)]
 struct Answer<'a> {
@@ -104,9 +114,8 @@ fn shown(
         Found::Newer => return Err(NotWritten::Newer.into()),
         Found::Damaged => return Err(NotWritten::Damaged.into()),
     };
-    let is_open = ticket.is_taken() && ticket.closed.is_none();
     let ends = here.ends;
-    answered(context, &here.afterwards(), ends, &ticket, is_open)
+    answered(context, &here.afterwards(), ends, &ticket, &Came::Read)
 }
 
 fn write(context: &CallContext<'_>, asked: Start) -> Result<ToolOutput, ToolError> {
@@ -123,6 +132,7 @@ fn write(context: &CallContext<'_>, asked: Start) -> Result<ToolOutput, ToolErro
         must_not: asked.must_not,
         done_when: asked.done_when,
     };
+    let named = [plan.may_change.clone(), plan.must_not_change.clone()].concat();
     let agent = Some(context.client_name()).filter(|name| !name.trim().is_empty());
     let taker = Taker {
         began: None,
@@ -141,22 +151,36 @@ fn write(context: &CallContext<'_>, asked: Start) -> Result<ToolOutput, ToolErro
         })?,
     };
     let ends = here.ends;
-    let was_there = matches!(begun, Begun::AlreadyOpen(_));
-    answered(context, &here.afterwards(), ends, begun.ticket(), was_there)
+    let came = match begun {
+        Begun::New(_) => Came::Wrote { named },
+        Begun::AlreadyOpen(_) => Came::WasOpen,
+    };
+    answered(context, &here.afterwards(), ends, begun.ticket(), &came)
 }
 
 fn answered(
     context: &CallContext<'_>,
     store: &TicketStore,
     ends: Instant,
-    ticket: &Ticket,
-    already_open: bool,
+    written: &Ticket,
+    came: &Came,
 ) -> Result<ToolOutput, ToolError> {
-    let all = newest(store)?;
+    let mut all = newest(store)?;
+    let mut ticket = written.clone();
+    let own = Own {
+        ticket: &mut ticket,
+        uids: match came {
+            Came::Wrote { named } => Uids::Of {
+                named,
+                there: Mention::Plan,
+            },
+            Came::WasOpen | Came::Read => Uids::Left,
+        },
+    };
+    let map = ConceptPlaces::of(context, store, ends, None, own, &mut all, Ticket::scope);
+    let ticket = &ticket;
     let others: Vec<&Ticket> = all.iter().collect();
     let mine = ticket.scope();
-    let theirs: Vec<Scope> = all.iter().flat_map(Ticket::scope).collect();
-    let map = ConceptPlaces::of(context, store, ends, None, mine.iter().chain(&theirs));
     let not_known = RefCell::new(BTreeSet::from_iter(map.not_known(&mine)));
     let paths_of = |slug: &str| {
         let paths = map.paths_of(slug);
@@ -200,7 +224,11 @@ fn answered(
         ticket: ticket.number.to_string(),
         branch: ticket.branch.as_deref(),
         folder: folder.map(|folder| folder.display().to_string()),
-        already_open,
+        already_open: match came {
+            Came::Wrote { .. } => false,
+            Came::WasOpen => true,
+            Came::Read => ticket.is_taken() && ticket.closed.is_none(),
+        },
         taken: ticket.is_taken(),
         next,
         written_by: match ticket.written_by {

@@ -24,5 +24,11 @@
     "answer": "Answer",
     "kept": "To decide",
     "decide": "Open"
+  },
+  "links": {
+    "why": "Why it is this way",
+    "tickets": "{count, plural, one {# ticket} other {# tickets}}",
+    "ticketsNoCount": "Tickets",
+    "ticketsWhich": "Tickets that name this concept or its code"
   }
 }
