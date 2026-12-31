@@ -156,6 +156,26 @@ it("takes away a title a line had to run through, and no other", () => {
   expect(new Set(titles(seen).map(({ id }) => id))).toEqual(new Set(without.map(({ id }) => id).filter((id) => !crossed.has(id))));
 });
 
+it.each([
+  ["stands across its disc", "flash-sale", "points-accrual", "domain:marketing", true],
+  ["goes where the line runs there too", "flash-sale", "warehouse-picking", "domain:fulfillment", false],
+])("a title a line runs through %s", (_, from, to, domain, isAcross) => {
+  const lines = [line(1, from, to)];
+  const view = framing(store, lines);
+  const [below] = new LinesOnFlat(store, [line(1, from, null)], view).run().names.filter(({ id }) => id === domain);
+  const map = new LinesOnFlat(store, lines, view);
+  const seen = map.run();
+  expect(arcCrossesBox(seen.plan.curves[0]!.path, below!.box)).toBe(true);
+  const title = seen.names.filter(({ id }) => id === domain);
+  expect(title.length > 0).toBe(isAcross);
+  for (const { box } of title) {
+    expect(box.maxY).toBeLessThan(below!.box.minY);
+    expect(arcCrossesBox(seen.plan.curves[0]!.path, box)).toBe(false);
+    expect(seen.names.filter(({ id, box: b }) => id !== domain && b.minX < box.maxX && box.minX < b.maxX && b.minY < box.maxY && box.minY < b.maxY)).toEqual([]);
+  }
+  expect(moved(seen, map.run())).toEqual([]);
+});
+
 it("draws no relation of a pointed concept beside the lens's lines, and a selection's as ever", () => {
   const relations = () => dialFrameSummary()!.lineKinds & (FLAT_LINE_BITS.needs | FLAT_LINE_BITS.neededBy);
   const map = new LinesOnFlat(dogfood, CROWDED);

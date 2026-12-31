@@ -21,7 +21,7 @@ import { clearAgentPlan, hideAgentRings, planAgentMarks, readAgentOuts, tintAgen
 import { clearArrivalPlan, planArrivals, restingFlowShare, tintArrivedNames } from "../arrival/arrival-plan";
 import { planFanPushes } from "./fan-push";
 import { LineBows } from "./line-bows";
-import { alternateHeld, handOverNames, planName, placeName, NAME_RANKS, nameRanks, plannedNames, plannedShows, nameRank, blockShows, memberBlockShows, noteLitNames, planNameFallbacks, standsOnFallback, keepsOffTags, endsLensLine, isTitleUnderLine } from "./name-plan";
+import { alternateHeld, handOverNames, planName, placeName, NAME_RANKS, nameRanks, plannedNames, plannedShows, nameRank, blockShows, memberBlockShows, noteLitNames, planNameFallbacks, standsOnFallback, keepsOffTags, endsLensLine, isTitleUnderLine, standAcrossDisc } from "./name-plan";
 import { grownMarks, collectGrownMarks, collectLeavingNames, sideClearOfNames, stepsFromName } from "./name-room";
 import { arrangeExitTags, exitedShare, obstaclesWithTags, restartExitTags } from "./exit-tags";
 import { hueOf, loadGlowShare, loadMarkInk, inkOf, screenOf, screenAt, onScreen, pickable, radiusNow, discRadius, grownIds, openedRadius, dotRadius, planOpenStars, lensHidden, ownerStepBack, radiusOf, radiusAt, unsteppedScreen, easedPx } from "./place";
@@ -461,6 +461,13 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
       planned[i] = admission.names[i]!;
       shows[i] = show;
     }
+    nIndex = end;
+  }
+  // A title a line of the lens runs through stands across its disc where it can.
+  for (let nIndex = 0; input.lensNameSides !== undefined && nIndex < planned.length;) {
+    const end = nameBlockEnd(planned, nIndex);
+    const { id } = planned[nIndex]!;
+    if (!shows[nIndex] && id !== attention.focusId && !endsLensLine(id) && isTitleUnderLine(planned[nIndex]!)) standAcrossDisc(nIndex, end, planned, shows, tagged);
     nIndex = end;
   }
   // An open star's member whose side runs under chrome, a tag or out of the free map takes the best of its other
