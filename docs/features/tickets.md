@@ -144,8 +144,8 @@ the scope each had when it began. A numbered line says that of the tickets with 
 their scope, many also changed another: *7 of 8*. At most five stand in the list at the left
 and in the picture beside it, where one amber piece is one ticket up to 42 of them, and
 above that one unbroken bar has their share. Folders that a row would cut to the same words
-are told by the folder that differs, as `…/card/…/server/`; the whole path is in the tooltip. Lines that hold less often wait behind one press, and are
-drawn only while they are open. Below the picture stand the parts with their number of
+are told by the folder that differs, as `…/card/…/server/`; the whole path is in the tooltip. Lines that hold less often wait behind one press, a hundred at
+most with the number of all, and are drawn only while they are open. Below the picture stand the parts with their number of
 tickets, and with more than 14 of them a field to find one, which also finds those that no
 ticket had as its scope.
 
@@ -157,6 +157,12 @@ again, the cross or Escape closes it. A ticket opens in List, and Back leads to 
 [lens](map/README.md#scopes-tickets-often-went-beyond) on that line, and Back leads here.
 The address names a line by its two places, not by its number, which can change; one that is
 no line any more opens the tab without it.
+
+A changed file that is there no more and that no concept has may have moved with its module,
+and is never called outside. Nor is anything of a ticket for a concept that changed nothing
+that concept has today, as the concept may have had other files then. A figure can be too
+low for that. A ticket
+with more than 40 places, or with one Atlas cannot read, counts as one without a scope.
 
 Under the heading stands how many tickets this rests on, and how many could not be compared
 and why. Where there are too few to tell, the tab shows the merged tickets one by one, each

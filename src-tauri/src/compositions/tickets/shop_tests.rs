@@ -48,6 +48,10 @@ pub(super) struct Played {
     /// What the concepts of the map are called.
     pub(super) names: Option<Box<FindNames>>,
     pub(super) cache: Option<PathBuf>,
+    /// The list of the app has the folders no more.
+    pub(super) is_off_the_list: bool,
+    /// The map moves on once it told of places so many times more.
+    pub(super) map_moves_after: Option<usize>,
     pub(super) background: Background,
     /// In place of the two concepts of [`MAP`].
     pub(super) map: Option<RealMap>,
@@ -115,10 +119,18 @@ pub(super) fn rows_in(vault: &Path) -> Option<EvidenceRows> {
 fn needs(played: &Arc<Mutex<Played>>, shop: PathBuf) -> Needs {
     let of_the_map = Arc::clone(played);
     Needs {
-        is_granted: |folder| !folder.ends_with("not-granted") && !folder.join("taken-off").exists(),
+        // As in the app, a folder taken off the list stays granted.
+        is_granted: |folder| !folder.ends_with("not-granted"),
+        is_listed: Box::new({
+            let played = Arc::clone(played);
+            move |_| !locked(&played).is_off_the_list
+        }),
         belongings: Box::new(move |map, files, concepts| {
             let has = |concept: &str| concepts.iter().any(|one| one == concept);
-            let played = locked(&of_the_map);
+            let mut played = locked(&of_the_map);
+            if let Some(left) = &mut played.map_moves_after {
+                *left = left.checked_sub(1)?;
+            }
             if let Some(real) = &played.map {
                 return (map.revision == 3).then(|| real.told(files, concepts));
             }

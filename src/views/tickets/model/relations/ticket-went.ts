@@ -11,7 +11,7 @@ export interface TicketWent {
 const first = (places: readonly PartPlace[], most: number, of = places.length) => ({ places: places.slice(0, most), more: Math.max(0, of - Math.min(most, places.length)) });
 
 /** At most `most` places a side; what more there is, is counted. */
-export function ticketWent({ meantFor, wentTo, placesOutside }: MergedTicket, most: number): TicketWent {
+export function ticketWent({ meantFor, wentTo, placesOutside, filesUntold }: MergedTicket, most: number): TicketWent {
   const outside = (wentTo ?? []).filter(({ isOutside }) => isOutside).map(({ place }) => place);
   const changed = (wentTo ?? []).map(({ place }) => place);
   // A scope of documents alone is told as none too, but what lies outside of it could be compared.
@@ -21,6 +21,6 @@ export function ticketWent({ meantFor, wentTo, placesOutside }: MergedTicket, mo
     went: wentTo === null ? { kind: 'gone' }
       : placesOutside > 0 ? { kind: 'outside', ...first(outside, most, placesOutside) }
       : isWithoutScope ? { kind: 'changed', ...first(changed, most) }
-      : { kind: meantFor.length > 0 ? 'inside' : 'not-told' },
+      : { kind: meantFor.length > 0 && filesUntold === 0 ? 'inside' : 'not-told' },
   };
 }

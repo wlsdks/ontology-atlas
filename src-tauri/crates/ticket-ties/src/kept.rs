@@ -111,13 +111,31 @@ pub fn forget(cache: &Path, shared: &Path) -> io::Result<()> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
         formats => formats?,
     };
+    let mut is_deleted = Ok(());
     for format in formats {
-        match std::fs::remove_file(format?.path().join(&name)) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+        let format = format?;
+        // What else lies there is no build's.
+        if !format.file_type()?.is_dir() {
+            continue;
+        }
+        match std::fs::remove_file(format.path().join(&name)) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => is_deleted = Err(error),
             _ => {}
         }
     }
-    Ok(())
+    is_deleted
+}
+
+/// Deletes what every build kept of every repository.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "Atlas's own cache, and the files of every build in it"
+)]
+pub fn forget_all(cache: &Path) -> io::Result<()> {
+    match std::fs::remove_dir_all(cache.join(FOLDER)) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        deleted => deleted,
+    }
 }
 
 fn named(shared: &Path) -> io::Result<String> {

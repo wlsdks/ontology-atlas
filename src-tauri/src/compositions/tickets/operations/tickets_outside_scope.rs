@@ -12,8 +12,9 @@ use work_tickets::TicketStore;
 
 use crate::compositions::tickets::held::Read;
 use crate::compositions::tickets::outside_scope::compared::{Compared, Lately};
+use crate::compositions::tickets::outside_scope::files_now::FilesNow;
 use crate::compositions::tickets::outside_scope::often::{
-    DAYS, FEWEST_TICKETS, LINES_NAMED, Line, PartId, Standing, TICKETS_SHOWN, standing,
+    DAYS, FEWEST_TICKETS, LINES_NAMED, Line, MOST_WEAKER, PartId, Standing, TICKETS_SHOWN, standing,
 };
 use crate::compositions::tickets::outside_scope::ties_read::NotYet;
 use crate::compositions::tickets::reads::{Reads, Tops, now_ms};
@@ -107,7 +108,10 @@ pub(crate) enum ScopesStand {
         /// At most five, the highest share first.
         lines: Vec<ScopeLine>,
         /// Those that pass the same limits after them, in the same order.
+        /// At most a hundred.
         weaker: Vec<ScopeLine>,
+        /// How many pass them after those, and are not told.
+        beyond: Count,
     },
 }
 
@@ -129,7 +133,7 @@ pub(crate) struct Part {
     pub(crate) place: PartPlace,
     /// The compared tickets that were meant for it. 0 of a part that a line only leads to.
     pub(crate) tickets: Count,
-    /// The lines from it or to it, the weaker ones included.
+    /// The told lines from it or to it, the weaker ones included.
     pub(crate) lines: Count,
 }
 
@@ -158,6 +162,9 @@ pub(crate) struct MergedTicket {
     pub(crate) went_to: Option<Vec<WentTo>>,
     /// All the places outside its scope, those beyond the 20 too.
     pub(crate) places_outside: Count,
+    /// The files that `wentTo` leaves out, as nobody can tell whether they lay outside its scope then: they are
+    /// there no more and no concept has them, or the ticket changed nothing of the concept it was meant for.
+    pub(crate) files_untold: Count,
 }
 
 #[wire(output)]
@@ -200,6 +207,7 @@ pub(super) struct Ground {
     pub(super) store: TicketStore,
     pub(super) tops: Tops,
     pub(super) ties: Arc<Ties>,
+    pub(super) files_now: FilesNow,
     pub(super) open_tickets: usize,
 }
 
@@ -214,13 +222,15 @@ impl Reads {
         let told = self.with_present(folder, budget, |asked, present, talks| {
             let tickets = present.tickets().into_iter();
             let open = tickets.filter(|ticket| present.stands(ticket, talks).state.is_open());
-            let ground = |ties| Ground {
+            let ties = self.ties(asked, present.of_files)?;
+            let files_now = FilesNow::of(asked.store.top());
+            Ok(Ground {
                 store: asked.store.clone(),
                 tops: present.tops(&asked.store),
                 ties,
+                files_now: files_now.ok_or(NotYet::Unread(TicketsUnread::Unreadable))?,
                 open_tickets: open.count(),
-            };
-            self.ties(asked).map(ground)
+            })
         })?;
         Ok(told.unwrap_or_else(|why| Err(NotYet::Unread(why))))
     }
@@ -242,7 +252,8 @@ impl Fetches<TicketsOutsideScope> for Reads {
             Err(NotYet::Unread(why)) => return Ok(TicketsOutsideScopeOutput::Unread { why }),
         };
         let (map, ties) = (input.map.as_ref(), &ground.ties);
-        let Ok(compared) = Compared::of(ties, self, map, &ground.tops, now_ms()) else {
+        let Ok(compared) = Compared::of(ties, self, map, &ground.tops, &ground.files_now, now_ms())
+        else {
             return Ok(TicketsOutsideScopeOutput::MapMoved);
         };
         budget.left()?;
@@ -254,7 +265,7 @@ fn told(ground: &Ground, compared: &Compared<'_>) -> TicketsOutsideScopeOutput {
     let counted = compared.counted();
     let standing = standing(compared.merged(), &counted, compared);
     let lines = match &standing {
-        Standing::Lines(lines) => lines.as_slice(),
+        Standing::Lines(lines) => told_of(lines),
         _ => &[],
     };
     let mut parts: HashMap<PartId, (usize, usize)> = HashMap::new();
@@ -290,6 +301,11 @@ fn told(ground: &Ground, compared: &Compared<'_>) -> TicketsOutsideScopeOutput {
     }
 }
 
+fn told_of(lines: &[Line]) -> &[Line] {
+    let most = lines.len().min(LINES_NAMED + MOST_WEAKER);
+    lines.get(..most).unwrap_or(lines)
+}
+
 fn told_as(standing: &Standing, ground: &Ground, compared: &Compared<'_>) -> ScopesStand {
     let line = |line: &Line| ScopeLine {
         from: compared.place(line.from),
@@ -311,10 +327,12 @@ fn told_as(standing: &Standing, ground: &Ground, compared: &Compared<'_>) -> Sco
             }
         }
         Standing::Lines(lines) => {
-            let (named, weaker) = lines.split_at(lines.len().min(LINES_NAMED));
+            let told = told_of(lines);
+            let (named, weaker) = told.split_at(told.len().min(LINES_NAMED));
             ScopesStand::Lines {
                 lines: named.iter().map(line).collect(),
                 weaker: weaker.iter().map(line).collect(),
+                beyond: count(lines.len() - told.len()),
             }
         }
     }
@@ -326,8 +344,8 @@ fn merged_ticket(ticket: &Lately<'_>, ground: &Ground, compared: &Compared<'_>) 
     let read = Read::of(&ground.store, ticket.number());
     let title = read.as_ref().and_then(Read::ticket);
     let went = compared.went_to(ticket);
-    let outside = went.iter().filter(|went| went.is_outside).count();
-    let went_to = went.into_iter().take(MOST_PLACES);
+    let outside = went.to.iter().filter(|went| went.is_outside).count();
+    let went_to = went.to.into_iter().take(MOST_PLACES);
     MergedTicket {
         number: ticket.number().to_string(),
         title: title.map_or_default(|ticket| ticket.title.clone()),
@@ -337,6 +355,7 @@ fn merged_ticket(ticket: &Lately<'_>, ground: &Ground, compared: &Compared<'_>) 
             .collect(),
         went_to: ticket.is_readable().then(|| went_to.collect()),
         places_outside: count(outside),
+        files_untold: count(went.untold),
     }
 }
 

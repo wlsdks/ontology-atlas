@@ -26,22 +26,12 @@ mod rule;
 #[cfg(test)]
 pub(crate) mod shop_tests;
 
-/// Deletes what was kept of the tickets of the repository `root` is in, as it left the app's list. Another
-/// folder of that repository on the list has it made again. Of a folder that is gone, its own Git folder.
-pub(crate) fn forget(cache: &std::path::Path, root: &std::path::Path) {
-    let store = work_tickets::TicketStore::of(root);
-    let shared = store.map_or_else(|_| root.join(".git"), |store| store.shared().to_path_buf());
-    if let Err(error) = ticket_ties::forget(cache, &shared) {
-        log::warn!("what was read of a repository's tickets was not deleted: {error}");
-    }
-}
-
 /// What the page and a start ask of tickets, from now on.
 pub(crate) fn register(
     catalogue: &mut act_door::CatalogueBuilder,
-    needs: reads::Needs,
+    reads: &reads::Reads,
     work: &started_work::StartedWork,
 ) {
     at_a_start::TicketsAtAStart::stand_by(work);
-    operations::register(catalogue, &reads::Reads::of(needs));
+    operations::register(catalogue, reads);
 }

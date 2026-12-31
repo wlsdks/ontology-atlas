@@ -19,7 +19,7 @@ const last = (standing: ScopesStand, by: Partial<NonNullable<OutsideScope['last'
 
 const LINES = [line(folder('src/orders'), concept('cart')), line(concept('cart'), concept('checkout')), line(concept('cart'), folder('src/mail')), line(concept('gone'), concept('cart'))];
 const WEAKER = [line(concept('coupon'), concept('cart')), line(concept('checkout'), folder('src/mail'))];
-const answer = last({ kind: 'lines', lines: LINES, weaker: WEAKER });
+const answer = last({ kind: 'lines', lines: LINES, weaker: WEAKER, beyond: 0 });
 const placed = placedLines(answer, nodes)!;
 const keyAt = (at: number) => placed.rows[at]!.line.key;
 
@@ -35,7 +35,7 @@ describe('what the map draws of the lines', () => {
   });
 
   it('is nothing for an answer that was read without a map', () => {
-    for (const by of [{ map: null }, { isMapUnread: true }, { told: told({ kind: 'lines', lines: LINES, weaker: [] }, 'unread') }]) {
+    for (const by of [{ map: null }, { isMapUnread: true }, { told: told({ kind: 'lines', lines: LINES, weaker: [], beyond: 0 }, 'unread') }]) {
       expect(placedLines({ ...answer, ...by }, nodes)).toBeNull();
       expect(otherStand({ last: { ...answer, ...by }, unread: null, progress: null }, null).kind).toBe('map-unread');
     }
@@ -44,7 +44,7 @@ describe('what the map draws of the lines', () => {
 });
 
 describe('the line that is chosen', () => {
-  const gone = placedLines(last({ kind: 'lines', lines: LINES.slice(1), weaker: [LINES[0]!] }), nodes)!;
+  const gone = placedLines(last({ kind: 'lines', lines: LINES.slice(1), weaker: [LINES[0]!], beyond: 0 }), nodes)!;
 
   it('is the first the map can draw, or the first of all where it can draw none', () => {
     expect(choiceOf(placed, null, NO_CHOICE)).toEqual({ chosen: keyAt(1), weaker: null });

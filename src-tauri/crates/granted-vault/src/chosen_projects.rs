@@ -9,7 +9,9 @@ use folder_answers::picked_folder::MAP_PLACES;
 use folder_projects::{Desk, NotForgotten};
 
 use super::grants::{keep_chosen_project, place_of};
-use super::taking_off::{Known, PERMISSION_NOT_FOUND, Staying, forget_every_grant, forget_folder};
+use super::taking_off::{
+    Known, Leaving, PERMISSION_NOT_FOUND, Staying, forget_every_grant, forget_folder,
+};
 
 /// As [`forget_folder`]. What a picked folder still has open stays, whichever row goes. When one could
 /// not be taken, the choice stays, and with it the row to try again by.
@@ -17,7 +19,7 @@ pub(super) fn forget(
     desk: &Desk,
     root_path: &str,
     rows: &[String],
-    forget_history: impl Fn(&Path) -> io::Result<()>,
+    forget_history: impl Fn(&Leaving) -> io::Result<()>,
     delete_index: impl Fn(&Path) -> Result<(), String>,
 ) -> Result<(), String> {
     let taken = desk.forget(Path::new(root_path), |leaving| {
@@ -67,8 +69,9 @@ fn keep_rows_in(project: &Path, rows: &[PathBuf], folders_of_choices: &[PathBuf]
     }
 }
 
-pub(super) fn forget_everything(desk: &Desk) -> Result<(), String> {
-    desk.forget_every(forget_every_grant).map_err(refusal)
+pub(super) fn forget_everything(desk: &Desk, once_empty: impl FnOnce()) -> Result<(), String> {
+    desk.forget_every(|| forget_every_grant(once_empty))
+        .map_err(refusal)
 }
 
 fn refusal(why: NotForgotten) -> String {
@@ -98,6 +101,7 @@ mod tests {
         rows: &[String],
         forget_history: impl Fn(&Path) -> io::Result<()>,
     ) -> Result<(), String> {
+        let forget_history = |leaving: &Leaving| forget_history(leaving.root);
         super::forget(desk, root_path, rows, forget_history, |_| Ok(()))
     }
 
@@ -273,7 +277,7 @@ mod tests {
         let folder = TestFolder::plain("chosen-projects-none");
         let scope = grants_of(&folder);
         let desk = opened(&folder);
-        assert_eq!(forget_everything(&desk), Ok(()));
+        assert_eq!(forget_everything(&desk, || {}), Ok(()));
         drop(scope);
         assert!(granted(&folder).is_empty());
         for picked in ["dev", "work"] {
@@ -374,7 +378,7 @@ mod tests {
         let refused = forget(&desk, &said(&folder.join("dev")), &[], |_| Ok(()));
         assert!(refused.unwrap_err().starts_with("folder-list-newer"));
         assert!(
-            forget_everything(&desk)
+            forget_everything(&desk, || {})
                 .unwrap_err()
                 .starts_with("folder-list-newer")
         );

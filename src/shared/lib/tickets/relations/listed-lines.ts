@@ -9,10 +9,11 @@ export interface ListedLine extends ScopeLine {
   number: number | null;
 }
 
-export function linesOf(told: OutsideScopeTold | null): { numbered: ListedLine[]; weaker: ListedLine[] } {
-  if (told?.standing.kind !== 'lines') return { numbered: [], weaker: [] };
-  const { lines, weaker } = told.standing;
+export function linesOf(told: OutsideScopeTold | null): { numbered: ListedLine[]; weaker: ListedLine[]; beyond: number } {
+  if (told?.standing.kind !== 'lines') return { numbered: [], weaker: [], beyond: 0 };
+  const { lines, weaker, beyond } = told.standing;
   return {
+    beyond,
     numbered: lines.map((line, at) => ({ ...line, key: lineKeyOf(line), number: at + 1 })),
     weaker: weaker.map((line) => ({ ...line, key: lineKeyOf(line), number: null })),
   };

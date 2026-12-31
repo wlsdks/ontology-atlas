@@ -1,17 +1,23 @@
 //! Each merged ticket beside the map of today. The place of a file is what an opened ticket names for one
 //! outside its scope: the concept that cites it or in whose module it lies, else its folder; and a path a
 //! scope names has the place of the file it is, or of any file that lies in that folder.
+//!
+//! The map is that of today and the change is not. A file that is there no more and that no concept cites has
+//! moved with its module, or is gone: where it lay then nobody can tell, so it is never called outside. Nor is
+//! any file of a ticket for a concept that changed nothing of that concept as it is today. A figure may be too
+//! low for that.
 
 use std::cmp::Reverse;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use atlas_contract::Moment;
 use confined_files::composed_name;
-use folder_answers::evidence::Belonging;
+use folder_answers::evidence::{Belonging, Placing};
 use task_changes::PlaceOf;
 use ticket_ties::{Changed, FileId, FileKind, Meant, Tie, Ties, file_kind};
-use work_tickets::{Scope, TicketNumber};
+use work_tickets::{MOST_PLACES, Scope, TicketNumber};
 
+use super::files_now::FilesNow;
 use super::often::{Counted, Figures, Folders, Merged, PartId, Parts, is_lately};
 use super::together::{first_of, together};
 use crate::compositions::tickets::belongs::{is_in, stands_in};
@@ -38,6 +44,9 @@ pub(crate) struct Lately<'a> {
     pub(crate) landed_at: Moment,
     stands: Stands,
     scopes: Vec<ScopeId>,
+    /// It was meant for a concept and changed nothing that lies in its scope today. The concept may have had
+    /// other files then, so nothing of the ticket is called outside.
+    has_missed_its_scope: bool,
     /// Without `meant_for` and `outside` where its scope cannot be compared with.
     pub(crate) parts: Parts,
 }
@@ -55,15 +64,39 @@ impl Lately<'_> {
         matches!(self.tie.changed, Changed::Files(_))
     }
 
-    /// Whether `file` lies outside its first scope: no place of that covers it, nor is its own place one.
-    fn leaves_for(&self, file: &PlacedFile) -> bool {
-        matches!(self.stands, Stands::Compared | Stands::NotReadable)
-            && !self.parts.meant_for.contains(&file.place)
-            && !file
-                .covered_by
-                .iter()
-                .any(|scope| self.scopes.contains(scope))
+    fn side_of(&self, file: &PlacedFile) -> Side {
+        let is_known = matches!(self.stands, Stands::Compared | Stands::NotReadable);
+        let mut covering = file.covered_by.iter();
+        if !is_known
+            || self.parts.meant_for.contains(&file.place)
+            || covering.any(|scope| self.scopes.contains(scope))
+        {
+            Side::NotOutside
+        } else if file.may_have_moved || self.has_missed_its_scope {
+            Side::NotTold
+        } else {
+            Side::Outside
+        }
     }
+}
+
+/// Where a changed file lies to the first scope of its ticket.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Side {
+    /// In it, or the ticket has none to compare with.
+    NotOutside,
+    /// No place of the scope covers it, nor is its own place one.
+    Outside,
+    /// [`Side::Outside`] by the map of today, and it or the concept may have moved since.
+    NotTold,
+}
+
+/// Where a ticket went, for one shown alone.
+pub(crate) struct Went {
+    /// Outside its scope first, then where it changed most files.
+    pub(crate) to: Vec<WentTo>,
+    /// The files left out of it, for which nobody can tell.
+    pub(crate) untold: usize,
 }
 
 pub(crate) struct Compared<'a> {
@@ -83,6 +116,8 @@ pub(crate) struct Compared<'a> {
 struct PlacedFile {
     file: git_reads::Changed,
     place: PartId,
+    /// It is there no more, and no concept cites it.
+    may_have_moved: bool,
     /// The scopes it lies in.
     covered_by: Vec<ScopeId>,
 }
@@ -109,7 +144,9 @@ impl<'a> Scopes<'a> {
         let mut ids: HashMap<&Meant, ScopeId> = HashMap::new();
         let mut scopes = Self::default();
         for tie in ties {
-            let of = tie.first_scope.iter().map(|place| {
+            // With more places than a ticket is begun with, it says of none where the work was meant to be.
+            let is_scope = tie.first_scope.len() <= MOST_PLACES;
+            let of = tie.first_scope.iter().filter(|_| is_scope).map(|place| {
                 *ids.entry(place).or_insert_with(|| {
                     scopes.each.push(place);
                     scopes.each.len() - 1
@@ -183,17 +220,22 @@ impl<'a> Known<'a> {
 
     /// The file whose place `path` has: itself, or any file in the folder it is. `None` where that is no part:
     /// a test, a document or a translation, or a folder in which the tickets changed nothing else.
-    fn file_at(&self, path: &str) -> Option<String> {
+    fn file_at(&self, path: &str, files_now: &FilesNow) -> Option<String> {
         let folder = path.trim_end_matches('/');
-        let name = folder.rsplit('/').next().unwrap_or(folder);
-        if !path.ends_with('/') && (name.contains('.') || self.code.contains(path)) {
-            return (file_kind(path) == FileKind::Code).then(|| path.to_string());
-        }
         let has_in_it = |files: &BTreeSet<&str>| {
             let from = format!("{folder}/");
             let mut files = files.range(from.as_str()..);
             files.next().is_some_and(|file| file.starts_with(&from))
         };
+        let name = folder.rsplit('/').next().unwrap_or(folder);
+        // A folder may have a dot in its name too: what lies below it says which of the two it is.
+        let is_folder = path.ends_with('/')
+            || files_now.has_below(folder)
+            || has_in_it(&self.code)
+            || has_in_it(&self.rest);
+        if !is_folder && (name.contains('.') || self.code.contains(path) || files_now.has(path)) {
+            return (file_kind(path) == FileKind::Code).then(|| path.to_string());
+        }
         let any = format!("{folder}/any file");
         let is_part =
             file_kind(&any) == FileKind::Code && (has_in_it(&self.code) || !has_in_it(&self.rest));
@@ -383,6 +425,7 @@ impl<'a> Compared<'a> {
         reads: &Reads,
         map: Option<&AskedMap>,
         tops: &Tops,
+        files_now: &FilesNow,
         now_ms: i64,
     ) -> Result<Self, MapGone> {
         let merged = ties.tickets.iter().filter_map(|tie| {
@@ -400,7 +443,7 @@ impl<'a> Compared<'a> {
         let files = known.counting.iter().map(|file| one_file(ties.path(*file)));
         let files: Vec<git_reads::Changed> = files.collect();
         let named = scopes.iter().map(|scope| match scope {
-            Scope::Path(path) => known.file_at(path).map(|path| one_file(&path)),
+            Scope::Path(path) => known.file_at(path, files_now).map(|path| one_file(&path)),
             Scope::Concept(_) | Scope::LostConcept(_) => None,
         });
         let named: Vec<Option<git_reads::Changed>> = named.collect();
@@ -438,7 +481,9 @@ impl<'a> Compared<'a> {
         by_index.resize_with(ties.file_count(), || None);
         for ((id, file), (belongs, place)) in known.counting.iter().zip(files).zip(&of_files) {
             if let (Some(at), Some(place)) = (by_index.get_mut(id.index()), id_of(place)) {
+                let cites = |it: &Belonging| matches!(it.place, Placing::Concept { .. });
                 *at = Some(PlacedFile {
+                    may_have_moved: !belongs.is_some_and(cites) && !files_now.has(file.path()),
                     covered_by: covering.of_file(&file, *belongs),
                     file,
                     place,
@@ -482,15 +527,18 @@ impl<'a> Compared<'a> {
             landed_at,
             stands,
             scopes: ids,
+            has_missed_its_scope: false,
             parts: Parts {
                 meant_for: in_order(meant_for.filter(|_| is_known)),
                 changed: Vec::new(),
                 outside: Vec::new(),
             },
         };
+        ticket.has_missed_its_scope = own.iter().any(|now| matches!(now.scope, Scope::Concept(_)))
+            && self.went(&ticket).all(|(_, side)| side != Side::NotOutside);
         let went = self.went(&ticket);
         let changed = self.with_above(went.clone().map(|(file, _)| file.place), met);
-        let outside = went.filter(|(_, is_outside)| *is_outside);
+        let outside = went.filter(|(_, side)| *side == Side::Outside);
         let outside = self.with_above(outside.map(|(file, _)| file.place), met);
         ticket.parts.changed = changed;
         ticket.parts.outside = outside;
@@ -517,26 +565,24 @@ impl<'a> Compared<'a> {
         std::iter::successors(Some(place), |place| self.above(*place)).any(|it| it == folder)
     }
 
-    /// The files of `ticket` that count, each with whether it lies outside its scope.
+    /// The files of `ticket` that count.
     fn went<'b>(
         &'b self,
         ticket: &'b Lately<'_>,
-    ) -> impl Iterator<Item = (&'b PlacedFile, bool)> + Clone {
+    ) -> impl Iterator<Item = (&'b PlacedFile, Side)> + Clone {
         let files = changed(ticket.tie).iter();
         let files = files.filter_map(|file| self.file(*file));
-        files.map(|file| (file, ticket.leaves_for(file)))
+        files.map(|file| (file, ticket.side_of(file)))
     }
 
-    /// Where `ticket` went, for one shown alone: outside its scope first, then where it changed most files.
-    pub(crate) fn went_to(&self, ticket: &Lately<'_>) -> Vec<WentTo> {
+    pub(crate) fn went_to(&self, ticket: &Lately<'_>) -> Went {
         let meant_for: Vec<&str> = (ticket.parts.meant_for.iter())
             .filter_map(|place| self.folder(*place))
             .collect();
         let mut each: HashMap<PartPlace, WentTo> = HashMap::new();
-        for is_outside in [true, false] {
-            let went = self
-                .went(ticket)
-                .filter(|(_, is_out)| *is_out == is_outside);
+        for side in [Side::Outside, Side::NotOutside] {
+            let is_outside = side == Side::Outside;
+            let went = self.went(ticket).filter(|(_, its)| *its == side);
             let folders = went.clone().filter_map(|(file, _)| self.folder(file.place));
             let is_too_wide = |folder: &str| {
                 meant_for.iter().any(|named| holds(folder, named))
@@ -569,7 +615,11 @@ impl<'a> Compared<'a> {
                 .cmp(&by(other))
                 .then_with(|| one.place.cmp(&other.place))
         });
-        went
+        let untold = self.went(ticket).filter(|(_, side)| *side == Side::NotTold);
+        Went {
+            to: went,
+            untold: untold.count(),
+        }
     }
 
     fn folder(&self, place: PartId) -> Option<&str> {
@@ -643,7 +693,7 @@ impl<'a> Compared<'a> {
         reads: &Reads,
         map: Option<&AskedMap>,
         tops: &Tops,
-    ) -> Vec<Vec<usize>> {
+    ) -> Result<Vec<Vec<usize>>, MapGone> {
         let widened: Vec<Vec<Vec<Scope>>> = tickets
             .iter()
             .map(|ticket| {
@@ -659,7 +709,9 @@ impl<'a> Compared<'a> {
             let files = changed(ticket.tie).iter().copied();
             files.filter(|file| {
                 let file = self.file(*file);
-                file.is_some_and(|it| self.lies_in(it.place, to) && ticket.leaves_for(it))
+                file.is_some_and(|it| {
+                    self.lies_in(it.place, to) && ticket.side_of(it) == Side::Outside
+                })
             })
         });
         let files_of: Vec<Vec<FileId>> = files_of.map(Iterator::collect).collect();
@@ -674,6 +726,9 @@ impl<'a> Compared<'a> {
         let files: Vec<&[String]> = files.map(|one| one.file.names.as_slice()).collect();
         let scopes = widened.iter().flatten().flatten();
         let on_the_map = reads.on_the_map(map, tops, &files, scopes);
+        if on_the_map.read == MapRead::Unread {
+            return Err(MapGone);
+        }
         let belongs: HashMap<FileId, &Belonging> =
             asked.into_iter().zip(&on_the_map.files).collect();
         let to = self.place(to);
@@ -690,14 +745,12 @@ impl<'a> Compared<'a> {
             let into = wider.filter(|(_, places)| places.iter().any(|it| is_into(it, files)));
             into.map(|(at, _)| at).collect()
         });
-        times.collect()
+        Ok(times.collect())
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use folder_answers::evidence::Placing;
-
     use super::*;
 
     #[test]

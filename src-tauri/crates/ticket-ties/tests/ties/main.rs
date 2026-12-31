@@ -307,7 +307,7 @@ fn a_submodule_counts_whatever_the_files_checked_out_say_of_it() {
 }
 
 #[test]
-fn a_place_that_cannot_be_kept_costs_the_others_nothing() {
+fn a_scope_with_a_place_that_cannot_be_kept_is_none_and_costs_other_tickets_nothing() {
     let shop = Shop::new();
     shop.ticket(
         1,
@@ -316,12 +316,8 @@ fn a_place_that_cannot_be_kept_costs_the_others_nothing() {
     );
     shop.ticket(2, &["docs/"], Commits::default());
     let first = shop.ties().tickets;
-    let places: Vec<&str> = first[0]
-        .first_scope
-        .iter()
-        .map(|it| it.scope.text())
-        .collect();
-    assert_eq!(places, ["src/"]);
+    let count = |of: usize| first[of].first_scope.len();
+    assert_eq!((first.len(), count(0) + count(1)), (2, 1));
     let (again, reads) = shop.ties_and_reads();
     assert_eq!((again.tickets, reads), (first, 0));
 }
@@ -474,11 +470,17 @@ fn what_every_build_kept_of_a_repository_goes_and_of_another_one_stays() {
     };
     std::fs::create_dir(shop.cache().join("ticket-ties/1")).unwrap();
     std::fs::copy(file("2"), file("1")).unwrap();
-    ticket_ties::forget(&shop.cache(), &shared).unwrap();
+    // A file no build made there, and one in the place of a kept file that cannot go.
+    std::fs::write(shop.cache().join("ticket-ties/.DS_Store"), "").unwrap();
+    std::fs::create_dir_all(file("0")).unwrap();
+    assert!(ticket_ties::forget(&shop.cache(), &shared).is_err());
     assert!(!file("1").exists() && !file("2").exists());
     let left = std::fs::read_dir(shop.cache().join("ticket-ties/2")).unwrap();
     assert_eq!(left.count(), 1);
     ticket_ties::forget(&shop.root.path().join("no cache"), &shared).unwrap();
+    ticket_ties::forget_all(&shop.cache()).unwrap();
+    assert!(!shop.cache().join("ticket-ties").exists());
+    ticket_ties::forget_all(&shop.cache()).unwrap();
 }
 
 #[test]
