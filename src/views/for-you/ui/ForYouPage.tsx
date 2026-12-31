@@ -11,6 +11,7 @@ import type { AppAddress } from '@/shared/lib/navigation/app-address';
 import { openWorktreeInWork } from '@/shared/lib/navigation/session-arrival';
 import { useCommittedSearchText } from '@/shared/lib/navigation/use-committed-address';
 import { readForYouRows } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
+import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { useToast } from '@/shared/ui';
 
 import { forYouRowAddress } from '../model/for-you-row-address';
@@ -73,10 +74,13 @@ export function ForYouPage() {
   const navigate = useNavigate({ from: '/$locale' });
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status');
+  const tCodeFolder = useTranslations('codeFolder');
   const [settledAt, setSettledAt] = useState(0);
+  const [grants, setGrants] = useState(0);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [inHand, setInHand] = useState<InHand | null>(null);
-  const { reads, rootPath, agentsFolder, turns } = useForYouSources(settledAt, inHand);
+  const { reads, rootPath, agentsFolder, turns } = useForYouSources(settledAt, inHand, grants);
+  const chooseCodeFolder = () => void pickTauriSourceDirectory(tCodeFolder('pickerTitle')).then((picked) => picked && setGrants((before) => before + 1));
   const nowMs = useNow();
 
   const latest = useRef({ reads, rootPath, agentsFolder });
@@ -157,6 +161,7 @@ export function ForYouPage() {
       answers={answers}
       initialKey={initialKey}
       onSelect={onSelect}
+      onChooseCodeFolder={chooseCodeFolder}
       openFolder={<OpenVaultCta testId="for-you-open-vault" />}
     />
   );

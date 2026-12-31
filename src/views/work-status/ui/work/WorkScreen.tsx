@@ -104,7 +104,7 @@ const placeKey = () => (isApplePlatform() ? { key: 'j', meta: true, withoutShift
 const LIST_BUTTON_X = -36;
 const HEAD_X = 8;
 /** What is in it wraps to a line nobody sees once less than its own least width is left, so no name is cut to one letter. */
-const GONE_UNDER_ITS_LEAST_WIDTH = "flex h-4.5 flex-wrap overflow-hidden before:h-full before:w-0 before:content-['']";
+const GONE_UNDER_ITS_LEAST_WIDTH = "flex h-7 flex-wrap overflow-hidden before:h-full before:w-0 before:content-['']";
 
 /** Of the open tabs and their panels. */
 const TABS = 'work';

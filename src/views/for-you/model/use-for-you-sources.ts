@@ -28,8 +28,11 @@ import { useWaitingTaskRows, withWaitingTasks } from './waiting-tasks';
 import { withCommandReads } from './with-command-reads';
 import type { ForYouAskRow, ForYouKeptRow, ForYouQuestionRow, ForYouSessionRow } from './for-you-row';
 
-/** One source's read: `pending` before its first answer, `failed` when it could not be read. `isLate`: these rows are from before a read that gave none. `refused`: the system did not tell which programs run. */
-export type SourceRead<T> = { status: 'pending' } | { status: 'ready'; rows: readonly T[]; isLate?: boolean; refused?: boolean } | { status: 'failed'; refused?: boolean };
+/** One source's read: `pending` before its first answer, `failed` when it could not be read. `isLate`: these rows are from before a read that gave none. */
+export type SourceRead<T> = { status: 'pending' } | { status: 'ready'; rows: readonly T[]; isLate?: boolean; why?: WhyUnread } | { status: 'failed'; why?: WhyUnread };
+
+/** `programs`: the system did not tell which programs run. `folder`: Atlas may not look into the connected code folder yet. */
+export type WhyUnread = 'programs' | 'folder';
 
 export interface ForYouSourceReads {
   asks: readonly ForYouAskRow[];
@@ -237,8 +240,9 @@ export function workingWorktreesOf(rows: readonly AgentSessionRow[], worktrees: 
 
 type BoardStatus = WorkStatusSnapshot['status'];
 const UNREAD: ReadonlySet<BoardStatus> = new Set(['unreadable', 'git-refused']);
-/** Of a connected code folder that is no answer: its agents may wait, and Work asks for the grant. */
-const UNREAD_WHERE_CONNECTED: ReadonlySet<BoardStatus> = new Set([...UNREAD, 'ungranted', 'ungranted-newer']);
+const UNGRANTED: ReadonlySet<BoardStatus> = new Set(['ungranted', 'ungranted-newer']);
+/** A connected code folder that is not granted may hold agents that wait. */
+const UNREAD_WHERE_CONNECTED: ReadonlySet<BoardStatus> = new Set([...UNREAD, ...UNGRANTED]);
 
 interface SessionsRead {
   read: SourceRead<ForYouSessionRow>;
@@ -250,8 +254,8 @@ interface SessionsRead {
  * and the session-list switch is on (`surface-exceptions-workshop.md`, fifth exception). The
  * worktree list is read once per visit, for each row's worktree name.
  */
-export function useSessionRows(codeFolder: string | null, openFolder: string | null = null): SessionsRead {
-  const listed = useSessionsRead(codeFolder, openFolder === null || codeFolder === openFolder ? UNREAD : UNREAD_WHERE_CONNECTED);
+export function useSessionRows(codeFolder: string | null, openFolder: string | null = null, grants: number = 0): SessionsRead {
+  const listed = useSessionsRead(codeFolder, openFolder === null || codeFolder === openFolder ? UNREAD : UNREAD_WHERE_CONNECTED, grants);
   const waiting = useWaitingTaskRows(openFolder, codeFolder);
   const sessions = useMemo(() => withTasksHeard(listed, waiting), [listed, waiting]);
   useSayListedSessions(sessions.read.status === 'ready' ? sessions.read.rows.length : 0);
@@ -263,10 +267,10 @@ function withTasksHeard(listed: SessionsRead, waiting: readonly ForYouSessionRow
   if (waiting.length === 0) return listed;
   const { read } = listed;
   if (read.status === 'ready') return { ...listed, read: { ...read, rows: withWaitingTasks(read.rows, waiting) } };
-  return { ...listed, read: { status: 'ready', rows: waiting, ...(read.status === 'failed' && { isLate: true, ...(read.refused && { refused: true }) }) } };
+  return { ...listed, read: { status: 'ready', rows: waiting, ...(read.status === 'failed' && { isLate: true, ...(read.why && { why: read.why }) }) } };
 }
 
-function useSessionsRead(rootPath: string | null, unread: ReadonlySet<BoardStatus>): SessionsRead {
+function useSessionsRead(rootPath: string | null, unread: ReadonlySet<BoardStatus>, grants: number): SessionsRead {
   const listOn = useSessionListReadEnabled();
   const namesOn = useSessionNamesEnabled();
   const [snapshot, setSnapshot] = useState<{ rootPath: string; snapshot: WorkStatusSnapshot | null; isUnread: boolean } | null>(null);
@@ -279,7 +283,7 @@ function useSessionsRead(rootPath: string | null, unread: ReadonlySet<BoardStatu
       late: sayUnread,
       failed: sayUnread,
     });
-  }, [rootPath, listOn]);
+  }, [rootPath, listOn, grants]);
   const held = snapshot && snapshot.rootPath === rootPath ? snapshot.snapshot : null;
   const repository = held?.status === 'ready' ? held.root : null;
   const list = useAgentSessions(repository, listOn, namesOn);
@@ -294,12 +298,12 @@ function useSessionsRead(rootPath: string | null, unread: ReadonlySet<BoardStatu
   const isLate = holdsRows && answered !== 'read' && answered !== 'pending';
   const listRead = isLate ? 'read' : answered;
   if (!listOn || listRead === 'none') return { read: { status: 'ready', rows: [] }, working: null };
-  if (snapshot && snapshot.rootPath === rootPath && (snapshot.isUnread || (held && unread.has(held.status)))) return { read: { status: 'failed' }, working: null };
+  if (snapshot && snapshot.rootPath === rootPath && (snapshot.isUnread || (held && unread.has(held.status)))) return { read: { status: 'failed', ...(held && UNGRANTED.has(held.status) && { why: 'folder' }) }, working: null };
   // A folder outside any repository has no sessions to wait; the shared stage says why elsewhere.
   if (snapshot && snapshot.rootPath === rootPath && held?.status !== 'ready') return { read: { status: 'ready', rows: [] }, working: null };
-  if (listRead === 'failed') return { read: { status: 'failed', ...(refused && { refused }) }, working: null };
+  if (listRead === 'failed') return { read: { status: 'failed', ...(refused && { why: 'programs' }) }, working: null };
   if (listRead === 'pending' || !worktrees || !startedTasks) return { read: { status: 'pending' }, working: null };
-  return { read: { status: 'ready', rows, isLate, ...(refused && { refused }) }, working };
+  return { read: { status: 'ready', rows, isLate, ...(refused && { why: 'programs' }) }, working };
 }
 
 const isEmpty = (read: SourceRead<unknown>) => read.status === 'ready' && read.rows.length === 0;
@@ -347,8 +351,8 @@ export function agentsFolderOf(openFolder: string | null, { root, settled }: Pic
   return openFolder !== null && settled ? (root ?? openFolder) : null;
 }
 
-/** Every source the page reads: the documents of the open folder, the agents of the code folder; a new `refreshKey` reads the documents again. */
-export function useForYouSources(refreshKey: number = 0, inHand: InHand | null = null): { reads: ForYouSourceReads; rootPath: string | null; agentsFolder: string | null; turns: FolderAnswers['turns'] } {
+/** Every source the page reads: the documents of the open folder, the agents of the code folder; a new `refreshKey` reads the documents again, one more of `grants` the agents. */
+export function useForYouSources(refreshKey: number = 0, inHand: InHand | null = null, grants: number = 0): { reads: ForYouSourceReads; rootPath: string | null; agentsFolder: string | null; turns: FolderAnswers['turns'] } {
   const rootPath = useForYouRootPath();
   const answers = useFolderAnswers(rootPath);
   const { manifest } = useLocalVaultState('manifest');
@@ -358,7 +362,7 @@ export function useForYouSources(refreshKey: number = 0, inHand: InHand | null =
   const vault = useVaultRows(rootPath, manifest, refreshKey, answers, inHand?.rootPath === rootPath ? inHand.question : null);
   const bound = useBoundCodeFolder();
   const agentsFolder = agentsFolderOf(rootPath, bound);
-  const sessions = useSessionRows(agentsFolder, rootPath);
+  const sessions = useSessionRows(agentsFolder, rootPath, grants);
   const cutOff = useCutOffActsOf(rootPath, bound);
   const pulls = useAutoPullNeeds(rootPath);
   const nothingWaits = asks.length === 0 && isEmpty(vault) && isEmpty(sessions.read) && pulls.length === 0;

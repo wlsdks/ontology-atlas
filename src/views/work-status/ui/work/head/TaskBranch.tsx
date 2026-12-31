@@ -11,10 +11,10 @@ import { FOCUS_CLASS } from '../work-classes';
 export function TaskBranch({ task: { branch }, isInGit }: { task: Pick<StartedTask, 'branch'>; isInGit: boolean }) {
   const t = useTranslations('workStatus.startWork.start');
   const words = <><GitBranch aria-hidden size={13} className="flex-none" /><span className="truncate font-terminal text-code leading-code [font-variant-ligatures:none]">{branch}</span></>;
-  const look = 'flex min-w-20 max-w-full items-center gap-1.5';
+  const look = 'flex h-7 min-w-20 max-w-full items-center gap-1.5';
   if (!isInGit) return <span className={look}>{words}</span>;
   return (
-    <Link to="/$locale/git/" search={{ at: `branch:${branch}` }} data-testid="work-branch-in-git" aria-label={t('branchInGit', { branch })} className={cn(look, 'h-7 rounded-micro transition-colors hover:text-[color:var(--color-text-primary)]', FOCUS_CLASS)}>
+    <Link to="/$locale/git/" search={{ at: `branch:${branch}` }} data-testid="work-branch-in-git" aria-label={t('branchInGit', { branch })} className={cn(look, 'rounded-micro transition-colors hover:text-[color:var(--color-text-primary)]', FOCUS_CLASS)}>
       {words}
     </Link>
   );

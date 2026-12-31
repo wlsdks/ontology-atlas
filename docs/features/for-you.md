@@ -196,8 +196,8 @@ Needs input); its Korean title means "things to answer" since 2026-12-30, and th
   of `.claude/rules/surface-exceptions-workshop.md` (decision `37ad7ca2`). For
   you takes a session's state, its worktree and when it first saw it waiting.
   They are those of the repository Work shows: the connected code folder's, else the open folder's
-  (`agentsFolderOf`). Where the connected one is not granted on this computer the page says that it could not
-  read them. A task Atlas started is listed from either folder's project.
+  (`agentsFolderOf`). Where the connected one is not granted on this computer the page says so and
+  lets the person choose it there. A task Atlas started is listed from either folder's project.
 - The rail: `AppNavRail` draws one count on For you's tile, the open asks and
   documents' rows less the answered questions (`useForYouCount`), each task Atlas
   started whose agent asks (`useWaitingTaskRows`), and while

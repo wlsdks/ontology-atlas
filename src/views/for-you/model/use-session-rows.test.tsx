@@ -71,11 +71,15 @@ it('lists who waits in the code folder where the open one is of another reposito
 
 it('says the sessions were not read where the connected code folder is not granted on this computer', async () => {
   native.readWorkStatus.mockResolvedValue(boardAnswer({ status: 'ungranted' }));
-  const connected = renderHook(() => useSessionRows('/shop', '/map'));
+  const connected = renderHook(({ grants }) => useSessionRows('/shop', '/map', grants), { initialProps: { grants: 0 } });
   const open = renderHook(() => useSessionRows('/map', '/map'));
   await settle(0);
-  expect(connected.result.current.read).toEqual({ status: 'failed' });
+  expect(connected.result.current.read).toEqual({ status: 'failed', why: 'folder' });
   expect(open.result.current.read, 'the open folder needs no grant to hold a map').toEqual({ status: 'ready', rows: [] });
+  native.readWorkStatus.mockResolvedValue({ ...BOARD, root: '/shop' });
+  connected.rerender({ grants: 1 });
+  await settle(0);
+  expect(connected.result.current.read, 'once allowed').toMatchObject({ status: 'ready', rows: [{ worktreeId: 'feat-a' }] });
 });
 
 it.each([
@@ -94,7 +98,7 @@ it('says the sessions were not read, not that none waits, while the system refus
   native.readAgentSessions.mockResolvedValueOnce({ status: 'refused', readSerial: 0 });
   const { result } = renderHook(() => useSessionRows('/repo'));
   await settle(0);
-  expect(result.current).toEqual({ read: { status: 'failed', refused: true }, working: null });
+  expect(result.current).toEqual({ read: { status: 'failed', why: 'programs' }, working: null });
   await settle(2000);
   expect(result.current.read).toMatchObject({ status: 'ready', rows: [{ kind: 'session' }] });
 });
@@ -126,7 +130,7 @@ it('keeps the sessions it shows when a later list is refused, and says why that 
   const shown = result.current.read;
   native.readAgentSessions.mockResolvedValue({ status: 'refused', readSerial: 0 });
   await settle(3000);
-  expect(result.current.read).toEqual({ ...shown, isLate: true, refused: true });
+  expect(result.current.read).toEqual({ ...shown, isLate: true, why: 'programs' });
   native.readAgentSessions.mockResolvedValue(WAITING);
   await settle(3000);
   expect(result.current.read).toEqual(shown);
