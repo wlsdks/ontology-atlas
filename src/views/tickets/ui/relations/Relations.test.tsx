@@ -298,6 +298,13 @@ describe('what is opened', () => {
     expect(tab().textContent).toContain('The first 1 are shown.');
   });
 
+  it.each([true, false])('says that nothing stands out for a part only where all of it was told: %s', async (isJudged) => {
+    const place = folder('src/orders');
+    await show(told(NOW, { kind: 'no-line' }, { parts: [{ place, tickets: 9, lines: 0, isJudged }] }), { part: 'src/orders/' });
+    await screen.findByTestId('tickets-of-line');
+    expect(tab().textContent!.includes(en.tickets.relations.seldom)).toBe(isJudged);
+  });
+
   it('shows no line that is gone', async () => {
     await show(answers.lines, { line: 'capabilities/cart>src/gone/' });
     expect(screen.getByTestId('tickets-relations-parts')).toBeTruthy();

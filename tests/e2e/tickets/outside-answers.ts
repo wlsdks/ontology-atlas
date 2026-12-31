@@ -31,7 +31,7 @@ export const WEAKER: ScopeLine[] = [
 /** The parts of the lines and of `more`, the largest first. */
 export function partsOf(lines: readonly ScopeLine[], more: Record<string, number> = {}): Part[] {
   const parts = new Map<string, Part>();
-  const at = (place: PartPlace) => parts.get(keyOf(place)) ?? parts.set(keyOf(place), { place, tickets: 0, lines: 0 }).get(keyOf(place))!;
+  const at = (place: PartPlace) => parts.get(keyOf(place)) ?? parts.set(keyOf(place), { place, tickets: 0, lines: 0, isJudged: true }).get(keyOf(place))!;
   for (const { from, to, of } of lines) {
     at(from).tickets = of;
     at(from).lines += 1;

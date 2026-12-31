@@ -35,6 +35,7 @@ export const OpenedPart = memo(function OpenedPart({ part, lines, isJudged, fewe
   const isAsked = part.tickets > 0;
   const isWaitSaid = useWaitSaid(isAsked && read === null && unread === null);
   const name = names.nameOf(part.place);
+  const says = !isJudged || !isAsked ? null : part.tickets < fewestTickets ? 'tooFew' : part.isJudged ? 'seldom' : null;
   return (
     <>
       <h2 tabIndex={-1} data-opened-head className={cn(OPENED_HEAD, 'pr-10')}>
@@ -43,7 +44,7 @@ export const OpenedPart = memo(function OpenedPart({ part, lines, isJudged, fewe
         <span className={cn('ml-1.5 whitespace-nowrap text-body font-normal tabular-nums', TERTIARY)}>{t('ofPart', { n: part.tickets })}</span>
       </h2>
       {from.length > 0 ? <Lines head={t('outOf')} lines={from} other="to" names={names} onLine={onLine} />
-      : isJudged && part.tickets > 0 ? <p className={cn('mt-2 text-body-lg leading-body-lg', SECONDARY)}>{t(part.tickets < fewestTickets ? 'tooFew' : 'seldom')}</p> : null}
+      : says ? <p className={cn('mt-2 text-body-lg leading-body-lg', SECONDARY)}>{t(says)}</p> : null}
       {to.length > 0 ? <Lines head={t('into')} lines={to} other="from" names={names} onLine={onLine} /> : null}
       {isAsked ? <BeforeTickets tickets={tickets} isWaitSaid={isWaitSaid} /> : null}
       {isAsked && read && !isWaitSaid ? <TicketsBehind rows={read.rows} count={read.changed} hasMore={read.hasMore} names={names} onOpen={onOpen} onMore={readMore} /> : null}

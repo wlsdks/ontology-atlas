@@ -173,11 +173,15 @@ pub(super) fn forget_folder(
     };
     let is_another_there = known != Known::ByItsGrant && removal::leads_elsewhere(&named);
     let (root, code) = (folder.place.clone(), folder.code.likely().to_vec());
-    let staying = staying.listed();
+    // Its row grants only the projects chosen in it, and those stand beside it.
+    let is_only_picked = |folder: &ListedFolder| {
+        folder.by == ListedBy::RowOfChoices && staying.folders_of_choices.is_some()
+    };
+    let listed = staying.listed();
     let is_granted = is_granted_now(&named);
     // Another row lists the same folder by another name: only this row goes.
     let stays_by = |is: fn(ListedBy) -> bool| {
-        (staying.iter()).any(|folder| folder.place == root && is(folder.by))
+        (listed.iter()).any(|folder| folder.place == root && is(folder.by))
     };
     if stays_by(|by| by != ListedBy::Choice) {
         return Ok(());
@@ -186,7 +190,7 @@ pub(super) fn forget_folder(
         // Its own grant goes with its row, and the rest stays with the choice.
         return grants::removal::forget(&TakenOff {
             removed: &[folder],
-            staying: &staying,
+            staying: &listed,
         })
         .map(|_| ());
     }
@@ -194,7 +198,7 @@ pub(super) fn forget_folder(
         // What is there now is not what leaves, so nothing that is found by it is deleted.
         grants::removal::forget(&TakenOff {
             removed: &[folder],
-            staying: &staying,
+            staying: &listed,
         })?;
         return undo_store::forget_at(&root).map_err(not_deleted);
     }
@@ -208,12 +212,13 @@ pub(super) fn forget_folder(
     // Before anything is deleted, and for a granted folder too: a launch grants what the list holds.
     let change = grants::removal::forget(&TakenOff {
         removed: &[folder],
-        staying: &staying,
+        staying: &listed,
     })
     .inspect_err(|_| unmark())?;
     let is_listed = change.is_known || is_granted || known == Known::Chosen;
     let deleted = if is_listed {
-        let stays = staying.iter().flat_map(|folder| {
+        let stays = listed.iter().filter(|folder| !is_only_picked(folder));
+        let stays = stays.flat_map(|folder| {
             let code = folder.code.likely().iter();
             std::iter::once(&folder.place).chain(code).cloned()
         });

@@ -1,3 +1,4 @@
+use std::cell::OnceCell;
 use std::cmp::Reverse;
 use std::collections::{BTreeSet, HashMap};
 use std::ffi::OsString;
@@ -125,23 +126,43 @@ impl Reads {
     /// Deletes what was kept of the tickets of the repositories that `left`, taken off the app's list, lies in:
     /// of each in which nothing of `staying` lies, by another worktree of it either.
     pub(crate) fn forget<'a>(&self, left: impl Iterator<Item = &'a Path>, staying: &[PathBuf]) {
+        self.forget_by(left, staying, |folder| TicketStore::of(folder).ok());
+    }
+
+    /// `store_of` starts Git, so it is asked of what stays only where something would go.
+    pub(super) fn forget_by<'a>(
+        &self,
+        left: impl Iterator<Item = &'a Path>,
+        staying: &[PathBuf],
+        store_of: impl Fn(&Path) -> Option<TicketStore>,
+    ) {
         let Some(cache) = (self.needs.cache)() else {
             return;
         };
-        let still: Vec<TicketStore> = (staying.iter())
-            .filter_map(|folder| TicketStore::of(folder).ok())
-            .collect();
+        let mut left: Vec<&Path> = left.collect();
+        left.dedup();
+        let stays = OnceCell::new();
         for root in left {
-            let store = TicketStore::of(root).ok();
-            let holds = |folder: &PathBuf| {
-                let top = store.as_ref().map(TicketStore::top);
-                top.is_some_and(|top| confined_files::is_within(folder, top))
-            };
+            let store = root.exists().then(|| store_of(root)).flatten();
             // Of a folder that is gone, its own Git folder.
             let shared = store
                 .as_ref()
                 .map_or_else(|| root.join(".git"), |store| store.shared().to_path_buf());
-            if still.iter().any(|other| other.shared() == shared) || staying.iter().any(holds) {
+            let is_asked = locked(&self.repositories).contains_key(&shared);
+            if !is_asked && !ticket_ties::is_kept(&cache, &shared) {
+                continue;
+            }
+            let holds = |folder: &PathBuf| {
+                let top = store.as_ref().map(TicketStore::top);
+                top.is_some_and(|top| confined_files::is_within(folder, top))
+            };
+            let still = || {
+                let stores = staying.iter().filter_map(|folder| store_of(folder));
+                stores.collect::<Vec<TicketStore>>()
+            };
+            if staying.iter().any(holds)
+                || (stays.get_or_init(still).iter()).any(|other| other.shared() == shared)
+            {
                 continue;
             }
             if let Some(repository) = locked(&self.repositories).get(&shared) {

@@ -1,5 +1,5 @@
 use std::cmp::Reverse;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::convert::Infallible;
 use std::sync::Arc;
 use std::time::Duration;
@@ -135,6 +135,9 @@ pub(crate) struct Part {
     pub(crate) tickets: Count,
     /// The told lines from it or to it, the weaker ones included.
     pub(crate) lines: Count,
+    /// Whether what is told of it is all there is to say. Not where a line of it was left out for their number,
+    /// nor where of each of its tickets nobody can tell what lay outside its scope.
+    pub(crate) is_judged: bool,
 }
 
 /// A part of the product. A concept is told as a place of a ticket is, and a folder as one outside its scope.
@@ -268,6 +271,19 @@ fn told(ground: &Ground, compared: &Compared<'_>) -> TicketsOutsideScopeOutput {
         Standing::Lines(lines) => told_of(lines),
         _ => &[],
     };
+    let all: &[Line] = match &standing {
+        Standing::Lines(lines) => lines,
+        _ => &[],
+    };
+    let cut = all.get(lines.len()..).unwrap_or_default();
+    let cut: HashSet<PartId> = cut.iter().flat_map(|line| [line.from, line.to]).collect();
+    let judged = compared
+        .lately
+        .iter()
+        .filter(|it| it.is_compared() && !it.has_untold);
+    let judged: HashSet<PartId> = (judged.flat_map(|ticket| &ticket.parts.meant_for))
+        .copied()
+        .collect();
     let mut parts: HashMap<PartId, (usize, usize)> = HashMap::new();
     for (place, tickets) in counted.meant_for.each() {
         parts.entry(place).or_default().0 = tickets;
@@ -281,6 +297,7 @@ fn told(ground: &Ground, compared: &Compared<'_>) -> TicketsOutsideScopeOutput {
         place: compared.place(place),
         tickets: count(tickets),
         lines: count(lines),
+        is_judged: judged.contains(&place) && !cut.contains(&place),
     });
     TicketsOutsideScopeOutput::Told {
         basis: Basis {

@@ -24,9 +24,9 @@ fn planted_tickets_give_the_planted_line_and_what_goes_along_with_all_gives_none
     assert_eq!(lines(&told), &json!([line(&pay, &hooks, 6, 10)]));
     assert_eq!(told["standing"]["weaker"], json!([]));
     let parts = json!([
-        { "place": folder("lib"), "tickets": 30, "lines": 0 },
-        { "place": pay, "tickets": 10, "lines": 1 },
-        { "place": hooks, "tickets": 0, "lines": 1 },
+        { "place": folder("lib"), "tickets": 30, "lines": 0, "isJudged": true },
+        { "place": pay, "tickets": 10, "lines": 1, "isJudged": true },
+        { "place": hooks, "tickets": 0, "lines": 1, "isJudged": false },
     ]);
     assert_eq!(told["parts"], parts);
     let basis = &told["basis"];
@@ -479,7 +479,7 @@ fn a_module_that_moved_since_makes_no_line_to_where_it_was() {
         shop.maps(map);
         let told = shop.outside();
         assert_eq!(told["standing"], json!({ "kind": "no-line" }), "{told}");
-        let part = json!({ "place": concept("capabilities/pay"), "tickets": 10, "lines": 0 });
+        let part = json!({ "place": concept("capabilities/pay"), "tickets": 10, "lines": 0, "isJudged": false });
         assert_eq!(told["parts"][1], part);
         for to in [folder("src/pay"), concept("capabilities/other")] {
             let line = shop.of_line(&concept("capabilities/pay"), &to, 0);
@@ -538,6 +538,29 @@ fn a_folder_with_a_dot_in_its_name_is_a_folder_without_a_slash_too() {
     // A file is one still, and has the place of its folder.
     ten_for(&shop, "src/Shop.Pay/till.ts", &["src/Shop.Pay/till.ts"]);
     assert_eq!(shop.outside()["parts"][1]["place"], folder("src/Shop.Pay"));
+}
+
+#[test]
+fn another_place_of_a_scope_does_not_hide_that_its_concept_moved() {
+    let shop = Shop::with_background();
+    let both = shop.change(&["src/pay/till.ts", "web/a.ts"]);
+    let lib = shop.change(&["lib/names.ts"]);
+    for number in 1..=70 {
+        let (scope, change) = match number {
+            1..=10 => (&["capabilities/pay", "web/"][..], &both),
+            _ => (&["lib/"][..], &lib),
+        };
+        let merged = Merged {
+            scope,
+            change,
+            days: 1,
+            uids: &[],
+        };
+        shop.merged(number, &merged);
+    }
+    shop.change(&["src/billing/till.ts"]);
+    shop.maps(&[("capabilities/pay", "path: src/billing/till.ts")]);
+    assert_eq!(shop.outside()["standing"], json!({ "kind": "no-line" }));
 }
 
 /// The map of today over a change that was made on another one.
@@ -631,6 +654,10 @@ fn a_few_tickets_with_many_places_give_a_hundred_weaker_lines_and_the_count_of_t
     let parts = told["parts"].as_array().unwrap().iter();
     let of_parts: u64 = parts.map(|part| part["lines"].as_u64().unwrap()).sum();
     assert_eq!(of_parts, 2 * 105);
+    // One of whose lines some were cut is not said to have no other.
+    let parts = told["parts"].as_array().unwrap().iter();
+    let cut = parts.filter(|part| part["isJudged"] == false && part["tickets"] == 8);
+    assert!(cut.count() >= 37, "{told}");
     // One place more, and nobody meant it as a scope.
     let more: Vec<&str> = scope.iter().copied().chain(["app/more/"]).collect();
     plant(61..=61, &more, &change);
