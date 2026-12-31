@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { lookAtGitAgain } from '@/shared/lib/open-vault/git-look';
@@ -39,8 +39,9 @@ const laterStart = (look: SinceLook): LaterStart | null => (look.kind === 'read'
  * picks holds until their next visit, which begins where Rust says the list now starts.
  */
 export function useMergedPeriod(root: string | null, project: string | null, memory: string, isHeld: boolean) {
-  /* No other screen need ask Git of this folder, so what was kept from the last visit here may be old. */
-  useEffect(() => { lookAtGitAgain(); }, []);
+  /* No other screen need ask Git of this folder, so what was kept from the last visit here may be old. Told before
+     the page's effects, or each question would go out twice. */
+  useLayoutEffect(() => { lookAtGitAgain(); }, []);
   const [pick, setPick] = useArrivalMemory<Pick | null>(`${memory}:merged-period`, null);
   const latest = useSinceLook(root, project, 'latest', isHeld);
   const start = laterStart(latest);
