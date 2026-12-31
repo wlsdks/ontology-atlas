@@ -18,12 +18,13 @@ import type { FolderShape } from "@/shared/lib/open-vault/open-vault-protocol";
 import type searchWords from "@/messages/en/searchWidgets.json";
 import type { SearchScreen } from "../lib/screen-matches";
 
-type PlaceId = "conflicts" | "unverified" | "workarounds";
+type PlaceId = "conflicts" | "unverified" | "outside" | "workarounds";
 
 /** Places a rail tile does not name: they stand inside the destination beside them. */
 const PLACES: readonly { id: PlaceId; within: RailDestinationId; address: AppAddress }[] = [
   { id: "conflicts", within: "architecture", address: withSearch(DESTINATION_ADDRESS.architecture, { view: "conflicts" }) },
   { id: "unverified", within: "changes", address: DESTINATION_ADDRESS.unverified },
+  { id: "outside", within: "map", address: withSearch(DESTINATION_ADDRESS.map, { [HOME_QUERY_KEYS.lens]: "outside" }) },
   { id: "workarounds", within: "map", address: withSearch(DESTINATION_ADDRESS.map, { [HOME_QUERY_KEYS.lens]: "workarounds" }) },
 ];
 
@@ -39,6 +40,7 @@ const wordsKey = (id: RailDestinationId | PlaceId): `words.${keyof ScreenWords}`
 export function useSearchScreens(shape: FolderShape | null, isExample: boolean): readonly SearchScreen[] {
   const tRail = useTranslations("navRail");
   const t = useTranslations("searchWidgets.globalSearch.screens");
+  const outsideTitle = useTranslations("topology.outside")("title");
   const projectsDoor = useProjectsDoorAddress();
   const mapAddress = useMapAddress();
   const ofFolder = useMemo(() => (isExample ? EXAMPLE_DESTINATIONS : shape ? destinationsForVaultShape(shape) : FOLDER_OPTIONAL_DESTINATIONS), [isExample, shape]);
@@ -57,10 +59,11 @@ export function useSearchScreens(shape: FolderShape | null, isExample: boolean):
       id,
       destination: within,
       address,
-      name: t(`names.${id}`),
+      // The lens is called what its own head says, in one message.
+      name: id === "outside" ? outsideTitle : t(`names.${id}`),
       within: tRail(destinationName(within)),
       words: wordsOf(t(wordsKey(id))),
     }));
     return [...destinations, ...places];
-  }, [shape, isExample, shown, projectsDoor, mapAddress, tRail, t]);
+  }, [shape, isExample, shown, projectsDoor, mapAddress, tRail, t, outsideTitle]);
 }

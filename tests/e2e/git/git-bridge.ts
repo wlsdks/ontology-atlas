@@ -84,8 +84,8 @@ async function arriveAtGit(page: Page): Promise<void> {
 }
 
 /** Opens the folder and then Git from the rail, as a person does. */
-export async function openGit(page: Page): Promise<void> {
-  await mountDesktopVault(page);
+export async function openGit(page: Page, locale = "en"): Promise<void> {
+  await mountDesktopVault(page, locale);
   await arriveAtGit(page);
 }
 

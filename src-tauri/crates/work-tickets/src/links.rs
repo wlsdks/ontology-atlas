@@ -63,11 +63,9 @@ struct NamedBy {
 }
 
 impl NamedBy {
-    /// Whether the ticket that left the line lets it stand. A write that was cut short leaves one it never
-    /// settled.
+    /// Whether the ticket that left the line lets it stand.
     fn stands_in(&self, earlier: &Ticket) -> bool {
-        let last = earlier.last_word_on(self.line);
-        last.is_none_or(|how| how == SettledAs::Ticket(self.by))
+        earlier.lets(self.line, self.by)
     }
 }
 

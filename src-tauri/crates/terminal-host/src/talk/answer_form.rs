@@ -17,6 +17,8 @@ pub(super) struct AnswerForm {
     pub(super) offered: Vec<Value>,
     /// The very call it is of, where that is known and its server is of this run alone.
     pub(super) call: Option<CallLetGo>,
+    /// The name of the call it is of, where that is known.
+    pub(super) asked: Option<String>,
 }
 
 impl AnswerForm {
@@ -28,6 +30,7 @@ impl AnswerForm {
             what,
             offered,
             call: None,
+            asked: None,
         }
     }
 

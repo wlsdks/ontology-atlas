@@ -1,7 +1,11 @@
 //! How long the list takes in a clone of this repository with 30 open tickets and 1,000 finished ones:
 //! `ATLAS_MEASURED_REPOSITORY=<top> cargo test --release -p ontology-atlas --lib tickets::measure_tests -- --ignored --nocapture`.
+//!
+//! The lines at 1,000 and 30,000 tickets: `how_long_the_lines_take` in place of `tickets::measure_tests`. Read, for
+//! each count, `first`, the longest of the stamps meanwhile and the median of `lines`; and that of `lines, 100 settled`,
+//! and of `one opened that settles a line`, which stand beside `lines`, for no earlier build has them. Before the lines could be settled: `0133735140`.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
@@ -10,15 +14,19 @@ use work_tickets::TicketNumber;
 use super::operations::TicketLinks;
 use super::operations::TicketOpen;
 use super::operations::TicketsList;
+use super::operations::TicketsOutsideScope;
 use super::operations::TicketsSearch;
 use super::operations::TicketsStamp;
-use super::shop_tests::{Shop, git, held_map, rows_in};
+use super::outside_scope::planted_tests::{Change, Merged};
+use super::shop_tests::{Background, RealMap, Shop, git, held_map, rows_in};
 use crate::test_folder::TestFolder;
 
 const OPEN: usize = 30;
 const FINISHED: u32 = 1000;
 const TIMES: usize = 21;
 const CONCEPTS: usize = 2000;
+/// So many tickets settle a line each.
+const SETTLED: usize = 100;
 /// The tickets of one line of work, more than a walk reads.
 const LINE: usize = 60;
 /// What the planted tickets name, with the name before a rename.
@@ -282,7 +290,140 @@ fn how_long_a_search_takes() {
         say(&format!("{count}, stamp"), || {
             shop.told::<TicketsStamp>(json!({}));
         });
+        say(&format!("{count}, list"), || {
+            shop.told::<TicketsList>(json!({ "map": held_map() }));
+        });
+        say(&format!("{count}, one opened"), || {
+            let told = shop.told::<TicketOpen>(json!({ "number": "T-31", "map": held_map() }));
+            assert!(told["ticket"].is_object(), "{told}");
+        });
     }
+}
+
+/// Merged tickets over real commits, up to nine steps apart on main, and the map of the same repository. Each
+/// is for a concept, a folder of `src/` and a file of it.
+fn planted_merged(count: usize, map: &Path, notes: &[String], folders: &[String]) -> Shop {
+    let root = TestFolder::plain("tickets-compared");
+    let source = std::env::var("ATLAS_MEASURED_REPOSITORY").expect("a repository to clone");
+    let clone = ["clone", "-q", "--shared", "--no-checkout", &source, "shop"];
+    git(&root, &clone);
+    let shop = Shop::over(root);
+    let cache = shop.at("cache");
+    let map = RealMap::of(map, &shop.at("shop"));
+    shop.plays(|played| {
+        played.map = Some(map);
+        played.cache = Some(cache);
+        played.background = Background::Runs;
+    });
+    shop.git("shop", &["read-tree", "HEAD"]);
+    let main = shop.git("shop", &["rev-list", "--first-parent", "HEAD"]);
+    let main: Vec<&str> = main.lines().collect();
+    let pairs = (1..10).flat_map(|step| main.iter().zip(main.iter().skip(step)));
+    let pairs: Vec<_> = pairs.take(count).collect();
+    assert_eq!(pairs.len(), count);
+    let words = "One more line of what was found on the way.\n".repeat(110);
+    for (at, (commit, base)) in pairs.into_iter().enumerate() {
+        let folder = &folders[at % folders.len()];
+        let file = format!("{folder}/one.ts");
+        let scope = [&*notes[at % notes.len()], &format!("{folder}/"), &file];
+        let merged = Merged {
+            scope: &scope,
+            change: &Change((*base).to_string(), (*commit).to_string()),
+            days: 1,
+            uids: &[],
+        };
+        shop.merged(at + 1, &merged);
+        let path = shop.file_of_ticket(at + 1);
+        let text = std::fs::read_to_string(&path).unwrap() + &words;
+        std::fs::write(path, text).unwrap();
+    }
+    shop
+}
+
+/// A map of [`CONCEPTS`] notes that each cite a file of the repository.
+fn map_of_many(vault: &Path, files: &str) -> Vec<String> {
+    let files: Vec<&str> = files.lines().collect();
+    let notes = (0..CONCEPTS).map(|at| {
+        let slug = format!("capabilities/c-{at}");
+        let (uid, cited) = (uid(at), files[at * files.len() / CONCEPTS]);
+        let note =
+            format!("---\nuid: {uid}\nkind: capability\ntitle: C {at}\npath: {cited}\n---\n");
+        let file = vault.join(format!("{slug}.md"));
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, note).unwrap();
+        slug
+    });
+    notes.collect()
+}
+
+#[test]
+#[ignore = "it measures; run it in a release build"]
+fn how_long_the_lines_take() {
+    let source = PathBuf::from(std::env::var("ATLAS_MEASURED_REPOSITORY").unwrap());
+    let its_own = source.join("docs/ontology");
+    let names = rows_in(&its_own).unwrap().concept_names();
+    let listed = git(&source, &["ls-files", "docs/ontology"]);
+    let notes = listed.lines().filter_map(|file| {
+        let slug = file.strip_prefix("docs/ontology/")?.strip_suffix(".md")?;
+        names.note_of(slug).map(str::to_string)
+    });
+    let notes: Vec<String> = notes.collect();
+    let files = git(&source, &["ls-files", "src"]);
+    let folders = files
+        .lines()
+        .filter_map(|file| Some(file.rsplit_once('/')?.0));
+    let folders: std::collections::BTreeSet<String> = folders.map(str::to_string).collect();
+    let folders: Vec<String> = folders.into_iter().collect();
+    let made = TestFolder::plain("tickets-many-concepts");
+    let many = map_of_many(&made, &files);
+    for count in [1_000, 30_000] {
+        lines_measured(count, &its_own, &notes, &folders);
+    }
+    lines_measured(30_000, &made, &many, &folders);
+}
+
+fn lines_measured(count: usize, map: &Path, notes: &[String], folders: &[String]) {
+    let what = format!("{count} tickets, {} concepts", notes.len());
+    let shop = planted_merged(count, map, notes, folders);
+    let ask = || shop.told::<TicketsOutsideScope>(json!({ "map": held_map() }));
+    let (began, mut stamps) = (Instant::now(), Vec::new());
+    let told = loop {
+        let told = ask();
+        if told["kind"] != "reading" {
+            break told;
+        }
+        println!("  {:?}: {}", began.elapsed(), told["progress"]);
+        let stamp = Instant::now();
+        shop.told::<TicketsStamp>(json!({}));
+        stamps.push(stamp.elapsed());
+    };
+    let first = began.elapsed();
+    println!("{what}: first {first:?}, stamps meanwhile {stamps:?}");
+    let parts = told["parts"].as_array().unwrap().len();
+    println!(
+        "  {parts} parts, {}, {}",
+        told["standing"]["kind"], told["basis"]
+    );
+    say(&format!("{what}, lines"), || {
+        assert_eq!(ask()["kind"], "told");
+    });
+    for (at, pair) in folders.windows(2).take(SETTLED).enumerate() {
+        let file = shop.file_of_ticket(at + 1);
+        let mends = format!("mends:\n  - {}/\n  - {}/\n---\n#", pair[0], pair[1]);
+        let text = std::fs::read_to_string(&file).unwrap();
+        std::fs::write(file, text.replacen("---\n#", &mends, 1)).unwrap();
+    }
+    let told_of = |told: &Value| told.to_string().matches("\"since\"").count();
+    let began = Instant::now();
+    while told_of(&ask()) == 0 && began.elapsed() < Duration::from_secs(20) {}
+    println!("  {} of {SETTLED} settled lines", told_of(&ask()));
+    say(&format!("{what}, lines, {SETTLED} settled"), || {
+        assert_eq!(ask()["kind"], "told");
+    });
+    say(&format!("{what}, one opened that settles a line"), || {
+        let told = shop.told::<TicketOpen>(json!({ "number": "T-1", "map": held_map() }));
+        assert_eq!(told["ticket"]["isLineAwaited"], false, "{told}");
+    });
 }
 
 /// Makes each of [`LINE`] finished tickets of what the one before it left, and answers with the middle one.

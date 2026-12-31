@@ -16,6 +16,7 @@ use tauri::Manager;
 use tauri::test::MockRuntime;
 use tokio::runtime::{Builder, Runtime};
 
+use crate::compositions::agent_changes::operations::take_back_scene;
 use crate::compositions::ended_sessions::operations::go_on_scene;
 use crate::compositions::new_tasks::operations::{
     delete_scene, keep_scene, save_scene, start_over_scene, use_scene,
@@ -64,6 +65,7 @@ type SceneBehind = fn(Door) -> Scene;
 /// Where each act has something to change. No suite can guess that, so an act that the app registers
 /// and that has no scene fails [`every_act_tells_the_truth_after_a_crash_at_each_step`] by its name.
 const SCENES: &[(&str, SceneBehind)] = &[
+    ("agent_changes_take_back", take_back_scene),
     ("auto_pull_set", |door| pull_scene("auto_pull_set", door)),
     ("branch_create", |door| branch_scene("branch_create", door)),
     ("branch_merge", |door| branch_scene("branch_merge", door)),

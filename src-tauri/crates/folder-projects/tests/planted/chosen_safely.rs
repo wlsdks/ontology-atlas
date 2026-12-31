@@ -651,3 +651,23 @@ fn of_two_folders_that_hold_a_project_the_one_opened_last_is_open_again() {
     open_in(&dev, &["dev/oss/d", "dev/a"]);
     assert_eq!(reopened_with("dev/oss/d/atlas"), Ok(dev));
 }
+
+#[test]
+fn a_choice_that_leaves_is_told_no_more_and_stands_again_where_it_could_not_leave() {
+    let (planted, dev) = chosen();
+    let desk = started(&planted);
+    let count = || desk.chosen().expect("known").len();
+    assert_eq!(count(), 1);
+    let kept = desk.forget(&dev, |_| {
+        assert_eq!(count(), 0);
+        Err("a disk is full".into())
+    });
+    assert!(kept.is_err());
+    assert_eq!(count(), 1);
+    desk.forget_every(|| {
+        assert_eq!(count(), 0);
+        Ok(())
+    })
+    .expect("forgotten");
+    assert_eq!(count(), 0);
+}

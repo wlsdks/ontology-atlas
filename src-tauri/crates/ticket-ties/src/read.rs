@@ -5,16 +5,25 @@ use std::path::Path;
 use atlas_contract::Moment;
 use confined_files::ProbeFolder;
 use hardened_git::{CommitId, GitRunError};
-use work_tickets::{Found, Landed, LeftLine, NotWritten, Scope, Ticket, TicketNumber, TicketStore};
+use work_tickets::{
+    Found, Landed, LeftLine, Mention, NotWritten, Ticket, TicketNumber, TicketStore,
+};
 
 use crate::changes::{Between, GitFailed, Pair, between};
 use crate::kept::{Book, Entry, Shelf, Stamp};
 use crate::kind::{FileKind, file_kind};
-use crate::place::can_be_kept;
+use crate::place::{Meant, kept_as_read, mended, whole_scope};
 
 /// A file of the repository, by its name at the time of the change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct FileId(pub(crate) u32);
+
+impl FileId {
+    /// Below [`Ties::file_count`].
+    pub fn index(self) -> usize {
+        usize::try_from(self.0).unwrap_or(usize::MAX)
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Changed {
@@ -29,17 +38,20 @@ pub enum Changed {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Wider {
     pub at: Moment,
-    pub places: Vec<Scope>,
+    pub places: Vec<Meant>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tie {
     pub number: TicketNumber,
-    /// Where it was meant to change the repository, as it was first written.
-    pub first_scope: Vec<Scope>,
+    /// Where it was meant to change the repository, as it was first written. Empty where a place of it cannot
+    /// be read: what lies there would seem to lie outside.
+    pub first_scope: Vec<Meant>,
     /// What was added to that later.
     pub wider: Vec<Wider>,
     pub from: Vec<LeftLine>,
+    /// The parts the line it settles leads from and to.
+    pub mends: Option<[Meant; 2]>,
     pub began: Option<Moment>,
     pub landed: Option<Landed>,
     pub base: Option<String>,
@@ -61,6 +73,10 @@ pub struct Ties {
 }
 
 impl Ties {
+    pub fn file_count(&self) -> usize {
+        self.files.len()
+    }
+
     /// From the top of the repository.
     pub fn path(&self, file: FileId) -> &str {
         self.file(file).map_or("", |(path, _)| path)
@@ -71,7 +87,7 @@ impl Ties {
     }
 
     fn file(&self, file: FileId) -> Option<&(String, FileKind)> {
-        self.files.get(usize::try_from(file.0).ok()?)
+        self.files.get(file.index())
     }
 }
 
@@ -208,7 +224,11 @@ impl Reading<'_> {
         let mut asked: HashMap<Pair, Vec<TicketNumber>> = HashMap::new();
         let mut pairs = Vec::new();
         let mut not_ids = Vec::new();
-        for (number, entry) in &self.book.tickets {
+        let asked_up_to = self.book.asked_up_to;
+        let is_behind = |(number, _): &(&TicketNumber, &Entry)| Some(**number) > asked_up_to;
+        let tickets = self.book.tickets.iter();
+        let (behind, up_to) = (tickets.clone().filter(is_behind), tickets);
+        for (number, entry) in behind.chain(up_to.filter(|one| !is_behind(one))) {
             let Some(tie) = entry
                 .tie
                 .as_ref()
@@ -237,8 +257,14 @@ impl Reading<'_> {
             return Ok(());
         }
         let (top, watch) = (self.store.top().to_path_buf(), self.watch);
+        let mut last_broken = None;
         let ended = between(&top, &pairs, watch.stop, &mut |pair, told| {
             let changed = match told {
+                Between::Broken => {
+                    let of_the_pair = asked.get(pair).and_then(|numbers| numbers.first());
+                    last_broken = of_the_pair.copied();
+                    return;
+                }
                 Between::NotInGit => Changed::NotInGit,
                 Between::Files(files) => {
                     Changed::Files(files.into_iter().map(|path| self.id_of(path)).collect())
@@ -252,6 +278,10 @@ impl Reading<'_> {
             Err(GitFailed::Run(GitRunError::Stopped)) => Err(NotRead::Stopped),
             // What Git did not tell is not known, and asked for next time.
             told => {
+                let is_cut_short = matches!(told, Err(GitFailed::Compare(broken)) if broken >= GitFailed::MOST_BROKEN);
+                let asked_up_to = last_broken.filter(|_| is_cut_short);
+                self.is_new |= self.book.asked_up_to != asked_up_to;
+                self.book.asked_up_to = asked_up_to;
                 self.git_failed = told.err();
                 Ok(())
             }
@@ -312,15 +342,15 @@ fn tie_of(ticket: Ticket, before: Option<Tie>) -> Tie {
         .filter(is_same)
         .map(|before| before.changed)
         .filter(|changed| matches!(changed, Changed::Files(_)));
-    let kept = |places: Vec<Scope>| places.into_iter().filter(can_be_kept).collect();
-    let wider = ticket.widened.into_iter().map(|more| Wider {
+    let wider = ticket.widened.iter().map(|more| Wider {
         at: more.at,
-        places: kept(more.may_change),
+        places: kept_as_read(&ticket, Mention::Widened(more.at), &more.may_change),
     });
     Tie {
         number: ticket.number,
-        first_scope: kept(ticket.may_change),
+        first_scope: whole_scope(&ticket),
         wider: wider.collect(),
+        mends: mended(&ticket),
         from: ticket.from,
         began: ticket.began,
         landed: ticket.landed,

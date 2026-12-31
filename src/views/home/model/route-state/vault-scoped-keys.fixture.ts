@@ -15,4 +15,5 @@ export const VAULT_SCOPED_HOME_QUERY_KEYS = [
   "edit",
   "constellation",
   "lensPlace",
+  "line",
 ] as const;

@@ -15,6 +15,8 @@ pub struct ConceptReach {
     pub notes: HashSet<String>,
     /// The code they cite or name in their text, each in its source; the concept's own first.
     pub paths: Vec<(usize, String)>,
+    /// Where the code of any of them lies.
+    pub sources: HashSet<usize>,
 }
 
 impl EvidenceRows {
@@ -65,6 +67,7 @@ impl EvidenceRows {
                     continue;
                 };
                 let source = sources.of(&row.source);
+                reach.sources.insert(source);
                 let cited = cited.cited_by(&row.source, &note.frontmatter);
                 let in_text = note.files_named.iter().map(ToString::to_string);
                 let paths = cited.into_iter().chain(in_text).map(|path| (source, path));

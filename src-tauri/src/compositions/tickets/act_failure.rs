@@ -20,6 +20,10 @@ pub(crate) enum TicketActFailure {
     Empty,
     /// The branch it is for got one meanwhile.
     HasOne,
+    /// The name of a place holds what no ticket can: a hidden character, or one read as a pattern.
+    NotNameable,
+    /// A ticket that names a concept may be on the line, and no map tells.
+    NeedsMap,
 }
 
 #[lists_codes]
@@ -35,14 +39,20 @@ impl FailureCode for TicketActFailure {
             Self::NotSaved => "ticket-not-saved",
             Self::Empty => "ticket-empty",
             Self::HasOne => "ticket-has-one",
+            Self::NotNameable => "ticket-not-nameable",
+            Self::NeedsMap => "ticket-needs-map",
         }
     }
 
     fn class(&self) -> FailureClass {
         match self {
             Self::NotGranted => FailureClass::NotAllowed,
-            Self::NoRepository | Self::NotThere | Self::HasOne => FailureClass::Changed,
-            Self::Newer | Self::Damaged | Self::NotSaved => FailureClass::Outside,
+            Self::NoRepository | Self::NotThere | Self::HasOne | Self::NeedsMap => {
+                FailureClass::Changed
+            }
+            Self::Newer | Self::Damaged | Self::NotSaved | Self::NotNameable => {
+                FailureClass::Outside
+            }
             Self::Busy => FailureClass::NotNow,
             Self::Empty => FailureClass::Invalid,
         }

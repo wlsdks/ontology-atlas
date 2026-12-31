@@ -8,15 +8,17 @@ use hardened_git::CommitId;
 
 use crate::additions::{Addition, Checked, Close, GitFacts, WorkPlace};
 use crate::agent_name;
-use crate::follow::MentionedUid;
+use crate::follow::{ConceptUid, Mention, MentionedUid};
 use crate::kept_text::{kept_line, moment_text};
 use crate::page::{Bullet, Page};
 use crate::scope::Scope;
 use crate::ticket::{
-    AskedIs, Check, DoneWhen, Finding, Landed, Left, LeftLine, LineId, Met, Said, Settled,
-    SettledAs, SettledBy, Ticket, TicketNumber, WentOn, Widened, WrittenBy,
+    AskedIs, Check, DoneWhen, Finding, Landed, Left, LeftLine, LineId, MOST_SEEN_IN, Mends, Met,
+    Said, Settled, SettledAs, SettledBy, Ticket, TicketNumber, WentOn, Widened, WrittenBy,
 };
 
+/// The places one ticket is begun with, or widened by at once.
+pub const MOST_PLACES: usize = 40;
 const FORMAT: &str = "ontology-atlas-ticket/v1";
 pub const LONGEST_LINE: usize = 300;
 pub const LONGEST_TITLE: usize = 80;
@@ -82,6 +84,10 @@ const BY: &str = "(by ";
 const UNNAMED: &str = "another agent";
 
 const CONCEPT_UIDS: &str = "concept_uids";
+/// Two places and never a third: a build reads any other count as no line. What more a line is to say takes a key
+/// of its own.
+const MENDS: &str = "mends";
+const SEEN_IN: &str = "seen_in";
 const DONE_WHEN: &str = "Done when";
 const WENT_ON: &str = "Went on";
 /// Between the branch it went on in and the one it came from.
@@ -160,7 +166,10 @@ fn ticket_of(number: TicketNumber, page: &Page) -> Option<Ticket> {
             .iter()
             .filter_map(|it| LeftLine::parse(it))
             .collect(),
+        mends: mends_of(page),
         may_change: scopes("may_change"),
+        has_unread_place: (page.list("may_change").iter())
+            .any(|it| !it.trim().is_empty() && Scope::of(it).is_none()),
         must_not_change: scopes("must_not_change"),
         concept_uids: Vec::new(),
         title: page.title(),
@@ -180,6 +189,21 @@ fn ticket_of(number: TicketNumber, page: &Page) -> Option<Ticket> {
     let uids = uids.iter().filter_map(|it| MentionedUid::parse(it));
     ticket.concept_uids = uids.filter(|it| ticket.names(it)).collect();
     Some(ticket)
+}
+
+/// Anyone may have written it by hand, so it counts only where it is two places.
+fn mends_of(page: &Page) -> Option<Mends> {
+    let mut places = page.items(MENDS);
+    let (Some(from), Some(to), None) = (places.next(), places.next(), places.next()) else {
+        return None;
+    };
+    let seen_in = page.items(SEEN_IN).take(MOST_SEEN_IN);
+    let seen_in = seen_in.filter_map(|it| TicketNumber::parse(&it));
+    Some(Mends {
+        from: Scope::of_line(&from)?,
+        to: Scope::of_line(&to)?,
+        seen_in: seen_in.collect(),
+    })
 }
 
 /// The time a line begins with, and the rest of it.
@@ -387,6 +411,21 @@ pub(crate) fn written(number: TicketNumber, id: &str, new: &NewTicket, now: Mome
 pub(crate) fn add_from(page: &mut Page, lines: &[LeftLine]) {
     let lines: Vec<String> = lines.iter().map(ToString::to_string).collect();
     page.add_to_list("from", &lines);
+}
+
+/// Of a page that says nothing of a line yet.
+pub(crate) fn add_mends(page: &mut Page, mends: &Mends, uids: &[ConceptUid]) {
+    let texts = [&mends.from, &mends.to].map(|place| place.text().to_string());
+    page.add_to_list(MENDS, &texts);
+    let seen_in = mends.seen_in.iter().take(MOST_SEEN_IN);
+    let seen_in: Vec<String> = seen_in.map(ToString::to_string).collect();
+    page.add_to_list(SEEN_IN, &seen_in);
+    let uids = uids.iter().map(|concept| MentionedUid {
+        concept: concept.clone(),
+        mention: Mention::Mends,
+    });
+    let uids: Vec<String> = uids.map(|uid| uid.to_string()).collect();
+    page.add_to_list(CONCEPT_UIDS, &uids);
 }
 
 /// Adds what the ticket does not say yet, and points only up to [`MOST_POINTS`]: its own come first.

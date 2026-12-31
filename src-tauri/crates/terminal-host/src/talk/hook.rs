@@ -131,7 +131,10 @@ pub(super) fn hooks(
     judged: IsJudged,
 ) -> Option<Map<String, Value>> {
     let folder = folder.to_str()?;
-    let refusal = program.refuses_a_call(NOT_ANSWERED);
+    let refusal = match judged {
+        IsJudged::WaitsAlone => String::new(),
+        IsJudged::Yes | IsJudged::No => program.refuses_a_call(NOT_ANSWERED),
+    };
     let line = |way| HookLine {
         by: by.clone(),
         folder: folder.to_owned(),

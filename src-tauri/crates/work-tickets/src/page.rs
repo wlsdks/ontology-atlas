@@ -5,7 +5,7 @@ const FENCE: &str = "---";
 const BYTE_ORDER_MARK: char = '\u{feff}';
 
 /// The order a new key and a new heading are put in.
-const KEYS: [&str; 20] = [
+const KEYS: [&str; 22] = [
     "format",
     "number",
     "id",
@@ -23,6 +23,8 @@ const KEYS: [&str; 20] = [
     "landed_at",
     "asked_is",
     "from",
+    "mends",
+    "seen_in",
     "may_change",
     "must_not_change",
     "concept_uids",
@@ -133,11 +135,17 @@ impl Page {
     }
 
     pub(crate) fn list(&self, wanted: &str) -> Vec<String> {
-        let (from, to) = self.list_at(wanted).unwrap_or((0, 0));
-        (from..to)
-            .filter_map(|at| unquoted(self.line(at).trim_start().strip_prefix('-')?))
-            .filter(|item| !item.is_empty())
-            .collect()
+        let items = self.items(wanted);
+        items.filter(|item| !item.is_empty()).collect()
+    }
+
+    /// The items of a list one after the other, so that who wants only the first few reads no more.
+    pub(crate) fn items(&self, wanted: &str) -> impl Iterator<Item = String> {
+        let from = self.key_at(wanted).map_or(self.lines.len(), |at| at + 1);
+        let below = (from..self.lines.len()).map(|at| self.line(at));
+        let items = below.take_while(|line| *line != FENCE);
+        let items = items.map_while(|line| line.trim_start().strip_prefix('-'));
+        items.map(|item| unquoted(item).unwrap_or_default())
     }
 
     /// Where a key that is not there yet belongs.

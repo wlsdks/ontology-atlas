@@ -1,8 +1,10 @@
+import { arcCrossesBox } from "../names/lit-lines";
 import type { Box, Point } from "../../dial/dial-shapes";
 import { inkUnder } from "../attention";
 import { ARRIVAL_STEP_MS, FLAT_MOTION, inkToward } from "../motion";
 import { nameBlockDraws, nameBlockEnd } from "../names";
 import { sideOf, type PlacedName } from "../names/placed-name";
+import { blockAbove } from "../names/titles";
 import { FLAT_TIER_TIMING, tierNameAlpha } from "../../morph/tier-assembly";
 import { addLitBox, addOwnName } from "./exit-tag-place";
 import { endGone, exitedShare } from "./exit-tags";
@@ -196,7 +198,7 @@ export function placeName(row: DrawnName, alphas: ReadonlyMap<string, number>, s
   if (!fading && F.attention.selected && n.id === F.attention.focusId && n.id === F.selectedId) noteSelectedName(at.x + row.dx - n.dx, at.y + row.dy - n.dy, n.box);
   // A name arrives only where it is clear and leaves at full pace where it is not. The selection's name
   // gives way only to a disc drawn past its resting radius: names below it give way to it, and its plate covers dots.
-  if (target > DRAWN_INK && grownMarks.size > 0) {
+  if (target > DRAWN_INK && grownMarks.size > 0 && !endsLensLine(n.id)) {
     const held = ofSelectionsName(n);
     const fromX = at.x + row.dx - n.dx;
     const fromY = at.y + row.dy - n.dy;
@@ -296,6 +298,11 @@ export function handOverNames(): void {
   L.names.size = kept;
 }
 
+/** Whether a lens draws a line to `id`: its name keeps its place whatever is pointed at, and every other name but the pointed one gives way to the line. */
+export function endsLensLine(id: string): boolean {
+  return F.input.lensNameSides !== undefined && F.input.lensTails?.has(id) === true;
+}
+
 const TITLE_ROLES: ReadonlySet<PlacedName["role"]> = new Set(["project", "domain", "orphans"]);
 
 /**
@@ -334,6 +341,64 @@ export function nameRank(n: PlacedName): number {
 export function blockShows(list: readonly PlacedName[], from: number, to: number, chrome: readonly Box[], selectedId: string | null): boolean {
   const at = screenAt(list[from]!.id);
   return !at || nameBlockDraws(list, from, to, at.x, at.y, chrome, selectedId);
+}
+
+/** Whether one of the lens's lines runs through the words of the title a block starts with. O(lines). */
+export function isTitleUnderLine(title: PlacedName): boolean {
+  return TITLE_ROLES.has(title.role) && isUnderLine(title);
+}
+
+function isUnderLine({ id, box }: PlacedName): boolean {
+  const paths = F.input.lensLinePaths;
+  if (paths === undefined) return false;
+  const at = screenAt(id);
+  if (!at) return false;
+  const words = { minX: at.x + box.minX, maxX: at.x + box.maxX, minY: at.y + box.minY, maxY: at.y + box.maxY };
+  return paths.some((path) => arcCrossesBox(path, words));
+}
+
+/** Whether the words of `n` meet the disc of another domain or of a line's end. A dim concept's they may cover, as a title does anywhere. O(discs). */
+function meetsMarkedDisc({ id, box }: PlacedName): boolean {
+  const at = screenAt(id);
+  if (!at) return false;
+  const [minX, maxX, minY, maxY] = [at.x + box.minX, at.x + box.maxX, at.y + box.minY, at.y + box.maxY];
+  return [L.domains, L.discs].some((list) => {
+    for (let i = 0; i < list.size; i += 1) {
+      const { id: of, x, y, r } = list.items[i]!;
+      if (of !== id && (list === L.domains || endsLensLine(of)) && Math.hypot(Math.max(minX - x, 0, x - maxX), Math.max(minY - y, 0, y - maxY)) < r) return true;
+    }
+    return false;
+  });
+}
+
+/** Whether the words of two names drawn now meet. */
+function wordsMeet(one: PlacedName, other: PlacedName): boolean {
+  const [at, by] = [screenAt(one.id), screenAt(other.id)];
+  if (!at || !by) return false;
+  const [a, b] = [one.box, other.box];
+  return at.x + a.minX < by.x + b.maxX && by.x + b.minX < at.x + a.maxX && at.y + a.minY < by.y + b.maxY && by.y + b.minY < at.y + a.maxY;
+}
+
+/**
+ * Stands the title block at `from`..`to` of `planned`, which a line of the lens runs through, across its disc, and
+ * takes away the dim concept names it meets there. It goes only where a line, the chrome, a domain's disc, another
+ * title or a line's end is in its way there too. O(lines + discs + names).
+ */
+export function standAcrossDisc(from: number, to: number, planned: PlacedName[], shows: boolean[], chrome: readonly Box[]): void {
+  const block = blockAbove(planned.slice(from, to));
+  if (block.some(isUnderLine) || !blockShows(block, 0, block.length, chrome, null) || block.some(meetsMarkedDisc)) return;
+  const met: number[] = [];
+  for (let i = 0; i < planned.length; i += 1) {
+    const other = planned[i]!;
+    if (!shows[i] || other.id === block[0]!.id || !block.some((n) => wordsMeet(n, other))) continue;
+    if ((other.role !== "capability" && other.role !== "element") || endsLensLine(other.id)) return;
+    met.push(i);
+  }
+  for (const i of met) shows[i] = false;
+  for (let i = from; i < to; i += 1) {
+    planned[i] = block[i - from]!;
+    shows[i] = true;
+  }
 }
 
 /** Whether every line of a block stands inside the free map by the frame margin, as a framed star does. O(block). */

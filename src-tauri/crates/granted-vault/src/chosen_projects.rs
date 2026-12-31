@@ -9,7 +9,9 @@ use folder_answers::picked_folder::MAP_PLACES;
 use folder_projects::{Desk, NotForgotten};
 
 use super::grants::{keep_chosen_project, place_of};
-use super::taking_off::{Known, PERMISSION_NOT_FOUND, Staying, forget_every_grant, forget_folder};
+use super::taking_off::{
+    Known, Leaving, PERMISSION_NOT_FOUND, Staying, forget_every_grant, forget_folder,
+};
 
 /// As [`forget_folder`]. What a picked folder still has open stays, whichever row goes. When one could
 /// not be taken, the choice stays, and with it the row to try again by.
@@ -17,7 +19,7 @@ pub(super) fn forget(
     desk: &Desk,
     root_path: &str,
     rows: &[String],
-    forget_history: impl Fn(&Path) -> io::Result<()>,
+    forget_history: impl Fn(&Leaving) -> io::Result<()>,
     delete_index: impl Fn(&Path) -> Result<(), String>,
 ) -> Result<(), String> {
     let taken = desk.forget(Path::new(root_path), |leaving| {
@@ -67,8 +69,9 @@ fn keep_rows_in(project: &Path, rows: &[PathBuf], folders_of_choices: &[PathBuf]
     }
 }
 
-pub(super) fn forget_everything(desk: &Desk) -> Result<(), String> {
-    desk.forget_every(forget_every_grant).map_err(refusal)
+pub(super) fn forget_everything(desk: &Desk, once_empty: impl FnOnce()) -> Result<(), String> {
+    desk.forget_every(|| forget_every_grant(once_empty))
+        .map_err(refusal)
 }
 
 fn refusal(why: NotForgotten) -> String {
@@ -87,6 +90,7 @@ mod tests {
 
     use super::*;
     use crate::grants::{find_repositories_with, is_source_granted, is_vault_granted};
+    use crate::taking_off::{clear_all, forget_beside_steps};
     use crate::test_folder::{TestFolder, TestIndexRoot};
     use crate::{
         EnforcedScope, GrantedVault, allow_as_one, allow_chosen_projects, may_open_project,
@@ -98,6 +102,7 @@ mod tests {
         rows: &[String],
         forget_history: impl Fn(&Path) -> io::Result<()>,
     ) -> Result<(), String> {
+        let forget_history = |leaving: &Leaving| forget_history(leaving.root);
         super::forget(desk, root_path, rows, forget_history, |_| Ok(()))
     }
 
@@ -269,11 +274,50 @@ mod tests {
     }
 
     #[test]
+    fn what_tickets_changed_goes_with_a_folder_though_the_agents_steps_cannot() {
+        let folder = TestFolder::plain("chosen-projects-steps");
+        let scope = grants_of(&folder);
+        let desk = opened(&folder);
+        let ties_went = std::cell::Cell::new(false);
+        let refused = forget(&desk, &said(&folder.join("dev")), &[], |_| {
+            let steps = || Err(io::ErrorKind::Other.into());
+            forget_beside_steps(|| ties_went.set(true), steps)
+        });
+        assert!(refused.unwrap_err().contains("folder-traces-not-deleted"));
+        assert!(ties_went.get());
+        drop(scope);
+        assert_eq!(granted(&folder), ["dev/shop", "dev/blog", "work/tool"]);
+    }
+
+    #[test]
+    fn clearing_all_takes_what_tickets_changed_and_the_agents_steps_each_by_itself() {
+        let folder = TestFolder::plain("chosen-projects-clear");
+        let scope = grants_of(&folder);
+        let desk = opened(&folder);
+        let ties_went = std::cell::Cell::new(false);
+        let steps = || Err(io::ErrorKind::Other.into());
+        let refused = clear_all(&desk, || ties_went.set(true), steps).unwrap_err();
+        assert!(refused.contains("folder-traces-not-deleted"), "{refused}");
+        assert!(ties_went.take(), "the steps that stay do not keep them");
+        assert_eq!(desk.reopen(&folder.join("dev")), Ok(()), "still listed");
+
+        let steps_went = std::cell::Cell::new(false);
+        let steps = || {
+            steps_went.set(true);
+            Ok(())
+        };
+        assert_eq!(clear_all(&desk, || ties_went.set(true), steps), Ok(()));
+        assert!(ties_went.get() && steps_went.get());
+        drop(scope);
+        assert!(granted(&folder).is_empty());
+    }
+
+    #[test]
     fn everything_forgotten_leaves_no_choice() {
         let folder = TestFolder::plain("chosen-projects-none");
         let scope = grants_of(&folder);
         let desk = opened(&folder);
-        assert_eq!(forget_everything(&desk), Ok(()));
+        assert_eq!(forget_everything(&desk, || {}), Ok(()));
         drop(scope);
         assert!(granted(&folder).is_empty());
         for picked in ["dev", "work"] {
@@ -374,7 +418,7 @@ mod tests {
         let refused = forget(&desk, &said(&folder.join("dev")), &[], |_| Ok(()));
         assert!(refused.unwrap_err().starts_with("folder-list-newer"));
         assert!(
-            forget_everything(&desk)
+            forget_everything(&desk, || {})
                 .unwrap_err()
                 .starts_with("folder-list-newer")
         );

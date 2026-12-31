@@ -266,7 +266,9 @@ fn a_store_clear_all_could_not_delete_goes_at_the_next_launch() {
             // Past the marks, at the deletion.
             FaultRun::under(&dir.join("conversations"), 0, Fault::Fails)
         });
-        let why = forget_every_grant().unwrap_err();
+        let is_empty = std::cell::Cell::new(false);
+        let why = forget_every_grant(|| is_empty.set(true)).unwrap_err();
+        assert!(is_empty.get(), "no record grants anything any more");
         assert!(why.contains("folder-traces-not-deleted"), "{why}");
         drop(refused);
         assert!(store.exists() && ownerless.exists());
@@ -295,7 +297,9 @@ fn clearing_everything_takes_permissions_back_beside_a_store_that_cannot_be_mark
         let _launch = desk.launch();
         let _no_mark = FaultRun::under(&store, 0, Fault::Fails);
         let _no_deletion = FaultRun::under(&store.join("conversations"), 0, Fault::Fails);
-        let why = forget_every_grant().unwrap_err();
+        let is_empty = std::cell::Cell::new(false);
+        let why = forget_every_grant(|| is_empty.set(true)).unwrap_err();
+        assert!(is_empty.get(), "no record grants anything any more");
         assert!(why.contains("folder-traces-not-deleted"), "{why}");
         assert!(store.exists() && !other.exists());
     }
@@ -479,7 +483,7 @@ fn clearing_everything_takes_back_what_no_row_shows() {
         let _launch = desk.launch();
         assert_eq!(told(&[&row], &[&row])["unlisted"], 2);
         take_off(&row, &[]);
-        forget_every_grant().unwrap();
+        forget_every_grant(|| {}).unwrap();
         assert_eq!(told(&[], &[])["unlisted"], 0);
     }
     let _next = desk.launch();
@@ -500,7 +504,7 @@ fn clearing_everything_changes_neither_record_beside_a_newer_one() {
     let store = crate::undo_store::test_store_folder(&desk.base, &row);
     std::fs::create_dir_all(&store).unwrap();
     assert_eq!(told(&[&row], &[&row])["unlisted"], Value::Null);
-    let refused = forget_every_grant().unwrap_err();
+    let refused = forget_every_grant(|| panic!("the records are as they were")).unwrap_err();
     assert!(refused.contains("folder-list-newer"), "{refused}");
     assert_eq!(
         told(&[&row], &[&row])["undoLeft"],
@@ -530,4 +534,82 @@ fn a_removal_that_cannot_be_saved_keeps_the_code_folder_too() {
     let _next = desk.launch();
     assert!(is_vault_granted(&map));
     assert!(is_source_granted(&code));
+}
+
+/// The app asks this of a folder it was already allowed to read.
+#[test]
+fn a_folder_off_the_list_is_granted_until_atlas_quits_and_is_listed_no_more() {
+    let desk = Desk::new("off-the-list");
+    let [one, two, code] = ["one", "two", "code"].map(|name| desk.folder(name));
+    bind(&one, &code);
+    bind(&two, &code);
+    desk.granted(&[&one, &two], &[&code]);
+    let _launch = desk.launch();
+    let is_listed = |folder: &Path| crate::is_listed(folder, Some(Vec::new()));
+    take_off(&one, &[&two]);
+    assert!(is_source_granted(&one) && !is_listed(&one));
+    assert!(is_listed(&two) && is_listed(&code));
+    take_off(&two, &[]);
+    assert!(is_source_granted(&code) && !is_listed(&code));
+    assert!(crate::is_listed(&code, None), "nobody can tell");
+}
+
+#[test]
+fn what_is_deleted_of_a_folder_is_told_what_stays_with_the_code_its_map_reads() {
+    let desk = Desk::new("told-what-stays");
+    let [one, two, code] = ["one", "two", "code"].map(|name| desk.folder(name));
+    bind(&one, &code);
+    bind(&two, &code);
+    desk.granted(&[&one, &two], &[&code]);
+    let _launch = desk.launch();
+    let told = std::cell::RefCell::new(Vec::new());
+    let rows = [two.to_string_lossy().into_owned()];
+    let staying = crate::taking_off::Staying::of_rows(&rows);
+    let forget_history = |leaving: &crate::launch::Leaving| {
+        told.borrow_mut()
+            .push((leaving.code.to_vec(), leaving.staying.to_vec()));
+        Ok(())
+    };
+    let known = crate::taking_off::Known::ByItsGrant;
+    let named = one.to_string_lossy();
+    crate::taking_off::forget_folder(&named, &staying, known, forget_history, |_| Ok(())).unwrap();
+    let told = told.into_inner();
+    let [(left, stays)] = &told[..] else {
+        panic!("told once: {told:?}");
+    };
+    assert_eq!(left, std::slice::from_ref(&code));
+    assert_eq!(*stays, [two, code]);
+}
+
+/// Its own row grants the one, and the picked folder around it does not.
+#[test]
+fn a_picked_folder_does_not_hold_what_merely_lies_in_it() {
+    let desk = Desk::new("picked-around");
+    let shop = desk.folder("dev/shop");
+    let dev = desk.folder("dev");
+    desk.granted(&[&shop], &[]);
+    let _launch = desk.launch();
+    let rows = [dev.to_string_lossy().into_owned()];
+    let picked = [dev.clone()];
+    let named = shop.to_string_lossy();
+    for (folders_of_choices, stays) in [(None, vec![dev.clone()]), (Some(&picked[..]), Vec::new())]
+    {
+        let staying = crate::taking_off::Staying {
+            rows: &rows,
+            folders_of_choices,
+            chosen: &[],
+        };
+        let told = std::cell::RefCell::new(None);
+        let forget_history = |leaving: &crate::launch::Leaving| {
+            told.replace(Some(leaving.staying.to_vec()));
+            Ok(())
+        };
+        let known = crate::taking_off::Known::ByItsGrant;
+        crate::taking_off::forget_folder(&named, &staying, known, forget_history, |_| Ok(()))
+            .unwrap();
+        let told = told.into_inner().unwrap();
+        let places: Vec<&PathBuf> = told.iter().filter(|folder| **folder == dev).collect();
+        assert_eq!(places.len(), stays.len(), "{told:?}");
+        assert!(folders_of_choices.is_none() || told.is_empty(), "{told:?}");
+    }
 }

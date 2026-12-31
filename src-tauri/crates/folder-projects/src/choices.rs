@@ -58,7 +58,7 @@ impl Choices {
         }
     }
 
-    fn is_leaving(&self, folder: &Path) -> bool {
+    pub(crate) fn is_leaving(&self, folder: &Path) -> bool {
         let leaving = self.leaving();
         (leaving.iter()).any(|one| one.as_deref().is_none_or(|one| one == folder))
     }

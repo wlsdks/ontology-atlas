@@ -4,14 +4,13 @@ use std::path::PathBuf;
 
 use serde::Deserialize;
 use work_tickets::{
-    AskedIs, Checked, Close, LONGEST_HOW, LONGEST_LABEL, LONGEST_LINE, LONGEST_TITLE, MOST_POINTS,
-    Met, NewLeft, SettledBy, TicketNumber,
+    AskedIs, Checked, Close, LONGEST_HOW, LONGEST_LABEL, LONGEST_LINE, LONGEST_TITLE, MOST_PLACES,
+    MOST_POINTS, Met, NewLeft, SettledBy, TicketNumber,
 };
 
 use crate::arguments::Arguments;
 use crate::error::ToolError;
 
-const MOST_PLACES: usize = 40;
 const MOST_PLACES_KEPT: usize = 10;
 const MOST_WORDS_KEPT: usize = 5;
 /// A ticket may hold more: a person's own, or the numbered points of a task.

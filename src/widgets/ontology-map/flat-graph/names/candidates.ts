@@ -15,8 +15,11 @@ export interface Candidate {
 
 export function candidates(input: NameInput, degree: ReadonlyMap<string, number>, scale: number, fan: OpenedElements | null): Candidate[] {
   const { model, layout, tokens } = input;
+  // The end of a lens's line is named whatever its neighbours do, or the line would end at a nameless mark.
+  const endsLine = (id: string) => !!input.heldSides && input.tails?.has(id) === true;
   // The focused capability's element is named once its dot stands a name gap clear of the disc and ring: beside a dot they hide, a name points at nothing.
   const standsClear = (id: string) => {
+    if (endsLine(id)) return true;
     const ownerId = model.capabilityOf.get(id) ?? model.domainOf.get(id);
     const at = layout.positions.get(id);
     const owner = ownerId === undefined || ownerId === null ? undefined : layout.positions.get(ownerId);
@@ -35,7 +38,8 @@ export function candidates(input: NameInput, degree: ReadonlyMap<string, number>
   const capCandidate = (c: { id: string; label: string }): Candidate => ({ id: c.id, element: false, tries: () => sideNames(input, c.id, "capability", c.label), rowSides: rowSidesOf(c.id) });
   const showElements = input.elementSpacingPx >= input.tokens.elementNameSpacingPx;
   const allElements = () => [...model.capabilityOf.keys(), ...model.domains.flatMap((d) => d.directElementIds)].filter((id) => layout.positions.has(id)).sort(byId);
-  const elementIds = showElements ? allElements() : input.asked?.length ? allElements().filter((id) => input.asked!.includes(id)) : [];
+  const isWanted = (id: string) => input.asked?.includes(id) === true || endsLine(id);
+  const elementIds = showElements ? allElements() : input.asked?.length || input.heldSides ? allElements().filter(isWanted) : [];
   const elementCandidate = (id: string): Candidate => ({ id, element: true, rowSides: Infinity, tries: () => {
     const label = input.elementLabel(id);
     const offset = fan?.offsets.get(id);
@@ -46,7 +50,7 @@ export function candidates(input: NameInput, degree: ReadonlyMap<string, number>
   const namesElements = lit !== null && input.focusId !== null && !model.domainById.has(input.focusId) && !isProject(model, input.focusId);
   const litElements = namesElements ? [...lit!].filter((id) => model.capabilityOf.has(id) || (model.domainOf.has(id) && !model.domainById.has(id) && !model.capabilityById.has(id))).filter((id) => layout.positions.has(id) && (id === input.focusId || standsClear(id))).sort((a, b) => (a === input.focusId ? -1 : b === input.focusId ? 1 : byId(a, b))) : [];
   const rest = caps.filter((c) => !lit?.has(c.id)).sort(rank);
-  const orphans = layout.orphanIds.filter((id) => !lit || lit.has(id)).map((id): Candidate => ({
+  const orphans = layout.orphanIds.filter((id) => !lit || lit.has(id) || endsLine(id)).map((id): Candidate => ({
     id, element: false, rowSides: rowSidesOf(id), tries: () => { const label = input.elementLabel(id); return label ? sideNames(input, id, "capability", label) : []; },
   }));
   const focusElement = litElements.filter((id) => id === input.focusId).map(elementCandidate);
@@ -56,7 +60,7 @@ export function candidates(input: NameInput, degree: ReadonlyMap<string, number>
     ...litElements.filter((id) => id !== input.focusId).map(elementCandidate),
     ...rest.map(capCandidate),
     ...orphans,
-    ...elementIds.filter((id) => !lit?.has(id)).map(elementCandidate),
+    ...elementIds.filter((id) => !lit?.has(id) || (endsLine(id) && !litElements.includes(id))).map(elementCandidate),
   ];
 }
 

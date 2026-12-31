@@ -163,6 +163,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-steps"
+version = "0.1.0"
+dependencies = [
+ "agent-undo",
+ "confined-files",
+ "hardened-git",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "test-git-settings",
+ "unicode-normalization",
+ "uuid",
+]
+
+[[package]]
 name = "agent-talk"
 version = "0.1.0"
 dependencies = [
@@ -4935,6 +4951,7 @@ dependencies = [
  "agent-harness",
  "agent-programs",
  "agent-setup",
+ "agent-steps",
  "agent-talk",
  "answer-format",
  "atlas-contract",
@@ -5017,6 +5034,7 @@ dependencies = [
  "test-acts",
  "test-folder",
  "test-git-settings",
+ "ticket-ties",
  "time",
  "tokenizers 1.0.0",
  "tokio",
@@ -5030,6 +5048,7 @@ dependencies = [
  "uuid",
  "vault-agent",
  "vault-archives",
+ "vault-document",
  "vault-index",
  "vault-records",
  "vault-screens",

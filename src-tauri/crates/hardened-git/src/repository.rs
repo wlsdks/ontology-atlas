@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::direct_read::read_whole;
+use crate::kept_index::KeptIndexes;
 use crate::repo_path::RepoPath;
 use crate::runner::{GitInvocation, GitOutput, GitRunError, run_git};
 use crate::touch_history::{TouchedCommit, parse_touch_history};
@@ -167,6 +168,43 @@ impl fmt::Debug for StopCheck {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str("StopCheck")
     }
+}
+
+/// Asks for what [`parse_working_tree`] reads.
+const WORKING_TREE: [&str; 7] = [
+    "status",
+    "--porcelain=v2",
+    "-z",
+    "--branch",
+    "--no-ahead-behind",
+    "--no-renames",
+    "--untracked-files=all",
+];
+
+/// [`Repository::working_tree`] of all of `top`, by an index of Atlas's own that is `kept`, so that the
+/// next one is fast without a write in the repository. What changed inside a submodule is no row.
+pub fn working_tree_by_a_kept_index(
+    top: &Path,
+    environment: Vec<(OsString, OsString)>,
+    kept: Option<&KeptIndexes>,
+    longest: Duration,
+) -> Result<WorkingTree, GitReadError> {
+    let mut args = WORKING_TREE.map(str::to_string).to_vec();
+    args.push("--ignore-submodules=all".to_string());
+    let mut invocation = GitInvocation::new(top, &args);
+    // Of a build folder that nobody ignores, 4 MiB of names are soon full.
+    invocation.max_output = 16 * MAX_READ_OUTPUT;
+    invocation.timeout = longest;
+    invocation.kept = kept;
+    invocation.environment = Some(environment);
+    let output = run_git(invocation)?;
+    if output.success() {
+        return parse_working_tree(&output.stdout_text());
+    }
+    Err(GitReadError::Failed {
+        subcommand: "status".to_string(),
+        message: output.stderr_text().trim().to_string(),
+    })
 }
 
 /// A repository, read through the hardened runner.
@@ -368,18 +406,7 @@ impl Repository {
         };
         let mut merged: Option<WorkingTree> = None;
         for chunk in chunks {
-            let mut args: Vec<String> = [
-                "status",
-                "--porcelain=v2",
-                "-z",
-                "--branch",
-                "--no-ahead-behind",
-                "--no-renames",
-                "--untracked-files=all",
-            ]
-            .iter()
-            .map(|arg| (*arg).to_string())
-            .collect();
+            let mut args = WORKING_TREE.map(str::to_string).to_vec();
             if !chunk.is_empty() {
                 args.push("--".to_string());
                 args.extend(chunk.iter().map(|path| path.as_str().to_string()));

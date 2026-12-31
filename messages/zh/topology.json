@@ -393,6 +393,21 @@
     "deleteFailed": "无法删除文件，请重试。",
     "documentMade": "已为“{name}”创建文档"
   },
+  "outside": {
+    "title": "工单经常超出的范围",
+    "num": "工单数",
+    "offMap": "不在地图上",
+    "noLine": "范围不在地图上",
+    "see": "查看工单",
+    "why": "范围不在地图上，所以没有线。",
+    "sameDisc": "现在地图上两者都在“{p}”里。放大后可以看到线。",
+    "folded": "现在地图上“{a}”在“{p}”里。",
+    "howTitle": "统计方法",
+    "order": "按比例从高到低排列。",
+    "fewMerged": "最近 90 天合并了 {n, number} 张工单。",
+    "nearOnMap": "同一位置作为范围的工单满 {fewest, number} 张后，这里会显示范围外有没有经常改动的位置。目前 {a} 最多，有 {k, number} 张。",
+    "mapUnread": "没能读取地图，所以画不出线。"
+  },
   "workarounds": {
     "what": "没有解决根因就放过的代码。越少越好。",
     "chip": "{count, plural, other {临时补丁 # 处}}",

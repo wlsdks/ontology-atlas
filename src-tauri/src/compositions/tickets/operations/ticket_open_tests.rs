@@ -342,6 +342,10 @@ fn a_line_that_was_left_says_what_settled_it_and_who_else_left_it() {
         (&settled["kind"], &settled["ticket"]),
         (&json!("by-ticket"), &json!("T-3"))
     );
+    let line = json!([{ "ticket": "T-1", "line": "L2" }]);
+    let undone = shop.press("ticket_settle", json!({ "lines": line, "how": "undo" }));
+    assert!(undone.is_ok());
+    assert_eq!(opened(&shop, made)["from"], json!([]), "taken back");
     shop.edit(pay, |_| "no ticket".into());
     assert_eq!(opened(&shop, made)["from"], from(None));
 }

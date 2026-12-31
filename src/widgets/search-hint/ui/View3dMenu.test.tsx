@@ -42,6 +42,17 @@ describe("View3dMenu view picker", () => {
     }
   });
 
+  it("offers the scopes tickets went beyond where the map has them, and says when they are shown", () => {
+    const onToggle = vi.fn();
+    const { rerender } = render(menu({ onRelayout: () => {} }));
+    expect(screen.queryByTestId("topology-view-menu-outside")).toBeNull();
+    rerender(menu({ onRelayout: () => {}, outside: { pressed: true, onToggle } }));
+    const row = screen.getByRole("button", { name: ko.topology.outside.title });
+    expect(row).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(row);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+
   it("offers eight rows with nothing saved, and a saved set by its name and count", () => {
     const actions: ViewMenuActions = {
       onRelayout: () => {},

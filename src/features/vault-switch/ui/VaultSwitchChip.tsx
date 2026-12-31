@@ -26,18 +26,21 @@ import { MissingFolderReviewDialog } from './MissingFolderGroup';
 import { FolderPathLine } from './FolderPathLine';
 import { RecentVaultList } from './RecentVaultList';
 
-/** Small enough that CSS `truncate` never cuts again (`vault-launch-chooser.spec.ts` measures it). */
-export const CHIP_LABEL_MAX_CHARS = 28;
+/** A longer name is cut before its last letters: the head says which folder it is, and the tail is where siblings (`atlas`, `atlas-old`) differ. */
+const WHOLE_UP_TO = 16;
+const TAIL_LENGTH = 8;
 
-/**
- * Cut in the middle, as Finder cuts a long file name: the head says which folder it is, the tail
- * is where sibling folders (`atlas`, `atlas-old`) differ.
- */
-export function chipLabel(name: string): string {
-  if (name.length <= CHIP_LABEL_MAX_CHARS) return name;
-  const kept = CHIP_LABEL_MAX_CHARS - 1;
-  const head = Math.ceil(kept / 2);
-  return `${name.slice(0, head)}\u2026${name.slice(-(kept - head))}`;
+/** The name cut in its middle at whatever width there is, once and by CSS alone. */
+function ChipLabel({ name, isBusy }: { name: string; isBusy: boolean }) {
+  // The disk may spell a syllable as several code points, which a cut would part.
+  const letters = [...name.normalize('NFC')];
+  const tail = letters.length > WHOLE_UP_TO ? letters.splice(-TAIL_LENGTH).join('') : null;
+  return (
+    <span data-chip-label className={cn('flex min-w-0 max-w-48 overflow-hidden', isBusy && 'animate-pulse')}>
+      <span className="min-w-0 truncate whitespace-pre">{letters.join('')}</span>
+      {tail === null ? null : <span className="shrink-0 whitespace-pre">{tail}</span>}
+    </span>
+  );
 }
 
 const TABBABLE =
@@ -310,8 +313,6 @@ export function VaultSwitchChip({ onNew, standIn }: { onNew?: () => void; standI
       toggle();
     },
   } as const;
-  /* Trimmed in JS, not `direction: rtl` (bidi reorders punctuation). */
-  const label = chipLabel(name);
   const chevron = (
     <ChevronDown
       size={ICON_SIZE.sm}
@@ -336,7 +337,7 @@ export function VaultSwitchChip({ onNew, standIn }: { onNew?: () => void; standI
           })}
         >
           <HardDrive data-chip-picture aria-hidden size={ICON_SIZE.lg} className="hidden shrink-0" />
-          <span data-chip-label className={cn('min-w-0 truncate', busy && 'animate-pulse')}>{label}</span>
+          <ChipLabel name={name} isBusy={busy} />
           {chevron}
         </button>
       )}

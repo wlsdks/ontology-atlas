@@ -78,6 +78,7 @@ pub use location::{
     allow_as_one, allow_chosen_projects, folder_to_look_through, may_open_project, open_granted,
 };
 pub use recent_projects::recent_projects as recent_repositories;
+pub use removal::is_listed;
 /// Whether the disk may be asked about a path that a file or the page names.
 pub use scope::may_look_at;
 /// Why a folder is never a vault nor code: home, a system folder, an app.

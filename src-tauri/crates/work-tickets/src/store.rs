@@ -22,7 +22,7 @@ use crate::git_now::GitNow;
 use crate::kept_text::now;
 use crate::page::Page;
 use crate::place::{self, Asking};
-use crate::ticket::{LeftLine, SettledAs, Ticket, TicketNumber, WrittenBy};
+use crate::ticket::{AskedIs, LeftLine, Mends, SettledAs, Ticket, TicketNumber, WrittenBy};
 
 /// Longer, the agent goes on without its ticket.
 const LONGEST_WAIT: Duration = Duration::from_secs(2);
@@ -288,6 +288,38 @@ impl TicketStore {
         let not_saved = turn.settle_from(begun.ticket());
         refused.extend(not_saved.into_iter().filter(|it| from.contains(&it.line)));
         Ok((begun, refused))
+    }
+
+    /// Writes the ticket a person pressed for, to settle a line between two parts of the code; `uids` are
+    /// those of its concepts. Where one above `known`, the last ticket the person was told of, settles the
+    /// same line, it answers with that one: a second press writes nothing.
+    pub fn begin_mending(
+        &self,
+        asked: &str,
+        mends: &Mends,
+        uids: &[ConceptUid],
+        known: Option<TicketNumber>,
+    ) -> Result<Begun, NotWritten> {
+        let new = NewTicket {
+            written_by: WrittenBy::Person,
+            asked: asked.to_string(),
+            asked_is: AskedIs::TheirWords,
+            title: None,
+            plan: Plan::default(),
+            taker: None,
+        };
+        let turn = self.turn()?;
+        let newer = self.numbers()?.into_iter();
+        for number in newer.take_while(|number| Some(*number) > known) {
+            if let Ok(Found::Ticket(ticket)) = self.read(number)
+                && let Some(other) = &ticket.mends
+                && (&other.from, &other.to) == (&mends.from, &mends.to)
+            {
+                return Ok(Begun::AlreadyOpen(*ticket));
+            }
+        }
+        turn.create_with(&new, |page| form::add_mends(page, mends, uids))
+            .map(Begun::New)
     }
 
     fn still_waits(&self, number: TicketNumber) -> bool {
@@ -617,12 +649,20 @@ impl Turn<'_> {
     }
 
     fn create(&self, new: &NewTicket, from: &[LeftLine]) -> Result<Ticket, NotWritten> {
+        self.create_with(new, |page| form::add_from(page, from))
+    }
+
+    fn create_with(
+        &self,
+        new: &NewTicket,
+        add: impl FnOnce(&mut Page),
+    ) -> Result<Ticket, NotWritten> {
         if new.plan.done_when.len() > MOST_POINTS {
             return Err(NotWritten::TooManyPoints);
         }
         let number = self.next_number()?;
         let mut page = form::written(number, &Uuid::new_v4().to_string(), new, now());
-        form::add_from(&mut page, from);
+        add(&mut page);
         let text = page.text();
         if text.len() > MOST_BEFORE_THE_END {
             return Err(NotWritten::Full);

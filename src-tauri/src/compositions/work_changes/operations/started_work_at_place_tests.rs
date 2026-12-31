@@ -99,6 +99,7 @@ impl Desk {
                         .filter(|slug| *slug == PAY)
                         .map(|slug| (slug.clone(), CITED.map(|cited| top.join(cited)).into()))
                         .collect(),
+                    ..FilesAndCode::default()
                 })
             }),
             crate::WHAT_IS_SECRET,

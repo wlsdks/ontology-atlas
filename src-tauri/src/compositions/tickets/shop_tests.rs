@@ -1,13 +1,17 @@
 //! A repository `shop` with worktrees beside it, whose agents, started tasks and map a test plays.
 
 use std::cell::OnceCell;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex};
 
 use act_door::{CatalogueBuilder, Door, Turns};
 use atlas_contract::{Budget, Fetch, Fetches};
-use folder_answers::evidence::{Belonging, ConceptNames, EvidenceRows, Placing};
+use folder_answers::evidence::{
+    Belonging, CodeFolders, ConceptNames, ConceptReach, EvidenceRows, FileConcepts, Placing,
+    SourceChoice,
+};
 use folder_answers::listed_folder::of_listed_folder;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -22,10 +26,10 @@ use work_tickets::{
 use super::agents::TalkNow;
 use super::held::Read;
 use super::operations::register;
-use super::reads::{Needs, Reads};
+use super::reads::{Later, Needs, Reads};
 use super::repository::locked;
 use crate::agent_sessions::for_tickets::AgentSeen;
-use crate::open_vault::FilesAndCode;
+use crate::open_vault::{FilesAndCode, Reach};
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
 
@@ -44,6 +48,72 @@ pub(super) struct Played {
     pub(super) cites_more: usize,
     /// What the concepts of the map are called.
     pub(super) names: Option<Box<FindNames>>,
+    pub(super) cache: Option<PathBuf>,
+    /// The list of the app has the folders no more.
+    pub(super) is_off_the_list: bool,
+    /// The map moves on once it told of places so many times more.
+    pub(super) map_moves_after: Option<usize>,
+    pub(super) background: Background,
+    /// In place of the two concepts of [`MAP`].
+    pub(super) map: Option<RealMap>,
+}
+
+/// What becomes of the work a fetch leaves for the background.
+#[derive(Default)]
+pub(super) enum Background {
+    #[default]
+    LeavesIt,
+    Runs,
+    Holds(Vec<Later>),
+}
+
+/// The rule the app itself places files by, over the notes of one folder and the code of the shop.
+pub(super) struct RealMap {
+    rows: EvidenceRows,
+    choice: SourceChoice,
+    concepts: FileConcepts,
+    folders: CodeFolders,
+    code: PathBuf,
+    vault: PathBuf,
+}
+
+impl RealMap {
+    pub(super) fn of(vault: &Path, code: &Path) -> Self {
+        let code = confined_files::real_path(code).unwrap();
+        let (rows, choice) = (rows_in(vault).unwrap(), SourceChoice::default());
+        let mut folders = CodeFolders::default();
+        folders.add(code.to_str().unwrap(), 0);
+        Self {
+            concepts: FileConcepts::of(&rows, &choice),
+            rows,
+            choice,
+            folders,
+            code,
+            vault: vault.to_path_buf(),
+        }
+    }
+
+    fn told(&self, files: &[Vec<String>], concepts: &[String]) -> FilesAndCode {
+        let reach = self.rows.reach_of(&self.choice, concepts);
+        let files = self.concepts.belongings(&self.folders, &[], files, &reach);
+        let mut reach_of = HashMap::new();
+        for (slug, of) in &reach {
+            let of_it = Reach {
+                notes: of.notes.clone(),
+                roots: vec![self.code.clone()],
+            };
+            reach_of.insert(slug.clone(), of_it);
+        }
+        let code = |of: ConceptReach| of.paths.into_iter().map(|(_, path)| self.code.join(path));
+        let code_of = reach
+            .into_iter()
+            .map(|(slug, of)| (slug, code(of).collect()));
+        FilesAndCode {
+            files,
+            code_of: code_of.collect(),
+            reach_of,
+        }
+    }
 }
 
 pub(super) struct Shop {
@@ -61,10 +131,22 @@ pub(super) fn rows_in(vault: &Path) -> Option<EvidenceRows> {
 fn needs(played: &Arc<Mutex<Played>>, shop: PathBuf) -> Needs {
     let of_the_map = Arc::clone(played);
     Needs {
+        // As in the app, a folder taken off the list stays granted.
         is_granted: |folder| !folder.ends_with("not-granted"),
+        is_listed: Box::new({
+            let played = Arc::clone(played);
+            move |_| !locked(&played).is_off_the_list
+        }),
         belongings: Box::new(move |map, files, concepts| {
             let has = |concept: &str| concepts.iter().any(|one| one == concept);
-            let cites_more = locked(&of_the_map).cites_more;
+            let mut played = locked(&of_the_map);
+            if let Some(left) = &mut played.map_moves_after {
+                *left = left.checked_sub(1)?;
+            }
+            if let Some(real) = &played.map {
+                return (map.revision == 3).then(|| real.told(files, concepts));
+            }
+            let cites_more = played.cites_more;
             let code_in = |folder: &str| {
                 let more = (0..cites_more).map(|at| format!("{folder}more/{at}.ts"));
                 let code = std::iter::once(folder.to_string()).chain(more);
@@ -77,13 +159,25 @@ fn needs(played: &Arc<Mutex<Played>>, shop: PathBuf) -> Needs {
                     .filter(|(concept, _)| has(concept))
                     .map(|(concept, folder)| ((*concept).to_string(), code_in(folder)))
                     .collect(),
+                ..FilesAndCode::default()
             })
         }),
         names: Box::new({
             let played = Arc::clone(played);
             move |map| {
                 let played = locked(&played);
+                if let Some(real) = &played.map {
+                    return Some(real.rows.concept_names());
+                }
                 played.names.as_ref().filter(|_| map.revision == 3)?()
+            }
+        }),
+        folder_of_map: Box::new({
+            let played = Arc::clone(played);
+            move |map| {
+                let played = locked(&played);
+                let real = played.map.as_ref().filter(|_| map.revision == 3)?;
+                Some(real.vault.clone())
             }
         }),
         sessions: Box::new({
@@ -100,8 +194,21 @@ fn needs(played: &Arc<Mutex<Played>>, shop: PathBuf) -> Needs {
         }),
         holds_secret: crate::WHAT_IS_SECRET.of_the_list,
         environment: || std::env::vars_os().collect(),
+        cache: Box::new({
+            let played = Arc::clone(played);
+            move || locked(&played).cache.clone()
+        }),
         // A test has the background look when it wants it to.
-        later: Box::new(|_| {}),
+        later: Box::new({
+            let played = Arc::clone(played);
+            move |work| match &mut locked(&played).background {
+                Background::LeavesIt => {}
+                Background::Runs => {
+                    std::thread::spawn(work);
+                }
+                Background::Holds(works) => works.push(work),
+            }
+        }),
     }
 }
 

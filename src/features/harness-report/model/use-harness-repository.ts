@@ -31,7 +31,7 @@ export function useBoundCodeFolder(enabled: boolean = true, attempt = 0): { root
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status');
   const docs = useOpenFolderManifest().docs;
-  const slugKey = useMemo(() => projectSlugs(docs).join('\0'), [docs]);
+  const slugKey = useMemo(() => (enabled ? projectSlugs(docs).join('\0') : ''), [enabled, docs]);
   const handle =
     enabled && mode === 'local' && vault.status === 'loaded' && vault.handle && getTauriVaultRootPath(vault.handle) ? vault.handle : null;
   const look = useGitLook();

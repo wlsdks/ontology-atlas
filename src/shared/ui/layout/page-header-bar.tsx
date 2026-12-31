@@ -57,6 +57,7 @@ export function PageHeaderBar({
   list,
   onMetaAway,
   foldsAt = 'fold',
+  tabsBelowAt,
   isOverFolders = false,
   tabsTestId,
   titleAs: Title = 'h1',
@@ -85,6 +86,8 @@ export function PageHeaderBar({
   onMetaAway?: (isAway: boolean) => void;
   /** Where the page leaves its list out. */
   foldsAt?: FoldLine;
+  /** The views take their own row by the page's width alone, so they stand at one place on each of them. */
+  tabsBelowAt?: FoldLine;
   /** The page shows several folders at once, so the one in front is not named after its title. */
   isOverFolders?: boolean;
   tabsTestId?: string;
@@ -95,14 +98,16 @@ export function PageHeaderBar({
   const crumb = isOverFolders ? null : folder;
   const rowRef = useRef<HTMLDivElement>(null);
   const keepsRow = usePageFolds(foldsAt) && Boolean(list);
-  const { areTabsBelow, isMetaBelow, metaHeight } = useBarFit(rowRef, {
+  const isUnderTabsLine = usePageFolds(tabsBelowAt) && tabsBelowAt !== undefined;
+  const { areTabsBelow: isBelowByFit, isMetaBelow, metaHeight } = useBarFit(rowRef, {
     isOff: Boolean(columns),
-    hasTabs: Boolean(tabs),
+    hasTabs: Boolean(tabs) && !isUnderTabsLine,
     hasMeta: Boolean(meta),
     hasEnd: Boolean(actions || door),
     keepsRow,
     onMetaAway,
   });
+  const areTabsBelow = Boolean(tabs) && (isUnderTabsLine || isBelowByFit);
   // What sticks inside the page stops below what stands under the bar too, not only below the bar.
   const below = [isMetaBelow && `${metaHeight}px`, areTabsBelow && 'var(--page-toolbar-height)'].filter(Boolean).join(' + ');
   useLayoutEffect(() => {
@@ -134,7 +139,7 @@ export function PageHeaderBar({
                 'flex items-center',
                 areTabsBelow
                   ? cn('absolute inset-x-0 top-full h-[var(--page-toolbar-height)] bg-[color:var(--color-canvas)]', BAR_ENDS)
-                  : 'h-full min-w-0',
+                  : cn('h-full', columns ? 'shrink-0' : 'min-w-0'),
               )}
             >
               <div data-page-tabs-body="" className="flex h-full w-max min-w-0 max-w-full items-center">{tabs}</div>

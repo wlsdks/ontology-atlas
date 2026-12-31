@@ -1,7 +1,8 @@
 ---
 title: Put back everything one turn changed
 doc_type: idea
-status: draft
+status: superseded
+superseded_by: docs/specs/2026-12-31-undo-by-agent-task-and-ticket.md
 area: git
 date: 2026-12-29
 description: "One press on the Git screen returns the worktree to what it was before an agent's turn, files changed through a shell command included."

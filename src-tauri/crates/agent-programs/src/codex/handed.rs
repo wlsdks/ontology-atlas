@@ -51,18 +51,19 @@ pub(super) fn handed(what: &ToHandOver<'_>) -> Option<Handed> {
 }
 
 pub(super) fn hooks(line: &dyn Fn(HookWay) -> HookLine, judged: IsJudged) -> Map<String, Value> {
-    let entry = |way: HookWay, limit: u64| json!([{ "hooks": [{ "type": "command", "command": command(&line(way), way), "timeout": limit }] }]);
+    let entry = |way: HookWay, limit: u64| json!([{ "hooks": [{ "type": "command", "command": command(&line(way), way, judged), "timeout": limit }] }]);
     let mut hooks: Map<String, Value> = TOLD
         .into_iter()
         .map(|name| (name.to_owned(), entry(HookWay::Says, TELLS_FOR)))
         .collect();
     hooks.insert("SessionEnd".into(), entry(HookWay::Says, ENDS_FOR));
     hooks.insert("PermissionRequest".into(), entry(HookWay::Asks, ASKS_FOR));
-    if judged == IsJudged::Yes {
+    if judged != IsJudged::No {
         let mut entry = entry(HookWay::Judges, JUDGES_FOR);
-        if let Some(hook) = entry
-            .pointer_mut("/0/hooks/0")
-            .and_then(Value::as_object_mut)
+        if judged == IsJudged::Yes
+            && let Some(hook) = entry
+                .pointer_mut("/0/hooks/0")
+                .and_then(Value::as_object_mut)
         {
             hook.insert("onFailure".into(), "block".into());
         }
@@ -73,32 +74,38 @@ pub(super) fn hooks(line: &dyn Fn(HookWay) -> HookLine, judged: IsJudged) -> Map
 
 /// Codex has the person's own shell read it, so it is made of what each of them reads alike. On Windows that is
 /// cmd or PowerShell, which name a variable and a quoted program each in its own way: there cmd reads it.
-fn command(line: &HookLine, way: HookWay) -> String {
+fn command(line: &HookLine, way: HookWay, judged: IsJudged) -> String {
     let word = line.way;
-    let judges = [line.refusal.as_str(), REPORTS_THAT_NOBODY_IS_ASKED];
-    let judges = judges.into_iter().filter(|_| way == HookWay::Judges);
+    let texts = [line.refusal.as_str(), REPORTS_THAT_NOBODY_IS_ASKED];
+    // A call that only waits goes where Atlas does not answer, whoever is asked about it.
+    let given = match (way, judged) {
+        (HookWay::Judges, IsJudged::Yes) => 2,
+        (HookWay::Judges, IsJudged::WaitsAlone | IsJudged::No) => 1,
+        (HookWay::Says | HookWay::Asks, _) => 0,
+    };
+    let texts = texts.into_iter().take(given);
     match &line.by {
         ReportsBy::AShell { shell, script } => {
-            let judges: String = judges.map(|text| format!(" {}", quoted(text))).collect();
+            let added: String = texts.map(|text| format!(" {}", quoted(text))).collect();
             format!(
-                r#"{shell} -fc {} atlas "${FOLDER_VARIABLE}" {word}{judges}"#,
+                r#"{shell} -fc {} atlas "${FOLDER_VARIABLE}" {word}{added}"#,
                 quoted(script)
             )
         }
         ReportsBy::OfAtlas { option, .. } if cfg!(not(windows)) => {
-            let judges: String = judges.map(|text| format!(" {}", quoted(text))).collect();
-            format!(r#""${HOOK_PROGRAM}" {option} "${FOLDER_VARIABLE}" {word}{judges}"#)
+            let added: String = texts.map(|text| format!(" {}", quoted(text))).collect();
+            format!(r#""${HOOK_PROGRAM}" {option} "${FOLDER_VARIABLE}" {word}{added}"#)
         }
         ReportsBy::OfAtlas {
             option_of_the_run,
             in_plain_letters,
             ..
         } => {
-            let judges: String = judges
+            let added: String = texts
                 .map(|text| format!(" {}", in_plain_letters(text)))
                 .collect();
             format!(
-                r#"C:\Windows\System32\cmd.exe /d /s /c "%{HOOK_PROGRAM}% {option_of_the_run} {word}{judges}""#
+                r#"C:\Windows\System32\cmd.exe /d /s /c "%{HOOK_PROGRAM}% {option_of_the_run} {word}{added}""#
             )
         }
     }

@@ -1,6 +1,6 @@
 //! What a ticket names as the place it may or may not change.
 
-use confined_files::composed_name;
+use confined_files::{composed_name, without_invisible_characters};
 use secret_text::mask_secrets;
 
 const LONGEST: usize = 200;
@@ -72,6 +72,17 @@ impl Scope {
             place.push('/');
         }
         Some(Self::Path(place))
+    }
+
+    /// One end of a line between two places. `None` also for a name with a character nobody sees, which could
+    /// pass for another place, and for one too long to be a place, before anything else of it is read.
+    pub fn of_line(text: &str) -> Option<Self> {
+        // One more for the `/` of a folder.
+        let is_short = text.chars().nth(LONGEST + 1).is_none();
+        if !is_short || without_invisible_characters(text) != text {
+            return None;
+        }
+        Self::of(text)
     }
 
     pub fn text(&self) -> &str {

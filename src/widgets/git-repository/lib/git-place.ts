@@ -1,6 +1,6 @@
 /** What the sidebar can open: one of the page's own places, or something the repository names. */
 export type GitPlace =
-  | { kind: "changes" | "history" | "github" | "ontology" }
+  | { kind: "changes" | "history" | "agents" | "github" | "ontology" }
   | { kind: "branch" | "remote" | "tag"; name: string }
   | { kind: "stash"; hash: string }
   /** A commit on no branch, left behind by a switch. */
@@ -10,6 +10,7 @@ export type GitPlace =
 
 export const CHANGES: GitPlace = { kind: "changes" };
 export const HISTORY: GitPlace = { kind: "history" };
+export const AGENTS: GitPlace = { kind: "agents" };
 export const GITHUB: GitPlace = { kind: "github" };
 export const ONTOLOGY: GitPlace = { kind: "ontology" };
 
@@ -31,7 +32,7 @@ export function placeId(place: GitPlace): string {
 }
 
 export function placeOfId(id: string): GitPlace | null {
-  if (id === "changes" || id === "history" || id === "github" || id === "ontology") return { kind: id };
+  if (id === "changes" || id === "history" || id === "agents" || id === "github" || id === "ontology") return { kind: id };
   const [, kind, name] = /^(\w+):(.+)$/s.exec(id) ?? [];
   if (!name) return null;
   if (kind === "branch" || kind === "remote" || kind === "tag") return { kind, name };
