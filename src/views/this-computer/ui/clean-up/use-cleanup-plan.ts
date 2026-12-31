@@ -20,12 +20,18 @@ export function useCleanupPlan(root: string, isAsking: boolean, madeOf: string):
   const [told, setTold] = useState(NOTHING_TOLD);
   /** Only the last ask is taken: one that began before a fetch would tell of the time before. */
   const lastAsk = useRef(0);
+  /** Each ask has Git look at every file of every worktree, so the next one waits, and those it overtakes are never sent. */
+  const running = useRef({ root, ended: Promise.resolve() });
   useEffect(() => {
     if (!isAsking) return undefined;
     const mine = ++lastAsk.current;
-    void readCleanupPlan(root).then((reply) => {
+    const ask = async () => {
+      if (mine !== lastAsk.current) return;
+      const reply = await readCleanupPlan(root);
       if (mine === lastAsk.current) setTold((before) => ({ isAnswered: true, plan: reply.kind === 'ok' ? reply.value : before.plan, fetch: before.fetch }));
-    });
+    };
+    const before = running.current.root === root ? running.current.ended : Promise.resolve();
+    running.current = { root, ended: before.then(ask, ask) };
     return () => { lastAsk.current += 1; };
   }, [root, isAsking, madeOf]);
   const fetchPlan = async () => {

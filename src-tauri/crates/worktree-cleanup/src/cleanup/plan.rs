@@ -3,6 +3,7 @@
 
 use self::only_here::NotCompared;
 use act_door::Turns;
+use std::cell::LazyCell;
 use std::collections::{HashMap, HashSet};
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -17,8 +18,8 @@ use git_calls::hidden_edits::edits_hidden_from_status;
 use git_calls::runner::{LocalReadFailure, lone_local_git_read};
 use git_calls::worktree_places::{admin_ids_by_worktree, resolve_as_far_as_it_exists as normalize};
 use hardened_git::{
-    ENTRIES_LOOKED_AT, OperationInProgress, Unfinished, branches_held_in_any, found_inside,
-    worktree_listing,
+    ENTRIES_LOOKED_AT, OperationInProgress, Unfinished, branches_held_in_any, each_at_once,
+    found_inside, worktree_listing,
 };
 
 mod last_use;
@@ -27,6 +28,8 @@ pub mod staying;
 
 /// A kept row names at most this many paths; the rest are counted.
 const PATHS_SHOWN: usize = 3;
+/// Each runs a few `git` programs and walks a whole folder; a busy Mac keeps cores for the agents.
+const JUDGED_AT_ONCE: usize = 6;
 /// More ignored entries than this in one worktree are not checked one by one: it is kept.
 const IGNORED_CHECK_CAP: usize = 400;
 /// One without work of its own goes only once nobody used it for this long.
@@ -312,12 +315,22 @@ impl Census {
     /// worktree it is checked out in, and one per detached worktree. Then each worktree that is no
     /// candidate with why, so that every worktree has an answer.
     pub(super) fn items(&self) -> Vec<(Item, Verdict)> {
-        self.candidates()
+        let candidates = self.candidates();
+        let judged = each_at_once(JUDGED_AT_ONCE, &candidates, |candidate| {
+            (
+                self.is_without_work(&candidate.item),
+                self.verdict(candidate),
+            )
+        });
+        candidates
             .into_iter()
-            .map(|mut candidate| {
-                candidate.item.is_without_work = self.is_without_work(&candidate.item);
-                let verdict = self.verdict(&candidate);
-                (candidate.item, verdict)
+            .zip(judged)
+            .map(|(candidate, (is_without_work, verdict))| {
+                let item = Item {
+                    is_without_work,
+                    ..candidate.item
+                };
+                (item, verdict)
             })
             .collect()
     }
@@ -464,21 +477,31 @@ impl Census {
         if ahead > 0 && self.on(Guard::InBase) {
             return Verdict::Keep(self.not_in_base(item));
         }
+        // Asked at most once for one verdict: Git looks at every file of the worktree for it.
+        let files_now = AskedOnce::new(Box::new(|| FilesNow::read(&item.worktree.as_ref()?.path)));
         if self.on(Guard::Moved) && self.is_without_work(item) {
             let is_put_back = self.is_put_back(item);
             match &item.worktree {
                 None if is_put_back => return Verdict::Keep(KeptReason::PutBack),
                 None => return Verdict::Unlisted,
                 Some(target) if is_put_back => {
-                    return Verdict::Keep(self.without_work(&target.path, KeptReason::PutBack));
+                    return Verdict::Keep(self.without_work(
+                        target,
+                        &files_now,
+                        KeptReason::PutBack,
+                    ));
                 }
-                Some(target) if self.on(Guard::LastUse) && !is_unused(target) => {
-                    return Verdict::Keep(self.without_work(&target.path, KeptReason::NoWork));
+                Some(target) if self.on(Guard::LastUse) && !is_unused(target, &files_now) => {
+                    return Verdict::Keep(self.without_work(
+                        target,
+                        &files_now,
+                        KeptReason::NoWork,
+                    ));
                 }
                 Some(target) if self.on(Guard::OnlyHere) => {
                     if only_here::has_commits_only_here(self, item, target) {
                         let reason = KeptReason::CommitsInLogOnly;
-                        return Verdict::Keep(self.without_work(&target.path, reason));
+                        return Verdict::Keep(self.without_work(target, &files_now, reason));
                     }
                 }
                 Some(_) => {}
@@ -519,7 +542,7 @@ impl Census {
                 return Verdict::Keep(KeptReason::GitStopped);
             };
             // First what would be lost, since a person removes one with a submodule by hand.
-            match self.ignored(&path, &submodules) {
+            match self.ignored(&path, &files_now, &submodules) {
                 Ok(found) => ignored = found,
                 Err(reason) => return Verdict::Keep(reason),
             }
@@ -571,22 +594,32 @@ impl Census {
 
     /// Why a worktree without a commit of its own stays: who works there, what is not committed, or
     /// that Git did not say, goes before `otherwise`.
-    fn without_work(&self, worktree: &Path, otherwise: KeptReason) -> KeptReason {
-        if !worktree.exists() {
+    fn without_work(
+        &self,
+        target: &WorktreeTarget,
+        files_now: &AskedOnce<'_>,
+        otherwise: KeptReason,
+    ) -> KeptReason {
+        if !target.path.exists() {
             return KeptReason::FolderGone;
         }
-        let path = normalize(&worktree.to_string_lossy());
+        let path = normalize(&target.path.to_string_lossy());
         self.held(&path)
             .or_else(|| {
-                self.files(&path, &[]).err().filter(|reason| {
+                self.files(&path, files_now, &[]).err().filter(|reason| {
                     matches!(reason, KeptReason::Uncommitted | KeptReason::GitStopped)
                 })
             })
             .unwrap_or(otherwise)
     }
 
-    fn ignored(&self, path: &Path, submodules: &[PathBuf]) -> Result<Ignored, KeptReason> {
-        let entries = self.files(path, submodules)?;
+    fn ignored(
+        &self,
+        path: &Path,
+        files_now: &AskedOnce<'_>,
+        submodules: &[PathBuf],
+    ) -> Result<Ignored, KeptReason> {
+        let entries = self.files(path, files_now, submodules)?;
         let only_here = match only_here::files_only_here(&self.main, path, &entries) {
             Ok(files) => files,
             Err(NotCompared::Secret(path)) if self.on(Guard::Secret) => {
@@ -694,12 +727,17 @@ impl Census {
     /// changes; then, at any depth, what an ignored entry holds that names a secret, or a `.git`
     /// other than that of a submodule; then ignored entries that no build makes again and that the main
     /// checkout does not also have, ignored, at the same place.
-    fn files(&self, worktree: &Path, submodules: &[PathBuf]) -> Result<Vec<String>, KeptReason> {
+    fn files(
+        &self,
+        worktree: &Path,
+        files_now: &AskedOnce<'_>,
+        submodules: &[PathBuf],
+    ) -> Result<Vec<String>, KeptReason> {
         let FilesNow {
             is_changed,
             ignored,
             ..
-        } = FilesNow::read(worktree).ok_or(KeptReason::GitStopped)?;
+        } = (**files_now).clone().ok_or(KeptReason::GitStopped)?;
         if is_changed && self.on(Guard::Uncommitted) {
             return Err(KeptReason::Uncommitted);
         }
@@ -807,6 +845,7 @@ fn submodules(worktree: &Path) -> Option<Vec<PathBuf>> {
 }
 
 /// What Git says of a worktree's files, with the edits it was told not to look at.
+#[derive(Clone)]
 pub(super) struct FilesNow {
     is_changed: bool,
     /// A file of the commit is not there.
@@ -814,6 +853,9 @@ pub(super) struct FilesNow {
     /// Sorted.
     ignored: Vec<String>,
 }
+
+/// What [`FilesNow::read`] says of one worktree while one verdict on it is reached.
+type AskedOnce<'a> = LazyCell<Option<FilesNow>, Box<dyn FnOnce() -> Option<FilesNow> + 'a>>;
 
 impl FilesNow {
     pub(super) fn read(worktree: &Path) -> Option<Self> {
@@ -925,8 +967,8 @@ fn is_made_again(worktree: &Path, path: &Path) -> bool {
     places.any(|place| !place.as_os_str().is_empty() && is_proven_made(&worktree.join(place)))
 }
 
-fn is_unused(target: &WorktreeTarget) -> bool {
-    last_use::last_use_of(target).is_some_and(|at| {
+fn is_unused(target: &WorktreeTarget, files_now: &AskedOnce<'_>) -> bool {
+    last_use::last_use_of(target, files_now).is_some_and(|at| {
         SystemTime::now()
             .duration_since(at)
             .is_ok_and(|unused| unused >= UNUSED_FOR)

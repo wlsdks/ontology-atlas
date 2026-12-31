@@ -4,14 +4,18 @@ use std::fs;
 use std::path::Path;
 use std::time::SystemTime;
 
-use super::{FilesNow, WorktreeTarget};
+use super::{AskedOnce, WorktreeTarget};
 
 /// `None` where it cannot be told.
-pub(super) fn last_use_of(target: &WorktreeTarget) -> Option<SystemTime> {
+pub(super) fn last_use_of(
+    target: &WorktreeTarget,
+    files_now: &AskedOnce<'_>,
+) -> Option<SystemTime> {
     let head_moved_at = modified_at(&target.git_dir.join("logs").join("HEAD"))?;
     let folder_changed_at = modified_at(&target.path)?;
     let staged_at = modified_at(&target.git_dir.join("index"));
-    let built_at = FilesNow::read(&target.path)?
+    let built_at = files_now
+        .as_ref()?
         .ignored
         .iter()
         .filter_map(|path| changed_within(&target.path.join(path)))
