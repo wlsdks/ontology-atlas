@@ -389,7 +389,15 @@
     "files": "{count} 个已更改的文件",
     "count": "{count} 个",
     "concepts": "相关概念",
-    "citedFiles": "{count} 个文件"
+    "citedFiles": "{count} 个文件",
+    "row": {
+      "uncommitted": "{count} 个文件待提交",
+      "here": "{count} 个提交待 Push",
+      "pushed": "{count} 个提交待合并",
+      "beyond": "{count} 个提交待合并",
+      "merged": "已合并",
+      "unchanged": "没有改动"
+    }
   },
   "state": {
     "failed": "失败了"
@@ -909,7 +917,7 @@
       "more": "还有 {count} 个",
       "moreUncounted": "显示更多",
       "head": {
-        "finished": "{age} 前结束",
+        "finished": "{age} 前答复完毕",
         "worked-on": "{age} 前",
         "stopped": "{age} 前由你停止",
         "failed": "{age} 前失败",
@@ -926,7 +934,6 @@
         "works-on": "它现在还在继续工作。这是之前说的话。",
         "went-on": "之后它继续工作，但没有新的报告。",
         "cut": "报告较长，这里只保留了一部分。其余内容在终端中。",
-        "no-report": "它没有给出报告。请读一读，看是否有没做的事。",
         "stopped-early": "它在报告之前就停止了，所以不知道哪些事没有做、哪些没有检查。",
         "not-finished": "它没有完成工作，也没有报告。",
         "not-heard": "它工作时 Atlas 被关闭，所以不知道它是怎样结束的。文件是现在从工作树中读取的。",
@@ -951,7 +958,6 @@
         "both": "{first}，{second}",
         "nothing-missing": "称没有遗漏",
         "neither-said": "没有说明是否有遗漏",
-        "no-report": "结束时没有报告",
         "failed": "失败，没有报告",
         "left": "在工作中关闭",
         "not-heard": "Atlas 已关闭，没有听到结束"

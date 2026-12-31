@@ -26,6 +26,14 @@ export interface LeftTree {
   path: string;
   read: WorktreeActivity;
   left: Left;
+  /** The base branch holds what was made there. */
+  isMerged: boolean;
+}
+
+export interface LeftOfTask {
+  trees: readonly LeftTree[];
+  /** The base branch's name. */
+  base: string;
 }
 
 /** `null` where Git did not say enough. O(1). */
@@ -51,7 +59,7 @@ const ORDER: Record<Left['is'], number> = { uncommitted: 0, here: 1, pushed: 2, 
 /** `null` where nothing was read of it, or Git did not say enough. */
 export const treeOf = (worktree: WorktreeRow, read: WorktreeActivity | null | undefined): LeftTree | null => {
   const left = read ? leftIn(worktree, read) : null;
-  return read && left ? { id: worktree.id, name: worktree.branch ?? folderName(worktree.path), isBranch: worktree.branch !== null, path: worktree.path, read, left } : null;
+  return read && left ? { id: worktree.id, name: worktree.branch ?? folderName(worktree.path), isBranch: worktree.branch !== null, path: worktree.path, read, left, isMerged: left.is === 'nothing' && !read.onBase && (worktree.standing === 'merged' || read.inBase === true) } : null;
 };
 
 /** Whether something was written or committed there since then: a session also visits worktrees only to look. */
@@ -80,6 +88,14 @@ export function leftAt(folder: string, { worktrees, activity }: Pick<Monitor, 'w
   const worktree = worktrees.find(({ path, missing }) => path === folder && !missing);
   const tree = worktree ? treeOf(worktree, activity.get(worktree.id)) : null;
   return tree ? [tree] : [];
+}
+
+/** What a task's row says is left; `null` until it is known. */
+export type LeftInRow = { is: 'uncommitted' | 'here' | 'pushed' | 'beyond'; count: number } | { is: 'merged' | 'unchanged' };
+
+export function leftInRow({ trees: [tree] }: LeftOfTask): LeftInRow | null {
+  if (!tree || tree.left.is === 'checking') return null;
+  return tree.left.is === 'nothing' ? { is: tree.isMerged ? 'merged' : 'unchanged' } : tree.left;
 }
 
 export const isLeft = ({ left }: LeftTree): boolean => left.is !== 'nothing';

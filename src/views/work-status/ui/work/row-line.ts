@@ -4,7 +4,7 @@ import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import type { RowStanding } from '../../model/talk/row-standing';
 import { hasEnded, runsElsewhere, waitsForPerson } from '@/widgets/work-monitor';
 import type { ListRow } from '@/widgets/work-monitor';
-import { rowCameOf, type RowCame } from './came/what-came';
+import { isCalm, rowCameOf, type RowCame } from './came/what-came';
 import type { RowGlyph } from './StateGlyph';
 import type { TaskSpell } from './TaskState';
 import { isFolderAway, isTidiedAway, lostPlaceOf } from './use-place-words';
@@ -61,6 +61,14 @@ export function glyphOf(task: StartedTask | null, session: ListRow | null, { doi
     default:
       return state === 'finished' || line.kind === 'finished' ? 'done' : 'idle';
   }
+}
+
+/** Whether the row says what is left in the worktree: its agent rests, and how it ended needs no word. */
+export function saysLeft(task: StartedTask, { came, glyph, stands, isReopened }: { came: RowCame | null; glyph: RowGlyph | null; stands: RowStanding | null; isReopened: boolean }): boolean {
+  if (task.phase.is !== 'ready' || task.isWithoutAgent || lostPlaceOf(task) !== null) return false;
+  if (came !== null) return isCalm(came.says);
+  if (hasEnded(task) || isReopened || (stands !== null && stands.is !== 'done')) return false;
+  return glyph === 'done' || glyph === 'idle';
 }
 
 /** What came of the task, as far as its row tells it: only while its agent rests, asks nothing, and nothing is wrong with its folder. */

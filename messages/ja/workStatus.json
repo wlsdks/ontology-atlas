@@ -389,7 +389,15 @@
     "files": "変更したファイル{count}件",
     "count": "{count}件",
     "concepts": "関連する概念",
-    "citedFiles": "ファイル{count}件"
+    "citedFiles": "ファイル{count}件",
+    "row": {
+      "uncommitted": "コミット前のファイル{count}件",
+      "here": "Push前のコミット{count}件",
+      "pushed": "マージ前のコミット{count}件",
+      "beyond": "マージ前のコミット{count}件",
+      "merged": "マージ済み",
+      "unchanged": "変更なし"
+    }
   },
   "state": {
     "failed": "失敗しました"
@@ -909,7 +917,7 @@
       "more": "あと{count}件",
       "moreUncounted": "さらに表示",
       "head": {
-        "finished": "{age}前に終了",
+        "finished": "{age}前に返答済み",
         "worked-on": "{age}前",
         "stopped": "{age}前に自分で停止",
         "failed": "{age}前に失敗",
@@ -926,7 +934,6 @@
         "works-on": "今も作業を続けています。これはその前の言葉です。",
         "went-on": "このあとも作業を続けましたが、新しい報告はありません。",
         "cut": "報告が長いため、一部だけを残しています。残りはターミナルにあります。",
-        "no-report": "報告はありませんでした。やり残したことがないか読んでください。",
         "stopped-early": "報告の前に止まったため、やり残したことと確認していないことはわかりません。",
         "not-finished": "作業を終えられませんでした。報告もありません。",
         "not-heard": "作業中にAtlasが閉じられたため、どう終わったかわかりません。変更したファイルは、今のワークツリーから読み取ったものです。",
@@ -951,7 +958,6 @@
         "both": "{first}、{second}",
         "nothing-missing": "漏れはないとのこと",
         "neither-said": "漏れがあるかの言及なし",
-        "no-report": "報告なしで終了",
         "failed": "失敗、報告なし",
         "left": "作業中のまま終了",
         "not-heard": "Atlasが閉じ、終わりを確認できず"

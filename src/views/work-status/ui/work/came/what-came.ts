@@ -8,7 +8,7 @@ export type CameHead = EndedHead | { is: 'worked-on'; atMs: number };
 /** How a turn ended, whatever came after it. */
 export type EndedHead = { is: 'finished' | 'stopped' | 'failed' | 'left'; atMs: number } | { is: 'not-heard'; atMs: null };
 
-export type CameLine = 'went-on' | 'cut' | 'no-report' | 'stopped-early' | 'not-finished' | 'not-heard' | 'words-not-heard' | 'may-still-run';
+export type CameLine = 'went-on' | 'cut' | 'stopped-early' | 'not-finished' | 'not-heard' | 'words-not-heard' | 'may-still-run';
 
 export type SectionName = 'leftOut' | 'notChecked' | 'decided' | 'did';
 
@@ -42,7 +42,7 @@ export function qualifiersOf({ how, told, since }: Pick<WhatCame, 'how' | 'told'
 }
 
 function missingOf(how: WhatCame['how'], told: WhatCame['told']): CameLine | false {
-  if (how.kind === 'at-rest') return told.kind === 'nothing' ? 'words-not-heard' : 'no-report';
+  if (how.kind === 'at-rest') return told.kind === 'nothing' && 'words-not-heard';
   if (how.why === 'not-heard') return false;
   return how.why === 'by-the-person' ? 'stopped-early' : 'not-finished';
 }
@@ -62,9 +62,13 @@ export const isUnread = ({ settled, since, how }: WhatCame): boolean => settled 
 /** `count`: `null` in a report that was cut. */
 export type RowSection = { is: 'told'; count: number | null } | { is: 'none' } | { is: 'not-said' };
 
+/** It ended as it should and names nothing that is missing, so what is left to do says more. */
+export const isCalm = (says: RowSays | null): boolean =>
+  says === null || says.is === 'finished-at' || (says.is === 'report' && says.leftOut.is === 'none' && says.notChecked.is === 'none');
+
 export type RowSays =
   | { is: 'report'; leftOut: RowSection; notChecked: RowSection }
-  | { is: 'no-report' | 'failed' | 'left' | 'not-heard' }
+  | { is: 'failed' | 'left' | 'not-heard' }
   | { is: 'failed-at' | 'stopped-at' | 'finished-at'; atMs: number };
 
 /** What the end says in the task's row. `says: null` leaves the second line to what the row knows by itself, `glyph: null` its shape. */
@@ -108,5 +112,5 @@ function unreadSays({ told }: WhatCame, head: EndedHead, asked: ReportAsked): Ro
   }
   if (head.is === 'not-heard' || head.is === 'left') return { is: head.is };
   if (head.is === 'failed') return asked === 'yes' ? { is: 'failed' } : { is: 'failed-at', atMs: head.atMs };
-  return asked === 'yes' ? { is: 'no-report' } : null;
+  return asked === 'yes' ? { is: 'finished-at', atMs: head.atMs } : null;
 }

@@ -26,7 +26,7 @@ import type { Monitor, SessionListLine } from '@/widgets/work-monitor';
 import { agentDoingOf, agentTerminalOf, ComputerPanel, inHeldOrder, type ListRow, listRowsOf, rowNameOf, runsAgent, runsElsewhere, seenDoing, taskNamesOf, useLowDisk, useOpenArrivingTask, waitsForPerson, withNames, type WorkRow, workRowsOf, WorkStatusReads } from '@/widgets/work-monitor';
 import { answeredAgentsOf } from '../../model/work/answered-agents';
 import { boxOf, canGoOn, NEW_TASK, shownPlainOf, stageTerminalOf } from '../../model/work/work-desk';
-import { isLeft, leftAt, leftBy, type LeftTree } from '../../model/work/left-to-do';
+import { isLeft, leftBy, leftInRow, type LeftTree } from '../../model/work/left-to-do';
 import { asksSinceDone, isSaidMeanwhile, rowStandingApart, withThoseAtWork, type RowStanding } from '../../model/talk/row-standing';
 import { addedProjects, isSameProject } from '../../model/work/added-projects';
 import { useTaskProjects } from '../../model/work/task-projects';
@@ -45,7 +45,8 @@ import { OpenFile } from './file/OpenFile';
 import { useOpenFile } from './file/use-open-file';
 import { keepLastTask, lastTaskOf, readLastTask } from './last-task';
 import { NextStep, sawStandings } from './left/NextStep';
-import { useLeftOfTask } from './left/use-left-of-task';
+import { NextStepRow } from './left/next-step-row';
+import { useLeftOfTasks } from './left/use-left-of-tasks';
 import { hiddenProjects } from './list/list-view';
 import { LostLines } from './LostLines';
 import { useResultMarks } from './head/ResultMarks';
@@ -83,7 +84,7 @@ import { useWebTabs } from './terminals/use-web-tabs';
 import { WebStage } from './terminals/WebStage';
 import { isFolderAway, isTidiedAway, lostPlaceOf, offersTakeOff, usePlaceWords } from './use-place-words';
 import { cameInRow, glyphOf, isAtRest } from './row-line';
-import { headOf } from './came/what-came';
+import { headOf, isCalm } from './came/what-came';
 import type { TalkPlace } from '../../model/talk/talk-place';
 import type { SubagentsNow } from '../../model/work/subagents';
 import { useTaskAddress } from '../../model/work/use-task-address';
@@ -413,7 +414,8 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const webTab = task || isProjectLarge ? web.shown : null;
   const inSight = task && !webTab && (plain ?? stageTerminalOf(task))?.id;
   const changes = task && changesOf(task);
-  const left = useLeftOfTask(task, changes, monitor);
+  const leftOf = useLeftOfTasks({ tasks: work.rows.flatMap((row) => (row.kind === 'task' ? [row.task] : [])), open: task, changes, standings }, monitor);
+  const left = task && leftOf(task);
   const arranged = usePanelOrder(task?.id ?? null, changes);
   const paths = (arranged?.parts ?? []).flatMap(({ files }) => files.map(({ path }) => path));
   // Of an agent whose list was not read just now nothing is known, so it is not known to rest.
@@ -448,7 +450,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     return cameInRow(row.task, cameOfTasks.get(row.key), { session: row.session, spell: spellOf(row), stands: rowStands, waits, isStopping: state.stopping.has(row.key) });
   };
   const cameHere = shown ? cameOf(shown) : null;
-  const unreadWords = useRowWords(cameHere?.isUnread ? cameHere.says : null, nowMs);
+  const unreadWords = useRowWords(cameHere?.isUnread && !isCalm(cameHere.says) ? cameHere.says : null, nowMs);
   const marks = useResultMarks(unreadWords, task && changesOf(task), taskName);
   const isInTalk = agentTalk.place === 'talk';
   const taskInTalk = useTaskInTalk();
@@ -512,7 +514,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
 
   const taskRow = shown?.kind === 'task' ? shown : null;
   const restsHere = (tree: LeftTree) => taskRow !== null && isAtRest(taskRow.session, { of: taskRow.task, spell: spellOf(taskRow), stands: standsOf(taskRow) }) && othersRestIn(tree, taskRow.session?.key ?? null);
-  const leftOfTask = task && !isTidiedAway(task) ? <NextStep key={`next-${task.id}`} task={task} tree={left.trees[0] ?? null} base={left.base} isAtRest={left.trees.every(restsHere)} isAsked={standings[agentTerminalOf(task)?.id ?? '']?.stands === 'asks'} isElsewhere={runsElsewhere(task, shown?.session ?? null)} onContinue={(words) => desk.continueTask(task.id, words)} nowMs={nowMs} /> : null;
+  const leftOfTask = task && left && !isTidiedAway(task) ? <NextStep key={`next-${task.id}`} form={stands.result ? 'card' : 'row'} task={task} tree={left.trees[0] ?? null} base={left.base} isAtRest={left.trees.every(restsHere)} isAsked={standings[agentTerminalOf(task)?.id ?? '']?.stands === 'asks'} isElsewhere={runsElsewhere(task, shown?.session ?? null)} onContinue={(words) => desk.continueTask(task.id, words)} nowMs={nowMs} /> : null;
   const standsHere = shown ? standsOf(shown) : null;
   const isAtWork = standsHere ? standsHere.is === 'works' || standsHere.is === 'waits' : agent?.state === 'working' || waitsForPerson(shown?.session ?? null);
   const subagents = task && agentId ? (
@@ -609,8 +611,8 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
       atMs: end ? Date.parse(end.came.at) : one.startedAt,
       changes: read,
       end,
-      left: leftAt(one.folder, monitor)[0] ?? null,
-      baseBranch: monitor.baseBranch ?? 'main',
+      left: leftOf(one).trees[0] ?? null,
+      baseBranch: leftOf(one).base || 'main',
     }];
   });
   const below = (form: WorktreeForm) => {
@@ -752,6 +754,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
             cameOf={cameOf}
             agentNameOf={agentNameOf}
             tellsAccounts={accounts.length > 1}
+            leftOf={(one) => leftInRow(leftOf(one))}
             changesOf={changesOf}
             nameOf={nameOf}
             projectNameOf={projectNameOf}
@@ -790,7 +793,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
                 }}
               />
             ) : task && shown ? (
-              <PassingContext value={passing}><TaskStage key={task.id} task={task} plain={plain && { id: plain.id, name: terminalTab(plain.id, desk.numberOf(plain.id)).name }} idPrefix={TABS} name={nameOf(shown)} desk={desk} state={state} isListed={shown.session?.agent.isListed === true} isUnheard={spellOf(shown).doing === 'unheard'} hasAnswered={state.answeredBack.has(agentId ?? '')} isAskedInTerminal={agentTalk.resumes === null && asksInTerminal(shown)} isElsewhere={runsElsewhere(task, shown.session)} nowMs={nowMs} onChooseFolder={onChooseFolder} onLeave={leave} file={fileView && ((isAskedAbove) => <OpenFile isInTalk={isInTalk} view={isAskedAbove ? { ...fileView, onAnswer: null } : fileView} />)} focusFile={focusFile} agentTalk={agentTalk} record={subagentOpen === null ? null : <SubagentStage key={subagentOpen} subagent={subagentOpen} agentTalk={agentTalk} now={subagentsNow} folder={task.folder} nowMs={nowMs} onClose={() => setRecordOpen(null)} />} filePath={file.openPath} goesOn={agent?.goesOn === true} sessionsReadAtMs={monitor.sessionsReadAtMs} onOpenTask={newWorktree.onTask} /></PassingContext>
+              <PassingContext value={passing}><NextStepRow value={stands.result ? null : leftOfTask}><TaskStage key={task.id} task={task} plain={plain && { id: plain.id, name: terminalTab(plain.id, desk.numberOf(plain.id)).name }} idPrefix={TABS} name={nameOf(shown)} desk={desk} state={state} isListed={shown.session?.agent.isListed === true} isUnheard={spellOf(shown).doing === 'unheard'} hasAnswered={state.answeredBack.has(agentId ?? '')} isAskedInTerminal={agentTalk.resumes === null && asksInTerminal(shown)} isElsewhere={runsElsewhere(task, shown.session)} nowMs={nowMs} onChooseFolder={onChooseFolder} onLeave={leave} file={fileView && ((isAskedAbove) => <OpenFile isInTalk={isInTalk} view={isAskedAbove ? { ...fileView, onAnswer: null } : fileView} />)} focusFile={focusFile} agentTalk={agentTalk} record={subagentOpen === null ? null : <SubagentStage key={subagentOpen} subagent={subagentOpen} agentTalk={agentTalk} now={subagentsNow} folder={task.folder} nowMs={nowMs} onClose={() => setRecordOpen(null)} />} filePath={file.openPath} goesOn={agent?.goesOn === true} sessionsReadAtMs={monitor.sessionsReadAtMs} onOpenTask={newWorktree.onTask} /></NextStepRow></PassingContext>
             ) : isNothingChosen ? (
               <>
                 {isStartShown ? (

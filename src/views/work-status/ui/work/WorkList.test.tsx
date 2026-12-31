@@ -11,6 +11,7 @@ import type { RunningAgent, RunningAsk } from '@/shared/lib/work-status/signals/
 import en from '../../../../../messages/en.json';
 import type { RowStanding } from '../../model/talk/row-standing';
 import type { TaskChangesRead } from '../../model/work/changes-reader';
+import type { LeftInRow } from '../../model/work/left-to-do';
 import { changesIn, counted, folder } from '../../model/work/task-changes.fixture';
 import { FIXTURE_NOW_MS, monitorOf, sessionOf } from '@/widgets/work-monitor/model/monitor.fixture';
 import type { ListRow, WorkRow } from '@/widgets/work-monitor';
@@ -30,6 +31,10 @@ const outside: RunningAsk = { kind: 'outside', tool: 'claudeCode', waitsFor: 'ap
 const atlas: RunningAsk = { kind: 'atlas', waitKey: 's:1', question: { kind: 'command' }, line: null, command: 'ls', path: null, notCommitted: null, choices: ['allow_once', 'reject_once'], openThere: false, folder: null, sinceMs: 0 };
 const waiting = (number: number, ask: RunningAsk): ListRow => ({ ...sessionOf(number, { group: 'needsYou', state: ask.kind === 'atlas' ? 'asks' : 'waitingApproval', ask } satisfies Partial<RunningAgent>), group: 'needsYou' });
 const taskRow = (session: ListRow | null): WorkRow => ({ kind: 'task', key: startedTask.id, task: startedTask, session, here: [] });
+
+/** What every task of the list left. */
+let left: LeftInRow | null = null;
+afterEach(() => void (left = null));
 
 function drawList(rows: WorkRow[], continuesThere: string | null = null, changes: TaskChangesRead | null = null, spell: Partial<TaskSpell> = {}, open: { chosen: string; stands: RowStanding; readAtMs?: number } | null = null, came: RowCame | null = null, takenOffAtMs: Record<string, number> = {}) {
   const list = (shown: WorkRow[], elsewhere: ListRow[] = [], inTabs: ListRow[] = []) => (
@@ -57,6 +62,7 @@ function drawList(rows: WorkRow[], continuesThere: string | null = null, changes
         continuesThere={continuesThere}
         state={{ endedAtMs: {}, refusal: null, stopping: new Set(), takenOffAtMs, removed: {}, going: new Set(), notDeleted: new Set(), removing: new Set() }}
         spellOf={() => ({ doing: 'rests', isReopened: false, ...spell })}
+        leftOf={() => left}
         changesOf={() => changes}
         nameOf={(row) => row.key}
         notice={null}
@@ -335,4 +341,43 @@ it('puts an agent of the project\u2019s own folder on its line, before the workt
   show([taskRow(null)], [], [{ ...sessionOf(7, { terminal: 'atlas', worktreeId: 'main' }), group: 'working' }]);
   expect(rows().map((row) => row.querySelector<HTMLElement>('[data-stem]')?.dataset.stem)).toEqual(['own', 'worktree']);
   expect(within(screen.getByTestId('work-project-group')).getAllByTestId('work-row')).toHaveLength(2);
+});
+
+describe('what a task left', () => {
+  const finished: ListRow = { ...sessionOf(1, { state: 'finished' }), group: 'finished' };
+  const glyph = () => screen.getByTestId('work-row').querySelector('[data-glyph]')?.getAttribute('data-glyph');
+  const says = () => screen.getByTestId('work-task-state').textContent;
+
+  it.each<[LeftInRow, string, string]>([
+    [{ is: 'uncommitted', count: 3 }, '3 files to commit', 'left'],
+    [{ is: 'here', count: 1 }, '1 commit to push', 'left'],
+    [{ is: 'pushed', count: 2 }, '2 commits to merge', 'left'],
+    [{ is: 'merged' }, 'merged', 'done'],
+    [{ is: 'unchanged' }, 'no changes', 'idle'],
+  ])('stands in its row once its agent rests: %o', (is, words, mark) => {
+    left = is;
+    drawList([taskRow(finished)], null, null, {}, null, rowCameOf(endOf({ told: { kind: 'words', text: 'Done.', whole: 'yes' } }), false));
+    expect([says(), glyph()]).toEqual([words, mark]);
+  });
+
+  it('is told neither before a report that names something missing nor over a failure, a wait or work', () => {
+    left = { is: 'here', count: 1 };
+    drawList([taskRow(finished)], null, null, {}, null, rowCameOf(endOf({ told: { kind: 'report', report: reportOf() } }), false));
+    expect(says()).toContain('left out');
+    cleanup();
+    drawList([taskRow(waiting(1, outside))]);
+    expect(glyph()).toBe('waits');
+    cleanup();
+    drawList([taskRow(finished)], null, null, {}, { chosen: startedTask.id, stands: { is: 'failed', atMs: null } });
+    expect(glyph()).toBe('stopped');
+    cleanup();
+    drawList([taskRow({ ...finished, agent: { ...finished.agent, state: 'working' } })]);
+    expect(glyph()).toBe('works');
+  });
+
+  it('is waited for with a quiet check and how long ago the agent answered', () => {
+    drawList([taskRow(finished)], null, null, {}, null, rowCameOf(endOf({ told: { kind: 'words', text: 'Done.', whole: 'yes' } }), false));
+    expect(screen.getByTestId('work-row').querySelector('[data-glyph]')).toHaveAttribute('data-quiet', 'true');
+    expect(says()).toMatch(/ago$/);
+  });
 });

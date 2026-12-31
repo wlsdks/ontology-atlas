@@ -62,6 +62,8 @@ export interface TalkBoxProps {
   inputRef: RefObject<HTMLTextAreaElement | null>;
   /** The box grows to a share of its height. */
   panelRef: RefObject<HTMLElement | null>;
+  /** What can be done without writing, over the box. */
+  above?: ReactNode;
   /** Set while no agent runs, so the box goes on with the work. */
   rests?: BoxRests | null;
   /** Knows an Enter or Escape that was meant for what had the keyboard before the box. */
@@ -69,7 +71,7 @@ export interface TalkBoxProps {
 }
 
 /** Where the person writes to the agent of a terminal, and stops it. */
-export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, panelRef, rests = null, strayKey }: TalkBoxProps) {
+export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, panelRef, above, rests = null, strayKey }: TalkBoxProps) {
   const t = useTranslations('talkBox');
   const wordsOf = useNoticeWords();
   const mirrorRef = useRef<HTMLTextAreaElement>(null);
@@ -115,6 +117,7 @@ export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, pa
 
   return (
     <div data-testid="talk-box" data-toast-wall="bottom" onMouseDown={focusMessageField} className={cn(CHAT_COMPOSER_CARD_CLASS, 'rounded-panel border-[color:var(--color-border-soft)] bg-[color:var(--color-frame)] py-2 pl-2.25 pr-2 focus-within:border-[color:var(--color-border-strong)]')}>
+      {above ? <div className="-ml-2.25 -mr-2 -mt-2 mb-2 border-b border-[color:var(--color-border-soft)] py-2 pl-3.75 pr-2 empty:hidden">{above}</div> : null}
       <div role="status" className={cn('flex min-w-0 items-center gap-2 text-body leading-body text-[color:var(--color-text-secondary)]', (notice ?? rests) && 'pb-1.5 pl-1.5 pt-0.5')}>
         {rests && !notice ? rests.mark : null}
         {rests && !notice ? <p data-testid="talk-box-rests" className="min-w-0 break-keep">{rests.says}</p> : null}

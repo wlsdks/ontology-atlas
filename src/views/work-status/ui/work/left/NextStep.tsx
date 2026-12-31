@@ -23,8 +23,11 @@ export function sawStandings(standings: Readonly<Record<string, AgentStanding>>)
 }
 
 const WIDE = 'h-9 w-full rounded-card';
+const BESIDE = 'flex-none';
 
 export interface NextStepProps {
+  /** The card of the result pane, or while that is folded a row by the message box or under the terminal. */
+  form?: 'card' | 'row';
   task: StartedTask;
   tree: LeftTree | null;
   /** The base branch's name. */
@@ -40,7 +43,7 @@ export interface NextStepProps {
 }
 
 /** What is left to do in the worktree of a task, and the press that has its agent do it. A merge changes what others work on, so it asks once more. */
-export function NextStep({ task, tree, base, isAtRest, isAsked, isElsewhere, onContinue, nowMs }: NextStepProps) {
+export function NextStep({ form = 'card', task, tree, base, isAtRest, isAsked, isElsewhere, onContinue, nowMs }: NextStepProps) {
   const t = useTranslations('workStatus.left');
   const wordsOfNotice = useNoticeWords();
   const asked = useSyncExternalStore(askedSteps.subscribe, askedSteps.read)[task.id];
@@ -64,7 +67,10 @@ export function NextStep({ task, tree, base, isAtRest, isAsked, isElsewhere, onC
     if (document.activeElement === document.body) card.current?.querySelector('button')?.focus({ preventScroll: true });
   }, [confirms]);
 
+  const isRow = form === 'row';
   if (isBusy && asked.is === 'sent') {
+    // The conversation or the terminal over the row tells that it works.
+    if (isRow) return null;
     if (asked.turnEndedAtMs !== null) return <Card icon={<GitBranch aria-hidden size={16} />} title={t('says.checking')} status />;
     return <Card icon={<StateGlyph glyph={isAsked ? 'waits' : 'works'} />} title={t(`sent.${asked.step}`)} says={t(isAsked ? 'sent.asks' : 'sent.then')} status />;
   }
@@ -95,26 +101,31 @@ export function NextStep({ task, tree, base, isAtRest, isAsked, isElsewhere, onC
     setConfirms(null);
     void askedSteps.ask(task.id, step, at!, send);
   };
+  const Frame = isRow ? Row : Card;
+  const size = isRow ? BESIDE : WIDE;
   if (confirms !== null) {
     const files = tree.read.committedCount;
     return (
-      <Card ref={card} is={left.is} icon={<LEFT_ICON.beyond aria-hidden size={16} />} title={t('merge.asks', { base })} says={<><CommitsLeft tree={tree} />{t('merge.goesIn', { commits: left.count, files: files ?? 0, of: files === null ? 'commits' : 'both' })}<br />{t('merge.shared', { base })}</>}>
-        <div ref={buttons} className="grid grid-cols-2 gap-1.5">
-          <Button variant="fill" size="sm" className={WIDE} data-testid="work-left-cancel" onClick={() => setConfirms(null)}>{t('merge.cancel')}</Button>
-          <Button variant="primary" size="sm" className={WIDE} data-testid="work-left-confirm" {...press(ask)}>{t('merge.go')}</Button>
+      <Frame ref={card} is={left.is} icon={<LEFT_ICON.beyond aria-hidden size={16} />} title={t('merge.asks', { base })} says={<>{isRow ? null : <CommitsLeft tree={tree} />}{t('merge.goesIn', { commits: left.count, files: files ?? 0, of: files === null ? 'commits' : 'both' })}{isRow ? '. ' : <br />}{t('merge.shared', { base })}</>}>
+        <div ref={buttons} className={isRow ? 'flex flex-none gap-1.5' : 'grid grid-cols-2 gap-1.5'}>
+          <Button variant="fill" size="sm" className={size} data-testid="work-left-cancel" onClick={() => setConfirms(null)}>{t('merge.cancel')}</Button>
+          <Button variant="primary" size="sm" className={size} data-testid="work-left-confirm" {...press(ask)}>{t('merge.go')}</Button>
         </div>
-      </Card>
+      </Frame>
     );
   }
   const trouble = cameBack ? t(`again.${step}`, { base }) : failed === null ? null : failed === 'not-opened' ? t('failed.notOpened') : failed === 'in-terminal' ? t('failed.inTerminal') : failed === 'not-told' ? t('failed.notTold') : wordsOfNotice(failed);
   const saysWords = cannotSend || (failed !== null && typeof failed === 'object' && needsTerminal(failed));
+  const title = t(`says.${left.is}`, { count: left.count, base });
+  const doIt = cannotSend ? null : (
+    <div ref={buttons} className={isRow ? BESIDE : undefined}><Button variant={step === 'merge' || cameBack ? 'fill' : 'primary'} size="sm" className={size} busy={isSending} busyLabel={t('sending')} data-testid="work-left-do" {...press(() => (step === 'merge' ? setConfirms(at) : ask()))}>{cameBack ? t('again.ask', { step: t(`step.${step}`, { base }) }) : t(ended ? `continue.${step}` : `step.${step}`, { base })}</Button></div>
+  );
+  if (isRow) return <Row ref={card} is={left.is} icon={<Icon aria-hidden size={16} />} title={title} trouble={trouble}>{doIt}</Row>;
   return (
-    <Card ref={card} is={left.is} icon={<Icon aria-hidden size={16} />} title={t(`says.${left.is}`, { count: left.count, base })} says={cannotSend ? t('tell') : <CommitsLeft tree={tree} />}>
+    <Card ref={card} is={left.is} icon={<Icon aria-hidden size={16} />} title={title} says={cannotSend ? t('tell') : <CommitsLeft tree={tree} />}>
       {trouble ? <p role="alert" data-testid="work-left-failed" className="-mt-1.5 pb-3 pl-9 pr-2.5 text-body leading-body break-keep text-[color:var(--color-status-warning)]">{trouble}</p> : null}
       {saysWords ? <div className={cn('-mt-1.5 pl-9 pr-2.5', cannotSend ? 'pb-2.5' : 'pb-3')}><Words step={step} tree={tree} base={base} /></div> : null}
-      {cannotSend ? null : (
-        <div ref={buttons}><Button variant={step === 'merge' || cameBack ? 'fill' : 'primary'} size="sm" className={WIDE} busy={isSending} busyLabel={t('sending')} data-testid="work-left-do" {...press(() => (step === 'merge' ? setConfirms(at) : ask()))}>{cameBack ? t('again.ask', { step: t(`step.${step}`, { base }) }) : t(ended ? `continue.${step}` : `step.${step}`, { base })}</Button></div>
-      )}
+      {doIt}
     </Card>
   );
 }
@@ -132,7 +143,31 @@ function CommitsLeft({ tree: { left, read } }: { tree: LeftTree }) {
   );
 }
 
-function Card({ ref, is, icon, title, says, status = false, children = null }: { ref?: React.Ref<HTMLElement>; is?: string; icon: ReactNode; title: string; says?: ReactNode; status?: boolean; children?: ReactNode }) {
+interface FrameProps {
+  ref?: React.Ref<HTMLElement>;
+  is?: string;
+  icon: ReactNode;
+  title: string;
+  says?: ReactNode;
+  children?: ReactNode;
+}
+
+/** The same in one line, its press at the end. */
+function Row({ ref, is, icon, title, says, trouble = null, children = null }: FrameProps & { trouble?: string | null }) {
+  return (
+    <section ref={ref} aria-label={title} data-testid="work-left" data-form="row" data-left={is} className="flex min-w-0 items-center gap-3">
+      <span className="grid h-6 w-4 flex-none place-items-center self-start text-[color:var(--color-text-secondary)] [section:has(button)>&]:mt-1">{icon}</span>
+      <div className="min-w-0 flex-1 text-body leading-body tabular-nums break-keep">
+        <h3 className="font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{title}</h3>
+        {says ? <p className="text-[color:var(--color-text-secondary)]">{says}</p> : null}
+        {trouble ? <p role="alert" data-testid="work-left-failed" className="text-[color:var(--color-status-warning)]">{trouble}</p> : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Card({ ref, is, icon, title, says, status = false, children = null }: FrameProps & { status?: boolean }) {
   return (
     <section ref={ref} aria-label={title} data-testid={status ? 'work-left-sent' : 'work-left'} data-left={is} role={status ? 'status' : undefined} className={cn('flex-none p-1.5', LEFT_CLASS)}>
       <div className="flex gap-2.5 px-2.5 pb-3 pt-2.5">

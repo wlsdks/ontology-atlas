@@ -389,7 +389,15 @@
     "files": "{count, plural, one {# changed file} other {# changed files}}",
     "count": "{count}",
     "concepts": "Related concepts",
-    "citedFiles": "{count, plural, one {# file} other {# files}}"
+    "citedFiles": "{count, plural, one {# file} other {# files}}",
+    "row": {
+      "uncommitted": "{count, plural, one {# file} other {# files}} to commit",
+      "here": "{count, plural, one {# commit} other {# commits}} to push",
+      "pushed": "{count, plural, one {# commit} other {# commits}} to merge",
+      "beyond": "{count, plural, one {# commit} other {# commits}} to merge",
+      "merged": "merged",
+      "unchanged": "no changes"
+    }
   },
   "state": {
     "failed": "Failed"
@@ -909,7 +917,7 @@
       "more": "{count} more",
       "moreUncounted": "Show more",
       "head": {
-        "finished": "Finished {age} ago",
+        "finished": "Answered {age} ago",
         "worked-on": "{age} ago",
         "stopped": "You stopped it {age} ago",
         "failed": "Failed {age} ago",
@@ -926,7 +934,6 @@
         "works-on": "It is working on now. This is what it said before.",
         "went-on": "It worked on after this and gave no new report.",
         "cut": "Only part of this long report is kept. The terminal has the rest.",
-        "no-report": "It gave no report. Read whether anything was left out.",
         "stopped-early": "It stopped before a report, so what was left out or not checked is unknown.",
         "not-finished": "It did not finish and gave no report.",
         "not-heard": "Atlas was closed while it worked, so how it ended is unknown. The files are read from the worktree now.",
@@ -951,7 +958,6 @@
         "both": "{first}, {second}",
         "nothing-missing": "says nothing is missing",
         "neither-said": "does not say what is missing",
-        "no-report": "ended, no report",
         "failed": "failed, no report",
         "left": "closed while working",
         "not-heard": "Atlas closed, end not heard"

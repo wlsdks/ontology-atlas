@@ -224,7 +224,7 @@ it('goes to the commits of the session they were asked for on, not of the one op
 it.each([
   ['a program that runs in another terminal', [], { state: 'finished' }, 'works', false],
   ['an agent at work', startedTask.terminals, { state: 'working' }, 'works', false],
-  ['an agent that finished', startedTask.terminals, { state: 'finished' }, 'done', true],
+  ['an agent that finished', startedTask.terminals, { state: 'finished' }, 'left', true],
 ] as const)('advises the next step beside %s as its row marks it', async (_whose, terminals, agent, glyph, advises) => {
   listed = [{ ...first, terminals: [...terminals] }];
   onTestFinished(() => void (listed = [first, second]));

@@ -267,7 +267,7 @@ on the right, under
   there. Stopped by the person, failed, closed while working and not heard, because Atlas was closed,
   are told apart; nothing is called done. A changed file it names opens as from the
   list below. Until the block has stood for a second in the window in front, the
-  task's row is strong and says what is missing in place of its line counts, as does the title
+  task's row is strong, and where the report names something missing says that, as does the title
   bar while the panel is folded. The arrow puts the block away to one line and brings
   it back. A next end is unread again. Where the agent worked on without a new report, the
   report stays, and its first line and the row say how that later turn ended, or that it works now.
@@ -284,6 +284,11 @@ on the right, under
   of another repository, one chosen here, or a task whose worktree is not listed, it is words alone.
   Beside the branch an opened task shows its ticket's number, which leads to it in Tickets, where
   the task belongs to the repository Tickets shows.
+- **What is left, in every row.** Once a task's agent rests and nothing went wrong, its row says what its worktree
+  still holds, in the board's words and marks: files to commit, commits to push or to merge under a ring, merged under a
+  green check, no changes under a dash. Until Git has answered it says how long ago the agent answered. In the open project
+  that is what the screen reads anyway; the tasks of the others are read one project after another as Work opens or the
+  window comes back, and one project again as a turn in it ends. Continue shows on a row under the pointer or the keyboard.
 - **What is left to do.** On top stands a card for the task's own worktree, in any open project: files not committed,
   commits only on this computer, or commits not in the main branch. While the agent rests, by the same mark as its row, its
   button hands the next step to that agent: **Ask the agent to commit** or **to push** at once, **Merge into** the main
@@ -292,7 +297,8 @@ on the right, under
   agent's turn ended and Git was read again, or that the agent waits for an answer, and shows what is next. One that was not
   sent says why, and so does one after which the same is still left. An agent in another
   app gets the sentence to copy instead. While the agent works on something else, and with nothing left, there is no card.
-  In a project that is not the open one Git is asked as the task opens, its agent comes to rest or the window comes back.
+  While that panel is folded, as in a small window, the same step is the top line of the message box, or stands under the
+  terminal, and the merge asks its question there.
 - **Changed files.** Above the terminals stand the files the task changed since
   its branch left the main one, under the map concept that cites them or their
   folder. Up to 16 files stand in full; more fold into five places, and every row
