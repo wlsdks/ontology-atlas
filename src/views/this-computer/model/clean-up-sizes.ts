@@ -22,14 +22,20 @@ export function listSizesOf(listWidth: number): ListSizes {
 
 export const heldOf = ({ cacheBytes, stayingCacheBytes, nodeModulesBytes, restBytes }: HeldParts): number => cacheBytes + stayingCacheBytes + nodeModulesBytes + restBytes;
 
-const LEAST_LARGEST = 32_000_000_000;
-/** While sizes are counted the largest is not known: a bound that few folders pass, so that no bar gets shorter as another grows. */
-const boundOf = (largest: number) => LEAST_LARGEST * 4 ** Math.max(0, Math.ceil(Math.log(largest / LEAST_LARGEST) / Math.log(4)));
-
-/** Pixels a byte, on which the largest of all rows is as long as its lane allows, or shorter while `isCounting`. */
-export function barScaleOf({ merged, cache, kept, others }: CleanUpRows, laneWidth: number, isCounting = false): number {
+/** Pixels a byte, on which the largest of all rows is as long as its lane allows. */
+export function barScaleOf({ merged, cache, kept, others }: CleanUpRows, laneWidth: number): number {
   const largest = Math.max(0, ...[...merged, ...cache, ...kept, ...others].map(({ parts }) => (parts ? heldOf(parts) : 0)));
-  return largest > 0 ? Math.max(0, laneWidth - AMOUNT) / (isCounting ? boundOf(largest) : largest) : 0;
+  return largest > 0 ? Math.max(0, laneWidth - AMOUNT) / largest : 0;
+}
+
+const HALF_LANE_BYTES = 64_000_000_000;
+
+/**
+ * Pixels a byte for a row that is still counted. The largest row is not known yet, so each bar only nears the end of
+ * its lane: it gets longer with every byte, however many come, and no other bar changes with it.
+ */
+export function countingScaleOf({ parts }: Pick<CleanUpRow, 'parts'>, laneWidth: number): number {
+  return Math.max(0, laneWidth - AMOUNT) / (HALF_LANE_BYTES + (parts ? heldOf(parts) : 0));
 }
 
 export type PartName = 'cache' | 'stayingCache' | 'nodeModules' | 'rest';

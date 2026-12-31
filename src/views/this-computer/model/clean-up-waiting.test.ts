@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 
 import type { CleanUpRow, CleanUpRows } from './clean-up-rows';
-import { barScaleOf } from './clean-up-sizes';
+import { countingScaleOf, drawnParts } from './clean-up-sizes';
 import { waitingRowsOf } from './clean-up-waiting';
 
 const GB = 1_000_000_000;
@@ -23,8 +23,13 @@ it('says of no row that it goes while the plan is awaited, and draws it as long 
   expect(waiting.kept[0]).toMatchObject({ bytes: 6 * GB, parts: { cacheBytes: 0, restBytes: 6 * GB }, line: null });
 });
 
-it('keeps the scale while the largest grows, so that the other bars stand still', () => {
-  const at = (gb: number) => barScaleOf(waitingRowsOf(rowsOf({ kept: [row('one')] }), { counted: [{ worktreeId: 'one', heldBytes: gb * GB, isWhole: false }], isPlanTold: false }), 500, true);
-  expect(at(2)).toBe(at(31));
-  expect(at(33)).toBeLessThan(at(31));
+it('lengthens a bar with every byte that is counted, and never past its lane', () => {
+  const lengthAt = (gb: number) => {
+    const [one] = waitingRowsOf(rowsOf({ kept: [row('one')] }), { counted: [{ worktreeId: 'one', heldBytes: gb * GB, isWhole: false }], isPlanTold: false }).kept;
+    return drawnParts(one!, countingScaleOf(one!, 500), false)[0]!.width;
+  };
+  const lengths = [1, 19, 31, 33, 47, 65, 300, 4_000].map(lengthAt);
+  expect(lengths).toEqual([...lengths].sort((a, b) => a - b));
+  expect(new Set(lengths).size).toBe(lengths.length);
+  expect(lengths.at(-1)).toBeLessThan(500);
 });

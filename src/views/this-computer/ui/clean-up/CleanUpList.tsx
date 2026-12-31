@@ -9,7 +9,7 @@ import { type CleanupState, type ServerStops } from '@/widgets/work-monitor';
 
 import type { CleanUpRow, CleanUpRows } from '../../model/clean-up-rows';
 import type { CleanUpRun } from '../../model/clean-up-run';
-import { barScaleOf, listSizesOf, type PartName } from '../../model/clean-up-sizes';
+import { barScaleOf, countingScaleOf, listSizesOf, type PartName } from '../../model/clean-up-sizes';
 import { staysStanding, type RowStanding } from '../../model/clean-up-turns';
 import { Box, Strip } from '../frame/Box';
 import { FoldButton } from './FoldButton';
@@ -64,7 +64,7 @@ export function CleanUpList({ disk, rows, others, width, isDiskTold, isMeasuring
   useScreenEscape(areBranchesOpen, () => setBranchesOpen(false));
   const { isFolded, laneWidth } = listSizesOf(width);
   const heights = isFolded ? HEIGHTS.folded : HEIGHTS.full;
-  const scale = barScaleOf(rows, laneWidth, isCounting);
+  const scale = barScaleOf(rows, laneWidth);
 
   const { mergedNow, cacheNow, branchNow } = useRowNow(run, cleanup);
   const hasEnded = run?.phase === 'ended';
@@ -76,7 +76,7 @@ export function CleanUpList({ disk, rows, others, width, isDiskTold, isMeasuring
   const kept = [...all.filter(isLeft), ...placed(rows.kept, (row) => ({ standing: staysStanding(row), line: row.line }), 'nothing')];
   const place = [merged, cache, kept].map((group) => group.map(({ row }) => row.id).join('\n')).join('\n\n');
   const rowsOf = (group: typeof all, isSunk = false) => group.map(({ row, now, goes }) => (
-    <WorktreeRow key={row.id} row={row} now={now} goes={isSunk ? 'nothing' : goes} scale={scale} isDiskTold={isDiskTold} isWaiting={isMeasuring} plan={plan} stops={stops} place={place} />
+    <WorktreeRow key={row.id} row={row} now={now} goes={isSunk ? 'nothing' : goes} scale={isCounting ? countingScaleOf(row, laneWidth) : scale} isDiskTold={isDiskTold} isWaiting={isMeasuring} plan={plan} stops={stops} place={place} />
   ));
 
   const { branches } = rows;

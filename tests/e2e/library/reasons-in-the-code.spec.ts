@@ -23,7 +23,7 @@ const REPAIRS = [change("1", "Take the coupon once", 24, 9)];
 const REST = Array.from({ length: 24 }, (_, at) => change(String.fromCharCode(103 + (at % 20)) + at, `Smaller change ${at}`, 3, 20 + at)).map((one, at) => ({ ...one, commit: at.toString(16).padStart(40, "f") }));
 const LAST = REST.at(-1)!;
 
-async function openWiki(page: Page, width = 1440) {
+async function openWiki(page: Page, width = 1440, isAnswered?: Promise<void>) {
   await page.setViewportSize({ width, height: 900 });
   const files = storefrontSampleFiles();
   const slug = Object.keys(files).find((path) => path.startsWith("capabilities/"))!.replace(/\.md$/, "");
@@ -31,7 +31,10 @@ async function openWiki(page: Page, width = 1440) {
   const recent: RecentChange[] = [{ part, change: LAST }];
   await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true, vaultPick: DESKTOP_VAULT_ROOT, folders: { [DESKTOP_VAULT_ROOT]: files } });
   await fakeOperations(page, {
-    wiki_recent: () => ({ kind: "read", recent, folders: [], isCut: false }),
+    wiki_recent: async () => {
+      await isAnswered;
+      return { kind: "read", recent, folders: [], isCut: false };
+    },
     wiki_part: () => ({ kind: "read", lines: 940, filesUnread: 0, reasons: REASONS, repairs: REPAIRS, rest: REST, restCount: REST.length, isCut: false }),
     wiki_find: ({ words }) => ({ kind: "read", found: words === "coupon" ? [{ part, change: REPAIRS[0]! }] : [] }),
   });
@@ -57,6 +60,20 @@ test("a change of the first screen opens its part with that change in sight, and
   await expect(title(page, LAST)).toHaveAttribute("aria-current", "true");
   await page.goBack();
   await expect(page.getByTestId("wiki-recent")).toBeVisible();
+});
+
+test("the title and both columns stand while the first answer is on its way, and what comes moves neither", async ({ page }) => {
+  let answer = () => undefined as void;
+  const isAnswered = new Promise<void>((resolve) => { answer = resolve; });
+  await openWiki(page, 1440, isAnswered);
+  await expect(page.getByTestId("wiki-reading")).toBeVisible();
+  const standing = () => Promise.all(["wiki-titles", "wiki-page"].map((area) => page.getByTestId(area).boundingBox()));
+  const before = await standing();
+  expect(before).not.toContain(null);
+  answer();
+  await expect(page.getByTestId("wiki-recent-change")).toBeVisible();
+  await expect(page.getByTestId("wiki-reading")).toHaveCount(0);
+  expect(await standing()).toEqual(before);
 });
 
 test("a press on a title brings its reason to the top, and scrolling by hand moves the mark", async ({ page }) => {
