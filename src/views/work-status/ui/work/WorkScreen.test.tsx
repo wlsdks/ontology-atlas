@@ -945,6 +945,43 @@ it('means the project the person came from, and none where they came from all of
   expect(screen.getByTestId('work-box-project')).toHaveTextContent('blog');
 });
 
+it('means the project of the task on show, unless a sentence already waits for another', async () => {
+  workDesk.editBox('new', { text: '', project: null });
+  await overThree(false);
+  fireEvent.click(rowOf('second'));
+  await screen.findByTestId('work-project-line');
+  fireEvent.click(screen.getByTestId('work-new'));
+  expect(screen.getByTestId('work-box-project')).toHaveTextContent('blog');
+  fireEvent.click(rowOf('first'));
+  act(() => newWorktreeWindow.open());
+  await waitFor(() => expect(screen.getByTestId('work-box-project'), 'by the key as by the button').toHaveTextContent('shop'));
+  act(() => workDesk.editBox('new', { text: 'fix: pay' }));
+  fireEvent.click(rowOf('second'));
+  fireEvent.click(screen.getByTestId('work-new'));
+  expect(screen.getByTestId('work-box-project')).toHaveTextContent('shop');
+  act(() => workDesk.editBox('new', { text: '' }));
+});
+
+it('leaves a step for Back as another task opens, and none for the one on show', async () => {
+  await workDesk.refresh();
+  const monitor = monitorOf({});
+  const step = vi.fn();
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <WorkScreen isWhereArrived monitor={{ ...monitor, go: { ...monitor.go, step } }} notice={null} onChooseFolder={vi.fn()} />
+    </IntlProvider>,
+  );
+  fireEvent.click(await waitFor(() => rowOf('first')));
+  step.mockClear();
+  fireEvent.click(rowOf('second'));
+  fireEvent.click(rowOf('second'));
+  expect(step).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByTestId('work-new'));
+  expect(step).toHaveBeenCalledTimes(2);
+  fireEvent.click(rowOf('first'));
+  expect(step, 'the page of a new task is only passed through').toHaveBeenCalledTimes(2);
+});
+
 it('adds a picked folder as a project beside the one there is, starts there, and brings one taken out of the list back', async () => {
   listed = [];
   onTestFinished(() => {

@@ -125,6 +125,7 @@ function Computer({ read, search }: { read: Omit<MonitorRead, 'search' | 'go'>; 
     openTab: (to, { session } = {}) => void navigate({ to: '/$locale/work-status/', search: { view: to === 'sessions' ? undefined : to, session: session ?? undefined } }),
     select: (session) => void replaceSearch((previous) => ({ ...previous, session: session ?? undefined })),
     nameTask: () => undefined,
+    step: () => undefined,
   }), [navigate, replaceSearch]);
   const { session, port } = search;
   const isAtAGlance = tab === 'overview';

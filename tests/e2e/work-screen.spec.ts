@@ -99,8 +99,10 @@ test.describe("Work at 1040 x 720", () => {
     const world = monitorWorld(nowMs, [works!]);
     await openWorkStatus(page, world.rows, world.activity, { system: "macos", ...WINDOW, sessions: world.sessions, tasks: [taskOf(nowMs, works!), stoppedTaskOf(nowMs, stopped!)] });
     const chosen = page.getByTestId("work-list").locator('[aria-current="true"]');
-    await workRowOf(page, stopped!.name).getByRole("button").first().click();
-    await expect(chosen).toContainText(stopped!.name);
+    for (const { name } of [works!, stopped!]) {
+      await workRowOf(page, name).getByRole("button").first().click();
+      await expect(chosen).toContainText(name);
+    }
     await page.getByTestId("work-worktrees").click();
     await page.getByTestId("board-row").filter({ hasText: works!.name }).click();
     await page.getByTestId("board-enter").click();
@@ -110,11 +112,11 @@ test.describe("Work at 1040 x 720", () => {
       if (name === "the board") await expect(page.getByTestId("work-board-tab")).toHaveAttribute("aria-current", "page");
       else await expect(chosen).toContainText(name);
     };
-    for (const name of ["the board", stopped!.name]) {
+    for (const name of ["the board", stopped!.name, works!.name]) {
       await page.goBack();
       await isOpen(name);
     }
-    for (const name of ["the board", works!.name]) {
+    for (const name of [stopped!.name, "the board", works!.name]) {
       await page.goForward();
       await isOpen(name);
     }

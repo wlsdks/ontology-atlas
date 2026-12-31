@@ -284,7 +284,12 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     if (place) go.openTab('sessions', { session: key });
     else if (key !== (selected?.key ?? null)) go.select(key);
   };
+  /** Before `next` opens: what is on show stays behind for Back. The page of a new task is only passed through, and a place makes its own entry. */
+  const stepTo = (next: string) => {
+    if (place === null && chosen !== null && chosen !== next) go.step();
+  };
   const show = (row: Extract<WorkRow, { kind: 'task' }>) => {
+    stepTo(row.key);
     followed.current = row.session?.key ?? null;
     desk.openTask(row.key);
     // Only Monitor's own sessions have a place in the address.
@@ -292,15 +297,20 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   };
   /** The terminals of a project's own folder over the whole page. */
   const openProject = (path: string, tab?: string) => {
+    stepTo(NEW_TASK);
     desk.openTask(NEW_TASK);
     select(null);
     if (tab !== undefined) projectDesk.choose(path, tab);
     projectDesk.enlarge(path);
     if (webTabs.of(ofProject(path)).shown === null) projectDesk.focus(path);
   };
+  const projectOnShow = shown?.kind === 'task' ? projects?.open.find(({ path }) => isSameProject(path, shown.task.repository))?.path : undefined;
   /** The page a task starts on, with the cursor in its sentence. */
-  const startNew = (path?: string) => {
+  const startNew = (pressed?: string) => {
+    // With no project pressed it is meant for the one of the work on show, unless a sentence already waits for another.
+    const path = pressed ?? (box.text.trim() === '' ? projectOnShow : undefined);
     if (path !== undefined && path !== (meantProject ?? root)) desk.editBox(NEW_TASK, { project: path, branch: null, startsFrom: null, goesOnWith: null, account: null, place: null, model: null, rules: null, preview: null, newBranch: null, refusal: null });
+    stepTo(NEW_TASK);
     projectDesk.enlarge(null);
     desk.openTask(NEW_TASK);
     select(null);
@@ -325,7 +335,9 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const open = (row: WorkRow) => {
     if (row.kind === 'session') {
       const tab = tabOf(row.session);
-      return tab === null ? select(row.session) : openProject(tab.project, tab.id);
+      if (tab !== null) return openProject(tab.project, tab.id);
+      stepTo(row.key);
+      return select(row.session);
     }
     show(row);
     // What waits for the person stands in its agent's tab.
