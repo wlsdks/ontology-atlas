@@ -357,6 +357,7 @@ started-work = { path = "crates/started-work" }
 # The conversations an earlier Atlas held through the adapter: `compositions/task_asks` lists them.
 session-reading = { path = "crates/session-reading" }
 task-changes = { path = "crates/task-changes" }
+ticket-ties = { path = "crates/ticket-ties" }
 # What the app asks a language model, the log of it and the keys: `lib.rs` lends the updater its GET.
 model-calls = { path = "crates/model-calls" }
 # The folders a person opened to Atlas, and every read and write of a file in one. `lib.rs` names it

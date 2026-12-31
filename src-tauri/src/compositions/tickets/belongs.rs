@@ -33,7 +33,7 @@ fn is_missing(scope: &Scope, missing: &[String]) -> bool {
 }
 
 /// A moved file lies in a place by the name it has or the one it had.
-fn is_in(scope: &Scope, file: &Changed, belongs: Option<&Belonging>) -> bool {
+pub(super) fn is_in(scope: &Scope, file: &Changed, belongs: Option<&Belonging>) -> bool {
     match scope {
         Scope::LostConcept(_) => false,
         Scope::Path(_) => file.names.iter().any(|name| scope.covers(name)),

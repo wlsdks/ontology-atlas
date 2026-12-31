@@ -5,11 +5,14 @@ use std::path::Path;
 use atlas_contract::Moment;
 use confined_files::ProbeFolder;
 use hardened_git::{CommitId, GitRunError};
-use work_tickets::{Found, Landed, LeftLine, NotWritten, Scope, Ticket, TicketNumber, TicketStore};
+use work_tickets::{
+    Found, Landed, LeftLine, Mention, NotWritten, Ticket, TicketNumber, TicketStore,
+};
 
 use crate::changes::{Between, Pair, between};
 use crate::kept::{Book, Entry, Shelf, Stamp};
 use crate::kind::{FileKind, file_kind};
+use crate::place::{Meant, meant};
 
 /// A file of the repository, by its name at the time of the change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -28,14 +31,14 @@ pub enum Changed {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Wider {
     pub at: Moment,
-    pub places: Vec<Scope>,
+    pub places: Vec<Meant>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tie {
     pub number: TicketNumber,
     /// Where it was meant to change the repository, as it was first written.
-    pub first_scope: Vec<Scope>,
+    pub first_scope: Vec<Meant>,
     /// What was added to that later.
     pub wider: Vec<Wider>,
     pub from: Vec<LeftLine>,
@@ -307,13 +310,13 @@ fn tie_of(ticket: Ticket, before: Option<Tie>) -> Tie {
         .filter(is_same)
         .map(|before| before.changed)
         .filter(|changed| matches!(changed, Changed::Files(_)));
-    let wider = ticket.widened.into_iter().map(|more| Wider {
+    let wider = ticket.widened.iter().map(|more| Wider {
         at: more.at,
-        places: more.may_change,
+        places: meant(&ticket, Mention::Widened(more.at), &more.may_change),
     });
     Tie {
         number: ticket.number,
-        first_scope: ticket.may_change,
+        first_scope: meant(&ticket, Mention::Plan, &ticket.may_change),
         wider: wider.collect(),
         from: ticket.from,
         began: ticket.began,

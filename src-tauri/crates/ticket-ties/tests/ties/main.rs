@@ -49,7 +49,7 @@ fn what_a_squash_and_a_rebase_landed_is_told_by_the_tickets_own_commits() {
     assert_eq!(files(&ties, first), ["src/more.ts", "src/one.ts"]);
     assert_eq!(files(&ties, second), ["src/two.ts"]);
     assert_eq!(first.landed.as_ref().unwrap().commit, squash);
-    assert_eq!(first.first_scope[0].text(), "src/one.ts");
+    assert_eq!(first.first_scope[0].scope.text(), "src/one.ts");
 }
 
 #[test]
@@ -233,7 +233,7 @@ fn two_repositories_and_two_worktrees_of_one() {
         },
     );
     assert_eq!(others.unwrap().tickets.len(), 2);
-    let kept = std::fs::read_dir(one.cache().join("ticket-ties/1")).unwrap();
+    let kept = std::fs::read_dir(one.cache().join("ticket-ties/2")).unwrap();
     assert_eq!(kept.count(), 2);
 }
 
@@ -244,12 +244,66 @@ fn a_repository_without_tickets_leaves_no_file() {
     assert!(!shop.cache().exists());
 }
 
+/// Of `work-tickets`' own form: the slug, its uid and, of a widening, its time.
+const CARD: &str = "01890f3e-7b5d-4c0a-8f14-123456789abc";
+const COINS: &str = "11890f3e-7b5d-4c0a-8f14-123456789abc";
+
+#[test]
+fn which_concept_a_place_meant_is_kept_with_it() {
+    let shop = Shop::new();
+    shop.ticket(1, &["capabilities/pay", "src/"], Commits::default());
+    let widened = "2026-12-29T15:00:00Z";
+    let text = std::fs::read_to_string(shop.file_of(1)).unwrap();
+    let uids = format!(
+        "concept_uids:\n  - capabilities/pay {CARD}\n  - capabilities/pay {COINS} {widened}\n---\n# Work"
+    );
+    let text = text.replacen("---\n# Work", &uids, 1)
+        + &format!("\n## Widened\n\n- {widened} `capabilities/pay`: the coins too\n");
+    std::fs::write(shop.file_of(1), text).unwrap();
+    for reads in [1, 0] {
+        let (ties, read) = shop.ties_and_reads();
+        let tie = &ties.tickets[0];
+        let uids = |places: &[ticket_ties::Meant]| -> Vec<Option<String>> {
+            places.iter().map(|place| place.uid.clone()).collect()
+        };
+        assert_eq!(uids(&tie.first_scope), [Some(CARD.to_string()), None]);
+        assert_eq!(uids(&tie.wider[0].places), [Some(COINS.to_string())]);
+        assert_eq!(read, reads);
+    }
+}
+
+#[test]
+fn what_every_build_kept_of_a_repository_goes_and_of_another_one_stays() {
+    let (shop, other) = (Shop::new(), Shop::new());
+    shop.ticket(1, &["src/"], Commits::default());
+    other.ticket(1, &["src/"], Commits::default());
+    shop.ties();
+    let watch = ticket_ties::Watch {
+        stop: &|| false,
+        progress: &|_| {},
+    };
+    ticket_ties::read(&other.store(), &shop.cache(), &watch).unwrap();
+    let shared = shop.store().shared().to_path_buf();
+    let name = confined_files::sha256_hex(shared.to_string_lossy().as_bytes());
+    let file = |format: &str| {
+        let folder = shop.cache().join("ticket-ties").join(format);
+        folder.join(format!("{}.json", &name[..32]))
+    };
+    std::fs::create_dir(shop.cache().join("ticket-ties/1")).unwrap();
+    std::fs::copy(file("2"), file("1")).unwrap();
+    ticket_ties::forget(&shop.cache(), &shared).unwrap();
+    assert!(!file("1").exists() && !file("2").exists());
+    let left = std::fs::read_dir(shop.cache().join("ticket-ties/2")).unwrap();
+    assert_eq!(left.count(), 1);
+    ticket_ties::forget(&shop.root.path().join("no cache"), &shared).unwrap();
+}
+
 #[test]
 fn a_newer_ticket_ties_file_is_kept_as_it_is() {
     let shop = Shop::new();
     shop.ticket(1, &["src/"], Commits::default());
     shop.ties();
-    let newer = "{\"format\":2,\"what\":\"only a newer Atlas knows\"}";
+    let newer = "{\"format\":3,\"what\":\"only a newer Atlas knows\"}";
     std::fs::write(shop.kept_file(), newer).unwrap();
     let ties = shop.watched(&|| false, &|_| {}).unwrap();
     assert_eq!(ties.tickets.len(), 1);

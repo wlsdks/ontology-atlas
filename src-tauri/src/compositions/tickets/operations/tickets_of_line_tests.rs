@@ -1,0 +1,69 @@
+use serde_json::{Value, json};
+
+use crate::compositions::tickets::outside_scope::planted_tests::{
+    Merged, concept, folder, planted,
+};
+use crate::compositions::tickets::shop_tests::Shop;
+
+fn numbers(told: &Value) -> Vec<&str> {
+    let rows = told["rows"].as_array().unwrap().iter();
+    rows.map(|row| row["row"]["number"].as_str().unwrap()).collect()
+}
+
+/// Adds to ticket `number` that its scope was widened to `place`.
+fn widened(shop: &Shop, number: usize, place: &str, why: &str) {
+    let file = shop.file_of_ticket(number);
+    let mut text = std::fs::read_to_string(&file).unwrap();
+    if !text.contains("## Widened") {
+        text += "\n## Widened\n\n";
+    }
+    text += &format!("- 2026-01-0{number}T10:00:00Z `{place}`: {why}\n");
+    std::fs::write(file, text).unwrap();
+}
+
+#[test]
+fn a_line_has_its_tickets_and_the_words_of_those_that_were_widened_into_it() {
+    let shop = Shop::with_background();
+    planted(&shop, "src/pay/", &[]);
+    shop.maps(&[("capabilities/hooks", "path: api/webhooks/in.ts")]);
+    widened(&shop, 1, "api/", "the hook reads it");
+    widened(&shop, 2, "docs/", "the words too");
+    widened(&shop, 3, "capabilities/hooks", "it calls back");
+    widened(&shop, 3, "lib/", "a name");
+    let told = shop.of_line(&folder("src/pay"), &concept("capabilities/hooks"), 0);
+    assert_eq!(numbers(&told), ["T-6", "T-5", "T-4", "T-3", "T-2", "T-1"]);
+    let counts = [&told["changed"], &told["of"], &told["widened"]];
+    assert_eq!(counts, [&json!(6), &json!(10), &json!(2)], "{told}");
+    let reasons = told["reasons"].as_array().unwrap().iter();
+    let reasons: Vec<Value> = reasons.map(|one| json!([one["ticket"], one["why"]])).collect();
+    let expected = json!([["T-3", "it calls back"], ["T-1", "the hook reads it"]]);
+    assert_eq!(json!(reasons), expected);
+    assert_eq!(told["rows"][0]["row"]["state"], "merged");
+    assert_eq!(told["hasMore"], false);
+}
+
+#[test]
+fn the_tickets_of_a_line_come_fifty_at_a_time_and_a_part_nobody_left_for_has_none() {
+    let shop = Shop::with_background();
+    let change = shop.change(&["src/pay/till.ts", "api/webhooks/in.ts"]);
+    for number in 1..=60 {
+        let merged = Merged {
+            scope: &["src/pay/"],
+            change: &change,
+            days: 1,
+            uids: &[],
+        };
+        shop.merged(number, &merged);
+    }
+    shop.maps(&[]);
+    let (pay, hooks) = (folder("src/pay"), folder("api/webhooks"));
+    let first = shop.of_line(&pay, &hooks, 0);
+    assert_eq!((numbers(&first).len(), &first["hasMore"]), (50, &json!(true)));
+    assert_eq!(numbers(&first)[0], "T-60");
+    let rest = shop.of_line(&pay, &hooks, 50);
+    assert_eq!((numbers(&rest).len(), &rest["hasMore"]), (10, &json!(false)));
+    let none = shop.of_line(&hooks, &pay, 0);
+    assert_eq!((&none["changed"], &none["of"]), (&json!(0), &json!(0)));
+    let gone = shop.of_line(&pay, &concept("capabilities/none"), 0);
+    assert_eq!((&gone["changed"], &gone["of"]), (&json!(0), &json!(60)));
+}

@@ -1,10 +1,24 @@
+use std::cmp::Reverse;
+use std::collections::HashMap;
 use std::convert::Infallible;
+use std::sync::Arc;
 use std::time::Duration;
 
-use atlas_contract::{Budget, Count, Fetch, Fetches, Halt, Moment, Operation, Subject, Text, wire};
+use atlas_contract::{
+    Budget, Count, Fetch, Fetches, Halt, Late, Moment, Operation, Subject, Text, wire,
+};
+use ticket_ties::{Progress, Ties};
+use work_tickets::TicketStore;
 
-use crate::compositions::tickets::reads::Reads;
+use crate::compositions::tickets::held::Read;
+use crate::compositions::tickets::outside_scope::compared::{Compared, Lately, PlaceId};
+use crate::compositions::tickets::outside_scope::often::{
+    DAYS, LINES_NAMED, Line, Standing, TICKETS_SHOWN, standing,
+};
+use crate::compositions::tickets::outside_scope::ties_read::NotYet;
+use crate::compositions::tickets::reads::{Reads, Tops, now_ms};
 use crate::compositions::tickets::row::{LONGEST_PATH, TicketsUnread};
+use crate::compositions::tickets::rows::count;
 use crate::compositions::work_changes::operations::{AskedMap, MapRead};
 
 pub(crate) struct TicketsOutsideScope;
@@ -162,14 +176,167 @@ impl Fetch for TicketsOutsideScope {
     }
 }
 
+
+impl TicketsReadSoFar {
+    pub(crate) fn of(progress: Progress) -> Self {
+        Self {
+            read: count(progress.read),
+            of: count(progress.of),
+        }
+    }
+}
+
+/// What both questions about the scopes rest on.
+pub(super) struct Ground {
+    pub(super) store: TicketStore,
+    pub(super) tops: Tops,
+    pub(super) ties: Arc<Ties>,
+    pub(super) open_tickets: usize,
+}
+
+impl Reads {
+    /// Git is asked for the tickets as every list asks it, so what it said of a new merge is written by the
+    /// same look.
+    pub(super) fn ground(
+        &self,
+        folder: &str,
+        budget: &Budget,
+    ) -> Result<Result<Ground, NotYet>, Late> {
+        let told = self.with_present(folder, budget, |asked, present, talks| {
+            let tickets = present.tickets().into_iter();
+            let open = tickets.filter(|ticket| present.stands(ticket, talks).state.is_open());
+            Ok(Ground {
+                store: asked.store.clone(),
+                tops: present.tops(&asked.store),
+                open_tickets: open.count(),
+                ties: self.ties(asked)?,
+            })
+        })?;
+        Ok(told.unwrap_or_else(|why| Err(NotYet::Unread(why))))
+    }
+}
+
 impl Fetches<TicketsOutsideScope> for Reads {
     fn fetch(
         &self,
-        _: TicketsOutsideScopeInput,
-        _: &Budget,
+        input: TicketsOutsideScopeInput,
+        budget: &Budget,
     ) -> Result<TicketsOutsideScopeOutput, Halt<Infallible>> {
-        Ok(TicketsOutsideScopeOutput::Unread {
-            why: TicketsUnread::Unreadable,
-        })
+        let ground = match self.ground(input.repository_path.as_str(), budget)? {
+            Ok(ground) => ground,
+            Err(NotYet::Reading(progress)) => {
+                return Ok(TicketsOutsideScopeOutput::Reading {
+                    progress: TicketsReadSoFar::of(progress),
+                });
+            }
+            Err(NotYet::Unread(why)) => return Ok(TicketsOutsideScopeOutput::Unread { why }),
+        };
+        let (map, ties) = (input.map.as_ref(), &ground.ties);
+        let Ok(compared) = Compared::of(ties, self, map, &ground.tops, now_ms()) else {
+            return Ok(TicketsOutsideScopeOutput::MapMoved);
+        };
+        budget.left()?;
+        Ok(told(&ground, &compared))
     }
 }
+
+fn told(ground: &Ground, compared: &Compared<'_>) -> TicketsOutsideScopeOutput {
+    let counted = compared.counted();
+    let standing = standing(compared.merged(), &counted);
+    let lines = match &standing {
+        Standing::Lines(lines) => lines.as_slice(),
+        _ => &[],
+    };
+    let mut parts: HashMap<PlaceId, (usize, usize)> = HashMap::new();
+    for (place, tickets) in &counted.meant_for {
+        parts.entry(*place).or_default().0 = *tickets;
+    }
+    for place in lines.iter().flat_map(|line| [line.from, line.to]) {
+        parts.entry(place).or_default().1 += 1;
+    }
+    let mut parts: Vec<(PlaceId, (usize, usize))> = parts.into_iter().collect();
+    parts.sort_unstable_by_key(|(place, (tickets, _))| (Reverse(*tickets), *place));
+    let parts = parts.into_iter().map(|(place, (tickets, lines))| Part {
+        place: compared.place(place),
+        tickets: count(tickets),
+        lines: count(lines),
+    });
+    TicketsOutsideScopeOutput::Told {
+        basis: Basis {
+            days: Count::of(DAYS.unsigned_abs()),
+            merged: count(compared.lately.len()),
+            compared: count(compared.compared().count()),
+            without_scope: count(compared.without_scope()),
+            needs_map: count(compared.needing_a_map()),
+            not_readable: count(compared.not_readable()),
+            open_tickets: count(ground.open_tickets),
+            last_merged_at: compared.last_merged_at,
+        },
+        parts: parts.collect(),
+        standing: told_as(&standing, ground, compared),
+        map: compared.map,
+        is_kept: ground.ties.not_kept.is_none(),
+    }
+}
+
+fn told_as(
+    standing: &Standing<PlaceId>,
+    ground: &Ground,
+    compared: &Compared<'_>,
+) -> ScopesStand {
+    let line = |line: &Line<PlaceId>| ScopeLine {
+        from: compared.place(line.from),
+        to: compared.place(line.to),
+        changed: count(line.changed),
+        of: count(line.of),
+    };
+    match standing {
+        Standing::NoneMerged => ScopesStand::NoneMerged,
+        Standing::NoneLately => ScopesStand::NoneLately,
+        Standing::TooManyWithoutScope => ScopesStand::TooManyWithoutScope,
+        Standing::NoLine => ScopesStand::NoLine,
+        Standing::Few => {
+            let last = compared.lately.iter().take(TICKETS_SHOWN);
+            ScopesStand::Few {
+                tickets: last
+                    .map(|ticket| merged_ticket(ticket, ground, compared))
+                    .collect(),
+            }
+        }
+        Standing::Lines(lines) => {
+            let (named, weaker) = lines.split_at(lines.len().min(LINES_NAMED));
+            ScopesStand::Lines {
+                lines: named.iter().map(line).collect(),
+                weaker: weaker.iter().map(line).collect(),
+            }
+        }
+    }
+}
+
+const MOST_PLACES: usize = 20;
+
+fn merged_ticket(ticket: &Lately<'_>, ground: &Ground, compared: &Compared<'_>) -> MergedTicket {
+    let read = Read::of(&ground.store, ticket.number());
+    let title = read.as_ref().and_then(Read::ticket);
+    let parts = &ticket.parts;
+    let is_outside = |place: &PlaceId| parts.outside.contains(place);
+    let inside = parts.changed.iter().filter(|place| !is_outside(place));
+    let went_to = parts.outside.iter().chain(inside).take(MOST_PLACES);
+    let went_to = went_to.map(|place| WentTo {
+        place: compared.place(*place),
+        is_outside: is_outside(place),
+    });
+    MergedTicket {
+        number: ticket.number().to_string(),
+        title: title.map_or_default(|ticket| ticket.title.clone()),
+        landed_at: ticket.landed_at,
+        meant_for: (parts.meant_for.iter())
+            .map(|place| compared.place(*place))
+            .collect(),
+        went_to: ticket.is_readable().then(|| went_to.collect()),
+    }
+}
+
+#[cfg(test)]
+#[path = "tickets_outside_scope_tests.rs"]
+mod tests;

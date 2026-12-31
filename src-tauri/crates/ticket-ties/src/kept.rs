@@ -16,7 +16,7 @@ use crate::read::{Changed, FileId, Tie, Wider};
 
 const FOLDER: &str = "ticket-ties";
 /// Also the name of this build's folder, so a build of another format keeps its own files.
-const FORMAT: u32 = 1;
+const FORMAT: u32 = 2;
 /// Some forty times what 30,000 tickets take.
 const MOST_BYTES: u64 = 512 * 1024 * 1024;
 
@@ -52,13 +52,9 @@ pub(crate) struct Shelf {
 impl Shelf {
     /// The book of the repository whose Git folder is `shared`, empty where none is kept or it is no good.
     pub(crate) fn open(cache: &Path, shared: &Path) -> io::Result<(Self, Book)> {
-        let repository = confined_files::real_path(shared)?
-            .to_string_lossy()
-            .into_owned();
-        let mut name = confined_files::sha256_hex(repository.as_bytes());
-        name.truncate(32);
+        let repository = named(shared)?;
         let folder = cache.join(FOLDER).join(FORMAT.to_string());
-        let file = folder.join(format!("{name}.json"));
+        let file = folder.join(file_name(&repository));
         let read = || {
             confined_files::read_stored_within(&file, "format", FORMAT, MOST_BYTES, |bytes| {
                 book_in(bytes, &repository)
@@ -94,6 +90,34 @@ impl Shelf {
             Err(error) => Err(error.into()),
         }
     }
+}
+
+/// Deletes what every build kept of the repository whose Git folder is `shared`, which may be gone.
+pub fn forget(cache: &Path, shared: &Path) -> io::Result<()> {
+    let repository = named(shared).unwrap_or_else(|_| shared.to_string_lossy().into_owned());
+    let name = file_name(&repository);
+    let formats = match std::fs::read_dir(cache.join(FOLDER)) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        formats => formats?,
+    };
+    for format in formats {
+        match std::fs::remove_file(format?.path().join(&name)) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn named(shared: &Path) -> io::Result<String> {
+    let real = confined_files::real_path(shared)?;
+    Ok(real.to_string_lossy().into_owned())
+}
+
+fn file_name(repository: &str) -> String {
+    let mut name = confined_files::sha256_hex(repository.as_bytes());
+    name.truncate(32);
+    format!("{name}.json")
 }
 
 #[derive(Serialize, Deserialize)]

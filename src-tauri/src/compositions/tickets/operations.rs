@@ -5,12 +5,11 @@ mod generated_types_tests;
 
 pub(super) use ticket_open::{ChangedIn, LinesChanged, PlaceChanged, TicketFile};
 pub(super) use tickets_list::{KeepsBeingLeft, LeftGroup, LeftLine};
-pub(super) use tickets_outside_scope::{
-    Basis, MergedTicket, Part, PartPlace, ScopeLine, ScopesStand, TicketsReadSoFar, WentTo,
-};
+pub(super) use tickets_outside_scope::PartPlace;
 #[cfg(test)]
 pub(super) use {
-    ticket_open::TicketOpen, tickets_list::TicketsList, tickets_rule::TicketsRule,
+    ticket_open::TicketOpen, tickets_list::TicketsList, tickets_of_line::TicketsOfLine,
+    tickets_outside_scope::TicketsOutsideScope, tickets_rule::TicketsRule,
     tickets_search::TicketsSearch, tickets_stamp::TicketsStamp,
 };
 

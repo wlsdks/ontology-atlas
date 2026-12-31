@@ -15,5 +15,7 @@ mod kind;
 mod place;
 mod read;
 
+pub use kept::forget;
 pub use kind::{FileKind, file_kind};
+pub use place::Meant;
 pub use read::{Changed, FileId, NotRead, Progress, Tie, Ties, Watch, Wider, read};
