@@ -34,9 +34,15 @@ export function useLineDrag({ axis, keys, nodes, gapPx, onArrange }: {
   /** The press that ends a drag is no press on what was dragged. */
   const wasDragged = useRef(false);
   const [dragged, setDragged] = useState<Dragged | null>(null);
+  /** What the last move said: the button may be let go before that move is drawn. */
+  const latest = useRef<Dragged | null>(null);
+  const tell = (next: Dragged | null) => {
+    latest.current = next;
+    setDragged(next);
+  };
   const cancel = () => {
     held.current = null;
-    setDragged(null);
+    tell(null);
   };
   useEscapeLayer({ open: dragged !== null, onEscape: cancel });
   // One that comes or goes under the hand moves the others, and the places measured at the press are no longer theirs.
@@ -44,6 +50,7 @@ export function useLineDrag({ axis, keys, nodes, gapPx, onArrange }: {
   useLayoutEffect(() => {
     if (held.current === null) return;
     held.current = null;
+    latest.current = null;
     setDragged(null);
   }, [line]);
 
@@ -78,7 +85,7 @@ export function useLineDrag({ axis, keys, nodes, gapPx, onArrange }: {
       // The button was let go where nothing told of it.
       if (event.buttons === 0) return cancel();
       const wanted = along(event) - press.startPx;
-      if (dragged === null && Math.abs(wanted) < SLACK_PX) return;
+      if (latest.current === null && Math.abs(wanted) < SLACK_PX) return;
       const own = press.boxes.find((box) => box.key === press.key);
       const first = press.boxes[0];
       const last = press.boxes.at(-1);
@@ -91,16 +98,17 @@ export function useLineDrag({ axis, keys, nodes, gapPx, onArrange }: {
         return box.from < own.from ? middle <= own.from + byPx : middle < own.to + byPx;
       };
       const to = press.boxes.filter((box) => box !== own && isBefore(box)).length;
-      setDragged({ key: press.key, byPx, to, stepPx: own.to - own.from + (typeof gapPx === 'number' ? gapPx : gapPx(press.key)) });
+      tell({ key: press.key, byPx, to, stepPx: own.to - own.from + (typeof gapPx === 'number' ? gapPx : gapPx(press.key)) });
     },
     onPointerUp: () => {
       held.current = null;
-      if (dragged === null) return;
-      if (dragged.to !== at(dragged.key)) {
-        const others = keys.filter((one) => one !== dragged.key);
-        onArrange(others.toSpliced(dragged.to, 0, dragged.key), dragged.key);
+      const moved = latest.current;
+      if (moved === null) return;
+      if (moved.to !== at(moved.key)) {
+        const others = keys.filter((one) => one !== moved.key);
+        onArrange(others.toSpliced(moved.to, 0, moved.key), moved.key);
       }
-      setDragged(null);
+      tell(null);
     },
     onPointerCancel: cancel,
     onLostPointerCapture: cancel,
