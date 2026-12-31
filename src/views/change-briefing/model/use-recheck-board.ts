@@ -10,12 +10,14 @@ import { gitRecheckCauses, gitRecheckCommit, gitRecheckState, gitRecheckUndo, gi
 import { readTauriVaultText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import type { ProposedEdit } from '@/features/library-rounds';
 import type { Recheck, RecheckRow } from './recheck';
 import { movedPartOf, rowChanges, type RowChanges } from './recheck-changes';
 import { canMarkStillTrue, changesBehind, commitsBehind, rowKey, rowScope, rowStand, triageRecheck, withReturned, type RecheckCauseInfo, type RecheckTriage } from './recheck-triage';
 import { detailOf, documentPath, settleStillTrue, undoStillTrue, type SettleBridge } from './recheck-settle';
 import { useTurnWait } from '@/shared/lib/git/repository/turn-wait';
 import { useRecheckDesk, type BoardNotice, type DeskState, type PressPlace, type RecheckDesk, type StandingRow } from './recheck-desk';
+import { forgetOwnWords } from './own-words';
 import { forgetCorrection } from './use-corrections';
 import { domainTitles } from './use-change-digest';
 import { useStaleNotes } from './use-stale-notes';
@@ -53,11 +55,15 @@ export interface RecheckBoard {
   canWrite: boolean;
   /** Why Git would refuse a mark now, asked before any press: the remote's default branch is checked out, or Git cannot commit. */
   hold: RecheckGitState['hold'];
+  /** Where marks go while the default branch is checked out, and the documents answered there. */
+  aside: NonNullable<RecheckGitState['aside']> | null;
   /** The documents, by slug, with an edit Git has not committed: a mark cannot be committed beside it. */
   uncommitted: ReadonlySet<string>;
   /** The rows have stood as they are for long enough to be read. Until then `settle` and `check` do nothing. */
   steady: boolean;
   settle: (scope: string, rows: readonly RecheckRow[], place: PressPlace) => void;
+  /** Writes `edits` into the row's document and marks it, in one commit. */
+  correct: (row: RecheckRow, edits: readonly ProposedEdit[], place: PressPlace) => void;
   /** Takes back the press `id` names, and no other of its row or group. */
   undo: (id: string) => void;
   /** Writes the person's review of the row's document; `message` says what that changes here. */
@@ -268,19 +274,21 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
 
   const look = useGitLook();
   const [hold, setHold] = useArrivalMemory<RecheckGitState['hold']>(`${rootPath ?? identity}:recheck-hold`, null);
-  const canMark = useMemo(() => recheck.groups.some((group) => group.rows.some(canMarkStillTrue)), [recheck]);
+  const [aside, setAside] = useArrivalMemory<RecheckBoard['aside']>(`${rootPath ?? identity}:recheck-aside`, null);
   // A branch switched outside Atlas is found by the next look at Git, which the window's return makes.
   useEffect(() => {
-    if (!bridge || !canMark || isPastLook(look)) return;
+    if (!bridge || isPastLook(look)) return;
     let live = true;
     // Unanswered, the last answer stands, and a press asks Git again before it commits.
     void bridge.state().then((state) => {
-      if (live && state) setHold(state.hold);
-    });
+      if (!live || !state) return;
+      setHold(state.hold);
+      setAside(state.aside ?? null);
+    }, () => undefined);
     return () => {
       live = false;
     };
-  }, [bridge, canMark, look, setHold]);
+  }, [bridge, look, setAside, setHold]);
   // By its names: a running correction is told of at each step, and Git need not be asked at each.
   const markableNames = useMemo(() => [...new Set([...recheck.groups.flatMap((group) => group.rows), ...corrected].filter(canMarkStillTrue).map((row) => row.docSlug!))].sort().join('\0'), [corrected, recheck]);
   const markable = useMemo(() => (markableNames === '' ? [] : markableNames.split('\0')), [markableNames]);
@@ -316,7 +324,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
     };
   }, [bridge, desk, doubted, look]);
 
-  const settle = useCallback((scope: string, rows: readonly RecheckRow[], place: PressPlace) => {
+  const settle = useCallback((scope: string, rows: readonly RecheckRow[], place: PressPlace, edits?: readonly ProposedEdit[]) => {
     if (!bridge || !steadyNow.current) return;
     void run(desk, scope, async () => {
       const settled = new Set(settledRowsOf(desk.read().presses).map(rowStand));
@@ -341,7 +349,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       const byKey = new Map(waiting.map((row) => [rowKey(row), row]));
       const targets = waiting.map((row) => {
         const part = known.get(rowStand(row))?.part;
-        return { key: rowKey(row), docSlug: row.docSlug!, seen: part?.isListed ? part : null };
+        return { key: rowKey(row), docSlug: row.docSlug!, seen: part?.isListed ? part : null, ...(edits ? { edits } : {}) };
       });
       const id = newPassId();
       const outcome = await settleStillTrue(bridge, targets, id);
@@ -349,14 +357,18 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       const named = (keys: readonly string[]) => rowsBy(keys).map((row) => row.name);
       if (outcome.kind === 'settled') {
         const listed = rowsBy(outcome.press.rows.map((row) => row.key));
-        const press = { ...outcome.press, names: listed.map((row) => row.name), rewritten: named(outcome.rewritten), diskDiffers: named(outcome.diskDiffers), listed, scope, place };
-        for (const row of listed) forgetCorrection(rootPath, row.docSlug!);
+        const press = { ...outcome.press, names: listed.map((row) => row.name), rewritten: named(outcome.rewritten), diskDiffers: named(outcome.diskDiffers), listed, scope, place, isCorrected: edits !== undefined };
+        for (const row of listed) {
+          forgetCorrection(rootPath, row.docSlug!);
+          forgetOwnWords(rootPath, row.docSlug!);
+        }
+        lookAtGitAgain();
         const answered = new Set(listed.map(rowScope));
         desk.change((now) => ({
           presses: { ...now.presses, [id]: press },
           hidden: new Set([...now.hidden, ...listed.map(rowStand)]),
           returned: now.returned.filter((row) => !answered.has(rowScope(row))),
-          notices: Object.fromEntries(Object.entries(now.notices).filter(([of]) => !answered.has(of))),
+          notices: Object.fromEntries(Object.entries(now.notices).filter(([of, notice]) => !answered.has(of) && notice.kind !== 'nothing-to-undo')),
         }));
       }
       if (outcome.kind === 'settled' || outcome.kind === 'edited') {
@@ -364,6 +376,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
         tell(desk, scope, outcome.edited.length + unread.length > 0 ? { kind: 'edited', keys: outcome.edited, unread } : null);
         if (outcome.uncommitted.length > 0) setUncommitted((before) => new Set([...before, ...rowsBy(outcome.uncommitted).map((row) => row.docSlug!)]));
         for (const kind of ['uncommitted', 'unmarkable'] as const) for (const row of rowsBy(outcome[kind])) tell(desk, rowScope(row), { kind, name: row.name });
+        for (const row of rowsBy(outcome.awaitsMerge)) tell(desk, rowScope(row), { kind: 'awaits-merge', name: row.name });
         for (const row of rowsBy(outcome.moved)) tell(desk, rowScope(row), { kind: 'code-moved', name: row.name });
         if (outcome.offBranch.length > 0) tell(desk, scope, { kind: 'head-moved' });
         const fellBehind = new Set(rowsBy([...outcome.moved, ...outcome.offBranch, ...outcome.edited]).map(rowStand));
@@ -377,6 +390,8 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
     });
   }, [bridge, desk, listedNow, rootPath, setHold, steadyNow]);
 
+  const correct = useCallback<RecheckBoard['correct']>((row, edits, place) => settle(rowScope(row), [row], place, edits), [settle]);
+
   const undo = useCallback((id: string) => {
     if (!bridge) return;
     void run(desk, id, async () => {
@@ -384,6 +399,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       if (!press) return;
       const outcome = await undoStillTrue(bridge, press);
       if (outcome.kind !== 'undone') {
+        if (outcome.kind === 'nothing-to-undo') desk.change((now) => ({ presses: without(now.presses, id) }));
         tell(desk, id, outcome.kind === 'held' ? { ...outcome, kind: 'undo-held' } : outcome.kind === 'refused' ? { ...outcome, kind: 'undo-refused' } : outcome);
         return;
       }
@@ -399,6 +415,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
         hidden: new Set([...now.hidden].filter((stand) => !taken.has(stand))),
         presses: left.length > 0 ? { ...now.presses, [id]: rest } : without(now.presses, id),
       }));
+      lookAtGitAgain();
       tell(desk, id, null);
     });
   }, [bridge, desk]);
@@ -429,5 +446,5 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
     return { ...notices, ...Object.fromEntries([...busy].map((scope) => [scope, { kind: 'waits', behind: wait.behind } as const])) };
   }, [busy, notices, wait]);
 
-  return { triage, settled: settledAway + reviewedAway, check, uncheckOf, checking: reviews.busy, readingCauses: readingCauses || readingStanding, ungrouped: (readingCauses && causeMap.size === 0) || (readingStanding && listedParts.size + unanswered.size === 0), causesUnread, areaOf, changesOf, presses, notices: shownNotices, busy, awaiting, canWrite: bridge !== null, hold, uncommitted, steady, settle, undo };
+  return { triage, settled: settledAway + reviewedAway, check, uncheckOf, checking: reviews.busy, readingCauses: readingCauses || readingStanding, ungrouped: (readingCauses && causeMap.size === 0) || (readingStanding && listedParts.size + unanswered.size === 0), causesUnread, areaOf, changesOf, presses, notices: shownNotices, busy, awaiting, canWrite: bridge !== null, hold, aside, uncommitted, steady, settle, correct, undo };
 }

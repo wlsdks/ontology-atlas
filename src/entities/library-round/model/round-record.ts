@@ -282,9 +282,21 @@ function canonicalPlace(place: RoundPlace): Record<string, unknown> {
       };
 }
 
-export function roundFingerprint(round: ScheduleRecord): string {
+/**
+ * Rises when Atlas does more in a recheck than the person allowed: from 2 it also runs on the default
+ * branch, whose marks it commits to a branch of its own, and has a second agent read each correction.
+ */
+const RECHECK_DOES = 2;
+
+export const roundFingerprint = (round: ScheduleRecord): string => fingerprintAt(round, round.kind === 'recheck' ? RECHECK_DOES : 1);
+
+/** Whether `allowed` is this recheck word for word, given while Atlas did less in one. */
+export const isAllowedForLess = (round: ScheduleRecord, allowed: string): boolean =>
+  round.kind === 'recheck' && Array.from({ length: RECHECK_DOES - 1 }, (_, index) => index + 1).some((does) => fingerprintAt(round, does) === allowed);
+
+function fingerprintAt(round: ScheduleRecord, does: number): string {
   return JSON.stringify({
-    v: 1,
+    v: does,
     kind: round.kind,
     cadence: canonicalCadence(round.cadence),
     onStale: round.onStale ?? null,

@@ -6,7 +6,7 @@ import { useIsScreenOnShow } from '@/shared/lib/navigation/use-is-screen-on-show
 
 import { isMappingActive, type MappingRun } from './mapping-run';
 import { isMeaningActive, type MeaningProgress } from './meaning-run';
-import { isScheduledActive, type ScheduledRun } from './scheduled-run';
+import { isScheduledActive, stageOf, type ScheduledRun, type ScheduledStage } from './scheduled-run';
 import { elapsedMs, isRunActive, type WorkRun } from './work-run';
 import { isLibraryTurn, isTurnActive, type TurnRun } from './turn-run';
 import type { SeatRun, WorkRunSnapshot } from './run-snapshot';
@@ -30,7 +30,7 @@ function holdsSeat(entry: SeatRun, snapshot: WorkRunSnapshot): boolean {
   if (entry.kind === 'meaning') return entry.run.folder === snapshot.folder && !snapshot.meaningStage;
   return entry.kind === 'check'
     ? snapshot.stageFolder !== entry.run.folder
-    : !snapshot.automationsShown && entry.run.folder === snapshot.folder;
+    : snapshot.scheduledStage !== stageOf(entry.run) && entry.run.folder === snapshot.folder;
 }
 
 /** An asking run whose own request a screen shows and answers: its card steps aside. A run whose key is not known stays. */
@@ -143,16 +143,16 @@ export function useScheduledRuns(): ScheduledRun[] {
 }
 
 /**
- * Registers Automations as the stage of every scheduled run while it is mounted; a run that ends
- * while a navigation is leaving Automations keeps its card for the next screen.
+ * Registers `stage` as the screen of its runs while it is mounted; a run that ends
+ * while a navigation is leaving it keeps its card for the next screen.
  */
-export function useAutomationsStage(shown: boolean) {
+export function useScheduledStage(stage: ScheduledStage, shown: boolean) {
   const isScreenOnShow = useIsScreenOnShow();
   useEffect(() => {
     if (!shown) return;
-    workRuns.enterAutomations(isScreenOnShow);
-    return () => workRuns.leaveAutomations();
-  }, [isScreenOnShow, shown]);
+    workRuns.enterScheduledStage(stage, isScreenOnShow);
+    return () => workRuns.leaveScheduledStage(stage);
+  }, [isScreenOnShow, shown, stage]);
 }
 
 /** Registers Running as the stage of the requests its board shows, by `chatWaits` key, while it is on screen. */

@@ -1,6 +1,6 @@
 import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
-import { useGitHoldSentence } from '@/shared/lib/git/use-git-hold-sentence';
+import { MARKS_BRANCH, useGitHoldSentence } from '@/shared/lib/git/use-git-hold-sentence';
 import type { BoardNotice } from '../../model/recheck-desk';
 
 /** What a press of Still true, or its Undo, did not do as asked, in the words the recheck's runs use. */
@@ -17,6 +17,8 @@ export function NoticeLine({ notice, className }: { notice: BoardNotice | { kind
       case 'uncommitted':
       case 'unmarkable':
         return `${notice.name}: ${t(notice.kind)}`;
+      case 'awaits-merge':
+        return `${notice.name}: ${t('aside.awaitsMerge', { branch: MARKS_BRANCH })}`;
       case 'code-moved':
         return t('codeMoved', { names: notice.name });
       case 'read-now':
@@ -26,7 +28,7 @@ export function NoticeLine({ notice, className }: { notice: BoardNotice | { kind
       case 'disk-differs':
         return t('diskDiffers', { names: notice.names.join(', ') });
       case 'held':
-        return notice.reason === 'branch' ? t('heldBranch', { branch: notice.detail }) : t('heldGit', { reason: gitHold(notice.detail) });
+        return notice.reason === 'branch' ? t('heldBranch', { branch: notice.detail }) : t('heldGit', { reason: gitHold(notice) });
       case 'head-moved':
         return t('headMoved');
       case 'waits':
@@ -38,9 +40,11 @@ export function NoticeLine({ notice, className }: { notice: BoardNotice | { kind
       case 'failed':
         return t('failed', { detail: notice.detail });
       case 'undo-held':
-        return notice.reason === 'branch' ? t('undoHeldBranch', { branch: notice.detail }) : t('undoHeldGit', { reason: gitHold(notice.detail) });
+        return notice.reason === 'branch' ? t('undoHeldBranch', { branch: notice.detail }) : t('undoHeldGit', { reason: gitHold(notice) });
       case 'undo-refused':
         return t('undoRefused', { detail: notice.detail });
+      case 'nothing-to-undo':
+        return t('nothingToUndo');
     }
   };
   const text = words();

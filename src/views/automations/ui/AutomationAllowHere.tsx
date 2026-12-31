@@ -22,7 +22,7 @@ export function AutomationAllowHere({ round, runner, cadence, changed, sentenceI
 
   const places = roundPlaces(round);
   const parts: string[] = [
-    round.kind === 'mapCheck' ? t('builder.block.checkMap.name') : round.kind === 'ontology' ? t('ontology.title') : t(`builder.block.${round.kind === 'service' ? 'importService' : 'checkSources'}.name`),
+    round.kind === 'recheck' ? t('builder.block.recheckConcepts.name') : round.kind === 'mapCheck' ? t('builder.block.checkMap.name') : round.kind === 'ontology' ? t('ontology.title') : t(`builder.block.${round.kind === 'service' ? 'importService' : 'checkSources'}.name`),
     cadence,
   ];
   for (const place of places) {
@@ -39,18 +39,19 @@ export function AutomationAllowHere({ round, runner, cadence, changed, sentenceI
   if (round.kind === 'consistency') {
     parts.push(round.onStale === 'mark' ? t('allowHere.staleMark') : t('allowHere.staleRedraft'));
   }
-  if (typeof round.limit === 'number') parts.push(t('allowHere.limit', { count: round.limit }));
+  if (typeof round.limit === 'number') parts.push(t(round.kind === 'recheck' ? 'allowHere.recheckLimit' : 'allowHere.limit', { count: round.limit }));
 
   return (
     <div data-testid="automation-allow-here" data-allow-changed={changed ? 'true' : 'false'}
       className="flex flex-row items-center gap-6">
       <div className="min-w-0 flex-1 space-y-1">
         <p id={sentenceId} role="status" className="break-words text-body text-[color:var(--color-status-warning)]">
-          {changed ? t('allowHere.changed') : round.enabled ? t('allowHere.waiting') : t('allowHere.paused')}
+          {changed ? t(round.kind === 'recheck' ? 'allowHere.recheckChanged' : 'allowHere.changed') : round.enabled ? t('allowHere.waiting') : t('allowHere.paused')}
         </p>
         <p data-testid="automation-allow-here-line" className="break-words text-body text-[color:var(--color-text-secondary)]">
           {parts.join(' · ')}
         </p>
+        {round.kind === 'recheck' ? <p data-testid="automation-allow-here-does" className="break-words text-body text-[color:var(--color-text-secondary)]">{t('allowHere.recheckDoes')}</p> : null}
         {failed ? <p role="alert" className="text-body text-[color:var(--color-danger-text)]">{t('changeFailed')}</p> : null}
       </div>
       <Button variant="outline" size="sm" data-testid="automation-allow-here-button" className="self-center"

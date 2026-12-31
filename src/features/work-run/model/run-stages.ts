@@ -1,14 +1,14 @@
 import { closeCard, isRunActive, markSeen, type WorkRun } from './work-run';
 import { closeMeaningCard } from './meaning-run';
 import { changeEveryRun, changeRun, checkKey, publish, readRuns, turnKey, withEntry, type TurnDoor, type WorkRunDoor } from './run-snapshot';
-import { markScheduledSeen } from './scheduled-run';
+import { markScheduledSeen, stageOf, type ScheduledRun, type ScheduledStage } from './scheduled-run';
 import { closeTurnCard, isTurnActive, seeTurn, type TurnRun } from './turn-run';
 
 type MeaningDoor = 'ask' | 'library';
 type OnShow = (() => boolean) | null;
 
 /** Asks whether the screen a stage stands on is still the one a person is on; set while that stage stands. */
-const stageOnShow: Record<'check' | 'turn' | 'automations', OnShow> = { check: null, turn: null, automations: null };
+const stageOnShow: Record<'check' | 'turn' | 'scheduled', OnShow> = { check: null, turn: null, scheduled: null };
 /** Registered by the app layer, which knows the screens. */
 let meaningDoor: ((kind: MeaningDoor) => void) | null = null;
 
@@ -16,7 +16,7 @@ let meaningDoor: ((kind: MeaningDoor) => void) | null = null;
 const isOnShow = (stage: keyof typeof stageOnShow) => stageOnShow[stage]?.() ?? true;
 export const stageShowsCheck = (run: WorkRun) => readRuns().stageFolder === run.folder && isOnShow('check');
 export const stageShowsTurn = (run: TurnRun) => readRuns().turnStage === run.owner && isOnShow('turn');
-export const stageShowsAutomations = () => readRuns().automationsShown && isOnShow('automations');
+export const stageShowsScheduled = (run: ScheduledRun) => readRuns().scheduledStage === stageOf(run) && isOnShow('scheduled');
 
 /** Which run's own place is on screen, so its card stands down, and where a card's press asks to go. */
 export const runStages = {
@@ -40,14 +40,15 @@ export const runStages = {
   takeDoor(runId: number) {
     if (readRuns().door?.runId === runId) publish({ door: null });
   },
-  enterAutomations(onShow: OnShow = null) {
-    stageOnShow.automations = onShow;
-    publish({ automationsShown: true });
-    changeEveryRun('scheduled', markScheduledSeen);
+  enterScheduledStage(stage: ScheduledStage, onShow: OnShow = null) {
+    stageOnShow.scheduled = onShow;
+    publish({ scheduledStage: stage });
+    changeEveryRun('scheduled', (run) => (stageOf(run) === stage ? markScheduledSeen(run) : run));
   },
-  leaveAutomations() {
-    stageOnShow.automations = null;
-    publish({ automationsShown: false });
+  leaveScheduledStage(stage: ScheduledStage) {
+    if (readRuns().scheduledStage !== stage) return;
+    stageOnShow.scheduled = null;
+    publish({ scheduledStage: null });
   },
   /** Running answers the requests on its board in place, so a card asking one of them steps aside. */
   showWaits(keys: ReadonlySet<string>) {
@@ -86,6 +87,6 @@ export const runStages = {
 };
 
 export function clearStages() {
-  Object.assign(stageOnShow, { check: null, turn: null, automations: null });
+  Object.assign(stageOnShow, { check: null, turn: null, scheduled: null });
   meaningDoor = null;
 }

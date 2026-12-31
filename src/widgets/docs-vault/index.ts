@@ -35,7 +35,6 @@ export { useNoteReading } from './model/use-note-reading';
 export { useStrandedDocuments } from './model/use-stranded-documents';
 export { useWaitingDraft } from './model/use-waiting-draft';
 export type { VaultCommand } from './model/command';
-export { bodyStartOffset } from './lib/editor/editor-text-edit';
 export { StrandedDocumentRows } from './ui/StrandedDocumentRows';
 export { DocsVaultTree } from './ui/DocsVaultTree';
 export type { DocsTreeSearch } from './ui/DocsVaultTree';

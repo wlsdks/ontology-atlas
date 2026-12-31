@@ -513,3 +513,5 @@ None. The owner delegated three choices to the lead, who decided them on 2026-11
   only the repository names, and a missing name or email holds the run before the agent's turn
   (`docs/records/decisions/2026-12-24-recheck-commit-runs-no-hook-902ffeb8-cc08-4e75-a3af-7d590e4e07ca.md`).
 - 2026-12-19: status set to historical. Built: src-tauri/src/git/recheck.rs implements the scheduled recheck it specifies.
+- 2026-12-31: where `origin/HEAD` is not recorded, `main` or `master` on `origin` counts as the default branch, so results go to `atlas/recheck` instead of
+  onto it (`docs/specs/2026-12-31-review-read-by-an-agent-first.md`).

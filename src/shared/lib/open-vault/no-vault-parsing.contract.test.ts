@@ -26,10 +26,10 @@ const NOT_A_NOTE_READER: Readonly<Record<string, string>> = {
   'src/entities/agent-files/model/agent-files.ts': "the MCP servers an agent's brief grants",
   'src/entities/vault-session/lib/ontology-starter.ts': 'where a starter template takes its uid before it is written',
   'src/features/ontology-blocks/model/merge-plan.ts': "where a picked block's note takes a uid or another slug; Rust read its keys",
+  'src/shared/lib/document-prose.ts': 'where the prose of a text being typed or corrected starts',
   'src/views/change-briefing/ui/sources/BriefingPatch.tsx': 'the lines of a Git patch',
   'src/views/download/lib/release/release-note.ts': 'the release notes the website prints',
   'src/widgets/atlas-git-panel/ui/PendingDocumentPane.tsx': 'the lines of a Git diff, to fold the frontmatter ones',
-  'src/widgets/docs-vault/lib/editor/editor-text-edit.ts': 'where the prose of the text being typed starts',
   'src/widgets/harness-setup/model/checks-path/read-yaml.ts': 'the workflow files of a CI',
 };
 

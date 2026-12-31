@@ -56,6 +56,30 @@ fn newer_and_damaged_lines_are_counted_and_the_rest_is_told_in_order() {
 }
 
 #[test]
+fn a_recheck_told_of_twice_is_one_run_as_its_later_line_has_it() {
+    let recheck = |id: &str, turns: u8, slugs: &[&str]| {
+        let concepts: Vec<_> = slugs
+            .iter()
+            .map(|slug| json!({ "slug": slug, "path": format!("{slug}.md"), "outcome": "accurate", "files": [] }))
+            .collect();
+        pass(&json!({ "id": id, "kind": "recheck", "agentTurns": turns, "recheck": { "concepts": concepts } })).to_string()
+    };
+    let ledger = [
+        recheck("a", 1, &["pay"]),
+        recheck("b", 1, &["ship"]),
+        recheck("a", 2, &["pay", "refund"]),
+    ]
+    .join("\n");
+    let told = read(&ledger);
+    let passes = told["passes"].as_array().expect("a list");
+    let ids: Vec<_> = passes.iter().map(|pass| &pass["id"]).collect();
+    assert_eq!(ids, ["b", "a"]);
+    assert_eq!(passes[1]["agentTurns"], 2);
+    let concepts = passes[1]["recheck"]["concepts"].as_array();
+    assert_eq!(concepts.expect("concepts").len(), 2);
+}
+
+#[test]
 fn a_gap_belongs_to_no_schedule_and_a_line_that_did_not_say_more_says_none() {
     let gap = json!({
         "v": 1, "id": "gap", "startedAt": "2026-09-17T01:12:00.000Z",
@@ -120,9 +144,39 @@ fn what_a_line_says_that_this_build_does_not_know_is_left_out() {
             "concepts": [{
                 "slug": "capabilities/keys", "path": "capabilities/keys.md", "outcome": "left",
                 "files": [], "reason": null, "passage": null, "leftReason": "refused-path",
-                "leftPath": ".env.local", "basis": null,
+                "leftPath": ".env.local", "basis": null, "source": null, "comparedFrom": null, "edits": null,
             }],
         })
+    );
+}
+
+#[test]
+fn a_correction_that_cannot_be_read_is_dropped_and_an_unknown_check_is_unchecked() {
+    let line = pass(&json!({
+        "kind": "recheck", "outcome": "rechecked",
+        "recheck": {
+            "hold": { "reason": "aside", "detail": "atlas-2" },
+            "concepts": [{
+                "slug": "pay", "path": "pay.md", "outcome": "outdated",
+                "edits": [
+                    { "passage": "Pays once.", "replacement": "", "check": "doubted", "doubt": "It retries." },
+                    { "passage": "Pays twice." },
+                    "Pays",
+                    { "passage": "Fast.", "replacement": "Slow.", "check": "sunspots" },
+                    { "passage": "A", "replacement": "B", "check": "holds" },
+                ],
+            }],
+        },
+    }));
+    let told = &told(&line)["recheck"];
+    assert_eq!(told["hold"]["reason"], "aside");
+    assert_eq!(
+        told["concepts"][0]["edits"],
+        json!([
+            { "passage": "Pays once.", "replacement": "", "check": "doubted", "doubt": "It retries." },
+            { "passage": "Fast.", "replacement": "Slow.", "check": "unchecked", "doubt": null },
+            { "passage": "A", "replacement": "B", "check": "holds", "doubt": null },
+        ])
     );
 }
 

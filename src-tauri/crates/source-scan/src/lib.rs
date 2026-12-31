@@ -33,6 +33,7 @@ mod architecture_profile;
 mod autotools_c;
 mod batch_reading;
 mod bounded_parse;
+mod carried_dates;
 mod comparable_code;
 mod config_json;
 mod evidence_texts;
@@ -72,14 +73,16 @@ mod source_walk;
 mod tsconfig_aliases;
 mod workspace_packages;
 
+pub use carried_dates::{Carried, CarriedOn, KnownPath, carry_dates};
 pub use evidence_texts::{
     EvidenceFiles, EvidenceReading, EvidenceRequest, MAX_EVIDENCE_PAIRS, read_evidence_pairs,
 };
 pub use folder_placement::{FolderPlacementError, PlacedFolder, place_folder};
-pub use moved_files::{MovedFile, follow_moves};
+pub use moved_files::{MoveTrail, MovedFile, follow_moves, trace_moves};
 pub use path_dating::{
-    CrowdedDates, DATING_WINDOW_COMMITS, Dating, DatingCommit, MAX_DATED_PATHS, WantedPath,
-    date_crowded_folders, date_folder, date_paths,
+    CrowdedDates, DATING_WINDOW_COMMITS, Dating, DatingCommit, HeldBytes, MAX_DATED_PATHS,
+    PathDate, WantedPath, date_crowded_folders, date_folder, date_paths, date_recently_touched,
+    read_path_dates,
 };
 
 pub use architecture_conformance::{

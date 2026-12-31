@@ -37,7 +37,8 @@ const FULL = {
     commit: 'b'.repeat(40),
     concepts: [{
       slug: 'capabilities/keys', path: 'capabilities/keys.md', outcome: 'left', files: ['src/keys.ts'], reason: 'Moved', passage: 'ships once',
-      leftReason: 'refused-path', leftPath: '.env.local', basis: 'c1 src/keys.ts@c2',
+      leftReason: 'refused-path', leftPath: '.env.local', basis: 'c1 src/keys.ts@c2', source: '/work/keys', comparedFrom: 'c1',
+      edits: [{ passage: 'ships once', replacement: 'ships twice', check: 'doubted', doubt: 'src/keys.ts ships once more on a retry' }],
     }],
     sentBytes: 2048,
     waiting: 3,

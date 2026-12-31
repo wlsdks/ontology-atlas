@@ -56,9 +56,15 @@ export interface MapCheckFixture {
   computerFree?: boolean;
   /** The branch checked out; on `main`, the default one, a press is held as the app holds it. */
   branch?: string;
+  /** Documents whose corrected words the branch beside the default one could not keep. */
+  droppedAside?: string[];
   /** The last work that changed code, and the patch of each of its files that has one. */
   lastWork?: { work: FinishedWork; patches: Record<string, string> };
   docs?: Record<string, string>;
+  /** Code that changed after the documents that name it. */
+  stalePaths?: string[];
+  /** The person's Claude Code, asked in their shell; not found where this is left out. */
+  isAgentSignedIn?: boolean;
 }
 
 type Stub = {
@@ -71,13 +77,13 @@ type Stub = {
   };
 };
 
-export async function installMapCheckBridge(page: Page, { schedules = [], result, inGit = true, computerFree = true, branch = "feat/charge-in-two-steps", lastWork, docs = {} }: MapCheckFixture = {}) {
+export async function installMapCheckBridge(page: Page, { schedules = [], result, inGit = true, computerFree = true, branch = "feat/charge-in-two-steps", lastWork, docs = {}, stalePaths = [PAY.path], isAgentSignedIn = false, droppedAside = [] }: MapCheckFixture = {}) {
   const files: Record<string, string> = { ...DOCS, ...docs };
   if (schedules.length > 0) files[".ontology-atlas/map-check-schedule.json"] = `${JSON.stringify({ v: 1, rounds: schedules }, null, 2)}\n`;
   if (result !== undefined) files[".ontology-atlas/map-check-result.json"] = result;
   await seedFirstRunSeen(page);
   await installDesktopBridge(page, { seedRounds: false, allowedHere: false });
-  await page.addInitScript(({ files, approvals, inGit, computerFree, branch, lastWork, commit, stalePath }) => {
+  await page.addInitScript(({ files, approvals, inGit, computerFree, branch, lastWork, commit, stalePaths, isAgentSignedIn, droppedAside }) => {
     const stub = window as unknown as Stub;
     Object.assign(stub.__roundsStubFiles, files);
     if (window.localStorage.getItem(approvals.key) === null) window.localStorage.setItem(approvals.key, approvals.value);
@@ -86,8 +92,15 @@ export async function installMapCheckBridge(page: Page, { schedules = [], result
     stub.__mapCheck = state;
     const held = () => new Promise<void>((resolve) => waiting.push(resolve));
     const dated = (lastChangedAt: string) => ({ exists: true, isDir: false, lastCommit: commit, lastChangedAt });
-    const moved = { [stalePath]: dated("2026-12-10T09:00:00.000Z") };
-    const history = { documents: moved, cited: moved, others: dated("2026-11-01T09:00:00.000Z") };
+    const moved = Object.fromEntries(stalePaths.map((path) => [path, dated("2026-12-10T09:00:00.000Z")]));
+    const answeredAside = new Set<string>();
+    const rewordedAside = new Set<string>();
+    const isReworded = ({ before, after }: { before: string; after: string }) => [before, after].map((text) => text.split("\n").filter((line) => !line.startsWith("evidence_checked:")).join("\n")).some((text, _, both) => text !== both[0]);
+    const isAnswered = (document: string) => answeredAside.has(document) || stub.__roundsStubFiles[document]?.includes(`evidence_checked: ${commit}`) === true;
+    const history = () => ({
+      documents: { ...moved, ...Object.fromEntries(Object.keys(stub.__roundsStubFiles).filter(isAnswered).map((path) => [path, dated("2026-12-11T09:00:00.000Z")])) },
+      cited: moved, others: dated("2026-11-01T09:00:00.000Z"),
+    });
     const base = stub.__TAURI_INTERNALS__.invoke;
     const reads: OperationFakes = {
       vault_finished_check: async (input) => {
@@ -111,8 +124,8 @@ export async function installMapCheckBridge(page: Page, { schedules = [], result
         case "git_recheck_state":
           return {
             repository: state.inGit, head: state.inGit ? commit : null, branch: state.inGit ? branch : null, remoteDefault: state.inGit ? "main" : null,
-            hold: state.inGit && branch === "main" ? { reason: "branch", detail: branch } : null,
-            ...(state.inGit && args.listed ? { standing: { parts: (args.listed as { document: string; source: string | null; path: string }[]).map(({ document, source, path }) => ({ document, source, head: commit, codeHead: commit, files: [path], isListed: !stub.__roundsStubFiles[document]?.includes(`evidence_checked: ${commit}`), changes: [{ change: 0, path }] })), changes: [{ commit, subject: "feat(billing): charge a card in two steps", committedAt: "2026-12-10T09:00:00.000Z", breaking: false, reverts: false }] } } : {}),
+            hold: null, aside: state.inGit && branch === "main" ? { branch: "atlas/recheck", answered: [...answeredAside], reworded: [...rewordedAside], dropped: droppedAside } : null,
+            ...(state.inGit && args.listed ? { standing: { parts: (args.listed as { document: string; source: string | null; path: string }[]).map(({ document, source, path }) => ({ document, source, head: commit, codeHead: commit, files: [path], isListed: !isAnswered(document), changes: [{ change: 0, path }] })), changes: [{ commit, subject: "feat(billing): charge a card in two steps", committedAt: "2026-12-10T09:00:00.000Z", breaking: false, reverts: false }] } } : {}),
           };
         case "git_source_briefing_patch": {
           const patch = lastWork?.patches[String(args.path)];
@@ -120,25 +133,40 @@ export async function installMapCheckBridge(page: Page, { schedules = [], result
         }
         case "git_recheck_diffs":
           return (args.requests as { commit: string; path: string }[]).map((request) => ({ commit: request.commit, path: request.path, refused: false, diff: "@@ -1,2 +1,3 @@\n export function pay() {\n-  charge();\n+  reserve();\n+  capture();\n", lines: 5, cut: false }));
+        case "agent_sign_in":
+          return isAgentSignedIn ? { is: "program", path: null, version: null, signIn: { is: "signedIn", address: null }, before: null, sameAs: null } : base(command, args);
+        case "git_uncommitted_paths":
+          return { changed: [], unchecked: [] };
         case "git_recheck_recover":
           return null;
         case "git_recheck_causes":
           return (args.commits as string[]).filter((name) => name === commit).map((name) => ({ commit: name, subject: "feat(billing): charge a card in two steps", committedAt: "2026-12-10T09:00:00.000Z" }));
         case "git_recheck_commit": {
-          const documents = args.documents as { path: string; before: string; after: string }[];
-          for (const document of documents) stub.__roundsStubFiles[document.path] = document.after;
+          const asked = args.documents as { path: string; before: string; after: string }[];
+          const isAside = branch === "main";
+          const documents = asked.filter(({ path }) => !rewordedAside.has(path));
+          const awaitsMerge = asked.map(({ path }) => path).filter((path) => rewordedAside.has(path));
+          for (const document of documents) {
+            if (isAside && isReworded(document)) rewordedAside.add(document.path);
+            if (isAside) answeredAside.add(document.path);
+            else stub.__roundsStubFiles[document.path] = document.after;
+          }
           state.commits.push({ message: String(args.message), documents });
-          return { outcome: "committed", commit: "e".repeat(40), written: documents.map((document) => document.path), changedMeanwhile: [], detail: null, hold: null, restored: [], left: [], copy: null, rewritten: [] };
+          return { outcome: "committed", commit: "e".repeat(40), written: documents.map((document) => document.path), changedMeanwhile: [], detail: null, hold: null, restored: [], left: [], copy: null, rewritten: [], aside: isAside ? "atlas/recheck" : null, ...(awaitsMerge.length > 0 ? { awaitsMerge } : {}) };
         }
         case "git_recheck_undo": {
-          const pressed = state.commits.at(-1)?.documents ?? [];
-          for (const document of pressed) stub.__roundsStubFiles[document.path] = document.before;
+          const asked = args.paths as string[];
+          const pressed = asked.flatMap((path) => state.commits.flatMap(({ documents }) => documents.filter((document) => document.path === path)).slice(-1));
+          for (const document of pressed) {
+            rewordedAside.delete(document.path);
+            if (!answeredAside.delete(document.path)) stub.__roundsStubFiles[document.path] = document.before;
+          }
           return { outcome: "undone", commit: "f".repeat(40), undone: pressed.map((document) => document.path), skipped: [], detail: null };
         }
         case "open_vault_evidence_states":
         case "open_vault_doc_dates":
           // The folder is in no repository unless the fixture says what its history holds.
-          return base(command, state.inGit ? { ...args, history } : args);
+          return base(command, state.inGit ? { ...args, history: history() } : args);
         case "map_check_may_start":
           return computerFree;
         case "stop_map_check":
@@ -162,7 +190,7 @@ export async function installMapCheckBridge(page: Page, { schedules = [], result
       key: MACHINE_APPROVALS_STORAGE_KEY,
       value: serializeApprovals(schedules.filter((schedule) => schedule.id !== FROM_CLONE.id).map((schedule) => ["round", VAULT_ROOT, schedule.id, roundFingerprint(schedule)])),
     },
-    inGit, computerFree, branch, lastWork, commit: DOCUMENT_COMMIT, stalePath: PAY.path,
+    inGit, computerFree, branch, lastWork, commit: DOCUMENT_COMMIT, stalePaths, isAgentSignedIn, droppedAside,
   });
 }
 

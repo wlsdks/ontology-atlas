@@ -10,7 +10,7 @@ import { WorkProgress } from '@/shared/motion/status-glyphs/WorkProgress';
 import { Button } from '@/shared/ui/controls/button';
 
 import { isRunActive, type WorkRun, type WorkRunPhase } from '../model/work-run';
-import type { ScheduledRun } from '../model/scheduled-run';
+import { stageOf, type ScheduledRun } from '../model/scheduled-run';
 import { isMeaningActive, type MeaningRun } from '../model/meaning-run';
 import { turnPageDoor, type TurnRun } from '../model/turn-run';
 import { isMappingActive, type MappingRun } from '../model/mapping-run';
@@ -409,7 +409,7 @@ function ScheduledLayer({ run, motion, others, onOpenList }: LayerProps & { run:
             </Button>
           ) : (
             <Button size="sm" onClick={() => openRun(run)} data-testid={testId('work-run-open-run')}>
-              {tCard('scheduled.openRun')}
+              {tCard(stageOf(run) === 'review' ? 'review.open' : 'scheduled.openRun')}
             </Button>
           )}
           <Button

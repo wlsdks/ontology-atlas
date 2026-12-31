@@ -71,7 +71,7 @@ function MapScreen({ folder, investigates, opensBuiltIn }: { folder: string; inv
     chooseAgentRuntime: (id: string) => setTool(TOOLS.find((one) => one.id === id)!), setTalkPresentationVisible: noop,
   };
   const doors = { talkDockFrameOpen: !hidden, talkPanelOpen: !hidden, vaultAgentOpen: isBuiltInOpen };
-  return <TalkSeat offer={offer} doors={doors} runtimes={runtimes} isOnShow host={null} visit={1} />;
+  return <TalkSeat offer={offer} doors={doors} runtimes={runtimes} isOnShow host={null} visit={1} entriesOnArrival={0} />;
 }
 const vault = {
   status: 'loaded', handle: null, example: false, fileHandles: new Map(),

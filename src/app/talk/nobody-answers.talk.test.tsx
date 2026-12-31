@@ -54,7 +54,7 @@ function Seat() {
   const { folder, screens } = useAppTalk();
   useLayoutEffect(() => screens.seat(), [screens]);
   const view = useSyncExternalStore(screens.subscribe, screens.read);
-  return view && view.offer.folder === folder ? <TalkSeat key={folder} {...view} isOnShow host={null} visit={1} /> : null;
+  return view && view.offer.folder === folder ? <TalkSeat key={folder} {...view} isOnShow host={null} visit={1} entriesOnArrival={screens.entriesOnArrival()} /> : null;
 }
 const vault = {
   agentActivityStatus: { kind: 'none' } as never, status: 'loaded', handle: { name: 'vault', rootPath: '/vault' } as unknown as FileSystemDirectoryHandle, refresh: async () => {}, example: false, fileHandles: new Map(),

@@ -399,6 +399,7 @@ fn baselines_of_cites(
                     last_changed_at: Some(cause.committed_at),
                     last_commit: Some(cause.commit),
                     later_names: Vec::new(),
+                    differs_from_check: None,
                 })
                 .collect();
             let repository = hardened_repository(Path::new(&facts.source.root));

@@ -179,3 +179,23 @@ test("the map draws nothing at rest", async ({ page }) => {
   await waitFrames(page, 120);
   expect(await frames()).toBe(settled);
 });
+
+test("the map stays drawn on the way to the whole map, and gives its pixels back after", async ({ page }) => {
+  await openReview(page);
+  await waitForMapSettled(page);
+  const seen = page.evaluate(() => new Promise<{ kept: boolean[]; width: number }>((resolve) => {
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-testid="review-map"] canvas')!;
+    const kept: boolean[] = [];
+    const tick = () => {
+      const stands = canvas.isConnected && canvas.closest('[data-testid="map-navigation-kept"]') !== null;
+      if (stands) kept.push(canvas.width > 0);
+      if (canvas.isConnected || kept.length === 0) requestAnimationFrame(tick);
+      else resolve({ kept, width: canvas.width });
+    };
+    tick();
+  }));
+  await page.getByTestId("app-nav-rail-item-map").click();
+  const { kept, width } = await seen;
+  expect(kept, "the frames of the screen being left whose map is blank").not.toContain(false);
+  expect(width, "what a canvas out of the page still holds").toBe(0);
+});

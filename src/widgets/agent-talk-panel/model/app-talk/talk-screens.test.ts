@@ -46,6 +46,19 @@ it('keeps the kind of a press for the one movement it starts, and starts none be
   expect(toggle).toHaveBeenCalledOnce();
 });
 
+it('keeps how many presses had led in as the screen or its folder came, whatever a press did since', () => {
+  const screens = createTalkScreens();
+  const pressed = (folder: string, entries: number) => screens.show({ ...viewIn(folder), offer: talkOffer(folder, { entries }) });
+  const kept: number[] = [];
+  for (const [folder, entries] of [['/a', 0], ['/a', 1], ['/b', 1], ['/b', 2]] as const) {
+    pressed(folder, entries);
+    kept.push(screens.entriesOnArrival());
+  }
+  screens.leave();
+  pressed('/b', 2);
+  expect([...kept, screens.entriesOnArrival()]).toEqual([0, 0, 1, 1, 2]);
+});
+
 it('says how the panel stood as its screen came, whatever a press did since', () => {
   const screens = createTalkScreens();
   const view = viewIn('/a');

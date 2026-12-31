@@ -1,7 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { readArrivalMemory, writeArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import type { TurnWait } from '@/shared/lib/git/repository/turn-wait';
-import type { ChangeSince, ListedPart } from '@/shared/lib/git/tauri-recheck';
+import type { ChangeSince, GitHold, ListedPart } from '@/shared/lib/git/tauri-recheck';
 import type { RecheckRow } from './recheck';
 import type { ChangesBehind, TierName } from './recheck-triage';
 import type { NotBegun, SavedMeanwhile, SettledPress } from './recheck-settle';
@@ -24,6 +24,8 @@ export interface ScopedPress extends SettledPress, SavedMeanwhile {
   /** The rows it settled, so its Undo lists them at once. */
   listed: readonly RecheckRow[];
   place: PressPlace;
+  /** The words changed too, not the mark alone. */
+  isCorrected?: boolean;
 }
 
 /** What the last press or Undo from a row or group could not do. */
@@ -31,19 +33,22 @@ export type BoardNotice =
   | { kind: 'edited'; keys: string[]; unread: string[] }
   /** Its document holds an edit Git has not committed, or takes no mark. */
   | { kind: 'uncommitted' | 'unmarkable'; name: string }
+  /** Its corrected words wait on the branch beside the default one. */
+  | { kind: 'awaits-merge'; name: string }
   /** Told on the row itself, which may stand under another change by then. */
   | { kind: 'code-moved'; name: string }
   /** What is behind the row was read by the press itself, so it marked nothing. */
   | { kind: 'read-now'; name: string }
-  | { kind: 'held'; reason: 'branch' | 'git'; detail: string }
+  | { kind: 'held'; reason: GitHold['reason']; detail: string }
   | { kind: 'head-moved' }
   | NotBegun
   /** The press or Undo runs, and another change of Atlas goes first. */
   | { kind: 'waits'; behind: TurnWait['behind'] }
   | { kind: 'refused'; detail: string }
   | { kind: 'failed'; detail: string }
-  | { kind: 'undo-held'; reason: 'branch' | 'git'; detail: string }
-  | { kind: 'undo-refused'; detail: string };
+  | { kind: 'undo-held'; reason: GitHold['reason']; detail: string }
+  | { kind: 'undo-refused'; detail: string }
+  | { kind: 'nothing-to-undo' };
 
 /** What was pressed on one folder's list. A commit outlives the screen it was pressed on, so this does too. */
 export interface DeskState {

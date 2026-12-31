@@ -11,7 +11,7 @@ const WHOLE_RUST_RUN_STALE_HOURS = 6;
  * its short checks alone, so main's whole runs are where the rest shows, and main without a repair is
  * a main no release can be cut from: from 2026-12-24 to 31 its whole Rust run was red 44 % of the time.
  */
-export const REPAIR_HOURS = 2;
+const REPAIR_HOURS = 2;
 
 export const MAIN_RUN_CHECKS = [
   {

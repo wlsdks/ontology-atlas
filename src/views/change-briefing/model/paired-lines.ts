@@ -1,3 +1,5 @@
+import { changedWords } from '@/shared/lib/changed-words';
+
 /** One side of a row: a line of the file, or `null` where only the other side has one. */
 export interface SideLine {
   number: number;
@@ -15,10 +17,6 @@ const HUNK = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
 const CONTEXT_LINES = 3;
 /** A fold that hides fewer lines than this saves nothing. */
 const FOLD_MIN = 6;
-/** Two lines that share less than this say nothing by their common words. */
-const SHARED_WORDS_MIN = 0.4;
-/** The comparison of two lines is O(words × words). */
-const WORDS_MAX = 300;
 
 /** The two sides of one hunk, row by row, long unchanged runs folded. O(length + words² of a changed line). */
 export function pairedLines(patch: string): PairedRow[] {
@@ -29,7 +27,7 @@ export function pairedLines(patch: string): PairedRow[] {
   const pair = () => {
     for (let at = 0; at < Math.max(removed.length, written.length); at += 1) {
       const [before, now] = [removed[at], written[at]];
-      const runs = before !== undefined && now !== undefined ? changedWords(before, now) : { before: whole(before), now: whole(now) };
+      const runs = before !== undefined && now !== undefined ? changedSides(before, now) : { before: whole(before), now: whole(now) };
       rows.push({
         kind: 'changed',
         before: before === undefined ? null : { number: oldNumber + at, runs: runs.before },
@@ -92,43 +90,12 @@ function folded(rows: readonly PairedRow[]): PairedRow[] {
   return shown;
 }
 
-const wordsOf = (text: string) => text.match(/\w+|\s+|[^\w\s]/g) ?? [];
+type Runs = SideLine['runs'];
 
-/** The words each line does not share with the other, by their longest common order. */
-function changedWords(before: string, now: string): { before: SideLine['runs']; now: SideLine['runs'] } {
-  const [old, next] = [wordsOf(before), wordsOf(now)];
-  const plain = { before: whole(before), now: whole(now) };
-  if (old.length === 0 || next.length === 0 || old.length > WORDS_MAX || next.length > WORDS_MAX) return plain;
-  const common = Array.from({ length: old.length + 1 }, () => new Uint16Array(next.length + 1));
-  for (let i = old.length - 1; i >= 0; i -= 1) {
-    for (let j = next.length - 1; j >= 0; j -= 1) {
-      common[i]![j] = old[i] === next[j] ? common[i + 1]![j + 1]! + 1 : Math.max(common[i + 1]![j]!, common[i]![j + 1]!);
-    }
-  }
-  if (common[0]![0]! / Math.max(old.length, next.length) < SHARED_WORDS_MIN) return plain;
-  const [oldRuns, newRuns]: [Run[], Run[]] = [[], []];
-  let [i, j] = [0, 0];
-  while (i < old.length || j < next.length) {
-    if (i < old.length && j < next.length && old[i] === next[j]) {
-      append(oldRuns, old[i]!, false);
-      append(newRuns, next[j]!, false);
-      i += 1;
-      j += 1;
-    } else if (j >= next.length || (i < old.length && common[i + 1]![j]! >= common[i]![j + 1]!)) {
-      append(oldRuns, old[i]!, true);
-      i += 1;
-    } else {
-      append(newRuns, next[j]!, true);
-      j += 1;
-    }
-  }
-  return { before: oldRuns, now: newRuns };
-}
-
-interface Run { text: string; isChanged: boolean }
-
-function append(runs: Run[], text: string, isChanged: boolean): void {
-  const last = runs.at(-1);
-  if (last?.isChanged === isChanged) last.text += text;
-  else runs.push({ text, isChanged });
+/** The words each line does not share with the other. */
+function changedSides(before: string, now: string): { before: Runs; now: Runs } {
+  const runs = changedWords(before, now);
+  if (runs === null) return { before: whole(before), now: whole(now) };
+  const side = (left: 'removed' | 'added'): Runs => runs.filter(({ is }) => is !== left).map(({ text, is }) => ({ text, isChanged: is !== 'same' }));
+  return { before: side('added'), now: side('removed') };
 }
