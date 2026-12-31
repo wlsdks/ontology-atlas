@@ -6,7 +6,9 @@ use atlas_contract::{Budget, Fetch, Fetches, Halt, Moment, Operation, Subject, T
 use uuid::Uuid;
 
 use crate::compositions::agent_changes::failure::AgentChangesFailure;
-use crate::compositions::agent_changes::reads::{FromTo, LONGEST_PATH, OfOneRequest, OfRepository, Reads, RequestId, TakenBackId};
+use crate::compositions::agent_changes::reads::{
+    FromTo, LONGEST_PATH, OfOneRequest, OfRepository, Reads, RequestId, TakenBackId,
+};
 use crate::compositions::agent_changes::tickets_of::{TicketOf, begun_tickets, ticket_of};
 
 pub(crate) struct AgentChanges;
@@ -194,7 +196,9 @@ fn not_told_apart(request: &OfOneRequest<'_>) -> NotToldApart {
     let count = |many: u64| u32::try_from(many).unwrap_or(u32::MAX);
     for step in &request.steps {
         all.files.extend(step.untold.of_others_too.iter().cloned());
-        all.secret_names = all.secret_names.saturating_add(count(step.untold.secret_names));
+        all.secret_names = all
+            .secret_names
+            .saturating_add(count(step.untold.secret_names));
         all.from_git = all.from_git.saturating_add(count(step.untold.from_git));
     }
     all.files.sort_unstable();

@@ -9,7 +9,9 @@ use changed_file::Shows;
 use uuid::Uuid;
 
 use crate::compositions::agent_changes::failure::AgentChangesFailure;
-use crate::compositions::agent_changes::reads::{LONGEST_PATH, OfRepository, Reads, RequestId, TakenBackId, shows};
+use crate::compositions::agent_changes::reads::{
+    LONGEST_PATH, OfRepository, Reads, RequestId, TakenBackId, shows,
+};
 
 pub(crate) struct AgentChangesTakeBack;
 
@@ -39,9 +41,7 @@ pub(crate) struct AgentChangesTakeBackInput {
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum WhyItStays {
     /// The same lines were changed again since: by these requests, or by nobody that is known.
-    ChangedSince {
-        by: Vec<RequestId>,
-    },
+    ChangedSince { by: Vec<RequestId> },
     /// No copy of it was made then.
     NotCopied,
 }
@@ -148,7 +148,8 @@ impl Performs<AgentChangesTakeBack> for Reads {
             budget.left()?;
             let is_here = top == of.folders.top;
             let into = InFolder { top, steps };
-            let plan = Performs::<AgentChangesTakeBack>::look(self, &into).map_err(Halt::Refused)?;
+            let plan =
+                Performs::<AgentChangesTakeBack>::look(self, &into).map_err(Halt::Refused)?;
             let files = plan.files.iter();
             folders.push(FolderToTakeBackIn {
                 folder: plan.folder.to_string_lossy().into_owned(),
