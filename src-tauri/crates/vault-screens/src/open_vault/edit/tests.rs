@@ -497,7 +497,6 @@ fn a_rename_moves_the_note_and_its_referrers_and_reports_one_it_cannot_change() 
     assert!(case_only.starts_with("case-only-rename: "), "{case_only}");
 }
 
-#[cfg(unix)]
 /// The uids an older ticket on `named` has once `elements/search`, one of `notes`, was renamed here; asked
 /// for until `is_enough` or for a second.
 fn uids_after_the_rename(
@@ -572,6 +571,7 @@ fn a_rename_tells_no_ticket_a_uid_that_a_copy_of_the_note_has_too() {
     }
 }
 
+#[cfg(unix)]
 #[test]
 fn a_renamed_note_keeps_who_may_read_it() {
     use std::os::unix::fs::PermissionsExt;
