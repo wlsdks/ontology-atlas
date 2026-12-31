@@ -114,6 +114,22 @@ it('takes a page’s press for one of its agents: comes open and gives the messa
   await waitFor(() => expect(document.activeElement).toBe(box()));
 });
 
+it('puts a page’s draft about the open folder into the message box and sends nothing', async () => {
+  const view = await openPage('/vault');
+  let taken: boolean[] = [];
+  await act(async () => { taken = [requestAgentChat(null, 'Merge the checks', '/other', 'draft'), requestAgentChat(null, 'Merge the checks', '/vault', 'send')]; });
+  expect(taken, 'another folder, and words to send at once, are the map’s').toEqual([false, false]);
+  await act(async () => { taken = [requestAgentChat(null, 'Merge the checks', '/vault', 'draft')]; });
+  expect(taken).toEqual([true]);
+  await waitFor(() => expect(box().value).toBe('Merge the checks'));
+  await waitFor(() => expect(document.activeElement).toBe(box()));
+  expect(claude.asksToOpen, 'the person reads it and sends it').toBe(0);
+  view.rerender(<App folder="/other" />);
+  await screen.findByTestId('agent-talk-panel');
+  await act(async () => {});
+  expect(box().value).toBe('');
+});
+
 it('forgets that the person went in as another folder opens, so coming back starts nothing', async () => {
   const view = await openPage('/vault');
   act(() => box().focus());
