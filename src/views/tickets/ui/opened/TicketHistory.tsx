@@ -37,9 +37,18 @@ const MARKS: Readonly<Record<TicketEvent['kind'], LucideIcon>> = {
 /** What is learned or changed on the way, between the stages a ticket passes through. */
 const ON_THE_WAY: ReadonlySet<TicketEvent['kind']> = new Set(['widened', 'went-on', 'found', 'checked']);
 
+const COMMIT_ROW = 'flex w-full min-w-0 items-baseline gap-4 rounded-none px-3 py-2 text-body-lg leading-body-lg';
+
+const CommitWords = ({ commit, subject }: Pick<CommitMade, 'commit' | 'subject'>) => (
+  <>
+    <span className={cn('min-w-0 flex-1 break-words', SECONDARY)}>{subject}</span>
+    <span className={cn('flex-none font-mono text-code leading-body-lg', TERTIARY)}>{commit.slice(0, 8)}</span>
+  </>
+);
+
 const Branch = ({ name }: { name: string }) => <span className="break-all font-mono text-code leading-body-lg">{name}</span>;
 
-function Commits({ commits }: { commits: readonly CommitMade[] }) {
+function Commits({ commits, opensGit }: { commits: readonly CommitMade[]; opensGit: boolean }) {
   const t = useTranslations('tickets');
   const [isWhole, setWhole] = useState(false);
   const hidden = commits.length - COMMITS_AT_FIRST;
@@ -48,10 +57,7 @@ function Commits({ commits }: { commits: readonly CommitMade[] }) {
       <ul>
         {(isWhole ? commits : commits.slice(0, COMMITS_AT_FIRST)).map(({ commit, subject }) => (
           <li key={commit} className="border-t border-[color:var(--color-border-soft)] first:border-t-0">
-            <Link to="/$locale/git/" search={{ commit }} className={controlClass({ shape: 'row', className: 'flex w-full min-w-0 items-baseline gap-4 rounded-none px-3 py-2 text-body-lg leading-body-lg' })}>
-              <span className={cn('min-w-0 flex-1 break-words', SECONDARY)}>{subject}</span>
-              <span className={cn('flex-none font-mono text-code leading-body-lg', TERTIARY)}>{commit.slice(0, 8)}</span>
-            </Link>
+            {opensGit ? <Link to="/$locale/git/" search={{ commit }} className={controlClass({ shape: 'row', className: COMMIT_ROW })}><CommitWords commit={commit} subject={subject} /></Link> : <div className={COMMIT_ROW}><CommitWords commit={commit} subject={subject} /></div>}
           </li>
         ))}
       </ul>
@@ -60,7 +66,7 @@ function Commits({ commits }: { commits: readonly CommitMade[] }) {
   );
 }
 
-function Told({ event, words }: { event: TicketEvent; words: TicketWords }) {
+function Told({ event, opensGit, words }: { event: TicketEvent; opensGit: boolean; words: TicketWords }) {
   const t = useTranslations('tickets.history');
   switch (event.kind) {
     case 'written': return null;
@@ -89,9 +95,13 @@ function Told({ event, words }: { event: TicketEvent; words: TicketWords }) {
         ))}
       </ul>
     );
-    case 'committed': return <Commits commits={event.commits} />;
+    case 'committed': return <Commits commits={event.commits} opensGit={opensGit} />;
     case 'closed': return <span className={SECONDARY}>{[...(event.of > 0 ? [t('met', { met: event.met, of: event.of })] : []), ...(event.left > 0 ? [t('left', { count: event.left })] : [])].join(' · ')}</span>;
-    case 'merged': return event.commit ? <Link to="/$locale/git/" search={{ commit: event.commit }} className={cn('font-mono text-code leading-body-lg hover:text-[color:var(--color-text-primary)]', TERTIARY)}>{event.commit.slice(0, 8)}</Link> : null;
+    case 'merged': {
+      if (!event.commit) return null;
+      const [hash, look] = [event.commit.slice(0, 8), cn('font-mono text-code leading-body-lg', TERTIARY)];
+      return opensGit ? <Link to="/$locale/git/" search={{ commit: event.commit }} className={cn(look, 'hover:text-[color:var(--color-text-primary)]')}>{hash}</Link> : <span className={look}>{hash}</span>;
+    }
   }
 }
 
@@ -115,7 +125,7 @@ function Row({ id, mark, isStage, time, name, children }: { id: string; mark: Re
 const keyOf = (event: TicketEvent) => (event.kind === 'committed' ? `committed ${event.commits.at(-1)!.commit}` : `${event.kind} ${event.at} ${event.kind === 'found' ? event.texts[0] : event.kind === 'checked' ? event.looks[0]!.text : ''}`);
 
 /** All that happened to a ticket and who did it on one line of time, the newest first. A new thing pushes the others down, and a time is said once. */
-export function TicketHistory({ ticket, words }: { ticket: OpenedTicket; words: TicketWords }) {
+export function TicketHistory({ ticket, opensGit, words }: { ticket: OpenedTicket; opensGit: boolean; words: TicketWords }) {
   const t = useTranslations('tickets.history');
   const events = ticketHistory(ticket).toReversed();
   const agent = agentProductMark(ticket.row.agent);
@@ -129,7 +139,7 @@ export function TicketHistory({ ticket, words }: { ticket: OpenedTicket; words: 
         const isSaid = index > 0 && words.clock(events[index - 1]!.at) === time;
         return (
           <Row key={keyOf(event)} id={keyOf(event)} isStage={!ON_THE_WAY.has(event.kind)} time={isSaid ? <span className="sr-only">{time}</span> : time} name={event.kind === 'committed' ? t('committed', { count: event.commits.length }) : t(event.kind)} mark={event.kind === 'began' && agent ? <MakerMark src={agent} size="control" ink="primary" /> : <Mark size={ICON_SIZE.md} />}>
-            <Told event={event} words={words} />
+            <Told event={event} opensGit={opensGit} words={words} />
           </Row>
         );
       })}

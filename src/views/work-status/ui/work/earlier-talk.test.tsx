@@ -29,7 +29,7 @@ vi.mock('./desk', async () => {
   const { createWorkDesk } = await import('../../model/work/work-desk');
   const { scriptedStartedWork } = await import('@/shared/lib/started-work/started-work.fixture');
   const link = scriptedStartedWork({ list: async () => ({ is: 'done', value: listed }), continueTask: continues });
-  return { ...quietProjectDesk(), workDesk: createWorkDesk({ folders: quietFolders, link, open: () => ({ library: { cols: 1, rows: 1 }, grid: () => null, onGrid: () => () => undefined, focus: vi.fn(), close: vi.fn(), onEnter: vi.fn(), onResizedText: () => () => undefined, onKeyTyped: () => () => undefined, status: () => ({ hasEnded: false }), onStatus: vi.fn() }), end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => 'box', asksReport: () => true }) };
+  return { ...quietProjectDesk(), workDesk: createWorkDesk({ folders: quietFolders, link, open: () => ({ library: { cols: 1, rows: 1 }, grid: () => null, onGrid: () => () => undefined, focus: vi.fn(), close: vi.fn(), onEnter: vi.fn(), onResizedText: () => () => undefined, onKeyTyped: () => () => undefined, status: () => ({ hasEnded: false }), onStatus: vi.fn() }), end: async () => undefined, runsProgram: async () => null, now: () => 0, newId: () => 'box', asksReport: () => true, writesTicket: () => true }) };
 });
 
 const words = en.workStatus.startWork;

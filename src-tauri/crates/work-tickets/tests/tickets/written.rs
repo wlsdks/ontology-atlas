@@ -47,6 +47,7 @@ fn no_secret_reaches_the_disk_whatever_field_it_is_in() {
         new.plan.done_when.push(text.clone());
         let store = shop.store();
         new.taker = Some(Taker {
+            began: None,
             agent: Some(text.clone()),
             place: store.place_of(&shop.till()).expect("a worktree"),
         });
@@ -126,6 +127,7 @@ fn a_ticket_a_person_wrote_is_taken_once() {
     let written = store.begin(&new).expect("written").ticket().clone();
     assert_eq!(written.began, None, "nobody works on it");
     let by = |folder: &Path| Taker {
+        began: None,
         agent: Some("codex".into()),
         place: store.place_of(folder).expect("a worktree"),
     };

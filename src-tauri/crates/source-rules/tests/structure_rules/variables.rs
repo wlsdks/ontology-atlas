@@ -2,7 +2,7 @@
 //! the product does for a person who set nothing. A module stands here when the variable it reads
 //! is known only as it runs, or when it reads all of them.
 
-pub const LISTED: [(&str, &str); 64] = [
+pub const LISTED: [(&str, &str); 65] = [
     // Where the system and other programs keep things.
     (
         "APPDATA",
@@ -11,6 +11,10 @@ pub const LISTED: [(&str, &str); 64] = [
     (
         "CLAUDE_CONFIG_DIR",
         "where Claude Code keeps its settings and sessions",
+    ),
+    (
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+        "where else Git finds objects, kept for a merge that is only tried in a folder of its own",
     ),
     (
         "GIT_CONFIG_COUNT",
@@ -166,7 +170,7 @@ pub const LISTED: [(&str, &str); 64] = [
         "the `OATLAS_…` variables above, through one lookup",
     ),
     (
-        "work_tickets::trial",
+        "work_tickets::place",
         "the environment Git runs with, for a merge that is only tried in a folder of its own",
     ),
     (

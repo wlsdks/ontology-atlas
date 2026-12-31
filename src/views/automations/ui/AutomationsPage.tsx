@@ -34,7 +34,7 @@ import listStyles from "./automation-list-frame.module.css";
 
 import { AutomationBuilder } from "./AutomationBuilder";
 import { chainNeedsAgent, chainStartingWith, LANE_DO_BLOCKS, MAP_CHECK_CHAIN, startingChange, type AutomationChain, type AutomationLane, type DoBlock } from "../model/automation-chain";
-import { useAutomationLane } from "../model/use-automation-lane";
+import { useAutomationLane, useChosenAutomation } from "../model/use-automation-lane";
 import { useFolderServices } from "../model/use-folder-services";
 import { linesOf, runsNewestFirst } from "../model/run-order";
 import { useVaultFolders } from "../model/use-vault-folders";
@@ -60,7 +60,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
   const reduced = usePrefersReducedMotion();
   const newButtonRef = useRef<HTMLButtonElement>(null);
   const [lane, rememberLane] = useAutomationLane(search.kind);
-  const [selectedId, setSelectedId] = useState<string | null | undefined>(undefined);
+  const [chosenId, choose] = useChosenAutomation(lane, search.round);
   /** The builder replaces the list while it is open; `key` starts each opening fresh. */
   const [builder, setBuilder] = useState<{ round: ScheduleRecord | null; key: number; startsOn?: AutomationChain } | null>(
     () => (search.start === "map-check" ? { round: null, key: 1, startsOn: MAP_CHECK_CHAIN } : null));
@@ -76,8 +76,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
   const mapChecks = runner?.mapCheck.schedules ?? EMPTY_MAP_CHECKS;
   const allSchedules = useMemo((): readonly ScheduleRecord[] => [...allRounds, ...mapChecks], [allRounds, mapChecks]);
   const rounds = useMemo(() => allSchedules.filter((round) => laneOfRound(round) === lane), [allSchedules, lane]);
-  const requestedRound = search.round;
-  const selected = rounds.find((round) => round.id === (selectedId === undefined ? requestedRound : selectedId)) ?? null;
+  const selected = rounds.find((round) => round.id === chosenId) ?? null;
   const history = useLaneHistory(runner, lane, rounds, selected);
   // This screen is the stage of every scheduled run: the card stands down and results read here.
   useAutomationsStage(hydrated);
@@ -89,7 +88,6 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
     rememberLane(nextLane);
     const { round: _round, start: _start, ...rest } = search;
     startLaneTransition(() => void navigate({ to: "/$locale/automations/", search: { ...rest, kind: nextLane }, resetScroll: false }));
-    setSelectedId(undefined);
     setBuilder(null);
   };
 
@@ -146,7 +144,6 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
     const crossed = ready && arrivingOnLane?.lane === lane ? arrivingOnLane.id : null;
     setSeen({ lane, ready, empty, arrived: crossed ? new Set([crossed]) : arrived ? new Set(rounds.map((round) => round.id)) : null });
     if (crossed) setArrivingOnLane(null);
-    if (arrived) setSelectedId(null);
   }
   useEffect(() => {
     if (!seen.arrived) return;
@@ -181,11 +178,11 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
         <RoundsLedger entries={history.passes} locale={locale} titleFor={history.titleFor}
           running={runner.running && (selected ? runner.running.roundId === selected.id : rounds.some((round) => round.id === runner.running?.roundId)) ? runner.running : null}
           landedRunId={landedRunId}
-          heading={<AutomationHistoryHeading name={selected?.name ?? null} onShowAll={() => setSelectedId(null)} />} />
+          heading={<AutomationHistoryHeading name={selected?.name ?? null} onShowAll={() => choose(null)} />} />
       </>
     ) : (
       <>
-        <AutomationHistoryHeading name={selected?.name ?? null} onShowAll={() => setSelectedId(null)} />
+        <AutomationHistoryHeading name={selected?.name ?? null} onShowAll={() => choose(null)} />
         {selected && "query" in selected && selected.query ? <p className="break-words text-body text-[color:var(--color-text-secondary)]">
           <span className="text-[color:var(--color-text-tertiary)]">{t("scopeLabel")} · </span>{selected.query}</p> : null}
         <AutomationUnrecorded unrecorded={history.unrecorded} />
@@ -227,7 +224,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
               lastFailed={builder.round !== null && lastRunFailed(runner, builder.round.id)}
               onSave={saveFromBuilder} onClose={closeBuilder}
               onShowHistory={() => {
-                setSelectedId(builder.round?.id ?? null);
+                choose(builder.round?.id ?? null);
                 setBuilder(null);
               }} />
           </section>
@@ -285,7 +282,7 @@ export function AutomationsPage({ runner, search }: { search: AutomationsSearch;
                     </>}>
                     {rounds.map((round, index) => <AutomationScheduleRow key={round.id} round={round} runner={runner}
                       selected={selected?.id === round.id} tabbable={selected ? selected.id === round.id : index === 0}
-                      onSelect={() => setSelectedId(round.id)} onEdit={() => openBuilder(round)} arrival={arrival(round.id)} />)}
+                      onSelect={() => choose(round.id)} onEdit={() => openBuilder(round)} arrival={arrival(round.id)} />)}
                   </AutomationListPanel>
                   {ledgerSection}
                   <AutomationLaneFacts facts={[

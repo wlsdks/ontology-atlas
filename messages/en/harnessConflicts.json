@@ -50,6 +50,10 @@
     "tooLarge": "Both changes to this file conflict. It is too large for Atlas to show the lines.",
     "hidden": "Both changed this file. Its name looks like it holds secrets, so Atlas does not show its text."
   },
+  "work": {
+    "open": "Open in Work",
+    "action": "Open the session on {branch} in Work"
+  },
   "copy": {
     "note": "Copy note",
     "action": "Copy note for {branch}",

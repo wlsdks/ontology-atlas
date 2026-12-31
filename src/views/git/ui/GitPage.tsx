@@ -20,7 +20,7 @@ import { PageHeaderBar, WaitStage } from "@/shared/ui";
 import { PAGE_HEADER_FRAMES } from "@/shared/ui/layout/page-header-bar";
 import { PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from "@/shared/ui/tokens/page-frame";
 import { describeRemoteState, useFollowVaultChanges, type RemoteAction } from "@/widgets/atlas-git-panel";
-import { pressedSession } from "@/shared/lib/navigation/session-arrival";
+import { openWorktreeInWork } from "@/shared/lib/navigation/session-arrival";
 import { agentsOnBranches, CHANGES, GitSidebar, GithubProvider, HereBand, HeadLine, SideFoldedOver, pushHeldBy, refreshChangedFileCount, Repository, useChangingWorktrees, useIsRemoteAhead, useKnownChangedFileCount, useNextCommit, useBranchActs, useBranchInks, useSideFold, placeId, SwitchQuestion, MergeDrag, MergeQuestion, mergeSourceOf, switchToOf, startOf, RowMenu, type MenuOf, MergeNoticeCard, placeOfId, useMerge, FoundAsideNotice, standingOfFound, useFoundAside, useGithub, branchActs as actsOf, placeOfSaid, type RepositoryHandle } from "@/widgets/git-repository";
 
 import { closePullNotice, pullNotices, standingOfPull } from "../model/pull-notice";
@@ -200,7 +200,7 @@ export function GitPage({ search }: { search: GitSearch }) {
   /** As the form was sent, should the question about the files be cancelled. */
   const toCreate = useRef<NewBranch>({ name: "", start: null });
   const openWork = (worktree: string) => {
-    if (vaultPath) pressedSession.write({ worktree, repository: vaultPath, folders: [vaultPath], others: [] });
+    if (vaultPath) openWorktreeInWork({ worktree }, { repository: vaultPath, openFolder: vaultPath });
   };
   const { stash: makeStash } = branchActs;
   const stashWaits = branchActs.waits ? t(`act.waits.${branchActs.waits}`) : status?.headHash ? (changedFiles === 0 ? t("refused.nothingToStash") : null) : t("refused.noCommit");
@@ -410,7 +410,7 @@ export function GitPage({ search }: { search: GitSearch }) {
         stash={{ waits: stashWaits, onPress: () => (stashWaits === null ? void makeStash() : tell({ tone: "said", place: "bar", text: stashWaits })) }}
       end={
         <>
-          <AgentHere sessions={here} />
+          <AgentHere sessions={here} onOpenWork={openWork} />
           {/* Without an origin the bar says so already. */}
           {pulls === null || (pulls.state.kind === "no-origin" && !pulls.isOn) ? null : (
             <AutoPull
@@ -485,6 +485,7 @@ export function GitPage({ search }: { search: GitSearch }) {
                     onDocumentRead={dropDocument}
                     commit={commit}
                     nameCommit={nameCommit}
+                    onCommitGone={(hash) => tell({ tone: "said", place: "line", text: t("commitNotHere", { hash: hash.slice(0, 8) }) })}
                     onOpenInHistory={openInHistory}
                     readBar={readState}
                     onActed={onActedInFiles}

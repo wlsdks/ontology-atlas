@@ -68,6 +68,7 @@ impl Desk {
             },
             conversation: None,
             report: ReportAsked::No,
+            ticket: None,
             account: AccountId::Terminal,
             size: SIZE,
         };

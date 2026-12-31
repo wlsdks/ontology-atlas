@@ -554,6 +554,10 @@ projectSlug: string, which: WhichLook, };
 
 export type MergedSinceLook = { sourceRoot: string,
 /**
+ * Whether the repository around the open folder is this one; `false` where that cannot be told.
+ */
+isOfOpenRepository: boolean,
+/**
  * The integration branch, else the one checked out; `null` where a commit is checked out alone.
  */
 branch: string | null,

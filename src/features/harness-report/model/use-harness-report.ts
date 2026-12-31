@@ -46,6 +46,7 @@ interface HarnessReportSnapshot {
 export interface SourceBinding {
   projectSlug: string;
   rootPath: string;
+  isOfOpenRepository: boolean;
 }
 
 /**
@@ -67,15 +68,17 @@ export async function resolveSourceBinding(
 ): Promise<SourceBinding | null> {
   const store = createVaultFileProjectSourceStore(handle);
   const bound: Array<{ projectSlug: string; roots: string[] }> = [];
+  let isOfOpenRepository = false;
   for (const projectSlug of projectSlugs) {
     const result = await readRecord(store.list(projectSlug));
+    isOfOpenRepository ||= result.bindings.some((binding) => binding.isOfOpenRepository);
     bound.push({ projectSlug, roots: result.bindings.map((binding) => binding.rootPath) });
   }
   const distinct = [...new Set(bound.flatMap((entry) => entry.roots))];
   if (distinct.length !== 1) return null;
   const rootPath = distinct[0]!;
   const single = bound.find((entry) => entry.roots.length === 1);
-  return single ? { projectSlug: single.projectSlug, rootPath } : null;
+  return single ? { projectSlug: single.projectSlug, rootPath, isOfOpenRepository } : null;
 }
 
 /** The first of these projects whose recorded code folder is not on the disk any more. */

@@ -192,6 +192,7 @@ impl Shop {
                 ..plan
             },
             taker: Some(Taker {
+                began: None,
                 agent: Some("claude-code".into()),
                 place: store.place_of(&self.at(folder)).unwrap(),
             }),

@@ -35,13 +35,14 @@ const FILE_TABS = 8;
 type Copied = { side: SideKey; ok: boolean } | null;
 
 /** One side of the conflict: its branch, why it changed the file, what the comparison left out, and its note. */
-function SideHead({ pair, side, commits, hue, copied, onCopy, t }: {
+function SideHead({ pair, side, commits, hue, copied, onCopy, onOpenWork, t }: {
   pair: ConflictPair;
   side: SideKey;
   commits: readonly ConflictCommit[];
   hue: Hue | null;
   copied: Copied;
   onCopy: (side: SideKey) => void;
+  onOpenWork: (worktreePath: string) => void;
   t: ConflictsT;
 }) {
   const { branch, path, agent, inProgress, uncommittedFiles } = pair[side];
@@ -59,6 +60,11 @@ function SideHead({ pair, side, commits, hue, copied, onCopy, t }: {
         <h3 title={path ?? undefined} className="min-w-0 flex-1 font-mono text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] [overflow-wrap:anywhere]">
           {branch}
         </h3>
+        {agent && path !== null ? (
+          <Button variant="outline" size="sm" className="shrink-0" data-testid={`harness-conflicts-work-${side}`} aria-label={t('work.action', { branch })} onClick={() => onOpenWork(path)}>
+            {t('work.open')}
+          </Button>
+        ) : null}
         {isBase ? null : (
           <Button variant="outline" size="sm" className="shrink-0" data-testid={`harness-conflicts-copy-${side}`} aria-label={t('copy.action', { branch })} onClick={() => onCopy(side)}>
             {t('copy.note')}
@@ -162,7 +168,7 @@ function Places({ pair, file, hueOf, t }: { pair: ConflictPair; file: ConflictFi
  * The caller keys it by pair, so a copy's answer leaves with the choice. The clipboard is written only on a
  * press; the note is composed then, so it always quotes the lines on screen.
  */
-export function FacingSides({ pair, hues }: { pair: ConflictPair; hues: ReadonlyMap<string, Hue> }) {
+export function FacingSides({ pair, hues, onOpenWork }: { pair: ConflictPair; hues: ReadonlyMap<string, Hue>; onOpenWork: (worktreePath: string) => void }) {
   const t = useTranslations('harnessConflicts');
   const harness = useTranslations('harness');
   const [copied, setCopied] = useState<Copied>(null);
@@ -179,7 +185,7 @@ export function FacingSides({ pair, hues }: { pair: ConflictPair; hues: Readonly
       <section data-testid="harness-conflicts-pane" aria-label={t('pair.name', { a: pair.a.branch, b: pair.b.branch })} className={cn('flex grow flex-col border-t bg-[color:var(--color-panel)]', DIVIDER)}>
         <div data-testid="harness-conflicts-file" data-kind={file?.kind} className={TWO_SIDES}>
           {SIDES.map((side) => (
-            <SideHead key={side} pair={pair} side={side} commits={(side === 'a' ? file?.commitsA : file?.commitsB) ?? []} hue={hueOf(pair[side].branch)} copied={copied} onCopy={(pressed) => void copy(pressed)} t={t} />
+            <SideHead key={side} pair={pair} side={side} commits={(side === 'a' ? file?.commitsA : file?.commitsB) ?? []} hue={hueOf(pair[side].branch)} copied={copied} onCopy={(pressed) => void copy(pressed)} onOpenWork={onOpenWork} t={t} />
           ))}
           {sentence !== null ? <p className={cn('pt-4', SECONDARY, GUTTER.x, ACROSS)}>{sentence}</p> : file ? <Places pair={pair} file={file} hueOf={hueOf} t={t} /> : null}
         </div>

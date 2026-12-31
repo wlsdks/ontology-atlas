@@ -29,6 +29,7 @@ use super::runner::{
 use super::turn::{at_once, in_turn};
 use confined_files::StoredRecord;
 use connected_code::code_reader::refusal::path_refusal;
+use git_calls::base_line::named_by_origin;
 use git_calls::running::Doing;
 use shown_changes::changes::{PORCELAIN_STATUS, parse_porcelain};
 use shown_changes::named_commit::is_file_at;
@@ -164,7 +165,9 @@ fn commit_place(repo_root: &Path) -> Result<CommitPlace, String> {
         }
         read => read.ok().flatten(),
     };
-    let remote_default = remote_default_branch(repo_root)?;
+    let remote_default = named_by_origin(|args| {
+        run_git(repo_root, args).map(|out| out.success.then_some(out.stdout))
+    })?;
     let of_git = |detail| RecheckHold {
         reason: "git",
         detail,
@@ -208,23 +211,6 @@ fn settings_hold(repo_root: &Path) -> Result<Option<&'static str>, String> {
         return Ok(Some(SIGNER_HOLD));
     }
     Ok((!has_identity(repo_root, &[])?).then_some(IDENTITY_HOLD))
-}
-
-/// The branch `refs/remotes/origin/HEAD` names, as `base_line::remote_default` reads it.
-fn remote_default_branch(repo_root: &Path) -> Result<Option<String>, String> {
-    let out = run_git(
-        repo_root,
-        &["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"],
-    )?;
-    if !out.success {
-        return Ok(None);
-    }
-    Ok(out
-        .stdout
-        .trim()
-        .strip_prefix("refs/remotes/origin/")
-        .filter(|name| !name.is_empty())
-        .map(str::to_string))
 }
 
 #[derive(Debug, Deserialize)]

@@ -12,7 +12,7 @@ use super::{Identity, READ_DEADLINE, exit_code_of_git, identity, picked_identity
 use crate::enclosing::{Enclosing, enclosing};
 use crate::incoming::{LastFetch, last_fetch_of};
 use crate::releases::is_shallow;
-use confined_files::hex_digest;
+use confined_files::{hex_digest, is_one_repository};
 use granted_vault::{GrantedVault, Look, Looks, looks_at};
 
 #[cfg(test)]
@@ -29,6 +29,8 @@ pub(crate) enum WhichLook {
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct MergedSinceLook {
     pub(crate) source_root: String,
+    /// Whether the repository around the open folder is this one; `false` where that cannot be told.
+    pub(crate) is_of_open_repository: bool,
     /// The integration branch, else the one checked out; `null` where a commit is checked out alone.
     pub(crate) branch: Option<String>,
     /// Names the bookmark of this repository's branch, to be sent back with the commit seen.
@@ -83,7 +85,7 @@ pub(crate) fn merged_since(
         .and_then(|identity| {
             let branch = branch_of(&identity);
             let looks = looks_at(vault, &line_key(&identity, branch.as_deref()));
-            since(identity, branch, looks, which, budget)
+            since(vault, identity, branch, looks, which, budget)
         });
     match read {
         Ok(since) => Ok(MergedSinceRead::Read { since }),
@@ -93,6 +95,7 @@ pub(crate) fn merged_since(
 }
 
 fn since(
+    vault: &Path,
     identity: Identity,
     branch: Option<String>,
     looks: Option<Looks>,
@@ -113,6 +116,7 @@ fn since(
         Fetched::from(last_fetch_of(&identity.root, branch))
     });
     Ok(MergedSinceLook {
+        is_of_open_repository: is_one_repository(vault, &identity.root),
         source_root: identity.root.to_string_lossy().into_owned(),
         branch,
         line,

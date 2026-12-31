@@ -200,7 +200,7 @@ builder to write into `messages/{en,ko}/workStatus.json`. This brief asked for t
 | `meanwhile` / `hide` / `close` | dialog | You can hide this and keep working. It finishes in the background. / Hide / Close |
 | `row.waiting` / `.removing` / `.removed` / `.gone` / `.branchOnly` | row | Waiting / Removing… / Removed · {sha} / Already gone / Branch only |
 | `freed` / `kept.heading` | done | About {size} of disk space freed / {count} kept |
-| `kept.notInBase` / `.inOther` / `.uncommitted` | group | Not in {base} yet / In {branch}, which is not in {base} yet / Uncommitted changes |
+| `kept.notSeenInBase` / `.asOtherCommits` / `.inOther` / `.uncommitted` | group | Not found in {base} / In {base} as other commits, so it stays / In {branch}, and not found in {base} / Uncommitted changes |
 | `kept.agent` / `.program` / `.liveLock` | group | An agent is working in it / A program is running in its folder / A running session locked it |
 | `kept.terminal` | group | A terminal is open in its folder. Close it, then press Clean up merged again. |
 | `kept.originAhead` / `.outside` | group | origin has commits this branch lacks / Its folder is outside this repository's folder, so the app that made it manages it |
@@ -223,7 +223,7 @@ the middle, never inside a Hangul syllable.
   the remaining rows read `kept.changed`.
 - **Two at once:** a second press reopens the dialog; an item `pr:land` pruned meanwhile reads
   `row.gone`.
-- **Squashed or rebased merges** never qualify (`kept.notInBase`); a never-moved review branch is
+- **Squashed or rebased merges** never qualify, and the row says so (`kept.asOtherCommits`); a never-moved review branch is
   not listed. This repository never squashes (`9f2c7994`).
 
 ## Out of scope
@@ -281,7 +281,7 @@ Tests named "same file" live in `src-tauri/src/work_status/cleanup/tests.rs` (ne
 ## Later
 
 1. **Remove anyway** for a worktree kept only for ignored files, behind `ed30a160`'s confirm. Next when `kept.files` appears in three presses.
-2. Squashed work and never-moved review branches, judged from the host's merged pull request. Next when a `kept.notInBase` branch has a merged pull request three times.
+2. Squashed work and never-moved review branches, judged from the host's merged pull request. Next when a `kept.asOtherCommits` branch has a merged pull request three times.
 3. Worktrees outside the repository folder: built on 2026-12-30, after the owner removed four by hand (`51fb331c`).
 4. An ignored file that a worktree alone has, in a folder the main checkout has too: built on 2026-12-30. Git holds it under `refs/atlas/tidied/cleanup/` for 30 days, and Put back brings it.
 5. Records whose folder is gone, and stale locks on unmerged work. Next when **to clean up** is still above zero after a press.
@@ -300,3 +300,4 @@ and nothing else changes.
 - 2026-12-24: the cleanup and its Put back became acts of the door (`docs/architecture/acts.md`), with the log line in `acts.log`; `workshop-cleanup.log` stays on disk, untouched and unread. Also kept from then on: a worktree that holds another repository at any depth, one with a submodule, one with more ignored files than Atlas looks through, and a worktree and branch in an unfinished rebase, merge, pick, revert, `git am` or bisect. A row says when Atlas cannot tell what happened, and Put back is offered until everything is whole.
 - 2026-12-30: worktrees outside the repository folder go too, as do those without work once unused for a day; a build folder that a build makes again keeps none; a task Atlas lists always stays (`51fb331c`).
 - 2026-12-30: a removal can be stopped, which was out of scope: with worktrees of many gigabytes beside a clear that has a Stop, waiting was no answer. **Stop** names one removal (`work_status_cleanup_stop`). The one being removed is finished, folder and branch; those after it stay and say `cleanup-stopped`; Put back holds what went.
+- 2026-12-31: a kept row tells squashed or rebased work from work that was not found in the base, by the rule the tickets use (`src-tauri/crates/main-line/src/in_main.rs`). It decides only the words: such a branch stays, as before. "Not in {base} yet" became "Not found in {base}", since only the newest commits are looked at.

@@ -87,12 +87,12 @@ const answersOf = (next: Partial<ForYouAnswers> = {}): ForYouAnswers => ({
   onUndo: vi.fn(), onOpenDocument: vi.fn(), conversationDoorOf: () => vi.fn(), onConnect: vi.fn(), ...next,
 });
 
-function renderView(reads: ForYouSourceReads, options: { onOpen?: (row: ForYouRow) => void; onDismiss?: (row: ForYouRow) => void; answers?: ForYouAnswers; initialKey?: ComponentProps<typeof ForYouView>['initialKey'] } = {}) {
+function renderView(reads: ForYouSourceReads, options: { onOpen?: (row: ForYouRow) => void; onDismiss?: (row: ForYouRow) => void; onChooseCodeFolder?: () => void; answers?: ForYouAnswers; initialKey?: ComponentProps<typeof ForYouView>['initialKey'] } = {}) {
   const view = (next: ForYouSourceReads, answers = options.answers ?? answersOf()) => (
     <IntlProvider locale="en" messages={enMessages} timeZone="UTC">
       <LocalVaultProvider>
       <ToastProvider>
-        <ForYouView state="ready" reads={next} nowMs={NOW} onOpen={options.onOpen ?? (() => undefined)} onDismiss={options.onDismiss ?? (() => undefined)} respond={chatWaits.respond} answers={answers} initialKey={options.initialKey} />
+        <ForYouView state="ready" reads={next} nowMs={NOW} onOpen={options.onOpen ?? (() => undefined)} onDismiss={options.onDismiss ?? (() => undefined)} onChooseCodeFolder={options.onChooseCodeFolder ?? (() => undefined)} respond={chatWaits.respond} answers={answers} initialKey={options.initialKey} />
       </ToastProvider>
       </LocalVaultProvider>
     </IntlProvider>
@@ -297,13 +297,21 @@ describe('For you', () => {
   });
 
   it.each([
-    ['none was read before', { status: 'failed', refused: true }, 3],
-    ['some are shown', { ...waiting.sessions, isLate: true, refused: true }, 4],
+    ['none was read before', { status: 'failed', why: 'programs' }, 3],
+    ['some are shown', { ...waiting.sessions, isLate: true, why: 'programs' }, 4],
   ])('says why the sessions were not read while the system refuses its processes and %s', (_, sessions, rows) => {
     renderView({ ...waiting, sessions: sessions as ForYouSourceReads['sessions'] });
     expect(screen.getByTestId('for-you-not-read')).toHaveTextContent('Claude Code sessions could not be read just now, because Atlas could not read which programs run. Open Work.');
     expect(screen.getByRole('link', { name: 'Open Work' })).toHaveAttribute('href', '/work-status/');
     expect(shownRows()).toHaveLength(rows);
+  });
+
+  it('lets the person allow the code folder where that is why the sessions were not read', () => {
+    const onChooseCodeFolder = vi.fn();
+    renderView({ ...waiting, sessions: { status: 'failed', why: 'folder' } }, { onChooseCodeFolder });
+    expect(screen.getByTestId('for-you-not-read')).toHaveTextContent('Atlas may not look into your code folder yet');
+    fireEvent.click(screen.getByRole('button', { name: 'Choose the code folder' }));
+    expect(onChooseCodeFolder).toHaveBeenCalledOnce();
   });
 
   it('moves the selection to the next row when the selected one is settled', () => {

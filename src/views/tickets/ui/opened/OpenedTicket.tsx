@@ -35,19 +35,21 @@ function useTears(state: TicketState): boolean {
 }
 
 /** The head of a ticket that somebody took, with its one press. */
-function TakenHead({ ticket, steps, words }: { ticket: Ticket; steps: readonly StepOfTicket[]; words: TicketWords }) {
+function TakenHead({ ticket, opensGit, steps, words }: { ticket: Ticket; opensGit: boolean; steps: readonly StepOfTicket[]; words: TicketWords }) {
   const t = useTranslations('tickets');
   const { row, commits } = ticket;
   // Merged: the bare classes hold the transparent edge of every button too, and that one wins.
   const link = cn(buttonVariants({ variant: 'outline', size: 'sm' }));
   const action =
-    row.state === 'merged' && commits.landed ? <Link to="/$locale/git/" search={{ commit: commits.landed }} data-testid="ticket-see-changes" className={link}>{t('seeChanges')}</Link>
+    opensGit && row.state === 'merged' && commits.landed ? <Link to="/$locale/git/" search={{ commit: commits.landed }} data-testid="ticket-see-changes" className={link}>{t('seeChanges')}</Link>
     : row.task ? <Link to="/$locale/work-status/" search={{ task: row.task }} data-testid="ticket-open-in-work" className={link}>{t('openInWork')}</Link>
     : null;
   return <TicketHead ticket={ticket} steps={steps} words={words} action={action} />;
 }
 
 interface OpenedTicketProps extends AloneProps {
+  /** Whether Git shows the repository of this ticket; otherwise its commits are words alone. */
+  opensGit: boolean;
   list: TicketsRead;
   question: Question | null;
   onSeeAll: (about: string) => void;
@@ -56,7 +58,7 @@ interface OpenedTicketProps extends AloneProps {
 }
 
 /** One ticket that somebody took: what its agent does now or waits for, and under it the plan and what came of it, the last quarter of an hour, and all that happened. */
-export function OpenedTicket({ list, question, onSeeAll, onOpen, onAgain, ...alone }: OpenedTicketProps) {
+export function OpenedTicket({ opensGit, list, question, onSeeAll, onOpen, onAgain, ...alone }: OpenedTicketProps) {
   const { ticket, root, words } = alone;
   const { row } = ticket;
   const isTearing = useTears(row.state);
@@ -64,7 +66,7 @@ export function OpenedTicket({ list, question, onSeeAll, onOpen, onAgain, ...alo
   const files = filesOf(ticket);
   return (
     <>
-      <TakenHead ticket={ticket} words={words} steps={steps} />
+      <TakenHead ticket={ticket} opensGit={opensGit} words={words} steps={steps} />
       {question ? <TicketQuestion key={question.ask} row={row} question={question} /> : null}
       <TicketTabs
         root={root}
@@ -77,7 +79,7 @@ export function OpenedTicket({ list, question, onSeeAll, onOpen, onAgain, ...alo
           </>
         }
         activity={told === 'not-told' ? null : <ActivityStrip steps={steps} files={files} isRead={told === 'told'} />}
-        history={<TicketHistory ticket={ticket} words={words} />}
+        history={<TicketHistory ticket={ticket} opensGit={opensGit} words={words} />}
       />
     </>
   );

@@ -428,7 +428,7 @@ fn a_worktree_reads_behind_unpushed_and_committed_files_only_when_its_commits_mo
 
 /// A squash merge leaves the branch's commits out of the base, which holds their work all the same.
 #[test]
-fn a_squashed_branch_is_in_the_base_until_it_or_the_base_changes_its_files() {
+fn a_squashed_branch_stays_in_the_base_until_it_goes_on() {
     let _turn = READS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -460,11 +460,46 @@ fn a_squashed_branch_is_in_the_base_until_it_or_the_base_changes_its_files() {
     commit(&main, "after.md", "base moves on again");
     assert_eq!(read(), (Some(2), Some(true)), "after its squash merge");
 
+    fs::write(main.join("one.md"), "changed again").unwrap();
+    git(
+        &main,
+        &["commit", "-q", "-am", "base changes the same file"],
+    );
+    assert_eq!(read(), (Some(2), Some(true)), "after the base changed it");
+
     commit(&folder, "three.md", "feat: three");
     assert_eq!(read(), (Some(3), Some(false)), "with a commit after it");
 
     let base = read_activity(&main, "main", Some("main")).expect("the main checkout reads");
     assert_eq!(base.in_base, Some(false));
+}
+
+/// The list of files Work reads leaves a submodule out.
+#[test]
+fn a_rebased_branch_that_moved_a_submodule_is_in_the_base() {
+    let _turn = READS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let dir_temp = tempfile::tempdir().expect("a temporary folder");
+    let dir = confined_files::verbatim::canonicalize(dir_temp.path()).unwrap();
+    let main = dir.join("main");
+    fs::create_dir_all(&main).unwrap();
+    test_git_settings::repository(&main, &test_git_settings::TESTER);
+    let submodules = "[submodule \"sub\"]\n\tpath = sub\n\turl = ./sub\n";
+    fs::write(main.join(".gitmodules"), submodules).unwrap();
+    git(&main, &["add", ".gitmodules"]);
+    git(&main, &["commit", "-q", "-m", "submodules"]);
+    let folder = dir.join("feat");
+    let add = ["worktree", "add", "-q", "-b", "feat/x", &git_arg(&folder)];
+    git(&main, &add);
+    commit(&folder, "one.md", "feat: one");
+    let link = format!("160000,{},sub", "1".repeat(40));
+    git(&folder, &["update-index", "--add", "--cacheinfo", &link]);
+    git(&folder, &["commit", "-q", "-m", "feat: move the submodule"]);
+    commit(&main, "later.md", "base moves on");
+    git(&main, &["cherry-pick", "main..feat/x"]);
+    let read = read_activity(&main, "feat", Some("main")).expect("the worktree reads");
+    assert_eq!(read.in_base, Some(true));
 }
 
 /// Running asks "Push 3 commits" beside a waiting agent until the read that follows the push, so the

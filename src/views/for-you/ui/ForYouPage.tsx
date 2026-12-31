@@ -8,8 +8,10 @@ import { chatWaits } from '@/shared/lib/agent-chat/chat-waits';
 import { OpenVaultCta } from '@/features/docs-vault-local';
 import { seatAsker } from '@/features/workarounds-fix';
 import type { AppAddress } from '@/shared/lib/navigation/app-address';
+import { openWorktreeInWork } from '@/shared/lib/navigation/session-arrival';
 import { useCommittedSearchText } from '@/shared/lib/navigation/use-committed-address';
 import { readForYouRows } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
+import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
 import { useToast } from '@/shared/ui';
 
 import { forYouRowAddress } from '../model/for-you-row-address';
@@ -72,15 +74,18 @@ export function ForYouPage() {
   const navigate = useNavigate({ from: '/$locale' });
   const mode = useDataSourceMode();
   const vault = useLocalVaultState('handle', 'status');
+  const tCodeFolder = useTranslations('codeFolder');
   const [settledAt, setSettledAt] = useState(0);
+  const [grants, setGrants] = useState(0);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [inHand, setInHand] = useState<InHand | null>(null);
-  const { reads, rootPath, turns } = useForYouSources(settledAt, inHand);
+  const { reads, rootPath, agentsFolder, turns } = useForYouSources(settledAt, inHand, grants);
+  const chooseCodeFolder = () => void pickTauriSourceDirectory(tCodeFolder('pickerTitle')).then((picked) => picked && setGrants((before) => before + 1));
   const nowMs = useNow();
 
-  const latest = useRef({ reads, rootPath });
+  const latest = useRef({ reads, rootPath, agentsFolder });
   useEffect(() => {
-    latest.current = { reads, rootPath };
+    latest.current = { reads, rootPath, agentsFolder };
   });
   // A document's row is read again before it opens; a person who left the page or pressed
   // another row meanwhile is not carried to it.
@@ -95,6 +100,8 @@ export function ForYouPage() {
             setSettledAt(Date.now());
             return;
           }
+          const { rootPath: openFolder, agentsFolder: repository } = latest.current;
+          if (row.kind === 'session' && row.task === null && openFolder !== null && repository !== null) return openWorktreeInWork({ worktree: row.worktreeId }, { repository, openFolder });
           if (row.kind === 'ask') seatAsker(row.door, null);
           void navigate(forYouRowAddress(row));
         },
@@ -154,6 +161,7 @@ export function ForYouPage() {
       answers={answers}
       initialKey={initialKey}
       onSelect={onSelect}
+      onChooseCodeFolder={chooseCodeFolder}
       openFolder={<OpenVaultCta testId="for-you-open-vault" />}
     />
   );

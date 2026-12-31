@@ -39,6 +39,7 @@
   "publicChoice": "公开 GitHub",
   "commitPrepare": "准备提交摘要",
   "filesTab": "文件",
+  "commitInGit": "在 Git 中查看此提交",
   "filesFromCommit": "查看此提交涉及的文件",
   "commitFilesHeading": "文件：此提交 · 代码比较：整个所选期间",
   "filesFromPr": "查看此期间涉及的全部文件",

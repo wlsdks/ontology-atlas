@@ -133,6 +133,7 @@ impl Desk {
             own: ForThisTask::default(),
             conversation: None,
             report: ReportAsked::No,
+            ticket: None,
             account: AccountId::Terminal,
             size: SIZE,
         }

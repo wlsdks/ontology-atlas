@@ -3,6 +3,7 @@ import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { reportOnOff } from '@/shared/lib/preferences/report-preference';
+import { ticketOnOff } from '@/shared/lib/preferences/ticket-preference';
 import { startNewTasksOver, useProjectsWithSettings, useToldChoices } from '@/shared/lib/started-work/new-task-choices';
 import { showNewTaskSettingsFile } from '@/shared/lib/started-work/tauri-started-work-link';
 import { Button } from '@/shared/ui/controls/button';
@@ -53,7 +54,7 @@ export function NewTaskFileNote() {
   );
 }
 
-/** What new tasks start with: three values of one project, and one switch for all of them. */
+/** What new tasks start with: three values of one project, and two switches for all of them. */
 export function NewTaskPane({ onArrive }: { onArrive: () => void }) {
   const t = useTranslations('settingsGathered.newTask');
   const { open, shown, isOpenFolder } = useShownProjects();
@@ -107,6 +108,7 @@ export function NewTaskPane({ onArrive }: { onArrive: () => void }) {
       <h4 className={`mt-7 flex h-8 items-center ${HEADING}`}>{t('everywhere')}</h4>
       {/* The row's own inset is taken back, so its words and its switch stand on the pane's edges. */}
       <div className="-mx-4 mt-1">
+        <OnOffSettingsRow settingId="new-task-ticket" label={t('ticket')} caption={t('ticketNote')} onOff={ticketOnOff} />
         <OnOffSettingsRow settingId="new-task-report" label={t('report')} caption={t('reportNote')} onOff={reportOnOff} />
       </div>
     </div>

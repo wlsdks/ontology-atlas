@@ -300,6 +300,7 @@
   "notRead": {
     "sessions": "暂时无法读取 Claude Code 会话。原因见 <link>{place}</link>。",
     "sessionsRefused": "暂时无法读取有哪些程序在运行，因此也无法读取 Claude Code 会话。前往 <link>{place}</link>。",
+    "sessionsNotGranted": "Atlas 还不能查看代码文件夹，因此不知道那里是否有智能体在等待。请再选择一次以允许访问。<choose>{press}</choose>",
     "vault": "暂时无法读取文档中的问题。原因见 <link>{place}</link>。"
   },
   "notReadPlace": {

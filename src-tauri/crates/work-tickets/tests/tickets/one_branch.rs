@@ -11,6 +11,7 @@ use crate::shop::{Shop, asked, checked, closed, commit, git, left, number, ticke
 
 fn taker(store: &TicketStore, folder: &Path) -> Taker {
     Taker {
+        began: None,
         agent: Some("codex".into()),
         place: store.place_of(folder).expect("a worktree"),
     }

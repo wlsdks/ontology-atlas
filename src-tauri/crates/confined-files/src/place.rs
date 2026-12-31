@@ -62,8 +62,19 @@ impl Place {
 /// `folder` itself where no repository holds it.
 pub fn repository_folder(folder: &Path) -> PathBuf {
     let real = with_its_folders_resolved(folder);
-    let shared = real.ancestors().find_map(shared_git_folder);
-    shared.map_or(real, |shared| with_its_folders_resolved(&shared))
+    shared_by_worktrees(&real).unwrap_or(real)
+}
+
+fn shared_by_worktrees(real: &Path) -> Option<PathBuf> {
+    let shared = real.ancestors().find_map(shared_git_folder)?;
+    Some(with_its_folders_resolved(&shared))
+}
+
+/// Whether one repository holds both folders, in any of its worktrees. `false` also where that cannot be
+/// told: one of them is not there, or no repository holds it.
+pub fn is_one_repository(folder: &Path, other: &Path) -> bool {
+    let shared = |folder: &Path| shared_by_worktrees(&real_path(folder).ok()?);
+    shared(folder).is_some_and(|one| shared(other) == Some(one))
 }
 
 #[cfg(unix)]
