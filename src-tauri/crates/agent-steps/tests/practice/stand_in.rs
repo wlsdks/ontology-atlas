@@ -5,6 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use agent_steps::{
     Becomes, CallWrites, Limits, Plan, Settings, Step, StepDesk, StepId, TakenBack, WatchedTalk,
@@ -74,6 +75,14 @@ impl Practice {
         Self { root, desk }
     }
 
+    /// The same folder, as Atlas finds it once it is opened again.
+    pub fn opened_again(self) -> Self {
+        let Self { root, desk } = self;
+        drop(desk);
+        let desk = desk_in(root.path());
+        Self { root, desk }
+    }
+
     pub fn shop(&self) -> PathBuf {
         self.root.path().join("shop")
     }
@@ -107,6 +116,21 @@ impl Practice {
     pub fn status(&self) -> String {
         sh(&self.shop(), "git status --porcelain --untracked-files=all")
     }
+}
+
+/// The files of the steps that can be taken back, and those that are named as unsure.
+pub fn told(steps: &[Step]) -> (Vec<&str>, Vec<&str>) {
+    let files = steps.iter().flat_map(|step| &step.files);
+    let unsure = steps.iter().flat_map(|step| &step.untold.unsure);
+    (
+        files.map(|file| &*file.path).collect(),
+        unsure.map(String::as_str).collect(),
+    )
+}
+
+pub fn now() -> i64 {
+    let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+    i64::try_from(since.as_millis()).unwrap()
 }
 
 /// The bytes of every file that Atlas keeps.

@@ -99,6 +99,7 @@ impl JudgesCalls for OfAgent {
             folder: self.folder.clone(),
             open: BTreeMap::new(),
             asked: BTreeSet::new(),
+            heard: 0,
         }))
     }
 }
@@ -110,6 +111,8 @@ struct KeepsSteps {
     open: BTreeMap<String, CallWrites>,
     /// Those of the open ones that the person was asked about, with no answer that is known.
     asked: BTreeSet<String>,
+    /// When the call that is told of next was heard, in milliseconds since 1970.
+    heard: i64,
 }
 
 fn written_by(writes: &MayWrite) -> Option<CallWrites> {
@@ -129,13 +132,17 @@ impl KeepsSteps {
         let Some(writes) = written_by(writes) else {
             return false;
         };
-        self.talk.before(call, &writes);
+        self.talk.before_one_heard(call, &writes, self.heard);
         self.open.insert(call.to_owned(), writes);
         true
     }
 }
 
 impl KeepsTurns for KeepsSteps {
+    fn hears(&mut self, at: SystemTime) {
+        self.heard = epoch_milliseconds(at);
+    }
+
     /// The first call takes the look, so nothing is waited for here.
     fn begin(&mut self, still_running: &[String], _: RunsOn) -> Result<String, WhyNoUndo> {
         // Those of a helper go on, of the request that began them.
@@ -191,10 +198,16 @@ impl KeepsTurns for KeepsSteps {
         self.talk.never_ran(call);
     }
 
-    fn ended(&mut self, call: &ToolCall, _: CallEnd) {
+    fn ended(&mut self, call: &ToolCall, how: CallEnd) {
         self.asked.remove(&call.id);
-        self.open.remove(&call.id);
-        self.talk.ended(&call.id);
+        let writes = self.open.remove(&call.id);
+        let names_its_files = matches!(writes, Some(CallWrites::These(_)));
+        if how == CallEnd::FailedOrStopped && names_its_files {
+            // A tool that failed mostly wrote nothing, so a change of its file may be the person's.
+            self.talk.may_have_run(&call.id);
+        } else {
+            self.talk.ended_at(&call.id, self.heard);
+        }
     }
 
     fn ended_unheard(&mut self) {}

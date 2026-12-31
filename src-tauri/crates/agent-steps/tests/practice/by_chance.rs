@@ -6,11 +6,12 @@
 
 use std::collections::BTreeSet;
 use std::path::Path;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::thread::sleep;
+use std::time::Duration;
 
 use agent_steps::{CallWrites, WatchedTalk};
 
-use crate::stand_in::{Dice, Practice, sh};
+use crate::stand_in::{Dice, Practice, now, sh};
 
 /// Where the person writes: a file of the commit, one Git shows, ones it ignores by name and by folder, one
 /// of a repository inside, and one Git was told to look past.
@@ -26,7 +27,7 @@ const PLACES: [&str; 8] = [
 ];
 
 /// What an agent's command does. `F` stands for one of the places, and `N` for a number of its own.
-const COMMANDS: [&str; 30] = [
+const COMMANDS: [&str; 39] = [
     "sed -i.old '3s/.*/agent N/' F; rm -f F.old",
     "echo agent N >> F",
     "(echo agent N; cat F) > x.tmp; mv x.tmp F",
@@ -57,12 +58,16 @@ const COMMANDS: [&str; 30] = [
     "git update-index --no-skip-worktree kept.txt",
     "git mv a.txt renamed-N.txt; git mv renamed-N.txt a.txt",
     "touch F; chmod +x F",
+    "git checkout -q -- F",
+    "git checkout -q -- .",
+    "git stash apply -q",
+    "git stash drop -q",
+    "git stash apply -q; git stash drop -q",
+    "git merge -q --squash mine",
+    "git checkout -q mine -- .",
+    "git branch -qD mine",
+    "(sleep 0.02; echo agent N >> F) &",
 ];
-
-fn now() -> i64 {
-    let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
-    i64::try_from(since.as_millis()).unwrap()
-}
 
 /// Every word of the person's and the other agent's that stands in a file of the folder.
 fn words(shop: &Path) -> BTreeSet<String> {
@@ -106,6 +111,17 @@ impl Round {
 
     fn person_writes(&mut self) {
         self.number += 1;
+        // They keep what they wrote elsewhere, or drop what they kept.
+        let keeps = [
+            "git stash -q",
+            "git stash drop -q",
+            "on=$(git branch --show-current) && git switch -qC mine && git commit -qam mine; git switch -q $on",
+            "git branch -qD mine",
+        ];
+        if self.dice.below(6) == 0 {
+            let keeps = *self.dice.one_of(&keeps);
+            self.does("person", keeps);
+        }
         let place = self.dice.one_of(&PLACES);
         let word = format!("PERSON{}E", self.number);
         let script = match self.dice.below(4) {
@@ -139,7 +155,7 @@ impl Round {
             .replace('N', &self.number.to_string());
         let call = format!("call {}", self.number);
         agent.before(&call, &CallWrites::Anything);
-        let runs = match self.dice.below(6) {
+        let runs = match self.dice.below(12) {
             // Asked, and answered in Atlas.
             0 => {
                 agent.asks(Some(&call));
@@ -172,11 +188,51 @@ impl Round {
                 }
                 false
             }
+            // A rule or a hook stopped it, of which nobody tells either. The agent goes on with its turn.
+            3 => {
+                self.did.push(format!("{name}: stopped"));
+                if self.dice.below(2) == 0 {
+                    self.person_writes();
+                }
+                false
+            }
             _ => true,
         };
-        if runs {
-            self.does(name, &command);
-            agent.ended(&call);
+        if !runs {
+            return;
+        }
+        match self.dice.below(10) {
+            // Another call of it runs beside it, or is stopped, while the person writes nothing.
+            0 | 1 => {
+                let beside = format!("beside {}", self.number);
+                agent.before(&beside, &CallWrites::Anything);
+                self.does(name, &command);
+                self.did.push("beside it".into());
+                if self.dice.below(2) == 0 {
+                    agent.ended(&beside);
+                }
+                agent.ended(&call);
+            }
+            // Its end is told of once the person wrote again.
+            2 => {
+                self.does(name, &command);
+                sleep(Duration::from_millis(12));
+                let ended = now();
+                sleep(Duration::from_millis(12));
+                self.person_writes();
+                self.did.push("a late end".into());
+                agent.ended_at(&call, ended);
+            }
+            // Its end is told of by nothing.
+            3 => {
+                self.does(name, &command);
+                self.did.push("no end".into());
+                self.person_writes();
+            }
+            _ => {
+                self.does(name, &command);
+                agent.ended(&call);
+            }
         }
     }
 }
@@ -202,7 +258,7 @@ fn no_word_of_anybody_else_goes_with_an_undo() {
                 round.person_writes();
             }
             round.agent_runs(agent, name);
-            if round.dice.below(4) == 0 {
+            if round.dice.below(2) == 0 {
                 agent.ends();
             }
         }

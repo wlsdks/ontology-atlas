@@ -684,8 +684,10 @@ What is left out is named under the request, and stays as it is:
 
 - a file changed while two agents ran commands in one folder, or while nobody can say
   whether the agent or the person wrote it: as they answered its question, after more than one
-  key in the terminal while it asked, before Atlas had looked, or as the agent brought it
-  back from a stash;
+  key in the terminal while it asked, before Atlas had looked, while a command was announced
+  that Atlas never heard to end (a rule or a hook stopped it, or the turn was interrupted), or
+  as the agent brought it back from a stash;
+- a file that the agent fetched from a stash or a branch, once that is dropped or deleted;
 - a file that was in the folder before and only now shows in Git, as when the agent
   rewrites `.gitignore`. It is not copied;
 - how many commands Atlas could not look at in time, whose changes may be missing;

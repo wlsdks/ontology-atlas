@@ -1,0 +1,272 @@
+//! Calls that begin and are never heard to end, as one that a rule or a hook of the person stopped. What
+//! changes until the turn is over may be theirs.
+
+use std::path::Path;
+
+use agent_steps::{CallWrites, WatchedTalk};
+
+use crate::stand_in::{Practice, desk_in, over, runs, sh, told};
+
+fn begins(agent: &WatchedTalk, call: &str) {
+    agent.before(call, &CallWrites::Anything);
+}
+
+/// The person adds a line to a file of the commit and makes one of their own.
+fn person_writes(shop: &Path) {
+    sh(
+        shop,
+        &format!("{}; echo mine > mine.txt", over("a.txt", 20, "PERSON")),
+    );
+}
+
+fn stands_after_the_undo(practice: &Practice) {
+    practice.take(&practice.of("claude"));
+    assert!(practice.text("a.txt").contains("PERSON"));
+    assert_eq!(practice.text("mine.txt"), "mine\n");
+}
+
+#[test]
+fn what_is_saved_after_a_call_that_was_stopped_is_the_persons() {
+    let practice = Practice::new();
+    let shop = practice.shop();
+    let agent = practice.agent("claude", &shop);
+    begins(&agent, "stopped");
+    person_writes(&shop);
+    agent.ends();
+    assert_eq!(
+        told(&practice.steps()),
+        (vec![], vec!["a.txt", "mine.txt"]),
+        "named, as nobody knows"
+    );
+    stands_after_the_undo(&practice);
+}
+
+#[test]
+fn nor_is_it_of_the_calls_that_come_before_and_after_it() {
+    let practice = Practice::new();
+    let shop = practice.shop();
+    let agent = practice.agent("claude", &shop);
+    begins(&agent, "stopped");
+    runs(&agent, &shop, "echo ours > one.txt");
+    person_writes(&shop);
+    runs(&agent, &shop, "echo ours > two.txt");
+    sh(&shop, "echo mine > late.txt");
+    agent.ends();
+    assert_eq!(
+        told(&practice.steps()),
+        (
+            vec!["one.txt", "two.txt"],
+            vec!["a.txt", "mine.txt", "late.txt"]
+        )
+    );
+    stands_after_the_undo(&practice);
+    assert_eq!(practice.text("late.txt"), "mine\n");
+    assert!(!shop.join("one.txt").exists() && !shop.join("two.txt").exists());
+}
+
+#[test]
+fn a_tool_that_was_stopped_did_not_write_the_file_it_named() {
+    let practice = Practice::new();
+    let shop = practice.shop();
+    let agent = practice.agent("claude", &shop);
+    let writes = CallWrites::These(vec!["a.txt".into()]);
+    agent.before("stopped", &writes);
+    person_writes(&shop);
+    agent.ends();
+    assert_eq!(told(&practice.steps()), (vec![], vec!["a.txt"]));
+    agent.before("failed", &writes);
+    sh(&shop, &over("a.txt", 22, "PERSON"));
+    agent.may_have_run("failed");
+    stands_after_the_undo(&practice);
+}
+
+#[test]
+fn calls_that_run_side_by_side_keep_their_undo() {
+    let practice = Practice::new();
+    let shop = practice.shop();
+    let agent = practice.agent("claude", &shop);
+    begins(&agent, "one");
+    sh(&shop, "echo 1 > one.txt");
+    begins(&agent, "two");
+    sh(&shop, &over("a.txt", 3, "CLAUDE"));
+    sh(&shop, "echo 2 >> one.txt");
+    let so_far = practice.steps();
+    assert_eq!(told(&so_far), (vec![], vec!["one.txt"]), "until it is over");
+    begins(&agent, "three");
+    agent.ended("two");
+    sh(&shop, "echo 3 >> one.txt");
+    agent.ended("one");
+    sh(&shop, "echo 4 > four.txt");
+    agent.ended("three");
+    let steps = practice.steps();
+    let (mut files, left) = told(&steps);
+    files.sort_unstable();
+    files.dedup();
+    assert_eq!(
+        (files, left),
+        (vec!["a.txt", "four.txt", "one.txt"], vec![])
+    );
+    // The order they were written in is kept when the app is opened again.
+    drop(agent);
+    let steps = practice.steps();
+    let again = practice.opened_again();
+    assert_eq!(again.steps(), steps);
+    again.take(&again.of("claude"));
+    assert_eq!(again.status(), "");
+}
+
+#[test]
+fn a_call_beside_one_that_was_stopped_keeps_its_own() {
+    let practice = Practice::new();
+    let shop = practice.shop();
+    let agent = practice.agent("claude", &shop);
+    begins(&agent, "runs");
+    begins(&agent, "stopped");
+    sh(&shop, "echo ours > ours.txt");
+    agent.ended("runs");
+    person_writes(&shop);
+    agent.ends();
+    assert_eq!(
+        told(&practice.steps()),
+        (vec!["ours.txt"], vec!["a.txt", "mine.txt"])
+    );
+}
+
+#[test]
+fn what_is_known_to_have_been_refused_leaves_no_word() {
+    let practice = Practice::new();
+    let shop = practice.shop();
+    let agent = practice.agent("claude", &shop);
+    begins(&agent, "refused");
+    person_writes(&shop);
+    begins(&agent, "read");
+    agent.never_ran("refused");
+    agent.ended("read");
+    assert_eq!(practice.steps(), []);
+    let again = practice.opened_again();
+    assert_eq!(again.steps(), []);
+}
+
+#[test]
+fn a_call_that_turns_out_to_be_asked_about_wrote_nothing_until_then() {
+    let practice = Practice::new();
+    let shop = practice.shop();
+    let agent = practice.agent("claude", &shop);
+    begins(&agent, "asked");
+    person_writes(&shop);
+    begins(&agent, "read");
+    agent.ended("read");
+    agent.asks(Some("asked"));
+    agent.goes_on(Some("asked"));
+    sh(&shop, "echo ours > ours.txt");
+    agent.ended("asked");
+    stands_after_the_undo(&practice);
+    assert!(!shop.join("ours.txt").exists());
+}
+
+#[test]
+fn an_end_that_was_heard_late_says_when_it_was() {
+    let practice = Practice::new();
+    let shop = practice.shop();
+    let agent = practice.agent("claude", &shop);
+    begins(&agent, "call");
+    sh(&shop, "echo ours > ours.txt");
+    std::thread::sleep(std::time::Duration::from_millis(30));
+    let ended = crate::stand_in::now();
+    std::thread::sleep(std::time::Duration::from_millis(30));
+    person_writes(&shop);
+    begins(&agent, "next");
+    agent.ended_at("call", ended);
+    agent.ended("next");
+    assert_eq!(
+        told(&practice.steps()),
+        (vec!["ours.txt"], vec!["a.txt", "mine.txt"])
+    );
+    stands_after_the_undo(&practice);
+}
+
+#[test]
+fn atlas_that_ends_in_between_leaves_what_was_not_proven() {
+    let practice = Practice::new();
+    let shop = practice.shop();
+    let agent = practice.agent("claude", &shop);
+    begins(&agent, "call");
+    person_writes(&shop);
+    begins(&agent, "beside");
+    // Whatever is told later comes to the first one alone.
+    let later = practice.root.path().join("later");
+    std::fs::create_dir(&later).unwrap();
+    sh(practice.root.path(), "cp -R kept later/kept");
+    let steps = desk_in(&later).steps(&shop.join(".git"));
+    assert_eq!(told(&steps), (vec![], vec!["a.txt", "mine.txt"]));
+}
+
+/// The person keeps lines elsewhere, an agent fetches them, and then the place they came from goes.
+#[test]
+fn text_whose_other_home_went_is_not_taken_out_of_the_last_one() {
+    let stash = "git stash -q";
+    let branch = "git switch -qc mine; git commit -qam mine; git switch -q main";
+    let fetched = [
+        (stash, "git stash apply -q", "git stash drop -q"),
+        (branch, "git merge -q --squash mine", "git branch -qD mine"),
+        (branch, "git checkout -q mine -- .", "git branch -qD mine"),
+        (
+            branch,
+            "git checkout -q mine -- .; git branch -qD mine",
+            "true",
+        ),
+    ];
+    for (keeps, fetches, drops) in fetched {
+        for person_drops in [false, true] {
+            let practice = Practice::new();
+            let shop = practice.shop();
+            let agent = practice.agent("claude", &shop);
+            sh(&shop, &over("a.txt", 20, "PERSON"));
+            sh(&shop, keeps);
+            runs(&agent, &shop, &over("b.txt", 3, "CLAUDE"));
+            runs(&agent, &shop, fetches);
+            if person_drops {
+                sh(&shop, drops);
+            } else {
+                runs(&agent, &shop, drops);
+            }
+            practice.take(&practice.of("claude"));
+            let text = practice.text("a.txt");
+            assert!(text.contains("PERSON"), "{fetches}, {drops}");
+            assert!(!practice.text("b.txt").contains("CLAUDE"));
+            let steps = practice.steps();
+            assert!(told(&steps).1.contains(&"a.txt"), "it is named: {fetches}");
+        }
+    }
+}
+
+#[test]
+fn a_branch_that_was_merged_leaves_the_undo_of_what_was_done_since() {
+    let practice = Practice::new();
+    let shop = practice.shop();
+    let agent = practice.agent("claude", &shop);
+    runs(&agent, &shop, "git switch -qc feature");
+    runs(&agent, &shop, &over("a.txt", 3, "CLAUDE"));
+    runs(&agent, &shop, "git commit -qam feature; git switch -q main");
+    runs(
+        &agent,
+        &shop,
+        "git merge -q feature; git branch -qd feature",
+    );
+    practice.take(&practice.of("claude"));
+    assert!(!practice.text("a.txt").contains("CLAUDE"));
+}
+
+#[test]
+fn a_line_of_the_person_that_an_agent_threw_away_comes_back() {
+    let practice = Practice::new();
+    let shop = practice.shop();
+    let agent = practice.agent("claude", &shop);
+    runs(&agent, &shop, "echo CLAUDE >> a.txt");
+    sh(&shop, "(echo PERSON; cat a.txt) > x.tmp; mv x.tmp a.txt");
+    runs(&agent, &shop, "git checkout -q -- a.txt");
+    assert!(!practice.text("a.txt").contains("PERSON"));
+    practice.take(&practice.of("claude"));
+    let text = practice.text("a.txt");
+    assert!(text.contains("PERSON") && !text.contains("CLAUDE"));
+}

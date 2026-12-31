@@ -2,15 +2,10 @@
 
 use std::path::Path;
 use std::thread::sleep;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
-use crate::stand_in::{Practice, over, runs, sh};
-use agent_steps::{CallWrites, Step, WatchedTalk};
-
-fn now() -> i64 {
-    let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
-    i64::try_from(since.as_millis()).unwrap()
-}
+use crate::stand_in::{Practice, now, over, runs, sh, told};
+use agent_steps::{CallWrites, WatchedTalk};
 
 fn asks(agent: &WatchedTalk, shop: &Path) {
     agent.before("call", &CallWrites::Anything);
@@ -19,15 +14,6 @@ fn asks(agent: &WatchedTalk, shop: &Path) {
         shop,
         &format!("{}; echo mine > mine.txt", over("a.txt", 20, "PERSON")),
     );
-}
-
-fn told(steps: &[Step]) -> (Vec<&str>, Vec<&str>) {
-    let files = steps.iter().flat_map(|step| &step.files);
-    let unsure = steps.iter().flat_map(|step| &step.untold.unsure);
-    (
-        files.map(|file| &*file.path).collect(),
-        unsure.map(String::as_str).collect(),
-    )
 }
 
 #[test]

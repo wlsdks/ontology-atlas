@@ -134,14 +134,22 @@ pub(crate) fn stood_at(top: &Path, name: &str, at: i64) -> bool {
         return false;
     };
     let was_made = facts.created().map(epoch_milliseconds);
-    was_made.is_ok_and(|made| made < at) || changed_before(&facts, at)
+    // Unix alone has a time that no program can set, and so no new file says that it is old by it.
+    let is_older = cfg!(unix) && !changed_since(top, name, at);
+    was_made.is_ok_and(|made| made < at) || is_older
 }
 
-/// The system alone sets this time, so no program can say that a new file is old by it.
-#[cfg(unix)]
-fn changed_before(facts: &fs::Metadata, at: i64) -> bool {
-    use std::os::unix::fs::MetadataExt as _;
-    facts.ctime() * 1_000 + facts.ctime_nsec() / 1_000_000 < at
+/// When the file was written, renamed or made last, in milliseconds since 1970, where it is there.
+pub(crate) fn changed_at(top: &Path, name: &str) -> Option<i64> {
+    let facts = fs::symlink_metadata(top.join(name)).ok()?;
+    #[cfg(unix)]
+    let at = {
+        use std::os::unix::fs::MetadataExt as _;
+        Some(facts.ctime() * 1_000 + facts.ctime_nsec() / 1_000_000)
+    };
+    #[cfg(not(unix))]
+    let at = facts.modified().ok().map(epoch_milliseconds);
+    at
 }
 
 #[cfg(not(unix))]
@@ -151,15 +159,8 @@ fn changed_before(_: &fs::Metadata, _: i64) -> bool {
 
 /// Whether the file was written, renamed or made at `at` or later.
 pub(crate) fn changed_since(top: &Path, name: &str, at: i64) -> bool {
-    #[cfg(unix)]
-    let is_before = |facts: &fs::Metadata| changed_before(facts, at);
-    #[cfg(not(unix))]
-    let is_before = |facts: &fs::Metadata| {
-        let written = facts.modified().map(epoch_milliseconds);
-        written.is_ok_and(|written| written < at)
-    };
     // One that is gone tells nothing of when it went.
-    fs::symlink_metadata(top.join(name)).map_or(true, |facts| !is_before(&facts))
+    changed_at(top, name).is_none_or(|changed| changed >= at)
 }
 
 /// The topmost folder above the file that was made at `at` or later.

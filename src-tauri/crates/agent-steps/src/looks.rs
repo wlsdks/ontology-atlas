@@ -10,6 +10,7 @@ use crate::files::{
     FileKind, Stands, changed_since, folder_made_since, rights, stamp, stands, stood_at,
 };
 use crate::git::{Answer, Differs, Git, NoAnswer};
+use crate::homes::Homes;
 use crate::secrets::Secrets;
 use crate::step::{FileCopy, StepFile};
 use crate::step_log::now_ms;
@@ -30,7 +31,7 @@ pub(crate) struct Look {
     secret: BTreeMap<String, Option<FileStamp>>,
     /// Those that may stand otherwise than the commit has them, and nobody knows how.
     overlooked: BTreeSet<String>,
-    stashes: BTreeSet<String>,
+    pub(crate) homes: Homes,
 }
 
 /// The times of a disk may lie so many milliseconds behind the clock.
@@ -264,7 +265,7 @@ impl Looker<'_> {
             files,
             secret,
             overlooked: hidden.overlooked,
-            stashes: hidden.stashes,
+            homes: hidden.homes,
         })
     }
 
@@ -414,7 +415,7 @@ impl Looker<'_> {
     /// the last copy.
     fn unstashed(&self, before: &Look, after: &Look) -> Answer<BTreeSet<String>> {
         let mut files = BTreeSet::new();
-        for stash in before.stashes.difference(&after.stashes) {
+        for stash in before.homes.stashes.difference(&after.homes.stashes) {
             files.extend(self.git.files_of_stash(stash)?);
         }
         Ok(files)

@@ -33,6 +33,13 @@ pub struct OfRequest {
     pub asked_at: i64,
 }
 
+impl OfRequest {
+    /// The task and its agent.
+    pub(crate) fn whose(&self) -> (Uuid, String) {
+        (self.task, self.agent.clone())
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", tag = "kind")]
 pub enum What {

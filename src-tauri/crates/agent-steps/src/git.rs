@@ -11,6 +11,7 @@ use hardened_git::{
 };
 
 use crate::files::{FileKind, MOST_OF_A_FILE, Stands};
+use crate::homes::Homes;
 
 const EACH_RUN: Duration = Duration::from_secs(20);
 const MOST_NAMES: usize = 64 * 1024 * 1024;
@@ -44,8 +45,7 @@ pub(crate) struct Hidden {
     pub(crate) ignored: BTreeSet<String>,
     /// Files of the commit that may not stand as it has them.
     pub(crate) overlooked: BTreeSet<String>,
-    /// The commits that hold what was stashed.
-    pub(crate) stashes: BTreeSet<String>,
+    pub(crate) homes: Homes,
 }
 
 /// A file of a commit.
@@ -133,15 +133,50 @@ impl Git<'_> {
         std::thread::scope(|all| {
             let ignored = all.spawn(|| self.ignored());
             let overlooked = all.spawn(|| self.overlooked());
-            let stashes = all.spawn(|| self.stashes());
+            let homes = all.spawn(|| self.homes());
             let differs = self.differs();
             let hidden = Hidden {
                 ignored: ignored.join().map_err(|_| NoAnswer)??,
                 overlooked: overlooked.join().map_err(|_| NoAnswer)??,
-                stashes: stashes.join().map_err(|_| NoAnswer)??,
+                homes: homes.join().map_err(|_| NoAnswer)??,
             };
             Ok((differs?, hidden))
         })
+    }
+
+    pub(crate) fn homes(&self) -> Answer<Homes> {
+        let asked = [
+            "for-each-ref",
+            "--format=%(objectname) %(refname)",
+            "refs/heads",
+        ];
+        let printed = self.printed(&asked, None)?;
+        let printed = String::from_utf8_lossy(&printed);
+        let branches = printed.lines().filter_map(|row| row.split_once(' '));
+        Ok(Homes {
+            stashes: self.stashes()?,
+            branches: branches
+                .map(|(tip, name)| (name.to_owned(), tip.to_owned()))
+                .collect(),
+        })
+    }
+
+    /// Whether a branch, a tag or what is checked out leads to `commit`.
+    pub(crate) fn leads_to(&self, commit: &str) -> Answer<bool> {
+        let contains = format!("--contains={commit}");
+        let held = self.printed(&["for-each-ref", "--count=1", &contains], None)?;
+        let in_head = ["merge-base", "--is-ancestor", commit, "HEAD"];
+        Ok(!held.is_empty() || self.ended(&in_head, None, MOST_NAMES)?.success())
+    }
+
+    /// The files that differ on the way to `tip` from where it left what is checked out.
+    pub(crate) fn files_of_branch(&self, tip: &str) -> Answer<BTreeSet<String>> {
+        let base = self.ended(&["merge-base", tip, "HEAD"], None, MOST_NAMES)?;
+        if base.success() {
+            return self.between(text(&base.stdout).trim(), tip);
+        }
+        let files = self.files_of(tip)?.into_iter();
+        Ok(files.map(|file| file.name).collect())
     }
 
     fn stashes(&self) -> Answer<BTreeSet<String>> {

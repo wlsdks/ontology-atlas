@@ -219,7 +219,10 @@ impl StepDesk {
     pub fn plan(&self, top: &Path, picked: &HashSet<StepId>) -> Result<Plan, NoPlan> {
         let folder = self.folder(top).ok_or(NoPlan::NoFolder)?;
         let (top, log) = {
-            let folder = locked(&folder);
+            let mut folder = locked(&folder);
+            // Somebody may have dropped a stash or deleted a branch since the last call.
+            let homes = self.git(&folder.top).homes();
+            self.names_what_went(&mut folder, &homes.map_err(|_| NoPlan::NotRead)?);
             (folder.top.clone(), Arc::clone(&folder.log))
         };
         let log = locked(&log);

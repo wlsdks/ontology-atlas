@@ -128,11 +128,17 @@ impl StepLog {
                 match read(line) {
                     Read::Newer => {
                         has_newer = true;
-                        kept.push(*line);
+                        kept.push((None, *line));
                     }
                     Read::Damaged => {}
                     Read::Step(step) => {
-                        if !ids.insert(step.id) || step.is_nothing() {
+                        if !ids.insert(step.id) {
+                            // It stands where it was first written.
+                            to_the_end(&mut kept, |(id, _)| *id == Some(step.id));
+                            to_the_end(&mut steps, |one: &Step| one.id == step.id);
+                            continue;
+                        }
+                        if step.is_nothing() {
                             continue;
                         }
                         for hash in step.hashes() {
@@ -144,8 +150,8 @@ impl StepLog {
                         if step.ended_at < since || bytes > limits.bytes {
                             continue;
                         }
+                        kept.push((Some(step.id), *line));
                         steps.push(*step);
-                        kept.push(*line);
                     }
                 }
             }
@@ -154,7 +160,7 @@ impl StepLog {
             let is_whole =
                 kept.len() == lines.len() && held.last().is_none_or(|last| *last == b'\n');
             (!is_whole).then(|| {
-                let lines = kept.iter().flat_map(|line| line.iter().chain(b"\n"));
+                let lines = kept.iter().flat_map(|(_, line)| line.iter().chain(b"\n"));
                 lines.copied().collect()
             })
         })?;
@@ -232,7 +238,7 @@ impl StepLog {
     }
 
     /// The copies are on the disk before the line that names them. One with an id that is known takes the
-    /// place of the earlier.
+    /// place of the earlier, also in the order.
     pub(crate) fn add(&mut self, step: Step, durable: Durable) -> io::Result<()> {
         if self.log.is_none() {
             self.open_again();
@@ -244,10 +250,12 @@ impl StepLog {
         };
         let log = self.log.as_mut().ok_or(io::ErrorKind::NotFound)?;
         log.append(&serde_json::to_vec(&line)?, durable)?;
-        self.steps.retain(|one| one.id != step.id);
-        if !step.is_nothing() {
-            self.steps.push(step);
+        let known = self.steps.iter().position(|one| one.id == step.id);
+        match known.and_then(|at| self.steps.get_mut(at)) {
+            Some(known) => *known = step,
+            None => self.steps.push(step),
         }
+        self.steps.retain(|one| !one.is_nothing());
         self.keep_within();
         Ok(())
     }
@@ -266,6 +274,13 @@ impl StepLog {
             Err(UndoError::CopyDamaged) => Ok(Stands::NotRead { kind }),
             Err(error) => Err(error),
         }
+    }
+}
+
+fn to_the_end<T>(of: &mut Vec<T>, is_it: impl Fn(&T) -> bool) {
+    if let Some(at) = of.iter().position(is_it) {
+        let one = of.remove(at);
+        of.push(one);
     }
 }
 

@@ -161,6 +161,8 @@ pub enum CallEnd {
 
 /// Told in order. No call of it is made while another runs.
 pub trait KeepsTurns: Send {
+    /// What is told next was heard at `_at`. It may have waited for what was told before.
+    fn hears(&mut self, _at: SystemTime) {}
     /// Before anything is written. The name the undo of the turn has. `still_running` are the calls of
     /// helpers that began in the turn before, and `left_running` says whether it left a program behind.
     fn begin(

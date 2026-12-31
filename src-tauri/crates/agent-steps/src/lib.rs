@@ -15,12 +15,14 @@
 mod desk;
 mod files;
 mod git;
+mod homes;
 mod looks;
 mod merge;
 mod secrets;
 mod step;
 mod step_log;
 mod take_back;
+mod waits;
 
 pub use desk::{CallWrites, Settings, StepDesk, WatchedTalk};
 pub use files::{FileKind, MOST_OF_A_FILE};

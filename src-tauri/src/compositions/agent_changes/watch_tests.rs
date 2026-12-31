@@ -165,3 +165,41 @@ fn what_the_person_writes_while_they_are_asked_is_never_the_agents() {
         .collect();
     assert_eq!(files, ["c.md"]);
 }
+
+#[test]
+fn a_call_that_never_ends_makes_nothing_the_agents() {
+    let (root, desk) = shop();
+    let shop = root.join("shop");
+    let watch = WatchesTasks {
+        desk: Arc::clone(&desk),
+    };
+    let judge = watch.of_task(Uuid::new_v4(), "claude", &shop);
+    let mut turns = judge.keeps_turns().unwrap();
+    let run = input(json!({ "command": "echo c > c.md" }));
+    let write = input(json!({ "file_path": shop.join("a.md"), "content": "b\n" }));
+    let may_run = judge.judge(&call("1", "Bash", &run), TurnLimit::Follows);
+    let may_write = judge.judge(&call("2", "Write", &write), TurnLimit::Follows);
+    turns.begin(&[], RunsOn::Nothing).unwrap();
+    // A rule of the person stops it, and Claude Code says nothing more of it.
+    turns.hears(SystemTime::now());
+    turns.before_a_write("stopped", &may_run.may_write);
+    fs::write(shop.join("mine.md"), "mine\n").unwrap();
+    turns.hears(SystemTime::now());
+    turns.before_a_write("runs", &may_run.may_write);
+    fs::write(shop.join("c.md"), "c\n").unwrap();
+    turns.hears(SystemTime::now());
+    turns.ended(&ended("runs", "Bash", &run), CallEnd::Done);
+    // One that failed did not write what the person saved meanwhile.
+    turns.hears(SystemTime::now());
+    turns.before_a_write("fails", &may_write.may_write);
+    fs::write(shop.join("a.md"), "by hand\n").unwrap();
+    turns.hears(SystemTime::now());
+    turns.ended(&ended("fails", "Write", &write), CallEnd::FailedOrStopped);
+    turns.end();
+    let steps = desk.steps(&shop.join(".git"));
+    let files = steps.iter().flat_map(|step| &step.files);
+    let files: Vec<&str> = files.map(|file| &*file.path).collect();
+    let unsure = steps.iter().flat_map(|step| &step.untold.unsure);
+    let unsure: Vec<&str> = unsure.map(String::as_str).collect();
+    assert_eq!((files, unsure), (vec!["c.md"], vec!["mine.md", "a.md"]));
+}

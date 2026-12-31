@@ -75,7 +75,11 @@ enum Moment {
         at: SystemTime,
     },
     NeverRan(String),
-    Ended(Box<ToolCall>, CallEnd),
+    Ended {
+        call: Box<ToolCall>,
+        how: CallEnd,
+        heard: SystemTime,
+    },
     Rests {
         turn: u64,
         left_running: RunsOn,
@@ -91,6 +95,7 @@ pub(super) enum CallOf {
 
 struct Waits {
     until: Instant,
+    heard: SystemTime,
     done: Sender<()>,
 }
 
@@ -99,6 +104,7 @@ impl Waits {
         let (done, is_done) = channel();
         let waits = Self {
             until: Instant::now() + WAITS_FOR,
+            heard: SystemTime::now(),
             done,
         };
         (waits, is_done)
@@ -160,6 +166,7 @@ impl Keeper {
         let turn = locked(&self.turn).number;
         let waits = Waits {
             until: Instant::now(),
+            heard: SystemTime::now(),
             done: channel().0,
         };
         self.tell(Moment::Writes {
@@ -257,7 +264,8 @@ impl Keeper {
 
     pub(super) fn ended(&self, call: Box<ToolCall>, how: CallEnd) {
         self.is_asked_no_more(&call.id);
-        self.tell(Moment::Ended(call, how));
+        let heard = SystemTime::now();
+        self.tell(Moment::Ended { call, how, heard });
     }
 
     pub(super) fn rests(&self, left_running: RunsOn) {
@@ -317,6 +325,7 @@ impl Keeps {
                     self.begin(turn, at);
                 }
                 if self.is_open {
+                    self.turns.hears(waits.heard);
                     if waits.goes_on() {
                         self.turns.before_a_write(&call, &writes);
                         if !waits.goes_on() {
@@ -358,10 +367,11 @@ impl Keeps {
             Moment::WritesNothing(call) => {
                 self.writes_nothing.insert(call);
             }
-            Moment::Ended(call, how) => {
+            Moment::Ended { call, how, heard } => {
                 let is_heard_of = self.writing.remove(&call.id).is_some();
                 let writes_nothing = self.writes_nothing.remove(&call.id);
                 if self.is_open && !writes_nothing {
+                    self.turns.hears(heard);
                     if is_heard_of {
                         self.turns.ended(&call, how);
                     } else {
