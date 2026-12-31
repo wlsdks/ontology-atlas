@@ -214,6 +214,29 @@ fn a_ticket_shown_alone_names_its_scope_as_it_was_written_and_the_most_files_fir
 }
 
 #[test]
+fn a_ticket_shown_alone_tells_a_package_once_and_never_a_folder_its_scope_lies_in() {
+    let shop = Shop::with_background();
+    shop.maps(&[]);
+    let files = [
+        "code/crates/ties/src/read.rs", "code/crates/ties/build/make.rs", "code/crates/ties/own.toml",
+        "code/crates/till/src/pay/a.rs", "code/crates/till/src/coins/a.rs", "code/crates/till/src/mail/a.rs",
+    ];
+    let change = shop.change(&files);
+    let scope = ["code/crates/till/src/pay/"];
+    shop.merged(1, &Merged { scope: &scope, change: &change, days: 1, uids: &[] });
+    let told = shop.outside();
+    let went = |place: &str, is_outside: bool, files: usize| {
+        json!({ "place": folder(place), "isOutside": is_outside, "files": files })
+    };
+    assert_eq!(told["standing"]["tickets"][0]["wentTo"], json!([
+        went("code/crates/ties", true, 3),
+        went("code/crates/till/src/coins", true, 1),
+        went("code/crates/till/src/mail", true, 1),
+        went("code/crates/till/src/pay", false, 1),
+    ]));
+}
+
+#[test]
 fn a_map_that_moved_on_and_a_folder_that_is_not_granted_are_told() {
     let shop = Shop::with_background();
     planted(&shop, "src/pay/", &[]);

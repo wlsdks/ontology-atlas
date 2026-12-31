@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 
 use crate::compositions::tickets::outside_scope::planted_tests::{
-    Merged, concept, folder, planted,
+    Merged, concept, folder, line, planted,
 };
 use crate::compositions::tickets::shop_tests::Shop;
 
@@ -40,6 +40,28 @@ fn a_line_has_its_tickets_and_the_words_of_those_that_were_widened_into_it() {
     assert_eq!(json!(reasons), expected);
     assert_eq!(told["rows"][0]["row"]["state"], "merged");
     assert_eq!(told["hasMore"], false);
+}
+
+#[test]
+fn a_line_to_a_folder_gathers_what_lies_below_it_and_has_as_many_tickets_as_it_says() {
+    let shop = Shop::with_background();
+    planted(&shop, "src/pay/", &[]);
+    shop.maps(&[("capabilities/mail", "path: api/webhooks/mail/send.ts")]);
+    let hooks = ["in/a.ts", "out/a.ts", "out/b.ts", "deep/er/a.ts", "mail/send.ts"];
+    for (number, file) in (1..).zip(hooks) {
+        let file = format!("api/webhooks/{file}");
+        let change = shop.change(&["src/pay/till.ts", &file]);
+        shop.merged(number, &Merged { scope: &["src/pay/"], change: &change, days: 1, uids: &[] });
+    }
+    widened(&shop, 2, "api/webhooks/out/", "its answer changed");
+    widened(&shop, 3, "api/webhooks/in/", "not the way it went");
+    // The ticket for the concept in the folder is no ticket for the folder, and no one folder below has five.
+    let (pay, hooks) = (folder("src/pay"), folder("api/webhooks"));
+    let told = shop.outside();
+    assert_eq!(told["standing"]["lines"], json!([line(&pay, &hooks, 5, 10)]), "{told}");
+    let told = shop.of_line(&pay, &hooks, 0);
+    assert_eq!(numbers(&told), ["T-4", "T-3", "T-2", "T-1", "T-6"]);
+    assert_eq!((&told["changed"], &told["widened"]), (&json!(5), &json!(1)));
 }
 
 #[test]

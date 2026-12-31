@@ -265,7 +265,7 @@ impl Fetches<TicketsOutsideScope> for Reads {
 
 fn told(ground: &Ground, compared: &Compared<'_>) -> TicketsOutsideScopeOutput {
     let counted = compared.counted();
-    let standing = standing(compared.merged(), &counted);
+    let standing = standing(compared.merged(), &counted, compared);
     let lines = match &standing {
         Standing::Lines(lines) => lines.as_slice(),
         _ => &[],

@@ -6,3 +6,4 @@ pub(super) mod often;
 #[cfg(test)]
 pub(super) mod planted_tests;
 pub(super) mod ties_read;
+mod together;

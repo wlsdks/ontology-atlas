@@ -1,8 +1,11 @@
 //! When a ticket's work often leaves its scope: from the part it was meant for into another part that it
 //! changed too. It knows neither the files nor the map nor the time; `P` names a part, in a steady order.
+//!
+//! A folder counts at every depth, and the limits choose: the deepest one they hold for is told. The folder of
+//! each file alone would split one package into so many parts that no line ever gathers.
 
 use std::cmp::Reverse;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 
 use atlas_contract::Moment;
@@ -28,13 +31,21 @@ pub(crate) fn is_lately(landed: Moment, now_ms: i64) -> bool {
     landed.epoch_ms() >= now_ms - DAYS * DAY_MS
 }
 
-/// The parts of one ticket, each once in each list.
+/// How the folders among the parts lie in each other.
+pub(crate) trait Folders<P> {
+    /// The folder that `part` lies in; `None` of the top, and of what is no folder.
+    fn above(&self, part: P) -> Option<P>;
+    /// Not to the top, nor to a folder that `from` itself lies in.
+    fn may_lead(&self, from: P, to: P) -> bool;
+}
+
+/// The parts of one ticket, each once in each list. With a folder stand all those above it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Parts<P> {
     /// Where its first scope is.
     pub(crate) meant_for: Vec<P>,
     pub(crate) changed: Vec<P>,
-    /// Those of `changed` with a file that no place of the first scope covers, and that it does not name.
+    /// Those of `changed` that hold a file which no place of the first scope covers.
     pub(crate) outside: Vec<P>,
 }
 
@@ -83,15 +94,29 @@ impl<P: Copy + Ord + Hash> Counted<P> {
         counted
     }
 
-    /// The highest share first, then the most tickets, then by the parts.
-    pub(crate) fn lines(&self) -> Vec<Line<P>> {
+    /// The highest share first, then the most tickets, then by the parts. Of folders in one another the
+    /// deepest one the limits hold for is told, also where one above it has more tickets.
+    pub(crate) fn lines(&self, folders: &impl Folders<P>) -> Vec<Line<P>> {
         let lines = self.outside.iter().map(|((from, to), changed)| Line {
             from: *from,
             to: *to,
             changed: *changed,
             of: self.meant_for.get(from).copied().unwrap_or_default(),
         });
-        let mut lines: Vec<Line<P>> = lines.filter(|line| self.is_often(line)).collect();
+        let often = lines.filter(|line| self.is_often(line));
+        let mut lines: Vec<Line<P>> = often
+            .filter(|line| folders.may_lead(line.from, line.to))
+            .collect();
+        let mut above_another = HashSet::new();
+        for line in &lines {
+            let above = std::iter::successors(folders.above(line.to), |to| folders.above(*to));
+            for to in above {
+                if !above_another.insert((line.from, to)) {
+                    break;
+                }
+            }
+        }
+        lines.retain(|line| !above_another.contains(&(line.from, line.to)));
         lines.sort_unstable_by(|one, other| {
             let by_share = (other.changed * one.of).cmp(&(one.changed * other.of));
             let rest = |line: &Line<P>| (Reverse(line.changed), line.from, line.to);
@@ -132,7 +157,11 @@ pub(crate) enum Standing<P> {
     Lines(Vec<Line<P>>),
 }
 
-pub(crate) fn standing<P: Copy + Ord + Hash>(merged: Merged, counted: &Counted<P>) -> Standing<P> {
+pub(crate) fn standing<P: Copy + Ord + Hash>(
+    merged: Merged,
+    counted: &Counted<P>,
+    folders: &impl Folders<P>,
+) -> Standing<P> {
     if !merged.is_any_ever {
         return Standing::NoneMerged;
     }
@@ -147,7 +176,7 @@ pub(crate) fn standing<P: Copy + Ord + Hash>(merged: Merged, counted: &Counted<P
     if !counted.has_enough() {
         return Standing::Few;
     }
-    match counted.lines() {
+    match counted.lines(folders) {
         lines if lines.is_empty() => Standing::NoLine,
         lines => Standing::Lines(lines),
     }

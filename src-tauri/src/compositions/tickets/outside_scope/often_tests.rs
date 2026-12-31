@@ -4,6 +4,23 @@ const SHOP: char = 'a';
 const TILL: char = 'b';
 const ELSEWHERE: char = 'z';
 
+/// `B` lies in `C` and that in `D`, the top. Every other part lies in no folder.
+struct Shop;
+
+impl Folders<char> for Shop {
+    fn above(&self, part: char) -> Option<char> {
+        match part {
+            'B' => Some('C'),
+            'C' => Some('D'),
+            _ => None,
+        }
+    }
+
+    fn may_lead(&self, from: char, to: char) -> bool {
+        to != 'D' && !(from == 'B' && to == 'C')
+    }
+}
+
 fn ticket(meant_for: &[char], outside: &[char]) -> Parts<char> {
     Parts {
         meant_for: meant_for.to_vec(),
@@ -27,7 +44,7 @@ fn planted(changed: usize, of: usize, everywhere: usize, all: usize) -> Vec<Part
 }
 
 fn lines(tickets: &[Parts<char>]) -> Vec<Line<char>> {
-    Counted::of(tickets.iter()).lines()
+    Counted::of(tickets.iter()).lines(&Shop)
 }
 
 #[test]
@@ -56,6 +73,30 @@ fn a_line_on_every_limit_is_told_and_one_under_a_single_limit_is_not() {
     }
 }
 
+/// Of 60 tickets 16 are for `from`: `deep` of them left for `B`, `more` others for `C` beside it.
+fn at_two_depths(from: char, deep: usize, more: usize) -> Vec<(char, char, usize)> {
+    let own = (0..16).map(|at| match at {
+        at if at < deep => ticket(&[from], &['B', 'C', 'D']),
+        at if at < deep + more => ticket(&[from], &['C', 'D']),
+        _ => ticket(&[from], &[]),
+    });
+    let rest = (0..44).map(|_| ticket(&[ELSEWHERE], &[]));
+    let told = lines(&own.chain(rest).collect::<Vec<_>>());
+    told.iter()
+        .map(|line| (line.from, line.to, line.changed))
+        .collect()
+}
+
+#[test]
+fn the_deepest_folder_the_limits_hold_for_is_told_and_none_above_it() {
+    assert_eq!(at_two_depths(SHOP, 6, 0), [(SHOP, 'B', 6)]);
+    assert_eq!(at_two_depths(SHOP, 6, 5), [(SHOP, 'B', 6)]);
+    assert_eq!(at_two_depths(SHOP, 4, 5), [(SHOP, 'C', 9)]);
+    // The top is told of no part, and `C` of none that lies in it.
+    assert_eq!(at_two_depths(SHOP, 2, 2), []);
+    assert_eq!(at_two_depths('B', 0, 9), []);
+}
+
 #[test]
 fn a_ticket_for_two_parts_counts_once_for_each() {
     let mut tickets = planted(4, 7, 4, 40);
@@ -63,7 +104,7 @@ fn a_ticket_for_two_parts_counts_once_for_each() {
     let counted = Counted::of(tickets.iter());
     assert_eq!(counted.meant_for[&SHOP], 8);
     assert_eq!(counted.meant_for[&'c'], 1);
-    assert_eq!(counted.lines().len(), 1);
+    assert_eq!(counted.lines(&Shop).len(), 1);
 }
 
 #[test]
@@ -97,10 +138,13 @@ fn the_state_is_told_by_what_was_merged_first_and_by_the_lines_last() {
             without_scope,
             is_any_ever: true,
         };
-        standing(merged, &Counted::of(tickets.iter()))
+        standing(merged, &Counted::of(tickets.iter()), &Shop)
     };
     let none = Counted::<char>::of(std::iter::empty());
-    assert_eq!(standing(Merged::default(), &none), Standing::NoneMerged);
+    assert_eq!(
+        standing(Merged::default(), &none, &Shop),
+        Standing::NoneMerged
+    );
     assert_eq!(stands(0, 0, &[]), Standing::NoneLately);
     assert_eq!(stands(7, 7, &[]), Standing::Few);
     assert_eq!(stands(8, 3, &[]), Standing::TooManyWithoutScope);

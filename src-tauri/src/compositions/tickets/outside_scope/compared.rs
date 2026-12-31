@@ -12,7 +12,8 @@ use task_changes::PlaceOf;
 use ticket_ties::{Changed, FileId, FileKind, Meant, Tie, Ties, file_kind};
 use work_tickets::{Scope, TicketNumber};
 
-use super::often::{Counted, Merged, Parts, is_lately};
+use super::often::{Counted, Folders, Merged, Parts, is_lately};
+use super::together::together;
 use crate::compositions::tickets::belongs::{is_in, stands_in};
 use crate::compositions::tickets::git_reads;
 use crate::compositions::tickets::operations::{PartPlace, WentTo};
@@ -73,6 +74,8 @@ pub(crate) struct Compared<'a> {
     /// The ticket merged last first.
     pub(crate) lately: Vec<Lately<'a>>,
     places: Vec<PartPlace>,
+    /// Of each place the folder it lies in, where it is one itself.
+    above: Vec<Option<PlaceId>>,
     /// By the index of each file; `None` of one that does not count.
     files: Vec<Option<PlacedFile>>,
     pub(crate) last_merged_at: Option<Moment>,
@@ -262,10 +265,36 @@ fn in_order(places: impl Iterator<Item = PlaceId>) -> Vec<PlaceId> {
     each
 }
 
-fn once_each(mut places: Vec<PlaceId>) -> Vec<PlaceId> {
-    places.sort_unstable();
-    places.dedup();
-    places
+fn folder_above(place: &PartPlace) -> Option<PartPlace> {
+    match place {
+        PartPlace::Folder { folder } if !folder.is_empty() => {
+            let above = folder.rsplit_once('/').map_or("", |(above, _)| above);
+            Some(PartPlace::Folder {
+                folder: above.to_string(),
+            })
+        }
+        PartPlace::Folder { .. } | PartPlace::Concept { .. } => None,
+    }
+}
+
+/// Whether `inner` is `folder` or lies in it.
+fn holds(folder: &str, inner: &str) -> bool {
+    let rest = inner.strip_prefix(folder);
+    folder.is_empty() || rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
+
+/// Each once and in order, with every folder above one.
+fn with_those_above<'a>(places: impl Iterator<Item = &'a PartPlace>) -> Vec<PartPlace> {
+    let places: HashSet<&PartPlace> = places.collect();
+    let mut each = BTreeSet::new();
+    for place in places {
+        let mut place = Some(place.clone());
+        while let Some(now) = place.take_if(|place| !each.contains(place)) {
+            place = folder_above(&now);
+            each.insert(now);
+        }
+    }
+    each.into_iter().collect()
 }
 
 fn stands(tie: &Tie, scopes: &[&ScopeNow], map: MapRead) -> Stands {
@@ -282,6 +311,16 @@ fn stands(tie: &Tie, scopes: &[&ScopeNow], map: MapRead) -> Stands {
         Stands::Compared
     } else {
         Stands::NotReadable
+    }
+}
+
+impl Folders<PlaceId> for Compared<'_> {
+    fn above(&self, part: PlaceId) -> Option<PlaceId> {
+        self.above.get(part).copied().flatten()
+    }
+
+    fn may_lead(&self, from: PlaceId, to: PlaceId) -> bool {
+        self.folder(to) != Some("") && !self.lies_in(from, to)
     }
 }
 
@@ -346,9 +385,10 @@ impl<'a> Compared<'a> {
         let of_scopes: Vec<Option<PartPlace>> = of_scopes.collect();
 
         let places = of_files.iter().map(|(_, place)| place);
-        let places: BTreeSet<&PartPlace> = places.chain(of_scopes.iter().flatten()).collect();
-        let places: Vec<PartPlace> = places.into_iter().cloned().collect();
+        let places = with_those_above(places.chain(of_scopes.iter().flatten()));
         let id_of = |place: &PartPlace| places.binary_search(place).ok();
+        let above = places.iter().map(|place| id_of(&folder_above(place)?));
+        let above: Vec<Option<PlaceId>> = above.collect();
         let now = named.into_iter().zip(&of_scopes).map(|(scope, place)| {
             let is_lost = match &scope {
                 Scope::LostConcept(_) => true,
@@ -380,6 +420,7 @@ impl<'a> Compared<'a> {
             is_any_merged: merged.count() > 0,
             names,
             places,
+            above,
             files: by_index,
             last_merged_at,
             map: on_the_map.read,
@@ -401,14 +442,32 @@ impl<'a> Compared<'a> {
                 },
             };
             let went = compared.went(&ticket);
-            let changed = once_each(went.clone().map(|(file, _)| file.place).collect());
+            let changed = compared.with_above(went.clone().map(|(file, _)| file.place));
             let outside = went.filter(|(_, is_outside)| *is_outside);
-            let outside = once_each(outside.map(|(file, _)| file.place).collect());
+            let outside = compared.with_above(outside.map(|(file, _)| file.place));
             ticket.parts.changed = changed;
             ticket.parts.outside = outside;
             compared.lately.push(ticket);
         }
         Ok(compared)
+    }
+
+    /// Each of `places` once, and each folder above one of them.
+    fn with_above(&self, places: impl Iterator<Item = PlaceId>) -> Vec<PlaceId> {
+        let mut each = HashSet::new();
+        for place in places {
+            // Above one that is there already, all are.
+            for place in std::iter::successors(Some(place), |place| self.above(*place)) {
+                if !each.insert(place) {
+                    break;
+                }
+            }
+        }
+        each.into_iter().collect()
+    }
+
+    fn lies_in(&self, place: PlaceId, folder: PlaceId) -> bool {
+        std::iter::successors(Some(place), |place| self.above(*place)).any(|it| it == folder)
     }
 
     /// The files of `ticket` that count, each with whether it lies outside its scope.
@@ -423,17 +482,40 @@ impl<'a> Compared<'a> {
 
     /// Where `ticket` went, for one shown alone: outside its scope first, then where it changed most files.
     pub(crate) fn went_to(&self, ticket: &Lately<'_>) -> Vec<WentTo> {
-        let mut files: HashMap<PlaceId, [usize; 2]> = HashMap::new();
-        for (file, is_outside) in self.went(ticket) {
-            let [inside, outside] = files.entry(file.place).or_default();
-            *(if is_outside { outside } else { inside }) += 1;
+        let meant_for: Vec<&str> = (ticket.parts.meant_for.iter())
+            .filter_map(|place| self.folder(*place))
+            .collect();
+        let mut each: HashMap<PartPlace, WentTo> = HashMap::new();
+        for is_outside in [true, false] {
+            let went = self
+                .went(ticket)
+                .filter(|(_, is_out)| *is_out == is_outside);
+            let folders = went.clone().filter_map(|(file, _)| self.folder(file.place));
+            let is_too_wide = |folder: &str| {
+                meant_for.iter().any(|named| holds(folder, named))
+                    && (is_outside || !meant_for.iter().any(|named| holds(named, folder)))
+            };
+            let folders = together(folders, is_too_wide).into_iter();
+            let folders = folders.map(|(folder, files)| {
+                let folder = folder.to_string();
+                (PartPlace::Folder { folder }, files)
+            });
+            let mut concepts: HashMap<PlaceId, usize> = HashMap::new();
+            for (file, _) in went.filter(|(file, _)| self.folder(file.place).is_none()) {
+                *concepts.entry(file.place).or_default() += 1;
+            }
+            let concepts = concepts.into_iter();
+            let concepts = concepts.map(|(place, files)| (self.place(place), files));
+            for (place, files) in folders.chain(concepts) {
+                // A place it went to outside its scope as well is told as one outside.
+                each.entry(place.clone()).or_insert(WentTo {
+                    place,
+                    is_outside,
+                    files: count(files),
+                });
+            }
         }
-        let went = files.into_iter().map(|(place, [inside, outside])| WentTo {
-            place: self.place(place),
-            is_outside: outside > 0,
-            files: count(if outside > 0 { outside } else { inside }),
-        });
-        let mut went: Vec<WentTo> = went.collect();
+        let mut went: Vec<WentTo> = each.into_values().collect();
         went.sort_unstable_by(|one, other| {
             let by = |went: &WentTo| (Reverse(went.is_outside), Reverse(went.files));
             by(one)
@@ -441,6 +523,13 @@ impl<'a> Compared<'a> {
                 .then_with(|| one.place.cmp(&other.place))
         });
         went
+    }
+
+    fn folder(&self, place: PlaceId) -> Option<&str> {
+        match self.places.get(place)? {
+            PartPlace::Folder { folder } => Some(folder),
+            PartPlace::Concept { .. } => None,
+        }
     }
 
     fn file(&self, id: FileId) -> Option<&PlacedFile> {
@@ -495,7 +584,7 @@ impl<'a> Compared<'a> {
         of.count()
     }
 
-    /// The times each of `tickets` was widened to a place that has a file of `to` it changed, or to `to`
+    /// The times each of `tickets` was widened to a place that has a file it changed in `to`, or to `to`
     /// itself. The map is asked for the concepts they were widened to.
     pub(crate) fn widened_into(
         &self,
@@ -520,7 +609,7 @@ impl<'a> Compared<'a> {
             let files = changed(ticket.tie).iter().copied();
             files.filter(|file| {
                 let file = self.file(*file);
-                file.is_some_and(|it| it.place == to && ticket.leaves_for(it))
+                file.is_some_and(|it| self.lies_in(it.place, to) && ticket.leaves_for(it))
             })
         });
         let files_of: Vec<Vec<FileId>> = files_of.map(Iterator::collect).collect();
