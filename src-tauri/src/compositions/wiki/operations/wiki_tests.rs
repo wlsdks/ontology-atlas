@@ -136,6 +136,7 @@ fn played(top: &Path, files: &[Vec<String>], concepts: &[String]) -> FilesAndCod
             .clone()
             .map(|(slug, folder)| ((*slug).to_string(), vec![PathBuf::from(top).join(folder)]))
             .collect(),
+        ..FilesAndCode::default()
     }
 }
 

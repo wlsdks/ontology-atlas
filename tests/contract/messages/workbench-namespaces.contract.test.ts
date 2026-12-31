@@ -8,7 +8,7 @@ import { namespaceFiles, pageEntries, translationReads } from '@/tests/helpers/t
 import { SETTINGS_CATALOG } from '@/widgets/app-settings-menu/model/catalog';
 
 import { FEATURE_NAMESPACES } from '@/i18n/workbench-catalog';
-import { COMPUTER_NAMESPACES, LAYOUT_NAMESPACES, NEW_WORKTREE_NAMESPACES, SCREEN_NAMESPACES, TALK_NAMESPACES, workbenchNamespacesFor } from '@/i18n/workbench-namespaces';
+import { COMPUTER_NAMESPACES, LAYOUT_NAMESPACES, NEW_WORKTREE_NAMESPACES, OUTSIDE_LENS_NAMESPACES, SCREEN_NAMESPACES, TALK_NAMESPACES, workbenchNamespacesFor } from '@/i18n/workbench-namespaces';
 
 /**
  * A screen renders inside the layout's messages plus its own, so a module that reads a namespace neither
@@ -52,6 +52,9 @@ const COMPUTER_PIECE = path.join(ROOT, 'src', 'app', 'providers', 'ComputerPanel
 
 /** The window for a new worktree, fetched at its first press on a screen that is not Work together with its own words. */
 const NEW_WORKTREE_PIECE = path.join(ROOT, 'src', 'app', 'providers', 'NewWorktreePiece.tsx');
+
+/** The list of scopes tickets went beyond, which the map fetches as its lens opens together with its own words. */
+const OUTSIDE_LENS_PIECE = path.join(ROOT, 'src', 'views', 'home', 'ui', 'map-panels', 'OutsideLensSeat.tsx');
 
 function readsOf(entry: string, drawnElsewhere = new Set<string>()) {
   const { namespaces, unreadable, modules } = translationReads([entry], { headNamespaces: true, drawnElsewhere });
@@ -112,11 +115,19 @@ describe('workbench message namespaces', () => {
     expect([...NEW_WORKTREE_NAMESPACES].sort(), 'Edit NEW_WORKTREE_NAMESPACES in src/i18n/workbench-namespaces.ts to this list.').toEqual(own);
   });
 
+  it('the list of scopes tickets went beyond brings exactly what it reads beyond the map', () => {
+    const list = readsOf(OUTSIDE_LENS_PIECE);
+    expect(list.unexplained).toEqual([]);
+    const ofMap: readonly string[] = [...LAYOUT_NAMESPACES, ...SCREEN_NAMESPACES['/$locale/_app/topology'], ...FEATURE_NAMESPACES];
+    const own = list.files.filter((namespace) => !ofMap.includes(namespace));
+    expect([...OUTSIDE_LENS_NAMESPACES].sort(), 'Edit OUTSIDE_LENS_NAMESPACES in src/i18n/workbench-namespaces.ts to this list.').toEqual(own);
+  });
+
   it('each screen loads exactly what it reads beyond the layout', () => {
     const listed = Object.fromEntries(Object.entries(SCREEN_NAMESPACES).map(([id, namespaces]) => [id, [...namespaces].sort()]));
     const read: Record<string, string[]> = {};
     for (const [id, file] of screens) {
-      const reads = readsOf(file, MAP_ROUTES.includes(id) ? undefined : MAP_PANELS);
+      const reads = readsOf(file, MAP_ROUTES.includes(id) ? new Set([OUTSIDE_LENS_PIECE]) : MAP_PANELS);
       expect(reads.unexplained, id).toEqual([]);
       const own = reads.files.filter((namespace) => ![...LAYOUT_NAMESPACES, ...FEATURE_NAMESPACES].includes(namespace));
       if (own.length > 0) read[id] = own;

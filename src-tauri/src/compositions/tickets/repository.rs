@@ -18,11 +18,12 @@ use work_tickets::{
 };
 
 use super::agents::{AgentsSeen, AtWork, TalkNow};
-use super::git_reads::{self, Changed, Made};
+use super::git_reads::{self, Changed, Made, TakenBack};
 use super::held::{Held, Read};
 use super::keeps_left::DAY_MS;
 use super::kept_places::{KeptOne, KeptPlaces, mark_of};
 use super::marks::{TicketMarks, git_mark};
+use super::outside_scope::ties_read::TiesRead;
 use super::reads::{Needs, Tops, now_ms};
 use super::row::{AgentNow, TicketState, TicketsStamp};
 
@@ -61,7 +62,13 @@ pub(super) struct Repository {
     pub(super) removed: Mutex<HashMap<TicketNumber, Removed>>,
     /// What the last questions about files that wait for a commit found.
     pub(super) uncommitted: Mutex<Kept>,
+    pub(super) ties: Arc<TiesRead>,
+    /// What main took back, while it stands at these commits.
+    taken_back: Mutex<Option<(TakenBackAt, Arc<TakenBack>)>>,
 }
+
+/// The newest commits of main, and since when they were looked through.
+type TakenBackAt = (Vec<String>, i64);
 
 /// The commits told of one work.
 const MOST_COMMITS: usize = 200;
@@ -398,6 +405,22 @@ impl Repository {
         let read = Arc::new(git_reads::committed(top, base, commit)?);
         locked(&self.committed).insert(between, Arc::clone(&read));
         Some(read)
+    }
+
+    /// The commits of main that main took back again since `since`, in seconds; none where Git does not tell.
+    pub(super) fn taken_back(&self, top: &Path, tips: &[String], since: i64) -> Arc<TakenBack> {
+        let at = (tips.to_vec(), since);
+        if let Some((of, known)) = locked(&self.taken_back).as_ref()
+            && *of == at
+        {
+            return Arc::clone(known);
+        }
+        let Some(read) = git_reads::taken_back(top, tips, since) else {
+            return Arc::default();
+        };
+        let read = Arc::new(read);
+        *locked(&self.taken_back) = Some((at, Arc::clone(&read)));
+        read
     }
 
     /// The commits between the two, read again only for another two.

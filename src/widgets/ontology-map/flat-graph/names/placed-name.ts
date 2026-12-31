@@ -1,5 +1,5 @@
 import type { MeasureText } from "../../dial/dial-shapes";
-import type { Box, DialLabels, DialModel, Point } from "../../dial/dial-shapes";
+import type { Box, DialLabels, DialModel, NameSide, Point } from "../../dial/dial-shapes";
 import type { GraphLine } from "../attention";
 import type { FlatGraphLayout, FlatGraphPaintTokens } from "../flat-graph-shapes";
 
@@ -81,6 +81,8 @@ export interface NameInput {
    * focus, ahead of every other name, with room after its name for the count. Null without a lens.
    */
   tails?: ReadonlyMap<string, number> | null;
+  /** The side each end of a lens's lines keeps its name on, over whatever else stands there. */
+  heldSides?: ReadonlyMap<string, NameSide> | null;
   /**
    * Concepts the person asked for, most wanted first (a path's ends, then what lies between): each is
    * named before every other concept, off its mark with a leader where no side beside it is clear.

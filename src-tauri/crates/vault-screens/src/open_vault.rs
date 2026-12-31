@@ -58,7 +58,8 @@ use snapshot::PreparedSnapshot;
 pub use evidence::concept_code_folder;
 /// Where files stand on the map of the folder a window holds.
 pub use evidence::places::{
-    FilesAndCode, HeldMap, belongings_of_files, concept_names, places_of_files,
+    FilesAndCode, HeldMap, Reach, belongings_of_files, concept_names, folder_of_map,
+    places_of_files,
 };
 /// Whether a panic's message holds words of a vault, which the log never does.
 pub use layout::withholds_message;

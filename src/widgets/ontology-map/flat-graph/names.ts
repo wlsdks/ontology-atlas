@@ -2,6 +2,7 @@ import { isProject } from "../dial/dial-model";
 import type { Box } from "../dial/dial-shapes";
 import type { FlatGraphLayout, FlatGraphPaintTokens } from "./flat-graph-shapes";
 import { admit } from "./names/admit";
+import { keepsRestSides } from "./names/sides";
 import { stepScale, zoomStep } from "./names/zoom-step";
 import type { NameAdmission, NameInput, PlacedName } from "./names/placed-name";
 
@@ -59,6 +60,7 @@ interface NameCache {
   stale: ReadonlyMap<string, number> | null;
   hubCaption: string | null;
   tails: ReadonlyMap<string, number> | null;
+  heldSides: NameInput["heldSides"];
   withoutElements: NameSteps;
   withElements: NameSteps;
   /** What each of the last `SHOWN_KEPT` attentions was last answered, at either visibility: where its names stand now. */
@@ -221,9 +223,10 @@ export function admittedNames(input: NameInput): NameAdmission {
   let cache = caches.get(input.layout);
   const floor = input.zoomFloorScale ?? 0;
   const tails = input.tails ?? null;
-  if (!cache || cache.font !== input.fontFamily || cache.floor !== floor || cache.stale !== input.staleByDomain || cache.hubCaption !== input.hubCaption || cache.tails !== tails) {
+  const heldSides = input.heldSides ?? null;
+  if (!cache || cache.font !== input.fontFamily || cache.floor !== floor || cache.stale !== input.staleByDomain || cache.hubCaption !== input.hubCaption || cache.tails !== tails || cache.heldSides !== heldSides) {
     cache = {
-      font: input.fontFamily, floor, stale: input.staleByDomain, hubCaption: input.hubCaption, tails,
+      font: input.fontFamily, floor, stale: input.staleByDomain, hubCaption: input.hubCaption, tails, heldSides,
       withoutElements: { rest: new Map(), focus: new Map() }, withElements: { rest: new Map(), focus: new Map() },
       shown: new Map(),
     };
@@ -238,7 +241,10 @@ export function admittedNames(input: NameInput): NameAdmission {
     // moves no name to another side for a better one.
     // The titles of several projects stay as they stand at rest, but for what the attention needs.
     const shown = cache.shown.get(attention) ?? null;
-    const made = admittedUnder(held.focus, attention, step, shown, () => admit(withSelectedRadius(input), step, null, null, shown, shown ?? held.rest.get(step) ?? null));
+    const made = admittedUnder(held.focus, attention, step, shown, () => {
+      const beside = shown ?? (keepsRestSides(input) ? namesAtRest(input, step, floor, held.rest) : null);
+      return admit(withSelectedRadius(input), step, null, null, beside, beside ?? held.rest.get(step) ?? null);
+    });
     keepShown(cache.shown, attention, made);
     return made;
   }

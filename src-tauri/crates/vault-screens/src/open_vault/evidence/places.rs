@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -45,6 +45,19 @@ pub struct FilesAndCode {
     /// folders and of those of all it contains, in the code folder and not in its worktrees. The code folder
     /// is spelled as [`confined_files::real_path`] gives it.
     pub code_of: HashMap<String, Vec<PathBuf>>,
+    /// Of the same concepts.
+    pub reach_of: HashMap<String, Reach>,
+}
+
+/// A concept with all it contains.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Reach {
+    /// The slugs of their notes.
+    pub notes: HashSet<String>,
+    /// The files and folders the concept cites itself, spelled as those of [`FilesAndCode::code_of`].
+    pub cites: Vec<PathBuf>,
+    /// The folders their notes tell of code from, spelled as those of [`FilesAndCode::code_of`].
+    pub roots: Vec<PathBuf>,
 }
 
 /// [`places_of_files`] with those of `concepts` that have each file, and where the code of each lies.
@@ -68,6 +81,16 @@ pub fn concept_names<R: Runtime>(
     Some(held.rows.concept_names())
 }
 
+/// The folder `window` holds; `None` as for [`places_of_files`].
+pub fn folder_of_map<R: Runtime>(
+    app: &impl Manager<R>,
+    window: &str,
+    map: HeldMap,
+) -> Option<PathBuf> {
+    let (held, _) = held_at(&app.state::<HeldFolders>(), window, map)?;
+    Some(held.folders.ontology().to_path_buf())
+}
+
 fn files_and_code(
     folders: &HeldFolders,
     window: &str,
@@ -85,21 +108,31 @@ fn files_and_code(
         |told| !told.iter().any(|one| one.place == Placing::OutsideCode),
     );
     let mut roots: HashMap<usize, Option<PathBuf>> = HashMap::new();
-    let mut whole = |(source, path): (usize, String)| {
+    let mut root_of = |source: usize| {
         let root = roots.entry(source).or_insert_with(|| {
             let root = held.folders.root_of(source)?;
             Some(confined_files::real_path(&root).unwrap_or(root))
         });
-        Some(root.as_ref()?.join(path))
+        root.clone()
     };
-    let code_of = reach.into_iter().map(|(slug, reach)| {
-        let paths = reach.paths.into_iter().filter_map(&mut whole);
-        (slug, paths.collect())
-    });
-    Some(FilesAndCode {
-        code_of: code_of.collect(),
+    let mut answer = FilesAndCode {
         files: told,
-    })
+        ..FilesAndCode::default()
+    };
+    for (slug, reach) in reach {
+        let mut whole = |(source, path): (usize, String)| Some(root_of(source)?.join(path));
+        let paths = reach.paths.into_iter().filter_map(&mut whole).collect();
+        let cites = reach.cites.into_iter().filter_map(&mut whole).collect();
+        let roots = reach.sources.into_iter().filter_map(&mut root_of);
+        let of_it = Reach {
+            notes: reach.notes,
+            cites,
+            roots: roots.collect(),
+        };
+        answer.reach_of.insert(slug.clone(), of_it);
+        answer.code_of.insert(slug, paths);
+    }
+    Some(answer)
 }
 
 fn placed(

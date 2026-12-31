@@ -74,7 +74,7 @@ pub(crate) struct TicketRow {
     /// `T-214`.
     pub(super) number: String,
     pub(super) title: String,
-    pub(super) state: TicketState,
+    pub(in crate::compositions::tickets) state: TicketState,
     pub(super) agent_now: AgentNow,
     pub(super) report: Report,
     /// The program that took it, as the ticket names it: `claude-code`.
@@ -84,7 +84,7 @@ pub(crate) struct TicketRow {
     pub(super) task: Option<TaskId>,
     /// `null` until it is taken, and of a worktree with no branch checked out.
     pub(super) branch: Option<String>,
-    pub(super) written_at: Moment,
+    pub(in crate::compositions::tickets) written_at: Moment,
     /// When its work began; `null` until it is taken or started.
     pub(super) began_at: Option<Moment>,
     /// When its agent last did something for it: wrote in it, committed, or was at work. What a person does

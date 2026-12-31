@@ -488,6 +488,12 @@ of a folder's past weeks held: paths and counts, no text. It goes with the
 folder's row, or two weeks after it was last written. Another build of the app,
 or a damaged file, counts the weeks again.
 
+`ticket-ties/2/<hash>.json` keeps, for one repository, where each ticket was first
+meant to change it and which files it changed: places, concept uids, commits,
+times and file names, no words. Only `tickets_outside_scope` and `tickets_of_line`
+have it read, in the background. It goes with the last folder of the
+repository off the list and with Clear all, and lost or damaged it is made again from the tickets and Git.
+
 ### Agent steps (installed app)
 
 `src-tauri/crates/agent-steps` keeps, per repository, what each request to an agent of a
@@ -647,6 +653,19 @@ shows checks off with that reason, and the next notice writes it. A store file o
 off. Settings that do not parse are set aside (`confined_files::set_aside`, removed after 30
 days) and checks stay off with that reason until the person turns them on, since what they chose
 is not known; keys this build does not know are kept on rewrite.
+
+### The lens of scopes tickets went beyond (installed app)
+
+`?lens=outside` ([map feature](features/map/README.md#scopes-tickets-often-went-beyond)) asks
+`tickets_outside_scope`, the question of Tickets › Relations, and keeps its answer under the same
+name (`src/shared/lib/tickets/use-tickets-outside-scope.ts`).
+
+| Module | Owns |
+|---|---|
+| `src/shared/lib/tickets/relations/` | What a line is called, its key and its number, for Tickets and the lens alike |
+| `src/widgets/outside-lens/` | The list and each state without one. It renders and makes no bridge call |
+| `src/views/home/model/outside/` | The wiring on the map: the search params, the question while the lens is open, which line is chosen, `1`-`5` and Escape. `lens-sight.ts` keeps what moves with the pointer and the zoom outside React, so that a pointer on a line draws the list and never the page |
+| `OntologyMap` (`lensLines`, `lensFit`, `onLensStands`) | Draws the lines, frames their ends, and tells on which concept's disc each end stands |
 
 ### Workarounds lens and fix worktrees (installed app)
 
@@ -1535,9 +1554,11 @@ in a test browser that installs the faked app runtime). The bundled
 /tickets                   Tickets (tile and `g k`, a codebase folder's): the tickets agents write
                            in the repository, and beside the list the opened one
                            (docs/specs/2026-12-28-tickets-agents-write.md). `ticket=` is its number, such as
-                           `T-214`; `view=` is `new`, `without-ticket` or `left-again` in its
-                           place, and `about=` the name of what keeps being left. An address
-                           with none opens what was open before, else the first of the list
+                           `T-214`; `view=` is `new` or `without-ticket` in its place.
+                           `tab=relations` is the tab Relations, and `about=` the name of what
+                           keeps being left that is open there; `view=left-again` is its older
+                           address. An address with none opens the tab and the ticket that were
+                           open before, else the first of the list
 /projects                  Domains: the project list (cards); the Map's View menu opens
                            the selected project's page, its domains as a board
 /project/new               new project form
@@ -1676,7 +1697,8 @@ to an agent.
 | `workbench` · `edit` | `/topology` | contextual writer state · optional relation/target | `edit` \| `create`; `edit=<relation>:<targetId>` |
 | `recent` · `ask` | `/`, `/topology` | recent-change lens · agent first-words intent | typed parsers in `src/views/home/model/route-state/url-state.ts` |
 | `via` | `/docs` | the screen the document was opened from, which its way back returns to; any other marker leads to the map | `topology:<nodeId>`, `review`, `project:<slug>` |
-| `lens` | `/`, `/topology` | a lens over the Flat map (installed app) | `workarounds` |
+| `lens` | `/`, `/topology` | a lens over the Flat map (installed app) | `workarounds` \| `outside` |
+| `lensPlace` · `line` | `/`, `/topology` | what is chosen in the lens: a place of `workarounds` · a line of `outside`, each dropped without its lens | `concept:<id>` or `folder:<path>` · `<from>><to>`, each a slug or a folder with `/` |
 | `constellation` | `/topology` | saved Map task scope or creation intent | stable folder UUID \| `new` |
 | `node` | `/ontology` (redirect) | node to focus after redirect → `?p=` | node id (translated by `translateOntologyDeeplinkToTopologyParam`) |
 | `node` · `mode` · `edit` | `/ontology/edit`, `/ontology/studio` | legacy write deep link translated to `p/workbench/edit` | canonical and plural-folder node forms tolerated; `mode=create` → `workbench=create` |

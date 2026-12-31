@@ -9,6 +9,9 @@ use hardened_git::{CommitId, GitInvocation, GitRunError, run_git};
 /// Names alone, of [`PAIRS_AT_ONCE`] changes. More is asked for in halves.
 const MOST_OUTPUT: usize = 64 * 1024 * 1024;
 const PAIRS_AT_ONCE: usize = 4096;
+/// To find one broken pair among 4096 takes up to 24 runs of Git, so one look takes some 120 at most: about a
+/// second. A repository has none, or has lost far more than a look could go through.
+const MOST_BROKEN: usize = 5;
 const LONGEST: Duration = Duration::from_secs(120);
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -21,8 +24,10 @@ pub(crate) struct Pair {
 pub(crate) enum Between {
     /// From the top of the repository; of a moved file both names.
     Files(Vec<String>),
-    /// Git has one of the two commits no more, or cannot compare them.
+    /// Git has one of the two commits no more, or not the list of its files.
     NotInGit,
+    /// Git has both and cannot compare them, as where a folder's list of files is lost.
+    Broken,
 }
 
 /// Why Git told nothing of some pairs.
@@ -32,6 +37,13 @@ pub enum GitFailed {
     Run(#[from] GitRunError),
     #[error("git ended with an error: {0}")]
     Ended(String),
+    /// So many pairs of commits it has. After [`Self::MOST_BROKEN`] of them the rest was not asked for.
+    #[error("git could not compare {0} pairs of commits it has")]
+    Compare(usize),
+}
+
+impl GitFailed {
+    pub(crate) const MOST_BROKEN: usize = MOST_BROKEN;
 }
 
 /// Tells `told` of each pair as it is known. An error leaves the pairs that were not told of for a later
@@ -43,13 +55,17 @@ pub(crate) fn between(
     told: &mut dyn FnMut(&Pair, Between),
 ) -> Result<(), GitFailed> {
     let git = Git { folder, stop };
+    let mut broken = 0;
     for pairs in pairs.chunks(PAIRS_AT_ONCE) {
         let pairs = git.with_both(Part::Commit, pairs.iter().collect(), told)?;
         if !git.compare(&pairs, told)? {
             // Asked only now: Git has to open each commit for it.
             let pairs = git.with_both(Part::Tree, pairs, told)?;
-            git.compare_in_halves(&pairs, told)?;
+            git.compare_in_halves(&pairs, &mut broken, told)?;
         }
+    }
+    if broken > 0 {
+        return Err(GitFailed::Compare(broken));
     }
     Ok(())
 }
@@ -160,18 +176,24 @@ impl Git<'_> {
     fn compare_in_halves(
         &self,
         pairs: &[&Pair],
+        broken: &mut usize,
         told: &mut dyn FnMut(&Pair, Between),
     ) -> Result<(), GitFailed> {
         if self.compare(pairs, told)? {
             return Ok(());
         }
         if let [pair] = pairs {
-            told(pair, Between::NotInGit);
-            return Ok(());
+            told(pair, Between::Broken);
+            *broken += 1;
+            return if *broken < MOST_BROKEN {
+                Ok(())
+            } else {
+                Err(GitFailed::Compare(*broken))
+            };
         }
         let (one, other) = pairs.split_at(pairs.len() / 2);
-        self.compare_in_halves(one, told)?;
-        self.compare_in_halves(other, told)
+        self.compare_in_halves(one, broken, told)?;
+        self.compare_in_halves(other, broken, told)
     }
 }
 

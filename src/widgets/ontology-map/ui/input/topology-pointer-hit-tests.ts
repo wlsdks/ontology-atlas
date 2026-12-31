@@ -9,6 +9,8 @@ import type { OntologyMapTokens } from "../../tokens/read-map-tokens";
 import type { CameraAxes } from "@/shared/lib/map-canvas/camera/camera";
 import { computeZoomRatio, DEFAULT_TIER_REVEAL, isNodeHittable } from "../../model/visibility/tier-visibility";
 import { lastFocusLines, type DrawnFocusLine } from "../../flat-graph/frame";
+import { lineDrawing } from "../frame-draw/lens/line-drawing";
+import type { LineHit } from "../frame-draw/lens/lines/pick-lines";
 import { focusLineCandidates, pressesFocusLine } from "./focus-line-hit";
 import { EDGE_PRESS_REACH_PX, type EdgeHitCandidate } from "./topology-edge-hit";
 import {
@@ -87,7 +89,7 @@ export function createPointerHitTests(ctx: PointerContext) {
     worldRef, cameraRef, viewportRef, focusedSlugRef, hoveredNodeIdRef, reducedMotionRef,
     overviewScaleRef, selectedEdgeRef, clusterChipsRef, clusteredIdsRef,
     clusterBarLabelsRef, realmParallaxRef, realmTierKindsRef, domeRuntimeRef, neuralRampRef,
-    tierRevealRef, pathEdgeIdsRef, visitedTrailRef, domeFrameNow,
+    tierRevealRef, pathEdgeIdsRef, visitedTrailRef, domeFrameNow, onLensLinePress, onLensLinePoint,
   } = ctx;
   /** The radius factor the 3D draw used for this node: Neural's painted cell, or the dome's perspective. */
   const domeRadiusScale = (world: TopologyWorld, node: { id: string; kind: "project" | "domain" | "capability" | "element" }, frame: ReadonlyMap<string, DomeNodeFrame>, scale: number): number => {
@@ -350,5 +352,26 @@ export function createPointerHitTests(ctx: PointerContext) {
   const hitDialAction = (x: number, y: number) => pickDialAction(lastDialFrame()?.rows ?? [], x, y);
   /** A press on a drawn line is never a press on bare ground, so it never lets the selection go. */
   const hitsFocusLine = (x: number, y: number) => pressesFocusLine(selectionLines(), x, y, EDGE_PRESS_REACH_PX);
-  return { hitDialAction, hitTestClusterChip, hitVisibleNode, buildEdgeCandidates, hitsFocusLine };
+  /** The lens's lines while a press on one is asked for. Their numbers answer before a concept, the lines after it. */
+  const lensLines = () => {
+    const drawing = onLensLinePress ? lineDrawing() : null;
+    const plan = drawing?.lastLinePlan();
+    return drawing && plan ? { drawing, plan } : null;
+  };
+  const hitLensNumber = (x: number, y: number): LineHit | null => {
+    const lines = lensLines();
+    return lines && lines.drawing.numberAt(lines.plan, { x, y });
+  };
+  const hitLensLine = (x: number, y: number): LineHit | null => {
+    const lines = lensLines();
+    return lines && lines.drawing.lineAt(lines.plan, { x, y }, EDGE_PRESS_REACH_PX);
+  };
+  const pointAtLensLine = (hit: LineHit | null) => {
+    const lines = lensLines();
+    const key = hit?.key ?? null;
+    if (!lines || lines.plan.set.underPointer === key) return;
+    lines.drawing.pointAtLine(lines.plan.set, key);
+    onLensLinePoint?.(hit?.line ?? null);
+  };
+  return { hitLensNumber, hitLensLine, pointAtLensLine, hitDialAction, hitTestClusterChip, hitVisibleNode, buildEdgeCandidates, hitsFocusLine };
 }

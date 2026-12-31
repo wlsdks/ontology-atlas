@@ -55,6 +55,8 @@ export interface HomeRouteState {
   lens: HomeLens | null;
   /** `?lensPlace=`: the place chosen in the lens. Its details stand where a concept's card does, so an open card has none beside it. */
   lensPlaceId: PlaceId | null;
+  /** `?line=`: the line chosen in the lens of tickets that went beyond their scope, by its two places. */
+  lensLine: string | null;
 }
 
 export type HomeMapView = (typeof HOME_MAP_VIEWS)[number];
@@ -89,6 +91,7 @@ export function clearVaultScopedRouteState(current: HomeRouteState): HomeRouteSt
     realmSlug: null,
     constellationIntent: null,
     lensPlaceId: null,
+    lensLine: null,
     meaningEditorIntent: false,
     meaningEditParam: null,
     analysisMode: current.analysisMode === "path" ? "overview" : current.analysisMode,
@@ -106,6 +109,7 @@ export function isDeeplinkRouteState(state: HomeRouteState): boolean {
       state.realmSlug ||
       state.constellationIntent ||
       state.lensPlaceId ||
+      state.lensLine ||
       state.meaningEditParam,
   );
 }
@@ -132,6 +136,7 @@ export const DEFAULT_HOME_ROUTE_STATE: HomeRouteState = {
   mapView: null,
   lens: null,
   lensPlaceId: null,
+  lensLine: null,
 };
 
 function parseRecentWindowParam(raw: HomeSearch["recent"]): RecentSpotlightWindow | null {
@@ -320,12 +325,18 @@ export function parseHomeRouteState(search: HomeSearch): HomeRouteState {
     mapView: mapViewOf(search[HOME_QUERY_KEYS.view]),
     lens,
     lensPlaceId: standingLensPlace({ lens, selectedSlug, lensPlaceId: search[HOME_QUERY_KEYS.lensPlace] ?? null }),
+    lensLine: standingLensLine({ lens, lensLine: search[HOME_QUERY_KEYS.line] ?? null }),
   };
 }
 
-/** The chosen place while its details can stand: with the lens closed or a concept's card open, none is chosen. */
+/** The chosen place while its details can stand: outside its lens or a concept's card open, none is chosen. */
 function standingLensPlace({ lens, selectedSlug, lensPlaceId }: Pick<HomeRouteState, "lens" | "selectedSlug" | "lensPlaceId">): PlaceId | null {
-  return lens === null || selectedSlug ? null : lensPlaceId;
+  return lens !== "workarounds" || selectedSlug ? null : lensPlaceId;
+}
+
+/** The chosen line, which only its own lens has. */
+function standingLensLine({ lens, lensLine }: Pick<HomeRouteState, "lens" | "lensLine">): string | null {
+  return lens === "outside" ? lensLine || null : null;
 }
 
 /** The map with the open concept let go: a background click, Escape or the card's own close. */
@@ -471,6 +482,7 @@ export function applyHomeRouteState(search: HomeSearch, state: HomeRouteState): 
     [HOME_QUERY_KEYS.view]: state.mapView ?? undefined,
     [HOME_QUERY_KEYS.lens]: state.lens ?? undefined,
     [HOME_QUERY_KEYS.lensPlace]: standingLensPlace(state) ?? undefined,
+    [HOME_QUERY_KEYS.line]: standingLensLine(state) ?? undefined,
     [HOME_QUERY_KEYS.ask]: state.askBusinessFlow ? BUSINESS_FLOW_ASK_VALUE : state.askIntent ?? undefined,
   };
 }

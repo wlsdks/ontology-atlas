@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import type { KeepsBeingLeft, LeftGroup } from '@/shared/contract/tickets';
+import type { LeftGroup } from '@/shared/contract/tickets';
 import { cn } from '@/shared/lib/cn';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { settleLines, writeTicket } from '@/shared/lib/tickets/ticket-acts';
@@ -10,55 +10,73 @@ import { AuthoredText } from '@/shared/ui/authored-text/authored-text';
 import { RowList } from '@/shared/ui/controls/row-list';
 import { TextPress } from '@/shared/ui/controls/text-press';
 import { LooseStub } from '@/shared/ui/paper-ticket/paper-ticket';
+import { areaRowClass } from '@/shared/ui/surfaces/area';
 import { useToast } from '@/shared/ui/toast/toast';
+import { PAGE_TITLE } from '@/shared/ui/tokens/page-frame';
 
 import { charactersOver, MOST_CHARACTERS } from '../../model/asked-length';
-import { OpenedHead } from '../opened/OpenedHead';
+import { GroupHead, LIST_SAYS } from '../list/TicketList';
 
 const LINES_AT_FIRST = 11;
 
-/** What several tickets left under one label, and the one ticket that would end it. */
-export function LeftAgain({ keeps: { groups }, about, root, onChoose, onOpen, onMade }: { keeps: KeepsBeingLeft; about: string | undefined; root: string; onChoose: (about: string) => void; onOpen: (number: string) => void; onMade: (number: string) => void }) {
+/** What several tickets left, each under its label. */
+export function LeftAgainRows({ groups, opened, onChoose }: { groups: readonly LeftGroup[]; opened: LeftGroup | undefined; onChoose: (about: string) => void }) {
   const t = useTranslations('tickets.again');
-  const chosen = groups.find((group) => group.about === about) ?? groups[0];
   return (
     <>
-      <OpenedHead title={t('title')} lede={t('lede')} />
-      {chosen ? (
-        <div className="mt-5 grid items-start gap-x-8 gap-y-5 @min-[54rem]/ticket:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] @min-[68rem]/ticket:grid-cols-[minmax(0,25rem)_minmax(0,1fr)]">
-          <RowList label={t('title')} testId="tickets-left-again-groups" className="gap-1">
-            {groups.map((group) => {
-              const isChosen = group === chosen;
-              return (
-                <li key={group.about}>
-                  <button
-                    type="button"
-                    data-row
-                    aria-current={isChosen ? 'true' : undefined}
-                    onClick={() => onChoose(group.about)}
-                    className={cn(
-                      'grid min-h-19 w-full grid-cols-[4rem_minmax(0,1fr)] content-start gap-y-1.5 rounded-card px-4 py-2.75 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]',
-                      isChosen ? 'bg-[color:var(--color-overlay-2)]' : 'text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-1)] active:bg-[color:var(--color-overlay-2)]',
-                    )}
-                  >
-                    <span className="text-title leading-title font-[var(--font-weight-emphasis)] tabular-nums">{t('tickets', { count: group.tickets })}</span>
-                    <span title={group.about} className={cn('truncate text-body-lg leading-title', isChosen && 'font-[var(--font-weight-emphasis)]')}>{group.about}</span>
-                    <span aria-hidden className="ticket-marks col-start-2">{Array.from({ length: group.tickets }, (_, at) => <i key={at} />)}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </RowList>
-          <Ends key={chosen.about} group={chosen} root={root} onOpen={onOpen} onMade={onMade} />
-        </div>
-      ) : (
-        <p className="mt-6 text-body-lg leading-body-lg text-[color:var(--color-text-secondary)]">{t('none')}</p>
-      )}
+      <GroupHead name={t('title')} />
+      <p className={cn(LIST_SAYS, 'pb-2.5')}>{t('lede')}</p>
+      <RowList label={t('title')} testId="tickets-left-again-groups" className="gap-1 pl-2">
+        {groups.map((group) => {
+          const isOpened = group === opened;
+          return (
+            <li key={group.about}>
+              <button
+                type="button"
+                data-row
+                data-relation={group.about}
+                data-relation-group
+                data-opened={isOpened || undefined}
+                aria-current={isOpened ? 'true' : undefined}
+                onClick={() => onChoose(group.about)}
+                className={cn(
+                  areaRowClass(isOpened),
+                  'grid min-h-16 grid-cols-[3.5rem_minmax(0,1fr)] content-start gap-y-1.5 px-3.25 py-2.75 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]',
+                  isOpened ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)] hover:bg-[color:var(--color-overlay-1)] active:bg-[color:var(--color-overlay-2)]',
+                )}
+              >
+                <span className="text-title leading-title font-[var(--font-weight-emphasis)] tabular-nums">{t('tickets', { count: group.tickets })}</span>
+                <span title={group.about} className={cn('truncate text-body-lg leading-title', isOpened && 'font-[var(--font-weight-emphasis)]')}>{group.about}</span>
+                <span aria-hidden className="ticket-marks col-start-2">{Array.from({ length: group.tickets }, (_, at) => <i key={at} />)}</span>
+              </button>
+            </li>
+          );
+        })}
+      </RowList>
     </>
   );
 }
 
-function Ends({ group: { about, lines, tickets }, root, onOpen, onMade }: { group: LeftGroup; root: string; onOpen: (number: string) => void; onMade: (number: string) => void }) {
+interface LeftAgainProps {
+  group: LeftGroup;
+  root: string;
+  onOpen: (number: string) => void;
+  onMade: (number: string) => void;
+  /** The group is about to go, and this with it. */
+  onSettle: () => void;
+}
+
+/** One label with every line left under it, and the one ticket that would end them. */
+export function LeftAgain(props: LeftAgainProps) {
+  return (
+    <>
+      <h2 className={cn(PAGE_TITLE, 'mb-5 break-words pr-10 font-[var(--font-weight-strong)]')}>{props.group.about}</h2>
+      <Ends {...props} />
+    </>
+  );
+}
+
+function Ends({ group: { about, lines, tickets }, root, onOpen, onMade, onSettle }: LeftAgainProps) {
   const t = useTranslations('tickets.again');
   const all = useTranslations('tickets');
   const toast = useToast();
@@ -81,6 +99,7 @@ function Ends({ group: { about, lines, tickets }, root, onOpen, onMade }: { grou
       if (made?.notSettled.length !== 0) sayStanding(made && made.notSettled.length);
       if (made) onMade(made.number);
     } else {
+      onSettle();
       const standing = await settleLines(root, at, 'not-needed');
       if (standing === 0) toast.show(t('settled', { count: lines.length }), 'info', { label: all('undo'), onClick: () => void undo(), undoes: true });
       else sayStanding(standing);

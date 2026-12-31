@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
-import { Bookmark, BookmarkPlus, Check, FileText, Hexagon, History, LayoutGrid, Map as MapIcon, RefreshCcw, Sun, TriangleAlert, Waypoints } from 'lucide-react';
+import { Bookmark, BookmarkPlus, Check, FileText, Hexagon, History, LayoutGrid, Map as MapIcon, RefreshCcw, Spline, Sun, TriangleAlert, Waypoints } from 'lucide-react';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
 import { armMapLayoutMorph } from '@/shared/lib/map-canvas/map-layout-morph-store';
 import { usePanelPresence } from '@/shared/lib/render-timing/use-presence';
@@ -61,6 +61,8 @@ export interface ViewMenuActions {
   };
   /** The concepts visited this session, opened as the Visited chip opens them; none before the second visit. */
   history?: { label: string; count: number; onOpen: () => void };
+  /** The lens of scopes tickets often went beyond, in the app with a folder open; it switches the map to Flat. It has no chip, so its row always stands. */
+  outside?: ViewMenuToggle;
   /** The workarounds lens, in the app with a folder open; it switches the map to Flat. */
   workarounds?: ViewMenuToggle;
 }
@@ -142,6 +144,7 @@ export function View3dMenu({
   const tControls = useTranslations('topology.controls');
   const tRail = useTranslations('navRail');
   const tWorkarounds = useTranslations('topology.workarounds');
+  const tOutside = useTranslations('topology.outside');
   const value = useMapView();
   const boxRef = useRef<HTMLDivElement | null>(null);
   const presence = usePanelPresence(open);
@@ -271,6 +274,17 @@ export function View3dMenu({
               label={t('viewMenuRecent', { days: actions.recentChanges.days })}
               trailing={actions.recentChanges.pressed ? CHOSEN : null}
               onClick={runAndClose(actions.recentChanges.onToggle)}
+            />
+          ) : null}
+          {actions.outside ? (
+            <MenuRow
+              data-testid="topology-view-menu-outside"
+              aria-pressed={actions.outside.pressed}
+              active={actions.outside.pressed}
+              icon={<Spline aria-hidden />}
+              label={tOutside('title')}
+              trailing={actions.outside.pressed ? CHOSEN : null}
+              onClick={runAndClose(actions.outside.onToggle)}
             />
           ) : null}
           {actions.workarounds ? (

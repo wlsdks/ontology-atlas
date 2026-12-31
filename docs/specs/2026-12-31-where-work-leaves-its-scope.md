@@ -158,7 +158,7 @@ Boards, priorities, links typed by hand, other trackers; telling an agent about 
 2. **The list is no slower.** Given 1,000 and 30,000 tickets, the list, its stamp, search and an opened ticket take what they took before, within the spread of 21 runs. *`tickets::measure_tests`, extended.*
 3. **It opens at once.** Given 30,000 tickets and a built index, the tab has its answer within 0.5 s on the owner's Mac; the first build shows its progress and may be left. *Measure, new.*
 4. **A rename or a new concept loses nothing.** Given a concept renamed between two tickets, both count for it; given `mends` that names a folder which then became a concept, its line keeps its *since*. *Rust test, new.*
-5. **Since is right.** Given T merged between tickets for A, only those begun after it landed count; one begun before and merged after does not; and a line that falls under a third by them is still there for 90 days. *Rust test, new.*
+5. **Since is right.** Given T merged between tickets for A, only those begun after it landed count, from a worktree that stood at a commit no older than that; one begun before and merged after does not; and a line that falls under a third by them is still there for 90 days. *Rust test, new.*
 6. **An older Atlas keeps `mends`.** Given a ticket with it, a line added by a build that does not know the key leaves it as it was. *Rust test, new.*
 7. **Nothing left behind.** Given groups that were left again, each is reached from the tab, from an opened ticket and from the old address, and settling them works as before. *`tests/e2e/tickets/`, extended.*
 8. **Every state has its words.** Each row of *States* is drawn from a fixture and looked at in English and Korean. *`pnpm ui:look`.*
@@ -187,3 +187,19 @@ words, the limits and the order; it does not decide whether the tab stays.
 - 2026-12-31: first draft, with the product-planner's first plan (the act on the map, what came of it, the rule against parts that go with everything).
 - 2026-12-31: the owner chose all five slices at once. Slices 2 and 4 filled in, 3 and 5 in a second spec; reading ten lines no longer decides whether it is built.
 - 2026-12-31: the product-planner read all of it: a settled line no longer vanishes, a new concept keeps its line, the ticket's own state is named, Back is defined, the groups stand in every state, all parts can be reached.
+- 2026-12-31: an old change is placed on the map of today, and a module that moved with its concept made a false line of ten in ten. Two rules
+  end that. A changed file that is there no more, and that no concept cites, is never outside. A ticket for a concept that changed nothing the
+  concept has today has nothing outside, since the concept may have had other files then. Each concept of a scope is judged by
+  itself, so a change in another place of the scope hides no miss. Both still count in *n*. **The price**: a ticket that
+  truly went wholly elsewhere is not seen, so a figure can be too low. What is left: a concept that gave up some of its files to a place in
+  another folder, while the ticket also changed what it kept, still reads as outside. A ticket with more than 40 places, or one that cannot be
+  read, has no scope. At most a hundred weaker lines are told, with the number of the rest.
+- 2026-12-31: the second of those two rules hid nearly every line of a concept. On 900 commits of this repository, with the concepts that cite a
+  commit's folder as its scope, 11 lines became none, and 11 became 2; the lost ones were true. A concept is now judged by what it cites today
+  and by what it gave up since the ticket began, read once from the lines that went from the map's notes in Git: its path, the files its text
+  names, and what it contained. A ticket that touched none of that went elsewhere, and is counted so. Where Git does not tell (the map is in no
+  repository, a note is not followed or was made after the ticket began under a name that leads to no earlier one, the history is cut
+  short), the rule above stays for that concept, and the page says so. The time that counts is the earliest of when the ticket began, when
+  the commit was made that its worktree stood at then (`start`), and when the one was that its changes are counted from (`base`), which moves on as
+  the worktree takes main in; where Git cannot tell one of them the rule above stays. A file right in the folder of one a concept cites or gave
+  up is the concept's too, while no concept cites it: only by its own `path` and list, not by files its text names nor by what it contains. **What is left**: a commit whose clock is wrong by days can end the reading of the history early.

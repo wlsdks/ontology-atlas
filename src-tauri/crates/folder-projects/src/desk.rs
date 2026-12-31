@@ -485,11 +485,13 @@ impl Desk {
         Ok(())
     }
 
-    /// Every choice there is, or `None` where the record cannot tell them all.
+    /// Every choice there is but one that leaves now, or `None` where the record cannot tell them all.
     pub fn chosen(&self) -> Option<Vec<Chosen>> {
         let is_all = self.choices.are_all_known().ok()?;
         let folders = is_all.then(|| self.choices.all().ok()).flatten()?;
-        let told = folders.into_iter().map(|one| Chosen {
+        let stay = folders.into_iter();
+        let stay = stay.filter(|one| !self.choices.is_leaving(&one.folder));
+        let told = stay.map(|one| Chosen {
             open: one.open().map(Path::to_path_buf).collect(),
             projects: one.ever_opened().map(Path::to_path_buf).collect(),
             former: (one.projects.iter())

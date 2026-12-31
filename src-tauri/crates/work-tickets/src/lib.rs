@@ -26,8 +26,8 @@ mod ticket;
 pub use additions::{Addition, Checked, Close, GitFacts, Mentions, NewLeft, WorkPlace};
 pub use follow::{ConceptUid, Mention, MentionedUid, NewestTickets, OnMap, WithoutUids};
 pub use form::{
-    Found, LONGEST_HOW, LONGEST_LABEL, LONGEST_LINE, LONGEST_TITLE, MOST_POINTS, NewTicket, Plan,
-    Taker,
+    Found, LONGEST_HOW, LONGEST_LABEL, LONGEST_LINE, LONGEST_TITLE, MOST_PLACES, MOST_POINTS,
+    NewTicket, Plan, Taker,
 };
 pub use git_now::{GitNow, Landing};
 pub use links::{LONGEST_WALK, Linked, Links, MOST_LINKED, TakenUp, Under, linked};
@@ -38,6 +38,6 @@ pub use store::{
     Begun, MOST_LINES_SETTLED, NEWEST, NotSettled, NotWritten, Removed, TicketStore, WhyNotSettled,
 };
 pub use ticket::{
-    AskedIs, Check, DoneWhen, Finding, Landed, Left, LeftLine, LineId, Met, Said, Settled,
-    SettledAs, SettledBy, Ticket, TicketNumber, WentOn, Widened, WrittenBy,
+    AskedIs, Check, DoneWhen, Finding, Landed, Left, LeftLine, LineId, MOST_SEEN_IN, Mends, Met,
+    Said, Settled, SettledAs, SettledBy, Ticket, TicketNumber, WentOn, Widened, WrittenBy,
 };

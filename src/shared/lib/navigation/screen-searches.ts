@@ -36,14 +36,15 @@ export const HOME_QUERY_KEYS = {
   view: "view",
   lens: "lens",
   lensPlace: "lensPlace",
+  line: "line",
 } as const;
 
 export const HOME_IMPACT_MODES = ["none", "upstream", "downstream", "network"] as const;
 export const HOME_PULSE_MODES = ["all", "7d", "30d"] as const;
 export const HOME_ANALYSIS_MODES = ["overview", "focus", "path", "health"] as const;
 export const HOME_MAP_VIEWS = ["hex", "neural"] as const;
-/** A lens drawn over the flat map; the workarounds lens is the app's alone. */
-export const HOME_LENSES = ["workarounds"] as const;
+/** A lens drawn over the flat map, the app's alone: where workarounds stand, and which scopes tickets often went beyond. */
+export const HOME_LENSES = ["workarounds", "outside"] as const;
 /** A place the workarounds lens counts: a concept, or a folder no concept covers. */
 const lensPlace = (text: string) => (/^(concept|folder):./.test(text) ? (text as PlaceId) : undefined);
 /**
@@ -77,6 +78,7 @@ const homeFields = {
   [HOME_QUERY_KEYS.view]: oneOf([...HOME_MAP_VIEWS, "3d", "strata", "coupling", "territories", "structure"]),
   [HOME_QUERY_KEYS.lens]: oneOf(HOME_LENSES),
   [HOME_QUERY_KEYS.lensPlace]: lensPlace,
+  [HOME_QUERY_KEYS.line]: anyText,
 };
 
 export type HomeSearch = ScreenSearch<typeof homeFields>;
@@ -334,13 +336,19 @@ const ticketsFields = {
   ticket: ticketNumber,
   view: oneOf(["new", "without-ticket", "left-again"]),
   about: anyText,
+  tab: oneOf(["relations"]),
+  line: anyText,
+  part: anyText,
   place: anyText,
 };
 
 /**
  * Tickets' query. `ticket` is the opened one and `view` a page that is no ticket, which goes before it; with
- * neither, the page opens what was last open here, else the first ticket of its list. `about` is the label of
- * the group chosen on `left-again`. `place` is the slug of a concept: the list holds only the tickets about it.
+ * neither, the page opens what was last open here, else the first ticket of its list. `tab` is Relations, which
+ * goes before both and has one thing open: `line`, a line by its two places as `<scope>><changed>`; `part`, one
+ * place; or `about`, the label of a group, which `view=left-again`, its older address, names too. Such a place is a
+ * concept's slug, or a folder's path with a `/` at its end. Beside `view=new`, `about` is the branch the ticket is
+ * for. `place` is the slug of a concept: the list holds only the tickets about it.
  */
 export type TicketsSearch = ScreenSearch<typeof ticketsFields>;
 

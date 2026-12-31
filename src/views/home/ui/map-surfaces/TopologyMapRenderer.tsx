@@ -30,7 +30,7 @@ import {
   useBodyLabelFont,
   type FlatDialState,
 } from "@/widgets/ontology-map";
-import { lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useVaultLoadProgress } from "@/entities/vault-session";
 import { useFlatPlacedStore } from "../../model/map-canvas/use-flat-placed-store";
@@ -44,6 +44,7 @@ import { useLastPlaceCameras } from "../../model/route-state/use-last-place";
 import { TopologyFlatKey } from "../map-readouts/TopologyScopeReadout";
 import { markedEvidence } from "../map-readouts/marked-evidence";
 import type { WorkaroundLensMark } from "../../lib/workarounds/lens-marks";
+import type { OutsideOnMap } from "../../model/outside/use-outside-lens";
 
 const TopologyHexBoardSurface = lazy(() => import("./TopologyHexBoardSurface").then((module) => ({ default: module.TopologyHexBoardSurface })));
 
@@ -128,6 +129,8 @@ export interface TopologyMapRendererProps {
   keysBlocked: boolean;
   /** The lens's selected concept, ringed on the map. */
   lensSelectedId?: string | null;
+  /** The lines between concepts the lens of scopes draws on the flat map, and what it hears of them. */
+  outsideOnMap?: OutsideOnMap | null;
 }
 
 export function TopologyMapRenderer({
@@ -138,7 +141,7 @@ export function TopologyMapRenderer({
   topologyVaultReadModel, topologyAuthoring, topologySceneControls, topologyCanvasFocus, topologyExplorationLenses,
   topologyIndexPresentation, topologyCreateIntent, impactLensActive, selectionReframeToken, flatKeySlot = null,
   lensMarks = null, lensOpen = false, lensAsk = null, visitsOpen = false, census, keysBlocked,
-  lensSelectedId = null,
+  lensSelectedId = null, outsideOnMap = null,
 }: TopologyMapRendererProps) {
   const { t, tTopologyKeyboardWalk, hexBoard, reducedMotion, audiencePlain, neural, navigationSpeed } = topologyPreferences;
   const { ontologyMapGraph, mapModel, canvasSelectedSlug, resolvedRealmSlug } = topologyGraphProjection;
@@ -169,6 +172,7 @@ export function TopologyMapRenderer({
     holdMapPointedAt(relationEndRead);
     return () => holdMapPointedAt(null);
   }, [holdMapPointedAt, relationEndRead]);
+  const pointedLensLine = usePointedInList(outsideOnMap);
   const { constellationFitToken, routedConstellation, spotlightExpandedParents } = topologyExplorationLenses;
   const { renderedIndexState } = topologyIndexPresentation;
   const { openCreateNode } = topologyCreateIntent;
@@ -348,6 +352,13 @@ export function TopologyMapRenderer({
             visitsOpen={!neural && visitsOpen}
             keysBlocked={keysBlocked}
             lensSelectedId={neural ? null : lensSelectedId}
+            lensFit={outsideOnMap?.fit}
+            lensLines={neural ? null : outsideOnMap?.lines}
+            chosenLensLine={outsideOnMap?.chosen}
+            pointedLensLine={pointedLensLine}
+            onLensLinePress={outsideOnMap?.onPress}
+            onLensLinePoint={outsideOnMap?.onPoint}
+            onLensStands={outsideOnMap?.onStands}
             mapLensKind={mapLensKind}
             pathEdgeIds={pathLensEdgeIds}
             expandedParents={expandedParents}
@@ -412,4 +423,12 @@ export function TopologyMapRenderer({
       ) : null}
     </ErrorBoundary>
   );
+}
+
+const hearNothing = () => () => {};
+const noLine = () => null;
+
+/** The line a row of the lens's list points at. */
+function usePointedInList(onMap: OutsideOnMap | null) {
+  return useSyncExternalStore(onMap?.sight.subscribe ?? hearNothing, onMap ? () => onMap.lineOf(onMap.sight.get().pointedInList) : noLine);
 }

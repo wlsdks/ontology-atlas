@@ -61,10 +61,15 @@ pub enum Mention {
     Plan,
     /// In what the scope was widened with at that time.
     Widened(Moment),
+    /// In `mends`.
+    Mends,
 }
 
+/// What a uid of [`Mention::Mends`] has behind it.
+const IN_MENDS: &str = "mends";
+
 /// Which concept one mention of a slug meant: `capabilities/cart 01890f3e-…`, with the time of the
-/// widening behind it where that named it.
+/// widening behind it where that named it, or `mends`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MentionedUid {
     pub concept: ConceptUid,
@@ -72,14 +77,18 @@ pub struct MentionedUid {
 }
 
 impl MentionedUid {
-    /// A slug may have a space in it, and neither a uid nor a time has one.
+    /// A slug may have a space in it, and nothing behind it has one.
     pub(crate) fn parse(text: &str) -> Option<Self> {
         let (before, last) = text.trim_end().rsplit_once(' ')?;
         let (slug, uid, mention) = if is_canonical(last) {
             (before, last, Mention::Plan)
         } else {
             let (slug, uid) = before.trim_end().rsplit_once(' ')?;
-            (slug, uid, Mention::Widened(Moment::parse(last)?))
+            let mention = match last {
+                IN_MENDS => Mention::Mends,
+                time => Mention::Widened(Moment::parse(time)?),
+            };
+            (slug, uid, mention)
         };
         is_canonical(uid).then(|| Self {
             concept: ConceptUid {
@@ -98,6 +107,7 @@ impl fmt::Display for MentionedUid {
         match self.mention {
             Mention::Plan => Ok(()),
             Mention::Widened(at) => write!(formatter, " {}", moment_text(at)),
+            Mention::Mends => write!(formatter, " {IN_MENDS}"),
         }
     }
 }
@@ -113,9 +123,12 @@ pub enum OnMap {
     Lost,
 }
 
+fn is_concept(place: &Scope, slug: &str) -> bool {
+    matches!(place, Scope::Concept(named) if named == slug)
+}
+
 fn names_concept(places: &[Scope], slug: &str) -> bool {
-    let names = |place: &Scope| matches!(place, Scope::Concept(named) if named == slug);
-    places.iter().any(names)
+    places.iter().any(|place| is_concept(place, slug))
 }
 
 impl Ticket {
@@ -124,6 +137,10 @@ impl Ticket {
         let is_in_the_plan =
             names_concept(&self.may_change, slug) || names_concept(&self.must_not_change, slug);
         let mut mentions = Vec::from_iter(is_in_the_plan.then_some(Mention::Plan));
+        let mends = self.mends.as_ref();
+        if mends.is_some_and(|it| is_concept(&it.from, slug) || is_concept(&it.to, slug)) {
+            mentions.push(Mention::Mends);
+        }
         let widened = self.widened.iter();
         let widened: Vec<Moment> = widened
             .filter(|more| names_concept(&more.may_change, slug))
@@ -195,6 +212,11 @@ impl Ticket {
         follow(&mut followed.must_not_change, |slug| {
             now(Mention::Plan, slug)
         });
+        if let Some(mends) = &mut followed.mends {
+            for place in [&mut mends.from, &mut mends.to] {
+                stand_as_now(place, |slug| now(Mention::Mends, slug));
+            }
+        }
         for more in &mut followed.widened {
             let mention = Mention::Widened(more.at);
             follow(&mut more.may_change, |slug| now(mention, slug));
@@ -203,17 +225,21 @@ impl Ticket {
     }
 }
 
+fn stand_as_now(place: &mut Scope, now: impl Fn(&str) -> Option<OnMap>) {
+    if let Scope::Concept(slug) = place {
+        match now(slug) {
+            None | Some(OnMap::AsWritten) => {}
+            Some(OnMap::Under(now)) => *slug = now,
+            Some(OnMap::Lost) => *place = Scope::LostConcept(std::mem::take(slug)),
+        }
+    }
+}
+
 /// Puts each concept of `places` as it is now, and leaves one place where two concepts are one by now.
 fn follow(places: &mut Vec<Scope>, now: impl Fn(&str) -> Option<OnMap>) {
     let mut stood = HashSet::new();
     places.retain_mut(|place| {
-        if let Scope::Concept(slug) = place {
-            match now(slug) {
-                None | Some(OnMap::AsWritten) => {}
-                Some(OnMap::Under(now)) => *slug = now,
-                Some(OnMap::Lost) => *place = Scope::LostConcept(std::mem::take(slug)),
-            }
-        }
+        stand_as_now(place, &now);
         stood.insert(place.clone())
     });
 }

@@ -3,6 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use atlas_contract::Moment;
 use hardened_git::{CommitId, GitRunError, HeadMove, head_moves};
@@ -11,7 +12,7 @@ use main_line::{
 };
 
 use crate::additions::{GitFacts, WorkPlace};
-use crate::kept_text::at_seconds;
+use crate::kept_text::{at_seconds, now};
 use crate::place::{Asking, worktrees};
 use crate::state::GitSays;
 use crate::store::TicketStore;
@@ -28,6 +29,8 @@ pub struct GitNow {
     /// Each with its newest commit.
     branches: HashMap<String, String>,
     worktrees: Vec<WorkPlace>,
+    /// The log of each name of main, read once the first landing is dated by it.
+    main_moves: OnceLock<Vec<Vec<HeadMove>>>,
 }
 
 impl GitNow {
@@ -63,6 +66,7 @@ impl GitNow {
             git,
             main_line: main_line.as_ref().map_or_default(MainLine::names),
             main_tips,
+            main_moves: OnceLock::new(),
             folder,
         })
     }
@@ -356,18 +360,117 @@ impl GitNow {
         self.landing_of(commit, seen)
     }
 
+    /// Where main was moved up to the work, or to a merge of it made on another branch here, Git's time of that
+    /// commit is when it was made, and main has it since later: since the log of main says so, and without a log
+    /// only now is known to be late enough.
+    fn landed_as(&self, commit: &str, of_main: &OfMain) -> Result<Landed, GitRunError> {
+        let made_at = at_seconds(of_main.at_seconds);
+        let mut moves = self.main_moves()?.iter().flatten();
+        let may_be_own =
+            |row: &HeadMove| row.at >= of_main.at_seconds && merged_up_to(&row.why).is_some();
+        if of_main.commit != commit && !moves.any(may_be_own) {
+            return Ok(Landed {
+                commit: of_main.commit.clone(),
+                at: Some(made_at),
+            });
+        }
+        let came = self.came_to_main(&of_main.commit)?;
+        let at = if of_main.commit == commit {
+            Some(came.map_or_else(now, |came| at_seconds(came.at)))
+        } else {
+            let own = match came {
+                Some(came) if self.is_up_to_own_branch(&came.why)? => Some(came),
+                _ => None,
+            };
+            own.map(|came| at_seconds(came.at))
+        };
+        Ok(Landed {
+            commit: of_main.commit.clone(),
+            at: Some(at.map_or(made_at, |at| made_at.max(at))),
+        })
+    }
+
+    /// `git merge` moved main up to a branch of this computer. A merge made elsewhere and fetched is as old as
+    /// Git says.
+    fn is_up_to_own_branch(&self, why: &str) -> Result<bool, GitRunError> {
+        let Some(name) = merged_up_to(why) else {
+            return Ok(false);
+        };
+        let remote = name.split('/').next().unwrap_or(name);
+        let of_remote = format!("refs/remotes/{remote}/");
+        let args = ["for-each-ref", "--count=1", &of_remote];
+        let fetched = self.git.asked(&self.folder, &args, None)?;
+        Ok(name != "FETCH_HEAD" && fetched.is_some_and(|refs| refs.is_empty()))
+    }
+
+    /// What brought `commit` to main first, by the logs of its names. O(log moves of main) questions, and none
+    /// where main stood at that very commit.
+    fn came_to_main(&self, commit: &str) -> Result<Option<&HeadMove>, GitRunError> {
+        let mut first: Option<&HeadMove> = None;
+        for moves in self.main_moves()? {
+            let very = moves.iter().rposition(|row| row.commit == commit);
+            let came = match very {
+                Some(at) => Some(at),
+                None => self.oldest_having(commit, moves)?,
+            };
+            let came = came.and_then(|at| moves.get(at));
+            first = (first.into_iter().chain(came)).min_by_key(|row| row.at);
+        }
+        Ok(first)
+    }
+
+    fn main_moves(&self) -> Result<&[Vec<HeadMove>], GitRunError> {
+        if let Some(read) = self.main_moves.get() {
+            return Ok(read);
+        }
+        let logs = self.main_line.iter().map(|name| {
+            head_moves(name, |args| {
+                let printed = self.git.asked(&self.folder, args, None);
+                printed.map(|it| it.map(String::into_bytes))
+            })
+        });
+        let logs = logs.collect::<Result<_, _>>()?;
+        Ok(self.main_moves.get_or_init(|| logs))
+    }
+
+    fn oldest_having(
+        &self,
+        commit: &str,
+        moves: &[HeadMove],
+    ) -> Result<Option<usize>, GitRunError> {
+        let (mut having, mut lacking) = (0, moves.len());
+        while having < lacking {
+            let between = usize::midpoint(having, lacking);
+            let has_it = match moves.get(between) {
+                Some(row) => self.is_ancestor(commit, &row.commit)?,
+                None => false,
+            };
+            if has_it {
+                having = between + 1;
+            } else {
+                lacking = between;
+            }
+        }
+        Ok(having.checked_sub(1))
+    }
+
     fn landing_of(&self, commit: &str, seen: &[String]) -> Result<Landing, GitRunError> {
         let ask = |question: &Question<'_>| self.git.about_main(&self.folder, question);
         Ok(
             match in_main(&ask, &self.objects, &self.main_tips, seen, commit)? {
                 InMain::Merged(of_main) | InMain::AsOtherCommits(of_main) => {
-                    Landing::InMain(landed_as(&of_main))
+                    Landing::InMain(self.landed_as(commit, &of_main)?)
                 }
                 InMain::NotSeen | InMain::NothingOfItsOwn => Landing::NotSeen,
                 InMain::NotKnown => Landing::NotKnown,
             },
         )
     }
+}
+
+/// What `git merge` moved a branch up to without a commit of its own.
+fn merged_up_to(why: &str) -> Option<&str> {
+    why.strip_prefix("merge ")?.strip_suffix(": Fast-forward")
 }
 
 /// Where the work of a ticket is in main.
@@ -385,13 +488,6 @@ impl Landing {
             Self::InMain(landed) => Some(landed),
             Self::NotSeen | Self::NotKnown => None,
         }
-    }
-}
-
-fn landed_as(of_main: &OfMain) -> Landed {
-    Landed {
-        commit: of_main.commit.clone(),
-        at: Some(at_seconds(of_main.at_seconds)),
     }
 }
 

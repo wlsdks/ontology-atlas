@@ -360,6 +360,7 @@ started-work = { path = "crates/started-work" }
 # The conversations an earlier Atlas held through the adapter: `compositions/task_asks` lists them.
 session-reading = { path = "crates/session-reading" }
 task-changes = { path = "crates/task-changes" }
+ticket-ties = { path = "crates/ticket-ties" }
 # What the app asks a language model, the log of it and the keys: `lib.rs` lends the updater its GET.
 model-calls = { path = "crates/model-calls" }
 # The folders a person opened to Atlas, and every read and write of a file in one. `lib.rs` names it
@@ -430,6 +431,9 @@ open-folder = { path = "crates/open-folder" }
 # Where a file or a concept stands on a map (`src/compositions/work_changes/`): a workspace crate over
 # crates linked here, no new third-party crate.
 folder-answers = { path = "crates/folder-answers" }
+# Which files a line of a note names (`src/compositions/tickets/outside_scope/given_up.rs`), by the rule the
+# map reads them with.
+vault-document = { path = "crates/vault-document" }
 # The tickets agents write about their work (`src/compositions/tickets/`).
 work-tickets = { path = "crates/work-tickets" }
 # Why a part of the code is as it is (`src/compositions/wiki/`): a workspace crate over crates linked here.

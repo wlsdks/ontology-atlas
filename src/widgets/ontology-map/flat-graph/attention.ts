@@ -228,6 +228,16 @@ export function cachedGraphAttention(model: DialModel, focusId: string | null, s
   return hit;
 }
 
+const unlinedCache = new WeakMap<GraphAttention, GraphAttention>();
+
+/** The same attention drawing no relation of its own, under a key of its own so the clock and the names tell the two apart. */
+export function attentionWithoutLines(attention: GraphAttention): GraphAttention {
+  if (attention.lines.length === 0) return attention;
+  let unlined = unlinedCache.get(attention);
+  if (!unlined) unlinedCache.set(attention, (unlined = { ...attention, key: `${attention.key}|unlined`, lines: [] }));
+  return unlined;
+}
+
 /**
  * Ink of one concept under an attention: `rest` with nothing lit, full when lit, `sink` otherwise; a
  * lifted dependant sits its strength of the way from `sink` to full.
