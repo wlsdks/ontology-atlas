@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrivedAt, frontAt, settled, wordsAt } from './deck';
+import { arrivedAt, settled, wordsAt } from './deck';
 
 const STOPS = 8;
 const TURNS = Array.from({ length: 701 }, (_, step) => step / 100);
@@ -14,7 +14,7 @@ describe('the deck', () => {
       const rest = settled(turn, isForward);
       const shares = Array.from({ length: STOPS }, (_, stop) => arrivedAt(rest, stop));
       expect(shares.every((share) => share < 1e-9 || share > 1 - 1e-9), `at ${turn}`).toBe(true);
-      expect(wordsAt(rest, frontAt(rest, STOPS)), `at ${turn}`).toBeCloseTo(1);
+      expect(Math.max(...shares.map((_, stop) => wordsAt(rest, stop))), `at ${turn}`).toBeCloseTo(1);
       expect(Math.abs(rest - turn)).toBeLessThan(0.42);
     }
   });
