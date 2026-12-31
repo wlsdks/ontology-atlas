@@ -1842,3 +1842,54 @@ fn a_secret_moved_on_a_branch_that_is_not_checked_out_is_withheld() {
     commit(&[("other.ts", "other\n")]);
     ask("on a branch of its own");
 }
+
+/// The commit a document was checked at can come after a secret file took an ordinary name. What was
+/// secret then is still so when a later commit takes it out.
+#[test]
+fn a_secret_that_was_renamed_before_the_compared_commit_is_withheld() {
+    let (scratch, vault) = vault_in_repository("recheck-diff-renamed-before");
+    let commit = |files: &[(&str, String)]| {
+        for (name, text) in files {
+            fs::write(scratch.work.join(name), text).unwrap();
+        }
+        scratch.git(&["add", "-Af"]);
+        scratch.git(&["commit", "-qm", "code"]);
+        scratch.git(&["rev-parse", "HEAD"])
+    };
+    let rename = |from: &str, to: &str| {
+        fs::rename(scratch.work.join(from), scratch.work.join(to)).unwrap();
+    };
+    let with = |first: &str, last: &str| {
+        let plain: String = (0..12).map(|n| format!("plain text {n}\n")).collect();
+        format!("{first}\n{plain}{last}\n")
+    };
+    let secret = "a value of its own";
+    commit(&[(".env", with(secret, "end")), ("tax.ts", "tax\n".into())]);
+    rename(".env", "first.ts");
+    commit(&[]);
+    rename("first.ts", "pay.ts");
+    let from = commit(&[]);
+    let ask = |name: &str| {
+        let request = RecheckDiffRequest {
+            commit: from.clone(),
+            path: name.into(),
+            earlier_names: Vec::new(),
+            source: None,
+        };
+        git_recheck_diffs(vault.clone(), vec![request], 50)
+            .unwrap()
+            .remove(0)
+    };
+    commit(&[
+        ("pay.ts", with(secret, "more")),
+        ("tax.ts", "more tax\n".into()),
+    ]);
+    assert!(
+        ask("pay.ts").refused,
+        "the lines around the change were the secret file's too"
+    );
+    commit(&[("pay.ts", with("nothing", "end"))]);
+    let pay = ask("pay.ts");
+    assert!(pay.refused && pay.diff.is_none());
+    assert!(ask("tax.ts").diff.unwrap().contains("+more tax"));
+}
