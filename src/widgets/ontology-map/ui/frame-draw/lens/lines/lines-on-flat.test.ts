@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { TOKENS } from "../../../../../../../tests/helpers/map-motion/flat-frames";
 import { coveredHeads, crowdedStubs, linesWithoutNumber, moved } from "../../../../../../../tests/helpers/map-motion/lens-line-marks";
 import { framing, judgedDogfood, LinesOnFlat, storefront, type Seen } from "../../../../../../../tests/helpers/map-motion/lens-lines-on-flat";
-import { clearDialFrame } from "../../../../dial/frame/frame";
+import { FLAT_LINE_BITS } from "../../../../flat-graph/attention";
+import { clearDialFrame, dialFrameSummary } from "../../../../dial/frame/frame";
 import type { MapLensLine } from "./line-set";
 
 vi.mock("../../../../flat-graph/tokens", async (actual) => ({ ...(await actual<object>()), readFlatGraphTokens: () => TOKENS }));
@@ -121,4 +122,16 @@ it("takes no place anew when the legend under the map widens with what is pointe
   map.chrome = [{ minX, maxX: maxX - 40, minY: maxY + 4, maxY: maxY + 20 }];
   map.run(400);
   expect(map.wakes).toBe(wakes);
+});
+
+it("draws no relation of a pointed concept beside the lens's lines, and a selection's as ever", () => {
+  const relations = () => dialFrameSummary()!.lineKinds & (FLAT_LINE_BITS.needs | FLAT_LINE_BITS.neededBy);
+  const map = new LinesOnFlat(dogfood, CROWDED);
+  map.run();
+  map.hovered = "capability:agent-session-monitor";
+  map.run();
+  expect(relations()).toBe(0);
+  map.selected = map.hovered;
+  map.run();
+  expect(relations()).not.toBe(0);
 });

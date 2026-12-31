@@ -1,7 +1,7 @@
 import type { DialMarksResult } from "../dial/frame/marks";
 import { recordDialFrame } from "../dial/frame/frame";
 import type { DialFrameInput, DialFrameResult, DialModel } from "../dial/dial-shapes";
-import { cachedAttentionWithImpact, cachedGraphAttention, type GraphAttention } from "./attention";
+import { cachedAttentionWithImpact, attentionWithoutLines, cachedGraphAttention, type GraphAttention } from "./attention";
 import { restArcs, drawnGrowth } from "./marks";
 import { FLAT_MOTION, graphMotionOf, waveDelays } from "./motion";
 import type { FlatGraphLayout, FlatGraphTokens } from "./flat-graph-shapes";
@@ -126,7 +126,9 @@ export function paintFlatGraphFrame(input: DialFrameInput, tokens: FlatGraphToke
   const contextMode = input.contextAlphas !== undefined;
   const focusId = contextMode ? null : input.focusedNodeId ?? input.hoveredNodeId;
   const selected = !contextMode && input.focusedNodeId !== null;
-  const base = cachedGraphAttention(model, focusId, selected);
+  const own = cachedGraphAttention(model, focusId, selected);
+  // Beside a lens's lines a pointed concept's relations would read as more of them; a selection asks for its own.
+  const base = input.lensNameSides !== undefined && !selected ? attentionWithoutLines(own) : own;
   // Only the person's selection carries its impact: a hover and the agent's focus never do.
   const impact = input.selectionImpact ?? null;
   const attention = selected && impact !== null && impact.focusId === input.focusedNodeId ? cachedAttentionWithImpact(model, base, impact, tokens.paint, input.impactWalked ?? NONE_WALKED) : base;
