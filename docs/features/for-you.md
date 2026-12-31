@@ -200,8 +200,9 @@ Needs input); its Korean title means "things to answer" since 2026-12-30, and th
   lets the person choose it there. A task Atlas started is listed from either folder's project.
 - The rail: `AppNavRail` draws one count on For you's tile, the open asks and
   documents' rows less the answered questions (`useForYouCount`), each task Atlas
-  started whose agent asks (`useWaitingTaskRows`), and while
-  For you is open the Claude Code sessions it lists (`useListedSessionCount`). Review and
+  started whose agent asks (`useWaitingTaskRows`), and the Claude Code sessions that wait: those
+  For you lists while it is open (`useListedSessionCount`), else those the menu bar item already knows
+  of in the same repository (`waiting_agents`, `src-tauri/src/app_shell/control_tower/waits_here.rs`). Review and
   Harness draw none.
 
 ## Limits
@@ -214,11 +215,12 @@ Needs input); its Korean title means "things to answer" since 2026-12-30, and th
   and that clock is For you's own: Work's wait clock
   does not continue across the two pages. Atlas never reads what the session
   asks.
-- While For you is closed, the rail's count leaves Claude Code sessions outside
-  Atlas out, since their list is read only for a visible page (`37ad7ca2`); the
-  tile's hint says so, on screen where the rail shows names and spoken where
-  it draws icons alone. While it is open, the rail and the page's head count the
-  same rows.
+- While For you is closed, the rail counts Claude Code sessions outside Atlas only as the menu bar item
+  knows them, on macOS with that item and the session list on: no list is read for the rail, and a change
+  shows up to ten seconds late. The sessions of a code folder connected just now count from the item's next
+  look, five minutes later at most. Without the item, and on Linux and Windows, they are left out; the tile's
+  hint says so, on screen where the rail shows names and spoken where it draws icons alone. While For you
+  is open, the rail and the page's head count the same rows.
 - With a code folder of another repository connected, a Claude Code session that Atlas did not start in the
   map's own repository is not listed, as in Work.
 - A session Atlas did not start opens Work on itself, held in memory and in no address. A task Atlas started opens as itself. See the conversation opens Review's Unverified tab at the question's line

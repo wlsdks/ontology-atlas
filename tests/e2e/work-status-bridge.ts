@@ -934,8 +934,10 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
 
     if (!over) {
       target.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => undefined };
+      let callbacks = 0;
       target.__TAURI_INTERNALS__ = {
-        transformCallback: () => 1,
+        // Each stream is told by its own number, as in the app.
+        transformCallback: () => (callbacks += 1),
         // A stream that ended gives its channel back.
         unregisterCallback: () => undefined,
         invoke(command: string, args: Args = {}) {

@@ -602,6 +602,35 @@ fn register_operations<R: tauri::Runtime>(
         ),
     );
     compositions::web_pages::operations::register(catalogue, &web_pages_of(app));
+    compositions::waiting_agents::operations::register(catalogue, &waiting_agents(app));
+}
+
+/// The one count of who waits, made by whoever asks first: the watch of the menu bar may be before the page.
+fn waiting_agents<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+) -> compositions::waiting_agents::reads::Reads {
+    // It keeps the one that stands there already.
+    app.manage(compositions::waiting_agents::reads::Reads::default());
+    app.state::<compositions::waiting_agents::reads::Reads>()
+        .inner()
+        .clone()
+}
+
+/// Who waits, as the menu bar counts it, reaches the pages that follow it.
+#[cfg(target_os = "macos")]
+fn tells_who_waits(app: &tauri::AppHandle, waits: Vec<app_shell::control_tower::WaitsHere>) {
+    use compositions::waiting_agents::operations::RepositoryWaits;
+
+    let told = waits.into_iter().map(|here| RepositoryWaits {
+        folders: here
+            .folders
+            .iter()
+            .map(|folder| folder.to_string_lossy().into_owned())
+            .collect(),
+        sessions: here.sessions,
+        tasks: here.tasks.into_iter().collect(),
+    });
+    waiting_agents(app).tell(told.collect());
 }
 
 /// What a page of a browser tab says of itself reaches those who read it here.
@@ -1374,6 +1403,7 @@ pub fn run() {
                             app.state::<open_vault::HeldFolders>().when_changed(tell);
                         },
                         is_in_front: window_is_in_front,
+                        tells_page: tells_who_waits,
                         data_folder,
                     },
                     asks_of_tasks(app.handle()),

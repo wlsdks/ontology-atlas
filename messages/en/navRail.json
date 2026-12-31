@@ -20,7 +20,7 @@
   "folderLanding": "{folder} does not have the screen you were on, so this opened {page}.",
   "hints": {
     "teach": "Tell the AI a job in a sentence and teach it the rest",
-    "forYou": "Answer what agents and documents ask you. Claude Code sessions outside Atlas are counted only while this is open.",
+    "forYou": "Answer what agents and documents ask you. Claude Code sessions outside Atlas always count while Atlas is in the menu bar, otherwise only while this is open.",
     "map": "What the code does, drawn as connected concepts",
     "changes": "After an agent's work: what to review, unverified lines, and merged changes",
     "library": "Your own files, turned into cited pages",

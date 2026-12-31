@@ -29,7 +29,7 @@ Words: [glossary.md](glossary.md). Numbers: [quality-and-budgets.md](quality-and
 
 **What runs today.** Queries, fetches, cues and acts, through one dispatcher and one door. No signal, topic,
 revision or hub exists (S08, refused until a number reopens it), no observation or gap (nothing folds them),
-and streams with a bound: of Work's tasks (`task_asks`, `task_talk`) and of the pages in its browser tabs (`web_pages`). An act's offer is its request id, its answers are kept in memory for ten
+and streams with a bound: of Work's tasks (`task_asks`, `task_talk`) of the pages in its browser tabs (`web_pages`) and of how many sessions wait (`waiting_agents`). An act's offer is its request id, its answers are kept in memory for ten
 minutes, and after a restart a line without an ending is told in Needs you
 ([acts.md](acts.md), section 4): what this file says of receipts, `Unsettled` and an owner that settles an act
 is the plan beyond that.

@@ -81,7 +81,8 @@ vi.mock("@/features/vault-ontology", () => ({
   useOntologyInsight: () => ({ insight: null }),
 }));
 
-// The rail counts what Auto-pull needs a person for, over a stream only the app can open.
+// The rail counts what Auto-pull needs a person for and who waits outside Atlas, over streams only the app can open.
+vi.mock("@/shared/lib/work-status/waiting-agents", () => ({ useWaitingAgents: () => ({ repositories: [] }) }));
 vi.mock("@/shared/lib/git/auto-pull", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/shared/lib/git/auto-pull")>()),
   followAutoPull: () => () => undefined,

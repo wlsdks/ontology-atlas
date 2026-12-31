@@ -1,9 +1,9 @@
 import { useEffect, useSyncExternalStore } from 'react';
 
-let listed = 0;
+let listed: number | null = null;
 const hearers = new Set<() => void>();
 
-function say(count: number): void {
+function say(count: number | null): void {
   if (count === listed) return;
   listed = count;
   for (const hear of hearers) hear();
@@ -14,13 +14,13 @@ function subscribe(hear: () => void): () => void {
   return () => hearers.delete(hear);
 }
 
-/** Tells the rail how many sessions the open page lists, and that none is listed once it closes. */
-export function useSayListedSessions(count: number): void {
+/** Tells the rail how many sessions the open page lists: `null` while its list is not read, as once it closes. */
+export function useSayListedSessions(count: number | null): void {
   useEffect(() => say(count), [count]);
-  useEffect(() => () => say(0), []);
+  useEffect(() => () => say(null), []);
 }
 
-/** How many Claude Code sessions the open page lists; none while it is closed, when no list is read. */
-export function useListedSessionCount(): number {
-  return useSyncExternalStore(subscribe, () => listed, () => 0);
+/** How many Claude Code sessions the open page lists; `null` while it is closed or has not read them. */
+export function useListedSessionCount(): number | null {
+  return useSyncExternalStore(subscribe, () => listed, () => null);
 }
