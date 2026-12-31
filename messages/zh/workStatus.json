@@ -1023,6 +1023,7 @@
     "project": "项目",
     "makingFor": "创建中 {seconds} 秒",
     "keepsMaking": "切换到其他页面也会继续创建",
+    "gitAskAgent": "在下面的终端里让 Claude Code 初始化 Git 并完成首次提交，然后就能开始新任务。",
     "noCommitYet": "完成首次提交后即可创建",
     "noCommitAskAgent": "还没有提交。在下面的终端里让 Claude Code 完成首次提交，然后就能开始新任务。",
     "noCommitName": "没有提交",

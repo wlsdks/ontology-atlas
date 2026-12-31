@@ -1023,6 +1023,7 @@
     "project": "Project",
     "makingFor": "Creating {seconds}s",
     "keepsMaking": "Goes on while you look at another screen",
+    "gitAskAgent": "Ask Claude Code in the terminal below to set up Git and make a first commit, then start a task.",
     "noCommitYet": "Make a first commit, then create one",
     "noCommitAskAgent": "No commits yet. Ask Claude Code in the terminal below for a first commit, then start a task.",
     "noCommitName": "No commits",

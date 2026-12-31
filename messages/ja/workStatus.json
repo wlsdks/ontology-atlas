@@ -1023,6 +1023,7 @@
     "project": "プロジェクト",
     "makingFor": "作成中{seconds}秒",
     "keepsMaking": "ほかの画面に移っても作成を続けます",
+    "gitAskAgent": "下のターミナルでClaude CodeにGitの準備と最初のコミットを頼むと、新しい作業を始められます。",
     "noCommitYet": "最初のコミットのあとに作成できます",
     "noCommitAskAgent": "まだコミットがありません。下のターミナルでClaude Codeに最初のコミットを頼むと、新しい作業を始められます。",
     "noCommitName": "コミットなし",

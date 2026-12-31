@@ -1023,6 +1023,7 @@
     "project": "프로젝트",
     "makingFor": "만드는 중 {seconds}초",
     "keepsMaking": "다른 화면에 가도 계속 만들어요",
+    "gitAskAgent": "아래 터미널에서 Claude Code에 Git을 시작하고 첫 커밋까지 해 달라고 하면 새 작업을 시작할 수 있어요.",
     "noCommitYet": "첫 커밋을 만든 뒤에 만들 수 있어요",
     "noCommitAskAgent": "아직 커밋이 없어요. 아래 터미널에서 Claude Code에 첫 커밋을 부탁하면 새 작업을 시작할 수 있어요.",
     "noCommitName": "커밋 없음",
