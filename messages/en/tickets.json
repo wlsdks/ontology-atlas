@@ -97,10 +97,19 @@
   },
   "from": {
     "left": "Left over from {ticket}",
-    "leftBySeveral": "Left over from {count} tickets",
-    "wrote": "What {ticket} wrote",
-    "wroteBySeveral": "What {count} tickets wrote",
-    "gone": "This line cannot be read any more"
+    "leftBySeveral": "Left over from {count} tickets"
+  },
+  "line": {
+    "title": "Linked tickets",
+    "this": "This ticket",
+    "left": "Left over: “<text></text>”",
+    "took": "Took up: “<text></text>”",
+    "tookFrom": "Took up from {ticket}: “<text></text>”",
+    "before": "{count, plural, one {Show # earlier ticket} other {Show # earlier tickets}}",
+    "after": "{count, plural, one {Show # later ticket} other {Show # later tickets}}",
+    "deleted": "Deleted",
+    "unread": "Cannot be read",
+    "goesOn": "More tickets may be linked than are listed here."
   },
   "seeChanges": "View changes",
   "openInWork": "Open in Work",
