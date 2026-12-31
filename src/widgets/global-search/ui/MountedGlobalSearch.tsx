@@ -13,7 +13,9 @@ import { useLocalVaultState, useVaultSessionIdentityScope } from "@/entities/vau
 import { contentsOfFolder, plainDocumentCount } from "@/shared/lib/vault-folder/folder-contents";
 import { getTauriVaultRootPath } from "@/shared/lib/vault-folder/native-vault/tauri-vault-runtime";
 import { useGlobalSearchHotkey } from "../lib/use-global-search-hotkey";
+import { stripLocalePrefix } from "@/shared/lib/navigation/nav-destination";
 import { useSearchScreens } from "../model/use-search-screens";
+import { useSearchTasks } from "../model/use-search-tasks";
 import { GlobalSearch } from "./GlobalSearch";
 
 // A stable fallback reference while insight loads, or GlobalSearch's useMemo invalidates every
@@ -60,6 +62,8 @@ export function MountedGlobalSearch({
   const { projects } = useProjects();
   const { handle, manifest, example } = useLocalVaultState("handle", "manifest", "example");
   const screens = useSearchScreens(manifest ? contentsOfFolder(manifest).shape : null, example);
+  const tasks = useSearchTasks(open);
+  const isOnWork = useRouterState({ select: (state) => stripLocalePrefix(state.location.pathname) === "/work-status/" });
   const textSearchRoot = handle ? getTauriVaultRootPath(handle) ?? null : null;
 
   useGlobalSearchHotkey(open, setOpen, { disabled: isControlled && !bindHotkey });
@@ -79,6 +83,8 @@ export function MountedGlobalSearch({
       onOpenDocuments={() => void navigate({ to: "/$locale/docs/" })}
       onOpenReview={() => void navigate({ to: "/$locale/changes/" })}
       screens={screens}
+      tasks={tasks}
+      leadsWithTasks={isOnWork}
       onOpenScreen={(address) => void navigate(address)}
       onAskAgent={onAskAgent}
       open={open}
