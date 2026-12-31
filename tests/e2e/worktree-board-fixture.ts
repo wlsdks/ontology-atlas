@@ -91,9 +91,9 @@ export interface BoardWorld {
   changes: StartedWorkChangesOutput;
 }
 
-/** The first `count` agents of the day, with the worktrees nobody works in while it is whole. */
-export function boardWorld(nowMs: number, count = SAMPLES.length): BoardWorld {
-  const samples = SAMPLES.slice(0, count);
+/** The first `count` agents of the day, with the worktrees nobody works in while it is whole; those of `finished` ended their turn. */
+export function boardWorld(nowMs: number, count = SAMPLES.length, finished: readonly number[] = []): BoardWorld {
+  const samples = SAMPLES.slice(0, count).map((sample): Sample => (finished.includes(sample.pid) ? { ...sample, state: "replied" } : sample));
   const world = monitorWorld(nowMs, samples);
   const isWhole = count === SAMPLES.length;
   const rest = isWhole ? [
@@ -130,9 +130,9 @@ export function boardWorld(nowMs: number, count = SAMPLES.length): BoardWorld {
   };
 }
 
-export async function openBoard(page: Page, { count, ...options }: Pick<OpenOptions, "width" | "height" | "locale"> & { count?: number } = {}): Promise<BoardWorld> {
+export async function openBoard(page: Page, { count, finished, ...options }: Pick<OpenOptions, "width" | "height" | "locale"> & { count?: number; finished?: readonly number[] } = {}): Promise<BoardWorld> {
   const nowMs = Date.now();
-  const { trail, ...world } = boardWorld(nowMs, count);
+  const { trail, ...world } = boardWorld(nowMs, count, finished);
   await openWorkStatus(page, world.rows, world.activity, { system: "macos", width: 1728, height: 1085, view: "worktrees", sessions: world.sessions, tasks: world.tasks, asks: world.asks, changes: world.changes, compared: { [SHARED_FILE]: sharedFileRead(nowMs) }, ...options });
   await page.getByTestId("board-list").or(page.getByTestId("board-bare")).waitFor();
   await setTrail(page, trail);
