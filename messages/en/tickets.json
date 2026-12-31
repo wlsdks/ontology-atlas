@@ -36,6 +36,7 @@
     "from": "Scope of the ticket",
     "to": "Also changed",
     "said": "{k, number} of the {n, number} tickets with <from>{a}</from> as their scope also changed <to>{b}</to>",
+    "weakHead": "Less often",
     "weaker": "{n, number} more, less often",
     "widened": "{n, plural, one {# of them widened its scope to include it} other {# of them widened their scopes to include it}}",
     "widenedNone": "None of them widened its scope to include it",

@@ -1,27 +1,11 @@
-import type { KeepsBeingLeft, LeftGroup, Part, ScopeLine, TicketsOutsideScopeOutput } from '@/shared/contract/tickets';
+import type { KeepsBeingLeft, LeftGroup, Part } from '@/shared/contract/tickets';
 import type { TicketsSearch } from '@/shared/lib/navigation/screen-searches';
-
-import { keyOf, lineKeyOf } from './place-key';
-
-export type OutsideScopeTold = Extract<TicketsOutsideScopeOutput, { kind: 'told' }>;
-
-/** A line with its key and the number it has in the list; a weaker one has none. */
-export interface ListedLine extends ScopeLine {
-  key: string;
-  number: number | null;
-}
+import { linesOf, type ListedLine } from '@/shared/lib/tickets/relations/listed-lines';
+import { keyOf } from '@/shared/lib/tickets/relations/place-key';
+import type { OutsideScopeTold } from '@/shared/lib/tickets/use-tickets-outside-scope';
 
 /** The one thing the tab has open. */
 export type OpenedRelation = { kind: 'line'; key: string; line: ListedLine } | { kind: 'part'; key: string; part: Part } | { kind: 'group'; key: string; group: LeftGroup };
-
-export function linesOf(told: OutsideScopeTold | null): { numbered: ListedLine[]; weaker: ListedLine[] } {
-  if (told?.standing.kind !== 'lines') return { numbered: [], weaker: [] };
-  const { lines, weaker } = told.standing;
-  return {
-    numbered: lines.map((line, at) => ({ ...line, key: lineKeyOf(line), number: at + 1 })),
-    weaker: weaker.map((line) => ({ ...line, key: lineKeyOf(line), number: null })),
-  };
-}
 
 /**
  * What the address names, where the answer has it: a line or a part that is gone, and a group that was settled,

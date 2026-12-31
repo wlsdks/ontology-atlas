@@ -5,13 +5,13 @@ import type { RowRead } from '@/shared/contract/tickets';
 import { cn } from '@/shared/lib/cn';
 import { useDelayedVisible } from '@/shared/lib/render-timing/use-presence';
 import { holdFor } from '@/shared/lib/scheduling/delays';
+import type { RelationWords } from '@/shared/lib/tickets/relations/use-relation-words';
 import type { TicketsOfLine } from '@/shared/lib/tickets/use-tickets-of-line';
 import { RowList } from '@/shared/ui/controls/row-list';
 import { TextPress } from '@/shared/ui/controls/text-press';
 
 import { numberOfRead } from '../../model/ticket-groups';
 import { FOCUS, HEAD_IN_OPENED, PRIMARY, SECONDARY, TERTIARY } from './marks';
-import type { RelationWords } from './use-relation-words';
 
 const ROWS_AT_ONCE = 50;
 const SAID_AFTER_MS = 200;

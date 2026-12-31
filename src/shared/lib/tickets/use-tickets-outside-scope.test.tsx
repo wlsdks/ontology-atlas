@@ -126,6 +126,11 @@ describe('where work left its scope', () => {
     expect(now.maps.at(-1)).toBeNull();
     expect(result.current.last).toMatchObject({ isMapUnread: true, map: null });
     expect(compared(result.current.last)).toBe(4);
+
+    invoke.mockImplementation(invokeOf({ tickets_outside_scope: () => told(6) }));
+    act(() => result.current.askAgain());
+    await pass(0);
+    expect(result.current.last, 'a press asks for the map once more').toMatchObject({ isMapUnread: false, map: { revision: 2 } });
   });
 
   it('asks at once on a press', async () => {

@@ -2,14 +2,16 @@ import { useTranslations } from 'use-intl';
 
 import type { Part } from '@/shared/contract/tickets';
 import { cn } from '@/shared/lib/cn';
+import type { ListedLine } from '@/shared/lib/tickets/relations/listed-lines';
+import { keyOf } from '@/shared/lib/tickets/relations/place-key';
+import type { RelationWords } from '@/shared/lib/tickets/relations/use-relation-words';
 import type { TicketsOfLine } from '@/shared/lib/tickets/use-tickets-of-line';
 import { RowList } from '@/shared/ui/controls/row-list';
+import { LineTag } from '@/shared/ui/marks/line-tag';
+import { PlaceName } from '@/shared/ui/marks/place-name';
 
-import type { ListedLine } from '../../model/relations/opened-relation';
-import { keyOf } from '../../model/relations/place-key';
-import { FOCUS, HEAD_IN_OPENED, LineTag, OPENED_HEAD, PlaceName, PRIMARY, SECONDARY, TERTIARY } from './marks';
+import { FOCUS, HEAD_IN_OPENED, OPENED_HEAD, PRIMARY, SECONDARY, TERTIARY } from './marks';
 import { BeforeTickets, TicketsBehind, useWaitSaid } from './TicketsBehind';
-import type { RelationWords } from './use-relation-words';
 
 interface OpenedPartProps {
   part: Part;

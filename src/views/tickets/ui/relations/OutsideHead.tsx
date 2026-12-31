@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import type { RelationWords } from '@/shared/lib/tickets/relations/use-relation-words';
 import type { OutsideScope } from '@/shared/lib/tickets/use-tickets-outside-scope';
 import { textPressClass } from '@/shared/ui/controls/text-press';
 import { Link } from '@/shared/ui/routing/link';
 
 import { GroupHead, LIST_SAYS } from '../list/TicketList';
 import { Fold } from './Fold';
-import type { RelationWords } from './use-relation-words';
 
 const SAYS = cn(LIST_SAYS, 'pb-2.5');
 const ANSWER = 'px-5.25 pt-1.5 text-body-lg leading-body-lg text-[color:var(--color-text-primary)]';

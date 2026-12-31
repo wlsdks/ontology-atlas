@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import type { PartPlace, ScopesStand } from '@/shared/contract/tickets';
 import type { TicketsSearch } from '@/shared/lib/navigation/screen-searches';
+import { linesOf } from '@/shared/lib/tickets/relations/listed-lines';
+import type { OutsideScopeTold } from '@/shared/lib/tickets/use-tickets-outside-scope';
 
-import { addressOfOpened, linesOf, openedRelation, type OutsideScopeTold } from './opened-relation';
+import { addressOfOpened, openedRelation } from './opened-relation';
 
 const cart: PartPlace = { kind: 'concept', concept: 'capabilities/cart' };
 const mail: PartPlace = { kind: 'folder', folder: 'src/mail' };

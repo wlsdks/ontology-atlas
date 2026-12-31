@@ -3,14 +3,14 @@ import { useTranslations } from 'use-intl';
 
 import type { WidenedFor } from '@/shared/contract/tickets';
 import { cn } from '@/shared/lib/cn';
+import type { ListedLine } from '@/shared/lib/tickets/relations/listed-lines';
+import type { RelationWords } from '@/shared/lib/tickets/relations/use-relation-words';
 import type { TicketsOfLine } from '@/shared/lib/tickets/use-tickets-of-line';
 import { AuthoredText } from '@/shared/ui/authored-text/authored-text';
 import { TextPress } from '@/shared/ui/controls/text-press';
 
-import type { ListedLine } from '../../model/relations/opened-relation';
 import { HEAD_IN_OPENED, OPENED_HEAD, PRIMARY, TERTIARY } from './marks';
 import { BeforeTickets, TICKET_GRID, TicketsBehind, useWaitSaid } from './TicketsBehind';
-import type { RelationWords } from './use-relation-words';
 
 const REASONS_AT_FIRST = 3;
 

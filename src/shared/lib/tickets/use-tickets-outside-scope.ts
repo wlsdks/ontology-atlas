@@ -88,6 +88,11 @@ export function useTicketsOutsideScope(repositoryPath: string, map: AskedMap | n
   }, [repositoryPath, steadyMap, name, isMapUnread, inTurn, setLast]);
   useAskedWhileShown(isWaiting ? null : ask, `${stamp} ${presses}`);
 
-  const askAgain = useCallback(() => setPresses((times) => times + 1), []);
+  const askAgain = useCallback(() => {
+    // A map that was refused is asked for once more, or a press would only read the folders again.
+    refused.current = { map: null, times: 0 };
+    setUnreadMap(null);
+    setPresses((times) => times + 1);
+  }, []);
   return last ? { ...NOTHING, last, isStale: now.isStale, askAgain } : { ...now, last, askAgain };
 }

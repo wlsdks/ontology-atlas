@@ -6,13 +6,15 @@ import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
 import type { TicketsSearch } from '@/shared/lib/navigation/screen-searches';
 import { usePageFolds } from '@/shared/lib/navigation/use-page-folds';
 import { scrollEdgeMask, useScrollEdges } from '@/shared/lib/overlays/use-scroll-edges';
+import { linesOf } from '@/shared/lib/tickets/relations/listed-lines';
+import { useRelationWords, type RelationWords } from '@/shared/lib/tickets/relations/use-relation-words';
 import { useTicketsOfLine } from '@/shared/lib/tickets/use-tickets-of-line';
 import { useTicketsOutsideScope, type OutsideScope, type OutsideScopeTold } from '@/shared/lib/tickets/use-tickets-outside-scope';
 import { Button, CloseButton, WaitStage } from '@/shared/ui';
 import { Area } from '@/shared/ui/surfaces/area';
 import { PAGE_STAGE_FILL } from '@/shared/ui/tokens/page-frame';
 
-import { linesOf, openedRelation, type OpenedRelation, type OpenedAddress } from '../../model/relations/opened-relation';
+import { openedRelation, type OpenedRelation, type OpenedAddress } from '../../model/relations/opened-relation';
 import type { TicketWords } from '../use-ticket-words';
 import { AllParts } from './AllParts';
 import { FewTickets } from './FewTickets';
@@ -23,7 +25,6 @@ import { OpenedPart } from './OpenedPart';
 import { OutsideHead } from './OutsideHead';
 import { Picture } from './Picture';
 import { useOpening } from './use-opening';
-import { useRelationWords, type RelationWords } from './use-relation-words';
 
 const PANEL = { role: 'tabpanel', id: 'tickets-tabpanel-relations', 'aria-labelledby': 'tickets-tab-relations' } as const;
 const IN_PANEL = '[data-testid="tickets-relations"]';
@@ -59,7 +60,7 @@ export function Relations({ root, map, stamp, keeps, asked, words, unread, onSho
   const { numbered, weaker } = useMemo(() => linesOf(told), [told]);
   const opened = openedRelation(asked, told, keeps);
   const behind = useTicketsOfLine(root, askedOf(opened), last?.map ?? null, stamp);
-  const names = useRelationWords(words, told);
+  const names = useRelationWords(words.place, told);
   const [pointed, setPointed] = useState<string | null>(null);
   const [text, setText] = useState('');
 

@@ -3,11 +3,12 @@ import { useTranslations } from 'use-intl';
 import type { MergedTicket, PartPlace } from '@/shared/contract/tickets';
 import { cn } from '@/shared/lib/cn';
 import { usePageFolds } from '@/shared/lib/navigation/use-page-folds';
+import type { RelationWords } from '@/shared/lib/tickets/relations/use-relation-words';
 import { RowList } from '@/shared/ui/controls/row-list';
+import { PlaceName } from '@/shared/ui/marks/place-name';
 
 import { ticketWent } from '../../model/relations/ticket-went';
-import { FOCUS, PlaceName, PRIMARY, SECONDARY, TERTIARY } from './marks';
-import type { RelationWords } from './use-relation-words';
+import { FOCUS, PRIMARY, SECONDARY, TERTIARY } from './marks';
 
 /** The number, then the two columns of the picture with the space between them. */
 const GRID = 'grid grid-cols-[3.5rem_minmax(0,1fr)_4rem_minmax(0,1fr)] @wide/page:grid-cols-[3.5rem_minmax(0,1fr)_6rem_minmax(0,1fr)]';
