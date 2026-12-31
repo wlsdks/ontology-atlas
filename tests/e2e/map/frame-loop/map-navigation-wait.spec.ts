@@ -44,7 +44,7 @@ test('the screen being left stands whole until the map is in its place, and the 
   await page.getByTestId('app-nav-rail-item-workStatus').click();
   await expect(page.getByRole('heading', { name: 'Work', exact: true })).toBeVisible();
   await expect(page.locator('html[data-route-crossfade]')).toHaveCount(0);
-  type Frame = { cover: number | null; scene: boolean; arrived: boolean; drawn: boolean; railMap: string | null };
+  type Frame = { cover: number | null; keeps: string | null; scene: boolean; arrived: boolean; drawn: boolean; railMap: string | null };
   const frames = page.evaluate(() => new Promise<Frame[]>((resolve) => {
     const out: Frame[] = [];
     const start = performance.now();
@@ -52,6 +52,7 @@ test('the screen being left stands whole until the map is in its place, and the 
       const cover = document.querySelector('[data-testid="map-navigation-wait"]');
       const frame: Frame = {
         cover: cover ? Number(getComputedStyle(cover).opacity) : null,
+        keeps: document.querySelector('[data-testid="map-navigation-kept"] h1')?.textContent ?? null,
         scene: cover?.getAttribute('data-map-navigation-scene') === 'shown',
         arrived: !!document.querySelector('[data-testid="topology-map-surface"], [data-testid="map-entry-fallback"]'),
         drawn: !!document.querySelector('canvas[data-surface-role="map-canvas"]'),
@@ -71,6 +72,7 @@ test('the screen being left stands whole until the map is in its place, and the 
   expect(marked, 'the rail still marks the page being left').toBeLessThan(arrival);
   expect(seen.slice(0, arrival).filter((frame) => frame.cover !== null && !frame.scene), 'something lay over the screen being left').toEqual([]);
   expect(seen[arrival].cover, 'the map showed before it had drawn').toBe(1);
+  expect(seen.filter((frame) => frame.cover !== null && !frame.scene && frame.keeps !== 'Work'), 'a bare ground stood between the two').toEqual([]);
 });
 
 test('leaving during map preparation does not strand an overlay', async ({ page }) => {
