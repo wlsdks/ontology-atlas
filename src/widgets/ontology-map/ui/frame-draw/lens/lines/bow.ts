@@ -50,15 +50,23 @@ export function bowFaults(path: ArcPath, bow: Bow, from: string, to: string, sce
   let cost = (bow.steps - 1) * BOW_FAULT.extraStep + (bow.side === "right" ? BOW_FAULT.rightOfTravel : 0);
   if (overlaps(clearOfNumber, head)) cost += BOW_FAULT.numberOnHead;
   if (!inside(number, scene.free) || under(number, scene.obstacles)) cost += BOW_FAULT.numberOffMap;
+  // A title and the census under it share an id and count once.
+  const [titlesCrossed, titlesUnder] = [new Set<string>(), new Set<string>()];
   for (const name of scene.names) {
     if (name.isLit && overlaps(head, name.box)) cost += BOW_FAULT.headOnLitName;
-    if (arcCrossesBox(path, name.box)) cost += name.isLit ? BOW_FAULT.crossesLitName : BOW_FAULT.crossesDimName;
+    const isTitle = name.isTitle === true && !name.isLit;
+    if (isTitle && overlaps(number, name.box)) titlesUnder.add(name.id);
+    if (!arcCrossesBox(path, name.box)) continue;
+    if (isTitle) titlesCrossed.add(name.id);
+    else cost += name.isLit ? BOW_FAULT.crossesLitName : BOW_FAULT.crossesDimName;
   }
+  cost += titlesCrossed.size * BOW_FAULT.crossesTitle + titlesUnder.size * BOW_FAULT.numberOnTitle;
   const lit = new Set(scene.litDiscs.map((disc) => disc.id));
   for (const disc of scene.litDiscs) {
     if (disc.id !== from && disc.id !== to && gapToCurve(path, disc, disc.r + LIT_DISC_CLEAR_PX) < disc.r + LIT_DISC_CLEAR_PX) cost += BOW_FAULT.nearLitDisc;
   }
-  for (const disc of scene.discs()) if (!lit.has(disc.id) && gapToCurve(path, disc, disc.r) < disc.r) cost += BOW_FAULT.crossesDimDisc;
+  const domains = scene.domainIds();
+  for (const disc of scene.discs()) if (!lit.has(disc.id) && gapToCurve(path, disc, disc.r) < disc.r) cost += domains.has(disc.id) ? BOW_FAULT.crossesDomainDisc : BOW_FAULT.crossesDimDisc;
   for (const other of laid) {
     // An opposite line's left is this one's right, so two sides that differ in name are one curve.
     if (other.from === to && other.to === from && other.bow.side !== bow.side && other.bow.steps === bow.steps) cost += BOW_FAULT.sameAsOpposite;

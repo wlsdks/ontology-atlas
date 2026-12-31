@@ -1,5 +1,6 @@
 import type { Box, NameSide, Point } from "../../../../dial/dial-shapes";
 import { cutOutDrawnNames, lastDomainDiscs, lastDrawnDiscs, lastDrawnDots, lastDrawnNames, lastDrawnRings, lastDrewOneProject, lastProjectDiscs, lastStandOf } from "../../../../flat-graph/frame";
+import type { ArcPath } from "../../../../flat-graph/marks";
 import { DRAWN_INK } from "../../../../flat-graph/frame/state";
 import type { PlacedName } from "../../../../flat-graph/names/placed-name";
 import { readFlatGraphTokens } from "../../../../flat-graph/tokens";
@@ -91,8 +92,14 @@ function drawnMarks(): readonly LensDisc[] {
   return [...lastDrawnDiscs(), ...lastDomainDiscs(), ...lastProjectDiscs(), ...lastDrawnDots()];
 }
 
+/** What the next frame's names give way to: any dim name to the boxes, a title to the lines too. */
+export interface LineRoom {
+  boxes: readonly Box[];
+  paths: readonly ArcPath[];
+}
+
 /** Paints the lens's lines over the Flat graph the frame just drew, and answers what the next frame's names give way to. O(names + marks). */
-export function paintLineOverlay(frame: FrameInputs, set: LensLineSet, { ramp, isOpen, free, tagRadiusPx }: { ramp: number; isOpen: boolean; free: Box; tagRadiusPx: number }): readonly Box[] {
+export function paintLineOverlay(frame: FrameInputs, set: LensLineSet, { ramp, isOpen, free, tagRadiusPx }: { ramp: number; isOpen: boolean; free: Box; tagRadiusPx: number }): LineRoom {
   const { paint, inks } = readFlatGraphTokens();
   const rings = lastDrawnRings();
   const stands = new Map<string, EndStand>();
@@ -105,9 +112,10 @@ export function paintLineOverlay(frame: FrameInputs, set: LensLineSet, { ramp, i
   noteFreeMap(set, free);
   const { names, ends } = namesAmong(lit, frame.focusedNodeId);
   let marks: readonly LensDisc[] | null = null;
+  let domainIds: ReadonlySet<string> | null = null;
   const scene: LineScene = {
     free, obstacles, names, litDiscs: [...lit.values()],
-    discs: () => (marks ??= drawnMarks()), half: rankTagHalf(paint.capNamePx),
+    discs: () => (marks ??= drawnMarks()), domainIds: () => (domainIds ??= new Set(lastDomainDiscs().map(({ id }) => id))), half: rankTagHalf(paint.capNamePx),
   };
   const plan = planLines({
     set, scene, ends, stands, ramp, ...cameraState(set, frame), pointed: frame.hoveredNodeId,
@@ -118,5 +126,5 @@ export function paintLineOverlay(frame: FrameInputs, set: LensLineSet, { ramp, i
     tagRadiusPx, fontFamily: labelFontFamily(),
   }, () => cutOutDrawnNames(frame.ctx, paint.namePadPx));
   lastPlan = isOpen ? plan : null;
-  return plan.yieldBoxes;
+  return { boxes: plan.yieldBoxes, paths: plan.curves.map(({ key }) => set.held.get(key)!.still) };
 }

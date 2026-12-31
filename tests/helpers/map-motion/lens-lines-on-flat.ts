@@ -10,7 +10,7 @@ import type { FrameInputs } from "@/widgets/ontology-map/ui/frame-draw/frame-beg
 import { lensDialInput } from "@/widgets/ontology-map/ui/frame-draw/lens/lens-frame";
 import { nextLensView } from "@/widgets/ontology-map/ui/frame-draw/lens/lens-view";
 import { lineEndMarks, nextLineSet, withChosenLine, type LensLineSet, type MapLensLine } from "@/widgets/ontology-map/ui/frame-draw/lens/lines/line-set";
-import { lastLinePlan, paintLineOverlay } from "@/widgets/ontology-map/ui/frame-draw/lens/lines/lines-frame";
+import { lastLinePlan, paintLineOverlay, type LineRoom } from "@/widgets/ontology-map/ui/frame-draw/lens/lines/lines-frame";
 import type { LensLinePlan } from "@/widgets/ontology-map/ui/frame-draw/lens/lines/plan-lines";
 
 /** The lens's lines over real Flat frames, painted one by one with no browser round them. */
@@ -97,7 +97,7 @@ export class LinesOnFlat {
   /** How often the lines took their places or changed their look, each of which wakes the map. */
   wakes = 0;
   #now = 0;
-  #yieldBoxes: readonly Box[] = [];
+  #room: LineRoom | undefined;
   readonly #world: World;
   readonly #camera: ReturnType<typeof cameraOn>;
   readonly #lens: NonNullable<ReturnType<typeof nextLensView>>;
@@ -140,10 +140,10 @@ export class LinesOnFlat {
     } as unknown as FrameInputs;
     const { positions } = this.#world.scene.graph!;
     const over: Partial<DialFrameInput> = {
-      ...lensDialInput(frame), lensTagBoxes: this.#yieldBoxes, now: this.#now, hoveredNodeId: this.hovered, focusedNodeId: this.selected, toScreen,
+      ...lensDialInput(frame), lensTagBoxes: this.#room?.boxes, lensLinePaths: this.#room?.paths, now: this.#now, hoveredNodeId: this.hovered, focusedNodeId: this.selected, toScreen,
       nodeScreen: (id) => { const p = positions.get(id); return p ? toScreen(p.x, p.y) : null; }, freeRect: this.free,
     };
     paintFlatGraphFrame({ ...base, ...over }, TOKENS);
-    this.#yieldBoxes = paintLineOverlay(frame, this.set, { ramp: 1, isOpen: true, free: this.free, tagRadiusPx: 3 });
+    this.#room = paintLineOverlay(frame, this.set, { ramp: 1, isOpen: true, free: this.free, tagRadiusPx: 3 });
   }
 }

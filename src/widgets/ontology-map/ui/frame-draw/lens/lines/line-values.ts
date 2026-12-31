@@ -31,7 +31,7 @@ export const BOW_TRIES: readonly BowSteps[] = [1, 2];
 export const CLOSE_BOW_TRIES: readonly BowSteps[] = [1, 2, 3];
 export const BOW_FAULT = {
   sameAsOpposite: 1000, numberOffMap: 300, headOnLitName: 200, numberOnHead: 200, nearLitDisc: 100, headsMeet: 60, lineOnHead: 60, crossesLitName: 40,
-  numberOnLine: 30, endsMeet: 15, crossesLine: 10, extraStep: 6, crossesDimName: 4, crossesDimDisc: 2, rightOfTravel: 1,
+  numberOnLine: 30, crossesTitle: 20, numberOnTitle: 25, crossesDomainDisc: 15, endsMeet: 15, crossesLine: 10, extraStep: 6, crossesDimName: 4, crossesDimDisc: 2, rightOfTravel: 1,
 } as const;
 /** A line that keeps its bow through a zoom takes another step on the same side from this much wrong. */
 export const BOW_FAULT_TO_MEND = 100;

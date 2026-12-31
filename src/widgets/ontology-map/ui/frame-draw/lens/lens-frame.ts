@@ -7,14 +7,14 @@ import type { FrameInputs } from "../frame-begin";
 import { lensInkOf, lensRamp, type MapLensView } from "./lens-view";
 import { lastVisitTags } from "./visit-tags";
 import type { LensDisc } from "./rank-tag";
-import { forgetLinePlan, paintLineOverlay } from "./lines/lines-frame";
+import { forgetLinePlan, paintLineOverlay, type LineRoom } from "./lines/lines-frame";
 import { paintLensMarks, planLensMarks, type LensName, type LensPaintTokens, type LensPlan } from "./paint-lens";
 
 const measure = createMeasureText();
-type LensDialInput = Pick<DialFrameInput, "lensInk" | "lensDim" | "lensTails" | "lensNameInk" | "lensNameSides" | "lensTagBoxes">;
+type LensDialInput = Pick<DialFrameInput, "lensInk" | "lensDim" | "lensTails" | "lensNameInk" | "lensNameSides" | "lensTagBoxes" | "lensLinePaths">;
 const NO_LENS: LensDialInput = Object.freeze({});
 let lastPlan: LensPlan | null = null;
-let lineYieldBoxes: readonly Box[] | undefined;
+let lineRoom: LineRoom | undefined;
 let lastMarksOf: ReadonlyMap<string, unknown> | null = null;
 
 let microRadius: { doc: Document; px: number } | null = null;
@@ -72,7 +72,7 @@ export function lensDialInput(frame: FrameInputs): LensDialInput {
   const { view, ramp } = open;
   const rest = frame.tokens.pathRestAlpha;
   const { lines } = view;
-  return { lensInk: (id) => lensInkOf(view, ramp, rest, id), lensDim: 1 - ramp * (1 - rest), lensTails: lines?.stands ?? view.tails, lensNameSides: lines?.sides, lensNameInk: rest * ramp, lensTagBoxes: lines ? lineYieldBoxes : lastPlan?.tagBoxes };
+  return { lensInk: (id) => lensInkOf(view, ramp, rest, id), lensDim: 1 - ramp * (1 - rest), lensTails: lines?.stands ?? view.tails, lensNameSides: lines?.sides, lensNameInk: rest * ramp, lensTagBoxes: lines ? lineRoom?.boxes : lastPlan?.tagBoxes, lensLinePaths: lines ? lineRoom?.paths : undefined };
 }
 
 const occupiedMarks: LensDisc[] = [];
@@ -91,8 +91,8 @@ export function paintLensOverlay(frame: FrameInputs, free: Box, labels: readonly
   if (open === null) {
     lastPlan = null;
     lastMarks = null;
-    if (lineYieldBoxes !== undefined) {
-      lineYieldBoxes = undefined;
+    if (lineRoom !== undefined) {
+      lineRoom = undefined;
       forgetLinePlan();
     }
     return;
@@ -101,7 +101,7 @@ export function paintLensOverlay(frame: FrameInputs, free: Box, labels: readonly
   if (view.lines !== null) {
     lastPlan = null;
     lastMarks = null;
-    lineYieldBoxes = paintLineOverlay(frame, view.lines, { ramp, isOpen: view.on, free, tagRadiusPx: microRadiusPx() });
+    lineRoom = paintLineOverlay(frame, view.lines, { ramp, isOpen: view.on, free, tagRadiusPx: microRadiusPx() });
     return;
   }
   if (lastMarks === null || lastMarksOf !== view.marks) {

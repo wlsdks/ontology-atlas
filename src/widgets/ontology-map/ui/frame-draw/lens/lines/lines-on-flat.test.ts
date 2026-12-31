@@ -138,6 +138,16 @@ it("takes the dim name off a crossing, and leaves one that only a single line ru
   for (const alone of lines) expect(new LinesOnFlat(dogfood, [alone], framing(dogfood, lines)).run().names.map(({ id }) => id)).toContain(hidden);
 });
 
+it("takes away a title a line had to run through, and no other", () => {
+  const view = framing(dogfood, CROWDED);
+  const titles = ({ names }: Seen) => names.filter(({ id }) => id.startsWith("domain:"));
+  const without = titles(new LinesOnFlat(dogfood, [line(1, "vault-graph-query", null)], view).run());
+  const seen = new LinesOnFlat(dogfood, CROWDED, view).run();
+  const crossed = new Set(without.filter(({ box }) => seen.plan.curves.some(({ path }) => arcCrossesBox(path, box))).map(({ id }) => id));
+  expect(crossed.size).toBeGreaterThan(0);
+  expect(new Set(titles(seen).map(({ id }) => id))).toEqual(new Set(without.map(({ id }) => id).filter((id) => !crossed.has(id))));
+});
+
 it("draws no relation of a pointed concept beside the lens's lines, and a selection's as ever", () => {
   const relations = () => dialFrameSummary()!.lineKinds & (FLAT_LINE_BITS.needs | FLAT_LINE_BITS.neededBy);
   const map = new LinesOnFlat(dogfood, CROWDED);

@@ -58,6 +58,33 @@ describe("a lens line's bow", () => {
     expect(chosen(sceneOf([A, B, litBelow], { dim: [under], names: [] }))).toEqual({ side: "left", steps: 1 });
   });
 
+  const OVER = { minX: 330, maxX: 370, minY: 268, maxY: 284 };
+  const title = (box: typeof OVER) => ({ ...name("domain:d", box, false), isTitle: true });
+
+  it("runs through a dim name sooner than through a title", () => {
+    const early = { minX: 240, maxX: 270, minY: 275, maxY: 292 };
+    const below = name("d", { ...early, minY: 308, maxY: 325 }, false);
+    expect(chosen(sceneOf([A, B], { names: [name("c", early, false), below] })).side).toBe("left");
+    expect(chosen(sceneOf([A, B], { names: [title(early), below] })).side).toBe("right");
+  });
+
+  it("counts a title and the census under it once", () => {
+    const cost = (names: ReturnType<typeof title>[]) => bowFaults(pathOf(A, B, LEFT), LEFT, "a", "b", sceneOf([A, B], { names }), []);
+    expect(cost([title(OVER), title(OVER)])).toBe(cost([title(OVER)]));
+  });
+
+  it("sets its number beside a title and not on it", () => {
+    const justOver = { minX: 330, maxX: 370, minY: 250, maxY: 269 };
+    expect(chosen(sceneOf([A, B], { names: [title(justOver)] })).side).toBe("right");
+    expect(chosen(sceneOf([A, B], { names: [name("c", justOver, false)] })).side).toBe("left");
+  });
+
+  it("lies over a concept's disc sooner than over a domain's", () => {
+    const dim = [disc("over", 350, 272), disc("under", 350, 328)];
+    expect(chosen(sceneOf([A, B], { dim })).side).toBe("left");
+    expect(chosen(sceneOf([A, B], { dim, domains: ["over"] })).side).toBe("right");
+  });
+
   it("never lies on its opposite line", () => {
     const there = laid(A, B, LEFT);
     expect(chosen(sceneOf([A, B]), [there], [B, A])).toEqual(LEFT);

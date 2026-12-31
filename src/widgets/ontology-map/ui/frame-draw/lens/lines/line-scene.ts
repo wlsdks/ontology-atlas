@@ -21,6 +21,8 @@ export interface LineScene {
   litDiscs: readonly LensDisc[];
   /** Every drawn mark; read only while something looks for a place. */
   discs: () => readonly LensDisc[];
+  /** The domains among them, whose discs a line reads as leading to. */
+  domainIds: () => ReadonlySet<string>;
   /** Half a number's side. */
   half: number;
 }

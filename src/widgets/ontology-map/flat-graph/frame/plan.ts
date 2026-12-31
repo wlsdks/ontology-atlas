@@ -21,7 +21,7 @@ import { clearAgentPlan, hideAgentRings, planAgentMarks, readAgentOuts, tintAgen
 import { clearArrivalPlan, planArrivals, restingFlowShare, tintArrivedNames } from "../arrival/arrival-plan";
 import { planFanPushes } from "./fan-push";
 import { LineBows } from "./line-bows";
-import { alternateHeld, handOverNames, planName, placeName, NAME_RANKS, nameRanks, plannedNames, plannedShows, nameRank, blockShows, memberBlockShows, noteLitNames, planNameFallbacks, standsOnFallback, keepsOffTags, endsLensLine } from "./name-plan";
+import { alternateHeld, handOverNames, planName, placeName, NAME_RANKS, nameRanks, plannedNames, plannedShows, nameRank, blockShows, memberBlockShows, noteLitNames, planNameFallbacks, standsOnFallback, keepsOffTags, endsLensLine, isTitleUnderLine } from "./name-plan";
 import { grownMarks, collectGrownMarks, collectLeavingNames, sideClearOfNames, stepsFromName } from "./name-room";
 import { arrangeExitTags, exitedShare, obstaclesWithTags, restartExitTags } from "./exit-tags";
 import { hueOf, loadGlowShare, loadMarkInk, inkOf, screenOf, screenAt, onScreen, pickable, radiusNow, discRadius, grownIds, openedRadius, dotRadius, planOpenStars, lensHidden, ownerStepBack, radiusOf, radiusAt, unsteppedScreen, easedPx } from "./place";
@@ -455,7 +455,7 @@ export function buildPlan(input: DialFrameInput, tokens: FlatGraphTokens, motion
     const id = admission.names[nIndex]!.id;
     const givesWayToLines = input.lensNameSides !== undefined && id !== attention.focusId && !endsLensLine(id);
     const under = keepsOffTags(id) && !givesWayToLines ? chrome : input.lensTails?.has(id) === true ? edgeTagged : tagged;
-    const show = memberOfStar(id) ? memberBlockShows(admission.names, nIndex, end, under)
+    const show = givesWayToLines && isTitleUnderLine(admission.names[nIndex]!) ? false : memberOfStar(id) ? memberBlockShows(admission.names, nIndex, end, under)
       : blockShows(admission.names, nIndex, end, under, contextMode ? null : selectedId) && !(end === nIndex + 1 && standsOnFallback(admission.names[nIndex]!, admission.fallbacks.get(id), tagged));
     for (let i = nIndex; i < end; i += 1) {
       planned[i] = admission.names[i]!;
