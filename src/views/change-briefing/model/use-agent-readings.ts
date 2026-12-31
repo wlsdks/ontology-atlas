@@ -31,7 +31,7 @@ export function standingReadings(passes: readonly RoundPassEntry[], notes: Reado
   const confirmed = [...readings.values()].filter((reading) => reading.concept.outcome === 'accurate' && !reading.isTakenBack && runs.has(reading.runId)
     && !notes.has(reading.concept.slug) && now - Date.parse(reading.readAt) < CONFIRMED_STAY_MS);
   const end = latestHandover(passes).at(-1);
-  const isCutShort = end !== undefined && (end.outcome === 'failed' || end.note === 'stopped' || end.recheck?.hold !== undefined || (end.recheck?.skippedUncommitted ?? 0) > 0);
+  const isCutShort = end !== undefined && (end.outcome === 'failed' || end.note === 'stopped' || Boolean(end.recheck?.hold) || (end.recheck?.skippedUncommitted ?? 0) > 0);
   return { byDocument, confirmed, cutShort: isCutShort ? end : null, leavesUnread: isCutShort || (end?.recheck?.waiting ?? 0) > 0 };
 }
 

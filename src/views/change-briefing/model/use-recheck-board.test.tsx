@@ -215,6 +215,21 @@ describe('useRecheckBoard', () => {
     expect(result.current.triage.total).toBe(1);
   });
 
+  it('takes the Undo of an answer away once there is nothing left to undo, and says so', async () => {
+    git.causes.mockImplementation(named);
+    git.state.mockImplementation(async (_root: string, listed?: readonly ListedRow[]) => stateAt('d'.repeat(40), listed));
+    git.commit.mockResolvedValue({ outcome: 'committed', commit: C, changedMeanwhile: [], written: ['capabilities/a.md'], restored: [], rewritten: [], detail: null, hold: null });
+    git.undo.mockResolvedValue({ outcome: 'nothing', commit: null, undone: [], skipped: ['capabilities/a.md'], detail: null });
+    const { result } = renderHook(() => useRecheckBoard(listOf(SHA), reviews, true));
+    await waitFor(() => expect(result.current.steady).toBe(true));
+    act(() => result.current.settle('g', listOf(SHA).groups[0].rows, { groupKey: SHA, tier: 'first', title: '', meta: '' }));
+    await waitFor(() => expect(pressOn(result.current, 'g')).toBeDefined());
+    const [id] = pressOn(result.current, 'g')!;
+    act(() => result.current.undo(id));
+    await waitFor(() => expect(pressOn(result.current, 'g')).toBeUndefined());
+    expect(result.current.notices[id]).toEqual({ kind: 'nothing-to-undo' });
+  });
+
   it('marks what Still true and its Undo write as the app’s own, and nothing they left alone', async () => {
     git.causes.mockImplementation(named);
     git.state.mockImplementation(async (_root: string, listed?: readonly ListedRow[]) => stateAt('d'.repeat(40), listed));

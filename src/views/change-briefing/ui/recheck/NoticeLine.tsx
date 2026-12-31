@@ -43,6 +43,8 @@ export function NoticeLine({ notice, className }: { notice: BoardNotice | { kind
         return notice.reason === 'branch' ? t('undoHeldBranch', { branch: notice.detail }) : t('undoHeldGit', { reason: gitHold(notice) });
       case 'undo-refused':
         return t('undoRefused', { detail: notice.detail });
+      case 'nothing-to-undo':
+        return t('nothingToUndo');
     }
   };
   const text = words();

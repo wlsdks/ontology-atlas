@@ -106,6 +106,7 @@
     "undoRefused": "Not undone ({detail}). Open Git to restore the document from its history.",
     "undoHeldBranch": "Not undone: this answer is already merged into {branch}, the default branch.",
     "undoHeldGit": "Not undone. {reason}",
+    "nothingToUndo": "Nothing to undo: this answer is already merged, or the document changed after it.",
     "ledeGone": "{count, plural, one {# concept points to a file that is not there} other {# concepts point to files that are not there}}",
     "lookedIn": "Atlas looked in {folder}, the Git repository that holds this map.",
     "lookedInConnected": "Atlas looked in {folder}, the code folder connected to this project.",

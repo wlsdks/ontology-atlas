@@ -106,6 +106,7 @@
     "undoRefused": "元に戻せませんでした（{detail}）。Gitを開いて履歴からドキュメントを戻してください。",
     "undoHeldBranch": "元に戻していません。この答えはすでに既定のブランチ{branch}にマージされています。",
     "undoHeldGit": "元に戻していません。{reason}",
+    "nothingToUndo": "元に戻すものはありません。この答えはすでにマージされたか、そのあとでドキュメントが変わりました。",
     "ledeGone": "コードファイルが見つからない概念が{count, number}件あります",
     "lookedIn": "このマップが入っているGitリポジトリ{folder}の中を探しました。",
     "lookedInConnected": "このプロジェクトに接続したコードフォルダ{folder}の中を探しました。",

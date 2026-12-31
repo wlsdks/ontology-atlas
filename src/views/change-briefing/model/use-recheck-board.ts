@@ -368,7 +368,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
           presses: { ...now.presses, [id]: press },
           hidden: new Set([...now.hidden, ...listed.map(rowStand)]),
           returned: now.returned.filter((row) => !answered.has(rowScope(row))),
-          notices: Object.fromEntries(Object.entries(now.notices).filter(([of]) => !answered.has(of))),
+          notices: Object.fromEntries(Object.entries(now.notices).filter(([of, notice]) => !answered.has(of) && notice.kind !== 'nothing-to-undo')),
         }));
       }
       if (outcome.kind === 'settled' || outcome.kind === 'edited') {
@@ -399,6 +399,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       if (!press) return;
       const outcome = await undoStillTrue(bridge, press);
       if (outcome.kind !== 'undone') {
+        if (outcome.kind === 'nothing-to-undo') desk.change((now) => ({ presses: without(now.presses, id) }));
         tell(desk, id, outcome.kind === 'held' ? { ...outcome, kind: 'undo-held' } : outcome.kind === 'refused' ? { ...outcome, kind: 'undo-refused' } : outcome);
         return;
       }

@@ -38,7 +38,10 @@ describe('standingReadings', () => {
   it('tells of a handover cut short, and of none after one that ended whole', () => {
     const failed = run('a-2', [], { outcome: 'failed' });
     expect(standingReadings([run('a-1', []), failed], notes(), NOW).cutShort?.id).toBe('a-2');
-    expect(standingReadings([failed, run('b-1', [])], notes(), NOW).cutShort).toBeNull();
+    // Rust tells a field the line does not hold as null.
+    for (const recheck of [{ concepts: [] }, { concepts: [], hold: null, skippedUncommitted: 0 }]) {
+      expect(standingReadings([failed, run('b-1', [], { recheck })], notes(), NOW).cutShort).toBeNull();
+    }
   });
 
   it('tells of one stopped while a second agent read, and of one that passed a document over', () => {

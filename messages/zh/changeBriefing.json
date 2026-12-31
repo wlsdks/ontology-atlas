@@ -106,6 +106,7 @@
     "undoRefused": "未能撤销（{detail}）。请打开 Git，从历史中恢复文档。",
     "undoHeldBranch": "未撤销。这个回答已合并到默认分支 {branch}。",
     "undoHeldGit": "未撤销。{reason}",
+    "nothingToUndo": "没有可撤销的内容：这个回答已合并，或者文档在之后又改过。",
     "ledeGone": "有 {count, number} 个概念指向的代码文件找不到",
     "lookedIn": "Atlas 在这张地图所在的 Git 仓库 {folder} 中查找过。",
     "lookedInConnected": "Atlas 在连接到此项目的代码文件夹 {folder} 中查找过。",

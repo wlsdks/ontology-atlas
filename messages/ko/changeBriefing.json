@@ -106,6 +106,7 @@
     "undoRefused": "되돌리지 못했어요({detail}). Git을 열어 기록에서 문서를 되살려 주세요.",
     "undoHeldBranch": "되돌리지 않았어요. 이 답은 이미 기본 브랜치인 {branch}에 머지됐어요.",
     "undoHeldGit": "되돌리지 않았어요. {reason}",
+    "nothingToUndo": "되돌릴 것이 없어요. 이 답은 이미 머지됐거나, 답한 뒤에 문서가 바뀌었어요.",
     "ledeGone": "코드 파일을 찾지 못한 개념이 {count, number}개예요",
     "lookedIn": "이 지도가 들어 있는 Git 저장소 {folder}에서 찾았어요.",
     "lookedInConnected": "이 프로젝트에 연결한 코드 폴더 {folder}에서 찾았어요.",

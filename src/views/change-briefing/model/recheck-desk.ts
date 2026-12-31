@@ -47,7 +47,8 @@ export type BoardNotice =
   | { kind: 'refused'; detail: string }
   | { kind: 'failed'; detail: string }
   | { kind: 'undo-held'; reason: GitHold['reason']; detail: string }
-  | { kind: 'undo-refused'; detail: string };
+  | { kind: 'undo-refused'; detail: string }
+  | { kind: 'nothing-to-undo' };
 
 /** What was pressed on one folder's list. A commit outlives the screen it was pressed on, so this does too. */
 export interface DeskState {

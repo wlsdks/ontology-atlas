@@ -77,7 +77,9 @@ export type UndoOutcome =
   | { kind: 'undone'; keys: string[] }
   | { kind: 'held'; reason: GitHold['reason']; detail: string }
   | NotBegun
-  | { kind: 'refused'; detail: string };
+  | { kind: 'refused'; detail: string }
+  /** The answer is merged, or its document changed after it. */
+  | { kind: 'nothing-to-undo' };
 
 export interface SettleBridge {
   state(listed?: readonly ListedRow[]): Promise<RecheckGitState | null>;
@@ -201,7 +203,8 @@ export async function undoStillTrue(bridge: SettleBridge, press: SettledPress): 
   if (!result) return { kind: 'refused', detail: 'Git did not answer' };
   if ('kind' in result) return result;
   if (result.outcome === 'held') return { kind: 'held', reason: result.hold?.reason ?? 'git', detail: result.hold?.detail ?? '' };
-  if (result.outcome !== 'undone') return { kind: 'refused', detail: result.outcome === 'gone' ? 'gone' : (result.detail ?? result.outcome) };
+  if (result.outcome === 'gone' || result.outcome === 'nothing') return { kind: 'nothing-to-undo' };
+  if (result.outcome !== 'undone') return { kind: 'refused', detail: result.detail ?? result.outcome };
   const undone = new Set(result.undone);
   return { kind: 'undone', keys: press.rows.filter((row) => undone.has(row.path)).map((row) => row.key) };
 }
