@@ -388,7 +388,7 @@ isCut: boolean, } | { "kind": "gone" } | { "kind": "unread", why: TicketsUnread,
 /**
  * A place a ticket names itself.
  */
-export type TicketPlace = { "kind": "concept", concept: string, } | { "kind": "path", path: string, };
+export type TicketPlace = { "kind": "concept", concept: string, } | { "kind": "lost-concept", concept: string, } | { "kind": "path", path: string, };
 
 export type TicketRemoveInput = {
 /**
@@ -580,7 +580,11 @@ text: string,
 /**
  * How many rows the page has already.
  */
-skip: number, };
+skip: number,
+/**
+ * The open folder that says what a concept is called now; without one it is as the ticket wrote it.
+ */
+map?: AskedMap | null, };
 
 export type TicketsSearchOutput = { "kind": "read",
 /**

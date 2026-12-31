@@ -9,6 +9,7 @@ use crate::compositions::tickets::held::Read;
 use crate::compositions::tickets::reads::Reads;
 use crate::compositions::tickets::row::{LONGEST_PATH, RowRead, TicketsUnread};
 use crate::compositions::tickets::rows::{row_of, told};
+use crate::compositions::work_changes::operations::AskedMap;
 
 pub(crate) struct TicketsSearch;
 
@@ -25,6 +26,8 @@ pub(crate) struct TicketsSearchInput {
     text: Text<LONGEST_SEARCH>,
     /// How many rows the page has already.
     skip: u32,
+    /// The open folder that says what a concept is called now; without one it is as the ticket wrote it.
+    map: Option<AskedMap>,
 }
 
 #[wire(output)]
@@ -75,6 +78,7 @@ impl Fetches<TicketsSearch> for Reads {
         let folder = input.repository_path.as_str();
         let told = self.with_present(folder, budget, |asked, present, talks| {
             let held: HashMap<_, _> = present.read.iter().map(|(at, read)| (*at, read)).collect();
+            let mut names = None;
             let mut is_still_reading = false;
             for number in &present.numbers {
                 if found.has_more {
@@ -88,9 +92,26 @@ impl Fetches<TicketsSearch> for Reads {
                     Some(read) => Some((*read).clone()),
                     None => Read::of(&asked.store, *number),
                 };
-                let Some(read) = read.filter(|read| has_all(&words, *number, read)) else {
+                let Some(mut read) = read else {
                     continue;
                 };
+                let mut text = text_of(*number, &read);
+                if let Some(ticket) = read.ticket_mut()
+                    && !ticket.concept_uids.is_empty()
+                {
+                    let map = input.map.as_ref();
+                    let names =
+                        names.get_or_insert_with(|| self.names_for(map, std::iter::once(&*ticket)));
+                    names.follow(ticket);
+                    // Beside the name it was written with.
+                    for place in ticket.scope().iter().chain(&ticket.must_not_change) {
+                        text.push('\n');
+                        text.push_str(&place.text().to_lowercase());
+                    }
+                }
+                if !words.iter().all(|word| text.contains(word.as_str())) {
+                    continue;
+                }
                 found.add(|| {
                     told(*number, &read, |ticket| {
                         row_of(ticket, present.stands(ticket, talks), None, Vec::new())
@@ -125,15 +146,14 @@ impl Found {
     }
 }
 
-/// Every word stands somewhere in the ticket; of one that is not read, in its number.
-fn has_all(words: &[String], number: TicketNumber, read: &Read) -> bool {
+/// All a ticket says, in small letters; of one that is not read, its number.
+fn text_of(number: TicketNumber, read: &Read) -> String {
     let mut text = number.to_string();
     for part in read.ticket().map_or_default(|ticket| words_of(ticket)) {
         text.push('\n');
         text.push_str(part);
     }
-    let text = text.to_lowercase();
-    words.iter().all(|word| text.contains(word.as_str()))
+    text.to_lowercase()
 }
 
 fn words_of(ticket: &Ticket) -> Vec<&str> {

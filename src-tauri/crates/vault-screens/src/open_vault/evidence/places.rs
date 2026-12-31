@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use folder_answers::evidence::{Belonging, Placing};
+use folder_answers::evidence::{Belonging, ConceptNames, Placing};
 use tauri::{Manager, Runtime};
 
 use super::{GitRead, HeldFileConcepts, Look, READS, code_facts, file_concepts};
@@ -56,6 +56,16 @@ pub fn belongings_of_files<R: Runtime>(
     concepts: &[String],
 ) -> Option<FilesAndCode> {
     files_and_code(&app.state::<HeldFolders>(), window, map, files, concepts)
+}
+
+/// The uids of the concepts of the map `window` holds; `None` as for [`places_of_files`].
+pub fn concept_names<R: Runtime>(
+    app: &impl Manager<R>,
+    window: &str,
+    map: HeldMap,
+) -> Option<Arc<ConceptNames>> {
+    let (held, _) = held_at(&app.state::<HeldFolders>(), window, map)?;
+    Some(held.rows.concept_names())
 }
 
 fn files_and_code(

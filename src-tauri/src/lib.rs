@@ -862,6 +862,10 @@ fn what_tickets_ask_of<R: tauri::Runtime>(
     compositions::tickets::reads::Needs {
         is_granted: STARTED_WORK.is_granted,
         belongings: belongings_on_the_map(app),
+        names: Box::new({
+            let app = app.clone();
+            move |map| open_vault::concept_names(&app, MAIN_WINDOW_LABEL, map.into())
+        }),
         sessions: Box::new({
             let app = app.clone();
             move |top| {

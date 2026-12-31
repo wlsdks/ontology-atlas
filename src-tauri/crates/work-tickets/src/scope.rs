@@ -20,6 +20,8 @@ const MAP_FOLDERS: [&str; 6] = [
 pub enum Scope {
     /// The slug of a concept of the map.
     Concept(String),
+    /// The slug of a concept the map does not have any more, by which it has another one now.
+    LostConcept(String),
     /// From the top of the repository; a folder written as one ends in `/`.
     Path(String),
 }
@@ -74,7 +76,7 @@ impl Scope {
 
     pub fn text(&self) -> &str {
         match self {
-            Self::Concept(text) | Self::Path(text) => text,
+            Self::Concept(text) | Self::LostConcept(text) | Self::Path(text) => text,
         }
     }
 
@@ -99,6 +101,10 @@ impl Scope {
 
     /// The place both name: the narrower of the two.
     fn shared<'a>(&'a self, other: &'a Self) -> Option<&'a str> {
+        let is_lost = |scope: &Self| matches!(scope, Self::LostConcept(_));
+        if is_lost(self) || is_lost(other) {
+            return None;
+        }
         let is_concept = |scope: &Self| matches!(scope, Self::Concept(_));
         if is_concept(self) || is_concept(other) {
             return (self == other).then_some(self.text());

@@ -6,6 +6,8 @@ mod act_failure;
 pub(crate) mod agents;
 mod at_a_start;
 mod belongs;
+#[cfg(test)]
+mod follows_a_rename_tests;
 mod git_reads;
 mod held;
 mod keeps_left;

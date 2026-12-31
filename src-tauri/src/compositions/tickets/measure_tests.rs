@@ -1,20 +1,28 @@
 //! How long the list takes in a clone of this repository with 30 open tickets and 1,000 finished ones:
 //! `ATLAS_MEASURED_REPOSITORY=<top> cargo test --release -p ontology-atlas --lib tickets::measure_tests -- --ignored --nocapture`.
 
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 use work_tickets::TicketNumber;
 
+use super::operations::TicketOpen;
 use super::operations::TicketsList;
 use super::operations::TicketsSearch;
 use super::operations::TicketsStamp;
-use super::shop_tests::{Shop, git, held_map};
+use super::shop_tests::{Shop, git, held_map, rows_in};
 use crate::test_folder::TestFolder;
 
 const OPEN: usize = 30;
 const FINISHED: u32 = 1000;
 const TIMES: usize = 21;
+const CONCEPTS: usize = 2000;
+/// What the planted tickets name, with the name before a rename.
+const NAMED: [(&str, &str); 2] = [
+    ("capabilities/pay", "capabilities/paid-before"),
+    ("domains/money", "domains/cash-before"),
+];
 
 fn planted() -> Shop {
     let root = TestFolder::plain("tickets-measured");
@@ -124,4 +132,77 @@ fn how_long_the_list_takes() {
     say("search", || {
         shop.told::<TicketsSearch>(json!({ "text": "dark mode", "skip": 0 }));
     });
+}
+
+fn uid(of: usize) -> String {
+    format!("{of:08x}-7b5d-4c0a-8f14-123456789abc")
+}
+
+/// A map of [`CONCEPTS`] notes with uids, the two of [`NAMED`] first.
+fn planted_map(shop: &Shop) -> PathBuf {
+    let name = |at: usize| match NAMED.get(at) {
+        Some((now, _)) => (*now).to_string(),
+        None => format!("capabilities/c-{at}"),
+    };
+    let vault = shop.at("work0").with_file_name("map");
+    for at in 0..CONCEPTS {
+        let file = vault.join(format!("{}.md", name(at)));
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let uid = uid(at);
+        let note = format!("---\nuid: {uid}\nkind: capability\ntitle: C {at}\n---\n");
+        std::fs::write(file, note).unwrap();
+    }
+    vault
+}
+
+/// Gives every ticket the uids of its concepts and, where they `moved`, the names they had before.
+fn say_uids(shop: &Shop, moved: bool) {
+    for entry in std::fs::read_dir(shop.store().folder()).unwrap() {
+        let file = entry.unwrap().path();
+        if file.extension().is_none_or(|ending| ending != "md") {
+            continue;
+        }
+        let mut text = std::fs::read_to_string(&file).unwrap();
+        let mut uids = String::new();
+        for (at, (now, before)) in NAMED.into_iter().enumerate() {
+            let line = format!("  - {now}\n");
+            if text.contains(&line) {
+                let slug = if moved { before } else { now };
+                text = text.replace(&line, &format!("  - {slug}\n"));
+                uids += &format!("  - {slug} {}\n", uid(at));
+            }
+        }
+        let uids = format!("concept_uids:\n{uids}done_when:\n");
+        std::fs::write(&file, text.replacen("done_when:\n", &uids, 1)).unwrap();
+    }
+}
+
+#[test]
+#[ignore = "it measures; run it in a release build"]
+fn how_long_the_names_of_concepts_take() {
+    for case in ["no uids", "uids, none renamed", "uids, every one renamed"] {
+        let shop = planted();
+        let vault = planted_map(&shop);
+        if case != "no uids" {
+            say_uids(&shop, case != "uids, none renamed");
+        }
+        let rows = rows_in(&vault).unwrap();
+        let began = Instant::now();
+        let concepts = rows.concept_names().uid_of(NAMED[0].0).map(str::len);
+        println!("{case}: the names once: {:?} {concepts:?}", began.elapsed());
+        shop.plays(|played| played.names = Some(Box::new(move || Some(rows.concept_names()))));
+        shop.look();
+        say(&format!("{case}: list with a map"), || {
+            let told = shop.told::<TicketsList>(json!({ "map": held_map() }));
+            assert_eq!(told["rows"].as_array().map(Vec::len), Some(OPEN));
+        });
+        say(&format!("{case}: one opened"), || {
+            let told = shop.told::<TicketOpen>(json!({ "number": "T-1002", "map": held_map() }));
+            assert!(told["ticket"].is_object(), "{told}");
+        });
+        say(&format!("{case}: search"), || {
+            let asked = json!({ "text": "dark mode", "skip": 0, "map": held_map() });
+            shop.told::<TicketsSearch>(asked);
+        });
+    }
 }

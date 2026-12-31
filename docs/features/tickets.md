@@ -69,7 +69,10 @@ ticket to ticket, past one that does not have it.
   the plan*. The pointer or the focus on a row names one of its files, and a press shows all of them.
   Places without a change share one line. Where the scope names nothing, or names a
   concept the map does not have, nothing is called outside: those files stand under
-  *Files not compared with the scope*. While the work is open a seam joins the
+  *Files not compared with the scope*. A concept that was renamed, got another kind or was
+  merged since stands under the name it has on the map now, here, in the list and in a search, which finds it by either name.
+  One that is gone while another concept has its name keeps the written name, marked as not on the map, and links to nothing.
+  While the work is open a seam joins the
   halves; one that merges while it is open tears once. Where the page is under 720 px
   wide the stub stands over the places.
 - **Checked since the last edit**, under the paper while the agent works, holds each kind of

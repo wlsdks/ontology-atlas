@@ -41,10 +41,12 @@ export function useTicketWords(nowMs: number) {
   };
   return {
     /** Said only of a concept, and only while the map is there to look in. */
-    isOnMap: (place: TicketPlace) => place.kind !== 'concept' || titles.size === 0 || titles.has(place.concept),
+    isOnMap: (place: TicketPlace) => place.kind === 'path' || (place.kind === 'concept' && (titles.size === 0 || titles.has(place.concept))),
     place: (place: PlaceOf | TicketPlace): string => {
       if (place.kind === 'path') return place.path;
       if (place.kind === 'concept') return 'note' in place ? conceptAt(place.note.replace(/\.md$/, ''), place.concept) : conceptAt(place.concept);
+      // Another concept has that slug now, so its title is not said.
+      if (place.kind === 'lost-concept') return place.concept.slice(place.concept.lastIndexOf('/') + 1);
       if (place.kind === 'module-of') return `${conceptAt(place.note.replace(/\.md$/, ''), place.concept)} · ${place.folder}`;
       return place.folder === '' ? t('topFolder') : place.folder;
     },

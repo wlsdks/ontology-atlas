@@ -26,6 +26,13 @@ impl Read {
         })
     }
 
+    pub(super) fn ticket_mut(&mut self) -> Option<&mut Arc<Ticket>> {
+        match self {
+            Self::Ticket(ticket) => Some(ticket),
+            Self::Newer | Self::Damaged => None,
+        }
+    }
+
     pub(super) fn ticket(&self) -> Option<&Arc<Ticket>> {
         match self {
             Self::Ticket(ticket) => Some(ticket),

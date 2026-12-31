@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
-import type { RowRead, TicketsListOutput } from '@/shared/contract/tickets';
+import type { AskedMap, RowRead, TicketsListOutput } from '@/shared/contract/tickets';
 import { cn } from '@/shared/lib/cn';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { isImeComposing } from '@/shared/lib/keyboard/ime-composition';
@@ -21,6 +21,7 @@ const NEW = 'flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-card px-3.25 
 
 interface TicketsSideProps {
   root: string;
+  map: AskedMap | null;
   list: Extract<TicketsListOutput, { kind: 'read' }>;
   groups: readonly TicketGroup[];
   opened: string | null;
@@ -33,7 +34,7 @@ interface TicketsSideProps {
 }
 
 /** The list beside the page: a new ticket and the search above it, and what is no ticket below. */
-export function TicketsSide({ root, list, groups, opened, view, isStale, nowMs, questionOf, words, onOpen }: TicketsSideProps) {
+export function TicketsSide({ root, map, list, groups, opened, view, isStale, nowMs, questionOf, words, onOpen }: TicketsSideProps) {
   const t = useTranslations('tickets');
   const [text, setText] = useState<string | null>(null);
   const focus = useFocusIntent();
@@ -41,7 +42,7 @@ export function TicketsSide({ root, list, groups, opened, view, isStale, nowMs, 
     setText(null);
     focus.focus('find');
   };
-  const search = useTicketSearch(root, text ?? '');
+  const search = useTicketSearch(root, text ?? '', map);
   const isSearching = text !== null && text.trim() !== '';
   const found = useMemo(() => (search.rows ? ticketGroups(search.rows, nowMs) : null), [search.rows, nowMs]);
   const listRef = useRef<HTMLDivElement>(null);

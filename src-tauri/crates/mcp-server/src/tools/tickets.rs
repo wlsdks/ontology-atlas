@@ -192,7 +192,9 @@ fn is_words(scope: &Scope, top: &Path, vault: &Path) -> bool {
         return false;
     }
     let place = match scope {
-        Scope::Concept(slug) => return !is_there(vault.join(format!("{slug}.md"))),
+        Scope::Concept(slug) | Scope::LostConcept(slug) => {
+            return !is_there(vault.join(format!("{slug}.md")));
+        }
         Scope::Path(place) => place.trim_end_matches('/'),
     };
     if is_there(top.join(place)) {
