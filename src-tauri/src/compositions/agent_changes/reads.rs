@@ -36,7 +36,21 @@ pub(super) struct OfRepository {
     pub(super) folders: TaskFolders,
     /// The oldest first.
     pub(super) steps: Vec<Step>,
-    pub(super) standing: Standing,
+}
+
+/// What is taken back, by the folder that is looked at for each step.
+pub(super) struct Standings {
+    of_folders: HashMap<PathBuf, Standing>,
+    /// Of a step whose worktree is gone, the folder the person has open.
+    here: PathBuf,
+}
+
+impl Standings {
+    pub(super) fn of(&self, step: &Step) -> &Standing {
+        let own = self.of_folders.get(&step.folder);
+        own.or_else(|| self.of_folders.get(&self.here))
+            .unwrap_or(const { &Standing::nothing() })
+    }
 }
 
 /// The steps of one request in one branch, the oldest first. A request that moved to another branch is two.
@@ -60,11 +74,24 @@ impl Reads {
             .map_err(|why| AgentChangesFailure::of_refusal(&why))?;
         let desk = self.desk.as_deref();
         let steps = desk.map_or_default(|desk| desk.steps(&folders.shared));
-        Ok(OfRepository {
-            standing: Standing::of(&steps),
-            folders,
-            steps,
-        })
+        Ok(OfRepository { folders, steps })
+    }
+
+    pub(super) fn standings(&self, of: &OfRepository) -> Standings {
+        let here = of.folders.top.clone();
+        let is_back = |step: &Step| matches!(step.what, What::TakenBack { .. });
+        let mut of_folders = HashMap::new();
+        if let Some(desk) = self.desk.as_deref()
+            && of.steps.iter().any(is_back)
+        {
+            let folders: HashSet<&Path> = of.steps.iter().map(|step| &*step.folder).collect();
+            let there = folders.iter().filter_map(|folder| of.still_there(folder));
+            for folder in there.chain([here.clone()]) {
+                let standing = desk.standing(&folder, &of.steps);
+                of_folders.insert(folder, standing);
+            }
+        }
+        Standings { of_folders, here }
     }
 }
 

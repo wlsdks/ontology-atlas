@@ -41,12 +41,12 @@ export function AgentsView({ vaultPath, top, onActed, listSeat }: {
   onActed: () => void;
   listSeat: HTMLElement | null;
 }) {
-  const words = useAgentsWords();
-  const { t } = words;
   const { changes, hasFailed } = useAgentChanges(vaultPath);
   const [by, setBy] = useArrivalMemory<GroupedBy>(`${vaultPath}:git-agents-by`, "ticket");
   const [openKey, setOpenKey] = useArrivalMemory<string | null>(`${vaultPath}:git-agents-open`, null);
   const requests = useMemo(() => changes?.requests ?? [], [changes]);
+  const words = useAgentsWords(requests);
+  const { t } = words;
   const groups = useMemo(() => groupsOf(requests, by), [requests, by]);
   const takeBack = useTakeBack(vaultPath, onActed);
 
@@ -93,6 +93,7 @@ export function AgentsView({ vaultPath, top, onActed, listSeat }: {
               onOpen={open}
               onBringBack={(one) => takeBack.ask({ picked: [one.id], bringsBack: !one.bringsBack, hasOwnFolder: false })}
             />
+            {changes === null ? null : <p data-testid="git-agents-limits" className="px-3 pt-2 text-label text-pretty text-[color:var(--color-text-tertiary)]">{t("limits")}</p>}
           </div>
         </div>
       </div>
@@ -108,7 +109,7 @@ export function AgentsView({ vaultPath, top, onActed, listSeat }: {
               <Button size="sm" data-testid="git-take-back" disabled={!canBeTakenBack(opened.requests)} onClick={() => askOf(opened.requests)}>{t("takeBack")}</Button>
             </header>
             {opened.requests.map((request) => (
-              <RequestFiles key={`${opened.key}:${request.id}`} vaultPath={vaultPath} request={request} hasHeading={opened.requests.length > 1} opensFiles={opened.requests.length === 1} />
+              <RequestFiles key={`${opened.key}:${request.id}`} vaultPath={vaultPath} request={request} heading={opened.requests.length > 1 ? words.request(request) : null} opensFiles={opened.requests.length === 1} />
             ))}
           </div>
         )}

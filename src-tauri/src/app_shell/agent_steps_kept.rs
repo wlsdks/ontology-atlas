@@ -26,10 +26,15 @@ pub(crate) fn tidy(app: &AppHandle) {
     }
 }
 
-/// What is kept of a folder that the person took off the list goes, or of all without one.
+/// What is kept of a folder that the person took off the list goes, or of all without one. Of a folder in a
+/// repository that is still on the list by itself nothing does.
 pub(crate) fn forget(app: &AppHandle, folder: Option<&Path>) -> std::io::Result<()> {
     let Some(desk) = desk_of(app) else {
         return Ok(());
     };
-    folder.map_or_else(|| desk.forget_all(), |folder| desk.forget(folder))
+    folder.map_or_else(|| desk.forget_all(), |folder| desk.forget(folder, &is_open))
+}
+
+fn is_open(folder: &Path) -> bool {
+    crate::vault::GrantedSource::named(&folder.to_string_lossy()).is_ok()
 }

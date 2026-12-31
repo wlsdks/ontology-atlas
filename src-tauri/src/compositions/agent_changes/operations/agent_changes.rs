@@ -1,13 +1,13 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use agent_steps::{Step, What};
+use agent_steps::{Standing, Step, What};
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Moment, Operation, Subject, Text, wire};
 use uuid::Uuid;
 
 use crate::compositions::agent_changes::failure::AgentChangesFailure;
 use crate::compositions::agent_changes::reads::{
-    FromTo, LONGEST_PATH, OfOneRequest, OfRepository, Reads, RequestId, TakenBackId,
+    FromTo, LONGEST_PATH, OfOneRequest, OfRepository, Reads, RequestId, Standings, TakenBackId,
 };
 use crate::compositions::agent_changes::tickets_of::{TicketOf, begun_tickets, ticket_of};
 
@@ -44,7 +44,13 @@ pub(crate) struct FileOfRequest {
 pub(crate) struct NotToldApart {
     /// Another agent worked in the folder at the same time.
     pub(crate) files: Vec<String>,
-    /// How many whose names may hold a secret.
+    /// The person may have written them: the agent waited for their answer, or Atlas looked too late.
+    pub(crate) unsure: Vec<String>,
+    /// They were there before, where Git did not show them. Atlas has no copy.
+    pub(crate) was_there: Vec<String>,
+    /// How many calls ran that Atlas could not look at in time, so what they changed is not known.
+    pub(crate) not_seen: u32,
+    /// How many whose names or text may hold a secret.
     pub(crate) secret_names: u32,
     /// How many came with commits that were there before, as with a pull.
     pub(crate) from_git: u32,
@@ -126,6 +132,7 @@ impl Fetches<AgentChanges> for Reads {
             });
         }
         let tickets = begun_tickets(&of.folders.top);
+        let standings = self.standings(&of);
         let mut titles: HashMap<Uuid, Option<String>> = HashMap::new();
         let mut title_of = |task: Uuid| {
             let title = titles.entry(task).or_insert_with(|| {
@@ -141,7 +148,7 @@ impl Fetches<AgentChanges> for Reads {
             let files: Vec<FileOfRequest> = request
                 .files()
                 .into_iter()
-                .map(|(path, from_to)| file_of(&of, path, &from_to))
+                .map(|(path, from_to)| file_of(standings.of(last), path, &from_to))
                 .collect();
             Some(ChangedByRequest {
                 id: RequestId(request.request.to_string()),
@@ -159,7 +166,7 @@ impl Fetches<AgentChanges> for Reads {
         });
         Ok(AgentChangesOutput {
             requests: requests.collect(),
-            taken_back: taken_back(&of),
+            taken_back: taken_back(&of, &standings),
         })
     }
 }
@@ -177,7 +184,7 @@ pub(super) fn how(from_to: &FromTo) -> HowChanged {
     }
 }
 
-fn file_of(of: &OfRepository, path: &str, from_to: &FromTo) -> FileOfRequest {
+fn file_of(standing: &Standing, path: &str, from_to: &FromTo) -> FileOfRequest {
     let is_copied = [&from_to.before, &from_to.after]
         .into_iter()
         .flatten()
@@ -186,7 +193,7 @@ fn file_of(of: &OfRepository, path: &str, from_to: &FromTo) -> FileOfRequest {
     FileOfRequest {
         path: path.to_owned(),
         how: how(from_to),
-        is_taken_back: steps.all(|step| of.standing.is_taken_back(*step, path)),
+        is_taken_back: steps.all(|step| standing.is_taken_back(*step, path)),
         is_kept: is_copied,
     }
 }
@@ -196,17 +203,22 @@ fn not_told_apart(request: &OfOneRequest<'_>) -> NotToldApart {
     let count = |many: u64| u32::try_from(many).unwrap_or(u32::MAX);
     for step in &request.steps {
         all.files.extend(step.untold.of_others_too.iter().cloned());
+        all.unsure.extend(step.untold.unsure.iter().cloned());
+        all.was_there.extend(step.untold.was_there.iter().cloned());
+        all.not_seen = all.not_seen.saturating_add(count(step.untold.not_seen));
         all.secret_names = all
             .secret_names
             .saturating_add(count(step.untold.secret_names));
         all.from_git = all.from_git.saturating_add(count(step.untold.from_git));
     }
-    all.files.sort_unstable();
-    all.files.dedup();
+    for names in [&mut all.files, &mut all.unsure, &mut all.was_there] {
+        names.sort_unstable();
+        names.dedup();
+    }
     all
 }
 
-fn taken_back(of: &OfRepository) -> Vec<TakenBackAtOnce> {
+fn taken_back(of: &OfRepository, standings: &Standings) -> Vec<TakenBackAtOnce> {
     let by_step = of.requests_by_step();
     let by_id: HashMap<_, &Step> = of.steps.iter().map(|step| (step.id, step)).collect();
     let mut all = Vec::new();
@@ -238,7 +250,7 @@ fn taken_back(of: &OfRepository) -> Vec<TakenBackAtOnce> {
             folder: folder_of(of, step),
             requests,
             brings_back,
-            is_taken_back: files.all(|file| of.standing.is_taken_back(step.id, &file.path)),
+            is_taken_back: files.all(|file| standings.of(step).is_taken_back(step.id, &file.path)),
             files: step.files.iter().map(|file| file.path.clone()).collect(),
         });
     }

@@ -42,6 +42,7 @@ use calls::Calls;
 use coming::{Come, Coming, HELD_FOR_ONE, Progress, Reading, Way, read_time};
 use faults::IsHeard;
 use following::Followed;
+use keeping::Keeper;
 use limits::Limits;
 pub(crate) use of_what::OfWhat;
 use turns_told::TurnsTold;
@@ -129,6 +130,7 @@ impl HookDesk {
         };
         let calls = of.judge.map(|judge| Calls::start(of.program, judge, tells));
         let calls = calls.transpose()?;
+        locked(&door).keeper = calls.as_ref().and_then(Calls::keeper).cloned();
         talk.opened(&of.terminal);
         let hook_door = HookDoor {
             program: of.program,
@@ -210,6 +212,8 @@ struct Door {
     end: Option<End>,
     /// The status its agent left with.
     left_with: Option<u8>,
+    /// Of a run whose changes are kept, until it ends.
+    keeper: Option<Keeper>,
 }
 
 /// What the thread has not taken yet.
@@ -273,6 +277,7 @@ impl Door {
             news: News::default(),
             end: None,
             left_with: None,
+            keeper: None,
         }
     }
 
@@ -327,6 +332,11 @@ impl HookDoor {
                 judge.is_let_go(call);
             }
         }
+        let keeper = locked(&self.door).keeper.clone();
+        let kept = keeper.as_ref().zip(asking.form.asked.clone());
+        if let (Some(_), Reply::LetGo, Some((keeper, call))) = (&line, reply, &kept) {
+            keeper.is_let_go(call);
+        }
         let until = Instant::now() + TAKEN_BY;
         let sent = line.and_then(|line| write_by(until, &asking.connection, line.as_bytes()));
         let _ = asking.connection.shutdown(Shutdown::Both);
@@ -334,6 +344,12 @@ impl HookDoor {
             Some(()) => (reply, Arrived::Sent),
             None => (Reply::NotTaken, Arrived::NotTaken),
         };
+        match (reply, kept) {
+            (Reply::Refused, Some((keeper, call))) => keeper.never_ran(call),
+            // The agent goes on with its question in the terminal.
+            (Reply::NotTaken, Some((keeper, call))) => keeper.asks(Some(call)),
+            _ => {}
+        }
         let mut door = locked(&self.door);
         door.news.replied.push((asking.id, reply));
         if arrived == Arrived::Sent {
@@ -398,6 +414,7 @@ impl HookDoor {
             }
             door.end = Some(end);
             door.news.end = Some(end);
+            door.keeper = None;
             door.turns.the_run_ended();
         }
         self.leave();
@@ -615,6 +632,7 @@ impl Listening {
             match what {
                 Come::Report(written) => match self.program.report(&written) {
                     Some(Report::Asks(request)) => {
+                        self.keeper_hears_of(&request);
                         self.runner.hear(at, Report::Asks(request));
                     }
                     Some(report) => {
@@ -648,7 +666,15 @@ impl Listening {
         }
     }
 
+    /// What the person writes until they answer is not the agent's.
+    fn keeper_hears_of(&self, request: &Request) {
+        if let Some(keeper) = self.calls.as_ref().and_then(Calls::keeper) {
+            keeper.asks(self.runner.call_asked_for(request));
+        }
+    }
+
     fn ask(&mut self, at: SaidAt, request: Request, connection: Connection) {
+        self.keeper_hears_of(&request);
         let id = ItemKey::new(Uuid::new_v4().to_string());
         // Held until the question stands among those that wait, so a key comes before it or after it.
         let mut door = locked(&self.door);
@@ -671,6 +697,9 @@ impl Listening {
     }
 
     fn ask_not_seen(&mut self, at: SaidAt) {
+        if let Some(keeper) = self.calls.as_ref().and_then(Calls::keeper) {
+            keeper.asks(None);
+        }
         self.runner.ask_not_seen(at);
     }
 

@@ -1,12 +1,18 @@
-//! The steps of one repository on the disk: a line each, and the copies they name.
+//! The steps of one repository on the disk: a line each, and the copies they name. Of two lines with one id
+//! the later holds.
+#![expect(
+    clippy::disallowed_methods,
+    reason = "the folder of the copies is Atlas's own"
+)]
 
 use std::collections::HashSet;
+use std::fs;
 use std::io;
-use std::path::Path;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant, SystemTime};
 
 use agent_undo::{ContentStore, UndoError};
-use confined_files::{Durable, OwnLog, OwnLogRefused};
+use confined_files::{Durable, OwnLog, OwnLogRefused, epoch_milliseconds};
 use serde::{Deserialize, Serialize};
 
 use crate::files::{FileKind, Stands};
@@ -18,10 +24,40 @@ pub const MOST_KEPT: u64 = 1 << 30;
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
 /// What nothing names any more may lie there up to this, as taking it out writes the rest anew.
 const LEFT_LYING: u64 = 64 * 1024 * 1024;
+/// Where a line of a newer Atlas keeps the log from getting smaller, it is tried no more often.
+const TRIED_EVERY: Duration = Duration::from_mins(10);
 const FORMAT: u32 = 1;
 pub(crate) const STEPS: &str = "steps.jsonl";
 const COPIES: &str = "copies";
+/// Says where the repository lies, for the day it lies there no more.
+const LIES_AT: &str = "repository.txt";
 pub(crate) const MERGES: &str = "merges";
+
+/// How much is kept of one repository, and for how long.
+#[derive(Debug, Clone, Copy)]
+pub struct Limits {
+    pub days: i64,
+    pub bytes: u64,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            days: KEEP_FOR_DAYS,
+            bytes: MOST_KEPT,
+        }
+    }
+}
+
+impl Limits {
+    fn since(self) -> i64 {
+        now_ms() - self.days * DAY_MS
+    }
+
+    fn left_lying(self) -> u64 {
+        LEFT_LYING.min(self.bytes / 8)
+    }
+}
 
 #[derive(Serialize)]
 struct NewLine<'a> {
@@ -57,26 +93,27 @@ fn read(line: &[u8]) -> Read {
 }
 
 pub(crate) fn now_ms() -> i64 {
-    let since = SystemTime::now().duration_since(UNIX_EPOCH);
-    since.map_or(0, |since| {
-        i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
-    })
+    epoch_milliseconds(SystemTime::now())
 }
 
 pub(crate) struct StepLog {
-    log: OwnLog,
+    folder: PathBuf,
+    limits: Limits,
+    /// `None` where it could not be opened again.
+    log: Option<OwnLog>,
     pub(crate) copies: ContentStore,
     /// The oldest first.
     pub(crate) steps: Vec<Step>,
     has_newer: bool,
+    tried_at: Instant,
 }
 
 impl StepLog {
-    pub(crate) fn open(folder: &Path) -> Result<Self, OwnLogRefused> {
+    pub(crate) fn open(folder: &Path, limits: Limits) -> Result<Self, OwnLogRefused> {
         let copies = ContentStore::open(folder.join(COPIES));
         let mut steps = Vec::new();
         let mut has_newer = false;
-        let since = now_ms() - KEEP_FOR_DAYS * DAY_MS;
+        let since = limits.since();
         let log = OwnLog::lock_and_open(&folder.join(STEPS), &folder.join("steps.lock"), |held| {
             let lines: Vec<&[u8]> = held
                 .split(|byte| *byte == b'\n')
@@ -84,6 +121,7 @@ impl StepLog {
                 .collect();
             let mut kept = Vec::new();
             let mut named = HashSet::new();
+            let mut ids = HashSet::new();
             let mut bytes = 0;
             // The newest first, as those stay.
             for line in lines.iter().rev() {
@@ -94,13 +132,16 @@ impl StepLog {
                     }
                     Read::Damaged => {}
                     Read::Step(step) => {
+                        if !ids.insert(step.id) || step.is_nothing() {
+                            continue;
+                        }
                         for hash in step.hashes() {
                             if !named.contains(hash) {
                                 named.insert(hash.to_owned());
                                 bytes += copies.length_of(hash).unwrap_or(0);
                             }
                         }
-                        if step.ended_at < since || bytes > MOST_KEPT {
+                        if step.ended_at < since || bytes > limits.bytes {
                             continue;
                         }
                         steps.push(*step);
@@ -118,15 +159,52 @@ impl StepLog {
             })
         })?;
         let opened = Self {
-            log,
+            folder: folder.to_path_buf(),
+            limits,
+            log: Some(log),
             copies,
             steps,
             has_newer,
+            tried_at: Instant::now(),
         };
         if !has_newer {
             opened.sweep();
         }
         Ok(opened)
+    }
+
+    /// Lets go what is past its days, and of what is past the size the oldest.
+    pub(crate) fn keep_within(&mut self) {
+        let since = self.limits.since();
+        let is_past = self.steps.first().is_some_and(|step| step.ended_at < since);
+        let most = self.limits.bytes + self.limits.left_lying();
+        if !is_past && self.copies.size() <= most {
+            return;
+        }
+        if !is_past && self.tried_at.elapsed() < TRIED_EVERY && self.has_newer {
+            return;
+        }
+        self.open_again();
+    }
+
+    fn open_again(&mut self) {
+        // Its lock is free for the next one.
+        self.log = None;
+        if let Ok(opened) = Self::open(&self.folder, self.limits) {
+            *self = opened;
+        }
+        self.tried_at = Instant::now();
+    }
+
+    /// Remembers where the repository lies, by the Git folder that its worktrees share.
+    pub(crate) fn lies_at(&self, shared: &Path) {
+        let file = self.folder.join(LIES_AT);
+        let shared = shared.to_string_lossy();
+        if fs::read_to_string(&file).is_ok_and(|known| known == shared) {
+            return;
+        }
+        // Without it the copies go with their days.
+        let _ = fs::write(file, shared.as_bytes());
     }
 
     /// Nothing is kept in it, not even of a newer Atlas.
@@ -140,21 +218,30 @@ impl StepLog {
             .iter()
             .filter_map(|hash| self.copies.length_of(hash))
             .sum();
-        if self.copies.size() > used + LEFT_LYING {
+        if self.copies.size() > used + self.limits.left_lying() {
             // What stays costs room alone.
             let _ = self.copies.sweep(&named);
         }
     }
 
-    /// The copies are on the disk before the line that names them.
-    pub(crate) fn add(&mut self, step: Step) -> io::Result<()> {
+    /// The copies are on the disk before the line that names them. One with an id that is known takes the
+    /// place of the earlier.
+    pub(crate) fn add(&mut self, step: Step, durable: Durable) -> io::Result<()> {
+        if self.log.is_none() {
+            self.open_again();
+        }
         self.copies.flush()?;
         let line = NewLine {
             format: FORMAT,
             step: &step,
         };
-        self.log.append(&serde_json::to_vec(&line)?, Durable::No)?;
-        self.steps.push(step);
+        let log = self.log.as_mut().ok_or(io::ErrorKind::NotFound)?;
+        log.append(&serde_json::to_vec(&line)?, durable)?;
+        self.steps.retain(|one| one.id != step.id);
+        if !step.is_nothing() {
+            self.steps.push(step);
+        }
+        self.keep_within();
         Ok(())
     }
 
@@ -173,4 +260,11 @@ impl StepLog {
             Err(error) => Err(error),
         }
     }
+}
+
+/// Where the repository of the steps in `folder` lies or lay, by the Git folder that its worktrees share.
+pub(crate) fn lay_at(folder: &Path) -> Option<PathBuf> {
+    fs::read_to_string(folder.join(LIES_AT))
+        .ok()
+        .map(PathBuf::from)
 }

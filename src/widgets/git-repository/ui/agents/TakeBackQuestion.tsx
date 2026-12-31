@@ -76,13 +76,14 @@ function Asked({ titleId, asked, takeBack, requests }: { titleId: string; asked:
 }
 
 function OneFolder({ folder: { folder, goes, stays, asTheyAre }, isNamed, requests }: { folder: PlannedFolder; isNamed: boolean; requests: readonly ChangedByRequest[] }) {
-  const words = useAgentsWords();
+  const words = useAgentsWords(requests);
   const { t } = words;
   const happens = ({ kind }: GoesBack) => (kind === "removed" ? t("ask.removed") : kind === "made-again" ? t("ask.madeAgain") : null);
   const whyOf = ({ why }: PlannedFolder["stays"][number]) => {
     if (why.kind === "not-copied") return t("ask.notCopied");
+    if (why.kind === "has-another-name") return t("ask.hasAnotherName");
     const by = requests.find(({ id }) => why.by.includes(id));
-    return by ? t("ask.changedSinceBy", { agent: words.agent(by.agent), when: words.when(by.askedAt) }) : t("ask.changedSince");
+    return by ? t("ask.changedSinceBy", { agent: words.agent(by.agent), when: words.askedAt(by) }) : t("ask.changedSince");
   };
   return (
     <section data-testid="git-take-back-folder" className="mt-5">

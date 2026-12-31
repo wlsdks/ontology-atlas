@@ -2,8 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { IntlProvider } from "use-intl";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import type { AgentChangesTakeBackInput, AgentChangesTakeBackShown, TakenBackAtOnce } from "@/shared/contract/agent-changes";
-import { changesOf, fileOf, linesOf, requestOf, SHOP } from "@/tests/helpers/agent-changes";
+import type { AgentChangesTakeBackInput, AgentChangesTakeBackShown, ChangedByRequest, TakenBackAtOnce } from "@/shared/contract/agent-changes";
+import { changesOf, fileOf, linesOf, NONE_LEFT_OUT, requestOf, SHOP } from "@/tests/helpers/agent-changes";
 import { invokeOf } from "@/tests/helpers/fake-operations";
 
 import en from "../../../../../messages/en.json";
@@ -29,12 +29,12 @@ const takenOnce: TakenBackAtOnce = { id: "back-1", at: "2026-12-31T02:00:00.000Z
 
 let folderCount = 0;
 /** Each test has a folder of its own, since what was read of one outlives the screen. */
-function shown({ shows = goes, ends = "done" }: { shows?: AgentChangesTakeBackShown; ends?: "done" | "refused" } = {}) {
+function shown({ shows = goes, ends = "done", stagedApart = [], requests }: { shows?: AgentChangesTakeBackShown; ends?: "done" | "refused"; stagedApart?: string[]; requests?: ChangedByRequest[] } = {}) {
   const asked: AgentChangesTakeBackInput[] = [];
   let isTaken = false;
   const first = () => requestOf("first", { files: [fileOf(PRICE, { isTakenBack: isTaken }), fileOf("src/tax.ts", { how: "added", isTakenBack: isTaken })] });
   invoke.now = invokeOf({
-    agent_changes: () => changesOf([requestOf("later", { ticket: null, askedAt: "2026-12-31T03:00:00.000Z" }), first()], isTaken ? [takenOnce] : []),
+    agent_changes: () => changesOf(requests ?? [requestOf("later", { ticket: null, askedAt: "2026-12-31T03:00:00.000Z" }), first()], isTaken ? [takenOnce] : []),
     agent_changes_file: () => ({ kind: "read", shows: linesOf("const tax = 0;", "const tax = 0.1;") }),
     agent_changes_take_back: {
       offer: (input) => {
@@ -44,7 +44,7 @@ function shown({ shows = goes, ends = "done" }: { shows?: AgentChangesTakeBackSh
       press: () => {
         if (ends === "refused") return [{ kind: "not-done", failure: { code: "agent-changes-agent-works", class: "not-now", retry: { kind: "never" } } }];
         isTaken = !isTaken;
-        return [{ kind: "done", did: { folder: "/work/shop-tax", files: 2, moved: [], id: "back-1" } }];
+        return [{ kind: "done", did: { folder: "/work/shop-tax", files: 2, moved: [], stagedApart, id: "back-1" } }];
       },
     },
   });
@@ -121,4 +121,32 @@ it("has no press where nothing is left to take back", async () => {
   const asks = await question();
   expect(within(asks).getByRole("heading", { level: 2 }).textContent).toBe("There is nothing to undo");
   expect(within(asks).queryByTestId("git-take-back-go")).toBeNull();
+});
+
+it("names what cannot be told apart, with the limit that stays", async () => {
+  const notToldApart = { ...NONE_LEFT_OUT, unsure: ["notes.md"], wasThere: ["out/plan.md"], notSeen: 2 };
+  shown({ requests: [requestOf("first", { notToldApart })] });
+  const request = await screen.findByTestId("git-agent-request");
+  expect(request.textContent).toContain("so it is not undone: notes.md");
+  expect(request.textContent).toContain("It stays, and Atlas keeps no copy: out/plan.md");
+  expect(request.textContent).toContain("for 2 commands");
+  expect(screen.getByTestId("git-agents-limits").textContent).toContain("while its command runs counts as its change");
+});
+
+it("tells two requests of one minute apart by their seconds", async () => {
+  const at = (id: string, second: string) => requestOf(id, { askedAt: `2026-12-31T01:20:${second}.000Z` });
+  shown({ requests: [at("later", "41"), at("first", "07"), requestOf("before", { askedAt: "2026-12-31T01:18:30.000Z" })] });
+  await screen.findByTestId("git-agents-facts");
+  const rows = within(list()).getAllByRole("button").map((row) => row.textContent);
+  expect(rows[1]).toContain("1:20:41");
+  expect(rows[2]).toContain("1:20:07");
+  expect(rows[3]).toMatch(/1:18.[AP]M/);
+});
+
+it("says which files are still staged as they were", async () => {
+  shown({ stagedApart: [PRICE] });
+  await screen.findByTestId("git-agents-facts");
+  await press("Undo");
+  await press("Undo", await question());
+  expect((await screen.findByTestId("git-take-back-said")).textContent).toContain(`so a commit now would hold that: ${PRICE}`);
 });

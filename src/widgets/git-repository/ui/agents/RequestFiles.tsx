@@ -13,19 +13,18 @@ import { useAgentsWords } from "./use-agents-words";
 const OPEN_AT_ONCE = 3;
 
 /** What one request changed, file by file. */
-export function RequestFiles({ vaultPath, request, hasHeading, opensFiles }: {
+export function RequestFiles({ vaultPath, request, heading, opensFiles }: {
   vaultPath: string;
   request: ChangedByRequest;
-  /** It stands among others of its group. */
-  hasHeading: boolean;
+  /** Where it stands among others of its group. */
+  heading: string | null;
   opensFiles: boolean;
 }) {
-  const words = useAgentsWords();
-  const { t } = words;
-  const { files, secretNames, fromGit } = request.notToldApart;
+  const { t } = useAgentsWords();
+  const { files, unsure, wasThere, notSeen, secretNames, fromGit } = request.notToldApart;
   return (
     <section data-testid="git-agent-request" className="pb-6">
-      {hasHeading ? <h3 className="pt-3 pb-1 text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{words.request(request)}</h3> : null}
+      {heading === null ? null : <h3 className="pt-3 pb-1 text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{heading}</h3>}
       <ul aria-label={t("files", { count: request.files.length })}>
         {request.files.map((file, at) => (
           <li key={file.path} data-path={file.path} className="border-t border-[color:var(--color-border-soft)] first:border-t-0">
@@ -33,12 +32,18 @@ export function RequestFiles({ vaultPath, request, hasHeading, opensFiles }: {
           </li>
         ))}
       </ul>
-      {files.length > 0 ? <Note>{t("sharedFiles", { count: files.length, names: files.slice(0, 3).join(", ") })}</Note> : null}
+      {files.length > 0 ? <Note>{t("sharedFiles", { count: files.length, names: namesOf(files) })}</Note> : null}
+      {unsure.length > 0 ? <Note>{t("unsureFiles", { count: unsure.length, names: namesOf(unsure) })}</Note> : null}
+      {wasThere.length > 0 ? <Note>{t("wasThere", { count: wasThere.length, names: namesOf(wasThere) })}</Note> : null}
+      {notSeen > 0 ? <Note>{t("notSeen", { count: notSeen })}</Note> : null}
       {secretNames > 0 ? <Note>{t("secretFiles", { count: secretNames })}</Note> : null}
       {fromGit > 0 ? <Note>{t("fromGit", { count: fromGit })}</Note> : null}
     </section>
   );
 }
+
+/** The first of them: the sentence has how many there are. */
+const namesOf = (paths: readonly string[]) => paths.slice(0, 3).join(", ");
 
 const Note = ({ children }: { children: string }) => <p className="pt-2 text-body text-pretty text-[color:var(--color-text-tertiary)]">{children}</p>;
 

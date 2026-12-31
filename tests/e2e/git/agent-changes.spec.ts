@@ -46,7 +46,7 @@ async function open(page: Page, locale = "en"): Promise<AgentChangesTakeBackInpu
       },
       press: () => {
         isTaken = !isTaken;
-        return [{ kind: "done", did: { folder: "/work/shop-tax", files: 2, moved: [], id: "back" } }];
+        return [{ kind: "done", did: { folder: "/work/shop-tax", files: 2, moved: [], stagedApart: [], id: "back" } }];
       },
     },
   });

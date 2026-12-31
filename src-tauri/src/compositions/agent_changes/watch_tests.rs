@@ -3,7 +3,7 @@
 use std::fs;
 use std::sync::Arc;
 
-use agent_steps::{Settings, StepDesk};
+use agent_steps::{Limits, Settings, StepDesk};
 use agent_talk::RunsOn;
 use agent_talk::program::ToolCall;
 use serde_json::{Map, Value, json};
@@ -48,8 +48,8 @@ fn ended(id: &str, tool: &str, input: &Map<String, Value>) -> ToolCall {
     }
 }
 
-#[test]
-fn nothing_is_held_back_and_every_write_is_of_its_request() {
+/// A repository `shop`, and the desk of its steps.
+fn shop() -> (TestFolder, Arc<StepDesk>) {
     let root = TestFolder::canonical("watched-task");
     let shop = root.join("shop");
     test_git_settings::repository(&shop, &test_git_settings::TESTER);
@@ -66,7 +66,15 @@ fn nothing_is_held_back_and_every_write_is_of_its_request() {
         indexes: root.join("indexes"),
         environment: || std::env::vars_os().collect(),
         is_withheld: crate::is_withheld,
+        limits: Limits::default(),
     }));
+    (root, desk)
+}
+
+#[test]
+fn nothing_is_held_back_and_every_write_is_of_its_request() {
+    let (root, desk) = shop();
+    let shop = root.join("shop");
     let watch = WatchesTasks {
         desk: Arc::clone(&desk),
     };
@@ -112,4 +120,40 @@ fn nothing_is_held_back_and_every_write_is_of_its_request() {
         steps[0].of().unwrap().request,
         steps[1].of().unwrap().request
     );
+}
+
+#[test]
+fn what_the_person_writes_while_they_are_asked_is_never_the_agents() {
+    let (root, desk) = shop();
+    let shop = root.join("shop");
+    let watch = WatchesTasks {
+        desk: Arc::clone(&desk),
+    };
+    let judge = watch.of_task(Uuid::new_v4(), "claude", &shop);
+    let mut turns = judge.keeps_turns().unwrap();
+    let run = input(json!({ "command": "echo c > c.md" }));
+    let may_write = judge.judge(&call("1", "Bash", &run), TurnLimit::Follows);
+    turns.begin(&[], RunsOn::Nothing).unwrap();
+    for id in ["1", "2", "3"] {
+        turns.before_a_write(id, &may_write.may_write);
+        turns.asks(Some(id));
+        fs::write(shop.join("mine.md"), id).unwrap();
+        match id {
+            "1" => turns.never_ran(id),
+            "2" => {
+                turns.goes_on(id, None);
+                fs::write(shop.join("c.md"), "c\n").unwrap();
+                turns.ended(&ended(id, "Bash", &run), CallEnd::Done);
+            }
+            // Interrupted, and nobody says of what.
+            _ => turns.end(),
+        }
+    }
+    let steps = desk.steps(&shop.join(".git"));
+    let files: Vec<&str> = steps
+        .iter()
+        .flat_map(|step| &step.files)
+        .map(|file| &*file.path)
+        .collect();
+    assert_eq!(files, ["c.md"]);
 }

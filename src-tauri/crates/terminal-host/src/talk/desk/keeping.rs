@@ -1,13 +1,13 @@
 //! Has what a turn changes kept, on a thread of the terminal's own: a copy of a large folder takes a while,
 //! and neither the thread that hears every terminal nor the agent may wait for it for long.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::io;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use agent_talk::program::ToolCall;
 use agent_talk::{RunsOn, SaidAt, TurnUndo, WhyNoUndo};
@@ -31,6 +31,8 @@ struct Turn {
     number: u64,
     copy: Copy,
     works: bool,
+    /// The calls that the person is asked about, the one asked first in front.
+    asked: VecDeque<String>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -57,6 +59,14 @@ enum Moment {
         waits: Waits,
     },
     WritesNothing(String),
+    /// The person is asked about one, or about one that nobody can name.
+    Asks(Option<String>),
+    GoesOn {
+        call: String,
+        /// `None` where the call waits until this is done.
+        answered: Option<SystemTime>,
+        done: Sender<()>,
+    },
     NeverRan(String),
     Ended(Box<ToolCall>, CallEnd),
     Rests {
@@ -187,7 +197,52 @@ impl Keeper {
         }
     }
 
+    /// The person is asked whether `call` may run; `None` where the question cannot be read or is of no
+    /// call that is known.
+    pub(super) fn asks(&self, call: Option<String>) {
+        if let Some(call) = &call {
+            let mut now = locked(&self.turn);
+            now.asked.retain(|one| one != call);
+            now.asked.push_back(call.clone());
+        }
+        self.tell(Moment::Asks(call));
+    }
+
+    /// The person let it go here. Returns once what they wrote until now is told from what the call will
+    /// write, or that takes too long.
+    pub(super) fn is_let_go(&self, call: &str) {
+        if self.is_asked_no_more(call) {
+            let (done, is_done) = channel();
+            self.tell(Moment::GoesOn {
+                call: call.to_owned(),
+                answered: None,
+                done,
+            });
+            let _ = is_done.recv_timeout(WAITS_FOR);
+        }
+    }
+
+    /// They pressed a key in the terminal that may answer the question there.
+    pub(super) fn may_be_answered(&self) {
+        let asked = locked(&self.turn).asked.pop_front();
+        if let Some(call) = asked {
+            self.tell(Moment::GoesOn {
+                call,
+                answered: Some(SystemTime::now()),
+                done: channel().0,
+            });
+        }
+    }
+
+    fn is_asked_no_more(&self, call: &str) -> bool {
+        let mut now = locked(&self.turn);
+        let before = now.asked.len();
+        now.asked.retain(|one| one != call);
+        now.asked.len() < before
+    }
+
     pub(super) fn never_ran(&self, call: String) {
+        self.is_asked_no_more(&call);
         self.tell(Moment::NeverRan(call));
     }
 
@@ -197,12 +252,14 @@ impl Keeper {
     }
 
     pub(super) fn ended(&self, call: Box<ToolCall>, how: CallEnd) {
+        self.is_asked_no_more(&call.id);
         self.tell(Moment::Ended(call, how));
     }
 
     pub(super) fn rests(&self, left_running: RunsOn) {
         let mut now = locked(&self.turn);
         now.works = false;
+        now.asked.clear();
         let turn = now.number;
         self.tell(Moment::Rests { turn, left_running });
     }
@@ -274,6 +331,24 @@ impl Keeps {
                     self.turns.never_ran(&call);
                     self.end_at_rest();
                 }
+            }
+            Moment::Asks(call) => {
+                let is_writing = call
+                    .as_ref()
+                    .is_none_or(|call| self.writing.contains_key(call));
+                if self.is_open && is_writing {
+                    self.turns.asks(call.as_deref());
+                }
+            }
+            Moment::GoesOn {
+                call,
+                answered,
+                done,
+            } => {
+                if self.is_open && self.writing.contains_key(&call) {
+                    self.turns.goes_on(&call, answered);
+                }
+                let _ = done.send(());
             }
             Moment::WritesNothing(call) => {
                 self.writes_nothing.insert(call);

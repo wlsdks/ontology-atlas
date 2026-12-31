@@ -9,8 +9,11 @@ use std::fs;
 use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 
-use confined_files::{FileStamp, remove_empty_folder, where_it_leads, write_file_durably_with};
+use confined_files::{
+    FileStamp, epoch_milliseconds, remove_empty_folder, where_it_leads, write_file_durably_with,
+};
 use serde::{Deserialize, Serialize};
+use unicode_normalization::UnicodeNormalization as _;
 
 pub const MOST_OF_A_FILE: u64 = 8 * 1024 * 1024;
 
@@ -120,8 +123,144 @@ pub(crate) fn stamp(top: &Path, name: &str) -> Option<FileStamp> {
     FileStamp::of_name(&top.join(name)).ok()
 }
 
+pub(crate) fn is_there(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok()
+}
+
+/// Whether something stood in the file at `at`, in milliseconds since 1970, under this name or another. A
+/// disk that keeps too little of that answers yes rather than no.
+pub(crate) fn stood_at(top: &Path, name: &str, at: i64) -> bool {
+    let Ok(facts) = fs::symlink_metadata(top.join(name)) else {
+        return false;
+    };
+    let was_made = facts.created().map(epoch_milliseconds);
+    was_made.is_ok_and(|made| made < at) || changed_before(&facts, at)
+}
+
+/// The system alone sets this time, so no program can say that a new file is old by it.
+#[cfg(unix)]
+fn changed_before(facts: &fs::Metadata, at: i64) -> bool {
+    use std::os::unix::fs::MetadataExt as _;
+    facts.ctime() * 1_000 + facts.ctime_nsec() / 1_000_000 < at
+}
+
+#[cfg(not(unix))]
+fn changed_before(_: &fs::Metadata, _: i64) -> bool {
+    false
+}
+
+/// Whether the file was written, renamed or made at `at` or later.
+pub(crate) fn changed_since(top: &Path, name: &str, at: i64) -> bool {
+    #[cfg(unix)]
+    let is_before = |facts: &fs::Metadata| changed_before(facts, at);
+    #[cfg(not(unix))]
+    let is_before = |facts: &fs::Metadata| {
+        let written = facts.modified().map(epoch_milliseconds);
+        written.is_ok_and(|written| written < at)
+    };
+    // One that is gone tells nothing of when it went.
+    fs::symlink_metadata(top.join(name)).map_or(true, |facts| !is_before(&facts))
+}
+
+/// The topmost folder above the file that was made at `at` or later.
+pub(crate) fn folder_made_since(top: &Path, name: &str, at: i64) -> Option<String> {
+    folders_of(name).find_map(|folder| {
+        let facts = fs::symlink_metadata(top.join(folder)).ok()?;
+        let made = epoch_milliseconds(facts.created().ok()?);
+        (made >= at).then(|| folder.to_owned())
+    })
+}
+
+/// The topmost folder above the file that is not there.
+pub(crate) fn folder_missing(top: &Path, name: &str) -> Option<String> {
+    let is_missing = |folder: &&str| fs::symlink_metadata(top.join(folder)).is_err();
+    folders_of(name).find(is_missing).map(str::to_owned)
+}
+
+/// Each folder above `name`, the topmost first.
+fn folders_of(name: &str) -> impl Iterator<Item = &str> {
+    name.match_indices('/').map(|(at, _)| &name[..at])
+}
+
+/// Who may read and write the file, as Unix numbers it.
+#[cfg(unix)]
+pub(crate) fn rights(top: &Path, name: &str) -> Option<u32> {
+    let facts = fs::symlink_metadata(top.join(name)).ok()?;
+    let mode = std::os::unix::fs::PermissionsExt::mode(&facts.permissions());
+    facts.is_file().then_some(mode & 0o777)
+}
+
+#[cfg(not(unix))]
+pub(crate) fn rights(_: &Path, _: &str) -> Option<u32> {
+    None
+}
+
+/// The names right in `folder`, `most` at the most.
+pub(crate) fn names_in(folder: &Path, most: usize) -> Vec<String> {
+    let entries = fs::read_dir(folder).into_iter().flatten().flatten();
+    let names = entries.map(|entry| entry.file_name().to_string_lossy().into_owned());
+    names.take(most).collect()
+}
+
+/// Whether the disk takes `a.txt` and `A.txt` for one name.
+pub(crate) fn folds_names(top: &Path) -> bool {
+    fs::symlink_metadata(top.join(".GIT")).is_ok()
+}
+
+/// How a disk that folds names compares them.
+pub(crate) fn folded(name: &str) -> String {
+    name.nfc().flat_map(char::to_lowercase).nfc().collect()
+}
+
+/// Whether what stands under `name` has a name of another case, and so may be another file to Git.
+pub(crate) fn is_spelled_otherwise(top: &Path, name: &str) -> bool {
+    if !folds_names(top) {
+        return false;
+    }
+    let mut folder = top.to_path_buf();
+    name.split('/').any(|part| {
+        let entries = fs::read_dir(&folder);
+        folder.push(part);
+        let Ok(entries) = entries else {
+            return false;
+        };
+        let names = entries
+            .flatten()
+            .map(|entry| entry.file_name().to_string_lossy().into_owned());
+        has_another_case(part, names)
+    })
+}
+
+/// Whether one of `names` differs from `part` by its case alone, and none is the same.
+fn has_another_case(part: &str, names: impl Iterator<Item = String>) -> bool {
+    let (wanted, fold): (String, String) = (part.nfc().collect(), folded(part));
+    let mut has_another = false;
+    for name in names {
+        if name.nfc().eq(wanted.chars()) {
+            return false;
+        }
+        has_another |= folded(&name) == fold;
+    }
+    has_another
+}
+
+/// How a file is put, beside what it holds.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Around {
+    /// For a file that is made again.
+    pub(crate) rights: Option<u32>,
+    /// The topmost folder that goes with the file once it is empty.
+    pub(crate) made_folder: Option<String>,
+}
+
 /// Puts `next` where `now` stands. An error where something else stands there by now, which stays.
-pub(crate) fn put(top: &Path, name: &str, now: &Stands, next: &Stands) -> io::Result<()> {
+pub(crate) fn put(
+    top: &Path,
+    name: &str,
+    now: &Stands,
+    next: &Stands,
+    around: &Around,
+) -> io::Result<()> {
     let path = top.join(name);
     let still = || {
         let is_same = lies_in(top, &path) && stands(top, name) == *now;
@@ -134,7 +273,9 @@ pub(crate) fn put(top: &Path, name: &str, now: &Stands, next: &Stands) -> io::Re
         Stands::NoFile => {
             still()?;
             fs::remove_file(&path)?;
-            remove_empty_above(top, &path);
+            if let Some(made) = &around.made_folder {
+                remove_empty_above(&top.join(made), &path);
+            }
             Ok(())
         }
         Stands::File {
@@ -151,7 +292,7 @@ pub(crate) fn put(top: &Path, name: &str, now: &Stands, next: &Stands) -> io::Re
         Stands::File { kind, bytes } => {
             still()?;
             make_folder_of(&path)?;
-            let mode = mode_for(&path, *kind);
+            let mode = mode_for(&path, *kind, around.rights);
             write_file_durably_with(
                 &path,
                 |file| {
@@ -169,9 +310,10 @@ fn make_folder_of(path: &Path) -> io::Result<()> {
     path.parent().map_or(Ok(()), fs::create_dir_all)
 }
 
-fn remove_empty_above(top: &Path, path: &Path) {
+/// Up to `made` and that as well.
+fn remove_empty_above(made: &Path, path: &Path) {
     let mut folder = path.parent().map(PathBuf::from);
-    while let Some(empty) = folder.filter(|folder| folder != top && folder.starts_with(top)) {
+    while let Some(empty) = folder.filter(|folder| folder.starts_with(made)) {
         if remove_empty_folder(&empty).is_err() {
             return;
         }
@@ -190,15 +332,15 @@ fn link(_: &[u8], _: &Path) -> io::Result<()> {
     Err(io::ErrorKind::Unsupported.into())
 }
 
-/// The rights of the file that stands there, but for the one to run it.
+/// The rights of the file that stands there, or that stood there before, but for the one to run it.
 #[cfg(unix)]
-fn mode_for(path: &Path, kind: FileKind) -> u32 {
+fn mode_for(path: &Path, kind: FileKind, before: Option<u32>) -> u32 {
     let standing = fs::symlink_metadata(path)
         .ok()
         .filter(fs::Metadata::is_file);
     let standing =
         standing.map(|facts| std::os::unix::fs::PermissionsExt::mode(&facts.permissions()));
-    let mode = standing.unwrap_or(0o644) & 0o777;
+    let mode = standing.or(before).unwrap_or(0o644) & 0o777;
     if kind == FileKind::Executable {
         // Whoever may read it may run it.
         mode | ((mode & 0o444) >> 2)
@@ -208,7 +350,7 @@ fn mode_for(path: &Path, kind: FileKind) -> u32 {
 }
 
 #[cfg(not(unix))]
-fn mode_for(_: &Path, _: FileKind) -> u32 {
+fn mode_for(_: &Path, _: FileKind, _: Option<u32>) -> u32 {
     0
 }
 
@@ -224,4 +366,23 @@ fn set_mode(file: &fs::File, mode: u32) -> io::Result<()> {
 )]
 fn set_mode(_: &fs::File, _: u32) -> io::Result<()> {
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_of_another_case_is_another_and_one_of_other_pieces_is_not() {
+        let has = |names: &[&str]| {
+            let names = names.iter().map(|name| (*name).to_owned());
+            has_another_case("\u{ac00}Ab", names)
+        };
+        assert!(has(&["\u{ac00}aB", "other"]));
+        // The same Korean letter in two pieces, as a Mac may give it.
+        assert!(!has(&["\u{1100}\u{1161}Ab"]));
+        assert!(!has(&["\u{ac00}aB", "\u{ac00}Ab"]));
+        assert!(!has(&["other"]));
+        assert_eq!(folded("\u{1100}\u{1161}Ab"), folded("\u{ac00}aB"));
+    }
 }

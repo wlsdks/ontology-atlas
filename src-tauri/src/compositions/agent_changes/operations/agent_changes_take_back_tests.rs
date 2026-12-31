@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use act_door::{CatalogueBuilder, Dispatched, Door, Turns};
 use agent_accounts::Accounts;
-use agent_steps::{CallWrites, Settings, StepDesk, WatchedTalk};
+use agent_steps::{CallWrites, Limits, Settings, StepDesk, WatchedTalk};
 use serde_json::{Value, json};
 use started_work::StartedWork;
 use terminal_host::{SignIns, Terminals};
@@ -54,6 +54,7 @@ impl Desk {
             indexes: root.join("indexes"),
             environment,
             is_withheld: crate::is_withheld,
+            limits: Limits::default(),
         }));
         Self { root, work, steps }
     }
@@ -315,7 +316,7 @@ fn an_agent_at_work_and_a_name_nobody_knows_are_refused() {
 fn what_is_kept_of_a_repository_goes_with_it() {
     let desk = Desk::new();
     desk.writes(&mut desk.agent("fixes"), "fixes/new.md", "new\n");
-    desk.steps.forget(&desk.at("shop")).unwrap();
+    desk.steps.forget(&desk.at("shop"), &|_| false).unwrap();
     assert_eq!(fs::read_dir(desk.at("agent-steps")).unwrap().count(), 0);
     assert_eq!(desk.listed()["requests"], json!([]));
     desk.writes(&mut desk.agent("fixes"), "fixes/new.md", "newer\n");

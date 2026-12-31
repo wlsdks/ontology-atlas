@@ -5,6 +5,8 @@ export const SHOP = '/work/shop';
 
 export const fileOf = (path: string, of: Partial<FileOfRequest> = {}): FileOfRequest => ({ path, how: 'changed', isTakenBack: false, isKept: true, ...of });
 
+export const NONE_LEFT_OUT: ChangedByRequest['notToldApart'] = { files: [], unsure: [], wasThere: [], notSeen: 0, secretNames: 0, fromGit: 0 };
+
 export const requestOf = (id: string, of: Partial<ChangedByRequest> = {}): ChangedByRequest => ({
   id,
   askedAt: '2026-12-31T01:20:00.000Z',
@@ -16,7 +18,7 @@ export const requestOf = (id: string, of: Partial<ChangedByRequest> = {}): Chang
   branch: 'feat/tax',
   folder: '/work/shop-tax',
   files: [fileOf('src/price.ts')],
-  notToldApart: { files: [], secretNames: 0, fromGit: 0 },
+  notToldApart: NONE_LEFT_OUT,
   ...of,
 });
 

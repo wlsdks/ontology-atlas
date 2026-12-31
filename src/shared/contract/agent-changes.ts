@@ -63,7 +63,11 @@ export type AgentChangesTakenBack = { folder: string, files: number,
  */
 moved: Array<string>,
 /**
- * By which this is taken back in turn. `None` where the disk took no note of it.
+ * A commit made now would hold these as the agent left them, since that is still staged.
+ */
+stagedApart: Array<string>,
+/**
+ * By which this is taken back in turn. `None` where no file changed.
  */
 id: TakenBackId | null, };
 
@@ -158,7 +162,19 @@ export type NotToldApart = {
  */
 files: Array<string>,
 /**
- * How many whose names may hold a secret.
+ * The person may have written them: the agent waited for their answer, or Atlas looked too late.
+ */
+unsure: Array<string>,
+/**
+ * They were there before, where Git did not show them. Atlas has no copy.
+ */
+wasThere: Array<string>,
+/**
+ * How many calls ran that Atlas could not look at in time, so what they changed is not known.
+ */
+notSeen: number,
+/**
+ * How many whose names or text may hold a secret.
  */
 secretNames: number,
 /**
@@ -211,7 +227,7 @@ export type WhatItBecomes = { "kind": "taken-back",
  */
 shows: Shows | null, } | { "kind": "removed", shows: Shows | null, } | { "kind": "made-again", shows: Shows | null, } | { "kind": "as-it-is" } | { "kind": "stays", why: WhyItStays, };
 
-export type WhyItStays = { "kind": "changed-since", by: Array<RequestId>, } | { "kind": "not-copied" };
+export type WhyItStays = { "kind": "changed-since", by: Array<RequestId>, } | { "kind": "not-copied" } | { "kind": "has-another-name" };
 
 /**
  * Why no text of the file is sent.

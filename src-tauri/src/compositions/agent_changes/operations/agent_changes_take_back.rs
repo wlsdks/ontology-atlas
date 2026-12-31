@@ -44,6 +44,8 @@ pub(crate) enum WhyItStays {
     ChangedSince { by: Vec<RequestId> },
     /// No copy of it was made then.
     NotCopied,
+    /// The disk has one file for this name and another.
+    HasAnotherName,
 }
 
 #[wire(output)]
@@ -98,7 +100,9 @@ pub(crate) struct AgentChangesTakenBack {
     files: u32,
     /// These changed after they were shown and stand as they stood.
     moved: Vec<String>,
-    /// By which this is taken back in turn. `None` where the disk took no note of it.
+    /// A commit made now would hold these as the agent left them, since that is still staged.
+    staged_apart: Vec<String>,
+    /// By which this is taken back in turn. `None` where no file changed.
     id: Option<TakenBackId>,
 }
 
@@ -198,6 +202,7 @@ impl Performs<AgentChangesTakeBack> for Reads {
             folder: cleared.target().top.to_string_lossy().into_owned(),
             files: u32::try_from(done.len()).unwrap_or(u32::MAX),
             moved: moved.into_iter().map(|file| file.path).collect(),
+            staged_apart: taken.staged_apart,
             id: taken.step.map(|step| TakenBackId(step.to_string())),
         })
     }
@@ -245,6 +250,9 @@ fn told(
         Becomes::AsItIs => WhatItBecomes::AsItIs,
         Becomes::Left(WhyLeft::NotCopied) => WhatItBecomes::Stays {
             why: WhyItStays::NotCopied,
+        },
+        Becomes::Left(WhyLeft::HasAnotherName) => WhatItBecomes::Stays {
+            why: WhyItStays::HasAnotherName,
         },
         Becomes::Left(WhyLeft::ChangedSince { by }) => {
             let of = by.iter().filter_map(|step| requests.get(step));

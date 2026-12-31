@@ -61,15 +61,27 @@ pub struct StepFile {
     pub path: String,
     pub before: Option<FileCopy>,
     pub after: Option<FileCopy>,
+    /// Who could read and write it before, as Unix numbers it, where that was seen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rights: Option<u32>,
+    /// The topmost folder that came with the file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub made_folder: Option<String>,
 }
 
 /// What changed during a step and is not taken back with it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Untold {
-    /// Two agents worked in the folder at once, or the look came too late.
+    /// Two agents worked in the folder at once.
     pub of_others_too: Vec<String>,
-    /// How many whose names may hold a secret.
+    /// The person may have written them: the call waited for an answer, or the look came too late.
+    pub unsure: Vec<String>,
+    /// They stood in the folder before, where Git did not show them. Nothing of them is copied.
+    pub was_there: Vec<String>,
+    /// Calls that nobody could look at in time, so what they changed is not known.
+    pub not_seen: u64,
+    /// How many whose names or text may hold a secret.
     pub secret_names: u64,
     /// How many came with commits that were there before, as with a pull.
     pub from_git: u64,
@@ -102,6 +114,20 @@ impl Step {
             What::Work { of } => Some(of),
             What::TakenBack { .. } => None,
         }
+    }
+
+    /// The same, with every file named and none that can be taken back.
+    pub(crate) fn without_a_way_back(mut self) -> Self {
+        let files = std::mem::take(&mut self.files);
+        self.untold
+            .unsure
+            .extend(files.into_iter().map(|file| file.path));
+        self
+    }
+
+    /// It tells of nothing, as a taking back that wrote no file.
+    pub(crate) fn is_nothing(&self) -> bool {
+        self.files.is_empty() && self.untold.is_nothing()
     }
 
     pub(crate) fn hashes(&self) -> impl Iterator<Item = &str> {

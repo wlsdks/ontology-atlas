@@ -667,19 +667,35 @@ that and no more:
   one's group too takes both back.
 - Nothing is committed and no history is rewritten: the way back stands in Changes.
 - It works in the folder the agent worked in or, once that is gone or on a tick, in the
-  open one, so work that was merged or squashed can be taken back too.
+  open one, so work that was merged or squashed can be taken back too. What is undone is
+  read from the files of that folder: a change that Git brought back can be undone again.
+- It touches nothing that is staged. Where the staged text is still the one from before, the
+  answer names the files, since a commit would hold that.
 - A file that changed after it was shown is left and named. While an agent works in the
   folder, or a merge is not finished, nothing is changed.
-- **Bring back** undoes an undo in the same way.
+- **Bring back** undoes an undo in the same way. The undo is written down before the first
+  file changes, so one that a crash cut short can be brought back or finished too.
 
 A request belongs to the ticket whose branch it worked on, the last one begun by then.
 
-What cannot be undone here: a file whose name may hold a secret, one Git ignores or one
-over 8 MB, none of which is copied; a file changed while two agents ran commands in one
-folder, which is named; what a pull or a switch brought in; and anything outside the
-folder. What the person saves while a command of the agent runs counts as the agent's.
-Only agents of tasks started in Atlas are seen, from the version that has this place on.
-Whether the code still builds once the lines are out, the tests say.
+What is left out is named under the request, and stays as it is:
+
+- a file changed while two agents ran commands in one folder, or while nobody can say
+  whether the agent or the person wrote it: as they answered its question, or before Atlas
+  had looked;
+- a file that was in the folder before and only now shows in Git, as when the agent
+  rewrites `.gitignore`. It is not copied;
+- how many commands Atlas could not look at in time, whose changes may be missing;
+- how many files may hold a secret, by their name or because the text of such a file stands
+  in them, and how many came with a pull or a switch.
+
+A file Git ignores and one over 8 MB are never copied, and nothing outside the folder is
+seen. **What the person saves in the folder while a command of the agent runs counts as the
+agent's**: nothing on the disk tells the two apart. The page says so, the lines are shown
+before the press, and *Bring back* returns them. What they save while the agent waits for
+their answer stays theirs. Only the agent a task starts with is seen, which is Claude Code
+today, and neither one opened in a tab nor work from before this place. Whether the code
+still builds once the lines are out, the tests say.
 
 ## An unfinished merge
 

@@ -31,6 +31,8 @@ export interface SaidBack {
   bringsBack: boolean;
   files: number;
   moved: readonly string[];
+  /** A commit made now would hold these as they were before. */
+  stagedApart: readonly string[];
   /** By which it is taken back in turn. */
   ids: readonly string[];
   /** Folders in which nothing was changed, and why. */
@@ -95,6 +97,7 @@ export function useTakeBack(vaultPath: string, onDone: () => void): TakeBack {
       bringsBack: asked.bringsBack,
       files: did.reduce((sum, one) => sum + one.files, 0),
       moved: did.flatMap((one) => one.moved),
+      stagedApart: did.flatMap((one) => one.stagedApart),
       ids: did.flatMap((one) => (one.id === null ? [] : [one.id])),
       failures: ended.flatMap((one) => (one.kind === "not-done" ? [one.failure] : [])),
       isUnknown: pressed.kind === "unknown" || ended.some((one) => one.kind === "unknown"),

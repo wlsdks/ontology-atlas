@@ -2,31 +2,37 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use agent_undo::ContentStore;
-use confined_files::FileStamp;
+use confined_files::{FileStamp, now_nanoseconds, sha256_hex};
 
-use crate::files::{Stands, stamp, stands};
+use crate::files::{FileKind, Stands, folder_made_since, rights, stamp, stands, stood_at};
 use crate::git::{Answer, Differs, Git, NoAnswer};
+use crate::secrets::Secrets;
 use crate::step::{FileCopy, StepFile};
+use crate::step_log::now_ms;
 
 /// New bytes that one look copies. What is past them is told as changed and has no way back.
 const MOST_OF_A_LOOK: u64 = 64 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Look {
+    /// When it began, in milliseconds since 1970.
+    pub(crate) at: i64,
     pub(crate) differs: Differs,
     /// Those that differ from the commit.
     files: BTreeMap<String, Looked>,
-    /// Those whose names may hold a secret. Nothing of them is read.
+    /// Those whose names or text may hold a secret. No copy is made of them.
     secret: BTreeMap<String, Option<FileStamp>>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 struct Looked {
     copy: Option<FileCopy>,
     stamp: Option<FileStamp>,
+    rights: Option<u32>,
+    /// It stood there before Git showed it, so it is not copied: the sum of its bytes.
+    stood: Option<String>,
 }
 
 impl Looked {
@@ -34,14 +40,29 @@ impl Looked {
         let is_known = |one: &Self| one.copy.as_ref().is_none_or(|copy| copy.hash.is_some());
         self.copy == other.copy && (is_known(self) || self.stamp == other.stamp)
     }
+
+    fn hash(&self) -> Option<&str> {
+        self.copy.as_ref()?.hash.as_deref()
+    }
 }
 
 /// What changed between two looks.
 #[derive(Debug, Default)]
 pub(crate) struct Changed {
     pub(crate) files: Vec<StepFile>,
+    /// Two names of one file on the disk, where nobody can say which of them went.
+    pub(crate) unsure: Vec<String>,
+    pub(crate) was_there: Vec<String>,
     pub(crate) secret_names: u64,
     pub(crate) from_git: u64,
+}
+
+impl Changed {
+    pub(crate) fn names(&self) -> impl Iterator<Item = &str> {
+        let files = self.files.iter().map(|file| &file.path);
+        let others = self.unsure.iter().chain(&self.was_there);
+        files.chain(others).map(String::as_str)
+    }
 }
 
 pub(crate) struct Looker<'a> {
@@ -50,14 +71,41 @@ pub(crate) struct Looker<'a> {
     pub(crate) is_withheld: &'a dyn Fn(&str) -> bool,
 }
 
-/// The copies of files that were not written since.
-pub(crate) type Known = HashMap<String, (FileStamp, FileCopy)>;
+/// What is remembered of the files of a worktree from look to look.
+#[derive(Default)]
+pub(crate) struct Known {
+    /// The copies of those that were not written since.
+    copies: HashMap<String, (FileStamp, FileCopy)>,
+    secrets: Secrets,
+}
 
-fn now_ns() -> i128 {
-    let since = SystemTime::now().duration_since(UNIX_EPOCH);
-    since.map_or(0, |since| {
-        i128::try_from(since.as_nanos()).unwrap_or(i128::MAX)
-    })
+/// A file on both sides.
+struct Side<'a> {
+    name: &'a str,
+    before: Looked,
+    after: Looked,
+}
+
+impl Side<'_> {
+    fn is_changed(&self) -> bool {
+        !self.before.is_as(&self.after)
+    }
+}
+
+/// Of a file that is not copied.
+fn not_copied(top: &Path, name: &str) -> Looked {
+    let stands = stands(top, name);
+    let (kind, sum) = match &stands {
+        Stands::NoFile => return Looked::default(),
+        Stands::NotRead { kind } => (*kind, String::new()),
+        Stands::File { kind, bytes } => (*kind, sha256_hex(bytes)),
+    };
+    Looked {
+        copy: Some(FileCopy { kind, hash: None }),
+        stamp: stamp(top, name),
+        rights: rights(top, name),
+        stood: Some(sum),
+    }
 }
 
 impl Looker<'_> {
@@ -73,140 +121,356 @@ impl Looker<'_> {
         })
     }
 
-    pub(crate) fn look(&self, top: &Path, known: &mut Known) -> Answer<Look> {
+    /// `before` is the look since which nobody but the calls that ran is known to have worked here.
+    pub(crate) fn look(&self, known: &mut Known, before: Option<&Look>) -> Answer<Look> {
+        let top = self.git.top;
+        let at = now_ms();
         let differs = self.git.differs()?;
         let mut files = BTreeMap::new();
         let mut secret = BTreeMap::new();
-        let mut copied: u64 = 0;
+        let mut to_read = Vec::new();
         for name in &differs.names {
-            let read_at = now_ns();
+            let read_at = now_nanoseconds();
             let now = stamp(top, name);
             if (self.is_withheld)(name) {
                 secret.insert(name.clone(), now);
                 continue;
             }
-            let copy = match (known.get(name), now) {
-                (Some((then, copy)), Some(now)) if *then == now => Some(copy.clone()),
-                _ if now.is_some_and(|now| copied + now.size() > MOST_OF_A_LOOK) => {
-                    self.copied(Stands::NotRead {
-                        kind: crate::files::FileKind::Plain,
-                    })?
+            let earlier = before.and_then(|before| before.files.get(name));
+            match (known.copies.get(name), now, earlier) {
+                (Some((then, copy)), Some(now), _) if *then == now => {
+                    let looked = Looked {
+                        copy: Some(copy.clone()),
+                        stamp: Some(now),
+                        rights: rights(top, name),
+                        stood: None,
+                    };
+                    files.insert(name.clone(), looked);
                 }
-                _ => {
-                    let stands = stands(top, name);
-                    if let Stands::File { bytes, .. } = &stands {
-                        copied += bytes.len() as u64;
-                    }
-                    self.copied(stands)?
+                (_, now, Some(earlier)) if earlier.stood.is_some() && earlier.stamp == now => {
+                    files.insert(name.clone(), earlier.clone());
                 }
+                _ => to_read.push((name, read_at, now)),
+            }
+        }
+        let stood = self.stood_unseen(before, &to_read)?;
+        if !to_read.is_empty() || !known.secrets.has_gathered() {
+            let names = differs.names.iter().cloned();
+            let head = differs.head.as_deref();
+            known
+                .secrets
+                .gather(&self.git, self.is_withheld, head, names)?;
+        }
+        let mut copied: u64 = 0;
+        for (name, read_at, now) in to_read {
+            if stood.contains(name.as_str()) {
+                files.insert(name.clone(), not_copied(top, name));
+                continue;
+            }
+            let is_too_much = now.is_some_and(|now| copied + now.size() > MOST_OF_A_LOOK);
+            let stands = if is_too_much {
+                Stands::NotRead {
+                    kind: FileKind::Plain,
+                }
+            } else {
+                stands(top, name)
             };
+            if let Stands::File { bytes, .. } = &stands {
+                if known.secrets.holds(bytes) {
+                    secret.insert(name.clone(), now);
+                    continue;
+                }
+                copied += bytes.len() as u64;
+            }
+            let copy = self.copied(stands)?;
             match (now, &copy) {
                 (Some(now), Some(copy))
                     if now.is_settled_at(read_at) && stamp(top, name) == Some(now) =>
                 {
-                    known.insert(name.clone(), (now, copy.clone()));
+                    known.copies.insert(name.clone(), (now, copy.clone()));
                 }
                 _ => {
-                    known.remove(name);
+                    known.copies.remove(name);
                 }
             }
-            files.insert(name.clone(), Looked { copy, stamp: now });
+            let looked = Looked {
+                copy,
+                stamp: now,
+                rights: rights(top, name),
+                stood: None,
+            };
+            files.insert(name.clone(), looked);
         }
-        known.retain(|name, _| differs.names.contains(name));
+        known.copies.retain(|name, _| files.contains_key(name));
         Ok(Look {
+            at,
             differs,
             files,
             secret,
         })
     }
 
-    /// `began` is when the first look was made, in milliseconds since 1970.
-    pub(crate) fn changed(&self, before: &Look, after: &Look, began: i64) -> Answer<Changed> {
+    /// Those that stood in the folder at the look before, where it did not show them: Git ignored them, or
+    /// they lay elsewhere. A file of the commit is none of them.
+    fn stood_unseen(
+        &self,
+        before: Option<&Look>,
+        names: &[(&String, i128, Option<FileStamp>)],
+    ) -> Answer<BTreeSet<String>> {
+        let Some(before) = before else {
+            return Ok(BTreeSet::new());
+        };
+        let names = names.iter().map(|(name, ..)| name.as_str());
+        let stood: BTreeSet<&str> = names
+            .filter(|name| before.has_no_file(name) != Some(false))
+            .filter(|name| stood_at(self.git.top, name, before.at))
+            .collect();
+        let clean = stood.iter().copied();
+        let clean: Vec<&str> = clean
+            .filter(|name| before.has_no_file(name).is_none())
+            .collect();
+        let committed = match &before.differs.head {
+            Some(head) if !clean.is_empty() => self.git.names_of(head, &clean)?,
+            _ => BTreeSet::new(),
+        };
+        let stood = stood.into_iter().filter(|name| !committed.contains(*name));
+        Ok(stood.map(str::to_owned).collect())
+    }
+
+    pub(crate) fn changed(
+        &self,
+        before: &Look,
+        after: &mut Look,
+        known: &mut Known,
+    ) -> Answer<Changed> {
         let mut found = Changed::default();
-        let names = before.secret.keys().chain(after.secret.keys());
-        let names: BTreeSet<&String> = names.collect();
-        found.secret_names = names
-            .into_iter()
+        let secret: BTreeSet<String> = before
+            .secret
+            .keys()
+            .chain(after.secret.keys())
+            .cloned()
+            .collect();
+        found.secret_names = secret
+            .iter()
             .filter(|name| before.secret.get(*name) != after.secret.get(*name))
             .count() as u64;
         let heads = (
             before.differs.head.as_deref(),
             after.differs.head.as_deref(),
         );
-        let mut names: BTreeSet<&str> = before
-            .files
-            .keys()
-            .chain(after.files.keys())
-            .map(String::as_str)
-            .collect();
         let between = match heads {
             (Some(one), Some(other)) if one != other => self.git.between(one, other)?,
             _ => BTreeSet::new(),
         };
-        let is_open = |name: &&String| !(self.is_withheld)(name);
-        names.extend(between.iter().filter(is_open).map(String::as_str));
-        let is_from_git = !between.is_empty() && self.is_from_git(before, after, began)?;
+        let is_open = |name: &&String| !secret.contains(*name) && !(self.is_withheld)(name);
+        let names = before.files.keys().chain(after.files.keys());
+        let mut names: BTreeSet<&str> = names
+            .chain(&between)
+            .filter(is_open)
+            .map(String::as_str)
+            .collect();
+        let is_from_git = !between.is_empty() && self.is_from_git(before, after)?;
         if is_from_git {
             let clean = |name: &&str| !after.files.contains_key(*name) && between.contains(*name);
             let came: BTreeSet<&str> = names.iter().copied().filter(clean).collect();
             found.from_git = came.len() as u64;
             names.retain(|name| !came.contains(name));
         }
-        let of_commit = |head: Option<&str>, look: &Look| {
-            let clean = |name: &&str| !look.files.contains_key(*name);
-            let asked: BTreeSet<&str> = names.iter().copied().filter(clean).collect();
-            match head {
-                Some(head) if !asked.is_empty() => self.git.as_checked_out(head, &asked),
-                _ => Ok(BTreeMap::new()),
-            }
-        };
-        // A file that came with a commit and was then changed began as that commit has it.
-        let mut old = of_commit(heads.0, before)?;
-        if is_from_git {
-            let changed: BTreeSet<&str> = names
-                .iter()
-                .copied()
-                .filter(|name| between.contains(*name))
-                .collect();
-            if let (Some(head), false) = (heads.1, changed.is_empty()) {
-                old.extend(self.git.as_checked_out(head, &changed)?);
-            }
+        if !between.is_empty() {
+            let differs = after.differs.names.iter().cloned();
+            known
+                .secrets
+                .gather(&self.git, self.is_withheld, heads.1, differs)?;
         }
-        let mut new = of_commit(heads.1, after)?;
-        for name in names {
-            let side =
-                |look: &Look, clean: &mut BTreeMap<String, Stands>, from_the_commit: bool| {
-                    let looked = look.files.get(name).filter(|_| !from_the_commit);
-                    looked.cloned().map_or_else(
-                        || {
-                            let copy = self.copied(clean.remove(name).unwrap_or(Stands::NoFile))?;
-                            Ok(Looked { copy, stamp: None })
-                        },
-                        Ok,
-                    )
-                };
-            let one = side(before, &mut old, is_from_git && between.contains(name))?;
-            let other = side(after, &mut new, false)?;
-            if !one.is_as(&other) {
-                found.files.push(StepFile {
-                    path: name.to_owned(),
-                    before: one.copy,
-                    after: other.copy,
-                });
+        let came = |name: &str| is_from_git && between.contains(name);
+        let sides = self.sides(before, after, &names, &came, &known.secrets)?;
+        found.secret_names += (names.len() - sides.len()) as u64;
+        let two_names = self.names_of_one_file(&sides);
+        let mut gone = self.gone(&sides);
+        let mut moved = Vec::new();
+        for (at, mut side) in sides.into_iter().enumerate() {
+            if !side.is_changed() {
+                continue;
             }
+            if two_names.contains(&at) {
+                found.unsure.push(side.name.to_owned());
+                continue;
+            }
+            if let Some(sum) = side.after.stood.take() {
+                // The agent moved it where a file with these very bytes is gone, and nobody's is lost.
+                let from = gone.iter().position(|gone| *gone == sum);
+                let copy = match (from, stands(self.git.top, side.name)) {
+                    (Some(_), stands @ Stands::File { .. }) => self.copied(stands)?,
+                    _ => None,
+                };
+                let is_same = copy
+                    .as_ref()
+                    .is_some_and(|copy| copy.hash.as_ref() == Some(&sum));
+                let (Some(from), true) = (from, is_same) else {
+                    found.was_there.push(side.name.to_owned());
+                    continue;
+                };
+                gone.swap_remove(from);
+                side.after.copy = copy;
+                moved.push((side.name.to_owned(), side.after.clone()));
+            }
+            let is_new = side.before.copy.is_none();
+            let made_folder = is_new.then(|| folder_made_since(self.git.top, side.name, before.at));
+            found.files.push(StepFile {
+                path: side.name.to_owned(),
+                before: side.before.copy,
+                after: side.after.copy,
+                rights: side.before.rights,
+                made_folder: made_folder.flatten(),
+            });
+        }
+        for (name, looked) in moved {
+            after.files.entry(name).and_modify(|one| *one = looked);
         }
         Ok(found)
     }
 
+    /// What each file was then and is now. Those that hold a secret are left out.
+    fn sides<'a>(
+        &self,
+        before: &Look,
+        after: &Look,
+        names: &BTreeSet<&'a str>,
+        came: &dyn Fn(&str) -> bool,
+        secrets: &Secrets,
+    ) -> Answer<Vec<Side<'a>>> {
+        let mut most = MOST_OF_A_LOOK;
+        let mut of_commit = |look: &Look, is_asked: &dyn Fn(&str) -> bool| {
+            let asked = names.iter().copied().filter(|name| is_asked(name));
+            let asked: BTreeSet<&str> = asked.collect();
+            match &look.differs.head {
+                Some(head) if !asked.is_empty() => self.git.as_checked_out(head, &asked, &mut most),
+                _ => Ok(BTreeMap::new()),
+            }
+        };
+        let mut old = of_commit(before, &|name| !before.files.contains_key(name))?;
+        // A file that came with a commit and was then changed began as that commit has it.
+        old.extend(of_commit(after, came)?);
+        let mut new = of_commit(after, &|name| !after.files.contains_key(name))?;
+        let mut sides = Vec::new();
+        for name in names.iter().copied() {
+            let (one, other) = (old.remove(name), new.remove(name));
+            let holds_a_secret = |stands: &Option<Stands>| {
+                let bytes = stands.as_ref().and_then(Stands::bytes);
+                bytes.is_some_and(|bytes| secrets.holds(bytes))
+            };
+            if holds_a_secret(&one) || holds_a_secret(&other) {
+                continue;
+            }
+            let earlier = before.files.get(name).filter(|_| !came(name));
+            let one = match earlier {
+                Some(looked) => looked.clone(),
+                None => self.committed(one)?,
+            };
+            let other = match after.files.get(name) {
+                Some(looked) => looked.clone(),
+                None => self.clean(name, before, &one, other)?,
+            };
+            sides.push(Side {
+                name,
+                before: one,
+                after: other,
+            });
+        }
+        Ok(sides)
+    }
+
+    fn committed(&self, stands: Option<Stands>) -> Answer<Looked> {
+        Ok(Looked {
+            copy: self.copied(stands.unwrap_or(Stands::NoFile))?,
+            ..Looked::default()
+        })
+    }
+
+    /// Of a file that Git finds as the commit has it, or does not show.
+    fn clean(
+        &self,
+        name: &str,
+        before: &Look,
+        one: &Looked,
+        stands: Option<Stands>,
+    ) -> Answer<Looked> {
+        let top = self.git.top;
+        if !matches!(stands, None | Some(Stands::NoFile)) {
+            let stood = one.copy.is_none() && stood_at(top, name, before.at);
+            return if stood {
+                Ok(not_copied(top, name))
+            } else {
+                self.committed(stands)
+            };
+        }
+        // Git ignores it by now, or it is gone.
+        let hidden = not_copied(top, name);
+        if hidden.copy.is_none() {
+            return Ok(hidden);
+        }
+        let is_same = match (one.hash(), &hidden.stood) {
+            (Some(hash), Some(sum)) => hash == sum,
+            _ => one.stamp == hidden.stamp,
+        };
+        Ok(if is_same {
+            one.clone()
+        } else {
+            Looked {
+                stood: None,
+                ..hidden
+            }
+        })
+    }
+
+    /// Where a disk takes two of the names for one file, and one of them came or went.
+    fn names_of_one_file(&self, sides: &[Side<'_>]) -> BTreeSet<usize> {
+        let mut by_file: HashMap<(u64, u64), Vec<usize>> = HashMap::new();
+        for (at, side) in sides.iter().enumerate() {
+            if let Some(stamp) = stamp(self.git.top, side.name) {
+                by_file.entry(stamp.identity()).or_default().push(at);
+            }
+        }
+        let comes_or_goes = |at: &usize| {
+            let side = sides.get(*at);
+            side.is_some_and(|side| side.before.copy.is_none() || side.after.copy.is_none())
+        };
+        by_file
+            .into_values()
+            .filter(|names| names.len() > 1 && names.iter().any(comes_or_goes))
+            .flatten()
+            .collect()
+    }
+
+    /// The bytes of the files that are gone from the disk.
+    fn gone(&self, sides: &[Side<'_>]) -> Vec<String> {
+        let gone = sides
+            .iter()
+            .filter(|side| side.after.copy.is_none() && stamp(self.git.top, side.name).is_none());
+        gone.filter_map(|side| Some(side.before.hash()?.to_owned()))
+            .collect()
+    }
+
     /// Whether the commit it stands at now was not made in the meantime alone: a pull, a merge, a switch.
-    fn is_from_git(&self, before: &Look, after: &Look, began: i64) -> Answer<bool> {
+    fn is_from_git(&self, before: &Look, after: &Look) -> Answer<bool> {
         let (Some(one), Some(other)) = (&before.differs.head, &after.differs.head) else {
             return Ok(false);
         };
         // Git tells the time of a commit in whole seconds.
-        let began = began.div_euclid(1_000);
+        let began = before.at.div_euclid(1_000);
         let has_switched = before.differs.branch != after.differs.branch;
         Ok(self.git.brought_others(one, other, began)?
             || (has_switched && self.git.made_at(other)? < began))
+    }
+}
+
+impl Look {
+    /// Whether the name differed and had no file. `None` for one that did not differ, and then the commit
+    /// says it.
+    fn has_no_file(&self, name: &str) -> Option<bool> {
+        if self.secret.contains_key(name) {
+            return Some(false);
+        }
+        Some(self.files.get(name)?.copy.is_none())
     }
 }

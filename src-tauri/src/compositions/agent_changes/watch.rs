@@ -3,10 +3,12 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::SystemTime;
 
 use agent_steps::{CallWrites, StepDesk, WatchedTalk};
 use agent_talk::program::ToolCall;
 use agent_talk::{RunsOn, TurnLimit, WhyNoUndo};
+use confined_files::epoch_milliseconds;
 use started_work::{StartedWork, WatchesCalls};
 use terminal_host::{
     CallEnd, CallToJudge, FileToWrite, Goes, Judged, JudgesCalls, KeepsTurns, Leaves, MayWrite,
@@ -139,7 +141,10 @@ impl KeepsTurns for KeepsSteps {
             self.talk.before(call, writes);
         }
         self.desk.looks_ahead(&self.folder);
-        Ok(self.talk.asked(now_ms()).to_string())
+        Ok(self
+            .talk
+            .asked(epoch_milliseconds(SystemTime::now()))
+            .to_string())
     }
 
     fn before_a_write(&mut self, call: &str, writes: &MayWrite) {
@@ -156,9 +161,18 @@ impl KeepsTurns for KeepsSteps {
         self.talk.went_without(call);
     }
 
+    fn asks(&mut self, call: Option<&str>) {
+        self.talk.asks(call);
+    }
+
+    fn goes_on(&mut self, call: &str, answered: Option<SystemTime>) {
+        self.talk
+            .goes_on(Some(call), answered.map(epoch_milliseconds));
+    }
+
     fn never_ran(&mut self, call: &str) {
         self.open.remove(call);
-        self.talk.ended(call);
+        self.talk.never_ran(call);
     }
 
     fn ended(&mut self, call: &ToolCall, _: CallEnd) {
@@ -171,10 +185,6 @@ impl KeepsTurns for KeepsSteps {
     fn end(&mut self) {
         self.talk.ends();
     }
-}
-
-fn now_ms() -> i64 {
-    confined_files::epoch_milliseconds(std::time::SystemTime::now())
 }
 
 #[cfg(test)]

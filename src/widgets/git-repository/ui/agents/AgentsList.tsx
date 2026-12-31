@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from "react";
+import { useMemo, useRef, type ReactNode } from "react";
 
 import type { ChangedByRequest, TakenBackAtOnce } from "@/shared/contract/agent-changes";
 import { cn } from "@/shared/lib/cn";
@@ -19,7 +19,8 @@ export function AgentsList({ groups, by, takenBack, open, onOpen, onBringBack }:
   onOpen: (key: string) => void;
   onBringBack: (one: TakenBackAtOnce) => void;
 }) {
-  const words = useAgentsWords();
+  const requests = useMemo(() => groups.flatMap((group) => group.requests), [groups]);
+  const words = useAgentsWords(requests);
   const { t } = words;
   const listRef = useRef<HTMLDivElement | null>(null);
   const count = groups.reduce((sum, { requests }) => sum + 1 + requests.length, takenBack.length);
@@ -58,7 +59,7 @@ export function AgentsList({ groups, by, takenBack, open, onOpen, onBringBack }:
             {group.requests.map((request) => (
               <li key={request.id}>
                 {row(request.id, () => onOpen(request.id), "pl-6 text-[color:var(--color-text-secondary)]", <>
-                  <span className="min-w-0 flex-1 truncate">{by === "agent" ? words.when(request.askedAt) : `${words.when(request.askedAt)} ${words.agent(request.agent)}`}</span>
+                  <span className="min-w-0 flex-1 truncate">{by === "agent" ? words.askedAt(request) : `${words.askedAt(request)} ${words.agent(request.agent)}`}</span>
                   {beside([request])}
                 </>)}
               </li>

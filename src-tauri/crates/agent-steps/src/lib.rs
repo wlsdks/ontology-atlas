@@ -17,6 +17,7 @@ mod files;
 mod git;
 mod looks;
 mod merge;
+mod secrets;
 mod step;
 mod step_log;
 mod take_back;
@@ -24,7 +25,7 @@ mod take_back;
 pub use desk::{CallWrites, Settings, StepDesk, WatchedTalk};
 pub use files::{FileKind, MOST_OF_A_FILE};
 pub use step::{FileCopy, OfRequest, Step, StepFile, StepId, Untold, What};
-pub use step_log::{KEEP_FOR_DAYS, MOST_KEPT};
+pub use step_log::{KEEP_FOR_DAYS, Limits, MOST_KEPT};
 pub use take_back::{
     Becomes, NoPlan, Plan, PlannedFile, Standing, TakenBack, TakenFile, WhyLeft, WhyNotTaken,
 };

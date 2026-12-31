@@ -1,0 +1,137 @@
+//! A practice repository with the real Git. Scripts stand in for the agents.
+
+#![expect(
+    clippy::unwrap_used,
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "a test fails by panicking and plays the agents with a shell"
+)]
+#![allow(dead_code, reason = "not every file of tests plays all of it")]
+
+use std::collections::HashSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::Arc;
+
+use agent_steps::{
+    Becomes, CallWrites, Limits, Plan, Settings, Step, StepDesk, StepId, TakenBack, WatchedTalk,
+    WhyLeft,
+};
+use tempfile::TempDir;
+use uuid::Uuid;
+
+pub struct Practice {
+    pub root: TempDir,
+    pub desk: Arc<StepDesk>,
+}
+
+pub fn lines(name: &str) -> String {
+    (1..=40).map(|at| format!("{name} line {at}\n")).collect()
+}
+
+pub fn sh(folder: &Path, script: &str) -> String {
+    let ended = Command::new("sh")
+        .args(["-ec", script])
+        .current_dir(folder)
+        .output();
+    let ended = ended.unwrap();
+    let said = String::from_utf8_lossy(&ended.stderr);
+    assert!(ended.status.success(), "{script}: {said}");
+    String::from_utf8(ended.stdout).unwrap()
+}
+
+/// Changes line `at` of a file as a command does.
+pub fn over(file: &str, at: usize, word: &str) -> String {
+    format!("sed 's/line {at}$/line {at} {word}/' {file} > x.tmp; cat x.tmp > {file}; rm x.tmp")
+}
+
+pub fn desk_in(root: &Path) -> Arc<StepDesk> {
+    desk_with(root, Limits::default())
+}
+
+pub fn desk_with(root: &Path, limits: Limits) -> Arc<StepDesk> {
+    Arc::new(StepDesk::new(Settings {
+        folder: root.join("kept"),
+        indexes: root.join("indexes"),
+        environment: || std::env::vars_os().collect(),
+        is_withheld: |name| name.contains(".env") || name.ends_with(".key"),
+        limits,
+    }))
+}
+
+impl Practice {
+    pub fn new() -> Self {
+        let root = tempfile::tempdir().unwrap();
+        let shop = root.path().join("shop");
+        test_git_settings::repository(&shop, &test_git_settings::TESTER);
+        for name in ["a.txt", "b.txt", "deep/c.txt"] {
+            fs::create_dir_all(shop.join("deep")).unwrap();
+            fs::write(shop.join(name), lines(name)).unwrap();
+        }
+        fs::write(shop.join("run.sh"), "echo hi\n").unwrap();
+        fs::write(shop.join(".gitignore"), "out/\n").unwrap();
+        sh(
+            &shop,
+            "git add -A; GIT_COMMITTER_DATE='2020-01-01T00:00:00Z' git commit -qm start",
+        );
+        let desk = desk_in(root.path());
+        Self { root, desk }
+    }
+
+    pub fn shop(&self) -> PathBuf {
+        self.root.path().join("shop")
+    }
+
+    pub fn agent(&self, name: &str, folder: &Path) -> WatchedTalk {
+        self.desk.watches(Uuid::new_v4(), name, folder)
+    }
+
+    pub fn steps(&self) -> Vec<Step> {
+        self.desk.steps(&self.shop().join(".git"))
+    }
+
+    pub fn of(&self, agent: &str) -> HashSet<StepId> {
+        let steps = self.steps().into_iter();
+        let ours = steps.filter(|step| step.of().is_some_and(|of| of.agent == agent));
+        ours.map(|step| step.id).collect()
+    }
+
+    pub fn plan(&self, picked: &HashSet<StepId>) -> Plan {
+        self.desk.plan(&self.shop(), picked).unwrap()
+    }
+
+    pub fn take(&self, picked: &HashSet<StepId>) -> TakenBack {
+        self.desk.take_back(&self.plan(picked)).unwrap()
+    }
+
+    pub fn text(&self, name: &str) -> String {
+        fs::read_to_string(self.shop().join(name)).unwrap()
+    }
+
+    pub fn status(&self) -> String {
+        sh(&self.shop(), "git status --porcelain --untracked-files=all")
+    }
+}
+
+pub fn runs(agent: &WatchedTalk, folder: &Path, script: &str) {
+    let call = Uuid::new_v4().to_string();
+    agent.before(&call, &CallWrites::Anything);
+    sh(folder, script);
+    agent.ended(&call);
+}
+
+pub fn left(plan: &Plan) -> Vec<(&str, &WhyLeft)> {
+    let left = plan.files.iter().filter_map(|file| match &file.becomes {
+        Becomes::Left(why) => Some((&*file.path, why)),
+        _ => None,
+    });
+    left.collect()
+}
+
+/// The one file that holds the steps of the shop.
+pub fn step_file(practice: &Practice) -> PathBuf {
+    let kept = fs::read_dir(practice.root.path().join("kept")).unwrap();
+    let mut files = kept.map(|entry| entry.unwrap().path().join("steps.jsonl"));
+    files.find(|file| file.is_file()).unwrap()
+}

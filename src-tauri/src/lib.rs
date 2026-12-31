@@ -1353,6 +1353,7 @@ pub fn run() {
                             indexes: cache.join("agent-steps-indexes"),
                             environment: STARTED_WORK.environment,
                             is_withheld,
+                            limits: agent_steps::Limits::default(),
                         },
                     );
                     compositions::agent_changes::watch_from_now_on(

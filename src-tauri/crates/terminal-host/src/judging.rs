@@ -3,6 +3,7 @@
 
 use std::fmt;
 use std::sync::Arc;
+use std::time::SystemTime;
 
 use agent_talk::program::ToolCall;
 use agent_talk::{RunsOn, TurnLimit, WhyHeldBack, WhyNoUndo, WriteNote, WrittenBy};
@@ -173,6 +174,12 @@ pub trait KeepsTurns: Send {
     fn went_meanwhile(&mut self, _call: &str) {}
     /// The same of a call that nobody could wait for.
     fn may_have_written(&mut self, call: &str, writes: &MayWrite);
+    /// The person is asked whether `call` may run, and until they answer it writes nothing. `None` where nobody
+    /// can say which call it is.
+    fn asks(&mut self, _call: Option<&str>) {}
+    /// They let `call` go. Without `answered` it waits until this returns. With it they pressed a key in the
+    /// terminal then, and it may run already.
+    fn goes_on(&mut self, _call: &str, _answered: Option<SystemTime>) {}
     /// The program or Atlas refused `call`, as far as was said.
     fn never_ran(&mut self, call: &str);
     fn ended(&mut self, call: &ToolCall, how: CallEnd);

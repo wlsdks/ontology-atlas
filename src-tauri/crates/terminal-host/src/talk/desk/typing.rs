@@ -53,6 +53,8 @@ const MISSING_FOR: Duration = Duration::from_millis(50);
 const PASTE: (&str, &str) = ("\x1b[200~", "\x1b[201~");
 const RETURN: &str = "\r";
 const ESCAPE: &str = "\x1b";
+/// It opens a line for more words beside an answer.
+const TAB: &str = "\t";
 
 /// Whether the input line is seen to hold nothing.
 pub(crate) type LineWatch = Box<dyn Fn() -> bool + Send>;
@@ -354,6 +356,12 @@ impl HookDoor {
             self.leave_to_the_terminal();
         }
         let mut door = locked(&self.door);
+        if is_of_the_person && text != ESCAPE && text != TAB {
+            // Before the program has it.
+            if let Some(keeper) = &door.keeper {
+                keeper.may_be_answered();
+            }
+        }
         if is_of_the_person || is_a_move(text) {
             door.typing.keys += 1;
             door.typing.last_key = Some(Instant::now());

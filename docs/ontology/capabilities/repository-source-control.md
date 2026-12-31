@@ -29,7 +29,7 @@ A commit takes each file as it was shown or none: a file that changed since then
 - Finishing or aborting a merge that stopped on a conflict; it is not finished while a file still holds conflict marks (`src-tauri/crates/stopped-merge/src/merge_stop/finish.rs:L25-L34`).
 
 ## Taking back what agents changed
-What each request to an agent of a started task changed is kept for a while, listed by ticket, task or agent, and taken back alone by a merge of each file (`src-tauri/crates/agent-steps/src/take_back.rs`). A file whose lines changed again since then stays and is named. Nothing is committed.
+What each request to an agent of a started task changed is kept for a while, listed by ticket, task or agent, and taken back alone by a merge of each file (`src-tauri/crates/agent-steps/src/take_back.rs`). A file whose lines changed again since then stays and is named, and so does one that nobody can say the agent wrote. The person's own saves during a command of the agent count as its change. Nothing is committed.
 
 ## Excludes
 - Reading the changes by concept: `capabilities/vault-git-history`.

@@ -152,6 +152,15 @@ impl KeepsTurns for Kept {
         self.did(format!("may have written {call}"));
     }
 
+    fn asks(&mut self, call: Option<&str>) {
+        self.did(format!("asks {}", call.unwrap_or("about one")));
+    }
+
+    fn goes_on(&mut self, call: &str, answered: Option<SystemTime>) {
+        let how = answered.map_or("waits and", |_| "is let go and");
+        self.did(format!("{call} {how} goes on"));
+    }
+
     fn never_ran(&mut self, call: &str) {
         self.did(format!("never ran {call}"));
     }
@@ -751,7 +760,12 @@ fn a_question_that_cannot_be_read_is_told_as_one_of_the_terminal() {
         until("told", || {
             scene.talk.lock().unwrap().view().stands == TalkStanding::AsksElsewhere
         });
-        assert_eq!(scene.did(), ["begin", "before a"], "it is no call to judge");
+        let did = scene.did();
+        assert_eq!(
+            did,
+            ["begin", "before a", "asks about one"],
+            "it is no call to judge"
+        );
     }
 }
 
@@ -1012,4 +1026,65 @@ fn the_judge_knows_of_a_call_that_the_person_lets_go_before_the_agent_does() {
     assert_eq!(scene.door().answer(order), Arrived::Sent);
     assert!(heard(&told).is_empty(), "nobody knows of which call it is");
     said(hook);
+}
+
+/// The question about `call`, whose id only the call itself has.
+fn asks_about(call: &Value) -> Value {
+    let mut asks = call.clone();
+    asks["hook_event_name"] = json!("PermissionRequest");
+    asks.as_object_mut().unwrap().remove("tool_use_id");
+    asks
+}
+
+/// `end` is what becomes of the question.
+fn asked_about_a_write(end: impl FnOnce(&Scene, Child)) -> Vec<String> {
+    let scene = Scene::new(ByName {
+        never_says_no: true,
+        ..ByName::default()
+    });
+    scene.prompt("write");
+    let write = call("a", "Write");
+    scene.tells(&write);
+    until("its step", || scene.step("a").is_some());
+    let hook = scene.starts(&asks_about(&write));
+    asked(&scene);
+    until("asked", || scene.did().len() == 3);
+    end(&scene, hook);
+    until("told", || scene.did().len() == 4);
+    let did = scene.did();
+    assert_eq!(did[..3], ["begin", "before a", "asks a"]);
+    did
+}
+
+#[test]
+fn whoever_keeps_the_turn_hears_what_became_of_a_question_before_the_agent_does() {
+    let did = asked_about_a_write(|scene, hook| {
+        let right = RightToAnswer::of(asked(scene));
+        let leave = Leave::Once;
+        let order = Order::LetGo {
+            right,
+            leave,
+            noted: (),
+        };
+        assert_eq!(scene.door().answer(order), Arrived::Sent);
+        assert_eq!(scene.did().last().unwrap(), "a waits and goes on");
+        assert!(said(hook).is_some());
+    });
+    assert_eq!(did[3], "a waits and goes on");
+
+    let did = asked_about_a_write(|scene, hook| {
+        let right = RightToAnswer::of(asked(scene));
+        let reason = String::new();
+        scene.door().answer(Order::<()>::Refuse { right, reason });
+        assert!(said(hook).is_some());
+    });
+    assert_eq!(did[3], "never ran a");
+
+    let did = asked_about_a_write(|scene, _| {
+        // An arrow, words beside an answer and a way out of them answer nothing.
+        for key in ["\x1b[B", "\t", "\x1b", "1", "\r"] {
+            scene.door().passes(key, || ());
+        }
+    });
+    assert_eq!(did[3], "a is let go and goes on");
 }

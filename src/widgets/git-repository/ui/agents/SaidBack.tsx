@@ -9,12 +9,13 @@ import { useAgentsWords } from "./use-agents-words";
 export function SaidBack({ said, onReturn, onClose }: { said: Said; onReturn: () => void; onClose: () => void }) {
   const { t } = useAgentsWords();
   const failureOf = useFailureLookup();
-  const { files, moved, failures, isUnknown, bringsBack, ids } = said;
+  const { files, moved, stagedApart, failures, isUnknown, bringsBack, ids } = said;
   const lines = [
     ...(isUnknown ? [t("said.unknown")] : []),
     ...(moved.length > 0 ? [t("said.moved", { count: moved.length, names: moved.slice(0, 3).join(", ") })] : []),
     ...new Set(failures.map(({ code }) => failureOf(code) ?? t("ask.refusedBody"))),
     ...(files > 0 ? [t("said.notCommitted")] : []),
+    ...(stagedApart.length > 0 ? [t("said.stagedApart", { count: stagedApart.length, names: stagedApart.slice(0, 3).join(", ") })] : []),
   ];
   return (
     <NoticeCard

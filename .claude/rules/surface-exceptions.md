@@ -339,14 +339,14 @@ Built (`docs/specs/2026-12-31-undo-by-agent-task-and-ticket.md`):
 
 | | |
 |---|---|
-| Read | in the worktree of a task Atlas started, before and after each call of its agent that may write: `git status`, and the bytes of each file that differs from `HEAD`, 8 MB at most; `git diff` between two commits a call moved between; never a file Git ignores, nor the text of one whose name may hold a secret |
-| When | while that agent runs, told by the hook of its own calls; a look ahead as it starts and at each message. It waits 1.8 s at most and says no to no call |
-| Keep | `<app data>/agent-steps/<hash of the Git folder>/`: each changed file as it was and as it became, the task's id, the agent's command, the request's id and time, the branch; none of the person's words. 14 days, 1 GiB a repository; gone with the folder's row or with Clear all |
+| Read | in the worktree of a task Atlas started, before and after each call of its agent that may write: `git status`, and the bytes of each file that differs from `HEAD`, 8 MB at most; `git diff` between two commits a call moved between; the names Git ignores; the text of one whose name may hold a secret, in memory alone, to know that text under another name |
+| When | while that agent runs, told by the hook of its own calls; a look ahead as it starts and at each message. It waits 1.8 s at most, again when the person answers a question about a call, and says no to no call; three slow looks and it rests for five minutes |
+| Keep | `<app data>/agent-steps/<hash of the Git folder>/`: each changed file as it was and as it became, the task's id, the agent's command, the request's id and time, the branch; the rights of one that goes, where the repository lies; none of the person's words. 14 days, 1 GiB a repository, also while the app stays open; gone with the folder's row or with Clear all |
 | Run | on a press alone: `git merge-file -p` in a private folder below the same place, gone with the merge |
-| Write | on that press, the files that were shown, in a worktree Git lists for a granted repository, each only while it is as it was shown; no index, commit or branch |
-| Never | a hook that holds a call back; a path through a link; a file whose same lines somebody else changed since; the copies read as the ontology or sent |
-| Not proved | Claude Code's own hook on macOS with this; an agent that Atlas did not start is not seen |
-| Gate | `src-tauri/crates/agent-steps/tests/practice.rs`; `src-tauri/src/compositions/agent_changes/` |
+| Write | on that press, the files that were shown, in a worktree Git lists for a granted repository, each only while it is as it was shown, once the step is written down; no index, commit or branch |
+| Never | a hook that holds a call back; a path through a link; a file whose same lines somebody else changed since; a copy of a secret-named file, of one with its text, of one Git ignores or showed only after a call; the copies read as the ontology or sent |
+| Not proved | Claude Code's own hook on macOS with this; an agent that Atlas did not start, as one opened in a tab, is not seen |
+| Gate | `src-tauri/crates/agent-steps/tests/`; `src-tauri/src/compositions/agent_changes/` |
 | Record | `d5f9a9e0` |
 
 Copies of another folder, for longer, or an act without a press needs a record.
