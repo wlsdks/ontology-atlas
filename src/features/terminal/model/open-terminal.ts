@@ -70,6 +70,8 @@ export interface OpenTerminal {
    * the program, and a second tap of Enter or Escape does so only where the person came on purpose.
    */
   focus(move?: KeyboardMove): void;
+  /** A focus still to come is not taken: the person went on where the keyboard is. */
+  forgoFocus(): void;
   /** `null` until the terminal is drawn. */
   grid(): TerminalGrid | null;
   /** Hears of each new size of the rows or their number; the answer stops it. */
@@ -409,6 +411,9 @@ export function openTerminal(link: TerminalLink, looks: LookSource = keptLook): 
     focus(move = {}) {
       if (terminal.element?.isConnected) focusNow(move);
       else wantsFocus = { move, before: document.activeElement };
+    },
+    forgoFocus() {
+      wantsFocus = null;
     },
     grid,
     onGrid(listener) {
