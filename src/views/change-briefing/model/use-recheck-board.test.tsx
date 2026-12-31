@@ -38,7 +38,7 @@ vi.mock('@/shared/lib/git/tauri-recheck', () => ({
 
 const stale = vi.hoisted(() => ({ notes: new Map<string, object>(), isRead: true }));
 vi.mock('./use-stale-notes', () => ({ useStaleNotes: (isNeeded: boolean) => (isNeeded ? stale : { notes: null, isRead: false }) }));
-vi.mock('@/shared/lib/open-vault/git-look', () => ({ lookAtGitAgain: git.look, useGitLook: () => branch.look }));
+vi.mock('@/shared/lib/open-vault/git-look', () => ({ lookAtGitAgain: git.look, useGitLook: () => branch.look, isPastLook: (asked: number) => asked !== branch.look }));
 
 const turn = vi.hoisted(() => ({ wait: null as unknown }));
 vi.mock('@/shared/lib/git/repository/turn-wait', () => ({ useTurnWait: () => turn.wait }));

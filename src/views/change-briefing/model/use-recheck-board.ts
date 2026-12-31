@@ -4,7 +4,7 @@ import type { VaultDoc } from '@/entities/docs-vault';
 import { ownWrite, useLocalVaultActions, useLocalVaultState, useVaultSessionIdentityScope } from '@/entities/vault-session';
 import type { useReviewMark } from '@/entities/vault-session';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
-import { lookAtGitAgain, useGitLook } from '@/shared/lib/open-vault/git-look';
+import { isPastLook, lookAtGitAgain, useGitLook } from '@/shared/lib/open-vault/git-look';
 import { holdFor } from '@/shared/lib/scheduling/delays';
 import { gitRecheckCauses, gitRecheckCommit, gitRecheckState, gitRecheckUndo, gitUncommittedPaths, type RecheckGitState } from '@/shared/lib/git/tauri-recheck';
 import { readTauriVaultText } from '@/shared/lib/vault-folder/native-vault/tauri-vault-files';
@@ -259,7 +259,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   const canMark = useMemo(() => recheck.groups.some((group) => group.rows.some(canMarkStillTrue)), [recheck]);
   // A branch switched outside Atlas is found by the next look at Git, which the window's return makes.
   useEffect(() => {
-    if (!bridge || !canMark) return;
+    if (!bridge || !canMark || isPastLook(look)) return;
     let live = true;
     // Unanswered, the last answer stands, and a press asks Git again before it commits.
     void bridge.state().then((state) => {
@@ -274,7 +274,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   const markable = useMemo(() => (markableNames === '' ? [] : markableNames.split('\0')), [markableNames]);
   const [uncommitted, setUncommitted] = useState(NO_SLUGS);
   useEffect(() => {
-    if (!bridge || markable.length === 0) return;
+    if (!bridge || markable.length === 0 || isPastLook(look)) return;
     let live = true;
     // Unanswered, the last answer stands, and a press asks Git again before it commits.
     bridge.uncommitted(markable.map(documentPath)).then((paths) => {
@@ -289,7 +289,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
   // A list that still names a settled row is older than its mark, or read on a branch without it. A
   // reading equal to the last one changes nothing here, so each look at Git asks again.
   useEffect(() => {
-    if (!bridge || doubted.length === 0) return;
+    if (!bridge || doubted.length === 0 || isPastLook(look)) return;
     let live = true;
     standingOf(bridge, doubted).then((found) => {
       const unmarked = new Map([...found].filter(([, { part }]) => part.isListed));

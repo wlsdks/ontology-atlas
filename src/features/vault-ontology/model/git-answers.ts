@@ -2,7 +2,7 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react';
 
 import { heldFolderOf, useLocalVault } from '@/entities/vault-session';
 import { failureCodeOf } from '@/shared/lib/failures/failure-code';
-import { useGitLook } from '@/shared/lib/open-vault/git-look';
+import { isPastLook, useGitLook } from '@/shared/lib/open-vault/git-look';
 import type { OpenVaultIdentity } from '@/shared/lib/open-vault/open-vault-protocol';
 import { isOutdatedCode } from '@/shared/lib/open-vault/use-held-answer';
 import { selectOpenVaultHandle } from '@/shared/lib/vault-folder/select-open-vault-handle';
@@ -136,7 +136,7 @@ export function useGitAnswer<Value>(question: GitQuestion<Value> | null): GitAns
 
   useEffect(() => {
     // Git refuses a folder that is not there, which would take away what it said while it was.
-    if (question && folder && at && !folderGone) ask(slotOf(root, question.key), question, at, look, folder);
+    if (question && folder && at && !folderGone && !isPastLook(look)) ask(slotOf(root, question.key), question, at, look, folder);
   }, [question, root, folder, at, look, folderGone]);
 
   const subscribe = useCallback(
