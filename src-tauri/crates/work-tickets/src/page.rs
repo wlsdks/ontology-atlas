@@ -115,8 +115,11 @@ impl Page {
     }
 
     fn key_at(&self, wanted: &str) -> Option<usize> {
-        self.keys()
-            .find_map(|(at, key, _)| (key == wanted).then_some(at))
+        let mut keys = (1..self.lines.len()).take_while(|at| self.line(*at) != FENCE);
+        keys.find(|at| {
+            let value = self.line(*at).strip_prefix(wanted);
+            value.is_some_and(|value| value.starts_with(':'))
+        })
     }
 
     /// The value of a key, none where it is empty.

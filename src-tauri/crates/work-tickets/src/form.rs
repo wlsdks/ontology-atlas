@@ -139,6 +139,13 @@ fn ticket_of(number: TicketNumber, page: &Page) -> Option<Ticket> {
         commit,
         at: moment("landed_at"),
     });
+    let mut has_unread_place = false;
+    let may_change = page.items("may_change").filter_map(|it| {
+        let place = Scope::of(&it);
+        has_unread_place |= place.is_none() && !it.trim().is_empty();
+        place
+    });
+    let may_change = may_change.collect();
     let mut ticket = Ticket {
         number,
         id: page.value("id")?,
@@ -167,9 +174,8 @@ fn ticket_of(number: TicketNumber, page: &Page) -> Option<Ticket> {
             .filter_map(|it| LeftLine::parse(it))
             .collect(),
         mends: mends_of(page),
-        may_change: scopes("may_change"),
-        has_unread_place: (page.list("may_change").iter())
-            .any(|it| !it.trim().is_empty() && Scope::of(it).is_none()),
+        may_change,
+        has_unread_place,
         must_not_change: scopes("must_not_change"),
         concept_uids: Vec::new(),
         title: page.title(),
