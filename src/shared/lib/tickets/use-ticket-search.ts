@@ -30,7 +30,7 @@ export function useTicketSearch(repositoryPath: string, text: string, map: Asked
   const [found, setFound] = useState<Found>({ ...NOTHING, of: '' });
   const ask = useCallback((skip: number) => call('tickets_search', { repositoryPath, text: settled, skip, map: steadyMap }).then((reply) => (before: Found): Found => {
     const kept = before.of === settled ? before.rows : null;
-    if (reply.kind === 'failed' || reply.value.kind === 'unread') return { ...NOTHING, rows: kept, hasFailed: true, of: settled };
+    if (reply.kind === 'failed' || reply.value.kind !== 'read') return { ...NOTHING, rows: kept, hasFailed: true, of: settled };
     const { rows, hasMore, isStillReading } = reply.value;
     return { rows: skip > 0 && kept ? [...kept.slice(0, skip), ...rows] : rows, hasMore, isStillReading, hasFailed: false, of: settled };
   }), [repositoryPath, settled, steadyMap]);

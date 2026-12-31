@@ -166,6 +166,17 @@ fn the_app_and_an_agent_name_a_renamed_concept_as_the_map_does() {
         let found = shop.told::<TicketsSearch>(asked);
         assert_eq!(found["rows"][0]["row"]["places"], places, "{words}");
     }
+    assert_eq!(numbers_about(&shop, PAY), ["T-1"]);
+    assert_eq!(numbers_about(&shop, OLD), [""; 0]);
+}
+
+/// The tickets that are about the concept `slug` as the map has it now.
+fn numbers_about(shop: &Shop, slug: &str) -> Vec<String> {
+    let part = json!({ "kind": "concept", "slug": slug, "map": held_map() });
+    let told = shop.told::<TicketsSearch>(json!({ "text": "", "skip": 0, "part": part }));
+    let rows = told["rows"].as_array().unwrap().iter();
+    let numbers = rows.map(|read| read["row"]["number"].as_str().unwrap().to_string());
+    numbers.collect()
 }
 
 #[test]
@@ -180,6 +191,7 @@ fn a_merge_leads_a_ticket_to_the_concept_that_took_the_other_in() {
     asked["expected_revision"] = seen["fromRevision"].clone();
     server.gets("merge_concepts", &asked);
     assert_eq!(listed(&shop)["places"], json!([concept(into)]));
+    assert_eq!(numbers_about(&shop, into), ["T-1"]);
     assert_eq!(server.place(), into);
 }
 
@@ -191,6 +203,8 @@ fn another_concept_under_the_old_name_is_not_the_one_the_ticket_meant() {
     server.renames(OLD, PAY);
     server.renames("capabilities/coins", OLD);
     assert_eq!(listed(&shop)["places"], json!([concept(PAY)]));
+    assert_eq!(numbers_about(&shop, OLD), [""; 0]);
+    assert_eq!(numbers_about(&shop, PAY), ["T-1"]);
     assert_eq!(server.place(), PAY);
 }
 

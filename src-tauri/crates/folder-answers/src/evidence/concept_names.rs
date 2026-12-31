@@ -85,6 +85,12 @@ impl ConceptNames {
         (leads_to != Some(note)).then_some(&**note)
     }
 
+    /// The document of the concept `slug` leads to, by its file's name or by the slug it states; `None` too
+    /// where two state the same.
+    pub fn note_of(&self, slug: &str) -> Option<&str> {
+        self.notes.get(slug)?.as_deref()
+    }
+
     /// The uid of the concept `slug` leads to; `None` too where another concept has the same.
     pub fn uid_of(&self, slug: &str) -> Option<&str> {
         let note = self.notes.get(slug)?.as_ref()?;

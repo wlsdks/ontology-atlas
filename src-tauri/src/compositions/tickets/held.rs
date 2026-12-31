@@ -39,6 +39,10 @@ impl Read {
             Self::Newer | Self::Damaged => None,
         }
     }
+
+    pub(super) fn is_unfinished(&self) -> bool {
+        self.ticket().is_some_and(|ticket| ticket.landed.is_none())
+    }
 }
 
 /// Past [`NEWEST`] only those whose work was not seen in main stay in memory.
@@ -46,10 +50,6 @@ impl Read {
 pub(super) struct Held {
     read: BTreeMap<TicketNumber, (Option<FileMark>, Read)>,
     has_read_older: bool,
-}
-
-fn is_unfinished(read: &Read) -> bool {
-    read.ticket().is_some_and(|ticket| ticket.landed.is_none())
 }
 
 impl Held {
@@ -84,7 +84,7 @@ impl Held {
                 Some((of, read)) if of == mark && mark.is_some() => Some(read),
                 _ => Read::of(store, *number),
             };
-            if let Some(read) = now.filter(|read| is_newest(at) || is_unfinished(read)) {
+            if let Some(read) = now.filter(|read| is_newest(at) || read.is_unfinished()) {
                 self.read.insert(*number, (mark, read));
             }
         }
@@ -93,7 +93,7 @@ impl Held {
     /// Reads those past the newest once, which takes as long as there are many. Answers whether it did.
     pub(super) fn read_older(&mut self, numbers: &[TicketNumber], read: Vec<(TicketNumber, Read)>) {
         for (number, one) in read {
-            if numbers.contains(&number) && is_unfinished(&one) {
+            if numbers.contains(&number) && one.is_unfinished() {
                 self.read.entry(number).or_insert((None, one));
             }
         }
