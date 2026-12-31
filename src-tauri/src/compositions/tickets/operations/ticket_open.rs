@@ -378,11 +378,7 @@ impl Fetches<TicketOpen> for Reads {
         let folder = input.repository_path.as_str();
         let told = self.with_present(folder, budget, |asked, present, talks| {
             let path = asked.store.file_of(number);
-            let held = present.read.iter().find(|(at, _)| *at == number);
-            let read = match held {
-                Some((_, read)) => Some(read.clone()),
-                None => Read::of(&asked.store, number),
-            };
+            let read = present.read_of(&asked.store, number);
             let written = path.to_string_lossy().into_owned();
             match read {
                 None => Err(TicketOpenOutput::Gone),
@@ -731,11 +727,7 @@ fn session_place(top: &Path, folder: &Path) -> Option<SessionPlace> {
 
 fn written_from(asked: &Asked, present: &Present, from: &[LeftLine]) -> Vec<WrittenFrom> {
     let words_of = |from: &LeftLine| {
-        let held = present.read.iter().find(|(at, _)| *at == from.ticket);
-        let read = match held {
-            Some((_, read)) => read.clone(),
-            None => Read::of(&asked.store, from.ticket)?,
-        };
+        let read = present.read_of(&asked.store, from.ticket)?;
         let mut left = read.ticket()?.left();
         Some(left.find(|left| left.line == from.line)?.text.clone())
     };
