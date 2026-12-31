@@ -1,9 +1,9 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { GitBranch } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { agentProductMark, agentProductName } from '@/entities/agent-usage';
-import { useAskedMap } from '@/entities/vault-session';
+import { useAskedMap, useLocalVaultState } from '@/entities/vault-session';
 import { useCodeRepository, type CodeRepository } from '@/features/harness-report';
 import type { RowRead, TicketRow, TicketsUnread } from '@/shared/contract/tickets';
 import type { TaskAsk } from '@/shared/contract/task-asks';
@@ -28,12 +28,13 @@ import { Area } from '@/shared/ui/surfaces/area';
 import { PAGE_FRAME, PAGE_FRAME_FORM, PAGE_STAGE_FILL, PAGE_WAIT_LIFT } from '@/shared/ui/tokens/page-frame';
 import { useTaskAsks } from '@/widgets/work-monitor';
 
-import { groupShown, tabNamed, type PageTab } from '../model/page-tab';
+import { tabNamed, type PageTab } from '../model/page-tab';
+import type { OpenedAddress } from '../model/relations/opened-relation';
 import { questionOf } from '../model/task-asks';
 import { firstTicketOf, isWorkedOn, numberOfRead, ticketGroups } from '../model/ticket-groups';
 import { isShownRepository, useShownRepository } from '../model/shown-repository';
 import type { TicketsRead } from '../model/use-is-there';
-import { useStepSearch } from '../model/use-step-search';
+import { NOTHING_CHOSEN, useStepSearch } from '../model/use-step-search';
 import { FirstScreen } from './beside/FirstScreen';
 import { NewTicket, type BranchOfNew } from './beside/NewTicket';
 import { WithoutTicket } from './beside/WithoutTicket';
@@ -43,7 +44,7 @@ import { OpenedTicket } from './opened/OpenedTicket';
 import { OpenedHead } from './opened/OpenedHead';
 import { NotTaken } from './opened/StubAlone';
 import { Unreadable } from './opened/Unreadable';
-import { OPENED_GROUP_ROW, Relations } from './relations/Relations';
+import { focusOfRelations, Relations } from './relations/Relations';
 import { useTicketWords, type TicketWords } from './use-ticket-words';
 
 /** How often the ages move while the page is open. */
@@ -67,7 +68,7 @@ export function TicketsPage({ search }: { search: TicketsSearch }) {
   if (list === undefined) {
     return <Stage>{hasFailed ? <Unread body={t('unread.unreadable')} why="unreadable" repository={repository} /> : <WaitStage mark="reading" delayed data-testid="tickets-reading" className={PAGE_WAIT_LIFT} title={t('reading')} />}</Stage>;
   }
-  return <Tickets key={repository.root} root={repository.root!} opensGit={repository.isShownInGit} list={list} isStale={hasFailed} map={map} search={search} />;
+  return <Tickets key={repository.root} root={repository.root!} opensGit={repository.isShownInGit} list={list} isStale={hasFailed} map={map} search={search} unread={(why, onAgain) => <Unread body={t(`unread.${why}`)} why={why} repository={repository} onAgain={onAgain} />} />;
 }
 
 const Frame = ({ children }: { children: ReactNode }) => (
@@ -88,12 +89,16 @@ function Stage({ isWide = false, children }: { isWide?: boolean; children: React
 }
 
 /** Why no ticket can be shown, and what to do about it. */
-function Unread({ body, why, repository }: { body: string; why: TicketsUnread | 'folder-gone'; repository: CodeRepository }) {
+function Unread({ body, why, repository, onAgain }: { body: string; why: TicketsUnread | 'folder-gone'; repository: CodeRepository; onAgain?: () => void }) {
   const t = useTranslations('tickets.unread');
   const choose = useTranslations('codeFolder')('pickerTitle');
-  const again: ReadFailedAction = { label: t('again'), onClick: repository.readAgain, testId: 'tickets-read-again' };
+  const readAgain = () => {
+    repository.readAgain();
+    onAgain?.();
+  };
+  const again: ReadFailedAction = { label: t('again'), onClick: readAgain, testId: 'tickets-read-again' };
   // Choosing the folder allows Atlas to read it; the folder that is connected stays the same.
-  const allow: ReadFailedAction = { label: t('choose'), testId: 'tickets-choose', onClick: () => void pickTauriSourceDirectory(choose).then((picked) => picked && repository.readAgain()) };
+  const allow: ReadFailedAction = { label: t('choose'), testId: 'tickets-choose', onClick: () => void pickTauriSourceDirectory(choose).then((picked) => picked && readAgain()) };
   const action = why === 'not-granted' ? allow : why === 'unreadable' ? again : undefined;
   return <ReadFailedStage data-testid="tickets-unread" data-why={why} title={t(why === 'no-repository' ? 'noPlace' : 'title')} body={body} action={action} />;
 }
@@ -102,8 +107,9 @@ const OPENED_TICKET_ROW = '[data-testid="tickets-rows"] [aria-current="true"]';
 
 const rowOf = (read: RowRead | undefined): TicketRow | null => (read?.kind === 'ticket' ? read.row : null);
 
-function Tickets({ root, opensGit, list, isStale, map, search }: { root: string; opensGit: boolean; list: TicketsRead; isStale: boolean; map: MapAsked; search: TicketsSearch }) {
+function Tickets({ root, opensGit, list, isStale, map, search, unread }: { root: string; opensGit: boolean; list: TicketsRead; isStale: boolean; map: MapAsked; search: TicketsSearch; unread: (why: TicketsUnread, onAgain: () => void) => ReactNode }) {
   const t = useTranslations('tickets');
+  const isMapOpening = useLocalVaultState('status').status === 'opening';
   const nowMs = useVisibleClock(AGE_TICK_MS);
   const words = useTicketWords(nowMs);
   const groups = useMemo(() => ticketGroups(list.rows, nowMs), [list, nowMs]);
@@ -118,6 +124,15 @@ function Tickets({ root, opensGit, list, isStale, map, search }: { root: string;
   }, [named, setLastTab]);
   const hasTickets = list.rows.length > 0 || list.older > 0;
   const isRelations = hasTickets && (named ?? lastTab) === 'relations';
+  // An address that names the tab says all that is open there; the rail's names none, and gets what was open last.
+  const [lastRelation, setLastRelation] = useArrivalMemory<OpenedAddress>(`tickets:page-tab-relations:${root}`, {});
+  const askedRelation: TicketsSearch = named === 'relations' ? search : lastRelation;
+  const { line, part } = askedRelation;
+  const aboutRelation = askedRelation.about ?? (askedRelation.view === 'left-again' ? list.keeps.groups[0]?.about : undefined);
+  const hereInRelations = useMemo((): OpenedAddress => ({ line, part, about: aboutRelation }), [line, part, aboutRelation]);
+  useEffect(() => {
+    if (isRelations && named) setLastRelation(hereInRelations);
+  }, [isRelations, named, hereInRelations, setLastRelation]);
   const ofPlace = useTicketsOfConcept(root, place ?? null, map, list.stamp);
   const placeGroups = useMemo(() => (ofPlace.rows ? ticketGroups(ofPlace.rows, nowMs) : null), [ofPlace.rows, nowMs]);
   /** What the list has open; behind Relations, what it had. */
@@ -146,7 +161,7 @@ function Tickets({ root, opensGit, list, isStale, map, search }: { root: string;
   const replaceSearch = useReplaceSearch<TicketsSearch>();
   const open = (to: TicketsSearch) => {
     setLast({ ...to, ticket: to.ticket ?? kept });
-    void replaceSearch((previous) => ({ ...previous, ticket: undefined, view: undefined, about: undefined, tab: undefined, ...to }));
+    void replaceSearch((previous) => ({ ...previous, ...NOTHING_CHOSEN, ...to }));
   };
   const focus = useFocusIntent();
   const isNarrow = usePageFolds('wide');
@@ -161,8 +176,8 @@ function Tickets({ root, opensGit, list, isStale, map, search }: { root: string;
   const showTab = (tab: PageTab) => {
     isTabPressed.current = true;
     setLastTab(tab);
-    const to: TicketsSearch = tab === 'relations' ? { tab } : last.view ? { view: last.view, about: last.about } : { ticket: last.ticket };
-    void replaceSearch((previous) => ({ ...previous, ticket: undefined, view: undefined, about: undefined, tab: undefined, ...to }));
+    const to: TicketsSearch = tab === 'relations' ? { tab, ...lastRelation } : last.view ? { view: last.view, about: last.about } : { ticket: last.ticket };
+    void replaceSearch((previous) => ({ ...previous, ...NOTHING_CHOSEN, ...to }));
   };
   // Whatever else than a tab changes the tab, a press on it or Back, leads to what stands open there.
   const wasRelations = useRef(isRelations);
@@ -173,15 +188,14 @@ function Tickets({ root, opensGit, list, isStale, map, search }: { root: string;
       isTabPressed.current = false;
       return;
     }
-    const row = document.querySelector<HTMLElement>(isRelations ? OPENED_GROUP_ROW : OPENED_TICKET_ROW);
+    const row = isRelations ? focusOfRelations(last.ticket) : document.querySelector<HTMLElement>(OPENED_TICKET_ROW);
     row?.focus();
     // On a narrow page the row is folded away with its list, and takes no focus.
     if (row === null || document.activeElement !== row) document.getElementById('main')?.focus({ preventScroll: true });
-  }, [isRelations]);
-  const openedGroup = groupShown(list.keeps, search.about);
+  }, [isRelations, last.ticket]);
   const openFromRelations = (ticket: string) => {
     setLast({ ticket });
-    void stepTo({ tab: 'relations', about: openedGroup?.about }, { ticket });
+    void stepTo({ tab: 'relations', ...hereInRelations }, { ticket });
   };
 
   const closePlace = () => void replaceSearch((previous) => ({ ...previous, place: undefined, ticket: opened ?? previous.ticket }));
@@ -192,6 +206,7 @@ function Tickets({ root, opensGit, list, isStale, map, search }: { root: string;
     if (isShownRepository(root)) openAndLand({ ticket });
     else setLast({ ticket });
   };
+  const showInRelations = useCallback((opened: OpenedAddress) => void replaceSearch((previous) => ({ ...previous, ...NOTHING_CHOSEN, tab: 'relations', ...opened })), [replaceSearch]);
   const landFromRelations = (ticket: string) => {
     if (!isShownRepository(root)) {
       setLastTab('list');
@@ -221,10 +236,14 @@ function Tickets({ root, opensGit, list, isStale, map, search }: { root: string;
       onTab={showTab}
       relations={(showTicket) => (
         <Relations
-          keeps={list.keeps}
-          opened={openedGroup}
           root={root}
-          onChoose={(about) => void replaceSearch((previous) => ({ ...previous, ticket: undefined, view: undefined, tab: 'relations', about }))}
+          map={map ?? (isMapOpening ? undefined : null)}
+          stamp={list.stamp}
+          keeps={list.keeps}
+          asked={askedRelation}
+          words={words}
+          unread={unread}
+          onShow={showInRelations}
           onOpen={(ticket) => { showTicket(); openFromRelations(ticket); }}
           onMade={(ticket) => { showTicket(); landFromRelations(ticket); }}
         />

@@ -58,6 +58,10 @@ function shop(rows: TicketRow[], { rule = RULE, unread = null, opened = {}, grou
     },
     tickets_rule: () => rule,
     work_without_ticket: () => ({ kind: 'read', map: 'not-asked', work: withoutTicket.map((of) => ({ of, places: [] })) }),
+    tickets_outside_scope: () => ({
+      kind: 'told', standing: { kind: 'none-merged' }, parts: [], map: 'read', fewestTickets: 8, isKept: true,
+      basis: { days: 90, merged: 0, compared: 0, withoutScope: 0, needsMap: 0, notReadable: 0, openTickets: rows.length, lastMergedAt: null },
+    }),
     ticket_remove: {
       offer: ({ number, how }) => {
         if (how === 'remove') removed.add(number);
@@ -408,7 +412,8 @@ describe('the tabs List and Relations', () => {
     const { router } = await show('/ko/tickets/?ticket=T-3');
     const steps = window.history.length;
     fireEvent.click(await screen.findByRole('tab', { name: '관계' }));
-    await waitFor(() => expect(openedGroup()).toBe('Windows'));
+    await screen.findByText('Windows');
+    expect(openedGroup(), 'nothing is open before a press').toBeUndefined();
     expect(router.state.location.search).toEqual({ tab: 'relations' });
     expect(tab('relations')).toHaveFocus();
     fireEvent.click(screen.getByText('speed'));
@@ -425,7 +430,7 @@ describe('the tabs List and Relations', () => {
     shop(rows, { groups, about: { 'capabilities/pay': ['T-4'] } });
     const { router } = await show('/ko/tickets/?view=new&about=fix/pay&place=capabilities/pay');
     fireEvent.click(await screen.findByRole('tab', { name: '관계' }));
-    await waitFor(() => expect(openedGroup()).toBe('Windows'));
+    await screen.findByText('Windows');
     expect(router.state.location.search).toEqual({ tab: 'relations', place: 'capabilities/pay' });
     fireEvent.click(tab('list'));
     await waitFor(() => expect(router.state.location.search).toEqual({ view: 'new', about: 'fix/pay', place: 'capabilities/pay' }));
@@ -440,13 +445,40 @@ describe('the tabs List and Relations', () => {
     expect(router.state.location.href).toBe(`/ko/tickets/${address}`);
   });
 
+  it('open what was open last, unless the address names another or it is gone', async () => {
+    shop(rows, { groups });
+    const first = await show('/ko/tickets/?tab=relations&about=speed');
+    await waitFor(() => expect(openedGroup()).toBe('speed'));
+    first.unmount();
+    const named = await show('/ko/tickets/?tab=relations&about=Windows');
+    await waitFor(() => expect(openedGroup()).toBe('Windows'));
+    fireEvent.click(tab('list'));
+    await screen.findByTestId('ticket-open');
+    fireEvent.click(tab('relations'));
+    await waitFor(() => expect(named.router.state.location.search).toEqual({ tab: 'relations', about: 'Windows' }));
+    fireEvent.click(screen.getByTestId('tickets-relations-close'));
+    await waitFor(() => expect(openedGroup()).toBeUndefined());
+    named.unmount();
+    const closed = await show('/ko/tickets/');
+    await screen.findByText('Windows');
+    expect(openedGroup(), 'closed is remembered too').toBeUndefined();
+    fireEvent.click(screen.getByText('speed'));
+    await waitFor(() => expect(openedGroup()).toBe('speed'));
+    closed.unmount();
+    shop(rows, { groups: [groups[0]!] });
+    await show('/ko/tickets/');
+    await screen.findByText('Windows');
+    expect(openedGroup(), 'it was settled meanwhile').toBeUndefined();
+  });
+
   it('lead from a group to a ticket and Back, also where the address named neither', async () => {
     shop(rows, { groups });
     const { unmount } = await show('/ko/tickets/?tab=relations');
+    fireEvent.click(await screen.findByText('Windows'));
     await waitFor(() => expect(openedGroup()).toBe('Windows'));
     unmount();
     const again = await show('/ko/tickets/');
-    await waitFor(() => expect(openedGroup(), 'the tab last shown').toBe('Windows'));
+    await waitFor(() => expect(openedGroup(), 'the tab last shown, and what was open on it').toBe('Windows'));
     fireEvent.click(screen.getByRole('button', { name: 'T-4' }));
     await waitFor(() => expect(openedNumber()).toBe('T-4'));
     expect(again.router.state.location.search).toEqual({ ticket: 'T-4' });
@@ -472,13 +504,13 @@ describe('the tabs List and Relations', () => {
     expect(screen.queryByRole('tab')).toBeNull();
     await act(() => router.navigate({ to: '/ko/tickets/', search: { tab: 'relations' } } as never));
     expect(screen.getByTestId('ticket-new-asked')).toBeTruthy();
-    expect(screen.queryByTestId('tickets-relations-none')).toBeNull();
+    expect(screen.queryByTestId('tickets-relations')).toBeNull();
   });
 
   it('say so where nothing is left again', async () => {
     shop(rows);
     await show('/ko/tickets/?tab=relations');
-    expect((await screen.findByTestId('tickets-relations-none')).textContent).toBe(ko.tickets.again.none);
+    expect(await screen.findByText(ko.tickets.relations.noneMerged)).toBeTruthy();
     expect(tab('relations').getAttribute('aria-selected')).toBe('true');
     expect(screen.queryByText(ko.tickets.again.title)).toBeNull();
   });

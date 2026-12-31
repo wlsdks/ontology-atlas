@@ -1,0 +1,99 @@
+import { useState } from 'react';
+import { ArrowRight } from 'lucide-react';
+import { useTranslations } from 'use-intl';
+
+import { cn } from '@/shared/lib/cn';
+import { RowList } from '@/shared/ui/controls/row-list';
+import { TextPress } from '@/shared/ui/controls/text-press';
+import { areaRowClass } from '@/shared/ui/surfaces/area';
+import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+
+import type { ListedLine } from '../../model/relations/opened-relation';
+import { Fold } from './Fold';
+import { FOCUS, LineTag, PlaceName, SECONDARY, TERTIARY } from './marks';
+import type { RelationWords } from './use-relation-words';
+
+const WEAKER_AT_ONCE = 20;
+
+interface LineRowsProps {
+  opened: string | null;
+  /** The line the pointer is on, here or in the picture. */
+  pointed: string | null;
+  names: RelationWords;
+  onPress: (key: string) => void;
+  onPoint: (key: string | null) => void;
+}
+
+/** The numbered lines, and the weaker ones behind one press. */
+export function LineRows({ numbered, weaker, label, ...rows }: LineRowsProps & { numbered: readonly ListedLine[]; weaker: readonly ListedLine[]; label: string }) {
+  const t = useTranslations('tickets');
+  const at = weaker.findIndex(({ key }) => key === rows.opened);
+  const reached = at < 0 ? WEAKER_AT_ONCE : Math.ceil((at + 1) / WEAKER_AT_ONCE) * WEAKER_AT_ONCE;
+  const [isOpen, setOpen] = useState(at >= 0);
+  const [shown, setShown] = useState(reached);
+  // The row of an opened line is always there to go back to, also where the picture or an address opened it.
+  const [lastOpened, setLastOpened] = useState(rows.opened);
+  if (rows.opened !== lastOpened) {
+    setLastOpened(rows.opened);
+    if (at >= 0) {
+      setOpen(true);
+      setShown(Math.max(shown, reached));
+    }
+  }
+  const hidden = weaker.length - shown;
+  return (
+    <>
+      <RowList label={label} testId="tickets-relations-lines" className="gap-1 pl-2">
+        {numbered.map((line) => <LineRow key={line.key} line={line} {...rows} />)}
+      </RowList>
+      {weaker.length > 0 ? (
+        <div className="pb-1.5 pt-1">
+          <Fold label={isOpen ? t('whyLess') : t('relations.weaker', { n: weaker.length })} isOpen={isOpen} onToggle={() => setOpen(!isOpen)} className="ml-19.25">
+            <RowList label={t('relations.weaker', { n: weaker.length })} testId="tickets-relations-weaker" className="gap-1 pl-2 pt-1.5">
+              {weaker.slice(0, shown).map((line) => <LineRow key={line.key} line={line} {...rows} />)}
+            </RowList>
+            {hidden > 0 ? <TextPress className="ml-19.25 mt-1.5" onClick={() => setShown(shown + WEAKER_AT_ONCE)}>{t('whyMore', { count: Math.min(WEAKER_AT_ONCE, hidden) })}</TextPress> : null}
+          </Fold>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function LineRow({ line, opened, pointed, names, onPress, onPoint }: LineRowsProps & { line: ListedLine }) {
+  const t = useTranslations('tickets.relations');
+  const { key, number, from, to, changed, of } = line;
+  const isOpened = key === opened;
+  const said = names.said(line);
+  return (
+    <li>
+      <button
+        type="button"
+        data-row
+        data-relation={key}
+        data-opened={isOpened || undefined}
+        aria-pressed={isOpened}
+        aria-label={number === null ? said : `${number}. ${said}`}
+        onClick={() => onPress(key)}
+        onPointerEnter={() => onPoint(key)}
+        onPointerLeave={() => onPoint(null)}
+        className={cn(
+          areaRowClass(isOpened),
+          'grid min-h-16 grid-cols-[3.5rem_minmax(0,1fr)] content-start px-3.25 py-2.75 text-left transition-colors',
+          FOCUS,
+          isOpened ? 'text-[color:var(--color-text-primary)]' : cn(SECONDARY, 'hover:bg-[color:var(--color-overlay-1)] active:bg-[color:var(--color-overlay-2)]', pointed === key && 'bg-[color:var(--color-overlay-1)]'),
+        )}
+      >
+        <span className="mt-0.75 flex h-4">{number === null ? null : <LineTag number={number} isFilled={isOpened} />}</span>
+        <span className="flex min-w-0 items-baseline gap-3 text-body-lg leading-body-lg">
+          <PlaceName name={names.nameOf(from)} className={cn('flex-1', isOpened && 'font-[var(--font-weight-emphasis)]')} pathClassName="text-body" />
+          <span className={cn('flex-none whitespace-nowrap text-body tabular-nums', TERTIARY)}>{t('line', { k: changed, n: of })}</span>
+        </span>
+        <span className={cn('col-start-2 flex min-w-0 items-center gap-1.75 text-body leading-body', isOpened ? SECONDARY : TERTIARY)}>
+          <ArrowRight aria-hidden size={ICON_SIZE.sm} className="flex-none" />
+          <PlaceName name={names.nameOf(to)} pathClassName="text-code leading-body" />
+        </span>
+      </button>
+    </li>
+  );
+}

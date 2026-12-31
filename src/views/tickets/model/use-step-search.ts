@@ -6,7 +6,8 @@ import type { TicketsSearch } from '@/shared/lib/navigation/screen-searches';
 
 import { tabNamed } from './page-tab';
 
-const NOTHING_CHOSEN: TicketsSearch = { ticket: undefined, view: undefined, about: undefined, tab: undefined };
+/** Over what was chosen before, in the list or in Relations. */
+export const NOTHING_CHOSEN: TicketsSearch = { ticket: undefined, view: undefined, about: undefined, tab: undefined, line: undefined, part: undefined };
 
 /**
  * Leads from `here` to another place of this page and adds a step, so Back returns. An address that names nothing

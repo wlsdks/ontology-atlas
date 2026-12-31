@@ -1,0 +1,218 @@
+import { IntlProvider } from 'use-intl';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { TicketsOutsideScopeOutput } from '@/shared/contract/tickets';
+import { clearArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
+import { ticketsSearch } from '@/shared/lib/navigation/screen-searches';
+import { answerOfLine, concept, folder, LINES, outsideAnswers, partsOf, told, WEAKER } from '@/tests/e2e/tickets/outside-answers';
+import { invokeOf } from '@/tests/helpers/fake-operations';
+import { renderScreenInRouter } from '@/tests/helpers/app-router';
+import { FixedLocalVault, type FixedVault } from '@/tests/helpers/fixed-local-vault';
+
+import en from '../../../../../messages/en.json';
+import ko from '../../../../../messages/ko.json';
+import { useTicketWords } from '../use-ticket-words';
+import { Relations } from './Relations';
+
+const invoke = vi.hoisted(() => vi.fn());
+vi.mock('@tauri-apps/api/core', async (original) => ({ ...(await original<object>()), invoke, isTauri: () => true }));
+
+const NOW = Date.parse('2026-12-31T09:00:00.000Z');
+const answers = outsideAnswers(NOW);
+const VAULT = { manifest: { docs: [['checkout', 'Checkout'], ['cart', 'Cart'], ['stock-reservation', 'Stock reservation'], ['coupon-redeem', 'Coupon redeem'], ['faq', 'FAQ']].map(([slug, title]) => ({ slug: `capabilities/${slug}`, title, frontmatter: {} })) } } as unknown as FixedVault;
+const onOpen = vi.fn();
+beforeEach(() => {
+  clearArrivalMemory();
+  onOpen.mockReset();
+});
+
+function Tab({ search }: { search: ReturnType<typeof ticketsSearch> }) {
+  const words = useTicketWords(NOW);
+  return <Relations root="/shop" map={{ openId: 1, revision: 1, look: 0 }} stamp="s1" keeps={KEEPS} asked={search} words={words} unread={(why) => <p>{`unread ${why}`}</p>} onShow={onShow.now} onOpen={onOpen} onMade={() => {}} />;
+}
+const KEEPS = { groups: [{ about: 'Windows', tickets: 3, lines: [] }] };
+const onShow: { now: (opened: object) => void } = { now: () => {} };
+
+async function show(answer: TicketsOutsideScopeOutput, opened: { line?: string; part?: string; about?: string } = {}, locale: 'en' | 'ko' = 'en') {
+  invoke.mockImplementation(invokeOf({ tickets_outside_scope: () => answer, tickets_of_line: (input) => answerOfLine(NOW, answer, input) }, () => Promise.resolve(null)));
+  window.history.replaceState({}, '', `/${locale}/tickets/?${new URLSearchParams(opened)}`);
+  const view = await renderScreenInRouter((search) => (
+    <IntlProvider locale={locale} messages={{ en, ko }[locale]} timeZone="UTC"><FixedLocalVault vault={VAULT}><Tab search={search} /></FixedLocalVault></IntlProvider>
+  ), { validateSearch: ticketsSearch });
+  onShow.now = (next) => void view.router.navigate({ to: `/${locale}/tickets/`, search: next, replace: true } as never);
+  await waitFor(() => expect(screen.getByTestId('tickets-relations').textContent).not.toBe(''));
+  return view;
+}
+const tab = () => screen.getByTestId('tickets-relations');
+const rows = (of: string) => within(screen.getByTestId(of)).getAllByRole('button').filter((button) => button.hasAttribute('data-relation')).map((button) => button.getAttribute('aria-label'));
+
+describe('says the words and figures of the answer', () => {
+  it('for lines', async () => {
+    await show(answers.lines);
+    expect(tab().textContent).toContain('From 432 tickets merged in the last 90 days');
+    expect(rows('tickets-relations-lines')).toEqual([
+      '1. 7 of the 8 tickets with “Checkout” as their scope also changed src/mail/',
+      '2. 8 of the 10 tickets with src/orders/ as their scope also changed src-api/routes/order-status/',
+      '3. 49 of the 62 tickets with “Cart” as their scope also changed “Stock reservation”',
+      '4. 7 of the 10 tickets with src/orders/ as their scope also changed scripts/exports/',
+      '5. 16 of the 24 tickets with “Coupon redeem” as their scope also changed src/pricing/',
+    ]);
+    fireEvent.click(screen.getByText('34 more could not be compared'));
+    const why = tab().textContent!;
+    expect(why).toContain('22');
+    expect(why).toContain('12');
+    expect(why.match(/A scope is the place/g)).toHaveLength(1);
+  });
+
+  it('for few', async () => {
+    const { few } = answers;
+    await show(few);
+    const text = tab().textContent!;
+    expect(text).toContain('The 5 tickets merged in the last 90 days.');
+    expect(text).toContain('Once 8 tickets have the same place');
+    expect(text).toMatch(/has the most so far:\s4\./);
+    expect(screen.queryByTestId('tickets-relations-picture')).toBeNull();
+    const list = within(screen.getByTestId('tickets-relations-few')).getAllByRole('button');
+    expect(list.map((row) => row.dataset.fewRow)).toEqual(['T-20', 'T-19', 'T-18', 'T-17', 'T-16']);
+    expect(list[1]!.textContent, 'the places beyond those it names').toContain('+11');
+    expect(list[2]!.textContent).toContain('Stayed in scope');
+    expect(list[3]!.textContent).toContain('Commits not found in Git');
+    expect(list[4]!.textContent).toContain('No scope to compare with');
+    fireEvent.click(list[1]!);
+    expect(onOpen).toHaveBeenCalledWith('T-19');
+  });
+
+  it('for no line', async () => {
+    await show(answers['no-line']);
+    expect(tab().textContent).toContain(en.tickets.relations.none);
+    expect(screen.queryByTestId('tickets-relations-picture')).toBeNull();
+    expect(screen.getByTestId('tickets-relations-parts')).toBeTruthy();
+  });
+
+  it('for too many without a scope, where nothing is claimed of the rest', async () => {
+    await show(answers['too-many-without-scope'], { part: 'capabilities/cart' });
+    const text = tab().textContent!;
+    expect(text).toContain('200 of 420 merged tickets');
+    expect(text).not.toContain('From 208');
+    await screen.findByTestId('tickets-of-line');
+    expect(tab().textContent, 'a part is not judged either').not.toContain(en.tickets.relations.seldom);
+  });
+
+  it('for none merged, and none lately', async () => {
+    const { unmount } = await show(answers['none-merged']);
+    expect(tab().textContent).toContain(en.tickets.relations.noneMerged);
+    expect(tab().textContent).toContain('9 tickets are open');
+    unmount();
+    clearArrivalMemory();
+    await show(answers['none-lately']);
+    expect(tab().textContent).toContain('The last one was merged on Aug 2, 2026');
+  });
+
+  it('for a first reading, and for tickets that were not read', async () => {
+    const { unmount } = await show(answers.reading);
+    await waitFor(() => expect(tab().textContent).toContain('1,200 of 30,000'));
+    unmount();
+    const later = await show(answers['reading-git']);
+    await waitFor(() => expect(tab().textContent).toContain(en.tickets.relations.readingGit));
+    later.unmount();
+    await show(answers.unread);
+    expect(await screen.findByText('unread unreadable')).toBeTruthy();
+  });
+
+  it('for a store that keeps nothing and a folder without a map', async () => {
+    await show(answers['no-map']);
+    expect(tab().textContent).toContain(en.tickets.relations.notKept);
+    expect(tab().textContent).toContain(en.tickets.relations.noMap);
+    expect(screen.getByRole('link', { name: en.tickets.relations.openMap }).getAttribute('href')).toBe('/en/topology/');
+  });
+});
+
+it('draws as many amber pieces as tickets changed, and says the same figures', async () => {
+  for (const [changed, of] of [[1, 1], [7, 8], [41, 42], [22, 43], [999, 1_000], [1_999, 2_000]] as const) {
+    clearArrivalMemory();
+    const lines = [{ from: folder('a'), to: folder('b'), changed, of }];
+    const { unmount } = await show(told(NOW, { kind: 'lines', lines, weaker: [] }, { parts: partsOf(lines) }));
+    const says = `${changed.toLocaleString('en')} of ${of.toLocaleString('en')}`;
+    expect(screen.getByTestId('tickets-relations-lines').textContent).toContain(says);
+    const pieces = screen.getByTestId('tickets-relations-picture').querySelectorAll('[data-changed]');
+    expect(pieces, says).toHaveLength(of <= 42 ? changed : 1);
+    unmount();
+  }
+});
+
+it('has in the list and the parts whatever the picture shows', async () => {
+  await show(answers.lines);
+  const picture = screen.getByTestId('tickets-relations-picture');
+  const listed = new Set([...tab().querySelectorAll<HTMLElement>('[data-relation]')].map(({ dataset }) => dataset.relation));
+  const parts = new Set([...tab().querySelectorAll<HTMLElement>('[data-part-row]')].map(({ dataset }) => dataset.partRow));
+  const [lines, boxes] = [[...picture.querySelectorAll<HTMLElement>('[data-line]')], [...picture.querySelectorAll<HTMLElement>('[data-part]')]];
+  expect(lines.length).toBeGreaterThanOrEqual(LINES.length);
+  expect(boxes.length).toBeGreaterThanOrEqual(8);
+  for (const { dataset } of lines) expect(listed).toContain(dataset.line);
+  for (const { dataset } of boxes) expect(parts).toContain(dataset.part);
+});
+
+describe('what is opened', () => {
+  it('is a line with its reasons and tickets, and closes by its row, its cross and Escape', async () => {
+    const { router } = await show(answers.lines);
+    const row = () => screen.getByRole('button', { name: /^3\. / });
+    row().focus();
+    for (const close of [() => fireEvent.click(row()), () => fireEvent.click(screen.getByTestId('tickets-relations-close')), () => fireEvent.keyDown(row(), { key: 'Escape' })]) {
+      fireEvent.click(row());
+      expect(await screen.findByRole('heading', { level: 2, name: /^49 of the 62/ })).toBeTruthy();
+      expect(router.state.location.search).toEqual({ line: 'capabilities/cart>capabilities/stock-reservation' });
+      await waitFor(() => expect(tab().textContent).toContain('4 of them widened'));
+      close();
+      await waitFor(() => expect(row().getAttribute('aria-pressed')).toBe('false'));
+      expect(router.state.location.search).toEqual({});
+    }
+    fireEvent.click(row());
+    fireEvent.click(await screen.findByRole('button', { name: /T-741/ }));
+    expect(onOpen).toHaveBeenCalledWith('T-741');
+  });
+
+  it('is a weaker line, whose row is shown for it', async () => {
+    const { from, to } = WEAKER[0]!;
+    await show(answers.lines, { line: 'src/orders/>src/app/router/' });
+    expect([from, to]).toEqual([folder('src/orders'), folder('src/app/router')]);
+    expect(rows('tickets-relations-weaker')[0]).toMatch(/^6 of the 10/);
+    expect(screen.getByTestId('tickets-relations-picture').querySelectorAll('[data-wire-weaker]').length).toBeGreaterThan(0);
+  });
+
+  it('is a part found by its name, which stands in the address by its place', async () => {
+    const { router } = await show(answers.lines);
+    fireEvent.change(screen.getByTestId('tickets-relations-find'), { target: { value: 'FAQ' } });
+    const found = [...screen.getByTestId('tickets-relations-parts').querySelectorAll<HTMLElement>('[data-part-row]')];
+    expect(found.map(({ dataset }) => dataset.partRow)).toEqual(['capabilities/faq']);
+    fireEvent.click(found[0]!);
+    await waitFor(() => expect(router.state.location.search).toEqual({ part: 'capabilities/faq' }));
+    expect(concept('faq')).toEqual({ kind: 'concept', concept: 'capabilities/faq' });
+    expect(tab().textContent, 'five tickets are too few to tell').toContain('5');
+    await waitFor(() => expect(within(screen.getByTestId('tickets-of-line')).getAllByRole('button')).toHaveLength(5));
+  });
+
+  it('shows no line that is gone', async () => {
+    await show(answers.lines, { line: 'capabilities/cart>src/gone/' });
+    expect(screen.getByTestId('tickets-relations-parts')).toBeTruthy();
+    expect(screen.queryByTestId('tickets-relations-close')).toBeNull();
+  });
+});
+
+it('opens a group while the tickets are still read', async () => {
+  await show(answers.reading, { about: 'Windows' });
+  expect(screen.getByRole('heading', { level: 2, name: 'Windows' })).toBeTruthy();
+});
+
+it('tells a voice what a reading ended with, once', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  let answer: TicketsOutsideScopeOutput = answers.reading;
+  await show(answer);
+  invoke.mockImplementation(invokeOf({ tickets_outside_scope: () => answer }, () => Promise.resolve(null)));
+  await waitFor(() => expect(tab().textContent).toContain('1,200'));
+  expect(screen.getByTestId('tickets-relations-says').textContent).toBe('');
+  answer = answers.lines;
+  await act(() => vi.advanceTimersByTimeAsync(600));
+  expect(screen.getByTestId('tickets-relations-says').textContent).toContain('432');
+  vi.useRealTimers();
+});

@@ -1,5 +1,6 @@
 import type { LeftInTicket, OpenedTicket, PlaceOf, TicketFile, TicketPlace, TicketRow } from "../../../src/shared/contract/tickets";
 import type { AgentStep, StepKind, TrailStep } from "../../../src/shared/contract/work-status";
+import { outsideAnswers } from "./outside-answers";
 import type { PlantedTickets } from "./ticket-fakes";
 
 const concept = (slug: string): TicketPlace => ({ kind: "concept", concept: slug });
@@ -129,6 +130,7 @@ export function shopTickets(nowMs: number): PlantedTickets {
     without: { kind: "read", map: "read", work: [{ of: without, places: [{ place: owned("capabilities/account-closure", "Account Closure"), files: [file("src/account/closure.tsx", 40, 12), file("messages/en.json", 4, 4)] }] }] },
     rule: { kind: "read", files: ["AGENTS.md"], havingIt: [], linesThere: null, isNew: false, seen: "seen", text: "## Tickets\n\nBefore changing files, write a ticket with `start_ticket`.\n" },
     ...steps,
+    outside: outsideAnswers(nowMs).few,
     asks: [{ id: "ask-24", task: "task-24", terminal: "terminal-24", askedAt: ago(4), elsewhere: null, what: { kind: "choice", questions: [{ text: "Give the points back at once, or after the refund?", takesSeveral: false, options: [{ label: "At once", description: "The points can be used again right away." }, { label: "After the refund", description: "They come back together with the money." }] }] } }],
   };
 }

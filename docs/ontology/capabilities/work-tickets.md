@@ -28,6 +28,7 @@ Nobody types a state. The page puts a ticket under what Git and the running agen
 - What its agent runs now and did last, and the history of what happened to it and who did it.
 - Making a ticket of what was left, or saying it is not needed.
 - Branches with commits that no ticket names, and what several tickets keep leaving.
+- The places that merged tickets of one scope often changed outside it, as numbered lines, a picture and a list of every part (`src/views/tickets/ui/relations/Relations.tsx`), with the tickets behind each and why they widened their scope.
 
 ## Excludes
 - Starting an agent and its terminal: `capabilities/agent-session-monitor`.
@@ -35,4 +36,4 @@ Nobody types a state. The page puts a ticket under what Git and the running agen
 - Priorities, assignees and estimates.
 
 ## Uncertainty
-- Only the page and what it is told (`src/shared/contract/tickets.ts`) were read. How a state is worked out from Git, and the tools agents write with, were not.
+- Only the page and what it is told (`src/shared/contract/tickets.ts`) were read. How a state is worked out from Git, when a place counts as often changed, and the tools agents write with, were not.

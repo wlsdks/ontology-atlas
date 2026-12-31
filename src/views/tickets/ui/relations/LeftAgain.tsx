@@ -20,7 +20,7 @@ import { GroupHead, LIST_SAYS } from '../list/TicketList';
 const LINES_AT_FIRST = 11;
 
 /** What several tickets left, each under its label. */
-export function LeftAgainRows({ groups, opened, onChoose }: { groups: readonly LeftGroup[]; opened: LeftGroup; onChoose: (about: string) => void }) {
+export function LeftAgainRows({ groups, opened, onChoose }: { groups: readonly LeftGroup[]; opened: LeftGroup | undefined; onChoose: (about: string) => void }) {
   const t = useTranslations('tickets.again');
   return (
     <>
@@ -34,6 +34,9 @@ export function LeftAgainRows({ groups, opened, onChoose }: { groups: readonly L
               <button
                 type="button"
                 data-row
+                data-relation={group.about}
+                data-relation-group
+                data-opened={isOpened || undefined}
                 aria-current={isOpened ? 'true' : undefined}
                 onClick={() => onChoose(group.about)}
                 className={cn(
@@ -67,7 +70,7 @@ interface LeftAgainProps {
 export function LeftAgain(props: LeftAgainProps) {
   return (
     <>
-      <h2 className={cn(PAGE_TITLE, 'mb-5 break-words font-[var(--font-weight-strong)]')}>{props.group.about}</h2>
+      <h2 className={cn(PAGE_TITLE, 'mb-5 break-words pr-10 font-[var(--font-weight-strong)]')}>{props.group.about}</h2>
       <Ends {...props} />
     </>
   );

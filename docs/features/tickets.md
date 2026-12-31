@@ -139,12 +139,35 @@ Undo, which opens it again.
 
 ## Relations
 
+**Often changed outside the scope** compares the tickets merged in the last 90 days with
+the scope each had when it began. A numbered line says that of the tickets with one part as
+their scope, many also changed another: *7 of 8*. At most five stand in the list at the left
+and in the picture beside it, where one amber piece is one ticket up to 42 of them, and a
+bar has their share above that. Lines that hold less often wait behind one press, and are
+drawn only while they are open. Below the picture stands every part with its number of
+tickets, and a field to find one.
+
+A press on a line, in the list or the picture, opens the sentence in full, the reasons its
+tickets gave when they widened their scope to include that place, and the tickets, 50 at a
+time. A press on a part opens the lines from it and to it, and its tickets. The same press
+again, the cross or Escape closes it. A ticket opens in List, and Back leads to the same line.
+The address names a line by its two places, not by its number, which can change; one that is
+no line any more opens the tab without it.
+
+Under the heading stands how many tickets this rests on, and how many could not be compared
+and why. Where there are too few to tell, the tab shows the merged tickets one by one, each
+with its scope and what it changed outside. It also says so where nothing stands out, where
+too many tickets have no scope to compare with, and where none was merged. Without an open map
+the parts are folders. The first reading of a repository shows how far it is; after that
+the last answer stays while the next one is read. Nothing is asked while List or another
+page is shown, or while the window is hidden.
+
 **Left again and again** lists what three tickets or more left in the last 30 days,
 under one name each, with the number of tickets. Beside it stands the one that is open:
 the one ticket that would settle all of it, in words that can be changed, and every line
 it ends. **None needed** settles them without a ticket and can be undone. A ticket opened
 from here opens in List, and Back leads to the same name. Where nothing is left in three
-tickets, the tab says so.
+tickets, the heading is not there.
 
 ## The other pages
 
@@ -175,5 +198,5 @@ the title bar.
 `src/views/tickets/` is the page, `src/shared/lib/tickets/` its reads and writes,
 `src/shared/ui/paper-ticket/` the paper. Tickets are files in the repository's Git
 folder; Rust reads, writes and judges them (`src/shared/contract/tickets.ts` is what
-it tells the page), and the page keeps only which ticket was open and the
-half-written sentence, in memory.
+it tells the page), and the page keeps only what was open on each tab, the
+last answer of Relations and the half-written sentence, in memory.

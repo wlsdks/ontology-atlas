@@ -1,7 +1,8 @@
 import type { TaskAsk, TaskAsksItem } from "../../../src/shared/contract/task-asks";
-import type { AskedLine, NotSettledLine, OpenedTicket, RowRead, Settled, TicketOpenOutput, TicketPlace, TicketRow, TicketsListOutput, TicketsRuleOutput, WorkWithoutTicketOutput } from "../../../src/shared/contract/tickets";
+import type { AskedLine, NotSettledLine, OpenedTicket, RowRead, Settled, TicketOpenOutput, TicketPlace, TicketRow, TicketsListOutput, TicketsOutsideScopeOutput, TicketsRuleOutput, WorkWithoutTicketOutput } from "../../../src/shared/contract/tickets";
 import type { AgentSessionsRead, StepTrailRead } from "../../../src/shared/contract/work-status";
 import type { PageFakes } from "../fake-operations";
+import { answerOfLine } from "./outside-answers";
 
 /** What a repository's tickets answer: plain data, so that it can also be read from a file. */
 export interface PlantedTickets {
@@ -10,6 +11,8 @@ export interface PlantedTickets {
   without: WorkWithoutTicketOutput;
   rule: TicketsRuleOutput;
   asks: TaskAsk[];
+  /** Where merged work left its scope. */
+  outside: TicketsOutsideScopeOutput;
   /** The numbers of the tickets about a concept by its slug, where more than those that name it: only Rust knows its code. */
   about?: Record<string, string[]>;
   /** What runs in the repository, and what it did in the last quarter of an hour. */
@@ -90,6 +93,8 @@ export function ticketFakes(planted: PlantedTickets): { fakes: PageFakes; plante
       const rows = planted.list.rows.filter((read) => isAbout(read) && words.every((word) => JSON.stringify(read).toLowerCase().includes(word)));
       return { kind: "read", rows, hasMore: false, isStillReading: false };
     },
+    tickets_outside_scope: () => planted.outside,
+    tickets_of_line: (input) => answerOfLine(Date.now(), planted.outside, input),
     work_without_ticket: () => planted.without,
     ticket_file_show: () => null,
     tickets_rule: () => planted.rule,
