@@ -15,7 +15,7 @@ import { isAtWork } from './use-row-now';
 import { WholeName } from './WholeName';
 
 /** One worktree: what goes of it, why, and how much on the one scale of the list. */
-export function WorktreeRow({ row, goes, now, scale, isDiskTold, isWaiting, plan, stops, place }: { row: CleanUpRow; goes: Goes; now: RowNow; scale: number; isDiskTold: boolean; /** Its size or the plan is not known yet. */ isWaiting: boolean; plan: CleanupPlan | null; stops: ServerStops | null; place: string }) {
+export function WorktreeRow({ row, goes, now, scale, isDiskTold, isWaiting, isCounting, plan, stops, place }: { row: CleanUpRow; goes: Goes; now: RowNow; scale: number; isDiskTold: boolean; /** Its size or the plan is not known yet. */ isWaiting: boolean; isCounting: boolean; plan: CleanupPlan | null; stops: ServerStops | null; place: string }) {
   const t = useTranslations('thisComputer.cleanUp');
   const act = useTranslations('workStatus.act.devServer');
   const { standing } = now;
@@ -27,7 +27,7 @@ export function WorktreeRow({ row, goes, now, scale, isDiskTold, isWaiting, plan
       fact={serverSays ? <span className="truncate text-body leading-body text-[color:var(--color-text-primary)]" title={serverSays}>{serverSays}</span> : <RowState now={now} isRemoved={goes === 'whole'} plan={plan} isWaiting={isWaiting} />}>
       {server?.asked ? <ServerQuestion question={server.asked} takesFocus={stops!.takesFocus} /> : (
         <>
-          {isDiskTold && standing.says !== 'putBack' ? <SizeBar row={row} goes={goes} standing={standing} scale={scale} isWaiting={isWaiting} /> : null}
+          {isDiskTold && standing.says !== 'putBack' ? <SizeBar row={row} goes={goes} standing={standing} scale={scale} isWaiting={isWaiting} isCounting={isCounting} /> : null}
           {server && offersStop(server) ? (
             <Button size="xs" variant="fill" data-testid="clean-up-stop-server" className="ml-auto" disabled={stops!.isHeld} onClick={server.ask}>
               {t.rich('stopPort', { port: portsText(server.line), figure: (chunks) => <span className="font-terminal text-code">{chunks}</span> })}

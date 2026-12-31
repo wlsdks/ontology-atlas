@@ -28,19 +28,24 @@ const fits = (words: string, width: number) => words.length * LETTER + 2 * BESID
 /** By its folder, how long each bar was drawn last: a row that moves to another box goes on from there, and no visit grows it anew. */
 const drawnWidths = new Map<string, number>();
 const GAP = 2;
+/** While a row is counted, a shorter bar would read as a stray line. */
+const LEAST_COUNTED = 8;
+/** Each answer finds the bar still on its way to the one before, so it grows on at one pace. */
+const COUNTING = { duration: MOTION.slow.duration, ease: 'linear' } as const;
 
-/** All a folder holds, white where it goes; an outline is left of what went. It grows to its length, and `isWaiting` as long as more may come. */
-export function SizeBar({ row, goes, standing, scale, isWaiting = false }: { row: CleanUpRow; goes: Goes; standing: RowStanding; scale: number; isWaiting?: boolean }) {
+/** All a folder holds, white where it goes; an outline is left of what went. It grows to its length: evenly while `isCounting`, and says its amount once it stands. */
+export function SizeBar({ row, goes, standing, scale, isWaiting = false, isCounting = false }: { row: CleanUpRow; goes: Goes; standing: RowStanding; scale: number; isWaiting?: boolean; isCounting?: boolean }) {
   const t = useTranslations('thisComputer.cleanUp');
   const isReduced = usePrefersReducedMotion();
-  const move = isReduced ? { duration: 0 } : MOTION.slow;
+  const move = isReduced ? { duration: 0 } : isCounting ? COUNTING : MOTION.slow;
   const { bytes, parts } = row;
   const isWhole = goes === 'whole' && standing.tone !== 'stays';
   const drawn = drawnParts(row, scale, isWhole);
   const barWidth = drawn.reduce((sum, { width }) => sum + width, 0) + GAP * Math.max(0, drawn.length - 1);
-  const [widthBefore] = useState(() => (isWaiting ? undefined : drawnWidths.get(row.path)));
+  const [widthBefore] = useState(() => (isCounting ? undefined : drawnWidths.get(row.path)));
   useEffect(() => { if (parts !== null) drawnWidths.set(row.path, barWidth); }, [row.path, parts, barWidth]);
-  if (bytes === undefined && isWaiting && parts === null) return null;
+  if (isWaiting && bytes === undefined && parts === null) return null;
+  if (isCounting && barWidth < LEAST_COUNTED) return null;
   if (bytes === undefined && parts === null) return <span data-testid="clean-up-unread" className="text-body text-[color:var(--color-text-tertiary)]">{t('measuringSize')}</span>;
   if (bytes === null && parts === null) return <span className="text-body text-[color:var(--color-text-tertiary)]">{t('unknownSize')}</span>;
   const words = (of: number) => (wholeGb(of) > 0 ? t('gb', { size: wholeGb(of) }) : t('small'));
@@ -70,8 +75,8 @@ export function SizeBar({ row, goes, standing, scale, isWaiting = false }: { row
           );
         })}
       </motion.span>
-      {bytes === undefined || isInside || standing.isGone ? null : (
-        <motion.span initial={{ opacity: widthBefore === undefined ? 0 : 1 }} animate={{ opacity: 1 }} transition={MOTION.base} className={cn('pl-2', !isStaying && wholeGb(goesBytes) > 0 ? 'text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' : 'text-body text-[color:var(--color-text-tertiary)]')}>{words(goesBytes)}</motion.span>
+      {isCounting || bytes === undefined || isInside || standing.isGone ? null : (
+        <motion.span initial={{ opacity: widthBefore === undefined ? 0 : 1 }} animate={{ opacity: 1 }} transition={{ ...MOTION.base, delay: isReduced ? 0 : MOTION.slow.duration }} className={cn('pl-2', !isStaying && wholeGb(goesBytes) > 0 ? 'text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' : 'text-body text-[color:var(--color-text-tertiary)]')}>{words(goesBytes)}</motion.span>
       )}
     </span>
   );

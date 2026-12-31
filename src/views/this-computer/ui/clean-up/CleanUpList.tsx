@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { LayoutGroup } from 'framer-motion';
 import { GitBranch } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -45,6 +46,7 @@ export interface CleanUpListProps {
   isDiskTold: boolean;
   /** What goes and what stays is not known yet, so no title says either. */
   isMeasuring: boolean;
+  fade: string;
   /** The sizes still grow. */
   isCounting: boolean;
   plan: CleanupPlan | null;
@@ -58,7 +60,7 @@ export interface CleanUpListProps {
 }
 
 /** Everything the press takes and everything it leaves, each worktree once. */
-export function CleanUpList({ disk, rows, others, width, isDiskTold, isMeasuring, isCounting, plan, run, cleanup, stops, isJustMeasured }: CleanUpListProps) {
+export function CleanUpList({ disk, rows, others, width, isDiskTold, isMeasuring, fade, isCounting, plan, run, cleanup, stops, isJustMeasured }: CleanUpListProps) {
   const t = useTranslations('thisComputer.cleanUp');
   const [areBranchesOpen, setBranchesOpen] = useState(false);
   useScreenEscape(areBranchesOpen, () => setBranchesOpen(false));
@@ -76,7 +78,7 @@ export function CleanUpList({ disk, rows, others, width, isDiskTold, isMeasuring
   const kept = [...all.filter(isLeft), ...placed(rows.kept, (row) => ({ standing: staysStanding(row), line: row.line }), 'nothing')];
   const place = [merged, cache, kept].map((group) => group.map(({ row }) => row.id).join('\n')).join('\n\n');
   const rowsOf = (group: typeof all, isSunk = false) => group.map(({ row, now, goes }) => (
-    <WorktreeRow key={row.id} row={row} now={now} goes={isSunk ? 'nothing' : goes} scale={isCounting ? countingScaleOf(row, laneWidth) : scale} isDiskTold={isDiskTold} isWaiting={isMeasuring} plan={plan} stops={stops} place={place} />
+    <WorktreeRow key={row.id} row={row} now={now} goes={isSunk ? 'nothing' : goes} scale={isCounting ? countingScaleOf(row, laneWidth) : scale} isDiskTold={isDiskTold} isWaiting={isMeasuring} isCounting={isCounting} plan={plan} stops={stops} place={place} />
   ));
 
   const { branches } = rows;
@@ -91,6 +93,9 @@ export function CleanUpList({ disk, rows, others, width, isDiskTold, isMeasuring
   const hasStayingCache = all.some((each) => each.goes === 'cache' && (each.row.parts?.stayingCacheBytes ?? 0) > 0) || kept.some(({ row: { parts } }) => parts !== null && parts.stayingCacheBytes + parts.cacheBytes > 0);
   const key = isDiskTold && scale > 0 ? <Key hasStayingCache={hasStayingCache} /> : null;
 
+  // No row slides from the counted list into that of the plan.
+  const listed = isMeasuring ? 'counted' : 'planned';
+
   const { repositories } = others;
   const cleared = new Map(rows.others.map((row) => [row.id, { row, now: cacheNow(row) }]));
   const isAnyMeasured = cleared.size > 0 || repositories.some(({ size }) => size.kind === 'measured');
@@ -99,50 +104,54 @@ export function CleanUpList({ disk, rows, others, width, isDiskTold, isMeasuring
   return (
     <>
       {disk}
-      {mergedCount > 0 ? (
-        <>
-          <Strip label={removeLabel} count={merged.length || undefined}>{key}</Strip>
-          <Box tone="raised" rows={mergedCount} heights={heights} label={removeLabel}>
-            {rowsOf(merged)}
-            {branches.length > 0 ? (
-              <ListRow id="branches" place={place} isStrong sign={<GitBranch className="size-4" />} name={<span className="truncate">{t('branches', { count: branches.length })}</span>} marks={{ 'data-testid': 'clean-up-branches', 'data-gone': areBranchesGone || undefined }}
-                fact={stood ? <RowState now={stood} isRemoved plan={plan} /> : <span className="truncate text-body leading-body text-[color:var(--color-text-tertiary)]">{t(areBranchesGone ? 'removed' : 'noWorktree')}</span>}>
-                <FoldButton behind={branches.length} isUnfolded={areBranchesOpen} onToggle={() => setBranchesOpen(!areBranchesOpen)} testId="clean-up-more-branches" />
-              </ListRow>
-            ) : null}
-            {areBranchesOpen ? branches.map((branch) => {
-              const now = branchNow(branch);
-              return (
-                <ListRow key={branch.planKey} id={branch.planKey} place={place} title={branch.name} isStrong={false} sign={null} fact={<RowState now={now} isRemoved plan={plan} />} marks={{ 'data-testid': 'clean-up-branch', 'data-says': now.standing.says ?? undefined }}
-                  name={<span className="flex min-w-0 font-terminal text-code leading-body-lg"><WholeName name={branch.name} /></span>} />
-              );
-            }) : null}
-          </Box>
-        </>
-      ) : null}
-      {cache.length > 0 ? (
-        <>
-          <Strip label={cacheLabel} count={cache.length}>{mergedCount > 0 ? null : key}</Strip>
-          <Box tone="raised" rows={cache.length} heights={heights} label={cacheLabel}>{rowsOf(cache)}</Box>
-        </>
-      ) : null}
-      {kept.length > 0 ? (
-        <>
-          <Strip label={stayLabel} count={kept.length}>
-            {isMeasuring ? null : <span className="truncate [grid-area:fact/fact/fact/memory] @max-[860px]/list:hidden">{t('whyStays')}</span>}
-            {mergedCount + cache.length > 0 ? null : key}
-          </Strip>
-          <Box tone="sunk" rows={kept.length} heights={heights} label={stayLabel}>{rowsOf(kept, true)}</Box>
-        </>
-      ) : null}
-      {isDiskTold && repositories.length > 0 ? (
-        <>
-          <Strip label={t('others')} count={others.hasMore ? undefined : repositories.length}>{otherNote ? <span className="truncate [grid-area:lane] @max-[660px]/list:[grid-column:cores/lane]">{otherNote}</span> : null}</Strip>
-          <Box tone={isAnyMeasured ? 'raised' : 'sunk'} rows={repositories.length} heights={heights} label={t('others')} testId="clean-up-others">
-            {repositories.map((other) => <OtherRow key={other.path} other={other} cleared={cleared.get(other.path) ?? null} scale={scale} />)}
-          </Box>
-        </>
-      ) : null}
+      <div className={cn('flex flex-auto flex-col', fade)}>
+        <LayoutGroup key={listed} id={listed}>
+          {mergedCount > 0 ? (
+            <>
+              <Strip label={removeLabel} count={merged.length || undefined}>{key}</Strip>
+              <Box tone="raised" rows={mergedCount} heights={heights} label={removeLabel}>
+                {rowsOf(merged)}
+                {branches.length > 0 ? (
+                  <ListRow id="branches" place={place} isStrong sign={<GitBranch className="size-4" />} name={<span className="truncate">{t('branches', { count: branches.length })}</span>} marks={{ 'data-testid': 'clean-up-branches', 'data-gone': areBranchesGone || undefined }}
+                    fact={stood ? <RowState now={stood} isRemoved plan={plan} /> : <span className="truncate text-body leading-body text-[color:var(--color-text-tertiary)]">{t(areBranchesGone ? 'removed' : 'noWorktree')}</span>}>
+                    <FoldButton behind={branches.length} isUnfolded={areBranchesOpen} onToggle={() => setBranchesOpen(!areBranchesOpen)} testId="clean-up-more-branches" />
+                  </ListRow>
+                ) : null}
+                {areBranchesOpen ? branches.map((branch) => {
+                  const now = branchNow(branch);
+                  return (
+                    <ListRow key={branch.planKey} id={branch.planKey} place={place} title={branch.name} isStrong={false} sign={null} fact={<RowState now={now} isRemoved plan={plan} />} marks={{ 'data-testid': 'clean-up-branch', 'data-says': now.standing.says ?? undefined }}
+                      name={<span className="flex min-w-0 font-terminal text-code leading-body-lg"><WholeName name={branch.name} /></span>} />
+                  );
+                }) : null}
+              </Box>
+            </>
+          ) : null}
+          {cache.length > 0 ? (
+            <>
+              <Strip label={cacheLabel} count={cache.length}>{mergedCount > 0 ? null : key}</Strip>
+              <Box tone="raised" rows={cache.length} heights={heights} label={cacheLabel}>{rowsOf(cache)}</Box>
+            </>
+          ) : null}
+          {kept.length > 0 ? (
+            <>
+              <Strip label={stayLabel} count={kept.length}>
+                {isMeasuring ? null : <span className="truncate [grid-area:fact/fact/fact/memory] @max-[860px]/list:hidden">{t('whyStays')}</span>}
+                {mergedCount + cache.length > 0 ? null : key}
+              </Strip>
+              <Box tone="sunk" rows={kept.length} heights={heights} label={stayLabel}>{rowsOf(kept, true)}</Box>
+            </>
+          ) : null}
+          {isDiskTold && repositories.length > 0 ? (
+            <>
+              <Strip label={t('others')} count={others.hasMore ? undefined : repositories.length}>{otherNote ? <span className="truncate [grid-area:lane] @max-[660px]/list:[grid-column:cores/lane]">{otherNote}</span> : null}</Strip>
+              <Box tone={isAnyMeasured ? 'raised' : 'sunk'} rows={repositories.length} heights={heights} label={t('others')} testId="clean-up-others">
+                {repositories.map((other) => <OtherRow key={other.path} other={other} cleared={cleared.get(other.path) ?? null} scale={scale} />)}
+              </Box>
+            </>
+          ) : null}
+        </LayoutGroup>
+      </div>
     </>
   );
 }

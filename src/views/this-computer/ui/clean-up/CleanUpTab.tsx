@@ -26,6 +26,7 @@ import { DiskPlate, type DiskShares, type LastClear } from './DiskPlate';
 import { useCleanupPlan } from './use-cleanup-plan';
 import { useHeadWords } from './use-head-words';
 import { useOthers } from './use-others';
+import { usePlanArrival } from './use-plan-arrival';
 import { useSizesAgain } from './use-sizes-again';
 
 const JUST_NOW_MS = 5 * 60_000;
@@ -101,8 +102,9 @@ export function CleanUpTab({ monitor }: { monitor: Monitor }) {
   const areOwnRead = wanted.isOwn && disk.worktrees !== null;
   const takeOwn = useEffectEvent(() => takeOwnSizes(now));
   useEffect(() => { if (areOwnRead) takeOwn(); }, [areOwnRead]);
-  const isMeasuring = run === null && (held === null || !isAnswered);
-  const rows = run?.rows ?? (isMeasuring ? waitingRowsOf(now, { counted: offered?.counted ?? [], isPlanTold: told !== null }) : now);
+  const arrival = usePlanArrival(run === null && (held === null || !isAnswered));
+  const isMeasuring = run === null && arrival.isCounted;
+  const rows = run?.rows ?? (isMeasuring ? waitingRowsOf(now, { order: worktrees.map(({ id }) => id), counted: offered?.counted ?? [], isPlanTold: told !== null }) : now);
   const ownCleanup = run?.removal ?? null;
   const plan = ownCleanup?.plan ?? told;
 
@@ -144,10 +146,10 @@ export function CleanUpTab({ monitor }: { monitor: Monitor }) {
       <h2 tabIndex={-1} data-ports-heading className="sr-only">{t('view.cleanUp')}</h2>
       <Panes listRef={list} listLabel={t('view.cleanUp')} areaLabel={t('cleanUp.details')}
         list={width === 0 ? null : isKnown ? (
-          <CleanUpList disk={plate} rows={rows} others={others} width={width} isDiskTold={!isUntold} isMeasuring={isMeasuring} isCounting={isMeasuring && held === null} plan={plan} run={run} cleanup={ownCleanup} stops={run ? null : stops} isJustMeasured={isFresh && run === null} />
+          <CleanUpList disk={plate} rows={rows} others={others} width={width} isDiskTold={!isUntold} isMeasuring={isMeasuring} fade={arrival.fade} isCounting={isMeasuring && held === null && rows.kept.some(({ bytes }) => bytes === undefined)} plan={plan} run={run} cleanup={ownCleanup} stops={run ? null : stops} isJustMeasured={isFresh && run === null} />
         ) : <>{plate}<Box tone="raised" rows={1} heights={{ least: 40, most: 56 }}><li className={`flex flex-1 items-center px-5 ${QUIET}`}>{t('cleanUp.checking', { base })}</li></Box></>}
         area={(
-          <CleanUpArea state={state} words={words} actions={{
+          <CleanUpArea fade={arrival.fade} state={state} words={words} actions={{
             press: () => {
               setPressedIn(root);
               void pressCleanUp(root, rows, offered?.freeBytes ?? null);
@@ -157,7 +159,7 @@ export function CleanUpTab({ monitor }: { monitor: Monitor }) {
           }}>
             {hasPress ? <PressCard rows={rows} run={run} cleanup={ownCleanup} plan={plan} nowMs={nowMs} failure={isWhyInHead ? null : removalFailure} onPutBack={isOwnBack && canPutBack ? putBack : null} /> : null}
             {!isOwnBack && canPutBack ? <PutBackCard cleanup={cleanup} onPutBack={putBack} /> : null}
-            <motion.div layout={isReduced ? false : 'position'} layoutDependency={hasNews} transition={MOTION.settle} className="flex-none">
+            <motion.div layout={isReduced || arrival.isUnseen ? false : 'position'} layoutDependency={hasNews} transition={MOTION.settle} className="flex-none">
               <RuleCard run={disk} freeGb={freeGb} nowMs={nowMs} />
             </motion.div>
             {isAsking ? <MoreCard state={state} others={isUntold || others.repositories.length === 0 ? null : others} base={base} isFresh={isFresh} onFetch={() => void fetchPlan()} /> : null}

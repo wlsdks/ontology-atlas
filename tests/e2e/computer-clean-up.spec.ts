@@ -117,8 +117,8 @@ test("each bar grows as its folder is counted, while the names and the rule stan
   const longest = () => page.locator('[data-worktree="feat-search"] [data-testid="clean-up-bar"] > span').first().evaluate((bar) => bar.getBoundingClientRect().width);
 
   await answer(countedOf(KEPT_ONLY, 0.4));
-  await expect(page.getByTestId("clean-up-bar")).toHaveCount(KEPT_ONLY.length);
-  await expect(rows.filter({ hasText: "GB" }), "no amount of a folder that is not counted whole").toHaveCount(0);
+  await expect(page.locator('[data-worktree="feat-search"] [data-testid="clean-up-bar"]')).toBeVisible();
+  await expect(rows.filter({ hasText: "GB" }), "no amount while a bar still grows").toHaveCount(0);
   await expect.poll(longest).toBeGreaterThan(20);
   const first = await longest();
   await answer(countedOf(KEPT_ONLY, 1));
@@ -128,4 +128,34 @@ test("each bar grows as its folder is counted, while the names and the rule stan
 
   await answer(diskOf(KEPT_ONLY));
   await expect(page.getByTestId("computer-clean-up")).toHaveAttribute("data-state", "nothing");
+});
+
+test("as the plan comes in no row travels: the counted list fades where it stands and the next one at its place", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openCleanUp(page, MUCH, { isRead: false });
+  await expect(page.getByTestId("clean-up-kept").first()).toBeVisible();
+  const seen = page.evaluate(() => new Promise<{ moved: string[]; faintest: number }>((resolve) => {
+    const moved = new Set<string>();
+    let faintest = 1;
+    let quietFrames = 0;
+    const tick = () => {
+      const going = [...document.querySelectorAll<HTMLElement>('[data-testid="clean-up-row"]')];
+      const rule = document.querySelector('[data-testid="monitor-disk-rule"]')!;
+      for (const part of [...document.querySelectorAll<HTMLElement>("[data-worktree]"), rule.closest("section")!.parentElement!]) {
+        const { transform } = getComputedStyle(part);
+        if (transform !== "none" && !new DOMMatrix(transform).isIdentity) moved.add(part.dataset.worktree ?? "rule");
+      }
+      const list = document.querySelector('[data-testid="clean-up-kept"], [data-testid="clean-up-row"]')?.closest("ul")?.parentElement;
+      const opacity = list ? Number(getComputedStyle(list).opacity) : 1;
+      faintest = Math.min(faintest, opacity);
+      quietFrames = going.length > 0 && opacity === 1 ? quietFrames + 1 : 0;
+      if (quietFrames > 20) resolve({ moved: [...moved], faintest });
+      else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }));
+  await page.evaluate((disk) => (window as unknown as { __workStatusBuildOutput: (next: unknown) => void }).__workStatusBuildOutput(disk), diskOf(MUCH));
+  const { moved, faintest } = await seen;
+  expect(moved).toEqual([]);
+  expect(faintest, "the list changed at full strength").toBeLessThan(0.5);
 });
