@@ -114,9 +114,10 @@ One Markdown file for each. Who fills a field is part of the form, because it de
 | `id`, `written`, `began`, `branch`, `agent` | Atlas | Never typed. `began` stands once an agent works on it. The branch follows a new one made in the same folder. The number is short, such as T-214 |
 | `asked` | the person's own words, the agent's summary where Atlas did not hear them | At most 300 characters, secrets masked, and it says whose words they are |
 | `from` | Atlas | The left lines of other tickets this one was made of, such as `T-460 L1`; at most 200. They are written here before they are settled there, so a line a killed program left open is settled by the next write. The agent that takes the ticket is given their words |
+| `mends`, `seen_in` | Atlas, on the person's press in Relations | The line the ticket is to settle: two places, as in `may_change`, the scope other tickets had and what they changed as well; and the newest of those tickets, at most 20. No tool of an agent writes either. Written by hand they count only where `mends` is two places |
 | `may_change` | agent, before | Concepts of the map, or folders and files where the map has none; a sentence is refused. It can be widened, with one line that says why; the first scope stays readable |
 | `must_not_change` | agent, before | Places, as in `may_change`: Git can tell whether they were touched |
-| `concept_uids` | Atlas | One line for each mention of a concept, where its note has a `uid` no other note has: `<slug as written> <uid>` for the two lists above, `<slug as written> <uid> <time>` for a widening, with that widening's own time. It says which concept was meant, so the ticket follows it through a rename, another kind and a merge; the slug stays as it was written |
+| `concept_uids` | Atlas | One line for each mention of a concept, where its note has a `uid` no other note has: `<slug as written> <uid>` for the two lists above, `<slug as written> <uid> <time>` for a widening, with that widening's own time, `<slug as written> <uid> mends` for `mends`. It says which concept was meant, so the ticket follows it through a rename, another kind and a merge; the slug stays as it was written |
 | `must_not` | agent, before | At most five in words, which only a reader can check; may be empty |
 | `done_when` | agent, before; whether each is met and how that was checked, as soon as it was seen and again at the end | One to five of an agent; a ticket holds up to 20, as a person's or a numbered task's. Each something that can be looked at |
 | whose word a line is | Atlas | A line of another agent than the ticket's begins `(by codex)`; a text that itself begins so is written with a `\` before it, so none signs for another. An agent goes by its own name, not by the one its program connects with |
@@ -410,3 +411,5 @@ leftovers, its second gave them to the next agent. After trial 1 it advised agai
   repository and counts for nothing inside it. The places of each ticket that was read are kept in memory, at most 32 MB: with
   30,000 finished tickets the first question takes 1.5 s, as a word search does each time, and the next ones 0.06 s. What is kept is
   what the ticket says, slug and uid, so a concept that is renamed, merged or gone is asked of the map each time.
+- 2026-12-31: a ticket can say which line of Relations it is to settle (`mends`, `seen_in`), so that the line can tell what came of it.
+  They are written on the person's press alone, and a build that does not know them leaves them as they are.

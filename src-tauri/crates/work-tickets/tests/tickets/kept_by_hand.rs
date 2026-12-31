@@ -3,7 +3,8 @@
 use std::fs;
 
 use work_tickets::{
-    Addition, Found, GitFacts, Landed, Met, NotWritten, Plan, Scope, SettledAs, Taker, TicketStore,
+    Addition, ConceptUid, Found, GitFacts, Landed, Mention, Mentions, Met, NotWritten, Plan, Scope,
+    SettledAs, Taker, TicketStore,
 };
 
 use crate::shop::{Shop, asked, checked, closed, left, number, ticket};
@@ -322,5 +323,53 @@ fn a_kind_of_writer_only_a_later_atlas_knows_is_read_as_an_agent() {
         let found = Addition::Found(vec!["a".into()]);
         shop.store().add(number(1), &[found]).expect("written");
         assert!(shop.text(1).contains(writer));
+    }
+}
+
+/// Run against the build of 2026-12-31 before it knew these keys, it passed as it stands here.
+#[test]
+fn what_a_ticket_says_of_the_line_it_settles_stays_beside_whatever_is_added() {
+    const KEYS: &str = "\
+mends:
+  - capabilities/menu-bar-panel
+  - src/widgets/menu-bar/
+seen_in:
+  - T-41
+  - T-38
+concept_uids:
+  - capabilities/menu-bar-panel 01890f3e-7b5d-4c0a-8f14-123456789abc mends
+";
+    let shop = Shop::new();
+    shop.write(
+        1,
+        &BY_HAND.replacen("mine:\n", &format!("{KEYS}mine:\n"), 1),
+    );
+    let store = shop.store();
+    let menu = "capabilities/menu-bar-panel";
+    let uid = ConceptUid::of(menu, "11890f3e-7b5d-4c0a-8f14-123456789abc").expect("a uid");
+    let added = store.add(
+        number(1),
+        &[
+            Addition::Found(vec!["the sampler answers nothing".into()]),
+            Addition::Widen {
+                may_change: vec![Scope::of(menu).expect("a place")],
+                why: "the panel needs it".into(),
+            },
+            Addition::ConceptUids {
+                uids: vec![uid],
+                of: Mentions::Just(Mention::Plan),
+            },
+            Addition::Place(store.place_of(&shop.till()).expect("a place")),
+            Addition::Close(closed()),
+        ],
+    );
+    added.expect("added");
+    let after = shop.text(1);
+    let mut lines = after.lines();
+    for line in KEYS.lines() {
+        assert!(
+            lines.any(|kept| kept == line),
+            "{line:?} is not in\n{after}"
+        );
     }
 }
