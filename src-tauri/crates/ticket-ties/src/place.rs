@@ -10,10 +10,9 @@ pub struct Meant {
     pub uid: Option<String>,
 }
 
-/// No place has one in it.
 const BEFORE_THE_UID: char = '\t';
 
-pub(crate) fn meant(ticket: &Ticket, mention: Mention, places: &[Scope]) -> Vec<Meant> {
+fn meant(ticket: &Ticket, mention: Mention, places: &[Scope]) -> Vec<Meant> {
     let one = |scope: &Scope| Meant {
         uid: match scope {
             Scope::Concept(slug) => ticket.meant(mention, slug).map(|it| it.uid().to_string()),
@@ -25,15 +24,24 @@ pub(crate) fn meant(ticket: &Ticket, mention: Mention, places: &[Scope]) -> Vec<
 }
 
 pub(crate) fn kept_places(places: &[Meant]) -> Vec<String> {
-    let kept = |place: &Meant| {
-        let text = place.scope.text();
-        let uid = place.uid.as_ref();
-        uid.map_or_else(
-            || text.to_string(),
-            |uid| format!("{text}{BEFORE_THE_UID}{uid}"),
-        )
-    };
     places.iter().map(kept).collect()
+}
+
+fn kept(place: &Meant) -> String {
+    let text = place.scope.text();
+    let uid = place.uid.as_ref();
+    uid.map_or_else(
+        || text.to_string(),
+        |uid| format!("{text}{BEFORE_THE_UID}{uid}"),
+    )
+}
+
+/// Each of `places` that reads back from the kept file as it is now. Text such as `./C:/x` would name another
+/// place then, or none, and spoil the file for all.
+pub(crate) fn kept_as_read(ticket: &Ticket, mention: Mention, places: &[Scope]) -> Vec<Meant> {
+    let mut meant = meant(ticket, mention, places);
+    meant.retain(|one| place(&kept(one)).as_ref() == Some(one));
+    meant
 }
 
 /// `None` where one of them is no place, which only a damaged file holds.
