@@ -12,7 +12,7 @@ export type { RecheckApplied, TakenConcept } from './model/recheck-apply';
 export { RECHECK_HANDOVER_ROUND, handoverPassId, handoverRuns, isSettled, latestHandover, readingsOf, settledBases } from './model/recheck-readings';
 export type { RecheckReadingOfAgent } from './model/recheck-readings';
 export { withEdits } from './model/recheck-edits';
-export { isShownWhole, type ProposedEdit, type RecheckEdit } from './model/recheck-edits';
+export { areShownWhole, type ProposedEdit, type RecheckEdit } from './model/recheck-edits';
 export { buildSecondReaderBrief, parseSecondReader } from './model/recheck-second-reader';
 export { buildRecheckBrief, recheckBriefHeader, recheckBriefSection } from './model/recheck-brief';
 export {

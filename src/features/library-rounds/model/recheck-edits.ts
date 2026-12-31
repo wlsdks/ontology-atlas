@@ -60,8 +60,10 @@ function standsInProse(text: string, passage: string): boolean {
 /** Whether a person sees every character of the new words. */
 const hidesNothing = (words: string) => spelledOutInProse(words) === words;
 
-/** Whether both sides of an edit are sentences a person sees whole: what is read back from the folder is no more trusted than an answer. */
-export const isShownWhole = ({ passage, replacement }: ProposedEdit): boolean => isSentence(passage) && isSentence(replacement) && hidesNothing(replacement);
+const isShownWhole = ({ passage, replacement }: ProposedEdit): boolean => isSentence(passage) && isSentence(replacement) && hidesNothing(replacement);
+
+/** Whether a person sees every edit whole: what is read back from the folder is no more trusted than an answer. */
+export const areShownWhole = (edits: readonly ProposedEdit[]): boolean => edits.length <= EDITS_MAX && edits.every(isShownWhole);
 
 /** Those of an answer's `edits` a person could accept in `text`, in their order. */
 export function acceptableEdits(text: string, answered: unknown): ProposedEdit[] {

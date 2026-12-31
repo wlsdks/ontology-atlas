@@ -1,4 +1,4 @@
-import { isSettled, isShownWhole, type RecheckEdit, type RecheckReadingOfAgent } from '@/features/library-rounds';
+import { areShownWhole, isSettled, type RecheckEdit, type RecheckReadingOfAgent } from '@/features/library-rounds';
 import type { CitedCode } from '@/shared/contract/document-recheck';
 import type { RecheckRow } from './recheck';
 import { rowKey, type RecheckTriage } from './recheck-triage';
@@ -87,7 +87,7 @@ export const findingOf = ({ reading }: Question) => (reading && reading.concept.
 /** What an agent would write in the question's document; none where it found no words to change, or where a person could not see all of them. */
 export function editsOf({ reading }: Question): readonly RecheckEdit[] {
   const edits = reading?.concept.outcome === 'outdated' ? reading.concept.edits ?? [] : [];
-  return edits.every(isShownWhole) ? edits : [];
+  return areShownWhole(edits) ? edits : [];
 }
 
 function heapOf(row: RecheckRow, onlyTidied: boolean, count: CitedCount | null): HeapName {

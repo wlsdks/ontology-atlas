@@ -38,6 +38,7 @@ describe('acceptableEdits', () => {
     ['words of a heading', 'Lock', 'Locks'],
     ['a character that turns the text round', 'Reads wait.', 'Reads \u202Ewait.'],
     ['a character nobody sees', 'Reads wait.', 'Reads\u200B wait.'],
+    ['a selector nobody sees', 'Reads wait.', 'Reads\uFE01 wait.'],
   ])('refuses %s', (_what, passage, replacement) => {
     expect(acceptableEdits(TEXT, [{ passage, replacement }])).toEqual([]);
   });
