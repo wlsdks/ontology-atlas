@@ -51,14 +51,14 @@
   "line": {
     "title": "Linked tickets",
     "this": "This ticket",
-    "left": "Left: “<text></text>”",
+    "left": "Left over: “<text></text>”",
     "took": "Took up: “<text></text>”",
     "tookFrom": "Took up from {ticket}: “<text></text>”",
-    "before": "{count} more before",
-    "after": "{count} more after",
+    "before": "{count, plural, one {Show # earlier ticket} other {Show # earlier tickets}}",
+    "after": "{count, plural, one {Show # later ticket} other {Show # later tickets}}",
     "deleted": "Deleted",
     "unread": "Cannot be read",
-    "goesOn": "It goes on; these are the nearest {count}"
+    "goesOn": "More tickets are linked. Only the nearest {count, number} can be seen here."
   },
   "seeChanges": "View changes",
   "openInWork": "Open in Work",

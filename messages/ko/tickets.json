@@ -52,13 +52,13 @@
     "title": "이어진 티켓",
     "this": "지금 보는 티켓",
     "left": "남긴 일: “<text></text>”",
-    "took": "맡은 일: “<text></text>”",
-    "tookFrom": "{ticket}에서 맡은 일: “<text></text>”",
+    "took": "이어받은 일: “<text></text>”",
+    "tookFrom": "{ticket}에서 이어받은 일: “<text></text>”",
     "before": "앞선 티켓 {count}장 더 보기",
     "after": "다음 티켓 {count}장 더 보기",
     "deleted": "지워진 티켓이에요",
     "unread": "읽을 수 없는 티켓이에요",
-    "goesOn": "티켓이 더 이어져 있어요. 가까운 {count}장만 보여 줘요."
+    "goesOn": "이어진 티켓이 더 있어요. 여기서는 가까운 {count, number}장까지만 볼 수 있어요."
   },
   "seeChanges": "변경 내용 보기",
   "openInWork": "작업에서 열기",

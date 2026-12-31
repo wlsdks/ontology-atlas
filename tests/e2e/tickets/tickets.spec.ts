@@ -87,7 +87,7 @@ test("a ticket made from a line that was left is linked with the one that left i
   await expect(linked(page).locator('[data-linked="T-25"]')).toContainText("Took up: “The reason is not in the export yet”");
   await row(page, "T-25").click();
   await expect(opened(page)).toHaveAttribute("data-ticket", "T-25");
-  await expect(linked(page)).toContainText("Left: “The reason is not in the export yet”");
+  await expect(linked(page)).toContainText("Left over: “The reason is not in the export yet”");
   await expect(linked(page).locator('[aria-current="true"]')).toContainText("This ticket");
   await expect(linked(page).locator('[data-linked="T-20"]')).toContainText("Merged");
   await linked(page).getByRole("button", { name: "T-20" }).click();
@@ -126,8 +126,8 @@ test("every line a ticket was made of is reached by one press, and nothing moves
   await expect(linked(page)).toContainText("Work of T-14");
   expect(await tops()).toEqual(before);
   expect(await linkedNumbers(page)).toEqual(["T-12", "T-13", "T-14", "T-20"]);
-  await linked(page).getByRole("button", { name: "11 more before" }).click();
-  for (let at = 1; at <= 14; at += 1) await expect(linked(page).locator(`[data-linked="T-${at}"]`)).toContainText(`Left: “What T-${at} left”`);
+  await linked(page).getByRole("button", { name: "Show 11 earlier tickets" }).click();
+  for (let at = 1; at <= 14; at += 1) await expect(linked(page).locator(`[data-linked="T-${at}"]`)).toContainText(`Left over: “What T-${at} left”`);
   // The press stands far down the page, and the ticket it opens begins at its top.
   await linked(page).getByRole("button", { name: /^T-14/ }).click();
   await expect(opened(page)).toHaveAttribute("data-ticket", "T-14");
@@ -143,7 +143,7 @@ test("by keyboard a linked ticket is read from its name, and Back returns to the
     for (let at: Element | null = pane; at; at = at.parentElement) tops.push(at.scrollTop);
     return Math.max(...tops);
   });
-  await linked(page).getByRole("button", { name: "11 more before" }).press("Enter");
+  await linked(page).getByRole("button", { name: "Show 11 earlier tickets" }).press("Enter");
   await pressed.focus();
   for (const key of ["Enter", "Space"]) {
     await page.keyboard.press(key);

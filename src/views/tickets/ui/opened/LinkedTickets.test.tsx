@@ -49,9 +49,9 @@ it('shows the lines the ticket was made of before the answer, and with each read
   let answer: (value: TicketLinksOutput) => void = () => {};
   now.answer = () => new Promise((resolve) => { answer = resolve; });
   const { rerender } = await show(madeOf('T-9'));
-  expect(linesOf('T-9')).toBe('T-9Left: “left by T-9”');
+  expect(linesOf('T-9')).toBe('T-9Left over: “left by T-9”');
   await act(async () => answer(read(linked('T-9', { left: ['left by T-9'] }), linked('T-50'), linked('T-60', { read: null, tookUp: [{ from: 'T-50', text: 'one more' }] }), linked('T-61', { tookUp: [{ from: 'T-60', text: 'the last' }] }))));
-  expect(linesOf('T-9')).toBe('T-9Work of T-9WorkingLeft: “left by T-9”');
+  expect(linesOf('T-9')).toBe('T-9Work of T-9WorkingLeft over: “left by T-9”');
   expect(linesOf('T-60')).toBe('T-60DeletedTook up: “one more”');
   expect(linesOf('T-61')).toContain('Took up from T-60: “the last”');
 
@@ -77,6 +77,6 @@ it('holds back all but the nearest three on a side', async () => {
   await show(madeOf('T-1', 'T-2', 'T-3', 'T-4', 'T-5'));
   const shown = () => [...document.querySelectorAll('[data-linked]')].map((row) => row.getAttribute('data-linked'));
   expect(shown()).toEqual(['T-3', 'T-4', 'T-5', 'T-50']);
-  fireEvent.click(screen.getByRole('button', { name: '2 more before' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Show 2 earlier tickets' }));
   expect(shown()).toEqual(['T-1', 'T-2', 'T-3', 'T-4', 'T-5', 'T-50']);
 });
