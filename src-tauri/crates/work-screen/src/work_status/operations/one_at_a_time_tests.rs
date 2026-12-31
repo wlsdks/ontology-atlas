@@ -157,6 +157,7 @@ fn unread(status: &str) -> Value {
         "root": "",
         "repository": "",
         "host": null,
+        "hasRemote": null,
         "baseBranch": null,
         "hasRemote": null,
         "agentProcessesRead": known_on(cfg!(any(target_os = "macos", target_os = "linux"))),
