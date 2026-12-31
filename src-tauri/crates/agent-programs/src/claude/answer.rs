@@ -4,13 +4,37 @@ use agent_talk::program::{Answering, Decision};
 use agent_talk::{AskedQuestion, Leave, Wanted};
 use serde_json::{Map, Value, json};
 
-/// What Claude is told where the person gave no reason.
-const NO_REASON: &str = "The person refused this.";
+/// What Claude is told of a refusal. It stands in the file it keeps of the conversation, where only these
+/// words tell that a call was refused and did not fail.
+const REFUSED: &str = "The person refused this";
+/// Claude Code's own words for a No in its terminal.
+const REFUSED_THERE: [&str; 2] = [
+    "The user doesn't want to proceed with this tool use.",
+    "The user doesn't want to take this action right now.",
+];
+
+fn refusal(reason: Option<&str>) -> String {
+    match reason {
+        Some(reason) => format!("{REFUSED}: {reason}"),
+        None => format!("{REFUSED}."),
+    }
+}
+
+/// Of what a call that did not go through gave back: whether the person refused it, and why, as far as they
+/// said it to Atlas.
+pub(super) fn refused_by_the_person(gave_back: &str) -> Option<Option<&str>> {
+    if let Some(rest) = gave_back.strip_prefix(REFUSED) {
+        let reason = rest.strip_prefix(": ");
+        return (reason.is_some() || rest == ".").then_some(reason);
+    }
+    let is_no = REFUSED_THERE.iter().any(|no| gave_back.starts_with(no));
+    is_no.then_some(None)
+}
 
 pub(super) fn answer(asked: &Answering<'_>, decision: &Decision<'_>) -> Option<String> {
     let decision = match decision {
         Decision::Refuse { reason } => {
-            json!({ "behavior": "deny", "message": reason.unwrap_or(NO_REASON) })
+            json!({ "behavior": "deny", "message": refusal(*reason) })
         }
         Decision::LetGo(leave) => allow(asked, leave)?,
     };

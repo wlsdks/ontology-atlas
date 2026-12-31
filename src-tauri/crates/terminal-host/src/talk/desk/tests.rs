@@ -209,7 +209,8 @@ fn an_answer_reaches_the_hook_that_asked_and_no_other() {
     let reason = "아니요 \\ \"no\"";
     assert_eq!(desk.refuse(of("two"), reason), Arrived::Sent);
     let told: Value = serde_json::from_str(&printed(second)).unwrap();
-    assert_eq!(told["hookSpecificOutput"]["decision"]["message"], reason);
+    let message = &told["hookSpecificOutput"]["decision"]["message"];
+    assert_eq!(message, &format!("The person refused this: {reason}"));
     assert_eq!(desk.asked(1)[0].id, of(odd).id);
     assert_eq!(desk.answer(of(odd), Leave::Once), Arrived::Sent);
     assert!(printed(first).contains(r#""behavior":"allow""#));
