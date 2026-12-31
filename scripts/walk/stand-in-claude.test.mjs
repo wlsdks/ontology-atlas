@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, unwatchFile, watchFile, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, unwatchFile, watchFile, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -14,6 +14,25 @@ const only = { skip: process.platform === "win32", timeout: 30_000 };
 const programHome = realpathSync(mkdtempSync(path.join(tmpdir(), "stand-in-program-")));
 after(() => rmSync(programHome, { recursive: true, force: true }));
 const claude = only.skip ? "" : path.join(installStandIn(programHome), "claude");
+
+test("a link in the walker's home never lets the person's own program be written over", only, (context) => {
+  const outside = realpathSync(mkdtempSync(path.join(tmpdir(), "stand-in-outside-")));
+  const home = realpathSync(mkdtempSync(path.join(tmpdir(), "stand-in-")));
+  const linked = realpathSync(mkdtempSync(path.join(tmpdir(), "stand-in-")));
+  context.after(() => [outside, home, linked].forEach((folder) => rmSync(folder, { recursive: true, force: true })));
+  const own = path.join(outside, "claude");
+  writeFileSync(own, "the person's own");
+  mkdirSync(path.join(home, ".local/bin"), { recursive: true });
+  for (const name of [".local/bin/claude", ".zprofile"]) symlinkSync(own, path.join(home, name));
+  installStandIn(home);
+  assert.equal(readFileSync(own, "utf8"), "the person's own");
+  assert.match(readFileSync(path.join(home, ".local/bin/claude"), "utf8"), /stand-in-claude/);
+
+  mkdirSync(path.join(linked, ".local"));
+  symlinkSync(outside, path.join(linked, ".local/bin"));
+  assert.throws(() => installStandIn(linked), /leads out of the walker's home/);
+  assert.equal(readFileSync(own, "utf8"), "the person's own");
+});
 
 /** A home with the stand-in, and hooks that write down what they are told; a request is answered with `decision`. */
 function walkerHome(context, decision = "allow") {
