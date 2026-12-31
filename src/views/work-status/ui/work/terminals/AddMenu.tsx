@@ -94,7 +94,7 @@ export function AddMenu({ branch, name, place, agents, isProjectFolder, onOpen, 
           <Row icon={<Globe aria-hidden />} note={pagesStandInAtlas() ? undefined : t('browser.inOwnBrowser')} testId="work-add-browser" onChoose={choose(onBrowse)}>{t('browser.name')}</Row>
           {agents.length > 0 ? <div role="separator" className={menuRule('app')} /> : null}
           {agents.map((agent) => <Row key={agent.line} icon={<AgentMark tool={agent.agent!} size="control" />} note={agent.isAccountUnknown ? t('tabs.accountUnknown') : agent.isSignedOut ? t('tabs.signIn') : undefined} testId="work-add-agent" onChoose={choose(() => onOpen(agent))}>{agent.name}</Row>)}
-          {isProjectFolder && agents.length > 0 ? <p data-testid="work-add-changes" className="px-2.5 pb-1.5 pl-9.5 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('changesFolder')}</p> : null}
+          {isProjectFolder && agents.length > 0 ? <p data-testid="work-add-changes" className="pb-1.5 pl-9 pr-2.5 text-label leading-label text-[color:var(--color-text-tertiary)]">{t('changesFolder')}</p> : null}
           {commands.length > 0 ? <div role="separator" className={menuRule('app')} /> : null}
           {commands.map((command) => <Row key={command.line} icon={<Play aria-hidden />} title={command.text} testId="work-add-command" onChoose={choose(() => onOpen(command))}><span className="font-terminal text-code leading-code">{command.name}</span></Row>)}
           <div role="separator" className={menuRule('app')} />
