@@ -17,7 +17,7 @@ const SAMPLE: LoadRead = {
   mac: { memoryUsedBytes: 1, memoryTotalBytes: 2, pressure: 'normal', cpuCores: 1, coreCount: 2, gpuPercent: null, loadAverage1: null },
 };
 type Worktrees = AnswerOf<'work_status_read'>;
-const go = { openTab: () => undefined, select: () => undefined, nameTask: () => undefined };
+const go = { openTab: () => undefined, select: () => undefined, nameTask: () => undefined, step: () => undefined };
 const settle = () => act(async () => { for (let turn = 0; turn < 20; turn += 1) await new Promise(resolve => { setTimeout(resolve, 0); }); });
 
 it('reads the computer as soon as the folder is known, while the worktrees are still being read', async () => {

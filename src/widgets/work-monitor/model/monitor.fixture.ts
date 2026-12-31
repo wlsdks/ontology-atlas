@@ -68,6 +68,8 @@ export function monitorOf(overrides: Partial<Monitor> = {}): Monitor {
     reading: false,
     root: '/sample/repo',
     baseBranch: 'main',
+    hasNoBase: false,
+    hasRemote: true,
     map: 'none',
     platform: 'macos',
     processesUnread: null,
@@ -85,7 +87,7 @@ export function monitorOf(overrides: Partial<Monitor> = {}): Monitor {
     pulse: null,
     load: LOAD_PENDING,
     trail: { status: 'pending', hands: new Map() },
-    go: { openTab: () => undefined, select: () => undefined, nameTask: () => undefined },
+    go: { openTab: () => undefined, select: () => undefined, nameTask: () => undefined, step: () => undefined },
     actions: {
       answers: new Map(),
       stops: new Map(),

@@ -96,6 +96,13 @@ impl Shop {
         })
     }
 
+    /// Whether the newest commit has the file as it stands on the disk.
+    pub fn is_committed(&self, path: &str) -> Option<bool> {
+        let text = fs::read(self.task().join(path)).expect("it is there");
+        let environment = self.environment.clone();
+        changed_file::is_in_newest_commit(environment, self.task(), path, &text, self.time)
+    }
+
     pub fn text(&self, path: &str) -> FileText {
         match self.read(path) {
             FileRead::Read { file } => file,

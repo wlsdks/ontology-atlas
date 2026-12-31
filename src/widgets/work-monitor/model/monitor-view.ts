@@ -48,6 +48,8 @@ export interface MonitorAddress {
 export interface MonitorGo {
   /** Pushes one history entry. */
   openTab(tab: MonitorTab, to?: { session?: string | null }): void;
+  /** Leaves the entry on show for Back to find: what is opened next is written into a new one at the same address. */
+  step(): void;
   /** Replaces the entry. */
   select(session: string | null): void;
   /** Says which task is open, for Back and Forward to find; replaces the entry. */
@@ -73,6 +75,10 @@ export interface Monitor {
   reading: boolean;
   root: string;
   baseBranch: string | null;
+  /** Git answered, and named no branch the work goes into. */
+  hasNoBase: boolean;
+  /** `null` while it is not known. */
+  hasRemote: boolean | null;
   map: MapOfRepository;
   platform: 'macos' | 'linux' | 'windows';
   /** Why the processes were not read, so the page cannot say who works, nor that nobody does. */

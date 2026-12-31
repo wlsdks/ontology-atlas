@@ -3,8 +3,9 @@ import { useRef } from 'react';
 import { IntlProvider } from 'use-intl';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import type { GivenAnswer, TaskAsk, TaskAsksItem, TaskAsksSnapshot } from '@/shared/contract/task-asks';
+import type { GivenAnswer, TaskAsk, TaskAskFileOutput, TaskAsksItem, TaskAsksSnapshot } from '@/shared/contract/task-asks';
 import type { OpenTerminal } from '@/features/terminal';
+import { invokeOf } from '@/tests/helpers/fake-operations';
 
 import en from '../../../../../../messages/en.json';
 import type { Sending } from '../../../model/work/task-asks';
@@ -19,6 +20,12 @@ vi.mock('./page-asks', async () => {
   const { createTaskAsks } = await import('../../../model/work/task-asks');
   return { pageAsks: createTaskAsks({ read: (reader) => ((rust.reader = reader), () => {}), send: (ask, answer) => rust.send(ask, answer) }) };
 });
+
+const runtime = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => true, invoke: runtime.invoke }));
+
+/** What Rust finds where the agent asks to write. */
+const held = (file: TaskAskFileOutput | Promise<TaskAskFileOutput>) => void runtime.invoke.mockImplementation(invokeOf({ task_ask_file: () => file }));
 
 const focus = vi.fn();
 const grid = { rowHeight: 18, rows: 40, cursorRow: 5, lastRow: 5 };
@@ -44,6 +51,7 @@ const press = async (testId: string) => {
 };
 
 beforeEach(() => {
+  held({ kind: 'new' });
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance', 'Date'] });
   send.mockReset().mockResolvedValue('done');
   rust.send = send;
@@ -214,7 +222,7 @@ it('moves the terminal down by its empty rows alone, whatever row its cursor is 
   Object.assign(grid, { cursorRow: 33, lastRow: 37 });
   show({ onShift });
   asked(command('one'));
-  expect(onShift).toHaveBeenLastCalledWith(36);
+  expect(onShift).toHaveBeenLastCalledWith(36, expect.any(Number));
   Object.assign(grid, { cursorRow: 5, lastRow: 5 });
   height.mockRestore();
 });
@@ -225,4 +233,91 @@ it('says a plan goes ahead, not that something was allowed once', async () => {
   await press('work-ask-allow');
   went('one');
   expect(screen.getByTestId('work-ask-said')).toHaveTextContent('Going ahead with the plan');
+});
+
+const write = (id: string, text: string): TaskAsk => ({ ...command(id), what: { kind: 'write', file: 'src/cart.ts', text, others: [] } });
+const row = (change: 'removed' | 'added', at: number, text: string) => ({ kind: 'line', line: { change, before: change === 'removed' ? at : null, after: change === 'added' ? at : null, text, cut: null, end: 'lf' } }) as const;
+
+it('shows the lines that go from a file before it is overwritten, and folds a long run of them', async () => {
+  const gone = Array.from({ length: 12 }, (_, at) => row('removed', at + 1, `old ${at + 1}`));
+  held({ kind: 'there', lines: 12, isCommitted: false, shows: { kind: 'rows', rows: [...gone, row('added', 1, 'new')], added: 1, removed: 12, encoding: 'utf8' } });
+  show();
+  asked(write('one', 'new\n'));
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(screen.getByTestId('work-ask-title')).toHaveTextContent('Wants to overwrite src/cart.ts');
+  expect(screen.getByTestId('work-ask-effect')).toHaveTextContent('All 12 lines there now go, and 1 line comes in');
+  const text = screen.getByTestId('work-ask-text');
+  expect(text).toHaveTextContent('old 3');
+  expect(text).not.toHaveTextContent('old 4');
+  expect(text).toHaveTextContent('new');
+  expect(screen.getByTestId('work-ask-last-copy')).toHaveTextContent('never committed');
+  fireEvent.click(screen.getByRole('button', { name: 'Show 9 more lines that go' }));
+  expect(text).toHaveTextContent('old 12');
+  fireEvent.click(screen.getByRole('button', { name: 'Fold the lines that go' }));
+  expect(text).not.toHaveTextContent('old 4');
+});
+
+it('lets no Allow out for a file that was changed since it was shown, and shows what goes now', async () => {
+  const now = (lines: number): TaskAskFileOutput => ({ kind: 'there', lines, isCommitted: true, shows: { kind: 'rows', rows: [row('added', 1, 'new')], added: 1, removed: lines, encoding: 'utf8' } });
+  held(now(1));
+  show();
+  asked(write('one', 'new\n'));
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  held(now(39));
+  await press('work-ask-allow');
+  expect(send).not.toHaveBeenCalled();
+  expect(screen.getByTestId('work-ask-held')).toHaveTextContent('39 lines go now, not 1');
+  expect(screen.getByTestId('work-ask-effect')).toHaveTextContent('All 39 lines');
+  await press('work-ask-allow');
+  expect(send.mock.calls).toEqual([['one', { kind: 'allow-once' }]]);
+});
+
+it('takes no Allow while it still reads what would be lost, always a refusal, and says after two seconds that it could not see', async () => {
+  held(new Promise(() => {}));
+  show();
+  asked(write('one', 'new\n'));
+  expect(screen.queryByTestId('work-ask-reads')).toBeNull();
+  await press('work-ask-allow');
+  expect(screen.getByTestId('work-ask-reads')).toBeVisible();
+  expect(send).not.toHaveBeenCalled();
+  await act(() => vi.advanceTimersByTimeAsync(2_000));
+  expect(screen.getByTestId('work-ask-effect')).toHaveTextContent('If the file exists, all that is in it now goes');
+  await press('work-ask-allow');
+  expect(send.mock.calls).toEqual([['one', { kind: 'allow-once' }]]);
+});
+
+it('never says that a file of a secret name is there, and why Atlas does not read it', async () => {
+  held({ kind: 'not-shown', why: 'secret' });
+  show();
+  asked(write('one', 'PORT=1\n'));
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(screen.getByTestId('work-ask-title')).toHaveTextContent('Wants to write src/cart.ts');
+  expect(screen.getByTestId('work-ask-why')).toHaveTextContent('Its name suggests secrets');
+  expect(screen.getByTestId('work-ask-text')).toHaveTextContent('PORT=1');
+});
+
+it('holds an Allow once where the file cannot be looked at again, and says so', async () => {
+  held({ kind: 'there', lines: 1, isCommitted: null, shows: { kind: 'rows', rows: [row('removed', 1, 'old'), row('added', 1, 'new')], added: 1, removed: 1, encoding: 'utf8' } });
+  show();
+  asked(write('one', 'new\n'));
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(screen.getByTestId('work-ask-last-copy')).toHaveTextContent('Could not check whether');
+  held(new Promise(() => {}));
+  await press('work-ask-allow');
+  await act(() => vi.advanceTimersByTimeAsync(2_000));
+  expect(send).not.toHaveBeenCalled();
+  expect(screen.getByTestId('work-ask-held')).toHaveTextContent('Press again to allow it anyway');
+  await press('work-ask-allow');
+  await act(() => vi.advanceTimersByTimeAsync(2_000));
+  expect(send.mock.calls).toEqual([['one', { kind: 'allow-once' }]]);
+});
+
+it('sends an Allow for a request that the program took back meanwhile, which the app refuses by itself', async () => {
+  held({ kind: 'new' });
+  show();
+  asked(write('one', 'new\n'));
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  held({ kind: 'not-asked' });
+  await press('work-ask-allow');
+  expect(send).toHaveBeenCalledTimes(1);
 });

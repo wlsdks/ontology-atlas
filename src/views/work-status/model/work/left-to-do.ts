@@ -48,8 +48,8 @@ export function leftIn(worktree: Pick<WorktreeRow, 'standing' | 'ahead'>, read: 
 
 const ORDER: Record<Left['is'], number> = { uncommitted: 0, here: 1, pushed: 2, beyond: 3, checking: 4, nothing: 5 };
 
-const treeOf = (worktree: WorktreeRow, activity: Monitor['activity']): LeftTree | null => {
-  const read = activity.get(worktree.id);
+/** `null` where nothing was read of it, or Git did not say enough. */
+export const treeOf = (worktree: WorktreeRow, read: WorktreeActivity | null | undefined): LeftTree | null => {
   const left = read ? leftIn(worktree, read) : null;
   return read && left ? { id: worktree.id, name: worktree.branch ?? folderName(worktree.path), isBranch: worktree.branch !== null, path: worktree.path, read, left } : null;
 };
@@ -67,7 +67,7 @@ export function leftBy({ agent, workedIn, key }: ListRow, { worktrees, activity,
   const trees = worktrees.flatMap((worktree) => {
     const isOwn = worktree.id === agent.worktreeId && !agent.isVisitor;
     if (worktree.missing || (!isOwn && !workedIn.includes(worktree.id))) return [];
-    const tree = treeOf(worktree, activity);
+    const tree = treeOf(worktree, activity.get(worktree.id));
     if (!tree || isOwn) return tree ? [tree] : [];
     const isIts = !homes.has(worktree.id) && !tree.read.onBase && tree.left.is !== 'nothing' && agent.startedAtMs !== null && changedSince(worktree, tree.read, agent.startedAtMs);
     return isIts ? [tree] : [];
@@ -78,7 +78,7 @@ export function leftBy({ agent, workedIn, key }: ListRow, { worktrees, activity,
 /** What a task left in the worktree at its folder. */
 export function leftAt(folder: string, { worktrees, activity }: Pick<Monitor, 'worktrees' | 'activity'>): LeftTree[] {
   const worktree = worktrees.find(({ path, missing }) => path === folder && !missing);
-  const tree = worktree ? treeOf(worktree, activity) : null;
+  const tree = worktree ? treeOf(worktree, activity.get(worktree.id)) : null;
   return tree ? [tree] : [];
 }
 

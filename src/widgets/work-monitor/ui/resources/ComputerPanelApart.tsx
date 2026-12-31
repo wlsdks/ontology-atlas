@@ -16,6 +16,7 @@ export function ComputerPanelApart({ onExited }: { onExited: () => void }) {
     openTab: (tab) => void navigate({ to: '/$locale/work-status/', search: { view: tab === 'sessions' ? undefined : tab } }),
     select: (session) => setSearch({ session: session ?? undefined }),
     nameTask: () => undefined,
+    step: () => undefined,
   }), [navigate]);
   const monitor = useNamedMonitor({ ...read, search, go });
   return <ComputerPanel monitor={monitor} onChooseFolder={needsFolder ? choose : undefined} onExited={onExited} />;

@@ -328,6 +328,11 @@ impl Desk {
         ask["id"].as_str().unwrap().to_owned()
     }
 
+    /// Where its agent works.
+    pub(crate) fn folder(&self) -> PathBuf {
+        self.root.join("task")
+    }
+
     /// Where the stand-in puts the answer to its request `n`.
     fn answer_file(&self, n: usize) -> PathBuf {
         self.root.join(format!("home/answer-{n}"))

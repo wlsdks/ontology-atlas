@@ -200,3 +200,22 @@ fn a_file_that_only_may_run_now_and_an_empty_one_say_so() {
         assert!(matches!(shop.text(name).shows, Shows::Empty), "{name}");
     }
 }
+
+#[test]
+fn a_file_is_in_the_newest_commit_only_as_it_stands_there() {
+    let shop = Shop::with(&[("src/장바구니.ts", b"one\ntwo\n"), ("a[1].ts", b"one\n")]);
+    let task = shop.task();
+    let is_committed = |name| shop.is_committed(name);
+    assert_eq!(is_committed("src/장바구니.ts"), Some(true));
+    assert_eq!(is_committed("a[1].ts"), Some(true), "no pattern");
+    write(task, "src/장바구니.ts", b"one\r\ntwo\r\n");
+    assert_eq!(is_committed("src/장바구니.ts"), Some(true), "line ends");
+    write(task, "src/장바구니.ts", b"one\nmine\n");
+    write(task, "new.ts", b"one\n");
+    assert_eq!(is_committed("src/장바구니.ts"), Some(false));
+    assert_eq!(is_committed("new.ts"), Some(false));
+    commit(task, "mine");
+    assert_eq!(is_committed("src/장바구니.ts"), Some(true));
+    git(task, &["checkout", "-q", "--orphan", "empty"]);
+    assert_eq!(is_committed("new.ts"), None, "no commit yet");
+}
