@@ -16,21 +16,27 @@ import type { RowStanding } from '../../model/talk/row-standing';
 import type { TaskChangesRead } from '../../model/work/changes-reader';
 import type { LeftInRow } from '../../model/work/left-to-do';
 import { inHeldOrder, isOnlyRunning, type ListRow, type Monitor, useFrozen, waitsForPerson, type WorkRow, type WorkRows } from '@/widgets/work-monitor';
-import { isOpen, NEW_TASK, type DeskState } from '../../model/work/work-desk';
+import { NEW_TASK } from '../../model/work/start-boxes';
+import { isOpen } from '../../model/work/task-terminals';
+import type { DeskState } from '../../model/work/work-desk';
 import type { RowCame } from './came/what-came';
 import { TakenOffRow } from './TakenOffRow';
 import type { TaskSpell } from './TaskState';
 import { useHandHold } from './use-hand-hold';
 import { ListHead } from './list/ListHead';
 import { FolderHead } from './list/FolderHead';
-import { foldedProjects, hiddenProjects, listGrouping, listShowsOutside, listShowsResting, taskOrder } from './list/list-view';
+import { foldedProjects, hiddenProjects, listGrouping, listShowsOutside, openRestLines, STATE_LINE, taskOrder } from './list/list-view';
 import { folderKey } from './list/project-folders';
 import { projectGroupsOf, type ProjectGroup } from './list/project-groups';
 import { ProjectHead } from './list/ProjectHead';
 import { FolderChoices, ProjectChoices } from './list/sort-choices';
 import { SortMenu } from './list/SortMenu';
 import { useArrangement } from './list/use-arrangement';
+import { RestLine } from './list/rests/RestLine';
+import type { RestedRow } from './list/rests/RestRow';
+import { useRestsInList } from './list/rests/use-rests-in-list';
 import type { StemPlace } from './list/Stem';
+import type { TaskRest } from '../../model/work/put-away';
 import type { TaskProject } from '../../model/work/task-projects';
 import type { ListWidth } from './panels/list-width';
 import { RAISED_CLASS, rowPressClass } from './work-classes';
@@ -53,6 +59,12 @@ export interface WorkListProps {
   standsOf: (row: WorkRow) => RowStanding | null;
   /** What came of a task, for its row. */
   cameOf: (row: WorkRow) => RowCame | null;
+  /** Since when nothing goes on in a task; `null` while something does. */
+  restOf: (row: WorkRow) => TaskRest | null;
+  /** The tasks and who works in them are read. */
+  isRead: boolean;
+  /** What came of the tasks is read. */
+  areEndsTold: boolean;
   isNewShown: boolean;
   width: ListWidth;
   /** While its edge is dragged. */
@@ -105,7 +117,7 @@ const STANDINGS = ['waits', 'works', 'rests'] as const;
 const sessionRow = (session: ListRow): WorkRow => ({ kind: 'session', key: session.key, session });
 
 /** The projects with their tasks, who waits first in each; the agents started elsewhere. */
-export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cameOf, isNewShown, width, onWidth, projects, openFolder, branchOf, onOpenFolder, onAddProject, continuesThere, state, spellOf, nameOf, projectNameOf, agentNameOf, leftOf, changesOf, notice, onNew, onChoose, onContinue, onPutBack, onDrawn, ref, tellsAccounts }: WorkListProps) {
+export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cameOf, restOf, isRead, areEndsTold, isNewShown, width, onWidth, projects, openFolder, branchOf, onOpenFolder, onAddProject, continuesThere, state, spellOf, nameOf, projectNameOf, agentNameOf, leftOf, changesOf, notice, onNew, onChoose, onContinue, onPutBack, onDrawn, ref, tellsAccounts }: WorkListProps) {
   const t = useTranslations('workStatus.startWork');
   const { nowMs } = monitor;
   const elsewhereId = useId();
@@ -126,24 +138,26 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
   const [inAtlas, outside] = [[...inTabs, ...elsewhere.filter(isInAtlas)], elsewhere.filter((session) => !isInAtlas(session))];
   const below = new Set(elsewhere.map(({ key }) => key));
   const grouping = listGrouping.use();
-  const showsResting = listShowsResting.use();
   const showsOutside = listShowsOutside.use();
   const folded = foldedProjects.use();
   const standingOf = (row: WorkRow): 'waits' | 'works' | 'rests' => {
     const heard = standsOf(row)?.is;
     if (heard ? heard === 'waits' : waitsForPerson(row.session)) return 'waits';
     const isMaking = row.kind === 'task' && row.task.phase.is === 'making';
-    return isMaking || spellOf(row).doing === 'starts' || (heard ?? row.session?.agent.state) === (heard ? 'works' : 'working') ? 'works' : 'rests';
+    return isMaking || (heard ? heard === 'works' : spellOf(row).doing === 'starts' || row.session?.agent.state === 'working') ? 'works' : 'rests';
   };
-  // What the person has not looked at yet is no row at rest, and neither is the one that is open.
-  const isPutAway = (row: WorkRow) => !showsResting && row.key !== chosen && state.takenOffAtMs[row.key] === undefined && cameOf(row)?.isUnread !== true && standingOf(row) === 'rests';
   const all = inHeldOrder([...list.rows.filter((row) => row.kind === 'task'), ...sessions.filter(({ key }) => !below.has(key)).map(sessionRow)], held ? keys : listed.map(({ key }) => key));
-  const allRows = [...(showsResting ? all : all.filter((row) => !isPutAway(row))), ...inAtlas.map(sessionRow)];
+  const allRows = [...all, ...inAtlas.map(sessionRow)];
   const isByProject = grouping === 'project';
   const hidden = hiddenProjects.use();
   const allGroups = projectGroupsOf(allRows, projects, placeOf, projectNameOf);
   /** The way back from a deletion stands in its row, and so does what went wrong. */
   const hasWord = ({ key }: WorkRow) => state.takenOffAtMs[key] !== undefined || state.notDeleted.has(key) || state.refusal?.task === key;
+  const lineOf = (key: string) => {
+    const group = isByProject ? allGroups.find(({ rows: ofIt }) => ofIt.some((row) => row.key === key)) : null;
+    return { name: group?.path ?? STATE_LINE, rows: group?.rows ?? allRows };
+  };
+  const { rests, move, openLines, isAway, standsInList, placeOf: placeInList, keep } = useRestsInList({ pane, rows: list.rows, restOf, hasToStand: hasWord, lineOf, chosen, held, nowMs, isRead, areEndsTold });
   // A hidden project is seen while it needs the person, or while they are in it.
   const isSeen = ({ path, rows: ofIt }: ProjectGroup) => !hidden.includes(path) || openFolder === path || ofIt.some((row) => row.key === chosen || hasWord(row) || standingOf(row) === 'waits');
   const arrangement = useArrangement({ all: allGroups, isSeen, pane });
@@ -156,9 +170,9 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
   const stemOf = (row: WorkRow): StemPlace => (row.kind === 'session' && isInOwnFolder(row.session) ? 'own' : 'worktree');
   /** The line passes the project's own folder first, and the worktrees leave it below. */
   const onStemOf = (group: ProjectGroup) => group.rows.map((row) => ({ row, stem: stemOf(row) })).sort((a, b) => Number(a.stem === 'worktree') - Number(b.stem === 'worktree'));
-  const drawn = (isByProject ? groups.flatMap((group) => onStemOf(group).map(({ row }) => row)) : STANDINGS.flatMap((standing) => rows.filter((row) => standingOf(row) === standing))).map(({ key }) => key);
+  const drawn = (isByProject ? groups.flatMap((group) => onStemOf(group).map(({ row }) => row)) : STANDINGS.flatMap((standing) => rows.filter((row) => standingOf(row) === standing))).filter((row) => !isAway(row) || row.key === chosen).map(({ key }) => key);
   useEffect(() => onDrawn(drawn));
-  useRowGlide(pane, [...rows, ...outside].map(({ key }) => `${key}:${inFull.includes(key)}`).join());
+  useRowGlide(pane, [...rows.filter((row) => !isAway(row)), ...outside].map(({ key }) => `${key}:${inFull.includes(key)}`).join());
   const [renaming, setRenaming] = useState<string | null>(null);
   const [asked, setAsked] = useState<{ of: SortedThing; at: { left: number; top: number } } | null>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -222,6 +236,14 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
   const rowOf = (row: WorkRow, stem?: StemPlace) => state.takenOffAtMs[row.key] === undefined ? item(row, stem) : (
     <TakenOffRow key={row.key} stem={stem} name={nameOf(row)} atMs={state.takenOffAtMs[row.key]!} removed={state.removed[row.key] ?? null} isGoing={state.going.has(row.key)} onPutBack={() => onPutBack(row.key)} />
   );
+  /** The line of the tasks among `among` that are put away, `null` where none is. */
+  const restLineOf = (among: readonly WorkRow[], line: string) => {
+    const rested = among.filter(isAway);
+    if (rested.length === 0) return null;
+    const rowWith = (key: string) => rested.find((row) => row.key === key)!;
+    const lows = rested.map((row): RestedRow => ({ key: row.key, name: nameOf(row), project: !isByProject && groups.length > 1 && row.kind === 'task' ? projectNameOf(row.task.repository) : null, rest: rests.get(row.key) ?? null, standing: isRead ? standingOf(row) : 'rests', left: row.kind === 'task' ? leftOf(row.task) : null, isChosen: row.key === chosen }));
+    return <RestLine key="rests" rows={lows} hasStem={isByProject} isOpen={openLines.includes(line)} move={move} nowMs={nowMs} onToggle={() => openRestLines.toggle(line)} onChoose={(key) => onChoose(rowWith(key))} onCard={(key, element) => setCard({ task: key, beside: element.getBoundingClientRect() })} />;
+  };
   /** Grouped by state a project's rows stand elsewhere, so its head folds nothing. */
   const headOf = (group: ProjectGroup, isFolded: boolean) => (
     <ProjectHead
@@ -260,7 +282,7 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
         className={cn('rounded-panel', isInFolder ? 'mb-1' : 'mx-2 mb-2', RAISED_CLASS, draggedClass(drag, group.path))}
       >
         {headOf(group, isFolded)}
-        {isFolded || onStem.length === 0 ? null : <ul className="grid pb-1">{onStem.map(({ row, stem }) => rowOf(row, stem))}</ul>}
+        {isFolded || onStem.length === 0 ? null : <ul className="grid pb-1">{onStem.filter(({ row }) => standsInList(row)).map(({ row, stem }) => rowOf(row, stem))}{restLineOf(group.rows, group.path)}</ul>}
       </section>
     );
   };
@@ -338,11 +360,11 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
         ) : (
           <>
             {STANDINGS.map((standing) => {
-              const standingRows = rows.filter((row) => standingOf(row) === standing);
+              const standingRows = rows.filter((row) => (isAway(row) ? 'rests' : standingOf(row)) === standing);
               return standingRows.length === 0 ? null : (
                 <section key={standing} aria-label={t(`list.${standing}`)} className="pb-2">
                   <h3 className="flex h-8 items-center px-5 text-body leading-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t(`list.${standing}`)}</h3>
-                  <ul className="grid gap-0.5">{standingRows.map((row) => rowOf(row))}</ul>
+                  <ul className="grid [&>li:not(:last-child)]:mb-0.5">{standingRows.filter(standsInList).map((row) => rowOf(row))}{restLineOf(standingRows, STATE_LINE)}</ul>
                 </section>
               );
             })}
@@ -375,6 +397,8 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
           endedAtMs={cameOf(cardRow)?.ageOfMs ?? restedAtMs(cardRow.session) ?? (isOpen(cardRow.task) ? null : (state.endedAtMs[card.task] ?? null))}
           isStopping={state.stopping.has(card.task)}
           nowMs={nowMs}
+          place={placeInList(cardRow.task)}
+          onKeep={(stays) => keep(cardRow.task, stays)}
           onSeeFiles={() => {
             setCard(null);
             onChoose(cardRow);

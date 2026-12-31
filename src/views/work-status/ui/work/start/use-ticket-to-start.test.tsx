@@ -7,7 +7,8 @@ import en from '../../../../../../messages/en.json';
 import { ticketToStart } from '@/shared/lib/started-work/ticket-to-start';
 import { ToastProvider } from '@/shared/ui/toast/toast';
 
-import { boxOf, type DeskState, NEW_TASK, type StartBox } from '../../../model/work/work-desk';
+import { boxOf, NEW_TASK, type StartBox } from '../../../model/work/start-boxes';
+import type { DeskState } from '../../../model/work/work-desk';
 import { useTicketToStart } from './use-ticket-to-start';
 
 const PRESSED = { number: 'T-12', title: 'Show the heat', repository: '/shop/src' };

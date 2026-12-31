@@ -16,6 +16,7 @@ use serde_json::Error as JsonError;
 use uuid::Uuid;
 
 use crate::additions::{Addition, GitFacts, WorkPlace};
+use crate::follow::ConceptUid;
 use crate::form::{self, Found, MOST_POINTS, NewTicket, Plan, Taker, Unfit};
 use crate::git_now::GitNow;
 use crate::kept_text::now;
@@ -431,9 +432,11 @@ impl TicketStore {
         };
         let turn = self.turn()?;
         let ticket = turn.change(number, |page, ticket| {
-            // A person may settle a line of any.
-            let settles = |one: &Addition| matches!(one, Addition::Settle { .. });
-            if !ticket.is_taken() && !more.iter().all(settles) {
+            // A person may settle a line of any, and a uid is no agent's word.
+            let is_for_any = |one: &Addition| {
+                matches!(one, Addition::Settle { .. } | Addition::ConceptUids { .. })
+            };
+            if !ticket.is_taken() && !more.iter().all(is_for_any) {
                 return Err(NotWritten::NotTaken);
             }
             let by = signature(ticket);
@@ -464,6 +467,28 @@ impl TicketStore {
             StoredRecord::Newer => Ok(Found::Newer),
             StoredRecord::Damaged(_) => Ok(Found::Damaged),
         }
+    }
+
+    /// The ticket where its text has a slug of `were`; another is not read any further than that.
+    pub(crate) fn read_naming(
+        &self,
+        number: TicketNumber,
+        were: &[ConceptUid],
+    ) -> io::Result<Option<Ticket>> {
+        let named = |bytes: &[u8]| {
+            let mut slugs = were.iter().map(|one| one.slug().as_bytes());
+            slugs.any(|slug| bytes.windows(slug.len()).any(|it| it == slug))
+        };
+        let read = self.stored_as(number, |bytes| {
+            match named(bytes).then(|| form::read(number, bytes)) {
+                Some((Found::Ticket(ticket), _)) => Some(*ticket),
+                _ => None,
+            }
+        })?;
+        Ok(match read {
+            StoredRecord::Own(read) => read.into_inner(),
+            StoredRecord::Absent | StoredRecord::Newer | StoredRecord::Damaged(_) => None,
+        })
     }
 
     /// The numbers there are, the highest first.
@@ -526,9 +551,17 @@ impl TicketStore {
     }
 
     fn stored(&self, number: TicketNumber) -> io::Result<StoredRecord<(Found, Option<Page>)>> {
+        self.stored_as(number, |bytes| form::read(number, bytes))
+    }
+
+    fn stored_as<T>(
+        &self,
+        number: TicketNumber,
+        read: impl FnOnce(&[u8]) -> T,
+    ) -> io::Result<StoredRecord<T>> {
         let most = u64::try_from(MOST_BYTES).unwrap_or(u64::MAX);
         read_stored_within(&self.file_of(number), "format", 0, most, |bytes| {
-            Ok(form::read(number, bytes))
+            Ok(read(bytes))
         })
     }
 

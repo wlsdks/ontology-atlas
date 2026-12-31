@@ -5,7 +5,7 @@ import { together } from '@/shared/lib/agent-chat/message-box';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
 import type { TaskProjects } from '../../../model/work/task-projects';
-import { NEW_TASK, type StartBox } from '../../../model/work/work-desk';
+import { NEW_TASK, type StartBox } from '../../../model/work/start-boxes';
 import { workDesk } from '../desk';
 import { NewWorktreeForm } from './NewWorktreeForm';
 import { useStartWorktree } from './use-start-worktree';

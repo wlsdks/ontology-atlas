@@ -24,5 +24,11 @@
     "answer": "답하기",
     "kept": "정할 문서예요",
     "decide": "열기"
+  },
+  "links": {
+    "why": "이렇게 만든 이유",
+    "tickets": "티켓 {count, number}장",
+    "ticketsNoCount": "티켓",
+    "ticketsWhich": "이 개념이나 그 코드를 범위에 적은 티켓"
   }
 }

@@ -13,7 +13,8 @@ export const RUN_CLOCK_SPAN_S = 900;
 export type StepAgeText =
   | { key: 'age.seconds'; values: { seconds: number } }
   | { key: 'age.minutes'; values: { minutes: number } }
-  | { key: 'age.hours'; values: { hours: number; minutes: number } };
+  | { key: 'age.hours'; values: { hours: number; minutes: number } }
+  | { key: 'age.days'; values: { days: number } };
 
 export interface StepAge {
   text: StepAgeText;
@@ -24,6 +25,7 @@ export interface StepAge {
 const SECOND_MS = 1000;
 const MINUTE_MS = 60 * SECOND_MS;
 const HOUR_MS = 60 * MINUTE_MS;
+const DAY_MS = 24 * HOUR_MS;
 
 /**
  * The time of a line that has been so since `sinceMs`, at `nowMs`: seconds while `active` and under
@@ -43,4 +45,13 @@ export function stepAgeOf(sinceMs: number, nowMs: number, activity: AgentActivit
   }
   const shown = Math.max(1, minutes);
   return { text: { key: 'age.minutes', values: { minutes: shown } }, nextChangeAtMs: sinceMs + (shown + 1) * MINUTE_MS };
+}
+
+/** About how long ago something ended, in its one largest unit; `null` in the first minute. */
+export function roundAgeOf(sinceMs: number, nowMs: number): StepAgeText | null {
+  const elapsed = nowMs - sinceMs;
+  if (elapsed < MINUTE_MS) return null;
+  if (elapsed < HOUR_MS) return { key: 'age.minutes', values: { minutes: Math.floor(elapsed / MINUTE_MS) } };
+  if (elapsed < DAY_MS) return { key: 'age.hours', values: { hours: Math.floor(elapsed / HOUR_MS), minutes: 0 } };
+  return { key: 'age.days', values: { days: Math.floor(elapsed / DAY_MS) } };
 }

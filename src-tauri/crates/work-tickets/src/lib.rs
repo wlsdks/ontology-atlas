@@ -10,6 +10,7 @@
 
 mod additions;
 mod agent_name;
+mod follow;
 mod form;
 mod git_now;
 mod kept_text;
@@ -21,7 +22,8 @@ mod state;
 mod store;
 mod ticket;
 
-pub use additions::{Addition, Checked, Close, GitFacts, NewLeft, WorkPlace};
+pub use additions::{Addition, Checked, Close, GitFacts, Mentions, NewLeft, WorkPlace};
+pub use follow::{ConceptUid, Mention, MentionedUid, NewestTickets, OnMap, WithoutUids};
 pub use form::{
     Found, LONGEST_HOW, LONGEST_LABEL, LONGEST_LINE, LONGEST_TITLE, MOST_POINTS, NewTicket, Plan,
     Taker,

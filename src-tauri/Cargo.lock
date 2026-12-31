@@ -8442,6 +8442,7 @@ dependencies = [
  "vault-document",
  "vault-edit",
  "vault-index",
+ "work-tickets",
 ]
 
 [[package]]

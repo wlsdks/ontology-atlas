@@ -11,7 +11,7 @@ import { invokeOf } from '@/tests/helpers/fake-operations';
 import { branchLike, refsWith } from '@/tests/helpers/repository-refs';
 
 import en from '../../../../../../messages/en.json';
-import { boxOf, NEW_TASK } from '../../../model/work/work-desk';
+import { boxOf, NEW_TASK } from '../../../model/work/start-boxes';
 import { workDesk } from '../desk';
 import { DeskForm, type DeskFormProps } from './DeskForm';
 

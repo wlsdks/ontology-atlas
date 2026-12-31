@@ -22,7 +22,7 @@ it('asks once the words settle, goes on while old tickets are read, and adds the
       return { kind: 'read', rows: found(`${text}-first`), hasMore: true, isStillReading: asked === 1 };
     },
   }));
-  const { result, rerender } = renderHook(({ text }) => useTicketSearch('/repo', text), { initialProps: { text: '' } });
+  const { result, rerender } = renderHook(({ text }) => useTicketSearch('/repo', text, null), { initialProps: { text: '' } });
   expect(result.current.rows).toBeNull();
   expect(asked).toBe(0);
 
@@ -39,6 +39,22 @@ it('asks once the words settle, goes on while old tickets are read, and adds the
 
 it('keeps what it found beside a failure', async () => {
   invoke.mockRejectedValue({ code: 'worker-failed', class: 'outside', retry: { kind: 'never' } });
-  const { result } = renderHook(() => useTicketSearch('/repo', 'menu'));
+  const { result } = renderHook(() => useTicketSearch('/repo', 'menu', null));
   await waitFor(() => expect(result.current).toMatchObject({ rows: null, hasFailed: true }));
+});
+
+it('asks with the map, and anew once the map has another revision', async () => {
+  const revisions: unknown[] = [];
+  invoke.mockImplementation(invokeOf({
+    tickets_search: ({ map }) => {
+      revisions.push(map?.revision);
+      return { kind: 'read', rows: found(`r-${map?.revision}`), hasMore: false, isStillReading: false };
+    },
+  }));
+  const { result, rerender } = renderHook(({ revision }) => useTicketSearch('/repo', 'menu', { openId: 1, revision, look: 0 }), { initialProps: { revision: 1 } });
+  await waitFor(() => expect(result.current.rows).toEqual(found('r-1')));
+  rerender({ revision: 1 });
+  rerender({ revision: 2 });
+  await waitFor(() => expect(result.current.rows).toEqual(found('r-2')));
+  expect(revisions).toEqual([1, 2]);
 });

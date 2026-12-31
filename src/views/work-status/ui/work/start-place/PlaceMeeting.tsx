@@ -9,7 +9,7 @@ import { rowNameOf } from '@/widgets/work-monitor';
 import { workDesk } from '../desk';
 import { ALONE, MeetingLines, MET, RING_AT } from './MeetingLines';
 import { meetingOf, type Meeting } from './place-meeting';
-import type { StartPlace } from './start-place';
+import type { StartPlace } from '../../../model/work/start-place';
 import { useLastReason, useTasksAtPlace } from './use-place-now';
 
 export interface PlaceMeetingProps {

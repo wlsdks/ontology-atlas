@@ -39,7 +39,7 @@ export function WithoutTicket({ work: { value, hasFailed }, words, onWrite }: { 
 function Branch({ branch: { of, places }, words, onWrite }: { branch: WorkOfBranch; words: TicketWords; onWrite: () => void }) {
   const t = useTranslations('tickets');
   const [isWhole, setWhole] = useState(false);
-  const changed = largestFirst((places ?? []).filter(({ files }) => files.length > 0).map(({ place, files }) => ({ key: placeKey(place), name: words.place(place), isPath: place.kind === 'folder', files })));
+  const changed = largestFirst((places ?? []).filter(({ files }) => files.length > 0).map(({ place, files }) => ({ key: placeKey(place), name: words.place(place), isPath: place.kind === 'folder', files, concept: words.conceptOf(place) })));
   const hidden = changed.length - PLACES_AT_FIRST;
   return (
     <LoneBody className="[--ticket-stub-w:220px]" vacant={<p className="px-6 text-body leading-body text-[color:var(--color-text-tertiary)]">{t('without.noScope')}</p>}>

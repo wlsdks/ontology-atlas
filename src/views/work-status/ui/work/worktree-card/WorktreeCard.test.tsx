@@ -11,7 +11,7 @@ import { invokeOf } from '@/tests/helpers/fake-operations';
 import en from '../../../../../../messages/en.json';
 import type { RowStanding } from '../../../model/talk/row-standing';
 import type { FolderPress } from '../../../model/work/task-folders';
-import type { Removal, RemovedTask } from '../../../model/work/work-desk';
+import type { Removal, RemovedTask } from '../../../model/work/off-the-list';
 import { WorktreeCard } from './WorktreeCard';
 
 const told = vi.hoisted(() => ({ press: new Map<string, unknown>(), tidy: vi.fn(), bringBack: vi.fn(), forget: vi.fn(), endTask: vi.fn(), removeTask: vi.fn(async (_task: string, _removed: RemovedTask, _isAsTold: () => Promise<boolean>): Promise<Removal> => 'gone'), takeOff: vi.fn(), state: { refusal: null }, stoppedByEnding: vi.fn(async () => 'agent'), copy: vi.fn(async (_text: string) => true) }));
@@ -35,12 +35,13 @@ const asTold = () => told.removeTask.mock.lastCall![2]();
 const rests: StartedTask = { ...startedTask, terminals: [], canContinue: true };
 const onClose = vi.fn();
 const onSeeFiles = vi.fn();
-const show = (task: StartedTask, stands: RowStanding | null = null, endedAtMs: number | null = null) =>
+const onKeep = vi.fn();
+const show = (task: StartedTask, stands: RowStanding | null = null, endedAtMs: number | null = null, place: 'away' | 'kept' | null = null) =>
   render(
     <IntlProvider locale="en" messages={en}>
       <button type="button" data-row-button={task.id}>row</button>
       <button type="button">elsewhere</button>
-      <WorktreeCard task={task} name="Fix login" beside={new DOMRect(60, 100, 264, 56)} state={stands && 'working'} stands={stands} endedAtMs={endedAtMs} isStopping={false} nowMs={Date.now()} onSeeFiles={onSeeFiles} onClose={onClose} />
+      <WorktreeCard task={task} name="Fix login" beside={new DOMRect(60, 100, 264, 56)} state={stands && 'working'} stands={stands} endedAtMs={endedAtMs} isStopping={false} nowMs={Date.now()} place={place} onKeep={onKeep} onSeeFiles={onSeeFiles} onClose={onClose} />
     </IntlProvider>,
   );
 const card = () => screen.getByTestId('worktree-card');
@@ -210,4 +211,30 @@ it('closes with Escape back to its row, and with a press elsewhere', async () =>
   onClose.mockClear();
   fireEvent.pointerDown(screen.getByText('elsewhere'));
   expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+it('keeps a task that was put away in the list, and lets one that is kept be put away again', () => {
+  show(rests, null, null, 'away');
+  expect(card()).toHaveTextContent('Put away with resting tasks');
+  fireEvent.click(screen.getByRole('button', { name: 'Keep in list' }));
+  cleanup();
+  show(rests, null, null, 'kept');
+  expect(card()).toHaveTextContent('Stays in list');
+  fireEvent.click(screen.getByRole('button', { name: 'Stop keeping' }));
+  expect(onKeep.mock.calls).toEqual([[true], [false]]);
+  cleanup();
+  show(rests);
+  expect(screen.queryByTestId('worktree-card-keep')).toBeNull();
+});
+
+it('gives the focus to the line that holds its task where the row is gone from sight', () => {
+  const { unmount } = render(<button type="button" data-holds={`other ${rests.id}`}>line</button>);
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <WorktreeCard task={rests} name="Fix login" beside={new DOMRect(60, 100, 264, 56)} state={null} stands={null} endedAtMs={null} isStopping={false} nowMs={Date.now()} place="away" onKeep={onKeep} onSeeFiles={onSeeFiles} onClose={onClose} />
+    </IntlProvider>,
+  );
+  fireEvent.keyDown(card(), { key: 'Escape' });
+  expect(screen.getByRole('button', { name: 'line' })).toHaveFocus();
+  unmount();
 });

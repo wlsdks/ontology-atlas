@@ -12,7 +12,7 @@
  */
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { appendFileSync, constants, copyFileSync, existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, constants, copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
@@ -27,27 +27,40 @@ const NO_IN_THE_TERMINAL = "The user doesn't want to proceed with this tool use.
 const PAGE = "---\nkind: wiki\ntitle: Written\n---\n# Written\n";
 const LONGEST_DRAWN = { letters: 800, lines: 3 };
 
+/** Makes a folder of the walker's home; a link on the way could lead to the person's own programs. */
+function folderWithin(home, ...names) {
+  const folder = path.join(home, ...names);
+  mkdirSync(folder, { recursive: true });
+  if (realpathSync(folder) !== path.join(realpathSync(home), ...names)) throw new Error(`${folder} leads out of the walker's home; nothing was written`);
+  return folder;
+}
+
+/** Writing to a link writes to what it points at, so what stands there goes first. */
+function writeInItsPlace(file, text, options) {
+  rmSync(file, { force: true });
+  writeFileSync(file, text, { ...options, flag: "wx" });
+}
+
 /** This Node where Claude Code keeps its program: Atlas knows an agent by the file it runs from. */
-function programOfItsOwn(folder) {
-  const program = path.join(folder, "versions", VERSION);
+function programOfItsOwn(home) {
+  const folder = [".local", "share", "claude"];
+  const program = path.join(folderWithin(home, ...folder, "versions"), VERSION);
   if (existsSync(program)) return program;
-  mkdirSync(path.dirname(program), { recursive: true });
   copyFileSync(process.execPath, program, constants.COPYFILE_FICLONE);
   // A Node whose own library stands beside it looks for it there.
   const library = path.join(path.dirname(process.execPath), "../lib");
-  if (existsSync(library)) symlinkSync(library, path.join(folder, "lib"));
+  if (existsSync(library)) symlinkSync(library, path.join(home, ...folder, "lib"));
   return program;
 }
 
 /** Puts `claude` into a walker's home, on the path of the app and of the walker's own shell. */
 export function installStandIn(home) {
-  const folder = path.join(home, ".local/bin");
-  mkdirSync(folder, { recursive: true });
-  const program = programOfItsOwn(path.join(home, ".local/share/claude"));
+  const folder = folderWithin(home, ".local", "bin");
+  const program = programOfItsOwn(home);
   // Atlas takes a script for a wrapper of the person's own, save one whose first line names Node.js.
   const itself = `#!${program} --disable-warning=node\nprocess.argv[1] = ${JSON.stringify(fileURLToPath(import.meta.url))};\nrequire("node:module").runMain();\n`;
-  writeFileSync(path.join(folder, "claude"), itself, { mode: 0o755 });
-  for (const profile of [".zprofile", ".bash_profile"]) writeFileSync(path.join(home, profile), 'export PATH="$HOME/.local/bin:$PATH"\n');
+  writeInItsPlace(path.join(folder, "claude"), itself, { mode: 0o755 });
+  for (const profile of [".zprofile", ".bash_profile"]) writeInItsPlace(path.join(home, profile), 'export PATH="$HOME/.local/bin:$PATH"\n');
   return folder;
 }
 

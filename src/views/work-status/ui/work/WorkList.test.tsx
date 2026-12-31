@@ -48,6 +48,9 @@ function drawList(rows: WorkRow[], continuesThere: string | null = null, changes
         chosen={open?.chosen ?? null}
         standsOf={() => open?.stands ?? null}
         cameOf={() => came}
+        restOf={() => null}
+        isRead
+        areEndsTold
         isNewShown={false}
         width={{ width: 280, least: 240, most: 420, usual: 280, held: (width) => width, keep: vi.fn() }}
         onWidth={vi.fn()}
@@ -313,7 +316,7 @@ describe('what came of a task, in its row', () => {
   });
 });
 
-it('folds a project under its name with the number that waits, and hides resting tasks where they are not wanted', () => {
+it('folds a project under its name with the number that waits, and groups by state', () => {
   const { show } = drawList([taskRow(waiting(1, outside))]);
   const fold = () => screen.getByTestId('work-project-fold');
   expect(screen.queryByTestId('work-project-waits')).toBeNull();
@@ -326,11 +329,7 @@ it('folds a project under its name with the number that waits, and hides resting
   expect(rows()).toHaveLength(1);
   expect(screen.getByTestId('work-row-agent')).toHaveTextContent('Claude Code');
   fireEvent.click(screen.getByTestId('work-list-options'));
-  fireEvent.click(screen.getByRole('menuitemcheckbox', { name: en.workStatus.startWork.list.resting }));
-  expect(screen.queryByTestId('work-row')).toBeNull();
   show([taskRow(waiting(1, outside))]);
-  expect(rows(), 'who waits is never hidden').toHaveLength(1);
-  fireEvent.click(screen.getByRole('menuitemcheckbox', { name: en.workStatus.startWork.list.resting }));
   fireEvent.click(screen.getByRole('menuitemradio', { name: en.workStatus.startWork.list.byState }));
   expect(screen.getByRole('region', { name: en.workStatus.startWork.list.waits })).toBeInTheDocument();
   fireEvent.click(screen.getByRole('menuitemradio', { name: en.workStatus.startWork.list.byProject }));
@@ -356,7 +355,10 @@ describe('what a task left', () => {
     [{ is: 'unchanged' }, 'no changes', 'idle'],
   ])('stands in its row once its agent rests: %o', (is, words, mark) => {
     left = is;
-    drawList([taskRow(finished)], null, null, {}, null, rowCameOf(endOf({ told: { kind: 'words', text: 'Done.', whole: 'yes' } }), false));
+    drawList([taskRow(finished)], null, null, {}, null, rowCameOf(endOf({ told: { kind: 'words', text: 'Done.', whole: 'yes' } }), true));
+    expect([says(), glyph()], 'nobody looked at it').toEqual([words, 'done']);
+    cleanup();
+    drawList([taskRow(finished)], null, null, {}, null, rowCameOf(endOf({ settled: 'read' }), true));
     expect([says(), glyph()]).toEqual([words, mark]);
   });
 
@@ -376,7 +378,7 @@ describe('what a task left', () => {
   });
 
   it('is waited for with a quiet check and how long ago the agent answered', () => {
-    drawList([taskRow(finished)], null, null, {}, null, rowCameOf(endOf({ told: { kind: 'words', text: 'Done.', whole: 'yes' } }), false));
+    drawList([taskRow(finished)], null, null, {}, null, rowCameOf(endOf({ settled: 'read' }), true));
     expect(screen.getByTestId('work-row').querySelector('[data-glyph]')).toHaveAttribute('data-quiet', 'true');
     expect(says()).toMatch(/ago$/);
   });

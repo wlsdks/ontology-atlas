@@ -5,10 +5,13 @@ use std::time::Duration;
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wire};
 use work_tickets::{Scope, Ticket, TicketNumber};
 
+use crate::compositions::tickets::about_a_part::Places;
 use crate::compositions::tickets::held::Read;
 use crate::compositions::tickets::reads::Reads;
 use crate::compositions::tickets::row::{LONGEST_PATH, RowRead, TicketsUnread};
 use crate::compositions::tickets::rows::{row_of, told};
+use crate::compositions::wiki::operations::PartNamed;
+use crate::compositions::work_changes::operations::AskedMap;
 
 pub(crate) struct TicketsSearch;
 
@@ -25,6 +28,11 @@ pub(crate) struct TicketsSearchInput {
     text: Text<LONGEST_SEARCH>,
     /// How many rows the page has already.
     skip: u32,
+    /// The open folder that says what a concept is called now; without one it is as the ticket wrote it.
+    map: Option<AskedMap>,
+    /// Only the tickets about this part of the code: whose scope names the concept, or a path that is, lies in or
+    /// holds a path of its code. A folder at the top of the repository counts only where it is or lies in that code.
+    part: Option<PartNamed>,
 }
 
 #[wire(output)]
@@ -36,6 +44,8 @@ pub(crate) enum TicketsSearchOutput {
         /// Not every old ticket was read in time, so there may be more.
         is_still_reading: bool,
     },
+    /// The folder is held at another revision by now, so the page asks again.
+    MapMoved,
     Unread {
         why: TicketsUnread,
     },
@@ -43,8 +53,7 @@ pub(crate) enum TicketsSearchOutput {
 
 impl Operation for TicketsSearch {
     const NAME: &'static str = "tickets_search";
-    const SUMMARY: &'static str =
-        "The tickets of a repository that hold the words asked for, finished ones included.";
+    const SUMMARY: &'static str = "The tickets of a repository that hold the words asked for or are about a part of the code, finished ones included.";
 }
 
 impl Fetch for TicketsSearch {
@@ -75,6 +84,14 @@ impl Fetches<TicketsSearch> for Reads {
         let folder = input.repository_path.as_str();
         let told = self.with_present(folder, budget, |asked, present, talks| {
             let held: HashMap<_, _> = present.read.iter().map(|(at, read)| (*at, read)).collect();
+            let mut names = None;
+            let part = match &input.part {
+                Some(of) => match self.part_of(of, &present.tops(&asked.store)) {
+                    Some(part) => Some(part),
+                    None => return TicketsSearchOutput::MapMoved,
+                },
+                None => None,
+            };
             let mut is_still_reading = false;
             for number in &present.numbers {
                 if found.has_more {
@@ -84,19 +101,49 @@ impl Fetches<TicketsSearch> for Reads {
                     is_still_reading = true;
                     break;
                 }
+                if let Some(part) = &part {
+                    let is_about = if let Some(read) = held.get(number) {
+                        read.ticket().is_some_and(|it| part.has(&Places::of(it)))
+                    } else {
+                        let kept = asked.repository.places_of(&asked.store, *number);
+                        kept.is_some_and(|one| part.has(&one.places))
+                    };
+                    // One the page has already is not read.
+                    if !is_about || (words.is_empty() && found.passes()) {
+                        continue;
+                    }
+                }
                 let read = match held.get(number) {
                     Some(read) => Some((*read).clone()),
                     None => Read::of(&asked.store, *number),
                 };
-                let Some(read) = read.filter(|read| has_all(&words, *number, read)) else {
+                let Some(mut read) = read else {
                     continue;
                 };
+                let mut text = text_of(*number, &read);
+                if let Some(ticket) = read.ticket_mut()
+                    && !ticket.concept_uids.is_empty()
+                {
+                    let map = input.map.as_ref();
+                    let names =
+                        names.get_or_insert_with(|| self.names_for(map, std::iter::once(&*ticket)));
+                    names.follow(ticket);
+                    // Beside the name it was written with.
+                    for place in ticket.scope().iter().chain(&ticket.must_not_change) {
+                        text.push('\n');
+                        text.push_str(&place.text().to_lowercase());
+                    }
+                }
+                if !words.iter().all(|word| text.contains(word.as_str())) {
+                    continue;
+                }
                 found.add(|| {
                     told(*number, &read, |ticket| {
                         row_of(ticket, present.stands(ticket, talks), None, Vec::new())
                     })
                 });
             }
+            asked.repository.keeps_places_of(&present.numbers);
             TicketsSearchOutput::Read {
                 rows: found.rows,
                 has_more: found.has_more,
@@ -114,10 +161,18 @@ struct Found {
 }
 
 impl Found {
+    /// Whether the page has the next one already.
+    fn passes(&mut self) -> bool {
+        let is_had = self.skip > 0;
+        self.skip = self.skip.saturating_sub(1);
+        is_had
+    }
+
     fn add(&mut self, row: impl FnOnce() -> RowRead) {
-        if self.skip > 0 {
-            self.skip -= 1;
-        } else if self.rows.len() == MOST_ROWS {
+        if self.passes() {
+            return;
+        }
+        if self.rows.len() == MOST_ROWS {
             self.has_more = true;
         } else {
             self.rows.push(row());
@@ -125,15 +180,14 @@ impl Found {
     }
 }
 
-/// Every word stands somewhere in the ticket; of one that is not read, in its number.
-fn has_all(words: &[String], number: TicketNumber, read: &Read) -> bool {
+/// All a ticket says, in small letters; of one that is not read, its number.
+fn text_of(number: TicketNumber, read: &Read) -> String {
     let mut text = number.to_string();
     for part in read.ticket().map_or_default(|ticket| words_of(ticket)) {
         text.push('\n');
         text.push_str(part);
     }
-    let text = text.to_lowercase();
-    words.iter().all(|word| text.contains(word.as_str()))
+    text.to_lowercase()
 }
 
 fn words_of(ticket: &Ticket) -> Vec<&str> {

@@ -17,13 +17,25 @@ pub(super) fn place_of(scope: &Scope) -> TicketPlace {
         Scope::Concept(concept) => TicketPlace::Concept {
             concept: concept.clone(),
         },
+        Scope::LostConcept(concept) => TicketPlace::LostConcept {
+            concept: concept.clone(),
+        },
         Scope::Path(path) => TicketPlace::Path { path: path.clone() },
+    }
+}
+
+fn is_missing(scope: &Scope, missing: &[String]) -> bool {
+    match scope {
+        Scope::Concept(concept) => missing.contains(concept),
+        Scope::LostConcept(_) => true,
+        Scope::Path(_) => false,
     }
 }
 
 /// A moved file lies in a place by the name it has or the one it had.
 fn is_in(scope: &Scope, file: &Changed, belongs: Option<&Belonging>) -> bool {
     match scope {
+        Scope::LostConcept(_) => false,
         Scope::Path(_) => file.names.iter().any(|name| scope.covers(name)),
         Scope::Concept(concept) => {
             belongs.is_some_and(|belongs| belongs.lies_near.contains(concept))
@@ -35,6 +47,7 @@ fn is_in(scope: &Scope, file: &Changed, belongs: Option<&Belonging>) -> bool {
 /// [`is_in`] without the files that only lie near a concept's own: a likeness breaks no promise.
 fn is_surely_in(scope: &Scope, file: &Changed, belongs: Option<&Belonging>) -> bool {
     match scope {
+        Scope::LostConcept(_) => false,
         Scope::Path(_) => is_in(scope, file, belongs),
         Scope::Concept(concept) => belongs.is_some_and(|it| it.lies_in.contains(concept)),
     }
@@ -53,8 +66,7 @@ pub(super) fn count_outside<'a>(
     missing: &[String],
     files: impl Iterator<Item = (&'a Changed, Option<&'a Belonging>)>,
 ) -> Option<usize> {
-    let is_missing = |scope: &Scope| missing.iter().any(|concept| concept == scope.text());
-    let names_missing = scopes.iter().any(is_missing);
+    let names_missing = scopes.iter().any(|scope| is_missing(scope, missing));
     let mut outside = 0;
     let mut is_known = !scopes.is_empty();
     // Every file is gone through, since the caller deals out what the map told as it goes.
@@ -73,6 +85,7 @@ pub(super) fn count_outside<'a>(
 fn taken_in_at(widened: &[Widened], file: &Changed, belongs: Option<&Belonging>) -> Option<Moment> {
     let is_moved = file.names.len() > 1;
     let holds = |scope: &Scope, name: &String| match scope {
+        Scope::LostConcept(_) => false,
         Scope::Path(_) => scope.covers(name),
         Scope::Concept(_) => !is_moved && is_surely_in(scope, file, belongs),
     };
@@ -101,7 +114,7 @@ pub(super) fn kept(
 ) -> Option<Kept> {
     let is_concept = matches!(scope, Scope::Concept(_));
     let is_told = files.iter().all(|(_, _, belongs)| belongs.is_some());
-    if is_concept && (!is_told || missing.iter().any(|concept| concept == scope.text())) {
+    if is_missing(scope, missing) || (is_concept && !is_told) {
         return None;
     }
     let in_it = files

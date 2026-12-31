@@ -21,6 +21,7 @@ use super::agents::{AgentsSeen, AtWork, TalkNow};
 use super::git_reads::{self, Changed, Made};
 use super::held::{Held, Read};
 use super::keeps_left::DAY_MS;
+use super::kept_places::{KeptOne, KeptPlaces, mark_of};
 use super::marks::{TicketMarks, git_mark};
 use super::reads::{Needs, Tops, now_ms};
 use super::row::{AgentNow, TicketState, TicketsStamp};
@@ -43,6 +44,8 @@ type CommittedAt = Arc<HashMap<String, Option<Moment>>>;
 #[derive(Default)]
 pub(super) struct Repository {
     held: Mutex<Held>,
+    /// Of the tickets that are not held.
+    places: Mutex<KeptPlaces>,
     git: Mutex<Option<Arc<GitRead>>>,
     /// While the files of the tickets and of Git stand so.
     says: Mutex<Option<(u64, Says)>>,
@@ -409,6 +412,23 @@ impl Repository {
         Some(read)
     }
 
+    /// What a ticket that is not held says of the parts it is about, read from its file only once while that
+    /// stands as it does. `None` for one that is not there.
+    pub(super) fn places_of(&self, store: &TicketStore, number: TicketNumber) -> Option<KeptOne> {
+        let mark = mark_of(store, number)?;
+        if let Some(kept) = locked(&self.places).get(number, mark) {
+            return Some(kept);
+        }
+        let one = KeptOne::of(mark, &Read::of(store, number)?);
+        locked(&self.places).keep(number, one.clone());
+        Some(one)
+    }
+
+    /// Lets go of what is kept of tickets that are gone.
+    pub(super) fn keeps_places_of(&self, numbers: &[TicketNumber]) {
+        locked(&self.places).follow(numbers);
+    }
+
     /// Whether a look is due: something moved since the last one, or its agents may have.
     pub(super) fn is_due(&self, of_files: u64) -> bool {
         let last = locked(&self.seen).last;
@@ -465,9 +485,13 @@ impl Looking {
         if !present.is_still_reading {
             return;
         }
-        let older = present.numbers.iter().skip(NEWEST);
-        let read = older.filter_map(|number| Some((*number, Read::of(store, *number)?)));
-        let read = read.collect();
+        // From the lowest on: a search that reads them meanwhile comes from the other end.
+        let older = present.numbers.iter().skip(NEWEST).rev();
+        let unfinished = older.filter_map(|number| {
+            let is_unfinished = self.0.places_of(store, *number)?.is_unfinished;
+            is_unfinished.then(|| Some((*number, Read::of(store, *number)?)))?
+        });
+        let read = unfinished.collect();
         locked(&self.0.held).read_older(&present.numbers, read);
         self.answered();
     }

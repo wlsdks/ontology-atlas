@@ -7,7 +7,8 @@ use std::sync::{Arc, Mutex};
 
 use act_door::{CatalogueBuilder, Door, Turns};
 use atlas_contract::{Budget, Fetch, Fetches};
-use folder_answers::evidence::{Belonging, Placing};
+use folder_answers::evidence::{Belonging, ConceptNames, EvidenceRows, Placing};
+use folder_answers::listed_folder::of_listed_folder;
 use serde::Serialize;
 use serde_json::{Value, json};
 use task_changes::TaskId;
@@ -31,6 +32,8 @@ use crate::transports::page::tests::MINT;
 /// The concepts of the played map, each with the folder its files are in.
 const MAP: [(&str, &str); 2] = [("capabilities/pay", "src/pay/"), ("domains/money", "src/")];
 
+type FindNames = dyn Fn() -> Option<Arc<ConceptNames>> + Send + Sync;
+
 #[derive(Default)]
 pub(super) struct Played {
     /// `None` on a computer that does not tell.
@@ -39,6 +42,8 @@ pub(super) struct Played {
     pub(super) talks: Vec<TalkNow>,
     /// How many more files each concept of the map cites, none of them there.
     pub(super) cites_more: usize,
+    /// What the concepts of the map are called.
+    pub(super) names: Option<Box<FindNames>>,
 }
 
 pub(super) struct Shop {
@@ -46,6 +51,11 @@ pub(super) struct Shop {
     pub(super) reads: Reads,
     pub(super) played: Arc<Mutex<Played>>,
     acts: OnceCell<Acts>,
+}
+
+pub(super) fn rows_in(vault: &Path) -> Option<EvidenceRows> {
+    let root = confined_files::VaultRoot::open(vault).ok()?;
+    of_listed_folder(root, |folder, _| EvidenceRows::of(folder)).ok()?
 }
 
 fn needs(played: &Arc<Mutex<Played>>, shop: PathBuf) -> Needs {
@@ -68,6 +78,13 @@ fn needs(played: &Arc<Mutex<Played>>, shop: PathBuf) -> Needs {
                     .map(|(concept, folder)| ((*concept).to_string(), code_in(folder)))
                     .collect(),
             })
+        }),
+        names: Box::new({
+            let played = Arc::clone(played);
+            move |map| {
+                let played = locked(&played);
+                played.names.as_ref().filter(|_| map.revision == 3)?()
+            }
         }),
         sessions: Box::new({
             let played = Arc::clone(played);

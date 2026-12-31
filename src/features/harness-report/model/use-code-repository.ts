@@ -18,13 +18,14 @@ export interface CodeRepository {
   readAgain: () => void;
 }
 
-export function useCodeRepository(): CodeRepository {
+/** While `isAsked` is false nothing is read, and there is no root. */
+export function useCodeRepository(isAsked = true): CodeRepository {
   const { handle } = useLocalVaultState('handle');
   const [attempt, setAttempt] = useState(0);
-  const bound = useBoundCodeFolder(true, attempt);
+  const bound = useBoundCodeFolder(isAsked, attempt);
   const openFolder = handle ? (getTauriVaultRootPath(handle) ?? null) : null;
   return {
-    root: bound.settled && bound.goneProject === null ? (bound.root ?? openFolder) : null,
+    root: isAsked && bound.settled && bound.goneProject === null ? (bound.root ?? openFolder) : null,
     isShownInGit: bound.root === null || bound.isOfOpenRepository,
     goneProject: bound.goneProject,
     attempt,

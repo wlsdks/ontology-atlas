@@ -62,6 +62,8 @@ pub(crate) enum Report {
 pub(crate) enum TicketPlace {
     /// The slug of a concept of the map.
     Concept { concept: String },
+    /// A concept that is not on the map any more, by the slug it was named with: another one has that now.
+    LostConcept { concept: String },
     /// From the top of the repository. A folder may end in `/`, and `./` is all of it.
     Path { path: String },
 }

@@ -4,7 +4,8 @@ import { useTranslations } from 'use-intl';
 import { ticketToStart } from '@/shared/lib/started-work/ticket-to-start';
 import { useToast } from '@/shared/ui/toast/toast';
 
-import { boxOf, type DeskState, NEW_TASK, type StartBox } from '../../../model/work/work-desk';
+import { boxOf, NEW_TASK, type StartBox } from '../../../model/work/start-boxes';
+import type { DeskState } from '../../../model/work/work-desk';
 
 /**
  * Puts the ticket pressed in Tickets into the box of a new task, and starts nothing. `begin` opens that box for a
