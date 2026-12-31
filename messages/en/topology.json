@@ -394,6 +394,7 @@
     "documentMade": "Made the document for “{name}”"
   },
   "outside": {
+    "title": "Scopes tickets often went beyond",
     "num": "Tickets",
     "offMap": "not on the map",
     "noLine": "no line on the map",

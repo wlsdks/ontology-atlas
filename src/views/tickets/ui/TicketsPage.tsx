@@ -34,7 +34,7 @@ import { questionOf } from '../model/task-asks';
 import { firstTicketOf, isWorkedOn, numberOfRead, ticketGroups } from '../model/ticket-groups';
 import { isShownRepository, useShownRepository } from '../model/shown-repository';
 import type { TicketsRead } from '../model/use-is-there';
-import { NOTHING_CHOSEN, useStepSearch } from '../model/use-step-search';
+import { NOTHING_CHOSEN, useStepSearch, useStepToMap } from '../model/use-step-search';
 import { FirstScreen } from './beside/FirstScreen';
 import { NewTicket, type BranchOfNew } from './beside/NewTicket';
 import { WithoutTicket } from './beside/WithoutTicket';
@@ -172,6 +172,7 @@ function Tickets({ root, opensGit, list, isStale, map, search, unread }: { root:
   };
 
   const stepTo = useStepSearch();
+  const stepToMap = useStepToMap();
   const isTabPressed = useRef(false);
   const showTab = (tab: PageTab) => {
     isTabPressed.current = true;
@@ -246,6 +247,7 @@ function Tickets({ root, opensGit, list, isStale, map, search, unread }: { root:
           onShow={showInRelations}
           onOpen={(ticket) => { showTicket(); openFromRelations(ticket); }}
           onMade={(ticket) => { showTicket(); landFromRelations(ticket); }}
+          onMap={(line) => void stepToMap({ tab: 'relations', line }, line)}
           onList={() => { showTab('list'); document.getElementById('tickets-tab-list')?.focus(); }}
         />
       )}

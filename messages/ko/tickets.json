@@ -19,7 +19,6 @@
     "relations": "관계"
   },
   "relations": {
-    "title": "티켓이 자주 벗어난 범위",
     "titleFew": "범위 밖에서 바뀐 곳",
     "counts": "범위는 티켓을 시작할 때 바꾸기로 정한 곳이에요. 테스트, 문서, 번역이 바뀐 것은 세지 않아요.",
     "basis": "최근 90일 동안 머지한 티켓 {n, number}장 기준",
@@ -35,7 +34,7 @@
     "line": "{n, number}장 중 {k, number}장",
     "from": "티켓에 정한 범위",
     "to": "함께 바뀐 곳",
-    "said": "범위가 <from>{a}</from>인 티켓 {n, number}장 중 {k, number}장이 <to>{b}</to>도 바꿨어요",
+    "said": "범위가 <from>{a}</from>⁠인 티켓 {n, number}장 중 {k, number}장이 <to>{b}</to>⁠도 바꿨어요",
     "weakHead": "덜 자주 벗어난 범위",
     "weaker": "덜 자주 벗어난 범위 {n, number}개 더 보기",
     "widened": "이 중 {n, number}장은 여기까지 범위를 넓혔어요",

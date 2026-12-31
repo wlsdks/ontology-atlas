@@ -394,6 +394,7 @@
     "documentMade": "「{name}」の文書を作成しました"
   },
   "outside": {
+    "title": "チケットがよくはみ出した範囲",
     "num": "枚数",
     "offMap": "マップになし",
     "noLine": "マップに線なし",

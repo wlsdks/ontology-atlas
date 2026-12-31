@@ -30,7 +30,7 @@ beforeEach(() => {
 
 function Tab({ search }: { search: ReturnType<typeof ticketsSearch> }) {
   const words = useTicketWords(NOW);
-  return <Relations root="/shop" map={{ openId: 1, revision: 1, look: 0 }} stamp="s1" keeps={KEEPS} asked={search} words={words} unread={(why) => <p>{`unread ${why}`}</p>} onShow={onShow.now} onOpen={onOpen} onMade={() => {}} onList={onList} />;
+  return <Relations root="/shop" map={{ openId: 1, revision: 1, look: 0 }} stamp="s1" keeps={KEEPS} asked={search} words={words} unread={(why) => <p>{`unread ${why}`}</p>} onShow={onShow.now} onOpen={onOpen} onMade={() => {}} onList={onList} onMap={vi.fn()} />;
 }
 const KEEPS = { groups: [{ about: 'Windows', tickets: 3, lines: [] }] };
 const onShow: { now: (opened: object) => void } = { now: () => {} };

@@ -38,6 +38,7 @@ export interface OutsideLensProps {
 /** The lines of the map as a list: which scopes tickets often went beyond, and the sentence of the one chosen. It renders and reports presses. */
 export function OutsideLens({ stand: now, isStale, note, pointedKey, placeName, isForOneLine, onChoose, onPoint, onAgain, onAllow, onClose }: OutsideLensProps) {
   const t = useTranslations('tickets');
+  const linesTitle = useTranslations('topology.outside')('title');
   const isKorean = useLocale() === 'ko';
   const { stand, isQuiet } = useSteadyReading(now);
   const told = 'told' in stand ? stand.told : null;
@@ -46,7 +47,7 @@ export function OutsideLens({ stand: now, isStale, note, pointedKey, placeName, 
   useFocusOnOpen(panel, isForOneLine, stand.kind === 'lines');
 
   const isFew = told?.standing.kind === 'few';
-  const title = t(isFew ? 'relations.titleFew' : 'relations.title');
+  const title = isFew ? t('relations.titleFew') : linesTitle;
   const isCompared = stand.kind === 'lines' || (stand.kind === 'told' && stand.told.standing.kind === 'no-line');
   const basis = told && isCompared ? t('relations.basis', { n: told.basis.compared }) : null;
   return (

@@ -394,6 +394,7 @@
     "documentMade": "已为“{name}”创建文档"
   },
   "outside": {
+    "title": "工单经常超出的范围",
     "num": "工单数",
     "offMap": "不在地图上",
     "noLine": "地图上没有线",

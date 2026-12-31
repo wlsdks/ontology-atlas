@@ -20,6 +20,7 @@ type Told = NonNullable<OutsideScope['last']>;
 export function OutsideHead({ last: { told, map, isMapUnread }, isStale, names }: { last: Told; isStale: boolean; names: RelationWords }) {
   const all = useTranslations('tickets');
   const t = useTranslations('tickets.relations');
+  const linesTitle = useTranslations('topology.outside')('title');
   const { basis, standing, parts, fewestTickets } = told;
   const { merged, compared, withoutScope } = basis;
   const isFew = standing.kind === 'few';
@@ -27,7 +28,7 @@ export function OutsideHead({ last: { told, map, isMapUnread }, isStale, names }
   const [nearest] = parts;
   return (
     <>
-      <GroupHead name={t(isFew ? 'titleFew' : 'title')} />
+      <GroupHead name={isFew ? t('titleFew') : linesTitle} />
       {isStale ? <p role="status" className={SAYS}>{all('stale')}</p> : null}
       {isFew ? (
         <>

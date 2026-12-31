@@ -394,6 +394,7 @@
     "documentMade": "“{name}” 문서를 만들었어요"
   },
   "outside": {
+    "title": "티켓이 자주 벗어난 범위",
     "num": "티켓 수",
     "offMap": "지도에 없음",
     "noLine": "지도에 선 없음",

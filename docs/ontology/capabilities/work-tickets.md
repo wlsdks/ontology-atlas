@@ -28,7 +28,7 @@ Nobody types a state. The page puts a ticket under what Git and the running agen
 - What its agent runs now and did last, and the history of what happened to it and who did it.
 - Making a ticket of what was left, or saying it is not needed.
 - Branches with commits that no ticket names, and what several tickets keep leaving.
-- The places that merged tickets of one scope often changed outside it, as numbered lines, a picture and the number of tickets of each part (`src/views/tickets/ui/relations/Relations.tsx`), with the tickets behind each and why they widened their scope.
+- The places that merged tickets of one scope often changed outside it, as numbered lines, a picture and the number of tickets of each part (`src/views/tickets/ui/relations/Relations.tsx`), with the tickets behind each and why they widened their scope. The map's lens shows the same lines where they stand, and each leads to the other.
 
 ## Excludes
 - Starting an agent and its terminal: `capabilities/agent-session-monitor`.

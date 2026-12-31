@@ -15,13 +15,15 @@ import { BeforeTickets, TICKET_GRID, TicketsBehind, useWaitSaid } from './Ticket
 const REASONS_AT_FIRST = 3;
 
 /** One line in words: how many tickets went that way, why some widened their scope for it, and all of them. */
-export function OpenedLine({ line, tickets, names, onOpen }: { line: ListedLine; tickets: TicketsOfLine; names: RelationWords; onOpen: (number: string) => void }) {
+export function OpenedLine({ line, tickets, names, onOpen, onMap }: { line: ListedLine; tickets: TicketsOfLine; names: RelationWords; onOpen: (number: string) => void; onMap?: () => void }) {
   const t = useTranslations('tickets.relations');
+  const showOnMap = useTranslations('tickets.place')('map');
   const { read, unread, readMore } = tickets;
   const isWaitSaid = useWaitSaid(read === null && unread === null);
   return (
     <>
       <h2 tabIndex={-1} data-opened-head className={cn(OPENED_HEAD, 'pr-10')}>{names.saidRich(line)}</h2>
+      {onMap ? <div className="mt-3 flex h-9 items-center"><TextPress data-testid="tickets-line-on-map" onClick={onMap}>{showOnMap}</TextPress></div> : null}
       <BeforeTickets tickets={tickets} isWaitSaid={isWaitSaid} />
       {read && !isWaitSaid ? (
         <>
