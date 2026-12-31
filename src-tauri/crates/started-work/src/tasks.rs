@@ -670,7 +670,7 @@ impl StartedWork {
         self.held().check_box(ask.id)?;
         checked_for(ask.own.opens, &ask.message, ask.report)?;
         if self.host.is_full() {
-            let most = terminal_host::MOST_TERMINALS;
+            let most = self.host.count_running();
             return Err(Refusal::TooManyTerminals { most }.into());
         }
         let account = self.accounts.to_open(ask.account);

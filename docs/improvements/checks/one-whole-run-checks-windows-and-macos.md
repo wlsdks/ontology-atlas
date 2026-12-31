@@ -72,6 +72,10 @@ computers for `main` alone. A release's preparation asks for macOS once. The Win
 to more than the 40 minutes one machine may take, are again shared, but built only once
 ([how](windows-tests-are-built-once.md)).
 
+On 31 December 2026 two short parts went back to pull requests, the Windows lint and compiling the app on
+Linux, and a red whole run got a time limit
+([why](a-merge-waits-only-for-its-short-checks.md)).
+
 ## Where the idea came from
 
 Our own records of the day. That large projects test some systems after the merge is in

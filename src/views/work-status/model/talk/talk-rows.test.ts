@@ -90,6 +90,11 @@ describe('a question that is over', () => {
     expect(refused).toMatchObject([{ kind: 'record', said: 'refused', about: 'rm -rf x' }, { kind: 'person', text: 'Not that' }]);
   });
 
+  it('says of a step that was refused and never asked here what it was, and counts it among nothing done', () => {
+    const rows = rowsOf(did({ tool: 'Write', does: 'change', files: ['src/a.ts'] }, 'done'), did({ tool: 'Write', does: 'change', files: ['src/b.ts'] }, 'refused'));
+    expect(rows).toMatchObject([{ kind: 'steps', kinds: [{ count: 1, names: ['a.ts'], failed: 0 }] }, { kind: 'record', said: 'notLetGo', about: 'src/b.ts' }]);
+  });
+
   it('leaves nothing of one that was allowed, and does not part the steps around it', () => {
     expect(kindsOf(ran('ls'), answered(leave('ls'), { kind: 'allowed' }), ran('pwd')).map(({ count }) => count)).toEqual([2]);
   });

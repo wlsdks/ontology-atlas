@@ -389,7 +389,15 @@
     "files": "{count, plural, one {# changed file} other {# changed files}}",
     "count": "{count}",
     "concepts": "Related concepts",
-    "citedFiles": "{count, plural, one {# file} other {# files}}"
+    "citedFiles": "{count, plural, one {# file} other {# files}}",
+    "row": {
+      "uncommitted": "{count, plural, one {# file} other {# files}} to commit",
+      "here": "{count, plural, one {# commit} other {# commits}} to push",
+      "pushed": "{count, plural, one {# commit} other {# commits}} to merge",
+      "beyond": "{count, plural, one {# commit} other {# commits}} to merge",
+      "merged": "merged",
+      "unchanged": "no changes"
+    }
   },
   "state": {
     "failed": "Failed"
@@ -585,7 +593,7 @@
     "goesUnseen": "All that is there now goes; only the text below stays",
     "emptiesUnseen": "All that is there now goes, which leaves the file empty",
     "mayGo": "If the file exists, all that is in it now goes",
-    "lastCopy": "What is there now was never committed, so Git cannot bring it back",
+    "lastCopy": "What is there now is not in the last commit, so Git may not bring it back",
     "lastCopyUnknown": "Could not check whether what is there now is committed",
     "readingNow": "Reading what is there now",
     "whyOutside": "It is outside the task’s folder, so Atlas does not read it.",
@@ -909,7 +917,7 @@
       "more": "{count} more",
       "moreUncounted": "Show more",
       "head": {
-        "finished": "Finished {age} ago",
+        "finished": "Answered {age} ago",
         "worked-on": "{age} ago",
         "stopped": "You stopped it {age} ago",
         "failed": "Failed {age} ago",
@@ -926,7 +934,6 @@
         "works-on": "It is working on now. This is what it said before.",
         "went-on": "It worked on after this and gave no new report.",
         "cut": "Only part of this long report is kept. The terminal has the rest.",
-        "no-report": "It gave no report. Read whether anything was left out.",
         "stopped-early": "It stopped before a report, so what was left out or not checked is unknown.",
         "not-finished": "It did not finish and gave no report.",
         "not-heard": "Atlas was closed while it worked, so how it ended is unknown. The files are read from the worktree now.",
@@ -951,7 +958,6 @@
         "both": "{first}, {second}",
         "nothing-missing": "says nothing is missing",
         "neither-said": "does not say what is missing",
-        "no-report": "ended, no report",
         "failed": "failed, no report",
         "left": "closed while working",
         "not-heard": "Atlas closed, end not heard"
@@ -1017,7 +1023,9 @@
     "project": "Project",
     "makingFor": "Creating {seconds}s",
     "keepsMaking": "Goes on while you look at another screen",
+    "gitAskAgent": "Ask Claude Code in the terminal below to set up Git and make a first commit, then start a task.",
     "noCommitYet": "Make a first commit, then create one",
+    "noCommitAskAgent": "No commits yet. Ask Claude Code in the terminal below for a first commit, then start a task.",
     "noCommitName": "No commits",
     "notice": {
       "made": "Created the worktree ‘{branch}’",
@@ -1033,6 +1041,7 @@
     "noTerminalOpen": "No terminal is open in this worktree.",
     "shellStarts": "The shell is starting.",
     "tabs": {
+      "asks": "Waiting for your answer",
       "add": "New tab",
       "agents": "Agents",
       "commands": "Project commands",

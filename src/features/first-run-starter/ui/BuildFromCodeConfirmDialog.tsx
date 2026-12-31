@@ -40,6 +40,7 @@ export function BuildFromCodeConfirmDialog({
   }, [asked, focusIntent]);
 
   const title = atlasTaken ? 'buildFromCodeTakenTitle' : reusesExisting ? 'buildFromCodeReuse' : 'buildFromCodeWillCreate';
+  const readsNow = atlasTaken || holdsConcepts ? null : agent;
   const sentence = atlasTaken ? 'buildFromCodeAtlasTaken' : holdsConcepts ? 'buildFromCodeSafetyFound' : reusesExisting ? 'buildFromCodeSafetyReuse' : 'buildFromCodeSafety';
 
   return (
@@ -75,11 +76,11 @@ export function BuildFromCodeConfirmDialog({
 
       {location ? <NewFolderPath vaultRoot={location.vaultRoot} projectRoot={location.projectRoot} /> : null}
 
-      {agent !== null && !atlasTaken && !holdsConcepts ? (
-        <p data-testid="build-from-code-agent-reads" className="mt-3 break-keep text-body text-[color:var(--color-text-tertiary)]">
+      {readsNow ? (
+        <p data-testid="build-from-code-agent-reads" className="mt-3 break-keep text-body text-[color:var(--color-text-primary)]">
           {t('buildFromCodeAgentReads', {
-            agent: agent.label,
-            provider: agentProvider(agent.id) ?? t('buildFromCodeUnknownProvider', { agent: agent.label }),
+            agent: readsNow.label,
+            provider: agentProvider(readsNow.id) ?? t('buildFromCodeUnknownProvider', { agent: readsNow.label }),
           })}
         </p>
       ) : null}
@@ -106,7 +107,7 @@ export function BuildFromCodeConfirmDialog({
           </Button>
         ) : (
           <Button ref={leadRef} size="sm" data-testid="build-from-code-go" busy={build.stage === 'creating'} disabled={waiting} busyLabel={t('buildFromCodeCreating')} onClick={() => void build.confirm()}>
-            {holdsConcepts ? t('buildFromCodeFoundGo') : reusesExisting ? t('buildFromCodeReuseGo') : t('buildFromCodeCreateGo')}
+            {holdsConcepts ? t('buildFromCodeFoundGo') : reusesExisting ? t('buildFromCodeReuseGo') : t(readsNow ? 'buildFromCodeCreateReadGo' : 'buildFromCodeCreateGo')}
           </Button>
         )}
       </div>

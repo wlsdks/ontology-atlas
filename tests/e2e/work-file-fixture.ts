@@ -64,7 +64,7 @@ export function changesOf(task: string, files: ChangedFile[], folder = "src"): S
 export const SHOP = [fileIn("src/total.test.mjs", TEST, { changedAt: "2026-12-25T06:19:00.000Z" }), fileIn("src/total.mjs", TOTAL)];
 export const SHOP_TEXTS = { "src/total.test.mjs": textOf(TEST, { changedAt: "2026-12-25T06:19:00.000Z" }), "src/total.mjs": textOf(TOTAL) };
 
-const SAMPLE: SampleSession = inAtlas({ branch: "fix/free-shipping", pid: 501, name: "무료 배송 기준은 쿠폰을 빼기 전 금액이어야 해요", state: "replied", steps: [{ words: ["node", "--test"], startedAgoS: 50, endedAgoS: 41 }] });
+const SAMPLE: SampleSession = inAtlas({ branch: "fix/free-shipping", pid: 501, name: "무료 배송 기준은 쿠폰을 빼기 전 금액이어야 해요", state: "replied", files: [["src/total.test.mjs", 60], ["src/total.mjs", 70]], steps: [{ words: ["node", "--test"], startedAgoS: 50, endedAgoS: 41 }] });
 export const TERMINAL = `terminal-${SAMPLE.pid}`;
 
 /** What Claude Code shows after its answer: the prompt at the foot, the cursor in it. */
@@ -84,7 +84,7 @@ export async function openShop(page: Page, options: Partial<OpenOptions> & { wid
   const world = monitorWorld(nowMs, hasAgent ? [SAMPLE] : []);
   await openWorkStatus(page, world.rows, world.activity, { system: "macos", sessions: world.sessions, tasks: [task], changes: changesOf(task.id, SHOP), files: SHOP_TEXTS, output: { [TERMINAL]: PROMPT }, ...options });
   // Until the first look at the sessions the agent's state is unknown, and what is unknown never rests.
-  if (hasAgent) await workRows(page).first().getByText(/finished|끝/).first().waitFor();
+  if (hasAgent) await workRows(page).first().getByText(/2 files to commit|커밋/).first().waitFor();
   await workRows(page).first().getByRole("button").first().click();
   // One panel stands at a time in a narrow window.
   if ((await page.getByTestId("work-result").count()) === 0) {

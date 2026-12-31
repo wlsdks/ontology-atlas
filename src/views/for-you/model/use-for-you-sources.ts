@@ -258,7 +258,7 @@ export function useSessionRows(codeFolder: string | null, openFolder: string | n
   const listed = useSessionsRead(codeFolder, openFolder === null || codeFolder === openFolder ? UNREAD : UNREAD_WHERE_CONNECTED, grants);
   const waiting = useWaitingTaskRows(openFolder, codeFolder);
   const sessions = useMemo(() => withTasksHeard(listed, waiting), [listed, waiting]);
-  useSayListedSessions(sessions.read.status === 'ready' ? sessions.read.rows.length : 0);
+  useSayListedSessions(sessions.read.status === 'ready' ? sessions.read.rows.length : null);
   return sessions;
 }
 

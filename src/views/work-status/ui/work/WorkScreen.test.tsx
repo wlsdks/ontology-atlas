@@ -135,10 +135,10 @@ it('leads to the tab of an agent that waits in the project folder, from its row 
   await workDesk.refresh();
   const waits = elsewhereIn(1, { pid: AGENT_IN_A_TAB, terminal: 'atlas', group: 'needsYou', state: 'waitingApproval', ask: { kind: 'outside', tool: 'claudeCode', waitsFor: 'approval', sinceMs: 0, folder: '/sample/repo', step: null, terminal: null, question: null, push: null } as unknown as RunningAgent['ask'] });
   const [session] = waits.sessions;
-  const select = vi.fn();
+  const [select, step] = [vi.fn(), vi.fn()];
   const drawn = (selected: Monitor['selected']) => (
     <IntlProvider locale="en" messages={en}>
-      <WorkScreen isWhereArrived monitor={{ ...waits, selected, go: { ...waits.go, select } }} notice={null} onChooseFolder={vi.fn()} />
+      <WorkScreen isWhereArrived monitor={{ ...waits, selected, go: { ...waits.go, select, step } }} notice={null} onChooseFolder={vi.fn()} />
     </IntlProvider>
   );
   const view = render(drawn(null));
@@ -152,6 +152,7 @@ it('leads to the tab of an agent that waits in the project folder, from its row 
   view.rerender(drawn(session!));
   await waitFor(() => expect(select).toHaveBeenLastCalledWith(null));
   screen.getByText('This session’s terminal is in Atlas.');
+  expect(step, 'one chosen elsewhere leaves no step, or Back would lead here again').not.toHaveBeenCalled();
 });
 
 const NOBODY = { groups: [], counts: { agents: 0, subagents: 0, worktrees: 1 } };
@@ -224,7 +225,7 @@ it('goes to the commits of the session they were asked for on, not of the one op
 it.each([
   ['a program that runs in another terminal', [], { state: 'finished' }, 'works', false],
   ['an agent at work', startedTask.terminals, { state: 'working' }, 'works', false],
-  ['an agent that finished', startedTask.terminals, { state: 'finished' }, 'done', true],
+  ['an agent that finished', startedTask.terminals, { state: 'finished' }, 'left', true],
 ] as const)('advises the next step beside %s as its row marks it', async (_whose, terminals, agent, glyph, advises) => {
   listed = [{ ...first, terminals: [...terminals] }];
   onTestFinished(() => void (listed = [first, second]));
@@ -462,6 +463,20 @@ it('numbers Claude Code only beside another of its own', async () => {
   await workDesk.refresh();
   await waitFor(() => expect(inFront()).toBe('first, Claude Code'));
   expect(beside()).toEqual([]);
+});
+
+it('marks the tab of an agent that asks while another tab is in front', async () => {
+  const [left, live] = [{ ...ended, id: 't-left' }, { ...ended, id: 't-now', agent: { is: 'running' } }] as const;
+  listed = [{ ...first, terminals: [left, live] }];
+  heard.stands = { is: 'waits', ask: null };
+  await workDesk.refresh();
+  render(screenOf());
+  fireEvent.click(rowOf('first'));
+  const agentTab = await screen.findByTestId('work-name');
+  expect(agentTab.querySelector('[data-glyph]'), 'its question stands below it').toBeNull();
+  fireEvent.click(screen.getByTestId('work-tab'));
+  await waitFor(() => expect(agentTab.querySelector('[data-glyph="waits"]')).toBeInTheDocument());
+  expect(agentTab).toHaveAccessibleName(`first, ${words.tabs.asks}`);
 });
 
 it('gives the terminal its focus back on return, and only where the person had it there', async () => {

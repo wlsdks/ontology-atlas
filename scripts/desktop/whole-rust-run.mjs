@@ -4,9 +4,13 @@
  * and `scripts/desktop-release`.
  */
 
-/** The job that tests the portable crates, by its `name:`: the one Rust test a pull request starts. */
+/** The job that tests the portable crates, by its `name:`: the only Rust tests a pull request starts. */
 export const PORTABLE_JOB = "Test portable Rust crates on Linux";
-/** The jobs no pull request starts, by their `name:`: a run by hand starts those of the systems it names. */
+/**
+ * The jobs of a whole run, by their `name:`: a run by hand starts those of the systems it names. A pull request
+ * starts two of them, the lint on Windows and the app on Linux, for its changed crates and without their
+ * tests, so its event never speaks for a system (`WHOLE_RUN_EVENTS`).
+ */
 export const JOBS_OF_SYSTEM = Object.freeze({
   windows: ["Compare the MCP program with the goldens on Windows", "Lint Rust on Windows", "Build the Rust tests on Windows", ...[1, 2, 3, 4].map((part) => `Test Rust on Windows (${part}/4)`)],
   macos: ["Lint and test Rust on macOS"],

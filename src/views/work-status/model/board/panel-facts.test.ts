@@ -37,7 +37,7 @@ describe('workStepsOf', () => {
 
   it('stands at the push an agent asks for, whatever files are left', () => {
     const session = { ...sessionOf(1, { ask: { kind: 'outside', push: { count: 1, remote: 'origin' } } as never }), group: 'needsYou' } as ListRow;
-    const agent = { row: { kind: 'session', key: 'k1', session }, name: 'One', waits: { sinceMs: NOW }, goesOn: true, doing: 'works', hasFailed: false, changedFiles: null } as const;
+    const agent = { row: { kind: 'session', key: 'k1', session }, name: 'One', waits: { sinceMs: NOW }, goesOn: true, doing: 'works', hasFailed: false, changedFiles: null, left: null } as const;
     expect(isAt(lineOf({}, { agent }), activityOf({ uncommitted: 3, unpushed: 1 }))).toBe('push');
   });
 
@@ -73,7 +73,7 @@ describe('workStoryOf', () => {
 
   it('tells commits, tests, pushes, subagents and the start, newest first, the same one after another once', () => {
     const session = { ...sessionOf(1, { startedAtMs: NOW - 41 * MINUTE, allSubagents: [{ startedAtMs: NOW - 20 * MINUTE, task: 'Check the rules' }] as never }), group: 'working' } as ListRow;
-    const line = lineOf({}, { agent: { row: { kind: 'session', key: 'k1', session }, name: 'One', waits: null, goesOn: true, doing: 'works', hasFailed: false, changedFiles: null } });
+    const line = lineOf({}, { agent: { row: { kind: 'session', key: 'k1', session }, name: 'One', waits: null, goesOn: true, doing: 'works', hasFailed: false, changedFiles: null, left: null } });
     const steps = [stepOf(9, ['vitest'], 'test', true), stepOf(8, ['vitest'], 'test', true), stepOf(7, ['ls']), stepOf(6, ['vitest'], 'test'), stepOf(1, ['git', 'push', '-u', 'origin', 'x']), { ...stepOf(0, ['vitest'], 'test'), endedAtMs: null }];
     const story = workStoryOf(line, activityOf({ commits: [{ hash: 'a1', subject: 'feat: one', at: (NOW - 4 * MINUTE) / 1000 }] }), steps);
     expect(story.map(({ is, atMs }) => [is, (NOW - atMs) / MINUTE])).toEqual([['pushed', 1], ['commit', 4], ['tested', 6], ['tested', 8], ['handedOn', 20], ['started', 41]]);
@@ -82,7 +82,7 @@ describe('workStoryOf', () => {
 
   it('tells the last steps too where little else happened, alike ones with nothing between as one, without the one shown above', () => {
     const session = { ...sessionOf(1, { startedAtMs: NOW - 41 * MINUTE }), group: 'working' } as ListRow;
-    const line = lineOf({}, { agent: { row: { kind: 'session', key: 'k1', session }, name: 'One', waits: null, goesOn: true, doing: 'works', hasFailed: false, changedFiles: null } });
+    const line = lineOf({}, { agent: { row: { kind: 'session', key: 'k1', session }, name: 'One', waits: null, goesOn: true, doing: 'works', hasFailed: false, changedFiles: null, left: null } });
     const steps = [stepOf(9, ['cat', 'b']), stepOf(8, ['vitest'], 'test'), stepOf(6, ['cat', 'a']), stepOf(5, ['ls']), stepOf(4, ['cat', 'a']), stepOf(3, ['node', 'x.mjs']), stepOf(1, ['ls'])];
     const story = workStoryOf(line, activityOf(), steps, steps[6]!.startedAtMs);
     expect(story.map((event) => [event.is, 'others' in event ? event.others : null, (NOW - event.atMs) / MINUTE])).toEqual([['did', 0, 3], ['did', 1, 4], ['tested', null, 8], ['did', 0, 9], ['started', null, 41]]);

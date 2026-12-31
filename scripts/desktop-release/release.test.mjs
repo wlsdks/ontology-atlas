@@ -250,6 +250,27 @@ test("one command goes from the branch to the approval, and after it to the end"
   });
 });
 
+test("a red whole run of main stops the command before anything is prepared, while the branch holds its commit", () => {
+  withRelease(({ git, home, release, setState }) => {
+    const redOn = (headSha) => setState({ runs: [{ databaseId: 5, displayTitle: "Browser suite: whole run", headBranch: "main", headSha, event: "workflow_dispatch", status: "completed", conclusion: "failure", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:20:00Z", url: "https://github.test/run/5" }] });
+    redOn(git("rev-parse", "main"));
+    const result = release();
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /v1\.2\.3 is not prepared: a release is cut only from a main whose whole runs passed[\s\S]*github\.test\/run\/5[\s\S]*gh workflow run e2e\.yml/);
+    assert.deepEqual(result.steps, []);
+
+    // Main went red on a merge this release does not hold.
+    git("switch", "-q", "main");
+    writeFileSync(join(home, "later.txt"), "later\n");
+    git("add", ".");
+    git("commit", "-q", "-m", "feat: later");
+    redOn(git("rev-parse", "HEAD"));
+    git("switch", "-q", REF);
+    setState({ refuses: "desktop:release-github" });
+    assert.deepEqual(release().steps, ["desktop:release-github"], "the red run is not in the way of the next question");
+  });
+});
+
 test("workflows that changed on main stop the command while the pull request can still take them", () => {
   withRelease(({ git, home, release, onOrigin }) => {
     git("switch", "-q", "main");

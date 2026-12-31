@@ -398,7 +398,7 @@
     "chip": "{count, plural, other {임시방편 #개}}",
     "chipSince": "{direction, select, up {{weeks, number}주 새 {amount, number}개 늘어남} down {{weeks, number}주 새 {amount, number}개 줄어듦} other {{weeks, number}주 전과 같음}}",
     "chipFixWaiting": "{count, plural, other {머지 대기 중인 고침 #개}}",
-    "chipCounting": "임시방편 세는 중 · 12주 중 {week, number}주째",
+    "chipCounting": "임시방편 세는 중 · {week, number}/12",
     "chipLabel": "임시방편 {count, number}개. 누르면 지도에서 어디 있는지 보여요.",
     "chipLabelChange": "지금 임시방편 {count, number}개, {direction, select, up {{weeks, number}주 새 {amount, number}개 늘었어요} down {{weeks, number}주 새 {amount, number}개 줄었어요} other {{weeks, number}주 전과 같아요}}(생긴 것에서 없어진 것을 뺀 수). 적을수록 좋아요. 누르면 지도에서 어디 있는지 보여요.",
     "viewMenuRow": "임시방편 보기",

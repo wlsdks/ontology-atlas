@@ -641,6 +641,12 @@ export const rampDebtExemptions = [
 const codexTestIgnores = ['**/*.test.{ts,tsx}', '**/*.spec.{ts,tsx}'];
 // `no-alert` follows the bare name, `window` and `globalThis`, but not `self`.
 const selfDialogProperties = ['alert', 'confirm', 'prompt'].map((property) => ({ object: 'self', property }));
+// macOS 14.0 is supported, and its WebView is older than these; the call ends the screen that makes it.
+const newerThanWebViewProperties = ['Map', 'Object'].map((object) => ({
+  object,
+  property: 'groupBy',
+  message: 'The WebView of macOS 14.0 has no groupBy. Use groupedBy (@/shared/lib/grouped-by).',
+}));
 // A raw timer guesses how long the thing it waits for takes; name the wait instead.
 const rawTimers = ['setTimeout', 'requestAnimationFrame', 'queueMicrotask', 'requestIdleCallback'];
 const rawTimerMessage =
@@ -898,7 +904,7 @@ const eslintConfig = defineConfig([
       'text-locale/names-its-locale': 'error',
       // The installed app's webview shows no native dialog and answers no; use Dialog (src/shared/ui/surfaces/dialog.tsx).
       'no-alert': 'error',
-      'no-restricted-properties': ['error', ...selfDialogProperties],
+      'no-restricted-properties': ['error', ...selfDialogProperties, ...newerThanWebViewProperties],
     },
   },
   // Raw timers live only in the scheduling helpers; tests and stories drive time themselves.
@@ -908,7 +914,7 @@ const eslintConfig = defineConfig([
     ignores: [...codexTestIgnores, '**/*.stories.{ts,tsx}', 'src/shared/lib/scheduling/**'],
     rules: {
       'no-restricted-globals': ['error', ...rawTimerGlobals],
-      'no-restricted-properties': ['error', ...selfDialogProperties, ...rawTimerProperties],
+      'no-restricted-properties': ['error', ...selfDialogProperties, ...newerThanWebViewProperties, ...rawTimerProperties],
     },
   },
   {

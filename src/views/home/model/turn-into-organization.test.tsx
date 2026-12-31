@@ -59,7 +59,7 @@ describe('using a folder of notes as an organization folder', () => {
 
   it('copies the documents it counted into sources, says so, and Undo leaves the folder as it was', async () => {
     const toast = await press();
-    expect(toast.message).toBe('This is now an organization folder. 2 documents were copied into sources; the originals are untouched.');
+    expect(toast.message).toBe('This is now an FDE folder. 2 documents were copied into sources; the originals are untouched.');
     expect(disk.paths()).toEqual(['kickoff.md', 'notes/standup.md', ORGANIZATION_TEMPLATE_PATH, 'sources/kickoff.md', 'sources/notes/standup.md']);
 
     await act(async () => toast.action?.onClick());

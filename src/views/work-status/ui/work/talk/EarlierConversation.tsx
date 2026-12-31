@@ -1,9 +1,10 @@
-import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useContext, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 
 import { MessagesUnderWay, TalkBox, useTalkBox } from '@/features/talk-box';
 import { cn } from '@/shared/lib/cn';
 import { createStrayKey } from '@/shared/lib/keyboard/stray-key';
 
+import { NextStepRow } from '../left/next-step-row';
 import { IsPastTalk } from './past-talk';
 import { BOXES_CLASS } from './talk-classes';
 import { TalkWords, type TalkWordsProps } from './TalkWords';
@@ -34,6 +35,7 @@ function GoingOn({ rests, ...words }: Omit<EarlierConversationProps, 'rests' | '
   const { talk } = useSyncExternalStore(store.subscribe, store.read);
   const [boxRef, panelRef] = [useRef<HTMLTextAreaElement>(null), useRef<HTMLDivElement>(null)];
   const [strayKey] = useState(createStrayKey);
+  const nextStep = useContext(NextStepRow);
   const box = useTalkBox({ boxKey: of.task, terminal: of.terminal, talk: store, onOpenTerminal: NOTHING, onSentToTerminal: NOTHING, onStart: rests.onStart });
   return (
     <div ref={panelRef} data-testid="work-earlier-talk" className={GROUND_CLASS}>
@@ -44,7 +46,7 @@ function GoingOn({ rests, ...words }: Omit<EarlierConversationProps, 'rests' | '
       </IsPastTalk>
       {talk ? (
         <div className={cn(BOXES_CLASS, 'flex-none pb-4 pt-2')}>
-          <TalkBox box={box} view={talk} isAsked={false} inputRef={boxRef} panelRef={panelRef} rests={rests} strayKey={strayKey} />
+          <TalkBox box={box} view={talk} isAsked={false} inputRef={boxRef} panelRef={panelRef} above={nextStep} rests={rests} strayKey={strayKey} />
         </div>
       ) : null}
     </div>

@@ -21,6 +21,8 @@ const PLANTED = [
   "export const order = (a: string, b: string) => a.localeCompare(b);",
   "export const fold = (a: string) => a.trim().toLocaleLowerCase();",
   "export const loud = (a?: string) => a?.toLocaleUpperCase();",
+  "export const sorted = (names: string[]) => Map.groupBy(names, (name) => name[0]);",
+  "export const filed = (names: string[]) => Object.groupBy(names, (name) => name[0]!);",
 ].join("\n");
 const ALLOWED = [
   "export const pinned = (a: string, b: string) => a.localeCompare(b, 'en') || Number(a.toLocaleLowerCase('und') < b.toLowerCase());",
@@ -28,9 +30,9 @@ const ALLOWED = [
 ].join("\n");
 
 it.each(["src/views/home/lib/planted.ts", "src/widgets/ontology-map/planted.tsx", "src/entities/analysis-record/model/planted.mts"])(
-  "refuses a native dialog and text read in the computer's language in %s",
+  "refuses a native dialog, text read in the computer's language and a call macOS 14.0 lacks in %s",
   async (file) => {
-    expect(await refusedLines(PLANTED, file)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(await refusedLines(PLANTED, file)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     expect(await refusedLines(ALLOWED, file)).toEqual([]);
   },
 );

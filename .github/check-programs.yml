@@ -293,6 +293,9 @@ programs:
   - command: node scripts/ci/run-ci-lane.mjs --lane=web
     checks:
       - playwright-test-tests-e2e-web-surface-smoke-spec-ts
+  - command: node scripts/ci/run-playwright-ci.mjs
+    checks:
+      - ci-run-playwright-ci
   - command: node scripts/ci/run-with-retry.mjs --attempts=3 --timeout-ms=30000 "--label=mcp catalogue live check" -- node scripts/registry-snapshots/build-mcp-catalogue.mjs --check-online
     checks:
       - mcp-catalogue-check-online

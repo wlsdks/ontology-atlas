@@ -103,7 +103,7 @@ const Picks = ({ picks }: { picks: Extract<TalkRow, { kind: 'picks' }>['picks'] 
 function Record({ said, about, isBackInTerminal }: Extract<TalkRow, { kind: 'record' }>) {
   const t = useTranslations('workStatus.conversation');
   const { shown, whole } = useShownCommand()(about);
-  const became = isBackInTerminal ? t('answeredThere') : t(said);
+  const became = isBackInTerminal ? t('answeredThere') : t(said === 'asked' ? 'asked' : 'refused');
   return <RowFrame testId="talk-record" hint={whole} label="" title={<span className={cn(TERMINAL_CLASS, 'block truncate')}>{shown}</span>} end={said === 'refused' ? <Decided>{became}</Decided> : became} />;
 }
 
@@ -175,7 +175,7 @@ function Run({ rows, isFolded, onPress, children }: { rows: readonly TalkRow[]; 
   const steps = before.flatMap((row) => (row.kind === 'steps' ? [row] : []));
   const failed = steps.reduce((sum, { kinds }) => sum + (failuresOf(kinds).passedSince ? 0 : failuresOf(kinds).failed), 0);
   const words = t('before', { count: steps.reduce((sum, row) => sum + row.steps.length, before.length - steps.length) });
-  const end = [failed > 0 ? t('failedCount', { count: failed }) : '', before.some((row) => row.kind === 'record' && row.said === 'refused') ? t('refused') : ''].filter(Boolean).join(', ');
+  const end = [failed > 0 ? t('failedCount', { count: failed }) : '', before.some((row) => row.kind === 'record' && (row.said === 'refused' || row.said === 'notLetGo')) ? t('refused') : ''].filter(Boolean).join(', ');
   return (
     <div>
       <RowFrame testId="talk-before" ground="page" title={<span className="text-[color:var(--color-text-secondary)]">{words}</span>} label={[words, end].filter(Boolean).join(', ')} end={end} isOpen={isOpen} onPress={() => { onPress(); setIsOpen(!isOpen); }}>

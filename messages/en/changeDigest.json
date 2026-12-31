@@ -8,7 +8,7 @@
     "mapUnchanged": "No change touched code a concept on the map cites, so the map is unchanged.",
     "check": "{count, plural, one {Check that the concept's document still describes what the code does.} other {Check that those concepts' documents still describe what the code does.}}",
     "notable": "{count, plural, one {# change is} other {# changes are}} worth a look.",
-    "mapless": "This repository is read without an ontology folder, so no concept is matched.",
+    "mapless": "There is no concept yet to match these changes with.",
     "notLookedAt": "{count, plural, one {# change has} other {# changes have}} files Atlas could not look for on the map."
   },
   "notable": "Worth a look",

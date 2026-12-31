@@ -780,6 +780,7 @@ fn untouched_shells_have_a_limit_too() {
     for _ in 0..MOST_WITH_UNTOUCHED {
         desk.open(Program::Shell);
     }
+    assert_eq!(desk.terminals.count_running(), MOST_WITH_UNTOUCHED);
     assert!(matches!(
         desk.try_open(Program::Shell),
         Err(Refusal::TooMany)

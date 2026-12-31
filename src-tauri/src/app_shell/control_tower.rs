@@ -3,6 +3,7 @@
 
 mod long_waits;
 mod long_work;
+mod waits_here;
 mod who_asks;
 
 use std::path::{Path, PathBuf};
@@ -23,6 +24,8 @@ use tower_watch::{NotAsked, Standing, Surroundings, ToldHome, TowerWatch};
 use self::long_waits::LongWaits;
 pub(super) use self::long_work::Ended;
 use self::long_work::LongWork;
+use self::waits_here::PageHears;
+pub(crate) use self::waits_here::WaitsHere;
 pub(super) use self::who_asks::Asking;
 use self::who_asks::WhoAsks;
 use super::asks_of_tasks::{AsksOfTasks, Request};
@@ -104,6 +107,8 @@ pub(crate) struct Sources {
     pub(crate) when_opened: fn(&AppHandle, Box<dyn Fn() + Send + Sync>),
     /// Whether the person looks at Atlas, where a notice would tell them nothing.
     pub(crate) is_in_front: fn(&AppHandle) -> bool,
+    /// Tells Atlas's own page who waits, after each change of it.
+    pub(crate) tells_page: fn(&AppHandle, Vec<WaitsHere>),
     pub(crate) data_folder: PathBuf,
 }
 
@@ -155,6 +160,7 @@ enum News {
 pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources, asks_of_tasks: AsksOfTasks) {
     let (when_switched, when_opened) = (sources.when_switched, sources.when_opened);
     let is_in_front = sources.is_in_front;
+    let mut page = PageHears::by(sources.tells_page);
     let runtime = tauri::async_runtime::handle();
     let settings = sources.settings();
     let mut requests = (asks_of_tasks.follow)(app);
@@ -202,11 +208,9 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources, asks_of_tasks
                 }
             }
             ended.retain(|one| tells_of_work_over(&app).is_some_and(|over| one.took >= over));
-            if !ended.is_empty() {
-                for one in &ended {
-                    if let Some(notice) = tray::notice_of_end(&standing, one) {
-                        send(&app, notice);
-                    }
+            for one in &ended {
+                if let Some(notice) = tray::notice_of_end(&standing, one) {
+                    send(&app, notice);
                 }
             }
             for terminal in app.state::<Answered>().held().drain(..) {
@@ -215,6 +219,7 @@ pub(crate) fn watch_from_now_on(app: &AppHandle, sources: Sources, asks_of_tasks
             let asking = who_asks.known(&standing, last_look_began(&app), |terminal| {
                 (asks(&app).programs_in)(&app, terminal)
             });
+            page.hears(&app, &standing, &asking);
             let now = tray::appearance(&standing, &asking, leaves(&app).is_some());
             if shown.as_ref() != Some(&now) {
                 let (tells, told) = oneshot::channel();

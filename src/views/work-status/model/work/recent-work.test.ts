@@ -11,7 +11,7 @@ const ticket = (number: string, patch: Partial<TicketRow> = {}): RowRead => ({
 });
 const merged = (number: string, patch: Partial<TicketRow> = {}) => ticket(number, { state: 'merged', landedAt: '2026-12-30T00:00:00Z', ...patch });
 const worktree = (branch: string, patch: Partial<WorktreeRow> = {}): WorktreeRow => ({ id: branch, path: `/code/${branch}`, branch, head: null, mainCheckout: false, missing: false, standing: 'ahead', ahead: 3, lastCommitAt: 100, lastCommitAuthor: null, lock: null, agentProcesses: [], ...patch });
-const task = (id: string, patch: Partial<TaskNow> = {}): TaskNow => ({ id, branch: `task/${id}`, isAtRest: true, hasLanded: false, atMs: 1000, ...patch });
+const task = (id: string, patch: Partial<TaskNow> = {}): TaskNow => ({ id, branch: `task/${id}`, isAtRest: true, hasLanded: false, isUnchanged: false, atMs: 1000, ...patch });
 const namesOf = (work: Partial<EarlierWork>) => {
   const { toGoOn, finished } = recentWorkOf({ tickets: [], worktrees: [], tasks: [], ...work });
   return { toGoOn: toGoOn.map(({ key }) => key), finished: finished.map(({ key }) => key) };
@@ -48,6 +48,11 @@ it('lists a branch with commits main lacks, nobody in it, and no task or ticket 
 it('tells what main has apart from what it lacks, and says of nothing unread that it is either', () => {
   expect(namesOf({ tasks: [task('left'), task('landed', { hasLanded: true }), task('unread', { hasLanded: null }), task('works', { isAtRest: false })], tickets: [merged('T-1')] }))
     .toEqual({ toGoOn: ['task left'], finished: ['ticket T-1', 'task landed'] });
+});
+
+it('puts a task that changed nothing after what there is to go on with', () => {
+  expect(namesOf({ tasks: [task('changed-nothing', { isUnchanged: true, atMs: 9000 }), task('older'), task('newer', { atMs: 2000 })] }).toGoOn)
+    .toEqual(['task newer', 'task older', 'task changed-nothing']);
 });
 
 it('lists a task once with its ticket, at the time main took it', () => {

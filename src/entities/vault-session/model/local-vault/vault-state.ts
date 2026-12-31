@@ -56,6 +56,8 @@ export interface State {
   example: boolean;
   /** The open folder was filled by the open that shows it: there was no screen of it before. */
   isNewlyMade: boolean;
+  /** The person chose an organization folder at the open that shows it, and it opened as it was, no such folder yet. */
+  isOrganizationChosen: boolean;
 }
 
 export function withArrivedPart(s: State, partialTotal: number): State {
@@ -96,6 +98,7 @@ export function emptyState(status: Status = 'idle'): State {
     partialTotal: 0,
     example: false,
     isNewlyMade: false,
+    isOrganizationChosen: false,
   };
 }
 

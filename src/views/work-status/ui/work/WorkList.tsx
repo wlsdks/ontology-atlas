@@ -14,6 +14,7 @@ import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 
 import type { RowStanding } from '../../model/talk/row-standing';
 import type { TaskChangesRead } from '../../model/work/changes-reader';
+import type { LeftInRow } from '../../model/work/left-to-do';
 import { inHeldOrder, isOnlyRunning, type ListRow, type Monitor, useFrozen, waitsForPerson, type WorkRow, type WorkRows } from '@/widgets/work-monitor';
 import { isOpen, NEW_TASK, type DeskState } from '../../model/work/work-desk';
 import type { RowCame } from './came/what-came';
@@ -75,6 +76,8 @@ export interface WorkListProps {
   agentNameOf: (row: WorkRow) => string | null;
   /** Several accounts work here, so a row's mark alone does not say whose agent it is. */
   tellsAccounts: boolean;
+  /** What a task's worktree still holds; `null` until it is known. */
+  leftOf: (task: StartedTask) => LeftInRow | null;
   changesOf: (task: StartedTask) => TaskChangesRead | null;
   /** What the screen says of its own reads, at the list's foot. */
   notice: ReactNode;
@@ -102,7 +105,7 @@ const STANDINGS = ['waits', 'works', 'rests'] as const;
 const sessionRow = (session: ListRow): WorkRow => ({ kind: 'session', key: session.key, session });
 
 /** The projects with their tasks, who waits first in each; the agents started elsewhere. */
-export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cameOf, isNewShown, width, onWidth, projects, openFolder, branchOf, onOpenFolder, onAddProject, continuesThere, state, spellOf, nameOf, projectNameOf, agentNameOf, changesOf, notice, onNew, onChoose, onContinue, onPutBack, onDrawn, ref, tellsAccounts }: WorkListProps) {
+export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cameOf, isNewShown, width, onWidth, projects, openFolder, branchOf, onOpenFolder, onAddProject, continuesThere, state, spellOf, nameOf, projectNameOf, agentNameOf, leftOf, changesOf, notice, onNew, onChoose, onContinue, onPutBack, onDrawn, ref, tellsAccounts }: WorkListProps) {
   const t = useTranslations('workStatus.startWork');
   const { nowMs } = monitor;
   const elsewhereId = useId();
@@ -206,6 +209,7 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
       spell={spellOf(row)}
       stands={standsOf(row)}
       came={cameOf(row)}
+      left={row.kind === 'task' ? leftOf(row.task) : null}
       changes={row.kind === 'task' ? changesOf(row.task) : null}
       continuesThere={row.key === continuesThere}
       nowMs={nowMs}

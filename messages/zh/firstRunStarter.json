@@ -30,6 +30,7 @@
   "buildFromCodeWillCreate": "在 {project} 中创建 atlas 文件夹？",
   "buildFromCodeReuse": "{project} 已经有地图了",
   "buildFromCodeCreateGo": "创建",
+  "buildFromCodeCreateReadGo": "创建并开始读取",
   "buildFromCodeReuseGo": "继续",
   "buildFromCodeCreating": "正在创建…",
   "buildFromCodeCancel": "取消",

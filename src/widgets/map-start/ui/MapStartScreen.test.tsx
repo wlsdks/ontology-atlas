@@ -15,7 +15,7 @@ function show(change: Partial<MapStartScreenProps> = {}) {
       <MapStartScreen
         project="shop" folders={[{ path: 'src', files: 3 }]} pictureReady holds={{ kind: 'code' }}
         stage={{ kind: 'ready', agent: 'Codex', provider: 'OpenAI' }} mapPlace="atlas/" read={new Set()} prompt="Build the map"
-        organizationBusy={false} {...act} {...change}
+        organizationBusy={false} isOrganizationChosen={false} isConversationOpen={false} {...act} {...change}
       />
     </IntlProvider>,
   );
@@ -71,6 +71,11 @@ describe('the Map before its first concept', () => {
     expect(presses()).toEqual(offered);
   });
 
+  it('does not offer to open a conversation that stands open beside it', () => {
+    show({ stage: { kind: 'ended', stopped: false }, isConversationOpen: true });
+    expect(presses()).toEqual(['Build again']);
+  });
+
   it('a second press cannot be made while the agent connects or a stop is on its way', () => {
     const act = show({ stage: { kind: 'connecting', agent: 'Codex', provider: 'OpenAI' } });
     expect(screen.getByTestId('map-start-build')).toHaveAttribute('aria-busy', 'true');
@@ -91,6 +96,17 @@ describe('the Map before its first concept', () => {
     const act = show({ holds: { kind: 'notes', count: 2 }, stage: { kind: 'no-agent' } });
     fireEvent.click(screen.getByTestId('map-start-use-organization'));
     expect(act.onUseAsOrganization).toHaveBeenCalledTimes(1);
+  });
+
+  it('leads on with the kind the person chose for the folder, and keeps the map one press away', () => {
+    const act = show({ holds: { kind: 'notes', count: 3 }, isOrganizationChosen: true });
+    expect(presses()).toEqual(['Use as an FDE folder', 'Build a map instead']);
+    fireEvent.click(screen.getByTestId('map-start-use-organization'));
+    expect(act.onUseAsOrganization).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByTestId('map-start-map-instead'));
+    expect(screen.getByRole('status')).toHaveTextContent('OpenAI');
+    expect(screen.getByTestId('map-start-build')).toBeVisible();
+    expect(act.onBuild).not.toHaveBeenCalled();
   });
 
   it('asks nothing about an organization of code', () => {

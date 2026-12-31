@@ -389,7 +389,15 @@
     "files": "{count} 个已更改的文件",
     "count": "{count} 个",
     "concepts": "相关概念",
-    "citedFiles": "{count} 个文件"
+    "citedFiles": "{count} 个文件",
+    "row": {
+      "uncommitted": "{count} 个文件待提交",
+      "here": "{count} 个提交待 Push",
+      "pushed": "{count} 个提交待合并",
+      "beyond": "{count} 个提交待合并",
+      "merged": "已合并",
+      "unchanged": "没有改动"
+    }
   },
   "state": {
     "failed": "失败了"
@@ -585,7 +593,7 @@
     "goesUnseen": "现有内容会全部消失，只保留下面的内容",
     "emptiesUnseen": "现有内容会全部消失，文件变为空",
     "mayGo": "如果文件已存在，现有内容会全部消失",
-    "lastCopy": "当前内容从未提交，Git 无法恢复",
+    "lastCopy": "当前内容不在最近一次提交中，Git 可能无法恢复",
     "lastCopyUnknown": "无法确认现有内容是否已提交",
     "readingNow": "正在读取现有内容",
     "whyOutside": "文件在任务文件夹之外，所以 Atlas 不读取现有内容。",
@@ -909,7 +917,7 @@
       "more": "还有 {count} 个",
       "moreUncounted": "显示更多",
       "head": {
-        "finished": "{age} 前结束",
+        "finished": "{age} 前答复完毕",
         "worked-on": "{age} 前",
         "stopped": "{age} 前由你停止",
         "failed": "{age} 前失败",
@@ -926,7 +934,6 @@
         "works-on": "它现在还在继续工作。这是之前说的话。",
         "went-on": "之后它继续工作，但没有新的报告。",
         "cut": "报告较长，这里只保留了一部分。其余内容在终端中。",
-        "no-report": "它没有给出报告。请读一读，看是否有没做的事。",
         "stopped-early": "它在报告之前就停止了，所以不知道哪些事没有做、哪些没有检查。",
         "not-finished": "它没有完成工作，也没有报告。",
         "not-heard": "它工作时 Atlas 被关闭，所以不知道它是怎样结束的。文件是现在从工作树中读取的。",
@@ -951,7 +958,6 @@
         "both": "{first}，{second}",
         "nothing-missing": "称没有遗漏",
         "neither-said": "没有说明是否有遗漏",
-        "no-report": "结束时没有报告",
         "failed": "失败，没有报告",
         "left": "在工作中关闭",
         "not-heard": "Atlas 已关闭，没有听到结束"
@@ -1017,7 +1023,9 @@
     "project": "项目",
     "makingFor": "创建中 {seconds} 秒",
     "keepsMaking": "切换到其他页面也会继续创建",
+    "gitAskAgent": "在下面的终端里让 Claude Code 初始化 Git 并完成首次提交，然后就能开始新任务。",
     "noCommitYet": "完成首次提交后即可创建",
+    "noCommitAskAgent": "还没有提交。在下面的终端里让 Claude Code 完成首次提交，然后就能开始新任务。",
     "noCommitName": "没有提交",
     "notice": {
       "made": "已创建工作树“{branch}”",
@@ -1033,6 +1041,7 @@
     "noTerminalOpen": "此工作树中没有打开的终端。",
     "shellStarts": "正在启动 shell。",
     "tabs": {
+      "asks": "正在等待你的回答",
       "add": "新标签页",
       "agents": "智能体",
       "commands": "项目命令",

@@ -19,7 +19,7 @@ const activityOf = (files: ChangedFile[] = [], patch: Partial<WorktreeActivity> 
   ({ uncommitted: files.length, files, removedFiles: [], commits: [], committedFiles: [], committedCount: 0, onBase: false, unpushed: 0, behind: 0, inBase: false, ...patch }) as unknown as WorktreeActivity;
 const agentOf = (number: number, patch: Partial<RunningAgent> = {}, board: Partial<BoardAgent> = {}): BoardAgent => {
   const session = { ...sessionOf(number, patch), group: 'working' } as ListRow;
-  return { row: { kind: 'session', key: session.key, session }, name: session.name, waits: null, goesOn: true, doing: 'works', hasFailed: false, changedFiles: null, ...board };
+  return { row: { kind: 'session', key: session.key, session }, name: session.name, waits: null, goesOn: true, doing: 'works', hasFailed: false, changedFiles: null, left: null, ...board };
 };
 const step = (startedAgoMs: number, endedAgoMs: number | null) =>
   ({ tool: 'Edit', line: { words: ['a.ts'], kind: null, full: null, description: null, scriptLines: null }, startedAtMs: NOW - startedAgoMs, endedAtMs: endedAgoMs === null ? null : NOW - endedAgoMs, failed: false });
@@ -108,6 +108,15 @@ describe('boardOf', () => {
     const rests = (changedFiles: number | null) => shape({ agents: [agentOf(1, {}, { goesOn: false, changedFiles })] });
     expect(rests(null)).toEqual({ left: ['Sample session 1: unread'] });
     expect(rests(0)).toEqual({ unchanged: ['Sample session 1: nothing'] });
+  });
+
+  it('says of a task of another project what the list says is left', () => {
+    const rests = (left: BoardAgent['left']) => boardWith({ agents: [agentOf(1, {}, { goesOn: false, left })] }).map(({ key, lines }) => [key, lines[0]!.now]);
+    expect(rests({ is: 'pushed', count: 1 })).toEqual([['left', { is: 'left', commits: 1, files: 0, isPushed: true }]]);
+    expect(rests({ is: 'here', count: 2 })).toEqual([['left', { is: 'left', commits: 2, files: 0, isPushed: false }]]);
+    expect(rests({ is: 'uncommitted', count: 3 })).toEqual([['left', { is: 'left', commits: 0, files: 3, isPushed: null }]]);
+    expect(rests({ is: 'merged' })).toEqual([['merged', { is: 'merged' }]]);
+    expect(rests({ is: 'unchanged' })).toEqual([['unchanged', { is: 'nothing' }]]);
   });
 
   it('tells that a session\'s subagent works in a worktree of nobody else', () => {

@@ -30,6 +30,7 @@
   "buildFromCodeWillCreate": "{project} 안에 atlas 폴더를 만들까요?",
   "buildFromCodeReuse": "{project}에 지도가 이미 있어요",
   "buildFromCodeCreateGo": "만들기",
+  "buildFromCodeCreateReadGo": "만들고 읽기 시작",
   "buildFromCodeReuseGo": "이어서 쓰기",
   "buildFromCodeCreating": "만드는 중…",
   "buildFromCodeCancel": "취소",

@@ -133,7 +133,9 @@ Undo, which opens it again.
   where there is none, and to a `CLAUDE.md` that does not import the other. It names
   each file it goes to, of a link the file it leads to, and one that has it already. Only an agent that is connected to Atlas can write
   a ticket, so a line under the press says so and leads to Agents. It is left out where `.mcp.json` or `.codex/config.toml` of the
-  repository connects one; a connection in an agent's own settings cannot be read.
+  repository connects one; a connection in an agent's own settings cannot be read. Where the files have the rule already, the
+  screen shows its lines as they stand there, twelve at most, and its main button starts a task, or connects Atlas
+  where the folder has no such connection.
 - **A folder in no Git repository** has no place for tickets, and the page says that
   instead of a failed read.
 

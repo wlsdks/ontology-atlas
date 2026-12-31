@@ -9,6 +9,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { asksSinceDone, type RowStanding } from '../../model/talk/row-standing';
 import type { TaskChangesRead } from '../../model/work/changes-reader';
+import type { LeftInRow } from '../../model/work/left-to-do';
 import { isAnsweredUnseen } from '../../model/work/task-asks';
 import { canGoOn } from '../../model/work/work-desk';
 import { hasEnded, runsElsewhere, useAge, useRoundAge, waitsForPerson, type WorkRow } from '@/widgets/work-monitor';
@@ -17,10 +18,11 @@ import type { ListRow } from '@/widgets/work-monitor';
 import { pageAsks } from './answer/page-asks';
 import { useRowWords } from './came/use-came-words';
 import type { RowCame } from './came/what-came';
+import { LEFT_GLYPH, useLeftWords } from './left/use-left-words';
 import { WaitAge } from './head/WaitingMark';
 import { Lines } from './Lines';
 import { Stem, type StemPlace } from './list/Stem';
-import { askedCommandOf, glyphOf } from './row-line';
+import { askedCommandOf, glyphOf, saysLeft } from './row-line';
 import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
 import { StateGlyph } from './StateGlyph';
 import { TaskState, type TaskSpell } from './TaskState';
@@ -56,6 +58,8 @@ export interface WorkRowItemProps {
   stands: RowStanding | null;
   /** What came of it when its agent last rested; `null` where something else comes first. */
   came: RowCame | null;
+  /** What its worktree still holds; `null` until it is known. */
+  left: LeftInRow | null;
   /** What its task changed, told once its agent has finished. */
   changes: TaskChangesRead | null;
   /** The stage beside the list offers Continue for it already. */
@@ -70,7 +74,7 @@ export interface WorkRowItemProps {
 }
 
 /** A task of the list, or an agent started elsewhere: its state as a shape, its name, and one line of what it does or asks. */
-export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, project, agentName, isAgentNameSeen, isStopping, isRemoving, stayedListed, isNotDeleted, endedAtMs, spell, stands: heard, came, changes, continuesThere, nowMs, sessionsReadAtMs, onChoose, onContinue, onCard }: WorkRowItemProps) {
+export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, project, agentName, isAgentNameSeen, isStopping, isRemoving, stayedListed, isNotDeleted, endedAtMs, spell, stands: heard, came, left: leftThere, changes, continuesThere, nowMs, sessionsReadAtMs, onChoose, onContinue, onCard }: WorkRowItemProps) {
   const t = useTranslations('workStatus.startWork');
   const ofAge = useTranslations('workStatus.age');
   const ageAt = useAgeAt();
@@ -85,12 +89,17 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
   const cameWords = useRowWords(came?.says ?? null, nowMs);
   const isUnread = came?.isUnread === true;
   const isUnseen = came ? isUnread : task !== null && !hasEnded(task) && spell.doing === 'rests' && !spell.isReopened && session?.agent.state === 'finished';
-  const glyph = waits ? 'waits' : (came?.glyph ?? glyphOf(task, session, spell, stands));
+  const agentGlyph = came?.glyph ?? glyphOf(task, session, spell, stands);
+  const restsWell = task !== null && !waits && !isStopping && saysLeft(task, { came, glyph: agentGlyph, stands, isReopened: spell.isReopened });
+  const left = restsWell ? leftThere : null;
+  const leftWords = useLeftWords(left);
+  const glyph = waits ? 'waits' : left ? LEFT_GLYPH[left.is] : agentGlyph;
   const heardAskedAt = stands?.is === 'waits' ? stands.ask?.askedAt : null;
   const askedAtMs = !waits ? null : heardAskedAt ? Date.parse(heardAskedAt) : isWaitListed ? session.agent.ask!.sinceMs : ask?.askedAt ? Date.parse(ask.askedAt) : null;
   const oldStep = oldStepOf(session, nowMs);
   const stillSinceMs = row.kind === 'session' ? stillSinceOf(row.session) : null;
-  const age = askedAtMs !== null ? <WaitAge sinceMs={askedAtMs} nowMs={nowMs} /> : waits ? null : came?.ageOfMs != null ? <RowAge sinceMs={came.ageOfMs} nowMs={nowMs} /> : stillSinceMs !== null ? <StillWords sinceMs={stillSinceMs} nowMs={nowMs} /> : oldStep ? ofAge(oldStep.isRunning ? 'for' : 'ago', { age: ageAt(oldStep.sinceMs, nowMs) }) : null;
+  const restedAtMs = left ? (came?.ageOfMs ?? (came?.says && 'atMs' in came.says ? came.says.atMs : null) ?? (stands?.is === 'done' ? stands.atMs : null) ?? (session?.agent.line.kind === 'finished' ? session.agent.line.endedAtMs : null)) : (came?.ageOfMs ?? null);
+  const age = askedAtMs !== null ? <WaitAge sinceMs={askedAtMs} nowMs={nowMs} /> : waits ? null : restedAtMs !== null ? <RowAge sinceMs={restedAtMs} nowMs={nowMs} /> : stillSinceMs !== null ? <StillWords sinceMs={stillSinceMs} nowMs={nowMs} /> : oldStep ? ofAge(oldStep.isRunning ? 'for' : 'ago', { age: ageAt(oldStep.sinceMs, nowMs) }) : null;
   const [isRenaming, setIsRenaming] = useState(false);
   const rename = useRename(row.key);
   const line = useRef<HTMLLIElement>(null);
@@ -129,19 +138,19 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
         } : undefined}
         className={cn('grid min-h-13 grid-cols-[0.875rem_minmax(0,1fr)_auto] content-center items-center gap-x-2.5 gap-y-0.5 py-1.75', rowPressClass, stem && rowOnGroundClass(chosen), stem === 'worktree' && 'pl-1.75')}
       >
-        <span className="grid size-3.5">{glyph ? <StateGlyph glyph={glyph} isQuiet={came?.isUnread === false} /> : null}</span>
+        <span className="grid size-3.5">{glyph ? <StateGlyph glyph={glyph} isQuiet={restsWell ? left === null : came?.isUnread === false} /> : null}</span>
         <span className={cn('truncate text-body leading-body', isRenaming && 'invisible', (chosen || waits || isUnread) && 'font-[var(--font-weight-emphasis)]', chosen || waits || isUnseen ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{name}</span>
         <span className={cn('flex max-w-30 items-center gap-1.5 text-label leading-label tabular-nums', chosen ? 'text-[color:var(--color-text-secondary)]' : 'text-[color:var(--color-text-tertiary)]')}>
           {project ? <span className="min-w-0 truncate">{project}</span> : null}
           {age === null ? null : <span className={cn('flex-none', waits && 'text-[color:var(--color-status-warning)]')}>{age}</span>}
         </span>
-        <span className={cn('col-start-2 -col-end-1 min-w-0', offersGoOn && 'pr-14')}>
+        <span className={cn('col-start-2 -col-end-1 min-w-0', offersGoOn && 'group-focus-within/row:pr-14 group-hover/row:pr-14')}>
           {rename.refused ? <span role="alert" className="block text-label leading-label text-[color:var(--color-text-primary)]">{rename.refused}</span> : isAskedInFull && waits ? <Asked session={session!} /> : (
             <span className="flex items-center gap-1.5">
               {task?.isWithoutAgent && !runsElsewhere(task, session) ? <SquareTerminal size={ICON_SIZE.md} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" /> : <AgentMark tool={session?.agent.tool ?? 'claudeCode'} />}
-              {agentName === null ? null : <span data-testid="work-row-agent" title={agentName} className={isAgentNameSeen && !offersGoOn ? 'max-w-20 flex-none truncate text-label leading-label text-[color:var(--color-text-secondary)]' : 'sr-only'}>{agentName}</span>}
-              <span className="min-w-0 flex-1">{cameWords !== null && !isRemoving && !isNotDeleted ? <CameState says={cameWords} isRed={came?.says?.is === 'failed' || came?.says?.is === 'failed-at'} isStrong={chosen || isUnread} /> : <TaskState task={task} session={session} ask={ask} chosen={chosen} isStopping={isStopping} isRemoving={isRemoving} stayedListed={stayedListed} isNotDeleted={isNotDeleted} endedAtMs={endedAtMs} spell={spell} stands={stands} nowMs={nowMs} />}</span>
-              {(glyph === 'done' || glyph === 'idle') && changes?.kind === 'read' && !(isUnread && cameWords !== null) ? <Lines sum={changes.total} /> : null}
+              {agentName === null ? null : <span data-testid="work-row-agent" title={agentName} className={isAgentNameSeen ? 'max-w-20 flex-none truncate text-label leading-label text-[color:var(--color-text-secondary)]' : 'sr-only'}>{agentName}</span>}
+              <span className="min-w-0 flex-1">{leftWords !== null && !isRemoving && !isNotDeleted && !stayedListed ? <CameState says={leftWords} isRed={false} isStrong={chosen || isUnread} /> : cameWords !== null && !isRemoving && !isNotDeleted ? <CameState says={cameWords} isRed={came?.says?.is === 'failed' || came?.says?.is === 'failed-at'} isStrong={chosen || isUnread} /> : <TaskState task={task} session={session} ask={ask} chosen={chosen} isStopping={isStopping} isRemoving={isRemoving} stayedListed={stayedListed} isNotDeleted={isNotDeleted} endedAtMs={endedAtMs} spell={spell} stands={stands} nowMs={nowMs} />}</span>
+              {leftWords === null && (glyph === 'done' || glyph === 'idle') && changes?.kind === 'read' && !(isUnread && cameWords !== null) ? <Lines sum={changes.total} /> : null}
             </span>
           )}
         </span>
@@ -168,11 +177,12 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
         </div>
       ) : null}
       {offersGoOn ? (
-        <button type="button" data-testid="work-row-continue" onClick={onContinue} className={cn('absolute bottom-0.75 right-1.25 h-6 rounded-chip px-2 text-label leading-label text-[color:var(--color-text-primary)] transition-colors hover:bg-[color:var(--color-overlay-3)]', FOCUS_CLASS)}>{t('continue')}</button>
+        <button type="button" data-testid="work-row-continue" onClick={onContinue} className={cn('absolute bottom-0.75 right-1.25 h-6 rounded-chip px-2 text-label leading-label text-[color:var(--color-text-primary)] opacity-0 transition focus-visible:opacity-100 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:bg-[color:var(--color-overlay-3)]', FOCUS_CLASS)}>{t('continue')}</button>
       ) : null}
     </li>
   );
 }
+
 
 function RowAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
   return useRoundAge(sinceMs, nowMs);

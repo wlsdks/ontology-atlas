@@ -4,8 +4,9 @@
  * has not finished, whose keys are a jamo prefix of the syllable plus the next one's initial (a
  * two-set keyboard shows that initial as a final). Ranges index the haystack's NFC form.
  *
- * Only the mark inside a row already drawn and the fixed settings list read it; Rust ranks and
- * filters the folder (`name_match::hangul`), and both copies answer the committed parity corpus.
+ * Only the mark inside a row already drawn and short lists the page holds (settings, tasks) read
+ * it; Rust ranks and filters the folder (`name_match::hangul`), and both copies answer the
+ * committed parity corpus.
  */
 
 const SYLLABLE_FIRST = 0xac00;
