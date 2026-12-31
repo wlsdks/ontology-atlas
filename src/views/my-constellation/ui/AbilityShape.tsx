@@ -2,7 +2,7 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 
-import { ABILITY_IDS, FIRST_DISTANCE, type Ability, type AbilityId } from '../model/abilities';
+import { FIRST_DISTANCE, type Ability, type AbilityId } from '../model/abilities';
 
 const WIDTH = 520;
 const HEIGHT = 340;
@@ -27,15 +27,6 @@ const outline = (distances: readonly number[]) =>
     .join(' ');
 
 const RIM_LINE = 'fill-none stroke-[color:var(--color-border-strong)]';
-
-/** The shape's rim alone, while the year is read. */
-export function StillShape() {
-  return (
-    <svg aria-hidden viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="mx-auto block w-full max-w-[520px]">
-      <polygon points={outline(ABILITY_IDS.map(() => 1))} className={RIM_LINE} />
-    </svg>
-  );
-}
 
 function namePlace(index: number, count: number) {
   const { x, y } = corner(index, count, 1);

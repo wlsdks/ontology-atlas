@@ -1680,6 +1680,7 @@ export async function installDesktopRailRuntime(
   await fakeOperations(page, {
     panel_talks: () => ({ talks: [], unreadable: 0 }),
     agent_work_year: answerWorkYear,
+    agent_work_year_so_far: () => null,
     // The folder is in no repository, so the Wiki opens on its pages and sources.
     wiki_recent: () => ({ kind: "unread", why: "no-repository" }),
     project_start: () => ({ kind: "unread", why: "not-supported-here" }),

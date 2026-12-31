@@ -11,3 +11,6 @@ export function readWorkYear(vaultPath: string) {
   const zone = zoneOffsets(Date.now()).map(({ fromMs, minutes }) => ({ fromMinute: Math.floor(fromMs / MINUTE_MS), minutesEast: minutes }));
   return call('agent_work_year', { vaultPath, zone });
 }
+
+/** The days the read above has met until now; `null` before the first and once it ended. */
+export const readWorkYearSoFar = (vaultPath: string) => call('agent_work_year_so_far', { vaultPath });

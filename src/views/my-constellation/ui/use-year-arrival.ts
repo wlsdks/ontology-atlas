@@ -10,15 +10,15 @@ const arrived = new Set<string>();
 /** As long as `app/styles/motion-year.css` takes: the oldest day sets out last. */
 const ARRIVAL_MS = (MOTION.slow.duration + MOTION.settle.duration) * 1000;
 
-/** Whether the year comes in now, once a session for each folder: its days light up from today back. A key, a press or the wheel ends it. */
-export function useYearArrival(vaultPath: string): boolean {
+/** Whether the year comes in now, once a session for each folder: its days light up from today back while they are read. Once it is told, a key, a press or the wheel ends it. */
+export function useYearArrival(vaultPath: string, isTold: boolean): boolean {
   const [isArriving, setIsArriving] = useState(() => !arrived.has(vaultPath) && document.visibilityState !== 'hidden');
   const settle = useCallback(() => setIsArriving(false), []);
   useEffect(() => {
-    arrived.add(vaultPath);
-  }, [vaultPath]);
+    if (isTold) arrived.add(vaultPath);
+  }, [vaultPath, isTold]);
   useEffect(() => {
-    if (!isArriving) return;
+    if (!isArriving || !isTold) return;
     const end = (event: Event) => {
       const isOnHim = event.type === 'pointerdown' && event.target instanceof Element && event.target.closest(`[${HIS_OWN}]`) !== null;
       if (!isOnHim) settle();
@@ -30,6 +30,6 @@ export function useYearArrival(vaultPath: string): boolean {
       cancel();
       for (const input of inputs) window.removeEventListener(input, end, { capture: true });
     };
-  }, [isArriving, settle]);
+  }, [isArriving, isTold, settle]);
   return isArriving;
 }

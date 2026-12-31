@@ -77,6 +77,9 @@ impl From<Late> for CommitGap {
     }
 }
 
+/// Hears the person's days as the log is read, and whether that was all of it.
+pub(super) type TellDays<'a> = dyn Fn(&[DayCommits], bool) + 'a;
+
 /// `map` is the open folder from `root`, if it lies in it. O(changed names of the year); of the
 /// names, only those of the parts, the concepts and the agent guides are held.
 pub(super) fn history(
@@ -84,6 +87,7 @@ pub(super) fn history(
     map: Option<&str>,
     calendar: &Calendar,
     budget: &Budget,
+    tell: &TellDays<'_>,
 ) -> Result<History, CommitGap> {
     let said = |args: &[&str]| match local_git_read(root, args, budget) {
         Ok(text) => Ok(Some(text)),
@@ -155,7 +159,8 @@ pub(super) fn history(
         .filter_map(Option::as_deref)
         .collect();
     if !tips.is_empty() {
-        read_log(root, &tips, &since, budget, &mut walk)?;
+        read_log(root, &tips, &since, budget, &mut walk, tell)?;
+        walk.tell_days(tell, true);
         walk.read_names(root, &folders, budget)?;
     }
     Ok(walk.ended())
@@ -186,6 +191,7 @@ fn read_log(
     since: &str,
     budget: &Budget,
     walk: &mut Walk<'_>,
+    tell: &TellDays<'_>,
 ) -> Result<(), CommitGap> {
     let format = format_of(root);
     let options = [
@@ -214,6 +220,7 @@ fn read_log(
                 fields.clear();
             }
         }
+        walk.tell_days(tell, false);
         true
     });
     if ended == Ok(true) {
@@ -329,6 +336,12 @@ struct Walk<'a> {
 }
 
 impl Walk<'_> {
+    fn tell_days(&self, tell: &TellDays<'_>, is_log_read: bool) {
+        if let Some(own) = &self.own {
+            tell(&own.days, is_log_read);
+        }
+    }
+
     fn meet(&mut self, fields: &[String]) {
         let [
             id,

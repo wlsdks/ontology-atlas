@@ -68,10 +68,11 @@ const middleOf = (cell: HTMLElement) => cell.offsetLeft + cell.offsetWidth / 2;
 
 /**
  * A year by days, a column a week from Monday down, and Moru on the ledge over it: at today, or at the
- * week of the day a person points at, with that day's words beside him. `isStill`: the shape alone, while
- * he reads the year. `isArriving`: its days light up from him back (`app/styles/motion-year.css`).
+ * week of the day a person points at, with that day's words beside him. `isRead` false: no day
+ * can be pointed at yet, he reads, and a day not known to have a record stands back until `areDaysKnown`.
+ * `isArriving`: the days light up from him back as they come in (`app/styles/motion-year.css`).
  */
-export function DayGrid({ grid, isStill = false, chosen = null, isArriving = false }: { grid: Grid; isStill?: boolean; chosen?: NamedAgent | null; isArriving?: boolean }) {
+export function DayGrid({ grid, isRead = true, areDaysKnown = isRead, chosen = null, isArriving = false }: { grid: Grid; isRead?: boolean; areDaysKnown?: boolean; chosen?: NamedAgent | null; isArriving?: boolean }) {
   const t = useTranslations('myConstellation');
   const format = useFormatter();
   const wordsOf = useWordsOfDay();
@@ -85,7 +86,7 @@ export function DayGrid({ grid, isStill = false, chosen = null, isArriving = fal
   const placeOnGrid = (date: string | null) => (date === null ? -1 : grid.days.findIndex((day) => day.date === date));
   const stopAt = placeOnGrid(stop);
   const tabStop = stopAt < 0 ? today : stopAt;
-  const shownDay = grid.days[isStill ? -1 : placeOnGrid(shown)];
+  const shownDay = grid.days[isRead ? placeOnGrid(shown) : -1];
   const visitedAt = placeOnGrid(visited);
   const visitedWeek = visitedAt < 0 ? null : Math.floor(visitedAt / WEEKDAYS);
 
@@ -139,10 +140,10 @@ export function DayGrid({ grid, isStill = false, chosen = null, isArriving = fal
   const rows = useMemo(
     () =>
       Array.from({ length: WEEKDAYS }, (_, weekday) =>
-        grid.days.flatMap((day, index) => (index % WEEKDAYS === weekday ? [{ index, day, label: wordsOf(day).said }] : [])),
+        grid.days.flatMap((day, index) => (index % WEEKDAYS === weekday ? [{ index, day, label: isRead ? wordsOf(day).said : undefined }] : [])),
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the words change with the page's language alone, which loads it anew
-    [grid],
+    [grid, isRead],
   );
 
   return (
@@ -152,10 +153,10 @@ export function DayGrid({ grid, isStill = false, chosen = null, isArriving = fal
         <div className="relative w-max min-w-full">
           <div
             ref={cells}
-            role={isStill ? undefined : 'grid'}
-            aria-hidden={isStill || undefined}
-            aria-label={isStill ? undefined : t('gridLabel')}
-            aria-readonly={isStill ? undefined : true}
+            role={isRead ? 'grid' : undefined}
+            aria-hidden={!isRead || undefined}
+            aria-label={isRead ? t('gridLabel') : undefined}
+            aria-readonly={isRead || undefined}
             data-testid="day-grid"
             data-arriving={isArriving || undefined}
             className={cn(COLUMNS, 'grid-rows-[repeat(7,var(--growth-day))] gap-y-[5px]')}
@@ -171,36 +172,33 @@ export function DayGrid({ grid, isStill = false, chosen = null, isArriving = fal
             onPointerLeave={leave}
           >
             {rows.map((row, weekday) => (
-              <div key={weekday} role={isStill ? undefined : 'row'} className="contents">
-                {row.map(({ index, day, label }) =>
-                  isStill ? (
-                    <span key={day.date} style={placeOf(index)} className={cn('rounded-micro', STEP_GROUND[0])} />
-                  ) : (
-                    <div
-                      key={day.date}
-                      role="gridcell"
-                      aria-label={label}
-                      data-day={index}
-                      data-date={day.date}
-                      data-step={day.step}
-                      data-shown={day === shownDay || undefined}
-                      tabIndex={index === tabStop ? 0 : -1}
-                      style={isArriving ? ({ ...placeOf(index), '--year-back': 1 - index / today } as CSSProperties) : placeOf(index)}
-                      className={cn(
-                        'rounded-micro outline-[1.5px] outline-offset-2 outline-transparent transition-[outline-color,opacity] duration-[var(--motion-fast)] data-shown:outline-[color:var(--color-text-primary)] focus-visible:outline-2 focus-visible:outline-[color:var(--color-indigo-accent)]',
-                        STEP_GROUND[day.step],
-                        isArriving && day.step > 0 && 'motion-year-day',
-                        chosen !== null && day.step > 0 && !day.agents.some(({ agent }) => agent === chosen) && 'opacity-28',
-                      )}
-                    />
-                  ),
-                )}
+              <div key={weekday} role={isRead ? 'row' : undefined} className="contents">
+                {row.map(({ index, day, label }) => (
+                  <div
+                    key={day.date}
+                    role={isRead ? 'gridcell' : undefined}
+                    aria-label={label}
+                    data-day={index}
+                    data-date={isRead ? day.date : undefined}
+                    data-step={day.step}
+                    data-shown={day === shownDay || undefined}
+                    tabIndex={isRead ? (index === tabStop ? 0 : -1) : undefined}
+                    style={isArriving ? ({ ...placeOf(index), '--year-back': 1 - index / today } as CSSProperties) : placeOf(index)}
+                    className={cn(
+                      'rounded-micro outline-[1.5px] outline-offset-2 outline-transparent data-shown:outline-[color:var(--color-text-primary)] focus-visible:outline-2 focus-visible:outline-[color:var(--color-indigo-accent)]',
+                      STEP_GROUND[day.step],
+                      isArriving ? 'motion-year-day' : 'transition-[outline-color,opacity] duration-[var(--motion-fast)]',
+                      !areDaysKnown && day.step === 0 && 'opacity-42',
+                      chosen !== null && day.step > 0 && !day.agents.some(({ agent }) => agent === chosen) && 'opacity-28',
+                    )}
+                  />
+                ))}
               </div>
             ))}
           </div>
           {shownDay ? <DayWords ref={wordsBox} words={wordsOf(shownDay)} /> : null}
           <MoruOnLedge
-            act={isStill ? 'reads' : 'walks'}
+            act={isRead ? 'walks' : 'reads'}
             goal={visitedWeek === null ? 'home' : `week ${visitedWeek}`}
             goalX={goalX}
             scroller={scroller}

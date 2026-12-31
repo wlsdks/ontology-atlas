@@ -16,7 +16,8 @@ constellation of their own", 2026-12-28).
 **One sentence on what this screen does**: shows one person the days they worked with agents over a year, and how far
 their abilities went beyond their own first record.
 
-Every figure comes from one read, `agent_work_year` (`src-tauri/crates/agent-harness/src/work_year.rs`): counts from the
+Every figure comes from one read, `agent_work_year` (`src-tauri/crates/agent-harness/src/work_year.rs`), and
+`agent_work_year_so_far` tells the days it has met while it goes, from memory: counts from the
 Git history of the repository and from what Harness › Improve stored of past conversations. The page stores and sends
 nothing, and shows no name, address or commit subject.
 
@@ -31,11 +32,12 @@ nothing, and shows no name, address or commit subject.
   reaches by key, a new week turning him from where he is, and a second after they leave he walks home. The words stand on
   the side he does not come from, or on the other where there is no room; where neither side holds them, as
   beside an open conversation, they wrap, shorten the date and leave the marks to name the agents. While the year is read he
-  reads at today, over the grid and the ground of the abilities; the title says what the page counts, and only a read
-  longer than a second says that it reads. The first time a folder's year comes in after Atlas started its days light up
-  from today back, its figures fade in and the shape of the abilities grows out to its corners, within 0.6 seconds and
-  without moving anything (`app/styles/motion-year.css`); a key, a press or the wheel ends it, and reduced motion fades
-  it in at once. Resting he moves as the standing Moru does, unless Rest
+  reads at today; the title says what the page counts, and only a read longer than a second says that it reads. The
+  first time a folder's year is read after Atlas started, each day lights up as its commits are met, from today back,
+  and a day nothing is known of yet stands fainter than one without a record. The number and the agents come once every
+  day is known, and the abilities last, their shape growing out to its corners; until then their heading stands alone,
+  since how many there will be is not known. Nothing moves for any of it (`app/styles/motion-year.css`); once the year is
+  here a key, a press or the wheel ends it, and reduced motion fades it in at once. Resting he moves as the standing Moru does, unless Rest
   movements are off. He stops while the window is hidden or the year is off screen; with reduced motion he stands at the week at once.
   Code: `src/features/moru/ledge/`.
 - **The door to the conversation.** There is one Moru: while he stands on the ledge the one at the end of the title bar
@@ -59,7 +61,7 @@ nothing, and shows no name, address or commit subject.
   that no day could be counted, never that there was none.
 - **What is counted.** The foot line names the agents whose commits count and the days between which conversations are
   known. A conversation counts once, on the day it began, so the later days of a long one show no record of it.
-- **Reading.** A read can take several seconds. The page's shapes stand still meanwhile, and leaving and coming back starts
+- **Reading.** A read can take several seconds. What is known stands meanwhile, and leaving and coming back starts
   no second read. An answer of today without gaps is shown as it is for ten minutes; otherwise opening the page reads again,
   at most once a minute, with the older year still shown. A window that comes forward reads at most once in ten minutes, and
   once on a new day. A read that fails, or breaks off at a source an earlier one told, leaves the earlier year in place with

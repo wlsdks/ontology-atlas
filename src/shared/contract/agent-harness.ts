@@ -5,6 +5,8 @@ declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
     /** The days and weeks of a year one person worked with agents in the open project, and what could not be counted. */
     agent_work_year: { kind: 'fetch'; input: AgentWorkYearInput; output: WorkYear; code: 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
+    /** The days that a year still being read has met, or null while no such read has met one. */
+    agent_work_year_so_far: { kind: 'fetch'; input: AgentWorkYearSoFarInput; output: DaysSoFar | null; code: 'starting' | 'vault-missing' | 'vault-root-not-granted' | 'vault-unreadable' };
   }
 }
 
@@ -13,6 +15,8 @@ export type AgentWorkYearInput = { vaultPath: AskedVault,
  * The offsets the reader's clock has had, the oldest first: they say which day a moment was.
  */
 zone: Array<ZoneOffset>, };
+
+export type AgentWorkYearSoFarInput = { vaultPath: AskedVault, };
 
 /**
  * The vault a caller names. It is opened only once it is granted, which is asked when a read runs and
@@ -46,6 +50,21 @@ export type DayAgent = { agent: NamedAgent,
  * Never zero.
  */
 commits: Count, };
+
+export type DaysSoFar = {
+/**
+ * Today when the read began, and the last of the days looked at.
+ */
+lastDate: string,
+/**
+ * The days known to have a commit or a session, oldest first. A day only gains by what is
+ * still read.
+ */
+days: Array<WorkDay>,
+/**
+ * Every day is known; what the commits changed is still read.
+ */
+areAllKnown: boolean, };
 
 /**
  * A duration or an age in milliseconds; its field ends in `Ms`.
