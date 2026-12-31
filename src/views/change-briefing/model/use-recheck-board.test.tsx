@@ -161,6 +161,21 @@ describe('useRecheckBoard', () => {
     expect(git.causes).toHaveBeenLastCalledWith('/vault', [C]);
   });
 
+  it('asks Git once what an equal list stands on, though the list comes again before the answer', async () => {
+    git.causes.mockImplementation(named);
+    git.state.mockClear();
+    let answer = () => {};
+    git.state.mockImplementation((_root: string, listed?: readonly ListedRow[]) => (listed ? new Promise((resolve) => { answer = () => resolve(stateAt('d'.repeat(40), listed)); }) : Promise.resolve(null)));
+    const { result, rerender } = renderHook(({ list }) => useRecheckBoard(list, reviews, true), { initialProps: { list: listOf(SHA) } });
+    rerender({ list: listOf(SHA) });
+    const row = listOf(SHA).groups[0].rows[0];
+    expect(git.state.mock.calls.filter(([, listed]) => listed)).toHaveLength(1);
+    act(() => answer());
+    await waitFor(() => expect(result.current.changesOf(row)?.areCommitsRead).toBe(true));
+    rerender({ list: listOf(SHA, B) });
+    expect(git.state.mock.calls.filter(([, listed]) => listed)).toHaveLength(2);
+  });
+
   it('counts a press only once the rows have stood still, so a double press never marks the next concept', async () => {
     git.causes.mockImplementation(named);
     const { result, rerender } = renderHook(({ list }) => useRecheckBoard(list, reviews, true), { initialProps: { list: listOf(SHA, B) } });

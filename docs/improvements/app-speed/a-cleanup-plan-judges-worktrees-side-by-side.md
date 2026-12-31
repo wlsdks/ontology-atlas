@@ -24,6 +24,10 @@ asks for the next, and skips the asks in between
 (`src/views/this-computer/ui/clean-up/use-cleanup-plan.ts`). The check right before anything is deleted
 reads everything again, as before.
 
+The page also asked once before the disk had answered and again ten milliseconds later, and dropped the
+first answer because a second was on its way. It now waits for the disk, and shows a first answer even when
+a newer one is being made: the plan stood at 1.1 s in the app, where it took two rounds before.
+
 ## What it saved
 
 A copy of this repository with 27,553 commits, on the owner's Mac while other work ran. The old and the
