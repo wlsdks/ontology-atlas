@@ -3,7 +3,9 @@ import { afterRest, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import type { TerminalSize, Told } from '@/shared/lib/started-work/started-work-link';
 
 import type { StartedPrograms, Startable } from './started-programs';
-import { SIZE_BEFORE_SHOWN, type DeskTerminal, type Refusal } from './work-desk';
+import type { Refusal } from './start-boxes';
+import { SIZE_BEFORE_SHOWN } from './task-terminals';
+import type { DeskTerminal } from './work-desk';
 
 export interface ProjectTerminal extends DeskTerminal {
   onPrompt(listener: () => void): () => void;

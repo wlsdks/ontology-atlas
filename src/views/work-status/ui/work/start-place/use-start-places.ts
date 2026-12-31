@@ -6,7 +6,7 @@ import { useLiveFact } from '@/shared/lib/live-fact/use-live-fact';
 import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
 import { startedWorkPlaces } from '@/shared/lib/started-work/tauri-started-work-link';
 
-import type { StartPlace } from './start-place';
+import type { StartPlace } from '../../../model/work/start-place';
 
 const EVERY_MS = 60_000;
 

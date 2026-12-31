@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { newWorktreeWindow, type AskedWorktree } from '@/shared/lib/work-status/new-worktree-window';
 import { Dialog } from '@/shared/ui/surfaces/dialog';
 
-import { NEW_TASK } from '../../../model/work/work-desk';
+import { NEW_TASK } from '../../../model/work/start-boxes';
 import { workDesk } from '../desk';
 import { DeskForm, type DeskFormProps } from './DeskForm';
 

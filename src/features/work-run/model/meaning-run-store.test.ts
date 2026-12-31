@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { MeaningRunObservation } from './meaning-run';
 import { libraryRingRun, seatRuns } from './use-work-run';
-import { MEANING_PROGRESS_INTERVAL_MS, workRuns } from './work-run-store';
+import { MEANING_PROGRESS_INTERVAL_MS } from './meaning-progress';
+import { workRuns } from './work-run-store';
 
 const FOLDER = 'local:launch';
 const OTHER = 'local:atlas';

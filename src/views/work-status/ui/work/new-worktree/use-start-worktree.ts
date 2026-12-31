@@ -5,7 +5,7 @@ import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { newWorktreeWindow } from '@/shared/lib/work-status/new-worktree-window';
 import { useToast } from '@/shared/ui/toast/toast';
 
-import { stageTerminalOf } from '../../../model/work/work-desk';
+import { stageTerminalOf } from '../../../model/work/task-terminals';
 import { agentTerminalOf, runsAgent } from '@/widgets/work-monitor';
 import { pageAsks } from '../answer/page-asks';
 import { workDesk } from '../desk';

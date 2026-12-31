@@ -13,7 +13,7 @@ import { transientSurface } from '@/shared/ui/surfaces/transient-surface';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { PlaceList } from './PlaceList';
-import type { StartPlace } from './start-place';
+import type { StartPlace } from '../../../model/work/start-place';
 import { useStartPlaces } from './use-start-places';
 
 export interface PlaceChoiceProps {
