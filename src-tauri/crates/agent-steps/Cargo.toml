@@ -10,7 +10,7 @@ publish = false
 [package.metadata.atlas]
 kind = "rule"
 domain = "hosted-sessions"
-stands_on = ["agent-undo", "confined-files", "hardened-git"]
+stands_on = ["agent-undo", "confined-files", "hardened-git", "tempfile", "uuid"]
 
 [lib]
 doctest = false

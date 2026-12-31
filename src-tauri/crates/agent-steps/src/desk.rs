@@ -1,4 +1,8 @@
 //! Who writes in which worktree at the moment, and the look taken each time that changes.
+#![expect(
+    clippy::disallowed_methods,
+    reason = "the folder of the copies is Atlas's own"
+)]
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::ffi::OsString;

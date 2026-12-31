@@ -1,4 +1,8 @@
 //! Three texts made into one, by `git merge-file`: what Git itself does with a file on both sides of a merge.
+#![expect(
+    clippy::disallowed_methods,
+    reason = "three texts lie in a folder of Atlas's own while Git merges them"
+)]
 
 use std::ffi::OsString;
 use std::fs;

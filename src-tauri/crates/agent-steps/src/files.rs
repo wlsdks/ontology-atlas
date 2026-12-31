@@ -1,4 +1,9 @@
 //! One file of a worktree, read and written whole.
+#![expect(
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "a file of the worktree is put back with its link or its right to run, after its folder was found behind no link"
+)]
 
 use std::fs;
 use std::io::{self, Write as _};

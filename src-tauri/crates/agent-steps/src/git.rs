@@ -5,7 +5,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use hardened_git::{GitInvocation, GitOutput, KeptIndexes, run_git};
+use hardened_git::{GitInvocation, GitOutput, KeptIndexes, run_git, working_tree_by_a_kept_index};
 
 use crate::files::{FileKind, MOST_OF_A_FILE, Stands};
 
@@ -68,48 +68,16 @@ impl Git<'_> {
     }
 
     pub(crate) fn differs(&self) -> Answer<Differs> {
-        let printed = self.printed(
-            &[
-                "status",
-                "--porcelain=v2",
-                "-z",
-                "--branch",
-                "--no-ahead-behind",
-                "--no-renames",
-                "--untracked-files=all",
-                "--ignore-submodules=all",
-            ],
-            None,
-        )?;
-        let mut found = Differs {
-            head: None,
-            branch: None,
-            names: BTreeSet::new(),
-        };
-        for row in fields(&printed) {
-            // The fields before the name: of a changed file, and of one a merge left open.
-            let before_the_name = match row.as_bytes().first() {
-                Some(b'#') => {
-                    if let Some(head) = row.strip_prefix("# branch.oid ") {
-                        found.head = (head != "(initial)").then(|| head.to_owned());
-                    } else if let Some(branch) = row.strip_prefix("# branch.head ") {
-                        found.branch = (branch != "(detached)").then(|| branch.to_owned());
-                    }
-                    continue;
-                }
-                Some(b'?') => 1,
-                Some(b'1') => 8,
-                Some(b'u') => 10,
-                _ => return Err(NoAnswer),
-            };
-            let name = row.splitn(before_the_name + 1, ' ').nth(before_the_name);
-            let name = name.ok_or(NoAnswer)?;
+        let environment = self.environment.clone();
+        let tree = working_tree_by_a_kept_index(self.top, environment, self.kept, EACH_RUN);
+        let tree = tree.map_err(|_| NoAnswer)?;
+        let names = tree.rows.into_iter().map(|row| row.path);
+        Ok(Differs {
+            head: tree.head.commit().map(|commit| commit.as_str().to_owned()),
+            branch: tree.head.branch().map(str::to_owned),
             // One with a slash at its end is a repository of its own.
-            if !name.ends_with('/') {
-                found.names.insert(name.to_owned());
-            }
-        }
-        Ok(found)
+            names: names.filter(|name| !name.ends_with('/')).collect(),
+        })
     }
 
     /// The names whose files are not the same in the two commits.

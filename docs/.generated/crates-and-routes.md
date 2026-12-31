@@ -43,6 +43,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `work-tickets` | foundation | hosted-sessions | The tickets agents write about their work, one Markdown file each in the Git folder all worktrees share, and what Git says of them |
 | `agent-file-scan` | rule | harness | Which of a repository's agent files Atlas may read, the part of each it keeps, and what one pass over them finds |
 | `agent-programs` | rule | agent-setup | What each agent program does its own way: one file a program and one list |
+| `agent-steps` | rule | hosted-sessions | What each request of an agent changed in a worktree, by a command or by a tool, and how exactly that is taken back while everything written since stays |
 | `analysis-archive-format` | rule | connected-source | The analysis records of a vault: where they are kept, what a record file is called and the one reader of their format |
 | `automation-flow` | rule | standing-work | An automation as a Markdown file: its blocks, the lines between them and the AI steps' instructions; the judge every writer passes, the layout order, the parts of its sentence and the writer |
 | `build-depth` | rule | connected-source | What a first map still lacks against the code it describes: rules without read lines, dependencies both ways, and the cites a node makes |
