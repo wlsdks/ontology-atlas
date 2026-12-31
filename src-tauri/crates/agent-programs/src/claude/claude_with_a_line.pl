@@ -11,7 +11,7 @@ my ($settings) = map { /^--settings=(.*)/s ? $1 : () } @ARGV;
 open(my $file, "<", $settings) or die;
 my $hooks = decode_json(join "", <$file>)->{hooks};
 my ($line, $shows, $busy, $ghost, $pastes, @queue, @said) = ("", "line", 0, "Try something", 0);
-my ($loses, $deaf, $slow, $cuts, $opens, $offers) = ("", 0, 0, 0, 0, "files");
+my ($loses, $deaf, $slow, $late, $cuts, $opens, $offers) = ("", 0, 0, 0, 0, 0, "files");
 # Files are offered for a last word that begins with @, and with "always" for any other as well.
 sub offered { $offers eq "always" || $line =~ /(^|\s)@\S*$/ }
 # So many rows of the message are drawn, and how many more there are stands in the rule above them.
@@ -49,6 +49,7 @@ sub draw {
   print "  + src/app.js\r\n  + src/lib.js\r\n" if length $line && offered();
 }
 sub enter {
+  sleep 0.7 if $late;
   my $text = $line; $line = "";
   if ($text =~ m{^/model}) { $shows = "menu"; did("opened a menu"); return }
   $text =~ s/\r/\n/g; $text =~ s/\s+$//; did("entered $text"); open(my $mark, ">", "$ENV{HOME}/entered"); push @said, "❯ $text";
@@ -66,6 +67,7 @@ sub does {
   elsif ($word eq "opens a menu behind words") { $opens = 1 }
   elsif ($word eq "offers files always") { $offers = "always" }
   elsif ($word eq "slow") { $slow = 1 }
+  elsif ($word eq "keeps entered words a while") { $late = 1 }
   elsif ($word eq "goes on drawing") { $goes_on = 1 }
   elsif ($word eq "asks") { $shows = "menu"; hook("PermissionRequest", tool_name => "Bash", tool_input => { command => "one" }) }
   elsif ($word eq "starts") { $shows = "line"; hook("SessionStart", source => "startup") }
