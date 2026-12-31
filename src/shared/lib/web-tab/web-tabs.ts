@@ -9,6 +9,8 @@ export interface WebTab {
   page: number | null;
   state: PageState | null;
   isOpening: boolean;
+  /** The address the person sent its page to last, until the page is there, they stop it, or nothing loads. */
+  asked: string | null;
   /** Why what was typed last did not open. */
   refused: NotOpened | null;
   /** The person's own browser took what was typed last. */
@@ -35,12 +37,14 @@ export interface WebTabs {
   /** Whether it opened: a new page for a tab without one, else the tab's page goes there. */
   go(id: string, address: string, at: PagePlace): Promise<boolean>;
   step(id: string, step: PageStep): void;
+  /** What was asked for did not come, and nothing loads any more. */
+  nothingCame(id: string): void;
   /** Gives its page the typing focus while the tab is the one shown. */
   focus(id: string): void;
 }
 
 const NONE: TabsOfPlace = { tabs: [], shown: null };
-const EMPTY = { page: null, state: null, isOpening: false, refused: null, wentOutside: false } as const;
+const EMPTY = { page: null, state: null, isOpening: false, asked: null, refused: null, wentOutside: false } as const;
 
 /** The browser tabs of this page of Atlas, each in a place: a task, or a project's own folder. Leaving Work and coming back finds them as they were. */
 export function createWebTabs(link: WebTabLink): WebTabs {
@@ -73,7 +77,7 @@ export function createWebTabs(link: WebTabLink): WebTabs {
       for (const { tabs } of [...places.values()]) {
         for (const { id, page, state } of tabs) {
           const now = page === null ? undefined : pages.get(page);
-          if (now && now !== state) change(id, { state: now });
+          if (now && now !== state) change(id, { state: now, ...(now.address !== state?.address && { asked: null }) });
         }
       }
     });
@@ -128,14 +132,18 @@ export function createWebTabs(link: WebTabLink): WebTabs {
         change(id, { isOpening: true, refused: null, wentOutside: false });
         return opens(id, address, at);
       }
+      change(id, { asked: address === tab.state?.address ? null : address.trim() });
       const refused = await link.go(tab.page, address);
-      change(id, { refused });
+      change(id, { refused, ...(refused !== null && { asked: null }) });
       return refused === null;
     },
     step(id, step) {
       const page = tabOf(id)?.page ?? null;
-      change(id, { refused: null });
+      change(id, { refused: null, asked: null });
       if (page !== null) link.step(page, step);
+    },
+    nothingCame(id) {
+      change(id, { asked: null });
     },
     focus(id) {
       const page = tabOf(id)?.page ?? null;
