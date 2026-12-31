@@ -463,6 +463,18 @@ describe('the tabs List and Relations', () => {
     expect(screen.queryByRole('tab')).toBeNull();
   });
 
+  it('are not there either while the first ticket is written, which such an address leaves open', async () => {
+    shop([]);
+    const { router } = await show('/ko/tickets/?tab=relations');
+    fireEvent.click(await screen.findByRole('button', { name: ko.tickets.first.write }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ view: 'new' }));
+    expect(screen.getByTestId('ticket-new-asked')).toHaveFocus();
+    expect(screen.queryByRole('tab')).toBeNull();
+    await act(() => router.navigate({ to: '/ko/tickets/', search: { tab: 'relations' } } as never));
+    expect(screen.getByTestId('ticket-new-asked')).toBeTruthy();
+    expect(screen.queryByTestId('tickets-relations-none')).toBeNull();
+  });
+
   it('say so where nothing is left again', async () => {
     shop(rows);
     await show('/ko/tickets/?tab=relations');
