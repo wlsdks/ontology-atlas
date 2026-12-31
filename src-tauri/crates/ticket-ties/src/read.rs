@@ -12,7 +12,7 @@ use work_tickets::{
 use crate::changes::{Between, GitFailed, Pair, between};
 use crate::kept::{Book, Entry, Shelf, Stamp};
 use crate::kind::{FileKind, file_kind};
-use crate::place::{Meant, kept_as_read};
+use crate::place::{Meant, kept_as_read, whole_scope};
 
 /// A file of the repository, by its name at the time of the change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -44,7 +44,8 @@ pub struct Wider {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tie {
     pub number: TicketNumber,
-    /// Where it was meant to change the repository, as it was first written.
+    /// Where it was meant to change the repository, as it was first written. Empty where a place of it cannot
+    /// be read: what lies there would seem to lie outside.
     pub first_scope: Vec<Meant>,
     /// What was added to that later.
     pub wider: Vec<Wider>,
@@ -345,7 +346,7 @@ fn tie_of(ticket: Ticket, before: Option<Tie>) -> Tie {
     });
     Tie {
         number: ticket.number,
-        first_scope: kept_as_read(&ticket, Mention::Plan, &ticket.may_change),
+        first_scope: whole_scope(&ticket),
         wider: wider.collect(),
         from: ticket.from,
         began: ticket.began,

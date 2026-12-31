@@ -240,6 +240,8 @@ pub struct Ticket {
     pub from: Vec<LeftLine>,
     /// As it was first written; [`Self::scope`] has what was added.
     pub may_change: Vec<Scope>,
+    /// `may_change` leaves out what its file names there and no build reads as a place.
+    pub has_unread_place: bool,
     /// Places Git can check. What only a reader can is in [`Self::must_not`].
     pub must_not_change: Vec<Scope>,
     /// Which concept each slug meant as it was written. [`Self::followed`] reads the lists by them.

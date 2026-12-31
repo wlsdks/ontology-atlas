@@ -17,6 +17,8 @@ use crate::ticket::{
     SettledAs, SettledBy, Ticket, TicketNumber, WentOn, Widened, WrittenBy,
 };
 
+/// The places one ticket is begun with, or widened by at once.
+pub const MOST_PLACES: usize = 40;
 const FORMAT: &str = "ontology-atlas-ticket/v1";
 pub const LONGEST_LINE: usize = 300;
 pub const LONGEST_TITLE: usize = 80;
@@ -161,6 +163,8 @@ fn ticket_of(number: TicketNumber, page: &Page) -> Option<Ticket> {
             .filter_map(|it| LeftLine::parse(it))
             .collect(),
         may_change: scopes("may_change"),
+        has_unread_place: (page.list("may_change").iter())
+            .any(|it| !it.trim().is_empty() && Scope::of(it).is_none()),
         must_not_change: scopes("must_not_change"),
         concept_uids: Vec::new(),
         title: page.title(),

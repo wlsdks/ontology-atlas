@@ -5,7 +5,7 @@ use atlas_contract::{Budget, Count, Fetch, Fetches, Halt, Moment, Operation, Sub
 
 use super::tickets_outside_scope::{PartPlace, TicketsReadSoFar};
 use crate::compositions::tickets::held::Read;
-use crate::compositions::tickets::outside_scope::compared::{Compared, Lately};
+use crate::compositions::tickets::outside_scope::compared::{Compared, Lately, MapGone};
 use crate::compositions::tickets::outside_scope::ties_read::NotYet;
 use crate::compositions::tickets::reads::{Reads, now_ms};
 use crate::compositions::tickets::row::{LONGEST_PATH, RowRead, TicketsUnread};
@@ -122,7 +122,14 @@ impl Fetches<TicketsOfLine> for Reads {
             Err(NotYet::Unread(why)) => return Ok(TicketsOfLineOutput::Unread { why }),
         };
         let map = input.map.as_ref();
-        let compared = Compared::of(&ground.ties, self, map, &ground.tops, now_ms());
+        let compared = Compared::of(
+            &ground.ties,
+            self,
+            map,
+            &ground.tops,
+            &ground.files_now,
+            now_ms(),
+        );
         let Ok(compared) = compared else {
             return Ok(TicketsOfLineOutput::MapMoved);
         };
@@ -140,9 +147,13 @@ impl Fetches<TicketsOfLine> for Reads {
                     .collect()
             }
         };
-        let widened = to
-            .flatten()
-            .map_or_default(|to| compared.widened_into(to, &left, self, map, &ground.tops));
+        let widened = match to.flatten() {
+            None => Vec::new(),
+            Some(to) => match compared.widened_into(to, &left, self, map, &ground.tops) {
+                Ok(widened) => widened,
+                Err(MapGone) => return Ok(TicketsOfLineOutput::MapMoved),
+            },
+        };
         let widened = left
             .iter()
             .zip(widened)

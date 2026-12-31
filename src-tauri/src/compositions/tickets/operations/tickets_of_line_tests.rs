@@ -137,3 +137,20 @@ fn the_tickets_of_a_line_come_fifty_at_a_time_and_a_part_nobody_left_for_has_non
     let gone = shop.of_line(&pay, &concept("capabilities/none"), 0);
     assert_eq!((&gone["changed"], &gone["of"]), (&json!(0), &json!(60)));
 }
+
+#[test]
+fn a_map_that_moves_between_its_questions_gives_no_line_without_its_widenings() {
+    let shop = Shop::with_background();
+    planted(&shop, "src/pay/", &[]);
+    widened(&shop, 1, "capabilities/hooks", "the hook reads it");
+    shop.maps(&[("capabilities/hooks", "path: api/webhooks/in.ts")]);
+    let hooks = concept("capabilities/hooks");
+    shop.outside();
+    let after = |questions: usize| {
+        shop.plays(|played| played.map_moves_after = Some(questions));
+        shop.of_line(&folder("src/pay"), &hooks, 0)
+    };
+    assert_eq!(after(9)["widened"], 1);
+    assert_eq!(after(0), json!({ "kind": "map-moved" }));
+    assert_eq!(after(1), json!({ "kind": "map-moved" }));
+}

@@ -19,7 +19,7 @@ const lines = told({ kind: 'lines', lines: [line(cart, mail)], weaker: [line(mai
 describe('what the address has open', () => {
   it('is a line by its two places, whatever number it has now', () => {
     const other = line({ kind: 'concept', concept: 'capabilities/pay' }, mail);
-    const moved = told({ kind: 'lines', lines: [other, line(cart, mail)], weaker: [] });
+    const moved = told({ kind: 'lines', lines: [other, line(cart, mail)], weaker: [], beyond: 0 });
     const search = { line: 'capabilities/cart>src/mail/' };
     expect(openedRelation(search, lines, keeps)).toMatchObject({ kind: 'line', line: { number: 1 } });
     expect(openedRelation(search, moved, keeps)).toMatchObject({ kind: 'line', line: { number: 2 } });

@@ -158,7 +158,8 @@ an atlas folder?" is named by no open, so its grant ends when Atlas quits. The l
 the row before the open starts, so a quit between the two leaves a row Atlas has no permission for; it
 asks the person to choose the folder again.
 
-**Clear all in Settings empties both records and deletes every undo store**, a row for them or not.
+**Clear all in Settings empties both records and deletes every undo store**, a row for them or not,
+and what was read of tickets once the records are empty.
 A store is known by its folder's name, so one that does not say whose it is goes too; one that is a
 link stays, and when the folder of all stores is a link none goes. Every store is marked
 before the records are emptied, and unmarked when they cannot be emptied: beside a newer Atlas's record
