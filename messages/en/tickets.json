@@ -78,7 +78,8 @@
     "takeApartAsked": "Tickets for {a} often change {b} too. Find out why, and change the code so that work on one no longer has to touch the other.",
     "holds": "{n, plural, one {The ticket also names both places and the ticket that changed them.} other {The ticket also names both places and the # newest tickets that changed them.}}",
     "lineGone": "This is no longer on the list, so no ticket was written. Your words are still here.",
-    "lineTaken": "There is a ticket for this already. Your words are still here."
+    "lineTaken": "There is a ticket for this already. Your words are still here.",
+    "lineNotNameable": "The name of a folder or concept here has characters a ticket cannot hold, so none was written. Your words are still here."
   },
   "row": {
     "outside": "{count, plural, one {# file outside} other {# files outside}}",

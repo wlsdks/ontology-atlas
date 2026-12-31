@@ -14,7 +14,7 @@ export interface PlantedTickets {
   /** Where merged work left its scope. */
   outside: TicketsOutsideScopeOutput;
   /** Why no ticket can be written now. */
-  refusesWrite?: "ticket-not-saved" | "ticket-not-there" | "ticket-has-one";
+  refusesWrite?: "ticket-not-saved" | "ticket-not-there" | "ticket-has-one" | "ticket-not-nameable";
   /** The numbers of the tickets about a concept by its slug, where more than those that name it: only Rust knows its code. */
   about?: Record<string, string[]>;
   /** What runs in the repository, and what it did in the last quarter of an hour. */

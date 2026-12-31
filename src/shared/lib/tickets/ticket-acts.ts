@@ -8,7 +8,7 @@ export async function writeTicket(repositoryPath: string, asked: string, { from 
   return became?.kind === 'done' ? became.did : null;
 }
 
-export type WrittenForLine = { kind: 'made'; number: string } | { kind: 'not-made'; why: 'gone' | 'has-one' | 'failed' };
+export type WrittenForLine = { kind: 'made'; number: string } | { kind: 'not-made'; why: 'gone' | 'has-one' | 'not-nameable' | 'failed' };
 
 /** Writes a ticket that is to settle a line of Relations; Rust finds the tickets behind it. */
 export async function writeTicketForLine(repositoryPath: string, asked: string, line: LineToSettle): Promise<WrittenForLine> {
@@ -16,7 +16,7 @@ export async function writeTicketForLine(repositoryPath: string, asked: string, 
   const became = pressed.kind === 'ok' ? pressed.value[0] : null;
   if (became?.kind === 'done') return { kind: 'made', number: became.did.number };
   const code = pressed.kind === 'failed' ? pressed.failure.code : became?.kind === 'not-done' ? became.failure.code : null;
-  return { kind: 'not-made', why: code === 'ticket-not-there' ? 'gone' : code === 'ticket-has-one' ? 'has-one' : 'failed' };
+  return { kind: 'not-made', why: code === 'ticket-not-there' ? 'gone' : code === 'ticket-has-one' ? 'has-one' : code === 'ticket-not-nameable' ? 'not-nameable' : 'failed' };
 }
 
 /** Marks lines that tickets left as not needed, or opens them again. How many of them stand as they did; `null`: nothing was written. */

@@ -98,6 +98,20 @@ test("typed words outlast a failure, a visit elsewhere and Cancel, and are not s
   await expect(settling(page)).toHaveText("T-25 Not begun");
 });
 
+test("a name with a hidden character is spelled out in the words, and a refused one is told as such", async ({ page }) => {
+  await openLines(page, (each) => {
+    each.refusesWrite = "ticket-not-nameable";
+    if (each.outside.kind !== "told" || each.outside.standing.kind !== "lines") return;
+    each.outside.standing.lines[1]!.to = { kind: "folder", folder: "src/\u202Eliam" };
+  });
+  await line(page, 2).click();
+  await act(page, "putOnMap").click();
+  await expect(words(page)).toHaveValue(/src\/\\u\{202e\}liam\//);
+  await make(page).click();
+  await expect(failure(page)).toContainText("characters a ticket cannot hold");
+  await expect(words(page)).toHaveValue(/liam/);
+});
+
 test("where the line is gone, or has a ticket by now, it says so and writes nothing", async ({ page }) => {
   const { planted, changed } = await openLines(page, (each) => { each.refusesWrite = "ticket-not-there"; });
   await line(page, 1).click();

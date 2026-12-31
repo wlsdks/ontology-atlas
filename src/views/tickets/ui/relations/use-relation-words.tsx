@@ -2,6 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import type { PartPlace, ScopeLine } from '@/shared/contract/tickets';
+import { spelledOutInProse } from '@/shared/lib/agent-chat/spelled-out';
 
 import { foldersApart } from '../../model/relations/folders-apart';
 import type { ListedLine, OutsideScopeTold } from '../../model/relations/opened-relation';
@@ -29,7 +30,10 @@ export function useRelationWords(words: TicketWords, told: OutsideScopeTold | nu
     return place.kind === 'folder' && place.folder !== '' ? { text: `${name}/`, isPath: true } : { text: name, isPath: false };
   };
   const shortNames = useMemo(() => foldersApart(foldersInRows(told)), [told]);
-  const inSentence = ({ text, isPath }: PlaceNamed) => (isPath ? text : t('quoted', { name: text }));
+  const inSentence = ({ text, isPath }: PlaceNamed) => {
+    const name = spelledOutInProse(text);
+    return isPath ? name : t('quoted', { name });
+  };
   const values = ({ from, to, changed, of }: ScopeLine) => ({ a: inSentence(nameOf(from)), b: inSentence(nameOf(to)), k: changed, n: of });
   const asItIs = (chunks: string) => chunks;
   const said = (line: ScopeLine): string => t.markup('said', { ...values(line), from: asItIs, to: asItIs });

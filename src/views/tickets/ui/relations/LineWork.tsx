@@ -104,8 +104,8 @@ function Draft({ line, root, map, names, act, mayWrite, onCancel, onMade, onWrit
   const proposed = t(`${act}Asked`, { a: names.inSentence(line.from), b: names.inSentence(line.to) });
   const [asked, setAsked] = useArrivalMemory(`tickets:line-draft:${root}:${line.key}:${act}`, proposed, (value) => value !== proposed && value.trim() !== '');
   const [isMaking, setMaking] = useState(false);
-  const [failure, setFailure] = useState<'failed' | 'gone' | 'has-one' | null>(null);
-  const says = !mayWrite || failure === 'has-one' ? t('lineTaken') : failure === 'gone' ? t('lineGone') : failure ? all('newTicket.failed') : null;
+  const [failure, setFailure] = useState<'failed' | 'gone' | 'has-one' | 'not-nameable' | null>(null);
+  const says = !mayWrite || failure === 'has-one' ? t('lineTaken') : failure === 'gone' ? t('lineGone') : failure === 'not-nameable' ? t('lineNotNameable') : failure ? all('newTicket.failed') : null;
   const over = charactersOver(asked);
   const make = async () => {
     setMaking(true);
