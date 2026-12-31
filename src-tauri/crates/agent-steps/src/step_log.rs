@@ -30,7 +30,7 @@ const FORMAT: u32 = 1;
 pub(crate) const STEPS: &str = "steps.jsonl";
 const COPIES: &str = "copies";
 /// Says where the repository lies, for the day it lies there no more.
-const LIES_AT: &str = "repository.txt";
+const LIES_AT: &str = "repository.json";
 pub(crate) const MERGES: &str = "merges";
 
 /// How much is kept of one repository, and for how long.
@@ -196,15 +196,22 @@ impl StepLog {
         self.tried_at = Instant::now();
     }
 
-    /// Remembers where the repository lies, by the Git folder that its worktrees share.
+    /// Remembers where the repository lies, by the Git folder that its worktrees share. What a newer Atlas
+    /// wrote of it stays.
     pub(crate) fn lies_at(&self, shared: &Path) {
         let file = self.folder.join(LIES_AT);
-        let shared = shared.to_string_lossy();
-        if fs::read_to_string(&file).is_ok_and(|known| known == shared) {
-            return;
+        match place_in(&file) {
+            Some(known) if known.format > FORMAT || known.shared == shared => return,
+            _ => {}
         }
-        // Without it the copies go with their days.
-        let _ = fs::write(file, shared.as_bytes());
+        let place = Place {
+            format: FORMAT,
+            shared: shared.to_path_buf(),
+        };
+        if let Ok(line) = serde_json::to_vec(&place) {
+            // Without it the copies go with their days.
+            let _ = fs::write(file, line);
+        }
     }
 
     /// Nothing is kept in it, not even of a newer Atlas.
@@ -262,9 +269,21 @@ impl StepLog {
     }
 }
 
-/// Where the repository of the steps in `folder` lies or lay, by the Git folder that its worktrees share.
+/// Where a repository lies, by the Git folder that its worktrees share.
+#[derive(Debug, Deserialize, Serialize)]
+struct Place {
+    format: u32,
+    /// Empty where a newer Atlas says it in another way.
+    #[serde(default)]
+    shared: PathBuf,
+}
+
+fn place_in(file: &Path) -> Option<Place> {
+    serde_json::from_slice(&fs::read(file).ok()?).ok()
+}
+
+/// Where the repository of the steps in `folder` lies or lay.
 pub(crate) fn lay_at(folder: &Path) -> Option<PathBuf> {
-    fs::read_to_string(folder.join(LIES_AT))
-        .ok()
-        .map(PathBuf::from)
+    let place = place_in(&folder.join(LIES_AT))?;
+    (place.format == FORMAT).then_some(place.shared)
 }

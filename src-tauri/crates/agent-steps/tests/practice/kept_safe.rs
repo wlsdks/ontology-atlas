@@ -1,10 +1,6 @@
 //! What is the person's own stays, however an agent's call touches it.
 
-#![cfg(unix)]
-
-mod stand_in;
-
-use stand_in::{Practice, lines, runs, sh};
+use crate::stand_in::{Practice, lines, runs, sh};
 
 #[test]
 fn an_ignored_file_of_the_person_that_a_call_lets_git_see_stays_and_is_not_copied() {

@@ -1,21 +1,13 @@
 //! What the page is told of the steps is what the folder says.
 
-#![cfg(unix)]
-#![expect(
-    clippy::disallowed_methods,
-    reason = "a test fails by panicking and plays the agents with a shell"
-)]
-
-mod stand_in;
-
 use std::collections::HashSet;
 use std::fs;
 use std::thread::sleep;
 use std::time::Duration;
 
+use crate::stand_in::{Practice, desk_in, desk_with, left, lines, over, runs, sh};
 use agent_steps::{CallWrites, Limits, StepId, WhyLeft, WhyNotTaken};
 use confined_files::fault_points::{Fault, FaultRun};
-use stand_in::{Practice, desk_in, desk_with, left, lines, over, runs, sh};
 
 #[test]
 fn a_change_that_git_brought_back_can_be_taken_back_again() {

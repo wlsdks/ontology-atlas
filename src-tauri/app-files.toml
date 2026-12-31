@@ -192,6 +192,15 @@ kind = "scratch"
 
 [[file]]
 place = "app-data"
+path = "agent-steps/<repository>/repository.json"
+owner = "agent_steps::step_log"
+written_by = ["StepLog::lies_at"]
+kind = "derived"
+format = 1
+newer_case = "a_newer_place_of_a_repository_is_kept_as_it_is"
+
+[[file]]
+place = "app-data"
 path = "agent-steps/merges/merge-<name>/<text>"
 owner = "agent_steps::merge"
 written_by = ["merged"]

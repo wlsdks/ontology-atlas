@@ -4,10 +4,14 @@
 #![expect(
     clippy::unwrap_used,
     clippy::disallowed_methods,
+    clippy::disallowed_types,
     reason = "a test fails by panicking and plays the agents with a shell"
 )]
 
+mod asked_first;
+mod kept_safe;
 mod stand_in;
+mod told_truly;
 
 use std::collections::HashSet;
 use std::fs;
@@ -402,6 +406,30 @@ fn a_newer_step_is_kept_as_it_is() {
     fs::write(&file, "").unwrap();
     desk_in(root.path()).tidy();
     assert!(!file.exists(), "nothing is kept, so the folder goes too");
+}
+
+#[test]
+fn a_newer_place_of_a_repository_is_kept_as_it_is() {
+    let practice = Practice::new();
+    let shop = practice.shop();
+    let agent = practice.agent("claude", &shop);
+    runs(&agent, &shop, "echo new > new.txt");
+    drop(agent);
+    let place = step_file(&practice).with_file_name("repository.json");
+    assert!(place.exists(), "it says where the repository lies");
+    let Practice { root, desk } = practice;
+    drop(desk);
+    for newer in [
+        r#"{"format":2,"shared":"/somewhere/else"}"#,
+        r#"{"format":2,"lies":{"on":"another disk"}}"#,
+    ] {
+        fs::write(&place, newer).unwrap();
+        let desk = desk_in(root.path());
+        assert_eq!(desk.steps(&shop.join(".git")).len(), 1);
+        desk.forget("/somewhere/else".as_ref(), &|_| false)
+            .unwrap();
+        assert_eq!(fs::read_to_string(&place).unwrap(), newer);
+    }
 }
 
 /// Numbers that are the same on every run.

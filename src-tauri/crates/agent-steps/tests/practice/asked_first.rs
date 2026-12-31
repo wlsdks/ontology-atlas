@@ -1,19 +1,11 @@
 //! A call the person is asked about first: what is written until the answer is not the agent's.
 
-#![cfg(unix)]
-#![expect(
-    clippy::unwrap_used,
-    reason = "a test fails by panicking and plays the agents with a shell"
-)]
-
-mod stand_in;
-
 use std::path::Path;
 use std::thread::sleep;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use crate::stand_in::{Practice, over, sh};
 use agent_steps::{CallWrites, Step, WatchedTalk};
-use stand_in::{Practice, over, sh};
 
 fn now() -> i64 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();

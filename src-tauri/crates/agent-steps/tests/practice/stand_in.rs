@@ -1,13 +1,5 @@
 //! A practice repository with the real Git. Scripts stand in for the agents.
 
-#![expect(
-    clippy::unwrap_used,
-    clippy::disallowed_methods,
-    clippy::disallowed_types,
-    reason = "a test fails by panicking and plays the agents with a shell"
-)]
-#![allow(dead_code, reason = "not every file of tests plays all of it")]
-
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
