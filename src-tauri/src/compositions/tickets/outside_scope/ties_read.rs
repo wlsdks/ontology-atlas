@@ -90,6 +90,14 @@ impl OneRead {
                 NotRead::Stopped | NotRead::NotListed(_) => TicketsUnread::Unreadable,
             }
         });
+        let ended = ended.and_then(|ties| match &ties.git_failed {
+            // Counted without those Git told nothing of, a part would seem to stay in its scope.
+            Some(error) => {
+                log::warn!("Git did not tell what the tickets changed: {error}");
+                Err(TicketsUnread::Unreadable)
+            }
+            None => Ok(ties),
+        });
         if let Ok(ties) = &ended
             && let Some(error) = &ties.not_kept
         {

@@ -13,7 +13,7 @@ use ticket_ties::{Changed, FileId, FileKind, Meant, Tie, Ties, file_kind};
 use work_tickets::{Scope, TicketNumber};
 
 use super::often::{Counted, Figures, Folders, Merged, PartId, Parts, is_lately};
-use super::together::together;
+use super::together::{first_of, together};
 use crate::compositions::tickets::belongs::{is_in, stands_in};
 use crate::compositions::tickets::git_reads;
 use crate::compositions::tickets::operations::{PartPlace, WentTo};
@@ -262,10 +262,14 @@ fn in_order(places: impl Iterator<Item = PartId>) -> Vec<PartId> {
     each
 }
 
+/// A commit may name a file thousands of folders deep, and each folder above one is a place too.
+const DEEPEST: usize = 64;
+
 fn folder_above(place: &PartPlace) -> Option<PartPlace> {
     match place {
         PartPlace::Folder { folder } if !folder.is_empty() => {
             let above = folder.rsplit_once('/').map_or("", |(above, _)| above);
+            let above = first_of(above, DEEPEST);
             Some(PartPlace::Folder {
                 folder: above.to_string(),
             })
@@ -695,6 +699,20 @@ mod tests {
     use folder_answers::evidence::Placing;
 
     use super::*;
+
+    #[test]
+    fn a_file_thousands_of_folders_deep_makes_no_place_for_each_of_them() {
+        let deep = PartPlace::Folder {
+            folder: vec!["a"; 5000].join("/"),
+        };
+        let places = with_those_above(std::iter::once(&deep));
+        assert_eq!(places.len(), DEEPEST + 2);
+        assert!(places.contains(&deep));
+        let first = PartPlace::Folder {
+            folder: "a".to_string(),
+        };
+        assert!(places.contains(&first));
+    }
 
     /// The paths above a file only narrow down what [`is_in`] is asked of, so they leave none out.
     #[test]

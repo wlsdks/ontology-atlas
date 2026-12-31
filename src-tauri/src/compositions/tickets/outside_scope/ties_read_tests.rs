@@ -65,6 +65,23 @@ fn a_repository_taken_off_the_list_meanwhile_leaves_nothing_kept() {
 }
 
 #[test]
+fn while_git_tells_nothing_no_figure_is_told_and_the_next_question_has_them() {
+    let shop = Shop::with_background();
+    planted(&shop, "src/pay/", &[]);
+    let ask = || shop.told::<TicketsOutsideScope>(json!({}));
+    shop.plays(|played| played.background = Background::Holds(Vec::new()));
+    ask();
+    let (head, away) = (shop.at("shop/.git/HEAD"), shop.at("HEAD"));
+    std::fs::rename(&head, &away).unwrap();
+    does_what_is_held(&shop);
+    std::fs::rename(&away, &head).unwrap();
+    assert_eq!(ask(), json!({ "kind": "unread", "why": "unreadable" }));
+    ask();
+    does_what_is_held(&shop);
+    assert_eq!(ask()["basis"]["compared"], 40);
+}
+
+#[test]
 fn where_nothing_can_be_kept_the_answer_says_so() {
     let shop = Shop::with_background();
     planted(&shop, "src/pay/", &[]);

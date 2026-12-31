@@ -114,7 +114,8 @@
     "hours": "{minutes, plural, =0 {{hours} h} other {{hours} h {minutes} min}}",
     "ago": "{age} ago",
     "for": "{age}",
-    "seconds": "{seconds} s"
+    "seconds": "{seconds} s",
+    "days": "{days, plural, one {# day} other {# days}}"
   },
   "computer": {
     "verdict": {
@@ -1133,7 +1134,6 @@
       "byProject": "Project",
       "byState": "State",
       "show": "Show",
-      "resting": "Resting tasks",
       "waits": "Waiting for you",
       "works": "At work",
       "rests": "Resting",
@@ -1162,7 +1162,21 @@
       "pickFolder": "Choose a folder…",
       "notAProject": "Atlas cannot open this folder as a project. Choose the project's own folder, not your whole home folder or one of the system's.",
       "clone": "Clone a repository…",
-      "newProject": "New project…"
+      "newProject": "New project…",
+      "restCount": "{count, plural, one {# resting task} other {# resting tasks}}",
+      "restUnread": "{count} unread",
+      "restFailed": "Failed",
+      "restWaits": "{count, plural, one {# waits} other {# wait}} for you",
+      "justEnded": "just ended",
+      "endedAgo": "{age} ago",
+      "putAway": "Put ended tasks away",
+      "putAwayAfter": {
+        "30m": "After 30 minutes",
+        "1h": "After an hour",
+        "3h": "After 3 hours",
+        "1d": "After a day",
+        "never": "Never"
+      }
     },
     "newProject": {
       "close": "Close",
@@ -1326,7 +1340,11 @@
     "stillHeld": "They could not be put back this time.",
     "notKnown": "Atlas could not tell how it ended. Open this card again to see how it stands.",
     "stillListed": "What was to go is deleted, but Atlas could not write its note on this computer, so the task is still listed.",
-    "noUncommitted": "No uncommitted files"
+    "noUncommitted": "No uncommitted files",
+    "putAway": "Put away with resting tasks",
+    "keepInList": "Keep in list",
+    "keptInList": "Stays in list",
+    "mayPutAway": "Stop keeping"
   },
   "removal": {
     "press": "Delete task",
