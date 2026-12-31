@@ -61,7 +61,7 @@ test.describe("the prerendered website", () => {
     /**
      * The Overview's window, its six chapters and the rest of the app by name take at most 700 words. A word is a
      * whitespace-separated run with a letter or digit, read from the document's text nodes, so a separator such as
-     * `·` is none. Left out: scripts, styles, `aria-hidden` subtrees and the colophon's legal `<footer>`.
+     * `·` is none. Left out: what this width does not show, such as a phone's cards, scripts, styles, `aria-hidden` subtrees and the colophon's legal `<footer>`.
      */
     test("keeps the English Overview within its word budget, the first screen's prose within 96", async ({ page }) => {
       await page.goto("/en/overview/");
@@ -72,7 +72,7 @@ test.describe("the prerendered website", () => {
               const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
               const texts: string[] = [];
               for (let text = walker.nextNode(); text; text = walker.nextNode()) {
-                if (!text.parentElement?.closest('script, style, [aria-hidden="true"], main footer')) texts.push(text.nodeValue ?? "");
+                if (text.parentElement?.checkVisibility() && !text.parentElement.closest('script, style, [aria-hidden="true"], main footer')) texts.push(text.nodeValue ?? "");
               }
               return texts;
             })

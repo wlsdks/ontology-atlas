@@ -1,6 +1,6 @@
 import { Share } from 'lucide-react';
 import { useState } from 'react';
-import { useLocale, useTranslations } from 'use-intl';
+import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { useCopyFeedback } from '@/shared/lib/clipboard/use-copy-feedback';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
@@ -10,22 +10,22 @@ import styles from './phone-dock.module.css';
 const SAYS_SO_MS = 4000;
 
 /**
- * What a phone can do with a desktop app: hand the download page's address to the person's own computer
- * through the phone's share sheet. A browser without one (many apps' built-in ones) copies it instead.
- * Atlas sees neither the address's way nor its end.
+ * What a phone can do with a desktop app: hand this page's address on, to the person's own computer or to
+ * somebody else, through the phone's share sheet. The browser inside many apps has no sheet: there it is
+ * copied, and shown where that is refused too. Atlas sees neither the address's way nor its end.
  */
-export function SendToComputer({ testId }: { testId: string }) {
+export function ShareLink({ testId }: { testId: string }) {
   const t = useTranslations('download');
-  const locale = useLocale();
   const { state, copy } = useCopyFeedback(SAYS_SO_MS);
   /** Shown where nothing could be shared or copied, so it can still be read off. */
   const [address, setAddress] = useState<string | null>(null);
 
   const send = async () => {
-    const url = `${location.origin}/${locale}/download/`;
+    // Without what followed the visitor here: a query or an anchor is theirs.
+    const url = `${location.origin}${location.pathname}`;
     if (typeof navigator.share === 'function') {
       try {
-        await navigator.share({ title: t('files.title'), url });
+        await navigator.share({ title: document.title, url });
         return;
       } catch (refused) {
         // The person closed the sheet: that is an answer.

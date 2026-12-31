@@ -122,7 +122,7 @@
     }
   },
   "chapters": {
-    "label": "The six in more detail",
+    "label": "In more detail",
     "replay": "Play again",
     "tasks": {
       "head1": "A folder for each task.",
@@ -131,6 +131,7 @@
       "step1": "Watch it read, edit and test in the terminal",
       "step2": "See what each subagent was given to do",
       "step3": "Send it a message while it works",
+      "several": "See at a glance what each one is doing",
       "note": "Only Claude Code starts when you type a task here. Open other agents in a terminal tab and type there."
     },
     "waiting": {

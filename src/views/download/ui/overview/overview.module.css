@@ -150,6 +150,30 @@
   }
 }
 
+/* The bar at a phone's foot holds the file, or sends the page to a computer. */
+@media (width < 48rem) {
+  .inPage {
+    display: none;
+  }
+
+  .rest {
+    width: auto;
+    margin: 0 20px;
+    padding-top: 0;
+    border-bottom: 1px solid var(--color-divider);
+    scroll-margin-top: 57px;
+  }
+
+  .rest ul {
+    margin-top: 0;
+  }
+
+  /* It would ask to start where nothing can be: the bar at the foot has the last word. */
+  .end {
+    display: none;
+  }
+}
+
 @media (scripting: none) {
   .again {
     display: none;

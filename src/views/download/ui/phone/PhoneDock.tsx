@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { SendToComputer } from './SendToComputer';
+import { ShareLink } from './ShareLink';
 import styles from './phone-dock.module.css';
 
 /**
@@ -11,7 +11,7 @@ export function PhoneDock({ testId, children }: { testId: string; children: Reac
   return (
     <div data-testid={testId} className={styles.dock}>
       <div data-for="handheld">
-        <SendToComputer testId={`${testId}-send`} />
+        <ShareLink testId={`${testId}-send`} />
       </div>
       <div data-for="computer">{children}</div>
     </div>

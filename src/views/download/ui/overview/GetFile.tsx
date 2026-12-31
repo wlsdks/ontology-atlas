@@ -20,7 +20,7 @@ export interface GetFileProps {
  * The visitor's own file. A Mac's downloads here; another system has terms to read first (an unsigned
  * beta, three Linux files), so its press leads to them on the download page.
  */
-export function GetFile({ release, thisComputer, noFile, testId }: GetFileProps & { testId: string }) {
+export function GetFile({ release, thisComputer, noFile, testId, isAlone = false }: GetFileProps & { testId: string; /** Only the press itself. */ isAlone?: boolean }) {
   const t = useTranslations('overview.end');
   const tFiles = useTranslations('download.files');
   const [file] = thisComputer ? filesFor(release, thisComputer) : [];
@@ -28,27 +28,29 @@ export function GetFile({ release, thisComputer, noFile, testId }: GetFileProps 
   const icon = <Download size={ICON_SIZE.lg} aria-hidden className="shrink-0" />;
   if (file?.platform === 'mac') {
     return (
-      <div className={cn(styles.get, guessed)}>
+      <div className={cn(styles.get, guessed, !isAlone && styles.inPage)}>
         <a href={file.downloadUrl} data-testid={`${testId}-file`} className={look.getButton}>
           {icon}
           {t('get')}
         </a>
-        <p>{t('free')}</p>
+        {isAlone ? null : <p>{t('free')}</p>}
       </div>
     );
   }
   return (
-    <div className={styles.get}>
-      {noFile ? <p className={styles.noFile}>{tFiles(noFile)}</p> : null}
+    <div className={cn(styles.get, !isAlone && styles.inPage)}>
+      {noFile && !isAlone ? <p className={styles.noFile}>{tFiles(noFile)}</p> : null}
       {file ? (
         <Link to="/$locale/download/" hash={file.platform === 'linux' ? 'linux' : 'files'} data-testid={`${testId}-file`} className={look.getButton}>
           {icon}
           {file.platform === 'linux' ? tFiles('linux.choose') : tFiles('windows.get')}
         </Link>
       ) : null}
-      <Link to="/$locale/download/" hash="files" data-testid={`${testId}-others`} className={cn(look.quietLink, styles.others)}>
-        {tFiles('otherFiles')}
-      </Link>
+      {isAlone && file ? null : (
+        <Link to="/$locale/download/" hash="files" data-testid={`${testId}-others`} className={cn(isAlone ? look.getButton : look.quietLink, !isAlone && styles.others)}>
+          {tFiles('otherFiles')}
+        </Link>
+      )}
     </div>
   );
 }

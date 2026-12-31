@@ -24,6 +24,8 @@
     line-height: 25px;
     letter-spacing: 0;
     text-align: left;
+    text-wrap: balance;
+    word-break: keep-all;
     scroll-margin-top: 4rem;
   }
 
@@ -37,7 +39,7 @@
     color: var(--color-text-tertiary);
   }
 
-  .fold[data-open] svg:where(.title svg) {
+  [aria-expanded='true'] > svg:where(.title svg) {
     rotate: 180deg;
   }
 

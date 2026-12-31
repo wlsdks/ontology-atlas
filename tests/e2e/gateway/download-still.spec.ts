@@ -67,10 +67,9 @@ test.describe("overview — still", () => {
     test("every section's words and one picture of each are there, and nothing asks for a press", async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto("/en/overview/", { waitUntil: "load" });
-      const headings = page.locator("main h1, main h2");
+      const headings = page.locator("main h1:visible, main h2:visible");
       // The claim, six chapters, what else there is, and the end.
       expect(await headings.count()).toBe(9);
-      for (const heading of await headings.all()) await expect(heading).toBeVisible();
       await expect(page.getByTestId("overview-window").locator("img").first()).toBeVisible();
       for (const stage of await page.getByTestId("chapter-stage").all()) await expect(stage.locator("img")).toBeVisible();
       await expect(page.getByTestId("overview-press")).toHaveCount(0);
