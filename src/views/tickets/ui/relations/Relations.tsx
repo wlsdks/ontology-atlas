@@ -8,7 +8,7 @@ import { usePageFolds } from '@/shared/lib/navigation/use-page-folds';
 import { scrollEdgeMask, useScrollEdges } from '@/shared/lib/overlays/use-scroll-edges';
 import { useTicketsOfLine } from '@/shared/lib/tickets/use-tickets-of-line';
 import { useTicketsOutsideScope, type OutsideScope, type OutsideScopeTold } from '@/shared/lib/tickets/use-tickets-outside-scope';
-import { CloseButton, WaitStage } from '@/shared/ui';
+import { Button, CloseButton, WaitStage } from '@/shared/ui';
 import { Area } from '@/shared/ui/surfaces/area';
 import { PAGE_STAGE_FILL } from '@/shared/ui/tokens/page-frame';
 
@@ -47,10 +47,11 @@ interface RelationsProps {
   onShow: (opened: OpenedAddress) => void;
   onOpen: (number: string) => void;
   onMade: (number: string) => void;
+  onList: () => void;
 }
 
 /** What the tickets have in common: at the left what often happens, and beside it its picture and the one thing opened. */
-export function Relations({ root, map, stamp, keeps, asked, words, unread, onShow, onOpen, onMade }: RelationsProps) {
+export function Relations({ root, map, stamp, keeps, asked, words, unread, onShow, onOpen, onMade, onList }: RelationsProps) {
   const t = useTranslations('tickets.relations');
   const outside = useTicketsOutsideScope(root, map, stamp);
   const { last } = outside;
@@ -58,7 +59,7 @@ export function Relations({ root, map, stamp, keeps, asked, words, unread, onSho
   const { numbered, weaker } = useMemo(() => linesOf(told), [told]);
   const opened = openedRelation(asked, told, keeps);
   const behind = useTicketsOfLine(root, askedOf(opened), last?.map ?? null, stamp);
-  const names = useRelationWords(words);
+  const names = useRelationWords(words, told);
   const [pointed, setPointed] = useState<string | null>(null);
   const [text, setText] = useState('');
 
@@ -73,7 +74,7 @@ export function Relations({ root, map, stamp, keeps, asked, words, unread, onSho
   const kind = told?.standing.kind ?? null;
   const isStage = kind === null || kind === 'none-merged' || kind === 'none-lately';
   const isGroup = opened?.kind === 'group';
-  const stage = isStage && !isGroup ? <StageOf outside={outside} names={names} unread={unread} /> : null;
+  const stage = isStage && !isGroup ? <StageOf outside={outside} names={names} unread={unread} onList={onList} /> : null;
   const hasList = !isStage || keeps.groups.length > 0;
   return (
     <div {...PANEL} ref={panel} data-testid="tickets-relations" data-standing={kind ?? undefined} onKeyDown={(event) => closeOnEscape(event, opened !== null, close)} className="relative flex min-h-0 flex-1 @max-fold/page:flex-col @max-fold/page:overflow-y-auto">
@@ -149,14 +150,15 @@ function answerOf({ standing, basis }: OutsideScopeTold, t: ReturnType<typeof us
 }
 
 /** One thing in the middle, while there is no ticket to compare. */
-function StageOf({ outside: { last, progress, unread: why, askAgain }, names, unread }: { outside: OutsideScope; names: RelationWords; unread: (why: TicketsUnread, onAgain: () => void) => ReactNode }) {
+function StageOf({ outside: { last, progress, unread: why, askAgain }, names, unread, onList }: { outside: OutsideScope; names: RelationWords; unread: (why: TicketsUnread, onAgain: () => void) => ReactNode; onList: () => void }) {
   const all = useTranslations('tickets');
   const t = useTranslations('tickets.relations');
   if (last) {
+    const toList = <Button variant="outline" onClick={onList}>{t('toList')}</Button>;
     const { basis: { openTickets, lastMergedAt }, standing } = last.told;
     return standing.kind === 'none-merged'
-      ? <WaitStage title={t('noneMerged')} detail={openTickets > 0 ? t('open', { n: openTickets }) : undefined} />
-      : <WaitStage title={t('noneLately')} detail={lastMergedAt ? t('last', { day: names.dayAndYear(lastMergedAt) }) : undefined} />;
+      ? <WaitStage title={t('noneMerged')} detail={openTickets > 0 ? t('open', { n: openTickets }) : undefined} action={toList} />
+      : <WaitStage title={t('noneLately')} detail={lastMergedAt ? t('last', { day: names.dayAndYear(lastMergedAt) }) : undefined} action={toList} />;
   }
   if (why) return unread(why, askAgain);
   if (progress === null) return null;

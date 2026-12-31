@@ -30,7 +30,12 @@ export function useOpening({ opened, isStacked, onShow }: Opening) {
     const { activeElement } = document;
     if (activeElement !== null && activeElement !== document.body) return;
     const find = (selector: string) => panel.current?.querySelector<HTMLElement>(selector) ?? null;
-    const rowOf = (key: string | null) => (key === null ? null : find(`[data-relation="${CSS.escape(key)}"], [data-part-row="${CSS.escape(key)}"]`));
+    const rowOf = (key: string | null) => {
+      if (key === null) return null;
+      const name = CSS.escape(key);
+      // A place without tickets of its own stands in no list of parts, but in a line that leads to it.
+      return find(`[data-relation="${name}"], [data-part-row="${name}"]`) ?? find(`[data-relation$=">${name}"]`);
+    };
     const target = name === null
       ? (rowOf(left.key) ?? (left.isSettled ? find('[data-relation-group]') : null) ?? document.querySelector<HTMLElement>(TAB))
       : (find('[data-relation][data-opened]') ?? find('[data-opened-head]'));

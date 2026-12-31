@@ -54,7 +54,7 @@ function FewRow({ ticket, names, onOpen }: { ticket: MergedTicket; names: Relati
 function Places({ places, more, names }: { places: readonly PartPlace[]; more: number; names: RelationWords }) {
   return (
     <>
-      {places.map((place, at) => <PlaceName key={at} name={names.nameOf(place)} pathClassName="text-code leading-body" />)}
+      {places.map((place, at) => <PlaceName key={at} name={names.shortOf(place)} pathClassName="text-code leading-body" />)}
       {more > 0 ? <span className={cn('flex-none tabular-nums', TERTIARY)}>+{more}</span> : null}
     </>
   );

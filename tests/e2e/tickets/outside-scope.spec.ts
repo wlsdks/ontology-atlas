@@ -146,6 +146,69 @@ test("nothing is cut or lies over another, one below the other too, and the pict
   }
 });
 
+for (const state of ["none-merged", "none-lately"] as const) {
+  test(`with nothing to compare (${state}) the way leads to List, twice, with the focus on its tab`, async ({ page }) => {
+    await openAt(page, "?tab=relations", state);
+    for (let round = 0; round < 2; round += 1) {
+      await page.getByRole("button", { name: "Show the list" }).click();
+      await expect(openedTicket(page)).toBeVisible();
+      await expect(page.locator("#tickets-tab-list")).toBeFocused();
+      await page.locator("#tickets-tab-relations").click();
+    }
+  });
+}
+
+test("the parts are walked in the order they are read, across and then down", async ({ page }) => {
+  await openAt(page, "?tab=relations", "lines", 1512);
+  const parts = page.locator("[data-part-row]");
+  await parts.first().focus();
+  const places: { row: number; column: number }[] = [];
+  const boxes = await parts.evaluateAll((rows) => rows.map((row) => row.getBoundingClientRect()).map(({ top, left }) => ({ top, left })));
+  const [tops, lefts] = [[...new Set(boxes.map(({ top }) => top))].sort((a, b) => a - b), [...new Set(boxes.map(({ left }) => left))].sort((a, b) => a - b)];
+  expect(lefts).toHaveLength(2);
+  for (let step = 0; step < 4; step += 1) {
+    const at = await page.evaluate(() => {
+      const { top, left } = document.activeElement!.getBoundingClientRect();
+      return { top, left };
+    });
+    places.push({ row: tops.indexOf(at.top), column: lefts.indexOf(at.left) });
+    await page.keyboard.press("ArrowDown");
+  }
+  expect(places).toEqual([{ row: 0, column: 0 }, { row: 0, column: 1 }, { row: 1, column: 0 }, { row: 1, column: 1 }]);
+  const counts = await parts.evaluateAll((rows) => rows.map((row) => Number.parseInt(row.textContent!, 10)));
+  expect(counts).toEqual(counts.toSorted((a, b) => b - a));
+});
+
+test("a changed place no ticket had as its scope is opened from the picture, and closing it leads to its line", async ({ page }) => {
+  await openAt(page, "?tab=relations");
+  await line(page, 1).focus();
+  await picture(page).locator('[data-part="src/pricing/"]').click();
+  await expect(heading(page)).toContainText("src/pricing/");
+  await page.getByTestId("tickets-relations-close").click();
+  await expect(line(page, 5)).toBeFocused();
+});
+
+for (const [state, locale] of [["lines", "en"], ["lines", "ko"], ["no-map", "en"], ["no-map", "ko"]] as const) {
+  test(`each bar lies on its line, of a folder as of a concept, in ${state}, ${locale}`, async ({ page }) => {
+    await openTickets(page, "?tab=relations", (planted) => { planted.outside = outsideAnswers(Date.now())[state]; }, 1040, { locale });
+    for (const width of [1040, 1512]) {
+      await page.setViewportSize({ width, height: 900 });
+      const apart = await picture(page).evaluate((drawn) => {
+        const middle = (element: Element) => {
+          const { top, height } = element.getBoundingClientRect();
+          return top + height / 2;
+        };
+        return [...drawn.querySelectorAll("[data-line-tag]")].map((tag) => {
+          const { line } = tag.closest<HTMLElement>("[data-line]")!.dataset;
+          const bar = [...drawn.querySelectorAll<HTMLElement>("[data-changed]")].find((piece) => piece.closest<HTMLElement>("[data-line]")!.dataset.line === line)!;
+          return middle(bar) - middle(tag);
+        });
+      });
+      expect(apart, `at ${width}`).toEqual(apart.map(() => 0));
+    }
+  });
+}
+
 test("a press moves the picture, and with less motion asked for it is at its end at once", async ({ page }) => {
   await openAt(page, "?tab=relations");
   await expect(line(page, 3)).toBeVisible();
