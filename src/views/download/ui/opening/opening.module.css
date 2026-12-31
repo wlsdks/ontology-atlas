@@ -104,6 +104,18 @@
   }
 }
 
+/* A scene that did not come keeps no empty place either; the way to another stands under the words. */
+.opening[data-picture='missing'] {
+  height: auto;
+  min-height: 0;
+}
+
+.opening[data-picture='missing'] .controls {
+  position: relative;
+  inset: auto;
+  margin-top: 24px;
+}
+
 /* Without scripts nothing would ever stand on the stage, so it keeps no place, and nothing is said of it. */
 @media (scripting: none) {
   .opening {

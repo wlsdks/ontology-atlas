@@ -105,6 +105,7 @@ const STORAGE_KEY_REGISTRY: StorageEntry[] = [
   { key: "ontology-atlas:claude-versions-seen:v1", kind: "storage", scope: "global", file: "src/shared/lib/claude-versions.ts", note: "The version of each Claude model name last seen answering on this computer" },
   { key: "ontology-atlas:last-screen:v1", kind: "storage", scope: "global", file: "src/shared/lib/preferences/last-screen.ts", note: "The folder and screen the app was closed on" },
   { key: "atlas.site.opening", kind: "storage", scope: "global", file: "src/views/download/lib/scene/openings.ts", note: "The picture /download opened on last, so that the next visit shows another" },
+  { key: "atlas.site.left", kind: "storage", scope: "global", file: "src/app/document/newer-page.ts", note: "The version of the website this tab has already left for a newer one, so it never goes round" },
   { key: "atlas.appearance.text-size", kind: "storage", scope: "global", file: "src/shared/lib/preferences/text-size.ts", note: "Text size: default, large or larger" },
   { key: "atlas.appearance.rail-names", kind: "storage", scope: "global", file: "src/shared/lib/preferences/rail-names.ts", note: "What the left rail draws: icons alone (default) or icons with names" },
   { key: "atlas.door.example", kind: "storage", scope: "global", file: "src/views/first-run/ui/stage/example-choice.ts", note: "The first-run example map shown last, so the next launch draws another" },

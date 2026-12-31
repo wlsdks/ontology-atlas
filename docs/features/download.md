@@ -73,6 +73,11 @@ reduced motion, shows the new page at once.
   files, what differs, the file check. An address that points into a fold opens
   it. Under reduced motion, on a phone on its side and with scripts off the same
   parts stand one under the other.
+- **After a release** a browser may keep the older page for ten minutes, and that
+  page's files are gone. A script in every page's head sees one of them fail, asks
+  for the page anew and opens it when it is a newer one, once
+  (`src/app/document/newer-page.ts`). A picture that still does not come gives its
+  place up, and *Another scene* stays under the words.
 - **Whose file** is settled in the browser. The served page holds the Mac's; a
   script marks the visitor's system before the first paint, so on any other
   computer the button's place stays empty until its own file stands there. A
