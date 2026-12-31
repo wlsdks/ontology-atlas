@@ -1,18 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { afterRest, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
+import { scrollerOf } from '../../lib/scroller-of';
 import { CHAPTERS, happen, UNSEEN, whoseTurn, type ChapterId, type Scene, type SceneEvent, type Seen } from '../../lib/play/chapters';
 
 type Scenes = Readonly<Record<ChapterId, Scene>>;
 const ALL_UNSEEN = Object.fromEntries(CHAPTERS.map((id) => [id, UNSEEN])) as Scenes;
 /** The page is still for so long before a scene begins. */
 const STILL_MS = 160;
-
-/** The site's page scrolls in a frame of its own, against which "near" is measured. */
-function scrollerOf(element: Element): Element | null {
-  for (let each = element.parentElement; each; each = each.parentElement) if (/auto|scroll/.test(getComputedStyle(each).overflowY)) return each;
-  return null;
-}
 
 /** Which scenes are near enough to fetch, and whose turn it is to move: one at a time, the one in view. Only watches the scroll. */
 export function useTurns(isStill: boolean) {

@@ -15,8 +15,7 @@ export function useStagedOpening(opening: Opening | null, text: RefObject<HTMLEl
       fetchScene(opening, {
         text: read,
         letters: Object.values(t.raw(opening) as Record<string, string>).join(''),
-        // On a phone the words have no box of their own, and none stand over the stage.
-        textBottom: (stage) => Math.max(0, (text.current?.getBoundingClientRect().bottom ?? 0) - stage.getBoundingClientRect().top),
+        textBottom: (stage) => (text.current?.getBoundingClientRect().bottom ?? 0) - stage.getBoundingClientRect().top,
       });
   }, [opening, t, text]);
 }

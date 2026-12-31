@@ -14,7 +14,9 @@ routes: [/overview, /download]
 share one bar, `GatewayNav` (`src/widgets/gateway-chrome/`), with four tabs in
 this order: Overview, Download, Changelog, Guide. The current tab carries
 `aria-current="page"` and a 2px underline; from `md` the tabs sit in the bar's
-centre, below it they take a second row of their own. In the installed app the
+centre. On a phone the website's bar is one row, the mark and a menu
+(`PhoneMenu.tsx`) that holds the four pages, the language and the links out; it
+opens without scripts too. The installed app keeps its tabs in a second row. In the installed app the
 same bar on `/guide` and `/changelog` shows only Guide and Changelog, since the
 app never offers its own download. A tab press is a page load, so the move
 between tabs is a cross-document view transition (`app/styles/site.css`): the
@@ -48,17 +50,34 @@ reduced motion, shows the new page at once.
   and then answers the pointer; one button stops, goes on or replays it and
   another shows the next. It stops out of sight and in a hidden tab. Under
   reduced motion it stands on its last frame. With scripts off the words stand
-  without a picture. Under 48rem wide the page shows the receipt alone, the one
-  upright scene, in the page's flow under the button, whatever was asked for.
+  without a picture. Under 48rem wide neither the openings nor the window under
+  them are shown or fetched: a phone has its own story (below).
 - **The window under it** (`ui/window/ShownWindow.tsx`) lies back in the dark
   and stands up once 45% of it is seen. The Overview's own pictures then play a
   task to its end: the terminal is written line by line and moves up as its text
   runs out of room (`lib/play/writing.ts`; the lines are in `task-pictures.ts`,
   and a test reads them again from the pictures). The agent's report comes
   forward in the amber light of the scenes, which rests on what was left out. It
-  plays once, rests there and offers *Play again*. A phone sees the
-  task's part of the window alone. Under reduced motion it stands at the report;
+  plays once, rests there and offers *Play again*. Under reduced motion it stands at the report;
   with scripts off the report's picture stands there.
+- **On a phone** (under 48rem; `ui/phone/`) one picture stays while the finger moves
+  the page under it (`lib/phone/story.ts`): the receipt is pulled out of its
+  machine, what was left out burns amber, and the slip flies to a computer and
+  turns over into the app's own report. The slip's first item comes out by
+  itself; everything after follows the finger both ways, the page's scroll is
+  never caught, and nothing is drawn while it rests. A button stays under the
+  thumb: on a phone or tablet *Send to my computer* opens the system's share
+  sheet with this page's address, copies it where there is none, and shows it
+  where neither works; in a narrow window on a computer it is the visitor's own
+  file. Then the steps, the first of which opens the link, and three folds: the
+  files, what differs, the file check. An address that points into a fold opens
+  it. Under reduced motion, on a phone on its side and with scripts off the same
+  parts stand one under the other.
+- **After a release** a browser may keep the older page for ten minutes, and that
+  page's files are gone. A script in every page's head sees one of them fail, asks
+  for the page anew and opens it when it is a newer one, once
+  (`src/app/document/newer-page.ts`). A picture that still does not come gives its
+  place up, and *Another scene* stays under the words.
 - **Whose file** is settled in the browser. The served page holds the Mac's; a
   script marks the visitor's system before the first paint, so on any other
   computer the button's place stays empty until its own file stands there. A
@@ -82,7 +101,7 @@ reduced motion, shows the new page at once.
   is a table: six rows that decide whether to install Atlas on a system, with how a
   newer version arrives and what signs the file, and the other nine parts folded
   under them (`Differences.tsx`; a phone lays each part's three answers
-  under its name). A changed platform gate in the code changes its row. Under it
+  under its name, and answers in words one under the other). A changed platform gate in the code changes its row. Under it
   stand how every other system's file is installed, what Linux needs and where to
   turn the login item off. The Windows step sends a
   person whom SmartScreen stops to the file check before *Run anyway*.

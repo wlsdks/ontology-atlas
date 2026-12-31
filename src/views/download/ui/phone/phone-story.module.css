@@ -1,0 +1,259 @@
+/* A phone's first part of /download: one picture that stays while the finger moves the page under it. */
+
+.story {
+  display: none;
+}
+
+@media (width < 48rem) {
+  .story {
+    --warm: rgba(248, 172, 70, .62);
+    --warm-edge: rgba(206, 126, 38, .26);
+    --button-room: 98px;
+
+    position: relative;
+    display: block;
+    height: 500svh;
+    /* Drawn up under the site's bar. */
+    margin-top: calc(-3.5rem - 1px);
+    word-break: keep-all;
+  }
+
+  /* Where a browser knows no phrases, a line may still end between any two letters. */
+  .story:lang(ja) {
+    word-break: normal;
+  }
+
+  .pinned {
+    position: sticky;
+    top: 0;
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+    height: 100svh;
+    padding: 74px 0 var(--button-room);
+    overflow: clip;
+    isolation: isolate;
+  }
+
+  .glow {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: radial-gradient(120% 46% at 50% 56%, var(--warm), var(--warm-edge) 44%, transparent);
+    opacity: 0;
+  }
+
+  .words {
+    z-index: 3;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0 20px;
+    text-align: center;
+  }
+
+  .words > * {
+    grid-area: 1 / 1;
+  }
+
+  /* A line ends between two sentences first. */
+  .words p > span {
+    display: inline-block;
+  }
+
+  /* Until the page's code tells the story, its first sentence stands. */
+  .words > :not(:first-child) {
+    opacity: 0;
+  }
+
+  .words :is([role='heading'], h2) {
+    font-size: clamp(25px, 7.9vw, 34px);
+    font-weight: 640;
+    line-height: 1.27;
+    letter-spacing: -.03em;
+    text-wrap: balance;
+    white-space: pre-line;
+  }
+
+  /* Its longest line is whole on the narrowest phone. */
+  .words :is([role='heading'], h2):lang(ja) {
+    font-size: min(30px, (100vw - 40px) / 13.2);
+  }
+
+  .words p:not([role]) {
+    margin-top: 12px;
+    color: #d2d0c8;
+    font-size: 16px;
+    line-height: 25px;
+    text-wrap: balance;
+    white-space: pre-line;
+  }
+
+  .stage {
+    position: absolute;
+    z-index: 1;
+    inset: 0 0 calc(var(--button-room) - 2px);
+  }
+
+  /* The picture's ground is a little lighter than the page's. */
+  .stage canvas {
+    mask: linear-gradient(#000 calc(100% - 60px), transparent);
+  }
+
+  .paper {
+    position: absolute;
+    z-index: 4;
+    top: 0;
+    left: 0;
+    opacity: 0;
+    perspective: 900px;
+    pointer-events: none;
+  }
+
+  .paper canvas {
+    width: 100%;
+    height: 100%;
+  }
+
+  .place {
+    position: relative;
+    z-index: 2;
+    container-type: size;
+  }
+
+  /* The card lies over the computer's lower part, and the two stand in the middle of what room there is. */
+  .computer,
+  .card {
+    --lid-width: min(360px, 92cqw);
+    --card-width: min(330px, 86cqw);
+    --card-height: calc(var(--card-width) * var(--card-share));
+    --card-share: .823;
+    --under: calc(var(--lid-width) * .35);
+    --pair-top: max(10px, (100cqh - var(--under) - var(--card-height)) / 2);
+
+    position: absolute;
+    opacity: 0;
+  }
+
+  :is(.computer, .card):lang(ko) {
+    --card-share: .76;
+  }
+
+  .computer {
+    top: var(--pair-top);
+    left: calc(50% - var(--lid-width) / 2);
+    width: var(--lid-width);
+  }
+
+  .card {
+    --card-edge: rgba(255, 255, 255, .1);
+    --card-light: rgba(255, 186, 84, .42);
+    --card-light-edge: rgba(255, 170, 60, .18);
+
+    z-index: 1;
+    top: min(var(--pair-top) + var(--under), 100cqh - var(--card-height) - 4px);
+    left: calc(50% - var(--card-width) / 2);
+    width: var(--card-width);
+    height: var(--card-height);
+    overflow: hidden;
+    border-radius: 12px;
+    box-shadow: 0 0 0 1px var(--card-edge), 0 30px 50px -10px #000;
+  }
+
+  .card img {
+    width: 100%;
+    height: auto;
+  }
+
+  /* A low screen's card ends between two rows of the picture, after what was not checked. */
+  @container (height < 345px) {
+    .computer,
+    .card {
+      --card-share: .581;
+    }
+
+    :is(.computer, .card):lang(ko) {
+      --card-share: .521;
+    }
+  }
+
+  /* The scenes' amber light, on what was left out. */
+  .card::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(70% 34% at 50% 31%, var(--card-light), var(--card-light-edge) 55%, transparent);
+    mix-blend-mode: screen;
+    content: '';
+  }
+}
+
+/* Nothing moves: the same parts stand one under the other, each once. */
+@media (width < 48rem) and (prefers-reduced-motion: reduce), (width < 48rem) and (height < 30rem), (width < 48rem) and (scripting: none) {
+  .story {
+    height: auto;
+  }
+
+  .pinned {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    padding-bottom: 24px;
+  }
+
+  .glow {
+    opacity: .5;
+  }
+
+  .words {
+    display: contents;
+  }
+
+  .words > * {
+    order: 2;
+    padding: 0 20px;
+  }
+
+  .words > :first-child {
+    order: 0;
+  }
+
+  .words > :not(:first-child) {
+    margin-top: 16px;
+    opacity: 1;
+  }
+
+  .words > :last-child {
+    margin-top: 64px;
+  }
+
+  .stage {
+    position: relative;
+    inset: auto;
+    order: 1;
+    height: 430px;
+    /* The picture's own ground would begin in a line. */
+    mask: linear-gradient(transparent, #000 52px);
+  }
+
+  .paper {
+    display: none;
+  }
+
+  .place {
+    order: 3;
+    height: 400px;
+    margin-top: 12px;
+  }
+
+  .computer,
+  .card {
+    opacity: 1;
+  }
+}
+
+/* Without the page's code nothing would ever stand on the stage. */
+@media (scripting: none) {
+  .stage {
+    display: none;
+  }
+}

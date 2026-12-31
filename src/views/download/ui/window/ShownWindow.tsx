@@ -11,6 +11,7 @@ import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { comeForward, STAGE } from '../../lib/play/chapters';
 import { createFore, FADES_MS } from '../../lib/play/fore';
 import { createGlass } from '../../lib/play/glass';
+import { PHONE } from '../../lib/phone/width';
 import { COOLER_DARK } from '../../lib/play/lamp';
 import { pictureFile, pictureOf } from '../../lib/play/pictures';
 import { loadPlaces, pictureLocale, type Measured } from '../../lib/play/places';
@@ -31,14 +32,15 @@ const PLAYS_FROM = 0.45;
 
 /**
  * The app's own window under the drawn opening. When it comes into view a task goes on in it, ends,
- * and the agent's report comes forward; it plays once and rests there. A phone sees the task's own
- * part of the window alone.
+ * and the agent's report comes forward; it plays once and rests there. Narrower than a desktop's
+ * it is the task's own part of the window alone; a phone has `PhoneStory` instead.
  */
 export function ShownWindow() {
   const t = useTranslations('download');
   const locale = useLocale();
   const isStill = usePrefersReducedMotion();
   const isNarrow = useMediaQuery(NARROW);
+  const isPhone = useMediaQuery(PHONE);
   const stage = useRef<HTMLDivElement>(null);
   const pane = useRef<HTMLDivElement>(null);
   const front = useRef<HTMLDivElement>(null);
@@ -48,6 +50,7 @@ export function ShownWindow() {
   const [isOver, setOver] = useState(false);
 
   useEffect(() => {
+    if (isPhone) return;
     const seen = new IntersectionObserver(([entry]) => {
       if (!entry || entry.intersectionRatio < PLAYS_FROM) return;
       seen.disconnect();
@@ -60,10 +63,10 @@ export function ShownWindow() {
       isLeft = true;
       seen.disconnect();
     };
-  }, [locale]);
+  }, [isPhone, locale]);
 
   useEffect(() => {
-    if (!measured) return;
+    if (!measured || isPhone) return;
     const places = measured[isNarrow ? 'phone' : 'wide'];
     const pictureNamed = (name: string) => pictureOf(name, places, locale);
     const pictures = TASK.map((name) => pictureNamed(`${isNarrow ? 'phone' : 'wide'}-${name}`));
@@ -118,7 +121,7 @@ export function ShownWindow() {
       fore.remove();
       glass.remove();
     };
-  }, [isNarrow, isStill, locale, measured, run]);
+  }, [isNarrow, isPhone, isStill, locale, measured, run]);
 
   const replay = () => {
     setOver(false);

@@ -4,7 +4,8 @@
   "tabs": {
     "overview": "概览",
     "download": "下载",
-    "label": "站点页面"
+    "label": "站点页面",
+    "menu": "菜单"
   },
   "files": {
     "title": "下载 Ontology Atlas",
@@ -51,6 +52,11 @@
       "task": {
         "title": "打开“工作”，用一句话写下任务",
         "text": "点“开始”，Atlas 会新建工作树和分支，在其中启动 Claude Code，并请它报告没有做的事。如果 Claude Code 询问是否信任该文件夹，请选 Yes。"
+      },
+      "handheld": {
+        "heading": "在电脑上这样开始",
+        "title": "打开链接并安装",
+        "text": "支持 Apple Silicon Mac、Windows（测试版）和 Linux。"
       }
     },
     "differs": {
@@ -182,8 +188,24 @@
     }
   },
   "window": {
-    "legend": "示例。报告由智能体写，Atlas 不检查对错。",
+    "legend": "示例，画面来自英文版应用。报告由智能体写，Atlas 不检查对错。",
     "alt": "填入示例内容的 Atlas 画面。智能体对已完成任务的报告：没做的事 1 件，是订单记录页面；没检查的 1 件，是真实的支付页面。",
     "try": "亲手试试这个画面"
+  },
+  "phone": {
+    "title": "AI 智能体做了什么，\n给你一张小票。",
+    "what": "把工作交给 AI 智能体的桌面应用。",
+    "left": {
+      "title": "先给你看\n漏了什么。",
+      "text": "测试通过了，也可能还有事没做。"
+    },
+    "computer": {
+      "title": "接下来，\n在电脑上继续。",
+      "text": "你的代码就在那里。",
+      "send": "先把链接发给自己。"
+    },
+    "send": "发送到我的电脑",
+    "sent": "链接已复制",
+    "notSent": "请在电脑上打开这个地址：{address}"
   }
 }

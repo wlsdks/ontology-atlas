@@ -1,0 +1,57 @@
+.title button {
+  display: none;
+}
+
+@media (width < 48rem) and (scripting: enabled) {
+  .fold {
+    border-top: 1px solid var(--color-divider);
+  }
+
+  .title > span {
+    display: none;
+  }
+
+  .title button {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 60px;
+    padding: 12px 4px 12px 0;
+    font-size: 17px;
+    font-weight: 560;
+    line-height: 25px;
+    letter-spacing: 0;
+    text-align: left;
+    scroll-margin-top: 4rem;
+  }
+
+  .title button:focus-visible {
+    border-radius: 7px;
+    outline: 2px solid var(--color-indigo-focus-ring);
+  }
+
+  .title svg {
+    flex: none;
+    color: var(--color-text-tertiary);
+  }
+
+  .fold[data-open] svg:where(.title svg) {
+    rotate: 180deg;
+  }
+
+  .fold:not([data-open]) > .body {
+    display: none;
+  }
+
+  .body {
+    padding-bottom: 32px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .title svg {
+    transition: rotate .3s;
+  }
+}

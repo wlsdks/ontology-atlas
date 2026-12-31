@@ -170,6 +170,13 @@
   visibility: hidden;
 }
 
+/* A phone's page tells the same task in `phone/PhoneStory.tsx`. */
+@media (width < 48rem) {
+  .shown.shown {
+    display: none;
+  }
+}
+
 @media (width < 1100px) {
   .shown {
     width: min(358px, calc(100vw - 32px));

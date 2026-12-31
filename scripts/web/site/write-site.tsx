@@ -10,6 +10,7 @@ import { GatewayEntryFallback } from '@/shared/ui/fallbacks/gateway-entry-fallba
 import { AppOnlyPage } from '@/views/app-only';
 import { openingScript, visitorScript } from '@/views/download';
 import { absoluteUrl } from '@/shared/config';
+import { newerPageScript } from '../../../src/app/document/newer-page';
 import { SiteDocument, type SiteAssets, type SiteDocumentPage } from '../../../src/app/document/SiteDocument';
 import { APP_ONLY_FACE_CLASS, workbenchFaceClass } from '../../../src/app/providers/app-address-face-class';
 import { createAtlasRouter } from '../../../src/app/router/create-atlas-router';
@@ -87,7 +88,7 @@ const documentPage = (
 ): SiteDocumentPage => ({
   locale,
   assets: context.assets.forRoutes(routeIds),
-  bootScript: [context.bootScript, ...pageScripts(routeIds)].join(';'),
+  bootScript: [context.bootScript, ...(entry ? [newerPageScript()] : []), ...pageScripts(routeIds)].join(';'),
   inlineScriptHashes,
   ...(entry ? { entry } : {}),
 });

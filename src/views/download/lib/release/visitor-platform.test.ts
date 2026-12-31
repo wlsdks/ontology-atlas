@@ -27,6 +27,10 @@ describe('detectVisitorDesktopPlatform', () => {
     expect(detectVisitorDesktopPlatform(ua, 0)).toBe('mac');
   });
 
+  it('knows an iPad that names itself, too', () => {
+    expect(detectVisitorDesktopPlatform('Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1')).toBe('handheld');
+  });
+
   it('tells Linux x64 from Arm Linux', () => {
     expect(detectVisitorDesktopPlatform('Mozilla/5.0 (X11; Linux x86_64; rv:127.0) Gecko/20100101 Firefox/127.0')).toBe('linux');
     expect(detectVisitorDesktopPlatform('Mozilla/5.0 (X11; Linux aarch64; rv:127.0) Gecko/20100101 Firefox/127.0')).toBe('linux-arm');

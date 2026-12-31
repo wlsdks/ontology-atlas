@@ -97,65 +97,23 @@
   text-wrap: balance;
 }
 
-/* A phone holds no words over a picture: what Atlas is, then the scene, then what is said of both. */
+/* A phone has a story of its own (`phone/PhoneStory.tsx`). */
 @media (width < 48rem) {
   .opening {
-    display: flex;
-    flex-direction: column;
-    height: auto;
-    min-height: 0;
-    margin-top: 0;
-    padding: 28px 16px 0;
-  }
-
-  .words {
-    display: contents;
-  }
-
-  .words h1 {
-    font-size: min(28px, (100vw - 32px) / 12.6);
-    line-height: 1.34;
-  }
-
-  .lead {
-    margin-top: 12px;
-    font-size: 16px;
-    line-height: 26px;
-    white-space: normal;
-  }
-
-  .stage {
-    position: relative;
-    inset: auto;
-    order: 1;
-    height: 430px;
-    /* To the phone's edges, or the picture's light would end in a line. */
-    margin: 0 -16px;
-    mask: linear-gradient(transparent, #000 52px);
-  }
-
-  .controls {
-    position: static;
-    order: 2;
-    margin-top: 8px;
-  }
-
-  .terms {
-    order: 3;
-    margin-top: 16px;
-  }
-
-  .another {
     display: none;
   }
+}
 
-  :global(html:not([data-opening])) .only[data-only='map'] {
-    display: none;
-  }
+/* A scene that did not come keeps no empty place either; the way to another stands under the words. */
+.opening[data-picture='missing'] {
+  height: auto;
+  min-height: 0;
+}
 
-  :global(html:not([data-opening])) .only[data-only='receipt'] {
-    display: block;
-  }
+.opening[data-picture='missing'] .controls {
+  position: relative;
+  inset: auto;
+  margin-top: 24px;
 }
 
 /* Without scripts nothing would ever stand on the stage, so it keeps no place, and nothing is said of it. */

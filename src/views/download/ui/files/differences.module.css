@@ -20,6 +20,13 @@
   word-break: auto-phrase;
 }
 
+/* Safari knows no phrases, and would keep a whole sentence in one piece. */
+@supports not (word-break: auto-phrase) {
+  .parts.parts:lang(ja) :is(th, td) {
+    word-break: normal;
+  }
+}
+
 .parts tr {
   border-bottom: 1px solid var(--color-divider);
 }
@@ -117,5 +124,31 @@
 
   .parts thead th:first-child {
     position: absolute;
+  }
+
+  /* Answers in words stand under each other, each after its system's name. */
+  .parts .told {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 4px;
+  }
+
+  .parts .told td {
+    display: flex;
+  }
+
+  /* The column's head says it to a screen reader. */
+  .parts .told td::before {
+    flex: 0 0 5.5rem;
+    color: var(--color-text-secondary);
+    content: attr(data-system) / '';
+  }
+
+  .parts .told .works {
+    flex: none;
+    margin-top: 3px;
+  }
+
+  .parts.parts {
+    margin-top: 0;
   }
 }

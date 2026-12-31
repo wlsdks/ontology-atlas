@@ -1,3 +1,5 @@
+import { PHONE } from '../phone/width';
+
 /** The drawn scenes `/download` opens on. A visit gets one of them; the first is the page's without scripts. */
 export const OPENINGS = ['map', 'receipt', 'word', 'compass'] as const;
 export type Opening = (typeof OPENINGS)[number];
@@ -7,9 +9,6 @@ export const SERVED_OPENING: Opening = OPENINGS[0];
 
 /** The last opening this browser saw, so that the next visit shows another. It never leaves the browser. */
 const LAST_SEEN_KEY = 'atlas.site.opening';
-
-/** Too narrow for the other scenes, whose labels would stand on the page's words; `opening.module.css` folds at the same width. */
-const PHONE = '(width < 48rem)';
 
 /** Self-contained, because its source runs in the page before the first paint (`openingScript`). */
 function choose(openings: readonly string[], key: string, phone: string, onPhone: string): void {

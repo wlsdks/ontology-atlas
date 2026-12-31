@@ -20,6 +20,12 @@
   line-break: strict;
 }
 
+/* A part for phones and tablets, or for computers only; the head's script marks the visitor (`visitorScript`). */
+:global(html:not([data-visitor='handheld'])) .page [data-for='handheld'],
+:global(html[data-visitor='handheld']) .page [data-for='computer'] {
+  display: none;
+}
+
 /* One broad light behind the window's upper edge; it goes down where the map is the light. */
 .room {
   position: absolute;

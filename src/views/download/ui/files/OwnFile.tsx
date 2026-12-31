@@ -6,6 +6,7 @@ import { filesFor, type ReleaseFiles, type SitePlatform } from '../../lib/releas
 import type { NoFileReason } from '../../lib/release/visitor-platform';
 import { formatAssetSize } from '../../lib/release/release-state';
 import look from '../look.module.css';
+import { SendToComputer } from '../phone/SendToComputer';
 import styles from './own-file.module.css';
 import { useServedForMac } from './served-for-mac';
 
@@ -18,13 +19,16 @@ export interface OwnFileProps {
   testId: string;
   /** The element that says what the file needs, for a screen reader. */
   needsId: string;
+  /** Only the press itself, without the way to the other files. */
+  isAlone?: boolean;
 }
 
 /**
  * The download page's one press: the visitor's own file, and under it the way to every other one. On
  * Linux a browser names no distribution, so the press leads to the three files instead of guessing one.
+ * A phone or tablet, which runs none of them, sends the page to a computer.
  */
-export function OwnFile({ release, thisComputer, noFile, testId, needsId }: OwnFileProps) {
+export function OwnFile({ release, thisComputer, noFile, testId, needsId, isAlone = false }: OwnFileProps) {
   const t = useTranslations('download.files');
   const [file] = thisComputer ? filesFor(release, thisComputer) : [];
   const guessed = useServedForMac();
@@ -32,6 +36,7 @@ export function OwnFile({ release, thisComputer, noFile, testId, needsId }: OwnF
   return (
     <div className={styles.own}>
       {noFile ? <p data-testid={`${testId}-none`}>{t(noFile)}</p> : null}
+      {noFile === 'handheld' ? <SendToComputer testId={`${testId}-send`} /> : null}
       {file?.platform === 'linux' ? (
         <a href="#linux" data-testid={`${testId}-file`} className={look.getButton}>
           {icon}
@@ -45,9 +50,11 @@ export function OwnFile({ release, thisComputer, noFile, testId, needsId }: OwnF
           <small>{formatAssetSize(file.sizeBytes)}</small>
         </a>
       ) : null}
-      <a href="#files" data-testid={`${testId}-others`} className={look.quietLink}>
-        {t('otherFiles')}
-      </a>
+      {isAlone ? null : (
+        <a href="#files" data-testid={`${testId}-others`} className={look.quietLink}>
+          {t('otherFiles')}
+        </a>
+      )}
     </div>
   );
 }

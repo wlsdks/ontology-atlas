@@ -1,7 +1,7 @@
 import { between, clamp, easeOut, mix, smooth } from '../../../../lib/scene/easing';
-import type { MountScene, ScenePointer, SceneText } from '../../../../lib/scene/scene';
+import type { Scene, ScenePointer, SceneSurroundings, SceneText } from '../../../../lib/scene/scene';
 import { element, paintedCanvas } from '../element';
-import { context, fit, layGrain, NO_BOX, sprite } from '../light';
+import { context, fit, layGrain, NO_BOX, offscreen, sprite } from '../light';
 import { bendSlip, type SlipPoint } from './bend';
 import { bentSheet } from './bent-sheet';
 import { printing } from './printing';
@@ -16,6 +16,10 @@ const NARROW_STAGE = 560;
 const MACHINE_TOP = 26;
 /** The slot lies this far above the machine's front. */
 const SLOT_ABOVE = 15;
+/** Less room than this between the words and the slot, and the slip keeps only what was left out. */
+const BRIEF_ROOM = 206;
+/** What is left of the room's lamp once the slip burns. */
+const LAMP_LOW = 0.34;
 
 const WALL_LIGHT = [
   [0, 58, 56, 50, 1],
@@ -33,11 +37,32 @@ const BURNING = [
   [1, 60, 28, 8, 0],
 ] as const;
 
+/** The finished slip by itself, as it stands on the stage: its picture, and its place in the stage's pixels. */
+export interface TornSlip {
+  canvas: HTMLCanvasElement;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** The receipt, whose slip can be taken out of the machine. */
+export interface ReceiptScene extends Scene {
+  /** When the whole slip is out; the light comes after it. */
+  readonly printedMs: number;
+  /** When what was left out can be read and no line lies half in the slot. */
+  readonly restsMs: number;
+  /** The lit slip as a picture of its own. */
+  tear(): TornSlip;
+  /** Whether the slip is drawn, or only the machine it came from. */
+  holdSlip(isHeld: boolean): void;
+}
+
 /**
  * The report as a till slip. It is printed line by line; then the lamp goes down, and the line that
  * was left out burns through the paper from behind.
  */
-export const mount: MountScene = (stage, { text, textBottom }) => {
+export const mount = (stage: HTMLElement, { text, textBottom }: SceneSurroundings): ReceiptScene => {
   const canvas = paintedCanvas(styles.canvas);
   const start = element('span', styles.start, text('start'));
   const elapsed = element('span', styles.elapsed);
@@ -52,8 +77,12 @@ export const mount: MountScene = (stage, { text, textBottom }) => {
   const fire = sprite(BURNING, 512);
 
   const room = stage.getBoundingClientRect();
-  const slip = slipOf(text, { short: room.height < SHORT_STAGE, narrow: room.width < NARROW_STAGE });
-  const { doneMs, lengthAt } = printing(slip.lines);
+  const slip = slipOf(text, {
+    short: room.height < SHORT_STAGE,
+    narrow: room.width < NARROW_STAGE,
+    brief: machine.offsetTop - SLOT_ABOVE - textBottom() - 16 < BRIEF_ROOM,
+  });
+  const { doneMs, lengthAt, msAt } = printing(slip.lines);
   const done = doneMs / 1000;
   const lampDown = done + 0.12;
   const burnsAt = done + 0.72;
@@ -68,6 +97,7 @@ export const mount: MountScene = (stage, { text, textBottom }) => {
 
   let box = NO_BOX;
   let laid: ReturnType<typeof lay> | null = null;
+  let isHeld = true;
 
   /** The button is pressed and gives way to how long the agent has been at it. */
   function drawMachine(ms: number, lamp: number, burn: number) {
@@ -82,16 +112,19 @@ export const mount: MountScene = (stage, { text, textBottom }) => {
     machine.style.filter = lamp < 1 ? `brightness(${mix(0.8, 1, lamp).toFixed(3)})` : '';
   }
 
-  function draw(ms: number, pointer?: ScenePointer) {
+  function fitted() {
     const next = fit(canvas, stage, box);
     if (next !== box || !laid) {
       box = next;
       laid = lay(box);
     }
-    const { width, height, dpr } = box;
-    const { slot, scale, lid, sheet } = laid;
+    return { ...box, ...laid };
+  }
+
+  function draw(ms: number, pointer?: ScenePointer) {
+    const { width, height, dpr, slot, scale, lid, sheet } = fitted();
     const t = ms / 1000;
-    const lamp = mix(1, 0.34, smooth(between(t, lampDown, lampDown + 0.45)));
+    const lamp = mix(1, LAMP_LOW, smooth(between(t, lampDown, lampDown + 0.45)));
     const spread = between(t, burnsAt, burnsAt + 0.55);
     const burn = easeOut(spread);
     const out = lengthAt(ms);
@@ -116,7 +149,7 @@ export const mount: MountScene = (stage, { text, textBottom }) => {
       // It trembles as it is pushed, and once more when the last push ends.
       shake: t > done ? Math.exp(-(t - done) * 5) * Math.sin((t - done) * 21) * 2.2 : Math.sin(out * 0.21) * 0.8,
     });
-    castShadow(paint, points.at(-1)!, slot, paperWidth, 0.085 * lamp);
+    if (isHeld) castShadow(paint, points.at(-1)!, slot, paperWidth, 0.085 * lamp);
 
     const burnFoot = (points.find(({ place }) => place <= slip.burnFoot) ?? points[0]!).y;
     const burnTop = (points.find(({ place }) => place <= slip.burnTop) ?? points.at(-1)!).y;
@@ -130,9 +163,11 @@ export const mount: MountScene = (stage, { text, textBottom }) => {
     }
 
     paint.globalAlpha = 1;
-    sheet.draw(paint, points, slot, { lamp, spread, burn });
-    lightEdge(paint, points, 0.5 * lamp);
-    if (burn > 0) {
+    if (isHeld) {
+      sheet.draw(paint, points, slot, { lamp, spread, burn });
+      lightEdge(paint, points, 0.5 * lamp);
+    }
+    if (isHeld && burn > 0) {
       const burnHeight = burnFoot - burnTop;
       paint.globalCompositeOperation = 'lighter';
       paint.globalAlpha = 0.2 * burn;
@@ -144,7 +179,30 @@ export const mount: MountScene = (stage, { text, textBottom }) => {
     drawMachine(ms, lamp, burn);
   }
 
-  return { total: Math.ceil((burnsAt + 1.15) * 1000), draw };
+  function tear(): TornSlip {
+    const { dpr, slot, scale, sheet } = fitted();
+    const points = bendSlip({ out: slip.length, full: slip.length, width: slip.width, slotX: slot.x, slotY: slot.y, scale, lean: 0, lift: 0, shake: 0 });
+    const y = Math.floor(points.at(-1)!.y);
+    const width = Math.ceil(Math.max(...points.map((point) => point.width)));
+    const x = slot.x - width / 2;
+    const height = Math.floor(slot.y) - y;
+    const torn = offscreen(width * dpr, height * dpr);
+    const ink = context(torn);
+    ink.setTransform(dpr, 0, 0, dpr, -x * dpr, -y * dpr);
+    sheet.draw(ink, points, slot, { lamp: LAMP_LOW, spread: 1, burn: 1 });
+    return { canvas: torn, x, y, width, height };
+  }
+
+  return {
+    total: Math.ceil((burnsAt + 1.15) * 1000),
+    printedMs: doneMs,
+    restsMs: msAt(slip.restsAt),
+    draw,
+    tear,
+    holdSlip: (held) => {
+      isHeld = held;
+    },
+  };
 };
 
 /** The slip as it is read out: the picture says it only with ink. */

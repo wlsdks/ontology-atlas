@@ -1,0 +1,38 @@
+.computer {
+  perspective: 900px;
+}
+
+.lid {
+  --screen-light: rgba(255, 255, 255, .13);
+
+  position: relative;
+  padding: 8px 8px 10px;
+  border-radius: 13px 13px 4px 4px;
+  background: linear-gradient(#3a3936, #22211f);
+  box-shadow: inset 0 0 0 1px var(--screen-light);
+  transform: rotateX(var(--lid, 0deg));
+  transform-origin: 50% 100%;
+}
+
+.lid img {
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+}
+
+.lid::after {
+  position: absolute;
+  inset: 8px 8px 10px;
+  border-radius: 6px;
+  background: #050505;
+  opacity: var(--dark, 0);
+  content: '';
+}
+
+.base {
+  height: 11px;
+  margin: 0 -7px;
+  border-radius: 2px 2px 12px 12px;
+  background: linear-gradient(#55534e, #2b2a27 45%, #161514);
+  box-shadow: 0 26px 40px -8px #000;
+}
