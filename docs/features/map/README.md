@@ -138,6 +138,41 @@ Atlas had begun to delete as it stopped, is reported with **Delete what is
 left**. Where a fix lives:
 [`ARCHITECTURE.md`](../../ARCHITECTURE.md#workarounds-lens-and-fix-worktrees-installed-app).
 
+### Scopes tickets often went beyond
+
+A lens over the Flat map with the lines the Relations tab of [Tickets](../tickets.md#relations)
+lists, for a person who looks at the map and asks which parts change together. Amber lines
+numbered 1 to 5 lead from the scope tickets had to the other place they changed; what the
+lines do not touch dims.
+
+It opens from View › **Scopes tickets often went beyond**, from the search for screens, and
+from **Show on the map** on an opened line in Tickets, for that line. It has no chip and no
+key of its own. The address is `?lens=outside`, with the chosen line as
+`&line=<from>><to>` (two places: a concept by its slug, a folder with `/` at its end), so Back, the menu's Map and a
+relaunch return to it. Hex and Neural give way to Flat, and picking one of them closes it. Its close
+press, Escape, its View row or another lens or list closes it too; Escape leaves an open path
+and an open card first. A browser has neither the row nor the search entry.
+
+The list stands in the concept list's seat. One line is always chosen, at first the first one
+the map can draw, and under the rows stand its whole sentence and **See the tickets**, which
+leads to the same line in Tickets, and Back to the map. A row, its line or number on the map,
+a disc at an end of it, `1`-`5`, or the arrows and Enter choose one; pointing at a row lights its line,
+and pointing at a line its row. A disc with the chosen line on it opens its card as always. Opening frames all lines once, or the one it was
+opened for; after that the camera moves only where a chosen line's end or number is out of
+sight.
+
+A line begins only at a concept of the map. A scope that is a folder has its row, with a grey
+number and no line; a place that is a folder ends its line short, and its row says that it is
+not on the map. An end that this zoom folds into another concept stands on that concept, and
+a note under the press names it. **How it is counted** says what counts and which tickets were left
+out. A weaker line that Tickets sent here stands under **Less often** without a number.
+
+Where there is no line the list says why and the map stays as it is: too few tickets, none
+merged, too many without a scope, nothing that stands out, tickets that cannot be read, or a
+map that cannot, with **Read again** where that can help. The first reading shows how far it is.
+It asks what Tickets asks and keeps the same answer; while it is closed it asks nothing and the map
+draws nothing for it.
+
 ### Find what the ontology misses
 
 A selected concept's **More** menu and the chip beside a routed concept set

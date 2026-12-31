@@ -153,6 +153,8 @@ A press on a line, in the list or the picture, opens the sentence in full, the r
 tickets gave when they widened their scope to include that place, and the tickets, 50 at a
 time. A press on a part opens the lines from it and to it, and its tickets. The same press
 again, the cross or Escape closes it. A ticket opens in List, and Back leads to the same line.
+**Show on the map**, under the sentence of a line whose scope is a concept, opens the map's
+[lens](map/README.md#scopes-tickets-often-went-beyond) on that line, and Back leads here.
 The address names a line by its two places, not by its number, which can change; one that is
 no line any more opens the tab without it.
 
@@ -199,7 +201,8 @@ the title bar.
 ## Where it is
 
 `src/views/tickets/` is the page, `src/shared/lib/tickets/` its reads and writes,
-`src/shared/ui/paper-ticket/` the paper. Tickets are files in the repository's Git
+`src/shared/ui/paper-ticket/` the paper. What the lens on the map says of a line too, its words, number and
+places, is in `src/shared/lib/tickets/relations/` and `src/shared/ui/marks/`. Tickets are files in the repository's Git
 folder; Rust reads, writes and judges them (`src/shared/contract/tickets.ts` is what
 it tells the page), and the page keeps only what was open on each tab, the
 last answer of Relations and the half-written sentence, in memory.
