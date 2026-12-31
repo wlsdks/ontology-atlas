@@ -181,10 +181,10 @@ fn date_every(
     })?;
     for (place, date) in open.into_iter().zip(dated) {
         if let Some(slot) = dates.get_mut(place) {
-            *slot = date;
+            slot.date = date;
         }
     }
-    Ok(dates)
+    Ok(dates.into_iter().map(|path| path.date).collect())
 }
 
 /// The dates of the documents of `documents` and of every path `citing` cites, page by page.

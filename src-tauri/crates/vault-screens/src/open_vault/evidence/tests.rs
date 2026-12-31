@@ -96,6 +96,37 @@ fn a_screen_learns_which_notes_fell_behind_their_code() {
     assert_eq!(notes[0].path, "pay.md");
 }
 
+#[test]
+fn the_next_run_reads_what_this_one_left_in_the_folders_index() {
+    let root = test_folder::TestFolder::indexed("evidence-next-run");
+    test_git_settings::repository(&root, &[]);
+    commit(
+        &root,
+        1,
+        &[("src/pay.ts", "pay(1)\n"), ("docs/pay.md", PAY)],
+    );
+    let vault = root.join("docs");
+    let left = || vault_index::read_kept_history(&vault).unwrap();
+    let kept = KeptDates::default();
+    read(&kept, &vault);
+    assert!(left().is_none(), "no index stands yet");
+
+    let progress = vault_index::Progress::default();
+    let check = vault_index::Check::IfInterrupted;
+    vault_index::sync(&vault, &["pay.md".to_string()], &progress, check).unwrap();
+    read(&kept, &vault);
+    let first = left().expect("the same dates, once there is an index to leave them in");
+
+    commit(&root, 2, &[("src/pay.ts", "pay(2)\n")]);
+    let next = read(&KeptDates::default(), &vault);
+    let code = &code_facts(Some(&next))[0].cited["src/pay.ts"];
+    assert_eq!(
+        code.last_changed_at.as_deref(),
+        Some("2026-09-01T00:02:00Z")
+    );
+    assert_ne!(left().unwrap(), first);
+}
+
 /// The page lists a project whose README moved, though no scheduled recheck takes one.
 #[test]
 fn moved_code_is_told_of_a_project_too() {

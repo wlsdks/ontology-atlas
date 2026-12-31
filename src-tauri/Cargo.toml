@@ -22,6 +22,7 @@ members = [
   "crates/answer-format",
   "crates/confined-files",
   "crates/hardened-git",
+  "crates/carried-history",
   "crates/vault-document",
   "crates/ontology-graph",
   "crates/open-folder",

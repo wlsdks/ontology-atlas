@@ -77,7 +77,7 @@ fn a_second_read_walks_only_for_paths_not_dated_under_the_same_history() {
     let ask = |documents: &[&str]| {
         let walk = |repository: &Repository, from: &_, wanted: &[WantedPath]| {
             walked.fetch_add(wanted.len(), Ordering::Relaxed);
-            date_paths(repository, Some(from), wanted, DATING_WINDOW_COMMITS)
+            read_path_dates(repository, Some(from), wanted, DATING_WINDOW_COMMITS)
         };
         folder_history_by(
             &kept,
@@ -94,7 +94,8 @@ fn a_second_read_walks_only_for_paths_not_dated_under_the_same_history() {
     assert_eq!(ask(&["pay.md"]), 0);
     assert_eq!(ask(&["pay.md", "new.md"]), 1);
     scratch.commit("docs/pay.md", "second");
-    assert_eq!(ask(&["pay.md", "new.md"]), 3);
+    let after = ask(&["pay.md", "new.md"]);
+    assert_eq!(after, 0, "a commit says itself what it changed");
 }
 
 #[test]
@@ -102,7 +103,7 @@ fn history_that_moves_under_every_walk_gives_no_answer() {
     let (scratch, vault) = project("folder-history-moving");
     let walk = |repository: &Repository, from: &_, wanted: &[WantedPath]| {
         scratch.git(&["commit", "-q", "--allow-empty", "-m", "moved"]);
-        date_paths(repository, Some(from), wanted, DATING_WINDOW_COMMITS)
+        read_path_dates(repository, Some(from), wanted, DATING_WINDOW_COMMITS)
     };
     let read = folder_history_by(
         &KeptDates::default(),

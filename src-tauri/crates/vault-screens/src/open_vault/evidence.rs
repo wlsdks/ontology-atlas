@@ -262,6 +262,30 @@ impl HeldFileConcepts {
     }
 }
 
+/// `read` with the dates an earlier run of the app left in the folder's index, and its own left there.
+fn read_beginning_where_it_ended(
+    kept: &KeptDates,
+    root: &Path,
+    read: impl FnOnce() -> Result<Option<FolderHistory>, String>,
+) -> Result<Option<FolderHistory>, String> {
+    kept.recall(root, || {
+        vault_index::read_kept_history(root).unwrap_or_else(|error| {
+            log::info!("the dates of the last run are not read: {error}");
+            None
+        })
+    });
+    let history = read()?;
+    if let Some(history) = &history {
+        kept.write_down(root, history, |text| {
+            vault_index::write_kept_history(root, text).unwrap_or_else(|error| {
+                log::info!("the dates are not kept for the next start: {error}");
+                false
+            })
+        });
+    }
+    Ok(history)
+}
+
 fn code_facts(read: Option<&GitRead>) -> &[CodeFacts] {
     let history = read.and_then(|read| read.history.as_ref());
     history.map_or(&[], |history| &history.facts.code)
@@ -281,7 +305,9 @@ impl GitRead {
         let history = sources.and_then(|sources| {
             let cited = sources.into_iter().enumerate();
             let cited = cited.map(|(at, source)| (source, citing.cited_paths(at)));
-            FolderHistory::read(kept, root, &documents, cited.collect())
+            read_beginning_where_it_ended(kept, root, || {
+                FolderHistory::read(kept, root, &documents, cited.collect())
+            })
         });
         Some(Self {
             citing,
@@ -296,7 +322,9 @@ impl DatesRead {
     /// `None` when history moved under every attempt.
     fn of(kept: &KeptDates, root: &Path, rows: EvidenceRows) -> Option<Self> {
         let documents: Vec<String> = rows.documents().map(ToString::to_string).collect();
-        let history = FolderHistory::of_notes(kept, root, &documents);
+        let history = read_beginning_where_it_ended(kept, root, || {
+            FolderHistory::of_notes(kept, root, &documents)
+        });
         Some(Self {
             rows,
             facts: or_dated_by_files(history)?.map(|history| history.facts),

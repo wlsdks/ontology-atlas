@@ -22,6 +22,16 @@ pub struct MovedFile {
 /// The names of one file in the order it had them, the first the one it was asked by.
 type Names = Vec<RepoPath>;
 
+/// How far a gone file could be followed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MoveTrail {
+    /// Every name it was found to have had, the one it was asked by first. The answer can change only
+    /// with a commit that touches one of them.
+    pub names: Vec<RepoPath>,
+    /// `None` when it is in no answer of [`follow_moves`].
+    pub moved: Option<MovedFile>,
+}
+
 /// Where each of `gone`, paths that are not in the working tree, went. A path is not in the answer
 /// when no commit moved it, when it was deleted after a move, when `from` still holds it (its removal
 /// is not committed) or when a move hid it or named it as a credential. It is read from history alone,
@@ -36,31 +46,56 @@ pub fn follow_moves(
     gone: &[RepoPath],
     max_commits: usize,
 ) -> Result<HashMap<RepoPath, MovedFile>, GitReadError> {
+    let trails = trace_moves(repository, from, gone, max_commits)?.into_iter();
+    Ok(trails
+        .filter_map(|(path, trail)| Some((path, trail.moved?)))
+        .collect())
+}
+
+/// [`follow_moves`] with the names each of `gone` had, those that lead nowhere too.
+pub fn trace_moves(
+    repository: &Repository,
+    from: &CommitId,
+    gone: &[RepoPath],
+    max_commits: usize,
+) -> Result<HashMap<RepoPath, MoveTrail>, GitReadError> {
+    let mut ended: Vec<Names> = Vec::new();
     let mut arrived: Vec<Names> = Vec::new();
     let mut open: Vec<Names> = gone.iter().map(|path| vec![path.clone()]).collect();
     for _ in 0..=MOVES_MAX {
-        let (standing, left) = standing_at(repository, from, open)?;
-        arrived.extend(standing.into_iter().filter(|names| names.len() > 1));
+        let (standing, left) = standing_at(repository, from, std::mem::take(&mut open))?;
+        let (moved, still_there): (Vec<_>, Vec<_>) =
+            standing.into_iter().partition(|names| names.len() > 1);
+        arrived.extend(moved);
+        ended.extend(still_there);
         if left.is_empty() {
             break;
         }
         let ended_by = removals(repository, from, &left, max_commits)?;
         let commits: HashSet<CommitId> = ended_by.values().cloned().collect();
         let renames = repository.renames(&commits.into_iter().collect::<Vec<_>>())?;
-        open = left
-            .into_iter()
-            .filter_map(|mut names| {
-                let last = names.last()?;
-                let next = renames.get(ended_by.get(last)?)?.get(last)?.clone();
-                if names.contains(&next) || became_private(&names, &next) {
-                    return None;
+        for mut names in left {
+            let next = names
+                .last()
+                .and_then(|last| renames.get(ended_by.get(last)?)?.get(last));
+            match next {
+                Some(next) if !names.contains(next) && !became_private(&names, next) => {
+                    names.push(next.clone());
+                    open.push(names);
                 }
-                names.push(next);
-                Some(names)
-            })
-            .collect();
+                _ => ended.push(names),
+            }
+        }
     }
-    dated(repository, from, &arrived, max_commits)
+    let mut dated = dated(repository, from, &arrived, max_commits)?;
+    let trails = arrived.into_iter().chain(ended).chain(open);
+    Ok(trails
+        .filter_map(|names| {
+            let asked = names.first()?.clone();
+            let moved = dated.remove(&asked);
+            Some((asked, MoveTrail { names, moved }))
+        })
+        .collect())
 }
 
 fn became_private(names: &[RepoPath], next: &RepoPath) -> bool {
