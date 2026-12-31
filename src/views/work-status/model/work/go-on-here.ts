@@ -1,7 +1,7 @@
 import '@/shared/contract/ended-sessions';
 import { offerAndPress } from '@/shared/lib/atlas-client/act';
 
-import { SIZE_BEFORE_SHOWN } from './work-desk';
+import { SIZE_BEFORE_SHOWN } from './task-terminals';
 
 export type WentOn = { is: 'opened'; task: string } | { is: 'failed'; failure: unknown } | { is: 'unknown' };
 

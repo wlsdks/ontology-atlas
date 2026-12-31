@@ -13,7 +13,7 @@ import { arrange, type LineSum } from '../../../model/work/changed-parts';
 import type { TaskChangesRead } from '../../../model/work/changes-reader';
 import type { LeftTree } from '../../../model/work/left-to-do';
 import type { RecentWork } from '../../../model/work/recent-work';
-import { canGoOn } from '../../../model/work/work-desk';
+import { canGoOn } from '../../../model/work/task-terminals';
 import { blocksOfWords, piecesOf, piecesOfWords } from '../came/said-pieces';
 import { SaidText, type NamedFiles } from '../came/SaidText';
 import { useHeadWords } from '../came/use-came-words';

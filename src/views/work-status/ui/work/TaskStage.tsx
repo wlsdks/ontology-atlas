@@ -9,7 +9,8 @@ import { SilentSuspense } from '@/shared/ui/fallbacks/silent-suspense';
 import { OpenTerminal as LookInTerminal, talkBoxes } from '@/features/talk-box';
 import { TerminalPane, type OpenTerminal } from '@/features/terminal';
 
-import { isLeftOut, isOpen, stageTerminalOf, type DeskState, type WorkDesk } from '../../model/work/work-desk';
+import { isOpen, stageTerminalOf } from '../../model/work/task-terminals';
+import { isLeftOut, type DeskState, type WorkDesk } from '../../model/work/work-desk';
 import { agentTerminalOf, hasEnded, runsAgent } from '@/widgets/work-monitor';
 import { StateGlyph } from './StateGlyph';
 import { AgentsLink } from './AgentsLink';

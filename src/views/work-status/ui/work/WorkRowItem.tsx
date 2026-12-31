@@ -11,7 +11,7 @@ import { asksSinceDone, type RowStanding } from '../../model/talk/row-standing';
 import type { TaskChangesRead } from '../../model/work/changes-reader';
 import type { LeftInRow } from '../../model/work/left-to-do';
 import { isAnsweredUnseen } from '../../model/work/task-asks';
-import { canGoOn } from '../../model/work/work-desk';
+import { canGoOn } from '../../model/work/task-terminals';
 import { hasEnded, runsElsewhere, useAge, useRoundAge, waitsForPerson, type WorkRow } from '@/widgets/work-monitor';
 import { useAskQuestion } from '../ask/ask-words';
 import type { ListRow } from '@/widgets/work-monitor';

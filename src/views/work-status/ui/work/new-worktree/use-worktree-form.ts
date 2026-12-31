@@ -16,7 +16,8 @@ import { startPressOf, type StartPress } from '../../../model/work/start-press';
 import type { TaskProject, TaskProjects } from '../../../model/work/task-projects';
 import { useBranchChoices, type BranchesThere } from '../../../model/work/use-branch-choices';
 import { useStartAccounts, type StartAccounts } from './use-start-accounts';
-import { boxOf, type DeskState, type Refusal, type StartBox, type WorkDesk } from '../../../model/work/work-desk';
+import { boxOf, type Refusal, type StartBox } from '../../../model/work/start-boxes';
+import type { DeskState, WorkDesk } from '../../../model/work/work-desk';
 
 /** A pause in typing this long asks what a start would do. */
 const PAUSE_MS = 250;
