@@ -15,7 +15,10 @@ works it out from Git and from what runs. The plan, and why it is so, is
 [the Tickets spec](../specs/2026-12-28-tickets-agents-write.md).
 
 It is on a codebase folder's rail after Work (`g k`), with a list on the left and
-the opened ticket beside it. No chat panel opens beside it.
+the opened ticket beside it. No chat panel opens beside it. Two tabs stand in the
+title bar once there is a ticket: **List**, which is this, and **Relations**, which
+has what several tickets share. Each tab gets back what was open on it, and the page
+opens on the one that was left.
 
 ## The list
 
@@ -58,8 +61,7 @@ same in the list and at the head of the opened ticket. Nobody sets it.
   always opens the whole list. Where the page has room for the list or a ticket alone, the
   list stands first until one is chosen, and the button that brings it back says **This
   concept's tickets** with their number. A read that fails is said there and tried again.
-- At its foot stand **Work without a ticket** and **Left again and again**, each
-  with its number, and neither where there is nothing.
+- At its foot stands **Work without a ticket** with its number, where there is any.
 - `↑` and `↓` walk the rows, `Enter` opens one, `Esc` ends the search.
 
 ## An opened ticket
@@ -105,7 +107,7 @@ ticket to ticket, past one that does not have it.
 - **Under these**, *Left to do* lists what the agent did not do or check, and who can settle it. A
   press makes a ticket of a line or says it is not needed; both show under the
   list and can be undone, also once the ticket that was made is deleted. A line that three tickets or more left
-  leads to all of them. *Why it was done this way* has what the agent decided and
+  leads to all of them in Relations, and Back to the ticket. *Why it was done this way* has what the agent decided and
   found, and first what it did, where it wrote that down (*What and why*). *What
   T-460 wrote* has the lines of other tickets this one was made of.
 - **A task started in Atlas has its ticket from the press**, with the person's own words as what was asked. It
@@ -135,6 +137,15 @@ is gone says so, and shows the command that brings back its last commit. One tha
 read shows its text as it is and the way to its file. Deleting a ticket offers
 Undo, which opens it again.
 
+## Relations
+
+**Left again and again** lists what three tickets or more left in the last 30 days,
+under one name each, with the number of tickets. Beside it stands the one that is open:
+the one ticket that would settle all of it, in words that can be changed, and every line
+it ends. **None needed** settles them without a ticket and can be undone. A ticket opened
+from here opens in List, and Back leads to the same name. Where nothing is left in three
+tickets, the tab says so.
+
 ## The other pages
 
 - **New ticket**: one sentence, at most 300 characters. What is half written
@@ -143,8 +154,6 @@ Undo, which opens it again.
   to say to their agents. **Write a ticket** on one takes a sentence of the person and
   ties the ticket to that branch, which counts from where it left main, so the
   commits made before are in it; its agent adds the rest as it calls `start_ticket`.
-- **Left again and again**: what three tickets or more left in the last 30 days,
-  under one name each, and one ticket that settles all of it.
 - **The first screen**, while there is no ticket: the rule that asks agents for
   one, word for word, and the press that adds it to `AGENTS.md`, which it makes
   where there is none, and to a `CLAUDE.md` that does not import the other. It names
@@ -156,8 +165,10 @@ Undo, which opens it again.
 - **A folder in no Git repository** has no place for tickets, and the page says that
   instead of a failed read.
 
-In a window where list and ticket do not both fit (a page under 1208 px) the page
-shows one of them, and a button in the title bar brings the list.
+In a window where list and ticket do not both fit (a page under 1208 px) List
+shows one of them, and a button in the title bar brings the list. Relations shows both
+down to 840 px, and under that sets one below the other; the tabs then take a row under
+the title bar.
 
 ## Where it is
 

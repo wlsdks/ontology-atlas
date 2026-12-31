@@ -79,7 +79,6 @@ export function TicketsSide({ place, root, map, list, groups, opened, view, isSt
   }, [opened, isSearching, place?.concept]);
   const foot = [
     { testId: 'tickets-without', name: t('withoutTicket'), count: list.withoutTicket.length, isOpened: view === 'without-ticket', onOpen: () => onOpen({ view: 'without-ticket' }) },
-    { testId: 'tickets-left-again', name: t('leftAgain'), count: list.keeps.groups.length, isOpened: view === 'left-again', onOpen: () => onOpen({ view: 'left-again' }) },
   ].filter(({ count, isOpened }) => count > 0 || isOpened);
   const rows = { opened, questionOf, words, onOpen: (ticket: string) => onOpen({ ticket }) };
   return (

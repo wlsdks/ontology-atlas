@@ -14,7 +14,10 @@
     "merged-undated": "已合并，日期未知"
   },
   "withoutTicket": "没有工单的工作",
-  "leftAgain": "反复遗留的工作",
+  "pageTabs": {
+    "list": "列表",
+    "relations": "关系"
+  },
   "row": {
     "outside": "范围外文件 {count}",
     "left": "遗留 {count}",

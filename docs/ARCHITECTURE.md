@@ -1523,9 +1523,11 @@ in a test browser that installs the faked app runtime). The bundled
 /tickets                   Tickets (tile and `g k`, a codebase folder's): the tickets agents write
                            in the repository, and beside the list the opened one
                            (docs/specs/2026-12-28-tickets-agents-write.md). `ticket=` is its number, such as
-                           `T-214`; `view=` is `new`, `without-ticket` or `left-again` in its
-                           place, and `about=` the name of what keeps being left. An address
-                           with none opens what was open before, else the first of the list
+                           `T-214`; `view=` is `new` or `without-ticket` in its place.
+                           `tab=relations` is the tab Relations, and `about=` the name of what
+                           keeps being left that is open there; `view=left-again` is its older
+                           address. An address with none opens the tab and the ticket that were
+                           open before, else the first of the list
 /projects                  Domains: the project list (cards); the Map's View menu opens
                            the selected project's page, its domains as a board
 /project/new               new project form

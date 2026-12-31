@@ -1,27 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { DESKTOP_VAULT_ROOT, installDesktopRailRuntime, storefrontSampleFiles } from "../desktop-rail-arrival-harness";
-import { fakeOperations } from "../fake-operations";
-import { openMapOnApp } from "../map/open-map-on-app";
-import { shopTickets, stepsDone, type Did } from "./shop-tickets";
-import { countedOver, ticketFakes, type PlantedTickets } from "./ticket-fakes";
+import { openTickets } from "./open-tickets";
+import { stepsDone, type Did } from "./shop-tickets";
 
 /** Tickets as a person uses it: what waits comes first, a press writes, and what moves is seen to move. */
-
-async function openTickets(page: Page, search = "", change: (planted: PlantedTickets) => void = () => {}, width = 1440) {
-  await page.setViewportSize({ width, height: 900 });
-  await installDesktopRailRuntime(page, {}, undefined, { replaceFixture: true, vaultPick: DESKTOP_VAULT_ROOT, folders: { [DESKTOP_VAULT_ROOT]: storefrontSampleFiles() } });
-  const planted = shopTickets(Date.now());
-  change(planted);
-  const tickets = ticketFakes(countedOver(planted, storefrontSampleFiles()));
-  await fakeOperations(page, tickets.fakes);
-  await openMapOnApp(page, "/en/topology/?guides=off");
-  await page.goto(`/en/tickets/${search}`);
-  await expect(page.getByTestId("tickets")).toBeVisible();
-  // The launch cover holds the page inert while it names a slow opening, so a row under it takes no focus yet.
-  await expect(page.getByTestId("cold-start-cover")).toHaveCount(0);
-  return tickets;
-}
 
 const row = (page: Page, number: string) => page.getByTestId(`ticket-row-${number}`);
 const opened = (page: Page) => page.getByTestId("ticket-open");

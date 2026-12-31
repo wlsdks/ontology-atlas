@@ -278,7 +278,7 @@ describe('a ticket that is written while the person goes to another repository',
     fireEvent.click(await screen.findByRole('button', { name }));
     repository.root = '/other';
     rerender();
-    await waitFor(() => expect(screen.getByTestId('tickets-list')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId(address.endsWith('new') ? 'tickets-list' : 'tickets-relations')).toBeTruthy());
     await act(async () => { finish(); });
     expect(router.state.location.search).toEqual(before);
   });
@@ -379,6 +379,96 @@ describe('the first screen', () => {
     const line = screen.queryByTestId('tickets-needs-atlas');
     expect(line !== null).toBe(asks);
     if (line) expect(within(line).getByRole('link', { name: '연결하기' }).getAttribute('href')).toBe('/ko/agents/?tab=mcp');
+  });
+});
+
+it('asks no more to open the list than the list and its open ticket', async () => {
+  shop([rowOf('T-5'), rowOf('T-4')], { groups: [{ about: 'empty state', tickets: 3, lines: [{ ticket: 'T-5', line: 'L1', text: 'the empty cart' }] }] });
+  const answer = invoke.now;
+  const questions: string[] = [];
+  invoke.now = (command, input) => {
+    questions.push(command);
+    return answer(command, input);
+  };
+  await show();
+  await screen.findByTestId('ticket-open');
+  expect(questions.sort()).toEqual(['ticket_open', 'tickets_list', 'tickets_stamp', 'tickets_stamp', 'work_status_set_session_names', 'work_status_set_steps_read']);
+});
+
+describe('the tabs List and Relations', () => {
+  const again = (about: string, ...tickets: string[]): LeftGroup => ({ about, tickets: tickets.length, lines: tickets.map((ticket) => ({ ticket, line: 'L1', text: `${about} of ${ticket}` })) });
+  const groups = [again('Windows', 'T-5', 'T-4', 'T-3'), again('speed', 'T-4', 'T-3', 'T-2')];
+  const rows = [rowOf('T-5'), rowOf('T-4'), rowOf('T-3')];
+  const tab = (name: 'list' | 'relations') => screen.getByRole('tab', { name: ko.tickets.pageTabs[name] });
+  const openedNumber = () => screen.queryByTestId('ticket-open')?.dataset.ticket;
+  const openedGroup = () => screen.queryByTestId('tickets-left-again-groups')?.querySelector('[aria-current="true"] [title]')?.textContent;
+
+  it('are changed in place, and List gets back the ticket it had', async () => {
+    shop(rows, { groups });
+    const { router } = await show('/ko/tickets/?ticket=T-3');
+    const steps = window.history.length;
+    fireEvent.click(await screen.findByRole('tab', { name: '관계' }));
+    await waitFor(() => expect(openedGroup()).toBe('Windows'));
+    expect(router.state.location.search).toEqual({ tab: 'relations' });
+    expect(tab('relations')).toHaveFocus();
+    fireEvent.click(screen.getByText('speed'));
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: 'relations', about: 'speed' }));
+    expect(openedGroup()).toBe('speed');
+    fireEvent.keyDown(tab('relations'), { key: 'ArrowLeft' });
+    await waitFor(() => expect(openedNumber()).toBe('T-3'));
+    expect(router.state.location.search).toEqual({ ticket: 'T-3' });
+    expect(tab('list')).toHaveFocus();
+    expect(window.history.length).toBe(steps);
+  });
+
+  it('keep the concept the list was narrowed to, and the branch a new ticket is for', async () => {
+    shop(rows, { groups, about: { 'capabilities/pay': ['T-4'] } });
+    const { router } = await show('/ko/tickets/?view=new&about=fix/pay&place=capabilities/pay');
+    fireEvent.click(await screen.findByRole('tab', { name: '관계' }));
+    await waitFor(() => expect(openedGroup()).toBe('Windows'));
+    expect(router.state.location.search).toEqual({ tab: 'relations', place: 'capabilities/pay' });
+    fireEvent.click(tab('list'));
+    await waitFor(() => expect(router.state.location.search).toEqual({ view: 'new', about: 'fix/pay', place: 'capabilities/pay' }));
+  });
+
+  it.each(['?view=left-again&about=speed', '?tab=relations&about=speed'])('open the group that %s names', async (address) => {
+    shop(rows, { groups });
+    const { router } = await show(`/ko/tickets/${address}`);
+    await waitFor(() => expect(openedGroup()).toBe('speed'));
+    expect(screen.getByRole('heading', { level: 2, name: 'speed' })).toBeTruthy();
+    expect(screen.getByTestId('tickets-left-again-ends').textContent).toContain('speed of T-2');
+    expect(router.state.location.href).toBe(`/ko/tickets/${address}`);
+  });
+
+  it('lead from a group to a ticket and Back, also where the address named neither', async () => {
+    shop(rows, { groups });
+    const { unmount } = await show('/ko/tickets/?tab=relations');
+    await waitFor(() => expect(openedGroup()).toBe('Windows'));
+    unmount();
+    const again = await show('/ko/tickets/');
+    await waitFor(() => expect(openedGroup(), 'the tab last shown').toBe('Windows'));
+    fireEvent.click(screen.getByRole('button', { name: 'T-4' }));
+    await waitFor(() => expect(openedNumber()).toBe('T-4'));
+    expect(again.router.state.location.search).toEqual({ ticket: 'T-4' });
+    await waitFor(() => expect(screen.getByTestId('ticket-row-T-4')).toHaveFocus());
+    act(() => again.router.history.back());
+    await waitFor(() => expect(openedGroup()).toBe('Windows'));
+    await waitFor(() => expect(screen.getByText('Windows', { selector: 'button *' }).closest('button')).toHaveFocus());
+  });
+
+  it('are not there without a ticket, whatever the address says', async () => {
+    shop([]);
+    await show('/ko/tickets/?tab=relations');
+    await screen.findByTestId('tickets-rule-text');
+    expect(screen.queryByRole('tab')).toBeNull();
+  });
+
+  it('say so where nothing is left again', async () => {
+    shop(rows);
+    await show('/ko/tickets/?tab=relations');
+    expect((await screen.findByTestId('tickets-relations-none')).textContent).toBe(ko.tickets.again.none);
+    expect(tab('relations').getAttribute('aria-selected')).toBe('true');
+    expect(screen.queryByText(ko.tickets.again.title)).toBeNull();
   });
 });
 

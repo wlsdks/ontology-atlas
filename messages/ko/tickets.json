@@ -14,7 +14,10 @@
     "merged-undated": "머지됨, 날짜 모름"
   },
   "withoutTicket": "티켓 없이 하는 일",
-  "leftAgain": "반복해서 남는 일",
+  "pageTabs": {
+    "list": "목록",
+    "relations": "관계"
+  },
   "row": {
     "outside": "범위 밖 파일 {count}",
     "left": "남은 일 {count}",

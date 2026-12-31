@@ -14,7 +14,10 @@
     "merged-undated": "Merged, day not known"
   },
   "withoutTicket": "Work without a ticket",
-  "leftAgain": "Left again and again",
+  "pageTabs": {
+    "list": "List",
+    "relations": "Relations"
+  },
   "row": {
     "outside": "{count, plural, one {# file outside} other {# files outside}}",
     "left": "{count} left",

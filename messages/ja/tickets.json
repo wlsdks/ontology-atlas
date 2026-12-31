@@ -14,7 +14,10 @@
     "merged-undated": "マージ済み、日付不明"
   },
   "withoutTicket": "チケットのない作業",
-  "leftAgain": "繰り返し残る作業",
+  "pageTabs": {
+    "list": "一覧",
+    "relations": "関係"
+  },
   "row": {
     "outside": "範囲外のファイル{count}",
     "left": "残り{count}",
