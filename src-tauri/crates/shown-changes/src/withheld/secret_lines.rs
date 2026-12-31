@@ -6,7 +6,7 @@ use std::path::Path;
 
 use hardened_git::CommitId;
 
-use super::origin::secret_origins;
+use super::origin::{AS_SPELLED, secret_origins};
 use super::raw_diff::{DiffedFile, SUBMODULE, UNPAIRED, read_changes};
 use super::{COMMITS_PER_RUN, LOG_OF_FILES, is_secret_name, read_together};
 use crate::runner::{hardened_repository, run_git};
@@ -101,27 +101,36 @@ impl SecretLines {
     }
 
     /// Of the secret files that the text of `path` came from in a commit up to `end`, as [`origin`]
-    /// follows it. A text that is not on this computer is left out: the file is an ordinary one by
-    /// now, and only what this finds is held against it.
+    /// follows it. An error when Git cannot tell, or one of their texts is not on this computer.
     ///
     /// [`origin`]: super::origin
-    pub fn before(repo_root: &Path, end: &str, path: &str) -> Self {
+    pub fn before(repo_root: &Path, end: &str, path: &str) -> Result<Self, String> {
+        let failed = |error| coded("git-command-failed", error);
         let mut lines = Self::default();
-        let names = secret_origins(repo_root, end, path);
+        let names = secret_origins(repo_root, end, path)?;
         if names.is_empty() {
-            return lines;
+            return Ok(lines);
         }
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
-        let log = [&LOG_OF_FILES[..], &["--full-history"], &UNPAIRED].concat();
-        let changes = read_changes(repo_root, &log, &[end], &names).unwrap_or_default();
+        let log = [
+            &AS_SPELLED[..],
+            &LOG_OF_FILES,
+            &["--full-history"],
+            &UNPAIRED,
+        ];
+        let changes = read_changes(repo_root, &log.concat(), &[end], &names)?;
         let files = changes.iter().flat_map(|change| &change.files);
         let ids: BTreeSet<&str> = files.flat_map(DiffedFile::texts).collect();
-        let ids: Vec<CommitId> = ids.into_iter().filter_map(CommitId::new).collect();
-        let texts = hardened_repository(repo_root).blobs_by_id(&ids);
-        for text in texts.unwrap_or_default().into_iter().flatten() {
+        let ids: Option<Vec<CommitId>> = ids.into_iter().map(CommitId::new).collect();
+        let ids = ids.ok_or_else(|| failed("an id that is none".to_string()))?;
+        let texts = hardened_repository(repo_root)
+            .blobs_by_id(&ids)
+            .map_err(|error| failed(error.to_string()))?;
+        for text in texts {
+            let text = text.ok_or_else(|| failed("a text is not here".to_string()))?;
             lines.add(&String::from_utf8_lossy(&text));
         }
-        lines
+        Ok(lines)
     }
 
     fn add(&mut self, text: &str) {
