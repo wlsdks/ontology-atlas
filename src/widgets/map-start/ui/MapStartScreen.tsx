@@ -43,6 +43,7 @@ export interface MapStartScreenProps {
   onSetUpAgent: () => void;
   /** Where the setup that runs is shown. */
   onOpenConversation: () => void;
+  isConversationOpen: boolean;
   onStop: (() => void) | null;
   onCreateByHand: () => void;
   onChooseFolder: () => void;
@@ -74,7 +75,7 @@ function Quiet({ testId, onClick, busy, children }: { testId: string; onClick: (
 export function MapStartScreen(props: MapStartScreenProps) {
   const { project, folders, pictureReady, holds, stage, read } = props;
   const t = useTranslations('mapStart');
-  const working = stage.kind === 'drawing' || stage.kind === 'asking' || stage.kind === 'connecting';
+  const isAtRest = stage.kind !== 'drawing' && stage.kind !== 'asking' && stage.kind !== 'connecting' && stage.kind !== 'ended';
   const notes = holds.kind === 'notes';
   return (
     <section
@@ -90,7 +91,7 @@ export function MapStartScreen(props: MapStartScreenProps) {
         label={t(notes ? 'pictureNotes' : 'pictureCode', { name: project })}
         reading={stage.kind === 'drawing' ? stage.reading : null}
         read={read}
-        working={working}
+        isAtRest={isAtRest}
       />
       <div role="status" aria-live="polite" className="pointer-events-auto mt-8 flex w-full max-w-[var(--measure-stage-column)] shrink-0 flex-col items-center [@media(max-height:760px)]:mt-4">
         <Words {...props} />
@@ -122,7 +123,7 @@ function Words(props: MapStartScreenProps) {
     return (
       <Column title={t(stage.stopped ? 'ended.stoppedTitle' : 'ended.title')} body={t(stage.stopped ? 'ended.stoppedBody' : 'ended.body')}>
         <Button size="lg" data-testid="map-start-build" onClick={props.onBuild}>{t('ended.again')}</Button>
-        <Quiet testId="map-start-conversation" onClick={props.onOpenConversation}>{t('openConversation')}</Quiet>
+        {props.isConversationOpen ? null : <Quiet testId="map-start-conversation" onClick={props.onOpenConversation}>{t('openConversation')}</Quiet>}
       </Column>
     );
   }

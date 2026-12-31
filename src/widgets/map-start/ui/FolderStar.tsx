@@ -57,7 +57,7 @@ function useBox() {
  * While an agent reads, the folder of the file it reads is the bright one, and the folders it has
  * read a file of stay brighter than the rest.
  */
-export function FolderStar({ project, folders, ready, label, reading, read, working }: {
+export function FolderStar({ project, folders, ready, label, reading, read, isAtRest }: {
   /** The project's name, and the key its arrival is remembered by. */
   project: string;
   folders: readonly OutlineFolder[];
@@ -65,7 +65,8 @@ export function FolderStar({ project, folders, ready, label, reading, read, work
   label: string;
   reading: string | null;
   read: ReadonlySet<string>;
-  working: boolean;
+  /** Nothing is asked of an agent and nothing failed: a light may pass now and then. */
+  isAtRest: boolean;
 }) {
   const reduced = usePrefersReducedMotion();
   const lightId = useId();
@@ -120,7 +121,7 @@ export function FolderStar({ project, folders, ready, label, reading, read, work
                 />
               );
             })}
-            {!working && !reduced ? <RestingLight star={star} /> : null}
+            {isAtRest && !reduced ? <RestingLight star={star} /> : null}
             {star.map((folder, index) => {
               const isCurrent = current !== null && folder.path === current;
               const radius = radiusOf(folder);

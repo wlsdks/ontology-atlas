@@ -112,6 +112,7 @@ export function MapStartSurface({ vault, placeRoot, firstMapRun: run, agentOpeni
       onBuild={sendAnalyzeToAgent}
       onSetUpAgent={setUpAgent}
       onOpenConversation={openVaultAgent}
+      isConversationOpen={agentDockOpen && hasEntered}
       onStop={run?.stop ?? null}
       onCreateByHand={onCreateByHand}
       onChooseFolder={onChooseFolder}

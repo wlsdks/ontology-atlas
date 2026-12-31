@@ -15,7 +15,7 @@ function show(change: Partial<MapStartScreenProps> = {}) {
       <MapStartScreen
         project="shop" folders={[{ path: 'src', files: 3 }]} pictureReady holds={{ kind: 'code' }}
         stage={{ kind: 'ready', agent: 'Codex', provider: 'OpenAI' }} mapPlace="atlas/" read={new Set()} prompt="Build the map"
-        organizationBusy={false} {...act} {...change}
+        organizationBusy={false} isConversationOpen={false} {...act} {...change}
       />
     </IntlProvider>,
   );
@@ -69,6 +69,11 @@ describe('the Map before its first concept', () => {
   it.each(STAGES)('%o offers %j', (stage, offered) => {
     show({ stage });
     expect(presses()).toEqual(offered);
+  });
+
+  it('does not offer to open a conversation that stands open beside it', () => {
+    show({ stage: { kind: 'ended', stopped: false }, isConversationOpen: true });
+    expect(presses()).toEqual(['Build again']);
   });
 
   it('a second press cannot be made while the agent connects or a stop is on its way', () => {
