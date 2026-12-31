@@ -4,22 +4,26 @@ import {
   RECHECK_MAX_SENT_BYTES,
   applyRecheckReply,
   buildRecheckBrief,
+  buildSecondReaderBrief,
   chooseRecheckCandidates,
-  leftBefore,
+  parseSecondReader,
   recheckBriefHeader,
   recheckBriefSection,
+  type RecheckApplied,
   type RecheckCandidate,
+  type RecheckEdit,
   type TakenConcept,
 } from "@/features/library-rounds";
 import { failureCodeOf } from "@/shared/lib/failures/failure-code";
-import type { RecheckCommitResult, RecheckDiff, RecheckDocumentWrite, RecheckGitState } from "@/shared/lib/git/tauri-recheck";
+import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
+import type { ListedRow, RecheckCommitResult, RecheckDiff, RecheckDocumentWrite, RecheckGitState, SeenPart } from "@/shared/lib/git/tauri-recheck";
 
 import type { SourceRead } from "./agent-turn-summary";
 import type { PassEntryStart } from "./round-pass-entry";
 
 /**
  * One recheck run, from Git's go-ahead to its commit. Every effect goes through `ports`, so the
- * order of checks (no agent turn while held, no write after a moved `HEAD`) is tested without a desktop.
+ * order of checks (no agent turn while held, no mark on code that changed meanwhile) is tested without a desktop.
  */
 
 export interface RecheckTurn {
@@ -36,7 +40,8 @@ export interface RecheckTurn {
 }
 
 export interface RecheckPassPorts {
-  gitState(): Promise<RecheckGitState | null>;
+  /** `listed` also asks what each of those stands on. */
+  gitState(listed?: readonly ListedRow[]): Promise<RecheckGitState | null>;
   /** Stale concepts of every kind, as `validate_vault` judges them; `null` when Git history cannot be read. */
   staleCandidates(): Promise<RecheckCandidate[] | null>;
   /** `codePaths` are in `source`, a connected code folder, or with `null` in the repository around the folder. */
@@ -44,7 +49,7 @@ export interface RecheckPassPorts {
   readDocument(path: string): Promise<string | null>;
   diffs(requests: readonly { commit: string; path: string; earlierNames: readonly string[]; source: string | null }[], maxLines: number): Promise<RecheckDiff[] | null>;
   agentTurn(brief: string): Promise<RecheckTurn>;
-  commit(input: { roundId: string; passId: string; expectedHead: string; message: string; documents: readonly RecheckDocumentWrite[] }): Promise<RecheckCommitResult | null>;
+  commit(input: { roundId: string; passId: string; expectedHead: string; message: string; documents: readonly RecheckDocumentWrite[]; seen?: readonly SeenPart[] }): Promise<RecheckCommitResult | null>;
 }
 
 export interface RecheckPassInput {
@@ -58,14 +63,18 @@ export interface RecheckPassInput {
   agentReady: boolean;
   /** The ledger so far, oldest first. */
   previous: readonly RoundPassEntry[];
+  /** By slug, the basis on which a concept is not sent again. */
+  parked: ReadonlyMap<string, string>;
   /** Slugs a person raised with `review_state: human_decides`. */
   raised: ReadonlySet<string>;
+  /** Told of a run with marks committed before a second agent reads its corrections, which may take long: whatever becomes of that, the marks are in the history. */
+  keep: (result: RecheckPassResult) => Promise<void>;
 }
 
 export interface RecheckPassResult {
   outcome: RoundPassOutcome;
   checked: number;
-  agentTurns: 0 | 1;
+  agentTurns: 0 | 1 | 2;
   refused: string[];
   called: string[];
   note?: RoundPassEntry["note"];
@@ -178,14 +187,17 @@ export async function runRecheckPass(input: RecheckPassInput): Promise<RecheckPa
     return finish("held");
   }
 
-  const candidates = await ports.staleCandidates();
-  if (!candidates) throw new Error("Git history could not be read");
+  const stale = await ports.staleCandidates();
+  if (!stale) throw new Error("Git history could not be read");
+  const awaitsMerge = new Set(state.aside?.reworded);
+  // Without a commit as old as the document there is no change to show an agent.
+  const candidates = stale.filter(({ path, comparedFrom }) => comparedFrom !== null && !awaitsMerge.has(path));
   const isUncommitted = await readUncommitted(ports, candidates);
   const { ordered, skippedUncommitted } = chooseRecheckCandidates({
     candidates,
     isUncommitted,
     raised: input.raised,
-    left: leftBefore(input.previous, input.roundId),
+    left: input.parked,
   });
   record.skippedUncommitted = skippedUncommitted;
   if (ordered.length === 0) return finish("held");
@@ -204,6 +216,8 @@ export async function runRecheckPass(input: RecheckPassInput): Promise<RecheckPa
   if (sent.length === 0) return finish("rechecked", { checked });
   if (!input.agentReady) return finish("failed", { checked: 0, note: "no-agent", recheck: { ...record, concepts: [] } });
 
+  // Before anything is read, so that code changed while the agent reads is found at the commit.
+  const seen = await partsSeen(ports, sent.map((item) => item.candidate.row));
   const brief = buildRecheckBrief({
     vaultRoot: input.vaultRoot,
     locale: input.locale,
@@ -211,9 +225,9 @@ export async function runRecheckPass(input: RecheckPassInput): Promise<RecheckPa
   });
   record.sentBytes = byteLength(brief);
   const turn = await ports.agentTurn(brief);
-  const toolFacts = { agentTurns: 1 as const, refused: turn.refused, called: turn.called };
-  if (turn.stopped) return finish("failed", { ...toolFacts, checked, note: "stopped" });
-  if (turn.failed && turn.error !== null) return finish("failed", { ...toolFacts, checked, summary: turn.error });
+  const oneTurn = { agentTurns: 1 as const, refused: turn.refused, called: turn.called };
+  if (turn.stopped) return finish("failed", { ...oneTurn, checked, note: "stopped" });
+  if (turn.failed && turn.error !== null) return finish("failed", { ...oneTurn, checked, summary: turn.error });
 
   const takenConcepts: TakenConcept[] = sent.map((item) => ({
     slug: item.candidate.slug,
@@ -221,58 +235,117 @@ export async function runRecheckPass(input: RecheckPassInput): Promise<RecheckPa
     text: item.text,
     files: item.files.map((file) => ({ path: file.path, cut: file.cut })),
     basis: item.candidate.basis,
+    source: item.candidate.source,
+    comparedFrom: item.candidate.comparedFrom,
     read: readsUnder(turn.sourceReads, item.candidate.source ?? state.repoRoot),
   }));
   const applied = turn.failed ? null : await applyRecheckReply({ taken: takenConcepts, reply: turn.reply, commit: head });
   if (!applied) {
     record.error = "reply-unreadable";
-    return finish("failed", { ...toolFacts, checked });
+    return finish("failed", { ...oneTurn, checked });
   }
   record.ignored = applied.ignored;
   record.concepts = [...applied.concepts, ...leftRefused];
-  if (applied.marks.length === 0) return finish("rechecked", { ...toolFacts, checked });
+  const sources = new Map(sent.map(({ candidate }) => [candidate.slug, candidate.source]));
+  const end = await commitMarks(input, record, applied.marks, { head, seen });
+  if (applied.corrections.length === 0) return finish(end.outcome, { ...oneTurn, checked, leftAsIs: end.leftAsIs });
+  if (record.commit) {
+    const toRead = new Set(applied.corrections.map(({ concept }) => concept.slug));
+    const concepts = record.concepts.filter(({ slug }) => !toRead.has(slug));
+    await input.keep(finish(end.outcome, { ...oneTurn, checked, leftAsIs: end.leftAsIs, recheck: { ...record, concepts } }));
+  }
+  const second = await readCorrections(input, applied.corrections, sources);
+  record.sentBytes += second.sentBytes;
+  record.concepts = record.concepts.map((concept) => {
+    const edits = second.editsBySlug.get(concept.slug);
+    return edits ? { ...concept, edits } : concept;
+  });
+  return finish(end.outcome, {
+    agentTurns: 2,
+    refused: [...new Set([...turn.refused, ...second.turn.refused])],
+    called: [...new Set([...turn.called, ...second.turn.called])],
+    checked,
+    leftAsIs: end.leftAsIs,
+    ...(second.turn.stopped ? { note: "stopped" as const } : {}),
+  });
+}
 
+/** What each of `rows` stands on, by document; empty when Git did not say. */
+async function partsSeen(ports: RecheckPassPorts, rows: readonly ListedRow[]): Promise<ReadonlyMap<string, SeenPart>> {
+  // eslint-disable-next-line no-restricted-syntax -- unanswered, `HEAD` alone guards the commit
+  const state = await ports.gitState(rows).catch(() => null);
+  return new Map((state?.standing?.parts ?? []).map(({ document, source, head, codeHead, files, movedTo }) => [document, { document, source, head, codeHead, files, movedTo }]));
+}
+
+const NO_TURN: RecheckTurn = { stopped: false, failed: true, error: null, reply: null, sourceReads: [], refused: [], called: [] };
+
+/** Has a second agent look for what is wrong with the corrections. One that cannot begin leaves them unchecked, and the run stands. */
+async function readCorrections({ ports, vaultRoot, locale }: RecheckPassInput, corrections: RecheckApplied["corrections"], sources: ReadonlyMap<string, string | null>) {
+  const asked = corrections.flatMap(({ concept, edits }) => edits.map((edit) => ({ ...edit, slug: concept.slug, source: sources.get(concept.slug) ?? null, files: concept.files })));
+  const brief = buildSecondReaderBrief({ vaultRoot, locale, corrections: asked });
+  const turn = await ports.agentTurn(brief).catch((error: unknown): RecheckTurn => {
+    reportWebviewError("unhandledrejection", error);
+    return NO_TURN;
+  });
+  const checks = parseSecondReader(turn.failed || turn.stopped ? null : turn.reply, asked.length);
+  const editsBySlug = new Map<string, RecheckEdit[]>();
+  asked.forEach(({ slug, passage, replacement }, index) => {
+    editsBySlug.set(slug, [...(editsBySlug.get(slug) ?? []), { passage, replacement, ...checks[index]! }]);
+  });
+  return { turn, editsBySlug, sentBytes: byteLength(brief) };
+}
+
+/** Commits the marks and tells in `record` what became of them. */
+async function commitMarks(
+  { ports, roundId, passId }: RecheckPassInput,
+  record: RecheckRecord,
+  marks: RecheckApplied["marks"],
+  read: { head: string; seen: ReadonlyMap<string, SeenPart> },
+): Promise<{ outcome: RoundPassOutcome; leftAsIs?: string[] }> {
+  if (marks.length === 0) return { outcome: "rechecked" };
+  const parts = marks.flatMap(({ path }) => read.seen.get(path) ?? []);
+  // With every part known, the code is compared itself, and a commit made meanwhile stops nothing.
+  const isComparable = parts.length === marks.length;
   const committed = await commitInTurn(ports, {
-    roundId: input.roundId,
-    passId: input.passId,
-    expectedHead: head,
+    roundId,
+    passId,
+    expectedHead: (isComparable ? (await ports.gitState())?.head : null) ?? read.head,
     message: recheckCommitMessage(record.concepts),
-    documents: applied.marks,
+    documents: marks,
+    ...(isComparable ? { seen: parts } : {}),
   });
   if (!committed) throw new Error("the desktop bridge is not available");
-  const meanwhile = new Set(committed.changedMeanwhile);
+  const meanwhile = new Set([...committed.changedMeanwhile, ...(committed.awaitsMerge ?? []), ...(committed.codeMoved ?? []), ...(committed.offBranch ?? [])]);
   record.concepts = record.concepts.map((concept) =>
     concept.outcome === "accurate" && meanwhile.has(concept.path) ? { ...concept, outcome: "left", leftReason: "changed-meanwhile" } : concept,
   );
   if (committed.outcome === "committed" && committed.commit) {
     record.commit = committed.commit;
-    if (committed.rewritten.length > 0) {
-      // The commit stays for the person to read and undo; Atlas never rewrites history.
-      record.error = "commit-rewritten";
-      const differs = committed.diskDiffers ?? [];
-      const rewritten = committed.rewritten.filter((path) => !differs.includes(path));
-      if (rewritten.length > 0) record.rewritten = rewritten;
-      if (differs.length > 0) record.diskDiffers = differs;
-      return finish("failed", { ...toolFacts, checked });
-    }
-    return finish("rechecked", { ...toolFacts, checked });
+    if (committed.rewritten.length === 0) return { outcome: "rechecked" };
+    // The commit stays for the person to read and undo; Atlas never rewrites history.
+    record.error = "commit-rewritten";
+    const differs = committed.diskDiffers ?? [];
+    const rewritten = committed.rewritten.filter((path) => !differs.includes(path));
+    if (rewritten.length > 0) record.rewritten = rewritten;
+    if (differs.length > 0) record.diskDiffers = differs;
+    return { outcome: "failed" };
   }
-  if (committed.outcome === "nothing") return finish("rechecked", { ...toolFacts, checked });
+  if (committed.outcome === "nothing") return { outcome: "rechecked" };
   record.concepts = unmarked(record.concepts);
   if (committed.outcome === "held" && committed.hold) {
     record.error = "commit-held";
     record.hold = committed.hold;
-    return finish("failed", { ...toolFacts, checked });
+    return { outcome: "failed" };
   }
   if (committed.outcome === "head-moved") {
     record.error = "head-moved";
-    return finish("failed", { ...toolFacts, checked });
+    return { outcome: "failed" };
   }
   record.error = "commit-refused";
   record.detail = committed.detail ?? "";
   record.restored = committed.restored.length;
   if (committed.copy) record.copy = committed.copy;
-  return finish("failed", { ...toolFacts, checked, ...(committed.left.length > 0 ? { leftAsIs: committed.left } : {}) });
+  return { outcome: "failed", ...(committed.left.length > 0 ? { leftAsIs: committed.left } : {}) };
 }
 
 /** Which candidates have uncommitted changes, each repository asked for its own files. */
@@ -312,7 +385,6 @@ async function takeCandidates(ports: RecheckPassPorts, ordered: readonly Recheck
   for (const candidate of ordered) {
     if (taken.length >= limit) break;
     const { source, comparedFrom } = candidate;
-    // The code's repository has no commit as old as the document, so there is no change to show.
     if (comparedFrom === null) continue;
     const found = new Map<string, RecheckDiff>();
     for (let start = 0; start < candidate.moved.length; start += DIFF_REQUEST_CAP) {

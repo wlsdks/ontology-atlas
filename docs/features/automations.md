@@ -167,10 +167,11 @@ pass is refused at once and named in the run's tool activity.
 A recheck is the chain Recheck concepts whose code changed → Mark concepts still accurate. An
 edit that changes an automation's Do block asks this Mac to allow it again. A recheck needs the
 folder to be in a Git repository; outside one the builder says so and cannot save. Each run first asks Git whether it may commit: with no commit yet, a
-detached `HEAD`, a merge, rebase, cherry-pick, revert or bisect in progress, or the remote's
-recorded default branch checked out, it holds with no agent turn, and the run says which of
-these it was and what to do (`failures.git-*`), never Git's own words. With no remote, or none
-recorded, it commits on the checked-out branch. It then takes the concepts whose cited code
+detached `HEAD`, a merge, rebase, cherry-pick, revert or bisect in progress, it holds with no agent turn, and the run says which of
+these it was and what to do (`failures.git-*`), never Git's own words. With the remote's
+recorded default branch checked out it commits on the local branch `atlas/recheck`, without a
+checkout ([`change-briefing.md`](change-briefing.md)); with no remote, or none
+recorded, on the checked-out branch. It then takes the concepts whose cited code
 changed after their document (the rule `validate_vault` uses, every kind), longest-waiting
 document first, up to its "Concepts per run" (1 to 25, default 10) and 200 kB of documents
 and diffs; the rest wait for the next run. Cited files are looked for where Review looks for them: in
@@ -234,7 +235,9 @@ does to a stale page, and its cap. `rounds.json` travels with the folder, so a c
 arrive with a round switched on; such a round, or one the folder changed since, shows
 "Off on this Mac" on its row and, in a full-width strip always open under that row, its whole
 definition in words and one press that allows it; Run now waits until then. A recheck is the
-exception above: a folder cannot hand this Mac a schedule that commits. Saving,
+exception above: a folder cannot hand this Mac a schedule that commits. One allowed here before Atlas came to do
+more in a recheck is off until it is allowed again, and its strip says what is new (`isAllowedForLess`,
+`src/entities/library-round/model/round-record.ts`). Saving,
 editing or resuming a schedule here allows it, pausing keeps the allowance, and removing
 forgets it.
 

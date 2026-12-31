@@ -33,6 +33,7 @@ import {
   isMappingActive,
   isRunActive,
   isScheduledActive,
+  stageOf,
   turnScreen,
   isTurnActive,
   libraryRingRun,
@@ -496,9 +497,16 @@ function useRailWorkRuns(): { rail: RailWorkRun[]; meaningRunId: number | null }
     let libraryWaiting = false;
     let libraryUnseen = 0;
     const screens = { unverified: { running: false, waiting: false, unseen: 0 }, organization: { running: false, waiting: false, unseen: 0 }, measures: { running: false, waiting: false, unseen: 0 }, flow: { running: false, waiting: false, unseen: 0 }, deliverables: { running: false, waiting: false, unseen: 0 } };
+    /** What an agent reads for Review rings the same tile as a turn of its Unverified tab. */
+    const review = screens.unverified;
     for (const entry of snapshot.runs.values()) {
       if (entry.run.folder !== folder) continue;
       const screen = entry.kind === "turn" ? turnScreen(entry.run) : "library";
+      if (entry.kind === "scheduled" && stageOf(entry.run) === "review") {
+        if (isScheduledActive(entry.run)) review.running = true;
+        else if (entry.run.unseen) review.unseen += 1;
+        continue;
+      }
       if (entry.kind === "turn" && screen !== "library") {
         const seat = screens[screen];
         if (entry.run.phase === "asking") seat.waiting = true;

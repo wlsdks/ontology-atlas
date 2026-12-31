@@ -73,7 +73,7 @@ describe('a recheck run', () => {
   it.each([
     [{ reason: 'git' as const, detail: 'no name or email for commits' }, `Not undone. ${enMessages.failures['git-identity-asked']}`],
     [{ reason: 'git' as const, detail: "a signing program this repository's own config names" }, `Not undone. ${enMessages.failures['git-repository-signer']}`],
-    [{ reason: 'branch' as const, detail: 'main' }, "Not undone: main is the remote's default branch"],
+    [{ reason: 'branch' as const, detail: 'main' }, "Not undone: the checks of this run are already merged into main"],
   ])('says why Git can make no commit for an undo: %o', async (hold, sentence) => {
     const onUndo = vi.fn(async () => ({ outcome: 'held' as const, undone: [], skipped: [], detail: null, hold }));
     render(withIntl(<RecheckResults entry={RUN} recheck={RECHECK} ledger={[RUN]} onUndo={onUndo} />));

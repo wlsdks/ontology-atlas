@@ -2,6 +2,9 @@ import { useId, useMemo, useRef } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { HistoryCutNote, type MapEvidenceAvailability } from '@/features/vault-ontology';
 import { useVaultSessionIdentityScope } from '@/entities/vault-session';
+import type { SchedulesRunnerValue } from '@/features/library-rounds';
+import { nameOfProgram } from '@/shared/lib/agent-chat/talk/talk-program';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { cn } from '@/shared/lib/cn';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { FOLDED_AWAY, type FoldedList } from '@/shared/lib/navigation/use-folded-list';
@@ -14,9 +17,14 @@ import { MAP_CHECK_REASONS, type RecheckGroup } from '../../model/recheck';
 import { staleParts } from '../../model/recheck-triage';
 import type { RecheckBoard } from '../../model/use-recheck-board';
 import { isWholeReading, type RecheckReading } from '../../model/use-recheck';
+import type { AgentReading } from '../../model/use-agent-readings';
 import { useReadBeside } from '../../model/use-read-beside';
 import type { ReviewQueue } from '../../model/use-review-queue';
-import { asksNow, isListUnread } from './asks-now';
+import { AsideLine } from './agent/AsideLine';
+import { ConfirmedList } from './agent/ConfirmedList';
+import { ConfirmedPane } from './agent/ConfirmedPane';
+import { HandOverCard } from './agent/HandOverCard';
+import { fillsPage, isListUnread, waitsForAgent } from './asks-now';
 import { CheckGroupList } from './CheckGroupList';
 import { LeftOut, MapCheckFindings } from './MapCheckFindings';
 import { PressReceipts } from './PressReceipts';
@@ -33,10 +41,12 @@ type CheckGroup = RecheckGroup & { reason: 'names-gone' | 'area-behind' };
 const isCheckGroup = (group: RecheckGroup): group is CheckGroup => MAP_CHECK_REASONS.has(group.reason);
 
 /** Review's first tab: what waits, beside the document or the code the chosen one is asked about. */
-export function RecheckSection({ reading, board, queue, addressedRead, list, listId, onOpenFolder, onSeeMerged }: {
+export function RecheckSection({ reading, board, queue, agent, runner, addressedRead, list, listId, onOpenFolder, onSeeMerged }: {
   reading: RecheckReading;
   board: RecheckBoard;
   queue: ReviewQueue;
+  agent: AgentReading;
+  runner: SchedulesRunnerValue | null;
   /** The document the address reads in place of the asked one. */
   addressedRead?: string;
   /** Which of the list and the question a narrow page shows; its button stands in the page's header. */
@@ -47,6 +57,7 @@ export function RecheckSection({ reading, board, queue, addressedRead, list, lis
   onSeeMerged: () => void;
 }) {
   const t = useTranslations('changeBriefing.recheck');
+  const review = useTranslations('changeBriefing.review');
   const codeFolder = useTranslations('codeFolder');
   const locale = useLocale();
   const headingId = useId();
@@ -58,8 +69,18 @@ export function RecheckSection({ reading, board, queue, addressedRead, list, lis
   const { triage, settled } = board;
   const beside = useReadBeside(queue.question, addressedRead);
   const askedKey = queue.question?.key;
+  const [seen, setSeen] = useArrivalMemory<string | null>(`${folder}:review-confirmed`, null);
+  const [isConfirmedOpen, setConfirmedOpen] = useArrivalMemory(`${folder}:review-confirmed-open`, false);
+  const { confirmed } = agent;
+  const shown = confirmed.find(({ concept }) => concept.slug === seen) ?? null;
   /** The row of the question on screen returns to its own document. */
-  const listed = useMemo(() => ({ ...queue, choose: (key: string) => (key === askedKey && beside.doc ? beside.leave() : queue.choose(key)) }), [askedKey, beside, queue]);
+  const listed = useMemo(() => ({ ...queue, choose: (key: string) => {
+    setSeen(null);
+    if (key === askedKey && beside.doc) beside.leave();
+    else queue.choose(key);
+  } }), [askedKey, beside, queue, setSeen]);
+  /** Beside one the agent confirmed, no question is on screen. */
+  const drawn = shown ? { ...listed, question: null } : listed;
   const busy = reading.reading || board.readingCauses;
   const unmeasured = unreached.length > 0 ? undefined : UNMEASURED[availability];
   const remaining = triage.total;
@@ -93,7 +114,7 @@ export function RecheckSection({ reading, board, queue, addressedRead, list, lis
     </div> : null}
     <HistoryCutNote untold={untold} className="max-w-[72ch] text-body text-[color:var(--color-text-secondary)] [word-break:keep-all]" />
   </>;
-  if (asksNow(reading, board, queue)) {
+  if (fillsPage(reading, board, queue, agent)) {
     const enter = () => {
       list.showContent();
       intent.focus(() => pane.current?.querySelector<HTMLElement>('[data-asked]'), { preventScroll: true });
@@ -102,16 +123,35 @@ export function RecheckSection({ reading, board, queue, addressedRead, list, lis
       <h2 id={headingId} className="sr-only">{t('title')}</h2>
       <div id={listId} onClickCapture={list.onClickCapture} className={cn('flex w-77 flex-none flex-col px-2 @max-fold/page:w-auto @max-fold/page:flex-1 @max-fold/page:px-7', !list.isShown && FOLDED_AWAY)}>
         <div ref={listScroll} className="atlas-scroll-quiet min-h-0 flex-1 overflow-y-auto pt-3">
+          {runner && board.canWrite ? <div className="px-1 pb-4 empty:hidden"><HandOverCard runner={runner} waiting={waitsForAgent(queue, board).length} hold={board.hold} cutShort={agent.cutShort} /></div> : null}
           <div className="space-y-4 px-3 pb-4 empty:hidden">{notices}</div>
-          <ReviewList queue={listed} areaOf={board.areaOf} heightsKey={`${folder}:review-list`} onEnter={enter} />
+          <ReviewList queue={drawn} heightsKey={`${folder}:review-list`} onEnter={enter} />
+          <ConfirmedList confirmed={confirmed} chosen={shown?.concept.slug ?? null} isOpen={isConfirmedOpen} onOpen={setConfirmedOpen} onChoose={(slug) => {
+            setSeen(slug);
+            list.showContent();
+          }} />
           {mapCheck?.found.state === 'ready' ? <div className="space-y-4 px-3 pt-6 pb-4">
             <div className="space-y-1 text-label text-[color:var(--color-text-tertiary)] empty:hidden"><LeftOut found={mapCheck.found} /></div>
             {groups}
           </div> : null}
         </div>
+        <AsideLine aside={board.aside} />
         <ReviewFoot availability={unmeasured === undefined ? null : availability as 'no-paths' | 'unreadable'} mapCheck={mapCheck} onOpenFolder={onOpenFolder} />
       </div>
-      <Area ref={pane} left="fold" right="sheet" className={cn('flex-1', list.isShown && FOLDED_AWAY)}><QuestionPane queue={queue} board={board} beside={beside} /></Area>
+      <Area ref={pane} left="fold" right="sheet" className={cn('flex-1', list.isShown && FOLDED_AWAY)}>
+        {shown && runner ? <ConfirmedPane key={shown.concept.slug} reading={shown} aside={board.aside} scrollKey={`${folder}:review-confirmed:${shown.concept.slug}`} onUndo={runner.undoRecheck} onUndone={listed.choose} onRead={setSeen}
+          onNext={confirmed.length > 1 ? () => setSeen(confirmed[(confirmed.indexOf(shown) + 1) % confirmed.length]!.concept.slug) : null} />
+          : queue.question ? <QuestionPane queue={queue} board={board} beside={beside} />
+          : <div data-testid="review-nothing-left" className="flex h-full flex-col justify-center gap-6 px-8">
+            <p className="text-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [word-break:keep-all]">{busy || agent.handover ? review('nothingYet') : confirmed.length > 0 ? review('confirmed.all', { agent: nameOfProgram('claude-code'), count: confirmed.length }) : t('allSettled')}</p>
+            <div className="max-w-sm empty:hidden"><PressReceipts board={board} onUndone={queue.choose} /></div>
+            {busy || agent.handover ? null : confirmed.length > 0 ? <Button variant="outline" size="md" data-testid="review-confirmed-look" className="self-start" onClick={() => {
+              setConfirmedOpen(true);
+              setSeen(confirmed[0]!.concept.slug);
+            }}>{review('confirmed.look')}</Button>
+              : <Button variant="outline" size="md" className="self-start" onClick={onSeeMerged}>{t('seeMerged')}</Button>}
+          </div>}
+      </Area>
     </section>;
   }
   const findings = mapCheck ? <MapCheckFindings mapCheck={mapCheck}>{groups}</MapCheckFindings> : null;
@@ -120,6 +160,7 @@ export function RecheckSection({ reading, board, queue, addressedRead, list, lis
       : <h2 id={headingId} className="sr-only">{t('title')}</h2>}
     {notices}
     {allSettled ? <div className="max-w-sm"><PressReceipts board={board} onUndone={queue.choose} /></div> : null}
+    <div className="max-w-sm empty:hidden"><AsideLine aside={board.aside} /></div>
     {allSettled ? <Button variant="outline" size="md" data-testid="recheck-see-merged" className="self-start" onClick={onSeeMerged}>{t('seeMerged')}</Button> : null}
     {nothingIsDue ? <p data-testid="recheck-empty" className="text-body text-[color:var(--color-text-secondary)]">{t('empty')}</p> : null}
     {unmeasured ? <div data-testid="recheck-unmeasured" className="flex items-center gap-6">

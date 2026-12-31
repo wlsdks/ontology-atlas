@@ -120,5 +120,12 @@
     "showMore": "Show more",
     "mappedShort": "{percent, number}% mapped"
   },
-  "railRunningPercent": "{destination}: {percent, number}% done"
+  "railRunningPercent": "{destination}: {percent, number}% done",
+  "review": {
+    "name": "Reading for Review",
+    "open": "Open Review",
+    "endedTitle": "{count, plural, =0 {Nothing left to review} one {# left for you to review} other {# left for you to review}}",
+    "endedBody": "{count, plural, one {An agent read # description.} other {An agent read # descriptions.}} The rest had nothing wrong after the change.",
+    "failedBody": "Review says why. What was read by then is kept."
+  }
 }

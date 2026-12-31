@@ -36,7 +36,7 @@ const DOC = [
 const reply = (answers: unknown) => `Checked.\n\n\`\`\`json\n${JSON.stringify({ answers })}\n\`\`\`\n`;
 
 function concept(slug: string, overrides: Partial<TakenConcept> = {}): TakenConcept {
-  return { slug, path: `${slug}.md`, text: DOC, files: [{ path: 'src/pay.ts', cut: false }], basis: `c1 src/pay.ts@c2`, read: new Set(), ...overrides };
+  return { slug, path: `${slug}.md`, text: DOC, files: [{ path: 'src/pay.ts', cut: false }], basis: `c1 src/pay.ts@c2`, source: null, comparedFrom: 'c1', read: new Set(), ...overrides };
 }
 
 describe('reading the reply', () => {

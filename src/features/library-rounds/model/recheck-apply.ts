@@ -2,10 +2,13 @@ import type { RecheckConcept } from '@/entities/library-round';
 import { cutText } from '@/shared/lib/cut-text';
 import { markEvidenceChecked } from '@/shared/lib/vault-folder/native-vault/tauri-vault-edit';
 
+import { lastJsonBlock } from './last-json-block';
+import { acceptableEdits, type ProposedEdit } from './recheck-edits';
+
 /**
  * What Atlas does with a recheck agent's reply. The agent holds no write tool; this decides what
  * a run changes: one `evidence_checked` line in each document the reply calls still accurate, and
- * nothing else. The document always comes from the run's own list, never from the reply.
+ * nothing else. A correction it proposes is kept for a person to accept. The document always comes from the run's own list, never from the reply.
  */
 
 const REASON_MAX_CHARS = 400;
@@ -18,6 +21,8 @@ export interface TakenConcept {
   text: string;
   files: readonly { path: string; cut: boolean }[];
   basis: string;
+  source: string | null;
+  comparedFrom: string | null;
   /** The files of its own repository the agent read. */
   read: ReadonlySet<string>;
 }
@@ -29,6 +34,8 @@ export interface RecheckAnswer {
   verdict: RecheckVerdict;
   reason: string;
   passage: string;
+  /** As the reply wrote them, not yet held against the document. */
+  edits?: unknown;
 }
 
 const VERDICTS: readonly RecheckVerdict[] = ['accurate', 'outdated', 'unsure'];
@@ -41,22 +48,12 @@ const cut = (value: unknown) => (typeof value === 'string' ? cutText(value.trim(
  * or no slug is dropped, so its concept reads as unanswered.
  */
 export function parseRecheckReply(reply: string | null): RecheckAnswer[] | null {
-  if (!reply) return null;
-  const blocks = [...reply.matchAll(/```(?:json)?[ \t]*\r?\n([\s\S]*?)```/g)];
-  const last = blocks.at(-1)?.[1];
-  if (last === undefined) return null;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(last);
-  } catch {
-    return null;
-  }
-  const answers = (parsed as { answers?: unknown } | null)?.answers;
+  const answers = lastJsonBlock(reply)?.answers;
   if (!Array.isArray(answers)) return null;
   return answers.flatMap((answer): RecheckAnswer[] => {
     const item = answer as Record<string, unknown> | null;
     if (!item || typeof item.slug !== 'string' || !VERDICTS.includes(item.verdict as RecheckVerdict)) return [];
-    return [{ slug: item.slug.trim(), verdict: item.verdict as RecheckVerdict, reason: cut(item.reason), passage: cut(item.passage) }];
+    return [{ slug: item.slug.trim(), verdict: item.verdict as RecheckVerdict, reason: cut(item.reason), passage: cut(item.passage), ...(item.edits === undefined ? {} : { edits: item.edits }) }];
   });
 }
 
@@ -64,6 +61,8 @@ export interface RecheckApplied {
   /** Documents to write, each differing from what the run read by the mark alone. */
   marks: { path: string; before: string; after: string }[];
   concepts: RecheckConcept[];
+  /** The corrections proposed for concepts called outdated, which nobody has checked yet. */
+  corrections: { concept: RecheckConcept; edits: ProposedEdit[] }[];
   /** Answers naming a concept outside the run. */
   ignored: number;
 }
@@ -97,14 +96,20 @@ export async function applyRecheckReply({
   for (const slug of conflicting) bySlug.delete(slug);
   const marks: RecheckApplied['marks'] = [];
   const concepts: RecheckConcept[] = [];
+  const corrections: RecheckApplied['corrections'] = [];
   for (const concept of taken) concepts.push(await settle(concept));
-  return { marks, concepts, ignored };
+  return { marks, concepts, corrections, ignored };
 
   async function settle(concept: TakenConcept): Promise<RecheckConcept> {
-    const base = { slug: concept.slug, path: concept.path, files: concept.files.map((file) => file.path), basis: concept.basis };
+    const base = { slug: concept.slug, path: concept.path, files: concept.files.map((file) => file.path), basis: concept.basis, ...(concept.source === null ? {} : { source: concept.source }), ...(concept.comparedFrom === null ? {} : { comparedFrom: concept.comparedFrom }) };
     const answer = bySlug.get(concept.slug);
     if (!answer) return { ...base, outcome: 'left', leftReason: 'no-answer' };
-    if (answer.verdict === 'outdated') return withText({ ...base, outcome: 'outdated' }, answer);
+    if (answer.verdict === 'outdated') {
+      const outdated = withText({ ...base, outcome: 'outdated' }, answer);
+      const edits = acceptableEdits(concept.text, answer.edits);
+      if (edits.length > 0) corrections.push({ concept: outdated, edits });
+      return outdated;
+    }
     if (answer.verdict === 'unsure') return withText({ ...base, outcome: 'left', leftReason: 'cannot-tell' }, answer);
     const unread = concept.files.find((file) => file.cut && !concept.read.has(file.path));
     if (unread) return { ...base, outcome: 'left', leftReason: 'cut-unread', leftPath: unread.path };
@@ -117,7 +122,7 @@ export async function applyRecheckReply({
     const { after } = marked;
     if (after === null) return { ...base, outcome: 'left' };
     marks.push({ path: concept.path, before: concept.text, after });
-    return { ...base, outcome: 'accurate' };
+    return withText({ ...base, outcome: 'accurate' }, { ...answer, passage: '' });
   }
 }
 

@@ -45,6 +45,19 @@ describe("unallowedRoundIds", () => {
     expect([...unallowedRoundIds([schedule!], other, "/vault").notAllowedHere]).toEqual(["nightly"]);
   });
 
+  it("lets a recheck be allowed again only where Atlas does more in it, never where the folder changed it", () => {
+    const recheck = { ...round("nightly", "a"), kind: "recheck" as const };
+    const before = roundFingerprint(recheck).replace('"v":2', '"v":1');
+    const ids = (allowed: string) => {
+      const { notAllowedHere, changedSinceAllowed } = unallowedRoundIds([recheck], approvalsFor({ nightly: allowed }), "/vault");
+      return [[...notAllowedHere], [...changedSinceAllowed]];
+    };
+    expect(ids(roundFingerprint(recheck))).toEqual([[], []]);
+    expect(ids(before)).toEqual([["nightly"], ["nightly"]]);
+    expect(ids(before.replace('"query":"a"', '"query":"b"'))).toEqual([["nightly"], []]);
+    expect([...unallowedRoundIds([recheck], approvalsFor({}), "/vault").changedSinceAllowed]).toEqual([]);
+  });
+
   it("returns one shared empty set while every round is allowed", () => {
     const only = round("ok", "a");
     const approvals = approvalsFor({ ok: roundFingerprint(only) });

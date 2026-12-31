@@ -1042,6 +1042,27 @@ written_by = ["marked_in_use"]
 kind = "scratch"
 
 [[file]]
+place = "scratch"
+path = "atlas-recheck-<name>/message"
+owner = "document_recheck::recheck::aside::commit"
+written_by = ["Making::land", "Apart::commit"]
+kind = "scratch"
+
+[[file]]
+place = "scratch"
+path = "atlas-recheck-<name>/<side>"
+owner = "document_recheck::recheck::aside::corrections"
+written_by = ["merged"]
+kind = "scratch"
+
+[[file]]
+place = "scratch"
+path = "atlas-recheck-<name>/tree/<path>"
+owner = "document_recheck::recheck::aside::commit"
+written_by = ["Apart::lay_out"]
+kind = "scratch"
+
+[[file]]
 place = "repository"
 path = "tickets/T-<number>.md"
 owner = "work_tickets::store"

@@ -11,7 +11,7 @@ import { CODING_AGENT_ANSWERER, dockAnswererPreference } from "@/shared/lib/llm-
 import { subscribeAgentChatIntent } from "@/shared/lib/agent-chat/agent-chat-intent";
 import { useOpenWhereWaiting } from "@/shared/lib/agent-chat/open-where-waiting";
 import { directProviderOf } from "@/shared/ui/agent-dock/answerer-picker";
-import { agentChatDoor, keyBranchYieldsToRuntime, talkOpenPreference, useAppTalk, useTalkScreen, useVaultServers, type AnswererFocusRequest, type FolderCounts, type TalkOffer } from "@/widgets/agent-talk-panel";
+import { agentChatDoor, keyBranchYieldsToRuntime, talkOpenPreference, useAppTalk, useTalkScreen, useVaultServers, type AnswererFocusRequest, type FolderCounts, type TalkOffer, type VaultAgentPrefill } from "@/widgets/agent-talk-panel";
 
 import { isOrganizationFolder } from "@/shared/lib/vault-folder/folder-contents";
 import { tellSession } from "../agent/tell-session";
@@ -50,6 +50,7 @@ export function usePageTalk({ corner, listsRequests, page, isScreenOnShow }: Pag
   const [answererFocus, setAnswererFocus] = useState<AnswererFocusRequest | null>(null);
   const [entries, setEntries] = useState(0);
   const [frame, setFrame] = useState<TurnFrame | null>(null);
+  const [prefill, setPrefill] = useState<(VaultAgentPrefill & { folder: string | null }) | null>(null);
   const turns = useToldTurns({ folder, vault, runtimeId: agentRuntimeId, frame, setFrame });
 
   const doorInput = { hasRuntime: agentChatUsesRuntime, runtimeOpen: talkPanelOpen, keyOpen: vaultAgentOpen, hasAskIntent: false };
@@ -101,9 +102,17 @@ export function usePageTalk({ corner, listsRequests, page, isScreenOnShow }: Pag
     enter();
   }, [chooseAgentRuntime, enter, folder, keptProvider, replaceBuiltIn, seatDockOn, setAgentOpeningRequest]);
 
-  // A page that asks for one agent's talk gets it here. A request with words, or for whichever agent is ready, is the map's.
-  const { codingAgentAnswerers, builtInAtWork } = answerer;
-  useEffect(() => subscribeAgentChatIntent((runtimeId, prompt) => {
+  // A page that asks for one agent's talk gets it here, and so does a draft about this folder. Any other request with words, or for whichever agent is ready, is the map's.
+  const { codingAgentAnswerers, codingAgentReady, builtInAtWork } = answerer;
+  useEffect(() => subscribeAgentChatIntent((runtimeId, prompt, vaultRoot, mode) => {
+    if (mode === "draft" && prompt !== null && runtimeId === null && vaultRoot === folder && agentRuntimeId !== null && codingAgentReady && !builtInAtWork && isScreenOnShow()) {
+      setPrefill({ text: prompt, nonce: Date.now(), folder });
+      chooseAnswerer(`${RUNTIME_VALUE_PREFIX}${agentRuntimeId}`);
+      talkOpenPreference.write(true);
+      setAnswererFocus(null);
+      setEntries((count) => count + 1);
+      return true;
+    }
     if (prompt !== null || builtInAtWork || !isScreenOnShow() || !codingAgentAnswerers.some(({ id }) => id === runtimeId)) return false;
     chooseAnswerer(`${RUNTIME_VALUE_PREFIX}${runtimeId}`);
     talkOpenPreference.write(true);
@@ -111,7 +120,7 @@ export function usePageTalk({ corner, listsRequests, page, isScreenOnShow }: Pag
     setAnswererFocus(null);
     setEntries((count) => count + 1);
     return true;
-  }), [builtInAtWork, chooseAnswerer, codingAgentAnswerers, isScreenOnShow]);
+  }), [agentRuntimeId, builtInAtWork, chooseAnswerer, codingAgentAnswerers, codingAgentReady, folder, isScreenOnShow]);
 
   const navigate = useNavigate({ from: "/$locale" });
   const onSelect = useCallback((id: string) => void navigate({ ...DESTINATION_ADDRESS.map, search: { p: id } }), [navigate]);
@@ -143,7 +152,7 @@ export function usePageTalk({ corner, listsRequests, page, isScreenOnShow }: Pag
   useTalkScreen({
     folder, vault: offered, insight, door: DESTINATION_ADDRESS.map, isScreenOnShow,
     chosenConcept: null, chosenRelation: null, suggestions: NO_SUGGESTIONS, knownSlugs, knownRelations: undefined, screenContext: NOTHING_CHOSEN,
-    prefill: null, askPrefill: null, presentation: null, basis: null,
+    prefill: prefill?.folder === folder ? prefill : null, askPrefill: null, presentation: null, basis: null,
     usesRuntime: agentChatUsesRuntime, directProvider, localEndpoint: answerer.localEndpoint,
     directAnswerers: answerer.directAnswerers, codingAgentAnswerers: answerer.codingAgentAnswerers, chooseAnswerer, answererFocus,
     returnedOnItsOwn: true, putAway: false, close, hasEntered, enter, entries,

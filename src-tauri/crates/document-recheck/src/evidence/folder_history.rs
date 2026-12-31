@@ -4,6 +4,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use confined_files::{FileStamp, now_nanoseconds};
 use folder_answers::evidence::{CodeFacts, CodeSource, GitFacts};
@@ -16,8 +17,11 @@ use vault_validation::{CodeBaselines, EvidencePair, PathChange, is_same_code};
 
 use super::super::code_sources::CodeSources;
 use super::super::kept_dates::{DatesUnder, KeptDates, Walk};
+use super::super::recheck::aside::{answers_here, as_one_name};
 use super::super::repo::{repository_around, text_of, vault_pathspec};
 use super::super::runner::hardened_repository;
+use super::answered_aside::Answered;
+use super::checked_code::{Asked, Dated};
 use super::text::read_text_pairs;
 use super::{EvidencePlaces, MAX_ASKED_PATHS, PathLastChange, WorkingFiles, is_document};
 use atlas_contract::coded_error::coded;
@@ -207,7 +211,10 @@ fn follow_moved(
 
 /// The paths under the folder that differ from the last commit, or may: one Git could not compare
 /// has no date a commit can vouch for. `None` when Git could not say.
-fn uncommitted_documents(places: &EvidencePlaces, root: &str) -> Option<HashSet<String>> {
+pub(super) fn uncommitted_documents(
+    places: &EvidencePlaces,
+    root: &str,
+) -> Option<HashSet<String>> {
     let vault_dir = GrantedVault::named_or_code(root).ok()?;
     let pathspec = vault_pathspec(&places.repo_root, &vault_dir);
     let read = get_folder_changes(&places.repo_root, &pathspec).ok()?;
@@ -222,6 +229,12 @@ fn uncommitted_documents(places: &EvidencePlaces, root: &str) -> Option<HashSet<
     let changed = read.rows.iter().map(|row| &row.path);
     let differing = changed.chain(&read.uncompared);
     Some(differing.filter_map(|path| below(path)).collect())
+}
+
+/// A cited path as Git's names are compared with it.
+fn one_name(cited: &str) -> Option<String> {
+    let path = RepoPath::new(cited)?;
+    Some(as_one_name(path.as_str()).into_owned())
 }
 
 impl EvidencePlaces {
@@ -248,6 +261,7 @@ impl EvidencePlaces {
                         .as_ref()
                         .map(|commit| commit.commit.as_str().to_string()),
                     later_names: Vec::new(),
+                    differs_from_check: None,
                 };
                 facts.documents.insert(path.key.clone(), change);
             } else {
@@ -280,6 +294,7 @@ impl From<PathLastChange> for PathChange {
             last_changed_at: change.last_changed_at,
             last_commit: change.last_commit,
             later_names: Vec::new(),
+            differs_from_check: None,
         }
     }
 }
@@ -310,7 +325,8 @@ impl FolderHistory {
 
     /// Dates `documents`, paths under the granted folder `root`, and `cited`: per source, the paths
     /// cited in it. The first source is the repository around `root`. `None` when history moved under
-    /// every attempt. Fails for a folder in no repository and a computer without Git.
+    /// every attempt. Fails for a folder in no repository and a computer without Git. The code around
+    /// a document is judged against its last check, where that is known.
     pub fn read(
         kept: &KeptDates,
         root: &Path,
@@ -326,6 +342,7 @@ impl FolderHistory {
         else {
             return Ok(None);
         };
+        read.compare_with_checks(kept, root)?;
         for (source, paths) in cited {
             let Some((code, history)) = connected_history(kept, source, &paths, &read.facts)?
             else {
@@ -337,14 +354,90 @@ impl FolderHistory {
         Ok(Some(read))
     }
 
-    /// [`Self::read`] for the notes alone, whatever code they cite.
+    /// When the notes themselves last changed, whatever code they cite and whatever was answered aside.
     pub fn of_notes(
         kept: &KeptDates,
         root: &Path,
         documents: &[String],
     ) -> Result<Option<Self>, String> {
         let around = CodeSources::around(&repository_around(root)?);
-        Self::read(kept, root, documents, vec![(around, Vec::new())])
+        folder_history_by(kept, root, documents, (around, &[]), &walk_dates)
+    }
+
+    /// Dates each document answered aside by its answer, and has the code of each document whose last
+    /// check is known as a commit compared with that commit.
+    fn compare_with_checks(&mut self, kept: &KeptDates, root: &Path) -> Result<(), String> {
+        let (Some(Some(around)), Some(code)) = (self.code.first(), self.facts.code.first()) else {
+            return Ok(());
+        };
+        let (top, history) = (&around.repo_root, around.history);
+        let vault = GrantedVault::named_or_code(text_of(root)?)?;
+        let places = EvidencePlaces::around(top.clone(), &vault);
+        let (Some(folder), Some(history), Some(uncommitted)) = (
+            places.vault.clone(),
+            history,
+            self.facts.uncommitted.as_ref(),
+        ) else {
+            return Ok(());
+        };
+        let answered = Answered::of(top, &vault, answers_here(top), Some(uncommitted));
+        let documents = self.facts.documents.iter();
+        let dated = documents.filter_map(|(name, change)| {
+            let path = places.document(name)?.resolved;
+            let dated_by = CommitId::new(change.last_commit.as_deref()?)?;
+            let is_as_committed = !uncommitted.contains(folder.below(&path)?);
+            let path = as_one_name(path.as_str()).into_owned();
+            is_as_committed.then_some((name, Dated { path, dated_by }))
+        });
+        let dated: HashMap<&String, Dated> = dated.collect();
+        let cited = code.cited.iter().flat_map(|(path, change)| {
+            let now = change.later_names.iter();
+            std::iter::once(path).chain(now)
+        });
+        let cited: HashSet<String> = cited.filter_map(|path| one_name(path)).collect();
+        let compared = kept.with_checks(history, |head, checks| {
+            let asked = Asked {
+                top,
+                head,
+                vault: &folder,
+            };
+            checks.read_marks(asked, dated.values())?;
+            let checked = self.facts.documents.keys().filter_map(|name| {
+                let answer = answered.of_path(name);
+                let commit = match answer {
+                    Some(answer) => CommitId::new(&answer.commit)?,
+                    None => checks.checked_at(&dated.get(name)?.path)?.clone(),
+                };
+                Some((name.clone(), commit, answer.cloned()))
+            });
+            let checked: Vec<_> = checked.collect();
+            let commits = checked.iter().map(|(_, commit, _)| commit.clone());
+            checks.read_since(asked, &commits.collect(), cited)?;
+            let compared = checked.into_iter().map(|(name, commit, answer)| {
+                let since = checks.since(&commit).map(Arc::clone);
+                (name, commit, answer, since)
+            });
+            Ok::<Vec<_>, String>(compared.collect())
+        });
+        let compared = match compared {
+            None => return Ok(()),
+            Some(compared) => compared.inspect_err(|error| {
+                log::warn!("the code since the last checks could not be read: {error}");
+            }),
+        };
+        for (name, commit, answer, since) in compared.unwrap_or_default() {
+            let Some(change) = self.facts.documents.get_mut(&name) else {
+                continue;
+            };
+            if let Some(answer) = &answer {
+                change.last_changed_at = Some(answer.committed_at.clone());
+            }
+            if answer.is_some() || since.is_some() {
+                change.last_commit = Some(commit.as_str().to_string());
+                change.differs_from_check = since;
+            }
+        }
+        Ok(())
     }
 
     /// Per source, the `moved` pairs whose file differs only in comments, imports or layout from

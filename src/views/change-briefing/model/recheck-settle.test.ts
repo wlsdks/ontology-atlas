@@ -99,7 +99,7 @@ describe('Still true on Recheck', () => {
   it('commits nothing when no document can be read, and does not call that a refusal', async () => {
     const { bridge, calls } = folder({ 'capabilities/pay.md': text('pay') });
     bridge.read = () => Promise.reject(new Error('read refused'));
-    expect(await settleStillTrue(bridge, [target('pay')], 'p')).toEqual({ kind: 'edited', edited: [], uncommitted: [], unmarkable: [], unread: ['pay'], moved: [], offBranch: [] });
+    expect(await settleStillTrue(bridge, [target('pay')], 'p')).toEqual({ kind: 'edited', edited: [], uncommitted: [], unmarkable: [], unread: ['pay'], moved: [], offBranch: [], awaitsMerge: [] });
     expect(calls).toHaveLength(0);
   });
 
@@ -124,7 +124,7 @@ describe('Still true on Recheck', () => {
 
   it('leaves a document whose frontmatter cannot take the line alone', async () => {
     const { bridge, calls } = folder({ 'capabilities/pay.md': 'No frontmatter here.\n' });
-    expect(await settleStillTrue(bridge, [target('pay')], 'p')).toEqual({ kind: 'edited', edited: [], uncommitted: [], unmarkable: ['pay'], unread: [], moved: [], offBranch: [] });
+    expect(await settleStillTrue(bridge, [target('pay')], 'p')).toEqual({ kind: 'edited', edited: [], uncommitted: [], unmarkable: ['pay'], unread: [], moved: [], offBranch: [], awaitsMerge: [] });
     expect(calls).toHaveLength(0);
   });
 

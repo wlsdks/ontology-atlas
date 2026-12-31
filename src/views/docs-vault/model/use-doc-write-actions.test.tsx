@@ -73,7 +73,6 @@ const saveTextFile = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('@/shared/ui', () => ({ useToast: () => toast }));
 vi.mock('@/features/save-text-file', () => ({ useSaveTextFile: () => saveTextFile }));
 vi.mock('@/widgets/docs-vault', async () => ({
-  bodyStartOffset: (await import('@/widgets/docs-vault/lib/editor/editor-text-edit')).bodyStartOffset,
   pushRecentDoc: vi.fn(),
   moveEditorDraft: vi.fn(async () => {}),
 }));
