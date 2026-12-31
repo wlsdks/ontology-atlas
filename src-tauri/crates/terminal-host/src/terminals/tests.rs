@@ -1565,7 +1565,7 @@ fn claude_code_can_be_paused_each_time_whichever_way_it_was_started() {
             let refuses = if way.contains("begun") { "exit 1" } else { ":" };
             desk.program(
                 "claude",
-                &format!("#!/bin/bash\n[ \"$1\" = --resume ] && {refuses}\necho \"$1\" >> starts\nn=0\ntrap 'n=$((n+1)); echo back $n' CONT\necho at work\nwhile [ $n -lt 3 ]; do sleep 0.05; done\nexit 7\n"),
+                &format!("#!/bin/bash\n[ \"$1\" = --resume ] && {refuses}\necho \"$1\" >> starts\nn=0\ntrap 'n=$((n+1)); echo back $n' CONT\necho at work\nwhile [ ! -e finished ]; do sleep 0.05; done\nexit 7\n"),
             );
             let id = desk.open(Program::Talk(&ClaudeCode, start));
             let screen = desk.watch(&id);
@@ -1594,6 +1594,7 @@ fn claude_code_can_be_paused_each_time_whichever_way_it_was_started() {
                 desk.run(&id, "exit");
                 screen.wait_for(&format!("back {time}\r\n"));
                 if time == 3 {
+                    fs::write(desk.work().join("finished"), "").unwrap();
                     until(
                         "its end",
                         || agent() == Some(Agent::Left(7)),
