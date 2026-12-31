@@ -1222,13 +1222,15 @@ fn a_full_house_refuses_a_start_and_one_that_fills_meanwhile_keeps_the_folder() 
         .map(|_| {
             let folder = &desk.root;
             let account = None;
-            terminals::open_shell(
+            let shell = terminals::open_shell(
                 &agent_programs::ClaudeCode,
                 &desk.work.host,
                 At { folder, account },
                 SIZE,
             )
-            .unwrap()
+            .unwrap();
+            desk.work.host.write(&shell, "\r").unwrap();
+            shell
         })
         .collect();
     let before = desk.all_there_is();

@@ -164,6 +164,13 @@ impl Desk {
     }
 
     /// Opens a shell and waits for its prompt.
+    /// One in which a line was entered.
+    fn used_shell(&self) -> String {
+        let id = self.open(Program::Shell);
+        self.terminals.write(&id, "\r").unwrap();
+        id
+    }
+
     fn shell(&self) -> (String, Screen) {
         let id = self.open(Program::Shell);
         let screen = self.watch(&id);
@@ -745,11 +752,44 @@ fn a_program_that_will_not_end_is_counted_and_never_killed() {
 }
 
 #[test]
+fn a_shell_in_which_nobody_entered_a_line_takes_no_room_until_somebody_does() {
+    let desk = Desk::with("/bin/zsh");
+    let untouched: Vec<String> = (0..4).map(|_| desk.open(Program::Shell)).collect();
+    for _ in 1..MOST_TERMINALS {
+        desk.used_shell();
+    }
+    let last = desk.open(Program::Shell);
+    // Letters that were not entered ran nothing.
+    desk.terminals.write(&last, "half").unwrap();
+    let another = desk.open(Program::Shell);
+    desk.terminals.write(&untouched[0], "\r").unwrap();
+    assert!(matches!(
+        desk.try_open(Program::Shell),
+        Err(Refusal::TooMany)
+    ));
+    desk.terminals.end(&another).unwrap();
+    assert!(matches!(
+        desk.try_open(Program::Shell),
+        Err(Refusal::TooMany)
+    ));
+}
+
+#[test]
+fn untouched_shells_have_a_limit_too() {
+    let desk = Desk::with("/bin/zsh");
+    for _ in 0..MOST_WITH_UNTOUCHED {
+        desk.open(Program::Shell);
+    }
+    assert!(matches!(
+        desk.try_open(Program::Shell),
+        Err(Refusal::TooMany)
+    ));
+}
+
+#[test]
 fn twelve_run_at_once_and_an_ended_one_makes_room() {
     let desk = Desk::with("/bin/zsh");
-    let ids: Vec<String> = (0..MOST_TERMINALS)
-        .map(|_| desk.open(Program::Shell))
-        .collect();
+    let ids: Vec<String> = (0..MOST_TERMINALS).map(|_| desk.used_shell()).collect();
     assert!(matches!(
         desk.try_open(Program::Shell),
         Err(Refusal::TooMany)
