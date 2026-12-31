@@ -6,9 +6,9 @@ use atlas_contract::Moment;
 use confined_files::{FormatStanding, tag_standing};
 use hardened_git::CommitId;
 
-use crate::additions::{Addition, Checked, Close, GitFacts, Named, WorkPlace};
+use crate::additions::{Addition, Checked, Close, GitFacts, WorkPlace};
 use crate::agent_name;
-use crate::follow::ConceptUid;
+use crate::follow::MentionedUid;
 use crate::kept_text::{kept_line, moment_text};
 use crate::page::{Bullet, Page};
 use crate::scope::Scope;
@@ -177,8 +177,8 @@ fn ticket_of(number: TicketNumber, page: &Page) -> Option<Ticket> {
         settled: texts("Settled").filter_map(|it| settled_of(&it)).collect(),
     };
     let uids = page.list(CONCEPT_UIDS);
-    let uids = uids.iter().filter_map(|it| ConceptUid::parse(it));
-    ticket.concept_uids = uids.filter(|it| ticket.names_concept(it.slug())).collect();
+    let uids = uids.iter().filter_map(|it| MentionedUid::parse(it));
+    ticket.concept_uids = uids.filter(|it| ticket.names(it)).collect();
     Some(ticket)
 }
 
@@ -541,7 +541,13 @@ pub(crate) fn add(
             let places = may_change.iter().map(|place| format!("`{}`", place.text()));
             let places = places.collect::<Vec<_>>().join(", ");
             let widened = signed(by, &format!("{places}: {}", line(why)));
-            add_new(page, "Widened", &format!("{at} {widened}"));
+            let widened = format!("{at} {widened}");
+            // By the same words a concept may be another one now, so each time it is named stands.
+            if may_change.iter().any(|it| matches!(it, Scope::Concept(_))) {
+                page.add("Widened", &format!("- {widened}"));
+            } else {
+                add_new(page, "Widened", &widened);
+            }
         }
         Addition::Check { point, checked } => {
             let points = ticket.done_when.len();
@@ -564,22 +570,9 @@ pub(crate) fn add(
             };
             page.add("Settled", &format!("- {at} {line}: {how}"));
         }
-        Addition::ConceptUids { uids, named } => {
-            let is_new = |one: &&ConceptUid| {
-                let mut known = ticket.concept_uids.iter();
-                let known = known.rfind(|known| known.slug() == one.slug());
-                let says_more = match (known, named) {
-                    (None, _) => true,
-                    (Some(_), Named::Before) => false,
-                    (Some(known), Named::JustNow) => known != *one,
-                };
-                says_more && ticket.names_concept(one.slug())
-            };
-            let new: Vec<String> = uids
-                .iter()
-                .filter(is_new)
-                .map(ToString::to_string)
-                .collect();
+        Addition::ConceptUids { uids, of } => {
+            let new = ticket.uids_to_learn(uids, *of);
+            let new: Vec<String> = new.iter().map(ToString::to_string).collect();
             page.add_to_list(CONCEPT_UIDS, &new);
         }
     }

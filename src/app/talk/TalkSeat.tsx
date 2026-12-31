@@ -47,6 +47,8 @@ interface TalkSeatProps {
   host: AgentDockHost | null;
   /** Which arrival of a screen this is: a prepared request ends with the one it came on. */
   visit: number;
+  /** What `offer.entries` was as the screen came; the panel may be drawn only after a press that made it more. */
+  entriesOnArrival: number;
 }
 
 const readsCodeOf = ({ basis, folder }: TalkOffer) => (basis?.vaultPath === folder ? basis?.sourceRoot || null : null);
@@ -58,7 +60,7 @@ export const leavesWithScreen = (offer: TalkOffer) => offer.own !== null || offe
  * The app's one talk and its frame, over the right end of whichever screen offers it a place. Behind
  * another screen it stays as it was drawn, unseen and out of reach, and nothing in it is built again.
  */
-export const TalkSeat = memo(function TalkSeat({ offer, doors, runtimes, isOnShow, host, visit }: TalkSeatProps) {
+export const TalkSeat = memo(function TalkSeat({ offer, doors, runtimes, isOnShow, host, visit, entriesOnArrival }: TalkSeatProps) {
   const {
     folder, vault, insight, chosenConcept, chosenRelation, askPrefill, basis, asked, own,
     hasEntered, enter, entries, counts, usesRuntime, directAnswerers, codingAgentAnswerers, chooseAnswerer, answererFocus,
@@ -121,18 +123,15 @@ export const TalkSeat = memo(function TalkSeat({ offer, doors, runtimes, isOnSho
   const needsAgent = hasEntered || agentOpeningRequest !== null || own !== null || asked !== null || answererFocus?.dock === "runtime";
   const folderTalk = useMemo<FolderTalk>(() => ({ isAsleep: !talkPanelOpen && !needsAgent, enter, words }), [talkPanelOpen, enter, needsAgent, words]);
   const seatRef = useRef<HTMLDivElement | null>(null);
-  const enteredAt = useRef(entries);
   useEffect(() => {
-    const isAnotherEntry = entries > enteredAt.current;
-    enteredAt.current = entries;
     const seat = seatRef.current;
-    if (!isAnotherEntry || !seat) return undefined;
+    if (entries <= entriesOnArrival || !seat) return undefined;
     return focusWhenDrawn(seat, () => {
       const target = seat.querySelector<HTMLElement>(WAITS_IN_OPEN_DOCK) ?? seat.querySelector<HTMLElement>(BOX_IN_OPEN_DOCK);
       target?.focus({ preventScroll: true });
       return target !== null && document.activeElement === target;
     });
-  }, [entries]);
+  }, [entries, entriesOnArrival]);
   // The session starts once the panel has come in, so its boot never interrupts the motion; where nothing moves it starts now.
   const dockFrameRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {

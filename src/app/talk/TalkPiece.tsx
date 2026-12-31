@@ -13,6 +13,7 @@ export { StandingPageTalk } from './page-talk/StandingPageTalk';
 export function TalkPiece({ view, screens, isOnShow }: { view: TalkView; screens: TalkScreens; isOnShow: boolean }) {
   const { offer } = view;
   const visit = useSyncExternalStore(screens.subscribe, screens.visits, screens.visits);
+  const entriesOnArrival = useSyncExternalStore(screens.subscribe, screens.entriesOnArrival, screens.entriesOnArrival);
   const moru = useMoru({ view, isOnShow, screens });
   const isSeated = isOnShow || !leavesWithScreen(offer);
   useLayoutEffect(() => (isSeated ? screens.seat() : undefined), [isSeated, screens]);
@@ -20,7 +21,7 @@ export function TalkPiece({ view, screens, isOnShow }: { view: TalkView; screens
     <>
       {!isSeated ? null : (
         <div className="relative w-0 shrink-0">
-          <TalkSeat key={offer.folder} {...view} host={moru.host} visit={visit} isOnShow={isOnShow} />
+          <TalkSeat key={offer.folder} {...view} host={moru.host} visit={visit} entriesOnArrival={entriesOnArrival} isOnShow={isOnShow} />
         </div>
       )}
       {moru.isHere ? (

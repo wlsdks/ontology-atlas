@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use confined_files::composed_name;
-use work_tickets::{ConceptUid, Scope, Ticket};
+use work_tickets::{ConceptUid, Mention, Scope, Ticket};
 
 use super::reads::NamesNow;
 
@@ -19,21 +19,25 @@ enum Place {
     Path(Box<str>),
     Concept {
         slug: Box<str>,
-        /// Which concept the slug meant as it was written, where the ticket says so.
+        /// Which concept the slug meant where it was written, if the ticket says so. The map is asked with it
+        /// each time, as what it leads to changes and the ticket does not.
         uid: Option<Box<str>>,
     },
 }
 
 impl Places {
     pub(super) fn of(ticket: &Ticket) -> Self {
-        let uids = &ticket.concept_uids;
-        // As `Ticket::followed` reads a slug that another concept took since.
-        let first = |slug: &str| uids.iter().find(|one| one.slug() == slug);
-        let last = |slug: &str| uids.iter().rfind(|one| one.slug() == slug);
-        let widened = ticket.widened.iter().flat_map(|more| &more.may_change);
-        let began = ticket.may_change.iter().map(|scope| place(scope, first));
-        let later = widened.map(|scope| place(scope, last));
-        Self(began.chain(later).collect())
+        let began = ticket.may_change.iter().map(|it| (Mention::Plan, it));
+        let widened = ticket.widened.iter().flat_map(|more| {
+            let places = more.may_change.iter();
+            places.map(|it| (Mention::Widened(more.at), it))
+        });
+        let places = began.chain(widened);
+        Self(
+            places
+                .filter_map(|(mention, scope)| place(scope, |slug| ticket.meant(mention, slug)))
+                .collect(),
+        )
     }
 
     /// What it takes of memory, about.
@@ -50,19 +54,22 @@ impl Places {
         self.0.iter().any(|place| match place {
             Place::Path(path) => part.has_path(path),
             Place::Concept { slug, uid } => {
-                part.concept.as_deref() == Some(names.of(slug, uid.as_deref()))
+                let now = names.of(slug, uid.as_deref());
+                now.is_some() && now == part.concept.as_deref()
             }
         })
     }
 }
 
-fn place<'a>(scope: &Scope, uid_of: impl Fn(&str) -> Option<&'a ConceptUid>) -> Place {
+/// `None` for a concept that is known to be gone.
+fn place<'a>(scope: &Scope, meant: impl Fn(&str) -> Option<&'a ConceptUid>) -> Option<Place> {
     match scope {
-        Scope::Path(path) => Place::Path(trimmed(path).into()),
-        Scope::Concept(slug) => Place::Concept {
+        Scope::Path(path) => Some(Place::Path(trimmed(path).into())),
+        Scope::Concept(slug) => Some(Place::Concept {
             slug: slug.as_str().into(),
-            uid: uid_of(slug).map(|one| one.uid().into()),
-        },
+            uid: meant(slug).map(|one| one.uid().into()),
+        }),
+        Scope::LostConcept(_) => None,
     }
 }
 
@@ -137,7 +144,7 @@ mod tests {
 
     fn is_about(part: &Part, place: &str) -> bool {
         let scope = Scope::of(place).unwrap();
-        let places = Places(Box::new([super::place(&scope, |_| None)]));
+        let places = Places(super::place(&scope, |_| None).into_iter().collect());
         places.is_about(part, &NamesNow::untold())
     }
 

@@ -52,6 +52,11 @@ describe('prose keeps an emoji of several parts', () => {
     expect(spelledOutInProse('修正\u3000する\u00A0!')).toBe('修正\u3000する\u00A0!');
   });
 
+  it('writes out a selector that could carry hidden text, and leaves the one of an emoji', () => {
+    expect(spelledOutInProse('5️⃣ ⚠️ ✔\uFE0E Fees\uFE0F\uFE01\u{E0100}.')).toBe('5️⃣ ⚠️ ✔\uFE0E Fees\\u{fe0f}\\u{fe01}\\u{e0100}.');
+    expect(spelledOut('⚠️\uFE0F rm')).toBe('⚠️\\u{fe0f} rm');
+  });
+
   it('writes out the marks past four on one letter', () => {
     const letter = (marks: number) => `a${'\u0301'.repeat(marks)}`;
     expect(spelledOut(`${letter(6)}b`)).toBe(`${letter(4)}\\u{301}\\u{301}b`);

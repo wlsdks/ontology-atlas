@@ -7,11 +7,11 @@ use std::time::Instant;
 
 use folder_answers::evidence::{
     CodeFolders, ConceptNames, EvidenceReply, EvidenceRows, FILES_PER_QUESTION_MAX, FileAnswer,
-    FileConcepts, FileMark, FileReason, SourceChoice,
+    FileConcepts, FileMark, FileReason, NameNow, SourceChoice,
 };
 use folder_answers::listed_folder::of_listed_folder;
 use project_source::{BindingsRead, read_source_bindings};
-use work_tickets::{Addition, ConceptUid, Named, Scope, Ticket, TicketStore};
+use work_tickets::{Addition, ConceptUid, Mention, Mentions, OnMap, Scope, Ticket, TicketStore};
 
 use crate::dispatch::CallContext;
 use crate::runtime::Config;
@@ -44,36 +44,25 @@ pub(super) struct Own<'a> {
 
 /// What becomes of the uids of the concepts it names.
 pub(super) enum Uids<'a> {
-    /// The call only reads.
+    /// The call named none.
     Left,
-    /// It gets each it has none for, and that of each concept of `just_named`. Where they cannot be written,
-    /// the next call that adds to it brings them.
-    Written { just_named: &'a [Scope] },
+    /// It gets those of the concepts the call has just `named` there. A mention from before is left as it
+    /// is: another concept may have taken the name since.
+    Of { named: &'a [Scope], there: Mention },
 }
 
 impl Own<'_> {
-    /// Gives the ticket the uids it lacks and answers with what its file is to get.
-    fn learn_uids(&mut self, names: &ConceptNames) -> Vec<Addition> {
-        let Uids::Written { just_named } = self.uids else {
-            return Vec::new();
+    /// Gives the ticket the uids of what was just named and answers with what its file is to get.
+    fn learn_uids(&mut self, names: &ConceptNames) -> Option<Addition> {
+        let Uids::Of { named, there } = self.uids else {
+            return None;
         };
-        let uids_of = |slugs: Vec<&str>| -> Vec<ConceptUid> {
-            let uids = slugs.into_iter();
-            let uids = uids.filter_map(|slug| ConceptUid::of(slug, names.uid_of(slug)?));
-            uids.collect()
-        };
-        let before = uids_of(self.ticket.concepts_without_uid());
-        self.ticket.concept_uids.extend(before.iter().cloned());
-        let mut anew = uids_of(just_named.iter().filter_map(slug_of).collect());
-        anew.retain(|one| {
-            let mut known = self.ticket.concept_uids.iter();
-            known.rfind(|known| known.slug() == one.slug()) != Some(one)
-        });
-        self.ticket.concept_uids.extend(anew.iter().cloned());
-        let more = [(before, Named::Before), (anew, Named::JustNow)];
-        let more = more.into_iter().filter(|(uids, _)| !uids.is_empty());
-        more.map(|(uids, named)| Addition::ConceptUids { uids, named })
-            .collect()
+        let slugs = named.iter().filter_map(slug_of);
+        let uids = slugs.filter_map(|slug| ConceptUid::of(slug, names.uid_of(slug)?));
+        let uids: Vec<ConceptUid> = uids.collect();
+        let of = Mentions::Just(there);
+        let has_new = self.ticket.learn_uids(&uids, of);
+        has_new.then_some(Addition::ConceptUids { uids, of })
     }
 }
 
@@ -109,17 +98,17 @@ impl ConceptPlaces {
                     let concepts = beside.spawn(|| FileConcepts::of(&rows, &code.choice));
                     let names = rows.concept_names();
                     let number = own.ticket.number;
-                    let more = own.learn_uids(&names);
-                    if !more.is_empty() {
+                    if let Some(uids) = own.learn_uids(&names) {
                         beside.spawn(move || {
-                            let _kept_by_the_next_call = store.add(number, &more);
+                            let _stays_as_written = store.add(number, &[uids]);
                         });
                     }
                     let mut slugs: BTreeSet<String> = BTreeSet::new();
                     for ticket in std::iter::once(own.ticket).chain(others) {
-                        let now = |one: &ConceptUid| {
-                            let slug = names.slug_now(one.slug(), one.uid());
-                            slug.map(Into::into)
+                        let now = |one: &ConceptUid| match names.now(one.slug(), one.uid()) {
+                            NameNow::AsWritten => OnMap::AsWritten,
+                            NameNow::Under(slug) => OnMap::Under(slug.to_string()),
+                            NameNow::Lost => OnMap::Lost,
                         };
                         if let Some(followed) = ticket.followed(now) {
                             *ticket = followed;
@@ -143,10 +132,12 @@ impl ConceptPlaces {
 
     /// The concepts of `scopes` that the vault does not have, or whose files it does not tell.
     pub(super) fn not_known<'a>(&self, scopes: impl IntoIterator<Item = &'a Scope>) -> Vec<String> {
-        let slugs = scopes.into_iter().filter_map(slug_of);
-        let missing: BTreeSet<&str> = slugs
-            .filter(|slug| !self.known.contains_key(*slug))
-            .collect();
+        let missing = scopes.into_iter().filter_map(|scope| match scope {
+            Scope::Concept(slug) if self.known.contains_key(slug) => None,
+            Scope::Concept(slug) | Scope::LostConcept(slug) => Some(slug.as_str()),
+            Scope::Path(_) => None,
+        });
+        let missing: BTreeSet<&str> = missing.collect();
         missing.into_iter().map(str::to_string).collect()
     }
 
@@ -190,7 +181,7 @@ impl ConceptPlaces {
 fn slug_of(scope: &Scope) -> Option<&str> {
     match scope {
         Scope::Concept(slug) => Some(slug),
-        Scope::Path(_) => None,
+        Scope::LostConcept(_) | Scope::Path(_) => None,
     }
 }
 

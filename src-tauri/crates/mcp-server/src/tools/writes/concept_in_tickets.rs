@@ -3,37 +3,26 @@
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::Duration;
 
+use vault_document::NoteBefore;
 use vault_document::frontmatter::Frontmatter;
 use work_tickets::{ConceptUid, NewestTickets, NotWritten, WithoutUids};
 
 use super::vault_view::VaultView;
 use crate::write_checkpoint::Permit;
 
-/// The slugs `disk_slug`'s note is found by, each with its uid; none for a note without a valid one and for
-/// one whose uid another note has too.
-/// To be asked before the note goes.
+/// The slugs `disk_slug`'s note is found by, each with its uid. To be asked before the note goes.
 pub fn uids_of(view: &VaultView<'_>, disk_slug: &str, fields: &Frontmatter) -> Vec<ConceptUid> {
-    let Some(uid) = fields.text("uid") else {
+    let note = NoteBefore {
+        file: disk_slug,
+        stated: fields.text("slug"),
+        uid: fields.text("uid"),
+    };
+    let others = view.documents().iter();
+    let told = note.told_by_uid(others.filter(|other| other.slug() != disk_slug));
+    let Some((slugs, uid)) = told else {
         return Vec::new();
     };
-    let others = || {
-        let notes = view.documents().iter();
-        notes.filter(|note| note.slug() != disk_slug)
-    };
-    if others().any(|note| note.frontmatter().text("uid") == Some(uid)) {
-        return Vec::new();
-    }
-    let stated = fields.text("slug").map(answer_format::whitespace::trim);
-    // Another note's file, or another note that states the same, may be the one that is meant.
-    let is_of_another = |stated: &str| {
-        let says_it = |it: &str| answer_format::whitespace::trim(it) == stated;
-        others().any(|note| {
-            let its = note.frontmatter().text("slug");
-            note.slug() == stated || its.is_some_and(says_it)
-        })
-    };
-    let stated = stated.filter(|stated| *stated != disk_slug && !is_of_another(stated));
-    let slugs = std::iter::once(disk_slug).chain(stated);
+    let slugs = slugs.into_iter();
     slugs.filter_map(|slug| ConceptUid::of(slug, uid)).collect()
 }
 

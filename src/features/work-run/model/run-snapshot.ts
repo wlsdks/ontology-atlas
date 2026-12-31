@@ -1,6 +1,6 @@
 import type { MappingRun } from './mapping-run';
 import type { MeaningRun } from './meaning-run';
-import { isScheduledActive, type ScheduledRun } from './scheduled-run';
+import { isScheduledActive, type ScheduledRun, type ScheduledStage } from './scheduled-run';
 import { isTurnActive, type TurnRun } from './turn-run';
 import type { WorkRun } from './work-run';
 
@@ -37,7 +37,7 @@ export interface WorkRunSnapshot {
   /** The folder whose Check results stage is on screen; the check's card stands down for it. */
   stageFolder: string | null;
   /** Automations is on screen, the stage of every scheduled run. */
-  automationsShown: boolean;
+  scheduledStage: ScheduledStage | null;
   /** The open folder's meaning stage (the Wiki desk's meaning line) is on screen. */
   meaningStage: boolean;
   turnStage: string | null;
@@ -54,7 +54,7 @@ export interface WorkRunSnapshot {
 const NO_RUNS: ReadonlyMap<string, SeatRun> = new Map();
 const NO_WAIT_KEYS: ReadonlySet<string> = new Set();
 const EMPTY: WorkRunSnapshot = {
-  runs: NO_RUNS, run: null, folder: null, folderRoot: null, stageFolder: null, automationsShown: false, meaningStage: false,
+  runs: NO_RUNS, run: null, folder: null, folderRoot: null, stageFolder: null, scheduledStage: null, meaningStage: false,
   turnStage: null, waitsShown: NO_WAIT_KEYS, mappingStage: null, mappingSessions: [], door: null, turnDoor: null,
 };
 
@@ -78,7 +78,7 @@ export function publish(next: Partial<WorkRunSnapshot>) {
   const merged = { ...snapshot, ...next };
   if (next.runs) merged.run = checkOf(next.runs);
   const same = merged.runs === snapshot.runs && merged.folder === snapshot.folder && merged.folderRoot === snapshot.folderRoot && merged.stageFolder === snapshot.stageFolder
-    && merged.automationsShown === snapshot.automationsShown && merged.meaningStage === snapshot.meaningStage
+    && merged.scheduledStage === snapshot.scheduledStage && merged.meaningStage === snapshot.meaningStage
     && merged.door === snapshot.door && merged.turnStage === snapshot.turnStage && merged.waitsShown === snapshot.waitsShown && merged.turnDoor === snapshot.turnDoor
     && merged.mappingStage === snapshot.mappingStage && merged.mappingSessions === snapshot.mappingSessions;
   if (same) return;

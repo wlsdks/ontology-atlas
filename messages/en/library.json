@@ -1136,6 +1136,14 @@
       "dayAria": "Which days",
       "valueMinutes": "{count, plural, one {every minute} other {every # minutes}}",
       "valueHours": "{count, plural, one {every hour} other {every # hours}}"
+    },
+    "leftReason": {
+      "noAnswer": "The agent's reply did not cover this concept.",
+      "changedMeanwhile": "The document changed while the agent was reading it.",
+      "refusedPath": "Atlas does not send {path} to an agent, because its name says it holds keys or passwords or it lies outside this folder.",
+      "cutUnread": "What changed in {path} was too long to send whole and the agent did not read the file, so its answer was not taken.",
+      "tooLarge": "This document and what changed in its files are more than one run sends, so Atlas did not send it to the agent.",
+      "markFailed": "Atlas could not write the line that marks this document's evidence as checked, so it stays a concept to recheck."
     }
   },
   "progress": {

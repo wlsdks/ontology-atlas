@@ -79,7 +79,7 @@ import {
   withEntry,
   withoutPast,
 } from './run-snapshot';
-import { clearStages, runStages, stageShowsAutomations, stageShowsCheck, stageShowsTurn } from './run-stages';
+import { clearStages, runStages, stageShowsScheduled, stageShowsCheck, stageShowsTurn } from './run-stages';
 
 let stopTurn: { runId: number; stop: () => void } | null = null;
 const scheduledStops = new Map<string, () => void>();
@@ -204,7 +204,7 @@ export const workRuns = {
   },
   finishScheduled(key: string, end: { stopped: true } | { stopped: false; result: ScheduledRunResult }, at: number) {
     scheduledStops.delete(key);
-    changeRun('scheduled', key, (run) => finishScheduledRun(run, end, at, stageShowsAutomations()));
+    changeRun('scheduled', key, (run) => finishScheduledRun(run, end, at, stageShowsScheduled(run)));
   },
   setScheduledStop(key: string, stop: (() => void) | null) {
     if (stop) scheduledStops.set(key, stop);

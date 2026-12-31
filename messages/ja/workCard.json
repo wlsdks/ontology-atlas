@@ -120,5 +120,12 @@
     "showMore": "詳しく表示",
     "mappedShort": "マップに{percent, number}%"
   },
-  "railRunningPercent": "{destination}: {percent, number}%完了"
+  "railRunningPercent": "{destination}: {percent, number}%完了",
+  "review": {
+    "name": "レビューの前読み",
+    "open": "レビューを開く",
+    "endedTitle": "{count, plural, =0 {レビューするものは残っていません} other {レビューするものが#件残りました}}",
+    "endedBody": "エージェントが説明{count, number}件を読みました。残りは今回の変更で問題ありませんでした。",
+    "failedBody": "理由はレビュー画面にあります。そこまでに読んだ分は残っています。"
+  }
 }

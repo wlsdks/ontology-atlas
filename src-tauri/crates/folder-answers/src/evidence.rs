@@ -26,7 +26,7 @@ use ts_rs::TS;
 use vault_validation::{CitedPaths, CodeBaselines, PathChange};
 
 pub use code_sources::{AROUND, SourceChoice};
-pub use concept_names::ConceptNames;
+pub use concept_names::{ConceptNames, NameNow};
 pub use concept_reach::ConceptReach;
 pub use concept_states::{CitingNotes, UnchangedPairs};
 pub use file_concepts::{

@@ -610,3 +610,22 @@ fn an_index_an_earlier_build_kept_moves_into_this_builds_folder() {
     assert!(!shared.exists());
     assert_consistent(&vault, &files);
 }
+
+#[test]
+fn what_was_read_of_the_history_stands_and_goes_with_the_index() {
+    let vault = TempVault::new("kept-history");
+    write_corpus(&vault.root, 5, 61);
+    let read = || vault_index::read_kept_history(&vault.root).unwrap();
+    assert!(!vault_index::write_kept_history(&vault.root, "dates").unwrap());
+    assert!(read().is_none(), "nothing is written where no index stands");
+    assert!(!index_dir(&vault.root).unwrap().exists());
+
+    sync_all(&vault, Check::IfInterrupted);
+    assert!(vault_index::write_kept_history(&vault.root, "dates").unwrap());
+    assert!(vault_index::write_kept_history(&vault.root, "later dates").unwrap());
+    sync_all(&vault, Check::IfInterrupted);
+    assert_eq!(read().as_deref(), Some("later dates"));
+
+    vault_index::delete(Some(&vault.root)).unwrap();
+    assert!(!index_dir(&vault.root).unwrap().exists());
+}

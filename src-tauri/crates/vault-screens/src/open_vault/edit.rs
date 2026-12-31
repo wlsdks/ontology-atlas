@@ -8,6 +8,7 @@
     reason = "Tauri commands take owned arguments"
 )]
 
+mod older_tickets;
 mod protocol;
 
 #[cfg(test)]
@@ -28,6 +29,7 @@ use vault_edit::{
     mark_evidence_checked, preview_patch,
 };
 
+use self::older_tickets::keep_in_tickets;
 use self::protocol::{
     EditErrorCode, EditReply, HeadingRename, KeptListEntry, KeyUpdate, MovedListEntry,
     NewFileReply, NewNodeRequest, ReferrerOutcome, RelationRequest, alongside,
@@ -38,7 +40,6 @@ use granted_vault::{
     EditOf, GrantedVault, SaveOver, changed_on_disk, normalize_relative_path,
     remove_vault_entry_checked, write_moved_vault_text_file, write_vault_text_file_checked,
 };
-use work_tickets::{ConceptUid, NewestTickets};
 
 /// A note as the save read it.
 struct ReadNote {
@@ -166,6 +167,7 @@ fn check_patch(before: &NodeFields, changes: &[KeyChange]) -> Result<(), String>
 }
 
 /// A note's new text, ready to write: everything that may refuse it has been asked.
+#[derive(Clone)]
 struct PlannedSave {
     slug: String,
     before: String,
@@ -682,34 +684,13 @@ async fn save_rename(
         .await;
     }
     reply.written.insert(0, new_slug);
-    keep_in_tickets(&root_path, &old_slug, &planned.moved);
+    let notes = planned.documents.as_ref().map(|read| &*read.documents);
+    keep_in_tickets(&root_path, &old_slug, &planned.moved, notes);
     let moved: Vec<String> = std::iter::once(old_slug)
         .chain(reply.written.iter().cloned())
         .collect();
     tell_held(folders, &root_path, &moved).await;
     Ok(reply)
-}
-
-/// Has the older tickets of the repository that name `old_slug` follow the note, by the uid it has now. The
-/// rename does not wait for them, and one that could not be written stops nothing.
-fn keep_in_tickets(root_path: &str, old_slug: &str, moved: &PlannedSave) {
-    let fields = fields_of(&moved.after);
-    let uid = fields.text("uid");
-    let Some(was) = uid.and_then(|uid| ConceptUid::of(old_slug, uid)) else {
-        return;
-    };
-    let root_path = root_path.to_string();
-    tauri::async_runtime::spawn(async move {
-        let kept = run_blocking(move || {
-            let vault = open_vault(&root_path)?;
-            let newest = NewestTickets::beside(vault.path());
-            let kept = newest.and_then(|newest| newest.without_uids(vec![was]).keep());
-            kept.map_err(|why| why.to_string())
-        });
-        if let Err(why) = kept.await {
-            log::warn!("older tickets may not follow a renamed concept: {why}");
-        }
-    });
 }
 
 /// Tells the windows that hold the folder the notes a save wrote or removed, so each sends their

@@ -1067,6 +1067,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "carried-history"
+version = "0.1.0"
+
+[[package]]
 name = "cast"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6724,6 +6728,7 @@ name = "source-scan"
 version = "0.1.0"
 dependencies = [
  "answer-format",
+ "carried-history",
  "confined-files",
  "hardened-git",
  "indexmap 2.15.0",

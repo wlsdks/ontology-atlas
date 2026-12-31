@@ -69,6 +69,8 @@ const WRITER_CACHE_KIB: i64 = 4 * 1024;
 
 pub(crate) const META_VAULT_PATH: &str = "vault_path";
 pub(crate) const META_LAST_USED_MS: &str = "last_used_ms";
+/// What was read of the Git history behind the folder (`kept_history`).
+pub(crate) const META_GIT_HISTORY: &str = "git_history";
 /// Present while a writer is between its first and last commit; found at open, the writer died.
 pub(crate) const META_WRITING: &str = "writing";
 
@@ -690,7 +692,7 @@ fn empty_in_place(dir: &Path) -> rusqlite::Result<()> {
     let conn = Connection::open_with_flags(search_path(dir), open_flags())?;
     conn.busy_timeout(BUSY_TIMEOUT)?;
     conn.execute_batch(
-        "BEGIN IMMEDIATE; DELETE FROM files; INSERT INTO terms(terms) VALUES ('delete-all'); COMMIT; VACUUM;",
+        "BEGIN IMMEDIATE; DELETE FROM files; INSERT INTO terms(terms) VALUES ('delete-all'); DELETE FROM meta WHERE key = 'git_history'; COMMIT; VACUUM;",
     )
 }
 

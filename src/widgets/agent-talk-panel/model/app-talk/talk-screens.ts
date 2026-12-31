@@ -20,6 +20,8 @@ export interface TalkScreens {
   isOnShow: () => boolean;
   /** Counts the arrivals of screens with a talk. */
   visits: () => number;
+  /** The offer's `entries` as its screen, or another folder in it, came: a press since then may be older than the panel. */
+  entriesOnArrival: () => number;
   show: (view: TalkView) => void;
   leave: () => void;
   /** Whether the panel was open already as this screen came, so that it does not move in. */
@@ -61,6 +63,7 @@ export function createTalkScreens(): TalkScreens {
   let onShow = false;
   let visits = 0;
   let openOnArrival = false;
+  let entriesOnArrival = 0;
   let pressed: PanelPress = 'cuts';
   let told = NOTHING_TOLD;
   let seats = 0;
@@ -76,8 +79,10 @@ export function createTalkScreens(): TalkScreens {
     read: () => view,
     isOnShow: () => onShow,
     visits: () => visits,
+    entriesOnArrival: () => entriesOnArrival,
     show(next) {
       if (onShow && view && isSame(view, next)) return;
+      if (!onShow || view?.offer.folder !== next.offer.folder) entriesOnArrival = next.offer.entries;
       if (!onShow) {
         visits += 1;
         openOnArrival = next.offer.isPanelOpen;

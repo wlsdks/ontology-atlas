@@ -116,7 +116,7 @@ One Markdown file for each. Who fills a field is part of the form, because it de
 | `from` | Atlas | The left lines of other tickets this one was made of, such as `T-460 L1`; at most 200. They are written here before they are settled there, so a line a killed program left open is settled by the next write. The agent that takes the ticket is given their words |
 | `may_change` | agent, before | Concepts of the map, or folders and files where the map has none; a sentence is refused. It can be widened, with one line that says why; the first scope stays readable |
 | `must_not_change` | agent, before | Places, as in `may_change`: Git can tell whether they were touched |
-| `concept_uids` | Atlas | One line for each concept the ticket names, `<slug as written> <uid>`, where its note has a `uid` no other note has. It says which concept was meant, so the ticket follows it through a rename, another kind and a merge; the slug stays as it was written |
+| `concept_uids` | Atlas | One line for each mention of a concept, where its note has a `uid` no other note has: `<slug as written> <uid>` for the two lists above, `<slug as written> <uid> <time>` for a widening, with that widening's own time. It says which concept was meant, so the ticket follows it through a rename, another kind and a merge; the slug stays as it was written |
 | `must_not` | agent, before | At most five in words, which only a reader can check; may be empty |
 | `done_when` | agent, before; whether each is met and how that was checked, as soon as it was seen and again at the end | One to five of an agent; a ticket holds up to 20, as a person's or a numbered task's. Each something that can be looked at |
 | whose word a line is | Atlas | A line of another agent than the ticket's begins `(by codex)`; a text that itself begins so is written with a `\` before it, so none signs for another. An agent goes by its own name, not by the one its program connects with |
@@ -395,12 +395,18 @@ leftovers, its second gave them to the next agent. After trial 1 it advised agai
 - 2026-12-31: a ticket follows a concept that gets another name. It named one only by its slug, so a rename, another kind or a merge
   left every ticket before it with a concept the map did not know. The slug stays as the agent wrote it, and `concept_uids` says
   beside it which concept that was. Wherever the ticket is read with a map, the concept that has the uid now stands in its place. Where that is not
-  certain (no uid, one two notes share, one the map no longer has) the slug counts, as before. A ticket from before this gets its uids
-  at its next `update_ticket`, or at the rename or the merge itself; one whose concept was renamed earlier is not repaired.
+  certain (no uid, one two notes share, two widenings of one second) the slug counts, as before. Where no note has the uid and the
+  slug leads to a note with another one, the concept is gone: its written name is shown, and it links, matches and measures nothing.
+  Each mention has its own uid, as one slug can mean another concept later. `start_ticket` and `update_ticket` write those of what
+  the call names. A mention from before this gets one only at the rename or the merge: it is then taken to mean whoever has the slug
+  at that rename. One whose concept was renamed earlier is not repaired.
   A rename looks at the 1,000 newest tickets alone and its answer waits at most 250 ms for them: with 30,000 of them, 1,000 on the
-  same concept, the app's rename once waited 8 s. An older one without a uid keeps the old name.
+  same concept, the app's rename once waited 8 s. An older one without a uid keeps the old name. Between two tickets the lock stays
+  free for 20 ms, so another agent's line waits no longer than alone; 1,000 tickets then take about 35 s behind the answer. The app's
+  rename shows nothing where this fails, or where the app quits first: the tickets not reached keep the slug as written.
 - 2026-12-31: a concept leads to its tickets. The map's panel, the filtered list and the Wiki each had, or would have had, their own
   answer to "is this ticket about it", so one rule in Rust now gives all three theirs (`about_a_part.rs`). The Wiki's own rule looked
   only at the tickets the list holds, and so missed those merged more than a week before. A top folder such as `src/` names half the
   repository and counts for nothing inside it. The places of each ticket that was read are kept in memory, at most 32 MB: with
-  30,000 finished tickets the first question takes 1.5 s, as a word search does each time, and the next ones 0.06 s.
+  30,000 finished tickets the first question takes 1.5 s, as a word search does each time, and the next ones 0.06 s. What is kept is
+  what the ticket says, slug and uid, so a concept that is renamed, merged or gone is asked of the map each time.

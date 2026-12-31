@@ -11,6 +11,7 @@
 //! - [`changed`] and [`own_commit`]: a change Atlas makes by itself, and whether Git knows a name for it.
 //! - [`repo`], [`worktree_places`], [`code_sources`] and [`base_line`]: which repository a folder is in,
 //!   where its worktrees lie, where the code of a vault is and which branch work lands on.
+//! - [`branch_checkout`]: which worktree has a branch.
 //! - [`in_base`]: whether that branch has the work of a commit.
 //! - [`classify`]: what Git's own words say went wrong.
 //! - [`hidden_edits`]: the edits a clean `git status` leaves out.
@@ -33,6 +34,7 @@ use test_git_settings as _;
 
 pub mod base_line;
 pub mod bounded_read;
+pub mod branch_checkout;
 pub mod changed;
 pub mod classify;
 pub mod code_sources;

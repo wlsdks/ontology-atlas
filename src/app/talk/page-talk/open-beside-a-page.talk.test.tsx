@@ -57,16 +57,16 @@ function Seat() {
   const { folder, screens } = useAppTalk();
   useLayoutEffect(() => screens.seat(), [screens]);
   const view = useSyncExternalStore(screens.subscribe, screens.read);
-  return view && view.offer.folder === folder ? <TalkSeat key={folder} {...view} isOnShow host={null} visit={1} /> : null;
+  return view && view.offer.folder === folder ? <TalkSeat key={folder} {...view} isOnShow host={null} visit={1} entriesOnArrival={screens.entriesOnArrival()} /> : null;
 }
 const vaultOf = (rootPath: string) => ({
   agentActivityStatus: { kind: 'none' } as never, status: 'loaded', handle: { name: rootPath.slice(1), rootPath } as unknown as FileSystemDirectoryHandle, example: false, fileHandles: new Map(),
   manifest: { docs: [], tree: [], backlinks: {}, backlinkSources: {} } as never,
 }) as const;
-const App = ({ folder, map = false, asked = null }: { folder: string; map?: boolean; asked?: AskedBeside | null }) => (
+const App = ({ folder, map = false, asked = null, seated = true }: { folder: string; map?: boolean; asked?: AskedBeside | null; seated?: boolean }) => (
   <ToastProvider><TooltipProvider><FixedLocalVault vault={vaultOf(folder)}>
     <AgentTalkPanelKeeper />
-    <TalkProvider>{map ? <MapThatAsks asked={asked} /> : <Page />}<Seat /></TalkProvider>
+    <TalkProvider>{map ? <MapThatAsks asked={asked} /> : <Page />}{seated ? <Seat /> : null}</TalkProvider>
   </FixedLocalVault></TooltipProvider></ToastProvider>
 );
 async function openPage(folder: string) {
@@ -112,6 +112,35 @@ it('takes a page’s press for one of its agents: comes open and gives the messa
   expect(taken).toEqual([true]);
   expect(talkOpenPreference.read()).toBe(true);
   await waitFor(() => expect(document.activeElement).toBe(box()));
+});
+
+it('puts a page’s draft about the open folder into the message box and sends nothing', async () => {
+  const view = await openPage('/vault');
+  let taken: boolean[] = [];
+  await act(async () => { taken = [requestAgentChat(null, 'Merge the checks', '/other', 'draft'), requestAgentChat(null, 'Merge the checks', '/vault', 'send')]; });
+  expect(taken, 'another folder, and words to send at once, are the map’s').toEqual([false, false]);
+  await act(async () => { taken = [requestAgentChat(null, 'Merge the checks', '/vault', 'draft')]; });
+  expect(taken).toEqual([true]);
+  await waitFor(() => expect(box().value).toBe('Merge the checks'));
+  await waitFor(() => expect(document.activeElement).toBe(box()));
+  expect(claude.asksToOpen, 'the person reads it and sends it').toBe(0);
+  view.rerender(<App folder="/other" />);
+  await screen.findByTestId('agent-talk-panel');
+  await act(async () => {});
+  expect(box().value).toBe('');
+});
+
+it('gives the message box the keyboard for a press made before the panel was drawn, and only for that press', async () => {
+  const view = render(<App folder="/vault" seated={false} />);
+  await act(async () => { requestAgentChat('claude-acp'); });
+  view.rerender(<App folder="/vault" />);
+  await screen.findByTestId('agent-talk-panel');
+  await waitFor(() => expect(document.activeElement).toBe(box()));
+  act(() => (document.activeElement as HTMLElement).blur());
+  view.rerender(<App folder="/other" />);
+  await screen.findByTestId('agent-talk-panel');
+  await act(async () => {});
+  expect(document.activeElement).toBe(document.body);
 });
 
 it('forgets that the person went in as another folder opens, so coming back starts nothing', async () => {

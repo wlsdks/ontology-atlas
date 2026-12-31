@@ -3,8 +3,10 @@
 //! against the date of the concept's document.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use answer_format::iso_time::parse_iso;
+use hardened_git::RepoPath;
 
 /// What the history and the working tree say of one path.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16,6 +18,10 @@ pub struct PathChange {
     /// The names commits gave the file after this path, the last one its name now; the other facts
     /// are then the ones of the file there. Empty for a file no commit moved.
     pub later_names: Vec<String>,
+    /// Of a document whose last check is known as a commit: the cited files and folders that are not now
+    /// as they were there, by their names in Git. A commit made before the check and brought in after
+    /// it has an earlier date.
+    pub differs_from_check: Option<Arc<HashSet<String>>>,
 }
 
 impl PathChange {
@@ -23,12 +29,24 @@ impl PathChange {
     pub fn moved_to(&self) -> Option<&str> {
         self.later_names.last().map(String::as_str)
     }
+
+    /// Whether, of this document's code, the file cited as `path` was another one at its last check.
+    pub fn was_checked_on_other_code(&self, path: &str, cited: &Self) -> bool {
+        let names = std::iter::once(path).chain(cited.later_names.iter().map(String::as_str));
+        let Some(differing) = &self.differs_from_check else {
+            return false;
+        };
+        let mut paths = names.filter_map(RepoPath::new);
+        paths.any(|path| differing.contains(path.as_str()))
+    }
 }
 
 /// A cited path and what is known of it; `None` when the walk was not asked about it.
 pub struct CitedEntry<'a> {
     pub path: &'a str,
     pub change: Option<&'a PathChange>,
+    /// Whatever the dates say.
+    pub differs_from_check: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -115,7 +133,7 @@ pub fn judge_evidence(
         let Some(change_ms) = parse_iso(changed_at) else {
             continue;
         };
-        if change_ms <= doc_ms {
+        if change_ms <= doc_ms && !entry.differs_from_check {
             continue;
         }
         let row = MovedPath {
@@ -169,6 +187,7 @@ mod tests {
             last_changed_at: at.map(ToString::to_string),
             last_commit: None,
             later_names: Vec::new(),
+            differs_from_check: None,
         }
     }
 
@@ -178,7 +197,11 @@ mod tests {
         let moved = change(true, false, Some("2026-02-01T00:00:00+00:00"));
         let gone = change(false, false, None);
         let folder = change(true, true, Some("2026-02-01T00:00:00+00:00"));
-        let entry = |path, change| CitedEntry { path, change };
+        let entry = |path, change| CitedEntry {
+            path,
+            change,
+            differs_from_check: false,
+        };
         let both = judge_evidence(
             doc,
             None,
@@ -199,7 +222,11 @@ mod tests {
     fn the_file_that_moved_last_is_found_wherever_it_is_cited() {
         let older = change(true, false, Some("2026-02-01T00:00:00+00:00"));
         let newer = change(true, false, Some("2026-02-01T00:00:00-05:00"));
-        let entry = |path, change| CitedEntry { path, change };
+        let entry = |path, change| CitedEntry {
+            path,
+            change,
+            differs_from_check: false,
+        };
         let judged = judge_evidence(
             Some("2026-01-10T00:00:00+00:00"),
             None,
@@ -222,6 +249,7 @@ mod tests {
         let entries = [CitedEntry {
             path: "a.ts",
             change: Some(&moved),
+            differs_from_check: false,
         }];
         let doc = Some("2026-01-10T00:00:00+00:00");
         let cosmetic: HashSet<EvidencePair> = [("c1".to_string(), "a.ts".to_string())].into();

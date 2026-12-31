@@ -474,6 +474,21 @@ impl Repository {
         Ok(parse_touch_history(&self.history_read(&args, &input)?))
     }
 
+    /// What `git log` prints with `options` of the newest `max_commits` commits that `newer` reaches
+    /// and `older` does not.
+    pub fn log_between(
+        &self,
+        newer: &CommitId,
+        older: &CommitId,
+        options: &[&str],
+        max_commits: usize,
+    ) -> Result<String, GitReadError> {
+        let bound = format!("--max-count={max_commits}");
+        let args = [&["log", "--stdin"], options, &[bound.as_str()]].concat();
+        let commits = format!("{}\n^{}\n--\n", newer.as_str(), older.as_str());
+        self.history_read(&args, &commits)
+    }
+
     /// The text of a `git log` that reads what it is asked about from `input`.
     pub(crate) fn history_read<S: AsRef<str>>(
         &self,
@@ -526,6 +541,31 @@ impl Repository {
                 (!authored_at.is_empty()).then(|| (commit, authored_at.to_string()))
             })
             .collect())
+    }
+
+    /// The newest commit, no merge, that touched `path`, with its commit time. Git stops at the first it
+    /// finds.
+    pub fn newest_touch(
+        &self,
+        from: &CommitId,
+        path: &RepoPath,
+    ) -> Result<Option<(CommitId, String)>, GitReadError> {
+        let args = [
+            "log",
+            "--stdin",
+            "--max-count=1",
+            "--no-merges",
+            "--format=%H %cI",
+            "--no-renames",
+        ];
+        // Never an argument: on macOS Git composes the letters of one, and finds no name a commit
+        // holds decomposed.
+        let asked = format!("{}\n--\n{}\n", from.as_str(), path.as_str());
+        let printed = self.history_read(&args, &asked)?;
+        Ok(printed
+            .trim()
+            .split_once(' ')
+            .and_then(|(commit, at)| Some((CommitId::new(commit)?, at.to_string()))))
     }
 
     /// The newest `limit` commits the branch itself stood at, a merge being one, with their commit

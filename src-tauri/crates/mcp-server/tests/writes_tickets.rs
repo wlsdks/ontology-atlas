@@ -1069,14 +1069,89 @@ fn an_older_ticket_follows_a_rename_and_a_merge_of_today_and_a_preview_writes_no
 }
 
 #[test]
-fn a_ticket_gets_the_uids_it_lacks_with_the_next_word_of_its_agent() {
+fn a_ticket_from_before_gets_no_uid_from_the_next_word_of_its_agent() {
     let shop = Shop::new();
     with_uids(&shop);
     older_ticket(&shop, &["capabilities/sound"]);
     let mut agent = shop.agent_in("heat");
-    agent.gets("update_ticket", &found("T-1"));
-    let line = format!("concept_uids:\n  - capabilities/sound {SOUND}\n");
-    assert!(shop.ticket(1).contains(&line), "{}", shop.ticket(1));
+    let name = "capabilities/menu-bar";
+    let widen = json!({ "may_change": [name], "why": "it is there" });
+    agent.gets(
+        "update_ticket",
+        &json!({ "ticket": "T-1", "widen": widen, "found": ["a cause"] }),
+    );
+    let text = shop.ticket(1);
+    assert!(
+        !text.contains(SOUND),
+        "who had the name then is not known: {text}"
+    );
+    assert!(
+        text.contains(&format!("  - {name} {MENU_BAR} 20")),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_slug_named_again_without_a_uid_is_the_concept_that_has_it_now() {
+    let shop = Shop::new();
+    with_uids(&shop);
+    let mut agent = shop.agent_in("heat");
+    let name = "capabilities/menu-bar";
+    agent.gets("start_ticket", &with(heat(), "may_change", json!([name])));
+    agent.gets("rename_concept", &rename(name, "capabilities/top-bar"));
+    agent.gets("rename_concept", &rename("capabilities/sound", name));
+    // No uid can be told of the note while the agent names it.
+    let note = shop.at("heat").join(format!("{name}.md"));
+    let text = std::fs::read_to_string(&note).expect("the note");
+    std::fs::write(&note, text.replace(SOUND, "sound-1")).expect("the note");
+    let widen = json!({ "may_change": [name], "why": "the sound too" });
+    agent.gets("update_ticket", &json!({ "ticket": "T-1", "widen": widen }));
+    std::fs::write(&note, text).expect("the note");
+    let read = agent.gets("start_ticket", &json!({ "take": "T-1" }));
+    assert_eq!(read["may_change"], json!(["capabilities/top-bar", name]));
+}
+
+#[test]
+fn the_same_widening_after_the_name_went_to_another_concept_means_that_one() {
+    let shop = Shop::new();
+    with_uids(&shop);
+    let mut agent = shop.agent_in("heat");
+    agent.gets(
+        "start_ticket",
+        &with(heat(), "may_change", json!(["src/heat/"])),
+    );
+    let name = "capabilities/menu-bar";
+    let widen = json!({ "may_change": [name], "why": "it is there" });
+    let widen = json!({ "ticket": "T-1", "widen": widen });
+    agent.gets("update_ticket", &widen);
+    // A widening is told from another by its second.
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    agent.gets("rename_concept", &rename(name, "capabilities/top-bar"));
+    agent.gets("rename_concept", &rename("capabilities/sound", name));
+    agent.gets("update_ticket", &widen);
+    let read = agent.gets("start_ticket", &json!({ "take": "T-1" }));
+    let places = json!(["src/heat/", "capabilities/top-bar", name]);
+    assert_eq!(read["may_change"], places);
+}
+
+#[test]
+fn a_concept_that_is_gone_is_not_the_one_that_has_its_name_now() {
+    let shop = Shop::new();
+    with_uids(&shop);
+    let mut agent = shop.agent_in("heat");
+    let name = "capabilities/menu-bar";
+    agent.gets("start_ticket", &with(heat(), "may_change", json!([name])));
+    std::fs::remove_file(shop.at("heat").join(format!("{name}.md"))).expect("gone");
+    agent.gets("rename_concept", &rename("capabilities/sound", name));
+    shop.write("heat", "src/sound/play.ts");
+    let answer = agent.gets("update_ticket", &found("T-1"));
+    assert_eq!(answer["concepts_not_known"], json!([name]));
+    assert_eq!(code_in(&answer, "outside_scope"), ["src/sound/play.ts"]);
+    let vault = shop.at("heat");
+    let vault = [("OATLAS_VAULT", vault.to_str().expect("text"))];
+    let mut other = Agent::start(&shop.at("menu-bar"), &vault);
+    let told = other.gets("start_ticket", &with(heat(), "may_change", json!([name])));
+    assert_eq!(told["may_change_the_same"], json!([]));
 }
 
 #[test]

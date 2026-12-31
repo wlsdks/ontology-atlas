@@ -23,7 +23,7 @@ export function PressReceipts({ board, onUndone, askedAbove }: { board: RecheckB
   const edited = new Set(notices.flatMap(([, notice]) => (notice.kind === 'edited' ? notice.keys : [])));
   const editedNames = rows.filter((row) => edited.has(rowKey(row))).map((row) => row.name).join(', ');
   return <div data-testid="review-receipts" className="space-y-1.5">
-    {last ? <LastAnswer names={last[1].names} isBusy={board.busy.has(last[0])} onUndo={() => {
+    {last ? <LastAnswer names={last[1].names} isCorrected={last[1].isCorrected === true} isBusy={board.busy.has(last[0])} onUndo={() => {
       board.undo(last[0]);
       onUndone(last[1].rows[0]!.key);
     }} /> : null}
@@ -34,11 +34,11 @@ export function PressReceipts({ board, onUndone, askedAbove }: { board: RecheckB
   </div>;
 }
 
-function LastAnswer({ names, isBusy, onUndo }: { names: readonly string[]; isBusy: boolean; onUndo: () => void }) {
+function LastAnswer({ names, isCorrected, isBusy, onUndo }: { names: readonly string[]; isCorrected: boolean; isBusy: boolean; onUndo: () => void }) {
   const t = useTranslations('changeBriefing.recheck');
   const review = useTranslations('changeBriefing.review');
   return <div data-testid="recheck-settled" className="flex items-baseline gap-4 text-body text-[color:var(--color-text-secondary)]">
-    <p role="status" className="min-w-0 [overflow-wrap:anywhere] [word-break:keep-all]">{names.length === 1 ? review('answered', { concept: names[0]! }) : t('settled', { count: names.length })}</p>
+    <p role="status" className="min-w-0 [overflow-wrap:anywhere] [word-break:keep-all]">{names.length === 1 ? review(isCorrected ? 'correction.done' : 'answered', { concept: names[0]! }) : t('settled', { count: names.length })}</p>
     <button type="button" data-testid="recheck-undo" disabled={isBusy} onClick={onUndo} className={controlClass({ shape: 'link', size: 'sm', tone: 'strong', className: 'flex-none' })}>{t('undo')}</button>
   </div>;
 }

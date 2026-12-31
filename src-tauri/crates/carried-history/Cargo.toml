@@ -1,0 +1,19 @@
+[package]
+name = "carried-history"
+version = "0.1.0"
+description = "Carries what was read of a Git history on to a newer commit: which of the commits between changed each path, by Git's own way through merges"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "rule"
+domain = "repository"
+stands_on = []
+
+[lib]
+doctest = false
+
+[lints]
+workspace = true

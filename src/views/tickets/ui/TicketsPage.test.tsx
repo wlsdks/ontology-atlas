@@ -343,6 +343,16 @@ describe('the first screen', () => {
     expect(screen.getByTestId('tickets-rule-text').previousElementSibling!.textContent).toBe('CLAUDE.md에 아래 글을 더해요. AGENTS.md에는 이미 있어요.');
   });
 
+  it('calls a concept the map lost by the name it was written with, not by the concept that has the name now', async () => {
+    const manifest = { docs: [{ slug: 'capabilities/cart', title: 'Payment', frontmatter: {} }] } as unknown as FixedVault['manifest'];
+    const lost = { kind: 'lost-concept', concept: 'capabilities/cart' } as const;
+    shop([rowOf('T-2', { places: [lost] })], { opened: { mayChange: [lost], changes: { kind: 'read', total: 0, outside: null, places: [] } } });
+    await show('/ko/tickets/?ticket=T-2', { manifest });
+    expect((await screen.findAllByText(/지도에 없/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Payment/)).toBeNull();
+    expect(screen.getAllByText(/cart/).length).toBeGreaterThan(0);
+  });
+
   const CONNECTED = { mcpJson: true, mcpJsonValid: true, codexConfig: false, mcpExample: false };
   it.each([
     ['a task where an agent can write one', openFolder('/shop', CONNECTED), '새 작업 시작', '/ko/work-status/?task=new'],

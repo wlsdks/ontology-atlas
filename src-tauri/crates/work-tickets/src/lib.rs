@@ -22,8 +22,8 @@ mod state;
 mod store;
 mod ticket;
 
-pub use additions::{Addition, Checked, Close, GitFacts, Named, NewLeft, WorkPlace};
-pub use follow::{ConceptUid, NewestTickets, WithoutUids};
+pub use additions::{Addition, Checked, Close, GitFacts, Mentions, NewLeft, WorkPlace};
+pub use follow::{ConceptUid, Mention, MentionedUid, NewestTickets, OnMap, WithoutUids};
 pub use form::{
     Found, LONGEST_HOW, LONGEST_LABEL, LONGEST_LINE, LONGEST_TITLE, MOST_POINTS, NewTicket, Plan,
     Taker,

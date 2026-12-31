@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use tauri::async_runtime::block_on;
-use work_tickets::{AskedIs, Found, NewTicket, Plan, Scope, TicketStore, WrittenBy};
+use work_tickets::{AskedIs, ConceptUid, Found, NewTicket, Plan, Scope, TicketStore, WrittenBy};
 
 use super::protocol::{DisplayName, KeyUpdate, KeyValue, NewNodeRequest};
 use super::*;
@@ -498,23 +498,29 @@ fn a_rename_moves_the_note_and_its_referrers_and_reports_one_it_cannot_change() 
 }
 
 #[cfg(unix)]
-#[test]
-fn a_rename_tells_an_older_ticket_which_concept_it_meant() {
-    let note = format!("---\nuid: {UID_A}\nkind: element\ntitle: search\n---\n");
-    let folder = Folder::with(&[("elements/search.md", &note)]);
+/// The uids an older ticket on `named` has once `elements/search`, one of `notes`, was renamed here; asked
+/// for until `is_enough` or for a second.
+fn uids_after_the_rename(
+    notes: &[(&str, &str)],
+    named: &[&str],
+    moves_referrers: bool,
+    is_enough: impl Fn(usize) -> bool,
+) -> Vec<ConceptUid> {
+    let folder = Folder::with(notes);
     let git = std::process::Command::new("git")
         .args(["init", "-q"])
         .current_dir(&folder.root)
         .status();
     assert!(git.expect("Git runs").success());
     let store = TicketStore::of(&folder.root).expect("a store");
+    let places = named.iter().map(|slug| Scope::of(slug).expect("a place"));
     let new = NewTicket {
         written_by: WrittenBy::Person,
         asked: "find it faster".into(),
         asked_is: AskedIs::TheirWords,
         title: None,
         plan: Plan {
-            may_change: vec![Scope::of("elements/search").expect("a place")],
+            may_change: places.collect(),
             ..Plan::default()
         },
         taker: None,
@@ -527,20 +533,42 @@ fn a_rename_tells_an_older_ticket_which_concept_it_meant() {
         "elements/lookup".into(),
         Vec::new(),
         folder.seen("elements/search"),
-        None,
+        Some(moves_referrers),
     ))
     .expect("renames");
-    let was = ConceptUid::of("elements/search", UID_A).expect("a uid");
-    let ends = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    let ends = std::time::Instant::now() + std::time::Duration::from_secs(1);
     loop {
         let Found::Ticket(ticket) = store.read(number).expect("there") else {
             panic!("no ticket");
         };
-        if ticket.concept_uids == [was.clone()] {
-            break;
+        let uids = ticket.concept_uids.into_iter();
+        let uids: Vec<ConceptUid> = uids.map(|one| one.concept).collect();
+        if is_enough(uids.len()) || std::time::Instant::now() > ends {
+            return uids;
         }
-        assert!(std::time::Instant::now() < ends, "it was not told");
         std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+}
+
+#[test]
+fn a_rename_tells_an_older_ticket_which_concept_it_meant_by_each_slug_it_had() {
+    let note = format!("---\nuid: {UID_A}\nslug: elements/find\nkind: element\n---\n");
+    let named = ["elements/search", "elements/find"];
+    let meant = named.map(|slug| ConceptUid::of(slug, UID_A).expect("a uid"));
+    for moves_referrers in [true, false] {
+        let notes = [("elements/search.md", &*note)];
+        let uids = uids_after_the_rename(&notes, &named, moves_referrers, |told| told == 2);
+        assert_eq!(uids, meant);
+    }
+}
+
+#[test]
+fn a_rename_tells_no_ticket_a_uid_that_a_copy_of_the_note_has_too() {
+    let note = format!("---\nuid: {UID_A}\nkind: element\n---\n");
+    let notes = [("elements/search.md", &*note), ("elements/copy.md", &*note)];
+    for moves_referrers in [true, false] {
+        let uids = uids_after_the_rename(&notes, &["elements/search"], moves_referrers, |_| false);
+        assert_eq!(uids, []);
     }
 }
 

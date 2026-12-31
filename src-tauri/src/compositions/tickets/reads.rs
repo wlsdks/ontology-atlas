@@ -8,10 +8,10 @@ use std::time::{Duration, Instant, SystemTime};
 use crate::agent_sessions::for_tickets::AgentSeen;
 use atlas_contract::{Budget, Late};
 use confined_files::{composed_name, segments_below};
-use folder_answers::evidence::{Belonging, ConceptNames};
+use folder_answers::evidence::{Belonging, ConceptNames, NameNow};
 use hardened_git::ending_by;
 use task_changes::TaskId;
-use work_tickets::{ConceptUid, NotWritten, Scope, Ticket, TicketStore};
+use work_tickets::{ConceptUid, NotWritten, OnMap, Scope, Ticket, TicketStore};
 
 use super::about_a_part::{Part, Places};
 use super::agents::TalkNow;
@@ -177,7 +177,7 @@ impl Reads {
         let names = NamesNow((self.needs.names)(map));
         let code = code.iter().filter_map(|whole| tops.below(whole));
         Some(PartNow {
-            part: Part::concept(names.of(&slug, None), code),
+            part: Part::concept(names.of(&slug, None).unwrap_or(&slug), code),
             names,
         })
     }
@@ -249,13 +249,17 @@ impl NamesNow {
         Self(None)
     }
 
-    /// The slug of the document of the concept that a ticket calls `slug`, which had `uid` as it was written.
-    pub(super) fn of<'a>(&'a self, slug: &'a str, uid: Option<&str>) -> &'a str {
+    /// The slug of the document of the concept that a ticket calls `slug`, which had `uid` where it was
+    /// written; `None` where the map does not have that one any more.
+    pub(super) fn of<'a>(&'a self, slug: &'a str, uid: Option<&str>) -> Option<&'a str> {
         let Some(names) = &self.0 else {
-            return slug;
+            return Some(slug);
         };
-        let moved = uid.and_then(|uid| names.slug_now(slug, uid));
-        moved.or_else(|| names.note_of(slug)).unwrap_or(slug)
+        match uid.map_or(NameNow::AsWritten, |uid| names.now(slug, uid)) {
+            NameNow::AsWritten => Some(names.note_of(slug).unwrap_or(slug)),
+            NameNow::Under(now) => Some(now),
+            NameNow::Lost => None,
+        }
     }
 
     /// Only a ticket that names a concept by a name it had is made anew.
@@ -263,7 +267,11 @@ impl NamesNow {
         let Some(names) = &self.0 else {
             return;
         };
-        let now = |one: &ConceptUid| names.slug_now(one.slug(), one.uid()).map(Into::into);
+        let now = |one: &ConceptUid| match names.now(one.slug(), one.uid()) {
+            NameNow::AsWritten => OnMap::AsWritten,
+            NameNow::Under(slug) => OnMap::Under(slug.to_string()),
+            NameNow::Lost => OnMap::Lost,
+        };
         if let Some(followed) = ticket.followed(now) {
             *ticket = Arc::new(followed);
         }

@@ -16,10 +16,23 @@ export interface RecheckGitState {
   head: string | null;
   branch: string | null;
   remoteDefault: string | null;
-  hold: { reason: 'git' | 'branch'; detail: string } | null;
+  /** Why Git cannot commit a mark here: `aside` when the branch kept for marks cannot take one, `detail` naming why. */
+  hold: { reason: 'git' | 'branch' | 'aside'; detail: string } | null;
+  /** The branch marks go to while the default branch is checked out, by its documents. */
+  aside?: {
+    branch: string;
+    /** With an answer that is not merged yet. */
+    answered: string[];
+    /** Those of `answered` whose words it changed: their files have them once it is merged. */
+    reworded: string[];
+    /** Whose corrected words it has no longer, as the default branch changed the same ones or has no such document. */
+    dropped: string[];
+  } | null;
   /** How the rows asked about stand; absent when none were asked about or Git could not say. */
   standing?: { parts: ListedPart[]; changes?: ChangeSince[] };
 }
+
+export type GitHold = NonNullable<RecheckGitState['hold']>;
 
 /** A row of Recheck's list as the page shows it (`src-tauri/crates/document-recheck/src/recheck/listed.rs`). */
 export interface ListedRow {
@@ -79,11 +92,15 @@ export interface RecheckDocumentWrite {
 export interface RecheckCommitResult {
   outcome: 'committed' | 'nothing' | 'held' | 'head-moved' | 'refused';
   commit: string | null;
+  /** The branch the commit went to, when it is not the checked-out one. */
+  aside?: string | null;
   written: string[];
   changedMeanwhile: string[];
+  /** Documents with other words waiting on the branch beside the default one, left as they are until it is merged. */
+  awaitsMerge?: string[];
   detail: string | null;
   /** When `held`: why Git could not commit when the run finished. */
-  hold: { reason: 'git' | 'branch'; detail: string } | null;
+  hold: RecheckGitState['hold'];
   restored: string[];
   left: string[];
   copy: string | null;
@@ -100,11 +117,12 @@ export interface RecheckCommitResult {
 export interface RecheckUndoResult {
   outcome: 'undone' | 'nothing' | 'gone' | 'held' | 'refused';
   commit: string | null;
+  aside?: string | null;
   undone: string[];
   skipped: string[];
   detail: string | null;
   /** When `held`: why Git cannot commit here now. */
-  hold: { reason: 'git' | 'branch'; detail: string } | null;
+  hold: RecheckGitState['hold'];
 }
 
 /** `listed` also asks how those rows stand, all at the one `head` of the answer. */

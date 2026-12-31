@@ -3,6 +3,7 @@
 
 mod confine;
 mod formats;
+mod kept_history;
 mod lifecycle;
 mod location;
 mod passage;
@@ -30,6 +31,7 @@ use std::sync::mpsc::{Receiver, sync_channel};
 use std::time::{Duration, Instant, SystemTime};
 
 pub use confined_files::VAULT_NOTE_MAX_BYTES;
+pub use kept_history::{read_kept_history, write_kept_history};
 pub use lifecycle::{Repair, named_by_key};
 pub use location::{
     INDEX_DIR_OVERRIDE_ENV, canonical_vault_root, index_dir, index_dir_override_honoured,

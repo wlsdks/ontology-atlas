@@ -390,7 +390,7 @@ isCut: boolean, } | { "kind": "gone" } | { "kind": "unread", why: TicketsUnread,
 /**
  * A place a ticket names itself.
  */
-export type TicketPlace = { "kind": "concept", concept: string, } | { "kind": "path", path: string, };
+export type TicketPlace = { "kind": "concept", concept: string, } | { "kind": "lost-concept", concept: string, } | { "kind": "path", path: string, };
 
 export type TicketRemoveInput = {
 /**

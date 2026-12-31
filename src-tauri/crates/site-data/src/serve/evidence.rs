@@ -80,6 +80,7 @@ impl From<SentChange> for PathChange {
             last_changed_at: sent.last_changed_at,
             last_commit: sent.last_commit,
             later_names: Vec::new(),
+            differs_from_check: None,
         }
     }
 }

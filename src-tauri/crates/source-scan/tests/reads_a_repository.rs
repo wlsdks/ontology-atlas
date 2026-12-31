@@ -7,7 +7,7 @@ use confined_files::ReadBudget;
 use hardened_git::{RepoPath, Repository};
 use source_scan::{
     DATING_WINDOW_COMMITS, Dating, EvidenceFiles, EvidenceRequest, MAX_DATED_PATHS, WantedPath,
-    date_folder, date_paths, read_evidence_pairs,
+    date_folder, date_paths, read_evidence_pairs, read_path_dates,
 };
 use support::{Scratch, commit_all, write};
 
@@ -114,8 +114,9 @@ fn a_folder_walk_dates_as_the_walk_by_name_does_or_says_its_window_was_too_short
     let folder = RepoPath::new("notes").expect("a path");
     let walk = |window| date_folder(&repository, None, &folder, &wanted, window).expect("walked");
 
-    let by_name = date_paths(&repository, None, &wanted, DATING_WINDOW_COMMITS).expect("dated");
-    assert!(by_name[0].is_some() && by_name[1].is_some() && by_name[2].is_none());
+    let by_name =
+        read_path_dates(&repository, None, &wanted, DATING_WINDOW_COMMITS).expect("dated");
+    assert!(by_name[0].date.is_some() && by_name[1].date.is_some() && by_name[2].date.is_none());
     assert_ne!(by_name[0], by_name[1]);
     assert_eq!(walk(3), Some(by_name));
     assert_eq!(walk(1), None, "the quiet file lies past the window");

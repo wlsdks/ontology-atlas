@@ -8,7 +8,7 @@ import { beginMapNavigation } from '@/shared/lib/navigation/map-navigation-pendi
 import { isMapCanvasRoute, stripLocalePrefix } from '@/shared/lib/navigation/nav-destination';
 import { navigateWithCrossfade } from '@/shared/lib/navigation/route-crossfade';
 
-import type { ScheduledRun } from '../model/scheduled-run';
+import { stageOf, type ScheduledRun } from '../model/scheduled-run';
 import { turnScreen } from '../model/turn-run';
 import type { TurnDoor, WorkRunDoor } from '../model/run-snapshot';
 import { workRuns } from '../model/work-run-store';
@@ -60,8 +60,9 @@ export function useMapConversationDoor() {
   };
 }
 
-/** Where a scheduled run's result is read: its schedule's history, landing on its own entry. */
+/** Where a run's result is read: what waits in Review, or its schedule's history, landing on its own entry. */
 export function scheduledRunAddress(run: ScheduledRun): AppAddress {
+  if (stageOf(run) === 'review') return DESTINATION_ADDRESS.changes;
   return withSearch(DESTINATION_ADDRESS.automations, { kind: run.lane, round: run.roundId, run: run.id });
 }
 

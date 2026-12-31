@@ -5,6 +5,7 @@ use std::io::{BufRead as _, BufReader, Write as _};
 use std::process::{Child, ChildStdout, Command, Stdio};
 
 use serde_json::{Value, json};
+use work_tickets::{NEWEST, TicketNumber};
 
 use super::operations::{TicketOpen, TicketsList, TicketsSearch};
 use super::shop_tests::{Shop, held_map, rows_in};
@@ -14,6 +15,7 @@ const COINS: &str = "11890f3e-7b5d-4c0a-8f14-123456789abc";
 /// The name the played map knows the code of.
 const PAY: &str = "capabilities/pay";
 const OLD: &str = "capabilities/card";
+const PAY_BEFORE: &str = "capabilities/coins";
 
 struct Server {
     program: Child,
@@ -209,6 +211,26 @@ fn another_concept_under_the_old_name_is_not_the_one_the_ticket_meant() {
 }
 
 #[test]
+fn a_concept_that_is_gone_is_told_by_its_name_and_measures_nothing() {
+    let shop = shop(true);
+    let mut server = Server::of(&shop, "work");
+    server.starts(PAY_BEFORE);
+    let gone = shop.at("work").join(format!("map/{PAY_BEFORE}.md"));
+    std::fs::remove_file(gone).unwrap();
+    server.renames(OLD, PAY_BEFORE);
+    shop.commit("work", "src/pay/card.ts", "card\n");
+    shop.look();
+    let lost = json!({ "kind": "lost-concept", "concept": PAY_BEFORE });
+    let row = listed(&shop);
+    assert_eq!(row["places"], json!([lost]));
+    assert_eq!(row["outside"], Value::Null, "it cannot be told");
+    let opened = shop.told::<TicketOpen>(json!({ "number": "T-1", "map": held_map() }));
+    assert_eq!(opened["ticket"]["mustNot"][0]["place"], lost);
+    assert_eq!(opened["ticket"]["mustNot"][0]["changed"], Value::Null);
+    assert_eq!(server.place(), PAY_BEFORE);
+}
+
+#[test]
 fn where_the_map_is_not_certain_a_ticket_keeps_the_name_it_was_written_with() {
     let shop = shop(true);
     let mut server = Server::of(&shop, "work");
@@ -241,4 +263,64 @@ fn a_ticket_without_a_uid_keeps_the_name_it_was_written_with() {
     server.renames(OLD, PAY);
     assert_eq!(listed(&shop)["places"], json!([concept(OLD)]));
     assert_eq!(server.place(), OLD);
+}
+
+#[test]
+fn a_ticket_widened_to_the_concept_that_took_a_name_is_about_both() {
+    let shop = shop(true);
+    let mut server = Server::of(&shop, "work");
+    server.starts(OLD);
+    server.renames(OLD, PAY);
+    server.renames(PAY_BEFORE, OLD);
+    assert_eq!(numbers_about(&shop, OLD), [""; 0], "it meant the other");
+    let widen = json!({ "ticket": "T-1", "widen": { "may_change": [OLD], "why": "coins too" } });
+    server.gets("update_ticket", &widen);
+    assert_eq!(numbers_about(&shop, PAY), ["T-1"], "by its plan");
+    assert_eq!(numbers_about(&shop, OLD), ["T-1"], "by its widening");
+    let coins = "capabilities/coins-again";
+    server.renames(OLD, coins);
+    assert_eq!(numbers_about(&shop, coins), ["T-1"]);
+    assert_eq!(numbers_about(&shop, OLD), [""; 0]);
+}
+
+#[test]
+fn a_ticket_of_a_concept_that_is_gone_is_nobodys() {
+    let shop = shop(true);
+    let mut server = Server::of(&shop, "work");
+    server.starts(PAY_BEFORE);
+    assert_eq!(numbers_about(&shop, PAY_BEFORE), ["T-1"]);
+    let gone = shop.at("work").join(format!("map/{PAY_BEFORE}.md"));
+    std::fs::remove_file(gone).unwrap();
+    server.renames(OLD, PAY_BEFORE);
+    assert_eq!(numbers_about(&shop, PAY_BEFORE), [""; 0]);
+}
+
+/// Past the thousand newest a ticket is not held, and what is kept of it is asked with the map of each time.
+#[test]
+fn what_is_kept_of_an_old_ticket_is_right_after_the_map_changed() {
+    let shop = shop(true);
+    let mut server = Server::of(&shop, "work");
+    server.starts(OLD);
+    let old = TicketNumber::new(1).unwrap();
+    let lands = "landed: 0123456789012345678901234567890123456789\nlanded_at: 2026-01-01T00:00:00Z";
+    shop.edit(old, |text| {
+        text.replacen("---\n#", &format!("{lands}\n---\n#"), 1)
+    });
+    let text = shop.text(old).replace(OLD, "docs/a.md");
+    for number in 2..=NEWEST + 1 {
+        let file = shop.store().folder().join(format!("T-{number}.md"));
+        let text = text.replace("number: 1\n", &format!("number: {number}\n"));
+        std::fs::write(file, text).unwrap();
+    }
+    assert_eq!(numbers_about(&shop, OLD), ["T-1"]);
+    server.renames(OLD, PAY);
+    server.renames(PAY_BEFORE, OLD);
+    assert_eq!(numbers_about(&shop, PAY), ["T-1"]);
+    assert_eq!(numbers_about(&shop, OLD), [""; 0]);
+    std::fs::remove_file(shop.at("work").join("map/capabilities/pay.md")).unwrap();
+    assert_eq!(
+        numbers_about(&shop, OLD),
+        [""; 0],
+        "it is lost, not the other"
+    );
 }
