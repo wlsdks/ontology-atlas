@@ -556,6 +556,16 @@ notLinked: Array<string>,
  */
 goesOn: boolean, } | { "kind": "unread", why: TicketsUnread, };
 
+export type TicketNamed = {
+/**
+ * `T-214`.
+ */
+number: string,
+/**
+ * `false` once it is deleted.
+ */
+isThere: boolean, };
+
 export type TicketOpenInput = {
 /**
  * Any folder of the repository the person opened.
@@ -926,6 +936,8 @@ files: Count, };
  */
 export type WhoSettles = "agent" | "person" | "another-computer";
 
+export type WhyNoTicket = "too-few-since" | "calmer" | "not-nameable" | "needs-map";
+
 export type WhyNotSettled = "gone" | "already-settled" | "newer" | "damaged" | "not-saved";
 
 /**
@@ -967,7 +979,3 @@ export type WrittenFrom = { ticket: string, line: string,
  * `null` where that ticket is gone, damaged or of a newer Atlas, or has no such line any more.
  */
 text: string | null, };
-
-export type WhyNoTicket = "too-few-since" | "calmer" | "not-nameable" | "needs-map";
-
-export type TicketNamed = { number: string, isThere: boolean, };

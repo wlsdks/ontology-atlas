@@ -361,7 +361,7 @@ fn a_folder_whose_name_is_kept_in_letters_taken_apart_has_its_ticket() {
         };
         shop.merged(number, &merged);
     }
-    let (pay, to) = (folder("src/pay"), folder(hangul));
+    let (pay, to) = (folder("src/pay"), folder("api/가"));
     assert_eq!(work_of(&shop, &to), json!({ "kind": "none" }));
     assert!(press(&shop, &pay, &to).is_ok());
     assert_eq!(work_of(&shop, &to)["kind"], "on-it");

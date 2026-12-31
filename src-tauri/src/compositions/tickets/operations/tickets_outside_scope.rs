@@ -327,8 +327,8 @@ fn taken_back(asked: &Asked, present: &Present, ties: &Ties) -> HashSet<TicketNu
     let (Some(first), Some(git)) = (landed.clone().map(|(_, _, at)| at).min(), &present.git) else {
         return HashSet::new();
     };
-    let (top, tips) = (asked.store.top(), git.now.main_tips());
-    let commits = (asked.repository).taken_back(top, tips, first.epoch_ms() / 1000 - SEEN_LATE_BY);
+    let (top, main) = (asked.store.top(), git.now.main_tips());
+    let commits = (asked.repository).taken_back(top, main, first.epoch_ms() / 1000 - SEEN_LATE_BY);
     let taken_back = landed.filter(|(_, commit, _)| commits.has(commit));
     taken_back.map(|(number, _, _)| number).collect()
 }

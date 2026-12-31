@@ -4,7 +4,6 @@
 use std::collections::HashMap;
 
 use atlas_contract::Moment;
-use confined_files::composed_name;
 use ticket_ties::Tie;
 use work_tickets::{Scope, TicketNumber};
 
@@ -96,7 +95,7 @@ pub(crate) fn told(
     let kept = works.into_iter().filter(|(_, work)| work.keeps);
     let kept = kept.filter(|((from, to), _)| compared.may_lead(*from, *to));
     for ((from, to), one) in kept {
-        let (changed, of) = compared.count(from, to, |_| true);
+        let (changed, of) = compared.count(from, to);
         // With no ticket left for the part there is nothing to say of it.
         if of > 0 {
             let line = Line {
@@ -177,11 +176,9 @@ fn scope_of(place: &PartPlace) -> Option<Scope> {
         PartPlace::Concept { concept } => concept.clone(),
         PartPlace::Folder { folder } => format!("{folder}/"),
     };
-    // A folder may stand on the disk in letters taken apart, as macOS once wrote Hangul.
-    let text = composed_name(&text);
     Scope::of_line(&text).filter(|scope| match (place, scope) {
         (PartPlace::Concept { .. }, Scope::Concept(read))
-        | (PartPlace::Folder { .. }, Scope::Path(read)) => *read == *text,
+        | (PartPlace::Folder { .. }, Scope::Path(read)) => *read == text,
         (_, Scope::Concept(_) | Scope::LostConcept(_) | Scope::Path(_)) => false,
     })
 }
@@ -293,17 +290,7 @@ impl Compared<'_> {
             },
             Scope::LostConcept(_) => return None,
         };
-        self.id_of(&place).or_else(|| match &place {
-            PartPlace::Folder { folder } if !folder.is_ascii() => self.folder_composed_as(folder),
-            PartPlace::Folder { .. } | PartPlace::Concept { .. } => None,
-        })
-    }
-
-    fn folder_composed_as(&self, name: &str) -> Option<PartId> {
-        self.places.iter().position(|place| match place {
-            PartPlace::Folder { folder } => composed_name(folder) == name,
-            PartPlace::Concept { .. } => false,
-        })
+        self.id_of(&place)
     }
 
     /// Both ends as a ticket names them; `None` where [`Self::ends_now`] would not lead back to this line.
@@ -314,6 +301,13 @@ impl Compared<'_> {
         };
         let ends = [named(line.from)?, named(line.to)?];
         (line.changed > 0).then_some(ends)
+    }
+
+    /// Of the compared tickets for `from`, how many changed `to` outside their scope, and all, as a line counts.
+    fn count(&self, from: PartId, to: PartId) -> (usize, usize) {
+        let of = self.compared();
+        let of = of.filter(|ticket| ticket.parts.meant_for.contains(&from));
+        (self.behind(from, to).count(), of.count())
     }
 
     /// What the compared tickets for `from` that began later than `landed_at` did. One of which nobody can tell

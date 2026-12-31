@@ -202,7 +202,10 @@ pub(crate) fn part_of(place: PlaceOf) -> PartPlace {
         PlaceOf::Concept { note, .. } | PlaceOf::ModuleOf { note, .. } => PartPlace::Concept {
             concept: note.strip_suffix(".md").unwrap_or(&note).to_string(),
         },
-        PlaceOf::Folder { folder } => PartPlace::Folder { folder },
+        // macOS once wrote Hangul in letters taken apart, and a scope is written in whole ones.
+        PlaceOf::Folder { folder } => PartPlace::Folder {
+            folder: composed_name(&folder).into_owned(),
+        },
     }
 }
 
