@@ -1,3 +1,4 @@
+use std::cell::OnceCell;
 use std::cmp::Reverse;
 use std::collections::{BTreeSet, HashMap};
 use std::ffi::OsString;
@@ -15,11 +16,13 @@ use work_tickets::{ConceptUid, NotWritten, OnMap, Scope, Ticket, TicketStore};
 
 use super::about_a_part::{Part, Places};
 use super::agents::TalkNow;
+use super::git_reads;
+use super::outside_scope::given_up::{self, GivenUp};
 use super::repository::{Present, Repository, locked};
 use super::row::TicketsUnread;
 use crate::compositions::wiki::operations::PartNamed;
 use crate::compositions::work_changes::operations::{AskedMap, MapRead};
-use crate::open_vault::FilesAndCode;
+use crate::open_vault::{FilesAndCode, Reach};
 
 /// What each file belongs to on that map, by the absolute paths it has and had, and where the
 /// code of the named concepts lies; `None` when the folder is not held at that revision any more.
@@ -29,6 +32,9 @@ pub(crate) type FindBelongings =
 /// The uids of the concepts of that map; `None` as for [`FindBelongings`].
 type FindNames = dyn Fn(&AskedMap) -> Option<Arc<ConceptNames>> + Send + Sync;
 
+/// The folder of the notes of that map; `None` as for [`FindBelongings`].
+type FindMapFolder = dyn Fn(&AskedMap) -> Option<PathBuf> + Send + Sync;
+
 /// Work for the background.
 pub(crate) type Later = Box<dyn FnOnce() + Send>;
 
@@ -37,9 +43,13 @@ type FindTasks = dyn Fn(&Path) -> Vec<(TaskId, PathBuf)> + Send + Sync;
 
 /// What the tickets ask of the rest of the app.
 pub(crate) struct Needs {
+    /// It stays true of a folder taken off the app's list until Atlas quits.
     pub(crate) is_granted: fn(&Path) -> bool,
+    /// Whether the app's list still has a folder by which it may be read.
+    pub(crate) is_listed: Box<dyn Fn(&Path) -> bool + Send + Sync>,
     pub(crate) belongings: Box<FindBelongings>,
     pub(crate) names: Box<FindNames>,
+    pub(crate) folder_of_map: Box<FindMapFolder>,
     /// The agents in the worktrees of the repository. `None` where this computer does not tell. It may take
     /// seconds, so only the background asks.
     pub(crate) sessions: Box<FindSessions>,
@@ -49,13 +59,15 @@ pub(crate) struct Needs {
     pub(crate) talks: Box<dyn Fn() -> Vec<TalkNow> + Send + Sync>,
     pub(crate) holds_secret: &'static (dyn Fn(&str) -> bool + Sync),
     pub(crate) environment: fn() -> Vec<(OsString, OsString)>,
+    /// The app's cache folder; `None` where this computer names none.
+    pub(crate) cache: Box<dyn Fn() -> Option<PathBuf> + Send + Sync>,
     pub(crate) later: Box<dyn Fn(Later) + Send + Sync>,
 }
 
 /// How long a folder is taken to be in the repository it was in; asking Git costs a process.
 const STORE_HOLDS: Duration = Duration::from_secs(30);
 /// How long Git may read of a deadline; the map's answer comes after it.
-const GIT_READS: Duration = Duration::from_secs(15);
+pub(super) const GIT_READS: Duration = Duration::from_secs(15);
 
 /// What this domain's operations read.
 #[derive(Clone)]
@@ -65,6 +77,9 @@ pub(crate) struct Reads {
     stores: Arc<Mutex<HashMap<PathBuf, (Instant, TicketStore)>>>,
     /// By the Git folder all worktrees share.
     repositories: Arc<Mutex<HashMap<PathBuf, Arc<Repository>>>>,
+    given_up: Arc<Mutex<given_up::Held>>,
+    /// By commit, the second it was made; `None` of one that Git cleared away.
+    made_at: Arc<Mutex<HashMap<String, Option<i64>>>>,
 }
 
 /// The repository a call is about, asked from one of its worktrees.
@@ -77,12 +92,19 @@ pub(super) fn now_ms() -> i64 {
     confined_files::epoch_milliseconds(SystemTime::now())
 }
 
+/// `folder`, or the nearest one it lay in.
+fn still_there(folder: &Path) -> Option<&Path> {
+    folder.ancestors().find(|folder| folder.exists())
+}
+
 impl Reads {
     pub(crate) fn of(needs: Needs) -> Self {
         Self {
             needs: Arc::new(needs),
             stores: Arc::default(),
             repositories: Arc::default(),
+            given_up: Arc::default(),
+            made_at: Arc::default(),
         }
     }
 
@@ -115,6 +137,68 @@ impl Reads {
             Arc::clone(one.or_default())
         };
         Ok(Asked { store, repository })
+    }
+
+    /// Deletes what was kept of the tickets of the repositories that `left`, taken off the app's list, lies in:
+    /// of each in which nothing of `staying` lies, by another worktree of it either.
+    pub(crate) fn forget<'a>(&self, left: impl Iterator<Item = &'a Path>, staying: &[PathBuf]) {
+        self.forget_by(left, staying, |folder| TicketStore::of(folder).ok());
+    }
+
+    /// `store_of` starts Git, so it is asked of what stays only where something would go.
+    pub(super) fn forget_by<'a>(
+        &self,
+        left: impl Iterator<Item = &'a Path>,
+        staying: &[PathBuf],
+        store_of: impl Fn(&Path) -> Option<TicketStore>,
+    ) {
+        let Some(cache) = (self.needs.cache)() else {
+            return;
+        };
+        let mut left: Vec<&Path> = left.collect();
+        left.dedup();
+        let stays = OnceCell::new();
+        for root in left {
+            // A map folder that is gone lay in the repository above it.
+            let there = still_there(root);
+            let own = root.join(".git");
+            // Of a repository that is gone, its own Git folder.
+            let is_gone = there != Some(root) && ticket_ties::is_kept(&cache, &own);
+            let store = there.filter(|_| !is_gone).and_then(&store_of);
+            let shared = store
+                .as_ref()
+                .map_or(own, |store| store.shared().to_path_buf());
+            let is_asked = locked(&self.repositories).contains_key(&shared);
+            if !is_asked && !ticket_ties::is_kept(&cache, &shared) {
+                continue;
+            }
+            let still = || {
+                let stores = staying
+                    .iter()
+                    .filter_map(|folder| store_of(still_there(folder)?));
+                stores.collect::<Vec<TicketStore>>()
+            };
+            if (stays.get_or_init(still).iter()).any(|other| other.shared() == shared) {
+                continue;
+            }
+            if let Some(repository) = locked(&self.repositories).get(&shared) {
+                repository.ties.leaves();
+            }
+            if let Err(error) = ticket_ties::forget(&cache, &shared) {
+                log::warn!("what was read of a repository's tickets was not deleted: {error}");
+            }
+        }
+    }
+
+    /// [`Self::forget`] of every repository there is.
+    pub(crate) fn forget_all(&self) {
+        for repository in locked(&self.repositories).values() {
+            repository.ties.leaves();
+        }
+        let deleted = (self.needs.cache)().map(|cache| ticket_ties::forget_all(&cache));
+        if let Some(Err(error)) = deleted {
+            log::warn!("what was read of the tickets was not deleted: {error}");
+        }
     }
 
     /// Has the background look where something moved; it answers at once.
@@ -157,8 +241,47 @@ impl Reads {
         map: Option<&AskedMap>,
         mut tickets: impl Iterator<Item = &'a Arc<Ticket>>,
     ) -> NamesNow {
-        let map = map.filter(|_| tickets.any(|ticket| !ticket.concept_uids.is_empty()));
+        self.names_on(map.filter(|_| tickets.any(|ticket| !ticket.concept_uids.is_empty())))
+    }
+
+    pub(super) fn names_on(&self, map: Option<&AskedMap>) -> NamesNow {
         NamesNow(map.and_then(|map| (self.needs.names)(map)))
+    }
+
+    /// The second each of `commits` was made that Git still has.
+    pub(super) fn made_at<'a>(
+        &self,
+        tops: &Tops,
+        commits: impl Iterator<Item = &'a str>,
+    ) -> HashMap<&'a str, i64> {
+        let is_name = |commit: &&str| commit.chars().all(|letter| letter.is_ascii_hexdigit());
+        let commits: BTreeSet<&str> = commits.filter(is_name).collect();
+        let mut held = locked(&self.made_at);
+        let unread = commits.iter().filter(|commit| !held.contains_key(**commit));
+        let unread: Vec<&str> = unread.copied().collect();
+        if !unread.is_empty()
+            && let Some(read) = git_reads::all_committed_at(&tops.own, &unread)
+        {
+            let read = unread.into_iter().map(|commit| {
+                let at = read.get(commit).map(|at| at.epoch_ms().div_euclid(1000));
+                (commit.to_string(), at)
+            });
+            held.extend(read);
+        }
+        let told = commits.into_iter();
+        told.filter_map(|commit| Some((commit, (*held.get(commit)?)?)))
+            .collect()
+    }
+
+    /// What the concepts of `map` gave up since the second `since`. `None` where that is not known.
+    pub(super) fn given_up(
+        &self,
+        map: &AskedMap,
+        names: &NamesNow,
+        since: i64,
+    ) -> Option<Arc<GivenUp>> {
+        let folder = (self.needs.folder_of_map)(map)?;
+        given_up::Held::told(&self.given_up, folder, map, names, since)
     }
 
     /// `None` when the folder is not held at that revision any more.
@@ -222,6 +345,7 @@ impl Reads {
         OnTheMap {
             files: told.files,
             code_of,
+            reach_of: told.reach_of,
             missing,
             read: MapRead::Read,
         }
@@ -262,6 +386,10 @@ impl NamesNow {
         }
     }
 
+    pub(super) fn uid_of(&self, slug: &str) -> Option<&str> {
+        self.0.as_ref()?.uid_of(slug)
+    }
+
     /// Only a ticket that names a concept by a name it had is made anew.
     pub(super) fn follow(&self, ticket: &mut Arc<Ticket>) {
         let Some(names) = &self.0 else {
@@ -283,6 +411,7 @@ pub(super) struct OnTheMap {
     /// In the order of the files that were asked for; none where the map did not tell.
     pub(super) files: Vec<Belonging>,
     code_of: HashMap<String, Vec<Scope>>,
+    reach_of: HashMap<String, Reach>,
     /// The concepts that are not on the map, or have no code in this repository.
     pub(super) missing: Vec<String>,
     pub(super) read: MapRead,
@@ -293,6 +422,7 @@ impl Default for OnTheMap {
         Self {
             files: Vec::new(),
             code_of: HashMap::new(),
+            reach_of: HashMap::new(),
             missing: Vec::new(),
             read: MapRead::NotAsked,
         }
@@ -302,6 +432,17 @@ impl Default for OnTheMap {
 impl OnTheMap {
     pub(super) fn paths_of(&self, concept: &str) -> Vec<Scope> {
         self.code_of.get(concept).cloned().unwrap_or_default()
+    }
+
+    /// What the concept cites itself in this repository.
+    pub(super) fn cites_of(&self, concept: &str, tops: &Tops) -> Vec<String> {
+        let cites = self.reach_of.get(concept).into_iter();
+        let cites = cites.flat_map(|reach| &reach.cites);
+        cites.filter_map(|whole| tops.below(whole)).collect()
+    }
+
+    pub(super) fn reach_of(&self, concept: &str) -> Option<&Reach> {
+        self.reach_of.get(concept)
     }
 }
 
@@ -325,8 +466,8 @@ impl Tops {
         Scope::of(&self.below(whole)?)
     }
 
-    /// `whole` from the top of its worktree, as a ticket spells it.
-    fn below(&self, whole: &Path) -> Option<String> {
+    /// `whole` from the top of its worktree, as a ticket spells it; empty for the top.
+    pub(super) fn below(&self, whole: &Path) -> Option<String> {
         let mut tops = self.all.iter();
         let below = tops.find_map(|top| segments_below(top, whole))?;
         Some(composed_name(&below.join("/")).into_owned())

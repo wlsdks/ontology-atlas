@@ -21,6 +21,8 @@ interface MapListPanelProps extends Omit<ComponentPropsWithRef<'section'>, 'titl
   /** Names the panel; the heading carries it as its id. */
   titleId: string;
   title: ReactNode;
+  /** For a title that is a sentence: it takes a second line where one is too short. */
+  wrapTitle?: boolean;
   /** The quiet line under the title. */
   line?: ReactNode;
   /** What the header holds after its line. */
@@ -34,7 +36,7 @@ interface MapListPanelProps extends Omit<ComponentPropsWithRef<'section'>, 'titl
  * The one shape of a list over the map, in the concept index's seat: a title with its close press, a
  * body that scrolls and a footer that stays, ending above the legend. The map's camera keeps clear of it.
  */
-export function MapListPanel({ titleId, title, line, headerEnd, closeLabel, onClose, footer, children, className, ...rest }: MapListPanelProps) {
+export function MapListPanel({ titleId, title, wrapTitle = false, line, headerEnd, closeLabel, onClose, footer, children, className, ...rest }: MapListPanelProps) {
   return (
     <section
       aria-labelledby={titleId}
@@ -44,7 +46,7 @@ export function MapListPanel({ titleId, title, line, headerEnd, closeLabel, onCl
     >
       <header className="shrink-0 px-[var(--map-panel-pad)] py-3">
         <div className="flex items-start gap-2">
-          <h2 id={titleId} className="min-w-0 flex-1 truncate text-title font-[var(--font-weight-strong)] text-[color:var(--map-panel-text-primary)]">
+          <h2 id={titleId} className={cn('min-w-0 flex-1 text-title font-[var(--font-weight-strong)] text-[color:var(--map-panel-text-primary)]', wrapTitle ? 'text-balance break-words' : 'truncate')}>
             {title}
           </h2>
           <CloseButton label={closeLabel} onClick={onClose} className="-my-0.5 -mr-1.5" />

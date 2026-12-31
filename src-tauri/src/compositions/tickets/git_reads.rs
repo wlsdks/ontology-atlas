@@ -1,11 +1,11 @@
 //! What is asked of Git beside [`GitNow`]: what a work changed, what that is counted from, and the branches
 //! main does not have.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use atlas_contract::{Count, Moment};
-use hardened_git::{GitInvocation, run_git};
+use hardened_git::{GitInvocation, GitRunError, run_git};
 use work_tickets::{Landed, Ticket};
 
 use super::operations::LinesChanged;
@@ -51,6 +51,92 @@ impl Changed {
     }
 }
 
+/// The names alone, of a repository of a few million files.
+const MOST_NAMES: usize = 512 * 1024 * 1024;
+
+/// Every file the index of the worktree at `top` has, from its top.
+pub(super) fn files_followed(top: &Path) -> Option<Vec<String>> {
+    let args = ["ls-files", "-z"].map(ToString::to_string);
+    let mut invocation = GitInvocation::new(top, &args);
+    invocation.max_output = MOST_NAMES;
+    let output = run_git(invocation).ok()?;
+    let names = output.success().then(|| output.stdout_text())?;
+    Some(names.split_terminator('\0').map(str::to_string).collect())
+}
+
+/// The commit `HEAD` is at, in a repository that has every commit before it.
+pub(super) fn whole_history_to(folder: &Path) -> Option<String> {
+    let args = ["rev-parse", "--is-shallow-repository", "HEAD"];
+    let printed = String::from_utf8(printed(folder, &args)?).ok()?;
+    let (is_shallow, head) = printed.trim_end().split_once('\n')?;
+    (is_shallow == "false").then(|| head.to_string())
+}
+
+/// How the changes of notes are printed, the file names from `folder`, whatever the person set.
+const LINES_THAT_WENT: [&str; 10] = [
+    "-p",
+    "-U0",
+    "--no-color",
+    "--no-renames",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--submodule=short",
+    "--relative",
+    "--src-prefix=a/",
+    "--dst-prefix=b/",
+];
+
+/// Git ran out of time or failed; asked again, it may tell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct GitFailed;
+
+/// The changes of the files in `folder` since the second `since`, the newest commit first: of each a NUL, the
+/// second `HEAD` got it at and what `git diff` prints. A merge counts as what it brought.
+/// `None` where that is more than [`MOST_OF_A_MAP`].
+pub(super) fn changes_since(folder: &Path, since: i64) -> Result<Option<String>, GitFailed> {
+    let since = format!("--since=@{since}");
+    let mut args = vec![
+        "-c",
+        "core.quotepath=false",
+        "-c",
+        "log.showRoot=true",
+        "log",
+    ];
+    args.extend(LINES_THAT_WENT);
+    args.extend([
+        "--first-parent",
+        "--diff-merges=first-parent",
+        "--format=%x00%ct",
+    ]);
+    args.extend([&since, "HEAD", "--", "."]);
+    lines_that_went(folder, &args)
+}
+
+/// [`changes_since`] of what is not committed.
+pub(super) fn changes_on_disk(folder: &Path) -> Result<Option<String>, GitFailed> {
+    let mut args = vec!["-c", "core.quotepath=false", "diff"];
+    args.extend(LINES_THAT_WENT);
+    args.extend(["HEAD", "--", "."]);
+    lines_that_went(folder, &args)
+}
+
+/// Three months of a map of 2,000 notes print some 40 MB.
+const MOST_OF_A_MAP: usize = 128 * 1024 * 1024;
+
+fn lines_that_went(folder: &Path, args: &[&str]) -> Result<Option<String>, GitFailed> {
+    let args: Vec<String> = args.iter().map(ToString::to_string).collect();
+    let mut invocation = GitInvocation::new(folder, &args);
+    invocation.max_output = MOST_OF_A_MAP;
+    let output = match run_git(invocation) {
+        Ok(output) if output.success() => output,
+        Err(GitRunError::OutputTooLarge) => return Ok(None),
+        Ok(_) | Err(_) => return Err(GitFailed),
+    };
+    let text = String::from_utf8(output.stdout);
+    let text = text.unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned());
+    Ok(Some(text))
+}
+
 /// The files that differ between the two commits. `None` where Git does not have one of them any more.
 pub(super) fn committed(folder: &Path, base: &str, commit: &str) -> Option<Vec<Changed>> {
     let args = [
@@ -93,6 +179,57 @@ pub(super) fn committed(folder: &Path, base: &str, commit: &str) -> Option<Vec<C
         });
     }
     Some(changed)
+}
+
+/// The commits that later ones took back, by the names those give them: whole, or short as from
+/// `git revert --reference`.
+#[derive(Debug, Default)]
+pub(super) struct TakenBack(HashSet<String>);
+
+/// Git abbreviates to no fewer letters by itself.
+const SHORTEST_NAME: usize = 7;
+
+impl TakenBack {
+    pub(super) fn has(&self, commit: &str) -> bool {
+        self.0.contains(commit) || self.0.iter().any(|name| commit.starts_with(name))
+    }
+}
+
+/// What the commits up to `tips` made since the second `since` took back, by `This reverts commit` as Git
+/// writes it. One whose taking back was taken back itself is none of them.
+pub(super) fn taken_back(folder: &Path, tips: &[String], since: i64) -> Option<TakenBack> {
+    if tips.is_empty() {
+        return None;
+    }
+    let since = format!("--since=@{since}");
+    let mut args = vec![
+        "log",
+        "-z",
+        "--topo-order",
+        &since,
+        // Whatever the person's `grep.patternType` is.
+        "--basic-regexp",
+        "--grep=^This reverts commit ",
+        "--format=%H%n%B",
+    ];
+    args.extend(tips.iter().map(String::as_str));
+    args.push("--");
+    let printed = printed(folder, &args)?;
+    let mut taken_back = TakenBack::default();
+    // The newest first, so of each it is known by then whether it still holds.
+    for commit in printed.split(|byte| *byte == 0) {
+        let commit = String::from_utf8_lossy(commit);
+        let mut lines = commit.lines();
+        if taken_back.has(lines.next().unwrap_or_default()) {
+            continue;
+        }
+        let named = lines.filter_map(|line| line.strip_prefix("This reverts commit "));
+        let named =
+            named.filter_map(|name| name.split(|one: char| !one.is_ascii_hexdigit()).next());
+        let named = named.filter(|name| name.len() >= SHORTEST_NAME);
+        taken_back.0.extend(named.map(str::to_string));
+    }
+    Some(taken_back)
 }
 
 /// Where the changes up to `commit` are counted from: the newest commit of main it has, or `start` where the

@@ -1,17 +1,17 @@
 import type { DialMarksResult } from "../dial/frame/marks";
 import { recordDialFrame } from "../dial/frame/frame";
 import type { DialFrameInput, DialFrameResult, DialModel } from "../dial/dial-shapes";
-import { cachedAttentionWithImpact, cachedGraphAttention, type GraphAttention } from "./attention";
+import { cachedAttentionWithImpact, attentionWithoutLines, cachedGraphAttention, type GraphAttention } from "./attention";
 import { restArcs, drawnGrowth } from "./marks";
 import { FLAT_MOTION, graphMotionOf, waveDelays } from "./motion";
 import type { FlatGraphLayout, FlatGraphTokens } from "./flat-graph-shapes";
 import { agentPlan } from "./agent/agent-plan";
 import { arrivalLight } from "./arrival/arrival-plan";
-import { paintPlan } from "./frame/paint";
-import { forgetSettledStars } from "./frame/place";
+import { clipOutNames, paintPlan } from "./frame/paint";
+import { discRadius, dotRadius, forgetSettledStars, lensHidden, radiusAt, radiusNow, screenOf } from "./frame/place";
 import { drawnFlowKeys, buildPlan } from "./frame/plan";
 import { pool, fillProbeMarks } from "./frame/probe";
-import { frameChords, framePlan, type Arc, type Disc, type FramePlan, type Name, F } from "./frame/state";
+import { alphaCache, cacheFor, frameChords, framePlan, type Arc, type Disc, type FramePlan, type Name, F } from "./frame/state";
 
 export { lastDrawnStale, lastOpenedDomainStar } from "./frame/place";
 export { eachDrawnExitTag } from "./frame/exit-tags";
@@ -27,6 +27,11 @@ export function lastFocusLines(): readonly DrawnFocusLine[] {
 /** The names the last Flat frame drew, a name running out of ink included (`fading`). */
 export function lastDrawnNames(): readonly Name[] {
   return framePlan.names;
+}
+
+/** Clips what follows out of the words of every name the last Flat frame drew, as its own lines are. */
+export function cutOutDrawnNames(ctx: CanvasRenderingContext2D, namePadPx: number): void {
+  clipOutNames(ctx, framePlan.names, namePadPx);
 }
 
 /** The concept discs the last Flat frame drew, its domains and project aside. */
@@ -55,6 +60,33 @@ export function lastDrawnRings(): readonly { x: number; y: number; r: number }[]
 /** The project's hub disc as the last Flat frame drew it, if it drew one. */
 export function lastProjectDiscs(): readonly Disc[] {
   return framePlan.project;
+}
+
+/** Whether the last Flat frame drew one project, whose domains' titles stand below their discs or above them. */
+export function lastDrewOneProject(): boolean {
+  return F.model.projects.length <= 1;
+}
+
+/** A concept's mark on screen: its centre, its drawn radius, and the one it rests at with nothing pointed at or opened. */
+export interface MarkStand { id: string; x: number; y: number; r: number; restR: number }
+
+/**
+ * Where the last Flat frame stands a concept, inside the view or beyond it: on its own mark, or on the
+ * concept that holds it while this zoom folds it away. Null for one this map does not place. O(1).
+ */
+export function lastStandOf(id: string): MarkStand | null {
+  const { model, layout } = F;
+  if (!(layout.positions.has(id) || layout.itemAt.has(id)) || lensHidden(id)) return null;
+  const isElement = !model.capabilityById.has(id) && !model.domainById.has(id) && !model.projects.some((project) => project.id === id) && !layout.orphanIds.includes(id);
+  if (!isElement) {
+    const { x, y } = screenOf(id);
+    return { id, x, y, r: model.projects.some((project) => project.id === id) ? radiusAt(id, F.growth) : discRadius(id), restR: radiusNow(id) };
+  }
+  const isDrawn = (cacheFor(alphaCache, layout).get(id) ?? 0) > 0;
+  const holder = model.capabilityOf.get(id) ?? model.domainOf.get(id) ?? null;
+  if (!isDrawn) return holder === null ? null : lastStandOf(holder);
+  const { x, y } = screenOf(id);
+  return { id, x, y, r: dotRadius(id), restR: radiusNow(id) };
 }
 
 const linkProbeCache = new WeakMap<DialModel, DialMarksResult["flows"]["links"]>();
@@ -94,7 +126,9 @@ export function paintFlatGraphFrame(input: DialFrameInput, tokens: FlatGraphToke
   const contextMode = input.contextAlphas !== undefined;
   const focusId = contextMode ? null : input.focusedNodeId ?? input.hoveredNodeId;
   const selected = !contextMode && input.focusedNodeId !== null;
-  const base = cachedGraphAttention(model, focusId, selected);
+  const own = cachedGraphAttention(model, focusId, selected);
+  // Beside a lens's lines a pointed concept's relations would read as more of them; a selection asks for its own.
+  const base = input.lensNameSides !== undefined && !selected ? attentionWithoutLines(own) : own;
   // Only the person's selection carries its impact: a hover and the agent's focus never do.
   const impact = input.selectionImpact ?? null;
   const attention = selected && impact !== null && impact.focusId === input.focusedNodeId ? cachedAttentionWithImpact(model, base, impact, tokens.paint, input.impactWalked ?? NONE_WALKED) : base;

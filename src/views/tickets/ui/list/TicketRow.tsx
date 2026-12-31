@@ -9,7 +9,7 @@ import { MakerMark } from '@/shared/ui/marks/service-marks/vendor-mark';
 import { areaRowClass } from '@/shared/ui/surfaces/area';
 
 import { numberOfRead } from '../../model/ticket-groups';
-import { standingOf, type TicketStanding } from '../../model/ticket-standing';
+import { standingOf, type TicketStanding } from '@/shared/lib/tickets/ticket-standing';
 import { Standing, StandingMark, standingTime } from '../Standing';
 import type { TicketWords } from '../use-ticket-words';
 

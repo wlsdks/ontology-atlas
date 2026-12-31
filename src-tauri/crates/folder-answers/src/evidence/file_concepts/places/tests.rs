@@ -97,7 +97,7 @@ fn a_file_lies_in_what_cites_it_or_contains_that_and_near_what_only_looks_alike(
         ),
         (
             "elements/card.md",
-            "---\nkind: element\ntitle: Card\npath: src/card.ts\n---\n",
+            "---\nkind: element\ntitle: Card\ndomain: domains/money\npath: src/card.ts\n---\n",
         ),
     ];
     let rows = rows(&map);
@@ -109,6 +109,8 @@ fn a_file_lies_in_what_cites_it_or_contains_that_and_near_what_only_looks_alike(
         file("src/pay.ts"),
         file("src/pay.test.ts"),
         file("src/other/a.ts"),
+        // It moved: what cites one name of it lies near the other.
+        [file("src/card.ts"), file("src/pay.test.ts")].concat(),
     ];
     let told = concepts.belongings(&shop_folders(), &[], &files, &reach);
     let of = |slugs: &[String]| {
@@ -121,5 +123,6 @@ fn a_file_lies_in_what_cites_it_or_contains_that_and_near_what_only_looks_alike(
         .map(|one| [of(&one.lies_in), of(&one.lies_near)])
         .collect();
     let both = "capabilities/pay domains/money";
-    assert_eq!(told, [[both, ""], ["", both], ["", ""]]);
+    let moved = ["domains/money", "capabilities/pay"];
+    assert_eq!(told, [[both, ""], ["", both], ["", ""], moved]);
 }

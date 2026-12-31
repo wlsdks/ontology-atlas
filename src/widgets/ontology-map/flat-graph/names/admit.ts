@@ -3,7 +3,7 @@ import { crowdShare, drawnGrowth, LIT_DOT_SHARE, ORPHAN_ROOM } from "../marks";
 import { openedElements } from "../open";
 import { candidates, degreeOf, type Candidate } from "./candidates";
 import { leaderSegment, lineCrossings, linePolylines, segmentCrossesBox } from "./lit-lines";
-import { chooseSide, elementDotRadius, farNames, isStarMember, openDomainStar } from "./sides";
+import { chooseSide, elementDotRadius, farNames, heldSideOf, isStarMember, openDomainStar } from "./sides";
 import { CELL_PX, grown, Occupancy, StepOccupancy, stepScale, sweptBox, worldBox } from "./zoom-step";
 import { blockAbove, domainBlock, domainReachLine, hubBlocksOf, hubCaptionBox, orphanCaption, projectBlock, titleMayRise } from "./titles";
 import { standTitlesApart } from "./titles-apart";
@@ -213,12 +213,12 @@ export function admit(
   const titleSide = new Map<string, "above" | "none">();
   const standDomain = (domainId: string) => {
     const name = domainBlock(input, domainId)[0]!;
-    if (!onRow(name)) {
+    if (input.heldSides?.get(domainId) !== "above" && !onRow(name)) {
       holdRow(name);
       return;
     }
     const above = blockAbove([name])[0]!;
-    const free = !onRow(above) && offDiscsInStep(layout.positions.get(domainId)!, [above]);
+    const free = input.heldSides?.get(domainId) === "above" || !onRow(above) && offDiscsInStep(layout.positions.get(domainId)!, [above]);
     titleSide.set(domainId, free ? "above" : "none");
     if (free) holdRow(above);
   };
@@ -232,6 +232,7 @@ export function admit(
     const was = beside.names.find((n) => n.id === id && n.role === "element");
     return was === undefined ? -1 : all.findIndex(([n]) => sideOf(n!) === sideOf(was));
   };
+  const isHeld = ({ id }: Candidate) => heldSideOf(input, id) !== null && fan?.offsets.has(id) !== true;
   const pending = candidates(input, degreeOf(model), scale, fan);
   const selectionTries = (selectedId === null ? undefined : pending.find((cand) => cand.id === selectedId))?.tries() ?? [];
   /** The rows of the selection's name on the side it stands on now, none before it has one. */
@@ -449,8 +450,8 @@ export function admit(
         && (!keepsOffTitles || !group.some((n) => titles.hitsAtCentre(at, grown(n.box, tokens.selectedTitleGapPx)))) && offRing(group) && leaderClear(group) && offDiscs(group);
       chosen = chooseSide(tries, clearNow, litCrossed);
     }
-    let fit = chosen?.side;
-    let backed = force && chosen?.backed === true;
+    let fit = isHeld(cand) ? all[0] : chosen?.side;
+    let backed = force && (chosen?.backed === true || (isHeld(cand) && !offAllMarks(at, all[0]!)));
     // A name carried up from the step below may stand beside a disc that drifted onto its side, never on another name;
     // of several projects every mark is an obstacle, so there it goes until the zoom has room for it.
     const apartFromNames = (group: readonly PlacedName[]) => inside(at, group) && !hits(words, at, group) && leaderClear(group);
@@ -466,7 +467,8 @@ export function admit(
       }
     }
     if (!fit && mayOverprint && tries.length > 0) {
-      const apart = yields ? tries.filter((group) => !hits(words, at, group) && leaderClear(group) && (!cand.element || (offTitles(at, group) && offRing(group)))) : [];
+      // The end of a lens's line, which carries no count, stands over another name only with no side clear of names.
+      const apart = yields || input.tails?.get(cand.id) === 0 ? tries.filter((group) => !hits(words, at, group) && leaderClear(group) && (!cand.element || (offTitles(at, group) && offRing(group)))) : [];
       const offMarks = apart.filter((group) => offAllMarks(at, group));
       const clear = tries.filter((group) => offTitles(at, group, cand.id === selectedId ? tokens.selectedTitleGapPx : 0));
       const offTitle = clear.length > 0 ? clear : tries;

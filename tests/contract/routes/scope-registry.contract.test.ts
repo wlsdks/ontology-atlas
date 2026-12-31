@@ -72,8 +72,9 @@ const URL_KEY_REGISTRY: Record<string, { scope: Scope; place?: true; note: strin
   recent: { scope: "global", place: true, note: "auto|1|7|30" },
   ask: { scope: "global", note: "enumeration of intent kinds" },
   view: { scope: "global", note: "map view enumeration: hex, neural; coupling reads as neural, and a retired view as the flat map" },
-  lens: { scope: "global", place: true, note: "workarounds: the lens over the flat map, recounted for each folder" },
+  lens: { scope: "global", place: true, note: "workarounds or outside: the lens over the flat map, counted for each folder" },
   lensPlace: { scope: "vault-scoped", place: true, note: "the place chosen in the workarounds lens: a concept or a folder of this repository" },
+  line: { scope: "vault-scoped", place: true, note: "the line chosen in the outside lens: two places of this repository, concepts or folders" },
 };
 
 interface StorageEntry {

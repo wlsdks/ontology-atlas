@@ -154,7 +154,7 @@ test('keeps the open project named in the title bar over the narrow list', async
   await toWork(page);
   const name = page.getByTestId('vault-switch-chip').locator('[data-chip-label]');
   await expect(name).toBeVisible();
-  expect(await name.evaluate((label) => label.scrollWidth - label.clientWidth), 'the name is cut').toBeLessThanOrEqual(0);
+  expect(await name.evaluate((label) => Math.max(...[label, ...label.children].map((part) => part.scrollWidth - part.clientWidth))), 'the name is cut').toBeLessThanOrEqual(0);
   await page.getByRole('button', { name: 'All projects' }).click();
   await expect(page.getByTestId('all-projects-headline')).toBeVisible();
 });

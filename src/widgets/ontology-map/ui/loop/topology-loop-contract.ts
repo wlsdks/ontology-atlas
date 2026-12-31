@@ -8,6 +8,7 @@ import type { DialFrameSummary } from "../../dial/frame/frame";
 import type { DialEvidence, DialLabels } from "../../dial/dial-shapes";
 import type { TopologyMapLensKind } from "../../model/visibility/path-lens";
 import type { MapLensMark, MapLensView } from "../frame-draw/lens/lens-view";
+import type { MapLensLine } from "../frame-draw/lens/lines/line-set";
 import type { NeuralImpact } from "../../model/dome-view/neural/impact-spread";
 import type { ArrivalMotion } from "../../flat-graph/arrival/arrival-motion";
 import type { AgentMotion } from "../../flat-graph/agent/agent-motion";
@@ -51,6 +52,8 @@ export interface UseTopologyLoopArgs {
   lensOpen?: boolean;
   /** What the open lens was asked to show (`OntologyMapProps.lensAsk`). */
   lensAsk?: string | null;
+  /** The concepts that ask frames alone (`OntologyMapProps.lensFit`). */
+  lensFit?: readonly string[] | null;
   /** The list of visits is open: the camera frames the walked concepts. */
   visitsOpen?: boolean;
   /** See the same name on `OntologyMapProps`. */
@@ -131,6 +134,14 @@ export interface UseTopologyLoopArgs {
   lensMarks?: readonly MapLensMark[] | null;
   /** The concept the lens has selected (`OntologyMapProps.lensSelectedId`). */
   lensSelectedId?: string | null;
+  /** The lines the lens draws on Flat, the chosen one, and a press on one (`OntologyMapProps.lensLines`). */
+  lensLines?: readonly MapLensLine[] | null;
+  chosenLensLine?: MapLensLine | null;
+  onLensLinePress?: (line: MapLensLine) => void;
+  /** The line pointed at, both ways, and the disc each end stands on. */
+  pointedLensLine?: MapLensLine | null;
+  onLensLinePoint?: (line: MapLensLine | null) => void;
+  onLensStands?: (stands: ReadonlyMap<string, string>) => void;
   /** Edge selection = pair focus (show only endpoints, selected edge pale indigo). */
   selectedEdge?: { sourceId: string; targetId: string; relationType?: string; } | null;
   relationCaptions?: ReadonlyMap<string, string> | null;

@@ -7,9 +7,7 @@ import { useWorkaroundFixes, useWorkaroundsReport } from '@/entities/workarounds
 import { AGENTS_CHAT_ADDRESS } from '@/shared/config/destinations';
 import { shouldSuppressGlobalShortcuts } from '../../lib/keyboard/blocking-surface';
 import { useTypingShortcuts } from '@/shared/lib/keyboard/use-typing-shortcut';
-import { armMapLayoutMorph } from '@/shared/lib/map-canvas/map-layout-morph-store';
 import { useEscapeLayer } from '@/shared/lib/overlays/escape-layers';
-import { useMapView, writeMapView } from '@/shared/lib/preferences/map-view-preferences';
 import {
   workaroundMapFolderBrief,
   type PlaceId,
@@ -30,6 +28,7 @@ import {
   type WorkaroundLensMark,
   type WorkaroundsChip,
 } from '../../lib/workarounds/lens-marks';
+import { useLensOnFlat } from '../map-canvas/use-lens-on-flat';
 import { selectLensPlaceRouteState, type HomeRouteState } from '../route-state/url-state';
 import type { HomeRouteStateUpdateOptions } from '../route-state/use-home-route-state';
 
@@ -112,7 +111,6 @@ export function useWorkaroundsLens({
   const open = routeLens === 'workarounds' && vaultRoot !== null;
   const { fixes, reload: reloadFixes } = useWorkaroundFixes(vaultRoot, open || report !== null);
   const fixLoop = useWorkaroundsFixLoop({ vaultRoot, agent: agentLabel, fixes, onFixesChanged: reloadFixes, onWorktreeGone: recount });
-  const view = useMapView();
   const [shownWeek, setShownWeek] = useState<WorkaroundWeek | null>(null);
   // Chosen only while it is counted, so one a merge emptied holds neither the seat nor an Escape.
   const isCounted = routePlaceId !== null && (report?.places.some((place) => place.id === routePlaceId) || shownWeek?.byPlace[routePlaceId] !== undefined);
@@ -157,33 +155,15 @@ export function useWorkaroundsLens({
     [setRouteState],
   );
 
+  const showFlat = useLensOnFlat(open, useCallback(() => setLens(false), [setLens]));
   const toggle = useCallback(() => {
     if (open) {
       setLens(false);
       return;
     }
-    if (view !== 'flat') {
-      armMapLayoutMorph();
-      writeMapView('flat');
-    }
+    showFlat();
     setLens(true);
-  }, [open, setLens, view]);
-
-  /*
-   * An address that arrives with the lens on another view lands on Flat; picking Hex or Neural
-   * while the lens is open closes it, since only Flat draws it.
-   */
-  const viewSeen = useRef<string | null>(null);
-  useEffect(() => {
-    const was = viewSeen.current;
-    viewSeen.current = view;
-    if (!open || view === 'flat') return;
-    if (was === null || was === view) writeMapView('flat');
-    else setLens(false);
-  }, [open, view, setLens]);
-  useEffect(() => {
-    if (!open) viewSeen.current = null;
-  }, [open]);
+  }, [open, setLens, showFlat]);
 
   const suppressed = shouldSuppressGlobalShortcuts(keysBlocked);
   useTypingShortcuts([

@@ -23,6 +23,7 @@ vi.mock("../../../tokens/topology-read-tokens", () => ({ readOntologyMapTokensOr
 
 import { useTopologyCameraNavigation } from "../../camera/use-topology-camera-navigation";
 import { worldToScreen } from "../../camera/topology-camera-math";
+import type { LineSight } from "./lines/line-set";
 import { useLensMarks } from "./use-lens-marks";
 
 const ref = <T,>(current: T) => ({ current });
@@ -33,7 +34,7 @@ const RANKED: MapLensMark[] = [
   { conceptId: "far", count: 1, rank: null },
 ];
 
-function lens(initial: readonly MapLensMark[] | null, fits: () => boolean = () => true) {
+function lens(initial: readonly MapLensMark[] | null, fits: () => boolean = () => true, { lensFit = null, cameBack = false, wholeMap = null }: { lensFit?: readonly string[] | null; cameBack?: boolean; wholeMap?: (() => ReadonlySet<string>) | null } = {}) {
   const deps = {
     flatDialRef: ref<{ lens: MapLensView | null }>({ lens: null }),
     lensFitIdsRef: ref<ReadonlySet<string> | null>(null),
@@ -44,13 +45,15 @@ function lens(initial: readonly MapLensMark[] | null, fits: () => boolean = () =
     reducedMotionRef: ref(false),
     runSpotlightFitRef: ref<(() => boolean) | null>(vi.fn(fits)),
     pendingSpotlightFitRef: ref(false),
+    lineSightRef: ref<LineSight>({ wanted: null }),
   };
-  let props: { lensAsk: string | null; lensMarks: readonly MapLensMark[] | null; lensSelectedId: string | null } = { lensAsk: initial && "workarounds", lensMarks: initial, lensSelectedId: null };
-  const hook = renderHook((p: typeof props) => useLensMarks({ ...p, ...deps }), { initialProps: props });
+  deps.userDrivenCameraRef.current = cameBack;
+  let props: { lensAsk: string | null; lensFit: readonly string[] | null; lensMarks: readonly MapLensMark[] | null; lensSelectedId: string | null } = { lensAsk: initial && "workarounds", lensFit, lensMarks: initial, lensSelectedId: null };
+  const hook = renderHook((p: typeof props) => useLensMarks({ ...p, ...deps, wholeMap }), { initialProps: props });
   return {
     deps,
     rerender: (lensMarks: readonly MapLensMark[] | null) => hook.rerender((props = { ...props, lensMarks, lensAsk: lensMarks && (props.lensAsk ?? "workarounds") })),
-    ask: (lensAsk: string) => hook.rerender((props = { ...props, lensAsk })),
+    ask: (lensAsk: string, fit: readonly string[] | null = props.lensFit) => hook.rerender((props = { ...props, lensAsk, lensFit: fit })),
     select: (lensSelectedId: string | null) => hook.rerender((props = { ...props, lensSelectedId })),
   };
 }
@@ -86,6 +89,69 @@ describe("the lens frames its ranked concepts", () => {
     rerender(RANKED);
     expect(fit).toHaveBeenCalledTimes(1);
     expect(deps.pendingSpotlightFitRef.current).toBe(true);
+  });
+
+  it("frames only what it was opened for, and keeps to it as new marks come", () => {
+    const { deps, rerender } = lens(RANKED, () => true, { lensFit: ["b", "far"] });
+    expect(deps.runSpotlightFitRef.current).toHaveBeenCalledTimes(1);
+    expect([...deps.lensFitIdsRef.current!]).toEqual(["b", "far"]);
+    expect([...deps.lensLitIdsRef.current!]).toEqual(["b", "far"]);
+    rerender([...RANKED]);
+    expect([...deps.lensFitIdsRef.current!]).toEqual(["b", "far"]);
+    rerender(null);
+    rerender(RANKED);
+    expect([...deps.lensFitIdsRef.current!]).toEqual(["b", "far"]);
+  });
+
+  it("looks for what is asked later, or on a map come back to, and moves only where that is out of sight", () => {
+    for (const { deps, ask } of [lens(RANKED), lens(RANKED, () => true, { lensFit: ["b", "far"], cameBack: true })]) {
+      const fit = deps.runSpotlightFitRef.current!;
+      const before = vi.mocked(fit).mock.calls.length;
+      ask("outside a", ["a", "far"]);
+      expect(fit).toHaveBeenCalledTimes(before);
+      const { ends, show } = deps.lineSightRef.current.wanted!;
+      expect(ends).toEqual(["a", "far"]);
+      show();
+      expect(fit).toHaveBeenCalledTimes(before + 1);
+      expect([...deps.lensFitIdsRef.current!]).toEqual(["a", "far"]);
+    }
+  });
+
+  it("frames all of them for one that stands alone, and keeps to all once it was found in sight", () => {
+    const { deps } = lens(RANKED, () => true, { lensFit: ["b"] });
+    expect([...deps.lensFitIdsRef.current!]).toEqual(["a", "b"]);
+    const later = lens(RANKED, () => true, { lensFit: ["b", "far"] });
+    later.ask("outside a", ["a"]);
+    later.deps.lineSightRef.current.wanted!.keep();
+    expect([...later.deps.lensFitIdsRef.current!]).toEqual(["a", "b"]);
+  });
+
+  it("keeps the whole map in frame while its lines have one end between them, and frames two ends alone", () => {
+    const wholeMap = () => new Set(["a", "b", "far", "home"]);
+    const { deps, rerender } = lens([RANKED[0]!], () => true, { wholeMap });
+    expect([...deps.lensFitIdsRef.current!]).toEqual(["a", "b", "far", "home"]);
+    expect([...deps.lensLitIdsRef.current!]).toEqual(["a"]);
+    rerender(RANKED);
+    expect([...deps.lensFitIdsRef.current!]).toEqual(["a", "b"]);
+    expect([...lens([RANKED[0]!]).deps.lensFitIdsRef.current!]).toEqual(["a"]);
+  });
+
+  it("keeps to what was found in sight, as the room beside it changes", () => {
+    const { deps, ask, rerender } = lens(RANKED, () => true, { lensFit: ["b", "far"] });
+    ask("outside a", ["a", "far"]);
+    deps.lineSightRef.current.wanted!.keep();
+    expect(deps.runSpotlightFitRef.current).toHaveBeenCalledTimes(1);
+    expect([...deps.lensFitIdsRef.current!]).toEqual(["a", "far"]);
+    rerender([...RANKED]);
+    expect([...deps.lensLitIdsRef.current!]).toEqual(["a", "far"]);
+  });
+
+  it("does not take the camera back from a person who moved it after the choice", () => {
+    const { deps, ask } = lens(RANKED);
+    ask("outside a", ["a", "far"]);
+    deps.cameraGestureRevisionRef.current += 1;
+    deps.lineSightRef.current.wanted!.show();
+    expect(deps.runSpotlightFitRef.current).toHaveBeenCalledTimes(1);
   });
 
   it("aims the camera at the ranked concepts and leaves a counted unranked one far away out of the frame", () => {

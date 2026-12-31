@@ -63,6 +63,9 @@ export const COMPUTER_NAMESPACES = ['codeFolder', 'workStatus'] as const;
 /** What the window for a new worktree reads beyond the layout on a screen that is not Work, brought at its first press (`src/app/providers/NewWorktreeSeat.tsx`). */
 export const NEW_WORKTREE_NAMESPACES = ['codeFolder', 'ruleVersions', 'workStatus'] as const;
 
+/** What the list of scopes tickets went beyond reads beyond the map, brought as its lens opens (`src/views/home/ui/map-panels/OutsideLensApart.tsx`). */
+export const OUTSIDE_LENS_NAMESPACES = ['tickets'] as const;
+
 const MAP_NAMESPACES = [
   'analysisWorkbench',
   'codeFolder',

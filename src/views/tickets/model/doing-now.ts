@@ -1,7 +1,7 @@
 import type { TicketRow } from '@/shared/contract/tickets';
 
 import type { StepOfTicket } from './steps-of-ticket';
-import { isWorkedOn } from './ticket-groups';
+import { isWorkedOn } from '@/shared/lib/tickets/ticket-standing';
 
 /** A step that ends sooner is not named: most take a second or less, and a line of them would only flicker. */
 export const NAMED_AFTER_MS = 3_000;

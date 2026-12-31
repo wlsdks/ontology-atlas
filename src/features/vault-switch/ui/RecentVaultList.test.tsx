@@ -6,7 +6,6 @@ import enMessages from '../../../../messages/en.json';
 import type { RecentVaultRow } from '../lib/recent-vault-row';
 import type { TellRemovals } from '../model/use-removal-notes';
 import { RecentVaultList } from './RecentVaultList';
-import { CHIP_LABEL_MAX_CHARS, chipLabel } from './VaultSwitchChip';
 
 /** Rows state what a folder holds and whether it opens, before it is pressed. */
 
@@ -424,28 +423,6 @@ describe('RecentVaultList keeps focus when a missing folder is forgotten', () =>
 
     expect(screen.getByTestId('recent-vault-missing-group')).toHaveAttribute('data-count', '2');
     await waitFor(() => expect(screen.getByTestId('recent-vault-missing-review')).toHaveFocus());
-  });
-});
-
-describe('the folder chip label keeps both ends of the name', () => {
-  it('leaves a short name whole', () => {
-    expect(chipLabel('atlas')).toBe('atlas');
-  });
-
-  it('cuts the middle, keeping the head that names it and the tail where siblings differ', () => {
-    const long = 'ontology-atlas-customer-research-notes';
-    const older = 'ontology-atlas-customer-research-notes-old';
-    expect(chipLabel(long)).toBe('ontology-atlas\u2026esearch-notes');
-    const a = chipLabel(long);
-    const b = chipLabel(older);
-    // Sibling names must not render identically - that is the defect being prevented.
-    expect(a).not.toBe(b);
-    for (const [name, label] of [[long, a], [older, b]]) {
-      const [head, tail] = label.split('\u2026');
-      expect(name.startsWith(head) && name.endsWith(tail)).toBe(true);
-    }
-    expect(a.length).toBeLessThanOrEqual(CHIP_LABEL_MAX_CHARS);
-    expect(b.length).toBeLessThanOrEqual(CHIP_LABEL_MAX_CHARS);
   });
 });
 

@@ -14,6 +14,7 @@ mod left_lines;
 mod linked_tickets;
 mod many_writers;
 mod one_branch;
+mod settles_a_line;
 mod shop;
 mod started_task;
 mod whose_words;

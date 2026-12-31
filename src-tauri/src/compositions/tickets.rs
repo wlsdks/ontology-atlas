@@ -17,6 +17,7 @@ mod marks;
 #[cfg(test)]
 mod measure_tests;
 pub(crate) mod operations;
+mod outside_scope;
 pub(crate) mod reads;
 mod repository;
 pub(crate) mod row;
@@ -28,9 +29,9 @@ pub(crate) mod shop_tests;
 /// What the page and a start ask of tickets, from now on.
 pub(crate) fn register(
     catalogue: &mut act_door::CatalogueBuilder,
-    needs: reads::Needs,
+    reads: &reads::Reads,
     work: &started_work::StartedWork,
 ) {
     at_a_start::TicketsAtAStart::stand_by(work);
-    operations::register(catalogue, &reads::Reads::of(needs));
+    operations::register(catalogue, reads);
 }

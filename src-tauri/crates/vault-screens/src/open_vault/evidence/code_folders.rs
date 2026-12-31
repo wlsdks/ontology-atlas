@@ -24,6 +24,7 @@ const READ_WAIT: Duration = Duration::from_millis(500);
 const READ_AGAIN_AFTER: Duration = Duration::from_secs(1);
 
 pub(super) struct HeldCodeFolders {
+    ontology: PathBuf,
     choice: SourceChoice,
     held: Arc<Held>,
 }
@@ -94,6 +95,7 @@ impl HeldCodeFolders {
         }
         folders.set_ontology(&root.to_string_lossy());
         Self {
+            ontology: root.to_path_buf(),
             choice: code.choice,
             held: Arc::new(Held {
                 known: Mutex::new(Known {
@@ -105,6 +107,11 @@ impl HeldCodeFolders {
                 read,
             }),
         }
+    }
+
+    /// The folder of the notes.
+    pub(super) fn ontology(&self) -> &Path {
+        &self.ontology
     }
 
     pub(super) fn choice(&self) -> &SourceChoice {

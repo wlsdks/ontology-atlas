@@ -641,7 +641,7 @@
         "sentence": "tickets.leftFailed"
       },
       {
-        "file": "src/views/tickets/ui/beside/LeftAgain.tsx",
+        "file": "src/views/tickets/ui/relations/LeftAgain.tsx",
         "sentence": "tickets.leftFailed"
       },
       {

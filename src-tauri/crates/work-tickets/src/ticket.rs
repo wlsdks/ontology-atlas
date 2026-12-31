@@ -11,6 +11,8 @@ use atlas_contract::Moment;
 use crate::follow::MentionedUid;
 use crate::scope::Scope;
 
+/// So many of the tickets behind a line are named by the one that settles it.
+pub const MOST_SEEN_IN: usize = 20;
 const TICKET: &str = "T-";
 const LINE: &str = "L";
 
@@ -212,6 +214,17 @@ pub struct Landed {
     pub at: Option<Moment>,
 }
 
+/// Tickets for one part of the code often changed another one too, and this ticket is to settle that.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Mends {
+    /// What those tickets were meant for.
+    pub from: Scope,
+    /// What they changed as well.
+    pub to: Scope,
+    /// The newest of them as it was written, at most [`MOST_SEEN_IN`].
+    pub seen_in: Vec<TicketNumber>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ticket {
     pub number: TicketNumber,
@@ -238,8 +251,12 @@ pub struct Ticket {
     /// The left lines of other tickets it was made of. Each is settled with it, or with the next write
     /// where the program ended between the two.
     pub from: Vec<LeftLine>,
+    /// The line between two parts of the code it was written to settle, by a press of the person.
+    pub mends: Option<Mends>,
     /// As it was first written; [`Self::scope`] has what was added.
     pub may_change: Vec<Scope>,
+    /// `may_change` leaves out what its file names there and no build reads as a place.
+    pub has_unread_place: bool,
     /// Places Git can check. What only a reader can is in [`Self::must_not`].
     pub must_not_change: Vec<Scope>,
     /// Which concept each slug meant as it was written. [`Self::followed`] reads the lists by them.
@@ -301,6 +318,12 @@ impl Ticket {
     pub fn last_word_on(&self, line: LineId) -> Option<SettledAs> {
         let last = self.settled.iter().rfind(|one| one.line == line)?;
         Some(last.how)
+    }
+
+    /// Whether `line` is still the one `by` was made of. A write that was cut short leaves one it never settled.
+    pub fn lets(&self, line: LineId, by: TicketNumber) -> bool {
+        let last = self.last_word_on(line);
+        last.is_none_or(|how| how == SettledAs::Ticket(by))
     }
 
     /// What settled `line`, by the last word on it.

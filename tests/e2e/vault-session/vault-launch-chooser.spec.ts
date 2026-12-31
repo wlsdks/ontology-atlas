@@ -209,27 +209,18 @@ test.describe('the launch asks which folder when it knows more than one', () => 
     const mapChip = page.locator('[data-testid="topology-folder-chip"] [data-testid="vault-switch-chip"]');
     await expect(mapChip).toBeVisible({ timeout: 60_000 });
     /*
-     * The chip label keeps both ends of the name around an ellipsis: the head names the folder
-     * and the tail is where two folders that share a prefix differ.
+     * The chip keeps both ends of the name around one ellipsis: the head names the folder and the
+     * tail is where two folders that share a prefix differ.
      */
-    const tileLabel = (await mapChip.innerText()).trim();
-    const [head, tail = ''] = tileLabel.split('\u2026');
-    expect(otherLabel.startsWith(head) && otherLabel.endsWith(tail)).toBe(true);
-    // And the full name is still available to anyone who cannot read the truncation.
+    const label = mapChip.locator('[data-chip-label]');
+    await expect(label).toHaveText(otherLabel);
     expect(await mapChip.getAttribute('aria-label')).toContain(otherLabel);
-    /*
-     * **CSS must not truncate on top of the JS truncation.** At an earlier budget the label
-     * overflowed its box and `truncate` added a second ellipsis at the other end, so
-     * the screen showed `…9302420…` and the preserved tail was cut off again. Measuring
-     * overflow keeps the character budget honest rather than guessed.
-     */
-    const labelFits = await mapChip
-      .locator('[data-chip-label]')
-      .evaluate((label) => ({ scrollWidth: label.scrollWidth, clientWidth: label.clientWidth }));
-    expect(
-      labelFits.scrollWidth,
-      `folder chip label overflows its box (${labelFits.scrollWidth} > ${labelFits.clientWidth}), so CSS adds a second ellipsis`,
-    ).toBeLessThanOrEqual(labelFits.clientWidth);
+    const parts = await label.evaluate((element) => ({
+      isTailCut: element.lastElementChild!.scrollWidth > element.lastElementChild!.clientWidth || element.lastElementChild!.getBoundingClientRect().right > element.getBoundingClientRect().right + 0.5,
+      tail: element.lastElementChild!.textContent!,
+    }));
+    expect(parts.isTailCut, 'the end of the name is cut as well').toBe(false);
+    expect(otherLabel.endsWith(parts.tail)).toBe(true);
   });
 
   test('the question of a removal covers no folder, and its button stays under the pointer', async ({ page }) => {

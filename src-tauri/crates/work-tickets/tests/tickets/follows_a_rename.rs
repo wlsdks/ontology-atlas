@@ -1,8 +1,8 @@
 //! A ticket that names a concept by slug, once the map calls the concept something else.
 
 use work_tickets::{
-    Addition, ConceptUid, Mention, Mentions, NewTicket, NewestTickets, NotWritten, OnMap, Plan,
-    Scope, Ticket, TicketStore, WrittenBy, shared_places,
+    Addition, ConceptUid, Mends, Mention, Mentions, NewTicket, NewestTickets, NotWritten, OnMap,
+    Plan, Scope, Taker, Ticket, TicketStore, WrittenBy, shared_places,
 };
 
 use crate::shop::{Shop, asked, number, scopes, ticket};
@@ -298,4 +298,61 @@ fn how_long_another_agent_waits_while_a_thousand_tickets_are_told() {
     say("beside", took);
     telling.join().expect("told");
     println!("all told after {:?}", began.elapsed());
+}
+
+fn line(from: &str, to: &str) -> Mends {
+    let [from, to] = [from, to].map(|place| Scope::of(place).expect("a place"));
+    Mends {
+        from,
+        to,
+        seen_in: vec![number(9), number(4)],
+    }
+}
+
+#[test]
+fn the_line_a_ticket_settles_follows_by_uids_of_its_own() {
+    let shop = Shop::new();
+    let store = shop.store();
+    let (cart, mends) = ("capabilities/cart", line("capabilities/cart", "src/api/"));
+    let begun = store.begin_mending("say what it needs", &mends, &[uid(cart, CART)], None);
+    assert_eq!(begun.expect("written").ticket().mends, Some(mends));
+    // The plan of its agent means another concept that has the name by then.
+    let taker = Taker {
+        agent: None,
+        place: store.place_of(&shop.till()).expect("a worktree"),
+        began: None,
+    };
+    let plan = Plan {
+        may_change: scopes(&[cart]),
+        ..Plan::default()
+    };
+    store.take(number(1), &taker, &plan).expect("taken");
+    told_in_the_plan(&store, 1, cart, PAY);
+    let followed = on_the_map(&ticket(&store, 1)).expect("it moved");
+    let mends = followed.mends.expect("a line");
+    assert_eq!(
+        (mends.from.text(), mends.to.text()),
+        ("capabilities/basket", "src/api/")
+    );
+    assert_eq!(followed.may_change, scopes(&[cart]));
+}
+
+#[test]
+fn a_rename_writes_the_uid_beside_a_line_that_has_none() {
+    let shop = Shop::new();
+    let store = shop.store();
+    let mends = line("src/api/", "capabilities/cart");
+    store
+        .begin_mending("a", &mends, &[], None)
+        .expect("written");
+    keep_uids(&shop.main(), &[uid("capabilities/cart", CART)]).expect("kept");
+    assert!(
+        shop.text(1)
+            .contains(&format!("  - capabilities/cart {CART} mends\n"))
+    );
+    let followed = on_the_map(&ticket(&store, 1)).expect("it moved");
+    assert_eq!(
+        followed.mends.expect("a line").to.text(),
+        "capabilities/basket"
+    );
 }

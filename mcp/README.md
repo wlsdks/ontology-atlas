@@ -1195,6 +1195,10 @@ once. It is no concept, and no vault read or query returns it.
 - **A concept stands for its files:** those that it and the concepts it contains
   cite in this server's vault, by the rule Review goes by. A new file beside them
   counts as inside a scope and never as a breach of `must_not_change`.
+- **A ticket may be there to settle a line.** `mends` (two places) and `seen_in`
+  (tickets) say which places a person saw changed together too often as they
+  pressed for this ticket in Tickets › Relations. Only the app writes them; no
+  tool takes or answers them, and they widen no scope.
 - **A ticket follows its concepts.** `may_change` and `must_not_change` stay in the
   file as they were written; `concept_uids` beside them holds `<slug> <uid>` for
   each concept whose note has a valid `uid:` that no other note has, and

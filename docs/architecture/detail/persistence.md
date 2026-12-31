@@ -122,7 +122,7 @@ line that does not parse is one a crash cut short; it is passed over and the swe
 **A delete the person asks for deletes what it names, whichever build wrote it.** Atlas never drops,
 overwrites or sweeps a newer file on its own. Delete in Settings takes every repository's Improve
 history, Clear takes every saved pull request copy, and Remove from list takes the folder's index,
-workaround weeks, undo store, agent steps and Improve history, a newer Atlas's among them: "deleted" is then true. What could not
+workaround weeks, changed files of its tickets, undo store, agent steps and Improve history, a newer Atlas's among them: "deleted" is then true. What could not
 be deleted is said: the folder stays on the list. A folder the launch did not read off the list is
 looked for in the list as it stands, and one on a newer Atlas's list is refused, as this build
 cannot take it out, unless the person chose it in this launch and that list surely leaves it out. The
@@ -158,7 +158,10 @@ an atlas folder?" is named by no open, so its grant ends when Atlas quits. The l
 the row before the open starts, so a quit between the two leaves a row Atlas has no permission for; it
 asks the person to choose the folder again.
 
-**Clear all in Settings empties both records and deletes every undo store**, a row for them or not.
+**Clear all in Settings empties both records and deletes every undo store**, a row for them or not,
+and what was read of tickets once the records are empty.
+What agents of tasks changed goes first: while it cannot, the records stay as they are, and what was
+read of tickets goes all the same.
 A store is known by its folder's name, so one that does not say whose it is goes too; one that is a
 link stays, and when the folder of all stores is a link none goes. Every store is marked
 before the records are emptied, and unmarked when they cannot be emptied: beside a newer Atlas's record

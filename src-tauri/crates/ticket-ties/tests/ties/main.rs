@@ -13,7 +13,7 @@ mod shop;
 
 use std::cell::Cell;
 
-use ticket_ties::{Changed, FileKind, NotRead};
+use ticket_ties::{Changed, FileKind, GitFailed, NotRead};
 
 use shop::{Commits, Shop, files};
 
@@ -49,7 +49,7 @@ fn what_a_squash_and_a_rebase_landed_is_told_by_the_tickets_own_commits() {
     assert_eq!(files(&ties, first), ["src/more.ts", "src/one.ts"]);
     assert_eq!(files(&ties, second), ["src/two.ts"]);
     assert_eq!(first.landed.as_ref().unwrap().commit, squash);
-    assert_eq!(first.first_scope[0].text(), "src/one.ts");
+    assert_eq!(first.first_scope[0].scope.text(), "src/one.ts");
 }
 
 #[test]
@@ -224,6 +224,64 @@ fn a_clone_without_trees_tells_of_the_tickets_it_can() {
     assert_eq!(files(&ties, &ties.tickets[2]), ["src/one.ts"]);
 }
 
+/// Takes a folder's list of files out of Git, as a damaged disk does.
+fn lose_tree(shop: &Shop, tree: &str) {
+    let tree = shop.git(&["rev-parse", tree]);
+    let (folder, name) = tree.split_at(2);
+    std::fs::remove_file(shop.top().join(".git/objects").join(folder).join(name)).unwrap();
+}
+
+#[test]
+fn a_pair_git_has_and_cannot_compare_is_not_said_to_be_gone() {
+    let shop = Shop::new();
+    let base = shop.git(&["rev-parse", "HEAD"]);
+    let known = shop.commit("lib/one.ts", "one");
+    let broken = shop.commit("src/two.ts", "two");
+    lose_tree(&shop, "HEAD:src");
+    for (number, commit) in [(1, &known), (2, &broken), (3, &known)] {
+        let commits = Commits {
+            base: Some(&base),
+            commit: Some(commit),
+            landed: None,
+        };
+        shop.ticket(number, &["src/"], commits);
+    }
+    for _look in 1..=2 {
+        let ties = shop.ties();
+        assert!(matches!(ties.git_failed, Some(GitFailed::Compare(1))));
+        assert_eq!(files(&ties, &ties.tickets[0]), ["lib/one.ts"]);
+        assert_eq!(ties.tickets[1].changed, Changed::NotKnown);
+        assert_eq!(files(&ties, &ties.tickets[2]), ["lib/one.ts"]);
+    }
+}
+
+#[test]
+fn a_look_ends_after_a_few_broken_pairs_and_the_next_goes_on_behind_them() {
+    let shop = Shop::new();
+    let base = shop.git(&["rev-parse", "HEAD"]);
+    let known = shop.commit("lib/one.ts", "one");
+    let broken: Vec<String> = (1..=12)
+        .map(|n| shop.commit("src/two.ts", &n.to_string()))
+        .collect();
+    for commit in &broken {
+        lose_tree(&shop, &format!("{commit}:src"));
+    }
+    for (number, commit) in (1..).zip(broken.iter().chain([&known])) {
+        let commits = Commits {
+            base: Some(&base),
+            commit: Some(commit),
+            landed: None,
+        };
+        shop.ticket(number, &["src/"], commits);
+    }
+    let is_told = || {
+        let ties = shop.ties();
+        assert!(matches!(ties.git_failed, Some(GitFailed::Compare(5))));
+        matches!(ties.tickets[12].changed, Changed::Files(_))
+    };
+    assert_eq!([is_told(), is_told(), is_told()], [false, false, true]);
+}
+
 #[test]
 fn a_submodule_counts_whatever_the_files_checked_out_say_of_it() {
     let shop = Shop::new();
@@ -249,7 +307,7 @@ fn a_submodule_counts_whatever_the_files_checked_out_say_of_it() {
 }
 
 #[test]
-fn a_place_that_cannot_be_kept_costs_the_others_nothing() {
+fn a_scope_with_a_place_that_cannot_be_kept_is_none_and_costs_other_tickets_nothing() {
     let shop = Shop::new();
     shop.ticket(
         1,
@@ -258,12 +316,8 @@ fn a_place_that_cannot_be_kept_costs_the_others_nothing() {
     );
     shop.ticket(2, &["docs/"], Commits::default());
     let first = shop.ties().tickets;
-    let places: Vec<&str> = first[0]
-        .first_scope
-        .iter()
-        .map(work_tickets::Scope::text)
-        .collect();
-    assert_eq!(places, ["src/"]);
+    let count = |of: usize| first[of].first_scope.len();
+    assert_eq!((first.len(), count(0) + count(1)), (2, 1));
     let (again, reads) = shop.ties_and_reads();
     assert_eq!((again.tickets, reads), (first, 0));
 }
@@ -358,7 +412,7 @@ fn two_repositories_and_two_worktrees_of_one() {
         },
     );
     assert_eq!(others.unwrap().tickets.len(), 2);
-    let kept = std::fs::read_dir(one.cache().join("ticket-ties/1")).unwrap();
+    let kept = std::fs::read_dir(one.cache().join("ticket-ties/4")).unwrap();
     assert_eq!(kept.count(), 2);
 }
 
@@ -369,12 +423,118 @@ fn a_repository_without_tickets_leaves_no_file() {
     assert!(!shop.cache().exists());
 }
 
+/// Of `work-tickets`' own form: the slug, its uid and, of a widening, its time.
+const CARD: &str = "01890f3e-7b5d-4c0a-8f14-123456789abc";
+const COINS: &str = "11890f3e-7b5d-4c0a-8f14-123456789abc";
+
+#[test]
+fn which_concept_a_place_meant_is_kept_with_it() {
+    let shop = Shop::new();
+    shop.ticket(1, &["capabilities/pay", "src/"], Commits::default());
+    let widened = "2026-12-29T15:00:00Z";
+    let text = std::fs::read_to_string(shop.file_of(1)).unwrap();
+    let uids = format!(
+        "concept_uids:\n  - capabilities/pay {CARD}\n  - capabilities/pay {COINS} {widened}\n---\n# Work"
+    );
+    let text = text.replacen("---\n# Work", &uids, 1)
+        + &format!("\n## Widened\n\n- {widened} `capabilities/pay`: the coins too\n");
+    std::fs::write(shop.file_of(1), text).unwrap();
+    for reads in [1, 0] {
+        let (ties, read) = shop.ties_and_reads();
+        let tie = &ties.tickets[0];
+        let uids = |places: &[ticket_ties::Meant]| -> Vec<Option<String>> {
+            places.iter().map(|place| place.uid.clone()).collect()
+        };
+        assert_eq!(uids(&tie.first_scope), [Some(CARD.to_string()), None]);
+        assert_eq!(uids(&tie.wider[0].places), [Some(COINS.to_string())]);
+        assert_eq!(read, reads);
+    }
+}
+
+#[test]
+fn the_line_a_ticket_settles_is_kept_with_what_its_ends_meant() {
+    let shop = Shop::new();
+    let settles = |number: u32, ends: &str| {
+        shop.ticket(number, &["src/"], Commits::default());
+        let keys =
+            format!("mends:\n{ends}concept_uids:\n  - capabilities/pay {CARD} mends\n---\n# Work");
+        let text = std::fs::read_to_string(shop.file_of(number)).unwrap();
+        std::fs::write(shop.file_of(number), text.replacen("---\n# Work", &keys, 1)).unwrap();
+    };
+    settles(1, "  - capabilities/pay\n  - api/\n");
+    settles(2, "  - ./C:/x\n  - api/\n");
+    settles(3, "  - api/\n");
+    for reads in [3, 0] {
+        let (ties, read) = shop.ties_and_reads();
+        let [from, to] = ties.tickets[0].mends.as_ref().unwrap();
+        assert_eq!(
+            (from.scope.text(), from.uid.as_deref()),
+            ("capabilities/pay", Some(CARD))
+        );
+        assert_eq!((to.scope.text(), to.uid.as_deref()), ("api/", None));
+        assert!(ties.tickets[1..].iter().all(|tie| tie.mends.is_none()));
+        assert_eq!(read, reads);
+    }
+}
+
+#[test]
+fn where_a_worktree_stood_is_kept() {
+    let shop = Shop::new();
+    shop.ticket(1, &["src/"], Commits::default());
+    let start = shop.git(&["rev-parse", "HEAD"]);
+    let text = std::fs::read_to_string(shop.file_of(1)).unwrap();
+    let text = text.replacen("agent: ", &format!("start: {start}\nagent: "), 1);
+    std::fs::write(shop.file_of(1), text).unwrap();
+    for reads in [1, 0] {
+        let (ties, read) = shop.ties_and_reads();
+        assert_eq!(ties.tickets[0].start.as_ref(), Some(&start));
+        assert_eq!(read, reads);
+    }
+}
+
+#[test]
+fn what_every_build_kept_of_a_repository_goes_and_of_another_one_stays() {
+    let (shop, other) = (Shop::new(), Shop::new());
+    shop.ticket(1, &["src/"], Commits::default());
+    other.ticket(1, &["src/"], Commits::default());
+    shop.ties();
+    let watch = ticket_ties::Watch {
+        stop: &|| false,
+        progress: &|_| {},
+    };
+    ticket_ties::read(&other.store(), &shop.cache(), &watch).unwrap();
+    let shared = shop.store().shared().to_path_buf();
+    let name = confined_files::sha256_hex(shared.to_string_lossy().as_bytes());
+    let file = |format: &str| {
+        let folder = shop.cache().join("ticket-ties").join(format);
+        folder.join(format!("{}.json", &name[..32]))
+    };
+    std::fs::create_dir(shop.cache().join("ticket-ties/1")).unwrap();
+    std::fs::copy(file("4"), file("1")).unwrap();
+    // No build made this one.
+    std::fs::write(shop.cache().join("ticket-ties/.DS_Store"), "").unwrap();
+    ticket_ties::forget(&shop.cache(), &shared).unwrap();
+    assert!(!file("1").exists() && !file("4").exists());
+    std::fs::write(file("1"), "").unwrap();
+    std::fs::write(file("4"), "").unwrap();
+    // One in the place of a kept file cannot go.
+    std::fs::create_dir_all(file("0")).unwrap();
+    assert!(ticket_ties::forget(&shop.cache(), &shared).is_err());
+    assert!(!file("1").exists() && !file("4").exists());
+    let left = std::fs::read_dir(shop.cache().join("ticket-ties/4")).unwrap();
+    assert_eq!(left.count(), 1);
+    ticket_ties::forget(&shop.root.path().join("no cache"), &shared).unwrap();
+    ticket_ties::forget_all(&shop.cache()).unwrap();
+    assert!(!shop.cache().join("ticket-ties").exists());
+    ticket_ties::forget_all(&shop.cache()).unwrap();
+}
+
 #[test]
 fn a_newer_ticket_ties_file_is_kept_as_it_is() {
     let shop = Shop::new();
     shop.ticket(1, &["src/"], Commits::default());
     shop.ties();
-    let newer = "{\"format\":2,\"what\":\"only a newer Atlas knows\"}";
+    let newer = "{\"format\":5,\"what\":\"only a newer Atlas knows\"}";
     std::fs::write(shop.kept_file(), newer).unwrap();
     let ties = shop.watched(&|| false, &|_| {}).unwrap();
     assert_eq!(ties.tickets.len(), 1);

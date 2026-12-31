@@ -15,6 +15,10 @@ pub struct ConceptReach {
     pub notes: HashSet<String>,
     /// The code they cite or name in their text, each in its source; the concept's own first.
     pub paths: Vec<(usize, String)>,
+    /// What the concept cites itself: its `path` and the paths in its list.
+    pub cites: Vec<(usize, String)>,
+    /// Where the code of any of them lies.
+    pub sources: HashSet<usize>,
 }
 
 impl EvidenceRows {
@@ -65,6 +69,14 @@ impl EvidenceRows {
                     continue;
                 };
                 let source = sources.of(&row.source);
+                reach.sources.insert(source);
+                if reach.notes.len() == 1 {
+                    let own = note.frontmatter.text("path").map(trim);
+                    let by_itself = own.into_iter().chain(cited.path_entries(&note.frontmatter));
+                    reach
+                        .cites
+                        .extend(by_itself.map(|path| (source, path.to_string())));
+                }
                 let cited = cited.cited_by(&row.source, &note.frontmatter);
                 let in_text = note.files_named.iter().map(ToString::to_string);
                 let paths = cited.into_iter().chain(in_text).map(|path| (source, path));
@@ -96,7 +108,7 @@ mod tests {
         ),
         (
             "capabilities/pay.md",
-            "---\nkind: capability\ntitle: Pay\ndomain: domains/money\npath: src/pay.ts\nelements:\n  - elements/card\n---\n",
+            "---\nkind: capability\ntitle: Pay\ndomain: domains/money\npath: src/pay.ts\nelements:\n  - elements/card\n  - src/coin.ts\n---\nSee `src/text.ts`.\n",
         ),
         (
             "elements/card.md",
@@ -110,7 +122,12 @@ mod tests {
 
     #[test]
     fn a_concept_stands_for_its_code_and_for_that_of_all_it_contains() {
-        let asked = ["domains/money", "capabilities/mail", "capabilities/gone"];
+        let asked = [
+            "domains/money",
+            "capabilities/pay",
+            "capabilities/mail",
+            "capabilities/gone",
+        ];
         let asked = asked.map(str::to_string);
         let reach = rows(&MAP).reach_of(&around(), &asked);
         let money = &reach["domains/money"];
@@ -118,7 +135,14 @@ mod tests {
         assert_eq!(money.notes, HashSet::from(notes.map(str::to_string)));
         let mut paths: Vec<&str> = money.paths.iter().map(|(_, path)| path.as_str()).collect();
         paths.sort_unstable();
-        assert_eq!(paths, ["src/card.ts", "src/pay.ts"]);
+        assert_eq!(
+            paths,
+            ["src/card.ts", "src/coin.ts", "src/pay.ts", "src/text.ts"]
+        );
+        assert_eq!(money.cites, []);
+        let cites = reach["capabilities/pay"].cites.iter();
+        let cites: Vec<&str> = cites.map(|(_, path)| path.as_str()).collect();
+        assert_eq!(cites, ["src/pay.ts", "src/coin.ts"]);
         assert_eq!(reach["capabilities/mail"].paths, []);
         assert!(!reach.contains_key("capabilities/gone"));
     }

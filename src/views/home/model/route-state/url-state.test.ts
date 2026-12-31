@@ -74,6 +74,7 @@ describe("parseHomeRouteState", () => {
       mapView: null,
       lens: null,
       lensPlaceId: null,
+      lensLine: null,
     });
   });
 
@@ -316,6 +317,7 @@ describe("applyHomeRouteState", () => {
       mapView: null,
       lens: null,
       lensPlaceId: null,
+      lensLine: null,
     });
 
     expect(params.toString()).toBe(
@@ -346,6 +348,7 @@ describe("applyHomeRouteState", () => {
       mapView: null,
       lens: null,
       lensPlaceId: null,
+      lensLine: null,
     });
 
     expect(params.toString()).toBe(
@@ -374,6 +377,7 @@ describe("applyHomeRouteState", () => {
       mapView: null,
       lens: null,
       lensPlaceId: null,
+      lensLine: null,
     });
 
     expect(hidden.toString()).toBe("");
@@ -404,6 +408,7 @@ describe("applyHomeRouteState", () => {
       mapView: null,
       lens: null,
       lensPlaceId: null,
+      lensLine: null,
       },
     );
 
@@ -974,7 +979,7 @@ describe("clearVaultScopedRouteState", () => {
 describe("isDeeplinkRouteState", () => {
   it("counts an address naming anything in the vault as a deep link", () => {
     for (const key of VAULT_SCOPED_HOME_QUERY_KEYS) {
-      const params = new URLSearchParams({ workbench: "edit", lens: "workarounds", [key]: key === "lensPlace" ? "folder:src" : "capability:alpha" });
+      const params = new URLSearchParams({ workbench: "edit", lens: key === "line" ? "outside" : "workarounds", [key]: key === "lensPlace" ? "folder:src" : "capability:alpha" });
       expect(isDeeplinkRouteState(parseHomeRouteState(params)), key).toBe(true);
     }
   });
@@ -1056,6 +1061,30 @@ describe("the place chosen in the lens (?lensPlace=)", () => {
     const overPath = selectTopologyPathRouteState(chosen, path);
     expect(overPath.lensPlaceId).toBeNull();
     expect(selectTopologyPathRouteState(selectLensPlaceRouteState(overPath, place), { ...path, targetSlug: "domain:orders" }).lensPlaceId).toBe(place);
+  });
+});
+
+describe("the line chosen in the lens of scopes (?line=)", () => {
+  const line = "capabilities/cart>src/server/";
+  const chosen = parseHomeRouteState(new URLSearchParams({ lens: "outside", line }));
+
+  it("comes back from the address, and stays while a concept's card or a path is open over it", () => {
+    expect(chosen.lensLine).toBe(line);
+    const over = selectTopologyPathRouteState({ ...chosen, selectedSlug: "capability:faq" }, { sourceSlug: "capability:faq", targetSlug: null });
+    expect(parseHomeRouteState(applyHomeRouteState(new URLSearchParams(), over)).lensLine).toBe(line);
+  });
+
+  it("is another folder's no more", () => {
+    expect(clearVaultScopedRouteState(chosen)).toMatchObject({ lens: "outside", lensLine: null });
+  });
+
+  it("goes with its lens, and neither lens keeps what was chosen in the other", () => {
+    expect(applyHomeRouteState(new URLSearchParams(), { ...chosen, lens: null }).toString()).toBe("");
+    expect(parseHomeRouteState(new URLSearchParams({ line })).lensLine).toBeNull();
+    expect(applyHomeRouteState(new URLSearchParams(), { ...chosen, lens: "workarounds" }).toString()).toBe("lens=workarounds");
+    const place = { ...chosen, lens: "workarounds", lensPlaceId: "folder:src" } as const;
+    expect(applyHomeRouteState(new URLSearchParams(), { ...place, lens: "outside" }).get("lensPlace")).toBeNull();
+    expect(parseHomeRouteState(new URLSearchParams({ lens: "outside", lensPlace: "folder:src" })).lensPlaceId).toBeNull();
   });
 });
 

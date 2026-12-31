@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { RowRead, TicketRow } from '@/shared/contract/tickets';
 
-import { endedUnmergedAt, firstTicketOf, isWorkedOn, numberOfRead, readsOf, ticketGroups, type TicketGroup } from './ticket-groups';
+import { endedUnmergedAt, isWorkedOn } from '@/shared/lib/tickets/ticket-standing';
+import { firstTicketOf, numberOfRead, readsOf, ticketGroups, type TicketGroup } from './ticket-groups';
 import { rowOf } from './ticket.fixture';
 
 const NOW_MS = Date.UTC(2026, 11, 28, 15, 32);
