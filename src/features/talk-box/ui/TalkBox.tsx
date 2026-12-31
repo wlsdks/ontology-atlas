@@ -129,7 +129,7 @@ export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, pa
             mirrorTestId="talk-box-mirror"
             testId="talk-box-text"
             label={t(rests ? 'goOn' : 'label')}
-            placeholder={t(isWorking ? 'readsNext' : 'goOn')}
+            placeholder={t(isHeld ? 'answerFirst' : isWorking ? 'readsNext' : 'goOn')}
             text={draft}
             isLine
             onWrite={box.write}
@@ -139,7 +139,7 @@ export function TalkBox({ box, view: { stands, stopping }, isAsked, inputRef, pa
         </div>
         <span className="flex flex-none items-center gap-1.5">
           {isWorking ? <ComposerStop label={t(isStopping ? 'stopping' : 'stop')} testId="talk-box-stop" isDisabled={isStopping || isHeld} onStop={stop} /> : null}
-          {rests ? <>{rests.more}<Button size="sm" variant="primary" data-testid="work-continue" disabled={rests.isStarting} onClick={({ detail }) => { if (detail <= 1) send(); }}>{rests.word}</Button></> : null}
+          {rests ? <>{rests.more}<Button size="sm" variant={isEmpty ? 'fill' : 'primary'} data-testid="work-continue" disabled={rests.isStarting} onClick={({ detail }) => { if (detail <= 1) send(); }}>{rests.word}</Button></> : null}
           {/* It stands also while there is nothing to send, so a second click after sending is never on Stop. */}
           {rests ? null : <ComposerSend isWord label={t('send')} hint={isHeld ? t('sendWhenAnswered') : sendKey === 'enter' ? t('hint') : t('hintCommand', { key: commandKey() })} testId="talk-box-send" isDisabled={isEmpty || isHeld} onSend={send} />}
         </span>

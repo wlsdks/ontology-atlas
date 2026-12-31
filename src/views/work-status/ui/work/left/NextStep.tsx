@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { GitBranch } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { needsTerminal, talkBoxes, useNoticeWords } from '@/features/talk-box';
@@ -29,6 +30,8 @@ export interface NextStepProps {
   /** The base branch's name. */
   base: string;
   isAtRest: boolean;
+  /** A question of its agent waits for the person. */
+  isAsked: boolean;
   /** Its agent runs in no terminal of Atlas, so nothing can be sent to it. */
   isElsewhere: boolean;
   /** Goes on with the ended conversation, with these words. `null` where nothing was opened. */
@@ -37,40 +40,42 @@ export interface NextStepProps {
 }
 
 /** What is left to do in the worktree of a task, and the press that has its agent do it. A merge changes what others work on, so it asks once more. */
-export function NextStep({ task, tree, base, isAtRest, isElsewhere, onContinue, nowMs }: NextStepProps) {
+export function NextStep({ task, tree, base, isAtRest, isAsked, isElsewhere, onContinue, nowMs }: NextStepProps) {
   const t = useTranslations('workStatus.left');
   const wordsOfNotice = useNoticeWords();
   const asked = useSyncExternalStore(askedSteps.subscribe, askedSteps.read)[task.id];
   const [confirms, setConfirms] = useState<string | null>(null);
-  const { ref: pair, press } = useAnswerGuard(confirms ?? '');
   const card = useRef<HTMLElement>(null);
-  const hadFocus = useRef(false);
+  const drawnFor = useRef(confirms);
   const isBusy = asked !== undefined && isUnderWay(asked, { isAtRest, readAtMs: tree?.read.readAtMs ?? 0, nowMs });
   const step = tree && isLeft(tree) && isAtRest ? stepOf(tree.left) : null;
   const at = tree && step ? `${step} ${tree.left.is} ${'count' in tree.left ? tree.left.count : ''}` : null;
-  const isDone = asked?.is === 'sent' && !isBusy;
+  const { ref: buttons, press } = useAnswerGuard(`${confirms !== null} ${at} ${base} ${tree?.read.committedCount}`);
+  const isDone = asked !== undefined && asked.is !== 'sending' && (asked.is === 'sent' ? !isBusy : asked.left !== at);
   useEffect(() => {
-    if (isDone) askedSteps.settle(task.id);
-  }, [isDone, task.id]);
+    if (isDone) askedSteps.settle(task.id, at);
+  }, [isDone, task.id, at]);
   // The question is about what was left as it was asked.
   if (confirms !== null && confirms !== at) setConfirms(null);
   useEffect(() => {
+    if (drawnFor.current === confirms) return;
+    drawnFor.current = confirms;
     // The pressed button gave way to others: the keyboard stays in the card.
-    if (hadFocus.current) card.current?.querySelector('button')?.focus({ preventScroll: true });
-    hadFocus.current = false;
+    if (document.activeElement === document.body) card.current?.querySelector('button')?.focus({ preventScroll: true });
   }, [confirms]);
 
   if (isBusy && asked.is === 'sent') {
-    return (
-      <Card icon={<StateGlyph glyph="works" />} title={t(`sent.${asked.step}`)} says={t('sent.then')} status />
-    );
+    if (asked.turnEndedAtMs !== null) return <Card icon={<GitBranch aria-hidden size={16} />} title={t('says.checking')} status />;
+    return <Card icon={<StateGlyph glyph={isAsked ? 'waits' : 'works'} />} title={t(`sent.${asked.step}`)} says={t(isAsked ? 'sent.asks' : 'sent.then')} status />;
   }
-  if (!tree || !step || !('count' in tree.left)) return null;
+  // Continue would send the message of the start with it, and so begin all of that.
+  if (!tree || !step || !('count' in tree.left) || task.holdsMessage) return null;
   const { left } = tree;
   const Icon = LEFT_ICON[left.is];
   const agent = agentTerminalOf(task);
   const ended = agent === null || hasEnded(task);
   const isSending = asked?.is === 'sending';
+  const cameBack = asked?.is === 'came-back' && asked.left === at;
   const failed = asked?.is === 'not-asked' && asked.step === step ? asked.why : null;
   const cannotSend = isElsewhere || (ended && !task.canContinue);
   const words = plainWords(t, step, tree, base);
@@ -88,33 +93,42 @@ export function NextStep({ task, tree, base, isAtRest, isElsewhere, onContinue, 
   };
   const ask = () => {
     setConfirms(null);
-    void askedSteps.ask(task.id, step, send);
-  };
-  const turnTo = (next: string | null) => {
-    hadFocus.current = card.current?.contains(document.activeElement) ?? false;
-    setConfirms(next);
+    void askedSteps.ask(task.id, step, at!, send);
   };
   if (confirms !== null) {
     const files = tree.read.committedCount;
     return (
       <Card ref={card} is={left.is} icon={<LEFT_ICON.beyond aria-hidden size={16} />} title={t('merge.asks', { base })} says={<>{t('merge.goesIn', { commits: left.count, files: files ?? 0, of: files === null ? 'commits' : 'both' })}<br />{t('merge.shared', { base })}</>}>
-        <div ref={pair} className="grid grid-cols-2 gap-1.5">
-          <Button variant="fill" size="sm" className={WIDE} data-testid="work-left-cancel" onClick={() => turnTo(null)}>{t('merge.cancel')}</Button>
+        <div ref={buttons} className="grid grid-cols-2 gap-1.5">
+          <Button variant="fill" size="sm" className={WIDE} data-testid="work-left-cancel" onClick={() => setConfirms(null)}>{t('merge.cancel')}</Button>
           <Button variant="primary" size="sm" className={WIDE} data-testid="work-left-confirm" {...press(ask)}>{t('merge.go')}</Button>
         </div>
       </Card>
     );
   }
-  const trouble = failed === null ? null : failed === 'not-opened' ? t('failed.notOpened') : failed === 'in-terminal' ? t('failed.inTerminal') : failed === 'not-told' ? t('failed.notTold') : wordsOfNotice(failed);
+  const trouble = cameBack ? t(`again.${step}`, { base }) : failed === null ? null : failed === 'not-opened' ? t('failed.notOpened') : failed === 'in-terminal' ? t('failed.inTerminal') : failed === 'not-told' ? t('failed.notTold') : wordsOfNotice(failed);
   const saysWords = cannotSend || (failed !== null && typeof failed === 'object' && needsTerminal(failed));
   return (
-    <Card ref={card} is={left.is} icon={<Icon aria-hidden size={16} />} title={t(`says.${left.is}`, { count: left.count, base })} says={cannotSend ? t('tell') : ended ? t('goesOn') : null}>
+    <Card ref={card} is={left.is} icon={<Icon aria-hidden size={16} />} title={t(`says.${left.is}`, { count: left.count, base })} says={cannotSend ? t('tell') : <CommitsLeft tree={tree} />}>
       {trouble ? <p role="alert" data-testid="work-left-failed" className="-mt-1.5 pb-3 pl-9 pr-2.5 text-body leading-body break-keep text-[color:var(--color-status-warning)]">{trouble}</p> : null}
       {saysWords ? <div className={cn('-mt-1.5 pl-9 pr-2.5', cannotSend ? 'pb-2.5' : 'pb-3')}><Words step={step} tree={tree} base={base} /></div> : null}
       {cannotSend ? null : (
-        <Button variant={step === 'merge' ? 'fill' : 'primary'} size="sm" className={WIDE} busy={isSending} busyLabel={t('sending')} data-testid="work-left-do" onClick={() => (step === 'merge' ? turnTo(at) : ask())}>{t(ended ? `continue.${step}` : `step.${step}`, { base })}</Button>
+        <div ref={buttons}><Button variant={step === 'merge' ? 'fill' : 'primary'} size="sm" className={WIDE} busy={isSending} busyLabel={t('sending')} data-testid="work-left-do" {...press(() => (step === 'merge' ? setConfirms(at) : ask()))}>{cameBack ? t('again.ask', { step: t(`step.${step}`, { base }) }) : t(ended ? `continue.${step}` : `step.${step}`, { base })}</Button></div>
       )}
     </Card>
+  );
+}
+
+/** Which commits are meant, by the words of the newest. */
+function CommitsLeft({ tree: { left, read } }: { tree: LeftTree }) {
+  const t = useTranslations('workStatus.left');
+  const subject = read.commits?.[0]?.subject;
+  if (left.is === 'uncommitted' || !('count' in left) || !subject) return null;
+  return (
+    <span data-testid="work-left-commits" title={subject} className="flex min-w-0 gap-1.5">
+      <span className="truncate">{subject}</span>
+      {left.count > 1 ? <span className="flex-none">{t('others', { count: left.count - 1 })}</span> : null}
+    </span>
   );
 }
 
@@ -125,7 +139,7 @@ function Card({ ref, is, icon, title, says, status = false, children = null }: {
         <span className="grid h-6 w-4 flex-none place-items-center text-[color:var(--color-text-secondary)]">{icon}</span>
         <div className="min-w-0 flex-1">
           <h3 className="text-title leading-title font-[var(--font-weight-emphasis)] tabular-nums text-[color:var(--color-text-primary)]">{title}</h3>
-          {says ? <p className="pt-0.5 text-body leading-body tabular-nums break-keep text-[color:var(--color-text-secondary)]">{says}</p> : null}
+          {says ? <div className="pt-0.5 text-body leading-body tabular-nums break-keep text-[color:var(--color-text-secondary)]">{says}</div> : null}
         </div>
       </div>
       {children}

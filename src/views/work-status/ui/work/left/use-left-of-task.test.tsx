@@ -1,6 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 
 import { useLeftOfTask } from './use-left-of-task';
@@ -32,10 +33,11 @@ it('tells what a task of another project left, by the base branch of that projec
 it('advises no step while another agent stands in the worktree, and keeps none of the task before', async () => {
   answers();
   git.readWorktreeActivity.mockResolvedValue(holds(2));
-  const { result, rerender } = renderHook(({ task }) => useLeftOfTask(task, 'read', openProject), { initialProps: { task: ofShop } });
+  const { result, rerender } = renderHook(({ task }) => useLeftOfTask(task, 'read', openProject), { initialProps: { task: ofShop as StartedTask } });
   await waitFor(() => expect(result.current.trees).toHaveLength(1));
-  answers({ path: '/dev/shop-worktrees/pay', agentProcesses: [{}, {}] });
-  rerender({ task: { ...ofShop, id: 'pay', folder: '/dev/shop-worktrees/pay' } });
+  // Its own agent has ended, so the one there is another's.
+  answers({ path: '/dev/shop-worktrees/pay', agentProcesses: [{}] });
+  rerender({ task: { ...ofShop, id: 'pay', folder: '/dev/shop-worktrees/pay', terminals: [] } });
   expect(result.current.trees).toEqual([]);
   await waitFor(() => expect(git.readWorkStatus).toHaveBeenCalledTimes(2));
   expect(git.readWorktreeActivity).toHaveBeenCalledTimes(1);

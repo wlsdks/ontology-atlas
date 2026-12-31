@@ -16,7 +16,10 @@ export type NotAsked = Extract<BoxNotice, { is: 'refused' }> | 'not-told' | 'in-
 export interface AskedStep {
   step: Step;
   atMs: number;
-  is: 'sending' | 'sent' | 'not-asked';
+  /** What was left as it was asked. */
+  left: string;
+  /** `came-back`: the agent is done and the same is still left. */
+  is: 'sending' | 'sent' | 'not-asked' | 'came-back';
   why: NotAsked | null;
   /** When the first turn after it ended: what the agent does later is another matter. */
   turnEndedAtMs: number | null;
@@ -59,17 +62,20 @@ export function createAskedSteps(now: () => number) {
       const step = steps[task];
       if (step?.is === 'sent' && step.turnEndedAtMs === null && endedAtMs > step.atMs) set(task, { ...step, turnEndedAtMs: endedAtMs });
     },
-    /** The agent is done with it. */
-    settle(task: string) {
-      if (steps[task]?.is !== 'sent') return;
+    /** The agent is done with it, and this is left now; `null` where nobody knows. */
+    settle(task: string, left: string | null) {
+      const step = steps[task];
+      if (step?.is === 'sent' && step.left === left) return set(task, { ...step, is: 'came-back' });
+      if (step === undefined || step.is === 'sending') return undefined;
       const { [task]: _done, ...others } = steps;
       steps = others;
       listeners.forEach((listener) => listener());
+      return undefined;
     },
     /** One press sends once: another waits until this one was answered. */
-    async ask(task: string, step: Step, send: () => Promise<NotAsked | null>): Promise<void> {
+    async ask(task: string, step: Step, left: string, send: () => Promise<NotAsked | null>): Promise<void> {
       if (steps[task]?.is === 'sending') return;
-      const asked: AskedStep = { step, atMs: now(), is: 'sending', why: null, turnEndedAtMs: null };
+      const asked: AskedStep = { step, left, atMs: now(), is: 'sending', why: null, turnEndedAtMs: null };
       set(task, asked);
       const why = await send();
       if (steps[task] === asked) set(task, { ...asked, is: why === null ? 'sent' : 'not-asked', why });

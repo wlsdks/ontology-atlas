@@ -56,7 +56,7 @@ function Written({ rows }: { rows: readonly Row[] }) {
   const blocks = useMemo(() => withGoneFolded(blocksOf(rows, opened.same), opened.gone), [rows, opened]);
   return (
     <div data-testid="work-ask-written" className={cn(CODE, '-mx-[var(--card-pad)] [--line-fold:2.5rem] [--line-pad:var(--card-pad)]')}>
-      <FileLines blocks={blocks} isWhole={false} onOpenFold={(range) => setOpened(({ same, gone }) => ({ same: [...same, range], gone }))} onOpenGone={(range) => setOpened(({ same, gone }) => ({ same, gone: [...gone, range] }))} />
+      <FileLines blocks={blocks} isWhole={false} onOpenFold={(range) => setOpened(({ same, gone }) => ({ same: [...same, range], gone }))} onTurnGone={(range) => setOpened(({ same, gone }) => ({ same, gone: gone.some(({ from }) => from === range.from) ? gone.filter(({ from }) => from !== range.from) : [...gone, range] }))} />
     </div>
   );
 }
@@ -84,19 +84,20 @@ function Fields({ fields, below = false }: { fields: readonly Field[]; below?: b
 
 const RISK = 'text-body leading-body text-[color:var(--color-status-warning)]';
 const WHY = { secret: 'whySecret', outside: 'whyOutside' } as const;
-const WHY_OF_FILE = { binary: 'binary', 'too-large': 'tooLargeHere', unreadable: 'failed', late: 'failed', 'too-many-lines': 'tooManyHere' } as const;
+const WHY_OF_FILE = { binary: 'binary', link: 'link', 'too-large': 'tooLargeHere', unreadable: 'failed', late: 'failed', 'too-many-lines': 'tooManyHere' } as const;
 
 /** Under the title: how much of the file goes, or that nobody can see it here, and why. */
 export function WhatGoes({ effect }: { effect: WriteEffect }) {
   const t = useTranslations('workStatus.answerHere');
   const ofFile = useTranslations('workStatus.startWork.file');
-  const { says, all, gone, come, why } = effect;
+  const { says, all, gone, come, why, isLastCopy } = effect;
   const count = (ink: string) => function Count(inner: ReactNode) {
     return <span className={cn('font-[var(--font-weight-emphasis)]', ink)}>{inner}</span>;
   };
   return (
     <div data-testid="work-ask-effect" data-says={says} className="pt-0.5 text-body leading-body tabular-nums break-keep text-[color:var(--color-text-secondary)]">
       <p className={cn(why && RISK)}>{t.rich(says, { all, gone, come, goes: count('text-[color:var(--color-danger-text-strong)]'), comes: count('text-[color:var(--terminal-green)]') })}</p>
+      {isLastCopy ? <p data-testid="work-ask-last-copy" className={RISK}>{t('lastCopy')}</p> : null}
       {why ? <p data-testid="work-ask-why">{why === 'secret' || why === 'outside' ? t(WHY[why]) : ofFile(WHY_OF_FILE[why])}</p> : null}
     </div>
   );

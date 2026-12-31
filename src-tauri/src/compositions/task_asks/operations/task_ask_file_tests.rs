@@ -51,6 +51,7 @@ fn tells_which_lines_go_from_a_file_that_would_be_written_anew_and_that_nothing_
     let there = |ask: &str| {
         let told = told(&desk, ask);
         assert_eq!(told["kind"], "there");
+        assert_eq!(told["isCommitted"], false, "nobody committed it");
         let shows = &told["shows"];
         [&told["lines"], &shows["removed"], &shows["added"]].map(|count| count.as_u64().unwrap())
     };
@@ -103,7 +104,7 @@ fn tells_why_a_text_is_not_shown_and_no_word_of_it() {
     ] {
         assert_eq!(told(&desk, &ask_of(&desk, file)), not_shown(why), "{file}");
     }
-    assert_eq!(told(&desk, &led), not_shown("outside"));
+    assert_eq!(told(&desk, &led), not_shown("link"));
 }
 
 /// A secret that is not there is not told of either.

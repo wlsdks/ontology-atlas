@@ -133,6 +133,7 @@ pub(in crate::compositions::task_asks) fn nothing_of_the_app() -> OfTheApp {
         codex_models: Box::new(|_| None),
         files_named: Box::new(|_, _, _| Ok(Vec::new())),
         is_withheld: crate::is_withheld,
+        environment: || std::env::vars_os().collect(),
     }
 }
 
@@ -276,6 +277,7 @@ impl PanelDesk {
                 Ok(vec![folder.join(typed).to_string_lossy().into_owned()])
             }),
             is_withheld: crate::is_withheld,
+            environment: || std::env::vars_os().collect(),
         };
         let mut reads = Reads::of(work, app);
         reads.talks = Arc::new(HeldTalks::ending_idle_after(idle));

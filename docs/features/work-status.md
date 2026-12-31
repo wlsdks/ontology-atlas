@@ -236,8 +236,9 @@ on the right, under
   would leave a letter out), or its questions with their options and a line for
   an own answer. Over a file that is there it says how many of its lines go, each in red with its number, more
   than eight in a row folded after the third; where Atlas cannot show them, that they go and why: a name that may hold a
-  secret, a place outside the task's folder, no text, over 1 MB. **Allow once** waits up to two seconds for that,
-  **Deny** never. **Allow once**, **Deny** and what it should do instead, or **Send answer**. The same question
+  secret, a place outside the task's folder, a link, no text, over 1 MB. It says as well where the present text was
+  never committed, so that Git cannot bring it back, and then neither answer stands out. **Allow once** waits up to two
+  seconds for that, **Deny** never; a file that changed since it was shown is shown anew before an Allow counts. **Allow once**, **Deny** and what it should do instead, or **Send answer**. The same question
   stands in the terminal and one answer counts; any key or click there takes it
   back, and half-written words stay to be copied. Buttons take no press in the
   first half second. `⌘;` goes to it from the terminal, `Esc` back. Folded, or
@@ -287,7 +288,8 @@ on the right, under
   button hands the next step to that agent: **Ask the agent to commit** or **to push** at once, **Merge into** the main
   branch only after a second press, as other tasks use it. The words go through the same way as the message box and leave
   what is half written there. An ended conversation is continued with them. The card then says what was asked until the
-  agent's turn ended and Git was read again, and shows what is next; one that was not sent says why. An agent in another
+  agent's turn ended and Git was read again, or that the agent waits for an answer, and shows what is next. One that was not
+  sent says why, and so does one after which the same is still left. An agent in another
   app gets the sentence to copy instead. While the agent works on something else, and with nothing left, there is no card.
   In a project that is not the open one Git is asked as the task opens, its agent comes to rest or the window comes back.
 - **Changed files.** Above the terminals stand the files the task changed since

@@ -299,13 +299,16 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     select(monitor.sessions.some(({ key }) => key === row.session?.key) ? row.session : null);
   };
   /** The terminals of a project's own folder over the whole page. */
-  const openProject = (path: string, tab?: string) => {
-    stepTo(NEW_TASK);
+  const showProject = (path: string, tab?: string) => {
     desk.openTask(NEW_TASK);
     select(null);
     if (tab !== undefined) projectDesk.choose(path, tab);
     projectDesk.enlarge(path);
     if (webTabs.of(ofProject(path)).shown === null) projectDesk.focus(path);
+  };
+  const openProject = (path: string, tab?: string) => {
+    stepTo(NEW_TASK);
+    showProject(path, tab);
   };
   const projectOnShow = shown?.kind === 'task' ? projects?.open.find(({ path }) => isSameProject(path, shown.task.repository))?.path : undefined;
   /** The page a task starts on, with the cursor in its sentence. */
@@ -328,11 +331,11 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     return there ?? picked;
   };
   useTicketToStart(desk, addProject);
-  // One chosen from elsewhere, as in the menu bar, goes to its tab as well.
+  // One chosen from elsewhere, as in the menu bar, goes to its tab as well. No step: Back would lead here again.
   const chosenTab = elsewhere && tabOf(elsewhere);
   const chosenTabId = chosenTab?.id ?? null;
   const leadToTab = useEffectEvent(() => {
-    if (chosenTab) openProject(chosenTab.project, chosenTab.id);
+    if (chosenTab) showProject(chosenTab.project, chosenTab.id);
   });
   useEffect(() => {
     if (chosenTabId !== null) leadToTab();
@@ -509,7 +512,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
 
   const taskRow = shown?.kind === 'task' ? shown : null;
   const restsHere = (tree: LeftTree) => taskRow !== null && isAtRest(taskRow.session, { of: taskRow.task, spell: spellOf(taskRow), stands: standsOf(taskRow) }) && othersRestIn(tree, taskRow.session?.key ?? null);
-  const leftOfTask = task && !isTidiedAway(task) ? <NextStep key={`next-${task.id}`} task={task} tree={left.trees[0] ?? null} base={left.base} isAtRest={left.trees.every(restsHere)} isElsewhere={runsElsewhere(task, shown?.session ?? null)} onContinue={(words) => desk.continueTask(task.id, words)} nowMs={nowMs} /> : null;
+  const leftOfTask = task && !isTidiedAway(task) ? <NextStep key={`next-${task.id}`} task={task} tree={left.trees[0] ?? null} base={left.base} isAtRest={left.trees.every(restsHere)} isAsked={standings[agentTerminalOf(task)?.id ?? '']?.stands === 'asks'} isElsewhere={runsElsewhere(task, shown?.session ?? null)} onContinue={(words) => desk.continueTask(task.id, words)} nowMs={nowMs} /> : null;
   const standsHere = shown ? standsOf(shown) : null;
   const isAtWork = standsHere ? standsHere.is === 'works' || standsHere.is === 'waits' : agent?.state === 'working' || waitsForPerson(shown?.session ?? null);
   const subagents = task && agentId ? (

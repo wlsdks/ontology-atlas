@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { readWorkStatus, readWorktreeActivity } from '@/shared/lib/work-status/tauri-work-status';
-import type { Monitor } from '@/widgets/work-monitor';
+import { agentTerminalOf, hasEnded, type Monitor } from '@/widgets/work-monitor';
 
 import { leftAt, treeOf, type LeftTree } from '../../../model/work/left-to-do';
 
@@ -18,13 +18,13 @@ const AGAIN_MS = 3_000;
 const MOST_TRIES = 5;
 
 /** `null` where it was not read whole. */
-async function readLeft({ repository, folder }: Pick<StartedTask, 'repository' | 'folder'>): Promise<LeftOfTask | null> {
+async function readLeft({ repository, folder }: Pick<StartedTask, 'repository' | 'folder'>, isAgentHere: boolean): Promise<LeftOfTask | null> {
   const status = await readWorkStatus(repository);
   if (status.kind !== 'ok' || status.value === null) return null;
   const { baseBranch, worktrees } = status.value;
   const worktree = worktrees.find(({ path, missing }) => path === folder && !missing);
-  // Beside the task's own agent another one may be writing there.
-  if (!worktree || worktree.agentProcesses.length > 1) return NOTHING;
+  // An agent that is not the task's own may be writing there.
+  if (!worktree || worktree.agentProcesses.length > (isAgentHere ? 1 : 0)) return NOTHING;
   const read = await readWorktreeActivity(repository, worktree.id, baseBranch);
   if (read.kind !== 'ok' || !read.value?.whole) return null;
   const tree = treeOf(worktree, read.value);
@@ -40,6 +40,7 @@ async function readLeft({ repository, folder }: Pick<StartedTask, 'repository' |
 export function useLeftOfTask(task: StartedTask | null, changes: unknown, monitor: Pick<Monitor, 'worktrees' | 'activity' | 'baseBranch' | 'visible' | 'reading'>): LeftOfTask {
   const isHere = task !== null && monitor.worktrees.some(({ path }) => path === task.folder);
   const { repository, folder } = task ?? {};
+  const isAgentHere = task !== null && agentTerminalOf(task) !== null && !hasEnded(task);
   const asks = !isHere && monitor.visible && !monitor.reading && changes !== null;
   const [found, setFound] = useState<LeftOfTask & { folder?: string }>(NOTHING);
   useEffect(() => {
@@ -47,7 +48,7 @@ export function useLeftOfTask(task: StartedTask | null, changes: unknown, monito
     let isLeft = false;
     let cancel: CancelDelay | null = null;
     const ask = async (triesLeft: number) => {
-      const left = await readLeft({ repository, folder });
+      const left = await readLeft({ repository, folder }, isAgentHere);
       if (isLeft) return;
       if (left) setFound({ ...left, folder });
       else if (triesLeft > 1) cancel = pollAgain(() => void ask(triesLeft - 1), AGAIN_MS);
@@ -57,7 +58,7 @@ export function useLeftOfTask(task: StartedTask | null, changes: unknown, monito
       isLeft = true;
       cancel?.();
     };
-  }, [asks, repository, folder, changes]);
+  }, [asks, repository, folder, isAgentHere, changes]);
   if (task === null) return NOTHING;
   if (isHere) return { trees: leftAt(task.folder, monitor), base: monitor.baseBranch ?? '' };
   return found.folder === folder ? found : NOTHING;

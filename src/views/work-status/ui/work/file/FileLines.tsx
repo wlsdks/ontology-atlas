@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import type { Line } from '@/shared/contract/work-changes';
@@ -39,7 +39,7 @@ const LineRow = memo(function LineRow({ line, columns, isWhole }: { line: Line; 
 });
 
 /** The lines of a file, from the old and the new one together, `--line-pad` from both edges. `isWhole`: every line is new, or gone, so no colour says so. */
-export const FileLines = memo(function FileLines({ blocks, isWhole, onOpenFold, onOpenGone }: { blocks: readonly Block[]; isWhole: boolean; onOpenFold: (range: LineRange) => void; onOpenGone?: (range: LineRange) => void }) {
+export const FileLines = memo(function FileLines({ blocks, isWhole, onOpenFold, onTurnGone }: { blocks: readonly Block[]; isWhole: boolean; onOpenFold: (range: LineRange) => void; onTurnGone?: (range: LineRange) => void }) {
   const t = useTranslations('workStatus.startWork.file');
   const highest = blocks.reduce((most, block) => Math.max(most, block.is === 'line' ? numberOf(block.line) : block.is === 'fold' || block.is === 'gone' ? block.to : 0), 0);
   const columns = columnsOf(highest);
@@ -47,10 +47,11 @@ export const FileLines = memo(function FileLines({ blocks, isWhole, onOpenFold, 
     if (block.is === 'line') return <LineRow key={`${block.line.before ?? ''}:${block.line.after ?? ''}`} line={block.line} columns={columns} isWhole={isWhole} />;
     if (block.is === 'gap') return <p key={`gap-${index}`} data-testid="work-file-gap" className={cn(FOLD_CLASS, FOLD_INK, 'pl-[calc(var(--line-pad,1.125rem)+3.0625rem)]')}>{t('fold', { count: block.count })}</p>;
     if (block.is === 'gone') {
+      const GoneChevron = block.isOpen ? ChevronDown : ChevronRight;
       return (
-        <RowButton key={`gone-${block.from}`} data-testid="work-file-gone-fold" hoverInk="strong" onClick={() => onOpenGone?.(block)} className={cn(FOLD_CLASS, GROUND.removed, 'min-h-0 select-none rounded-none py-0 text-[color:var(--color-text-secondary)]', FOCUS_CLASS)}>
-          <ChevronRight size={10} strokeWidth={3} aria-hidden className="flex-none" />
-          {t('foldGone', { count: block.count })}
+        <RowButton key={`gone-${block.from}`} data-testid="work-file-gone-fold" aria-expanded={block.isOpen} hoverInk="strong" onClick={() => onTurnGone?.(block)} className={cn(FOLD_CLASS, GROUND.removed, 'min-h-0 select-none rounded-none py-0 text-body leading-body text-[color:var(--color-text-secondary)]', FOCUS_CLASS)}>
+          <GoneChevron size={10} strokeWidth={3} aria-hidden className="flex-none" />
+          {t(block.isOpen ? 'unfoldedGone' : 'foldGone', { count: block.count })}
         </RowButton>
       );
     }

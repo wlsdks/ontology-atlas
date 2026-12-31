@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { AgentStanding } from '@/shared/contract/task-asks';
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
@@ -18,20 +18,27 @@ vi.mock('@/widgets/work-monitor', async (original) => ({ ...(await original<obje
 let nowMs = 0;
 let id = 0;
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['performance'] });
   post.mockReset().mockResolvedValue({ kind: 'entered' });
   parts.ended = false;
   nowMs = Date.now();
   id += 1;
 });
 
+afterEach(() => void vi.useRealTimers());
+
 const tree = (left: Left, readAtMs = 0): LeftTree => ({ id: 'w', name: 'cart', isBranch: true, path: '/w', left, read: { readAtMs, committedCount: 2 } as LeftTree['read'] });
 const onContinue = vi.fn(async () => 'terminal' as string | null);
 const element = (patch: Partial<NextStepProps>) => (
   <IntlProvider locale="en" messages={en}>
-    <NextStep task={{ ...startedTask, id: `task-${id}`, canContinue: true }} tree={tree({ is: 'uncommitted', count: 1 })} base="main" isAtRest isElsewhere={false} onContinue={onContinue} nowMs={nowMs} {...patch} />
+    <NextStep task={{ ...startedTask, id: `task-${id}`, canContinue: true }} tree={tree({ is: 'uncommitted', count: 1 })} base="main" isAtRest isAsked={false} isElsewhere={false} onContinue={onContinue} nowMs={nowMs} {...patch} />
   </IntlProvider>
 );
-const click = (testId: string) => act(async () => void fireEvent.click(screen.getByTestId(testId)));
+const clickAtOnce = (testId: string) => act(async () => void fireEvent.click(screen.getByTestId(testId)));
+const click = (testId: string) => {
+  vi.advanceTimersByTime(ANSWER_GUARD_MS + 1);
+  return clickAtOnce(testId);
+};
 
 it('has the agent commit with one press, and tells the next step once its turn ended', async () => {
   const { rerender } = render(element({}));
@@ -50,17 +57,14 @@ it('has the agent commit with one press, and tells the next step once its turn e
 });
 
 it('asks once more before a merge, and takes the second press only once it could be read', async () => {
-  vi.useFakeTimers({ toFake: ['performance'] });
   render(element({ tree: tree({ is: 'pushed', count: 1 }) }));
   await click('work-left-do');
   expect(screen.getByRole('heading')).toHaveTextContent('Merge into main?');
   expect(screen.getByTestId('work-left')).toHaveTextContent('1 commit and 2 files go in');
-  await click('work-left-confirm');
+  await clickAtOnce('work-left-confirm');
   expect(post, 'the second half of a double press').not.toHaveBeenCalled();
-  vi.advanceTimersByTime(ANSWER_GUARD_MS + 1);
   await click('work-left-confirm');
   expect(post.mock.calls[0]![1]).toMatchObject({ text: 'Merge branch cart into main' });
-  vi.useRealTimers();
 });
 
 it('says why nothing was sent and is ready again, with the words where only the terminal helps', async () => {
@@ -84,4 +88,29 @@ it('goes on with an ended conversation, and offers the words alone where nothing
   rerender(element({ isElsewhere: true }));
   expect(screen.queryByTestId('work-left-do')).toBeNull();
   expect(screen.getByTestId('work-left-words')).toHaveTextContent('Commit the changes in branch cart');
+});
+
+it('says that the agent waits for an answer, that Git is looked at, and that the same is still left', async () => {
+  const push = tree({ is: 'here', count: 1 });
+  const { rerender } = render(element({ tree: push }));
+  await clickAtOnce('work-left-do');
+  expect(post, 'a click meant for what stood there before').not.toHaveBeenCalled();
+  await click('work-left-do');
+  rerender(element({ tree: push, isAtRest: false, isAsked: true }));
+  expect(screen.getByTestId('work-left-sent')).toHaveTextContent('once you answer its question');
+  const endedAt = nowMs + 5_000;
+  act(() => sawStandings({ terminal: { task: `task-${id}`, turnEndedAt: new Date(endedAt).toISOString() } as AgentStanding }));
+  rerender(element({ tree: push, nowMs: endedAt + 500 }));
+  expect(screen.getByTestId('work-left-sent')).toHaveTextContent('Checking how far its commits got');
+  const looked = { nowMs: endedAt + 900 };
+  rerender(element({ ...looked, tree: tree({ is: 'here', count: 1 }, endedAt + 800) }));
+  expect(screen.getByRole('alert')).toHaveTextContent('nothing is pushed yet');
+  expect(screen.getByTestId('work-left-do')).toHaveTextContent('Ask the agent to push again');
+  rerender(element({ ...looked, tree: tree({ is: 'here', count: 2 }, endedAt + 800) }));
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('offers nothing while the message of the start still waits, which Continue would send too', () => {
+  render(element({ task: { ...startedTask, id: 'held', holdsMessage: true } }));
+  expect(screen.queryByTestId('work-left')).toBeNull();
 });

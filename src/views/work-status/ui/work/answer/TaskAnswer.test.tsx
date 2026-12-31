@@ -239,7 +239,7 @@ const row = (change: 'removed' | 'added', at: number, text: string) => ({ kind: 
 
 it('shows the lines that go from a file before it is overwritten, and folds a long run of them', async () => {
   const gone = Array.from({ length: 12 }, (_, at) => row('removed', at + 1, `old ${at + 1}`));
-  held({ kind: 'there', lines: 12, shows: { kind: 'rows', rows: [...gone, row('added', 1, 'new')], added: 1, removed: 12, encoding: 'utf8' } });
+  held({ kind: 'there', lines: 12, isCommitted: false, shows: { kind: 'rows', rows: [...gone, row('added', 1, 'new')], added: 1, removed: 12, encoding: 'utf8' } });
   show();
   asked(write('one', 'new\n'));
   await act(() => vi.advanceTimersByTimeAsync(1));
@@ -249,8 +249,26 @@ it('shows the lines that go from a file before it is overwritten, and folds a lo
   expect(text).toHaveTextContent('old 3');
   expect(text).not.toHaveTextContent('old 4');
   expect(text).toHaveTextContent('new');
-  fireEvent.click(screen.getByRole('button', { name: '9 more lines that go' }));
+  expect(screen.getByTestId('work-ask-last-copy')).toHaveTextContent('never committed');
+  fireEvent.click(screen.getByRole('button', { name: 'Show 9 more lines that go' }));
   expect(text).toHaveTextContent('old 12');
+  fireEvent.click(screen.getByRole('button', { name: 'Fold the lines that go' }));
+  expect(text).not.toHaveTextContent('old 4');
+});
+
+it('lets no Allow out for a file that was changed since it was shown, and shows what goes now', async () => {
+  const now = (lines: number): TaskAskFileOutput => ({ kind: 'there', lines, isCommitted: true, shows: { kind: 'rows', rows: [row('added', 1, 'new')], added: 1, removed: lines, encoding: 'utf8' } });
+  held(now(1));
+  show();
+  asked(write('one', 'new\n'));
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  held(now(39));
+  await press('work-ask-allow');
+  expect(send).not.toHaveBeenCalled();
+  expect(screen.getByTestId('work-ask-changed')).toBeVisible();
+  expect(screen.getByTestId('work-ask-effect')).toHaveTextContent('All 39 lines');
+  await press('work-ask-allow');
+  expect(send.mock.calls).toEqual([['one', { kind: 'allow-once' }]]);
 });
 
 it('takes no Allow while it still reads what would be lost, always a refusal, and says after two seconds that it could not see', async () => {

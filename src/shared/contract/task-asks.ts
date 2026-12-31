@@ -345,7 +345,7 @@ export type Moment = string;
 
 export type Named = { "kind": "file", path: string, } | { "kind": "concept", concept: string, };
 
-export type NotShown = "secret" | "binary" | "too-large" | "outside" | "unreadable";
+export type NotShown = "secret" | "binary" | "too-large" | "outside" | "link" | "unreadable";
 
 /**
  * What the agent itself offers beside a question: allowed so, it does not ask the same again.
@@ -892,7 +892,12 @@ lines: Count,
 /**
  * As the rows of a changed file. Null where neither text has a line.
  */
-shows: Shows | null, } | { "kind": "not-shown", why: NotShown, } | { "kind": "not-asked" };
+shows: Shows | null,
+/**
+ * Whether the newest commit of the branch has it as it is now, so that Git could give it back. Null
+ * where Git does not say.
+ */
+isCommitted: boolean | null, } | { "kind": "not-shown", why: NotShown, } | { "kind": "not-asked" };
 
 export type TaskAsksInput = Record<symbol, never>;
 

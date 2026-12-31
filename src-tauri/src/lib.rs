@@ -295,6 +295,7 @@ fn what_panels_ask_of<R: tauri::Runtime>(
             move |folder, typed, budget| files.that_fit(folder, typed, budget)
         }),
         is_withheld,
+        environment: STARTED_WORK.environment,
     }
 }
 
