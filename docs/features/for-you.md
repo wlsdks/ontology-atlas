@@ -217,7 +217,8 @@ Needs input); its Korean title means "things to answer" since 2026-12-30, and th
   asks.
 - While For you is closed, the rail counts Claude Code sessions outside Atlas only as the menu bar item
   knows them, on macOS with that item and the session list on: no list is read for the rail, and a change
-  shows up to ten seconds late. Without the item, and on Linux and Windows, they are left out; the tile's
+  shows up to ten seconds late. The sessions of a code folder connected just now count from the item's next
+  look, five minutes later at most. Without the item, and on Linux and Windows, they are left out; the tile's
   hint says so, on screen where the rail shows names and spoken where it draws icons alone. While For you
   is open, the rail and the page's head count the same rows.
 - With a code folder of another repository connected, a Claude Code session that Atlas did not start in the
