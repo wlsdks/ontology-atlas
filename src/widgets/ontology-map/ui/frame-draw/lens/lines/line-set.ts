@@ -43,8 +43,8 @@ export interface LensLineSet {
   sides: ReadonlyMap<string, NameSide>;
   /** Whether everything stands where this camera, this free map and these lines put it. */
   isArranged: boolean;
-  /** The free map and the chrome over it as last seen. */
-  room: readonly Box[];
+  /** The free map as last seen. */
+  free: Box | null;
   readonly held: Map<string, HeldLine>;
   /** By the concept a stub leaves. */
   readonly stubs: Map<string, StubPlace>;
@@ -82,7 +82,7 @@ export function nextLineSet(previous: LensLineSet | null, lines: readonly MapLen
     lines: [...lines].sort((a, b) => place(a) - place(b)),
     chosen: keyAmong(held, chosen), arrivedAt: now,
     stands: new Map(endsOf(lines).map((id) => [id, NO_FIGURES])),
-    sides: previous?.sides ?? new Map(), isArranged: false, room: previous?.room ?? [],
+    sides: previous?.sides ?? new Map(), isArranged: false, free: previous?.free ?? null,
     held, stubs: new Map(previous?.stubs), seen: previous?.seen ?? null, underPointer: null, wake,
   };
 }

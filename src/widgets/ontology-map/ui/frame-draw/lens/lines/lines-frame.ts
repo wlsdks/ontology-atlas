@@ -44,14 +44,11 @@ function cameraState(set: LensLineSet, { camera, now, reducedMotion }: FrameInpu
   return { isMoving, isSettled: reducedMotion || !isMoving || now - set.arrivedAt > LONGEST_WAIT_MS };
 }
 
-/** Notes the free map and the chrome over it: a panel that opens or closes lets everything take its place again. */
-function noteRoom(set: LensLineSet, room: readonly Box[]): void {
-  const isSame = room.length === set.room.length && room.every((box, k) => {
-    const was = set.room[k]!;
-    return box.minX === was.minX && box.maxX === was.maxX && box.minY === was.minY && box.maxY === was.maxY;
-  });
-  if (isSame) return;
-  set.room = room;
+/** Notes the free map: a panel that opens or closes lets everything take its place again. The chrome outside it does not count, as the legend changes its width with what is pointed at. */
+function noteFreeMap(set: LensLineSet, free: Box): void {
+  const was = set.free;
+  if (was && free.minX === was.minX && free.maxX === was.maxX && free.minY === was.minY && free.maxY === was.maxY) return;
+  set.free = free;
   set.isArranged = false;
 }
 
@@ -105,7 +102,7 @@ export function paintLineOverlay(frame: FrameInputs, set: LensLineSet, { ramp, i
   }
   const lit = new Map([...stands.values()].map((stand) => [stand.id, { id: stand.id, x: stand.x, y: stand.y, r: stand.restR }]));
   const obstacles = frame.panelInsets?.nameObstacles;
-  noteRoom(set, obstacles ? [free, ...obstacles] : [free]);
+  noteFreeMap(set, free);
   const { names, ends } = namesAmong(lit, frame.focusedNodeId);
   let marks: readonly LensDisc[] | null = null;
   const scene: LineScene = {

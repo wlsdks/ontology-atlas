@@ -92,6 +92,10 @@ export class LinesOnFlat {
   view: View;
   hovered: string | null = null;
   selected: string | null = null;
+  /** What lies over the canvas outside the free map. */
+  chrome: readonly Box[] = [];
+  /** How often the lines took their places or changed their look, each of which wakes the map. */
+  wakes = 0;
   #now = 0;
   #yieldBoxes: readonly Box[] = [];
   readonly #world: World;
@@ -103,7 +107,7 @@ export class LinesOnFlat {
     this.#world = world;
     this.#camera = cameraOn(null, {}, world, FREE);
     this.#lens = nextLensView(null, lineEndMarks(lines), 0, false)!;
-    this.set = nextLineSet(null, lines, null, { now: 0, wake: () => {} });
+    this.set = nextLineSet(null, lines, null, { now: 0, wake: () => { this.wakes += 1; } });
   }
 
   choose(line: MapLensLine | null): void {
@@ -111,7 +115,7 @@ export class LinesOnFlat {
   }
 
   replace(lines: readonly MapLensLine[]): void {
-    this.set = nextLineSet(this.set, lines, null, { now: this.#now, wake: () => {} });
+    this.set = nextLineSet(this.set, lines, null, { now: this.#now, wake: () => { this.wakes += 1; } });
   }
 
   /** Paints frames for `ms`, by default until everything stands, and answers what the last one shows. */
@@ -130,7 +134,7 @@ export class LinesOnFlat {
     const toScreen = (x: number, y: number): Point => ({ x: middle.x + (x - centre.x) * base.scale, y: middle.y + (y - centre.y) * base.scale });
     const still = (value: number) => ({ value, velocity: 0 });
     const frame = {
-      ctx: base.ctx, now: this.#now, reducedMotion: false, hoveredNodeId: this.hovered, focusedNodeId: this.selected,
+      ctx: base.ctx, now: this.#now, reducedMotion: false, hoveredNodeId: this.hovered, focusedNodeId: this.selected, panelInsets: { nameObstacles: this.chrome },
       camera: { x: still(centre.x), y: still(centre.y), scale: still(base.scale) },
       dial: { lens: { ...this.#lens, lines: this.set } }, tokens: { pathRestAlpha: 0.3, canvasBgNear: "#101014" },
     } as unknown as FrameInputs;

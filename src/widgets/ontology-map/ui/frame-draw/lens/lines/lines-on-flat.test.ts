@@ -110,3 +110,15 @@ it("takes an end's name out from under a panel that opens over it", () => {
   expect(after).toBeGreaterThan(0);
   expect(after).toBeLessThanOrEqual(map.free.maxX);
 });
+
+it("takes no place anew when the legend under the map widens with what is pointed at", () => {
+  const map = new LinesOnFlat(dogfood, CROWDED);
+  const { minX, maxX, maxY } = map.free;
+  map.chrome = [{ minX, maxX: minX + 400, minY: maxY + 4, maxY: maxY + 20 }];
+  map.run();
+  const { wakes } = map;
+  map.hovered = "capability:agent-session-monitor";
+  map.chrome = [{ minX, maxX: maxX - 40, minY: maxY + 4, maxY: maxY + 20 }];
+  map.run(400);
+  expect(map.wakes).toBe(wakes);
+});
