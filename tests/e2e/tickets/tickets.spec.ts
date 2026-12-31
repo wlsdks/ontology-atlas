@@ -134,6 +134,48 @@ test("every line a ticket was made of is reached by one press, and nothing moves
   await expect(page.getByTestId("ticket-standing")).toBeInViewport();
 });
 
+test("by keyboard a linked ticket is read from its name, and Back returns to the row that was pressed", async ({ page }) => {
+  await openTickets(page, "?ticket=T-20", (planted) => madeOfMany(planted, 14));
+  const pressed = linked(page).locator('[data-linked="T-1"]').getByRole("button");
+  const name = page.locator('[data-testid="ticket-open"][data-ticket="T-1"] h2');
+  const scrolled = () => opened(page).evaluate((pane) => {
+    const tops: number[] = [];
+    for (let at: Element | null = pane; at; at = at.parentElement) tops.push(at.scrollTop);
+    return Math.max(...tops);
+  });
+  await linked(page).getByRole("button", { name: "11 more before" }).press("Enter");
+  await pressed.focus();
+  for (const key of ["Enter", "Space"]) {
+    await page.keyboard.press(key);
+    await expect(name).toBeFocused();
+    await expect(name).toHaveCSS("outline-style", "none");
+    expect(await scrolled()).toBe(0);
+    await page.goBack();
+    await expect(pressed).toBeFocused();
+    expect(await scrolled()).toBe(0);
+  }
+  await page.goForward();
+  await expect(name).toBeFocused();
+  // Focus the person put elsewhere stays there.
+  await row(page, "T-22").focus();
+  await page.goBack();
+  await expect(linked(page).locator('[data-linked="T-1"]')).toContainText("Work of T-1");
+  await expect(row(page, "T-22")).toBeFocused();
+});
+
+test("a linked ticket that cannot be shown takes focus on the name that says so", async ({ page }) => {
+  await openTickets(page, "?ticket=T-20", (planted) => {
+    const made = planted.opened["T-20"]!;
+    if (made.kind !== "open") throw new Error("T-20 is planted open");
+    made.ticket.from.push({ ticket: "T-15", line: "L1", text: "What T-15 left" });
+  });
+  await linked(page).locator('[data-linked="T-15"]').getByRole("button").press("Enter");
+  await expect(page.getByTestId("ticket-unreadable")).toBeVisible();
+  await expect(page.locator("h2:focus")).toContainText("T-15");
+  await page.goBack();
+  await expect(linked(page).locator('[data-linked="T-15"]').getByRole("button")).toBeFocused();
+});
+
 test("a ticket tears once, as its work is merged before the person's eyes, and nothing on it moves", async ({ page }) => {
   const { planted, changed } = await openTickets(page, "?ticket=T-23");
   const paper = page.getByTestId("ticket-paper");

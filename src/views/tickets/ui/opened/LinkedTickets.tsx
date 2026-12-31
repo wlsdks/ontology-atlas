@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import type { OpenedTicket, TicketRow, TookUp } from '@/shared/contract/tickets';
 import { cn } from '@/shared/lib/cn';
+import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { useLinkedTickets } from '@/shared/lib/tickets/use-linked-tickets';
 import { TextPress } from '@/shared/ui/controls/text-press';
 
@@ -21,7 +22,8 @@ export function LinkedTickets({ ticket, root }: { ticket: OpenedTicket; root: st
   const links = useLinkedTickets(root, ticket);
   const { before, after } = linkedRows(ticket, links);
   const follow = useFollowTicket(ticket.row.number);
-  const [shows, setShows] = useState({ before: false, after: false });
+  // Kept, so that Back finds the row that was pressed and not the end folded over it.
+  const [shows, setShows] = useArrivalMemory(`tickets:linked:${root}:${ticket.row.number}`, { before: false, after: false });
   const count = before.length + after.length;
   if (count === 0) return null;
   const more = (side: 'before' | 'after', hidden: number) =>
