@@ -23,7 +23,7 @@ Serves canonical read and write tools over JSON-RPC and reports the discovery in
 - Tool annotations that state what each tool does: every read is `readOnlyHint` and `idempotentHint`, and a write that can replace or remove existing text or a binding is `destructiveHint`.
 - Six retired names hidden from `tools/list` (`get_concept`, `add_concept`, `add_relation`, `find_path`, `find_neighbors`, `list_kinds`) still run their replacement and add a text block naming it; every other retired name runs nothing and answers `tool_retired`, naming the call that replaces it or the agent's own command.
 - The first-build survey, build-depth findings, paged whole-folder checks and build-write answers described under the constraints below.
-- `start_ticket` and `update_ticket` keep what an agent was asked, may change and left undone in a ticket in the shared Git folder, outside the vault. They change no project file and ask nobody; read-only mode hides them. A ticket keeps the uid of each concept it names, so it follows one that is renamed or merged; `rename_concept` and `merge_concepts` write that uid into older tickets.
+- `start_ticket` and `update_ticket` keep what an agent was asked, may change and left undone in a ticket in the shared Git folder, outside the vault. They change no project file and ask nobody; read-only mode hides them.
 - Write-result warnings naming containment entries that reclassification or merging could not move.
 - Graph query replies that list nodes and edges name each node once in `nodesBySlug` and stay within 48 KiB; a reply cut to fit says so in `narrowedToFit` with the narrower `nextCall`.
 
@@ -33,6 +33,10 @@ Serves canonical read and write tools over JSON-RPC and reports the discovery in
 - Build depth: the server records the lines it serves; writes and `validate_vault` name unplaced abilities, unread capabilities, rules without read lines and abilities no ability edge touches, each with the next call. `finalize_project_meaning` takes the five competency answers, writes that section of the project body and refuses answered rows the map cannot back.
 - `validate_vault` pages its problem files within 40,000 characters and keeps a repeated repair guidance once per page; `validate_wiki` pages failing pages. Each gives the next call and a whole-folder summary.
 - Build writes answer with each row's `ok`, `slug` and `changed` plus one findings line per kind of finding on what was just written, with no absolute path and no maintenance plan. A new row adds `mtime` and `revision`; a patch or relation write adds its token only when the call itself was guarded by `expected_revision` or `expected_mtime`.
+
+## Constraints: tickets and concepts
+- A ticket keeps the uid of each concept it names, so it follows one that is renamed or merged. `rename_concept` and `merge_concepts` write that uid into older tickets; where they cannot, the change stands and `warnings` says so.
+- A missing or malformed uid, one two notes share and one the map no longer has decide nothing: the slug counts as written.
 
 ## Constraints: what a write refuses
 - A write that replaces text needs `expected_revision`, the first 16 hex characters of the SHA-256 of the file's bytes, which a read answers only beside the whole text. Without it the answer is `guard_required`, before any consent card; a changed file is `vault_conflict`. Both carry the text now on disk for one file. `expected_mtime` still works, with a notice. A body over 40,000 characters, which a read cuts, is not replaced or finalized at all.
