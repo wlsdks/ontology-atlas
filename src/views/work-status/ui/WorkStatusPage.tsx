@@ -24,8 +24,9 @@ import type { UnusableFolder } from './work/WorkScreen';
 const subscribe = () => () => {};
 const serverSnapshot = () => false;
 const MAIN_CLASS = 'flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]';
-/** Loaded when it is first shown, since it brings the terminal with it. */
-const WorkScreen = lazy(() => import('./work/WorkScreen'));
+/** It brings the terminal with it, so the route loads it apart, before the page takes the last screen's place. */
+export const loadWorkScreen = () => import('./work/WorkScreen');
+const WorkScreen = lazy(loadWorkScreen);
 
 /** Work: the tasks and agents of the chosen repository, and what this computer does under them, beside one list. */
 export function WorkStatusPage({ search }: { search: MonitorSearch }) {
