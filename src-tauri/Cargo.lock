@@ -7599,6 +7599,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "ticket-ties"
+version = "0.1.0"
+dependencies = [
+ "atlas-contract",
+ "confined-files",
+ "hardened-git",
+ "serde",
+ "serde_json",
+ "task-changes",
+ "tempfile",
+ "test-git-settings",
+ "thiserror 2.0.21",
+ "work-tickets",
+]
+
+[[package]]
 name = "tikv-jemalloc-sys"
 version = "0.5.4+5.3.0-patched"
 source = "registry+https://github.com/rust-lang/crates.io-index"
