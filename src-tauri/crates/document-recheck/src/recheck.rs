@@ -301,6 +301,9 @@ struct CodeSince {
     followed: HashSet<String>,
     /// The lines of the secret files, `None` when they cannot be read.
     secrets: HashMap<String, Option<SecretLines>>,
+    /// By the commit and a cited name, the lines of the secret files its text came from before that
+    /// commit. An ordinary file can have been one, so they are held against this file alone.
+    secrets_before: HashMap<(String, String), SecretLines>,
 }
 
 impl CodeSince {
@@ -314,6 +317,7 @@ impl CodeSince {
             changes: HashMap::new(),
             followed: HashSet::new(),
             secrets: HashMap::new(),
+            secrets_before: HashMap::new(),
         }
     }
 
@@ -346,6 +350,7 @@ impl CodeSince {
             changes,
             followed,
             secrets,
+            secrets_before,
         } = self;
         let root = &*root;
         let (is_withheld, before) = std::thread::scope(|scope| {
@@ -388,17 +393,20 @@ impl CodeSince {
         let Some(before) = before else {
             return true;
         };
-        if let Some(lines) = secrets.get_mut(commit).and_then(Option::as_mut) {
-            lines.join(before);
-        }
+        secrets_before.insert((commit.to_string(), name.to_string()), before);
         is_withheld
     }
 
-    /// Whether the diff holds a line of a secret-named file, moved or copied in whatever way, or
-    /// that cannot be told.
-    fn holds_secret_line(&self, commit: &str, diff: &str) -> bool {
+    /// Whether the diff of the file cited by `names` holds a line of a secret-named file, moved or
+    /// copied in whatever way, or that cannot be told.
+    fn holds_secret_line(&self, commit: &str, names: &[String], diff: &str) -> bool {
+        let before = names
+            .iter()
+            .filter_map(|name| self.secrets_before.get(&(commit.to_string(), name.clone())));
         let lines = self.secrets.get(commit).and_then(Option::as_ref);
-        !diff.is_empty() && lines.is_none_or(|lines| lines.are_in(diff))
+        !diff.is_empty()
+            && (lines.is_none_or(|lines| lines.are_in(diff))
+                || before.into_iter().any(|lines| lines.are_in(diff)))
     }
 }
 
@@ -494,7 +502,7 @@ fn cited_diff(
     if !out.success {
         return answer;
     }
-    if since.holds_secret_line(&answer.commit, &out.kept) {
+    if since.holds_secret_line(&answer.commit, &names, &out.kept) {
         answer.refused = true;
         return answer;
     }

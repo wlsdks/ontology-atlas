@@ -124,14 +124,6 @@ impl SecretLines {
         lines
     }
 
-    /// Looks for the lines of `other` too.
-    pub fn join(&mut self, other: Self) {
-        self.whole.extend(other.whole);
-        for (start, lines) in other.by_start {
-            self.by_start.entry(start).or_default().extend(lines);
-        }
-    }
-
     fn add(&mut self, text: &str) {
         let lines = text.split(['\n', '\r']);
         for line in lines.filter(|line| says_something(line)) {
