@@ -49,6 +49,8 @@ pub(crate) struct Needs {
     pub(crate) talks: Box<dyn Fn() -> Vec<TalkNow> + Send + Sync>,
     pub(crate) holds_secret: &'static (dyn Fn(&str) -> bool + Sync),
     pub(crate) environment: fn() -> Vec<(OsString, OsString)>,
+    /// The app's cache folder; `None` where this computer names none.
+    pub(crate) cache: Box<dyn Fn() -> Option<PathBuf> + Send + Sync>,
     pub(crate) later: Box<dyn Fn(Later) + Send + Sync>,
 }
 
@@ -157,7 +159,10 @@ impl Reads {
         map: Option<&AskedMap>,
         mut tickets: impl Iterator<Item = &'a Arc<Ticket>>,
     ) -> NamesNow {
-        let map = map.filter(|_| tickets.any(|ticket| !ticket.concept_uids.is_empty()));
+        self.names_on(map.filter(|_| tickets.any(|ticket| !ticket.concept_uids.is_empty())))
+    }
+
+    pub(super) fn names_on(&self, map: Option<&AskedMap>) -> NamesNow {
         NamesNow(map.and_then(|map| (self.needs.names)(map)))
     }
 

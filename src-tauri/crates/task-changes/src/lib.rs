@@ -35,5 +35,6 @@ pub use answer::{
 pub use at_place::{AtPlace, TaskAtPlace, at_place};
 pub use filters::Filters;
 pub use git::{Git, Limits, NoAnswer};
+pub use kinds::kind_of;
 pub use overlap::{FILES_TOLD, told};
 pub use read::{Asked, Changes, FileChange, Kept, Outcome, Request, Worktree, read};

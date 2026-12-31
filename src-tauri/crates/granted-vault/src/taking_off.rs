@@ -12,6 +12,7 @@ use crate::{chosen_projects, last_place, removal, scope, undo_store};
 pub struct KeptOfFolders {
     pub forget_improve_history: fn(&Path) -> std::io::Result<()>,
     pub forget_workaround_weeks: fn(&tauri::AppHandle, &Path),
+    pub forget_ticket_ties: fn(&tauri::AppHandle, &Path),
     /// The search index of one folder, by the real path its commands knew it by.
     pub delete_search_index: fn(&Path) -> Result<(), String>,
     pub clear_kept_indexes: fn(&tauri::AppHandle),
@@ -22,7 +23,7 @@ pub struct KeptOfFolders {
 pub(super) const PERMISSION_NOT_FOUND: &str = "folder-permission-not-found";
 
 /// A folder taken off the app's folder list, which keeps `staying_root_paths`: its index, its agent
-/// undo store, its workaround weeks and the Harness Improve history of the repositories at it are deleted at once,
+/// undo store, its workaround weeks, what its tickets changed and the Harness Improve history of the repositories at it are deleted at once,
 /// whichever build of Atlas wrote them, as the person asked for it; its last place on the map, in
 /// this build's file. The grants go that `vault_removals_told` said. Of a folder no list grants only
 /// the undo store goes (`folder-permission-not-found`). When a staying path is the same folder,
@@ -42,6 +43,7 @@ pub async fn vault_index_forget(
     let KeptOfFolders {
         forget_improve_history,
         forget_workaround_weeks,
+        forget_ticket_ties,
         delete_search_index,
         clear_kept_indexes,
         chosen_projects,
@@ -49,7 +51,9 @@ pub async fn vault_index_forget(
     let chosen = chosen_projects(&app);
     let handle = app.clone();
     let forget_history = move |root: &Path| {
-        forget_workaround_weeks(&handle, &confined_files::verbatim::as_once_canonical(root));
+        let root = &confined_files::verbatim::as_once_canonical(root);
+        forget_workaround_weeks(&handle, root);
+        forget_ticket_ties(&handle, root);
         forget_improve_history(root)
     };
     run_blocking(move || {

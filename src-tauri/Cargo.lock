@@ -5017,6 +5017,7 @@ dependencies = [
  "test-acts",
  "test-folder",
  "test-git-settings",
+ "ticket-ties",
  "time",
  "tokenizers 1.0.0",
  "tokio",
@@ -7596,6 +7597,22 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "ticket-ties"
+version = "0.1.0"
+dependencies = [
+ "atlas-contract",
+ "confined-files",
+ "hardened-git",
+ "serde",
+ "serde_json",
+ "task-changes",
+ "tempfile",
+ "test-git-settings",
+ "thiserror 2.0.21",
+ "work-tickets",
 ]
 
 [[package]]

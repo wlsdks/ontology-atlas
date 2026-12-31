@@ -9,6 +9,10 @@ declare module '@/shared/lib/atlas-client/call' {
     ticket_open: { kind: 'fetch'; input: TicketOpenInput; output: TicketOpenOutput; code: never };
     /** The open tickets of a repository and the last finished ones, where each stands, and what keeps being left. */
     tickets_list: { kind: 'fetch'; input: TicketsListInput; output: TicketsListOutput; code: never };
+    /** The merged tickets that were meant for one part of the code, all or those that changed another one too, and why their agents widened their scope. */
+    tickets_of_line: { kind: 'fetch'; input: TicketsOfLineInput; output: TicketsOfLineOutput; code: never };
+    /** From which part of the code to which other one the merged tickets of the last 90 days often left the scope they began with. */
+    tickets_outside_scope: { kind: 'fetch'; input: TicketsOutsideScopeInput; output: TicketsOutsideScopeOutput; code: never };
     /** The rule that asks agents to write tickets, and the instruction files of the repository it would join. */
     tickets_rule: { kind: 'fetch'; input: TicketsRuleInput; output: TicketsRuleOutput; code: never };
     /** The tickets of a repository that hold the words asked for or are about a part of the code, finished ones included. */
@@ -61,6 +65,44 @@ export type AskedMap = { openId: number, revision: number,
  * The page's count of the times it had Git read again.
  */
 look: number, };
+
+/**
+ * A place of a line, as it was told.
+ */
+export type AskedPlace = { "kind": "concept", concept: string, } | { "kind": "folder", folder: string, };
+
+/**
+ * What the figures rest on. `merged` is the sum of `compared`, `withoutScope`, `needsMap` and `notReadable`.
+ */
+export type Basis = {
+/**
+ * How far back a ticket may have been merged.
+ */
+days: Count,
+/**
+ * The tickets merged in those days.
+ */
+merged: Count, compared: Count,
+/**
+ * Those whose first scope names no place, all of the repository, or a concept without code on the map.
+ */
+withoutScope: Count,
+/**
+ * Those whose first scope names a concept, while no map was asked for.
+ */
+needsMap: Count,
+/**
+ * Those whose two commits are not both known, or not in Git any more.
+ */
+notReadable: Count,
+/**
+ * The tickets that wait for their agent or for their merge.
+ */
+openTickets: Count,
+/**
+ * When the newest merged ticket landed, however long ago; `null` where none was merged.
+ */
+lastMergedAt: Moment | null, };
 
 export type BranchMove = { wentOnAt: Moment, branch: string,
 /**
@@ -165,6 +207,26 @@ export type LinesChanged = { added: Count, removed: Count, };
 
 export type MapRead = "read" | "not-asked" | "unread";
 
+export type MergedTicket = {
+/**
+ * `T-214`.
+ */
+number: string, title: string, landedAt: Moment,
+/**
+ * Where its first scope was, in the order the ticket names it; none where that cannot be compared with, or
+ * names only tests, documents or translations.
+ */
+meantFor: Array<PartPlace>,
+/**
+ * What it changed beside tests, documents and translations: what lies outside its scope first, then the
+ * most files, and at most 20; `null` where that cannot be read any more.
+ */
+wentTo: Array<WentTo> | null,
+/**
+ * All the places outside its scope, those beyond the 20 too.
+ */
+placesOutside: Count, };
+
 /**
  * A moment, told as RFC 3339 in UTC to the millisecond, `2026-12-24T07:13:54.567Z`; its field ends
  * in `At`.
@@ -221,7 +283,22 @@ markdown: string,
  */
 path: string, };
 
+export type Part = { place: PartPlace,
+/**
+ * The compared tickets that were meant for it. 0 of a part that a line only leads to.
+ */
+tickets: Count,
+/**
+ * The lines from it or to it, the weaker ones included.
+ */
+lines: Count, };
+
 export type PartNamed = { "kind": "concept", slug: string, map: AskedMap, } | { "kind": "folder", path: string, };
+
+/**
+ * A part of the product. A concept is told as a place of a ticket is, and a folder as one outside its scope.
+ */
+export type PartPlace = { "kind": "concept", concept: string, } | { "kind": "folder", folder: string, };
 
 export type PlaceChanged = { of: ChangedIn,
 /**
@@ -273,6 +350,27 @@ export type Said = {
  * Another agent than the ticket's, where one said it.
  */
 by: string | null, text: string, };
+
+/**
+ * Of `of` tickets whose first scope names `from`, `changed` also changed `to`, which lies outside it. A folder
+ * is told as deep as the limits still hold, for the files below it that belong to no concept: no other line
+ * from the same part leads to one above or below it.
+ */
+export type ScopeLine = { from: PartPlace, to: PartPlace, changed: Count, of: Count, };
+
+export type ScopesStand = { "kind": "none-merged" } | { "kind": "none-lately" } | { "kind": "too-many-without-scope" } | { "kind": "few",
+/**
+ * Those merged last, the newest first, at most 20.
+ */
+tickets: Array<MergedTicket>, } | { "kind": "no-line" } | { "kind": "lines",
+/**
+ * At most five, the highest share first.
+ */
+lines: Array<ScopeLine>,
+/**
+ * Those that pass the same limits after them, in the same order.
+ */
+weaker: Array<ScopeLine>, };
 
 /**
  * How Work's session list is asked for the agents of a ticket. The list tells no worktree of a repository
@@ -526,6 +624,78 @@ isStillReading: boolean,
  */
 map: MapRead, stamp: TicketsStamp, } | { "kind": "unread", why: TicketsUnread, };
 
+export type TicketsOfLineInput = {
+/**
+ * Any folder of the repository the person opened.
+ */
+repositoryPath: string,
+/**
+ * As for the lines.
+ */
+map?: AskedMap | null, from: AskedPlace,
+/**
+ * `null` for all the compared tickets that were meant for `from`, wherever they went.
+ */
+to?: AskedPlace | null,
+/**
+ * How many rows the page has already.
+ */
+skip: number, };
+
+export type TicketsOfLineOutput = { "kind": "reading", progress: TicketsReadSoFar, } | { "kind": "read",
+/**
+ * The tickets for `from` that changed `to`, which lies outside their first scope; `of` without a `to`.
+ */
+changed: Count,
+/**
+ * The tickets for `from`.
+ */
+of: Count,
+/**
+ * Of `changed`, those whose scope was widened into `to` later; 0 without a `to`.
+ */
+widened: Count,
+/**
+ * Why, the ticket merged last first, at most 50.
+ */
+reasons: Array<WidenedFor>,
+/**
+ * The tickets of `changed`, the one merged last first, at most 50. None of them says `outside` or
+ * `sharesWith`.
+ */
+rows: Array<RowRead>, hasMore: boolean, map: MapRead, } | { "kind": "map-moved" } | { "kind": "unread", why: TicketsUnread, };
+
+export type TicketsOutsideScopeInput = {
+/**
+ * Any folder of the repository the person opened.
+ */
+repositoryPath: string,
+/**
+ * The open folder that says what each file belongs to; without one there are folders alone.
+ */
+map?: AskedMap | null, };
+
+export type TicketsOutsideScopeOutput = { "kind": "reading", progress: TicketsReadSoFar, } | { "kind": "told", basis: Basis, standing: ScopesStand,
+/**
+ * Every part a compared ticket was meant for and each end of a line. The one with the most tickets first.
+ * Tests, documents and translations are none.
+ */
+parts: Array<Part>, map: MapRead,
+/**
+ * The tickets a part needs before a line can begin at it.
+ */
+fewestTickets: Count,
+/**
+ * Whether what was read is kept for the next time. Where it is not, all of it is read again then.
+ */
+isKept: boolean, } | { "kind": "map-moved" } | { "kind": "unread", why: TicketsUnread, };
+
+export type TicketsReadSoFar = { read: Count,
+/**
+ * While it equals `read`, Git still tells what each ticket changed. 0 until the tickets are listed.
+ */
+of: Count, };
+
 export type TicketsRuleAddInput = {
 /**
  * Any folder of the repository the person opened.
@@ -625,12 +795,31 @@ stamp: TicketsStamp | null, };
  */
 export type TicketsUnread = "not-granted" | "no-repository" | "unreadable";
 
+export type WentTo = { place: PartPlace,
+/**
+ * `false` of a ticket whose scope cannot be compared with.
+ */
+isOutside: boolean,
+/**
+ * The files it changed there; of a place outside, those that lie outside.
+ */
+files: Count, };
+
 /**
  * Who can settle it, by the agent's word.
  */
 export type WhoSettles = "agent" | "person" | "another-computer";
 
 export type WhyNotSettled = "gone" | "already-settled" | "newer" | "damaged" | "not-saved";
+
+/**
+ * What an agent wrote as it widened the scope of its ticket.
+ */
+export type WidenedFor = {
+/**
+ * `T-214`.
+ */
+ticket: string, widenedAt: Moment, why: string, };
 
 export type WorkOfBranch = { of: BranchWithoutTicket,
 /**

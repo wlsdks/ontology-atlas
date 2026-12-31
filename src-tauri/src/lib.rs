@@ -898,6 +898,10 @@ fn what_tickets_ask_of<R: tauri::Runtime>(
         }),
         holds_secret: WHAT_IS_SECRET.of_the_list,
         environment: STARTED_WORK.environment,
+        cache: Box::new({
+            let app = app.clone();
+            move || app.path().app_cache_dir().ok()
+        }),
         later: Box::new(|work| {
             actor_kit::blocking::start_blocking(tauri::async_runtime::handle().inner(), work);
         }),
@@ -1229,6 +1233,7 @@ pub fn run() {
         .manage(vault::launch::KeptOfFolders {
             forget_improve_history: harness_improve::runtime::forget,
             forget_workaround_weeks: workarounds::count::forget,
+            forget_ticket_ties: compositions::tickets::forget,
             delete_search_index: vault_search::launch::delete_index,
             clear_kept_indexes,
             chosen_projects,
@@ -2267,6 +2272,7 @@ mod startup_tests {
              tell_held:open_vault::folder_changed,}))",
             "vault::launch::KeptOfFolders{forget_improve_history:harness_improve::runtime::forget,\
              forget_workaround_weeks:workarounds::count::forget,\
+             forget_ticket_ties:compositions::tickets::forget,\
              delete_search_index:vault_search::launch::delete_index,\
              clear_kept_indexes,chosen_projects,})",
             "letOk(cache)=app.path().app_cache_dir(){app.manage(PageIndexes::inside(&cache));}",
