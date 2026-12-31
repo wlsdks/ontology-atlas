@@ -15,9 +15,10 @@ The installed app's `/` with no folder open is one screen, the door, split in tw
 **The left pane (about 520px)** holds the commands:
 
 - the mascot and "Ontology Atlas", with Settings at the end of that row (⌘, opens it too, since no rail
-  stands here yet), then the headline, "Start with a folder", and a sub that names
-  the four ways in (for your code, for a customer's organization, from scratch, or one you have),
-  with no promotion and no file format;
+  stands here yet), then the headline, "Start with a folder", and a sub that says
+  what Atlas is for before what a folder becomes: work handed to AI agents and its result to check,
+  then your code or a customer's organization as a map shared with them. It keeps to two lines in the
+  smallest window in all four languages, and names no file format;
 - **Open**: help over the first five recent folders, then "Show all (7)", which opens the rest in
   place: the list keeps its height and scrolls inside, so nothing under it moves, and the row then
   says "Show fewer". Atlas remembers the 20 folders last opened; a folder gone from its path takes
