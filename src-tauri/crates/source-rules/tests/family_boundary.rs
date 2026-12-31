@@ -72,7 +72,7 @@ const APP: &str = "ontology-atlas";
 /// and read no clock or chance: any family crate may take one. A new one is reviewed here or stated by
 /// the crate that takes it. What a listed one can still reach (`quick-xml`'s `from_file`) is
 /// `family_clippy.toml`'s to refuse.
-const PLAIN: [&str; 36] = [
+const PLAIN: [&str; 37] = [
     "base64",
     "icu_collator",
     "icu_collections",
@@ -95,6 +95,7 @@ const PLAIN: [&str; 36] = [
     "serde",
     "serde_json",
     "sha2",
+    "similar",
     "strsim",
     "syn",
     "thiserror",
