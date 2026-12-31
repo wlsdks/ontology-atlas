@@ -8,6 +8,7 @@ import type {
   RoundState,
   ScheduleRecord,
 } from '@/entities/library-round';
+import type { GitHold } from '@/shared/lib/git/tauri-recheck';
 
 export interface RecheckUndoOutcome {
   outcome: 'undone' | 'nothing' | 'gone' | 'held' | 'refused';
@@ -15,7 +16,7 @@ export interface RecheckUndoOutcome {
   skipped: string[];
   detail: string | null;
   /** When `held`: why Git cannot commit here now. */
-  hold?: { reason: 'git' | 'branch'; detail: string } | null;
+  hold?: GitHold | null;
   /** The undo is committed but the run history refused its line, so the history still offers those documents. */
   unrecorded?: boolean;
 }
@@ -37,6 +38,16 @@ export type RunHistory =
 
 /** Whether a guarded coding agent can take a turn. `unknown`: the check failed or could not tell; only `none` says there is none. */
 export type AgentReadiness = 'checking' | 'unknown' | 'none' | 'ready';
+
+/** The agent reading every waiting concept before the person does, a few at a time. */
+export interface RecheckHandover {
+  id: string;
+  startedAt: string;
+  read: number;
+  /** `null` until the first few are read. */
+  left: number | null;
+  isStopping: boolean;
+}
 
 export interface RoundsRunnerValue {
   /** Native folder only. `no-vault` in the browser and before a folder is open. */
@@ -68,6 +79,12 @@ export interface RoundsRunnerValue {
    * `null` without a desktop folder or while another run is going.
    */
   undoRecheck(runId: string, paths?: readonly string[]): Promise<RecheckUndoOutcome | null>;
+  /** Null while none runs; what one came to is in the ledger, under `RECHECK_HANDOVER_ROUND`. */
+  handover: RecheckHandover | null;
+  /** Has the agent read every waiting concept it has not answered yet. Does nothing while another run goes. */
+  handOver(): void;
+  /** Ends it at once: the concepts being read now stay unread. */
+  stopHandover(): void;
   refresh(): Promise<void>;
 }
 

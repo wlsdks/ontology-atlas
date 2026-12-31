@@ -1,3 +1,4 @@
+import type { RecheckConcept } from '@/entities/library-round';
 import type { ChangeSince } from '@/shared/lib/git/tauri-recheck';
 import type { StaleNote } from '@/shared/lib/open-vault/evidence-protocol';
 import type { RecheckRow } from './recheck';
@@ -49,5 +50,18 @@ export function rowChanges(
     comparedFrom,
     source,
     key: [source ?? '', comparedFrom ?? '', ...moved.map((file) => `${file.path}@${file.commit}`)].join('\0'),
+  };
+}
+
+/** What a recheck run read of `concept`'s code, as its record tells it. */
+export function recordedChanges({ files, basis, source, comparedFrom }: RecheckConcept): RowChanges {
+  return {
+    commits: null,
+    areCommitsRead: true,
+    files: files.map((path) => ({ path, earlierNames: [] })),
+    areFilesRead: true,
+    comparedFrom: comparedFrom ?? null,
+    source: source ?? null,
+    key: [source ?? '', comparedFrom ?? '', basis ?? ''].join('\0'),
   };
 }

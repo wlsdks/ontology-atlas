@@ -1,6 +1,6 @@
 //! Whether history moved in a repository the open folder's notes are read against: a commit, a
-//! checkout or a pull made anywhere on this computer, or a merge that stopped there. Such a move changes no note, so the folder's
-//! watcher never says it. The page asks every second or two and compares.
+//! checkout or a pull made anywhere on this computer, or a merge that stopped there, or an answer given on
+//! the branch beside the default one. Such a move changes no note, so the folder's watcher never says it. The page asks every second or two and compares.
 //!
 //! The entries Git writes for a move are looked at by time and size, none is opened. A second
 //! watcher was tried and dropped: on Linux Git's own reading of `HEAD` wakes it, and on Windows it
@@ -12,8 +12,9 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use command_pool::run_blocking;
+use document_recheck::ASIDE_BRANCH;
 use git_calls::code_sources::CodeSources;
-use git_calls::worktree_places::checkout_dir;
+use git_calls::worktree_places::{checkout_dir, common_dir};
 use granted_vault::GrantedVault;
 
 /// What Git writes in a checkout's own folder when its `HEAD` moves; `reftable` in a repository that
@@ -24,7 +25,7 @@ const FIND_AGAIN_AFTER: Duration = Duration::from_secs(60);
 
 struct Kept {
     root: PathBuf,
-    checkouts: Vec<PathBuf>,
+    entries: Vec<PathBuf>,
     found_at: Instant,
 }
 
@@ -36,52 +37,57 @@ static KEPT: Mutex<Option<Kept>> = Mutex::new(None);
 pub async fn vault_history_stamp(root_path: String) -> Result<Option<String>, String> {
     run_blocking(move || {
         let root = GrantedVault::named(&root_path)?;
-        Ok(stamp_of(&checkouts(&root)))
+        Ok(stamp_of(&entries(&root)))
     })
     .await
 }
 
-fn checkouts(root: &Path) -> Vec<PathBuf> {
+fn entries(root: &Path) -> Vec<PathBuf> {
     if let Ok(kept) = KEPT.lock()
         && let Some(kept) = kept.as_ref()
         && kept.root == root
         && kept.found_at.elapsed() < FIND_AGAIN_AFTER
     {
-        return kept.checkouts.clone();
+        return kept.entries.clone();
     }
-    let found = checkouts_of(root);
+    let found = entries_of(root);
     if let Ok(mut kept) = KEPT.lock() {
         *kept = Some(Kept {
             root: root.to_path_buf(),
-            checkouts: found.clone(),
+            entries: found.clone(),
             found_at: Instant::now(),
         });
     }
     found
 }
 
-/// The Git folder of each checkout the notes of `root` are read against.
-fn checkouts_of(root: &Path) -> Vec<PathBuf> {
+/// What Git writes for a move in each checkout the notes of `root` are read against, and for one of the
+/// side branch, which every worktree shares.
+fn entries_of(root: &Path) -> Vec<PathBuf> {
     let code = CodeSources::of_any(root);
-    let mut found: Vec<PathBuf> = code.repositories().filter_map(checkout_dir).collect();
+    let entries = code.repositories().flat_map(|top| {
+        let checkout = checkout_dir(top).into_iter();
+        let own = checkout.flat_map(|folder| MOVED_WITH_HEAD.map(|name| folder.join(name)));
+        let side = common_dir(top).map(|common| common.join("refs/heads").join(ASIDE_BRANCH));
+        own.chain(side)
+    });
+    let mut found: Vec<PathBuf> = entries.collect();
     found.sort();
     found.dedup();
     found
 }
 
-fn stamp_of(checkouts: &[PathBuf]) -> Option<String> {
-    if checkouts.is_empty() {
+fn stamp_of(entries: &[PathBuf]) -> Option<String> {
+    if entries.is_empty() {
         return None;
     }
     let mut hasher = DefaultHasher::new();
-    for checkout in checkouts {
-        checkout.hash(&mut hasher);
-        for name in MOVED_WITH_HEAD {
-            let entry = std::fs::symlink_metadata(checkout.join(name)).ok();
-            entry
-                .map(|meta| (meta.modified().ok(), meta.len()))
-                .hash(&mut hasher);
-        }
+    for path in entries {
+        path.hash(&mut hasher);
+        let entry = std::fs::symlink_metadata(path).ok();
+        entry
+            .map(|meta| (meta.modified().ok(), meta.len()))
+            .hash(&mut hasher);
     }
     Some(format!("{:016x}", hasher.finish()))
 }
@@ -114,12 +120,12 @@ mod tests {
         test_git_settings::repository(&folder, &[]);
         let notes = folder.join("docs");
         std::fs::create_dir(&notes).unwrap();
-        let checkouts = checkouts_of(&notes);
-        let mut last = stamp_of(&checkouts);
+        let entries = entries_of(&notes);
+        let mut last = stamp_of(&entries);
         assert!(last.is_some());
         for name in ["first.txt", "second.txt", "third.txt"] {
             commit(&folder, name);
-            let now = stamp_of(&checkouts);
+            let now = stamp_of(&entries);
             assert_ne!(now, last, "{name}");
             last = now;
         }
@@ -128,10 +134,10 @@ mod tests {
         git(&folder, &["add", "fourth.txt"]);
         git(&folder, &["status"]);
         git(&folder, &["log"]);
-        assert_eq!(stamp_of(&checkouts), last);
+        assert_eq!(stamp_of(&entries), last);
 
         git(&folder, &["checkout", "-q", "-b", "other"]);
-        assert_ne!(stamp_of(&checkouts), last);
+        assert_ne!(stamp_of(&entries), last);
     }
 
     #[test]
@@ -143,14 +149,14 @@ mod tests {
         commit(&folder, "side.txt");
         git(&folder, &["checkout", "-q", "main"]);
         commit(&folder, "main.txt");
-        let checkouts = checkouts_of(&folder);
-        let before = stamp_of(&checkouts);
+        let entries = entries_of(&folder);
+        let before = stamp_of(&entries);
 
         git(&folder, &["merge", "-q", "--no-ff", "--no-commit", "side"]);
-        let stopped = stamp_of(&checkouts);
+        let stopped = stamp_of(&entries);
         assert_ne!(stopped, before);
         git(&folder, &["merge", "--abort"]);
-        assert_ne!(stamp_of(&checkouts), stopped);
+        assert_ne!(stamp_of(&entries), stopped);
     }
 
     #[test]
@@ -162,18 +168,39 @@ mod tests {
         commit(&main, "first.txt");
         git(&main, &["worktree", "add", "-q", "../side", "-b", "side"]);
         let side = folder.join("side");
-        let checkouts = checkouts_of(&side);
-        let before = stamp_of(&checkouts);
+        let entries = entries_of(&side);
+        let before = stamp_of(&entries);
 
         commit(&main, "second.txt");
-        assert_eq!(stamp_of(&checkouts), before);
+        assert_eq!(stamp_of(&entries), before);
         commit(&side, "third.txt");
-        assert_ne!(stamp_of(&checkouts), before);
+        assert_ne!(stamp_of(&entries), before);
+    }
+
+    #[test]
+    fn a_move_of_the_side_branch_moves_the_stamp_in_every_worktree() {
+        let folder = TestFolder::canonical("history-aside");
+        let main = folder.join("main");
+        std::fs::create_dir(&main).unwrap();
+        test_git_settings::repository(&main, &[]);
+        commit(&main, "first.txt");
+        commit(&main, "second.txt");
+        git(&main, &["worktree", "add", "-q", "../side", "-b", "side"]);
+        for checkout in [&main, &folder.join("side")] {
+            let entries = entries_of(checkout);
+            let before = stamp_of(&entries);
+            git(&main, &["branch", ASIDE_BRANCH, "HEAD~1"]);
+            let made = stamp_of(&entries);
+            assert_ne!(made, before);
+            git(&main, &["branch", "-f", ASIDE_BRANCH, "HEAD"]);
+            assert_ne!(stamp_of(&entries), made);
+            git(&main, &["branch", "-D", ASIDE_BRANCH]);
+        }
     }
 
     #[test]
     fn a_folder_in_no_repository_has_no_stamp() {
         let folder = TestFolder::canonical("history-none");
-        assert_eq!(stamp_of(&checkouts_of(&folder)), None);
+        assert_eq!(stamp_of(&entries_of(&folder)), None);
     }
 }

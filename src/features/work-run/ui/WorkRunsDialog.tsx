@@ -8,7 +8,7 @@ import { CloseButton, Dialog, DialogBody, TabBar } from '@/shared/ui';
 import type { TabBarItem } from '@/shared/ui/controls/tab-bar';
 
 import type { WorkRun } from '../model/work-run';
-import type { ScheduledRun } from '../model/scheduled-run';
+import { stageOf, type ScheduledRun } from '../model/scheduled-run';
 import type { MeaningRun } from '../model/meaning-run';
 import { workRuns, type SeatRun } from '../model/work-run-store';
 import { isSeatRunActive, useMeaningProgress, useWaitedLabel, useWorkRunElapsed } from '../model/use-work-run';
@@ -212,7 +212,7 @@ function ScheduledPane({ entry, run, leaveThen }: { entry: SeatRun; run: Schedul
         moru: <WorkRunMoru run={copy.moru} />,
         count: run.checkedCount,
         door: run.phase === 'running' ? null : (
-          <Button size="sm" onClick={leaveThen(() => openRun(run))} data-testid="work-runs-open">{tCard('scheduled.openRun')}</Button>
+          <Button size="sm" onClick={leaveThen(() => openRun(run))} data-testid="work-runs-open">{tCard(stageOf(run) === 'review' ? 'review.open' : 'scheduled.openRun')}</Button>
         ),
       }}
     />

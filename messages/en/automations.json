@@ -28,7 +28,10 @@
     "staleRedraft": "rewrites a stale page",
     "staleMark": "only marks a stale page",
     "limit": "at most {count, plural, one {# new document} other {# new documents}} per run",
-    "button": "Allow on this computer"
+    "button": "Allow on this computer",
+    "recheckDoes": "A recheck now also runs on the default branch, and commits to the branch atlas/recheck then. A second agent reads each correction once more.",
+    "recheckChanged": "Atlas now does more in this schedule than you allowed, so it does not run here until you allow it again.",
+    "recheckLimit": "at most {count, plural, one {# concept} other {# concepts}} per run"
   },
   "title": "Automations",
   "lede": "Choose what to run, then see what each run found. What uses an agent starts when you press Run now; the rest runs on a schedule while Atlas is open.",
@@ -175,7 +178,7 @@
     "defaultName": "Recheck changed concepts",
     "facts": {
       "runs": "The coding agent reads the ontology and its linked code. An ontology check proposes one small improvement. A recheck rereads each concept whose code changed after its document. The map check compares each concept with your files and Git by fixed rules, with no agent and no AI.",
-      "writes": "An ontology check changes nothing. A recheck records, in the document of each concept that is still accurate, the commit it was checked at. It commits those documents and lists them under Run history, where one press undoes it. The map check changes no document."
+      "writes": "An ontology check changes nothing. A recheck records, in the document of each concept that is still accurate, the commit it was checked at. It commits those documents, on a branch of their own while the default branch is checked out, and lists them under Run history, where one press undoes it. The map check changes no document."
     },
     "sheet": {
       "limit": "Concepts per run",
@@ -214,26 +217,18 @@
       "outdated": "Out of date",
       "outdatedLine": "The agent found text that no longer matches what changed in {files}. Atlas changed nothing, so this concept still counts as one whose code changed."
     },
-    "reason": {
-      "noAnswer": "The agent's reply did not cover this concept.",
-      "changedMeanwhile": "The document changed while the agent was reading it.",
-      "refusedPath": "Atlas does not send {path} to an agent, because its name says it holds keys or passwords or it lies outside this folder.",
-      "cutUnread": "What changed in {path} was too long to send whole and the agent did not read the file, so its answer was not taken.",
-      "tooLarge": "This document and what changed in its files are more than one run sends, so Atlas did not send it to the agent.",
-      "markFailed": "Atlas could not write the line that marks this document's evidence as checked, so it stays a concept to recheck."
-    },
     "undo": {
       "done": "{count, plural, one {Put # document back as it was before this run and committed that. It counts as a concept whose code changed again.} other {Put # documents back as they were before this run and committed that. They count as concepts whose code changed again.}}",
       "skipped": "{document} changed after this run, so Atlas left it as it is.",
       "failed": "The undo is not confirmed: some documents may already hold their earlier text. Check them in Git, then undo again if any still need it.",
       "gone": "This run's commit is no longer on this branch, so Atlas cannot undo it here. Open Git to restore a document from its history.",
-      "heldBranch": "Not undone: {branch} is the remote's default branch, and an undo is committed only on a working branch. Switch to a working branch, then undo again.",
+      "heldBranch": "Not undone: the checks of this run are already merged into {branch}, the remote's default branch.",
       "heldGit": "Not undone. {reason}",
       "unrecorded": "The run history in .ontology-atlas/rounds-ledger.jsonl could not record this undo, so these documents may still be offered for undo."
     },
     "heldRefused": "Not run: this schedule's last change could not be committed. Fix what stopped the commit, then press Run now.",
     "headMoved": "The repository moved to another commit during this run, so Atlas changed no document. Run it again.",
-    "commitHeldBranch": "When the agent finished, {branch} was checked out, and it is the remote's default branch, so Atlas changed no document. Switch to a working branch, then run it again.",
+    "commitHeldBranch": "The branch was switched to {branch}, the remote's default branch, while the agent read, so Atlas changed no document. Run it again.",
     "commitHeldGit": "Nothing could be committed when the agent finished, so no page was changed. {reason}",
     "commitRewritten": "{files} changed while Atlas was committing, so the commit also holds text Atlas did not write. The commit stays as it is: check it. Undoing this run takes that text back as well.",
     "offHere": "This recheck came with the folder and was never allowed on this computer, so it does not run here. To recheck here, remove it and schedule your own.",
@@ -305,7 +300,7 @@
       "checkSourcesDraft": "When you press Run now, Atlas compares each wiki page with the sources it cites. When a source changed, the agent runs once and writes an updated page as a draft. It never changes the ontology.",
       "importDraft": "When you press Run now, the agent reads {service} and copies new or changed documents into sources/, at most {limit, plural, one {# document} other {# documents}} per run, then writes wiki pages from them as drafts. It never changes the ontology. It uses only those tools of {service} whose names say that they read; any other is blocked and named under Run history. It replaces a document only if a service wrote it.",
       "reviewOntology": "When you press Run now, the agent reads the ontology and its code and proposes one small improvement under Run history. No file changes; you apply a proposal on the map yourself.",
-      "recheckMark": "When you press Run now, the agent rereads up to {limit, plural, one {# concept} other {# concepts}} whose code changed after their documents. Atlas records evidence_checked in each one still accurate and commits those documents on the checked-out branch, never pushing. One press under Run history undoes the run.",
+      "recheckMark": "When you press Run now, the agent rereads up to {limit, plural, one {# concept} other {# concepts}} whose code changed after their documents. Atlas records evidence_checked in each one still accurate and commits those documents on the checked-out branch, or on a branch of their own while that is the default branch, never pushing. One press under Run history undoes the run.",
       "checkMapReview": "{cadence}, while Atlas is open, Atlas compares every concept with your files and Git by fixed rules and lists what is new in Review, under To review. No agent and no AI run, and nothing leaves this computer. No document changes.",
       "checkSourcesNothing": "Saved answers are reviewed in the Wiki, so this automation has no page to check. Choose another folder."
     },

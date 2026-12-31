@@ -24,13 +24,15 @@ impl CodeBaselines {
         from: &CommitId,
         documents: impl IntoIterator<Item = &'a PathChange>,
     ) -> Result<Self, GitReadError> {
-        let written: HashMap<&str, i64> = documents
-            .into_iter()
-            .filter_map(|document| {
-                let written_at = parse_iso(document.last_changed_at.as_deref()?)?;
-                Some((document.last_commit.as_deref()?, written_at))
-            })
-            .collect();
+        let mut written: HashMap<&str, i64> = HashMap::new();
+        for document in documents {
+            let written_at = document.last_changed_at.as_deref().and_then(parse_iso);
+            if let (Some(commit), Some(at)) = (document.last_commit.as_deref(), written_at) {
+                // Documents checked at one commit came to this branch at different times.
+                let first = written.entry(commit).or_insert(at);
+                *first = at.min(*first);
+            }
+        }
         if written.is_empty() {
             return Ok(Self::default());
         }

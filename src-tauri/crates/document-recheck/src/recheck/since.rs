@@ -40,21 +40,29 @@ pub(super) struct Checked<'a> {
     pub(super) files: Vec<RepoPath>,
 }
 
-/// Commits by place with the places of their parents, from `head` down to what every checked commit holds.
+/// Commits by place with the places of their parents, from `head` and the checked commits, which may
+/// stand on the branch beside it, down to what every checked commit holds.
 struct Graph {
     place: HashMap<String, usize>,
     parents: Vec<Vec<usize>>,
 }
 
 impl Graph {
-    fn read(root: &Path, head: &str, base: Option<&str>) -> Option<Self> {
+    fn read(root: &Path, head: &str, checked: &[&str], base: Option<&str>) -> Option<Self> {
         let limit = format!("--max-count={}", MAX_COMMITS + 1);
         let below = base.map(|base| format!("^{base}"));
-        let mut args = vec!["rev-list", "--parents", &limit, head];
-        args.extend(below.as_deref());
-        let out = run_git(root, &args).ok().filter(|out| out.success)?;
-        let place: HashMap<String, usize> = out
-            .stdout
+        let ends = std::iter::once(head).chain(checked.iter().copied());
+        let input: String = ends
+            .chain(below.as_deref())
+            .map(|end| format!("{end}\n"))
+            .collect();
+        let args = ["rev-list", "--parents", &limit, "--stdin"];
+        let out = run_git_with_input(root, &args, input.as_bytes()).ok()?;
+        if !out.success() {
+            return None;
+        }
+        let printed = out.stdout_text();
+        let place: HashMap<String, usize> = printed
             .lines()
             .filter_map(|line| line.split(' ').next().map(str::to_string))
             .enumerate()
@@ -69,7 +77,7 @@ impl Graph {
                 .filter_map(|name| place.get(name).copied())
                 .collect()
         };
-        let parents = out.stdout.lines().map(parents_of).collect();
+        let parents = printed.lines().map(parents_of).collect();
         Some(Self { place, parents })
     }
 
@@ -102,7 +110,7 @@ pub(super) fn commits_since(
         names.filter(|at| seen.insert(*at)).collect()
     };
     let base = common_base(root, &checked)?;
-    let graph = Graph::read(root, head, base.as_deref())?;
+    let graph = Graph::read(root, head, &checked, base.as_deref())?;
     let touching = touching(root, head, base.as_deref(), parts)?;
     let known_at: HashMap<&str, Vec<bool>> = checked
         .into_iter()

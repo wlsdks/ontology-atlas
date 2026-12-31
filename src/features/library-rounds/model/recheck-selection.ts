@@ -1,4 +1,5 @@
-import type { RoundPassEntry } from '@/entities/library-round';
+import type { RecheckConcept, RoundPassEntry } from '@/entities/library-round';
+import type { ListedRow } from '@/shared/lib/git/tauri-recheck';
 
 /**
  * Which stale concepts a recheck run takes, before anything is read: every kind, longest-waiting
@@ -26,6 +27,8 @@ export interface RecheckCandidate {
   earlierNames: Readonly<Record<string, readonly string[]>>;
   /** The document's dating commit and its files' commits. */
   basis: string;
+  /** How Git is asked what the concept stands on. */
+  row: ListedRow;
 }
 
 export function recheckBasis(docCommit: string, files: readonly { path: string; commit: string | null }[]): string {
@@ -58,6 +61,13 @@ export function leftBefore(entries: readonly RoundPassEntry[], roundId: string):
   }
   return left;
 }
+
+/** Left for a reason that asking again may settle. */
+const WORTH_ASKING_AGAIN: ReadonlySet<RecheckConcept['leftReason']> = new Set(['no-answer', 'changed-meanwhile', 'mark-failed']);
+export const isAnswerOfAgent = ({ basis, leftReason }: RecheckConcept) => basis !== undefined && !WORTH_ASKING_AGAIN.has(leftReason);
+
+/** A correction no second agent looked at, as after a stop: a person sees it, and it may be read anew. */
+export const isUnchecked = ({ outcome, edits }: RecheckConcept) => outcome === 'outdated' && !!edits?.length && edits.every(({ check }) => check === 'unchecked');
 
 export function chooseRecheckCandidates({
   candidates,

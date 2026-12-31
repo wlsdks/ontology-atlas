@@ -24,6 +24,8 @@ import {
   observeScheduledStep,
   type ScheduledRun,
   type ScheduledRunLane,
+  type ScheduledStage,
+  stageOf,
   type ScheduledRunResult,
   type ScheduledRunStep,
 } from './scheduled-run';
@@ -104,7 +106,7 @@ export interface WorkRunSnapshot {
   /** The folder whose Check results stage is on screen; the check's card stands down for it. */
   stageFolder: string | null;
   /** Automations is on screen, the stage of every scheduled run. */
-  automationsShown: boolean;
+  scheduledStage: ScheduledStage | null;
   /** The open folder's meaning stage (the Wiki desk's meaning line) is on screen. */
   meaningStage: boolean;
   turnStage: string | null;
@@ -121,7 +123,7 @@ export interface WorkRunSnapshot {
 const NO_RUNS: ReadonlyMap<string, SeatRun> = new Map();
 const NO_WAIT_KEYS: ReadonlySet<string> = new Set();
 const EMPTY: WorkRunSnapshot = {
-  runs: NO_RUNS, run: null, folder: null, folderRoot: null, stageFolder: null, automationsShown: false, meaningStage: false,
+  runs: NO_RUNS, run: null, folder: null, folderRoot: null, stageFolder: null, scheduledStage: null, meaningStage: false,
   turnStage: null, waitsShown: NO_WAIT_KEYS, mappingStage: null, mappingSessions: [], door: null, turnDoor: null,
 };
 
@@ -129,7 +131,7 @@ let snapshot: WorkRunSnapshot = EMPTY;
 let stopTurn: { runId: number; stop: () => void } | null = null;
 type OnShow = (() => boolean) | null;
 /** Asks whether the screen a stage stands on is still the one a person is on; set while that stage stands. */
-const stageOnShow: Record<'check' | 'turn' | 'automations', OnShow> = { check: null, turn: null, automations: null };
+const stageOnShow: Record<'check' | 'turn' | 'scheduled', OnShow> = { check: null, turn: null, scheduled: null };
 const scheduledStops = new Map<string, () => void>();
 const turnStops = new Map<number, () => void>();
 const mappingStops = new Map<string, () => void>();
@@ -163,7 +165,7 @@ function publish(next: Partial<WorkRunSnapshot>) {
   const merged = { ...snapshot, ...next };
   if (next.runs) merged.run = checkOf(next.runs);
   const same = merged.runs === snapshot.runs && merged.folder === snapshot.folder && merged.folderRoot === snapshot.folderRoot && merged.stageFolder === snapshot.stageFolder
-    && merged.automationsShown === snapshot.automationsShown && merged.meaningStage === snapshot.meaningStage
+    && merged.scheduledStage === snapshot.scheduledStage && merged.meaningStage === snapshot.meaningStage
     && merged.door === snapshot.door && merged.turnStage === snapshot.turnStage && merged.waitsShown === snapshot.waitsShown && merged.turnDoor === snapshot.turnDoor
     && merged.mappingStage === snapshot.mappingStage && merged.mappingSessions === snapshot.mappingSessions;
   if (same) return;
@@ -430,7 +432,7 @@ export const workRuns = {
   },
   finishScheduled(key: string, end: { stopped: true } | { stopped: false; result: ScheduledRunResult }, at: number) {
     scheduledStops.delete(key);
-    changeScheduled(key, (run) => finishScheduledRun(run, end, at, snapshot.automationsShown && isOnShow('automations')));
+    changeScheduled(key, (run) => finishScheduledRun(run, end, at, snapshot.scheduledStage === stageOf(run) && isOnShow('scheduled')));
   },
   setScheduledStop(key: string, stop: (() => void) | null) {
     if (stop) scheduledStops.set(key, stop);
@@ -478,14 +480,15 @@ export const workRuns = {
     else if (entry?.kind === 'mapping') closeMapping(entry.run);
     else if (entry) changeScheduled(key, closeScheduledCard);
   },
-  enterAutomations(onShow: OnShow = null) {
-    stageOnShow.automations = onShow;
-    publish({ automationsShown: true });
-    changeEveryScheduled(markScheduledSeen);
+  enterScheduledStage(stage: ScheduledStage, onShow: OnShow = null) {
+    stageOnShow.scheduled = onShow;
+    publish({ scheduledStage: stage });
+    changeEveryScheduled((run) => (stageOf(run) === stage ? markScheduledSeen(run) : run));
   },
-  leaveAutomations() {
-    stageOnShow.automations = null;
-    publish({ automationsShown: false });
+  leaveScheduledStage(stage: ScheduledStage) {
+    if (snapshot.scheduledStage !== stage) return;
+    stageOnShow.scheduled = null;
+    publish({ scheduledStage: null });
   },
   /** Running answers the requests on its board in place, so a card asking one of them steps aside. */
   showWaits(keys: ReadonlySet<string>) {
@@ -636,7 +639,7 @@ export const workRuns = {
 
   reset() {
     stopTurn = null;
-    Object.assign(stageOnShow, { check: null, turn: null, automations: null });
+    Object.assign(stageOnShow, { check: null, turn: null, scheduled: null });
     scheduledStops.clear();
     meaningStop = null;
     meaningDoor = null;

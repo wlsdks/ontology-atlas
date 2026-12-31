@@ -51,11 +51,12 @@ impl ReplacedFilters {
 }
 
 /// These write no file of the working tree, and store one only through a filter that stops them.
-const WRITES_NO_FILE: [&str; 29] = [
+const WRITES_NO_FILE: [&str; 31] = [
     "branch",
     "cat-file",
     "check-attr",
     "check-ignore",
+    "commit-tree",
     "config",
     "diff",
     "diff-tree",
@@ -81,6 +82,7 @@ const WRITES_NO_FILE: [&str; 29] = [
     "update-index",
     "update-ref",
     "var",
+    "write-tree",
 ];
 
 /// The files a run stores or writes.
@@ -116,6 +118,8 @@ impl<'a> Touched<'a> {
         let last = rest.last().copied().unwrap_or_default();
         match *verb {
             verb if WRITES_NO_FILE.contains(&verb) || takes_the_index(args) => Self::None,
+            // Without an option it fills the index and leaves the files.
+            "read-tree" if rest.iter().all(|word| !word.starts_with('-')) => Self::None,
             "add" => Self::Stored { paths, new: true },
             "commit" => Self::Stored { paths, new: false },
             "restore" | "checkout" if !paths.is_empty() => {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRe
 import { useLocale, useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { bodyStartOffset, stripFrontmatterBlock } from '@/shared/lib/document-prose';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useUnsavedText } from '@/shared/lib/navigation/unsaved-text';
 import { useScreenEscape } from '@/shared/lib/overlays/escape-layers';
@@ -27,12 +28,10 @@ import { useDelayedVisible, useHeldValue } from '@/shared/lib/render-timing/use-
 import { caretPoint, clampMenuToBox, scrollToOffset } from '../lib/caret-position';
 import { keepEditorPlace, keptEditorPlace, registerOpenEditor, type EditorPlace } from '../lib/editor/editor-place';
 import {
-  bodyStartOffset,
   firstEmptySectionOffset,
   insertLinkEdit,
   lineRange,
   prefixLineEdit,
-  stripFrontmatterBlock,
   wrapSelectionEdit,
 } from '../lib/editor/editor-text-edit';
 import { firstDifference, fromFirstDifference } from '../lib/editor/first-difference';

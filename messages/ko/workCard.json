@@ -120,5 +120,12 @@
     "showMore": "자세히 보기",
     "mappedShort": "지도에 {percent, number}%"
   },
-  "railRunningPercent": "{destination}: {percent, number}% 완료"
+  "railRunningPercent": "{destination}: {percent, number}% 완료",
+  "review": {
+    "name": "리뷰할 것 먼저 읽기",
+    "open": "리뷰 열기",
+    "endedTitle": "{count, plural, =0 {리뷰할 것이 남지 않았어요} other {리뷰할 것 #개가 남았어요}}",
+    "endedBody": "에이전트가 설명 {count, number}개를 읽었어요. 나머지는 이번 변경에 문제가 없었어요.",
+    "failedBody": "이유는 리뷰 화면에 있어요. 그때까지 읽은 것은 남아 있어요."
+  }
 }

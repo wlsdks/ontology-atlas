@@ -24,9 +24,8 @@ export function ReasonMark({ reason, className }: { reason: RecheckRow['reason']
  * Every question that waits, heap after heap, with the one on screen marked. One tab stop: Up, Down, Home
  * and End choose, and what is chosen opens beside the list. Only the rows in view are in the DOM.
  */
-export function ReviewList({ queue, areaOf, heightsKey, onEnter }: {
+export function ReviewList({ queue, heightsKey, onEnter }: {
   queue: ReviewQueue;
-  areaOf: (row: RecheckRow) => string | null;
   /** Names the measured rows for the app's run, beside the scroller's kept place. */
   heightsKey: string;
   /** Enter on the list: the person goes into the question. */
@@ -73,7 +72,7 @@ export function ReviewList({ queue, areaOf, heightsKey, onEnter }: {
       const index = range.start + offset;
       return <div key={each.key} role="presentation" data-row-index={index} className="min-w-0 scroll-my-2 pb-0.5">
         {isFirst ? <HeapTitle heap={heap} className={index > 0 ? 'mt-4' : undefined} /> : null}
-        <Row question={each} heap={heap} area={areaOf(each.row)} place={index + 1} total={rows.length} isChosen={each.key === chosen} onChoose={() => choose(each.key)} />
+        <Row question={each} heap={heap} place={index + 1} total={rows.length} isChosen={each.key === chosen} onChoose={() => choose(each.key)} />
       </div>;
     })}
   </div>;
@@ -90,8 +89,8 @@ function HeapTitle({ heap: { name, questions }, className }: { heap: Heap; class
   </p>;
 }
 
-function Row({ question: { key, row }, heap, area, place, total, isChosen, onChoose }: {
-  question: Question; heap: Heap; area: string | null; place: number; total: number; isChosen: boolean; onChoose: () => void;
+function Row({ question: { key, row }, heap, place, total, isChosen, onChoose }: {
+  question: Question; heap: Heap; place: number; total: number; isChosen: boolean; onChoose: () => void;
 }) {
   const t = useTranslations('changeBriefing.review');
   const recheck = useTranslations('changeBriefing.recheck');
@@ -116,7 +115,6 @@ function Row({ question: { key, row }, heap, area, place, total, isChosen, onCho
       <span className="flex items-baseline gap-3">
         <span title={row.name} className={cn('min-w-0 flex-1 truncate', isDecision ? 'text-body-lg' : 'text-body', isChosen ? 'font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-secondary)]')}>{row.name}</span>
         {isDecision ? null : <span className="sr-only">{t(`heaps.${heap.name}`)}</span>}
-        {area ? <span className="max-w-[45%] flex-none truncate text-body text-[color:var(--color-text-tertiary)]">{area}</span> : null}
       </span>
       {reason ? <span className="block truncate text-body text-[color:var(--color-text-tertiary)]">{reason}</span> : null}
     </span>

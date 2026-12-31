@@ -5,7 +5,7 @@ import type { CitedCode } from '@/shared/contract/document-recheck';
 import { clearArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import type { RecheckRow } from './recheck';
 import type { RecheckTriage, TierName } from './recheck-triage';
-import type { CitedByDocument } from './review-queue';
+import { NO_READINGS, type CitedByDocument } from './review-queue';
 import type { RecheckBoard } from './use-recheck-board';
 import { useReviewQueue } from './use-review-queue';
 
@@ -28,7 +28,7 @@ const COUNTED = { cited: counted({ alone: null, bare: null, close: 0, far: 0.4 }
 const ROWS = [row('alone'), row('bare'), row('far'), row('close')];
 
 interface Step { board: RecheckBoard; isListRead: boolean }
-const open = (first: Step) => renderHook(({ board, isListRead }: Step) => useReviewQueue(board, isListRead), { initialProps: first });
+const open = (first: Step) => renderHook(({ board, isListRead }: Step) => useReviewQueue(board, isListRead, NO_READINGS), { initialProps: first });
 const shown = ({ current }: { current: ReturnType<typeof useReviewQueue> }) => (current.isReady ? `${current.heap?.name} ${current.at + 1}: ${current.question?.key}` : 'reading');
 
 beforeEach(() => {

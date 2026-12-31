@@ -3,6 +3,8 @@ use git_calls::test_git::a_turn;
 use shown_changes::test_support::Scratch;
 use std::fs;
 
+#[cfg(unix)]
+mod aside;
 mod earlier_secrets;
 
 fn git_recheck_state(vault_path: String) -> Result<RecheckGitState, String> {
@@ -93,37 +95,39 @@ fn journal_is_empty(vault: &Vault) -> bool {
 }
 
 #[test]
-fn a_repository_without_a_known_remote_default_is_not_held() {
+fn main_on_the_remote_stands_in_for_a_default_nobody_recorded() {
     let (scratch, vault) = vault_in_repository("recheck-no-remote");
     let state = git_recheck_state(vault.clone()).unwrap();
     assert!(state.repository);
-    assert_eq!(state.hold, None);
+    assert_eq!((state.hold, state.remote_default), (None, None));
     scratch.add_origin();
     scratch.git(&["push", "-q", "origin", "main"]);
     let state = git_recheck_state(vault).unwrap();
     assert_eq!(
-        state.remote_default, None,
-        "a clone that never recorded origin/HEAD"
+        (state.hold, state.remote_default.as_deref()),
+        (None, Some("main"))
     );
-    assert_eq!(state.hold, None);
+    assert!(state.aside.is_some());
 }
 
 #[test]
-fn the_remote_default_branch_checked_out_holds_the_run_and_a_working_branch_does_not() {
+fn results_go_aside_from_the_remote_default_branch_and_not_from_a_working_branch() {
     let (scratch, vault) = vault_in_repository("recheck-default-branch");
     scratch.add_origin();
     scratch.git(&["push", "-q", "origin", "main"]);
     scratch.git(&["fetch", "-q", "origin"]);
     scratch.git(&["remote", "set-head", "origin", "main"]);
-    assert_eq!(
-        git_recheck_state(vault.clone()).unwrap().hold,
-        Some(RecheckHold {
-            reason: "branch",
-            detail: "main".into()
-        })
-    );
+    let state = git_recheck_state(vault.clone()).unwrap();
+    let aside = AsideState {
+        branch: "atlas/recheck",
+        answered: Vec::new(),
+        reworded: Vec::new(),
+        dropped: Vec::new(),
+    };
+    assert_eq!((state.hold, state.aside), (None, Some(aside)));
     scratch.git(&["checkout", "-qb", "work"]);
-    assert_eq!(git_recheck_state(vault).unwrap().hold, None);
+    let state = git_recheck_state(vault).unwrap();
+    assert_eq!((state.hold, state.aside), (None, None));
 }
 
 #[test]
@@ -756,17 +760,17 @@ fn default_branch_known(scratch: &Scratch) {
 }
 
 #[test]
-fn a_tag_named_like_the_default_branch_still_holds_the_run() {
+fn a_tag_named_like_the_default_branch_still_sends_the_results_aside() {
     let (scratch, vault) = vault_in_repository("recheck-tag-main");
     default_branch_known(&scratch);
     scratch.git(&["tag", "main"]);
     let state = git_recheck_state(vault).unwrap();
     assert_eq!(state.branch.as_deref(), Some("main"));
-    assert_eq!(state.hold.map(|hold| hold.reason), Some("branch"));
+    assert!(state.hold.is_none() && state.aside.is_some());
 }
 
 #[test]
-fn switching_to_the_default_branch_after_the_turn_holds_the_commit() {
+fn switching_to_the_default_branch_sends_the_commit_aside_or_holds_one_already_written() {
     let (scratch, vault) = vault_in_repository("recheck-switch-default");
     default_branch_known(&scratch);
     scratch.git(&["checkout", "-q", "work"]);
@@ -780,8 +784,11 @@ fn switching_to_the_default_branch_after_the_turn_holds_the_commit() {
         &head,
         vec![document("capabilities/pay.md", "pay")],
     );
-    assert_eq!(result.outcome, "held");
-    assert_eq!(result.hold.map(|hold| hold.reason), Some("branch"));
+    assert_eq!(
+        (result.outcome, result.aside),
+        ("committed", Some(ASIDE_BRANCH))
+    );
+    assert_eq!(scratch.git(&["rev-parse", "HEAD"]), head);
 
     scratch.git(&["checkout", "-q", "work"]);
     let work = scratch.work.clone();
@@ -815,7 +822,7 @@ fn switching_to_the_default_branch_after_the_turn_holds_the_commit() {
 }
 
 #[test]
-fn an_undo_is_held_on_the_default_branch() {
+fn an_undo_of_what_the_default_branch_holds_is_held_there() {
     let (scratch, vault) = vault_in_repository("recheck-undo-held");
     default_branch_known(&scratch);
     scratch.git(&["checkout", "-q", "work"]);

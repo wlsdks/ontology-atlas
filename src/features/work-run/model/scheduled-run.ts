@@ -7,7 +7,13 @@ import type { WorkRunCardState } from './work-run';
  * is what the runner counted as it went: the ledger's own `checked` figure, never an estimate.
  */
 
-export type ScheduledRunLane = 'ontology' | 'documents';
+/** `review`: started on Review by a person, and on no schedule. */
+export type ScheduledRunLane = 'ontology' | 'documents' | 'review';
+
+/** The screen that shows what a run did. */
+export type ScheduledStage = 'automations' | 'review';
+
+export const stageOf = ({ lane }: Pick<ScheduledRun, 'lane'>): ScheduledStage => (lane === 'review' ? 'review' : 'automations');
 
 export type ScheduledRunStep = 'checking' | 'agent';
 
@@ -83,7 +89,7 @@ export function observeScheduledStep(run: ScheduledRun, step: ScheduledRunStep):
 
 /**
  * Ends the run. Stopped runs leave no card: the person pressed Stop or changed the schedule on
- * its own stage. Where Automations stands the result draws there, so nothing waits unseen.
+ * its own stage. Where that stage stands the result draws there, so nothing waits unseen.
  */
 export function finishScheduledRun(
   run: ScheduledRun,
