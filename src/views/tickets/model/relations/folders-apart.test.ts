@@ -62,9 +62,10 @@ describe('folders in a row that cuts them', () => {
     for (let round = 0; round < 1_000; round += 1) {
       const folders = Array.from({ length: 4 + below(6) }, word);
       const middle = 1 + below(folders.length - 2);
-      // Half of them share all but one character of that folder too.
-      const base = word();
-      const other = () => (round % 2 === 0 ? word() : `${base.slice(0, below(base.length))}${below(10)}${base.slice(below(base.length))}`);
+      // In half of the sets that folder has a long name too, of which one character differs.
+      const long = `${word()}${word()}${word()}`;
+      const at = below(long.length);
+      const other = () => (round % 2 === 0 ? word() : `${long.slice(0, at)}${below(10)}${long.slice(at + 1)}`);
       const paths = [...new Set(Array.from({ length: 2 + below(9) }, () => `${folders.with(middle, other()).join('/')}/`))];
       expect(alikeIn(paths)).toEqual([]);
     }
