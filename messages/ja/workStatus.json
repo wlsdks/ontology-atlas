@@ -1381,6 +1381,7 @@
       "nothing": "変更なし",
       "reading": "確認中",
       "unread": "読み取れません",
+      "noBase": "比べるブランチなし",
       "missing": "フォルダーなし",
       "merged": "マージ済み",
       "leftPushed": "コミット{count}件、プッシュ済み",

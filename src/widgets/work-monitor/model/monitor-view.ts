@@ -73,6 +73,8 @@ export interface Monitor {
   reading: boolean;
   root: string;
   baseBranch: string | null;
+  /** Git answered, and named no branch the work goes into. */
+  hasNoBase: boolean;
   /** `null` while it is not known. */
   hasRemote: boolean | null;
   map: MapOfRepository;

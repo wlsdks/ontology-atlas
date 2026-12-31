@@ -27,7 +27,8 @@ export type Now =
   | { is: 'left'; commits: number; files: number; isPushed: boolean | null }
   /** Of a task in a project Git is not asked about here: only how many files it changed is known. */
   | { is: 'changed'; files: number }
-  | { is: 'nothing' | 'reading' | 'unread' | 'missing' | 'merged' };
+  /** `noBase`: the repository has no branch to measure its work against. */
+  | { is: 'nothing' | 'reading' | 'unread' | 'noBase' | 'missing' | 'merged' };
 
 /** An agent as the Work screen already judges it. */
 export interface BoardAgent {
@@ -92,7 +93,7 @@ function worksNow({ doing, ...board }: BoardAgent, nowMs: number): Now {
 }
 
 /** What stands in a worktree where nobody works. A branch the base already holds is over, whatever its commits are. */
-function restsNow(worktree: WorktreeRow | null, activity: WorktreeActivity | undefined, hasRemote: boolean | null, changedFiles: number | null = null): { group: BoardGroupKey; now: Now } {
+function restsNow(worktree: WorktreeRow | null, activity: WorktreeActivity | undefined, { hasNoBase, hasRemote }: Pick<BoardRead, 'hasNoBase' | 'hasRemote'>, changedFiles: number | null = null): { group: BoardGroupKey; now: Now } {
   if (worktree === null) {
     if (changedFiles === null) return { group: 'left', now: { is: 'unread' } };
     return changedFiles > 0 ? { group: 'left', now: { is: 'changed', files: changedFiles } } : { group: 'unchanged', now: { is: 'nothing' } };
@@ -103,6 +104,7 @@ function restsNow(worktree: WorktreeRow | null, activity: WorktreeActivity | und
   const commits = isMerged ? 0 : (worktree.ahead ?? 0);
   if (files > 0 || commits > 0) return { group: 'left', now: { is: 'left', commits, files, isPushed: activity?.unpushed == null || hasRemote === false ? null : activity.unpushed === 0 } };
   if (isMerged) return { group: 'merged', now: { is: 'merged' } };
+  if (activity?.uncommitted !== null && worktree.standing === 'unknown' && hasNoBase) return { group: 'left', now: { is: 'noBase' } };
   if (activity?.uncommitted === null || worktree.standing === 'unknown') return { group: 'left', now: { is: 'unread' } };
   return { group: 'unchanged', now: { is: activity ? 'nothing' : 'reading' } };
 }
@@ -112,13 +114,15 @@ interface BoardRead {
   worktrees: readonly WorktreeRow[];
   activity: ReadonlyMap<string, WorktreeActivity>;
   pulse: Readonly<Record<string, WorktreePulse>> | null;
+  /** Git answered, and named no branch the work goes into. */
+  hasNoBase: boolean;
   /** `null` while it is not known. */
   hasRemote: boolean | null;
   nowMs: number;
 }
 
 /** One line an agent, and one for each worktree where none is. O(worktrees x agents + files log files). */
-function linesOf({ agents, worktrees, activity, pulse, hasRemote, nowMs }: BoardRead): BoardLine[] {
+function linesOf({ agents, worktrees, activity, pulse, nowMs, ...repository }: BoardRead): BoardLine[] {
   const byId = new Map(worktrees.map((worktree) => [worktree.id, worktree]));
   const byFolder = new Map(worktrees.map((worktree) => [trimSlash(worktree.path), worktree]));
   const helpedBy = new Map<string, string>();
@@ -139,14 +143,14 @@ function linesOf({ agents, worktrees, activity, pulse, hasRemote, nowMs }: Board
         ? { group: 'failed', now: { is: 'failed', sinceMs: agent ? (newestStepOf(agent)?.step.endedAtMs ?? agent.lastSignAtMs) : null } }
         : goesOn !== false
           ? { group: 'works', now: worksNow(board, nowMs) }
-          : restsNow(worktree, worktree ? activity.get(worktree.id) : undefined, hasRemote, board.changedFiles);
+          : restsNow(worktree, worktree ? activity.get(worktree.id) : undefined, repository, board.changedFiles);
     return { key: row.key, name, agent: board, worktree, meets: [], talks: [], ...stands, ...hourOf(worktree, agent) };
   });
   for (const worktree of worktrees) {
     if (taken.has(worktree.id)) continue;
     const { id } = worktree;
     const helped = helpedBy.get(id);
-    const stands = helped === undefined ? restsNow(worktree, activity.get(id), hasRemote) : { group: 'works' as const, now: { is: 'subagentOf' as const, name: helped } };
+    const stands = helped === undefined ? restsNow(worktree, activity.get(id), repository) : { group: 'works' as const, now: { is: 'subagentOf' as const, name: helped } };
     // The project's own folder is no worktree somebody made: it stands here for what it holds alone.
     if (worktree.mainCheckout && stands.group === 'unchanged') continue;
     lines.push({ key: `worktree:${id}`, name: worktree.branch ?? worktree.path, agent: null, worktree, meets: [], talks: [], ...stands, ...hourOf(worktree, null) });

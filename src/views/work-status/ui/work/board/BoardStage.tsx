@@ -41,8 +41,8 @@ export interface BoardStageProps {
 export function BoardStage({ monitor, agents, conflicts, notice, changesOf, projectOf, onEnter, onGoOn, onNew }: BoardStageProps) {
   const t = useTranslations('workStatus');
   const isComputerOpen = useIsComputerPanelOpen();
-  const { worktrees, activity, pulse, hasRemote, nowMs, selected, reading } = monitor;
-  const groups = boardOf({ agents, worktrees, activity, pulse, hasRemote, nowMs });
+  const { worktrees, activity, pulse, hasNoBase, hasRemote, nowMs, selected, reading } = monitor;
+  const groups = boardOf({ agents, worktrees, activity, pulse, hasNoBase, hasRemote, nowMs });
   const lines = groups.flatMap((group) => group.lines);
   const [chosen, setChosen] = useState<string | null>(lastChosen);
   const [comparing, setComparing] = useState<(Comparison & { line: string; other: string }) | null>(null);

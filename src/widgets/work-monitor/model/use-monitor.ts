@@ -294,6 +294,7 @@ export function useMonitor({ root, snapshot, vaultRoot, codeFolder, search, held
     reading,
     root: readyRoot ?? root,
     baseBranch: snapshot?.baseBranch ?? null,
+    hasNoBase: snapshot !== null && snapshot.whole && snapshot.baseBranch === null,
     hasRemote: snapshot?.hasRemote ?? null,
     map,
     platform,

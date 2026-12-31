@@ -1381,6 +1381,7 @@
       "nothing": "변경 없음",
       "reading": "확인하는 중",
       "unread": "읽지 못함",
+      "noBase": "비교할 브랜치 없음",
       "missing": "폴더 없음",
       "merged": "머지됨",
       "leftPushed": "커밋 {count}개, Push함",

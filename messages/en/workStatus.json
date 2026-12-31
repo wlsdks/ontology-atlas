@@ -1381,6 +1381,7 @@
       "nothing": "no changes",
       "reading": "checking",
       "unread": "could not be read",
+      "noBase": "no branch to compare with",
       "missing": "folder is gone",
       "merged": "merged",
       "leftPushed": "{count, plural, one {# commit} other {# commits}}, pushed",
