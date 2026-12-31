@@ -505,9 +505,10 @@ fn is_in_base(
     committed: &Answer<Vec<String>>,
     budget: &Budget,
 ) -> Result<bool, Halt<LocalReadFailure>> {
-    // Without files it may have moved a submodule, which that list leaves out.
+    // That list leaves out a submodule, which `HEAD` may have moved.
+    let has_submodules = folder.join(".gitmodules").exists();
     let changed = match committed {
-        Answer::Known(paths) if !paths.is_empty() => Some(paths.as_slice()),
+        Answer::Known(paths) if !paths.is_empty() && !has_submodules => Some(paths.as_slice()),
         _ => None,
     };
     match work_in_base(folder, common, base, "HEAD", changed, budget)? {

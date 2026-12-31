@@ -10,15 +10,20 @@ use uuid::Uuid;
 
 const ALTERNATES: &str = "GIT_ALTERNATE_OBJECT_DIRECTORIES";
 const OBJECTS: &str = "GIT_OBJECT_DIRECTORY";
+/// Where Git reads `.gitattributes`, from 2.41 on. In a tree without files none names a merge program, so one
+/// that only says yes does not pass main's side off as a merge.
+const ATTRIBUTES: &str = "GIT_ATTR_SOURCE";
+const NO_FILES: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+const NO_FILES_SHA256: &str = "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321";
 
 pub(crate) struct Trial {
     folder: PathBuf,
-    variables: [(&'static str, OsString); 2],
+    variables: [(&'static str, OsString); 3],
 }
 
 impl Trial {
     /// Over the objects of the repository that keeps its own in `objects`.
-    pub(crate) fn over(objects: &Path) -> io::Result<Self> {
+    pub(crate) fn over(objects: &Path, is_sha256: bool) -> io::Result<Self> {
         let objects = objects.to_str().ok_or(io::ErrorKind::InvalidFilename)?;
         let folder = own_folder()?;
         let mut alternates = quoted(objects);
@@ -27,10 +32,15 @@ impl Trial {
             alternates.push(if cfg!(windows) { ";" } else { ":" });
             alternates.push(inherited);
         }
+        let no_files = if is_sha256 { NO_FILES_SHA256 } else { NO_FILES };
         let own = folder.as_os_str().to_os_string();
         Ok(Self {
             folder,
-            variables: [(ALTERNATES, alternates), (OBJECTS, own)],
+            variables: [
+                (ALTERNATES, alternates),
+                (OBJECTS, own),
+                (ATTRIBUTES, no_files.into()),
+            ],
         })
     }
 

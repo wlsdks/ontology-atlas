@@ -125,6 +125,45 @@ fn work_that_main_changed_otherwise_is_not_seen_in_it() {
     assert_eq!(shop.told(), InMain::NotSeen);
 }
 
+/// The commit before the merge that brought it had it not either.
+#[test]
+fn work_that_takes_back_what_was_merged_is_not_in_main_until_it_lands() {
+    let shop = Shop::new();
+    shop.write(&[(30, "thirty")]);
+    shop.git(&["merge", "-q", "--no-ff", "--no-edit", "topic"]);
+    shop.git(&["switch", "-q", "topic"]);
+    shop.write(&[]);
+    shop.git(&["switch", "-q", "main"]);
+    assert_eq!(shop.told(), InMain::NotSeen);
+    let squash = shop.squash();
+    assert_eq!(commit_of(shop.told()), squash);
+}
+
+/// `true` keeps main's side of such a file and calls that a merge.
+#[test]
+fn a_merge_program_that_only_says_yes_brings_no_work() {
+    let shop = Shop::new();
+    shop.git(&["config", "merge.ours.driver", "true"]);
+    std::fs::write(shop.folder().join(".gitattributes"), "a merge=ours\n").unwrap();
+    shop.git(&["add", ".gitattributes"]);
+    shop.write(&[(30, "thirty")]);
+    assert_eq!(shop.told(), InMain::NotSeen);
+}
+
+/// Git takes the sign off the end of a line it reads.
+#[cfg(unix)]
+#[test]
+fn a_name_that_ends_in_a_carriage_return_is_found() {
+    let shop = Shop::new();
+    shop.git(&["switch", "-qC", "topic", "main"]);
+    std::fs::write(shop.folder().join("a\r"), "text").unwrap();
+    shop.git(&["add", "a\r"]);
+    shop.git(&["commit", "-qm", "named"]);
+    shop.git(&["switch", "-q", "main"]);
+    let squash = shop.squash();
+    assert_eq!(commit_of(shop.told()), squash);
+}
+
 /// The merge stops, and what it leaves on the way is main's own tree.
 #[test]
 fn a_file_the_branch_deleted_and_main_renamed_is_no_landing() {

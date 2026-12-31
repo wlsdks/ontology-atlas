@@ -31,7 +31,8 @@ pub struct OfMain {
 pub enum InMain {
     /// Main's history has the commit. This one brought it.
     Merged(OfMain),
-    /// This one of main has all its changes, and main's history has not the commit itself.
+    /// This one of main had all its changes, and main's history has not the commit itself. A later one may
+    /// have taken them back, as after a merge.
     AsOtherCommits(OfMain),
     /// Main's history has not the commit, which changes nothing against where the two parted.
     NothingOfItsOwn,
@@ -170,9 +171,13 @@ impl<E, A: Fn(&Question<'_>) -> Result<Option<String>, E>> Main<'_, A> {
         }
         candidates.reverse();
         if let Some(trees) = self.trees_with(commit, &candidates)? {
-            let mut tried = candidates.into_iter().zip(trees);
-            let landing = tried.find(|(of_main, tree)| tree.as_ref() == Some(&of_main.tree));
-            return Ok(landing.map_or(InMain::NotSeen, |(it, _)| InMain::AsOtherCommits(it)));
+            let tried = candidates.into_iter().zip(trees);
+            let unchanged = tried.filter(|(of_main, tree)| tree.as_ref() == Some(&of_main.tree));
+            return self.first_after_they_parted(
+                tip,
+                commit,
+                unchanged.map(|(of_main, _)| of_main),
+            );
         }
         // A Git before 2.39 tries no merges in a row. It can tell of main as it stands now alone.
         let Some(differ) = self.changed(&format!("{tip}..{commit}"))? else {
@@ -183,6 +188,34 @@ impl<E, A: Fn(&Question<'_>) -> Result<Option<String>, E>> Main<'_, A> {
         let has_it = !own.iter().any(|name| differ.contains(name));
         let landing = newest.filter(|_| has_it);
         Ok(landing.map_or(InMain::NotKnown, InMain::AsOtherCommits))
+    }
+
+    /// A commit of main from before the two parted may lack what the work takes back, and is no landing.
+    fn first_after_they_parted(
+        &self,
+        tip: &str,
+        commit: &str,
+        unchanged: impl Iterator<Item = OfMain>,
+    ) -> Result<InMain, E> {
+        let mut unchanged = unchanged.peekable();
+        if unchanged.peek().is_none() {
+            return Ok(InMain::NotSeen);
+        }
+        let Some(parted) = self.printed(&["merge-base", "--all", tip, commit], None)? else {
+            return Ok(InMain::NotKnown);
+        };
+        for of_main in unchanged {
+            let without = format!("^{}", of_main.commit);
+            let mut args = vec!["rev-list", "--max-count=1", &without];
+            args.extend(parted.split_whitespace());
+            let Some(missing) = self.printed(&args, None)? else {
+                return Ok(InMain::NotKnown);
+            };
+            if missing.trim().is_empty() {
+                return Ok(InMain::AsOtherCommits(of_main));
+            }
+        }
+        Ok(InMain::NotSeen)
     }
 
     fn changed(&self, range: &str) -> Result<Option<Vec<String>>, E> {
@@ -207,7 +240,8 @@ impl<E, A: Fn(&Question<'_>) -> Result<Option<String>, E>> Main<'_, A> {
         commit: &str,
         candidates: &[OfMain],
     ) -> Result<Option<Vec<Option<String>>>, E> {
-        let Ok(trial) = Trial::over(self.objects) else {
+        let is_sha256 = candidates.iter().any(|of_main| of_main.tree.len() == 64);
+        let Ok(trial) = Trial::over(self.objects, is_sha256) else {
             return Ok(None);
         };
         let merges: String = candidates
@@ -246,14 +280,16 @@ fn trees_of(printed: &str) -> Vec<Option<String>> {
 }
 
 /// What `git log --stdin` reads: main without `commit` and what was seen, and the files. A line cannot hold a
-/// name with a line break, so with one of those main is looked through whole.
+/// name with a line break or with a carriage return at its end, so with one of those main is looked through
+/// whole.
 fn commits_touching(names: &[String], tip: &str, commit: &str, seen: &[String]) -> String {
     let mut lines = format!("{tip}\n^{commit}\n");
     for tip in seen {
         lines.extend(["^", tip, "\n"]);
     }
     lines.push_str("--\n");
-    if !names.iter().any(|name| name.contains('\n')) {
+    let fits_a_line = |name: &String| !name.contains('\n') && !name.ends_with('\r');
+    if names.iter().all(fits_a_line) {
         for name in names {
             lines.extend([name, "\n"]);
         }
