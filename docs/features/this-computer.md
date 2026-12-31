@@ -223,8 +223,9 @@ build cache that stays, because it is in use, was built within the hour, or coul
 While the sizes are counted every worktree stands in one list, its bar in one tone and longer, at an even pace, with all that is
 counted. Once all are counted a GB is as wide in every row, and each amount comes beside its bar as that stands. The names and the card of the automatic clear stand
 still meanwhile. The groups, the inks and the press come once both the sizes and the plan are known, and
-nothing that is still counted can be cleared. No row travels for them: the counted list fades where it stands, and
-the groups fade in at their places. A later visit draws each bar at the length it had.
+nothing that is still counted can be cleared. The plan waits for the bars to stand. Where it moves no row only the
+words change; else the grouped list takes the counted one's place and brightens from 0.3, as a screen does, so that
+no row travels through another. The card of the automatic clear never fades. A later visit draws each bar at the length it had.
 
 A worktree outside the repository goes by the same rule as one inside. One on the base's own line goes
 once unused for a day, and says so under its name with a branch that its

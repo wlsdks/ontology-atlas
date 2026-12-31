@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { useTranslations } from 'use-intl';
 
 import type { WorktreeOnDisk } from '@/shared/contract/work-status';
+import { cn } from '@/shared/lib/cn';
 import { useFailureLookup } from '@/shared/lib/failures/use-failure-sentence';
 import { usePrefersReducedMotion } from '@/shared/lib/render-timing/use-prefers-reduced-motion';
 import { MOTION } from '@/shared/motion/tokens';
@@ -102,7 +103,7 @@ export function CleanUpTab({ monitor }: { monitor: Monitor }) {
   const areOwnRead = wanted.isOwn && disk.worktrees !== null;
   const takeOwn = useEffectEvent(() => takeOwnSizes(now));
   useEffect(() => { if (areOwnRead) takeOwn(); }, [areOwnRead]);
-  const arrival = usePlanArrival(run === null && (held === null || !isAnswered));
+  const arrival = usePlanArrival({ areSizesKnown: run !== null || held !== null, isPlanTold: run !== null || isAnswered });
   const isMeasuring = run === null && arrival.isCounted;
   const rows = run?.rows ?? (isMeasuring ? waitingRowsOf(now, { order: worktrees.map(({ id }) => id), counted: offered?.counted ?? [], isPlanTold: told !== null }) : now);
   const ownCleanup = run?.removal ?? null;
@@ -146,10 +147,10 @@ export function CleanUpTab({ monitor }: { monitor: Monitor }) {
       <h2 tabIndex={-1} data-ports-heading className="sr-only">{t('view.cleanUp')}</h2>
       <Panes listRef={list} listLabel={t('view.cleanUp')} areaLabel={t('cleanUp.details')}
         list={width === 0 ? null : isKnown ? (
-          <CleanUpList disk={plate} rows={rows} others={others} width={width} isDiskTold={!isUntold} isMeasuring={isMeasuring} fade={arrival.fade} isCounting={isMeasuring && held === null && rows.kept.some(({ bytes }) => bytes === undefined)} plan={plan} run={run} cleanup={ownCleanup} stops={run ? null : stops} isJustMeasured={isFresh && run === null} />
+          <CleanUpList disk={plate} rows={rows} others={others} width={width} isDiskTold={!isUntold} isMeasuring={isMeasuring} hasArrived={arrival.hasArrived} isCounting={isMeasuring && held === null && rows.kept.some(({ bytes }) => bytes === undefined)} plan={plan} run={run} cleanup={ownCleanup} stops={run ? null : stops} isJustMeasured={isFresh && run === null} />
         ) : <>{plate}<Box tone="raised" rows={1} heights={{ least: 40, most: 56 }}><li className={`flex flex-1 items-center px-5 ${QUIET}`}>{t('cleanUp.checking', { base })}</li></Box></>}
         area={(
-          <CleanUpArea fade={arrival.fade} state={state} words={words} actions={{
+          <CleanUpArea state={state} words={words} actions={{
             press: () => {
               setPressedIn(root);
               void pressCleanUp(root, rows, offered?.freeBytes ?? null);
@@ -157,9 +158,9 @@ export function CleanUpTab({ monitor }: { monitor: Monitor }) {
             again: () => void pressAgain(),
             stop: () => void pressStop(),
           }}>
-            {hasPress ? <PressCard rows={rows} run={run} cleanup={ownCleanup} plan={plan} nowMs={nowMs} failure={isWhyInHead ? null : removalFailure} onPutBack={isOwnBack && canPutBack ? putBack : null} /> : null}
+            {hasPress ? <div className={cn('flex-none', arrival.hasArrived && 'clean-up-press-in')}><PressCard rows={rows} run={run} cleanup={ownCleanup} plan={plan} nowMs={nowMs} failure={isWhyInHead ? null : removalFailure} onPutBack={isOwnBack && canPutBack ? putBack : null} /></div> : null}
             {!isOwnBack && canPutBack ? <PutBackCard cleanup={cleanup} onPutBack={putBack} /> : null}
-            <motion.div layout={isReduced || arrival.isUnseen ? false : 'position'} layoutDependency={hasNews} transition={MOTION.settle} className="flex-none">
+            <motion.div layout={isReduced ? false : 'position'} layoutDependency={hasNews} transition={MOTION.settle} className="flex-none">
               <RuleCard run={disk} freeGb={freeGb} nowMs={nowMs} />
             </motion.div>
             {isAsking ? <MoreCard state={state} others={isUntold || others.repositories.length === 0 ? null : others} base={base} isFresh={isFresh} onFetch={() => void fetchPlan()} /> : null}

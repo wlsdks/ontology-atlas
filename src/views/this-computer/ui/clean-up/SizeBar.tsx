@@ -28,7 +28,7 @@ const fits = (words: string, width: number) => words.length * LETTER + 2 * BESID
 /** By its folder, how long each bar was drawn last: a row that moves to another box goes on from there, and no visit grows it anew. */
 const drawnWidths = new Map<string, number>();
 const GAP = 2;
-/** While a row is counted, a shorter bar would read as a stray line. */
+/** While a row is counted a shorter bar would read as a stray line, and none as a folder nobody looks at. */
 const LEAST_COUNTED = 8;
 /** Each answer finds the bar still on its way to the one before, so it grows on at one pace. */
 const COUNTING = { duration: MOTION.slow.duration, ease: 'linear' } as const;
@@ -41,11 +41,12 @@ export function SizeBar({ row, goes, standing, scale, isWaiting = false, isCount
   const { bytes, parts } = row;
   const isWhole = goes === 'whole' && standing.tone !== 'stays';
   const drawn = drawnParts(row, scale, isWhole);
-  const barWidth = drawn.reduce((sum, { width }) => sum + width, 0) + GAP * Math.max(0, drawn.length - 1);
+  const fullWidth = drawn.reduce((sum, { width }) => sum + width, 0) + GAP * Math.max(0, drawn.length - 1);
+  const barWidth = isCounting && fullWidth > 0 ? Math.max(LEAST_COUNTED, fullWidth) : fullWidth;
   const [widthBefore] = useState(() => (isCounting ? undefined : drawnWidths.get(row.path)));
   useEffect(() => { if (parts !== null) drawnWidths.set(row.path, barWidth); }, [row.path, parts, barWidth]);
   if (isWaiting && bytes === undefined && parts === null) return null;
-  if (isCounting && barWidth < LEAST_COUNTED) return null;
+  if (isCounting && barWidth === 0) return null;
   if (bytes === undefined && parts === null) return <span data-testid="clean-up-unread" className="text-body text-[color:var(--color-text-tertiary)]">{t('measuringSize')}</span>;
   if (bytes === null && parts === null) return <span className="text-body text-[color:var(--color-text-tertiary)]">{t('unknownSize')}</span>;
   const words = (of: number) => (wholeGb(of) > 0 ? t('gb', { size: wholeGb(of) }) : t('small'));

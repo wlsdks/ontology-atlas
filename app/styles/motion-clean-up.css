@@ -1,0 +1,22 @@
+@layer base {
+  /*
+   * Clean up, as the plan takes the place of the counted list: the grouped list stands at once and
+   * brightens, as a screen does, and the card of the press comes in as the card of the rule slides out
+   * from under it. Opacity alone, so reduced motion keeps both.
+   */
+  .clean-up-list-in {
+    animation: routePaneArrive var(--motion-base) var(--motion-ease) both;
+  }
+
+  .clean-up-press-in {
+    animation: panelCrossfadeIn var(--motion-base) var(--motion-ease) var(--motion-fast) both;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .clean-up-list-in,
+    .clean-up-press-in {
+      animation-duration: var(--motion-base) !important;
+      animation-delay: 0s !important;
+    }
+  }
+}
