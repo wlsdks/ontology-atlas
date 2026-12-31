@@ -160,8 +160,10 @@ pub(super) fn history(
         .collect();
     if !tips.is_empty() {
         read_log(root, &tips, &since, budget, &mut walk, tell)?;
-        walk.tell_days(tell, true);
+        walk.tell_days(tell, false);
         walk.read_names(root, &folders, budget)?;
+        // Not sooner: without the names the whole history is left out, its days too.
+        walk.tell_days(tell, true);
     }
     Ok(walk.ended())
 }
