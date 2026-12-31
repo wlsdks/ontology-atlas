@@ -228,6 +228,7 @@ export function createPointerMoveHandler(
       hoveredNodeIdRef.current = null;
       clearEdgeHover();
       clearClusterHover();
+      pointAtLensLine(null);
       return;
     }
     const lensNumber = hitLensNumber(point.x, point.y);

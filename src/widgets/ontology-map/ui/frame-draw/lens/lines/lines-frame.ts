@@ -6,10 +6,10 @@ import type { PlacedName } from "../../../../flat-graph/names/placed-name";
 import { readFlatGraphTokens } from "../../../../flat-graph/tokens";
 import { labelFontFamily } from "../../../../render/labels";
 import type { FrameInputs } from "../../frame-begin";
-import { rankTagHalf, type LensDisc } from "../rank-tag";
-import type { LineScene, SceneName } from "./line-scene";
+import { inside, rankTagHalf, type LensDisc } from "../rank-tag";
+import { boxAt, type LineScene, type SceneName } from "./line-scene";
 import type { EndName } from "./name-seats";
-import type { LensLineSet } from "./line-set";
+import { lineKey, tellStandsOf, type LensLineSet } from "./line-set";
 import { paintLines } from "./paint-lines";
 import { planLines, type EndStand, type LensLinePlan } from "./plan-lines";
 
@@ -92,6 +92,25 @@ function drawnMarks(): readonly LensDisc[] {
   return [...lastDrawnDiscs(), ...lastDomainDiscs(), ...lastProjectDiscs(), ...lastDrawnDots()];
 }
 
+/** Whether every end, and the chosen line's number where it has one, stands in the free map. */
+function isInSight(ends: readonly string[], { set, numbers }: LensLinePlan, stands: ReadonlyMap<string, EndStand>, free: Box): boolean {
+  const chosen = set.lines.find((line) => lineKey(line) === set.chosen);
+  if (chosen && chosen.number !== null && !numbers.some(({ key }) => key === set.chosen)) return false;
+  return ends.every((id) => {
+    const stand = stands.get(id);
+    return stand === undefined || inside(boxAt(stand, stand.restR), free);
+  });
+}
+
+/** Answers what a choice wants to see, once the lines stand where the camera left them. */
+function lookForWanted(plan: LensLinePlan, stands: ReadonlyMap<string, EndStand>, free: Box): void {
+  const { set } = plan;
+  const { wanted } = set.sight;
+  if (wanted === null || !set.isArranged) return;
+  set.sight.wanted = null;
+  if (!isInSight(wanted.ends, plan, stands, free)) wanted.show();
+}
+
 /** What the next frame's names give way to: any dim name to the boxes, a title to the lines too. */
 export interface LineRoom {
   boxes: readonly Box[];
@@ -126,5 +145,9 @@ export function paintLineOverlay(frame: FrameInputs, set: LensLineSet, { ramp, i
     tagRadiusPx, fontFamily: labelFontFamily(),
   }, () => cutOutDrawnNames(frame.ctx, paint.namePadPx));
   lastPlan = isOpen ? plan : null;
+  if (isOpen) {
+    tellStandsOf(set, stands);
+    lookForWanted(plan, stands, free);
+  }
   return { boxes: plan.yieldBoxes, paths: plan.curves.map(({ key }) => set.held.get(key)!.still) };
 }

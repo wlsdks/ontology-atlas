@@ -53,6 +53,7 @@ import { useTopologyMapInstrumentation } from "./use-topology-map-instrumentatio
 import type { AgentMotion } from "../../flat-graph/agent/agent-motion";
 import { useAgentMotion } from "../../flat-graph/agent/use-agent-motion";
 import { useArrivalMotion } from "../../flat-graph/arrival/use-arrival-motion";
+import type { LineSight } from "../frame-draw/lens/lines/line-set";
 import { useLensLines, useLineEndMarks } from "../frame-draw/lens/lines/use-lens-lines";
 import { useLensMarks, useVisitsFit } from "../frame-draw/lens/use-lens-marks";
 import { useHeldCamera } from "../camera/held-camera";
@@ -78,11 +79,11 @@ export type UseTopologyLoopResult = TopologyPointerHandlers & {
 export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResult {
   const {
     nodes: givenNodes, edges: givenEdges, focusedSlug, emphasizedNeighborSlug = null, dataSourceKey = null, isAside = false, assembleOnOpen = true, arrivingDocuments = 0, overviewFit = "spine",
-    fitViewToken, roomFitToken = 0, indexExpanded = false, lensOpen = false, lensAsk = null, visitsOpen = false, growthReplayToken = 0, onGrowthReplayingChange, spotlightFitToken = 0,
+    fitViewToken, roomFitToken = 0, indexExpanded = false, lensOpen = false, lensAsk = null, lensFit = null, visitsOpen = false, growthReplayToken = 0, onGrowthReplayingChange, spotlightFitToken = 0,
     constellationFocusId = null, selectionReframeToken = 0, relayoutToken, revealToken = 0, onSelectEdge, onHoverEdge, onSelect,
     onPaneClick, onVisibleCountChange, onGraphStatsChange, onDrawnCountChange,
     onZoomTierChange, onContextMenuNode, onContextMenuPane,
-    agentFocusNodeId = null, spotlightIds = null, mapLensKind = "recent", pathEdgeIds = null, lensMarks = null, lensSelectedId = null, lensLines = null, chosenLensLine = null, onLensLinePress,
+    agentFocusNodeId = null, spotlightIds = null, mapLensKind = "recent", pathEdgeIds = null, lensMarks = null, lensSelectedId = null, lensLines = null, chosenLensLine = null, pointedLensLine = null, onLensLinePress, onLensLinePoint, onLensStands,
     selectedEdge = null, previewEdge = null, expandedParents = EMPTY_EXPANDED_SET, onToggleCluster,
     onHoverCluster, realmRootId = null, onEnterRealm, realmEnterButtonRef, realmCaption = null,
     visitedTrail = EMPTY_TRAIL, trailLensActiveRef, clusterBarLabels = null,
@@ -281,6 +282,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
   }, [agentMotion, arrivalMotion]);
   const lensFitIdsRef = useRef<ReadonlySet<string> | null>(null);
   const lensLitIdsRef = useRef<ReadonlySet<string> | null>(null);
+  const lineSightRef = useRef<LineSight>({ wanted: null });
   useEffect(() => {
     const dial = flatDialRef.current;
     dial.labels = dialLabels ?? null;
@@ -497,8 +499,8 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     clusteredIdsRef,
   });
   const marksDrawn = useLineEndMarks(lensLines, lensMarks);
-  useLensMarks({ lensAsk, lensMarks: marksDrawn, lensSelectedId, flatDialRef, lensFitIdsRef, lensLitIdsRef, lastActiveMsRef, reducedMotionRef, runSpotlightFitRef, pendingSpotlightFitRef, userDrivenCameraRef, cameraGestureRevisionRef });
-  useLensLines({ lensLines, chosenLensLine, flatDialRef, lastActiveMsRef });
+  useLensMarks({ lensAsk, lensFit, lineSightRef, lensMarks: marksDrawn, lensSelectedId, flatDialRef, lensFitIdsRef, lensLitIdsRef, lastActiveMsRef, reducedMotionRef, runSpotlightFitRef, pendingSpotlightFitRef, userDrivenCameraRef, cameraGestureRevisionRef });
+  useLensLines({ lensLines, chosenLensLine, pointedLensLine, onLensStands, lineSightRef, flatDialRef, lastActiveMsRef });
   useVisitsFit({ visitsOpen, visitedTrail, lensFitIdsRef, runSpotlightFitRef, pendingSpotlightFitRef });
   useTopologyCameraNavigation({
     isAside,
@@ -951,6 +953,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     onSelect: selectFromMap,
     onSelectEdge,
     onLensLinePress,
+    onLensLinePoint,
     onHoverEdge,
     onPaneClick,
     onContextMenuNode,

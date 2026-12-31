@@ -2,10 +2,14 @@ import { useEffect, useRef, type RefObject } from "react";
 import { useLatestRef } from "@/shared/lib/use-latest-ref";
 import type { FlatDialFrameProps } from "../../loop/topology-loop-contract";
 import { nextLensView, withLensSelection, type MapLensMark } from "./lens-view";
+import type { LineSight } from "./lines/line-set";
 
 export interface LensMarksInput {
   /** What the person asked the lens to show, null while nothing: each new value frames its ranked concepts once. */
   lensAsk: string | null;
+  /** The concepts a new `lensAsk` frames instead of all the ranked ones. */
+  lensFit: readonly string[] | null;
+  lineSightRef: RefObject<LineSight>;
   lensMarks: readonly MapLensMark[] | null;
   /** The counted concept the lens has selected (`OntologyMapProps.lensSelectedId`). */
   lensSelectedId: string | null;
@@ -23,22 +27,35 @@ export interface LensMarksInput {
   pendingSpotlightFitRef: RefObject<boolean>;
 }
 
+/** What an ask still owes the camera: to frame what it asks for, or only to bring it into sight. */
+type OwedFit = "frame" | "bring-in" | null;
+
 /**
  * Hands the lens's marks to the frames through the dial props and wakes the loop for its dim. Opening
  * it frames its ranked concepts once, as soon as any is ranked (counting may finish after it opens),
  * never again while it stays open: a replay re-ranks every step and must not move the camera. A
  * person who moved the map since it opened, or who came back to where they left it, keeps their view.
+ * An ask for some concepts alone, put to a lens that has framed or to a map come back to, moves the
+ * camera only where they are out of sight.
  */
-export function useLensMarks({ lensAsk, lensMarks, lensSelectedId, flatDialRef, lensFitIdsRef, lensLitIdsRef, lastActiveMsRef, reducedMotionRef, runSpotlightFitRef, pendingSpotlightFitRef, userDrivenCameraRef, cameraGestureRevisionRef }: LensMarksInput): void {
-  const fittedRef = useRef(false);
+export function useLensMarks({ lensAsk, lensFit, lineSightRef, lensMarks, lensSelectedId, flatDialRef, lensFitIdsRef, lensLitIdsRef, lastActiveMsRef, reducedMotionRef, runSpotlightFitRef, pendingSpotlightFitRef, userDrivenCameraRef, cameraGestureRevisionRef }: LensMarksInput): void {
+  const owedRef = useRef<OwedFit>(null);
   const mountedRef = useRef(false);
+  const askedRef = useRef<string | null>(null);
   const openedAtGestureRef = useRef<number | null>(null);
+  const lensFitRef = useLatestRef(lensFit);
+  /** The concepts the camera framed alone, which it keeps to as the room beside it changes. */
+  const framedRef = useRef<ReadonlySet<string> | null>(null);
   useEffect(() => {
     const cameBack = !mountedRef.current && userDrivenCameraRef.current;
+    const hasFramed = askedRef.current !== null && owedRef.current === null;
     mountedRef.current = true;
-    fittedRef.current = lensAsk !== null && cameBack;
+    askedRef.current = lensAsk;
+    lineSightRef.current.wanted = null;
+    owedRef.current = lensAsk === null ? null : cameBack || (hasFramed && lensFitRef.current !== null) ? "bring-in" : "frame";
+    if (lensAsk === null) framedRef.current = null;
     openedAtGestureRef.current = lensAsk !== null ? cameraGestureRevisionRef.current : null;
-  }, [lensAsk, cameraGestureRevisionRef, userDrivenCameraRef]);
+  }, [lensAsk, lensFitRef, lineSightRef, cameraGestureRevisionRef, userDrivenCameraRef]);
   const selectedRef = useRef(lensSelectedId);
   useEffect(() => {
     selectedRef.current = lensSelectedId;
@@ -53,15 +70,29 @@ export function useLensMarks({ lensAsk, lensMarks, lensSelectedId, flatDialRef, 
     const now = performance.now();
     dial.lens = withLensSelection(nextLensView(dial.lens, lensMarks, now, reducedMotionRef.current), selectedRef.current);
     lastActiveMsRef.current = now;
-    lensFitIdsRef.current = dial.lens?.on ? dial.lens.rankedIds : null;
-    lensLitIdsRef.current = dial.lens?.on ? new Set(dial.lens.marks.keys()) : null;
+    lensFitIdsRef.current = dial.lens?.on ? framedRef.current ?? dial.lens.rankedIds : null;
+    lensLitIdsRef.current = dial.lens?.on ? framedRef.current ?? new Set(dial.lens.marks.keys()) : null;
   }, [lensMarks, flatDialRef, lensFitIdsRef, lensLitIdsRef, lastActiveMsRef, reducedMotionRef]);
   useEffect(() => {
-    if (fittedRef.current || lensFitIdsRef.current === null || lensFitIdsRef.current.size === 0) return;
-    fittedRef.current = true;
-    if (openedAtGestureRef.current !== cameraGestureRevisionRef.current) return;
-    if (!(runSpotlightFitRef.current?.() ?? false)) pendingSpotlightFitRef.current = true;
-  }, [lensAsk, lensMarks, cameraGestureRevisionRef, lensFitIdsRef, runSpotlightFitRef, pendingSpotlightFitRef]);
+    const view = flatDialRef.current.lens;
+    const owed = owedRef.current;
+    if (owed === null || !view?.on || view.rankedIds.size === 0) return;
+    const ends = lensFitRef.current;
+    owedRef.current = null;
+    const isMoved = () => openedAtGestureRef.current !== cameraGestureRevisionRef.current;
+    const frame = () => {
+      framedRef.current = ends && new Set(ends);
+      lensFitIdsRef.current = framedRef.current ?? view.rankedIds;
+      lensLitIdsRef.current = framedRef.current ?? new Set(view.marks.keys());
+      if (!(runSpotlightFitRef.current?.() ?? false)) pendingSpotlightFitRef.current = true;
+    };
+    if (isMoved()) return;
+    if (owed === "frame") frame();
+    else if (ends !== null) {
+      lineSightRef.current.wanted = { ends, show: () => { if (!isMoved()) frame(); } };
+      lastActiveMsRef.current = performance.now();
+    }
+  }, [lensAsk, lensMarks, lensFitRef, lineSightRef, flatDialRef, lastActiveMsRef, cameraGestureRevisionRef, lensFitIdsRef, lensLitIdsRef, runSpotlightFitRef, pendingSpotlightFitRef]);
 }
 
 /**

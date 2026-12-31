@@ -120,6 +120,8 @@ export interface PointerHandlerRefs {
   onSelectEdge?: (edge: { sourceId: string; targetId: string; relationType: string; declaredBySlug: string | null }) => void;
   /** A press on a line the lens drew, or on its number. */
   onLensLinePress?: (line: MapLensLine) => void;
+  /** The pointer came to a line the lens drew, or left it (null). */
+  onLensLinePoint?: (line: MapLensLine | null) => void;
   /**
    * Edge hover card: fires when an idle move lands near an edge (only on identity change) and null on
    * leaving. The draw pass's hover ink emphasis reads the same ref.

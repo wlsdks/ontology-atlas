@@ -9,7 +9,7 @@ import { mapModelOf } from "../map-model";
 import type { FrameInputs } from "@/widgets/ontology-map/ui/frame-draw/frame-begin";
 import { lensDialInput } from "@/widgets/ontology-map/ui/frame-draw/lens/lens-frame";
 import { nextLensView } from "@/widgets/ontology-map/ui/frame-draw/lens/lens-view";
-import { lineEndMarks, nextLineSet, withChosenLine, type LensLineSet, type MapLensLine } from "@/widgets/ontology-map/ui/frame-draw/lens/lines/line-set";
+import { lineEndMarks, nextLineSet, withChosenLine, type LensLineSet, type LineSight, type MapLensLine } from "@/widgets/ontology-map/ui/frame-draw/lens/lines/line-set";
 import { lastLinePlan, paintLineOverlay, type LineRoom } from "@/widgets/ontology-map/ui/frame-draw/lens/lines/lines-frame";
 import type { LensLinePlan } from "@/widgets/ontology-map/ui/frame-draw/lens/lines/plan-lines";
 
@@ -96,6 +96,9 @@ export class LinesOnFlat {
   chrome: readonly Box[] = [];
   /** How often the lines took their places or changed their look, each of which wakes the map. */
   wakes = 0;
+  /** Each telling of which disc every end stands on. */
+  readonly told: ReadonlyMap<string, string>[] = [];
+  readonly sight: LineSight = { wanted: null };
   #now = 0;
   #room: LineRoom | undefined;
   readonly #world: World;
@@ -107,7 +110,11 @@ export class LinesOnFlat {
     this.#world = world;
     this.#camera = cameraOn(null, {}, world, FREE);
     this.#lens = nextLensView(null, lineEndMarks(lines), 0, false)!;
-    this.set = nextLineSet(null, lines, null, { now: 0, wake: () => { this.wakes += 1; } });
+    this.set = nextLineSet(null, lines, null, this.#wiring());
+  }
+
+  #wiring() {
+    return { now: this.#now, wake: () => { this.wakes += 1; }, tellStands: (stands: ReadonlyMap<string, string>) => { this.told.push(stands); }, sight: this.sight };
   }
 
   choose(line: MapLensLine | null): void {
@@ -115,7 +122,7 @@ export class LinesOnFlat {
   }
 
   replace(lines: readonly MapLensLine[]): void {
-    this.set = nextLineSet(this.set, lines, null, { now: this.#now, wake: () => { this.wakes += 1; } });
+    this.set = nextLineSet(this.set, lines, null, this.#wiring());
   }
 
   /** Paints frames for `ms`, by default until everything stands, and answers what the last one shows. */

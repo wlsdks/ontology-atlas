@@ -35,6 +35,35 @@ function click(point: { x: number; y: number }, nodeId: string | null, answers: 
   handlers.handlePointerUp({ pointerType: "mouse", pointerId: 1 } as unknown as ReactPointerEvent<HTMLCanvasElement>);
 }
 
+/** The pointer at `point`, over bare ground. */
+function pointing(answers: Partial<PointerHandlerRefs>) {
+  const ref = <T,>(current: T) => ({ current });
+  const handlers = createTopologyPointerHandlers({
+    worldRef: ref({ nodes: [], edges: [], neighborMap: new Map(), nodeById: new Map() }), cameraRef: ref({ x: { value: 0, velocity: 0 }, y: { value: 0, velocity: 0 }, scale: { value: 1, velocity: 0 } }),
+    cameraTargetRef: ref({ tx: 0, ty: 0, tscale: 1 }), dampingRef: ref(1), cameraAngularFreqRef: ref(null), viewportRef: ref({ width: 1400, height: 800, dpr: 1 }),
+    pointerMachineRef: ref({ phase: "idle", downPoint: null, pressedNodeId: null }), dragHistoryRef: ref([]), camStartAtDownRef: ref({ x: 0, y: 0 }), canvasRectRef: ref({ left: 0, top: 0 }),
+    focusedSlugRef: ref(null), hoveredNodeIdRef: ref(null), rippleStartRef: ref(new Map()), reducedMotionRef: ref(false), simRef: ref(null), heatRef: ref(0), nodeDragRef: ref(null),
+    dragAffectedSetRef: ref(null), dragStartPosRef: ref(null), overviewScaleRef: ref(1), lastTapRef: ref(null), ...answers,
+  } as unknown as PointerHandlerRefs);
+  const currentTarget = { style: {}, getBoundingClientRect: () => ({ left: 0, top: 0 }) };
+  return { to: ({ x, y }: { x: number; y: number }) => handlers.handlePointerMove({ pointerType: "mouse", pointerId: 1, buttons: 0, clientX: x, clientY: y, currentTarget } as unknown as ReactPointerEvent<HTMLCanvasElement>), leave: handlers.handlePointerLeave };
+}
+
+it("tells the line the pointer came to once, by its number or its stroke, and that it left", () => {
+  drawn.plan = plan;
+  const onLensLinePoint = vi.fn();
+  const { to, leave } = pointing({ onLensLinePress: vi.fn(), onLensLinePoint });
+  to(NUMBER);
+  to(ON_LINE);
+  expect(onLensLinePoint.mock.calls).toEqual([[LINE]]);
+  to({ x: 900, y: 700 });
+  to({ x: 910, y: 700 });
+  expect(onLensLinePoint.mock.calls).toEqual([[LINE], [null]]);
+  to(ON_LINE);
+  leave();
+  expect(onLensLinePoint.mock.calls).toEqual([[LINE], [null], [LINE], [null]]);
+});
+
 describe("a click where the lens drew its lines", () => {
   const answers = () => ({ onSelect: vi.fn(), onPaneClick: vi.fn(), onLensLinePress: vi.fn() });
 

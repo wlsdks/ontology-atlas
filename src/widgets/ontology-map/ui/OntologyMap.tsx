@@ -149,6 +149,11 @@ export interface OntologyMapProps {
   lensOpen?: boolean;
   /** What the open lens was asked to show; a new value frames its ranked concepts once. */
   lensAsk?: string | null;
+  /**
+   * The concepts a new `lensAsk` frames, null for all the lens ranks. Asked of a lens that has framed
+   * already, they move the camera only where one of them or the chosen line's number is out of sight.
+   */
+  lensFit?: readonly string[] | null;
   /** The list of visits is open: the camera frames the walked concepts and gives its place back after. */
   visitsOpen?: boolean;
   /** A surface over the map owns the keyboard: the map answers only keys pressed on its canvas. */
@@ -287,6 +292,15 @@ export interface OntologyMapProps {
   chosenLensLine?: MapLensLine | null;
   /** A press on a line or its number. Without it the lines answer nothing. */
   onLensLinePress?: (line: MapLensLine) => void;
+  /** The line pointed at in the lens's list: it looks as it does under the pointer on the map. */
+  pointedLensLine?: MapLensLine | null;
+  /** The line the pointer came to on the map, or null as it left; told only when it changes. */
+  onLensLinePoint?: (line: MapLensLine | null) => void;
+  /**
+   * The concept whose disc stands for each end of the lens's lines, itself or the one that holds it
+   * while this zoom folds it away. Told only when it changes; an end this map does not place is absent.
+   */
+  onLensStands?: (stands: ReadonlyMap<string, string>) => void;
   /**
    * Realm expansion — the map has switched to this node's world (`?realm=slug`);
    * without it, the full map. HomePage derives it from the URL.
@@ -520,6 +534,7 @@ export function OntologyMap(props: OntologyMapProps) {
       indexExpanded: props.indexExpanded,
       lensOpen: props.lensOpen,
       lensAsk: props.lensAsk,
+      lensFit: props.lensFit,
       visitsOpen: props.visitsOpen,
       heldCamera: props.heldCamera ?? null,
       onFreeCameraMove: props.onFreeCameraMove,
@@ -548,6 +563,7 @@ export function OntologyMap(props: OntologyMapProps) {
       pathEdgeIds,
       lensMarks: props.lensMarks ?? null, lensSelectedId: props.lensSelectedId ?? null,
       lensLines: props.lensLines ?? null, chosenLensLine: props.chosenLensLine ?? null, onLensLinePress: props.onLensLinePress,
+      pointedLensLine: props.pointedLensLine ?? null, onLensLinePoint: props.onLensLinePoint, onLensStands: props.onLensStands,
       expandedParents,
       onToggleCluster,
       onHoverCluster,

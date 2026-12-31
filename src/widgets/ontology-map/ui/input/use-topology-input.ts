@@ -95,6 +95,7 @@ interface Dependencies {
   onSelect: ((slug: string, source: SelectionSource) => void) | undefined;
   onSelectEdge: ((edge: { sourceId: string; targetId: string; relationType: string; declaredBySlug: string | null; }) => void) | undefined;
   onLensLinePress: ((line: MapLensLine) => void) | undefined;
+  onLensLinePoint: ((line: MapLensLine | null) => void) | undefined;
   onHoverEdge: ((edge: { sourceId: string; targetId: string; relationType: string; declaredBySlug: string | null; } | null, position: { x: number; y: number; avoid: readonly HoverAvoidRect[]; } | null) => void) | undefined;
   onPaneClick: (() => void) | undefined;
   onContextMenuNode: ((slug: string, position: { x: number; y: number; }) => void) | undefined;
@@ -168,6 +169,7 @@ export function useTopologyInput({
   flyToNode,
   onSelectEdge,
   onLensLinePress,
+  onLensLinePoint,
   onHoverEdge,
   onPaneClick,
   onContextMenuNode,
@@ -247,6 +249,7 @@ export function useTopologyInput({
     onFlyToNode: flyToNode,
     onSelectEdge,
     onLensLinePress,
+    onLensLinePoint,
     onHoverEdge,
     onPaneClick,
     onContextMenuNode,

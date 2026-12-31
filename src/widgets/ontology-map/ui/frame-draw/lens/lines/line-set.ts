@@ -50,8 +50,18 @@ export interface LensLineSet {
   readonly stubs: Map<string, StubPlace>;
   seen: { x: number; y: number; scale: number; since: number } | null;
   underPointer: string | null;
+  /** The disc each end was last told to stand on; null before the first telling. */
+  told: ReadonlyMap<string, string> | null;
+  readonly tellStands: ((stands: ReadonlyMap<string, string>) => void) | null;
+  /** The same object for every set of one map. */
+  readonly sight: LineSight;
   /** Wakes a sleeping map, so a change of look runs its course. */
   readonly wake: () => void;
+}
+
+/** The ends a choice wants to see, looked for once the lines stand: `show` runs where one of them, or the chosen number, is out of sight. */
+export interface LineSight {
+  wanted: { ends: readonly string[]; show: () => void } | null;
 }
 
 /** Names a line. Two concepts keep their line's bow when its number changes. */
@@ -77,7 +87,7 @@ function hasSameLines({ lines: before }: LensLineSet, lines: readonly MapLensLin
 }
 
 /** The set for `lines`; a line that was drawn before keeps where it stood, and the same lines handed over again keep everything. O(lines). */
-export function nextLineSet(previous: LensLineSet | null, lines: readonly MapLensLine[], chosen: MapLensLine | null, { now, wake }: { now: number; wake: () => void }): LensLineSet {
+export function nextLineSet(previous: LensLineSet | null, lines: readonly MapLensLine[], chosen: MapLensLine | null, { now, wake, tellStands = null, sight = { wanted: null } }: { now: number } & Pick<LensLineSet, "wake"> & Partial<Pick<LensLineSet, "tellStands" | "sight">>): LensLineSet {
   if (previous && hasSameLines(previous, lines)) return withChosenLine(previous, chosen);
   const held = new Map<string, HeldLine>();
   for (const line of lines) {
@@ -89,7 +99,7 @@ export function nextLineSet(previous: LensLineSet | null, lines: readonly MapLen
     chosen: keyAmong(held, chosen), arrivedAt: now,
     stands: new Map(endsOf(lines).map((id) => [id, NO_FIGURES])),
     sides: previous?.sides ?? new Map(), isArranged: false, free: previous?.free ?? null,
-    held, stubs: new Map(previous?.stubs), seen: previous?.seen ?? null, underPointer: null, wake,
+    held, stubs: new Map(previous?.stubs), seen: previous?.seen ?? null, underPointer: null, told: null, tellStands, sight, wake,
   };
 }
 
@@ -104,6 +114,15 @@ export function pointAtLine(set: LensLineSet, key: string | null): void {
   if (set.underPointer === key) return;
   set.underPointer = key;
   set.wake();
+}
+
+/** Tells which disc each end stands on, only when one of them stands on another. O(ends). */
+export function tellStandsOf(set: LensLineSet, stands: ReadonlyMap<string, { id: string }>): void {
+  if (set.tellStands === null) return;
+  const { told } = set;
+  if (told !== null && told.size === stands.size && [...stands].every(([end, { id }]) => told.get(end) === id)) return;
+  set.told = new Map([...stands].map(([end, { id }]) => [end, id]));
+  set.tellStands(set.told);
 }
 
 /** The concepts the last frame's lines stood on, the same map while they stay, so the names are not placed again. */

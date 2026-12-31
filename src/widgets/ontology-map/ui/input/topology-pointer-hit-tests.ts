@@ -90,7 +90,7 @@ export function createPointerHitTests(ctx: PointerContext) {
     worldRef, cameraRef, viewportRef, focusedSlugRef, hoveredNodeIdRef, reducedMotionRef,
     overviewScaleRef, selectedEdgeRef, clusterChipsRef, clusteredIdsRef,
     clusterBarLabelsRef, realmParallaxRef, realmTierKindsRef, domeRuntimeRef, neuralRampRef,
-    tierRevealRef, pathEdgeIdsRef, visitedTrailRef, domeFrameNow, onLensLinePress,
+    tierRevealRef, pathEdgeIdsRef, visitedTrailRef, domeFrameNow, onLensLinePress, onLensLinePoint,
   } = ctx;
   /** The radius factor the 3D draw used for this node: Neural's painted cell, or the dome's perspective. */
   const domeRadiusScale = (world: TopologyWorld, node: { id: string; kind: "project" | "domain" | "capability" | "element" }, frame: ReadonlyMap<string, DomeNodeFrame>, scale: number): number => {
@@ -365,7 +365,10 @@ export function createPointerHitTests(ctx: PointerContext) {
   };
   const pointAtLensLine = (hit: LineHit | null) => {
     const lines = lensLines();
-    if (lines) pointAtLine(lines.set, hit?.key ?? null);
+    const key = hit?.key ?? null;
+    if (!lines || lines.set.underPointer === key) return;
+    pointAtLine(lines.set, key);
+    onLensLinePoint?.(hit?.line ?? null);
   };
   return { hitLensNumber, hitLensLine, pointAtLensLine, hitDialAction, hitTestClusterChip, hitVisibleNode, buildEdgeCandidates, hitsFocusLine };
 }
