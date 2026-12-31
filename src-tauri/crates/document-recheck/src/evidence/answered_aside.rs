@@ -1,7 +1,7 @@
 //! The documents of one vault that were answered on the branch beside the default one, and that still
 //! say on disk what they said then.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
 use hardened_git::RepoPath;
@@ -41,12 +41,8 @@ impl Answered {
         self.0.get(&*as_one_name(path))
     }
 
-    /// Those whose answer `is_wanted`, sorted.
-    pub(crate) fn paths(&self, is_wanted: impl Fn(&Answer) -> bool) -> Vec<String> {
-        let wanted = self.0.iter().filter(|(_, answer)| is_wanted(answer));
-        let mut paths: Vec<_> = wanted.map(|(path, _)| path.clone()).collect();
-        paths.sort_unstable();
-        paths
+    pub(crate) fn paths(&self) -> impl Iterator<Item = &String> {
+        self.0.keys()
     }
 }
 
@@ -63,4 +59,19 @@ pub(crate) fn answered_in(
     let places = EvidencePlaces::around(top.to_path_buf(), vault);
     let uncommitted = uncommitted_documents(&places, root);
     Ok(Answered::of(top, vault, answers, uncommitted.as_ref()))
+}
+
+/// Those of `paths` that lie in `vault`, as they are named there.
+pub(crate) fn below_vault(
+    top: &Path,
+    vault: &GrantedVault,
+    paths: &BTreeSet<String>,
+) -> Vec<String> {
+    let folder = EvidencePlaces::around(top.to_path_buf(), vault).vault;
+    let folder = folder.and_then(|folder| RepoPath::new(&as_one_name(folder.as_str())));
+    let below = |path: &String| {
+        let path = RepoPath::new(path)?;
+        Some(folder.as_ref()?.below(&path)?.to_string())
+    };
+    paths.iter().filter_map(below).collect()
 }

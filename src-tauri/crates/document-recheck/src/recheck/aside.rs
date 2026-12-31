@@ -6,10 +6,9 @@
 //! branch is checked out.
 
 use std::borrow::Cow;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 
-use act_door::Turn;
 use git_calls::branch_checkout::checkout_with;
 
 use super::{RecheckHold, remote_default, short_detail, tip_of};
@@ -30,6 +29,8 @@ const REWORDED: &str = "Atlas-Recheck-Words: ";
 /// before the default branch was rewritten under it.
 const KEPT: &str = "Atlas-Recheck-Kept: ";
 const KEPT_REWORDED: &str = "Atlas-Recheck-Kept-Words: ";
+/// `<path from the top>`: a document whose corrected words the default branch left no place for.
+const DROPPED: &str = "Atlas-Recheck-Dropped: ";
 /// The commits read from the tip down; an answer below them counts as none.
 const RUNS_MAX: &str = "--max-count=4096";
 
@@ -134,6 +135,7 @@ struct Run {
     commit: String,
     /// Those it answered itself first.
     named: Vec<Named>,
+    dropped: Vec<String>,
 }
 
 /// The documents the commit `commit`, of `committed_at`, names in its message.
@@ -167,6 +169,12 @@ fn named_in(message: &str, commit: &str, committed_at: &str) -> Vec<Named> {
     message.lines().filter_map(named).collect()
 }
 
+fn dropped_in(message: &str) -> Vec<String> {
+    let lines = message.lines();
+    let dropped = lines.filter_map(|line| line.strip_prefix(DROPPED));
+    dropped.map(str::to_string).collect()
+}
+
 /// A file that is not the same at `HEAD` and at the tip.
 struct Differs {
     path: String,
@@ -183,6 +191,8 @@ struct AsideBranch {
     /// Whether `HEAD` lacks other commits below them, as after an amend of the default branch: those are
     /// the person's, and maybe what they took back.
     has_others_below: bool,
+    /// Commits that carried answers name and Git has cleaned away.
+    lost: HashSet<String>,
     /// By [`as_one_name`].
     differing: HashMap<String, Differs>,
 }
@@ -200,6 +210,7 @@ impl AsideBranch {
             made_over: String::new(),
             runs: Vec::new(),
             has_others_below: false,
+            lost: HashSet::new(),
             differing: HashMap::new(),
         };
         if tip.leads_elsewhere {
@@ -246,6 +257,7 @@ impl AsideBranch {
             branch.runs.push(Run {
                 commit: commit.to_string(),
                 named,
+                dropped: dropped_in(message),
             });
         }
         branch.has_others_below = first_other.is_some();
@@ -256,7 +268,7 @@ impl AsideBranch {
         if !branch.names_all_since_made(top)? {
             return Ok(None);
         }
-        branch.forget_lost_commits(top)?;
+        branch.lost = branch.lost_commits(top)?;
         branch.differing = differing(top, head, &branch.tip)?;
         Ok(Some(branch))
     }
@@ -269,29 +281,22 @@ impl AsideBranch {
         Ok(differing.keys().all(|path| named.contains(path.as_str())))
     }
 
-    /// Drops the answers of commits Git has cleaned away since this branch stopped holding them:
-    /// nothing says any more on which code they were given.
-    fn forget_lost_commits(&mut self, top: &Path) -> Result<(), String> {
-        let own: HashSet<String> = self.runs.iter().map(|run| run.commit.clone()).collect();
-        let kept = self.named().map(|named| named.answer.commit.as_str());
-        let kept: HashSet<&str> = kept.filter(|commit| !own.contains(*commit)).collect();
-        if kept.is_empty() {
-            return Ok(());
+    fn lost_commits(&self, top: &Path) -> Result<HashSet<String>, String> {
+        let own: HashSet<&str> = self.runs.iter().map(|run| run.commit.as_str()).collect();
+        let named = self.named().map(|named| named.answer.commit.as_str());
+        let carried: HashSet<&str> = named.filter(|commit| !own.contains(commit)).collect();
+        if carried.is_empty() {
+            return Ok(HashSet::new());
         }
-        let asked: String = kept.iter().map(|commit| format!("{commit}\n")).collect();
+        let asked: String = carried.iter().map(|commit| format!("{commit}\n")).collect();
         let out = run_git_with_input(top, &["cat-file", "--batch-check"], asked.as_bytes())?;
         let printed = out.stdout_text();
         let there: HashSet<&str> = printed
             .lines()
             .filter_map(|line| line.split_once(" commit ").map(|(commit, _)| commit))
             .collect();
-        for run in &mut self.runs {
-            run.named.retain(|named| {
-                let commit = named.answer.commit.as_str();
-                own.contains(commit) || there.contains(commit)
-            });
-        }
-        Ok(())
+        let lost = carried.difference(&there);
+        Ok(lost.map(ToString::to_string).collect())
     }
 
     /// The newest first.
@@ -299,7 +304,8 @@ impl AsideBranch {
         self.runs.iter().flat_map(|run| &run.named)
     }
 
-    /// Of a document answered more than once, the newest answer.
+    /// Of a document answered more than once, the newest answer; none of a lost commit, of which nothing
+    /// says any more on which code it was given.
     fn answers(&self) -> Answers {
         let mut seen = HashSet::new();
         let mut answers = Answers::new();
@@ -309,11 +315,28 @@ impl AsideBranch {
                 .differing
                 .get(&path)
                 .is_some_and(|differs| differs.at_head.id == named.answered_on);
-            if seen.insert(path.clone()) && stands {
+            let is_lost = self.lost.contains(&named.answer.commit);
+            if seen.insert(path.clone()) && stands && !is_lost {
                 answers.insert(path, named.answer.clone());
             }
         }
         answers
+    }
+
+    /// Those its commits say were dropped and none answered since.
+    fn said_dropped(&self) -> BTreeSet<String> {
+        let mut answered = HashSet::new();
+        let mut dropped = BTreeSet::new();
+        for run in &self.runs {
+            answered.extend(run.named.iter().map(|named| as_one_name(&named.path)));
+            let still = run.dropped.iter();
+            dropped.extend(
+                still
+                    .filter(|path| !answered.contains(&as_one_name(path)))
+                    .cloned(),
+            );
+        }
+        dropped
     }
 
     fn has_text_head_lacks(&self) -> bool {
@@ -419,18 +442,37 @@ impl Aside {
             .map_or_else(Answers::new, AsideBranch::answers)
     }
 
-    /// The documents whose words wait here to be merged, as [`as_one_name`] gives them.
-    pub(super) fn waiting(
-        &self,
-        turn: &Turn,
-        top: &Path,
-        head: &str,
-    ) -> Result<HashSet<String>, String> {
-        let Some(branch) = &self.0 else {
-            return Ok(HashSet::new());
+    /// The documents whose corrected words are not in the file `HEAD` has, as [`as_one_name`] gives them.
+    pub(super) fn unmerged(&self, top: &Path, head: &str) -> Result<Unmerged, String> {
+        let Some(branch) = self
+            .0
+            .as_ref()
+            .filter(|branch| branch.has_text_head_lacks())
+        else {
+            return Ok(Unmerged::default());
         };
-        let waiting = branch.corrections(turn, top, head)?.into_iter();
-        let names = waiting.map(|correction| as_one_name(&correction.path).into_owned());
-        Ok(names.collect())
+        let corrections = branch.corrections(top, head)?;
+        let one_name = |path: &String| as_one_name(path).into_owned();
+        let dropped = branch.said_dropped();
+        Ok(Unmerged {
+            waiting: corrections
+                .waiting
+                .iter()
+                .map(|waiting| one_name(&waiting.path))
+                .collect(),
+            dropped: dropped
+                .iter()
+                .chain(&corrections.dropped)
+                .map(one_name)
+                .collect(),
+        })
     }
+}
+
+#[derive(Default)]
+pub(super) struct Unmerged {
+    /// They come with the merge.
+    pub(super) waiting: BTreeSet<String>,
+    /// They do not: the default branch changed the same words, or has the document no longer.
+    pub(super) dropped: BTreeSet<String>,
 }

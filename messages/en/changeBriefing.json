@@ -136,7 +136,8 @@
       "foreign": "The branch {branch} holds commits Atlas did not make, so nothing was saved there. Rename or merge that branch, then try again.",
       "open": "The branch {branch} is open in the worktree {folder}, so nothing can be saved there. Switch that worktree to another branch, then try again. If that folder is gone, run git worktree prune.",
       "inTheWay": "Git cannot make the branch {branch} while a branch named {other} exists, so nothing was saved. Rename {other}, then try again.",
-      "awaitsMerge": "Its corrected words wait on the branch {branch} to be merged. You can answer once they are."
+      "awaitsMerge": "Its corrected words wait on the branch {branch} to be merged. You can answer once they are.",
+      "dropped": "The corrected words of these documents were left out: the default branch has since changed the same place or removed the document."
     }
   },
   "review": {

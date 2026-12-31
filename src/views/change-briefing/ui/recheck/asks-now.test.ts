@@ -32,7 +32,7 @@ it('hands over what no agent has settled', () => {
 it('leaves out what an agent could not be shown or whose answer would not count yet', () => {
   const listed = [question('pay'), question('ship'), question('fee')];
   expect(waiting(listed, { uncommitted: new Set(['pay']) })).toEqual(['ship', 'fee']);
-  expect(waiting(listed, { aside: { branch: 'atlas/recheck', answered: ['ship.md'], reworded: ['ship.md'] } })).toEqual(['pay', 'fee']);
+  expect(waiting(listed, { aside: { branch: 'atlas/recheck', answered: ['ship.md'], reworded: ['ship.md'], dropped: [] } })).toEqual(['pay', 'fee']);
   const changesOf = (each: RecheckRow) => ({ areFilesRead: true, comparedFrom: each.docSlug === 'fee' ? null : 'c1' }) as RowChanges;
   expect(waiting(listed, { changesOf })).toEqual(['pay', 'ship']);
 });

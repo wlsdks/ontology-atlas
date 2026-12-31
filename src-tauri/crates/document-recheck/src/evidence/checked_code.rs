@@ -6,14 +6,16 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 
-use hardened_git::{CommitId, RepoPath};
+use hardened_git::{BlobAt, CommitId, RepoPath};
 
-use super::super::runner::{run_git, run_git_with_input};
+use super::super::runner::{hardened_repository, run_git, run_git_with_input};
 use crate::recheck::aside::as_one_name;
 
 const MARK: &str = "evidence_checked:";
 /// Commits compared in one run of Git: far from each other they differ in some 10,000 names each.
 const COMMITS_A_RUN: usize = 32;
+/// More of them cost Git more than the names they spare.
+const NAMED_PATHS_MAX: usize = 512;
 
 /// Paths from the top, as [`as_one_name`] gives them.
 type Paths = HashSet<String>;
@@ -21,7 +23,7 @@ type Paths = HashSet<String>;
 /// What one history says of checks, kept with the dates read under it.
 #[derive(Default)]
 pub(crate) struct KeptChecks {
-    /// By the document's path; `None` for one whose mark its own dating commit did not set.
+    /// By the document's path; `None` for one whose mark is older than its dating commit.
     checked_at: HashMap<String, Option<CommitId>>,
     since: CodeSince,
 }
@@ -33,7 +35,8 @@ struct CodeSince {
     by_commit: HashMap<CommitId, Option<Arc<Paths>>>,
 }
 
-/// A document whose text at `HEAD` is the one `dated_by` gave it.
+/// A document as `HEAD` has it, which `dated_by` changed last. A merge that joined two changes of it
+/// has a text of neither, and dates none.
 pub(super) struct Dated {
     pub(super) path: String,
     pub(super) dated_by: CommitId,
@@ -48,7 +51,7 @@ pub(super) struct Asked<'a> {
 }
 
 impl KeptChecks {
-    /// Reads the marks of `documents` not read yet: two runs of Git, one where none has a mark.
+    /// Reads the marks of `documents` not read yet: three runs of Git, one where none has a mark.
     pub(super) fn read_marks<'a>(
         &mut self,
         asked: Asked<'_>,
@@ -60,16 +63,24 @@ impl KeptChecks {
             return Ok(());
         }
         let marks = marks_at(asked)?;
-        let marked = unread.iter().filter(|one| marks.contains_key(&one.path));
-        let commits: HashSet<&CommitId> = marked.map(|one| &one.dated_by).collect();
+        let (marked, unmarked): (Vec<_>, Vec<_>) = unread
+            .into_iter()
+            .partition(|one| marks.contains_key(&one.path));
+        let unmarked = unmarked.into_iter().map(|one| (one.path.clone(), None));
+        self.checked_at.extend(unmarked);
+        let commits = marked.iter().map(|one| &one.dated_by).collect();
         let set_by = marks_set_by(asked, &commits)?;
-        for document in unread {
-            let is_set_there = set_by
-                .get(&document.dated_by)
-                .is_some_and(|paths| paths.contains(&document.path));
-            let mark = marks.get(&document.path).filter(|_| is_set_there);
-            self.checked_at.insert(document.path.clone(), mark.cloned());
-        }
+        let (set_there, others): (Vec<_>, Vec<_>) = marked.into_iter().partition(|one| {
+            let set = set_by.get(&one.dated_by);
+            set.is_some_and(|paths| paths.contains(&one.path))
+        });
+        let is_younger = came_after(asked, &others, &marks)?;
+        let others = others.into_iter().zip(is_younger);
+        let checked = set_there.into_iter().map(|one| (one, true)).chain(others);
+        self.checked_at.extend(checked.map(|(one, counts)| {
+            let mark = marks.get(&one.path).filter(|_| counts);
+            (one.path.clone(), mark.cloned())
+        }));
         Ok(())
     }
 
@@ -205,6 +216,37 @@ fn marks_set_by(
     Ok(set_by)
 }
 
+/// Of each document, whether its dating commit has it without the mark it has now, which a merge then
+/// brought in beside that commit.
+fn came_after(
+    asked: Asked<'_>,
+    documents: &[&Dated],
+    marks: &HashMap<String, CommitId>,
+) -> Result<Vec<bool>, String> {
+    let blobs = documents.iter().filter_map(|one| {
+        Some(BlobAt {
+            commit: one.dated_by.clone(),
+            path: RepoPath::new(&one.path)?,
+        })
+    });
+    let blobs: Vec<BlobAt> = blobs.collect();
+    if blobs.len() != documents.len() {
+        return Err("a document's path is none of Git's".into());
+    }
+    let texts = hardened_repository(asked.top)
+        .blobs(&blobs)
+        .map_err(|error| error.to_string())?;
+    let is_younger = documents.iter().zip(texts).map(|(one, text)| {
+        let (Some(mark), Some(text)) = (marks.get(&one.path), text) else {
+            return false;
+        };
+        let text = String::from_utf8_lossy(&text);
+        let mut lines = text.lines().filter_map(|line| line.strip_prefix(MARK));
+        !lines.any(|value| value.contains(mark.as_str()))
+    });
+    Ok(is_younger.collect())
+}
+
 /// By commit, what of `cited` differs at `HEAD`; one that is not here is left out. The vault's own
 /// Markdown does not count: a check changes it, and its dates tell of it.
 fn differing_cited(
@@ -212,7 +254,7 @@ fn differing_cited(
     commits: &[&CommitId],
     cited: &Paths,
 ) -> Result<HashMap<CommitId, Paths>, String> {
-    let args = [
+    let mut args = vec![
         "diff-tree",
         "--stdin",
         "--always",
@@ -220,7 +262,12 @@ fn differing_cited(
         "-z",
         "--name-only",
         "--no-renames",
+        "--",
     ];
+    // Git may have another spelling of a name that is not ASCII.
+    if cited.len() <= NAMED_PATHS_MAX && cited.iter().all(|path| path.is_ascii()) {
+        args.extend(cited.iter().map(String::as_str));
+    }
     // The second commit is taken for the first one's parent.
     let line = |commit: &&CommitId| format!("{} {}\n", commit.as_str(), asked.head.as_str());
     let input: String = commits.iter().map(line).collect();

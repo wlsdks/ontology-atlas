@@ -136,7 +136,8 @@
       "foreign": "{branch} 分支上有不是 Atlas 创建的提交，因此没有保存到那里。请重命名或合并该分支后再试。",
       "open": "{branch} 分支已在工作树 {folder} 中打开，无法保存。请在那里切换到其他分支后再试。如果该文件夹已不存在，请运行 git worktree prune。",
       "inTheWay": "存在名为 {other} 的分支时，Git 无法创建 {branch} 分支，因此没有保存。请重命名 {other} 分支后再试。",
-      "awaitsMerge": "修改后的句子在 {branch} 分支上等待合并，合并后即可回答。"
+      "awaitsMerge": "修改后的句子在 {branch} 分支上等待合并，合并后即可回答。",
+      "dropped": "这些文档未能写入修改后的句子：默认分支在此期间改动了同一处，或已删除该文档。"
     }
   },
   "review": {

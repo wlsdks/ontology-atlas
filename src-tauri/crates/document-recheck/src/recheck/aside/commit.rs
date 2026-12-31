@@ -1,13 +1,13 @@
 //! A commit on the side branch, made of Git's objects in a folder of its own: the working tree, the
 //! person's index and `HEAD` are not touched.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::{
-    ANSWERED, ASIDE_BRANCH, Answer, Aside, AsideBranch, KEPT, KEPT_REWORDED, REFERENCE, REWORDED,
-    Stored, Tip, as_one_name, corrections::Corrected, is_ancestor, succeeded,
+    ANSWERED, ASIDE_BRANCH, Answer, Aside, AsideBranch, DROPPED, KEPT, KEPT_REWORDED, REFERENCE,
+    REWORDED, Stored, Tip, as_one_name, corrections::Corrected, is_ancestor, succeeded,
 };
 use crate::recheck::{
     CommitStop, RecheckDocument, RecheckUndo, Vault, commit_place, short_detail, without_marks,
@@ -46,12 +46,20 @@ struct Carried {
     is_named: bool,
 }
 
+/// What of the branch a commit takes along to another commit of the default one.
+#[derive(Default)]
+struct TakenAlong {
+    answers: Vec<Carried>,
+    /// From the top, the documents whose corrected words stay behind.
+    dropped: BTreeSet<String>,
+}
+
 /// Where the commit stands in the branch, and the files it starts from.
 struct Base {
     parents: Vec<String>,
     tree_of: String,
     /// Answers `tree_of` does not hold yet.
-    carried: Vec<Carried>,
+    carried: TakenAlong,
     /// Whether the commits of `carried` are none of its ancestors, so that it names them itself.
     names_carried: bool,
 }
@@ -236,7 +244,7 @@ impl Making<'_> {
         let anew = Base {
             parents: vec![self.head.to_string()],
             tree_of: self.head.to_string(),
-            carried: Vec::new(),
+            carried: TakenAlong::default(),
             names_carried: false,
         };
         let Some(branch) = self
@@ -249,8 +257,10 @@ impl Making<'_> {
         };
         if branch.has_others_below || self.holds_others(branch)? {
             // Whoever merges this branch would bring back what the person took off the default one.
+            let mut carried = self.carried(branch, changed)?;
+            carried.dropped.append(&mut branch.said_dropped());
             return Ok(Base {
-                carried: self.carried(branch, changed)?,
+                carried,
                 names_carried: true,
                 ..anew
             });
@@ -280,11 +290,7 @@ impl Making<'_> {
     }
 
     /// The answers of other documents than those `changed`, by path.
-    fn carried(
-        &self,
-        branch: &AsideBranch,
-        changed: &[Changed<'_>],
-    ) -> Result<Vec<Carried>, String> {
+    fn carried(&self, branch: &AsideBranch, changed: &[Changed<'_>]) -> Result<TakenAlong, String> {
         let mut carried: BTreeMap<String, Carried> = BTreeMap::new();
         for (name, answer) in branch.answers() {
             let Some(differs) = branch.differing.get(&name) else {
@@ -300,7 +306,8 @@ impl Making<'_> {
             };
             carried.insert(name, standing);
         }
-        for correction in branch.corrections(self.turn, self.top(), self.head)? {
+        let corrections = branch.corrections(self.top(), self.head)?;
+        for correction in corrections.waiting {
             let name = as_one_name(&correction.path).into_owned();
             let waiting = Carried {
                 path: correction.path,
@@ -315,10 +322,16 @@ impl Making<'_> {
             };
             carried.insert(name, waiting);
         }
+        let mut dropped: BTreeSet<String> = corrections.dropped.into_iter().collect();
         for document in changed {
-            carried.remove(&*as_one_name(&document.path));
+            let name = as_one_name(&document.path);
+            carried.remove(&*name);
+            dropped.retain(|path| as_one_name(path) != name);
         }
-        Ok(carried.into_values().collect())
+        Ok(TakenAlong {
+            answers: carried.into_values().collect(),
+            dropped,
+        })
     }
 }
 
@@ -346,7 +359,7 @@ fn with_answered(message: &str, changed: &[Changed<'_>], base: &Base) -> String 
         let begins = if rewords { REWORDED } else { ANSWERED };
         format!("{begins}{} {}\n", document.answered_on, document.path)
     });
-    let carried = base.carried.iter();
+    let carried = base.carried.answers.iter();
     let carried = carried.filter(|carried| base.names_carried || !carried.is_named);
     let kept = carried.map(|carried| {
         let Answer {
@@ -358,7 +371,9 @@ fn with_answered(message: &str, changed: &[Changed<'_>], base: &Base) -> String 
         let (answered_on, path) = (&carried.answered_on, &carried.path);
         format!("{begins}{commit} {committed_at} {answered_on} {path}\n")
     });
-    let lines: String = named.chain(kept).collect();
+    let dropped = base.carried.dropped.iter();
+    let dropped = dropped.map(|path| format!("{DROPPED}{path}\n"));
+    let lines: String = named.chain(kept).chain(dropped).collect();
     format!("{}\n\n{lines}", message.trim_end())
 }
 
@@ -424,7 +439,7 @@ impl<'a> Apart<'a> {
         self.git(&["read-tree", &base.tree_of], "")?;
         let line = |path: &str, mode: &str, id: &str| format!("{mode} {id}\t{path}\0");
         let mut entries = String::new();
-        for carried in &base.carried {
+        for carried in &base.carried.answers {
             let id = match &carried.text {
                 Corrected::AsItIs(id) => id.clone(),
                 Corrected::Merged(text) => self.git(&["hash-object", "-w", "--stdin"], text)?,

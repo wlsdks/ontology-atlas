@@ -195,7 +195,10 @@ test("a person answers while the agent reads, leaves, comes back and stops it", 
 });
 
 test("with main checked out the answers wait on a branch of their own", async ({ page }, testInfo) => {
-  await openReview(page, "en", readsAll, { branch: "main" });
+  await openReview(page, "en", readsAll, { branch: "main", droppedAside: ["capabilities/basket.md"] });
+  await expect(page.getByTestId("review-aside-dropped")).toContainText("corrected words of these documents were left out");
+  await expect(page.getByTestId("review-aside-dropped").getByRole("link", { name: "Keep the basket" })).toBeVisible();
+  await expect(page.getByTestId("review-aside-merge"), "there is nothing to merge yet").toHaveCount(0);
   await page.getByTestId("review-handover-start").click();
   await expect(page.getByTestId("review-aside")).toContainText("11", { timeout: 30_000 });
   expect(await fileOf(page, "capabilities/basket.md"), "the checkout stays as it was").not.toContain("evidence_checked");

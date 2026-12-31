@@ -9,7 +9,7 @@
 use act_door::Turn;
 use hardened_git::OperationInProgress;
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -18,7 +18,7 @@ use self::aside::{Aside, commit::Making};
 use self::listed::{ListedRow, SeenPart, Standing};
 use super::classify::git_error_text;
 use super::code_sources::CodeSources;
-use super::evidence::answered_aside::answered_in;
+use super::evidence::answered_aside::{answered_in, below_vault};
 use super::kept_dates::KeptDates;
 use super::own_commit::has_identity;
 use super::repo::{
@@ -112,10 +112,13 @@ pub struct RecheckGitState {
 #[serde(rename_all = "camelCase")]
 pub struct AsideState {
     branch: &'static str,
-    /// Documents of this vault that branch has answered now, vault-relative.
+    /// Documents of this vault that branch has an unmerged answer to, vault-relative.
     answered: Vec<String>,
     /// Those of them it has other words for: no mark is made on one until its branch is merged.
     reworded: Vec<String>,
+    /// Those whose corrected words it has no longer: the default branch changed the same ones, or has
+    /// the document no longer.
+    dropped: Vec<String>,
 }
 
 /// Where a recheck may commit, read before any agent turn. Held only for a reason Git gives:
@@ -158,13 +161,17 @@ fn recheck_state(vault_path: &str) -> Result<RecheckGitState, String> {
         });
     };
     let place = commit_place(&repo_root)?;
-    let aside = place.aside.map(|aside| {
-        let answers = aside.answers();
-        let answered = answered_in(&repo_root, &vault_dir, answers)?;
+    let aside = place.aside.zip(place.head.as_deref()).map(|(aside, head)| {
+        let unmerged = aside.unmerged(&repo_root, head)?;
+        let of_vault = |paths| below_vault(&repo_root, &vault_dir, paths);
+        let reworded = of_vault(&unmerged.waiting);
+        let answered = answered_in(&repo_root, &vault_dir, aside.answers())?;
+        let answered: BTreeSet<_> = answered.paths().chain(&reworded).cloned().collect();
         Ok::<_, String>(AsideState {
             branch: ASIDE_BRANCH,
-            answered: answered.paths(|_| true),
-            reworded: answered.paths(|answer| answer.rewords),
+            answered: answered.into_iter().collect(),
+            reworded,
+            dropped: of_vault(&unmerged.dropped),
         })
     });
     Ok(RecheckGitState {
@@ -1194,8 +1201,8 @@ fn commit_documents(
     }
     let mut result = RecheckCommit::default();
     let waiting = match &place.aside {
-        Some(aside) => aside.waiting(turn, &vault.repo_root, expected_head)?,
-        None => HashSet::new(),
+        Some(aside) => aside.unmerged(&vault.repo_root, expected_head)?.waiting,
+        None => BTreeSet::new(),
     };
     let taken = take_documents(vault, &waiting, documents, &mut result)?;
     if taken.is_empty() {
@@ -1275,7 +1282,7 @@ fn commit_documents(
 /// `waiting` holds those whose words wait on the side branch.
 fn take_documents(
     vault: &Vault,
-    waiting: &HashSet<String>,
+    waiting: &BTreeSet<String>,
     documents: Vec<RecheckDocument>,
     result: &mut RecheckCommit,
 ) -> Result<Vec<(RecheckDocument, String)>, String> {

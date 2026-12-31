@@ -9,6 +9,17 @@ function invoke<T>(command: string, args: Record<string, unknown>): Promise<T> |
   return tauriInvoke<T>(command, args);
 }
 
+/** The branch marks go to while the default branch is checked out, by its documents. */
+export interface AsideBranch {
+  branch: string;
+  /** With an answer that is not merged yet. */
+  answered: string[];
+  /** Those of `answered` whose words it changed: their files have them once it is merged. */
+  reworded: string[];
+  /** Whose corrected words it has no longer, as the default branch changed the same ones or has no such document. */
+  dropped: string[];
+}
+
 export interface RecheckGitState {
   repository: boolean;
   /** The repository's top folder. */
@@ -18,8 +29,7 @@ export interface RecheckGitState {
   remoteDefault: string | null;
   /** Why Git cannot commit a mark here: `aside` when the branch kept for marks cannot take one, `detail` naming why. */
   hold: { reason: 'git' | 'branch' | 'aside'; detail: string } | null;
-  /** The branch marks go to while the default branch is checked out, and the documents it has answered. */
-  aside?: { branch: string; answered: string[]; /** Those of `answered` whose words it changed: their files have them once it is merged. */ reworded: string[] } | null;
+  aside?: AsideBranch | null;
   /** How the rows asked about stand; absent when none were asked about or Git could not say. */
   standing?: { parts: ListedPart[]; changes?: ChangeSince[] };
 }

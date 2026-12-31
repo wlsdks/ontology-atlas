@@ -121,6 +121,7 @@ fn results_go_aside_from_the_remote_default_branch_and_not_from_a_working_branch
         branch: "atlas/recheck",
         answered: Vec::new(),
         reworded: Vec::new(),
+        dropped: Vec::new(),
     };
     assert_eq!((state.hold, state.aside), (None, Some(aside)));
     scratch.git(&["checkout", "-qb", "work"]);

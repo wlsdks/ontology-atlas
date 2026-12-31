@@ -56,6 +56,8 @@ export interface MapCheckFixture {
   computerFree?: boolean;
   /** The branch checked out; on `main`, the default one, a press is held as the app holds it. */
   branch?: string;
+  /** Documents whose corrected words the branch beside the default one could not keep. */
+  droppedAside?: string[];
   /** The last work that changed code, and the patch of each of its files that has one. */
   lastWork?: { work: FinishedWork; patches: Record<string, string> };
   docs?: Record<string, string>;
@@ -75,13 +77,13 @@ type Stub = {
   };
 };
 
-export async function installMapCheckBridge(page: Page, { schedules = [], result, inGit = true, computerFree = true, branch = "feat/charge-in-two-steps", lastWork, docs = {}, stalePaths = [PAY.path], isAgentSignedIn = false }: MapCheckFixture = {}) {
+export async function installMapCheckBridge(page: Page, { schedules = [], result, inGit = true, computerFree = true, branch = "feat/charge-in-two-steps", lastWork, docs = {}, stalePaths = [PAY.path], isAgentSignedIn = false, droppedAside = [] }: MapCheckFixture = {}) {
   const files: Record<string, string> = { ...DOCS, ...docs };
   if (schedules.length > 0) files[".ontology-atlas/map-check-schedule.json"] = `${JSON.stringify({ v: 1, rounds: schedules }, null, 2)}\n`;
   if (result !== undefined) files[".ontology-atlas/map-check-result.json"] = result;
   await seedFirstRunSeen(page);
   await installDesktopBridge(page, { seedRounds: false, allowedHere: false });
-  await page.addInitScript(({ files, approvals, inGit, computerFree, branch, lastWork, commit, stalePaths, isAgentSignedIn }) => {
+  await page.addInitScript(({ files, approvals, inGit, computerFree, branch, lastWork, commit, stalePaths, isAgentSignedIn, droppedAside }) => {
     const stub = window as unknown as Stub;
     Object.assign(stub.__roundsStubFiles, files);
     if (window.localStorage.getItem(approvals.key) === null) window.localStorage.setItem(approvals.key, approvals.value);
@@ -122,7 +124,7 @@ export async function installMapCheckBridge(page: Page, { schedules = [], result
         case "git_recheck_state":
           return {
             repository: state.inGit, head: state.inGit ? commit : null, branch: state.inGit ? branch : null, remoteDefault: state.inGit ? "main" : null,
-            hold: null, aside: state.inGit && branch === "main" ? { branch: "atlas/recheck", answered: [...answeredAside], reworded: [...rewordedAside] } : null,
+            hold: null, aside: state.inGit && branch === "main" ? { branch: "atlas/recheck", answered: [...answeredAside], reworded: [...rewordedAside], dropped: droppedAside } : null,
             ...(state.inGit && args.listed ? { standing: { parts: (args.listed as { document: string; source: string | null; path: string }[]).map(({ document, source, path }) => ({ document, source, head: commit, codeHead: commit, files: [path], isListed: !isAnswered(document), changes: [{ change: 0, path }] })), changes: [{ commit, subject: "feat(billing): charge a card in two steps", committedAt: "2026-12-10T09:00:00.000Z", breaking: false, reverts: false }] } } : {}),
           };
         case "git_source_briefing_patch": {
@@ -188,7 +190,7 @@ export async function installMapCheckBridge(page: Page, { schedules = [], result
       key: MACHINE_APPROVALS_STORAGE_KEY,
       value: serializeApprovals(schedules.filter((schedule) => schedule.id !== FROM_CLONE.id).map((schedule) => ["round", VAULT_ROOT, schedule.id, roundFingerprint(schedule)])),
     },
-    inGit, computerFree, branch, lastWork, commit: DOCUMENT_COMMIT, stalePaths, isAgentSignedIn,
+    inGit, computerFree, branch, lastWork, commit: DOCUMENT_COMMIT, stalePaths, isAgentSignedIn, droppedAside,
   });
 }
 

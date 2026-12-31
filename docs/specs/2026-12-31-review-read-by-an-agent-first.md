@@ -62,12 +62,16 @@ the objects of the repository, with no checkout, no index and no hook. The files
 - Each commit there names every document it answered and the text of it at `HEAD`. An answer stands exactly as long as `HEAD` has that text,
   on every branch that has it.
 - **What an answer covers** is told by a commit, not by its date: the answer's own while it waits there, and once it is on the checked-out branch the
-  commit its `evidence_checked:` line names, for a document nobody edited since. A cited file that is not at `HEAD` as it was in that commit asks again,
+  commit its `evidence_checked:` line names, for a document nobody edited since. A mark that a merge brought in beside a later edit counts too. A cited file that is not at `HEAD` as it was in that commit asks again,
   also after a squash, a rebase or a merge, whose commit is younger than code nobody read. The vault's own Markdown does not count here.
 - **A document with a correction that waits there** is not marked over, nor one whose words a person changed there. When its code changes again the
   question returns, says that a correction waits for its merge, and takes an answer once that is in.
 - **When the default branch changes a document whose correction waits,** the next commit there brings the correction to the new text, and to the new name
-  of a moved document. Where both changed the same sentence, the default branch's stands and the correction is dropped.
+  of a moved document. A corrected line goes only where that line stood once before and stands once now. Where both changed the same sentence, or the
+  document is gone, the default branch's stands and the correction is left out: the foot of the list names the document, until it is answered again or
+  the branch is merged, since the commit that left it out says so in its message.
+- **A correction outlives the commit that brought it.** After Git cleaned that commit away the words still wait for the merge, but nothing tells which
+  code they were read against, so the question returns.
 - **Commits taken off the default branch,** by a reset or an amend, do not stay in the branch: its next commit starts from the default branch again and
   names the answers it keeps.
 - The default branch is the one `origin/HEAD` names, else `main` or `master` on `origin`.
@@ -110,6 +114,9 @@ that this change made nothing wrong, and why each can be opened.
 
 - By dates alone, as before: the code of a connected folder in another repository, what an agent hears from the MCP server, and a check whose commit this
   computer does not have, as after another person's rebase.
+- A correction brought to a new text of a document that mixes line endings gives all its lines the Windows one.
+- A read made while a commit lands may miss the answers aside once; the next read has them.
+- Corrected words that were left out can be read again only in the earlier commits of `atlas/recheck`.
 - An answer below the newest 4,096 commits of the branch counts as none.
 
 ## Left out
@@ -130,3 +137,5 @@ that this change made nothing wrong, and why each can be opened.
 - 2026-12-31: after an independent review of the code: a check is compared by its commit also once it is merged; a waiting correction follows its document
   through edits and a rename; commits taken off the default branch leave the branch; `main` or `master` stands in where `origin/HEAD` is not recorded;
   a correction read back from the folder is held to the same rules as a new one.
+- 2026-12-31: after the second review: a corrected line that stands twice is not guessed at, a correction that finds no place is named on the page, one
+  outlives its commit, a merge that joins two changes of a document leaves its question open, and a hidden selector character is refused.

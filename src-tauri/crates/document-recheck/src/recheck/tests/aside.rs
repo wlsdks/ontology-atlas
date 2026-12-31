@@ -115,6 +115,35 @@ impl Shop {
         self.state().aside.expect("results go aside").reworded
     }
 
+    fn dropped(&self) -> Vec<String> {
+        self.state().aside.expect("results go aside").dropped
+    }
+
+    /// The document as its file has it, marked as read at `HEAD` and its text changed by `correct`.
+    fn of(&self, name: &str, correct: impl Fn(String) -> String) -> RecheckDocument {
+        let path = format!("capabilities/{name}.md");
+        let before = fs::read_to_string(Path::new(&self.vault).join(&path)).unwrap();
+        let mark = format!("\nevidence_checked: {}\n---\n", self.head());
+        let marked = without_marks(&before).replacen("\n---\n", &mark, 1);
+        RecheckDocument {
+            path,
+            after: correct(marked),
+            before,
+        }
+    }
+
+    /// Runs `act`, whose commits are made some hours from now.
+    fn at<T>(&self, hours: u64, act: impl FnOnce() -> T) -> T {
+        let now = std::time::UNIX_EPOCH.elapsed().unwrap().as_secs();
+        let date = format!("export GIT_COMMITTER_DATE='@{} +0000'", now + hours * 3600);
+        let _git = self.scratch.with_git(&date);
+        act()
+    }
+
+    fn press_later(&self, hours: u64, document: RecheckDocument) -> RecheckCommit {
+        self.at(hours, || self.press(vec![document]))
+    }
+
     /// Commits `body` as `file` some hours after anything a test commits now.
     fn commit_later(&self, hours: u64, file: &str, body: &str) -> String {
         fs::write(self.scratch.work.join(file), body).unwrap();
@@ -785,7 +814,7 @@ fn an_accepted_correction_stays_when_main_changes_the_document_elsewhere() {
     let edited = text("pay").replace("title: pay", "title: Payment");
     let edited = edited + "\nMore of it.\n";
     shop.commit_later(3, "docs/capabilities/pay.md", &edited);
-    assert_eq!(shop.reworded(), Vec::<String>::new());
+    assert_eq!(shop.reworded(), [PAY]);
     let marked = RecheckDocument {
         path: PAY.into(),
         after: edited.replacen("\n---\n", "\nevidence_checked: 1\n---\n", 1),
@@ -842,9 +871,109 @@ fn where_main_changed_the_same_words_its_own_stand() {
     shop.press(vec![corrected("pay")]);
     let own = text("pay").replace("Does", "Never does");
     shop.commit_later(1, "docs/capabilities/pay.md", &own);
+    assert_eq!(shop.dropped(), [PAY], "before a commit leaves them behind");
     shop.answered(&["refund"]);
     assert_eq!(shop.on_side(PAY), own);
     assert_eq!(shop.reworded(), Vec::<String>::new());
+    assert_eq!(shop.dropped(), [PAY], "and after it");
+    shop.git(&["commit", "-q", "--amend", "-m", "another word"]);
+    shop.answered(&["ship"]);
+    assert_eq!(shop.dropped(), [PAY], "also in a chain begun anew");
+    let again = shop.of("pay", |text| text);
+    assert_eq!(shop.press(vec![again]).outcome, "committed");
+    assert_eq!(shop.dropped(), Vec::<String>::new(), "answered since");
+}
+
+#[test]
+fn a_corrected_document_main_deleted_or_replaced_is_told_as_dropped() {
+    for how in ["deleted", "replaced"] {
+        let shop = Shop::new(&format!("aside-dropped-{how}"));
+        shop.press(vec![corrected("pay")]);
+        shop.answered(&["refund"]);
+        shop.git(&["rm", "-q", "docs/capabilities/pay.md"]);
+        if how == "replaced" {
+            let other = "docs/capabilities/payment.md";
+            fs::write(shop.scratch.work.join(other), "Another text.\n").unwrap();
+            shop.git(&["add", other]);
+        }
+        shop.git(&["commit", "-qm", how]);
+        shop.answered(&["ship"]);
+        assert_eq!(shop.dropped(), [PAY], "{how}");
+    }
+}
+
+#[test]
+fn a_correction_main_took_in_and_changed_since_is_not_told_as_dropped() {
+    let shop = Shop::new("aside-taken-in");
+    shop.press(vec![corrected("pay")]);
+    shop.git(&["merge", "-q", "--squash", SIDE]);
+    shop.git(&["commit", "-qm", "squashed"]);
+    let own = corrected("pay").after.replace("Really does", "Seldom does");
+    shop.commit_later(1, "docs/capabilities/pay.md", &own);
+    assert_eq!(shop.dropped(), Vec::<String>::new());
+    shop.answered(&["refund"]);
+    assert_eq!(shop.dropped(), Vec::<String>::new());
+    assert_eq!(shop.on_side(PAY), own);
+}
+
+/// Corrects `base`, has `main` make it `own`, and expects the correction to find no place in it.
+fn no_place_is_guessed(name: &str, body: &str, correct: fn(String) -> String, own: [&str; 2]) {
+    let shop = Shop::new(name);
+    let base = text("pay") + body;
+    shop.commit_later(0, "docs/capabilities/pay.md", &base);
+    let document = shop.of("pay", correct);
+    assert_ne!(without_marks(&document.after), base);
+    assert_eq!(shop.press(vec![document]).outcome, "committed");
+    let own = base.replace(own[0], own[1]);
+    shop.commit_later(1, "docs/capabilities/pay.md", &own);
+    shop.answered(&["refund"]);
+    assert_eq!(shop.on_side(PAY), own);
+    assert_eq!(shop.dropped(), [PAY]);
+}
+
+#[test]
+fn a_corrected_line_that_stood_twice_goes_nowhere() {
+    no_place_is_guessed(
+        "aside-line-twice",
+        "\n## Includes\n- Fees.\n- Other.\n\n## Excludes\n- Fees.\n- More.\n",
+        |text| text.replace("Excludes\n- Fees.", "Excludes\n- Fees of a refund."),
+        ["Excludes\n- Fees.", "Excludes"],
+    );
+}
+
+#[test]
+fn a_correction_is_not_taken_for_the_line_the_next_one_looks_for() {
+    no_place_is_guessed(
+        "aside-line-chain",
+        "\n- Cash is taken.\n- Cards are taken.\n",
+        |text| {
+            let text = text.replace("- Cards are taken.", "- Cards and cash are taken.");
+            text.replace("- Cash is taken.", "- Cards are taken.")
+        },
+        ["- Cards are taken.", "- Vouchers are taken."],
+    );
+}
+
+#[test]
+fn accepted_words_outlive_the_commit_that_brought_them() {
+    let shop = Shop::new("aside-cleaned-up");
+    let moved = shop.commit_later(1, "src/pay.ts", "two();\n");
+    marked_later(&shop, 2);
+    let first = shop.press(vec![corrected("pay")]);
+    assert_eq!(first.outcome, "committed", "{first:?}");
+    shop.git(&["commit", "-q", "--amend", "-m", "another word"]);
+    shop.answered(&["refund"]);
+    shop.git(&["reflog", "expire", "--expire=now", "--all"]);
+    shop.git(&["gc", "-q", "--prune=now"]);
+    assert_eq!(shop.reworded(), [PAY]);
+    assert!(
+        shop.is_listed("pay", &shop.head()).0,
+        "{moved}: read by nobody"
+    );
+    assert_eq!(shop.press(vec![answer("pay")]).awaits_merge, [PAY]);
+    shop.commit_later(3, "src/other.ts", "x\n");
+    shop.answered(&["ship"]);
+    assert!(shop.on_side(PAY).contains("Really does pay."));
 }
 
 #[test]
@@ -862,16 +991,36 @@ fn code_taken_off_main_does_not_come_back_by_the_branch() {
     assert_eq!(shop.count(), 3);
 }
 
+#[test]
+fn a_question_a_merge_of_two_changes_leaves_open_is_asked_again() {
+    for how in ["merge", "squash"] {
+        let shop = Shop::new(&format!("aside-joined-{how}"));
+        shop.commit_later(1, "src/pay.ts", "two();\n");
+        let corrected = shop.of("pay", |text| text.replace("Does", "Really does"));
+        assert_eq!(shop.press_later(2, corrected).outcome, "committed");
+        let again = shop.commit_later(3, "src/pay.ts", "three();\n");
+        let edited = text("pay") + "\nSee also ship.\n";
+        shop.commit_later(4, "docs/capabilities/pay.md", &edited);
+        assert_eq!(shop.press_later(5, answer("refund")).outcome, "committed");
+        assert!(shop.is_listed("pay", &again).0, "{how}, before");
+        shop.at(6, || {
+            if how == "merge" {
+                shop.git(&["merge", "-q", "--no-ff", "-m", "marks", SIDE]);
+            } else {
+                shop.git(&["merge", "-q", "--squash", SIDE]);
+                shop.git(&["commit", "-qm", "squashed"]);
+            }
+        });
+        let merged = fs::read_to_string(shop.scratch.work.join("docs").join(PAY)).unwrap();
+        assert!(merged.contains("Really does") && merged.contains("See also"));
+        assert!(shop.is_listed("pay", &again).0, "{how}");
+    }
+}
+
 /// The answer to `pay` as the app gives it: its mark names the commit the code was read at.
 fn marked_later(shop: &Shop, hours: u64) {
-    let now = std::time::UNIX_EPOCH.elapsed().unwrap().as_secs();
-    let _git = shop.scratch.with_git(&format!(
-        "export GIT_COMMITTER_DATE='@{} +0000'",
-        now + hours * 3600
-    ));
-    let mut document = answer("pay");
-    document.after = document.after.replace(&"1".repeat(40), &shop.head());
-    assert_eq!(shop.press(vec![document]).outcome, "committed");
+    let document = shop.of("pay", |text| text);
+    assert_eq!(shop.press_later(hours, document).outcome, "committed");
 }
 
 #[test]
