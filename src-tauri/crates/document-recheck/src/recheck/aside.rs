@@ -2,7 +2,8 @@
 //! never commits on: what it has answered, and whether it is Atlas's own.
 //!
 //! Each commit there names, line by line, the documents it answered and the text of the default branch
-//! each answer was given on. So an answer stands exactly as long as `HEAD` has that text.
+//! each answer was given on. So an answer stands exactly as long as `HEAD` has that text, whatever
+//! branch is checked out.
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
@@ -11,8 +12,8 @@ use std::path::Path;
 use git_calls::branch_checkout::checkout_with;
 
 use super::{RecheckHold, remote_default, short_detail};
-use crate::repo::{checked_out_ref, read_head, valid_hash};
-use crate::runner::run_git;
+use crate::repo::{read_head, valid_hash};
+use crate::runner::{run_git, run_git_with_input};
 
 pub(super) mod commit;
 
@@ -21,6 +22,12 @@ const REFERENCE: &str = "refs/heads/atlas/recheck";
 /// Begins a line `<blob at HEAD> <path from the top>` of a commit's message. A commit without one is
 /// not Atlas's.
 const ANSWERED: &str = "Atlas-Recheck: ";
+/// The same of an answer that changed words of the document, and not its mark alone.
+const REWORDED: &str = "Atlas-Recheck-Words: ";
+/// `<commit> <time> <blob at HEAD> <path from the top>`: an answer of a commit this branch held
+/// before the default branch was rewritten under it.
+const KEPT: &str = "Atlas-Recheck-Kept: ";
+const KEPT_REWORDED: &str = "Atlas-Recheck-Kept-Words: ";
 /// The commits read from the tip down; an answer below them counts as none.
 const RUNS_MAX: &str = "--max-count=4096";
 
@@ -29,6 +36,8 @@ const RUNS_MAX: &str = "--max-count=4096";
 pub(crate) struct Answer {
     pub(crate) commit: String,
     pub(crate) committed_at: String,
+    /// Whether it changed words of the document, which its file has once the branch is merged.
+    pub(crate) rewords: bool,
 }
 
 /// By the document's path from the top, as [`as_one_name`] gives it.
@@ -43,20 +52,19 @@ pub(crate) fn as_one_name(path: &str) -> Cow<'_, str> {
     }
 }
 
-/// What the side branch has answered of the text now at `HEAD`; none unless the default branch is
-/// checked out. One read of Git where there is no such branch.
+/// What the side branch has answered of the text now at `HEAD`; none where the remote names no default
+/// branch. One read of Git where there is no such branch.
 pub(crate) fn answers_here(top: &Path) -> Answers {
     let read = || {
         let Some(tip) = Tip::read(top)? else {
             return Ok(Answers::new());
         };
-        let default = remote_default(top)?.map(|branch| format!("refs/heads/{branch}"));
-        let Some(head) = read_head(top)?.filter(|_| default.is_some()) else {
-            return Ok(Answers::new());
-        };
-        if checked_out_ref(top)? != default {
+        if remote_default(top)?.is_none() {
             return Ok(Answers::new());
         }
+        let Some(head) = read_head(top)? else {
+            return Ok(Answers::new());
+        };
         let branch = AsideBranch::read(top, &head, tip)?;
         Ok(branch.map_or_else(Answers::new, |branch| branch.answers()))
     };
@@ -91,32 +99,62 @@ impl Tip {
         if fields.next() != Some(REFERENCE) {
             return Ok(None);
         }
+        let commit = fields.next().unwrap_or_default().to_string();
+        let leads_elsewhere = fields.next() != Some("");
+        let message = fields.next().unwrap_or_default();
         Ok(Some(Self {
-            commit: fields.next().unwrap_or_default().to_string(),
-            leads_elsewhere: fields.next() != Some(""),
-            is_run: fields
-                .next()
-                .is_some_and(|message| !named_in(message).is_empty()),
+            is_run: !named_in(message, &commit, "").is_empty(),
+            commit,
+            leads_elsewhere,
         }))
     }
 }
 
-/// A commit Atlas made there.
-struct Run {
+/// A document a commit answered.
+#[derive(Debug, PartialEq, Eq)]
+struct Named {
+    path: String,
+    /// The text at `HEAD` it was answered on, as a blob.
+    answered_on: String,
     answer: Answer,
-    /// The text at `HEAD` each document was answered on, as a blob, and its path.
-    named: Vec<(String, String)>,
 }
 
-fn named_in(message: &str) -> Vec<(String, String)> {
-    let lines = message
-        .lines()
-        .filter_map(|line| line.strip_prefix(ANSWERED));
-    lines
-        .filter_map(|line| line.split_once(' '))
-        .filter(|(blob, path)| valid_hash(blob) && !path.is_empty())
-        .map(|(blob, path)| (blob.to_string(), path.to_string()))
-        .collect()
+/// A commit Atlas made there.
+struct Run {
+    commit: String,
+    /// Those it answered itself first.
+    named: Vec<Named>,
+}
+
+/// The documents the commit `commit`, of `committed_at`, names in its message.
+fn named_in(message: &str, commit: &str, committed_at: &str) -> Vec<Named> {
+    let kept = |line: &str, begins: &str| {
+        let mut fields = line.strip_prefix(begins)?.splitn(3, ' ');
+        let mut next = || fields.next().map(str::to_string);
+        Some((next()?, next()?, next()?))
+    };
+    let own = |line: &str, begins: &str| {
+        let rest = line.strip_prefix(begins)?.to_string();
+        Some((commit.to_string(), committed_at.to_string(), rest))
+    };
+    let named = |line: &str| {
+        let mark = own(line, ANSWERED).or_else(|| kept(line, KEPT));
+        let words = || own(line, REWORDED).or_else(|| kept(line, KEPT_REWORDED));
+        let rewords = mark.is_none();
+        let (commit, committed_at, rest) = mark.or_else(words)?;
+        let (answered_on, path) = rest.split_once(' ')?;
+        let is_whole = valid_hash(&commit) && valid_hash(answered_on) && !path.is_empty();
+        is_whole.then(|| Named {
+            path: path.to_string(),
+            answered_on: answered_on.to_string(),
+            answer: Answer {
+                commit,
+                committed_at,
+                rewords,
+            },
+        })
+    };
+    message.lines().filter_map(named).collect()
 }
 
 /// A file that is not the same at `HEAD` and at the tip.
@@ -130,7 +168,8 @@ struct AsideBranch {
     tip: String,
     /// Atlas's commits that `HEAD` does not hold, the newest first.
     runs: Vec<Run>,
-    /// Whether `HEAD` lacks other commits below them, as after an amend of the default branch.
+    /// Whether `HEAD` lacks other commits below them, as after an amend of the default branch: those are
+    /// the person's, and maybe what they took back.
     has_others_below: bool,
     /// By [`as_one_name`].
     differing: HashMap<String, Differs>,
@@ -159,55 +198,104 @@ impl AsideBranch {
             "--first-parent",
             RUNS_MAX,
             "-z",
-            "--format=%H%x1f%cI%x1f%B",
+            "--format=%H%x1f%P%x1f%cI%x1f%B",
             &branch.tip,
             &below,
         ];
         let commits = succeeded(top, &args)?;
+        // The commit of the default branch the tip was made over.
+        let mut made_over: Option<String> = None;
+        let mut below_runs = String::new();
         for commit in commits.split('\0').filter(|commit| !commit.is_empty()) {
-            let mut fields = commit.splitn(3, '\u{1f}');
-            let mut next = || fields.next().unwrap_or_default().to_string();
-            let answer = Answer {
-                commit: next(),
-                committed_at: next(),
-            };
-            let named = named_in(&next());
+            let mut fields = commit.splitn(4, '\u{1f}');
+            let mut next = || fields.next().unwrap_or_default();
+            let (commit, parents, committed_at, message) = (next(), next(), next(), next());
+            let named = named_in(message, commit, committed_at);
             if named.is_empty() {
                 branch.has_others_below = true;
-            } else if branch.has_others_below {
-                return Ok(None);
-            } else {
-                branch.runs.push(Run { answer, named });
+                continue;
             }
+            if branch.has_others_below {
+                return Ok(None);
+            }
+            let mut parents = parents.split(' ').map(str::to_string);
+            below_runs = parents.next().unwrap_or_default();
+            made_over = made_over.or_else(|| parents.next());
+            branch.runs.push(Run {
+                commit: commit.to_string(),
+                named,
+            });
         }
-        if !branch.runs.is_empty() {
-            branch.differing = differing(top, head, &branch.tip)?;
+        if branch.runs.is_empty() {
+            return Ok(Some(branch));
         }
+        let made_over = made_over.unwrap_or(below_runs);
+        if !branch.names_all_since(top, &made_over)? {
+            return Ok(None);
+        }
+        branch.forget_lost_commits(top)?;
+        branch.differing = differing(top, head, &branch.tip)?;
         Ok(Some(branch))
+    }
+
+    /// Whether nothing but documents its commits name differs from `made_over`. A person's change could
+    /// stand in a commit of theirs that kept Atlas's words, as after an amend.
+    fn names_all_since(&self, top: &Path, made_over: &str) -> Result<bool, String> {
+        let differing = differing(top, made_over, &self.tip)?;
+        let named: HashSet<_> = self.named().map(|named| as_one_name(&named.path)).collect();
+        Ok(differing.keys().all(|path| named.contains(path.as_str())))
+    }
+
+    /// Drops the answers of commits Git has cleaned away since this branch stopped holding them:
+    /// nothing says any more on which code they were given.
+    fn forget_lost_commits(&mut self, top: &Path) -> Result<(), String> {
+        let own: HashSet<String> = self.runs.iter().map(|run| run.commit.clone()).collect();
+        let kept = self.named().map(|named| named.answer.commit.as_str());
+        let kept: HashSet<&str> = kept.filter(|commit| !own.contains(*commit)).collect();
+        if kept.is_empty() {
+            return Ok(());
+        }
+        let asked: String = kept.iter().map(|commit| format!("{commit}\n")).collect();
+        let out = run_git_with_input(top, &["cat-file", "--batch-check"], asked.as_bytes())?;
+        let printed = out.stdout_text();
+        let there: HashSet<&str> = printed
+            .lines()
+            .filter_map(|line| line.split_once(" commit ").map(|(commit, _)| commit))
+            .collect();
+        for run in &mut self.runs {
+            run.named.retain(|named| {
+                let commit = named.answer.commit.as_str();
+                own.contains(commit) || there.contains(commit)
+            });
+        }
+        Ok(())
+    }
+
+    /// The newest first.
+    fn named(&self) -> impl Iterator<Item = &Named> {
+        self.runs.iter().flat_map(|run| &run.named)
     }
 
     /// Of a document answered more than once, the newest answer.
     fn answers(&self) -> Answers {
         let mut seen = HashSet::new();
         let mut answers = Answers::new();
-        for run in &self.runs {
-            for (answered_on, path) in &run.named {
-                let path = as_one_name(path).into_owned();
-                let stands = self
-                    .differing
-                    .get(&path)
-                    .is_some_and(|differs| differs.at_head.id == *answered_on);
-                if seen.insert(path.clone()) && stands {
-                    answers.insert(path, run.answer.clone());
-                }
+        for named in self.named() {
+            let path = as_one_name(&named.path).into_owned();
+            let stands = self
+                .differing
+                .get(&path)
+                .is_some_and(|differs| differs.at_head.id == named.answered_on);
+            if seen.insert(path.clone()) && stands {
+                answers.insert(path, named.answer.clone());
             }
         }
         answers
     }
 
     fn has_text_head_lacks(&self) -> bool {
-        let mut named = self.runs.iter().flat_map(|run| &run.named);
-        named.any(|(_, path)| self.differing.contains_key(&*as_one_name(path)))
+        self.named()
+            .any(|named| self.differing.contains_key(&*as_one_name(&named.path)))
     }
 }
 
@@ -223,6 +311,22 @@ fn succeeded(top: &Path, args: &[&str]) -> Result<String, String> {
     } else {
         Err(short_detail(&out.stderr))
     }
+}
+
+/// The files that are not the same at two commits, a moved one by both its names.
+pub(crate) fn paths_differing(top: &Path, from: &str, to: &str) -> Result<HashSet<String>, String> {
+    let args = [
+        "diff-tree",
+        "-r",
+        "-z",
+        "--name-only",
+        "--no-renames",
+        from,
+        to,
+    ];
+    let names = succeeded(top, &args)?;
+    let names = names.split('\0').filter(|name| !name.is_empty());
+    Ok(names.map(str::to_string).collect())
 }
 
 fn differing(top: &Path, head: &str, tip: &str) -> Result<HashMap<String, Differs>, String> {
@@ -255,6 +359,19 @@ fn differing(top: &Path, head: &str, tip: &str) -> Result<HashMap<String, Differ
     Ok(differing)
 }
 
+/// A branch Git allows no [`ASIDE_BRANCH`] beside: one names a folder of its records where the other
+/// names a file.
+fn name_in_the_way(top: &Path) -> Result<Option<String>, String> {
+    let (above, _) = REFERENCE.rsplit_once('/').unwrap_or_default();
+    let names = succeeded(top, &["for-each-ref", "--format=%(refname)", above])?;
+    let is_in_the_way = |name: &&str| {
+        let below = name.strip_prefix(REFERENCE);
+        *name == above || below.is_some_and(|rest| rest.starts_with('/'))
+    };
+    let found = names.lines().find(is_in_the_way);
+    Ok(found.map(|name| name.replacen("refs/heads/", "", 1)))
+}
+
 /// The side branch as a commit finds it; `None` where there is none yet.
 pub(super) struct Aside(Option<AsideBranch>);
 
@@ -270,7 +387,10 @@ impl Aside {
             return Ok(Err(hold(name.to_string_lossy().into_owned())));
         }
         let Some(tip) = Tip::read(top)? else {
-            return Ok(Ok(Self(None)));
+            return Ok(match name_in_the_way(top)? {
+                Some(branch) => Err(hold(branch)),
+                None => Ok(Self(None)),
+            });
         };
         Ok(match AsideBranch::read(top, head, tip)? {
             Some(branch) => Ok(Self(Some(branch))),

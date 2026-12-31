@@ -119,7 +119,8 @@ fn results_go_aside_from_the_remote_default_branch_and_not_from_a_working_branch
     let state = git_recheck_state(vault.clone()).unwrap();
     let aside = AsideState {
         branch: "atlas/recheck",
-        answered: 0,
+        answered: Vec::new(),
+        reworded: Vec::new(),
     };
     assert_eq!((state.hold, state.aside), (None, Some(aside)));
     scratch.git(&["checkout", "-qb", "work"]);

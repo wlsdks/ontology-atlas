@@ -283,6 +283,10 @@ pub struct RecheckConcept {
     /// The document's dating commit and its files' commits, so an unchanged concept left undecided
     /// is not sent again.
     pub basis: Option<String>,
+    /// The connected code folder its files are in; none for the repository around the vault.
+    pub source: Option<String>,
+    /// The commit there whose files the agent's changes were read from.
+    pub compared_from: Option<String>,
     /// The corrections the agent proposed.
     pub edits: Option<Vec<RecheckEdit>>,
 }
@@ -513,7 +517,7 @@ impl RoundsLedger {
                 let (mut passes, mut map_checks) = (Vec::new(), Vec::new());
                 for entry in last.entries {
                     match entry {
-                        Entry::Pass(pass) => passes.push(*pass),
+                        Entry::Pass(pass) => keep_newer(&mut passes, *pass),
                         Entry::MapCheck(run) => map_checks.push(*run),
                     }
                 }
@@ -526,6 +530,17 @@ impl RoundsLedger {
             }),
         )
     }
+}
+
+/// A recheck tells of its run once its marks are committed and again as it ends: the later line
+/// stands for both. A run's lines are near each other, so the search starts at the end.
+fn keep_newer(passes: &mut Vec<RoundPass>, pass: RoundPass) {
+    if pass.recheck.is_some()
+        && let Some(told) = passes.iter().rposition(|earlier| earlier.id == pass.id)
+    {
+        passes.remove(told);
+    }
+    passes.push(pass);
 }
 
 fn entry(line: Fields) -> Option<Entry> {
@@ -554,7 +569,7 @@ fn pass(mut line: Fields) -> Option<RoundPass> {
         refused: line.texts("refused"),
         called: line.texts("called"),
         places: unless_empty(line.texts("places")),
-        agent_turns: u8::from(line.whole_number("agentTurns") == Some(1)),
+        agent_turns: agent_turns(line.whole_number("agentTurns")),
         summary: if is_filler { String::new() } else { summary },
         trigger: line.word("trigger").unwrap_or(PassTrigger::Clock),
         note: line.word("note"),
@@ -562,6 +577,13 @@ fn pass(mut line: Fields) -> Option<RoundPass> {
         left_as_is: unless_empty(line.texts("leftAsIs")),
         recheck: line.record("recheck").map(recheck),
     })
+}
+
+/// A recheck has a second agent read what the first would correct; no run starts a third.
+fn agent_turns(told: Option<u64>) -> u8 {
+    told.and_then(|turns| u8::try_from(turns).ok())
+        .filter(|turns| *turns <= 2)
+        .unwrap_or_default()
 }
 
 fn changed_source(value: Value) -> Option<ChangedSource> {
@@ -621,6 +643,8 @@ fn recheck_concept(value: Value) -> Option<RecheckConcept> {
         left_reason: concept.word("leftReason"),
         left_path: concept.text("leftPath"),
         basis: concept.text("basis"),
+        source: concept.text("source"),
+        compared_from: concept.text("comparedFrom"),
         edits: unless_empty(concept.list("edits", recheck_edit)),
     })
 }

@@ -29,6 +29,14 @@ fn answer(name: &str) -> RecheckDocument {
     }
 }
 
+/// Another sentence than the file has.
+fn corrected(name: &str) -> RecheckDocument {
+    RecheckDocument {
+        after: answer(name).after.replace("Does", "Really does"),
+        ..answer(name)
+    }
+}
+
 impl Shop {
     fn new(name: &str) -> Self {
         let scratch = Scratch::made(name, "", |scratch| {
@@ -100,7 +108,11 @@ impl Shop {
     }
 
     fn count(&self) -> usize {
-        self.state().aside.expect("results go aside").answered
+        self.state().aside.expect("results go aside").answered.len()
+    }
+
+    fn reworded(&self) -> Vec<String> {
+        self.state().aside.expect("results go aside").reworded
     }
 
     /// Commits `body` as `file` some hours after anything a test commits now.
@@ -250,13 +262,79 @@ fn a_branch_that_main_took_in_starts_anew_there() {
 }
 
 #[test]
-fn an_amended_main_keeps_the_answers_and_the_branch() {
+fn work_taken_off_main_is_on_the_branch_no_more_and_the_answers_are() {
     let shop = Shop::new("aside-amended");
+    shop.git(&["branch", "origin-main"]);
+    fs::write(shop.scratch.work.join("src/secret-plan.ts"), "plan();\n").unwrap();
+    shop.git(&["add", "src"]);
+    shop.git(&["commit", "-qm", "a mistake"]);
     let first = shop.answered(&["pay"]);
-    shop.git(&["commit", "-q", "--amend", "-m", "another word"]);
-    let second = shop.answered(&["refund"]);
-    assert_eq!(shop.parents(&second), [first, shop.head()]);
+    let corrected = shop.press(vec![corrected("ship")]).commit.unwrap();
+    shop.git(&["reset", "-q", "--hard", "origin-main"]);
     assert_eq!(shop.count(), 2);
+
+    let second = shop.answered(&["refund"]);
+    assert_eq!(shop.parents(&second), [shop.head()]);
+    let files = shop.git(&["diff", "--name-only", "HEAD", SIDE]);
+    assert_eq!(files.lines().count(), 3, "{files}");
+    assert!(!files.contains("secret-plan"));
+    assert_eq!(shop.dated_by(PAY), first);
+    assert_eq!(shop.reworded(), ["capabilities/ship.md"]);
+
+    // Once more, so that what was kept is kept from the line that kept it.
+    shop.git(&["commit", "-q", "--amend", "-m", "another word"]);
+    shop.git(&["branch", "-f", "origin-main"]);
+    let undo = shop.undo(&corrected, &["capabilities/ship.md"]);
+    assert_eq!(undo.outcome, "undone", "{undo:?}");
+    assert_eq!((shop.dated_by(PAY), shop.count()), (first.clone(), 2));
+    assert_eq!(shop.undo(&first, &[PAY]).undone, [PAY]);
+    assert_eq!(shop.count(), 1);
+}
+
+#[test]
+fn an_answer_of_a_commit_git_cleaned_away_counts_as_none() {
+    let shop = Shop::new("aside-cleaned");
+    shop.answered(&["pay"]);
+    shop.git(&["commit", "-q", "--amend", "-m", "another word"]);
+    shop.answered(&["refund"]);
+    assert_eq!(shop.count(), 2);
+    shop.git(&["reflog", "expire", "--expire=now", "--all"]);
+    shop.git(&["gc", "-q", "--prune=now"]);
+    assert_eq!(shop.count(), 1);
+}
+
+#[test]
+fn an_accepted_correction_is_not_marked_over_before_it_is_merged() {
+    let shop = Shop::new("aside-corrected");
+    let first = shop.press(vec![corrected("pay")]).commit.unwrap();
+    let expected = shop.on_side(PAY);
+    let later = shop.commit_later(1, "src/pay.ts", "two();\n");
+    assert_eq!(shop.is_listed("pay", &later), (true, 1));
+    let result = shop.press(vec![answer("pay"), answer("refund")]);
+    assert_eq!(result.outcome, "committed", "{result:?}");
+    assert_eq!(result.awaits_merge, [PAY]);
+    assert_eq!(result.written, [REFUND]);
+    assert_eq!(shop.on_side(PAY), expected);
+    let alone = shop.press(vec![answer("pay")]);
+    assert_eq!((alone.outcome, alone.awaits_merge.len()), ("nothing", 1));
+    assert_eq!(shop.undo(&first, &[PAY]).undone, [PAY]);
+    assert_eq!(shop.answered(&["pay"]), shop.tip());
+}
+
+/// Committed before the answer, and brought in after it: its date says that it was read.
+#[test]
+fn older_code_brought_in_after_an_answer_brings_the_question_back() {
+    let shop = Shop::new("aside-pulled");
+    shop.git(&["checkout", "-q", "-b", "elsewhere"]);
+    let older = shop.commit_later(1, "src/pay.ts", "two();\n");
+    shop.git(&["checkout", "-q", "main"]);
+    let run = answered_later(&shop, 2, "pay");
+    answered_later(&shop, 2, "refund");
+    assert_eq!(shop.is_listed("pay", &older), (false, 0));
+    shop.git(&["merge", "-q", "--ff-only", "elsewhere"]);
+    assert_eq!(shop.dated_by(PAY), run);
+    assert_eq!(shop.is_listed("pay", &older), (true, 1));
+    assert_eq!(shop.is_listed("refund", &older), (false, 0));
 }
 
 #[test]
@@ -297,12 +375,63 @@ fn a_branch_open_in_a_worktree_or_made_by_somebody_else_holds() {
     };
     shop.git(&["update-ref", SIDE, &words(&run, "a person's")]);
     held(ASIDE_BRANCH);
-    let over = words(SIDE, &shop.git(&["log", "-1", "--format=%B", &run]));
-    shop.git(&["update-ref", SIDE, &over]);
+    let own_words = shop.git(&["log", "-1", "--format=%B", &run]);
+    shop.git(&["update-ref", SIDE, &words(SIDE, &own_words)]);
+    held(ASIDE_BRANCH);
+
+    // An amend keeps the words of Atlas's commit over a change of the person's.
+    let blob = shop.git(&["hash-object", "-w", "src/pay.ts"]);
+    let index = shop.scratch.work.join("../apart-index");
+    let tree = {
+        let _git = shop
+            .scratch
+            .with_git(&format!("export GIT_INDEX_FILE='{}'", index.display()));
+        let entry = format!("100644,{blob},src/theirs.ts");
+        shop.git(&["read-tree", &run]);
+        shop.git(&["update-index", "--add", "--cacheinfo", &entry]);
+        shop.git(&["write-tree"])
+    };
+    let amended = shop.git(&["commit-tree", &tree, "-p", "HEAD", "-m", &own_words]);
+    shop.git(&["update-ref", SIDE, &amended]);
     held(ASIDE_BRANCH);
     shop.git(&["update-ref", "-d", SIDE]);
     shop.git(&["symbolic-ref", SIDE, "refs/heads/main"]);
     held(ASIDE_BRANCH);
+}
+
+#[test]
+fn a_branch_whose_name_leaves_no_room_for_it_holds_before_anybody_reads() {
+    for in_the_way in ["atlas", "atlas/recheck/old"] {
+        let shop = Shop::new(&format!("aside-name-{}", in_the_way.len()));
+        shop.git(&["branch", in_the_way]);
+        let hold = shop.state().hold.expect("nothing can be committed");
+        assert_eq!((hold.reason, hold.detail.as_str()), ("aside", in_the_way));
+        shop.git(&["branch", "-m", in_the_way, "atlas/other"]);
+        assert_eq!(shop.state().hold, None);
+        shop.answered(&["pay"]);
+    }
+}
+
+#[test]
+fn a_map_in_a_submodule_is_answered_as_any_other() {
+    let outer = Shop::new("aside-submodule");
+    let url = outer.scratch.work.with_file_name("part.git");
+    let url = url.to_str().unwrap();
+    outer.git(&["clone", "-q", "--bare", ".", url]);
+    let part = Shop::new("aside-submodule-outer");
+    let allow = ["-c", "protocol.file.allow=always"];
+    part.git(&[&allow[..], &["submodule", "add", "-q", url, "part"]].concat());
+    let work = part.scratch.work.join("part");
+    let git = |args: &[&str]| part.git(&[&["-C", work.to_str().unwrap()], args].concat());
+    git(&["remote", "set-head", "origin", "main"]);
+    git(&["config", "user.name", "shop"]);
+    git(&["config", "user.email", "shop@example.invalid"]);
+    let vault = work.join("docs").to_string_lossy().into_owned();
+    let opened = journaled(&part.scratch, &vault);
+    let head = git(&["rev-parse", "HEAD"]);
+    let result = commit(&opened, "pass-1", &head, vec![answer("pay")]);
+    assert_eq!(result.outcome, "committed", "{result:?}");
+    assert_eq!(git(&["rev-parse", SIDE]), result.commit.unwrap());
 }
 
 #[test]
@@ -361,11 +490,26 @@ fn an_undo_takes_back_only_what_is_still_as_the_run_left_it() {
     let head = shop.commit_later(1, "src/pay.ts", "two();\n");
     let undo = shop.undo(&third, &["capabilities/ship.md"]);
     assert_eq!(undo.outcome, "undone", "{undo:?}");
-    assert_eq!(shop.parents(SIDE), [third.clone(), head]);
+    assert_eq!(shop.parents(SIDE), [third, head]);
     assert_eq!(shop.on_side("capabilities/ship.md"), text("ship"));
     assert!(shop.on_side(REFUND).ends_with("More.\n"));
+    let unknown = "3".repeat(40);
+    assert_eq!(shop.undo(&unknown, &[PAY]).outcome, "gone");
+}
+
+#[test]
+fn an_answer_is_taken_back_from_any_branch() {
+    let shop = Shop::new("aside-undo-from-work");
+    let run = shop.answered(&["pay", "refund"]);
+    let main = shop.head();
     shop.git(&["checkout", "-q", "work"]);
-    assert_eq!(shop.undo(&third, &["capabilities/ship.md"]).outcome, "gone");
+    let before = (shop.head(), shop.git(&["status", "--porcelain"]));
+    let undo = shop.undo(&run, &[PAY]);
+    assert_eq!((undo.outcome, undo.aside), ("undone", Some(ASIDE_BRANCH)));
+    assert_eq!(shop.on_side(PAY), text("pay"));
+    assert_eq!((shop.head(), shop.git(&["status", "--porcelain"])), before);
+    shop.git(&["checkout", "-q", "main"]);
+    assert_eq!((shop.head(), shop.count()), (main, 1));
 }
 
 #[test]
@@ -426,7 +570,7 @@ fn two_answers_are_each_told_only_the_changes_since_their_own() {
 }
 
 #[test]
-fn an_edited_document_and_another_branch_take_no_answer_from_the_side() {
+fn an_answer_holds_on_every_branch_with_that_text_and_code_and_on_no_edited_document() {
     let shop = Shop::new("aside-ignored");
     let own = shop.dated_by(PAY);
     let run = shop.answered(&["pay"]);
@@ -451,9 +595,13 @@ fn an_edited_document_and_another_branch_take_no_answer_from_the_side() {
     assert_eq!(shop.dated_by(PAY), run);
 
     shop.git(&["checkout", "-q", "work"]);
-    assert_eq!((shop.dated_by(PAY), dates()), (own.clone(), own));
+    assert_eq!((shop.dated_by(PAY), dates()), (run.clone(), run));
     assert_eq!(shop.state().aside, None);
-    assert_eq!(shop.press(vec![answer("pay")]).aside, None);
+    let moved = shop.commit_later(1, "src/pay.ts", "two();\n");
+    assert_eq!(shop.is_listed("pay", &moved), (true, 1));
+    let result = shop.press(vec![answer("pay")]);
+    assert_eq!((result.outcome, result.aside), ("committed", None));
+    assert_ne!(shop.dated_by(PAY), own);
 }
 
 #[cfg(unix)]
@@ -616,7 +764,7 @@ fn a_default_branch_open_in_a_linked_worktree_is_answered_from_there() {
     assert_eq!(result.commit, Some(shop.tip()), "{result:?}");
     assert_eq!(shop.on_side(PAY), answer("pay").after);
     let seen = git_recheck_state(vault).unwrap().aside.unwrap();
-    assert_eq!(seen.answered, 1);
+    assert_eq!(seen.answered, [PAY]);
     assert_eq!(shop.state().aside, None);
 }
 

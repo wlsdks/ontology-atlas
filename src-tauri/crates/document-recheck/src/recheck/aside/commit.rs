@@ -6,12 +6,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::{
-    ANSWERED, ASIDE_BRANCH, Aside, AsideBranch, REFERENCE, Stored, as_one_name, is_ancestor,
+    ANSWERED, ASIDE_BRANCH, Answer, Aside, AsideBranch, KEPT, KEPT_REWORDED, REFERENCE, REWORDED,
+    Stored, as_one_name, is_ancestor, succeeded,
 };
-use crate::recheck::{CommitStop, RecheckDocument, RecheckUndo, Vault, commit_place, short_detail};
+use crate::recheck::{
+    CommitStop, RecheckDocument, RecheckUndo, Vault, commit_place, short_detail, without_marks,
+};
 use crate::runner::{run_git, run_git_with_deadline, run_git_write, run_git_write_on_index};
 use act_door::Turn;
-use git_calls::worktree_places::checkout_dir;
 use hardened_git::GitOutput;
 
 const GIT_ATTRIBUTES: &str = ".gitattributes";
@@ -19,7 +21,7 @@ const GIT_ATTRIBUTES: &str = ".gitattributes";
 /// What a commit does to a document.
 enum Change<'a> {
     /// Stores this text as `git add` would.
-    Answers(&'a str),
+    Answers { text: &'a str, rewords: bool },
     /// Takes the answer back.
     TakesBack,
 }
@@ -33,17 +35,28 @@ struct Changed<'a> {
     change: Change<'a>,
 }
 
+/// An answer that still stands, with the text the branch has of its document.
+struct Carried {
+    path: String,
+    stored: Stored,
+    answered_on: String,
+    answer: Answer,
+}
+
 /// Where the commit stands in the branch, and the files it starts from.
 struct Base {
     parents: Vec<String>,
     tree_of: String,
     /// Answers `tree_of` does not hold yet.
-    carried: Vec<(String, Stored)>,
+    carried: Vec<Carried>,
+    /// Whether the commits of `carried` are none of its ancestors, so that it names them itself.
+    names_carried: bool,
 }
 
 pub(in crate::recheck) struct Making<'a> {
     pub(in crate::recheck) turn: &'a Turn,
     pub(in crate::recheck) vault: &'a Vault,
+    /// Of the default branch, checked out or not.
     pub(in crate::recheck) head: &'a str,
     pub(in crate::recheck) aside: &'a Aside,
 }
@@ -67,7 +80,10 @@ impl Making<'_> {
                 path: path.clone(),
                 mode: stored.mode.clone(),
                 answered_on: stored.id.clone(),
-                change: Change::Answers(&document.after),
+                change: Change::Answers {
+                    text: &document.after,
+                    rewords: without_marks(&document.before) != without_marks(&document.after),
+                },
             })
         });
         self.land(
@@ -87,11 +103,22 @@ impl Making<'_> {
         before_landing: impl FnOnce(),
     ) -> Result<RecheckUndo, String> {
         let mut result = RecheckUndo::default();
+        let named_by_run = |branch: &AsideBranch| -> HashMap<String, (String, String)> {
+            let of_run = branch.runs.iter().flat_map(|run| {
+                let named = run.named.iter().map(move |named| (&run.commit, named));
+                named.filter(|(_, named)| named.answer.commit == run_commit)
+            });
+            let by_name = of_run.map(|(holder, named)| {
+                let name = as_one_name(&named.path).into_owned();
+                (name, (holder.clone(), named.answered_on.clone()))
+            });
+            by_name.collect()
+        };
         let branch = self.aside.0.as_ref();
-        let Some((branch, run)) = branch.and_then(|branch| {
-            let mut runs = branch.runs.iter();
-            Some((branch, runs.find(|run| run.answer.commit == run_commit)?))
-        }) else {
+        let Some((branch, named)) = branch
+            .map(|branch| (branch, named_by_run(branch)))
+            .filter(|(_, named)| !named.is_empty())
+        else {
             result.outcome = "gone";
             return Ok(result);
         };
@@ -100,14 +127,14 @@ impl Making<'_> {
             .map(|path| self.vault.repo_path(path))
             .collect::<Result<Vec<_>, _>>()?;
         let asked: Vec<&str> = repo_paths.iter().map(String::as_str).collect();
-        let at_run = stored_at(self.top(), run_commit, &asked)?;
+        // A commit that names the run's answers holds its texts, also where the run itself is gone.
+        let holder = named.values().next().map(|(holder, _)| holder.as_str());
+        let at_run = stored_at(self.top(), holder.unwrap_or(run_commit), &asked)?;
         let mut changed = Vec::new();
         for (path, repo_path) in paths.into_iter().zip(&repo_paths) {
             let name = as_one_name(repo_path);
-            let mut named = run.named.iter();
-            let answered_on = named.find(|(_, path)| as_one_name(path) == name);
             let taken_back = || {
-                let (answered_on, _) = answered_on?;
+                let (_, answered_on) = named.get(&*name)?;
                 let differs = branch.differing.get(&*name)?;
                 let (_, left) = at_run.get(&*name)?;
                 (differs.at_tip.id == left.id && left.id != *answered_on).then(|| Changed {
@@ -161,7 +188,11 @@ impl Making<'_> {
         let apart = Apart::of(folder.path(), self).map_err(refused)?;
         let tree = apart.tree(&base, changed).map_err(refused)?;
         let commit = apart
-            .commit(&tree, &base.parents, &with_answered(message, changed))
+            .commit(
+                &tree,
+                &base.parents,
+                &with_answered(message, changed, &base),
+            )
             .map_err(refused)?;
         before_landing();
         self.require_same_place()?;
@@ -193,7 +224,7 @@ impl Making<'_> {
         if let Some(hold) = place.hold {
             return Err(CommitStop::Held(hold));
         }
-        if place.aside.is_none() || place.head.as_deref() != Some(self.head) {
+        if place.default_tip.as_deref() != Some(self.head) {
             return Err(CommitStop::HeadMoved);
         }
         Ok(())
@@ -204,6 +235,7 @@ impl Making<'_> {
             parents: vec![self.head.to_string()],
             tree_of: self.head.to_string(),
             carried: Vec::new(),
+            names_carried: false,
         };
         let Some(branch) = self
             .aside
@@ -213,14 +245,22 @@ impl Making<'_> {
         else {
             return Ok(anew);
         };
+        if branch.has_others_below {
+            // Whoever merges this branch would bring back what the person took off the default one.
+            return Ok(Base {
+                carried: carried(branch, changed),
+                names_carried: true,
+                ..anew
+            });
+        }
         if is_ancestor(self.top(), self.head, &branch.tip)? {
             return Ok(Base {
                 parents: vec![branch.tip.clone()],
                 tree_of: branch.tip.clone(),
-                carried: Vec::new(),
+                ..anew
             });
         }
-        if !branch.has_text_head_lacks() && !branch.has_others_below {
+        if !branch.has_text_head_lacks() {
             return Ok(anew);
         }
         Ok(Base {
@@ -231,28 +271,47 @@ impl Making<'_> {
     }
 }
 
-fn carried(branch: &AsideBranch, changed: &[Changed<'_>]) -> Vec<(String, Stored)> {
+fn carried(branch: &AsideBranch, changed: &[Changed<'_>]) -> Vec<Carried> {
     let mut answers = branch.answers();
     for document in changed {
         answers.remove(&*as_one_name(&document.path));
     }
-    let differing = answers.keys().filter_map(|path| branch.differing.get(path));
-    differing
-        .map(|differs| {
-            let answered = Stored {
+    let standing = answers.into_iter().filter_map(|(path, answer)| {
+        let differs = branch.differing.get(&path)?;
+        Some(Carried {
+            path: differs.path.clone(),
+            stored: Stored {
                 mode: differs.at_head.mode.clone(),
                 id: differs.at_tip.id.clone(),
-            };
-            (differs.path.clone(), answered)
+            },
+            answered_on: differs.at_head.id.clone(),
+            answer,
         })
-        .collect()
+    });
+    let mut standing: Vec<_> = standing.collect();
+    standing.sort_unstable_by(|a, b| a.path.cmp(&b.path));
+    standing
 }
 
-fn with_answered(message: &str, changed: &[Changed<'_>]) -> String {
-    let named = changed
-        .iter()
-        .map(|document| format!("{ANSWERED}{} {}\n", document.answered_on, document.path));
-    format!("{}\n\n{}", message.trim_end(), named.collect::<String>())
+fn with_answered(message: &str, changed: &[Changed<'_>], base: &Base) -> String {
+    let named = changed.iter().map(|document| {
+        let rewords = matches!(document.change, Change::Answers { rewords: true, .. });
+        let begins = if rewords { REWORDED } else { ANSWERED };
+        format!("{begins}{} {}\n", document.answered_on, document.path)
+    });
+    let carried = base.carried.iter().filter(|_| base.names_carried);
+    let kept = carried.map(|carried| {
+        let Answer {
+            commit,
+            committed_at,
+            rewords,
+        } = &carried.answer;
+        let begins = if *rewords { KEPT_REWORDED } else { KEPT };
+        let (answered_on, path) = (&carried.answered_on, &carried.path);
+        format!("{begins}{commit} {committed_at} {answered_on} {path}\n")
+    });
+    let lines: String = named.chain(kept).collect();
+    format!("{}\n\n{lines}", message.trim_end())
 }
 
 fn refused(error: impl AsRef<str>) -> CommitStop {
@@ -319,12 +378,12 @@ impl<'a> Apart<'a> {
         let mut entries: String = base
             .carried
             .iter()
-            .map(|(path, stored)| line(path, &stored.mode, &stored.id))
+            .map(|carried| line(&carried.path, &carried.stored.mode, &carried.stored.id))
             .collect();
         let mut added = Vec::new();
         for document in changed {
             match document.change {
-                Change::Answers(text) => {
+                Change::Answers { text, .. } => {
                     self.lay_out(&document.path, text)
                         .map_err(|error| format!("{}: {error}", document.path))?;
                     added.push(document.path.as_str());
@@ -340,9 +399,9 @@ impl<'a> Apart<'a> {
             self.git(&["update-index", "-z", "--index-info"], &entries)?;
         }
         if !added.is_empty() {
-            let own = checkout_dir(self.making.top()).ok_or("git-not-a-repo")?;
+            let own = succeeded(self.making.top(), &["rev-parse", "--absolute-git-dir"])?;
             // Both, so that Git also knows the repository from inside the folder.
-            let repository = format!("--git-dir={}", own.display());
+            let repository = format!("--git-dir={}", own.trim_end_matches(['\n', '\r']));
             let tree = format!("--work-tree={}", self.folder.join("tree").display());
             self.git(
                 &[&[&*repository, &tree, "add", "--"], added.as_slice()].concat(),

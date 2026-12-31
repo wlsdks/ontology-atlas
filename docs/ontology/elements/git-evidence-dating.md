@@ -18,6 +18,7 @@ Dates cited source files and concept documents from their respective Git histori
 - Bounded date reads with distinct vault-document and source-path maps. The native commands in `src-tauri/crates/document-recheck/src/evidence.rs` and the MCP server share one dater, `date_paths` in `src-tauri/crates/source-scan/src/path_dating.rs`; the server reaches it from `src-tauri/crates/vault-validation/src/evidence_drift.rs` through `kept_history.rs`.
 - Dates are kept while history stands. The app dates a whole open folder at once (`src-tauri/crates/document-recheck/src/evidence/folder_history.rs`) and keeps the dates in `src-tauri/crates/document-recheck/src/kept_dates.rs`: a save walks no history, a new path walks for that path, and a commit, checkout, rebase, graft or deepened clone reads every date again.
 - Explicit unknowns: a branch with no commit and a path older than the window leave the date empty, and so does a `git log` that cannot finish while the app dates a whole folder. Where single paths are dated, a failed read is an error, and `validate_vault` answers `checked: false` with `git-read-failed`.
+- For a document answered on the branch `atlas/recheck`, which cited files differ between the answer's commit and `HEAD` (`src-tauri/crates/document-recheck/src/evidence/answered_aside.rs`): a commit made before the answer and merged after it has an earlier date.
 
 ## Excludes
 - Accepting meaning or choosing the freshness verdict; the shared evidence rule owns that comparison.

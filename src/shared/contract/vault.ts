@@ -556,6 +556,14 @@ leftPath: string | null,
  */
 basis: string | null,
 /**
+ * The connected code folder its files are in; none for the repository around the vault.
+ */
+source: string | null,
+/**
+ * The commit there whose files the agent's changes were read from.
+ */
+comparedFrom: string | null,
+/**
  * The corrections the agent proposed.
  */
 edits: Array<RecheckEdit> | null, };

@@ -10,6 +10,7 @@ use hardened_git::RepoPath;
 use vault_document::{DocumentCache, LoadedVault};
 use vault_validation::{Changes, CitedPaths, EvidenceConcept, judge_concept, moved_pairs};
 
+use super::aside::paths_differing;
 use super::since::{ChangeSince, Checked, commits_since, described};
 use super::{
     CodeRoots, MARKS_MAX, RecheckDocument, Vault, committed_text, is_commit_name, without_marks,
@@ -409,7 +410,7 @@ impl ChangedSince {
         let changed = self
             .0
             .entry(key)
-            .or_insert_with(|| changed_files(root, from, to));
+            .or_insert_with(|| paths_differing(root, from, to).ok());
         let Some(changed) = changed else {
             return true;
         };
@@ -420,23 +421,6 @@ impl ChangedSince {
                 !root.join(file.as_str()).is_dir() && !only_marked(root, from, to, file.as_str())
             })
     }
-}
-
-fn changed_files(root: &Path, from: &str, to: &str) -> Option<HashSet<String>> {
-    let args = [
-        "diff-tree",
-        "-r",
-        "-z",
-        "--name-only",
-        "--no-renames",
-        from,
-        to,
-    ];
-    let out = run_git(root, &args).ok()?;
-    out.success.then(|| {
-        let files = out.stdout.split('\0').filter(|file| !file.is_empty());
-        files.map(str::to_string).collect()
-    })
 }
 
 fn only_marked(root: &Path, from: &str, to: &str, file: &str) -> bool {

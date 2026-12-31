@@ -112,8 +112,10 @@ pub struct RecheckGitState {
 #[serde(rename_all = "camelCase")]
 pub struct AsideState {
     branch: &'static str,
-    /// Documents of this vault that branch has answered now.
-    answered: usize,
+    /// Documents of this vault that branch has answered now, vault-relative.
+    answered: Vec<String>,
+    /// Those of them it has other words for: no mark is made on one until its branch is merged.
+    reworded: Vec<String>,
 }
 
 /// Where a recheck may commit, read before any agent turn. Held only for a reason Git gives:
@@ -158,9 +160,11 @@ fn recheck_state(vault_path: &str) -> Result<RecheckGitState, String> {
     let place = commit_place(&repo_root)?;
     let aside = place.aside.map(|aside| {
         let answers = aside.answers();
+        let answered = answered_in(&repo_root, &vault_dir, answers)?;
         Ok::<_, String>(AsideState {
             branch: ASIDE_BRANCH,
-            answered: answered_in(&repo_root, &vault_dir, answers)?.len(),
+            answered: answered.paths(|_| true),
+            reworded: answered.paths(|answer| answer.rewords),
         })
     });
     Ok(RecheckGitState {
@@ -182,6 +186,8 @@ struct CommitPlace {
     hold: Option<RecheckHold>,
     /// While the default branch is checked out and nothing holds: where commits go instead.
     aside: Option<Aside>,
+    /// The commit the default branch is at here, checked out or not.
+    default_tip: Option<String>,
 }
 
 /// Read again right before every commit and undo, not only before the turn.
@@ -194,6 +200,11 @@ fn commit_place(repo_root: &Path) -> Result<CommitPlace, String> {
         read => read.ok().flatten(),
     };
     let remote_default = remote_default(repo_root)?;
+    let default_tip = match &remote_default {
+        Some(default) if branch.as_ref() == Some(default) => head.clone(),
+        Some(default) => tip_of(repo_root, default)?,
+        None => None,
+    };
     let of_git = |detail| RecheckHold {
         reason: "git",
         detail,
@@ -218,7 +229,15 @@ fn commit_place(repo_root: &Path) -> Result<CommitPlace, String> {
         remote_default,
         hold,
         aside,
+        default_tip,
     })
+}
+
+fn tip_of(repo_root: &Path, branch: &str) -> Result<Option<String>, String> {
+    let reference = format!("refs/heads/{branch}");
+    let out = run_git(repo_root, &["rev-parse", "--verify", "--quiet", &reference])?;
+    let tip = out.stdout.trim();
+    Ok((out.success && is_commit_name(tip)).then(|| tip.to_string()))
 }
 
 fn remote_default(repo_root: &Path) -> Result<Option<String>, String> {
@@ -730,6 +749,10 @@ pub struct RecheckCommit {
     written: Vec<String>,
     /// Documents that no longer held what the run read, left as they are.
     changed_meanwhile: Vec<String>,
+    /// Documents the branch beside the default one has other words for, which their files do not have
+    /// yet: a commit made from the file would take them back unseen.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    awaits_merge: Vec<String>,
     /// Git's refusal.
     detail: Option<String>,
     /// When `held`: why Git could not commit when the run finished.
@@ -1154,17 +1177,7 @@ fn commit_documents(
         });
     }
     let mut result = RecheckCommit::default();
-    let mut taken: Vec<(RecheckDocument, String)> = Vec::new();
-    for document in documents {
-        let repo_path = vault.repo_path(&document.path)?;
-        let unchanged = vault.read(&document.path).as_deref() == Some(document.before.as_str())
-            && vault.clean_at_head(&repo_path)?;
-        if unchanged && document.before != document.after {
-            taken.push((document, repo_path));
-        } else {
-            result.changed_meanwhile.push(document.path);
-        }
-    }
+    let taken = take_documents(vault, place.aside.as_ref(), documents, &mut result)?;
     if taken.is_empty() {
         result.outcome = "nothing";
         return Ok(result);
@@ -1236,6 +1249,33 @@ fn commit_documents(
         }
     }
     Ok(result)
+}
+
+/// Those a commit may be made of, each with its path from the top; `result` names the others.
+fn take_documents(
+    vault: &Vault,
+    aside: Option<&Aside>,
+    documents: Vec<RecheckDocument>,
+    result: &mut RecheckCommit,
+) -> Result<Vec<(RecheckDocument, String)>, String> {
+    let mut taken = Vec::new();
+    let answers = aside.map_or_default(Aside::answers);
+    for document in documents {
+        let repo_path = vault.repo_path(&document.path)?;
+        let answer = answers.get(&*aside::as_one_name(&repo_path));
+        if answer.is_some_and(|answer| answer.rewords) {
+            result.awaits_merge.push(document.path);
+            continue;
+        }
+        let unchanged = vault.read(&document.path).as_deref() == Some(document.before.as_str())
+            && vault.clean_at_head(&repo_path)?;
+        if unchanged && document.before != document.after {
+            taken.push((document, repo_path));
+        } else {
+            result.changed_meanwhile.push(document.path);
+        }
+    }
+    Ok(taken)
 }
 
 fn put_back(
@@ -1397,8 +1437,8 @@ fn with_line_endings_of(text: &str, like: &str) -> String {
 /// Commits the text each document had before `run_commit`, for those still exactly as the run
 /// left them, under the same holds as a run's commit. A run whose commit is no longer on this
 /// branch is `gone`. When Git refuses, every document Atlas changed for the undo is put back
-/// unless a person changed it meanwhile. While the default branch is checked out only a run that went
-/// aside is undone, and there; one the default branch holds is `held`.
+/// unless a person changed it meanwhile. A run that went aside is undone there, whatever is checked out;
+/// while the default branch is, one it holds is `held`.
 #[tauri::command]
 pub async fn git_recheck_undo(
     app: tauri::AppHandle,
@@ -1435,23 +1475,30 @@ fn undo_run(
         &["merge-base", "--is-ancestor", run_commit, "HEAD"],
     )?
     .success;
-    if let (Some(aside), Some(head)) = (&place.aside, &place.head) {
-        if on_branch {
-            return Ok(RecheckUndo::held(default_hold(place.branch)));
-        }
+    if on_branch && place.aside.is_some() {
+        return Ok(RecheckUndo::held(default_hold(place.branch)));
+    }
+    if !on_branch {
+        let Some(default_tip) = place.default_tip else {
+            return Ok(RecheckUndo {
+                outcome: "gone",
+                ..RecheckUndo::default()
+            });
+        };
+        let aside = match place.aside {
+            Some(aside) => aside,
+            None => match Aside::place(&vault.repo_root, &default_tip)? {
+                Ok(aside) => aside,
+                Err(hold) => return Ok(RecheckUndo::held(hold)),
+            },
+        };
         let making = Making {
             turn,
             vault,
-            head,
-            aside,
+            head: &default_tip,
+            aside: &aside,
         };
         return making.undo(message, run_commit, paths, before_commit);
-    }
-    if !on_branch {
-        return Ok(RecheckUndo {
-            outcome: "gone",
-            ..RecheckUndo::default()
-        });
     }
     let repo_paths = paths
         .iter()

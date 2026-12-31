@@ -19,7 +19,7 @@ use super::super::kept_dates::{DatesUnder, KeptDates, Walk};
 use super::super::recheck::aside::answers_here;
 use super::super::repo::{repository_around, text_of, vault_pathspec};
 use super::super::runner::hardened_repository;
-use super::answered_aside::Answered;
+use super::answered_aside::{Answered, changed_since_answers};
 use super::text::read_text_pairs;
 use super::{EvidencePlaces, MAX_ASKED_PATHS, PathLastChange, WorkingFiles, is_document};
 use atlas_contract::coded_error::coded;
@@ -250,6 +250,7 @@ impl EvidencePlaces {
                         .as_ref()
                         .map(|commit| commit.commit.as_str().to_string()),
                     later_names: Vec::new(),
+                    differs_from_check: None,
                 };
                 facts.documents.insert(path.key.clone(), change);
             } else {
@@ -281,6 +282,7 @@ impl From<PathLastChange> for PathChange {
             last_changed_at: change.last_changed_at,
             last_commit: change.last_commit,
             later_names: Vec::new(),
+            differs_from_check: None,
         }
     }
 }
@@ -335,6 +337,7 @@ impl FolderHistory {
         if answers.is_empty() {
             return Ok(());
         }
+        let since = changed_since_answers(&around.repo_root, &answers);
         let vault = GrantedVault::named_or_code(text_of(root)?)?;
         let uncommitted = self.facts.uncommitted.as_ref();
         let answered = Answered::of(&around.repo_root, &vault, answers, uncommitted);
@@ -342,6 +345,7 @@ impl FolderHistory {
             if let Some(answer) = answered.of_path(path) {
                 change.last_changed_at = Some(answer.committed_at.clone());
                 change.last_commit = Some(answer.commit.clone());
+                change.differs_from_check = since.get(&answer.commit).cloned();
             }
         }
         Ok(())

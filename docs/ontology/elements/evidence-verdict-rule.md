@@ -14,6 +14,7 @@ States whether a concept still stands on the code it cites, so the screen and th
 
 ## Includes
 - The four possible verdicts and the precedence between them when a concept cites several paths.
+- A cited file that is not as it was in the commit of the document's last check is moved whatever the dates say, where that commit is known.
 - One implementation for the map and the server. `tests/contract/analysis/evidence-drift-parity.contract.test.ts` holds the map's answer to recorded cases, and `tests/contract/analysis/evidence-text-surfaces.contract.test.ts` holds it to `validate_vault`'s over one repository.
 
 ## Excludes
