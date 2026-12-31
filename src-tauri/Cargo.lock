@@ -4991,6 +4991,7 @@ dependencies = [
  "serde_json",
  "session-reading",
  "shown-changes",
+ "similar",
  "source-library",
  "standing-reasons",
  "started-work",
