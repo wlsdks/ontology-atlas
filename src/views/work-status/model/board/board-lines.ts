@@ -3,6 +3,7 @@ import { newestStepOf } from '@/shared/lib/work-status/signals/running-board';
 import type { WorktreeActivity, WorktreePulse, WorktreeRow } from '@/shared/lib/work-status/tauri-work-status';
 import type { SeenDoing, WorkRow } from '@/widgets/work-monitor';
 
+import type { LeftInRow } from '../work/left-to-do';
 import { doesOf, type StepDoes } from './step-does';
 import { meetingsOf, type SharedFile } from './shared-files';
 import { talksOf, type Talk } from './talks';
@@ -42,6 +43,8 @@ export interface BoardAgent {
   hasFailed: boolean;
   /** The files its task changed, where they were counted. */
   changedFiles: number | null;
+  /** What its row in the list says is left, for a task whose worktree the board does not hold. */
+  left: LeftInRow | null;
 }
 
 export interface BoardLine {
@@ -92,12 +95,17 @@ function worksNow({ doing, ...board }: BoardAgent, nowMs: number): Now {
   return restsMs >= THINKS_AFTER_MS ? { is: 'thinks' } : { is: 'does', does: doesOf(step) };
 }
 
+/** The same words as the list has for a task of another project, once Git was asked about it. */
+function restsElsewhere({ left, changedFiles }: Pick<BoardAgent, 'left' | 'changedFiles'>): { group: BoardGroupKey; now: Now } {
+  if (left?.is === 'merged') return { group: 'merged', now: { is: 'merged' } };
+  if (left?.is === 'uncommitted') return { group: 'left', now: { is: 'left', commits: 0, files: left.count, isPushed: null } };
+  if (left && 'count' in left) return { group: 'left', now: { is: 'left', commits: left.count, files: 0, isPushed: left.is === 'beyond' ? null : left.is === 'pushed' } };
+  if (left === null && changedFiles === null) return { group: 'left', now: { is: 'unread' } };
+  return left === null && changedFiles ? { group: 'left', now: { is: 'changed', files: changedFiles } } : { group: 'unchanged', now: { is: 'nothing' } };
+}
+
 /** What stands in a worktree where nobody works. A branch the base already holds is over, whatever its commits are. */
-function restsNow(worktree: WorktreeRow | null, activity: WorktreeActivity | undefined, { hasNoBase, hasRemote }: Pick<BoardRead, 'hasNoBase' | 'hasRemote'>, changedFiles: number | null = null): { group: BoardGroupKey; now: Now } {
-  if (worktree === null) {
-    if (changedFiles === null) return { group: 'left', now: { is: 'unread' } };
-    return changedFiles > 0 ? { group: 'left', now: { is: 'changed', files: changedFiles } } : { group: 'unchanged', now: { is: 'nothing' } };
-  }
+function restsNow(worktree: WorktreeRow, activity: WorktreeActivity | undefined, { hasNoBase, hasRemote }: Pick<BoardRead, 'hasNoBase' | 'hasRemote'>): { group: BoardGroupKey; now: Now } {
   if (worktree.missing) return { group: 'unchanged', now: { is: 'missing' } };
   const files = activity?.uncommitted ?? 0;
   const isMerged = worktree.standing === 'merged' || activity?.inBase === true;
@@ -143,7 +151,9 @@ function linesOf({ agents, worktrees, activity, pulse, nowMs, ...repository }: B
         ? { group: 'failed', now: { is: 'failed', sinceMs: agent ? (newestStepOf(agent)?.step.endedAtMs ?? agent.lastSignAtMs) : null } }
         : goesOn !== false
           ? { group: 'works', now: worksNow(board, nowMs) }
-          : restsNow(worktree, worktree ? activity.get(worktree.id) : undefined, repository, board.changedFiles);
+          : worktree
+            ? restsNow(worktree, activity.get(worktree.id), repository)
+            : restsElsewhere(board);
     return { key: row.key, name, agent: board, worktree, meets: [], talks: [], ...stands, ...hourOf(worktree, agent) };
   });
   for (const worktree of worktrees) {

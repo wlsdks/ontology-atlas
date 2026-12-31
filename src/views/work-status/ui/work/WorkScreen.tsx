@@ -716,7 +716,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
       monitor={renamed}
       agents={[...work.rows, ...listedApart.map((session): WorkRow => ({ kind: 'session', key: session.key, session }))]
         .filter((row) => hasWorktree(row) && state.takenOffAtMs[row.key] === undefined)
-        .map((row) => boardAgentOf(row, { nameOf, spellOf, standsOf, asks: openAsks, changes: row.kind === 'task' ? changesOf(row.task) : null }))}
+        .map((row) => boardAgentOf(row, { nameOf, spellOf, standsOf, asks: openAsks, changes: row.kind === 'task' ? changesOf(row.task) : null, left: row.kind === 'task' ? leftInRow(leftOf(row.task)) : null }))}
       conflicts={conflicts}
       notice={notice}
       changesOf={(row) => (row.kind === 'task' ? changesOf(row.task) : null)}
