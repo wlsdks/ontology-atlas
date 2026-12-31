@@ -33,6 +33,7 @@
     "missingEarlier": "以前的文件在 <releases>GitHub Releases</releases>。",
     "next": {
       "title": "下载之后",
+      "pictureAlt": "打开示例商店的 Atlas（英文版）：一句话写好了修复免运费错误的任务，旁边是 Start 按钮。",
       "mac": {
         "title": "Mac：拖入“应用程序”",
         "text": "打开 .dmg，把应用拖到“应用程序”文件夹。"

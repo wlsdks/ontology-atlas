@@ -2,6 +2,12 @@
   "siteName": "Ontology Atlas",
   "siteTagline": "“做完了。”智能体说。没有做的事，它也写在了报告里。",
   "homeTitle": "Ontology Atlas: 为交给 AI 智能体的工作而做的桌面应用",
+  "downloadTitle": "下载 Ontology Atlas：Mac、Windows、Linux",
+  "cards": {
+    "site": "“全部完成。”几个字的影子里写着“订单记录页面没有改。”",
+    "download": "写着 AI 智能体所做工作的小票：遗漏 1 件，订单记录页面没有改。",
+    "overview": "打开示例商店的 Ontology Atlas 画面：一个已完成的任务，以及智能体写明遗漏的报告。"
+  },
   "brandReading": "Ontology Atlas",
   "keywords": "AI 智能体，编码智能体，Claude Code，Codex，智能体开发环境，ADE，git worktree，MCP 服务器，Markdown 地图，代码库本体，知识图谱，FDE，本体",
   "pages": {

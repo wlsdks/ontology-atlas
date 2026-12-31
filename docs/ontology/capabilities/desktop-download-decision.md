@@ -24,7 +24,8 @@ A phone can run none of the files. There the page tells one story that its finge
 - The macOS DMG, the Windows x64 installer, and the Linux deb, rpm and AppImage, with sizes and SHA-256 hashes generated from the GitHub release.
 - The command that checks a downloaded file against its hash, per system.
 - The MCP source guide for a device the app does not run on.
-- The steps after the download, up to the first task.
+- The steps after the download, up to the first task, beside a picture of the app at that place (`src/views/download/ui/files/NextSteps.tsx`).
+- The link-preview card and the structured data of the page, which name the same files.
 
 ## Excludes
 

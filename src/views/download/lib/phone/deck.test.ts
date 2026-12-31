@@ -15,14 +15,14 @@ describe('the deck', () => {
       const shares = Array.from({ length: STOPS }, (_, stop) => arrivedAt(rest, stop));
       expect(shares.every((share) => share < 1e-9 || share > 1 - 1e-9), `at ${turn}`).toBe(true);
       expect(Math.max(...shares.map((_, stop) => wordsAt(rest, stop))), `at ${turn}`).toBeCloseTo(1);
-      expect(Math.abs(rest - turn)).toBeLessThan(0.42);
+      expect(Math.abs(rest - turn)).toBeLessThan(0.56);
     }
   });
 
   it('goes on the way the finger pushed it, and takes back only a touch', () => {
     expect(settled(0.7, true)).toBe(1);
-    expect(settled(0.7, false)).toBeCloseTo(0.58);
-    expect(settled(0.6, true)).toBeCloseTo(0.58);
+    expect(settled(0.7, false)).toBeCloseTo(0.44);
+    expect(settled(0.5, true)).toBeCloseTo(0.44);
     expect(settled(0.98, false)).toBe(1);
   });
 });

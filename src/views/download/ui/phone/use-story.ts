@@ -63,10 +63,7 @@ function tell(scene: ReceiptScene, parts: StoryParts) {
   const [section, stage, words, glow, paper, place, computer, card] = [parts.section, parts.stage, parts.words, parts.glow, parts.paper, parts.place, parts.computer, parts.card].map(
     ({ current }) => current!,
   ) as [HTMLElement, HTMLDivElement, HTMLDivElement, HTMLDivElement, HTMLDivElement, HTMLDivElement, HTMLDivElement, HTMLDivElement];
-  const sheet = document.createElement('canvas');
-  paper.append(sheet);
   const sentences = [...words.children] as HTMLElement[];
-  const burnsMs = scene.total - scene.printedMs;
 
   let torn: TornSlip | null = null;
   let drawnMs = -1;
@@ -75,28 +72,26 @@ function tell(scene: ReceiptScene, parts: StoryParts) {
     drawnMs = ms;
   };
 
-  /** The slip leaves the stage's canvas for one of its own, which only has to be moved. */
-  const tearOff = () => {
+  /** The slip as a picture of its own, which only has to be moved. It is made while nothing moves: made on its way, it held the finger up. */
+  const slipApart = () => {
     if (torn) return torn;
     torn = scene.tear();
-    sheet.width = torn.canvas.width;
-    sheet.height = torn.canvas.height;
     paper.style.width = `${torn.width}px`;
     paper.style.height = `${torn.height}px`;
-    sheet.getContext('2d')!.drawImage(torn.canvas, 0, 0);
-    scene.holdSlip(false);
-    drawnMs = -1;
+    paper.replaceChildren(torn.canvas);
     return torn;
   };
-  const putBack = () => {
-    if (!torn) return;
-    torn = null;
-    scene.holdSlip(true);
+  let isAway = false;
+  const takeAway = (away: boolean) => {
+    if (away === isAway) return;
+    isAway = away;
+    scene.holdSlip(!away);
     drawnMs = -1;
   };
 
   const fly = (flight: Flight) => {
-    const slip = tearOff();
+    const slip = slipApart();
+    takeAway(true);
     drawAt(scene.total);
     const isPaper = flight.side === 'paper';
     const to = { x: place.offsetLeft + place.offsetWidth / 2, y: place.offsetTop + card.offsetTop + card.offsetHeight / 2 };
@@ -106,7 +101,7 @@ function tell(scene: ReceiptScene, parts: StoryParts) {
     const high = mix(wide, card.offsetHeight / slip.height, flight.stretched);
     paper.style.opacity = isPaper ? '1' : '0';
     paper.style.transform = `translate(${x - slip.width / 2}px, ${y - slip.height / 2}px)`;
-    sheet.style.transform = `rotateX(${-24 * flight.arc}deg) rotateY(${isPaper ? flight.turned : 90}deg) scale(${wide}, ${high})`;
+    slip.canvas.style.transform = `rotateX(${-24 * flight.arc}deg) rotateY(${isPaper ? flight.turned : 90}deg) scale(${wide}, ${high})`;
     card.style.opacity = isPaper ? '0' : '1';
     card.style.transform = `${EYE} rotateY(${isPaper ? -90 : flight.turned}deg)`;
     stage.style.transform = `translateY(${flight.sunk * 260}px)`;
@@ -114,17 +109,22 @@ function tell(scene: ReceiptScene, parts: StoryParts) {
     poseComputer(computer, flight.computer);
   };
   const land = () => {
-    putBack();
+    takeAway(false);
     for (const part of [paper, card, computer]) part.style.opacity = '0';
     stage.style.transform = '';
     stage.style.opacity = '';
   };
 
+  scene.steady();
+  const restsOut = scene.outAt(scene.restsMs);
+  // Both pictures come into view with the finger on the glass; drawn then for the first time, they held it up.
+  // eslint-disable-next-line no-restricted-syntax -- a picture that is not decoded early only comes a frame later
+  for (const picture of place.querySelectorAll('img')) void picture.decode().catch(() => {});
   let alone = 0;
   const follower = followScroll(section, {
     draw(at, elapsed) {
       alone = Math.min(1, alone + elapsed / PRINTS_ALONE_MS);
-      const pose = storyAt(at, (scene.restsMs / scene.printedMs) * easeOut(alone));
+      const pose = storyAt(at, alone < 1 ? scene.outAt(scene.restsMs * easeOut(alone)) : restsOut);
       pose.words.forEach(({ seen, under }, index) => {
         sentences[index]!.style.opacity = String(seen);
         sentences[index]!.style.transform = `translateY(${under}px)`;
@@ -133,13 +133,14 @@ function tell(scene: ReceiptScene, parts: StoryParts) {
       if (pose.flight) fly(pose.flight);
       else {
         land();
-        drawAt(pose.burnt > 0 ? scene.printedMs + pose.burnt * burnsMs : pose.printed * scene.printedMs);
+        drawAt(pose.burnt > 0 ? mix(scene.printedMs, scene.litMs, pose.burnt) : scene.whenOut(pose.printed));
       }
+      if (alone === 1) slipApart();
       return alone < 1;
     },
   });
   const resized = new ResizeObserver(() => {
-    putBack();
+    torn = null;
     drawnMs = -1;
     follower.request();
   });
@@ -148,6 +149,6 @@ function tell(scene: ReceiptScene, parts: StoryParts) {
     follower.stop();
     resized.disconnect();
     for (const part of [stage, glow, paper, computer, card, ...sentences]) part.removeAttribute('style');
-    sheet.remove();
+    paper.replaceChildren();
   };
 }

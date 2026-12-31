@@ -44,34 +44,6 @@
     text-align: left;
   }
 
-  .steps {
-    gap: 24px;
-    margin-top: 28px;
-  }
-
-  .steps li {
-    display: grid;
-    grid-template-columns: 32px minmax(0, 1fr);
-    padding-top: 0;
-    border-top: 0;
-  }
-
-  .steps li > span {
-    --step: #e8a94a;
-
-    grid-row: span 2;
-    color: var(--step);
-  }
-
-  .steps li > h3 {
-    margin-top: 0;
-  }
-
-  .steps li > p {
-    grid-column: 2;
-    margin-top: 4px;
-  }
-
   .rest > :last-child {
     border-bottom: 1px solid var(--color-divider);
   }

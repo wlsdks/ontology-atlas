@@ -35,7 +35,7 @@ export function siteMetadata(): PageMetadata {
       card: 'summary_large_image',
       title: SITE_NAME,
       description: SITE_TAGLINE_FALLBACK,
-      images: ['/og-image.png'],
+      images: [{ url: '/og-image.png', alt: SITE_NAME }],
     },
     robots: { index: true, follow: true },
   };

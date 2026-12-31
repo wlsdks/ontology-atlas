@@ -12,9 +12,10 @@ import type { ScreenHead } from '../../-site/screen-metadata';
 const head: ScreenHead = {
   kind: 'page',
   path: 'download',
-  title: { namespace: 'download', key: 'files.title' },
+  title: { namespace: 'metadata', key: 'downloadTitle' },
   description: { namespace: 'metadata', key: 'descriptions.download' },
   absoluteTitle: true,
+  card: 'download',
 };
 
 /** One loader per record, so the page fetches only the record of the release it names. */

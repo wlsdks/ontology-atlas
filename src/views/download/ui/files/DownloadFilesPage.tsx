@@ -61,7 +61,8 @@ export function DownloadFilesPage({ releaseNote, release = RELEASE_FILES }: { re
           <OwnFile release={release} thisComputer={thisComputer} noFile={noFile} testId="download-hero" needsId={NEEDS_ID} />
         </OpeningSection>
         <ShownWindow />
-        <div className={cn('px-4 md:px-6', phone.parts)}>
+        {/* The light beside the steps reaches past a narrow window, which must not scroll sideways for it. */}
+        <div className={cn('overflow-x-clip px-4 md:px-6', phone.parts)}>
           <p className={phone.only}>
             {tDownload('window.legend')}
             {noFile && !isHandheld ? <span className="mt-3 block">{t(noFile)}</span> : null}
@@ -69,7 +70,7 @@ export function DownloadFilesPage({ releaseNote, release = RELEASE_FILES }: { re
           <section id="files" aria-labelledby={FILES_TITLE_ID} className={cn(COLUMN, 'scroll-mt-16 md:pt-24')}>
             <Fold titleId={FILES_TITLE_ID} title={t('filesTitle')}>
               <ReleaseLine release={release} releaseNote={releaseNote} />
-              <div className="mt-8 md:mt-12">
+              <div className="mt-8 md:mt-10">
                 {release.published ? <FileButtons release={release} thisComputer={thisComputer} /> : <p className={cn(NOTE_CLASS, 'text-center')}>{t.rich('missingEarlier', SENTENCE_LINKS)}</p>}
               </div>
             </Fold>

@@ -1,0 +1,123 @@
+/* What to do once the file is here: the steps, and beside or under them the app where the last one ends. */
+
+.next {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.next > h2 {
+  grid-area: 1 / 1;
+  text-align: left;
+}
+
+.steps {
+  display: grid;
+  grid-area: 2 / 1;
+  grid-auto-rows: max-content;
+  gap: 24px;
+  margin-top: 28px;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  min-width: 0;
+}
+
+.steps li > span {
+  grid-row: span 2;
+}
+
+.steps li > p {
+  grid-column: 2;
+  margin-top: 4px;
+}
+
+/* The picture's own ground runs on under it; its foot, which is empty, is cut. */
+.shown {
+  --picture-ground: #353432;
+
+  aspect-ratio: 1074 / 1002;
+  width: 100%;
+  margin-top: 32px;
+  background: var(--picture-ground);
+}
+
+/* The Korean composer ends two lines sooner. */
+.shown:lang(ko) {
+  aspect-ratio: 1074 / 928;
+}
+
+.shown img {
+  /* It shows a button and must not look like one to press here. */
+  filter: brightness(0.84);
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+  object-position: top;
+}
+
+@media (width < 48rem) {
+  /* No larger than its letters need. */
+  .shown {
+    max-width: 440px;
+  }
+
+  .steps li > span {
+    --step: #e8a94a;
+
+    color: var(--step);
+  }
+}
+
+@media (width >= 48rem) {
+  .next {
+    grid-template: auto 1fr / minmax(0, 1fr) minmax(0, 340px);
+    column-gap: 40px;
+  }
+
+  .steps {
+    align-content: space-between;
+    gap: 28px;
+    margin-top: 32px;
+  }
+
+  .shown {
+    grid-area: 2 / 2;
+    align-self: start;
+  }
+
+  /* The room's light behind it, as behind the window above. */
+  .next::before {
+    --light: #2f2f2d;
+    --light-far: #232322;
+    --light-edge: #161615;
+
+    position: absolute;
+    z-index: -1;
+    top: 50%;
+    right: -150px;
+    width: 660px;
+    height: 600px;
+    translate: 0 -50%;
+    background: radial-gradient(closest-side, var(--light), var(--light-far) 38%, var(--light-edge) 70%, transparent);
+    content: '';
+    pointer-events: none;
+  }
+}
+
+@media (width >= 1100px) {
+  .next {
+    grid-template-columns: 468px 360px;
+    justify-content: space-between;
+    column-gap: 0;
+  }
+
+  .shown {
+    grid-area: 1 / 2 / span 2 / auto;
+    align-self: center;
+    margin-top: 0;
+  }
+}

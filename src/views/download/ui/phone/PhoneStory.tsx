@@ -71,7 +71,7 @@ export function PhoneStory() {
           </div>
         </div>
         <div ref={stage} data-testid="download-phone-stage" className={styles.stage} />
-        <div ref={paper} aria-hidden className={styles.paper} />
+        <div ref={paper} data-testid="download-phone-slip" aria-hidden className={styles.paper} />
         <div ref={place} className={styles.place}>
           <Computer ref={computer} className={styles.computer} />
           <div ref={card} data-testid="download-phone-card" className={styles.card}>

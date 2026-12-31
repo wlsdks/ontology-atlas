@@ -34,12 +34,9 @@ function sourcesOf(route: string, locale: string): string[] {
   if (route === 'changelog') return ['docs/records/changes', 'docs/records/releases'];
   const page = route === 'guide' ? GUIDE_ENTRY_PAGE : GUIDE_PAGES.find((guide) => guideCanonicalPath(guide) === route);
   if (!page) return ['src/views/gateway-doc', `messages/${locale}`];
-  return [
-    'src/views/gateway-doc',
-    guideSourcePath(page, locale),
-    `messages/${locale}/gatewayNav.json`,
-    `messages/${locale}/metadata.json`,
-  ];
+  // The chapter's own words alone: the frame around it and the site's titles change with other work, and would
+  // give every chapter the day of that work.
+  return [guideSourcePath(page, locale)];
 }
 
 const localesOf = (route: string): readonly string[] => (route === 'changelog' ? CHANGELOG_CONTENT_LOCALES : routing.locales);

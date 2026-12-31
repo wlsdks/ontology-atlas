@@ -1,4 +1,4 @@
-import { between, smooth } from '../../../../lib/scene/easing';
+import { between, clamp, mix, smooth, unsmooth } from '../../../../lib/scene/easing';
 import type { SlipLine } from './slip-lines';
 
 /** How much of the slip stands out of the slot before anything is printed. */
@@ -10,7 +10,7 @@ export interface Printing {
   doneMs: number;
   /** How much of the slip is out of the slot at an instant. */
   lengthAt(ms: number): number;
-  /** When that much of it is out. */
+  /** When that much of it is out: `lengthAt` read backwards, so a finger can pull at its own pace. */
   msAt(length: number): number;
 }
 
@@ -32,7 +32,11 @@ export function printing(lines: readonly Pick<SlipLine, 'height' | 'pause'>[]): 
     lengthAt: (ms) => pushes.reduce((length, push) => length + push.height * smooth(between(ms, push.start, push.end)), ALREADY_OUT),
     msAt(length) {
       let out = ALREADY_OUT;
-      return pushes.find(({ height }) => (out += height) >= length)?.end ?? start;
+      for (const push of pushes) {
+        if (out + push.height >= length) return mix(push.start, push.end, unsmooth(clamp((length - out) / push.height)));
+        out += push.height;
+      }
+      return start;
     },
   };
 }

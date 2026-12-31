@@ -14,4 +14,10 @@ describe('the slip is printed', () => {
     }
     expect(lengthAt(doneMs)).toBeCloseTo(slip.length);
   });
+
+  it('comes out as evenly as a finger pulls it, though the printer pushes and waits', () => {
+    const slip = slipOf((key) => key, { short: true, narrow: true });
+    const { lengthAt, msAt } = printing(slip.lines);
+    for (let length = lengthAt(0); length <= slip.length; length += 1) expect(lengthAt(msAt(length)), `at ${length}`).toBeCloseTo(length, 3);
+  });
 });

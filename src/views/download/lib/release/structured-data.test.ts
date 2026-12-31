@@ -4,8 +4,7 @@ import { SITE_URL } from '@/shared/config';
 import { GITHUB_REPO_URL } from '@/shared/config/site/social-links';
 import { SITE_ORGANIZATION_ID } from '@/shared/config/site/site-entity';
 
-import { MACOS_RELEASE, windowsAsset } from './release-state';
-import { RELEASE_MIN_MACOS, RELEASE_MIN_WINDOWS } from './release-facts';
+import { RELEASE_FILES } from './release-files';
 import { downloadStructuredData } from './structured-data';
 
 const NAMING_KO = { reading: '온톨로지 아틀라스', keywords: '온톨로지, 지식 그래프' };
@@ -17,18 +16,14 @@ describe('downloadStructuredData', () => {
     expect(data.url).toBe(`${SITE_URL}/ko/download/`);
   });
 
-  it('describes every published installer instead of only Apple Silicon', () => {
-    const data = downloadStructuredData('en', 'Description', NAMING_EN);
-    const windows = windowsAsset();
-    const expectedUrls = [
-      ...(MACOS_RELEASE.published ? MACOS_RELEASE.assets.map((asset) => asset.downloadUrl) : []),
-      ...(windows ? [windows.downloadUrl] : []),
-    ];
+  it('names every file the page offers, and only the systems that have one', () => {
+    const all = downloadStructuredData('en', 'Description', NAMING_EN, RELEASE_FILES);
+    expect(all.downloadUrl).toEqual(RELEASE_FILES.files.map((file) => file.downloadUrl));
+    expect(all.operatingSystem).toHaveLength(new Set(RELEASE_FILES.files.map((file) => file.platform)).size);
 
-    expect(data.downloadUrl).toEqual(expectedUrls);
-    expect(data.operatingSystem).toEqual(
-      windows ? [RELEASE_MIN_MACOS, RELEASE_MIN_WINDOWS] : RELEASE_MIN_MACOS,
-    );
+    const mac = { ...RELEASE_FILES, files: RELEASE_FILES.files.filter((file) => file.platform === 'mac') };
+    expect(downloadStructuredData('en', 'Description', NAMING_EN, mac).operatingSystem).toEqual(['macOS 14']);
+    expect(downloadStructuredData('en', 'Description', NAMING_EN, { ...RELEASE_FILES, published: false })).not.toHaveProperty('downloadUrl');
   });
 
   it('ties the app to the repository and to the one site Organization by id', () => {

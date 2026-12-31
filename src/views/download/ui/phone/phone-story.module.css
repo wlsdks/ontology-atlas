@@ -41,6 +41,8 @@
     inset: 0;
     background: radial-gradient(120% 46% at 50% 56%, var(--warm), var(--warm-edge) 44%, transparent);
     opacity: 0;
+    /* A layer of its own, or a phone paints so broad a gradient anew for every step of the finger. */
+    will-change: opacity;
   }
 
   .words {
@@ -53,6 +55,7 @@
 
   .words > * {
     grid-area: 1 / 1;
+    will-change: transform, opacity;
   }
 
   /* A line ends between two sentences first. */
@@ -94,6 +97,10 @@
     inset: 0 0 calc(var(--button-room) - 2px);
   }
 
+  .paper canvas {
+    will-change: transform;
+  }
+
   /* The picture's ground is a little lighter than the page's. */
   .stage canvas {
     mask: linear-gradient(#000 calc(100% - 60px), transparent);
@@ -132,6 +139,7 @@
 
     position: absolute;
     opacity: 0;
+    will-change: transform, opacity;
   }
 
   :is(.computer, .card):lang(ko) {

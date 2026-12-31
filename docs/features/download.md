@@ -64,7 +64,8 @@ reduced motion, shows the new page at once.
   the page under it (`lib/phone/story.ts`): the receipt is pulled out of its
   machine, what was left out burns amber, and the slip flies to a computer and
   turns over into the app's own report. The slip's first item comes out by
-  itself; everything after follows the finger both ways, the page's scroll is
+  itself; everything after follows the finger both ways, and as evenly as the finger
+  moves: it sets how much paper is out, not the printer's clock. The page's scroll is
   never caught, and nothing is drawn while it rests. A button stays under the
   thumb: on a phone or tablet *Share link* opens the system's share sheet with the
   address of the page it is on, copies it where there is none, as inside many chat
@@ -98,7 +99,16 @@ reduced motion, shows the new page at once.
   the system it needs, that Apple notarized the Mac app and that it adds a login
   item, that the Windows beta is unsigned and may be stopped, that its tasks and chats are not yet tried with
   the real Claude Code or Codex, and that the AppImage needs libfuse2.
-- **The three steps** end at a started task: install, open a Git repository with
+- **What a shared link and a search engine get** (`src/app/routes/-site/`,
+  `src/shared/lib/public-pages/`): `/download` and `/overview` each have a card of
+  their own per language, `public/og/<page>-<locale>.png`, the lit receipt and the
+  app's window with the report in front; every other page shares
+  `public/og/<locale>.png`. `pnpm og:build` takes all of them from the built site,
+  in the page's own words. The JSON-LD names every file and system of the release
+  facts, and `llms.txt` lists the same files with their sizes.
+- **The three steps** stand beside the app at the place where the last one ends: a
+  task is written and *Start* waits (`NextSteps.tsx`; on a phone the picture is under
+  them). They end at a started task: install, open a Git repository with
   **Browse** (not the Code card, which makes a map), and open a new worktree in Work. The
   first is the visitor's system's and names it. *What differs on each computer*
   is a table: six rows that decide whether to install Atlas on a system, with how a

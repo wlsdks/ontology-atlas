@@ -14,3 +14,6 @@ export const easeOut = (k: number): number => 1 - (1 - k) ** 3;
 export const easeOutLong = (k: number): number => 1 - (1 - k) ** 5;
 
 export const smooth = (k: number): number => k * k * (3 - 2 * k);
+
+/** What `smooth` was given for this answer. */
+export const unsmooth = (share: number): number => 0.5 - Math.sin(Math.asin(1 - 2 * share) / 3);

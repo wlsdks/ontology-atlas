@@ -66,6 +66,7 @@ export async function loadGuideChapter({
     path: guideCanonicalPath(page),
     title: isEntry && segment === undefined ? read('metadata', 'pages.guide') : `${headline} · ${read('metadata', 'pages.guide')}`,
     description,
+    cardAlt: read('metadata', 'cards.site'),
   });
   const resolved = resolveMetadata(
     {

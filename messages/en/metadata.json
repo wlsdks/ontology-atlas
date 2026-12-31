@@ -2,6 +2,12 @@
   "siteName": "Ontology Atlas",
   "siteTagline": "“Done,” says your agent. “Here’s what I left out.”",
   "homeTitle": "Ontology Atlas: a desktop app for work you hand to AI agents",
+  "downloadTitle": "Download Ontology Atlas for Mac, Windows and Linux",
+  "cards": {
+    "site": "The words “All done.” whose shadow says “Order history is not fixed.”",
+    "download": "A till receipt of an AI agent's work: left out 1, order history is not fixed.",
+    "overview": "Ontology Atlas with an example shop: a finished task and the agent's report of what it left out."
+  },
   "brandReading": "Ontology Atlas",
   "keywords": "AI agents, coding agents, Claude Code, Codex, agentic development environment, ADE, git worktree, MCP server, Markdown map, codebase ontology, knowledge graph, forward deployed engineer, ontology",
   "pages": {

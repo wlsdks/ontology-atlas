@@ -33,6 +33,7 @@
     "missingEarlier": "지난 파일은 <releases>GitHub 릴리스</releases>에 있어요.",
     "next": {
       "title": "받은 다음",
+      "pictureAlt": "예시 쇼핑몰을 연 Atlas. ‘무료 배송 버그 고쳐 줘’라는 할 일이 한 문장으로 적혀 있고 ‘시작’ 버튼이 있어요.",
       "mac": {
         "title": "Mac: 응용 프로그램으로 옮겨요",
         "text": ".dmg를 열고 앱을 응용 프로그램 폴더로 끌어다 놓으세요."

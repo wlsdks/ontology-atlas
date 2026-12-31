@@ -57,7 +57,7 @@ export const VOCABULARY = {
         { term: '래칫', tolerated: [] },
         { term: '게이트', tolerated: [] },
         { term: '계약', not: /계약서/, tolerated: [] },
-        { term: '영수증', not: /현금영수증/, tolerated: ['download.openings.receipt.title', 'download.phone.title'] },
+        { term: '영수증', not: /현금영수증/, tolerated: ['download.openings.receipt.title', 'download.phone.title', 'metadata.cards.download'] },
         { term: '위반', tolerated: [] },
         { term: '미분류 의존', tolerated: [] },
         { term: '원소', tolerated: [] },
