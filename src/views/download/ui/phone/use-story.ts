@@ -118,6 +118,7 @@ function tell(scene: ReceiptScene, parts: StoryParts) {
   scene.steady();
   const restsOut = scene.outAt(scene.restsMs);
   // Both pictures come into view with the finger on the glass; drawn then for the first time, they held it up.
+  // eslint-disable-next-line no-restricted-syntax -- a picture that is not decoded early only comes a frame later
   for (const picture of place.querySelectorAll('img')) void picture.decode().catch(() => {});
   let alone = 0;
   const follower = followScroll(section, {

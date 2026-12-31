@@ -12,6 +12,7 @@ const head: ScreenHead = {
   title: { namespace: 'metadata', key: 'homeTitle' },
   description: { namespace: 'metadata', key: 'descriptions.home' },
   absoluteTitle: true,
+  card: 'overview',
 };
 
 /** The website's home: what Atlas does, with the visitor's file one press away. */

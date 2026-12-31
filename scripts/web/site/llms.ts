@@ -1,10 +1,20 @@
 import nav from '../../../messages/en/gatewayNav.json';
 import { SITE_URL } from '@/shared/config';
+import { formatAssetSize, RELEASE_FILES, type ReleaseFiles } from '@/views/download';
 import { GUIDE_PAGES, guideCanonicalPath } from '@/views/gateway-doc';
 
 import { readVaultDoc } from './read-vault-doc';
 
 const REPO = 'https://github.com/wlsdks/ontology-atlas';
+
+const FILE_FOR = { dmg: 'macOS 14 or later, Apple Silicon', exe: 'Windows 10 or later, x64 (beta)', deb: 'Ubuntu and Debian, x64', rpm: 'Fedora, x64', appimage: 'other Linux distributions, x64' } as const;
+
+/** Which file is for whom, from the same facts the download page shows, so an answer never names an old version. */
+function filesOf(release: ReleaseFiles): string {
+  if (!release.published) return '';
+  const files = release.files.map((file) => `- [${FILE_FOR[file.format]}](${file.downloadUrl}): ${formatAssetSize(file.sizeBytes)}`);
+  return `## Files of ${release.tag}${release.publishedAt ? `, released ${release.publishedAt.slice(0, 10)}` : ''}\n\n${files.join('\n')}\n\n`;
+}
 
 /** The summary an answer engine reads first. Every claim here is one the visible pages already make. */
 export function llmsTxt(): string {
@@ -29,7 +39,7 @@ export function llmsTxt(): string {
 - [Download](${SITE_URL}/en/download/): each file of the latest release, its SHA-256 and how to check it
 - [Changelog](${SITE_URL}/en/changelog/)
 
-## Guide
+${filesOf(RELEASE_FILES)}## Guide
 
 ${guide}
 

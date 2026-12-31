@@ -2,6 +2,12 @@
   "siteName": "Ontology Atlas",
   "siteTagline": "「終わりました」とエージェント。「やり残しはこれです」",
   "homeTitle": "Ontology Atlas: AIエージェントに任せた仕事のためのデスクトップアプリ",
+  "downloadTitle": "Ontology Atlasをダウンロード：Mac、Windows、Linux",
+  "cards": {
+    "site": "「できました。」という文字の影に「注文履歴は直していません。」と書かれている絵。",
+    "download": "AIエージェントの仕事を書いたレシート。やり残し1件、注文履歴の画面は未修正。",
+    "overview": "例のショップを開いたOntology Atlasの画面。終わった作業と、やり残しを書いたエージェントの報告が見える。"
+  },
   "brandReading": "オントロジー・アトラス",
   "keywords": "AIエージェント、コーディングエージェント、Claude Code、Codex、エージェント開発環境、ADE、git worktree、MCPサーバー、Markdownマップ、コードベースオントロジー、ナレッジグラフ、FDE、オントロジー",
   "pages": {

@@ -33,6 +33,7 @@
     "missingEarlier": "以前のファイルは<releases>GitHubリリース</releases>にあります。",
     "next": {
       "title": "ダウンロードしたら",
+      "pictureAlt": "例のショップを開いたAtlas（英語版）。無料配送のバグを直すという作業が一文で書かれ、Startボタンがあります。",
       "mac": {
         "title": "Mac：「アプリケーション」へ移す",
         "text": ".dmgを開き、アプリを「アプリケーション」へドラッグしてください。"

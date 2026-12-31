@@ -35,7 +35,7 @@ export interface PageMetadata {
     card: 'summary_large_image';
     title: string;
     description: string;
-    images?: string[];
+    images?: MetadataImage[];
   };
 }
 
@@ -52,8 +52,10 @@ export interface PageMetadataInput {
   path: string;
   title: string;
   description: string;
-  /** Only when the page has its own OG image; otherwise the locale's site card is used. */
-  ogImage?: string;
+  /** The page's own link-preview card, for one that has it; otherwise the locale's site card is used. */
+  card?: OwnCard;
+  /** What the card shows, for a person who cannot see it. */
+  cardAlt?: string;
   absoluteTitle?: boolean;
   /**
    * A page whose exported HTML holds no content a search engine can use (the vault fills it in the
@@ -69,19 +71,22 @@ export interface PageMetadataInput {
   contentLocales?: readonly string[];
 }
 
-/** The locale's site card (`pnpm og:build`), or the English one for a locale outside the routes. */
-export function siteOgImagePath(locale: string, locales: readonly string[] = routing.locales): string {
-  return locales.includes(locale) ? `/og/${locale}.png` : '/og-image.png';
+/** The pages with a card of their own (`pnpm og:build`); it shows what the page opens on. */
+export const OWN_CARDS = ['download', 'overview'] as const;
+export type OwnCard = (typeof OWN_CARDS)[number];
+
+/** A page's own card, else the locale's site card, or the English one for a locale outside the routes. */
+export function ogImagePath(locale: string, card?: OwnCard, locales: readonly string[] = routing.locales): string {
+  if (!locales.includes(locale)) return '/og-image.png';
+  return card ? `/og/${card}-${locale}.png` : `/og/${locale}.png`;
 }
 
 /**
  * Every page carries its social card explicitly, because the site's page merge (`resolveMetadata`)
- * replaces a whole top-level `openGraph`/`twitter` key rather than merging inside it. A routed locale
- * gets its own card (`pnpm og:build`); anything else falls back to the English site card.
+ * replaces a whole top-level `openGraph`/`twitter` key rather than merging inside it.
  */
-function siteOgImage(locale: string, locales: readonly string[]) {
-  const url = siteOgImagePath(locale, locales);
-  return { url, width: 1200, height: 630, alt: 'Ontology Atlas' };
+function ogImage(url: string, alt = 'Ontology Atlas') {
+  return { url, width: 1200, height: 630, alt };
 }
 
 export interface PageMetadataLocales {
@@ -120,7 +125,8 @@ export function buildPageMetadata(
     path,
     title,
     description,
-    ogImage,
+    card,
+    cardAlt,
     absoluteTitle,
     noindex = false,
     contentLocales,
@@ -138,7 +144,7 @@ export function buildPageMetadata(
     'x-default': absolute(ownLocales.includes(registry.defaultLocale) ? registry.defaultLocale : ownLocales[0]!, path),
   };
   for (const l of ownLocales) languages[registry.meta[l]?.hreflang ?? l] = absolute(l, path);
-  const siteImage = siteOgImage(locale, registry.locales);
+  const image = ogImage(ogImagePath(locale, card, registry.locales), cardAlt);
   const declaresCluster = !noindex && hasOwnContent;
   const alternateLocales = declaresCluster ? ownLocales.filter((l) => l !== locale).map(ogLocaleOf) : [];
 
@@ -156,13 +162,13 @@ export function buildPageMetadata(
       description: summary,
       locale: ogLocaleOf(locale),
       ...(alternateLocales.length > 0 ? { alternateLocale: alternateLocales } : {}),
-      images: [ogImage ? { url: ogImage } : siteImage],
+      images: [image],
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description: summary,
-      images: [ogImage ?? siteImage.url],
+      images: [image],
     },
   };
 }

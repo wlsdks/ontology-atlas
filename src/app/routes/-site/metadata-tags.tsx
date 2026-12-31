@@ -26,21 +26,19 @@ function titleText(title: PageMetadata['title']): string | undefined {
   return title !== undefined && 'absolute' in title ? title.absolute : undefined;
 }
 
-function imageEntries(prefix: 'og', images: OpenGraph['images']): Entry[];
-function imageEntries(prefix: 'twitter', images: Twitter['images']): Entry[];
+/** X reads a card's words under its own name and its size from the picture. */
+const IMAGE_DETAILS = { og: ['width', 'height', 'alt'], twitter: ['alt'] } as const;
+
 function imageEntries(prefix: 'og' | 'twitter', images: OpenGraph['images'] | Twitter['images']): Entry[] {
-  return (images ?? []).flatMap((image, index): Entry[] => {
-    const source = typeof image === 'string' ? { url: image } : image;
+  return (images ?? []).flatMap((source, index): Entry[] => {
     const field = prefix === 'og' ? 'property' : 'name';
     const name = prefix === 'og' ? 'og:image' : 'twitter:image';
     const entries: Entry[] = [[`${name}-${index}`, <meta key={`${name}-${index}`} {...{ [field]: name }} content={absolute(source.url)} />]];
-    if (prefix === 'og' && 'width' in source) {
-      for (const detail of ['width', 'height', 'alt'] as const) {
-        const value = source[detail];
-        if (value === undefined) continue;
-        const key = `${name}:${detail}-${index}`;
-        entries.push([key, <meta key={key} property={`${name}:${detail}`} content={String(value)} />]);
-      }
+    for (const detail of IMAGE_DETAILS[prefix]) {
+      const value = source[detail];
+      if (value === undefined) continue;
+      const key = `${name}:${detail}-${index}`;
+      entries.push([key, <meta key={key} {...{ [field]: `${name}:${detail}` }} content={String(value)} />]);
     }
     return entries;
   });

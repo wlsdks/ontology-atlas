@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { routing } from '@/i18n/routing';
-import { buildPageMetadata, fitMetaDescription, META_DESCRIPTION_MAX, type PageMetadataLocales } from './page-metadata';
+import { buildPageMetadata, fitMetaDescription, META_DESCRIPTION_MAX, ogImagePath, OWN_CARDS, type PageMetadataLocales } from './page-metadata';
 
 // The page merge replaces the whole top-level openGraph/twitter key, so every card
 // fact must be explicit in what the builder returns.
@@ -23,26 +23,25 @@ describe('buildPageMetadata', () => {
         { url: `/og/${locale}.png`, width: 1200, height: 630, alt: 'Ontology Atlas' },
       ]);
       expect(og.siteName).toBe('Ontology Atlas');
-      expect((meta.twitter as { images: string[] }).images).toEqual([`/og/${locale}.png`]);
+      expect(meta.twitter.images).toEqual(og.images);
     },
   );
 
-  it.each([...routing.locales])('ships the %s card the metadata points at', (locale) => {
-    expect(existsSync(path.join(process.cwd(), 'public', 'og', `${locale}.png`))).toBe(true);
+  it.each([...routing.locales])('ships every %s card the metadata points at', (locale) => {
+    for (const card of [undefined, ...OWN_CARDS]) expect(existsSync(path.join(process.cwd(), 'public', ogImagePath(locale, card))), card).toBe(true);
   });
 
   it('falls back to the English site card for a locale outside the registry', () => {
     const meta = buildPageMetadata({ ...base, locale: 'fr' });
     expect((meta.openGraph as { images: { url: string }[] }).images[0].url).toBe('/og-image.png');
-    expect((meta.twitter as { images: string[] }).images).toEqual(['/og-image.png']);
+    expect(meta.twitter.images![0]!.url).toBe('/og-image.png');
   });
 
-  it('a page-specific OG image wins on both card families', () => {
-    const meta = buildPageMetadata({ ...base, ogImage: '/download-og.png' });
-    expect((meta.openGraph as { images: unknown[] }).images).toEqual([
-      { url: '/download-og.png' },
-    ]);
-    expect((meta.twitter as { images: string[] }).images).toEqual(['/download-og.png']);
+  it('a page with its own card shows it on both card families, with its size and what it shows', () => {
+    const meta = buildPageMetadata({ ...base, card: 'download', cardAlt: 'A receipt' });
+    const own = [{ url: '/og/download-en.png', width: 1200, height: 630, alt: 'A receipt' }];
+    expect(meta.openGraph.images).toEqual(own);
+    expect(meta.twitter.images).toEqual(own);
   });
 
   it('maps the router locale to a full og:locale territory tag', () => {

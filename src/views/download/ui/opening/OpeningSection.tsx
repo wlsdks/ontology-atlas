@@ -48,7 +48,8 @@ export function OpeningSection({ children, terms }: { children: ReactNode; terms
         <h1 id={TITLE_ID}>
           {OPENINGS.map((name) => (
             <span key={name} data-only={name} className={styles.only}>
-              {t(`openings.${name}.title`)}
+              {/* The space keeps the four sentences apart for whoever reads the page without its styles. */}
+              {t(`openings.${name}.title`)}{' '}
             </span>
           ))}
         </h1>

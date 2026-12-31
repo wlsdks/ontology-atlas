@@ -2,6 +2,12 @@
   "siteName": "Ontology Atlas",
   "siteTagline": "에이전트가 다 했대요. 빼놓은 일도 직접 적었어요.",
   "homeTitle": "Ontology Atlas: AI 에이전트에게 맡긴 일을 위한 데스크톱 앱",
+  "downloadTitle": "Ontology Atlas 다운로드: Mac, Windows, Linux",
+  "cards": {
+    "site": "‘다 했어요.’라는 글자의 그림자에 ‘주문 내역 화면은 안 고쳤어요.’라고 쓰여 있어요.",
+    "download": "AI 에이전트가 한 일이 적힌 영수증. 빼놓은 일 1, 주문 내역 화면은 안 고쳤어요.",
+    "overview": "예시 쇼핑몰을 연 Ontology Atlas 화면. 끝난 작업과, 빼놓은 일을 적은 에이전트의 보고가 보여요."
+  },
   "brandReading": "온톨로지 아틀라스",
   "keywords": "AI 에이전트, 코딩 에이전트, Claude Code, Codex, 에이전트 개발 환경, ADE, git worktree, MCP 서버, 마크다운 지도, 코드베이스 온톨로지, 지식 그래프, FDE, 온톨로지",
   "pages": {

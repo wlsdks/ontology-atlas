@@ -2,7 +2,7 @@ import { createTranslator } from 'use-intl';
 
 import type { AppLocale } from '@/i18n/locales';
 import { documentTitle } from '@/shared/lib/public-pages/document-title';
-import { buildPageMetadata, type PageMetadata } from '@/shared/lib/public-pages/page-metadata';
+import { buildPageMetadata, type OwnCard, type PageMetadata } from '@/shared/lib/public-pages/page-metadata';
 import { localeWords, siteMetadata } from '@/shared/lib/public-pages/site-metadata';
 
 
@@ -21,7 +21,7 @@ export interface MessageRef {
  * - `title-only`: a redirect or a transient screen; it inherits the site's card and only names itself.
  */
 export type ScreenHead =
-  | { kind: 'page'; path: string; title: MessageRef; description: MessageRef; absoluteTitle?: boolean; contentLocales?: readonly string[] }
+  | { kind: 'page'; path: string; title: MessageRef; description: MessageRef; absoluteTitle?: boolean; contentLocales?: readonly string[]; card?: OwnCard }
   | { kind: 'card'; path: string; title: MessageRef; description: MessageRef }
   | { kind: 'title-only'; title: MessageRef; description?: MessageRef; follow: boolean };
 
@@ -63,7 +63,8 @@ function screenOwnMetadata(head: ScreenHead, locale: AppLocale, read: ReadMessag
     path: head.path,
     title,
     description: read(head.description.namespace, head.description.key),
-    ...(head.kind === 'card' ? { noindex: true } : { absoluteTitle: head.absoluteTitle, contentLocales: head.contentLocales }),
+    cardAlt: read('metadata', `cards.${(head.kind === 'page' && head.card) || 'site'}`),
+    ...(head.kind === 'card' ? { noindex: true } : { absoluteTitle: head.absoluteTitle, contentLocales: head.contentLocales, card: head.card }),
   });
 }
 

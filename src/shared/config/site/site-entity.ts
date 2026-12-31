@@ -17,7 +17,7 @@ export const SITE_ORGANIZATION_REF = { '@id': SITE_ORGANIZATION_ID } as const;
 export const SITE_WEBSITE_REF = { '@id': SITE_WEBSITE_ID } as const;
 
 const SITE_DESCRIPTION =
-  'Understand what your codebase builds, why it is structured that way, and what a change will affect.';
+  'Ontology Atlas is a desktop app for work you hand to AI agents. Each task runs in its own branch, and the agent\'s own report of what it left out stands above the files it changed.';
 
 export function siteEntityGraph(inLanguage: readonly string[]) {
   const sameAs = [GITHUB_REPO_URL, xProfileUrl(), MAKER_LINKEDIN_URL].filter(
