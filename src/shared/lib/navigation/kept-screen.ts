@@ -40,6 +40,8 @@ export function keepScreen(): KeptScreen | null {
       if (taken.length === 0) return false;
       Object.assign(ground.style, { position: 'fixed', left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`, margin: '0' });
       slot.append(...taken);
+      // The next screen has the same names, and a look-up by one must find it. A drawing refers to its own parts by theirs.
+      for (const named of slot.querySelectorAll('[id]')) if (named instanceof HTMLElement) named.removeAttribute('id');
       ground.append(slot);
       host.replaceChildren(ground);
       // Put back into the page, each entrance would begin anew from nothing.
