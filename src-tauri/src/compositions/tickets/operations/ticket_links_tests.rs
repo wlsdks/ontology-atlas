@@ -111,7 +111,7 @@ fn one_without_a_link_is_alone_and_one_that_is_not_there_has_none() {
     for number in ["T-7", "seven"] {
         assert_eq!(
             links(&shop, number),
-            json!({ "kind": "read", "tickets": [], "goesOn": false })
+            json!({ "kind": "read", "tickets": [], "notLinked": [], "goesOn": false })
         );
     }
 }

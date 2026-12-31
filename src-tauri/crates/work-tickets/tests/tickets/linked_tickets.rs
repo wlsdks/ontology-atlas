@@ -3,7 +3,7 @@
 use std::cell::RefCell;
 use std::time::{Duration, Instant};
 
-use work_tickets::{Found, LONGEST_WALK, Links, MOST_LINKED, Ticket, TicketNumber, linked};
+use work_tickets::{Found, LONGEST_WALK, Links, MOST_LINKED, Ticket, TicketNumber, Under, linked};
 
 use crate::shop::{Shop, asked, number};
 
@@ -36,7 +36,19 @@ fn shop() -> Shop {
     let shop = Shop::new();
     let first = shop.store().begin(&asked("see T-4", &["src/"]));
     first.expect("written");
+    gave(&shop, 300);
     shop
+}
+
+/// Says that every number up to `last` was given, as the store writes it down.
+fn gave(shop: &Shop, last: u32) {
+    let file = shop.store().file_of(number(1)).with_file_name(".last");
+    std::fs::write(file, format!("{last}\n")).expect("written");
+}
+
+fn add_word(shop: &Shop, of: u32, word: &str) {
+    let text = format!("{}- 2026-12-02T00:00:00Z {word}\n", shop.text(of));
+    shop.write(of, &text);
 }
 
 const fn ticket_in(found: &Found) -> Option<&Ticket> {
@@ -53,7 +65,11 @@ fn walked(shop: &Shop, of: u32, until: Instant) -> (Links<Found>, Vec<TicketNumb
     let opened = read(number(of)).expect("it is there");
     let links = linked(number(of), opened, until, ticket_in, |number| {
         asked_for.borrow_mut().push(number);
-        read(number)
+        match read(number) {
+            Some(found) => Under::Here(found),
+            None if store.never_gave(number) => Under::NeverWas,
+            None => Under::Deleted,
+        }
     });
     (links, asked_for.into_inner())
 }
@@ -104,12 +120,75 @@ fn a_line_that_was_opened_again_leads_nowhere() {
     let shop = shop();
     write(&shop, 4, &[], &[9]);
     write(&shop, 9, &["T-4 L1".into()], &[]);
-    shop.write(
-        4,
-        &format!("{}- 2026-12-02T00:00:00Z L1: open again\n", shop.text(4)),
-    );
+    add_word(&shop, 4, "L1: open again");
     let (links, _) = walked(&shop, 4, soon());
     assert_eq!(told(&links), ["T-4 [] []"]);
+}
+
+#[test]
+fn a_line_that_was_taken_back_links_from_neither_side() {
+    for word in ["L1: open again", "L1: T-8", "L1: not needed"] {
+        let shop = shop();
+        write(&shop, 3, &[], &[4]);
+        write(&shop, 4, &["T-3 L1".into()], &[9, 9]);
+        write(&shop, 9, &["T-4 L1".into(), "T-4 L2".into()], &[]);
+        add_word(&shop, 4, word);
+        let (links, _) = walked(&shop, 9, soon());
+        let left = r#"T-4 ["left 2 of 4"] []"#;
+        let chain = [r#"T-3 ["left 1 of 3"] []"#, left, "T-9 [] []"];
+        assert_eq!(told(&links), chain, "{word}");
+
+        write(&shop, 9, &["T-4 L1".into()], &[]);
+        let (links, _) = walked(&shop, 9, soon());
+        assert_eq!(told(&links), ["T-9 [] []"], "{word}");
+        assert_eq!(links.not_linked, [number(4)]);
+    }
+}
+
+#[test]
+fn a_line_that_was_never_settled_still_links() {
+    let shop = shop();
+    write(&shop, 4, &[], &[9]);
+    let text = shop.text(4);
+    let (unsettled, _) = text.split_once("## Settled").expect("it is there");
+    shop.write(4, unsettled);
+    write(&shop, 9, &["T-4 L1".into()], &[]);
+    let (links, _) = walked(&shop, 9, soon());
+    assert_eq!(told(&links), [r#"T-4 ["left 1 of 4"] []"#, "T-9 [] []"]);
+}
+
+#[test]
+fn one_whose_line_was_taken_back_is_followed_once_another_line_links_it() {
+    let shop = shop();
+    // `L1` was T-9's and was taken back; `L2` is T-6's, which T-9 comes to later.
+    write(&shop, 5, &["T-1 L1".into()], &[9, 6]);
+    add_word(&shop, 5, "L1: open again");
+    write(&shop, 6, &["T-5 L2".into()], &[7]);
+    write(&shop, 7, &["T-6 L1".into()], &[9]);
+    write(&shop, 9, &["T-7 L1".into(), "T-5 L1".into()], &[]);
+    write(&shop, 1, &[], &[5]);
+    let (links, _) = walked(&shop, 9, soon());
+    let numbers: Vec<u32> = links.tickets.iter().map(|one| one.number.get()).collect();
+    assert_eq!(numbers, [1, 5, 6, 7, 9]);
+    assert_eq!(links.not_linked, []);
+}
+
+#[test]
+fn a_number_no_ticket_ever_had_is_not_called_deleted() {
+    let shop = shop();
+    gave(&shop, 12);
+    let from = ["T-7 L1".into(), "T-40 L1".into()];
+    write(&shop, 9, &from, &[12, 41]);
+    let (links, _) = walked(&shop, 9, soon());
+    let taken = r#"T-12 deleted [] ["left 1 of 9 from T-9"]"#;
+    assert_eq!(told(&links), ["T-7 deleted [] []", "T-9 [] []", taken]);
+    assert_eq!(links.not_linked, [number(40), number(41)]);
+
+    let last = shop.store().file_of(number(1)).with_file_name(".last");
+    std::fs::remove_file(last).expect("it was there");
+    let (links, _) = walked(&shop, 9, soon());
+    let unknown = "nothing says how far the numbers went";
+    assert_eq!(links.not_linked, [], "{unknown}");
 }
 
 #[test]

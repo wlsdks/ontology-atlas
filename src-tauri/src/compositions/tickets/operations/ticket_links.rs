@@ -2,7 +2,7 @@ use std::convert::Infallible;
 use std::time::{Duration, Instant};
 
 use atlas_contract::{Budget, Fetch, Fetches, Halt, Operation, Subject, Text, wire};
-use work_tickets::{LONGEST_WALK, Linked, Links, TakenUp, Ticket, TicketNumber, linked};
+use work_tickets::{LONGEST_WALK, Linked, Links, TakenUp, Ticket, TicketNumber, Under, linked};
 
 use crate::compositions::tickets::held::Read;
 use crate::compositions::tickets::reads::Reads;
@@ -26,7 +26,9 @@ pub(crate) enum TicketLinksOutput {
     Read {
         /// The lowest number first, the asked one among them, each once; none where that one is not there.
         tickets: Vec<LinkedTicket>,
-        /// The links lead on past those that are told.
+        /// Those a line names that are not linked by it: it was taken back, or no such ticket ever was.
+        not_linked: Vec<String>,
+        /// Not every ticket that a line names was read, so there may be more.
         goes_on: bool,
     },
     Unread {
@@ -80,6 +82,7 @@ impl Fetches<TicketLinks> for Reads {
     ) -> Result<TicketLinksOutput, Halt<Infallible>> {
         let none = Links {
             tickets: Vec::new(),
+            not_linked: Vec::new(),
             goes_on: false,
         };
         let number = TicketNumber::parse(input.number.as_str());
@@ -89,12 +92,19 @@ impl Fetches<TicketLinks> for Reads {
             let opened = number.and_then(|number| Some((number, read(number)?)));
             let links = opened.map_or(none, |(number, opened)| {
                 let until = Instant::now() + LONGEST_WALK;
-                linked(number, opened, until, ticket_in, read)
+                linked(number, opened, until, ticket_in, |number| {
+                    match read(number) {
+                        Some(read) => Under::Here(read),
+                        None if asked.store.never_gave(number) => Under::NeverWas,
+                        None => Under::Deleted,
+                    }
+                })
             });
             let row =
                 |ticket: &Ticket| row_of(ticket, present.stands(ticket, talks), None, Vec::new());
             TicketLinksOutput::Read {
                 goes_on: links.goes_on,
+                not_linked: links.not_linked.iter().map(ToString::to_string).collect(),
                 tickets: links
                     .tickets
                     .into_iter()

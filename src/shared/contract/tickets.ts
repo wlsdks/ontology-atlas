@@ -394,7 +394,11 @@ export type TicketLinksOutput = { "kind": "read",
  */
 tickets: Array<LinkedTicket>,
 /**
- * The links lead on past those that are told.
+ * Those a line names that are not linked by it: it was taken back, or no such ticket ever was.
+ */
+notLinked: Array<string>,
+/**
+ * Not every ticket that a line names was read, so there may be more.
  */
 goesOn: boolean, } | { "kind": "unread", why: TicketsUnread, };
 

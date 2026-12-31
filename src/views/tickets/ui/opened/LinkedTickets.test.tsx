@@ -27,7 +27,7 @@ beforeEach(() => {
 });
 
 const linked = (number: string, patch: Partial<LinkedTicket> = {}): LinkedTicket => ({ number, read: { kind: 'ticket', row: rowOf(number) }, left: [], tookUp: [], ...patch });
-const read = (...tickets: LinkedTicket[]): TicketLinksOutput => ({ kind: 'read', tickets, goesOn: false });
+const read = (...tickets: LinkedTicket[]): TicketLinksOutput => ({ kind: 'read', tickets, notLinked: [], goesOn: false });
 const madeOf = (...numbers: string[]): OpenedTicket => openedOf({ row: rowOf('T-50'), from: numbers.map((ticket) => ({ ticket, line: 'L1', text: `left by ${ticket}` })) });
 const linesOf = (number: string) => document.querySelector(`[data-linked="${number}"]`)?.textContent;
 

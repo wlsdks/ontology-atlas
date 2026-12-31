@@ -1,7 +1,7 @@
 import type { LinkedTicket, OpenedTicket } from '@/shared/contract/tickets';
 import type { TicketLinks } from '@/shared/lib/tickets/use-linked-tickets';
 
-/** A ticket of the line of work. Without `read` only its number is known yet: the opened ticket names it. */
+/** A ticket of the line of work. Without `read` only its number is known: the opened ticket names it. */
 export type LinkedRow = Omit<LinkedTicket, 'read'> & Partial<Pick<LinkedTicket, 'read'>>;
 
 export interface LinkedRows {
@@ -29,11 +29,14 @@ function named({ row, from, left }: OpenedTicket): Map<string, LinkedRow> {
 
 /**
  * The tickets on both sides of `ticket`, the lowest number first. What it names itself stands there before `links`
- * are read, and also where those stopped before they came to it.
+ * are read, and also where those stopped before they came to it. One they came to and found not linked goes.
  */
-export function linkedRows(ticket: OpenedTicket, links: TicketLinks | null): LinkedRows {
+export function linkedRows(ticket: OpenedTicket, links: TicketLinks | 'unread' | null): LinkedRows {
   const rows = named(ticket);
-  for (const linked of links?.tickets ?? []) rows.set(linked.number, linked);
+  if (links !== null && links !== 'unread') {
+    for (const linked of links.tickets) rows.set(linked.number, linked);
+    for (const number of links.notLinked) rows.delete(number);
+  }
   rows.delete(ticket.row.number);
   const own = orderOf(ticket.row.number);
   const all = [...rows.values()].sort((one, other) => orderOf(one.number) - orderOf(other.number));

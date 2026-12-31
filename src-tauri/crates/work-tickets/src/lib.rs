@@ -30,7 +30,7 @@ pub use form::{
     Taker,
 };
 pub use git_now::{GitNow, Landing};
-pub use links::{LONGEST_WALK, Linked, Links, MOST_LINKED, TakenUp, linked};
+pub use links::{LONGEST_WALK, Linked, Links, MOST_LINKED, TakenUp, Under, linked};
 pub use overlap::{SharesPlaces, may_change_the_same};
 pub use scope::{Scope, shared_places};
 pub use state::{AgentNow, GitSays, TicketState, state};

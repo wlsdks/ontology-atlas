@@ -40,7 +40,7 @@ export function countedOver(planted: PlantedTickets, files: Readonly<Record<stri
 const MOST_LINKED = 40;
 
 /** What `ticket_links` answers over `opened`: the lines one ticket left and another took up, both ways. */
-function linksOver(opened: PlantedTickets["opened"], number: string): { tickets: LinkedTicket[]; goesOn: boolean } {
+function linksOver(opened: PlantedTickets["opened"], number: string): { tickets: LinkedTicket[]; notLinked: string[]; goesOn: boolean } {
   const readOf = (of: string): RowRead | null => {
     const read = opened[of];
     if (read?.kind === "open") return { kind: "ticket", row: read.ticket.row };
@@ -68,7 +68,7 @@ function linksOver(opened: PlantedTickets["opened"], number: string): { tickets:
     if (way !== "on") for (const { ticket, text } of read.ticket.from) { const before = meet(ticket, "back"); if (text !== null) before?.left.push(text); }
     if (way !== "back") for (const { settled, text } of read.ticket.left) if (settled?.kind === "by-ticket") meet(settled.ticket, "on")?.tookUp.push({ from: of, text });
   }
-  return { tickets: [...met.values()].sort((one, other) => Number(one.number.slice(2)) - Number(other.number.slice(2))), goesOn };
+  return { tickets: [...met.values()].sort((one, other) => Number(one.number.slice(2)) - Number(other.number.slice(2))), notLinked: [], goesOn };
 }
 
 const numberOf = (read: RowRead) => (read.kind === "ticket" ? read.row.number : read.number);

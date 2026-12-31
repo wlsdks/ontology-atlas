@@ -19,7 +19,13 @@ it('names what the ticket says itself until the links are read, by number and no
 
 it('keeps a line of its own past the ones that were read', () => {
   const ticket = openedOf({ row: rowOf('T-50'), from: [from('T-9', 'one'), from('T-10', 'two')] });
-  const { before, after } = linkedRows(ticket, { kind: 'read', goesOn: true, tickets: [told('T-10', { left: ['two'] }), told('T-50')] });
+  const { before, after } = linkedRows(ticket, { kind: 'read', goesOn: true, notLinked: [], tickets: [told('T-10', { left: ['two'] }), told('T-50')] });
   expect(before).toEqual([{ number: 'T-9', left: ['one'], tookUp: [] }, told('T-10', { left: ['two'] })]);
   expect(after).toEqual([]);
+});
+
+it('drops what it names itself once the links say that the line was taken back', () => {
+  const ticket = openedOf({ row: rowOf('T-50'), from: [from('T-9', 'one'), from('T-10', 'two')] });
+  const { before } = linkedRows(ticket, { kind: 'read', goesOn: false, notLinked: ['T-9'], tickets: [told('T-10', { left: ['two'] }), told('T-50')] });
+  expect(before.map(({ number }) => number)).toEqual(['T-10']);
 });
