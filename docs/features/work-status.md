@@ -364,6 +364,9 @@ on the right, under
   terminal.
 - **What opens first** is who waits longest, else the task last in front, also
   after a restart.
+- **What was refused stays refused.** A step the person said no to, in Atlas or in the terminal, reads refused also once
+  Atlas was opened again, with the reason they gave in Atlas. Atlas knows it by the words it hands the agent with a refusal and by Claude
+  Code's own for a No in its terminal. A step that was allowed does not say who allowed it.
 - **A task's name** is the first sentence of its message, without its period and
   at most 80 characters, the same after a restart.
 - **A disk that runs short** is told in the bar at the foot of the window; a press opens

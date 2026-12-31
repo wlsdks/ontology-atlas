@@ -107,6 +107,13 @@ impl RuleFiles {
         having.map(|file| file.name.clone()).collect()
     }
 
+    /// The lines around the rule in the first file that has it, as they stand there.
+    pub(super) fn lines_there(&self) -> Option<String> {
+        self.files
+            .iter()
+            .find_map(|file| part_that_tells(file.text()))
+    }
+
     /// The rule goes only to a file that is still to be made.
     pub(super) fn is_new(&self) -> bool {
         let mut missing = self.missing().peekable();
@@ -152,6 +159,34 @@ impl RuleFiles {
             Err(error) => Err(not_saved(&error)),
         }
     }
+}
+
+/// The most lines of the rule that are shown where a project has it in its own words.
+const LINES_SHOWN: usize = 12;
+
+/// What stands between the two empty lines around the first line that names the tool; of a longer part the
+/// lines from that one on.
+fn part_that_tells(text: &str) -> Option<String> {
+    let lines: Vec<&str> = text.lines().map(str::trim_end).collect();
+    let at = lines.iter().position(|line| line.contains(TOLD_BY))?;
+    let (before, after) = lines.split_at(at);
+    let begins = before.iter().rposition(|line| line.is_empty());
+    let begins = begins.map_or(0, |empty| empty + 1);
+    let ends = after.iter().position(|line| line.is_empty());
+    let ends = ends.map_or(lines.len(), |empty| at + empty);
+    let begins = if at - begins < LINES_SHOWN {
+        begins
+    } else {
+        at
+    };
+    let part = lines.get(begins..ends)?;
+    Some(
+        part.iter()
+            .take(LINES_SHOWN)
+            .copied()
+            .collect::<Vec<_>>()
+            .join("\n"),
+    )
 }
 
 fn not_saved(error: &dyn std::fmt::Display) -> NotAdded {

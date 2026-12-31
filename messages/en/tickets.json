@@ -243,7 +243,15 @@
     "adding": "Adding…",
     "added": "The rule is in {file}",
     "write": "Write one yourself",
-    "already": "The rule is in <file></file> already. A ticket appears here when an agent starts its next work.",
+    "there": {
+      "title": "The rule is in <file></file> already",
+      "lede": "Agents write a ticket before they change files. What they meant to do and how far they went gathers here.",
+      "text": "The text in the file",
+      "ready": "Start a task, and its first ticket appears here.",
+      "start": "Start a task",
+      "unconnected": "An agent can write tickets only while it is connected to Atlas. No connection was found in this folder.",
+      "connect": "Connect Atlas"
+    },
     "fileUnread": "Atlas could not read <file></file>, so the rule cannot be added from here.",
     "ruleUnread": "Atlas could not read this project’s rules, so the rule cannot be added from here.",
     "without": "{count, plural, one {# branch has} other {# branches have}} work without a ticket.<see></see>",
