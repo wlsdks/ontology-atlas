@@ -28,6 +28,9 @@ export function keepScreen(): KeptScreen | null {
   if (!pane || !frame) return null;
   const { left, top, width, height } = frame.getBoundingClientRect();
   const scrolled = scrolledIn(pane);
+  // Taken at the press: the pane's own classes are the map's once the map is in it.
+  const ground = groundOf(frame);
+  const slot = groundOf(pane);
   const changes = new MutationObserver(() => {});
   changes.observe(pane, { childList: true });
   return {
@@ -35,8 +38,6 @@ export function keepScreen(): KeptScreen | null {
       const taken = changes.takeRecords().flatMap(({ removedNodes }) => [...removedNodes]).filter((node) => !node.isConnected);
       changes.disconnect();
       if (taken.length === 0) return false;
-      const ground = groundOf(frame);
-      const slot = groundOf(pane);
       Object.assign(ground.style, { position: 'fixed', left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`, margin: '0' });
       slot.append(...taken);
       ground.append(slot);
