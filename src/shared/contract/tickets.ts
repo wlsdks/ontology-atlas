@@ -5,6 +5,8 @@ declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
     /** Opens the file of a ticket as text, or shows it in its folder, also one that is damaged. */
     ticket_file_show: { kind: 'cue'; input: TicketFileShowInput; output: null; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-has-one' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-saved' | 'ticket-not-there' };
+    /** The tickets one ticket is linked with, by the lines one left and another took up. */
+    ticket_links: { kind: 'fetch'; input: TicketLinksInput; output: TicketLinksOutput; code: never };
     /** One ticket whole: what was set at its start beside the files that changed, and what was left. */
     ticket_open: { kind: 'fetch'; input: TicketOpenInput; output: TicketOpenOutput; code: never };
     /** The open tickets of a repository and the last finished ones, where each stands, and what keeps being left. */
@@ -162,6 +164,23 @@ alsoLeftBy: Count, };
 export type LeftLine = { ticket: string, line: string, text: string, };
 
 export type LinesChanged = { added: Count, removed: Count, };
+
+/**
+ * One ticket of the line of work that the asked one stands in.
+ */
+export type LinkedTicket = { number: string,
+/**
+ * `null` for a ticket that is deleted.
+ */
+read: RowRead | null,
+/**
+ * What it left that the asked one, or a ticket between the two, took up.
+ */
+left: Array<string>,
+/**
+ * What it took up of the asked one, or of a ticket between the two.
+ */
+tookUp: Array<TookUp>, };
 
 export type MapRead = "read" | "not-asked" | "unread";
 
@@ -358,6 +377,26 @@ repositoryPath: string,
  * `T-214`. The file is found by it, and no path is taken from the page.
  */
 number: string, how: ShowFile, };
+
+export type TicketLinksInput = {
+/**
+ * Any folder of the repository the person opened.
+ */
+repositoryPath: string,
+/**
+ * `T-214`.
+ */
+number: string, };
+
+export type TicketLinksOutput = { "kind": "read",
+/**
+ * The lowest number first, the asked one among them, each once; none where that one is not there.
+ */
+tickets: Array<LinkedTicket>,
+/**
+ * The links lead on past those that are told.
+ */
+goesOn: boolean, } | { "kind": "unread", why: TicketsUnread, };
 
 export type TicketOpenInput = {
 /**
@@ -624,6 +663,12 @@ stamp: TicketsStamp | null, };
  * Why no ticket is told of. The files are as they were.
  */
 export type TicketsUnread = "not-granted" | "no-repository" | "unreadable";
+
+export type TookUp = {
+/**
+ * The ticket that left it.
+ */
+from: string, text: string, };
 
 /**
  * Who can settle it, by the agent's word.

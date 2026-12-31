@@ -51,6 +51,7 @@ function shop(rows: TicketRow[], { rule = RULE, unread = null, opened = {}, grou
       const row = [...listed(), ...older].find((each) => each.number === number);
       return row ? { kind: 'open', ticket: openedOf({ row, asked: row.title, ...opened }) } : { kind: 'gone' };
     },
+    ticket_links: () => ({ kind: 'read', tickets: [], goesOn: false }),
     tickets_search: ({ part }) => {
       if (isAboutUnread) return { kind: 'unread', why: 'unreadable' };
       const numbers = part?.kind === 'concept' ? (about[part.slug] ?? []) : [];

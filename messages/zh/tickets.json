@@ -46,10 +46,19 @@
   },
   "from": {
     "left": "{ticket} 留下的事",
-    "leftBySeveral": "{count} 张工单留下的事",
-    "wrote": "{ticket} 是这样写的",
-    "wroteBySeveral": "{count} 张工单是这样写的",
-    "gone": "这一行已经读不到了"
+    "leftBySeveral": "{count} 张工单留下的事"
+  },
+  "line": {
+    "title": "相关联的工单",
+    "this": "当前工单",
+    "left": "遗留的工作：“<text></text>”",
+    "took": "接手的工作：“<text></text>”",
+    "tookFrom": "从 {ticket} 接手的工作：“<text></text>”",
+    "before": "再显示前面的 {count} 张",
+    "after": "再显示后面的 {count} 张",
+    "deleted": "工单已删除",
+    "unread": "工单无法读取",
+    "goesOn": "还有更多关联的工单，这里只显示最近的 {count} 张。"
   },
   "seeChanges": "查看改动",
   "openInWork": "在工作中打开",

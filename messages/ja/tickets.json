@@ -46,10 +46,19 @@
   },
   "from": {
     "left": "{ticket}に残っていたこと",
-    "leftBySeveral": "チケット{count}枚に残っていたこと",
-    "wrote": "{ticket}にはこう書いてあります",
-    "wroteBySeveral": "チケット{count}枚にはこう書いてあります",
-    "gone": "この行はもう読めません"
+    "leftBySeveral": "チケット{count}枚に残っていたこと"
+  },
+  "line": {
+    "title": "つながりのあるチケット",
+    "this": "いま見ているチケット",
+    "left": "残した作業：「<text></text>」",
+    "took": "引き受けた作業：「<text></text>」",
+    "tookFrom": "{ticket}から引き受けた作業：「<text></text>」",
+    "before": "前のチケットをあと{count}枚表示",
+    "after": "後のチケットをあと{count}枚表示",
+    "deleted": "削除されたチケットです",
+    "unread": "読み込めないチケットです",
+    "goesOn": "チケットはさらに続いています。近い{count}枚だけを表示しています。"
   },
   "seeChanges": "変更内容を見る",
   "openInWork": "作業で開く",

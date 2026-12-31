@@ -76,16 +76,62 @@ test("what a finished ticket left becomes a ticket, or is said not to be needed 
   await expect(page.getByTestId("tickets-left-again-ends")).toContainText("Not tried with a real card");
 });
 
-test("a ticket made from a line that was left says where it came from, and leads back there", async ({ page }) => {
+const linked = (page: Page) => page.getByTestId("ticket-linked");
+/** The numbers of the linked tickets on show, from the first one. */
+const linkedNumbers = (page: Page) => linked(page).locator("[data-linked]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-linked")));
+
+test("a ticket made from a line that was left is linked with the one that left it, and Back returns from there", async ({ page }) => {
   await openTickets(page, "?ticket=T-20");
+  await expect(linked(page)).toHaveCount(0);
   await page.getByTestId("ticket-left-L2").getByRole("button", { name: "Make a ticket" }).click();
+  await expect(linked(page).locator('[data-linked="T-25"]')).toContainText("Took up: “The reason is not in the export yet”");
   await row(page, "T-25").click();
   await expect(opened(page)).toHaveAttribute("data-ticket", "T-25");
-  await expect(opened(page)).toContainText("What T-20 wrote");
-  const from = page.getByTestId("ticket-from");
-  await expect(from).toContainText("The reason is not in the export yet");
-  await from.getByRole("button", { name: "T-20" }).click();
+  await expect(linked(page)).toContainText("Left: “The reason is not in the export yet”");
+  await expect(linked(page).locator('[aria-current="true"]')).toContainText("This ticket");
+  await expect(linked(page).locator('[data-linked="T-20"]')).toContainText("Merged");
+  await linked(page).getByRole("button", { name: "T-20" }).click();
   await expect(opened(page)).toHaveAttribute("data-ticket", "T-20");
+  await expect(page.getByTestId("ticket-standing")).toBeInViewport();
+  await page.goBack();
+  await expect(opened(page)).toHaveAttribute("data-ticket", "T-25");
+});
+
+/** Makes T-20 of one line of each of `many` older tickets, all of them merged. */
+function madeOfMany(planted: PlantedTickets, many: number) {
+  const made = planted.opened["T-20"]!;
+  if (made.kind !== "open") throw new Error("T-20 is planted open");
+  const line = made.ticket.left[0]!;
+  for (let at = 1; at <= many; at += 1) {
+    const number = `T-${at}`;
+    const text = `What ${number} left`;
+    made.ticket.from.push({ ticket: number, line: "L1", text });
+    planted.opened[number] = { kind: "open", ticket: { ...made.ticket, row: { ...made.ticket.row, number, title: `Work of ${number}` }, from: [], left: [{ ...line, text, settled: { kind: "by-ticket", settledAt: new Date().toISOString(), ticket: "T-20" } }] } };
+  }
+}
+
+test("every line a ticket was made of is reached by one press, and nothing moves as they are read", async ({ page }) => {
+  let answer = () => {};
+  const isHeld = new Promise<void>((resolve) => { answer = resolve; });
+  const { fakes } = await openTickets(page, "?ticket=T-24", (planted) => madeOfMany(planted, 14));
+  const links = fakes.ticket_links!;
+  await fakeOperations(page, { ...fakes, ticket_links: async (input) => { await isHeld; return links(input); } });
+  await page.goto("/en/tickets/?ticket=T-20");
+  await expect(linked(page)).toContainText("What T-14 left");
+  await expect(linked(page)).not.toContainText("Work of T-14");
+  const tops = () => opened(page).locator("h1, h2, h3, li").evaluateAll((all) => all.map((each) => Math.round(each.getBoundingClientRect().top)));
+  const before = await tops();
+  expect(before.length).toBeGreaterThan(5);
+  answer();
+  await expect(linked(page)).toContainText("Work of T-14");
+  expect(await tops()).toEqual(before);
+  expect(await linkedNumbers(page)).toEqual(["T-12", "T-13", "T-14", "T-20"]);
+  await linked(page).getByRole("button", { name: "11 more before" }).click();
+  for (let at = 1; at <= 14; at += 1) await expect(linked(page).locator(`[data-linked="T-${at}"]`)).toContainText(`Left: “What T-${at} left”`);
+  // The press stands far down the page, and the ticket it opens begins at its top.
+  await linked(page).getByRole("button", { name: /^T-14/ }).click();
+  await expect(opened(page)).toHaveAttribute("data-ticket", "T-14");
+  await expect(page.getByTestId("ticket-standing")).toBeInViewport();
 });
 
 test("a ticket tears once, as its work is merged before the person's eyes, and nothing on it moves", async ({ page }) => {
