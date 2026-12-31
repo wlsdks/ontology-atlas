@@ -293,6 +293,8 @@ export function HarnessSectionView({
     : null;
 
   const everythingAbsent = categories.every((entry) => entry.absent);
+  /* The lead tells how to read the rows, so it goes where there is none. */
+  const listsNothing = everythingAbsent && tab !== 'checks' && !skipShown;
   const nothingUnderFilter = !everythingAbsent && categories.every((entry) => sizeOf(entry) === 0);
   const groupLines = tab === 'checks' ? null : (
     <InfoHint label={say('info.label')} align="left" className="align-middle">
@@ -318,7 +320,7 @@ export function HarnessSectionView({
         {groupLines}
       </h2>
       {headAction}
-      <p className={cn(LEAD, 'col-span-2')}>{say(`${tab}.lead`)}</p>
+      {listsNothing ? null : <p className={cn(LEAD, 'col-span-2')}>{say(`${tab}.lead`)}</p>}
     </header>
   );
 
@@ -363,7 +365,7 @@ export function HarnessSectionView({
     );
   }
 
-  if (everythingAbsent && tab !== 'checks') {
+  if (listsNothing) {
     return (
       <section data-testid="harness-section" data-harness-section={tab} aria-labelledby={titleId} className={SECTION_FILL}>
         <HarnessPanes columns="single">

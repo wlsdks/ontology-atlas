@@ -35,7 +35,7 @@ export function RecentPage({ recent, isCut, parts, nowMs, scrollKey, isAway, onO
   const head = (
     <header>
       <h1 className="text-balance pt-0.5 text-question leading-question font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t('title')}</h1>
-      <p className="mt-1.5 text-pretty text-body leading-body text-[color:var(--color-text-tertiary)]">{t('lede')}</p>
+      {days.length === 0 ? null : <p className="mt-1.5 text-pretty text-body leading-body text-[color:var(--color-text-tertiary)]">{t('lede')}</p>}
     </header>
   );
   return (
