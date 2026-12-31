@@ -39,7 +39,8 @@ pnpm test:run -t "specific case"     # one test block
 pnpm build:unless-built && PLAYWRIGHT_STATIC=1 pnpm exec playwright test <spec>   # e2e as CI runs it
 ```
 
-No browser spec runs before merge; the suite runs on Linux nightly and at release. A rendered
+Only a change of the website runs browser specs before its merge (the website's own); the suite
+runs on Linux nightly, after an integration branch and at release. A rendered
 change runs the specs `checks:changed` maps, locally, before its pull request.
 Press keys as `ControlOrMeta` or through `tests/e2e/system-keys.ts`, never `Meta`.
 
