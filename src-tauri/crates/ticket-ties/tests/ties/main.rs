@@ -258,7 +258,11 @@ fn a_place_that_cannot_be_kept_costs_the_others_nothing() {
     );
     shop.ticket(2, &["docs/"], Commits::default());
     let first = shop.ties().tickets;
-    let places: Vec<&str> = first[0].first_scope.iter().map(|it| it.text()).collect();
+    let places: Vec<&str> = first[0]
+        .first_scope
+        .iter()
+        .map(work_tickets::Scope::text)
+        .collect();
     assert_eq!(places, ["src/"]);
     let (again, reads) = shop.ties_and_reads();
     assert_eq!((again.tickets, reads), (first, 0));
