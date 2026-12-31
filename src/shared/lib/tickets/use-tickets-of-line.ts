@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import type { AskedMap, PartPlace, TicketsOfLineOutput, TicketsUnread } from '@/shared/contract/tickets';
 import { useLatestRef } from '@/shared/lib/use-latest-ref';
@@ -70,11 +70,13 @@ export function useTicketsOfLine(repositoryPath: string, line: RelationAsked | n
   }, [repositoryPath, key, steadyMap, rows, inTurn, latestLine]);
   useAskedWhileShown(key === null ? null : ask, `${stamp} ${wish.attempt}`);
 
-  const count = kept.read?.rows.length ?? 0;
-  return {
-    read: kept.read,
-    unread: kept.unread,
-    readMore: () => setWish((before) => ({ key, rows: count + 1, attempt: before.attempt })),
-    readAgain: () => setWish((before) => ({ key, rows, attempt: before.attempt + 1 })),
-  };
+  return useMemo(() => {
+    const count = kept.read?.rows.length ?? 0;
+    return {
+      read: kept.read,
+      unread: kept.unread,
+      readMore: () => setWish((before) => ({ key, rows: count + 1, attempt: before.attempt })),
+      readAgain: () => setWish((before) => ({ key, rows, attempt: before.attempt + 1 })),
+    };
+  }, [kept.read, kept.unread, key, rows]);
 }

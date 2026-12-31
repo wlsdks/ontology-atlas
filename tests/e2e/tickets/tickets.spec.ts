@@ -1,7 +1,9 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { fakeOperations } from "../fake-operations";
 import { openTickets } from "./open-tickets";
 import { stepsDone, type Did } from "./shop-tickets";
+import type { PlantedTickets } from "./ticket-fakes";
 
 /** Tickets as a person uses it: what waits comes first, a press writes, and what moves is seen to move. */
 

@@ -187,3 +187,10 @@ words, the limits and the order; it does not decide whether the tab stays.
 - 2026-12-31: first draft, with the product-planner's first plan (the act on the map, what came of it, the rule against parts that go with everything).
 - 2026-12-31: the owner chose all five slices at once. Slices 2 and 4 filled in, 3 and 5 in a second spec; reading ten lines no longer decides whether it is built.
 - 2026-12-31: the product-planner read all of it: a settled line no longer vanishes, a new concept keeps its line, the ticket's own state is named, Back is defined, the groups stand in every state, all parts can be reached.
+- 2026-12-31: an old change is placed on the map of today, and a module that moved with its concept made a false line of ten in ten. Two rules
+  end that. A changed file that is there no more, and that no concept cites, is never outside. A ticket for a concept that changed nothing the
+  concept has today has nothing outside, since the concept may have had other files then. Each concept of a scope is judged by
+  itself, so a change in another place of the scope hides no miss. Both still count in *n*. **The price**: a ticket that
+  truly went wholly elsewhere is not seen, so a figure can be too low. What is left: a concept that gave up some of its files to a place in
+  another folder, while the ticket also changed what it kept, still reads as outside. A ticket with more than 40 places, or one that cannot be
+  read, has no scope. At most a hundred weaker lines are told, with the number of the rest.

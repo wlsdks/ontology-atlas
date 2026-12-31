@@ -14,6 +14,8 @@ const SAYS = cn(LIST_SAYS, 'pb-2.5');
 const ANSWER = 'px-5.25 pt-1.5 text-body-lg leading-body-lg text-[color:var(--color-text-primary)]';
 const MOST_SHOWN = 20;
 
+export const fewSaid = (merged: number, t: ReturnType<typeof useTranslations<'tickets.relations'>>) => (merged > MOST_SHOWN ? t('fewOf', { n: merged }) : t('few', { n: merged }));
+
 type Told = NonNullable<OutsideScope['last']>;
 
 /** What the list at the left says before its lines: what the figures rest on, and what they leave out. */
@@ -32,7 +34,7 @@ export function OutsideHead({ last: { told, map, isMapUnread }, isStale, names }
       {isStale ? <p role="status" className={SAYS}>{all('stale')}</p> : null}
       {isFew ? (
         <>
-          <p className={SAYS}>{merged > MOST_SHOWN ? t('fewOf', { n: merged }) : t('few', { n: merged })}</p>
+          <p className={SAYS}>{fewSaid(merged, t)}</p>
           <p className={SAYS}>{t('counts')}</p>
           {nearest && nearest.tickets > 0 ? <p className={SAYS}>{t('near', { a: names.inSentence(nearest.place), k: nearest.tickets, fewest: fewestTickets })}</p> : null}
         </>

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { IntlProvider } from 'use-intl';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,6 +19,19 @@ import { Relations } from './Relations';
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock('@tauri-apps/api/core', async (original) => ({ ...(await original<object>()), invoke, isTauri: () => true }));
 
+/** The names drawn since it was emptied, one for each time. */
+const drawn = vi.hoisted(() => [] as string[]);
+vi.mock('@/shared/ui/marks/place-name', async (original) => {
+  const marks = await original<typeof import('@/shared/ui/marks/place-name')>();
+  return {
+    ...marks,
+    PlaceName: (props: Parameters<typeof marks.PlaceName>[0]) => {
+      drawn.push(props.name.text);
+      return marks.PlaceName(props);
+    },
+  };
+});
+
 const NOW = Date.parse('2026-12-31T09:00:00.000Z');
 const answers = outsideAnswers(NOW);
 const VAULT = { manifest: { docs: [['checkout', 'Checkout'], ['cart', 'Cart'], ['stock-reservation', 'Stock reservation'], ['coupon-redeem', 'Coupon redeem'], ['faq', 'FAQ']].map(([slug, title]) => ({ slug: `capabilities/${slug}`, title, frontmatter: {} })) } } as unknown as FixedVault;
@@ -32,10 +46,15 @@ beforeEach(() => {
 
 function Tab({ search }: { search: ReturnType<typeof ticketsSearch> }) {
   const words = useTicketWords(NOW);
-  return <Relations root="/shop" map={{ openId: 1, revision: 1, look: 0 }} stamp="s1" keeps={KEEPS} asked={search} words={words} unread={(why) => <p>{`unread ${why}`}</p>} onShow={onShow.now} onOpen={onOpen} onMade={() => {}} onList={onList} onMap={onMap} />;
+  const [stamp, now] = useState('s1');
+  Object.assign(setStamp, { now });
+  return <Relations root="/shop" map={{ openId: 1, revision: 1, look: 0 }} stamp={stamp} keeps={KEEPS} asked={search} words={words} unread={(why) => <p>{`unread ${why}`}</p>} onShow={showNow} onOpen={onOpen} onMade={() => {}} onList={onList} onMap={onMap} />;
 }
 const KEEPS = { groups: [{ about: 'Windows', tickets: 3, lines: [] }] };
+const setStamp: { now: (stamp: string) => void } = { now: () => {} };
 const onShow: { now: (opened: object) => void } = { now: () => {} };
+/** The router is there only after the first drawing. */
+const showNow = (opened: object) => onShow.now(opened);
 
 async function show(answer: TicketsOutsideScopeOutput, opened: { line?: string; part?: string; about?: string } = {}, locale: 'en' | 'ko' = 'en') {
   invoke.mockImplementation(invokeOf({ tickets_outside_scope: () => answer, tickets_of_line: (input) => answerOfLine(NOW, answer, input) }, () => Promise.resolve(null)));
@@ -90,7 +109,7 @@ describe('says the words and figures of the answer', () => {
     expect(list.map((row) => row.dataset.fewRow)).toEqual(['T-20', 'T-19', 'T-18', 'T-17', 'T-16']);
     expect(list[1]!.textContent, 'the places beyond those it names').toContain('+11');
     expect(list[2]!.textContent).toContain('Stayed in scope');
-    expect(list[3]!.textContent).toContain('Commits not found in Git');
+    expect(list[3]!.textContent).toContain('Git could not tell what it changed');
     expect(list[4]!.textContent).toContain('No scope to compare with');
     fireEvent.click(list[1]!);
     expect(onOpen).toHaveBeenCalledWith('T-19');
@@ -155,6 +174,25 @@ it('draws as many amber pieces as tickets changed, and says the same figures', a
     expect(pieces, says).toHaveLength(of <= 42 ? changed : 1);
     unmount();
   }
+});
+
+it.each([
+  ['nothing', {}],
+  ['a line', { line: 'capabilities/coupon-redeem>src/pricing/' }],
+  ['a part', { part: 'src/orders/' }],
+])('draws only the row the pointer comes to and the one it leaves, while %s is open', async (_, opened) => {
+  await show(answers.lines, opened);
+  if ('line' in opened || 'part' in opened) await screen.findByTestId('tickets-of-line');
+  const row = (at: number) => screen.getByRole('button', { name: new RegExp(`^${at}\\. `) });
+  const wire = () => screen.getByTestId('tickets-relations-picture').querySelector('g[data-line="capabilities/checkout>src/mail/"] [data-wire]')!;
+  const thin = wire().getAttribute('stroke-width');
+  drawn.length = 0;
+  fireEvent.pointerEnter(row(1));
+  expect(drawn).toEqual(['Checkout', 'src/mail/']);
+  expect([thin, wire().getAttribute('stroke-width')]).toEqual(['2', '3']);
+  drawn.length = 0;
+  fireEvent.pointerEnter(row(3));
+  expect(drawn).toEqual(['Checkout', 'src/mail/', 'Cart', 'Stock reservation']);
 });
 
 it('leaves out the parts no ticket had as its scope while there are many, and shows all of a few', async () => {
@@ -236,6 +274,49 @@ describe('what is opened', () => {
     await waitFor(() => expect(within(screen.getByTestId('tickets-of-line')).getAllByRole('button')).toHaveLength(5));
   });
 
+  describe('when a new answer comes', () => {
+    const third = () => screen.getByRole('button', { name: /49 of the 62/ });
+    const { standing } = answers.lines as Extract<TicketsOutsideScopeOutput, { kind: 'told' }>;
+    const { lines, weaker, beyond } = standing as Extract<typeof standing, { kind: 'lines' }>;
+    async function opensThenHears(next: Partial<{ lines: typeof lines; weaker: typeof weaker }>) {
+      await show(answers.lines);
+      third().focus();
+      fireEvent.click(third());
+      await screen.findByTestId('tickets-relations-close');
+      const answer = { ...answers.lines, standing: { kind: 'lines', lines, weaker, beyond, ...next } } as TicketsOutsideScopeOutput;
+      invoke.mockImplementation(invokeOf({ tickets_outside_scope: () => answer, tickets_of_line: (input) => answerOfLine(NOW, answer, input) }, () => Promise.resolve(null)));
+      act(() => setStamp.now('s2'));
+    }
+
+    it('keeps the row of an opened line that became a weaker one in sight, and the focus on it', async () => {
+      await opensThenHears({ lines: lines.filter(({ changed }) => changed !== 49), weaker: [lines[2]!, ...weaker] });
+      await waitFor(() => expect(within(screen.getByTestId('tickets-relations-weaker')).getByRole('button', { name: /^49 of the 62/ })).toBeTruthy());
+      expect(document.activeElement).toBe(third());
+    });
+
+    it('leads the focus from an opened line that is gone to the tab', async () => {
+      const tabOfPage = document.body.appendChild(Object.assign(document.createElement('button'), { id: 'tickets-tab-relations' }));
+      await opensThenHears({ lines: lines.filter(({ changed }) => changed !== 49) });
+      await waitFor(() => expect(screen.queryByRole('button', { name: /49 of the 62/ })).toBeNull());
+      expect(document.activeElement).toBe(tabOfPage);
+      tabOfPage.remove();
+    });
+  });
+
+  it('tells how many weaker lines there are beyond those it shows', async () => {
+    const standing = { kind: 'lines' as const, lines: [...LINES], weaker: [WEAKER[0]!], beyond: 1_094 };
+    await show(told(NOW, standing, { parts: partsOf(LINES) }));
+    fireEvent.click(screen.getByText(/1,095/));
+    expect(tab().textContent).toContain('The first 1 are shown.');
+  });
+
+  it.each([true, false])('says that nothing stands out for a part only where all of it was told: %s', async (isJudged) => {
+    const place = folder('src/orders');
+    await show(told(NOW, { kind: 'no-line' }, { parts: [{ place, tickets: 9, lines: 0, isJudged }] }), { part: 'src/orders/' });
+    await screen.findByTestId('tickets-of-line');
+    expect(tab().textContent!.includes(en.tickets.relations.seldom)).toBe(isJudged);
+  });
+
   it('shows no line that is gone', async () => {
     await show(answers.lines, { line: 'capabilities/cart>src/gone/' });
     expect(screen.getByTestId('tickets-relations-parts')).toBeTruthy();
@@ -248,15 +329,20 @@ it('opens a group while the tickets are still read', async () => {
   expect(screen.getByRole('heading', { level: 2, name: 'Windows' })).toBeTruthy();
 });
 
-it('tells a voice what a reading ended with, once', async () => {
+const { few } = answers;
+const manyOfFew = few.kind === 'told' ? { ...few, basis: { ...few.basis, merged: 25 } } : few;
+it.each([
+  ['the lines', answers.lines, '432'],
+  ['more tickets than are listed', manyOfFew, '25'],
+])('tells a voice once that a reading ended with %s', async (_, ended, says) => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   let answer: TicketsOutsideScopeOutput = answers.reading;
   await show(answer);
   invoke.mockImplementation(invokeOf({ tickets_outside_scope: () => answer }, () => Promise.resolve(null)));
   await waitFor(() => expect(tab().textContent).toContain('1,200'));
   expect(screen.getByTestId('tickets-relations-says').textContent).toBe('');
-  answer = answers.lines;
+  answer = ended;
   await act(() => vi.advanceTimersByTimeAsync(600));
-  expect(screen.getByTestId('tickets-relations-says').textContent).toContain('432');
+  expect(screen.getByTestId('tickets-relations-says').textContent).toContain(says);
   vi.useRealTimers();
 });
