@@ -10,7 +10,8 @@ import { navigateWithCrossfade } from '@/shared/lib/navigation/route-crossfade';
 
 import type { ScheduledRun } from '../model/scheduled-run';
 import { turnScreen } from '../model/turn-run';
-import { workRuns, type TurnDoor, type WorkRunDoor } from '../model/work-run-store';
+import type { TurnDoor, WorkRunDoor } from '../model/run-snapshot';
+import { workRuns } from '../model/work-run-store';
 
 export function useCheckDoor() {
   const navigate = useNavigate({ from: '/$locale' });

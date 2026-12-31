@@ -14,7 +14,8 @@ import type { ScheduledRun } from '../model/scheduled-run';
 import { isMeaningActive, type MeaningRun } from '../model/meaning-run';
 import { turnPageDoor, type TurnRun } from '../model/turn-run';
 import { isMappingActive, type MappingRun } from '../model/mapping-run';
-import { workRuns, type SeatRun } from '../model/work-run-store';
+import type { SeatRun } from '../model/run-snapshot';
+import { workRuns } from '../model/work-run-store';
 import { useCheckDoor, useMapConversationDoor, useOpenScheduledRun, useTurnDoor } from './use-run-doors';
 import {
   isSeatRunActive,
