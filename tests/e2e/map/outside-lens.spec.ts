@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { TicketsOutsideScopeInput, TicketsOutsideScopeOutput } from "../../../src/shared/contract/tickets";
 import { installDesktopRailRuntime, storefrontSampleFiles } from "../desktop-rail-arrival-harness";
 import { fakeOperations } from "../fake-operations";
+import { waitForMapStill } from "../settle";
 import { outsideAnswers } from "../tickets/outside-answers";
 import { shopTickets } from "../tickets/shop-tickets";
 import { ticketFakes } from "../tickets/ticket-fakes";
@@ -81,7 +82,7 @@ test("a map without the lens asks nothing of the tickets", async ({ page }) => {
   await page.keyboard.press("Escape");
   await page.mouse.move(700, 500);
   await page.mouse.wheel(0, -200);
-  await page.waitForTimeout(1_500);
+  await waitForMapStill(page, { what: "camera" });
   expect(asked).toEqual([]);
   expect(ofTheLens).toEqual([]);
   expect(await page.evaluate(() => (window.__atlasMap as unknown as { lensLines?: () => unknown }).lensLines?.() ?? null)).toBeNull();

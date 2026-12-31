@@ -349,7 +349,7 @@ fn a_folder_whose_name_is_kept_in_letters_taken_apart_has_its_ticket() {
     planted(&shop, "src/pay/", &[]);
     shop.maps(&[]);
     shop.git("shop", &["config", "core.precomposeunicode", "false"]);
-    // Two letters that Unicode also has as one, `가`.
+    // Two letters that Unicode also has as one, U+AC00.
     let hangul = "api/\u{1100}\u{1161}";
     let change = shop.change(&["src/pay/till.ts", &format!("{hangul}/in.ts")]);
     for number in 60..70 {
