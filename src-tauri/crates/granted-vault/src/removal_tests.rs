@@ -580,3 +580,36 @@ fn what_is_deleted_of_a_folder_is_told_what_stays_with_the_code_its_map_reads() 
     assert_eq!(left, std::slice::from_ref(&code));
     assert_eq!(*stays, [two, code]);
 }
+
+/// Its own row grants the one, and the picked folder around it does not.
+#[test]
+fn a_picked_folder_does_not_hold_what_merely_lies_in_it() {
+    let desk = Desk::new("picked-around");
+    let shop = desk.folder("dev/shop");
+    let dev = desk.folder("dev");
+    desk.granted(&[&shop], &[]);
+    let _launch = desk.launch();
+    let rows = [dev.to_string_lossy().into_owned()];
+    let picked = [dev.clone()];
+    let named = shop.to_string_lossy();
+    for (folders_of_choices, stays) in [(None, vec![dev.clone()]), (Some(&picked[..]), Vec::new())]
+    {
+        let staying = crate::taking_off::Staying {
+            rows: &rows,
+            folders_of_choices,
+            chosen: &[],
+        };
+        let told = std::cell::RefCell::new(None);
+        let forget_history = |leaving: &crate::launch::Leaving| {
+            told.replace(Some(leaving.staying.to_vec()));
+            Ok(())
+        };
+        let known = crate::taking_off::Known::ByItsGrant;
+        crate::taking_off::forget_folder(&named, &staying, known, forget_history, |_| Ok(()))
+            .unwrap();
+        let told = told.into_inner().unwrap();
+        let places: Vec<&PathBuf> = told.iter().filter(|folder| **folder == dev).collect();
+        assert_eq!(places.len(), stays.len(), "{told:?}");
+        assert!(folders_of_choices.is_none() || told.is_empty(), "{told:?}");
+    }
+}

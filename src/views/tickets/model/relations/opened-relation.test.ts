@@ -11,7 +11,7 @@ const cart: PartPlace = { kind: 'concept', concept: 'capabilities/cart' };
 const mail: PartPlace = { kind: 'folder', folder: 'src/mail' };
 const line = (from: PartPlace, to: PartPlace) => ({ from, to, changed: 7, of: 8, work: { kind: 'none' } }) as const;
 const told = (standing: ScopesStand): OutsideScopeTold => ({
-  kind: 'told', standing, parts: [{ place: cart, tickets: 8, lines: 1 }, { place: mail, tickets: 0, lines: 1 }], map: 'read', fewestTickets: 8, isKept: true, calmer: [],
+  kind: 'told', standing, parts: [{ place: cart, tickets: 8, lines: 1, isJudged: true }, { place: mail, tickets: 0, lines: 1, isJudged: true }], map: 'read', fewestTickets: 8, isKept: true, calmer: [],
   basis: { days: 90, merged: 9, compared: 9, withoutScope: 0, needsMap: 0, notReadable: 0, openTickets: 0, lastMergedAt: null },
 });
 const group = (about: string) => ({ about, tickets: 3, lines: [] });

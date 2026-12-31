@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
@@ -30,34 +30,38 @@ interface LineRowsProps {
 }
 
 /** The numbered lines, those with a ticket, and the other weaker ones behind one press. */
-export function LineRows({ numbered, settling, weaker, label, ...rows }: LineRowsProps & { numbered: readonly ListedLine[]; settling: readonly ListedLine[]; weaker: readonly ListedLine[]; label: string }) {
+export function LineRows({ numbered, settling, weaker, beyond, label, opened, pointed, ...rows }: LineRowsProps & { numbered: readonly ListedLine[]; settling: readonly ListedLine[]; weaker: readonly ListedLine[]; beyond: number; label: string }) {
   const t = useTranslations('tickets');
-  const at = weaker.findIndex(({ key }) => key === rows.opened);
+  const at = weaker.findIndex(({ key }) => key === opened);
   const reached = at < 0 ? WEAKER_AT_ONCE : Math.ceil((at + 1) / WEAKER_AT_ONCE) * WEAKER_AT_ONCE;
   const [isOpen, setOpen] = useState(at >= 0);
   const [shown, setShown] = useState(reached);
-  // The row of an opened line is always there to go back to, also where the picture or an address opened it.
-  const [lastOpened, setLastOpened] = useState(rows.opened);
-  if (rows.opened !== lastOpened) {
-    setLastOpened(rows.opened);
+  // The row of an opened line is always there to go back to, also where the picture or an address opened it, or a
+  // new answer made it a weaker one.
+  const openedHere = at >= 0 ? opened : null;
+  const [lastHere, setLastHere] = useState(openedHere);
+  if (openedHere !== lastHere) {
+    setLastHere(openedHere);
     if (at >= 0) {
       setOpen(true);
       setShown(Math.max(shown, reached));
     }
   }
+  const rowOf = (line: ListedLine) => <LineRow key={line.key} line={line} isOpened={line.key === opened} isPointed={line.key === pointed} {...rows} />;
   const hidden = weaker.length - shown;
+  const all = t('relations.weaker', { n: weaker.length + beyond });
   return (
     <>
       <RowList label={label} testId="tickets-relations-lines" className="gap-1 pl-2">
-        {[...numbered, ...settling].map((line) => <LineRow key={line.key} line={line} {...rows} />)}
+        {[...numbered, ...settling].map(rowOf)}
       </RowList>
       {weaker.length > 0 ? (
         <div className="pb-1.5 pt-1">
-          <Fold label={isOpen ? t('whyLess') : t('relations.weaker', { n: weaker.length })} isOpen={isOpen} onToggle={() => setOpen(!isOpen)} className="ml-19.25">
-            <RowList label={t('relations.weaker', { n: weaker.length })} testId="tickets-relations-weaker" className="gap-1 pl-2 pt-1.5">
-              {weaker.slice(0, shown).map((line) => <LineRow key={line.key} line={line} {...rows} />)}
+          <Fold label={isOpen ? t('whyLess') : all} isOpen={isOpen} onToggle={() => setOpen(!isOpen)} className="ml-19.25">
+            <RowList label={all} testId="tickets-relations-weaker" className="gap-1 pl-2 pt-1.5">
+              {weaker.slice(0, shown).map(rowOf)}
             </RowList>
-            {hidden > 0 ? <TextPress className="ml-19.25 mt-1.5" onClick={() => setShown(shown + WEAKER_AT_ONCE)}>{t('whyMore', { count: Math.min(WEAKER_AT_ONCE, hidden) })}</TextPress> : null}
+            {hidden > 0 ? <TextPress className="ml-19.25 mt-1.5" onClick={() => setShown(shown + WEAKER_AT_ONCE)}>{t('whyMore', { count: Math.min(WEAKER_AT_ONCE, hidden) })}</TextPress> : beyond > 0 ? <p className={cn('ml-19.25 mt-1.5 text-body leading-body', TERTIARY)}>{t('relations.weakerMost', { n: weaker.length })}</p> : null}
           </Fold>
         </div>
       ) : null}
@@ -66,24 +70,29 @@ export function LineRows({ numbered, settling, weaker, label, ...rows }: LineRow
 }
 
 /** The lines that a ticket settled and that seldom come up since. */
-export function CalmerRows({ lines, ...rows }: LineRowsProps & { lines: readonly ListedLine[] }) {
+export function CalmerRows({ lines, opened, pointed, ...rows }: LineRowsProps & { lines: readonly ListedLine[] }) {
   const t = useTranslations('tickets.relations');
   return (
     <>
       <GroupHead name={t('calmer')} />
       <p className={cn(LIST_SAYS, 'pb-2.5')}>{t('calmerSays')}</p>
       <RowList label={t('calmer')} testId="tickets-relations-calmer" className="gap-1 pl-2">
-        {lines.map((line) => <LineRow key={line.key} line={line} {...rows} />)}
+        {lines.map((line) => <LineRow key={line.key} line={line} isOpened={line.key === opened} isPointed={line.key === pointed} {...rows} />)}
       </RowList>
     </>
   );
 }
 
-function LineRow({ line, opened, pointed, names, onPress, onPoint }: LineRowsProps & { line: ListedLine }) {
+interface LineRowProps extends Pick<LineRowsProps, 'names' | 'onPress' | 'onPoint'> {
+  line: ListedLine;
+  isOpened: boolean;
+  isPointed: boolean;
+}
+
+const LineRow = memo(function LineRow({ line, isOpened, isPointed, names, onPress, onPoint }: LineRowProps) {
   const t = useTranslations('tickets.relations');
   const { key, number, from, to, changed, of, work } = line;
   const came = names.workSaid(line);
-  const isOpened = key === opened;
   return (
     <li>
       <button
@@ -100,7 +109,7 @@ function LineRow({ line, opened, pointed, names, onPress, onPoint }: LineRowsPro
           areaRowClass(isOpened),
           'grid min-h-16 grid-cols-[3.5rem_minmax(0,1fr)] content-start px-3.25 py-2.75 text-left transition-colors',
           FOCUS,
-          isOpened ? 'text-[color:var(--color-text-primary)]' : cn(SECONDARY, 'hover:bg-[color:var(--color-overlay-1)] active:bg-[color:var(--color-overlay-2)]', pointed === key && 'bg-[color:var(--color-overlay-1)]'),
+          isOpened ? 'text-[color:var(--color-text-primary)]' : cn(SECONDARY, 'hover:bg-[color:var(--color-overlay-1)] active:bg-[color:var(--color-overlay-2)]', isPointed && 'bg-[color:var(--color-overlay-1)]'),
         )}
       >
         <span className="mt-0.75 flex h-4">{number === null ? null : <LineTag number={number} isFilled={isOpened} />}</span>
@@ -121,4 +130,4 @@ function LineRow({ line, opened, pointed, names, onPress, onPoint }: LineRowsPro
       </button>
     </li>
   );
-}
+});

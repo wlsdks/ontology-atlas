@@ -99,31 +99,55 @@ impl Shelf {
     }
 }
 
+/// Whether some build keeps anything of the repository whose Git folder is `shared`. True where nobody can tell.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "Atlas's own cache, and the files of every build in it"
+)]
+pub fn is_kept(cache: &Path, shared: &Path) -> bool {
+    match kept_of(cache, shared) {
+        Err(_) => true,
+        Ok(files) => files.iter().any(|file| file.symlink_metadata().is_ok()),
+    }
+}
+
 /// Deletes what every build kept of the repository whose Git folder is `shared`, which may be gone.
 #[expect(
     clippy::disallowed_methods,
     reason = "Atlas's own cache, and the files of every build in it"
 )]
 pub fn forget(cache: &Path, shared: &Path) -> io::Result<()> {
-    let repository = named(shared).unwrap_or_else(|_| shared.to_string_lossy().into_owned());
-    let name = file_name(&repository);
-    let formats = match std::fs::read_dir(cache.join(FOLDER)) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
-        formats => formats?,
-    };
     let mut is_deleted = Ok(());
-    for format in formats {
-        let format = format?;
-        // What else lies there is no build's.
-        if !format.file_type()?.is_dir() {
-            continue;
-        }
-        match std::fs::remove_file(format.path().join(&name)) {
+    for file in kept_of(cache, shared)? {
+        match std::fs::remove_file(file) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => is_deleted = Err(error),
             _ => {}
         }
     }
     is_deleted
+}
+
+/// The file each build that kept anything would have of it.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "Atlas's own cache, and the files of every build in it"
+)]
+fn kept_of(cache: &Path, shared: &Path) -> io::Result<Vec<PathBuf>> {
+    let repository = named(shared).unwrap_or_else(|_| shared.to_string_lossy().into_owned());
+    let name = file_name(&repository);
+    let formats = match std::fs::read_dir(cache.join(FOLDER)) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        formats => formats?,
+    };
+    let mut files = Vec::new();
+    for format in formats {
+        let format = format?;
+        // What else lies there is no build's.
+        if format.file_type()?.is_dir() {
+            files.push(format.path().join(&name));
+        }
+    }
+    Ok(files)
 }
 
 /// Deletes what every build kept of every repository.

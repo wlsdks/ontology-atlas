@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { AskedMap, WidenedFor } from '@/shared/contract/tickets';
@@ -16,7 +16,7 @@ import { BeforeTickets, TICKET_GRID, TicketsBehind, useWaitSaid } from './Ticket
 const REASONS_AT_FIRST = 3;
 
 /** One line in words: how many tickets went that way, what is done about it, why some widened their scope for it, and all of them. */
-export function OpenedLine({ line, root, map, hasMap, tickets, names, onOpen, onWritten, onMap }: { line: ListedLine; root: string; map: AskedMap | null; hasMap: boolean; tickets: TicketsOfLine; names: RelationWords; onOpen: (number: string) => void; onWritten: () => void; onMap?: () => void }) {
+export const OpenedLine = memo(function OpenedLine({ line, root, map, hasMap, tickets, names, onOpen, onWritten, onMap }: { line: ListedLine; root: string; map: AskedMap | null; hasMap: boolean; tickets: TicketsOfLine; names: RelationWords; onOpen: (number: string) => void; onWritten: () => void; onMap?: (key: string) => void }) {
   const t = useTranslations('tickets.relations');
   const showOnMap = useTranslations('tickets.place')('map');
   const { read, unread, readMore } = tickets;
@@ -24,7 +24,7 @@ export function OpenedLine({ line, root, map, hasMap, tickets, names, onOpen, on
   return (
     <>
       <h2 tabIndex={-1} data-opened-head className={cn(OPENED_HEAD, 'pr-10')}>{names.saidRich(line)}</h2>
-      {onMap ? <div className="mt-3 flex h-9 items-center"><TextPress data-testid="tickets-line-on-map" onClick={onMap}>{showOnMap}</TextPress></div> : null}
+      {onMap ? <div className="mt-3 flex h-9 items-center"><TextPress data-testid="tickets-line-on-map" onClick={() => onMap(line.key)}>{showOnMap}</TextPress></div> : null}
       <LineWork line={line} root={root} map={map} hasMap={hasMap} names={names} onOpen={onOpen} onWritten={onWritten} />
       <BeforeTickets tickets={tickets} isWaitSaid={isWaitSaid} />
       {read && !isWaitSaid ? (
@@ -36,7 +36,7 @@ export function OpenedLine({ line, root, map, hasMap, tickets, names, onOpen, on
       ) : null}
     </>
   );
-}
+});
 
 function Reasons({ reasons, names, onOpen }: { reasons: readonly WidenedFor[]; names: RelationWords; onOpen: (number: string) => void }) {
   const t = useTranslations('tickets');

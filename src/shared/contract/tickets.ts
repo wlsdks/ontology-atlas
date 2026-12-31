@@ -349,7 +349,12 @@ tickets: Count,
 /**
  * The told lines from it or to it, the weaker ones included.
  */
-lines: Count, };
+lines: Count,
+/**
+ * Whether what is told of it is all there is to say. Not where a line of it was left out for their number,
+ * nor where of each of its tickets nobody can tell what lay outside its scope.
+ */
+isJudged: boolean, };
 
 export type PartNamed = { "kind": "concept", slug: string, map: AskedMap, } | { "kind": "folder", path: string, };
 

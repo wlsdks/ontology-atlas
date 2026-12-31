@@ -190,6 +190,9 @@ pub(crate) struct Part {
     pub(crate) tickets: Count,
     /// The told lines from it or to it, the weaker ones included.
     pub(crate) lines: Count,
+    /// Whether what is told of it is all there is to say. Not where a line of it was left out for their number,
+    /// nor where of each of its tickets nobody can tell what lay outside its scope.
+    pub(crate) is_judged: bool,
 }
 
 /// A part of the product. A concept is told as a place of a ticket is, and a folder as one outside its scope.
@@ -375,8 +378,19 @@ fn told(ground: &Ground, compared: &Compared<'_>) -> TicketsOutsideScopeOutput {
     let counted = compared.counted();
     let standing = standing(compared.merged(), &counted, compared);
     let mut told = ground.lines(&standing, compared);
-    let beyond = leave_out_the_weakest(&mut told.lines);
+    let cut = leave_out_the_weakest(&mut told.lines);
     let settled::Told { lines, calmer, .. } = &told;
+    let beyond = cut.len();
+    let cut: HashSet<PartId> = (cut.iter())
+        .flat_map(|(line, _)| [line.from, line.to])
+        .collect();
+    let judged = compared
+        .lately
+        .iter()
+        .filter(|it| it.is_compared() && !it.has_untold);
+    let judged: HashSet<PartId> = (judged.flat_map(|ticket| &ticket.parts.meant_for))
+        .copied()
+        .collect();
     let mut parts: HashMap<PartId, (usize, usize)> = HashMap::new();
     for (place, tickets) in counted.meant_for.each() {
         parts.entry(place).or_default().0 = tickets;
@@ -390,6 +404,7 @@ fn told(ground: &Ground, compared: &Compared<'_>) -> TicketsOutsideScopeOutput {
         place: compared.place(place),
         tickets: count(tickets),
         lines: count(lines),
+        is_judged: judged.contains(&place) && !cut.contains(&place),
     });
     TicketsOutsideScopeOutput::Told {
         basis: Basis {
@@ -414,14 +429,13 @@ fn told(ground: &Ground, compared: &Compared<'_>) -> TicketsOutsideScopeOutput {
     }
 }
 
-/// Leaves the lines a page is told of, and every other one that has a ticket; answers how many went.
-fn leave_out_the_weakest(lines: &mut Vec<(Line, Work)>) -> usize {
-    let (all, mut at) = (lines.len(), 0);
-    lines.retain(|(_, work)| {
-        at += 1;
-        at <= LINES_NAMED + MOST_WEAKER || !matches!(work, Work::Nobody)
-    });
-    all - lines.len()
+/// Leaves the lines a page is told of, and every other one that has a ticket; answers those that went.
+fn leave_out_the_weakest(lines: &mut Vec<(Line, Work)>) -> Vec<(Line, Work)> {
+    let past = lines.split_off(lines.len().min(LINES_NAMED + MOST_WEAKER));
+    let (with_ticket, cut) =
+        (past.into_iter()).partition(|(_, work)| !matches!(work, Work::Nobody));
+    lines.extend::<Vec<_>>(with_ticket);
+    cut
 }
 
 fn line_of(

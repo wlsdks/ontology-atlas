@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde_json::json;
 
@@ -93,6 +93,38 @@ fn only_the_last_folder_of_a_repository_that_leaves_the_list_takes_what_is_kept(
     takes_off(&shop, "other", &["shop"]);
     assert_eq!(kept(&shop), 1);
     takes_off(&shop, "shop/docs/map", &["other", "gone"]);
+    assert_eq!(kept(&shop), 0);
+}
+
+/// How often Git was asked where a folder lies, for ten that leave and twenty that stay.
+fn stores_asked(shop: &Shop, left: &Path) -> usize {
+    let asked = std::cell::Cell::new(0);
+    let folders = |of: &str, count: usize| -> Vec<PathBuf> {
+        let folders = (0..count).map(|at| shop.at(&format!("{of}{at}")));
+        folders
+            .inspect(|it| std::fs::create_dir_all(it).unwrap())
+            .collect()
+    };
+    let (leaving, staying) = (folders("left", 9), folders("stays", 20));
+    let leaving = leaving.iter().map(PathBuf::as_path).chain([left]);
+    shop.reads.forget_by(leaving, &staying, |folder| {
+        asked.set(asked.get() + 1);
+        work_tickets::TicketStore::of(folder).ok()
+    });
+    asked.get()
+}
+
+#[test]
+fn what_stays_is_asked_about_once_and_only_where_something_would_go() {
+    let shop = Shop::with_background();
+    planted(&shop, "src/pay/", &[]);
+    assert_eq!(
+        stores_asked(&shop, &shop.at("none")),
+        9,
+        "one that is gone is not asked about"
+    );
+    shop.outside();
+    assert_eq!(stores_asked(&shop, &shop.at("shop")), 10 + 20);
     assert_eq!(kept(&shop), 0);
 }
 

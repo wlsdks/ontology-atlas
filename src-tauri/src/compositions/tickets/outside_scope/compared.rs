@@ -4,7 +4,7 @@
 //!
 //! The map is that of today and the change is not. A file that is there no more and that no concept cites has
 //! moved with its module, or is gone: where it lay then nobody can tell, so it is never called outside. Nor is
-//! any file of a ticket for a concept that changed nothing of that concept as it is today. A figure may be too
+//! any file of a ticket for a concept that changed nothing of that concept as it is today, whatever else it changed. A figure may be too
 //! low for that.
 
 use std::cmp::Reverse;
@@ -45,9 +45,11 @@ pub(crate) struct Lately<'a> {
     pub(crate) landed_at: Moment,
     stands: Stands,
     scopes: Vec<ScopeId>,
-    /// It was meant for a concept and changed nothing that lies in its scope today. The concept may have had
-    /// other files then, so nothing of the ticket is called outside.
-    has_missed_its_scope: bool,
+    /// It was meant for a concept and changed nothing that lies in it today. The concept may have had other
+    /// files then, so nothing of the ticket is called outside.
+    has_missed_a_concept: bool,
+    /// Of a file of it nobody can tell whether it lay outside.
+    pub(crate) has_untold: bool,
     /// Without `meant_for` and `outside` where its scope cannot be compared with.
     pub(crate) parts: Parts,
 }
@@ -73,7 +75,7 @@ impl Lately<'_> {
             || covering.any(|scope| self.scopes.contains(scope))
         {
             Side::NotOutside
-        } else if file.may_have_moved || self.has_missed_its_scope {
+        } else if file.may_have_moved || self.has_missed_a_concept {
             Side::NotTold
         } else {
             Side::Outside
@@ -547,19 +549,30 @@ impl<'a> Compared<'a> {
             landed_at,
             stands,
             scopes: ids,
-            has_missed_its_scope: false,
+            has_missed_a_concept: false,
+            has_untold: false,
             parts: Parts {
                 meant_for: in_order(meant_for.filter(|_| is_known)),
                 changed: Vec::new(),
                 outside: Vec::new(),
             },
         };
-        ticket.has_missed_its_scope = own.iter().any(|now| matches!(now.scope, Scope::Concept(_)))
-            && self.went(&ticket).all(|(_, side)| side != Side::NotOutside);
+        let is_met = |id: &ScopeId, part: Option<PartId>| {
+            let mut files = self.went(&ticket).map(|(file, _)| file);
+            files.any(|file| file.covered_by.contains(id) || Some(file.place) == part)
+        };
+        let has_missed = ticket.scopes.iter().any(|id| {
+            let concept = scopes.get(*id);
+            let concept = concept.filter(|now| matches!(now.scope, Scope::Concept(_)));
+            concept.is_some_and(|now| !is_met(id, now.part))
+        });
+        ticket.has_missed_a_concept = has_missed;
         let went = self.went(&ticket);
+        let has_untold = went.clone().any(|(_, side)| side == Side::NotTold);
         let changed = self.with_above(went.clone().map(|(file, _)| file.place), met);
         let outside = went.filter(|(_, side)| *side == Side::Outside);
         let outside = self.with_above(outside.map(|(file, _)| file.place), met);
+        ticket.has_untold = has_untold;
         ticket.parts.changed = changed;
         ticket.parts.outside = outside;
         ticket

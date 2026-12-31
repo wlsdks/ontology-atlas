@@ -167,7 +167,8 @@ no line any more opens the tab without it.
 
 A changed file that is there no more and that no concept has may have moved with its module,
 and is never called outside. Nor is anything of a ticket for a concept that changed nothing
-that concept has today, as the concept may have had other files then. A figure can be too
+that concept has today, as the concept may have had other files then. A concept that was split since is judged by
+today's map. A figure can be too
 low for that. A ticket
 with more than 40 places, or with one Atlas cannot read, counts as one without a scope.
 

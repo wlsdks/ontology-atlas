@@ -27,54 +27,57 @@ export function useRelationWords(placeName: (place: PartPlace) => string, told: 
   const t = useTranslations('tickets.relations');
   const standings = useTranslations('tickets.standing');
   const format = useFormatter();
-  const nameOf = (place: PartPlace): PlaceNamed => {
-    const name = placeName(place);
-    return place.kind === 'folder' && place.folder !== '' ? { text: `${name}/`, isPath: true } : { text: name, isPath: false };
-  };
   const shortNames = useMemo(() => foldersApart(foldersInRows(told)), [told]);
-  const inSentence = ({ text, isPath }: PlaceNamed) => {
-    const name = spelledOutInProse(text);
-    return isPath ? name : t('quoted', { name });
-  };
-  const values = ({ from, to, changed, of }: ScopeLine) => ({ a: inSentence(nameOf(from)), b: inSentence(nameOf(to)), k: changed, n: of });
-  const asItIs = (chunks: string) => chunks;
-  const said = (line: ScopeLine): string => t.markup('said', { ...values(line), from: asItIs, to: asItIs });
-  /** What came of a line, `null` where nobody had anything done about it. */
-  const workSaid = ({ work }: ScopeLine): string | null => {
-    if (work.kind === 'on-it') return t('onIt', { ticket: work.row.number, state: standings(standingOf(work.row)) });
-    if (work.kind === 'none' || work.kind === 'barred') return null;
-    return work.of === 0 ? t('sinceNoneHere', { ticket: work.ticket }) : t.markup('since', { ticket: work.ticket, k: work.changed, n: work.of, press: asItIs });
-  };
-  return {
-    nameOf,
-    workSaid,
-    /** The same for the opened line, with its ticket drawn by `ticket`. */
-    sinceRich: ({ to, work }: ScopeLine, ticket: (chunks: ReactNode) => ReactNode): ReactNode => {
-      if (work.kind !== 'since') return null;
-      const drawn = { ticket: work.ticket, press: ticket };
-      return work.of === 0 ? t.rich('sinceNone', drawn) : t.rich('sinceSaid', { ...drawn, b: inSentence(nameOf(to)), k: work.changed, n: work.of });
-    },
-    /** For a row or a box, which may cut it. */
-    shortOf: (place: PartPlace): PlaceNamed => ({ ...nameOf(place), short: shortNames.get(keyOf(place)) }),
-    inSentence: (place: PartPlace) => inSentence(nameOf(place)),
-    /** The whole sentence of a line, for a voice. */
-    said,
-    /** The same in a list, after the number its row shows. */
-    saidOfRow: (line: ListedLine): string => [line.number === null ? said(line) : `${line.number}. ${said(line)}`, workSaid(line)].filter(Boolean).join('. '),
-    /** The same with its folders in their own letters. */
-    saidRich: (line: ScopeLine, folderClassName = FOLDER_IN_HEAD): ReactNode => {
-      const drawn = (place: PartPlace) => {
-        const { isPath } = nameOf(place);
-        return function InSentence(chunks: ReactNode) {
-          return isPath ? <span className={cn(FOLDER_IN_SENTENCE, folderClassName)}>{chunks}</span> : chunks;
+  // One object as long as it says the same, so that what is not touched is not drawn again.
+  return useMemo(() => {
+    const nameOf = (place: PartPlace): PlaceNamed => {
+      const name = placeName(place);
+      return place.kind === 'folder' && place.folder !== '' ? { text: `${name}/`, isPath: true } : { text: name, isPath: false };
+    };
+    const inSentence = ({ text, isPath }: PlaceNamed) => {
+      const name = spelledOutInProse(text);
+      return isPath ? name : t('quoted', { name });
+    };
+    const values = ({ from, to, changed, of }: ScopeLine) => ({ a: inSentence(nameOf(from)), b: inSentence(nameOf(to)), k: changed, n: of });
+    const asItIs = (chunks: string) => chunks;
+    const said = (line: ScopeLine): string => t.markup('said', { ...values(line), from: asItIs, to: asItIs });
+    /** What came of a line, `null` where nobody had anything done about it. */
+    const workSaid = ({ work }: ScopeLine): string | null => {
+      if (work.kind === 'on-it') return t('onIt', { ticket: work.row.number, state: standings(standingOf(work.row)) });
+      if (work.kind === 'none' || work.kind === 'barred') return null;
+      return work.of === 0 ? t('sinceNoneHere', { ticket: work.ticket }) : t.markup('since', { ticket: work.ticket, k: work.changed, n: work.of, press: asItIs });
+    };
+    return {
+      nameOf,
+      workSaid,
+      /** The same for the opened line, with its ticket drawn by `ticket`. */
+      sinceRich: ({ to, work }: ScopeLine, ticket: (chunks: ReactNode) => ReactNode): ReactNode => {
+        if (work.kind !== 'since') return null;
+        const drawn = { ticket: work.ticket, press: ticket };
+        return work.of === 0 ? t.rich('sinceNone', drawn) : t.rich('sinceSaid', { ...drawn, b: inSentence(nameOf(to)), k: work.changed, n: work.of });
+      },
+      /** For a row or a box, which may cut it. */
+      shortOf: (place: PartPlace): PlaceNamed => ({ ...nameOf(place), short: shortNames.get(keyOf(place)) }),
+      inSentence: (place: PartPlace) => inSentence(nameOf(place)),
+      /** The whole sentence of a line, for a voice. */
+      said,
+      /** The same in a list, after the number its row shows. */
+      saidOfRow: (line: ListedLine): string => [line.number === null ? said(line) : `${line.number}. ${said(line)}`, workSaid(line)].filter(Boolean).join('. '),
+      /** The same with its folders in their own letters. */
+      saidRich: (line: ScopeLine, folderClassName = FOLDER_IN_HEAD): ReactNode => {
+        const drawn = (place: PartPlace) => {
+          const { isPath } = nameOf(place);
+          return function InSentence(chunks: ReactNode) {
+            return isPath ? <span className={cn(FOLDER_IN_SENTENCE, folderClassName)}>{chunks}</span> : chunks;
+          };
         };
-      };
-      return t.rich('said', { ...values(line), from: drawn(line.from), to: drawn(line.to) });
-    },
-    day: (moment: string) => format.dateTime(Date.parse(moment), { month: 'short', day: 'numeric' }),
-    /** With its year: it may lie long back. */
-    dayAndYear: (moment: string) => format.dateTime(Date.parse(moment), { dateStyle: 'long' }),
-  };
+        return t.rich('said', { ...values(line), from: drawn(line.from), to: drawn(line.to) });
+      },
+      day: (moment: string) => format.dateTime(Date.parse(moment), { month: 'short', day: 'numeric' }),
+      /** With its year: it may lie long back. */
+      dayAndYear: (moment: string) => format.dateTime(Date.parse(moment), { dateStyle: 'long' }),
+    };
+  }, [placeName, shortNames, t, format, standings]);
 }
 
 /** The folders that stand beside each other: the ends of the lines, or the places of a few tickets. */
