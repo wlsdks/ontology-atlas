@@ -213,7 +213,8 @@ export type MergedTicket = {
  */
 number: string, title: string, landedAt: Moment,
 /**
- * Where its first scope was; none where that cannot be compared with.
+ * Where its first scope was; none where that cannot be compared with, or names only tests, documents or
+ * translations.
  */
 meantFor: Array<PartPlace>,
 /**
@@ -667,6 +668,7 @@ map?: AskedMap | null, };
 export type TicketsOutsideScopeOutput = { "kind": "reading", progress: TicketsReadSoFar, } | { "kind": "told", basis: Basis, standing: ScopesStand,
 /**
  * Every part a compared ticket was meant for and each end of a line. The one with the most tickets first.
+ * Tests, documents and translations are none.
  */
 parts: Array<Part>, map: MapRead,
 /**
@@ -781,7 +783,7 @@ export type TicketsUnread = "not-granted" | "no-repository" | "unreadable";
 
 export type WentTo = { place: PartPlace,
 /**
- * Never of a ticket without `meantFor`.
+ * `false` of a ticket whose scope cannot be compared with.
  */
 isOutside: boolean, };
 

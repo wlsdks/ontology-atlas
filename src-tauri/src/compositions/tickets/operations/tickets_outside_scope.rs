@@ -42,6 +42,7 @@ pub(crate) enum TicketsOutsideScopeOutput {
         basis: Basis,
         standing: ScopesStand,
         /// Every part a compared ticket was meant for and each end of a line. The one with the most tickets first.
+        /// Tests, documents and translations are none.
         parts: Vec<Part>,
         map: MapRead,
         /// Whether what was read is kept for the next time. Where it is not, all of it is read again then.
@@ -145,7 +146,8 @@ pub(crate) struct MergedTicket {
     pub(crate) number: String,
     pub(crate) title: String,
     pub(crate) landed_at: Moment,
-    /// Where its first scope was; none where that cannot be compared with.
+    /// Where its first scope was; none where that cannot be compared with, or names only tests, documents or
+    /// translations.
     pub(crate) meant_for: Vec<PartPlace>,
     /// What it changed beside tests, documents and translations, what lies outside its scope first and at most
     /// 20; `null` where that cannot be read any more.
@@ -156,7 +158,7 @@ pub(crate) struct MergedTicket {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct WentTo {
     pub(crate) place: PartPlace,
-    /// Never of a ticket without `meantFor`.
+    /// `false` of a ticket whose scope cannot be compared with.
     pub(crate) is_outside: bool,
 }
 
@@ -202,17 +204,30 @@ impl Reads {
         folder: &str,
         budget: &Budget,
     ) -> Result<Result<Ground, NotYet>, Late> {
+        let waiting = self.asked(folder);
+        let waiting = match waiting.and_then(|asked| self.reads_ties(&asked)) {
+            Ok(waiting) => waiting,
+            Err(why) => return Ok(Err(NotYet::Unread(why))),
+        };
         let told = self.with_present(folder, budget, |asked, present, talks| {
             let tickets = present.tickets().into_iter();
             let open = tickets.filter(|ticket| present.stands(ticket, talks).state.is_open());
-            Ok(Ground {
-                store: asked.store.clone(),
-                tops: present.tops(&asked.store),
-                open_tickets: open.count(),
-                ties: self.ties(asked)?,
-            })
+            (
+                asked.store.clone(),
+                present.tops(&asked.store),
+                open.count(),
+            )
         })?;
-        Ok(told.unwrap_or_else(|why| Err(NotYet::Unread(why))))
+        let (store, tops, open_tickets) = match told {
+            Ok(told) => told,
+            Err(why) => return Ok(Err(NotYet::Unread(why))),
+        };
+        Ok(waiting.ends().map(|ties| Ground {
+            store,
+            tops,
+            ties,
+            open_tickets,
+        }))
     }
 }
 

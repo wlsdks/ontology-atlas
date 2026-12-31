@@ -488,6 +488,12 @@ of a folder's past weeks held: paths and counts, no text. It goes with the
 folder's row, or two weeks after it was last written. Another build of the app,
 or a damaged file, counts the weeks again.
 
+`ticket-ties/2/<hash>.json` keeps, for one repository, where each ticket was first
+meant to change it and which files it changed: places, concept uids, commits,
+times and file names, no words. Only `tickets_outside_scope` and `tickets_of_line`
+have it read, in the background. It goes with a folder of the repository off the
+list, and lost or damaged it is made again from the tickets and Git.
+
 ### Agent undo store (installed app)
 
 `src-tauri/crates/agent-undo` keeps, per vault, copies of the user's own files

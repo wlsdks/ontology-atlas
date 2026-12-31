@@ -1,21 +1,22 @@
 //! Each merged ticket beside the map of today. The place of a file is what an opened ticket names for one
-//! outside its scope: the concept that cites it or in whose module it lies, else its folder; and a folder a
-//! scope names has the place of a file that lies in it.
+//! outside its scope: the concept that cites it or in whose module it lies, else its folder; and a path a
+//! scope names has the place of the file it is, or of any file that lies in that folder.
 
 use std::cmp::Reverse;
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use atlas_contract::Moment;
+use confined_files::composed_name;
 use folder_answers::evidence::Belonging;
 use task_changes::PlaceOf;
-use ticket_ties::{Changed, FileId, FileKind, Meant, Tie, Ties};
+use ticket_ties::{Changed, FileId, FileKind, Meant, Tie, Ties, file_kind};
 use work_tickets::{Scope, TicketNumber};
 
 use super::often::{Counted, Merged, Parts, is_lately};
 use crate::compositions::tickets::belongs::{is_in, stands_in};
 use crate::compositions::tickets::git_reads;
 use crate::compositions::tickets::operations::PartPlace;
-use crate::compositions::tickets::reads::{NamesNow, OnTheMap, Reads, Tops};
+use crate::compositions::tickets::reads::{NamesNow, Reads, Tops};
 use crate::compositions::work_changes::operations::{AskedMap, MapRead};
 
 /// The number of a place among those there are, in their order.
@@ -56,13 +57,12 @@ impl Lately<'_> {
 }
 
 pub(crate) struct Compared<'a> {
-    ties: &'a Ties,
     names: NamesNow,
     /// The ticket merged last first.
     pub(crate) lately: Vec<Lately<'a>>,
     places: Vec<PartPlace>,
-    /// Of each file that counts, by the ticket that changed it last or an earlier one.
-    files: HashMap<FileId, PlacedFile>,
+    /// By the index of each file; `None` of one that does not count.
+    files: Vec<Option<PlacedFile>>,
     pub(crate) last_merged_at: Option<Moment>,
     is_any_merged: bool,
     pub(crate) map: MapRead,
@@ -70,20 +70,54 @@ pub(crate) struct Compared<'a> {
 
 struct PlacedFile {
     file: git_reads::Changed,
-    belongs: Option<Belonging>,
     place: PlaceId,
+    /// The scopes it lies in.
+    covered_by: Vec<ScopeId>,
 }
 
-/// The places a ticket names, as the map calls them now.
-fn named_now(places: &[Meant], names: &NamesNow) -> Vec<Scope> {
-    let now = |place: &Meant| match &place.scope {
+type ScopeId = usize;
+
+/// A place some ticket was meant for, on the map of today.
+struct ScopeNow {
+    scope: Scope,
+    is_lost: bool,
+    /// `None` where it is lost, and of tests, documents and translations, which are no part.
+    part: Option<PlaceId>,
+}
+
+/// The places the tickets were first meant for, each once, and those of each ticket.
+#[derive(Default)]
+struct Scopes<'a> {
+    each: Vec<&'a Meant>,
+    of: Vec<Vec<ScopeId>>,
+}
+
+impl<'a> Scopes<'a> {
+    fn of(ties: impl Iterator<Item = &'a Tie>) -> Self {
+        let mut ids: HashMap<&Meant, ScopeId> = HashMap::new();
+        let mut scopes = Self::default();
+        for tie in ties {
+            let of = tie.first_scope.iter().map(|place| {
+                *ids.entry(place).or_insert_with(|| {
+                    scopes.each.push(place);
+                    scopes.each.len() - 1
+                })
+            });
+            scopes.of.push(of.collect());
+        }
+        scopes
+    }
+}
+
+/// The place of `place`, as the map calls it now.
+fn named_now(place: &Meant, names: &NamesNow) -> Scope {
+    match &place.scope {
         Scope::Concept(slug) => match names.of(slug, place.uid.as_deref()) {
             Some(now) => Scope::Concept(now.to_string()),
             None => Scope::LostConcept(slug.clone()),
         },
         scope => scope.clone(),
-    };
-    places.iter().map(now).collect()
+    }
 }
 
 /// A file as the map and [`is_in`] are asked about it. A moved one stands in the ticket by both its names,
@@ -96,18 +130,6 @@ fn one_file(path: &str) -> git_reads::Changed {
     }
 }
 
-/// A file in the folder `path` names, and `path` itself where that is a file.
-fn file_at(path: &str, is_a_file: impl Fn(&str) -> bool) -> git_reads::Changed {
-    let folder = path.trim_end_matches('/');
-    let name = folder.rsplit('/').next().unwrap_or(folder);
-    let is_file = !path.ends_with('/') && (name.contains('.') || is_a_file(path));
-    if is_file {
-        one_file(path)
-    } else {
-        one_file(&format!("{folder}/any file"))
-    }
-}
-
 fn part_of(place: PlaceOf) -> PartPlace {
     match place {
         PlaceOf::Concept { note, .. } | PlaceOf::ModuleOf { note, .. } => PartPlace::Concept {
@@ -117,27 +139,151 @@ fn part_of(place: PlaceOf) -> PartPlace {
     }
 }
 
-fn is_all(scope: &Scope) -> bool {
-    matches!(scope, Scope::Path(path) if path == "./")
+/// The files the tickets changed, by whether they say where the work went.
+struct Known<'a> {
+    counting: Vec<FileId>,
+    code: BTreeSet<&'a str>,
+    rest: BTreeSet<&'a str>,
 }
 
-fn is_lost(scope: &Scope, map: &OnTheMap) -> bool {
-    match scope {
-        Scope::LostConcept(_) => true,
-        Scope::Concept(slug) => map.missing.contains(slug),
-        Scope::Path(_) => false,
+impl<'a> Known<'a> {
+    fn of(ties: &'a Ties, lately: &[(&Tie, Moment)]) -> Self {
+        let mut known = Self {
+            counting: Vec::new(),
+            code: BTreeSet::new(),
+            rest: BTreeSet::new(),
+        };
+        let mut is_seen = vec![false; ties.file_count()];
+        for file in lately.iter().flat_map(|(tie, _)| changed(tie)) {
+            let Some(is_seen) = is_seen.get_mut(file.index()).filter(|seen| !**seen) else {
+                continue;
+            };
+            *is_seen = true;
+            if ties.kind(*file) == FileKind::Code {
+                known.counting.push(*file);
+                known.code.insert(ties.path(*file));
+            } else {
+                known.rest.insert(ties.path(*file));
+            }
+        }
+        known
+    }
+
+    /// The file whose place `path` has: itself, or any file in the folder it is. `None` where that is no part:
+    /// a test, a document or a translation, or a folder in which the tickets changed nothing else.
+    fn file_at(&self, path: &str) -> Option<String> {
+        let folder = path.trim_end_matches('/');
+        let name = folder.rsplit('/').next().unwrap_or(folder);
+        if !path.ends_with('/') && (name.contains('.') || self.code.contains(path)) {
+            return (file_kind(path) == FileKind::Code).then(|| path.to_string());
+        }
+        let has_in_it = |files: &BTreeSet<&str>| {
+            let from = format!("{folder}/");
+            let mut files = files.range(from.as_str()..);
+            files.next().is_some_and(|file| file.starts_with(&from))
+        };
+        let any = format!("{folder}/any file");
+        let is_part =
+            file_kind(&any) == FileKind::Code && (has_in_it(&self.code) || !has_in_it(&self.rest));
+        is_part.then_some(any)
     }
 }
 
-fn stands(tie: &Tie, scopes: &[Scope], map: &OnTheMap) -> Stands {
-    let names_concept = scopes.iter().any(|it| matches!(it, Scope::Concept(_)));
-    if scopes.is_empty()
-        || scopes
-            .iter()
-            .any(|scope| is_all(scope) || is_lost(scope, map))
-    {
+fn changed(tie: &Tie) -> &[FileId] {
+    match &tie.changed {
+        Changed::Files(files) => files,
+        Changed::NotKnown | Changed::NotInGit => &[],
+    }
+}
+
+/// Which of `scopes` each file lies in. [`is_in`] decides; the paths above a file and the concepts it belongs
+/// to only say of which it is worth asking.
+struct Covering<'a> {
+    scopes: &'a [ScopeNow],
+    by_path: HashMap<&'a str, Vec<ScopeId>>,
+    by_concept: HashMap<&'a str, Vec<ScopeId>>,
+}
+
+impl<'a> Covering<'a> {
+    fn of(scopes: &'a [ScopeNow]) -> Self {
+        let mut covering = Self {
+            scopes,
+            by_path: HashMap::new(),
+            by_concept: HashMap::new(),
+        };
+        for (id, now) in scopes.iter().enumerate() {
+            let (among, name) = match &now.scope {
+                Scope::Path(path) => (&mut covering.by_path, path.trim_end_matches('/')),
+                Scope::Concept(slug) => (&mut covering.by_concept, slug.as_str()),
+                Scope::LostConcept(_) => continue,
+            };
+            among.entry(name).or_default().push(id);
+        }
+        covering
+    }
+
+    fn of_file(&self, file: &git_reads::Changed, belongs: Option<&Belonging>) -> Vec<ScopeId> {
+        let path = composed_name(file.path());
+        let above = std::iter::successors(Some(&*path), |path| {
+            path.rsplit_once('/').map(|(folder, _)| folder)
+        });
+        let concepts = belongs.into_iter();
+        let concepts = concepts.flat_map(|it| it.lies_in.iter().chain(&it.lies_near));
+        let by_path = above.filter_map(|path| self.by_path.get(path));
+        let by_concept = concepts.filter_map(|slug| self.by_concept.get(slug.as_str()));
+        let mut covered_by: Vec<ScopeId> = by_path.chain(by_concept).flatten().copied().collect();
+        covered_by.retain(|id| {
+            let now = self.scopes.get(*id);
+            now.is_some_and(|now| is_in(&now.scope, file, belongs))
+        });
+        covered_by
+    }
+}
+
+fn parts_of(
+    changed: &[FileId],
+    files: &[Option<PlacedFile>],
+    stands: Stands,
+    ids: &[ScopeId],
+    scopes: &[&ScopeNow],
+) -> Parts<PlaceId> {
+    let is_known = matches!(stands, Stands::Compared | Stands::NotReadable);
+    let meant_for = scopes
+        .iter()
+        .filter_map(|now| now.part)
+        .filter(|_| is_known);
+    let meant_for = once_each(meant_for.collect());
+    let went = changed
+        .iter()
+        .filter_map(|file| files.get(file.index())?.as_ref());
+    let is_outside = |file: &&PlacedFile| {
+        is_known
+            && !meant_for.contains(&file.place)
+            && !file.covered_by.iter().any(|scope| ids.contains(scope))
+    };
+    let outside = went.clone().filter(is_outside).map(|file| file.place);
+    Parts {
+        outside: once_each(outside.collect()),
+        changed: once_each(went.map(|file| file.place).collect()),
+        meant_for,
+    }
+}
+
+fn once_each(mut places: Vec<PlaceId>) -> Vec<PlaceId> {
+    places.sort_unstable();
+    places.dedup();
+    places
+}
+
+fn stands(tie: &Tie, scopes: &[&ScopeNow], map: MapRead) -> Stands {
+    let is_all = |scope: &Scope| matches!(scope, Scope::Path(path) if path == "./");
+    let names_concept = scopes
+        .iter()
+        .any(|now| matches!(now.scope, Scope::Concept(_)));
+    let is_none = |now: &&ScopeNow| now.is_lost || is_all(&now.scope);
+    if scopes.is_empty() || scopes.iter().any(is_none) {
         Stands::WithoutScope
-    } else if names_concept && map.read != MapRead::Read {
+    } else if names_concept && map != MapRead::Read {
         Stands::NeedsMap
     } else if matches!(tie.changed, Changed::Files(_)) {
         Stands::Compared
@@ -146,22 +292,9 @@ fn stands(tie: &Tie, scopes: &[Scope], map: &OnTheMap) -> Stands {
     }
 }
 
-/// The files of `tie` that say where its work went.
-fn counting<'a>(ties: &'a Ties, tie: &'a Tie) -> impl Iterator<Item = FileId> + Clone + 'a {
-    let files = match &tie.changed {
-        Changed::Files(files) => files.as_slice(),
-        Changed::NotKnown | Changed::NotInGit => &[],
-    };
-    let files = files.iter().copied();
-    files.filter(|file| ties.kind(*file) == FileKind::Code)
-}
-
-fn once_each(places: impl Iterator<Item = PlaceId>) -> Vec<PlaceId> {
-    places.collect::<BTreeSet<_>>().into_iter().collect()
-}
-
 impl<'a> Compared<'a> {
-    /// Asks the map once, of every path the tickets of the last days name.
+    /// Asks the map once, of every path the tickets of the last days name. O(files the tickets changed) after
+    /// that.
     pub(crate) fn of(
         ties: &'a Ties,
         reads: &Reads,
@@ -173,124 +306,108 @@ impl<'a> Compared<'a> {
             let landed = tie.landed.as_ref()?;
             Some((tie, landed.at))
         });
-        let last_merged_at = merged.clone().filter_map(|(_, at)| at).max();
-        let mut lately: Vec<(&Tie, Moment)> = merged
-            .clone()
-            .filter_map(|(tie, at)| Some((tie, at?)))
-            .filter(|(_, at)| is_lately(*at, now_ms))
-            .collect();
+        let dated = merged.clone().filter_map(|(tie, at)| Some((tie, at?)));
+        let last_merged_at = dated.clone().map(|(_, at)| at).max();
+        let mut lately: Vec<(&Tie, Moment)> =
+            dated.filter(|(_, at)| is_lately(*at, now_ms)).collect();
         lately.sort_unstable_by_key(|(tie, at)| Reverse((*at, tie.number)));
 
         let names = reads.names_on(map);
-        let scopes: Vec<Vec<Scope>> = lately
+        let scopes = Scopes::of(lately.iter().map(|(tie, _)| *tie));
+        let named = scopes.each.iter().map(|place| named_now(place, &names));
+        let named: Vec<Scope> = named.collect();
+        let known = Known::of(ties, &lately);
+
+        // The changed files first, then one for each path a scope names.
+        let files = known.counting.iter().map(|file| one_file(ties.path(*file)));
+        let of_scopes: Vec<Option<git_reads::Changed>> = named
             .iter()
-            .map(|(tie, _)| named_now(&tie.first_scope, &names))
+            .map(|scope| match scope {
+                Scope::Path(path) => known.file_at(path).map(|path| one_file(&path)),
+                Scope::Concept(_) | Scope::LostConcept(_) => None,
+            })
             .collect();
-        let mut seen = HashSet::new();
-        let files = lately.iter().flat_map(|(tie, _)| counting(ties, tie));
-        let files: Vec<FileId> = files.filter(|file| seen.insert(*file)).collect();
-        let known: HashSet<&str> = files.iter().map(|file| ties.path(*file)).collect();
-        let mut seen = HashSet::new();
-        let paths = scopes.iter().flatten().filter_map(|scope| match scope {
-            Scope::Path(path) => seen.insert(path.as_str()).then_some(path.as_str()),
-            Scope::Concept(_) | Scope::LostConcept(_) => None,
-        });
-        let paths: Vec<&str> = paths.collect();
-        let asked: Vec<git_reads::Changed> = (files.iter().map(|file| one_file(ties.path(*file))))
-            .chain(
-                paths
-                    .iter()
-                    .map(|path| file_at(path, |path| known.contains(path))),
-            )
-            .collect();
-        let of_each: Vec<&[String]> = asked.iter().map(|file| file.names.as_slice()).collect();
-        let on_the_map = reads.on_the_map(map, tops, &of_each, scopes.iter().flatten());
+        let files: Vec<git_reads::Changed> = files.collect();
+        let asked = files.iter().chain(of_scopes.iter().flatten());
+        let asked: Vec<&[String]> = asked.map(|file| file.names.as_slice()).collect();
+        let on_the_map = reads.on_the_map(map, tops, &asked, named.iter());
         if on_the_map.read == MapRead::Unread {
             return Err(MapGone);
         }
         let mut told = on_the_map.files.iter();
-        let asked: Vec<(git_reads::Changed, Option<Belonging>, PartPlace)> = asked
-            .into_iter()
-            .map(|file| {
-                let belongs = told.next().cloned();
-                let place = part_of(stands_in(&file, belongs.as_ref()));
-                (file, belongs, place)
-            })
-            .collect();
+        let mut placed = |file: &git_reads::Changed| {
+            let belongs = told.next();
+            (belongs, part_of(stands_in(file, belongs)))
+        };
+        let of_files: Vec<(Option<&Belonging>, PartPlace)> =
+            files.iter().map(&mut placed).collect();
+        let of_scopes = named
+            .iter()
+            .zip(&of_scopes)
+            .map(|(scope, file)| match scope {
+                Scope::Concept(slug) => Some(PartPlace::Concept {
+                    concept: slug.clone(),
+                }),
+                Scope::Path(_) | Scope::LostConcept(_) => file.as_ref().map(|file| placed(file).1),
+            });
+        let of_scopes: Vec<Option<PartPlace>> = of_scopes.collect();
 
-        let concepts = scopes.iter().flatten().filter_map(|scope| match scope {
-            Scope::Concept(slug) => Some(PartPlace::Concept {
-                concept: slug.clone(),
-            }),
-            Scope::LostConcept(_) | Scope::Path(_) => None,
+        let places = of_files.iter().map(|(_, place)| place);
+        let places: BTreeSet<&PartPlace> = places.chain(of_scopes.iter().flatten()).collect();
+        let places: Vec<PartPlace> = places.into_iter().cloned().collect();
+        let id_of = |place: &PartPlace| places.binary_search(place).ok();
+        let now = named.into_iter().zip(&of_scopes).map(|(scope, place)| {
+            let is_lost = match &scope {
+                Scope::LostConcept(_) => true,
+                Scope::Concept(slug) => on_the_map.missing.contains(slug),
+                Scope::Path(_) => false,
+            };
+            ScopeNow {
+                part: place.as_ref().filter(|_| !is_lost).and_then(id_of),
+                is_lost,
+                scope,
+            }
         });
-        let places = asked.iter().map(|(_, _, place)| place.clone());
-        let places: BTreeSet<PartPlace> = places.chain(concepts).collect();
-        let places: Vec<PartPlace> = places.into_iter().collect();
-        let id_of = |place: &PartPlace| places.binary_search(place).unwrap_or_default();
-        let mut asked = asked.into_iter();
-        let files = files.into_iter().zip(asked.by_ref());
-        let files: HashMap<FileId, PlacedFile> = files
-            .map(|(id, (file, belongs, place))| {
-                let place = id_of(&place);
-                (
-                    id,
-                    PlacedFile {
-                        file,
-                        belongs,
-                        place,
-                    },
-                )
-            })
-            .collect();
-        let paths: HashMap<&str, PlaceId> = paths
-            .into_iter()
-            .zip(asked.map(|(_, _, place)| id_of(&place)))
-            .collect();
+        let now: Vec<ScopeNow> = now.collect();
+        let covering = Covering::of(&now);
+        let mut by_index: Vec<Option<PlacedFile>> = Vec::new();
+        by_index.resize_with(ties.file_count(), || None);
+        for ((id, file), (belongs, place)) in known.counting.iter().zip(files).zip(&of_files) {
+            if let (Some(at), Some(place)) = (by_index.get_mut(id.index()), id_of(place)) {
+                *at = Some(PlacedFile {
+                    covered_by: covering.of_file(&file, *belongs),
+                    file,
+                    place,
+                });
+            }
+        }
 
-        let of_scope = |scope: &Scope| match scope {
-            Scope::Path(path) => paths.get(path.as_str()).copied(),
-            Scope::Concept(slug) => Some(id_of(&PartPlace::Concept {
-                concept: slug.clone(),
-            })),
-            Scope::LostConcept(_) => None,
-        };
-        let one = |((tie, landed_at), scopes): ((&'a Tie, Moment), &Vec<Scope>)| {
-            let stands = stands(tie, scopes, &on_the_map);
-            let went = counting(ties, tie).filter_map(|file| files.get(&file));
-            let changed = once_each(went.clone().map(|file| file.place));
-            let (mut meant_for, mut outside) = (Vec::new(), Vec::new());
-            if matches!(stands, Stands::Compared | Stands::NotReadable) {
-                meant_for = once_each(scopes.iter().filter_map(of_scope));
-                let is_covered = |one: &PlacedFile| {
-                    let mut scopes = scopes.iter();
-                    scopes.any(|scope| is_in(scope, &one.file, one.belongs.as_ref()))
-                };
-                let left = went.filter(|one| !meant_for.contains(&one.place) && !is_covered(one));
-                outside = once_each(left.map(|one| one.place));
-            }
-            Lately {
-                tie,
-                landed_at,
-                stands,
-                parts: Parts {
-                    meant_for,
-                    changed,
-                    outside,
-                },
-            }
-        };
-        let lately = lately.into_iter().zip(&scopes).map(one).collect();
+        let lately = lately
+            .into_iter()
+            .zip(&scopes.of)
+            .map(|((tie, landed_at), ids)| {
+                let scopes: Vec<&ScopeNow> = ids.iter().filter_map(|id| now.get(*id)).collect();
+                let stands = stands(tie, &scopes, on_the_map.read);
+                Lately {
+                    tie,
+                    landed_at,
+                    stands,
+                    parts: parts_of(changed(tie), &by_index, stands, ids, &scopes),
+                }
+            });
         Ok(Self {
+            lately: lately.collect(),
             is_any_merged: merged.count() > 0,
-            ties,
             names,
-            lately,
             places,
-            files,
+            files: by_index,
             last_merged_at,
             map: on_the_map.read,
         })
+    }
+
+    fn file(&self, id: FileId) -> Option<&PlacedFile> {
+        self.files.get(id.index())?.as_ref()
     }
 
     pub(crate) fn place(&self, id: PlaceId) -> PartPlace {
@@ -355,23 +472,26 @@ impl<'a> Compared<'a> {
             .iter()
             .map(|ticket| {
                 let wider = ticket.tie.wider.iter();
-                let named = wider.map(|more| named_now(&more.places, &self.names));
+                let named = wider.map(|more| {
+                    let places = more.places.iter();
+                    places.map(|place| named_now(place, &self.names)).collect()
+                });
                 named.collect()
             })
             .collect();
-        let changed = tickets.iter().map(|ticket| {
-            let files = counting(self.ties, ticket.tie);
-            files.filter(|file| self.files.get(file).is_some_and(|it| it.place == to))
+        let files_of = tickets.iter().map(|ticket| {
+            let files = changed(ticket.tie).iter().copied();
+            files.filter(|file| self.file(*file).is_some_and(|it| it.place == to))
         });
-        let changed: Vec<Vec<FileId>> = changed.map(Iterator::collect).collect();
-        let asked: Vec<FileId> = changed
+        let files_of: Vec<Vec<FileId>> = files_of.map(Iterator::collect).collect();
+        let asked: Vec<FileId> = files_of
             .iter()
             .flatten()
             .copied()
             .collect::<HashSet<_>>()
             .into_iter()
             .collect();
-        let files = asked.iter().filter_map(|file| self.files.get(file));
+        let files = asked.iter().filter_map(|file| self.file(*file));
         let files: Vec<&[String]> = files.map(|one| one.file.names.as_slice()).collect();
         let scopes = widened.iter().flatten().flatten();
         let on_the_map = reads.on_the_map(map, tops, &files, scopes);
@@ -382,15 +502,71 @@ impl<'a> Compared<'a> {
             let is_named = matches!((scope, &to), (Scope::Concept(slug), PartPlace::Concept { concept }) if slug == concept);
             is_named
                 || files.iter().any(|file| {
-                    let one = self.files.get(file);
+                    let one = self.file(*file);
                     one.is_some_and(|one| is_in(scope, &one.file, belongs.get(file).copied()))
                 })
         };
-        let times = widened.iter().zip(&changed).map(|(wider, files)| {
+        let times = widened.iter().zip(&files_of).map(|(wider, files)| {
             let wider = wider.iter().enumerate();
             let into = wider.filter(|(_, places)| places.iter().any(|it| is_into(it, files)));
             into.map(|(at, _)| at).collect()
         });
         times.collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use folder_answers::evidence::Placing;
+
+    use super::*;
+
+    /// The paths above a file only narrow down what [`is_in`] is asked of, so they leave none out.
+    #[test]
+    fn a_file_is_covered_by_each_scope_it_lies_in_and_by_no_other() {
+        let scopes = [
+            "src/",
+            "src",
+            "src/pay",
+            "src/pay/till.ts",
+            "src/pay/till",
+            "src/payment/",
+            "./",
+            "문서/",
+            "capabilities/pay",
+            "capabilities/coins",
+            "capabilities/none",
+        ];
+        let scopes = scopes.iter().filter_map(|text| Scope::of(text));
+        let scopes: Vec<ScopeNow> = scopes
+            .map(|scope| ScopeNow {
+                scope,
+                is_lost: false,
+                part: None,
+            })
+            .collect();
+        let covering = Covering::of(&scopes);
+        let belongs = Belonging {
+            place: Placing::Nowhere,
+            lies_in: vec!["capabilities/pay".into()],
+            lies_near: vec!["capabilities/coins".into()],
+        };
+        let korean = confined_files::decomposed_name("문서/가.ts").into_owned();
+        for path in ["src/pay/till.ts", "src/pay/tills/a.ts", "top.ts", &korean] {
+            for belongs in [None, Some(&belongs)] {
+                let file = one_file(path);
+                let is_all =
+                    |now: &ScopeNow| matches!(&now.scope, Scope::Path(path) if path == "./");
+                // All of the repository is no scope to compare with, so no file is asked about it.
+                let each = scopes.iter().enumerate().filter(|(_, now)| !is_all(now));
+                let expected: Vec<ScopeId> = each
+                    .filter(|(_, now)| is_in(&now.scope, &file, belongs))
+                    .map(|(id, _)| id)
+                    .collect();
+                let mut told = covering.of_file(&file, belongs);
+                told.sort_unstable();
+                assert_eq!(told, expected, "{path}");
+            }
+        }
     }
 }

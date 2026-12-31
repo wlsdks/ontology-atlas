@@ -18,6 +18,13 @@ use crate::place::{Meant, meant};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct FileId(pub(crate) u32);
 
+impl FileId {
+    /// Below [`Ties::file_count`].
+    pub fn index(self) -> usize {
+        usize::try_from(self.0).unwrap_or(usize::MAX)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Changed {
     /// The ticket names no two commits yet, or Git was not asked to the end.
@@ -61,6 +68,10 @@ pub struct Ties {
 }
 
 impl Ties {
+    pub fn file_count(&self) -> usize {
+        self.files.len()
+    }
+
     /// From the top of the repository.
     pub fn path(&self, file: FileId) -> &str {
         self.file(file).map_or("", |(path, _)| path)
@@ -71,7 +82,7 @@ impl Ties {
     }
 
     fn file(&self, file: FileId) -> Option<&(String, FileKind)> {
-        self.files.get(usize::try_from(file.0).ok()?)
+        self.files.get(file.index())
     }
 }
 

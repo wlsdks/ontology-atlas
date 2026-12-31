@@ -11,8 +11,8 @@ use crate::compositions::tickets::reads::{Asked, Reads};
 use crate::compositions::tickets::repository::locked;
 use crate::compositions::tickets::row::TicketsUnread;
 
-/// A read of kept tickets ends within it.
-const WAITS: Duration = Duration::from_millis(400);
+/// A read of tens of thousands of kept tickets ends within it, on a busy computer too.
+const WAITS: Duration = Duration::from_secs(1);
 /// A read that ended with nobody there is of use to the page that asks again, and to no later one.
 const HOLDS: Duration = Duration::from_secs(10);
 
@@ -28,6 +28,7 @@ pub(crate) struct TiesRead {
 struct Now {
     going_on: Option<Progress>,
     last: Option<(Instant, Ended)>,
+    is_told: bool,
     waiting: usize,
 }
 
@@ -47,6 +48,7 @@ impl TiesRead {
             return None;
         }
         now.going_on = Some(Progress { read: 0, of: 0 });
+        now.is_told = false;
         Some(OneRead(Arc::clone(self)))
     }
 
@@ -56,19 +58,14 @@ impl TiesRead {
             .ended
             .wait_timeout_while(locked(&self.now), WAITS, is_going_on);
         let (mut now, _) = waited.unwrap_or_else(PoisonError::into_inner);
-        now.waiting -= 1;
         if let Some(progress) = now.going_on {
             return Err(NotYet::Reading(progress));
         }
-        let told = match &now.last {
-            Some((_, ended)) => ended.clone(),
-            None => Err(TicketsUnread::Unreadable),
-        };
-        // Tens of thousands of tickets stay in memory for nobody.
-        if now.waiting == 0 {
-            now.last = None;
+        now.is_told = true;
+        match &now.last {
+            Some((_, ended)) => ended.clone().map_err(NotYet::Unread),
+            None => Err(NotYet::Unread(TicketsUnread::Unreadable)),
         }
-        told.map_err(NotYet::Unread)
     }
 }
 
@@ -106,14 +103,34 @@ impl Drop for OneRead {
     }
 }
 
+/// Who asked for the ties and waits for them.
+pub(in crate::compositions::tickets) struct Waiting(Arc<TiesRead>);
+
+impl Waiting {
+    pub(in crate::compositions::tickets) fn ends(self) -> Result<Arc<Ties>, NotYet> {
+        self.0.waits()
+    }
+}
+
+impl Drop for Waiting {
+    fn drop(&mut self) {
+        let mut now = locked(&self.0.now);
+        now.waiting -= 1;
+        // Tens of thousands of tickets stay in memory for nobody. One that nobody was told of waits for the
+        // page that asks again.
+        if now.waiting == 0 && now.is_told {
+            now.last = None;
+        }
+    }
+}
+
 impl Reads {
-    pub(in crate::compositions::tickets) fn ties(
+    /// Has the tickets read beside what the caller does meanwhile.
+    pub(in crate::compositions::tickets) fn reads_ties(
         &self,
         asked: &Asked,
-    ) -> Result<Arc<Ties>, NotYet> {
-        let Some(cache) = (self.needs.cache)() else {
-            return Err(NotYet::Unread(TicketsUnread::Unreadable));
-        };
+    ) -> Result<Waiting, TicketsUnread> {
+        let cache = (self.needs.cache)().ok_or(TicketsUnread::Unreadable)?;
         let ties = &asked.repository.ties;
         if let Some(read) = ties.joins() {
             let (store, is_granted) = (asked.store.clone(), self.needs.is_granted);
@@ -127,7 +144,7 @@ impl Reads {
                 }
             }));
         }
-        ties.waits()
+        Ok(Waiting(Arc::clone(ties)))
     }
 }
 

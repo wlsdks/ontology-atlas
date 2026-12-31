@@ -1,7 +1,7 @@
 //! How long the list takes in a clone of this repository with 30 open tickets and 1,000 finished ones:
 //! `ATLAS_MEASURED_REPOSITORY=<top> cargo test --release -p ontology-atlas --lib tickets::measure_tests -- --ignored --nocapture`.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
@@ -281,22 +281,26 @@ fn how_long_a_search_takes() {
         say(&format!("{count}, stamp"), || {
             shop.told::<TicketsStamp>(json!({}));
         });
+        say(&format!("{count}, list"), || {
+            shop.told::<TicketsList>(json!({ "map": held_map() }));
+        });
+        say(&format!("{count}, one opened"), || {
+            let told = shop.told::<TicketOpen>(json!({ "number": "T-31", "map": held_map() }));
+            assert!(told["ticket"].is_object(), "{told}");
+        });
     }
 }
 
 /// Merged tickets over real commits, up to nine steps apart on main, and the map of the same repository. Each
 /// is for a concept, a folder of `src/` and a file of it.
-fn planted_merged(count: usize, notes: &[String], folders: &[String]) -> Shop {
+fn planted_merged(count: usize, map: &Path, notes: &[String], folders: &[String]) -> Shop {
     let root = TestFolder::plain("tickets-compared");
     let source = std::env::var("ATLAS_MEASURED_REPOSITORY").expect("a repository to clone");
     let clone = ["clone", "-q", "--shared", "--no-checkout", &source, "shop"];
     git(&root, &clone);
     let shop = Shop::over(root);
-    let (cache, map) = (
-        shop.at("cache"),
-        PathBuf::from(&source).join("docs/ontology"),
-    );
-    let map = RealMap::of(&map, &shop.at("shop"));
+    let cache = shop.at("cache");
+    let map = RealMap::of(map, &shop.at("shop"));
     shop.plays(|played| {
         played.map = Some(map);
         played.cache = Some(cache);
@@ -326,54 +330,71 @@ fn planted_merged(count: usize, notes: &[String], folders: &[String]) -> Shop {
     shop
 }
 
+/// A map of [`CONCEPTS`] notes that each cite a file of the repository.
+fn map_of_many(vault: &Path, files: &str) -> Vec<String> {
+    let files: Vec<&str> = files.lines().collect();
+    let notes = (0..CONCEPTS).map(|at| {
+        let slug = format!("capabilities/c-{at}");
+        let (uid, cited) = (uid(at), files[at * files.len() / CONCEPTS]);
+        let note =
+            format!("---\nuid: {uid}\nkind: capability\ntitle: C {at}\npath: {cited}\n---\n");
+        let file = vault.join(format!("{slug}.md"));
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, note).unwrap();
+        slug
+    });
+    notes.collect()
+}
+
 #[test]
 #[ignore = "it measures; run it in a release build"]
 fn how_long_the_lines_take() {
     let source = PathBuf::from(std::env::var("ATLAS_MEASURED_REPOSITORY").unwrap());
-    let rows = rows_in(&source.join("docs/ontology")).unwrap();
-    let listed = git(&source, &["ls-files", "docs/ontology/capabilities"]);
+    let its_own = source.join("docs/ontology");
+    let names = rows_in(&its_own).unwrap().concept_names();
+    let listed = git(&source, &["ls-files", "docs/ontology"]);
     let notes = listed.lines().filter_map(|file| {
         let slug = file.strip_prefix("docs/ontology/")?.strip_suffix(".md")?;
-        rows.concept_names().note_of(slug).map(str::to_string)
+        names.note_of(slug).map(str::to_string)
     });
     let notes: Vec<String> = notes.collect();
-    let folders = git(&source, &["ls-files", "src"]);
-    let folders = folders
+    let files = git(&source, &["ls-files", "src"]);
+    let folders = files
         .lines()
         .filter_map(|file| Some(file.rsplit_once('/')?.0));
     let folders: std::collections::BTreeSet<String> = folders.map(str::to_string).collect();
     let folders: Vec<String> = folders.into_iter().collect();
-    println!("{} concepts, {} folders", notes.len(), folders.len());
+    let made = TestFolder::plain("tickets-many-concepts");
+    let many = map_of_many(&made, &files);
     for count in [1_000, 30_000] {
-        let shop = planted_merged(count, &notes, &folders);
-        let ask = || shop.told::<TicketsOutsideScope>(json!({ "map": held_map() }));
-        let (began, mut asks, mut stamps) = (Instant::now(), 0, Vec::new());
-        let told = loop {
-            let told = ask();
-            if told["kind"] != "reading" {
-                break told;
-            }
-            asks += 1;
-            if asks % 3 == 0 {
-                println!("  {:?}: {}", began.elapsed(), told["progress"]);
-            }
-            let stamp = Instant::now();
-            shop.told::<TicketsStamp>(json!({}));
-            stamps.push(stamp.elapsed());
-        };
-        println!(
-            "{count}: first {:?}, stamps meanwhile at most {:?}",
-            began.elapsed(),
-            stamps.iter().max()
-        );
-        println!(
-            "  {} {} parts, {}",
-            told["basis"],
-            told["parts"].as_array().unwrap().len(),
-            told["standing"]["kind"]
-        );
-        say(&format!("{count}, lines"), || {
-            assert_eq!(ask()["kind"], "told");
-        });
+        lines_measured(count, &its_own, &notes, &folders);
     }
+    lines_measured(30_000, &made, &many, &folders);
+}
+
+fn lines_measured(count: usize, map: &Path, notes: &[String], folders: &[String]) {
+    let what = format!("{count} tickets, {} concepts", notes.len());
+    let shop = planted_merged(count, map, notes, folders);
+    let ask = || shop.told::<TicketsOutsideScope>(json!({ "map": held_map() }));
+    let (began, mut stamps) = (Instant::now(), Vec::new());
+    let told = loop {
+        let told = ask();
+        if told["kind"] != "reading" {
+            break told;
+        }
+        println!("  {:?}: {}", began.elapsed(), told["progress"]);
+        let stamp = Instant::now();
+        shop.told::<TicketsStamp>(json!({}));
+        stamps.push(stamp.elapsed());
+    };
+    let first = began.elapsed();
+    println!("{what}: first {first:?}, stamps meanwhile {stamps:?}");
+    let parts = told["parts"].as_array().unwrap().len();
+    println!(
+        "  {parts} parts, {}, {}",
+        told["standing"]["kind"], told["basis"]
+    );
+    say(&format!("{what}, lines"), || {
+        assert_eq!(ask()["kind"], "told");
+    });
 }

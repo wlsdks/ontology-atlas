@@ -92,6 +92,24 @@ fn a_new_concept_takes_over_the_files_of_its_folder_and_the_scopes_that_name_it(
 }
 
 #[test]
+fn tests_documents_and_translations_are_no_part_a_ticket_was_meant_for() {
+    let shop = Shop::with_background();
+    planted(&shop, "src/pay/", &[]);
+    let change = shop.change(&["src/pay/till.ts", "docs/shop.md", "scripts/a.mjs"]);
+    let named = ["docs/", "messages/", "tests/", "docs/new.md", "scripts/", "none/yet/"];
+    for number in 1..=10 {
+        let merged = Merged { scope: &named, change: &change, days: 1, uids: &[] };
+        shop.merged(number, &merged);
+    }
+    let told = shop.outside();
+    let parts = told["parts"].as_array().unwrap().iter();
+    let parts: Vec<&Value> = parts.map(|part| &part["place"]["folder"]).collect();
+    // Nobody changed anything in `none/yet/`, so it is not said to be documents alone.
+    assert_eq!(parts, ["lib", "none/yet", "scripts"], "{told}");
+    assert_eq!(told["basis"]["compared"], 40);
+}
+
+#[test]
 fn a_file_moved_inside_its_part_is_no_change_of_a_second_one() {
     let shop = Shop::with_background();
     planted(&shop, "src/pay/", &[]);

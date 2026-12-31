@@ -4,7 +4,7 @@ use work_tickets::{ConceptUid, Mention, Scope, Ticket};
 
 /// A place, with the concept its slug meant where the ticket says that. A rename changes the slug and not
 /// the uid, so a map of today finds the concept by it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Meant {
     pub scope: Scope,
     pub uid: Option<String>,

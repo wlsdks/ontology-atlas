@@ -830,7 +830,7 @@ owner = "ticket_ties::kept"
 written_by = ["Shelf::keep"]
 kind = "derived"
 format = 2
-cap = "one a repository, some 6.5 MB of 30,000 tickets; it goes with a folder of the repository off the list"
+cap = "one a repository, some 21 MB of 30,000 tickets; it goes with a folder of the repository off the list"
 newer_case = "a_newer_ticket_ties_file_is_kept_as_it_is"
 
 [[file]]

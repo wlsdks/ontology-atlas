@@ -20,7 +20,7 @@ The crate `ticket-ties` keeps, in one file for each repository in the app's cach
 meant to work and what it changed. A look lists the tickets, and reads only those whose file has another time
 or size. All new pairs of commits go to one `git diff-tree --stdin`, 4,096 at a time
 (`src-tauri/crates/ticket-ties/src/changes.rs`). The file is never the truth: cut or lost, it is made again.
-No part of the app reads it yet.
+The questions behind the relations tab of Tickets read it, in the background.
 
 ## What it saved
 
