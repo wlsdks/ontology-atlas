@@ -23,6 +23,7 @@ export interface LineScene {
   discs: () => readonly LensDisc[];
   /** The domains among them, whose discs a line reads as leading to. */
   domainIds: () => ReadonlySet<string>;
+  domainDiscs: () => readonly LensDisc[];
   /** Half a number's side. */
   half: number;
 }
@@ -124,7 +125,10 @@ export interface Placed {
   lines: readonly ArcPath[];
 }
 
-/** Whether a number may stand at `box` with `concession`. O(names + numbers + lines + discs). */
+/**
+ * Whether a number may stand at `box` with `concession`. One that leaves the disc `own` for a folder never touches
+ * a domain's disc, or its line would read as leading there. O(names + numbers + lines + discs).
+ */
 export function numberFits(box: Box, scene: LineScene, { numbers, heads, lines }: Placed, { overLine, overDim, clearPx }: Concession, own: string | null = null): boolean {
   if (!inside(box, scene.free) || under(box, scene.obstacles)) return false;
   const kept = grown(box, NUMBERS_APART_PX);
@@ -132,6 +136,7 @@ export function numberFits(box: Box, scene: LineScene, { numbers, heads, lines }
   if (scene.names.some((name) => (name.isLit || !overDim) && overlaps(box, name.box))) return false;
   if (scene.litDiscs.some((disc) => touches(kept, disc))) return false;
   if (!overLine && lines.some((path) => arcCrossesBox(path, box))) return false;
+  if (own !== null && scene.domainDiscs().some((disc) => disc.id !== own && touches(box, disc))) return false;
   if (overDim && clearPx === undefined) return true;
   const clear = grown(box, clearPx ?? 0);
   return !scene.discs().some((disc) => disc.id !== own && touches(clear, disc));

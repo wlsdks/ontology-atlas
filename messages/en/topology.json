@@ -397,7 +397,7 @@
     "title": "Scopes tickets often went beyond",
     "num": "Tickets",
     "offMap": "not on the map",
-    "noLine": "no line on the map",
+    "noLine": "scope not on the map",
     "see": "See the tickets",
     "why": "The scope is not on the map, so there is no line.",
     "sameDisc": "Both are inside “{p}” on the map now. Zoom in to see the line.",

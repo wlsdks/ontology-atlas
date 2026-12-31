@@ -135,7 +135,7 @@ export function paintLineOverlay(frame: FrameInputs, set: LensLineSet, { ramp, i
   let domainIds: ReadonlySet<string> | null = null;
   const scene: LineScene = {
     free, obstacles, names, litDiscs: [...lit.values()],
-    discs: () => (marks ??= drawnMarks()), domainIds: () => (domainIds ??= new Set(lastDomainDiscs().map(({ id }) => id))), half: rankTagHalf(paint.capNamePx),
+    discs: () => (marks ??= drawnMarks()), domainIds: () => (domainIds ??= new Set(lastDomainDiscs().map(({ id }) => id))), domainDiscs: lastDomainDiscs, half: rankTagHalf(paint.capNamePx),
   };
   const plan = planLines({
     set, scene, ends, stands, ramp, ...cameraState(set, frame), pointed: frame.hoveredNodeId,

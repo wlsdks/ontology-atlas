@@ -44,7 +44,10 @@ export function useLensMarks({ lensAsk, lensFit, lineSightRef, lensMarks, lensSe
   const askedRef = useRef<string | null>(null);
   const openedAtGestureRef = useRef<number | null>(null);
   const lensFitRef = useLatestRef(lensFit);
-  /** The concepts the camera framed alone or found in sight, which it keeps to as the room beside it changes. */
+  /**
+   * The concepts the camera framed alone or found in sight, which it keeps to as the room beside it changes. One
+   * concept alone would stand in an empty map, so all of them are framed for it.
+   */
   const framedRef = useRef<ReadonlySet<string> | null>(null);
   useEffect(() => {
     const cameBack = !mountedRef.current && userDrivenCameraRef.current;
@@ -81,7 +84,7 @@ export function useLensMarks({ lensAsk, lensFit, lineSightRef, lensMarks, lensSe
     owedRef.current = null;
     const isMoved = () => openedAtGestureRef.current !== cameraGestureRevisionRef.current;
     const keepTo = () => {
-      framedRef.current = ends && new Set(ends);
+      framedRef.current = ends && ends.length > 1 ? new Set(ends) : null;
       lensFitIdsRef.current = framedRef.current ?? view.rankedIds;
       lensLitIdsRef.current = framedRef.current ?? new Set(view.marks.keys());
     };

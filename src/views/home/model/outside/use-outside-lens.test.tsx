@@ -61,6 +61,14 @@ it('knows a line the map kept from an answer before, and lets go of the row it l
   expect(result.current.state.lensLine).toBe(CART);
 });
 
+it('gives the map a chosen line it cannot draw too, which is none of its lines', async () => {
+  const { result } = open({ lensLine: 'src/orders/>src-api/routes/order-status/' });
+  await flushed();
+  const { chosen, lines } = result.current.lens.onMap!;
+  expect(chosen).toMatchObject({ number: 2 });
+  expect(lines.map(({ from }) => from)).not.toContain(chosen!.from);
+});
+
 it('draws nothing of the map before on another one, and leaves the line of its address', async () => {
   const first = open();
   await flushed();

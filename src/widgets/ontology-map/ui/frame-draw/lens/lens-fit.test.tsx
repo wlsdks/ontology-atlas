@@ -92,44 +92,53 @@ describe("the lens frames its ranked concepts", () => {
   });
 
   it("frames only what it was opened for, and keeps to it as new marks come", () => {
-    const { deps, rerender } = lens(RANKED, () => true, { lensFit: ["b"] });
+    const { deps, rerender } = lens(RANKED, () => true, { lensFit: ["b", "far"] });
     expect(deps.runSpotlightFitRef.current).toHaveBeenCalledTimes(1);
-    expect([...deps.lensFitIdsRef.current!]).toEqual(["b"]);
-    expect([...deps.lensLitIdsRef.current!]).toEqual(["b"]);
+    expect([...deps.lensFitIdsRef.current!]).toEqual(["b", "far"]);
+    expect([...deps.lensLitIdsRef.current!]).toEqual(["b", "far"]);
     rerender([...RANKED]);
-    expect([...deps.lensFitIdsRef.current!]).toEqual(["b"]);
+    expect([...deps.lensFitIdsRef.current!]).toEqual(["b", "far"]);
     rerender(null);
     rerender(RANKED);
-    expect([...deps.lensFitIdsRef.current!]).toEqual(["b"]);
+    expect([...deps.lensFitIdsRef.current!]).toEqual(["b", "far"]);
   });
 
   it("looks for what is asked later, or on a map come back to, and moves only where that is out of sight", () => {
-    for (const { deps, ask } of [lens(RANKED), lens(RANKED, () => true, { lensFit: ["b"], cameBack: true })]) {
+    for (const { deps, ask } of [lens(RANKED), lens(RANKED, () => true, { lensFit: ["b", "far"], cameBack: true })]) {
       const fit = deps.runSpotlightFitRef.current!;
       const before = vi.mocked(fit).mock.calls.length;
-      ask("outside a", ["a"]);
+      ask("outside a", ["a", "far"]);
       expect(fit).toHaveBeenCalledTimes(before);
       const { ends, show } = deps.lineSightRef.current.wanted!;
-      expect(ends).toEqual(["a"]);
+      expect(ends).toEqual(["a", "far"]);
       show();
       expect(fit).toHaveBeenCalledTimes(before + 1);
-      expect([...deps.lensFitIdsRef.current!]).toEqual(["a"]);
+      expect([...deps.lensFitIdsRef.current!]).toEqual(["a", "far"]);
     }
   });
 
+  it("frames all of them for one that stands alone, and keeps to all once it was found in sight", () => {
+    const { deps } = lens(RANKED, () => true, { lensFit: ["b"] });
+    expect([...deps.lensFitIdsRef.current!]).toEqual(["a", "b"]);
+    const later = lens(RANKED, () => true, { lensFit: ["b", "far"] });
+    later.ask("outside a", ["a"]);
+    later.deps.lineSightRef.current.wanted!.keep();
+    expect([...later.deps.lensFitIdsRef.current!]).toEqual(["a", "b"]);
+  });
+
   it("keeps to what was found in sight, as the room beside it changes", () => {
-    const { deps, ask, rerender } = lens(RANKED, () => true, { lensFit: ["b"] });
-    ask("outside a", ["a"]);
+    const { deps, ask, rerender } = lens(RANKED, () => true, { lensFit: ["b", "far"] });
+    ask("outside a", ["a", "far"]);
     deps.lineSightRef.current.wanted!.keep();
     expect(deps.runSpotlightFitRef.current).toHaveBeenCalledTimes(1);
-    expect([...deps.lensFitIdsRef.current!]).toEqual(["a"]);
+    expect([...deps.lensFitIdsRef.current!]).toEqual(["a", "far"]);
     rerender([...RANKED]);
-    expect([...deps.lensLitIdsRef.current!]).toEqual(["a"]);
+    expect([...deps.lensLitIdsRef.current!]).toEqual(["a", "far"]);
   });
 
   it("does not take the camera back from a person who moved it after the choice", () => {
     const { deps, ask } = lens(RANKED);
-    ask("outside a", ["a"]);
+    ask("outside a", ["a", "far"]);
     deps.cameraGestureRevisionRef.current += 1;
     deps.lineSightRef.current.wanted!.show();
     expect(deps.runSpotlightFitRef.current).toHaveBeenCalledTimes(1);

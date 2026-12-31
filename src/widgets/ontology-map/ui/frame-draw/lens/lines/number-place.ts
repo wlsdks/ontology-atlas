@@ -61,7 +61,7 @@ export function numberBesideDisc(disc: LensDisc, scene: LineScene, placed: Place
   });
   const beside = spots.map((spot) => rankTagBox(spot, scene.half, disc.x, disc.y));
   if (clear === null || beside.some(({ minX, minY }) => minX === clear.minX && minY === clear.minY)) return clear;
-  return beside.find((box) => numberFits(box, scene, placed, LAST_CONCESSION)) ?? clear;
+  return beside.find((box) => numberFits(box, scene, placed, LAST_CONCESSION, disc.id)) ?? clear;
 }
 
 /** The number of a line whose two ends share one disc: at the centre of a disc that shows round it, else beside it. */

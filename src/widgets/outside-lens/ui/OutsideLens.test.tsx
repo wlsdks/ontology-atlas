@@ -50,7 +50,7 @@ describe('the list of lines', () => {
     await show(lines(2));
     expect(panel().textContent).toContain('Scopes tickets often went beyondFrom 432 tickets merged in the last 90 days');
     expect(rowAt(2).getAttribute('aria-label')).toBe('3. 49 of the 62 tickets with “cart” as their scope also changed “stock-reservation”');
-    expect([0, 1, 2].map((at) => rowAt(at).textContent)).toEqual(['1checkout7 of 8src/mail/not on the map', '2src/orders/8 of 10src-api/routes/order-status/no line on the map', '3cart49 of 62stock-reservation']);
+    expect([0, 1, 2].map((at) => rowAt(at).textContent)).toEqual(['1checkout7 of 8src/mail/not on the map', '2src/orders/8 of 10src-api/routes/order-status/scope not on the map', '3cart49 of 62stock-reservation']);
     expect(rowAt(2).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByTestId('outside-lens-sentence').textContent).toBe('49 of the 62 tickets with “cart” as their scope also changed “stock-reservation”');
     expect(Object.fromEntries(see().searchParams)).toEqual({ tab: 'relations', line: numbered[2]!.key });

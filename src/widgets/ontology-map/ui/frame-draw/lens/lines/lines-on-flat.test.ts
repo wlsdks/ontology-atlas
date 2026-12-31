@@ -88,6 +88,14 @@ describe.each([
   });
 });
 
+it("rests every line behind a chosen one that is not drawn", () => {
+  const map = new LinesOnFlat(dogfood, CROWDED);
+  const inks = (seen: Seen) => seen.plan.curves.map(({ look }) => look.ink);
+  expect(new Set(inks(map.run()))).toEqual(new Set([1]));
+  map.choose({ from: "src/orders/", to: null, number: 3 });
+  expect(Math.max(...inks(map.run(400)))).toBeLessThan(1);
+});
+
 it("names every end from before its lines come, and keeps it named while another is pointed at", () => {
   const map = new LinesOnFlat(dogfood, CROWDED);
   const ends = new Set(CROWDED.flatMap(({ from, to }) => [from, to!]));

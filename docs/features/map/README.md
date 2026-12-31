@@ -157,12 +157,12 @@ The list stands in the concept list's seat. One line is always chosen, at first 
 the map can draw, and under the rows stand its whole sentence and **See the tickets**, which
 leads to the same line in Tickets, and Back to the map. A row, its line or number on the map,
 a disc at an end of it, `1`-`5`, or the arrows and Enter choose one; pointing at a row lights its line,
-and pointing at a line its row. A disc with the chosen line on it opens its card as always. Opening frames all lines once, or the one it was
-opened for; after that the camera moves only where a chosen line's end or number is out of
+and pointing at a line its row. A disc with the chosen line on it opens its card as always. Opening frames all lines once, or both ends of the
+one it was opened for where both are on the map; after that the camera moves only where a chosen line's end or number is out of
 sight.
 
 A line begins only at a concept of the map. A scope that is a folder has its row, with a grey
-number and no line; a place that is a folder ends its line short, and its row says that it is
+number and no line, and while it is chosen every drawn line rests; a place that is a folder ends its line short, and its row says that it is
 not on the map. An end that this zoom folds into another concept stands on that concept, and
 a note under the press names it. **How it is counted** says what counts and which tickets were left
 out. A weaker line that Tickets sent here stands under **Less often** without a number.

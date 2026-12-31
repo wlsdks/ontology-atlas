@@ -176,7 +176,7 @@ export function useOutsideLens({ routeLens, routeLine, isPathShown, openConceptI
     const keyOf = (line: MapLensLine | null) => (line === null ? null : (drawn.find(({ mapLine }) => isSameLine(mapLine, line))?.line.key ?? null));
     return {
       lines: drawn.map(({ mapLine }) => mapLine),
-      chosen: chosen?.mapLine ?? null,
+      chosen: chosen && (chosen.mapLine ?? undrawnLine(chosen)),
       ask: shownAsk.ask,
       fit: shownAsk.fit,
       sight,
@@ -214,6 +214,9 @@ type DrawnRow = PlacedRow & { mapLine: MapLensLine };
 /** The map keeps the lines of an answer that was repeated, so a line it names is another object than ours. */
 const isSameLine = (one: MapLensLine, other: MapLensLine) => one.from === other.from && one.to === other.to && one.number === other.number;
 const isDrawnRow = (row: PlacedRow | null): row is DrawnRow => row !== null && row.mapLine !== null;
+
+/** A chosen line the map cannot draw: named by its place, which no line begins at, so that every drawn one rests behind it. */
+const undrawnLine = ({ line }: PlacedRow): MapLensLine => ({ from: line.key, to: null, number: line.number as MapLensLine['number'] });
 
 const askOf = ({ line, mapLine }: PlacedRow): Asked => ({ ask: `outside ${line.key}`, fit: [mapLine!.from, mapLine!.to].filter((end) => end !== null) });
 

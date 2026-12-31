@@ -35,6 +35,7 @@ export interface HeldLine {
 export interface LensLineSet {
   /** The strongest first and the weaker one last. */
   readonly lines: readonly MapLensLine[];
+  /** The chosen line, also one that is not drawn, behind which every line rests. */
   readonly chosen: string | null;
   readonly arrivedAt: number;
   /** Every concept a line stands on, a folded one by what is drawn for it; no figure keeps room after its name. */
@@ -96,7 +97,7 @@ export function nextLineSet(previous: LensLineSet | null, lines: readonly MapLen
   }
   return {
     lines: [...lines].sort((a, b) => place(a) - place(b)),
-    chosen: keyAmong(held, chosen), arrivedAt: now,
+    chosen: chosen && lineKey(chosen), arrivedAt: now,
     stands: new Map(endsOf(lines).map((id) => [id, NO_FIGURES])),
     sides: previous?.sides ?? new Map(), isArranged: false, free: previous?.free ?? null,
     held, stubs: new Map(previous?.stubs), seen: previous?.seen ?? null, underPointer: null, told: null, tellStands, sight, wake,
@@ -105,7 +106,7 @@ export function nextLineSet(previous: LensLineSet | null, lines: readonly MapLen
 
 /** The same lines with another one chosen. */
 export function withChosenLine(set: LensLineSet, chosen: MapLensLine | null): LensLineSet {
-  const key = keyAmong(set.held, chosen);
+  const key = chosen && lineKey(chosen);
   return key === set.chosen ? set : { ...set, chosen: key };
 }
 
@@ -129,9 +130,4 @@ export function tellStandsOf(set: LensLineSet, stands: ReadonlyMap<string, { id:
 export function standOn(set: LensLineSet, ids: ReadonlySet<string>): void {
   if (ids.size === set.stands.size && [...ids].every((id) => set.stands.has(id))) return;
   set.stands = new Map([...ids].map((id) => [id, NO_FIGURES]));
-}
-
-function keyAmong(held: ReadonlyMap<string, HeldLine>, line: MapLensLine | null): string | null {
-  const key = line === null ? null : lineKey(line);
-  return key !== null && held.has(key) ? key : null;
 }

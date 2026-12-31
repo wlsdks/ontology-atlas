@@ -12,7 +12,7 @@ export const name = (id: string, box: Box, isLit: boolean): SceneName => ({ id, 
 /** The free map with these discs lit and nothing else on it but what `more` names. */
 export function sceneOf(lit: readonly LensDisc[], more: { names?: SceneName[]; dim?: LensDisc[]; domains?: string[]; obstacles?: Box[]; free?: Box } = {}): LineScene {
   const discs = [...lit, ...(more.dim ?? [])];
-  return { free: more.free ?? FREE, obstacles: more.obstacles, names: more.names ?? [], litDiscs: lit, discs: () => discs, domainIds: () => new Set(more.domains), half: HALF };
+  return { free: more.free ?? FREE, obstacles: more.obstacles, names: more.names ?? [], litDiscs: lit, discs: () => discs, domainIds: () => new Set(more.domains), domainDiscs: () => discs.filter(({ id }) => more.domains?.includes(id)), half: HALF };
 }
 
 /** Nothing placed before. */
