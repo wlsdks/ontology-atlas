@@ -47,6 +47,31 @@ test('the talk is the same one after a visit to Work: its turn, its draft and th
   expect(await sent(map, page, 'opened')).toBe(1);
 });
 
+test('the talk beside a screen stands uncovered while the map comes', async ({ page }) => {
+  const map = await openMap(page);
+  await map.send('Which orders are late?');
+  await page.getByTestId('app-nav-rail-item-architecture').click();
+  await expect(page).toHaveURL(/\/architecture\//);
+  await expect(page.locator('html[data-route-crossfade]')).toHaveCount(0);
+  await expect(panel(page)).toBeVisible();
+  const frames = page.evaluate(() => new Promise<{ coverEnds: number; talkBegins: number }[]>((resolve) => {
+    const out: { coverEnds: number; talkBegins: number }[] = [];
+    const start = performance.now();
+    const tick = () => {
+      const cover = document.querySelector('[data-testid="map-navigation-wait"]');
+      const talk = document.querySelector('[data-testid="agent-talk-panel"]');
+      if (cover && talk) out.push({ coverEnds: cover.getBoundingClientRect().right, talkBegins: talk.getBoundingClientRect().left });
+      if (performance.now() - start < 4000 && (cover || out.length === 0)) requestAnimationFrame(tick);
+      else resolve(out);
+    };
+    requestAnimationFrame(tick);
+  }));
+  await backToMap(page);
+  const seen = await frames;
+  expect(seen.length, 'no frame had both').toBeGreaterThan(0);
+  expect(seen.filter(({ coverEnds, talkBegins }) => coverEnds > talkBegins), 'the cover lay over the talk').toEqual([]);
+});
+
 test('a turn runs on behind Work and its answer is there on the way back, with the panel where it was', async ({ page }) => {
   const map = await openMap(page);
   await map.send('Which orders are late?');
