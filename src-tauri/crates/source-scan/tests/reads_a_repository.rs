@@ -63,6 +63,37 @@ fn one_walk_dates_the_most_paths_it_will_ask_about_however_long_their_names_are(
 }
 
 #[test]
+fn a_busy_file_takes_no_room_from_a_quiet_one_far_from_it() {
+    let scratch = Scratch::new("quiet-beside-busy");
+    let repo = scratch.repository("repo");
+    // Enough files between the two that no one walk is asked about both.
+    let names: Vec<String> = (0..80)
+        .map(|number| format!("src/{number:03}.ts"))
+        .collect();
+    for name in &names {
+        write(&repo, name, name);
+    }
+    let first = commit_all(&repo, "first");
+    let mut newest = first.clone();
+    for turn in 0..3 {
+        write(&repo, &names[0], &format!("{turn}\n"));
+        newest = commit_all(&repo, "busy");
+    }
+    let wanted: Vec<WantedPath> = names
+        .iter()
+        .map(|name| WantedPath {
+            key: name.clone(),
+            resolved: RepoPath::new(name).expect("a path"),
+            dating: Dating::NewestCommit,
+        })
+        .collect();
+    let dated = date_paths(&Repository::at(&repo), None, &wanted, 3).expect("dated");
+    let commit_of = |place: usize| dated[place].as_ref().map(|by| by.commit.as_str());
+    assert_eq!(commit_of(0), Some(newest.as_str()));
+    assert_eq!(commit_of(79), Some(first.as_str()));
+}
+
+#[test]
 fn a_folder_walk_dates_as_the_walk_by_name_does_or_says_its_window_was_too_short() {
     let scratch = Scratch::new("folder-walk");
     let repo = scratch.repository("repo");
