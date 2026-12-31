@@ -44,14 +44,16 @@ test('the screen being left stands whole until the map is in its place, and the 
   await page.getByTestId('app-nav-rail-item-workStatus').click();
   await expect(page.getByRole('heading', { name: 'Work', exact: true })).toBeVisible();
   await expect(page.locator('html[data-route-crossfade]')).toHaveCount(0);
-  type Frame = { cover: number | null; keeps: string | null; measuredBy: string | null; scene: boolean; arrived: boolean; drawn: boolean; railMap: string | null };
+  type Frame = { cover: number | null; faded: number; keeps: string | null; measuredBy: string | null; scene: boolean; arrived: boolean; drawn: boolean; railMap: string | null };
   const frames = page.evaluate(() => new Promise<Frame[]>((resolve) => {
     const out: Frame[] = [];
+    const whole = [...document.querySelectorAll('[data-app-shell-pane] *')].filter((part) => getComputedStyle(part).opacity === '1');
     const start = performance.now();
     const tick = () => {
       const cover = document.querySelector('[data-testid="map-navigation-wait"]');
       const frame: Frame = {
         cover: cover ? Number(getComputedStyle(cover).opacity) : null,
+        faded: whole.filter((part) => part.isConnected && part.closest('[data-testid="map-navigation-kept"]') && getComputedStyle(part).opacity !== '1').length,
         keeps: document.querySelector('[data-testid="map-navigation-kept"] h1')?.textContent ?? null,
         measuredBy: document.querySelector('[data-testid="map-navigation-kept"] :has(> main)')?.computedStyleMap().get('container-name')?.toString() ?? null,
         scene: cover?.getAttribute('data-map-navigation-scene') === 'shown',
@@ -74,6 +76,7 @@ test('the screen being left stands whole until the map is in its place, and the 
   expect(seen.slice(0, arrival).filter((frame) => frame.cover !== null && !frame.scene), 'something lay over the screen being left').toEqual([]);
   expect(seen[arrival].cover, 'the map showed before it had drawn').toBe(1);
   expect(seen.filter((frame) => frame.cover !== null && !frame.scene && frame.keeps !== 'Work'), 'a bare ground stood between the two').toEqual([]);
+  expect(seen.filter((frame) => frame.faded > 0), 'a part of the screen being left came in anew').toEqual([]);
   expect(seen.filter((frame) => frame.keeps !== null && frame.measuredBy !== 'page'), 'the screen being left is laid out anew').toEqual([]);
 });
 

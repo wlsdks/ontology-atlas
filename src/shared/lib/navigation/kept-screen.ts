@@ -42,6 +42,8 @@ export function keepScreen(): KeptScreen | null {
       slot.append(...taken);
       ground.append(slot);
       host.replaceChildren(ground);
+      // Put back into the page, each entrance would begin anew from nothing.
+      for (const entrance of ground.getAnimations({ subtree: true })) if (Number.isFinite(entrance.effect?.getComputedTiming().endTime)) entrance.finish();
       for (const { part, left: scrollLeft, top: scrollTop } of scrolled) (part === pane ? slot : part).scrollTo({ left: scrollLeft, top: scrollTop, behavior: 'instant' });
       return true;
     },
