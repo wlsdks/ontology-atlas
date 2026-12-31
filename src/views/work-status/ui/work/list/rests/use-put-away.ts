@@ -21,8 +21,11 @@ export interface PutAwayParts {
   /** The tasks that rest, by key. */
   rests: ReadonlyMap<string, TaskRest>;
   listed: ReadonlySet<string>;
-  /** The tasks that stand in full whatever their clock says: the open one, one with a word of its own, one the person keeps. */
+  /** The tasks that stand in full whatever their clock says: one with a word of its own, one the person keeps. */
   standing: ReadonlySet<string>;
+  /** The open one, which stands in full too unless it was opened where it is seen in the line. */
+  chosen: string | null;
+  isSeenInLine: (key: string, away: readonly string[]) => boolean;
   /** The tasks no agent runs in. */
   ended: ReadonlySet<string>;
   held: boolean;
@@ -34,7 +37,7 @@ export interface PutAwayParts {
 }
 
 /** Which tasks stand in the line of their project, and which of them go there now. */
-export function usePutAway({ rests, listed, standing, ended, held, nowMs, isRead, areEndsTold }: PutAwayParts): Pick<PutAway, 'away' | 'move'> {
+export function usePutAway({ rests, listed, standing: always, chosen, isSeenInLine, ended, held, nowMs, isRead, areEndsTold }: PutAwayParts): Pick<PutAway, 'away' | 'move'> {
   const afterMs = PUT_AWAY_AFTER_MS[putAwayAfter.use()];
   const isInFront = useWindowInFront();
   const isReduced = usePrefersReducedMotion();
@@ -43,11 +46,13 @@ export function usePutAway({ rests, listed, standing, ended, held, nowMs, isRead
   useEffect(() => {
     if (isInFront && isKnown) firstSights.see(rests, Date.now());
   });
+  const [kept, setKept] = useState<PutAway>({ away: [], move: null, wasKnown: false });
+  const before = kept.wasKnown ? kept.away : (lastAway ?? kept.away);
+  const standing = chosen === null || (before.includes(chosen) && isSeenInLine(chosen, before)) ? always : new Set([...always, chosen]);
   // Before Monitor has read who waits, an agent may do so though it answered long ago. As Atlas opens none runs in a task that ended.
   const mayGo = (key: string) => !standing.has(key) && (isRead || (lastAway ? lastAway.includes(key) : ended.has(key)));
   const wanted = new Set([...rests].flatMap(([key, rest]) => (mayGo(key) && isPutAway(rest, { afterMs, sight: sights.get(key), nowMs }) ? [key] : [])));
   if (!isRead) lastAway?.forEach((key) => standing.has(key) || wanted.add(key));
-  const [kept, setKept] = useState<PutAway>({ away: [], move: null, wasKnown: false });
   const now = nextPutAway(kept, { wanted, listed, held, isInFront, isKnown, isMoving: !isReduced });
   if (now !== kept) setKept(now);
   const { away, move } = now;

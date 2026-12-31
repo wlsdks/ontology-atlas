@@ -73,7 +73,10 @@ export function WorktreeCard({ task, name, beside, state, stands, endedAtMs, isS
 
   const backToRow = () => {
     onClose();
-    document.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(task.id)}"]`)?.focus({ preventScroll: true });
+    const name = CSS.escape(task.id);
+    // On its way to the line it stands in both places, and stays in the line alone; closed, the line stands for it.
+    const row = [`[data-rest-row="${name}"] button`, `[data-row-button="${name}"]`, `[data-holds~="${name}"]`].map((one) => document.querySelector<HTMLElement>(one)).find((one) => one !== null);
+    row?.focus({ preventScroll: true });
   };
   useEscapeLayer({ open: true, onEscape: backToRow, within: [card] });
   const close = useEffectEvent(onClose);

@@ -4,7 +4,7 @@ import { isPutAway, newestEndFirst, PUT_AWAY_AFTER_MS, type TaskRest, withSights
 
 const MINUTE = 60_000;
 const NOW = 1_798_000_000_000;
-const rest = (endedAgo: number | null, patch: Partial<TaskRest> = {}): TaskRest => ({ endedAtMs: endedAgo === null ? null : NOW - endedAgo * MINUTE, isUnread: false, wentWrong: false, ...patch });
+const rest = (endedAgo: number | null, patch: Partial<TaskRest> = {}): TaskRest => ({ failed: false, endedAtMs: endedAgo === null ? null : NOW - endedAgo * MINUTE, isUnread: false, wentWrong: false, ...patch });
 const isAway = (one: TaskRest, seenAgo: number | null = null, after: keyof typeof PUT_AWAY_AFTER_MS = '1h') =>
   isPutAway(one, { afterMs: PUT_AWAY_AFTER_MS[after], sight: seenAgo === null ? undefined : { endedAtMs: one.endedAtMs, atMs: NOW - seenAgo * MINUTE }, nowMs: NOW });
 

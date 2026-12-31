@@ -41,6 +41,9 @@ export function ListHead({ projects, onAdd, onNewFolder }: { projects: readonly 
         <Choice role="menuitemradio" isOn={order === 'waiting'} onPress={() => taskOrder.write('waiting')}>{t('list.waitingFirst')}</Choice>
         <Choice role="menuitemradio" isOn={order === 'newest'} onPress={() => taskOrder.write('newest')}>{t('list.newestFirst')}</Choice>
         <div role="separator" className={menuRule('app')} />
+        <GroupLabel>{t('list.putAway')}</GroupLabel>
+        {putAwayAfter.values.map((after) => <Choice key={after} role="menuitemradio" isOn={putsAway === after} onPress={() => putAwayAfter.write(after)}>{t(`list.putAwayAfter.${after}`)}</Choice>)}
+        <div role="separator" className={menuRule('app')} />
         {projects.length > 1 || projects.some(({ path }) => hidden.includes(path)) ? (
           <>
             <GroupLabel>{t('list.shownProjects')}</GroupLabel>
@@ -49,9 +52,6 @@ export function ListHead({ projects, onAdd, onNewFolder }: { projects: readonly 
             <div role="separator" className={menuRule('app')} />
           </>
         ) : null}
-        <GroupLabel>{t('list.putAway')}</GroupLabel>
-        {putAwayAfter.values.map((after) => <Choice key={after} role="menuitemradio" isOn={putsAway === after} onPress={() => putAwayAfter.write(after)}>{t(`list.putAwayAfter.${after}`)}</Choice>)}
-        <div role="separator" className={menuRule('app')} />
         <GroupLabel>{t('list.show')}</GroupLabel>
         <Choice role="menuitemcheckbox" isOn={showsOutside} onPress={() => listShowsOutside.write(!showsOutside)}>{t('elsewhere')}</Choice>
       </Surface>

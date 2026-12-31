@@ -33,7 +33,7 @@ interface RestRowProps {
   onCard: (row: HTMLElement) => void;
 }
 
-/** A task that is put away, in one low line; a second one only for files that are not committed. */
+/** A task that is put away, in one low line; a second one only for a failure or files that are not committed. */
 export function RestRow({ row: { key, name, project, rest, standing, left, isChosen }, nowMs, inset, moves, onChoose, onCard }: RestRowProps) {
   const ofAge = useTranslations('workStatus.age');
   const ofList = useTranslations('workStatus.startWork.list');
@@ -41,8 +41,10 @@ export function RestRow({ row: { key, name, project, rest, standing, left, isCho
   const uncommitted = useLeftWords(left?.is === 'uncommitted' ? left : null);
   const age = rest?.endedAtMs == null ? null : roundAge(rest.endedAtMs, nowMs);
   const isUnread = rest?.isUnread === true;
+  const hasFailed = rest?.failed === true && standing === 'rests';
   const isStrong = isUnread || isChosen || standing === 'waits';
-  const glyph = standing !== 'rests' ? standing : isUnread ? 'done' : null;
+  const second = hasFailed ? ofList('restFailed') : uncommitted;
+  const glyph = standing !== 'rests' ? standing : hasFailed ? 'stopped' : isUnread ? 'done' : null;
   return (
     <li data-testid="work-rest-row" data-rest-row={key} data-unread={isUnread || undefined} data-waits={standing === 'waits' || undefined} data-room={moves && 'row'} data-moves={moves} className="overflow-hidden">
       <button
@@ -69,7 +71,7 @@ export function RestRow({ row: { key, name, project, rest, standing, left, isCho
           {project ? <span className="min-w-0 truncate">{project}</span> : null}
           {age === null ? null : <span className="flex-none">{ofAge('ago', { age })}</span>}
         </span>
-        {uncommitted === null ? null : <span data-second-line className="col-start-2 -col-end-1 truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{uncommitted}</span>}
+        {second === null ? null : <span data-second-line className={cn('col-start-2 -col-end-1 truncate text-label leading-label', hasFailed ? 'text-[color:var(--workshop-act-text)]' : 'text-[color:var(--color-text-tertiary)]')}>{second}</span>}
       </button>
     </li>
   );

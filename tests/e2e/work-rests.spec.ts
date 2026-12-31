@@ -21,6 +21,23 @@ const SHOP: readonly RestingWork[] = [
 ];
 const PROJECTS = { "/Users/probe/shop-web": SHOP, "/Users/probe/design-kit": [{ branch: "fix/table-gap", name: "Table gap", endedAgo: 240 }] };
 
+/** Three of the first project and two of the second end together; the second has no line yet. */
+const TOGETHER: Record<string, readonly RestingWork[]> = {
+  "/Users/probe/shop-web": [
+    { branch: "feat/basket", name: "Tidy the basket", endedAgo: null },
+    { branch: "feat/order-search", name: "Search the orders", endedAgo: 3, files: 3 },
+    { branch: "fix/photo-size", name: "Photo size", endedAgo: 4, files: 6 },
+    { branch: "fix/login-words", name: "Words of the login error", endedAgo: 5 },
+    { branch: "feat/coupon", name: "Coupon field", endedAgo: 300 },
+    { branch: "chore/footer", name: "Footer links", endedAgo: 1_560 },
+  ],
+  "/Users/probe/orders-api": [
+    { branch: "feat/cancel-order", name: "Cancel an order", endedAgo: null },
+    { branch: "fix/refund-log", name: "Missing refund", endedAgo: 3 },
+    { branch: "fix/pay-retry", name: "Space out payment retries", endedAgo: 4, commits: 1 },
+  ],
+};
+
 const rowsIn = (page: Page) => page.getByTestId("work-project-group").first().getByTestId("work-row");
 const line = (page: Page) => page.getByTestId("work-rest-line");
 const lows = (page: Page) => page.getByTestId("work-project-group").first().getByTestId("work-rest-row");
@@ -78,8 +95,44 @@ test("keeps a task in the list from its card, and lets it go again", async ({ pa
   await page.getByRole("button", { name: "Keep in list" }).click();
   await expect(rowsIn(page).filter({ hasText: "Photo size" })).toBeVisible();
   await expect(line(page)).toHaveText("6 resting tasks");
-  await page.getByRole("button", { name: "Put away at rest" }).click();
+  await page.getByRole("button", { name: "Stop keeping" }).click();
   await expect(line(page)).toHaveText("7 resting tasks");
+});
+
+test("offers the whole choice of the time beside eleven projects in a low window", async ({ page }) => {
+  const many = Object.fromEntries(Array.from({ length: 10 }, (_, index) => [`/Users/probe/project-${index + 1}`, [{ branch: `fix/one-${index}`, name: `One ${index}`, endedAgo: 300 }]]));
+  await openResting(page, { "/Users/probe/shop-web": SHOP, ...many }, { width: 1512, height: 860 });
+  await page.getByTestId("work-list-options").click();
+  const menu = (await page.getByTestId("work-list-menu").boundingBox())!;
+  for (const name of ["After 30 minutes", "Never"]) {
+    const choice = (await page.getByRole("menuitemradio", { name, exact: true }).boundingBox())!;
+    expect(choice.y, name).toBeGreaterThanOrEqual(menu.y);
+    expect(choice.y + choice.height, name).toBeLessThanOrEqual(menu.y + menu.height);
+  }
+});
+
+test("gives the focus to the closed line once its card puts a task back there", async ({ page }) => {
+  await openResting(page, PROJECTS, { width: 1728, height: 1085 });
+  const row = page.locator('[data-row-button="fix-photo-size"]');
+  await line(page).press("Enter");
+  await row.press("Shift+F10");
+  await page.getByRole("button", { name: "Keep in list" }).press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(row).toBeFocused();
+  await line(page).press("Enter");
+  await row.press("Shift+F10");
+  await page.getByRole("button", { name: "Stop keeping" }).press("Enter");
+  await expect(row).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(line(page)).toBeFocused();
+});
+
+test("tells a failure that was looked at as one, in full and in the line", async ({ page }) => {
+  const failed = { branch: "fix/tax", name: "Tax", failed: true };
+  await openResting(page, { "/Users/probe/shop-web": [...SHOP, { ...failed, endedAgo: 20 }, { ...failed, branch: "fix/vat", name: "Vat", endedAgo: 200 }] }, { width: 1728, height: 1085 });
+  await expect(rowsIn(page).filter({ hasText: "Tax" })).toContainText("Failed 20 min ago");
+  await line(page).click();
+  await expect(lows(page).filter({ hasText: "Vat" })).toHaveText("Vat3 h agoFailed");
 });
 
 test.describe("with motion", () => {
@@ -116,5 +169,32 @@ test.describe("with motion", () => {
       return by > 2 + LEAP_PX_PER_MS * Math.max(16, atMs - before.atMs) ? [`${part} ${by} px in ${atMs - before.atMs} ms`] : [];
     }));
     expect(leaps).toEqual([]);
+  });
+
+  test("keeps every task that leaves inside the card of its project, two projects at once", async ({ page }) => {
+    const { later } = await openResting(page, TOGETHER, { width: 1728, height: 1085 });
+    await expect(rowsIn(page)).toHaveCount(4);
+    await page.mouse.move(1_000, 600);
+    await page.evaluate(() => {
+      const seen: { plates: number; outside: string[]; doubled: string[] } = { plates: 0, outside: [], doubled: [] };
+      (window as unknown as { __seen: typeof seen }).__seen = seen;
+      const look = () => {
+        const cards = [...document.querySelectorAll('[data-testid="work-project-group"]')].map((card) => card.getBoundingClientRect());
+        const plates = [...document.querySelectorAll<HTMLElement>("[data-put-away-plate]")];
+        seen.plates = Math.max(seen.plates, plates.length);
+        for (const plate of plates) {
+          const { top, bottom } = plate.getBoundingClientRect();
+          if (!cards.some((card) => top >= card.top - 1 && bottom <= card.bottom + 1)) seen.outside.push(`${plate.textContent} ${top} to ${bottom}`);
+          const leaving = [...document.querySelectorAll<HTMLElement>("[data-glide] [data-row-button]")].filter((row) => plate.textContent!.startsWith(row.querySelector("span:nth-of-type(2)")!.textContent!));
+          if (Number(getComputedStyle(plate).opacity) > 0.05 && leaving.some((row) => Number(getComputedStyle(row).opacity) > 0.05)) seen.doubled.push(plate.textContent!);
+        }
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    await later(61);
+    await expect(rowsIn(page)).toHaveCount(1, NEXT_LOOK);
+    await expect(page.locator("[data-put-away-plate]")).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { __seen: unknown }).__seen)).toEqual({ plates: 5, outside: [], doubled: [] });
   });
 });

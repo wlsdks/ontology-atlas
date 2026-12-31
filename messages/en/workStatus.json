@@ -1165,6 +1165,7 @@
       "newProject": "New project…",
       "restCount": "{count, plural, one {# resting task} other {# resting tasks}}",
       "restUnread": "{count} unread",
+      "restFailed": "Failed",
       "restWaits": "{count, plural, one {# waits} other {# wait}} for you",
       "justEnded": "just ended",
       "endedAgo": "{age} ago",
@@ -1343,7 +1344,7 @@
     "putAway": "Put away with resting tasks",
     "keepInList": "Keep in list",
     "keptInList": "Stays in list",
-    "mayPutAway": "Put away at rest"
+    "mayPutAway": "Stop keeping"
   },
   "removal": {
     "press": "Delete task",

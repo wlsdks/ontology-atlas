@@ -37,7 +37,10 @@ export function RestLine({ rows, hasStem, isOpen, move, nowMs, onToggle, onChoos
   const stoodAsLine = others.length > 1;
   const isShownWhole = isOpen || !hasLine;
   const isShowingMoved = !isShownWhole && phase !== null;
-  const lows = isShownWhole ? rows : isShowingMoved ? rows.filter((row) => moved.includes(row) || !stoodAsLine) : [];
+  // The open row stays in sight as the line is closed over it, until the hand is gone and it stands in full.
+  const lows = rows.filter((row) => isShownWhole || row.isChosen || (isShowingMoved && (moved.includes(row) || !stoodAsLine)));
+  // Those that travel together keep the order they stood in, so none passes another.
+  const ordered = isShowingMoved ? [...lows.filter((row) => moved.includes(row)), ...lows.filter((row) => !moved.includes(row))] : lows.toSorted((a, b) => newestEndFirst(a.rest ?? NO_TIME, b.rest ?? NO_TIME));
   // What travels is counted once it is there.
   const counted = phase === 'leaves' && stoodAsLine ? others : rows;
   const unread = counted.filter(({ rest, standing }) => rest?.isUnread && standing === 'rests').length;
@@ -48,13 +51,14 @@ export function RestLine({ rows, hasStem, isOpen, move, nowMs, onToggle, onChoos
   const groundMoves = shuts ?? (opens && !(stoodAsLine && isOpen) ? opens : undefined);
   const inset = hasStem ? 'pl-1.75' : 'pl-3';
   return (
-    <li data-testid="work-rests" className={cn('group/row relative', hasStem ? 'mx-1 pl-8.25' : 'mx-2')}>
+    <li data-testid="work-rests" data-arrives={(opens && others.length === 0) || undefined} className={cn('group/row relative', hasStem ? 'mx-1 pl-8.25' : 'mx-2')}>
       {hasStem ? <Stem place="worktree" /> : null}
       <div data-room={groundMoves && 'ground'} data-moves={groundMoves} className={cn('rounded-card', hasGround && 'mb-1 bg-[color:var(--color-canvas)]')}>
         {hasLine ? (
           <button
             type="button"
             data-testid="work-rest-line"
+            data-holds={rows.map(({ key }) => key).join(' ')}
             aria-expanded={isOpen}
             aria-controls={hasGround ? lowsId : undefined}
             data-room={opens && !stoodAsLine ? 'line' : undefined}
@@ -62,7 +66,7 @@ export function RestLine({ rows, hasStem, isOpen, move, nowMs, onToggle, onChoos
             onClick={onToggle}
             className={cn('grid h-8 w-full grid-cols-[0.875rem_minmax(0,1fr)_auto] items-center gap-x-2.5 overflow-hidden rounded-card pr-3 text-left transition-colors hover:bg-[color:var(--color-overlay-2)]', inset, FOCUS_CLASS)}
           >
-            <ChevronDown size={ICON_SIZE.md} aria-hidden className={cn('text-[color:var(--color-text-tertiary)] transition-transform duration-[var(--motion-fast)] motion-reduce:transition-none', (!hasGround || shuts) && '-rotate-90', groundMoves === 'leaves' && 'delay-(--motion-settle)')} />
+            <ChevronDown size={ICON_SIZE.md} aria-hidden className={cn('text-[color:var(--color-text-tertiary)] transition-transform duration-[var(--motion-fast)] motion-reduce:transition-none', ((!isOpen && phase === null) || shuts) && '-rotate-90', groundMoves === 'leaves' && 'delay-(--motion-settle)')} />
             <span className="truncate text-body leading-body text-[color:var(--color-text-secondary)]">{t('restCount', { count: counted.length })}</span>
             {waiting > 0 ? <span className="text-label leading-label tabular-nums text-[color:var(--color-status-warning)]">{t('restWaits', { count: waiting })}</span>
               : unread > 0 ? <span className="text-label leading-label font-[var(--font-weight-emphasis)] tabular-nums text-[color:var(--color-text-primary)]">{t('restUnread', { count: unread })}</span>
@@ -71,7 +75,7 @@ export function RestLine({ rows, hasStem, isOpen, move, nowMs, onToggle, onChoos
         ) : null}
         {lows.length > 0 ? (
           <ul id={lowsId}>
-            {lows.toSorted((a, b) => newestEndFirst(a.rest ?? NO_TIME, b.rest ?? NO_TIME)).map((row) => (
+            {ordered.map((row) => (
               <RestRow key={row.key} row={row} nowMs={nowMs} inset={inset} moves={shuts ?? (moved.includes(row) ? opens : undefined)} onChoose={() => onChoose(row.key)} onCard={(element) => onCard(row.key, element)} />
             ))}
             {hasGround ? <li aria-hidden data-room={groundMoves && 'foot'} data-moves={groundMoves} className="h-1.5" /> : null}

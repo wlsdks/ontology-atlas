@@ -1165,6 +1165,7 @@
       "newProject": "새 프로젝트 만들기…",
       "restCount": "쉬는 작업 {count}개",
       "restUnread": "안 본 결과 {count}개",
+      "restFailed": "실패",
       "restWaits": "답 기다림 {count}개",
       "justEnded": "방금 끝남",
       "endedAgo": "{age} 전 끝남",

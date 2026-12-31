@@ -1165,6 +1165,7 @@
       "newProject": "新建项目…",
       "restCount": "{count} 个空闲任务",
       "restUnread": "{count} 个结果未查看",
+      "restFailed": "失败",
       "restWaits": "{count} 个在等你回复",
       "justEnded": "刚刚结束",
       "endedAgo": "{age} 前结束",
@@ -1343,7 +1344,7 @@
     "putAway": "已收进空闲任务",
     "keepInList": "保留在列表中",
     "keptInList": "一直保留在列表中",
-    "mayPutAway": "空闲时收起"
+    "mayPutAway": "不再保留"
   },
   "removal": {
     "press": "删除任务",

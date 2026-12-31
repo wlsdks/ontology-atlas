@@ -101,7 +101,7 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
   const oldStep = oldStepOf(session, nowMs);
   const stillSinceMs = row.kind === 'session' ? stillSinceOf(row.session) : null;
   const restedAtMs = left ? (came?.ageOfMs ?? (came?.says && 'atMs' in came.says ? came.says.atMs : null) ?? (stands?.is === 'done' ? stands.atMs : null) ?? (session?.agent.line.kind === 'finished' ? session.agent.line.endedAtMs : null)) : (came?.ageOfMs ?? null);
-  const age = askedAtMs !== null ? <WaitAge sinceMs={askedAtMs} nowMs={nowMs} /> : waits ? null : restedAtMs !== null ? <EndedAgo sinceMs={restedAtMs} nowMs={nowMs} /> : stillSinceMs !== null ? <StillWords sinceMs={stillSinceMs} nowMs={nowMs} /> : oldStep ? ofAge(oldStep.isRunning ? 'for' : 'ago', { age: ageAt(oldStep.sinceMs, nowMs) }) : null;
+  const age = askedAtMs !== null ? <WaitAge sinceMs={askedAtMs} nowMs={nowMs} /> : waits ? null : restedAtMs !== null ? <EndedAgo sinceMs={restedAtMs} nowMs={nowMs} isShort={project !== null} /> : stillSinceMs !== null ? <StillWords sinceMs={stillSinceMs} nowMs={nowMs} /> : oldStep ? ofAge(oldStep.isRunning ? 'for' : 'ago', { age: ageAt(oldStep.sinceMs, nowMs) }) : null;
   const [isRenaming, setIsRenaming] = useState(false);
   const rename = useRename(row.key);
   const line = useRef<HTMLLIElement>(null);
@@ -185,11 +185,12 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
   );
 }
 
-/** When it ended, by the clock of the list. */
-function EndedAgo({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
+/** When it ended, by the clock of the list; beside the name of its project only how long ago. */
+function EndedAgo({ sinceMs, nowMs, isShort }: { sinceMs: number; nowMs: number; isShort: boolean }) {
+  const ofAge = useTranslations('workStatus.age');
   const t = useTranslations('workStatus.startWork.list');
   const age = useRoundAgeAt()(sinceMs, nowMs);
-  return age === null ? t('justEnded') : t('endedAgo', { age });
+  return age === null ? t('justEnded') : isShort ? ofAge('ago', { age }) : t('endedAgo', { age });
 }
 
 /** From here on a step's age says something: under it an agent is simply at work. */

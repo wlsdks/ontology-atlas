@@ -220,9 +220,21 @@ it('keeps a task that was put away in the list, and lets one that is kept be put
   cleanup();
   show(rests, null, null, 'kept');
   expect(card()).toHaveTextContent('Stays in list');
-  fireEvent.click(screen.getByRole('button', { name: 'Put away at rest' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Stop keeping' }));
   expect(onKeep.mock.calls).toEqual([[true], [false]]);
   cleanup();
   show(rests);
   expect(screen.queryByTestId('worktree-card-keep')).toBeNull();
+});
+
+it('gives the focus to the line that holds its task where the row is gone from sight', () => {
+  const { unmount } = render(<button type="button" data-holds={`other ${rests.id}`}>line</button>);
+  render(
+    <IntlProvider locale="en" messages={en}>
+      <WorktreeCard task={rests} name="Fix login" beside={new DOMRect(60, 100, 264, 56)} state={null} stands={null} endedAtMs={null} isStopping={false} nowMs={Date.now()} place="away" onKeep={onKeep} onSeeFiles={onSeeFiles} onClose={onClose} />
+    </IntlProvider>,
+  );
+  fireEvent.keyDown(card(), { key: 'Escape' });
+  expect(screen.getByRole('button', { name: 'line' })).toHaveFocus();
+  unmount();
 });

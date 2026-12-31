@@ -10,6 +10,8 @@ export interface TaskRest {
   endedAtMs: number | null;
   /** Nobody looked at what came of it. */
   isUnread: boolean;
+  /** Its last turn failed, which its row says also once somebody looked. */
+  failed: boolean;
   /** It failed or was cut off, and nobody looked at that. */
   wentWrong: boolean;
 }

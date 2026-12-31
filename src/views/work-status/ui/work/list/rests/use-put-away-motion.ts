@@ -19,6 +19,9 @@ const EASING = easingOf(MOTION.slow);
 const FULL_ROW = { padding: '7px', gap: '2px', mark: '19px' };
 const LOW_ROW = { padding: '4px', gap: '0px', mark: '0px' };
 
+/** How far a project's line comes down beside its last row (`Stem`). */
+const ENDS_AT_BRANCH = '6px';
+
 const lateFrom = (from: Keyframe, to: Keyframe): Keyframe[] => [{ ...from, offset: 0 }, { ...from, offset: SETS_OFF, easing: EASING }, { ...to, offset: 1 }];
 
 /** A part that takes room: the frames between none of it and the whole, and how much it takes. */
@@ -54,28 +57,40 @@ export function usePutAwayMotion(list: RefObject<HTMLElement | null>, move: PutA
       const name = CSS.escape(key);
       const row = pane.querySelector<HTMLElement>(`[data-glide="${name}"]`);
       const target = pane.querySelector<HTMLElement>(`[data-rest-row="${name}"]`);
-      return row && target ? [{ row, target, top: topOf(row), height: row.offsetHeight, targetTop: topOf(target), low: target.offsetHeight }] : [];
+      return row && target ? [{ row, target, top: topOf(row), height: row.offsetHeight, under: Number.parseFloat(getComputedStyle(row).marginBottom) || 0, targetTop: topOf(target), low: target.offsetHeight }] : [];
     });
     const plates = moved.map(({ target, top, targetTop }) => {
       // Every place above the target closes, and the line has opened already where it was measured.
-      const landsAt = targetTop - moved.reduce((sum, other) => sum + (other.top < targetTop ? other.height : 0), 0);
+      const landsAt = targetTop - moved.reduce((sum, other) => sum + (other.top < targetTop ? other.height + other.under : 0), 0);
+      // The rows over it that leave too get lower first, in this project and in those above.
+      const lifts = moved.reduce((sum, other) => sum + (other.top < top ? other.height - other.low : 0), 0);
       const startsAt = top - rooms.reduce((sum, { element, takes }) => sum + (topOf(element) < top ? takes : 0), 0);
-      return { ...plateOf(target, startsAt, pane), by: landsAt - startsAt };
+      return { ...plateOf(target, startsAt, pane), by: landsAt - startsAt, lifts };
     });
-    for (const { row, height, low } of moved) {
+    for (const { row, height, low, under } of moved) {
       play(row, [{ height: `${height}px`, easing: EASING }, { height: `${low}px`, offset: SETS_OFF, easing: EASING }, { height: '0px' }], LEAVES);
+      if (under > 0) play(row, lateFrom({ marginBottom: `${under}px` }, { marginBottom: '0px' }), LEAVES);
       play(row.querySelector('[data-row-button]')!, [{ opacity: 1 }, { opacity: 0 }], FADES);
       const branch = row.querySelector('[data-stem] svg');
       if (branch) play(branch, lateFrom({ opacity: 1 }, { opacity: 0 }), LEAVES);
     }
     rooms.forEach(({ element, shut, open }) => play(element, lateFrom(shut, open), LEAVES));
-    for (const { plate, row, by } of plates) {
-      play(plate, [{ opacity: 0 }, { opacity: 1 }], FADES);
-      play(plate, lateFrom({ translate: '0 0' }, { translate: `0 ${by}px` }), LEAVES);
+    for (const { plate, row, by, lifts } of plates) {
+      // Only once the full row is gone: two texts a few pixels apart read as one that is doubled.
+      play(plate, [{ opacity: 0 }, { opacity: 1 }], { ...FADES, delay: MOTION.fast.duration * 1000, fill: 'both' });
+      play(plate, [{ translate: '0 0', easing: EASING }, { translate: `0 ${-lifts}px`, offset: SETS_OFF, easing: EASING }, { translate: `0 ${by}px` }], LEAVES);
       play(plate, [{ backgroundColor: 'transparent' }, { backgroundColor: 'var(--color-raised)', offset: SETS_OFF }, { backgroundColor: 'var(--color-raised)', offset: LANDS }, { backgroundColor: 'transparent' }], LEAVES);
       play(row, [{ paddingBlock: FULL_ROW.padding, rowGap: FULL_ROW.gap }, { paddingBlock: LOW_ROW.padding, rowGap: LOW_ROW.gap }], { duration: LOWERS_MS, easing: EASING, fill: 'forwards' });
       const second = row.querySelector('[data-second-line]');
       if (second) play(second, [{ paddingLeft: FULL_ROW.mark }, { paddingLeft: LOW_ROW.mark }], { duration: LOWERS_MS, easing: EASING, fill: 'forwards' });
+    }
+    for (const line of pane.querySelectorAll('[data-arrives]')) {
+      const [down, branch] = line.querySelector('[data-stem="worktree"]')?.children ?? [];
+      for (const part of [down, branch]) if (part) play(part, lateFrom({ opacity: 0 }, { opacity: 1 }), LEAVES);
+      // The row before it was the last, and its line down now goes on.
+      const last = line.previousElementSibling as HTMLElement | null;
+      const goesOn = last?.querySelector('[data-stem="worktree"]')?.firstElementChild;
+      if (last && goesOn) play(goesOn, lateFrom({ clipPath: `inset(0 0 calc(100% - ${ENDS_AT_BRANCH}) 0)` }, { clipPath: 'inset(0)' }), LEAVES);
     }
     moved.forEach(({ target }) => play(target.firstElementChild!, [{ opacity: 0 }, { opacity: 0 }], LEAVES));
     return () => {

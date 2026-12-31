@@ -142,7 +142,7 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
     const heard = standsOf(row)?.is;
     if (heard ? heard === 'waits' : waitsForPerson(row.session)) return 'waits';
     const isMaking = row.kind === 'task' && row.task.phase.is === 'making';
-    return isMaking || spellOf(row).doing === 'starts' || (heard ?? row.session?.agent.state) === (heard ? 'works' : 'working') ? 'works' : 'rests';
+    return isMaking || (heard ? heard === 'works' : spellOf(row).doing === 'starts' || row.session?.agent.state === 'working') ? 'works' : 'rests';
   };
   const all = inHeldOrder([...list.rows.filter((row) => row.kind === 'task'), ...sessions.filter(({ key }) => !below.has(key)).map(sessionRow)], held ? keys : listed.map(({ key }) => key));
   const allRows = [...all, ...inAtlas.map(sessionRow)];
@@ -151,8 +151,11 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
   const allGroups = projectGroupsOf(allRows, projects, placeOf, projectNameOf);
   /** The way back from a deletion stands in its row, and so does what went wrong. */
   const hasWord = ({ key }: WorkRow) => state.takenOffAtMs[key] !== undefined || state.notDeleted.has(key) || state.refusal?.task === key;
-  const { rests, move, isAway, standsInList, placeOf: placeInList, keep } = useRestsInList({ pane, rows: list.rows, restOf, hasToStand: (row) => row.key === chosen || hasWord(row), held, nowMs, isRead, areEndsTold });
-  const openLines = openRestLines.use();
+  const lineOf = (key: string) => {
+    const group = isByProject ? allGroups.find(({ rows: ofIt }) => ofIt.some((row) => row.key === key)) : null;
+    return { name: group?.path ?? STATE_LINE, rows: group?.rows ?? allRows };
+  };
+  const { rests, move, openLines, isAway, standsInList, placeOf: placeInList, keep } = useRestsInList({ pane, rows: list.rows, restOf, hasToStand: hasWord, lineOf, chosen, held, nowMs, isRead, areEndsTold });
   // A hidden project is seen while it needs the person, or while they are in it.
   const isSeen = ({ path, rows: ofIt }: ProjectGroup) => !hidden.includes(path) || openFolder === path || ofIt.some((row) => row.key === chosen || hasWord(row) || standingOf(row) === 'waits');
   const arrangement = useArrangement({ all: allGroups, isSeen, pane });
@@ -165,7 +168,7 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
   const stemOf = (row: WorkRow): StemPlace => (row.kind === 'session' && isInOwnFolder(row.session) ? 'own' : 'worktree');
   /** The line passes the project's own folder first, and the worktrees leave it below. */
   const onStemOf = (group: ProjectGroup) => group.rows.map((row) => ({ row, stem: stemOf(row) })).sort((a, b) => Number(a.stem === 'worktree') - Number(b.stem === 'worktree'));
-  const drawn = (isByProject ? groups.flatMap((group) => onStemOf(group).map(({ row }) => row)) : STANDINGS.flatMap((standing) => rows.filter((row) => standingOf(row) === standing))).filter((row) => !isAway(row)).map(({ key }) => key);
+  const drawn = (isByProject ? groups.flatMap((group) => onStemOf(group).map(({ row }) => row)) : STANDINGS.flatMap((standing) => rows.filter((row) => standingOf(row) === standing))).filter((row) => !isAway(row) || row.key === chosen).map(({ key }) => key);
   useEffect(() => onDrawn(drawn));
   useRowGlide(pane, [...rows.filter((row) => !isAway(row)), ...outside].map(({ key }) => `${key}:${inFull.includes(key)}`).join());
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -359,7 +362,7 @@ export function WorkList({ monitor, list, inTabs, placeOf, chosen, standsOf, cam
               return standingRows.length === 0 ? null : (
                 <section key={standing} aria-label={t(`list.${standing}`)} className="pb-2">
                   <h3 className="flex h-8 items-center px-5 text-body leading-body font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)]">{t(`list.${standing}`)}</h3>
-                  <ul className="grid gap-0.5">{standingRows.filter(standsInList).map((row) => rowOf(row))}{restLineOf(standingRows, STATE_LINE)}</ul>
+                  <ul className="grid [&>li:not(:last-child)]:mb-0.5">{standingRows.filter(standsInList).map((row) => rowOf(row))}{restLineOf(standingRows, STATE_LINE)}</ul>
                 </section>
               );
             })}

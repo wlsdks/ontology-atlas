@@ -34,7 +34,8 @@ export function restOfRow({ isBusy, ...facts }: RowFacts): TaskRest | null {
   const { task, session, spell, stands, came, end, seenGoneAtMs } = facts;
   if (isBusy || !isAtRest(session, { of: task, spell, stands })) return null;
   const wasCutOff = came ? came.isUnread && came.glyph !== 'done' : stands?.is === 'failed' || session?.agent.state === 'failed';
-  return { endedAtMs: endedAtOf(end) ?? spokenEndOf(stands) ?? (session?.agent.line.kind === 'finished' ? session.agent.line.endedAtMs : null) ?? seenGoneAtMs, isUnread: isUnseen(facts), wentWrong: wasNotStarted(task) || wasCutOff };
+  const failed = stands?.is === 'failed' || came?.says?.is === 'failed' || came?.says?.is === 'failed-at' || (stands === null && session?.agent.state === 'failed');
+  return { failed, endedAtMs: endedAtOf(end) ?? spokenEndOf(stands) ?? (session?.agent.line.kind === 'finished' ? session.agent.line.endedAtMs : null) ?? seenGoneAtMs, isUnread: isUnseen(facts), wentWrong: wasNotStarted(task) || wasCutOff };
 }
 
 const spokenEndOf = (stands: RowStanding | null): number | null => (stands !== null && 'atMs' in stands ? stands.atMs : null);

@@ -26,6 +26,7 @@ interface Task {
   endedAgo?: number;
   isUnread?: boolean;
   wentWrong?: boolean;
+  failed?: boolean;
   stands?: RowStanding;
   files?: number;
 }
@@ -36,8 +37,8 @@ function drawTasks(first: Task[], patch: Partial<WorkListProps> = {}) {
   const list = (tasks: Task[], more: Partial<WorkListProps> = {}) => {
     const of = (row: WorkRow) => tasks.find(({ id }) => id === row.key)!;
     const restOf = (row: WorkRow): TaskRest | null => {
-      const { endedAgo, isUnread = false, wentWrong = false, stands } = of(row);
-      return endedAgo === undefined || stands ? null : { endedAtMs: START - endedAgo * MINUTE, isUnread, wentWrong };
+      const { endedAgo, isUnread = false, wentWrong = false, failed = false, stands } = of(row);
+      return endedAgo === undefined || stands ? null : { endedAtMs: START - endedAgo * MINUTE, isUnread, failed, wentWrong };
     };
     return (
       <IntlProvider locale="en" messages={en}>
@@ -180,6 +181,48 @@ it('never puts away the open one, one that failed or one the person keeps', () =
   show(read('open', 'kept', 'a', 'b'), 0, { chosen: null });
   act(() => void vi.advanceTimersByTime(600));
   expect(inFull()).toEqual(['kept']);
+});
+
+it('tells a failure as one in the line too, before the files it left', () => {
+  drawTasks([{ id: 'failed', endedAgo: 300, failed: true, files: 2 }, ...read('a')]);
+  fireEvent.click(line());
+  const row = screen.getAllByTestId('work-rest-row').find((one) => one.dataset.restRow === 'failed')!;
+  expect(row).toHaveTextContent(/^failed5 h agoFailed$/);
+  expect(row.querySelector('[data-glyph]')).toHaveAttribute('data-glyph', 'stopped');
+});
+
+it('keeps a task opened in the open line where it is, and stands it in full once the line is closed', () => {
+  const tasks = read('a', 'b', 'c');
+  const show = drawTasks(tasks);
+  fireEvent.click(line());
+  show(tasks, 0, { chosen: 'b' });
+  expect([inFull(), low()]).toEqual([[], ['a', 'b', 'c']]);
+  expect(within(screen.getAllByTestId('work-rest-row')[1]!).getByRole('button')).toHaveAttribute('aria-current', 'true');
+  fireEvent.pointerDown(pane());
+  fireEvent.click(line());
+  expect([inFull(), low()], 'in sight while the hand is there').toEqual([[], ['b']]);
+  fireEvent.pointerLeave(pane());
+  expect([inFull(), low()]).toEqual([['b'], []]);
+  expect(line()).toHaveTextContent(/^2 resting tasks$/);
+});
+
+it('keeps the one low row of a project in place as it is opened', () => {
+  const show = drawTasks(read('a'));
+  show(read('a'), 0, { chosen: 'a' });
+  expect([inFull(), low()]).toEqual([[], ['a']]);
+});
+
+it('offers the time before the projects, however many there are', () => {
+  drawTasks(read('a'), { projects: ['shop', 'api'].map((name) => ({ path: `/probe/${name}`, name })) });
+  fireEvent.click(screen.getByTestId('work-list-options'));
+  const before = screen.getByText(words.putAway).compareDocumentPosition(screen.getByText(words.shownProjects));
+  expect(before & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it('stands a task that answered under Resting, also where nothing but its conversation tells of it', () => {
+  act(() => listGrouping.write('state'));
+  drawTasks([{ id: 'just', endedAgo: 1 }], { spellOf: () => ({ doing: 'starts', isReopened: false }) });
+  expect(within(screen.getByRole('region', { name: words.rests })).getAllByTestId('work-row')).toHaveLength(1);
 });
 
 it('lets one task stand as its own low row, and every one in full under Never', () => {

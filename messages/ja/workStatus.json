@@ -1165,6 +1165,7 @@
       "newProject": "新しいプロジェクト…",
       "restCount": "休止中のタスク{count}件",
       "restUnread": "未確認の結果{count}件",
+      "restFailed": "失敗",
       "restWaits": "返事待ち{count}件",
       "justEnded": "たった今終了",
       "endedAgo": "{age}前に終了",
@@ -1343,7 +1344,7 @@
     "putAway": "休止中のタスクにまとめ済み",
     "keepInList": "リストに残す",
     "keptInList": "リストに残しています",
-    "mayPutAway": "休止したらまとめる"
+    "mayPutAway": "残すのをやめる"
   },
   "removal": {
     "press": "作業を削除",

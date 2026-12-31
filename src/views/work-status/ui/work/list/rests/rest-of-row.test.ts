@@ -15,7 +15,7 @@ const ended = (...of: Parameters<typeof endOf>) => ({ end: endOf(...of), came: r
 const session = (state: 'finished' | 'working' | 'failed') => ({ ...sessionOf(1, { state }), group: 'idle' }) as ListRow;
 
 it('rests once its agent is gone or idle, and not while anything runs or asks in it', () => {
-  expect(restOfRow(facts(ended()))).toEqual({ endedAtMs: AT, isUnread: true, wentWrong: false });
+  expect(restOfRow(facts(ended()))).toEqual({ endedAtMs: AT, isUnread: true, failed: false, wentWrong: false });
   expect(restOfRow(facts({ task: startedTask, session: session('finished') }))?.isUnread).toBe(true);
   expect(restOfRow(facts({ task: startedTask, session: session('working') }))).toBeNull();
   expect(restOfRow(facts({ ...ended(), isBusy: true }))).toBeNull();
@@ -25,6 +25,13 @@ it('takes the time of the last turn, also of one behind a report, else when the 
   expect(restOfRow(facts(ended({ since: 'went-on', lastEnded: { how: { kind: 'at-rest', stillRuns: 'nothing' }, at: '2026-12-26T10:05:00.000Z' } })))?.endedAtMs).toBe(AT + 300_000);
   expect(restOfRow(facts({ stands: { is: 'done', atMs: 7 }, seenGoneAtMs: 9 }))?.endedAtMs).toBe(7);
   expect([restOfRow(facts({ seenGoneAtMs: 9 }))?.endedAtMs, restOfRow(facts())?.endedAtMs]).toEqual([9, null]);
+});
+
+it('stays a failure after somebody looked at it, also while its agent is still there', () => {
+  const failed = { how: early('failed'), settled: 'read' } as const;
+  expect(restOfRow(facts(ended(failed)))).toMatchObject({ failed: true, wentWrong: false });
+  expect(restOfRow(facts({ task: startedTask, session: session('finished'), end: endOf(failed), came: rowCameOf(endOf(failed), false) }))).toMatchObject({ failed: true, wentWrong: false });
+  expect(restOfRow(facts(ended({ settled: 'read' })))?.failed).toBe(false);
 });
 
 it('went wrong where it failed, was cut off or never began, until somebody looked', () => {

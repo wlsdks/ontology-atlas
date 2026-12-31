@@ -29,14 +29,17 @@ On 2026-12-31, from three drawn forms (one line under each project, one shelf at
    window and no hand is in the list, so nobody misses it and nothing leaves from under a pointer.
 3. **The line** says on its right how many results nobody looked at, and nothing where there are none. A press opens it in place: the rows, the newest first,
    each with its age ("2 h ago", "3 days ago"). A row with files not committed says so on a second line. Opened or closed stays as it was left, for each project.
-4. **It comes back** to its place the moment it works, waits for the person or is opened.
+4. **It comes back** to its place the moment it works or waits for the person. Opened from the line it stays there, lit, so nothing moves under the pointer and the next one is where it
+   was; closed over it, the line gives it its full row back.
 
 ## The rules
 
 - **What rests:** a task whose agent is gone or idle, and nothing runs in it. One with a dev server or another command running keeps its row.
 - **The clock** starts at the end of its last turn. For a result nobody looked at it starts when the list was first in view with the window in front after that
   end, so an hour away from the desk hides nothing. That start is kept while Atlas runs; after a start of the app it counts anew.
-- **Never put away:** the open row; one that waits for the person; one that failed or was cut off, until somebody looked at it; one with a word of its own
+- **The open row** is not put away by the clock. One that was opened where it stands in the line stays there for as long as the line is open.
+- **A failure** somebody looked at may go into the line, and is told there as failed: its mark, and **Failed** under its name. Its full row says so too.
+- **Never put away:** one that waits for the person; one that failed or was cut off, until somebody looked at it; one with a word of its own
   in it (just taken off, not deleted, refused).
 - **One resting task** needs no line that counts it: it stands as its own low row with its age.
 - **Kept by the person:** the card of a task that is put away says so and offers **Keep in list**. A kept task is never put away, its card says **Stays in list** and lets it
@@ -70,3 +73,5 @@ switch **Resting tasks**, whose kept choice is dropped: nothing is hidden withou
 - 2026-12-31: added **Kept by the person**, which the approved drawing of the card shows and the first version left out.
 - 2026-12-31, from the build: an end whose time nobody knows counts from when the list first showed it. A result nobody looked at wears the green check in its row
   also where files or commits are left, as drawn; the ring of what is left comes once it was read.
+- 2026-12-31, after a designer used the build: a task opened from the opened line stays in it. Before, each one opened left the line and moved the others, so the next press under a still
+  pointer opened another task. A failure stays told as one after it was looked at. The time setting stands over the list of projects in the menu, where many projects do not push it out of sight.

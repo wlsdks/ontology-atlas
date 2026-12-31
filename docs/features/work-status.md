@@ -76,8 +76,8 @@ on the right, under
 - **Resting tasks.** A task that ended says so in its row ("just ended", "12 min ago"). An hour later it goes into one line at the end of its project, **7 resting tasks**, which says how many results nobody
   has looked at and opens in place, the newest first, each with its age and the files not committed. A single one stands as a low row without the line; grouped by state one line ends **Resting**.
   **Put ended tasks away** in **Arrange list** sets 30 minutes, an hour, 3 hours, a day or never. For a result nobody looked at the time counts from when the list was first seen with it, and nothing moves
-  while the pointer or the keyboard is in the list or another window is in front. The open task, one that waits, one with a server or a command running and one that failed unread stay in full.
-  **Keep in list** in a task's card keeps it there for good, and **Put away at rest** lets it go again.
+  while the pointer or the keyboard is in the list or another window is in front. One that waits, one with a server or a command running and one that failed unread stay in full; a failure that was looked at stands in the line as failed. A task opened from the opened line stays there, lit, and stands in full once the line is closed.
+  **Keep in list** in a task's card keeps it there for good, and **Stop keeping** lets it go again.
 - **Folders in the list.** A person sorts projects into folders of their own (in-house, experiments): right-click, `⇧F10` or the menu key on a project moves it to a folder, a new one or out;
   **New folder** also stands in the list's options, and a project is dragged in and out or moved with `⌥↑` and `⌥↓`. A folder is a dark box around its projects, after those in none. Its name folds it
   to one row with up to four of their icons, how many there are and how many agents in it wait, or else work; `F2` renames it, and removing it leaves its projects. Folders are kept on this computer
