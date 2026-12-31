@@ -66,6 +66,7 @@ export function glyphOf(task: StartedTask | null, session: ListRow | null, { doi
 /** Whether the row says what is left in the worktree: its agent rests, and how it ended needs no word. */
 export function saysLeft(task: StartedTask, { came, glyph, stands, isReopened }: { came: RowCame | null; glyph: RowGlyph | null; stands: RowStanding | null; isReopened: boolean }): boolean {
   if (task.phase.is !== 'ready' || task.isWithoutAgent || lostPlaceOf(task) !== null) return false;
+  if (stands?.is === 'failed') return false;
   if (came !== null) return isCalm(came.says);
   if (hasEnded(task) || isReopened || (stands !== null && stands.is !== 'done')) return false;
   return glyph === 'done' || glyph === 'idle';

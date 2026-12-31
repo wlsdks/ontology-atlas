@@ -87,6 +87,10 @@ describe('the row', () => {
     }
   });
 
+  it('stays a failure once it was read, whether or not its agent is still there', () => {
+    for (const isOver of [true, false]) expect(rowOf({ how: early('failed'), settled: 'read' }, 'yes', isOver)).toEqual({ isUnread: false, glyph: 'stopped', says: { is: 'failed-at', atMs: AT_MS }, ageOfMs: null });
+  });
+
   const later = (how: WhatCame['how']) => ({ since: 'went-on', lastEnded: { at: '2026-12-26T10:06:00.000Z', how } }) as const;
   const LATER_MS = Date.parse('2026-12-26T10:06:00.000Z');
 

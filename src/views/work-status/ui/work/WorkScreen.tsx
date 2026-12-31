@@ -94,6 +94,8 @@ import { useTreesWords } from './use-trees-words';
 import { NAME_CLASS } from './work-classes';
 import { folderRowKey } from './list/ProjectHead';
 import { ofProject, ofTask, webTabs } from './web-desk';
+import { restOfRow } from './list/rests/rest-of-row';
+import { useTasksThatRun } from './list/rests/use-tasks-that-run';
 import { WorkList } from './WorkList';
 import { pageAsks } from './answer/page-asks';
 
@@ -442,13 +444,20 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     const heard = standsOf(row);
     return waitsForPerson(row.session) && (heard === null || asksSinceDone(heard, true, monitor.sessionsReadAtMs, nowMs));
   };
-  const { ends: cameOfTasks, settle } = useTaskEnds(state.tasks ?? [], standings);
+  const { ends: cameOfTasks, settle, isTold: areEndsTold } = useTaskEnds(state.tasks ?? [], standings);
   const cameOf = (row: WorkRow) => {
     if (row.kind !== 'task') return null;
     const heard = standsOf(row);
     const rowStands = asksSinceDone(heard, waitsForPerson(row.session), monitor.sessionsReadAtMs, nowMs) ? null : heard;
     const waits = rowStands ? rowStands.is === 'waits' : waitsForPerson(row.session) || openAsks.some((ask) => ask.task === row.key);
     return cameInRow(row.task, cameOfTasks.get(row.key), { session: row.session, spell: spellOf(row), stands: rowStands, waits, isStopping: state.stopping.has(row.key) });
+  };
+  const thatRun = useTasksThatRun(work.rows, monitor);
+  const restOf = (row: WorkRow) => {
+    if (row.kind !== 'task') return null;
+    const stands = standsOf(row);
+    const isBusy = thatRun.has(row.key) || state.stopping.has(row.key) || state.removing.has(row.key) || stands?.is === 'waits' || waitsForPerson(row.session) || openAsks.some((ask) => ask.task === row.key);
+    return restOfRow({ task: row.task, session: row.session, spell: spellOf(row), stands, came: cameOf(row), end: cameOfTasks.get(row.key), seenGoneAtMs: state.endedAtMs[row.key] ?? null, isBusy });
   };
   const cameHere = shown ? cameOf(shown) : null;
   const unreadWords = useRowWords(cameHere?.isUnread && !isCalm(cameHere.says) ? cameHere.says : null, nowMs);
@@ -755,6 +764,9 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
             spellOf={spellOf}
             standsOf={standsOf}
             cameOf={cameOf}
+            restOf={restOf}
+            isRead={isKnown}
+            areEndsTold={areEndsTold}
             agentNameOf={agentNameOf}
             tellsAccounts={accounts.length > 1}
             leftOf={(one) => leftInRow(leftOf(one))}
