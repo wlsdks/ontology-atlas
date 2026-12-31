@@ -21,7 +21,7 @@ pub(super) struct FileMark {
 }
 
 impl FileMark {
-    fn of(path: &Path) -> Option<Self> {
+    pub(super) fn of(path: &Path) -> Option<Self> {
         let facts = fs::symlink_metadata(path).ok()?;
         #[cfg(unix)]
         let file = std::os::unix::fs::MetadataExt::ino(&facts);
@@ -32,6 +32,11 @@ impl FileMark {
             bytes: facts.len(),
             file,
         })
+    }
+
+    /// Whether another writing of the file would have another mark, as far as that can be told.
+    pub(super) const fn tells(self) -> bool {
+        self.written.is_some()
     }
 }
 

@@ -2,6 +2,7 @@
 //! asks Git, and this joins to each ticket the agent that is seen at it, the started task it belongs to and
 //! where its files stand on the map. No state is kept: each is worked out as it is asked.
 
+mod about_a_part;
 mod act_failure;
 pub(crate) mod agents;
 mod at_a_start;
@@ -11,6 +12,7 @@ mod follows_a_rename_tests;
 mod git_reads;
 mod held;
 mod keeps_left;
+mod kept_places;
 mod marks;
 #[cfg(test)]
 mod measure_tests;

@@ -1,5 +1,7 @@
-import type { AskedMap, ShowFile } from '@/shared/contract/tickets';
+import type { AskedMap, PartNamed, ShowFile } from '@/shared/contract/tickets';
 import { call } from '@/shared/lib/atlas-client/call';
+
+import type { Stamp } from './stamped-read';
 
 /** The open tickets of the repository that `repositoryPath` lies in, and the last finished ones. */
 export const readTickets = (repositoryPath: string, map: AskedMap | null) => call('tickets_list', { repositoryPath, map });
@@ -9,6 +11,14 @@ export const readTicket = (repositoryPath: string, number: string, map: AskedMap
 
 /** Costs no read of a ticket. A ticket edited by hand in place may not move it. */
 export const readTicketsStamp = (repositoryPath: string) => call('tickets_stamp', { repositoryPath });
+
+export async function readStampOf(repositoryPath: string): Promise<Stamp> {
+  const reply = await readTicketsStamp(repositoryPath);
+  return reply.kind === 'ok' ? { kind: 'known', stamp: reply.value.stamp } : { kind: 'unknown' };
+}
+
+/** The tickets about a part of the code, finished ones too, from the `skip`th on; whether one is about it Rust alone says. */
+export const readTicketsAbout = (repositoryPath: string, part: PartNamed, skip = 0) => call('tickets_search', { repositoryPath, text: '', skip, part });
 
 /** Opens a ticket's file as text or shows it in its folder; `false` where nothing opened. */
 export const showTicketFile = async (repositoryPath: string, number: string, how: ShowFile): Promise<boolean> => (await call('ticket_file_show', { repositoryPath, number, how })).kind === 'ok';

@@ -39,15 +39,23 @@ export function useTicketWords(nowMs: number) {
     const { unit, ms: unitMs } = UNITS.find((each) => ms >= each.ms)!;
     return format.number(Math.floor(ms / unitMs), { style: 'unit', unit, unitDisplay: 'short' });
   };
+  const isOnMap = (place: TicketPlace) => place.kind === 'path' || (place.kind === 'concept' && (titles.size === 0 || titles.has(place.concept)));
+  const slugOfNote = (note: string) => note.replace(/\.md$/, '');
   return {
     /** Said only of a concept, and only while the map is there to look in. */
-    isOnMap: (place: TicketPlace) => place.kind === 'path' || (place.kind === 'concept' && (titles.size === 0 || titles.has(place.concept))),
+    isOnMap,
+    /** The slug the map finds a place's concept by; of a place that is none, or that the map does not have, nothing. */
+    conceptOf: (place: PlaceOf | TicketPlace): string | undefined => {
+      if (place.kind === 'path' || place.kind === 'folder' || place.kind === 'lost-concept') return undefined;
+      if ('note' in place) return slugOfNote(place.note);
+      return isOnMap(place) ? place.concept : undefined;
+    },
     place: (place: PlaceOf | TicketPlace): string => {
       if (place.kind === 'path') return place.path;
-      if (place.kind === 'concept') return 'note' in place ? conceptAt(place.note.replace(/\.md$/, ''), place.concept) : conceptAt(place.concept);
+      if (place.kind === 'concept') return 'note' in place ? conceptAt(slugOfNote(place.note), place.concept) : conceptAt(place.concept);
       // Another concept has that slug now, so its title is not said.
       if (place.kind === 'lost-concept') return place.concept.slice(place.concept.lastIndexOf('/') + 1);
-      if (place.kind === 'module-of') return `${conceptAt(place.note.replace(/\.md$/, ''), place.concept)} · ${place.folder}`;
+      if (place.kind === 'module-of') return `${conceptAt(slugOfNote(place.note), place.concept)} · ${place.folder}`;
       return place.folder === '' ? t('topFolder') : place.folder;
     },
     span,

@@ -2,12 +2,14 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
+import { topologyFocusAddress } from '@/entities/project';
 import type { TicketFile } from '@/shared/contract/tickets';
 import { cn } from '@/shared/lib/cn';
 import { useRowGlide } from '@/shared/lib/list-rows/use-row-glide';
 import { useTimeout } from '@/shared/lib/scheduling/use-timeout';
 import { RowDisclosure } from '@/shared/ui/controls/row-disclosure';
-import { TextPress } from '@/shared/ui/controls/text-press';
+import { TextPress, textPressClass } from '@/shared/ui/controls/text-press';
+import { Link } from '@/shared/ui/routing/link';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
 import { changedMs, fileName, folderOf, lastChanged, sizeOf, type PlaceChanged } from '../model/place-size';
@@ -66,7 +68,7 @@ function FileRow({ file, isLive }: { file: TicketFile; isLive: boolean }) {
   );
 }
 
-function Files({ files, isLive }: { files: readonly TicketFile[]; isLive: boolean }) {
+function Files({ files, isLive, concept }: { files: readonly TicketFile[]; isLive: boolean; concept?: string }) {
   const t = useTranslations('tickets');
   const [isWhole, setWhole] = useState(false);
   const list = useRef<HTMLUListElement>(null);
@@ -76,7 +78,12 @@ function Files({ files, isLive }: { files: readonly TicketFile[]; isLive: boolea
   return (
     <div className="pb-2.5 pl-4">
       <ul ref={list}>{shown.map((file) => <FileRow key={file.path} file={file} isLive={isLive} />)}</ul>
-      {files.length > FILES_AT_FIRST ? <TextPress aria-expanded={isWhole} onClick={() => setWhole(!isWhole)}>{isWhole ? t('whyLess') : t('whyMore', { count: files.length - FILES_AT_FIRST })}</TextPress> : null}
+      {files.length > FILES_AT_FIRST || concept ? (
+        <div className="flex items-center gap-4">
+          {files.length > FILES_AT_FIRST ? <TextPress aria-expanded={isWhole} onClick={() => setWhole(!isWhole)}>{isWhole ? t('whyLess') : t('whyMore', { count: files.length - FILES_AT_FIRST })}</TextPress> : null}
+          {concept ? <Link {...topologyFocusAddress(concept)} data-testid="ticket-place-map" className={textPressClass()}>{t('place.map')}</Link> : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -96,9 +103,11 @@ export interface PlaceRowShown extends PlaceChanged {
   /** Told once the row is open. */
   note?: ReactNode;
   isOutside?: boolean;
+  /** The slug of the concept it is, where the map has that. */
+  concept?: string;
 }
 
-function PlaceRow({ place: { name, isPath, files, note, isOutside }, isLive }: { place: PlaceRowShown; isLive: boolean }) {
+function PlaceRow({ place: { name, isPath, files, note, isOutside, concept }, isLive }: { place: PlaceRowShown; isLive: boolean }) {
   const t = useTranslations('tickets');
   const id = useId();
   const [isOpen, setOpen] = useState(false);
@@ -126,7 +135,7 @@ function PlaceRow({ place: { name, isPath, files, note, isOutside }, isLive }: {
       </button>
       <RowDisclosure open={isOpen} id={id}>
         {note ? <p className={cn('pb-1 pl-4 text-body leading-body', TERTIARY)}>{note}</p> : null}
-        <Files files={files} isLive={isLive} />
+        <Files files={files} isLive={isLive} concept={concept} />
       </RowDisclosure>
     </>
   );

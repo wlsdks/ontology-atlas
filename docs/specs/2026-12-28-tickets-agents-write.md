@@ -404,3 +404,9 @@ leftovers, its second gave them to the next agent. After trial 1 it advised agai
   same concept, the app's rename once waited 8 s. An older one without a uid keeps the old name. Between two tickets the lock stays
   free for 20 ms, so another agent's line waits no longer than alone; 1,000 tickets then take about 35 s behind the answer. The app's
   rename shows nothing where this fails, or where the app quits first: the tickets not reached keep the slug as written.
+- 2026-12-31: a concept leads to its tickets. The map's panel, the filtered list and the Wiki each had, or would have had, their own
+  answer to "is this ticket about it", so one rule in Rust now gives all three theirs (`about_a_part.rs`). The Wiki's own rule looked
+  only at the tickets the list holds, and so missed those merged more than a week before. A top folder such as `src/` names half the
+  repository and counts for nothing inside it. The places of each ticket that was read are kept in memory, at most 32 MB: with
+  30,000 finished tickets the first question takes 1.5 s, as a word search does each time, and the next ones 0.06 s. What is kept is
+  what the ticket says, slug and uid, so a concept that is renamed, merged or gone is asked of the map each time.

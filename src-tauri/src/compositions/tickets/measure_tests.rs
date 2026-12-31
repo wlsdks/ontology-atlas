@@ -206,3 +206,78 @@ fn how_long_the_names_of_concepts_take() {
         });
     }
 }
+
+/// Finished tickets beside [`OPEN`] open ones: each names a file of its own, and every thousandth the folder
+/// of `capabilities/pay` too.
+fn planted_finished(count: usize) -> Shop {
+    let shop = Shop::new();
+    for at in 0..OPEN {
+        let name = format!("work{at}");
+        shop.worktree(&name);
+        shop.begin(&name, &["src/api/a.ts"]);
+    }
+    let commit = shop.git("shop", &["rev-parse", "HEAD"]);
+    let first = TicketNumber::new(1).unwrap();
+    let lands = format!("landed: {commit}\nlanded_at: 2026-01-01T00:00:00Z\n---\n#");
+    let text = shop.text(first).replacen("---\n#", &lands, 1);
+    // As long as the tickets of this repository are.
+    let line = "\nOne more thing was found, and it is told in a line of this length.\n";
+    let text = text + &line.repeat(35);
+    let folder = shop.store().folder().to_path_buf();
+    for at in 0..count {
+        let number = OPEN + 1 + at;
+        let concept = at % CONCEPTS;
+        let more = if at % 1000 == 0 {
+            "\n  - src/pay/till/"
+        } else {
+            ""
+        };
+        let names = format!("- src/area{concept}/{at}.ts{more}");
+        let text = text
+            .replacen("number: 1\n", &format!("number: {number}\n"), 1)
+            .replace("- src/api/a.ts", &names);
+        std::fs::write(folder.join(format!("T-{number}.md")), text).unwrap();
+    }
+    shop
+}
+
+#[test]
+#[ignore = "it measures; run it in a release build"]
+fn how_long_a_search_takes() {
+    for count in [1_000, 30_000] {
+        let shop = planted_finished(count);
+        let ask = |more: Value| {
+            let told = shop.told::<TicketsSearch>(more);
+            let rows = told["rows"].as_array().map(Vec::len);
+            let is_whole = told["isStillReading"] == false;
+            (rows, told["hasMore"] == true, is_whole)
+        };
+        for text in ["a word no ticket has", "area7/"] {
+            let words = || ask(json!({ "text": text, "skip": 0 }));
+            println!("{count}, {text:?}: {:?}", words());
+            say(&format!("{count}, {text:?}"), || {
+                words();
+            });
+        }
+        // The program of a person who opens a concept first.
+        for slug in ["capabilities/pay", "domains/money", "capabilities/pay"] {
+            let part = json!({ "kind": "concept", "slug": slug, "map": held_map() });
+            let part = || ask(json!({ "text": "", "skip": 0, "part": part }));
+            let began = Instant::now();
+            println!(
+                "{count}, about {slug}: {:?} in {:?}",
+                part(),
+                began.elapsed()
+            );
+            say(&format!("{count}, about {slug} again"), || {
+                part();
+            });
+        }
+        let began = Instant::now();
+        shop.look();
+        println!("{count}: both looks: {:?}", began.elapsed());
+        say(&format!("{count}, stamp"), || {
+            shop.told::<TicketsStamp>(json!({}));
+        });
+    }
+}

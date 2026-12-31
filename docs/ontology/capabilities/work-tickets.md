@@ -23,6 +23,7 @@ Nobody types a state. The page puts a ticket under what Git and the running agen
 - One state for each ticket (`src/views/tickets/model/ticket-standing.ts:L9-L24`).
 - The changed files compared with the scope that was set, by place.
 - A concept of the scope under the name it has on the map now, also after a rename or a merge.
+- The tickets about one concept alone, finished ones too, reached from its panel on the map (`src-tauri/src/compositions/tickets/about_a_part.rs`), and the way back to it.
 - Each condition for being done, marked while the work goes on, with how it was seen and how many files changed since.
 - What its agent runs now and did last, and the history of what happened to it and who did it.
 - Making a ticket of what was left, or saying it is not needed.

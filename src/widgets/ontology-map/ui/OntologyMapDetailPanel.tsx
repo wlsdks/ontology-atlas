@@ -34,8 +34,9 @@ import { CopyWords, GoneFileNote, useSaysGone } from "@/shared/ui/fields/gone-fi
 import { Input } from "@/shared/ui/fields/input";
 import { OutsideChangeChoice, useSaveOverLabel } from "@/shared/ui/fields/outside-change-choice";
 import { transientSurface } from "@/shared/ui/surfaces/transient-surface";
-import { CodeLinkRow } from "./detail-panel/CodeLinkRow";
+import { CodeLinkRow, isCodeLinkShown } from "./detail-panel/CodeLinkRow";
 import { CodeRow } from "./detail-panel/CodeRow";
+import { ConceptLinks, useTicketsLink } from "./detail-panel/ConceptLinks";
 import { type DetailActionItem, DetailActionMenu } from "./detail-panel/DetailActionMenu";
 import { IdentityZone } from "./detail-panel/IdentityZone";
 import {
@@ -99,6 +100,7 @@ export function OntologyMapDetailPanel({
   featureActions = [],
   codeRow,
   codeLink = null,
+  waysOut = null,
   suppressPrimaryAction = false,
   onClose,
   closeButtonRef,
@@ -262,7 +264,10 @@ export function OntologyMapDetailPanel({
       : []),
   ];
   // Nothing to say between the two rules: one rule then divides the header from the relations.
-  const meaningEmpty = definitionUnread && !projectLayout && !codeRow;
+  const tickets = useTicketsLink(waysOut, open);
+  const hasWiki = Boolean(waysOut?.hasWikiPage && codeRow);
+  const codeLinkShown = !codeRow && codeLink !== null && isCodeLinkShown(codeLink);
+  const meaningEmpty = definitionUnread && !projectLayout && !codeRow && !hasWiki && !tickets;
   const moreActions: DetailActionItem[] = [
     ...(showInlineHandoff
       ? [{ label: labels.actionCopyHandoff, icon: <Copy size={ICON_SIZE.sm} aria-hidden />, testId: "map-detail-panel-action-handoff", onSelect: () => onCopyHandoff(handoffText) }]
@@ -529,7 +534,17 @@ export function OntologyMapDetailPanel({
             </div>
           )}
 
-          {codeRow ? <CodeRow row={codeRow} /> : codeLink ? <CodeLinkRow link={codeLink} /> : null}
+          <div className={codeRow || codeLinkShown ? "pb-3" : undefined}>
+            {codeRow ? <CodeRow row={codeRow} /> : codeLinkShown ? <CodeLinkRow link={codeLink} /> : null}
+            {waysOut ? (
+              <ConceptLinks
+                slug={waysOut.slug}
+                hasWiki={hasWiki}
+                tickets={tickets}
+                above={codeRow?.changedEvidence ? "note" : codeRow || codeLinkShown ? "row" : null}
+              />
+            ) : null}
+          </div>
 
           {meaningEmpty && judgmentItems.length === 0 ? null : (
             <hr className="h-px border-0 bg-[color:var(--map-panel-zone-divider)]" />

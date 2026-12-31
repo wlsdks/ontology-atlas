@@ -11,7 +11,7 @@ declare module '@/shared/lib/atlas-client/call' {
     tickets_list: { kind: 'fetch'; input: TicketsListInput; output: TicketsListOutput; code: never };
     /** The rule that asks agents to write tickets, and the instruction files of the repository it would join. */
     tickets_rule: { kind: 'fetch'; input: TicketsRuleInput; output: TicketsRuleOutput; code: never };
-    /** The tickets of a repository that hold the words asked for, finished ones included. */
+    /** The tickets of a repository that hold the words asked for or are about a part of the code, finished ones included. */
     tickets_search: { kind: 'fetch'; input: TicketsSearchInput; output: TicketsSearchOutput; code: never };
     /** Whether the tickets of a repository, or where they stand, changed since they were listed. */
     tickets_stamp: { kind: 'fetch'; input: TicketsStampInput; output: TicketsStampOutput; code: never };
@@ -220,6 +220,8 @@ markdown: string,
  * The ticket's file on this computer.
  */
 path: string, };
+
+export type PartNamed = { "kind": "concept", slug: string, map: AskedMap, } | { "kind": "folder", path: string, };
 
 export type PlaceChanged = { of: ChangedIn,
 /**
@@ -584,7 +586,12 @@ skip: number,
 /**
  * The open folder that says what a concept is called now; without one it is as the ticket wrote it.
  */
-map?: AskedMap | null, };
+map?: AskedMap | null,
+/**
+ * Only the tickets about this part of the code: whose scope names the concept, or a path that is, lies in or
+ * holds a path of its code. A folder at the top of the repository counts only where it is or lies in that code.
+ */
+part?: PartNamed | null, };
 
 export type TicketsSearchOutput = { "kind": "read",
 /**
@@ -594,7 +601,7 @@ rows: Array<RowRead>, hasMore: boolean,
 /**
  * Not every old ticket was read in time, so there may be more.
  */
-isStillReading: boolean, } | { "kind": "unread", why: TicketsUnread, };
+isStillReading: boolean, } | { "kind": "map-moved" } | { "kind": "unread", why: TicketsUnread, };
 
 /**
  * Changes whenever something the list shows may have changed. The page only compares it.

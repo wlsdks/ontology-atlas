@@ -24,5 +24,11 @@
     "answer": "回答する",
     "kept": "決める文書です",
     "decide": "開く"
+  },
+  "links": {
+    "why": "こうなっている理由",
+    "tickets": "チケット{count, number}枚",
+    "ticketsNoCount": "チケット",
+    "ticketsWhich": "この概念かそのコードを範囲に書いたチケット"
   }
 }

@@ -174,23 +174,22 @@ impl Ticket {
         has_new
     }
 
+    /// Which concept `mention` meant by `slug`, where the ticket says so. Named twice with another meaning,
+    /// it tells neither.
+    pub fn meant(&self, mention: Mention, slug: &str) -> Option<&ConceptUid> {
+        let of_it = |one: &&MentionedUid| one.mention == mention && one.concept.slug == slug;
+        let mut told = self.concept_uids.iter().filter(of_it);
+        let first = told.next()?;
+        told.all(|other| other == first).then_some(&first.concept)
+    }
+
     /// The ticket with each concept as the map has it now. `None` where all stay as they are written.
     pub fn followed(&self, on_map: impl Fn(&ConceptUid) -> OnMap) -> Option<Self> {
-        let told: Vec<(&MentionedUid, OnMap)> = self
-            .concept_uids
-            .iter()
-            .map(|one| (one, on_map(&one.concept)))
-            .collect();
-        if told.iter().all(|(_, now)| *now == OnMap::AsWritten) {
+        let mut told = self.concept_uids.iter();
+        if told.all(|one| on_map(&one.concept) == OnMap::AsWritten) {
             return None;
         }
-        let now = |mention: Mention, slug: &str| {
-            let of_it = |one: &MentionedUid| one.mention == mention && one.concept.slug == slug;
-            let mut of_it = told.iter().filter(|(one, _)| of_it(one));
-            let (first, now) = of_it.next()?;
-            // Named twice with another meaning, it tells neither.
-            of_it.all(|(other, _)| other == first).then_some(now)
-        };
+        let now = |mention: Mention, slug: &str| self.meant(mention, slug).map(&on_map);
         let mut followed = self.clone();
         follow(&mut followed.may_change, |slug| now(Mention::Plan, slug));
         follow(&mut followed.must_not_change, |slug| {
@@ -205,13 +204,13 @@ impl Ticket {
 }
 
 /// Puts each concept of `places` as it is now, and leaves one place where two concepts are one by now.
-fn follow<'a>(places: &mut Vec<Scope>, now: impl Fn(&str) -> Option<&'a OnMap>) {
+fn follow(places: &mut Vec<Scope>, now: impl Fn(&str) -> Option<OnMap>) {
     let mut stood = HashSet::new();
     places.retain_mut(|place| {
         if let Scope::Concept(slug) = place {
             match now(slug) {
                 None | Some(OnMap::AsWritten) => {}
-                Some(OnMap::Under(now)) => slug.clone_from(now),
+                Some(OnMap::Under(now)) => *slug = now,
                 Some(OnMap::Lost) => *place = Scope::LostConcept(std::mem::take(slug)),
             }
         }

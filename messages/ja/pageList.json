@@ -11,6 +11,7 @@
   "experiments": "実験記録",
   "parts": "コードの部分",
   "tickets": "開いているチケット",
+  "ticketsOfConcept": "この概念のチケット",
   "unknowns": "分かっていないこと",
   "show": "会話はそのままで一覧を表示",
   "hide": "一覧を閉じる",

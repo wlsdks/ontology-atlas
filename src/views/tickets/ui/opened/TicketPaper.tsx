@@ -118,12 +118,13 @@ function Result({ ticket, isEnded, words }: { ticket: OpenedTicket; isEnded: boo
   const notCommitted = all.filter(({ isCommitted }) => !isCommitted).length;
   /** `false`: what the scope holds cannot be told, so nothing may read as outside of it. */
   const isCompared = changes.kind === 'read' && changes.outside !== null;
-  const strays = largestFirst(outside.map(({ place, files }) => ({ key: placeKey(place), name: words.place(place), isPath: place.kind === 'folder', files, isOutside: isCompared, note: isCompared ? t('outsideWhy') : null })));
+  const strays = largestFirst(outside.map(({ place, files }) => ({ key: placeKey(place), name: words.place(place), isPath: place.kind === 'folder', files, concept: words.conceptOf(place), isOutside: isCompared, note: isCompared ? t('outsideWhy') : null })));
   const inPlan = largestFirst(places.flatMap(({ place, files, added: later }) => (files?.length ? [{
     key: placeKey(place),
     name: words.place(place),
     isPath: place.kind === 'path',
     files,
+    concept: words.conceptOf(place),
     note: later || !words.isOnMap(place) ? (
       <>
         {words.isOnMap(place) ? null : <span className="block">{t('notOnMapHere')}</span>}
