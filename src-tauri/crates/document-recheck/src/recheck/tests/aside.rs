@@ -632,7 +632,6 @@ fn an_answer_holds_on_every_branch_with_that_text_and_code_and_on_no_edited_docu
     assert_ne!(shop.dated_by(PAY), own);
 }
 
-#[cfg(unix)]
 #[test]
 fn a_repository_without_the_branch_costs_one_read_of_git() {
     let shop = Shop::new("aside-absent");
@@ -718,7 +717,6 @@ fn line_ends_are_stored_as_git_add_stores_them() {
     assert_eq!(stored("refund"), carried(answer("refund").after));
 }
 
-#[cfg(unix)]
 #[test]
 fn the_file_mode_stays_and_no_hook_starts_and_the_persons_program_signs() {
     use std::os::unix::fs::PermissionsExt;
@@ -1179,7 +1177,6 @@ fn a_default_branch_origin_does_not_name_takes_no_commit_either() {
     assert_eq!(shop.head(), before);
 }
 
-#[cfg(unix)]
 #[test]
 fn a_document_that_is_a_link_is_left() {
     let shop = Shop::new("aside-link");
@@ -1230,7 +1227,6 @@ fn a_file_cited_from_the_folder_it_stands_in_is_compared_by_commit_too() {
     assert!(standing.unwrap().unwrap().parts[0].is_listed);
 }
 
-#[cfg(unix)]
 #[test]
 fn a_refresh_with_many_answers_compares_them_in_one_run_and_the_next_in_none() {
     let shop = Shop::new("aside-one-run");

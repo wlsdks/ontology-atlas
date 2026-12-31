@@ -3,6 +3,7 @@ use git_calls::test_git::a_turn;
 use shown_changes::test_support::Scratch;
 use std::fs;
 
+#[cfg(unix)]
 mod aside;
 mod earlier_secrets;
 
