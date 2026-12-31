@@ -35,8 +35,8 @@ Serves canonical read and write tools over JSON-RPC and reports the discovery in
 - Build writes answer with each row's `ok`, `slug` and `changed` plus one findings line per kind of finding on what was just written, with no absolute path and no maintenance plan. A new row adds `mtime` and `revision`; a patch or relation write adds its token only when the call itself was guarded by `expected_revision` or `expected_mtime`.
 
 ## Constraints: tickets and concepts
-- A ticket keeps the uid of each concept it names, so it follows one that is renamed or merged. `rename_concept` and `merge_concepts` write that uid into older tickets; where they cannot, the change stands and `warnings` says so.
-- A missing or malformed uid, one two notes share and one the map no longer has decide nothing: the slug counts as written.
+- A ticket keeps a uid for each mention of a concept, so it follows one that is renamed or merged. `rename_concept` and `merge_concepts` write that uid into older tickets, whose slug is taken to mean the note that has it then; where they cannot, the change stands and `warnings` says so.
+- A missing or malformed uid and one two notes share decide nothing: the slug counts as written. A uid no note has, while another concept has the slug, is a concept the map lost: it matches nothing.
 
 ## Constraints: what a write refuses
 - A write that replaces text needs `expected_revision`, the first 16 hex characters of the SHA-256 of the file's bytes, which a read answers only beside the whole text. Without it the answer is `guard_required`, before any consent card; a changed file is `vault_conflict`. Both carry the text now on disk for one file. `expected_mtime` still works, with a notice. A body over 40,000 characters, which a read cuts, is not replaced or finalized at all.

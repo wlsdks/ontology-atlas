@@ -8,8 +8,8 @@ use std::time::Instant;
 
 use serde::Serialize;
 use work_tickets::{
-    Begun, Found, GitNow, GitSays, LeftLine, NewTicket, NotWritten, Plan, Scope, Taker, Ticket,
-    TicketNumber, TicketStore, WrittenBy, may_change_the_same,
+    Begun, Found, GitNow, GitSays, LeftLine, Mention, NewTicket, NotWritten, Plan, Scope, Taker,
+    Ticket, TicketNumber, TicketStore, WrittenBy, may_change_the_same,
 };
 
 use super::asked::{Start, StartCall};
@@ -27,8 +27,8 @@ const MOST_LABELS: usize = 20;
 
 /// How the call came to the ticket it answers with.
 enum Came {
-    /// It wrote the ticket, or the first plan into it.
-    Wrote,
+    /// It wrote the ticket, or the first plan into it, and `named` these places.
+    Wrote { named: Vec<Scope> },
     /// It stood open, and nothing was written.
     WasOpen,
     /// It was asked only to read it.
@@ -132,6 +132,7 @@ fn write(context: &CallContext<'_>, asked: Start) -> Result<ToolOutput, ToolErro
         must_not: asked.must_not,
         done_when: asked.done_when,
     };
+    let named = [plan.may_change.clone(), plan.must_not_change.clone()].concat();
     let agent = Some(context.client_name()).filter(|name| !name.trim().is_empty());
     let taker = Taker {
         began: None,
@@ -151,7 +152,7 @@ fn write(context: &CallContext<'_>, asked: Start) -> Result<ToolOutput, ToolErro
     };
     let ends = here.ends;
     let came = match begun {
-        Begun::New(_) => Came::Wrote,
+        Begun::New(_) => Came::Wrote { named },
         Begun::AlreadyOpen(_) => Came::WasOpen,
     };
     answered(context, &here.afterwards(), ends, begun.ticket(), &came)
@@ -169,7 +170,10 @@ fn answered(
     let own = Own {
         ticket: &mut ticket,
         uids: match came {
-            Came::Wrote => Uids::Written { just_named: &[] },
+            Came::Wrote { named } => Uids::Of {
+                named,
+                there: Mention::Plan,
+            },
             Came::WasOpen | Came::Read => Uids::Left,
         },
     };
@@ -221,7 +225,7 @@ fn answered(
         branch: ticket.branch.as_deref(),
         folder: folder.map(|folder| folder.display().to_string()),
         already_open: match came {
-            Came::Wrote => false,
+            Came::Wrote { .. } => false,
             Came::WasOpen => true,
             Came::Read => ticket.is_taken() && ticket.closed.is_none(),
         },

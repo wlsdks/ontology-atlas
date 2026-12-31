@@ -7,8 +7,8 @@ use folder_answers::evidence::FileMark;
 use serde::Serialize;
 use task_changes::{Asked, Kept, Limits, NotRead, Request, Worktree};
 use work_tickets::{
-    Addition, Check, Found, GitFacts, GitNow, Met, NotWritten, Scope, Ticket, TicketNumber,
-    TicketStore, WorkPlace,
+    Addition, Check, Found, GitFacts, GitNow, Mention, Met, NotWritten, Scope, Ticket,
+    TicketNumber, TicketStore, WorkPlace,
 };
 
 use super::asked::Update;
@@ -144,8 +144,12 @@ fn answered(
     let mut ticket = written.clone();
     let own = Own {
         ticket: &mut ticket,
-        uids: Uids::Written {
-            just_named: named_now,
+        uids: match written.widened.last() {
+            Some(widened) if !named_now.is_empty() => Uids::Of {
+                named: named_now,
+                there: Mention::Widened(widened.at),
+            },
+            _ => Uids::Left,
         },
     };
     let scope_and_kept =
@@ -344,6 +348,7 @@ fn lies_in(
     near_counts: bool,
 ) -> bool {
     scopes.iter().any(|scope| match scope {
+        Scope::LostConcept(_) => false,
         Scope::Path(_) => scope.covers(name),
         Scope::Concept(slug) => map.holds(slug, marks, near_counts),
     })

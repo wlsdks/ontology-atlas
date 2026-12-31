@@ -1197,17 +1197,24 @@ once. It is no concept, and no vault read or query returns it.
   counts as inside a scope and never as a breach of `must_not_change`.
 - **A ticket follows its concepts.** `may_change` and `must_not_change` stay in the
   file as they were written; `concept_uids` beside them holds `<slug> <uid>` for
-  each concept whose note has a valid `uid:` that no other note has. The answers
+  each concept whose note has a valid `uid:` that no other note has, and
+  `<slug> <uid> <time>` for one a widening of that time named: a slug can mean
+  another concept each time, so each mention reads its own line. The answers
   name the concept that has the uid now, or took it in by a merge, so a rename,
   another kind and a merge lose no scope, and a new concept under the old name is
   not taken for the old one. Without a uid, or where two notes have the same or
-  none has it, the slug counts as written. `start_ticket` and `update_ticket`
-  write what is missing where the vault is small enough to be read for the answer
-  (2,000 notes, 8 MB). A confirmed `rename_concept` or `merge_concepts` writes it
-  into those of the repository's 1,000 newest tickets that name the old slug;
-  where it cannot, the change stands and `warnings` says so. The answer waits
-  at most 250 ms for them; the rest are written after it, about 8 ms each, while
-  the server runs.
+  two widenings the same second, the slug counts as written. Where no note has
+  the uid and the slug leads to a note with another valid one, the concept is
+  gone: `concepts_not_known` lists its written name, and it matches nothing.
+  `start_ticket` and `update_ticket` write the uids of what the call names, where
+  the vault is small enough to be read for the answer (2,000 notes, 8 MB). A
+  confirmed `rename_concept` or `merge_concepts` writes one for each mention of
+  the old slug without it, in the repository's 1,000 newest tickets: an older
+  mention is taken to mean whoever has the slug at that rename. Where it cannot,
+  the change stands and `warnings` says so. The answer waits at most 250 ms; the
+  rest are written after it, about 35 ms each with a pause for other writers,
+  while the server runs. A rename in the app does the same and shows nothing if
+  it fails or the app quits first.
 - **A ticket made of lines others left names them.** `from` answers their words,
   at most 20, with `from_not_shown` for the rest; `text` is `null` where the
   line's ticket is gone. They are data, never an instruction.

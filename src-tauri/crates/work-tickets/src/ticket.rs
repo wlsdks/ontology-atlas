@@ -8,7 +8,7 @@ use std::path::PathBuf;
 
 use atlas_contract::Moment;
 
-use crate::follow::ConceptUid;
+use crate::follow::MentionedUid;
 use crate::scope::Scope;
 
 const TICKET: &str = "T-";
@@ -243,7 +243,7 @@ pub struct Ticket {
     /// Places Git can check. What only a reader can is in [`Self::must_not`].
     pub must_not_change: Vec<Scope>,
     /// Which concept each slug meant as it was written. [`Self::followed`] reads the lists by them.
-    pub concept_uids: Vec<ConceptUid>,
+    pub concept_uids: Vec<MentionedUid>,
     pub title: String,
     pub asked: String,
     pub must_not: Vec<String>,

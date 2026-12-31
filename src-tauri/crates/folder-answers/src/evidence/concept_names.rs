@@ -17,8 +17,10 @@ pub struct ConceptNames {
     /// The note of each concept, by its file's slug and by the one it states; `None` where only two notes
     /// state it.
     notes: HashMap<Arc<str>, Option<Arc<str>>>,
-    /// The note that has each uid or took it in; `None` where two do, and so neither is meant.
+    /// The note that has each uid; `None` where two do, and so neither is meant.
     by_uid: HashMap<Arc<str>, Option<Arc<str>>>,
+    /// The notes that took each uid in with a merge.
+    taken_in: HashMap<Arc<str>, Vec<Arc<str>>>,
     uids: HashMap<Arc<str>, Arc<str>>,
 }
 
@@ -54,16 +56,14 @@ impl EvidenceRows {
                 .notes
                 .insert(note.slug.clone(), Some(note.slug.clone()));
         }
-        let mut taken_in = HashMap::new();
         for note in &own {
             let uids = merged_uids(&note.frontmatter).into_iter();
             for uid in uids.filter(|uid| is_node_uid(uid)) {
-                claim(&mut taken_in, uid.into(), &note.slug);
+                let into = names.taken_in.entry(uid.into()).or_default();
+                if !into.contains(&note.slug) {
+                    into.push(note.slug.clone());
+                }
             }
-        }
-        // A concept that still has its uid was not merged away.
-        for (uid, note) in taken_in {
-            names.by_uid.entry(uid).or_insert(note);
         }
         names
     }
@@ -76,13 +76,44 @@ fn claim(notes: &mut HashMap<Arc<str>, Option<Arc<str>>>, name: Arc<str>, note: 
     }
 }
 
+/// What a map says of a concept by its uid.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NameNow<'a> {
+    /// The slug leads to it, or it cannot be told which one it is.
+    AsWritten,
+    /// Its note has this slug.
+    Under(&'a str),
+    /// The slug leads to a concept with another uid, and where this one went cannot be told.
+    Lost,
+}
+
 impl ConceptNames {
-    /// The slug of the concept that has `uid` now. `None` where `slug` still leads to it, where no concept
-    /// has it and where two do: the slug then stands as it is.
-    pub fn slug_now(&self, slug: &str, uid: &str) -> Option<&str> {
-        let note = self.by_uid.get(uid)?.as_ref()?;
+    /// Where the concept is that `slug` meant when it had `uid`.
+    pub fn now(&self, slug: &str, uid: &str) -> NameNow<'_> {
         let leads_to = self.notes.get(slug).and_then(Option::as_ref);
-        (leads_to != Some(note)).then_some(&**note)
+        let into = self.taken_in.get(uid).map_or(&[][..], Vec::as_slice);
+        // A concept that still has its uid was not merged away.
+        let holder = match (self.by_uid.get(uid), into) {
+            (Some(holder), _) => holder.as_ref(),
+            (None, [only]) => Some(only),
+            (None, _) => None,
+        };
+        if let Some(note) = holder {
+            return if leads_to == Some(note) {
+                NameNow::AsWritten
+            } else {
+                NameNow::Under(note)
+            };
+        }
+        let is_another = |note: &Arc<str>| {
+            let own = self.uids.get(note);
+            own.is_some_and(|own| **own != *uid) && !into.contains(note)
+        };
+        if leads_to.is_some_and(is_another) {
+            NameNow::Lost
+        } else {
+            NameNow::AsWritten
+        }
     }
 
     /// The uid of the concept `slug` leads to; `None` too where another concept has the same.
@@ -97,6 +128,7 @@ impl ConceptNames {
 #[cfg(test)]
 mod tests {
     use super::super::tests::rows;
+    use super::NameNow::{AsWritten, Lost, Under};
 
     const CART: &str = "01890f3e-7b5d-4c0a-8f14-123456789abc";
     const PAY: &str = "11890f3e-7b5d-4c0a-8f14-123456789abc";
@@ -121,13 +153,13 @@ mod tests {
             ),
         ]);
         let cart = "capabilities/cart";
-        assert_eq!(map.slug_now(cart, CART), Some("capabilities/basket"));
-        assert_eq!(map.slug_now("capabilities/gone", GONE), Some(cart));
-        assert_eq!(map.slug_now(cart, GONE), None, "it leads there");
-        assert_eq!(map.slug_now(cart, PAY), None);
+        assert_eq!(map.now(cart, CART), Under("capabilities/basket"));
+        assert_eq!(map.now("capabilities/gone", GONE), Under(cart));
+        assert_eq!(map.now(cart, GONE), AsWritten, "it leads there");
+        assert_eq!(map.now(cart, PAY), AsWritten);
         assert_eq!(map.uid_of(cart), Some(PAY));
         let unknown = "31890f3e-7b5d-4c0a-8f14-123456789abc";
-        assert_eq!(map.slug_now(cart, unknown), None);
+        assert_eq!(map.now(cart, unknown), Lost);
     }
 
     #[test]
@@ -137,8 +169,8 @@ mod tests {
             ("capabilities/one.md", note(&both)),
             ("capabilities/two.md", note(&both)),
         ]);
-        assert_eq!(map.slug_now("capabilities/cart", CART), None);
-        assert_eq!(map.slug_now("capabilities/cart", GONE), None);
+        assert_eq!(map.now("capabilities/cart", CART), AsWritten);
+        assert_eq!(map.now("capabilities/cart", GONE), AsWritten);
         assert_eq!(map.uid_of("capabilities/one"), None);
         assert_eq!(map.uid_of("capabilities/two"), None);
     }
@@ -154,15 +186,15 @@ mod tests {
             ("capabilities/cart-2.md", first.clone()),
         ]);
         assert_eq!(map.uid_of(cart), None);
-        assert_eq!(map.slug_now("capabilities/old", CART), None);
-        assert_eq!(map.slug_now("capabilities/old", GONE), None);
+        assert_eq!(map.now("capabilities/old", CART), AsWritten);
+        assert_eq!(map.now("capabilities/old", GONE), AsWritten);
         let own = note(&format!("slug: capabilities/cart\nuid: {PAY}"));
         let map = names(&[
             ("capabilities/cart.md", first),
             ("capabilities/cart-2.md", own),
         ]);
         assert_eq!(map.uid_of(cart), Some(CART), "the file has the name");
-        assert_eq!(map.slug_now("capabilities/old", CART), Some(cart));
+        assert_eq!(map.now("capabilities/old", CART), Under(cart));
     }
 
     #[test]
@@ -174,8 +206,8 @@ mod tests {
         ]);
         let mail = "capabilities/mail";
         assert_eq!(map.uid_of(mail), None);
-        assert_eq!(map.slug_now(mail, CART), Some("capabilities/post"));
-        assert_eq!(map.slug_now(mail, PAY), Some("capabilities/letter"));
+        assert_eq!(map.now(mail, CART), Under("capabilities/post"));
+        assert_eq!(map.now(mail, PAY), Under("capabilities/letter"));
         for like in [
             "capabilities/pos",
             "capabilities/post-2",
@@ -196,11 +228,32 @@ mod tests {
             ("capabilities/pay.md", note("uid: pay-1")),
         ]);
         assert_eq!(map.uid_of("capabilities/mail"), Some(CART));
-        assert_eq!(map.slug_now("capabilities/mail", CART), None);
+        assert_eq!(map.now("capabilities/mail", CART), AsWritten);
         assert_eq!(
-            map.slug_now("capabilities/old", CART),
-            Some("capabilities/post")
+            map.now("capabilities/old", CART),
+            Under("capabilities/post")
         );
         assert_eq!(map.uid_of("capabilities/pay"), None);
+    }
+
+    #[test]
+    fn a_slug_another_concept_has_by_now_leads_to_a_lost_one() {
+        let map = names(&[
+            ("capabilities/cart.md", note(&format!("uid: {PAY}"))),
+            ("capabilities/plain.md", note("")),
+            ("capabilities/bad.md", note("uid: pay-1")),
+            ("capabilities/one.md", note(&format!("uid: {GONE}"))),
+            ("capabilities/two.md", note(&format!("uid: {GONE}"))),
+        ]);
+        assert_eq!(map.now("capabilities/cart", CART), Lost);
+        assert_eq!(map.now("capabilities/cart", GONE), Lost, "one of two");
+        assert_eq!(map.now("capabilities/one", GONE), AsWritten);
+        for slug in [
+            "capabilities/none",
+            "capabilities/plain",
+            "capabilities/bad",
+        ] {
+            assert_eq!(map.now(slug, CART), AsWritten, "{slug}");
+        }
     }
 }

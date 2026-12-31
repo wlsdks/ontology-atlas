@@ -14,6 +14,7 @@ const COINS: &str = "11890f3e-7b5d-4c0a-8f14-123456789abc";
 /// The name the played map knows the code of.
 const PAY: &str = "capabilities/pay";
 const OLD: &str = "capabilities/card";
+const PAY_BEFORE: &str = "capabilities/coins";
 
 struct Server {
     program: Child,
@@ -192,6 +193,26 @@ fn another_concept_under_the_old_name_is_not_the_one_the_ticket_meant() {
     server.renames("capabilities/coins", OLD);
     assert_eq!(listed(&shop)["places"], json!([concept(PAY)]));
     assert_eq!(server.place(), PAY);
+}
+
+#[test]
+fn a_concept_that_is_gone_is_told_by_its_name_and_measures_nothing() {
+    let shop = shop(true);
+    let mut server = Server::of(&shop, "work");
+    server.starts(PAY_BEFORE);
+    let gone = shop.at("work").join(format!("map/{PAY_BEFORE}.md"));
+    std::fs::remove_file(gone).unwrap();
+    server.renames(OLD, PAY_BEFORE);
+    shop.commit("work", "src/pay/card.ts", "card\n");
+    shop.look();
+    let lost = json!({ "kind": "lost-concept", "concept": PAY_BEFORE });
+    let row = listed(&shop);
+    assert_eq!(row["places"], json!([lost]));
+    assert_eq!(row["outside"], Value::Null, "it cannot be told");
+    let opened = shop.told::<TicketOpen>(json!({ "number": "T-1", "map": held_map() }));
+    assert_eq!(opened["ticket"]["mustNot"][0]["place"], lost);
+    assert_eq!(opened["ticket"]["mustNot"][0]["changed"], Value::Null);
+    assert_eq!(server.place(), PAY_BEFORE);
 }
 
 #[test]

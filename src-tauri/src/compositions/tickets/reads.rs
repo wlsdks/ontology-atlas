@@ -7,10 +7,10 @@ use std::time::{Duration, Instant, SystemTime};
 
 use crate::agent_sessions::for_tickets::AgentSeen;
 use atlas_contract::{Budget, Late};
-use folder_answers::evidence::{Belonging, ConceptNames};
+use folder_answers::evidence::{Belonging, ConceptNames, NameNow};
 use hardened_git::ending_by;
 use task_changes::TaskId;
-use work_tickets::{ConceptUid, NotWritten, Scope, Ticket, TicketStore};
+use work_tickets::{ConceptUid, NotWritten, OnMap, Scope, Ticket, TicketStore};
 
 use super::agents::TalkNow;
 use super::repository::{Present, Repository, locked};
@@ -213,7 +213,11 @@ impl NamesNow {
         let Some(names) = &self.0 else {
             return;
         };
-        let now = |one: &ConceptUid| names.slug_now(one.slug(), one.uid()).map(Into::into);
+        let now = |one: &ConceptUid| match names.now(one.slug(), one.uid()) {
+            NameNow::AsWritten => OnMap::AsWritten,
+            NameNow::Under(slug) => OnMap::Under(slug.to_string()),
+            NameNow::Lost => OnMap::Lost,
+        };
         if let Some(followed) = ticket.followed(now) {
             *ticket = Arc::new(followed);
         }

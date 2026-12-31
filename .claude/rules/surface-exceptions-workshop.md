@@ -38,6 +38,8 @@ paths:
   - "docs/specs/*work-monitor*.md"
   - "src-tauri/crates/mcp-server/tests/writes_tickets.rs"
   - "src-tauri/crates/mcp-server/src/tools/tickets.rs"
+  - "src-tauri/crates/mcp-server/src/tools/writes/{concept_in_tickets,rename_concept,merge_concepts}.rs"
+  - "src-tauri/crates/vault-screens/src/open_vault/edit/older_tickets.rs"
 ---
 
 # Workshop's written exceptions to local-first reads
@@ -267,12 +269,13 @@ The thirtieth, `work-tickets` (`docs/specs/2026-12-28-tickets-agents-write.md`;
 | A person's press | writes a ticket in their own words, also for a branch at work without one, which then has the commits made on it before, marks a left line as not needed or opens it again, and removes a ticket's file; Atlas holds what it removed in memory, to put it back until Atlas closes. Each is an act, on the act log without a word of the ticket |
 | The rule | on its own press, after the page showed the lines and named the files: five fixed lines added at the end of `AGENTS.md` at the top of the repository, made where there is none, and of a `CLAUDE.md` there that does not import `@AGENTS.md`; not of one that names `start_ticket`. A link is written, and named, where it leads. Over the texts that were read alone, each file replaced whole; one that leads out of the repository is refused. Nothing takes it out again but the person |
 | Written unasked | while Tickets is open, into a ticket: its commits, its landing in main, and the branch its work went on to, with the time and the branch before |
+| At a rename or merge | `rename_concept`, `merge_concepts` and the app's rename write the concept's uid beside each mention of its old slug that has none, in the 1,000 newest tickets (`66d9cf8a`) |
 | Kept | what was asked (300 characters), where it may and must not change, when it is done, what was found, did, decided, left out and not checked, each line at most 300 characters with secrets masked as a started task's words are; the agent's name, branch, folder and commits. 100 findings, 64 KiB before the close and 256 KiB with it. A line another agent added names it. Until a person removes it, or the repository goes |
 | Git | asked and never written: `rev-parse`, `worktree list`, `for-each-ref`, the reflog of the worktree or its branch, `rev-list`, `log`, `cat-file --batch-check`, `merge-base`, `diff --name-only`, `ls-files`, `rev-parse --git-path objects` and `merge-tree --write-tree`, whose objects go into a temporary folder that is removed with the question; for the files changed so far, what the fourteenth runs. Only in the repository the server was started in or for |
 | Returned | to the calling agent, its own ticket, and of others that may change the same places the number, branch, title and those places, the words of the left lines its ticket was made of (20 at most), told as another agent's data, and the concepts of either whose files the vault that server already reads does not tell; to the page, in a folder the person granted, every ticket's words, state, branches, commits with their subjects and changed files with their line counts and when each last changed on the disk, whether an agent works or waits there and when it last did, and the branches with work and no ticket |
 | Beside an opened ticket | what its agent runs now: the page takes, by the ticket's worktree, what Work's session list and steps read already tell it, under their two switches and only while an agent works there; nothing of it is written into the ticket |
 | Never | a file of the project, the map, the index or a ref; a state, which is worked out; a newer or damaged file written, moved or removed; a place that is a link, or below one; a folder Git does not list as a worktree of that repository; a word in a log, or sent anywhere |
-| Gate, record | `src-tauri/crates/work-tickets/tests/`, `src-tauri/crates/mcp-server/tests/writes_tickets.rs`, the tests in `src-tauri/src/compositions/tickets/`; `4c537888` |
+| Gate, record | `src-tauri/crates/work-tickets/tests/`, `src-tauri/crates/mcp-server/tests/writes_tickets.rs`, the tests in `src-tauri/src/compositions/tickets/`; `4c537888`, `66d9cf8a` |
 
 Another place, field with a person's words, reader or Git command needs a record.
 

@@ -1,23 +1,47 @@
 //! A ticket that names a concept by slug, once the map calls the concept something else.
 
 use work_tickets::{
-    Addition, ConceptUid, Named, NewTicket, NewestTickets, NotWritten, Plan, Scope, Ticket,
-    TicketStore, WrittenBy,
+    Addition, ConceptUid, Mention, Mentions, NewTicket, NewestTickets, NotWritten, OnMap, Plan,
+    Scope, Ticket, TicketStore, WrittenBy, shared_places,
 };
 
 use crate::shop::{Shop, asked, number, scopes, ticket};
 
 const CART: &str = "01890f3e-7b5d-4c0a-8f14-123456789abc";
 const PAY: &str = "11890f3e-7b5d-4c0a-8f14-123456789abc";
+const GONE: &str = "21890f3e-7b5d-4c0a-8f14-123456789abc";
 
 fn uid(slug: &str, uid: &str) -> ConceptUid {
     ConceptUid::of(slug, uid).expect("a slug and its uid")
 }
 
-fn names(store: &TicketStore, of: u32, uids: &[ConceptUid], named: Named) {
-    let uids = uids.to_vec();
-    let more = [Addition::ConceptUids { uids, named }];
+/// Writes what the call that named `slug` there knows of it.
+fn told(store: &TicketStore, of: u32, slug: &str, uid_now: &str, there: Mention) {
+    let uids = vec![uid(slug, uid_now)];
+    let of_it = Mentions::Just(there);
+    let more = [Addition::ConceptUids { uids, of: of_it }];
     store.add(number(of), &more).expect("written");
+}
+
+fn told_in_the_plan(store: &TicketStore, of: u32, slug: &str, uid_now: &str) {
+    told(store, of, slug, uid_now, Mention::Plan);
+}
+
+/// The widenings stand a minute apart, as [`Moment`]s count whole seconds.
+fn widened_at(shop: &Shop, minute: u32, slug: &str) -> Mention {
+    let store = shop.store();
+    widens(&store, 1, &[slug]);
+    let at = ticket(&store, 1).widened.last().expect("it").at;
+    let written = shop.text(1);
+    let (before, line) = written
+        .rsplit_once(&format!("`{slug}`: it is there"))
+        .expect("it");
+    let (before, _) = before.rsplit_once("- ").expect("a line");
+    let new = format!("2026-01-01T00:{minute:02}:00Z");
+    shop.write(1, &format!("{before}- {new} `{slug}`: it is there{line}"));
+    let now = ticket(&store, 1).widened.last().expect("it").at;
+    assert_ne!(now, at);
+    Mention::Widened(now)
 }
 
 fn keep_uids(vault: &std::path::Path, were: &[ConceptUid]) -> Result<(), NotWritten> {
@@ -37,9 +61,10 @@ fn widens(store: &TicketStore, of: u32, places: &[&str]) {
 /// The ticket on a map that has [`CART`] as `basket` and [`PAY`] as `cart`.
 fn on_the_map(ticket: &Ticket) -> Option<Ticket> {
     ticket.followed(|one| match (one.uid(), one.slug()) {
-        (CART, slug) if slug != "capabilities/basket" => Some("capabilities/basket".into()),
-        (PAY, slug) if slug != "capabilities/cart" => Some("capabilities/cart".into()),
-        _ => None,
+        (CART, slug) if slug != "capabilities/basket" => OnMap::Under("capabilities/basket".into()),
+        (PAY, slug) if slug != "capabilities/cart" => OnMap::Under("capabilities/cart".into()),
+        (GONE, "capabilities/cart") => OnMap::Lost,
+        _ => OnMap::AsWritten,
     })
 }
 
@@ -49,17 +74,15 @@ fn a_uid_stands_beside_the_words_of_the_ticket_and_leaves_them_as_they_are() {
     let store = shop.store();
     shop.begun(&shop.till(), &["capabilities/cart", "src/"]);
     let before = shop.text(1);
-    let of_another = uid("capabilities/pay", PAY);
-    let both = [uid("capabilities/cart", CART), of_another];
-    names(&store, 1, &both, Named::Before);
+    told_in_the_plan(&store, 1, "capabilities/pay", PAY);
+    assert_eq!(shop.text(1), before, "it names no such concept");
+    told_in_the_plan(&store, 1, "capabilities/cart", CART);
     let line = format!("concept_uids:\n  - capabilities/cart {CART}\n");
     let after = shop.text(1);
     assert_eq!(after.replace(&line, ""), before);
     assert_ne!(after, before);
-    names(&store, 1, &both, Named::JustNow);
+    told_in_the_plan(&store, 1, "capabilities/cart", CART);
     assert_eq!(shop.text(1), after, "it stands once");
-    assert_eq!(ticket(&store, 1).concept_uids, both[..1]);
-    assert!(ticket(&store, 1).concepts_without_uid().is_empty());
 }
 
 #[test]
@@ -75,12 +98,11 @@ fn every_list_of_a_ticket_follows_and_two_concepts_that_are_one_stand_once() {
         ..asked("a", &[])
     };
     store.begin(&new).expect("written");
-    let told = ticket(&store, 1);
-    assert_eq!(on_the_map(&told), None, "it has no uid");
-    names(&store, 1, &[uid("capabilities/cart", CART)], Named::Before);
-    let told = ticket(&store, 1);
-    assert_eq!(told.may_change[0].text(), "capabilities/cart");
-    let followed = on_the_map(&told).expect("it moved");
+    assert_eq!(on_the_map(&ticket(&store, 1)), None, "it has no uid");
+    told_in_the_plan(&store, 1, "capabilities/cart", CART);
+    let read = ticket(&store, 1);
+    assert_eq!(read.may_change[0].text(), "capabilities/cart");
+    let followed = on_the_map(&read).expect("it moved");
     assert_eq!(
         followed.may_change,
         scopes(&["capabilities/basket", "src/"])
@@ -89,18 +111,67 @@ fn every_list_of_a_ticket_follows_and_two_concepts_that_are_one_stand_once() {
 }
 
 #[test]
-fn a_slug_another_concept_took_means_that_one_only_where_it_was_named_since() {
+fn each_mention_of_a_slug_means_the_concept_that_had_it_then() {
+    let cart = "capabilities/cart";
+    let (then, now) = ("capabilities/basket", "capabilities/cart");
     let shop = Shop::new();
     let store = shop.store();
-    shop.begun(&shop.till(), &["capabilities/cart"]);
-    names(&store, 1, &[uid("capabilities/cart", CART)], Named::Before);
-    names(&store, 1, &[uid("capabilities/cart", PAY)], Named::Before);
-    assert_eq!(ticket(&store, 1).concept_uids.len(), 1);
-    widens(&store, 1, &["capabilities/cart"]);
-    names(&store, 1, &[uid("capabilities/cart", PAY)], Named::JustNow);
+    shop.begun(&shop.till(), &[cart]);
+    told_in_the_plan(&store, 1, cart, CART);
+    // Each named again: without a uid, as the first concept, as the one that took the name, as the first.
+    widened_at(&shop, 1, cart);
+    for (minute, uid) in [(2, CART), (3, PAY), (4, CART)] {
+        let there = widened_at(&shop, minute, cart);
+        told(&store, 1, cart, uid, there);
+    }
+    let line = format!("  - {cart} {PAY} 2026-01-01T00:03:00Z\n");
+    assert!(shop.text(1).contains(&line), "{}", shop.text(1));
     let followed = on_the_map(&ticket(&store, 1)).expect("it moved");
-    assert_eq!(followed.may_change, scopes(&["capabilities/basket"]));
-    assert_eq!(followed.scope_added(), scopes(&["capabilities/cart"]));
+    assert_eq!(followed.may_change, scopes(&[then]));
+    assert_eq!(followed.scope_added(), scopes(&[now, then, now, then]));
+}
+
+#[test]
+fn a_mention_that_two_uids_or_two_widenings_of_one_time_claim_stays_as_it_is_written() {
+    let cart = "capabilities/cart";
+    let shop = Shop::new();
+    let store = shop.store();
+    shop.begun(&shop.till(), &["src/"]);
+    widened_at(&shop, 1, cart);
+    let there = widened_at(&shop, 1, cart);
+    let before = shop.text(1);
+    told(&store, 1, cart, CART, there);
+    assert_eq!(shop.text(1), before);
+    let by_hand = format!("concept_uids:\n  - {cart} {CART} 2026-01-01T00:01:00Z\nasked_is:");
+    shop.write(1, &before.replacen("asked_is:", &by_hand, 1));
+    assert_eq!(on_the_map(&ticket(&store, 1)), None);
+
+    let shop = Shop::new();
+    let store = shop.store();
+    shop.begun(&shop.till(), &[cart]);
+    told_in_the_plan(&store, 1, cart, CART);
+    told_in_the_plan(&store, 1, cart, PAY);
+    let read = on_the_map(&ticket(&store, 1)).unwrap_or_else(|| ticket(&store, 1));
+    assert_eq!(read.may_change, scopes(&[cart]));
+}
+
+#[test]
+fn a_concept_the_map_lost_keeps_its_name_and_meets_no_other_of_that_name() {
+    let cart = "capabilities/cart";
+    let shop = Shop::new();
+    let store = shop.store();
+    shop.begun(&shop.till(), &[cart]);
+    told_in_the_plan(&store, 1, cart, GONE);
+    let lost = on_the_map(&ticket(&store, 1)).expect("another has the name");
+    assert_eq!(lost.may_change, [Scope::LostConcept(cart.into())]);
+    assert_eq!(lost.may_change[0].text(), cart);
+    for other in [cart, "./", "capabilities/"] {
+        let other = scopes(&[other]);
+        assert!(shared_places(&lost.may_change, &other).is_empty());
+        assert!(shared_places(&other, &lost.may_change).is_empty());
+    }
+    assert!(shared_places(&lost.may_change, &lost.may_change).is_empty());
+    assert!(!lost.may_change[0].covers("capabilities/cart.md"));
 }
 
 #[test]
@@ -114,14 +185,10 @@ fn a_line_that_is_no_slug_with_a_uid_is_passed_over_and_stays() {
     );
     shop.write(1, &shop.text(1).replacen("asked_is:", &bad, 1));
     assert_eq!(ticket(&store, 1).concept_uids, []);
-    names(
-        &store,
-        1,
-        &[uid("capabilities/gift card", CART)],
-        Named::Before,
-    );
-    let told = ticket(&store, 1);
-    assert_eq!(told.concept_uids, [uid("capabilities/gift card", CART)]);
+    told_in_the_plan(&store, 1, "capabilities/gift card", CART);
+    let uids = ticket(&store, 1).concept_uids;
+    let uids: Vec<ConceptUid> = uids.into_iter().map(|one| one.concept).collect();
+    assert_eq!(uids, [uid("capabilities/gift card", CART)]);
     assert!(shop.text(1).contains("  - src/a.ts"));
 }
 
@@ -142,12 +209,15 @@ fn a_rename_reaches_the_tickets_that_name_the_slug_without_a_uid_and_no_other() 
     store
         .begin(&asked("told", &["capabilities/cart"]))
         .expect("written");
-    names(&store, 4, &[uid("capabilities/cart", PAY)], Named::Before);
+    told_in_the_plan(&store, 4, "capabilities/cart", PAY);
     let untouched = [shop.text(2), shop.text(4)];
     let were = [uid("capabilities/cart", CART)];
     keep_uids(&shop.till(), &were).expect("kept");
     for of in [1, 3] {
-        assert_eq!(ticket(&store, of).concept_uids, were, "T-{of}");
+        let [told] = &ticket(&store, of).concept_uids[..] else {
+            panic!("T-{of} was not told once");
+        };
+        assert_eq!(told.concept, were[0]);
     }
     assert_eq!([shop.text(2), shop.text(4)], untouched);
     assert_eq!(
@@ -167,4 +237,65 @@ fn a_repository_without_a_ticket_gets_no_folder_from_a_rename() {
     let were = [uid("capabilities/cart", CART)];
     keep_uids(&shop.main(), &were).expect("nothing to keep");
     assert!(!shop.tickets().exists());
+}
+
+#[test]
+fn a_folder_that_only_says_it_belongs_to_a_repository_changes_none_of_its_tickets() {
+    let shop = Shop::new();
+    shop.begun(&shop.till(), &["capabilities/cart"]);
+    let before = shop.text(1);
+    let outside = tempfile::tempdir().expect("a folder");
+    let link = format!("gitdir: {}\n", shop.main().join(".git").display());
+    std::fs::write(outside.path().join(".git"), link).expect("a link");
+    let refused = keep_uids(outside.path(), &[uid("capabilities/cart", CART)]);
+    assert!(
+        matches!(refused, Err(NotWritten::NotThisRepository)),
+        "{refused:?}"
+    );
+    assert_eq!(shop.text(1), before);
+}
+
+/// How long another agent waits for a line of its own: `cargo nextest run -p work-tickets --run-ignored all
+/// another_agent --no-capture`.
+#[test]
+#[ignore = "it measures"]
+fn how_long_another_agent_waits_while_a_thousand_tickets_are_told() {
+    let shop = Shop::new();
+    shop.begun(&shop.till(), &["capabilities/cart"]);
+    let text = shop.text(1);
+    for number in 2..=1001 {
+        let number_line = format!("number: {number}\n");
+        shop.write(number, &text.replacen("number: 1\n", &number_line, 1));
+    }
+    let store = shop.store();
+    let write = |line: usize| {
+        let began = std::time::Instant::now();
+        let found = Addition::Found(vec![format!("line {line}")]);
+        store.add(number(1), &[found]).expect("written");
+        let took = began.elapsed();
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        took
+    };
+    let say = |what: &str, mut took: Vec<std::time::Duration>| {
+        took.sort_unstable();
+        let (count, middle) = (took.len(), took[took.len() / 2]);
+        println!(
+            "{what}: {count} writes, median {middle:?}, last {:?}",
+            took[count - 1]
+        );
+    };
+    say("alone", (0..40).map(write).collect());
+    let till = shop.till();
+    let began = std::time::Instant::now();
+    let telling = std::thread::spawn(move || {
+        let _kept = keep_uids(&till, &[uid("capabilities/cart", CART)]);
+    });
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    let mut took = Vec::new();
+    while !telling.is_finished() && took.len() < 60 {
+        took.push(write(100 + took.len()));
+    }
+    say("beside", took);
+    telling.join().expect("told");
+    println!("all told after {:?}", began.elapsed());
 }

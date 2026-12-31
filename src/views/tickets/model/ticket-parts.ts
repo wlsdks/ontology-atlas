@@ -20,7 +20,7 @@ export interface TicketParts {
 }
 
 export const placeKey = (place: TicketPlace | PlaceOf): string =>
-  place.kind === 'path' ? `path ${place.path}` : place.kind === 'folder' ? `folder ${place.folder}` : place.kind === 'module-of' ? `module ${place.note} ${place.folder}` : `concept ${place.concept}`;
+  place.kind === 'path' ? `path ${place.path}` : place.kind === 'folder' ? `folder ${place.folder}` : place.kind === 'module-of' ? `module ${place.note} ${place.folder}` : `${place.kind} ${place.concept}`;
 
 /** A bare "done" is told apart from one that says how it was seen. */
 export function resultOf({ met, how, checkedAt }: Pick<DoneWhen, 'met' | 'how' | 'checkedAt'>): Condition['result'] {
