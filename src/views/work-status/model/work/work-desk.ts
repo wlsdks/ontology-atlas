@@ -2,7 +2,7 @@ import type { AccountId } from '@/shared/lib/agent-accounts/agent-accounts-link'
 import type { ChosenStart } from '@/shared/contract/new-tasks';
 import { sleep } from '@/shared/lib/scheduling/sleep';
 import { agentTerminalOf, hasEnded, runsAgent, type AgentDoing } from '@/widgets/work-monitor';
-import type { ChosenRules, LostLine, StartedTask, StartedWorkLink, StartedWorkRefusal, StartPreview, PlannedStart, StartRequest, TaskTerminal, TerminalSize, Told } from '@/shared/lib/started-work/started-work-link';
+import type { ChosenRules, LostLine, StartedTask, StartedWorkLink, StartedWorkRefusal, StartPreview, PlannedStart, StartRequest, TaskTerminal, TerminalSize, TicketOfStart, Told } from '@/shared/lib/started-work/started-work-link';
 
 import type { StartPlace } from '../../ui/work/start-place';
 import { startMessage } from './start-message';
@@ -30,6 +30,8 @@ export interface DeskParts<Shown extends DeskTerminal> {
   newId: () => string;
   /** Whether the box asks each new task for a report, as the person last chose. */
   asksReport: () => boolean;
+  /** Whether a task gets its ticket as it starts, as the person last chose. */
+  writesTicket: () => boolean;
   /** What stands of a removed task between its press and its end. */
   folders: Pick<TaskFolders, 'tidy' | 'bringBack' | 'letGo'>;
   /** The task is off the list for good, and what else was kept for it can go. */
@@ -52,6 +54,8 @@ export interface StartBox {
   /** The task it starts: one id for every press in it, and a failed row's own when that row is started again. */
   id: string;
   text: string;
+  /** The ticket it was filled from, and whose `repository` holds it. It is taken as long as `text` names it and the task is of `project`. */
+  takes: { ticket: string; repository: string; project: string } | null;
   /** The project the person chose for it, by its folder; `null` before they did. */
   project: string | null;
   /** The branch the person typed; `null` takes the one shown. */
@@ -183,7 +187,13 @@ const rulesOf = ({ model, rules }: StartedTask): ChosenRules | null => {
 
 /** The box of a new task, or of a failed one with the sentence it was started with. */
 export function boxOf(boxes: DeskState['boxes'], key: string, task?: StartedTask): StartBox {
-  return boxes[key] ?? { id: key, text: task?.unsent ?? '', project: null, branch: null, startsFrom: null, goesOnWith: null, opensTerminalOnly: false, account: task?.account?.id ?? null, place: null, model: task?.model ?? null, rules: task ? rulesOf(task) : null, preview: null, newBranch: null, isStarting: false, refusal: null };
+  return boxes[key] ?? { id: key, text: task?.unsent ?? '', takes: null, project: null, branch: null, startsFrom: null, goesOnWith: null, opensTerminalOnly: false, account: task?.account?.id ?? null, place: null, model: task?.model ?? null, rules: task ? rulesOf(task) : null, preview: null, newBranch: null, isStarting: false, refusal: null };
+}
+
+/** The ticket of a task that starts: the one its sentence names, else one with that sentence where the person wants tickets. */
+export function ticketOf({ text, takes }: Pick<StartBox, 'text' | 'takes'>, repositoryPath: string, writesTicket: boolean): TicketOfStart | undefined {
+  if (takes?.project === repositoryPath && new RegExp(`(?<![\\w-])${takes.ticket}(?!\\d)`).test(text)) return { is: 'taken', number: takes.ticket, repository: takes.repository };
+  return writesTicket && text.trim() !== '' ? { is: 'written', asked: text } : undefined;
 }
 
 /** Whether something of the task would end with it, so that End has something to do: also the question whose account opens. */
@@ -211,7 +221,7 @@ export const canGoOn = (task: StartedTask): boolean => hasEnded(task) && task.ca
  * The started tasks and their terminals as this page holds them. It lives beside the page, so leaving the
  * screen ends and forgets nothing: every listed terminal stays open and read, shown or not.
  */
-export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, runsProgram, now, newId, asksReport, folders, onForgotten, onAnswered }: DeskParts<Shown>) {
+export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, runsProgram, now, newId, asksReport, writesTicket, folders, onForgotten, onAnswered }: DeskParts<Shown>) {
   let state: DeskState = { tasks: null, open: null, isPlaced: false, shown: {}, answered: new Set(), enterAtMs: {}, seenEnds: new Set(), begun: new Set(), answeredBack: new Set(), reopened: new Set(), continued: new Set(), endedAtMs: {}, startingSinceMs: {}, boxes: { [NEW_TASK]: { ...boxOf({}, ''), id: newId() } }, stopping: new Set(), takenOffAtMs: {}, removed: {}, going: new Set(), notDeleted: new Set(), removing: new Set(), stillRun: {}, refusal: null, lost: [], isLostKeptOn: false };
   const listeners = new Set<() => void>();
   const terminals = new Map<string, Shown>();
@@ -469,11 +479,11 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
   }
 
   /** What was refused goes back to the box over the words written since; a row that holds its sentence keeps it. */
-  function takeBack({ id, text, project, goesOnWith, opensTerminalOnly, account, place, model, rules }: StartBox, refusal: Refusal | null) {
+  function takeBack({ id, text, takes, project, goesOnWith, opensTerminalOnly, account, place, model, rules }: StartBox, refusal: Refusal | null) {
     emptyBox(id);
     if (taskOf(id)) return;
     const written = boxOf(state.boxes, NEW_TASK).text;
-    editBox(NEW_TASK, { id, project, goesOnWith, opensTerminalOnly, account, place, model, rules, text: written.trim() === '' ? text : `${text}\n\n${written}`, refusal });
+    editBox(NEW_TASK, { id, takes, project, goesOnWith, opensTerminalOnly, account, place, model, rules, text: written.trim() === '' ? text : `${text}\n\n${written}`, refusal });
   }
 
   const requestOf = ({ text, branch, startsFrom, goesOnWith, opensTerminalOnly, account, place, model, rules }: StartBox, repositoryPath: string): StartRequest => ({
@@ -536,7 +546,7 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
       if (preview.problem) return stay(null);
       const request = requestOf(box, repositoryPath);
       // Only a sentence that stands in the box is sent.
-      const answering = link.start(box.id, { ...request, branch: box.goesOnWith === null ? preview.branch : null, asksReport: request.asksReport && preview.reportRequest !== null }, SIZE_BEFORE_SHOWN);
+      const answering = link.start(box.id, { ...request, branch: box.goesOnWith === null ? preview.branch : null, asksReport: request.asksReport && preview.reportRequest !== null, ticket: ticketOf(box, repositoryPath, writesTicket()) }, SIZE_BEFORE_SHOWN);
       let isAnswered = false;
       const settle = () => void (isAnswered = true);
       answering.then(settle, settle);

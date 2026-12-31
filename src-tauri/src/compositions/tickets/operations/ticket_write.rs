@@ -3,7 +3,8 @@ use std::path::PathBuf;
 use act_door::{Became, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{Act, Budget, Halt, List, Operation, Text, wire};
 use work_tickets::{
-    AskedIs, LeftLine, LineId, NewTicket, NotSettled, Plan, TicketNumber, TicketStore, WrittenBy,
+    AskedIs, Begun, GitNow, LeftLine, LineId, NewTicket, NotSettled, NotWritten, Plan, Taker,
+    TicketNumber, TicketStore, WrittenBy,
 };
 
 use crate::compositions::tickets::act_failure::TicketActFailure;
@@ -21,6 +22,8 @@ pub(crate) struct TicketWriteInput {
     asked: Text<LONGEST_ASKED>,
     /// The lines this ticket takes up. They are settled by it.
     from: List<AskedLine, MOST_LINES>,
+    /// The worktree whose branch it is for, where work goes on without one; else it waits for an agent.
+    worktree: Option<Text<LONGEST_PATH>>,
 }
 
 #[wire(output)]
@@ -51,6 +54,24 @@ pub(crate) struct Writing {
     store: TicketStore,
     asked: String,
     from: Vec<LeftLine>,
+    worktree: Option<PathBuf>,
+}
+
+impl Writing {
+    fn taker(&self) -> Result<Option<Taker>, NotWritten> {
+        let Some(worktree) = &self.worktree else {
+            return Ok(None);
+        };
+        let mut place = self.store.place_of(worktree)?;
+        let went_on = GitNow::of(&self.store)?.went_on_from(&place)?;
+        let (start, began) = went_on.unzip();
+        place.start = start.or(place.start);
+        Ok(Some(Taker {
+            agent: None,
+            place,
+            began,
+        }))
+    }
 }
 
 /// The Git folder it is written into, since the folder that was asked about may be another repository by now.
@@ -104,6 +125,7 @@ impl Performs<TicketWrite> for Reads {
             store,
             asked: words.to_string(),
             from,
+            worktree: input.worktree.map(|it| PathBuf::from(it.as_str())),
         };
         Ok(Offered {
             shown: (),
@@ -129,15 +151,20 @@ impl Performs<TicketWrite> for Reads {
         cleared: Cleared<'_, Writing, Within>,
     ) -> Became<TicketWritten, TicketActFailure> {
         let writing = cleared.target();
+        let taker = match writing.taker() {
+            Ok(taker) => taker,
+            Err(why) => return Became::NotDone(TicketActFailure::of_unwritten(&why)),
+        };
         let new = NewTicket {
             written_by: WrittenBy::Person,
             asked: writing.asked.clone(),
             asked_is: AskedIs::TheirWords,
             title: None,
             plan: Plan::default(),
-            taker: None,
+            taker,
         };
         match writing.store.begin_from(&new, &writing.from) {
+            Ok((Begun::AlreadyOpen(_), _)) => Became::NotDone(TicketActFailure::HasOne),
             Ok((begun, not_settled)) => Became::Done(TicketWritten {
                 number: begun.ticket().number.to_string(),
                 not_settled: not_settled.into_iter().map(Into::into).collect(),

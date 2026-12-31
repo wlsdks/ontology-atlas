@@ -26,6 +26,7 @@
   "sessionNodesRemoved": "{count, plural, one {# concept} other {# concepts}} deleted",
   "sessionEdgesAdded": "{count, plural, one {# relation} other {# relations}} added",
   "sessionEdgesRemoved": "{count, plural, one {# relation} other {# relations}} removed",
+  "commitNotHere": "This repository has no commit {hash}",
   "copied": "Copied",
   "scopeNotice": "This screen covers the whole repository your folder is in.",
   "initWhatHappens": "This adds one .git folder inside this folder. Your files stay as they are, and commits stay on this computer until you push them.",

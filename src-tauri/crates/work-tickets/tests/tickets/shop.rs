@@ -94,6 +94,7 @@ impl Shop {
         let store = self.store();
         let new = NewTicket {
             taker: Some(Taker {
+                began: None,
                 agent: Some("claude-code".into()),
                 place: store.place_of(folder).expect("a worktree"),
             }),

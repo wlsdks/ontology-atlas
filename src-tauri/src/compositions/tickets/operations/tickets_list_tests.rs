@@ -215,6 +215,30 @@ fn a_closed_ticket_that_main_does_not_have_is_told_from_one_at_rest() {
     }
 }
 
+/// Git cannot compare two histories that do not meet, as an old Git cannot try the merges.
+#[test]
+fn a_closed_ticket_is_not_said_to_wait_for_its_merge_where_git_cannot_tell() {
+    let shop = Shop::new();
+    let numbers = ["pay", "tax"].map(|name| {
+        shop.worktree(name);
+        let number = shop.begin(name, &["src/"]);
+        shop.commit(name, "src/a.ts", name);
+        number
+    });
+    shop.close(numbers[0], &[]);
+    shop.look();
+    let states = || numbers.map(|number| state(&shop, number));
+    assert_eq!(states(), ["at-rest", "at-rest"]);
+
+    shop.git("shop", &["checkout", "-q", "--orphan", "anew"]);
+    shop.commit("shop", "src/b.ts", "anew");
+    shop.git("shop", &["branch", "-M", "main"]);
+    shop.look();
+    assert_eq!(states(), ["not-known", "at-rest"]);
+    shop.look();
+    assert_eq!(states(), ["not-known", "at-rest"], "nor at the next look");
+}
+
 #[test]
 fn a_squash_is_seen_as_it_lands_and_still_known_once_main_and_the_branch_went_on() {
     let shop = Shop::new();

@@ -26,6 +26,7 @@
   "sessionNodesRemoved": "删除 {count} 个概念",
   "sessionEdgesAdded": "新增 {count} 条关联",
   "sessionEdgesRemoved": "移除 {count} 条关联",
+  "commitNotHere": "此仓库中没有这个提交：{hash}",
   "copied": "已复制",
   "scopeNotice": "此页面涵盖文件夹所在的整个仓库。",
   "initWhatHappens": "创建后会在此文件夹内新增一个 .git 文件夹。文件保持不变，提交在推送之前只保存在这台电脑上。",

@@ -50,6 +50,8 @@ const NOT_READ_DOOR = {
 export type ForYouState = 'no-folder' | 'reading' | 'ready';
 
 export interface ForYouViewProps {
+  /** Allows Atlas to look into the connected code folder. */
+  onChooseCodeFolder: () => void;
   state: ForYouState;
   reads: ForYouSourceReads;
   nowMs: number;
@@ -141,12 +143,13 @@ function useAnsweredHere(asks: readonly ForYouAskRow[], respond: ForYouViewProps
   return { answered, failed, answer };
 }
 
-/** Whether the system did not tell which programs run, which says why no session could be read. */
-const isRefused = (read: SourceRead<unknown>) => read.status !== 'pending' && read.refused === true;
+const NOT_READ_WHY = { programs: 'notRead.sessionsRefused', folder: 'notRead.sessionsNotGranted' } as const;
+const notReadLine = (source: 'sessions' | 'vault', read: SourceRead<unknown>) => (read.status !== 'pending' && read.why ? NOT_READ_WHY[read.why] : (`notRead.${source}` as const));
 
-export function ForYouView({ state: folderState, reads, nowMs, folderName, onOpen, onDismiss, respond, answers, initialKey = null, onSelect, openFolder }: ForYouViewProps) {
+export function ForYouView({ state: folderState, reads, nowMs, folderName, onOpen, onDismiss, respond, answers, initialKey = null, onSelect, openFolder, onChooseCodeFolder }: ForYouViewProps) {
   const t = useTranslations('forYou');
   const tSwitch = useTranslations('vaultSwitch');
+  const tCodeFolder = useTranslations('codeFolder');
   const locale = useLocale();
   const guard = usePressGuard();
   const { answered, failed, answer } = useAnsweredHere(reads.asks, respond, guard);
@@ -171,12 +174,18 @@ export function ForYouView({ state: folderState, reads, nowMs, folderName, onOpe
     <ul data-testid="for-you-not-read" className="flex flex-col gap-1">
       {notReadSources.map((source) => (
         <li key={source} data-source={source} className="text-body leading-body break-keep text-[color:var(--color-text-secondary)]">
-          {t.rich(isRefused(reads[source]) ? 'notRead.sessionsRefused' : `notRead.${source}`, {
+          {t.rich(notReadLine(source, reads[source]), {
             place: t(`notReadPlace.${source}`),
+            press: tCodeFolder('pickerTitle'),
             link: (chunks) => (
               <Link {...NOT_READ_DOOR[source]} data-testid="for-you-not-read-door" className={controlClass({ shape: 'link', size: 'lg', tone: 'accent', hoverInk: 'strong' })}>
                 {chunks}
               </Link>
+            ),
+            choose: (chunks) => (
+              <button type="button" onClick={onChooseCodeFolder} data-testid="for-you-choose-code-folder" className={controlClass({ shape: 'link', size: 'lg', tone: 'accent', hoverInk: 'strong' })}>
+                {chunks}
+              </button>
             ),
           })}
         </li>

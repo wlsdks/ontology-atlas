@@ -44,7 +44,7 @@ const NO_NAMES: ReadonlyMap<string, string> = new Map();
  * The list and the page of what the sidebar has open: the uncommitted files, the commits of a branch, tag
  * or worktree, or a stash. The files are read whichever stands, for the bar tells of no other commit than they do.
  */
-export function Repository({ ref, vaultPath, place, refs, agents, documentNames = NO_NAMES, status, document, onDocumentRead, commit, nameCommit, onOpenInHistory, readBar, onActed, onPull, branchActs, onMerge, onNewBranch, onOpenWork, onSeeChanges, listSeat }: {
+export function Repository({ ref, vaultPath, place, refs, agents, documentNames = NO_NAMES, status, document, onDocumentRead, commit, nameCommit, onCommitGone, onOpenInHistory, readBar, onActed, onPull, branchActs, onMerge, onNewBranch, onOpenWork, onSeeChanges, listSeat }: {
   ref?: Ref<RepositoryHandle>;
   vaultPath: string;
   place: Exclude<GitPlace, { kind: "ontology" }>;
@@ -59,6 +59,7 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
   /** The past commit the address names. */
   commit: string | null;
   nameCommit: NameCommit;
+  onCommitGone: (hash: string) => void;
   /** A commit made here, opened among the past ones. */
   onOpenInHistory: (opened: OpenedCommit) => void;
   /** Reads the repository for the bar, which shows it when the files are shown. */
@@ -209,6 +210,7 @@ export function Repository({ ref, vaultPath, place, refs, agents, documentNames 
       result={result}
       commit={commit}
       nameCommit={nameCommit}
+      onCommitGone={onCommitGone}
       listSeat={listSeat}
     />
   );

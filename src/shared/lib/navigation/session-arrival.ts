@@ -1,4 +1,9 @@
-/** What was pressed: a session, by its program; a task started here, by its id; or, on Git, the agents in a worktree, by the id Work's reads give it. */
+type WorktreePressed = { worktree: string } | { worktreePath: string };
+
+/**
+ * What was pressed: a session, by its program; a task started here, by its id; or the agents in a worktree, by the id
+ * Work's reads give it, or by its path where the screen knows no id.
+ */
 type Pressed =
   | {
       process: number;
@@ -6,11 +11,12 @@ type Pressed =
       startedAtMs: number;
     }
   | { task: string }
-  | { worktree: string };
+  | WorktreePressed;
 
 /**
- * A session or a task pressed in the menu bar, or a worktree's agents pressed on Git, on its way to Work. Its folders and process stand in no address: the
- * page holds them here, in memory, until it is on show, was not found, or Work was left.
+ * A session or a task pressed in the menu bar, or a worktree's agents pressed on another screen, on its way to Work.
+ * Its folders and process stand in no address: the page holds them here, in memory, until it is on show, was not
+ * found, or Work was left.
  */
 export type PressedSession = Pressed & {
   /** The repository it runs in, for Work to read. */
@@ -50,6 +56,11 @@ function heldForNow<T>() {
 /** The last one pressed, until it arrived, was turned down, or something else was pressed. */
 export const pressedSession = heldForNow<PressedSession>();
 export const arrivingSession = heldForNow<ArrivingSession>();
+
+/** Opens Work on the session in a worktree of the open folder's project, the one that waits first. */
+export function openWorktreeInWork(at: WorktreePressed, { repository, openFolder }: { repository: string; openFolder: string }): void {
+  pressedSession.write({ ...at, repository, folders: [openFolder], others: [] });
+}
 
 /** The conversation pressed in the hand's control on the screen, by its id, until the shell has gone there. */
 export const pressedHandTalk = heldForNow<string>();

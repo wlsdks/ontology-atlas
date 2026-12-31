@@ -10,7 +10,7 @@ type TaskBaselineCaptureRequest = Parameters<typeof captureTaskBaseline>[0];
 const file = {} as FileSystemFileHandle;
 const vault = { name: 'vault' } as FileSystemDirectoryHandle;
 const node = (slug: string, kind = 'capability') => ({ id: `${kind}:${slug}`, kind, agentSlug: slug, hasOwnDocument: true } as KnowledgeGraphNode);
-const binding = (extra: Partial<ProjectSourceBinding> = {}): ProjectSourceBinding => ({ projectSlug: 'shop', sourceId: 'source-1', rootPath: '/repo', kind: 'git', boundAt: '2026-09-14T00:00:00.000Z', ...extra });
+const binding = (extra: Partial<ProjectSourceBinding> = {}): ProjectSourceBinding => ({ projectSlug: 'shop', sourceId: 'source-1', rootPath: '/repo', kind: 'git', boundAt: '2026-09-14T00:00:00.000Z', isOfOpenRepository: true, ...extra });
 const available = (): TaskBaselineCaptureResult => ({ status: 'available', capturedAt: 'now', vaultId: '/vault', scope: { requestedSlugs: ['capabilities/pay'], capturedSlugs: ['capabilities/pay'] }, counts: { requested: 1, captured: 1, bytes: 1 }, sourceUnavailableReasons: [], documents: [], meaningBasis: 'meaning:sha256:x', sourceBasis: null });
 function store(rows: () => ProjectSourceBinding[]): ProjectSourceStore {
   return { list: vi.fn(async () => ({ status: 'ok' as const, bindings: rows(), gone: [] })), read: vi.fn() };

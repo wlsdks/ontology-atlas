@@ -260,6 +260,11 @@ impl Ticket {
         self.folder.is_some()
     }
 
+    /// A person started a task with it in Atlas, and its agent did not say yet what it may change.
+    pub fn waits_for_a_plan(&self) -> bool {
+        self.written_by != WrittenBy::Agent && self.is_taken() && self.may_change.is_empty()
+    }
+
     /// All it may change by now.
     pub fn scope(&self) -> Vec<Scope> {
         let widened = self.widened.iter().flat_map(|more| &more.may_change);

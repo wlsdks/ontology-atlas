@@ -32,7 +32,7 @@ import { useWidth } from "./use-width";
 const FORK_WAITED_FOR_MS = 300;
 
 /** The commits of what is checked out, or of a branch, tag or worktree beside it, and the one that is open. */
-export function CommitsView({ vaultPath, of, tree, agents, fork, isBranch, status, upstream, ownName, uncommitted, acts, landing, said, head, result, commit: named, nameCommit, listSeat }: {
+export function CommitsView({ vaultPath, of, tree, agents, fork, isBranch, status, upstream, ownName, uncommitted, acts, landing, said, head, result, commit: named, nameCommit, onCommitGone, listSeat }: {
   vaultPath: string;
   of: CommitsOf;
   /** The branches beside what is checked out, which stand here while nothing is searched for; `null` where the plain list does. */
@@ -62,6 +62,8 @@ export function CommitsView({ vaultPath, of, tree, agents, fork, isBranch, statu
   /** The past commit the address names. */
   commit: string | null;
   nameCommit: NameCommit;
+  /** The commit the address named is not in this repository. */
+  onCommitGone: (hash: string) => void;
   listSeat: HTMLElement | null;
 }) {
   const t = useTranslations("atlasGit");
@@ -242,7 +244,10 @@ export function CommitsView({ vaultPath, of, tree, agents, fork, isBranch, statu
             onOpen={openCommit}
             onEscape={closeCommit}
             onClose={closeCommit}
-            onGone={() => setOpened(null, { replace: true })}
+            onGone={() => {
+              setOpened(null, { replace: true });
+              onCommitGone(commitShown);
+            }}
           />
         </div>
       )}

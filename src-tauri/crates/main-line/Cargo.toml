@@ -1,0 +1,27 @@
+[package]
+name = "main-line"
+version = "0.1.0"
+description = "Which branch of a repository is main, and whether it has the work of a commit"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "foundation"
+domain = "repository"
+stands_on = ["uuid"]
+
+[lib]
+doctest = false
+
+[dependencies]
+# The folder a trial merge puts its objects in has a name nobody took; already in the graph.
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tempfile = "3"
+test-git-settings = { path = "../test-git-settings" }
+
+[lints]
+workspace = true

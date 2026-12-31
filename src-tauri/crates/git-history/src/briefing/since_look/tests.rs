@@ -59,13 +59,18 @@ impl Repositories {
     }
 
     fn since(&self, repository: &str, tip: &str) -> MergedSinceLook {
+        self.since_seen_from(repository, repository, tip)
+    }
+
+    fn since_seen_from(&self, open: &str, repository: &str, tip: &str) -> MergedSinceLook {
         let root = self.at(repository);
         grant_source_root(&root);
         let identity = picked_identity(&root.to_string_lossy()).unwrap();
         let budget = Budget::of(Duration::from_secs(30));
         let branch = branch_of(&identity);
         let looks = Some(last_seen(tip));
-        since(identity, branch, looks, WhichLook::Latest, &budget).unwrap()
+        let open = self.at(open);
+        since(&open, identity, branch, looks, WhichLook::Latest, &budget).unwrap()
     }
 }
 
@@ -209,4 +214,17 @@ fn the_oldest_commit_of_a_shallow_clone_is_not_said_to_change_the_whole_tree() {
     grant_source_root(&whole);
     let first = &read(&whole)["commits"][3]["paths"];
     assert_eq!(first, &serde_json::json!(["one"]));
+}
+
+#[test]
+fn the_repository_read_is_told_from_the_one_around_the_open_folder() {
+    let fixture = Repositories::new();
+    let seen = fixture.git("remote", &["rev-parse", "HEAD"]);
+    fixture.git("remote", &["worktree", "add", "-q", "../linked"]);
+    fixture.clone(&[]);
+    std::fs::create_dir(fixture.root.join("remote/atlas")).unwrap();
+    for (open, is_same) in [("remote/atlas", true), ("linked", true), ("copy", false)] {
+        let since = fixture.since_seen_from(open, "remote", &seen);
+        assert_eq!(since.is_of_open_repository, is_same, "{open}");
+    }
 }

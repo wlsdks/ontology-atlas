@@ -215,7 +215,11 @@ fn stays_as_it_is(text: &str, is: &Found) {
     let store = shop.store();
     assert_eq!(&store.read(number(1)).expect("read"), is, "{text}");
     let place = store.place_of(&shop.till()).expect("a worktree");
-    let taker = Taker { agent: None, place };
+    let taker = Taker {
+        began: None,
+        agent: None,
+        place,
+    };
     let refusals = [
         store
             .add(number(1), &[Addition::Found(vec!["a".into()])])

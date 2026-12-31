@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Changed — the ticket of a started task takes its agent's plan (2026-12-31)
+
+- A task started in Atlas has a ticket before its agent opens (`written_by:
+  start`). The first `start_ticket` on that branch, or on a branch made in its
+  folder since, writes `may_change`, `must_not_change`, `must_not`, `done_when`
+  and the agent's title and name into it and answers `already_open: false`. The
+  person's first words stay in `asked`, and another request of theirs comes
+  behind them. Every later call answers with it and writes nothing. `take` with
+  its number does the same on its own branch, and `take` alone says that the
+  ticket waits for a plan. A ticket a person wrote and started a task with, or
+  wrote for a branch at work, waits the same way and keeps its title and words.
+
 ### Added — a condition is marked while the work goes on (2026-12-29)
 
 - `update_ticket` takes `checked: [{ point, met, how }]`: a point of `done_when`

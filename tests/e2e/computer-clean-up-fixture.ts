@@ -29,9 +29,9 @@ export const MUCH: Sample[] = [
   { branch: "feat/search", heldGb: 47, cacheGb: 42.1, nodeModulesGb: 3.2, reason: TASK, path: "/Users/probe/worktrees/storefront/search" },
   { branch: "feat/invoices", heldGb: 39, cacheGb: 17.2, stayingGb: 12, nodeModulesGb: 5, reason: { kind: "uncommitted" } },
   { branch: "feat/gift-cards", heldGb: 26.4, stayingGb: 21, nodeModulesGb: 3.2, outputStays: "in-use", reason: { kind: "agent" } },
-  { branch: "docs/api", heldGb: 0.4, reason: { kind: "not-in-base" } },
+  { branch: "docs/api", heldGb: 0.4, reason: { kind: "not-seen-in-base" } },
   { branch: "fix/address-form-autocomplete", heldGb: 1.2, reason: { kind: "uncommitted" } },
-  { branch: "feat/reviews", heldGb: 12.7, stayingGb: 9.2, nodeModulesGb: 2.4, outputStays: "just-used", reason: { kind: "not-in-base" } },
+  { branch: "feat/reviews", heldGb: 12.7, stayingGb: 9.2, nodeModulesGb: 2.4, outputStays: "just-used", reason: { kind: "not-seen-in-base" } },
   { branch: "spike/recommendations", heldGb: 0.8, reason: TASK, path: "/Users/probe/worktrees/storefront/recommendations" },
 ];
 /** Nothing is merged. */

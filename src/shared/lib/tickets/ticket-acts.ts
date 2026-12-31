@@ -1,9 +1,9 @@
 import type { AskedLine, NotSettledLine, RemoveHow, SettleHow } from '@/shared/contract/tickets';
 import { offerAndPress } from '@/shared/lib/atlas-client/act';
 
-/** Writes a ticket in the person's words, and settles by it the lines it takes up. `null`: nothing was written. */
-export async function writeTicket(repositoryPath: string, asked: string, from: readonly AskedLine[] = []): Promise<{ number: string; notSettled: NotSettledLine[] } | null> {
-  const pressed = await offerAndPress('ticket_write', { repositoryPath, asked, from: [...from] });
+/** Writes a ticket in the person's words, for the work in `worktree` where one is named, and settles by it the lines it takes up. `null`: nothing was written. */
+export async function writeTicket(repositoryPath: string, asked: string, { from = [], worktree = null }: { from?: readonly AskedLine[]; worktree?: string | null } = {}): Promise<{ number: string; notSettled: NotSettledLine[] } | null> {
+  const pressed = await offerAndPress('ticket_write', { repositoryPath, asked, from: [...from], worktree });
   const became = pressed.kind === 'ok' ? pressed.value[0] : null;
   return became?.kind === 'done' ? became.did : null;
 }

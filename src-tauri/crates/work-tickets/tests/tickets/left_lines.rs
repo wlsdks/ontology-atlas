@@ -141,6 +141,7 @@ fn an_open_ticket_names_the_lines_it_settles_later_too() {
     assert_eq!(begun.from, []);
     let mut new = asked("a", &["src/"]);
     new.taker = Some(Taker {
+        began: None,
         agent: None,
         place: store.place_of(&shop.till()).expect("a worktree"),
     });
