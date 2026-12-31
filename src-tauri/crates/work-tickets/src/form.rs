@@ -6,8 +6,9 @@ use atlas_contract::Moment;
 use confined_files::{FormatStanding, tag_standing};
 use hardened_git::CommitId;
 
-use crate::additions::{Addition, Checked, Close, GitFacts, WorkPlace};
+use crate::additions::{Addition, Checked, Close, GitFacts, Named, WorkPlace};
 use crate::agent_name;
+use crate::follow::ConceptUid;
 use crate::kept_text::{kept_line, moment_text};
 use crate::page::{Bullet, Page};
 use crate::scope::Scope;
@@ -80,6 +81,7 @@ const BY: &str = "(by ";
 /// It gave no name, and the ticket's agent has one.
 const UNNAMED: &str = "another agent";
 
+const CONCEPT_UIDS: &str = "concept_uids";
 const DONE_WHEN: &str = "Done when";
 const WENT_ON: &str = "Went on";
 /// Between the branch it went on in and the one it came from.
@@ -131,7 +133,7 @@ fn ticket_of(number: TicketNumber, page: &Page) -> Option<Ticket> {
         commit,
         at: moment("landed_at"),
     });
-    Some(Ticket {
+    let mut ticket = Ticket {
         number,
         id: page.value("id")?,
         // One a later Atlas knows is trusted no further than an agent.
@@ -160,6 +162,7 @@ fn ticket_of(number: TicketNumber, page: &Page) -> Option<Ticket> {
             .collect(),
         may_change: scopes("may_change"),
         must_not_change: scopes("must_not_change"),
+        concept_uids: Vec::new(),
         title: page.title(),
         asked: page.words("Asked"),
         must_not: texts("Must not").collect(),
@@ -172,7 +175,11 @@ fn ticket_of(number: TicketNumber, page: &Page) -> Option<Ticket> {
         left_out: texts(LEFT_OUT).filter_map(|it| left_of(&it)).collect(),
         not_checked: texts(NOT_CHECKED).filter_map(|it| left_of(&it)).collect(),
         settled: texts("Settled").filter_map(|it| settled_of(&it)).collect(),
-    })
+    };
+    let uids = page.list(CONCEPT_UIDS);
+    let uids = uids.iter().filter_map(|it| ConceptUid::parse(it));
+    ticket.concept_uids = uids.filter(|it| ticket.names_concept(it.slug())).collect();
+    Some(ticket)
 }
 
 /// The time a line begins with, and the rest of it.
@@ -556,6 +563,24 @@ pub(crate) fn add(
                 SettledAs::OpenAgain => OPEN_AGAIN.to_string(),
             };
             page.add("Settled", &format!("- {at} {line}: {how}"));
+        }
+        Addition::ConceptUids { uids, named } => {
+            let is_new = |one: &&ConceptUid| {
+                let mut known = ticket.concept_uids.iter();
+                let known = known.rfind(|known| known.slug() == one.slug());
+                let says_more = match (known, named) {
+                    (None, _) => true,
+                    (Some(_), Named::Before) => false,
+                    (Some(known), Named::JustNow) => known != *one,
+                };
+                says_more && ticket.names_concept(one.slug())
+            };
+            let new: Vec<String> = uids
+                .iter()
+                .filter(is_new)
+                .map(ToString::to_string)
+                .collect();
+            page.add_to_list(CONCEPT_UIDS, &new);
         }
     }
     Ok(())

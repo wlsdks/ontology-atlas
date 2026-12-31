@@ -1,12 +1,14 @@
 //! What a ticket says, as it is read from its file. Who wrote each part decides how far it can be
 //! trusted: the words are an agent's or a person's, and the commits are Git's.
 
+use std::collections::HashSet;
 use std::fmt;
 use std::num::NonZeroU32;
 use std::path::PathBuf;
 
 use atlas_contract::Moment;
 
+use crate::follow::ConceptUid;
 use crate::scope::Scope;
 
 const TICKET: &str = "T-";
@@ -240,6 +242,8 @@ pub struct Ticket {
     pub may_change: Vec<Scope>,
     /// Places Git can check. What only a reader can is in [`Self::must_not`].
     pub must_not_change: Vec<Scope>,
+    /// Which concept each slug meant as it was written. [`Self::followed`] reads the lists by them.
+    pub concept_uids: Vec<ConceptUid>,
     pub title: String,
     pub asked: String,
     pub must_not: Vec<String>,
@@ -265,10 +269,15 @@ impl Ticket {
         self.written_by != WrittenBy::Agent && self.is_taken() && self.may_change.is_empty()
     }
 
-    /// All it may change by now.
+    /// All it may change by now, each place once.
     pub fn scope(&self) -> Vec<Scope> {
         let widened = self.widened.iter().flat_map(|more| &more.may_change);
-        self.may_change.iter().chain(widened).cloned().collect()
+        let mut stood = HashSet::new();
+        let places = self.may_change.iter().chain(widened);
+        places
+            .filter(|place| stood.insert(*place))
+            .cloned()
+            .collect()
     }
 
     /// The places added since the start. A file in one of them breaks no promise of the start.

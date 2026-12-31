@@ -7,10 +7,10 @@ use std::time::{Duration, Instant, SystemTime};
 
 use crate::agent_sessions::for_tickets::AgentSeen;
 use atlas_contract::{Budget, Late};
-use folder_answers::evidence::Belonging;
+use folder_answers::evidence::{Belonging, ConceptNames};
 use hardened_git::ending_by;
 use task_changes::TaskId;
-use work_tickets::{NotWritten, Scope, TicketStore};
+use work_tickets::{ConceptUid, NotWritten, Scope, Ticket, TicketStore};
 
 use super::agents::TalkNow;
 use super::repository::{Present, Repository, locked};
@@ -23,6 +23,9 @@ use crate::open_vault::FilesAndCode;
 pub(crate) type FindBelongings =
     dyn Fn(&AskedMap, &[Vec<String>], &[String]) -> Option<FilesAndCode> + Send + Sync;
 
+/// The uids of the concepts of that map; `None` as for [`FindBelongings`].
+type FindNames = dyn Fn(&AskedMap) -> Option<Arc<ConceptNames>> + Send + Sync;
+
 /// Work for the background.
 pub(crate) type Later = Box<dyn FnOnce() + Send>;
 
@@ -33,6 +36,7 @@ type FindTasks = dyn Fn(&Path) -> Vec<(TaskId, PathBuf)> + Send + Sync;
 pub(crate) struct Needs {
     pub(crate) is_granted: fn(&Path) -> bool,
     pub(crate) belongings: Box<FindBelongings>,
+    pub(crate) names: Box<FindNames>,
     /// The agents in the worktrees of the repository. `None` where this computer does not tell. It may take
     /// seconds, so only the background asks.
     pub(crate) sessions: Box<FindSessions>,
@@ -143,6 +147,17 @@ impl Reads {
         }))
     }
 
+    /// The names the concepts of `tickets` have on the map now. It is asked only where a ticket says which
+    /// concept a slug of it meant.
+    pub(super) fn names_for<'a>(
+        &self,
+        map: Option<&AskedMap>,
+        mut tickets: impl Iterator<Item = &'a Arc<Ticket>>,
+    ) -> NamesNow {
+        let map = map.filter(|_| tickets.any(|ticket| !ticket.concept_uids.is_empty()));
+        NamesNow(map.and_then(|map| (self.needs.names)(map)))
+    }
+
     /// Where `files` stand on the map, and where the code of the concepts of `scopes` lies.
     pub(super) fn on_the_map<'a>(
         &self,
@@ -185,6 +200,22 @@ impl Reads {
             code_of,
             missing,
             read: MapRead::Read,
+        }
+    }
+}
+
+/// What the concepts are called by now, where a map told.
+pub(super) struct NamesNow(Option<Arc<ConceptNames>>);
+
+impl NamesNow {
+    /// Only a ticket that names a concept by a name it had is made anew.
+    pub(super) fn follow(&self, ticket: &mut Arc<Ticket>) {
+        let Some(names) = &self.0 else {
+            return;
+        };
+        let now = |one: &ConceptUid| names.slug_now(one.slug(), one.uid()).map(Into::into);
+        if let Some(followed) = ticket.followed(now) {
+            *ticket = Arc::new(followed);
         }
     }
 }

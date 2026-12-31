@@ -10,6 +10,7 @@ use vault_edit::{
 
 use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
+use super::concept_in_tickets::{Following, OlderTickets, uids_of};
 use super::delete_concept::captured_document;
 use super::node_identity::identity_refusal;
 use super::patch_document::{entry_refusal, source_refusal};
@@ -82,6 +83,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     if from_name == into_name {
         return Err(ToolError::invalid("fromSlug and intoSlug are identical."));
     }
+    let mut older_tickets = confirm.then(|| OlderTickets::look_for(permit));
     let view = VaultView::read(permit)?;
     let Some(from_slug) = view.disk_slug(&from_name) else {
         return Err(view.not_found("fromSlug does not exist in vault", &from_name, false));
@@ -141,10 +143,10 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         },
     )
     .map_err(|refusal| ToolError::failed(refusal.to_string()))?;
-    let notes = warnings(&plan, Some(&into_kind), &from_slug);
+    let mut notes = warnings(&plan, Some(&into_kind), &from_slug);
     let state = PreviewState::of(!confirm, true, Vec::new());
     let captured = captured_document(&from_fields, &from.body())?;
-    let head = |ok: bool, dry: bool, deleted: bool| {
+    let head = |ok: bool, dry: bool, deleted: bool, notes: Vec<String>| {
         let mut fields = Fields::new().with_bool("ok", ok).with_bool("dryRun", dry);
         fields = fields
             .with_bool("previewReady", state.preview_ready)
@@ -166,11 +168,11 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
             .with_text("fromPath", &from_path.as_path().display().to_string())
             .with_bool("deleted", deleted)
             .with("backlinkUpdates", backlink_updates(&plan))
-            .with_texts_if_any("warnings", notes.clone())
+            .with_texts_if_any("warnings", notes)
     };
     if !confirm {
         let total = plan.updates.len();
-        let answer = head(false, true, false)
+        let answer = head(false, true, false, notes)
             .with("capturedFrom", captured)
             .with_text("fromRevision", &revision_of(&from).to_string())
             .with_some("notice", notice)
@@ -184,6 +186,10 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         });
     }
 
+    let named = uids_of(&view, &from_slug, from.document.frontmatter());
+    if let Some(older) = &mut older_tickets {
+        older.name(named);
+    }
     let mut entries: Vec<PlanEntry> = Vec::new();
     entries.extend(rewrite_entries(
         permit,
@@ -220,8 +226,10 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         entries,
         confined_files::Reservations::Refuse(&|path, text| vault_edit::reservation_in(path, text)),
     )?;
+    let following = older_tickets.map(OlderTickets::follow);
     let after = post_write_maintenance(permit.context(), std::slice::from_ref(&into_slug));
-    let answer = head(true, false, true)
+    notes.extend(following.and_then(Following::warning));
+    let answer = head(true, false, true, notes)
         .with_bool("changed", true)
         .with("capturedFrom", captured)
         .with_some("intoRevision", into_revision)

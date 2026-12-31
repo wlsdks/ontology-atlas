@@ -154,7 +154,7 @@ function Tickets({ root, opensGit, list, isStale, map, search }: { root: string;
       hasPage={page !== null}
       openCount={openCount}
       head={view === 'new' ? <PageName name={t('new')} /> : opened ? <PageName name={opened} row={row} words={words} /> : null}
-      side={<TicketsSide root={root} list={list} groups={groups} opened={opened} view={view} isStale={isStale} nowMs={nowMs} questionOf={(read) => questionTextOf(rowOf(read), asks)} words={words} onOpen={open} />}
+      side={<TicketsSide root={root} map={map} list={list} groups={groups} opened={opened} view={view} isStale={isStale} nowMs={nowMs} questionOf={(read) => questionTextOf(rowOf(read), asks)} words={words} onOpen={open} />}
     >
       {page}
     </TwoPanes>

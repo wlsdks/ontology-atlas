@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import type { RowRead } from '@/shared/contract/tickets';
+import type { AskedMap, RowRead } from '@/shared/contract/tickets';
 import { call } from '@/shared/lib/atlas-client/call';
 import { pollAgain } from '@/shared/lib/scheduling/delays';
 import { useDebounced } from '@/shared/lib/scheduling/use-debounced';
+
+import { useSteadyMap } from './use-tickets';
 
 const FIND_AFTER_MS = 150;
 /** Old tickets are read in the background; asked again, the search goes on. */
@@ -21,16 +23,17 @@ type Found = TicketSearch & { of: string };
 
 const NOTHING: TicketSearch = { rows: null, hasMore: false, isStillReading: false, hasFailed: false };
 
-/** The tickets that hold every word of `text`, finished ones too, and the next fifty of them. Nothing is asked for an empty text. */
-export function useTicketSearch(repositoryPath: string, text: string): TicketSearch & { readMore: () => void } {
+/** The tickets that hold every word of `text`, finished ones too, and the next fifty of them; `map` says what their concepts are called now. Nothing is asked for an empty text. */
+export function useTicketSearch(repositoryPath: string, text: string, map: AskedMap | null): TicketSearch & { readMore: () => void } {
+  const steadyMap = useSteadyMap(map);
   const settled = useDebounced(text.trim(), FIND_AFTER_MS);
   const [found, setFound] = useState<Found>({ ...NOTHING, of: '' });
-  const ask = useCallback((skip: number) => call('tickets_search', { repositoryPath, text: settled, skip }).then((reply) => (before: Found): Found => {
+  const ask = useCallback((skip: number) => call('tickets_search', { repositoryPath, text: settled, skip, map: steadyMap }).then((reply) => (before: Found): Found => {
     const kept = before.of === settled ? before.rows : null;
     if (reply.kind === 'failed' || reply.value.kind === 'unread') return { ...NOTHING, rows: kept, hasFailed: true, of: settled };
     const { rows, hasMore, isStillReading } = reply.value;
     return { rows: skip > 0 && kept ? [...kept.slice(0, skip), ...rows] : rows, hasMore, isStillReading, hasFailed: false, of: settled };
-  }), [repositoryPath, settled]);
+  }), [repositoryPath, settled, steadyMap]);
   useEffect(() => {
     if (settled === '') return undefined;
     let isAsked = true;
