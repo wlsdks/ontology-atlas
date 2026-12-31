@@ -1,0 +1,37 @@
+[package]
+name = "ticket-ties"
+version = "0.1.0"
+description = "Where each ticket was meant to change the repository and which files it changed, read once and kept in the app's cache"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "rule"
+domain = "hosted-sessions"
+# It writes no repository: Git and the tickets are only read.
+stands_on = ["confined-files", "hardened-git", "task-changes", "work-tickets"]
+
+[lib]
+doctest = false
+
+[dependencies]
+atlas-contract = { path = "../atlas-contract" }
+confined-files = { path = "../confined-files" }
+hardened-git = { path = "../hardened-git" }
+# The kept file is JSON; both are already in the graph.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+# What counts as a test and as a document is one rule.
+task-changes = { path = "../task-changes" }
+# One `Error` derive per error type; the app already links this version (through tauri).
+thiserror = "2"
+work-tickets = { path = "../work-tickets" }
+
+[dev-dependencies]
+tempfile = "3"
+test-git-settings = { path = "../test-git-settings" }
+
+[lints]
+workspace = true

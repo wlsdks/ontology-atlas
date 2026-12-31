@@ -73,6 +73,7 @@ By kind, from `[package.metadata.atlas]` and `description` in each manifest. The
 | `source-scan` | rule | connected-source | Files under a source root: staleness of cited paths, imports read from syntax trees, and the architecture check over them |
 | `standing-reasons` | rule | connected-source | Why a part of the code is as it is: what the commits said whose lines still stand in it |
 | `task-changes` | rule | hosted-sessions | What each started task changed since its branch began, and which other task changes the same part |
+| `ticket-ties` | rule | hosted-sessions | Where each ticket was meant to change the repository and which files it changed, read once and kept in the app's cache |
 | `turn-judge` | rule | conversations | Whether what an agent asks for goes without the person, is refused or waits for them, from the mandate of its turn |
 | `vault-edit` | rule | vault | The exact new text of the vault files a write changes: frontmatter lines, bodies, new nodes, references moved by a rename |
 | `vault-records` | rule | vault | The records Atlas keeps beside a vault's Markdown, as the page is told them: one type and one parser for each file, over bytes someone else opened |
