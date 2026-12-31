@@ -350,7 +350,8 @@ reads from the plain story down to the raw commits.
   and under a shortened list where it is narrower. Close, Escape or pressing
   the row again closes it and returns focus to the row. A
   change's GitHub link (Read #N on GitHub) appears only when the repository has exactly one
-  github.com remote. Reading the commit opens it in Originals; going back
+  github.com remote. Reading the commit opens it in Originals, where **See this commit in Git** leads on
+  if the repository read is the one around the open folder; going back
   returns focus to that row with the same group and change selected.
 
 A read cut short by the change or size limit says how many of the newest

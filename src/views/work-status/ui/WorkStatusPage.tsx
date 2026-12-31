@@ -135,6 +135,7 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
       search={search}
       comparedRoot={readyRoot === bound.root ? readyRoot : null}
       ticketsOf={isBoundKnown && goneProject === null ? boundRoot ?? vaultRoot : null}
+      isInGit={chosen === null && (boundRoot === null ? vaultRoot !== null : bound.isOfOpenRepository)}
       readAtMs={readAtMs}
       heldSinceMs={failure === 'late' || failure === 'stopped' ? readAtMs : null}
       isStopped={failure === 'stopped'}
@@ -163,7 +164,7 @@ function BoardAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
 }
 
 /** One repository: its tasks and sessions in the list, and what was chosen of them, or this computer, beside it. */
-function MonitorScreen({ comparedRoot, ticketsOf, readAtMs, isStopped, isWhereArrived, onChooseFolder, ...read }: MonitorRead & { isWhereArrived: boolean; ticketsOf: string | null; comparedRoot: string | null; readAtMs: number; isStopped: boolean; onChooseFolder: () => void }) {
+function MonitorScreen({ comparedRoot, ticketsOf, isInGit, readAtMs, isStopped, isWhereArrived, onChooseFolder, ...read }: MonitorRead & { isWhereArrived: boolean; ticketsOf: string | null; isInGit: boolean; comparedRoot: string | null; readAtMs: number; isStopped: boolean; onChooseFolder: () => void }) {
   const t = useTranslations('workStatus');
   const { heldSinceMs = null } = read;
   const monitor = useMonitor({ ...read, isWhereArrived, search: useKeptSession(read.search, read.root) });
@@ -183,7 +184,7 @@ function MonitorScreen({ comparedRoot, ticketsOf, readAtMs, isStopped, isWhereAr
   ) : null;
   return (
     <Suspense fallback={<RouteLoadingFallback />}>
-      <WorkScreen monitor={monitor} notice={notice} conflicts={conflicts} readsLine={sessionListLine(monitor.sessionList, isStopped || monitor.processesUnread === 'stopped')} onChooseFolder={onChooseFolder} isWhereArrived={isWhereArrived} ticketsOf={ticketsOf} />
+      <WorkScreen monitor={monitor} notice={notice} conflicts={conflicts} readsLine={sessionListLine(monitor.sessionList, isStopped || monitor.processesUnread === 'stopped')} onChooseFolder={onChooseFolder} isWhereArrived={isWhereArrived} ticketsOf={ticketsOf} isInGit={isInGit} />
     </Suspense>
   );
 }

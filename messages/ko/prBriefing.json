@@ -39,6 +39,7 @@
   "publicChoice": "공개 GitHub",
   "commitPrepare": "커밋 요약 준비",
   "filesTab": "파일",
+  "commitInGit": "Git에서 이 커밋 보기",
   "filesFromCommit": "이 커밋에서 변경된 파일 보기",
   "commitFilesHeading": "파일: 이 커밋 · 코드 비교: 선택한 기간 전체",
   "filesFromPr": "이 기간 전체의 변경 파일 보기",

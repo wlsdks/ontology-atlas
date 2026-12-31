@@ -99,8 +99,8 @@ vi.mock('./WorkshopPreviewStage', () => ({
 }));
 // Work's own screen has its tests; here only what it is handed counts.
 vi.mock('./work/WorkScreen', () => ({
-  default: ({ unusable, notice, onChooseFolder, monitor }: { unusable?: { withoutTasks: ReactNode }; notice: ReactNode; onChooseFolder: () => void; monitor: { address: { tab: string } } }) =>
-    unusable && !env.hasTasks ? unusable.withoutTasks : <div data-testid="work-screen" data-place={monitor.address.tab}><button data-testid="work-status-choose" onClick={onChooseFolder} />{notice}</div>,
+  default: ({ unusable, notice, onChooseFolder, monitor, isInGit }: { isInGit?: boolean; unusable?: { withoutTasks: ReactNode }; notice: ReactNode; onChooseFolder: () => void; monitor: { address: { tab: string } } }) =>
+    unusable && !env.hasTasks ? unusable.withoutTasks : <div data-testid="work-screen" data-in-git={isInGit} data-place={monitor.address.tab}><button data-testid="work-status-choose" onClick={onChooseFolder} />{notice}</div>,
 }));
 
 const { WorkStatusPage } = await import('./WorkStatusPage');
@@ -143,6 +143,19 @@ describe('Monitor and the connected code folder', () => {
     Object.assign(env, { heldAtMs: Date.now(), system });
     mount({ view: 'worktrees' });
     expect(await screen.findByTestId('work-screen')).toHaveAttribute('data-place', 'worktrees');
+  });
+
+  it.each([
+    ['the open folder, with none connected', [], 'true'],
+    ['a connected folder of the same repository', [{ projectSlug: 'shop', rootPath: '/work/shop', isOfOpenRepository: true }], 'true'],
+    ['a connected folder of another repository', [{ projectSlug: 'shop', rootPath: '/work/till', isOfOpenRepository: false }], 'false'],
+  ])('tells Work whether Git shows %s, and never of a folder chosen here', async (_, bindings, isInGit) => {
+    Object.assign(env, { heldAtMs: Date.now(), bindings });
+    mount();
+    expect(await screen.findByTestId('work-screen')).toHaveAttribute('data-in-git', isInGit);
+    fireEvent.click(screen.getByTestId('work-status-choose'));
+    await waitFor(() => expect(env.root).toBe('/work/other'));
+    expect(screen.getByTestId('work-screen')).toHaveAttribute('data-in-git', 'false');
   });
 
   it('compares branches for the worktrees alone, which say what collides', async () => {
