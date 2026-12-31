@@ -161,6 +161,11 @@ impl Git<'_> {
         })
     }
 
+    pub(crate) fn has(&self, commit: &str) -> Answer<bool> {
+        let asked = ["cat-file", "-e", &format!("{commit}^{{commit}}")];
+        Ok(self.ended(&asked, None, MOST_NAMES)?.success())
+    }
+
     /// Whether a branch, a tag or what is checked out leads to `commit`.
     pub(crate) fn leads_to(&self, commit: &str) -> Answer<bool> {
         let contains = format!("--contains={commit}");

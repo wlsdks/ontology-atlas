@@ -194,8 +194,8 @@ kind = "scratch"
 place = "app-data"
 path = "agent-steps/<repository>/repository.json"
 owner = "agent_steps::step_log"
-written_by = ["StepLog::lies_at"]
-kind = "derived"
+written_by = ["StepLog::writes_place"]
+kind = "record"
 format = 1
 newer_case = "a_newer_place_of_a_repository_is_kept_as_it_is"
 

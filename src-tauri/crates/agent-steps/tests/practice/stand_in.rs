@@ -77,8 +77,14 @@ impl Practice {
 
     /// The same folder, as Atlas finds it once it is opened again.
     pub fn opened_again(self) -> Self {
+        self.opened_again_after("true")
+    }
+
+    /// The same, where `script` ran in the shop while Atlas was closed.
+    pub fn opened_again_after(self, script: &str) -> Self {
         let Self { root, desk } = self;
         drop(desk);
+        sh(&root.path().join("shop"), script);
         let desk = desk_in(root.path());
         Self { root, desk }
     }

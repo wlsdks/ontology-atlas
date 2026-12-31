@@ -19,7 +19,6 @@ use uuid::Uuid;
 
 use crate::files::{changed_at, changed_since, folded, folds_names};
 use crate::git::{Answer, Git, NoAnswer};
-use crate::homes::Homes;
 use crate::looks::{Changed, DISK_LAGS_BY, Known, Look, Looker};
 use crate::merge;
 use crate::step::{FileCopy, OfRequest, Step, StepFile, StepId, Untold, What};
@@ -77,8 +76,6 @@ pub(crate) struct Folder {
     pub(crate) first_left_by: HashMap<(String, String), Option<Whose>>,
     /// The changes of calls that were not heard to end yet.
     pub(crate) waiting: Vec<Waits>,
-    /// As of the last look.
-    pub(crate) homes: Option<Homes>,
 }
 
 /// The task and its agent.
@@ -310,7 +307,6 @@ impl StepDesk {
             pace: Pace::default(),
             first_left_by: HashMap::new(),
             waiting: Vec::new(),
-            homes: None,
         };
         let mut folders = locked(&self.folders);
         let folder = folders
@@ -327,7 +323,7 @@ impl StepDesk {
             return known.clone();
         }
         let log = StepLog::open(&self.settings.folder.join(&name), self.settings.limits).ok();
-        let log = log.map(|log| {
+        let log = log.map(|mut log| {
             log.lies_at(shared);
             Arc::new(Mutex::new(log))
         });
@@ -485,8 +481,10 @@ impl StepDesk {
             .spawn(move || {
                 if let Some(folder) = desk.folder(&folder) {
                     let mut folder = locked(&folder);
-                    if !folder.is_worked_in() {
-                        let _ = desk.look(&mut folder, None);
+                    if !folder.is_worked_in()
+                        && let Some(look) = desk.look(&mut folder, None)
+                    {
+                        let _ = desk.names_what_went(&mut folder, &look.homes);
                     }
                 }
             });
@@ -502,9 +500,6 @@ impl StepDesk {
         let looker = self.looker(&folder.top, &log);
         let look = looker.look(&mut folder.known, before).ok();
         folder.pace.took(began.elapsed());
-        if let (None, Some(look)) = (&folder.homes, &look) {
-            folder.homes = Some(look.homes.clone());
-        }
         look
     }
 
@@ -543,7 +538,8 @@ impl StepDesk {
             writes_down(folder, look.as_ref(), changed.as_ref().ok(), steps);
         }
         if let Some(look) = &look {
-            self.names_what_went(folder, &look.homes);
+            // An undo asks once more.
+            let _ = self.names_what_went(folder, &look.homes);
         }
         folder.remembers_states(look.as_ref(), None, &[]);
         folder.since = Some(Since {
@@ -572,7 +568,7 @@ impl StepDesk {
 }
 
 /// Whether an undo of the change takes no line out of the file.
-fn only_takes_out(log: &StepLog, file: &StepFile) -> bool {
+pub(crate) fn only_takes_out(log: &StepLog, file: &StepFile) -> bool {
     let held = |copy: &Option<FileCopy>| log.held(copy.as_ref());
     let (Ok(before), Ok(after)) = (held(&file.before), held(&file.after)) else {
         return false;
@@ -968,7 +964,12 @@ impl WatchedTalk {
                 continue;
             };
             call.maybe.clear();
-            let runs = match (answered, call.runs) {
+            let had = call.runs;
+            if answered.is_none() {
+                // It waited until now, whatever a key before may have been.
+                folder.hears(&key, Heard::Nothing);
+            }
+            let runs = match (answered, had) {
                 (None, _) => Runs::AsToldOf,
                 (Some(_), Runs::IsAsked) => Runs::MayBe,
                 (Some(_), _) => Runs::SinceNobodyKnows,

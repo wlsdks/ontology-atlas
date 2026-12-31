@@ -77,10 +77,11 @@ fn words(shop: &Path) -> BTreeSet<String> {
     sh(shop, &found).lines().map(str::to_owned).collect()
 }
 
-/// The words that a stash or a branch holds. One that is only partly popped stays, and nothing of it is lost.
+/// The words that a stash or a branch holds, but for the branch that is checked out. One that is only partly
+/// popped stays, and nothing of it is lost.
 fn words_elsewhere(shop: &Path) -> BTreeSet<String> {
     let found = format!(
-        "for one in $(git for-each-ref --format='%(objectname)' refs/heads) \
+        "for one in $(git for-each-ref --format='%(HEAD)%(objectname)' refs/heads | grep -v '^[*]') \
          $(git stash list --format='%H %H^3'); do \
          git grep -hoE '{WORDS}' $one 2> /dev/null || true; done"
     );
@@ -272,6 +273,11 @@ fn no_word_of_anybody_else_goes_with_an_undo() {
             }
         }
         drop(agents);
+        if round.dice.below(2) == 0 {
+            let goes = "git stash clear; git branch -qD mine || true";
+            round.did.push(format!("while Atlas is closed: {goes}"));
+            round.practice = round.practice.opened_again_after(goes);
+        }
         let practice = &round.practice;
         // All of it, or one step alone.
         let mut steps: Vec<_> = practice.of("claude").into_iter().collect();

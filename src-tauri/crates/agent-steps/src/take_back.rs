@@ -222,7 +222,9 @@ impl StepDesk {
             let mut folder = locked(&folder);
             // Somebody may have dropped a stash or deleted a branch since the last call.
             let homes = self.git(&folder.top).homes();
-            self.names_what_went(&mut folder, &homes.map_err(|_| NoPlan::NotRead)?);
+            homes
+                .and_then(|homes| self.names_what_went(&mut folder, &homes))
+                .map_err(|_| NoPlan::NotRead)?;
             (folder.top.clone(), Arc::clone(&folder.log))
         };
         let log = locked(&log);

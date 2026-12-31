@@ -201,6 +201,13 @@ fn atlas_that_ends_in_between_leaves_what_was_not_proven() {
     assert_eq!(told(&steps), (vec![], vec!["a.txt", "mine.txt"]));
 }
 
+#[derive(Debug, Clone, Copy)]
+enum Drops {
+    TheAgent,
+    ThePerson,
+    WhileAtlasIsClosed,
+}
+
 /// The person keeps lines elsewhere, an agent fetches them, and then the place they came from goes.
 #[test]
 fn text_whose_other_home_went_is_not_taken_out_of_the_last_one() {
@@ -217,22 +224,25 @@ fn text_whose_other_home_went_is_not_taken_out_of_the_last_one() {
         ),
     ];
     for (keeps, fetches, drops) in fetched {
-        for person_drops in [false, true] {
-            let practice = Practice::new();
+        for who_drops in [Drops::TheAgent, Drops::ThePerson, Drops::WhileAtlasIsClosed] {
+            let mut practice = Practice::new();
             let shop = practice.shop();
             let agent = practice.agent("claude", &shop);
             sh(&shop, &over("a.txt", 20, "PERSON"));
             sh(&shop, keeps);
             runs(&agent, &shop, &over("b.txt", 3, "CLAUDE"));
             runs(&agent, &shop, fetches);
-            if person_drops {
-                sh(&shop, drops);
-            } else {
-                runs(&agent, &shop, drops);
+            match who_drops {
+                Drops::TheAgent => runs(&agent, &shop, drops),
+                Drops::ThePerson => drop(sh(&shop, drops)),
+                Drops::WhileAtlasIsClosed => {
+                    drop(agent);
+                    practice = practice.opened_again_after(drops);
+                }
             }
             practice.take(&practice.of("claude"));
             let text = practice.text("a.txt");
-            assert!(text.contains("PERSON"), "{fetches}, {drops}");
+            assert!(text.contains("PERSON"), "{fetches}, {drops}, {who_drops:?}");
             assert!(!practice.text("b.txt").contains("CLAUDE"));
             let steps = practice.steps();
             assert!(told(&steps).1.contains(&"a.txt"), "it is named: {fetches}");
@@ -269,4 +279,66 @@ fn a_line_of_the_person_that_an_agent_threw_away_comes_back() {
     practice.take(&practice.of("claude"));
     let text = practice.text("a.txt");
     assert!(text.contains("PERSON") && !text.contains("CLAUDE"));
+}
+
+#[test]
+fn a_stash_of_which_git_kept_nothing_leaves_every_file_since() {
+    let practice = Practice::new();
+    let shop = practice.shop();
+    let agent = practice.agent("claude", &shop);
+    sh(&shop, &over("a.txt", 20, "PERSON"));
+    sh(&shop, "git stash -q");
+    runs(&agent, &shop, "git stash apply -q");
+    drop(agent);
+    let practice = practice.opened_again_after(
+        "git stash drop -q; git reflog expire --expire=now --all; git gc -q --prune=now",
+    );
+    practice.take(&practice.of("claude"));
+    assert!(practice.text("a.txt").contains("PERSON"));
+}
+
+#[test]
+fn what_an_agent_did_on_a_branch_keeps_its_undo_once_that_is_squash_merged() {
+    let practice = Practice::new();
+    let shop = practice.shop();
+    let agent = practice.agent("claude", &shop);
+    sh(&shop, "git switch -qc feature");
+    let in_one = format!("{}; git commit -qam feature", over("a.txt", 3, "CLAUDE"));
+    runs(&agent, &shop, &in_one);
+    sh(
+        &shop,
+        "git switch -q main; git merge -q --squash feature; git commit -qm all; git branch -qD feature",
+    );
+    practice.take(&practice.of("claude"));
+    assert!(!practice.text("a.txt").contains("CLAUDE"));
+}
+
+#[test]
+fn a_line_that_an_agent_put_in_a_stash_and_dropped_later_comes_back() {
+    let practice = Practice::new();
+    let shop = practice.shop();
+    let agent = practice.agent("claude", &shop);
+    sh(&shop, "echo PERSON >> a.txt");
+    runs(&agent, &shop, "git stash -q");
+    runs(&agent, &shop, "git stash drop -q");
+    assert!(!practice.text("a.txt").contains("PERSON"));
+    practice.take(&practice.of("claude"));
+    assert!(practice.text("a.txt").contains("PERSON"));
+}
+
+#[test]
+fn an_answer_in_atlas_after_a_key_leaves_what_came_between_to_the_person() {
+    let practice = Practice::new();
+    let shop = practice.shop();
+    let agent = practice.agent("claude", &shop);
+    begins(&agent, "asked");
+    agent.asks(Some("asked"));
+    agent.may_go_on(Some("asked"), crate::stand_in::now());
+    std::thread::sleep(std::time::Duration::from_millis(30));
+    person_writes(&shop);
+    agent.goes_on(Some("asked"));
+    sh(&shop, "echo ours > ours.txt");
+    agent.ended("asked");
+    stands_after_the_undo(&practice);
+    assert!(!shop.join("ours.txt").exists());
 }

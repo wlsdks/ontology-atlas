@@ -12,10 +12,11 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
 use agent_undo::{ContentStore, UndoError};
-use confined_files::{Durable, OwnLog, OwnLogRefused, epoch_milliseconds};
+use confined_files::{Durable, OwnLog, OwnLogRefused, epoch_milliseconds, write_file_durably};
 use serde::{Deserialize, Serialize};
 
 use crate::files::{FileKind, Stands};
+use crate::homes::Homes;
 use crate::step::{FileCopy, Step};
 
 pub const KEEP_FOR_DAYS: i64 = 14;
@@ -29,7 +30,7 @@ const TRIED_EVERY: Duration = Duration::from_mins(10);
 const FORMAT: u32 = 1;
 pub(crate) const STEPS: &str = "steps.jsonl";
 const COPIES: &str = "copies";
-/// Says where the repository lies, for the day it lies there no more.
+/// Says where the repository lies, for the day it lies there no more, and which stashes and branches it had.
 const LIES_AT: &str = "repository.json";
 pub(crate) const MERGES: &str = "merges";
 
@@ -104,6 +105,10 @@ pub(crate) struct StepLog {
     pub(crate) copies: ContentStore,
     /// The oldest first.
     pub(crate) steps: Vec<Step>,
+    /// As of the last look at any of its worktrees.
+    pub(crate) homes: Option<Homes>,
+    /// Where the repository lies. `None` where a newer Atlas says it, or nobody was told.
+    shared: Option<PathBuf>,
     has_newer: bool,
     tried_at: Instant,
 }
@@ -170,6 +175,8 @@ impl StepLog {
             log: Some(log),
             copies,
             steps,
+            homes: None,
+            shared: None,
             has_newer,
             tried_at: Instant::now(),
         };
@@ -197,26 +204,57 @@ impl StepLog {
         // Its lock is free for the next one.
         self.log = None;
         if let Ok(opened) = Self::open(&self.folder, self.limits) {
-            *self = opened;
+            *self = Self {
+                homes: self.homes.take(),
+                shared: self.shared.take(),
+                ..opened
+            };
         }
         self.tried_at = Instant::now();
     }
 
     /// Remembers where the repository lies, by the Git folder that its worktrees share. What a newer Atlas
     /// wrote of it stays.
-    pub(crate) fn lies_at(&self, shared: &Path) {
-        let file = self.folder.join(LIES_AT);
-        match place_in(&file) {
-            Some(known) if known.format > FORMAT || known.shared == shared => return,
-            _ => {}
+    pub(crate) fn lies_at(&mut self, shared: &Path) {
+        let known = place_in(&self.folder.join(LIES_AT));
+        if known.as_ref().is_some_and(|known| known.format > FORMAT) {
+            return;
         }
+        self.shared = Some(shared.to_path_buf());
+        match known.filter(|known| known.shared == shared) {
+            Some(known) => self.homes = known.homes,
+            None => self.writes_place(),
+        }
+    }
+
+    /// `before` was settled by a look that saw `now`. What another worktree saw in the meantime stays.
+    pub(crate) fn remembers(&mut self, before: &Homes, now: &Homes) {
+        let mut homes = self.homes.clone().unwrap_or_default();
+        let went = |stash: &String| before.stashes.contains(stash) && !now.stashes.contains(stash);
+        homes.stashes.retain(|stash| !went(stash));
+        homes.stashes.extend(now.stashes.iter().cloned());
+        let went =
+            |name: &String| before.branches.contains_key(name) && !now.branches.contains_key(name);
+        homes.branches.retain(|name, _| !went(name));
+        homes.branches.extend(now.branches.clone());
+        if self.homes.as_ref() != Some(&homes) {
+            self.homes = Some(homes);
+            self.writes_place();
+        }
+    }
+
+    fn writes_place(&self) {
+        let Some(shared) = self.shared.clone() else {
+            return;
+        };
         let place = Place {
             format: FORMAT,
-            shared: shared.to_path_buf(),
+            shared,
+            homes: self.homes.clone(),
         };
         if let Ok(line) = serde_json::to_vec(&place) {
-            // Without it the copies go with their days.
-            let _ = fs::write(file, line);
+            // Without it the copies go with their days, and only a stash that goes while Atlas is open is missed.
+            let _ = write_file_durably(&self.folder.join(LIES_AT), &line);
         }
     }
 
@@ -291,6 +329,8 @@ struct Place {
     /// Empty where a newer Atlas says it in another way.
     #[serde(default)]
     shared: PathBuf,
+    #[serde(default)]
+    homes: Option<Homes>,
 }
 
 fn place_in(file: &Path) -> Option<Place> {
