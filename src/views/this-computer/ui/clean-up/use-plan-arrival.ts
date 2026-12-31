@@ -29,6 +29,7 @@ export function usePlanArrival(isMeasuring: boolean): PlanArrival {
   useEffect(() => {
     if (stage === 'leaving') return holdFor(() => setStage('arriving'), MOTION.fast.duration * 1000);
     if (stage === 'arriving') return holdFor(() => setStage('planned'), MOTION.base.duration * 1000);
+    return undefined;
   }, [stage]);
   return { isCounted: stage === 'counted' || stage === 'leaving', isUnseen: stage === 'arriving', fade: FADE[stage] };
 }
