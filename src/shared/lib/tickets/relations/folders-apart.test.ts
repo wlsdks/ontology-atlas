@@ -26,8 +26,9 @@ function alikeIn(paths: string[]): string[] {
 function numbersFrom(seed: number) {
   let state = seed;
   return (below: number) => {
-    state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
-    return Math.floor((state / 2_147_483_648) * below);
+    // Exact in 32 bits: a plain product loses digits, and the numbers soon repeat.
+    state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+    return Math.floor((state / 2 ** 32) * below);
   };
 }
 
@@ -54,20 +55,26 @@ describe('folders in a row that cuts them', () => {
     const paths = ['ledger-of-every-card', 'ledger-of-every-bank', 'ledger-of-some-cards'].map(deep);
     expect(alikeIn(paths)).toEqual([]);
     expect(foldersApart(paths).get(paths[0]!)).toBe('…/…f-every-card/…/server/');
+    const inside = ['ledger-of-card-1-and-all-its-payments', 'ledger-of-card-2-and-all-its-payments'].map(deep);
+    expect([...foldersApart(inside).values()]).toEqual(['…/…r-of-card-1…/…/server/', '…/…r-of-card-2…/…/server/']);
   });
 
   it('never read the same, in 1,000 sets of long paths with one other folder in the middle', () => {
+    const tried = new Set<string>();
     const below = numbersFrom(20_261_231);
     const word = () => Array.from({ length: 2 + below(22) }, () => 'abcdefghijklmnopqrstuvwxyz-_'[below(28)]).join('');
     for (let round = 0; round < 1_000; round += 1) {
       const folders = Array.from({ length: 4 + below(6) }, word);
       const middle = 1 + below(folders.length - 2);
-      // Half of them share all but one character of that folder too.
-      const base = word();
-      const other = () => (round % 2 === 0 ? word() : `${base.slice(0, below(base.length))}${below(10)}${base.slice(below(base.length))}`);
+      // In half of the sets that folder has a long name too, of which one character differs.
+      const long = `${word()}${word()}${word()}`;
+      const at = below(long.length);
+      const other = () => (round % 2 === 0 ? word() : `${long.slice(0, at)}${below(10)}${long.slice(at + 1)}`);
       const paths = [...new Set(Array.from({ length: 2 + below(9) }, () => `${folders.with(middle, other()).join('/')}/`))];
+      tried.add(paths.join());
       expect(alikeIn(paths)).toEqual([]);
     }
+    expect(tried.size).toBe(1_000);
   });
 
   it('never read the same, in 1,000 sets of paths that share folders at any depth', () => {

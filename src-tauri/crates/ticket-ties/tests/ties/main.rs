@@ -13,7 +13,7 @@ mod shop;
 
 use std::cell::Cell;
 
-use ticket_ties::{Changed, FileKind, NotRead};
+use ticket_ties::{Changed, FileKind, GitFailed, NotRead};
 
 use shop::{Commits, Shop, files};
 
@@ -144,6 +144,189 @@ fn a_ticket_whose_commits_are_not_all_known_or_not_in_git_says_so() {
 }
 
 #[test]
+fn what_git_failed_to_tell_is_asked_again() {
+    let shop = Shop::new();
+    let base = shop.git(&["rev-parse", "HEAD"]);
+    let commit = shop.commit("src/one.ts", "one");
+    let commits = Commits {
+        base: Some(&base),
+        commit: Some(&commit),
+        landed: None,
+    };
+    let store = shop.store();
+    let watch = ticket_ties::Watch {
+        stop: &|| false,
+        progress: &|_| {},
+    };
+    let (head, away) = (shop.top().join(".git/HEAD"), shop.root.path().join("HEAD"));
+    for number in 1..=2 {
+        shop.ticket(number, &["src/"], commits);
+        std::fs::rename(&head, &away).unwrap();
+        let failed = ticket_ties::read(&store, &shop.cache(), &watch).unwrap();
+        std::fs::rename(&away, &head).unwrap();
+        assert!(failed.git_failed.is_some());
+        assert_eq!(failed.tickets.last().unwrap().changed, Changed::NotKnown);
+        let (ties, reads) = shop.ties_and_reads();
+        assert!(ties.git_failed.is_none());
+        assert_eq!(files(&ties, ties.tickets.last().unwrap()), ["src/one.ts"]);
+        assert_eq!(reads, 0);
+    }
+}
+
+#[test]
+fn a_commit_that_came_with_a_fetch_is_found() {
+    let shop = Shop::new();
+    let base = shop.git(&["rev-parse", "HEAD"]);
+    let other = shop.root.path().join("other");
+    shop::git(shop.root.path(), &["clone", "-q", "shop", "other"]);
+    test_git_settings::repository(&other, &test_git_settings::TESTER);
+    std::fs::write(other.join("new.ts"), "new").unwrap();
+    shop::git(&other, &["add", "-A"]);
+    shop::git(&other, &["commit", "-qm", "new"]);
+    let commit = shop::git(&other, &["rev-parse", "HEAD"]);
+    let commits = Commits {
+        base: Some(&base),
+        commit: Some(&commit),
+        landed: None,
+    };
+    shop.ticket(1, &["src/"], commits);
+    assert_eq!(shop.ties().tickets[0].changed, Changed::NotInGit);
+    let written = std::fs::metadata(shop.kept_file()).unwrap().modified();
+    assert_eq!(shop.ties().tickets[0].changed, Changed::NotInGit);
+    let again = std::fs::metadata(shop.kept_file()).unwrap().modified();
+    assert_eq!(written.unwrap(), again.unwrap());
+    shop.git(&["fetch", "-q", other.to_str().unwrap()]);
+    let ties = shop.ties();
+    assert_eq!(files(&ties, &ties.tickets[0]), ["new.ts"]);
+}
+
+#[test]
+fn a_clone_without_trees_tells_of_the_tickets_it_can() {
+    let shop = Shop::new();
+    let base = shop.git(&["rev-parse", "HEAD"]);
+    let known = shop.commit("src/one.ts", "one");
+    let lost = shop.commit("src/two.ts", "two");
+    let tree = shop.git(&["rev-parse", "HEAD^{tree}"]);
+    let (folder, name) = tree.split_at(2);
+    std::fs::remove_file(shop.top().join(".git/objects").join(folder).join(name)).unwrap();
+    for (number, commit) in [(1, &known), (2, &lost), (3, &known)] {
+        let commits = Commits {
+            base: Some(&base),
+            commit: Some(commit),
+            landed: None,
+        };
+        shop.ticket(number, &["src/"], commits);
+    }
+    let ties = shop.ties();
+    assert!(ties.git_failed.is_none());
+    assert_eq!(files(&ties, &ties.tickets[0]), ["src/one.ts"]);
+    assert_eq!(ties.tickets[1].changed, Changed::NotInGit);
+    assert_eq!(files(&ties, &ties.tickets[2]), ["src/one.ts"]);
+}
+
+/// Takes a folder's list of files out of Git, as a damaged disk does.
+fn lose_tree(shop: &Shop, tree: &str) {
+    let tree = shop.git(&["rev-parse", tree]);
+    let (folder, name) = tree.split_at(2);
+    std::fs::remove_file(shop.top().join(".git/objects").join(folder).join(name)).unwrap();
+}
+
+#[test]
+fn a_pair_git_has_and_cannot_compare_is_not_said_to_be_gone() {
+    let shop = Shop::new();
+    let base = shop.git(&["rev-parse", "HEAD"]);
+    let known = shop.commit("lib/one.ts", "one");
+    let broken = shop.commit("src/two.ts", "two");
+    lose_tree(&shop, "HEAD:src");
+    for (number, commit) in [(1, &known), (2, &broken), (3, &known)] {
+        let commits = Commits {
+            base: Some(&base),
+            commit: Some(commit),
+            landed: None,
+        };
+        shop.ticket(number, &["src/"], commits);
+    }
+    for _look in 1..=2 {
+        let ties = shop.ties();
+        assert!(matches!(ties.git_failed, Some(GitFailed::Compare(1))));
+        assert_eq!(files(&ties, &ties.tickets[0]), ["lib/one.ts"]);
+        assert_eq!(ties.tickets[1].changed, Changed::NotKnown);
+        assert_eq!(files(&ties, &ties.tickets[2]), ["lib/one.ts"]);
+    }
+}
+
+#[test]
+fn a_look_ends_after_a_few_broken_pairs_and_the_next_goes_on_behind_them() {
+    let shop = Shop::new();
+    let base = shop.git(&["rev-parse", "HEAD"]);
+    let known = shop.commit("lib/one.ts", "one");
+    let broken: Vec<String> = (1..=12)
+        .map(|n| shop.commit("src/two.ts", &n.to_string()))
+        .collect();
+    for commit in &broken {
+        lose_tree(&shop, &format!("{commit}:src"));
+    }
+    for (number, commit) in (1..).zip(broken.iter().chain([&known])) {
+        let commits = Commits {
+            base: Some(&base),
+            commit: Some(commit),
+            landed: None,
+        };
+        shop.ticket(number, &["src/"], commits);
+    }
+    let is_told = || {
+        let ties = shop.ties();
+        assert!(matches!(ties.git_failed, Some(GitFailed::Compare(5))));
+        matches!(ties.tickets[12].changed, Changed::Files(_))
+    };
+    assert_eq!([is_told(), is_told(), is_told()], [false, false, true]);
+}
+
+#[test]
+fn a_submodule_counts_whatever_the_files_checked_out_say_of_it() {
+    let shop = Shop::new();
+    let start = shop.git(&["rev-parse", "HEAD"]);
+    let points_at = |commit: &str| {
+        let row = format!("160000,{commit},sub");
+        shop.git(&["update-index", "--add", "--cacheinfo", &row]);
+        shop.git(&["commit", "-qm", "sub"]);
+        shop.git(&["rev-parse", "HEAD"])
+    };
+    let base = points_at(&start);
+    let commit = points_at(&base);
+    let ignores = "[submodule \"sub\"]\n\tpath = sub\n\turl = ./sub\n\tignore = all\n";
+    std::fs::write(shop.top().join(".gitmodules"), ignores).unwrap();
+    let commits = Commits {
+        base: Some(&base),
+        commit: Some(&commit),
+        landed: None,
+    };
+    shop.ticket(1, &["src/"], commits);
+    let ties = shop.ties();
+    assert_eq!(files(&ties, &ties.tickets[0]), ["sub"]);
+}
+
+#[test]
+fn a_place_that_cannot_be_kept_costs_the_others_nothing() {
+    let shop = Shop::new();
+    shop.ticket(
+        1,
+        &["src/", "./C:/x", "./ /etc", "./ /"],
+        Commits::default(),
+    );
+    shop.ticket(2, &["docs/"], Commits::default());
+    let first = shop.ties().tickets;
+    let places: Vec<&str> = first[0]
+        .first_scope
+        .iter()
+        .map(|it| it.scope.text())
+        .collect();
+    assert_eq!(places, ["src/"]);
+    let (again, reads) = shop.ties_and_reads();
+    assert_eq!((again.tickets, reads), (first, 0));
+}
+
+#[test]
 fn a_kept_file_that_was_cut_or_changed_is_made_again() {
     let shop = Shop::new();
     let base = shop.git(&["rev-parse", "HEAD"]);
@@ -169,7 +352,7 @@ fn a_kept_file_that_was_cut_or_changed_is_made_again() {
 }
 
 #[test]
-fn a_ticket_of_a_newer_atlas_and_a_damaged_one_are_counted_and_not_read_again() {
+fn a_ticket_of_a_newer_atlas_and_a_damaged_one_are_counted_and_tried_again() {
     let shop = Shop::new();
     shop.ticket(1, &["src/"], Commits::default());
     shop.ticket(2, &["src/"], Commits::default());
@@ -178,7 +361,7 @@ fn a_ticket_of_a_newer_atlas_and_a_damaged_one_are_counted_and_not_read_again() 
     let newer = newer.replace("ontology-atlas-ticket/v1", "ontology-atlas-ticket/v2");
     std::fs::write(shop.file_of(2), newer).unwrap();
     std::fs::write(shop.file_of(3), "no ticket").unwrap();
-    for reads in [3, 0] {
+    for reads in [3, 2] {
         let (ties, read) = shop.ties_and_reads();
         let unread: Vec<u32> = ties.unread.iter().map(|number| number.get()).collect();
         assert_eq!((ties.tickets.len(), unread, read), (1, vec![2, 3], reads));

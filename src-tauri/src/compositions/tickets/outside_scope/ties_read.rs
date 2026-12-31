@@ -4,7 +4,7 @@
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use ticket_ties::{NotRead, Progress, Ties, Watch};
+use ticket_ties::{GitFailed, NotRead, Progress, Ties, Watch};
 use work_tickets::TicketStore;
 
 use crate::compositions::tickets::reads::{Asked, Reads};
@@ -89,6 +89,19 @@ impl OneRead {
             match error {
                 NotRead::Stopped | NotRead::NotListed(_) => TicketsUnread::Unreadable,
             }
+        });
+        let ended = ended.and_then(|ties| match &ties.git_failed {
+            // These alone are untold, and the answer says of how many.
+            Some(error @ GitFailed::Compare(_)) => {
+                log::warn!("{error}");
+                Ok(ties)
+            }
+            // Git told nothing at all, and that is no news of the tickets.
+            Some(error) => {
+                log::warn!("Git did not tell what the tickets changed: {error}");
+                Err(TicketsUnread::Unreadable)
+            }
+            None => Ok(ties),
         });
         if let Ok(ties) = &ended
             && let Some(error) = &ties.not_kept

@@ -186,7 +186,6 @@ impl Fetch for TicketsOutsideScope {
     }
 }
 
-
 impl TicketsReadSoFar {
     pub(crate) fn of(progress: Progress) -> Self {
         Self {
@@ -291,11 +290,7 @@ fn told(ground: &Ground, compared: &Compared<'_>) -> TicketsOutsideScopeOutput {
     }
 }
 
-fn told_as(
-    standing: &Standing,
-    ground: &Ground,
-    compared: &Compared<'_>,
-) -> ScopesStand {
+fn told_as(standing: &Standing, ground: &Ground, compared: &Compared<'_>) -> ScopesStand {
     let line = |line: &Line| ScopeLine {
         from: compared.place(line.from),
         to: compared.place(line.to),

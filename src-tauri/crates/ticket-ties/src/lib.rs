@@ -15,6 +15,7 @@ mod kind;
 mod place;
 mod read;
 
+pub use changes::GitFailed;
 pub use kept::forget;
 pub use kind::{FileKind, file_kind};
 pub use place::Meant;

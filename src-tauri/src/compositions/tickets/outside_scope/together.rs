@@ -53,7 +53,7 @@ fn shared(one: &str, other: &str) -> usize {
     both.take_while(|(a, b)| a == b && !a.is_empty()).count()
 }
 
-fn first_of(folder: &str, folders: usize) -> &str {
+pub(super) fn first_of(folder: &str, folders: usize) -> &str {
     if folders == 0 {
         return "";
     }

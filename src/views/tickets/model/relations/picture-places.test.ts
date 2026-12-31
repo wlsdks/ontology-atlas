@@ -22,8 +22,9 @@ function wrongIn(picture: PlacedPicture): string[] {
 function numbersFrom(seed: number) {
   let state = seed;
   return (below: number) => {
-    state = (state * 1_103_515_245 + 12_345) % 2_147_483_648;
-    return Math.floor((state / 2_147_483_648) * below);
+    // Exact in 32 bits: a plain product loses digits, and the numbers soon repeat.
+    state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+    return Math.floor((state / 2 ** 32) * below);
   };
 }
 

@@ -89,7 +89,6 @@ impl Fetch for TicketsOfLine {
     }
 }
 
-
 const MOST_ROWS: usize = 50;
 const MOST_REASONS: usize = 50;
 
@@ -141,10 +140,13 @@ impl Fetches<TicketsOfLine> for Reads {
                     .collect()
             }
         };
-        let widened = to.flatten().map_or_default(|to| {
-            compared.widened_into(to, &left, self, map, &ground.tops)
-        });
-        let widened = left.iter().zip(widened).filter(|(_, times)| !times.is_empty());
+        let widened = to
+            .flatten()
+            .map_or_default(|to| compared.widened_into(to, &left, self, map, &ground.tops));
+        let widened = left
+            .iter()
+            .zip(widened)
+            .filter(|(_, times)| !times.is_empty());
         let read = |ticket: &Lately<'_>| Read::of(&ground.store, ticket.number());
         let mut reasons = Vec::new();
         for (ticket, times) in widened.clone() {
