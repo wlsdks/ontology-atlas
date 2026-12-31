@@ -16,8 +16,8 @@ use crate::compositions::work_changes::operations::AskedMap;
 
 /// Later than any commit: of what the working tree alone has.
 const NOT_COMMITTED: i64 = i64::MAX;
-/// For an earlier second Git prints nothing at all.
-const EARLIEST: i64 = 100_000_000;
+/// The first whole day from second 100,000,000 on. Git reads a lower number as a time of today.
+const EARLIEST: i64 = 1158 * DAY;
 const DAY: i64 = 24 * 60 * 60;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

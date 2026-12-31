@@ -51,6 +51,28 @@ alternating runs the same day, load 4 to 9, medians of 21:
 | 30,000 | 99 | 0.434 s | 0.444 to 0.446 s |
 | 30,000 | 2,000 | 0.441 to 0.443 s | 0.444 to 0.445 s |
 
+A file is judged by what its concept had when the ticket began, which the map's own history in Git tells. That has a
+cost at every question. Against an earlier draft of this feature, which asked for neither the names nor the history,
+two alternating runs, load 4 to 11, medians of 21:
+
+| Tickets | Concepts on the map | An earlier draft | The exact rule |
+|---|---|---|---|
+| 1,000 | 99 | 0.069 s | 0.090 s |
+| 30,000 | 99 | 0.434 to 0.435 s | 0.478 to 0.480 s |
+| 30,000 | 2,000, in no repository | 0.440 to 0.441 s | 0.475 to 0.478 s |
+
+An opened ticket that settles a line asks the same: 0.097 to 0.098 s at 1,000 tickets, 0.50 to 0.51 s at 30,000.
+
+The history of 90 days is read once and again after a commit; an edit of the map reads only what is not committed.
+Three runs each; the peak is that of the app's test process, without Git's own:
+
+| Map | Git printed | First reading | After an edit | Peak with it | Without it |
+|---|---|---|---|---|---|
+| 99 notes, this repository | 1.2 MB | 0.06 s | 0.014 s | 46 to 47 MB | 26 MB |
+| 2,000 notes, made, 1,000 changed in each of 40 commits | 48.7 MB | 3.1 s, 6.7 s the first time | 0.048 s | 116 to 117 MB | 38 MB |
+
+Above 128 MB of printed changes the history counts as not known.
+
 Two things took the time: each file was held against every concept a scope names, and the pairs of places were
 counted in hash maps. Now a file finds its concepts by the notes that cite it
 (`src-tauri/crates/folder-answers/src/evidence/file_concepts/places.rs`), and the figures of one place after the

@@ -198,6 +198,22 @@ fn a_ticket_that_does_not_say_when_it_began_hides_nothing_of_the_others() {
 }
 
 #[test]
+fn a_ticket_begun_before_git_was_there_hides_nothing_of_the_others() {
+    let shop = shop_that_pays_in("src/pay");
+    ten_for(&shop, PAYS, &WENT_ALONG, 0);
+    let file = shop.file_of_ticket(1);
+    let text = std::fs::read_to_string(&file).unwrap();
+    let began = text.lines().find(|line| line.starts_with("began: "));
+    let began = began.unwrap().to_string();
+    let text = text.replace(&began, "began: 1970-01-01T00:00:01Z");
+    std::fs::write(&file, text).unwrap();
+    maps(&shop, &[(PAYS, "path: web/pay")]);
+    // A commit of this second would be told even so.
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    assert_eq!(led_to(&shop.outside()), ["lib"]);
+}
+
+#[test]
 fn a_former_cite_of_the_whole_repository_holds_all_of_it() {
     let shop = shop_that_pays_in(".");
     ten_for(&shop, PAYS, &WENT_ALONG, 0);
@@ -373,9 +389,10 @@ fn stood_at(shop: &Shop, commit: &str) {
 fn a_worktree_that_took_main_in_is_judged_from_where_it_stood() {
     let shop = shop_that_pays_in("src/pay");
     let start = shop.git("shop", &["rev-parse", "HEAD"]);
+    maps(&shop, &[(PAYS, "path: web/pay")]);
     // Times are told by the second.
     std::thread::sleep(std::time::Duration::from_millis(1100));
-    maps(&shop, &[(PAYS, "path: web/pay")]);
+    commits(&shop);
     ten_for(&shop, PAYS, &WENT_ALONG, HOUR);
     stood_at(&shop, &start);
     assert_eq!(led_to(&shop.outside()), ["lib"]);
@@ -425,7 +442,14 @@ fn a_file_only_named_in_the_text_and_one_of_a_contained_concept_hold_nothing_bes
     let files = ["src/pay/util.ts", "lib/coins.ts", "web/main.ts"];
     ten_for(&shop, PAYS, &files, 0);
     assert_eq!(led_to(&shop.outside()), ["lib", "web"]);
-    maps(&shop, &[(PAYS, "path: src/pay/till.ts"), card]);
+    let card = ("elements/card", "path: web2/card.ts");
+    maps(
+        &shop,
+        &[
+            (PAYS, "path: src/pay/till.ts\nelements:\n  - elements/card"),
+            card,
+        ],
+    );
     assert_eq!(led_to(&shop.outside()), ["lib", "web"]);
 }
 
