@@ -235,19 +235,24 @@ export function workingWorktreesOf(rows: readonly AgentSessionRow[], worktrees: 
   return [...new Set(names)];
 }
 
+type BoardStatus = WorkStatusSnapshot['status'];
+const UNREAD: ReadonlySet<BoardStatus> = new Set(['unreadable', 'git-refused']);
+/** Of a connected code folder that is no answer: its agents may wait, and Work asks for the grant. */
+const UNREAD_WHERE_CONNECTED: ReadonlySet<BoardStatus> = new Set([...UNREAD, 'ungranted', 'ungranted-newer']);
+
 interface SessionsRead {
   read: SourceRead<ForYouSessionRow>;
   working: readonly string[] | null;
 }
 
 /**
- * Claude Code sessions waiting in the folder's repository, asked only while this page is mounted
+ * Claude Code sessions waiting in the repository Work shows, asked only while this page is mounted
  * and the session-list switch is on (`surface-exceptions-workshop.md`, fifth exception). The
  * worktree list is read once per visit, for each row's worktree name.
  */
-export function useSessionRows(rootPath: string | null): SessionsRead {
-  const listed = useSessionsRead(rootPath);
-  const waiting = useWaitingTaskRows(rootPath);
+export function useSessionRows(codeFolder: string | null, openFolder: string | null = null): SessionsRead {
+  const listed = useSessionsRead(codeFolder, openFolder === null || codeFolder === openFolder ? UNREAD : UNREAD_WHERE_CONNECTED);
+  const waiting = useWaitingTaskRows(openFolder, codeFolder);
   const sessions = useMemo(() => withTasksHeard(listed, waiting), [listed, waiting]);
   useSayListedSessions(sessions.read.status === 'ready' ? sessions.read.rows.length : 0);
   return sessions;
@@ -261,18 +266,18 @@ function withTasksHeard(listed: SessionsRead, waiting: readonly ForYouSessionRow
   return { ...listed, read: { status: 'ready', rows: waiting, ...(read.status === 'failed' && { isLate: true, ...(read.refused && { refused: true }) }) } };
 }
 
-function useSessionsRead(rootPath: string | null): SessionsRead {
+function useSessionsRead(rootPath: string | null, unread: ReadonlySet<BoardStatus>): SessionsRead {
   const listOn = useSessionListReadEnabled();
   const namesOn = useSessionNamesEnabled();
   const [snapshot, setSnapshot] = useState<{ rootPath: string; snapshot: WorkStatusSnapshot | null; isUnread: boolean } | null>(null);
   useEffect(() => {
     if (!rootPath || !listOn) return undefined;
-    const unread = () => setSnapshot({ rootPath, snapshot: null, isUnread: true });
+    const sayUnread = () => setSnapshot({ rootPath, snapshot: null, isUnread: true });
     return readUntilInTime({
       read: () => readWorkStatus(rootPath),
       answered: (answer) => setSnapshot({ rootPath, snapshot: answer, isUnread: false }),
-      late: unread,
-      failed: unread,
+      late: sayUnread,
+      failed: sayUnread,
     });
   }, [rootPath, listOn]);
   const held = snapshot && snapshot.rootPath === rootPath ? snapshot.snapshot : null;
@@ -289,7 +294,7 @@ function useSessionsRead(rootPath: string | null): SessionsRead {
   const isLate = holdsRows && answered !== 'read' && answered !== 'pending';
   const listRead = isLate ? 'read' : answered;
   if (!listOn || listRead === 'none') return { read: { status: 'ready', rows: [] }, working: null };
-  if (snapshot && snapshot.rootPath === rootPath && (snapshot.isUnread || held?.status === 'unreadable' || held?.status === 'git-refused')) return { read: { status: 'failed' }, working: null };
+  if (snapshot && snapshot.rootPath === rootPath && (snapshot.isUnread || (held && unread.has(held.status)))) return { read: { status: 'failed' }, working: null };
   // A folder outside any repository has no sessions to wait; the shared stage says why elsewhere.
   if (snapshot && snapshot.rootPath === rootPath && held?.status !== 'ready') return { read: { status: 'ready', rows: [] }, working: null };
   if (listRead === 'failed') return { read: { status: 'failed', ...(refused && { refused }) }, working: null };
@@ -334,8 +339,16 @@ function useSettledAnswers(rootPath: string | null, folderStamp: unknown): reado
   return read?.of === of ? read.answers : null;
 }
 
-/** Every source the page reads, for the open folder; a new `refreshKey` reads the documents again. */
-export function useForYouSources(refreshKey: number = 0, inHand: InHand | null = null): { reads: ForYouSourceReads; rootPath: string | null; turns: FolderAnswers['turns'] } {
+/**
+ * The folder whose agents For you tells of: the connected code folder, as Work, else the open one. A connected folder
+ * that is gone hides nobody who waits here. `null` until that is known.
+ */
+export function agentsFolderOf(openFolder: string | null, { root, settled }: Pick<ReturnType<typeof useBoundCodeFolder>, 'root' | 'settled'>): string | null {
+  return openFolder !== null && settled ? (root ?? openFolder) : null;
+}
+
+/** Every source the page reads: the documents of the open folder, the agents of the code folder; a new `refreshKey` reads the documents again. */
+export function useForYouSources(refreshKey: number = 0, inHand: InHand | null = null): { reads: ForYouSourceReads; rootPath: string | null; agentsFolder: string | null; turns: FolderAnswers['turns'] } {
   const rootPath = useForYouRootPath();
   const answers = useFolderAnswers(rootPath);
   const { manifest } = useLocalVaultState('manifest');
@@ -343,8 +356,10 @@ export function useForYouSources(refreshKey: number = 0, inHand: InHand | null =
   const whole = useWholeCommands(waiting);
   const asks = useMemo(() => withCommandReads(waiting, whole), [waiting, whole]);
   const vault = useVaultRows(rootPath, manifest, refreshKey, answers, inHand?.rootPath === rootPath ? inHand.question : null);
-  const sessions = useSessionRows(rootPath);
-  const cutOff = useCutOffActsOf(rootPath, useBoundCodeFolder());
+  const bound = useBoundCodeFolder();
+  const agentsFolder = agentsFolderOf(rootPath, bound);
+  const sessions = useSessionRows(agentsFolder, rootPath);
+  const cutOff = useCutOffActsOf(rootPath, bound);
   const pulls = useAutoPullNeeds(rootPath);
   const nothingWaits = asks.length === 0 && isEmpty(vault) && isEmpty(sessions.read) && pulls.length === 0;
   const toReview = useReviewLeft(nothingWaits);
@@ -353,5 +368,5 @@ export function useForYouSources(refreshKey: number = 0, inHand: InHand | null =
     () => ({ asks, vault, sessions: sessions.read, cutOff, pulls, working: sessions.working, toReview, settled }),
     [asks, vault, sessions.read, sessions.working, cutOff, pulls, toReview, settled],
   );
-  return { reads, rootPath, turns: answers.turns };
+  return { reads, rootPath, agentsFolder, turns: answers.turns };
 }

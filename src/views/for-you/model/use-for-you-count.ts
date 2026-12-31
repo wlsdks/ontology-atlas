@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useVaultSessionIdentityScope } from '@/entities/vault-session';
+import { useBoundCodeFolder } from '@/features/harness-report';
 import { isTurnActive, turnScreen, useWorkRunSnapshot } from '@/features/work-run';
 import { readForYouRowCount } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
 import type { AnswerTurn } from '@/widgets/agent-talk-panel';
@@ -8,7 +9,7 @@ import type { AnswerTurn } from '@/widgets/agent-talk-panel';
 import { answerStageOf, isQuestionGone, isUnderWay } from './answer-turn';
 import { useListedSessionCount } from './listed-sessions';
 import { useFolderAnswers } from './sent-answers';
-import { useAskRows, useAutoPullNeeds, useCutOffActs } from './use-for-you-sources';
+import { agentsFolderOf, useAskRows, useAutoPullNeeds, useCutOffActs } from './use-for-you-sources';
 import { useWaitingTaskRows } from './waiting-tasks';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
@@ -33,7 +34,7 @@ export function answeredSince(turns: Iterable<AnswerTurn>, readAt: number): numb
 export function useForYouCount(rootPath: string | null, folderStamp: unknown): number {
   const asks = useAskRows(rootPath).length;
   const acts = useCutOffActs();
-  const sessions = Math.max(useListedSessionCount(), useWaitingTaskRows(rootPath).length);
+  const sessions = Math.max(useListedSessionCount(), useWaitingTaskRows(rootPath, agentsFolderOf(rootPath, useBoundCodeFolder())).length);
   const cutOff = rootPath && acts.status === 'ready' ? acts.rows.length : 0;
   const pulls = useAutoPullNeeds(rootPath).length;
   const folder = useVaultSessionIdentityScope();
