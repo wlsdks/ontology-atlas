@@ -122,8 +122,13 @@ test("View opens and closes it, and Escape, the cross and Back close it too", as
 
 test("the search for screens leads to it", async ({ page }) => {
   await openMap(page);
-  await page.keyboard.press("ControlOrMeta+k");
-  await page.keyboard.type("tickets often");
+  const search = page.getByRole("dialog").getByRole("combobox");
+  // The key is heard once the shell has loaded its search.
+  await expect(async () => {
+    if (!(await search.isVisible())) await page.keyboard.press("ControlOrMeta+k");
+    await expect(search).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  await search.fill("tickets often");
   await page.getByRole("option", { name: /Scopes tickets often went beyond/ }).click();
   await expect(lens(page)).toHaveAttribute("data-stand", "lines");
 });

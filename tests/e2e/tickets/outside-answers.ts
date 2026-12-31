@@ -59,7 +59,7 @@ const since = (changed: number, of: number): LineWork => ({ kind: "since", ticke
 
 /** The lines with what a person had done about them: one is worked on, one has tickets since, one none yet, one is as often as before, and two are calmer. */
 export const settledLines = (nowMs: number, row: TicketRow): Told => {
-  const [first, second, third, fourth, fifth] = LINES as [ScopeLine, ScopeLine, ScopeLine, ScopeLine, ScopeLine];
+  const [first, second, third, fourth, fifth] = structuredClone(LINES) as [ScopeLine, ScopeLine, ScopeLine, ScopeLine, ScopeLine];
   const lines = [first, { ...second, work: { kind: "on-it", row } as const }, { ...third, work: since(1, 5) }, { ...fourth, work: since(0, 0) }, { ...fifth, work: since(3, 9) }];
   const calmer = [line(concept("refund"), folder("src/integrations/payment-providers/settlement-documents"), 20, 54, since(1, 20)), line(concept("faq"), concept("customer-messaging"), 6, 19, since(2, 9))];
   return told(nowMs, { kind: "lines", lines, weaker: [], beyond: 0 }, { calmer, parts: partsOf(lines, MORE) });
@@ -74,7 +74,8 @@ export function outsideAnswers(nowMs: number) {
     merged(nowMs, 17, "Pay with the card that is kept", 2, [folder("src/integrations/payment-providers/settlement-documents"), folder("src/integrations/identity/session-store"), folder("src/orders")], null),
     merged(nowMs, 16, "Tidy the names in the export", 3, [], [inside(folder("scripts/exports"), 4), inside(folder("src/orders"), 2)], 0),
   ] }, { parts: partsOf([], { "order-cancel": 4, cart: 2, "points-redemption": 1 }), basis: { merged: 5, compared: 3, withoutScope: 1, notReadable: 1 } });
-  return {
+  // A spec changes what it plants, and the lines are the same objects for the next one.
+  return structuredClone({
     lines: told(nowMs, { kind: "lines", lines: [...LINES], weaker: [...WEAKER], beyond: 0 }, { parts: partsOf([...LINES, ...WEAKER], MORE) }),
     few,
     "no-line": told(nowMs, { kind: "no-line" }, { parts: partsOf([], { cart: 62, checkout: 8, "coupon-redeem": 24, ...MORE }) }),
@@ -87,7 +88,7 @@ export function outsideAnswers(nowMs: number) {
     "no-map": told(nowMs, { kind: "lines", lines: [line(folder("src/orders/cancel/server"), folder("src/integrations/payment-providers/settlement"), 8, 11)], weaker: [], beyond: 0 }, {
       parts: partsOf([line(folder("src/orders/cancel/server"), folder("src/integrations/payment-providers/settlement"), 8, 11)], { "src/checkout/": 9, "src/stock/": 7 }), map: "not-asked", isKept: false, basis: { merged: 58, compared: 39, withoutScope: 4, needsMap: 12, notReadable: 3 },
     }),
-  } satisfies Record<string, TicketsOutsideScopeOutput>;
+  } satisfies Record<string, TicketsOutsideScopeOutput>);
 }
 
 export type OutsideName = keyof ReturnType<typeof outsideAnswers>;
