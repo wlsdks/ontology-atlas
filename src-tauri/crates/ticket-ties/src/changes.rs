@@ -25,6 +25,15 @@ pub(crate) enum Between {
     NotInGit,
 }
 
+/// Why Git told nothing of some pairs.
+#[derive(Debug, thiserror::Error)]
+pub enum GitFailed {
+    #[error(transparent)]
+    Run(#[from] GitRunError),
+    #[error("git ended with an error: {0}")]
+    Ended(String),
+}
+
 /// Tells `told` of each pair as it is known. An error leaves the pairs that were not told of for a later
 /// look.
 pub(crate) fn between(
@@ -32,7 +41,7 @@ pub(crate) fn between(
     pairs: &[Pair],
     stop: &dyn Fn() -> bool,
     told: &mut dyn FnMut(&Pair, Between),
-) -> Result<(), GitRunError> {
+) -> Result<(), GitFailed> {
     let git = Git { folder, stop };
     for pairs in pairs.chunks(PAIRS_AT_ONCE) {
         let there = git.those_there(pairs)?;
@@ -54,8 +63,7 @@ struct Git<'a> {
 }
 
 impl Git<'_> {
-    /// What Git printed, `None` where it exited with an error.
-    fn printed(&self, args: &[&str], stdin: &str) -> Result<Option<String>, GitRunError> {
+    fn printed(&self, args: &[&str], stdin: &str) -> Result<String, GitFailed> {
         let args: Vec<String> = args.iter().map(ToString::to_string).collect();
         let mut invocation = GitInvocation::new(self.folder, &args);
         invocation.max_output = MOST_OUTPUT;
@@ -63,29 +71,35 @@ impl Git<'_> {
         invocation.stop = Some(self.stop);
         invocation.stdin = Some(stdin.as_bytes());
         let output = run_git(invocation)?;
-        Ok(output.success().then(|| output.stdout_text()))
+        if output.success() {
+            Ok(output.stdout_text())
+        } else {
+            Err(GitFailed::Ended(output.stderr_text()))
+        }
     }
 
-    /// The commits of `pairs` that Git has. One it lacks would end the comparison of all, or be passed over
-    /// without a word.
-    fn those_there(&self, pairs: &[Pair]) -> Result<HashSet<String>, GitRunError> {
+    /// The commits of `pairs` that Git has with their files' names, which a clone without trees lacks. One
+    /// it lacks would end the comparison of all, or be passed over without a word.
+    fn those_there(&self, pairs: &[Pair]) -> Result<HashSet<String>, GitFailed> {
         let ids: HashSet<&str> = pairs
             .iter()
             .flat_map(|pair| [pair.base.as_str(), pair.commit.as_str()])
             .collect();
-        let asked: String = ids.iter().flat_map(|id| [id, "\n"]).collect();
-        let check = "--batch-check=%(objectname) %(objecttype)";
-        let printed = self.printed(&["cat-file", check], &asked)?;
-        let rows = printed.unwrap_or_default();
-        let commits = rows.lines().filter_map(|row| row.strip_suffix(" commit"));
-        Ok(commits.map(str::to_string).collect())
+        let asked: String = ids
+            .iter()
+            .flat_map(|id| [id, "^{tree} ", id, "\n"])
+            .collect();
+        let check = "--batch-check=%(objecttype) %(rest)";
+        let rows = self.printed(&["cat-file", check], &asked)?;
+        let there = rows.lines().filter_map(|row| row.strip_prefix("tree "));
+        Ok(there.map(str::to_string).collect())
     }
 
     fn compare(
         &self,
         pairs: &[&Pair],
         told: &mut dyn FnMut(&Pair, Between),
-    ) -> Result<(), GitRunError> {
+    ) -> Result<(), GitFailed> {
         if pairs.is_empty() {
             return Ok(());
         }
@@ -101,14 +115,16 @@ impl Git<'_> {
             "-z",
             "--name-status",
             "--no-ext-diff",
+            // Else the files checked out, and not the two commits, say whether a submodule counts.
+            "--ignore-submodules=none",
         ];
         let asked: String = pairs
             .iter()
             .flat_map(|pair| [pair.commit.as_str(), " ", pair.base.as_str(), "\n"])
             .collect();
         let printed = match self.printed(&args, &asked) {
-            Err(GitRunError::OutputTooLarge) => None,
-            printed => printed?,
+            Err(GitFailed::Run(GitRunError::OutputTooLarge) | GitFailed::Ended(_)) => None,
+            printed => Some(printed?),
         };
         if let Some(all) = printed.and_then(|printed| changed_in_turn(&printed, pairs)) {
             for (pair, files) in pairs.iter().zip(all) {

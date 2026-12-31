@@ -15,5 +15,6 @@ mod kind;
 mod place;
 mod read;
 
+pub use changes::GitFailed;
 pub use kind::{FileKind, file_kind};
 pub use read::{Changed, FileId, NotRead, Progress, Tie, Ties, Watch, Wider, read};
