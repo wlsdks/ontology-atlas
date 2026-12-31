@@ -106,6 +106,8 @@ fn a_squash_is_found_after_main_changed_the_same_file_again() {
     assert_eq!(commit_of(shop.told()), squash, "its own line changed");
 }
 
+/// No file of Windows can have such a name.
+#[cfg(unix)]
 #[test]
 fn a_name_that_reads_as_a_pattern_is_the_name_of_one_file() {
     let shop = Shop::new();
