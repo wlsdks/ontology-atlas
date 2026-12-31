@@ -90,12 +90,16 @@ impl Shop {
 
     /// Each note with its frontmatter, in place of the map there was.
     pub(crate) fn maps(&self, notes: &[(&str, &str)]) {
-        let vault = self.at("map");
+        self.maps_in("map", notes);
+    }
+
+    pub(crate) fn maps_in(&self, folder: &str, notes: &[(&str, &str)]) {
+        let vault = self.at(folder);
         let _none_yet = std::fs::remove_dir_all(&vault);
         std::fs::create_dir_all(&vault).unwrap();
         for (slug, more) in notes {
             let note = format!("---\nkind: capability\ntitle: A\n{more}\n---\n");
-            self.write("map", &format!("{slug}.md"), &note);
+            self.write(folder, &format!("{slug}.md"), &note);
         }
         let map = RealMap::of(&vault, &self.at("shop"));
         self.plays(|played| played.map = Some(map));

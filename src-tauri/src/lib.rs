@@ -893,6 +893,10 @@ fn what_tickets_ask_of<R: tauri::Runtime>(
             let app = app.clone();
             move |map| open_vault::concept_names(&app, MAIN_WINDOW_LABEL, map.into())
         }),
+        folder_of_map: Box::new({
+            let app = app.clone();
+            move |map| open_vault::folder_of_map(&app, MAIN_WINDOW_LABEL, map.into())
+        }),
         sessions: Box::new({
             let app = app.clone();
             move |top| {

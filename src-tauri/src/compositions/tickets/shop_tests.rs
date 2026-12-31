@@ -1,6 +1,7 @@
 //! A repository `shop` with worktrees beside it, whose agents, started tasks and map a test plays.
 
 use std::cell::OnceCell;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex};
@@ -28,7 +29,7 @@ use super::operations::register;
 use super::reads::{Later, Needs, Reads};
 use super::repository::locked;
 use crate::agent_sessions::for_tickets::AgentSeen;
-use crate::open_vault::FilesAndCode;
+use crate::open_vault::{FilesAndCode, Reach};
 use crate::test_folder::TestFolder;
 use crate::transports::page::tests::MINT;
 
@@ -73,6 +74,7 @@ pub(super) struct RealMap {
     concepts: FileConcepts,
     folders: CodeFolders,
     code: PathBuf,
+    vault: PathBuf,
 }
 
 impl RealMap {
@@ -87,12 +89,21 @@ impl RealMap {
             choice,
             folders,
             code,
+            vault: vault.to_path_buf(),
         }
     }
 
     fn told(&self, files: &[Vec<String>], concepts: &[String]) -> FilesAndCode {
         let reach = self.rows.reach_of(&self.choice, concepts);
         let files = self.concepts.belongings(&self.folders, &[], files, &reach);
+        let mut reach_of = HashMap::new();
+        for (slug, of) in &reach {
+            let of_it = Reach {
+                notes: of.notes.clone(),
+                roots: vec![self.code.clone()],
+            };
+            reach_of.insert(slug.clone(), of_it);
+        }
         let code = |of: ConceptReach| of.paths.into_iter().map(|(_, path)| self.code.join(path));
         let code_of = reach
             .into_iter()
@@ -100,6 +111,7 @@ impl RealMap {
         FilesAndCode {
             files,
             code_of: code_of.collect(),
+            reach_of,
         }
     }
 }
@@ -147,6 +159,7 @@ fn needs(played: &Arc<Mutex<Played>>, shop: PathBuf) -> Needs {
                     .filter(|(concept, _)| has(concept))
                     .map(|(concept, folder)| ((*concept).to_string(), code_in(folder)))
                     .collect(),
+                ..FilesAndCode::default()
             })
         }),
         names: Box::new({
@@ -157,6 +170,14 @@ fn needs(played: &Arc<Mutex<Played>>, shop: PathBuf) -> Needs {
                     return Some(real.rows.concept_names());
                 }
                 played.names.as_ref().filter(|_| map.revision == 3)?()
+            }
+        }),
+        folder_of_map: Box::new({
+            let played = Arc::clone(played);
+            move |map| {
+                let played = locked(&played);
+                let real = played.map.as_ref().filter(|_| map.revision == 3)?;
+                Some(real.vault.clone())
             }
         }),
         sessions: Box::new({

@@ -143,10 +143,16 @@ describe('says the words and figures of the answer', () => {
     expect(await screen.findByText('unread unreadable')).toBeTruthy();
   });
 
+  it('where Git could not tell what the concepts had before', async () => {
+    await show({ ...answers.lines, isMapHistoryKnown: false } as TicketsOutsideScopeOutput);
+    expect(tab().textContent).toContain(en.tickets.relations.historyUnknown);
+  });
+
   it('for a store that keeps nothing and a folder without a map', async () => {
     await show(answers['no-map']);
     expect(tab().textContent).toContain(en.tickets.relations.notKept);
     expect(tab().textContent).toContain(en.tickets.relations.noMap);
+    expect(tab().textContent).not.toContain(en.tickets.relations.historyUnknown);
     expect(screen.getByRole('link', { name: en.tickets.relations.openMap }).getAttribute('href')).toBe('/en/topology/');
   });
 });

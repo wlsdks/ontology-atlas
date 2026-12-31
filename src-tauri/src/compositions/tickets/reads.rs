@@ -16,11 +16,12 @@ use work_tickets::{ConceptUid, NotWritten, OnMap, Scope, Ticket, TicketStore};
 
 use super::about_a_part::{Part, Places};
 use super::agents::TalkNow;
+use super::outside_scope::given_up::{self, GivenUp};
 use super::repository::{Present, Repository, locked};
 use super::row::TicketsUnread;
 use crate::compositions::wiki::operations::PartNamed;
 use crate::compositions::work_changes::operations::{AskedMap, MapRead};
-use crate::open_vault::FilesAndCode;
+use crate::open_vault::{FilesAndCode, Reach};
 
 /// What each file belongs to on that map, by the absolute paths it has and had, and where the
 /// code of the named concepts lies; `None` when the folder is not held at that revision any more.
@@ -29,6 +30,9 @@ pub(crate) type FindBelongings =
 
 /// The uids of the concepts of that map; `None` as for [`FindBelongings`].
 type FindNames = dyn Fn(&AskedMap) -> Option<Arc<ConceptNames>> + Send + Sync;
+
+/// The folder of the notes of that map; `None` as for [`FindBelongings`].
+type FindMapFolder = dyn Fn(&AskedMap) -> Option<PathBuf> + Send + Sync;
 
 /// Work for the background.
 pub(crate) type Later = Box<dyn FnOnce() + Send>;
@@ -44,6 +48,7 @@ pub(crate) struct Needs {
     pub(crate) is_listed: Box<dyn Fn(&Path) -> bool + Send + Sync>,
     pub(crate) belongings: Box<FindBelongings>,
     pub(crate) names: Box<FindNames>,
+    pub(crate) folder_of_map: Box<FindMapFolder>,
     /// The agents in the worktrees of the repository. `None` where this computer does not tell. It may take
     /// seconds, so only the background asks.
     pub(crate) sessions: Box<FindSessions>,
@@ -71,6 +76,7 @@ pub(crate) struct Reads {
     stores: Arc<Mutex<HashMap<PathBuf, (Instant, TicketStore)>>>,
     /// By the Git folder all worktrees share.
     repositories: Arc<Mutex<HashMap<PathBuf, Arc<Repository>>>>,
+    given_up: Arc<Mutex<given_up::Held>>,
 }
 
 /// The repository a call is about, asked from one of its worktrees.
@@ -94,6 +100,7 @@ impl Reads {
             needs: Arc::new(needs),
             stores: Arc::default(),
             repositories: Arc::default(),
+            given_up: Arc::default(),
         }
     }
 
@@ -237,6 +244,17 @@ impl Reads {
         NamesNow(map.and_then(|map| (self.needs.names)(map)))
     }
 
+    /// What the concepts of `map` gave up since the second `since`. `None` where that is not known.
+    pub(super) fn given_up(
+        &self,
+        map: &AskedMap,
+        names: &NamesNow,
+        since: i64,
+    ) -> Option<Arc<GivenUp>> {
+        let folder = (self.needs.folder_of_map)(map)?;
+        given_up::Held::told(&self.given_up, folder, map, names, since)
+    }
+
     /// `None` when the folder is not held at that revision any more.
     pub(super) fn part_of(&self, asked: &PartNamed, tops: &Tops) -> Option<PartNow> {
         let (slug, map) = match asked {
@@ -298,6 +316,7 @@ impl Reads {
         OnTheMap {
             files: told.files,
             code_of,
+            reach_of: told.reach_of,
             missing,
             read: MapRead::Read,
         }
@@ -359,6 +378,7 @@ pub(super) struct OnTheMap {
     /// In the order of the files that were asked for; none where the map did not tell.
     pub(super) files: Vec<Belonging>,
     code_of: HashMap<String, Vec<Scope>>,
+    reach_of: HashMap<String, Reach>,
     /// The concepts that are not on the map, or have no code in this repository.
     pub(super) missing: Vec<String>,
     pub(super) read: MapRead,
@@ -369,6 +389,7 @@ impl Default for OnTheMap {
         Self {
             files: Vec::new(),
             code_of: HashMap::new(),
+            reach_of: HashMap::new(),
             missing: Vec::new(),
             read: MapRead::NotAsked,
         }
@@ -378,6 +399,10 @@ impl Default for OnTheMap {
 impl OnTheMap {
     pub(super) fn paths_of(&self, concept: &str) -> Vec<Scope> {
         self.code_of.get(concept).cloned().unwrap_or_default()
+    }
+
+    pub(super) fn reach_of(&self, concept: &str) -> Option<&Reach> {
+        self.reach_of.get(concept)
     }
 }
 
@@ -397,7 +422,7 @@ impl Tops {
         Self { own, all }
     }
 
-    fn place_of(&self, whole: &Path) -> Option<Scope> {
+    pub(super) fn place_of(&self, whole: &Path) -> Option<Scope> {
         Scope::of(&self.below(whole)?)
     }
 

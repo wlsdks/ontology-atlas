@@ -42,7 +42,7 @@ export function partsOf(lines: readonly ScopeLine[], more: Record<string, number
 }
 
 export const told = (nowMs: number, standing: Told["standing"], patch: Partial<Omit<Told, "basis">> & { basis?: Partial<Told["basis"]> } = {}): Told => ({
-  kind: "told", standing, parts: [], map: "read", fewestTickets: 8, isKept: true, ...patch,
+  kind: "told", standing, parts: [], map: "read", fewestTickets: 8, isKept: true, isMapHistoryKnown: true, ...patch,
   basis: { days: 90, merged: 466, compared: 432, withoutScope: 22, needsMap: 0, notReadable: 12, openTickets: 9, lastMergedAt: daysAgo(nowMs, 0.1), ...patch.basis },
 });
 

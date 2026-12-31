@@ -50,6 +50,9 @@ pub(crate) enum TicketsOutsideScopeOutput {
         fewest_tickets: Count,
         /// Whether what was read is kept for the next time. Where it is not, all of it is read again then.
         is_kept: bool,
+        /// Whether Git tells what each concept had when a ticket for it began. Where it does not, a ticket that
+        /// changed nothing of a concept is not counted as going beyond it.
+        is_map_history_known: bool,
     },
     /// The folder is held at another revision by now, so the page asks again. Where it holds no newer one, the
     /// map cannot be read, and the page asks without it.
@@ -320,6 +323,7 @@ fn told(ground: &Ground, compared: &Compared<'_>) -> TicketsOutsideScopeOutput {
         map: compared.map,
         fewest_tickets: count(FEWEST_TICKETS),
         is_kept: ground.ties.not_kept.is_none(),
+        is_map_history_known: compared.is_map_history_known(),
     }
 }
 

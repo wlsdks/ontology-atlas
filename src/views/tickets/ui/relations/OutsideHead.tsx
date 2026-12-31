@@ -43,6 +43,7 @@ export function OutsideHead({ last: { told, map, isMapUnread }, isStale, names }
           <NotCompared basis={basis} />
         </>
       )}
+      {told.isMapHistoryKnown ? null : <p className={SAYS}>{t('historyUnknown')}</p>}
       {told.isKept ? null : <p className={SAYS}>{t('notKept')}</p>}
       {isMapUnread ? <p className={SAYS}>{t('mapUnread')}</p> : map === null || told.map !== 'read' ? (
         <p className={cn(SAYS, 'flex flex-wrap gap-x-3')}>{t('noMap')} <Link to="/$locale/topology/" className={textPressClass({})}>{t('openMap')}</Link></p>

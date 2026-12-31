@@ -746,7 +746,12 @@ fewestTickets: Count,
 /**
  * Whether what was read is kept for the next time. Where it is not, all of it is read again then.
  */
-isKept: boolean, } | { "kind": "map-moved" } | { "kind": "unread", why: TicketsUnread, };
+isKept: boolean,
+/**
+ * Whether Git tells what each concept had when a ticket for it began. Where it does not, a ticket that
+ * changed nothing of a concept is not counted as going beyond it.
+ */
+isMapHistoryKnown: boolean, } | { "kind": "map-moved" } | { "kind": "unread", why: TicketsUnread, };
 
 export type TicketsReadSoFar = { read: Count,
 /**

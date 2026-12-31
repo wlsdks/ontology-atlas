@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 use std::path::Path;
+use std::time::Duration;
 
 use atlas_contract::{Count, Moment};
 use hardened_git::{GitInvocation, run_git};
@@ -62,6 +63,69 @@ pub(super) fn files_followed(top: &Path) -> Option<Vec<String>> {
     let output = run_git(invocation).ok()?;
     let names = output.success().then(|| output.stdout_text())?;
     Some(names.split_terminator('\0').map(str::to_string).collect())
+}
+
+/// The commit `HEAD` is at, in a repository that has every commit before it.
+pub(super) fn whole_history_to(folder: &Path) -> Option<String> {
+    let args = ["rev-parse", "--is-shallow-repository", "HEAD"];
+    let printed = String::from_utf8(printed(folder, &args)?).ok()?;
+    let (is_shallow, head) = printed.trim_end().split_once('\n')?;
+    (is_shallow == "false").then(|| head.to_string())
+}
+
+/// How the changes of notes are printed, the file names from `folder`, whatever the person set.
+const LINES_THAT_WENT: [&str; 10] = [
+    "-p",
+    "-U0",
+    "--no-color",
+    "--no-renames",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--submodule=short",
+    "--relative",
+    "--src-prefix=a/",
+    "--dst-prefix=b/",
+];
+
+/// The changes of the files in `folder` since the second `since`, the newest commit first: of each a NUL, the
+/// second `HEAD` got it at and what `git diff` prints. A merge counts as what it brought.
+pub(super) fn changes_since(folder: &Path, since: i64) -> Option<String> {
+    let since = format!("--since=@{since}");
+    let mut args = vec![
+        "-c",
+        "core.quotepath=false",
+        "-c",
+        "log.showRoot=true",
+        "log",
+    ];
+    args.extend(LINES_THAT_WENT);
+    args.extend([
+        "--first-parent",
+        "--diff-merges=first-parent",
+        "--format=%x00%ct",
+    ]);
+    args.extend([&since, "HEAD", "--", "."]);
+    lines_that_went(folder, &args)
+}
+
+/// [`changes_since`] of what is not committed.
+pub(super) fn changes_on_disk(folder: &Path) -> Option<String> {
+    let mut args = vec!["-c", "core.quotepath=false", "diff"];
+    args.extend(LINES_THAT_WENT);
+    args.extend(["HEAD", "--", "."]);
+    lines_that_went(folder, &args)
+}
+
+/// Of a map of a few thousand notes, a year of work.
+const MOST_OF_A_MAP: usize = 32 * 1024 * 1024;
+
+fn lines_that_went(folder: &Path, args: &[&str]) -> Option<String> {
+    let args: Vec<String> = args.iter().map(ToString::to_string).collect();
+    let mut invocation = GitInvocation::new(folder, &args);
+    invocation.max_output = MOST_OF_A_MAP;
+    invocation.timeout = Duration::from_secs(20);
+    let output = run_git(invocation).ok()?;
+    output.success().then(|| output.stdout_text())
 }
 
 /// The files that differ between the two commits. `None` where Git does not have one of them any more.

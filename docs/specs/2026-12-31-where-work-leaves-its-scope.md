@@ -194,3 +194,10 @@ words, the limits and the order; it does not decide whether the tab stays.
   truly went wholly elsewhere is not seen, so a figure can be too low. What is left: a concept that gave up some of its files to a place in
   another folder, while the ticket also changed what it kept, still reads as outside. A ticket with more than 40 places, or one that cannot be
   read, has no scope. At most a hundred weaker lines are told, with the number of the rest.
+- 2026-12-31: the second of those two rules hid nearly every line of a concept. On 900 commits of this repository, with the concepts that cite a
+  commit's folder as its scope, 11 lines became none, and 11 became 2; the lost ones were true. A concept is now judged by what it cites today
+  and by what it gave up since the ticket began, read once from the lines that went from the map's notes in Git: its path, the files its text
+  names, and what it contained. A ticket that touched none of that went elsewhere, and is counted so. Where Git does not tell (the map is in no
+  repository, a note is not followed or was made after the ticket began under a name that leads to no earlier one, the history is cut
+  short), the rule above stays for that concept, and the page says so. A file that only lay beside what a concept gave up is not
+  counted as its own.

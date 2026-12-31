@@ -60,7 +60,7 @@ function shop(rows: TicketRow[], { rule = RULE, unread = null, opened = {}, grou
     tickets_rule: () => rule,
     work_without_ticket: () => ({ kind: 'read', map: 'not-asked', work: withoutTicket.map((of) => ({ of, places: [] })) }),
     tickets_outside_scope: () => ({
-      kind: 'told', standing: { kind: 'none-merged' }, parts: [], map: 'read', fewestTickets: 8, isKept: true,
+      kind: 'told', standing: { kind: 'none-merged' }, parts: [], map: 'read', fewestTickets: 8, isKept: true, isMapHistoryKnown: true,
       basis: { days: 90, merged: 0, compared: 0, withoutScope: 0, needsMap: 0, notReadable: 0, openTickets: rows.length, lastMergedAt: null },
     }),
     ticket_remove: {
