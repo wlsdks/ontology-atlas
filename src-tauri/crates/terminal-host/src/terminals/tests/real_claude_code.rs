@@ -449,6 +449,22 @@ fn a_command_runs_as_where_it_is_typed_and_its_menu_is_left_to_the_person() {
 
 #[test]
 #[ignore = "runs the installed Claude Code"]
+fn messages_sent_one_right_after_another_are_all_entered() {
+    let talk = Talk::begin_in("default", "HELLO", Questions::told);
+    talk.screen.wait_for("said");
+    // An offer after a first turn is declined.
+    thread::sleep(Duration::from_secs(2));
+    talk.desk.terminals.write(&talk.id, "\x1b").unwrap();
+    thread::sleep(Duration::from_secs(1));
+    for word in ["first", "second", "third", "fourth"] {
+        let message = OwnMessage::new(Uuid::new_v4(), word).unwrap();
+        let sent = talk.desk.terminals.send(&talk.id, &message);
+        assert_eq!(sent, Ok(Sent::Entered), "{word}");
+    }
+}
+
+#[test]
+#[ignore = "runs the installed Claude Code"]
 fn a_message_longer_than_a_small_panel_shows_is_sent_whole() {
     let talk = Talk::begin_in("default", "HELLO", Questions::told);
     talk.screen.wait_for("said");
