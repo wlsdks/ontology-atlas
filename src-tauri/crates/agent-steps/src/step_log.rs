@@ -221,9 +221,11 @@ impl StepLog {
             return;
         }
         self.shared = Some(shared.to_path_buf());
-        match known.filter(|known| known.shared == shared) {
-            Some(known) => self.homes = known.homes,
-            None => self.writes_place(),
+        // The same folder may be said in other letters.
+        let is_said = known.as_ref().is_some_and(|known| known.shared == shared);
+        self.homes = known.and_then(|known| known.homes);
+        if !is_said {
+            self.writes_place();
         }
     }
 
@@ -252,9 +254,12 @@ impl StepLog {
             shared,
             homes: self.homes.clone(),
         };
-        if let Ok(line) = serde_json::to_vec(&place) {
-            // Without it the copies go with their days, and only a stash that goes while Atlas is open is missed.
-            let _ = write_file_durably(&self.folder.join(LIES_AT), &line);
+        let file = self.folder.join(LIES_AT);
+        let is_written =
+            serde_json::to_vec(&place).is_ok_and(|line| write_file_durably(&file, &line).is_ok());
+        if !is_written {
+            // An old list would hide what came since. Without one every step is in doubt at the next start.
+            let _ = fs::remove_file(file);
         }
     }
 

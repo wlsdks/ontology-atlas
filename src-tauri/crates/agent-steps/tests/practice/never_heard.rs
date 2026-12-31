@@ -5,7 +5,7 @@ use std::path::Path;
 
 use agent_steps::{CallWrites, WatchedTalk};
 
-use crate::stand_in::{Practice, desk_in, over, runs, sh, told};
+use crate::stand_in::{Practice, desk_in, over, runs, sh, step_file, told};
 
 fn begins(agent: &WatchedTalk, call: &str) {
     agent.before(call, &CallWrites::Anything);
@@ -295,6 +295,104 @@ fn a_stash_of_which_git_kept_nothing_leaves_every_file_since() {
     );
     practice.take(&practice.of("claude"));
     assert!(practice.text("a.txt").contains("PERSON"));
+}
+
+/// Where Atlas has no list of the stashes from before, each may have gone.
+#[test]
+fn a_list_of_stashes_that_cannot_be_read_puts_every_step_in_doubt() {
+    let lost: [fn(&serde_json::Value) -> String; 4] = [
+        |_| "{".to_owned(),
+        |_| String::new(),
+        |place| {
+            place
+                .to_string()
+                .replacen("\"format\":1", "\"format\":99", 1)
+        },
+        |place| {
+            let mut place = place.clone();
+            place["homes"].take();
+            place.to_string()
+        },
+    ];
+    for (index, lost) in lost.iter().enumerate() {
+        let practice = Practice::new();
+        let shop = practice.shop();
+        let agent = practice.agent("claude", &shop);
+        sh(&shop, &over("a.txt", 20, "PERSON"));
+        sh(&shop, "git stash -q");
+        runs(&agent, &shop, "git stash apply -q");
+        drop(agent);
+        let kept = step_file(&practice).with_file_name("repository.json");
+        let place = std::fs::read_to_string(&kept).unwrap();
+        std::fs::write(&kept, lost(&serde_json::from_str(&place).unwrap())).unwrap();
+        let practice = practice.opened_again_after("git stash drop -q");
+        practice.take(&practice.of("claude"));
+        assert!(practice.text("a.txt").contains("PERSON"), "case {index}");
+    }
+}
+
+#[test]
+fn a_repository_said_in_another_way_keeps_its_list_of_stashes() {
+    let practice = Practice::new();
+    let shop = practice.shop();
+    let agent = practice.agent("claude", &shop);
+    sh(&shop, &over("a.txt", 20, "PERSON"));
+    sh(&shop, "git stash -q");
+    runs(&agent, &shop, "git stash apply -q");
+    runs(&agent, &shop, "echo ours > ours.txt");
+    drop(agent);
+    let kept = step_file(&practice).with_file_name("repository.json");
+    let mut place: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&kept).unwrap()).unwrap();
+    place["shared"] = "/another/spelling/.git".into();
+    std::fs::write(&kept, place.to_string()).unwrap();
+    let practice = practice.opened_again_after("git stash drop -q");
+    practice.take(&practice.of("claude"));
+    assert!(practice.text("a.txt").contains("PERSON"));
+    assert!(!practice.shop().join("ours.txt").exists());
+}
+
+/// As after a clean-up. The next call waits for the look, so Git is not asked about each.
+#[test]
+fn many_branches_that_go_at_once_hold_no_call_up() {
+    let practice = Practice::new();
+    let shop = practice.shop();
+    sh(
+        &shop,
+        "git switch -qc fetched; echo PERSON >> a.txt; git commit -qam person; git switch -q main; \
+         for n in $(seq 100); do \
+           git branch \"old-$n\" \"$(git commit-tree -p HEAD -m \"$n\" 'fetched^{tree}')\"; \
+         done",
+    );
+    let agent = practice.agent("claude", &shop);
+    runs(&agent, &shop, "git checkout -q fetched -- a.txt");
+    sh(&shop, "git branch | grep -v main | xargs git branch -qD");
+    let began = std::time::Instant::now();
+    runs(&agent, &shop, "echo ours > ours.txt");
+    let took = began.elapsed();
+    assert!(took < std::time::Duration::from_secs(1), "{took:?}");
+    practice.take(&practice.of("claude"));
+    assert!(practice.text("a.txt").contains("PERSON"));
+    assert!(!shop.join("ours.txt").exists());
+}
+
+#[test]
+fn a_stash_whose_files_cannot_be_read_holds_no_undo_up() {
+    let practice = Practice::new();
+    let shop = practice.shop();
+    let agent = practice.agent("claude", &shop);
+    sh(&shop, &over("a.txt", 20, "PERSON"));
+    sh(&shop, "git stash -q");
+    runs(&agent, &shop, "git stash apply -q");
+    sh(
+        &shop,
+        "tree=$(git rev-parse 'stash^{tree}'); git stash drop -q; \
+         rm -f \".git/objects/$(echo $tree | cut -c1-2)/$(echo $tree | cut -c3-)\"",
+    );
+    runs(&agent, &shop, "echo ours > ours.txt");
+    practice.take(&practice.of("claude"));
+    assert!(practice.text("a.txt").contains("PERSON"));
+    assert!(!shop.join("ours.txt").exists());
 }
 
 #[test]

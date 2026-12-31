@@ -22,16 +22,30 @@ pub(crate) struct Homes {
     pub(crate) branches: BTreeMap<String, String>,
 }
 
+/// The files of so many that went are asked for within one call of an agent. Of more, each may have held any.
+const MOST_ASKED: usize = 12;
+
 /// One that is gone.
 struct Gone {
-    /// When it was made, in milliseconds since 1970.
-    made_at: i64,
-    /// `None` where Git has nothing of it any more, and it may have held any.
+    commit: String,
+    /// When it was made, in milliseconds since 1970. `None` where Git has nothing of it any more.
+    made_at: Option<i64>,
+    /// `None` where nobody can say, and it may have held any.
     files: Option<BTreeSet<String>>,
     branch: Option<String>,
 }
 
 impl Gone {
+    /// What went while no list of them was kept.
+    fn unknown() -> Self {
+        Self {
+            commit: String::new(),
+            made_at: None,
+            files: None,
+            branch: None,
+        }
+    }
+
     fn held(&self, path: &str) -> bool {
         self.files.as_ref().is_none_or(|files| files.contains(path))
     }
@@ -40,42 +54,47 @@ impl Gone {
     fn may_be_in(&self, step: &Step) -> bool {
         let is_work = matches!(step.what, What::Work { .. });
         let was_on_it = self.branch.is_some() && self.branch == step.branch;
-        is_work && !was_on_it && step.ended_at >= self.made_at
+        let is_since = self.made_at.is_none_or(|made_at| step.ended_at >= made_at);
+        is_work && !was_on_it && is_since
     }
 }
 
 impl Git<'_> {
+    /// What went and is held by nothing else, without its files. It takes two runs of Git, however many went.
     fn gone(&self, before: &Homes, now: &Homes) -> Answer<Vec<Gone>> {
-        let mut gone = Vec::new();
-        for stash in before.stashes.difference(&now.stashes) {
-            gone.push(self.what_went(stash, None)?);
+        let stashes = before.stashes.difference(&now.stashes);
+        let mut gone: Vec<(&String, Option<&String>)> = stashes.map(|one| (one, None)).collect();
+        let branches = before.branches.iter();
+        let branches = branches.filter(|(name, _)| !now.branches.contains_key(*name));
+        gone.extend(branches.map(|(name, tip)| (tip, Some(name))));
+        if gone.is_empty() {
+            return Ok(Vec::new());
         }
-        for (name, tip) in &before.branches {
-            let is_held = || Ok(self.has(tip)? && self.leads_to(tip)?);
-            if !now.branches.contains_key(name) && !is_held()? {
-                gone.push(self.what_went(tip, Some(name))?);
-            }
-        }
-        Ok(gone)
+        let commits: Vec<&str> = gone.iter().map(|(commit, _)| commit.as_str()).collect();
+        let made_at = self.made_at(&commits)?;
+        let alone = self.led_to_by_none(&commits);
+        let is_held = |commit: &String| {
+            let is_there = made_at.contains_key(commit);
+            is_there && alone.as_ref().is_ok_and(|alone| !alone.contains(commit))
+        };
+        gone.retain(|(commit, branch)| branch.is_none() || !is_held(commit));
+        let gone = gone.into_iter().map(|(commit, branch)| Gone {
+            commit: commit.clone(),
+            made_at: made_at.get(commit).map(|seconds| seconds * 1_000),
+            files: None,
+            branch: branch.map(|name| name.trim_start_matches("refs/heads/").to_owned()),
+        });
+        Ok(gone.collect())
     }
 
-    /// `branch` is the whole name of the one that led to `commit`. Without it a stash did.
-    fn what_went(&self, commit: &str, branch: Option<&str>) -> Answer<Gone> {
-        let is_there = self.has(commit)?;
-        let files = match branch {
-            _ if !is_there => None,
-            Some(_) => Some(self.files_of_branch(commit)?),
-            None => Some(self.files_of_stash(commit)?),
+    fn files_of_gone(&self, one: &Gone) -> Option<BTreeSet<String>> {
+        one.made_at?;
+        let files = if one.branch.is_some() {
+            self.files_of_branch(&one.commit)
+        } else {
+            self.files_of_stash(&one.commit)
         };
-        Ok(Gone {
-            made_at: if is_there {
-                self.made_at(commit)? * 1_000
-            } else {
-                0
-            },
-            files,
-            branch: branch.map(|name| name.trim_start_matches("refs/heads/").to_owned()),
-        })
+        files.ok()
     }
 }
 
@@ -83,8 +102,22 @@ impl StepDesk {
     /// Where Git does not answer nothing is settled, and the next look asks again.
     pub(crate) fn names_what_went(&self, folder: &mut Folder, now: &Homes) -> Answer<()> {
         let before = locked(&folder.log).homes.clone();
-        let before = before.unwrap_or_else(|| now.clone());
-        let gone = self.git(&folder.top).gone(&before, now)?;
+        let git = self.git(&folder.top);
+        let mut gone = match &before {
+            Some(before) => git.gone(before, now)?,
+            // Without steps it is the first look at the repository.
+            None => vec![Gone::unknown()],
+        };
+        if !gone.is_empty() {
+            let log = locked(&folder.log);
+            let matters = |one: &Gone| log.steps.iter().any(|step| one.may_be_in(step));
+            gone.retain(|one| !folder.waiting.is_empty() || matters(one));
+        }
+        if gone.len() <= MOST_ASKED {
+            for one in &mut gone {
+                one.files = git.files_of_gone(one);
+            }
+        }
         let mut log = locked(&folder.log);
         for one in gone {
             folder.waiting.retain(|waits| !one.held(waits.path()));
@@ -109,7 +142,7 @@ impl StepDesk {
             }
         }
         // After the steps, so that one cut short is done again.
-        log.remembers(&before, now);
+        log.remembers(&before.unwrap_or_default(), now);
         Ok(())
     }
 }

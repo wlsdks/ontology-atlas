@@ -250,9 +250,9 @@ impl Round {
 #[test]
 fn no_word_of_anybody_else_goes_with_an_undo() {
     let rounds = std::env::var("ATLAS_ROUNDS").ok();
-    let rounds = rounds.and_then(|rounds| rounds.parse().ok()).unwrap_or(6);
+    let rounds = rounds.and_then(|rounds| rounds.parse().ok()).unwrap_or(8);
     let first = std::env::var("ATLAS_FIRST_ROUND").ok();
-    let first = first.and_then(|first| first.parse().ok()).unwrap_or(1);
+    let first = first.and_then(|first| first.parse().ok()).unwrap_or(400);
     let mut taken = 0;
     let mut lost = Vec::new();
     for seed in first..first + rounds {

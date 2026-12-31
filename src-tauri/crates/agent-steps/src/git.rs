@@ -161,17 +161,21 @@ impl Git<'_> {
         })
     }
 
-    pub(crate) fn has(&self, commit: &str) -> Answer<bool> {
-        let asked = ["cat-file", "-e", &format!("{commit}^{{commit}}")];
-        Ok(self.ended(&asked, None, MOST_NAMES)?.success())
-    }
-
-    /// Whether a branch, a tag or what is checked out leads to `commit`.
-    pub(crate) fn leads_to(&self, commit: &str) -> Answer<bool> {
-        let contains = format!("--contains={commit}");
-        let held = self.printed(&["for-each-ref", "--count=1", &contains], None)?;
-        let in_head = ["merge-base", "--is-ancestor", commit, "HEAD"];
-        Ok(!held.is_empty() || self.ended(&in_head, None, MOST_NAMES)?.success())
+    /// Those of `commits` that no branch, no tag and nothing checked out leads to, and what comes before them.
+    pub(crate) fn led_to_by_none(&self, commits: &[&str]) -> Answer<BTreeSet<String>> {
+        let asked = [
+            "rev-list",
+            "--ignore-missing",
+            "--stdin",
+            "--not",
+            // A branch that only a stash leads to would go with that stash.
+            "--exclude=refs/stash",
+            "--all",
+            "HEAD",
+        ];
+        let printed = self.printed(&asked, Some(commits.join("\n").as_bytes()))?;
+        let printed = String::from_utf8_lossy(&printed);
+        Ok(printed.lines().map(str::to_owned).collect())
     }
 
     /// The files that differ on the way to `tip` from where it left what is checked out.
@@ -323,9 +327,22 @@ impl Git<'_> {
         }))
     }
 
-    pub(crate) fn made_at(&self, commit: &str) -> Answer<i64> {
-        let printed = self.printed(&["log", "-1", "--format=%ct", commit], None)?;
-        text(&printed).trim().parse().map_err(|_| NoAnswer)
+    /// When each was made, in seconds since 1970. One that Git has no more is left out.
+    pub(crate) fn made_at(&self, commits: &[&str]) -> Answer<BTreeMap<String, i64>> {
+        let asked = [
+            "log",
+            "--no-walk=unsorted",
+            "--ignore-missing",
+            "--stdin",
+            "--format=%H %ct",
+        ];
+        let printed = self.printed(&asked, Some(commits.join("\n").as_bytes()))?;
+        let printed = String::from_utf8_lossy(&printed);
+        let rows = printed.lines().map(|row| {
+            let (commit, seconds) = row.split_once(' ').ok_or(NoAnswer)?;
+            Ok((commit.to_owned(), seconds.parse().map_err(|_| NoAnswer)?))
+        });
+        rows.collect()
     }
 
     fn entries(&self, commit: &str, names: &[&str]) -> Answer<BTreeMap<String, Entry>> {

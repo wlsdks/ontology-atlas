@@ -551,7 +551,12 @@ impl Looker<'_> {
         let began = before.at.div_euclid(1_000);
         let has_switched = before.differs.branch != after.differs.branch;
         Ok(self.git.brought_others(one, other, began)?
-            || (has_switched && self.git.made_at(other)? < began))
+            || (has_switched
+                && self
+                    .git
+                    .made_at(&[other])?
+                    .get(other)
+                    .is_none_or(|made_at| *made_at < began)))
     }
 }
 
