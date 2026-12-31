@@ -42,6 +42,9 @@ enum Span<'a> {
     /// whose files show in the commits they brought in, and an edited file that holds another one's
     /// exact bytes though little of it changed.
     UpTo(&'a str),
+    /// The same for a name that the file had before, which nobody has at that commit: with no text to
+    /// follow back from there, every commit that touched the name is asked for.
+    Earlier(&'a str),
 }
 
 /// Whether `path`, or a file its text came from in a commit of `range`, has a secret name. `None`
@@ -69,6 +72,7 @@ pub(super) fn secret_origins(repo_root: &Path, end: &str, path: &str) -> BTreeSe
     let mut secret = BTreeSet::new();
     let mut followed = BTreeSet::new();
     let mut next = BTreeSet::from([path.to_string()]);
+    let mut span = Span::UpTo(end);
     loop {
         secret.extend(next.extract_if(.., |name| is_secret_name(name)));
         // Asked of no name, Git tells of every file.
@@ -76,9 +80,10 @@ pub(super) fn secret_origins(repo_root: &Path, end: &str, path: &str) -> BTreeSe
             return secret;
         }
         let names: Vec<&str> = next.iter().map(String::as_str).collect();
-        let Ok(Some(sources)) = sources_of(repo_root, Span::UpTo(end), &names) else {
+        let Ok(Some(sources)) = sources_of(repo_root, span, &names) else {
             return secret;
         };
+        span = Span::Earlier(end);
         followed.append(&mut next);
         next = sources.difference(&followed).cloned().collect();
     }
@@ -98,6 +103,10 @@ fn sources_of(
             (range, [&LOG_OF_FILES[..], &every, &UNPAIRED].concat())
         }
         Span::UpTo(end) => (end, [&LOG_OF_PAST[..], &UNPAIRED].concat()),
+        Span::Earlier(end) => {
+            let every = ["--full-history"];
+            (end, [&LOG_OF_PAST[..], &every, &UNPAIRED].concat())
+        }
     };
     let mut touched = read_changes(repo_root, &log, &[range], names)?;
     touched.retain(|change| !change.files.is_empty());
@@ -135,7 +144,7 @@ fn sources_of(
     let same = [&LOG_OF_FILES[..], &["--no-walk"], &TEXTS_GONE].concat();
     let edited = match span {
         Span::Range(_) => edited,
-        Span::UpTo(_) => Vec::new(),
+        Span::UpTo(_) | Span::Earlier(_) => Vec::new(),
     };
     let mut runs: Vec<(&[&str], Vec<&str>)> = Vec::new();
     for (args, changes, size) in [(&pair, paired, 1), (&same, edited, COMMITS_PER_RUN)] {
