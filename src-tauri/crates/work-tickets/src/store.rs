@@ -15,7 +15,7 @@ use serde::de::Error as _;
 use serde_json::Error as JsonError;
 use uuid::Uuid;
 
-use crate::additions::{Addition, GitFacts, Named, WorkPlace};
+use crate::additions::{Addition, GitFacts, WorkPlace};
 use crate::follow::ConceptUid;
 use crate::form::{self, Found, MOST_POINTS, NewTicket, Plan, Taker, Unfit};
 use crate::git_now::GitNow;
@@ -457,31 +457,6 @@ impl TicketStore {
         Ok(ticket)
     }
 
-    /// Writes each of `uids` into the newest tickets that name its slug and have no uid for it. One that
-    /// cannot be written keeps none of the others back; the answer is the first refusal.
-    pub(crate) fn keep_uids(&self, uids: &[ConceptUid]) -> Result<(), NotWritten> {
-        let lacks_one = |ticket: &Ticket| uids.iter().any(|one| ticket.lacks_uid_of(one.slug()));
-        let newest = self.newest(NEWEST)?.into_iter();
-        let lacking = newest.filter_map(|(number, found)| {
-            matches!(found, Found::Ticket(ticket) if lacks_one(&ticket)).then_some(number)
-        });
-        let more = [Addition::ConceptUids {
-            uids: uids.to_vec(),
-            named: Named::Before,
-        }];
-        let mut refused = None;
-        for number in lacking {
-            // A turn for each, so that an agent with a ticket to write comes in between.
-            match self.add(number, &more) {
-                Ok(_) | Err(NotWritten::NoSuchTicket) => {}
-                // Each of the others would wait as long.
-                Err(NotWritten::Busy) => return Err(NotWritten::Busy),
-                Err(why) => refused = refused.or(Some(why)),
-            }
-        }
-        refused.map_or(Ok(()), Err)
-    }
-
     pub fn read(&self, number: TicketNumber) -> Result<Found, NotWritten> {
         if !place::is_there(&self.tickets)? {
             return Err(NotWritten::NoSuchTicket);
@@ -492,6 +467,28 @@ impl TicketStore {
             StoredRecord::Newer => Ok(Found::Newer),
             StoredRecord::Damaged(_) => Ok(Found::Damaged),
         }
+    }
+
+    /// The ticket where its text has a slug of `were`; another is not read any further than that.
+    pub(crate) fn read_naming(
+        &self,
+        number: TicketNumber,
+        were: &[ConceptUid],
+    ) -> io::Result<Option<Ticket>> {
+        let named = |bytes: &[u8]| {
+            let mut slugs = were.iter().map(|one| one.slug().as_bytes());
+            slugs.any(|slug| bytes.windows(slug.len()).any(|it| it == slug))
+        };
+        let read = self.stored_as(number, |bytes| {
+            match named(bytes).then(|| form::read(number, bytes)) {
+                Some((Found::Ticket(ticket), _)) => Some(*ticket),
+                _ => None,
+            }
+        })?;
+        Ok(match read {
+            StoredRecord::Own(read) => read.into_inner(),
+            StoredRecord::Absent | StoredRecord::Newer | StoredRecord::Damaged(_) => None,
+        })
     }
 
     /// The numbers there are, the highest first.
@@ -554,9 +551,17 @@ impl TicketStore {
     }
 
     fn stored(&self, number: TicketNumber) -> io::Result<StoredRecord<(Found, Option<Page>)>> {
+        self.stored_as(number, |bytes| form::read(number, bytes))
+    }
+
+    fn stored_as<T>(
+        &self,
+        number: TicketNumber,
+        read: impl FnOnce(&[u8]) -> T,
+    ) -> io::Result<StoredRecord<T>> {
         let most = u64::try_from(MOST_BYTES).unwrap_or(u64::MAX);
         read_stored_within(&self.file_of(number), "format", 0, most, |bytes| {
-            Ok(form::read(number, bytes))
+            Ok(read(bytes))
         })
     }
 

@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use tauri::async_runtime::block_on;
-use work_tickets::{AskedIs, Found, NewTicket, Plan, Scope, WrittenBy};
+use work_tickets::{AskedIs, Found, NewTicket, Plan, Scope, TicketStore, WrittenBy};
 
 use super::protocol::{DisplayName, KeyUpdate, KeyValue, NewNodeRequest};
 use super::*;

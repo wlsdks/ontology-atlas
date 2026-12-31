@@ -38,7 +38,9 @@ use granted_vault::{
     EditOf, GrantedVault, SaveOver, changed_on_disk, normalize_relative_path,
     remove_vault_entry_checked, write_moved_vault_text_file, write_vault_text_file_checked,
 };
-use work_tickets::{ConceptUid, TicketStore};
+use work_tickets::{ConceptUid, WithoutUids};
+
+type OlderTickets = tauri::async_runtime::JoinHandle<Result<WithoutUids, String>>;
 
 /// A note as the save read it.
 struct ReadNote {
@@ -669,6 +671,7 @@ async fn save_rename(
         }
         return Ok(reply);
     }
+    let older_tickets = older_tickets(&root_path, &old_slug, &planned.moved);
     move_file(&root_path, &old_slug, &new_slug, &planned.moved).await?;
     if let Some(documents) = &planned.documents {
         write_referrers(
@@ -682,7 +685,7 @@ async fn save_rename(
         .await;
     }
     reply.written.insert(0, new_slug);
-    keep_in_tickets(&root_path, &old_slug, &planned.moved).await;
+    keep_in_tickets(older_tickets).await;
     let moved: Vec<String> = std::iter::once(old_slug)
         .chain(reply.written.iter().cloned())
         .collect();
@@ -690,20 +693,29 @@ async fn save_rename(
     Ok(reply)
 }
 
-/// Has the older tickets of the repository that name `old_slug` follow the note, by the uid it has now. A
-/// ticket that could not be written stops no rename.
-async fn keep_in_tickets(root_path: &str, old_slug: &str, moved: &PlannedSave) {
+/// Looks for the older tickets of the repository that name `old_slug`, while the files move so that the
+/// rename waits for none of them. They are told by the uid the note has now.
+fn older_tickets(root_path: &str, old_slug: &str, moved: &PlannedSave) -> OlderTickets {
     let fields = fields_of(&moved.after);
-    let uid = fields.text("uid");
-    let Some(was) = uid.and_then(|uid| ConceptUid::of(old_slug, uid)) else {
-        return;
-    };
+    let was = fields
+        .text("uid")
+        .and_then(|uid| ConceptUid::of(old_slug, uid));
     let root_path = root_path.to_string();
-    let kept = run_blocking(move || {
+    tauri::async_runtime::spawn(run_blocking(move || {
         let vault = open_vault(&root_path)?;
-        TicketStore::keep_uids_in_tickets_of(vault.path(), &[was]).map_err(|why| why.to_string())
-    });
-    if let Err(why) = kept.await {
+        let found = WithoutUids::of(vault.path(), was.into_iter().collect());
+        found.map_err(|why| why.to_string())
+    }))
+}
+
+/// Has them follow the note. A ticket that could not be written stops no rename.
+async fn keep_in_tickets(older: OlderTickets) {
+    let kept = match older.await {
+        Ok(Ok(found)) => run_blocking(move || found.keep().map_err(|why| why.to_string())).await,
+        Ok(Err(why)) => Err(why),
+        Err(why) => Err(why.to_string()),
+    };
+    if let Err(why) = kept {
         log::warn!("older tickets may not follow a renamed concept: {why}");
     }
 }

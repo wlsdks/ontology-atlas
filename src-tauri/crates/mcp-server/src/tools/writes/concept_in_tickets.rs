@@ -1,7 +1,9 @@
 //! The tickets that name a concept by a slug it had before a rename or a merge.
 
+use std::thread::JoinHandle;
+
 use vault_document::frontmatter::Frontmatter;
-use work_tickets::{ConceptUid, TicketStore};
+use work_tickets::{ConceptUid, NotWritten, WithoutUids};
 
 use super::vault_view::VaultView;
 use crate::write_checkpoint::Permit;
@@ -34,13 +36,33 @@ pub fn uids_of(view: &VaultView<'_>, disk_slug: &str, fields: &Frontmatter) -> V
     slugs.filter_map(|slug| ConceptUid::of(slug, uid)).collect()
 }
 
-/// Writes `were` into the tickets of the vault's repository that do not say yet which concept they mean,
-/// so that they follow it. The change of the map stands either way: the answer is what to warn of.
-pub fn keep_in_tickets(permit: &Permit<'_>, were: &[ConceptUid]) -> Option<String> {
-    let vault = &permit.context().config().vault_root;
-    let refused = TicketStore::keep_uids_in_tickets_of(vault, were).err()?;
-    let slug = were.first()?.slug();
-    Some(format!(
-        "The map was changed, but older tickets that name \"{slug}\" may not follow it: {refused}."
-    ))
+/// The older tickets that name a concept, looked for beside the change of the map so that it waits for no
+/// file of them.
+pub struct OlderTickets {
+    slug: String,
+    found: JoinHandle<Result<WithoutUids, NotWritten>>,
+}
+
+impl OlderTickets {
+    /// `None` where `were` has no uid to tell them. To be asked once nothing refuses the change any more.
+    pub fn look_for(permit: &Permit<'_>, were: Vec<ConceptUid>) -> Option<Self> {
+        let slug = were.first()?.slug().to_string();
+        let vault = permit.context().config().vault_root.clone();
+        let found = std::thread::spawn(move || WithoutUids::of(&vault, were));
+        Some(Self { slug, found })
+    }
+
+    /// Writes into those which concept they mean, so that they follow it. The change of the map stands
+    /// either way: the answer is what to warn of.
+    pub fn keep(self) -> Option<String> {
+        let why = match self.found.join() {
+            Ok(Ok(found)) => found.keep().err()?.to_string(),
+            Ok(Err(why)) => why.to_string(),
+            Err(_) => "they could not be read".to_string(),
+        };
+        let slug = self.slug;
+        Some(format!(
+            "The map was changed, but older tickets that name \"{slug}\" may not follow it: {why}."
+        ))
+    }
 }

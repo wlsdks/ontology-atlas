@@ -133,7 +133,7 @@ fn ticket_of(number: TicketNumber, page: &Page) -> Option<Ticket> {
         commit,
         at: moment("landed_at"),
     });
-    Some(Ticket {
+    let mut ticket = Ticket {
         number,
         id: page.value("id")?,
         // One a later Atlas knows is trusted no further than an agent.
@@ -162,11 +162,7 @@ fn ticket_of(number: TicketNumber, page: &Page) -> Option<Ticket> {
             .collect(),
         may_change: scopes("may_change"),
         must_not_change: scopes("must_not_change"),
-        concept_uids: page
-            .list(CONCEPT_UIDS)
-            .iter()
-            .filter_map(|it| ConceptUid::parse(it))
-            .collect(),
+        concept_uids: Vec::new(),
         title: page.title(),
         asked: page.words("Asked"),
         must_not: texts("Must not").collect(),
@@ -179,7 +175,11 @@ fn ticket_of(number: TicketNumber, page: &Page) -> Option<Ticket> {
         left_out: texts(LEFT_OUT).filter_map(|it| left_of(&it)).collect(),
         not_checked: texts(NOT_CHECKED).filter_map(|it| left_of(&it)).collect(),
         settled: texts("Settled").filter_map(|it| settled_of(&it)).collect(),
-    })
+    };
+    let uids = page.list(CONCEPT_UIDS);
+    let uids = uids.iter().filter_map(|it| ConceptUid::parse(it));
+    ticket.concept_uids = uids.filter(|it| ticket.names_concept(it.slug())).collect();
+    Some(ticket)
 }
 
 /// The time a line begins with, and the rest of it.

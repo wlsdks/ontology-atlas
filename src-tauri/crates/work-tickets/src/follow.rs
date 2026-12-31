@@ -8,9 +8,11 @@ use std::time::{Duration, Instant};
 
 use uuid::Uuid;
 
+use crate::additions::{Addition, Named};
 use crate::scope::Scope;
 use crate::store::{NotWritten, TicketStore};
 use crate::ticket::Ticket;
+use crate::{NEWEST, TicketNumber};
 
 /// A rename waits no longer for Git to say whose tickets they are.
 const GIT_ANSWERS: Duration = Duration::from_millis(2500);
@@ -28,8 +30,7 @@ impl ConceptUid {
         let Some(Scope::Concept(slug)) = Scope::of(slug) else {
             return None;
         };
-        let is_uid = Uuid::try_parse(uid).is_ok_and(|read| read.hyphenated().to_string() == uid);
-        is_uid.then(|| Self {
+        is_canonical(uid).then(|| Self {
             slug,
             uid: uid.to_string(),
         })
@@ -38,7 +39,11 @@ impl ConceptUid {
     /// A slug may have a space in it, and a uid has none.
     pub(crate) fn parse(text: &str) -> Option<Self> {
         let (slug, uid) = text.rsplit_once(' ')?;
-        Self::of(slug.trim_end(), uid)
+        let slug = slug.trim_end();
+        is_canonical(uid).then(|| Self {
+            slug: slug.to_string(),
+            uid: uid.to_string(),
+        })
     }
 
     pub fn slug(&self) -> &str {
@@ -48,6 +53,11 @@ impl ConceptUid {
     pub fn uid(&self) -> &str {
         &self.uid
     }
+}
+
+fn is_canonical(uid: &str) -> bool {
+    let mut written = Uuid::encode_buffer();
+    Uuid::try_parse(uid).is_ok_and(|read| read.hyphenated().encode_lower(&mut written) == uid)
 }
 
 impl fmt::Display for ConceptUid {
@@ -72,7 +82,7 @@ impl Ticket {
     }
 
     /// Whether it names the concept `slug` and does not say which one that was.
-    pub(crate) fn lacks_uid_of(&self, slug: &str) -> bool {
+    fn lacks_uid_of(&self, slug: &str) -> bool {
         self.names_concept(slug) && !self.concept_uids.iter().any(|one| one.slug == slug)
     }
 
@@ -130,18 +140,68 @@ fn rename(places: &mut Vec<Scope>, slug_now: impl Fn(&str) -> Option<String>) {
     });
 }
 
-impl TicketStore {
-    /// Writes the uid of a concept that `vault` renamed or merged into the newest tickets of the vault's
-    /// repository that name it by a slug of `were` and do not say which concept that was. A vault in no
-    /// repository has no tickets. Up to [`crate::NEWEST`] files are read, and those tickets are written.
-    pub fn keep_uids_in_tickets_of(vault: &Path, were: &[ConceptUid]) -> Result<(), NotWritten> {
-        if were.is_empty() {
+/// The tickets of a repository that name a concept by a slug it had and do not say which one that was.
+#[derive(Debug)]
+pub struct WithoutUids {
+    were: Vec<ConceptUid>,
+    store: Option<TicketStore>,
+    numbers: Vec<TicketNumber>,
+}
+
+impl WithoutUids {
+    /// Of `were`, a concept that is renamed or merged by each slug it had, in the newest tickets of
+    /// `vault`'s repository: up to [`NEWEST`] files are read, and none is written, so this can go on while
+    /// the map is changed. A vault in no repository has no tickets.
+    pub fn of(vault: &Path, were: Vec<ConceptUid>) -> Result<Self, NotWritten> {
+        let mut without = Self {
+            were,
+            store: None,
+            numbers: Vec::new(),
+        };
+        if without.were.is_empty() {
+            return Ok(without);
+        }
+        let store = match TicketStore::of_until(vault, Instant::now() + GIT_ANSWERS) {
+            Ok(store) => store,
+            Err(NotWritten::NoRepository) => return Ok(without),
+            Err(why) => return Err(why),
+        };
+        for number in store.numbers()?.into_iter().take(NEWEST) {
+            // One that cannot be read is no reason to leave the others as they are.
+            let read = store.read_naming(number, &without.were);
+            if let Ok(Some(ticket)) = read
+                && without
+                    .were
+                    .iter()
+                    .any(|one| ticket.lacks_uid_of(&one.slug))
+            {
+                without.numbers.push(number);
+            }
+        }
+        without.store = Some(store);
+        Ok(without)
+    }
+
+    /// Writes the uids into those tickets. One that cannot be written keeps none of the others back; the
+    /// answer is the first refusal.
+    pub fn keep(self) -> Result<(), NotWritten> {
+        let Some(store) = self.store else {
             return Ok(());
+        };
+        let more = [Addition::ConceptUids {
+            uids: self.were,
+            named: Named::Before,
+        }];
+        let mut refused = None;
+        for number in self.numbers {
+            // A turn for each, so that an agent with a ticket to write comes in between.
+            match store.add(number, &more) {
+                Ok(_) | Err(NotWritten::NoSuchTicket) => {}
+                // Each of the others would wait as long.
+                Err(NotWritten::Busy) => return Err(NotWritten::Busy),
+                Err(why) => refused = refused.or(Some(why)),
+            }
         }
-        match Self::of_until(vault, Instant::now() + GIT_ANSWERS) {
-            Ok(store) => store.keep_uids(were),
-            Err(NotWritten::NoRepository) => Ok(()),
-            Err(why) => Err(why),
-        }
+        refused.map_or(Ok(()), Err)
     }
 }

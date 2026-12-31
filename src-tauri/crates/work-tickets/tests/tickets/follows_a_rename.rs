@@ -1,7 +1,8 @@
 //! A ticket that names a concept by slug, once the map calls the concept something else.
 
 use work_tickets::{
-    Addition, ConceptUid, Named, NewTicket, Plan, Scope, Ticket, TicketStore, WrittenBy,
+    Addition, ConceptUid, Named, NewTicket, NotWritten, Plan, Scope, Ticket, TicketStore,
+    WithoutUids, WrittenBy,
 };
 
 use crate::shop::{Shop, asked, number, scopes, ticket};
@@ -17,6 +18,10 @@ fn names(store: &TicketStore, of: u32, uids: &[ConceptUid], named: Named) {
     let uids = uids.to_vec();
     let more = [Addition::ConceptUids { uids, named }];
     store.add(number(of), &more).expect("written");
+}
+
+fn keep_uids(vault: &std::path::Path, were: &[ConceptUid]) -> Result<(), NotWritten> {
+    WithoutUids::of(vault, were.to_vec())?.keep()
 }
 
 fn widens(store: &TicketStore, of: u32, places: &[&str]) {
@@ -138,7 +143,7 @@ fn a_rename_reaches_the_tickets_that_name_the_slug_without_a_uid_and_no_other() 
     names(&store, 4, &[uid("capabilities/cart", PAY)], Named::Before);
     let untouched = [shop.text(2), shop.text(4)];
     let were = [uid("capabilities/cart", CART)];
-    TicketStore::keep_uids_in_tickets_of(&shop.till(), &were).expect("kept");
+    keep_uids(&shop.till(), &were).expect("kept");
     for of in [1, 3] {
         assert_eq!(ticket(&store, of).concept_uids, were, "T-{of}");
     }
@@ -150,7 +155,7 @@ fn a_rename_reaches_the_tickets_that_name_the_slug_without_a_uid_and_no_other() 
     );
 
     let outside = tempfile::tempdir().expect("a folder");
-    TicketStore::keep_uids_in_tickets_of(outside.path(), &were).expect("nothing to keep");
+    keep_uids(outside.path(), &were).expect("nothing to keep");
     assert!(matches!(ticket(&store, 1).may_change[0], Scope::Concept(_)));
 }
 
@@ -158,6 +163,6 @@ fn a_rename_reaches_the_tickets_that_name_the_slug_without_a_uid_and_no_other() 
 fn a_repository_without_a_ticket_gets_no_folder_from_a_rename() {
     let shop = Shop::new();
     let were = [uid("capabilities/cart", CART)];
-    TicketStore::keep_uids_in_tickets_of(&shop.main(), &were).expect("nothing to keep");
+    keep_uids(&shop.main(), &were).expect("nothing to keep");
     assert!(!shop.tickets().exists());
 }

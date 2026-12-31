@@ -52,31 +52,28 @@ pub(super) enum Uids<'a> {
 }
 
 impl Own<'_> {
-    fn keep_uids(&mut self, store: &TicketStore, names: &ConceptNames) {
+    /// Gives the ticket the uids it lacks and answers with what its file is to get.
+    fn learn_uids(&mut self, names: &ConceptNames) -> Vec<Addition> {
         let Uids::Written { just_named } = self.uids else {
-            return;
+            return Vec::new();
         };
         let uids_of = |slugs: Vec<&str>| -> Vec<ConceptUid> {
             let uids = slugs.into_iter();
             let uids = uids.filter_map(|slug| ConceptUid::of(slug, names.uid_of(slug)?));
             uids.collect()
         };
+        let before = uids_of(self.ticket.concepts_without_uid());
+        self.ticket.concept_uids.extend(before.iter().cloned());
         let mut anew = uids_of(just_named.iter().filter_map(slug_of).collect());
-        anew.retain(|one| !self.ticket.concept_uids.contains(one));
-        let more = [
-            (uids_of(self.ticket.concepts_without_uid()), Named::Before),
-            (anew, Named::JustNow),
-        ];
+        anew.retain(|one| {
+            let mut known = self.ticket.concept_uids.iter();
+            known.rfind(|known| known.slug() == one.slug()) != Some(one)
+        });
+        self.ticket.concept_uids.extend(anew.iter().cloned());
+        let more = [(before, Named::Before), (anew, Named::JustNow)];
         let more = more.into_iter().filter(|(uids, _)| !uids.is_empty());
-        let more: Vec<Addition> = more
-            .map(|(uids, named)| Addition::ConceptUids { uids, named })
-            .collect();
-        if more.is_empty() {
-            return;
-        }
-        if let Ok(written) = store.add(self.ticket.number, &more) {
-            *self.ticket = written;
-        }
+        more.map(|(uids, named)| Addition::ConceptUids { uids, named })
+            .collect()
     }
 }
 
@@ -98,29 +95,48 @@ impl ConceptPlaces {
         if !is_asked || Instant::now() >= ends {
             return Self::default();
         }
-        let code = CodeOfVault::of(context.config(), store, ends);
         let Ok(root) = open_root(context) else {
             return Self::default();
         };
-        let read = of_listed_folder(root, |folder, _| {
-            let rows = EvidenceRows::of(folder);
-            let names = rows.concept_names();
-            own.keep_uids(store, &names);
-            let mut slugs: BTreeSet<String> = BTreeSet::new();
-            for ticket in std::iter::once(own.ticket).chain(others) {
-                let now = |one: &ConceptUid| names.slug_now(one.slug(), one.uid()).map(Into::into);
-                if let Some(followed) = ticket.followed(now) {
-                    *ticket = followed;
-                }
-                let places = places(ticket);
-                slugs.extend(places.iter().filter_map(slug_of).map(str::to_string));
-            }
-            let slugs: Vec<String> = slugs.into_iter().collect();
-            Self {
-                concepts: FileConcepts::of(&rows, &code.choice),
-                folders: code.folders(context.config(), store, ends, worktree),
-                known: code.known(&rows, &slugs),
-            }
+        // The file is written, Git asked and the code read beside the rest, so that an answer takes no longer
+        // for the names.
+        let read = std::thread::scope(|beside| {
+            let code = beside.spawn(|| CodeOfVault::of(context.config(), store, ends));
+            of_listed_folder(root, |folder, _| {
+                let rows = EvidenceRows::of(folder);
+                let code = code.join().unwrap_or_default();
+                std::thread::scope(|beside| {
+                    let concepts = beside.spawn(|| FileConcepts::of(&rows, &code.choice));
+                    let names = rows.concept_names();
+                    let number = own.ticket.number;
+                    let more = own.learn_uids(&names);
+                    if !more.is_empty() {
+                        beside.spawn(move || {
+                            let _kept_by_the_next_call = store.add(number, &more);
+                        });
+                    }
+                    let mut slugs: BTreeSet<String> = BTreeSet::new();
+                    for ticket in std::iter::once(own.ticket).chain(others) {
+                        let now = |one: &ConceptUid| {
+                            let slug = names.slug_now(one.slug(), one.uid());
+                            slug.map(Into::into)
+                        };
+                        if let Some(followed) = ticket.followed(now) {
+                            *ticket = followed;
+                        }
+                        let places = places(ticket);
+                        slugs.extend(places.iter().filter_map(slug_of).map(str::to_string));
+                    }
+                    let slugs: Vec<String> = slugs.into_iter().collect();
+                    let folders = code.folders(context.config(), store, ends, worktree);
+                    let known = code.known(&rows, &slugs);
+                    Self {
+                        concepts: concepts.join().unwrap_or_default(),
+                        folders,
+                        known,
+                    }
+                })
+            })
         });
         read.ok().flatten().unwrap_or_default()
     }
@@ -179,6 +195,7 @@ fn slug_of(scope: &Scope) -> Option<&str> {
 }
 
 /// Where the vault's code lies in the repository of the tickets.
+#[derive(Default)]
 struct CodeOfVault {
     choice: SourceChoice,
     /// The folder of each source below the top of a worktree.
