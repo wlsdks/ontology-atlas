@@ -553,6 +553,21 @@ it('says how a folder without Git or without a commit gets there, and looks agai
   expect(screen.queryByText(words.noCommitAskAgent)).toBeNull();
 });
 
+it('sees by itself that Git was started in the terminal below, with nobody at the box', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const preview = vi.fn(async () => ({ is: 'refused', why: { is: 'noRepository' } }) as never);
+    link.calls = { start, preview };
+    await draw({ repository: '/code/notes', onClose: undefined });
+    expect(await screen.findByText(words.gitAskAgent)).toBeVisible();
+    preview.mockImplementation(async () => ({ is: 'refused', why: { is: 'noCommit' } }) as never);
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    expect(await screen.findByText(words.noCommitAskAgent)).toBeVisible();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('says of a folder without Git that it has none, and not that a repository went away', async () => {
   link.calls = { start, preview: vi.fn(async () => ({ is: 'refused', why: { is: 'noRepository' } }) as never) };
   act(() => workDesk.editBox(NEW_TASK, { text: 'fix login', refusal: { is: 'noRepository' } }));

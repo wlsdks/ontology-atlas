@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, type ReactNode } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import { pollAgain, type CancelDelay } from '@/shared/lib/scheduling/delays';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { CloseButton } from '@/shared/ui/controls/close-button';
 import { RowDisclosure } from '@/shared/ui/controls/row-disclosure';
@@ -34,6 +35,9 @@ export interface NewWorktreeFormProps {
   nowMs: number;
 }
 
+/** While a folder waits for its first commit, which its terminal under the form makes. */
+const ASK_AGAIN_MS = 3_000;
+
 const TITLE_CLASS = 'text-display leading-display font-[var(--font-weight-strong)] tracking-[var(--tracking-display)] text-[color:var(--color-text-primary)] break-keep';
 
 /** What a new task is for, the branch it stands on, and who works on it. The same form in its window and as Work's first page. */
@@ -55,6 +59,19 @@ export function NewWorktreeForm({ form, task, presses, titleId, makingSinceMs = 
   const note = useStartNote(form, makingSinceMs !== null, isOverTerminal, uncommittedOf);
   const isUnplaced = projects !== null && place === null;
   const waitsForGit = form.hasNoCommit || form.refusal?.is === 'noRepository';
+  const askAgain = useEffectEvent(form.askAgain);
+  useEffect(() => {
+    if (!waitsForGit) return undefined;
+    let cancel: CancelDelay;
+    const wait = () => {
+      cancel = pollAgain(() => {
+        if (!document.hidden) askAgain();
+        wait();
+      }, ASK_AGAIN_MS);
+    };
+    wait();
+    return () => cancel();
+  }, [waitsForGit]);
   // The only folder has no other to choose from, so its choice is the way to another one; a folder that cannot be used says so with that way.
   const choosesOther = onChooseFolder !== undefined && form.unusable === undefined;
   const projectInHead = isUnplaced ? null : <ProjectInHead place={place} name={form.name} projects={projects} isLocked={isMaking} onChoose={form.chooseProject} onChooseFolder={onChooseFolder} className={onClose ? undefined : '-mr-3'} />;
