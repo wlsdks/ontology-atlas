@@ -186,7 +186,7 @@ test("a folder of notes used as an organization folder brings them along as sour
   await stubOrganizationBridge(page, NOTHING_READ, { unreadFromFolder: true });
   await mountDesktopVault(page, "en");
   const before = (await listDesktopFiles(page))!.toSorted();
-  await page.getByRole("button", { name: "Use as an organization folder" }).click();
+  await page.getByRole("button", { name: "Use as an FDE folder" }).click();
   await page.waitForURL(/\/en\/teach\/$/);
   const said = page.locator(toast).filter({ hasText: "2 documents were copied into sources; the originals are untouched." });
   await expect(said).toBeVisible();

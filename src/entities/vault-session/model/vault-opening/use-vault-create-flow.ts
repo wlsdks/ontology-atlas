@@ -15,6 +15,8 @@ export interface VaultCreateFlowVault {
  */
 export interface CreationReport {
   starterFailed?: (error: unknown) => void;
+  /** The folder held documents, so it opened as it was and nothing was written. */
+  leftAsItWas?: () => void;
 }
 
 /**
@@ -30,7 +32,7 @@ export function useVaultCreateFlow(
 ) {
   const [creating, setCreating] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const { starterFailed } = report;
+  const { starterFailed, leftAsItWas } = report;
 
   const handleCreate = useCallback(async (chosen: StarterShape | null = null) => {
     setActionError(null);
@@ -46,11 +48,11 @@ export function useVaultCreateFlow(
          */
         if (starterFailed) starterFailed(result.starterError);
         else setActionError(failureCodeOf(result.starterError) ?? '');
-      }
+      } else if (result.starterWritten === 0) leftAsItWas?.();
     } finally {
       setCreating(false);
     }
-  }, [vault, starterLocale, starterFailed]);
+  }, [vault, starterLocale, starterFailed, leftAsItWas]);
 
   return {
     handleCreate,

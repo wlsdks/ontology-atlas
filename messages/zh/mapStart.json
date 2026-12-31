@@ -13,8 +13,8 @@
   "byHand": "不用智能体，自己创建",
   "openDocuments": "打开文档",
   "openConversation": "打开对话",
-  "organizationAsk": "是客户组织的文档吗？",
-  "organizationUse": "用作组织文件夹",
+  "organizationAsk": "是客户的文档吗？",
+  "organizationUse": "用作 FDE 文件夹",
   "checking": "正在检查智能体…",
   "connecting": "正在连接 {agent}…",
   "queued": "智能体完成当前工作后就会开始。",
@@ -61,6 +61,6 @@
     "action": "创建项目",
     "chooseFolder": "选择代码文件夹"
   },
-  "organizationFailed": "未能将其设为组织文件夹。请检查该文件夹是否可写入。",
+  "organizationFailed": "未能将其设为 FDE 文件夹。请检查该文件夹是否可写入。",
   "unknownProvider": "它使用的 AI 服务"
 }

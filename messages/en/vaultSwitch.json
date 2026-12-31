@@ -92,6 +92,7 @@
     "homeBusy": "Creating…",
     "scaffolding": "Writing starter structure…",
     "homeToast": "Created at {path}: your coding agent can see this folder too.",
+    "leftAsItWas": "This folder already holds documents, so it opened as it was and nothing was created.",
     "codeFailed": "Could not open the code folder. Try again.",
     "starterFailed": "The folder opened, but its starter files could not be written. Add them from Settings › Ontology folder.",
     "failed": "Could not open the folder. Try again.",

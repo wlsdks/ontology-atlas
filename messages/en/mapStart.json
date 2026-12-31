@@ -13,8 +13,8 @@
   "byHand": "Build it yourself",
   "openDocuments": "Open documents",
   "openConversation": "Open the conversation",
-  "organizationAsk": "From a customer organization?",
-  "organizationUse": "Use as an organization folder",
+  "organizationAsk": "Are these a customer's documents?",
+  "organizationUse": "Use as an FDE folder",
   "checking": "Checking for agents…",
   "connecting": "Connecting to {agent}…",
   "queued": "Starts when the agent finishes what it is doing.",
@@ -61,6 +61,6 @@
     "action": "Create project",
     "chooseFolder": "Choose code folder"
   },
-  "organizationFailed": "The folder could not be made an organization folder. Check that it can be written to.",
+  "organizationFailed": "The folder could not be made an FDE folder. Check that it can be written to.",
   "unknownProvider": "the AI service it uses"
 }

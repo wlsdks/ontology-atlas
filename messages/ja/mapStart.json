@@ -13,8 +13,8 @@
   "byHand": "エージェントなしで作る",
   "openDocuments": "文書を開く",
   "openConversation": "会話を開く",
-  "organizationAsk": "顧客組織の文書ですか？",
-  "organizationUse": "組織フォルダとして使う",
+  "organizationAsk": "顧客先の文書ですか？",
+  "organizationUse": "FDEフォルダとして使う",
   "checking": "エージェントを確認中…",
   "connecting": "{agent}に接続中…",
   "queued": "エージェントの今の作業が終わりしだい始めます。",
@@ -61,6 +61,6 @@
     "action": "プロジェクトを作成",
     "chooseFolder": "コードフォルダを選ぶ"
   },
-  "organizationFailed": "組織フォルダにできませんでした。フォルダに書き込めるか確認してください。",
+  "organizationFailed": "FDEフォルダにできませんでした。フォルダに書き込めるか確認してください。",
   "unknownProvider": "利用中のAIサービス"
 }
