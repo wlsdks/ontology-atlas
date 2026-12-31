@@ -174,10 +174,11 @@ test("a page with room for one thing opens the ticket and not the list, and one 
   await expect(opened(page)).toBeVisible();
   await expect(page.getByTestId("tickets-list")).toBeHidden();
   await expect(page.locator("#main")).toBeFocused();
-  await page.setViewportSize({ width: 820, height: 520 });
+  await page.setViewportSize({ width: 820, height: 420 });
   await tab(page, "relations").click();
   await groupRow(page, "Speed").click();
-  await expect(page.getByTestId("tickets-relations-page").getByRole("heading", { level: 2 })).toBeInViewport({ ratio: 1 });
+  const topOf = (id: string) => page.getByTestId(id).evaluate((element) => element.getBoundingClientRect().top);
+  await expect.poll(async () => Math.round((await topOf("tickets-relations-page")) - (await topOf("tickets-relations")))).toBe(0);
 });
 
 test("without a ticket there are no tabs, also while the first one is written", async ({ page }) => {
