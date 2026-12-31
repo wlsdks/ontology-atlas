@@ -1050,6 +1050,7 @@
       "open": "Open",
       "leftPoints": "{count, number} open",
       "openPoints": "Open points",
+      "branchInGit": "See {branch} in Git",
       "ticket": "Ticket {ticket}",
       "more": "Show {count, number} more"
     },

@@ -1050,6 +1050,7 @@
       "open": "打开",
       "leftPoints": "剩余 {count, number} 项",
       "openPoints": "剩余项",
+      "branchInGit": "在 Git 中查看 {branch}",
       "ticket": "工单 {ticket}",
       "more": "再显示 {count, number} 项"
     },

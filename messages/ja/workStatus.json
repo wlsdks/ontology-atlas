@@ -1050,6 +1050,7 @@
       "open": "開く",
       "leftPoints": "残り{count, number}件",
       "openPoints": "残り項目",
+      "branchInGit": "Gitで{branch}を見る",
       "ticket": "チケット{ticket}",
       "more": "あと{count, number}件を表示"
     },

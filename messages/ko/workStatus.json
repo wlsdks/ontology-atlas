@@ -1050,6 +1050,7 @@
       "open": "열기",
       "leftPoints": "남은 항목 {count, number}",
       "openPoints": "남은 항목",
+      "branchInGit": "Git에서 {branch} 브랜치 보기",
       "ticket": "티켓 {ticket}",
       "more": "{count, number}개 더 보기"
     },

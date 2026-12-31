@@ -275,7 +275,9 @@ on the right, under
 - **Write a ticket at the start.** A switch in Settings › New task, on at first, has a start write a ticket
   with the person's own words before the agent opens. A branch with an open ticket goes on with that one; a greeting, or
   no words, makes none. The agent adds what it may change and when it is done. Without it the task starts all the same.
-  Beside the branch in the title bar an opened task shows its ticket's number, which leads to it in Tickets, where
+  The branch in the title bar opens it in Git, where Git shows the repository Work reads: the open folder's. For a code folder
+  of another repository, one chosen here, or a task whose worktree is not listed, it is words alone.
+  Beside the branch an opened task shows its ticket's number, which leads to it in Tickets, where
   the task belongs to the repository Tickets shows.
 - **What is left to do.** On top stands the same card as beside an agent in another terminal, for the task's own worktree, in the open project: while it rests, by the same mark as its row, the
   next step and a sentence to copy. While the agent works, and with nothing left, there is no card.
