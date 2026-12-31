@@ -47,10 +47,10 @@ export function useRelationWords(words: TicketWords, told: OutsideScopeTold | nu
     nameOf,
     workSaid,
     /** The same for the opened line, with its ticket drawn by `ticket`. */
-    sinceRich: ({ from, work }: ScopeLine, ticket: (chunks: ReactNode) => ReactNode): ReactNode => {
+    sinceRich: ({ to, work }: ScopeLine, ticket: (chunks: ReactNode) => ReactNode): ReactNode => {
       if (work.kind !== 'since') return null;
       const drawn = { ticket: work.ticket, press: ticket };
-      return work.of === 0 ? t.rich('sinceNone', { ...drawn, a: inSentence(nameOf(from)) }) : t.rich('since', { ...drawn, k: work.changed, n: work.of });
+      return work.of === 0 ? t.rich('sinceNone', drawn) : t.rich('sinceSaid', { ...drawn, b: inSentence(nameOf(to)), k: work.changed, n: work.of });
     },
     /** For a row or a box, which may cut it. */
     shortOf: (place: PartPlace): PlaceNamed => ({ ...nameOf(place), short: shortNames.get(keyOf(place)) }),

@@ -27,7 +27,7 @@ export function OpenedLine({ line, root, map, hasMap, tickets, names, onOpen, on
       <BeforeTickets tickets={tickets} isWaitSaid={isWaitSaid} />
       {read && !isWaitSaid ? (
         <>
-          <h3 className={cn(HEAD_IN_OPENED, 'mb-1.5 mt-5')}>{read.widened > 0 ? t('widened', { n: read.widened }) : t('widenedNone')}</h3>
+          <h3 className={cn(HEAD_IN_OPENED, 'mb-1.5 mt-5')}>{read.widened > 0 ? t('widened', { n: read.widened, k: read.changed }) : t('widenedNone', { k: read.changed })}</h3>
           <Reasons reasons={read.reasons} names={names} onOpen={onOpen} />
           <TicketsBehind rows={read.rows} count={read.changed} hasMore={read.hasMore} names={names} onOpen={onOpen} onMore={readMore} />
         </>

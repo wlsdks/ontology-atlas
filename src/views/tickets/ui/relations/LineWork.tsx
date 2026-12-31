@@ -35,6 +35,7 @@ interface LineWorkProps {
 export function LineWork(props: LineWorkProps) {
   const { line, root, hasMap, names, onOpen, onWritten } = props;
   const { work } = line;
+  const t = useTranslations('tickets.relations');
   const focus = useFocusIntent();
   const [act, setAct] = useArrivalMemory<LineAct | null>(`tickets:line-act:${root}:${line.key}`, null);
   /** Written here, and not told of the line yet. */
@@ -48,7 +49,8 @@ export function LineWork(props: LineWorkProps) {
   return (
     <>
       {number === null ? null : (
-        <p className="mt-3 flex h-9 items-center text-body-lg leading-body-lg">
+        <p className="mt-3 flex min-h-9 flex-wrap items-center gap-x-2 text-body-lg leading-body-lg">
+          <span className={cn('text-body', TERTIARY)}>{t('itsTicket')}</span>
           <TextPress ref={focus.target('ticket')} data-testid="tickets-line-ticket" className="gap-2 text-body-lg leading-body-lg tabular-nums" onClick={() => onOpen(number)}>
             {number} <Standing standing={work.kind === 'on-it' ? standingOf(work.row) : 'not-begun'} />
           </TextPress>
@@ -57,6 +59,7 @@ export function LineWork(props: LineWorkProps) {
       {work.kind === 'since' ? <Since {...props} ticket={work.ticket} /> : null}
       {acts.length > 0 ? (
         <div className="mt-3 flex min-h-9 flex-wrap items-center gap-2" data-testid="tickets-line-acts">
+          <span className={cn('text-body', TERTIARY)}>{t('asTicket')}</span>
           {acts.map((each) => (
             <ActButton key={each} act={each} isChosen={each === chosen} buttonRef={focus.target(each)} onPress={() => setAct(each === chosen ? null : each)} />
           ))}

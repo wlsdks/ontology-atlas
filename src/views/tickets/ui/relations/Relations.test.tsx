@@ -194,7 +194,7 @@ describe('what is opened', () => {
       fireEvent.click(row());
       expect(await screen.findByRole('heading', { level: 2, name: /^49 of the 62/ })).toBeTruthy();
       expect(router.state.location.search).toEqual({ line: 'capabilities/cart>capabilities/stock-reservation' });
-      await waitFor(() => expect(tab().textContent).toContain('4 of them widened'));
+      await waitFor(() => expect(tab().textContent).toContain('4 of the 49 widened their scopes'));
       close();
       await waitFor(() => expect(row().getAttribute('aria-pressed')).toBe('false'));
       expect(router.state.location.search).toEqual({});
