@@ -4,7 +4,6 @@ import { useTranslations } from 'use-intl';
 
 import type { RecheckReadingOfAgent } from '@/features/library-rounds';
 import { cn } from '@/shared/lib/cn';
-import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { RowDisclosure } from '@/shared/ui/controls/row-disclosure';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 import { useConceptName } from './use-concept-name';
@@ -12,20 +11,20 @@ import { useConceptName } from './use-concept-name';
 const FOCUS = 'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--color-indigo-focus-ring)]';
 
 /** What the agent found no fault with, folded under the questions, for whoever wants to look for themselves. */
-export function ConfirmedList({ confirmed, chosen, memoryKey, onChoose }: {
+export function ConfirmedList({ confirmed, chosen, isOpen, onOpen, onChoose }: {
   confirmed: readonly RecheckReadingOfAgent[];
   /** The slug on screen. */
   chosen: string | null;
-  memoryKey: string;
+  isOpen: boolean;
+  onOpen: (isOpen: boolean) => void;
   onChoose: (slug: string) => void;
 }) {
   const t = useTranslations('changeBriefing.review.confirmed');
   const nameOf = useConceptName();
   const id = useId();
-  const [isOpen, setOpen] = useArrivalMemory(memoryKey, false);
   if (confirmed.length === 0) return null;
   return <section data-testid="review-confirmed" className="mt-4 pb-4">
-    <button type="button" aria-expanded={isOpen} aria-controls={id} onClick={() => setOpen(!isOpen)} className={cn('flex h-9 w-full items-center gap-2 rounded-card px-3 text-left text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)] transition-colors hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)]', FOCUS)}>
+    <button type="button" aria-expanded={isOpen} aria-controls={id} onClick={() => onOpen(!isOpen)} className={cn('flex h-9 w-full items-center gap-2 rounded-card px-3 text-left text-body font-[var(--font-weight-emphasis)] text-[color:var(--color-text-secondary)] transition-colors hover:bg-[color:var(--color-overlay-2)] hover:text-[color:var(--color-text-primary)]', FOCUS)}>
       <span className="min-w-0 truncate">{t('title')}</span>
       <span className="font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{confirmed.length}</span>
       <ChevronRight size={ICON_SIZE.sm} aria-hidden className={cn('ml-auto flex-none transition-transform', isOpen && 'rotate-90')} />

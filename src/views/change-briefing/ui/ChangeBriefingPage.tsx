@@ -64,7 +64,7 @@ import { useCorrectedRows } from '../model/use-corrections';
 import { useRecheckBoard } from '../model/use-recheck-board';
 import { useAgentReadings } from '../model/use-agent-readings';
 import { useReviewQueue } from '../model/use-review-queue';
-import { asksNow } from './recheck/asks-now';
+import { fillsPage } from './recheck/asks-now';
 import { ChangeDigest, EmptyDigest, type DigestSelection } from './digest/ChangeDigest';
 import { PublicPullInventory } from './PublicPullInventory';
 import { NoCommitsStage } from './NoCommitsStage';
@@ -164,7 +164,9 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
   const listRead = !recheck.reading && !board.readingCauses && agent.isRead;
   const queue = useReviewQueue(board, listRead, agent);
   const askedConcepts = useMemo(() => new Set(queue.heaps.flatMap(({ questions }) => questions.map(({ key }) => key))), [queue.heaps]);
-  const recheckTab = useRecheckTabLabel(recheck, board.triage.total - (queue.heaps.find(({ name }) => name === 'unread')?.questions.length ?? 0));
+  // What an agent is still to read does not wait for the person yet.
+  const stillToRead = agent.handover === null ? 0 : (queue.heaps.find(({ name }) => name === 'unread')?.questions.length ?? 0);
+  const recheckTab = useRecheckTabLabel(recheck, board.triage.total - stillToRead);
   /*
    * The page opens on To review (decision 11505f44); Merged is the evidence behind it, two tabs over.
    * With no tab chosen and nothing to ask there, it opens on Merged, which begins with the last work
@@ -575,8 +577,8 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
     queue.choose(id);
     chooseTab('recheck');
   };
-  /* With a question, its list and its document fill the page and each scrolls on its own. */
-  const isAsking = showsRecheck && !isOpening && asksNow(recheck, board, queue);
+  /* Its list and what is chosen there fill the page, and each scrolls on its own. */
+  const isAsking = showsRecheck && !isOpening && fillsPage(recheck, board, queue, agent);
   const listButton = isAsking ? <PageListButton list={questionList} controls={questionListId} name="waiting" count={queue.listed.length} /> : undefined;
   const settingsButton = <IconButton label={git('briefingSettings')} data-testid="briefing-settings" onClick={event => { event.currentTarget.focus({ preventScroll: true }); setSettingsOpen(true); }}>
     <Settings2 size={16} aria-hidden />

@@ -134,7 +134,7 @@ export function AutomationScheduleRow({ round, runner, selected, tabbable, onSel
         </div>
       </div>
       {mapCheck ? <RowStrip><MapCheckStatus row={mapCheck} /></RowStrip> : null}
-      {notHere && round.kind === 'recheck' ? (
+      {notHere && round.kind === 'recheck' && !runner.changedSinceAllowed.has(round.id) ? (
         <RowStrip testId="automation-recheck-off-here">
           {/* A folder cannot hand this Mac a schedule that commits, so there is no Allow here. */}
           <p id={allowSentenceId} role="status" className="break-words text-body text-[color:var(--color-status-warning)]">{t('recheck.offHere')}</p>

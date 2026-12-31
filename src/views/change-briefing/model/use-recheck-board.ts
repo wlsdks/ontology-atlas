@@ -17,6 +17,7 @@ import { canMarkStillTrue, changesBehind, commitsBehind, rowKey, rowScope, rowSt
 import { detailOf, documentPath, settleStillTrue, undoStillTrue, type SettleBridge } from './recheck-settle';
 import { useTurnWait } from '@/shared/lib/git/repository/turn-wait';
 import { useRecheckDesk, type BoardNotice, type DeskState, type PressPlace, type RecheckDesk, type StandingRow } from './recheck-desk';
+import { forgetOwnWords } from './own-words';
 import { forgetCorrection } from './use-corrections';
 import { domainTitles } from './use-change-digest';
 import { useStaleNotes } from './use-stale-notes';
@@ -54,7 +55,7 @@ export interface RecheckBoard {
   canWrite: boolean;
   /** Why Git would refuse a mark now, asked before any press: the remote's default branch is checked out, or Git cannot commit. */
   hold: RecheckGitState['hold'];
-  /** Where marks go while the default branch is checked out, and how many documents are answered there. */
+  /** Where marks go while the default branch is checked out, and the documents answered there. */
   aside: NonNullable<RecheckGitState['aside']> | null;
   /** The documents, by slug, with an edit Git has not committed: a mark cannot be committed beside it. */
   uncommitted: ReadonlySet<string>;
@@ -357,7 +358,10 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
       if (outcome.kind === 'settled') {
         const listed = rowsBy(outcome.press.rows.map((row) => row.key));
         const press = { ...outcome.press, names: listed.map((row) => row.name), rewritten: named(outcome.rewritten), diskDiffers: named(outcome.diskDiffers), listed, scope, place, isCorrected: edits !== undefined };
-        for (const row of listed) forgetCorrection(rootPath, row.docSlug!);
+        for (const row of listed) {
+          forgetCorrection(rootPath, row.docSlug!);
+          forgetOwnWords(rootPath, row.docSlug!);
+        }
         lookAtGitAgain();
         const answered = new Set(listed.map(rowScope));
         desk.change((now) => ({
@@ -372,6 +376,7 @@ export function useRecheckBoard(recheck: Recheck, reviews: ReturnType<typeof use
         tell(desk, scope, outcome.edited.length + unread.length > 0 ? { kind: 'edited', keys: outcome.edited, unread } : null);
         if (outcome.uncommitted.length > 0) setUncommitted((before) => new Set([...before, ...rowsBy(outcome.uncommitted).map((row) => row.docSlug!)]));
         for (const kind of ['uncommitted', 'unmarkable'] as const) for (const row of rowsBy(outcome[kind])) tell(desk, rowScope(row), { kind, name: row.name });
+        for (const row of rowsBy(outcome.awaitsMerge)) tell(desk, rowScope(row), { kind: 'awaits-merge', name: row.name });
         for (const row of rowsBy(outcome.moved)) tell(desk, rowScope(row), { kind: 'code-moved', name: row.name });
         if (outcome.offBranch.length > 0) tell(desk, scope, { kind: 'head-moved' });
         const fellBehind = new Set(rowsBy([...outcome.moved, ...outcome.offBranch, ...outcome.edited]).map(rowStand));

@@ -26,12 +26,13 @@ const HOW_IT_IS_DECIDED = ["## How it is decided", "", ...Array.from({ length: 1
 const documentOf = ([slug, title, first, second, bullet]: (typeof CONCEPTS)[number]) =>
   ["---", "kind: capability", `title: ${title}`, "domain: domains/billing", `path: src/${slug}.ts`, "---", "", `${first} ${second} (\`src/${slug}.ts:L1-L3\`)`, "", ...(slug === "refund" ? HOW_IT_IS_DECIDED : []), "## Includes", "", bullet, ""].join("\n");
 
+const SENT_ONCE = "A refund is sent once, and a second request for the same payment gets the first answer again.";
 const REPLACEMENT = "- A refund over 200 needs a second person.";
 
 function answerTo(brief: string): string {
   const slugs = [...brief.matchAll(/^## Concept \d+: (\S+)$/gm)].map(([, slug]) => slug!);
   const answers = slugs.map((slug) => {
-    if (slug === "capabilities/refund") return { slug, verdict: "outdated", reason: "The limit in src/refund.ts went from 500 to 200.", edits: [{ passage: "- A refund over 500 needs a second person.", replacement: REPLACEMENT }] };
+    if (slug === "capabilities/refund") return { slug, verdict: "outdated", reason: "The limit in src/refund.ts went from 500 to 200.", edits: [{ passage: "A refund is sent once, and a second request for the same payment is refused.", replacement: SENT_ONCE }, { passage: "- A refund over 500 needs a second person.", replacement: REPLACEMENT }] };
     if (slug === "capabilities/invoice") return { slug, verdict: "outdated", reason: "src/invoice.ts now sends it in a nightly run.", edits: [{ passage: "It goes out by email within a minute.", replacement: "It always goes out by email in the nightly run." }] };
     if (slug === "capabilities/retry") return { slug, verdict: "unsure", reason: "The times are read from a setting that is not in this repository.", passage: "The first try comes after an hour, the next after a day." };
     return { slug, verdict: "accurate", reason: "The change only renames a helper this description does not name." };
@@ -72,6 +73,7 @@ const readsAll = (brief: string) => (isSecondRead(brief) ? secondRead(brief) : a
 
 async function capture(page: Page, testInfo: TestInfo, name: string) {
   await waitForPageSettled(page);
+  await expect(page.locator('[data-testid="review-answers"] [aria-disabled="true"]'), "the list has stood long enough to be pressed").toHaveCount(0);
   const path = testInfo.outputPath(`${name}.png`);
   await page.screenshot({ path });
   await testInfo.attach(name, { path, contentType: "image/png" });
@@ -103,6 +105,10 @@ for (const locale of FIT_LOCALES) {
     expect(talks.asked, "ten documents a run, and each run's corrections read once more").toHaveLength(4);
     expect(await fileOf(page, "capabilities/refund.md"), "the agent changes no sentence").toContain("over 500");
     await capture(page, testInfo, `${locale}-2-after`);
+    for (const [width, height] of [[1920, 1050], [2400, 1300]]) {
+      await page.setViewportSize({ width: width!, height: height! });
+      await capture(page, testInfo, `${locale}-2-after-${width}`);
+    }
     await expectToFit(page, '[data-testid="recheck-section"]', `what an agent left in ${locale}`);
   });
 }
@@ -113,8 +119,15 @@ test("a correction goes into the document on a press, and a doubted one gives wa
   await page.getByTestId("review-handover-start").click();
   await expect(heap(page, "wrong")).toContainText("2", { timeout: 30_000 });
   await page.getByTestId("review-row").filter({ hasText: "Give money back" }).click();
-  await expect(page.getByTestId("review-question").locator("ins")).toContainText("200");
-  await expect(page.getByTestId("review-question").locator("ins"), "a long document opens at the words that would change").toBeInViewport();
+  const edited = page.getByTestId("review-question").locator("[data-edited]");
+  await expect(edited).toHaveCount(2);
+  await expect(page.getByTestId("review-evidence")).toHaveText(t("reading.wrong", { agent: "Claude Code", count: 2 }));
+  await expect(edited.first(), "a long document opens at the first words that would change").toBeInViewport();
+  await expect(edited.last(), "the second place is out of view, so a press leads to it").not.toBeInViewport();
+  await page.getByTestId("review-next-edit").click();
+  await expect(edited.last()).toBeInViewport();
+  await expect(page.getByTestId("review-accept")).toHaveText(t("correction.accept", { count: 2 }));
+  await capture(page, testInfo, "3-two-places");
   const before = (await recheckCommits(page)).length;
   await page.getByTestId("review-accept").click();
   await expect(page.getByTestId("recheck-settled").getByRole("status")).toHaveText(t("correction.done", { concept: "Give money back" }));
@@ -128,7 +141,20 @@ test("a correction goes into the document on a press, and a doubted one gives wa
   await page.getByTestId("review-row").filter({ hasText: "Send an invoice" }).click();
   await expect(page.getByTestId("review-doubt")).toContainText("urgent invoice");
   await expect(page.getByTestId("review-accept")).toHaveCount(0);
+  await expect(page.getByTestId("review-question").locator("ins[data-withheld]").first(), "no press writes these words").toBeVisible();
   await capture(page, testInfo, "3-doubted");
+
+  await page.getByTestId("review-wrong").click();
+  const field = page.getByTestId("review-own-words").getByRole("textbox");
+  await field.fill("An urgent one goes out at once, any other in the nightly run.");
+  await expect(page.getByTestId("review-still-right"), "no other answer stands beside the words being written").toHaveCount(0);
+  await capture(page, testInfo, "3-own-words");
+  await visitInApp(page, "/en/git/");
+  await visitInApp(page, "/en/changes/");
+  await page.getByTestId("review-row").filter({ hasText: "Send an invoice" }).click();
+  await expect(field, "what was typed waits").toHaveValue("An urgent one goes out at once, any other in the nightly run.");
+  await page.getByTestId("review-own-save").click();
+  await expect.poll(() => fileOf(page, "capabilities/invoice.md")).toContain("An urgent one goes out at once");
   await page.getByTestId("review-row").filter({ hasText: "Try a failed payment again" }).click();
   await capture(page, testInfo, "4-unsure");
 });
@@ -140,6 +166,7 @@ test("what is right stays to be looked at, and Undo makes it a question again", 
   await page.getByTestId("review-confirmed").getByRole("button").first().click();
   await page.getByTestId("review-confirmed-row").filter({ hasText: "Keep the basket" }).click();
   await expect(page.getByTestId("review-confirmed-pane")).toContainText("only renames a helper");
+  await expect(page.getByTestId("review-confirmed-pane").getByTestId("recheck-changes"), "the change it was read against stands beside it").toContainText("reserve()");
   await capture(page, testInfo, "5-confirmed");
   await page.getByTestId("review-confirmed-undo").click();
   await expect(page.getByTestId("review-row").filter({ hasText: "Keep the basket" })).toBeVisible();
@@ -161,7 +188,7 @@ test("a person answers while the agent reads, leaves, comes back and stops it", 
   await expect(page.getByTestId("review-handover")).toHaveAttribute("data-state", "reading");
   await page.getByTestId("review-handover-stop").click();
   await expect(page.getByTestId("review-handover")).toHaveAttribute("data-state", "stopped", { timeout: 30_000 });
-  await expect(heap(page, "unread"), "what the agent will not read any more waits for the person again").toHaveCount(0);
+  await expect(heap(page, "unread"), "what no agent has read keeps its name").toContainText("3");
   await expect(page.getByTestId("changes-tab-recheck")).toContainText("4");
   await capture(page, testInfo, "7-stopped");
   expect(talks.working).toBeUndefined();
@@ -172,7 +199,42 @@ test("with main checked out the answers wait on a branch of their own", async ({
   await page.getByTestId("review-handover-start").click();
   await expect(page.getByTestId("review-aside")).toContainText("11", { timeout: 30_000 });
   expect(await fileOf(page, "capabilities/basket.md"), "the checkout stays as it was").not.toContain("evidence_checked");
+  await expect(page.getByTestId("review-aside")).toContainText("atlas/recheck");
   await capture(page, testInfo, "8-aside");
+
+  await page.getByTestId("review-row").filter({ hasText: "Give money back" }).click();
+  await page.getByTestId("review-accept").click();
+  await expect(page.getByTestId("review-aside")).toContainText("12");
+  expect(await fileOf(page, "capabilities/refund.md"), "a correction too waits for the merge").toContain("over 500");
+});
+
+test("when nothing is wrong, the page says who read it and leads to what was read", async ({ page }, testInfo) => {
+  const allRight = (brief: string) => `\`\`\`json\n${JSON.stringify({ answers: [...brief.matchAll(/^## Concept \d+: (\S+)$/gm)].map(([, slug]) => ({ slug, verdict: "accurate", reason: "The change only renames a helper this description does not name." })) })}\n\`\`\``;
+  await openReview(page, "en", allRight);
+  const list = page.getByTestId("review-list");
+  const at = (await list.boundingBox())!.x;
+  await page.getByTestId("review-handover-start").click();
+  await expect(page.getByTestId("review-nothing-left")).toContainText("Claude Code found nothing this change made wrong in 14 descriptions", { timeout: 30_000 });
+  expect((await list.boundingBox())!.x, "the list stays where it was").toBe(at);
+  await capture(page, testInfo, "11-all-right");
+  await page.getByTestId("review-confirmed-look").click();
+  await expect(page.getByTestId("review-confirmed-row")).toHaveCount(14);
+  await expect(page.getByTestId("review-confirmed-pane")).toBeVisible();
+});
+
+test("a narrow pane keeps the reason, the words that would change and the code together", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1200, height: 1050 });
+  await openReview(page, "en", readsAll);
+  await page.getByTestId("review-handover-start").click();
+  await expect(heap(page, "wrong")).toBeVisible({ timeout: 30_000 });
+  await page.getByTestId("review-row").filter({ hasText: "Give money back" }).click();
+  await expect(page.getByTestId("review-asked")).toBeInViewport();
+  await expect(page.getByTestId("review-question").locator("[data-edited]")).toHaveCount(2);
+  for (const edited of await page.getByTestId("review-question").locator("[data-edited]").all()) await expect(edited).toBeInViewport();
+  await expect(page.getByTestId("review-code")).toBeInViewport();
+  await capture(page, testInfo, "12-narrow");
+  await page.getByTestId("review-whole-text").click();
+  await expect(page.getByText("Step 12 asks")).toBeVisible();
 });
 
 test("the hand-over fits the smallest window", async ({ page }, testInfo) => {

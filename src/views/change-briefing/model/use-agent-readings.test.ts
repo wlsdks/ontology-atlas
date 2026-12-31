@@ -22,11 +22,11 @@ describe('standingReadings', () => {
     expect(standingReadings(passes, notes(), NOW).byDocument.size).toBe(0);
   });
 
-  it('lists what the last handover confirmed, while nothing asks about it again', () => {
+  it('lists what every handover of the last days confirmed, while nothing asks about it again', () => {
     const passes = [run('old-1', [concept('ship', 'accurate')]), run('new-1', [concept('pay', 'accurate')]), run('new-2', [concept('fee', 'accurate'), concept('gift', 'outdated')])];
     const slugs = (stale: ReturnType<typeof notes>, now = NOW) => standingReadings(passes, stale, now).confirmed.map(({ concept: { slug } }) => slug);
-    expect(slugs(notes())).toEqual(['pay', 'fee']);
-    expect(slugs(notes(note('pay')))).toEqual(['fee']);
+    expect(slugs(notes())).toEqual(['ship', 'pay', 'fee']);
+    expect(slugs(notes(note('pay')))).toEqual(['ship', 'fee']);
     expect(slugs(notes(), NOW + 7 * DAY_MS)).toEqual([]);
   });
 
@@ -39,5 +39,17 @@ describe('standingReadings', () => {
     const failed = run('a-2', [], { outcome: 'failed' });
     expect(standingReadings([run('a-1', []), failed], notes(), NOW).cutShort?.id).toBe('a-2');
     expect(standingReadings([failed, run('b-1', [])], notes(), NOW).cutShort).toBeNull();
+  });
+
+  it('tells of one stopped while a second agent read, and of one that passed a document over', () => {
+    const passedOver = run('a-1', [], { recheck: { concepts: [], skippedUncommitted: 1 } });
+    for (const last of [run('a-1', [], { note: 'stopped' }), passedOver]) {
+      expect(standingReadings([last], notes(), NOW)).toMatchObject({ cutShort: { id: 'a-1' }, leavesUnread: true });
+    }
+  });
+
+  it('keeps the unread apart while its last run left some waiting', () => {
+    const waiting = (count: number) => standingReadings([run('a-1', [], { recheck: { concepts: [], waiting: count } })], notes(), NOW).leavesUnread;
+    expect([waiting(3), waiting(0)]).toEqual([true, false]);
   });
 });

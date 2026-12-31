@@ -21,6 +21,8 @@ export interface TakenConcept {
   text: string;
   files: readonly { path: string; cut: boolean }[];
   basis: string;
+  source: string | null;
+  comparedFrom: string | null;
   /** The files of its own repository the agent read. */
   read: ReadonlySet<string>;
 }
@@ -99,7 +101,7 @@ export async function applyRecheckReply({
   return { marks, concepts, corrections, ignored };
 
   async function settle(concept: TakenConcept): Promise<RecheckConcept> {
-    const base = { slug: concept.slug, path: concept.path, files: concept.files.map((file) => file.path), basis: concept.basis };
+    const base = { slug: concept.slug, path: concept.path, files: concept.files.map((file) => file.path), basis: concept.basis, ...(concept.source === null ? {} : { source: concept.source }), ...(concept.comparedFrom === null ? {} : { comparedFrom: concept.comparedFrom }) };
     const answer = bySlug.get(concept.slug);
     if (!answer) return { ...base, outcome: 'left', leftReason: 'no-answer' };
     if (answer.verdict === 'outdated') {

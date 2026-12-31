@@ -31,6 +31,7 @@ export type { AnalysisCaptureContext, AnalysisSaveState } from './model/analysis
 export { useAnalysisCapture } from './model/analysis-capture/use-analysis-capture';
 export { TURN_SILENCE_LIMIT_MS, turnLiveness } from "./model/turn-liveness";
 export { isPlainStartFailure, openRefusalOf, readTalkTrouble } from "./model/trouble/talk-trouble";
+export { useUnseenFailure } from "./model/trouble/use-unseen-failure";
 export { failedRequest } from "./model/trouble/failed-request";
 export type { FailedRequest } from "./model/trouble/failed-request";
 export { slashQuery } from "./model/session-choices/slash-commands";

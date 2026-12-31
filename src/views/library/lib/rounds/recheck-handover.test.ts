@@ -25,7 +25,7 @@ function handed(...results: (RecheckPassResult | Error)[]) {
     isStopped: () => false,
     onProgress: vi.fn(),
   };
-  return { ports, recorded, parked, run: (over: Partial<HandoverPorts> = {}) => runHandover({ ...ports, ...over }, { id: "h", name: "Review", answered: new Map([["before", "b"]]) }) };
+  return { ports, recorded, parked, run: (over: Partial<HandoverPorts> = {}) => runHandover({ ...ports, ...over }, { id: "h", name: "Review", settled: new Map([["before", "b"]]) }) };
 }
 
 describe("runHandover", () => {

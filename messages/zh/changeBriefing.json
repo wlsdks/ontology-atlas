@@ -93,7 +93,7 @@
     "seeMerged": "查看已合并的变更",
     "documentSays": "文档的说法",
     "holdGit": "现在无法保存。{reason}",
-    "heldBranch": "未标记：{branch} 是远程的默认分支，Atlas 只在工作分支上提交标记。",
+    "heldBranch": "期间分支切换到了 {branch}，因此没有保存。请再按一次。",
     "heldGit": "未标记。{reason}",
     "headMoved": "未标记：这期间仓库移到了另一个提交。请再按一次。",
     "refused": "未标记：Git 拒绝了提交（{detail}）。",
@@ -104,7 +104,7 @@
     "diskDiffers": "Git 提交期间 {names} 发生了变化，文件与提交的内容不一致。请打开文档确认。",
     "failed": "未标记（{detail}）。",
     "undoRefused": "未能撤销（{detail}）。请打开 Git，从历史中恢复文档。",
-    "undoHeldBranch": "未撤销：{branch} 是远程的默认分支，Atlas 只在工作分支上提交撤销。",
+    "undoHeldBranch": "未撤销。这个回答已合并到默认分支 {branch}。",
     "undoHeldGit": "未撤销。{reason}",
     "ledeGone": "有 {count, number} 个概念指向的代码文件找不到",
     "lookedIn": "Atlas 在这张地图所在的 Git 仓库 {folder} 中查找过。",
@@ -127,13 +127,15 @@
     "openInGit": "在 Git 中查看这份文档",
     "openInGitLabel": "在 Git 中查看 {concept} 的文档",
     "aside": {
-      "count": "已回答 {count, number} 份文档",
+      "count": "{count, number} 项检查尚未合并",
       "where": "为了不改动默认分支，已提交到 {branch} 分支。",
-      "ask": "请求合并",
+      "ask": "起草合并请求",
       "askTitle": "会起草一条按此仓库方式合并的请求。请阅读后自己发送。",
-      "prompt": "{branch} 分支上有对照代码检查 {count, number} 份本体文档的提交。请保持当前检出不变，按这个仓库接收变更的方式把它们合入默认分支。如果仓库使用 Pull request，请创建 PR 并告诉我链接。如果有冲突，请停下来问我。",
+      "prompt": "{branch} 分支上有对照代码检查 {count, number} 份本体文档的提交。{reworded, plural, =0 {} other {其中 # 份还修改了句子。}}请保持当前检出不变，按这个仓库接收变更的方式把它们合入默认分支。如果仓库使用 Pull request，请创建 PR 并告诉我链接。如果有冲突，请停下来问我。",
       "foreign": "{branch} 分支上有不是 Atlas 创建的提交，因此没有保存到那里。请重命名或合并该分支后再试。",
-      "open": "{branch} 分支已在工作树 {folder} 中打开，无法保存。请在那里切换到其他分支后再试。"
+      "open": "{branch} 分支已在工作树 {folder} 中打开，无法保存。请在那里切换到其他分支后再试。如果该文件夹已不存在，请运行 git worktree prune。",
+      "inTheWay": "存在名为 {other} 的分支时，Git 无法创建 {branch} 分支，因此没有保存。请重命名 {other} 分支后再试。",
+      "awaitsMerge": "修改后的句子在 {branch} 分支上等待合并，合并后即可回答。"
     }
   },
   "review": {
@@ -183,8 +185,6 @@
       "unsure": "无法判断",
       "unread": "尚未阅读"
     },
-    "notSure": "不确定，下一个问题",
-    "notSureShort": "不确定",
     "exampleReadOnly": "示例是只读的，无法保存答案。",
     "list": {
       "edited": "检查后有改动",
@@ -242,29 +242,33 @@
     },
     "nothingYet": "代理仍在阅读",
     "reading": {
-      "wrong": "代理建议按下面这样修改。",
-      "wrongNoEdit": "代理认为此说明已不正确，但没有指出要改的句子。",
-      "unsure": "代理无法确认此说明是否正确。"
+      "wrong": "{agent} 建议修改 {count, number} 处。",
+      "wrongNoEdit": "{agent} 认为此说明已不正确，但没有指出要改的句子。",
+      "unsure": "代理无法确认此说明是否正确。",
+      "doubted": "{agent} 建议按下面这样修改，但另一个代理找到了不成立的情况。",
+      "unchecked": "{agent} 建议按下面这样修改，但没有经过第二次检查。"
     },
     "correction": {
-      "accept": "就这样修改",
+      "accept": "{count, plural, =1 {就这样修改} other {# 处都这样修改}}",
       "acceptNote": "按绿色文字修改文档并提交。",
       "keep": "现在的说明是对的",
       "own": "自己修改",
       "ownNote": "改成你写的句子并提交。",
-      "doubted": "另一个代理对这句话有疑问",
-      "unchecked": "这句话没有经过第二次检查。请查看代码后自己修改。",
+      "unchecked": "请查看代码后自己修改。",
       "now": "现在的句子：{passage}",
       "field": "修改后的句子",
-      "save": "这样修改",
-      "done": "已修改“{concept}”文档并提交。"
+      "save": "按我写的保存",
+      "done": "已修改“{concept}”文档并提交。",
+      "asideNote": "提交到 {branch} 分支，合并后文档才会改变。",
+      "nextPlace": "查看下一处",
+      "close": "关闭"
     },
     "handover": {
       "title": "不必把 {count, number} 项都看完",
       "body": "代理先阅读，只留下需要修改和无法判断的内容。",
       "press": "先交给 {agent}",
       "again": "让 {agent} 继续",
-      "sends": "{count, number} 份说明和变更的代码会发送到 {agent} 所连接的服务。它不会改写句子。",
+      "sends": "{count, number} 份说明、变更的代码以及检查所需的代码会发送到 {agent} 所连接的服务。它不会改写句子；没有问题的文档会加上一行检查标记并提交。",
       "otherRuns": "计划“{name}”结束后即可交给代理。",
       "begins": "{agent} 已开始阅读",
       "progress": "已读 {read, number} 项，剩余 {left, number} 项",
@@ -279,24 +283,30 @@
         "hold": "无法保存检查结果，已停止",
         "unreadable": "无法读取代理的回答，已停止",
         "not-saved": "无法提交检查结果，已停止",
-        "failed": "代理未能完成"
-      }
+        "failed": "代理未能完成",
+        "uncommitted": "有些文档没有阅读"
+      },
+      "passedOver": "{count, number} 份文档有尚未提交的修改，没有阅读。请提交后再继续交给代理。"
     },
     "confirmed": {
       "title": "这次变更没有问题",
-      "kicker": "代理已对照变更的代码阅读",
       "noReason": "这次变更没有让任何句子出错",
-      "read": "对照的代码：{file}{count, plural, =1 {} other {（共 {count, number} 个文件）}}",
+      "read": "{agent} 已对照 {file}{count, plural, =1 {} other { 等 # 个文件}} 阅读。关于未变更代码的句子没有检查。",
       "undo": "撤销，我来看",
       "undoing": "正在撤销…",
-      "undoNote": "去掉检查标记，重新变为问题。关于这次未变更代码的句子没有检查。",
+      "undoNote": "去掉检查标记，重新变为问题。",
       "next": "下一个",
       "notUndone": {
         "busy": "其他运行结束后即可撤销。",
         "gone": "这次检查的提交不在当前分支上，无法撤销。",
         "changed": "文档在那之后有改动，因此保持原样。"
-      }
-    }
+      },
+      "merged": "这次检查已合并到默认分支，无法在这里撤销。如果你有不同看法，请打开文档修改。",
+      "all": "{agent} 读过的 {count, number} 份说明在这次变更中没有问题。",
+      "look": "看一看"
+    },
+    "next": "下一个",
+    "yesNoteAside": "把检查标记提交到 {branch} 分支，合并后写入文档。"
   },
   "intro": "按日期或版本汇总合并到 main 的代码变更，并显示它们涉及地图上的哪些能力。",
   "project": "项目",

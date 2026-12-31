@@ -3,6 +3,7 @@ import { useLocale, useTranslations } from 'use-intl';
 import { HistoryCutNote, type MapEvidenceAvailability } from '@/features/vault-ontology';
 import { useVaultSessionIdentityScope } from '@/entities/vault-session';
 import type { SchedulesRunnerValue } from '@/features/library-rounds';
+import { nameOfProgram } from '@/shared/lib/agent-chat/talk/talk-program';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
 import { cn } from '@/shared/lib/cn';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
@@ -23,7 +24,7 @@ import { AsideLine } from './agent/AsideLine';
 import { ConfirmedList } from './agent/ConfirmedList';
 import { ConfirmedPane } from './agent/ConfirmedPane';
 import { HandOverCard } from './agent/HandOverCard';
-import { asksNow, isListUnread, waitsForAgent } from './asks-now';
+import { fillsPage, isListUnread, waitsForAgent } from './asks-now';
 import { CheckGroupList } from './CheckGroupList';
 import { LeftOut, MapCheckFindings } from './MapCheckFindings';
 import { PressReceipts } from './PressReceipts';
@@ -69,6 +70,7 @@ export function RecheckSection({ reading, board, queue, agent, runner, addressed
   const beside = useReadBeside(queue.question, addressedRead);
   const askedKey = queue.question?.key;
   const [seen, setSeen] = useArrivalMemory<string | null>(`${folder}:review-confirmed`, null);
+  const [isConfirmedOpen, setConfirmedOpen] = useArrivalMemory(`${folder}:review-confirmed-open`, false);
   const { confirmed } = agent;
   const shown = confirmed.find(({ concept }) => concept.slug === seen) ?? null;
   /** The row of the question on screen returns to its own document. */
@@ -112,7 +114,7 @@ export function RecheckSection({ reading, board, queue, agent, runner, addressed
     </div> : null}
     <HistoryCutNote untold={untold} className="max-w-[72ch] text-body text-[color:var(--color-text-secondary)] [word-break:keep-all]" />
   </>;
-  if (asksNow(reading, board, queue) || confirmed.length > 0 || agent.handover) {
+  if (fillsPage(reading, board, queue, agent)) {
     const enter = () => {
       list.showContent();
       intent.focus(() => pane.current?.querySelector<HTMLElement>('[data-asked]'), { preventScroll: true });
@@ -123,8 +125,8 @@ export function RecheckSection({ reading, board, queue, agent, runner, addressed
         <div ref={listScroll} className="atlas-scroll-quiet min-h-0 flex-1 overflow-y-auto pt-3">
           {runner && board.canWrite ? <div className="px-1 pb-4 empty:hidden"><HandOverCard runner={runner} waiting={waitsForAgent(queue, board).length} hold={board.hold} cutShort={agent.cutShort} /></div> : null}
           <div className="space-y-4 px-3 pb-4 empty:hidden">{notices}</div>
-          <ReviewList queue={drawn} areaOf={board.areaOf} heightsKey={`${folder}:review-list`} onEnter={enter} />
-          <ConfirmedList confirmed={confirmed} chosen={shown?.concept.slug ?? null} memoryKey={`${folder}:review-confirmed-open`} onChoose={(slug) => {
+          <ReviewList queue={drawn} heightsKey={`${folder}:review-list`} onEnter={enter} />
+          <ConfirmedList confirmed={confirmed} chosen={shown?.concept.slug ?? null} isOpen={isConfirmedOpen} onOpen={setConfirmedOpen} onChoose={(slug) => {
             setSeen(slug);
             list.showContent();
           }} />
@@ -137,13 +139,17 @@ export function RecheckSection({ reading, board, queue, agent, runner, addressed
         <ReviewFoot availability={unmeasured === undefined ? null : availability as 'no-paths' | 'unreadable'} mapCheck={mapCheck} onOpenFolder={onOpenFolder} />
       </div>
       <Area ref={pane} left="fold" right="sheet" className={cn('flex-1', list.isShown && FOLDED_AWAY)}>
-        {shown && runner ? <ConfirmedPane key={shown.concept.slug} reading={shown} scrollKey={`${folder}:review-confirmed:${shown.concept.slug}`} onUndo={runner.undoRecheck} onUndone={listed.choose} onRead={setSeen}
+        {shown && runner ? <ConfirmedPane key={shown.concept.slug} reading={shown} aside={board.aside} scrollKey={`${folder}:review-confirmed:${shown.concept.slug}`} onUndo={runner.undoRecheck} onUndone={listed.choose} onRead={setSeen}
           onNext={confirmed.length > 1 ? () => setSeen(confirmed[(confirmed.indexOf(shown) + 1) % confirmed.length]!.concept.slug) : null} />
           : queue.question ? <QuestionPane queue={queue} board={board} beside={beside} />
           : <div data-testid="review-nothing-left" className="flex h-full flex-col justify-center gap-6 px-8">
-            <p className="text-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [word-break:keep-all]">{busy || agent.handover ? review('nothingYet') : t('allSettled')}</p>
+            <p className="text-display font-[var(--font-weight-strong)] text-[color:var(--color-text-primary)] [word-break:keep-all]">{busy || agent.handover ? review('nothingYet') : confirmed.length > 0 ? review('confirmed.all', { agent: nameOfProgram('claude-code'), count: confirmed.length }) : t('allSettled')}</p>
             <div className="max-w-sm empty:hidden"><PressReceipts board={board} onUndone={queue.choose} /></div>
-            {busy || agent.handover ? null : <Button variant="outline" size="md" className="self-start" onClick={onSeeMerged}>{t('seeMerged')}</Button>}
+            {busy || agent.handover ? null : confirmed.length > 0 ? <Button variant="outline" size="md" data-testid="review-confirmed-look" className="self-start" onClick={() => {
+              setConfirmedOpen(true);
+              setSeen(confirmed[0]!.concept.slug);
+            }}>{review('confirmed.look')}</Button>
+              : <Button variant="outline" size="md" className="self-start" onClick={onSeeMerged}>{t('seeMerged')}</Button>}
           </div>}
       </Area>
     </section>;

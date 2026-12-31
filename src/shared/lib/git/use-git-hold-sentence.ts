@@ -22,7 +22,9 @@ const HOLDS = {
 } as const;
 
 /** Where Atlas keeps marks while the default branch is checked out (`src-tauri/crates/document-recheck`). */
-const MARKS_BRANCH = 'atlas/recheck';
+export const MARKS_BRANCH = 'atlas/recheck';
+/** Git keeps branches as files, so a branch of one of these names leaves no room for `MARKS_BRANCH`. */
+const isInItsWay = (detail: string) => detail === 'atlas' || detail.startsWith(`${MARKS_BRANCH}/`);
 
 interface Hold {
   reason: RecheckHoldReason;
@@ -40,7 +42,10 @@ export function useGitHoldSentence(): (hold: Hold | null | undefined) => string 
   const t = useTranslations('failures');
   const aside = useTranslations('changeBriefing.recheck.aside');
   return useCallback((hold) => {
-    if (hold?.reason === 'aside') return hold.detail === MARKS_BRANCH ? aside('foreign', { branch: MARKS_BRANCH }) : aside('open', { branch: MARKS_BRANCH, folder: hold.detail });
+    if (hold?.reason === 'aside') {
+      if (hold.detail === MARKS_BRANCH) return aside('foreign', { branch: MARKS_BRANCH });
+      return isInItsWay(hold.detail) ? aside('inTheWay', { branch: MARKS_BRANCH, other: hold.detail }) : aside('open', { branch: MARKS_BRANCH, folder: hold.detail });
+    }
     return t(hold && isKnown(hold.detail) ? HOLDS[hold.detail] : 'git-not-ready');
   }, [aside, t]);
 }

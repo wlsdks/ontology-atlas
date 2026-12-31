@@ -42,7 +42,7 @@ const corrected = (edits: unknown) => answer([{ slug: "capabilities/pay", verdic
 
 const input = (port: RecheckPassPorts, overrides: Partial<Parameters<typeof runRecheckPass>[0]> = {}) => ({
   ports: port, roundId: "r1", limit: 10, trigger: "clock" as const, passId: "p1", vaultRoot: "/repo/docs", locale: "en",
-  agentReady: true, previous: [] as RoundPassEntry[], parked: new Map<string, string>(), raised: new Set<string>(), ...overrides,
+  agentReady: true, previous: [] as RoundPassEntry[], parked: new Map<string, string>(), raised: new Set<string>(), keep: vi.fn(async () => {}), ...overrides,
 });
 
 describe("the corrections of a recheck run", () => {

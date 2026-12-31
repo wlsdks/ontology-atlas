@@ -15,6 +15,7 @@ import {
   type TakenConcept,
 } from "@/features/library-rounds";
 import { failureCodeOf } from "@/shared/lib/failures/failure-code";
+import { reportWebviewError } from "@/shared/lib/failures/report-webview-error";
 import type { ListedRow, RecheckCommitResult, RecheckDiff, RecheckDocumentWrite, RecheckGitState, SeenPart } from "@/shared/lib/git/tauri-recheck";
 
 import type { SourceRead } from "./agent-turn-summary";
@@ -66,6 +67,8 @@ export interface RecheckPassInput {
   parked: ReadonlyMap<string, string>;
   /** Slugs a person raised with `review_state: human_decides`. */
   raised: ReadonlySet<string>;
+  /** Told of a run with marks committed before a second agent reads its corrections, which may take long: whatever becomes of that, the marks are in the history. */
+  keep: (result: RecheckPassResult) => Promise<void>;
 }
 
 export interface RecheckPassResult {
@@ -184,8 +187,11 @@ export async function runRecheckPass(input: RecheckPassInput): Promise<RecheckPa
     return finish("held");
   }
 
-  const candidates = await ports.staleCandidates();
-  if (!candidates) throw new Error("Git history could not be read");
+  const stale = await ports.staleCandidates();
+  if (!stale) throw new Error("Git history could not be read");
+  const awaitsMerge = new Set(state.aside?.reworded);
+  // Without a commit as old as the document there is no change to show an agent.
+  const candidates = stale.filter(({ path, comparedFrom }) => comparedFrom !== null && !awaitsMerge.has(path));
   const isUncommitted = await readUncommitted(ports, candidates);
   const { ordered, skippedUncommitted } = chooseRecheckCandidates({
     candidates,
@@ -229,6 +235,8 @@ export async function runRecheckPass(input: RecheckPassInput): Promise<RecheckPa
     text: item.text,
     files: item.files.map((file) => ({ path: file.path, cut: file.cut })),
     basis: item.candidate.basis,
+    source: item.candidate.source,
+    comparedFrom: item.candidate.comparedFrom,
     read: readsUnder(turn.sourceReads, item.candidate.source ?? state.repoRoot),
   }));
   const applied = turn.failed ? null : await applyRecheckReply({ taken: takenConcepts, reply: turn.reply, commit: head });
@@ -239,8 +247,14 @@ export async function runRecheckPass(input: RecheckPassInput): Promise<RecheckPa
   record.ignored = applied.ignored;
   record.concepts = [...applied.concepts, ...leftRefused];
   const sources = new Map(sent.map(({ candidate }) => [candidate.slug, candidate.source]));
-  const [second, end] = await Promise.all([readCorrections(input, applied.corrections, sources), commitMarks(input, record, applied.marks, { head, seen })]);
-  if (!second) return finish(end.outcome, { ...oneTurn, checked, leftAsIs: end.leftAsIs });
+  const end = await commitMarks(input, record, applied.marks, { head, seen });
+  if (applied.corrections.length === 0) return finish(end.outcome, { ...oneTurn, checked, leftAsIs: end.leftAsIs });
+  if (record.commit) {
+    const toRead = new Set(applied.corrections.map(({ concept }) => concept.slug));
+    const concepts = record.concepts.filter(({ slug }) => !toRead.has(slug));
+    await input.keep(finish(end.outcome, { ...oneTurn, checked, leftAsIs: end.leftAsIs, recheck: { ...record, concepts } }));
+  }
+  const second = await readCorrections(input, applied.corrections, sources);
   record.sentBytes += second.sentBytes;
   record.concepts = record.concepts.map((concept) => {
     const edits = second.editsBySlug.get(concept.slug);
@@ -252,6 +266,7 @@ export async function runRecheckPass(input: RecheckPassInput): Promise<RecheckPa
     called: [...new Set([...turn.called, ...second.turn.called])],
     checked,
     leftAsIs: end.leftAsIs,
+    ...(second.turn.stopped ? { note: "stopped" as const } : {}),
   });
 }
 
@@ -262,12 +277,16 @@ async function partsSeen(ports: RecheckPassPorts, rows: readonly ListedRow[]): P
   return new Map((state?.standing?.parts ?? []).map(({ document, source, head, codeHead, files, movedTo }) => [document, { document, source, head, codeHead, files, movedTo }]));
 }
 
-/** Has a second agent look for what is wrong with the corrections; `null` when there are none. */
+const NO_TURN: RecheckTurn = { stopped: false, failed: true, error: null, reply: null, sourceReads: [], refused: [], called: [] };
+
+/** Has a second agent look for what is wrong with the corrections. One that cannot begin leaves them unchecked, and the run stands. */
 async function readCorrections({ ports, vaultRoot, locale }: RecheckPassInput, corrections: RecheckApplied["corrections"], sources: ReadonlyMap<string, string | null>) {
-  if (corrections.length === 0) return null;
   const asked = corrections.flatMap(({ concept, edits }) => edits.map((edit) => ({ ...edit, slug: concept.slug, source: sources.get(concept.slug) ?? null, files: concept.files })));
   const brief = buildSecondReaderBrief({ vaultRoot, locale, corrections: asked });
-  const turn = await ports.agentTurn(brief);
+  const turn = await ports.agentTurn(brief).catch((error: unknown): RecheckTurn => {
+    reportWebviewError("unhandledrejection", error);
+    return NO_TURN;
+  });
   const checks = parseSecondReader(turn.failed || turn.stopped ? null : turn.reply, asked.length);
   const editsBySlug = new Map<string, RecheckEdit[]>();
   asked.forEach(({ slug, passage, replacement }, index) => {
@@ -296,7 +315,7 @@ async function commitMarks(
     ...(isComparable ? { seen: parts } : {}),
   });
   if (!committed) throw new Error("the desktop bridge is not available");
-  const meanwhile = new Set([...committed.changedMeanwhile, ...(committed.codeMoved ?? []), ...(committed.offBranch ?? [])]);
+  const meanwhile = new Set([...committed.changedMeanwhile, ...(committed.awaitsMerge ?? []), ...(committed.codeMoved ?? []), ...(committed.offBranch ?? [])]);
   record.concepts = record.concepts.map((concept) =>
     concept.outcome === "accurate" && meanwhile.has(concept.path) ? { ...concept, outcome: "left", leftReason: "changed-meanwhile" } : concept,
   );
@@ -366,7 +385,6 @@ async function takeCandidates(ports: RecheckPassPorts, ordered: readonly Recheck
   for (const candidate of ordered) {
     if (taken.length >= limit) break;
     const { source, comparedFrom } = candidate;
-    // The code's repository has no commit as old as the document, so there is no change to show.
     if (comparedFrom === null) continue;
     const found = new Map<string, RecheckDiff>();
     for (let start = 0; start < candidate.moved.length; start += DIFF_REQUEST_CAP) {

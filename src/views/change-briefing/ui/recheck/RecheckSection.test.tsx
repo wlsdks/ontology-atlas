@@ -127,7 +127,7 @@ describe('Review', () => {
 
   it('lists what waits, each with why, and goes from the list into the question', () => {
     render(view({ recheck: sample, availability: 'no-paths', reading: false, mapCheck: { found: { state: 'none' }, scheduleId: null } }));
-    expect(screen.getAllByRole('option').map((row) => row.textContent)).toEqual(['Account closureVault indexChanged after it was checked', 'RefundVault indexChanged after it was checked']);
+    expect(screen.getAllByRole('option').map((row) => row.textContent)).toEqual(['Account closureChanged after it was checked', 'RefundChanged after it was checked']);
     expect(screen.queryByTestId('review-heap'), 'one kind needs no title').toBeNull();
     press('ArrowUp');
     expect(chosen(), 'the list ends where it ends').toBe('capability:closure 1/2');
@@ -512,7 +512,7 @@ describe('Review', () => {
     cited.counts.mockReturnValue(new Map([['capabilities/parser.md', code('capabilities/parser', [place({ changed: 2 })])]]));
     render(view({ recheck, availability: 'measured', reading: false, mapCheck: null }, 'en', board));
     expect(screen.getAllByTestId('review-heap').map((heap) => heap.textContent)).toEqual(['Small change1', 'Tidy-up commits only2']);
-    expect(screen.getAllByRole('option').map((row) => row.textContent), 'a row says its kind to a screen reader').toEqual(['parserSmall changeVault index', 'relationsTidy-up commits onlyVault index', 'schemaTidy-up commits onlyVault index']);
+    expect(screen.getAllByRole('option').map((row) => row.textContent), 'a row says its kind to a screen reader').toEqual(['parserSmall change', 'relationsTidy-up commits only', 'schemaTidy-up commits only']);
     expect(asked()).toContain('“parser”');
     expect(screen.queryByTestId('recheck-all-still-true')).toBeNull();
     fireEvent.click(screen.getByRole('option', { name: /^relations/ }));

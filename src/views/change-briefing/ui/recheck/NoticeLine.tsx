@@ -1,6 +1,6 @@
 import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
-import { useGitHoldSentence } from '@/shared/lib/git/use-git-hold-sentence';
+import { MARKS_BRANCH, useGitHoldSentence } from '@/shared/lib/git/use-git-hold-sentence';
 import type { BoardNotice } from '../../model/recheck-desk';
 
 /** What a press of Still true, or its Undo, did not do as asked, in the words the recheck's runs use. */
@@ -17,6 +17,8 @@ export function NoticeLine({ notice, className }: { notice: BoardNotice | { kind
       case 'uncommitted':
       case 'unmarkable':
         return `${notice.name}: ${t(notice.kind)}`;
+      case 'awaits-merge':
+        return `${notice.name}: ${t('aside.awaitsMerge', { branch: MARKS_BRANCH })}`;
       case 'code-moved':
         return t('codeMoved', { names: notice.name });
       case 'read-now':

@@ -1,6 +1,6 @@
 import type { RecheckConcept, RoundPassEntry } from '@/entities/library-round';
 
-import { isAnswerOfAgent } from './recheck-selection';
+import { isAnswerOfAgent, isUnchecked } from './recheck-selection';
 
 /** The schedule id of a run Review started: no schedule has it, so the clock starts none. */
 export const RECHECK_HANDOVER_ROUND = 'recheck-review';
@@ -35,13 +35,25 @@ export function readingsOf(entries: readonly RoundPassEntry[]): Map<string, Rech
   return readings;
 }
 
-/** The runs of the handover started last, oldest first. */
-export function latestHandover(entries: readonly RoundPassEntry[]): RoundPassEntry[] {
-  const runs = entries.filter((entry) => entry.roundId === RECHECK_HANDOVER_ROUND && !entry.recheck?.undoOf);
-  const last = runs.at(-1);
-  return last ? passesOfHandover(runs, handoverOf(last)) : [];
+/**
+ * Whether the agent need not read the concept again on the same document and code. One it called right and
+ * nobody took back is listed only where that mark is not, as on a branch without it.
+ */
+export function isSettled({ concept, isTakenBack }: RecheckReadingOfAgent): boolean {
+  return concept.outcome === 'accurate' ? isTakenBack : !isUnchecked(concept);
 }
 
-function passesOfHandover(entries: readonly RoundPassEntry[], handoverId: string): RoundPassEntry[] {
-  return entries.filter((entry) => entry.roundId === RECHECK_HANDOVER_ROUND && !entry.recheck?.undoOf && handoverOf(entry) === handoverId);
+/** Per slug, the basis on which Review hands a concept over no more. */
+export function settledBases(entries: readonly RoundPassEntry[]): Map<string, string> {
+  return new Map([...readingsOf(entries).values()].filter(isSettled).map(({ concept }) => [concept.slug, concept.basis!]));
+}
+
+/** The runs Review started, of every handover. */
+export const handoverRuns = (entries: readonly RoundPassEntry[]) => entries.filter((entry) => entry.roundId === RECHECK_HANDOVER_ROUND && !entry.recheck?.undoOf);
+
+/** The runs of the handover started last, oldest first. */
+export function latestHandover(entries: readonly RoundPassEntry[]): RoundPassEntry[] {
+  const runs = handoverRuns(entries);
+  const last = runs.at(-1);
+  return last ? runs.filter((entry) => handoverOf(entry) === handoverOf(last)) : [];
 }

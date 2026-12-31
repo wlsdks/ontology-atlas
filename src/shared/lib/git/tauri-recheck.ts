@@ -18,8 +18,8 @@ export interface RecheckGitState {
   remoteDefault: string | null;
   /** Why Git cannot commit a mark here: `aside` when the branch kept for marks cannot take one, `detail` naming why. */
   hold: { reason: 'git' | 'branch' | 'aside'; detail: string } | null;
-  /** The branch marks go to while the default branch is checked out, and how many documents it has answered. */
-  aside?: { branch: string; answered: number } | null;
+  /** The branch marks go to while the default branch is checked out, and the documents it has answered. */
+  aside?: { branch: string; answered: string[]; /** Those of `answered` whose words it changed: their files have them once it is merged. */ reworded: string[] } | null;
   /** How the rows asked about stand; absent when none were asked about or Git could not say. */
   standing?: { parts: ListedPart[]; changes?: ChangeSince[] };
 }
@@ -88,6 +88,8 @@ export interface RecheckCommitResult {
   aside?: string | null;
   written: string[];
   changedMeanwhile: string[];
+  /** Documents with other words waiting on the branch beside the default one, left as they are until it is merged. */
+  awaitsMerge?: string[];
   detail: string | null;
   /** When `held`: why Git could not commit when the run finished. */
   hold: RecheckGitState['hold'];

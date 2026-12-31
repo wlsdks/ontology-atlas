@@ -66,10 +66,8 @@ export function leftBefore(entries: readonly RoundPassEntry[], roundId: string):
 const WORTH_ASKING_AGAIN: ReadonlySet<RecheckConcept['leftReason']> = new Set(['no-answer', 'changed-meanwhile', 'mark-failed']);
 export const isAnswerOfAgent = ({ basis, leftReason }: RecheckConcept) => basis !== undefined && !WORTH_ASKING_AGAIN.has(leftReason);
 
-/** Per slug, the basis an agent of any run last answered it on: what Review hands over leaves those out, the ones a person took back too. */
-export function answeredBefore(entries: readonly RoundPassEntry[]): Map<string, string> {
-  return new Map(entries.flatMap((entry) => (entry.recheck?.concepts ?? []).filter(isAnswerOfAgent).map((concept) => [concept.slug, concept.basis!] as const)));
-}
+/** A correction no second agent looked at, as after a stop: a person sees it, and it may be read anew. */
+export const isUnchecked = ({ outcome, edits }: RecheckConcept) => outcome === 'outdated' && !!edits?.length && edits.every(({ check }) => check === 'unchecked');
 
 export function chooseRecheckCandidates({
   candidates,

@@ -1,22 +1,29 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { resolveNodeDocument } from '@/entities/knowledge-graph';
 import { OPENED_FROM_REVIEW } from '@/entities/docs-vault';
 import type { RecheckReadingOfAgent, RecheckUndoOutcome, RoundsRunnerValue } from '@/features/library-rounds';
 import { useOntologyInsight } from '@/features/vault-ontology';
+import { nameOfProgram } from '@/shared/lib/agent-chat/talk/talk-program';
+import { cn } from '@/shared/lib/cn';
 import { useGitHoldSentence } from '@/shared/lib/git/use-git-hold-sentence';
-import { useKeptScroll } from '@/shared/lib/navigation/use-kept-scroll';
 import { Button } from '@/shared/ui';
 import { controlClass } from '@/shared/ui/control-class';
-import { ASKED_COLUMN, AskedCard, AskedDocument, AskedHead, useAskedDocument } from '@/widgets/docs-vault';
-import { cn } from '@/shared/lib/cn';
+import { AskedHead } from '@/widgets/docs-vault';
+import { recordedChanges } from '../../../model/recheck-changes';
+import type { RecheckBoard } from '../../../model/use-recheck-board';
 import { ANSWER_NOTE } from '../answer-note';
+import { ChangedFiles } from '../ChangedFiles';
+import { CodeSide } from '../CitedEvidence';
+import { ANSWERS_FOOT } from '../code-question-layout';
+import { DescriptionBesideCode } from '../DescriptionBesideCode';
 import { useConceptName } from './use-concept-name';
 
-/** One the agent found no fault with: its reason over the document, and one press that makes it a question again. */
-export function ConfirmedPane({ reading, scrollKey, onUndo, onUndone, onNext, onRead }: {
+/** One the agent found no fault with: its reason over the document and the change it was read against, and one press that makes it a question again. */
+export function ConfirmedPane({ reading, aside, scrollKey, onUndo, onUndone, onNext, onRead }: {
   reading: RecheckReadingOfAgent;
+  aside: RecheckBoard['aside'];
   scrollKey: string;
   onUndo: RoundsRunnerValue['undoRecheck'];
   /** With the key its question has in the list. */
@@ -27,12 +34,13 @@ export function ConfirmedPane({ reading, scrollKey, onUndo, onUndone, onNext, on
 }) {
   const t = useTranslations('changeBriefing.review.confirmed');
   const { slug, path, reason, files } = reading.concept;
-  const doc = useAskedDocument(slug);
   const { insight } = useOntologyInsight();
   const nodeId = insight?.nodes.find((node) => resolveNodeDocument(node).ownSlug === slug)?.id ?? null;
-  const scroller = useKeptScroll(scrollKey);
+  const changes = useMemo(() => recordedChanges(reading.concept), [reading.concept]);
   const [isUndoing, setUndoing] = useState(false);
   const [stopped, setStopped] = useState<RecheckUndoOutcome | 'busy' | null>(null);
+  // With the default branch out, a check that is not on the branch beside it came in by a merge.
+  const isMerged = aside !== null && !aside.answered.includes(path);
   const undo = async () => {
     setUndoing(true);
     setStopped(null);
@@ -41,19 +49,29 @@ export function ConfirmedPane({ reading, scrollKey, onUndo, onUndone, onNext, on
     if (outcome?.outcome === 'undone') onUndone(nodeId ?? `doc:${slug}`);
     else setStopped(outcome ?? 'busy');
   };
-  const card = <AskedCard testId="review-confirmed-reason" kicker={t('kicker')} asked={reason ?? t('noReason')} why={files.length > 0 ? t('read', { count: files.length, file: files[0]!.split('/').at(-1)! }) : undefined}>
-    <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
-      <Button variant="outline" size="md" data-testid="review-confirmed-undo" busy={isUndoing} busyLabel={t('undoing')} onClick={() => void undo()}>{t('undo')}</Button>
-      {onNext ? <button type="button" data-testid="review-confirmed-next" onClick={onNext} className={controlClass({ shape: 'link', size: 'lg', tone: 'secondary', hoverInk: 'strong' })}>{t('next')}</button> : null}
+  const foot = <div className={cn(ANSWERS_FOOT, 'flex-row items-start justify-between gap-x-6')}>
+    <div className="min-w-0">
+      {isMerged ? null : <Button variant="outline" size="md" data-testid="review-confirmed-undo" busy={isUndoing} busyLabel={t('undoing')} onClick={() => void undo()}>{t('undo')}</Button>}
+      {stopped ? <NotUndone stopped={stopped} /> : <p data-testid="review-confirmed-note" className={cn(ANSWER_NOTE, isMerged && 'mt-0')}>{t(isMerged ? 'merged' : 'undoNote')}</p>}
     </div>
-    {stopped ? <NotUndone stopped={stopped} /> : <p className={ANSWER_NOTE}>{t('undoNote')}</p>}
-  </AskedCard>;
+    {onNext ? <button type="button" data-testid="review-confirmed-next" onClick={onNext} className={controlClass({ shape: 'link', size: 'lg', tone: 'secondary', hoverInk: 'strong', className: 'h-10 flex-none' })}>{t('next')}</button> : null}
+  </div>;
   return <article data-testid="review-confirmed-pane" className="@container/pane flex h-full min-w-0 flex-col">
-    <AskedHead via={OPENED_FROM_REVIEW} name={useConceptName()(slug)} docSlug={slug} nodeId={nodeId} />
-    <div ref={scroller} className="atlas-scroll-quiet min-h-0 flex-1 overflow-y-auto">
-      {doc ? <AskedDocument via={OPENED_FROM_REVIEW} className="mx-auto @max-[44rem]/pane:-ml-4" doc={doc} onRead={onRead} inset={{ place: 'title', block: card }} />
-        : <div className={cn(ASKED_COLUMN, 'mx-auto px-[var(--measure-doc-gutter)] py-8')}>{card}</div>}
-    </div>
+    <AskedHead via={OPENED_FROM_REVIEW} name={useConceptName()(slug)} docSlug={slug} nodeId={nodeId} className="px-8 @max-[60rem]/pane:px-6" />
+    <DescriptionBesideCode
+      testId="review-confirmed-reason"
+      scrollKey={scrollKey}
+      docSlug={slug}
+      heading={reason ?? t('noReason')}
+      line={<span>{t('read', { agent: nameOfProgram('claude-code'), count: files.length, file: files[0]?.split('/').at(-1) ?? '' })}</span>}
+      says={null}
+      marks={null}
+      isMarked={false}
+      isBusy={false}
+      onRead={onRead}
+      code={<CodeSide scrollKey={`${scrollKey}:code`}><ChangedFiles changes={changes} /></CodeSide>}
+      foot={foot}
+    />
   </article>;
 }
 

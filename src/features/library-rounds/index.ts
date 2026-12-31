@@ -9,7 +9,7 @@ export type { PassPages } from './model/pass-pages';
 export { TICK_MS, afterPass, isLongOverdue, planTick, triggerFor } from './model/round-schedule';
 export { applyRecheckReply } from './model/recheck-apply';
 export type { RecheckApplied, TakenConcept } from './model/recheck-apply';
-export { RECHECK_HANDOVER_ROUND, latestHandover, handoverPassId, readingsOf } from './model/recheck-readings';
+export { RECHECK_HANDOVER_ROUND, handoverPassId, handoverRuns, isSettled, latestHandover, readingsOf, settledBases } from './model/recheck-readings';
 export type { RecheckReadingOfAgent } from './model/recheck-readings';
 export { withEdits } from './model/recheck-edits';
 export type { ProposedEdit, RecheckEdit } from './model/recheck-edits';
@@ -18,7 +18,6 @@ export { buildRecheckBrief, recheckBriefHeader, recheckBriefSection } from './mo
 export {
   RECHECK_DIFF_MAX_LINES,
   RECHECK_MAX_SENT_BYTES,
-  answeredBefore,
   chooseRecheckCandidates,
   leftBefore,
   recheckBasis,
@@ -30,3 +29,4 @@ export type { MapCheckFigures, MapCheckNotes, MapCheckOutcomeFacts, MapCheckRow 
 export type { AreaBehindRow, MapCheckRecheck, NamesGoneRow } from './model/map-check-recheck';
 export { useMapCheckRecheck } from './model/use-map-check-recheck';
 export { WRITE_AGAIN_ADDRESS, runFileAddress } from './model/run-file-address';
+export { useLeftReason } from './model/use-left-reason';

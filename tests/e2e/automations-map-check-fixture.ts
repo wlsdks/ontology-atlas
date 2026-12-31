@@ -92,6 +92,8 @@ export async function installMapCheckBridge(page: Page, { schedules = [], result
     const dated = (lastChangedAt: string) => ({ exists: true, isDir: false, lastCommit: commit, lastChangedAt });
     const moved = Object.fromEntries(stalePaths.map((path) => [path, dated("2026-12-10T09:00:00.000Z")]));
     const answeredAside = new Set<string>();
+    const rewordedAside = new Set<string>();
+    const isReworded = ({ before, after }: { before: string; after: string }) => [before, after].map((text) => text.split("\n").filter((line) => !line.startsWith("evidence_checked:")).join("\n")).some((text, _, both) => text !== both[0]);
     const isAnswered = (document: string) => answeredAside.has(document) || stub.__roundsStubFiles[document]?.includes(`evidence_checked: ${commit}`) === true;
     const history = () => ({
       documents: { ...moved, ...Object.fromEntries(Object.keys(stub.__roundsStubFiles).filter(isAnswered).map((path) => [path, dated("2026-12-11T09:00:00.000Z")])) },
@@ -120,7 +122,7 @@ export async function installMapCheckBridge(page: Page, { schedules = [], result
         case "git_recheck_state":
           return {
             repository: state.inGit, head: state.inGit ? commit : null, branch: state.inGit ? branch : null, remoteDefault: state.inGit ? "main" : null,
-            hold: null, aside: state.inGit && branch === "main" ? { branch: "atlas/recheck", answered: answeredAside.size } : null,
+            hold: null, aside: state.inGit && branch === "main" ? { branch: "atlas/recheck", answered: [...answeredAside], reworded: [...rewordedAside] } : null,
             ...(state.inGit && args.listed ? { standing: { parts: (args.listed as { document: string; source: string | null; path: string }[]).map(({ document, source, path }) => ({ document, source, head: commit, codeHead: commit, files: [path], isListed: !isAnswered(document), changes: [{ change: 0, path }] })), changes: [{ commit, subject: "feat(billing): charge a card in two steps", committedAt: "2026-12-10T09:00:00.000Z", breaking: false, reverts: false }] } } : {}),
           };
         case "git_source_briefing_patch": {
@@ -138,19 +140,23 @@ export async function installMapCheckBridge(page: Page, { schedules = [], result
         case "git_recheck_causes":
           return (args.commits as string[]).filter((name) => name === commit).map((name) => ({ commit: name, subject: "feat(billing): charge a card in two steps", committedAt: "2026-12-10T09:00:00.000Z" }));
         case "git_recheck_commit": {
-          const documents = args.documents as { path: string; before: string; after: string }[];
+          const asked = args.documents as { path: string; before: string; after: string }[];
           const isAside = branch === "main";
+          const documents = asked.filter(({ path }) => !rewordedAside.has(path));
+          const awaitsMerge = asked.map(({ path }) => path).filter((path) => rewordedAside.has(path));
           for (const document of documents) {
+            if (isAside && isReworded(document)) rewordedAside.add(document.path);
             if (isAside) answeredAside.add(document.path);
             else stub.__roundsStubFiles[document.path] = document.after;
           }
           state.commits.push({ message: String(args.message), documents });
-          return { outcome: "committed", commit: "e".repeat(40), written: documents.map((document) => document.path), changedMeanwhile: [], detail: null, hold: null, restored: [], left: [], copy: null, rewritten: [], aside: isAside ? "atlas/recheck" : null };
+          return { outcome: "committed", commit: "e".repeat(40), written: documents.map((document) => document.path), changedMeanwhile: [], detail: null, hold: null, restored: [], left: [], copy: null, rewritten: [], aside: isAside ? "atlas/recheck" : null, ...(awaitsMerge.length > 0 ? { awaitsMerge } : {}) };
         }
         case "git_recheck_undo": {
           const asked = args.paths as string[];
           const pressed = asked.flatMap((path) => state.commits.flatMap(({ documents }) => documents.filter((document) => document.path === path)).slice(-1));
           for (const document of pressed) {
+            rewordedAside.delete(document.path);
             if (!answeredAside.delete(document.path)) stub.__roundsStubFiles[document.path] = document.before;
           }
           return { outcome: "undone", commit: "f".repeat(40), undone: pressed.map((document) => document.path), skipped: [], detail: null };

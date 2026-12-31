@@ -1,4 +1,4 @@
-import type { RecheckEdit, RecheckReadingOfAgent } from '@/features/library-rounds';
+import { isSettled, type RecheckEdit, type RecheckReadingOfAgent } from '@/features/library-rounds';
 import type { CitedCode } from '@/shared/contract/document-recheck';
 import type { RecheckRow } from './recheck';
 import { rowKey, type RecheckTriage } from './recheck-triage';
@@ -21,12 +21,13 @@ export interface Question {
   reading: RecheckReadingOfAgent | null;
 }
 
-/** What agents said, by `documentOf`, and whether one reads the rest now. */
+/** What agents said, by `documentOf`. */
 export interface AgentReadings {
   byDocument: ReadonlyMap<string, RecheckReadingOfAgent>;
-  isReading: boolean;
+  /** A handover reads on, or left some unread: those stand apart. */
+  leavesUnread: boolean;
 }
-export const NO_READINGS: AgentReadings = { byDocument: new Map(), isReading: false };
+export const NO_READINGS: AgentReadings = { byDocument: new Map(), leavesUnread: false };
 
 export interface Heap {
   name: HeapName;
@@ -62,7 +63,7 @@ export function reviewHeaps(triage: RecheckTriage, cited: CitedByDocument, readi
       const reading = readings.byDocument.get(documentOf(row) ?? '') ?? null;
       const count = citedCount(cited.get(documentOf(row) ?? ''));
       const share = count === null ? 0 : changedShare(count);
-      heaps.get(agentHeapOf(row, reading, readings.isReading) ?? heapOf(row, tier === 'tidy', count))!.push({ question: { key: rowKey(row), row, reading }, share });
+      heaps.get(agentHeapOf(row, reading, readings.leavesUnread) ?? heapOf(row, tier === 'tidy', count))!.push({ question: { key: rowKey(row), row, reading }, share });
     }
   }
   return HEAP_ORDER.flatMap((name) => {
@@ -73,12 +74,15 @@ export function reviewHeaps(triage: RecheckTriage, cited: CitedByDocument, readi
 }
 
 /** `null` where no agent's word sorts the row: it asks about more than its code, or a person took the mark back. */
-function agentHeapOf(row: RecheckRow, reading: RecheckReadingOfAgent | null, isReading: boolean): HeapName | null {
+function agentHeapOf(row: RecheckRow, reading: RecheckReadingOfAgent | null, leavesUnread: boolean): HeapName | null {
   if (row.reason !== 'stale' || row.pathGone) return null;
-  if (reading === null) return isReading ? 'unread' : null;
-  if (reading.concept.outcome === 'outdated') return 'wrong';
-  return reading.concept.outcome === 'left' ? 'unsure' : null;
+  if (reading?.concept.outcome === 'outdated') return 'wrong';
+  if (reading?.concept.outcome === 'left') return 'unsure';
+  return leavesUnread && (reading === null || !isSettled(reading)) ? 'unread' : null;
 }
+
+/** What an agent found wrong or could not tell of the question; one it called right and that is asked again has nothing to say. */
+export const findingOf = ({ reading }: Question) => (reading && reading.concept.outcome !== 'accurate' ? reading.concept : null);
 
 /** What an agent would write in the question's document; none where it found no words to change. */
 export const editsOf = ({ reading }: Question): readonly RecheckEdit[] => (reading?.concept.outcome === 'outdated' ? reading.concept.edits ?? [] : []);

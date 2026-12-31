@@ -8,9 +8,9 @@ import { buildFailedPassEntry, type PassEntryStart } from "./round-pass-entry";
 export const HANDOVER_BATCH = 10;
 
 export interface HandoverPorts {
-  /** One run over the next waiting concepts, none of `parked` among them. */
-  readNext(passId: string, parked: ReadonlyMap<string, string>): Promise<RecheckPassResult>;
-  /** Keeps the run in the history and shows it. */
+  /** One run over the next waiting concepts, none of `parked` among them; `keep` takes what it has once its marks are committed. */
+  readNext(passId: string, parked: ReadonlyMap<string, string>, keep: (result: RecheckPassResult) => Promise<void>): Promise<RecheckPassResult>;
+  /** Keeps the run in the history and shows it. A later entry of one id stands in place of the earlier. */
   record(entry: RoundPassEntry): Promise<void>;
   isStopped(): boolean;
   onProgress(progress: { read: number; left: number }): void;
@@ -20,8 +20,8 @@ export interface HandoverPorts {
  * Has the agent read what waits, run after run, until nothing waits, one run fails or the person stops it.
  * No concept is sent twice, so one it gave no answer to stays for the person. Returns the runs, oldest first.
  */
-export async function runHandover(ports: HandoverPorts, { id, name, answered }: { id: string; name: string; answered: ReadonlyMap<string, string> }): Promise<RoundPassEntry[]> {
-  const parked = new Map(answered);
+export async function runHandover(ports: HandoverPorts, { id, name, settled }: { id: string; name: string; settled: ReadonlyMap<string, string> }): Promise<RoundPassEntry[]> {
+  const parked = new Map(settled);
   const runs: RoundPassEntry[] = [];
   let read = 0;
   while (!ports.isStopped()) {
@@ -29,8 +29,8 @@ export async function runHandover(ports: HandoverPorts, { id, name, answered }: 
     const start: PassEntryStart = { id: passId, roundId: RECHECK_HANDOVER_ROUND, roundName: name, kind: "recheck", startedAt: new Date().toISOString(), trigger: "manual" };
     let entry: RoundPassEntry;
     try {
-      const result = await ports.readNext(passId, parked);
-      const hasNothingToTell = result.checked === 0 && result.outcome === "held" && !result.recheck.hold;
+      const result = await ports.readNext(passId, parked, (kept) => ports.record(buildRecheckPassEntry({ start, endedAt: new Date(), result: kept })));
+      const hasNothingToTell = result.checked === 0 && result.outcome === "held" && !result.recheck.hold && (runs.length > 0 || result.recheck.skippedUncommitted === 0);
       if (hasNothingToTell) break;
       entry = buildRecheckPassEntry({ start, endedAt: new Date(), result });
     } catch (error) {

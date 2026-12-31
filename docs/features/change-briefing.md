@@ -105,7 +105,7 @@ date. A line then says of how many concepts it cannot be told whether their code
 that `git fetch --unshallow` brings the rest. The page never says there that nothing changed, the tab shows no 0, and
 the questions that can be told are still asked.
 
-- **The list** (`ui/recheck/ReviewList.tsx`) holds every question under the heap it is in, each with its area. The chosen row is marked. It is one stop for the keyboard: Up, Down, Home
+- **The list** (`ui/recheck/ReviewList.tsx`) holds every question under the heap it is in. The chosen row is marked. It is one stop for the keyboard: Up, Down, Home
   and End choose, and Enter goes into the question. At its foot stand the two things it cannot hold yet, that no code
   could be compared and when the nightly check last finished, each with its next step; what that check found follows the
   questions.
@@ -113,12 +113,14 @@ the questions that can be told are still asked.
   list hands them to Claude Code in one press and says what goes to its service. It reads ten a run
   (`src/views/library/lib/rounds/recheck-handover.ts`), each run's results come as it ends, and the person may go on answering, leave or stop it.
   The questions then stand as **No longer right**, **Cannot tell** and what no agent read, and the tab counts these alone. What it called accurate is
-  marked and folded under **Nothing wrong after this change**, for a week, each with its reason and **Undo, I will look**. A reading counts only
-  while document and code are the ones it was made of (`model/use-agent-readings.ts`).
+  marked and folded under **Nothing wrong after this change**, for a week, each with its reason, the code change it was read against and **Undo, I will
+  look** until its mark is merged. A reading counts only while document and code are the ones it was made of (`model/use-agent-readings.ts`). A
+  hand-over that was cut short says why, and the rest can be handed over again.
 - **A proposed correction** is drawn in the document (`src/widgets/docs-vault/lib/viewer/drawn-edits.ts`), the old words struck through beside the new, and the
   document opens there; one in a heading or a table stands over the text. **Correct it like this** writes those words and the mark in one commit, **Write it
   myself** the person's own, and Undo takes both back. A second agent that never saw the first one's reason looks for what makes the new words
-  false (`src/features/library-rounds/model/recheck-second-reader.ts`): where it doubts them, its reason stands in the place of the button.
+  false (`src/features/library-rounds/model/recheck-second-reader.ts`): where it doubts one, its reason stands in the place of the
+  button for the whole document and the words are drawn grey. What the person typed stays with the question (`model/own-words.ts`).
 - **An open question and a changed document** stand in the document, which is drawn whole by the same reader as its own
   page (`src/widgets/docs-vault/ui/asked/AskedDocument.tsx`, which Needs you shares): "is it right as it is now?" under the
   title of one that changed after it was checked. The column is the
@@ -150,7 +152,7 @@ the questions that can be told are still asked.
   whole foot at most 40% of the window high, so the answers never move.
 - Under 60rem of its own width that question is one column in one scroller: the document's opening words, **Show the whole
   description**, which unfolds the document in their place, and the evidence.
-- **Not sure, next question** writes nothing and goes to the next row. The questions a press away are read ahead, so an
+- **Next** writes nothing and goes to the next row. The questions a press away are read ahead, so an
   answer waits less.
 - The list and the question each scroll on their own and keep their place. On a page under 840px the list stands behind the button beside the
   page's title, as on every page of a list and its content.
@@ -216,8 +218,9 @@ right**.
 - **Still right where code moved** adds one line to the document and commits it, never on the remote's default
   branch. With that branch checked out it is committed on the local branch `atlas/recheck`, without a checkout
   (`src-tauri/crates/document-recheck/src/recheck/aside.rs`): the files, the index and the checked-out branch stay as they are, and the
-  document is not asked about again while `HEAD` has the text it was answered on. How many were answered there stands at the foot of the list or
-  under "nothing is left", with **Ask to merge**, which leaves a request in the map's conversation for the person to read and send
+  document is not asked about again while `HEAD` has the text it was answered on and the files it cites are as they were in the answer's commit
+  (`src-tauri/crates/document-recheck/src/evidence/answered_aside.rs`). A question whose correction still waits there says so and takes no second answer until the merge. How many were answered there stands at the foot of the list or
+  under "nothing is left", with **Draft a merge request**, which leaves a request in the map's conversation for the person to read and send
   (`ui/recheck/agent/AsideLine.tsx`). A branch of that name with a commit Atlas did not make, or open in a worktree, is not written to. While Git can make no
   commit the way to the Git screen stands in the place of the answer, with the reason under it (`ui/recheck/HoldNote.tsx`); an answer that needs no commit shows no such line. Where only a name and email for the commit are
   missing, the press opens the Git screen's two fields, and once they are set the same answer is given

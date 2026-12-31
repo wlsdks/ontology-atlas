@@ -33,6 +33,8 @@ export type BoardNotice =
   | { kind: 'edited'; keys: string[]; unread: string[] }
   /** Its document holds an edit Git has not committed, or takes no mark. */
   | { kind: 'uncommitted' | 'unmarkable'; name: string }
+  /** Its corrected words wait on the branch beside the default one. */
+  | { kind: 'awaits-merge'; name: string }
   /** Told on the row itself, which may stand under another change by then. */
   | { kind: 'code-moved'; name: string }
   /** What is behind the row was read by the press itself, so it marked nothing. */

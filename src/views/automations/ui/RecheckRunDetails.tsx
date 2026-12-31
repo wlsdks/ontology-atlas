@@ -8,7 +8,8 @@ import {
 } from '@/entities/library-round';
 import { topologyReturnAddress } from '@/entities/knowledge-graph';
 import { useLocalVaultState } from '@/entities/vault-session';
-import type { RecheckUndoOutcome, RoundsRunnerValue } from '@/features/library-rounds';
+import { useUnseenFailure } from '@/features/agent-talk';
+import { useLeftReason, type RecheckUndoOutcome, type RoundsRunnerValue } from '@/features/library-rounds';
 import { Link } from '@/shared/ui/routing/link';
 import { cn } from '@/shared/lib/cn';
 import { toErrorMessage } from '@/shared/lib/failures/error-message';
@@ -38,6 +39,7 @@ export function useRecheckLead(): (entry: RoundPassEntry, recheck: RecheckRecord
   const tPress = useTranslations('changeBriefing.recheck');
   const gitHold = useGitHoldSentence();
   const failureSentence = useFailureSentence();
+  const unseenFailure = useUnseenFailure();
   return (entry, recheck) => {
     if (recheck.error === 'commit-held') {
       const hold = recheck.hold;
@@ -68,7 +70,7 @@ export function useRecheckLead(): (entry: RoundPassEntry, recheck: RecheckRecord
     if (recheck.error === 'interrupted') return { text: t('interrupted', { count: recheck.restored ?? 0 }), warning: true };
     if (entry.note === 'stopped') return { text: t('stopped'), warning: false };
     if (entry.note === 'no-agent') return { text: t('noAgent'), warning: true };
-    if (entry.outcome === 'failed' && entry.summary) return { text: failureSentence(entry.summary, tRun('failedError'), 'other-program').sentence, warning: true, raw: entry.summary };
+    if (entry.outcome === 'failed' && entry.summary) return { text: unseenFailure(entry.summary) ?? failureSentence(entry.summary, tRun('failedError'), 'other-program').sentence, warning: true, raw: entry.summary };
     if (recheck.concepts.length === 0) return { text: t('none'), warning: false };
     const count = (outcome: RecheckConcept['outcome']) => recheck.concepts.filter((concept) => concept.outcome === outcome).length;
     return {
@@ -115,6 +117,7 @@ export function RecheckResults({ entry, recheck, ledger, onUndo }: {
   const close = useTranslations('automations');
   const tFailure = useTranslations('agentTalk.trouble');
   const gitHold = useGitHoldSentence();
+  const leftReason = useLeftReason();
   const locale = useLocale();
   const vault = useLocalVaultState('manifest');
   const titleId = useId();
@@ -165,15 +168,7 @@ export function RecheckResults({ entry, recheck, ledger, onUndo }: {
     return { text: [t('undo.done', { count: result.undone.length }), skipped, unrecorded].filter(Boolean).join(' '), warning: result.skipped.length > 0 || unrecorded !== '' };
   };
 
-  const reasonOf = (concept: RecheckConcept): string | null => {
-    if (concept.leftReason === 'no-answer') return t('reason.noAnswer');
-    if (concept.leftReason === 'changed-meanwhile') return t('reason.changedMeanwhile');
-    if (concept.leftReason === 'refused-path') return t('reason.refusedPath', { path: concept.leftPath ?? '' });
-    if (concept.leftReason === 'cut-unread') return t('reason.cutUnread', { path: concept.leftPath ?? '' });
-    if (concept.leftReason === 'too-large') return t('reason.tooLarge');
-    if (concept.leftReason === 'mark-failed') return t('reason.markFailed');
-    return concept.reason ? t('dialog.agentReason', { reason: concept.reason }) : null;
-  };
+  const reasonOf = (concept: RecheckConcept): string | null => leftReason(concept) ?? (concept.reason ? t('dialog.agentReason', { reason: concept.reason }) : null);
 
   return <div className="mt-2">
     <Chip size="md" hoverInk="strong" hoverSurface="lift" onClick={() => setOpen(true)} data-testid="recheck-view-results">

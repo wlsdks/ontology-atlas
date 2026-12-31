@@ -41,6 +41,8 @@ interface LeftRows {
   moved: string[];
   /** They were listed at a commit this branch does not hold. */
   offBranch: string[];
+  /** A correction of theirs waits on the branch beside the default one, and a mark over the old words would hide it. */
+  awaitsMerge: string[];
 }
 
 /** Documents someone saved over while a press was committed. */
@@ -161,7 +163,7 @@ export async function settleStillTrue(bridge: SettleBridge, targets: readonly Se
       keyByPath.set(path, target.key);
     }
   }
-  const left: LeftRows = { edited, uncommitted, unmarkable, unread, moved, offBranch: [] };
+  const left: LeftRows = { edited, uncommitted, unmarkable, unread, moved, offBranch: [], awaitsMerge: [] };
   if (documents.length === 0) return { kind: 'edited', ...left };
   const result = await bridge
     .commit({ roundId: RECHECK_PAGE_ROUND, passId, expectedHead: head, message: (targets.some((target) => target.edits) ? correctedMessage : stillTrueMessage)(documents.map((document) => slugOf(document.path))), documents, seen })
@@ -171,6 +173,7 @@ export async function settleStillTrue(bridge: SettleBridge, targets: readonly Se
   for (const path of result.changedMeanwhile ?? []) edited.push(keyByPath.get(path)!);
   for (const path of result.codeMoved ?? []) moved.push(keyByPath.get(path)!);
   for (const path of result.offBranch ?? []) left.offBranch.push(keyByPath.get(path)!);
+  for (const path of result.awaitsMerge ?? []) left.awaitsMerge.push(keyByPath.get(path)!);
   switch (result.outcome) {
     case 'committed': {
       const differs = new Set(result.diskDiffers);

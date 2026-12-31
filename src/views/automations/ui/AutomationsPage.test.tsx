@@ -714,6 +714,24 @@ describe('Automations manager', () => {
     expect(value.allow).toHaveBeenCalledWith('shared');
   });
 
+  it.each([true, false])('asks again for a recheck Atlas does more in, and offers no press for one the folder brought (%s)', (wasAllowed) => {
+    const round: RoundRecord = { id: 'nightly', kind: 'recheck', name: 'Recheck', enabled: true, limit: 10,
+      cadence: { daily: '03:00', weekdaysOnly: false }, createdAt: '2026-09-20T08:00:00Z', nextDueAt: '2026-09-21T03:00:00Z' };
+    const value = runner({ rounds: [round], notAllowedHere: new Set(['nightly']), changedSinceAllowed: new Set(wasAllowed ? ['nightly'] : []) });
+    renderPage(value);
+    if (!wasAllowed) {
+      expect(screen.getByTestId('automation-recheck-off-here')).toHaveTextContent(en.automations.recheck.offHere);
+      expect(screen.queryByTestId('automation-allow-here-button')).not.toBeInTheDocument();
+      return;
+    }
+    const strip = screen.getByTestId('automation-allow-here');
+    expect(strip).toHaveTextContent(en.automations.allowHere.recheckChanged);
+    expect(strip).toHaveTextContent(en.automations.allowHere.recheckDoes);
+    expect(screen.getByTestId('automation-allow-here-line')).toHaveTextContent('at most 10 concepts per run');
+    fireEvent.click(screen.getByTestId('automation-allow-here-button'));
+    expect(value.allow).toHaveBeenCalledWith('nightly');
+  });
+
   it('requires confirmation to remove the selected schedule and reports failed changes', async () => {
     const round: RoundRecord = { id: 'confirmed', kind: 'ontology', name: 'Confirm me', enabled: true,
       cadence: { every: '6h' }, createdAt: '2026-09-20T08:00:00Z', nextDueAt: '2026-09-21T14:00:00Z' };

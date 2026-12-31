@@ -4,6 +4,8 @@ import type { MarkdownNode } from '@/shared/lib/library/citation-tree';
 export interface DrawnEdit {
   passage: string;
   replacement: string;
+  /** No press would write it as it stands: its new words are marked `data-withheld`. */
+  isWithheld?: boolean;
 }
 
 const ELEMENT = { removed: 'del', added: 'ins' } as const;
@@ -12,15 +14,16 @@ const ELEMENT = { removed: 'del', added: 'ins' } as const;
 const inline = (text: string): MarkdownNode[] => text.split(/(`[^`\n]+`)/).filter(Boolean)
   .map((part) => (/^`[^`]+`$/.test(part) ? { type: 'inlineCode', value: part.slice(1, -1) } : { type: 'text', value: part }));
 
-const drawnRun = ({ text, is }: WordRun): MarkdownNode[] => (is === 'same' ? inline(text) : [{ type: 'edited', data: { hName: ELEMENT[is] }, children: inline(text) }]);
+const drawnRun = ({ text, is }: WordRun, isWithheld = false): MarkdownNode[] => (is === 'same' ? inline(text)
+  : [{ type: 'edited', data: { hName: ELEMENT[is], ...(isWithheld && is === 'added' ? { hProperties: { 'data-withheld': '' } } : {}) }, children: inline(text) }]);
 
 /** A code word cut by the comparison would leave a lone backtick, so such an edit is drawn as two whole texts. */
 const cutsCode = (runs: readonly WordRun[]) => runs.some(({ text }) => (text.match(/`/g)?.length ?? 0) % 2 === 1);
 
-export function drawnEdit({ passage, replacement }: DrawnEdit): MarkdownNode[] {
+export function drawnEdit({ passage, replacement, isWithheld }: DrawnEdit): MarkdownNode[] {
   const runs = changedWords(passage, replacement);
-  if (runs !== null && !cutsCode(runs)) return runs.flatMap(drawnRun);
-  return [...drawnRun({ text: passage, is: 'removed' }), { type: 'text', value: ' ' }, ...drawnRun({ text: replacement, is: 'added' })];
+  if (runs !== null && !cutsCode(runs)) return runs.flatMap((run) => drawnRun(run, isWithheld));
+  return [...drawnRun({ text: passage, is: 'removed' }), { type: 'text', value: ' ' }, ...drawnRun({ text: replacement, is: 'added' }, isWithheld)];
 }
 
 /** The part of `node` from `start` to `end` of the file; a node cut through its own marks gives the words as written. */

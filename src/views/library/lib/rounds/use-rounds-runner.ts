@@ -40,7 +40,7 @@ import {
   TICK_MS,
   RECHECK_HANDOVER_ROUND,
   afterPass,
-  answeredBefore,
+  settledBases,
   buildServiceRoundBrief,
   buildOntologyRoundBrief,
   citedSourcePaths,
@@ -687,6 +687,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
           previous,
           parked: leftBefore(previous, round.id),
           raised: raisedIn(docs),
+          keep: (kept) => ledger.append(buildRecheckPassEntry({ start, endedAt: new Date(), result: kept })).catch((error: unknown) => reportWebviewError("unhandledrejection", error)),
         });
       } else {
         /*
@@ -772,7 +773,7 @@ export function useRoundsRunner(): SchedulesRunnerValue {
     await settlingRef.current;
     if (!passesRef.current) await refresh();
     if (!ledger || !rootPath || !agentReady || !runtimeId || !passesRef.current || !isOpenFolder() || runningRef.current) return;
-    const answered = answeredBefore(passesRef.current);
+    const settled = settledBases(passesRef.current);
     const startedAt = new Date();
     const id = newId();
     const round = handoverRound(handoverName, startedAt);
@@ -794,9 +795,9 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         },
       });
       runs = await runHandover({
-        readNext: (passId, parked) => runRecheckPass({
+        readNext: (passId, parked, keep) => runRecheckPass({
           ports: { ...ports, commit: async (input) => (await answersEnd(rootPath, claim.aborted), ports.commit(input)) },
-          roundId: round.id, limit: HANDOVER_BATCH, trigger: "manual", passId, vaultRoot: rootPath, locale, agentReady: true, previous: NO_ENTRIES, parked, raised: raisedIn(openDocs() ?? []),
+          roundId: round.id, limit: HANDOVER_BATCH, trigger: "manual", passId, vaultRoot: rootPath, locale, agentReady: true, previous: NO_ENTRIES, parked, raised: raisedIn(openDocs() ?? []), keep,
         }),
         record: async (entry) => {
           await ledger.append(entry).catch((error: unknown) => reportWebviewError("unhandledrejection", error));
@@ -805,17 +806,20 @@ export function useRoundsRunner(): SchedulesRunnerValue {
         },
         isStopped: () => claim.stopped,
         onProgress: (progress) => setHandover((now) => now && { ...now, ...progress }),
-      }, { id, name: handoverName, answered });
+      }, { id, name: handoverName, settled });
     } finally {
       abortRef.current = null;
       if (seatRef.current === seat) seatRef.current = null;
       setHandover(null);
       releaseTurn();
       const concepts = runs.flatMap((run) => run.recheck?.concepts ?? []);
-      const forThePerson = concepts.filter((concept) => concept.outcome !== "accurate").length;
-      if (!claim.stopped && runs.length > 0) knowForClosedWindow({ lastRun: { id, name: handoverName, result: runs.at(-1)!.outcome === "failed" ? "failed" : "toCheck", count: forThePerson } });
+      const last = runs.at(-1);
+      const hasFailed = last?.outcome === "failed" || last?.recheck?.hold !== undefined;
+      const unread = (last?.recheck?.waiting ?? 0) + (last?.recheck?.skippedUncommitted ?? 0);
+      const forThePerson = concepts.filter((concept) => concept.outcome !== "accurate").length + unread;
+      if (!claim.stopped && last) knowForClosedWindow({ lastRun: { id, name: handoverName, result: hasFailed ? "failed" : "toCheck", count: forThePerson } });
       workRuns.finishScheduled(claim.seatKey, claim.stopped ? { stopped: true }
-        : { stopped: false, result: { outcome: runs.at(-1)?.outcome === "failed" ? "failed" : "rechecked", checked: concepts.length, stale: forThePerson, written: runs.reduce((sum, run) => sum + run.written.length, 0), summary: "" } }, Date.now());
+        : { stopped: false, result: { outcome: hasFailed ? "failed" : "rechecked", checked: concepts.length, stale: forThePerson, written: runs.reduce((sum, run) => sum + run.written.length, 0), summary: "" } }, Date.now());
     }
   }, [agentReady, claimTurn, handoverName, isOpenFolder, ledger, locale, manifestRef, refresh, releaseTurn, revisionPast, rootPath, runtimeId, talkTurn]);
   const stopHandover = useCallback(() => {

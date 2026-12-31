@@ -18,14 +18,16 @@ import type { RecheckBoard } from '../../../model/use-recheck-board';
 export function AsideLine({ aside }: { aside: RecheckBoard['aside'] }) {
   const t = useTranslations('changeBriefing.recheck.aside');
   const { handle } = useLocalVaultState('handle');
-  if (aside === null || aside.answered === 0) return null;
-  return <div data-testid="review-aside" className="mx-1 flex flex-none items-center gap-2.5 rounded-panel bg-[color:var(--color-raised)] py-2.5 pr-2.5 pl-3.5">
-    <GitBranch size={ICON_SIZE.md} aria-hidden className="flex-none text-[color:var(--color-text-tertiary)]" />
-    <p title={t('where', { branch: aside.branch })} className="min-w-0 flex-1 text-body text-[color:var(--color-text-primary)] [word-break:keep-all]">
-      {t('count', { count: aside.answered })}
-      <span className="sr-only"> {t('where', { branch: aside.branch })}</span>
-    </p>
-    <Link {...DESTINATION_ADDRESS.map} data-testid="review-aside-merge" title={t('askTitle')} onClick={() => queueAgentChatIntent(null, t('prompt', { branch: aside.branch, count: aside.answered }), (handle && getTauriVaultRootPath(handle)) || null, 'draft')}
-      className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'flex-none')}>{t('ask')}</Link>
+  if (aside === null || aside.answered.length === 0) return null;
+  return <div data-testid="review-aside" className="mx-1 flex flex-none flex-col gap-2.5 rounded-panel bg-[color:var(--color-raised)] p-3">
+    <div title={t('where', { branch: aside.branch })} className="flex min-w-0 gap-2.5">
+      <GitBranch size={ICON_SIZE.md} aria-hidden className="mt-0.5 flex-none text-[color:var(--color-text-tertiary)]" />
+      <p className="min-w-0 flex-1 text-body text-[color:var(--color-text-primary)] [word-break:keep-all]">
+        {t('count', { count: aside.answered.length })}
+        <span className="block truncate font-mono text-label text-[color:var(--color-text-tertiary)]">{aside.branch}</span>
+      </p>
+    </div>
+    <Link {...DESTINATION_ADDRESS.map} data-testid="review-aside-merge" title={t('askTitle')} onClick={() => queueAgentChatIntent(null, t('prompt', { branch: aside.branch, count: aside.answered.length, reworded: aside.reworded.length }), (handle && getTauriVaultRootPath(handle)) || null, 'draft')}
+      className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'w-full')}>{t('ask')}</Link>
   </div>;
 }
