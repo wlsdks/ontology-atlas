@@ -20,6 +20,7 @@
 
   .deck:lang(ja) {
     word-break: normal;
+    word-break: auto-phrase;
   }
 
   .pinned {

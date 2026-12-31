@@ -21,6 +21,7 @@
   /* Where a browser knows no phrases, a line may still end between any two letters. */
   .story:lang(ja) {
     word-break: normal;
+    word-break: auto-phrase;
   }
 
   .pinned {

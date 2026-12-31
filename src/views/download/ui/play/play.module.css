@@ -424,6 +424,7 @@
   .now:lang(ja) {
     font-size: 16px;
     word-break: normal;
+    word-break: auto-phrase;
   }
 
   .now p {

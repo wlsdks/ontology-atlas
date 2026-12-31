@@ -175,6 +175,7 @@ left out, and leaves knowing what each part of Atlas does for that.*
   computer (`lib/phone/deck.ts`). A page let go between two cards settles on the
   way it was pushed. The *Share link* button of `/download` stays from there on. The
   chapters are folds under it, and an address that names one opens it.
+  The closing words, which ask to start in a repository, stay away there.
 - **Pictures** come from `pnpm gateway:capture -- --only=site`: the running app
   with an example shop, in Korean and in English, which Japanese and Chinese
   visitors see too, as the page says. `lib/play/places.<ko|en>.json` holds where
