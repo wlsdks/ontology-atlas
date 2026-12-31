@@ -1,5 +1,6 @@
 //! Where a repository keeps its tickets, and the worktrees they are about.
 
+use std::ffi::OsString;
 use std::fs::DirBuilder;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -7,10 +8,10 @@ use std::time::Instant;
 
 use confined_files::{EntryKind, ProbeFolder, is_same_folder, real_path};
 use hardened_git::{CommitId, GitInvocation, GitRunError, run_git, worktree_listing};
+use main_line::Question;
 
 use crate::additions::WorkPlace;
 use crate::store::NotWritten;
-use crate::trial::Trial;
 
 const OURS: &str = "ontology-atlas";
 const TICKETS: &str = "tickets";
@@ -32,31 +33,26 @@ impl Asking {
         args: &[&str],
         stdin: Option<&[u8]>,
     ) -> Result<Option<String>, GitRunError> {
-        self.run(folder, args, stdin, None)
+        self.about_main(
+            folder,
+            &Question {
+                args,
+                stdin,
+                variables: &[],
+            },
+        )
     }
 
-    /// [`Self::asked`] of a merge that is only tried.
-    pub(crate) fn tried(
+    pub(crate) fn about_main(
         self,
         folder: &Path,
-        args: &[&str],
-        trial: &Trial,
+        question: &Question<'_>,
     ) -> Result<Option<String>, GitRunError> {
-        self.run(folder, args, None, Some(trial))
-    }
-
-    fn run(
-        self,
-        folder: &Path,
-        args: &[&str],
-        stdin: Option<&[u8]>,
-        trial: Option<&Trial>,
-    ) -> Result<Option<String>, GitRunError> {
-        let args: Vec<String> = args.iter().map(ToString::to_string).collect();
+        let args: Vec<String> = question.args.iter().map(ToString::to_string).collect();
         let mut invocation = GitInvocation::new(folder, &args);
         invocation.max_output = MOST_OUTPUT;
-        invocation.stdin = stdin;
-        invocation.environment = trial.map(Trial::environment);
+        invocation.stdin = question.stdin;
+        invocation.environment = with_variables(question.variables);
         if let Some(until) = self.until {
             let left = until.saturating_duration_since(Instant::now());
             if left.is_zero() {
@@ -67,6 +63,19 @@ impl Asking {
         let output = run_git(invocation)?;
         Ok(output.success().then(|| output.stdout_text()))
     }
+}
+
+/// This program's environment with `variables` set in it; `None`, which is the same, where there are none.
+fn with_variables(variables: &[(&'static str, OsString)]) -> Option<Vec<(OsString, OsString)>> {
+    if variables.is_empty() {
+        return None;
+    }
+    let is_set = |name: &OsString| variables.iter().any(|(set, _)| name == set);
+    let inherited = std::env::vars_os().filter(|(name, _)| !is_set(name));
+    let set = variables
+        .iter()
+        .map(|(name, value)| (OsString::from(name), value.clone()));
+    Some(inherited.chain(set).collect())
 }
 
 pub(crate) struct Repository {

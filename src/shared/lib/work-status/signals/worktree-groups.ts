@@ -31,13 +31,14 @@ function leftIn(worktree: WorktreeRow, activity: WorktreeActivity | undefined): 
   if (worktree.missing) return { kind: 'missing' };
   if (activity?.uncommitted) return { kind: 'files', count: activity.uncommitted };
   if (activity?.uncommitted === null || worktree.standing === 'unknown') return { kind: 'unread' };
-  if (worktree.ahead) return { kind: 'commits', count: worktree.ahead };
+  if (worktree.ahead && !activity?.inBase) return { kind: 'commits', count: worktree.ahead };
   return { kind: activity ? 'nothing' : 'reading' };
 }
 
-function groupOf(worktree: WorktreeRow, left: WorktreeLeft): WorktreeGroupKey {
+function groupOf(worktree: WorktreeRow, left: WorktreeLeft, activity: WorktreeActivity | undefined): WorktreeGroupKey {
   if (left.kind === 'files' || left.kind === 'commits' || left.kind === 'unread') return 'unfinished';
-  return worktree.standing === 'merged' ? 'merged' : 'unchanged';
+  // A squash merge leaves its commits out of the base branch, which holds their work.
+  return worktree.standing === 'merged' || activity?.inBase ? 'merged' : 'unchanged';
 }
 
 const lowestNumber = ({ sessions }: WorktreeLine) => sessions[0]?.session.number ?? Number.POSITIVE_INFINITY;
@@ -62,7 +63,7 @@ export function worktreeGroupsOf(
   const groups = new Map<WorktreeGroupKey, WorktreeLine[]>();
   for (const worktree of worktrees) {
     const left = leftIn(worktree, activity.get(worktree.id));
-    const key = groupOf(worktree, left);
+    const key = groupOf(worktree, left, activity.get(worktree.id));
     const lines = groups.get(key) ?? [];
     lines.push({
       worktree,

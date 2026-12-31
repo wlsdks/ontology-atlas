@@ -1026,7 +1026,33 @@ pub fn local_git_read(
     args: &[&str],
     budget: &Budget,
 ) -> Result<String, Halt<LocalReadFailure>> {
-    read_within(cwd, args, None, budget)
+    read_within(
+        cwd,
+        args,
+        RunTerms::within(Purpose::Ask, budget.left()?),
+        budget,
+    )
+}
+
+/// [`local_git_read`] of a question about main. `None` where Git refused it.
+pub fn answer_about_main(
+    cwd: &Path,
+    question: &main_line::Question<'_>,
+    budget: &Budget,
+) -> Result<Option<String>, Halt<LocalReadFailure>> {
+    let set = question.variables.iter();
+    let variables: Vec<_> = set
+        .map(|(name, value)| (*name, Some(value.clone())))
+        .collect();
+    let terms = RunTerms {
+        stdin: question.stdin,
+        variables: &variables,
+        ..RunTerms::within(Purpose::Ask, budget.left()?)
+    };
+    match read_within(cwd, question.args, terms, budget) {
+        Err(halt) if LocalReadFailure::is_refusal(&halt) => Ok(None),
+        answered => answered.map(Some),
+    }
 }
 
 /// [`local_git_read`] for a question a page asks again and again, over one of `indexes`.
@@ -1036,19 +1062,19 @@ pub fn repeated_local_git_read(
     indexes: &PageIndexes,
     budget: &Budget,
 ) -> Result<String, Halt<LocalReadFailure>> {
-    read_within(cwd, args, Some(indexes), budget)
+    let terms = RunTerms {
+        indexes: Some(indexes),
+        ..RunTerms::within(Purpose::Ask, budget.left()?)
+    };
+    read_within(cwd, args, terms, budget)
 }
 
 fn read_within(
     cwd: &Path,
     args: &[&str],
-    indexes: Option<&PageIndexes>,
+    terms: RunTerms<'_>,
     budget: &Budget,
 ) -> Result<String, Halt<LocalReadFailure>> {
-    let terms = RunTerms {
-        indexes,
-        ..RunTerms::within(Purpose::Ask, budget.left()?)
-    };
     match run_in_own_group(cwd, args, terms).map_err(|failed| failed.0) {
         Ok(output) if output.success() => Ok(output.stdout_text()),
         Ok(_) => Err(Halt::Refused(LocalReadFailure::Refused)),
@@ -1072,8 +1098,11 @@ fn read_within(
 /// [`local_git_read`] for a caller whose own answer has no deadline: this one read has
 /// [`LOCAL_GIT_READ_DEADLINE`].
 pub fn lone_local_git_read(cwd: &Path, args: &[&str]) -> Result<String, Halt<LocalReadFailure>> {
-    let budget = Budget::of(unless_stood_in(LOCAL_GIT_READ_DEADLINE));
-    local_git_read(cwd, args, &budget)
+    local_git_read(cwd, args, &lone_read_budget())
+}
+
+pub(crate) fn lone_read_budget() -> Budget {
+    Budget::of(unless_stood_in(LOCAL_GIT_READ_DEADLINE))
 }
 
 pub struct BoundedLines {

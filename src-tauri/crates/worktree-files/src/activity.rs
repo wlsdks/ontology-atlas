@@ -25,6 +25,7 @@ use git_calls::runner::LocalReadFailure;
 
 use crate::file_pulse::now_ms;
 use agents_at_work::git_read::{git_read, repeated_local_git_read, unless_late};
+use git_calls::in_base::{InMain, work_in_base};
 use git_calls::kept_indexes::PageIndexes;
 use git_calls::worktree_places::{
     MAIN_CHECKOUT_ID as MAIN_ID, common_dir, is_linked_id, main_folder, points_back,
@@ -130,8 +131,9 @@ pub(crate) struct WorktreeActivity {
     pub(crate) committed_files: Vec<String>,
     /// How many paths `base...HEAD` changed, so a list cut at 60 still says how many.
     pub(crate) committed_count: Option<u32>,
-    /// Every path the branch changed reads the same in the base, as after a squash merge; a path the
-    /// base changed since then hides it. None when unread.
+    /// The base has the branch's work as other commits, as after a squash merge, also where it changed the
+    /// same files since. False where none of its newest commits that were looked at has it. None when
+    /// unread, or where Git cannot tell.
     pub(crate) in_base: Option<bool>,
     /// `false` when Git was late for a part, which stands here as none and is read at the next ask.
     /// What Git refused is none as well, and no ask changes that.
@@ -391,9 +393,11 @@ fn commit_facts(
         let has_own = matches!(&facts.commits, Answer::Known(commits) if !commits.is_empty());
         let base_moved = matches!(facts.behind, Answer::Known(1..));
         if !matches!(facts.commits, Answer::NotYet) && !matches!(facts.behind, Answer::NotYet) {
+            let (common, committed) = (common_dir_of(admin), &facts.committed);
             facts.in_base.fill(&mut turn, |budget| {
                 let base = base.map_err(Halt::Refused)?;
-                Ok(!on_base && has_own && base_moved && is_in_base(folder, base, budget)?)
+                let is_asked = !on_base && has_own && base_moved;
+                Ok(is_asked && is_in_base(folder, &common, base, committed, budget)?)
             });
         }
     }
@@ -487,24 +491,35 @@ fn committed_beyond(
     budget: &Budget,
 ) -> Result<Vec<String>, Halt<LocalReadFailure>> {
     let range = format!("{base}...HEAD");
-    let mut paths = changed_in(folder, &range, "--ignore-submodules=all", budget)?;
+    let mut paths = changed_in(folder, &range, budget)?;
     paths.sort();
     Ok(paths)
 }
 
-/// Whether merging `HEAD` would bring the base nothing: no path it changed since the two parted
-/// differs between them now.
-fn is_in_base(folder: &Path, base: &str, budget: &Budget) -> Result<bool, Halt<LocalReadFailure>> {
-    let changed = |range: &str| changed_in(folder, range, "--ignore-submodules=none", budget);
-    let own = changed(&format!("{base}...HEAD"))?;
-    let differ: HashSet<String> = changed(&format!("{base}..HEAD"))?.into_iter().collect();
-    Ok(!own.iter().any(|path| differ.contains(path)))
+/// Whether the base has the work of `HEAD`, whose commits it has not. `committed` are the files those changed.
+/// Refused where Git cannot tell.
+fn is_in_base(
+    folder: &Path,
+    common: &Path,
+    base: &str,
+    committed: &Answer<Vec<String>>,
+    budget: &Budget,
+) -> Result<bool, Halt<LocalReadFailure>> {
+    // Without files it may have moved a submodule, which that list leaves out.
+    let changed = match committed {
+        Answer::Known(paths) if !paths.is_empty() => Some(paths.as_slice()),
+        _ => None,
+    };
+    match work_in_base(folder, common, base, "HEAD", changed, budget)? {
+        InMain::Merged(_) | InMain::AsOtherCommits(_) | InMain::NothingOfItsOwn => Ok(true),
+        InMain::NotSeen => Ok(false),
+        InMain::NotKnown => Err(Halt::Refused(LocalReadFailure::Refused)),
+    }
 }
 
 fn changed_in(
     folder: &Path,
     range: &str,
-    submodules: &str,
     budget: &Budget,
 ) -> Result<Vec<String>, Halt<LocalReadFailure>> {
     let names = git_read(
@@ -515,7 +530,7 @@ fn changed_in(
             "-z",
             "--no-renames",
             "--no-ext-diff",
-            submodules,
+            "--ignore-submodules=all",
             range,
             "--",
         ],

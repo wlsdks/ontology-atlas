@@ -154,7 +154,8 @@
     "fetchFailed": "无法连接 origin",
     "why": {
       "main": "主检出",
-      "notInBase": "尚未进入 {base}",
+      "notSeenInBase": "未在 {base} 中找到",
+      "asOtherCommits": "已作为其他提交进入 {base}",
       "commitsInLogOnly": "有不在任何分支上的提交",
       "uncommitted": "未提交的更改",
       "agent": "有智能体在其中打开",

@@ -249,8 +249,9 @@
     "freed": "約{size}のディスク容量を空けました",
     "kept": {
       "heading": "残したもの{count}件",
-      "notInBase": "まだ{base}にありません",
-      "inOther": "{branch}に入っていますが、そのブランチはまだ{base}にありません",
+      "notSeenInBase": "{base}に見つかりません",
+      "asOtherCommits": "{base}に別のコミットとして入っているため残します",
+      "inOther": "{branch}に入っていますが、{base}には見つかりません",
       "commitsInLogOnly": "どのブランチやタグにもないコミットが、このワークツリーのGitの記録に残っています。必要ならgit branchでブランチを作り、不要ならターミナルでgit worktree removeを実行して削除してください。",
       "uncommitted": "コミットしていない変更があります",
       "agent": "エージェントが開いています",

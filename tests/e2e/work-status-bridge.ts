@@ -410,7 +410,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         { item: cleanupItem("refactor/timers-4", 20), reason: { kind: "in-other", branch: "integration/workarounds-lens" } },
         { item: cleanupItem("docs/workarounds-lens-d", 21), reason: { kind: "in-other", branch: "integration/workarounds-lens" } },
         { item: cleanupItem("integration/workarounds-lens", 22), reason: { kind: "uncommitted" } },
-        { item: cleanupItem("docs/lens-experiment-posts", 23), reason: { kind: "not-in-base" } },
+        { item: cleanupItem("docs/lens-experiment-posts", 23), reason: { kind: "not-seen-in-base" } },
         { item: cleanupItem("fix/landing-train", 24), reason: { kind: "terminal" } },
       ],
     });
