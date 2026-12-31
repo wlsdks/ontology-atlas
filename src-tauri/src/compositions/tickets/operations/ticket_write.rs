@@ -85,16 +85,6 @@ struct Settling {
     known: Option<TicketNumber>,
 }
 
-/// The place as a ticket names it; `None` where that would be read back as another.
-fn scope_of(place: &PartPlace) -> Option<Scope> {
-    let text = match place {
-        PartPlace::Concept { concept } => concept.clone(),
-        PartPlace::Folder { folder } if folder.is_empty() => "./".to_string(),
-        PartPlace::Folder { folder } => format!("{folder}/"),
-    };
-    Scope::of_line(&text).filter(|scope| scope.text() == text)
-}
-
 impl Reads {
     /// Reads which tickets stand behind `line` now.
     fn settling(
@@ -123,7 +113,7 @@ impl Reads {
         let Some((line, work)) = found else {
             return refused(TicketActFailure::NotThere);
         };
-        let [Some(from), Some(to)] = ends.each_ref().map(scope_of) else {
+        let Some([from, to]) = compared.ends_named(&line) else {
             return refused(TicketActFailure::NotNameable);
         };
         if !work.may_begin() {

@@ -9,6 +9,7 @@ use work_tickets::{Scope, TicketNumber};
 
 use super::compared::{Compared, Lately, ScopeId, ScopeNow};
 use super::often::{Folders as _, Line, PartId, Since, SinceThen, Standing, is_lately};
+use crate::compositions::tickets::operations::PartPlace;
 use crate::compositions::work_changes::operations::MapRead;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -114,29 +115,17 @@ pub(super) struct Mending {
     pub(super) to: PartId,
 }
 
-/// The lines that tickets were written to settle, by the parts their ends are now.
-pub(super) fn mending_now(
-    mended: Vec<(&Tie, [ScopeId; 2])>,
-    scopes: &[ScopeNow],
-    map: MapRead,
-) -> Vec<Mending> {
-    let mending = mended.into_iter().filter_map(|(tie, ends)| {
-        let [from, to] = ends.map(|end| end_now(scopes.get(end)?, map));
-        Some(Mending {
-            number: tie.number,
-            landed_at: tie.landed.as_ref().and_then(|landed| landed.at),
-            is_landed: tie.landed.is_some(),
-            from: from?,
-            to: to?,
-        })
-    });
-    mending.collect()
-}
-
-/// The part that the end of a settled line is; without a map a concept is none.
-fn end_now(end: &ScopeNow, map: MapRead) -> Option<PartId> {
-    let is_concept = matches!(end.scope, Scope::Concept(_));
-    end.part.filter(|_| !is_concept || map == MapRead::Read)
+/// The place as a ticket names it; `None` where that would be read back as another.
+fn scope_of(place: &PartPlace) -> Option<Scope> {
+    let text = match place {
+        PartPlace::Concept { concept } => concept.clone(),
+        PartPlace::Folder { folder } => format!("{folder}/"),
+    };
+    Scope::of_line(&text).filter(|scope| match (place, scope) {
+        (PartPlace::Concept { .. }, Scope::Concept(read))
+        | (PartPlace::Folder { .. }, Scope::Path(read)) => *read == text,
+        (_, Scope::Concept(_) | Scope::LostConcept(_) | Scope::Path(_)) => false,
+    })
 }
 
 struct OfLine {
@@ -187,6 +176,70 @@ fn works(
 }
 
 impl Compared<'_> {
+    /// The lines that tickets were written to settle, by the parts their ends are now.
+    pub(super) fn mending_now(
+        &self,
+        mended: Vec<(&Tie, [ScopeId; 2])>,
+        scopes: &[ScopeNow],
+    ) -> Vec<Mending> {
+        let mending = mended.into_iter().filter_map(|(tie, [from, to])| {
+            let (from, to) = self.ends_now([scopes.get(from)?, scopes.get(to)?])?;
+            Some(Mending {
+                number: tie.number,
+                landed_at: tie.landed.as_ref().and_then(|landed| landed.at),
+                is_landed: tie.landed.is_some(),
+                from,
+                to,
+            })
+        });
+        mending.collect()
+    }
+
+    /// A folder whose own files a concept has can still be a part, for the folders in it. So an end is the very
+    /// folder it names while tickets went that way, else what the map has there; without a map a concept is none.
+    fn ends_now(&self, ends: [&ScopeNow; 2]) -> Option<(PartId, PartId)> {
+        let [(from, from_on_map), (to, to_on_map)] = ends.map(|end| {
+            let is_concept = matches!(end.scope, Scope::Concept(_));
+            let on_map = end.part;
+            (
+                self.part_named(&end.scope).filter(|_| !is_concept),
+                on_map.filter(|_| !is_concept || self.map == MapRead::Read),
+            )
+        });
+        let on_map = from_on_map.zip(to_on_map);
+        if on_map.is_some() && on_map == from.zip(to) {
+            return on_map;
+        }
+        let froms = from.into_iter().chain(from_on_map);
+        let mut each =
+            froms.flat_map(|from| to.into_iter().chain(to_on_map).map(move |to| (from, to)));
+        let went = each.find(|(from, to)| self.behind(*from, *to).next().is_some());
+        went.or(on_map)
+    }
+
+    /// The part that has exactly this name.
+    fn part_named(&self, scope: &Scope) -> Option<PartId> {
+        self.id_of(&match scope {
+            Scope::Concept(slug) => PartPlace::Concept {
+                concept: slug.clone(),
+            },
+            Scope::Path(path) => PartPlace::Folder {
+                folder: path.strip_suffix('/')?.to_string(),
+            },
+            Scope::LostConcept(_) => return None,
+        })
+    }
+
+    /// Both ends as a ticket names them; `None` where [`Self::ends_now`] would not lead back to this line.
+    pub(crate) fn ends_named(&self, line: &Line) -> Option<[Scope; 2]> {
+        let named = |part: PartId| {
+            let scope = scope_of(&self.place(part))?;
+            (self.part_named(&scope) == Some(part)).then_some(scope)
+        };
+        let ends = [named(line.from)?, named(line.to)?];
+        (line.changed > 0).then_some(ends)
+    }
+
     /// Of the compared tickets for `from` that `counts`, how many changed `to` outside their scope, and all.
     fn count(
         &self,

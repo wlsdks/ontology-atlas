@@ -57,6 +57,7 @@ export function LineWork(props: LineWorkProps) {
         </p>
       )}
       {work.kind === 'since' ? <Since {...props} ticket={work.ticket} /> : null}
+      {work.kind === 'not-nameable' ? <p className={cn('mt-2 text-body leading-body', TERTIARY)} data-testid="tickets-line-not-nameable">{t('notNameable')}</p> : null}
       {acts.length > 0 ? (
         <div className="mt-3 flex min-h-9 flex-wrap items-center gap-2" data-testid="tickets-line-acts">
           <span className={cn('text-body', TERTIARY)}>{t('asTicket')}</span>
@@ -100,7 +101,7 @@ function Since({ line, names, ticket, onOpen }: LineWorkProps & { ticket: string
   );
 }
 
-function Draft({ line, root, map, names, act, mayWrite, onCancel, onMade, onWritten }: LineWorkProps & { act: LineAct; mayWrite: boolean; onCancel: () => void; onMade: (number: string) => void }) {
+function Draft({ line, line: { work }, root, map, names, act, mayWrite, onCancel, onMade, onWritten }: LineWorkProps & { act: LineAct; mayWrite: boolean; onCancel: () => void; onMade: (number: string) => void }) {
   const t = useTranslations('tickets.relations');
   const all = useTranslations('tickets');
   const saysId = useId();
@@ -108,7 +109,7 @@ function Draft({ line, root, map, names, act, mayWrite, onCancel, onMade, onWrit
   const [asked, setAsked] = useArrivalMemory(`tickets:line-draft:${root}:${line.key}:${act}`, proposed, (value) => value !== proposed && value.trim() !== '');
   const [isMaking, setMaking] = useState(false);
   const [failure, setFailure] = useState<'failed' | 'gone' | 'has-one' | 'not-nameable' | null>(null);
-  const says = !mayWrite || failure === 'has-one' ? t('lineTaken') : failure === 'gone' ? t('lineGone') : failure === 'not-nameable' ? t('lineNotNameable') : failure ? all('newTicket.failed') : null;
+  const says = work.kind === 'not-nameable' ? t('lineNotNameable') : !mayWrite || failure === 'has-one' ? t('lineTaken') : failure === 'gone' ? t('lineGone') : failure === 'not-nameable' ? t('lineNotNameable') : failure ? all('newTicket.failed') : null;
   const over = charactersOver(asked);
   const make = async () => {
     setMaking(true);

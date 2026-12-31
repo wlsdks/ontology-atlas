@@ -13,8 +13,7 @@ use work_tickets::{Ticket, TicketNumber, TicketStore};
 use crate::compositions::tickets::held::Read;
 use crate::compositions::tickets::outside_scope::compared::{Compared, Lately};
 use crate::compositions::tickets::outside_scope::often::{
-    DAYS, FEWEST_TICKETS, LINES_NAMED, Line, PartId, Standing, TICKETS_SHOWN, is_lately,
-    standing,
+    DAYS, FEWEST_TICKETS, LINES_NAMED, Line, PartId, Standing, TICKETS_SHOWN, is_lately, standing,
 };
 use crate::compositions::tickets::outside_scope::settled::{self, Unmerged, Work};
 use crate::compositions::tickets::outside_scope::ties_read::NotYet;
@@ -138,6 +137,8 @@ pub(crate) struct ScopeLine {
 pub(crate) enum LineWork {
     /// No ticket is to settle it, or the one that was is deleted or its branch gone.
     None,
+    /// None is, and none can be: a ticket cannot hold the name of one of the two places.
+    NotNameable,
     /// The newest ticket that is to settle it, which main does not have yet.
     OnIt { row: Box<TicketRow> },
     /// Main has it. Of the `of` tickets for `from` begun after that, `changed` changed `to` as well.
@@ -339,7 +340,10 @@ fn told(ground: &Ground, compared: &Compared<'_>) -> TicketsOutsideScopeOutput {
         },
         parts: parts.collect(),
         standing: told_as(&standing, &lines, ground, compared),
-        calmer: calmer.iter().map(|line| line_of(line, ground, compared)).collect(),
+        calmer: calmer
+            .iter()
+            .map(|line| line_of(line, ground, compared))
+            .collect(),
         map: compared.map,
         fewest_tickets: count(FEWEST_TICKETS),
         is_kept: ground.ties.not_kept.is_none(),
@@ -348,21 +352,23 @@ fn told(ground: &Ground, compared: &Compared<'_>) -> TicketsOutsideScopeOutput {
 
 fn line_of((line, work): &(Line, Work), ground: &Ground, compared: &Compared<'_>) -> ScopeLine {
     let row = |ticket| ground.settling.get(&ticket).cloned();
+    let is_nameable = compared.ends_named(line).is_some();
     ScopeLine {
         from: compared.place(line.from),
         to: compared.place(line.to),
         changed: count(line.changed),
         of: count(line.of),
         work: match *work {
+            Work::Nobody if !is_nameable => LineWork::NotNameable,
             Work::Nobody => LineWork::None,
-            Work::OnIt(ticket) => row(ticket).map_or(LineWork::None, |row| LineWork::OnIt {
-                row: Box::new(row),
-            }),
+            Work::OnIt(ticket) => {
+                row(ticket).map_or(LineWork::None, |row| LineWork::OnIt { row: Box::new(row) })
+            }
             Work::Since { ticket, since } => LineWork::Since {
                 ticket: ticket.to_string(),
                 changed: count(since.changed),
                 of: count(since.of),
-                may_write: work.may_begin(),
+                may_write: is_nameable && work.may_begin(),
             },
         },
     }

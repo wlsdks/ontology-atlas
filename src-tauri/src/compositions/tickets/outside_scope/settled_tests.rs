@@ -279,6 +279,51 @@ fn a_folder_whose_name_hides_a_character_gets_no_ticket_and_the_press_says_why()
     assert!(to.contains(&folder(hidden)), "{told}");
     let pressed = press(&shop, &folder("src/pay"), &folder(hidden));
     assert_eq!(pressed, Err("ticket-not-nameable"));
+    let work = work_of(&shop, &folder(hidden));
+    assert_eq!(work, json!({ "kind": "not-nameable" }));
+}
+
+/// What became of the line from `src/pay/` to `to`.
+fn work_of(shop: &Shop, to: &Value) -> Value {
+    let told = shop.outside();
+    let line = lines(&told).into_iter().find(|line| line["to"] == *to);
+    line.unwrap_or_else(|| panic!("{to}: {told}"))["work"].take()
+}
+
+#[test]
+fn a_concept_whose_name_reads_as_a_folder_or_a_file_gets_no_ticket() {
+    for slug in ["auth/login", "login", "capabilities/next.js"] {
+        let shop = Shop::with_background();
+        planted(&shop, "src/pay/", &[]);
+        shop.maps(&[(slug, "path: api/webhooks/in.ts")]);
+        let work = work_of(&shop, &concept(slug));
+        assert_eq!(work, json!({ "kind": "not-nameable" }), "{slug}");
+        let pressed = press(&shop, &folder("src/pay"), &concept(slug));
+        assert_eq!(pressed, Err("ticket-not-nameable"), "{slug}");
+    }
+}
+
+#[test]
+fn a_folder_with_a_file_of_its_own_that_a_concept_has_keeps_its_ticket() {
+    let shop = Shop::with_background();
+    planted(&shop, "src/pay/", &[]);
+    let changes = ["server/a/in.ts", "server/b/in.ts"];
+    let changes = changes.map(|file| shop.change(&["src/pay/till.ts", file]));
+    for number in 60..68 {
+        let merged = Merged {
+            scope: &["src/pay/"],
+            change: &changes[number % 2],
+            days: 1,
+            uids: &[],
+        };
+        shop.merged(number, &merged);
+    }
+    shop.maps(&[("capabilities/gate", "path: server/server-gate.ts")]);
+    let (pay, server) = (folder("src/pay"), folder("server"));
+    assert_eq!(work_of(&shop, &server), json!({ "kind": "none" }));
+    assert!(press(&shop, &pay, &server).is_ok());
+    assert_eq!(work_of(&shop, &server)["kind"], "on-it");
+    assert_eq!(press(&shop, &pay, &server), Err("ticket-has-one"));
 }
 
 #[test]

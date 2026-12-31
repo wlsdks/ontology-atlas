@@ -214,7 +214,7 @@ map?: AskedMap | null, };
 /**
  * What a person had done about a line.
  */
-export type LineWork = { "kind": "none" } | { "kind": "on-it", row: TicketRow, } | { "kind": "since",
+export type LineWork = { "kind": "none" } | { "kind": "not-nameable" } | { "kind": "on-it", row: TicketRow, } | { "kind": "since",
 /**
  * `T-214`.
  */

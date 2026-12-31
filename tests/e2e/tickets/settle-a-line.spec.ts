@@ -109,8 +109,18 @@ test("a name with a hidden character is spelled out in the words, and a refused 
   await act(page, "putOnMap").click();
   await expect(words(page)).toHaveValue(/src\/\\u\{202e\}liam\//);
   await make(page).click();
-  await expect(failure(page)).toContainText("characters a ticket cannot hold");
+  await expect(failure(page)).toContainText("one a ticket cannot hold");
   await expect(words(page)).toHaveValue(/liam/);
+});
+
+test("a line whose name no ticket can hold offers no act and says so", async ({ page }) => {
+  await openLines(page, (each) => {
+    if (each.outside.kind !== "told" || each.outside.standing.kind !== "lines") return;
+    each.outside.standing.lines[0]!.work = { kind: "not-nameable" };
+  });
+  await line(page, 1).click();
+  await expect(page.getByTestId("tickets-line-not-nameable")).toContainText("No ticket can be made for this");
+  await expect(anyAct(page)).toHaveCount(0);
 });
 
 test("where the line is gone, or has a ticket by now, it says so and writes nothing", async ({ page }) => {

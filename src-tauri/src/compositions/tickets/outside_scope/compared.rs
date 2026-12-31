@@ -13,7 +13,7 @@ use ticket_ties::{Changed, FileId, FileKind, Meant, Tie, Ties, file_kind};
 use work_tickets::{Scope, TicketNumber};
 
 use super::often::{Counted, Figures, Folders, Merged, PartId, Parts, is_lately};
-use super::settled::{Mending, mending_now};
+use super::settled::Mending;
 use super::together::{first_of, together};
 use crate::compositions::tickets::belongs::{is_in, stands_in};
 use crate::compositions::tickets::git_reads;
@@ -447,7 +447,6 @@ impl<'a> Compared<'a> {
             }
         });
         let scopes: Vec<ScopeNow> = scopes.collect();
-        let mending = mending_now(mended, &scopes, on_the_map.read);
         let covering = Covering::of(&scopes);
         let mut by_index: Vec<Option<PlacedFile>> = Vec::new();
         by_index.resize_with(ties.file_count(), || None);
@@ -463,7 +462,7 @@ impl<'a> Compared<'a> {
 
         let mut compared = Self {
             lately: Vec::new(),
-            mending,
+            mending: Vec::new(),
             is_any_merged: merged.count() > 0,
             last_merged_at: dated.map(|(_, at)| at).max(),
             names: names_now,
@@ -479,6 +478,7 @@ impl<'a> Compared<'a> {
         let lately = lately.into_iter().zip(of);
         let lately = lately.map(|(merged, ids)| compared.placed(merged, ids, &scopes, &mut met));
         compared.lately = lately.collect();
+        compared.mending = compared.mending_now(mended, &scopes);
         Ok(compared)
     }
 
