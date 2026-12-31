@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import type { TaskAsk } from '@/shared/contract/task-asks';
-import type { WaitingAgentsNow } from '@/shared/contract/waiting-agents';
+import type { RepositoryWaits, WaitingAgentsNow } from '@/shared/contract/waiting-agents';
 import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { startedWorkLink } from '@/shared/lib/started-work/tauri-started-work-link';
 import { folderName } from '@/shared/lib/work-status/work-tracks';
@@ -35,7 +35,8 @@ export function withWaitingTasks(listed: readonly ForYouSessionRow[], waiting: r
 
 /** How many agents wait where no page lists them: each task once, though the menu bar knows its session too. O(repositories × folders). */
 export function closedPageWaits({ repositories }: WaitingAgentsNow, agentsFolder: string | null, waiting: readonly ForYouSessionRow[]): number {
-  const here = repositories.find(({ folders }) => agentsFolder !== null && folders.includes(agentsFolder));
+  const depth = ({ folders }: RepositoryWaits) => Math.max(0, ...folders.filter((folder) => agentsFolder !== null && holds(folder, agentsFolder)).map(({ length }) => length));
+  const here = repositories.reduce<RepositoryWaits | null>((deepest, one) => (depth(one) > (deepest ? depth(deepest) : 0) ? one : deepest), null);
   const tasks = new Set([...waiting.map(({ worktreeId }) => worktreeId), ...(here?.tasks ?? [])]);
   return tasks.size + (here?.sessions ?? 0);
 }

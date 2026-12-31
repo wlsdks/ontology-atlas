@@ -10,8 +10,9 @@ pub(crate) struct WaitingAgents;
 #[wire(input)]
 pub(crate) struct WaitingAgentsInput {}
 
-/// Only repositories where someone waits. Empty where nothing watches: without the menu bar item, with the
-/// session list switched off, and on a system that has neither.
+/// Every repository of the folders the person chose, also where nobody waits: a folder belongs to the deepest
+/// that holds it. Empty where nothing watches: without the menu bar item, with the session list switched
+/// off, and on a system that has neither.
 #[wire(output)]
 #[derive(Clone, Default, PartialEq, Eq)]
 pub(crate) struct WaitingAgentsNow {
@@ -21,7 +22,7 @@ pub(crate) struct WaitingAgentsNow {
 #[wire(output)]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct RepositoryWaits {
-    /// The folders the person chose that belong to this repository.
+    /// The checkouts of this repository, and the folders the person chose in it.
     pub(crate) folders: Vec<String>,
     /// The sessions that wait and that no question Atlas heard is of.
     pub(crate) sessions: u32,

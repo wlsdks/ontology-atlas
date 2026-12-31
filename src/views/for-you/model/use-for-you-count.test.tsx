@@ -76,6 +76,11 @@ it('goes by the list of the open page once it is read, and by the menu bar until
   expect(rail.result.current).toBe(4);
 });
 
+it('goes by the deepest repository that holds the folder, as the open documents lie inside one', () => {
+  const known = { repositories: [{ folders: ['/repo', '/repo-fix'], sessions: 3, tasks: [] }, { folders: ['/repo/vendor/till'], sessions: 0, tasks: [] }] };
+  expect(['/repo/docs/ontology', '/repo-fix', '/repo/vendor/till/docs', '/repository'].map((folder) => closedPageWaits(known, folder, []))).toEqual([3, 3, 0, 0]);
+});
+
 it('counts a task once whose question Atlas heard and whose session the menu bar knows too', () => {
   const heard = { kind: 'session', worktreeId: '7', worktree: 'refund', task: null, branch: 'refund', path: '/repo-refund', state: 'approval', firstSeenMs: 1 } as const;
   const known = { repositories: [{ folders: ['/repo'], sessions: 1, tasks: ['7'] }] };

@@ -2,7 +2,7 @@
 //! you lists while it is open: a session of a repository, in a window or terminal, that waits now.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use control_tower::{Doing, Row, Standing as RowStanding};
 use tower_watch::Standing;
@@ -11,7 +11,7 @@ use super::Asking;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct WaitsHere {
-    /// The folders the person chose of this repository.
+    /// The checkouts of this repository, and the folders the person chose in it.
     pub(crate) folders: Vec<PathBuf>,
     /// Those that no question Atlas heard is of.
     pub(crate) sessions: u32,
@@ -19,19 +19,29 @@ pub(crate) struct WaitsHere {
     pub(crate) tasks: BTreeSet<String>,
 }
 
-/// One for each repository in which somebody waits. O(sessions × questions).
+/// One for each repository, also where nobody waits: a folder belongs to the deepest that holds it, which
+/// takes knowing them all. O(folders + sessions × (sessions + questions)).
 pub(super) fn waits_here(standing: &Standing, asking: &Asking) -> Vec<WaitsHere> {
     if standing.not_asked.is_some() {
         return vec![];
     }
-    let mut of_repositories: BTreeMap<PathBuf, WaitsHere> = BTreeMap::new();
+    let repositories = standing.projects.repositories().into_iter();
+    let mut repositories: BTreeMap<PathBuf, WaitsHere> = repositories
+        .map(|(key, folders)| {
+            let folders = folders.into_iter().map(Path::to_path_buf).collect();
+            let nobody = WaitsHere {
+                folders,
+                ..WaitsHere::default()
+            };
+            (PathBuf::from(key), nobody)
+        })
+        .collect();
     let rows = standing.answer.projects.iter().flat_map(|one| &one.rows);
     for row in rows.filter(|row| waits(row) && !asking.answered.contains(&row.agent)) {
-        let Some(at) = standing.whereabouts(row) else {
+        let at = standing.whereabouts(row);
+        let Some(here) = at.and_then(|at| repositories.get_mut(&at.repository)) else {
             continue;
         };
-        let here = of_repositories.entry(at.repository).or_default();
-        here.folders = at.folders;
         match task_of(row, asking) {
             Some(task) => {
                 here.tasks.insert(task.to_owned());
@@ -39,7 +49,7 @@ pub(super) fn waits_here(standing: &Standing, asking: &Asking) -> Vec<WaitsHere>
             None => here.sessions += 1,
         }
     }
-    of_repositories.into_values().collect()
+    repositories.into_values().collect()
 }
 
 fn waits(row: &Row) -> bool {

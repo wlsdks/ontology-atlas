@@ -10,7 +10,7 @@ declare module '@/shared/lib/atlas-client/call' {
 
 export type RepositoryWaits = {
 /**
- * The folders the person chose that belong to this repository.
+ * The checkouts of this repository, and the folders the person chose in it.
  */
 folders: Array<string>,
 /**
@@ -25,7 +25,8 @@ tasks: Array<string>, };
 export type WaitingAgentsInput = Record<symbol, never>;
 
 /**
- * Only repositories where someone waits. Empty where nothing watches: without the menu bar item, with the
- * session list switched off, and on a system that has neither.
+ * Every repository of the folders the person chose, also where nobody waits: a folder belongs to the deepest
+ * that holds it. Empty where nothing watches: without the menu bar item, with the session list switched
+ * off, and on a system that has neither.
  */
 export type WaitingAgentsNow = { repositories: Array<RepositoryWaits>, };

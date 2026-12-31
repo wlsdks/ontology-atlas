@@ -1,4 +1,3 @@
-use std::path::Path;
 use std::sync::Arc;
 
 use atlas_contract::Moment;
@@ -49,9 +48,11 @@ fn standing(tower: &Tower) -> Standing {
         "/code/shop/docs/ontology",
         "/code/till",
         "/code/notes",
+        "/code/quiet",
     ];
     let worktrees_of = |folder: &Path| match folder.to_str() {
-        Some("/code/shop" | "/code/till") => vec![folder.to_owned()],
+        Some("/code/shop") => vec![folder.to_owned(), "/code/shop-fix".into()],
+        Some("/code/till" | "/code/quiet") => vec![folder.to_owned()],
         _ => vec![],
     };
     Standing {
@@ -73,6 +74,11 @@ fn counted(waits: &[WaitsHere]) -> Vec<(Vec<&str>, u32, Vec<&str>)> {
         .collect()
 }
 
+fn how_many(standing: &Standing, asking: &Asking) -> u32 {
+    let waits = waits_here(standing, asking);
+    waits.iter().map(|here| here.sessions).sum()
+}
+
 #[test]
 fn each_repository_has_the_sessions_that_wait_in_it() {
     let tower = tower(vec![
@@ -84,10 +90,14 @@ fn each_repository_has_the_sessions_that_wait_in_it() {
         agent("46-1", "notes", LEAVE),
     ]);
     let waits = waits_here(&standing(&tower), &Asking::default());
-    let shop = vec!["/code/shop", "/code/shop/docs/ontology"];
+    let shop = vec!["/code/shop", "/code/shop-fix"];
     assert_eq!(
         counted(&waits),
-        [(shop, 2, vec![]), (vec!["/code/till"], 1, vec![])]
+        [
+            (vec!["/code/quiet"], 0, vec![]),
+            (shop, 2, vec![]),
+            (vec!["/code/till"], 1, vec![]),
+        ]
     );
 }
 
@@ -95,10 +105,8 @@ fn each_repository_has_the_sessions_that_wait_in_it() {
 fn a_session_of_the_background_is_on_no_screen_and_is_not_counted() {
     let mut hidden = agent("41-1", "shop", LEAVE);
     hidden.is_in_background = true;
-    assert_eq!(
-        waits_here(&standing(&tower(vec![hidden])), &Asking::default()),
-        []
-    );
+    let standing = standing(&tower(vec![hidden]));
+    assert_eq!(how_many(&standing, &Asking::default()), 0);
 }
 
 #[test]
@@ -128,13 +136,11 @@ fn a_session_whose_question_atlas_heard_is_named_by_its_task_and_one_answered_is
         answered: ["43-1".to_owned()].into(),
     };
     let waits = waits_here(&standing(&tower), &asking);
-    assert_eq!(
-        (waits[0].sessions, counted(&waits)[0].2.clone()),
-        (1, vec!["7"])
-    );
+    let shop = counted(&waits).remove(1);
+    assert_eq!((shop.1, shop.2), (1, vec!["7"]));
 
     asking.requests.clear();
-    assert_eq!(waits_here(&standing(&tower), &asking)[0].sessions, 2);
+    assert_eq!(how_many(&standing(&tower), &asking), 2);
 }
 
 #[test]
@@ -147,5 +153,5 @@ fn nobody_is_counted_once_the_lists_are_lost_or_switched_off() {
     for _ in 0..3 {
         tower.read(&source(), Err(NotRead), at(2000));
     }
-    assert_eq!(waits_here(&standing(&tower), &Asking::default()), []);
+    assert_eq!(how_many(&standing(&tower), &Asking::default()), 0);
 }
