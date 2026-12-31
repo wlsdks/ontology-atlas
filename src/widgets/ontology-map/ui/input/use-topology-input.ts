@@ -44,6 +44,7 @@ import { lastDrawnNodeAlphas } from "../frame-draw/topology-frame-draw";
 import { computeEffectiveCameraScaleMax, computeEffectiveCameraScaleMin, drawsFlatGraph } from "../camera/target/zoom-range";
 import { createTopologyPointerHandlers } from "./topology-pointer-handlers";
 import type { HoverAvoidRect, NodeDragState, TopologyPointerHandlers } from "./topology-pointer-types";
+import type { MapLensLine } from "../frame-draw/lens/lines/line-set";
 import { readOntologyMapTokensOrNull } from "../../tokens/topology-read-tokens";
 import { type TopologyWorld } from "../world/topology-world";
 
@@ -93,6 +94,7 @@ interface Dependencies {
   visitedTrailRef: RefObject<readonly string[]>;
   onSelect: ((slug: string, source: SelectionSource) => void) | undefined;
   onSelectEdge: ((edge: { sourceId: string; targetId: string; relationType: string; declaredBySlug: string | null; }) => void) | undefined;
+  onLensLinePress: ((line: MapLensLine) => void) | undefined;
   onHoverEdge: ((edge: { sourceId: string; targetId: string; relationType: string; declaredBySlug: string | null; } | null, position: { x: number; y: number; avoid: readonly HoverAvoidRect[]; } | null) => void) | undefined;
   onPaneClick: (() => void) | undefined;
   onContextMenuNode: ((slug: string, position: { x: number; y: number; }) => void) | undefined;
@@ -165,6 +167,7 @@ export function useTopologyInput({
   onSelect,
   flyToNode,
   onSelectEdge,
+  onLensLinePress,
   onHoverEdge,
   onPaneClick,
   onContextMenuNode,
@@ -243,6 +246,7 @@ export function useTopologyInput({
     onSelect,
     onFlyToNode: flyToNode,
     onSelectEdge,
+    onLensLinePress,
     onHoverEdge,
     onPaneClick,
     onContextMenuNode,

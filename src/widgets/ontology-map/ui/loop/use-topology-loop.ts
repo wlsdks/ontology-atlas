@@ -53,6 +53,7 @@ import { useTopologyMapInstrumentation } from "./use-topology-map-instrumentatio
 import type { AgentMotion } from "../../flat-graph/agent/agent-motion";
 import { useAgentMotion } from "../../flat-graph/agent/use-agent-motion";
 import { useArrivalMotion } from "../../flat-graph/arrival/use-arrival-motion";
+import { useLensLines, useLineEndMarks } from "../frame-draw/lens/lines/use-lens-lines";
 import { useLensMarks, useVisitsFit } from "../frame-draw/lens/use-lens-marks";
 import { useHeldCamera } from "../camera/held-camera";
 import { useKeptLeftView } from "../camera/use-kept-left-view";
@@ -81,7 +82,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     constellationFocusId = null, selectionReframeToken = 0, relayoutToken, revealToken = 0, onSelectEdge, onHoverEdge, onSelect,
     onPaneClick, onVisibleCountChange, onGraphStatsChange, onDrawnCountChange,
     onZoomTierChange, onContextMenuNode, onContextMenuPane,
-    agentFocusNodeId = null, spotlightIds = null, mapLensKind = "recent", pathEdgeIds = null, lensMarks = null, lensSelectedId = null,
+    agentFocusNodeId = null, spotlightIds = null, mapLensKind = "recent", pathEdgeIds = null, lensMarks = null, lensSelectedId = null, lensLines = null, chosenLensLine = null, onLensLinePress,
     selectedEdge = null, previewEdge = null, expandedParents = EMPTY_EXPANDED_SET, onToggleCluster,
     onHoverCluster, realmRootId = null, onEnterRealm, realmEnterButtonRef, realmCaption = null,
     visitedTrail = EMPTY_TRAIL, trailLensActiveRef, clusterBarLabels = null,
@@ -495,7 +496,9 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     expandedParentsRef,
     clusteredIdsRef,
   });
-  useLensMarks({ lensAsk, lensMarks, lensSelectedId, flatDialRef, lensFitIdsRef, lensLitIdsRef, lastActiveMsRef, reducedMotionRef, runSpotlightFitRef, pendingSpotlightFitRef, userDrivenCameraRef, cameraGestureRevisionRef });
+  const marksDrawn = useLineEndMarks(lensLines, lensMarks);
+  useLensMarks({ lensAsk, lensMarks: marksDrawn, lensSelectedId, flatDialRef, lensFitIdsRef, lensLitIdsRef, lastActiveMsRef, reducedMotionRef, runSpotlightFitRef, pendingSpotlightFitRef, userDrivenCameraRef, cameraGestureRevisionRef });
+  useLensLines({ lensLines, chosenLensLine, flatDialRef, lastActiveMsRef });
   useVisitsFit({ visitsOpen, visitedTrail, lensFitIdsRef, runSpotlightFitRef, pendingSpotlightFitRef });
   useTopologyCameraNavigation({
     isAside,
@@ -947,6 +950,7 @@ export function useTopologyLoop(args: UseTopologyLoopArgs): UseTopologyLoopResul
     visitedTrailRef,
     onSelect: selectFromMap,
     onSelectEdge,
+    onLensLinePress,
     onHoverEdge,
     onPaneClick,
     onContextMenuNode,
