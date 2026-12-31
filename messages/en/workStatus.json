@@ -593,7 +593,7 @@
     "goesUnseen": "All that is there now goes; only the text below stays",
     "emptiesUnseen": "All that is there now goes, which leaves the file empty",
     "mayGo": "If the file exists, all that is in it now goes",
-    "lastCopy": "What is there now was never committed, so Git cannot bring it back",
+    "lastCopy": "What is there now is not in the last commit, so Git may not bring it back",
     "lastCopyUnknown": "Could not check whether what is there now is committed",
     "readingNow": "Reading what is there now",
     "whyOutside": "It is outside the task’s folder, so Atlas does not read it.",

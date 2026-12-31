@@ -238,7 +238,7 @@ on the right, under
   an own answer. Over a file that is there it says how many of its lines go, each in red with its number, more
   than eight in a row folded after the third; where Atlas cannot show them, that they go and why: a name that may hold a
   secret, a place outside the task's folder, a link, no text, over 1 MB. It says as well where the present text was
-  never committed, so that Git cannot bring it back, and then neither answer stands out. **Allow once** waits up to two
+  not in the last commit, so that Git may not bring it back, and then neither answer stands out. **Allow once** waits up to two
   seconds for that, **Deny** never; a file that changed since
   it was shown is shown anew before an Allow counts, and one that cannot be looked at again takes a second press. **Allow once**, **Deny** and what it should do instead, or **Send answer**. The same question
   stands in the terminal and one answer counts; any key or click there takes it

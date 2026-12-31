@@ -250,7 +250,7 @@ it('shows the lines that go from a file before it is overwritten, and folds a lo
   expect(text).toHaveTextContent('old 3');
   expect(text).not.toHaveTextContent('old 4');
   expect(text).toHaveTextContent('new');
-  expect(screen.getByTestId('work-ask-last-copy')).toHaveTextContent('never committed');
+  expect(screen.getByTestId('work-ask-last-copy')).toHaveTextContent('not in the last commit');
   fireEvent.click(screen.getByRole('button', { name: 'Show 9 more lines that go' }));
   expect(text).toHaveTextContent('old 12');
   fireEvent.click(screen.getByRole('button', { name: 'Fold the lines that go' }));

@@ -593,7 +593,7 @@
     "goesUnseen": "现有内容会全部消失，只保留下面的内容",
     "emptiesUnseen": "现有内容会全部消失，文件变为空",
     "mayGo": "如果文件已存在，现有内容会全部消失",
-    "lastCopy": "当前内容从未提交，Git 无法恢复",
+    "lastCopy": "当前内容不在最近一次提交中，Git 可能无法恢复",
     "lastCopyUnknown": "无法确认现有内容是否已提交",
     "readingNow": "正在读取现有内容",
     "whyOutside": "文件在任务文件夹之外，所以 Atlas 不读取现有内容。",
