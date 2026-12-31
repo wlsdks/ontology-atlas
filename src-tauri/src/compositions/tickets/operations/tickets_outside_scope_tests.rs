@@ -1,6 +1,8 @@
+use std::time::{Duration, Instant};
+
 use serde_json::{Value, json};
 
-use crate::compositions::tickets::operations::{TicketOpen, TicketsOutsideScope};
+use crate::compositions::tickets::operations::{TicketOpen, TicketsOutsideScope, TicketsStamp};
 use crate::compositions::tickets::outside_scope::planted_tests::{
     COINS, Change, Merged, PAY, concept, folder, line, planted,
 };
@@ -199,7 +201,7 @@ fn a_ticket_shown_alone_names_its_scope_as_it_was_written_and_the_most_files_fir
     shop.maps(&[]);
     let many: Vec<String> = (10..32).map(|at| format!("zone{at}/a.ts")).collect();
     let mut files: Vec<&str> = many.iter().map(String::as_str).collect();
-    files.extend(["zone31/b.ts", "src/pay/till.ts", "api/in.ts", "api/out.ts"]);
+    files.extend(["zone31/b.ts", "src/pay/till.ts", "api/v1/in.ts", "api/v1/out.ts"]);
     let change = shop.change(&files);
     let scope = ["src/pay/", "lib/", "api/", "lib/names.ts"];
     shop.merged(1, &Merged { scope: &scope, change: &change, days: 1, uids: &[] });
@@ -234,6 +236,59 @@ fn a_ticket_shown_alone_tells_a_package_once_and_never_a_folder_its_scope_lies_i
         went("code/crates/till/src/mail", true, 1),
         went("code/crates/till/src/pay", false, 1),
     ]));
+}
+
+#[test]
+fn no_line_leads_to_the_top_or_to_a_folder_its_own_part_lies_in() {
+    let shop = Shop::with_background();
+    planted(&shop, "src/pay/", &[]);
+    shop.maps(&[
+        ("capabilities/lib", "path: lib/names.ts"),
+        ("capabilities/till", "path: code/till/a.ts"),
+    ]);
+    // Eight tickets leave, each for a folder of its own: only the one above all of those gathers them.
+    let leave = |scope: &str, beside: &str| {
+        for number in 1..=10 {
+            let (scope, file) = match number {
+                1..=8 => (scope, format!("{beside}zone{number}/a.ts")),
+                _ => ("lib/", "lib/names.ts".to_string()),
+            };
+            let change = shop.change(&[&file]);
+            let merged = Merged { scope: &[scope], change: &change, days: 1, uids: &[] };
+            shop.merged(number, &merged);
+        }
+    };
+    leave("code/desk/", "code/");
+    assert_eq!(shop.outside()["standing"]["kind"], "no-line");
+    let eight = shop.of_line(&folder("code/desk"), &folder("code"), 0);
+    assert_eq!(eight["changed"], 8);
+    leave("capabilities/till", "");
+    assert_eq!(shop.outside()["standing"]["kind"], "no-line");
+    let eight = shop.of_line(&concept("capabilities/till"), &folder(""), 0);
+    assert_eq!(eight["changed"], 8);
+}
+
+#[test]
+fn a_merge_that_only_this_question_saw_moves_the_stamp_and_counts_from_then_on() {
+    let shop = Shop::with_background();
+    shop.maps(&[]);
+    shop.worktree("pay");
+    let number = shop.begin("pay", &["src/pay/"]);
+    shop.commit("pay", "api/webhooks/in.ts", "one");
+    shop.look();
+    shop.git("shop", &["merge", "-q", "--no-ff", "-m", "merge", "pay"]);
+    let stamp = || shop.told::<TicketsStamp>(json!({}))["stamp"].take();
+    let before = stamp();
+    assert_eq!(shop.ticket(number).landed, None);
+    shop.outside();
+    let until = Instant::now() + Duration::from_secs(10);
+    while stamp() == before && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let told = shop.outside();
+    assert_eq!(told["basis"]["merged"], 1, "{told}");
+    let ticket = &told["standing"]["tickets"][0];
+    assert_eq!(ticket["wentTo"][0]["place"], folder("api/webhooks"));
 }
 
 #[test]

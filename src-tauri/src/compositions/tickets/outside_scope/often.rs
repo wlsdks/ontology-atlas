@@ -1,12 +1,11 @@
 //! When a ticket's work often leaves its scope: from the part it was meant for into another part that it
-//! changed too. It knows neither the files nor the map nor the time; `P` names a part, in a steady order.
+//! changed too. It knows neither the files nor the map nor the time.
 //!
 //! A folder counts at every depth, and the limits choose: the deepest one they hold for is told. The folder of
 //! each file alone would split one package into so many parts that no line ever gathers.
 
 use std::cmp::Reverse;
-use std::collections::{HashMap, HashSet};
-use std::hash::Hash;
+use std::collections::HashSet;
 
 use atlas_contract::Moment;
 
@@ -31,80 +30,126 @@ pub(crate) fn is_lately(landed: Moment, now_ms: i64) -> bool {
     landed.epoch_ms() >= now_ms - DAYS * DAY_MS
 }
 
+/// The number of a part among all there are, in a steady order.
+pub(crate) type PartId = usize;
+
 /// How the folders among the parts lie in each other.
-pub(crate) trait Folders<P> {
+pub(crate) trait Folders {
     /// The folder that `part` lies in; `None` of the top, and of what is no folder.
-    fn above(&self, part: P) -> Option<P>;
+    fn above(&self, part: PartId) -> Option<PartId>;
     /// Not to the top, nor to a folder that `from` itself lies in.
-    fn may_lead(&self, from: P, to: P) -> bool;
+    fn may_lead(&self, from: PartId, to: PartId) -> bool;
 }
 
 /// The parts of one ticket, each once in each list. With a folder stand all those above it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Parts<P> {
+pub(crate) struct Parts {
     /// Where its first scope is.
-    pub(crate) meant_for: Vec<P>,
-    pub(crate) changed: Vec<P>,
+    pub(crate) meant_for: Vec<PartId>,
+    pub(crate) changed: Vec<PartId>,
     /// Those of `changed` that hold a file which no place of the first scope covers.
-    pub(crate) outside: Vec<P>,
+    pub(crate) outside: Vec<PartId>,
 }
 
 /// Of `of` tickets for `from`, `changed` changed `to` outside their scope.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct Line<P> {
-    pub(crate) from: P,
-    pub(crate) to: P,
+pub(crate) struct Line {
+    pub(crate) from: PartId,
+    pub(crate) to: PartId,
     pub(crate) changed: usize,
     pub(crate) of: usize,
 }
 
+/// A figure for each part.
+#[derive(Debug, Clone)]
+pub(crate) struct Figures(Vec<usize>);
+
+impl Figures {
+    pub(crate) fn none(parts: usize) -> Self {
+        Self(vec![0; parts])
+    }
+
+    pub(crate) fn of(&self, part: PartId) -> usize {
+        self.0.get(part).copied().unwrap_or_default()
+    }
+
+    /// Answers the one that stood there.
+    pub(crate) fn put(&mut self, part: PartId, figure: usize) -> usize {
+        let at = self.0.get_mut(part);
+        at.map_or(0, |at| std::mem::replace(at, figure))
+    }
+
+    /// Answers how many there were before.
+    fn one_more(&mut self, part: PartId) -> usize {
+        self.put(part, self.of(part) + 1)
+    }
+
+    pub(crate) fn each(&self) -> impl Iterator<Item = (PartId, usize)> {
+        let figures = self.0.iter().copied().enumerate();
+        figures.filter(|(_, figure)| *figure > 0)
+    }
+}
+
 /// What the compared tickets tell together.
 #[derive(Debug)]
-pub(crate) struct Counted<P> {
-    pub(crate) meant_for: HashMap<P, usize>,
-    changed: HashMap<P, usize>,
-    outside: HashMap<(P, P), usize>,
+pub(crate) struct Counted {
+    /// The tickets for each part.
+    pub(crate) meant_for: Figures,
+    changed: Figures,
+    /// For each part with enough tickets, how many of them changed each part outside their scope.
+    outside: Vec<(PartId, PartId, usize)>,
     tickets: usize,
 }
 
-impl<P: Copy + Ord + Hash> Counted<P> {
-    /// O(tickets × places of a scope × places outside it).
-    pub(crate) fn of<'a>(tickets: impl Iterator<Item = &'a Parts<P>>) -> Self
-    where
-        P: 'a,
-    {
-        let mut counted = Self {
-            meant_for: HashMap::new(),
-            changed: HashMap::new(),
-            outside: HashMap::new(),
-            tickets: 0,
-        };
-        for ticket in tickets {
-            counted.tickets += 1;
+impl Counted {
+    /// O(parts + tickets × places of a scope × places outside it). `parts` is how many there are.
+    pub(crate) fn of<'a>(parts: usize, tickets: impl Iterator<Item = &'a Parts> + Clone) -> Self {
+        let (mut meant_for, mut changed) = (Figures::none(parts), Figures::none(parts));
+        let mut of_part: Vec<(PartId, &Parts)> = Vec::new();
+        for ticket in tickets.clone() {
             for from in &ticket.meant_for {
-                *counted.meant_for.entry(*from).or_default() += 1;
-                for to in &ticket.outside {
-                    *counted.outside.entry((*from, *to)).or_default() += 1;
-                }
+                meant_for.one_more(*from);
+                of_part.push((*from, ticket));
             }
             for to in &ticket.changed {
-                *counted.changed.entry(*to).or_default() += 1;
+                changed.one_more(*to);
             }
         }
-        counted
+        // Part after part, so one row of figures is enough for them all.
+        of_part.sort_unstable_by_key(|(from, _)| *from);
+        let mut outside = Vec::new();
+        let mut met = Vec::new();
+        let mut counts = Figures::none(parts);
+        for own in of_part.chunk_by(|(one, _), (other, _)| one == other) {
+            let Some((from, _)) = own.first().filter(|_| own.len() >= FEWEST_TICKETS) else {
+                continue;
+            };
+            for to in own.iter().flat_map(|(_, ticket)| &ticket.outside) {
+                if counts.one_more(*to) == 0 {
+                    met.push(*to);
+                }
+            }
+            outside.extend(met.drain(..).map(|to| (*from, to, counts.put(to, 0))));
+        }
+        Self {
+            meant_for,
+            changed,
+            outside,
+            tickets: tickets.count(),
+        }
     }
 
     /// The highest share first, then the most tickets, then by the parts. Of folders in one another the
     /// deepest one the limits hold for is told, also where one above it has more tickets.
-    pub(crate) fn lines(&self, folders: &impl Folders<P>) -> Vec<Line<P>> {
-        let lines = self.outside.iter().map(|((from, to), changed)| Line {
+    pub(crate) fn lines(&self, folders: &impl Folders) -> Vec<Line> {
+        let lines = self.outside.iter().map(|(from, to, changed)| Line {
             from: *from,
             to: *to,
             changed: *changed,
-            of: self.meant_for.get(from).copied().unwrap_or_default(),
+            of: self.meant_for.of(*from),
         });
         let often = lines.filter(|line| self.is_often(line));
-        let mut lines: Vec<Line<P>> = often
+        let mut lines: Vec<Line> = often
             .filter(|line| folders.may_lead(line.from, line.to))
             .collect();
         let mut above_another = HashSet::new();
@@ -119,14 +164,14 @@ impl<P: Copy + Ord + Hash> Counted<P> {
         lines.retain(|line| !above_another.contains(&(line.from, line.to)));
         lines.sort_unstable_by(|one, other| {
             let by_share = (other.changed * one.of).cmp(&(one.changed * other.of));
-            let rest = |line: &Line<P>| (Reverse(line.changed), line.from, line.to);
+            let rest = |line: &Line| (Reverse(line.changed), line.from, line.to);
             by_share.then_with(|| rest(one).cmp(&rest(other)))
         });
         lines
     }
 
-    fn is_often(&self, line: &Line<P>) -> bool {
-        let everywhere = self.changed.get(&line.to).copied().unwrap_or_default();
+    fn is_often(&self, line: &Line) -> bool {
+        let everywhere = self.changed.of(line.to);
         line.of >= FEWEST_TICKETS
             && line.changed >= FEWEST_CHANGED
             && LEAST_SHARE * line.changed >= line.of
@@ -135,7 +180,7 @@ impl<P: Copy + Ord + Hash> Counted<P> {
     }
 
     fn has_enough(&self) -> bool {
-        self.meant_for.values().any(|of| *of >= FEWEST_TICKETS)
+        self.meant_for.each().any(|(_, of)| of >= FEWEST_TICKETS)
     }
 }
 
@@ -148,20 +193,16 @@ pub(crate) struct Merged {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Standing<P> {
+pub(crate) enum Standing {
     NoneMerged,
     NoneLately,
     TooManyWithoutScope,
     Few,
     NoLine,
-    Lines(Vec<Line<P>>),
+    Lines(Vec<Line>),
 }
 
-pub(crate) fn standing<P: Copy + Ord + Hash>(
-    merged: Merged,
-    counted: &Counted<P>,
-    folders: &impl Folders<P>,
-) -> Standing<P> {
+pub(crate) fn standing(merged: Merged, counted: &Counted, folders: &impl Folders) -> Standing {
     if !merged.is_any_ever {
         return Standing::NoneMerged;
     }

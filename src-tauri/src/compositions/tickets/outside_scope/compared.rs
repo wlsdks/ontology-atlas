@@ -12,17 +12,14 @@ use task_changes::PlaceOf;
 use ticket_ties::{Changed, FileId, FileKind, Meant, Tie, Ties, file_kind};
 use work_tickets::{Scope, TicketNumber};
 
-use super::often::{Counted, Folders, Merged, Parts, is_lately};
+use super::often::{Counted, Figures, Folders, Merged, PartId, Parts, is_lately};
 use super::together::together;
 use crate::compositions::tickets::belongs::{is_in, stands_in};
 use crate::compositions::tickets::git_reads;
 use crate::compositions::tickets::operations::{PartPlace, WentTo};
-use crate::compositions::tickets::reads::{NamesNow, Reads, Tops};
+use crate::compositions::tickets::reads::{NamesNow, OnTheMap, Reads, Tops};
 use crate::compositions::tickets::rows::count;
 use crate::compositions::work_changes::operations::{AskedMap, MapRead};
-
-/// The number of a place among those there are, in their order.
-pub(crate) type PlaceId = usize;
 
 /// The map moved on since the page asked, or cannot be read.
 pub(crate) struct MapGone;
@@ -42,7 +39,7 @@ pub(crate) struct Lately<'a> {
     stands: Stands,
     scopes: Vec<ScopeId>,
     /// Without `meant_for` and `outside` where its scope cannot be compared with.
-    pub(crate) parts: Parts<PlaceId>,
+    pub(crate) parts: Parts,
 }
 
 impl Lately<'_> {
@@ -75,7 +72,7 @@ pub(crate) struct Compared<'a> {
     pub(crate) lately: Vec<Lately<'a>>,
     places: Vec<PartPlace>,
     /// Of each place the folder it lies in, where it is one itself.
-    above: Vec<Option<PlaceId>>,
+    above: Vec<Option<PartId>>,
     /// By the index of each file; `None` of one that does not count.
     files: Vec<Option<PlacedFile>>,
     pub(crate) last_merged_at: Option<Moment>,
@@ -85,7 +82,7 @@ pub(crate) struct Compared<'a> {
 
 struct PlacedFile {
     file: git_reads::Changed,
-    place: PlaceId,
+    place: PartId,
     /// The scopes it lies in.
     covered_by: Vec<ScopeId>,
 }
@@ -97,7 +94,7 @@ struct ScopeNow {
     scope: Scope,
     is_lost: bool,
     /// `None` where it is lost, and of tests, documents and translations, which are no part.
-    part: Option<PlaceId>,
+    part: Option<PartId>,
 }
 
 /// The places the tickets were first meant for, each once, and those of each ticket.
@@ -255,7 +252,7 @@ impl<'a> Covering<'a> {
     }
 }
 
-fn in_order(places: impl Iterator<Item = PlaceId>) -> Vec<PlaceId> {
+fn in_order(places: impl Iterator<Item = PartId>) -> Vec<PartId> {
     let mut each = Vec::new();
     for place in places {
         if !each.contains(&place) {
@@ -314,12 +311,62 @@ fn stands(tie: &Tie, scopes: &[&ScopeNow], map: MapRead) -> Stands {
     }
 }
 
-impl Folders<PlaceId> for Compared<'_> {
-    fn above(&self, part: PlaceId) -> Option<PlaceId> {
+/// In which round each place was met last, so that no round clears what the one before left.
+struct Met {
+    round: usize,
+    last_in: Figures,
+}
+
+/// The tickets merged in the last days, the one merged last first.
+fn merged_lately<'a>(
+    merged: impl Iterator<Item = (&'a Tie, Moment)>,
+    now_ms: i64,
+) -> Vec<(&'a Tie, Moment)> {
+    let mut lately: Vec<_> = merged.filter(|(_, at)| is_lately(*at, now_ms)).collect();
+    lately.sort_unstable_by_key(|(tie, at)| Reverse((*at, tie.number)));
+    lately
+}
+
+/// The places of the changed files and of the scopes, on the map of today.
+struct Places<'a> {
+    of_files: Vec<(Option<&'a Belonging>, PartPlace)>,
+    of_scopes: Vec<Option<PartPlace>>,
+}
+
+impl<'a> Places<'a> {
+    /// `on_the_map` was asked of `files`, then of those of `named` that are paths.
+    fn of(
+        files: &[git_reads::Changed],
+        scopes: &[Scope],
+        named: &[Option<git_reads::Changed>],
+        on_the_map: &'a OnTheMap,
+    ) -> Self {
+        let mut told = on_the_map.files.iter();
+        let mut placed = |file: &git_reads::Changed| {
+            let belongs = told.next();
+            (belongs, part_of(stands_in(file, belongs)))
+        };
+        let of_files = files.iter().map(&mut placed).collect();
+        let of_scopes = scopes.iter().zip(named).map(|(scope, file)| match scope {
+            Scope::Concept(slug) => Some(PartPlace::Concept {
+                concept: slug.clone(),
+            }),
+            Scope::Path(_) | Scope::LostConcept(_) => file.as_ref().map(|file| placed(file).1),
+        });
+        let of_scopes = of_scopes.collect();
+        Self {
+            of_files,
+            of_scopes,
+        }
+    }
+}
+
+impl Folders for Compared<'_> {
+    fn above(&self, part: PartId) -> Option<PartId> {
         self.above.get(part).copied().flatten()
     }
 
-    fn may_lead(&self, from: PlaceId, to: PlaceId) -> bool {
+    fn may_lead(&self, from: PartId, to: PartId) -> bool {
         self.folder(to) != Some("") && !self.lies_in(from, to)
     }
 }
@@ -339,57 +386,37 @@ impl<'a> Compared<'a> {
             Some((tie, landed.at))
         });
         let dated = merged.clone().filter_map(|(tie, at)| Some((tie, at?)));
-        let last_merged_at = dated.clone().map(|(_, at)| at).max();
-        let mut lately: Vec<(&Tie, Moment)> =
-            dated.filter(|(_, at)| is_lately(*at, now_ms)).collect();
-        lately.sort_unstable_by_key(|(tie, at)| Reverse((*at, tie.number)));
+        let lately = merged_lately(dated.clone(), now_ms);
 
-        let names = reads.names_on(map);
-        let scopes = Scopes::of(lately.iter().map(|(tie, _)| *tie));
-        let named = scopes.each.iter().map(|place| named_now(place, &names));
-        let named: Vec<Scope> = named.collect();
+        let names_now = reads.names_on(map);
+        let Scopes { each, of } = Scopes::of(lately.iter().map(|(tie, _)| *tie));
+        let scopes = each.iter().map(|place| named_now(place, &names_now));
+        let scopes: Vec<Scope> = scopes.collect();
         let known = Known::of(ties, &lately);
-
-        // The changed files first, then one for each path a scope names.
         let files = known.counting.iter().map(|file| one_file(ties.path(*file)));
-        let of_scopes: Vec<Option<git_reads::Changed>> = named
-            .iter()
-            .map(|scope| match scope {
-                Scope::Path(path) => known.file_at(path).map(|path| one_file(&path)),
-                Scope::Concept(_) | Scope::LostConcept(_) => None,
-            })
-            .collect();
         let files: Vec<git_reads::Changed> = files.collect();
-        let asked = files.iter().chain(of_scopes.iter().flatten());
+        let named = scopes.iter().map(|scope| match scope {
+            Scope::Path(path) => known.file_at(path).map(|path| one_file(&path)),
+            Scope::Concept(_) | Scope::LostConcept(_) => None,
+        });
+        let named: Vec<Option<git_reads::Changed>> = named.collect();
+        let asked = files.iter().chain(named.iter().flatten());
         let asked: Vec<&[String]> = asked.map(|file| file.names.as_slice()).collect();
-        let on_the_map = reads.on_the_map(map, tops, &asked, named.iter());
+        let on_the_map = reads.on_the_map(map, tops, &asked, scopes.iter());
         if on_the_map.read == MapRead::Unread {
             return Err(MapGone);
         }
-        let mut told = on_the_map.files.iter();
-        let mut placed = |file: &git_reads::Changed| {
-            let belongs = told.next();
-            (belongs, part_of(stands_in(file, belongs)))
-        };
-        let of_files: Vec<(Option<&Belonging>, PartPlace)> =
-            files.iter().map(&mut placed).collect();
-        let of_scopes = named
-            .iter()
-            .zip(&of_scopes)
-            .map(|(scope, file)| match scope {
-                Scope::Concept(slug) => Some(PartPlace::Concept {
-                    concept: slug.clone(),
-                }),
-                Scope::Path(_) | Scope::LostConcept(_) => file.as_ref().map(|file| placed(file).1),
-            });
-        let of_scopes: Vec<Option<PartPlace>> = of_scopes.collect();
 
-        let places = of_files.iter().map(|(_, place)| place);
-        let places = with_those_above(places.chain(of_scopes.iter().flatten()));
-        let id_of = |place: &PartPlace| places.binary_search(place).ok();
-        let above = places.iter().map(|place| id_of(&folder_above(place)?));
-        let above: Vec<Option<PlaceId>> = above.collect();
-        let now = named.into_iter().zip(&of_scopes).map(|(scope, place)| {
+        let Places {
+            of_files,
+            of_scopes,
+        } = Places::of(&files, &scopes, &named, &on_the_map);
+        let each_place = of_files.iter().map(|(_, place)| place);
+        let each_place = with_those_above(each_place.chain(of_scopes.iter().flatten()));
+        let id_of = |place: &PartPlace| each_place.binary_search(place).ok();
+        let above = each_place.iter().map(|place| id_of(&folder_above(place)?));
+        let above: Vec<Option<PartId>> = above.collect();
+        let scopes = scopes.into_iter().zip(&of_scopes).map(|(scope, place)| {
             let is_lost = match &scope {
                 Scope::LostConcept(_) => true,
                 Scope::Concept(slug) => on_the_map.missing.contains(slug),
@@ -401,8 +428,8 @@ impl<'a> Compared<'a> {
                 scope,
             }
         });
-        let now: Vec<ScopeNow> = now.collect();
-        let covering = Covering::of(&now);
+        let scopes: Vec<ScopeNow> = scopes.collect();
+        let covering = Covering::of(&scopes);
         let mut by_index: Vec<Option<PlacedFile>> = Vec::new();
         by_index.resize_with(ties.file_count(), || None);
         for ((id, file), (belongs, place)) in known.counting.iter().zip(files).zip(&of_files) {
@@ -416,57 +443,73 @@ impl<'a> Compared<'a> {
         }
 
         let mut compared = Self {
-            lately: Vec::with_capacity(lately.len()),
+            lately: Vec::new(),
             is_any_merged: merged.count() > 0,
-            names,
-            places,
+            last_merged_at: dated.map(|(_, at)| at).max(),
+            names: names_now,
             above,
+            places: each_place,
             files: by_index,
-            last_merged_at,
             map: on_the_map.read,
         };
-        for ((tie, landed_at), ids) in lately.into_iter().zip(scopes.of) {
-            let scopes: Vec<&ScopeNow> = ids.iter().filter_map(|id| now.get(*id)).collect();
-            let stands = stands(tie, &scopes, compared.map);
-            let is_known = matches!(stands, Stands::Compared | Stands::NotReadable);
-            let named = scopes.iter().filter_map(|now| now.part);
-            let mut ticket = Lately {
-                tie,
-                landed_at,
-                stands,
-                scopes: ids,
-                parts: Parts {
-                    meant_for: in_order(named.filter(|_| is_known)),
-                    changed: Vec::new(),
-                    outside: Vec::new(),
-                },
-            };
-            let went = compared.went(&ticket);
-            let changed = compared.with_above(went.clone().map(|(file, _)| file.place));
-            let outside = went.filter(|(_, is_outside)| *is_outside);
-            let outside = compared.with_above(outside.map(|(file, _)| file.place));
-            ticket.parts.changed = changed;
-            ticket.parts.outside = outside;
-            compared.lately.push(ticket);
-        }
+        let mut met = Met {
+            round: 0,
+            last_in: Figures::none(compared.places.len()),
+        };
+        let lately = lately.into_iter().zip(of);
+        let lately = lately.map(|(merged, ids)| compared.placed(merged, ids, &scopes, &mut met));
+        compared.lately = lately.collect();
         Ok(compared)
     }
 
+    fn placed(
+        &self,
+        (tie, landed_at): (&'a Tie, Moment),
+        ids: Vec<ScopeId>,
+        scopes: &[ScopeNow],
+        met: &mut Met,
+    ) -> Lately<'a> {
+        let own: Vec<&ScopeNow> = ids.iter().filter_map(|id| scopes.get(*id)).collect();
+        let stands = stands(tie, &own, self.map);
+        let is_known = matches!(stands, Stands::Compared | Stands::NotReadable);
+        let meant_for = own.iter().filter_map(|now| now.part);
+        let mut ticket = Lately {
+            tie,
+            landed_at,
+            stands,
+            scopes: ids,
+            parts: Parts {
+                meant_for: in_order(meant_for.filter(|_| is_known)),
+                changed: Vec::new(),
+                outside: Vec::new(),
+            },
+        };
+        let went = self.went(&ticket);
+        let changed = self.with_above(went.clone().map(|(file, _)| file.place), met);
+        let outside = went.filter(|(_, is_outside)| *is_outside);
+        let outside = self.with_above(outside.map(|(file, _)| file.place), met);
+        ticket.parts.changed = changed;
+        ticket.parts.outside = outside;
+        ticket
+    }
+
     /// Each of `places` once, and each folder above one of them.
-    fn with_above(&self, places: impl Iterator<Item = PlaceId>) -> Vec<PlaceId> {
-        let mut each = HashSet::new();
+    fn with_above(&self, places: impl Iterator<Item = PartId>, met: &mut Met) -> Vec<PartId> {
+        met.round += 1;
+        let mut each = Vec::new();
         for place in places {
             // Above one that is there already, all are.
             for place in std::iter::successors(Some(place), |place| self.above(*place)) {
-                if !each.insert(place) {
+                if met.last_in.put(place, met.round) == met.round {
                     break;
                 }
+                each.push(place);
             }
         }
-        each.into_iter().collect()
+        each
     }
 
-    fn lies_in(&self, place: PlaceId, folder: PlaceId) -> bool {
+    fn lies_in(&self, place: PartId, folder: PartId) -> bool {
         std::iter::successors(Some(place), |place| self.above(*place)).any(|it| it == folder)
     }
 
@@ -500,7 +543,7 @@ impl<'a> Compared<'a> {
                 let folder = folder.to_string();
                 (PartPlace::Folder { folder }, files)
             });
-            let mut concepts: HashMap<PlaceId, usize> = HashMap::new();
+            let mut concepts: HashMap<PartId, usize> = HashMap::new();
             for (file, _) in went.filter(|(file, _)| self.folder(file.place).is_none()) {
                 *concepts.entry(file.place).or_default() += 1;
             }
@@ -508,7 +551,7 @@ impl<'a> Compared<'a> {
             let concepts = concepts.map(|(place, files)| (self.place(place), files));
             for (place, files) in folders.chain(concepts) {
                 // A place it went to outside its scope as well is told as one outside.
-                each.entry(place.clone()).or_insert(WentTo {
+                each.entry(place.clone()).or_insert_with(|| WentTo {
                     place,
                     is_outside,
                     files: count(files),
@@ -525,7 +568,7 @@ impl<'a> Compared<'a> {
         went
     }
 
-    fn folder(&self, place: PlaceId) -> Option<&str> {
+    fn folder(&self, place: PartId) -> Option<&str> {
         match self.places.get(place)? {
             PartPlace::Folder { folder } => Some(folder),
             PartPlace::Concept { .. } => None,
@@ -536,14 +579,14 @@ impl<'a> Compared<'a> {
         self.files.get(id.index())?.as_ref()
     }
 
-    pub(crate) fn place(&self, id: PlaceId) -> PartPlace {
+    pub(crate) fn place(&self, id: PartId) -> PartPlace {
         let place = self.places.get(id).cloned();
         place.unwrap_or(PartPlace::Folder {
             folder: String::new(),
         })
     }
 
-    pub(crate) fn id_of(&self, place: &PartPlace) -> Option<PlaceId> {
+    pub(crate) fn id_of(&self, place: &PartPlace) -> Option<PartId> {
         self.places.binary_search(place).ok()
     }
 
@@ -551,12 +594,15 @@ impl<'a> Compared<'a> {
         &self.names
     }
 
-    pub(crate) fn compared(&self) -> impl Iterator<Item = &Lately<'a>> {
+    pub(crate) fn compared(&self) -> impl Iterator<Item = &Lately<'a>> + Clone {
         self.lately.iter().filter(|ticket| ticket.is_compared())
     }
 
-    pub(crate) fn counted(&self) -> Counted<PlaceId> {
-        Counted::of(self.compared().map(|ticket| &ticket.parts))
+    pub(crate) fn counted(&self) -> Counted {
+        Counted::of(
+            self.places.len(),
+            self.compared().map(|ticket| &ticket.parts),
+        )
     }
 
     pub(crate) fn merged(&self) -> Merged {
@@ -588,7 +634,7 @@ impl<'a> Compared<'a> {
     /// itself. The map is asked for the concepts they were widened to.
     pub(crate) fn widened_into(
         &self,
-        to: PlaceId,
+        to: PartId,
         tickets: &[&Lately<'a>],
         reads: &Reads,
         map: Option<&AskedMap>,

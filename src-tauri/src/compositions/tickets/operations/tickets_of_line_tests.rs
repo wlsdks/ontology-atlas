@@ -47,10 +47,14 @@ fn a_line_to_a_folder_gathers_what_lies_below_it_and_has_as_many_tickets_as_it_s
     let shop = Shop::with_background();
     planted(&shop, "src/pay/", &[]);
     shop.maps(&[("capabilities/mail", "path: api/webhooks/mail/send.ts")]);
-    let hooks = ["in/a.ts", "out/a.ts", "out/b.ts", "deep/er/a.ts", "mail/send.ts"];
-    for (number, file) in (1..).zip(hooks) {
-        let file = format!("api/webhooks/{file}");
-        let change = shop.change(&["src/pay/till.ts", &file]);
+    // The two files of the first are one ticket for each folder above them.
+    let hooks = ["in/a.ts in/b.ts", "out/a.ts", "out/b.ts", "deep/er/a.ts", "mail/send.ts"];
+    for (number, files) in (1..).zip(hooks) {
+        let files: Vec<String> =
+            files.split(' ').map(|file| format!("api/webhooks/{file}")).collect();
+        let mut changed = vec!["src/pay/till.ts"];
+        changed.extend(files.iter().map(String::as_str));
+        let change = shop.change(&changed);
         shop.merged(number, &Merged { scope: &["src/pay/"], change: &change, days: 1, uids: &[] });
     }
     widened(&shop, 2, "api/webhooks/out/", "its answer changed");

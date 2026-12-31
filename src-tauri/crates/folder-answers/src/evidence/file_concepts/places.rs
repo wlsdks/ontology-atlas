@@ -3,7 +3,7 @@
 //! It is narrower than what a file touches: of several concepts that cite the file the surest answers,
 //! and of the likenesses only a module folder in which one concept alone has a file.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use super::super::ConceptReach;
 use super::names::{Named, Spelled};
@@ -39,8 +39,8 @@ pub struct Belonging {
 }
 
 impl FileConcepts {
-    /// [`Self::places`] with the concepts of `asked` that have each file. O(files × concepts citing one ×
-    /// asked).
+    /// [`Self::places`] with the concepts of `asked` that have each file. O(notes of `asked` + files ×
+    /// concepts citing one × those of `asked` with its note).
     pub fn belongings(
         &self,
         folders: &CodeFolders,
@@ -52,27 +52,34 @@ impl FileConcepts {
             folders,
             moved: &MovedFiles::of(code),
         };
+        let mut asked_with: HashMap<&str, Vec<&String>> = HashMap::new();
+        for (slug, reach) in asked {
+            for note in &reach.notes {
+                asked_with.entry(note).or_default().push(slug);
+            }
+        }
         let belonging = |names: &Vec<String>| {
             let marks = absolute_names(names).filter_map(|name| {
                 let (source, path) = folders.place(&name)?;
                 Some(self.marks_in(places, source, path, &[], None))
             });
-            let marks: Vec<FileMark> = marks.flatten().collect();
-            let mut belonging = Belonging {
-                place: self.place_of(places, names),
-                lies_in: Vec::new(),
-                lies_near: Vec::new(),
-            };
-            for (slug, reach) in asked {
-                let mut its = marks.iter().filter(|mark| reach.notes.contains(&mark.note));
-                let is_near = |mark: &FileMark| matches!(mark.reason, FileReason::Near { .. });
-                if its.clone().any(|mark| !is_near(mark)) {
-                    belonging.lies_in.push(slug.clone());
-                } else if its.any(is_near) {
-                    belonging.lies_near.push(slug.clone());
+            let mut lies_in: BTreeSet<&String> = BTreeSet::new();
+            let mut near = BTreeSet::new();
+            for mark in marks.flatten() {
+                let slugs = asked_with.get(&*mark.note).into_iter().flatten().copied();
+                match mark.reason {
+                    FileReason::Near { .. } => near.extend(slugs),
+                    _ => lies_in.extend(slugs),
                 }
             }
-            belonging
+            Belonging {
+                place: self.place_of(places, names),
+                lies_near: near
+                    .difference(&lies_in)
+                    .map(|slug| (*slug).clone())
+                    .collect(),
+                lies_in: lies_in.into_iter().cloned().collect(),
+            }
         };
         files.iter().map(belonging).collect()
     }

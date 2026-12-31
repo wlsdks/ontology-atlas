@@ -1,5 +1,7 @@
 use super::*;
 
+/// Each part is a letter.
+const PARTS: usize = 128;
 const SHOP: char = 'a';
 const TILL: char = 'b';
 const ELSEWHERE: char = 'z';
@@ -7,31 +9,40 @@ const ELSEWHERE: char = 'z';
 /// `B` lies in `C` and that in `D`, the top. Every other part lies in no folder.
 struct Shop;
 
-impl Folders<char> for Shop {
-    fn above(&self, part: char) -> Option<char> {
-        match part {
-            'B' => Some('C'),
-            'C' => Some('D'),
+impl Folders for Shop {
+    fn above(&self, part: PartId) -> Option<PartId> {
+        match letter(part) {
+            'B' => Some(part_id('C')),
+            'C' => Some(part_id('D')),
             _ => None,
         }
     }
 
-    fn may_lead(&self, from: char, to: char) -> bool {
-        to != 'D' && !(from == 'B' && to == 'C')
+    fn may_lead(&self, from: PartId, to: PartId) -> bool {
+        letter(to) != 'D' && (letter(from), letter(to)) != ('B', 'C')
     }
 }
 
-fn ticket(meant_for: &[char], outside: &[char]) -> Parts<char> {
+fn part_id(letter: char) -> PartId {
+    letter as usize
+}
+
+fn letter(part: PartId) -> char {
+    char::from(u8::try_from(part).unwrap())
+}
+
+fn ticket(meant_for: &[char], outside: &[char]) -> Parts {
+    let ids = |letters: &[char]| letters.iter().map(|it| part_id(*it)).collect();
     Parts {
-        meant_for: meant_for.to_vec(),
-        changed: [meant_for, outside].concat(),
-        outside: outside.to_vec(),
+        meant_for: ids(meant_for),
+        changed: ids(&[meant_for, outside].concat()),
+        outside: ids(outside),
     }
 }
 
 /// `changed` of `of` tickets for the shop leave it for the till; of `all` tickets the till is changed by
 /// `everywhere`.
-fn planted(changed: usize, of: usize, everywhere: usize, all: usize) -> Vec<Parts<char>> {
+fn planted(changed: usize, of: usize, everywhere: usize, all: usize) -> Vec<Parts> {
     let shop = (0..of).map(|at| {
         let outside: &[char] = if at < changed { &[TILL] } else { &[] };
         ticket(&[SHOP], outside)
@@ -43,8 +54,8 @@ fn planted(changed: usize, of: usize, everywhere: usize, all: usize) -> Vec<Part
     shop.chain(rest).collect()
 }
 
-fn lines(tickets: &[Parts<char>]) -> Vec<Line<char>> {
-    Counted::of(tickets.iter()).lines(&Shop)
+fn lines(tickets: &[Parts]) -> Vec<Line> {
+    Counted::of(PARTS, tickets.iter()).lines(&Shop)
 }
 
 #[test]
@@ -63,8 +74,8 @@ fn a_line_on_every_limit_is_told_and_one_under_a_single_limit_is_not() {
     ] {
         let told = lines(&planted(changed, of, everywhere, all));
         let line = Line {
-            from: SHOP,
-            to: TILL,
+            from: part_id(SHOP),
+            to: part_id(TILL),
             changed,
             of,
         };
@@ -83,7 +94,7 @@ fn at_two_depths(from: char, deep: usize, more: usize) -> Vec<(char, char, usize
     let rest = (0..44).map(|_| ticket(&[ELSEWHERE], &[]));
     let told = lines(&own.chain(rest).collect::<Vec<_>>());
     told.iter()
-        .map(|line| (line.from, line.to, line.changed))
+        .map(|line| (letter(line.from), letter(line.to), line.changed))
         .collect()
 }
 
@@ -101,15 +112,28 @@ fn the_deepest_folder_the_limits_hold_for_is_told_and_none_above_it() {
 fn a_ticket_for_two_parts_counts_once_for_each() {
     let mut tickets = planted(4, 7, 4, 40);
     tickets.push(ticket(&[SHOP, 'c'], &[TILL]));
-    let counted = Counted::of(tickets.iter());
-    assert_eq!(counted.meant_for[&SHOP], 8);
-    assert_eq!(counted.meant_for[&'c'], 1);
+    let counted = Counted::of(PARTS, tickets.iter());
+    assert_eq!(counted.meant_for.of(part_id(SHOP)), 8);
+    assert_eq!(counted.meant_for.of(part_id('c')), 1);
     assert_eq!(counted.lines(&Shop).len(), 1);
 }
 
 #[test]
+fn two_parts_that_left_for_the_same_one_are_counted_apart() {
+    let mut tickets = planted(6, 10, 6, 40);
+    tickets.extend((0..8).map(|at| ticket(&['c'], if at < 5 { &[TILL] } else { &[] })));
+    tickets.extend((0..12).map(|_| ticket(&[ELSEWHERE], &[])));
+    let told = lines(&tickets);
+    let told: Vec<_> = told
+        .iter()
+        .map(|line| (letter(line.from), line.changed, line.of))
+        .collect();
+    assert_eq!(told, [('c', 5, 8), (SHOP, 6, 10)]);
+}
+
+#[test]
 fn lines_stand_by_share_then_by_count_then_by_part_in_every_run() {
-    let mut tickets: Vec<Parts<char>> = Vec::new();
+    let mut tickets: Vec<Parts> = Vec::new();
     for (from, to, changed, of) in [
         ('a', 'p', 5, 10),
         ('b', 'q', 10, 20),
@@ -122,8 +146,11 @@ fn lines_stand_by_share_then_by_count_then_by_part_in_every_run() {
             ticket(&[from], outside.get(..usize::from(at < changed)).unwrap())
         }));
     }
-    let order = |tickets: &[Parts<char>]| -> String {
-        lines(tickets).iter().map(|line| line.from).collect()
+    let order = |tickets: &[Parts]| -> String {
+        lines(tickets)
+            .iter()
+            .map(|line| letter(line.from))
+            .collect()
     };
     assert_eq!(order(&tickets), "cbade");
     tickets.reverse();
@@ -132,15 +159,15 @@ fn lines_stand_by_share_then_by_count_then_by_part_in_every_run() {
 
 #[test]
 fn the_state_is_told_by_what_was_merged_first_and_by_the_lines_last() {
-    let stands = |lately, without_scope, tickets: &[Parts<char>]| {
+    let stands = |lately, without_scope, tickets: &[Parts]| {
         let merged = Merged {
             lately,
             without_scope,
             is_any_ever: true,
         };
-        standing(merged, &Counted::of(tickets.iter()), &Shop)
+        standing(merged, &Counted::of(PARTS, tickets.iter()), &Shop)
     };
-    let none = Counted::<char>::of(std::iter::empty());
+    let none = Counted::of(PARTS, std::iter::empty());
     assert_eq!(
         standing(Merged::default(), &none, &Shop),
         Standing::NoneMerged
@@ -152,7 +179,7 @@ fn the_state_is_told_by_what_was_merged_first_and_by_the_lines_last() {
     assert_eq!(stands(60, 20, &often), Standing::Lines(lines(&often)));
     assert_eq!(stands(60, 21, &often), Standing::TooManyWithoutScope);
     assert_eq!(stands(40, 0, &planted(0, 8, 0, 40)), Standing::NoLine);
-    let small: Vec<Parts<char>> = ('a'..='z').map(|part| ticket(&[part], &[])).collect();
+    let small: Vec<Parts> = ('a'..='z').map(|part| ticket(&[part], &[])).collect();
     assert_eq!(stands(26, 0, &small), Standing::Few);
 }
 

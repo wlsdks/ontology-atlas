@@ -28,7 +28,6 @@ pub(crate) struct TiesRead {
 struct Now {
     going_on: Option<Progress>,
     last: Option<(Instant, Ended)>,
-    is_told: bool,
     waiting: usize,
 }
 
@@ -48,7 +47,6 @@ impl TiesRead {
             return None;
         }
         now.going_on = Some(Progress { read: 0, of: 0 });
-        now.is_told = false;
         Some(OneRead(Arc::clone(self)))
     }
 
@@ -58,14 +56,19 @@ impl TiesRead {
             .ended
             .wait_timeout_while(locked(&self.now), WAITS, is_going_on);
         let (mut now, _) = waited.unwrap_or_else(PoisonError::into_inner);
+        now.waiting -= 1;
         if let Some(progress) = now.going_on {
             return Err(NotYet::Reading(progress));
         }
-        now.is_told = true;
-        match &now.last {
-            Some((_, ended)) => ended.clone().map_err(NotYet::Unread),
-            None => Err(NotYet::Unread(TicketsUnread::Unreadable)),
+        let told = match &now.last {
+            Some((_, ended)) => ended.clone(),
+            None => Err(TicketsUnread::Unreadable),
+        };
+        // Tens of thousands of tickets stay in memory for nobody.
+        if now.waiting == 0 {
+            now.last = None;
         }
+        told.map_err(NotYet::Unread)
     }
 }
 
@@ -103,34 +106,14 @@ impl Drop for OneRead {
     }
 }
 
-/// Who asked for the ties and waits for them.
-pub(in crate::compositions::tickets) struct Waiting(Arc<TiesRead>);
-
-impl Waiting {
-    pub(in crate::compositions::tickets) fn ends(self) -> Result<Arc<Ties>, NotYet> {
-        self.0.waits()
-    }
-}
-
-impl Drop for Waiting {
-    fn drop(&mut self) {
-        let mut now = locked(&self.0.now);
-        now.waiting -= 1;
-        // Tens of thousands of tickets stay in memory for nobody. One that nobody was told of waits for the
-        // page that asks again.
-        if now.waiting == 0 && now.is_told {
-            now.last = None;
-        }
-    }
-}
-
 impl Reads {
-    /// Has the tickets read beside what the caller does meanwhile.
-    pub(in crate::compositions::tickets) fn reads_ties(
+    pub(in crate::compositions::tickets) fn ties(
         &self,
         asked: &Asked,
-    ) -> Result<Waiting, TicketsUnread> {
-        let cache = (self.needs.cache)().ok_or(TicketsUnread::Unreadable)?;
+    ) -> Result<Arc<Ties>, NotYet> {
+        let Some(cache) = (self.needs.cache)() else {
+            return Err(NotYet::Unread(TicketsUnread::Unreadable));
+        };
         let ties = &asked.repository.ties;
         if let Some(read) = ties.joins() {
             let (store, is_granted) = (asked.store.clone(), self.needs.is_granted);
@@ -144,7 +127,7 @@ impl Reads {
                 }
             }));
         }
-        Ok(Waiting(Arc::clone(ties)))
+        ties.waits()
     }
 }
 

@@ -11,9 +11,9 @@ use ticket_ties::{Progress, Ties};
 use work_tickets::TicketStore;
 
 use crate::compositions::tickets::held::Read;
-use crate::compositions::tickets::outside_scope::compared::{Compared, Lately, PlaceId};
+use crate::compositions::tickets::outside_scope::compared::{Compared, Lately};
 use crate::compositions::tickets::outside_scope::often::{
-    DAYS, FEWEST_TICKETS, LINES_NAMED, Line, Standing, TICKETS_SHOWN, standing,
+    DAYS, FEWEST_TICKETS, LINES_NAMED, Line, PartId, Standing, TICKETS_SHOWN, standing,
 };
 use crate::compositions::tickets::outside_scope::ties_read::NotYet;
 use crate::compositions::tickets::reads::{Reads, Tops, now_ms};
@@ -205,37 +205,25 @@ pub(super) struct Ground {
 }
 
 impl Reads {
-    /// Git is asked for the tickets as every list asks it, so what it said of a new merge is written by the
-    /// same look.
+    /// Git is looked at as for every list, so a merge nobody saw yet is written in the background: it counts
+    /// once the stamp has moved, for which the page asks again.
     pub(super) fn ground(
         &self,
         folder: &str,
         budget: &Budget,
     ) -> Result<Result<Ground, NotYet>, Late> {
-        let waiting = self.asked(folder);
-        let waiting = match waiting.and_then(|asked| self.reads_ties(&asked)) {
-            Ok(waiting) => waiting,
-            Err(why) => return Ok(Err(NotYet::Unread(why))),
-        };
         let told = self.with_present(folder, budget, |asked, present, talks| {
             let tickets = present.tickets().into_iter();
             let open = tickets.filter(|ticket| present.stands(ticket, talks).state.is_open());
-            (
-                asked.store.clone(),
-                present.tops(&asked.store),
-                open.count(),
-            )
+            let ground = |ties| Ground {
+                store: asked.store.clone(),
+                tops: present.tops(&asked.store),
+                ties,
+                open_tickets: open.count(),
+            };
+            self.ties(asked).map(ground)
         })?;
-        let (store, tops, open_tickets) = match told {
-            Ok(told) => told,
-            Err(why) => return Ok(Err(NotYet::Unread(why))),
-        };
-        Ok(waiting.ends().map(|ties| Ground {
-            store,
-            tops,
-            ties,
-            open_tickets,
-        }))
+        Ok(told.unwrap_or_else(|why| Err(NotYet::Unread(why))))
     }
 }
 
@@ -270,14 +258,14 @@ fn told(ground: &Ground, compared: &Compared<'_>) -> TicketsOutsideScopeOutput {
         Standing::Lines(lines) => lines.as_slice(),
         _ => &[],
     };
-    let mut parts: HashMap<PlaceId, (usize, usize)> = HashMap::new();
-    for (place, tickets) in &counted.meant_for {
-        parts.entry(*place).or_default().0 = *tickets;
+    let mut parts: HashMap<PartId, (usize, usize)> = HashMap::new();
+    for (place, tickets) in counted.meant_for.each() {
+        parts.entry(place).or_default().0 = tickets;
     }
     for place in lines.iter().flat_map(|line| [line.from, line.to]) {
         parts.entry(place).or_default().1 += 1;
     }
-    let mut parts: Vec<(PlaceId, (usize, usize))> = parts.into_iter().collect();
+    let mut parts: Vec<(PartId, (usize, usize))> = parts.into_iter().collect();
     parts.sort_unstable_by_key(|(place, (tickets, _))| (Reverse(*tickets), *place));
     let parts = parts.into_iter().map(|(place, (tickets, lines))| Part {
         place: compared.place(place),
@@ -304,11 +292,11 @@ fn told(ground: &Ground, compared: &Compared<'_>) -> TicketsOutsideScopeOutput {
 }
 
 fn told_as(
-    standing: &Standing<PlaceId>,
+    standing: &Standing,
     ground: &Ground,
     compared: &Compared<'_>,
 ) -> ScopesStand {
-    let line = |line: &Line<PlaceId>| ScopeLine {
+    let line = |line: &Line| ScopeLine {
         from: compared.place(line.from),
         to: compared.place(line.to),
         changed: count(line.changed),
