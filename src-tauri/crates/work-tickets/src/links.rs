@@ -217,8 +217,8 @@ pub fn linked<File>(
         if let Some(ticket) = ticket {
             let standing = met.left.iter().filter(|named| named.stands_in(ticket));
             let standing: Vec<LineId> = standing.map(|named| named.line).collect();
-            let lines = ticket.left().filter(|left| standing.contains(&left.line));
-            left.extend(lines.map(|line| line.text.clone()));
+            let words = ticket.left().filter(|left| standing.contains(&left.line));
+            left.extend(words.map(|line| line.text.clone()));
         }
         links.tickets.push(Linked {
             number: at,
