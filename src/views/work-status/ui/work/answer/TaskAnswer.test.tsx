@@ -266,7 +266,7 @@ it('lets no Allow out for a file that was changed since it was shown, and shows 
   held(now(39));
   await press('work-ask-allow');
   expect(send).not.toHaveBeenCalled();
-  expect(screen.getByTestId('work-ask-changed')).toBeVisible();
+  expect(screen.getByTestId('work-ask-held')).toHaveTextContent('39 lines go now, not 1');
   expect(screen.getByTestId('work-ask-effect')).toHaveTextContent('All 39 lines');
   await press('work-ask-allow');
   expect(send.mock.calls).toEqual([['one', { kind: 'allow-once' }]]);
@@ -294,4 +294,30 @@ it('never says that a file of a secret name is there, and why Atlas does not rea
   expect(screen.getByTestId('work-ask-title')).toHaveTextContent('Wants to write src/cart.ts');
   expect(screen.getByTestId('work-ask-why')).toHaveTextContent('Its name suggests secrets');
   expect(screen.getByTestId('work-ask-text')).toHaveTextContent('PORT=1');
+});
+
+it('holds an Allow once where the file cannot be looked at again, and says so', async () => {
+  held({ kind: 'there', lines: 1, isCommitted: null, shows: { kind: 'rows', rows: [row('removed', 1, 'old'), row('added', 1, 'new')], added: 1, removed: 1, encoding: 'utf8' } });
+  show();
+  asked(write('one', 'new\n'));
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(screen.getByTestId('work-ask-last-copy')).toHaveTextContent('Could not check whether');
+  held(new Promise(() => {}));
+  await press('work-ask-allow');
+  await act(() => vi.advanceTimersByTimeAsync(2_000));
+  expect(send).not.toHaveBeenCalled();
+  expect(screen.getByTestId('work-ask-held')).toHaveTextContent('Press again to allow it anyway');
+  await press('work-ask-allow');
+  await act(() => vi.advanceTimersByTimeAsync(2_000));
+  expect(send.mock.calls).toEqual([['one', { kind: 'allow-once' }]]);
+});
+
+it('sends an Allow for a request that the program took back meanwhile, which the app refuses by itself', async () => {
+  held({ kind: 'new' });
+  show();
+  asked(write('one', 'new\n'));
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  held({ kind: 'not-asked' });
+  await press('work-ask-allow');
+  expect(send).toHaveBeenCalledTimes(1);
 });

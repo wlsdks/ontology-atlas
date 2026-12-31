@@ -52,7 +52,7 @@ export interface AnswerCardProps {
 export function AnswerCard({ ask, draft = NO_DRAFT, press, at, count, terminal, titleRef, unsent, onTurn, onFold, onShift, onDraft, onAnswer }: AnswerCardProps) {
   const t = useTranslations('workStatus.answerHere');
   const { id, what } = ask;
-  const { file, isStillSo } = useAskedFile(ask);
+  const { file, lookAgain } = useAskedFile(ask);
   const read = file?.is === 'read' ? file.file : null;
   const effect = useMemo(() => (what.kind === 'write' && read ? effectOf(what.text, read) : null), [what, read]);
   const plainTitle = useTitleOf()(ask);
@@ -70,17 +70,29 @@ export function AnswerCard({ ask, draft = NO_DRAFT, press, at, count, terminal, 
   const goesOn = isCut && below.px > SEEN_TO_THE_END_PX;
   const guard = useAnswerGuard(`${drawn} ${cover?.height}`);
   const [checks, setChecks] = useState(false);
-  const [hasChanged, setHasChanged] = useState(false);
-  /** An Allow counts for what the person saw: a file that was changed since is shown first. */
+  /** Why the last Allow did not go out; `before` is how many lines the person had seen go. */
+  const [held, setHeld] = useState<{ why: 'changed' | 'unread'; before: number } | null>(null);
+  /** An Allow counts for what the person saw: a file that was changed since is shown first, and one that cannot be looked at again takes a second press. */
   const answer = async (given: GivenAnswer) => {
     if (given.kind !== 'allow-once' || what.kind !== 'write') return onAnswer(given);
     if (checks) return undefined;
     setChecks(true);
-    const isSame = await isStillSo();
+    const looked = await lookAgain();
     setChecks(false);
-    setHasChanged(!isSame);
-    return isSame ? onAnswer(given) : undefined;
+    if (looked === 'same' || (looked === 'unread' && held?.why === 'unread')) {
+      setHeld(null);
+      return onAnswer(given);
+    }
+    return setHeld({ why: looked, before: effect?.gone ?? 0 });
   };
+  const now = effect?.gone ?? 0;
+  const notice = held === null ? null : (
+    <p role="alert" data-testid="work-ask-held" className="text-body leading-body tabular-nums break-keep text-[color:var(--color-status-warning)]">
+      {held.why === 'unread' ? t('notCheckedAgain') : now === held.before ? t('changedMeanwhile') : t('changedCount', { before: held.before, now })}
+    </p>
+  );
+  // The conversation holds the card at its foot, so there a notice in the head moves no button.
+  const isInHead = terminal === null && held?.why === 'changed';
   const [saysWordsWait, setSaysWordsWait] = useState(false);
   const sending = press === undefined || press === 'failed' || press === 'unknown' ? null : press;
   const [shift, end] = [cover?.shift ?? 0, cover?.height ?? 0];
@@ -92,6 +104,7 @@ export function AnswerCard({ ask, draft = NO_DRAFT, press, at, count, terminal, 
         <div className="min-w-0 flex-1">
         <h3 ref={titleRef} id="work-ask-title" tabIndex={-1} data-testid="work-ask-title" className="wrap-anywhere text-title leading-title font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)] outline-none">{title}</h3>
           {effect ? <WhatGoes effect={effect} /> : isReading ? <p data-testid="work-ask-reads" className="pt-0.5 text-body leading-body text-[color:var(--color-text-secondary)]">{t('readingNow')}</p> : null}
+          {isInHead ? notice : null}
         </div>
         {count > 1 ? (
           <span data-testid="work-ask-page" className="-mt-0.5 flex flex-none items-center gap-0.5 text-body leading-body tabular-nums text-[color:var(--color-text-secondary)]">
@@ -108,7 +121,7 @@ export function AnswerCard({ ask, draft = NO_DRAFT, press, at, count, terminal, 
         tabIndex={isCut ? 0 : undefined}
         aria-label={isCut ? title : undefined}
         data-testid="work-ask-text"
-        style={cover ? { ...(cover.text === null ? null : { height: cover.text }), ...(goesOn && !isCode ? scrollEdgeMask('bottom') : null) } : undefined}
+        style={cover ? { ...(cover.text === null ? null : { height: cover.text }), ...(goesOn && (!isCode || terminal === null) ? scrollEdgeMask('bottom') : null) } : undefined}
         className={cn(terminal ? 'flex-none' : 'min-h-0', 'overflow-x-hidden overflow-y-auto overscroll-contain px-[var(--card-pad)] [scrollbar-width:none]', isCode && 'bg-[color:var(--color-elevated)]', FOCUS_CLASS)}
       >
         <div ref={body} className={isBanded ? undefined : isCode ? 'py-2' : 'pb-1'}>
@@ -119,9 +132,9 @@ export function AnswerCard({ ask, draft = NO_DRAFT, press, at, count, terminal, 
       <div className="flex flex-1 flex-col justify-center">
       <footer ref={foot} className={cn('grid flex-none gap-2.5 px-[var(--card-pad)] pb-4 pt-3', isCut && !isCode && 'border-t border-[color:var(--color-divider)]')}>
         {unsent}
-        {isCut ? <p data-testid="work-ask-below" className={cn('text-body leading-body tabular-nums', goesOn ? 'text-[color:var(--color-status-warning)]' : 'invisible')}>{!isCode ? t('goesOn') : below.gone + below.come > 0 ? t('linesBelow', { gone: below.gone, come: below.come, of: below.gone === 0 ? 'come' : below.come === 0 ? 'gone' : 'both' }) : t('moreLines', { count: linesBelow(below.px) })}</p> : null}
+        {isCut ? <p data-testid="work-ask-below" className={cn('text-body leading-body tabular-nums', goesOn ? 'text-[color:var(--color-text-secondary)]' : 'invisible')}>{!isCode ? t('goesOn') : below.gone + below.come > 0 ? t('linesBelow', { gone: below.gone, come: below.come, of: below.gone === 0 ? 'come' : below.come === 0 ? 'gone' : 'both' }) : t('moreLines', { count: linesBelow(below.px) })}</p> : null}
         <AboutAsked ask={ask} />
-        <Decide ask={ask} isReading={isReading} isGrave={effect !== null && mayLose(effect)} draft={draft} sending={sending} hasChanged={hasChanged} guard={guard} trouble={press === 'failed' || press === 'unknown' ? press : null} saysWordsWait={saysWordsWait} onWordsWait={() => setSaysWordsWait(true)} onDraft={(change) => { setSaysWordsWait(false); onDraft(change); }} onAnswer={(given) => void answer(given)} />
+        <Decide ask={ask} isReading={isReading} isGrave={effect !== null && mayLose(effect)} draft={draft} sending={sending} notice={isInHead ? null : notice} guard={guard} trouble={press === 'failed' || press === 'unknown' ? press : null} saysWordsWait={saysWordsWait} onWordsWait={() => setSaysWordsWait(true)} onDraft={(change) => { setSaysWordsWait(false); onDraft(change); }} onAnswer={(given) => void answer(given)} />
       </footer>
       </div>
     </section>

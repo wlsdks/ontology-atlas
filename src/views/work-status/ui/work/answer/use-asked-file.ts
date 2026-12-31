@@ -14,6 +14,8 @@ const MOST_WAIT_MS = 2_000;
 /** `null`: the request writes no whole file. `turn` is another number for another answer. */
 export type AskedFileRead = { is: 'read'; file: AskedFile; turn: number } | { is: 'reads'; isSaid: boolean } | null;
 
+export type LookedAgain = 'same' | 'changed' | 'unread';
+
 interface Found {
   id: string;
   file: AskedFile;
@@ -33,8 +35,8 @@ async function readFileOf(ask: string): Promise<AskedFile | null> {
   return reply.value.kind === 'not-asked' ? null : reply.value;
 }
 
-/** What stands where the agent asks to write a whole file, read as the request shows and again as the window comes back. `isStillSo` reads it once more, before an Allow of what was shown goes out. */
-export function useAskedFile({ id, what }: Pick<TaskAsk, 'id' | 'what'>): { file: AskedFileRead; isStillSo: () => Promise<boolean> } {
+/** What stands where the agent asks to write a whole file, read as the request shows and again as the window comes back. `lookAgain` reads it once more, before an Allow of what was shown goes out. */
+export function useAskedFile({ id, what }: Pick<TaskAsk, 'id' | 'what'>): { file: AskedFileRead; lookAgain: () => Promise<LookedAgain> } {
   const isAsked = what.kind === 'write';
   const [found, setFound] = useState<Found | null>(null);
   const shown = useRef(found);
@@ -67,13 +69,15 @@ export function useAskedFile({ id, what }: Pick<TaskAsk, 'id' | 'what'>): { file
       window.removeEventListener('focus', read);
     };
   }, [id, isAsked, take]);
-  const isStillSo = useCallback(async () => {
+  const lookAgain = useCallback(async (): Promise<LookedAgain> => {
     // Who allows what nobody could read has nothing to compare.
-    if (!isAsked || shown.current?.file.kind === 'late') return true;
-    const late = new Promise<null>((resolve) => void deadline(() => resolve(null), MOST_WAIT_MS));
+    if (!isAsked || shown.current?.file.kind === 'late') return 'same';
+    const late = new Promise<AskedFile>((resolve) => void deadline(() => resolve({ kind: 'late' }), MOST_WAIT_MS));
     const file = await Promise.race([readFileOf(id), late]);
-    return file === null || take(file);
+    if (file === null) return 'same';
+    if (file.kind === 'late') return 'unread';
+    return take(file) ? 'same' : 'changed';
   }, [id, isAsked, take]);
   const file: AskedFileRead = !isAsked ? null : found?.id === id ? { is: 'read', file: found.file, turn: found.turn } : { is: 'reads', isSaid: saidOf === id };
-  return { file, isStillSo };
+  return { file, lookAgain };
 }

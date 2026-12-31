@@ -20,8 +20,8 @@ export interface WriteEffect {
   come: number;
   /** Both texts by lines; `null` where only the new one is shown. */
   rows: readonly Row[] | null;
-  /** Lines go that no newest commit has, so Git cannot give them back. */
-  isLastCopy: boolean;
+  /** Lines go that the newest commit does not have, so Git cannot give them back; `null`: Git did not say. */
+  isLastCopy: boolean | null;
   /** Why nobody can see here what goes. */
   why: WhyUnseen | null;
 }
@@ -40,7 +40,7 @@ export function effectOf(text: string, file: AskedFile): WriteEffect {
   if (file.kind === 'new') return { ...plain, how: 'creates', says: come === 0 ? 'newEmptyFile' : 'newFile' };
   const { lines: all, shows } = file;
   if (shows === null) return { ...plain, how: 'overwrites', says: 'sameText' };
-  if (shows.kind !== 'rows') return { ...unseen('too-many-lines', true), isLastCopy: file.isCommitted === false };
+  if (shows.kind !== 'rows') return { ...unseen('too-many-lines', true), isLastCopy: lacksCommit(file) };
   const { added, removed, rows } = shows;
   const whole = withWholeNewLines(rows, text);
   const isSameText = hasSameText(rows, whole);
@@ -50,8 +50,10 @@ export function effectOf(text: string, file: AskedFile): WriteEffect {
         : removed === 0 ? 'onlyComes'
           : added === 0 ? 'onlyGoes'
             : removed === all ? 'allGoes' : 'someGoes';
-  return { how: 'overwrites', says, all, gone: removed, come: added, rows: whole, isLastCopy: removed > 0 && !isSameText && file.isCommitted === false, why: null };
+  return { how: 'overwrites', says, all, gone: removed, come: added, rows: whole, isLastCopy: removed > 0 && !isSameText ? lacksCommit(file) : false, why: null };
 }
+
+const lacksCommit = ({ isCommitted }: Extract<AskedFile, { kind: 'there' }>) => (isCommitted === null ? null : !isCommitted);
 
 /** Whether each line that goes comes again, with another line end alone. Two masked secrets read the same, so a line that `rows` tells otherwise than `whole` is no such line. O(rows). */
 function hasSameText(rows: readonly Row[], whole: readonly Row[]): boolean {
@@ -72,4 +74,4 @@ function withWholeNewLines(rows: readonly Row[], text: string): Row[] {
 }
 
 /** Whether an Allow could lose what nobody has seen or nobody can give back. */
-export const mayLose = ({ isLastCopy, why }: WriteEffect): boolean => isLastCopy || why !== null;
+export const mayLose = ({ isLastCopy, why }: WriteEffect): boolean => isLastCopy !== false || why !== null;

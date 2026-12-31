@@ -97,7 +97,7 @@ export function WhatGoes({ effect }: { effect: WriteEffect }) {
   return (
     <div data-testid="work-ask-effect" data-says={says} className="pt-0.5 text-body leading-body tabular-nums break-keep text-[color:var(--color-text-secondary)]">
       <p className={cn(why && RISK)}>{t.rich(says, { all, gone, come, goes: count('text-[color:var(--color-danger-text-strong)]'), comes: count('text-[color:var(--terminal-green)]') })}</p>
-      {isLastCopy ? <p data-testid="work-ask-last-copy" className={RISK}>{t('lastCopy')}</p> : null}
+      {isLastCopy === false ? null : <p data-testid="work-ask-last-copy" className={RISK}>{t(isLastCopy === null ? 'lastCopyUnknown' : 'lastCopy')}</p>}
       {why ? <p data-testid="work-ask-why">{why === 'secret' || why === 'outside' ? t(WHY[why]) : ofFile(WHY_OF_FILE[why])}</p> : null}
     </div>
   );

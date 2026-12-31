@@ -1,4 +1,4 @@
-import type { KeyboardEvent, RefObject } from 'react';
+import type { KeyboardEvent, ReactNode, RefObject } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { GivenAnswer, TaskAsk } from '@/shared/contract/task-asks';
@@ -23,8 +23,8 @@ export interface DecideProps {
   draft: Draft;
   /** Which answer is on its way; the others take no press meanwhile. */
   sending: GivenAnswer['kind'] | null;
-  /** The file was changed after the person saw what goes, so their Allow did not go out. */
-  hasChanged: boolean;
+  /** Why their last Allow was held back. */
+  notice: ReactNode;
   /** The last press did not go through, or nobody can tell whether it did. */
   trouble: 'failed' | 'unknown' | null;
   guard: AnswerGuard;
@@ -36,12 +36,12 @@ export interface DecideProps {
 }
 
 /** The answers to one request. Each is one press, and none has a key of its own. */
-export function Decide({ ask, isReading, isGrave, draft, sending, hasChanged, trouble, guard: { ref, press }, saysWordsWait, onWordsWait, onDraft, onAnswer }: DecideProps) {
+export function Decide({ ask, isReading, isGrave, draft, sending, notice, trouble, guard: { ref, press }, saysWordsWait, onWordsWait, onDraft, onAnswer }: DecideProps) {
   const t = useTranslations('workStatus.answerHere');
   const p = useTranslations('agentTalk.permission');
   const box = ref as RefObject<HTMLDivElement>;
   // Under the buttons, so that they stay where the next press goes.
-  const said = trouble ? <p role="alert" data-testid="work-ask-failed" className={SAID}>{t(trouble)}</p> : hasChanged ? <p role="alert" data-testid="work-ask-changed" className={SAID}>{t('changedMeanwhile')}</p> : null;
+  const said = trouble ? <p role="alert" data-testid="work-ask-failed" className={SAID}>{t(trouble)}</p> : notice;
   if (ask.what.kind === 'choice') {
     const count = ask.what.questions.length;
     const answer = choiceOf(ask, draft);

@@ -363,7 +363,7 @@
       "goesIn": "{of, select, both {会并入 {commits} 个提交、{files} 个文件} other {会并入 {commits} 个提交}}",
       "shared": "其他任务也在用 {base} 分支",
       "cancel": "取消",
-      "go": "交给智能体"
+      "go": "让智能体合并"
     },
     "failed": {
       "notOpened": "无法重新打开对话，所以没有发送。",
@@ -586,6 +586,7 @@
     "emptiesUnseen": "现有内容会全部消失，文件变为空",
     "mayGo": "如果文件已存在，现有内容会全部消失",
     "lastCopy": "当前内容从未提交，Git 无法恢复",
+    "lastCopyUnknown": "无法确认现有内容是否已提交",
     "readingNow": "正在读取现有内容",
     "whyOutside": "文件在任务文件夹之外，所以 Atlas 不读取现有内容。",
     "whySecret": "从名称看可能是含有机密信息的文件，所以 Atlas 不读取现有内容。",
@@ -600,6 +601,8 @@
     "reason": "应该改为怎么做？",
     "wordsWait": "你写的内容只会随拒绝一起发送。要允许，请先清空。",
     "changedMeanwhile": "文件在此期间已更改。请再次查看现在会删除的内容。",
+    "changedCount": "文件在此期间已更改：会删除的行从 {before, number} 行变为 {now, number} 行",
+    "notCheckedAgain": "无法确认文件是否未变。仍要允许的话，请再按一次。",
     "planGo": "就这样进行",
     "planKeep": "继续完善计划",
     "planKeepSend": "发送并继续完善",

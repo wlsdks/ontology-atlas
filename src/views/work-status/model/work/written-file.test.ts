@@ -41,9 +41,9 @@ it('shows every new line as the agent sent it, whatever was cut or masked on the
 it('warns of a loss that Git cannot give back, and of one that nobody sees', () => {
   const gone = [line('removed', 1, null, 'mine'), line('added', null, 1, 'a')];
   expect(effectOf('a\n', there(1, 1, 1, gone, false))).toMatchObject({ isLastCopy: true });
-  expect(effectOf('a\n', there(1, 1, 1, gone, null)), 'Git did not say').toMatchObject({ isLastCopy: false });
+  expect(effectOf('a\n', there(1, 1, 1, gone, null)), 'Git did not say').toMatchObject({ isLastCopy: null });
   expect(effectOf('mine\na\n', there(1, 0, 1, [], false)), 'nothing goes').toMatchObject({ isLastCopy: false });
-  expect([there(1, 1, 1, gone), there(1, 1, 1, gone, false), { kind: 'late' } as const].map((file) => mayLose(effectOf('a\n', file)))).toEqual([false, true, true]);
+  expect([there(1, 1, 1, gone), there(1, 1, 1, gone, false), there(1, 1, 1, gone, null), { kind: 'late' } as const].map((file) => mayLose(effectOf('a\n', file)))).toEqual([false, true, true, true]);
 });
 
 it('says that only the line ends change, and never of a masked secret', () => {

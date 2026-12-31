@@ -98,7 +98,7 @@ export function NextStep({ task, tree, base, isAtRest, isAsked, isElsewhere, onC
   if (confirms !== null) {
     const files = tree.read.committedCount;
     return (
-      <Card ref={card} is={left.is} icon={<LEFT_ICON.beyond aria-hidden size={16} />} title={t('merge.asks', { base })} says={<>{t('merge.goesIn', { commits: left.count, files: files ?? 0, of: files === null ? 'commits' : 'both' })}<br />{t('merge.shared', { base })}</>}>
+      <Card ref={card} is={left.is} icon={<LEFT_ICON.beyond aria-hidden size={16} />} title={t('merge.asks', { base })} says={<><CommitsLeft tree={tree} />{t('merge.goesIn', { commits: left.count, files: files ?? 0, of: files === null ? 'commits' : 'both' })}<br />{t('merge.shared', { base })}</>}>
         <div ref={buttons} className="grid grid-cols-2 gap-1.5">
           <Button variant="fill" size="sm" className={WIDE} data-testid="work-left-cancel" onClick={() => setConfirms(null)}>{t('merge.cancel')}</Button>
           <Button variant="primary" size="sm" className={WIDE} data-testid="work-left-confirm" {...press(ask)}>{t('merge.go')}</Button>
@@ -113,7 +113,7 @@ export function NextStep({ task, tree, base, isAtRest, isAsked, isElsewhere, onC
       {trouble ? <p role="alert" data-testid="work-left-failed" className="-mt-1.5 pb-3 pl-9 pr-2.5 text-body leading-body break-keep text-[color:var(--color-status-warning)]">{trouble}</p> : null}
       {saysWords ? <div className={cn('-mt-1.5 pl-9 pr-2.5', cannotSend ? 'pb-2.5' : 'pb-3')}><Words step={step} tree={tree} base={base} /></div> : null}
       {cannotSend ? null : (
-        <div ref={buttons}><Button variant={step === 'merge' ? 'fill' : 'primary'} size="sm" className={WIDE} busy={isSending} busyLabel={t('sending')} data-testid="work-left-do" {...press(() => (step === 'merge' ? setConfirms(at) : ask()))}>{cameBack ? t('again.ask', { step: t(`step.${step}`, { base }) }) : t(ended ? `continue.${step}` : `step.${step}`, { base })}</Button></div>
+        <div ref={buttons}><Button variant={step === 'merge' || cameBack ? 'fill' : 'primary'} size="sm" className={WIDE} busy={isSending} busyLabel={t('sending')} data-testid="work-left-do" {...press(() => (step === 'merge' ? setConfirms(at) : ask()))}>{cameBack ? t('again.ask', { step: t(`step.${step}`, { base }) }) : t(ended ? `continue.${step}` : `step.${step}`, { base })}</Button></div>
       )}
     </Card>
   );
