@@ -4,13 +4,14 @@ import { useVaultSessionIdentityScope } from '@/entities/vault-session';
 import { useBoundCodeFolder } from '@/features/harness-report';
 import { isTurnActive, turnScreen, useWorkRunSnapshot } from '@/features/work-run';
 import { readForYouRowCount } from '@/shared/lib/vault-folder/native-vault/tauri-for-you';
+import { useWaitingAgents } from '@/shared/lib/work-status/waiting-agents';
 import type { AnswerTurn } from '@/widgets/agent-talk-panel';
 
 import { answerStageOf, isQuestionGone, isUnderWay } from './answer-turn';
 import { useListedSessionCount } from './listed-sessions';
 import { useFolderAnswers } from './sent-answers';
 import { agentsFolderOf, useAskRows, useAutoPullNeeds, useCutOffActs } from './use-for-you-sources';
-import { useWaitingTaskRows } from './waiting-tasks';
+import { closedPageWaits, useWaitingTaskRows } from './waiting-tasks';
 import { reportWebviewError } from '@/shared/lib/failures/report-webview-error';
 
 /** The questions a count read at `readAt` still holds though the person has answered them: one on its way, or one written after the read. */
@@ -27,14 +28,18 @@ export function answeredSince(turns: Iterable<AnswerTurn>, readAt: number): numb
  * questions whose answer is being written. The read runs in an effect, after the first paint, and
  * again only when `folderStamp` (the folder's fingerprint) changes, one of the folder's Unverified
  * turns ends, or an answer settled or was undone; never while an answer is being written, when the
- * document may already have lost the question the count takes away. A task Atlas started counts
- * whenever its agent asks; other Claude Code sessions count while the page lists them, since their
- * list may be read for a visible page alone, and the rail's hint says so.
+ * document may already have lost the question the count takes away. The open page's list of sessions
+ * is the count of them; without it the count is what the menu bar knows and the tasks Atlas heard
+ * ask, so no list is read for the rail.
  */
 export function useForYouCount(rootPath: string | null, folderStamp: unknown): number {
   const asks = useAskRows(rootPath).length;
   const acts = useCutOffActs();
-  const sessions = Math.max(useListedSessionCount(), useWaitingTaskRows(rootPath, agentsFolderOf(rootPath, useBoundCodeFolder())).length);
+  const agentsFolder = agentsFolderOf(rootPath, useBoundCodeFolder());
+  const tasks = useWaitingTaskRows(rootPath, agentsFolder);
+  const known = useWaitingAgents();
+  const listed = useListedSessionCount();
+  const sessions = listed === null ? closedPageWaits(known, agentsFolder, tasks) : Math.max(listed, tasks.length);
   const cutOff = rootPath && acts.status === 'ready' ? acts.rows.length : 0;
   const pulls = useAutoPullNeeds(rootPath).length;
   const folder = useVaultSessionIdentityScope();

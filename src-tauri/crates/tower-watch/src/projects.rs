@@ -65,6 +65,18 @@ impl Projects {
         Some(chosen)
     }
 
+    /// The folders of each repository, by its key: its main checkout, its worktrees and those chosen in it.
+    pub fn repositories(&self) -> BTreeMap<&str, Vec<&Path>> {
+        let mut repositories: BTreeMap<&str, Vec<&Path>> = BTreeMap::new();
+        for (folder, project) in &self.of_folders {
+            if project.is_repository {
+                let folders = repositories.entry(&project.id.key).or_default();
+                folders.push(folder);
+            }
+        }
+        repositories
+    }
+
     /// The project of the deepest folder that holds `folder`. O(folders).
     pub fn holding(&self, folder: &Path) -> Option<&ProjectId> {
         self.deepest(folder).map(|(_, project)| &project.id)
