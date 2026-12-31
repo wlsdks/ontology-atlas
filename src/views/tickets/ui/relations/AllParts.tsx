@@ -15,7 +15,7 @@ import { keyOf } from '../../model/relations/place-key';
 import { FOCUS, LineTag, PlaceName, SECONDARY, TERTIARY } from './marks';
 import type { RelationWords } from './use-relation-words';
 
-/** With more of them a search is worth its place. */
+/** With more of them a search is worth its place, and it alone shows those no ticket had as its scope. */
 const MOST_WITHOUT_SEARCH = 14;
 
 interface AllPartsProps {
@@ -32,7 +32,9 @@ export const AllParts = memo(function AllParts({ parts, numbered, names, text, o
   const t = useTranslations('tickets.relations');
   const format = useFormatter();
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  const isLong = parts.length > MOST_WITHOUT_SEARCH;
   const shown = parts
+    .filter(({ tickets }) => tickets > 0 || !isLong || words.length > 0)
     .map(({ place, tickets }) => ({ key: keyOf(place), name: names.nameOf(place), tickets }))
     .filter(({ key, name }) => words.every((word) => key.toLowerCase().includes(word) || name.text.toLowerCase().includes(word)));
   const linesFrom = (key: string) => numbered.filter(({ from }) => keyOf(from) === key);
@@ -40,7 +42,7 @@ export const AllParts = memo(function AllParts({ parts, numbered, names, text, o
     <section>
       <div className="mb-2 flex min-h-8 items-center justify-between gap-4">
         <h2 className={cn(PAGE_TITLE, 'min-w-0 break-words text-title leading-title font-[var(--font-weight-strong)]')}>{t('allParts')}</h2>
-        {parts.length > MOST_WITHOUT_SEARCH ? (
+        {isLong ? (
           <div className="flex h-8 w-55 flex-none items-center gap-2 rounded-card border border-[color:var(--color-border-soft)] bg-[color:var(--color-overlay-1)] pl-3 pr-1 focus-within:border-[color:var(--color-indigo-focus-ring)]">
             <Search aria-hidden size={ICON_SIZE.md} className={cn('flex-none', TERTIARY)} />
             <Input
@@ -62,11 +64,11 @@ export const AllParts = memo(function AllParts({ parts, numbered, names, text, o
         ) : null}
       </div>
       <p role="status" className={cn('text-body-lg leading-body-lg', SECONDARY)}>{shown.length === 0 && words.length > 0 ? t('noPart') : null}</p>
-      <RowList label={t('allParts')} testId="tickets-relations-parts" className="block gap-x-16 @wide/page:columns-2">
+      <RowList label={t('allParts')} testId="tickets-relations-parts" className="gap-x-16 @wide/page:grid @wide/page:grid-cols-2">
         {shown.map(({ key, name, tickets }) => {
           const lines = linesFrom(key);
           return (
-            <li key={key} className="min-w-0 break-inside-avoid">
+            <li key={key} className="min-w-0">
               <button
                 type="button"
                 data-row

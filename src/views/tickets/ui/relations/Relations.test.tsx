@@ -22,6 +22,7 @@ const NOW = Date.parse('2026-12-31T09:00:00.000Z');
 const answers = outsideAnswers(NOW);
 const VAULT = { manifest: { docs: [['checkout', 'Checkout'], ['cart', 'Cart'], ['stock-reservation', 'Stock reservation'], ['coupon-redeem', 'Coupon redeem'], ['faq', 'FAQ']].map(([slug, title]) => ({ slug: `capabilities/${slug}`, title, frontmatter: {} })) } } as unknown as FixedVault;
 const onOpen = vi.fn();
+const onList = vi.fn();
 beforeEach(() => {
   clearArrivalMemory();
   onOpen.mockReset();
@@ -29,7 +30,7 @@ beforeEach(() => {
 
 function Tab({ search }: { search: ReturnType<typeof ticketsSearch> }) {
   const words = useTicketWords(NOW);
-  return <Relations root="/shop" map={{ openId: 1, revision: 1, look: 0 }} stamp="s1" keeps={KEEPS} asked={search} words={words} unread={(why) => <p>{`unread ${why}`}</p>} onShow={onShow.now} onOpen={onOpen} onMade={() => {}} />;
+  return <Relations root="/shop" map={{ openId: 1, revision: 1, look: 0 }} stamp="s1" keeps={KEEPS} asked={search} words={words} unread={(why) => <p>{`unread ${why}`}</p>} onShow={onShow.now} onOpen={onOpen} onMade={() => {}} onList={onList} />;
 }
 const KEEPS = { groups: [{ about: 'Windows', tickets: 3, lines: [] }] };
 const onShow: { now: (opened: object) => void } = { now: () => {} };
@@ -103,10 +104,13 @@ describe('says the words and figures of the answer', () => {
     const { unmount } = await show(answers['none-merged']);
     expect(tab().textContent).toContain(en.tickets.relations.noneMerged);
     expect(tab().textContent).toContain('9 tickets are open');
+    fireEvent.click(screen.getByRole('button', { name: 'Show the list' }));
+    expect(onList).toHaveBeenCalledTimes(1);
     unmount();
     clearArrivalMemory();
     await show(answers['none-lately']);
-    expect(tab().textContent).toContain('The last one was merged on Aug 2, 2026');
+    expect(tab().textContent).toContain('The last one was merged on August 2, 2026');
+    expect(screen.getByRole('button', { name: 'Show the list' })).toBeTruthy();
   });
 
   it('for a first reading, and for tickets that were not read', async () => {
@@ -141,16 +145,44 @@ it('draws as many amber pieces as tickets changed, and says the same figures', a
   }
 });
 
+it('leaves out the parts no ticket had as its scope while there are many, and shows all of a few', async () => {
+  const counts = () => [...tab().querySelectorAll<HTMLElement>('[data-part-row]')].map((row) => Number.parseInt(row.textContent!, 10));
+  const { unmount } = await show(answers.lines);
+  expect(counts().length).toBeGreaterThan(14);
+  expect(Math.min(...counts())).toBeGreaterThan(0);
+  unmount();
+  clearArrivalMemory();
+  await show(answers['no-map']);
+  expect(counts()).toContain(0);
+});
+
+it('names folders that would be cut to the same words by what differs, and keeps the whole path for a voice and the pointer', async () => {
+  const deep = (part: string) => folder(`src/integrations/payment-providers/${part}/reconciliation-of-late-refunds/server`);
+  const lines = [{ from: deep('card'), to: deep('bank'), changed: 7, of: 8 }];
+  await show(told(NOW, { kind: 'lines', lines, weaker: [] }, { parts: partsOf(lines) }));
+  const [first] = screen.getAllByText('…/card/…/server/');
+  expect(first!.parentElement!.title).toBe('src/integrations/payment-providers/card/reconciliation-of-late-refunds/server/');
+  expect(screen.getByRole('button', { name: /^1\. .*providers\/card\/.*providers\/bank\// })).toBeTruthy();
+  expect(screen.getAllByText('…/bank/…/server/')).toHaveLength(2);
+});
+
 it('has in the list and the parts whatever the picture shows', async () => {
   await show(answers.lines);
   const picture = screen.getByTestId('tickets-relations-picture');
   const listed = new Set([...tab().querySelectorAll<HTMLElement>('[data-relation]')].map(({ dataset }) => dataset.relation));
+  const field = screen.getByTestId('tickets-relations-find');
   const parts = new Set([...tab().querySelectorAll<HTMLElement>('[data-part-row]')].map(({ dataset }) => dataset.partRow));
   const [lines, boxes] = [[...picture.querySelectorAll<HTMLElement>('[data-line]')], [...picture.querySelectorAll<HTMLElement>('[data-part]')]];
   expect(lines.length).toBeGreaterThanOrEqual(LINES.length);
   expect(boxes.length).toBeGreaterThanOrEqual(8);
   for (const { dataset } of lines) expect(listed).toContain(dataset.line);
-  for (const { dataset } of boxes) expect(parts).toContain(dataset.part);
+  for (const { dataset } of boxes) {
+    if (parts.has(dataset.part)) continue;
+    // One no ticket had as its scope is there as soon as it is looked for.
+    fireEvent.change(field, { target: { value: dataset.part } });
+    expect(tab().querySelector(`[data-part-row="${dataset.part}"]`), dataset.part).not.toBeNull();
+    fireEvent.change(field, { target: { value: '' } });
+  }
 });
 
 describe('what is opened', () => {

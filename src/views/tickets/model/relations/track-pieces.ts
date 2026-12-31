@@ -9,12 +9,11 @@ const THINNEST = 3;
 export type TrackPieces =
   /** One piece a ticket; the last `changed` are those that also changed the other place. */
   | { kind: 'each'; gap: number; rest: number; changed: number }
-  /** One piece for all that did, as wide as their share, after one for the others. */
-  | { kind: 'share'; gap: number; rest: number; changedWidth: number };
+  /** One unbroken bar, of which the end is the share of those that did: a gap would make it two tickets. */
+  | { kind: 'share'; gap: 0; rest: number; changedWidth: number };
 
 export function trackPieces(changed: number, of: number): TrackPieces {
   if (of <= MOST_PIECES) return { kind: 'each', gap: of <= MOST_APART ? GAP : 1, rest: of - changed, changed };
-  const room = PICTURE.trackWidth - GAP;
-  const share = Math.round((room * changed) / of);
-  return { kind: 'share', gap: GAP, rest: of - changed, changedWidth: changed === of ? PICTURE.trackWidth : Math.min(room - THINNEST, Math.max(THINNEST, share)) };
+  const share = Math.round((PICTURE.trackWidth * changed) / of);
+  return { kind: 'share', gap: 0, rest: of - changed, changedWidth: changed === of ? PICTURE.trackWidth : Math.min(PICTURE.trackWidth - THINNEST, Math.max(THINNEST, share)) };
 }

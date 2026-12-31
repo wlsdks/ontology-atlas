@@ -246,6 +246,7 @@ function Tickets({ root, opensGit, list, isStale, map, search, unread }: { root:
           onShow={showInRelations}
           onOpen={(ticket) => { showTicket(); openFromRelations(ticket); }}
           onMade={(ticket) => { showTicket(); landFromRelations(ticket); }}
+          onList={() => { showTab('list'); document.getElementById('tickets-tab-list')?.focus(); }}
         />
       )}
       hasPage={page !== null && !isListFirst}

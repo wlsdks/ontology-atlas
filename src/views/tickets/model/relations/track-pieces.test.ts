@@ -17,9 +17,10 @@ it('draws one piece a ticket while each is 3 px wide, and the shares of all abov
       } else if (changed === of) {
         expect(pieces.changedWidth, says).toBe(PICTURE.trackWidth);
       } else {
-        const rest = PICTURE.trackWidth - pieces.gap - pieces.changedWidth;
+        expect(pieces.gap, `${says}: one bar`).toBe(0);
+        const rest = PICTURE.trackWidth - pieces.changedWidth;
         expect(Math.min(rest, pieces.changedWidth), `${says}: neither side is lost`).toBeGreaterThanOrEqual(3);
-        expect(Math.abs(pieces.changedWidth - (166 * changed) / of), `${says}: the share is true`).toBeLessThanOrEqual(3);
+        expect(Math.abs(pieces.changedWidth - (PICTURE.trackWidth * changed) / of), `${says}: the share is true`).toBeLessThanOrEqual(3);
       }
     }
   }
