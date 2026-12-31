@@ -434,6 +434,13 @@ impl OnTheMap {
         self.code_of.get(concept).cloned().unwrap_or_default()
     }
 
+    /// What the concept cites itself in this repository.
+    pub(super) fn cites_of(&self, concept: &str, tops: &Tops) -> Vec<String> {
+        let cites = self.reach_of.get(concept).into_iter();
+        let cites = cites.flat_map(|reach| &reach.cites);
+        cites.filter_map(|whole| tops.below(whole)).collect()
+    }
+
     pub(super) fn reach_of(&self, concept: &str) -> Option<&Reach> {
         self.reach_of.get(concept)
     }

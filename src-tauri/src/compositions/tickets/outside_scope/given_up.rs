@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use confined_files::composed_name;
 use vault_document::named_files;
 
-use crate::compositions::tickets::git_reads;
+use crate::compositions::tickets::git_reads::{self, GitFailed};
 use crate::compositions::tickets::reads::{NamesNow, OnTheMap, Tops};
 use crate::compositions::tickets::repository::locked;
 use crate::compositions::work_changes::operations::AskedMap;
@@ -22,8 +22,10 @@ const DAY: i64 = 24 * 60 * 60;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 enum Left {
-    /// As the note stated it, from its code folder.
-    Code(String),
+    /// As the note cited it, from its code folder.
+    Cited(String),
+    /// Alike, of what its text named.
+    Named(String),
     /// By the slug of its note, with all it has.
     Concept(String),
 }
@@ -43,6 +45,14 @@ pub(crate) struct GivenUp {
     told_from: HashMap<String, i64>,
     /// The notes Git follows. Of another one it tells nothing of what was there before.
     followed: HashSet<String>,
+}
+
+/// Places in the repository, each with the last second a concept had it.
+#[derive(Default)]
+pub(super) struct Had {
+    pub(super) places: HashMap<String, i64>,
+    /// Those of them that it cited itself.
+    pub(super) cited: HashMap<String, i64>,
 }
 
 /// The notes that one commit changed, or what is not committed.
@@ -78,7 +88,7 @@ pub(crate) struct Held {
 
 impl Held {
     /// What was given up since the second `since`. `None` where that is not known: the map is in no repository,
-    /// its history is not whole, or Git did not tell.
+    /// its history is not whole, or Git did not tell. A failure that may pass is not kept.
     pub(crate) fn told(
         held: &Mutex<Self>,
         folder: PathBuf,
@@ -99,22 +109,27 @@ impl Held {
         {
             return told.clone();
         }
-        let told = Self::log(held, &question)
-            .and_then(|commits| GivenUp::read(&question.folder, names, &commits))
-            .map(Arc::new);
+        let read = |commits: &Option<Arc<Vec<Commit>>>| match commits {
+            Some(commits) => GivenUp::read(&question.folder, names, commits),
+            None => Ok(None),
+        };
+        let told = Self::log(held, &question).and_then(|commits| read(&commits));
+        let told = told.ok()?.map(Arc::new);
         locked(held).told = Some((question, told.clone()));
         told
     }
 
-    fn log(held: &Mutex<Self>, asked: &ReadFor) -> Option<Arc<Vec<Commit>>> {
+    fn log(held: &Mutex<Self>, asked: &ReadFor) -> Result<Option<Arc<Vec<Commit>>>, GitFailed> {
         if let Some(log) = &locked(held).log
             && log.folder == asked.folder
             && log.head == asked.head
             && log.since <= asked.since
         {
-            return Some(Arc::clone(&log.commits));
+            return Ok(Some(Arc::clone(&log.commits)));
         }
-        let printed = git_reads::changes_since(&asked.folder, asked.since)?;
+        let Some(printed) = git_reads::changes_since(&asked.folder, asked.since)? else {
+            return Ok(None);
+        };
         let commits = printed.split('\0').skip(1).map(|commit| {
             let (at, changes) = commit.split_once('\n').unwrap_or((commit, ""));
             Some(Commit {
@@ -122,30 +137,42 @@ impl Held {
                 changes: changes_in(changes)?,
             })
         });
-        let commits = Arc::new(commits.collect::<Option<Vec<Commit>>>()?);
+        let Some(commits) = commits.collect::<Option<Vec<Commit>>>() else {
+            return Ok(None);
+        };
+        let commits = Arc::new(commits);
         locked(held).log = Some(Log {
             folder: asked.folder.clone(),
             head: asked.head.clone(),
             since: asked.since,
             commits: Arc::clone(&commits),
         });
-        Some(commits)
+        Ok(Some(commits))
     }
 }
 
 impl GivenUp {
-    fn read(folder: &Path, names: &NamesNow, committed: &[Commit]) -> Option<Self> {
-        let followed = git_reads::files_followed(folder)?;
+    /// `Ok(None)` where what Git printed cannot be read.
+    fn read(
+        folder: &Path,
+        names: &NamesNow,
+        committed: &[Commit],
+    ) -> Result<Option<Self>, GitFailed> {
+        let followed = git_reads::files_followed(folder).ok_or(GitFailed)?;
         let followed = followed.iter().filter_map(|file| note_at(file)).collect();
+        let on_disk = git_reads::changes_on_disk(folder)?;
+        let Some(changes) = on_disk.and_then(|printed| changes_in(&printed)) else {
+            return Ok(None);
+        };
         let not_committed = Commit {
             at: NOT_COMMITTED,
-            changes: changes_in(&git_reads::changes_on_disk(folder)?)?,
+            changes,
         };
         let mut reading = Reading::of(names);
         for commit in std::iter::once(&not_committed).chain(committed) {
             reading.takes(commit);
         }
-        Some(reading.ends(followed))
+        Ok(Some(reading.ends(followed)))
     }
 
     /// Whether all that `concept` had at the second `at` can be told.
@@ -159,20 +186,15 @@ impl GivenUp {
         let left = self.by_concept.values().flatten();
         left.filter_map(|(_, left)| match left {
             Left::Concept(concept) => Some(&**concept),
-            Left::Code(_) => None,
+            Left::Cited(_) | Left::Named(_) => None,
         })
     }
 
     /// The places in the repository that `concept` had and gave up, each with the last second it had them. One
     /// given up with a concept went when that did, and not later.
-    pub(super) fn of(
-        &self,
-        concept: &str,
-        on_the_map: &OnTheMap,
-        tops: &Tops,
-    ) -> HashMap<String, i64> {
-        let mut places: HashMap<String, i64> = HashMap::new();
-        let mut had = |place: String, at: i64| {
+    pub(super) fn of(&self, concept: &str, on_the_map: &OnTheMap, tops: &Tops) -> Had {
+        let mut had = Had::default();
+        let put = |places: &mut HashMap<String, i64>, place: String, at: i64| {
             let last = places.entry(place).or_insert(at);
             *last = at.max(*last);
         };
@@ -195,7 +217,7 @@ impl GivenUp {
                 }
                 seen.insert(concept.clone(), until);
                 for place in on_the_map.paths_of(&concept) {
-                    had(place.text().to_string(), until);
+                    put(&mut had.places, place.text().to_string(), until);
                 }
             }
             let own = std::iter::once(&concept);
@@ -203,20 +225,29 @@ impl GivenUp {
             let notes: HashSet<&String> = own.chain(contained).collect();
             let left = notes
                 .into_iter()
-                .filter_map(|note| self.by_concept.get(note));
-            for (at, left) in left.flatten() {
+                .filter_map(|note| {
+                    Some((
+                        until.is_none() && *note == concept,
+                        self.by_concept.get(note)?,
+                    ))
+                })
+                .flat_map(|(is_own, left)| left.iter().map(move |left| (is_own, left)));
+            for (is_own, (at, left)) in left {
                 let at = until.map_or(*at, |until: i64| until.min(*at));
                 match left {
                     Left::Concept(other) => waiting.push((other.clone(), Some(at))),
-                    Left::Code(path) => {
+                    Left::Cited(path) | Left::Named(path) => {
                         for place in from_each_root(path) {
-                            had(place, at);
+                            if is_own && matches!(left, Left::Cited(_)) {
+                                put(&mut had.cited, place.clone(), at);
+                            }
+                            put(&mut had.places, place, at);
                         }
                     }
                 }
             }
         }
-        places
+        had
     }
 }
 
@@ -386,20 +417,22 @@ impl<'a> Reading<'a> {
             let own = Left::Concept(concept.to_string());
             return vec![(self.slug_of(value(domain)), own)];
         }
-        let of_text = named_files(line).map(|path| Left::Code(path.to_string()));
+        let of_text = named_files(line).map(|path| Left::Named(path.to_string()));
         let mut left: Vec<Left> = of_text.collect();
         if let Some(path) = line.strip_prefix("path:") {
-            left.push(Left::Code(value(path).to_string()));
+            left.push(Left::Cited(value(path).to_string()));
         }
         for item in listed(line) {
             let contained = self.slug_of(item);
             if contains(concept, &contained) {
                 left.push(Left::Concept(contained));
             } else if item.contains('/') && kind_folder(&contained).is_none() {
-                left.push(Left::Code(item.to_string()));
+                left.push(Left::Cited(item.to_string()));
             }
         }
         left.into_iter()
+            // `path:` with nothing after it cited nothing.
+            .filter(|left| !matches!(left, Left::Cited(path) if path.is_empty()))
             .map(|left| (concept.to_string(), left))
             .collect()
     }

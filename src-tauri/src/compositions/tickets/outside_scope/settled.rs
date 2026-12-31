@@ -310,11 +310,11 @@ impl Compared<'_> {
         (self.behind(from, to).count(), of.count())
     }
 
-    /// What the compared tickets for `from` that began later than `landed_at` did. One of which nobody can tell
+    /// What the compared tickets for `from` that began later than `landed_at`, with what landed then, did. One of which nobody can tell
     /// whether it changed `to` outside its scope is in neither of the two figures.
     fn since(&self, from: PartId, to: PartId, landed_at: Option<Moment>) -> Since {
         let of = self.compared().filter(|ticket| {
-            ticket.parts.meant_for.contains(&from) && ticket.tie.began > landed_at
+            ticket.parts.meant_for.contains(&from) && ticket.began_with(landed_at)
         });
         let none = Since {
             changed: 0,

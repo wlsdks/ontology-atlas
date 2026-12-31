@@ -352,3 +352,88 @@ fn where_git_does_not_tell_what_a_concept_had_no_ticket_that_missed_it_went_else
         assert_eq!(told["isMapHistoryKnown"], false, "{name}");
     }
 }
+
+/// The file in which Git keeps `object`.
+fn kept_at(shop: &Shop, object: &str) -> std::path::PathBuf {
+    let (folder, name) = object.split_at(2);
+    shop.at("shop/.git/objects").join(folder).join(name)
+}
+
+/// The worktrees of the ten stood at `commit` when they began.
+fn stood_at(shop: &Shop, commit: &str) {
+    for number in 1..=10 {
+        let file = shop.file_of_ticket(number);
+        let text = std::fs::read_to_string(&file).unwrap();
+        let start = format!("start: {}\nbase: ", commit.trim());
+        std::fs::write(&file, text.replacen("base: ", &start, 1)).unwrap();
+    }
+}
+
+#[test]
+fn a_worktree_that_took_main_in_is_judged_from_where_it_stood() {
+    let shop = shop_that_pays_in("src/pay");
+    let start = shop.git("shop", &["rev-parse", "HEAD"]);
+    // Times are told by the second.
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    maps(&shop, &[(PAYS, "path: web/pay")]);
+    ten_for(&shop, PAYS, &WENT_ALONG, HOUR);
+    stood_at(&shop, &start);
+    assert_eq!(led_to(&shop.outside()), ["lib"]);
+}
+
+#[test]
+fn a_ticket_whose_commits_git_cannot_time_calls_nothing_outside_that_may_have_moved() {
+    let shop = shop_that_pays_in("src/pay");
+    maps(&shop, &[(PAYS, "path: web/pay")]);
+    std::thread::sleep(std::time::Duration::from_millis(1100));
+    commits(&shop);
+    ten_for(&shop, PAYS, &WENT_ALONG, HOUR);
+    let made = ["commit-tree", "-m", "aside", "HEAD^{tree}"];
+    let aside = shop.git("shop", &made).trim().to_string();
+    stood_at(&shop, &aside);
+    let object = kept_at(&shop, &aside);
+    std::fs::remove_file(&object).unwrap();
+    std::fs::write(&object, "damaged").unwrap();
+    let told = shop.outside();
+    assert_eq!(led_to(&told), [""; 0]);
+    assert_eq!(told["isMapHistoryKnown"], false);
+}
+
+#[test]
+fn a_history_git_failed_to_tell_is_asked_for_again() {
+    let shop = shop_that_pays_in("src/pay");
+    let tree = shop.git("shop", &["rev-parse", "HEAD:docs/map"]);
+    ten_for(&shop, PAYS, &WENT_ALONG, 0);
+    maps(&shop, &[(PAYS, "path: web/pay")]);
+    let object = kept_at(&shop, tree.trim());
+    let aside = shop.at("aside");
+    std::fs::rename(&object, &aside).unwrap();
+    assert_eq!(shop.outside()["isMapHistoryKnown"], false);
+    std::fs::rename(&aside, &object).unwrap();
+    let told = shop.outside();
+    assert_eq!(told["isMapHistoryKnown"], true);
+    assert_eq!(led_to(&told), ["lib"]);
+}
+
+#[test]
+fn a_file_only_named_in_the_text_and_one_of_a_contained_concept_hold_nothing_beside_them() {
+    let shop = Shop::with_background();
+    let card = ("elements/card", "path: web/card.ts");
+    let cites = "path: src/pay/till.ts\nelements:\n  - elements/card";
+    let names = format!("{cites}\n---\nSee `lib/names.ts`.");
+    maps(&shop, &[(PAYS, &names), card]);
+    let files = ["src/pay/util.ts", "lib/coins.ts", "web/main.ts"];
+    ten_for(&shop, PAYS, &files, 0);
+    assert_eq!(led_to(&shop.outside()), ["lib", "web"]);
+    maps(&shop, &[(PAYS, "path: src/pay/till.ts"), card]);
+    assert_eq!(led_to(&shop.outside()), ["lib", "web"]);
+}
+
+#[test]
+fn an_empty_path_that_went_had_cited_nothing() {
+    let shop = Shop::with_background();
+    maps(&shop, &[(PAYS, "path:\nelements:\n  - src/pay/till.ts")]);
+    ten_for(&shop, PAYS, &WENT_ALONG, 0);
+    maps(&shop, &[(PAYS, "path: src/pay")]);
+    assert_eq!(led_to(&shop.outside()), ["lib"]);
+}

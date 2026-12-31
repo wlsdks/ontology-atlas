@@ -54,6 +54,8 @@ pub struct Tie {
     pub mends: Option<[Meant; 2]>,
     pub began: Option<Moment>,
     pub landed: Option<Landed>,
+    /// The commit its worktree stood at when it began.
+    pub start: Option<String>,
     pub base: Option<String>,
     pub commit: Option<String>,
     pub changed: Changed,
@@ -354,6 +356,7 @@ fn tie_of(ticket: Ticket, before: Option<Tie>) -> Tie {
         from: ticket.from,
         began: ticket.began,
         landed: ticket.landed,
+        start: ticket.start,
         base: ticket.base,
         commit: ticket.commit,
         changed: known.unwrap_or(Changed::NotKnown),
