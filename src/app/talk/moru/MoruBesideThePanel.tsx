@@ -11,7 +11,8 @@ import { useToast } from '@/shared/ui';
 import { useFadesWithPage } from './use-fades-with-page';
 import type { MoruInHand } from './use-panel-move';
 
-const FADE_MS = 120;
+/** His leaving drawing fades by itself; it is kept past that, so a late first frame cuts nothing off. */
+const LEAVING_IS_KEPT_MS = 1_000;
 
 /** The middle of the head under the panel's top; he keeps his x on every screen. */
 const HEAD_MIDDLE = 47;
@@ -86,8 +87,8 @@ export function MoruBesideThePanel({ moruRef, talk, isPanelOpen, corner, arrival
   const isStanding = spot !== null && !isPanelOpen && !isFlying;
   const isSeated = isPanelOpen || isFlying;
   useLayoutEffect(() => (isSeated ? pagePlace.sit() : undefined), [isSeated]);
-  const inCorner = usePanelPresence(isStanding && !isOnThePage, FADE_MS);
-  const inHead = usePanelPresence(isPanelOpen && !isFlying, FADE_MS);
+  const inCorner = usePanelPresence(isStanding && !isOnThePage, LEAVING_IS_KEPT_MS);
+  const inHead = usePanelPresence(isPanelOpen && !isFlying, LEAVING_IS_KEPT_MS);
   useLayoutEffect(() => {
     // The closed panel looked for its opener before he stood there again.
     if (isStanding && wasHidden && document.activeElement?.matches('body, main, [data-dock-frame="closed"] *, [data-dock-state="put-away"] *')) {

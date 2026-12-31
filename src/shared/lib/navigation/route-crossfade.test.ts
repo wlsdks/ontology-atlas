@@ -90,7 +90,28 @@ describe("route crossfade — the pane stands until the next screen takes its pl
   it("does not wait for a fade that never ends", () => {
     navigateWithCrossfade("/architecture/", () => undefined, FROM);
     settleRouteCrossfade("/architecture");
+    vi.advanceTimersToNextFrame();
     vi.advanceTimersByTime(ROUTE_CROSSFADE_FALLBACK_MS);
+    expect(isRouteCrossfadeRunning()).toBe(false);
+  });
+
+  it("counts the fade from the first frame, so a screen that is slow to draw is not cut in", () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => frames.push(callback));
+    navigateWithCrossfade("/architecture/", () => undefined, FROM);
+    settleRouteCrossfade("/architecture");
+    vi.advanceTimersByTime(ROUTE_CROSSFADE_FALLBACK_MS * 2);
+    expect(phase()).toBe("arriving");
+    frames.forEach((frame) => frame(0));
+    vi.advanceTimersByTime(ROUTE_CROSSFADE_FALLBACK_MS);
+    expect(phase()).toBeNull();
+  });
+
+  it("ends where the window draws no frame", () => {
+    vi.spyOn(window, "requestAnimationFrame").mockReturnValue(1);
+    navigateWithCrossfade("/architecture/", () => undefined, FROM);
+    settleRouteCrossfade("/architecture");
+    vi.advanceTimersByTime(ROUTE_CROSSFADE_COMMIT_TIMEOUT_MS);
     expect(isRouteCrossfadeRunning()).toBe(false);
   });
 
