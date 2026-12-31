@@ -189,6 +189,8 @@ test('lets the person order the projects by hand and by key, and keeps it', asyn
   await heads.first().focus();
   await page.keyboard.press('Enter');
   await expect(heads.first(), 'a key after the drag is a press').toHaveAttribute('aria-current', 'true');
+  await expect(page.getByRole('textbox', { name: 'blog, Terminal' }), 'the terminal it opened takes the keyboard').toBeFocused();
+  await heads.first().focus();
   await page.keyboard.press('Alt+ArrowDown');
   await expect(names).toHaveText([front, 'blog', 'shop-web']);
   await expect(heads.nth(1), 'the keyboard goes with it').toBeFocused();

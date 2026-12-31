@@ -55,7 +55,7 @@ test('the screen being left stands whole until the map is in its place, and the 
         cover: cover ? Number(getComputedStyle(cover).opacity) : null,
         faded: whole.filter((part) => part.isConnected && part.closest('[data-testid="map-navigation-kept"]') && getComputedStyle(part).opacity !== '1').length,
         keeps: document.querySelector('[data-testid="map-navigation-kept"] h1')?.textContent ?? null,
-        named: document.querySelector('[data-testid="map-navigation-kept"] main')?.id || null,
+        named: document.querySelector('[data-testid="map-navigation-kept"] main')?.id || document.querySelector('[data-testid="map-navigation-kept"] [data-testid]')?.getAttribute('data-testid') || null,
         measuredBy: document.querySelector('[data-testid="map-navigation-kept"] :has(> main)')?.computedStyleMap().get('container-name')?.toString() ?? null,
         scene: cover?.getAttribute('data-map-navigation-scene') === 'shown',
         arrived: !!document.querySelector('[data-testid="topology-map-surface"], [data-testid="map-entry-fallback"]'),
