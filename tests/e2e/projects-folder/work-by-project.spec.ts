@@ -70,10 +70,14 @@ test('starts nothing from all projects before one is chosen, and then in that on
   await expect(page.getByTestId('work-box-project')).toContainText('blog');
 });
 
-test('means the project the person comes from', async ({ page }) => {
-  await threeOpen(page);
+test('means the project of the work on show, and that of the list line it is pressed on', async ({ page }) => {
+  const { web } = await threeOpen(page);
   await toWork(page);
+  await workRowOf(page, web.name).getByRole('button').first().click();
+  await expect(page.getByTestId('work-of-project')).toContainText('shop-web');
   await page.getByTestId('work-new').click();
+  await expect(page.getByTestId('work-box-project')).toContainText('shop-web');
+  await page.getByRole('button', { name: `New task in ${project(DESKTOP_VAULT_ROOT).name}` }).click();
   await expect(page.getByTestId('work-box-project')).toContainText(project(DESKTOP_VAULT_ROOT).name);
 });
 
