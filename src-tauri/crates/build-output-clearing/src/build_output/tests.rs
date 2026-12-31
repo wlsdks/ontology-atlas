@@ -1006,7 +1006,14 @@ fn the_figure_is_the_same_however_many_folders_are_read_at_once() {
     age(first, 3 * HOUR);
     age(second, 3 * HOUR);
     for threads in [1, 2, 4, 9] {
-        let read = figure_of(&desk.main(), &*desk.computer, unnamed(), threads, &|| false);
+        let read = figure_of(
+            &desk.main(),
+            &*desk.computer,
+            unnamed(),
+            threads,
+            &|| false,
+            &|_| (),
+        );
         let figure = serde_json::to_value(read.unwrap().0).unwrap();
         assert_eq!(figure["incrementalBytes"], 12 * FILE_BYTES, "{threads}");
         assert_eq!(figure["wholeProfileBytes"], 17 * FILE_BYTES, "{threads}");
@@ -1020,6 +1027,7 @@ fn the_figure_is_the_same_however_many_folders_are_read_at_once() {
             unnamed(),
             threads,
             &should_stop,
+            &|_| (),
         );
         assert!(
             stopped.is_none(),
@@ -1035,7 +1043,7 @@ fn a_map_inside_the_repository_tells_of_the_builds_around_it() {
     let map = desk.main().join("docs/ontology");
     fs::create_dir_all(&map).unwrap();
     let read = |root: &Path| {
-        let figure = figure_of(root, &*desk.computer, unnamed(), 1, &|| false);
+        let figure = figure_of(root, &*desk.computer, unnamed(), 1, &|| false, &|_| ());
         let mut figure = serde_json::to_value(figure.unwrap().0).unwrap();
         figure["readAt"].take();
         figure
@@ -1043,6 +1051,57 @@ fn a_map_inside_the_repository_tells_of_the_builds_around_it() {
     let told = read(&map);
     assert_eq!(told["hasOutput"], true);
     assert_eq!(told, read(&desk.main()));
+}
+
+#[test]
+fn each_worktree_grows_to_what_it_holds_while_it_is_counted() {
+    let desk = desk();
+    for name in ["debug", "release"] {
+        built(&desk.main().join("target").join(name), 3 * HOUR);
+    }
+    write(&desk.other().join("node_modules/of-other"));
+    for threads in [1, 4] {
+        let told = Mutex::new(Vec::new());
+        let tell = |counted| told.lock().unwrap().push(counted);
+        let root = desk.main();
+        let read = figure_of(&root, &*desk.computer, unnamed(), threads, &|| false, &tell);
+        let told = told.into_inner().unwrap();
+        for worktree in read.unwrap().0.worktrees.unwrap() {
+            let of_this = told
+                .iter()
+                .filter(|one| one.worktree_id == worktree.worktree_id);
+            let of_this: Vec<_> = of_this.collect();
+            let (last, before) = of_this.split_last().expect("told at least once");
+            assert_eq!(
+                (Some(last.held_bytes), last.is_whole),
+                (worktree.held_bytes, true)
+            );
+            assert!(before.iter().all(|one| !one.is_whole));
+            assert!(of_this.is_sorted_by_key(|one| one.held_bytes.get()));
+        }
+    }
+}
+
+#[test]
+fn what_is_counted_so_far_is_told_only_while_it_is_counted() {
+    let desk = desk();
+    built(&desk.main().join("target/debug"), 3 * HOUR);
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let (build_output, told, root) = (desk.build_output.clone(), Arc::clone(&seen), desk.main());
+    *desk.computer.at_size.lock().unwrap() = Some(Box::new(move |_| {
+        let read = serde_json::to_value(build_output.read(&root, false, false)).unwrap();
+        told.lock().unwrap().push(read);
+    }));
+    desk.on_disk("main");
+    *desk.computer.at_size.lock().unwrap() = None;
+    let seen = seen.lock().unwrap();
+    let is_begun = |read: &Value| !read["counted"].as_array().unwrap().is_empty();
+    assert!(seen.iter().any(is_begun), "{seen:?}");
+    assert!(
+        seen.iter().all(|read| read["figure"].is_null()),
+        "no figure to clear by"
+    );
+    assert_eq!(desk.at_rest(false)["counted"], json!([]));
 }
 
 #[test]

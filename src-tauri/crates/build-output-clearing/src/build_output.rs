@@ -47,7 +47,7 @@ pub(super) use told::{
     BuildOutputRuleSet, BuildOutputRuleTold, BuildOutputStep, BuildOutputToClear, ClearEnding,
     ClearId, ClearPhase, ClearedExtent, ClearedFolder, ClearingStep, FolderNotCleared,
     LastBuildOutputClear, ReadingId, RepositoryElsewhere, RuleNotSet, WhyNotOffered,
-    WhyOutputStays, WorktreeId, WorktreeOnDisk,
+    WhyOutputStays, WorktreeCounted, WorktreeId, WorktreeOnDisk,
 };
 pub use watch::watch_from_now_on;
 
@@ -243,6 +243,7 @@ impl BuildOutput {
         let has_rule = rule.as_ref().is_some_and(|rule| rule.keeps_free.is_some());
         let now = self.now();
         let rules = has_rule.then(|| now.watched.get(&repository).copied());
+        let measuring = now.measuring.as_ref().filter(|one| one.root == root);
         let told = now
             .repositories
             .get(&repository)
@@ -253,7 +254,8 @@ impl BuildOutput {
             free_bytes: ByteSize::of(volume.free),
             is_low: is_low(volume, rules.as_slice()),
             figure: told.figure.map(Box::new),
-            is_measuring: now.measuring.as_ref().is_some_and(|one| one.root == root),
+            is_measuring: measuring.is_some(),
+            counted: measuring.map_or_else(Vec::new, |one| one.counted.clone()),
             clearing: now.clearing_in(&repository),
             last_clear: told.last_clear,
             rule,

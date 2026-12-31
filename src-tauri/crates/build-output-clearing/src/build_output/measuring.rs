@@ -15,8 +15,8 @@ use super::computer::Computer;
 use super::counted::Counted;
 use super::find::{Place, Surroundings, places_of};
 use super::{
-    BuildOutput, BuildOutputFigure, Now, ReadingId, WhyOutputStays, WorktreeId, WorktreeOnDisk,
-    this_moment,
+    BuildOutput, BuildOutputFigure, Now, ReadingId, WhyOutputStays, WorktreeCounted, WorktreeId,
+    WorktreeOnDisk, this_moment,
 };
 
 /// A figure nobody asks after for this long is given up: it reads every file of every build.
@@ -36,6 +36,22 @@ pub(super) struct Measuring {
     pub(super) repository: PathBuf,
     reads_worktrees: bool,
     pub(super) given_up: GivenUp,
+    /// What it counted so far, in the order the worktrees were begun.
+    pub(super) counted: Vec<WorktreeCounted>,
+}
+
+impl Measuring {
+    fn take(&mut self, counted: WorktreeCounted) {
+        let worktree = &counted.worktree_id;
+        match self
+            .counted
+            .iter_mut()
+            .find(|one| one.worktree_id == *worktree)
+        {
+            Some(before) => *before = counted,
+            None => self.counted.push(counted),
+        }
+    }
 }
 
 /// Ends its reading when it is dropped, a panic included, so the page does not wait for ever.
@@ -83,6 +99,7 @@ impl BuildOutput {
             repository: repository.to_path_buf(),
             reads_worktrees,
             given_up: Arc::clone(&given_up),
+            counted: Vec::new(),
         };
         if let Some(before) = now.measuring.replace(begun) {
             before.given_up.store(true, Ordering::Relaxed);
@@ -106,6 +123,7 @@ impl BuildOutput {
                 Counted::new(ReadingId(this.name()), reads_worktrees),
                 READS_AT_ONCE,
                 &should_stop,
+                &|counted| this.take_counted(&given_up, counted),
             );
             let mut now = this.now();
             // Asked with the lock held: a clear that began meanwhile made the figure untrue.
@@ -121,6 +139,14 @@ impl BuildOutput {
         });
     }
 
+    fn take_counted(&self, given_up: &GivenUp, counted: WorktreeCounted) {
+        let mut now = self.now();
+        let of_this = now.measuring.as_mut();
+        if let Some(one) = of_this.filter(|one| Arc::ptr_eq(&one.given_up, given_up)) {
+            one.take(counted);
+        }
+    }
+
     fn is_given_up(&self, repository: &Path, given_up: &GivenUp) -> bool {
         let asked_at = self
             .now()
@@ -133,7 +159,8 @@ impl BuildOutput {
     }
 }
 
-/// The figure, and in `counted` the folders it counted; the worktrees are read where that is to have them.
+/// The figure, and in `counted` the folders it counted; the worktrees are read where that is to have them,
+/// and `tell` hears of each as it grows.
 /// `None` when it was stopped, or Git took too long. The same whatever `threads` is: a file with names in
 /// two folders is counted in neither, and for a worktree that holds both.
 pub(super) fn figure_of(
@@ -142,6 +169,7 @@ pub(super) fn figure_of(
     mut counted: Counted,
     threads: usize,
     should_stop: &(dyn Fn() -> bool + Sync),
+    tell: &(dyn Fn(WorktreeCounted) + Sync),
 ) -> Option<(BuildOutputFigure, Counted)> {
     let reads_worktrees = counted.has_worktrees;
     let budget = Budget::of(GIT);
@@ -158,6 +186,7 @@ pub(super) fn figure_of(
         let of_one = Arc::new(Mutex::new(WorktreeRead {
             id,
             held: is_read_whole.then(Held::default),
+            parts_left: 0,
             candidates: Vec::new(),
             kept_bytes: 0,
             stays: Vec::new(),
@@ -208,6 +237,9 @@ pub(super) fn figure_of(
         }
         read.push(of_one);
     }
+    for (of_one, _) in &parts {
+        locked(of_one).parts_left += 1;
+    }
     let was_stopped = AtomicBool::new(false);
     let next = AtomicUsize::new(0);
     computer.on_utility_threads(threads.min(parts.len()), &|| {
@@ -227,7 +259,11 @@ pub(super) fn figure_of(
             if matches!(held, Ok(None)) {
                 return was_stopped.store(true, Ordering::Relaxed);
             }
-            locked(of_one).add(part, held.ok().flatten());
+            let mut read = locked(of_one);
+            read.add(part, held.ok().flatten());
+            let counted = read.counted();
+            drop(read);
+            counted.into_iter().for_each(tell);
         }
     });
     if was_stopped.into_inner() {
@@ -290,6 +326,7 @@ struct WorktreeRead<'a> {
     id: &'a str,
     /// `None` where it is not read whole, and once a part of it could not be read.
     held: Option<Held>,
+    parts_left: usize,
     candidates: Vec<Candidate>,
     /// Of the profiles that are no candidates.
     kept_bytes: u64,
@@ -297,7 +334,17 @@ struct WorktreeRead<'a> {
 }
 
 impl WorktreeRead<'_> {
+    fn counted(&self) -> Option<WorktreeCounted> {
+        let held = self.held.as_ref()?;
+        Some(WorktreeCounted {
+            worktree_id: WorktreeId(self.id.to_string()),
+            held_bytes: ByteSize::of(held.total()),
+            is_whole: self.parts_left == 0,
+        })
+    }
+
     fn add(&mut self, part: &Part, held: Option<Held>) {
+        self.parts_left -= 1;
         if let Part::Profile(place, last_used) = part {
             match &held {
                 Some(held) => {

@@ -45,6 +45,8 @@ export interface CleanUpListProps {
   isDiskTold: boolean;
   /** What goes and what stays is not known yet, so no title says either. */
   isMeasuring: boolean;
+  /** The sizes still grow. */
+  isCounting: boolean;
   plan: CleanupPlan | null;
   run: CleanUpRun | null;
   /** The removal of `run`. */
@@ -56,13 +58,13 @@ export interface CleanUpListProps {
 }
 
 /** Everything the press takes and everything it leaves, each worktree once. */
-export function CleanUpList({ disk, rows, others, width, isDiskTold, isMeasuring, plan, run, cleanup, stops, isJustMeasured }: CleanUpListProps) {
+export function CleanUpList({ disk, rows, others, width, isDiskTold, isMeasuring, isCounting, plan, run, cleanup, stops, isJustMeasured }: CleanUpListProps) {
   const t = useTranslations('thisComputer.cleanUp');
   const [areBranchesOpen, setBranchesOpen] = useState(false);
   useScreenEscape(areBranchesOpen, () => setBranchesOpen(false));
   const { isFolded, laneWidth } = listSizesOf(width);
   const heights = isFolded ? HEIGHTS.folded : HEIGHTS.full;
-  const scale = barScaleOf(rows, laneWidth);
+  const scale = barScaleOf(rows, laneWidth, isCounting);
 
   const { mergedNow, cacheNow, branchNow } = useRowNow(run, cleanup);
   const hasEnded = run?.phase === 'ended';
@@ -74,7 +76,7 @@ export function CleanUpList({ disk, rows, others, width, isDiskTold, isMeasuring
   const kept = [...all.filter(isLeft), ...placed(rows.kept, (row) => ({ standing: staysStanding(row), line: row.line }), 'nothing')];
   const place = [merged, cache, kept].map((group) => group.map(({ row }) => row.id).join('\n')).join('\n\n');
   const rowsOf = (group: typeof all, isSunk = false) => group.map(({ row, now, goes }) => (
-    <WorktreeRow key={row.id} row={row} now={now} goes={isSunk ? 'nothing' : goes} scale={scale} isDiskTold={isDiskTold} plan={plan} stops={stops} place={place} />
+    <WorktreeRow key={row.id} row={row} now={now} goes={isSunk ? 'nothing' : goes} scale={scale} isDiskTold={isDiskTold} isWaiting={isMeasuring} plan={plan} stops={stops} place={place} />
   ));
 
   const { branches } = rows;

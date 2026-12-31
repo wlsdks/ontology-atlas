@@ -15,7 +15,7 @@ import { isAtWork } from './use-row-now';
 import { WholeName } from './WholeName';
 
 /** One worktree: what goes of it, why, and how much on the one scale of the list. */
-export function WorktreeRow({ row, goes, now, scale, isDiskTold, plan, stops, place }: { row: CleanUpRow; goes: Goes; now: RowNow; scale: number; isDiskTold: boolean; plan: CleanupPlan | null; stops: ServerStops | null; place: string }) {
+export function WorktreeRow({ row, goes, now, scale, isDiskTold, isWaiting, plan, stops, place }: { row: CleanUpRow; goes: Goes; now: RowNow; scale: number; isDiskTold: boolean; /** Its size or the plan is not known yet. */ isWaiting: boolean; plan: CleanupPlan | null; stops: ServerStops | null; place: string }) {
   const t = useTranslations('thisComputer.cleanUp');
   const act = useTranslations('workStatus.act.devServer');
   const { standing } = now;
@@ -24,10 +24,10 @@ export function WorktreeRow({ row, goes, now, scale, isDiskTold, plan, stops, pl
   return (
     <ListRow id={row.id} title={row.path} place={place} isAtWork={isAtWork(standing)} isStrong={goes !== 'nothing'} sign={<GitBranch className="size-4" />} name={<WholeName name={row.name} />}
       marks={{ 'data-testid': goes === 'nothing' ? 'clean-up-kept' : 'clean-up-row', 'data-worktree': row.id, 'data-says': standing.says ?? undefined, 'data-gone': standing.isGone || undefined, 'data-port-line': row.server?.key }}
-      fact={serverSays ? <span className="truncate text-body leading-body text-[color:var(--color-text-primary)]" title={serverSays}>{serverSays}</span> : <RowState now={now} isRemoved={goes === 'whole'} plan={plan} />}>
+      fact={serverSays ? <span className="truncate text-body leading-body text-[color:var(--color-text-primary)]" title={serverSays}>{serverSays}</span> : <RowState now={now} isRemoved={goes === 'whole'} plan={plan} isWaiting={isWaiting} />}>
       {server?.asked ? <ServerQuestion question={server.asked} takesFocus={stops!.takesFocus} /> : (
         <>
-          {isDiskTold && standing.says !== 'putBack' ? <SizeBar row={row} goes={goes} standing={standing} scale={scale} /> : null}
+          {isDiskTold && standing.says !== 'putBack' ? <SizeBar row={row} goes={goes} standing={standing} scale={scale} isWaiting={isWaiting} /> : null}
           {server && offersStop(server) ? (
             <Button size="xs" variant="fill" data-testid="clean-up-stop-server" className="ml-auto" disabled={stops!.isHeld} onClick={server.ask}>
               {t.rich('stopPort', { port: portsText(server.line), figure: (chunks) => <span className="font-terminal text-code">{chunks}</span> })}

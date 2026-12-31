@@ -31,6 +31,9 @@ pub(crate) enum BuildOutputRead {
         figure: Option<Box<BuildOutputFigure>>,
         /// A figure is being read now: ask again in a second.
         is_measuring: bool,
+        /// What the figure being read counted so far, for a page to draw and not to clear by; empty where none
+        /// is read, or it is read without worktrees.
+        counted: Vec<WorktreeCounted>,
         /// `null` while no clear is under way.
         clearing: Option<BuildOutputClearing>,
         /// The last clear since Atlas started, `null` before the first.
@@ -156,6 +159,17 @@ pub(crate) struct WorktreeOnDisk {
     pub(super) staying_output_bytes: Option<ByteSize>,
     /// Why other build output of it stays; the first of these that holds for a folder, `null` where none stays.
     pub(super) output_stays: Option<WhyOutputStays>,
+}
+
+/// How much of one worktree a reading that goes on has counted.
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct WorktreeCounted {
+    pub(super) worktree_id: WorktreeId,
+    /// Only grows while the reading goes on, up to `heldBytes` of [`WorktreeOnDisk`].
+    pub(super) held_bytes: ByteSize,
+    /// It grows no more.
+    pub(super) is_whole: bool,
 }
 
 /// The other repositories the person opened in Atlas, by name.

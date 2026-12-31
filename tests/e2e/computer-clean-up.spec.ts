@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import type { Acts } from "../../src/shared/lib/atlas-client/call";
 
-import { CACHE_ONLY, MUCH, openCleanUp, OTHERS } from "./computer-clean-up-fixture";
+import { CACHE_ONLY, countedOf, diskOf, KEPT_ONLY, MUCH, openCleanUp, OTHERS } from "./computer-clean-up-fixture";
 import { bridgeCalls, failOnConsoleNoise, sentTo } from "./work-status-bridge";
 
 /** Clean up, a view of This computer: one press removes what is merged, then clears the build cache. */
@@ -101,4 +101,31 @@ test("an arrow never sets the rule that clears by itself, and one picked is kept
   await expect(rule.getByRole("radio", { name: "Off" })).toBeFocused();
   const asked = (await sentTo(page, "build_output_rule_set")) as { ask: string; input?: { amount: string | null } }[];
   expect(asked.filter(({ ask }) => ask === "offer").map(({ input }) => input?.amount)).toEqual(["gb200", null]);
+});
+
+test("each bar grows as its folder is counted, while the names and the rule stand still", async ({ page }) => {
+  await openCleanUp(page, KEPT_ONLY, { isRead: false });
+  const rows = page.getByTestId("clean-up-kept");
+  await expect(rows).toHaveCount(KEPT_ONLY.length);
+  await expect(page.getByTestId("clean-up-bar")).toHaveCount(0);
+  const answer = (next: unknown) => page.evaluate((disk) => (window as unknown as { __workStatusBuildOutput: (next: unknown) => void }).__workStatusBuildOutput(disk), next);
+  const placesOf = () => page.evaluate(() => {
+    const placeOf = (of: Element) => { const { left, top } = of.getBoundingClientRect(); return [Math.round(left), Math.round(top)]; };
+    return [...document.querySelectorAll('[data-testid="clean-up-kept"]')].map((row) => [(row as HTMLElement).dataset.worktree, ...placeOf(row.children[1]!)]);
+  });
+  const before = await placesOf();
+  const longest = () => page.locator('[data-worktree="feat-search"] [data-testid="clean-up-bar"] > span').first().evaluate((bar) => bar.getBoundingClientRect().width);
+
+  await answer(countedOf(KEPT_ONLY, 0.4));
+  await expect(page.getByTestId("clean-up-bar")).toHaveCount(KEPT_ONLY.length);
+  await expect(rows.filter({ hasText: "GB" }), "no amount of a folder that is not counted whole").toHaveCount(0);
+  await expect.poll(longest).toBeGreaterThan(20);
+  const first = await longest();
+  await answer(countedOf(KEPT_ONLY, 1));
+  await expect.poll(longest).toBeGreaterThan(first);
+  await expect(page.locator('[data-worktree="feat-search"]')).toContainText("47 GB");
+  expect(await placesOf()).toEqual(before);
+
+  await answer(diskOf(KEPT_ONLY));
+  await expect(page.getByTestId("computer-clean-up")).toHaveAttribute("data-state", "nothing");
 });

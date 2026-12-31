@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslations } from 'use-intl';
 
@@ -24,18 +25,26 @@ const LETTER = 7.5;
 const BESIDE_WORD = 6;
 const fits = (words: string, width: number) => words.length * LETTER + 2 * BESIDE_WORD <= width;
 
-/** All a folder holds, white where it goes; an outline is left of what went. */
-export function SizeBar({ row, goes, standing, scale }: { row: CleanUpRow; goes: Goes; standing: RowStanding; scale: number }) {
+/** How long each bar was drawn last: a row that moves to another box goes on from there, and no visit grows it anew. */
+const drawnWidths = new Map<string, number>();
+const GAP = 2;
+
+/** All a folder holds, white where it goes; an outline is left of what went. It grows to its length, and `isWaiting` as long as more may come. */
+export function SizeBar({ row, goes, standing, scale, isWaiting = false }: { row: CleanUpRow; goes: Goes; standing: RowStanding; scale: number; isWaiting?: boolean }) {
   const t = useTranslations('thisComputer.cleanUp');
   const isReduced = usePrefersReducedMotion();
   const move = isReduced ? { duration: 0 } : MOTION.slow;
   const { bytes, parts } = row;
-  if (bytes === undefined) return <span data-testid="clean-up-unread" className="text-body text-[color:var(--color-text-tertiary)]">{t('measuringSize')}</span>;
+  const isWhole = goes === 'whole' && standing.tone !== 'stays';
+  const drawn = drawnParts(row, scale, isWhole);
+  const barWidth = drawn.reduce((sum, { width }) => sum + width, 0) + GAP * Math.max(0, drawn.length - 1);
+  const [widthBefore] = useState(() => drawnWidths.get(row.id));
+  useEffect(() => { if (parts !== null) drawnWidths.set(row.id, barWidth); }, [row.id, parts, barWidth]);
+  if (bytes === undefined && isWaiting && parts === null) return null;
+  if (bytes === undefined && parts === null) return <span data-testid="clean-up-unread" className="text-body text-[color:var(--color-text-tertiary)]">{t('measuringSize')}</span>;
   if (bytes === null && parts === null) return <span className="text-body text-[color:var(--color-text-tertiary)]">{t('unknownSize')}</span>;
   const words = (of: number) => (wholeGb(of) > 0 ? t('gb', { size: wholeGb(of) }) : t('small'));
   const isStaying = goes === 'nothing' || standing.tone === 'stays';
-  const isWhole = goes === 'whole' && !isStaying;
-  const drawn = drawnParts(row, scale, isWhole);
   const held = bytes ?? (parts ? heldOf(parts) : 0);
   const goesBytes = goes === 'cache' ? (parts?.cacheBytes ?? 0) : held;
   // The piece that carries its own amount, where that has room; any other amount stands after the bar.
@@ -45,22 +54,24 @@ export function SizeBar({ row, goes, standing, scale }: { row: CleanUpRow; goes:
   const gb = wholeGb(bytes ?? 0);
   const leftShare = standing.isGone ? 0 : gb > 0 ? standing.leftGb / gb : 1;
   return (
-    <span data-testid="clean-up-bar" data-tone={standing.tone} data-left={standing.leftGb} className="flex h-5 items-center gap-0.5 whitespace-nowrap">
-      {drawn.map(({ name, width }) => {
-        const isGoing = name === 'cache' && (!isStaying || standing.wentGb > 0);
-        const isFull = !isGoing || leftShare === 1;
-        return (
-          <span key={name} className={cn('relative h-full flex-none rounded-micro', !isFull && 'shadow-[inset_0_0_0_1px_var(--color-border-strong)]')} style={{ width }}>
-            <motion.span initial={false} animate={{ scaleX: isGoing ? leftShare : 1 }} transition={move}
-              className={cn('absolute inset-0 origin-left rounded-micro', PART_INK[isStaying && name === 'cache' ? 'stayingCache' : name], isStaying && 'opacity-60')} />
-            {name === told && isInside && isFull ? (
-              <span className={cn('absolute inset-0 flex items-center pl-1.5 text-label leading-label font-[var(--font-weight-emphasis)]', isStaying ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-on-accent)]')}>{words(toldBytes)}</span>
-            ) : null}
-          </span>
-        );
-      })}
-      {isInside || standing.isGone ? null : (
-        <span className={cn('pl-2', !isStaying && wholeGb(goesBytes) > 0 ? 'text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' : 'text-body text-[color:var(--color-text-tertiary)]')}>{words(goesBytes)}</span>
+    <span data-testid="clean-up-bar" data-tone={standing.tone} data-left={standing.leftGb} className="flex h-5 items-center whitespace-nowrap">
+      <motion.span initial={{ width: widthBefore ?? 0 }} animate={{ width: barWidth }} transition={move} className="flex h-full flex-none gap-0.5">
+        {drawn.map(({ name, width }) => {
+          const isGoing = name === 'cache' && (!isStaying || standing.wentGb > 0);
+          const isFull = !isGoing || leftShare === 1;
+          return (
+            <span key={name} className={cn('relative h-full min-w-0.5 rounded-micro', !isFull && 'shadow-[inset_0_0_0_1px_var(--color-border-strong)]')} style={{ flex: `${width} 1 0px` }}>
+              <motion.span initial={false} animate={{ scaleX: isGoing ? leftShare : 1 }} transition={move}
+                className={cn('absolute inset-0 origin-left rounded-micro', PART_INK[isStaying && name === 'cache' ? 'stayingCache' : name], isStaying && 'opacity-60')} />
+              {name === told && isInside && isFull ? (
+                <span className={cn('absolute inset-0 flex items-center pl-1.5 text-label leading-label font-[var(--font-weight-emphasis)]', isStaying ? 'text-[color:var(--color-text-primary)]' : 'text-[color:var(--color-text-on-accent)]')}>{words(toldBytes)}</span>
+              ) : null}
+            </span>
+          );
+        })}
+      </motion.span>
+      {bytes === undefined || isInside || standing.isGone ? null : (
+        <motion.span initial={{ opacity: widthBefore === undefined ? 0 : 1 }} animate={{ opacity: 1 }} transition={MOTION.base} className={cn('pl-2', !isStaying && wholeGb(goesBytes) > 0 ? 'text-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]' : 'text-body text-[color:var(--color-text-tertiary)]')}>{words(goesBytes)}</motion.span>
       )}
     </span>
   );
