@@ -73,6 +73,8 @@ test("a request is taken back after its lines were shown, and comes back", async
 });
 
 test("the arrows walk the list, and the place stands in the address", async ({ page }) => {
+  // In a smaller window the side slides away with the choice.
+  await page.setViewportSize({ width: 1728, height: 1000 });
   await open(page);
   await expect(page).toHaveURL(/tab=agents/);
   await expect(sideRow(page, "agents")).toHaveAttribute("aria-current", "true");
