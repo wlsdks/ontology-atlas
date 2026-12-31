@@ -20,12 +20,22 @@ function onlyPlace(text: string, passage: string): number | null {
   return at < 0 || text.indexOf(passage, at + 1) >= 0 ? null : at;
 }
 
-/** `text` with each edit made where its passage stands in `text`; `null` when one does not stand there exactly once, or two share words. */
+/** Whether the lines `passage` stands in at `at` are sentences too: none a heading or a row, none in a block of code or a comment. */
+function standsInProse(text: string, at: number, passage: string): boolean {
+  const start = text.lastIndexOf('\n', at - 1) + 1;
+  const lineEnd = text.indexOf('\n', at + passage.length);
+  if (NOT_A_SENTENCE.test(text.slice(start, lineEnd < 0 ? text.length : lineEnd))) return false;
+  const before = text.slice(bodyStartOffset(text), start);
+  const isInCode = before.split('\n').filter((line) => FENCE.test(line)).length % 2 === 1;
+  return !isInCode && before.lastIndexOf('<!--') <= before.lastIndexOf('-->');
+}
+
+/** `text` with each edit made where its passage stands in `text`; `null` when one does not stand there exactly once and in prose, or two share words. */
 export function withEdits(text: string, edits: readonly ProposedEdit[]): string | null {
   const placed: (ProposedEdit & { at: number })[] = [];
   for (const edit of edits) {
     const at = onlyPlace(text, edit.passage);
-    if (at === null) return null;
+    if (at === null || !standsInProse(text, at, edit.passage)) return null;
     placed.push({ ...edit, at });
   }
   placed.sort((one, other) => one.at - other.at);
@@ -46,17 +56,6 @@ function isSentence(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== '' && value.length <= EDIT_MAX_CHARS && !BLANK_LINE.test(value) && !NOT_A_SENTENCE.test(value) && !NOT_A_SENTENCE.test(wordsOf(value));
 }
 
-/** Whether the lines `passage` stands in are sentences too: none a heading or a row, none in a block of code or a comment. */
-function standsInProse(text: string, passage: string): boolean {
-  const at = onlyPlace(text, passage)!;
-  const start = text.lastIndexOf('\n', at - 1) + 1;
-  const lineEnd = text.indexOf('\n', at + passage.length);
-  if (NOT_A_SENTENCE.test(text.slice(start, lineEnd < 0 ? text.length : lineEnd))) return false;
-  const before = text.slice(bodyStartOffset(text), start);
-  const isInCode = before.split('\n').filter((line) => FENCE.test(line)).length % 2 === 1;
-  return !isInCode && before.lastIndexOf('<!--') <= before.lastIndexOf('-->');
-}
-
 /** Whether a person sees every character of the new words. */
 const hidesNothing = (words: string) => spelledOutInProse(words) === words;
 
@@ -73,7 +72,7 @@ export function acceptableEdits(text: string, answered: unknown): ProposedEdit[]
     const [passage, replacement] = [each?.passage, each?.replacement];
     if (kept.length === EDITS_MAX || !isSentence(passage) || !isSentence(replacement)) continue;
     const edit = { passage: wordsOf(passage), replacement: wordsOf(replacement) };
-    if (edit.passage === edit.replacement || !isShownWhole(edit) || withEdits(text, [...kept, edit]) === null || !standsInProse(text, edit.passage)) continue;
+    if (edit.passage === edit.replacement || !isShownWhole(edit) || withEdits(text, [...kept, edit]) === null) continue;
     kept.push(edit);
   }
   return kept;

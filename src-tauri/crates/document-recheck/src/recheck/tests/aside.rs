@@ -872,13 +872,21 @@ fn where_main_changed_the_same_words_its_own_stand() {
     let own = text("pay").replace("Does", "Never does");
     shop.commit_later(1, "docs/capabilities/pay.md", &own);
     assert_eq!(shop.dropped(), [PAY], "before a commit leaves them behind");
-    shop.answered(&["refund"]);
+    let refund = shop.answered(&["refund"]);
     assert_eq!(shop.on_side(PAY), own);
     assert_eq!(shop.reworded(), Vec::<String>::new());
     assert_eq!(shop.dropped(), [PAY], "and after it");
+    shop.undo(&refund, &[REFUND]);
+    assert_eq!(shop.dropped(), [PAY], "with nothing else to merge");
+    shop.answered(&["refund"]);
+    assert_eq!(shop.dropped(), [PAY], "and in the chain after that");
     shop.git(&["commit", "-q", "--amend", "-m", "another word"]);
     shop.answered(&["ship"]);
     assert_eq!(shop.dropped(), [PAY], "also in a chain begun anew");
+    let before = shop.head();
+    shop.commit_later(2, "docs/capabilities/pay.md", &(own + "More.\n"));
+    assert_eq!(shop.dropped(), Vec::<String>::new(), "written anew since");
+    shop.git(&["reset", "-q", "--hard", &before]);
     let again = shop.of("pay", |text| text);
     assert_eq!(shop.press(vec![again]).outcome, "committed");
     assert_eq!(shop.dropped(), Vec::<String>::new(), "answered since");
@@ -903,17 +911,30 @@ fn a_corrected_document_main_deleted_or_replaced_is_told_as_dropped() {
 }
 
 #[test]
-fn a_correction_main_took_in_and_changed_since_is_not_told_as_dropped() {
-    let shop = Shop::new("aside-taken-in");
-    shop.press(vec![corrected("pay")]);
-    shop.git(&["merge", "-q", "--squash", SIDE]);
-    shop.git(&["commit", "-qm", "squashed"]);
-    let own = corrected("pay").after.replace("Really does", "Seldom does");
-    shop.commit_later(1, "docs/capabilities/pay.md", &own);
-    assert_eq!(shop.dropped(), Vec::<String>::new());
-    shop.answered(&["refund"]);
-    assert_eq!(shop.dropped(), Vec::<String>::new());
-    assert_eq!(shop.on_side(PAY), own);
+fn a_correction_main_took_in_is_not_told_as_dropped_whatever_became_of_it() {
+    for (how, edited_before) in [("rewritten", false), ("rewritten", true), ("deleted", true)] {
+        let shop = Shop::new(&format!("aside-taken-in-{how}-{edited_before}"));
+        shop.press(vec![corrected("pay")]);
+        if edited_before {
+            let elsewhere = text("pay") + "\nMore of it.\n";
+            shop.commit_later(1, "docs/capabilities/pay.md", &elsewhere);
+            shop.answered(&["ship"]);
+        }
+        shop.git(&["merge", "-q", "--squash", SIDE]);
+        shop.git(&["commit", "-qm", "squashed"]);
+        let merged = fs::read_to_string(Path::new(&shop.vault).join(PAY)).unwrap();
+        assert!(merged.contains("Really does"));
+        if how == "deleted" {
+            shop.git(&["rm", "-q", "docs/capabilities/pay.md"]);
+            shop.git(&["commit", "-qm", "gone"]);
+        } else {
+            let own = merged.replace("Really does", "Seldom does");
+            shop.commit_later(2, "docs/capabilities/pay.md", &own);
+        }
+        assert_eq!(shop.dropped(), Vec::<String>::new(), "{how}");
+        shop.answered(&["refund"]);
+        assert_eq!(shop.dropped(), Vec::<String>::new(), "{how}");
+    }
 }
 
 /// Corrects `base`, has `main` make it `own`, and expects the correction to find no place in it.
@@ -951,6 +972,38 @@ fn a_correction_is_not_taken_for_the_line_the_next_one_looks_for() {
             text.replace("- Cash is taken.", "- Cards are taken.")
         },
         ["- Cards are taken.", "- Vouchers are taken."],
+    );
+}
+
+#[test]
+fn a_dropped_correction_waits_no_more_once_main_goes_on() {
+    let shop = Shop::new("aside-dropped-then-by-hand");
+    shop.press(vec![corrected("pay")]);
+    let own = text("pay").replace("Does", "Never does");
+    shop.commit_later(1, "docs/capabilities/pay.md", &own);
+    shop.answered(&["refund"]);
+    assert_eq!(shop.dropped(), [PAY]);
+    let by_hand = text("pay").replace("Does", "Really does");
+    for (after, now) in [(2, by_hand), (3, text("pay"))] {
+        shop.commit_later(after, "docs/capabilities/pay.md", &now);
+        assert_eq!(shop.dropped(), Vec::<String>::new());
+        assert_eq!(shop.reworded(), Vec::<String>::new());
+        shop.answered(&["ship"]);
+        assert_eq!(shop.on_side(PAY), now);
+        assert_eq!(shop.dropped(), Vec::<String>::new(), "after an answer");
+    }
+}
+
+#[test]
+fn a_line_added_and_two_joined_do_not_pair_up() {
+    no_place_is_guessed(
+        "aside-line-joined",
+        "\n- Cards.\n- Vouchers.\n- Cash.\n- Coins.\n",
+        |text| {
+            let text = text.replace("- Cards.\n", "- Cards.\n- Transfers.\n");
+            text.replace("- Cash.\n- Coins.", "- Cash and coins.")
+        },
+        ["- Vouchers.\n", "- Vouchers.\n  - Only of this shop.\n"],
     );
 }
 

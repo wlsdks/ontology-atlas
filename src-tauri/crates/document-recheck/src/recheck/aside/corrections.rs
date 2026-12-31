@@ -7,7 +7,7 @@ use std::path::Path;
 
 use hardened_git::CommitId;
 
-use super::{Answer, AsideBranch, Stored, as_one_name, succeeded};
+use super::{Answer, AsideBranch, Dropped, Stored, as_one_name, succeeded};
 use crate::recheck::{EVIDENCE_CHECKED_KEY, with_line_endings_of, without_marks};
 use crate::runner::{hardened_repository, run_git_with_input};
 
@@ -35,7 +35,7 @@ pub(super) struct Corrections {
     pub(super) waiting: Vec<Correction>,
     /// From the top, the documents whose corrected words have no place there any more: the default
     /// branch changed the same ones, or has the document no longer.
-    pub(super) dropped: Vec<String>,
+    pub(super) dropped: Vec<Dropped>,
 }
 
 /// The names of a document and its texts, as blobs.
@@ -53,16 +53,14 @@ struct Sides<'a> {
 enum Carried {
     /// They stand there already.
     There,
-    Merged(String),
+    Text(Corrected),
     Dropped,
 }
 
 impl AsideBranch {
     pub(super) fn corrections(&self, top: &Path, head: &str) -> Result<Corrections, String> {
-        let mut seen = HashSet::new();
         let newest: Vec<_> = self
-            .named()
-            .filter(|named| seen.insert(as_one_name(&named.path)))
+            .newest_answers()
             .filter_map(|named| Some((named, self.differing.get(&*as_one_name(&named.path))?)))
             .filter(|(_, differs)| differs.at_tip.is_there())
             .collect();
@@ -92,52 +90,118 @@ impl AsideBranch {
         });
         let sides: Vec<Sides<'_>> = sides.collect();
         let texts = texts_of(top, &sides)?;
-        let mut corrections = Corrections::default();
+        let text = |id: &str| texts.get(id).map(String::as_str);
+        let mut waiting = Vec::new();
+        let mut left_out = Vec::new();
         for side in sides {
-            let text = |id: &str| texts.get(id).map(String::as_str);
             let (Some(before), Some(aside)) = (text(side.answered_on), text(side.aside)) else {
                 continue;
             };
-            if without_marks(before) == without_marks(aside) {
-                continue;
-            }
-            let Some(at_head) = side.at_head else {
-                corrections.dropped.push(side.path.to_string());
+            let words = Words::changed(&without_marks(before), &without_marks(aside));
+            let Some(words) = words else {
                 continue;
             };
-            let corrected = if at_head.id == side.answered_on {
-                Corrected::AsItIs(side.aside.to_string())
-            } else {
-                let now = text(&at_head.id);
-                match now.map_or(Ok(Carried::Dropped), |now| {
-                    carried_over(top, now, before, aside)
-                })? {
-                    Carried::There => continue,
-                    Carried::Merged(text) => Corrected::Merged(text),
-                    Carried::Dropped if self.was_merged(top, head, side.aside)? => continue,
-                    Carried::Dropped => {
-                        corrections.dropped.push(side.path.to_string());
-                        continue;
-                    }
+            let carried = match &side.at_head {
+                Some(at_head) if at_head.id == side.answered_on => {
+                    Carried::Text(Corrected::AsItIs(side.aside.to_string()))
                 }
+                Some(at_head) => match text(&at_head.id) {
+                    Some(now) => carried_over(top, now, before, aside)?,
+                    None => Carried::Dropped,
+                },
+                None => Carried::Dropped,
             };
-            corrections.waiting.push(Correction {
-                is_named: !side.is_moved && matches!(corrected, Corrected::AsItIs(_)),
-                path: side.path.to_string(),
-                at_head,
-                text: corrected,
-                answer: side.answer.clone(),
-            });
+            match (carried, side.at_head) {
+                (Carried::Text(text), Some(at_head)) => waiting.push(Correction {
+                    is_named: !side.is_moved && matches!(text, Corrected::AsItIs(_)),
+                    path: side.path.to_string(),
+                    at_head,
+                    text,
+                    answer: side.answer.clone(),
+                }),
+                (Carried::There, _) => {}
+                (_, at_head) => {
+                    let path = side.path.to_string();
+                    let at_head = at_head.map(|stored| stored.id);
+                    left_out.push((Dropped { path, at_head }, words));
+                }
+            }
         }
-        Ok(corrections)
+        let dropped = self.never_merged(top, head, left_out)?;
+        Ok(Corrections { waiting, dropped })
     }
 
-    /// Whether the default branch took `text` in and changed it since.
-    fn was_merged(&self, top: &Path, head: &str, text: &str) -> Result<bool, String> {
-        let find = format!("--find-object={text}");
+    /// Those of `left_out` whose words no text of the document had on the default branch since the side
+    /// branch was made over it. One run of Git for each, and none where nothing was left out.
+    fn never_merged(
+        &self,
+        top: &Path,
+        head: &str,
+        left_out: Vec<(Dropped, Words)>,
+    ) -> Result<Vec<Dropped>, String> {
         let since = format!("{}..{head}", self.made_over);
-        let args = ["log", "-1", "--format=%H", &find, &since];
-        Ok(!succeeded(top, &args)?.is_empty())
+        let mut dropped = Vec::new();
+        for (one, words) in left_out {
+            let args = [
+                "log",
+                "-z",
+                "-m",
+                "--first-parent",
+                "--raw",
+                "--no-abbrev",
+                "--no-renames",
+                "--format=",
+                &since,
+                "--",
+                &one.path,
+            ];
+            let raw = succeeded(top, &args)?;
+            // `:<mode> <mode> <id> <id> <status>`, then the name.
+            let ids = raw.split('\0').filter_map(|field| {
+                let mut facts = field.trim_start().strip_prefix(':')?.split(' ').skip(3);
+                CommitId::new(facts.next()?)
+            });
+            let ids: Vec<CommitId> = ids.collect();
+            let texts = hardened_repository(top)
+                .blobs_by_id(&ids)
+                .map_err(|error| error.to_string())?;
+            let mut texts = texts.into_iter().flatten();
+            if !texts.any(|text| words.stand_in(&String::from_utf8_lossy(&text))) {
+                dropped.push(one);
+            }
+        }
+        Ok(dropped)
+    }
+}
+
+/// What a correction changed, by whole lines.
+struct Words {
+    added: Vec<String>,
+    removed: Vec<String>,
+}
+
+impl Words {
+    /// `None` where both say the same.
+    fn changed(before: &str, after: &str) -> Option<Self> {
+        let only_in = |one: &str, other: &str| {
+            let others: HashSet<&str> = other.lines().collect();
+            let lines = one.lines().filter(|line| !others.contains(line));
+            lines.map(str::to_string).collect()
+        };
+        (before != after).then(|| Self {
+            added: only_in(after, before),
+            removed: only_in(before, after),
+        })
+    }
+
+    fn stand_in(&self, text: &str) -> bool {
+        let lines: HashSet<&str> = text.lines().collect();
+        !(self.added.is_empty() && self.removed.is_empty())
+            && self.added.iter().all(|line| lines.contains(line.as_str()))
+            && !self
+                .removed
+                .iter()
+                .any(|line| lines.contains(line.as_str()))
     }
 }
 
@@ -206,23 +270,40 @@ fn carried_over(top: &Path, now: &str, before: &str, aside: &str) -> Result<Carr
     Ok(match text {
         None => Carried::Dropped,
         Some(text) if text == ours => Carried::There,
-        Some(text) => Carried::Merged(with_line_endings_of(&with_mark_of(aside, &text), now)),
+        Some(text) => {
+            let text = with_line_endings_of(&with_mark_of(aside, &text), now);
+            Carried::Text(Corrected::Merged(text))
+        }
     })
 }
 
 /// Git takes a change beside a changed line for a conflict. A line that stands once in `base` and once
-/// in `ours` is the same one, whatever became of its neighbours. O(changed lines × lines).
+/// in `ours` is the same one, whatever became of its neighbours. `None` where lines came or went, which
+/// shows as two changed ones in a row or as one that stood elsewhere. O(changed lines × lines).
 fn with_lines_replaced(ours: &str, base: &str, theirs: &str) -> Option<String> {
     let [mut ours, base, theirs] =
         [ours, base, theirs].map(|text| text.split('\n').collect::<Vec<_>>());
     if base.len() != theirs.len() {
         return None;
     }
-    let changed = || base.iter().zip(&theirs).filter(|(old, new)| old != new);
-    let places: Option<Vec<usize>> = changed()
-        .map(|(old, _)| only_place(&base, old).and_then(|_| only_place(&ours, old)))
-        .collect();
-    for (place, (_, new)) in places?.into_iter().zip(changed()) {
+    let mut replaced = Vec::new();
+    let mut last_changed = None;
+    for (at, (old, new)) in base.iter().zip(&theirs).enumerate() {
+        if old == new {
+            continue;
+        }
+        if at
+            .checked_sub(1)
+            .is_some_and(|before| last_changed == Some(before))
+            || base.contains(new)
+        {
+            return None;
+        }
+        last_changed = Some(at);
+        only_place(&base, old)?;
+        replaced.push((only_place(&ours, old)?, *new));
+    }
+    for (place, new) in replaced {
         *ours.get_mut(place)? = new;
     }
     Some(ours.join("\n"))

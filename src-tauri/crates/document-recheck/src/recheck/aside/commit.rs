@@ -1,13 +1,14 @@
 //! A commit on the side branch, made of Git's objects in a folder of its own: the working tree, the
 //! person's index and `HEAD` are not touched.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::{
-    ANSWERED, ASIDE_BRANCH, Answer, Aside, AsideBranch, DROPPED, KEPT, KEPT_REWORDED, REFERENCE,
-    REWORDED, Stored, Tip, as_one_name, corrections::Corrected, is_ancestor, succeeded,
+    ANSWERED, ASIDE_BRANCH, Answer, Aside, AsideBranch, DROPPED, Dropped, GONE, KEPT,
+    KEPT_REWORDED, REFERENCE, REWORDED, Stored, Tip, as_one_name, corrections::Corrected,
+    is_ancestor, succeeded,
 };
 use crate::recheck::{
     CommitStop, RecheckDocument, RecheckUndo, Vault, commit_place, short_detail, without_marks,
@@ -51,7 +52,7 @@ struct Carried {
 struct TakenAlong {
     answers: Vec<Carried>,
     /// From the top, the documents whose corrected words stay behind.
-    dropped: BTreeSet<String>,
+    dropped: Vec<Dropped>,
 }
 
 /// Where the commit stands in the branch, and the files it starts from.
@@ -258,7 +259,9 @@ impl Making<'_> {
         if branch.has_others_below || self.holds_others(branch)? {
             // Whoever merges this branch would bring back what the person took off the default one.
             let mut carried = self.carried(branch, changed)?;
-            carried.dropped.append(&mut branch.said_dropped());
+            carried
+                .dropped
+                .append(&mut branch.said_dropped(self.top(), self.head)?);
             return Ok(Base {
                 carried,
                 names_carried: true,
@@ -273,7 +276,11 @@ impl Making<'_> {
             });
         }
         if !branch.has_text_head_lacks() {
-            return Ok(anew);
+            let carried = TakenAlong {
+                dropped: branch.said_dropped(self.top(), self.head)?,
+                ..TakenAlong::default()
+            };
+            return Ok(Base { carried, ..anew });
         }
         Ok(Base {
             parents: vec![branch.tip.clone(), self.head.to_string()],
@@ -322,11 +329,11 @@ impl Making<'_> {
             };
             carried.insert(name, waiting);
         }
-        let mut dropped: BTreeSet<String> = corrections.dropped.into_iter().collect();
+        let mut dropped = corrections.dropped;
         for document in changed {
             let name = as_one_name(&document.path);
             carried.remove(&*name);
-            dropped.retain(|path| as_one_name(path) != name);
+            dropped.retain(|one| as_one_name(&one.path) != name);
         }
         Ok(TakenAlong {
             answers: carried.into_values().collect(),
@@ -372,7 +379,10 @@ fn with_answered(message: &str, changed: &[Changed<'_>], base: &Base) -> String 
         format!("{begins}{commit} {committed_at} {answered_on} {path}\n")
     });
     let dropped = base.carried.dropped.iter();
-    let dropped = dropped.map(|path| format!("{DROPPED}{path}\n"));
+    let dropped = dropped.map(|one| {
+        let at_head = one.at_head.as_deref().unwrap_or(GONE);
+        format!("{DROPPED}{at_head} {}\n", one.path)
+    });
     let lines: String = named.chain(kept).chain(dropped).collect();
     format!("{}\n\n{lines}", message.trim_end())
 }
@@ -382,7 +392,7 @@ fn refused(error: impl AsRef<str>) -> CommitStop {
 }
 
 /// The files of `paths` at `revision`, by [`as_one_name`], each with its name there.
-fn stored_at(
+pub(super) fn stored_at(
     top: &Path,
     revision: &str,
     paths: &[&str],

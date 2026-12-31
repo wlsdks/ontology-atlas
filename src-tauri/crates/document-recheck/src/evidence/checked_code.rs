@@ -42,6 +42,12 @@ pub(super) struct Dated {
     pub(super) dated_by: CommitId,
 }
 
+struct Mark {
+    names: CommitId,
+    /// The document's path as Git spells it.
+    path: String,
+}
+
 /// The repository a vault lies in, at one commit.
 #[derive(Clone, Copy)]
 pub(super) struct Asked<'a> {
@@ -79,7 +85,7 @@ impl KeptChecks {
         let checked = set_there.into_iter().map(|one| (one, true)).chain(others);
         self.checked_at.extend(checked.map(|(one, counts)| {
             let mark = marks.get(&one.path).filter(|_| counts);
-            (one.path.clone(), mark.cloned())
+            (one.path.clone(), mark.map(|mark| mark.names.clone()))
         }));
         Ok(())
     }
@@ -121,7 +127,7 @@ impl KeptChecks {
 }
 
 /// The commit each marked document of the vault names, where it names a whole one.
-fn marks_at(asked: Asked<'_>) -> Result<HashMap<String, CommitId>, String> {
+fn marks_at(asked: Asked<'_>) -> Result<HashMap<String, Mark>, String> {
     let pattern = format!("^{MARK}");
     let head = asked.head.as_str();
     let args = [
@@ -162,7 +168,10 @@ fn marks_at(asked: Asked<'_>) -> Result<HashMap<String, CommitId>, String> {
             // The frontmatter comes before any line of the body that looks like it.
             marks
                 .entry(as_one_name(path).into_owned())
-                .or_insert(commit);
+                .or_insert_with(|| Mark {
+                    names: commit,
+                    path: path.to_string(),
+                });
         }
     }
     Ok(marks)
@@ -221,12 +230,12 @@ fn marks_set_by(
 fn came_after(
     asked: Asked<'_>,
     documents: &[&Dated],
-    marks: &HashMap<String, CommitId>,
+    marks: &HashMap<String, Mark>,
 ) -> Result<Vec<bool>, String> {
     let blobs = documents.iter().filter_map(|one| {
         Some(BlobAt {
             commit: one.dated_by.clone(),
-            path: RepoPath::new(&one.path)?,
+            path: RepoPath::new(&marks.get(&one.path)?.path)?,
         })
     });
     let blobs: Vec<BlobAt> = blobs.collect();
@@ -242,7 +251,7 @@ fn came_after(
         };
         let text = String::from_utf8_lossy(&text);
         let mut lines = text.lines().filter_map(|line| line.strip_prefix(MARK));
-        !lines.any(|value| value.contains(mark.as_str()))
+        !lines.any(|value| value.contains(mark.names.as_str()))
     });
     Ok(is_younger.collect())
 }

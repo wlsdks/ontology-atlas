@@ -53,7 +53,7 @@ describe('prose keeps an emoji of several parts', () => {
   });
 
   it('writes out a selector that could carry hidden text, and leaves the one of an emoji', () => {
-    expect(spelledOutInProse('5️⃣ ⚠️ Fees\uFE0F\uFE01\u{E0100}.')).toBe('5️⃣ ⚠️ Fees\\u{fe0f}\\u{fe01}\\u{e0100}.');
+    expect(spelledOutInProse('5️⃣ ⚠️ ✔\uFE0E Fees\uFE0F\uFE01\u{E0100}.')).toBe('5️⃣ ⚠️ ✔\uFE0E Fees\\u{fe0f}\\u{fe01}\\u{e0100}.');
     expect(spelledOut('⚠️\uFE0F rm')).toBe('⚠️\\u{fe0f} rm');
   });
 

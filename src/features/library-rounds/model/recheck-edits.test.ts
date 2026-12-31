@@ -9,6 +9,10 @@ describe('withEdits', () => {
     expect(withEdits(TEXT, [{ passage: 'One lock', replacement: 'Two locks' }])).toBe(TEXT.replace('One lock for', 'Two locks for'));
   });
 
+  it('makes no edit in code', () => {
+    expect(withEdits(`${TEXT}\n~~~\nlock();\n~~~\n`, [{ passage: 'lock();', replacement: 'unlock();' }])).toBeNull();
+  });
+
   it('makes no edit at all when one passage is gone or stands twice', () => {
     expect(withEdits(TEXT, [{ passage: 'One lock for each session.', replacement: 'x' }, { passage: 'gone', replacement: 'y' }])).toBeNull();
     expect(withEdits(TEXT, [{ passage: 'Reads wait', replacement: 'x' }])).toBeNull();
