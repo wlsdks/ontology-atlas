@@ -45,6 +45,7 @@ import { OpenFile } from './file/OpenFile';
 import { useOpenFile } from './file/use-open-file';
 import { keepLastTask, lastTaskOf, readLastTask } from './last-task';
 import { LeftToDo } from './left/LeftToDo';
+import { useLeftOfTask } from './left/use-left-of-task';
 import { hiddenProjects } from './list/list-view';
 import { LostLines } from './LostLines';
 import { useResultMarks } from './head/ResultMarks';
@@ -404,6 +405,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const webTab = task || isProjectLarge ? web.shown : null;
   const inSight = task && !webTab && (plain ?? stageTerminalOf(task))?.id;
   const changes = task && changesOf(task);
+  const left = useLeftOfTask(task, changes, monitor);
   const arranged = usePanelOrder(task?.id ?? null, changes);
   const paths = (arranged?.parts ?? []).flatMap(({ files }) => files.map(({ path }) => path));
   // Of an agent whose list was not read just now nothing is known, so it is not known to rest.
@@ -502,7 +504,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
 
   const taskRow = shown?.kind === 'task' ? shown : null;
   const restsHere = (tree: LeftTree) => taskRow !== null && isAtRest(taskRow.session, { of: taskRow.task, spell: spellOf(taskRow), stands: standsOf(taskRow) }) && othersRestIn(tree, taskRow.session?.key ?? null);
-  const leftOfTask = task && !isTidiedAway(task) ? <LeftToDo trees={leftAt(task.folder, monitor)} base={monitor.baseBranch ?? ''} isAtRest={restsHere} onlyToDo /> : null;
+  const leftOfTask = task && !isTidiedAway(task) ? <LeftToDo {...left} isAtRest={restsHere} onlyToDo /> : null;
   const standsHere = shown ? standsOf(shown) : null;
   const isAtWork = standsHere ? standsHere.is === 'works' || standsHere.is === 'waits' : agent?.state === 'working' || waitsForPerson(shown?.session ?? null);
   const subagents = task && agentId ? (
