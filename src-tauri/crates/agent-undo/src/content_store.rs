@@ -50,7 +50,7 @@ struct Packs {
     appender: Option<Appender>,
 }
 
-pub(crate) struct ContentStore {
+pub struct ContentStore {
     dir: PathBuf,
     packs: Mutex<Packs>,
 }
@@ -138,7 +138,7 @@ fn ends_its_last_line(path: &Path) -> io::Result<bool> {
 }
 
 impl ContentStore {
-    pub(crate) fn open(dir: PathBuf) -> Self {
+    pub fn open(dir: PathBuf) -> Self {
         // One that cannot be read now costs only copies kept twice: `get` and a sweep read it again.
         let index = read_index(&dir.join(INDEX_FILE)).map_or_default(|index| index.copies);
         Self {
@@ -231,6 +231,13 @@ impl ContentStore {
             .ok_or_else(|| io::Error::other("no pack is open"))
     }
 
+    /// Keeps `bytes`, and answers the name of the copy.
+    pub fn keep(&self, bytes: &[u8]) -> io::Result<String> {
+        let hash = content_hash(bytes);
+        self.put(&hash, bytes)?;
+        Ok(hash)
+    }
+
     /// Keeps `bytes` under `hash` unless a copy is already kept. Returns the bytes added.
     pub(crate) fn put(&self, hash: &str, bytes: &[u8]) -> io::Result<u64> {
         let mut packs = self.packs();
@@ -270,7 +277,7 @@ impl ContentStore {
     /// Puts every copy appended so far, then the index lines naming them, on the disk. A scan or
     /// a record that names a copy is written after this, so a power cut never leaves a name whose
     /// bytes are lost.
-    pub(crate) fn flush(&self) -> io::Result<()> {
+    pub fn flush(&self) -> io::Result<()> {
         let packs = self.packs();
         if let Some(appender) = &packs.appender {
             flush(&self.dir, || appender.file.sync_data())?;
@@ -291,7 +298,7 @@ impl ContentStore {
     /// The bytes kept under `hash`, refused when they are missing or no longer hash to it. A copy
     /// that fails its check (a crash wrote the index line but not every byte) leaves the index, so
     /// the next `put` of the same bytes keeps them again; its new line is the one a reopen reads.
-    pub(crate) fn get(&self, hash: &str) -> Result<Vec<u8>, UndoError> {
+    pub fn get(&self, hash: &str) -> Result<Vec<u8>, UndoError> {
         let known = self.packs().index.get(hash).copied();
         let location = match known {
             Some(location) => location,
@@ -317,7 +324,7 @@ impl ContentStore {
     }
 
     /// How many bytes the copy under `hash` takes, `None` when none is kept.
-    pub(crate) fn length_of(&self, hash: &str) -> Option<u64> {
+    pub fn length_of(&self, hash: &str) -> Option<u64> {
         self.packs().index.get(hash).map(|location| location.length)
     }
 
@@ -327,7 +334,7 @@ impl ContentStore {
     /// What the disk names decides, never this launch's memory of it: the index may not have been
     /// readable when the store opened, or another build may have swept since. Memory holds no copy
     /// the disk lacks, as [`Self::append`] writes the line first.
-    pub(crate) fn sweep(&self, keep: &HashSet<&str>) -> Result<usize, UndoError> {
+    pub fn sweep(&self, keep: &HashSet<&str>) -> Result<usize, UndoError> {
         let mut packs = self.packs();
         let on_disk = self.index_on_disk()?;
         if on_disk.standing == IndexStanding::Newer {
@@ -388,8 +395,8 @@ impl ContentStore {
         Ok(dropped)
     }
 
-    /// The bytes every pack takes on disk, for the cost a snapshot reports.
-    pub(crate) fn size(&self) -> u64 {
+    /// The bytes every pack takes on disk.
+    pub fn size(&self) -> u64 {
         fs::read_dir(&self.dir)
             .into_iter()
             .flatten()

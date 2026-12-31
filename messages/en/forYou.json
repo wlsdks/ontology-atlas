@@ -148,6 +148,10 @@
       "ended_session_go_on": {
         "title": "Going on with a session of another app was cut off: {on}",
         "look": "If this worktree is on the list in Work, it went on. If not, press again."
+      },
+      "agent_changes_take_back": {
+        "title": "Undoing what agents changed was cut off",
+        "look": "Open Agent changes in Git and press Undo again. Only what still stands is undone."
       }
     },
     "about": "About",

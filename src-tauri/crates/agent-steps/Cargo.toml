@@ -1,0 +1,37 @@
+[package]
+name = "agent-steps"
+version = "0.1.0"
+description = "What each request of an agent changed in a worktree, by a command or by a tool, and how exactly that is taken back while everything written since stays"
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish = false
+
+[package.metadata.atlas]
+kind = "rule"
+domain = "hosted-sessions"
+stands_on = ["agent-undo", "confined-files", "hardened-git", "tempfile", "unicode-normalization", "uuid"]
+
+[lib]
+doctest = false
+
+[dependencies]
+# The store of the copies.
+agent-undo = { path = "../agent-undo" }
+confined-files = { path = "../confined-files" }
+hardened-git = { path = "../hardened-git" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = { version = "0.11.1", default-features = false }
+# Three texts for one merge, gone with it; already in the graph.
+tempfile = "3"
+# A Mac takes the same letter in one piece and in two for one name; already in the graph.
+unicode-normalization = "0.1.25"
+uuid = { version = "1", features = ["v4", "serde"] }
+
+[dev-dependencies]
+confined-files = { path = "../confined-files", features = ["test-hooks"] }
+test-git-settings = { path = "../test-git-settings" }
+
+[lints]
+workspace = true

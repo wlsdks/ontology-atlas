@@ -19,6 +19,7 @@ fn request(tool: &str, input: &Value) -> AnswerForm {
         input,
         offered: Vec::new(),
         call: None,
+        asked: None,
     }
 }
 

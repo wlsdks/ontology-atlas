@@ -310,7 +310,7 @@ export const computerSearch = screenSearch(computerFields);
 const gitAt = (text: string) => (/^(branch|remote|tag|stash|left|worktree):./.test(text) ? text : undefined);
 
 const gitFields = {
-  tab: oneOf(["changes", "history", "github", "ontology"]),
+  tab: oneOf(["changes", "history", "agents", "github", "ontology"]),
   at: gitAt,
   document: anyText,
   commit: commitHash,

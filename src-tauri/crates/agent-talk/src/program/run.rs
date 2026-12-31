@@ -234,6 +234,8 @@ pub enum HoldsBy {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IsJudged {
     Yes,
+    /// It waits, and goes whatever Atlas says or whether it answers at all.
+    WaitsAlone,
     No,
 }
 

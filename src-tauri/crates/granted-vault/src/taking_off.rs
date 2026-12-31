@@ -12,6 +12,8 @@ use crate::{chosen_projects, last_place, removal, scope, undo_store};
 pub struct KeptOfFolders {
     pub forget_improve_history: fn(&Path) -> std::io::Result<()>,
     pub forget_workaround_weeks: fn(&tauri::AppHandle, &Path),
+    /// The copies of what agents changed, of one folder or of all.
+    pub forget_agent_steps: fn(&tauri::AppHandle, Option<&Path>) -> std::io::Result<()>,
     /// The search index of one folder, by the real path its commands knew it by.
     pub delete_search_index: fn(&Path) -> Result<(), String>,
     pub clear_kept_indexes: fn(&tauri::AppHandle),
@@ -42,6 +44,7 @@ pub async fn vault_index_forget(
     let KeptOfFolders {
         forget_improve_history,
         forget_workaround_weeks,
+        forget_agent_steps,
         delete_search_index,
         clear_kept_indexes,
         chosen_projects,
@@ -50,6 +53,7 @@ pub async fn vault_index_forget(
     let handle = app.clone();
     let forget_history = move |root: &Path| {
         forget_workaround_weeks(&handle, &confined_files::verbatim::as_once_canonical(root));
+        forget_agent_steps(&handle, Some(root))?;
         forget_improve_history(root)
     };
     run_blocking(move || {
@@ -61,7 +65,9 @@ pub async fn vault_index_forget(
                 forget_history,
                 delete_search_index,
             ),
-            None => chosen_projects::forget_everything(&chosen),
+            None => forget_agent_steps(&app, None)
+                .map_err(|why| not_deleted(why.to_string()))
+                .and_then(|()| chosen_projects::forget_everything(&chosen)),
         };
         // After the grants: until then a page may ask about the folder and have one made.
         clear_kept_indexes(&app);

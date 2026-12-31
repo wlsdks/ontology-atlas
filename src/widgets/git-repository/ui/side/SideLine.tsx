@@ -132,7 +132,7 @@ export function SideLine({ line, isLeaving = false, row, index, isOpen, isFlat, 
   switch (row.kind) {
     case "place": {
       const Glyph = PLACE_GLYPH[row.place.kind];
-      const name = row.place.kind === "ontology" ? t(`tabs.${reading ?? "ontology"}`) : row.place.kind === "github" ? t("github.place") : t(row.place.kind === "changes" ? "side.changes" : "side.history");
+      const name = row.place.kind === "ontology" ? t(`tabs.${reading ?? "ontology"}`) : row.place.kind === "agents" ? t("agents.place") : row.place.kind === "github" ? t("github.place") : t(row.place.kind === "changes" ? "side.changes" : "side.history");
       return (
         <ListLine {...frame}>
           {press(INK.plain, "", <>

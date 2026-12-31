@@ -100,6 +100,7 @@ impl StartedWork {
             talk: Some(talk),
             model: None,
             other_rules: None,
+            judge: None,
         })
     }
 

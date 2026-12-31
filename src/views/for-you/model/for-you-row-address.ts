@@ -50,6 +50,7 @@ const CUT_OFF_SCREENS: Partial<Record<keyof Acts, CutOffScreen>> = {
   ticket_settle: TICKETS,
   ticket_remove: { ...TICKETS, namesTicket: true },
   tickets_rule_add: TICKETS,
+  agent_changes_take_back: GIT,
   auto_pull_set: GIT,
   main_forward: GIT,
 };
