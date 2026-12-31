@@ -10,6 +10,7 @@ use agent_steps::{
     Becomes, CallWrites, Limits, Plan, Settings, Step, StepDesk, StepId, TakenBack, WatchedTalk,
     WhyLeft,
 };
+use confined_files::real_path;
 use tempfile::TempDir;
 use uuid::Uuid;
 
@@ -54,7 +55,9 @@ pub fn desk_with(root: &Path, limits: Limits) -> Arc<StepDesk> {
 
 impl Practice {
     pub fn new() -> Self {
-        let root = tempfile::tempdir().unwrap();
+        // A Mac reaches its temporary folder through a link, and a planted fault goes by the real path.
+        let temporary = real_path(&std::env::temp_dir()).unwrap();
+        let root = tempfile::tempdir_in(temporary).unwrap();
         let shop = root.path().join("shop");
         test_git_settings::repository(&shop, &test_git_settings::TESTER);
         for name in ["a.txt", "b.txt", "deep/c.txt"] {
@@ -104,6 +107,15 @@ impl Practice {
     pub fn status(&self) -> String {
         sh(&self.shop(), "git status --porcelain --untracked-files=all")
     }
+}
+
+/// The bytes of every file that Atlas keeps.
+pub fn size_kept(practice: &Practice) -> u64 {
+    let size = sh(
+        practice.root.path(),
+        "find kept -type f -exec cat {} + | wc -c",
+    );
+    size.trim().parse().unwrap()
 }
 
 pub fn runs(agent: &WatchedTalk, folder: &Path, script: &str) {

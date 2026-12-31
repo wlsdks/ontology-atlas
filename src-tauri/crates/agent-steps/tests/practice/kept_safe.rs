@@ -62,8 +62,8 @@ fn a_file_the_agent_moved_goes_back_all_the_same() {
 #[test]
 fn two_names_of_one_file_are_never_a_file_that_goes() {
     for script in [
-        "ln a.txt A.txt; git rm -q --cached a.txt; git add A.txt",
-        "ln a.txt A.txt; git rm -q --cached a.txt; git add A.txt; git commit -qm name",
+        "ln a.txt z.txt; git rm -q --cached a.txt; git add z.txt",
+        "ln a.txt z.txt; git rm -q --cached a.txt; git add z.txt; git commit -qm name",
         "ln a.txt x.txt; echo more >> x.txt",
     ] {
         let practice = Practice::new();

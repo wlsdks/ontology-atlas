@@ -426,8 +426,7 @@ fn a_newer_place_of_a_repository_is_kept_as_it_is() {
         fs::write(&place, newer).unwrap();
         let desk = desk_in(root.path());
         assert_eq!(desk.steps(&shop.join(".git")).len(), 1);
-        desk.forget("/somewhere/else".as_ref(), &|_| false)
-            .unwrap();
+        desk.forget("/somewhere/else".as_ref(), &|_| false).unwrap();
         assert_eq!(fs::read_to_string(&place).unwrap(), newer);
     }
 }

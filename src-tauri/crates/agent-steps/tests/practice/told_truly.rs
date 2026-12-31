@@ -5,7 +5,7 @@ use std::fs;
 use std::thread::sleep;
 use std::time::Duration;
 
-use crate::stand_in::{Practice, desk_in, desk_with, left, lines, over, runs, sh};
+use crate::stand_in::{Practice, desk_in, desk_with, left, lines, over, runs, sh, size_kept};
 use agent_steps::{CallWrites, Limits, StepId, WhyLeft, WhyNotTaken};
 use confined_files::fault_points::{Fault, FaultRun};
 
@@ -162,8 +162,7 @@ fn the_days_and_the_size_hold_while_the_app_is_open() {
     for _ in 0..12 {
         runs(&agent, &shop, "head -c 100000 /dev/urandom > big.bin");
     }
-    let size = sh(practice.root.path(), "du -sb kept | cut -f1");
-    let size: u64 = size.trim().parse().unwrap();
+    let size = size_kept(&practice);
     assert!(size < 700_000, "{size} bytes are kept");
     let steps = practice.steps().len();
     assert!((1..12).contains(&steps), "{steps}");
@@ -193,8 +192,7 @@ fn what_a_commit_holds_counts_for_the_size_of_a_look() {
     let script = "for at in 0 1 2 3 4 5 6 7 8 9; do (echo $at; head -c 7500000 /dev/zero) > $at.bin; done; \
                   git add -A; git commit -qm large";
     runs(&agent, &shop, script);
-    let size = sh(practice.root.path(), "du -sb kept | cut -f1");
-    let size: u64 = size.trim().parse().unwrap();
+    let size = size_kept(&practice);
     assert!(size < 65 * 1024 * 1024, "{size} bytes are kept");
     assert_eq!(practice.steps()[0].files.len(), 10, "each is named");
 }
