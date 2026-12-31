@@ -149,6 +149,18 @@ it('writes a ticket for a branch that has none, with words of its own', async ()
   await waitFor(() => expect(router.state.location.search).toMatchObject({ ticket: 'T-9' }));
 });
 
+it('keeps the words and says so where the branch got its ticket while the person wrote', async () => {
+  shop([rowOf('T-5', { branch: 'fix/pay' })], { withoutTicket: [] });
+  const { router } = await show('/ko/tickets/?view=new&about=fix/pay');
+  expect((await screen.findByRole('alert')).textContent).toContain('T-5');
+  fireEvent.change(screen.getByTestId('ticket-new-asked'), { target: { value: 'pay in parts' } });
+  expect(screen.getByTestId('ticket-new-make')).toBeDisabled();
+  fireEvent.click(screen.getByTestId('ticket-new-open-it'));
+  await waitFor(() => expect(router.state.location.search).toMatchObject({ ticket: 'T-5' }));
+  await act(() => router.navigate({ to: '/ko/tickets/', search: { view: 'new', about: 'fix/pay' } } as never));
+  expect((await screen.findByTestId<HTMLTextAreaElement>('ticket-new-asked')).value).toBe('pay in parts');
+});
+
 describe('Undo of a removed ticket', () => {
   const rows = [rowOf('T-5'), rowOf('T-4', { state: 'not-taken', agentNow: 'not-known', beganAt: null, branch: null })];
   const openedNumber = () => screen.queryByTestId('ticket-open')?.dataset.ticket;

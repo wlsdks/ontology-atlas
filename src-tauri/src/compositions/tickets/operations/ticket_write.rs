@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use act_door::{Became, Cleared, OfferOf, Offered, Performs, Record};
 use atlas_contract::{Act, Budget, Halt, List, Operation, Text, wire};
 use work_tickets::{
-    AskedIs, GitNow, LeftLine, LineId, NewTicket, NotSettled, NotWritten, Plan, Taker,
+    AskedIs, Begun, GitNow, LeftLine, LineId, NewTicket, NotSettled, NotWritten, Plan, Taker,
     TicketNumber, TicketStore, WrittenBy,
 };
 
@@ -164,6 +164,7 @@ impl Performs<TicketWrite> for Reads {
             taker,
         };
         match writing.store.begin_from(&new, &writing.from) {
+            Ok((Begun::AlreadyOpen(_), _)) => Became::NotDone(TicketActFailure::HasOne),
             Ok((begun, not_settled)) => Became::Done(TicketWritten {
                 number: begun.ticket().number.to_string(),
                 not_settled: not_settled.into_iter().map(Into::into).collect(),

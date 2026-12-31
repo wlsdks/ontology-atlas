@@ -54,8 +54,8 @@ export interface StartBox {
   /** The task it starts: one id for every press in it, and a failed row's own when that row is started again. */
   id: string;
   text: string;
-  /** The ticket it was filled from. It is taken as long as `text` names it and the task is of that repository. */
-  takes: { ticket: string; repository: string } | null;
+  /** The ticket it was filled from, and whose `repository` holds it. It is taken as long as `text` names it and the task is of `project`. */
+  takes: { ticket: string; repository: string; project: string } | null;
   /** The project the person chose for it, by its folder; `null` before they did. */
   project: string | null;
   /** The branch the person typed; `null` takes the one shown. */
@@ -192,7 +192,7 @@ export function boxOf(boxes: DeskState['boxes'], key: string, task?: StartedTask
 
 /** The ticket of a task that starts: the one its sentence names, else one with that sentence where the person wants tickets. */
 export function ticketOf({ text, takes }: Pick<StartBox, 'text' | 'takes'>, repositoryPath: string, writesTicket: boolean): TicketOfStart | undefined {
-  if (takes?.repository === repositoryPath && new RegExp(`(?<![\\w-])${takes.ticket}(?!\\d)`).test(text)) return { is: 'taken', number: takes.ticket };
+  if (takes?.project === repositoryPath && new RegExp(`(?<![\\w-])${takes.ticket}(?!\\d)`).test(text)) return { is: 'taken', number: takes.ticket, repository: takes.repository };
   return writesTicket && text.trim() !== '' ? { is: 'written', asked: text } : undefined;
 }
 
@@ -479,11 +479,11 @@ export function createWorkDesk<Shown extends DeskTerminal>({ link, open, end, ru
   }
 
   /** What was refused goes back to the box over the words written since; a row that holds its sentence keeps it. */
-  function takeBack({ id, text, project, goesOnWith, opensTerminalOnly, account, place, model, rules }: StartBox, refusal: Refusal | null) {
+  function takeBack({ id, text, takes, project, goesOnWith, opensTerminalOnly, account, place, model, rules }: StartBox, refusal: Refusal | null) {
     emptyBox(id);
     if (taskOf(id)) return;
     const written = boxOf(state.boxes, NEW_TASK).text;
-    editBox(NEW_TASK, { id, project, goesOnWith, opensTerminalOnly, account, place, model, rules, text: written.trim() === '' ? text : `${text}\n\n${written}`, refusal });
+    editBox(NEW_TASK, { id, takes, project, goesOnWith, opensTerminalOnly, account, place, model, rules, text: written.trim() === '' ? text : `${text}\n\n${written}`, refusal });
   }
 
   const requestOf = ({ text, branch, startsFrom, goesOnWith, opensTerminalOnly, account, place, model, rules }: StartBox, repositoryPath: string): StartRequest => ({

@@ -1,3 +1,5 @@
+use std::fs;
+
 use serde_json::json;
 use work_tickets::SettledAs;
 
@@ -63,6 +65,8 @@ fn a_ticket_for_work_that_goes_on_stands_on_its_branch_and_waits_for_the_plan() 
         (WrittenBy::Person, None)
     );
     assert!(written.waits_for_a_plan());
+    let again = shop.press("ticket_write", of(shop.at("pay"))).unwrap();
+    assert_eq!(again["did"], json!(null), "{again}");
     let elsewhere = shop.press("ticket_write", of(shop.at("nowhere"))).unwrap();
     assert_eq!(elsewhere["did"], json!(null), "{elsewhere}");
     assert_eq!(shop.store().numbers().unwrap().len(), 1);
@@ -81,4 +85,31 @@ fn a_ticket_for_work_that_goes_on_has_the_commits_made_before_it() {
     let store = shop.store();
     let made = GitNow::of(&store).unwrap().newest_made(&written).unwrap();
     assert_eq!(made, store.place_of(&shop.at("pay")).unwrap().start);
+}
+
+/// Its branch was made on work that main has as one other commit, so it reads as work main does not have.
+#[test]
+fn a_ticket_for_a_branch_made_on_other_work_has_none_of_that() {
+    let shop = Shop::new();
+    shop.worktree("cart");
+    let of_cart = shop.commit("cart", "src/cart.rs", "cart");
+    shop.git("shop", &["merge", "--squash", "cart"]);
+    shop.git("shop", &["commit", "-qm", "cart"]);
+    shop.git("cart", &["switch", "-qc", "pay"]);
+    let written = |number| {
+        let asked = json!({ "asked": "pay", "from": [], "worktree": shop.at("cart") });
+        shop.press("ticket_write", asked).unwrap();
+        shop.ticket(TicketNumber::new(number).unwrap())
+    };
+    let newest_of = |ticket: &work_tickets::Ticket| {
+        let store = shop.store();
+        GitNow::of(&store).unwrap().newest_made(ticket).unwrap()
+    };
+    let before_a_commit = written(1);
+    assert_eq!(before_a_commit.start.as_deref(), Some(of_cart.as_str()));
+    fs::remove_file(shop.store().file_of(before_a_commit.number)).unwrap();
+    let of_pay = shop.commit("cart", "src/pay.rs", "pay");
+    let after_one = written(2);
+    assert_eq!(after_one.start.as_deref(), Some(of_cart.as_str()));
+    assert_eq!(newest_of(&after_one), Some(of_pay));
 }

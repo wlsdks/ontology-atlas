@@ -50,11 +50,22 @@ fn a_ticket_a_person_wrote_is_taken_and_no_second_one_is_written() {
         taker: None,
     };
     store.begin(&by_a_person).unwrap();
+    let elsewhere = Shop::new();
+    TicketsAtAStart.work_starts(&WorkToWriteDown {
+        folder: &folder,
+        ticket: &TicketAsked::Taken {
+            number: "T-1".into(),
+            repository: elsewhere.at("shop"),
+        },
+        agent: Some("claude"),
+    });
+    assert!(!shop.ticket(TicketNumber::new(1).unwrap()).is_taken());
     for number in ["T-1", "T-9", "no number"] {
         TicketsAtAStart.work_starts(&WorkToWriteDown {
             folder: &folder,
             ticket: &TicketAsked::Taken {
                 number: number.into(),
+                repository: shop.at("shop"),
             },
             agent: Some("claude"),
         });

@@ -32,7 +32,7 @@ import { isShownRepository, useShownRepository } from '../model/shown-repository
 import type { TicketsRead } from '../model/use-is-there';
 import { FirstScreen } from './beside/FirstScreen';
 import { LeftAgain } from './beside/LeftAgain';
-import { NewTicket } from './beside/NewTicket';
+import { NewTicket, type BranchOfNew } from './beside/NewTicket';
 import { WithoutTicket } from './beside/WithoutTicket';
 import { TicketsSide } from './list/TicketsSide';
 import { BelowTicket } from './opened/BelowTicket';
@@ -141,7 +141,7 @@ function Tickets({ root, list, isStale, map, search }: { root: string; list: Tic
     return <Stage isWide><FirstScreen root={root} withoutTicket={list.withoutTicket.length} onWrite={() => open({ view: 'new' })} onWithoutTicket={() => open({ view: 'without-ticket' })} /></Stage>;
   }
   const page =
-    view === 'new' ? <NewTicket key={branchOfNew} root={root} of={list.withoutTicket.find(({ branch }) => branch === branchOfNew)} draft={draft} onDraft={setDraft} onCancel={() => (branchOfNew ? open({ view: 'without-ticket' }) : openAndLand({ ticket: kept }))} words={words} onMade={(number) => { setDraft(''); landIfShown(number); }} />
+    view === 'new' ? <NewTicket key={branchOfNew} root={root} of={branchOfNew === undefined ? undefined : branchIn(list, branchOfNew)} onOpen={(ticket) => open({ ticket })} draft={draft} onDraft={setDraft} onCancel={() => (branchOfNew ? open({ view: 'without-ticket' }) : openAndLand({ ticket: kept }))} words={words} onMade={(number) => { setDraft(''); landIfShown(number); }} />
     : view === 'without-ticket' ? <WithoutTicketPane root={root} map={map} words={words} onWrite={(branch) => open({ view: 'new', about: branch })} />
     : view === 'left-again' ? <LeftAgain keeps={list.keeps} about={about} root={root} onChoose={(label) => open({ view: 'left-again', about: label })} onOpen={(ticket) => open({ ticket })} onMade={landIfShown} />
     : opened === null ? null
@@ -159,6 +159,13 @@ function Tickets({ root, list, isStale, map, search }: { root: string; list: Tic
       {page}
     </TwoPanes>
   );
+}
+
+function branchIn(list: TicketsRead, name: string): BranchOfNew {
+  const without = list.withoutTicket.find(({ branch }) => branch === name);
+  if (without) return { name, is: 'without', folder: without.folder };
+  const ticket = list.rows.map(rowOf).find((row) => row?.branch === name);
+  return ticket ? { name, is: 'has', ticket: ticket.number } : { name, is: 'gone' };
 }
 
 /** The page's name; of a ticket also who took it, on which branch, and when. */

@@ -42,7 +42,9 @@ fn write(work: &WorkToWriteDown<'_>) -> Result<Begun, NotWritten> {
             plan: Plan::default(),
             taker: Some(taker),
         }),
-        TicketAsked::Taken { number } => {
+        TicketAsked::Taken { number, repository } => {
+            // Another repository has a ticket of the same number.
+            store.place_of(repository)?;
             let number = TicketNumber::parse(number).ok_or(NotWritten::NoSuchTicket)?;
             store.take(number, &taker, &Plan::default())
         }

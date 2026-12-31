@@ -111,8 +111,8 @@ ticket to ticket, past one that does not have it.
 
 A ticket nobody took has **Start in Work**: it opens a new task with the ticket's
 title and number in its sentence, and a press on Start there gives the ticket to that
-task instead of writing a second one. A half-written sentence it replaces can be put
-back. Below stand the words to say to an agent that works already, with Copy. One whose branch
+task instead of writing a second one, as long as the task is of the ticket's own
+repository. A half-written sentence it replaces can be put back, with its project. Below stand the words to say to an agent that works already, with Copy. One whose branch
 is gone says so, and shows the command that brings back its last commit. One that cannot be
 read shows its text as it is and the way to its file. Deleting a ticket offers
 Undo, which opens it again.

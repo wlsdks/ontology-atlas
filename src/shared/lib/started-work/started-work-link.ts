@@ -4,7 +4,7 @@ import type { AccountId, AccountRefusal } from '@/shared/lib/agent-accounts/agen
 /** Times are milliseconds since 1970; folders are absolute paths; a branch is its plain name. */
 
 /** A new ticket with what the person typed, or one that nobody has taken yet. */
-export type TicketOfStart = { is: 'written'; asked: string } | { is: 'taken'; number: string };
+export type TicketOfStart = { is: 'written'; asked: string } | { is: 'taken'; number: string; /** Any folder of the repository that holds it. */ repository: string };
 
 /** Where the new branch begins: the chosen branch, else the one Monitor compares with, as this computer last fetched it. */
 export interface StartingPoint {
