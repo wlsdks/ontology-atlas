@@ -11,6 +11,7 @@ mod follows_a_rename;
 mod git_cases;
 mod kept_by_hand;
 mod left_lines;
+mod linked_tickets;
 mod many_writers;
 mod one_branch;
 mod shop;

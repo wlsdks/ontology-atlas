@@ -106,8 +106,15 @@ ticket to ticket, past one that does not have it.
   press makes a ticket of a line or says it is not needed; both show under the
   list and can be undone, also once the ticket that was made is deleted. A line that three tickets or more left
   leads to all of them. *Why it was done this way* has what the agent decided and
-  found, and first what it did, where it wrote that down (*What and why*). *What
-  T-460 wrote* has the lines of other tickets this one was made of.
+  found, and first what it did, where it wrote that down (*What and why*).
+- **Linked tickets** stands last, only where the ticket has a link: a line it left that another
+  ticket took up, or a line of another it was made of. Words such as "see T-460" and shared files link nothing. It lists by number what
+  the ticket was made of and what that was made of, this ticket, and what took up its lines and what took up theirs, each with
+  its state and with what it left or took up. Three stand on each side and a press shows the rest. A press on one opens it
+  with focus on its name, and Back returns to the row that was pressed, in view.
+  A line that was taken back links nothing, from either ticket. A deleted ticket keeps its number. Atlas follows the
+  links through at most 40 tickets or for 200 ms, and says when there may be more; one it did not come to says that it
+  cannot be read.
 - **A task started in Atlas has its ticket from the press**, with the person's own words as what was asked. It
   says where it may change and when it is done once its agent calls `start_ticket`. Settings › New task turns this off.
 - **What waits** stands over the tabs: the question of a task started in Atlas,
