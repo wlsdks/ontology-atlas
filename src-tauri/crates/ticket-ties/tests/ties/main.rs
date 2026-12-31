@@ -201,6 +201,30 @@ fn a_commit_that_came_with_a_fetch_is_found() {
 }
 
 #[test]
+fn a_clone_without_trees_tells_of_the_tickets_it_can() {
+    let shop = Shop::new();
+    let base = shop.git(&["rev-parse", "HEAD"]);
+    let known = shop.commit("src/one.ts", "one");
+    let lost = shop.commit("src/two.ts", "two");
+    let tree = shop.git(&["rev-parse", "HEAD^{tree}"]);
+    let (folder, name) = tree.split_at(2);
+    std::fs::remove_file(shop.top().join(".git/objects").join(folder).join(name)).unwrap();
+    for (number, commit) in [(1, &known), (2, &lost), (3, &known)] {
+        let commits = Commits {
+            base: Some(&base),
+            commit: Some(commit),
+            landed: None,
+        };
+        shop.ticket(number, &["src/"], commits);
+    }
+    let ties = shop.ties();
+    assert!(ties.git_failed.is_none());
+    assert_eq!(files(&ties, &ties.tickets[0]), ["src/one.ts"]);
+    assert_eq!(ties.tickets[1].changed, Changed::NotInGit);
+    assert_eq!(files(&ties, &ties.tickets[2]), ["src/one.ts"]);
+}
+
+#[test]
 fn a_submodule_counts_whatever_the_files_checked_out_say_of_it() {
     let shop = Shop::new();
     let start = shop.git(&["rev-parse", "HEAD"]);
@@ -234,7 +258,11 @@ fn a_place_that_cannot_be_kept_costs_the_others_nothing() {
     );
     shop.ticket(2, &["docs/"], Commits::default());
     let first = shop.ties().tickets;
-    let places: Vec<&str> = first[0].first_scope.iter().map(|it| it.scope.text()).collect();
+    let places: Vec<&str> = first[0]
+        .first_scope
+        .iter()
+        .map(|it| it.scope.text())
+        .collect();
     assert_eq!(places, ["src/"]);
     let (again, reads) = shop.ties_and_reads();
     assert_eq!((again.tickets, reads), (first, 0));
