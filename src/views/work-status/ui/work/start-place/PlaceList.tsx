@@ -10,7 +10,7 @@ import { Input } from '@/shared/ui/fields/input';
 import { menuRow } from '@/shared/ui/surfaces/menu-surface';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import type { StartPlace } from './start-place';
+import type { StartPlace } from '../../../model/work/start-place';
 
 const QUIET = 'text-[color:var(--color-text-tertiary)]';
 

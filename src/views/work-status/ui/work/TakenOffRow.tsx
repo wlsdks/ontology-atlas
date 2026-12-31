@@ -3,7 +3,7 @@ import { useTranslations } from 'use-intl';
 import { cn } from '@/shared/lib/cn';
 import { Button } from '@/shared/ui';
 
-import { PUT_BACK_WITHIN_MS, type RemovedTask } from '../../model/work/work-desk';
+import { PUT_BACK_WITHIN_MS, type RemovedTask } from '../../model/work/off-the-list';
 import { Stem, type StemPlace } from './list/Stem';
 import { useSecondsSince } from './use-seconds-since';
 

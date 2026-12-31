@@ -44,6 +44,8 @@ vault-document = { path = "../vault-document" }
 # The editor's saves: the edits the MCP server writes with.
 vault-edit = { path = "../vault-edit" }
 vault-index = { path = "../vault-index" }
+# A rename says to the tickets that name the note which concept they meant.
+work-tickets = { path = "../work-tickets" }
 # The commands stand beside what they call.
 tauri = { version = "2.13.1", default-features = false, features = ["wry"] }
 base64 = "0.23"

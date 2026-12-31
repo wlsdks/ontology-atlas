@@ -10,6 +10,8 @@ export interface PlantedTickets {
   without: WorkWithoutTicketOutput;
   rule: TicketsRuleOutput;
   asks: TaskAsk[];
+  /** The numbers of the tickets about a concept by its slug, where more than those that name it: only Rust knows its code. */
+  about?: Record<string, string[]>;
   /** What runs in the repository, and what it did in the last quarter of an hour. */
   sessions: AgentSessionsRead;
   steps: StepTrailRead;
@@ -76,10 +78,16 @@ export function ticketFakes(planted: PlantedTickets): { fakes: PageFakes; plante
     tickets_list: () => ({ ...planted.list, ...(planted.list.kind === "read" ? { stamp: `stamp ${changes}` } : {}) }),
     tickets_stamp: () => ({ stamp: planted.list.kind === "read" ? `stamp ${changes}` : null }),
     ticket_open: ({ number }) => planted.opened[number] ?? { kind: "gone" },
-    tickets_search: ({ text }) => {
+    tickets_search: ({ text, part }) => {
       if (planted.list.kind !== "read") return planted.list;
+      const isAbout = (read: RowRead) => {
+        if (!part) return true;
+        const about = part.kind === "concept" ? planted.about?.[part.slug] : undefined;
+        if (about) return about.includes(numberOf(read));
+        return read.kind === "ticket" && read.row.places.some((place) => (part.kind === "concept" ? place.kind === "concept" && place.concept === part.slug : place.kind === "path" && place.path.startsWith(part.path)));
+      };
       const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-      const rows = planted.list.rows.filter((read) => words.every((word) => JSON.stringify(read).toLowerCase().includes(word)));
+      const rows = planted.list.rows.filter((read) => isAbout(read) && words.every((word) => JSON.stringify(read).toLowerCase().includes(word)));
       return { kind: "read", rows, hasMore: false, isStillReading: false };
     },
     work_without_ticket: () => planted.without,

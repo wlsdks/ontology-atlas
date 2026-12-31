@@ -11,7 +11,7 @@ import { invokeOf } from '@/tests/helpers/fake-operations';
 import en from '../../../../../../messages/en.json';
 import type { RowStanding } from '../../../model/talk/row-standing';
 import type { FolderPress } from '../../../model/work/task-folders';
-import type { Removal, RemovedTask } from '../../../model/work/work-desk';
+import type { Removal, RemovedTask } from '../../../model/work/off-the-list';
 import { WorktreeCard } from './WorktreeCard';
 
 const told = vi.hoisted(() => ({ press: new Map<string, unknown>(), tidy: vi.fn(), bringBack: vi.fn(), forget: vi.fn(), endTask: vi.fn(), removeTask: vi.fn(async (_task: string, _removed: RemovedTask, _isAsTold: () => Promise<boolean>): Promise<Removal> => 'gone'), takeOff: vi.fn(), state: { refusal: null }, stoppedByEnding: vi.fn(async () => 'agent'), copy: vi.fn(async (_text: string) => true) }));

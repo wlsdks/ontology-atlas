@@ -187,7 +187,14 @@ pub(super) fn without_ticket(present: &Present) -> Vec<BranchWithoutTicket> {
 type OfTicket = (Vec<Scope>, Option<Arc<Vec<Changed>>>);
 
 impl Listed {
-    fn told(self, reads: &Reads, map: Option<&AskedMap>) -> TicketsListOutput {
+    fn told(mut self, reads: &Reads, map: Option<&AskedMap>) -> TicketsListOutput {
+        let tickets = self.rows.iter().filter_map(|(_, read, _)| read.ticket());
+        let names = reads.names_for(map, tickets);
+        for (_, read, _) in &mut self.rows {
+            if let Some(ticket) = read.ticket_mut() {
+                names.follow(ticket);
+            }
+        }
         let changed: Vec<OfTicket> = self
             .rows
             .iter()

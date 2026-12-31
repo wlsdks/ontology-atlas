@@ -7,6 +7,7 @@
     reason = "the repositories are made by the plain Git, and the files are looked at as a person would"
 )]
 
+mod follows_a_rename;
 mod git_cases;
 mod kept_by_hand;
 mod left_lines;

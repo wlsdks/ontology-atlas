@@ -11,6 +11,14 @@ const FILLED_SKIN =
 const QUIET_SKIN =
   "border-[color:var(--map-panel-action-border)] bg-[color:var(--map-panel-action-surface)] text-[color:var(--map-panel-text-secondary)] hover:border-[color:var(--map-panel-domain-border-hover)] hover:bg-[color:var(--map-panel-row-hover)] hover:text-[color:var(--map-panel-text-primary)]";
 
+/** A way on that stands beside the actions and is none of them. */
+export const quietStepClass = (more = "") =>
+  controlClass({
+    shape: "chip",
+    size: "md",
+    className: `shrink-0 border-transparent px-2 text-[color:var(--map-panel-text-secondary)] hover:bg-[color:var(--map-panel-row-hover)] hover:text-[color:var(--map-panel-text-primary)] ${more}`,
+  });
+
 /**
  * A panel action chip: filled only for the one emphasised control, quiet everywhere else. `row`
  * is the label-type chip raised to the panel's 28px row, which is also its pressable floor.
@@ -30,12 +38,15 @@ export function panelActionClass(filled: boolean, size: "row" | "md" = "md"): st
  */
 export function PanelFooter({
   labels,
+  before = null,
   onAskAgent,
   menus,
   documentAction,
   onOpenFullDetail,
 }: {
   labels: OntologyMapDetailPanelLabels;
+  /** Stands at the left end, over no width of its own, so it moves nothing as it comes. */
+  before?: ReactNode;
   /** Present only where an agent panel exists; the panel covers the map's own agent tile. */
   onAskAgent?: () => void;
   menus: ReactNode;
@@ -50,6 +61,7 @@ export function PanelFooter({
       data-testid="map-detail-panel-footer"
       className="flex shrink-0 flex-wrap items-center gap-1.5 rounded-b-[var(--map-panel-radius)] border-t border-[color:var(--map-panel-border)] bg-[color:var(--map-panel-surface)] px-[var(--map-panel-pad)] py-2.5"
     >
+      {before}
       <span className="ml-auto flex shrink-0 items-center gap-1.5">
       {onAskAgent && labels.actionAskAgent ? (
         <button
@@ -79,12 +91,7 @@ export function PanelFooter({
           type="button"
           onClick={onOpenFullDetail}
           data-testid="map-detail-panel-open-full-detail"
-          className={controlClass({
-            shape: "chip",
-            size: "md",
-            className:
-              "shrink-0 border-transparent px-2 text-[color:var(--map-panel-text-secondary)] hover:bg-[color:var(--map-panel-row-hover)] hover:text-[color:var(--map-panel-text-primary)]",
-          })}
+          className={quietStepClass()}
         >
           {labels.openFullDetail}
         </button>

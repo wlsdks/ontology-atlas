@@ -45,6 +45,19 @@ same in the list and at the head of the opened ticket. Nobody sets it.
   whether anything changed and reads again only then. A row that moves is seen to
   move; the ticket that is open stays open wherever it goes.
 - **Find** searches every ticket of the repository, old ones too, by its words.
+- **The tickets about one concept.** A concept's panel on the map leads here
+  (`/tickets?place=<slug>`). The list then holds only the tickets about that concept,
+  finished ones too, in the usual groups, and the first one is open. A ticket is about a
+  concept when its scope, later additions included, names the concept, or names a path
+  that is its code, lies in it or holds it. A single folder at the top of the repository,
+  such as `src/`, counts only where it is that code or lies in it; a place that must not
+  change does not count. A concept is meant as it was where the ticket named it, whatever
+  has its name now, and one that is gone has no tickets. The same rule gives the panel its number and the Wiki its *From
+  tickets*. Where the search stands, the concept's name now leads back to the map and the
+  cross brings the whole list back beside the ticket that is open. **Tickets** in the rail
+  always opens the whole list. Where the page has room for the list or a ticket alone, the
+  list stands first until one is chosen, and the button that brings it back says **This
+  concept's tickets** with their number. A read that fails is said there and tried again.
 - At its foot stand **Work without a ticket** and **Left again and again**, each
   with its number, and neither where there is nothing.
 - `↑` and `↓` walk the rows, `Enter` opens one, `Esc` ends the search.
@@ -67,9 +80,13 @@ ticket to ticket, past one that does not have it.
   and is no broken promise. The body has a row for each place that changed: how many files,
   and the lines added and removed. Places outside the scope come first, marked *Not in
   the plan*. The pointer or the focus on a row names one of its files, and a press shows all of them.
+  Under the files of a concept the map has, **Show on the map** opens it there.
   Places without a change share one line. Where the scope names nothing, or names a
   concept the map does not have, nothing is called outside: those files stand under
-  *Files not compared with the scope*. While the work is open a seam joins the
+  *Files not compared with the scope*. A concept that was renamed, got another kind or was
+  merged since stands under the name it has on the map now, here, in the list and in a search, which finds it by either name.
+  One that is gone while another concept has its name keeps the written name, marked as not on the map, and links to nothing.
+  While the work is open a seam joins the
   halves; one that merges while it is open tears once. Where the page is under 720 px
   wide the stub stands over the places.
 - **Checked since the last edit**, under the paper while the agent works, holds each kind of
