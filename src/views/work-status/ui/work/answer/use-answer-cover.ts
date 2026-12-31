@@ -71,8 +71,8 @@ export interface Below {
   come: number;
 }
 
-/** How much of what is asked stands below what is in sight. */
-export function useBelow(box: RefObject<HTMLElement | null>, drawn: unknown, space: number): Below {
+/** How much of what is asked stands below what is in sight. `drawn` is another where another text came in. */
+export function useBelow(box: RefObject<HTMLElement | null>, drawn: string, space: number): Below {
   const [below, setBelow] = useState<Below>({ px: 0, gone: 0, come: 0 });
   useLayoutEffect(() => {
     const element = box.current;
@@ -87,9 +87,15 @@ export function useBelow(box: RefObject<HTMLElement | null>, drawn: unknown, spa
       const [gone, come] = [under('removed'), under('added')];
       setBelow((before) => (before.px === px && before.gone === gone && before.come === come ? before : { px, gone, come }));
     };
+    // A run can be folded, or a notice come in under it, in a card that keeps its size.
+    const observer = new ResizeObserver(look);
+    for (const part of [element, ...element.children]) observer.observe(part);
     element.addEventListener('scroll', look, { passive: true });
     look();
-    return () => element.removeEventListener('scroll', look);
+    return () => {
+      observer.disconnect();
+      element.removeEventListener('scroll', look);
+    };
   }, [box, drawn, space]);
   return below;
 }

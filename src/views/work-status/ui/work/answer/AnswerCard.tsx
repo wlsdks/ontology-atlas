@@ -63,11 +63,12 @@ export function AnswerCard({ ask, draft = NO_DRAFT, press, at, count, terminal, 
   /** Rows with a ground of their own reach from the head to the foot. */
   const isBanded = (what.kind === 'edit' || (what.kind === 'write' && Boolean(effect?.rows?.length))) && what.others.length === 0;
   const space = isBanded ? 0 : CODE_SPACE;
+  const drawn = `${id} ${file?.is === 'read' ? file.turn : file?.is}`;
   const cover = useAnswerCover(terminal, { text, head, body, foot }, isCode, space);
-  const below = useBelow(text, cover, space);
+  const below = useBelow(text, drawn, space);
   const isCut = cover?.isCut ?? false;
   const goesOn = isCut && below.px > SEEN_TO_THE_END_PX;
-  const guard = useAnswerGuard(`${id} ${cover?.height} ${file?.is === 'read' ? file.turn : file?.is}`);
+  const guard = useAnswerGuard(`${drawn} ${cover?.height}`);
   const [checks, setChecks] = useState(false);
   const [hasChanged, setHasChanged] = useState(false);
   /** An Allow counts for what the person saw: a file that was changed since is shown first. */
