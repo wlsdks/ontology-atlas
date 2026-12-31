@@ -263,6 +263,7 @@
     "excludes": "扱わないこと"
   },
   "fact": {
+    "project": "プロジェクト",
     "task": "任せた作業",
     "branch": "ブランチ",
     "folder": "フォルダー",
