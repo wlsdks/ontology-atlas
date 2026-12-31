@@ -221,6 +221,8 @@ fn a_former_cite_of_the_whole_repository_holds_all_of_it() {
     assert_eq!(led_to(&shop.outside()), [""; 0]);
 }
 
+/// Windows allows no such name.
+#[cfg(not(windows))]
 #[test]
 fn a_note_whose_name_git_puts_in_quotes_is_read_too() {
     let shop = Shop::with_background();
