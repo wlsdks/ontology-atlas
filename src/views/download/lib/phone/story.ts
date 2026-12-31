@@ -30,7 +30,7 @@ export interface Flight {
 }
 
 const PRINTED_AT = 0.33;
-const BURNS = [0.35, 0.56] as const;
+const BURNS = [0.34, 0.5] as const;
 const FLIES = [0.62, 0.92] as const;
 const WORDS_MOVE = 24;
 

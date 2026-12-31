@@ -27,9 +27,11 @@ on the glass keeps hold of the cards (`ui/phone/follow-scroll.ts`).
 ## What it saved
 
 Steps of 4 px on a page 659 px high, computed: 75 of 217 without movement before, 0 after. In the
-iPhone 17 simulator's Safari, on an Apple Silicon Mac, two runs each: the longest frame of the
-flight 50 and 51 ms before, 19 and 23 ms after; pictures drawn a frame while printing 589 at most
-before, 73 after; processor time of the drawing process 1.45 s before, 1.01 s after, in 10.5 s.
+iPhone 17 simulator's Safari, on an Apple Silicon Mac, two runs each on the same day: the longest
+frame of the flight 47 and 52 ms before, 23 and 25 ms after; pictures drawn a frame while printing
+589 at most before, 73 after; processor time of the drawing process 1.42 and 1.45 s before, 0.90 and
+0.92 s after, in 10.5 s. The page's own process took about as long as before (0.95 and 1.01 s). One
+frame of 38 to 46 ms while the slip prints stayed in both runs after, and in one of two before.
 
 ## What we compared it with
 

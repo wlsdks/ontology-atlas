@@ -50,6 +50,8 @@
 }
 
 .shown img {
+  /* It shows a button and must not look like one to press here. */
+  filter: brightness(0.84);
   width: 100%;
   height: 100%;
   border-radius: inherit;
@@ -61,7 +63,6 @@
   /* No larger than its letters need. */
   .shown {
     max-width: 440px;
-    margin-inline: auto;
   }
 
   .steps li > span {
@@ -97,9 +98,9 @@
     position: absolute;
     z-index: -1;
     top: 50%;
-    right: -180px;
-    width: 840px;
-    height: 760px;
+    right: -150px;
+    width: 660px;
+    height: 600px;
     translate: 0 -50%;
     background: radial-gradient(closest-side, var(--light), var(--light-far) 38%, var(--light-edge) 70%, transparent);
     content: '';
@@ -109,7 +110,7 @@
 
 @media (width >= 1100px) {
   .next {
-    grid-template-columns: 468px 460px;
+    grid-template-columns: 468px 360px;
     justify-content: space-between;
     column-gap: 0;
   }

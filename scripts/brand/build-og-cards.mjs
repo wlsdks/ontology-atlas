@@ -90,7 +90,7 @@ const DRAWN = `
   #card.overview .report { position: absolute; z-index: 3; left: 560px; top: 212px; width: 580px; height: 418px; overflow: hidden; border-radius: 16px; background: #363534; box-shadow: 0 0 0 1px rgba(255,255,255,.14), 0 30px 50px -10px #000, 0 0 70px rgba(0,0,0,.7); }
   #card.overview .report img { display: block; width: 100%; }
   #card.overview .report::after { position: absolute; inset: 0; background: radial-gradient(70% 34% at 50% 34%, rgba(255,186,84,.42), rgba(255,170,60,.18) 55%, transparent); mix-blend-mode: screen; content: ''; }
-  #card.overview .floor { --solid: 52%; height: 212px; }
+  #card.overview .floor { --solid: 44%; height: 212px; }
 `;
 
 const messagesOf = (locale, name) => JSON.parse(readFileSync(join(ROOT, 'messages', locale, `${name}.json`), 'utf8'));
