@@ -12,6 +12,7 @@ export interface TaskEndsParts {
 /** What came of each task, by task. One for the page: asked when told to, one question at a time. */
 export function createTaskEnds({ ask, settle }: TaskEndsParts) {
   let told: TaskEnds = new Map();
+  let isTold = false;
   let isAsking = false;
   let isWanted = false;
   /** By end: an answer that was asked for before a press tells of it no more than the disk had then. */
@@ -31,7 +32,9 @@ export function createTaskEnds({ ask, settle }: TaskEndsParts) {
       while (isWanted) {
         isWanted = false;
         const reply = await ask();
-        if (reply.kind === 'ok') take(reply.value.ends);
+        if (reply.kind !== 'ok') continue;
+        isTold = true;
+        take(reply.value.ends);
       }
     } finally {
       isAsking = false;
@@ -40,6 +43,7 @@ export function createTaskEnds({ ask, settle }: TaskEndsParts) {
 
   return {
     read: () => told,
+    isTold: () => isTold,
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => void listeners.delete(listener);

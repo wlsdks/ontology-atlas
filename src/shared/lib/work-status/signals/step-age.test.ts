@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stepAgeOf } from './step-age';
+import { roundAgeOf, stepAgeOf } from './step-age';
 
 const START = 1_795_300_000_000;
 const S = 1000;
@@ -43,4 +43,15 @@ describe('stepAgeOf', () => {
   it('reads a start after now as zero', () => {
     expect(stepAgeOf(START + S, START, 'active').text).toEqual({ key: 'age.seconds', values: { seconds: 0 } });
   });
+});
+
+it('says about how long ago in one unit, up to days', () => {
+  const at = (minutes: number) => roundAgeOf(START, START + minutes * MIN);
+  expect(at(0.9)).toBeNull();
+  expect([at(59), at(119), at(24 * 60 - 1), at(49 * 60)]).toEqual([
+    { key: 'age.minutes', values: { minutes: 59 } },
+    { key: 'age.hours', values: { hours: 1, minutes: 0 } },
+    { key: 'age.hours', values: { hours: 23, minutes: 0 } },
+    { key: 'age.days', values: { days: 2 } },
+  ]);
 });

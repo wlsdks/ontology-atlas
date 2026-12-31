@@ -13,6 +13,8 @@ import { cameInRow } from '../row-line';
 import type { TaskSpell } from '../TaskState';
 import { isFolderAway } from '../use-place-words';
 import { useTaskEnds } from '../use-task-ends';
+import { restOfRow } from './rests/rest-of-row';
+import { useTasksThatRun } from './rests/use-tasks-that-run';
 
 export type Standings = Readonly<Record<string, AgentStanding>>;
 
@@ -27,6 +29,7 @@ export function useStandings(rows: readonly WorkRow[]): Standings {
 export interface RowStandingsParts {
   monitor: Monitor;
   state: DeskState;
+  rows: readonly WorkRow[];
   standings: Standings;
   spellOf: (row: WorkRow) => TaskSpell;
   /** The open task, and what its conversation says of it. */
@@ -34,7 +37,8 @@ export interface RowStandingsParts {
 }
 
 /** What each row says of its agent: how it stands, whether it waits for the person, and what came of it. */
-export function useRowStandings({ monitor: { sessionsReadAtMs, nowMs }, state, standings, spellOf, open }: RowStandingsParts) {
+export function useRowStandings({ monitor, state, rows, standings, spellOf, open }: RowStandingsParts) {
+  const { sessionsReadAtMs, nowMs } = monitor;
   const asks = useSyncExternalStore(pageAsks.subscribe, () => pageAsks.read().asks);
   const standsOf = (row: WorkRow): RowStanding | null => {
     if (row.kind !== 'task' || isFolderAway(row.task)) return null;
@@ -48,21 +52,32 @@ export function useRowStandings({ monitor: { sessionsReadAtMs, nowMs }, state, s
     const heard = standsOf(row);
     return waitsForPerson(row.session) && (heard === null || asksSinceDone(heard, true, sessionsReadAtMs, nowMs));
   };
-  const { ends, settle } = useTaskEnds(state.tasks ?? [], standings);
+  /** By any account: its stream, Monitor or a question it asked. */
+  const waits = (row: WorkRow) => standsOf(row)?.is === 'waits' || waitsForPerson(row.session) || isAsked(row);
+  const { ends, settle, isTold: areEndsTold } = useTaskEnds(state.tasks ?? [], standings);
   const cameOf = (row: WorkRow) => {
     if (row.kind !== 'task') return null;
     const heard = standsOf(row);
     const stands = asksSinceDone(heard, waitsForPerson(row.session), sessionsReadAtMs, nowMs) ? null : heard;
-    const waits = stands ? stands.is === 'waits' : waitsForPerson(row.session) || isAsked(row);
-    return cameInRow(row.task, ends.get(row.key), { session: row.session, spell: spellOf(row), stands, waits, isStopping: state.stopping.has(row.key) });
+    const isWaiting = stands ? stands.is === 'waits' : waitsForPerson(row.session) || isAsked(row);
+    return cameInRow(row.task, ends.get(row.key), { session: row.session, spell: spellOf(row), stands, waits: isWaiting, isStopping: state.stopping.has(row.key) });
+  };
+  const thatRun = useTasksThatRun(rows, monitor);
+  const restOf = (row: WorkRow) => {
+    if (row.kind !== 'task') return null;
+    const isBusy = thatRun.has(row.key) || state.stopping.has(row.key) || state.removing.has(row.key) || waits(row);
+    return restOfRow({ task: row.task, session: row.session, spell: spellOf(row), stands: standsOf(row), came: cameOf(row), end: ends.get(row.key), seenGoneAtMs: state.endedAtMs[row.key] ?? null, isBusy });
   };
   return {
     asks,
     standsOf,
-    /** By any account: its stream, Monitor or a question it asked. */
-    waits: (row: WorkRow) => standsOf(row)?.is === 'waits' || waitsForPerson(row.session) || isAsked(row),
+    waits,
     asksInTerminal,
     cameOf,
+    /** How its task rests, for the line that holds those; `null` for one that does not. */
+    restOf,
+    /** What came of the tasks was told since Atlas opened. */
+    areEndsTold,
     ends,
     settle,
   };
