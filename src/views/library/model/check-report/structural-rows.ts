@@ -1,3 +1,4 @@
+import { groupedBy } from "@/shared/lib/grouped-by";
 import type { useTranslations } from "use-intl";
 
 import {
@@ -21,7 +22,7 @@ export interface StructuralRow {
 
 /** A page without its frontmatter lacks every required line, which is one thing to repair: one row names them all. */
 function withMissingLinesOfAPageTogether(rows: readonly WikiReportRow[]): WikiReportRow[] {
-  const fieldsByPage = Map.groupBy(rows.filter((row) => row.detail?.key === "missing-field"), (row) => row.page);
+  const fieldsByPage = groupedBy(rows.filter((row) => row.detail?.key === "missing-field"), (row) => row.page);
   return rows.flatMap((row) => {
     if (row.detail?.key !== "missing-field") return [row];
     const ofPage = fieldsByPage.get(row.page)!;
