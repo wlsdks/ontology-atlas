@@ -7,8 +7,17 @@ use agents_at_work::lock::{parse_lock_reason, process_start};
 use git_calls::worktree_places::{common_dir, modified, read_admin_file};
 
 /// Files whose modified time moves when a worktree commits, switches branch, or is locked.
-const PER_WORKTREE_FILES: &[&str] = &["HEAD", "locked", "logs/HEAD"];
-const REPOSITORY_FILES: &[&str] = &["HEAD", "config", "logs/HEAD", "packed-refs", "worktrees"];
+const PER_WORKTREE_FILES: &[&str] = &["HEAD", "locked", "logs/HEAD", REFTABLE];
+const REPOSITORY_FILES: &[&str] = &[
+    "HEAD",
+    "config",
+    "logs/HEAD",
+    "packed-refs",
+    REFTABLE,
+    "worktrees",
+];
+/// What every move of a reference writes in a repository that keeps them in this format.
+const REFTABLE: &str = "reftable/tables.list";
 /// A merge landed by `git fetch origin main:main` moves only the base's loose ref, and a plain
 /// fetch only `origin/<base>`'s.
 const REMOTE_HEAD_PREFIX: &str = "ref: refs/remotes/origin/";
@@ -93,7 +102,7 @@ fn base_branches(common: &Path) -> Vec<String> {
     remote_head
         .into_iter()
         .chain(
-            git_calls::base_line::BASE_CANDIDATES
+            git_calls::base_line::USUAL_NAMES
                 .iter()
                 .map(ToString::to_string),
         )

@@ -193,6 +193,14 @@ impl Page {
         title.unwrap_or_default().trim().to_string()
     }
 
+    pub(crate) fn set_title(&mut self, title: &str) {
+        let ending = self.ending;
+        let at = (self.body()..self.lines.len()).find(|at| self.line(*at).starts_with("# "));
+        if let Some(line) = at.and_then(|at| self.lines.get_mut(at)) {
+            *line = format!("# {title}{ending}");
+        }
+    }
+
     fn headings(&self) -> impl Iterator<Item = (usize, &str)> {
         (self.body()..self.lines.len())
             .filter_map(|at| Some((at, self.line(at).strip_prefix("## ")?.trim())))

@@ -350,7 +350,8 @@ reads from the plain story down to the raw commits.
   and under a shortened list where it is narrower. Close, Escape or pressing
   the row again closes it and returns focus to the row. A
   change's GitHub link (Read #N on GitHub) appears only when the repository has exactly one
-  github.com remote. Reading the commit opens it in Originals; going back
+  github.com remote. Reading the commit opens it in Originals, where **See this commit in Git** leads on
+  if the repository read is the one around the open folder; going back
   returns focus to that row with the same group and change selected.
 
 A read cut short by the change or size limit says how many of the newest
@@ -386,7 +387,7 @@ are not counted, and zero and unknown both show the plain tab, because this comp
 - **Back one look.** The arrows go to the look before and return. A period the person picks holds until the next visit, and
   reading a day or a week does not move the bookmark.
 - **The last fetch.** A line gives its age, also above a full list, since anything merged later is not on this computer; it
-  opens Git when the folder lies in the repository read. Without a remote there is no line. Merged never fetches.
+  opens Git when the open folder lies in the repository read, or in another worktree of it. Without a remote there is no line. Merged never fetches.
 - **Nothing new** is one sentence with **See the last changes again**, which opens the last list that held something, or
   **Go to the latest changes** where there was none. Last work follows directly.
 - **A commit that left the branch**, as after a forced push, or lies outside a shallow clone: a sentence says which, and the

@@ -122,7 +122,7 @@ describe('CleanupDialog', () => {
     expect(screen.getByTestId('cleanup-rows')).toHaveTextContent('Changed after Atlas checked it');
     const groups = screen.getByTestId('cleanup-kept');
     expect(groups.querySelectorAll('[data-kept-group]')).toHaveLength(3);
-    expect(groups).toHaveTextContent('In integration/lens, which is not in origin/main yet2');
+    expect(groups).toHaveTextContent('In integration/lens, and not found in origin/main2');
     expect(groups).toHaveTextContent('A terminal is open in its folder. Close it, then clean up again.');
     expect(groups).toHaveTextContent('Git ignores files here that your main checkout does not have: notes.');
     expect(screen.getByTestId('cleanup-put-back')).toBeInTheDocument();

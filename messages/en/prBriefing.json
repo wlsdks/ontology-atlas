@@ -39,6 +39,7 @@
   "publicChoice": "Public GitHub",
   "commitPrepare": "Prepare a commit summary",
   "filesTab": "Files",
+  "commitInGit": "See this commit in Git",
   "filesFromCommit": "View files touched by this commit",
   "commitFilesHeading": "Files: this commit · Comparison: whole selected period",
   "filesFromPr": "View every file touched in this period",

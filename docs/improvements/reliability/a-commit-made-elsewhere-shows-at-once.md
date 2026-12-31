@@ -25,6 +25,12 @@ files. It opens none of them. When they changed and then stayed the same for one
 Git again. An automation that checks the map also has Git looked at again when it starts. The code is
 in `src-tauri/crates/vault-screens/src/open_vault/history_stamp.rs` and `TauriVaultHistoryBridge.tsx`.
 
+Work keeps its own list of worktrees and has a stamp of its own for it, which already read more files.
+Since 2026-12-31 that stamp also reads `reftable/tables.list`. In a repository of Git's newer
+reference format a commit writes no other file the stamp looks at, so Work showed it only once the
+held list ran out, after up to 60 seconds. A test commits in such a repository, in the main checkout
+and in a linked worktree, and fails without that file. How long it takes in the app was not measured.
+
 ## What it saved
 
 In the built app, with a project of 128 notes, two commits showed 2.1 and 3.0 seconds after they were
@@ -50,4 +56,4 @@ Using the app beside a terminal, and our own reading of what Git writes.
 
 ## Commits or pull requests
 
-Branch `fix/commits-seen-at-once`.
+Branch `fix/commits-seen-at-once`; for Work's list, `fix/one-worktree-lookup`.

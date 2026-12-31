@@ -25,7 +25,7 @@ fn look(shop: &Shop, of: u32) {
     }
     let facts = GitFacts {
         commit: made,
-        landed: now.landed(&standing, &[]).expect("main is read"),
+        landed: now.landed(&standing, &[]).expect("main is read").known(),
         base: None,
     };
     let number = standing.number;

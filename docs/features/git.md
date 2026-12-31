@@ -219,7 +219,8 @@ less often.
   History; the next one opens what was left. The address names every place:
   `?tab=changes`, `history`, `github` or `ontology`, and `?at=branch:<name>`, `remote:`,
   `tag:`, `stash:<commit>` or `worktree:<folder>`. `?commit=<hash>` alone opens
-  History, and an address that names something gone falls back to a plain arrival.
+  History, and an address that names something gone falls back to a plain arrival; of a commit
+  this repository does not hold, a line over the list says so.
   History stays lit while the checked-out branch's own commits are open.
 - **Branches**, each once, with the time of its last commit:
   1. those with an agent, two lines high: waiting for the person, then working, then

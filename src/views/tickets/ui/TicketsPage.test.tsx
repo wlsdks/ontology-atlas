@@ -7,7 +7,8 @@ import en from '../../../../messages/en.json';
 import ja from '../../../../messages/ja.json';
 import ko from '../../../../messages/ko.json';
 import zh from '../../../../messages/zh.json';
-import type { LeftGroup, LeftInTicket, OpenedTicket, TicketRow, TicketsRuleOutput, TicketsUnread } from '@/shared/contract/tickets';
+import type { BranchWithoutTicket, LeftGroup, LeftInTicket, OpenedTicket, TicketRow, TicketsRuleOutput, TicketsUnread } from '@/shared/contract/tickets';
+import { ticketToStart } from '@/shared/lib/started-work/ticket-to-start';
 import { clearArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory-store';
 import { ticketsSearch } from '@/shared/lib/navigation/screen-searches';
 import { ToastProvider } from '@/shared/ui/toast/toast';
@@ -22,8 +23,8 @@ import { TicketsPage } from './TicketsPage';
 const invoke = vi.hoisted(() => ({ now: (_command: string, _input?: unknown): Promise<unknown> => Promise.reject(new Error('nothing answers')) }));
 vi.mock('@tauri-apps/api/core', async (original) => ({ ...(await original<object>()), invoke: (command: string, input?: unknown) => invoke.now(command, input), isTauri: () => true, Channel: class { onmessage = () => {}; } }));
 
-const repository = vi.hoisted(() => ({ root: '/shop' }));
-vi.mock('@/features/harness-report', async (original) => ({ ...(await original<object>()), useCodeRepository: () => ({ root: repository.root, goneProject: null, attempt: 0, readAgain: () => undefined }) }));
+const repository = vi.hoisted(() => ({ root: '/shop', isShownInGit: true }));
+vi.mock('@/features/harness-report', async (original) => ({ ...(await original<object>()), useCodeRepository: () => ({ root: repository.root, isShownInGit: repository.isShownInGit, goneProject: null, attempt: 0, readAgain: () => undefined }) }));
 
 const LANGUAGES = { en, ja, ko, zh };
 const RULE: Extract<TicketsRuleOutput, { kind: 'read' }> = { kind: 'read', files: ['AGENTS.md'], havingIt: [], isNew: false, text: 'Write a ticket first.', seen: 'x' };
@@ -31,22 +32,23 @@ const closed = { kind: 'closed', closedAt: '2026-12-28T05:52:00.000Z', left: 0 }
 
 /** Goes on from test to test, so that no answer of an earlier one still stands. */
 let stamp = 0;
-const asked = { settled: [] as string[], opened: [] as string[] };
+const asked = { settled: [] as string[], opened: [] as string[], written: [] as unknown[] };
 
 /** One repository's tickets as Rust keeps them: a removed one is gone from the list until it is put back. */
-function shop(rows: TicketRow[], { rule = RULE, unread = null, opened = {}, groups = [], older = [], settles = true, written = Promise.resolve() }: { rule?: TicketsRuleOutput; unread?: TicketsUnread | null; opened?: Partial<OpenedTicket>; groups?: LeftGroup[]; /** Finished ones the list leaves out. */ older?: TicketRow[]; settles?: boolean; /** Until this, a ticket is still being written. */ written?: Promise<void> } = {}) {
+function shop(rows: TicketRow[], { rule = RULE, unread = null, opened = {}, groups = [], older = [], settles = true, written = Promise.resolve(), withoutTicket = [] }: { withoutTicket?: BranchWithoutTicket[]; rule?: TicketsRuleOutput; unread?: TicketsUnread | null; opened?: Partial<OpenedTicket>; groups?: LeftGroup[]; /** Finished ones the list leaves out. */ older?: TicketRow[]; settles?: boolean; /** Until this, a ticket is still being written. */ written?: Promise<void> } = {}) {
   stamp += 1;
   const removed = new Set<string>();
   const listed = () => rows.filter(({ number }) => !removed.has(number));
   invoke.now = invokeOf({
     tickets_stamp: () => ({ stamp: `${stamp}` }),
-    tickets_list: () => (unread ? { kind: 'unread', why: unread } : { kind: 'read', rows: listed().map((row) => ({ kind: 'ticket', row })), keeps: { groups }, withoutTicket: [], older: older.length, isStillReading: false, map: 'not-asked', stamp: `${stamp}` }),
+    tickets_list: () => (unread ? { kind: 'unread', why: unread } : { kind: 'read', rows: listed().map((row) => ({ kind: 'ticket', row })), keeps: { groups }, withoutTicket, older: older.length, isStillReading: false, map: 'not-asked', stamp: `${stamp}` }),
     ticket_open: ({ number }) => {
       asked.opened.push(number);
       const row = [...listed(), ...older].find((each) => each.number === number);
       return row ? { kind: 'open', ticket: openedOf({ row, asked: row.title, ...opened }) } : { kind: 'gone' };
     },
     tickets_rule: () => rule,
+    work_without_ticket: () => ({ kind: 'read', map: 'not-asked', work: withoutTicket.map((of) => ({ of, places: [] })) }),
     ticket_remove: {
       offer: ({ number, how }) => {
         if (how === 'remove') removed.add(number);
@@ -64,7 +66,10 @@ function shop(rows: TicketRow[], { rule = RULE, unread = null, opened = {}, grou
       press: () => [{ kind: 'done', did: { notSettled: settles ? [] : [{ ticket: 'T-1', line: 'L1', why: 'not-saved' }] } }],
     },
     ticket_write: {
-      offer: () => ({ shown: null }),
+      offer: (input) => {
+        asked.written.push(input);
+        return { shown: null };
+      },
       press: async () => {
         await written;
         return [{ kind: 'done', did: { number: 'T-9', notSettled: [] } }];
@@ -90,8 +95,10 @@ const openFolder = (path: string, files: FixedVault['agentConfigStatus']): Fixed
 
 beforeEach(() => {
   repository.root = '/shop';
+  repository.isShownInGit = true;
   asked.settled = [];
   asked.opened = [];
+  asked.written = [];
   clearArrivalMemory();
   // A notice outlives the page that gave it, also from test to test.
   toast.dismiss();
@@ -117,6 +124,42 @@ describe('a ticket its agent closed and main does not have', () => {
     expect(screen.getByTestId('ticket-now').dataset.now).toBe('stands');
     expect(screen.getByTestId('ticket-paper').textContent).toContain(ko.tickets.resultsNever);
   });
+});
+
+it('hands a ticket nobody took to Work, by its number and its repository', async () => {
+  shop([rowOf('T-4', { state: 'not-taken', agentNow: 'not-known', beganAt: null, branch: null })]);
+  const { router } = await show('/ko/tickets/?ticket=T-4');
+  fireEvent.click(await screen.findByRole('link', { name: ko.tickets.notTaken.start }));
+  await waitFor(() => expect(router.state.location.pathname).toBe('/ko/work-status/'));
+  expect(ticketToStart.take()).toEqual({ number: 'T-4', title: rowOf('T-4').title, repository: '/shop' });
+});
+
+it('writes a ticket for a branch that has none, with words of its own', async () => {
+  const pay: BranchWithoutTicket = { branch: 'fix/pay', folder: '/shop-worktrees/pay', task: null, lastCommitAt: '2026-12-28T05:52:00.000Z' };
+  shop([rowOf('T-5')], { withoutTicket: [pay] });
+  const { router } = await show('/ko/tickets/?view=new');
+  fireEvent.change(await screen.findByTestId('ticket-new-asked'), { target: { value: 'another thing' } });
+  await act(() => router.navigate({ to: '/ko/tickets/', search: { view: 'without-ticket' } } as never));
+  fireEvent.click(await screen.findByTestId('work-without-ticket-write'));
+  expect((await screen.findByTestId('ticket-new-of')).textContent).toContain('fix/pay');
+  const words = screen.getByTestId<HTMLTextAreaElement>('ticket-new-asked');
+  expect(words.value).toBe('');
+  fireEvent.change(words, { target: { value: 'pay in parts' } });
+  fireEvent.click(screen.getByTestId('ticket-new-make'));
+  await waitFor(() => expect(asked.written).toEqual([{ repositoryPath: '/shop', asked: 'pay in parts', from: [], worktree: '/shop-worktrees/pay' }]));
+  await waitFor(() => expect(router.state.location.search).toMatchObject({ ticket: 'T-9' }));
+});
+
+it('keeps the words and says so where the branch got its ticket while the person wrote', async () => {
+  shop([rowOf('T-5', { branch: 'fix/pay' })], { withoutTicket: [] });
+  const { router } = await show('/ko/tickets/?view=new&about=fix/pay');
+  expect((await screen.findByRole('alert')).textContent).toContain('T-5');
+  fireEvent.change(screen.getByTestId('ticket-new-asked'), { target: { value: 'pay in parts' } });
+  expect(screen.getByTestId('ticket-new-make')).toBeDisabled();
+  fireEvent.click(screen.getByTestId('ticket-new-open-it'));
+  await waitFor(() => expect(router.state.location.search).toMatchObject({ ticket: 'T-5' }));
+  await act(() => router.navigate({ to: '/ko/tickets/', search: { view: 'new', about: 'fix/pay' } } as never));
+  expect((await screen.findByTestId<HTMLTextAreaElement>('ticket-new-asked')).value).toBe('pay in parts');
 });
 
 describe('Undo of a removed ticket', () => {
@@ -177,6 +220,22 @@ describe('a left line that became a ticket', () => {
     await show('/ko/tickets/?ticket=T-1');
     fireEvent.click(within(await settledLine()).getByRole('button', { name: ko.tickets.undo }));
     expect((await within(await settledLine()).findByRole('alert')).textContent).toBe(ko.tickets.leftFailed);
+  });
+});
+
+describe('the commits of a ticket', () => {
+  it.each([true, false])('lead to Git where it shows their repository, which is %s', async (isShownInGit) => {
+    repository.isShownInGit = isShownInGit;
+    const made = [{ commit: 'c'.repeat(40), subject: 'keep the cart', madeAt: '2026-12-28T05:30:00.000Z' }];
+    shop([rowOf('T-1', { state: 'merged', landedAt: '2026-12-28T06:00:00.000Z' })], { opened: { commits: { base: null, newest: made[0]!.commit, newestAt: made[0]!.madeAt, landed: 'd'.repeat(40), made } } });
+    await show('/ko/tickets/?ticket=T-1');
+    fireEvent.click(await screen.findByTestId('ticket-tab-history'));
+    const history = await screen.findByTestId('ticket-history');
+    expect(history.textContent).toContain('keep the cart');
+    expect(history.textContent).toContain('cccccccc');
+    expect(history.textContent).toContain('dddddddd');
+    expect(within(history).queryAllByRole('link')).toHaveLength(isShownInGit ? 2 : 0);
+    expect(screen.queryByTestId('ticket-see-changes') !== null).toBe(isShownInGit);
   });
 });
 

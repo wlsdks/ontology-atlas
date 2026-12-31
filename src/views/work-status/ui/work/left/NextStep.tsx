@@ -36,7 +36,7 @@ export function NextStep({ task, tree, base, isAtRest, turnEndedAt, isElsewhere,
   const wordsOfNotice = useNoticeWords();
   const asked = useSyncExternalStore(askedSteps.subscribe, askedSteps.read)[task.id];
   const [confirms, setConfirms] = useState<string | null>(null);
-  const guard = useAnswerGuard(confirms ?? '');
+  const { ref: pair, press } = useAnswerGuard(confirms ?? '');
   const card = useRef<HTMLElement>(null);
   const hadFocus = useRef(false);
   const isBusy = asked !== undefined && isUnderWay(asked, { turnEndedAtMs: turnEndedAt === null ? null : Date.parse(turnEndedAt), isAtRest, readAtMs: tree?.read.readAtMs ?? 0, nowMs });
@@ -90,9 +90,9 @@ export function NextStep({ task, tree, base, isAtRest, turnEndedAt, isElsewhere,
     const files = tree.read.committedCount;
     return (
       <Card ref={card} is={left.is} icon={<LEFT_ICON.beyond aria-hidden size={16} />} title={t('merge.asks', { base })} says={<>{t('merge.goesIn', { commits: left.count, files: files ?? 0, of: files === null ? 'commits' : 'both' })}<br />{t('merge.shared', { base })}</>}>
-        <div ref={guard.ref} className="grid grid-cols-2 gap-1.5">
+        <div ref={pair} className="grid grid-cols-2 gap-1.5">
           <Button variant="fill" size="sm" className={WIDE} data-testid="work-left-cancel" onClick={() => turnTo(null)}>{t('merge.cancel')}</Button>
-          <Button variant="primary" size="sm" className={WIDE} data-testid="work-left-confirm" {...guard.press(ask)}>{t('merge.go')}</Button>
+          <Button variant="primary" size="sm" className={WIDE} data-testid="work-left-confirm" {...press(ask)}>{t('merge.go')}</Button>
         </div>
       </Card>
     );

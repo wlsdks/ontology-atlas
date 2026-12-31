@@ -292,6 +292,8 @@ pub struct ProjectSourceBinding {
     pub root_path: String,
     pub kind: SourceKind,
     pub bound_at: String,
+    /// Whether the repository around the open folder holds it too; `false` where that cannot be told.
+    pub is_of_open_repository: bool,
     #[serde(skip)]
     #[cfg_attr(test, ts(skip))]
     receipt: Option<SourceReceipt>,
@@ -365,6 +367,7 @@ fn trusted_binding(value: &Value) -> Option<ProjectSourceBinding> {
         root_path: text("rootPath")?,
         kind: SourceKind::from_word(value.get("kind")?.as_str()?)?,
         bound_at: text("boundAt")?,
+        is_of_open_repository: false,
         receipt: None,
     };
     if let Some(stored) = value.get("receipt") {
@@ -409,6 +412,10 @@ pub fn read_project_source_bindings(
         .into_iter()
         .partition::<Vec<_>, _>(|binding| is_gone(Path::new(&binding.root_path)));
     read.bindings = there;
+    for binding in &mut read.bindings {
+        binding.is_of_open_repository =
+            confined_files::is_one_repository(vault, Path::new(&binding.root_path));
+    }
     read.gone = gone
         .into_iter()
         .map(|binding| GoneProjectSource {

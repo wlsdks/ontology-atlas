@@ -3,6 +3,7 @@ import { useLocale, useTranslations } from 'use-intl';
 import { ArrowLeft, CalendarDays, ChevronLeft, ChevronRight, FolderGit2, RefreshCw, Settings2 } from 'lucide-react';
 import type { VaultDoc } from '@/entities/docs-vault';
 import { useLocalVaultActions, useLocalVaultState, useReviewMark, useVaultSessionIdentityScope } from '@/entities/vault-session';
+import { useBoundCodeFolder } from '@/features/harness-report';
 import { projectSlugsOfDocs } from '@/features/project-source-binding';
 import type { SchedulesRunnerValue } from '@/features/library-rounds';
 import { cutHistories, useOpenFolderRoot } from '@/features/vault-ontology';
@@ -34,7 +35,7 @@ import { gitBriefingRepositories, gitChangeBriefing, gitSourceBriefing, type Bri
 import { briefingRange, groupSourceAreas, isOfConcept, localDate, movePeriod, NOT_LOOKED_AT, periodLabel, type BriefingPeriod } from '../model/briefing-model';
 import { findLatestChangeDay } from '../model/latest-change-day';
 import { timelineUnit } from '../model/digest-timeline';
-import { isRepositoryOf, sinceRange } from '../model/since-period';
+import { sinceRange } from '../model/since-period';
 import { useBriefing } from '../model/use-briefing';
 import { useLookKept } from '../model/use-look-kept';
 import { useMergedPeriod, type MergedPeriod } from '../model/use-merged-period';
@@ -221,6 +222,9 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
   const target = historyRead({ picked, vault: vaultPath, project: boundSlug, enclosing });
   const root = target?.root ?? null;
   const readProject = target?.project ?? '';
+  const { isOfOpenRepository } = useBoundCodeFolder();
+  /** Without a project's own code folder the repository read is the one around the open folder. */
+  const opensGit = !picked && (readProject === '' || isOfOpenRepository);
   const latestKey = JSON.stringify([root, readProject, today]);
   const latestDay = latest?.key === latestKey ? latest.day : undefined;
   const anchor = chosenAnchor ?? latestDay ?? today;
@@ -656,7 +660,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
       {view === 'digest' && !sourceMissing && !isDeciding && <div className={since ? 'space-y-2' : 'space-y-3'}>
         <h2 data-testid="change-digest-title" className={hasTabs ? 'sr-only' : 'text-title font-[var(--font-weight-strong)]'}>{t('digestTitle')}</h2>
         {periodBar}
-        {since && <SinceLines since={since} isEmpty={isNothingNew} opensGit={isRepositoryOf(since.look.sourceRoot, vaultPath)} />}
+        {since && <SinceLines since={since} isEmpty={isNothingNew} opensGit={since.look.isOfOpenRepository} />}
         {!byRelease && merged.isFirstVisit && <p role="status" data-testid="since-first" className="min-h-5 text-body text-[color:var(--color-text-tertiary)] [word-break:keep-all]">{isLookKept ? t('since.first') : null}</p>}
       </div>}
       {view === 'digest' && sourceMissing && <BriefingRepositoryStage vaultHandle={vault.handle ?? null} projectSlug={boundSlug || null} docs={docs} onConnected={refresh} ungrantedRoot={ungrantedRoot} newerGrants={status === 'sourceUngrantedNewer'} untrackedProject={ungrantedRoot ? null : untrackedProject} startGit={startGit} onChoose={() => void chooseRepository(ungrantedRoot)} onChooseOther={() => void chooseRepository()} />}
@@ -713,7 +717,7 @@ export function ChangeBriefingPage({ runner, addressedTab, addressedStep = NO_ST
         {data.status === 'partial' && section !== 'prs' && <div role="status" className="space-y-1 rounded-panel border border-[color:var(--color-border-soft)] p-[var(--card-pad)] text-[color:var(--color-status-warning)]">{isHistoryCut ? <p>{digestCopy('partialHistoryCut')}</p> : <><p>{t('partial')}</p><p className="text-body">{t('limit', { limit: data.limit })}</p></>}</div>}
         <div hidden={section !== 'prs'}><PublicPullInventory data={data} memory={scopeKey} onActivity={setPublicRead} onFiles={() => openOriginalFiles('prs')} /></div>
         {data.commits.length > 0 && <>
-          <div hidden={section !== 'commits' || commitExplain}><CommitInventory data={data} opened={openedCommit ?? null} backLabel={viewUnder === 'digest' ? digestCopy('backToSummary') : review('backToCommits')} onOpen={openChange} onBack={steps.leave} onFiles={() => openOriginalFiles('commit')} onExplain={() => { setCommitExplainStarted(true); setCommitExplain(true); changeMode('summary'); }} /></div>
+          <div hidden={section !== 'commits' || commitExplain}><CommitInventory data={data} opened={openedCommit ?? null} backLabel={viewUnder === 'digest' ? digestCopy('backToSummary') : review('backToCommits')} onOpen={openChange} opensGit={opensGit} onBack={steps.leave} onFiles={() => openOriginalFiles('commit')} onExplain={() => { setCommitExplainStarted(true); setCommitExplain(true); changeMode('summary'); }} /></div>
           {commitExplainStarted && <div hidden={section !== 'commits' || !commitExplain} className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-3"><Button variant="ghost" size="sm" onClick={() => setCommitExplain(false)}>{review('backToCommits')}</Button><SegmentedControl<'summary' | 'sources'> ariaLabel={git('readingModes')} value={explanationMode === 'sources' ? 'sources' : 'summary'} onChange={changeMode} options={[{ value: 'summary', label: git('summaryMode') }, { value: 'sources', label: git('sourcesMode') }]} /></div><BriefingNarrative key={scopeKey} data={data} clearedAt={clearedAt} period={range ? `${range.start} – ${range.end}` : ''} mode={explanationMode} onMode={changeMode} repository={repository} setRepository={setRepository} onReadCode={openCode} coverageSeat={section === 'commits' && commitExplain ? coverageSeat : null} commitOnly onActivity={setCommitActivity} /></div>}
           {(mixedStarted || section === 'mixed') && <div hidden={section !== 'mixed'} className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">

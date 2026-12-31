@@ -83,7 +83,7 @@ function OpenLine({ ticket, line, root, onSeeAll, pressRef, onSettled }: { ticke
   const press = async (act: 'settle' | 'write') => {
     setDoing(act);
     setFailure(null);
-    const written = act === 'write' ? await writeTicket(root, line.text, at) : null;
+    const written = act === 'write' ? await writeTicket(root, line.text, { from: at }) : null;
     const standing = act === 'write' ? (written && written.notSettled.length) : await settleLines(root, at, 'not-needed');
     if (standing !== 0) {
       setDoing(null);

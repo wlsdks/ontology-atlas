@@ -1,4 +1,5 @@
 import { reportOnOff } from '@/shared/lib/preferences/report-preference';
+import { ticketOnOff } from '@/shared/lib/preferences/ticket-preference';
 import { settingPreference } from '@/shared/lib/settings/setting-preference';
 import type { SettingsCatalogEntry } from '@/shared/lib/settings/settings-entry';
 import { switchName } from '@/shared/lib/settings/value-names';
@@ -10,6 +11,7 @@ import { newTaskPreference, newTaskValueName, shownChoices, shownProjectName } f
 const isProjectShown = (): boolean => startsTasks() && shownChoices() !== null;
 
 const report = settingPreference(reportOnOff);
+const ticket = settingPreference(ticketOnOff);
 
 export const NEW_TASK_CATALOG: readonly SettingsCatalogEntry[] = [
   {
@@ -41,6 +43,15 @@ export const NEW_TASK_CATALOG: readonly SettingsCatalogEntry[] = [
     valueName: newTaskValueName('settingsGathered.newTask.beside'),
     scopeName: shownProjectName,
     available: isProjectShown,
+  },
+  {
+    id: 'new-task-ticket',
+    section: 'newTask',
+    labelKey: 'settingsGathered.newTask.ticket',
+    keywordsKey: 'settingsGathered.newTask.ticketKeywords',
+    preference: { ...ticket, isChanged: () => startsTasks() && ticket.isChanged() },
+    valueName: switchName('settingsGathered.on', 'settingsGathered.off'),
+    available: startsTasks,
   },
   {
     id: 'new-task-report',

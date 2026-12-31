@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FocusEvent, type ReactNode } from 'react';
-import { GitBranch, Minimize2 } from 'lucide-react';
+import { Minimize2 } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { useGitLook } from '@/shared/lib/open-vault/git-look';
@@ -50,6 +50,8 @@ import { hiddenProjects } from './list/list-view';
 import { LostLines } from './LostLines';
 import { useResultMarks } from './head/ResultMarks';
 import { SizeOffer } from './head/SizeOffer';
+import { TaskBranch } from './head/TaskBranch';
+import { TaskTicket } from './head/TaskTicket';
 import { WaitingMark } from './head/WaitingMark';
 import { NewProjectDialog } from './new-project/NewProjectDialog';
 import { PanelButton } from './panels/PanelButton';
@@ -71,6 +73,7 @@ import { TalkSwitch } from './talk/TalkSwitch';
 import { useAgentTalk, useRowStanding, useTaskInTalk } from './talk/use-agent-talk';
 import { TaskStage } from './TaskStage';
 import { RecentWork, type RecentTask } from './start/RecentWork';
+import { useTicketToStart } from './start/use-ticket-to-start';
 import { PlaceMeeting } from './start-place';
 import { ProjectStage } from './terminals/ProjectStage';
 import { ProjectTabs, useTerminalTab } from './terminals/ProjectTabs';
@@ -101,7 +104,7 @@ const placeKey = () => (isApplePlatform() ? { key: 'j', meta: true, withoutShift
 const LIST_BUTTON_X = -36;
 const HEAD_X = 8;
 /** What is in it wraps to a line nobody sees once less than its own least width is left, so no name is cut to one letter. */
-const GONE_UNDER_ITS_LEAST_WIDTH = "flex h-4.5 flex-wrap overflow-hidden before:h-full before:w-0 before:content-['']";
+const GONE_UNDER_ITS_LEAST_WIDTH = "flex h-7 flex-wrap overflow-hidden before:h-full before:w-0 before:content-['']";
 
 /** Of the open tabs and their panels. */
 const TABS = 'work';
@@ -120,7 +123,7 @@ export interface UnusableFolder {
 }
 
 /** Work: the tasks started here, the chosen one's agent, and what came of it, with a panel on either side that folds. The worktrees open in the task's place, so the list is never left. */
-export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, onChooseFolder, unusable, isWhereArrived }: { monitor: Monitor; notice: ReactNode; /** Worktrees that change the same lines. */ conflicts?: number; /** What is said of the reads of sessions, beside their switches; none where no repository is read. */ readsLine?: SessionListLine; onChooseFolder: () => void; unusable?: UnusableFolder; /** The repository on show is the one to look in for what was pressed in the menu bar. */ isWhereArrived: boolean }) {
+export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, onChooseFolder, unusable, isWhereArrived, ticketsOf = null, isInGit = false }: { /** The folder whose tickets the screen Tickets shows. */ ticketsOf?: string | null; /** Whether Git shows the repository whose worktrees these are. */ isInGit?: boolean; monitor: Monitor; notice: ReactNode; /** Worktrees that change the same lines. */ conflicts?: number; /** What is said of the reads of sessions, beside their switches; none where no repository is read. */ readsLine?: SessionListLine; onChooseFolder: () => void; unusable?: UnusableFolder; /** The repository on show is the one to look in for what was pressed in the menu bar. */ isWhereArrived: boolean }) {
   const t = useTranslations('workStatus.startWork');
   const tool = useTranslations('workStatus.tool');
   const placeWords = usePlaceWords();
@@ -322,7 +325,9 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
     if (there === undefined) addedProjects.add(picked);
     hiddenProjects.remove(there ?? picked);
     startNew(there ?? picked);
+    return there ?? picked;
   };
+  useTicketToStart(desk, addProject);
   // One chosen from elsewhere, as in the menu bar, goes to its tab as well.
   const chosenTab = elsewhere && tabOf(elsewhere);
   const chosenTabId = chosenTab?.id ?? null;
@@ -668,7 +673,8 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
           />
         ) : elsewhere ? <h2 title={elsewhere.name} className={cn(NAME_CLASS, 'flex items-center')}><span className="truncate">{elsewhere.name}</span></h2> : isNothingChosen && opensTerminal ? <ProjectTabs key={project} project={project} name={projectNameOf(project)} tabs={projectTabs} isLarge={isProjectLarge} web={web} startables={startables} idPrefix={TABS} /> : null}
         {task && projects && !standsIn(task.repository, root) ? <span title={task.repository} data-testid="work-of-project" className="max-w-32 flex-none truncate text-body leading-body text-[color:var(--color-text-secondary)]">{projects.nameOf(task.repository)}</span> : null}
-        {task ? <span title={task.folder} data-testid="work-branch" className={cn('-ml-1 min-w-0 max-w-80 shrink-9 text-[color:var(--color-text-tertiary)]', GONE_UNDER_ITS_LEAST_WIDTH)}><span className="flex min-w-20 max-w-full items-center gap-1.5"><GitBranch aria-hidden size={13} className="flex-none" /><span className="truncate font-terminal text-code leading-code [font-variant-ligatures:none]">{task.branch}</span></span></span> : null}
+        {task ? <span title={task.folder} data-testid="work-branch" className={cn('-ml-1 min-w-0 max-w-80 shrink-9 text-[color:var(--color-text-tertiary)]', GONE_UNDER_ITS_LEAST_WIDTH)}><TaskBranch task={task} isInGit={isInGit && monitor.worktrees.some(({ path }) => path === task.folder)} /></span> : null}
+        {task ? <TaskTicket task={task} shown={ticketsOf} /> : null}
         {elsewhere?.agent.tool === 'atlas' ? <span className="flex-none text-body leading-body text-[color:var(--color-text-tertiary)]">{tool('atlas')}</span> : null}
         {task?.rules && !task.rules.refused ? <span data-testid="work-rules" title={task.terminals.some(runsAgent) ? ofRules('whileRuns', { number: task.rules.version }) : undefined} className="flex-none text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">{ofRules('rules', { number: task.rules.version })}</span> : null}
         {longest && !place && waitsForPerson(longest.session) ? <WaitingMark name={projects ? `${projects.nameOf(longest.kind === 'task' ? longest.task.repository : placeOf(longest.session))} · ${nameOf(longest)}` : nameOf(longest)} session={longest.session} more={waiting.length - 1} nowMs={nowMs} onPress={() => open(longest)} /> : null}

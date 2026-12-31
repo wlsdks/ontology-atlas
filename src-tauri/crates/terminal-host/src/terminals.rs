@@ -36,6 +36,7 @@ use crate::carrier::{After, Carried, carry};
 use crate::flow::Life;
 use crate::hand_over::{HandedOver, clear_left};
 use crate::launch::Launch;
+use crate::opening::MOST_WITH_UNTOUCHED;
 use crate::pictures::{KeptPicture, Pictures};
 use crate::pseudo_terminal::AtlasSide;
 use crate::ruled_run::RuledRun;
@@ -197,6 +198,11 @@ impl Terminal {
         }
     }
 
+    /// Atlas opens one by itself in each project the person comes to.
+    fn is_an_untouched_shell(&self) -> bool {
+        self.agent.is_none() && self.before_the_first_line.get().is_none()
+    }
+
     /// The agent itself, for whoever lets nobody else in: its shell runs what stands in the person's own files too.
     fn agent_process(&self) -> Option<ProcessKey> {
         let runs = || self.carried.flow().agent() == Some(Agent::Running);
@@ -281,13 +287,16 @@ impl Terminals {
         Reporter::of_this_system(ours).ok()
     }
 
+    /// Whether no other terminal may be opened until one ends.
+    pub fn is_full(&self) -> bool {
+        self.held().is_full()
+    }
+
     pub(crate) fn open_as(&self, account: &Account, opening: Opening) -> Result<String, Refusal> {
         let agent = opening.program.agent_command();
         {
             let mut held = self.once_not_on_hold(agent);
-            let ended = |terminal: &&Arc<Terminal>| terminal.has_ended();
-            let running = held.terminals.len() - held.terminals.iter().filter(ended).count();
-            if held.is_over || running + held.starting.len() >= MOST_TERMINALS {
+            if held.is_over || held.is_full() {
                 return Err(Refusal::TooMany);
             }
             held.starting.push(agent);
@@ -764,6 +773,13 @@ fn first_message(run: &RuledRun) -> Result<Option<First>, Refusal> {
 }
 
 impl Held {
+    fn is_full(&self) -> bool {
+        let runs = || self.terminals.iter().filter(|one| !one.has_ended());
+        let starting = self.starting.len();
+        let in_use = runs().filter(|one| !one.is_an_untouched_shell()).count();
+        in_use + starting >= MOST_TERMINALS || runs().count() + starting >= MOST_WITH_UNTOUCHED
+    }
+
     fn forget_the_oldest_ended(&mut self) {
         let ended = self.terminals.iter().filter(|one| one.has_ended()).count();
         let mut too_many = ended.saturating_sub(MOST_ENDED);

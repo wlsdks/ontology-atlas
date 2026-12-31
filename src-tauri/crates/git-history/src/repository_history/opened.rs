@@ -10,7 +10,7 @@ use std::path::Path;
 use serde::Serialize;
 
 use super::super::repo::{find_repo_root, valid_hash};
-use super::super::runner::run_git;
+use super::super::runner::{run_git, run_git_with_input};
 use super::{COMMIT_FORMAT, GitPastCommit, ReadCommit, read_records};
 use atlas_contract::coded_error::coded;
 use granted_vault::GrantedVault;
@@ -63,7 +63,7 @@ enum PathChange {
     Renamed,
 }
 
-/// `null` outside a repository.
+/// `null` outside a repository, and of a commit this repository does not hold.
 #[tauri::command(async)]
 pub fn git_repository_commit(
     vault_path: String,
@@ -77,8 +77,18 @@ pub fn git_repository_commit(
         if !valid_hash(&commit) {
             return Err(coded("git-command-failed", "not a commit"));
         }
-        open_commit(&repo_root, &commit).map(Some)
+        open_commit(&repo_root, &commit).map(Some).or_else(|why| {
+            match is_missing(&repo_root, &commit) {
+                Ok(true) => Ok(None),
+                _ => Err(why),
+            }
+        })
     })
+}
+
+fn is_missing(repo_root: &Path, hash: &str) -> Result<bool, String> {
+    let told = run_git_with_input(repo_root, &["cat-file", "--batch-check"], hash.as_bytes())?;
+    Ok(told.stdout.trim_ascii_end().ends_with(b" missing"))
 }
 
 fn open_commit(repo_root: &Path, hash: &str) -> Result<GitOpenedCommit, String> {

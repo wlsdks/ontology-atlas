@@ -78,7 +78,10 @@ pub(crate) enum FetchState {
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum KeptReason {
-    NotInBase,
+    /// Neither its commits nor, among the newest commits of the base, its work were found there.
+    NotSeenInBase,
+    /// As a squash or a rebase on a server leaves it.
+    InBaseAsOtherCommits,
     InOther {
         branch: String,
     },
