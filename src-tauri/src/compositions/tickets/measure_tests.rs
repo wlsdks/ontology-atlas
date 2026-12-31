@@ -1,5 +1,9 @@
 //! How long the list takes in a clone of this repository with 30 open tickets and 1,000 finished ones:
 //! `ATLAS_MEASURED_REPOSITORY=<top> cargo test --release -p ontology-atlas --lib tickets::measure_tests -- --ignored --nocapture`.
+//!
+//! The lines at 1,000 and 30,000 tickets: `how_long_the_lines_take` in place of `tickets::measure_tests`. Read, for
+//! each count, `first`, the longest of the stamps meanwhile and the median of `lines`; and that of `lines, 100 settled`,
+//! which stands beside `lines`, for no earlier build has it. Before the lines could be settled: `0133735140`.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
