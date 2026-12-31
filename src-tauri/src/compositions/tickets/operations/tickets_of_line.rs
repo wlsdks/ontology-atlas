@@ -128,6 +128,7 @@ impl Fetches<TicketsOfLine> for Reads {
             map,
             &ground.tops,
             &ground.files_now,
+            ground.git_ends,
             now_ms(),
         );
         let Ok(compared) = compared else {

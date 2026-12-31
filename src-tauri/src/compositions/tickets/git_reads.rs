@@ -3,7 +3,6 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::time::Duration;
 
 use atlas_contract::{Count, Moment};
 use hardened_git::{GitInvocation, run_git};
@@ -116,16 +115,19 @@ pub(super) fn changes_on_disk(folder: &Path) -> Option<String> {
     lines_that_went(folder, &args)
 }
 
-/// Of a map of a few thousand notes, a year of work.
-const MOST_OF_A_MAP: usize = 32 * 1024 * 1024;
+/// Three months of a map of 2,000 notes print some 40 MB.
+const MOST_OF_A_MAP: usize = 128 * 1024 * 1024;
 
 fn lines_that_went(folder: &Path, args: &[&str]) -> Option<String> {
     let args: Vec<String> = args.iter().map(ToString::to_string).collect();
     let mut invocation = GitInvocation::new(folder, &args);
     invocation.max_output = MOST_OF_A_MAP;
-    invocation.timeout = Duration::from_secs(20);
     let output = run_git(invocation).ok()?;
-    output.success().then(|| output.stdout_text())
+    if !output.success() {
+        return None;
+    }
+    let text = String::from_utf8(output.stdout);
+    Some(text.unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned()))
 }
 
 /// The files that differ between the two commits. `None` where Git does not have one of them any more.

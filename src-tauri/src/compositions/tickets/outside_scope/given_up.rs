@@ -16,6 +16,8 @@ use crate::compositions::work_changes::operations::AskedMap;
 
 /// Later than any commit: of what the working tree alone has.
 const NOT_COMMITTED: i64 = i64::MAX;
+/// For an earlier second Git prints nothing at all.
+const EARLIEST: i64 = 100_000_000;
 const DAY: i64 = 24 * 60 * 60;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -43,17 +45,36 @@ pub(crate) struct GivenUp {
     followed: HashSet<String>,
 }
 
+/// The notes that one commit changed, or what is not committed.
+struct Commit {
+    at: i64,
+    changes: Vec<Change>,
+}
+
+/// The lines that went from the notes of a map, without what the revision of the map says of them.
+struct Log {
+    folder: PathBuf,
+    head: String,
+    since: i64,
+    commits: Arc<Vec<Commit>>,
+}
+
 /// For which question a [`GivenUp`] was read.
 #[derive(PartialEq, Eq)]
 struct ReadFor {
     folder: PathBuf,
     map: [u32; 3],
     head: String,
+    since: i64,
 }
 
-/// The last answer, `None` in it where Git told nothing.
+/// What was read last. An edit of the map reads only what is not committed again.
 #[derive(Default)]
-pub(crate) struct Held(Option<(ReadFor, i64, Option<Arc<GivenUp>>)>);
+pub(crate) struct Held {
+    log: Option<Log>,
+    /// `None` in it where Git told nothing.
+    told: Option<(ReadFor, Option<Arc<GivenUp>>)>,
+}
 
 impl Held {
     /// What was given up since the second `since`. `None` where that is not known: the map is in no repository,
@@ -66,36 +87,63 @@ impl Held {
         since: i64,
     ) -> Option<Arc<GivenUp>> {
         let newest = git_reads::whole_history_to(&folder)?;
+        let since = since.max(EARLIEST);
         let question = ReadFor {
             folder,
             map: [map.open_id, map.revision, map.look],
             head: newest,
+            since: since - since % DAY,
         };
-        let since = since.max(0);
-        let since = since - since % DAY;
-        if let Some((answered, from, told)) = &locked(held).0
+        if let Some((answered, told)) = &locked(held).told
             && *answered == question
-            && *from <= since
         {
             return told.clone();
         }
-        let told = GivenUp::read(&question.folder, names, since).map(Arc::new);
-        locked(held).0 = Some((question, since, told.clone()));
+        let told = Self::log(held, &question)
+            .and_then(|commits| GivenUp::read(&question.folder, names, &commits))
+            .map(Arc::new);
+        locked(held).told = Some((question, told.clone()));
         told
+    }
+
+    fn log(held: &Mutex<Self>, asked: &ReadFor) -> Option<Arc<Vec<Commit>>> {
+        if let Some(log) = &locked(held).log
+            && log.folder == asked.folder
+            && log.head == asked.head
+            && log.since <= asked.since
+        {
+            return Some(Arc::clone(&log.commits));
+        }
+        let printed = git_reads::changes_since(&asked.folder, asked.since)?;
+        let commits = printed.split('\0').skip(1).map(|commit| {
+            let (at, changes) = commit.split_once('\n').unwrap_or((commit, ""));
+            Some(Commit {
+                at: at.parse().ok()?,
+                changes: changes_in(changes)?,
+            })
+        });
+        let commits = Arc::new(commits.collect::<Option<Vec<Commit>>>()?);
+        locked(held).log = Some(Log {
+            folder: asked.folder.clone(),
+            head: asked.head.clone(),
+            since: asked.since,
+            commits: Arc::clone(&commits),
+        });
+        Some(commits)
     }
 }
 
 impl GivenUp {
-    fn read(folder: &Path, names: &NamesNow, since: i64) -> Option<Self> {
+    fn read(folder: &Path, names: &NamesNow, committed: &[Commit]) -> Option<Self> {
         let followed = git_reads::files_followed(folder)?;
-        let committed = git_reads::changes_since(folder, since)?;
-        let not_committed = git_reads::changes_on_disk(folder)?;
         let followed = followed.iter().filter_map(|file| note_at(file)).collect();
+        let not_committed = Commit {
+            at: NOT_COMMITTED,
+            changes: changes_in(&git_reads::changes_on_disk(folder)?)?,
+        };
         let mut reading = Reading::of(names);
-        reading.takes(&not_committed, NOT_COMMITTED);
-        for commit in committed.split('\0').skip(1) {
-            let (at, changes) = commit.split_once('\n').unwrap_or((commit, ""));
-            reading.takes(changes, at.parse().ok()?);
+        for commit in std::iter::once(&not_committed).chain(committed) {
+            reading.takes(commit);
         }
         Some(reading.ends(followed))
     }
@@ -133,9 +181,9 @@ impl GivenUp {
             .map_or(&[][..], |reach| &reach.roots);
         let from_each_root = |path: &str| {
             let whole = roots.iter().map(|root| root.join(path));
-            let places = whole.filter_map(|whole| tops.place_of(&whole));
-            let places = places.map(|place| place.text().to_string());
-            places.collect::<Vec<_>>()
+            whole
+                .filter_map(|whole| tops.below(&whole))
+                .collect::<Vec<_>>()
         };
         let mut seen: HashMap<String, i64> = HashMap::new();
         let mut waiting = vec![(concept.to_string(), None)];
@@ -179,14 +227,80 @@ fn note_at(file: &str) -> Option<String> {
 
 /// What one commit changed in one note.
 #[derive(Default)]
-struct Change<'a> {
-    before: Option<&'a str>,
-    now: Option<&'a str>,
+struct Change {
+    note: String,
     is_made: bool,
     is_deleted: bool,
-    /// Git told only that it changed.
-    is_not_text: bool,
-    removed: Vec<&'a str>,
+    /// Those that can say what the concept has.
+    removed: Vec<String>,
+}
+
+/// The changes of the notes in what `git diff` prints. `None` where one cannot be read.
+fn changes_in(printed: &str) -> Option<Vec<Change>> {
+    let mut changes = Vec::new();
+    let mut change = Change::default();
+    let mut file = None;
+    let mut is_text = false;
+    let mut ends = |change: Change, file: Option<String>| {
+        if let Some(note) = file.as_deref().and_then(note_at) {
+            changes.push(Change { note, ..change });
+        }
+    };
+    for line in printed.split('\n') {
+        if line.starts_with("diff --git ") {
+            ends(std::mem::take(&mut change), file.take());
+            is_text = false;
+        } else if line.starts_with("@@ ") {
+            is_text = true;
+        } else if is_text {
+            let removed = line.strip_prefix('-');
+            let removed = removed.map(|line| line.trim_end_matches('\r'));
+            let removed = removed.filter(|line| tells_what_it_has(line));
+            change.removed.extend(removed.map(str::to_string));
+        } else if let Some(name) = ["--- ", "+++ "]
+            .iter()
+            .find_map(|side| line.strip_prefix(*side))
+        {
+            if name != "/dev/null" {
+                file = Some(name_in(name)?);
+            }
+        } else if line.starts_with("Binary files ") && line.contains(".md") {
+            return None;
+        } else {
+            change.is_made |= line.starts_with("new file mode ");
+            change.is_deleted |= line.starts_with("deleted file mode ");
+        }
+    }
+    ends(change, file);
+    Some(changes)
+}
+
+/// The name after `a/` or `b/`. Git puts one with a quote, a backslash or a control character in quotes; of
+/// those the last is not read. One with a space in it ends with a tab.
+fn name_in(printed: &str) -> Option<String> {
+    let printed = printed.trim_end_matches('\t');
+    let quoted = printed.strip_prefix('"');
+    let Some(quoted) = quoted.and_then(|name| name.strip_suffix('"')) else {
+        return printed.get(2..).map(str::to_string);
+    };
+    let mut name = String::new();
+    let mut letters = quoted.chars();
+    while let Some(letter) = letters.next() {
+        name.push(match letter {
+            '\\' => letters
+                .next()
+                .filter(|letter| matches!(letter, '"' | '\\'))?,
+            letter => letter,
+        });
+    }
+    name.get(2..).map(str::to_string)
+}
+
+fn tells_what_it_has(line: &str) -> bool {
+    let mut stated = ["uid:", "domain:", "path:"].iter();
+    stated.any(|field| line.starts_with(field))
+        || !listed(line).is_empty()
+        || named_files(line).next().is_some()
 }
 
 struct Reading<'a> {
@@ -207,71 +321,35 @@ impl<'a> Reading<'a> {
         }
     }
 
-    /// The changes of one commit, as `git diff` prints them. The newest commit goes first.
-    fn takes(&mut self, printed: &str, at: i64) {
-        let mut change = Change::default();
-        let mut is_text = false;
-        for line in printed.split('\n') {
-            if line.starts_with("diff --git ") {
-                self.ends_change(&std::mem::take(&mut change), at);
-                is_text = false;
-            } else if line.starts_with("@@ ") {
-                is_text = true;
-            } else if is_text {
-                change.removed.extend(line.strip_prefix('-'));
-            } else if let Some(name) = line.strip_prefix("--- a/") {
-                change.before = Some(name);
-            } else if let Some(name) = line.strip_prefix("+++ b/") {
-                change.now = Some(name);
-            } else {
-                change.is_made |= line.starts_with("new file mode ");
-                if let Some(names) = line.strip_prefix("Binary files ") {
-                    let before = names.split_once(" and b/").map(|(before, _)| before);
-                    change.before = before.and_then(|name| name.strip_prefix("a/"));
-                    change.is_not_text = true;
-                }
-                change.is_deleted |= line.starts_with("deleted file mode ");
-            }
+    /// The newest commit goes first.
+    fn takes(&mut self, commit: &Commit) {
+        // The names a commit took away are known before any of its lines are read by them.
+        for change in commit.changes.iter().filter(|change| change.is_deleted) {
+            let mut removed = change.removed.iter();
+            let uid = removed.find_map(|line| line.strip_prefix("uid:"));
+            let now = self.names.of(&change.note, uid.map(value));
+            // Its slug leads to another concept by now.
+            let concept = now.map_or_else(|| format!("{}\0", change.note), ToString::to_string);
+            self.begins(&change.note, concept);
         }
-        self.ends_change(&change, at);
+        for change in &commit.changes {
+            self.takes_change(change, commit.at);
+        }
     }
 
-    fn ends_change(&mut self, change: &Change<'_>, at: i64) {
-        // A name with a space in it ends with a tab.
-        let name = change
-            .before
-            .or(change.now)
-            .map(|name| name.trim_end_matches('\t'));
-        let Some(note) = name.and_then(note_at) else {
-            return;
-        };
-        let removed = || {
-            change
-                .removed
-                .iter()
-                .map(|line| line.trim_end_matches('\r'))
-        };
-        if change.is_deleted {
-            let uid = removed()
-                .find_map(|line| line.strip_prefix("uid:"))
-                .map(value);
-            let now = self.names.of(&note, uid);
-            // Its slug leads to another concept by now.
-            let concept = now.map_or_else(|| format!("{note}\0"), ToString::to_string);
-            self.begins(&note, concept);
-        }
-        let life = match self.in_life.get(&note) {
+    fn takes_change(&mut self, change: &Change, at: i64) {
+        let life = match self.in_life.get(&change.note) {
             Some(life) => *life,
-            None => self.begins(&note, note.clone()),
+            None => self.begins(&change.note, change.note.clone()),
         };
         let Some(life) = self.lives.get_mut(life) else {
             return;
         };
-        if change.is_made || change.is_not_text {
-            life.made_at = life.made_at.max(Some(at));
+        if change.is_made {
+            life.made_at = Some(at);
         }
         let concept = life.concept.clone();
-        for line in removed() {
+        for line in &change.removed {
             for (of, left) in self.left_by(line, &concept) {
                 let last = self
                     .given_up
@@ -281,6 +359,15 @@ impl<'a> Reading<'a> {
                     .or_insert(at);
                 *last = at.max(*last);
             }
+        }
+    }
+
+    /// The concept of today that a note of that time called `stated`.
+    fn slug_of(&self, stated: &str) -> String {
+        let life = self.in_life.get(stated);
+        match life.and_then(|life| self.lives.get(*life)) {
+            Some(life) => life.concept.clone(),
+            None => self.names.of(stated, None).unwrap_or(stated).to_string(),
         }
     }
 
@@ -295,10 +382,9 @@ impl<'a> Reading<'a> {
 
     /// What a line that went from the note of `concept` had said, by the concept that had it.
     fn left_by(&self, line: &str, concept: &str) -> Vec<(String, Left)> {
-        let slug = |stated: &str| self.names.of(stated, None).unwrap_or(stated).to_string();
         if let Some(domain) = line.strip_prefix("domain:") {
             let own = Left::Concept(concept.to_string());
-            return vec![(slug(value(domain)), own)];
+            return vec![(self.slug_of(value(domain)), own)];
         }
         let of_text = named_files(line).map(|path| Left::Code(path.to_string()));
         let mut left: Vec<Left> = of_text.collect();
@@ -306,7 +392,7 @@ impl<'a> Reading<'a> {
             left.push(Left::Code(value(path).to_string()));
         }
         for item in listed(line) {
-            let contained = slug(item);
+            let contained = self.slug_of(item);
             if contains(concept, &contained) {
                 left.push(Left::Concept(contained));
             } else if item.contains('/') && kind_folder(&contained).is_none() {

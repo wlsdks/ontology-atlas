@@ -167,7 +167,8 @@ no line any more opens the tab without it.
 
 A changed file that is there no more and that no concept has may have moved with its module,
 and is never called outside. A concept has the files it cites today and those it gave up since
-the ticket began, as the map's own history in Git tells: so one that moved still holds what was
+the ticket began, as the map's own history in Git tells, and what lies right beside one of
+those while no concept cites it: so one that moved still holds what was
 changed where it was, and a ticket that touched none of its files went elsewhere. Where Git does
 not tell what a concept had (the map is in no repository, or its history is cut short), a ticket
 that changed nothing the concept has today has nothing outside, and the page says so. A figure

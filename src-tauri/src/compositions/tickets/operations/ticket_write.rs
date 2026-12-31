@@ -108,6 +108,7 @@ impl Reads {
             map,
             &ground.tops,
             &ground.files_now,
+            ground.git_ends,
             now_ms(),
         ) else {
             return refused(TicketActFailure::Busy);

@@ -9,10 +9,12 @@
 
 use std::cmp::Reverse;
 use std::collections::{BTreeSet, HashMap, HashSet};
+use std::time::Instant;
 
 use atlas_contract::Moment;
 use confined_files::composed_name;
 use folder_answers::evidence::{Belonging, Placing};
+use hardened_git::ending_by;
 use task_changes::PlaceOf;
 use ticket_ties::{Changed, FileId, FileKind, Meant, Tie, Ties, file_kind};
 use work_tickets::{MOST_PLACES, Scope, TicketNumber};
@@ -46,8 +48,9 @@ pub(crate) struct Lately<'a> {
     pub(crate) landed_at: Moment,
     stands: Stands,
     scopes: Vec<ScopeId>,
-    /// The second it began.
-    began: i64,
+    /// The second its work stood at when it began: that of its clock, or of the commit it began from, which can be
+    /// older. `None` where it does not say when it began.
+    began: Option<i64>,
     /// Of each concept it was meant for it is known what that had when it began.
     has_known_scope: bool,
     /// It was meant for a concept and changed nothing that lies in it today. The concept may have had other
@@ -75,8 +78,9 @@ impl Lately<'_> {
     fn side_of(&self, file: &PlacedFile) -> Side {
         let is_known = matches!(self.stands, Stands::Compared | Stands::NotReadable);
         let mut covering = file.covered_by.iter();
-        let was_in =
-            |(scope, at): &(ScopeId, i64)| self.began <= *at && self.scopes.contains(scope);
+        let was_in = |(scope, at): &(ScopeId, i64)| {
+            self.began.is_none_or(|began| began <= *at) && self.scopes.contains(scope)
+        };
         if !is_known
             || self.parts.meant_for.contains(&file.place)
             || covering.any(|scope| self.scopes.contains(scope))
@@ -287,8 +291,10 @@ struct Covering<'a> {
     scopes: &'a [ScopeNow],
     by_path: HashMap<&'a str, Vec<ScopeId>>,
     by_concept: HashMap<&'a str, Vec<ScopeId>>,
-    /// By each place a concept gave up.
+    /// By each place a concept gave up, with the last second it had it.
     given_up: HashMap<String, Vec<(ScopeId, i64)>>,
+    /// By each folder right in which a concept has or had a file, alike.
+    beside: HashMap<String, Vec<(ScopeId, i64)>>,
 }
 
 impl<'a> Covering<'a> {
@@ -298,6 +304,7 @@ impl<'a> Covering<'a> {
             by_path: HashMap::new(),
             by_concept: HashMap::new(),
             given_up: HashMap::new(),
+            beside: HashMap::new(),
         };
         for (id, now) in scopes.iter().enumerate() {
             let (among, name) = match &now.scope {
@@ -325,28 +332,59 @@ impl<'a> Covering<'a> {
         covered_by
     }
 
-    fn that_had(&self, file: &git_reads::Changed) -> Vec<(ScopeId, i64)> {
+    /// `is_cited`: some concept of today cites the file itself. One that none does belongs to those whose files
+    /// lie right beside it.
+    fn that_had(&self, file: &git_reads::Changed, is_cited: bool) -> Vec<(ScopeId, i64)> {
         let path = composed_name(file.path());
         let had = with_folders_above(&path).filter_map(|place| self.given_up.get(place));
-        had.flatten().copied().collect()
+        let beside = self.beside.get(folder_of(&path)).filter(|_| !is_cited);
+        had.chain(beside).flatten().copied().collect()
     }
 
-    fn knows_what_was(&mut self, given_up: &GivenUp, on_the_map: &OnTheMap, tops: &Tops) {
+    fn knows_what_was(
+        &mut self,
+        given_up: Option<&GivenUp>,
+        on_the_map: &OnTheMap,
+        tops: &Tops,
+        files_now: &FilesNow,
+    ) {
         for (id, now) in self.scopes.iter().enumerate() {
-            if let Scope::Concept(slug) = &now.scope {
-                for (place, at) in given_up.of(slug, on_the_map, tops) {
-                    let place = place.trim_end_matches('/').to_string();
-                    self.given_up.entry(place).or_default().push((id, at));
-                }
+            let Scope::Concept(slug) = &now.scope else {
+                continue;
+            };
+            for place in on_the_map.paths_of(slug) {
+                self.has_beside(id, place.text(), i64::MAX, files_now);
             }
+            for (place, at) in given_up.map_or_default(|it| it.of(slug, on_the_map, tops)) {
+                self.has_beside(id, &place, at, files_now);
+                let place = place.trim_end_matches('/').to_string();
+                self.given_up.entry(place).or_default().push((id, at));
+            }
+        }
+    }
+
+    fn has_beside(&mut self, id: ScopeId, place: &str, at: i64, files_now: &FilesNow) {
+        if files_now.has(place) || names_a_file(place) && !files_now.has_below(place) {
+            let folder = folder_of(place).to_string();
+            self.beside.entry(folder).or_default().push((id, at));
         }
     }
 }
 
-/// `path` and every folder it lies in, the deepest first.
+fn folder_of(path: &str) -> &str {
+    path.rsplit_once('/').map_or("", |(folder, _)| folder)
+}
+
+/// Whether what is there no more reads as a file by its name.
+fn names_a_file(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    name.trim_start_matches('.').contains('.')
+}
+
+/// `path`, every folder it lies in, the deepest first, and the top.
 fn with_folders_above(path: &str) -> impl Iterator<Item = &str> {
     std::iter::successors(Some(path), |path| {
-        path.rsplit_once('/').map(|(folder, _)| folder)
+        (!path.is_empty()).then(|| folder_of(path))
     })
 }
 
@@ -413,19 +451,24 @@ fn stands(tie: &Tie, scopes: &[&ScopeNow], map: MapRead) -> Stands {
     }
 }
 
-fn began(tie: &Tie) -> i64 {
-    tie.began
-        .map_or(i64::MIN, |at| at.epoch_ms().div_euclid(1000))
+/// [`Lately::began`] of each ticket. `reads` tells of the commits, where a map is asked.
+fn began(lately: &[(&Tie, Moment)], reads: Option<&Reads>, tops: &Tops) -> Vec<Option<i64>> {
+    let bases = lately.iter().filter_map(|(tie, _)| tie.base.as_deref());
+    let made_at = reads.map_or_default(|reads| reads.made_at(tops, bases));
+    let began = lately.iter().map(|(tie, _)| {
+        let began = tie.began?.epoch_ms().div_euclid(1000);
+        let base = tie.base.as_deref().and_then(|base| made_at.get(base));
+        Some(base.map_or(began, |base| began.min(*base)))
+    });
+    began.collect()
 }
 
-/// When the first of those that were meant for a concept began.
-fn began_first(lately: &[(&Tie, Moment)], of: &[Vec<ScopeId>], scopes: &[Scope]) -> Option<i64> {
+/// When the first of those that were meant for a concept began. One that does not say is none of them.
+fn began_first(began: &[Option<i64>], of: &[Vec<ScopeId>], scopes: &[Scope]) -> Option<i64> {
     let is_concept = |id: &ScopeId| matches!(scopes.get(*id), Some(Scope::Concept(_)));
-    let meant = lately
-        .iter()
-        .zip(of)
-        .filter(|(_, ids)| ids.iter().any(is_concept));
-    meant.map(|((tie, _), _)| began(tie)).min()
+    let meant = began.iter().zip(of);
+    let meant = meant.filter(|(_, ids)| ids.iter().any(is_concept));
+    meant.filter_map(|(began, _)| *began).min()
 }
 
 /// In which round each place was met last, so that no round clears what the one before left.
@@ -497,6 +540,7 @@ impl<'a> Compared<'a> {
         map: Option<&AskedMap>,
         tops: &Tops,
         files_now: &FilesNow,
+        git_ends: Instant,
         now_ms: i64,
     ) -> Result<Self, MapGone> {
         let merged = ties.tickets.iter().filter_map(|tie| {
@@ -521,9 +565,15 @@ impl<'a> Compared<'a> {
         let named: Vec<Option<git_reads::Changed>> = named.collect();
         let asked = files.iter().chain(named.iter().flatten());
         let asked: Vec<&[String]> = asked.map(|file| file.names.as_slice()).collect();
-        let given_up = map.and_then(|map| {
-            let since = began_first(&lately, &of, &scopes)?;
+        let given_up = |began: &[Option<i64>]| {
+            let map = map?;
+            let since = began_first(began, &of, &scopes)?;
             reads.given_up(map, &names_now, since)
+        };
+        let (began, given_up) = ending_by(Some(git_ends), || {
+            let began = began(&lately, map.map(|_| reads), tops);
+            let given_up = given_up(&began);
+            (began, given_up)
         });
         let went_with_another = given_up.iter().flat_map(|given_up| given_up.concepts());
         let went_with_another = went_with_another.map(|slug| Scope::Concept(slug.to_string()));
@@ -557,9 +607,7 @@ impl<'a> Compared<'a> {
         });
         let scopes: Vec<ScopeNow> = scopes.collect();
         let mut covering = Covering::of(&scopes);
-        if let Some(given_up) = &given_up {
-            covering.knows_what_was(given_up, &on_the_map, tops);
-        }
+        covering.knows_what_was(given_up.as_deref(), &on_the_map, tops, files_now);
         let mut by_index: Vec<Option<PlacedFile>> = Vec::new();
         by_index.resize_with(ties.file_count(), || None);
         for ((id, file), (belongs, place)) in known.counting.iter().zip(files).zip(&of_files) {
@@ -568,7 +616,7 @@ impl<'a> Compared<'a> {
                 *at = Some(PlacedFile {
                     may_have_moved: !belongs.is_some_and(cites) && !files_now.has(file.path()),
                     covered_by: covering.of_file(&file, *belongs),
-                    was_in: covering.that_had(&file),
+                    was_in: covering.that_had(&file, belongs.is_some_and(cites)),
                     file,
                     place,
                 });
@@ -591,7 +639,7 @@ impl<'a> Compared<'a> {
             round: 0,
             last_in: Figures::none(compared.places.len()),
         };
-        let lately = lately.into_iter().zip(of);
+        let lately = lately.into_iter().zip(began).zip(of);
         let given_up = given_up.as_deref();
         let lately =
             lately.map(|(merged, ids)| compared.placed(merged, ids, &scopes, given_up, &mut met));
@@ -602,7 +650,7 @@ impl<'a> Compared<'a> {
 
     fn placed(
         &self,
-        (tie, landed_at): (&'a Tie, Moment),
+        ((tie, landed_at), began): ((&'a Tie, Moment), Option<i64>),
         ids: Vec<ScopeId>,
         scopes: &[ScopeNow],
         given_up: Option<&GivenUp>,
@@ -616,7 +664,7 @@ impl<'a> Compared<'a> {
             tie,
             landed_at,
             stands,
-            began: began(tie),
+            began,
             scopes: ids,
             has_known_scope: true,
             has_missed_a_concept: false,
@@ -633,7 +681,8 @@ impl<'a> Compared<'a> {
         };
         let is_unknown = |now: &&ScopeNow| match &now.scope {
             Scope::Concept(slug) => {
-                !given_up.is_some_and(|given_up| given_up.tells_of(slug, ticket.began))
+                let told = given_up.zip(ticket.began);
+                !told.is_some_and(|(given_up, began)| given_up.tells_of(slug, began))
             }
             Scope::Path(_) | Scope::LostConcept(_) => false,
         };

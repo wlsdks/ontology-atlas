@@ -493,7 +493,15 @@ impl Reads {
             Err(NotYet::Unread(_)) => return Ok(None),
         };
         let (ties, files_now) = (&ground.ties, &ground.files_now);
-        let compared = Compared::of(ties, self, map, &ground.tops, files_now, now_ms());
+        let compared = Compared::of(
+            ties,
+            self,
+            map,
+            &ground.tops,
+            files_now,
+            ground.git_ends,
+            now_ms(),
+        );
         let compared = compared.map_err(|MapGone| LineAwaited)?;
         let Some((from, to)) = compared.settled_by(number) else {
             return Ok(None);

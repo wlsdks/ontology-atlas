@@ -2,7 +2,7 @@ use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::convert::Infallible;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use atlas_contract::{
     Budget, Count, Fetch, Fetches, Halt, Late, Moment, Operation, Subject, Text, wire,
@@ -19,7 +19,7 @@ use crate::compositions::tickets::outside_scope::often::{
 };
 use crate::compositions::tickets::outside_scope::settled::{self, Barred, Unmerged, Work};
 use crate::compositions::tickets::outside_scope::ties_read::NotYet;
-use crate::compositions::tickets::reads::{Asked, Reads, Tops, now_ms};
+use crate::compositions::tickets::reads::{Asked, GIT_READS, Reads, Tops, now_ms};
 use crate::compositions::tickets::repository::Present;
 use crate::compositions::tickets::row::{LONGEST_PATH, TicketRow, TicketState, TicketsUnread};
 use crate::compositions::tickets::rows::{count, row_of};
@@ -271,6 +271,8 @@ pub(super) struct Ground {
     pub(super) tops: Tops,
     pub(super) ties: Arc<Ties>,
     pub(super) files_now: FilesNow,
+    /// By when Git is to have told the rest.
+    pub(super) git_ends: Instant,
     pub(super) open_tickets: usize,
     /// The tickets that settle a line and that main does not have.
     settling: HashMap<TicketNumber, TicketRow>,
@@ -288,6 +290,7 @@ impl Reads {
         folder: &str,
         budget: &Budget,
     ) -> Result<Result<Ground, NotYet>, Late> {
+        let git_ends = Instant::now() + budget.share(GIT_READS).left()?;
         let told = self.with_present(folder, budget, |asked, present, talks| {
             let ties = self.ties(asked, present.of_files)?;
             let files_now = FilesNow::of(asked.store.top());
@@ -299,6 +302,7 @@ impl Reads {
                 (ticket.number, row_of(ticket, stands, None, Vec::new()))
             });
             Ok(Ground {
+                git_ends,
                 store: asked.store.clone(),
                 tops: present.tops(&asked.store),
                 open_tickets: tickets.iter().filter(is_open).count(),
@@ -370,8 +374,15 @@ impl Fetches<TicketsOutsideScope> for Reads {
             Err(NotYet::Unread(why)) => return Ok(TicketsOutsideScopeOutput::Unread { why }),
         };
         let (map, ties) = (input.map.as_ref(), &ground.ties);
-        let Ok(compared) = Compared::of(ties, self, map, &ground.tops, &ground.files_now, now_ms())
-        else {
+        let Ok(compared) = Compared::of(
+            ties,
+            self,
+            map,
+            &ground.tops,
+            &ground.files_now,
+            ground.git_ends,
+            now_ms(),
+        ) else {
             return Ok(TicketsOutsideScopeOutput::MapMoved);
         };
         budget.left()?;

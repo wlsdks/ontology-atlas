@@ -16,6 +16,7 @@ use work_tickets::{ConceptUid, NotWritten, OnMap, Scope, Ticket, TicketStore};
 
 use super::about_a_part::{Part, Places};
 use super::agents::TalkNow;
+use super::git_reads;
 use super::outside_scope::given_up::{self, GivenUp};
 use super::repository::{Present, Repository, locked};
 use super::row::TicketsUnread;
@@ -66,7 +67,7 @@ pub(crate) struct Needs {
 /// How long a folder is taken to be in the repository it was in; asking Git costs a process.
 const STORE_HOLDS: Duration = Duration::from_secs(30);
 /// How long Git may read of a deadline; the map's answer comes after it.
-const GIT_READS: Duration = Duration::from_secs(15);
+pub(super) const GIT_READS: Duration = Duration::from_secs(15);
 
 /// What this domain's operations read.
 #[derive(Clone)]
@@ -77,6 +78,8 @@ pub(crate) struct Reads {
     /// By the Git folder all worktrees share.
     repositories: Arc<Mutex<HashMap<PathBuf, Arc<Repository>>>>,
     given_up: Arc<Mutex<given_up::Held>>,
+    /// By commit, the second it was made; `None` of one that Git cleared away.
+    made_at: Arc<Mutex<HashMap<String, Option<i64>>>>,
 }
 
 /// The repository a call is about, asked from one of its worktrees.
@@ -101,6 +104,7 @@ impl Reads {
             stores: Arc::default(),
             repositories: Arc::default(),
             given_up: Arc::default(),
+            made_at: Arc::default(),
         }
     }
 
@@ -242,6 +246,31 @@ impl Reads {
 
     pub(super) fn names_on(&self, map: Option<&AskedMap>) -> NamesNow {
         NamesNow(map.and_then(|map| (self.needs.names)(map)))
+    }
+
+    /// The second each of `commits` was made that Git still has.
+    pub(super) fn made_at<'a>(
+        &self,
+        tops: &Tops,
+        commits: impl Iterator<Item = &'a str>,
+    ) -> HashMap<&'a str, i64> {
+        let is_name = |commit: &&str| commit.chars().all(|letter| letter.is_ascii_hexdigit());
+        let commits: BTreeSet<&str> = commits.filter(is_name).collect();
+        let mut held = locked(&self.made_at);
+        let unread = commits.iter().filter(|commit| !held.contains_key(**commit));
+        let unread: Vec<&str> = unread.copied().collect();
+        if !unread.is_empty()
+            && let Some(read) = git_reads::all_committed_at(&tops.own, &unread)
+        {
+            let read = unread.into_iter().map(|commit| {
+                let at = read.get(commit).map(|at| at.epoch_ms().div_euclid(1000));
+                (commit.to_string(), at)
+            });
+            held.extend(read);
+        }
+        let told = commits.into_iter();
+        told.filter_map(|commit| Some((commit, (*held.get(commit)?)?)))
+            .collect()
     }
 
     /// What the concepts of `map` gave up since the second `since`. `None` where that is not known.
@@ -426,12 +455,12 @@ impl Tops {
         Self { own, all }
     }
 
-    pub(super) fn place_of(&self, whole: &Path) -> Option<Scope> {
+    fn place_of(&self, whole: &Path) -> Option<Scope> {
         Scope::of(&self.below(whole)?)
     }
 
-    /// `whole` from the top of its worktree, as a ticket spells it.
-    fn below(&self, whole: &Path) -> Option<String> {
+    /// `whole` from the top of its worktree, as a ticket spells it; empty for the top.
+    pub(super) fn below(&self, whole: &Path) -> Option<String> {
         let mut tops = self.all.iter();
         let below = tops.find_map(|top| segments_below(top, whole))?;
         Some(composed_name(&below.join("/")).into_owned())

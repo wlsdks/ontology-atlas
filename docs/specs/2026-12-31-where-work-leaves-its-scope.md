@@ -199,5 +199,6 @@ words, the limits and the order; it does not decide whether the tab stays.
   and by what it gave up since the ticket began, read once from the lines that went from the map's notes in Git: its path, the files its text
   names, and what it contained. A ticket that touched none of that went elsewhere, and is counted so. Where Git does not tell (the map is in no
   repository, a note is not followed or was made after the ticket began under a name that leads to no earlier one, the history is cut
-  short), the rule above stays for that concept, and the page says so. A file that only lay beside what a concept gave up is not
-  counted as its own.
+  short), the rule above stays for that concept, and the page says so. The time that counts is the earlier of when the ticket began and when the
+  commit it began from was made: its worktree held the map of that commit. A file right in the folder of one a concept cites or gave up is
+  the concept's too, while no concept cites it. **What is left**: a commit whose clock is wrong by days can end the reading of the history early.
