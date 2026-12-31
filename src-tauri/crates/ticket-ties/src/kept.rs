@@ -16,7 +16,7 @@ use crate::read::{Changed, FileId, Tie, Wider};
 
 const FOLDER: &str = "ticket-ties";
 /// Also the name of this build's folder, so a build of another format keeps its own files.
-const FORMAT: u32 = 2;
+const FORMAT: u32 = 3;
 /// Some forty times what 30,000 tickets take.
 const MOST_BYTES: u64 = 512 * 1024 * 1024;
 
@@ -149,6 +149,8 @@ struct TieRow {
     wider: Vec<(i64, Vec<String>)>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     from: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mends: Option<Vec<String>>,
     began: Option<i64>,
     landed: Option<(String, Option<i64>)>,
     base: Option<String>,
@@ -171,6 +173,7 @@ fn row_of((number, entry): (&TicketNumber, &Entry)) -> Row {
         may: kept_places(&tie.first_scope),
         wider: tie.wider.iter().map(wider).collect(),
         from: tie.from.iter().map(ToString::to_string).collect(),
+        mends: tie.mends.as_ref().map(|ends| kept_places(ends)),
         began: tie.began.map(Moment::epoch_ms),
         landed: tie.landed.as_ref().map(landed),
         base: tie.base.clone(),
@@ -235,6 +238,10 @@ fn tie_of(number: TicketNumber, row: TieRow, known: usize) -> Option<Tie> {
             places: places(&kept)?,
         })
     };
+    let mends = match row.mends {
+        Some(ends) => Some(places(&ends)?.try_into().ok()?),
+        None => None,
+    };
     let landed = |(commit, at): (String, Option<i64>)| Landed {
         commit,
         at: at.and_then(Moment::at_epoch_ms),
@@ -248,6 +255,7 @@ fn tie_of(number: TicketNumber, row: TieRow, known: usize) -> Option<Tie> {
             .iter()
             .map(|line| LeftLine::parse(line))
             .collect::<Option<_>>()?,
+        mends,
         began: row.began.and_then(Moment::at_epoch_ms),
         landed: row.landed.map(landed),
         base: row.base,

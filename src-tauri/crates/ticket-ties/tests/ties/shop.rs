@@ -88,7 +88,7 @@ impl Shop {
 
     /// The one file everything is kept in.
     pub fn kept_file(&self) -> PathBuf {
-        let folder = self.cache().join("ticket-ties/2");
+        let folder = self.cache().join("ticket-ties/3");
         let mut files = std::fs::read_dir(folder).unwrap();
         let file = files.next().unwrap().unwrap().path();
         assert!(files.next().is_none());

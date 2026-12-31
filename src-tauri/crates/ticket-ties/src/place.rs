@@ -10,6 +10,21 @@ pub struct Meant {
     pub uid: Option<String>,
 }
 
+/// The two ends of the line `ticket` settles. `None` where one of them would be read back as another place,
+/// such as `./C:/x`.
+pub(crate) fn mended(ticket: &Ticket) -> Option<[Meant; 2]> {
+    let mends = ticket.mends.as_ref()?;
+    let ends = meant(
+        ticket,
+        Mention::Mends,
+        &[mends.from.clone(), mends.to.clone()],
+    );
+    let is_same = |place: &Scope| Scope::of(place.text()).as_ref() == Some(place);
+    ends.try_into()
+        .ok()
+        .filter(|ends: &[Meant; 2]| ends.iter().all(|end| is_same(&end.scope)))
+}
+
 /// No place has one in it.
 const BEFORE_THE_UID: char = '\t';
 
