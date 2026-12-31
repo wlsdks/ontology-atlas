@@ -2,7 +2,7 @@
 title: "Review read by an agent first"
 doc_type: spec
 status: current
-area: review
+area: product
 date: 2026-12-31
 decisions: [aa8a4f06-c5df-4c00-94cc-246f6c71a12d]
 ---

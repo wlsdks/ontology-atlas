@@ -9,7 +9,7 @@ export type { PassPages } from './model/pass-pages';
 export { TICK_MS, afterPass, isLongOverdue, planTick, triggerFor } from './model/round-schedule';
 export { applyRecheckReply } from './model/recheck-apply';
 export type { RecheckApplied, TakenConcept } from './model/recheck-apply';
-export { RECHECK_HANDOVER_ROUND, latestHandover, passesOfHandover, handoverPassId, readingsOf } from './model/recheck-readings';
+export { RECHECK_HANDOVER_ROUND, latestHandover, handoverPassId, readingsOf } from './model/recheck-readings';
 export type { RecheckReadingOfAgent } from './model/recheck-readings';
 export { withEdits } from './model/recheck-edits';
 export type { ProposedEdit, RecheckEdit } from './model/recheck-edits';

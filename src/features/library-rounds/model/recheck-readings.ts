@@ -42,6 +42,6 @@ export function latestHandover(entries: readonly RoundPassEntry[]): RoundPassEnt
   return last ? passesOfHandover(runs, handoverOf(last)) : [];
 }
 
-export function passesOfHandover(entries: readonly RoundPassEntry[], handoverId: string): RoundPassEntry[] {
+function passesOfHandover(entries: readonly RoundPassEntry[], handoverId: string): RoundPassEntry[] {
   return entries.filter((entry) => entry.roundId === RECHECK_HANDOVER_ROUND && !entry.recheck?.undoOf && handoverOf(entry) === handoverId);
 }
