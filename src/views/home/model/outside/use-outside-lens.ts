@@ -111,8 +111,10 @@ export function useOutsideLens({ isOpen, close, routeLine, isPathShown, openConc
   useEffect(() => sight.set({ pointedOnMap: null }), [drawn, sight]);
   const [asked, setAsked] = useState<Asked | null>(null);
   const isAskedFor = chosen !== null && chosen.line.key === routeLine && chosen.mapLine !== null;
-  const nextAsked = drawn.length === 0 ? (isOpen ? asked : null) : isAskedFor ? askOf(chosen) : (asked ?? ALL_LINES);
-  if (nextAsked?.ask !== asked?.ask) setAsked(nextAsked);
+  const wanted = drawn.length === 0 ? (isOpen ? asked : null) : isAskedFor ? askOf(chosen) : (asked ?? ALL_LINES);
+  // The same ask stays the same object: the page is told of every new one, and draws again.
+  const nextAsked = wanted?.ask === asked?.ask ? asked : wanted;
+  if (nextAsked !== asked) setAsked(nextAsked);
 
   const stand: OutsideStand = lines && chosen ? { kind: 'lines', told: lines.told, rows: lines.rows, weaker, chosen } : otherStand(scope, goneProject);
   const isLineGone = isOpen && (stand.kind === 'lines' || stand.kind === 'told') && routeLine !== null && chosen?.line.key !== routeLine;

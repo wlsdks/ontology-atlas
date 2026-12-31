@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { TicketsOutsideScopeOutput } from '@/shared/contract/tickets';
@@ -34,9 +34,10 @@ afterEach(() => {
 function open(start: Partial<HomeRouteState> = {}) {
   return renderHook(() => {
     const [state, setState] = useState<HomeRouteState>({ ...DEFAULT_HOME_ROUTE_STATE, lens: 'outside', ...start });
+    const setRouteState = useCallback((updater: Partial<HomeRouteState>) => setState((current) => ({ ...current, ...updater })), []);
     const lens = useOutsideLens({
       isOpen: state.lens === 'outside', close: () => {}, routeLine: state.lensLine, isPathShown: false, openConceptId: null, nodeByDocument,
-      setRouteState: (updater) => setState((current) => ({ ...current, ...updater })),
+      setRouteState,
       keysBlocked: { createNodeOpen: false, agentAwaitingDecision: false },
     });
     return { lens, state };
@@ -67,6 +68,16 @@ it('gives the map a chosen line it cannot draw too, which is none of its lines',
   const { chosen, lines } = result.current.lens.onMap!;
   expect(chosen).toMatchObject({ number: 2 });
   expect(lines.map(({ from }) => from)).not.toContain(chosen!.from);
+});
+
+it('hands the page the same lines while nothing changed, a chosen one too', async () => {
+  const { result, rerender } = open({ lensLine: CART });
+  await flushed();
+  const { onMap, selectConcept } = result.current.lens;
+  expect(onMap!.fit).toEqual(['capability:cart', 'capability:stock-reservation']);
+  rerender();
+  expect(result.current.lens.onMap).toBe(onMap);
+  expect(result.current.lens.selectConcept).toBe(selectConcept);
 });
 
 it('draws nothing of the map before on another one, and leaves the line of its address', async () => {

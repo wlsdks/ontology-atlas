@@ -159,7 +159,8 @@ leads to the same line in Tickets, and Back to the map. A row, its line or numbe
 a disc at an end of it, `1`-`5`, or the arrows and Enter choose one; pointing at a row lights its line,
 and pointing at a line its row. A disc with the chosen line on it opens its card as always. Opening frames all lines once, or both ends of the
 one it was opened for where both are on the map; after that the camera moves only where a chosen line's end or number is out of
-sight.
+sight. While the lines have fewer than two ends between them the whole map stays in frame. A domain's title
+that a line has to run through moves across its disc, and is left out where it cannot stand there either.
 
 A line begins only at a concept of the map. A scope that is a folder has its row, with a grey
 number and no line, and while it is chosen every drawn line rests; a place that is a folder ends its line short, and its row says that it is
@@ -170,8 +171,8 @@ out. A weaker line that Tickets sent here stands under **Less often** without a 
 Where there is no line the list says why and the map stays as it is: too few tickets, none
 merged, too many without a scope, nothing that stands out, tickets that cannot be read, or a
 map that cannot, with **Read again** where that can help. The first reading shows how far it is.
-It asks what Tickets asks and keeps the same answer; while it is closed it asks nothing and the map
-draws nothing for it.
+It asks what Tickets asks and keeps the same answer; while it is closed it asks nothing, the map
+draws nothing for it, and its code is loaded only as it first opens.
 
 ### Find what the ontology misses
 
