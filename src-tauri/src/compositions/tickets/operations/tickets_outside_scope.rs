@@ -205,37 +205,25 @@ pub(super) struct Ground {
 }
 
 impl Reads {
-    /// Git is asked for the tickets as every list asks it, so what it said of a new merge is written by the
-    /// same look.
+    /// Git is looked at as for every list, so a merge nobody saw yet is written in the background: it counts
+    /// once the stamp has moved, for which the page asks again.
     pub(super) fn ground(
         &self,
         folder: &str,
         budget: &Budget,
     ) -> Result<Result<Ground, NotYet>, Late> {
-        let waiting = self.asked(folder);
-        let waiting = match waiting.and_then(|asked| self.reads_ties(&asked)) {
-            Ok(waiting) => waiting,
-            Err(why) => return Ok(Err(NotYet::Unread(why))),
-        };
         let told = self.with_present(folder, budget, |asked, present, talks| {
             let tickets = present.tickets().into_iter();
             let open = tickets.filter(|ticket| present.stands(ticket, talks).state.is_open());
-            (
-                asked.store.clone(),
-                present.tops(&asked.store),
-                open.count(),
-            )
+            let ground = |ties| Ground {
+                store: asked.store.clone(),
+                tops: present.tops(&asked.store),
+                ties,
+                open_tickets: open.count(),
+            };
+            self.ties(asked).map(ground)
         })?;
-        let (store, tops, open_tickets) = match told {
-            Ok(told) => told,
-            Err(why) => return Ok(Err(NotYet::Unread(why))),
-        };
-        Ok(waiting.ends().map(|ties| Ground {
-            store,
-            tops,
-            ties,
-            open_tickets,
-        }))
+        Ok(told.unwrap_or_else(|why| Err(NotYet::Unread(why))))
     }
 }
 
