@@ -14,15 +14,18 @@ export interface ListedLine extends ScopeLine {
 /** The one thing the tab has open. */
 export type OpenedRelation = { kind: 'line'; key: string; line: ListedLine } | { kind: 'part'; key: string; part: Part } | { kind: 'group'; key: string; group: LeftGroup };
 
-export function linesOf(told: OutsideScopeTold | null): { numbered: ListedLine[]; weaker: ListedLine[]; calmer: ListedLine[] } {
+/** `settling` are the weaker lines a ticket is on, or was until few came since: they stand in sight. */
+export function linesOf(told: OutsideScopeTold | null): { numbered: ListedLine[]; settling: ListedLine[]; weaker: ListedLine[]; calmer: ListedLine[] } {
   const { lines, weaker } = told?.standing.kind === 'lines' ? told.standing : { lines: [], weaker: [] };
   return {
     numbered: lines.map((line, at) => ({ ...line, key: lineKeyOf(line), number: at + 1 })),
-    weaker: weaker.map(unnumbered),
+    settling: weaker.filter(isSettling).map(unnumbered),
+    weaker: weaker.filter((line) => !isSettling(line)).map(unnumbered),
     calmer: (told?.calmer ?? []).map(unnumbered),
   };
 }
 
+const isSettling = ({ work }: ScopeLine) => work.kind === 'on-it' || (work.kind === 'since' && work.barred === 'too-few-since');
 const unnumbered = (line: ScopeLine): ListedLine => ({ ...line, key: lineKeyOf(line), number: null });
 
 /**
@@ -31,8 +34,8 @@ const unnumbered = (line: ScopeLine): ListedLine => ({ ...line, key: lineKeyOf(l
  */
 export function openedRelation({ line, part, about, view }: TicketsSearch, told: OutsideScopeTold | null, { groups }: KeepsBeingLeft): OpenedRelation | null {
   if (line !== undefined) {
-    const { numbered, weaker, calmer } = linesOf(told);
-    const found = [...numbered, ...weaker, ...calmer].find(({ key }) => key === line);
+    const { numbered, settling, weaker, calmer } = linesOf(told);
+    const found = [...numbered, ...settling, ...weaker, ...calmer].find(({ key }) => key === line);
     return found ? { kind: 'line', key: line, line: found } : null;
   }
   if (part !== undefined) {

@@ -63,7 +63,12 @@ pub(super) struct Repository {
     /// What the last questions about files that wait for a commit found.
     pub(super) uncommitted: Mutex<Kept>,
     pub(super) ties: Arc<TiesRead>,
+    /// What main took back, while it stands at these commits.
+    taken_back: Mutex<Option<(TakenBackAt, Arc<HashSet<String>>)>>,
 }
+
+/// The newest commits of main, and since when they were looked through.
+type TakenBackAt = (Vec<String>, i64);
 
 /// The commits told of one work.
 const MOST_COMMITS: usize = 200;
@@ -403,6 +408,27 @@ impl Repository {
     }
 
     /// The commits between the two, read again only for another two.
+    /// The commits of main that main took back again since `since`, in seconds; none where Git does not tell.
+    pub(super) fn taken_back(
+        &self,
+        top: &Path,
+        tips: &[String],
+        since: i64,
+    ) -> Arc<HashSet<String>> {
+        let at = (tips.to_vec(), since);
+        if let Some((of, known)) = locked(&self.taken_back).as_ref()
+            && *of == at
+        {
+            return Arc::clone(known);
+        }
+        let Some(read) = git_reads::taken_back(top, tips, since) else {
+            return Arc::default();
+        };
+        let read = Arc::new(read);
+        *locked(&self.taken_back) = Some((at, Arc::clone(&read)));
+        read
+    }
+
     pub(super) fn made_between(
         &self,
         top: &Path,

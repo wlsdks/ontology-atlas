@@ -1,7 +1,7 @@
 //! What is asked of Git beside [`GitNow`]: what a work changed, what that is counted from, and the branches
 //! main does not have.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use atlas_contract::{Count, Moment};
@@ -93,6 +93,40 @@ pub(super) fn committed(folder: &Path, base: &str, commit: &str) -> Option<Vec<C
         });
     }
     Some(changed)
+}
+
+/// The commits up to `tips`, made since the second `since`, that a later one took back: by `This reverts commit`,
+/// as Git writes it. One whose taking back was taken back itself is none of them.
+pub(super) fn taken_back(folder: &Path, tips: &[String], since: i64) -> Option<HashSet<String>> {
+    if tips.is_empty() {
+        return None;
+    }
+    let since = format!("--since=@{since}");
+    let mut args = vec![
+        "log",
+        "-z",
+        "--topo-order",
+        &since,
+        "--grep=^This reverts commit ",
+        "--format=%H%n%B",
+    ];
+    args.extend(tips.iter().map(String::as_str));
+    args.push("--");
+    let printed = printed(folder, &args)?;
+    let mut taken_back = HashSet::new();
+    // The newest first, so of each it is known by then whether it still holds.
+    for commit in printed.split(|byte| *byte == 0) {
+        let commit = String::from_utf8_lossy(commit);
+        let mut lines = commit.lines();
+        let by = lines.next().unwrap_or_default();
+        if taken_back.contains(by) {
+            continue;
+        }
+        let named = lines.filter_map(|line| line.strip_prefix("This reverts commit "));
+        let named = named.map(|name| name.split(|one: char| !one.is_ascii_hexdigit()).next());
+        taken_back.extend(named.flatten().map(str::to_string));
+    }
+    Some(taken_back)
 }
 
 /// Where the changes up to `commit` are counted from: the newest commit of main it has, or `start` where the

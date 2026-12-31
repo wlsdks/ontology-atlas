@@ -8,7 +8,7 @@ use atlas_contract::{Budget, Count, Fetch, Fetches, Halt, Moment, Operation, Sub
 use confined_files::is_same_folder;
 use folder_answers::evidence::Belonging;
 use task_changes::{Limits, Lines, PlaceOf, Request, Worktree, read};
-use work_tickets::{Left, LeftLine, Scope, SettledAs, Ticket, TicketNumber};
+use work_tickets::{Left, Scope, SettledAs, Ticket, TicketNumber};
 
 use super::tickets_outside_scope::PartPlace;
 use crate::compositions::tickets::agents::TalkNow;
@@ -67,6 +67,17 @@ pub(crate) enum TicketOpenOutput {
 pub(crate) struct LineEnds {
     pub(crate) from: PartPlace,
     pub(crate) to: PartPlace,
+    /// The newest tickets that changed both, at the time it was written.
+    pub(crate) seen_in: Vec<TicketNamed>,
+}
+
+#[wire(output)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct TicketNamed {
+    /// `T-214`.
+    pub(crate) number: String,
+    /// `false` once it is deleted.
+    pub(crate) is_there: bool,
 }
 
 /// How Work's session list is asked for the agents of a ticket. The list tells no worktree of a repository
@@ -422,7 +433,8 @@ impl Fetches<TicketOpen> for Reads {
                     names.follow(ticket);
                 }
                 let settles = ticket.mends.as_ref();
-                let settles = settles.and_then(|_| self.line_of(number, folder, map, budget));
+                let settles = settles
+                    .and_then(|mends| self.line_of(number, &mends.seen_in, folder, map, budget));
                 let opened = draft.told(self, map, &ticket, settles, markdown, path);
                 TicketOpenOutput::Open {
                     ticket: Box::new(opened),
@@ -464,6 +476,7 @@ impl Reads {
     fn line_of(
         &self,
         number: TicketNumber,
+        seen_in: &[TicketNumber],
         folder: &str,
         map: Option<&AskedMap>,
         budget: &Budget,
@@ -471,7 +484,15 @@ impl Reads {
         let ground = self.ground(folder, budget).ok()?.ok()?;
         let compared = Compared::of(&ground.ties, self, map, &ground.tops, now_ms()).ok()?;
         let (from, to) = compared.settled_by(number)?;
-        Some(LineEnds { from, to })
+        let seen_in = seen_in.iter().map(|number| TicketNamed {
+            number: number.to_string(),
+            is_there: ground.store.file_of(*number).exists(),
+        });
+        Some(LineEnds {
+            from,
+            to,
+            seen_in: seen_in.collect(),
+        })
     }
 
     fn draft_of(
@@ -525,7 +546,7 @@ impl Reads {
             tops: present.tops(&asked.store),
             others,
             also_left_by: ticket.left().map(also).collect(),
-            from: written_from(asked, present, &ticket.from),
+            from: written_from(asked, present, ticket),
             commits,
             stands,
         }
@@ -755,16 +776,20 @@ fn session_place(top: &Path, folder: &Path) -> Option<SessionPlace> {
     })
 }
 
-fn written_from(asked: &Asked, present: &Present, from: &[LeftLine]) -> Vec<WrittenFrom> {
-    let words_of = |from: &LeftLine| {
-        let read = present.read_of(&asked.store, from.ticket)?;
-        let mut left = read.ticket()?.left();
-        Some(left.find(|left| left.line == from.line)?.text.clone())
-    };
-    let told = from.iter().map(|from| WrittenFrom {
-        ticket: from.ticket.to_string(),
-        line: from.line.to_string(),
-        text: words_of(from),
+/// Without the lines that the tickets which left them took back since.
+fn written_from(asked: &Asked, present: &Present, ticket: &Ticket) -> Vec<WrittenFrom> {
+    let told = ticket.from.iter().filter_map(|from| {
+        let read = present.read_of(&asked.store, from.ticket);
+        let earlier = read.as_ref().and_then(Read::ticket);
+        if earlier.is_some_and(|earlier| !earlier.lets(from.line, ticket.number)) {
+            return None;
+        }
+        let left = earlier.and_then(|earlier| earlier.left().find(|left| left.line == from.line));
+        Some(WrittenFrom {
+            ticket: from.ticket.to_string(),
+            line: from.line.to_string(),
+            text: left.map(|left| left.text.clone()),
+        })
     });
     told.collect()
 }

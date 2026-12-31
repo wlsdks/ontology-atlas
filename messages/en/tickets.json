@@ -79,11 +79,14 @@
     "putOnMapAsked": "Tickets for {a} often change {b} too, and no concept on the map covers it. Read the code there, add a concept for it, and link the two.",
     "linkAsked": "Tickets for {a} often change {b} too. Find out why, and write on the map how the two depend on each other.",
     "takeApartAsked": "Tickets for {a} often change {b} too. Find out why, and change the code so that work on one no longer has to touch the other.",
-    "holds": "{n, plural, one {The ticket’s file also holds both places and the number of the ticket that changed them.} other {The ticket’s file also holds both places and the numbers of the # newest tickets that changed them.}}",
+    "holds": "{n, plural, one {The ticket also names both places and the ticket that changed them.} other {The ticket also names both places and the # newest tickets that changed them.}}",
     "lineGone": "This is no longer on the list, so no ticket was written. Your words are still here.",
     "lineTaken": "There is a ticket for this already. Your words are still here.",
-    "lineNotNameable": "The name of a folder or concept here is one a ticket cannot hold, so none was written. Your words are still here.",
-    "notNameable": "No ticket can be made for this: the name of a folder or concept here is one a ticket cannot hold."
+    "barred": {
+      "too-few-since": "Another ticket can be made once 8 of these tickets show that it still happens.",
+      "not-nameable": "No ticket can be made for this: the name of a folder or concept here is one a ticket cannot hold.",
+      "needs-map": "A ticket for a concept may cover this already, and only the map can tell. Open the map to make a ticket."
+    }
   },
   "row": {
     "outside": "{count, plural, one {# file outside} other {# files outside}}",
@@ -259,7 +262,7 @@
     "title": "What needs doing?",
     "hint": "One sentence is enough. The agent that takes it writes the rest as it starts.",
     "over": "Up to {most} characters. {over} over.",
-    "failed": "The ticket was not written. Your words are still here.",
+    "failed": "The ticket could not be made. Your words are still here.",
     "cancel": "Cancel",
     "later": "Once an agent takes it,\nits work gathers here",
     "of": "The ticket of the work on <branch></branch>.",
@@ -452,6 +455,7 @@
   "settles": {
     "title": "What this ticket is to settle",
     "said": "Tickets for {a} often changed {b} too.",
-    "show": "Show in Relations"
+    "show": "Show in Relations",
+    "seenIn": "Newest tickets that changed both"
   }
 }

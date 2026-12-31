@@ -48,7 +48,7 @@ test("the act says what the ticket will hold, writes one of two quick presses, a
   await act(page, "putOnMap").click();
   await expect(words(page)).toBeFocused();
   await expect(words(page)).toHaveValue("Tickets for “Checkout” often change src/mail/ too, and no concept on the map covers it. Read the code there, add a concept for it, and link the two.");
-  await expect(draft(page)).toContainText("holds both places and the numbers of the 7 newest tickets");
+  await expect(draft(page)).toContainText("names both places and the 7 newest tickets");
   await words(page).fill("Name the mail folder on the map.");
   expect(ticketsOf(planted), "nothing is written without the press").toBe(before);
   await make(page).dblclick();
@@ -69,6 +69,13 @@ test("its ticket opens in List, says what it is to settle, and both ways lead ba
     await settling(page).click();
     await expect(page.getByTestId("ticket-open")).toHaveAttribute("data-ticket", "T-25");
     await expect(page.locator('p[data-testid="ticket-settles"]')).toContainText("Tickets for “Checkout” often changed src/mail/ too.");
+    const seenIn = page.getByTestId("ticket-seen-in");
+    await expect(seenIn).toContainText("T-3");
+    await expect(seenIn.getByRole("button")).toHaveText(["T-20"]);
+    await seenIn.getByRole("button").click();
+    await expect(page.getByTestId("ticket-open")).toHaveAttribute("data-ticket", "T-20");
+    await page.goBack();
+    await expect(page.getByTestId("ticket-open")).toHaveAttribute("data-ticket", "T-25");
     if (round === 0) await page.goBack();
     else await page.getByRole("button", { name: "Show in Relations" }).click();
     await expect(line(page, 1)).toHaveAttribute("aria-pressed", "true");
@@ -83,7 +90,7 @@ test("typed words outlast a failure, a visit elsewhere and Cancel, and are not s
   await act(page, "takeApart").click();
   await words(page).fill("Split the mail from the checkout.");
   await make(page).click();
-  await expect(failure(page)).toHaveText("The ticket was not written. Your words are still here.");
+  await expect(failure(page)).toHaveText("The ticket could not be made. Your words are still here.");
   await expect(words(page)).toHaveValue("Split the mail from the checkout.");
   await leaveAndReturn(page);
   await expect(words(page)).toHaveValue("Split the mail from the checkout.");
@@ -116,10 +123,10 @@ test("a name with a hidden character is spelled out in the words, and a refused 
 test("a line whose name no ticket can hold offers no act and says so", async ({ page }) => {
   await openLines(page, (each) => {
     if (each.outside.kind !== "told" || each.outside.standing.kind !== "lines") return;
-    each.outside.standing.lines[0]!.work = { kind: "not-nameable" };
+    each.outside.standing.lines[0]!.work = { kind: "barred", why: "not-nameable" };
   });
   await line(page, 1).click();
-  await expect(page.getByTestId("tickets-line-not-nameable")).toContainText("No ticket can be made for this");
+  await expect(page.getByTestId("tickets-line-barred")).toContainText("No ticket can be made for this");
   await expect(anyAct(page)).toHaveCount(0);
 });
 
@@ -157,6 +164,7 @@ test("a line tells its ticket's state, then the tickets since, and may have anot
   await line(page, 3).click();
   await expect(since).toHaveText(/^Of the 5 tickets with this scope begun after its ticket T-19 was merged, 1 changed .+ too$/);
   await expect(anyAct(page)).toHaveCount(0);
+  await expect(page.getByTestId("tickets-line-barred")).toContainText("once 8 of these tickets");
   await line(page, 4).click();
   await expect(since).toHaveText("No ticket with this scope begun after its ticket T-19 was merged has been merged yet");
   await expect(anyAct(page)).toHaveCount(0);
@@ -191,4 +199,37 @@ test("without a map only the code can be taken apart", async ({ page }) => {
   await openTickets(page, TAB, (planted) => { planted.outside = outsideAnswers(Date.now())["no-map"]; });
   await line(page, 1).click();
   await expect(anyAct(page)).toHaveText(["Take the code apart"]);
+});
+
+test("a weaker line with a ticket stands in sight, and leaves the fold no trace of it", async ({ page }) => {
+  await openLines(page, (planted) => {
+    withSettled(planted);
+    if (planted.outside.kind !== "told" || planted.outside.standing.kind !== "lines") throw new Error("lines are planted");
+    const { standing } = planted.outside;
+    const [, onIt, since] = standing.lines;
+    standing.weaker = [
+      { ...onIt!, to: { kind: "folder", folder: "src/weak-on-it" } },
+      { ...since!, to: { kind: "folder", folder: "src/weak-since" } },
+      { ...since!, to: { kind: "folder", folder: "src/weak-alone" }, work: { kind: "none" } },
+    ];
+  });
+  const lines = page.getByTestId("tickets-relations-lines");
+  await expect(lines.getByRole("button")).toHaveCount(7);
+  await expect(lines).toContainText("weak-on-it");
+  await expect(lines).toContainText("weak-since");
+  await expect(page.getByTestId("tickets-relations-weaker")).toHaveCount(0);
+  await page.getByRole("button", { name: /1 more, less often/ }).click();
+  await expect(page.getByTestId("tickets-relations-weaker").getByRole("button")).toHaveCount(1);
+  await lines.getByRole("button").nth(5).click();
+  await expect(settling(page)).toHaveText("T-23 Working");
+});
+
+test("without a map a ticket for a concept keeps the acts away, and says why", async ({ page }) => {
+  await openTickets(page, TAB, (planted) => {
+    planted.outside = outsideAnswers(Date.now())["no-map"];
+    if (planted.outside.standing.kind === "lines") planted.outside.standing.lines[0]!.work = { kind: "barred", why: "needs-map" };
+  });
+  await line(page, 1).click();
+  await expect(page.getByTestId("tickets-line-barred")).toContainText("Open the map");
+  await expect(anyAct(page)).toHaveCount(0);
 });

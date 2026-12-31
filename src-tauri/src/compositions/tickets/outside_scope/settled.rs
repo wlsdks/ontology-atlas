@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 
 use atlas_contract::Moment;
+use confined_files::composed_name;
 use ticket_ties::Tie;
 use work_tickets::{Scope, TicketNumber};
 
@@ -25,12 +26,14 @@ pub(crate) enum Work {
 }
 
 impl Work {
-    /// Whether the person may have a ticket written for the line.
-    pub(crate) fn may_begin(self) -> bool {
+    fn barred(self) -> Option<Barred> {
         match self {
-            Self::Nobody => true,
-            Self::OnIt(_) => false,
-            Self::Since { since, .. } => since.then() == SinceThen::AsOften,
+            Self::Nobody | Self::OnIt(_) => None,
+            Self::Since { since, .. } => match since.then() {
+                SinceThen::TooFewToTell => Some(Barred::TooFewSince),
+                SinceThen::Calmer => Some(Barred::Calmer),
+                SinceThen::AsOften => None,
+            },
         }
     }
 }
@@ -44,11 +47,25 @@ pub(crate) enum Unmerged {
     Stands { is_new: bool },
 }
 
+/// Why a line that no ticket is on gets none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Barred {
+    /// Fewer than [`FEWEST_TICKETS`] began since the last one landed.
+    TooFewSince,
+    Calmer,
+    /// A ticket cannot hold the name of one of the two places.
+    NotNameable,
+    /// A ticket that names a concept is on some line, and without a map nobody can tell on which.
+    NeedsMap,
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct Told {
     pub(crate) lines: Vec<(Line, Work)>,
     /// Those that a third of the tickets do not go any more.
     pub(crate) calmer: Vec<(Line, Work)>,
+    /// A ticket stands whose line cannot be told without a map.
+    is_one_untold: bool,
 }
 
 /// `stands` tells of a ticket that main does not have; `None` of one that is not there.
@@ -56,6 +73,7 @@ pub(crate) fn told(
     standing: &Standing,
     compared: &Compared<'_>,
     stands: impl Fn(TicketNumber) -> Option<Unmerged>,
+    is_taken_back: impl Fn(TicketNumber) -> bool,
     now_ms: i64,
 ) -> Told {
     let often = match standing {
@@ -65,8 +83,12 @@ pub(crate) fn told(
         Standing::Few | Standing::NoLine => &[][..],
         Standing::Lines(lines) => lines,
     };
-    let mut works = works(compared, &stands, now_ms);
-    let mut told = Told::default();
+    let mut works = works(compared, &stands, &is_taken_back, now_ms);
+    let mut untold = compared.mending_untold.iter();
+    let mut told = Told {
+        is_one_untold: untold.any(|one| matches!(stands(*one), Some(Unmerged::Stands { .. }))),
+        ..Told::default()
+    };
     for line in often {
         let work = works.remove(&(line.from, line.to));
         told.puts(*line, work.map_or(Work::Nobody, |work| work.work));
@@ -93,6 +115,22 @@ pub(crate) fn told(
 }
 
 impl Told {
+    /// Why the person can have no ticket written for a line that `work` came of; `None` where nothing bars it.
+    pub(crate) fn barred(
+        &self,
+        line: &Line,
+        work: Work,
+        compared: &Compared<'_>,
+    ) -> Option<Barred> {
+        work.barred().or_else(|| {
+            if compared.ends_named(line).is_none() {
+                Some(Barred::NotNameable)
+            } else {
+                self.is_one_untold.then_some(Barred::NeedsMap)
+            }
+        })
+    }
+
     fn puts(&mut self, line: Line, work: Work) {
         let is_calmer =
             matches!(work, Work::Since { since, .. } if since.then() == SinceThen::Calmer);
@@ -115,15 +153,35 @@ pub(super) struct Mending {
     pub(super) to: PartId,
 }
 
+/// The unmerged tickets among those that settle a line, one end of which is a concept that no map was read for.
+pub(super) fn mending_untold(
+    mended: &[(&Tie, [ScopeId; 2])],
+    scopes: &[ScopeNow],
+    map: MapRead,
+) -> Vec<TicketNumber> {
+    if map == MapRead::Read {
+        return Vec::new();
+    }
+    let is_concept = |end: &ScopeId| {
+        let end = scopes.get(*end);
+        end.is_some_and(|end| matches!(end.scope, Scope::Concept(_) | Scope::LostConcept(_)))
+    };
+    let unmerged = mended.iter().filter(|(tie, _)| tie.landed.is_none());
+    let untold = unmerged.filter(|(_, ends)| ends.iter().any(is_concept));
+    untold.map(|(tie, _)| tie.number).collect()
+}
+
 /// The place as a ticket names it; `None` where that would be read back as another.
 fn scope_of(place: &PartPlace) -> Option<Scope> {
     let text = match place {
         PartPlace::Concept { concept } => concept.clone(),
         PartPlace::Folder { folder } => format!("{folder}/"),
     };
+    // A folder may stand on the disk in letters taken apart, as macOS once wrote Hangul.
+    let text = composed_name(&text);
     Scope::of_line(&text).filter(|scope| match (place, scope) {
         (PartPlace::Concept { .. }, Scope::Concept(read))
-        | (PartPlace::Folder { .. }, Scope::Path(read)) => *read == text,
+        | (PartPlace::Folder { .. }, Scope::Path(read)) => *read == *text,
         (_, Scope::Concept(_) | Scope::LostConcept(_) | Scope::Path(_)) => false,
     })
 }
@@ -139,12 +197,16 @@ struct OfLine {
 fn works(
     compared: &Compared<'_>,
     stands: &impl Fn(TicketNumber) -> Option<Unmerged>,
+    is_taken_back: &impl Fn(TicketNumber) -> bool,
     now_ms: i64,
 ) -> HashMap<(PartId, PartId), OfLine> {
     let mut works = HashMap::new();
     let mut landed: HashMap<(PartId, PartId), &Mending> = HashMap::new();
     for one in &compared.mending {
         let line = (one.from, one.to);
+        if one.is_landed && is_taken_back(one.number) {
+            continue;
+        }
         if one.is_landed {
             let is_later = landed
                 .get(&line)
@@ -226,7 +288,7 @@ impl Compared<'_> {
 
     /// The part that has exactly this name.
     fn part_named(&self, scope: &Scope) -> Option<PartId> {
-        self.id_of(&match scope {
+        let place = match scope {
             Scope::Concept(slug) => PartPlace::Concept {
                 concept: slug.clone(),
             },
@@ -234,6 +296,17 @@ impl Compared<'_> {
                 folder: path.strip_suffix('/')?.to_string(),
             },
             Scope::LostConcept(_) => return None,
+        };
+        self.id_of(&place).or_else(|| match &place {
+            PartPlace::Folder { folder } if !folder.is_ascii() => self.folder_composed_as(folder),
+            PartPlace::Folder { .. } | PartPlace::Concept { .. } => None,
+        })
+    }
+
+    fn folder_composed_as(&self, name: &str) -> Option<PartId> {
+        self.places.iter().position(|place| match place {
+            PartPlace::Folder { folder } => composed_name(folder) == name,
+            PartPlace::Concept { .. } => false,
         })
     }
 

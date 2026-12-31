@@ -82,7 +82,12 @@ fn only(told: &Value) -> (Value, Value, Value) {
 }
 
 fn since_told(changed: usize, of: usize, may_write: bool) -> Value {
-    json!({ "kind": "since", "ticket": "T-50", "changed": changed, "of": of, "mayWrite": may_write })
+    let barred = match (may_write, of) {
+        (true, _) => Value::Null,
+        (false, ..8) => json!("too-few-since"),
+        (false, _) => json!("calmer"),
+    };
+    json!({ "kind": "since", "ticket": "T-50", "changed": changed, "of": of, "barred": barred })
 }
 
 fn press(shop: &Shop, from: &Value, to: &Value) -> Result<Value, &'static str> {
@@ -198,7 +203,7 @@ fn a_renamed_concept_and_a_folder_that_became_one_keep_the_since() {
     );
     assert_eq!((&line["from"], &line["to"]), (&checkout, &hooks_now));
     let opened = shop.told::<TicketOpen>(json!({ "number": "T-50", "map": held_map() }));
-    let settles = json!({ "from": checkout, "to": hooks_now });
+    let settles = json!({ "from": checkout, "to": hooks_now, "seenIn": [] });
     assert_eq!(opened["ticket"]["settles"], settles);
 
     // Another concept has the name, and the one that was meant is gone: nothing is told of that.
@@ -280,7 +285,7 @@ fn a_folder_whose_name_hides_a_character_gets_no_ticket_and_the_press_says_why()
     let pressed = press(&shop, &folder("src/pay"), &folder(hidden));
     assert_eq!(pressed, Err("ticket-not-nameable"));
     let work = work_of(&shop, &folder(hidden));
-    assert_eq!(work, json!({ "kind": "not-nameable" }));
+    assert_eq!(work, json!({ "kind": "barred", "why": "not-nameable" }));
 }
 
 /// What became of the line from `src/pay/` to `to`.
@@ -297,7 +302,11 @@ fn a_concept_whose_name_reads_as_a_folder_or_a_file_gets_no_ticket() {
         planted(&shop, "src/pay/", &[]);
         shop.maps(&[(slug, "path: api/webhooks/in.ts")]);
         let work = work_of(&shop, &concept(slug));
-        assert_eq!(work, json!({ "kind": "not-nameable" }), "{slug}");
+        assert_eq!(
+            work,
+            json!({ "kind": "barred", "why": "not-nameable" }),
+            "{slug}"
+        );
         let pressed = press(&shop, &folder("src/pay"), &concept(slug));
         assert_eq!(pressed, Err("ticket-not-nameable"), "{slug}");
     }
@@ -324,10 +333,73 @@ fn a_folder_with_a_file_of_its_own_that_a_concept_has_keeps_its_ticket() {
     let written = press(&shop, &pay, &server).unwrap();
     assert_eq!(written["did"]["number"], "T-68");
     assert_eq!(work_of(&shop, &server)["kind"], "on-it");
+    std::fs::remove_file(shop.file_of_ticket(63)).unwrap();
     let opened = shop.told::<TicketOpen>(json!({ "number": "T-68", "map": held_map() }));
-    let settles = json!({ "from": pay, "to": server });
+    let seen_in = (60..68).rev().map(|of| (format!("T-{of}"), of != 63));
+    let named = |(number, is_there)| json!({ "number": number, "isThere": is_there });
+    let seen_in: Vec<Value> = seen_in.map(named).collect();
+    let settles = json!({ "from": pay, "to": server, "seenIn": seen_in });
     assert_eq!(opened["ticket"]["settles"], settles);
     assert_eq!(press(&shop, &pay, &server), Err("ticket-has-one"));
+}
+
+#[test]
+fn a_folder_whose_name_is_kept_in_letters_taken_apart_has_its_ticket() {
+    let shop = Shop::with_background();
+    planted(&shop, "src/pay/", &[]);
+    shop.maps(&[]);
+    shop.git("shop", &["config", "core.precomposeunicode", "false"]);
+    // Two letters that Unicode also has as one, `가`.
+    let hangul = "api/\u{1100}\u{1161}";
+    let change = shop.change(&["src/pay/till.ts", &format!("{hangul}/in.ts")]);
+    for number in 60..70 {
+        let merged = Merged {
+            scope: &["src/pay/"],
+            change: &change,
+            days: 1,
+            uids: &[],
+        };
+        shop.merged(number, &merged);
+    }
+    let (pay, to) = (folder("src/pay"), folder(hangul));
+    assert_eq!(work_of(&shop, &to), json!({ "kind": "none" }));
+    assert!(press(&shop, &pay, &to).is_ok());
+    assert_eq!(work_of(&shop, &to)["kind"], "on-it");
+    assert_eq!(press(&shop, &pay, &to), Err("ticket-has-one"));
+}
+
+#[test]
+fn without_a_map_nothing_is_offered_while_a_ticket_for_a_concept_stands() {
+    let shop = Shop::with_background();
+    planted(&shop, "src/pay/", &[]);
+    shop.maps(&[("capabilities/hooks", "path: api/webhooks")]);
+    let hooks = concept("capabilities/hooks");
+    assert!(press(&shop, &folder("src/pay"), &hooks).is_ok());
+    let work = || only(&shop.outside_on(&Value::Null)).2;
+    let (pay, webhooks) = (folder("src/pay"), folder("api/webhooks"));
+    let ask = || {
+        let line = json!({ "from": pay, "to": webhooks, "map": null });
+        let asked = json!({ "asked": "say what it needs", "from": [], "line": line });
+        shop.press("ticket_write", asked)
+    };
+    assert_eq!(work(), json!({ "kind": "barred", "why": "needs-map" }));
+    assert_eq!(ask(), Err("ticket-needs-map"));
+    std::fs::remove_file(shop.file_of_ticket(41)).unwrap();
+    assert_eq!(work(), json!({ "kind": "none" }));
+    assert!(ask().is_ok());
+}
+
+#[test]
+fn a_change_that_main_took_back_settles_nothing_until_it_is_there_again() {
+    let shop = Shop::with_background();
+    planted(&shop, "src/pay/", &[]);
+    shop.maps(&[]);
+    settled(&shop, TO_HOOKS, "", 10);
+    assert_eq!(only(&shop.outside()).2, since_told(0, 0, false));
+    shop.git("shop", &["revert", "--no-edit", "HEAD"]);
+    assert_eq!(only(&shop.outside()).2, json!({ "kind": "none" }));
+    shop.git("shop", &["revert", "--no-edit", "HEAD"]);
+    assert_eq!(only(&shop.outside()).2, since_told(0, 0, false));
 }
 
 #[test]

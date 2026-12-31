@@ -413,7 +413,9 @@ leftovers, its second gave them to the next agent. After trial 1 it advised agai
   what the ticket says, slug and uid, so a concept that is renamed, merged or gone is asked of the map each time.
 - 2026-12-31: a ticket can say which line of Relations it is to settle (`mends`, `seen_in`), so that the line can tell what came of it.
   They are written on the person's press alone, and a build that does not know them leaves them as they are.
-  A place whose name would be read back as another gets no ticket, for the line would never know it. Four things stand as they are:
-  a settled line may stand among the weaker ones, folded away, until eight tickets have begun since; a ticket whose change was
-  taken back out of main still counts as landed; `seen_in` is in the file alone, and no page shows it yet; and `landed_at` is
-  Git's time of the commit main has. Without a readable map a line may offer a ticket though one that names a concept is on it.
+  A place whose name would be read back as another gets no ticket, for the line would never know it. `landed_at` is Git's time of the
+  commit that brought the work; where main was moved up to the work itself, that commit is older than its landing, so the log of main
+  says when it moved, and without a log the time it was seen. A ticket whose landing commit main took back, by `This reverts commit`,
+  settles nothing until that is taken back too. A revert that names no commit, such as `Reverts #12`, and one that takes back
+  only a part of several commits are not seen. `start_ticket` does not tell the agent the two places nor `seen_in`: its answer
+  has no field for them.

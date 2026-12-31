@@ -56,8 +56,8 @@ export function Relations({ root, map, stamp, keeps, asked, words, unread, onSho
   const outside = useTicketsOutsideScope(root, map, stamp);
   const { last } = outside;
   const told = last?.told ?? null;
-  const { numbered, weaker, calmer } = useMemo(() => linesOf(told), [told]);
-  const unnumbered = useMemo(() => [...weaker, ...calmer], [weaker, calmer]);
+  const { numbered, settling: withTicket, weaker, calmer } = useMemo(() => linesOf(told), [told]);
+  const unnumbered = useMemo(() => [...withTicket, ...weaker, ...calmer], [withTicket, weaker, calmer]);
   const opened = openedRelation(asked, told, keeps);
   const behind = useTicketsOfLine(root, askedOf(opened), last?.map ?? null, stamp);
   const names = useRelationWords(words, told);
@@ -84,7 +84,7 @@ export function Relations({ root, map, stamp, keeps, asked, words, unread, onSho
         <>
           <div ref={list} data-testid="tickets-relations-list" style={isStacked ? undefined : scrollEdgeMask(edges)} className="flex w-90 min-w-0 flex-none flex-col overflow-y-auto overscroll-contain pb-5 pt-1 [scrollbar-width:none] @max-fold/page:w-full @max-fold/page:overflow-visible @wide/page:w-100 @min-[1540px]/page:w-110 @min-[1840px]/page:w-120">
             {last && !isStage ? <OutsideHead last={last} isStale={outside.isStale} names={names} /> : null}
-            {numbered.length > 0 ? <LineRows numbered={numbered} weaker={weaker} label={t('title')} opened={opened?.kind === 'line' ? opened.key : null} pointed={pointed} names={names} onPress={pressLine} onPoint={setPointed} /> : null}
+            {numbered.length > 0 ? <LineRows numbered={numbered} settling={withTicket} weaker={weaker} label={t('title')} opened={opened?.kind === 'line' ? opened.key : null} pointed={pointed} names={names} onPress={pressLine} onPoint={setPointed} /> : null}
             {calmer.length > 0 ? <CalmerRows lines={calmer} opened={opened?.kind === 'line' ? opened.key : null} pointed={pointed} names={names} onPress={pressLine} onPoint={setPointed} /> : null}
             {keeps.groups.length > 0 ? <LeftAgainRows groups={keeps.groups} opened={isGroup ? opened.group : undefined} onChoose={(about) => press('group', about)} /> : null}
           </div>
@@ -98,7 +98,7 @@ export function Relations({ root, map, stamp, keeps, asked, words, unread, onSho
                     {isGroup ? <LeftAgain key={opened.key} group={opened.group} root={root} onOpen={onOpen} onMade={onMade} onSettle={settling} />
                     : told === null ? null
                     : opened?.kind === 'line' ? <OpenedLine key={opened.key} line={opened.line} root={root} map={last?.map ?? null} hasMap={told.map === 'read'} tickets={behind} names={names} onOpen={onOpen} onWritten={outside.askAgain} />
-                    : opened?.kind === 'part' ? <OpenedPart key={opened.key} part={opened.part} lines={[...numbered, ...weaker]} isJudged={kind !== 'too-many-without-scope'} fewestTickets={told.fewestTickets} tickets={behind} names={names} onLine={pressLine} onOpen={onOpen} />
+                    : opened?.kind === 'part' ? <OpenedPart key={opened.key} part={opened.part} lines={[...numbered, ...withTicket, ...weaker]} isJudged={kind !== 'too-many-without-scope'} fewestTickets={told.fewestTickets} tickets={behind} names={names} onLine={pressLine} onOpen={onOpen} />
                     : told.standing.kind === 'few' ? <FewTickets tickets={told.standing.tickets} names={names} onOpen={onOpen} />
                     : <AllParts parts={told.parts} numbered={numbered} names={names} text={text} onText={setText} onPart={pressPart} />}
                   </div>

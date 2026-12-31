@@ -4,7 +4,7 @@
 declare module '@/shared/lib/atlas-client/call' {
   interface Operations {
     /** Opens the file of a ticket as text, or shows it in its folder, also one that is damaged. */
-    ticket_file_show: { kind: 'cue'; input: TicketFileShowInput; output: null; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-has-one' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-nameable' | 'ticket-not-saved' | 'ticket-not-there' };
+    ticket_file_show: { kind: 'cue'; input: TicketFileShowInput; output: null; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-has-one' | 'ticket-needs-map' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-nameable' | 'ticket-not-saved' | 'ticket-not-there' };
     /** The tickets one ticket is linked with, by the lines one left and another took up. */
     ticket_links: { kind: 'fetch'; input: TicketLinksInput; output: TicketLinksOutput; code: never };
     /** One ticket whole: what was set at its start beside the files that changed, and what was left. */
@@ -26,11 +26,11 @@ declare module '@/shared/lib/atlas-client/call' {
   }
   interface Acts {
     /** Takes a ticket's file away, or puts back one that was removed since Atlas opened. */
-    ticket_remove: { kind: 'act'; input: TicketRemoveInput; shown: null; did: null; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-has-one' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-nameable' | 'ticket-not-saved' | 'ticket-not-there' };
+    ticket_remove: { kind: 'act'; input: TicketRemoveInput; shown: null; did: null; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-has-one' | 'ticket-needs-map' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-nameable' | 'ticket-not-saved' | 'ticket-not-there' };
     /** Marks lines that tickets left as not needed, or opens them again. */
-    ticket_settle: { kind: 'act'; input: TicketSettleInput; shown: null; did: TicketSettled; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-has-one' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-nameable' | 'ticket-not-saved' | 'ticket-not-there' };
+    ticket_settle: { kind: 'act'; input: TicketSettleInput; shown: null; did: TicketSettled; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-has-one' | 'ticket-needs-map' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-nameable' | 'ticket-not-saved' | 'ticket-not-there' };
     /** Writes a ticket in the person's own words, for an agent to take, and settles by it what others left. */
-    ticket_write: { kind: 'act'; input: TicketWriteInput; shown: null; did: TicketWritten; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-has-one' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-nameable' | 'ticket-not-saved' | 'ticket-not-there' };
+    ticket_write: { kind: 'act'; input: TicketWriteInput; shown: null; did: TicketWritten; code: 'ticket-busy' | 'ticket-damaged' | 'ticket-empty' | 'ticket-has-one' | 'ticket-needs-map' | 'ticket-newer' | 'ticket-no-repository' | 'ticket-not-granted' | 'ticket-not-nameable' | 'ticket-not-saved' | 'ticket-not-there' };
     /** Adds the rule that asks agents to write tickets at the end of each instruction file of the repository that agents read. */
     tickets_rule_add: { kind: 'act'; input: TicketsRuleAddInput; shown: null; did: null; code: 'tickets-rule-already-there' | 'tickets-rule-file-changed' | 'tickets-rule-file-unread' | 'tickets-rule-no-repository' | 'tickets-rule-not-granted' | 'tickets-rule-not-saved' };
   }
@@ -205,7 +205,11 @@ alsoLeftBy: Count, };
 
 export type LeftLine = { ticket: string, line: string, text: string, };
 
-export type LineEnds = { from: PartPlace, to: PartPlace, };
+export type LineEnds = { from: PartPlace, to: PartPlace,
+/**
+ * The newest tickets that changed both, at the time it was written.
+ */
+seenIn: Array<TicketNamed>, };
 
 export type LineToSettle = { from: AskedPlace, to: AskedPlace,
 /**
@@ -216,15 +220,15 @@ map?: AskedMap | null, };
 /**
  * What a person had done about a line.
  */
-export type LineWork = { "kind": "none" } | { "kind": "not-nameable" } | { "kind": "on-it", row: TicketRow, } | { "kind": "since",
+export type LineWork = { "kind": "none" } | { "kind": "barred", why: WhyNoTicket, } | { "kind": "on-it", row: TicketRow, } | { "kind": "since",
 /**
  * `T-214`.
  */
 ticket: string, changed: Count, of: Count,
 /**
- * It is as often as before, so another ticket may be written.
+ * Why another ticket cannot be written; `null` where it can, as it is as often as before.
  */
-mayWrite: boolean, };
+barred: WhyNoTicket | null, };
 
 export type LinesChanged = { added: Count, removed: Count, };
 
@@ -940,3 +944,7 @@ export type WrittenFrom = { ticket: string, line: string,
  * `null` where that ticket is gone, damaged or of a newer Atlas, or has no such line any more.
  */
 text: string | null, };
+
+export type WhyNoTicket = "too-few-since" | "calmer" | "not-nameable" | "needs-map";
+
+export type TicketNamed = { number: string, isThere: boolean, };

@@ -13,7 +13,7 @@ use ticket_ties::{Changed, FileId, FileKind, Meant, Tie, Ties, file_kind};
 use work_tickets::{Scope, TicketNumber};
 
 use super::often::{Counted, Figures, Folders, Merged, PartId, Parts, is_lately};
-use super::settled::Mending;
+use super::settled::{Mending, mending_untold};
 use super::together::{first_of, together};
 use crate::compositions::tickets::belongs::{is_in, stands_in};
 use crate::compositions::tickets::git_reads;
@@ -71,13 +71,15 @@ pub(crate) struct Compared<'a> {
     names: NamesNow,
     /// The ticket merged last first.
     pub(crate) lately: Vec<Lately<'a>>,
-    places: Vec<PartPlace>,
+    pub(super) places: Vec<PartPlace>,
     /// Of each place the folder it lies in, where it is one itself.
     above: Vec<Option<PartId>>,
     /// By the index of each file; `None` of one that does not count.
     files: Vec<Option<PlacedFile>>,
     /// The lines that tickets were written to settle, the newest ticket first.
     pub(super) mending: Vec<Mending>,
+    /// The unmerged tickets that settle a line of a concept, which without a map is none here.
+    pub(super) mending_untold: Vec<TicketNumber>,
     pub(crate) last_merged_at: Option<Moment>,
     is_any_merged: bool,
     pub(crate) map: MapRead,
@@ -463,6 +465,7 @@ impl<'a> Compared<'a> {
         let mut compared = Self {
             lately: Vec::new(),
             mending: Vec::new(),
+            mending_untold: mending_untold(&mended, &scopes, on_the_map.read),
             is_any_merged: merged.count() > 0,
             last_merged_at: dated.map(|(_, at)| at).max(),
             names: names_now,

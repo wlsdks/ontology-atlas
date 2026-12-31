@@ -13,6 +13,7 @@ use super::tickets_outside_scope::PartPlace;
 use crate::compositions::tickets::act_failure::TicketActFailure;
 use crate::compositions::tickets::outside_scope::compared::Compared;
 use crate::compositions::tickets::outside_scope::often::standing;
+use crate::compositions::tickets::outside_scope::settled::{Barred, Work};
 use crate::compositions::tickets::outside_scope::ties_read::NotYet;
 use crate::compositions::tickets::reads::{Reads, now_ms};
 use crate::compositions::tickets::row::{AskedLine, LONGEST_PATH, NotSettledLine, WhyNotSettled};
@@ -107,18 +108,27 @@ impl Reads {
         let ends = [&line.from, &line.to].map(PartPlace::from);
         let [from, to] = ends.each_ref().map(|end| compared.id_of(end));
         let standing = standing(compared.merged(), &compared.counted(), &compared);
-        let told = ground.lines(&standing, &compared).lines;
-        let mut told = told.into_iter();
-        let found = told.find(|(line, _)| (Some(line.from), Some(line.to)) == (from, to));
-        let Some((line, work)) = found else {
+        let told = ground.lines(&standing, &compared);
+        let found = told
+            .lines
+            .iter()
+            .find(|(line, _)| (Some(line.from), Some(line.to)) == (from, to));
+        let Some(&(line, work)) = found else {
             return refused(TicketActFailure::NotThere);
         };
+        let barred = match (work, told.barred(&line, work, &compared)) {
+            (Work::OnIt(_), _) | (_, Some(Barred::TooFewSince | Barred::Calmer)) => {
+                Some(TicketActFailure::HasOne)
+            }
+            (_, Some(Barred::NeedsMap)) => Some(TicketActFailure::NeedsMap),
+            (_, Some(Barred::NotNameable) | None) => None,
+        };
+        if let Some(why) = barred {
+            return refused(why);
+        }
         let Some([from, to]) = compared.ends_named(&line) else {
             return refused(TicketActFailure::NotNameable);
         };
-        if !work.may_begin() {
-            return refused(TicketActFailure::HasOne);
-        }
         let uids = [&from, &to].into_iter().filter_map(|end| match end {
             Scope::Concept(slug) => ConceptUid::of(slug, compared.names().uid_of(slug)?),
             Scope::LostConcept(_) | Scope::Path(_) => None,

@@ -10,6 +10,7 @@ import { TextPress } from '@/shared/ui/controls/text-press';
 
 import { leftLines, type OpenLeft } from '../../model/left-lines';
 import { lineKeyOf } from '../../model/relations/place-key';
+import { useFollowTicket } from '../../model/use-follow-ticket';
 import { useIsThere, type TicketsRead } from '../../model/use-is-there';
 import { ByAgent } from '../TicketMarks';
 import { useRelationWords } from '../relations/use-relation-words';
@@ -50,11 +51,12 @@ export function WhatIsLeft({ ticket, list, root, onSeeAll, onOpen }: LeftProps) 
 
 /** What was done and why, what Relations showed that it is to settle, and the tickets it is linked with. */
 export function BelowTicket({ ticket, root, words, onSeeLine }: { ticket: OpenedTicket; root: string; words: TicketWords; onSeeLine: (line: string) => void }) {
+  const follow = useFollowTicket(ticket.row.number);
   const hasWhy = ticket.did.length + ticket.decided.length + ticket.found.length > 0;
   return (
     <div className="mt-7 grid gap-y-7 empty:hidden">
       {hasWhy ? <Why ticket={ticket} words={words} /> : null}
-      {ticket.settles ? <Settles line={ticket.settles} words={words} onSeeLine={onSeeLine} /> : null}
+      {ticket.settles ? <Settles line={ticket.settles} words={words} onOpen={follow} onSeeLine={onSeeLine} /> : null}
       <LinkedTickets ticket={ticket} root={root} />
     </div>
   );
@@ -156,7 +158,7 @@ function Why({ ticket: { row, did, decided, found }, words }: { ticket: OpenedTi
 }
 
 /** The two places other tickets often changed together, which this one is to settle. */
-function Settles({ line, words, onSeeLine }: { line: LineEnds; words: TicketWords; onSeeLine: (line: string) => void }) {
+function Settles({ line, words, onOpen, onSeeLine }: { line: LineEnds; words: TicketWords; onOpen: (number: string) => void; onSeeLine: (line: string) => void }) {
   const t = useTranslations('tickets.settles');
   const names = useRelationWords(words, null);
   return (
@@ -165,6 +167,12 @@ function Settles({ line, words, onSeeLine }: { line: LineEnds; words: TicketWord
         {t('said', { a: names.inSentence(line.from), b: names.inSentence(line.to) })}
         <TextPress className="ml-3" onClick={() => onSeeLine(lineKeyOf(line))}>{t('show')}</TextPress>
       </p>
+      {line.seenIn.length > 0 ? (
+        <p data-testid="ticket-seen-in" className={cn('flex flex-wrap items-baseline gap-x-2.5 gap-y-1 pb-3 text-body leading-body tabular-nums', TERTIARY)}>
+          <span>{t('seenIn')}</span>
+          {line.seenIn.map(({ number, isThere }) => <span key={number} data-linked={number}>{isThere ? <TextPress className="tabular-nums" onClick={() => onOpen(number)}>{number}</TextPress> : number}</span>)}
+        </p>
+      ) : null}
     </Part>
   );
 }

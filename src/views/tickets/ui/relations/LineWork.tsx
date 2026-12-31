@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import type { AskedMap } from '@/shared/contract/tickets';
+import type { AskedMap, LineWork as LineWorkTold, WhyNoTicket } from '@/shared/contract/tickets';
 import { cn } from '@/shared/lib/cn';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { useArrivalMemory } from '@/shared/lib/navigation/route-arrival-memory';
@@ -33,7 +33,7 @@ interface LineWorkProps {
 
 /** What came of an opened line, and what can be done about it: one ticket at a time, written at a press. */
 export function LineWork(props: LineWorkProps) {
-  const { line, root, hasMap, names, onOpen, onWritten } = props;
+  const { line, root, hasMap, onOpen, onWritten } = props;
   const { work } = line;
   const t = useTranslations('tickets.relations');
   const focus = useFocusIntent();
@@ -42,7 +42,8 @@ export function LineWork(props: LineWorkProps) {
   const [written, setWritten] = useState<string | null>(null);
   if (written !== null && work.kind === 'on-it') setWritten(null);
   const number = work.kind === 'on-it' ? work.row.number : written;
-  const mayWrite = number === null && (work.kind === 'none' || (work.kind === 'since' && work.mayWrite));
+  const mayWrite = number === null && (work.kind === 'none' || (work.kind === 'since' && work.barred === null));
+  const barred = whyBarred(work);
   const acts = mayWrite ? actsOn(line, hasMap) : [];
   // Words typed before another ticket came stay in sight until the person puts them away.
   const chosen = act !== null && (!mayWrite || acts.includes(act)) ? act : null;
@@ -57,7 +58,7 @@ export function LineWork(props: LineWorkProps) {
         </p>
       )}
       {work.kind === 'since' ? <Since {...props} ticket={work.ticket} /> : null}
-      {work.kind === 'not-nameable' ? <p className={cn('mt-2 text-body leading-body', TERTIARY)} data-testid="tickets-line-not-nameable">{t('notNameable')}</p> : null}
+      {barred && !chosen ? <p className={cn('mt-2 text-body leading-body', TERTIARY)} data-testid="tickets-line-barred">{t(`barred.${barred}`)}</p> : null}
       {acts.length > 0 ? (
         <div className="mt-3 flex min-h-9 flex-wrap items-center gap-2" data-testid="tickets-line-acts">
           <span className={cn('text-body', TERTIARY)}>{t('asTicket')}</span>
@@ -88,6 +89,12 @@ export function LineWork(props: LineWorkProps) {
   );
 }
 
+/** Why nothing can be done about a line; one that went calmer needs no reason. */
+function whyBarred(work: LineWorkTold): Exclude<WhyNoTicket, 'calmer'> | null {
+  const why = work.kind === 'barred' ? work.why : work.kind === 'since' ? work.barred : null;
+  return why === 'calmer' ? null : why;
+}
+
 function ActButton({ act, isChosen, buttonRef, onPress }: { act: LineAct; isChosen: boolean; buttonRef: (element: HTMLElement | null) => void; onPress: () => void }) {
   const t = useTranslations('tickets.relations');
   return <Button ref={buttonRef} size="sm" variant={isChosen ? 'fill' : 'outline'} aria-expanded={isChosen} data-testid={`tickets-line-act-${act}`} onClick={onPress}>{t(act)}</Button>;
@@ -108,8 +115,9 @@ function Draft({ line, line: { work }, root, map, names, act, mayWrite, onCancel
   const proposed = t(`${act}Asked`, { a: names.inSentence(line.from), b: names.inSentence(line.to) });
   const [asked, setAsked] = useArrivalMemory(`tickets:line-draft:${root}:${line.key}:${act}`, proposed, (value) => value !== proposed && value.trim() !== '');
   const [isMaking, setMaking] = useState(false);
-  const [failure, setFailure] = useState<'failed' | 'gone' | 'has-one' | 'not-nameable' | null>(null);
-  const says = work.kind === 'not-nameable' ? t('lineNotNameable') : !mayWrite || failure === 'has-one' ? t('lineTaken') : failure === 'gone' ? t('lineGone') : failure === 'not-nameable' ? t('lineNotNameable') : failure ? all('newTicket.failed') : null;
+  const [failure, setFailure] = useState<'failed' | 'gone' | 'has-one' | 'not-nameable' | 'needs-map' | null>(null);
+  const barred = whyBarred(work);
+  const says = barred ? t(`barred.${barred}`) : !mayWrite || failure === 'has-one' ? t('lineTaken') : failure === 'gone' ? t('lineGone') : failure === 'not-nameable' || failure === 'needs-map' ? t(`barred.${failure}`) : failure ? all('newTicket.failed') : null;
   const over = charactersOver(asked);
   const make = async () => {
     setMaking(true);

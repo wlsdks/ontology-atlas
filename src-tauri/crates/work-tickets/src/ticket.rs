@@ -318,6 +318,12 @@ impl Ticket {
         Some(last.how)
     }
 
+    /// Whether `line` is still the one `by` was made of. A write that was cut short leaves one it never settled.
+    pub fn lets(&self, line: LineId, by: TicketNumber) -> bool {
+        let last = self.last_word_on(line);
+        last.is_none_or(|how| how == SettledAs::Ticket(by))
+    }
+
     /// What settled `line`, by the last word on it.
     pub fn settled_as(&self, line: LineId) -> Option<SettledAs> {
         self.last_word_on(line)

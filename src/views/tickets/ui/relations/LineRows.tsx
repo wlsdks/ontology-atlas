@@ -27,8 +27,8 @@ interface LineRowsProps {
   onPoint: (key: string | null) => void;
 }
 
-/** The numbered lines, and the weaker ones behind one press. */
-export function LineRows({ numbered, weaker, label, ...rows }: LineRowsProps & { numbered: readonly ListedLine[]; weaker: readonly ListedLine[]; label: string }) {
+/** The numbered lines, those with a ticket, and the other weaker ones behind one press. */
+export function LineRows({ numbered, settling, weaker, label, ...rows }: LineRowsProps & { numbered: readonly ListedLine[]; settling: readonly ListedLine[]; weaker: readonly ListedLine[]; label: string }) {
   const t = useTranslations('tickets');
   const at = weaker.findIndex(({ key }) => key === rows.opened);
   const reached = at < 0 ? WEAKER_AT_ONCE : Math.ceil((at + 1) / WEAKER_AT_ONCE) * WEAKER_AT_ONCE;
@@ -47,7 +47,7 @@ export function LineRows({ numbered, weaker, label, ...rows }: LineRowsProps & {
   return (
     <>
       <RowList label={label} testId="tickets-relations-lines" className="gap-1 pl-2">
-        {numbered.map((line) => <LineRow key={line.key} line={line} {...rows} />)}
+        {[...numbered, ...settling].map((line) => <LineRow key={line.key} line={line} {...rows} />)}
       </RowList>
       {weaker.length > 0 ? (
         <div className="pb-1.5 pt-1">

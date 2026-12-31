@@ -40,7 +40,7 @@ export function useRelationWords(words: TicketWords, told: OutsideScopeTold | nu
   /** What came of a line, `null` where nobody had anything done about it. */
   const workSaid = ({ work }: ScopeLine): string | null => {
     if (work.kind === 'on-it') return t('onIt', { ticket: work.row.number, state: standings(standingOf(work.row)) });
-    if (work.kind === 'none' || work.kind === 'not-nameable') return null;
+    if (work.kind === 'none' || work.kind === 'barred') return null;
     return work.of === 0 ? t('sinceNoneHere', { ticket: work.ticket }) : t.markup('since', { ticket: work.ticket, k: work.changed, n: work.of, press: asItIs });
   };
   return {
