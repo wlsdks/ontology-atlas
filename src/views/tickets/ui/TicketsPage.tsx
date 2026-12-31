@@ -136,6 +136,7 @@ function Tickets({ root, opensGit, list, isStale, map, search }: { root: string;
     void replaceSearch((previous) => ({ ...previous, ticket: undefined, view: undefined, about: undefined, ...to }));
   };
   const focus = useFocusIntent();
+  const isNarrow = usePageFolds('wide');
   /** For a press whose own place goes away with what it did. */
   const openAndLand = (to: TicketsSearch) => {
     open(to);
@@ -170,7 +171,7 @@ function Tickets({ root, opensGit, list, isStale, map, search }: { root: string;
       hasPage={page !== null && !isListFirst}
       holds={holds}
       head={view === 'new' ? <PageName name={t('new')} /> : opened ? <PageName name={opened} row={row} words={words} /> : null}
-      side={(showList) => <TicketsSide root={root} map={map} list={list} groups={groups} opened={opened} view={view} isStale={isStale} nowMs={nowMs} questionOf={(read) => questionTextOf(rowOf(read), asks)} words={words} onOpen={open} place={place === undefined ? null : { concept: place, search: ofPlace, groups: placeGroups, onClose: () => { showList(); closePlace(); } }} />}
+      side={(showList) => <TicketsSide root={root} map={map} list={list} groups={groups} opened={isListFirst && isNarrow ? null : opened} view={view} isStale={isStale} nowMs={nowMs} questionOf={(read) => questionTextOf(rowOf(read), asks)} words={words} onOpen={open} place={place === undefined ? null : { concept: place, search: ofPlace, groups: placeGroups, onClose: () => { showList(); closePlace(); } }} />}
     >
       {page}
     </TwoPanes>
@@ -235,7 +236,7 @@ function TwoPanes({ hasPage, holds, head, side, children }: { hasPage: boolean; 
       <PageHeaderBar
         foldsAt="wide"
         title={t('title')}
-        list={<PageListButton list={folded} name={holds.name} count={holds.count} controls={listId} foldsAt="wide" />}
+        list={<PageListButton list={folded} name={holds.name} count={holds.count} controls={listId} foldsAt="wide" isPressable={hasPage} />}
         columns={folds ? undefined : { from: NAMES_END_PX, content: <div className={cn('absolute inset-y-0 right-10 flex items-center gap-4', HEAD_START)}>{head}</div> }}
         meta={folds && hasPage && head ? <div className="flex min-w-0 max-w-[60cqw] items-center gap-4">{head}</div> : undefined}
       />

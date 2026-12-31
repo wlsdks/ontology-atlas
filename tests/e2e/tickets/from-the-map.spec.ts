@@ -115,11 +115,13 @@ test("in the smallest window the concept's tickets are listed before one is open
   await expect(opened(page)).toBeHidden();
   await expect(page.getByTestId("ticket-branch"), "the title bar tells of no ticket that is not shown").toHaveCount(0);
 
+  await expect(page.getByTestId("tickets-rows").locator("[aria-current]"), "no row is marked as open").toHaveCount(0);
+  const back = page.getByTestId("page-list-button");
+  await expect(back).toBeDisabled();
   await page.getByTestId("ticket-row-T-12").click();
   await expect(opened(page)).toBeVisible();
   await expect(opened(page)).toHaveAttribute("data-ticket", "T-12");
   await expect(page.getByTestId("ticket-branch")).toBeVisible();
-  const back = page.getByTestId("page-list-button");
   await expect(back).toHaveText("This concept's tickets4");
   await expect(back).toBeFocused();
   await back.click();

@@ -425,9 +425,10 @@ describe('the tickets about one concept', () => {
     await waitFor(() => expect(numbers()).toEqual(['T-4', 'T-1']));
     const button = screen.getByTestId('page-list-button');
     expect(button).toHaveTextContent("This concept's tickets2");
-    expect(button).toHaveAttribute('aria-pressed', 'true');
+    expect(button, 'there is no ticket to go back to').toBeDisabled();
     fireEvent.click(screen.getByTestId('ticket-row-T-1'));
-    await waitFor(() => expect(button).toHaveAttribute('aria-pressed', 'false'));
+    await waitFor(() => expect(screen.getByTestId('page-list-button')).toHaveAttribute('aria-pressed', 'false'));
+    expect(screen.getByTestId('page-list-button')).toBeEnabled();
   });
 
   it('that cannot be read say so, and no other ticket stands in for them', async () => {
@@ -435,7 +436,7 @@ describe('the tickets about one concept', () => {
     await show('/en/tickets/?place=capabilities/pay', mapped);
     expect(await screen.findByText(en.tickets.place.failed)).toBeTruthy();
     expect(screen.queryByText(en.tickets.findFailed)).toBeNull();
-    expect(screen.getByTestId('page-list-button')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('page-list-button')).toBeDisabled();
     expect(screen.getByTestId('page-list-button')).toHaveTextContent(/^This concept's tickets$/);
   });
 
