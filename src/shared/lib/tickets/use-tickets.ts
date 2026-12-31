@@ -15,6 +15,7 @@ const BEAT_MS = 10_000;
 /** While the agent of the opened ticket works, so its files are seen to change; a read of one worktree takes about 0.2 s. */
 const BEAT_AT_WORK_MS = 3_000;
 const BEAT_LINE_AWAITED_MS = 1_500;
+const MOST_AWAITED = 3;
 
 /** Of a clock nobody can set back. */
 const nowMs = () => performance.now();
@@ -24,7 +25,7 @@ const nowMs = () => performance.now();
  * the last answer beside a failure. Coming back to the window reads whatever the stamp says, since a ticket
  * edited in place moves none.
  */
-function useStampedFact<Answer>(name: string | null, repository: string | null, read: (repository: string, before: Answer | null) => Promise<Answer>, beatMs: number | ((answer: Answer) => number) = BEAT_MS): LiveFact<Answer> {
+function useStampedFact<Answer>(name: string | null, repository: string | null, read: (repository: string, before: Answer | null) => Promise<Answer>, beatMs: number | (() => number) = BEAT_MS): LiveFact<Answer> {
   const stamped = useMemo(
     () => (repository === null ? null : createStampedRead<Answer>({ readStamp: () => readStampOf(repository), read: (before) => read(repository, before), beatMs, now: nowMs })),
     [repository, read, beatMs],
@@ -65,21 +66,31 @@ export function useTickets(repository: string | null, map: AskedMap | null, atte
   return useStampedFact(`tickets ${attempt}`, repository, read);
 }
 
-/** The line it settles may still be read, and the page shows it as soon as it is there. */
-const beatOfOpened = (opened: TicketOpenOutput) => (opened.kind === 'open' && opened.ticket.isLineAwaited ? BEAT_LINE_AWAITED_MS : BEAT_MS);
+/** The line it settles may still be read, and the page shows it as soon as it is there. One that does not come is no reason to go on so. */
+function createLineAwaited() {
+  let times = 0;
+  return {
+    sees: (opened: TicketOpenOutput) => {
+      times = opened.kind === 'open' && opened.ticket.isLineAwaited ? times + 1 : 0;
+    },
+    beatMs: () => (times > 0 && times < MOST_AWAITED ? BEAT_LINE_AWAITED_MS : BEAT_MS),
+  };
+}
 
 /** One ticket of a repository with all that is written in it, kept current in the same way, and sooner while `isAtWork`. */
 export function useOpenTicket(repository: string | null, number: string | null, map: AskedMap | null, { attempt = 0, isAtWork = false }: { attempt?: number; isAtWork?: boolean } = {}): LiveFact<TicketOpenOutput> {
   const steadyMap = useSteadyMap(map);
-  const read = useMemo(
-    () => async (at: string) => {
+  const { read, awaited } = useMemo(() => {
+    const awaited = createLineAwaited();
+    const read = async (at: string) => {
       const reply = await readTicket(at, number!, steadyMap);
       if (reply.kind === 'failed') throw new Error(reply.failure.code);
+      awaited.sees(reply.value);
       return reply.value;
-    },
-    [number, steadyMap],
-  );
-  return useStampedFact(number === null ? null : `ticket ${number} ${attempt}`, repository, read, isAtWork ? BEAT_AT_WORK_MS : beatOfOpened);
+    };
+    return { read, awaited };
+  }, [number, steadyMap]);
+  return useStampedFact(number === null ? null : `ticket ${number} ${attempt}`, repository, read, isAtWork ? BEAT_AT_WORK_MS : awaited.beatMs);
 }
 
 /** The newest tickets about a part of the code, at most fifty, kept current in the same way; `null` asks nothing. */

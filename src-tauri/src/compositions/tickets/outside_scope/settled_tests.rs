@@ -87,7 +87,7 @@ fn since_told(changed: usize, of: usize, may_write: bool) -> Value {
         (false, ..8) => json!("too-few-since"),
         (false, _) => json!("calmer"),
     };
-    json!({ "kind": "since", "ticket": "T-50", "changed": changed, "of": of, "barred": barred })
+    json!({ "kind": "since", "ticket": "T-50", "changed": changed, "of": of, "untold": 0, "barred": barred })
 }
 
 fn press(shop: &Shop, from: &Value, to: &Value) -> Result<Value, &'static str> {
@@ -449,7 +449,10 @@ fn a_file_that_is_there_no_more_counts_for_no_ticket_since() {
     shop.git("shop", &["rm", "-q", "api/webhooks/old.ts"]);
     shop.git("shop", &["commit", "-qm", "old goes"]);
     let told = shop.outside();
-    assert_eq!(told["calmer"][0]["work"], since_told(0, 8, false), "{told}");
+    assert_eq!(told["calmer"], json!([]), "{told}");
+    let mut untold = since_told(0, 0, false);
+    untold["untold"] = json!(8);
+    assert_eq!(only(&told).2, untold);
 }
 
 #[test]

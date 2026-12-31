@@ -222,16 +222,12 @@ fn works(
         }
     }
     for (line, one) in landed {
-        works.entry(line).or_insert_with(|| {
-            let begun_since = |ticket: &Lately<'_>| ticket.tie.began > one.landed_at;
-            let (changed, of) = compared.count(line.0, line.1, begun_since);
-            OfLine {
-                work: Work::Since {
-                    ticket: one.number,
-                    since: Since { changed, of },
-                },
-                keeps: true,
-            }
+        works.entry(line).or_insert_with(|| OfLine {
+            work: Work::Since {
+                ticket: one.number,
+                since: compared.since(line.0, line.1, one.landed_at),
+            },
+            keeps: true,
         });
     }
     works
@@ -320,18 +316,27 @@ impl Compared<'_> {
         (line.changed > 0).then_some(ends)
     }
 
-    /// Of the compared tickets for `from` that `counts`, how many changed `to` outside their scope, and all.
-    fn count(
-        &self,
-        from: PartId,
-        to: PartId,
-        counts: impl Fn(&Lately<'_>) -> bool,
-    ) -> (usize, usize) {
-        let of = self.compared();
-        let of = of.filter(|ticket| ticket.parts.meant_for.contains(&from) && counts(ticket));
-        of.fold((0, 0), |(changed, of), ticket| {
-            let went = ticket.parts.outside.contains(&to);
-            (changed + usize::from(went), of + 1)
+    /// What the compared tickets for `from` that began later than `landed_at` did. One of which nobody can tell
+    /// whether it changed `to` outside its scope is in neither of the two figures.
+    fn since(&self, from: PartId, to: PartId, landed_at: Option<Moment>) -> Since {
+        let of = self.compared().filter(|ticket| {
+            ticket.parts.meant_for.contains(&from) && ticket.tie.began > landed_at
+        });
+        let none = Since {
+            changed: 0,
+            of: 0,
+            untold: 0,
+        };
+        of.fold(none, |mut since, ticket| {
+            if ticket.parts.outside.contains(&to) {
+                since.changed += 1;
+                since.of += 1;
+            } else if self.may_have_changed(ticket, to) {
+                since.untold += 1;
+            } else {
+                since.of += 1;
+            }
+            since
         })
     }
 

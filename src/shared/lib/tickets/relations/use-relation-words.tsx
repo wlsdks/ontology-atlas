@@ -45,6 +45,7 @@ export function useRelationWords(placeName: (place: PartPlace) => string, told: 
     const workSaid = ({ work }: ScopeLine): string | null => {
       if (work.kind === 'on-it') return t('onIt', { ticket: work.row.number, state: standings(standingOf(work.row)) });
       if (work.kind === 'none' || work.kind === 'barred') return null;
+      if (work.of === 0 && work.untold > 0) return t('sinceUntoldHere', { ticket: work.ticket, n: work.untold });
       return work.of === 0 ? t('sinceNoneHere', { ticket: work.ticket }) : t.markup('since', { ticket: work.ticket, k: work.changed, n: work.of, press: asItIs });
     };
     return {
@@ -54,7 +55,10 @@ export function useRelationWords(placeName: (place: PartPlace) => string, told: 
       sinceRich: ({ to, work }: ScopeLine, ticket: (chunks: ReactNode) => ReactNode): ReactNode => {
         if (work.kind !== 'since') return null;
         const drawn = { ticket: work.ticket, press: ticket };
-        return work.of === 0 ? t.rich('sinceNone', drawn) : t.rich('sinceSaid', { ...drawn, b: inSentence(nameOf(to)), k: work.changed, n: work.of });
+        const b = inSentence(nameOf(to));
+        if (work.of === 0) return work.untold > 0 ? t.rich('sinceUntold', { ...drawn, b, n: work.untold }) : t.rich('sinceNone', drawn);
+        const said = t.rich('sinceSaid', { ...drawn, b, k: work.changed, n: work.of });
+        return work.untold > 0 ? <>{said}. {t('sinceUntoldMore', { n: work.untold })}</> : said;
       },
       /** For a row or a box, which may cut it. */
       shortOf: (place: PartPlace): PlaceNamed => ({ ...nameOf(place), short: shortNames.get(keyOf(place)) }),

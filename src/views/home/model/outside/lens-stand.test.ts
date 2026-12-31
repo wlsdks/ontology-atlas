@@ -24,7 +24,7 @@ const placed = placedLines(answer, nodes)!;
 const keyAt = (at: number) => placed.rows[at]!.line.key;
 
 it('can be opened for a line with a ticket and for a calmer one, which stand under no number', () => {
-  const since = (barred: 'too-few-since' | 'calmer') => ({ kind: 'since', ticket: 'T-9', changed: 1, of: 4, barred }) as const;
+  const since = (barred: 'too-few-since' | 'calmer') => ({ kind: 'since', ticket: 'T-9', changed: 1, of: 4, untold: 0, barred }) as const;
   const [settling, weak] = WEAKER.map((each, at) => (at === 0 ? { ...each, work: since('too-few-since') } : each));
   const calmer = { ...line(concept('coupon'), concept('checkout')), work: since('calmer') };
   const { told: lines } = last({ kind: 'lines', lines: LINES, weaker: [weak!, settling!], beyond: 0 });

@@ -153,6 +153,8 @@ pub(crate) enum LineWork {
         ticket: String,
         changed: Count,
         of: Count,
+        /// Of so many more nobody can tell, as files or concepts moved since. Neither figure has them.
+        untold: Count,
         /// Why another ticket cannot be written; `null` where it can, as it is as often as before.
         barred: Option<WhyNoTicket>,
     },
@@ -461,6 +463,7 @@ fn line_of(
                 ticket: ticket.to_string(),
                 changed: count(since.changed),
                 of: count(since.of),
+                untold: count(since.untold),
                 barred,
             },
         },

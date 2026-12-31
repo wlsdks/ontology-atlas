@@ -54,6 +54,21 @@ it('reads the tickets again when one is written, and otherwise only looks at the
   expect(result.current.value).toEqual(listed('b'));
 });
 
+it('goes back to its usual pace where the line of an opened ticket does not come', async () => {
+  let opens = 0;
+  invoke.now = invokeOf({
+    tickets_stamp: () => ({ stamp: 'a' }),
+    ticket_open: () => {
+      opens += 1;
+      return { kind: 'open', ticket: { isLineAwaited: true } as OpenedTicket };
+    },
+  });
+  renderHook(() => useOpenTicket(REPOSITORY, 'T-1', null));
+  await pass(30_000);
+  expect(opens).toBeGreaterThan(3);
+  expect(opens).toBeLessThanOrEqual(7);
+});
+
 it('asks for an opened ticket again soon while the line it is to settle is not known, and then at its usual pace', async () => {
   let opens = 0;
   invoke.now = invokeOf({

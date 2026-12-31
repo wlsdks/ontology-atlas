@@ -55,7 +55,7 @@ const inside = (place: PartPlace, files = 1) => ({ place, isOutside: false, file
 const none = { merged: 0, compared: 0, withoutScope: 0, notReadable: 0 };
 
 /** Of `of` tickets begun since T-19 landed, `changed` went that way again; from 8 on another ticket may be written. */
-const since = (changed: number, of: number): LineWork => ({ kind: "since", ticket: "T-19", changed, of, barred: of < 8 ? "too-few-since" : changed * 3 < of ? "calmer" : null });
+const since = (changed: number, of: number): LineWork => ({ kind: "since", ticket: "T-19", changed, of, untold: 0, barred: of < 8 ? "too-few-since" : changed * 3 < of ? "calmer" : null });
 
 /** The lines with what a person had done about them: one is worked on, one has tickets since, one none yet, one is as often as before, and two are calmer. */
 export const settledLines = (nowMs: number, row: TicketRow): Told => {

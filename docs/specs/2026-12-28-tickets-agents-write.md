@@ -419,6 +419,6 @@ leftovers, its second gave them to the next agent. After trial 1 it advised agai
   settles nothing until that is taken back too. Reverts are looked for from 30 days before the first of these landings. A revert that
   names no commit, such as `Reverts #12`, is not seen. Of several commits that main was moved up to, the newest is the landing:
   a revert of that one alone takes the whole ticket back, and one of an earlier commit takes back nothing. Work merged into another
-  branch that main was then moved up to is dated by that merge, so a ticket begun before main had it may count as begun since: Git
-  does not tell such a move from a merge on a server that was fetched later. `start_ticket` does not tell the agent the two places nor `seen_in`: its answer
+  branch of this computer that main was then moved up to by `git merge` is dated by that move as well; a merge made elsewhere and
+  fetched is as old as Git says. `start_ticket` does not tell the agent the two places nor `seen_in`: its answer
   has no field for them.

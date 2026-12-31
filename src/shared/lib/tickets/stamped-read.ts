@@ -6,7 +6,7 @@ interface Stamped<Answer> {
   /** `before` is the answer that stands. A throw keeps it. */
   read: (before: Answer | null) => Promise<Answer>;
   /** How long an answer stands from the end of its read though its stamp did not move, for what no stamp tells; a slow read so leaves the same rest. */
-  beatMs: number | ((answer: Answer) => number);
+  beatMs: number | (() => number);
   now: () => number;
 }
 
@@ -18,7 +18,7 @@ export function createStampedRead<Answer>({ readStamp, read, beatMs, now }: Stam
   let kept: { answer: Answer; stamp: Stamp; atMs: number } | null = null;
   let isAsked = false;
   const stands = (stamp: Stamp) =>
-    kept !== null && !isAsked && now() - kept.atMs < (typeof beatMs === 'number' ? beatMs : beatMs(kept.answer)) && stamp.kind === 'known' && kept.stamp.kind === 'known' && stamp.stamp === kept.stamp.stamp;
+    kept !== null && !isAsked && now() - kept.atMs < (typeof beatMs === 'number' ? beatMs : beatMs()) && stamp.kind === 'known' && kept.stamp.kind === 'known' && stamp.stamp === kept.stamp.stamp;
   return {
     /** The answer as it is now: the one that stands, the same object, while nothing says it is old. */
     async look(): Promise<Answer> {

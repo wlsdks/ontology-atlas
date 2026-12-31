@@ -233,3 +233,19 @@ test("without a map a ticket for a concept keeps the acts away, and says why", a
   await expect(page.getByTestId("tickets-line-barred")).toContainText("Open the map");
   await expect(anyAct(page)).toHaveCount(0);
 });
+
+test("a line whose tickets since cannot be told of says so, and calls none of them unmerged or unchanged", async ({ page }) => {
+  await openLines(page, (planted) => {
+    withSettled(planted);
+    if (planted.outside.kind !== "told" || planted.outside.standing.kind !== "lines") throw new Error("lines are planted");
+    const { lines } = planted.outside.standing;
+    lines[2]!.work = { kind: "since", ticket: "T-19", changed: 0, of: 0, untold: 8, barred: "too-few-since" };
+    lines[3]!.work = { kind: "since", ticket: "T-19", changed: 1, of: 5, untold: 2, barred: "too-few-since" };
+  });
+  const since = page.getByTestId("tickets-line-since");
+  await expect(line(page, 3)).toContainText("Since T-19, cannot tell of 8");
+  await line(page, 3).click();
+  await expect(since).toHaveText(/^Atlas cannot tell whether the 8 tickets with this scope begun after its ticket T-19 was merged changed .+, as files have moved or gone since$/);
+  await line(page, 4).click();
+  await expect(since).toHaveText(/^Of the 5 tickets .+ 1 changed .+ too\. It cannot be told of 2 more, as files have moved or gone since$/);
+});

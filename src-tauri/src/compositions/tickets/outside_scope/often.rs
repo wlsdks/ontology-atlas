@@ -71,11 +71,12 @@ impl Line {
     }
 }
 
-/// Of `of` tickets begun since a line was settled, `changed` went its way again.
+/// Of `of` tickets begun since a line was settled, `changed` went its way again; of `untold` more nobody can tell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Since {
     pub(crate) changed: usize,
     pub(crate) of: usize,
+    pub(crate) untold: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

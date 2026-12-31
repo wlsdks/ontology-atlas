@@ -598,6 +598,14 @@ impl<'a> Compared<'a> {
         std::iter::successors(Some(place), |place| self.above(*place)).any(|it| it == folder)
     }
 
+    /// Whether a file of `ticket` for which nobody can tell where it lay lies in `to`, or may have.
+    pub(super) fn may_have_changed(&self, ticket: &Lately<'_>, to: PartId) -> bool {
+        let is_in_it = |(file, side): (&PlacedFile, Side)| {
+            side == Side::NotTold && (ticket.has_missed_a_concept || self.lies_in(file.place, to))
+        };
+        ticket.has_untold && self.went(ticket).any(is_in_it)
+    }
+
     /// The files of `ticket` that count.
     fn went<'b>(
         &'b self,

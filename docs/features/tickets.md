@@ -183,7 +183,7 @@ Without a readable map no line offers an act while an unmerged ticket names a co
 
 **The line then tells what came of it.** It names its ticket with the ticket's state, and offers nothing more. If the ticket
 is deleted or its branch is gone, the acts come back. Once main has the ticket, the line says *Since T-812, 1 of 9*: the
-same count over the tickets begun after that. It stays for 90 days whatever the limits say of it. From 8 tickets
+same count over the tickets begun after that. A ticket whose files moved or went since is in neither figure, and the line says how many those are. It stays for 90 days whatever the limits say of it. From 8 tickets
 on, fewer than a third moves it to a list of its own, **Calmer now**; a third or more brings the acts back.
 A ticket that nobody merged keeps its line for 90 days from the day it was written.
 Until then it says that another ticket can come after 8, and it stands in sight, not among the lines behind *more, less often*.

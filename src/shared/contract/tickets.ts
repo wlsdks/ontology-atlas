@@ -226,6 +226,10 @@ export type LineWork = { "kind": "none" } | { "kind": "barred", why: WhyNoTicket
  */
 ticket: string, changed: Count, of: Count,
 /**
+ * Of so many more nobody can tell, as files or concepts moved since. Neither figure has them.
+ */
+untold: Count,
+/**
  * Why another ticket cannot be written; `null` where it can, as it is as often as before.
  */
 barred: WhyNoTicket | null, };

@@ -500,6 +500,33 @@ fn work_that_main_was_moved_up_to_landed_when_it_moved_and_not_when_it_was_made(
 }
 
 #[test]
+fn a_merge_that_main_was_moved_up_to_landed_when_it_moved_and_one_that_was_fetched_when_it_was_made()
+ {
+    for (branch, waited) in [("together", 3600), ("origin/together", 0)] {
+        let shop = Shop::new();
+        let (main, till) = (shop.main(), shop.till());
+        shop.begin(&till);
+        commit(&till, "mine", "1");
+        let base = git(&main, &["rev-parse", "HEAD"]);
+        git(&main, &["merge", "-q", "--no-ff", "--no-edit", "till"]);
+        let merge = git(&main, &["rev-parse", "HEAD"]);
+        let kind = if waited == 0 { "remotes" } else { "heads" };
+        let name = format!("refs/{kind}/{branch}");
+        git(&main, &["update-ref", &name, &merge]);
+        // As if the merge had been made on that branch.
+        git(&main, &["reset", "-q", "--hard", &base]);
+        std::fs::remove_file(main.join(".git/logs/refs/heads/main")).expect("a log");
+        let made = git(&main, &["log", "-1", "--format=%ct", &merge]);
+        let made: i64 = made.parse().expect("seconds");
+        git_at(&main, made + 3600, &["merge", "-q", "--ff-only", branch]);
+        look(&shop, 1);
+        let landed = ticket(&shop.store(), 1).landed.expect("main has it");
+        let at = landed.at.expect("its time").epoch_ms() / 1000;
+        assert_eq!((landed.commit, at), (merge, made + waited), "{branch}");
+    }
+}
+
+#[test]
 fn work_that_main_was_moved_up_to_without_a_log_landed_when_it_was_seen_and_once() {
     let shop = Shop::new();
     let (main, till) = (shop.main(), shop.till());

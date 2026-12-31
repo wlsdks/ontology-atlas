@@ -86,12 +86,14 @@ describe('the list of lines', () => {
   });
 
   it('says of the chosen line what came of it, and heads a calmer one as Tickets does', async () => {
-    const since = (barred: 'too-few-since' | 'calmer') => ({ kind: 'since', ticket: 'T-19', changed: 1, of: barred === 'calmer' ? 9 : 5, barred }) as const;
+    const since = (barred: 'too-few-since' | 'calmer') => ({ kind: 'since', ticket: 'T-19', changed: 1, of: barred === 'calmer' ? 9 : 5, untold: 0, barred }) as const;
     const { become } = await show(lines());
     expect(screen.queryByTestId('outside-lens-work')).toBeNull();
     become(lines(0, { ...row(weaker[1]!), line: { ...weaker[1]!, work: since('too-few-since') } }));
     expect(screen.getByTestId('outside-lens-work').textContent).toBe('Since T-19, 1 of 5');
     expect(within(panel()).getByRole('heading', { level: 3 }).textContent).toBe('Less often');
+    become(lines(0, { ...row(weaker[1]!), line: { ...weaker[1]!, work: { ...since('too-few-since'), changed: 0, of: 0, untold: 8 } } }));
+    expect(screen.getByTestId('outside-lens-work').textContent).toBe('Since T-19, cannot tell of 8');
     become(lines(0, { ...row(weaker[1]!), line: { ...weaker[1]!, work: since('calmer') } }));
     expect(within(panel()).getByRole('heading', { level: 3 }).textContent).toBe('Calmer now');
   });
