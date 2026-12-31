@@ -12,6 +12,7 @@ use super::raw_diff::{
     Change, DiffedFile, RENAMES_OVER, SUBMODULE, TEXTS_GONE, UNPAIRED, origins, read_changes,
 };
 use super::{COMMITS_PER_RUN, LOG_OF_FILES, is_secret_name, read_together};
+use crate::named_commit::is_file_at;
 use crate::runner::hardened_repository;
 use atlas_contract::coded_error::coded;
 
@@ -25,7 +26,7 @@ const EDITS_PER_RUN: usize = 16;
 
 /// Whether `path`, or a file its text came from in a commit of `range`, has a secret name. `None`
 /// when this way cannot tell: a folder, a text that is not on this computer, a name Git does not
-/// find again when it is asked for it, or too much to pair.
+/// find when it is asked for it, or too much to pair.
 pub fn came_from_secret(repo_root: &Path, range: &str, path: &str) -> Option<bool> {
     let mut followed = BTreeSet::new();
     let mut next = BTreeSet::from([path.to_string()]);
@@ -65,7 +66,12 @@ fn sources_of(
         .collect();
     let is_found =
         |name: &&str| found.contains(name) && !name.contains(char::REPLACEMENT_CHARACTER);
-    if !names.iter().all(is_found) {
+    let unfound: Vec<&str> = names
+        .iter()
+        .filter(|name| !is_found(name))
+        .copied()
+        .collect();
+    if !unfound.is_empty() && !are_untouched_files(repo_root, range, &unfound)? {
         return Ok(None);
     }
     let rewritten = maybe_rewritten(repo_root, files().filter(|file| is_edit(file)))?;
@@ -98,6 +104,21 @@ fn sources_of(
     });
     let read: Result<Vec<_>, String> = read.into_iter().collect();
     Ok(Some(read?.into_iter().flatten().collect()))
+}
+
+/// Whether each of `names`, which no commit of `range` changed as far as Git told, stands as a file
+/// at the end of `range` under exactly this name. Such a file took no text over in any of them. A
+/// name beyond ASCII may be the file's in another spelling, so nothing is said of it.
+fn are_untouched_files(repo_root: &Path, range: &str, names: &[&str]) -> Result<bool, String> {
+    let Some((_, end)) = range.split_once("..") else {
+        return Ok(false);
+    };
+    for name in names {
+        if !name.is_ascii() || is_file_at(repo_root, end, name)? != Some(true) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 fn is_edit(file: &DiffedFile) -> bool {
