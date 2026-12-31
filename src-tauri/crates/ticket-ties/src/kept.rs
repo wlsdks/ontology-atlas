@@ -17,7 +17,7 @@ use crate::read::{Changed, FileId, Tie, Wider};
 
 const FOLDER: &str = "ticket-ties";
 /// Also the name of this build's folder, so a build of another format keeps its own files.
-const FORMAT: u32 = 3;
+const FORMAT: u32 = 4;
 /// Some twenty-five times what 30,000 tickets take.
 const MOST_BYTES: u64 = 512 * 1024 * 1024;
 
@@ -203,6 +203,8 @@ struct TieRow {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     mends: Option<Vec<String>>,
     began: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    start: Option<String>,
     landed: Option<(String, Option<i64>)>,
     base: Option<String>,
     commit: Option<String>,
@@ -226,6 +228,7 @@ fn row_of((number, entry): (&TicketNumber, &Entry)) -> Row {
         mends: tie.mends.as_ref().map(|ends| kept_places(ends)),
         began: tie.began.map(Moment::epoch_ms),
         landed: tie.landed.as_ref().map(landed),
+        start: tie.start.clone(),
         base: tie.base.clone(),
         commit: tie.commit.clone(),
         files: match &tie.changed {
@@ -308,6 +311,7 @@ fn tie_of(number: TicketNumber, row: TieRow, known: usize) -> Option<Tie> {
         mends,
         began: row.began.and_then(Moment::at_epoch_ms),
         landed: row.landed.map(landed),
+        start: row.start,
         base: row.base,
         commit: row.commit,
         changed,

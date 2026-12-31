@@ -42,15 +42,23 @@ enum Stands {
     NotReadable,
 }
 
+/// When a ticket began, in seconds.
+#[derive(Debug, Clone, Copy, Default)]
+struct Begin {
+    /// That of the oldest map its worktree can have held: of its clock, of the commit it stood at then or of the
+    /// one its changes are counted from. `None` where one of them is not known.
+    map_of: Option<i64>,
+    /// When the commit was made that its worktree stood at.
+    stood_at: Option<i64>,
+}
+
 /// A ticket that was merged lately.
 pub(crate) struct Lately<'a> {
     pub(crate) tie: &'a Tie,
     pub(crate) landed_at: Moment,
     stands: Stands,
     scopes: Vec<ScopeId>,
-    /// The second its work stood at when it began: that of its clock, or of the commit it began from, which can be
-    /// older. `None` where it does not say when it began.
-    began: Option<i64>,
+    begin: Begin,
     /// Of each concept it was meant for it is known what that had when it began.
     has_known_scope: bool,
     /// It was meant for a concept and changed nothing that lies in it today. The concept may have had other
@@ -75,11 +83,18 @@ impl Lately<'_> {
         matches!(self.tie.changed, Changed::Files(_))
     }
 
+    /// Whether what landed at `landed_at` was in its worktree from its first moment on.
+    pub(super) fn began_with(&self, landed_at: Option<Moment>) -> bool {
+        let landed = landed_at.map(|at| at.epoch_ms().div_euclid(1000));
+        let stood = self.begin.stood_at.zip(landed);
+        self.tie.began > landed_at && stood.is_none_or(|(stood, landed)| landed <= stood)
+    }
+
     fn side_of(&self, file: &PlacedFile) -> Side {
         let is_known = matches!(self.stands, Stands::Compared | Stands::NotReadable);
         let mut covering = file.covered_by.iter();
         let was_in = |(scope, at): &(ScopeId, i64)| {
-            self.began.is_none_or(|began| began <= *at) && self.scopes.contains(scope)
+            self.begin.map_of.is_none_or(|began| began <= *at) && self.scopes.contains(scope)
         };
         if !is_known
             || self.parts.meant_for.contains(&file.place)
@@ -352,11 +367,14 @@ impl<'a> Covering<'a> {
             let Scope::Concept(slug) = &now.scope else {
                 continue;
             };
-            for place in on_the_map.paths_of(slug) {
-                self.has_beside(id, place.text(), i64::MAX, files_now);
+            for place in on_the_map.cites_of(slug, tops) {
+                self.has_beside(id, &place, i64::MAX, files_now);
             }
-            for (place, at) in given_up.map_or_default(|it| it.of(slug, on_the_map, tops)) {
+            let had = given_up.map_or_default(|it| it.of(slug, on_the_map, tops));
+            for (place, at) in had.cited {
                 self.has_beside(id, &place, at, files_now);
+            }
+            for (place, at) in had.places {
                 let place = place.trim_end_matches('/').to_string();
                 self.given_up.entry(place).or_default().push((id, at));
             }
@@ -451,24 +469,32 @@ fn stands(tie: &Tie, scopes: &[&ScopeNow], map: MapRead) -> Stands {
     }
 }
 
-/// [`Lately::began`] of each ticket. `reads` tells of the commits, where a map is asked.
-fn began(lately: &[(&Tie, Moment)], reads: Option<&Reads>, tops: &Tops) -> Vec<Option<i64>> {
-    let bases = lately.iter().filter_map(|(tie, _)| tie.base.as_deref());
-    let made_at = reads.map_or_default(|reads| reads.made_at(tops, bases));
+/// [`Lately::begin`] of each ticket.
+fn began(lately: &[(&Tie, Moment)], reads: &Reads, tops: &Tops) -> Vec<Begin> {
+    let named = lately.iter().flat_map(|(tie, _)| [&tie.start, &tie.base]);
+    let made_at = reads.made_at(tops, named.flatten().map(String::as_str));
     let began = lately.iter().map(|(tie, _)| {
-        let began = tie.began?.epoch_ms().div_euclid(1000);
-        let base = tie.base.as_deref().and_then(|base| made_at.get(base));
-        Some(base.map_or(began, |base| began.min(*base)))
+        let at = |commit: &Option<String>| match commit {
+            Some(commit) => made_at.get(commit.as_str()).copied(),
+            None => Some(i64::MAX),
+        };
+        let clock = tie.began.map(|began| began.epoch_ms().div_euclid(1000));
+        let map_of = [clock, at(&tie.start), at(&tie.base)].into_iter();
+        let map_of = map_of.collect::<Option<Vec<i64>>>();
+        Begin {
+            map_of: map_of.and_then(|each| each.into_iter().min()),
+            stood_at: tie.start.as_ref().and_then(|_| at(&tie.start)),
+        }
     });
     began.collect()
 }
 
 /// When the first of those that were meant for a concept began. One that does not say is none of them.
-fn began_first(began: &[Option<i64>], of: &[Vec<ScopeId>], scopes: &[Scope]) -> Option<i64> {
+fn began_first(began: &[Begin], of: &[Vec<ScopeId>], scopes: &[Scope]) -> Option<i64> {
     let is_concept = |id: &ScopeId| matches!(scopes.get(*id), Some(Scope::Concept(_)));
     let meant = began.iter().zip(of);
     let meant = meant.filter(|(_, ids)| ids.iter().any(is_concept));
-    meant.filter_map(|(began, _)| *began).min()
+    meant.filter_map(|(begin, _)| begin.map_of).min()
 }
 
 /// In which round each place was met last, so that no round clears what the one before left.
@@ -565,13 +591,13 @@ impl<'a> Compared<'a> {
         let named: Vec<Option<git_reads::Changed>> = named.collect();
         let asked = files.iter().chain(named.iter().flatten());
         let asked: Vec<&[String]> = asked.map(|file| file.names.as_slice()).collect();
-        let given_up = |began: &[Option<i64>]| {
+        let given_up = |began: &[Begin]| {
             let map = map?;
             let since = began_first(began, &of, &scopes)?;
             reads.given_up(map, &names_now, since)
         };
         let (began, given_up) = ending_by(Some(git_ends), || {
-            let began = began(&lately, map.map(|_| reads), tops);
+            let began = began(&lately, reads, tops);
             let given_up = given_up(&began);
             (began, given_up)
         });
@@ -650,7 +676,7 @@ impl<'a> Compared<'a> {
 
     fn placed(
         &self,
-        ((tie, landed_at), began): ((&'a Tie, Moment), Option<i64>),
+        ((tie, landed_at), begin): ((&'a Tie, Moment), Begin),
         ids: Vec<ScopeId>,
         scopes: &[ScopeNow],
         given_up: Option<&GivenUp>,
@@ -664,7 +690,7 @@ impl<'a> Compared<'a> {
             tie,
             landed_at,
             stands,
-            began,
+            begin,
             scopes: ids,
             has_known_scope: true,
             has_missed_a_concept: false,
@@ -681,7 +707,7 @@ impl<'a> Compared<'a> {
         };
         let is_unknown = |now: &&ScopeNow| match &now.scope {
             Scope::Concept(slug) => {
-                let told = given_up.zip(ticket.began);
+                let told = given_up.zip(ticket.begin.map_of);
                 !told.is_some_and(|(given_up, began)| given_up.tells_of(slug, began))
             }
             Scope::Path(_) | Scope::LostConcept(_) => false,

@@ -426,6 +426,37 @@ fn an_opened_ticket_says_that_its_line_is_still_read() {
 }
 
 #[test]
+fn a_ticket_whose_worktree_stood_before_the_settled_work_is_not_since() {
+    let shop = Shop::with_background();
+    planted(&shop, "src/pay/", &[]);
+    shop.maps(&[]);
+    settled(&shop, TO_HOOKS, "", 10);
+    since(&shop, 60, 8, 3, 5, 1);
+    let tree = shop.git("shop", &["rev-parse", "HEAD^{tree}"]);
+    let made_at = crate::compositions::tickets::reads::now_ms() / 1000;
+    let stood_before = |days: i64| {
+        let by = format!("A <a@example.com> {} +0000", made_at - days * 24 * 60 * 60);
+        let commit = format!(
+            "tree {}\nauthor {by}\ncommitter {by}\n\nwork\n",
+            tree.trim()
+        );
+        shop.write("shop", "../commit", &commit);
+        let write = ["hash-object", "-t", "commit", "-w", "../commit"];
+        let start = format!("start: {}\nbase: ", shop.git("shop", &write).trim());
+        for number in 60..68 {
+            edit(&shop, number, |text| {
+                let lines = text.split_inclusive('\n');
+                let text: String = lines.filter(|line| !line.starts_with("start: ")).collect();
+                text.replacen("base: ", &start, 1)
+            });
+        }
+        only(&shop.outside()).2
+    };
+    assert_eq!(stood_before(9), since_told(3, 8, true));
+    assert_eq!(stood_before(11), since_told(0, 0, false));
+}
+
+#[test]
 fn a_file_that_is_there_no_more_counts_for_no_ticket_since() {
     let shop = Shop::with_background();
     planted(&shop, "src/pay/", &[]);

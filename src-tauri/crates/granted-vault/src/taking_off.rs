@@ -289,8 +289,9 @@ pub(super) fn forget_folder(
     Ok(())
 }
 
-/// The Improve history first: it is refused, with nothing deleted, while the file that says whose a
-/// history is cannot be read, and the folder then keeps its undo copies too.
+/// The undo copies go last. Where the Improve history is refused, as while the file that says whose it is
+/// cannot be read, the folder keeps both; the workaround weeks, the ticket ties and the agents' steps, which
+/// `forget_history` deletes before it, are gone by then.
 fn delete_traces(
     leaving: &Leaving,
     forget_history: impl FnOnce(&Leaving) -> std::io::Result<()>,

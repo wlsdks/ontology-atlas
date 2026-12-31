@@ -100,6 +100,11 @@ impl RealMap {
         for (slug, of) in &reach {
             let of_it = Reach {
                 notes: of.notes.clone(),
+                cites: of
+                    .cites
+                    .iter()
+                    .map(|(_, path)| self.code.join(path))
+                    .collect(),
                 roots: vec![self.code.clone()],
             };
             reach_of.insert(slug.clone(), of_it);

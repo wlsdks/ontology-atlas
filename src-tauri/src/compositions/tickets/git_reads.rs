@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use atlas_contract::{Count, Moment};
-use hardened_git::{GitInvocation, run_git};
+use hardened_git::{GitInvocation, GitRunError, run_git};
 use work_tickets::{Landed, Ticket};
 
 use super::operations::LinesChanged;
@@ -86,9 +86,14 @@ const LINES_THAT_WENT: [&str; 10] = [
     "--dst-prefix=b/",
 ];
 
+/// Git ran out of time or failed; asked again, it may tell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct GitFailed;
+
 /// The changes of the files in `folder` since the second `since`, the newest commit first: of each a NUL, the
 /// second `HEAD` got it at and what `git diff` prints. A merge counts as what it brought.
-pub(super) fn changes_since(folder: &Path, since: i64) -> Option<String> {
+/// `None` where that is more than [`MOST_OF_A_MAP`].
+pub(super) fn changes_since(folder: &Path, since: i64) -> Result<Option<String>, GitFailed> {
     let since = format!("--since=@{since}");
     let mut args = vec![
         "-c",
@@ -108,7 +113,7 @@ pub(super) fn changes_since(folder: &Path, since: i64) -> Option<String> {
 }
 
 /// [`changes_since`] of what is not committed.
-pub(super) fn changes_on_disk(folder: &Path) -> Option<String> {
+pub(super) fn changes_on_disk(folder: &Path) -> Result<Option<String>, GitFailed> {
     let mut args = vec!["-c", "core.quotepath=false", "diff"];
     args.extend(LINES_THAT_WENT);
     args.extend(["HEAD", "--", "."]);
@@ -118,16 +123,18 @@ pub(super) fn changes_on_disk(folder: &Path) -> Option<String> {
 /// Three months of a map of 2,000 notes print some 40 MB.
 const MOST_OF_A_MAP: usize = 128 * 1024 * 1024;
 
-fn lines_that_went(folder: &Path, args: &[&str]) -> Option<String> {
+fn lines_that_went(folder: &Path, args: &[&str]) -> Result<Option<String>, GitFailed> {
     let args: Vec<String> = args.iter().map(ToString::to_string).collect();
     let mut invocation = GitInvocation::new(folder, &args);
     invocation.max_output = MOST_OF_A_MAP;
-    let output = run_git(invocation).ok()?;
-    if !output.success() {
-        return None;
-    }
+    let output = match run_git(invocation) {
+        Ok(output) if output.success() => output,
+        Err(GitRunError::OutputTooLarge) => return Ok(None),
+        Ok(_) | Err(_) => return Err(GitFailed),
+    };
     let text = String::from_utf8(output.stdout);
-    Some(text.unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned()))
+    let text = text.unwrap_or_else(|error| String::from_utf8_lossy(error.as_bytes()).into_owned());
+    Ok(Some(text))
 }
 
 /// The files that differ between the two commits. `None` where Git does not have one of them any more.

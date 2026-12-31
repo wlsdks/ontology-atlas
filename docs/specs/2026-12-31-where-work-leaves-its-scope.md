@@ -158,7 +158,7 @@ Boards, priorities, links typed by hand, other trackers; telling an agent about 
 2. **The list is no slower.** Given 1,000 and 30,000 tickets, the list, its stamp, search and an opened ticket take what they took before, within the spread of 21 runs. *`tickets::measure_tests`, extended.*
 3. **It opens at once.** Given 30,000 tickets and a built index, the tab has its answer within 0.5 s on the owner's Mac; the first build shows its progress and may be left. *Measure, new.*
 4. **A rename or a new concept loses nothing.** Given a concept renamed between two tickets, both count for it; given `mends` that names a folder which then became a concept, its line keeps its *since*. *Rust test, new.*
-5. **Since is right.** Given T merged between tickets for A, only those begun after it landed count; one begun before and merged after does not; and a line that falls under a third by them is still there for 90 days. *Rust test, new.*
+5. **Since is right.** Given T merged between tickets for A, only those begun after it landed count, from a worktree that stood at a commit no older than that; one begun before and merged after does not; and a line that falls under a third by them is still there for 90 days. *Rust test, new.*
 6. **An older Atlas keeps `mends`.** Given a ticket with it, a line added by a build that does not know the key leaves it as it was. *Rust test, new.*
 7. **Nothing left behind.** Given groups that were left again, each is reached from the tab, from an opened ticket and from the old address, and settling them works as before. *`tests/e2e/tickets/`, extended.*
 8. **Every state has its words.** Each row of *States* is drawn from a fixture and looked at in English and Korean. *`pnpm ui:look`.*
@@ -199,6 +199,7 @@ words, the limits and the order; it does not decide whether the tab stays.
   and by what it gave up since the ticket began, read once from the lines that went from the map's notes in Git: its path, the files its text
   names, and what it contained. A ticket that touched none of that went elsewhere, and is counted so. Where Git does not tell (the map is in no
   repository, a note is not followed or was made after the ticket began under a name that leads to no earlier one, the history is cut
-  short), the rule above stays for that concept, and the page says so. The time that counts is the earlier of when the ticket began and when the
-  commit it began from was made: its worktree held the map of that commit. A file right in the folder of one a concept cites or gave up is
-  the concept's too, while no concept cites it. **What is left**: a commit whose clock is wrong by days can end the reading of the history early.
+  short), the rule above stays for that concept, and the page says so. The time that counts is the earliest of when the ticket began, when
+  the commit was made that its worktree stood at then (`start`), and when the one was that its changes are counted from (`base`), which moves on as
+  the worktree takes main in; where Git cannot tell one of them the rule above stays. A file right in the folder of one a concept cites or gave
+  up is the concept's too, while no concept cites it: only by its own `path` and list, not by files its text names nor by what it contains. **What is left**: a commit whose clock is wrong by days can end the reading of the history early.

@@ -54,6 +54,8 @@ pub struct FilesAndCode {
 pub struct Reach {
     /// The slugs of their notes.
     pub notes: HashSet<String>,
+    /// The files and folders the concept cites itself, spelled as those of [`FilesAndCode::code_of`].
+    pub cites: Vec<PathBuf>,
     /// The folders their notes tell of code from, spelled as those of [`FilesAndCode::code_of`].
     pub roots: Vec<PathBuf>,
 }
@@ -118,11 +120,13 @@ fn files_and_code(
         ..FilesAndCode::default()
     };
     for (slug, reach) in reach {
-        let whole = |(source, path): (usize, String)| Some(root_of(source)?.join(path));
-        let paths = reach.paths.into_iter().filter_map(whole).collect();
+        let mut whole = |(source, path): (usize, String)| Some(root_of(source)?.join(path));
+        let paths = reach.paths.into_iter().filter_map(&mut whole).collect();
+        let cites = reach.cites.into_iter().filter_map(&mut whole).collect();
         let roots = reach.sources.into_iter().filter_map(&mut root_of);
         let of_it = Reach {
             notes: reach.notes,
+            cites,
             roots: roots.collect(),
         };
         answer.reach_of.insert(slug.clone(), of_it);
