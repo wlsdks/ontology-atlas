@@ -21,7 +21,8 @@ pub(crate) struct TicketsOfLineInput {
     /// As for the lines.
     pub(super) map: Option<AskedMap>,
     pub(super) from: AskedPlace,
-    pub(super) to: AskedPlace,
+    /// `null` for all the compared tickets that were meant for `from`, wherever they went.
+    pub(super) to: Option<AskedPlace>,
     /// How many rows the page has already.
     pub(super) skip: u32,
 }
@@ -41,11 +42,11 @@ pub(crate) enum TicketsOfLineOutput {
     },
     /// Told of any two places, also where the line is under the limits by now.
     Read {
-        /// The tickets for `from` that changed `to`, which lies outside their first scope.
+        /// The tickets for `from` that changed `to`, which lies outside their first scope; `of` without a `to`.
         changed: Count,
         /// The tickets for `from`.
         of: Count,
-        /// Of `changed`, those whose scope was widened into `to` later.
+        /// Of `changed`, those whose scope was widened into `to` later; 0 without a `to`.
         widened: Count,
         /// Why, the ticket merged last first, at most 50.
         reasons: Vec<WidenedFor>,
@@ -74,7 +75,7 @@ pub(crate) struct WidenedFor {
 
 impl Operation for TicketsOfLine {
     const NAME: &'static str = "tickets_of_line";
-    const SUMMARY: &'static str = "The merged tickets that were meant for one part of the code and changed another one too, and why their agents widened their scope.";
+    const SUMMARY: &'static str = "The merged tickets that were meant for one part of the code, all or those that changed another one too, and why their agents widened their scope.";
 }
 
 impl Fetch for TicketsOfLine {
@@ -126,16 +127,21 @@ impl Fetches<TicketsOfLine> for Reads {
         let Ok(compared) = compared else {
             return Ok(TicketsOfLineOutput::MapMoved);
         };
-        let (from, to) = (compared.id_of(&(&input.from).into()), compared.id_of(&(&input.to).into()));
+        let from = compared.id_of(&(&input.from).into());
         let of: Vec<&Lately<'_>> = compared
             .compared()
             .filter(|ticket| from.is_some_and(|from| ticket.parts.meant_for.contains(&from)))
             .collect();
-        let left = of.iter().copied();
-        let left: Vec<&Lately<'_>> = left
-            .filter(|ticket| to.is_some_and(|to| ticket.parts.outside.contains(&to)))
-            .collect();
-        let widened = to.map_or_default(|to| {
+        let to = input.to.as_ref().map(|to| compared.id_of(&to.into()));
+        let left: Vec<&Lately<'_>> = match to {
+            None => of.clone(),
+            Some(to) => {
+                let of = of.iter().copied();
+                of.filter(|ticket| to.is_some_and(|to| ticket.parts.outside.contains(&to)))
+                    .collect()
+            }
+        };
+        let widened = to.flatten().map_or_default(|to| {
             compared.widened_into(to, &left, self, map, &ground.tops)
         });
         let widened = left.iter().zip(widened).filter(|(_, times)| !times.is_empty());

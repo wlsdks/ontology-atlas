@@ -5,7 +5,7 @@ mod generated_types_tests;
 
 pub(super) use ticket_open::{ChangedIn, LinesChanged, PlaceChanged, TicketFile};
 pub(super) use tickets_list::{KeepsBeingLeft, LeftGroup, LeftLine};
-pub(super) use tickets_outside_scope::PartPlace;
+pub(super) use tickets_outside_scope::{PartPlace, WentTo};
 #[cfg(test)]
 pub(super) use {
     ticket_open::TicketOpen, tickets_list::TicketsList, tickets_of_line::TicketsOfLine,

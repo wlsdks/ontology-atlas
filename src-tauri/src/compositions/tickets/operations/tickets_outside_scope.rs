@@ -13,7 +13,7 @@ use work_tickets::TicketStore;
 use crate::compositions::tickets::held::Read;
 use crate::compositions::tickets::outside_scope::compared::{Compared, Lately, PlaceId};
 use crate::compositions::tickets::outside_scope::often::{
-    DAYS, LINES_NAMED, Line, Standing, TICKETS_SHOWN, standing,
+    DAYS, FEWEST_TICKETS, LINES_NAMED, Line, Standing, TICKETS_SHOWN, standing,
 };
 use crate::compositions::tickets::outside_scope::ties_read::NotYet;
 use crate::compositions::tickets::reads::{Reads, Tops, now_ms};
@@ -34,7 +34,7 @@ pub(crate) struct TicketsOutsideScopeInput {
 #[wire(output)]
 pub(crate) enum TicketsOutsideScopeOutput {
     /// The tickets are read in the background, whether or not the page asks again. No line is told before all
-    /// are read.
+    /// are read, nor whether what is read can be kept: that is known once it was written.
     Reading {
         progress: TicketsReadSoFar,
     },
@@ -45,6 +45,8 @@ pub(crate) enum TicketsOutsideScopeOutput {
         /// Tests, documents and translations are none.
         parts: Vec<Part>,
         map: MapRead,
+        /// The tickets a part needs before a line can begin at it.
+        fewest_tickets: Count,
         /// Whether what was read is kept for the next time. Where it is not, all of it is read again then.
         is_kept: bool,
     },
@@ -109,7 +111,9 @@ pub(crate) enum ScopesStand {
     },
 }
 
-/// Of `of` tickets whose first scope names `from`, `changed` also changed `to`, which lies outside it.
+/// Of `of` tickets whose first scope names `from`, `changed` also changed `to`, which lies outside it. A folder
+/// is told as deep as the limits still hold, for the files below it that belong to no concept: no other line
+/// from the same part leads to one above or below it.
 #[wire(output)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ScopeLine {
@@ -146,12 +150,14 @@ pub(crate) struct MergedTicket {
     pub(crate) number: String,
     pub(crate) title: String,
     pub(crate) landed_at: Moment,
-    /// Where its first scope was; none where that cannot be compared with, or names only tests, documents or
-    /// translations.
+    /// Where its first scope was, in the order the ticket names it; none where that cannot be compared with, or
+    /// names only tests, documents or translations.
     pub(crate) meant_for: Vec<PartPlace>,
-    /// What it changed beside tests, documents and translations, what lies outside its scope first and at most
-    /// 20; `null` where that cannot be read any more.
+    /// What it changed beside tests, documents and translations: what lies outside its scope first, then the
+    /// most files, and at most 20; `null` where that cannot be read any more.
     pub(crate) went_to: Option<Vec<WentTo>>,
+    /// All the places outside its scope, those beyond the 20 too.
+    pub(crate) places_outside: Count,
 }
 
 #[wire(output)]
@@ -160,6 +166,8 @@ pub(crate) struct WentTo {
     pub(crate) place: PartPlace,
     /// `false` of a ticket whose scope cannot be compared with.
     pub(crate) is_outside: bool,
+    /// The files it changed there; of a place outside, those that lie outside.
+    pub(crate) files: Count,
 }
 
 impl Operation for TicketsOutsideScope {
@@ -290,6 +298,7 @@ fn told(ground: &Ground, compared: &Compared<'_>) -> TicketsOutsideScopeOutput {
         parts: parts.collect(),
         standing: told_as(&standing, ground, compared),
         map: compared.map,
+        fewest_tickets: count(FEWEST_TICKETS),
         is_kept: ground.ties.not_kept.is_none(),
     }
 }
@@ -333,22 +342,18 @@ const MOST_PLACES: usize = 20;
 fn merged_ticket(ticket: &Lately<'_>, ground: &Ground, compared: &Compared<'_>) -> MergedTicket {
     let read = Read::of(&ground.store, ticket.number());
     let title = read.as_ref().and_then(Read::ticket);
-    let parts = &ticket.parts;
-    let is_outside = |place: &PlaceId| parts.outside.contains(place);
-    let inside = parts.changed.iter().filter(|place| !is_outside(place));
-    let went_to = parts.outside.iter().chain(inside).take(MOST_PLACES);
-    let went_to = went_to.map(|place| WentTo {
-        place: compared.place(*place),
-        is_outside: is_outside(place),
-    });
+    let went = compared.went_to(ticket);
+    let outside = went.iter().filter(|went| went.is_outside).count();
+    let went_to = went.into_iter().take(MOST_PLACES);
     MergedTicket {
         number: ticket.number().to_string(),
         title: title.map_or_default(|ticket| ticket.title.clone()),
         landed_at: ticket.landed_at,
-        meant_for: (parts.meant_for.iter())
+        meant_for: (ticket.parts.meant_for.iter())
             .map(|place| compared.place(*place))
             .collect(),
         went_to: ticket.is_readable().then(|| went_to.collect()),
+        places_outside: count(outside),
     }
 }
 

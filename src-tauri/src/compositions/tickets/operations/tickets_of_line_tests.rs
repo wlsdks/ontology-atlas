@@ -43,6 +43,18 @@ fn a_line_has_its_tickets_and_the_words_of_those_that_were_widened_into_it() {
 }
 
 #[test]
+fn a_part_without_another_end_has_all_its_compared_tickets() {
+    let shop = Shop::with_background();
+    planted(&shop, "src/pay/", &[]);
+    shop.maps(&[]);
+    widened(&shop, 1, "api/", "the hook reads it");
+    let told = shop.of_line(&folder("src/pay"), &Value::Null, 8);
+    assert_eq!((&told["changed"], &told["of"]), (&json!(10), &json!(10)));
+    assert_eq!(numbers(&told), ["T-2", "T-1"]);
+    assert_eq!((&told["widened"], &told["reasons"]), (&json!(0), &json!([])));
+}
+
+#[test]
 fn the_tickets_of_a_line_come_fifty_at_a_time_and_a_part_nobody_left_for_has_none() {
     let shop = Shop::with_background();
     let change = shop.change(&["src/pay/till.ts", "api/webhooks/in.ts"]);

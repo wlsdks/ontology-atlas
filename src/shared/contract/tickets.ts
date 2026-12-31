@@ -9,7 +9,7 @@ declare module '@/shared/lib/atlas-client/call' {
     ticket_open: { kind: 'fetch'; input: TicketOpenInput; output: TicketOpenOutput; code: never };
     /** The open tickets of a repository and the last finished ones, where each stands, and what keeps being left. */
     tickets_list: { kind: 'fetch'; input: TicketsListInput; output: TicketsListOutput; code: never };
-    /** The merged tickets that were meant for one part of the code and changed another one too, and why their agents widened their scope. */
+    /** The merged tickets that were meant for one part of the code, all or those that changed another one too, and why their agents widened their scope. */
     tickets_of_line: { kind: 'fetch'; input: TicketsOfLineInput; output: TicketsOfLineOutput; code: never };
     /** From which part of the code to which other one the merged tickets of the last 90 days often left the scope they began with. */
     tickets_outside_scope: { kind: 'fetch'; input: TicketsOutsideScopeInput; output: TicketsOutsideScopeOutput; code: never };
@@ -213,15 +213,19 @@ export type MergedTicket = {
  */
 number: string, title: string, landedAt: Moment,
 /**
- * Where its first scope was; none where that cannot be compared with, or names only tests, documents or
- * translations.
+ * Where its first scope was, in the order the ticket names it; none where that cannot be compared with, or
+ * names only tests, documents or translations.
  */
 meantFor: Array<PartPlace>,
 /**
- * What it changed beside tests, documents and translations, what lies outside its scope first and at most
- * 20; `null` where that cannot be read any more.
+ * What it changed beside tests, documents and translations: what lies outside its scope first, then the
+ * most files, and at most 20; `null` where that cannot be read any more.
  */
-wentTo: Array<WentTo> | null, };
+wentTo: Array<WentTo> | null,
+/**
+ * All the places outside its scope, those beyond the 20 too.
+ */
+placesOutside: Count, };
 
 /**
  * A moment, told as RFC 3339 in UTC to the millisecond, `2026-12-24T07:13:54.567Z`; its field ends
@@ -348,7 +352,9 @@ export type Said = {
 by: string | null, text: string, };
 
 /**
- * Of `of` tickets whose first scope names `from`, `changed` also changed `to`, which lies outside it.
+ * Of `of` tickets whose first scope names `from`, `changed` also changed `to`, which lies outside it. A folder
+ * is told as deep as the limits still hold, for the files below it that belong to no concept: no other line
+ * from the same part leads to one above or below it.
  */
 export type ScopeLine = { from: PartPlace, to: PartPlace, changed: Count, of: Count, };
 
@@ -626,7 +632,11 @@ repositoryPath: string,
 /**
  * As for the lines.
  */
-map?: AskedMap | null, from: AskedPlace, to: AskedPlace,
+map?: AskedMap | null, from: AskedPlace,
+/**
+ * `null` for all the compared tickets that were meant for `from`, wherever they went.
+ */
+to?: AskedPlace | null,
 /**
  * How many rows the page has already.
  */
@@ -634,7 +644,7 @@ skip: number, };
 
 export type TicketsOfLineOutput = { "kind": "reading", progress: TicketsReadSoFar, } | { "kind": "read",
 /**
- * The tickets for `from` that changed `to`, which lies outside their first scope.
+ * The tickets for `from` that changed `to`, which lies outside their first scope; `of` without a `to`.
  */
 changed: Count,
 /**
@@ -642,7 +652,7 @@ changed: Count,
  */
 of: Count,
 /**
- * Of `changed`, those whose scope was widened into `to` later.
+ * Of `changed`, those whose scope was widened into `to` later; 0 without a `to`.
  */
 widened: Count,
 /**
@@ -671,6 +681,10 @@ export type TicketsOutsideScopeOutput = { "kind": "reading", progress: TicketsRe
  * Tests, documents and translations are none.
  */
 parts: Array<Part>, map: MapRead,
+/**
+ * The tickets a part needs before a line can begin at it.
+ */
+fewestTickets: Count,
 /**
  * Whether what was read is kept for the next time. Where it is not, all of it is read again then.
  */
@@ -785,7 +799,11 @@ export type WentTo = { place: PartPlace,
 /**
  * `false` of a ticket whose scope cannot be compared with.
  */
-isOutside: boolean, };
+isOutside: boolean,
+/**
+ * The files it changed there; of a place outside, those that lie outside.
+ */
+files: Count, };
 
 /**
  * Who can settle it, by the agent's word.

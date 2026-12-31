@@ -15,8 +15,9 @@ use work_tickets::{Scope, TicketNumber};
 use super::often::{Counted, Merged, Parts, is_lately};
 use crate::compositions::tickets::belongs::{is_in, stands_in};
 use crate::compositions::tickets::git_reads;
-use crate::compositions::tickets::operations::PartPlace;
+use crate::compositions::tickets::operations::{PartPlace, WentTo};
 use crate::compositions::tickets::reads::{NamesNow, Reads, Tops};
+use crate::compositions::tickets::rows::count;
 use crate::compositions::work_changes::operations::{AskedMap, MapRead};
 
 /// The number of a place among those there are, in their order.
@@ -38,6 +39,7 @@ pub(crate) struct Lately<'a> {
     pub(crate) tie: &'a Tie,
     pub(crate) landed_at: Moment,
     stands: Stands,
+    scopes: Vec<ScopeId>,
     /// Without `meant_for` and `outside` where its scope cannot be compared with.
     pub(crate) parts: Parts<PlaceId>,
 }
@@ -53,6 +55,16 @@ impl Lately<'_> {
 
     pub(crate) const fn is_readable(&self) -> bool {
         matches!(self.tie.changed, Changed::Files(_))
+    }
+
+    /// Whether `file` lies outside its first scope: no place of that covers it, nor is its own place one.
+    fn leaves_for(&self, file: &PlacedFile) -> bool {
+        matches!(self.stands, Stands::Compared | Stands::NotReadable)
+            && !self.parts.meant_for.contains(&file.place)
+            && !file
+                .covered_by
+                .iter()
+                .any(|scope| self.scopes.contains(scope))
     }
 }
 
@@ -240,33 +252,14 @@ impl<'a> Covering<'a> {
     }
 }
 
-fn parts_of(
-    changed: &[FileId],
-    files: &[Option<PlacedFile>],
-    stands: Stands,
-    ids: &[ScopeId],
-    scopes: &[&ScopeNow],
-) -> Parts<PlaceId> {
-    let is_known = matches!(stands, Stands::Compared | Stands::NotReadable);
-    let meant_for = scopes
-        .iter()
-        .filter_map(|now| now.part)
-        .filter(|_| is_known);
-    let meant_for = once_each(meant_for.collect());
-    let went = changed
-        .iter()
-        .filter_map(|file| files.get(file.index())?.as_ref());
-    let is_outside = |file: &&PlacedFile| {
-        is_known
-            && !meant_for.contains(&file.place)
-            && !file.covered_by.iter().any(|scope| ids.contains(scope))
-    };
-    let outside = went.clone().filter(is_outside).map(|file| file.place);
-    Parts {
-        outside: once_each(outside.collect()),
-        changed: once_each(went.map(|file| file.place).collect()),
-        meant_for,
+fn in_order(places: impl Iterator<Item = PlaceId>) -> Vec<PlaceId> {
+    let mut each = Vec::new();
+    for place in places {
+        if !each.contains(&place) {
+            each.push(place);
+        }
     }
+    each
 }
 
 fn once_each(mut places: Vec<PlaceId>) -> Vec<PlaceId> {
@@ -382,28 +375,72 @@ impl<'a> Compared<'a> {
             }
         }
 
-        let lately = lately
-            .into_iter()
-            .zip(&scopes.of)
-            .map(|((tie, landed_at), ids)| {
-                let scopes: Vec<&ScopeNow> = ids.iter().filter_map(|id| now.get(*id)).collect();
-                let stands = stands(tie, &scopes, on_the_map.read);
-                Lately {
-                    tie,
-                    landed_at,
-                    stands,
-                    parts: parts_of(changed(tie), &by_index, stands, ids, &scopes),
-                }
-            });
-        Ok(Self {
-            lately: lately.collect(),
+        let mut compared = Self {
+            lately: Vec::with_capacity(lately.len()),
             is_any_merged: merged.count() > 0,
             names,
             places,
             files: by_index,
             last_merged_at,
             map: on_the_map.read,
-        })
+        };
+        for ((tie, landed_at), ids) in lately.into_iter().zip(scopes.of) {
+            let scopes: Vec<&ScopeNow> = ids.iter().filter_map(|id| now.get(*id)).collect();
+            let stands = stands(tie, &scopes, compared.map);
+            let is_known = matches!(stands, Stands::Compared | Stands::NotReadable);
+            let named = scopes.iter().filter_map(|now| now.part);
+            let mut ticket = Lately {
+                tie,
+                landed_at,
+                stands,
+                scopes: ids,
+                parts: Parts {
+                    meant_for: in_order(named.filter(|_| is_known)),
+                    changed: Vec::new(),
+                    outside: Vec::new(),
+                },
+            };
+            let went = compared.went(&ticket);
+            let changed = once_each(went.clone().map(|(file, _)| file.place).collect());
+            let outside = went.filter(|(_, is_outside)| *is_outside);
+            let outside = once_each(outside.map(|(file, _)| file.place).collect());
+            ticket.parts.changed = changed;
+            ticket.parts.outside = outside;
+            compared.lately.push(ticket);
+        }
+        Ok(compared)
+    }
+
+    /// The files of `ticket` that count, each with whether it lies outside its scope.
+    fn went<'b>(
+        &'b self,
+        ticket: &'b Lately<'_>,
+    ) -> impl Iterator<Item = (&'b PlacedFile, bool)> + Clone {
+        let files = changed(ticket.tie).iter();
+        let files = files.filter_map(|file| self.file(*file));
+        files.map(|file| (file, ticket.leaves_for(file)))
+    }
+
+    /// Where `ticket` went, for one shown alone: outside its scope first, then where it changed most files.
+    pub(crate) fn went_to(&self, ticket: &Lately<'_>) -> Vec<WentTo> {
+        let mut files: HashMap<PlaceId, [usize; 2]> = HashMap::new();
+        for (file, is_outside) in self.went(ticket) {
+            let [inside, outside] = files.entry(file.place).or_default();
+            *(if is_outside { outside } else { inside }) += 1;
+        }
+        let went = files.into_iter().map(|(place, [inside, outside])| WentTo {
+            place: self.place(place),
+            is_outside: outside > 0,
+            files: count(if outside > 0 { outside } else { inside }),
+        });
+        let mut went: Vec<WentTo> = went.collect();
+        went.sort_unstable_by(|one, other| {
+            let by = |went: &WentTo| (Reverse(went.is_outside), Reverse(went.files));
+            by(one)
+                .cmp(&by(other))
+                .then_with(|| one.place.cmp(&other.place))
+        });
+        went
     }
 
     fn file(&self, id: FileId) -> Option<&PlacedFile> {
@@ -481,7 +518,10 @@ impl<'a> Compared<'a> {
             .collect();
         let files_of = tickets.iter().map(|ticket| {
             let files = changed(ticket.tie).iter().copied();
-            files.filter(|file| self.file(*file).is_some_and(|it| it.place == to))
+            files.filter(|file| {
+                let file = self.file(*file);
+                file.is_some_and(|it| it.place == to && ticket.leaves_for(it))
+            })
         });
         let files_of: Vec<Vec<FileId>> = files_of.map(Iterator::collect).collect();
         let asked: Vec<FileId> = files_of
