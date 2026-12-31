@@ -237,3 +237,17 @@ fn one_made_of_many_still_shows_what_took_it_up() {
     assert_eq!(numbers, nearest.collect::<Vec<_>>());
     assert!(links.goes_on);
 }
+
+#[test]
+fn a_line_that_was_taken_back_and_is_named_by_the_thousand_costs_one_look() {
+    let shop = shop();
+    write(&shop, 4, &[], &[9]);
+    let words = "- 2026-12-02T00:00:00Z L2: T-5\n".repeat(3_000);
+    add_word(&shop, 4, &format!("L1: open again\n{}", words.trim_end()));
+    write(&shop, 9, &vec!["T-4 L1".to_string(); 1_000], &[]);
+    let began = Instant::now();
+    let (links, read) = walked(&shop, 9, began + Duration::from_secs(60));
+    assert!(began.elapsed() < Duration::from_secs(5));
+    assert_eq!(links.not_linked, [number(4)]);
+    assert_eq!((links.tickets.len(), read), (1, vec![number(4)]));
+}

@@ -75,6 +75,7 @@ impl NamedBy {
 struct Met {
     left: Vec<NamedBy>,
     took_up: Vec<TakenUp>,
+    is_waiting: bool,
     is_followed: bool,
 }
 
@@ -100,11 +101,12 @@ enum Way {
 }
 
 impl Walk {
-    /// The ticket `number`, which waits to be followed that `way`: again with each further line that names it,
-    /// as those before may all have been taken back.
+    /// The ticket `number`, which waits once to be followed that `way`: again when a later ticket names it, as
+    /// the lines before may all have been taken back.
     fn meet(&mut self, number: TicketNumber, way: Way) -> &mut Met {
         let met = self.met.entry(number).or_default();
-        if !met.is_followed {
+        if !met.is_followed && !met.is_waiting {
+            met.is_waiting = true;
             match way {
                 Way::Back => self.before.push_back(number),
                 Way::On => self.after.push_back(number),
@@ -115,6 +117,7 @@ impl Walk {
 
     fn follow_if_linked(&mut self, ticket: &Ticket, number: TicketNumber, way: Way) {
         let met = self.met.entry(number).or_default();
+        met.is_waiting = false;
         if met.is_linked_with(ticket) {
             met.is_followed = true;
             self.follow(ticket, way);
