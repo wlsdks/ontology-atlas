@@ -67,7 +67,7 @@
     "onIt": "{ticket} · {state}",
     "since": "<press>{ticket}</press>以降、{n, number}枚中{k, number}枚",
     "sinceNone": "<press>{ticket}</press>以降、範囲が{a}のチケットはありません",
-    "sinceNoneHere": "{ticket}以降、この範囲のチケットはありません",
+    "sinceNoneHere": "{ticket}以降、この範囲のチケットなし",
     "calmer": "落ち着いた場所",
     "calmerSays": "チケットのマージ後、あわせて変えたチケットは3枚に1枚より少なくなっています。",
     "putOnMap": "マップに追加",

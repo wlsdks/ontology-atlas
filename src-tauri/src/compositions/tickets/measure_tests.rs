@@ -20,6 +20,8 @@ const OPEN: usize = 30;
 const FINISHED: u32 = 1000;
 const TIMES: usize = 21;
 const CONCEPTS: usize = 2000;
+/// So many tickets settle a line each.
+const SETTLED: usize = 100;
 /// What the planted tickets name, with the name before a rename.
 const NAMED: [(&str, &str); 2] = [
     ("capabilities/pay", "capabilities/paid-before"),
@@ -395,6 +397,19 @@ fn lines_measured(count: usize, map: &Path, notes: &[String], folders: &[String]
         told["standing"]["kind"], told["basis"]
     );
     say(&format!("{what}, lines"), || {
+        assert_eq!(ask()["kind"], "told");
+    });
+    for (at, pair) in folders.windows(2).take(SETTLED).enumerate() {
+        let file = shop.file_of_ticket(at + 1);
+        let mends = format!("mends:\n  - {}/\n  - {}/\n---\n#", pair[0], pair[1]);
+        let text = std::fs::read_to_string(&file).unwrap();
+        std::fs::write(file, text.replacen("---\n#", &mends, 1)).unwrap();
+    }
+    let told_of = |told: &Value| told.to_string().matches("\"since\"").count();
+    let began = Instant::now();
+    while told_of(&ask()) == 0 && began.elapsed() < Duration::from_secs(20) {}
+    println!("  {} of {SETTLED} settled lines", told_of(&ask()));
+    say(&format!("{what}, lines, {SETTLED} settled"), || {
         assert_eq!(ask()["kind"], "told");
     });
 }
