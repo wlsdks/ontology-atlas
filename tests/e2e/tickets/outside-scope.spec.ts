@@ -146,11 +146,25 @@ test("nothing is cut or lies over another, one below the other too, and the pict
   }
 });
 
-test("a line pressed with less motion asked for is at its end at once", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "reduce" });
+test("a press moves the picture, and with less motion asked for it is at its end at once", async ({ page }) => {
   await openAt(page, "?tab=relations");
-  await line(page, 3).click();
-  await expect(line(page, 3)).toHaveAttribute("aria-pressed", "true");
-  const moving = await page.evaluate(() => document.querySelector('[data-testid="tickets-relations"]')!.getAnimations({ subtree: true }).filter(({ playState, effect }) => playState === "running" && Number(effect?.getComputedTiming().duration) > 1).length);
-  expect(moving).toBe(0);
+  await expect(line(page, 3)).toBeVisible();
+  const movingAfterPress = () => page.evaluate(async () => {
+    const drawn = document.querySelector('[data-testid="tickets-relations"]')!;
+    drawn.querySelector<HTMLElement>('[data-testid="tickets-relations-lines"] [data-relation]')!.click();
+    const moving = () => drawn.getAnimations({ subtree: true }).filter(({ effect }) => Number(effect?.getComputedTiming().duration) > 1).length;
+    let most = 0;
+    for (let frame = 0; frame < 6; frame += 1) {
+      await new Promise(requestAnimationFrame);
+      most = Math.max(most, moving());
+    }
+    return most;
+  });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  expect(await movingAfterPress()).toBeGreaterThan(0);
+  await expect(line(page, 1)).toHaveAttribute("aria-pressed", "true");
+  await page.waitForFunction(() => document.querySelector('[data-testid="tickets-relations"]')!.getAnimations({ subtree: true }).length === 0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await movingAfterPress()).toBe(0);
+  await expect(line(page, 1)).toHaveAttribute("aria-pressed", "false");
 });
