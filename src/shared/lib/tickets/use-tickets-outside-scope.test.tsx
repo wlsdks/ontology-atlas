@@ -80,6 +80,19 @@ describe('where work left its scope', () => {
     expect(compared(result.current.last), 'before anything answered').toBe(9);
   });
 
+  it('of a repository that was left is never told as that of the one after it', async () => {
+    const answers = new Map<string, (answer: TicketsOutsideScopeOutput) => void>();
+    invoke.mockImplementation(invokeOf({ tickets_outside_scope: ({ repositoryPath }) => new Promise<TicketsOutsideScopeOutput>((answer) => answers.set(repositoryPath, answer)) }));
+    const { result, rerender } = renderHook(({ path }) => useTicketsOutsideScope(path, MAP, 's1'), { initialProps: { path: '/shop' } });
+    await pass(0);
+    rerender({ path: '/bakery' });
+    await act(async () => answers.get('/shop')!(told(9)));
+    expect(compared(result.current.last)).toBeUndefined();
+    await pass(1_000);
+    await act(async () => answers.get('/bakery')!(told(4)));
+    expect(compared(result.current.last)).toBe(4);
+  });
+
   it('asks nothing in a hidden window, and what fell due as it comes back', async () => {
     const now = shop(reading(1));
     ask();

@@ -23,14 +23,16 @@ const answers = outsideAnswers(NOW);
 const VAULT = { manifest: { docs: [['checkout', 'Checkout'], ['cart', 'Cart'], ['stock-reservation', 'Stock reservation'], ['coupon-redeem', 'Coupon redeem'], ['faq', 'FAQ']].map(([slug, title]) => ({ slug: `capabilities/${slug}`, title, frontmatter: {} })) } } as unknown as FixedVault;
 const onOpen = vi.fn();
 const onList = vi.fn();
+const onMap = vi.fn();
 beforeEach(() => {
   clearArrivalMemory();
   onOpen.mockReset();
+  onMap.mockReset();
 });
 
 function Tab({ search }: { search: ReturnType<typeof ticketsSearch> }) {
   const words = useTicketWords(NOW);
-  return <Relations root="/shop" map={{ openId: 1, revision: 1, look: 0 }} stamp="s1" keeps={KEEPS} asked={search} words={words} unread={(why) => <p>{`unread ${why}`}</p>} onShow={onShow.now} onOpen={onOpen} onMade={() => {}} onList={onList} onMap={vi.fn()} />;
+  return <Relations root="/shop" map={{ openId: 1, revision: 1, look: 0 }} stamp="s1" keeps={KEEPS} asked={search} words={words} unread={(why) => <p>{`unread ${why}`}</p>} onShow={onShow.now} onOpen={onOpen} onMade={() => {}} onList={onList} onMap={onMap} />;
 }
 const KEEPS = { groups: [{ about: 'Windows', tickets: 3, lines: [] }] };
 const onShow: { now: (opened: object) => void } = { now: () => {} };
@@ -47,6 +49,16 @@ async function show(answer: TicketsOutsideScopeOutput, opened: { line?: string; 
 }
 const tab = () => screen.getByTestId('tickets-relations');
 const rows = (of: string) => within(screen.getByTestId(of)).getAllByRole('button').filter((button) => button.hasAttribute('data-relation')).map((button) => button.getAttribute('aria-label'));
+
+it('leads from a line to the map, where its scope is a concept', async () => {
+  const { unmount } = await show(answers.lines, { line: 'capabilities/cart>capabilities/stock-reservation' });
+  fireEvent.click(await screen.findByRole('button', { name: 'Show on the map' }));
+  expect(onMap).toHaveBeenCalledWith('capabilities/cart>capabilities/stock-reservation');
+  unmount();
+  await show(answers.lines, { line: 'src/orders/>scripts/exports/' });
+  await waitFor(() => expect(tab().textContent).toContain('of them widened'));
+  expect(screen.queryByRole('button', { name: 'Show on the map' })).toBeNull();
+});
 
 describe('says the words and figures of the answer', () => {
   it('for lines', async () => {
