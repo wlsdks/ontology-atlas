@@ -1112,7 +1112,7 @@ took 1.6 s on this Mac. Spec:
 | Reading | the bar says **Reading**, without a figure, until this computer is read once |
 | No agent at work | the page a task starts on; this computer alone in its panel |
 | A load sample failed, or none came for 15 seconds | **Not read** in the bar once its own reading fails too; the panel keeps the last figures dim, with no Stop on an old port; the return is spoken |
-| Build output: no amount yet · clearing · nothing left · none at all | **Measuring build cache** · **Clearing build cache** · **No build cache to clear** · **No Cargo build cache**, without a note |
+| Build output: no amount yet · clearing · nothing left · none at all | **Measuring build cache** · **Clearing build cache** · **No build cache to clear** · **No Cargo build cache in this folder**, without a note |
 | A clear failed, or free space did not grow | `workStatus.disk.failed`, `workStatus.disk.partly` (something in a folder could not be deleted) or `workStatus.disk.noGain`, with **Clear**; when free space did not grow and only whole folders are left, their amount on the button and the note that the next build starts over |
 | Auto-clear is on: nothing to do yet or cleared · could not look for 10 minutes · the last try did not help · the choice was not kept | `workStatus.disk.rule.checked` or `workStatus.disk.rule.result` · `workStatus.disk.rule.missed` with how long · `workStatus.disk.failed` or `workStatus.disk.noGain` · `workStatus.disk.rule.refused` in the row, and what stood before stands |
 | The disk was not read, or clearing is not offered there | no disk block |
