@@ -135,7 +135,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   const agent = row && !reading && monitor.sessionList === 'read' ? (row.session?.agent ?? null) : null;
   const middle = useMiddle({ monitor, state, open, front, agent });
   const { agentId, isCovered, isInTalk, record } = middle;
-  const standings = useRowStandings({ monitor, state, standings: agentStandings, spellOf, open: { task: task?.id ?? null, says: middle.heardStanding } });
+  const standings = useRowStandings({ monitor, state, rows: work.rows, standings: agentStandings, spellOf, open: { task: task?.id ?? null, says: middle.heardStanding } });
   const { standsOf, cameOf } = standings;
   const cameHere = row && cameOf(row);
   const unreadWords = useRowWords(cameHere?.isUnread && !isCalm(cameHere.says) ? cameHere.says : null, nowMs);
@@ -283,6 +283,9 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
             spellOf={spellOf}
             standsOf={standsOf}
             cameOf={cameOf}
+            restOf={standings.restOf}
+            isRead={open.isKnown}
+            areEndsTold={standings.areEndsTold}
             agentNameOf={agentNameOf}
             tellsAccounts={accounts.length > 1}
             leftOf={(one) => leftInRow(leftOf(one))}
