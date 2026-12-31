@@ -849,7 +849,7 @@ their agents finished; two at work stand together, each with the file's name. No
 while the pointer or the keyboard is among them.
 
 The chosen line opens beside the list: its name and request, what it asks with the answer in place (or where to answer it),
-the other agent on the same file with **Compare changes** and the way to it, or what it does now; then how far it is (Start, Change, Push, Merge),
+the other agent on the same file with **Compare changes** and the way to it, or what it does now; then how far it is (Start, Change, Push, Merge; no Push where the repository has no remote),
 what happened with its time (commits, tests, builds, pushes, work handed to subagents, and the last steps where that is
 little), and what it changed: up to eight files by name, more by folder. Work to merge has a neutral mark, says whether it is
 pushed, and **Tests not checked** where Atlas saw no test end. **Terminal**

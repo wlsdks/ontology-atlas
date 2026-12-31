@@ -81,7 +81,7 @@ export function BoardPanel({ line, monitor, changes, onChoose, onCompare, onEnte
   const trailSteps = useMemo(() => (pid === null ? [] : [...trail.hands.values()].filter((hand) => hand.pid === pid).flatMap(({ steps }) => steps)), [trail.hands, pid]);
   const newest = agent ? newestStepOf(agent)?.step : null;
   const story = workStoryOf(line, activity, trailSteps, newest?.startedAtMs ?? null);
-  const steps = workStepsOf(line, activity);
+  const steps = workStepsOf(line, activity, monitor.hasRemote);
   const files: ChangedFileLine[] = changes?.kind === 'read' ? changes.files.map((file) => ({ path: file.path, lines: linesOf(file), atMs: null })) : activity ? changedFilesOf(activity) : [];
   const folders = changedFoldersOf(files.map(({ path }) => path));
   const fileCount = changes?.kind === 'read' ? changes.total.files : Math.max(files.length, activity?.committedCount ?? 0);

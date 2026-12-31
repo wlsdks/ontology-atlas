@@ -1381,6 +1381,7 @@
       "nothing": "没有改动",
       "reading": "检查中",
       "unread": "无法读取",
+      "noBase": "没有可比较的分支",
       "missing": "文件夹不存在",
       "merged": "已合并",
       "leftPushed": "{count} 个提交，已推送",

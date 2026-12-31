@@ -821,7 +821,7 @@ export async function installWorkStatusBridge(page: Page, rows: Row[], activity:
         const read = state.activity[worktreeId];
         return read ? { stamp: `s${state.activityVersion}`, readAtMs: Date.now(), ...nothingToSay, ...structuredClone(read) } : null;
       },
-      work_status_read: () => ({ status: readStatus, root, repository: root.split("/").at(-1)!, host: "github.com", baseBranch: "main", agentProcessesRead, loadRead: state.load && typeof state.load === "object" && "kind" in state.load ? state.load : system === "linux" ? { kind: "unknown", why: "no-source" } : { kind: "known" }, worktrees: readStatus === "ready" ? structuredClone(state.rows) : [], whole: true }),
+      work_status_read: () => ({ status: readStatus, root, repository: root.split("/").at(-1)!, host: "github.com", hasRemote: true, baseBranch: "main", agentProcessesRead, loadRead: state.load && typeof state.load === "object" && "kind" in state.load ? state.load : system === "linux" ? { kind: "unknown", why: "no-source" } : { kind: "known" }, worktrees: readStatus === "ready" ? structuredClone(state.rows) : [], whole: true }),
     };
 
     /** What the Work screen asks while it only stands there: a spec that starts or ends a task needs an answer of its own. */

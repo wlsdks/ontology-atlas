@@ -2,7 +2,7 @@ import type { WorkStatusSnapshot, WorktreeProcess, WorktreeRow } from '@/shared/
 
 /** A board with nothing on it, and what the test says of it. */
 export const boardAnswer = (patch: Partial<WorkStatusSnapshot> = {}): WorkStatusSnapshot => ({
-  status: 'ready', root: '/repo', repository: 'repo', host: null, baseBranch: 'main', agentProcessesRead: { kind: 'known' }, loadRead: { kind: 'known' }, worktrees: [], whole: true, ...patch,
+  status: 'ready', root: '/repo', repository: 'repo', host: null, hasRemote: true, baseBranch: 'main', agentProcessesRead: { kind: 'known' }, loadRead: { kind: 'known' }, worktrees: [], whole: true, ...patch,
 });
 
 /** A worktree nobody works in, one commit ahead of the base, and what the test says of it. */

@@ -24,8 +24,8 @@ const agentOf = (number: number, patch: Partial<RunningAgent> = {}, board: Parti
 const step = (startedAgoMs: number, endedAgoMs: number | null) =>
   ({ tool: 'Edit', line: { words: ['a.ts'], kind: null, full: null, description: null, scriptLines: null }, startedAtMs: NOW - startedAgoMs, endedAtMs: endedAgoMs === null ? null : NOW - endedAgoMs, failed: false });
 
-const boardWith = (read: { agents?: BoardAgent[]; worktrees?: WorktreeRow[]; activity?: Record<string, WorktreeActivity> }) =>
-  boardOf({ agents: read.agents ?? [], worktrees: read.worktrees ?? [], activity: new Map(Object.entries(read.activity ?? {})), pulse: null, nowMs: NOW });
+const boardWith = (read: { agents?: BoardAgent[]; worktrees?: WorktreeRow[]; activity?: Record<string, WorktreeActivity>; hasNoBase?: boolean }) =>
+  boardOf({ agents: read.agents ?? [], worktrees: read.worktrees ?? [], activity: new Map(Object.entries(read.activity ?? {})), pulse: null, hasNoBase: read.hasNoBase ?? false, hasRemote: true, nowMs: NOW });
 const shape = (read: Parameters<typeof boardWith>[0]) => Object.fromEntries(boardWith(read).map(({ key, lines }) => [key, lines.map(({ name, now }) => `${name}: ${now.is}`)]));
 
 describe('boardOf', () => {
@@ -95,6 +95,13 @@ describe('boardOf', () => {
     const main = treeOf(9, { mainCheckout: true, standing: 'base', branch: 'main' });
     expect(shape({ worktrees: [main, treeOf(1)], activity: { 'feat-sample-9': activityOf(), 'feat-sample-1': activityOf([], { uncommitted: null }) } })).toEqual({ left: ['feat/sample-1: unread'] });
     expect(shape({ worktrees: [main], activity: { 'feat-sample-9': activityOf([file('a.ts')]) } })).toEqual({ left: ['main: left'] });
+  });
+
+  it('says that a worktree has nothing to be compared with only where Git named no base', () => {
+    const read = { worktrees: [treeOf(1, { standing: 'unknown', ahead: null })], activity: { 'feat-sample-1': activityOf() } };
+    expect(shape({ ...read, hasNoBase: true })).toEqual({ left: ['feat/sample-1: noBase'] });
+    expect(shape({ ...read, hasNoBase: false })).toEqual({ left: ['feat/sample-1: unread'] });
+    expect(shape({ ...read, activity: { 'feat-sample-1': activityOf([], { uncommitted: null }) }, hasNoBase: true })).toEqual({ left: ['feat/sample-1: unread'] });
   });
 
   it('calls no task of another project unchanged before its files were counted', () => {
