@@ -16,7 +16,7 @@ function deskOver(running: string[] = []) {
   const folder: OwnFolder = { id: 'own-1', folder: ROOT, branch: 'main', commands: [], terminals: running.map((terminal) => ({ terminal, isOnAccount: true })), isAccountUnknown: false };
   const typed = new Map<string, () => void>();
   const sent = new Map<string, (text: string) => void>();
-  const terminals = new Map<string, { focus: ReturnType<typeof vi.fn>; run: ReturnType<typeof vi.fn> }>();
+  const terminals = new Map<string, { focus: ReturnType<typeof vi.fn>; forgoFocus: ReturnType<typeof vi.fn>; run: ReturnType<typeof vi.fn> }>();
   const ended = new Set<string>();
   /** What the system says of each terminal; a no where it is not named. */
   const runs = new Map<string, boolean | null>();
@@ -38,7 +38,7 @@ function deskOver(running: string[] = []) {
     programsThere: async () => new Map([['new-1', [70, 71]]]),
     programs: createStartedPrograms(() => Promise.resolve(null), () => 0),
     open: (id) => {
-      const shown = { focus: vi.fn(), run: vi.fn(async (_line: string, may: Promise<boolean> = Promise.resolve(true)) => may) };
+      const shown = { focus: vi.fn(), forgoFocus: vi.fn(), run: vi.fn(async (_line: string, may: Promise<boolean> = Promise.resolve(true)) => may) };
       terminals.set(id, shown);
       return {
         ...shown,
@@ -69,6 +69,17 @@ describe('the terminals of a project folder', () => {
     await desk.arrive(ROOT, { cols: 80, rows: 30 });
     await desk.close(ROOT, 'new-1');
     expect(openShell.mock.calls).toEqual([['own-1', { cols: 80, rows: 30 }], ['own-1', { cols: 80, rows: 30 }]]);
+  });
+
+  it('gives the first terminal the keyboard asked for it, and none once the person went on in the list', async () => {
+    const [asked, wentOn] = [deskOver(), deskOver()];
+    for (const { desk } of [asked, wentOn]) desk.focus(ROOT);
+    wentOn.desk.forgoFocus();
+    await Promise.all([asked.desk.arrive(ROOT), wentOn.desk.arrive(ROOT)]);
+    expect(asked.terminals.get('new-1')!.focus).toHaveBeenCalledOnce();
+    expect(wentOn.terminals.get('new-1')!.focus).not.toHaveBeenCalled();
+    wentOn.desk.forgoFocus();
+    expect(wentOn.terminals.get('new-1')!.forgoFocus, 'one opened and not drawn yet').toHaveBeenCalledOnce();
   });
 
   it('finds those that run there, and opens none beside them', async () => {
