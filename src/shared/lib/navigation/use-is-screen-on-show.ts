@@ -9,10 +9,9 @@ const withoutTrailingSlash = (pathname: string) => pathname.replace(/\/+$/, '');
 
 /**
  * Whether the screen that holds the returned reader is still the one a person is on, asked when
- * something ends rather than at render. Mounted is not enough: a Map press holds the screen under
- * its cover for a crossfade before it navigates (`beginMapNavigation`), any other press fades the
- * screen out first (`navigateWithCrossfade`), and the router names the next screen before that
- * screen renders, so the one being left stays mounted for a while. A result
+ * something ends rather than at render. Mounted is not enough: the screen being left stands whole
+ * until the next one can be drawn (`navigateWithCrossfade`, `beginMapNavigation`), and the router
+ * names the next screen before that screen renders. A result
  * that lands meanwhile is for wherever the person is going, not for this screen.
  */
 export function useIsScreenOnShow(): () => boolean {

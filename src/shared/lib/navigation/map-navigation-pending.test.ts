@@ -2,7 +2,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { beginMapNavigation, cancelMapNavigation, completeMapNavigation, isBeforeMapPress, landMapNavigationFocus, readMapNavigationPending } from './map-navigation-pending';
-import { ROUTE_CROSSFADE_FALLBACK_MS as COVER_MS } from './route-crossfade';
+import { navigateWithCrossfade } from './route-crossfade';
 import { useUnsavedText } from './unsaved-text';
 
 describe('map navigation pending', () => {
@@ -23,30 +23,10 @@ describe('map navigation pending', () => {
     frame();
     expect(navigate).not.toHaveBeenCalled();
     frame();
-    expect(navigate).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(COVER_MS);
-    expect(navigate).toHaveBeenCalledOnce();
+    expect(navigate, 'a painted press waits for nothing more').toHaveBeenCalledOnce();
     expect(readMapNavigationPending()?.id).toBe(id);
     completeMapNavigation(id);
     expect(readMapNavigationPending()).toBeNull();
-  });
-
-  it('leaves the old pane only once the cover has faded in and a frame has painted', () => {
-    const navigate = vi.fn();
-    beginMapNavigation(navigate, '/mcp/');
-    vi.advanceTimersByTime(COVER_MS - 1);
-    frame(); frame();
-    expect(navigate).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
-    expect(navigate).toHaveBeenCalledOnce();
-
-    cancelMapNavigation();
-    const later = vi.fn();
-    beginMapNavigation(later, '/mcp/');
-    vi.advanceTimersByTime(COVER_MS);
-    expect(later).not.toHaveBeenCalled();
-    frame(); frame();
-    expect(later).toHaveBeenCalledOnce();
   });
 
   it('raises no cover over text the leave question is about to ask about', () => {
@@ -65,7 +45,6 @@ describe('map navigation pending', () => {
     const old = beginMapNavigation(first, '/mcp/');
     cancelMapNavigation();
     frame(); frame();
-    vi.advanceTimersByTime(COVER_MS);
     expect(first).not.toHaveBeenCalled();
     const id = beginMapNavigation(vi.fn(), '/architecture/');
     completeMapNavigation(old);
@@ -84,7 +63,6 @@ describe('map navigation pending', () => {
   it('keeps a synchronous navigation error recoverable', () => {
     beginMapNavigation(() => { throw new Error('navigation rejected'); }, '/mcp/');
     frame(); frame();
-    vi.advanceTimersByTime(COVER_MS);
     expect(readMapNavigationPending()?.phase).toBe('stalled');
   });
 
@@ -120,6 +98,20 @@ describe('map navigation pending', () => {
       expect(document.activeElement).not.toBe(canvas);
     } finally {
       canvas.remove();
+    }
+  });
+
+  it('knows a screen pressed so shortly before Map that the address does not name it yet', () => {
+    const pane = document.body.appendChild(document.createElement('div'));
+    pane.setAttribute('data-app-shell-pane', '');
+    try {
+      navigateWithCrossfade('/agents/', () => undefined, { currentPathname: '/en/library/' });
+      beginMapNavigation(vi.fn(), '/library/');
+      expect(isBeforeMapPress(readMapNavigationPending()!, '/agents/')).toBe(true);
+      expect(isBeforeMapPress(readMapNavigationPending()!, '/git/')).toBe(false);
+    } finally {
+      vi.runAllTimers();
+      pane.remove();
     }
   });
 
