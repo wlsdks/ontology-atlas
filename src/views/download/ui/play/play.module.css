@@ -119,12 +119,14 @@
 }
 
 .again {
+  flex: none;
   height: 32px;
   margin-left: 8px;
   padding: 0 14px;
   border-radius: 7px;
   background: var(--press-ground);
   font-size: 15px;
+  white-space: nowrap;
 }
 
 .again:hover {
@@ -553,19 +555,16 @@
   }
 }
 
-/* A window this narrow, or one zoomed to it: the names take a second row, and the line under the claim a third. */
+/* A window this narrow, or one zoomed to it: the names stand in two rows of three, and the line under the claim takes a third. */
 @media (width < 352px) {
   .steps {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
   }
 
   .step:not(:last-child)::after {
-    width: 12px;
-    flex: none;
-  }
-
-  .step:not(:last-child) {
-    flex: none;
+    display: none;
   }
 
   .now {

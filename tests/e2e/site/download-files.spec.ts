@@ -249,6 +249,51 @@ test.describe("the download page", () => {
     });
   });
 
+  test.describe("kept by the browser from a version whose files are gone", () => {
+    const ENTRY = /\/assets\/index-[^"]+\.js/;
+    const gone = (page: Page, files: RegExp) => page.route(files, (route) => route.fulfill({ status: 404, body: "" }));
+
+    test("fetches itself again and shows its picture", async ({ page }) => {
+      let asked = 0;
+      await page.route("**/ko/download/*", async (route) => {
+        asked += 1;
+        const answer = await route.fetch();
+        await (asked > 1 ? route.fulfill({ response: answer }) : route.fulfill({ response: answer, body: (await answer.text()).replaceAll(new RegExp(ENTRY, "g"), "/assets/index-older.js") }));
+      });
+      await gone(page, /index-older\.js/);
+      await page.goto("/ko/download/?scene=receipt");
+      await expect(page.getByTestId("download-stage").locator("canvas")).toBeVisible();
+      await expect(page.getByTestId("download-stage-play")).toBeVisible();
+    });
+
+    test("does so when only the picture is gone, and once: a server that answers with the same page again is left alone", async ({ page }) => {
+      let opened = 0;
+      page.on("domcontentloaded", () => (opened += 1));
+      await gone(page, /\/assets\/receipt-/);
+      // The page asked for by script is a newer one each time; the one the browser then opens is not.
+      await page.route("**/ko/download/", async (route) =>
+        route.request().resourceType() === "fetch" ? route.fulfill({ contentType: "text/html", body: "<!doctype html>" }) : route.continue(),
+      );
+      await page.goto("/ko/download/?scene=receipt");
+      await expect.poll(() => opened).toBe(2);
+      const another = page.getByTestId("download-stage-another");
+      await page.evaluate(() => localStorage.setItem("atlas.site.opening", "receipt"));
+      await expect(another).toBeVisible();
+      expect(opened).toBe(2);
+    });
+
+    test("keeps no empty place for a picture that does not come, and brings the next one", async ({ page }) => {
+      await gone(page, /\/assets\/receipt-/);
+      await page.goto("/ko/download/?scene=receipt");
+      const opening = page.getByTestId("download-opening");
+      await expect(opening).toHaveAttribute("data-picture", "missing");
+      expect((await opening.boundingBox())!.height).toBeLessThan(560);
+      await page.getByTestId("download-stage-another").click();
+      await expect(page.getByTestId("download-stage").locator("canvas")).toBeVisible();
+      expect((await opening.boundingBox())!.height).toBeGreaterThan(760);
+    });
+  });
+
   test("ends the task in the app's window once it is seen, and plays it again on a press", async ({ page }) => {
     await page.goto("/en/download/", { waitUntil: "load" });
     const shown = page.getByTestId("download-window");

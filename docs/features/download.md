@@ -76,6 +76,11 @@ reduced motion, shows the new page at once.
   count their bars into the height, so the pinned part follows the height that is
   there (`dvh`), and Android's enlarge every letter by the phone's setting, so words
   take the lines they need and the picture takes what is left.
+- **After a release** a browser may keep the older page for ten minutes, and that
+  page's files are gone. A script in every page's head sees one of them fail, asks
+  for the page anew and opens it when it is a newer one, once
+  (`src/app/document/newer-page.ts`). A picture that still does not come gives its
+  place up, and *Another scene* stays under the words.
 - **Whose file** is settled in the browser. The served page holds the Mac's; a
   script marks the visitor's system before the first paint, so on any other
   computer the button's place stays empty until its own file stands there. A

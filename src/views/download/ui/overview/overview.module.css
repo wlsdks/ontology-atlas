@@ -168,8 +168,9 @@
     margin-top: 0;
   }
 
+  /* It would ask to start where nothing can be: the bar at the foot has the last word. */
   .end {
-    padding: 72px 20px 24px;
+    display: none;
   }
 }
 
