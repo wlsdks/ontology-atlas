@@ -25,13 +25,13 @@ const WORD_CLASS = 'flex-none text-[color:var(--color-text-tertiary)]';
 const CARD_CLASS = cn('rounded-panel p-1.5', RAISED_CLASS);
 const SAID_CLASS = cn(CARD_CLASS, 'flex min-h-11 flex-none items-center px-4 text-body leading-body text-[color:var(--color-text-secondary)]');
 
-/** The two figure columns that every row ends in. */
+/** The two figure columns that every row ends in, or the one where no line of the whole list went. */
 function Figures({ sum }: { sum: LineSum }) {
   const { added, removed } = useLineFigures()(sum);
   return (
     <>
-      <span className={cn('text-right', ADDED_CLASS)}>{added}</span>
-      <span className={cn('text-right', REMOVED_CLASS)}>{removed}</span>
+      <span className={cn('text-right group-data-only-added/files:col-span-2', ADDED_CLASS)}>{added}</span>
+      <span className={cn('text-right group-data-only-added/files:hidden', REMOVED_CLASS)}>{removed}</span>
     </>
   );
 }
@@ -228,7 +228,7 @@ function Files({ read, arranged: { parts, order }, taskName, titleOf, nowMs, fil
   }, []);
   const isJustNow = (file: ChangedFile) => file === newest && nowMs - Date.parse(file.changedAt!) < JUST_NOW_MS;
   return (
-    <section data-testid="work-changes" aria-label={t('total', { count: total.files })} ref={section} className={cn('flex min-h-[min(var(--files-need,13.5rem),13.5rem)] shrink-1000 flex-col', CARD_CLASS)}>
+    <section data-testid="work-changes" aria-label={t('total', { count: total.files })} ref={section} data-only-added={total.removed === 0 ? '' : undefined} className={cn('group/files flex min-h-[min(var(--files-need,13.5rem),13.5rem)] shrink-1000 flex-col', CARD_CLASS)}>
       <div data-testid="work-changes-total" className={cn(ROW_CLASS, 'h-10')}>
         <span className="truncate text-body-lg leading-body-lg font-[var(--font-weight-emphasis)] text-[color:var(--color-text-primary)]">{t(total.extent === 'whole' ? 'total' : 'atLeast', { count: total.files })}</span>
         <Figures sum={total} />

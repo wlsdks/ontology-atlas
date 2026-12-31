@@ -44,7 +44,7 @@ import { ElsewhereStage } from './elsewhere/ElsewhereStage';
 import { OpenFile } from './file/OpenFile';
 import { useOpenFile } from './file/use-open-file';
 import { keepLastTask, lastTaskOf, readLastTask } from './last-task';
-import { NextStep } from './left/NextStep';
+import { NextStep, sawStandings } from './left/NextStep';
 import { useLeftOfTask } from './left/use-left-of-task';
 import { hiddenProjects } from './list/list-view';
 import { LostLines } from './LostLines';
@@ -370,6 +370,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
   }, [task]);
   const standings = useSyncExternalStore(pageAsks.subscribe, () => pageAsks.read().standings);
   useEffect(() => answeredAgentsOf(work.rows, standings).forEach(desk.sawAnswer));
+  useEffect(() => sawStandings(standings), [standings]);
   const changesOf = useTaskChanges(monitor, work.rows, task?.repository ?? (isStartShown ? project : root), standings);
   const { docs } = useOpenFolderManifest();
   const titles = useMemo(() => new Map(docs.map(({ slug, title }) => [slug, title])), [docs]);
@@ -508,7 +509,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
 
   const taskRow = shown?.kind === 'task' ? shown : null;
   const restsHere = (tree: LeftTree) => taskRow !== null && isAtRest(taskRow.session, { of: taskRow.task, spell: spellOf(taskRow), stands: standsOf(taskRow) }) && othersRestIn(tree, taskRow.session?.key ?? null);
-  const leftOfTask = task && !isTidiedAway(task) ? <NextStep key={`next-${task.id}`} task={task} tree={left.trees[0] ?? null} base={left.base} isAtRest={left.trees.every(restsHere)} turnEndedAt={standings[agentTerminalOf(task)?.id ?? '']?.turnEndedAt ?? null} isElsewhere={runsElsewhere(task, shown?.session ?? null)} onContinue={(words) => desk.continueTask(task.id, words)} nowMs={nowMs} /> : null;
+  const leftOfTask = task && !isTidiedAway(task) ? <NextStep key={`next-${task.id}`} task={task} tree={left.trees[0] ?? null} base={left.base} isAtRest={left.trees.every(restsHere)} isElsewhere={runsElsewhere(task, shown?.session ?? null)} onContinue={(words) => desk.continueTask(task.id, words)} nowMs={nowMs} /> : null;
   const standsHere = shown ? standsOf(shown) : null;
   const isAtWork = standsHere ? standsHere.is === 'works' || standsHere.is === 'waits' : agent?.state === 'working' || waitsForPerson(shown?.session ?? null);
   const subagents = task && agentId ? (

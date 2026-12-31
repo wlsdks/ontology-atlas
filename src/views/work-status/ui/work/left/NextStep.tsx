@@ -7,6 +7,7 @@ import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
 import { Button } from '@/shared/ui';
 import { agentTerminalOf, hasEnded, useAnswerGuard } from '@/widgets/work-monitor';
 
+import type { AgentStanding } from '@/shared/contract/task-asks';
 import { createAskedSteps, isUnderWay, stepOf, type NotAsked } from '../../../model/work/asked-steps';
 import { isLeft, type LeftTree } from '../../../model/work/left-to-do';
 import { StateGlyph } from '../StateGlyph';
@@ -14,6 +15,12 @@ import { LEFT_CLASS, LEFT_ICON, plainWords, Words } from './LeftToDo';
 
 /** This page's one list of what was asked, by task. */
 const askedSteps = createAskedSteps(Date.now);
+
+/** Tells every asked step of the turns that ended, also of a task that is not on show. */
+export function sawStandings(standings: Readonly<Record<string, AgentStanding>>): void {
+  for (const { task, turnEndedAt } of Object.values(standings)) if (turnEndedAt !== null) askedSteps.sawTurnEnd(task, Date.parse(turnEndedAt));
+}
+
 const WIDE = 'h-9 w-full rounded-card';
 
 export interface NextStepProps {
@@ -22,7 +29,6 @@ export interface NextStepProps {
   /** The base branch's name. */
   base: string;
   isAtRest: boolean;
-  turnEndedAt: string | null;
   /** Its agent runs in no terminal of Atlas, so nothing can be sent to it. */
   isElsewhere: boolean;
   /** Goes on with the ended conversation, with these words. `null` where nothing was opened. */
@@ -31,7 +37,7 @@ export interface NextStepProps {
 }
 
 /** What is left to do in the worktree of a task, and the press that has its agent do it. A merge changes what others work on, so it asks once more. */
-export function NextStep({ task, tree, base, isAtRest, turnEndedAt, isElsewhere, onContinue, nowMs }: NextStepProps) {
+export function NextStep({ task, tree, base, isAtRest, isElsewhere, onContinue, nowMs }: NextStepProps) {
   const t = useTranslations('workStatus.left');
   const wordsOfNotice = useNoticeWords();
   const asked = useSyncExternalStore(askedSteps.subscribe, askedSteps.read)[task.id];
@@ -39,9 +45,13 @@ export function NextStep({ task, tree, base, isAtRest, turnEndedAt, isElsewhere,
   const { ref: pair, press } = useAnswerGuard(confirms ?? '');
   const card = useRef<HTMLElement>(null);
   const hadFocus = useRef(false);
-  const isBusy = asked !== undefined && isUnderWay(asked, { turnEndedAtMs: turnEndedAt === null ? null : Date.parse(turnEndedAt), isAtRest, readAtMs: tree?.read.readAtMs ?? 0, nowMs });
+  const isBusy = asked !== undefined && isUnderWay(asked, { isAtRest, readAtMs: tree?.read.readAtMs ?? 0, nowMs });
   const step = tree && isLeft(tree) && isAtRest ? stepOf(tree.left) : null;
   const at = tree && step ? `${step} ${tree.left.is} ${'count' in tree.left ? tree.left.count : ''}` : null;
+  const isDone = asked?.is === 'sent' && !isBusy;
+  useEffect(() => {
+    if (isDone) askedSteps.settle(task.id);
+  }, [isDone, task.id]);
   // The question is about what was left as it was asked.
   if (confirms !== null && confirms !== at) setConfirms(null);
   useEffect(() => {
@@ -52,9 +62,7 @@ export function NextStep({ task, tree, base, isAtRest, turnEndedAt, isElsewhere,
 
   if (isBusy && asked.is === 'sent') {
     return (
-      <Card icon={<StateGlyph glyph="works" />} title={t(`sent.${asked.step}`)} status>
-        <p className="flex h-9 items-center pl-9 text-body leading-body text-[color:var(--color-text-secondary)]">{t('sent.then')}</p>
-      </Card>
+      <Card icon={<StateGlyph glyph="works" />} title={t(`sent.${asked.step}`)} says={t('sent.then')} status />
     );
   }
   if (!tree || !step || !('count' in tree.left)) return null;
@@ -110,7 +118,7 @@ export function NextStep({ task, tree, base, isAtRest, turnEndedAt, isElsewhere,
   );
 }
 
-function Card({ ref, is, icon, title, says, status = false, children }: { ref?: React.Ref<HTMLElement>; is?: string; icon: ReactNode; title: string; says?: ReactNode; status?: boolean; children: ReactNode }) {
+function Card({ ref, is, icon, title, says, status = false, children = null }: { ref?: React.Ref<HTMLElement>; is?: string; icon: ReactNode; title: string; says?: ReactNode; status?: boolean; children?: ReactNode }) {
   return (
     <section ref={ref} aria-label={title} data-testid={status ? 'work-left-sent' : 'work-left'} data-left={is} role={status ? 'status' : undefined} className={cn('flex-none p-1.5', LEFT_CLASS)}>
       <div className="flex gap-2.5 px-2.5 pb-3 pt-2.5">

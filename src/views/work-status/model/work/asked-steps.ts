@@ -18,11 +18,11 @@ export interface AskedStep {
   atMs: number;
   is: 'sending' | 'sent' | 'not-asked';
   why: NotAsked | null;
+  /** When the first turn after it ended: what the agent does later is another matter. */
+  turnEndedAtMs: number | null;
 }
 
 export interface AfterAsking {
-  /** When its last turn ended, where Atlas hears of that. */
-  turnEndedAtMs: number | null;
   isAtRest: boolean;
   /** When Git was last asked for its worktree. */
   readAtMs: number;
@@ -33,9 +33,9 @@ export interface AfterAsking {
 const SETTLES_MS = 12_000;
 
 /** Whether the agent still has the step in hand: until its turn ended and Git was asked after that. */
-export function isUnderWay({ is, atMs }: AskedStep, { turnEndedAtMs, isAtRest, readAtMs, nowMs }: AfterAsking): boolean {
+export function isUnderWay({ is, atMs, turnEndedAtMs }: AskedStep, { isAtRest, readAtMs, nowMs }: AfterAsking): boolean {
   if (is !== 'sent') return is === 'sending';
-  const endedAtMs = turnEndedAtMs !== null && turnEndedAtMs > atMs ? turnEndedAtMs : isAtRest && nowMs - atMs > SETTLES_MS ? atMs + SETTLES_MS : null;
+  const endedAtMs = turnEndedAtMs ?? (isAtRest && nowMs - atMs > SETTLES_MS ? atMs + SETTLES_MS : null);
   // A step that changed nothing moves no stamp, so Git may not be asked again.
   return endedAtMs === null || (readAtMs <= endedAtMs && nowMs - endedAtMs < SETTLES_MS);
 }
@@ -54,10 +54,22 @@ export function createAskedSteps(now: () => number) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
+    /** Hears when the last turn of a task's agent ended. */
+    sawTurnEnd(task: string, endedAtMs: number) {
+      const step = steps[task];
+      if (step?.is === 'sent' && step.turnEndedAtMs === null && endedAtMs > step.atMs) set(task, { ...step, turnEndedAtMs: endedAtMs });
+    },
+    /** The agent is done with it. */
+    settle(task: string) {
+      if (steps[task]?.is !== 'sent') return;
+      const { [task]: _done, ...others } = steps;
+      steps = others;
+      listeners.forEach((listener) => listener());
+    },
     /** One press sends once: another waits until this one was answered. */
     async ask(task: string, step: Step, send: () => Promise<NotAsked | null>): Promise<void> {
       if (steps[task]?.is === 'sending') return;
-      const asked: AskedStep = { step, atMs: now(), is: 'sending', why: null };
+      const asked: AskedStep = { step, atMs: now(), is: 'sending', why: null, turnEndedAtMs: null };
       set(task, asked);
       const why = await send();
       if (steps[task] === asked) set(task, { ...asked, is: why === null ? 'sent' : 'not-asked', why });

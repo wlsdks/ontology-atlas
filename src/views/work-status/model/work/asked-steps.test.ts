@@ -2,15 +2,15 @@ import { expect, it } from 'vitest';
 
 import { createAskedSteps, isUnderWay, type AskedStep, type NotAsked } from './asked-steps';
 
-const sent: AskedStep = { step: 'commit', atMs: 1_000, is: 'sent', why: null };
-const after = { turnEndedAtMs: null, isAtRest: false, readAtMs: 500, nowMs: 2_000 };
+const sent: AskedStep = { step: 'commit', atMs: 1_000, is: 'sent', why: null, turnEndedAtMs: null };
+const ended = { ...sent, turnEndedAtMs: 5_000 };
+const after = { isAtRest: false, readAtMs: 500, nowMs: 2_000 };
 
 it('stands until the turn it began has ended and Git was asked after that', () => {
   expect(isUnderWay(sent, after)).toBe(true);
-  expect(isUnderWay(sent, { ...after, turnEndedAtMs: 900 }), 'the turn before').toBe(true);
-  expect(isUnderWay(sent, { ...after, turnEndedAtMs: 5_000, nowMs: 5_100 }), 'Git is asked in a moment').toBe(true);
-  expect(isUnderWay(sent, { ...after, turnEndedAtMs: 5_000, readAtMs: 5_050, nowMs: 5_100 })).toBe(false);
-  expect(isUnderWay(sent, { ...after, turnEndedAtMs: 5_000, nowMs: 60_000 }), 'a step that changed nothing').toBe(false);
+  expect(isUnderWay(ended, { ...after, nowMs: 5_100 }), 'Git is asked in a moment').toBe(true);
+  expect(isUnderWay(ended, { ...after, readAtMs: 5_050, nowMs: 5_100 })).toBe(false);
+  expect(isUnderWay(ended, { ...after, nowMs: 60_000 }), 'a step that changed nothing').toBe(false);
 });
 
 it('does not wait for ever for an agent that never began', () => {
@@ -29,6 +29,18 @@ it('sends once for two presses, and tells why nothing was asked', async () => {
   expect(times).toBe(1);
   answer('not-opened');
   await first;
-  expect(steps.read().task).toEqual({ step: 'push', atMs: 7, is: 'not-asked', why: 'not-opened' });
+  expect(steps.read().task).toEqual({ step: 'push', atMs: 7, is: 'not-asked', why: 'not-opened', turnEndedAtMs: null });
   expect(isUnderWay(steps.read().task!, after)).toBe(false);
+});
+
+it('ends with the first turn after it, and is forgotten once done', async () => {
+  const steps = createAskedSteps(() => 1_000);
+  await steps.ask('task', 'push', async () => null);
+  steps.sawTurnEnd('task', 900);
+  expect(steps.read().task?.turnEndedAtMs, 'the turn before').toBeNull();
+  steps.sawTurnEnd('task', 5_000);
+  steps.sawTurnEnd('task', 9_000);
+  expect(steps.read().task?.turnEndedAtMs, 'a later turn is another matter').toBe(5_000);
+  steps.settle('task');
+  expect(steps.read().task).toBeUndefined();
 });

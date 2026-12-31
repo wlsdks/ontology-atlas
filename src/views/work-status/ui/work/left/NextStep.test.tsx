@@ -2,12 +2,13 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'use-intl';
 import { beforeEach, expect, it, vi } from 'vitest';
 
+import type { AgentStanding } from '@/shared/contract/task-asks';
 import { startedTask } from '@/shared/lib/started-work/started-work.fixture';
 import { ANSWER_GUARD_MS } from '@/widgets/work-monitor/ui/ask/use-answer-guard';
 
 import en from '../../../../../../messages/en.json';
 import type { Left, LeftTree } from '../../../model/work/left-to-do';
-import { NextStep, type NextStepProps } from './NextStep';
+import { NextStep, sawStandings, type NextStepProps } from './NextStep';
 
 const post = vi.hoisted(() => vi.fn());
 vi.mock('@/features/talk-box', async (original) => ({ ...(await original<object>()), talkBoxes: { post } }));
@@ -27,7 +28,7 @@ const tree = (left: Left, readAtMs = 0): LeftTree => ({ id: 'w', name: 'cart', i
 const onContinue = vi.fn(async () => 'terminal' as string | null);
 const element = (patch: Partial<NextStepProps>) => (
   <IntlProvider locale="en" messages={en}>
-    <NextStep task={{ ...startedTask, id: `task-${id}`, canContinue: true }} tree={tree({ is: 'uncommitted', count: 1 })} base="main" isAtRest turnEndedAt={null} isElsewhere={false} onContinue={onContinue} nowMs={nowMs} {...patch} />
+    <NextStep task={{ ...startedTask, id: `task-${id}`, canContinue: true }} tree={tree({ is: 'uncommitted', count: 1 })} base="main" isAtRest isElsewhere={false} onContinue={onContinue} nowMs={nowMs} {...patch} />
   </IntlProvider>
 );
 const click = (testId: string) => act(async () => void fireEvent.click(screen.getByTestId(testId)));
@@ -40,8 +41,12 @@ it('has the agent commit with one press, and tells the next step once its turn e
   rerender(element({ isAtRest: false }));
   expect(screen.getByTestId('work-left-sent')).toHaveTextContent('Asked to commit');
   const endedAt = nowMs + 5_000;
-  rerender(element({ turnEndedAt: new Date(endedAt).toISOString(), nowMs: endedAt + 500, tree: tree({ is: 'here', count: 1 }, endedAt + 100) }));
+  act(() => sawStandings({ terminal: { task: `task-${id}`, turnEndedAt: new Date(endedAt).toISOString() } as AgentStanding }));
+  const next = { nowMs: endedAt + 500, tree: tree({ is: 'here', count: 1 }, endedAt + 100) };
+  rerender(element(next));
   expect(screen.getByTestId('work-left-do')).toHaveTextContent('Ask the agent to push');
+  rerender(element({ ...next, isAtRest: false }));
+  expect(screen.queryByTestId('work-left-sent'), 'another turn has nothing to do with it').toBeNull();
 });
 
 it('asks once more before a merge, and takes the second press only once it could be read', async () => {
