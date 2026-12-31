@@ -176,6 +176,8 @@ test('lets the person order the projects by hand and by key, and keeps it', asyn
   const front = project(DESKTOP_VAULT_ROOT).name;
   await expect(names).toHaveText([front, 'shop-web', 'blog']);
   const heads = page.getByTestId('work-project-row');
+  // Their tasks come after the names, and push down what is below them.
+  await expect(page.locator('[data-testid="work-project-group"] [data-row-button]:not([data-testid="work-project-row"])')).toHaveCount(2);
   const [blog, first] = [(await heads.last().boundingBox())!, (await page.getByTestId('work-project-group').first().boundingBox())!];
   const x = blog.x + 60;
   await page.mouse.move(x, blog.y + 20);
