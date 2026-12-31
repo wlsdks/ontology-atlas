@@ -133,6 +133,17 @@ describe("the lines a lens draws", () => {
     expect(next.held.get("a>b")!.bow).toEqual(bow);
   });
 
+  it("keeps everything where it stands when the same lines are handed over again", () => {
+    const lines = [line("a", "b", 1), line("c", null, 2)];
+    const set = setOf(lines);
+    const again = lines.map((one) => ({ ...one }));
+    expect(setOf(again, { before: set })).toBe(set);
+    const chosen = setOf(again, { before: set, chosen: again[0]! });
+    expect([chosen.chosen, chosen.stands, chosen.isArranged]).toEqual(["a>b", set.stands, set.isArranged]);
+    expect(chosen.stands).toBe(set.stands);
+    expect(setOf([line("a", "b", 2), line("c", null, 1)], { before: set })).not.toBe(set);
+  });
+
   it("falls back to a number beside the disc when no angle is free", () => {
     const crowded = sceneOf([DISCS[0]!], { free: { minX: 150, maxX: 250, minY: 250, maxY: 350 }, names: [{ id: "n", isLit: true, box: { minX: 212, maxX: 250, minY: 250, maxY: 350 } }, { id: "m", isLit: true, box: { minX: 150, maxX: 250, minY: 250, maxY: 277 } }, { id: "o", isLit: true, box: { minX: 150, maxX: 250, minY: 323, maxY: 350 } }, { id: "p", isLit: true, box: { minX: 150, maxX: 168, minY: 250, maxY: 350 } }] });
     const { stubs, numbers } = plan(setOf([line("a", null, 1)]), { scene: crowded });

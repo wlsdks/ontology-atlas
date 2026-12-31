@@ -71,8 +71,14 @@ export function lineEndMarks(lines: readonly MapLensLine[]): MapLensMark[] {
   return [...new Set(endsOf(lines))].map((conceptId) => ({ conceptId, count: 0, rank: 1, level: true }));
 }
 
-/** The set for `lines`; a line that was drawn before keeps where it stood. O(lines). */
+function hasSameLines({ lines: before }: LensLineSet, lines: readonly MapLensLine[]): boolean {
+  const known = new Set(before.map((line) => `${lineKey(line)} ${line.number}`));
+  return lines.length === before.length && lines.every((line) => known.has(`${lineKey(line)} ${line.number}`));
+}
+
+/** The set for `lines`; a line that was drawn before keeps where it stood, and the same lines handed over again keep everything. O(lines). */
 export function nextLineSet(previous: LensLineSet | null, lines: readonly MapLensLine[], chosen: MapLensLine | null, { now, wake }: { now: number; wake: () => void }): LensLineSet {
+  if (previous && hasSameLines(previous, lines)) return withChosenLine(previous, chosen);
   const held = new Map<string, HeldLine>();
   for (const line of lines) {
     const key = lineKey(line);
