@@ -21,12 +21,12 @@ export function CleanUpArea({ state, words, actions, children }: { state: Header
   });
   const turn = state.kind === 'working' ? state.turn : null;
   return (
-    <>
+    <div className="flex min-h-0 flex-1 flex-col">
       <div ref={head} tabIndex={-1} data-testid="clean-up-says" onClick={(event) => { wasPressed.current = (event.target as Element).closest('button') !== null; }} className="flex-none outline-hidden">
         <AreaHead title={<span title={words?.title}>{words?.title}{turn ? <span className="pl-2.5 text-body-lg font-normal text-[color:var(--color-text-tertiary)]">{t('turn', { at: turn.at, of: turn.of })}</span> : null}</span>}
           second={words?.lines.length ? words.lines.map((line) => <p key={line}>{line}</p>) : undefined} actions={<HeadPresses state={state} actions={actions} />} />
       </div>
       <AreaBody>{children}</AreaBody>
-    </>
+    </div>
   );
 }

@@ -308,9 +308,14 @@ isLow: boolean,
  */
 figure: BuildOutputFigure | null,
 /**
- * A figure is being read now: ask again in a second.
+ * A figure is being read now: ask again soon.
  */
 isMeasuring: boolean,
+/**
+ * What the figure being read counted so far, for a page to draw and not to clear by; empty where none
+ * is read, or it is read without worktrees.
+ */
+counted: Array<WorktreeCounted>,
 /**
  * `null` while no clear is under way.
  */
@@ -1288,6 +1293,19 @@ inBase: boolean | null,
  * What Git refused is none as well, and no ask changes that.
  */
 whole: boolean, };
+
+/**
+ * How much of one worktree a reading that goes on has counted.
+ */
+export type WorktreeCounted = { worktreeId: WorktreeId,
+/**
+ * Only grows while the reading goes on, up to `heldBytes` of [`WorktreeOnDisk`].
+ */
+heldBytes: ByteSize,
+/**
+ * It grows no more.
+ */
+isWhole: boolean, };
 
 /**
  * A worktree's id, as the list of worktrees gives it.

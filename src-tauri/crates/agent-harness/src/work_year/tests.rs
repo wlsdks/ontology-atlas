@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::process::Command;
 
 use granted_vault::EnforcedScope;
@@ -95,8 +96,18 @@ fn year_at(now: i64, map: &Path, code: &[&Path], sessions: &[PastSession]) -> Va
         ..Past::default()
     };
     let budget = Budget::of(Duration::from_mins(1));
-    let year = work_year(&GrantedVault::at(map), past_of, &calendar, &budget);
-    serde_json::to_value(year.expect("in time")).expect("a value")
+    let told = RefCell::new(Vec::new());
+    let tell = |days| told.borrow_mut().push(days);
+    let year = work_year(&GrantedVault::at(map), past_of, &calendar, &budget, &tell);
+    let year = year.expect("in time");
+    for days in told.into_inner() {
+        assert!(
+            !days.are_all_known || days.days == year.days,
+            "every day was told before it was known"
+        );
+        assert_eq!(days.last_date, year.last_date);
+    }
+    serde_json::to_value(year).expect("a value")
 }
 
 /// Records each project of the map at `map` as connected to its folder.
@@ -529,4 +540,41 @@ fn a_folder_without_git_still_tells_its_sessions() {
     assert_eq!(of_last("sessionsWithoutHabit"), 3);
     assert_eq!(weeks[1]["sessions"], 1);
     assert_eq!(weeks[2], Value::Null);
+}
+
+#[test]
+fn the_days_are_told_as_they_are_met_and_all_before_the_year_ends() {
+    let project = Project::new("work-year-so-far");
+    let by_agent = format!("work\n\n{CLAUDE}");
+    project.commit(MINE, NOW - 2 * DAY, &by_agent, &["src/a/b/one.ts"]);
+    let map = project.0.join("atlas");
+    std::fs::create_dir_all(&map).expect("the map's folder");
+    let _scope = EnforcedScope::as_the_app(&map, &[]);
+    let calendar = Calendar::at(
+        OffsetDateTime::from_unix_timestamp(NOW).expect("a moment"),
+        &[ZoneOffset {
+            from_minute: 0,
+            minutes_east: 0,
+        }],
+    );
+    let past_of = |_: &Path| Past {
+        sessions: vec![session("00000001", 1, 0)],
+        ..Past::default()
+    };
+    let years = so_far::YearsUnderWay::default();
+    let seen = RefCell::new(Vec::new());
+    {
+        let under_way = years.begin(&map);
+        let tell = |days| {
+            under_way.tell(days);
+            seen.borrow_mut().push(years.of(&map).expect("told"));
+        };
+        let budget = Budget::of(Duration::from_mins(1));
+        work_year(&GrantedVault::at(&map), past_of, &calendar, &budget, &tell).expect("in time");
+    }
+    let last = seen.into_inner().pop().expect("a day was told");
+    assert!(last.are_all_known);
+    let dates: Vec<&str> = last.days.iter().map(|day| day.date.as_str()).collect();
+    assert_eq!(dates, ["2026-12-26", "2026-12-27"]);
+    assert_eq!(years.of(&map), None, "nothing is held past the read");
 }

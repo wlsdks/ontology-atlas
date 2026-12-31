@@ -762,7 +762,7 @@ ended and how much free space grew, once to a screen reader. A second press whil
 second, does nothing. With nothing left to clear the button is **Clean up worktrees**, below,
 when Git knows of a merged worktree. The amount is rounded down, to 5 GB above 20. Sizes of the disk count
 1 GB as 1,000,000,000 bytes, as macOS does. The free
-figure is read each second while an amount is measured or a clear goes on, else each minute;
+figure is read each second while an amount is measured or a clear goes on (four times a second on the page of this computer while its folders are first counted), else each minute;
 nothing is read while the page is hidden, and the amount is measured again each time it comes into view. Spec:
 [build output](../specs/2026-12-25-build-output.md).
 

@@ -60,7 +60,7 @@ function Seat({ pathname }: { pathname: string }) {
   const [isDrawn, setIsDrawn] = useState(false);
   if (isOpen && !isOnWork && !isOnComputer && !isDrawn) setIsDrawn(true);
   if (isOnWork && isDrawn) setIsDrawn(false);
-  // A menu press waits for the pane to fade out: one still waiting would open its screen over this later press.
+  // The rail marks a menu press until its screen comes, and this later press takes its place.
   const leaveFor: typeof navigate = (address) => {
     dropRouteCrossfade();
     return navigate(address);

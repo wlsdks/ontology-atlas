@@ -13,13 +13,13 @@ use agents_at_work::computer;
 pub(super) trait Computer: Send + Sync {
     fn volume(&self, path: &Path) -> io::Result<Volume>;
     /// What the disk gains when `folders` go, but for what is in `left_out`, those named `apart` by
-    /// themselves too; `None` when stopped.
+    /// themselves too; `None` when `should_stop` says so, which hears of the bytes found so far.
     fn held_alone(
         &self,
         folders: &[PathBuf],
         left_out: &[PathBuf],
         apart: Option<&CStr>,
-        should_stop: &dyn Fn() -> bool,
+        should_stop: &dyn Fn(u64) -> bool,
     ) -> io::Result<Option<Held>>;
     fn processes(&self) -> &dyn Processes;
     /// Runs `work` on each of so many threads, behind what a person waits for, until all are done.
@@ -51,7 +51,7 @@ impl Computer for ThisMac {
         folders: &[PathBuf],
         left_out: &[PathBuf],
         apart: Option<&CStr>,
-        should_stop: &dyn Fn() -> bool,
+        should_stop: &dyn Fn(u64) -> bool,
     ) -> io::Result<Option<Held>> {
         machine_calls::disk::held_alone(folders, left_out, apart, should_stop)
     }

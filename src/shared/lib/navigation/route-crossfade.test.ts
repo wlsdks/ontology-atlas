@@ -9,6 +9,7 @@ import {
   readCrossfadeTarget,
   ROUTE_CROSSFADE_COMMIT_TIMEOUT_MS,
   ROUTE_CROSSFADE_FALLBACK_MS,
+  ROUTE_CROSSFADE_FLOOR,
   settleRouteCrossfade,
   subscribeRouteCrossfade,
 } from "./route-crossfade";
@@ -19,18 +20,18 @@ const root = document.documentElement;
 const phase = () => root.getAttribute("data-route-crossfade");
 let pane: HTMLElement;
 
-/** The pane's fade for the phase it is in ended, as the browser reports it. */
-function endFade(target: HTMLElement = pane, animationName = phase() === "arriving" ? "routePaneArrive" : "routePaneLeave"): void {
+/** The arriving pane's fade ended, as the browser reports it. */
+function endFade(target: HTMLElement = pane, animationName = "routePaneArrive"): void {
   target.dispatchEvent(Object.assign(new Event("animationend", { bubbles: true }), { animationName }));
 }
-/** The opacity the running fade starts from. */
-const fadeFrom = () => pane.style.getPropertyValue("--route-crossfade-from");
+/** The opacity the running phase starts from. */
+const fadeFrom = () => root.style.getPropertyValue("--route-crossfade-from");
 
 beforeEach(() => {
   vi.useFakeTimers();
   settleRouteCrossfade("/topology");
   pane = document.createElement("div");
-  pane.setAttribute("data-app-shell-pane-frame", "");
+  pane.setAttribute("data-app-shell-pane", "");
   document.body.append(pane);
 });
 
@@ -44,37 +45,32 @@ afterEach(() => {
   expect(fadeFrom(), "a finished crossfade left its start value").toBe("");
 });
 
-describe("route crossfade — the pane leaves, the route changes, the next pane arrives", () => {
-  it("changes the route only once the leaving pane has faded, and shows the next one after its commit", () => {
+describe("route crossfade — the pane stands until the next screen takes its place", () => {
+  it("asks for the route at the press, keeps the pane whole, and brightens the next one from its first frame", () => {
     const navigate = vi.fn();
     expect(navigateWithCrossfade("/architecture/", navigate, FROM)).toBe("crossfade");
-    expect(phase()).toBe("leaving");
-    expect(root.classList.contains("route-crossfade")).toBe(true);
-    expect(navigate, "the route changed under a pane still on screen").not.toHaveBeenCalled();
-
-    endFade();
     expect(navigate).toHaveBeenCalledTimes(1);
-    expect(phase(), "the pane stays empty until the next route commits").toBe("leaving");
+    expect([phase(), fadeFrom()]).toEqual(["leaving", "1"]);
+    expect(root.classList.contains("route-crossfade")).toBe(true);
 
     settleRouteCrossfade("/architecture");
-    expect(phase()).toBe("arriving");
+    expect([phase(), fadeFrom()]).toEqual(["arriving", String(ROUTE_CROSSFADE_FLOOR)]);
+    expect(ROUTE_CROSSFADE_FLOOR, "the first frame of the next screen is bare").toBeGreaterThan(0);
     endFade();
     expect(phase()).toBeNull();
     expect(isRouteCrossfadeRunning()).toBe(false);
   });
 
-  it("never opens the screen of a fade out that another way of leaving took over", () => {
-    const navigate = vi.fn();
-    navigateWithCrossfade("/architecture/", navigate, FROM);
+  it("lets go of the pane when another way of leaving takes over", () => {
+    navigateWithCrossfade("/architecture/", () => undefined, FROM);
     dropRouteCrossfade();
-    expect(phase()).toBe("arriving");
+    expect([phase(), fadeFrom()]).toEqual(["arriving", "1"]);
+    expect(readCrossfadeTarget()).toBeNull();
     endFade();
-    vi.runAllTimers();
-    expect(navigate).not.toHaveBeenCalled();
     expect(isRouteCrossfadeRunning()).toBe(false);
   });
 
-  it("empties nothing while a move would drop unsaved text, whose question stands over that text", () => {
+  it("holds nothing while a move would drop unsaved text, whose question stands over that text", () => {
     const { unmount } = renderHook(() => useUnsavedText(true));
     const navigate = vi.fn();
     expect(navigateWithCrossfade("/architecture/", navigate, FROM)).toBe("direct");
@@ -84,37 +80,31 @@ describe("route crossfade — the pane leaves, the route changes, the next pane 
   });
 
   it("ignores a fade that ends inside the pane", () => {
-    const navigate = vi.fn();
     const child = pane.appendChild(document.createElement("div"));
-    navigateWithCrossfade("/architecture/", navigate, FROM);
+    navigateWithCrossfade("/architecture/", () => undefined, FROM);
+    settleRouteCrossfade("/architecture");
     endFade(child);
-    expect(navigate).not.toHaveBeenCalled();
+    expect(isRouteCrossfadeRunning()).toBe(true);
   });
 
-  it("does not wait for a fade that never ends: one crossfade budget bounds each half", () => {
-    const navigate = vi.fn();
-    navigateWithCrossfade("/architecture/", navigate, FROM);
-    vi.advanceTimersByTime(ROUTE_CROSSFADE_FALLBACK_MS);
-    expect(navigate).toHaveBeenCalledTimes(1);
+  it("does not wait for a fade that never ends", () => {
+    navigateWithCrossfade("/architecture/", () => undefined, FROM);
     settleRouteCrossfade("/architecture");
     vi.advanceTimersByTime(ROUTE_CROSSFADE_FALLBACK_MS);
     expect(isRouteCrossfadeRunning()).toBe(false);
   });
 
-  it("brings the screen back when the route never commits, soon enough not to read as a frozen app", () => {
+  it("gives the screen its presses back when the route never commits, soon enough not to read as a frozen app", () => {
     navigateWithCrossfade("/architecture/", () => undefined, FROM);
-    endFade();
     vi.advanceTimersByTime(ROUTE_CROSSFADE_COMMIT_TIMEOUT_MS);
-    expect(phase()).toBe("arriving");
+    expect([phase(), fadeFrom()]).toEqual(["arriving", "1"]);
     expect(ROUTE_CROSSFADE_COMMIT_TIMEOUT_MS).toBeLessThan(1_000);
   });
 
   it("does not wait for a commit when the screen asked for is the one on show", () => {
+    settleRouteCrossfade("/architecture");
     const navigate = vi.fn();
     navigateWithCrossfade("/architecture/", navigate, FROM);
-    settleRouteCrossfade("/architecture");
-    expect(phase(), "a commit during the fade does not cut it short").toBe("leaving");
-    endFade();
     expect(navigate).toHaveBeenCalledTimes(1);
     expect(phase()).toBe("arriving");
   });
@@ -123,7 +113,6 @@ describe("route crossfade — the pane leaves, the route changes, the next pane 
     const start = vi.fn();
     Object.defineProperty(document, "startViewTransition", { value: start, configurable: true });
     navigateWithCrossfade("/architecture/", () => undefined, FROM);
-    endFade();
     settleRouteCrossfade("/architecture");
     endFade();
     delete (document as unknown as { startViewTransition?: unknown }).startViewTransition;
@@ -132,71 +121,43 @@ describe("route crossfade — the pane leaves, the route changes, the next pane 
 });
 
 describe("route crossfade — a second press", () => {
-  it("replaces the first while the pane still fades, without starting the fade again", () => {
-    const first = vi.fn();
-    const second = vi.fn();
-    navigateWithCrossfade("/architecture/", first, FROM);
-    navigateWithCrossfade("/library/", second, FROM);
-    expect(readCrossfadeTarget()).toBe("/library/");
-    endFade();
-    expect(first).not.toHaveBeenCalled();
-    expect(second).toHaveBeenCalledTimes(1);
-    expect(isRouteCrossfadeRunning()).toBe(true);
-  });
-
-  it("runs at once while the pane is empty, and the pane arrives once", () => {
+  it("takes the first one's place at once, and waits its own time for its screen", () => {
     const second = vi.fn();
     navigateWithCrossfade("/architecture/", () => undefined, FROM);
-    endFade();
+    vi.advanceTimersByTime(ROUTE_CROSSFADE_COMMIT_TIMEOUT_MS - 1);
     navigateWithCrossfade("/library/", second, FROM);
     expect(second).toHaveBeenCalledTimes(1);
+    expect(readCrossfadeTarget()).toBe("/library/");
     vi.advanceTimersByTime(ROUTE_CROSSFADE_COMMIT_TIMEOUT_MS - 1);
     expect(phase()).toBe("leaving");
-    settleRouteCrossfade("/architecture");
+    settleRouteCrossfade("/library");
     expect(phase()).toBe("arriving");
   });
 
-  it("back to the screen on show while the pane is empty brings it in at once", () => {
+  it("back to the screen on show ends the wait", () => {
     navigateWithCrossfade("/architecture/", () => undefined, FROM);
-    endFade();
     const back = vi.fn();
     navigateWithCrossfade("/topology/", back, { currentPathname: "/en/architecture/" });
     expect(back).toHaveBeenCalledTimes(1);
     expect(phase()).toBe("arriving");
   });
 
-  it("that keeps the route drops the first and turns the pane back from where it stands", () => {
-    const first = vi.fn();
+  it("that keeps the route drops the first", () => {
     const second = vi.fn();
-    navigateWithCrossfade("/architecture/", first, FROM);
-    pane.style.opacity = "0.6";
+    navigateWithCrossfade("/architecture/", () => undefined, FROM);
     expect(navigateWithCrossfade("/topology/?focus=main", second, FROM)).toBe("direct");
     expect(second).toHaveBeenCalledTimes(1);
-    expect([phase(), fadeFrom()]).toEqual(["arriving", "0.6"]);
-    vi.runAllTimers();
-    expect(first).not.toHaveBeenCalled();
+    expect(readCrossfadeTarget()).toBeNull();
   });
 
-  it("while the next screen fades in fades it out from the opacity on show", () => {
+  it("while a screen still brightens goes on from the opacity on show", () => {
     navigateWithCrossfade("/architecture/", () => undefined, FROM);
-    endFade();
     settleRouteCrossfade("/architecture");
-    expect(fadeFrom()).toBe("0");
-    pane.style.opacity = "0.3";
+    pane.style.opacity = "0.6";
     navigateWithCrossfade("/library/", () => undefined, { currentPathname: "/en/architecture/" });
-    expect([phase(), fadeFrom()]).toEqual(["leaving", "0.3"]);
-  });
-
-  it("is not cut short by the end of the fade it interrupted", () => {
-    const second = vi.fn();
-    navigateWithCrossfade("/architecture/", () => undefined, FROM);
+    expect([phase(), fadeFrom()]).toEqual(["leaving", "0.6"]);
     endFade();
-    settleRouteCrossfade("/architecture");
-    navigateWithCrossfade("/library/", second, { currentPathname: "/en/architecture/" });
-    endFade(pane, "routePaneArrive");
-    expect(second).not.toHaveBeenCalled();
-    endFade();
-    expect(second).toHaveBeenCalledTimes(1);
+    expect(phase(), "the end of the fade it interrupted cut the wait short").toBe("leaving");
   });
 });
 
@@ -226,7 +187,6 @@ describe("route crossfade — what the rest of the app reads", () => {
     navigateWithCrossfade("/architecture/", () => undefined, FROM);
     expect(isRouteCrossfadeRunning()).toBe(true);
     expect(readCrossfadeTarget()).toBe("/architecture/");
-    endFade();
     settleRouteCrossfade("/architecture");
     expect(isRouteCrossfadeRunning()).toBe(true);
     endFade();

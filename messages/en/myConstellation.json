@@ -1,7 +1,7 @@
 {
   "title": "My constellation",
   "lede": "Your days and abilities with agents, seen by you alone.",
-  "days": "{count, plural, one {# day} other {# days}} with agents",
+  "days": "<n>{count, plural, one {# day} other {# days}}</n> with agents",
   "gridLabel": "Days with agents over the past year",
   "cell": {
     "commits": "{count, plural, one {{shown} commit} other {{shown} commits}}",
@@ -59,8 +59,8 @@
     "longRunsMinutes": "{value} min"
   },
   "states": {
+    "heading": "Days with agents",
     "reading": "Reading your past year",
-    "readingBody": "This can take several seconds.",
     "noRecord": "No day with an agent is recorded here yet",
     "noneCounted": "No day could be counted yet",
     "openWork": "Open Work",

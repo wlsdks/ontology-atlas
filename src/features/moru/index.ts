@@ -16,4 +16,3 @@ export { MORU_BODY, type MoruSize } from './model/body';
 export { MoruFadesOut } from './ui/MoruFadesOut';
 export { pagePlace, usePagePlace } from './model/page-place';
 export { MoruOnLedge } from './ledge/MoruOnLedge';
-export { slideMsAt } from './ledge/ledge-pace';

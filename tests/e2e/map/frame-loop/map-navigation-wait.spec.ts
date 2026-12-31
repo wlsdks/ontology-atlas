@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { installDesktopRailRuntime, mountDesktopVault, NATIVE_LATENCY_MS } from '../../desktop-rail-arrival-harness';
 
-test('Map announces preparation before leaving the current pane and reveals a drawn canvas', async ({ page }) => {
+test('Map takes no press until its canvas is drawn', async ({ page }) => {
   await installDesktopRailRuntime(page, {}, undefined, { latency: NATIVE_LATENCY_MS });
   await mountDesktopVault(page);
   await page.getByTestId('app-nav-rail-item-workStatus').click();
@@ -28,7 +28,6 @@ test('Map announces preparation before leaving the current pane and reveals a dr
   const events = await page.evaluate(() => (window as unknown as { mapWaitEvents: { type: string; pathname: string; inert: boolean; canvas: boolean }[] }).mapWaitEvents);
   expect(events).toHaveLength(2);
   expect(events[0]).toMatchObject({ type: 'pending', inert: true });
-  expect(events[0].pathname).toContain('/work-status/');
   expect(events[1]).toMatchObject({ type: 'released', inert: false, canvas: true });
 
   await page.getByTestId('app-nav-rail-item-workStatus').click();
@@ -39,34 +38,48 @@ test('Map announces preparation before leaving the current pane and reveals a dr
   await expect(page.locator('canvas[data-surface-role="map-canvas"]')).toBeFocused();
 });
 
-test('the old pane leaves only under a full cover, and the rail marks the map at the press', async ({ page }) => {
+test('the screen being left stands whole until the map is in its place, and the rail marks the map at the press', async ({ page }) => {
   await installDesktopRailRuntime(page, {}, undefined, { latency: NATIVE_LATENCY_MS });
   await mountDesktopVault(page);
   await page.getByTestId('app-nav-rail-item-workStatus').click();
   await expect(page.getByRole('heading', { name: 'Work', exact: true })).toBeVisible();
-  type Frame = { cover: number | null; arrived: boolean; railMap: string | null };
+  await expect(page.locator('html[data-route-crossfade]')).toHaveCount(0);
+  type Frame = { cover: number | null; faded: number; keeps: string | null; named: string | null; measuredBy: string | null; scene: boolean; arrived: boolean; drawn: boolean; railMap: string | null };
   const frames = page.evaluate(() => new Promise<Frame[]>((resolve) => {
     const out: Frame[] = [];
+    const whole = [...document.querySelectorAll('[data-app-shell-pane] *')].filter((part) => getComputedStyle(part).opacity === '1');
     const start = performance.now();
     const tick = () => {
       const cover = document.querySelector('[data-testid="map-navigation-wait"]');
       const frame: Frame = {
         cover: cover ? Number(getComputedStyle(cover).opacity) : null,
+        faded: whole.filter((part) => part.isConnected && part.closest('[data-testid="map-navigation-kept"]') && getComputedStyle(part).opacity !== '1').length,
+        keeps: document.querySelector('[data-testid="map-navigation-kept"] h1')?.textContent ?? null,
+        named: document.querySelector('[data-testid="map-navigation-kept"] main')?.id || null,
+        measuredBy: document.querySelector('[data-testid="map-navigation-kept"] :has(> main)')?.computedStyleMap().get('container-name')?.toString() ?? null,
+        scene: cover?.getAttribute('data-map-navigation-scene') === 'shown',
         arrived: !!document.querySelector('[data-testid="topology-map-surface"], [data-testid="map-entry-fallback"]'),
+        drawn: !!document.querySelector('canvas[data-surface-role="map-canvas"]'),
         railMap: document.querySelector('[data-testid="app-nav-rail-item-map"]')?.getAttribute('data-active') ?? null,
       };
       out.push(frame);
-      if (performance.now() - start < 4000 && !(frame.arrived && frame.cover === null)) requestAnimationFrame(tick);
+      if (performance.now() - start < 4000 && !(frame.drawn && frame.cover === null)) requestAnimationFrame(tick);
       else resolve(out);
     };
     requestAnimationFrame(tick);
   }));
   await page.getByTestId('app-nav-rail-item-map').click();
   const seen = await frames;
-  expect(seen.find((frame) => frame.cover !== null)?.railMap, 'the rail still marks the page being left').toBe('true');
-  const arrival = seen.find((frame) => frame.arrived);
-  expect(arrival, 'the map never arrived').toBeDefined();
-  expect(arrival!.cover, 'the old pane changed under a cover the eye can see through').toBeGreaterThanOrEqual(0.99);
+  const marked = seen.findIndex((frame) => frame.railMap === 'true');
+  const arrival = seen.findIndex((frame) => frame.arrived);
+  expect(arrival, 'the map never arrived').toBeGreaterThan(-1);
+  expect(marked, 'the rail still marks the page being left').toBeLessThan(arrival);
+  expect(seen.slice(0, arrival).filter((frame) => frame.cover !== null && !frame.scene), 'something lay over the screen being left').toEqual([]);
+  expect(seen[arrival].cover, 'the map showed before it had drawn').toBe(1);
+  expect(seen.filter((frame) => frame.cover !== null && !frame.scene && frame.keeps !== 'Work'), 'a bare ground stood between the two').toEqual([]);
+  expect(seen.filter((frame) => frame.faded > 0), 'a part of the screen being left came in anew').toEqual([]);
+  expect(seen.filter((frame) => frame.named !== null), 'a look-up of the page finds the screen being left').toEqual([]);
+  expect(seen.filter((frame) => frame.keeps !== null && frame.measuredBy !== 'page'), 'the screen being left is laid out anew').toEqual([]);
 });
 
 test('leaving during map preparation does not strand an overlay', async ({ page }) => {

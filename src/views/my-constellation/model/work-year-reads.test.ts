@@ -17,12 +17,14 @@ const TOO_SLOW = year(MONDAY, { commitGaps: ['too-slow'] });
 let nowMs = 0;
 let today = MONDAY;
 const read = vi.fn<Read>();
-const opened = () => createWorkYearReads(read, () => nowMs, () => today);
+const readSoFar = vi.fn<Parameters<typeof createWorkYearReads>[1]>();
+const opened = () => createWorkYearReads(read, readSoFar, () => nowMs, () => today);
 
 beforeEach(() => {
   nowMs = 0;
   today = MONDAY;
   read.mockReset();
+  readSoFar.mockReset().mockResolvedValue({ kind: 'ok', value: null });
 });
 
 it('starts no second read for a person who leaves and returns while the first goes', async () => {
@@ -37,7 +39,7 @@ it('starts no second read for a person who leaves and returns while the first go
   nowMs = 9 * MINUTE;
   await reads.readOnOpening('/a');
   expect(read).toHaveBeenCalledTimes(1);
-  expect(reads.of('/a')).toEqual({ year: year(MONDAY), failure: null, isReading: false });
+  expect(reads.of('/a')).toEqual({ year: year(MONDAY), failure: null, isReading: false, soFar: null });
 });
 
 it.each([
@@ -51,7 +53,7 @@ it.each([
   const again = reads.readOnOpening('/a');
   expect(reads.of('/a')).toMatchObject({ year: year(MONDAY), isReading: true });
   await again;
-  expect(reads.of('/a')).toEqual({ year: year(MONDAY), failure, isReading: false });
+  expect(reads.of('/a')).toEqual({ year: year(MONDAY), failure, isReading: false, soFar: null });
 });
 
 it('replaces a broken-off year with a later one that broke off no worse', async () => {
@@ -60,7 +62,7 @@ it('replaces a broken-off year with a later one that broke off no worse', async 
   const reads = opened();
   await reads.readOnOpening('/a');
   await reads.readAgain('/a');
-  expect(reads.of('/a')).toEqual({ year: later, failure: null, isReading: false });
+  expect(reads.of('/a')).toEqual({ year: later, failure: null, isReading: false, soFar: null });
 });
 
 it.each([
@@ -104,4 +106,37 @@ it('keeps the years of two folders apart', async () => {
   const reads = opened();
   await Promise.all([reads.readOnOpening('/a'), reads.readOnOpening('/b')]);
   expect([reads.of('/a').year, reads.of('/b').year]).toEqual([year('/a'), year('/b')]);
+});
+
+it('shows the days a first read has met, asks no more once all are known, and lets them go with the year', async () => {
+  vi.useFakeTimers();
+  let answer = (_: Awaited<ReturnType<Read>>) => {};
+  read.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+  const some = { lastDate: MONDAY, days: [], areAllKnown: false };
+  const all = { ...some, areAllKnown: true };
+  readSoFar.mockResolvedValueOnce({ kind: 'ok', value: null }).mockResolvedValueOnce({ kind: 'ok', value: some }).mockResolvedValue({ kind: 'ok', value: all });
+  const reads = opened();
+  const met: unknown[] = [];
+  reads.subscribe(() => met.push(reads.of('/a').soFar));
+  const first = reads.readOnOpening('/a');
+  await vi.advanceTimersByTimeAsync(2_000);
+  expect(met).toEqual([null, some, all]);
+  expect(readSoFar).toHaveBeenCalledTimes(3);
+  answer(told(year(MONDAY)));
+  await first;
+  expect(reads.of('/a').soFar).toBeNull();
+  vi.useRealTimers();
+});
+
+it('asks for no day while an older year stands', async () => {
+  vi.useFakeTimers();
+  read.mockResolvedValueOnce(told(year(MONDAY)));
+  const reads = opened();
+  await reads.readOnOpening('/a');
+  read.mockImplementation(() => new Promise(() => {}));
+  nowMs = 11 * MINUTE;
+  void reads.readOnOpening('/a');
+  await vi.advanceTimersByTimeAsync(2_000);
+  expect(readSoFar).not.toHaveBeenCalled();
+  vi.useRealTimers();
 });

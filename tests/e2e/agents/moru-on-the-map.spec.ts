@@ -174,18 +174,23 @@ test('put on one of the map\'s own controls he goes to his corner, and steps str
   expect(await box(page)).toEqual(corner);
 });
 
-test('he goes with the map to a screen that has no place for him', async ({ page }) => {
+test('he stands with the map until a screen that has no place for him takes its place', async ({ page }) => {
   await openMap(page);
   await hide(page);
   await expect(him(page)).toBeVisible();
   await page.evaluate(() => {
-    document.addEventListener('animationstart', (event) => {
-      if ((event.target as Element).matches('[data-fades-with-pane]')) document.documentElement.dataset.hisFade = event.animationName;
-    });
+    const root = document.documentElement;
+    const tick = () => {
+      const isMapOn = document.querySelector('canvas[data-surface-role="map-canvas"]') !== null;
+      const isHeOn = document.querySelector('[data-testid="moru"]')?.checkVisibility({ opacityProperty: true }) ?? false;
+      if (isMapOn !== isHeOn) root.dataset.stoodApart = isMapOn ? 'the map without him' : 'him without the map';
+      if (isMapOn) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
   });
   await page.getByTestId('app-nav-rail-item-workStatus').click();
   await expect(him(page)).toHaveCount(0);
-  await expect(page.locator('html')).toHaveAttribute('data-his-fade', 'routePaneLeave');
+  await expect(page.locator('html')).not.toHaveAttribute('data-stood-apart');
 });
 
 test('a press on the message box while the panel comes in keeps the panel, and the words typed go into it', async ({ page }) => {

@@ -327,7 +327,7 @@ impl Folder {
         let held = self
             .press
             .computer
-            .held_alone(&folders, &[], None, should_stop);
+            .held_alone(&folders, &[], None, &|_| should_stop());
         Some(held.ok()??.total())
     }
 

@@ -15,9 +15,9 @@ vi.mock('@/i18n/workbench-catalog', () => ({
 }));
 vi.mock('@/shared/lib/scheduling/when-idle', () => ({ whenIdle: (run: () => void) => { run(); return () => {}; } }));
 vi.mock('./TalkPiece', () => ({
-  TalkPiece: () => {
+  TalkPiece: ({ isOnShow }: { isOnShow: boolean }) => {
     if (piece.throws) throw new Error('not drawn');
-    return <p>the talk</p>;
+    return <p hidden={!isOnShow}>the talk</p>;
   },
 }));
 
@@ -81,4 +81,23 @@ it('keeps a fault in its own drawing to itself, and draws again on Try again', a
   piece.throws = false;
   fireEvent.click(screen.getByRole('button', { name: ERROR.retry }));
   expect(screen.getByText('the talk')).toBeTruthy();
+});
+
+it('stands on the way to the map until the map offers it a place, where it stood beside the screen pressed from', async () => {
+  const { show, leave } = await openMap();
+  const { beginMapNavigation, cancelMapNavigation } = await import('@/shared/lib/navigation/map-navigation-pending');
+  const press = () => act(async () => void beginMapNavigation(() => {}, '/en/library/'));
+  const isShown = () => !screen.getByText('the talk').hidden;
+  await press();
+  await leave();
+  expect(isShown()).toBe(true);
+  await show(false);
+  await act(async () => cancelMapNavigation());
+  expect(isShown()).toBe(true);
+
+  await leave();
+  expect(isShown()).toBe(false);
+  await press();
+  expect(isShown(), 'it came up beside a screen that has none').toBe(false);
+  await act(async () => cancelMapNavigation());
 });

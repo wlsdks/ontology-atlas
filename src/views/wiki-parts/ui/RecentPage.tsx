@@ -13,8 +13,11 @@ import { HistoryIsCut } from './HistoryIsCut';
 import { OnePane, ReadingPanes } from './ReadingPanes';
 import type { WikiWords } from './use-wiki-words';
 
+const NONE_YET: readonly RecentChange[] = [];
+
 interface RecentPageProps {
-  recent: readonly RecentChange[];
+  /** `undefined` while they are read for the first time. */
+  recent: readonly RecentChange[] | undefined;
   isCut: boolean;
   parts: ReadonlyMap<string, WikiPart>;
   nowMs: number;
@@ -26,8 +29,11 @@ interface RecentPageProps {
 }
 
 /** The first screen: the parts that changed last, by day, and beside them why. */
-export function RecentPage({ recent, isCut, parts, nowMs, scrollKey, isAway, onOpenChange, words }: RecentPageProps) {
+export function RecentPage({ recent: answered, isCut, parts, nowMs, scrollKey, isAway, onOpenChange, words }: RecentPageProps) {
   const t = useTranslations('wikiParts.first');
+  const reading = useTranslations('wikiParts.part')('reading');
+  const isReading = answered === undefined;
+  const recent = answered ?? NONE_YET;
   const days = useMemo(() => recentDays(recent, nowMs), [recent, nowMs]);
   const changes = useMemo(() => new Map(recent.map((one) => [keyOfPlace(one.part), one.change])), [recent]);
   const nameOf = (key: string) => parts.get(key)?.name ?? key;
@@ -40,7 +46,7 @@ export function RecentPage({ recent, isCut, parts, nowMs, scrollKey, isAway, onO
   );
   return (
     <div data-testid="wiki-recent" className="contents">
-      {days.length === 0 ? (
+      {days.length === 0 && !isReading ? (
         <OnePane isAway={isAway} head={head}>{isCut ? <HistoryIsCut className={quiet} /> : <p data-testid="wiki-recent-quiet" className={quiet}>{t('quiet')}</p>}</OnePane>
       ) : (
         <ReadingPanes
@@ -48,6 +54,7 @@ export function RecentPage({ recent, isCut, parts, nowMs, scrollKey, isAway, onO
           scrollKey={scrollKey}
           isAway={isAway}
           head={head}
+          note={isReading ? <p role="status" data-testid="wiki-reading" className="route-loading-in flex min-h-8 items-center text-body leading-body text-[color:var(--color-text-tertiary)]">{reading}</p> : undefined}
           groups={days.map((day) => ({ key: String(day.ago), heading: words.dayHead(day), titles: day.changes.map(({ part }) => ({ id: keyOfPlace(part), name: nameOf(keyOfPlace(part)) })) }))}
           renderSection={(key, headingRef) => {
             const change = changes.get(key)!;

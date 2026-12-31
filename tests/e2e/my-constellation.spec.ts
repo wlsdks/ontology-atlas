@@ -1,17 +1,17 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import type { WorkYear } from "../../src/shared/contract/agent-harness";
+import type { DaysSoFar, WorkYear } from "../../src/shared/contract/agent-harness";
 import type { AnswerOf } from "../helpers/fake-operations";
 import { installDesktopRailRuntime, mountDesktopVault } from "./desktop-rail-arrival-harness";
 import { fakeOperations } from "./fake-operations";
 import { TODAY, WORK_YEARS } from "./work-year-fixture";
 
 /** Opens the screen from its tile, with the year read `answer` gives; returns how often it was asked. */
-async function openMyConstellation(page: Page, answer: () => AnswerOf<"agent_work_year"> | Promise<WorkYear>): Promise<() => number> {
+async function openMyConstellation(page: Page, answer: () => AnswerOf<"agent_work_year"> | Promise<WorkYear>, soFar: () => DaysSoFar | null = () => null): Promise<() => number> {
   let asked = 0;
   await page.clock.setFixedTime(`${TODAY}T12:00:00`);
   await installDesktopRailRuntime(page);
-  await fakeOperations(page, { agent_work_year: () => ((asked += 1), answer()) });
+  await fakeOperations(page, { agent_work_year: () => ((asked += 1), answer()), agent_work_year_so_far: soFar });
   await mountDesktopVault(page);
   await page.getByTestId("app-nav-rail-item-myConstellation").click();
   await expect(page.getByTestId("my-constellation-page")).toBeVisible();
@@ -82,14 +82,41 @@ test("Moru goes to the week of a day a person points at, his words name its agen
   await expect.poll(() => farFrom(page, today)).toBeLessThan(20);
 });
 
-test("the weeks light up behind him once, and any key ends it", async ({ page }) => {
+test("the days light up from today back while they are read, nothing moves for them, and any key ends it", async ({ page }) => {
   await withMotion(page);
-  await openMyConstellation(page, () => WORK_YEARS.full);
+  const { days } = WORK_YEARS.full;
+  let answer = (_: WorkYear) => {};
+  let soFar: DaysSoFar | null = null;
+  await openMyConstellation(page, () => new Promise<WorkYear>((resolve) => (answer = resolve)), () => soFar);
   const grid = page.getByTestId("day-grid");
+  const reading = page.getByTestId("my-constellation-reading");
+  const lit = grid.locator('[data-step]:not([data-step="0"])');
+  await expect(reading.getByRole("heading").first()).toHaveText(/^Days with agents/);
+  await expect(lit).toHaveCount(0);
+  const today = page.locator(`[data-date="${TODAY}"]`);
+  const heading = page.getByRole("heading", { name: "My abilities" });
+  const places = async () => [await grid.boundingBox(), await heading.boundingBox(), await moru(page).boundingBox()];
+  const before = await places();
+
+  const newest = days.slice(-40);
+  soFar = { lastDate: TODAY, days: newest, areAllKnown: false };
+  await expect(lit).toHaveCount(newest.length);
+  await expect(reading.getByRole("heading").first(), "no number before every day is known").toHaveText(/^Days with agents/);
+  const delays = await lit.evaluateAll((cells) => cells.map((cell) => [Number((cell as HTMLElement).dataset.day), parseFloat(getComputedStyle(cell).transitionDelay)] as const));
+  expect([...delays].sort(([a], [b]) => b - a).map(([, delay]) => delay)).toEqual(delays.map(([, delay]) => delay).sort((a, b) => a - b));
+
+  soFar = { lastDate: TODAY, days, areAllKnown: true };
+  await expect(reading.getByRole("heading").first()).toHaveText(new RegExp(`^${days.length} days with agents`));
+  await expect(page.getByTestId("ability-rows")).toHaveCount(0);
+  expect(await places()).toEqual(before);
+
+  answer(WORK_YEARS.full);
+  await expect(page.getByTestId("ability-rows")).toBeVisible();
   await expect(grid).toHaveAttribute("data-arriving", "true");
+  expect(await places()).toEqual(before);
   await page.keyboard.press("Shift");
   await expect(grid).not.toHaveAttribute("data-arriving", "true");
-  expect(await farFrom(page, page.locator(`[data-date="${TODAY}"]`))).toBeLessThan(20);
+  expect(await farFrom(page, today)).toBeLessThan(20);
   await page.getByTestId("app-nav-rail-item-git").click();
   await page.getByTestId("app-nav-rail-item-myConstellation").click();
   await expect(grid).toBeVisible();
@@ -349,8 +376,8 @@ for (const next of ["git", "workStatus"] as const) {
     await framesPass(page, 12);
     const seen = await page.evaluate(() => (window as unknown as { seenOfHim: [number, number, number][] }).seenOfHim);
     expect(seen.filter(([corner, ledge]) => corner + ledge > 1.35)).toEqual([]);
-    // A frame a slow computer draws late may hold the whole fade, so only frames that follow at once can jump.
-    const jumps = seen.slice(1).filter(([corner, , atMs], at) => atMs - seen[at]![2] < 50 && Math.abs(corner - seen[at]![0]) > 0.7);
+    // He comes in with the page, in its short fade: a frame drawn late holds most of it, so only frames that follow at once can jump.
+    const jumps = seen.slice(1).filter(([corner, , atMs], at) => atMs - seen[at]![2] < 25 && Math.abs(corner - seen[at]![0]) > 0.7);
     expect(jumps).toEqual([]);
   });
 }

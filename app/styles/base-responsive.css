@@ -226,9 +226,9 @@
       /* Slot swaps retain an opacity-only acknowledgement after the global travel stop. */
       animation-duration: var(--motion-fast) !important;
     }
-    html[data-route-crossfade] :is([data-app-shell-pane-frame], [data-app-talk]) {
-      /* The route crossfade is opacity only, so it keeps both halves. */
-      animation-duration: calc(var(--motion-base) / 2) !important;
+    html[data-route-crossfade] :is([data-app-shell-pane], [data-fades-with-pane]) {
+      /* The route crossfade is opacity only, so it keeps its fade. */
+      animation-duration: var(--motion-fast) !important;
     }
   }
 

@@ -27,7 +27,7 @@ async function paneFramesWhile(page: Page, move: () => Promise<void>, arrived: R
     target.__paneFrames = [];
     target.__paneFramesStop = false;
     const tick = () => {
-      const pane = document.querySelector('[data-app-shell-pane-frame]');
+      const pane = document.querySelector('[data-app-shell-pane]');
       const root = document.documentElement;
       if (pane && root.classList.contains('route-crossfade')) {
         target.__paneFrames.push({
@@ -114,7 +114,7 @@ test('a tour of the screens captures no picture of any of them', async ({ page }
   expect(await page.evaluate(() => (window as unknown as { __captures: number }).__captures)).toBe(0);
 });
 
-test('leaving the map, the map is gone before the next screen draws, with or without reduced motion', async ({ page }) => {
+test('the map stands whole until the next screen takes its place, seen from its first frame, with or without reduced motion', async ({ page }) => {
   const rail = page.getByRole('navigation', { name: 'Primary navigation' });
   for (const [reducedMotion, tile, address] of [['no-preference', 'changes', /\/en\/changes\//], ['reduce', 'workStatus', /\/en\/work-status\//]] as const) {
     await page.emulateMedia({ reducedMotion });
@@ -125,21 +125,22 @@ test('leaving the map, the map is gone before the next screen draws, with or wit
     const leaving = frames.filter((frame) => frame.phase === 'leaving');
     const arriving = frames.filter((frame) => frame.phase === 'arriving');
 
-    expect(leaving.some((frame) => frame.fade === 'routePaneLeave'), `${reducedMotion}: the map fades out`).toBe(true);
+    expect(leaving.length, `${reducedMotion}: frames drawn while the next screen is on its way`).toBeGreaterThan(0);
+    expect(leaving.filter((frame) => frame.screen !== 'map' || frame.opacity < 1), `${reducedMotion}: the map stands whole`).toEqual([]);
     expect(arriving.some((frame) => frame.fade === 'routePaneArrive'), `${reducedMotion}: the next screen fades in`).toBe(true);
-    expect(leaving.filter((frame) => frame.screen !== 'map' && frame.opacity > 0.05), `${reducedMotion}: no other screen shows while the map leaves`).toEqual([]);
     expect(arriving.filter((frame) => frame.screen === 'map'), `${reducedMotion}: the map is gone when the next screen arrives`).toEqual([]);
+    expect(Math.min(...frames.map((frame) => frame.opacity)), `${reducedMotion}: no frame is bare`).toBeGreaterThan(0.25);
   }
 });
 
-// The map's chips and panels take presses back from a frame that takes none, so the frame's own
-// `pointer-events: none` leaves them live on a pane that may stand empty for most of a second.
+// The map's chips and panels take presses back from a frame that takes none, so the pane's own
+// `pointer-events: none` leaves them live on a screen that is about to go.
 test('a leaving pane takes no press, its floating controls included', async ({ page }) => {
   await page.goto('/en/topology/?guides=off&e2e=1');
   await waitForMapSettled(page);
 
   const { before, after, phase } = await page.evaluate(() => {
-    const pane = document.querySelector('[data-app-shell-pane-frame]')!;
+    const pane = document.querySelector('[data-app-shell-pane]')!;
     const pressable = () =>
       [...pane.querySelectorAll('button')]
         .filter((button) => {
@@ -157,56 +158,46 @@ test('a leaving pane takes no press, its floating controls included', async ({ p
   expect(after).toEqual([]);
 });
 
-// A press turns the pane round from the opacity it shows: an interrupted fade that started over
-// would flash the pane to full in one frame. Slowed down so every fade has frames to sample.
-test('a press during a fade continues from the opacity on show', async ({ page }) => {
+// A press while a screen still brightens: a fade that started over would flash the pane in one frame.
+// Slowed down so that the fade has frames to sample.
+test('a press while a screen brightens lets it go on from the opacity on show', async ({ page }) => {
   await page.goto('/en/agents/?guides=off');
   await expect(page.getByTestId('agents-page')).toBeVisible();
 
-  /** Presses `first`, then `second` once the pane's `phase` has drawn between 0.2 and 0.6. */
-  const turn = (first: string, second: string, phase: string) =>
-    page.evaluate(
-      ([firstId, secondId, turnPhase]) =>
-        new Promise<{ at: number; after: { phase: string | null; opacity: number }[] }>((resolve) => {
-          const root = document.documentElement;
-          root.style.setProperty('--motion-base', '1200ms');
-          const pane = document.querySelector('[data-app-shell-pane-frame]')!;
-          const press = (id: string) => document.querySelector<HTMLElement>(`[data-testid="app-nav-rail-item-${id}"]`)!.click();
-          let at: number | null = null;
-          const after: { phase: string | null; opacity: number }[] = [];
-          const tick = () => {
-            const opacity = Number(getComputedStyle(pane).opacity);
-            const now = root.getAttribute('data-route-crossfade');
-            if (at !== null) after.push({ phase: now, opacity });
-            else if (now === turnPhase && opacity > 0.2 && opacity < 0.6) {
-              at = opacity;
-              press(secondId);
-            }
-            if (at !== null && now === null) {
-              root.style.removeProperty('--motion-base');
-              resolve({ at, after });
-            } else requestAnimationFrame(tick);
-          };
-          press(firstId);
-          requestAnimationFrame(tick);
-        }),
-      [first, second, phase] as const,
-    );
+  const { at, after } = await page.evaluate(
+    () =>
+      new Promise<{ at: number; after: { phase: string | null; opacity: number }[] }>((resolve) => {
+        const root = document.documentElement;
+        root.style.setProperty('--motion-fast', '900ms');
+        root.style.setProperty('--motion-base', '1200ms');
+        const pane = document.querySelector('[data-app-shell-pane]')!;
+        const press = (id: string) => document.querySelector<HTMLElement>(`[data-testid="app-nav-rail-item-${id}"]`)!.click();
+        let at: number | null = null;
+        const after: { phase: string | null; opacity: number }[] = [];
+        const tick = () => {
+          const opacity = Number(getComputedStyle(pane).opacity);
+          const now = root.getAttribute('data-route-crossfade');
+          if (at !== null) after.push({ phase: now, opacity });
+          else if (now === 'arriving' && opacity > 0.45 && opacity < 0.8) {
+            at = opacity;
+            press('git');
+          }
+          if (at !== null && now === null) resolve({ at, after });
+          else requestAnimationFrame(tick);
+        };
+        press('changes');
+        requestAnimationFrame(tick);
+      }),
+  );
 
-  const arriving = await turn('changes', 'git', 'arriving');
-  const out = arriving.after.slice(0, arriving.after.findIndex((frame) => frame.phase === 'arriving'));
-  expect(out.filter((frame) => frame.opacity > 0.02).length, 'the pane fades out after the press').toBeGreaterThan(2);
-  expect(Math.max(...out.map((frame) => frame.opacity)), 'the pane never brightens on its way out').toBeLessThanOrEqual(arriving.at + 0.001);
-  await expect(page).toHaveURL(/\/git\//);
-
-  const leaving = await turn('changes', 'git', 'leaving');
-  expect(leaving.after.filter((frame) => frame.opacity < 0.98).length, 'the pane fades back after the press').toBeGreaterThan(2);
-  expect(Math.min(...leaving.after.map((frame) => frame.opacity)), 'the pane never darkens on its way back').toBeGreaterThanOrEqual(leaving.at - 0.02);
+  const stands = after.slice(0, after.findIndex((frame) => frame.phase === 'arriving'));
+  expect(stands.length, 'frames between the press and the next screen').toBeGreaterThan(0);
+  expect(Math.min(...stands.map((frame) => frame.opacity)), 'the pane never darkens after the press').toBeGreaterThanOrEqual(at - 0.001);
   await expect(page).toHaveURL(/\/git\//);
 });
 
 // A person who presses the wrong tile presses the right one at once: the second press wins at any
-// moment of the first one's move, while its screen fades out, loads or has just come in.
+// moment of the first one's move, while its screen loads or has just come in.
 for (const gap of [0, 90, 190, 260, 400]) {
   test(`a second press ${gap} ms after the first is the one that counts`, async ({ page }) => {
     await page.goto('/en/library/?guides=off');

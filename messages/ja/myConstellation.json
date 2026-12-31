@@ -1,7 +1,7 @@
 {
   "title": "私の星座",
   "lede": "エージェントと過ごした日と自分の力。見るのは自分だけです。",
-  "days": "エージェントと過ごした{count}日",
+  "days": "エージェントと過ごした<n>{count}日</n>",
   "gridLabel": "この1年にエージェントと過ごした日",
   "cell": {
     "commits": "コミット{shown}件",
@@ -59,8 +59,8 @@
     "longRunsMinutes": "{value}分"
   },
   "states": {
+    "heading": "エージェントと過ごした日",
     "reading": "この1年を読み込んでいます",
-    "readingBody": "数秒かかることがあります。",
     "noRecord": "エージェントと過ごした日の記録はまだありません",
     "noneCounted": "数えられる日がまだありません",
     "openWork": "作業を開く",

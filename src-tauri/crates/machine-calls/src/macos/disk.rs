@@ -28,13 +28,13 @@ pub fn volume(path: &Path) -> io::Result<Volume> {
 /// (`ATTR_CMNEXT_PRIVATESIZE`) and of which every hard link lies in one of them. So never more than it
 /// gains. A folder that is not there holds nothing, and one of `left_out` below them is not entered. What
 /// lies below in a folder named `apart` is told by itself too ([`Held::apart`]). `None` once `should_stop`
-/// says so, asked for each folder below. A folder on another volume, or one that cannot be read, is an
+/// says so, asked for each folder below with the bytes found by then, never more than all of them. A folder on another volume, or one that cannot be read, is an
 /// error. O(files).
 pub fn held_alone(
     folders: &[PathBuf],
     left_out: &[PathBuf],
     apart: Option<&CStr>,
-    should_stop: &dyn Fn() -> bool,
+    should_stop: &dyn Fn(u64) -> bool,
 ) -> io::Result<Option<Held>> {
     let left_out = left_out.iter().filter_map(|folder| stat(folder).ok());
     let mut held = HeldAlone {
@@ -86,7 +86,7 @@ const ATTR_CMN_ERROR: libc::attrgroup_t = 0x2000_0000;
 const VDIR: u32 = 2;
 
 struct HeldAlone<'a> {
-    should_stop: &'a dyn Fn() -> bool,
+    should_stop: &'a dyn Fn(u64) -> bool,
     apart: Option<&'a CStr>,
     buffer: Vec<u8>,
     /// The device of the first folder.
@@ -114,7 +114,7 @@ impl HeldAlone<'_> {
         }
         let mut below = Vec::new();
         loop {
-            if (self.should_stop)() {
+            if (self.should_stop)(self.held.with_one_name()) {
                 return Ok(false);
             }
             let entries = self.listed(folder)?;
@@ -253,14 +253,18 @@ mod tests {
 
     const FILE: u64 = 1 << 20;
 
+    /// A file has its blocks once its bytes are on the disk.
     fn write(path: &Path) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, vec![7; 1 << 20]).unwrap();
+        fs::File::open(path).unwrap().sync_all().unwrap();
     }
 
     fn read(folders: &[&Path]) -> u64 {
         let folders: Vec<PathBuf> = folders.iter().map(|folder| folder.to_path_buf()).collect();
-        let held = held_alone(&folders, &[], None, &|| false).unwrap().unwrap();
+        let held = held_alone(&folders, &[], None, &|_| false)
+            .unwrap()
+            .unwrap();
         *held.so_far().last().unwrap()
     }
 
@@ -307,7 +311,7 @@ mod tests {
         )
         .unwrap();
         let read = |folder: &PathBuf, left_out: &[PathBuf]| {
-            let read = held_alone(std::slice::from_ref(folder), left_out, None, &|| false);
+            let read = held_alone(std::slice::from_ref(folder), left_out, None, &|_| false);
             read.unwrap().unwrap()
         };
         let part_alone = read(&part, &[]);
@@ -329,7 +333,7 @@ mod tests {
         fs::hard_link(outer.join("a/index.js"), second.join("linked")).unwrap();
         let read = |left_out: &[PathBuf]| {
             let (folders, name) = ([place("")], Some(c"node_modules"));
-            let read = held_alone(&folders, left_out, name, &|| false);
+            let read = held_alone(&folders, left_out, name, &|_| false);
             let read = read.unwrap().unwrap();
             (read.apart(), read.total())
         };
@@ -356,7 +360,11 @@ mod tests {
         let block = 4096;
         assert_eq!(read(&[root.path()]), 1_500 * block);
         let folders = [root.path().to_path_buf()];
-        assert!(held_alone(&folders, &[], None, &|| true).unwrap().is_none());
+        assert!(
+            held_alone(&folders, &[], None, &|_| true)
+                .unwrap()
+                .is_none()
+        );
     }
 
     #[test]
@@ -367,7 +375,7 @@ mod tests {
         assert!(!volume(Path::new("/dev")).unwrap().is_local_apfs);
         let both = [folder.path().to_path_buf(), "/dev/fd".into()];
         assert!(
-            held_alone(&both, &[], None, &|| false).is_err(),
+            held_alone(&both, &[], None, &|_| false).is_err(),
             "another volume"
         );
     }

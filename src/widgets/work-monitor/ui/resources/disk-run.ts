@@ -8,6 +8,8 @@ import type { OfferedDisk } from './disk-row';
 
 /** While a figure is read or a clear goes on. */
 const BUSY_ASK_MS = 1000;
+/** While the first sizes of the worktrees are counted, which a page draws as they grow. */
+const COUNTED_ASK_MS = 250;
 const REST_ASK_MS = 60_000;
 
 /** The disk of one repository as this page knows it. */
@@ -74,6 +76,13 @@ const needsWorktrees = ({ read }: DiskRun) => read?.kind === 'offered' && read.c
 /** The rule was set and has not asked the disk yet. */
 const awaitsRule = ({ read }: DiskRun) => read?.kind === 'offered' && read.rule != null && read.rule.keepsFree !== null && read.rule.checkedAt === null;
 
+const isFirstCount = ({ read, worktrees }: DiskRun) => isWanted('worktrees') && worktrees === null && read?.kind === 'offered' && read.isMeasuring;
+
+const askAgainMs = (run: DiskRun, wasClearing: boolean, hasFailed: boolean) => {
+  if (isFirstCount(run) && !hasFailed) return COUNTED_ASK_MS;
+  return isBusy(run, wasClearing) || lacking() === 'worktrees' ? BUSY_ASK_MS : REST_ASK_MS;
+};
+
 const isBusy = (run: DiskRun, wasClearing: boolean) =>
   awaitsRule(run) || run.press?.state === 'sent' || run.press?.state === 'settled' || (run.read?.kind === 'offered' && (run.read.isMeasuring || run.read.clearing !== null || (wasClearing && needsFigure(run))));
 
@@ -115,8 +124,9 @@ async function ask(reads: DiskReads): Promise<void> {
   const reply = await readBuildOutput(run.root, reads);
   if (mine !== lastAsk) return;
   const wasClearing = diskNow(run)?.clearing != null;
-  set(withAnswer(run, reply.kind === 'ok' && reply.value !== null ? reply.value : 'failed'));
-  cancelNext = pollAgain(() => void ask(lacking()), isBusy(run, wasClearing) || lacking() === 'worktrees' ? BUSY_ASK_MS : REST_ASK_MS);
+  const answer = reply.kind === 'ok' && reply.value !== null ? reply.value : 'failed';
+  set(withAnswer(run, answer));
+  cancelNext = pollAgain(() => void ask(lacking()), askAgainMs(run, wasClearing, answer === 'failed'));
 }
 
 function watch(root: string, reads: DiskReads) {

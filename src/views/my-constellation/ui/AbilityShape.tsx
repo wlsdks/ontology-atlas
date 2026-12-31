@@ -2,7 +2,7 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 
-import { ABILITY_IDS, FIRST_DISTANCE, type Ability, type AbilityId } from '../model/abilities';
+import { FIRST_DISTANCE, type Ability, type AbilityId } from '../model/abilities';
 
 const WIDTH = 520;
 const HEIGHT = 340;
@@ -28,15 +28,6 @@ const outline = (distances: readonly number[]) =>
 
 const RIM_LINE = 'fill-none stroke-[color:var(--color-border-strong)]';
 
-/** The shape's rim alone, while the year is read. */
-export function StillShape() {
-  return (
-    <svg aria-hidden viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="mx-auto block w-full max-w-[520px]">
-      <polygon points={outline(ABILITY_IDS.map(() => 1))} className={RIM_LINE} />
-    </svg>
-  );
-}
-
 function namePlace(index: number, count: number) {
   const { x, y } = corner(index, count, 1);
   const side = Math.sign(Math.round(x - MIDDLE.x));
@@ -49,20 +40,21 @@ function namePlace(index: number, count: number) {
  * Each ability a corner, its first record dotted and its best on the line. It has as many corners as there are
  * abilities to tell. The rows beside it say the same in words, so a reader is not told twice.
  */
-export function AbilityShape({ abilities, marked, onMark, timesOf }: { abilities: readonly Ability[]; marked: AbilityId | null; onMark: (id: AbilityId | null) => void; timesOf: (ability: Ability) => string }) {
+export function AbilityShape({ abilities, marked, onMark, timesOf, isArriving }: { abilities: readonly Ability[]; marked: AbilityId | null; onMark: (id: AbilityId | null) => void; timesOf: (ability: Ability) => string; isArriving: boolean }) {
+  const part = isArriving && 'motion-year-part';
   const t = useTranslations('myConstellation.abilities');
   const count = abilities.length;
   return (
     <svg aria-hidden data-testid="ability-shape" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="mx-auto block w-full max-w-[520px]">
       <polygon points={outline(abilities.map(() => 1))} className={RIM_LINE} />
-      <polygon points={outline(abilities.map(() => FIRST_DISTANCE))} strokeDasharray="3 4" className="fill-none stroke-[color:var(--color-text-quaternary)]" />
-      <polygon points={outline(abilities.map(({ distance }) => distance))} strokeLinejoin="round" strokeWidth={1.75} className="fill-[color:var(--color-growth-line)] stroke-[color:var(--color-growth-line)] [fill-opacity:.16]" />
+      <polygon points={outline(abilities.map(() => FIRST_DISTANCE))} strokeDasharray="3 4" className={cn('fill-none stroke-[color:var(--color-text-quaternary)]', part)} />
+      <polygon points={outline(abilities.map(({ distance }) => distance))} strokeLinejoin="round" strokeWidth={1.75} style={{ transformOrigin: `${MIDDLE.x}px ${MIDDLE.y}px` }} className={cn('fill-[color:var(--color-growth-line)] stroke-[color:var(--color-growth-line)] [fill-opacity:.16]', isArriving && 'motion-year-shape')} />
       {abilities.map((ability, index) => {
         const point = corner(index, count, ability.distance);
         const name = namePlace(index, count);
         const isMarked = marked === ability.id;
         return (
-          <g key={ability.id} data-ability={ability.id} data-marked={isMarked || undefined} onPointerEnter={() => onMark(ability.id)} onPointerLeave={() => onMark(null)}>
+          <g key={ability.id} data-ability={ability.id} data-marked={isMarked || undefined} onPointerEnter={() => onMark(ability.id)} onPointerLeave={() => onMark(null)} className={cn(part)}>
             <circle cx={point.x} cy={point.y} r={POINTED_AT} className="fill-transparent" />
             <circle cx={point.x} cy={point.y} r={POINTED_AT / 2} className={cn('fill-none stroke-[color:var(--color-growth-point)] transition-opacity', !isMarked && 'opacity-0')} />
             <circle cx={point.x} cy={point.y} r={POINT} className="fill-[color:var(--color-growth-point)]" />

@@ -12,7 +12,7 @@ const rule = (keepsFree: AmountKept | null, patch: Partial<BuildOutputRuleTold> 
   keepsFree, choices: ['gb100', 'gb200', 'gb300'], checkedAt: keepsFree && minutesAgo(0), isRunningOut: false, hasFailed: false, ...patch,
 });
 const offered = (patch: Partial<Offered>): Offered => ({
-  kind: 'offered', diskBytes: 994.6 * GB, freeBytes: 318.2 * GB, isLow: false, figure: null, isMeasuring: false, clearing: null, lastClear: null, rule: rule(null), ...patch,
+  kind: 'offered', diskBytes: 994.6 * GB, freeBytes: 318.2 * GB, isLow: false, figure: null, isMeasuring: false, counted: [], clearing: null, lastClear: null, rule: rule(null), ...patch,
 });
 const ended = (ending: ClearEnding, patch: Partial<Offered>) => offered({ lastClear: { endedAt: minutesAgo(1), ending, isByRule: Boolean(patch.rule?.keepsFree) }, ...patch });
 

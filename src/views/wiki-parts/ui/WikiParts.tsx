@@ -70,8 +70,8 @@ export function WikiParts({ read, search, documents, isSettled }: {
         {trouble ? <Plain isAway={folded.isShown}><Trouble trouble={trouble} repository={repository} /></Plain>
           : opened !== null && repository.root !== null && part ? (
             <OpenedPart key={`${scrollKey} ${presses}`} part={part} root={repository.root} map={map} attempt={repository.attempt} change={search.change} scrollKey={scrollKey} isAway={folded.isShown} words={words} />
-          ) : opened === null && recent?.kind === 'read' ? (
-            <RecentPage recent={changes} isCut={recent.isCut} parts={byKey} nowMs={nowMs} scrollKey={scrollKey} isAway={folded.isShown} onOpenChange={onOpenChange} words={words} />
+          ) : opened === null && (recent?.kind === 'read' || (recent === undefined && repository.root !== null)) ? (
+            <RecentPage recent={recent && changes} isCut={recent?.isCut ?? false} parts={byKey} nowMs={nowMs} scrollKey={scrollKey} isAway={folded.isShown} onOpenChange={onOpenChange} words={words} />
           ) : <Plain isAway={folded.isShown}><Reading /></Plain>}
       </div>
     </main>

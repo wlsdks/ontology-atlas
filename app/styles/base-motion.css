@@ -1,43 +1,35 @@
 @layer base {
   /*
    * The route crossfade (`shared/lib/navigation/route-crossfade.ts`). One screen at a time, never a
-   * dissolve of two, and the two fades together take `--motion-base`: the leaving pane fades out, the
-   * route changes while the pane is the bare canvas (`both` holds it there), then the arriving one
-   * fades in. The fades are on the live pane, since WebKit keeps every picture a view transition
-   * draws. Each starts from the opacity on show (`--route-crossfade-from`), so a press during one
-   * turns the pane round where it stands. The leaving pane takes no press, the controls that take
-   * theirs back from a frame without any (the map's chips and panels) included: a menu opened there
-   * would go with the screen. The rail is outside the frame and keeps taking them.
+   * dissolve of two and never a bare frame: the leaving pane stands whole while the next route is on
+   * its way, and the arriving one is seen in its first frame and brightens on the sheet, which stands
+   * still. The fade is on the live pane, since WebKit keeps every picture a view transition draws. It
+   * starts from the opacity in `--route-crossfade-from`, so a press while a screen still brightens lets
+   * it go on. The leaving pane takes no press, the controls that take theirs back from a frame without
+   * any (the map's chips and panels) included: a menu opened there would go with the screen. The rail
+   * and the conversation beside the page stand outside it and stay as they are.
    */
-  html[data-route-crossfade='leaving'] :is([data-app-shell-pane-frame], [data-app-talk], [data-fades-with-pane]) {
-    animation: routePaneLeave calc(var(--motion-base) / 2) var(--motion-ease) both;
+  html[data-route-crossfade='leaving'] :is([data-app-shell-pane], [data-fades-with-pane]) {
+    animation: routePaneStay var(--motion-fast) var(--motion-ease) both;
   }
 
-  html[data-route-crossfade='leaving'] :is([data-app-shell-pane-frame], [data-app-shell-pane-frame] *, [data-app-talk], [data-app-talk] *, [data-fades-with-pane] *) {
+  html[data-route-crossfade='leaving'] :is([data-app-shell-pane], [data-app-shell-pane] *, [data-fades-with-pane] *) {
     pointer-events: none !important;
   }
 
-  html[data-route-crossfade='arriving'] :is([data-app-shell-pane-frame], [data-app-talk], [data-fades-with-pane]) {
-    animation: routePaneArrive calc(var(--motion-base) / 2) var(--motion-ease) both;
+  html[data-route-crossfade='arriving'] :is([data-app-shell-pane], [data-fades-with-pane]) {
+    animation: routePaneArrive var(--motion-fast) var(--motion-ease) both;
   }
 
-  @keyframes routePaneLeave {
+  @keyframes routePaneStay {
     from {
       opacity: var(--route-crossfade-from, 1);
-    }
-
-    to {
-      opacity: 0;
     }
   }
 
   @keyframes routePaneArrive {
     from {
-      opacity: var(--route-crossfade-from, 0);
-    }
-
-    to {
-      opacity: 1;
+      opacity: var(--route-crossfade-from, 0.3);
     }
   }
 
