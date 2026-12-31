@@ -107,6 +107,12 @@ pub trait JudgesCalls: Send + Sync {
     /// The agent waits for it, so it takes a moment at most.
     fn judge(&self, call: &CallToJudge<'_>, limit: TurnLimit) -> Judged;
 
+    /// Whether it ever says no to a call. One that never does is not asked about a limit either, and a call goes
+    /// where it does not answer.
+    fn may_hold_back(&self) -> bool {
+        true
+    }
+
     /// `None` for a run whose changes are not kept here.
     fn keeps_turns(&self) -> Option<Box<dyn KeepsTurns>>;
 
@@ -163,6 +169,8 @@ pub trait KeepsTurns: Send {
     ) -> Result<String, WhyNoUndo>;
     /// `call` may write from now on. It still waits, so what stands changed is not its own.
     fn before_a_write(&mut self, call: &str, writes: &MayWrite);
+    /// [`Self::before_a_write`] of `call` took too long, and it went before that was done.
+    fn went_meanwhile(&mut self, _call: &str) {}
     /// The same of a call that nobody could wait for.
     fn may_have_written(&mut self, call: &str, writes: &MayWrite);
     /// The program or Atlas refused `call`, as far as was said.

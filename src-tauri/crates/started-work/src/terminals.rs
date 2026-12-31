@@ -6,8 +6,8 @@ use std::sync::Arc;
 use agent_accounts::Account;
 use agent_talk::program::{AgentProgram, ModelName, TalkProgram};
 use terminal_host::{
-    AccountFolder, HearsTalk, Kind, Listed, Opening, OtherRules, Program, Refusal as HostRefusal,
-    Size, State, StatusLine, TalkStart, Terminals,
+    AccountFolder, HearsTalk, JudgesCalls, Kind, Listed, Opening, OtherRules, Program,
+    Refusal as HostRefusal, Size, State, StatusLine, TalkStart, Terminals,
 };
 use uuid::Uuid;
 
@@ -28,6 +28,7 @@ pub(crate) struct Told {
     pub(crate) talk: Option<Arc<dyn HearsTalk>>,
     pub(crate) model: Option<ModelName>,
     pub(crate) other_rules: Option<OtherRules>,
+    pub(crate) judge: Option<Arc<dyn JudgesCalls>>,
 }
 
 /// What Claude Code is started for.
@@ -166,6 +167,7 @@ fn open(
         talk: told.talk,
         model: told.model,
         other_rules: told.other_rules,
+        judge: told.judge,
     };
     host.open(opening).map_err(|refusal| match refusal {
         HostRefusal::TooMany => UnopenedAgent::TooManyTerminals {

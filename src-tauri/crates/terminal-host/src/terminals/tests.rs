@@ -159,6 +159,7 @@ impl Desk {
             talk: self.talk.clone(),
             model: self.model.clone(),
             other_rules: self.other_rules.clone(),
+            judge: None,
         };
         self.terminals.open_as(&self.account, opening)
     }
@@ -823,6 +824,7 @@ fn terminals_for_another_crate_s_tests_open_in_the_home_they_are_given() {
             talk: None,
             model: None,
             other_rules: None,
+            judge: None,
         })
         .unwrap();
     let screen = Screen::default();
@@ -845,6 +847,7 @@ fn what_cannot_start_says_so_and_takes_no_place() {
         talk: None,
         model: None,
         other_rules: None,
+        judge: None,
     };
     for folder in ["/no/such/folder", "/etc/hosts"] {
         let refused = desk.terminals.open_as(&desk.account, opening(folder));

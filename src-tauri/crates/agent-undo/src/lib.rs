@@ -16,6 +16,7 @@ mod vault_scan;
 mod vault_writer;
 
 pub use agent_window::AgentWindow;
+pub use content_store::ContentStore;
 pub use conversation_record::{ChangedByOthers, NotSeen};
 pub use cut_short_turn::CutShortTurn;
 pub use held_back::HeldBack;

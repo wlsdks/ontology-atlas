@@ -109,10 +109,10 @@ impl HookDesk {
         of: OfWhat,
         talk: Arc<dyn HearsTalk>,
     ) -> io::Result<HookDoor> {
-        let judging = if of.judge.is_some() {
-            IsJudged::Yes
-        } else {
-            IsJudged::No
+        let judging = match &of.judge {
+            None => IsJudged::No,
+            Some(judge) if judge.may_hold_back() => IsJudged::Yes,
+            Some(_) => IsJudged::WaitsAlone,
         };
         let hooks = hooks(of.program, reporter, folder, judging);
         let hooks = hooks.ok_or(io::ErrorKind::InvalidFilename)?;
@@ -133,7 +133,7 @@ impl HookDesk {
         let hook_door = HookDoor {
             program: of.program,
             door,
-            is_judged: calls.is_some(),
+            is_judged: judging == IsJudged::Yes,
             shared: Arc::clone(&self.shared),
             hooks,
             folder: folder.to_path_buf(),

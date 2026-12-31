@@ -58,11 +58,12 @@ pub(super) fn hooks(line: &dyn Fn(HookWay) -> HookLine, judged: IsJudged) -> Map
         .collect();
     hooks.insert("SessionEnd".into(), entry(HookWay::Says, ENDS_FOR));
     hooks.insert("PermissionRequest".into(), entry(HookWay::Asks, ASKS_FOR));
-    if judged == IsJudged::Yes {
+    if judged != IsJudged::No {
         let mut entry = entry(HookWay::Judges, JUDGES_FOR);
-        if let Some(hook) = entry
-            .pointer_mut("/0/hooks/0")
-            .and_then(Value::as_object_mut)
+        if judged == IsJudged::Yes
+            && let Some(hook) = entry
+                .pointer_mut("/0/hooks/0")
+                .and_then(Value::as_object_mut)
         {
             hook.insert("onFailure".into(), "block".into());
         }

@@ -99,6 +99,8 @@ fn only_asks<S: AsRef<str>>(args: &[S], index: Index) -> bool {
             .iter()
             .any(|word| has_letter(word, 'O') || word.starts_with("--op")),
         "hash-object" => !words.iter().any(|word| has_letter(word, 'w')),
+        // Without `-p` it writes over the first of its three files.
+        "merge-file" => words.first() == Some(&"-p"),
         "remote" => matches!(words.as_slice(), [] | ["get-url", ..]),
         "sparse-checkout" => words.first() == Some(&"check-rules"),
         "symbolic-ref" => {
@@ -165,6 +167,8 @@ mod tests {
             &["init"],
             &["log", "--output", "/elsewhere"],
             &["merge", "--abort"],
+            &["merge-file", "-q", "a", "b", "c"],
+            &["merge-file", "--", "-p", "b", "c"],
             &["pull"],
             &["push"],
             &["read-tree", "--empty"],
@@ -211,6 +215,7 @@ mod tests {
             &["diff", "--output-indicator-new=+", "--", "--output=note.md"],
             &["grep", "-n", "-I", "x", "--", "-O"],
             &["hash-object", "--stdin", "--no-filters"],
+            &["merge-file", "-p", "-q", "a", "b", "c"],
             &["remote"],
             &["remote", "get-url", "--all", "origin"],
             &["symbolic-ref", "--quiet", "--short", "HEAD"],

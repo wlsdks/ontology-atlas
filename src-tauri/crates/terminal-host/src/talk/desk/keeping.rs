@@ -258,6 +258,9 @@ impl Keeps {
                 if self.is_open {
                     if waits.goes_on() {
                         self.turns.before_a_write(&call, &writes);
+                        if !waits.goes_on() {
+                            self.turns.went_meanwhile(&call);
+                        }
                     } else {
                         self.turns.may_have_written(&call, &writes);
                     }
