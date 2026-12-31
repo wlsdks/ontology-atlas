@@ -25,10 +25,10 @@ pub fn uids_of(view: &VaultView<'_>, disk_slug: &str, fields: &Frontmatter) -> V
     let stated = fields.text("slug").map(answer_format::whitespace::trim);
     // Another note's file, or another note that states the same, may be the one that is meant.
     let is_of_another = |stated: &str| {
-        let states = |it: &str| answer_format::whitespace::trim(it) == stated;
+        let says_it = |it: &str| answer_format::whitespace::trim(it) == stated;
         others().any(|note| {
             let its = note.frontmatter().text("slug");
-            note.slug() == stated || its.is_some_and(states)
+            note.slug() == stated || its.is_some_and(says_it)
         })
     };
     let stated = stated.filter(|stated| *stated != disk_slug && !is_of_another(stated));

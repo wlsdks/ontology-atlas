@@ -101,10 +101,10 @@ impl ConceptPlaces {
         // The file is written, Git asked and the code read beside the rest, so that an answer takes no longer
         // for the names.
         let read = std::thread::scope(|beside| {
-            let code = beside.spawn(|| CodeOfVault::of(context.config(), store, ends));
+            let lies_at = beside.spawn(|| CodeOfVault::of(context.config(), store, ends));
             of_listed_folder(root, |folder, _| {
                 let rows = EvidenceRows::of(folder);
-                let code = code.join().unwrap_or_default();
+                let code = lies_at.join().unwrap_or_default();
                 std::thread::scope(|beside| {
                     let concepts = beside.spawn(|| FileConcepts::of(&rows, &code.choice));
                     let names = rows.concept_names();

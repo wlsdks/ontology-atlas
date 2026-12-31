@@ -24,9 +24,9 @@ impl Server {
     /// Works in the worktree `folder` of the shop, on the map in it.
     fn of(shop: &Shop, folder: &str) -> Self {
         let folder = shop.at(folder);
-        let serves = "compositions::tickets::follows_a_rename_tests::serves_the_tools";
+        let its_test = "compositions::tickets::follows_a_rename_tests::serves_the_tools";
         let mut program = Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", serves, "--ignored", "--nocapture"])
+            .args(["--exact", its_test, "--ignored", "--nocapture"])
             .env("OATLAS_VAULT", folder.join("map"))
             .current_dir(folder)
             .stdin(Stdio::piped())
@@ -62,7 +62,7 @@ impl Server {
         }
     }
 
-    fn gets(&mut self, tool: &str, arguments: Value) -> Value {
+    fn gets(&mut self, tool: &str, arguments: &Value) -> Value {
         let mut told = self.asks(
             "tools/call",
             &json!({ "name": tool, "arguments": arguments }),
@@ -73,7 +73,7 @@ impl Server {
 
     fn renames(&mut self, old: &str, new: &str) {
         let asked = json!({ "oldSlug": old, "newSlug": new, "confirm": true });
-        self.gets("rename_concept", asked);
+        self.gets("rename_concept", &asked);
     }
 
     fn starts(&mut self, concept: &str) {
@@ -81,12 +81,12 @@ impl Server {
             "asked": "pay by card", "may_change": [concept], "must_not_change": [concept],
             "done_when": ["it is paid"],
         });
-        self.gets("start_ticket", asked);
+        self.gets("start_ticket", &asked);
     }
 
     /// The first place the ticket may change, as an agent is told it.
     fn place(&mut self) -> Value {
-        self.gets("start_ticket", json!({ "take": "T-1" }))["may_change"][0].take()
+        self.gets("start_ticket", &json!({ "take": "T-1" }))["may_change"][0].take()
     }
 }
 
@@ -118,7 +118,7 @@ fn shop(has_uids: bool) -> Shop {
     }
     let vault = shop.at("work").join("map");
     shop.plays(|played| {
-        played.names = Some(Box::new(move || Some(rows_in(&vault)?.concept_names())))
+        played.names = Some(Box::new(move || Some(rows_in(&vault)?.concept_names())));
     });
     shop
 }
@@ -175,10 +175,10 @@ fn a_merge_leads_a_ticket_to_the_concept_that_took_the_other_in() {
     server.starts(OLD);
     let into = "capabilities/coins";
     let mut asked = json!({ "fromSlug": OLD, "intoSlug": into });
-    let seen = server.gets("merge_concepts", asked.clone());
+    let seen = server.gets("merge_concepts", &asked);
     asked["confirm"] = json!(true);
     asked["expected_revision"] = seen["fromRevision"].clone();
-    server.gets("merge_concepts", asked);
+    server.gets("merge_concepts", &asked);
     assert_eq!(listed(&shop)["places"], json!([concept(into)]));
     assert_eq!(server.place(), into);
 }
