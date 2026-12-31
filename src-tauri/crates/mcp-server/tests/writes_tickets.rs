@@ -1095,23 +1095,23 @@ fn a_ticket_without_a_uid_whose_concept_was_renamed_by_hand_stays_as_it_was() {
     assert_eq!(answer["concepts_not_known"], json!([name]));
 }
 
+#[cfg(unix)]
 #[test]
 fn a_rename_stands_where_an_older_ticket_cannot_be_written_and_says_so() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let may = |mode| std::fs::Permissions::from_mode(mode);
     let shop = Shop::new();
     with_uids(&shop);
     older_ticket(&shop, &["capabilities/menu-bar"]);
     let mut agent = shop.agent_in("heat");
-    let held = confined_files::lock_in_turn(&shop.tickets().join(".lock"), WAIT).expect("held");
+    std::fs::set_permissions(shop.tickets(), may(0o500)).expect("closed");
     let new = "capabilities/top-bar";
     let renamed = agent.gets("rename_concept", &rename("capabilities/menu-bar", new));
-    drop(held);
+    std::fs::set_permissions(shop.tickets(), may(0o700)).expect("open");
     assert_eq!(renamed["moved"], true);
-    assert_eq!(
-        renamed["warnings"],
-        json!([
-            "The map was changed, but older tickets that name \"capabilities/menu-bar\" may not follow it: another program is writing a ticket."
-        ])
-    );
+    let warnings = renamed["warnings"].to_string();
+    let says = "older tickets that name \\\"capabilities/menu-bar\\\" may not follow it: ";
+    assert!(warnings.contains(says), "{warnings}");
     assert!(shop.at("heat").join(format!("{new}.md")).exists());
 }
 
@@ -1150,4 +1150,31 @@ fn a_rename_leaves_an_older_ticket_as_it_is_where_it_may_mean_another_concept() 
         &rename("capabilities/menu-bar", "capabilities/top-bar"),
     );
     assert_eq!(shop.ticket(1), before, "the copy has the same uid");
+}
+
+#[test]
+fn a_rename_answers_before_many_tickets_are_told_and_they_follow_all_the_same() {
+    let shop = Shop::new();
+    with_uids(&shop);
+    older_ticket(&shop, &["capabilities/menu-bar"]);
+    let text = shop.ticket(1);
+    for number in 2..=100 {
+        let other = text.replacen("number: 1\n", &format!("number: {number}\n"), 1);
+        std::fs::write(shop.tickets().join(format!("T-{number}.md")), other).expect("a ticket");
+    }
+    let mut agent = shop.agent_in("heat");
+    let held = confined_files::lock_in_turn(&shop.tickets().join(".lock"), WAIT).expect("held");
+    let renamed = agent.gets(
+        "rename_concept",
+        &rename("capabilities/menu-bar", "capabilities/top-bar"),
+    );
+    assert!(!shop.ticket(1).contains("concept_uids"), "it did not wait");
+    drop(held);
+    let warnings = renamed["warnings"].to_string();
+    assert!(warnings.contains("are still being told"), "{warnings}");
+    let ends = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while (1..=100).any(|number| !shop.ticket(number).contains(MENU_BAR)) {
+        assert!(std::time::Instant::now() < ends, "one was not told");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
 }

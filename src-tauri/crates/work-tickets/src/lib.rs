@@ -23,7 +23,7 @@ mod store;
 mod ticket;
 
 pub use additions::{Addition, Checked, Close, GitFacts, Named, NewLeft, WorkPlace};
-pub use follow::{ConceptUid, WithoutUids};
+pub use follow::{ConceptUid, NewestTickets, WithoutUids};
 pub use form::{
     Found, LONGEST_HOW, LONGEST_LABEL, LONGEST_LINE, LONGEST_TITLE, MOST_POINTS, NewTicket, Plan,
     Taker,

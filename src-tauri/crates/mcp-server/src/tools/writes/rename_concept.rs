@@ -11,7 +11,7 @@ use vault_edit::{
 
 use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
-use super::concept_in_tickets::{OlderTickets, uids_of};
+use super::concept_in_tickets::{Following, OlderTickets, uids_of};
 use super::object_checks::one_of;
 use super::patch_document::{edit_refusal, entry_refusal, source_refusal};
 use super::referrer_rewrites::{backlink_updates, entered, rewrite_entries, warnings};
@@ -148,6 +148,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         guard,
         target_guard,
     } = read_move(arguments)?;
+    let mut older_tickets = confirm.then(|| OlderTickets::look_for(permit));
     let view = VaultView::read(permit)?;
     let Some(disk_old) = view.disk_slug(&old_slug) else {
         return Err(view.not_found("Source slug does not exist in vault", &old_slug, false));
@@ -308,7 +309,9 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     };
     entries.push(moved.as_open_as(source_path.as_path()));
     let named = uids_of(&view, &disk_old, source.document.frontmatter());
-    let older_tickets = OlderTickets::look_for(permit, named);
+    if let Some(older) = &mut older_tickets {
+        older.name(named);
+    }
     entries.extend(rewrite_entries(permit, &view, &plan, &[])?);
     entries.push(entered(
         PlanEntry::delete(source_path.clone()),
@@ -319,8 +322,9 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         entries,
         confined_files::Reservations::Refuse(&|path, text| vault_edit::reservation_in(path, text)),
     )?;
+    let following = older_tickets.map(OlderTickets::follow);
     let after = post_write_maintenance(permit.context(), std::slice::from_ref(&new_slug));
-    notes.extend(older_tickets.and_then(OlderTickets::keep));
+    notes.extend(following.and_then(Following::warning));
     let mut answer = head(false);
     if let Setting::Map(preview) =
         preview_fields(&PreviewState::of(false, false, Vec::new())).into_setting()
@@ -562,6 +566,7 @@ impl<'a> NextDomain<'a> {
 fn change_kind(permit: &Permit<'_>, call: &KindChange) -> Result<WriteDone, ToolError> {
     let slug = call.slug.as_str();
     let new_kind = &call.new_kind;
+    let mut older_tickets = call.confirm.then(|| OlderTickets::look_for(permit));
     let view = VaultView::read(permit)?;
     let canonical_old = view.references().slug_of(slug)?;
     require_not_reserved(
@@ -692,7 +697,9 @@ fn change_kind(permit: &Permit<'_>, call: &KindChange) -> Result<WriteDone, Tool
     } else {
         uids_of(&view, &canonical_old, source.document.frontmatter())
     };
-    let older_tickets = OlderTickets::look_for(permit, named);
+    if let Some(older) = &mut older_tickets {
+        older.name(named);
+    }
     entries.extend(rewrite_entries(permit, &view, &plan, &[])?);
     if source_path != target_path {
         entries.push(entered(
@@ -705,8 +712,9 @@ fn change_kind(permit: &Permit<'_>, call: &KindChange) -> Result<WriteDone, Tool
         entries,
         confined_files::Reservations::Refuse(&|path, text| vault_edit::reservation_in(path, text)),
     )?;
+    let following = older_tickets.map(OlderTickets::follow);
     let after = post_write_maintenance(permit.context(), std::slice::from_ref(&canonical_new));
-    notes.extend(older_tickets.and_then(OlderTickets::keep));
+    notes.extend(following.and_then(Following::warning));
     let share = landed.share();
     Ok(landed.done(
         build(true, false, true, notes, left, Some(after)),

@@ -1,8 +1,8 @@
 //! A ticket that names a concept by slug, once the map calls the concept something else.
 
 use work_tickets::{
-    Addition, ConceptUid, Named, NewTicket, NotWritten, Plan, Scope, Ticket, TicketStore,
-    WithoutUids, WrittenBy,
+    Addition, ConceptUid, Named, NewTicket, NewestTickets, NotWritten, Plan, Scope, Ticket,
+    TicketStore, WrittenBy,
 };
 
 use crate::shop::{Shop, asked, number, scopes, ticket};
@@ -21,7 +21,9 @@ fn names(store: &TicketStore, of: u32, uids: &[ConceptUid], named: Named) {
 }
 
 fn keep_uids(vault: &std::path::Path, were: &[ConceptUid]) -> Result<(), NotWritten> {
-    WithoutUids::of(vault, were.to_vec())?.keep()
+    NewestTickets::beside(vault)?
+        .without_uids(were.to_vec())
+        .keep()
 }
 
 fn widens(store: &TicketStore, of: u32, places: &[&str]) {

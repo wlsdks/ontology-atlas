@@ -397,3 +397,5 @@ leftovers, its second gave them to the next agent. After trial 1 it advised agai
   beside it which concept that was. Wherever the ticket is read with a map, the concept that has the uid now stands in its place. Where that is not
   certain (no uid, one two notes share, one the map no longer has) the slug counts, as before. A ticket from before this gets its uids
   at its next `update_ticket`, or at the rename or the merge itself; one whose concept was renamed earlier is not repaired.
+  A rename looks at the 1,000 newest tickets alone and its answer waits at most 250 ms for them: with 30,000 of them, 1,000 on the
+  same concept, the app's rename once waited 8 s. An older one without a uid keeps the old name.

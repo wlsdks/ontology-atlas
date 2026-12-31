@@ -10,7 +10,7 @@ use vault_edit::{
 
 use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
-use super::concept_in_tickets::{OlderTickets, uids_of};
+use super::concept_in_tickets::{Following, OlderTickets, uids_of};
 use super::delete_concept::captured_document;
 use super::node_identity::identity_refusal;
 use super::patch_document::{entry_refusal, source_refusal};
@@ -83,6 +83,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     if from_name == into_name {
         return Err(ToolError::invalid("fromSlug and intoSlug are identical."));
     }
+    let mut older_tickets = confirm.then(|| OlderTickets::look_for(permit));
     let view = VaultView::read(permit)?;
     let Some(from_slug) = view.disk_slug(&from_name) else {
         return Err(view.not_found("fromSlug does not exist in vault", &from_name, false));
@@ -186,7 +187,9 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     }
 
     let named = uids_of(&view, &from_slug, from.document.frontmatter());
-    let older_tickets = OlderTickets::look_for(permit, named);
+    if let Some(older) = &mut older_tickets {
+        older.name(named);
+    }
     let mut entries: Vec<PlanEntry> = Vec::new();
     entries.extend(rewrite_entries(
         permit,
@@ -223,8 +226,9 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         entries,
         confined_files::Reservations::Refuse(&|path, text| vault_edit::reservation_in(path, text)),
     )?;
+    let following = older_tickets.map(OlderTickets::follow);
     let after = post_write_maintenance(permit.context(), std::slice::from_ref(&into_slug));
-    notes.extend(older_tickets.and_then(OlderTickets::keep));
+    notes.extend(following.and_then(Following::warning));
     let answer = head(true, false, true, notes)
         .with_bool("changed", true)
         .with("capturedFrom", captured)

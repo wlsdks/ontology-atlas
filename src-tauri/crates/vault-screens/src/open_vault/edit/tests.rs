@@ -530,11 +530,18 @@ fn a_rename_tells_an_older_ticket_which_concept_it_meant() {
         None,
     ))
     .expect("renames");
-    let Found::Ticket(ticket) = store.read(number).expect("there") else {
-        panic!("no ticket");
-    };
     let was = ConceptUid::of("elements/search", UID_A).expect("a uid");
-    assert_eq!(ticket.concept_uids, [was]);
+    let ends = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    loop {
+        let Found::Ticket(ticket) = store.read(number).expect("there") else {
+            panic!("no ticket");
+        };
+        if ticket.concept_uids == [was.clone()] {
+            break;
+        }
+        assert!(std::time::Instant::now() < ends, "it was not told");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
 }
 
 #[test]

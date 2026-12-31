@@ -140,6 +140,49 @@ fn rename(places: &mut Vec<Scope>, slug_now: impl Fn(&str) -> Option<String>) {
     });
 }
 
+/// The newest tickets of a repository, up to [`NEWEST`], none read yet. A vault in no repository has none.
+#[derive(Debug, Default)]
+pub struct NewestTickets {
+    store: Option<TicketStore>,
+    numbers: Vec<TicketNumber>,
+}
+
+impl NewestTickets {
+    pub fn beside(vault: &Path) -> Result<Self, NotWritten> {
+        let store = match TicketStore::of_until(vault, Instant::now() + GIT_ANSWERS) {
+            Ok(store) => store,
+            Err(NotWritten::NoRepository) => return Ok(Self::default()),
+            Err(why) => return Err(why),
+        };
+        let mut numbers = store.numbers()?;
+        numbers.truncate(NEWEST);
+        Ok(Self {
+            store: Some(store),
+            numbers,
+        })
+    }
+
+    /// Those that name one of `were`, a concept that is renamed or merged by each slug it had, and do not
+    /// say which concept that was. Nothing is written, so this can go on while the map is changed.
+    pub fn without_uids(self, were: Vec<ConceptUid>) -> WithoutUids {
+        let mut numbers = self.numbers;
+        if let Some(store) = &self.store {
+            numbers.retain(|number| {
+                // One that cannot be read is no reason to leave the others as they are.
+                let ticket = store.read_naming(*number, &were).ok().flatten();
+                let lacks_one =
+                    |ticket: Ticket| were.iter().any(|one| ticket.lacks_uid_of(&one.slug));
+                ticket.is_some_and(lacks_one)
+            });
+        }
+        WithoutUids {
+            were,
+            store: self.store,
+            numbers,
+        }
+    }
+}
+
 /// The tickets of a repository that name a concept by a slug it had and do not say which one that was.
 #[derive(Debug)]
 pub struct WithoutUids {
@@ -149,40 +192,7 @@ pub struct WithoutUids {
 }
 
 impl WithoutUids {
-    /// Of `were`, a concept that is renamed or merged by each slug it had, in the newest tickets of
-    /// `vault`'s repository: up to [`NEWEST`] files are read, and none is written, so this can go on while
-    /// the map is changed. A vault in no repository has no tickets.
-    pub fn of(vault: &Path, were: Vec<ConceptUid>) -> Result<Self, NotWritten> {
-        let mut without = Self {
-            were,
-            store: None,
-            numbers: Vec::new(),
-        };
-        if without.were.is_empty() {
-            return Ok(without);
-        }
-        let store = match TicketStore::of_until(vault, Instant::now() + GIT_ANSWERS) {
-            Ok(store) => store,
-            Err(NotWritten::NoRepository) => return Ok(without),
-            Err(why) => return Err(why),
-        };
-        for number in store.numbers()?.into_iter().take(NEWEST) {
-            // One that cannot be read is no reason to leave the others as they are.
-            let read = store.read_naming(number, &without.were);
-            if let Ok(Some(ticket)) = read
-                && without
-                    .were
-                    .iter()
-                    .any(|one| ticket.lacks_uid_of(&one.slug))
-            {
-                without.numbers.push(number);
-            }
-        }
-        without.store = Some(store);
-        Ok(without)
-    }
-
-    /// Writes the uids into those tickets. One that cannot be written keeps none of the others back; the
+    /// Writes the uids into those tickets, about 8 ms each. One that cannot be written keeps none of the others back; the
     /// answer is the first refusal.
     pub fn keep(self) -> Result<(), NotWritten> {
         let Some(store) = self.store else {
