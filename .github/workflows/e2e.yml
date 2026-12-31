@@ -1,6 +1,7 @@
-# The browser suite runs after merge, never on a pull request: every night on main, on a release
-# tag when `pnpm desktop:release-run` dispatches it, and on any branch an author dispatches by hand.
-# Merging waits only for `Required checks` in checks.yml (owner, 2026-11-22). The nightly run finds a
+# The browser suite runs after merge, never on a pull request: every night on main, right after an
+# integration branch merges, on a release tag when `pnpm desktop:release-run` dispatches it, and on
+# any branch an author dispatches by hand. A pull request that changes the website runs the website's
+# own specs first (`website-browser.yml`). Merging waits only for `Required checks` in checks.yml (owner, 2026-11-22). The nightly run finds a
 # spec a merged change made stale days before a release would
 # (`docs/records/decisions/2026-12-18-nightly-whole-browser-run-on-main-29c6a102-5a6b-4c8f-b1b8-d9f65afd365f.md`).
 #
