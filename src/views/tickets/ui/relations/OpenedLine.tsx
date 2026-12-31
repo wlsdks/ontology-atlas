@@ -3,26 +3,28 @@ import { useTranslations } from 'use-intl';
 
 import type { AskedMap, WidenedFor } from '@/shared/contract/tickets';
 import { cn } from '@/shared/lib/cn';
+import type { ListedLine } from '@/shared/lib/tickets/relations/listed-lines';
+import type { RelationWords } from '@/shared/lib/tickets/relations/use-relation-words';
 import type { TicketsOfLine } from '@/shared/lib/tickets/use-tickets-of-line';
 import { AuthoredText } from '@/shared/ui/authored-text/authored-text';
 import { TextPress } from '@/shared/ui/controls/text-press';
 
-import type { ListedLine } from '../../model/relations/opened-relation';
 import { LineWork } from './LineWork';
 import { HEAD_IN_OPENED, OPENED_HEAD, PRIMARY, TERTIARY } from './marks';
 import { BeforeTickets, TICKET_GRID, TicketsBehind, useWaitSaid } from './TicketsBehind';
-import type { RelationWords } from './use-relation-words';
 
 const REASONS_AT_FIRST = 3;
 
 /** One line in words: how many tickets went that way, what is done about it, why some widened their scope for it, and all of them. */
-export function OpenedLine({ line, root, map, hasMap, tickets, names, onOpen, onWritten }: { line: ListedLine; root: string; map: AskedMap | null; hasMap: boolean; tickets: TicketsOfLine; names: RelationWords; onOpen: (number: string) => void; onWritten: () => void }) {
+export function OpenedLine({ line, root, map, hasMap, tickets, names, onOpen, onWritten, onMap }: { line: ListedLine; root: string; map: AskedMap | null; hasMap: boolean; tickets: TicketsOfLine; names: RelationWords; onOpen: (number: string) => void; onWritten: () => void; onMap?: () => void }) {
   const t = useTranslations('tickets.relations');
+  const showOnMap = useTranslations('tickets.place')('map');
   const { read, unread, readMore } = tickets;
   const isWaitSaid = useWaitSaid(read === null && unread === null);
   return (
     <>
       <h2 tabIndex={-1} data-opened-head className={cn(OPENED_HEAD, 'pr-10')}>{names.saidRich(line)}</h2>
+      {onMap ? <div className="mt-3 flex h-9 items-center"><TextPress data-testid="tickets-line-on-map" onClick={onMap}>{showOnMap}</TextPress></div> : null}
       <LineWork line={line} root={root} map={map} hasMap={hasMap} names={names} onOpen={onOpen} onWritten={onWritten} />
       <BeforeTickets tickets={tickets} isWaitSaid={isWaitSaid} />
       {read && !isWaitSaid ? (

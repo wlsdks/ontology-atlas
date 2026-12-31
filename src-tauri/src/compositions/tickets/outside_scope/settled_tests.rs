@@ -390,6 +390,33 @@ fn without_a_map_nothing_is_offered_while_a_ticket_for_a_concept_stands() {
 }
 
 #[test]
+fn a_file_that_is_there_no_more_counts_for_no_ticket_since() {
+    let shop = Shop::with_background();
+    planted(&shop, "src/pay/", &[]);
+    shop.maps(&[]);
+    settled(&shop, TO_HOOKS, "", 10);
+    let change = shop.change(&["src/pay/till.ts", "api/webhooks/old.ts"]);
+    for number in 60..68 {
+        let merged = Merged {
+            scope: &["src/pay/"],
+            change: &change,
+            days: 1,
+            uids: &[],
+        };
+        shop.merged(number, &merged);
+        let began = format!("began: {}", days_ago(5));
+        edit(&shop, number, |text| {
+            text.replacen("began: 2025-12-29T14:57:44Z", &began, 1)
+        });
+    }
+    assert_eq!(only(&shop.outside()).2, since_told(8, 8, true));
+    shop.git("shop", &["rm", "-q", "api/webhooks/old.ts"]);
+    shop.git("shop", &["commit", "-qm", "old goes"]);
+    let told = shop.outside();
+    assert_eq!(told["calmer"][0]["work"], since_told(0, 8, false), "{told}");
+}
+
+#[test]
 fn a_change_that_main_took_back_settles_nothing_until_it_is_there_again() {
     let shop = Shop::with_background();
     planted(&shop, "src/pay/", &[]);

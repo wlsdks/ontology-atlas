@@ -1,6 +1,7 @@
 import type { RowRead, TicketRow } from '@/shared/contract/tickets';
 
 import { groupedBy } from '@/shared/lib/grouped-by';
+import { GROUP_OF, isWorkedOn } from '@/shared/lib/tickets/ticket-standing';
 
 /** The day something was merged on, by this computer's clock: `2026-12-28`. */
 export type Day = string;
@@ -40,17 +41,6 @@ function mergedGroups(merged: TicketRow[], nowMs: number): TicketGroup[] {
   return [...byDay].map(([day, tickets]) => (day === today ? { kind: 'merged-today', tickets } : day === yesterday ? { kind: 'merged-yesterday', tickets } : { kind: 'merged-on', day, tickets }));
 }
 
-const GROUP_OF = {
-  'waits-for-you': 'open',
-  working: 'open',
-  'not-begun': 'open',
-  'at-rest': 'open',
-  'not-taken': 'not-taken',
-  merged: 'merged',
-  gone: 'not-known',
-  'not-known': 'not-known',
-} as const satisfies Record<TicketRow['state'], string>;
-
 /**
  * The list's groups from what needs the person to what is long done; one that holds nothing is left out.
  * O(n log n) in the tickets.
@@ -78,8 +68,3 @@ export function firstTicketOf(groups: readonly TicketGroup[], besides: string | 
   return null;
 }
 
-/** When its agent closed it, of work that main does not have yet; its program may stay open there for days. */
-export const endedUnmergedAt = ({ state, report }: TicketRow): string | null => (report.kind === 'closed' && GROUP_OF[state] === 'open' ? report.closedAt : null);
-
-/** Somebody is at it now. One nobody began is worked on only while its agent works, and one its agent closed is not. */
-export const isWorkedOn = (row: TicketRow): boolean => row.state !== 'waits-for-you' && endedUnmergedAt(row) === null && (row.state === 'working' || row.agentNow === 'works');

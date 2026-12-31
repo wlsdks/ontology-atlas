@@ -111,6 +111,7 @@
         "tickets": "任务|范围|遗留|未检查",
         "conflicts": "合并冲突|重叠|工作树",
         "unverified": "未确认|不确定",
+        "outside": "范围外|同时改动|工单范围",
         "workarounds": "临时代码|技术债",
         "thisComputer": "构建缓存|自动清除|磁盘|剩余空间|CPU|内存|端口|程序"
       }

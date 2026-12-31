@@ -29,7 +29,7 @@ Nobody types a state. The page puts a ticket under what Git and the running agen
 - Making a ticket of what was left, or saying it is not needed.
 - The tickets an opened one is linked with: whose left lines it took up and what took up its own, both ways, each with its state (`src-tauri/crates/work-tickets/src/links.rs`).
 - Branches with commits that no ticket names, and what several tickets keep leaving.
-- The places that merged tickets of one scope often changed outside it, as numbered lines, a picture and the number of tickets of each part (`src/views/tickets/ui/relations/Relations.tsx`), with the tickets behind each and why they widened their scope.
+- The places that merged tickets of one scope often changed outside it, as numbered lines, a picture and the number of tickets of each part (`src/views/tickets/ui/relations/Relations.tsx`), with the tickets behind each and why they widened their scope. The map's lens shows the same lines where they stand, and each leads to the other.
 - Making a ticket to settle one of these lines (`src/views/tickets/ui/relations/LineWork.tsx`), and what the tickets begun since did.
 
 ## Excludes

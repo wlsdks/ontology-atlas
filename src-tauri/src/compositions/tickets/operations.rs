@@ -8,10 +8,8 @@ pub(super) use tickets_list::{KeepsBeingLeft, LeftGroup, LeftLine};
 pub(super) use tickets_outside_scope::{PartPlace, WentTo};
 #[cfg(test)]
 pub(super) use {
-    ticket_open::TicketOpen, tickets_list::TicketsList, tickets_of_line::TicketsOfLine,
-    tickets_outside_scope::TicketsOutsideScope, tickets_rule::TicketsRule,
-    tickets_search::TicketsSearch, tickets_stamp::TicketsStamp,
     ticket_links::TicketLinks, ticket_open::TicketOpen, tickets_list::TicketsList,
+    tickets_of_line::TicketsOfLine, tickets_outside_scope::TicketsOutsideScope,
     tickets_rule::TicketsRule, tickets_search::TicketsSearch, tickets_stamp::TicketsStamp,
 };
 

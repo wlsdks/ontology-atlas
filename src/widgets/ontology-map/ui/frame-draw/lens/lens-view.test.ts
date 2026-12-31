@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { nextLineSet } from "./lines/line-set";
 import { LENS_DIM_MS, LENS_STEP_MS, lensInkOf, lensRamp, nextLensView, stepProgress, type MapLensMark } from "./lens-view";
 
 const REST = 0.3;
@@ -18,6 +19,14 @@ describe("the workarounds lens view", () => {
     expect(lensInkOf(view, ramp, REST, "capability:sync")).toBe(1);
     expect(lensInkOf(view, ramp, REST, "domain:map")).toBeCloseTo(REST);
     expect(lensInkOf(view, lensRamp(view, 0, false), REST, "domain:map")).toBe(1);
+  });
+
+  it("lights the concept a line's end stands on, though the end itself is folded into it", () => {
+    const lines = nextLineSet(null, [{ from: "capability:camera", to: "element:inner", number: 1 }], null, { now: 0, wake: () => {} });
+    lines.stands = new Map([["capability:holder", 0]]);
+    const view = { ...nextLensView(null, MARKS, 0, false)!, lines };
+    expect(lensInkOf(view, 1, REST, "capability:holder")).toBe(1);
+    expect(lensInkOf(view, 1, REST, "domain:map")).toBeCloseTo(REST);
   });
 
   it("dims nothing when it counts nothing", () => {

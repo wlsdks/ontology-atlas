@@ -23,14 +23,16 @@ const answers = outsideAnswers(NOW);
 const VAULT = { manifest: { docs: [['checkout', 'Checkout'], ['cart', 'Cart'], ['stock-reservation', 'Stock reservation'], ['coupon-redeem', 'Coupon redeem'], ['faq', 'FAQ']].map(([slug, title]) => ({ slug: `capabilities/${slug}`, title, frontmatter: {} })) } } as unknown as FixedVault;
 const onOpen = vi.fn();
 const onList = vi.fn();
+const onMap = vi.fn();
 beforeEach(() => {
   clearArrivalMemory();
   onOpen.mockReset();
+  onMap.mockReset();
 });
 
 function Tab({ search }: { search: ReturnType<typeof ticketsSearch> }) {
   const words = useTicketWords(NOW);
-  return <Relations root="/shop" map={{ openId: 1, revision: 1, look: 0 }} stamp="s1" keeps={KEEPS} asked={search} words={words} unread={(why) => <p>{`unread ${why}`}</p>} onShow={onShow.now} onOpen={onOpen} onMade={() => {}} onList={onList} />;
+  return <Relations root="/shop" map={{ openId: 1, revision: 1, look: 0 }} stamp="s1" keeps={KEEPS} asked={search} words={words} unread={(why) => <p>{`unread ${why}`}</p>} onShow={onShow.now} onOpen={onOpen} onMade={() => {}} onList={onList} onMap={onMap} />;
 }
 const KEEPS = { groups: [{ about: 'Windows', tickets: 3, lines: [] }] };
 const onShow: { now: (opened: object) => void } = { now: () => {} };
@@ -47,6 +49,16 @@ async function show(answer: TicketsOutsideScopeOutput, opened: { line?: string; 
 }
 const tab = () => screen.getByTestId('tickets-relations');
 const rows = (of: string) => within(screen.getByTestId(of)).getAllByRole('button').filter((button) => button.hasAttribute('data-relation')).map((button) => button.getAttribute('aria-label'));
+
+it('leads from a line to the map, where its scope is a concept', async () => {
+  const { unmount } = await show(answers.lines, { line: 'capabilities/cart>capabilities/stock-reservation' });
+  fireEvent.click(await screen.findByRole('button', { name: 'Show on the map' }));
+  expect(onMap).toHaveBeenCalledWith('capabilities/cart>capabilities/stock-reservation');
+  unmount();
+  await show(answers.lines, { line: 'src/orders/>scripts/exports/' });
+  await waitFor(() => expect(tab().textContent).toContain('widened their scopes to include it'));
+  expect(screen.queryByRole('button', { name: 'Show on the map' })).toBeNull();
+});
 
 describe('says the words and figures of the answer', () => {
   it('for lines', async () => {
@@ -78,7 +90,7 @@ describe('says the words and figures of the answer', () => {
     expect(list.map((row) => row.dataset.fewRow)).toEqual(['T-20', 'T-19', 'T-18', 'T-17', 'T-16']);
     expect(list[1]!.textContent, 'the places beyond those it names').toContain('+11');
     expect(list[2]!.textContent).toContain('Stayed in scope');
-    expect(list[3]!.textContent).toContain('Commits not found in Git');
+    expect(list[3]!.textContent).toContain('Git could not tell what it changed');
     expect(list[4]!.textContent).toContain('No scope to compare with');
     fireEvent.click(list[1]!);
     expect(onOpen).toHaveBeenCalledWith('T-19');
@@ -136,7 +148,7 @@ it('draws as many amber pieces as tickets changed, and says the same figures', a
   for (const [changed, of] of [[1, 1], [7, 8], [41, 42], [22, 43], [999, 1_000], [1_999, 2_000]] as const) {
     clearArrivalMemory();
     const lines = [{ from: folder('a'), to: folder('b'), changed, of, work: { kind: 'none' } } as const];
-    const { unmount } = await show(told(NOW, { kind: 'lines', lines, weaker: [] }, { parts: partsOf(lines) }));
+    const { unmount } = await show(told(NOW, { kind: 'lines', lines, weaker: [], beyond: 0 }, { parts: partsOf(lines) }));
     const says = `${changed.toLocaleString('en')} of ${of.toLocaleString('en')}`;
     expect(screen.getByTestId('tickets-relations-lines').textContent).toContain(says);
     const pieces = screen.getByTestId('tickets-relations-picture').querySelectorAll('[data-changed]');
@@ -159,7 +171,7 @@ it('leaves out the parts no ticket had as its scope while there are many, and sh
 it('names folders that would be cut to the same words by what differs, and keeps the whole path for a voice and the pointer', async () => {
   const deep = (part: string) => folder(`src/integrations/payment-providers/${part}/reconciliation-of-late-refunds/server`);
   const lines = [{ from: deep('card'), to: deep('bank'), changed: 7, of: 8, work: { kind: 'none' } } as const];
-  await show(told(NOW, { kind: 'lines', lines, weaker: [] }, { parts: partsOf(lines) }));
+  await show(told(NOW, { kind: 'lines', lines, weaker: [], beyond: 0 }, { parts: partsOf(lines) }));
   const [first] = screen.getAllByText('…/card/…/server/');
   expect(first!.parentElement!.title).toBe('src/integrations/payment-providers/card/reconciliation-of-late-refunds/server/');
   expect(screen.getByRole('button', { name: /^1\. .*providers\/card\/.*providers\/bank\// })).toBeTruthy();

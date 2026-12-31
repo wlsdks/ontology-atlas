@@ -133,6 +133,7 @@ lens or mode are a different picture.
 | `recent` | global | place | the recent-changes lens lights a window of concepts |
 | `lens` | global | place | the workarounds lens over the flat map |
 | `lensPlace` | vault-scoped | place | the place chosen in that lens, as `p` is the concept chosen on the map |
+| `line` | vault-scoped | place | the line chosen in the lens of scopes tickets went beyond, by its two places |
 | `hub` | vault-scoped | not stored | dormant: no reader (registry `:53`) |
 | `pulse` | global | not stored | dormant: no reader outside `url-state.ts:300,402` |
 | `constellation` | vault-scoped | not stored in slice 1 | the address alone draws nothing on a fresh load; Later 1 |
@@ -338,3 +339,4 @@ Later 2 and reverses this choice by adding the destination to the same record.
   menu and a relaunch return to it. Within a run a door named Map now carries every place key, where
   it carried the selection alone and so closed the lens, path or area the person had left
   (`useMapAddress`).
+- 2026-12-31: the line chosen in the lens of scopes tickets went beyond joined the place (`line`).

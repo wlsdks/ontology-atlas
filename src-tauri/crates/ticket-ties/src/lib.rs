@@ -16,7 +16,7 @@ mod place;
 mod read;
 
 pub use changes::GitFailed;
-pub use kept::forget;
+pub use kept::{forget, forget_all};
 pub use kind::{FileKind, file_kind};
 pub use place::Meant;
 pub use read::{Changed, FileId, NotRead, Progress, Tie, Ties, Watch, Wider, read};

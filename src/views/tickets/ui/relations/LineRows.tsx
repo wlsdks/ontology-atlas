@@ -3,18 +3,20 @@ import { ArrowRight } from 'lucide-react';
 import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
+import type { ListedLine } from '@/shared/lib/tickets/relations/listed-lines';
+import type { RelationWords } from '@/shared/lib/tickets/relations/use-relation-words';
+import { standingOf } from '@/shared/lib/tickets/ticket-standing';
 import { RowList } from '@/shared/ui/controls/row-list';
 import { TextPress } from '@/shared/ui/controls/text-press';
+import { LineTag } from '@/shared/ui/marks/line-tag';
+import { PlaceName } from '@/shared/ui/marks/place-name';
 import { areaRowClass } from '@/shared/ui/surfaces/area';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
 
-import type { ListedLine } from '../../model/relations/opened-relation';
-import { standingOf } from '../../model/ticket-standing';
 import { GroupHead, LIST_SAYS } from '../list/TicketList';
 import { StandingMark } from '../Standing';
 import { Fold } from './Fold';
-import { FOCUS, LineTag, PlaceName, SECONDARY, TERTIARY } from './marks';
-import type { RelationWords } from './use-relation-words';
+import { FOCUS, SECONDARY, TERTIARY } from './marks';
 
 const WEAKER_AT_ONCE = 20;
 

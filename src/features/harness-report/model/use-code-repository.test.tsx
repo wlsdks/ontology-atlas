@@ -3,12 +3,14 @@ import { waitFor } from '@/tests/helpers/wait-for';
 import { expect, it, vi } from 'vitest';
 
 const record = vi.hoisted(() => ({ bindings: [] as Array<{ rootPath: string; isOfOpenRepository: boolean }> }));
+const folder = vi.hoisted(() => ({ reads: 0, docs: [] as unknown[] }));
+folder.docs = [{ slug: 'shop', get frontmatter() { folder.reads += 1; return { kind: 'project' }; } }];
 const vault = vi.hoisted(() => ({ handle: { root: '/shop/map' }, status: 'loaded' }));
 
 vi.mock('@/entities/vault-session', () => ({
   useDataSourceMode: () => 'local',
   useLocalVaultState: () => vault,
-  useOpenFolderManifest: () => ({ docs: [{ slug: 'shop', frontmatter: { kind: 'project' } }] }),
+  useOpenFolderManifest: () => ({ docs: folder.docs }),
 }));
 vi.mock('@/shared/lib/project-source/project-source-store', () => ({
   createVaultFileProjectSourceStore: () => ({
@@ -21,6 +23,15 @@ vi.mock('@/shared/lib/vault-folder/native-vault/tauri-vault-runtime', () => ({
 }));
 
 import { useCodeRepository } from './use-code-repository';
+
+it('looks through no document while it is not asked', async () => {
+  folder.reads = 0;
+  const { result, rerender } = renderHook(({ isAsked }) => useCodeRepository(isAsked), { initialProps: { isAsked: false } });
+  expect(result.current.root).toBeNull();
+  expect(folder.reads).toBe(0);
+  rerender({ isAsked: true });
+  await waitFor(() => expect(result.current.root).toBe('/shop/map'));
+});
 
 it.each([
   ['the open folder itself, with none connected', [], '/shop/map', true],

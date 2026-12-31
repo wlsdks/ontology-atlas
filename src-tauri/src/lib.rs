@@ -579,9 +579,11 @@ fn register_operations<R: tauri::Runtime>(
     );
     branch_acts::register(catalogue, &branch_acts::BranchActs);
     git_auto_pull::register(catalogue, &auto_pull_of(app));
+    let tickets = compositions::tickets::reads::Reads::of(what_tickets_ask_of(app));
+    app.manage(tickets.clone());
     compositions::tickets::register(
         catalogue,
-        what_tickets_ask_of(app),
+        &tickets,
         app.state::<started_work::StartedWork>().inner(),
     );
     compositions::wiki::operations::register(
@@ -852,9 +854,16 @@ fn belongings_on_the_map<R: tauri::Runtime>(
     })
 }
 
-fn forget_ticket_ties<R: tauri::Runtime>(app: &tauri::AppHandle<R>, root: &std::path::Path) {
-    if let Ok(cache) = app.path().app_cache_dir() {
-        compositions::tickets::forget(&cache, root);
+fn forget_ticket_ties(app: &tauri::AppHandle, leaving: &vault::launch::Leaving) {
+    if let Some(tickets) = app.try_state::<compositions::tickets::reads::Reads>() {
+        let left = leaving.code.iter().map(std::path::PathBuf::as_path);
+        tickets.forget(std::iter::once(leaving.root).chain(left), leaving.staying);
+    }
+}
+
+fn clear_ticket_ties(app: &tauri::AppHandle) {
+    if let Some(tickets) = app.try_state::<compositions::tickets::reads::Reads>() {
+        tickets.forget_all();
     }
 }
 
@@ -867,6 +876,13 @@ fn what_tickets_ask_of<R: tauri::Runtime>(
 
     compositions::tickets::reads::Needs {
         is_granted: STARTED_WORK.is_granted,
+        is_listed: Box::new({
+            let app = app.clone();
+            move |folder| {
+                let projects = app.state::<app_shell::projects_folder::ProjectsFolder>();
+                vault::is_listed(folder, projects.desk().chosen())
+            }
+        }),
         belongings: belongings_on_the_map(app),
         names: Box::new({
             let app = app.clone();
@@ -1240,6 +1256,7 @@ pub fn run() {
             forget_improve_history: harness_improve::runtime::forget,
             forget_workaround_weeks: workarounds::count::forget,
             forget_ticket_ties,
+            clear_ticket_ties,
             delete_search_index: vault_search::launch::delete_index,
             clear_kept_indexes,
             chosen_projects,
@@ -2278,9 +2295,11 @@ mod startup_tests {
              tell_held:open_vault::folder_changed,}))",
             "vault::launch::KeptOfFolders{forget_improve_history:harness_improve::runtime::forget,\
              forget_workaround_weeks:workarounds::count::forget,\
-             forget_ticket_ties,delete_search_index:vault_search::launch::delete_index,\
+             forget_ticket_ties,clear_ticket_ties,delete_search_index:vault_search::launch::delete_index,\
              clear_kept_indexes,chosen_projects,})",
-            "ifletOk(cache)=app.path().app_cache_dir(){compositions::tickets::forget(&cache,root);}",
+            "tickets.forget(std::iter::once(leaving.root).chain(left),leaving.staying);",
+            "app.manage(tickets.clone());",
+            "tickets.forget_all();",
             "letOk(cache)=app.path().app_cache_dir(){app.manage(PageIndexes::inside(&cache));}",
             "workarounds::fix_worktree::FixConversations::<tauri::Wry>{\
              end_all:|app,fix_id|{\

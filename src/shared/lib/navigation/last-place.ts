@@ -7,7 +7,7 @@ import { HOME_QUERY_KEYS } from "./screen-searches";
  *
  * Which address keys are the place (`docs/specs/2026-12-21-reopen-where-you-left.md`):
  * the selection, expanded parents, realm, category, a finished path, the mode, impact, the recent
- * window, the lens and the place chosen in it. One-time acts (`create`, `workbench`, `edit`, `ask`), dormant keys (`hub`,
+ * window, the lens and the place or the line chosen in it. One-time acts (`create`, `workbench`, `edit`, `ask`), dormant keys (`hub`,
  * `pulse`), concept sets (`constellation`) and the preferences kept elsewhere (`view`, `index`) are
  * never stored. `scope-registry.contract.test.ts` holds every key to this list.
  */
@@ -23,6 +23,7 @@ export const LAST_PLACE_KEYS = [
   HOME_QUERY_KEYS.recent,
   HOME_QUERY_KEYS.lens,
   HOME_QUERY_KEYS.lensPlace,
+  HOME_QUERY_KEYS.line,
 ] as const;
 
 export type LastPlaceKey = (typeof LAST_PLACE_KEYS)[number];
@@ -73,6 +74,7 @@ const FOLDER_KEYS: readonly string[] = [
   HOME_QUERY_KEYS.constellation,
   HOME_QUERY_KEYS.edit,
   HOME_QUERY_KEYS.lensPlace,
+  HOME_QUERY_KEYS.line,
 ];
 
 /** The address without another folder's place: its concepts, its lens and window, and an open editor go. */

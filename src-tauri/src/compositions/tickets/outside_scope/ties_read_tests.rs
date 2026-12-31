@@ -1,6 +1,8 @@
+use std::path::PathBuf;
+
 use serde_json::json;
 
-use super::super::planted_tests::planted;
+use super::super::planted_tests::{Merged, planted};
 use crate::compositions::tickets::operations::{TicketsOutsideScope, TicketsStamp};
 use crate::compositions::tickets::repository::locked;
 use crate::compositions::tickets::shop_tests::{Background, Shop};
@@ -50,33 +52,105 @@ fn a_repository_taken_off_the_list_meanwhile_leaves_nothing_kept() {
     let shop = Shop::with_background();
     planted(&shop, "src/pay/", &[]);
     let ask = || shop.told::<TicketsOutsideScope>(json!({}));
-    let kept = || {
-        let kept = std::fs::read_dir(shop.at("cache/ticket-ties/3"));
-        kept.map_or(0, Iterator::count)
+    shop.plays(|played| played.background = Background::Holds(Vec::new()));
+    ask();
+    does_what_is_held(&shop);
+    assert_eq!((ask()["isKept"].take(), kept(&shop)), (json!(true), 1));
+    ask();
+    takes_off(&shop, "shop", &[]);
+    assert_eq!(kept(&shop), 0);
+    does_what_is_held(&shop);
+    assert_eq!(kept(&shop), 0, "the read that went on wrote it again");
+    ask();
+    let not_granted = json!({ "kind": "unread", "why": "not-granted" });
+    assert_eq!((ask(), held(&shop)), (not_granted, 0));
+    // Put on the list again, it is read as before.
+    shop.plays(|played| played.is_off_the_list = false);
+    ask();
+    does_what_is_held(&shop);
+    assert_eq!(
+        (ask()["basis"]["merged"].take(), kept(&shop)),
+        (json!(40), 1)
+    );
+}
+
+/// The files kept of tickets, by every build.
+fn kept(shop: &Shop) -> usize {
+    let Ok(formats) = std::fs::read_dir(shop.at("cache/ticket-ties")) else {
+        return 0;
+    };
+    let files = formats.map(|format| std::fs::read_dir(format.unwrap().path()).unwrap());
+    files.map(Iterator::count).sum()
+}
+
+fn takes_off(shop: &Shop, left: &str, staying: &[&str]) {
+    shop.plays(|played| played.is_off_the_list = staying.is_empty());
+    let staying: Vec<PathBuf> = staying.iter().map(|folder| shop.at(folder)).collect();
+    let left = shop.at(left);
+    shop.reads.forget(std::iter::once(left.as_path()), &staying);
+}
+
+#[test]
+fn only_the_last_folder_of_a_repository_that_leaves_the_list_takes_what_is_kept() {
+    let shop = Shop::with_background();
+    planted(&shop, "src/pay/", &[]);
+    shop.outside();
+    shop.worktree("beside");
+    shop.write("shop", "docs/map/a.md", "");
+    test_git_settings::repository(&shop.at("other"), &test_git_settings::TESTER);
+    assert_eq!(kept(&shop), 1);
+    takes_off(&shop, "shop", &["beside"]);
+    takes_off(&shop, "shop", &["shop/docs/map"]);
+    takes_off(&shop, "shop/docs/map", &["other", "shop"]);
+    takes_off(&shop, "other", &["shop"]);
+    assert_eq!(kept(&shop), 1);
+    takes_off(&shop, "shop/docs/map", &["other", "gone"]);
+    assert_eq!(kept(&shop), 0);
+}
+
+#[test]
+fn clearing_all_deletes_what_is_kept_of_each_and_a_read_that_goes_on_keeps_none() {
+    let shop = Shop::with_background();
+    planted(&shop, "src/pay/", &[]);
+    shop.outside();
+    shop.write("cache", "ticket-ties/1/of-another-build.json", "{}");
+    shop.plays(|played| played.background = Background::Holds(Vec::new()));
+    shop.told::<TicketsOutsideScope>(json!({}));
+    assert_eq!(kept(&shop), 2);
+    shop.plays(|played| played.is_off_the_list = true);
+    shop.reads.forget_all();
+    assert_eq!(kept(&shop), 0);
+    does_what_is_held(&shop);
+    assert_eq!(kept(&shop), 0);
+}
+
+#[test]
+fn a_merge_during_a_read_has_one_more_read_begin() {
+    let shop = Shop::with_background();
+    planted(&shop, "src/pay/", &[]);
+    let ask = || shop.told::<TicketsOutsideScope>(json!({}));
+    let merges = |number: usize| {
+        let change = shop.change(&["lib/names.ts"]);
+        let merged = Merged {
+            scope: &["lib/"],
+            change: &change,
+            days: 1,
+            uids: &[],
+        };
+        shop.merged(number, &merged);
     };
     shop.plays(|played| played.background = Background::Holds(Vec::new()));
     ask();
     does_what_is_held(&shop);
-    assert_eq!((ask()["isKept"].take(), kept()), (json!(true), 1));
-    ask();
-    shop.write("shop", "taken-off", "");
+    merges(41);
+    assert_eq!(ask()["kind"], "reading", "what was read lacks the merge");
+    // One that lands during that read too waits for the next stamp: the page gets an answer.
     does_what_is_held(&shop);
-    assert_eq!(kept(), 0);
-}
-
-#[test]
-fn a_repository_taken_off_the_list_leaves_no_file_of_its_tickets() {
-    let shop = Shop::with_background();
-    planted(&shop, "src/pay/", &[]);
-    shop.outside();
-    let kept = || {
-        let formats = std::fs::read_dir(shop.at("cache/ticket-ties")).unwrap();
-        let files = formats.map(|format| std::fs::read_dir(format.unwrap().path()).unwrap());
-        files.map(Iterator::count).sum::<usize>()
-    };
-    assert_eq!(kept(), 1);
-    crate::compositions::tickets::forget(&shop.at("cache"), &shop.at("shop"));
-    assert_eq!(kept(), 0);
+    merges(42);
+    assert_eq!(ask()["basis"]["merged"], 41);
+    ask();
+    does_what_is_held(&shop);
+    assert_eq!(ask()["basis"]["merged"], 42);
 }
 
 #[test]

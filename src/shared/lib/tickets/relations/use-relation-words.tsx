@@ -3,12 +3,13 @@ import { useFormatter, useTranslations } from 'use-intl';
 
 import type { PartPlace, ScopeLine } from '@/shared/contract/tickets';
 import { spelledOutInProse } from '@/shared/lib/agent-chat/spelled-out';
+import { cn } from '@/shared/lib/cn';
 
-import { foldersApart } from '../../model/relations/folders-apart';
-import type { ListedLine, OutsideScopeTold } from '../../model/relations/opened-relation';
-import { keyOf } from '../../model/relations/place-key';
-import { standingOf } from '../../model/ticket-standing';
-import type { TicketWords } from '../use-ticket-words';
+import { standingOf } from '../ticket-standing';
+import type { OutsideScopeTold } from '../use-tickets-outside-scope';
+import { foldersApart } from './folders-apart';
+import type { ListedLine } from './listed-lines';
+import { keyOf } from './place-key';
 
 export interface PlaceNamed {
   text: string;
@@ -18,15 +19,16 @@ export interface PlaceNamed {
   short?: string;
 }
 
-const FOLDER_IN_SENTENCE = 'inline-block max-w-full break-words font-mono text-terminal font-[var(--font-weight-emphasis)]';
+const FOLDER_IN_SENTENCE = 'inline-block max-w-full break-words font-mono';
+const FOLDER_IN_HEAD = 'text-terminal font-[var(--font-weight-emphasis)]';
 
-/** What the places, the lines and the days of Relations are called. */
-export function useRelationWords(words: TicketWords, told: OutsideScopeTold | null) {
+/** What the places and the lines between them are called, in Tickets and beside the map; `placeName` names a place as the screen does. */
+export function useRelationWords(placeName: (place: PartPlace) => string, told: OutsideScopeTold | null) {
   const t = useTranslations('tickets.relations');
   const standings = useTranslations('tickets.standing');
   const format = useFormatter();
   const nameOf = (place: PartPlace): PlaceNamed => {
-    const name = words.place(place);
+    const name = placeName(place);
     return place.kind === 'folder' && place.folder !== '' ? { text: `${name}/`, isPath: true } : { text: name, isPath: false };
   };
   const shortNames = useMemo(() => foldersApart(foldersInRows(told)), [told]);
@@ -60,11 +62,11 @@ export function useRelationWords(words: TicketWords, told: OutsideScopeTold | nu
     /** The same in a list, after the number its row shows. */
     saidOfRow: (line: ListedLine): string => [line.number === null ? said(line) : `${line.number}. ${said(line)}`, workSaid(line)].filter(Boolean).join('. '),
     /** The same with its folders in their own letters. */
-    saidRich: (line: ScopeLine): ReactNode => {
+    saidRich: (line: ScopeLine, folderClassName = FOLDER_IN_HEAD): ReactNode => {
       const drawn = (place: PartPlace) => {
         const { isPath } = nameOf(place);
         return function InSentence(chunks: ReactNode) {
-          return isPath ? <span className={FOLDER_IN_SENTENCE}>{chunks}</span> : chunks;
+          return isPath ? <span className={cn(FOLDER_IN_SENTENCE, folderClassName)}>{chunks}</span> : chunks;
         };
       };
       return t.rich('said', { ...values(line), from: drawn(line.from), to: drawn(line.to) });

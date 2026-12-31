@@ -315,6 +315,7 @@ fn planted_merged(count: usize, map: &Path, notes: &[String], folders: &[String]
         played.cache = Some(cache);
         played.background = Background::Runs;
     });
+    shop.git("shop", &["read-tree", "HEAD"]);
     let main = shop.git("shop", &["rev-list", "--first-parent", "HEAD"]);
     let main: Vec<&str> = main.lines().collect();
     let pairs = (1..10).flat_map(|step| main.iter().zip(main.iter().skip(step)));

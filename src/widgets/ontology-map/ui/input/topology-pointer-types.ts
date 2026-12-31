@@ -14,6 +14,7 @@ import type { DomeRuntime } from "../../model/dome-view/runtime";
 import type { WorldOffset } from "@/shared/lib/map-canvas/pointer/node-drag";
 import type { PointerMachineState } from "@/shared/lib/map-canvas/pointer/pointer-state-machine";
 import type { PinchWheelStream } from "@/shared/lib/map-canvas/pointer/wheel";
+import type { MapLensLine } from "../frame-draw/lens/lines/line-set";
 import type { TopologyWorld, WorldEdge } from "../world/topology-world";
 
 /** A drawn thing, in client coordinates, that a pointer-anchored card should not cover. */
@@ -117,6 +118,10 @@ export interface PointerHandlerRefs {
   onFlyToNode?: (slug: string) => void;
   /** A click at a point with no node hit that is close to an edge. */
   onSelectEdge?: (edge: { sourceId: string; targetId: string; relationType: string; declaredBySlug: string | null }) => void;
+  /** A press on a line the lens drew, or on its number. */
+  onLensLinePress?: (line: MapLensLine) => void;
+  /** The pointer came to a line the lens drew, or left it (null). */
+  onLensLinePoint?: (line: MapLensLine | null) => void;
   /**
    * Edge hover card: fires when an idle move lands near an edge (only on identity change) and null on
    * leaving. The draw pass's hover ink emphasis reads the same ref.

@@ -24,6 +24,8 @@ const EVERYWHERE: usize = 5;
 /// Where one in this many has no scope to compare with, the rest speak for too few.
 const MOST_WITHOUT_SCOPE: usize = 3;
 pub(crate) const LINES_NAMED: usize = 5;
+/// Nobody reads more, and a few tickets with many places make hundreds of thousands.
+pub(crate) const MOST_WEAKER: usize = 100;
 pub(crate) const TICKETS_SHOWN: usize = 20;
 
 pub(crate) fn is_lately(landed: Moment, now_ms: i64) -> bool {

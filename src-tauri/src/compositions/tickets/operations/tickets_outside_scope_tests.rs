@@ -201,7 +201,9 @@ fn each_state_is_told_by_name() {
     shop.maps(&[]);
     let kind = |shop: &Shop| shop.outside()["standing"]["kind"].take();
     assert_eq!(kind(&shop), "none-merged");
-    shop.begin("shop", &["src/"]);
+    // On a branch without a commit, so it stays open while `change` commits to main.
+    shop.worktree("open");
+    shop.begin("open", &["src/"]);
     let told = shop.outside();
     assert_eq!(told["standing"]["kind"], "none-merged");
     assert_eq!(
@@ -233,11 +235,11 @@ fn each_state_is_told_by_name() {
         { "number": "T-4", "title": "Work 4", "meantFor": [], "wentTo": [
             { "place": folder("api/webhooks"), "isOutside": false, "files": 1 },
             { "place": folder("src/pay"), "isOutside": false, "files": 1 },
-        ], "placesOutside": 0 },
+        ], "placesOutside": 0, "filesUntold": 0 },
         { "number": "T-3", "title": "Work 3", "meantFor": [folder("src/pay")], "wentTo": [
             { "place": folder("api/webhooks"), "isOutside": true, "files": 1 },
             { "place": folder("src/pay"), "isOutside": false, "files": 1 },
-        ], "placesOutside": 1 },
+        ], "placesOutside": 1, "filesUntold": 0 },
     ]);
     let mut told = shop.outside();
     for ticket in told["standing"]["tickets"].as_array_mut().unwrap() {
@@ -335,13 +337,13 @@ fn no_line_leads_to_the_top_or_to_a_folder_its_own_part_lies_in() {
         ("capabilities/till", "path: code/till/a.ts"),
     ]);
     // Eight tickets leave, each for a folder of its own: only the one above all of those gathers them.
-    let leave = |scope: &str, beside: &str| {
+    let leave = |scope: &str, own: &str, beside: &str| {
         for number in 1..=10 {
             let (scope, file) = match number {
                 1..=8 => (scope, format!("{beside}zone{number}/a.ts")),
                 _ => ("lib/", "lib/names.ts".to_string()),
             };
-            let change = shop.change(&[&file]);
+            let change = shop.change(&[&file, own]);
             let merged = Merged {
                 scope: &[scope],
                 change: &change,
@@ -351,11 +353,11 @@ fn no_line_leads_to_the_top_or_to_a_folder_its_own_part_lies_in() {
             shop.merged(number, &merged);
         }
     };
-    leave("code/desk/", "code/");
+    leave("code/desk/", "code/desk/a.ts", "code/");
     assert_eq!(shop.outside()["standing"]["kind"], "no-line");
     let eight = shop.of_line(&folder("code/desk"), &folder("code"), 0);
     assert_eq!(eight["changed"], 8);
-    leave("capabilities/till", "");
+    leave("capabilities/till", "code/till/a.ts", "");
     assert_eq!(shop.outside()["standing"]["kind"], "no-line");
     let eight = shop.of_line(&concept("capabilities/till"), &folder(""), 0);
     assert_eq!(eight["changed"], 8);
@@ -435,4 +437,224 @@ fn a_ticket_none_of_whose_places_could_be_kept_has_no_scope_and_left_none() {
     assert_eq!(told["basis"]["withoutScope"], 8);
     assert_eq!(told["basis"]["compared"], 0);
     assert_eq!(told["standing"]["kind"], "too-many-without-scope");
+}
+
+/// Ten tickets for `scope`, each of which changed `files` alone, and sixty elsewhere.
+fn ten_for(shop: &Shop, scope: &str, files: &[&str]) {
+    let (change, elsewhere) = (shop.change(files), shop.change(&["lib/names.ts"]));
+    for number in 1..=70 {
+        let (scope, change) = match number {
+            1..=10 => (scope, &change),
+            _ => ("lib/", &elsewhere),
+        };
+        let merged = Merged {
+            scope: &[scope],
+            change,
+            days: 1,
+            uids: &[],
+        };
+        shop.merged(number, &merged);
+    }
+}
+
+fn moves(shop: &Shop, from: &str, to: &str) {
+    let folder = shop.at("shop").join(to);
+    std::fs::create_dir_all(folder.parent().unwrap()).unwrap();
+    shop.git("shop", &["mv", from, to]);
+}
+
+#[test]
+fn a_module_that_moved_since_makes_no_line_to_where_it_was() {
+    let shop = Shop::with_background();
+    ten_for(&shop, "capabilities/pay", &["src/pay/till.ts"]);
+    shop.maps(&[("capabilities/pay", CITES_PAY)]);
+    let told = shop.outside();
+    assert_eq!(told["standing"], json!({ "kind": "no-line" }));
+    moves(&shop, "src/pay/till.ts", "src/billing/till.ts");
+    let pay = ("capabilities/pay", "path: src/billing/till.ts");
+    // Another one that has the folder now has not the file that was there.
+    let other = ("capabilities/other", "path: src/pay/other.ts");
+    shop.write("shop", "src/pay/other.ts", "");
+    for map in [&[pay][..], &[pay, other]] {
+        shop.maps(map);
+        let told = shop.outside();
+        assert_eq!(told["standing"], json!({ "kind": "no-line" }), "{told}");
+        let part = json!({ "place": concept("capabilities/pay"), "tickets": 10, "lines": 0 });
+        assert_eq!(told["parts"][1], part);
+        for to in [folder("src/pay"), concept("capabilities/other")] {
+            let line = shop.of_line(&concept("capabilities/pay"), &to, 0);
+            assert_eq!((&line["changed"], &line["of"]), (&json!(0), &json!(10)));
+        }
+    }
+}
+
+#[test]
+fn a_file_that_is_there_no_more_is_outside_no_folder_either_unless_a_concept_cites_it() {
+    let shop = Shop::with_background();
+    planted(&shop, "src/pay/", &[]);
+    moves(&shop, "api/webhooks/in.ts", "api/hooks/in.ts");
+    shop.maps(&[]);
+    assert_eq!(shop.outside()["standing"], json!({ "kind": "no-line" }));
+    shop.maps(&[("capabilities/hooks", "path: api/webhooks/in.ts")]);
+    let hooks = concept("capabilities/hooks");
+    assert_eq!(
+        lines(&shop.outside()),
+        &json!([line(&folder("src/pay"), &hooks, 6, 10)])
+    );
+}
+
+#[test]
+fn a_ticket_shown_alone_says_of_how_many_files_nobody_can_tell() {
+    let shop = Shop::with_background();
+    let change = shop.change(&["src/pay/till.ts", "api/in.ts", "lib/out.ts"]);
+    let merged = Merged {
+        scope: &["src/pay/"],
+        change: &change,
+        days: 1,
+        uids: &[],
+    };
+    shop.merged(1, &merged);
+    moves(&shop, "lib/out.ts", "web/out.ts");
+    let ticket = &shop.outside_on(&Value::Null)["standing"]["tickets"][0];
+    let went = json!([
+        { "place": folder("api"), "isOutside": true, "files": 1 },
+        { "place": folder("src/pay"), "isOutside": false, "files": 1 },
+    ]);
+    assert_eq!(ticket["wentTo"], went);
+    assert_eq!(
+        (&ticket["placesOutside"], &ticket["filesUntold"]),
+        (&json!(1), &json!(1))
+    );
+}
+
+#[test]
+fn a_folder_with_a_dot_in_its_name_is_a_folder_without_a_slash_too() {
+    let shop = Shop::with_background();
+    for scope in ["src/Shop.Pay", ".github"] {
+        ten_for(&shop, scope, &[&format!("{scope}/till.ts")]);
+        let told = shop.outside();
+        assert_eq!(told["parts"][1]["place"], folder(scope), "{told}");
+    }
+    // A file is one still, and has the place of its folder.
+    ten_for(&shop, "src/Shop.Pay/till.ts", &["src/Shop.Pay/till.ts"]);
+    assert_eq!(shop.outside()["parts"][1]["place"], folder("src/Shop.Pay"));
+}
+
+/// The map of today over a change that was made on another one.
+#[test]
+fn a_map_that_changed_since_makes_no_line_of_an_old_change() {
+    let pay = |path: &str| ("capabilities/pay", format!("path: {path}"));
+    let refunds = |path: &str| ("capabilities/refunds", format!("path: {path}"));
+    let till = "src/pay/till.ts";
+    let after = |scope: &str, files: &[&str], now: &[(&str, String)]| {
+        let shop = Shop::with_background();
+        ten_for(&shop, scope, files);
+        let now: Vec<(&str, &str)> = now.iter().map(|(slug, more)| (*slug, &**more)).collect();
+        shop.maps(&now);
+        shop.outside()["standing"]["kind"].take()
+    };
+    let for_pay = |files: &[&str], now: &[(&str, String)]| after("capabilities/pay", files, now);
+    let ways = [
+        ("deleted", for_pay(&[till], &[])),
+        ("gained a path", for_pay(&[till], &[pay("src/pay/")])),
+        ("lost its path", for_pay(&[till], &[pay("src/other/a.ts")])),
+        (
+            "split within its folder",
+            for_pay(&[till], &[pay("src/pay/a.ts"), refunds(till)]),
+        ),
+        (
+            "split away",
+            for_pay(&[till], &[pay("src/other/a.ts"), refunds(till)]),
+        ),
+        (
+            "its folder became a concept",
+            after("src/pay/", &[till], &[refunds(till)]),
+        ),
+    ];
+    for (how, standing) in ways {
+        assert_eq!(standing, "no-line", "{how}");
+    }
+    // What it still has says where the ticket was meant to be, and the rest is told by the map of today.
+    let both = for_pay(
+        &[till, "src/refunds/a.ts"],
+        &[pay(till), refunds("src/refunds/a.ts")],
+    );
+    assert_eq!(both, "lines");
+}
+
+#[test]
+fn a_file_whose_name_changed_its_case_is_not_the_one_it_was() {
+    let shop = Shop::with_background();
+    ten_for(&shop, "src/pay/", &["src/pay/till.ts", "src/Refunds/a.ts"]);
+    let to = json!([line(&folder("src/pay"), &folder("src/Refunds"), 10, 10)]);
+    assert_eq!(lines(&shop.outside_on(&Value::Null)), &to);
+    let id = shop.git("shop", &["rev-parse", "HEAD~1:src/Refunds/a.ts"]);
+    shop.git(
+        "shop",
+        &["update-index", "--force-remove", "src/Refunds/a.ts"],
+    );
+    let entry = format!("100644,{id},src/refunds/a.ts");
+    shop.git("shop", &["update-index", "--add", "--cacheinfo", &entry]);
+    let told = shop.outside_on(&Value::Null);
+    assert_eq!(told["standing"], json!({ "kind": "no-line" }));
+}
+
+#[test]
+fn a_few_tickets_with_many_places_give_a_hundred_weaker_lines_and_the_count_of_the_rest() {
+    let shop = Shop::with_background();
+    let scope: Vec<String> = (0..40).map(|at| format!("app/m{at}/")).collect();
+    let files: Vec<String> = (0..30).map(|at| format!("lib/n{at}/a.ts")).collect();
+    let (scope, files): (Vec<&str>, Vec<&str>) = (
+        scope.iter().map(String::as_str).collect(),
+        files.iter().map(String::as_str).collect(),
+    );
+    let (change, elsewhere) = (shop.change(&files), shop.change(&["web/a.ts"]));
+    let plant = |numbers: std::ops::RangeInclusive<usize>, scope: &[&str], change: &Change| {
+        for number in numbers {
+            let merged = Merged {
+                scope,
+                change,
+                days: 1,
+                uids: &[],
+            };
+            shop.merged(number, &merged);
+        }
+    };
+    plant(1..=8, &scope, &change);
+    plant(9..=60, &["web/"], &elsewhere);
+    let told = shop.outside();
+    let standing = &told["standing"];
+    let count = |of: &str| standing[of].as_array().unwrap().len();
+    assert_eq!((count("lines"), count("weaker")), (5, 100));
+    assert_eq!(standing["beyond"], 40 * 30 - 105);
+    // What a part says is of the lines that are there to see.
+    let parts = told["parts"].as_array().unwrap().iter();
+    let of_parts: u64 = parts.map(|part| part["lines"].as_u64().unwrap()).sum();
+    assert_eq!(of_parts, 2 * 105);
+    // The weakest of all has a ticket, and is told of besides.
+    let settler = shop.file_of_ticket(9);
+    let text = std::fs::read_to_string(&settler).unwrap();
+    let mends = "mends:\n  - app/m9/\n  - lib/n9/\n---\n# Work";
+    std::fs::write(settler, text.replacen("---\n# Work", mends, 1)).unwrap();
+    let standing = shop.outside()["standing"].take();
+    let weaker = standing["weaker"].as_array().unwrap();
+    assert_eq!(weaker.len(), 101);
+    assert_eq!(weaker[100]["work"]["ticket"], "T-9");
+    assert_eq!(standing["beyond"], 40 * 30 - 106);
+    // One place more, and nobody meant it as a scope.
+    let more: Vec<&str> = scope.iter().copied().chain(["app/more/"]).collect();
+    plant(61..=61, &more, &change);
+    assert_eq!(shop.outside()["basis"]["withoutScope"], 1);
+}
+
+#[test]
+fn a_ticket_one_of_whose_places_cannot_be_read_is_without_a_scope() {
+    let shop = Shop::with_background();
+    planted(&shop, "src/pay/", &[]);
+    for number in 1..=10 {
+        let number = work_tickets::TicketNumber::new(number).unwrap();
+        shop.edit(number, |text| text.replace("src/pay/", "../beside"));
+    }
+    let told = shop.outside();
+    assert_eq!(told["basis"]["withoutScope"], 10, "{told}");
 }

@@ -269,7 +269,12 @@ wentTo: Array<WentTo> | null,
 /**
  * All the places outside its scope, those beyond the 20 too.
  */
-placesOutside: Count, };
+placesOutside: Count,
+/**
+ * The files that `wentTo` leaves out, as nobody can tell whether they lay outside its scope then: they are
+ * there no more and no concept has them, or the ticket changed nothing of the concept it was meant for.
+ */
+filesUntold: Count, };
 
 /**
  * A moment, told as RFC 3339 in UTC to the millisecond, `2026-12-24T07:13:54.567Z`; its field ends
@@ -338,7 +343,7 @@ export type Part = { place: PartPlace,
  */
 tickets: Count,
 /**
- * The lines from it or to it, the weaker ones included.
+ * The told lines from it or to it, the weaker ones included.
  */
 lines: Count, };
 
@@ -421,8 +426,13 @@ tickets: Array<MergedTicket>, } | { "kind": "no-line" } | { "kind": "lines",
 lines: Array<ScopeLine>,
 /**
  * Those that pass the same limits after them, in the same order.
+ * At most a hundred.
  */
-weaker: Array<ScopeLine>, };
+weaker: Array<ScopeLine>,
+/**
+ * How many pass them after those, and are not told.
+ */
+beyond: Count, };
 
 /**
  * How Work's session list is asked for the agents of a ticket. The list tells no worktree of a repository

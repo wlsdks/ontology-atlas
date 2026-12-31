@@ -51,6 +51,19 @@ impl Changed {
     }
 }
 
+/// The names alone, of a repository of a few million files.
+const MOST_NAMES: usize = 512 * 1024 * 1024;
+
+/// Every file the index of the worktree at `top` has, from its top.
+pub(super) fn files_followed(top: &Path) -> Option<Vec<String>> {
+    let args = ["ls-files", "-z"].map(ToString::to_string);
+    let mut invocation = GitInvocation::new(top, &args);
+    invocation.max_output = MOST_NAMES;
+    let output = run_git(invocation).ok()?;
+    let names = output.success().then(|| output.stdout_text())?;
+    Some(names.split_terminator('\0').map(str::to_string).collect())
+}
+
 /// The files that differ between the two commits. `None` where Git does not have one of them any more.
 pub(super) fn committed(folder: &Path, base: &str, commit: &str) -> Option<Vec<Changed>> {
     let args = [

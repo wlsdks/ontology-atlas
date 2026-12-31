@@ -324,7 +324,7 @@ const KNOCKOUT_AIR_PX = 2;
  * Clips the lines that follow to the canvas less every name standing at nearly full ink, so a line
  * passes under a name as a gap, never through its words. O(names).
  */
-function clipOutNames(ctx: CanvasRenderingContext2D, names: readonly Name[], namePadPx: number): void {
+export function clipOutNames(ctx: CanvasRenderingContext2D, names: readonly Name[], namePadPx: number): void {
   const inset = namePadPx - KNOCKOUT_AIR_PX;
   let any = false;
   for (let nIndex = 0; nIndex < names.length; nIndex += 1) {

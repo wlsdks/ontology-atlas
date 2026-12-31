@@ -51,6 +51,13 @@ pub(crate) fn kept_as_read(ticket: &Ticket, mention: Mention, places: &[Scope]) 
     meant
 }
 
+/// Each place `ticket` was first meant for, or none where one of them cannot be kept or read.
+pub(crate) fn whole_scope(ticket: &Ticket) -> Vec<Meant> {
+    let scope = kept_as_read(ticket, Mention::Plan, &ticket.may_change);
+    let is_whole = !ticket.has_unread_place && scope.len() == ticket.may_change.len();
+    if is_whole { scope } else { Vec::new() }
+}
+
 /// `None` where one of them is no place, which only a damaged file holds.
 pub(crate) fn places(kept: &[String]) -> Option<Vec<Meant>> {
     kept.iter().map(|text| place(text)).collect()

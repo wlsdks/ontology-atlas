@@ -149,6 +149,15 @@ impl Grants {
     }
 }
 
+/// Whether the list and the `choices` in picked folders let the next launch read `code`. A folder taken off
+/// them stays granted until Atlas quits. True where nobody can tell.
+pub fn is_listed(code: &Path, choices: Option<Vec<Chosen>>) -> bool {
+    let (Ok(recorded), Some(_)) = (recorded(), &choices) else {
+        return true;
+    };
+    Grants { recorded, choices }.lets_read(code, &mut Repositories::default())
+}
+
 /// Each folder that is asked about, read once.
 struct Folders {
     rows: HashMap<String, ListedFolder>,

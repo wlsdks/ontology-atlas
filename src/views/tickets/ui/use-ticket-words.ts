@@ -1,9 +1,8 @@
-import { useMemo } from 'react';
-import { useFormatter, useLocale, useTranslations } from 'use-intl';
+import { useFormatter, useTranslations } from 'use-intl';
 
-import { useLocalVaultState } from '@/entities/vault-session';
+import { useConceptTitles } from '@/entities/vault-session';
 import type { PlaceOf, TicketPlace } from '@/shared/contract/tickets';
-import { resolveLocaleDisplayName } from '@/shared/lib/locale-text/locale-display-name';
+import { titleOfSlug } from '@/shared/lib/tickets/relations/title-of-slug';
 
 import type { TicketGroup } from '../model/ticket-groups';
 
@@ -28,11 +27,8 @@ export function useTicketWords(nowMs: number) {
     yesterday.setDate(yesterday.getDate() - 1);
     return dayOf(atMs) === dayOf(yesterday.getTime()) ? t('yesterday', { time }) : t('onDay', { day: format.dateTime(atMs, { month: 'short', day: 'numeric' }), time });
   };
-  const locale = useLocale();
-  const { manifest } = useLocalVaultState('manifest');
-  const titles = useMemo(() => new Map(manifest?.docs.map(({ slug, title, frontmatter }) => [slug, resolveLocaleDisplayName(frontmatter, locale, title)])), [manifest, locale]);
-  /** A ticket names a concept by its slug, and one the map does not have is called by the end of it. */
-  const conceptAt = (slug: string, title = slug.slice(slug.lastIndexOf('/') + 1)) => titles.get(slug) ?? title;
+  const titles = useConceptTitles();
+  const conceptAt = (slug: string, title?: string) => titleOfSlug(titles, slug, title);
   /** At least a minute: a ticket does not count seconds. */
   const span = (moment: string) => {
     const ms = Math.max(MINUTE_MS, nowMs - Date.parse(moment));

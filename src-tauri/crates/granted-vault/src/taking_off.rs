@@ -12,18 +12,30 @@ use crate::{chosen_projects, last_place, removal, scope, undo_store};
 pub struct KeptOfFolders {
     pub forget_improve_history: fn(&Path) -> std::io::Result<()>,
     pub forget_workaround_weeks: fn(&tauri::AppHandle, &Path),
-    pub forget_ticket_ties: fn(&tauri::AppHandle, &Path),
+    pub forget_ticket_ties: fn(&tauri::AppHandle, &Leaving),
+    pub clear_ticket_ties: fn(&tauri::AppHandle),
     /// The search index of one folder, by the real path its commands knew it by.
     pub delete_search_index: fn(&Path) -> Result<(), String>,
     pub clear_kept_indexes: fn(&tauri::AppHandle),
     pub chosen_projects: fn(&tauri::AppHandle) -> folder_projects::Desk,
 }
 
+/// A folder that leaves the list, and what stays on it.
+#[derive(Debug, Clone, Copy)]
+pub struct Leaving<'a> {
+    pub root: &'a Path,
+    /// The code folders its map reads.
+    pub code: &'a [PathBuf],
+    /// Each folder still listed, and the code folders their maps read.
+    pub staying: &'a [PathBuf],
+}
+
 /// How a refusal begins where no list grants the folder.
 pub(super) const PERMISSION_NOT_FOUND: &str = "folder-permission-not-found";
 
 /// A folder taken off the app's folder list, which keeps `staying_root_paths`: its index, its agent
-/// undo store, its workaround weeks, what its tickets changed and the Harness Improve history of the repositories at it are deleted at once,
+/// undo store, its workaround weeks, what the tickets of its repositories changed where nothing listed lies in
+/// one, and the Harness Improve history of the repositories at it are deleted at once,
 /// whichever build of Atlas wrote them, as the person asked for it; its last place on the map, in
 /// this build's file. The grants go that `vault_removals_told` said. Of a folder no list grants only
 /// the undo store goes (`folder-permission-not-found`). When a staying path is the same folder,
@@ -31,7 +43,7 @@ pub(super) const PERMISSION_NOT_FOUND: &str = "folder-permission-not-found";
 /// (`folder-list-not-saved`) or is a newer Atlas's (`folder-list-newer`). The folder stays on the list
 /// when what Atlas keeps of it could not be deleted (`folder-traces-not-deleted`); its index alone
 /// does not hold it there, as one left behind goes after two weeks. Without `root_path`, every grant
-/// goes that a record holds, a row or none, and every undo store. A picked folder of several projects
+/// goes that a record holds, a row or none, every undo store and what tickets changed. A picked folder of several projects
 /// takes those opened from it (`crate::chosen_projects`).
 #[tauri::command]
 pub async fn vault_index_forget(
@@ -44,16 +56,17 @@ pub async fn vault_index_forget(
         forget_improve_history,
         forget_workaround_weeks,
         forget_ticket_ties,
+        clear_ticket_ties,
         delete_search_index,
         clear_kept_indexes,
         chosen_projects,
     } = *kept;
     let chosen = chosen_projects(&app);
     let handle = app.clone();
-    let forget_history = move |root: &Path| {
-        let root = &confined_files::verbatim::as_once_canonical(root);
+    let forget_history = move |leaving: &Leaving| {
+        let root = &confined_files::verbatim::as_once_canonical(leaving.root);
         forget_workaround_weeks(&handle, root);
-        forget_ticket_ties(&handle, root);
+        forget_ticket_ties(&handle, leaving);
         forget_improve_history(root)
     };
     run_blocking(move || {
@@ -65,7 +78,7 @@ pub async fn vault_index_forget(
                 forget_history,
                 delete_search_index,
             ),
-            None => chosen_projects::forget_everything(&chosen),
+            None => chosen_projects::forget_everything(&chosen, || clear_ticket_ties(&app)),
         };
         // After the grants: until then a page may ask about the folder and have one made.
         clear_kept_indexes(&app);
@@ -79,12 +92,14 @@ fn not_deleted(why: String) -> String {
     atlas_contract::coded_error::coded("folder-traces-not-deleted", why)
 }
 
-pub(super) fn forget_every_grant() -> Result<(), String> {
+/// `once_empty` runs when no record grants anything any more.
+pub(super) fn forget_every_grant(once_empty: impl FnOnce()) -> Result<(), String> {
     let marks = undo_store::mark_every();
     if let Err(why) = grants::removal::forget_everything() {
         undo_store::unmark_every(marks);
         return Err(why);
     }
+    once_empty();
     undo_store::forget_every().map_err(not_deleted)
 }
 
@@ -143,7 +158,7 @@ pub(super) fn forget_folder(
     root_path: &str,
     staying: &Staying,
     known: Known,
-    forget_history: impl FnOnce(&Path) -> std::io::Result<()>,
+    forget_history: impl FnOnce(&Leaving) -> std::io::Result<()>,
     delete_index: impl FnOnce(&Path) -> Result<(), String>,
 ) -> Result<(), String> {
     let named = PathBuf::from(root_path);
@@ -157,7 +172,7 @@ pub(super) fn forget_folder(
         Known::ByItsChoice => removal::chosen_folder(&named, ListedBy::RowOfChoices),
     };
     let is_another_there = known != Known::ByItsGrant && removal::leads_elsewhere(&named);
-    let root = folder.place.clone();
+    let (root, code) = (folder.place.clone(), folder.code.likely().to_vec());
     let staying = staying.listed();
     let is_granted = is_granted_now(&named);
     // Another row lists the same folder by another name: only this row goes.
@@ -198,7 +213,16 @@ pub(super) fn forget_folder(
     .inspect_err(|_| unmark())?;
     let is_listed = change.is_known || is_granted || known == Known::Chosen;
     let deleted = if is_listed {
-        delete_traces(&root, forget_history)
+        let stays = staying.iter().flat_map(|folder| {
+            let code = folder.code.likely().iter();
+            std::iter::once(&folder.place).chain(code).cloned()
+        });
+        let leaving = Leaving {
+            root: &root,
+            code: &code,
+            staying: &stays.collect::<Vec<_>>(),
+        };
+        delete_traces(&leaving, forget_history)
     } else {
         // The person agreed to delete the undo copies, and a list that lost the folder is no reason
         // to keep them.
@@ -230,11 +254,11 @@ pub(super) fn forget_folder(
 /// The Improve history first: it is refused, with nothing deleted, while the file that says whose a
 /// history is cannot be read, and the folder then keeps its undo copies too.
 fn delete_traces(
-    root: &Path,
-    forget_history: impl FnOnce(&Path) -> std::io::Result<()>,
+    leaving: &Leaving,
+    forget_history: impl FnOnce(&Leaving) -> std::io::Result<()>,
 ) -> Result<(), String> {
-    forget_history(root).map_err(|error| error.to_string())?;
-    undo_store::forget(root)
+    forget_history(leaving).map_err(|error| error.to_string())?;
+    undo_store::forget(leaving.root)
 }
 
 fn is_spelled_plainly(root: &Path) -> bool {
@@ -735,7 +759,8 @@ mod tests {
         let store = records.join("granted-vault-roots.json");
         let _launch = launch_from(&records);
         let steps = std::cell::RefCell::new(Vec::new());
-        let forget_history = |root: &Path| {
+        let forget_history = |leaving: &Leaving| {
+            let root = leaving.root;
             assert_eq!(std::fs::read(&store).unwrap(), b"[]", "the list first");
             assert_eq!(undo_store::mark_taken_off(root), Ok(false), "and marked");
             assert!(undo.exists());
@@ -776,6 +801,11 @@ mod tests {
         let undo = crate::undo_store::test_store_folder(&stores, &real);
         std::fs::create_dir_all(&undo).unwrap();
 
+        let real = Leaving {
+            root: &real,
+            code: &[],
+            staying: &[],
+        };
         delete_traces(&real, |_| Err(std::io::ErrorKind::PermissionDenied.into())).unwrap_err();
         assert!(undo.exists());
 

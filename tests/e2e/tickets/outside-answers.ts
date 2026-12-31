@@ -48,7 +48,7 @@ export const told = (nowMs: number, standing: Told["standing"], patch: Partial<O
 
 const MORE = { "product-registration": 29, "stock-receiving": 14, "faq": 5, "inquiry": 1, "src/mail/": 3 };
 
-const merged = (nowMs: number, number: number, title: string, days: number, meantFor: PartPlace[], wentTo: MergedTicket["wentTo"], placesOutside = wentTo?.filter(({ isOutside }) => isOutside).length ?? 0): MergedTicket => ({ number: `T-${number}`, title, landedAt: daysAgo(nowMs, days), meantFor, wentTo, placesOutside });
+const merged = (nowMs: number, number: number, title: string, days: number, meantFor: PartPlace[], wentTo: MergedTicket["wentTo"], placesOutside = wentTo?.filter(({ isOutside }) => isOutside).length ?? 0): MergedTicket => ({ number: `T-${number}`, title, landedAt: daysAgo(nowMs, days), meantFor, wentTo, placesOutside, filesUntold: 0 });
 const outside = (place: PartPlace, files = 1) => ({ place, isOutside: true, files });
 const inside = (place: PartPlace, files = 1) => ({ place, isOutside: false, files });
 
@@ -62,7 +62,7 @@ export const settledLines = (nowMs: number, row: TicketRow): Told => {
   const [first, second, third, fourth, fifth] = LINES as [ScopeLine, ScopeLine, ScopeLine, ScopeLine, ScopeLine];
   const lines = [first, { ...second, work: { kind: "on-it", row } as const }, { ...third, work: since(1, 5) }, { ...fourth, work: since(0, 0) }, { ...fifth, work: since(3, 9) }];
   const calmer = [line(concept("refund"), folder("src/integrations/payment-providers/settlement-documents"), 20, 54, since(1, 20)), line(concept("faq"), concept("customer-messaging"), 6, 19, since(2, 9))];
-  return told(nowMs, { kind: "lines", lines, weaker: [] }, { calmer, parts: partsOf(lines, MORE) });
+  return told(nowMs, { kind: "lines", lines, weaker: [], beyond: 0 }, { calmer, parts: partsOf(lines, MORE) });
 };
 
 /** Every answer by its name. */
@@ -75,7 +75,7 @@ export function outsideAnswers(nowMs: number) {
     merged(nowMs, 16, "Tidy the names in the export", 3, [], [inside(folder("scripts/exports"), 4), inside(folder("src/orders"), 2)], 0),
   ] }, { parts: partsOf([], { "order-cancel": 4, cart: 2, "points-redemption": 1 }), basis: { merged: 5, compared: 3, withoutScope: 1, notReadable: 1 } });
   return {
-    lines: told(nowMs, { kind: "lines", lines: [...LINES], weaker: [...WEAKER] }, { parts: partsOf([...LINES, ...WEAKER], MORE) }),
+    lines: told(nowMs, { kind: "lines", lines: [...LINES], weaker: [...WEAKER], beyond: 0 }, { parts: partsOf([...LINES, ...WEAKER], MORE) }),
     few,
     "no-line": told(nowMs, { kind: "no-line" }, { parts: partsOf([], { cart: 62, checkout: 8, "coupon-redeem": 24, ...MORE }) }),
     "too-many-without-scope": told(nowMs, { kind: "too-many-without-scope" }, { parts: partsOf([], { cart: 62, checkout: 8, "coupon-redeem": 24, ...MORE }), basis: { merged: 420, compared: 208, withoutScope: 200 } }),
@@ -84,7 +84,7 @@ export function outsideAnswers(nowMs: number) {
     reading: { kind: "reading", progress: { read: 1_200, of: 30_000 } } as const,
     "reading-git": { kind: "reading", progress: { read: 30_000, of: 30_000 } } as const,
     unread: { kind: "unread", why: "unreadable" } as const,
-    "no-map": told(nowMs, { kind: "lines", lines: [line(folder("src/orders/cancel/server"), folder("src/integrations/payment-providers/settlement"), 8, 11)], weaker: [] }, {
+    "no-map": told(nowMs, { kind: "lines", lines: [line(folder("src/orders/cancel/server"), folder("src/integrations/payment-providers/settlement"), 8, 11)], weaker: [], beyond: 0 }, {
       parts: partsOf([line(folder("src/orders/cancel/server"), folder("src/integrations/payment-providers/settlement"), 8, 11)], { "src/checkout/": 9, "src/stock/": 7 }), map: "not-asked", isKept: false, basis: { merged: 58, compared: 39, withoutScope: 4, needsMap: 12, notReadable: 3 },
     }),
   } satisfies Record<string, TicketsOutsideScopeOutput>;

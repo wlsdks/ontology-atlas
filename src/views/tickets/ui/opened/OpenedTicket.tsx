@@ -7,7 +7,7 @@ import { buttonVariants } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 
 import type { Question } from '../../model/task-asks';
-import { isWorkedOn } from '../../model/ticket-groups';
+import { isWorkedOn } from '@/shared/lib/tickets/ticket-standing';
 import type { StepOfTicket } from '../../model/steps-of-ticket';
 import { filesOf } from '../../model/ticket-parts';
 import type { TicketsRead } from '../../model/use-is-there';

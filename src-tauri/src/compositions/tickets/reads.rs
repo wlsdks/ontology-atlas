@@ -37,7 +37,10 @@ type FindTasks = dyn Fn(&Path) -> Vec<(TaskId, PathBuf)> + Send + Sync;
 
 /// What the tickets ask of the rest of the app.
 pub(crate) struct Needs {
+    /// It stays true of a folder taken off the app's list until Atlas quits.
     pub(crate) is_granted: fn(&Path) -> bool,
+    /// Whether the app's list still has a folder by which it may be read.
+    pub(crate) is_listed: Box<dyn Fn(&Path) -> bool + Send + Sync>,
     pub(crate) belongings: Box<FindBelongings>,
     pub(crate) names: Box<FindNames>,
     /// The agents in the worktrees of the repository. `None` where this computer does not tell. It may take
@@ -117,6 +120,48 @@ impl Reads {
             Arc::clone(one.or_default())
         };
         Ok(Asked { store, repository })
+    }
+
+    /// Deletes what was kept of the tickets of the repositories that `left`, taken off the app's list, lies in:
+    /// of each in which nothing of `staying` lies, by another worktree of it either.
+    pub(crate) fn forget<'a>(&self, left: impl Iterator<Item = &'a Path>, staying: &[PathBuf]) {
+        let Some(cache) = (self.needs.cache)() else {
+            return;
+        };
+        let still: Vec<TicketStore> = (staying.iter())
+            .filter_map(|folder| TicketStore::of(folder).ok())
+            .collect();
+        for root in left {
+            let store = TicketStore::of(root).ok();
+            let holds = |folder: &PathBuf| {
+                let top = store.as_ref().map(TicketStore::top);
+                top.is_some_and(|top| confined_files::is_within(folder, top))
+            };
+            // Of a folder that is gone, its own Git folder.
+            let shared = store
+                .as_ref()
+                .map_or_else(|| root.join(".git"), |store| store.shared().to_path_buf());
+            if still.iter().any(|other| other.shared() == shared) || staying.iter().any(holds) {
+                continue;
+            }
+            if let Some(repository) = locked(&self.repositories).get(&shared) {
+                repository.ties.leaves();
+            }
+            if let Err(error) = ticket_ties::forget(&cache, &shared) {
+                log::warn!("what was read of a repository's tickets was not deleted: {error}");
+            }
+        }
+    }
+
+    /// [`Self::forget`] of every repository there is.
+    pub(crate) fn forget_all(&self) {
+        for repository in locked(&self.repositories).values() {
+            repository.ties.leaves();
+        }
+        let deleted = (self.needs.cache)().map(|cache| ticket_ties::forget_all(&cache));
+        if let Some(Err(error)) = deleted {
+            log::warn!("what was read of the tickets was not deleted: {error}");
+        }
     }
 
     /// Has the background look where something moved; it answers at once.

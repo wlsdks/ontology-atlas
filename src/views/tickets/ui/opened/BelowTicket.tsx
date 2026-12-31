@@ -9,11 +9,11 @@ import { Button } from '@/shared/ui';
 import { TextPress } from '@/shared/ui/controls/text-press';
 
 import { leftLines, type OpenLeft } from '../../model/left-lines';
-import { lineKeyOf } from '../../model/relations/place-key';
+import { lineKeyOf } from '@/shared/lib/tickets/relations/place-key';
 import { useFollowTicket } from '../../model/use-follow-ticket';
 import { useIsThere, type TicketsRead } from '../../model/use-is-there';
 import { ByAgent } from '../TicketMarks';
-import { useRelationWords } from '../relations/use-relation-words';
+import { useRelationWords } from '@/shared/lib/tickets/relations/use-relation-words';
 import type { TicketWords } from '../use-ticket-words';
 import { LinkedTickets } from './LinkedTickets';
 import { Authored, LINES_AT_FIRST, Part, Rest, RULE, TERTIARY } from './TicketPart';
@@ -160,7 +160,7 @@ function Why({ ticket: { row, did, decided, found }, words }: { ticket: OpenedTi
 /** The two places other tickets often changed together, which this one is to settle. */
 function Settles({ line, words, onOpen, onSeeLine }: { line: LineEnds; words: TicketWords; onOpen: (number: string) => void; onSeeLine: (line: string) => void }) {
   const t = useTranslations('tickets.settles');
-  const names = useRelationWords(words, null);
+  const names = useRelationWords(words.place, null);
   return (
     <Part id="ticket-settles" title={t('title')}>
       <p data-testid="ticket-settles" className={cn('break-words pb-3 pt-2.75 text-body-lg leading-body-lg', RULE)}>

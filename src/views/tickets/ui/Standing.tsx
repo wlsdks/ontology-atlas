@@ -4,8 +4,8 @@ import { useTranslations } from 'use-intl';
 import type { TicketRow } from '@/shared/contract/tickets';
 import { cn } from '@/shared/lib/cn';
 
-import { endedUnmergedAt } from '../model/ticket-groups';
-import { standingOf, type TicketStanding } from '../model/ticket-standing';
+import { endedUnmergedAt } from '@/shared/lib/tickets/ticket-standing';
+import { standingOf, type TicketStanding } from '@/shared/lib/tickets/ticket-standing';
 import type { TicketWords } from './use-ticket-words';
 
 const WHOLE = 'M2.5 1H5.5a1.5 1.5 0 0 0 3 0H17.5A1.5 1.5 0 0 1 19 2.5v9A1.5 1.5 0 0 1 17.5 13H8.5a1.5 1.5 0 0 0-3 0H2.5A1.5 1.5 0 0 1 1 11.5v-9A1.5 1.5 0 0 1 2.5 1z';

@@ -80,6 +80,35 @@ describe('where work left its scope', () => {
     expect(compared(result.current.last), 'before anything answered').toBe(9);
   });
 
+  it('is not told of another map on the same repository, and stays while the same map moves', async () => {
+    shop(told(9));
+    const { result, rerender } = ask();
+    await pass(0);
+    invoke.mockImplementation(() => new Promise(() => {}));
+    rerender({ map: { ...MAP, revision: 2, look: 1 }, stamp: 's1' });
+    await pass(0);
+    expect(compared(result.current.last)).toBe(9);
+    rerender({ map: { ...MAP, openId: 2 }, stamp: 's1' });
+    expect(result.current.last).toBeNull();
+    rerender({ map: undefined, stamp: 's1' });
+    expect(result.current.last, 'while the next map opens').toBeNull();
+    rerender({ map: null, stamp: 's1' });
+    expect(compared(result.current.last), 'where no map is open').toBe(9);
+  });
+
+  it('of a repository that was left is never told as that of the one after it', async () => {
+    const answers = new Map<string, (answer: TicketsOutsideScopeOutput) => void>();
+    invoke.mockImplementation(invokeOf({ tickets_outside_scope: ({ repositoryPath }) => new Promise<TicketsOutsideScopeOutput>((answer) => answers.set(repositoryPath, answer)) }));
+    const { result, rerender } = renderHook(({ path }) => useTicketsOutsideScope(path, MAP, 's1'), { initialProps: { path: '/shop' } });
+    await pass(0);
+    rerender({ path: '/bakery' });
+    await act(async () => answers.get('/shop')!(told(9)));
+    expect(compared(result.current.last)).toBeUndefined();
+    await pass(1_000);
+    await act(async () => answers.get('/bakery')!(told(4)));
+    expect(compared(result.current.last)).toBe(4);
+  });
+
   it('asks nothing in a hidden window, and what fell due as it comes back', async () => {
     const now = shop(reading(1));
     ask();
@@ -126,6 +155,11 @@ describe('where work left its scope', () => {
     expect(now.maps.at(-1)).toBeNull();
     expect(result.current.last).toMatchObject({ isMapUnread: true, map: null });
     expect(compared(result.current.last)).toBe(4);
+
+    invoke.mockImplementation(invokeOf({ tickets_outside_scope: () => told(6) }));
+    act(() => result.current.askAgain());
+    await pass(0);
+    expect(result.current.last, 'a press asks for the map once more').toMatchObject({ isMapUnread: false, map: { revision: 2 } });
   });
 
   it('asks at once on a press', async () => {

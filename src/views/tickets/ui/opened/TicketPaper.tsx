@@ -7,7 +7,7 @@ import { AuthoredText } from '@/shared/ui/authored-text/authored-text';
 import { PaperTicket } from '@/shared/ui/paper-ticket/paper-ticket';
 
 import { largestFirst } from '../../model/place-size';
-import { endedUnmergedAt, isWorkedOn } from '../../model/ticket-groups';
+import { endedUnmergedAt, isWorkedOn } from '@/shared/lib/tickets/ticket-standing';
 import { filesOf, placeKey, ticketParts, type Condition } from '../../model/ticket-parts';
 import { PlaceRows } from '../PlaceRows';
 import { ByAgent, ResultMark } from '../TicketMarks';
