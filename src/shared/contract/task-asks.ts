@@ -17,6 +17,8 @@ declare module '@/shared/lib/atlas-client/call' {
     talk_left_running: { kind: 'fetch'; input: TalkLeftRunningInput; output: LeftRunning; code: never };
     /** Which models the program of a conversation offers the account it is signed in with. */
     talk_models: { kind: 'fetch'; input: TalkModelsInput; output: TalkModelsOffered; code: 'talk-models-no-folder' | 'talk-models-not-told' };
+    /** What a file holds now that the agent of a started task asks to write anew, or why that is not shown. */
+    task_ask_file: { kind: 'fetch'; input: TaskAskFileInput; output: TaskAskFileOutput; code: never };
     /** Where the conversation of a task without an agent is told, read from its program's own file. */
     task_earlier_talk: { kind: 'fetch'; input: TaskEarlierTalkInput; output: TaskEarlierTalkOutput; code: never };
     /** What came of each started task when its agent last came to rest, in the agent's own words. */
@@ -305,6 +307,8 @@ export type ModelId = string;
 export type Moment = string;
 
 export type Named = { "kind": "file", path: string, } | { "kind": "concept", concept: string, };
+
+export type NotShown = "secret" | "binary" | "too-large" | "outside" | "unreadable";
 
 /**
  * What the agent itself offers beside a question: allowed so, it does not ask the same again.
@@ -832,6 +836,14 @@ ask: string,
  * The person's own: no rule and no setting answers here.
  */
 answer: GivenAnswer, };
+
+export type TaskAskFileInput = {
+/**
+ * As the list of requests has it. Which file is meant is taken from the request, never from the page.
+ */
+ask: string, };
+
+export type TaskAskFileOutput = { "kind": "new" } | { "kind": "there", text: string, } | { "kind": "not-shown", why: NotShown, } | { "kind": "not-asked" };
 
 export type TaskAsksInput = Record<symbol, never>;
 

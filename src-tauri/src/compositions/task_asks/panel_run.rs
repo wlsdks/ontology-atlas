@@ -93,6 +93,8 @@ pub(crate) struct OfTheApp {
     pub(crate) codex_models: Box<FindModels>,
     /// The files and folders below a folder whose names fit what is typed, the best first. It waits for them.
     pub(crate) files_named: Box<FindFiles>,
+    /// Whether the name of a file says that its text is not shown.
+    pub(crate) is_withheld: fn(&str) -> bool,
 }
 
 pub(crate) fn kind_of(run: &TalkRun) -> RunKind {

@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 #[cfg(target_os = "macos")]
 use act_door::Follower;
 use act_door::{Attached, Record, StreamOwner};
-use agent_talk::{Answers, Can, Heard, ItemKey, TurnLimit};
+use agent_talk::{Answers, Can, Heard, ItemKey, TurnLimit, Wanted};
 use atlas_contract::Moment;
 use started_work::Talks;
 use terminal_host::FileState;
@@ -216,6 +216,18 @@ impl HeldTalks {
         let mut asks = held.talk.view().asks.iter();
         asks.find(|open| open.id.as_str() == ask)
             .map(|open| read(of, open))
+    }
+
+    /// The folder of the task and the file that this request of its agent would write whole.
+    pub(crate) fn file_asked_for(&self, ask: &str) -> Option<(PathBuf, String)> {
+        let held = self.held();
+        let one = held.values().find(|held| held.talk.waits_here(ask))?;
+        let mut asks = one.talk.view().asks.iter();
+        let open = asks.find(|open| open.id.as_str() == ask)?;
+        match &*open.what {
+            Wanted::Write { file, .. } => Some((one.task_folder.clone()?, file.clone())),
+            _ => None,
+        }
     }
 
     /// Has the conversation that asked take the answer, which it does once.
