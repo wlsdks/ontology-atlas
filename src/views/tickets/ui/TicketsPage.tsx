@@ -399,7 +399,7 @@ function OpenedPane({ root, opensGit, number, map, list, asks, words, onSeeAll, 
   const alone = { ticket, root, words, onRemoved, onPutBack };
   return (
     <div data-testid="ticket-open" data-ticket={number} data-state={state}>
-      {state === 'not-taken' ? <><NotTaken {...alone} /><BelowTicket ticket={ticket} words={words} onOpen={onOpen} onSeeLine={onSeeLine} /></>
+      {state === 'not-taken' ? <><NotTaken {...alone} /><BelowTicket ticket={ticket} root={root} words={words} onSeeLine={onSeeLine} /></>
       : <OpenedTicket {...alone} opensGit={opensGit} list={list} question={state === 'waits-for-you' ? questionOf(asks, task) : null} onSeeAll={onSeeAll} onSeeLine={onSeeLine} onOpen={onOpen} onAgain={onAgain} />}
     </div>
   );

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { LeftInTicket, LineEnds, OpenedTicket } from '@/shared/contract/tickets';
@@ -6,7 +6,6 @@ import { cn } from '@/shared/lib/cn';
 import { useFocusIntent } from '@/shared/lib/focus-intent/use-focus-intent';
 import { settleLines, writeTicket } from '@/shared/lib/tickets/ticket-acts';
 import { Button } from '@/shared/ui';
-import { AuthoredText } from '@/shared/ui/authored-text/authored-text';
 import { TextPress } from '@/shared/ui/controls/text-press';
 
 import { leftLines, type OpenLeft } from '../../model/left-lines';
@@ -15,22 +14,8 @@ import { useIsThere, type TicketsRead } from '../../model/use-is-there';
 import { ByAgent } from '../TicketMarks';
 import { useRelationWords } from '../relations/use-relation-words';
 import type { TicketWords } from '../use-ticket-words';
-
-const TERTIARY = 'text-[color:var(--color-text-tertiary)]';
-const RULE = 'border-t border-[color:var(--color-border-soft)]';
-const Authored = ({ text }: { text: string }) => <AuthoredText text={text} codeClassName="font-mono text-body" />;
-
-function Part({ id, title, count, children }: { id: string; title: string; count?: number; children: ReactNode }) {
-  return (
-    <section aria-labelledby={id} className="min-w-0">
-      <h3 id={id} className="mb-2 text-title leading-title font-[var(--font-weight-emphasis)]">
-        {title}
-        {count ? <span className="ml-2 text-body font-normal tabular-nums text-[color:var(--color-text-tertiary)]">{count}</span> : null}
-      </h3>
-      {children}
-    </section>
-  );
-}
+import { LinkedTickets } from './LinkedTickets';
+import { Authored, LINES_AT_FIRST, Part, Rest, RULE, TERTIARY } from './TicketPart';
 
 /** The lines a ticket left, those nobody settled first. */
 const leftOf = (ticket: OpenedTicket, list: TicketsRead) => leftLines(ticket.row.number, ticket.left, list.keeps.groups);
@@ -63,15 +48,14 @@ export function WhatIsLeft({ ticket, list, root, onSeeAll, onOpen }: LeftProps) 
   );
 }
 
-/** What was done and why, and what this ticket was made of: lines of other tickets, or what Relations showed. */
-export function BelowTicket({ ticket, words, onOpen, onSeeLine }: { ticket: OpenedTicket; words: TicketWords; onOpen: (number: string) => void; onSeeLine: (line: string) => void }) {
+/** What was done and why, what Relations showed that it is to settle, and the tickets it is linked with. */
+export function BelowTicket({ ticket, root, words, onSeeLine }: { ticket: OpenedTicket; root: string; words: TicketWords; onSeeLine: (line: string) => void }) {
   const hasWhy = ticket.did.length + ticket.decided.length + ticket.found.length > 0;
-  if (!hasWhy && ticket.from.length === 0 && ticket.settles === null) return null;
   return (
-    <div className="mt-7 grid gap-y-7">
+    <div className="mt-7 grid gap-y-7 empty:hidden">
       {hasWhy ? <Why ticket={ticket} words={words} /> : null}
-      {ticket.from.length > 0 ? <WrittenFrom ticket={ticket} onOpen={onOpen} /> : null}
       {ticket.settles ? <Settles line={ticket.settles} words={words} onSeeLine={onSeeLine} /> : null}
+      <LinkedTickets ticket={ticket} root={root} />
     </div>
   );
 }
@@ -146,9 +130,6 @@ function SettledLine({ ticket, line, list, root, onOpen, pressRef, onTakenBack }
   );
 }
 
-/** Past this many the rest wait for a press. */
-const LINES_AT_FIRST = 4;
-
 function Why({ ticket: { row, did, decided, found }, words }: { ticket: OpenedTicket; words: TicketWords }) {
   const t = useTranslations('tickets');
   const [shownOf, setShownOf] = useState<string | null>(null);
@@ -174,17 +155,6 @@ function Why({ ticket: { row, did, decided, found }, words }: { ticket: OpenedTi
   );
 }
 
-/** The press for the lines past the first ones, where there are any. */
-function Rest({ of: { length }, isWhole, onPress }: { of: readonly unknown[]; isWhole: boolean; onPress: () => void }) {
-  const t = useTranslations('tickets');
-  const hidden = length - LINES_AT_FIRST;
-  return hidden > 0 ? (
-    <div className={cn('pt-2.5', RULE)}>
-      <TextPress aria-expanded={isWhole} onClick={onPress}>{isWhole ? t('whyLess') : t('whyMore', { count: hidden })}</TextPress>
-    </div>
-  ) : null;
-}
-
 /** The two places other tickets often changed together, which this one is to settle. */
 function Settles({ line, words, onSeeLine }: { line: LineEnds; words: TicketWords; onSeeLine: (line: string) => void }) {
   const t = useTranslations('tickets.settles');
@@ -195,27 +165,6 @@ function Settles({ line, words, onSeeLine }: { line: LineEnds; words: TicketWord
         {t('said', { a: names.inSentence(line.from), b: names.inSentence(line.to) })}
         <TextPress className="ml-3" onClick={() => onSeeLine(lineKeyOf(line))}>{t('show')}</TextPress>
       </p>
-    </Part>
-  );
-}
-
-/** The lines other tickets left that this one was made of, as they were written there. */
-function WrittenFrom({ ticket: { row, from }, onOpen }: { ticket: OpenedTicket; onOpen: (number: string) => void }) {
-  const t = useTranslations('tickets.from');
-  const [shownOf, setShownOf] = useState<string | null>(null);
-  const isWhole = shownOf === row.number;
-  const count = new Set(from.map(({ ticket }) => ticket)).size;
-  return (
-    <Part id="ticket-from" title={count > 1 ? t('wroteBySeveral', { count }) : t('wrote', { ticket: from[0]!.ticket })}>
-      <ul data-testid="ticket-from">
-        {(isWhole ? from : from.slice(0, LINES_AT_FIRST)).map(({ ticket, line, text }) => (
-          <li key={`${ticket} ${line}`} className={cn('grid grid-cols-[3.75rem_minmax(0,1fr)] gap-x-1 pb-3 pt-2.75 text-body-lg leading-body-lg', RULE)}>
-            <TextPress className="justify-self-start text-body tabular-nums" onClick={() => onOpen(ticket)}>{ticket}</TextPress>
-            {text === null ? <span className={TERTIARY}>{t('gone')}</span> : <span className="break-words"><Authored text={text} /></span>}
-          </li>
-        ))}
-      </ul>
-      <Rest of={from} isWhole={isWhole} onPress={() => setShownOf(isWhole ? null : row.number)} />
     </Part>
   );
 }

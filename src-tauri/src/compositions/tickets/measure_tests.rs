@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 use serde_json::{Value, json};
 use work_tickets::TicketNumber;
 
+use super::operations::TicketLinks;
 use super::operations::TicketOpen;
 use super::operations::TicketsList;
 use super::operations::TicketsOutsideScope;
@@ -26,6 +27,8 @@ const TIMES: usize = 21;
 const CONCEPTS: usize = 2000;
 /// So many tickets settle a line each.
 const SETTLED: usize = 100;
+/// The tickets of one line of work, more than a walk reads.
+const LINE: usize = 60;
 /// What the planted tickets name, with the name before a rename.
 const NAMED: [(&str, &str); 2] = [
     ("capabilities/pay", "capabilities/paid-before"),
@@ -416,4 +419,42 @@ fn lines_measured(count: usize, map: &Path, notes: &[String], folders: &[String]
     say(&format!("{what}, lines, {SETTLED} settled"), || {
         assert_eq!(ask()["kind"], "told");
     });
+}
+
+/// Makes each of [`LINE`] finished tickets of what the one before it left, and answers with the middle one.
+fn planted_line(shop: &Shop) -> String {
+    let folder = shop.store().folder().to_path_buf();
+    for at in 1..=LINE {
+        let number = at + OPEN;
+        let file = folder.join(format!("T-{number}.md"));
+        let text = std::fs::read_to_string(&file).unwrap();
+        let from = format!("from:\n  - T-{} L1\nmay_change:", number - 1);
+        let text = text.replacen("may_change:", &from, 1);
+        let next = number + 1;
+        let left = "\n## Left out\n\n- L1 (names): one more\n\n## Settled\n\n";
+        let settled = format!("{left}- 2026-01-02T00:00:00Z L1: T-{next}\n");
+        std::fs::write(&file, text + &settled).unwrap();
+    }
+    format!("T-{}", OPEN + LINE / 2)
+}
+
+#[test]
+#[ignore = "it measures; run it in a release build"]
+fn how_long_an_opened_ticket_takes() {
+    for count in [1_000, 30_000] {
+        let shop = planted_finished(count);
+        let in_the_line = planted_line(&shop);
+        let alone = format!("T-{}", OPEN + LINE + 200);
+        shop.look();
+        for (what, number) in [("without a link", &alone), ("with links", &in_the_line)] {
+            say(&format!("{count}, one opened {what}"), || {
+                let told = shop.told::<TicketOpen>(json!({ "number": number }));
+                assert!(told["ticket"].is_object(), "{told}");
+            });
+        }
+        say(&format!("{count}, its links"), || {
+            let told = shop.told::<TicketLinks>(json!({ "number": in_the_line }));
+            assert_eq!(told["tickets"].as_array().map(Vec::len), Some(41));
+        });
+    }
 }

@@ -1,7 +1,9 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { fakeOperations } from "../fake-operations";
 import { openTickets } from "./open-tickets";
 import { stepsDone, type Did } from "./shop-tickets";
+import type { PlantedTickets } from "./ticket-fakes";
 
 /** Tickets as a person uses it: what waits comes first, a press writes, and what moves is seen to move. */
 
@@ -58,16 +60,170 @@ test("what a finished ticket left becomes a ticket, or is said not to be needed 
   await expect(page.getByTestId("tickets-left-again-ends")).toContainText("Not tried with a real card");
 });
 
-test("a ticket made from a line that was left says where it came from, and leads back there", async ({ page }) => {
+const linked = (page: Page) => page.getByTestId("ticket-linked");
+/** The numbers of the linked tickets on show, from the first one. */
+const linkedNumbers = (page: Page) => linked(page).locator("[data-linked]").evaluateAll((rows) => rows.map((row) => row.getAttribute("data-linked")));
+
+test("a ticket made from a line that was left is linked with the one that left it, and Back returns from there", async ({ page }) => {
   await openTickets(page, "?ticket=T-20");
+  await expect(linked(page)).toHaveCount(0);
   await page.getByTestId("ticket-left-L2").getByRole("button", { name: "Make a ticket" }).click();
+  await expect(linked(page).locator('[data-linked="T-25"]')).toContainText("Took up: “The reason is not in the export yet”");
   await row(page, "T-25").click();
   await expect(opened(page)).toHaveAttribute("data-ticket", "T-25");
-  await expect(opened(page)).toContainText("What T-20 wrote");
-  const from = page.getByTestId("ticket-from");
-  await expect(from).toContainText("The reason is not in the export yet");
-  await from.getByRole("button", { name: "T-20" }).click();
+  await expect(linked(page)).toContainText("Left over: “The reason is not in the export yet”");
+  await expect(linked(page).locator('[aria-current="true"]')).toContainText("This ticket");
+  await expect(linked(page).locator('[data-linked="T-20"]')).toContainText("Merged");
+  await linked(page).getByRole("button", { name: "T-20" }).click();
   await expect(opened(page)).toHaveAttribute("data-ticket", "T-20");
+  await expect(page.getByTestId("ticket-standing")).toBeInViewport();
+  await page.goBack();
+  await expect(opened(page)).toHaveAttribute("data-ticket", "T-25");
+});
+
+/** Makes T-20 of one line of each of `many` older tickets, all of them merged. */
+function madeOfMany(planted: PlantedTickets, many: number) {
+  const made = planted.opened["T-20"]!;
+  if (made.kind !== "open") throw new Error("T-20 is planted open");
+  const line = made.ticket.left[0]!;
+  for (let at = 1; at <= many; at += 1) {
+    const number = `T-${at}`;
+    const text = `What ${number} left`;
+    made.ticket.from.push({ ticket: number, line: "L1", text });
+    planted.opened[number] = { kind: "open", ticket: { ...made.ticket, row: { ...made.ticket.row, number, title: `Work of ${number}` }, from: [], left: [{ ...line, text, settled: { kind: "by-ticket", settledAt: new Date().toISOString(), ticket: "T-20" } }] } };
+  }
+}
+
+test("every line a ticket was made of is reached by one press, and nothing moves as they are read", async ({ page }) => {
+  let answer = () => {};
+  const isHeld = new Promise<void>((resolve) => { answer = resolve; });
+  const { fakes } = await openTickets(page, "?ticket=T-24", (planted) => madeOfMany(planted, 14));
+  const links = fakes.ticket_links!;
+  await fakeOperations(page, { ...fakes, ticket_links: async (input) => { await isHeld; return links(input); } });
+  await page.goto("/en/tickets/?ticket=T-20");
+  await expect(linked(page)).toContainText("What T-14 left");
+  await expect(linked(page)).not.toContainText("Work of T-14");
+  const tops = () => opened(page).locator("h1, h2, h3, li").evaluateAll((all) => all.map((each) => Math.round(each.getBoundingClientRect().top)));
+  const before = await tops();
+  expect(before.length).toBeGreaterThan(5);
+  answer();
+  await expect(linked(page)).toContainText("Work of T-14");
+  expect(await tops()).toEqual(before);
+  expect(await linkedNumbers(page)).toEqual(["T-12", "T-13", "T-14", "T-20"]);
+  await linked(page).getByRole("button", { name: "Show 11 earlier tickets" }).click();
+  for (let at = 1; at <= 14; at += 1) await expect(linked(page).locator(`[data-linked="T-${at}"]`)).toContainText(`Left over: “What T-${at} left”`);
+  // The press stands far down the page, and the ticket it opens begins at its top.
+  await linked(page).getByRole("button", { name: /^T-14/ }).click();
+  await expect(opened(page)).toHaveAttribute("data-ticket", "T-14");
+  await expect(page.getByTestId("ticket-standing")).toBeInViewport();
+});
+
+/** Whether the row or name that holds `element` lies inside the pane that scrolls it, and how far that is scrolled. */
+const inPane = (element: Locator) => element.evaluate((node) => {
+  let pane = node.parentElement!;
+  while (!/auto|scroll/.test(getComputedStyle(pane).overflowY)) pane = pane.parentElement!;
+  const [box, view] = [(node.closest("[data-linked]") ?? node).getBoundingClientRect(), pane.getBoundingClientRect()];
+  return { isInside: box.top >= view.top - 1 && box.bottom <= Math.min(view.bottom, innerHeight) + 1, scrolled: pane.scrollTop };
+});
+
+test("by keyboard a linked ticket is read from its name, and Back returns to the row that was pressed", async ({ page }) => {
+  await openTickets(page, "?ticket=T-20", (planted) => madeOfMany(planted, 14));
+  const pressed = linked(page).locator('[data-linked="T-1"]').getByRole("button");
+  const name = page.locator('[data-testid="ticket-open"][data-ticket="T-1"] h2');
+  await linked(page).getByRole("button", { name: "Show 11 earlier tickets" }).press("Enter");
+  await pressed.focus();
+  for (const key of ["Enter", "Space"]) {
+    await page.keyboard.press(key);
+    await expect(name).toBeFocused();
+    await expect(name).toHaveCSS("outline-style", "none");
+    expect((await inPane(name)).scrolled).toBe(0);
+    await page.goBack();
+    await expect(pressed).toBeFocused();
+    expect(await inPane(pressed)).toEqual({ isInside: true, scrolled: expect.any(Number) });
+    expect((await inPane(pressed)).scrolled).toBeGreaterThan(0);
+  }
+  await page.goForward();
+  await expect(name).toBeFocused();
+  // Forward too comes to a row, where the ticket was left by one.
+  const onward = linked(page).locator('[data-linked="T-20"]').getByRole("button");
+  await onward.press("Enter");
+  await expect(opened(page)).toHaveAttribute("data-ticket", "T-20");
+  await page.goBack();
+  await expect(onward).toBeFocused();
+  await page.goBack();
+  await expect(pressed).toBeFocused();
+  await page.goForward();
+  await expect(onward).toBeFocused();
+  expect((await inPane(onward)).isInside).toBe(true);
+  // Focus the person put elsewhere stays there.
+  await row(page, "T-22").focus();
+  await page.goBack();
+  await expect(linked(page).locator('[data-linked="T-1"]')).toContainText("Work of T-1");
+  await expect(row(page, "T-22")).toBeFocused();
+});
+
+/** Makes T-20 of a line of T-14, that of one of T-13, and so on down to T-1. */
+function madeInAChain(planted: PlantedTickets) {
+  const made = planted.opened["T-20"]!;
+  if (made.kind !== "open") throw new Error("T-20 is planted open");
+  const line = made.ticket.left[0]!;
+  made.ticket.from.push({ ticket: "T-14", line: "L1", text: "What T-14 left" });
+  for (let at = 1; at <= 14; at += 1) {
+    const number = `T-${at}`;
+    const by = at === 14 ? "T-20" : `T-${at + 1}`;
+    const from = at === 1 ? [] : [{ ticket: `T-${at - 1}`, line: "L1", text: `What T-${at - 1} left` }];
+    planted.opened[number] = { kind: "open", ticket: { ...made.ticket, row: { ...made.ticket.row, number, title: `Work of ${number}` }, from, left: [{ ...line, text: `What ${number} left`, settled: { kind: "by-ticket", settledAt: new Date().toISOString(), ticket: by } }] } };
+  }
+}
+
+test("Back returns to the row that was pressed in a chain, also once the rows before it come", async ({ page }) => {
+  const { fakes } = await openTickets(page, "?ticket=T-20", madeInAChain);
+  const links = fakes.ticket_links!;
+  let hold = Promise.resolve();
+  await fakeOperations(page, { ...fakes, ticket_links: async (input) => { await hold; return links(input); } });
+  const pressed = linked(page).locator('[data-linked="T-14"]').getByRole("button");
+  await expect(linked(page).locator('[data-linked="T-12"]')).toContainText("Work of T-12");
+  await pressed.press("Enter");
+  await expect(opened(page)).toHaveAttribute("data-ticket", "T-14");
+  let answer = () => {};
+  hold = new Promise<void>((resolve) => { answer = resolve; });
+  await page.goBack();
+  await expect(pressed).toBeFocused();
+  await expect(linked(page).locator('[data-linked="T-12"]')).toHaveCount(0);
+  expect((await inPane(pressed)).isInside).toBe(true);
+  answer();
+  await expect(linked(page).locator('[data-linked="T-12"]')).toContainText("Work of T-12");
+  await expect(pressed).toBeFocused();
+  expect((await inPane(pressed)).isInside).toBe(true);
+});
+
+test("Back to a linked ticket that is in view moves nothing", async ({ page }) => {
+  await openTickets(page, "?ticket=T-20", (planted) => madeOfMany(planted, 14));
+  await page.setViewportSize({ width: 1440, height: 1800 });
+  const first = linked(page).locator('[data-linked="T-12"]');
+  const pressed = first.getByRole("button");
+  await expect(first).toContainText("Work of T-12");
+  // The first row stands in view, and the rows under it still leave the pane something to scroll.
+  const { y, height } = (await first.boundingBox())!;
+  await page.setViewportSize({ width: 1440, height: Math.ceil(y + height) + 80 });
+  await pressed.press("Enter");
+  await expect(opened(page)).toHaveAttribute("data-ticket", "T-12");
+  await page.goBack();
+  await expect(pressed).toBeFocused();
+  expect(await inPane(pressed)).toEqual({ isInside: true, scrolled: 0 });
+});
+
+test("a linked ticket that cannot be shown takes focus on the name that says so", async ({ page }) => {
+  await openTickets(page, "?ticket=T-20", (planted) => {
+    const made = planted.opened["T-20"]!;
+    if (made.kind !== "open") throw new Error("T-20 is planted open");
+    made.ticket.from.push({ ticket: "T-15", line: "L1", text: "What T-15 left" });
+  });
+  await linked(page).locator('[data-linked="T-15"]').getByRole("button").press("Enter");
+  await expect(page.getByTestId("ticket-unreadable")).toBeVisible();
+  await expect(page.locator("h2:focus")).toContainText("T-15");
+  await page.goBack();
+  await expect(linked(page).locator('[data-linked="T-15"]').getByRole("button")).toBeFocused();
 });
 
 test("a ticket tears once, as its work is merged before the person's eyes, and nothing on it moves", async ({ page }) => {

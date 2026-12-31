@@ -116,10 +116,19 @@
   },
   "from": {
     "left": "{ticket} 留下的事",
-    "leftBySeveral": "{count} 张工单留下的事",
-    "wrote": "{ticket} 是这样写的",
-    "wroteBySeveral": "{count} 张工单是这样写的",
-    "gone": "这一行已经读不到了"
+    "leftBySeveral": "{count} 张工单留下的事"
+  },
+  "line": {
+    "title": "相关联的工单",
+    "this": "当前工单",
+    "left": "遗留的工作：“<text></text>”",
+    "took": "延续的工作：“<text></text>”",
+    "tookFrom": "从 {ticket} 延续的工作：“<text></text>”",
+    "before": "再显示前面的 {count} 张",
+    "after": "再显示后面的 {count} 张",
+    "deleted": "工单已删除",
+    "unread": "工单无法读取",
+    "goesOn": "可能还有更多相关联的工单没有在这里列出。"
   },
   "seeChanges": "查看改动",
   "openInWork": "在工作中打开",
@@ -256,7 +265,7 @@
     "of": "这是分支 <branch></branch> 上工作的工单。",
     "hintOf": "一句话就够了，其余由在那里工作的智能体来写。",
     "titleOf": "这项工作是做什么的？",
-    "hasOne": "<branch></branch> 现在已有票据 {ticket}。你写的内容还在这里。",
+    "hasOne": "<branch></branch> 现在已有工单 {ticket}。你写的内容还在这里。",
     "noWork": "<branch></branch> 已不在列表中。你写的内容还在这里。",
     "openIt": "打开 {ticket}"
   },

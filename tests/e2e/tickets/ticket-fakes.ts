@@ -1,5 +1,5 @@
 import type { TaskAsk, TaskAsksItem } from "../../../src/shared/contract/task-asks";
-import type { AskedLine, NotSettledLine, OpenedTicket, RowRead, ScopeLine, Settled, TicketOpenOutput, TicketPlace, TicketRow, TicketWriteInput, TicketsListOutput, TicketsOutsideScopeOutput, TicketsRuleOutput, WorkWithoutTicketOutput } from "../../../src/shared/contract/tickets";
+import type { AskedLine, LinkedTicket, NotSettledLine, OpenedTicket, RowRead, ScopeLine, Settled, TicketOpenOutput, TicketPlace, TicketRow, TicketWriteInput, TicketsListOutput, TicketsOutsideScopeOutput, TicketsRuleOutput, WorkWithoutTicketOutput } from "../../../src/shared/contract/tickets";
 import type { AgentSessionsRead, StepTrailRead } from "../../../src/shared/contract/work-status";
 import type { PageFakes } from "../fake-operations";
 import { answerOfLine } from "./outside-answers";
@@ -40,6 +40,40 @@ export function countedOver(planted: PlantedTickets, files: Readonly<Record<stri
     for (const each of mustNot) if (each.kind === "place" && !isKnown(each.place)) each.changed = null;
   }
   return planted;
+}
+
+const MOST_LINKED = 40;
+
+/** What `ticket_links` answers over `opened`: the lines one ticket left and another took up, both ways. */
+function linksOver(opened: PlantedTickets["opened"], number: string): { tickets: LinkedTicket[]; notLinked: string[]; goesOn: boolean } {
+  const readOf = (of: string): RowRead | null => {
+    const read = opened[of];
+    if (read?.kind === "open") return { kind: "ticket", row: read.ticket.row };
+    return read?.kind === "damaged" || read?.kind === "newer" ? { kind: read.kind, number: of } : null;
+  };
+  const met = new Map<string, LinkedTicket>([[number, { number, read: readOf(number), left: [], tookUp: [] }]]);
+  const waiting: { of: string; way: "back" | "on" | "both" }[] = [{ of: number, way: "both" }];
+  let goesOn = false;
+  const meet = (of: string, way: "back" | "on") => {
+    const known = met.get(of);
+    if (known) return known;
+    if (met.size > MOST_LINKED) {
+      goesOn = true;
+      return null;
+    }
+    const linked: LinkedTicket = { number: of, read: readOf(of), left: [], tookUp: [] };
+    met.set(of, linked);
+    waiting.push({ of, way });
+    return linked;
+  };
+  for (let next = waiting.shift(); next; next = waiting.shift()) {
+    const { of, way } = next;
+    const read = opened[of];
+    if (read?.kind !== "open") continue;
+    if (way !== "on") for (const { ticket, text } of read.ticket.from) { const before = meet(ticket, "back"); if (text !== null) before?.left.push(text); }
+    if (way !== "back") for (const { settled, text } of read.ticket.left) if (settled?.kind === "by-ticket") meet(settled.ticket, "on")?.tookUp.push({ from: of, text });
+  }
+  return { tickets: [...met.values()].sort((one, other) => Number(one.number.slice(2)) - Number(other.number.slice(2))), notLinked: [], goesOn };
 }
 
 const numberOf = (read: RowRead) => (read.kind === "ticket" ? read.row.number : read.number);
@@ -109,6 +143,7 @@ export function ticketFakes(planted: PlantedTickets): { fakes: PageFakes; plante
     tickets_list: () => ({ ...planted.list, ...(planted.list.kind === "read" ? { stamp: `stamp ${changes}` } : {}) }),
     tickets_stamp: () => ({ stamp: planted.list.kind === "read" ? `stamp ${changes}` : null }),
     ticket_open: ({ number }) => planted.opened[number] ?? { kind: "gone" },
+    ticket_links: ({ number }) => ({ kind: "read", ...linksOver(planted.opened, number) }),
     tickets_search: ({ text, part }) => {
       if (planted.list.kind !== "read") return planted.list;
       const isAbout = (read: RowRead) => {

@@ -27,6 +27,7 @@ Nobody types a state. The page puts a ticket under what Git and the running agen
 - Each condition for being done, marked while the work goes on, with how it was seen and how many files changed since.
 - What its agent runs now and did last, and the history of what happened to it and who did it.
 - Making a ticket of what was left, or saying it is not needed.
+- The tickets an opened one is linked with: whose left lines it took up and what took up its own, both ways, each with its state (`src-tauri/crates/work-tickets/src/links.rs`).
 - Branches with commits that no ticket names, and what several tickets keep leaving.
 - The places that merged tickets of one scope often changed outside it, as numbered lines, a picture and the number of tickets of each part (`src/views/tickets/ui/relations/Relations.tsx`), with the tickets behind each and why they widened their scope.
 - Making a ticket to settle one of these lines (`src/views/tickets/ui/relations/LineWork.tsx`), and what the tickets begun since did.

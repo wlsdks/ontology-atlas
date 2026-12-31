@@ -170,6 +170,12 @@ impl TicketState {
 }
 
 impl Present {
+    /// The ticket `number` as it is held, or from its file; `None` for one that is not there.
+    pub(super) fn read_of(&self, store: &TicketStore, number: TicketNumber) -> Option<Read> {
+        let held = self.read.iter().find(|(at, _)| *at == number);
+        held.map_or_else(|| Read::of(store, number), |(_, read)| Some(read.clone()))
+    }
+
     pub(super) fn tickets(&self) -> Vec<&Ticket> {
         let tickets = self.read.iter().filter_map(|(_, read)| read.ticket());
         tickets.map(AsRef::as_ref).collect()
