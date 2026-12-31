@@ -271,8 +271,8 @@ test("tells one state in the open task's row and at the foot of its conversation
   const end = answeredTalk("en");
   await tell({ kind: "ask-over", id: askOf("choice").id }, { kind: "turned", turn: end.turns[1]! }, { kind: "stands", stands: "answered" });
   await expect(foot(page)).toContainText("Finished at");
-  await expect(row.locator("[data-glyph]")).toHaveAttribute("data-glyph", "done");
-  await expect(row.getByTestId("work-task-state")).toHaveText("finished 1 min ago");
+  await expect(row.locator("[data-glyph]"), "what it left waits for a hand").toHaveAttribute("data-glyph", "left");
+  await expect(row).toContainText("42 files to commit");
   expect(await names()).toEqual(order);
 });
 
@@ -488,8 +488,8 @@ test("tells in the row of a task that is not open how its agent stands, and leav
   await standsNow(page, { ...of, hears: "not-yet", stands: "answered", turnEndedAt: new Date().toISOString() });
   await expect(other.locator("[data-glyph]")).toHaveAttribute("data-glyph", "works");
   await standsNow(page, { ...of, hears: "yes", stands: "answered", turnEndedAt: new Date(Date.now() - 120_000).toISOString() });
-  await expect(other.locator("[data-glyph]")).toHaveAttribute("data-glyph", "done");
-  await expect(other.getByTestId("work-task-state")).toHaveText("finished 2 min ago");
+  await expect(other.locator("[data-glyph]"), "what it left waits for a hand").toHaveAttribute("data-glyph", "left");
+  await expect(other).toContainText("108 files to commit");
   await standsNow(page, { ...of, hears: "yes", stands: "asks-elsewhere", turnEndedAt: null });
   await expect(other.locator("[data-glyph]")).toHaveAttribute("data-glyph", "waits");
 });
