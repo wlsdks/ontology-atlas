@@ -93,7 +93,7 @@ export function leftAt(folder: string, { worktrees, activity }: Pick<Monitor, 'w
 /** What a task's row says is left; `null` until it is known. */
 export type LeftInRow = { is: 'uncommitted' | 'here' | 'pushed' | 'beyond'; count: number } | { is: 'merged' | 'unchanged' };
 
-export function leftInRow({ trees: [tree] }: LeftOfTask): LeftInRow | null {
+export function leftInRow({ trees: [tree] }: Pick<LeftOfTask, 'trees'>): LeftInRow | null {
   if (!tree || tree.left.is === 'checking') return null;
   return tree.left.is === 'nothing' ? { is: tree.isMerged ? 'merged' : 'unchanged' } : tree.left;
 }

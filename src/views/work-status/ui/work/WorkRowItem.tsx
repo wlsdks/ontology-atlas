@@ -18,13 +18,13 @@ import type { ListRow } from '@/widgets/work-monitor';
 import { pageAsks } from './answer/page-asks';
 import { useRowWords } from './came/use-came-words';
 import type { RowCame } from './came/what-came';
-import { useLeftWords } from './left/use-left-words';
+import { LEFT_GLYPH, useLeftWords } from './left/use-left-words';
 import { WaitAge } from './head/WaitingMark';
 import { Lines } from './Lines';
 import { Stem, type StemPlace } from './list/Stem';
 import { askedCommandOf, glyphOf, saysLeft } from './row-line';
 import { AgentMark } from '@/shared/ui/marks/service-marks/agent-mark';
-import { StateGlyph, type RowGlyph } from './StateGlyph';
+import { StateGlyph } from './StateGlyph';
 import { TaskState, type TaskSpell } from './TaskState';
 import { useAgeAt } from './use-age-at';
 import { useRename } from './use-rename';
@@ -183,7 +183,6 @@ export function WorkRowItem({ row, stem, name, chosen, isAskedInFull, held, proj
   );
 }
 
-const LEFT_GLYPH: Record<LeftInRow['is'], RowGlyph> = { uncommitted: 'left', here: 'left', pushed: 'left', beyond: 'left', merged: 'done', unchanged: 'idle' };
 
 function RowAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
   return useRoundAge(sinceMs, nowMs);

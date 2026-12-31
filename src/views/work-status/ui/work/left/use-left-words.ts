@@ -1,6 +1,9 @@
 import { useTranslations } from 'use-intl';
 
 import type { LeftInRow } from '../../../model/work/left-to-do';
+import type { RowGlyph } from '../StateGlyph';
+
+export const LEFT_GLYPH: Record<LeftInRow['is'], RowGlyph> = { uncommitted: 'left', here: 'left', pushed: 'left', beyond: 'left', merged: 'done', unchanged: 'idle' };
 
 /** What is left in a worktree, in a row's few words. */
 export function useLeftWords(left: LeftInRow | null): string | null {
