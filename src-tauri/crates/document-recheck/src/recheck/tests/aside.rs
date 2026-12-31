@@ -912,7 +912,12 @@ fn a_corrected_document_main_deleted_or_replaced_is_told_as_dropped() {
 
 #[test]
 fn a_correction_main_took_in_is_not_told_as_dropped_whatever_became_of_it() {
-    for (how, edited_before) in [("rewritten", false), ("rewritten", true), ("deleted", true)] {
+    for (how, edited_before) in [
+        ("rewritten", false),
+        ("rewritten", true),
+        ("deleted", true),
+        ("renamed", false),
+    ] {
         let shop = Shop::new(&format!("aside-taken-in-{how}-{edited_before}"));
         shop.press(vec![corrected("pay")]);
         if edited_before {
@@ -930,6 +935,10 @@ fn a_correction_main_took_in_is_not_told_as_dropped_whatever_became_of_it() {
         } else {
             let own = merged.replace("Really does", "Seldom does");
             shop.commit_later(2, "docs/capabilities/pay.md", &own);
+        }
+        if how == "renamed" {
+            shop.git(&["mv", "docs/capabilities/pay.md", "docs/capabilities/fee.md"]);
+            shop.git(&["commit", "-qm", "renamed"]);
         }
         assert_eq!(shop.dropped(), Vec::<String>::new(), "{how}");
         shop.answered(&["refund"]);
@@ -972,6 +981,20 @@ fn a_correction_is_not_taken_for_the_line_the_next_one_looks_for() {
             text.replace("- Cash is taken.", "- Cards are taken.")
         },
         ["- Cards are taken.", "- Vouchers are taken."],
+    );
+}
+
+#[test]
+fn a_corrected_bullet_does_not_follow_into_the_opposite_list() {
+    let includes = "\n## Includes\n- Refunds.\n- Fees.\n";
+    no_place_is_guessed(
+        "aside-other-list",
+        &format!("{includes}\n## Excludes\n- Tips.\n"),
+        |text| text.replace("- Refunds.", "- Refunds, full and partial."),
+        [
+            &format!("{includes}\n## Excludes\n- Tips.\n"),
+            "\n## Includes\n- Fees.\n\n## Excludes\n- Tips.\n- Refunds.\n",
+        ],
     );
 }
 

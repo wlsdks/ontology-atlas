@@ -67,7 +67,7 @@ the objects of the repository, with no checkout, no index and no hook. The files
 - **A document with a correction that waits there** is not marked over, nor one whose words a person changed there. When its code changes again the
   question returns, says that a correction waits for its merge, and takes an answer once that is in.
 - **When the default branch changes a document whose correction waits,** the next commit there brings the correction to the new text, and to the new name
-  of a moved document. A corrected line goes only where that line stood once before and stands once now. Where both changed the same sentence, or the
+  of a moved document. A corrected line goes only where that line stood once before and stands once now under the same heading. Where both changed the same sentence, or the
   document is gone, the default branch's stands and the correction is left out: the foot of the list names the document, until it is answered again or
   written anew on the default branch. The commit that left it out says so in its message, with the text the default branch had. A correction the
   default branch once held in full is not named, whatever became of the document since.
@@ -118,6 +118,7 @@ that this change made nothing wrong, and why each can be opened.
 - A correction brought to a new text of a document that mixes line endings gives all its lines the Windows one.
 - A read made while a commit lands may miss the answers aside once; the next read has them.
 - A word written with an ideographic variation selector, as some Japanese names are, is refused in a correction.
+- A left-out correction is named no more after its document is marked, also where that mark is taken back.
 - Corrected words that were left out can be read again only in the earlier commits of `atlas/recheck`.
 - An answer below the newest 4,096 commits of the branch counts as none.
 
@@ -141,6 +142,6 @@ that this change made nothing wrong, and why each can be opened.
   a correction read back from the folder is held to the same rules as a new one.
 - 2026-12-31: after the second review: a corrected line that stands twice is not guessed at, a correction that finds no place is named on the page, one
   outlives its commit, a merge that joins two changes of a document leaves its question open, and a hidden selector character is refused.
-- 2026-12-31: after the third review and a walk in the built app: lines that came and went are not taken for changed ones, a left-out correction is told
+- 2026-12-31: after the third review and a walk in the built app: lines that came and went are not taken for changed ones, nor one that moved under another heading, a left-out correction is told
   while the default branch has the text it was left out of, also with nothing else to merge, one that was merged is never told, and a passage in a
   block of code is refused at the press too.

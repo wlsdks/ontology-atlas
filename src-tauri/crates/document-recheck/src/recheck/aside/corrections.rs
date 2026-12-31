@@ -41,7 +41,8 @@ pub(super) struct Corrections {
 /// The names of a document and its texts, as blobs.
 struct Sides<'a> {
     path: &'a str,
-    is_moved: bool,
+    /// Its name on the side branch.
+    path_aside: &'a str,
     /// `None` where `HEAD` has it under no name.
     at_head: Option<Stored>,
     answered_on: &'a str,
@@ -81,7 +82,7 @@ impl AsideBranch {
             };
             Sides {
                 path,
-                is_moved: *path != differs.path,
+                path_aside: &differs.path,
                 at_head: at_head.cloned(),
                 answered_on: &named.answered_on,
                 aside: &differs.at_tip.id,
@@ -113,7 +114,7 @@ impl AsideBranch {
             };
             match (carried, side.at_head) {
                 (Carried::Text(text), Some(at_head)) => waiting.push(Correction {
-                    is_named: !side.is_moved && matches!(text, Corrected::AsItIs(_)),
+                    is_named: side.path == side.path_aside && matches!(text, Corrected::AsItIs(_)),
                     path: side.path.to_string(),
                     at_head,
                     text,
@@ -123,7 +124,7 @@ impl AsideBranch {
                 (_, at_head) => {
                     let path = side.path.to_string();
                     let at_head = at_head.map(|stored| stored.id);
-                    left_out.push((Dropped { path, at_head }, words));
+                    left_out.push((Dropped { path, at_head }, side.path_aside, words));
                 }
             }
         }
@@ -137,11 +138,11 @@ impl AsideBranch {
         &self,
         top: &Path,
         head: &str,
-        left_out: Vec<(Dropped, Words)>,
+        left_out: Vec<(Dropped, &str, Words)>,
     ) -> Result<Vec<Dropped>, String> {
         let since = format!("{}..{head}", self.made_over);
         let mut dropped = Vec::new();
-        for (one, words) in left_out {
+        for (one, path_aside, words) in left_out {
             let args = [
                 "log",
                 "-z",
@@ -154,6 +155,7 @@ impl AsideBranch {
                 &since,
                 "--",
                 &one.path,
+                path_aside,
             ];
             let raw = succeeded(top, &args)?;
             // `:<mode> <mode> <id> <id> <status>`, then the name.
@@ -278,8 +280,8 @@ fn carried_over(top: &Path, now: &str, before: &str, aside: &str) -> Result<Carr
 }
 
 /// Git takes a change beside a changed line for a conflict. A line that stands once in `base` and once
-/// in `ours` is the same one, whatever became of its neighbours. `None` where lines came or went, which
-/// shows as two changed ones in a row or as one that stood elsewhere. O(changed lines × lines).
+/// in `ours` under the same heading is the same one, whatever became of its neighbours. `None` where
+/// lines came or went, which shows as two changed ones in a row or as one that stood elsewhere. O(changed lines × lines).
 fn with_lines_replaced(ours: &str, base: &str, theirs: &str) -> Option<String> {
     let [mut ours, base, theirs] =
         [ours, base, theirs].map(|text| text.split('\n').collect::<Vec<_>>());
@@ -300,13 +302,22 @@ fn with_lines_replaced(ours: &str, base: &str, theirs: &str) -> Option<String> {
             return None;
         }
         last_changed = Some(at);
-        only_place(&base, old)?;
-        replaced.push((only_place(&ours, old)?, *new));
+        let place = only_place(&ours, old)?;
+        if heading_above(&base, only_place(&base, old)?) != heading_above(&ours, place) {
+            return None;
+        }
+        replaced.push((place, *new));
     }
     for (place, new) in replaced {
         *ours.get_mut(place)? = new;
     }
     Some(ours.join("\n"))
+}
+
+/// Under another one, as in the list of what a concept leaves out, the same words say something else.
+fn heading_above<'a>(lines: &[&'a str], place: usize) -> Option<&'a str> {
+    let above = lines.iter().take(place).rev();
+    above.copied().find(|line| line.starts_with('#'))
 }
 
 fn only_place(lines: &[&str], line: &str) -> Option<usize> {
