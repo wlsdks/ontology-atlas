@@ -152,7 +152,7 @@ fn compared_code(
     let unread = |_| Halt::Refused(Unread);
     let code = CodeRoots::around(vault).map_err(unread)?;
     let sources = CodeSources::of(vault).map_err(unread)?.sources;
-    let placed: Vec<(AskedDocument, usize)> = asked
+    let asked_of_source: Vec<(AskedDocument, usize)> = asked
         .into_vec()
         .into_iter()
         .filter_map(|request| {
@@ -160,12 +160,12 @@ fn compared_code(
             Some((request, source))
         })
         .collect();
-    let names: Vec<&str> = placed
+    let names: Vec<&str> = asked_of_source
         .iter()
         .map(|(request, _)| request.document.as_str())
         .collect();
     let citing = CitingNow::read(vault, &names);
-    let documents = each_at_once(READERS, &placed, |(request, source)| {
+    let documents = each_at_once(READERS, &asked_of_source, |(request, source)| {
         budget.left()?;
         Ok(CitingDocument {
             cites: written_cites(vault, request.document.as_str(), &citing, budget)?,
