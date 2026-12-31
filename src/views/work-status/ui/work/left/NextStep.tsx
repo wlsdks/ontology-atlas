@@ -1,0 +1,126 @@
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useTranslations } from 'use-intl';
+
+import { needsTerminal, talkBoxes, useNoticeWords } from '@/features/talk-box';
+import { cn } from '@/shared/lib/cn';
+import type { StartedTask } from '@/shared/lib/started-work/started-work-link';
+import { Button } from '@/shared/ui';
+import { agentTerminalOf, hasEnded, useAnswerGuard } from '@/widgets/work-monitor';
+
+import { createAskedSteps, isUnderWay, stepOf, type NotAsked } from '../../../model/work/asked-steps';
+import { isLeft, type LeftTree } from '../../../model/work/left-to-do';
+import { StateGlyph } from '../StateGlyph';
+import { LEFT_CLASS, LEFT_ICON, plainWords, Words } from './LeftToDo';
+
+/** This page's one list of what was asked, by task. */
+const askedSteps = createAskedSteps(Date.now);
+const WIDE = 'h-9 w-full rounded-card';
+
+export interface NextStepProps {
+  task: StartedTask;
+  tree: LeftTree | null;
+  /** The base branch's name. */
+  base: string;
+  isAtRest: boolean;
+  turnEndedAt: string | null;
+  /** Its agent runs in no terminal of Atlas, so nothing can be sent to it. */
+  isElsewhere: boolean;
+  /** Goes on with the ended conversation, with these words. `null` where nothing was opened. */
+  onContinue: (words: string) => Promise<string | null>;
+  nowMs: number;
+}
+
+/** What is left to do in the worktree of a task, and the press that has its agent do it. A merge changes what others work on, so it asks once more. */
+export function NextStep({ task, tree, base, isAtRest, turnEndedAt, isElsewhere, onContinue, nowMs }: NextStepProps) {
+  const t = useTranslations('workStatus.left');
+  const wordsOfNotice = useNoticeWords();
+  const asked = useSyncExternalStore(askedSteps.subscribe, askedSteps.read)[task.id];
+  const [confirms, setConfirms] = useState<string | null>(null);
+  const guard = useAnswerGuard(confirms ?? '');
+  const card = useRef<HTMLElement>(null);
+  const hadFocus = useRef(false);
+  const isBusy = asked !== undefined && isUnderWay(asked, { turnEndedAtMs: turnEndedAt === null ? null : Date.parse(turnEndedAt), isAtRest, readAtMs: tree?.read.readAtMs ?? 0, nowMs });
+  const step = tree && isLeft(tree) && isAtRest ? stepOf(tree.left) : null;
+  const at = tree && step ? `${step} ${tree.left.is} ${'count' in tree.left ? tree.left.count : ''}` : null;
+  // The question is about what was left as it was asked.
+  if (confirms !== null && confirms !== at) setConfirms(null);
+  useEffect(() => {
+    // The pressed button gave way to others: the keyboard stays in the card.
+    if (hadFocus.current) card.current?.querySelector('button')?.focus({ preventScroll: true });
+    hadFocus.current = false;
+  }, [confirms]);
+
+  if (isBusy && asked.is === 'sent') {
+    return (
+      <Card icon={<StateGlyph glyph="works" />} title={t(`sent.${asked.step}`)} status>
+        <p className="flex h-9 items-center pl-9 text-body leading-body text-[color:var(--color-text-secondary)]">{t('sent.then')}</p>
+      </Card>
+    );
+  }
+  if (!tree || !step || !('count' in tree.left)) return null;
+  const { left } = tree;
+  const Icon = LEFT_ICON[left.is];
+  const agent = agentTerminalOf(task);
+  const ended = agent === null || hasEnded(task);
+  const isSending = asked?.is === 'sending';
+  const failed = asked?.is === 'not-asked' && asked.step === step ? asked.why : null;
+  const cannotSend = isElsewhere || (ended && !task.canContinue);
+  const words = plainWords(t, step, tree, base);
+  const send = async (): Promise<NotAsked | null> => {
+    if (ended) return (await onContinue(words)) === null ? 'not-opened' : null;
+    // Another box's message: what the person has half written for this agent stays.
+    const became = await talkBoxes.post(task.id, { terminal: agent.id, id: crypto.randomUUID(), text: words, limit: 'follows' });
+    switch (became.kind) {
+      case 'refused': return { is: 'refused', what: 'send', code: became.code };
+      case 'unknown': return 'not-told';
+      case 'typed-only': case 'not-entered': return 'in-terminal';
+      case 'needs-new-start': return 'not-opened';
+      default: return null;
+    }
+  };
+  const ask = () => {
+    setConfirms(null);
+    void askedSteps.ask(task.id, step, send);
+  };
+  const turnTo = (next: string | null) => {
+    hadFocus.current = card.current?.contains(document.activeElement) ?? false;
+    setConfirms(next);
+  };
+  if (confirms !== null) {
+    const files = tree.read.committedCount;
+    return (
+      <Card ref={card} is={left.is} icon={<LEFT_ICON.beyond aria-hidden size={16} />} title={t('merge.asks', { base })} says={<>{t('merge.goesIn', { commits: left.count, files: files ?? 0, of: files === null ? 'commits' : 'both' })}<br />{t('merge.shared', { base })}</>}>
+        <div ref={guard.ref} className="grid grid-cols-2 gap-1.5">
+          <Button variant="fill" size="sm" className={WIDE} data-testid="work-left-cancel" onClick={() => turnTo(null)}>{t('merge.cancel')}</Button>
+          <Button variant="primary" size="sm" className={WIDE} data-testid="work-left-confirm" {...guard.press(ask)}>{t('merge.go')}</Button>
+        </div>
+      </Card>
+    );
+  }
+  const trouble = failed === null ? null : failed === 'not-opened' ? t('failed.notOpened') : failed === 'in-terminal' ? t('failed.inTerminal') : failed === 'not-told' ? t('failed.notTold') : wordsOfNotice(failed);
+  const saysWords = cannotSend || (failed !== null && typeof failed === 'object' && needsTerminal(failed));
+  return (
+    <Card ref={card} is={left.is} icon={<Icon aria-hidden size={16} />} title={t(`says.${left.is}`, { count: left.count, base })} says={cannotSend ? t('tell') : ended ? t('goesOn') : null}>
+      {trouble ? <p role="alert" data-testid="work-left-failed" className="-mt-1.5 pb-3 pl-9 pr-2.5 text-body leading-body break-keep text-[color:var(--color-status-warning)]">{trouble}</p> : null}
+      {saysWords ? <div className={cn('-mt-1.5 pl-9 pr-2.5', cannotSend ? 'pb-2.5' : 'pb-3')}><Words step={step} tree={tree} base={base} /></div> : null}
+      {cannotSend ? null : (
+        <Button variant={step === 'merge' ? 'fill' : 'primary'} size="sm" className={WIDE} busy={isSending} busyLabel={t('sending')} data-testid="work-left-do" onClick={() => (step === 'merge' ? turnTo(at) : ask())}>{t(ended ? `continue.${step}` : `step.${step}`, { base })}</Button>
+      )}
+    </Card>
+  );
+}
+
+function Card({ ref, is, icon, title, says, status = false, children }: { ref?: React.Ref<HTMLElement>; is?: string; icon: ReactNode; title: string; says?: ReactNode; status?: boolean; children: ReactNode }) {
+  return (
+    <section ref={ref} aria-label={title} data-testid={status ? 'work-left-sent' : 'work-left'} data-left={is} role={status ? 'status' : undefined} className={cn('flex-none p-1.5', LEFT_CLASS)}>
+      <div className="flex gap-2.5 px-2.5 pb-3 pt-2.5">
+        <span className="grid h-6 w-4 flex-none place-items-center text-[color:var(--color-text-secondary)]">{icon}</span>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-title leading-title font-[var(--font-weight-emphasis)] tabular-nums text-[color:var(--color-text-primary)]">{title}</h3>
+          {says ? <p className="pt-0.5 text-body leading-body tabular-nums break-keep text-[color:var(--color-text-secondary)]">{says}</p> : null}
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}

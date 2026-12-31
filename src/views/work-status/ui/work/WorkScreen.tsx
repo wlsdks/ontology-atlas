@@ -44,7 +44,7 @@ import { ElsewhereStage } from './elsewhere/ElsewhereStage';
 import { OpenFile } from './file/OpenFile';
 import { useOpenFile } from './file/use-open-file';
 import { keepLastTask, lastTaskOf, readLastTask } from './last-task';
-import { LeftToDo } from './left/LeftToDo';
+import { NextStep } from './left/NextStep';
 import { useLeftOfTask } from './left/use-left-of-task';
 import { hiddenProjects } from './list/list-view';
 import { LostLines } from './LostLines';
@@ -62,7 +62,6 @@ import { useListWidth } from './panels/list-width';
 import { usePanels } from './panels/use-panels';
 import { PassingContext } from './pass/passing';
 import { usePassing } from './pass/use-passing';
-import { ProjectLine } from './ProjectLine';
 import { ResultPane } from './result/ResultPane';
 import { TaskSubagents } from './result/TaskSubagents';
 import { usePanelOrder } from './result/use-panel-order';
@@ -504,7 +503,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
 
   const taskRow = shown?.kind === 'task' ? shown : null;
   const restsHere = (tree: LeftTree) => taskRow !== null && isAtRest(taskRow.session, { of: taskRow.task, spell: spellOf(taskRow), stands: standsOf(taskRow) }) && othersRestIn(tree, taskRow.session?.key ?? null);
-  const leftOfTask = task && !isTidiedAway(task) ? <LeftToDo {...left} isAtRest={restsHere} onlyToDo /> : null;
+  const leftOfTask = task && !isTidiedAway(task) ? <NextStep key={`next-${task.id}`} task={task} tree={left.trees[0] ?? null} base={left.base} isAtRest={left.trees.every(restsHere)} turnEndedAt={standings[agentTerminalOf(task)?.id ?? '']?.turnEndedAt ?? null} isElsewhere={runsElsewhere(task, shown?.session ?? null)} onContinue={(words) => desk.continueTask(task.id, words)} nowMs={nowMs} /> : null;
   const standsHere = shown ? standsOf(shown) : null;
   const isAtWork = standsHere ? standsHere.is === 'works' || standsHere.is === 'waits' : agent?.state === 'working' || waitsForPerson(shown?.session ?? null);
   const subagents = task && agentId ? (
@@ -668,6 +667,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
             nameRef={nameButton}
           />
         ) : elsewhere ? <h2 title={elsewhere.name} className={cn(NAME_CLASS, 'flex items-center')}><span className="truncate">{elsewhere.name}</span></h2> : isNothingChosen && opensTerminal ? <ProjectTabs key={project} project={project} name={projectNameOf(project)} tabs={projectTabs} isLarge={isProjectLarge} web={web} startables={startables} idPrefix={TABS} /> : null}
+        {task && projects && !standsIn(task.repository, root) ? <span title={task.repository} data-testid="work-of-project" className="max-w-32 flex-none truncate text-body leading-body text-[color:var(--color-text-secondary)]">{projects.nameOf(task.repository)}</span> : null}
         {task ? <span title={task.folder} data-testid="work-branch" className={cn('-ml-1 min-w-0 max-w-80 shrink-9 text-[color:var(--color-text-tertiary)]', GONE_UNDER_ITS_LEAST_WIDTH)}><span className="flex min-w-20 max-w-full items-center gap-1.5"><GitBranch aria-hidden size={13} className="flex-none" /><span className="truncate font-terminal text-code leading-code [font-variant-ligatures:none]">{task.branch}</span></span></span> : null}
         {elsewhere?.agent.tool === 'atlas' ? <span className="flex-none text-body leading-body text-[color:var(--color-text-tertiary)]">{tool('atlas')}</span> : null}
         {task?.rules && !task.rules.refused ? <span data-testid="work-rules" title={task.terminals.some(runsAgent) ? ofRules('whileRuns', { number: task.rules.version }) : undefined} className="flex-none text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">{ofRules('rules', { number: task.rules.version })}</span> : null}
@@ -759,7 +759,6 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
         ) : null}
         {board ?? <div className="flex min-w-0 flex-1">
           <Area left={stands.list ? 'pane' : 'sheet'} right={isResultBeside ? 'pane' : 'sheet'} className="flex-1">
-            {task && projects ? <ProjectLine task={task} project={projects.nameOf(task.repository)} /> : null}
             {webTab ? (
               <WebStage key={webTab.id} tab={webTab} terminals={task ? task.terminals.filter(({ isRunning }) => isRunning).map(({ id }) => id) : projectTabs.tabs.map(({ id }) => id)} idPrefix={TABS} name={web.nameOf(webTab)} fieldRef={web.fieldRef} />
             ) : elsewhere ? (
