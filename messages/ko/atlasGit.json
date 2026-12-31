@@ -1164,6 +1164,7 @@
       "madeAgain": "다시 생겨요",
       "stays": "파일 {count, number}개는 그대로 둬요",
       "notCopied": "아주 큰 파일처럼 Atlas가 사본을 두지 않은 파일이에요.",
+      "holdsASecret": "이름이 비밀로 보이는 파일의 내용이 들어 있어요. Atlas는 그런 내용의 사본을 두지 않아서, 되돌리면 다시 가져올 수 없어요.",
       "hasAnotherName": "이 디스크에서는 다른 이름도 같은 파일을 가리켜요.",
       "changedSince": "같은 줄이 그 뒤에 또 바뀌었어요.",
       "changedSinceBy": "{when} 요청에서 {agent}도 같은 줄을 바꿨어요.",

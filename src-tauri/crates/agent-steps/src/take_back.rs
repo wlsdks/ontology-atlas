@@ -74,6 +74,9 @@ pub enum WhyLeft {
     ChangedSince { by: Vec<StepId> },
     /// It was too large, or could not be read then.
     NotCopied,
+    /// It holds the text of a file whose name says that it is secret, of which no copy is made. So nobody could
+    /// bring it back.
+    HoldsASecret,
     /// The disk has one file for this name and another, so taking the one away would take both.
     HasAnotherName,
 }
@@ -241,7 +244,44 @@ impl StepDesk {
         });
         let mut files: Vec<PlannedFile> = files.into_iter().collect::<Result<_, _>>()?;
         leaves_files_of_two_names(&top, &mut files);
+        drop(log);
+        self.leaves_secret_text(&mut locked(&folder), &mut files)?;
         Ok(Plan { files, folder: top })
+    }
+
+    /// What an undo changes is copied as it stands, so that it can be brought back.
+    fn leaves_secret_text(
+        &self,
+        folder: &mut Folder,
+        files: &mut [PlannedFile],
+    ) -> Result<(), NoPlan> {
+        let changes = |file: &PlannedFile| file.becomes == Becomes::TakenBack;
+        if !files.iter().any(changes) {
+            return Ok(());
+        }
+        let git = self.git(&folder.top);
+        let (differs, hidden) = git.shown_and_hidden().map_err(|_| NoPlan::NotRead)?;
+        let head = differs.head.as_deref();
+        let names = differs.names.iter().cloned();
+        let secrets = &mut folder.known.secrets;
+        secrets
+            .gather(
+                &git,
+                &self.settings.is_withheld,
+                head,
+                names,
+                &hidden.ignored,
+            )
+            .map_err(|_| NoPlan::NotRead)?;
+        for file in files.iter_mut().filter(|file| changes(file)) {
+            let texts = file.texts();
+            let texts = [texts.0, texts.1].into_iter().flatten();
+            if texts.into_iter().any(|text| secrets.holds(text)) {
+                file.next.clone_from(&file.now);
+                file.becomes = Becomes::Left(WhyLeft::HoldsASecret);
+            }
+        }
+        Ok(())
     }
 
     /// `steps` come the newest first.

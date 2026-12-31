@@ -1,7 +1,7 @@
 //! Has what a turn changes kept, on a thread of the terminal's own: a copy of a large folder takes a while,
 //! and neither the thread that hears every terminal nor the agent may wait for it for long.
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -31,9 +31,13 @@ struct Turn {
     number: u64,
     copy: Copy,
     works: bool,
-    /// The calls that the person is asked about, the one asked first in front.
-    asked: VecDeque<String>,
+    /// The calls that the person is asked about, and how many keys that may answer they pressed since, two at
+    /// the most.
+    asked: BTreeMap<String, u8>,
 }
+
+/// One key may be the answer. Of two nobody knows which.
+const KEYS_THAT_COUNT: u8 = 2;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 enum Copy {
@@ -61,11 +65,14 @@ enum Moment {
     WritesNothing(String),
     /// The person is asked about one, or about one that nobody can name.
     Asks(Option<String>),
+    /// The call waits until this is done.
     GoesOn {
         call: String,
-        /// `None` where the call waits until this is done.
-        answered: Option<SystemTime>,
         done: Sender<()>,
+    },
+    MayGoOn {
+        call: String,
+        at: SystemTime,
     },
     NeverRan(String),
     Ended(Box<ToolCall>, CallEnd),
@@ -201,9 +208,7 @@ impl Keeper {
     /// call that is known.
     pub(super) fn asks(&self, call: Option<String>) {
         if let Some(call) = &call {
-            let mut now = locked(&self.turn);
-            now.asked.retain(|one| one != call);
-            now.asked.push_back(call.clone());
+            locked(&self.turn).asked.insert(call.clone(), 0);
         }
         self.tell(Moment::Asks(call));
     }
@@ -215,30 +220,29 @@ impl Keeper {
             let (done, is_done) = channel();
             self.tell(Moment::GoesOn {
                 call: call.to_owned(),
-                answered: None,
                 done,
             });
             let _ = is_done.recv_timeout(WAITS_FOR);
         }
     }
 
-    /// They pressed a key in the terminal that may answer the question there.
-    pub(super) fn may_be_answered(&self) {
-        let asked = locked(&self.turn).asked.pop_front();
-        if let Some(call) = asked {
-            self.tell(Moment::GoesOn {
-                call,
-                answered: Some(SystemTime::now()),
-                done: channel().0,
-            });
+    /// They pressed so many keys in the terminal that may answer a question there. Which of them did, and
+    /// whether with a yes, is told of by nothing until the call ends.
+    pub(super) fn may_be_answered(&self, keys: u8) {
+        let at = SystemTime::now();
+        let mut now = locked(&self.turn);
+        for (call, pressed) in &mut now.asked {
+            let counted = pressed.saturating_add(keys).min(KEYS_THAT_COUNT);
+            for _ in *pressed..counted {
+                let call = call.clone();
+                self.tell(Moment::MayGoOn { call, at });
+            }
+            *pressed = counted;
         }
     }
 
     fn is_asked_no_more(&self, call: &str) -> bool {
-        let mut now = locked(&self.turn);
-        let before = now.asked.len();
-        now.asked.retain(|one| one != call);
-        now.asked.len() < before
+        locked(&self.turn).asked.remove(call).is_some()
     }
 
     pub(super) fn never_ran(&self, call: String) {
@@ -340,15 +344,16 @@ impl Keeps {
                     self.turns.asks(call.as_deref());
                 }
             }
-            Moment::GoesOn {
-                call,
-                answered,
-                done,
-            } => {
+            Moment::GoesOn { call, done } => {
                 if self.is_open && self.writing.contains_key(&call) {
-                    self.turns.goes_on(&call, answered);
+                    self.turns.goes_on(&call);
                 }
                 let _ = done.send(());
+            }
+            Moment::MayGoOn { call, at } => {
+                if self.is_open && self.writing.contains_key(&call) {
+                    self.turns.may_go_on(&call, at);
+                }
             }
             Moment::WritesNothing(call) => {
                 self.writes_nothing.insert(call);

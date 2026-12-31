@@ -2,7 +2,7 @@
 //!
 //! Only sums of their lines are held, and only in memory.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::hash::{BuildHasher as _, RandomState};
 use std::path::Path;
 
@@ -43,6 +43,7 @@ impl Secrets {
         is_withheld: &dyn Fn(&str) -> bool,
         head: Option<&str>,
         differs: impl Iterator<Item = String>,
+        ignored: &BTreeSet<String>,
     ) -> Answer<()> {
         if let Some(head) = head.filter(|head| !self.commits.contains(*head)) {
             let named = git.files_of(head)?.into_iter();
@@ -63,7 +64,7 @@ impl Secrets {
             }
             self.commits.insert(head.to_owned());
         }
-        let hidden = files_below(git.top, git.ignored()?);
+        let hidden = files_below(git.top, ignored.iter().cloned());
         let names = differs.chain(hidden).filter(|name| is_withheld(name));
         let mut read = 0;
         for name in names.take(MOST_FILES) {

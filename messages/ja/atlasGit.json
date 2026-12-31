@@ -1164,6 +1164,7 @@
       "madeAgain": "もう一度作られます",
       "stays": "{count, number}ファイルはそのままです",
       "notCopied": "とても大きなファイルのように、Atlasが控えを残していないファイルです。",
+      "holdsASecret": "名前から秘密と見られるファイルの内容が入っています。Atlasはその控えを残さないため、元に戻すと、もう一度入れられなくなります。",
       "hasAnotherName": "このディスクでは、別の名前も同じファイルを指しています。",
       "changedSince": "同じ行がその後また変わりました。",
       "changedSinceBy": "{when}の依頼で{agent}も同じ行を変えました。",

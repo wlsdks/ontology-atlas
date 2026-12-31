@@ -671,6 +671,8 @@ that and no more:
   read from the files of that folder: a change that Git brought back can be undone again.
 - It touches nothing that is staged. Where the staged text is still the one from before, the
   answer names the files, since a commit would hold that.
+- A file that holds the text of one whose name looks secret is left and named: Atlas keeps no
+  copy of that, so nothing could bring it back.
 - A file that changed after it was shown is left and named. While an agent works in the
   folder, or a merge is not finished, nothing is changed.
 - **Bring back** undoes an undo in the same way. The undo is written down before the first
@@ -681,8 +683,9 @@ A request belongs to the ticket whose branch it worked on, the last one begun by
 What is left out is named under the request, and stays as it is:
 
 - a file changed while two agents ran commands in one folder, or while nobody can say
-  whether the agent or the person wrote it: as they answered its question, or before Atlas
-  had looked;
+  whether the agent or the person wrote it: as they answered its question, after more than one
+  key in the terminal while it asked, before Atlas had looked, or as the agent brought it
+  back from a stash;
 - a file that was in the folder before and only now shows in Git, as when the agent
   rewrites `.gitignore`. It is not copied;
 - how many commands Atlas could not look at in time, whose changes may be missing;

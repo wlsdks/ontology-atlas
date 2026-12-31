@@ -1,6 +1,6 @@
 //! The ear at the calls of a task's agent. It says no to none of them.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
@@ -98,6 +98,7 @@ impl JudgesCalls for OfAgent {
             desk: Arc::clone(&self.desk),
             folder: self.folder.clone(),
             open: BTreeMap::new(),
+            asked: BTreeSet::new(),
         }))
     }
 }
@@ -107,6 +108,8 @@ struct KeepsSteps {
     folder: PathBuf,
     talk: WatchedTalk,
     open: BTreeMap<String, CallWrites>,
+    /// Those of the open ones that the person was asked about, with no answer that is known.
+    asked: BTreeSet<String>,
 }
 
 fn written_by(writes: &MayWrite) -> Option<CallWrites> {
@@ -137,8 +140,12 @@ impl KeepsTurns for KeepsSteps {
     fn begin(&mut self, still_running: &[String], _: RunsOn) -> Result<String, WhyNoUndo> {
         // Those of a helper go on, of the request that began them.
         self.open.retain(|call, _| still_running.contains(call));
+        self.asked.retain(|call| still_running.contains(call));
         for (call, writes) in &self.open {
             self.talk.before(call, writes);
+            if self.asked.contains(call) {
+                self.talk.asks(Some(call));
+            }
         }
         self.desk.looks_ahead(&self.folder);
         Ok(self
@@ -162,20 +169,30 @@ impl KeepsTurns for KeepsSteps {
     }
 
     fn asks(&mut self, call: Option<&str>) {
+        match call {
+            Some(call) => drop(self.asked.insert(call.to_owned())),
+            None => self.asked.extend(self.open.keys().cloned()),
+        }
         self.talk.asks(call);
     }
 
-    fn goes_on(&mut self, call: &str, answered: Option<SystemTime>) {
-        self.talk
-            .goes_on(Some(call), answered.map(epoch_milliseconds));
+    fn goes_on(&mut self, call: &str) {
+        self.asked.remove(call);
+        self.talk.goes_on(Some(call));
+    }
+
+    fn may_go_on(&mut self, call: &str, at: SystemTime) {
+        self.talk.may_go_on(Some(call), epoch_milliseconds(at));
     }
 
     fn never_ran(&mut self, call: &str) {
+        self.asked.remove(call);
         self.open.remove(call);
         self.talk.never_ran(call);
     }
 
     fn ended(&mut self, call: &ToolCall, _: CallEnd) {
+        self.asked.remove(&call.id);
         self.open.remove(&call.id);
         self.talk.ended(&call.id);
     }

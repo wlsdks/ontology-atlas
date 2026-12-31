@@ -227,7 +227,7 @@ export type WhatItBecomes = { "kind": "taken-back",
  */
 shows: Shows | null, } | { "kind": "removed", shows: Shows | null, } | { "kind": "made-again", shows: Shows | null, } | { "kind": "as-it-is" } | { "kind": "stays", why: WhyItStays, };
 
-export type WhyItStays = { "kind": "changed-since", by: Array<RequestId>, } | { "kind": "not-copied" } | { "kind": "has-another-name" };
+export type WhyItStays = { "kind": "changed-since", by: Array<RequestId>, } | { "kind": "not-copied" } | { "kind": "holds-a-secret" } | { "kind": "has-another-name" };
 
 /**
  * Why no text of the file is sent.

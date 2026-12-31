@@ -139,3 +139,20 @@ pub fn step_file(practice: &Practice) -> PathBuf {
     let mut files = kept.map(|entry| entry.unwrap().path().join("steps.jsonl"));
     files.find(|file| file.is_file()).unwrap()
 }
+
+/// Numbers that are the same on every run.
+pub struct Dice(pub u64);
+
+impl Dice {
+    pub fn below(&mut self, most: usize) -> usize {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        usize::try_from((self.0 >> 33) % most as u64).unwrap()
+    }
+
+    pub fn one_of<'a, T>(&mut self, of: &'a [T]) -> &'a T {
+        of.get(self.below(of.len())).unwrap()
+    }
+}

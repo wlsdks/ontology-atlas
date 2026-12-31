@@ -9,6 +9,7 @@
 )]
 
 mod asked_first;
+mod by_chance;
 mod kept_safe;
 mod stand_in;
 mod told_truly;
@@ -17,7 +18,7 @@ use std::collections::HashSet;
 use std::fs;
 
 use agent_steps::{CallWrites, What, WhyLeft, WhyNotTaken};
-use stand_in::{Practice, desk_in, left, lines, over, runs, sh, step_file};
+use stand_in::{Dice, Practice, desk_in, left, lines, over, runs, sh, step_file};
 
 #[test]
 fn a_request_goes_back_whole_whether_a_command_or_a_tool_wrote() {
@@ -428,19 +429,6 @@ fn a_newer_place_of_a_repository_is_kept_as_it_is() {
         assert_eq!(desk.steps(&shop.join(".git")).len(), 1);
         desk.forget("/somewhere/else".as_ref(), &|_| false).unwrap();
         assert_eq!(fs::read_to_string(&place).unwrap(), newer);
-    }
-}
-
-/// Numbers that are the same on every run.
-struct Dice(u64);
-
-impl Dice {
-    fn below(&mut self, most: usize) -> usize {
-        self.0 = self
-            .0
-            .wrapping_mul(6_364_136_223_846_793_005)
-            .wrapping_add(1_442_695_040_888_963_407);
-        usize::try_from((self.0 >> 33) % most as u64).unwrap()
     }
 }
 

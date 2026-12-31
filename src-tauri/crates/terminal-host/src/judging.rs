@@ -177,9 +177,11 @@ pub trait KeepsTurns: Send {
     /// The person is asked whether `call` may run, and until they answer it writes nothing. `None` where nobody
     /// can say which call it is.
     fn asks(&mut self, _call: Option<&str>) {}
-    /// They let `call` go. Without `answered` it waits until this returns. With it they pressed a key in the
-    /// terminal then, and it may run already.
-    fn goes_on(&mut self, _call: &str, _answered: Option<SystemTime>) {}
+    /// They let `call` go, and it waits until this returns.
+    fn goes_on(&mut self, _call: &str) {}
+    /// They pressed a key in the terminal at `_at` that may be a yes, a no or no answer. Told of the first two
+    /// keys alone. Where the call ends after one, that was the yes.
+    fn may_go_on(&mut self, _call: &str, _at: SystemTime) {}
     /// The program or Atlas refused `call`, as far as was said.
     fn never_ran(&mut self, call: &str);
     fn ended(&mut self, call: &ToolCall, how: CallEnd);

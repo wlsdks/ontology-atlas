@@ -1164,6 +1164,7 @@
       "madeAgain": "Will be made again",
       "stays": "{count, plural, one {# file stays as it is} other {# files stay as they are}}",
       "notCopied": "Atlas keeps no copy of it, as of a very large file.",
+      "holdsASecret": "It holds text from a file that looks secret by its name. Atlas keeps no copy of that, so it could not bring the file back.",
       "hasAnotherName": "On this disk another name leads to the same file.",
       "changedSince": "The same lines were changed again since.",
       "changedSinceBy": "{agent} changed the same lines again in the request of {when}.",

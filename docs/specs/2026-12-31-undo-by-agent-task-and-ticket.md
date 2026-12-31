@@ -24,17 +24,27 @@ Only the conversation of the map undoes a turn, and a code file that a command a
 
 ## How a change gets its owner
 
+**The rule under all of it.** Only what is shown to be the agent's is taken back. All else is named and left. A file is shown to be so where each of
+these holds, and one that fails is not guessed at:
+
+1. How it stood before is known: Atlas read it, or the commit has it and Git was not told to look past it. A file that came was not in the folder under that name, ignored or not.
+2. It was written between the end of the look before and the end of the last call.
+3. The calls that ran then ran for sure, and all of them were of one request.
+4. It does not stand again as somebody else had left it, and no stash that held it is gone.
+
 - **State.** The commit `HEAD` names, and the bytes of each file that differs from it. Git holds the rest. Read with the kept index
   (`hardened_git::KeptIndexes`), so a folder Git does not remember costs one slow look and no more.
 - **Step.** The states right before and right after one call that may write, with its task, agent, conversation, request, ticket and time. What
   changed between two steps is nobody's: the person or another program did it.
 - **Two calls at once in one folder.** A file that the tool names is its own. For any other nobody can tell, so it is shown as such and never taken back.
-- **A call that waits for the person's answer** writes nothing yet, so what changes until then is not its own. An answer in Atlas waits for a new look. A key in the terminal does not: what changed from that key to the end of the look is named. Refused, or stopped before an answer, the call has no step.
+- **A call that waits for the person's answer** writes nothing yet, so what changes until then is not its own. An answer in Atlas waits for a new look. Of a key in the terminal nobody knows whether it was a yes, a no or nothing, until the call ends. Where it ended after one key, that key was the yes, and what followed the look is its own. After more keys than one, all since the first is named and left. A call that never ends may have been refused, so the next call takes a new look, and nothing of the open one is taken back.
 - **Commits that were not made in this worktree during the call**, by the log of `HEAD` (a pull, a switch, a colleague's), brought files in. They are not its own.
-- **A file new to the look that stood on the disk before** (Git ignored it, or it lay elsewhere) is the person's: named, not copied, never deleted. Only where a file with the same bytes is gone did the agent move it.
+- **A file new to the look that stood on the disk before** (Git ignored it, or it lay elsewhere) is the person's: named, not copied, never deleted. It is known by its times and, as `sed -i` writes a file anew, by the names that Git ignored at the looks. Of a folder that is ignored whole, or a repository inside, only the folder's name is known, so what shows there is named as unsure. Only where a file with the same bytes is gone did the agent move it.
 - **Two names of one file on the disk** (`a.txt`, `A.txt` on a Mac) are never taken for a file that came and one that went.
 - **Never copied:** a file whose name may hold a secret, a whole copy of such a file or one that shares half its lines, one Git ignores, one over 8 MB. A single value inside other text, or lines that were rewritten, are not known again. The step says that it left some out. The secret-named files are read for that, and only sums of their lines are held, in memory.
 - The call waits for the state before it, two seconds at most; calls that come at once wait one after another. After that it goes. What it wrote is not known then, and the step says so. The same where Git did not answer. After three slow looks nobody waits for five minutes.
+
+- **What an agent only brings back**, as `git stash pop` does, is of whoever wrote it. The files of a stash that went are named and left.
 
 ## How it is taken back
 
@@ -59,6 +69,8 @@ folder, not remembered. The index is left alone, and a file whose staged text is
 What the person saves in the folder while a command of the agent runs counts as the agent's: a file on the disk does not say who wrote it, and a command says nothing of what
 it writes. A tool that names its files has no such gap but in those files. So an undo can take the person's lines out with the agent's. The page says so where the request is and
 in the question, shows the lines before the press, and *Bring back* returns every one of them for 14 days. Closing the gap needs a folder that the agent has for itself.
+
+One more: a file that Git ignores is not copied. Where the agent itself deletes or overwrites it, or moves it away and writes it whole anew, Atlas cannot give the old text back, and the new file under the new name is the agent's.
 
 ## Not in it
 
@@ -93,4 +105,5 @@ revisions. The repaired version was tried there again on 2026-12-31 with the rea
 - 2026-12-31: first draft, with the trial on practice repositories.
 - 2026-12-31: as built: `agent-steps`, the judge of tasks in `terminal-host`, `compositions/agent_changes` and *Agent changes* on the Git screen. The ticket is worked out as a step is read, from its branch and time, so one written later is found too. A step holds no words of the person. A call that Atlas could not look at in time still goes; what it wrote is named and not taken back.
 - 2026-12-31: a review and a trial in the app found 14 faults, three of which could delete the person's own work; those that Linux can show were made to fail in a test first, and names of another case have a test that only a Mac runs. New: files that stood there before, calls that are asked about, two names of one file, secret text under another name, what is undone by the files themselves, the step before the files, the limits while the app is open, blame only for the same lines, and how the page names what it does not know. Left as they are: the person's saves during a command, which the page says, and agents in a tab.
-- 2026-12-31: a second review and a second trial in the app. Held: an ignored file that Git came to show, edits while a question in Atlas waits (let go and refused), a rename that changes only the case, a ticket after its merge and without its worktree, and a repository of 19,471 files, where each of 26 commands that wrote was recorded (median 0.39 s a call against 0.12 s without Atlas). **Three faults stand before this may land.** (1) Any key but Escape and Tab in the terminal ends the wait for an answer, also one that Claude Code ignores: what the person saves after it, before the call runs, is recorded as the agent's. After a *no* in the terminal the call stays open until the turn ends. (2) An ignored file that a call replaces (`sed -i`, `mv` and rewrite, `git stash -a`) and shows to Git counts as new, so it is copied and an undo deletes it. (3) An undo copies a file as it stands without the look for secret text. Repaired with this revision: a secret file more than one level down in an ignored folder, or over 1 MB, was copied under its new name.
+- 2026-12-31: a second review and a second trial in the app. Held: an ignored file that Git came to show, edits while a question in Atlas waits (let go and refused), a rename that changes only the case, a ticket after its merge and without its worktree, and a repository of 19,471 files, where each of 26 commands that wrote was recorded (median 0.39 s a call against 0.12 s without Atlas). Three faults were left for the next revision: a key in the terminal that answers nothing, an ignored file that a call writes anew, and the copy that an undo makes. Repaired with this revision: a secret file more than one level down in an ignored folder, or over 1 MB, was copied under its new name.
+- 2026-12-31: the three faults repaired, and the rule under them written down, as the same kind had come back by a new way each time. `by_chance.rs` plays a person and two agents in any order (ignored files, open questions, keys, stashes, forced adds, flags, a repository inside) and asks that no word of anybody else goes with an undo. The revision before lost words in 54 of 120 rounds. It found one way more, a popped stash. New: a file that holds secret text is not undone, as its copy could not be kept.

@@ -134,15 +134,23 @@ fn what_the_person_writes_while_they_are_asked_is_never_the_agents() {
     let run = input(json!({ "command": "echo c > c.md" }));
     let may_write = judge.judge(&call("1", "Bash", &run), TurnLimit::Follows);
     turns.begin(&[], RunsOn::Nothing).unwrap();
-    for id in ["1", "2", "3"] {
+    for id in ["1", "2", "x", "3"] {
         turns.before_a_write(id, &may_write.may_write);
         turns.asks(Some(id));
         fs::write(shop.join("mine.md"), id).unwrap();
         match id {
             "1" => turns.never_ran(id),
             "2" => {
-                turns.goes_on(id, None);
+                turns.goes_on(id);
                 fs::write(shop.join("c.md"), "c\n").unwrap();
+                turns.ended(&ended(id, "Bash", &run), CallEnd::Done);
+            }
+            // A key that answers nothing, a line by hand, and then the yes.
+            "x" => {
+                turns.may_go_on(id, SystemTime::now());
+                fs::write(shop.join("mine.md"), "by hand").unwrap();
+                turns.may_go_on(id, SystemTime::now());
+                fs::write(shop.join("whose.md"), "c\n").unwrap();
                 turns.ended(&ended(id, "Bash", &run), CallEnd::Done);
             }
             // Interrupted, and nobody says of what.

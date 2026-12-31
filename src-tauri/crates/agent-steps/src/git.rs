@@ -32,8 +32,20 @@ pub(crate) struct Differs {
     pub(crate) head: Option<String>,
     pub(crate) branch: Option<String>,
     pub(crate) names: BTreeSet<String>,
+    /// Repositories of their own in it, each with a slash at its end. What changes in them does not show.
+    pub(crate) others: BTreeSet<String>,
     /// Those that a commit made now would write otherwise than they stand on the disk.
     pub(crate) staged_apart: BTreeSet<String>,
+}
+
+/// What stands in the folder and no status shows.
+pub(crate) struct Hidden {
+    /// A folder that is ignored whole is one name with a slash at its end.
+    pub(crate) ignored: BTreeSet<String>,
+    /// Files of the commit that may not stand as it has them.
+    pub(crate) overlooked: BTreeSet<String>,
+    /// The commits that hold what was stashed.
+    pub(crate) stashes: BTreeSet<String>,
 }
 
 /// A file of a commit.
@@ -106,13 +118,66 @@ impl Git<'_> {
         let staged_apart = tree.rows.iter().filter(is_apart);
         let staged_apart = staged_apart.map(|row| row.path.clone()).collect();
         let names = tree.rows.into_iter().map(|row| row.path);
+        let (others, names) = names.partition(|name| name.ends_with('/'));
         Ok(Differs {
             head: tree.head.commit().map(|commit| commit.as_str().to_owned()),
             branch: tree.head.branch().map(str::to_owned),
-            // One with a slash at its end is a repository of its own.
-            names: names.filter(|name| !name.ends_with('/')).collect(),
+            names,
+            others,
             staged_apart,
         })
+    }
+
+    /// All are asked for at the same time, as an agent waits.
+    pub(crate) fn shown_and_hidden(&self) -> Answer<(Differs, Hidden)> {
+        std::thread::scope(|all| {
+            let ignored = all.spawn(|| self.ignored());
+            let overlooked = all.spawn(|| self.overlooked());
+            let stashes = all.spawn(|| self.stashes());
+            let differs = self.differs();
+            let hidden = Hidden {
+                ignored: ignored.join().map_err(|_| NoAnswer)??,
+                overlooked: overlooked.join().map_err(|_| NoAnswer)??,
+                stashes: stashes.join().map_err(|_| NoAnswer)??,
+            };
+            Ok((differs?, hidden))
+        })
+    }
+
+    fn stashes(&self) -> Answer<BTreeSet<String>> {
+        let has_one = ["rev-parse", "--verify", "--quiet", "refs/stash"];
+        if !self.ended(&has_one, None, MOST_NAMES)?.success() {
+            return Ok(BTreeSet::new());
+        }
+        let asked = ["log", "--walk-reflogs", "--format=%H", "refs/stash", "--"];
+        let printed = self.printed(&asked, None)?;
+        let printed = String::from_utf8_lossy(&printed);
+        Ok(printed.lines().map(str::to_owned).collect())
+    }
+
+    /// The files that a stash changed or took along.
+    pub(crate) fn files_of_stash(&self, stash: &str) -> Answer<BTreeSet<String>> {
+        let mut files = self.between(&format!("{stash}^1"), stash)?;
+        let untracked = format!("{stash}^3");
+        // Most have none.
+        let has_untracked = ["rev-parse", "--verify", "--quiet", &untracked];
+        if self.ended(&has_untracked, None, MOST_NAMES)?.success() {
+            let listed = ["ls-tree", "-r", "-z", "--name-only", &untracked];
+            files.extend(fields(&self.printed(&listed, None)?));
+        }
+        Ok(files)
+    }
+
+    /// The files of which Git was told to look past every change, as by `--skip-worktree`.
+    fn overlooked(&self) -> Answer<BTreeSet<String>> {
+        let rows = self.printed(&["ls-files", "-v", "-z"], None)?;
+        let rows = rows.split(|byte| *byte == 0);
+        let is_told = |row: &&[u8]| {
+            row.first()
+                .is_some_and(|sign| *sign == b'S' || sign.is_ascii_lowercase())
+        };
+        let names = rows.filter(is_told).filter_map(|row| row.get(2..));
+        Ok(names.map(text).collect())
     }
 
     /// What Git ignores here. A folder that is ignored whole is one name with a slash at its end.

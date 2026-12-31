@@ -156,9 +156,12 @@ impl KeepsTurns for Kept {
         self.did(format!("asks {}", call.unwrap_or("about one")));
     }
 
-    fn goes_on(&mut self, call: &str, answered: Option<SystemTime>) {
-        let how = answered.map_or("waits and", |_| "is let go and");
-        self.did(format!("{call} {how} goes on"));
+    fn goes_on(&mut self, call: &str) {
+        self.did(format!("{call} waits and goes on"));
+    }
+
+    fn may_go_on(&mut self, call: &str, _: SystemTime) {
+        self.did(format!("{call} may go on"));
     }
 
     fn never_ran(&mut self, call: &str) {
@@ -1082,9 +1085,23 @@ fn whoever_keeps_the_turn_hears_what_became_of_a_question_before_the_agent_does(
 
     let did = asked_about_a_write(|scene, _| {
         // An arrow, words beside an answer and a way out of them answer nothing.
-        for key in ["\x1b[B", "\t", "\x1b", "1", "\r"] {
+        for key in ["\x1b[B", "\t", "\x1b", "1"] {
             scene.door().passes(key, || ());
         }
     });
-    assert_eq!(did[3], "a is let go and goes on");
+    assert_eq!(did[3], "a may go on");
+}
+
+#[test]
+fn of_more_keys_than_one_nobody_is_told_which_was_the_answer() {
+    for keys in [&["x", "1", "y"][..], &["x1"]] {
+        asked_about_a_write(|scene, _| {
+            for key in keys {
+                scene.door().passes(key, || ());
+            }
+            until("told of two", || scene.did().len() == 5);
+            assert_eq!(scene.did()[3..], ["a may go on", "a may go on"]);
+            scene.kept.lock().unwrap().pop();
+        });
+    }
 }

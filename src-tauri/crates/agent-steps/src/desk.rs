@@ -17,9 +17,9 @@ use hardened_git::KeptIndexes;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use crate::files::{changed_since, folded, folds_names};
+use crate::files::{changed_since, folded, folds_names, is_there};
 use crate::git::{Answer, Git, NoAnswer};
-use crate::looks::{Changed, Known, Look, Looker};
+use crate::looks::{Changed, DISK_LAGS_BY, Known, Look, Looker};
 use crate::merge;
 use crate::step::{FileCopy, OfRequest, Step, StepFile, StepId, Untold, What};
 use crate::step_log::{Limits, MERGES, STEPS, StepLog, lay_at, now_ms};
@@ -65,12 +65,29 @@ pub(crate) struct Folder {
     pub(crate) top: PathBuf,
     pub(crate) own_git: PathBuf,
     pub(crate) log: SharedLog,
-    known: Known,
+    pub(crate) known: Known,
     open: BTreeMap<CallKey, OpenCall>,
     /// Since the last look, while a call is open.
     since: Option<Since>,
     pace: Pace,
+    /// By a file and the sum of its bytes: the agent that was the first to leave it so, as far as looks
+    /// said. `None` for anybody else.
+    first_left_by: HashMap<(String, String), Option<Whose>>,
 }
+
+/// The task and its agent.
+type Whose = (Uuid, String);
+
+fn whose(of: Option<&OfRequest>) -> Option<Whose> {
+    of.map(|of| (of.task, of.agent.clone()))
+}
+
+fn hash_of(copy: Option<&FileCopy>) -> Option<&String> {
+    copy?.hash.as_ref()
+}
+
+/// States of files that are remembered while the app is open.
+const MOST_STATES: usize = 200_000;
 
 /// How long the last looks took. Where each takes too long nobody waits for the next for a while.
 #[derive(Default)]
@@ -110,12 +127,23 @@ struct OpenCall {
     of: OfRequest,
     writes: BTreeSet<String>,
     may_write_anything: bool,
-    /// The person is asked whether it may run, and nobody saw an answer. Until then it writes nothing.
-    is_asked: bool,
-    /// They were asked, whether an answer was seen or not.
+    runs: Runs,
+    /// The person was asked, whether an answer was seen or not.
     was_asked: bool,
     /// What changed meanwhile in the spans before: the call may have written it once somebody answered unseen.
     maybe: BTreeSet<String>,
+}
+
+/// Whether an open call writes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Runs {
+    Surely,
+    /// The person is asked whether it may, and nobody saw an answer. Until then it writes nothing.
+    IsAsked,
+    /// They pressed one key that may have been the answer. Where the call ran in the end, it was.
+    MayBe,
+    /// They pressed more than one, so nobody can say from which of them on it ran.
+    SinceNobodyKnows,
 }
 
 struct Since {
@@ -138,9 +166,73 @@ impl Folder {
 
     /// Whose calls write at the moment.
     fn requests(&self) -> BTreeSet<Uuid> {
-        let runs = self.open.values().filter(|call| !call.is_asked);
+        let runs = self.open.values();
+        let runs = runs.filter(|call| call.runs != Runs::IsAsked);
         runs.map(|call| call.of.request).collect()
     }
+
+    /// Whether `file` stands again as it stood before this agent touched it, as somebody else wrote it.
+    fn is_brought_back(&self, steps: &[Step], of: Option<&OfRequest>, file: &StepFile) -> bool {
+        let Some(now) = hash_of(file.after.as_ref()) else {
+            return false;
+        };
+        if let Some(first) = self.first_left_by.get(&(file.path.clone(), now.clone())) {
+            return *first != whose(of);
+        }
+        // From before the app was opened.
+        for step in steps {
+            for one in step.files.iter().filter(|one| one.path == file.path) {
+                if hash_of(one.before.as_ref()) == Some(now) {
+                    return true;
+                }
+                if hash_of(one.after.as_ref()) == Some(now) {
+                    return whose(step.of()) != whose(of);
+                }
+            }
+        }
+        false
+    }
+
+    /// `ours` are what calls left for sure, by whose they are. All else that a look found is of others.
+    fn remembers_states(&mut self, look: Option<&Look>, changed: Option<&Changed>, ours: &[Step]) {
+        if self.first_left_by.len() > MOST_STATES {
+            self.first_left_by.clear();
+        }
+        let mut left = |path: &str, hash: Option<&String>, by: Option<Whose>| {
+            if let Some(hash) = hash {
+                let state = (path.to_owned(), hash.clone());
+                self.first_left_by.entry(state).or_insert(by);
+            }
+        };
+        for file in changed.iter().flat_map(|changed| &changed.files) {
+            left(&file.path, hash_of(file.before.as_ref()), None);
+        }
+        for step in ours {
+            for file in &step.files {
+                left(&file.path, hash_of(file.after.as_ref()), whose(step.of()));
+            }
+        }
+        for (path, hash) in look.iter().flat_map(|look| look.copied()) {
+            left(path, Some(hash), None);
+        }
+    }
+
+    /// Whether a call is open that may not run. What it may have written stands in spans of its own, apart from
+    /// that of the calls that ran.
+    fn has_an_unsure_call(&self) -> bool {
+        self.open.values().any(|call| call.runs != Runs::Surely)
+    }
+}
+
+/// Why a span ends.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TurnsOver {
+    NowAndThen,
+    /// The person may have let a call go then, in milliseconds since 1970. What was written since may be of
+    /// either.
+    MayHaveBeenAnswered(i64),
+    /// The last call was over then. What it did not name and was written later is not its own.
+    Ended(i64),
 }
 
 /// What became of a call.
@@ -186,6 +278,7 @@ impl StepDesk {
             open: BTreeMap::new(),
             since: None,
             pace: Pace::default(),
+            first_left_by: HashMap::new(),
         };
         let mut folders = locked(&self.folders);
         let folder = folders
@@ -388,29 +481,59 @@ impl StepDesk {
         }
     }
 
-    /// Settles what changed since the last look. The next span begins with this one. `answered` is when the
-    /// person may have let a call go that was asked about: what was written since then may be of either.
-    fn turn_over(&self, folder: &mut Folder, answered: Option<i64>) {
+    /// Settles what changed since the last look. The next span begins with this one.
+    fn turn_over(&self, folder: &mut Folder, why: TurnsOver) {
         let at = now_ms();
-        let since = folder.since.take();
+        let mut since = folder.since.take();
         let before = since.as_ref().and_then(|since| since.look.as_ref());
         let mut look = self.look(folder, before);
         let mut unsure = BTreeSet::new();
-        if let Some(since) = since {
-            let changed = self.changed(folder, &since, look.as_mut());
-            if let (Some(answered), Ok(changed)) = (answered, &changed) {
-                let names = changed.names();
-                let is_late = |name: &&str| changed_since(&folder.top, name, answered);
-                unsure.extend(names.filter(is_late).map(str::to_owned));
+        if let Some(since) = &mut since {
+            let changed = self.changed(folder, since, look.as_mut());
+            if let Ok(changed) = &changed {
+                let top = &folder.top;
+                let late = |at: i64| {
+                    let names = changed.names();
+                    let is_late = move |name: &&str| changed_since(top, name, at);
+                    names.filter(is_late).map(str::to_owned)
+                };
+                match why {
+                    TurnsOver::NowAndThen => {}
+                    TurnsOver::MayHaveBeenAnswered(at) => {
+                        unsure.extend(late(at - DISK_LAGS_BY));
+                    }
+                    TurnsOver::Ended(at) => {
+                        let named = |name: &String| {
+                            since.ended.iter().any(|call| call.writes.contains(name))
+                        };
+                        // One that is gone tells no time, and an undo only makes it again.
+                        let is_there = |name: &String| is_there(&top.join(name));
+                        let late = late(at + 1).filter(|name| is_there(name) && !named(name));
+                        let late: Vec<String> = late.collect();
+                        since.unsure.extend(late);
+                    }
+                }
             }
             if let Ok(changed) = &changed {
-                for call in folder.open.values_mut().filter(|call| call.is_asked) {
+                let asked = folder.open.values_mut();
+                for call in asked.filter(|call| call.runs == Runs::IsAsked) {
                     call.maybe.extend(changed.names().map(str::to_owned));
                 }
             }
             let branch = look.as_ref().and_then(|look| look.differs.branch.clone());
-            let steps = steps_of(folder, &since, changed.as_ref().ok(), branch.as_ref(), at);
-            let mut log = locked(&folder.log);
+            let steps = steps_of(folder, since, changed.as_ref().ok(), branch.as_ref(), at);
+            let mut steps = steps;
+            let log = Arc::clone(&folder.log);
+            let mut log = locked(&log);
+            for step in &mut steps {
+                let files = std::mem::take(&mut step.files).into_iter();
+                let (back, ours): (Vec<StepFile>, Vec<StepFile>) =
+                    files.partition(|file| folder.is_brought_back(&log.steps, step.of(), file));
+                step.files = ours;
+                let back = back.into_iter().map(|file| file.path);
+                step.untold.unsure.extend(back);
+            }
+            folder.remembers_states(look.as_ref(), changed.as_ref().ok(), &steps);
             for step in steps {
                 if log.add(step.clone(), Durable::No).is_err() {
                     // The agent goes on, and until Atlas is closed the page names what it wrote.
@@ -418,8 +541,9 @@ impl StepDesk {
                 }
             }
         }
+        folder.remembers_states(look.as_ref(), None, &[]);
         folder.since = Some(Since {
-            is_unsure: answered.is_some() && look.is_none(),
+            is_unsure: matches!(why, TurnsOver::MayHaveBeenAnswered(_)) && look.is_none(),
             look,
             is_late: false,
             unsure,
@@ -451,7 +575,8 @@ fn steps_of(
     branch: Option<&String>,
     at: i64,
 ) -> Vec<Step> {
-    let open = folder.open.values().filter(|call| !call.is_asked);
+    let open = folder.open.values();
+    let open = open.filter(|call| call.runs != Runs::IsAsked);
     let calls: Vec<&OpenCall> = open.chain(&since.ended).collect();
     let requests: BTreeMap<Uuid, &OfRequest> = calls
         .iter()
@@ -532,7 +657,8 @@ impl Span<'_> {
                 // Neither this agent nor anybody else who is known: the person did it.
                 continue;
             };
-            let is_sure = !first.is_asked || ours.any(|call| !call.is_asked);
+            let runs = |call: &OpenCall| call.runs == Runs::Surely;
+            let is_sure = runs(first) || ours.any(runs);
             let is_named = self.of(of, true).any(|call| self.names(call, path));
             let others_too = self
                 .of(of, false)
@@ -636,7 +762,7 @@ impl WatchedTalk {
         let opens = OpenCall {
             of: self.of.clone(),
             may_write_anything: *writes == CallWrites::Anything,
-            is_asked: false,
+            runs: Runs::Surely,
             was_asked: false,
             maybe: BTreeSet::new(),
             writes: match writes {
@@ -648,8 +774,8 @@ impl WatchedTalk {
             },
         };
         // A span has the calls of one request alone, or of all that ran at once.
-        if folder.requests() != BTreeSet::from([self.of.request]) {
-            self.desk.turn_over(&mut folder, None);
+        if folder.has_an_unsure_call() || folder.requests() != BTreeSet::from([self.of.request]) {
+            self.desk.turn_over(&mut folder, TurnsOver::NowAndThen);
         }
         folder.open.insert(self.key(call), opens);
     }
@@ -661,36 +787,64 @@ impl WatchedTalk {
             return;
         };
         let mut folder = locked(&folder);
-        match call.and_then(|call| folder.open.get_mut(&self.key(call))) {
-            Some(call) => (call.is_asked, call.was_asked) = (true, true),
-            None => {
-                if let Some(since) = &mut folder.since {
-                    since.is_unsure = true;
-                }
-            }
+        if let Some(call) = call.and_then(|call| folder.open.get_mut(&self.key(call))) {
+            (call.runs, call.was_asked) = (Runs::IsAsked, true);
+            return;
+        }
+        let ours = folder.open.iter_mut();
+        for (_, call) in ours.filter(|(key, _)| key.talk == self.talk) {
+            (call.runs, call.was_asked) = (Runs::SinceNobodyKnows, true);
+        }
+        if let Some(since) = &mut folder.since {
+            since.is_unsure = true;
         }
     }
 
-    /// The person let `call` go, or whichever was asked about. At `answered`, in milliseconds since 1970,
-    /// where it may run already; without that it waits until this returns.
-    pub fn goes_on(&self, call: Option<&str>, answered: Option<i64>) {
+    /// The person let `call` go, or whichever was asked about, and it waits until this returns.
+    pub fn goes_on(&self, call: Option<&str>) {
+        self.moves(call, None);
+    }
+
+    /// At `at`, in milliseconds since 1970, they pressed a key that may have let `call` go, or whichever was
+    /// asked about. It may run already, and just as well wait for the answer still.
+    pub fn may_go_on(&self, call: Option<&str>, at: i64) {
+        self.moves(call, Some(at));
+    }
+
+    fn moves(&self, call: Option<&str>, answered: Option<i64>) {
         let Some(folder) = self.watched() else {
             return;
         };
         let mut folder = locked(&folder);
         let is_it = |(key, open): &(&CallKey, &OpenCall)| {
-            key.talk == self.talk && open.is_asked && call.is_none_or(|call| call == key.call)
+            key.talk == self.talk
+                && open.runs != Runs::Surely
+                && call.is_none_or(|call| call == key.call)
         };
         let asked = folder.open.iter().filter(is_it).map(|(key, _)| key.clone());
         let asked: Vec<CallKey> = asked.collect();
-        if asked.is_empty() {
+        let is_first = |key: &CallKey| {
+            let call = folder.open.get(key);
+            answered.is_none() || call.is_some_and(|call| call.runs == Runs::IsAsked)
+        };
+        if !asked.iter().any(is_first) {
+            for key in asked {
+                if let Some(call) = folder.open.get_mut(&key) {
+                    call.runs = Runs::SinceNobodyKnows;
+                }
+            }
             return;
         }
         let began = Instant::now();
-        self.desk.turn_over(&mut folder, answered);
+        let why = answered.map_or(TurnsOver::NowAndThen, TurnsOver::MayHaveBeenAnswered);
+        self.desk.turn_over(&mut folder, why);
         for key in asked {
             if let Some(call) = folder.open.get_mut(&key) {
-                call.is_asked = false;
+                call.runs = match (answered, call.runs) {
+                    (None, _) => Runs::Surely,
+                    (Some(_), Runs::IsAsked) => Runs::MayBe,
+                    (Some(_), _) => Runs::SinceNobodyKnows,
+                };
                 call.maybe.clear();
             }
         }
@@ -712,8 +866,9 @@ impl WatchedTalk {
     }
 
     fn closes_one(&self, call: &str, how: CallOver) {
+        let at = now_ms();
         if let Some(folder) = self.watched() {
-            self.closes(&mut locked(&folder), &[self.key(call)], how);
+            self.closes(&mut locked(&folder), &[self.key(call)], how, at);
         }
     }
 
@@ -725,10 +880,10 @@ impl WatchedTalk {
         let mut folder = locked(&folder);
         let open = folder.open.keys().filter(|key| key.talk == self.talk);
         let open: Vec<CallKey> = open.cloned().collect();
-        self.closes(&mut folder, &open, CallOver::LeftOpen);
+        self.closes(&mut folder, &open, CallOver::LeftOpen, now_ms());
     }
 
-    fn closes(&self, folder: &mut Folder, calls: &[CallKey], how: CallOver) {
+    fn closes(&self, folder: &mut Folder, calls: &[CallKey], how: CallOver, at: i64) {
         let before = folder.requests();
         let over: Vec<OpenCall> = calls
             .iter()
@@ -740,17 +895,19 @@ impl WatchedTalk {
         let may_have_run = |call: &OpenCall| match how {
             CallOver::Ended => true,
             // One that was asked about last waits for no answer any more.
-            CallOver::LeftOpen => !call.is_asked,
+            CallOver::LeftOpen => call.runs != Runs::IsAsked,
             CallOver::NeverRan => false,
         };
         let mut ran: Vec<OpenCall> = over.into_iter().filter(may_have_run).collect();
-        if how == CallOver::LeftOpen {
-            // A no in the terminal is told of by nothing, so it may have been that.
-            for call in &mut ran {
-                call.is_asked = call.was_asked;
+        for call in &mut ran {
+            if how == CallOver::LeftOpen && call.was_asked {
+                // A no in the terminal is told of by nothing, so it may have been that.
+                call.runs = Runs::SinceNobodyKnows;
+            } else if call.runs == Runs::MayBe {
+                call.runs = Runs::Surely;
             }
         }
-        let was_asked = ran.iter().any(|call| call.is_asked);
+        let is_unsure = ran.iter().any(|call| call.runs != Runs::Surely);
         let mut is_written_in = false;
         if let Some(since) = &mut folder.since {
             since
@@ -760,8 +917,15 @@ impl WatchedTalk {
             is_written_in = !since.ended.is_empty();
         }
         let is_over = folder.open.is_empty();
-        if (is_over && is_written_in) || was_asked || (!is_over && folder.requests() != before) {
-            self.desk.turn_over(folder, None);
+        let is_apart = folder.has_an_unsure_call() || folder.requests() != before;
+        if (is_over && is_written_in) || is_unsure || (!is_over && is_apart) {
+            // Where another call runs on, it may have written what is late.
+            let why = if is_over {
+                TurnsOver::Ended(at)
+            } else {
+                TurnsOver::NowAndThen
+            };
+            self.desk.turn_over(folder, why);
         }
         if folder.open.is_empty() {
             folder.since = None;

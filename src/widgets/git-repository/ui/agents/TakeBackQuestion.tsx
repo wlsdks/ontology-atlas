@@ -81,6 +81,7 @@ function OneFolder({ folder: { folder, goes, stays, asTheyAre }, isNamed, reques
   const happens = ({ kind }: GoesBack) => (kind === "removed" ? t("ask.removed") : kind === "made-again" ? t("ask.madeAgain") : null);
   const whyOf = ({ why }: PlannedFolder["stays"][number]) => {
     if (why.kind === "not-copied") return t("ask.notCopied");
+    if (why.kind === "holds-a-secret") return t("ask.holdsASecret");
     if (why.kind === "has-another-name") return t("ask.hasAnotherName");
     const by = requests.find(({ id }) => why.by.includes(id));
     return by ? t("ask.changedSinceBy", { agent: words.agent(by.agent), when: words.askedAt(by) }) : t("ask.changedSince");

@@ -319,6 +319,7 @@ fn what_a_colleague_committed_during_a_call_is_not_the_agents() {
     // Its own commits are its own, also a second later.
     let other = practice.agent("other", &shop);
     sh(&shop, "git checkout -q -- .");
+    let ours = over("a.txt", 4, "OTHER");
     let script =
         format!("{ours}; sleep 1.1; git commit -qam one; git commit -q --allow-empty -m two");
     runs(&other, &shop, &script);
@@ -404,5 +405,80 @@ fn a_name_in_other_letters_or_pieces_is_the_same_file() {
         fs::write(shop.join(given), "by a tool\n").unwrap();
         agent.ended("edit");
         assert_eq!(practice.steps()[0].files.len(), 1, "{given}");
+    }
+}
+
+#[test]
+fn an_undo_keeps_no_copy_of_secret_text_that_was_pasted_since() {
+    let practice = Practice::new();
+    let shop = practice.shop();
+    let secret = "API_TOKEN=TOPSECRETWORD\nDB_PASSWORD=TOPSECRETWORD2\n";
+    let agent = practice.agent("claude", &shop);
+    runs(
+        &agent,
+        &shop,
+        &format!(
+            "{}; {}",
+            over("a.txt", 3, "CLAUDE"),
+            over("b.txt", 3, "CLAUDE")
+        ),
+    );
+    fs::write(shop.join(".env"), secret).unwrap();
+    sh(&shop, "echo .env >> .gitignore; cat .env >> a.txt");
+    let stood = practice.text("a.txt");
+    let plan = practice.plan(&practice.of("claude"));
+    assert_eq!(left(&plan), [("a.txt", &WhyLeft::HoldsASecret)]);
+    practice.take(&practice.of("claude"));
+    assert_eq!(practice.text("a.txt"), stood);
+    assert!(!practice.text("b.txt").contains("CLAUDE"));
+    let kept = sh(practice.root.path(), "grep -rl TOPSECRETWORD kept || true");
+    assert_eq!(kept, "");
+}
+
+/// To take back a `git stash pop` would take out what somebody had stashed, and the stash is gone by then.
+#[test]
+fn what_an_agent_only_brings_back_is_not_its_own() {
+    let ways = [
+        // Stashed by the person, before any agent came.
+        ("git stash -qu", "true", "git stash pop -q"),
+        (
+            "git stash -qu",
+            "true",
+            "git stash pop -q; echo n >> mine.txt",
+        ),
+        ("true", "git stash -qu", "git stash pop -q"),
+        (
+            "true",
+            "cp a.txt mine.txt .git; git restore a.txt; rm mine.txt",
+            "mv .git/a.txt .git/mine.txt .",
+        ),
+    ];
+    for (person, one, two) in ways {
+        let practice = Practice::new();
+        let shop = practice.shop();
+        sh(
+            &shop,
+            &format!(
+                "{}; echo mine > mine.txt; {person}",
+                over("a.txt", 20, "PERSON")
+            ),
+        );
+        let mut agent = practice.agent("claude", &shop);
+        runs(&agent, &shop, one);
+        let last = agent.asked(1);
+        runs(&agent, &shop, two);
+        let steps = practice.steps();
+        let of_last = steps
+            .iter()
+            .filter(|step| step.of().is_some_and(|of| of.request == last));
+        practice.take(&of_last.map(|step| step.id).collect());
+        assert!(
+            practice.text("a.txt").contains("PERSON"),
+            "{person}, {one}, {two}"
+        );
+        assert!(
+            practice.text("mine.txt").contains("mine"),
+            "{person}, {one}, {two}"
+        );
     }
 }

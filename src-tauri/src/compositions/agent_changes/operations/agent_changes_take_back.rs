@@ -44,6 +44,8 @@ pub(crate) enum WhyItStays {
     ChangedSince { by: Vec<RequestId> },
     /// No copy of it was made then.
     NotCopied,
+    /// It holds the text of a file whose name says that it is secret, of which Atlas makes no copy.
+    HoldsASecret,
     /// The disk has one file for this name and another.
     HasAnotherName,
 }
@@ -250,6 +252,9 @@ fn told(
         Becomes::AsItIs => WhatItBecomes::AsItIs,
         Becomes::Left(WhyLeft::NotCopied) => WhatItBecomes::Stays {
             why: WhyItStays::NotCopied,
+        },
+        Becomes::Left(WhyLeft::HoldsASecret) => WhatItBecomes::Stays {
+            why: WhyItStays::HoldsASecret,
         },
         Becomes::Left(WhyLeft::HasAnotherName) => WhatItBecomes::Stays {
             why: WhyItStays::HasAnotherName,
