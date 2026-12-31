@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import type { GivenAnswer, TaskAsk, TaskAskFileOutput, TaskAsksItem, TaskAsksSnapshot } from '@/shared/contract/task-asks';
 import type { OpenTerminal } from '@/features/terminal';
+import { invokeOf } from '@/tests/helpers/fake-operations';
 
 import en from '../../../../../../messages/en.json';
 import type { Sending } from '../../../model/work/task-asks';
@@ -20,8 +21,11 @@ vi.mock('./page-asks', async () => {
   return { pageAsks: createTaskAsks({ read: (reader) => ((rust.reader = reader), () => {}), send: (ask, answer) => rust.send(ask, answer) }) };
 });
 
-const disk = vi.hoisted(() => ({ read: null as unknown as () => Promise<unknown> }));
-vi.mock('@/shared/lib/atlas-client/call', () => ({ call: () => disk.read() }));
+const runtime = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => true, invoke: runtime.invoke }));
+
+/** What Rust finds where the agent asks to write. */
+const held = (file: TaskAskFileOutput | Promise<TaskAskFileOutput>) => void runtime.invoke.mockImplementation(invokeOf({ task_ask_file: () => file }));
 
 const focus = vi.fn();
 const grid = { rowHeight: 18, rows: 40, cursorRow: 5, lastRow: 5 };
@@ -47,7 +51,7 @@ const press = async (testId: string) => {
 };
 
 beforeEach(() => {
-  disk.read = async () => ({ kind: 'ok', value: { kind: 'new' } });
+  held({ kind: 'new' });
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance', 'Date'] });
   send.mockReset().mockResolvedValue('done');
   rust.send = send;
@@ -232,9 +236,6 @@ it('says a plan goes ahead, not that something was allowed once', async () => {
 });
 
 const write = (id: string, text: string): TaskAsk => ({ ...command(id), what: { kind: 'write', file: 'src/cart.ts', text, others: [] } });
-const held = (value: TaskAskFileOutput) => {
-  disk.read = async () => ({ kind: 'ok', value });
-};
 const row = (change: 'removed' | 'added', at: number, text: string) => ({ kind: 'line', line: { change, before: change === 'removed' ? at : null, after: change === 'added' ? at : null, text, cut: null, end: 'lf' } }) as const;
 
 it('shows the lines that go from a file before it is overwritten, and folds a long run of them', async () => {
@@ -272,7 +273,7 @@ it('lets no Allow out for a file that was changed since it was shown, and shows 
 });
 
 it('takes no Allow while it still reads what would be lost, always a refusal, and says after two seconds that it could not see', async () => {
-  disk.read = () => new Promise(() => {});
+  held(new Promise(() => {}));
   show();
   asked(write('one', 'new\n'));
   expect(screen.queryByTestId('work-ask-reads')).toBeNull();
