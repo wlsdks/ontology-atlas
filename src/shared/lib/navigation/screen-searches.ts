@@ -335,14 +335,18 @@ const ticketsFields = {
   view: oneOf(["new", "without-ticket", "left-again"]),
   about: anyText,
   tab: oneOf(["relations"]),
+  line: anyText,
+  part: anyText,
   place: anyText,
 };
 
 /**
  * Tickets' query. `ticket` is the opened one and `view` a page that is no ticket, which goes before it; with
  * neither, the page opens what was last open here, else the first ticket of its list. `tab` is Relations, which
- * goes before both, and `about` the label of the group opened there; `view=left-again`, its older address, leads
- * there too. Beside `view=new`, `about` is the branch the ticket is for. `place` is the slug of a concept: the list holds only the tickets about it.
+ * goes before both and has one thing open: `line`, a line by its two places as `<scope>><changed>`; `part`, one
+ * place; or `about`, the label of a group, which `view=left-again`, its older address, names too. Such a place is a
+ * concept's slug, or a folder's path with a `/` at its end. Beside `view=new`, `about` is the branch the ticket is
+ * for. `place` is the slug of a concept: the list holds only the tickets about it.
  */
 export type TicketsSearch = ScreenSearch<typeof ticketsFields>;
 

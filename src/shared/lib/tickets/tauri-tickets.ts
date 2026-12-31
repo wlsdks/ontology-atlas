@@ -1,4 +1,4 @@
-import type { AskedMap, PartNamed, ShowFile } from '@/shared/contract/tickets';
+import type { AskedMap, PartNamed, ShowFile, TicketsOfLineInput } from '@/shared/contract/tickets';
 import { call } from '@/shared/lib/atlas-client/call';
 
 import type { Stamp } from './stamped-read';
@@ -19,6 +19,12 @@ export async function readStampOf(repositoryPath: string): Promise<Stamp> {
 
 /** The tickets about a part of the code, finished ones too, from the `skip`th on; whether one is about it Rust alone says. */
 export const readTicketsAbout = (repositoryPath: string, part: PartNamed, skip = 0) => call('tickets_search', { repositoryPath, text: '', skip, part });
+
+/** Where merged work often left its scope. */
+export const readOutsideScope = (repositoryPath: string, map: AskedMap | null) => call('tickets_outside_scope', { repositoryPath, map });
+
+/** The tickets behind one line, from the `skip`th on; those of its scope wherever they went where `to` is `null`. */
+export const readTicketsOfLine = (input: TicketsOfLineInput) => call('tickets_of_line', input);
 
 /** Opens a ticket's file as text or shows it in its folder; `false` where nothing opened. */
 export const showTicketFile = async (repositoryPath: string, number: string, how: ShowFile): Promise<boolean> => (await call('ticket_file_show', { repositoryPath, number, how })).kind === 'ok';
