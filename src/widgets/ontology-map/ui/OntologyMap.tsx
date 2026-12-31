@@ -14,6 +14,7 @@ import { useMapKeys } from "./input/use-map-keys";
 import type { TierRevealConfig } from "../model/visibility/tier-visibility";
 import type { TopologyMapLensKind } from "../model/visibility/path-lens";
 import type { MapLensMark } from "./frame-draw/lens/lens-view";
+import type { MapLensLine } from "./frame-draw/lens/lines/line-set";
 import type { ClusterBarLabels } from "../render/cluster-chips/control-placement";
 import type { SelectionSource } from "../model/camera/flat-selection-camera";
 import {
@@ -278,6 +279,15 @@ export interface OntologyMapProps {
    */
   lensSelectedId?: string | null;
   /**
+   * The lines a lens draws between concepts on Flat, up to five numbered and one weaker, with their
+   * ends lit and the rest dim as under `lensMarks`, which they stand in for. Null draws none.
+   */
+  lensLines?: readonly MapLensLine[] | null;
+  /** The line the lens has chosen: it stands out and the others rest. */
+  chosenLensLine?: MapLensLine | null;
+  /** A press on a line or its number. Without it the lines answer nothing. */
+  onLensLinePress?: (line: MapLensLine) => void;
+  /**
    * Realm expansion — the map has switched to this node's world (`?realm=slug`);
    * without it, the full map. HomePage derives it from the URL.
    */
@@ -537,6 +547,7 @@ export function OntologyMap(props: OntologyMapProps) {
       mapLensKind,
       pathEdgeIds,
       lensMarks: props.lensMarks ?? null, lensSelectedId: props.lensSelectedId ?? null,
+      lensLines: props.lensLines ?? null, chosenLensLine: props.chosenLensLine ?? null, onLensLinePress: props.onLensLinePress,
       expandedParents,
       onToggleCluster,
       onHoverCluster,

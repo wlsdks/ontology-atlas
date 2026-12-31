@@ -1,3 +1,4 @@
+import { arcCrossesBox } from "../names/lit-lines";
 import type { Box, Point } from "../../dial/dial-shapes";
 import { inkUnder } from "../attention";
 import { ARRIVAL_STEP_MS, FLAT_MOTION, inkToward } from "../motion";
@@ -196,7 +197,7 @@ export function placeName(row: DrawnName, alphas: ReadonlyMap<string, number>, s
   if (!fading && F.attention.selected && n.id === F.attention.focusId && n.id === F.selectedId) noteSelectedName(at.x + row.dx - n.dx, at.y + row.dy - n.dy, n.box);
   // A name arrives only where it is clear and leaves at full pace where it is not. The selection's name
   // gives way only to a disc drawn past its resting radius: names below it give way to it, and its plate covers dots.
-  if (target > DRAWN_INK && grownMarks.size > 0) {
+  if (target > DRAWN_INK && grownMarks.size > 0 && !endsLensLine(n.id)) {
     const held = ofSelectionsName(n);
     const fromX = at.x + row.dx - n.dx;
     const fromY = at.y + row.dy - n.dy;
@@ -296,6 +297,11 @@ export function handOverNames(): void {
   L.names.size = kept;
 }
 
+/** Whether a lens draws a line to `id`: its name keeps its place whatever is pointed at, and every other name but the pointed one gives way to the line. */
+export function endsLensLine(id: string): boolean {
+  return F.input.lensNameSides !== undefined && F.input.lensTails?.has(id) === true;
+}
+
 const TITLE_ROLES: ReadonlySet<PlacedName["role"]> = new Set(["project", "domain", "orphans"]);
 
 /**
@@ -334,6 +340,16 @@ export function nameRank(n: PlacedName): number {
 export function blockShows(list: readonly PlacedName[], from: number, to: number, chrome: readonly Box[], selectedId: string | null): boolean {
   const at = screenAt(list[from]!.id);
   return !at || nameBlockDraws(list, from, to, at.x, at.y, chrome, selectedId);
+}
+
+/** Whether one of the lens's lines runs through the words of the title a block starts with. O(lines). */
+export function isTitleUnderLine({ id, role, box }: PlacedName): boolean {
+  const paths = F.input.lensLinePaths;
+  if (paths === undefined || !TITLE_ROLES.has(role)) return false;
+  const at = screenAt(id);
+  if (!at) return false;
+  const words = { minX: at.x + box.minX, maxX: at.x + box.maxX, minY: at.y + box.minY, maxY: at.y + box.maxY };
+  return paths.some((path) => arcCrossesBox(path, words));
 }
 
 /** Whether every line of a block stands inside the free map by the frame margin, as a framed star does. O(block). */

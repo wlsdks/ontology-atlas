@@ -55,7 +55,7 @@ export function visitTagSpots(reach: number): readonly TagSpot[] {
   return [{ x: 0, y: -reach }, { x: -reach, y: 0 }, { x: 0, y: reach }, { x: reach, y: 0 }];
 }
 
-function overlaps(a: Box, b: Box): boolean {
+export function overlaps(a: Box, b: Box): boolean {
   return a.minX < b.maxX && a.maxX > b.minX && a.minY < b.maxY && a.maxY > b.minY;
 }
 
@@ -82,7 +82,7 @@ function crowds(box: Box, mark: LensDisc, occupied: Occupied | undefined): boole
   return false;
 }
 
-function touches(box: Box, d: LensDisc): boolean {
+export function touches(box: Box, d: LensDisc): boolean {
   const nx = Math.min(box.maxX, Math.max(box.minX, d.x));
   const ny = Math.min(box.maxY, Math.max(box.minY, d.y));
   return Math.hypot(d.x - nx, d.y - ny) < d.r;
@@ -93,11 +93,11 @@ const MAX_TAG_STEPS = 8;
 
 /**
  * A tag on its own mark, stepped out a tag's side at a time toward `away` (the side away from its
- * name) while it covers another tag. O(steps × tags).
+ * name) while it covers another tag, `gap` apart from it. O(steps × tags).
  */
-function onMark(disc: LensDisc, away: TagSpot, half: number, tags: readonly Box[]): Box {
+export function onMark(disc: LensDisc, away: TagSpot, half: number, tags: readonly Box[], gap = 1): Box {
   const length = Math.hypot(away.x, away.y) || 1;
-  const step = 2 * half + 1;
+  const step = 2 * half + gap;
   let box = rankTagBox({ x: 0, y: 0 }, half, disc.x, disc.y);
   for (let k = 1; k <= MAX_TAG_STEPS && tags.some((t) => overlaps(box, t)); k += 1) {
     box = rankTagBox({ x: (away.x / length) * step * k, y: (away.y / length) * step * k }, half, disc.x, disc.y);

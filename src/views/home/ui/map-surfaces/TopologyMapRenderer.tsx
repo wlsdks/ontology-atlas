@@ -29,6 +29,7 @@ import {
   predictMapLayoutTarget,
   useBodyLabelFont,
   type FlatDialState,
+  type MapLensLine,
 } from "@/widgets/ontology-map";
 import { lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -128,6 +129,10 @@ export interface TopologyMapRendererProps {
   keysBlocked: boolean;
   /** The lens's selected concept, ringed on the map. */
   lensSelectedId?: string | null;
+  /** The lines a lens draws between concepts on the flat map, the chosen one, and a press on one. */
+  lensLines?: readonly MapLensLine[] | null;
+  chosenLensLine?: MapLensLine | null;
+  onLensLinePress?: (line: MapLensLine) => void;
 }
 
 export function TopologyMapRenderer({
@@ -138,7 +143,7 @@ export function TopologyMapRenderer({
   topologyVaultReadModel, topologyAuthoring, topologySceneControls, topologyCanvasFocus, topologyExplorationLenses,
   topologyIndexPresentation, topologyCreateIntent, impactLensActive, selectionReframeToken, flatKeySlot = null,
   lensMarks = null, lensOpen = false, lensAsk = null, visitsOpen = false, census, keysBlocked,
-  lensSelectedId = null,
+  lensSelectedId = null, lensLines = null, chosenLensLine = null, onLensLinePress,
 }: TopologyMapRendererProps) {
   const { t, tTopologyKeyboardWalk, hexBoard, reducedMotion, audiencePlain, neural, navigationSpeed } = topologyPreferences;
   const { ontologyMapGraph, mapModel, canvasSelectedSlug, resolvedRealmSlug } = topologyGraphProjection;
@@ -348,6 +353,9 @@ export function TopologyMapRenderer({
             visitsOpen={!neural && visitsOpen}
             keysBlocked={keysBlocked}
             lensSelectedId={neural ? null : lensSelectedId}
+            lensLines={neural ? null : lensLines}
+            chosenLensLine={chosenLensLine}
+            onLensLinePress={onLensLinePress}
             mapLensKind={mapLensKind}
             pathEdgeIds={pathLensEdgeIds}
             expandedParents={expandedParents}
