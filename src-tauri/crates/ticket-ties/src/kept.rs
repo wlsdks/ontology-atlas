@@ -1,5 +1,6 @@
-//! The file one repository's tickets are kept in. It holds places, commits, times and names of files: no word
-//! a person or an agent wrote, and no text of any file.
+//! The file one repository's tickets are kept in. It holds the repository's folder and, of each ticket, its
+//! number, places, commits, times, the left lines it came from and the names of files: no other word of the
+//! ticket, and no text of any file.
 
 use std::collections::BTreeMap;
 use std::io;
@@ -17,7 +18,7 @@ use crate::read::{Changed, FileId, Tie, Wider};
 const FOLDER: &str = "ticket-ties";
 /// Also the name of this build's folder, so a build of another format keeps its own files.
 const FORMAT: u32 = 3;
-/// Some forty times what 30,000 tickets take.
+/// Some twenty-five times what 30,000 tickets take.
 const MOST_BYTES: u64 = 512 * 1024 * 1024;
 
 /// When a ticket's file was written, and how long it is.
@@ -38,6 +39,8 @@ pub(crate) struct Entry {
 pub(crate) struct Book {
     pub paths: Vec<String>,
     pub tickets: BTreeMap<TicketNumber, Entry>,
+    /// The ticket Git was asked of last, where it could not compare too many to be asked of all.
+    pub asked_up_to: Option<TicketNumber>,
 }
 
 /// A place on the disk for one repository's book, and the version of it that was read.
@@ -83,8 +86,12 @@ impl Shelf {
             repository: self.repository.clone(),
             paths: book.paths.clone(),
             tickets: book.tickets.iter().map(row_of).collect(),
+            asked_up_to: book.asked_up_to.map(TicketNumber::get),
         };
         let text = serde_json::to_vec(&row)?;
+        if text.len() as u64 > MOST_BYTES {
+            return Err(io::ErrorKind::FileTooLarge.into());
+        }
         match confined_files::replace_stored(&self.file, &mut self.version, &text) {
             Ok(_) | Err(confined_files::StoredError::Changed) => Ok(()),
             Err(error) => Err(error.into()),
@@ -131,6 +138,8 @@ struct File {
     repository: String,
     paths: Vec<String>,
     tickets: Vec<Row>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    asked_up_to: Option<u32>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -162,7 +171,6 @@ struct TieRow {
 #[serde(rename_all = "snake_case")]
 enum FilesRow {
     NotKnown,
-    NotInGit,
     Are(Vec<u32>),
 }
 
@@ -179,8 +187,8 @@ fn row_of((number, entry): (&TicketNumber, &Entry)) -> Row {
         base: tie.base.clone(),
         commit: tie.commit.clone(),
         files: match &tie.changed {
-            Changed::NotKnown => FilesRow::NotKnown,
-            Changed::NotInGit => FilesRow::NotInGit,
+            // A fetch may bring a commit, so Git is asked again.
+            Changed::NotKnown | Changed::NotInGit => FilesRow::NotKnown,
             Changed::Files(files) => FilesRow::Are(files.iter().map(|file| file.0).collect()),
         },
     };
@@ -205,6 +213,7 @@ fn book_in(bytes: &[u8], repository: &str) -> serde_json::Result<Book> {
         .collect();
     Ok(Book {
         paths: file.paths,
+        asked_up_to: file.asked_up_to.and_then(TicketNumber::new),
         tickets: tickets.ok_or_else(|| serde_json::Error::custom("a value no ticket has"))?,
     })
 }
@@ -226,7 +235,6 @@ fn tie_of(number: TicketNumber, row: TieRow, known: usize) -> Option<Tie> {
     let is_known = |id: &u32| usize::try_from(*id).is_ok_and(|id| id < known);
     let changed = match row.files {
         FilesRow::NotKnown => Changed::NotKnown,
-        FilesRow::NotInGit => Changed::NotInGit,
         FilesRow::Are(ids) if ids.iter().all(is_known) => {
             Changed::Files(ids.into_iter().map(FileId).collect())
         }

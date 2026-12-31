@@ -13,7 +13,8 @@ use ticket_ties::{Changed, FileId, FileKind, Meant, Tie, Ties, file_kind};
 use work_tickets::{Scope, TicketNumber};
 
 use super::often::{Counted, Figures, Folders, Merged, PartId, Parts, is_lately};
-use super::together::together;
+use super::settled::{Mending, mending_now};
+use super::together::{first_of, together};
 use crate::compositions::tickets::belongs::{is_in, stands_in};
 use crate::compositions::tickets::git_reads;
 use crate::compositions::tickets::operations::{PartPlace, WentTo};
@@ -82,16 +83,6 @@ pub(crate) struct Compared<'a> {
     pub(crate) map: MapRead,
 }
 
-/// A ticket that settles the line between two places of today.
-pub(super) struct Mending {
-    pub(super) number: TicketNumber,
-    /// When main took it; `None` too where nobody wrote that down.
-    pub(super) landed_at: Option<Moment>,
-    pub(super) is_landed: bool,
-    pub(super) from: PartId,
-    pub(super) to: PartId,
-}
-
 struct PlacedFile {
     file: git_reads::Changed,
     place: PartId,
@@ -99,14 +90,14 @@ struct PlacedFile {
     covered_by: Vec<ScopeId>,
 }
 
-type ScopeId = usize;
+pub(super) type ScopeId = usize;
 
 /// A place some ticket was meant for, on the map of today.
-struct ScopeNow {
-    scope: Scope,
+pub(super) struct ScopeNow {
+    pub(super) scope: Scope,
     is_lost: bool,
     /// `None` where it is lost, and of tests, documents and translations, which are no part.
-    part: Option<PartId>,
+    pub(super) part: Option<PartId>,
 }
 
 /// The places the tickets were first meant for, each once, and those of each ticket.
@@ -284,10 +275,14 @@ fn in_order(places: impl Iterator<Item = PartId>) -> Vec<PartId> {
     each
 }
 
+/// A commit may name a file thousands of folders deep, and each folder above one is a place too.
+const DEEPEST: usize = 64;
+
 fn folder_above(place: &PartPlace) -> Option<PartPlace> {
     match place {
         PartPlace::Folder { folder } if !folder.is_empty() => {
             let above = folder.rsplit_once('/').map_or("", |(above, _)| above);
+            let above = first_of(above, DEEPEST);
             Some(PartPlace::Folder {
                 folder: above.to_string(),
             })
@@ -331,12 +326,6 @@ fn stands(tie: &Tie, scopes: &[&ScopeNow], map: MapRead) -> Stands {
     } else {
         Stands::NotReadable
     }
-}
-
-/// The part that the end of a settled line is; without a map a concept is none.
-fn end_now(end: &ScopeNow, map: MapRead) -> Option<PartId> {
-    let is_concept = matches!(end.scope, Scope::Concept(_));
-    end.part.filter(|_| !is_concept || map == MapRead::Read)
 }
 
 /// In which round each place was met last, so that no round clears what the one before left.
@@ -458,17 +447,7 @@ impl<'a> Compared<'a> {
             }
         });
         let scopes: Vec<ScopeNow> = scopes.collect();
-        let mending = mended.into_iter().filter_map(|(tie, ends)| {
-            let [from, to] = ends.map(|end| end_now(scopes.get(end)?, on_the_map.read));
-            Some(Mending {
-                number: tie.number,
-                landed_at: tie.landed.as_ref().and_then(|landed| landed.at),
-                is_landed: tie.landed.is_some(),
-                from: from?,
-                to: to?,
-            })
-        });
-        let mending: Vec<Mending> = mending.collect();
+        let mending = mending_now(mended, &scopes, on_the_map.read);
         let covering = Covering::of(&scopes);
         let mut by_index: Vec<Option<PlacedFile>> = Vec::new();
         by_index.resize_with(ties.file_count(), || None);
@@ -736,6 +715,20 @@ mod tests {
     use folder_answers::evidence::Placing;
 
     use super::*;
+
+    #[test]
+    fn a_file_thousands_of_folders_deep_makes_no_place_for_each_of_them() {
+        let deep = PartPlace::Folder {
+            folder: vec!["a"; 5000].join("/"),
+        };
+        let places = with_those_above(std::iter::once(&deep));
+        assert_eq!(places.len(), DEEPEST + 2);
+        assert!(places.contains(&deep));
+        let first = PartPlace::Folder {
+            folder: "a".to_string(),
+        };
+        assert!(places.contains(&first));
+    }
 
     /// The paths above a file only narrow down what [`is_in`] is asked of, so they leave none out.
     #[test]

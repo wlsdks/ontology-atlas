@@ -214,7 +214,6 @@ impl Fetch for TicketsOutsideScope {
     }
 }
 
-
 impl TicketsReadSoFar {
     pub(crate) fn of(progress: Progress) -> Self {
         Self {

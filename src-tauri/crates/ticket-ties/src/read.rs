@@ -9,10 +9,10 @@ use work_tickets::{
     Found, Landed, LeftLine, Mention, NotWritten, Ticket, TicketNumber, TicketStore,
 };
 
-use crate::changes::{Between, Pair, between};
+use crate::changes::{Between, GitFailed, Pair, between};
 use crate::kept::{Book, Entry, Shelf, Stamp};
 use crate::kind::{FileKind, file_kind};
-use crate::place::{Meant, meant, mended};
+use crate::place::{Meant, kept_as_read, mended};
 
 /// A file of the repository, by its name at the time of the change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -29,7 +29,7 @@ impl FileId {
 pub enum Changed {
     /// The ticket names no two commits yet, or Git was not asked to the end.
     NotKnown,
-    /// Git has one of its two commits no more. It is asked again once the ticket's file is another.
+    /// Git has one of its two commits no more. It is asked again at each look.
     NotInGit,
     /// Of a moved file both names.
     Files(Vec<FileId>),
@@ -66,6 +66,8 @@ pub struct Ties {
     pub unread: Vec<TicketNumber>,
     /// Why the next look has to read them all again.
     pub not_kept: Option<io::Error>,
+    /// Why Git told nothing of some tickets whose commits are named.
+    pub git_failed: Option<GitFailed>,
     files: Vec<(String, FileKind)>,
 }
 
@@ -121,6 +123,7 @@ pub fn read(store: &TicketStore, cache: &Path, watch: &Watch<'_>) -> Result<Ties
         watch,
         ids: HashMap::new(),
         is_new: false,
+        git_failed: None,
         book,
     };
     let read = reading.catch_up();
@@ -132,7 +135,7 @@ pub fn read(store: &TicketStore, cache: &Path, watch: &Watch<'_>) -> Result<Ties
         Ok(_) => None,
         Err(error) => Some(error),
     };
-    read.map(|()| ties_of(reading.book, not_kept))
+    read.map(|()| ties_of(reading.book, not_kept, reading.git_failed))
 }
 
 struct Reading<'a> {
@@ -142,6 +145,7 @@ struct Reading<'a> {
     /// Of the book's paths; empty until a new one comes.
     ids: HashMap<String, FileId>,
     is_new: bool,
+    git_failed: Option<GitFailed>,
 }
 
 impl Reading<'_> {
@@ -156,7 +160,8 @@ impl Reading<'_> {
             .iter()
             .filter(|(number, stamp)| {
                 let kept = self.book.tickets.get(number);
-                kept.is_none_or(|entry| entry.stamp != **stamp)
+                // One this build could not read may be one the next build can.
+                kept.is_none_or(|entry| entry.stamp != **stamp || entry.tie.is_none())
             })
             .map(|(number, stamp)| (*number, *stamp))
             .collect();
@@ -199,22 +204,18 @@ impl Reading<'_> {
     }
 
     fn read_one(&mut self, number: TicketNumber, stamp: Stamp) {
-        self.is_new = true;
         let before = self.book.tickets.remove(&number);
+        let was_unread = |entry: &Entry| entry.stamp == stamp && entry.tie.is_none();
+        let was_unread = before.as_ref().is_some_and(was_unread);
         let tie = match self.store.read(number) {
             Ok(Found::Ticket(ticket)) => Some(tie_of(*ticket, before.and_then(|entry| entry.tie))),
-            Ok(Found::Newer | Found::Damaged) => None,
-            Err(NotWritten::NoSuchTicket) => return,
-            // Its stamp is not kept, so it is read again next time.
-            Err(_) => {
-                let stamp = Stamp {
-                    modified_ms: i64::MIN,
-                    size: 0,
-                };
-                self.book.tickets.insert(number, Entry { stamp, tie: None });
+            Err(NotWritten::NoSuchTicket) => {
+                self.is_new = true;
                 return;
             }
+            Ok(Found::Newer | Found::Damaged) | Err(_) => None,
         };
+        self.is_new |= !(was_unread && tie.is_none());
         self.book.tickets.insert(number, Entry { stamp, tie });
     }
 
@@ -222,7 +223,11 @@ impl Reading<'_> {
         let mut asked: HashMap<Pair, Vec<TicketNumber>> = HashMap::new();
         let mut pairs = Vec::new();
         let mut not_ids = Vec::new();
-        for (number, entry) in &self.book.tickets {
+        let asked_up_to = self.book.asked_up_to;
+        let is_behind = |(number, _): &(&TicketNumber, &Entry)| Some(**number) > asked_up_to;
+        let tickets = self.book.tickets.iter();
+        let (behind, up_to) = (tickets.clone().filter(is_behind), tickets);
+        for (number, entry) in behind.chain(up_to.filter(|one| !is_behind(one))) {
             let Some(tie) = entry
                 .tie
                 .as_ref()
@@ -251,8 +256,14 @@ impl Reading<'_> {
             return Ok(());
         }
         let (top, watch) = (self.store.top().to_path_buf(), self.watch);
+        let mut last_broken = None;
         let ended = between(&top, &pairs, watch.stop, &mut |pair, told| {
             let changed = match told {
+                Between::Broken => {
+                    let of_the_pair = asked.get(pair).and_then(|numbers| numbers.first());
+                    last_broken = of_the_pair.copied();
+                    return;
+                }
                 Between::NotInGit => Changed::NotInGit,
                 Between::Files(files) => {
                     Changed::Files(files.into_iter().map(|path| self.id_of(path)).collect())
@@ -263,9 +274,16 @@ impl Reading<'_> {
             }
         });
         match ended {
-            Err(GitRunError::Stopped) => Err(NotRead::Stopped),
+            Err(GitFailed::Run(GitRunError::Stopped)) => Err(NotRead::Stopped),
             // What Git did not tell is not known, and asked for next time.
-            Ok(()) | Err(_) => Ok(()),
+            told => {
+                let is_cut_short = matches!(told, Err(GitFailed::Compare(broken)) if broken >= GitFailed::MOST_BROKEN);
+                let asked_up_to = last_broken.filter(|_| is_cut_short);
+                self.is_new |= self.book.asked_up_to != asked_up_to;
+                self.book.asked_up_to = asked_up_to;
+                self.git_failed = told.err();
+                Ok(())
+            }
         }
     }
 
@@ -273,7 +291,7 @@ impl Reading<'_> {
         let entry = self.book.tickets.get_mut(&number);
         if let Some(tie) = entry.and_then(|entry| entry.tie.as_mut()) {
             tie.changed = changed.clone();
-            self.is_new = true;
+            self.is_new |= matches!(changed, Changed::Files(_));
         }
     }
 
@@ -325,11 +343,11 @@ fn tie_of(ticket: Ticket, before: Option<Tie>) -> Tie {
         .filter(|changed| matches!(changed, Changed::Files(_)));
     let wider = ticket.widened.iter().map(|more| Wider {
         at: more.at,
-        places: meant(&ticket, Mention::Widened(more.at), &more.may_change),
+        places: kept_as_read(&ticket, Mention::Widened(more.at), &more.may_change),
     });
     Tie {
         number: ticket.number,
-        first_scope: meant(&ticket, Mention::Plan, &ticket.may_change),
+        first_scope: kept_as_read(&ticket, Mention::Plan, &ticket.may_change),
         wider: wider.collect(),
         mends: mended(&ticket),
         from: ticket.from,
@@ -341,7 +359,7 @@ fn tie_of(ticket: Ticket, before: Option<Tie>) -> Tie {
     }
 }
 
-fn ties_of(book: Book, not_kept: Option<io::Error>) -> Ties {
+fn ties_of(book: Book, not_kept: Option<io::Error>, git_failed: Option<GitFailed>) -> Ties {
     let mut tickets = Vec::with_capacity(book.tickets.len());
     let mut unread = Vec::new();
     for (number, entry) in book.tickets {
@@ -358,6 +376,7 @@ fn ties_of(book: Book, not_kept: Option<io::Error>) -> Ties {
         tickets,
         unread,
         not_kept,
+        git_failed,
         files: book.paths.into_iter().map(with_its_kind).collect(),
     }
 }

@@ -65,6 +65,38 @@ fn a_repository_taken_off_the_list_meanwhile_leaves_nothing_kept() {
 }
 
 #[test]
+fn a_repository_taken_off_the_list_leaves_no_file_of_its_tickets() {
+    let shop = Shop::with_background();
+    planted(&shop, "src/pay/", &[]);
+    shop.outside();
+    let kept = || {
+        let formats = std::fs::read_dir(shop.at("cache/ticket-ties")).unwrap();
+        let files = formats.map(|format| std::fs::read_dir(format.unwrap().path()).unwrap());
+        files.map(Iterator::count).sum::<usize>()
+    };
+    assert_eq!(kept(), 1);
+    crate::compositions::tickets::forget(&shop.at("cache"), &shop.at("shop"));
+    assert_eq!(kept(), 0);
+}
+
+#[test]
+fn while_git_tells_nothing_no_figure_is_told_and_the_next_question_has_them() {
+    let shop = Shop::with_background();
+    planted(&shop, "src/pay/", &[]);
+    let ask = || shop.told::<TicketsOutsideScope>(json!({}));
+    shop.plays(|played| played.background = Background::Holds(Vec::new()));
+    ask();
+    let (head, away) = (shop.at("shop/.git/HEAD"), shop.at("HEAD"));
+    std::fs::rename(&head, &away).unwrap();
+    does_what_is_held(&shop);
+    std::fs::rename(&away, &head).unwrap();
+    assert_eq!(ask(), json!({ "kind": "unread", "why": "unreadable" }));
+    ask();
+    does_what_is_held(&shop);
+    assert_eq!(ask()["basis"]["compared"], 40);
+}
+
+#[test]
 fn where_nothing_can_be_kept_the_answer_says_so() {
     let shop = Shop::with_background();
     planted(&shop, "src/pay/", &[]);

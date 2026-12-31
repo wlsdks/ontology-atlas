@@ -3,10 +3,13 @@
 
 use std::collections::HashMap;
 
-use work_tickets::TicketNumber;
+use atlas_contract::Moment;
+use ticket_ties::Tie;
+use work_tickets::{Scope, TicketNumber};
 
-use super::compared::{Compared, Lately, Mending};
+use super::compared::{Compared, Lately, ScopeId, ScopeNow};
 use super::often::{Folders as _, Line, PartId, Since, SinceThen, Standing, is_lately};
+use crate::compositions::work_changes::operations::MapRead;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Work {
@@ -99,6 +102,41 @@ impl Told {
         };
         lines.push((line, work));
     }
+}
+
+/// A ticket that settles the line between two places of today.
+pub(super) struct Mending {
+    pub(super) number: TicketNumber,
+    /// When main took it; `None` too where nobody wrote that down.
+    pub(super) landed_at: Option<Moment>,
+    pub(super) is_landed: bool,
+    pub(super) from: PartId,
+    pub(super) to: PartId,
+}
+
+/// The lines that tickets were written to settle, by the parts their ends are now.
+pub(super) fn mending_now(
+    mended: Vec<(&Tie, [ScopeId; 2])>,
+    scopes: &[ScopeNow],
+    map: MapRead,
+) -> Vec<Mending> {
+    let mending = mended.into_iter().filter_map(|(tie, ends)| {
+        let [from, to] = ends.map(|end| end_now(scopes.get(end)?, map));
+        Some(Mending {
+            number: tie.number,
+            landed_at: tie.landed.as_ref().and_then(|landed| landed.at),
+            is_landed: tie.landed.is_some(),
+            from: from?,
+            to: to?,
+        })
+    });
+    mending.collect()
+}
+
+/// The part that the end of a settled line is; without a map a concept is none.
+fn end_now(end: &ScopeNow, map: MapRead) -> Option<PartId> {
+    let is_concept = matches!(end.scope, Scope::Concept(_));
+    end.part.filter(|_| !is_concept || map == MapRead::Read)
 }
 
 struct OfLine {
