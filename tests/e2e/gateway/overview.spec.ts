@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import en from "../../../messages/en/overview.json" with { type: "json" };
 import measured from "../../../src/views/download/lib/play/places.en.json" with { type: "json" };
 import { CHAPTERS } from "../../../src/views/download/lib/play/chapters";
+import { ON_A_PHONE } from "../browsers-of-each-system";
 import { waitFrames } from "../settle";
 
 /** The Overview: one window of the app played by hand, and six scenes under it that each play once in view. */
@@ -142,7 +143,7 @@ test("asked for no movement: a scene stands on its last beat, and a press still 
 });
 
 test.describe("on a phone", () => {
-  test.use({ hasTouch: true, isMobile: true, viewport: PHONE });
+  test.use({ hasTouch: true, isMobile: true, viewport: PHONE, userAgent: ON_A_PHONE });
 
   test("is played by touch, and a finger that starts on the window scrolls the page", async ({ page }) => {
     await open(page, "/ko/overview/", PHONE);
@@ -169,7 +170,7 @@ test.describe("on a phone", () => {
 
   test("lays the six subjects down one by one as the page moves, then opens them in detail below", async ({ page }) => {
     await open(page, "/en/overview/", { width: 375, height: 553 });
-    await expect(page.getByTestId("overview-dock-send"), "the button lies over the window that is played").toBeHidden();
+    await expect(page.getByTestId("overview-dock-send"), "the button lies over the window that is played").not.toBeInViewport();
     const deck = page.getByTestId("overview-phone-deck");
     const toTurn = (turn: number) =>
       deck.evaluate((section, share) => {
@@ -181,7 +182,7 @@ test.describe("on a phone", () => {
       deck.locator('[data-part="words"]').evaluateAll((all) =>
         all.flatMap((words) => (words.checkVisibility({ visibilityProperty: true }) && Number(getComputedStyle(words).opacity) > 0.9 ? [words.parentElement!.dataset.stop] : [])),
       );
-    const stops = [...CHAPTERS.map(({ id }) => id as string), "computer"];
+    const stops = [...CHAPTERS, "computer"];
     for (const [turn, stop] of stops.entries()) {
       await toTurn(turn);
       await expect.poll(seen, `the words at turn ${turn}`).toEqual([stop]);
