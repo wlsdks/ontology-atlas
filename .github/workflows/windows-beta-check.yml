@@ -6,9 +6,11 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && (inputs.systems != '' 
 # Two kinds of run (2026-12-24):
 #
 # - A pull request, or main's run at most once an hour (`main-checks.yml`), audits the lockfile, checks formatting and tests the portable
-#   crates its change reaches, all on Linux. It starts no Windows or macOS job and no check of the app,
-#   so before a merge the app's own Rust tests run only on the author's computer
-#   (`pnpm checks:changed -- --run`).
+#   crates its change reaches, all on Linux. A pull request also lints its changed crates on Windows and
+#   compiles and lints those of the app on Linux, side by side in about five minutes: from 2026-12-24
+#   to 31, 13 of 45 red runs of this workflow failed there, on code an author's Mac never compiles. It starts no
+#   macOS job and none of the app's Rust tests, which before a merge run only on the author's
+#   computer (`pnpm checks:changed -- --run`).
 # - Main's own run, every four hours unless one already passed on the same tree, tests and lints every crate
 #   on Windows, compares the goldens there, and checks, lints and tests the app on Linux.
 # - A run by hand on a branch or a tag does this for the systems it names:
@@ -16,12 +18,14 @@ run-name: ${{ github.event_name == 'workflow_dispatch' && (inputs.systems != '' 
 #   them in quotes, or `all`). Only such a run starts the macOS job, because macOS runners are the scarcest:
 #   `pnpm desktop:release-prepare` asks for it once everything else a release needs is green.
 #
-# None of them holds a merge. `pnpm pr:land` and `pnpm main:health` name a red run of main with what merged
-# since the last green one, and a release needs green ones for all three systems
+# A pull request's own run holds its landing. A whole run of main holds none: `pnpm pr:land` starts one right
+# after an integration branch merges, and it and `pnpm main:health` name a red one with what merged
+# since the last green one. A red one is repaired before other work, or what broke it is reverted within
+# two hours, and a release needs green ones for all three systems
 # (`scripts/desktop/check-release-ci-runs.mjs`). The file keeps its older name because release tools
 # read it.
 #
-# These jobs ran on pull requests before: 45 of the 71 machine minutes a head used on 2026-12-24.
+# All of these jobs ran on pull requests before: 45 of the 71 machine minutes a head used on 2026-12-24.
 #
 # This workflow builds no installer: `build-windows` in `build-release-files.yml` builds, scans,
 # installs and opens the one a release ships. It carries no `merge_group` trigger, since it produces no
@@ -179,6 +183,8 @@ jobs:
       windows: ${{ steps.impact.outputs.windows }}
       macos: ${{ steps.impact.outputs.macos }}
       linux: ${{ steps.impact.outputs.linux }}
+      windows_lint: ${{ steps.impact.outputs.windows_lint }}
+      linux_app: ${{ steps.impact.outputs.linux_app }}
       run: ${{ steps.impact.outputs.run }}
     steps:
       - name: Checkout
@@ -376,11 +382,11 @@ jobs:
   # `not(unix)`; macOS compiles `unix` and macOS-only code and lints the whole workspace; code gated on
   # `target_os = "linux"` is compiled by neither, because this runner lacks the GTK/WebKitGTK headers,
   # so `check-rust-linux` installs them and lints the app crate there. Rustfmt is not per-OS, so it
-  # runs once, in `format-rust`.
+  # runs once, in `format-rust`. A pull request lints only the crates its change selects (`RUST_CRATES`).
   lint-rust-windows:
     name: Lint Rust on Windows
     needs: plan
-    if: github.event_name != 'pull_request' && needs.plan.outputs.windows == 'true'
+    if: ${{ (needs.plan.outputs.windows == 'true' || needs.plan.outputs.windows_lint == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     runs-on: windows-2022
     # budget: 420s (measured on 2026-12-12: 97 and 147 s on an exact cache key, 211 s cold, as after a
     # Cargo.lock change; clippy alone took 142 to 167 s inside the job it left)
@@ -417,6 +423,8 @@ jobs:
 
       - name: Lint Rust with clippy
         shell: bash
+        env:
+          RUST_CRATES: ${{ needs.plan.outputs.crates }}
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=platform) --all-targets -- -D warnings
 
   # Built once and tested by four machines. Three machines that each built everything took 11.2 minutes
@@ -642,10 +650,13 @@ jobs:
   # It runs in `ubuntu:22.04` (glibc 2.35), the floor the Linux release promises, so a dependency that
   # needs a newer system library fails here before a tag. The image is pinned by digest so a verdict
   # depends only on the tree; bump it deliberately.
+  #
+  # On a pull request it stops after the compile and clippy of the crates the change selects. The steps
+  # that run tests belong to a whole run (`needs.plan.outputs.linux`).
   check-rust-linux:
     name: Check and lint the app on Linux
     needs: plan
-    if: github.event_name != 'pull_request' && needs.plan.outputs.linux == 'true'
+    if: ${{ (needs.plan.outputs.linux == 'true' || needs.plan.outputs.linux_app == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
     container:
       image: ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
@@ -712,12 +723,17 @@ jobs:
       # fixes, the changes of a person's repository, the sessions and files of a worktree, the agent
       # programs with their sign-in and the nightly check of a map, whose Linux branches these steps read.
       - name: Check the app crate on Linux
+        env:
+          RUST_CRATES: ${{ needs.plan.outputs.crates }}
         run: cargo check --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=app) --all-targets
 
       - name: Lint the app crate on Linux with clippy
+        env:
+          RUST_CRATES: ${{ needs.plan.outputs.crates }}
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked $(node scripts/ci/rust-test-crates.mjs --set=app) --all-targets -- -D warnings
 
       - name: Install cargo-nextest
+        if: needs.plan.outputs.linux == 'true'
         uses: ./.github/actions/install-cargo-nextest
 
       # A compile cannot see a runtime failure: a keyring that starts its own runtime on Tauri's
@@ -727,6 +743,7 @@ jobs:
       # the readers must return an error, never panic. The bare words are substring filters, as
       # under `cargo test`.
       - name: Run the app's Linux-only tests
+        if: needs.plan.outputs.linux == 'true'
         run: >-
           cargo nextest run --manifest-path src-tauri/Cargo.toml --locked --profile ci $(node scripts/ci/rust-test-crates.mjs --set=app) --lib
           on_a_runtime_worker keyring agent_setup:: graphics_tests:: read_folders::
@@ -734,6 +751,7 @@ jobs:
       # Work's terminals run real shells, so every test of them runs here: what a kernel says of a
       # terminal, a process and an argument's length differs from macOS.
       - name: Install the shells the terminal tests open
+        if: needs.plan.outputs.linux == 'true'
         shell: bash
         env:
           DEBIAN_FRONTEND: noninteractive
@@ -745,6 +763,7 @@ jobs:
       # and several of these tests are about being refused. The tests keep the folders they clone beside
       # their own program, so that person may write there.
       - name: Run the terminal tests on Linux
+        if: needs.plan.outputs.linux == 'true'
         env:
           CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: setpriv --reuid=person --regid=person --init-groups env HOME=/home/person USER=person
         run: |
@@ -758,6 +777,7 @@ jobs:
       # bus of its own (`dbus-run-session`) and libsecret's `secret-tool`, which the tests use to
       # write an item as keyring 3.6.3 wrote it and to count items.
       - name: Install a Secret Service for the key-store tests
+        if: needs.plan.outputs.linux == 'true'
         shell: bash
         env:
           DEBIAN_FRONTEND: noninteractive
@@ -772,6 +792,7 @@ jobs:
       # prints each `ran` line, and fewer than two fails the step, so a test that skipped cannot
       # pass for one that ran. The runtime-worker probe then runs again, now with the store present.
       - name: Run the key-store tests against a real Secret Service
+        if: needs.plan.outputs.linux == 'true'
         shell: bash
         env:
           ATLAS_REAL_KEY_STORE: "1"

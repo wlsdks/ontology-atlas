@@ -122,6 +122,9 @@ export function rustTestCrates(workspace) {
   };
 }
 
+/** The app and the crates cut from it. */
+export const appCrates = (root) => [APP_PACKAGE, ...areaCrates(root)];
+
 /**
  * The crates of `set` in `sets`, or of every set for `all`, keeping only the names in `selected` when
  * a selection is given.
@@ -141,7 +144,7 @@ if (import.meta.main) {
     process.exit(2);
   }
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-  const sets = { ...rustTestCrates(path.join(root, 'src-tauri')), app: [APP_PACKAGE, ...areaCrates(root)] };
+  const sets = { ...rustTestCrates(path.join(root, 'src-tauri')), app: appCrates(root) };
   const crates = cratesOfSet(sets, set, process.env.RUST_CRATES);
   console.log(crates.map((name) => `-p ${name}`).join(' '));
 }

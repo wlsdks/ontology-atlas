@@ -174,7 +174,7 @@ export const rules = [
   {
     order: 376,
     command: WINDOWS_RUST_LINT_COMMAND,
-    reason: 'Rust changed — lint the code only the Windows target compiles, which CI does only up to four hours after the merge',
+    reason: 'Rust changed — lint the code only the Windows target compiles, which CI also does on the pull request',
     matches: [...RUST_LINT_INPUTS, /^scripts\/(?:ci\/(?:lint-rust-windows|windows-c-stand-in|rust-test-crates)|lib\/area-crates)\.mjs$/],
   },
   {
