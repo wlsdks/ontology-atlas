@@ -152,11 +152,6 @@ pub(crate) fn changed_at(top: &Path, name: &str) -> Option<i64> {
     at
 }
 
-#[cfg(not(unix))]
-fn changed_before(_: &fs::Metadata, _: i64) -> bool {
-    false
-}
-
 /// Whether the file was written, renamed or made at `at` or later.
 pub(crate) fn changed_since(top: &Path, name: &str, at: i64) -> bool {
     // One that is gone tells nothing of when it went.
