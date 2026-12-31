@@ -1,14 +1,16 @@
-//! What one repository's history says of the year, read with one `git log`: the commits its own
+//! What one repository's history says of the year, read with `git log`: the commits its own
 //! configured user made with an agent, and what the project held at each week's end.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
+use std::time::Instant;
 
 use atlas_contract::{Budget, Halt, Late};
 use confined_files::composed_name;
 use git_calls::base_line::base_line;
 use git_calls::repo::read_head;
-use git_calls::runner::{LocalReadFailure, local_git_read, run_git_while};
+use git_calls::runner::{LocalReadFailure, local_git_read, run_git_while, run_git_with_input};
+use hardened_git::{each_at_once, ending_by};
 
 use super::calendar::Calendar;
 use super::code_part::code_part;
@@ -21,6 +23,10 @@ use super::{CommitGap, DAYS, WEEKS};
 const MAILMAP_MOST: u64 = 1024 * 1024;
 
 const FIELDS: usize = 8;
+/// Commits one `git log` prints the names of: more hold a core longer, fewer start more programs.
+const COMMITS_A_LOG: usize = 2_000;
+/// A busy Mac keeps cores for the agents.
+const LOGS_AT_ONCE: usize = 6;
 
 pub(super) struct History {
     /// `None` when Git does not say who the person is.
@@ -107,17 +113,21 @@ pub(super) fn history(
         }
         None => head.clone(),
     };
+    let composed = map.map(composed_name);
+    let folders: Vec<&str> = match map {
+        // Every folder, the two of the agents too.
+        Some("") => Vec::new(),
+        // Git holds the one or the other, by the computer that added it.
+        Some(map) => [".claude/", ".agents/", map]
+            .into_iter()
+            .chain(composed.as_deref())
+            .collect(),
+        None => vec![".claude/", ".agents/"],
+    };
     let standing = match &trunk {
         Some(trunk) => {
             let mut asked = vec!["ls-tree", "-r", "-z", "--name-only", trunk, "--"];
-            asked.extend([".claude/", ".agents/"]);
-            let composed = map.map(composed_name);
-            match map {
-                Some("") => asked.truncate(6),
-                // Git holds the one or the other, by the computer that added it.
-                Some(map) => asked.extend([map].into_iter().chain(composed.as_deref())),
-                None => {}
-            }
+            asked.extend(&folders);
             let files = said(&asked)?.ok_or(CommitGap::Unreadable)?;
             let line = said(&["rev-list", "--first-parent", &since, trunk])?;
             let line = line.ok_or(CommitGap::Unreadable)?;
@@ -137,7 +147,8 @@ pub(super) fn history(
         is_shallow,
         standing,
         days_known: calendar.day_count(),
-        commit: Commit::default(),
+        line: Vec::new(),
+        own_commits: Vec::new(),
     };
     let tips: Vec<&str> = [&head, &main]
         .into_iter()
@@ -145,12 +156,12 @@ pub(super) fn history(
         .collect();
     if !tips.is_empty() {
         read_log(root, &tips, &since, budget, &mut walk)?;
+        walk.read_names(root, &folders, budget)?;
     }
     Ok(walk.ended())
 }
 
-/// The fields of [`Commit`], each ended by a NUL, which no message can hold; `-z` ends each name
-/// after them with one too. An author is read through the mailmap of the working tree only when that
+/// The fields [`Walk::meet`] takes, each ended by a NUL, which no message can hold. An author is read through the mailmap of the working tree only when that
 /// is an ordinary file of at most [`MAILMAP_MOST`]: another would hold Git or fill the memory.
 fn format_of(root: &Path) -> String {
     let is_bounded = match std::fs::symlink_metadata(root.join(".mailmap")) {
@@ -167,9 +178,8 @@ fn format_of(root: &Path) -> String {
     )
 }
 
-/// Children before parents, so that the first-parent line is met in its order; a merge's names are
-/// what it changed on that line. `since` leaves a commit out by its own date and goes on behind it:
-/// one made under a wrong clock hides no other.
+/// Children before parents, so that the first-parent line is met in its order. `since` leaves a commit
+/// out by its own date and goes on behind it: one made under a wrong clock hides no other.
 fn read_log(
     root: &Path,
     tips: &[&str],
@@ -179,16 +189,10 @@ fn read_log(
 ) -> Result<(), CommitGap> {
     let format = format_of(root);
     let options = [
-        // A first commit without its names would leave what it added standing before it.
-        "-c",
-        "log.showRoot=true",
         "log",
         "-z",
         "--encoding=UTF-8",
         "--topo-order",
-        "--name-status",
-        "--no-renames",
-        "--diff-merges=first-parent",
         &format,
         since,
         "--end-of-options",
@@ -196,7 +200,6 @@ fn read_log(
     let args = [&options, tips, &["--"]].concat();
     let mut token = Vec::new();
     let mut fields: Vec<String> = Vec::with_capacity(FIELDS);
-    let mut status: Option<Vec<u8>> = None;
     let ended = run_git_while(root, &args, Some(budget.left()?), |printed| {
         for part in printed.split_inclusive(|byte| *byte == 0) {
             token.extend_from_slice(part);
@@ -204,25 +207,12 @@ fn read_log(
             if token.pop_if(|last| *last == 0).is_none() {
                 break;
             }
-            if fields.len() < FIELDS {
-                fields.push(String::from_utf8_lossy(&token).into_owned());
-                if fields.len() == FIELDS {
-                    walk.meet(&fields);
-                }
-            } else if let Some(status) = status.take() {
-                walk.touch(&status, &String::from_utf8_lossy(&token));
-            } else {
-                // A line feed parts the names from the fields. A status is one letter, and what is
-                // longer the name of the next commit.
-                let word = token.strip_prefix(b"\n").unwrap_or(&token);
-                if word.len() == 1 {
-                    status = Some(word.to_vec());
-                } else if !word.is_empty() {
-                    fields.clear();
-                    fields.push(String::from_utf8_lossy(word).into_owned());
-                }
-            }
+            fields.push(String::from_utf8_lossy(&token).into_owned());
             token.clear();
+            if fields.len() == FIELDS {
+                walk.meet(&fields);
+                fields.clear();
+            }
         }
         true
     });
@@ -233,12 +223,96 @@ fn read_log(
     Err(CommitGap::Unreadable)
 }
 
-/// What the names after a commit's fields count for.
-#[derive(Default)]
-struct Commit {
-    /// The week of a commit whose parts count.
-    own_week: Option<usize>,
-    is_on_the_line: bool,
+/// Gives `take` each name that `commits` changed, with the commit and its status, in the order the
+/// commits are given; a merge's names are what it changed on its first parent's line. With `folders`,
+/// the names in those alone. Comparing the trees of a commit is nearly all that a history costs, so
+/// only commits whose names count are asked. `None` when Git did not print them all.
+fn names_of<'a>(
+    root: &Path,
+    commits: impl Iterator<Item = &'a str>,
+    options: &[&str],
+    folders: &[&'a str],
+    mut take: impl FnMut(&str, &[u8], &str),
+) -> Option<()> {
+    let args = [
+        &[
+            // A first commit without its names would leave what it added standing before it.
+            "-c",
+            "log.showRoot=true",
+            "log",
+            "--stdin",
+            "--no-walk=unsorted",
+            "-z",
+            "--format=tformat:%H",
+            "--name-status",
+            "--no-renames",
+            "--diff-merges=first-parent",
+        ],
+        options,
+    ]
+    .concat();
+    let mut asked = String::new();
+    let paths = (!folders.is_empty()).then_some("--");
+    for line in commits.chain(paths).chain(folders.iter().copied()) {
+        asked.push_str(line);
+        asked.push('\n');
+    }
+    let printed = run_git_with_input(root, &args, asked.as_bytes()).ok()?;
+    if !printed.success() {
+        return None;
+    }
+    let mut commit = String::new();
+    let mut status: Option<&[u8]> = None;
+    for token in printed.stdout.split(|byte| *byte == 0) {
+        if let Some(status) = status.take() {
+            take(&commit, status, &String::from_utf8_lossy(token));
+            continue;
+        }
+        // A line feed parts the names from their commit. A status is one letter, and what is longer
+        // the next commit.
+        let word = token.strip_prefix(b"\n").unwrap_or(token);
+        if word.len() == 1 {
+            status = Some(word);
+        } else if !word.is_empty() {
+            commit = String::from_utf8_lossy(word).into_owned();
+        }
+    }
+    Some(())
+}
+
+/// The parts of the code that `commits` touched, each with the week its commit counts for.
+fn parts_of(root: &Path, commits: &[(String, usize)]) -> Option<HashSet<(usize, String)>> {
+    let weeks: HashMap<&str, usize> = commits
+        .iter()
+        .map(|(commit, week)| (commit.as_str(), *week))
+        .collect();
+    let mut parts: HashSet<(usize, String)> = HashSet::new();
+    let ids = commits.iter().map(|(commit, _)| commit.as_str());
+    names_of(root, ids, &[], &[], |commit, _, file| {
+        if let (Some(part), Some(week)) = (code_part(file), weeks.get(commit)) {
+            parts.insert((*week, part.to_string()));
+        }
+    })?;
+    Some(parts)
+}
+
+type Changes = HashMap<String, Vec<(Vec<u8>, String)>>;
+
+/// The files that `commits` added or took away in `folders`, by commit, each with its status.
+fn came_and_went(root: &Path, commits: &[(String, usize)], folders: &[&str]) -> Option<Changes> {
+    let mut changes = Changes::new();
+    let ids = commits.iter().map(|(commit, _)| commit.as_str());
+    names_of(
+        root,
+        ids,
+        &["--diff-filter=AD"],
+        folders,
+        |commit, status, file| {
+            let of_commit = changes.entry(commit.to_string()).or_default();
+            of_commit.push((status.to_vec(), file.to_string()));
+        },
+    )?;
+    Some(changes)
 }
 
 struct Walk<'a> {
@@ -248,12 +322,14 @@ struct Walk<'a> {
     is_shallow: bool,
     standing: Option<Standing>,
     days_known: usize,
-    commit: Commit,
+    /// The commits of the first-parent line in its order, each with the week it landed in.
+    line: Vec<(String, usize)>,
+    /// The person's own whose parts count, each with the week it was made in.
+    own_commits: Vec<(String, usize)>,
 }
 
 impl Walk<'_> {
     fn meet(&mut self, fields: &[String]) {
-        self.commit = Commit::default();
         let [
             id,
             parents,
@@ -277,11 +353,10 @@ impl Walk<'_> {
         if is_cut {
             self.days_known = self.days_known.min(landed_ago);
         }
-        if let Some(standing) = &mut self.standing
-            && standing.has_on_its_line(id)
-        {
-            standing.reach(self.calendar.week_of(landed_ago));
-            self.commit.is_on_the_line = true;
+        let standing = self.standing.as_ref();
+        if standing.is_some_and(|standing| standing.has_on_its_line(id)) {
+            let landed = self.calendar.week_of(landed_ago);
+            self.line.push((id.clone(), landed));
         }
         // By the mailmap, or as written where the mailmap replaces the very address that is set.
         let is_own = self.person.as_ref().is_some_and(|person| {
@@ -303,23 +378,53 @@ impl Walk<'_> {
         {
             day.add(&named);
             // The commit a shallow clone ends at names every file as added.
-            self.commit.own_week = (!is_cut).then_some(self.calendar.week_of(ago));
+            if !is_cut {
+                let made = self.calendar.week_of(ago);
+                self.own_commits.push((id.clone(), made));
+            }
         }
     }
 
-    fn touch(&mut self, status: &[u8], file: &str) {
-        if self.commit.is_on_the_line
-            && let Some(standing) = &mut self.standing
-        {
-            standing.undo(status, file);
+    /// Counts what the commits that were met changed. `folders` are those `standing` counts files in,
+    /// none for the whole repository.
+    fn read_names(
+        &mut self,
+        root: &Path,
+        folders: &[&str],
+        budget: &Budget,
+    ) -> Result<(), CommitGap> {
+        let ends = Instant::now() + budget.left()?;
+        let own: Vec<_> = self.own_commits.chunks(COMMITS_A_LOG).collect();
+        let line: Vec<_> = self.line.chunks(COMMITS_A_LOG).collect();
+        let read = ending_by(Some(ends), || {
+            let own = each_at_once(LOGS_AT_ONCE, &own, |page| parts_of(root, page));
+            let line = each_at_once(LOGS_AT_ONCE, &line, |page| {
+                came_and_went(root, page, folders)
+            });
+            let own: Option<Vec<_>> = own.into_iter().collect();
+            let line: Option<Vec<_>> = line.into_iter().collect();
+            own.zip(line)
+        });
+        let Some((parts, changes)) = read else {
+            budget.left()?;
+            return Err(CommitGap::Unreadable);
+        };
+        for (week, part) in parts.into_iter().flatten() {
+            let weeks = self.own.as_mut().map(|own| &mut own.parts);
+            if let Some(parts) = weeks.and_then(|weeks| weeks.get_mut(week)) {
+                parts.insert(part);
+            }
         }
-        if let Some(week) = self.commit.own_week
-            && let Some(part) = code_part(file)
-            && let Some(parts) = self.own.as_mut().and_then(|own| own.parts.get_mut(week))
-            && !parts.contains(part)
-        {
-            parts.insert(part.to_string());
+        let changes: Changes = changes.into_iter().flatten().collect();
+        if let Some(standing) = &mut self.standing {
+            for (commit, landed) in &self.line {
+                standing.reach(*landed);
+                for (status, file) in changes.get(commit).into_iter().flatten() {
+                    standing.undo(status, file);
+                }
+            }
         }
+        Ok(())
     }
 
     fn ended(self) -> History {
