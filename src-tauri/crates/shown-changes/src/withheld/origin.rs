@@ -21,8 +21,31 @@ mod tests;
 
 /// Past this many commits to pair, following the secrets forwards is the shorter way.
 const MOST_PAIRED: usize = 200;
+/// Told how to compare a merge, Git takes three times as long, though it shows none.
+const LOG_OF_PAST: [&str; 5] = [
+    "-c",
+    "log.showRoot=true",
+    "log",
+    "--no-merges",
+    "--format=%x00%H",
+];
 /// Edits whose two texts one reader holds at a time.
 const EDITS_PER_RUN: usize = 16;
+
+/// Which commits a file's origin is looked for in.
+#[derive(Clone, Copy)]
+enum Span<'a> {
+    /// All of a range, a merge against its first parent too.
+    Range(&'a str),
+    /// Those that gave the file the text it has at one commit. That can be the whole history, so what
+    /// costs most and tells least is left out: a side whose text the file did not keep, the merges,
+    /// whose files show in the commits they brought in, and an edited file that holds another one's
+    /// exact bytes though little of it changed.
+    UpTo(&'a str),
+    /// The same for a name that the file had before, which nobody has at that commit: with no text to
+    /// follow back from there, every commit that touched the name is asked for.
+    Earlier(&'a str),
+}
 
 /// Whether `path`, or a file its text came from in a commit of `range`, has a secret name. `None`
 /// when this way cannot tell: a folder, a text of this file that is not on this computer, a name Git
@@ -36,23 +59,55 @@ pub fn came_from_secret(repo_root: &Path, range: &str, path: &str) -> Option<boo
             return Some(true);
         }
         let names: Vec<&str> = next.iter().map(String::as_str).collect();
-        let sources = sources_of(repo_root, range, &names).ok()??;
+        let sources = sources_of(repo_root, Span::Range(range), &names).ok()??;
         followed.append(&mut next);
         next = sources.difference(&followed).cloned().collect();
     }
     Some(false)
 }
 
-/// The names whose text one of `names` took over in a commit of `range`.
+/// The secret names that the text of `path` came from in a commit up to `end`; those found so far
+/// where this way cannot tell.
+pub(super) fn secret_origins(repo_root: &Path, end: &str, path: &str) -> BTreeSet<String> {
+    let mut secret = BTreeSet::new();
+    let mut followed = BTreeSet::new();
+    let mut next = BTreeSet::from([path.to_string()]);
+    let mut span = Span::UpTo(end);
+    loop {
+        secret.extend(next.extract_if(.., |name| is_secret_name(name)));
+        // Asked of no name, Git tells of every file.
+        if next.is_empty() {
+            return secret;
+        }
+        let names: Vec<&str> = next.iter().map(String::as_str).collect();
+        let Ok(Some(sources)) = sources_of(repo_root, span, &names) else {
+            return secret;
+        };
+        span = Span::Earlier(end);
+        followed.append(&mut next);
+        next = sources.difference(&followed).cloned().collect();
+    }
+}
+
+/// The names whose text one of `names` took over in a commit of `span`.
 fn sources_of(
     repo_root: &Path,
-    range: &str,
+    span: Span<'_>,
     names: &[&str],
 ) -> Result<Option<BTreeSet<String>>, String> {
-    // Every commit is asked, a merge against its first parent too: Git leaves out what one side
-    // of a merge already held unless told not to.
-    let every = ["--full-history", "--sparse"];
-    let log = [&LOG_OF_FILES[..], &every, &UNPAIRED].concat();
+    // In a range every commit is asked: Git leaves out what one side of a merge already held unless
+    // told not to.
+    let (range, log) = match span {
+        Span::Range(range) => {
+            let every = ["--full-history", "--sparse"];
+            (range, [&LOG_OF_FILES[..], &every, &UNPAIRED].concat())
+        }
+        Span::UpTo(end) => (end, [&LOG_OF_PAST[..], &UNPAIRED].concat()),
+        Span::Earlier(end) => {
+            let every = ["--full-history"];
+            (end, [&LOG_OF_PAST[..], &every, &UNPAIRED].concat())
+        }
+    };
     let mut touched = read_changes(repo_root, &log, &[range], names)?;
     touched.retain(|change| !change.files.is_empty());
     let files = || touched.iter().flat_map(|change| &change.files);
@@ -87,6 +142,10 @@ fn sources_of(
     // file can only be another one by holding its exact bytes, which costs no look at them.
     let pair = [&LOG_OF_FILES[..], &["--no-walk"], &RENAMES_OVER].concat();
     let same = [&LOG_OF_FILES[..], &["--no-walk"], &TEXTS_GONE].concat();
+    let edited = match span {
+        Span::Range(_) => edited,
+        Span::UpTo(_) | Span::Earlier(_) => Vec::new(),
+    };
     let mut runs: Vec<(&[&str], Vec<&str>)> = Vec::new();
     for (args, changes, size) in [(&pair, paired, 1), (&same, edited, COMMITS_PER_RUN)] {
         let hashes: Vec<&str> = changes.iter().map(|change| change.hash.as_str()).collect();

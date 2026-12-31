@@ -611,6 +611,7 @@ impl Compared<'_> {
         } else {
             vec![place.path.clone()]
         };
+        let names = [now.clone(), place.path.clone()];
         let request = RecheckDiffRequest {
             commit: self.from.to_string(),
             path: now,
@@ -627,7 +628,7 @@ impl Compared<'_> {
         {
             place.refused = read
                 .values()
-                .any(|since| since.holds_secret_line(self.from, &patch));
+                .any(|since| since.holds_secret_line(self.from, &names, &patch));
             place.patch = (!place.refused).then_some(patch);
         }
     }
