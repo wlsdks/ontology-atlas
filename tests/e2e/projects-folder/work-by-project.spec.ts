@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import type { Opened } from '@/shared/contract/projects-folder';
+import type { Wanted } from '@/shared/contract/task-asks';
 
 import { DESKTOP_VAULT_ROOT, installDesktopRailRuntime } from '../desktop-rail-arrival-harness';
 import { FIVE, monitorWorld, waitingSample } from '../monitor-sessions-fixture';
@@ -317,4 +318,17 @@ test('sorts projects into a folder of the person, by the menu, the pointer and t
   await expect(box).toHaveCount(0);
   await expect(names, 'its projects stay').toHaveCount(3);
   await expect(page.locator('[data-testid=work-project-row]:focus'), 'and the keyboard is on one of them').toHaveCount(1);
+});
+
+test('tells in Needs you of a task that asks in another project, and opens it there', async ({ page }) => {
+  const blog = taskOf(Date.now(), inAtlas(FIVE[1]!));
+  const what: Wanted = { kind: 'command', command: 'pnpm test --run', description: null, inBackground: false, limitMs: null, others: [] };
+  await threeOpen(page, {}, { asks: [{ id: 'ask-1', task: blog.id, terminal: blog.terminals[0]!.id, askedAt: new Date(Date.now() - 180_000).toISOString(), elsewhere: null, what }] });
+  await page.getByTestId('app-nav-rail').getByRole('link', { name: /Needs you/ }).click();
+  const row = page.getByTestId('for-you-row').first();
+  await expect(row).toContainText('blog · ');
+  await expect(page.getByTestId('for-you-fact-asks')).toContainText('pnpm test --run');
+  await page.getByRole('button', { name: 'Show in Work' }).click();
+  await expect(workRowOf(page, FIVE[1]!.name!).getByRole('button').first()).toHaveAttribute('aria-current', 'true');
+  await expect(page).toHaveURL(new RegExp(`task=${blog.id}`));
 });

@@ -139,7 +139,7 @@ are the designer's. Only the designer's panel of three has read the Korean; no c
 | Something could not be deleted, and free space did not grow for it | Some build cache could not be deleted | As before the press | Clear |
 | Failed | The build cache could not be cleared | As before the press | Clear |
 | Nothing safe left | No build cache to clear | With the button: All in use or just used. Cleaning up worktrees keeps your code. Without: All in use or just used. Your code and finished apps stay. | Clean up {count} merged, or none |
-| No `target`; Windows and Linux | No Cargo build cache; Clearing works on macOS. | None | None, and no rule row |
+| No `target`; Windows and Linux | No Cargo build cache in this folder; Clearing works on macOS. | None | None, and no rule row |
 | Rule on, nothing done yet | Auto-clear on | Your code stays. Only the first build after a clear is slower. | None |
 | The rule cleared last | Auto-clear on · {size} GB freed {when} | The same | None |
 | Rule could not check | Disk not checked for {age} | Your code stays. | None |
@@ -279,3 +279,5 @@ None.
   rule 4 then took it for a build that could be in any worktree. Atlas now asks for the list again, which leaves an
   ended program out, and asks one that still runs for its folder again for up to 200 ms. One that runs and tells none
   still keeps them all. That this was the cause of that reading is likely and not proved: its reason was not kept.
+- 2026-12-31: with a map that stands apart from its code and no code folder linked, "No Cargo build cache" read as if it
+  were said of the whole Mac. The line now names the folder it is about.

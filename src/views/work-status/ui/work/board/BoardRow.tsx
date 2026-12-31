@@ -72,7 +72,7 @@ export function BoardRow({ line, isOpen, talksWithOpen, project, nowMs, onChoose
           {project ? <span className="max-w-24 flex-none truncate text-label leading-label text-[color:var(--color-text-tertiary)]">{project}</span> : null}
         </span>
         <span title={words} className={cn('flex min-w-0 items-center gap-1.75 text-body leading-body tabular-nums', nowInkOf(line))}>
-          {line.meets.length > 0 && group === 'works' ? <MeetsGlyph /> : null}
+          {line.meets.length > 0 && (group === 'works' || group === 'left') ? <MeetsGlyph /> : null}
           <span className="truncate">{words}</span>
         </span>
         <span title={t(line.counts === 'steps' ? 'hourSteps' : 'hourFiles')} className={HOUR_CLASS}><HourBars bars={JSON.stringify(bars)} works={group === 'works' && boardGlyphOf(line) === 'works'} /></span>

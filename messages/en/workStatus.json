@@ -477,7 +477,7 @@
     "partly": "Some build cache could not be deleted",
     "nothing": "No build cache to clear",
     "cleanUp": "{count, plural, =0 {Find merged} other {Clean up # merged}}",
-    "none": "No Cargo build cache",
+    "none": "No Cargo build cache in this folder",
     "note": {
       "slower": "Your code and finished apps stay. Only the next build is slower.",
       "startsOver": "Your code stays. The next build starts over.",
@@ -1445,6 +1445,7 @@
       "nothing": "no changes",
       "reading": "checking",
       "unread": "could not be read",
+      "noBase": "no branch to compare with",
       "missing": "folder is gone",
       "merged": "merged",
       "leftPushed": "{count, plural, one {# commit} other {# commits}}, pushed",

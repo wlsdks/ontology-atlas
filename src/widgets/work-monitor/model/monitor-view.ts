@@ -75,6 +75,10 @@ export interface Monitor {
   reading: boolean;
   root: string;
   baseBranch: string | null;
+  /** Git answered, and named no branch the work goes into. */
+  hasNoBase: boolean;
+  /** `null` while it is not known. */
+  hasRemote: boolean | null;
   map: MapOfRepository;
   platform: 'macos' | 'linux' | 'windows';
   /** Why the processes were not read, so the page cannot say who works, nor that nobody does. */

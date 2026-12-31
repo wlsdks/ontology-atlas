@@ -1,4 +1,4 @@
-use std::time::{Duration, Instant};
+use std::sync::atomic::AtomicUsize;
 
 use super::*;
 use shown_changes::test_support::Scratch;
@@ -153,43 +153,23 @@ fn a_folder_that_holds_more_notes_than_one_walk_takes_is_asked_as_a_folder() {
 }
 
 #[test]
-fn a_large_ask_is_walked_512_at_a_time_on_four_threads_and_answered_in_order() {
+fn a_large_ask_is_walked_512_at_a_time_and_answered_in_order() {
     let scratch = Scratch::new("kept-chunks");
-    let running = AtomicUsize::new(0);
-    let most = AtomicUsize::new(0);
     let walks = AtomicUsize::new(0);
     let wanted = spread(5_000);
     let under = KeptDates::default()
         .dates_under(&Repository::at(&scratch.work), &wanted, &|_, _, chunk| {
             assert!(chunk.len() <= MAX_DATED_PATHS);
-            let before = walks.fetch_add(1, Ordering::SeqCst);
-            most.fetch_max(running.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
-            // The first ones stay until every thread there is has begun, and a fifth would have.
-            if before < WALK_THREADS {
-                let wait = |until: usize, longest: Duration| {
-                    let started = Instant::now();
-                    while walks.load(Ordering::SeqCst) < until && started.elapsed() < longest {
-                        std::thread::sleep(Duration::from_millis(1));
-                    }
-                };
-                wait(WALK_THREADS, Duration::from_secs(10));
-                wait(WALK_THREADS + 1, Duration::from_millis(50));
-            }
-            let dates = chunk
-                .iter()
-                .map(|path| {
-                    let (_, name) = path.key.rsplit_once('/').unwrap();
-                    let number = name.trim_end_matches(".ts");
-                    dated_by(number.parse().unwrap())
-                })
-                .collect();
-            running.fetch_sub(1, Ordering::SeqCst);
-            Ok(dates)
+            walks.fetch_add(1, Ordering::SeqCst);
+            let number_of = |path: &WantedPath| {
+                let (_, name) = path.key.rsplit_once('/').unwrap();
+                name.trim_end_matches(".ts").parse().unwrap()
+            };
+            Ok(chunk.iter().map(|path| dated_by(number_of(path))).collect())
         })
         .unwrap()
         .unwrap();
     assert_eq!(walks.load(Ordering::SeqCst), 10);
-    assert_eq!(most.load(Ordering::SeqCst), WALK_THREADS);
     for (number, date) in under.dates.iter().enumerate() {
         assert_eq!(date.as_ref().unwrap().commit, commit_id(number));
     }

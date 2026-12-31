@@ -85,7 +85,8 @@ export function CleanUpTab({ monitor }: { monitor: Monitor }) {
 
   // What the plan is judged from: the heads, the sizes' time, the servers that ended and what a press found.
   const madeOf = [planChanges, offered?.figure?.readAt, stops.announced, ...worktrees.map(({ id, head, standing }) => `${id} ${head} ${standing}`)].join('\n');
-  const { isAnswered, plan: told, fetch, fetchPlan } = useCleanupPlan(root, visible && run === null, madeOf);
+  // The disk answers in a moment, and asked before that the plan would be judged twice.
+  const { isAnswered, plan: told, fetch, fetchPlan } = useCleanupPlan(root, visible && run === null && disk.isAnswered, madeOf);
   const held = isUntold ? worktrees.map(({ id }) => unread(id)) : disk.worktrees;
   // One made or put back since what they hold was read has no size there yet.
   const unreadIds = run || disk.worktrees === null ? '' : worktrees.filter(({ id, missing }) => !missing && !disk.worktrees!.some(({ worktreeId }) => worktreeId === id)).map(({ id }) => id).join('\n');

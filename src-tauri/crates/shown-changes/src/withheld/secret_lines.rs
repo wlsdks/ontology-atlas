@@ -33,11 +33,14 @@ pub struct SecretLines {
     /// Whether this computer has every text the commits in between changed. Following the secrets
     /// ([`super::GuardedChange::follow_secrets`]) reads them and withholds every file when one lacks.
     pub are_all_here: bool,
+    /// Whether `from` leads up to `to`. Where it does not, a secret moved on its own branch is in no
+    /// commit of `from..to`.
+    pub is_from_before_to: bool,
 }
 
 impl SecretLines {
-    /// Of each text that a secret name held at the commit `from`, at `to`, or in between: whatever
-    /// a commit there replaced or took away, a merge against each of its parents. An error when one
+    /// Of each text that a secret name held at the commit `from`, at `to`, or in the commits only one
+    /// of them has: whatever a commit there replaced or took away, a merge against each of its parents. An error when one
     /// of them is not on this computer.
     pub fn between(repo_root: &Path, from: &str, to: &str) -> Result<Self, String> {
         let failed = |error| coded("git-command-failed", error);
@@ -52,7 +55,11 @@ impl SecretLines {
         ];
         let log = log.concat();
         let commits = commits_between(repo_root, from, to)?;
-        let commits: Vec<&str> = commits.lines().collect();
+        let is_from_before_to = !commits.contains('<');
+        let commits: Vec<&str> = commits
+            .lines()
+            .map(|line| line.trim_start_matches(['<', '>']))
+            .collect();
         let runs: Vec<_> = commits.chunks(COMMITS_PER_RUN).collect();
         let read = read_together(&runs, |commits| {
             let changes = read_changes(repo_root, &log, commits, &[])?;
@@ -82,6 +89,7 @@ impl SecretLines {
                 let has_all = hardened_repository(repo_root).has_all(&ids);
                 has_all.unwrap_or_default()
             }),
+            is_from_before_to,
             ..Self::default()
         };
         for text in secrets {
@@ -139,8 +147,10 @@ impl SecretLines {
     }
 }
 
+/// The commits only one of the two has, `from`'s after a `<` and `to`'s after a `>`.
 fn commits_between(repo_root: &Path, from: &str, to: &str) -> Result<String, String> {
-    let out = run_git(repo_root, &["rev-list", &format!("{from}..{to}")])?;
+    let either = format!("{from}...{to}");
+    let out = run_git(repo_root, &["rev-list", "--left-right", &either])?;
     out.success
         .then_some(out.stdout)
         .ok_or_else(|| coded("git-command-failed", out.stderr))

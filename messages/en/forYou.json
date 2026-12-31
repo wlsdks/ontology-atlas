@@ -263,6 +263,7 @@
     "excludes": "Leaves out"
   },
   "fact": {
+    "project": "Project",
     "task": "The task",
     "branch": "Branch",
     "folder": "Folder",

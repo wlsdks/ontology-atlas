@@ -132,8 +132,7 @@ fn folder_history_by(
     let documents = documents.iter().filter_map(|raw| places.document(raw));
     let cited = cited.iter().filter_map(|raw| EvidencePlaces::code(raw));
     let mut wanted: Vec<WantedPath> = documents.chain(cited).take(MAX_ASKED_PATHS).collect();
-    // One `git log` takes 512 paths in this order: neighbours share folders, so it opens a few of
-    // them in every commit and not nearly all.
+    // Pages of 512 are cut in this order, so that neighbours, which share folders, are walked together.
     wanted.sort_unstable_by(|a, b| {
         (!is_document(a), a.resolved.as_str()).cmp(&(!is_document(b), b.resolved.as_str()))
     });

@@ -16,8 +16,8 @@ const MINUTE = 60_000;
 const activityOf = (patch: Partial<WorktreeActivity> = {}) => ({ uncommitted: 0, unpushed: 0, onBase: false, files: [], removedFiles: [], committedFiles: [], commits: [], ...patch }) as unknown as WorktreeActivity;
 const lineOf = (worktree: Partial<WorktreeRow>, patch: Partial<BoardLine> = {}): BoardLine =>
   ({ key: 'k1', group: 'works', name: 'One', now: { is: 'works' }, agent: null, worktree: { missing: false, standing: 'ahead', ahead: 1, ...worktree } as WorktreeRow, meets: [], talks: [], counts: 'steps', hour: [], sinceMs: null, ...patch });
-const isAt = (line: BoardLine, activity: WorktreeActivity | undefined) => {
-  const steps = workStepsOf(line, activity);
+const isAt = (line: BoardLine, activity: WorktreeActivity | undefined, hasRemote = true) => {
+  const steps = workStepsOf(line, activity, hasRemote);
   return steps && (WORK_STEPS.find((step) => steps[step] === 'now') ?? 'over');
 };
 
@@ -28,6 +28,11 @@ describe('workStepsOf', () => {
     expect(isAt(lineOf({}), activityOf({ unpushed: 1 }))).toBe('push');
     expect(isAt(lineOf({}), activityOf())).toBe('merge');
     expect(isAt(lineOf({ standing: 'merged', ahead: 0 }, { group: 'merged' }), activityOf())).toBe('over');
+  });
+
+  it('goes from the change to the merge where no remote is set', () => {
+    expect(isAt(lineOf({}), activityOf({ unpushed: 1 }), false)).toBe('merge');
+    expect(Object.keys(workStepsOf(lineOf({}), activityOf({ unpushed: 1 }), false)!)).toEqual(['start', 'change', 'merge']);
   });
 
   it('stands at the push an agent asks for, whatever files are left', () => {

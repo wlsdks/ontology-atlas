@@ -6,13 +6,20 @@
 
 use std::collections::{HashMap, HashSet};
 
-use hardened_git::{CommitId, GitReadError, GitRunError, RepoPath, Repository, TouchedCommit};
+use hardened_git::{
+    CommitId, GitReadError, GitRunError, RepoPath, Repository, TouchedCommit, each_at_once,
+};
 
 /// Paths one call dates at most. A screen paint asks about this many; concept documents are
 /// asked first, so cited code cannot starve them of a date.
 pub const MAX_DATED_PATHS: usize = 512;
-/// How far back the walk reads.
+/// How far back a walk reads: this many commits that touched one of its paths.
 pub const DATING_WINDOW_COMMITS: usize = 3000;
+/// Paths one `git log` is asked about. Git compares every entry of each folder it opens with every
+/// path, so 444 paths in one walk took 3.9 s of CPU over 27,000 commits and in walks of 32 took 2.5.
+const PATHS_A_WALK: usize = 32;
+/// Walks of one ask at once. Its callers ask one page after another.
+const WALKS_AT_ONCE: usize = 6;
 
 /// What a path's date means.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,6 +66,9 @@ pub(crate) fn one_utc_form(committed_at: &str) -> String {
 /// A commit at which a shallow clone cuts the history dates nothing: Git shows it as if it had added
 /// every file, so the path may be far older.
 ///
+/// The paths are asked in small groups of neighbours, each a walk of its own with its own window, so a
+/// busy file takes no room from a quiet one of another group.
+///
 /// Known limit: where both sides of a merge made the same change, the date of a path can depend on
 /// which paths are asked with it, because Git drops a side that adds nothing to the asked paths.
 pub fn date_paths(
@@ -71,10 +81,27 @@ pub fn date_paths(
     if asked.is_empty() {
         return Ok(vec![None; wanted.len()]);
     }
-    let paths: Vec<RepoPath> = asked.iter().map(|path| path.resolved.clone()).collect();
-    let commits = repository.touch_history(from, &paths, max_commits)?;
-    let mut dated = fold_dating(asked, &commits, &repository.shallow_commits()?);
-    dated.resize(wanted.len(), None);
+    let cut_at = repository.shallow_commits()?;
+    let mut places: Vec<usize> = (0..asked.len()).collect();
+    places.sort_by_key(|place| asked.get(*place).map(|path| path.resolved.as_str()));
+    let groups: Vec<&[usize]> = places.chunks(PATHS_A_WALK).collect();
+    let walked = each_at_once(WALKS_AT_ONCE, &groups, |group| -> Result<_, GitReadError> {
+        let group: Vec<WantedPath> = group
+            .iter()
+            .filter_map(|place| asked.get(*place).cloned())
+            .collect();
+        let paths: Vec<RepoPath> = group.iter().map(|path| path.resolved.clone()).collect();
+        let commits = repository.touch_history(from, &paths, max_commits)?;
+        Ok(fold_dating(&group, &commits, &cut_at))
+    });
+    let mut dated = vec![None; wanted.len()];
+    for (group, dates) in groups.iter().zip(walked) {
+        for (place, date) in group.iter().zip(dates?) {
+            if let Some(slot) = dated.get_mut(*place) {
+                *slot = date;
+            }
+        }
+    }
     Ok(dated)
 }
 

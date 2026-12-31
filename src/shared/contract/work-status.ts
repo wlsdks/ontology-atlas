@@ -1197,6 +1197,10 @@ repository: string,
  */
 host: string | null,
 /**
+ * Whether any remote is set, so that work can be pushed; `None` where that was not read.
+ */
+hasRemote: boolean | null,
+/**
  * The branch merged rows are measured against.
  */
 baseBranch: string | null,

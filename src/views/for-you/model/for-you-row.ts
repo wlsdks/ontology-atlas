@@ -46,7 +46,7 @@ export interface ForYouAskRow {
   door: AppAddress;
 }
 
-/** A Claude Code session waiting in a worktree of the folder's repository; Atlas never reads its question. */
+/** An agent waiting in a worktree: a Claude Code session of the folder's repository, or a task Atlas started in any project. */
 export interface ForYouSessionRow {
   kind: 'session';
   worktreeId: string;
@@ -58,6 +58,10 @@ export interface ForYouSessionRow {
   branch: string | null;
   path: string | null;
   state: 'approval' | 'answer';
+  /** The project of a task that is of neither the open folder nor its code folder. */
+  project?: string;
+  /** The first line of what a task's agent asks; a session started elsewhere tells Atlas only that it waits. */
+  asks?: string;
   /** When this page first saw it waiting: the list gives no start, so the age is a lower bound. */
   firstSeenMs: number;
 }

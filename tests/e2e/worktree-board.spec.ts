@@ -56,6 +56,17 @@ test.describe("The board of worktrees", () => {
     await expect(title(page), "another line shows itself").toHaveText("커밋 그래프 빠르게");
   });
 
+  test("still warns of one file and compares it once one of the two finished", async ({ page }) => {
+    await openBoard(page, { locale: "ko", finished: [604] });
+    const finished = rowOf(page, "프로젝트 목록 구분");
+    await expect(finished).toHaveAttribute("data-now", "left");
+    await expect(rowOf(page, "워크트리 카드 다듬기")).toHaveAttribute("data-now", "meets");
+    await finished.click();
+    await expect(panel(page).getByTestId("board-meeting")).toContainText("워크트리 카드 다듬기");
+    await panel(page).getByTestId("board-meeting-compare").click();
+    await expect(page.getByTestId("board-compare").getByTestId("compare-says")).toHaveAttribute("data-says", "same");
+  });
+
   test("tells whom a session wrote with, and marks those in the list", async ({ page }) => {
     await openBoard(page, { locale: "ko" });
     await expect(page.getByTestId("board-talks-mark"), "nobody wrote with the first").toHaveCount(0);

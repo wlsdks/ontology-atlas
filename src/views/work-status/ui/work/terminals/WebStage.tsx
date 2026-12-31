@@ -72,19 +72,12 @@ export function WebStage({ tab, terminals, idPrefix, name, fieldRef }: WebStageP
 
 function PageBar({ tab, fieldRef, onGo }: { tab: WebTab; fieldRef: RefObject<HTMLInputElement | null>; onGo: (address: string) => Promise<boolean> }) {
   const t = useTranslations('workStatus.startWork.browser');
-  const { id, state } = tab;
+  const { id, state, asked } = tab;
   const address = state?.address ?? '';
   const isLoading = state?.isLoading === true;
   /** What the person writes over the address. */
   const [draft, setDraft] = useState<string | null>(null);
-  /** What they asked for last, until its page comes or nothing loads; the field goes on naming the page that stands. */
-  const [asked, setAsked] = useState<string | null>(null);
-  const [said, setSaid] = useState({ address, isLoading });
-  if (said.address !== address || said.isLoading !== isLoading) {
-    setSaid({ address, isLoading });
-    if (said.address !== address) setAsked(null);
-  }
-  useEffect(() => (asked === null || isLoading ? undefined : afterRest(() => setAsked(null), NOTHING_LOADS_AFTER_MS)), [asked, isLoading]);
+  useEffect(() => (asked === null || isLoading ? undefined : afterRest(() => webTabs.nothingCame(id), NOTHING_LOADS_AFTER_MS)), [asked, id, isLoading]);
   const typed = draft ?? address;
   const isWritten = draft !== null;
   useLayoutEffect(() => {
@@ -92,12 +85,11 @@ function PageBar({ tab, fieldRef, onGo }: { tab: WebTab; fieldRef: RefObject<HTM
     if (!isWritten && document.activeElement === fieldRef.current) fieldRef.current?.select();
   }, [address, isWritten, fieldRef]);
   const send = async () => {
-    setAsked(typed === address ? null : typed.trim());
     if (await onGo(typed)) setDraft((now) => (now === typed ? null : now));
-    else setAsked(null);
   };
   const step = (to: 'back' | 'forward' | 'reload' | 'stop') => () => {
-    setAsked(null);
+    // What was stopped stands in the field, to be sent again or corrected.
+    if (to === 'stop' && asked !== null) setDraft((now) => now ?? asked);
     webTabs.step(id, to);
   };
   useTypingShortcuts([

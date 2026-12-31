@@ -24,8 +24,8 @@ const agentOf = (number: number, patch: Partial<RunningAgent> = {}, board: Parti
 const step = (startedAgoMs: number, endedAgoMs: number | null) =>
   ({ tool: 'Edit', line: { words: ['a.ts'], kind: null, full: null, description: null, scriptLines: null }, startedAtMs: NOW - startedAgoMs, endedAtMs: endedAgoMs === null ? null : NOW - endedAgoMs, failed: false });
 
-const boardWith = (read: { agents?: BoardAgent[]; worktrees?: WorktreeRow[]; activity?: Record<string, WorktreeActivity> }) =>
-  boardOf({ agents: read.agents ?? [], worktrees: read.worktrees ?? [], activity: new Map(Object.entries(read.activity ?? {})), pulse: null, nowMs: NOW });
+const boardWith = (read: { agents?: BoardAgent[]; worktrees?: WorktreeRow[]; activity?: Record<string, WorktreeActivity>; hasNoBase?: boolean }) =>
+  boardOf({ agents: read.agents ?? [], worktrees: read.worktrees ?? [], activity: new Map(Object.entries(read.activity ?? {})), pulse: null, hasNoBase: read.hasNoBase ?? false, hasRemote: true, nowMs: NOW });
 const shape = (read: Parameters<typeof boardWith>[0]) => Object.fromEntries(boardWith(read).map(({ key, lines }) => [key, lines.map(({ name, now }) => `${name}: ${now.is}`)]));
 
 describe('boardOf', () => {
@@ -54,14 +54,17 @@ describe('boardOf', () => {
     ]);
   });
 
-  it('puts two at work on one file next to each other and names the other, never one that rests', () => {
+  it('puts two at work on one file next to each other and names every other, also one that finished with the file uncommitted', () => {
     const files = [file('src/a.ts'), file('src/own.ts')];
     const read = { agents: [agentOf(1), agentOf(2), agentOf(3), agentOf(4, {}, { goesOn: false })], worktrees: [1, 2, 3, 4].map((number) => treeOf(number)), activity: { 'feat-sample-2': activityOf([file('src/b.ts')]), 'feat-sample-1': activityOf(files), 'feat-sample-3': activityOf([file('src/a.ts', 2)]), 'feat-sample-4': activityOf([file('src/a.ts')]) } };
     const [works, left] = boardWith(read);
     expect(works!.lines.map(({ key }) => key)).toEqual(['k1', 'k3', 'k2']);
-    expect(works!.lines[0]!.meets).toEqual([{ key: 'k3', name: 'Sample session 3', files: [{ path: 'src/a.ts', mineAtMs: NOW - MINUTE, theirsAtMs: NOW - 2 * MINUTE }] }]);
+    expect(works!.lines[0]!.meets).toEqual([
+      { key: 'k3', name: 'Sample session 3', files: [{ path: 'src/a.ts', mineAtMs: NOW - MINUTE, theirsAtMs: NOW - 2 * MINUTE }] },
+      { key: 'k4', name: 'Sample session 4', files: [{ path: 'src/a.ts', mineAtMs: NOW - MINUTE, theirsAtMs: NOW - MINUTE }] },
+    ]);
     expect(works!.lines[0]!.now).toEqual({ is: 'meets', path: 'src/a.ts', at: { is: 'works' } });
-    expect(left!.lines[0]!.meets).toEqual([]);
+    expect(left!.lines[0]).toMatchObject({ now: { is: 'left', files: 1 }, meets: [{ key: 'k1' }, { key: 'k3' }] });
   });
 
   it('takes a long command for work while it uses the processor, and for standing still once it does not', () => {
@@ -92,6 +95,19 @@ describe('boardOf', () => {
     const main = treeOf(9, { mainCheckout: true, standing: 'base', branch: 'main' });
     expect(shape({ worktrees: [main, treeOf(1)], activity: { 'feat-sample-9': activityOf(), 'feat-sample-1': activityOf([], { uncommitted: null }) } })).toEqual({ left: ['feat/sample-1: unread'] });
     expect(shape({ worktrees: [main], activity: { 'feat-sample-9': activityOf([file('a.ts')]) } })).toEqual({ left: ['main: left'] });
+  });
+
+  it('says that a worktree has nothing to be compared with only where Git named no base', () => {
+    const read = { worktrees: [treeOf(1, { standing: 'unknown', ahead: null })], activity: { 'feat-sample-1': activityOf() } };
+    expect(shape({ ...read, hasNoBase: true })).toEqual({ left: ['feat/sample-1: noBase'] });
+    expect(shape({ ...read, hasNoBase: false })).toEqual({ left: ['feat/sample-1: unread'] });
+    expect(shape({ ...read, activity: { 'feat-sample-1': activityOf([], { uncommitted: null }) }, hasNoBase: true })).toEqual({ left: ['feat/sample-1: unread'] });
+  });
+
+  it('calls no task of another project unchanged before its files were counted', () => {
+    const rests = (changedFiles: number | null) => shape({ agents: [agentOf(1, {}, { goesOn: false, changedFiles })] });
+    expect(rests(null)).toEqual({ left: ['Sample session 1: unread'] });
+    expect(rests(0)).toEqual({ unchanged: ['Sample session 1: nothing'] });
   });
 
   it('tells that a session\'s subagent works in a worktree of nobody else', () => {

@@ -106,7 +106,7 @@ on the right, under
 - **Browser tab.** **+** › **Browser** opens a tab after the terminals. It begins with an address field and, under it, the ports that programs
   in this task's (or this folder's) terminals serve. An address is a web address, or a port of this computer such as `3000/cart`; a word is not searched for. The bar has back, forward, reload and
   **Open in my browser**; `⌘L` goes to the address, and `Escape` from there puts the keyboard into the page, which `Tab` does not reach. The address is that of the page that stands: one that was asked for is
-  named as opening beside it until it comes, and none shows with a name in front of its host. A page takes no whole screen, no mouse and no keyboard unless a person pressed in it or came to it, floats no video, and a link opens no other app. Atlas's own keys keep working while the page has the keyboard. A page that does not come says why
+  named as opening beside it until it comes, also after another screen was open, and stands in the field once it is stopped; none shows with a name in front of its host. A page takes no whole screen, no mouse and no keyboard unless a person pressed in it or came to it, floats no video, and a link opens no other app. Atlas's own keys keep working while the page has the keyboard. A page that does not come says why
   and offers **Try again**. Each tab has a private store: closing the tab, without a question, ends its process and forgets its sign-ins, and
   quitting Atlas closes them all. A link that asks for a new window opens in the same tab; a download is not taken, and a line offers the person's own browser
   for one that has an address on the web. The page meets no command of Atlas (`src-tauri/src/app_shell/web_tab.rs`), and no address is written down. On Linux and Windows the
@@ -865,12 +865,13 @@ agent and for each worktree without one, by who needs the person first: Waiting 
 folded No changes and Merged. The main checkout has a line only while something is left in it. A line says who, what now
 and, in a wide window, how busy the last hour was: thirty bars of two minutes, of the agent's steps, or of changed files
 where no steps are read. An agent that ended its last step five minutes ago, or runs a command that uses no processor
-time, reads **no change for 14 min**, also where it shares a file; a long build that works does not. Two agents at work
-that have the same file uncommitted, both changed within an hour, stand together, each with the file's name. No line moves
+time, reads **no change for 14 min**, also where it shares a file; a long build that works does not. Two worktrees
+that have the same file uncommitted, both changed within an hour, carry a mark and lead to **Compare changes**, also once
+their agents finished; two at work stand together, each with the file's name. No line moves
 while the pointer or the keyboard is among them.
 
 The chosen line opens beside the list: its name and request, what it asks with the answer in place (or where to answer it),
-the other agent on the same file with **Compare changes** and the way to it, or what it does now; then how far it is (Start, Change, Push, Merge),
+the other agent on the same file with **Compare changes** and the way to it, or what it does now; then how far it is (Start, Change, Push, Merge; no Push where the repository has no remote),
 what happened with its time (commits, tests, builds, pushes, work handed to subagents, and the last steps where that is
 little), and what it changed: up to eight files by name, more by folder. Work to merge has a neutral mark, says whether it is
 pushed, and **Tests not checked** where Atlas saw no test end. **Terminal**
@@ -1121,7 +1122,7 @@ took 1.6 s on this Mac. Spec:
 | Reading | the bar says **Reading**, without a figure, until this computer is read once |
 | No agent at work | the page a task starts on; this computer alone in its panel |
 | A load sample failed, or none came for 15 seconds | **Not read** in the bar once its own reading fails too; the panel keeps the last figures dim, with no Stop on an old port; the return is spoken |
-| Build output: no amount yet · clearing · nothing left · none at all | **Measuring build cache** · **Clearing build cache** · **No build cache to clear** · **No Cargo build cache**, without a note |
+| Build output: no amount yet · clearing · nothing left · none at all | **Measuring build cache** · **Clearing build cache** · **No build cache to clear** · **No Cargo build cache in this folder**, without a note |
 | A clear failed, or free space did not grow | `workStatus.disk.failed`, `workStatus.disk.partly` (something in a folder could not be deleted) or `workStatus.disk.noGain`, with **Clear**; when free space did not grow and only whole folders are left, their amount on the button and the note that the next build starts over |
 | Auto-clear is on: nothing to do yet or cleared · could not look for 10 minutes · the last try did not help · the choice was not kept | `workStatus.disk.rule.checked` or `workStatus.disk.rule.result` · `workStatus.disk.rule.missed` with how long · `workStatus.disk.failed` or `workStatus.disk.noGain` · `workStatus.disk.rule.refused` in the row, and what stood before stands |
 | The disk was not read, or clearing is not offered there | no disk block |

@@ -38,6 +38,7 @@ mod repo_path;
 mod repository;
 mod repository_files;
 mod runner;
+mod several;
 mod standing_lines;
 mod stopped_by_filter;
 mod text_files;
@@ -76,6 +77,7 @@ pub use runner::{
     GitInvocation, GitOutput, GitRunError, Heard, ResumeSuspended, check_run, hardened_command,
     run_git,
 };
+pub use several::each_at_once;
 pub use standing_lines::{FileAt, StandingLines, WrittenCommit};
 pub use stopped_by_filter::checked_output;
 pub use touch_history::{Touch, TouchedCommit};

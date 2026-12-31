@@ -18,7 +18,7 @@ Gathers in one queue what only the person can decide in the open folder and the 
 A document reserved with `review_state: human_decides` is one row with its own questions folded in, and any other recorded line that ends as a question is a row; lines that ask for a read or a run are left out (`src-tauri/crates/vault-document/src/for_you.rs:L276-L304`).
 
 ## Includes
-- An Atlas agent stopped at a permission card, a Claude Code session waiting for approval or an answer in the repository Work shows (`agentsFolderOf` in `src/views/for-you/model/use-for-you-sources.ts`), reserved documents and questions.
+- An Atlas agent stopped at a permission card, a Claude Code session waiting for approval or an answer in the repository Work shows (`agentsFolderOf` in `src/views/for-you/model/use-for-you-sources.ts`), a task Atlas started in any project with the first line of what its agent asks (`waitingTaskRowsOf` in `src/views/for-you/model/waiting-tasks.ts`), reserved documents and questions.
 - Auto-pull of the open folder's repository, when `origin` refused the sign-in or a move failed (`src/views/for-you/model/use-for-you-sources.ts`).
 - Answering a question in place: the person's words go to their agent, which writes them into the document, with undo.
 - For a stopped agent, the page sends only allow once or reject once.
