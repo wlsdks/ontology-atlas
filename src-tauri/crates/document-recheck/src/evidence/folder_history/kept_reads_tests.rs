@@ -432,7 +432,6 @@ fn a_link_that_leaves_the_repository_says_nothing_about_the_file_it_leads_to() {
     assert_eq!(answers(), before, "after both files outside changed");
 }
 
-#[cfg(unix)]
 fn read_history(kept: &KeptDates, folder: &Folder) -> FolderHistory {
     FolderHistory::read(
         kept,
