@@ -3,6 +3,7 @@ import { useTranslations } from 'use-intl';
 
 import { useLineDrag } from '@/shared/lib/list-rows/use-line-drag';
 
+import { projectDesk } from '../desk';
 import { arranged, folderKey, folderOf, placeIn, putProject, type Place } from './project-folders';
 import type { ProjectGroup } from './project-groups';
 import { foldedProjects, projectFolders, projectOrder } from './list-view';
@@ -43,6 +44,7 @@ export function useArrangement({ all, isSeen, pane }: { all: readonly ProjectGro
   const keepsFocus = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (keepsFocus.current === null) return;
+    projectDesk.forgoFocus();
     pane.current?.querySelector<HTMLElement>(`[data-row-button="${CSS.escape(keepsFocus.current)}"]`)?.focus();
     keepsFocus.current = null;
   }, [order, folders, pane]);

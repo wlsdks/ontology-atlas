@@ -6,6 +6,7 @@ import type { StartedPrograms, Startable } from './started-programs';
 import { SIZE_BEFORE_SHOWN, type DeskTerminal, type Refusal } from './work-desk';
 
 export interface ProjectTerminal extends DeskTerminal {
+  forgoFocus(): void;
   onPrompt(listener: () => void): () => void;
   onKeyTyped(listener: () => void): () => void;
   onSent(listener: (text: string) => void): () => void;
@@ -278,6 +279,11 @@ export function createProjectDesk<Shown extends ProjectTerminal>({ read, openShe
       const { shown } = of(project);
       if (shown === null) wantsFocus = project;
       else terminal(shown).focus();
+    },
+    /** The person went on in the list, so a terminal still being opened takes no keyboard from there. */
+    forgoFocus() {
+      wantsFocus = null;
+      for (const held of terminals.values()) held.forgoFocus();
     },
     /** Of all projects, those in which a program runs or it cannot be told. */
     running: (): string[] => Object.values(state).flatMap(({ tabs }) => tabs.map(({ id }) => id)).filter((id) => busy.has(id) && isLive(id)),

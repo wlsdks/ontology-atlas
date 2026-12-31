@@ -175,6 +175,8 @@ test('lets the person order the projects by hand and by key, and keeps it', asyn
   const names = page.getByTestId('work-project-name');
   const front = project(DESKTOP_VAULT_ROOT).name;
   await expect(names).toHaveText([front, 'shop-web', 'blog']);
+  // The tasks come after the projects and push the last one down.
+  await expect(page.getByTestId('work-row')).toHaveCount(2);
   const heads = page.getByTestId('work-project-row');
   // Their tasks come after the names, and push down what is below them.
   await expect(page.locator('[data-testid="work-project-group"] [data-row-button]:not([data-testid="work-project-row"])')).toHaveCount(2);
@@ -195,6 +197,7 @@ test('lets the person order the projects by hand and by key, and keeps it', asyn
   await heads.first().focus();
   await page.keyboard.press('Alt+ArrowDown');
   await expect(names).toHaveText([front, 'blog', 'shop-web']);
+  await expect(page.getByTestId('work-terminal').locator('textarea'), 'the terminal of the project came').toBeAttached();
   await expect(heads.nth(1), 'the keyboard goes with it').toBeFocused();
   await page.getByTestId('all-projects-crumb').click();
   await expect(page.getByTestId('all-projects-headline')).toBeVisible();
