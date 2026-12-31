@@ -20,15 +20,20 @@ fn refusal(reason: Option<&str>) -> String {
     }
 }
 
-/// Of what a call that did not go through gave back: whether the person refused it, and why, as far as they
-/// said it to Atlas.
-pub(super) fn refused_by_the_person(gave_back: &str) -> Option<Option<&str>> {
+#[derive(Clone, Copy)]
+pub(super) struct PersonsRefusal<'a> {
+    /// As far as they said it to Atlas.
+    pub(super) reason: Option<&'a str>,
+}
+
+/// Of what a call that did not go through gave back: whether the person refused it.
+pub(super) fn refused_by_the_person(gave_back: &str) -> Option<PersonsRefusal<'_>> {
     if let Some(rest) = gave_back.strip_prefix(REFUSED) {
         let reason = rest.strip_prefix(": ");
-        return (reason.is_some() || rest == ".").then_some(reason);
+        return (reason.is_some() || rest == ".").then_some(PersonsRefusal { reason });
     }
     let is_no = REFUSED_THERE.iter().any(|no| gave_back.starts_with(no));
-    is_no.then_some(None)
+    is_no.then_some(PersonsRefusal { reason: None })
 }
 
 pub(super) fn answer(asked: &Answering<'_>, decision: &Decision<'_>) -> Option<String> {

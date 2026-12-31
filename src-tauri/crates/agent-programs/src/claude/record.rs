@@ -382,7 +382,7 @@ impl<'a> Telling<'a> {
                 .map(|content| texts_of(content).join("\n"));
             let refused = returned.as_deref().filter(|_| has_failed);
             let refused = refused.and_then(refused_by_the_person);
-            let why = refused.flatten().map(|reason| Said::Person {
+            let why = refused.and_then(|no| no.reason).map(|reason| Said::Person {
                 of: ItemKey::new(format!("{id}-refused")),
                 turn: Some(turn.clone()),
                 text: Some(reason.to_owned()),
