@@ -81,7 +81,8 @@ space, and a description match now opens at the match with a leading ellipsis ra
 than highlighting past the truncation — measured live: rows whose mark rendered
 outside its own box went from 1-2 per English query to 0. The WebView keeps the same
 three rules in `shared/lib/search-match/hangul-match` only to cut the mark inside a row
-already listed, and the first two to filter the fixed list of settings; both copies answer
+already listed, the first two to filter the fixed list of settings, and all of them to find the person's
+tasks in Work, which the page holds; both copies answer
 `parity-corpus.json`, and `spacing-cases.json` for the third rule, in
 `src-tauri/crates/name-match/tests/fixtures/`.
 
