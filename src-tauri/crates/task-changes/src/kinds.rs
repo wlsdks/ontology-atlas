@@ -6,7 +6,7 @@ const DOC_ENDS: [&str; 5] = [".md", ".mdx", ".rst", ".adoc", ".txt"];
 
 /// By the patterns of `docs/specs/2026-12-24-start-work.md`, "The right pane". What lies in a folder
 /// of tests is one of them, a text too.
-pub(crate) fn kind_of(path: &str) -> Kind {
+pub fn kind_of(path: &str) -> Kind {
     let (folders, name) = path.rsplit_once('/').unwrap_or(("", path));
     if folders.split('/').any(|one| TEST_FOLDERS.contains(&one)) || is_named_as_a_test(name) {
         return Kind::Tests;

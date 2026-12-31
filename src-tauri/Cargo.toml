@@ -85,6 +85,7 @@ members = [
   "crates/rule-versions",
   "crates/started-work",
   "crates/task-changes",
+  "crates/ticket-ties",
   "crates/main-line",
   "crates/control-tower",
   "crates/session-signals",

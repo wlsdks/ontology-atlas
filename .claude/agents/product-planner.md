@@ -114,6 +114,9 @@ each. Apply them while comparing ways (step 7) and cutting the first slice (step
 - A function of Atlas works for everyone who has Atlas: without another
   program to install first, on Linux too, and with whichever agent the
   person uses, not only Claude Code.
+- Tickets will grow to tens of thousands, finished ones included. Plan and
+  measure for that size, and turn the relations between them into figures a
+  person can use. A repair or a feature must not cost speed or accuracy.
 
 ## For a screen or a flow
 

@@ -1,0 +1,56 @@
+---
+title: "What tickets changed is read from Git once"
+doc_type: improvement
+status: current
+area: agents
+date: 2026-12-31
+result: "30,000 tickets and their changed files: 6.0 s the first time, 0.17 s after that. Not pairing moved files took the first read from 24 s to 6 s"
+---
+
+# What tickets changed is read from Git once
+
+## The problem
+
+A page about where work leaves its scope needs the files each ticket changed. An opened ticket asks Git for
+its own. For tens of thousands of tickets that would be tens of thousands of runs of Git at every opening.
+
+## What we did
+
+The crate `ticket-ties` keeps, in one file for each repository in the app's cache folder, where each ticket was
+meant to work and what it changed. A look lists the tickets, and reads only those whose file has another time
+or size. All new pairs of commits go to one `git diff-tree --stdin`, 4,096 at a time
+(`src-tauri/crates/ticket-ties/src/changes.rs`). The file is never the truth: cut or lost, it is made again.
+No part of the app reads it yet.
+
+## What it saved
+
+An Apple silicon Mac in use by other work, 2026-12-31, release build. The tickets were made up, each with two
+commits of this repository and some 5 KB of words. First: the middle of 3 runs. The others: the median of 21.
+
+| Tickets | First | Nothing moved | One ticket moved | Kept file |
+|---|---|---|---|---|
+| 1,000 | 0.31 s | 0.014 s | 0.025 s | 2.0 MB |
+| 30,000 | 6.0 s | 0.17 s | 0.27 s | 21.4 MB |
+
+## What we compared it with
+
+The first version had Git pair each moved file with its old name (`-M`). 30,000 tickets then took 24 s, and Git
+alone 22 s in place of 3 s. Without pairing, Git tells of the old name as gone and of the new one as come. Over
+the 30,000 pairs, with 63,544 moved files, both ways named the same files.
+
+## What it can miss, and when to go back
+
+A ticket edited by hand within one millisecond of the last write and to the same length is not read again. A
+ticket that Git lacks the commits of is asked for again at each look, since a fetch may bring them. A ticket
+without a written `base` has no files here: Atlas writes that commit when it lists the tickets. If a
+page needs to know which old name became which new one, pairing has to come back, for the files of that page
+alone. Two names that are not UTF-8 and differ only there count as one file.
+
+## Where the idea came from
+
+The plan for the relations tab of Tickets asked for one run of Git. Leaving out the pairing came from timing
+each part of the first version.
+
+## Commits or pull requests
+
+The pull request that adds `ticket-ties`. The measure is `tests/ties/measure.rs` in that crate.
