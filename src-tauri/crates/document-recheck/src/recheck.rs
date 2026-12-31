@@ -302,8 +302,9 @@ struct CodeSince {
     /// The lines of the secret files, `None` when they cannot be read.
     secrets: HashMap<String, Option<SecretLines>>,
     /// By the commit and a cited name, the lines of the secret files its text came from before that
-    /// commit. An ordinary file can have been one, so they are held against this file alone.
-    secrets_before: HashMap<(String, String), SecretLines>,
+    /// commit; `None` for a file that is withheld whole. An ordinary file can have been one, so they
+    /// are held against this file alone.
+    secrets_before: HashMap<(String, String), Option<SecretLines>>,
 }
 
 impl CodeSince {
@@ -339,6 +340,10 @@ impl CodeSince {
     /// one held, or that cannot be told. The secret files' lines are read meanwhile: most diffs are
     /// shown, and then need them.
     fn may_hold_secret(&mut self, commit: &str, name: &str) -> bool {
+        let asked = (commit.to_string(), name.to_string());
+        if let Some(told) = self.secrets_before.get(&asked) {
+            return told.is_none();
+        }
         let Ok(path) = normalize_relative_path(name) else {
             return true;
         };
@@ -388,12 +393,11 @@ impl CodeSince {
                     change.would_print(&path)
                 })
             };
-            (is_withheld(), before.join().ok())
+            (is_withheld(), before.join())
         });
-        let Some(before) = before else {
-            return true;
-        };
-        secrets_before.insert((commit.to_string(), name.to_string()), before);
+        let told = before.ok().and_then(Result::ok).filter(|_| !is_withheld);
+        let is_withheld = told.is_none();
+        secrets_before.insert(asked, told);
         is_withheld
     }
 
@@ -406,7 +410,9 @@ impl CodeSince {
         let lines = self.secrets.get(commit).and_then(Option::as_ref);
         !diff.is_empty()
             && (lines.is_none_or(|lines| lines.are_in(diff))
-                || before.into_iter().any(|lines| lines.are_in(diff)))
+                || before
+                    .into_iter()
+                    .any(|lines| lines.as_ref().is_none_or(|lines| lines.are_in(diff))))
     }
 }
 

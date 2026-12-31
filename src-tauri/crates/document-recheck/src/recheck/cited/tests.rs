@@ -159,6 +159,44 @@ fn the_lines_of_a_file_that_was_a_secret_are_withheld() {
     assert!(!serde_json::to_string(&read).unwrap().contains("hunter2"));
 }
 
+/// What was secret before the document was checked is held against its cited lines, also where the
+/// file has only moved since and its diff is empty.
+#[test]
+fn the_lines_of_a_file_that_was_a_secret_before_the_check_are_withheld() {
+    let scratch = Scratch::new("cited-secret-before");
+    write(
+        &scratch,
+        ".env.production",
+        "one\ntwo\nTOKEN=hunter2\nfour\nfive\n",
+    );
+    scratch.git(&["add", "-f", ".env.production"]);
+    commit_all(&scratch, "the secret");
+    scratch.git(&["rm", "-q", "--cached", ".env.production"]);
+    fs::create_dir_all(scratch.work.join("src")).unwrap();
+    fs::rename(
+        scratch.work.join(".env.production"),
+        scratch.work.join("src/pay.ts"),
+    )
+    .unwrap();
+    commit_all(&scratch, "an ordinary name");
+    write(&scratch, "docs/capabilities/pay.md", DOCUMENT);
+    commit_all(&scratch, "the map");
+    let vault = scratch.work.join("docs").to_string_lossy().into_owned();
+    let assert_withheld = |when: &str| {
+        let read = cited(&scratch, &vault, true);
+        let sent: Vec<_> = read
+            .places
+            .iter()
+            .map(|at| (at.refused, &at.patch))
+            .collect();
+        assert_eq!(sent, [(true, &None)], "{when}");
+    };
+    assert_withheld("unchanged since");
+    scratch.git(&["mv", "src/pay.ts", "src/charge.ts"]);
+    commit_all(&scratch, "moves it");
+    assert_withheld("moved since");
+}
+
 /// The document says which folder its code is in, and that repository answers.
 #[test]
 fn lines_of_a_connected_code_folder_are_read_there() {
