@@ -1,5 +1,7 @@
+use std::cell::Cell;
 use std::collections::{BTreeSet, HashMap};
 use std::ffi::CStr;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::slice;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -23,6 +25,8 @@ use super::{
 const ASKED_WITHIN: Duration = Duration::from_secs(15);
 /// 14 `target` folders with 1.5 million files, warm, at load 4: 32 s one at a time, 8 s four at once.
 const READS_AT_ONCE: usize = 4;
+/// Bytes found in a folder until it is told of again, under a pixel of the bar drawn of it.
+const TOLD_AGAIN_AFTER: u64 = 100_000_000;
 const GIT: Duration = Duration::from_mins(2);
 /// What package managers of JavaScript install into.
 const NODE_MODULES: &CStr = c"node_modules";
@@ -186,6 +190,7 @@ pub(super) fn figure_of(
         let of_one = Arc::new(Mutex::new(WorktreeRead {
             id,
             held: is_read_whole.then(Held::default),
+            under_way: 0,
             parts_left: 0,
             candidates: Vec::new(),
             kept_bytes: 0,
@@ -244,26 +249,27 @@ pub(super) fn figure_of(
     let next = AtomicUsize::new(0);
     computer.on_utility_threads(threads.min(parts.len()), &|| {
         while let Some((of_one, part)) = parts.get(next.fetch_add(1, Ordering::Relaxed)) {
-            let held = match part {
-                Part::Profile(place, _) | Part::KeptProfile(place) => {
-                    computer.held_alone(&place.parts(Step::WholeProfile), &[], None, should_stop)
+            let told = Cell::new(0);
+            // Whoever draws it sees it grow, also where one part is all there is.
+            let grows = |found: u64| {
+                let more = found.saturating_sub(told.get());
+                if more >= TOLD_AGAIN_AFTER {
+                    told.set(found);
+                    let mut read = locked(of_one);
+                    read.under_way = read.under_way.saturating_add(more);
+                    read.counted().into_iter().for_each(tell);
                 }
-                Part::RestOfTarget { folder, left_out } => {
-                    computer.held_alone(slice::from_ref(folder), left_out, None, should_stop)
-                }
-                Part::Rest { folder, left_out } => {
-                    let apart = Some(NODE_MODULES);
-                    computer.held_alone(slice::from_ref(folder), left_out, apart, should_stop)
-                }
+                should_stop()
             };
+            let held = part.held(computer, &grows);
             if matches!(held, Ok(None)) {
                 return was_stopped.store(true, Ordering::Relaxed);
             }
             let mut read = locked(of_one);
+            read.under_way = read.under_way.saturating_sub(told.get());
             read.add(part, held.ok().flatten());
-            let counted = read.counted();
-            drop(read);
-            counted.into_iter().for_each(tell);
+            // With the lock held, or an older count of another thread could come after.
+            read.counted().into_iter().for_each(tell);
         }
     });
     if was_stopped.into_inner() {
@@ -322,10 +328,33 @@ enum Part {
     },
 }
 
+impl Part {
+    fn held(
+        &self,
+        computer: &dyn Computer,
+        should_stop: &dyn Fn(u64) -> bool,
+    ) -> io::Result<Option<Held>> {
+        match self {
+            Self::Profile(place, _) | Self::KeptProfile(place) => {
+                computer.held_alone(&place.parts(Step::WholeProfile), &[], None, should_stop)
+            }
+            Self::RestOfTarget { folder, left_out } => {
+                computer.held_alone(slice::from_ref(folder), left_out, None, should_stop)
+            }
+            Self::Rest { folder, left_out } => {
+                let apart = Some(NODE_MODULES);
+                computer.held_alone(slice::from_ref(folder), left_out, apart, should_stop)
+            }
+        }
+    }
+}
+
 struct WorktreeRead<'a> {
     id: &'a str,
     /// `None` where it is not read whole, and once a part of it could not be read.
     held: Option<Held>,
+    /// Bytes found by then in the parts that are being read.
+    under_way: u64,
     parts_left: usize,
     candidates: Vec<Candidate>,
     /// Of the profiles that are no candidates.
@@ -338,7 +367,7 @@ impl WorktreeRead<'_> {
         let held = self.held.as_ref()?;
         Some(WorktreeCounted {
             worktree_id: WorktreeId(self.id.to_string()),
-            held_bytes: ByteSize::of(held.total()),
+            held_bytes: ByteSize::of(held.total().saturating_add(self.under_way)),
             is_whole: self.parts_left == 0,
         })
     }
@@ -410,8 +439,8 @@ impl Sizes {
         step: Step,
         computer: &dyn Computer,
         should_stop: &dyn Fn() -> bool,
-    ) -> std::io::Result<Option<Self>> {
-        let held = computer.held_alone(&place.parts(step), &[], None, should_stop)?;
+    ) -> io::Result<Option<Self>> {
+        let held = computer.held_alone(&place.parts(step), &[], None, &|_| should_stop())?;
         Ok(held.map(|held| Self::read(&held, step)))
     }
 

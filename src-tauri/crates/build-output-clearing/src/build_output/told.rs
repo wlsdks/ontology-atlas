@@ -29,7 +29,7 @@ pub(crate) enum BuildOutputRead {
         /// The last one read, with its time; `null` before the first and from the end of a clear until
         /// the next is read.
         figure: Option<Box<BuildOutputFigure>>,
-        /// A figure is being read now: ask again in a second.
+        /// A figure is being read now: ask again soon.
         is_measuring: bool,
         /// What the figure being read counted so far, for a page to draw and not to clear by; empty where none
         /// is read, or it is read without worktrees.

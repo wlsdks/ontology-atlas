@@ -25,7 +25,7 @@ const LETTER = 7.5;
 const BESIDE_WORD = 6;
 const fits = (words: string, width: number) => words.length * LETTER + 2 * BESIDE_WORD <= width;
 
-/** How long each bar was drawn last: a row that moves to another box goes on from there, and no visit grows it anew. */
+/** By its folder, how long each bar was drawn last: a row that moves to another box goes on from there, and no visit grows it anew. */
 const drawnWidths = new Map<string, number>();
 const GAP = 2;
 
@@ -38,8 +38,8 @@ export function SizeBar({ row, goes, standing, scale, isWaiting = false }: { row
   const isWhole = goes === 'whole' && standing.tone !== 'stays';
   const drawn = drawnParts(row, scale, isWhole);
   const barWidth = drawn.reduce((sum, { width }) => sum + width, 0) + GAP * Math.max(0, drawn.length - 1);
-  const [widthBefore] = useState(() => drawnWidths.get(row.id));
-  useEffect(() => { if (parts !== null) drawnWidths.set(row.id, barWidth); }, [row.id, parts, barWidth]);
+  const [widthBefore] = useState(() => (isWaiting ? undefined : drawnWidths.get(row.path)));
+  useEffect(() => { if (parts !== null) drawnWidths.set(row.path, barWidth); }, [row.path, parts, barWidth]);
   if (bytes === undefined && isWaiting && parts === null) return null;
   if (bytes === undefined && parts === null) return <span data-testid="clean-up-unread" className="text-body text-[color:var(--color-text-tertiary)]">{t('measuringSize')}</span>;
   if (bytes === null && parts === null) return <span className="text-body text-[color:var(--color-text-tertiary)]">{t('unknownSize')}</span>;

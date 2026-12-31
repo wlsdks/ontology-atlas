@@ -84,12 +84,13 @@ impl Computer for StandIn {
         folders: &[PathBuf],
         left_out: &[PathBuf],
         apart: Option<&CStr>,
-        should_stop: &dyn Fn() -> bool,
+        should_stop: &dyn Fn(u64) -> bool,
     ) -> io::Result<Option<Held>> {
         if let Some(act) = &mut *self.at_size.lock().expect("nobody panicked with it") {
             act(folders.first().expect("a folder to measure"));
         }
-        let read = machine_calls::disk::held_alone(folders, left_out, apart, should_stop)?;
+        let should_stop = |found| should_stop(found * SCALE);
+        let read = machine_calls::disk::held_alone(folders, left_out, apart, &should_stop)?;
         Ok(read.map(|held| held.times(SCALE)))
     }
 

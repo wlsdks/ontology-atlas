@@ -308,7 +308,7 @@ isLow: boolean,
  */
 figure: BuildOutputFigure | null,
 /**
- * A figure is being read now: ask again in a second.
+ * A figure is being read now: ask again soon.
  */
 isMeasuring: boolean,
 /**

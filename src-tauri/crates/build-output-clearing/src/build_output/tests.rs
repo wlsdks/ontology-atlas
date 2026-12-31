@@ -1078,6 +1078,7 @@ fn each_worktree_grows_to_what_it_holds_while_it_is_counted() {
             );
             assert!(before.iter().all(|one| !one.is_whole));
             assert!(of_this.is_sorted_by_key(|one| one.held_bytes.get()));
+            assert!(!before.is_empty(), "told while its one part is read");
         }
     }
 }

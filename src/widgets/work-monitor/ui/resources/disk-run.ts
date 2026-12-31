@@ -78,8 +78,8 @@ const awaitsRule = ({ read }: DiskRun) => read?.kind === 'offered' && read.rule 
 
 const isFirstCount = ({ read, worktrees }: DiskRun) => isWanted('worktrees') && worktrees === null && read?.kind === 'offered' && read.isMeasuring;
 
-const askAgainMs = (run: DiskRun, wasClearing: boolean) => {
-  if (isFirstCount(run)) return COUNTED_ASK_MS;
+const askAgainMs = (run: DiskRun, wasClearing: boolean, hasFailed: boolean) => {
+  if (isFirstCount(run) && !hasFailed) return COUNTED_ASK_MS;
   return isBusy(run, wasClearing) || lacking() === 'worktrees' ? BUSY_ASK_MS : REST_ASK_MS;
 };
 
@@ -124,8 +124,9 @@ async function ask(reads: DiskReads): Promise<void> {
   const reply = await readBuildOutput(run.root, reads);
   if (mine !== lastAsk) return;
   const wasClearing = diskNow(run)?.clearing != null;
-  set(withAnswer(run, reply.kind === 'ok' && reply.value !== null ? reply.value : 'failed'));
-  cancelNext = pollAgain(() => void ask(lacking()), askAgainMs(run, wasClearing));
+  const answer = reply.kind === 'ok' && reply.value !== null ? reply.value : 'failed';
+  set(withAnswer(run, answer));
+  cancelNext = pollAgain(() => void ask(lacking()), askAgainMs(run, wasClearing, answer === 'failed'));
 }
 
 function watch(root: string, reads: DiskReads) {

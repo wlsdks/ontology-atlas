@@ -29,11 +29,14 @@ export function MapNavigationOverlay() {
     if (arrived.current === pending.id || !isBeforeMapPress(pending, pathname)) cancelMapNavigation(pending.id);
   }, [pathname, pending]);
   return (
-    // Over the page alone: the conversation and the status bar stay as they are while the map comes.
+    // Over the map alone, in its own ground, or while it takes long over the page: the conversation and the status bar stay as they are.
     <Surface open={pending !== null && (isMapInPlace || sceneVisible)} motion="overlay" data-testid="map-navigation-wait" data-map-navigation-phase={pending?.phase}
       onExited={() => setSceneVisible(false)}
       data-map-navigation-scene={sceneVisible ? 'shown' : 'held'}
-      className={cn("fixed bottom-[var(--app-status-bar-height,0px)] left-[var(--app-nav-rail-width)] right-[var(--app-page-right-room,0px)] top-0 z-30 flex flex-col items-center justify-center bg-[color:var(--color-canvas)] px-6",
+      className={cn("fixed left-[var(--app-nav-rail-width)] z-30 flex flex-col items-center justify-center",
+        sceneVisible
+          ? "bottom-[var(--app-status-bar-height,0px)] right-[max(var(--app-page-right-room,0px),var(--app-right-dock-width,0px))] top-0 bg-[color:var(--color-canvas)] px-6"
+          : "bottom-[calc(var(--app-status-bar-height,0px)+var(--page-sheet-gap))] right-[max(var(--page-sheet-gap),var(--app-right-dock-width,0px))] top-[var(--app-title-bar-height)] rounded-b-page bg-[color:var(--color-map-ground)]",
         // Over the map's first frame it stands at once; over a screen that waits long it comes in.
         isMapInPlace && "data-[surface-state=entered]:animate-none")}>
       {sceneVisible ? (

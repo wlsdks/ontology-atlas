@@ -54,6 +54,12 @@ impl Held {
         whole.fold(self.bytes, |all, file| all.saturating_add(file.bytes))
     }
 
+    /// The bytes of the files with one name, a part of [`Self::total`] that costs no look at the others.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn with_one_name(&self) -> u64 {
+        self.bytes
+    }
+
     /// The part of [`Self::total`] that goes with the folders counted apart: a file with another name beside
     /// them is not in it. O(files with several names).
     pub fn apart(&self) -> u64 {
