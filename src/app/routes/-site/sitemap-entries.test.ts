@@ -60,8 +60,10 @@ describe('public sitemap', () => {
       expect(at).toBeLessThanOrEqual(before);
       dates.add(String(entry.lastModified));
     }
-    // Pages with different sources do not all change in one commit.
+    // Pages with different sources do not all change in one commit, nor do the chapters of the guide.
     expect(dates.size).toBeGreaterThan(1);
+    const chapters = entries.filter((entry) => entry.url.includes('/en/guide/'));
+    expect(new Set(chapters.map((entry) => entry.lastModified)).size).toBeGreaterThan(1);
   });
 
   it('lists one changelog, in its content locale, paired only with x-default', () => {
