@@ -1102,7 +1102,7 @@
   "agents": {
     "place": "エージェントの変更",
     "facts": "タスクのエージェントが変えたものを14日間保管します",
-    "by": {
+    "groupedBy": {
       "label": "まとめ方",
       "ticket": "チケット別",
       "task": "タスク別",
@@ -1110,9 +1110,9 @@
     },
     "noTicket": "チケットなし",
     "taskGone": "一覧にないタスク",
-    "asked": "{when} の依頼",
-    "files": "{count, number} ファイル",
-    "filesOf": "依頼 {requests, number} 件で {count, number} ファイル",
+    "asked": "{when}の依頼",
+    "files": "{count, number}ファイル",
+    "filesOf": "依頼{requests, number}件で{count, number}ファイル",
     "stands": {
       "partly": "一部を元に戻し済み",
       "takenBack": "元に戻し済み"
@@ -1125,8 +1125,8 @@
     "bringBack": "もう一度入れる",
     "undone": "取り消し済み",
     "doneBefore": "ここで元に戻したもの",
-    "takenAt": "{when} {count, number} ファイルを元に戻しました",
-    "broughtAt": "{when} {count, number} ファイルをもう一度入れました",
+    "takenAt": "{when} {count, number}ファイルを元に戻しました",
+    "broughtAt": "{when} {count, number}ファイルをもう一度入れました",
     "reading": "読み込み中",
     "none": "まだありません。これからタスクでエージェントが変えたものがここに並びます。",
     "notRead": "エージェントの変更を読み込めませんでした。",
@@ -1136,17 +1136,17 @@
     "onlyMode": "実行権限だけが変わりました。",
     "empty": "空のファイルです。",
     "noLines": "このファイルの変わった行はここには表示しません。",
-    "sharedFiles": "同じフォルダで別のエージェントも作業していたときに変わった {count, number} ファイルは、誰が変えたか分からないため元に戻しません: {names}",
-    "secretFiles": "パスワードやキーを含むかもしれない {count, number} ファイルも変わりました。Atlas は控えを残しません。",
-    "fromGit": "{count, number} ファイルは Pull のように以前からあったコミットから来たもので、エージェントの変更には数えません。",
+    "sharedFiles": "同じフォルダで別のエージェントも作業していたときに変わった{count, number}ファイルは、誰が変えたか分からないため元に戻しません：{names}",
+    "secretFiles": "パスワードやキーを含むかもしれない{count, number}ファイルも変わりました。Atlasは控えを残しません。",
+    "fromGit": "{count, number}ファイルはPullのように以前からあったコミットから来たもので、エージェントの変更には数えません。",
     "ask": {
       "looking": "何が変わるかを確認しています",
       "refused": "元に戻していません",
       "refusedBody": "もう一度お試しください。",
       "nothing": "元に戻すものはありません",
       "nothingBody": "このフォルダにはこの変更が残っていません。",
-      "takeBack": "{count, number} ファイルを元に戻しますか？",
-      "bringBack": "{count, number} ファイルをもう一度入れますか？",
+      "takeBack": "{count, number}ファイルを元に戻しますか？",
+      "bringBack": "{count, number}ファイルをもう一度入れますか？",
       "takeBackBody": "エージェントが変えた行だけを元に戻します。その後に自分やほかのエージェントが書いた行はそのまま残り、コミットはしません。",
       "bringBackBody": "元に戻した行をもう一度入れます。その後に書いた行はそのまま残り、コミットはしません。",
       "takeBackGo": "元に戻す",
@@ -1155,22 +1155,22 @@
       "close": "閉じる",
       "again": "もう一度確認",
       "here": "エージェントが作業したフォルダではなく、いま開いているフォルダで元に戻す",
-      "inFolder": "{folder} フォルダ",
+      "inFolder": "{folder}フォルダ",
       "removed": "削除されます",
       "madeAgain": "もう一度作られます",
-      "stays": "{count, number} ファイルはそのままです",
+      "stays": "{count, number}ファイルはそのままです",
       "notCopied": "大きすぎるため控えを残していません。",
       "changedSince": "同じ行がその後また変わりました。",
-      "changedSinceBy": "{when} の依頼で {agent} も同じ行を変えました。",
-      "asTheyAre": "{count, number} ファイルには元に戻すものが残っていません。"
+      "changedSinceBy": "{when}の依頼で{agent}も同じ行を変えました。",
+      "asTheyAre": "{count, number}ファイルには元に戻すものが残っていません。"
     },
     "said": {
-      "takenBack": "{count, number} ファイルを元に戻しました",
-      "broughtBack": "{count, number} ファイルをもう一度入れました",
+      "takenBack": "{count, number}ファイルを元に戻しました",
+      "broughtBack": "{count, number}ファイルをもう一度入れました",
       "nothing": "変わったファイルはありません",
-      "notCommitted": "まだコミットしていません。Changes で確認できます。",
-      "moved": "その間に変わった {count, number} ファイルはそのままにしました: {names}",
-      "unknown": "最後まで終わったか分かりません。Changes で確認してください。"
+      "notCommitted": "まだコミットしていません。Changesで確認できます。",
+      "moved": "その間に変わった{count, number}ファイルはそのままにしました：{names}",
+      "unknown": "最後まで終わったか分かりません。Changesで確認してください。"
     }
   }
 }

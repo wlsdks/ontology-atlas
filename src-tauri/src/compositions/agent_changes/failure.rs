@@ -44,26 +44,22 @@ impl FailureCode for AgentChangesFailure {
     }
 }
 
-impl From<Refusal> for AgentChangesFailure {
-    fn from(why: Refusal) -> Self {
+impl AgentChangesFailure {
+    pub(super) const fn of_refusal(why: &Refusal) -> Self {
         match why {
             Refusal::NotGranted => Self::NotGranted,
             _ => Self::NoRepository,
         }
     }
-}
 
-impl From<NoPlan> for AgentChangesFailure {
-    fn from(why: NoPlan) -> Self {
+    pub(super) const fn of_no_plan(why: NoPlan) -> Self {
         match why {
             NoPlan::NoFolder => Self::NoRepository,
             NoPlan::NotRead => Self::NotRead,
         }
     }
-}
 
-impl From<WhyNotTaken> for AgentChangesFailure {
-    fn from(why: WhyNotTaken) -> Self {
+    pub(super) const fn of_not_taken(why: WhyNotTaken) -> Self {
         match why {
             WhyNotTaken::NoFolder => Self::NoRepository,
             WhyNotTaken::AgentWorks => Self::AgentWorks,

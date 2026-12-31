@@ -1,14 +1,16 @@
 import { useRef, useState } from "react";
 
 import type { Acts } from "@/shared/lib/atlas-client/call";
-import { offer, press, type Offer } from "@/shared/lib/atlas-client/act";
+import { offer, press } from "@/shared/lib/atlas-client/act";
 
 import { plannedFolders, type PlannedFolder } from "../../lib/agents/planned";
 import { asOwnAct } from "../own-acts";
 import { readAgentChanges } from "./use-agent-changes";
 
-type Name = "agent_changes_take_back";
-type Place = Acts[Name]["input"]["place"];
+type Input = Acts["agent_changes_take_back"]["input"];
+type Place = Input["place"];
+const workItOut = (input: Input) => offer("agent_changes_take_back", input);
+type Offered = Extract<Awaited<ReturnType<typeof workItOut>>, { kind: "ok" }>["value"];
 type Failure = { code: string };
 
 /** What a person was asked, while the question stands. */
@@ -20,7 +22,7 @@ export interface AskedBack {
   hasOwnFolder: boolean;
   place: Place;
   /** `null` while it is worked out. */
-  answer: { kind: "planned"; offered: Offer<Name>; folders: PlannedFolder[] } | { kind: "refused"; failure: Failure } | null;
+  answer: { kind: "planned"; offered: Offered; folders: PlannedFolder[] } | { kind: "refused"; failure: Failure } | null;
   isPressed: boolean;
 }
 
@@ -57,7 +59,7 @@ export function useTakeBack(vaultPath: string, onDone: () => void): TakeBack {
   const workOut = async (question: Omit<AskedBack, "answer" | "isPressed">) => {
     const mine = ++turn.current;
     setAsked({ ...question, answer: null, isPressed: false });
-    const reply = await offer("agent_changes_take_back", { repositoryPath: vaultPath, picked: question.picked, place: question.place });
+    const reply = await workItOut({ repositoryPath: vaultPath, picked: [...question.picked], place: question.place });
     if (mine !== turn.current) return;
     setAsked({
       ...question,

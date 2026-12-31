@@ -1102,7 +1102,7 @@
   "agents": {
     "place": "智能体的更改",
     "facts": "任务中的智能体所做的更改会保留 14 天",
-    "by": {
+    "groupedBy": {
       "label": "分组方式",
       "ticket": "按工单",
       "task": "按任务",

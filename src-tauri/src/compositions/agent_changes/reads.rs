@@ -54,7 +54,10 @@ impl Reads {
         &self,
         asked: &Text<LONGEST_PATH>,
     ) -> Result<OfRepository, AgentChangesFailure> {
-        let folders = self.work.task_folders(Path::new(asked.as_str()))?;
+        let folders = self
+            .work
+            .task_folders(Path::new(asked.as_str()))
+            .map_err(|why| AgentChangesFailure::of_refusal(&why))?;
         let desk = self.desk.as_deref();
         let steps = desk.map_or_default(|desk| desk.steps(&folders.shared));
         Ok(OfRepository {

@@ -76,9 +76,9 @@ export function AgentsView({ vaultPath, top, onActed, listSeat }: {
         className={cn(gitListColumn(isSideFolded), list.isShown ? "@max-fold/page:min-h-0 @max-fold/page:flex-1 @max-fold/page:pr-[calc(var(--git-edge)-var(--area-gap))]" : FOLDED_AWAY)}
       >
         <PlaceHead kind="agents" name={t("place")} facts={t("facts")} />
-        <div role="group" aria-label={t("by.label")} className="flex shrink-0 gap-1.5 pr-5 pb-3">
+        <div role="group" aria-label={t("groupedBy.label")} className="flex shrink-0 gap-1.5 pr-5 pb-3">
           {GROUPED_BY.map((each) => (
-            <Chip key={each} size="sm" active={each === by} aria-pressed={each === by} onClick={() => setBy(each)}>{t(`by.${each}`)}</Chip>
+            <Chip key={each} size="sm" active={each === by} aria-pressed={each === by} onClick={() => setBy(each)}>{t(`groupedBy.${each}`)}</Chip>
           ))}
         </div>
         <div className="-ml-3 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4 [scrollbar-width:none]">

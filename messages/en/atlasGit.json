@@ -1102,7 +1102,7 @@
   "agents": {
     "place": "Agent changes",
     "facts": "What agents of tasks changed, kept for 14 days",
-    "by": {
+    "groupedBy": {
       "label": "Group by",
       "ticket": "Tickets",
       "task": "Tasks",

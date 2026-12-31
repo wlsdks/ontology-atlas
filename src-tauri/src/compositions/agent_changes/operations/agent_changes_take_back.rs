@@ -169,7 +169,8 @@ impl Performs<AgentChangesTakeBack> for Reads {
 
     fn look(&self, into: &InFolder) -> Result<Plan, AgentChangesFailure> {
         let desk = self.desk.as_deref().ok_or(AgentChangesFailure::NotKept)?;
-        Ok(desk.plan(&into.top, &into.steps)?)
+        desk.plan(&into.top, &into.steps)
+            .map_err(AgentChangesFailure::of_no_plan)
     }
 
     fn recorded(into: &InFolder, seen: &Plan) -> Record {
@@ -188,7 +189,7 @@ impl Performs<AgentChangesTakeBack> for Reads {
         };
         let taken = match desk.take_back(cleared.seen()) {
             Ok(taken) => taken,
-            Err(why) => return Became::NotDone(why.into()),
+            Err(why) => return Became::NotDone(AgentChangesFailure::of_not_taken(why)),
         };
         let (moved, done): (Vec<_>, Vec<_>) =
             taken.files.into_iter().partition(|file| file.has_moved);
