@@ -22,7 +22,7 @@
     "lede": "The reasons written in commits.",
     "today": "Today",
     "yesterday": "Yesterday",
-    "quiet": "None of the last commits says why in words. Choose a part on the left to see which changes wrote it.",
+    "quiet": "None of the last commits says why in words. Choose a part to see which changes wrote it.",
     "open": "See this part"
   },
   "part": {
