@@ -120,9 +120,39 @@ fn what_a_line_says_that_this_build_does_not_know_is_left_out() {
             "concepts": [{
                 "slug": "capabilities/keys", "path": "capabilities/keys.md", "outcome": "left",
                 "files": [], "reason": null, "passage": null, "leftReason": "refused-path",
-                "leftPath": ".env.local", "basis": null,
+                "leftPath": ".env.local", "basis": null, "edits": null,
             }],
         })
+    );
+}
+
+#[test]
+fn a_correction_that_cannot_be_read_is_dropped_and_an_unknown_check_is_unchecked() {
+    let line = pass(&json!({
+        "kind": "recheck", "outcome": "rechecked",
+        "recheck": {
+            "hold": { "reason": "aside", "detail": "atlas-2" },
+            "concepts": [{
+                "slug": "pay", "path": "pay.md", "outcome": "outdated",
+                "edits": [
+                    { "passage": "Pays once.", "replacement": "", "check": "doubted", "doubt": "It retries." },
+                    { "passage": "Pays twice." },
+                    "Pays",
+                    { "passage": "Fast.", "replacement": "Slow.", "check": "sunspots" },
+                    { "passage": "A", "replacement": "B", "check": "holds" },
+                ],
+            }],
+        },
+    }));
+    let told = &told(&line)["recheck"];
+    assert_eq!(told["hold"]["reason"], "aside");
+    assert_eq!(
+        told["concepts"][0]["edits"],
+        json!([
+            { "passage": "Pays once.", "replacement": "", "check": "doubted", "doubt": "It retries." },
+            { "passage": "Fast.", "replacement": "Slow.", "check": "unchecked", "doubt": null },
+            { "passage": "A", "replacement": "B", "check": "holds", "doubt": null },
+        ])
     );
 }
 

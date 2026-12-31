@@ -14,9 +14,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use self::aside::{Aside, commit::Making};
 use self::listed::{ListedRow, SeenPart, Standing};
 use super::classify::git_error_text;
 use super::code_sources::CodeSources;
+use super::evidence::answered_aside::answered_in;
 use super::kept_dates::KeptDates;
 use super::own_commit::has_identity;
 use super::repo::{
@@ -41,12 +43,15 @@ use granted_vault::{
     write_vault_bytes_blocking,
 };
 
+pub(super) mod aside;
 pub(super) mod causes;
 pub(super) mod cited;
 mod listed;
 mod since;
 #[cfg(test)]
 mod tests;
+
+pub use aside::ASIDE_BRANCH;
 
 /// Under the app's data folder, never the opened folder: a journal in the folder could be
 /// planted to make Atlas write chosen text into its documents when the folder opens.
@@ -79,7 +84,9 @@ const UNRECOVERED_JOURNAL: &str = "recheck-journal-unrecovered: a run that did n
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct RecheckHold {
-    /// `git`: Git cannot commit here now; `branch`: the remote's default branch is checked out.
+    /// `git`: Git cannot commit here now; `aside`: the branch results go to while the remote's default
+    /// branch is checked out is open in the worktree `detail` names, or is not Atlas's own; `branch`:
+    /// this would have to change the default branch itself.
     reason: &'static str,
     detail: String,
 }
@@ -94,16 +101,26 @@ pub struct RecheckGitState {
     branch: Option<String>,
     remote_default: Option<String>,
     hold: Option<RecheckHold>,
+    /// Where results go instead of the checked-out branch.
+    aside: Option<AsideState>,
     /// How the rows asked about stand; absent when none were asked about or Git could not say.
     #[serde(skip_serializing_if = "Option::is_none")]
     standing: Option<Standing>,
 }
 
+#[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AsideState {
+    branch: &'static str,
+    /// Documents of this vault that branch has answered now.
+    answered: usize,
+}
+
 /// Where a recheck may commit, read before any agent turn. Held only for a reason Git gives:
-/// no commit yet, a detached HEAD, an operation in progress, the remote's known default branch
-/// checked out, or settings that would leave the commit without a name or a signature. With no
-/// remote, or no default recorded, the run goes ahead. With `listed`, also how the rows the page
-/// shows stand, so that a later press certifies what was shown.
+/// no commit yet, a detached HEAD, an operation in progress, or settings that would leave the commit
+/// without a name or a signature. While the remote's known default branch is checked out, results go
+/// aside. With no remote, or no default recorded, they go to the checked-out branch. With `listed`,
+/// also how the rows the page shows stand, so that a later press certifies what was shown.
 #[tauri::command(async)]
 pub fn git_recheck_state(
     app: tauri::AppHandle,
@@ -134,10 +151,18 @@ fn recheck_state(vault_path: &str) -> Result<RecheckGitState, String> {
             branch: None,
             remote_default: None,
             hold: None,
+            aside: None,
             standing: None,
         });
     };
     let place = commit_place(&repo_root)?;
+    let aside = place.aside.map(|aside| {
+        let answers = aside.answers();
+        Ok::<_, String>(AsideState {
+            branch: ASIDE_BRANCH,
+            answered: answered_in(&repo_root, &vault_dir, answers)?.len(),
+        })
+    });
     Ok(RecheckGitState {
         repository: true,
         repo_root: Some(repo_root.to_string_lossy().into_owned()),
@@ -145,6 +170,7 @@ fn recheck_state(vault_path: &str) -> Result<RecheckGitState, String> {
         branch: place.branch,
         remote_default: place.remote_default,
         hold: place.hold,
+        aside: aside.transpose()?,
         standing: None,
     })
 }
@@ -154,6 +180,8 @@ struct CommitPlace {
     branch: Option<String>,
     remote_default: Option<String>,
     hold: Option<RecheckHold>,
+    /// While the default branch is checked out and nothing holds: where commits go instead.
+    aside: Option<Aside>,
 }
 
 /// Read again right before every commit and undo, not only before the turn.
@@ -165,28 +193,36 @@ fn commit_place(repo_root: &Path) -> Result<CommitPlace, String> {
         }
         read => read.ok().flatten(),
     };
-    let remote_default = named_by_origin(|args| {
-        run_git(repo_root, args).map(|out| out.success.then_some(out.stdout))
-    })?;
+    let remote_default = remote_default(repo_root)?;
     let of_git = |detail| RecheckHold {
         reason: "git",
         detail,
     };
-    let stopped = git_hold(repo_root, head.is_some(), branch.is_none())?;
-    let hold = match (stopped, &branch, &remote_default) {
-        (Some(detail), ..) => Some(of_git(detail)),
-        (None, Some(branch), Some(default)) if branch == default => Some(RecheckHold {
-            reason: "branch",
-            detail: branch.clone(),
-        }),
-        _ => settings_hold(repo_root)?.map(|detail| of_git(detail.into())),
+    let stopped = match git_hold(repo_root, head.is_some(), branch.is_none())? {
+        None => settings_hold(repo_root)?.map(Into::into),
+        stopped => stopped,
+    };
+    let (hold, aside) = match (stopped, &head) {
+        (Some(detail), _) => (Some(of_git(detail)), None),
+        (None, Some(head)) if branch.is_some() && branch == remote_default => {
+            match Aside::place(repo_root, head)? {
+                Ok(aside) => (None, Some(aside)),
+                Err(hold) => (Some(hold), None),
+            }
+        }
+        _ => (None, None),
     };
     Ok(CommitPlace {
         head,
         branch,
         remote_default,
         hold,
+        aside,
     })
+}
+
+fn remote_default(repo_root: &Path) -> Result<Option<String>, String> {
+    named_by_origin(|args| run_git(repo_root, args).map(|out| out.success.then_some(out.stdout)))
 }
 
 fn git_hold(repo_root: &Path, has_head: bool, detached: bool) -> Result<Option<String>, String> {
@@ -714,10 +750,28 @@ pub struct RecheckCommit {
     /// they are: nobody else could tell what such a mark names.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     off_branch: Vec<String>,
+    /// The branch the commit went to; `None` when that is the checked-out one.
+    aside: Option<&'static str>,
     /// Of `rewritten`, the documents whose text on disk is not the committed one, so no undo can
     /// take them back.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     disk_differs: Vec<String>,
+}
+
+impl RecheckCommit {
+    fn stopped_by(&mut self, stop: CommitStop) {
+        match stop {
+            CommitStop::Held(hold) => {
+                self.outcome = "held";
+                self.hold = Some(hold);
+            }
+            CommitStop::HeadMoved => self.outcome = "head-moved",
+            CommitStop::Refused(detail) => {
+                self.outcome = "refused";
+                self.detail = Some(detail);
+            }
+        }
+    }
 }
 
 struct Vault {
@@ -782,6 +836,14 @@ enum CommitStop {
     Held(RecheckHold),
     HeadMoved,
     Refused(String),
+}
+
+/// The checked-out default branch itself would have to change.
+fn default_hold(branch: Option<String>) -> RecheckHold {
+    RecheckHold {
+        reason: "branch",
+        detail: branch.unwrap_or_default(),
+    }
 }
 
 impl Vault {
@@ -897,6 +959,9 @@ impl Vault {
         if let Some(hold) = place.hold {
             return Err(CommitStop::Held(hold));
         }
+        if place.aside.is_some() {
+            return Err(CommitStop::Held(default_hold(place.branch)));
+        }
         if expected_head.is_some_and(|expected| place.head.as_deref() != Some(expected)) {
             return Err(CommitStop::HeadMoved);
         }
@@ -984,7 +1049,8 @@ fn is_pass_id(value: &str) -> bool {
 /// holds what the run read. When Git refuses, each document that still holds what Atlas wrote is
 /// put back; one a person changed since is left and named, and the text taken out is kept under
 /// `.ontology-atlas/undone/`. With `seen`, a document whose text or code is no longer what the
-/// person saw is left as it is too.
+/// person saw is left as it is too. While the default branch is checked out nothing is written on
+/// disk and the commit goes aside.
 #[expect(
     clippy::too_many_arguments,
     reason = "a Tauri command takes each argument by its name on the page"
@@ -1109,6 +1175,27 @@ fn commit_documents(
         result.hold = Some(hold);
         return Ok(result);
     }
+    if let Some(aside) = &place.aside {
+        let making = Making {
+            turn,
+            vault,
+            head: expected_head,
+            aside,
+        };
+        match making.commit(message, &taken, before_commit) {
+            Ok(commit) => {
+                result.outcome = "committed";
+                result.commit = Some(commit);
+                result.aside = Some(ASIDE_BRANCH);
+                result.written = taken
+                    .into_iter()
+                    .map(|(document, _)| document.path)
+                    .collect();
+            }
+            Err(stop) => result.stopped_by(stop),
+        }
+        return Ok(result);
+    }
     vault.write_pending(PendingRun {
         round_id: run.round.to_string(),
         pass_id: run.pass.to_string(),
@@ -1145,17 +1232,7 @@ fn commit_documents(
         Err(stop) => {
             put_back(vault, run.pass, &taken, &mut result);
             vault.remove_pending();
-            match stop {
-                CommitStop::Held(hold) => {
-                    result.outcome = "held";
-                    result.hold = Some(hold);
-                }
-                CommitStop::HeadMoved => result.outcome = "head-moved",
-                CommitStop::Refused(detail) => {
-                    result.outcome = "refused";
-                    result.detail = Some(detail);
-                }
-            }
+            result.stopped_by(stop);
         }
     }
     Ok(result)
@@ -1282,6 +1359,8 @@ pub struct RecheckUndo {
     detail: Option<String>,
     /// When `held`: why Git cannot commit here now.
     hold: Option<RecheckHold>,
+    /// The branch the commit went to; `None` when that is the checked-out one.
+    aside: Option<&'static str>,
 }
 
 impl RecheckUndo {
@@ -1290,6 +1369,18 @@ impl RecheckUndo {
             outcome: "held",
             hold: Some(hold),
             ..Self::default()
+        }
+    }
+
+    fn stopped_by(&mut self, stop: CommitStop) {
+        self.outcome = "refused";
+        match stop {
+            CommitStop::Held(hold) => {
+                self.outcome = "held";
+                self.hold = Some(hold);
+            }
+            CommitStop::HeadMoved => self.detail = Some("HEAD moved".into()),
+            CommitStop::Refused(detail) => self.detail = Some(detail),
         }
     }
 }
@@ -1306,7 +1397,8 @@ fn with_line_endings_of(text: &str, like: &str) -> String {
 /// Commits the text each document had before `run_commit`, for those still exactly as the run
 /// left them, under the same holds as a run's commit. A run whose commit is no longer on this
 /// branch is `gone`. When Git refuses, every document Atlas changed for the undo is put back
-/// unless a person changed it meanwhile.
+/// unless a person changed it meanwhile. While the default branch is checked out only a run that went
+/// aside is undone, and there; one the default branch holds is `held`.
 #[tauri::command]
 pub async fn git_recheck_undo(
     app: tauri::AppHandle,
@@ -1334,7 +1426,8 @@ fn undo_run(
     message: &str,
     before_commit: impl FnOnce(),
 ) -> Result<RecheckUndo, String> {
-    if let Some(hold) = commit_place(&vault.repo_root)?.hold {
+    let place = commit_place(&vault.repo_root)?;
+    if let Some(hold) = place.hold {
         return Ok(RecheckUndo::held(hold));
     }
     let on_branch = run_git(
@@ -1342,6 +1435,18 @@ fn undo_run(
         &["merge-base", "--is-ancestor", run_commit, "HEAD"],
     )?
     .success;
+    if let (Some(aside), Some(head)) = (&place.aside, &place.head) {
+        if on_branch {
+            return Ok(RecheckUndo::held(default_hold(place.branch)));
+        }
+        let making = Making {
+            turn,
+            vault,
+            head,
+            aside,
+        };
+        return making.undo(message, run_commit, paths, before_commit);
+    }
     if !on_branch {
         return Ok(RecheckUndo {
             outcome: "gone",
@@ -1401,15 +1506,7 @@ fn undo_run(
         }
         Err(stop) => {
             restore_undo(vault, &written, &mut result);
-            result.outcome = "refused";
-            match stop {
-                CommitStop::Held(hold) => {
-                    result.outcome = "held";
-                    result.hold = Some(hold);
-                }
-                CommitStop::HeadMoved => result.detail = Some("HEAD moved".into()),
-                CommitStop::Refused(detail) => result.detail = Some(detail),
-            }
+            result.stopped_by(stop);
         }
     }
     Ok(result)

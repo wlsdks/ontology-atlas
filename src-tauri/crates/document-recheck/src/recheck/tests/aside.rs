@@ -1,0 +1,631 @@
+use super::*;
+use crate::evidence::folder_history::FolderHistory;
+use crate::recheck::aside::answers_here;
+use shown_changes::test_support::{APART, WHOLE};
+use std::process::Command;
+
+const PAY: &str = "capabilities/pay.md";
+const REFUND: &str = "capabilities/refund.md";
+const SIDE: &str = "refs/heads/atlas/recheck";
+
+/// `main`, the remote's default branch, with documents that each cite a file of `src/`.
+struct Shop {
+    scratch: Scratch,
+    vault: String,
+    kept: KeptDates,
+}
+
+fn text(name: &str) -> String {
+    format!("---\nkind: capability\ntitle: {name}\npath: src/{name}.ts\n---\nDoes {name}.\n")
+}
+
+fn answer(name: &str) -> RecheckDocument {
+    let before = text(name);
+    let mark = format!("\nevidence_checked: {}\n---\n", "1".repeat(40));
+    RecheckDocument {
+        path: format!("capabilities/{name}.md"),
+        after: before.replacen("\n---\n", &mark, 1),
+        before,
+    }
+}
+
+impl Shop {
+    fn new(name: &str) -> Self {
+        let scratch = Scratch::made(name, "", |scratch| {
+            for folder in ["docs/capabilities", "src"] {
+                fs::create_dir_all(scratch.work.join(folder)).unwrap();
+            }
+            for name in ["pay", "refund", "ship"] {
+                let document = format!("docs/capabilities/{name}.md");
+                fs::write(scratch.work.join(document), text(name)).unwrap();
+                fs::write(scratch.work.join(format!("src/{name}.ts")), "one();\n").unwrap();
+            }
+            scratch.git(&["add", "."]);
+            scratch.git(&["commit", "-qm", "shop"]);
+        });
+        default_branch_known(&scratch);
+        let vault = scratch.work.join("docs").to_string_lossy().into_owned();
+        Self {
+            scratch,
+            vault,
+            kept: KeptDates::default(),
+        }
+    }
+
+    fn git(&self, args: &[&str]) -> String {
+        self.scratch.git(args)
+    }
+
+    fn head(&self) -> String {
+        self.git(&["rev-parse", "HEAD"])
+    }
+
+    fn tip(&self) -> String {
+        self.git(&["rev-parse", SIDE])
+    }
+
+    fn parents(&self, commit: &str) -> Vec<String> {
+        let parents = self.git(&["log", "-1", "--format=%P", commit]);
+        parents.split(' ').map(ToString::to_string).collect()
+    }
+
+    fn on_side(&self, document: &str) -> String {
+        self.git(&["show", &format!("{SIDE}:docs/{document}")]) + "\n"
+    }
+
+    fn press(&self, documents: Vec<RecheckDocument>) -> RecheckCommit {
+        commit(
+            &journaled(&self.scratch, &self.vault),
+            "pass-1",
+            &self.head(),
+            documents,
+        )
+    }
+
+    fn answered(&self, names: &[&str]) -> String {
+        let result = self.press(names.iter().map(|name| answer(name)).collect());
+        assert_eq!(result.outcome, "committed", "{result:?}");
+        let commit = result.commit.unwrap();
+        assert_eq!(commit, self.tip());
+        commit
+    }
+
+    fn undo(&self, run: &str, paths: &[&str]) -> RecheckUndo {
+        let paths = paths.iter().map(ToString::to_string).collect();
+        git_recheck_undo(self.vault.clone(), run.into(), paths, "docs: undo".into()).unwrap()
+    }
+
+    fn state(&self) -> RecheckGitState {
+        git_recheck_state(self.vault.clone()).unwrap()
+    }
+
+    fn count(&self) -> usize {
+        self.state().aside.expect("results go aside").answered
+    }
+
+    /// Commits `body` as `file` some hours after anything a test commits now.
+    fn commit_later(&self, hours: u64, file: &str, body: &str) -> String {
+        fs::write(self.scratch.work.join(file), body).unwrap();
+        self.git(&["add", file]);
+        let now = std::time::UNIX_EPOCH.elapsed().unwrap().as_secs();
+        let done = Command::new("git")
+            .args(["commit", "-qm", body.trim()])
+            .env(
+                "GIT_COMMITTER_DATE",
+                format!("@{} +0000", now + hours * 3600),
+            )
+            .current_dir(&self.scratch.work)
+            .status();
+        assert!(done.unwrap().success());
+        self.head()
+    }
+
+    /// The commit that dates the document for the code it cites.
+    fn dated_by(&self, document: &str) -> String {
+        let around = crate::code_sources::CodeSources::of(Path::new(&self.vault)).unwrap();
+        let cited = around.sources.into_iter().map(|source| (source, vec![]));
+        let documents = [document.to_string()];
+        let history = FolderHistory::read(
+            &self.kept,
+            Path::new(&self.vault),
+            &documents,
+            cited.collect(),
+        );
+        let facts = history.unwrap().unwrap().facts;
+        facts.documents[document].last_commit.clone().unwrap()
+    }
+
+    /// Whether Review lists the document for `commit`, and the changes it tells since.
+    fn is_listed(&self, name: &str, commit: &str) -> (bool, usize) {
+        let row = ListedRow {
+            document: format!("capabilities/{name}.md"),
+            source: None,
+            path: format!("src/{name}.ts"),
+            commit: Some(commit.into()),
+        };
+        let standing = listed::standing(&self.kept, &self.vault, vec![row]);
+        let part = standing.unwrap().unwrap().parts.pop().unwrap();
+        (part.is_listed, part.changes.unwrap().len())
+    }
+
+    /// Every byte of the person's checkout and of what Git keeps for it.
+    fn checkout(&self) -> Vec<(PathBuf, Vec<u8>)> {
+        let mut found = Vec::new();
+        let mut open = vec![self.scratch.work.clone()];
+        while let Some(folder) = open.pop() {
+            for entry in fs::read_dir(folder).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() && path.file_name().unwrap() != ".git" {
+                    open.push(path);
+                } else if path.is_file() {
+                    found.push((path.clone(), fs::read(path).unwrap()));
+                }
+            }
+        }
+        for name in ["index", "HEAD", "logs/HEAD", "refs/heads/main"] {
+            let path = self.scratch.work.join(".git").join(name);
+            found.push((path.clone(), fs::read(path).unwrap()));
+        }
+        found.sort();
+        found
+    }
+}
+
+#[test]
+fn an_answer_and_its_undo_leave_the_checkout_byte_for_byte() {
+    let shop = Shop::new("aside-untouched");
+    fs::write(shop.scratch.work.join("src/ship.ts"), "unfinished\n").unwrap();
+    fs::write(shop.scratch.work.join("staged.md"), "staged\n").unwrap();
+    shop.git(&["add", "staged.md"]);
+    let before = shop.checkout();
+    let corrected = RecheckDocument {
+        after: answer("pay").after.replace("Does pay.", "Pays once."),
+        ..answer("pay")
+    };
+    let expected = corrected.after.clone();
+    let result = shop.press(vec![corrected]);
+    assert_eq!(
+        (result.outcome, result.aside, result.written.as_slice()),
+        ("committed", Some(ASIDE_BRANCH), &[PAY.to_string()][..])
+    );
+    assert_eq!(shop.on_side(PAY), expected);
+    assert_eq!(shop.parents(SIDE), [shop.head()]);
+    let changed = shop.git(&["diff", "--name-only", "HEAD", SIDE]);
+    assert_eq!(changed, "docs/capabilities/pay.md");
+    assert_eq!(shop.count(), 1);
+    assert_eq!(shop.checkout(), before);
+
+    let undo = shop.undo(&result.commit.unwrap(), &[PAY]);
+    assert_eq!((undo.outcome, undo.aside), ("undone", Some(ASIDE_BRANCH)));
+    assert_eq!(undo.commit, Some(shop.tip()));
+    assert_eq!(shop.checkout(), before);
+    assert!(journal_is_empty(&journaled(&shop.scratch, &shop.vault)));
+}
+
+#[test]
+fn a_later_answer_goes_on_top_while_main_stands() {
+    let shop = Shop::new("aside-on-top");
+    let first = shop.answered(&["pay"]);
+    let second = shop.answered(&["refund"]);
+    assert_eq!(shop.parents(&second), [first]);
+    assert_eq!(shop.on_side(PAY), answer("pay").after);
+    assert_eq!(shop.count(), 2);
+}
+
+#[test]
+fn once_main_moved_the_branch_takes_it_in_with_the_answers_that_still_hold() {
+    let shop = Shop::new("aside-moved-on");
+    let first = shop.answered(&["pay", "refund"]);
+    let reworded = text("refund").replace("Does", "Really does");
+    let head = shop.commit_later(1, "docs/capabilities/refund.md", &reworded);
+    assert_eq!(shop.count(), 1, "one text is no longer the one answered");
+    let second = shop.answered(&["ship"]);
+    assert_eq!(shop.parents(&second), [first, head.clone()]);
+    assert_eq!(shop.on_side(PAY), answer("pay").after);
+    assert_eq!(shop.on_side(REFUND), reworded);
+    let changed = shop.git(&["diff", "--name-only", &head, SIDE]);
+    assert_eq!(
+        changed,
+        "docs/capabilities/pay.md\ndocs/capabilities/ship.md"
+    );
+    assert_eq!(shop.count(), 2);
+}
+
+#[test]
+fn a_branch_that_main_took_in_starts_anew_there() {
+    for squashes in [false, true] {
+        let shop = Shop::new(&format!("aside-merged-{squashes}"));
+        shop.answered(&["pay"]);
+        if squashes {
+            shop.git(&["merge", "-q", "--squash", SIDE]);
+            shop.git(&["commit", "-qm", "squashed"]);
+        } else {
+            shop.git(&["merge", "-q", "--no-ff", "-m", "merged", SIDE]);
+        }
+        assert_eq!(shop.count(), 0);
+        let second = shop.answered(&["refund"]);
+        assert_eq!(shop.parents(&second), [shop.head()], "{squashes}");
+        assert_eq!(shop.count(), 1);
+    }
+}
+
+#[test]
+fn an_amended_main_keeps_the_answers_and_the_branch() {
+    let shop = Shop::new("aside-amended");
+    let first = shop.answered(&["pay"]);
+    shop.git(&["commit", "-q", "--amend", "-m", "another word"]);
+    let second = shop.answered(&["refund"]);
+    assert_eq!(shop.parents(&second), [first, shop.head()]);
+    assert_eq!(shop.count(), 2);
+}
+
+#[test]
+fn a_branch_open_in_a_worktree_or_made_by_somebody_else_holds() {
+    let shop = Shop::new("aside-held");
+    let held = |detail: &str| {
+        let because = || {
+            Some(RecheckHold {
+                reason: "aside",
+                detail: detail.into(),
+            })
+        };
+        let state = shop.state();
+        assert_eq!((state.hold, state.aside), (because(), None));
+        let tip = shop.tip();
+        let result = shop.press(vec![answer("refund")]);
+        assert_eq!((result.outcome, result.hold), ("held", because()));
+        assert_eq!(shop.tip(), tip);
+    };
+    let run = shop.answered(&["pay"]);
+    let folder = shop.scratch.work.with_file_name("open-there");
+    let folder = folder.to_str().unwrap();
+    shop.git(&["worktree", "add", "-q", folder, ASIDE_BRANCH]);
+    held("open-there");
+    let undo = shop.undo(&run, &[PAY]);
+    assert_eq!((undo.outcome, undo.hold.unwrap().reason), ("held", "aside"));
+    shop.git(&["worktree", "remove", folder]);
+
+    let words = |below: &str, message: &str| {
+        shop.git(&[
+            "commit-tree",
+            &format!("{below}^{{tree}}"),
+            "-p",
+            below,
+            "-m",
+            message,
+        ])
+    };
+    shop.git(&["update-ref", SIDE, &words(&run, "a person's")]);
+    held(ASIDE_BRANCH);
+    let over = words(SIDE, &shop.git(&["log", "-1", "--format=%B", &run]));
+    shop.git(&["update-ref", SIDE, &over]);
+    held(ASIDE_BRANCH);
+    shop.git(&["update-ref", "-d", SIDE]);
+    shop.git(&["symbolic-ref", SIDE, "refs/heads/main"]);
+    held(ASIDE_BRANCH);
+}
+
+#[test]
+fn a_branch_or_a_main_that_moves_before_the_commit_lands_is_left_as_it_is() {
+    let shop = Shop::new("aside-raced");
+    let run = shop.answered(&["pay"]);
+    let opened = journaled(&shop.scratch, &shop.vault);
+    let head = shop.head();
+    let other = shop.git(&["commit-tree", "HEAD^{tree}", "-p", &run, "-m", "other"]);
+    let ref_moved = commit_with_shop(&opened, &head, || {
+        shop.git(&["update-ref", SIDE, &shop.git(&["rev-parse", "HEAD"])]);
+    });
+    assert_eq!(ref_moved.outcome, "refused", "{ref_moved:?}");
+    assert!(ref_moved.detail.unwrap().contains("atlas/recheck"));
+    assert_eq!(shop.tip(), head);
+    shop.git(&["update-ref", SIDE, &run]);
+    let head_moved = commit_with_shop(&opened, &head, || {
+        shop.git(&["update-ref", "HEAD", &other]);
+    });
+    assert_eq!(head_moved.outcome, "head-moved");
+    assert_eq!(shop.tip(), run);
+}
+
+fn commit_with_shop(vault: &Vault, head: &str, during: impl FnOnce()) -> RecheckCommit {
+    let run = RunIds {
+        round: "round-1",
+        pass: "pass-1",
+    };
+    let documents = vec![answer("refund")];
+    commit_documents(&a_turn(), vault, run, head, "docs: mark", documents, during).unwrap()
+}
+
+#[test]
+fn an_undo_takes_back_only_what_is_still_as_the_run_left_it() {
+    let shop = Shop::new("aside-undo");
+    let first = shop.answered(&["pay", "refund"]);
+    let corrected = RecheckDocument {
+        after: answer("refund").after + "More.\n",
+        ..answer("refund")
+    };
+    assert_eq!(shop.press(vec![corrected]).outcome, "committed");
+    let undo = shop.undo(&first, &[PAY, REFUND, "capabilities/ship.md"]);
+    assert_eq!(undo.outcome, "undone", "{undo:?}");
+    assert_eq!(undo.undone, [PAY]);
+    assert_eq!(undo.skipped, [REFUND, "capabilities/ship.md"]);
+    assert_eq!(shop.on_side(PAY), text("pay"));
+    assert!(shop.on_side(REFUND).ends_with("More.\n"));
+    assert_eq!(shop.count(), 1);
+    assert_eq!(shop.undo(&first, &[PAY]).outcome, "nothing");
+    assert_eq!(
+        shop.undo(&shop.head(), &[PAY]).hold.unwrap().reason,
+        "branch"
+    );
+
+    let third = shop.answered(&["ship"]);
+    let head = shop.commit_later(1, "src/pay.ts", "two();\n");
+    let undo = shop.undo(&third, &["capabilities/ship.md"]);
+    assert_eq!(undo.outcome, "undone", "{undo:?}");
+    assert_eq!(shop.parents(SIDE), [third.clone(), head]);
+    assert_eq!(shop.on_side("capabilities/ship.md"), text("ship"));
+    assert!(shop.on_side(REFUND).ends_with("More.\n"));
+    shop.git(&["checkout", "-q", "work"]);
+    assert_eq!(shop.undo(&third, &["capabilities/ship.md"]).outcome, "gone");
+}
+
+#[test]
+fn an_answered_document_leaves_the_list_and_comes_back_when_its_code_changes() {
+    let shop = Shop::new("aside-listed");
+    let moved = shop.commit_later(1, "src/refund.ts", "two();\n");
+    assert_eq!(shop.is_listed("refund", &moved), (true, 1));
+    let run = answered_later(&shop, 2, "refund");
+    assert_eq!(shop.dated_by(REFUND), run);
+    assert_eq!(shop.is_listed("refund", &moved), (false, 0));
+
+    let again = shop.commit_later(3, "src/refund.ts", "three();\n");
+    assert_eq!(shop.is_listed("refund", &again), (true, 1));
+
+    // The same words again: the text is the one the branch has, and the answer a new one.
+    let run = answered_later(&shop, 4, "refund");
+    assert_eq!(shop.dated_by(REFUND), run);
+    assert_eq!(shop.is_listed("refund", &again), (false, 0));
+
+    // `HEAD` stands still while the branch goes back.
+    shop.undo(&run, &[REFUND]);
+    assert_eq!(shop.is_listed("refund", &again), (true, 2));
+}
+
+/// An answer whose commit is `hours` ahead of now.
+fn answered_later(shop: &Shop, hours: u64, name: &str) -> String {
+    let now = std::time::UNIX_EPOCH.elapsed().unwrap().as_secs();
+    let _git = shop.scratch.with_git(&format!(
+        "export GIT_COMMITTER_DATE='@{} +0000'",
+        now + hours * 3600
+    ));
+    shop.answered(&[name])
+}
+
+#[test]
+fn two_answers_are_each_told_only_the_changes_since_their_own() {
+    let shop = Shop::new("aside-changes");
+    shop.commit_later(1, "src/pay.ts", "two();\n");
+    answered_later(&shop, 2, "pay");
+    shop.commit_later(3, "src/refund.ts", "two();\n");
+    answered_later(&shop, 4, "refund");
+    let pay = shop.commit_later(5, "src/pay.ts", "three();\n");
+    let refund = shop.commit_later(6, "src/refund.ts", "three();\n");
+    let row = |name: &str, commit: &str| ListedRow {
+        document: format!("capabilities/{name}.md"),
+        source: None,
+        path: format!("src/{name}.ts"),
+        commit: Some(commit.into()),
+    };
+    let rows = vec![row("pay", &pay), row("refund", &refund)];
+    let standing = listed::standing(&shop.kept, &shop.vault, rows);
+    let parts = standing.unwrap().unwrap().parts;
+    let told: Vec<_> = parts
+        .iter()
+        .map(|part| (part.is_listed, part.changes.as_ref().unwrap().len()))
+        .collect();
+    assert_eq!(told, [(true, 1), (true, 1)]);
+}
+
+#[test]
+fn an_edited_document_and_another_branch_take_no_answer_from_the_side() {
+    let shop = Shop::new("aside-ignored");
+    let own = shop.dated_by(PAY);
+    let run = shop.answered(&["pay"]);
+    assert_eq!(shop.dated_by(PAY), run);
+    let dates = || {
+        let notes = [PAY.to_string()];
+        let budget = atlas_contract::Budget::of(Duration::from_mins(1));
+        let dates = crate::evidence::note_dates(&shop.vault, &notes, &budget);
+        dates.unwrap().unwrap()[PAY].commit.clone().unwrap()
+    };
+    assert_eq!(dates(), run);
+    let notes = FolderHistory::of_notes(&shop.kept, Path::new(&shop.vault), &[PAY.into()]);
+    let changed = notes.unwrap().unwrap().facts.documents[PAY]
+        .last_commit
+        .clone();
+    assert_eq!(changed.unwrap(), own, "the note itself did not change");
+
+    let pay = shop.scratch.work.join("docs").join(PAY);
+    fs::write(&pay, text("pay") + "Edited.\n").unwrap();
+    assert_eq!((shop.dated_by(PAY), shop.count()), (own.clone(), 0));
+    fs::write(&pay, text("pay")).unwrap();
+    assert_eq!(shop.dated_by(PAY), run);
+
+    shop.git(&["checkout", "-q", "work"]);
+    assert_eq!((shop.dated_by(PAY), dates()), (own.clone(), own));
+    assert_eq!(shop.state().aside, None);
+    assert_eq!(shop.press(vec![answer("pay")]).aside, None);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_repository_without_the_branch_costs_one_read_of_git() {
+    let shop = Shop::new("aside-absent");
+    let log = shop.scratch.work.join("../asked");
+    let _git = shop
+        .scratch
+        .with_git(&format!("echo \"$*\" >> '{}'", log.display()));
+    assert!(answers_here(&shop.scratch.work).is_empty());
+    let asked = fs::read_to_string(&log).unwrap();
+    let questions = asked.lines().filter(|line| !line.contains(" config "));
+    let questions: Vec<_> = questions.collect();
+    assert!(
+        matches!(questions.as_slice(), [one] if one.contains("for-each-ref")),
+        "{asked}"
+    );
+}
+
+#[test]
+fn a_document_with_a_korean_name_is_answered_however_the_disk_spells_it() {
+    for (name, spelled) in [("whole", WHOLE), ("apart", APART)] {
+        let shop = Shop::new(&format!("aside-hangul-{name}"));
+        let document = format!("capabilities/{spelled}.md");
+        fs::write(shop.scratch.work.join("docs").join(&document), text("pay")).unwrap();
+        shop.git(&["add", "."]);
+        shop.git(&["commit", "-qm", "a Korean name"]);
+        let answered = RecheckDocument {
+            path: document.clone(),
+            ..answer("pay")
+        };
+        let result = shop.press(vec![answered]);
+        assert_eq!(result.written, [document.as_str()], "{result:?}");
+        let files = shop.git(&["diff", "--name-status", "HEAD", SIDE]);
+        assert_eq!(files.lines().count(), 1, "{files}");
+        assert!(files.starts_with('M'), "{files}");
+        let run = result.commit.unwrap();
+        assert_eq!((shop.dated_by(&document), shop.count()), (run.clone(), 1));
+        assert_eq!(shop.undo(&run, &[&document]).undone, [document.as_str()]);
+        assert_eq!(shop.count(), 0);
+    }
+}
+
+#[test]
+fn line_ends_are_stored_as_git_add_stores_them() {
+    let shop = Shop::new("aside-crlf");
+    let work = &shop.scratch.work;
+    let carried = |text: String| text.replace('\n', "\r\n");
+    fs::write(work.join("docs").join(REFUND), carried(text("refund"))).unwrap();
+    shop.git(&[
+        "-c",
+        "core.autocrlf=false",
+        "commit",
+        "-qam",
+        "stored with CRLF",
+    ]);
+    let with_crlf = |name: &str| {
+        let document = work.join(format!("docs/capabilities/{name}.md"));
+        fs::write(document, carried(text(name))).unwrap();
+        shop.git(&["add", "docs/capabilities"]);
+        RecheckDocument {
+            before: carried(answer(name).before),
+            after: carried(answer(name).after),
+            ..answer(name)
+        }
+    };
+    // Read by its attributes alone, which nobody committed.
+    fs::write(work.join("docs/.gitattributes"), "ship.md text eol=crlf\n").unwrap();
+    let from_attributes = shop.press(vec![with_crlf("ship")]);
+    assert_eq!(from_attributes.written.len(), 1, "{from_attributes:?}");
+    // Git leaves a file that is stored with CRLF as it is, and makes LF of any other.
+    shop.git(&["config", "core.autocrlf", "true"]);
+    let result = shop.press(vec![with_crlf("pay"), with_crlf("refund")]);
+    assert_eq!(result.written.len(), 2, "{result:?}");
+    let stored = |name: &str| {
+        let shown = Command::new("git")
+            .args(["cat-file", "blob"])
+            .arg(format!("{SIDE}:docs/capabilities/{name}.md"))
+            .current_dir(work)
+            .output();
+        String::from_utf8(shown.unwrap().stdout).unwrap()
+    };
+    assert_eq!(stored("pay"), answer("pay").after);
+    assert_eq!(stored("ship"), answer("ship").after);
+    assert_eq!(stored("refund"), carried(answer("refund").after));
+}
+
+#[cfg(unix)]
+#[test]
+fn the_file_mode_stays_and_no_hook_starts_and_the_persons_program_signs() {
+    use std::os::unix::fs::PermissionsExt;
+    let shop = Shop::new("aside-mode-hook-signature");
+    let pay = shop.scratch.work.join("docs").join(PAY);
+    fs::set_permissions(&pay, fs::Permissions::from_mode(0o755)).unwrap();
+    shop.git(&["commit", "-qam", "executable"]);
+    let ran = shop.scratch.work.join("../ran");
+    for hook in [
+        "pre-commit",
+        "commit-msg",
+        "post-commit",
+        "reference-transaction",
+    ] {
+        let body = format!("echo {hook} >> '{}'\nexit 1", ran.display());
+        shop.scratch.hook(hook, &body);
+    }
+    let signer = shop.scratch.work.join("../sign");
+    test_git_settings::write_stand_in(
+        &signer,
+        "cat > /dev/null\nprintf '\\n[GNUPG:] SIG_CREATED \\n' >&2\necho signed",
+    );
+    let own = shop.scratch.work.join("../own.cfg");
+    let (own, signer) = (own.to_str().unwrap(), signer.to_str().unwrap());
+    shop.git(&["config", "--file", own, "gpg.program", signer]);
+    shop.git(&["config", "commit.gpgsign", "true"]);
+    {
+        let _git = shop
+            .scratch
+            .with_git(&format!("export GIT_CONFIG_GLOBAL='{own}'"));
+        shop.answered(&["pay"]);
+    }
+    let made = shop.git(&["cat-file", "commit", SIDE]);
+    assert!(made.contains("gpgsig signed"), "{made}");
+    let summary = shop.git(&["diff", "--summary", "HEAD", SIDE]);
+    assert_eq!(summary, "", "no mode changed");
+    assert!(!ran.exists());
+
+    shop.git(&["config", "gpg.program", "./sign"]);
+    assert_eq!(shop.state().hold, Some(git_hold_of(SIGNER_HOLD)));
+    assert_eq!(shop.press(vec![answer("refund")]).outcome, "held");
+}
+
+/// As git-crypt leaves a repository: only its own config names the filter.
+#[test]
+fn a_file_only_the_repository_filters_stops_no_answer_of_another_and_holds_its_own() {
+    let shop = Shop::new("aside-filter");
+    shop.git(&["config", "filter.shift.clean", "tr a-z b-za"]);
+    shop.git(&["config", "filter.shift.smudge", "tr b-za a-z"]);
+    fs::create_dir_all(shop.scratch.work.join(".git/info")).unwrap();
+    fs::write(
+        shop.scratch.work.join(".git/info/attributes"),
+        "docs/capabilities/refund.md filter=shift\n",
+    )
+    .unwrap();
+    shop.answered(&["pay"]);
+    assert_eq!(shop.on_side(PAY), answer("pay").after);
+    let result = shop.press(vec![answer("refund")]);
+    assert_ne!(result.outcome, "committed", "{result:?}");
+}
+
+#[test]
+fn a_default_branch_open_in_a_linked_worktree_is_answered_from_there() {
+    let shop = Shop::new("aside-linked");
+    shop.git(&["checkout", "-q", "work"]);
+    let linked = shop.scratch.work.with_file_name("linked");
+    shop.git(&["worktree", "add", "-q", linked.to_str().unwrap(), "main"]);
+    let vault = linked.join("docs").to_string_lossy().into_owned();
+    let opened = journaled(&shop.scratch, &vault);
+    let result = commit(&opened, "pass-1", &shop.head(), vec![answer("pay")]);
+    assert_eq!(result.commit, Some(shop.tip()), "{result:?}");
+    assert_eq!(shop.on_side(PAY), answer("pay").after);
+    let seen = git_recheck_state(vault).unwrap().aside.unwrap();
+    assert_eq!(seen.answered, 1);
+    assert_eq!(shop.state().aside, None);
+}
+
+/// As when the code is in a repository of its own: it changes, and nothing here does.
+#[test]
+fn the_same_words_answered_again_date_the_document_anew() {
+    let shop = Shop::new("aside-same-words");
+    let first = shop.answered(&["pay"]);
+    let second = answered_later(&shop, 1, "pay");
+    assert_ne!(first, second);
+    assert_eq!(shop.dated_by(PAY), second);
+}

@@ -8,9 +8,12 @@ use source_scan::{
     DATING_WINDOW_COMMITS, Dating, DatingCommit, WantedPath, date_paths, place_folder,
 };
 
+pub(super) mod answered_aside;
 pub(super) mod folder_history;
 pub(super) mod text;
 
+use self::answered_aside::answered_in;
+use super::recheck::aside::answers_here;
 use super::repo::{find_repo_root_or_refusal, require_repo_root};
 use super::runner::hardened_repository;
 use atlas_contract::{Budget, coded_error::coded};
@@ -153,7 +156,8 @@ pub struct LastChange {
     pub commit: Option<String>,
 }
 
-/// When each note of the granted vault the page names last changed, by its path in the vault.
+/// When each note of the granted vault the page names last changed, by its path in the vault, or was
+/// answered aside since ([`answered_aside`]).
 /// `None` says that the vault is in no repository; one Git refuses is an error, as is a history that
 /// takes longer than `budget`: its Git is ended then.
 pub fn note_dates(
@@ -165,13 +169,21 @@ pub fn note_dates(
     let Some(repo_root) = find_repo_root_or_refusal(&vault_dir)? else {
         return Ok(None);
     };
-    note_changes(
+    let answers = answers_here(&repo_root);
+    let answered = answered_in(&repo_root, &vault_dir, answers)?;
+    budget.left().map_err(|_| "git-read-timeout")?;
+    let mut rows = note_changes(
         &EvidencePlaces::around(repo_root, &vault_dir),
         notes,
         *budget,
-    )
-    .map(dates_of)
-    .map(Some)
+    )?;
+    for row in &mut rows {
+        if let Some(answer) = answered.of_path(&row.path) {
+            row.last_changed_at = Some(answer.committed_at.clone());
+            row.last_commit = Some(answer.commit.clone());
+        }
+    }
+    Ok(Some(dates_of(rows)))
 }
 
 /// [`note_dates`] for the files of a connected code folder, under the grant of that folder.
