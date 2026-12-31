@@ -296,6 +296,23 @@ describe('pnpm pr:land <n>', () => {
       assert.deepEqual(started(() => null).starts, [], 'an unreadable list starts nothing');
     });
 
+    it('start both whole runs right after an integration branch, whose required checks alone it waited for, and after no other', () => {
+      const landed = (headRefName, start = () => true) => {
+        const world = fakeWorld({ prs: [ready(58, { headRefName })] });
+        const asked = [];
+        world.deps.gh.startOnMain = (workflow) => (asked.push(workflow), start());
+        world.deps.gh.startWholeBrowserRun = () => (asked.push('e2e.yml'), start());
+        assert.equal(land(world, ['58']), 0);
+        return { asked, said: said(world) };
+      };
+      const integration = landed('integration/work-tabs-2026-12-31');
+      assert.deepEqual(integration.asked, ['windows-beta-check.yml', 'e2e.yml']);
+      assert.match(integration.said, /started a whole Rust run on main: an integration branch merged/);
+      assert.deepEqual(landed('feat/integration-of-tabs').asked, []);
+      const refused = landed('integration/work-tabs-2026-12-31', () => false).said;
+      for (const workflow of ['windows-beta-check.yml', 'e2e.yml']) assert.match(refused, new RegExp(`ERROR warning: .*start it: \`gh workflow run ${workflow.replace('.', '\\.')} --ref main\``));
+    });
+
     it('start the website at once for the facts of a release', () => {
       assert.deepEqual(started(null, { headRefName: 'chore/download-facts-v2.18.0' }).starts, [['deploy-pages.yml']]);
       const world = fakeWorld({ prs: [ready(58, { headRefName: 'chore/download-facts-v2.18.0' })] });

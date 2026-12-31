@@ -6,6 +6,13 @@ import { neverAcquiredRunner, readsOtherJobs } from './workflow-runs.mjs';
 /** How old main's newest whole Rust run may grow: GitHub started no schedule from 2026-10-30 to 2026-12-08. */
 const WHOLE_RUST_RUN_STALE_HOURS = 6;
 
+/**
+ * How long a whole run of main may stay red before what broke it is reverted. A pull request waits for
+ * its short checks alone, so main's whole runs are where the rest shows, and main without a repair is
+ * a main no release can be cut from: from 2026-12-24 to 31 its whole Rust run was red 44 % of the time.
+ */
+export const REPAIR_HOURS = 2;
+
 export const MAIN_RUN_CHECKS = [
   {
     workflow: 'e2e.yml',
@@ -37,11 +44,11 @@ export const MAIN_RUN_CHECKS = [
     holdsMerges: true,
   },
   {
-    // Windows and the app on Linux: no pull request or hourly run starts them, and macOS waits for a release (`rust-impact.mjs`).
+    // Windows and the app on Linux: a pull request only lints them, and macOS waits for a release (`rust-impact.mjs`).
     workflow: 'windows-beta-check.yml',
     events: ['schedule', 'workflow_dispatch'],
     name: 'whole Rust run',
-    red: 'merging continues, but a release is refused until a whole run of its tree is green, and no pull request checks what it does, so repair it before other work',
+    red: 'merging continues, but a release is refused until a whole run of its tree is green, and no pull request runs its tests, so repair it before other work',
     idle: 'a defect of Windows or the app on Linux merged since then is unknown',
     unread: 'what Windows and Linux make of main is unknown',
     staleHours: WHOLE_RUST_RUN_STALE_HOURS,
@@ -146,6 +153,15 @@ export function holdingRun({ rows, jobsOf, cancelledByPerson, contains }) {
   return unread.conclusion && unread.conclusion !== 'cancelled' ? unread : null;
 }
 
+/** By when a whole run that has been red since `redSince` is repaired, or that the time for it is over. `''` for any other run. */
+function repairTime({ redSince }, nowMs) {
+  const since = Date.parse(redSince ?? '');
+  if (!Number.isFinite(since)) return '';
+  const hours = Math.floor((nowMs - since) / 3_600_000);
+  if (hours >= REPAIR_HOURS) return `; red for ${hours} hours, and ${REPAIR_HOURS} are the limit: revert the merge that broke it (\`git revert -m 1 <merge>\` in a pull request of its own) and repair it on a branch`;
+  return `; not repaired by ${new Date(since + REPAIR_HOURS * 3_600_000).toISOString().slice(11, 16)} UTC, the merge that broke it is reverted`;
+}
+
 export function describeMainRun(check, run, nowMs = Date.now()) {
   if (!run) return null;
   if (run.conclusion === NO_RUN) return check.unread ? `no ${check.name} is among main's latest runs, so ${check.unread}` : null;
@@ -162,7 +178,7 @@ export function describeMainRun(check, run, nowMs = Date.now()) {
       ? `: ${run.failingSpecs.length > 6 ? `${run.failingSpecs.slice(0, 6).join(', ')} and ${run.failingSpecs.length - 6} more` : run.failingSpecs.join(', ')}`
       : check.wholeBrowserRun ? ', with no failing spec annotated (open the run)'
         : check.wholeRustRun && run.failedJobs?.length > 0 ? ` in ${run.failedJobs.join(', ')}` : '';
-    return `the ${check.name} on main failed on ${day} (${run.url})${specs}; ${check.red}${sinceLastGreen(run)}`;
+    return `the ${check.name} on main failed on ${day} (${run.url})${specs}; ${check.red}${repairTime(run, nowMs)}${sinceLastGreen(run)}`;
   }
   const ageHours = (nowMs - Date.parse(run.createdAt)) / 3_600_000;
   if (check.idle && ageHours > (check.staleHours ?? MAIN_RUN_STALE_HOURS)) return `the last ${check.name} on main is from ${day}; ${check.idle}`;
@@ -290,6 +306,17 @@ export function startWholeRustRunIfDue(deps) {
     startedAt: deps.gh.newestWholeRustRunStart?.(),
     start: () => deps.gh.startOnMain('windows-beta-check.yml'),
   });
+}
+
+/** Starts both whole runs of main now, for a merge that brought more than its short checks looked at. */
+export function startWholeRuns(deps) {
+  for (const [what, workflow, start] of [
+    ['a whole Rust run', 'windows-beta-check.yml', () => deps.gh.startOnMain('windows-beta-check.yml')],
+    ['a whole browser run', 'e2e.yml', () => deps.gh.startWholeBrowserRun()],
+  ]) {
+    if (start()) deps.log(`started ${what} on main: an integration branch merged on its required checks alone`);
+    else deps.error(`warning: ${what} could not be started on main, and an integration branch just merged; start it: \`gh workflow run ${workflow} --ref main\``);
+  }
 }
 
 /** Main's own checks run at most this often, for every merge since; `main-checks.yml` holds the same hour. */

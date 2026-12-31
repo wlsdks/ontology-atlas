@@ -1,8 +1,9 @@
 /** Merging a green pull request: what `main` allows, the tests it shares with `main`, and the merge. */
 
+import { PREFIX as INTEGRATION_BRANCH } from '../../../landing/integration.mjs';
 import { ownVerdict, readChecks } from './check-state.mjs';
 import { CONFLICT_INSTRUCTION, refuseLanding } from './landing-refusals.mjs';
-import { redOnMain, startChecksOfHead, startMainChecks, startWholeRunIfDue, startWholeRustRunIfDue } from './main-health.mjs';
+import { redOnMain, startChecksOfHead, startMainChecks, startWholeRunIfDue, startWholeRuns, startWholeRustRunIfDue } from './main-health.mjs';
 
 /** GitHub refuses a merge while another one is moving `main`, or while it still tries this one. */
 const MERGE_ATTEMPTS = 6;
@@ -154,8 +155,11 @@ export function mergeGreen({ pr, deps, args, requiredContexts }) {
     if (gh.startOnMain('deploy-pages.yml')) log('started the website, which names the new release');
     else error('warning: the website could not be started, so it does not name the new release yet; start it: `gh workflow run deploy-pages.yml --ref main`');
   }
-  startWholeRunIfDue(deps);
-  startWholeRustRunIfDue(deps);
+  if (fresh.headRefName.startsWith(INTEGRATION_BRANCH)) startWholeRuns(deps);
+  else {
+    startWholeRunIfDue(deps);
+    startWholeRustRunIfDue(deps);
+  }
   deps.git.prune();
   return { state: 'merged' };
 }

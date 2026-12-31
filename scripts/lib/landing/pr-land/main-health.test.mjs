@@ -145,7 +145,7 @@ describe('checks on main', () => {
       return undefined;
     });
     assert.deepEqual(github.readMainRun('e2e.yml', ['schedule', 'workflow_dispatch'], { fullBrowser: true }), {
-      conclusion: 'failure', createdAt: '2026-10-09T08:00:00Z', url: 'https://x/6',
+      conclusion: 'failure', createdAt: '2026-10-09T08:00:00Z', url: 'https://x/6', redSince: '2026-10-09T08:00:00Z',
       failingSpecs: ['tests/e2e/a.spec.ts', 'tests/e2e/b.spec.ts'],
     });
     const listed = calls[0].join(' ');
@@ -317,6 +317,17 @@ test('a landing starts a whole browser run only when none is in flight and the n
   assert.equal(wholeRunDue({ newest: null, inFlight: true, nowMs: now }), false);
 });
 
+test('a browser suite that is red run after run is red since the first of them', () => {
+  const row = (databaseId, conclusion, hour, displayTitle = 'Browser suite: whole run') => ({ databaseId, conclusion, displayTitle, event: 'schedule', headBranch: 'main', headSha: String(databaseId).repeat(40), createdAt: `2026-12-18T${hour}:00:00Z`, updatedAt: `2026-12-18T${hour}:12:00Z`, url: `https://x/${databaseId}` });
+  const github = (rows) => createGithub('owner/repo', (args) => (args[0] === 'run' ? JSON.stringify(rows) : ''));
+  const read = (rows) => github(rows).readMainRun('e2e.yml', ['schedule'], { fullBrowser: true });
+  const verdict = read([row(4, 'failure', '09'), row(3, 'failure', '07'), row(9, 'failure', '06', 'a change'), row(2, 'success', '05'), row(1, 'failure', '01')]);
+  assert.deepEqual([verdict.redSince, verdict.headSha], ['2026-12-18T07:12:00Z', '4'.repeat(40)]);
+  const [browser] = MAIN_RUN_CHECKS;
+  assert.match(describeMainRun(browser, verdict, Date.parse('2026-12-18T10:00:00Z')), /; red for 2 hours, and 2 are the limit: revert/);
+  assert.equal(read([row(2, 'success', '05'), row(1, 'failure', '01')]).redSince, undefined);
+});
+
 test('an unreadable run list starts nothing, and a due run is dispatched once', () => {
   const started = [];
   const deps = (inFlight) => ({
@@ -370,6 +381,15 @@ describe("main's whole Rust run", () => {
     assert.match(said(rows, { merged: '' }), /; nothing merged since aaaaaaaaa, the last green one, so look at the runner before the code$/);
     assert.match(said(rows, {}), /; what merged since aaaaaaaaa, the last green one, could not be read$/);
     assert.match(said(rows.slice(0, 1)), /; no green one is among main's latest runs$/);
+  });
+
+  it('says until when a red one may be repaired, then that what broke it is reverted, counted from the first red after the last green', () => {
+    const ended = (row, updatedAt) => ({ ...row, updatedAt });
+    const lastGreen = run(7, 'schedule', 'success', green, '2026-12-24T03:00:00Z');
+    const once = [ended(run(9, 'schedule', 'failure', red), '2026-12-24T11:50:00Z'), lastGreen];
+    assert.match(said(once, { merged: '' }), /; not repaired by 13:50 UTC, the merge that broke it is reverted; nothing merged since/);
+    const again = [once[0], ended(run(8, 'schedule', 'failure', red, '2026-12-24T07:23:00Z'), '2026-12-24T08:10:00Z'), lastGreen, ended(run(6, 'schedule', 'failure', red, '2026-12-23T07:23:00Z'), '2026-12-23T08:10:00Z')];
+    assert.match(said(again, { merged: '' }), /; red for 3 hours, and 2 are the limit: revert the merge that broke it \(`git revert -m 1 <merge>`/);
   });
 
   it('is called unknown after six hours without a run, not after five', () => {
