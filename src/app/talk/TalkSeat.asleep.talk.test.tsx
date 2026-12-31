@@ -36,7 +36,7 @@ function OpenTalk({ counts, isPressedOpen }: { counts: FolderCounts; isPressedOp
     agentOpeningRequest: null, setAgentOpeningRequest: noop, agentRuntime: runtime, agentRuntimes: [CLAUDE, CODEX], chooseAgentRuntime: (id: string) => setRuntime(id === CODEX.id ? CODEX : CLAUDE), setTalkPresentationVisible: noop,
   };
   const offer = talkOffer('/vault', { hasEntered, enter: () => setEntered(true), counts, returnedOnItsOwn: true });
-  return <TalkSeat offer={offer} doors={{ talkDockFrameOpen: true, talkPanelOpen, vaultAgentOpen: false }} runtimes={runtimes} isOnShow host={null} visit={1} />;
+  return <TalkSeat offer={offer} doors={{ talkDockFrameOpen: true, talkPanelOpen, vaultAgentOpen: false }} runtimes={runtimes} isOnShow host={null} visit={1} entriesOnArrival={0} />;
 }
 const vault = {
   status: 'loaded', handle: null, example: false, fileHandles: new Map(),
