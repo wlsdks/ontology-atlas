@@ -1,0 +1,59 @@
+.dock {
+  display: none;
+}
+
+.send {
+  white-space: nowrap;
+}
+
+.send:active {
+  scale: .97;
+}
+
+.address {
+  margin-top: 8px;
+  color: #d2d0c8;
+  font-size: 15px;
+  line-height: 22px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+@media (width < 48rem) {
+  .dock {
+    position: sticky;
+    z-index: 20;
+    bottom: 0;
+    display: block;
+    padding: 30px 16px max(14px, env(safe-area-inset-bottom));
+    background: linear-gradient(transparent, #0c0c0b 46%);
+    pointer-events: none;
+  }
+
+  .dock :is(a, button, p) {
+    pointer-events: auto;
+  }
+
+  .dock :is(a, button) {
+    width: 100%;
+    height: auto;
+    min-height: 54px;
+    border-radius: 14px;
+    font-size: 17px;
+    font-weight: 620;
+  }
+}
+
+/* On its side a phone has no height to give it. */
+@media (width < 48rem) and (height < 30rem) {
+  .dock {
+    position: static;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .send {
+    transition: scale .15s, background-color .15s;
+  }
+}

@@ -16,11 +16,6 @@ export function useStageAboveControls(stage: RefObject<HTMLElement | null>, cont
       const host = stage.current;
       const section = bar.offsetParent;
       if (!host || !section) return;
-      // On a phone the controls stand under the stage, not on it.
-      if (getComputedStyle(host).position !== 'absolute') {
-        host.style.bottom = '';
-        return;
-      }
       const taken = section.clientHeight - bar.offsetTop;
       host.style.bottom = `${Math.max(0, taken - FOOT_PX)}px`;
     };

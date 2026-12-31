@@ -1,0 +1,116 @@
+/* How /download's parts under the picture stand on a phone. */
+
+.only {
+  display: none;
+}
+
+@media (width < 48rem) {
+  .parts {
+    display: flex;
+    flex-direction: column;
+    padding-inline: 20px;
+  }
+
+  .only {
+    display: block;
+    margin-top: 32px;
+    color: var(--quiet);
+    font-size: 15px;
+    line-height: 23px;
+    text-wrap: pretty;
+    word-break: keep-all;
+  }
+
+  .only:lang(ja) {
+    word-break: normal;
+  }
+
+  .only:first-child {
+    order: -2;
+    margin-top: 20px;
+    text-align: center;
+    text-wrap: balance;
+  }
+
+  /* What to do comes before the files a phone cannot open. */
+  .first {
+    order: -1;
+    padding: 72px 0 48px;
+  }
+
+  .first h2 {
+    font-size: 27px;
+    line-height: 36px;
+    text-align: left;
+  }
+
+  .steps {
+    gap: 24px;
+    margin-top: 28px;
+  }
+
+  .steps li {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .steps li > span {
+    --step: #e8a94a;
+
+    grid-row: span 2;
+    color: var(--step);
+  }
+
+  .steps li > h3 {
+    margin-top: 0;
+  }
+
+  .steps li > p {
+    grid-column: 2;
+    margin-top: 4px;
+  }
+
+  .rest > :last-child {
+    border-bottom: 1px solid var(--color-divider);
+  }
+
+  /* The file check is a fold of its own everywhere; here it stands in one row with the others. */
+  .check {
+    margin-top: 0;
+    border-top: 1px solid var(--color-divider);
+    border-radius: 0;
+    background: none;
+  }
+
+  .check > summary {
+    min-height: 60px;
+    padding: 12px 4px 12px 0;
+    background: none;
+  }
+
+  .check > summary > svg {
+    order: 1;
+    margin-left: auto;
+    rotate: 90deg;
+  }
+
+  .check[open] > summary > svg {
+    rotate: -90deg;
+  }
+
+  .check > summary > h2 {
+    font-size: 17px;
+    font-weight: 560;
+    line-height: 25px;
+  }
+
+  .check > summary > span {
+    display: none;
+  }
+
+  .check > div {
+    padding-inline: 0;
+  }
+}

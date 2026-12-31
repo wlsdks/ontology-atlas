@@ -43,7 +43,7 @@ describe('DownloadFilesPage', () => {
     ['linux', ['deb', 'rpm', 'appimage'], 'On Linux, install or run the file'],
     ['linuxArm', [], 'On a Mac, move it to Applications'],
     ['unknown', [], 'On a Mac, move it to Applications'],
-    ['phone', [], 'On a Mac, move it to Applications'],
+    ['phone', [], 'Open the link and install Atlas'],
   ] as const)('on %s, fills the files that run there and tells the first step that fits', (agent, filled, step) => {
     renderAs(agent, releaseFilesOf(LINUX_RELEASE_SOURCES));
     const own = document.querySelectorAll('[data-this-computer] a[data-testid^="download-file-"]');

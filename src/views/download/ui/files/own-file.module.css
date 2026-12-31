@@ -19,6 +19,10 @@
   word-break: keep-all;
 }
 
+.own > p:lang(ja) {
+  word-break: normal;
+}
+
 .own small {
   white-space: nowrap;
   font-size: 14px;
@@ -26,9 +30,10 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* In a phone-wide window it is the bar at the page's foot. */
 @media (width < 48rem) {
   .own {
-    margin-top: 20px;
+    margin-top: 0;
   }
 
   /* One line on a small phone: the size stands in the list of files too. */
@@ -36,10 +41,5 @@
     .own small:lang(ja) {
       display: none;
     }
-  }
-
-  .own > a:last-child {
-    min-height: 44px;
-    padding: 10px;
   }
 }

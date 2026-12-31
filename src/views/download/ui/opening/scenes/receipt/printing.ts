@@ -10,6 +10,8 @@ export interface Printing {
   doneMs: number;
   /** How much of the slip is out of the slot at an instant. */
   lengthAt(ms: number): number;
+  /** When that much of it is out. */
+  msAt(length: number): number;
 }
 
 /** The printer pushes each line out by its own height, a beat apart. */
@@ -28,5 +30,9 @@ export function printing(lines: readonly Pick<SlipLine, 'height' | 'pause'>[]): 
   return {
     doneMs: start,
     lengthAt: (ms) => pushes.reduce((length, push) => length + push.height * smooth(between(ms, push.start, push.end)), ALREADY_OUT),
+    msAt(length) {
+      let out = ALREADY_OUT;
+      return pushes.find(({ height }) => (out += height) >= length)?.end ?? start;
+    },
   };
 }

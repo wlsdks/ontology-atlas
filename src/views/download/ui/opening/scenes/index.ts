@@ -10,5 +10,8 @@ const SCENES: Record<Opening, () => Promise<{ mount: MountScene }>> = {
   compass: () => import('./compass'),
 };
 
+/** The receipt as itself: a phone's page takes its slip out of the machine. */
+export const fetchReceipt = (staged: StagedScene) => fetchStaged(() => import('./receipt'), staged);
+
 /** Fetches a drawn opening and the letters it paints. */
 export const fetchScene = (opening: Opening, staged: StagedScene): Promise<StageScene> => fetchStaged(SCENES[opening], staged);

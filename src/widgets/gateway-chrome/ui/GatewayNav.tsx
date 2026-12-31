@@ -15,6 +15,7 @@ import { controlClass } from '@/shared/ui/control-class';
 import { AtlasSymbol } from '@/shared/ui/marks/brand-mark';
 import { isDesktopShell } from '@/shared/lib/desktop-shell/desktop-shell';
 import { ICON_SIZE } from '@/shared/ui/tokens/icon-size';
+import { PhoneMenu } from './PhoneMenu';
 
 type SitePage = 'overview' | 'download' | 'changelog' | 'guide';
 
@@ -34,8 +35,10 @@ function sitePageOf(path: string): SitePage | null {
  * Top chrome for the website's pages and for `/guide` and `/changelog` in the installed app. On the
  * website it holds the four site tabs; the app offers no download of itself, so there only Guide and
  * Changelog show, beside a labelled way back to the screen the reader left. These pages draw no rail and no title bar,
- * so in the app the bar also moves the window. Below `md` the tabs take a second row of their own.
- * `overPicture` gives it no ground of its own, for a page that draws its first picture up under it; it keeps its place and scrolls away.
+ * so in the app the bar also moves the window. Below `md` the website keeps one row, whose button opens the tabs, the
+ * languages and the profiles (`PhoneMenu`); in the app the two tabs take a second row of their own.
+ * `overPicture` gives it no ground of its own, for a page that draws its first picture up under it: it keeps its place and scrolls away,
+ * and on a phone it stays, fading into the picture.
  */
 export function GatewayNav({ overPicture = false }: { overPicture?: boolean }) {
   const tNav = useTranslations('gatewayNav');
@@ -69,7 +72,7 @@ export function GatewayNav({ overPicture = false }: { overPicture?: boolean }) {
         PAGE_GUTTER,
         'top-0 z-30 w-full shrink-0',
         'border-b',
-        overPicture ? 'relative border-transparent' : 'sticky border-[color:var(--color-divider)] bg-[color:var(--color-canvas)]',
+        overPicture ? 'relative border-transparent max-md:sticky max-md:bg-[linear-gradient(var(--color-canvas)_64%,transparent)] max-md:bg-origin-border' : 'sticky border-[color:var(--color-divider)] bg-[color:var(--color-canvas)]',
         // The macOS window buttons end 69px into the window's smallest width.
         inApp && 'md:pl-[max(var(--gateway-origin),6rem)]',
       )}
@@ -110,7 +113,7 @@ export function GatewayNav({ overPicture = false }: { overPicture?: boolean }) {
             data-testid="gateway-brand-mark"
             className="size-8 shrink-0"
           />
-          <span className="sr-only whitespace-nowrap lg:not-sr-only text-body leading-body font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]">
+          <span className="whitespace-nowrap md:max-lg:sr-only text-body leading-body font-[var(--font-weight-signature)] text-[color:var(--color-text-secondary)]">
             Ontology Atlas
           </span>
         </Link>
@@ -124,7 +127,7 @@ export function GatewayNav({ overPicture = false }: { overPicture?: boolean }) {
          */}
         <span
           data-testid="download-gnb-actions"
-          className="ml-auto flex shrink-0 items-center gap-3 max-md:gap-2 md:justify-self-end"
+          className={cn('ml-auto flex shrink-0 items-center gap-3 max-md:gap-2 md:justify-self-end', !inApp && 'max-md:hidden')}
         >
           <span className="flex items-center gap-1 pointer-coarse:gap-3">
           <a
@@ -185,8 +188,11 @@ export function GatewayNav({ overPicture = false }: { overPicture?: boolean }) {
           {/* No route to the map here: the page's try-in-browser link is the single route. */}
           <LocaleSwitch />
         </span>
+        {inApp ? null : (
+          <PhoneMenu pages={pages.map(({ page, to }) => ({ page, to, label: labelOf(page) }))} current={current} params={params} />
+        )}
       </div>
-      <div className="border-t border-[color:var(--color-divider)] md:hidden">{tabs('own')}</div>
+      {inApp ? <div className="border-t border-[color:var(--color-divider)] md:hidden">{tabs('own')}</div> : null}
     </nav>
   );
 }
