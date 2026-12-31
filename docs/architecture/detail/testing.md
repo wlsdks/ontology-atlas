@@ -37,7 +37,7 @@ Marks: VERIFIED means read at commit `7cfd84fb46`; MEASURED means counted there 
 | the one shared browser fake | `installDesktopRailRuntime`; an unanswered command fails with `unstubbed native command: <name>` | VERIFIED `tests/e2e/desktop-rail-arrival-harness.ts:347,998,1523` |
 | proving a check | `/gate-probe`: a planted failure, the real tree green, a guard against reading nothing. 4 of 10 tests in `family_boundary.rs` plant a crate; 32 `probe:` cases in 24 contract files | VERIFIED |
 | flaky tests | a quarantine list of at most 10 entries for 14 days, empty today | VERIFIED `tests/quarantine.json` |
-| browser specs | never run before a merge; nightly on `main` and at release | VERIFIED `.claude/rules/testing.md` |
+| browser specs | the website's before a merge that changes it; all of them nightly on `main`, after an integration branch and at release | VERIFIED `.claude/rules/testing.md` |
 
 The habits that work (sentence names, shared case tables, planted failures, a message that names
 the rewrite command) become rules. The gaps (four fake names, three clocks, 68 sleeps, a hundred

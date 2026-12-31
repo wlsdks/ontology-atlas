@@ -267,7 +267,7 @@ It asks GitHub and Git how far the release is and does the next step:
 
 | What is true | What it does next |
 |---|---|
-| The pull request is open, nothing asked yet | What `pr:land` refuses at once, and `desktop:release-github`: secrets, environments, version files, a free tag and Release |
+| The pull request is open, nothing asked yet | What `pr:land` refuses at once, a red whole browser or Rust run of `main` whose commit the branch holds, and `desktop:release-github`: secrets, environments, version files, a free tag and Release |
 | Nothing refuses it | `pr:ci`, so the landing's own checks run beside the others, then `desktop:release-prepare`: every check and every file of the branch's head |
 | The head is prepared | `pr:land`. A head that moved is prepared again first |
 | The pull request is merged, no tag yet | `desktop:release-source --mode=candidate` and `desktop:release-tag` on the merged head; when this process did not prepare that commit, also the release's own verdicts on it |
@@ -712,7 +712,8 @@ The unsigned Windows x64 beta is an NSIS installer built by
 To check an installer alone, dispatch that workflow on your branch.
 `.github/workflows/windows-beta-check.yml` is the early warning: every four
 hours it tests and lints all Rust on Windows, and the app on Linux, on `main`;
-macOS is left to a release's preparation. No pull request starts those jobs; `gh workflow run
+macOS is left to a release's preparation. A pull request only lints on Windows and compiles and
+lints the app on Linux; `gh workflow run
 windows-beta-check.yml --ref <branch> -f systems=windows` runs those of one
 system on a branch. It builds no installer.
 

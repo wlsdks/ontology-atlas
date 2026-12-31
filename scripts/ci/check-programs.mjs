@@ -46,6 +46,7 @@ export const SCRIPT_PROGRAMS = Object.freeze([
   { command: 'node scripts/ci/quarantine.mjs check-expiry', runs: 'itself' },
   { command: 'node scripts/ci/quarantine.mjs run-browser', runs: 'itself' },
   { command: 'node scripts/ci/quarantine.mjs run-unit', runs: 'itself' },
+  { command: 'node scripts/ci/run-playwright-ci.mjs', runs: 'itself' },
   { command: 'node scripts/ci/rust-impact.mjs', runs: 'nothing' },
   { command: 'node scripts/ci/rust-test-crates.mjs', runs: 'nothing' },
   { command: 'node scripts/ci/source-rules.mjs --build', runs: 'nothing' },

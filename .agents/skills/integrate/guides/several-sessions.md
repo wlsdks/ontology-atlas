@@ -2,12 +2,12 @@
 
 For when the owner wants what several sessions are doing now to go out together.
 One session with one task does not use this: it checks and lands its own branch
-(`/merge`). The [workflow](../workflow.md) holds here too, but for what this
-guide changes: the number of branches, and when the checks run.
+(`/merge`).
 
-The aim is two full runs in all. The computer has one slot for heavy work
-(`pnpm heavy:who`), so ten sessions that each run everything wait for each other
-and check trees that nobody ships.
+Nothing waits for the last branch. Each piece lands as it is finished, on its
+required checks alone; `main`'s whole runs judge the pieces together; and the
+release is cut from a `main` whose whole runs passed. The computer has one slot
+for heavy work (`pnpm heavy:who`), so no session runs everything here.
 
 ## Who does what
 
@@ -21,32 +21,29 @@ owner takes something off.
 1. Runs `pnpm checks:changed -- --run --slice` once, as the work is finished. No
    browser suite, MCP comparison, Windows lint or program size: it stops one
    that only waits for the slot, and lets one that already runs end.
-2. Merges `origin/main` where the lead says that the two conflict.
-3. Does not push and opens no pull request. It sends the lead the full SHA, the
-   worktree, the ids of its change and decision records, a file with the pull
-   request text, which checks passed on that SHA, and what it did not try.
-4. Then commits no more to it, unless the owner or the lead asks for a change;
-   it sends the new SHA.
+2. Has the review that is due (`/merge` §1), then lands its branch: one draft,
+   `pnpm pr:land`. It starts no run by hand on the branch, because `pr:land`
+   waits for every check of the head.
+3. A branch that does not work without another one is not landed alone. It goes
+   to the lead: the full SHA, the worktree, the ids of its records, a file with
+   the pull request text and which checks passed. The session then commits no
+   more to it unless asked, and sends the new SHA.
+4. Tells the lead the pull request and what it did not try.
 
 **The lead**
 
-1. `pnpm integration:start <release topic>`, once.
-2. As each SHA arrives: checks that the branch stands at it, reads the diff, and
-   has the review that is due (`/merge` §1) done, also of repairs made after a
-   review. Then `git merge --no-ff <branch>` and `pnpm typecheck`, and nothing
-   more: not `integration:add`, which runs a set of checks each time and stops
-   at four. It resolves a conflict as the workflow says, and tells the session.
-3. Waits until every branch is in. A full run before that is thrown away.
-4. **First full run:** `pnpm integration:pr`. It goes on past a failure, so one
-   run names them all, but a failed build, generator or type check ends it:
-   repair that and run it again.
-5. **Repairs all of them together,** each by the session that knows the code or
-   by the lead, as commits on the integration branch. While repairing it runs
-   only the test that failed.
-6. **Second full run,** the same command; it skips what passed on the same
-   inputs. Only a new failure is a reason for a third.
-7. Uses the merged app as a person would, above all what the sessions said they
-   did not try, then `pnpm pr:land`.
+1. Joins only branches that need each other, at most four to an integration
+   branch, which lands the day it opened (the [workflow](../workflow.md)).
+2. After each landing reads `pnpm main:health`. A red whole run goes before
+   other work: the session that knows the code repairs it, or within two hours
+   the merge that broke it is reverted (`/merge` §3).
+3. Once everything on the list is on `main`, uses the app built from it as a
+   person would, above all what the sessions said they did not try.
+4. Waits until both whole runs of that `main` are green. Where none started
+   since the last merge: `gh workflow run windows-beta-check.yml --ref main` and
+   `gh workflow run e2e.yml --ref main`. Then it cuts the version branch
+   (`docs/DESKTOP-MACOS.md`); `pnpm desktop:release` refuses one that holds a red
+   whole run.
 
 ## What does not change
 

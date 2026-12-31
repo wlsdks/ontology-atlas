@@ -379,7 +379,39 @@ function workflowJobs(workflow) {
   return jobs;
 }
 
-test('a pull request and the hourly run start only Linux jobs, and the whole run starts every other one', () => {
+test('a pull request lints the platform crates it reaches on Windows and builds the parts of the app on Linux, and no other run does so by them', () => {
+  const sets = { platform: [APP_PACKAGE, 'store', 'files'], app: [APP_PACKAGE] };
+  const started = (file) => {
+    const { windows_lint, linux_app, windows, linux } = planOutputs(planChanges([{ path: file, versionOnly: false }], GRAPH), PORTABLE, sets);
+    return { windows_lint, linux_app, windows, linux };
+  };
+  const both = { windows_lint: true, linux_app: true, windows: false, linux: false };
+  assert.deepEqual(started('src-tauri/src/main.rs'), both);
+  assert.deepEqual(started('rust-toolchain.toml'), both);
+  assert.deepEqual(started('README.md'), { windows_lint: false, linux_app: false, windows: false, linux: false });
+  const alone = planOutputs({ mode: 'affected', reason: 'x', crates: ['store'] }, PORTABLE, sets);
+  assert.deepEqual([alone.windows_lint, alone.linux_app], [true, false], 'a platform crate outside the app');
+  const hourly = planOutputs(planChanges([{ path: 'src-tauri/src/main.rs', versionOnly: false }], GRAPH), PORTABLE);
+  assert.deepEqual([hourly.windows_lint, hourly.linux_app], [false, false], 'a run without the sets is no pull request');
+});
+
+test('the Linux job of a pull request compiles and lints, and every step that tests waits for a whole run', () => {
+  const workflow = readFileSync(path.join(process.cwd(), '.github', 'workflows', 'windows-beta-check.yml'), 'utf8');
+  const block = workflowJobs(workflow).get('check-rust-linux');
+  const steps = block.slice(block.indexOf('\n    steps:\n')).split(/\n(?= {6}- name: )/).slice(1);
+  const wholeRunOnly = (step) => step.includes("\n        if: needs.plan.outputs.linux == 'true'\n");
+  const testing = steps.filter((step) => /cargo nextest|install-cargo-nextest/.test(step));
+  assert.ok(testing.length >= 4, 'no testing step was read');
+  assert.deepEqual(testing.filter((step) => !wholeRunOnly(step)), []);
+  const compiling = steps.filter((step) => /run: cargo (?:check|clippy) /.test(step));
+  assert.equal(compiling.length, 2);
+  for (const step of compiling) {
+    assert.equal(wholeRunOnly(step), false, step);
+    assert.match(step, /\n {10}RUST_CRATES: \$\{\{ needs\.plan\.outputs\.crates \}\}\n/);
+  }
+});
+
+test('a pull request and the hourly run start no macOS job and no test of the app, and the whole run starts every other one', () => {
   const workflow = readFileSync(path.join(process.cwd(), '.github', 'workflows', 'windows-beta-check.yml'), 'utf8');
   const namesOf = (block) => {
     const name = /\n {4}name: (.+)\n/.exec(block)[1];
@@ -389,16 +421,19 @@ test('a pull request and the hourly run start only Linux jobs, and the whole run
   const jobs = [...workflowJobs(workflow.slice(workflow.indexOf('\njobs:\n')))].flatMap(([id, block]) => namesOf(block).map((name) => ({
     id, name, starts: /\n {4}if: (.+)\n/.exec(block)[1], runner: /\n {4}runs-on: (.+)\n/.exec(block)[1],
   })));
+  const alsoBeforeMerge = { windows: 'windows_lint', linux: 'linux_app' };
   for (const [system, names] of Object.entries(JOBS_OF_SYSTEM)) {
     const own = `github.event_name != 'pull_request' && needs.plan.outputs.${system} == 'true'`;
-    assert.deepEqual(jobs.filter((job) => job.starts === own).map(({ name }) => name), names, system);
+    const early = `\${{ (needs.plan.outputs.${system} == 'true' || needs.plan.outputs.${alsoBeforeMerge[system]} == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.draft == false) }}`;
+    assert.deepEqual(jobs.filter((job) => [own, early].includes(job.starts)).map(({ name }) => name), names, system);
   }
+  assert.deepEqual(jobs.filter(({ starts }) => /windows_lint|linux_app/.test(starts)).map(({ id }) => id), ['lint-rust-windows', 'check-rust-linux']);
   assert.deepEqual(jobs.filter(({ runner }) => runner.startsWith('macos')).map(({ name }) => name), JOBS_OF_SYSTEM.macos, 'one macOS runner at most');
   const before = jobs.filter(({ name }) => !WHOLE_RUN_JOBS.includes(name));
   assert.deepEqual(before.map(({ id, runner }) => [id, runner]), ['audit-rust', 'format-rust', 'plan', 'test-rust-linux'].map((id) => [id, 'ubuntu-latest']));
   assert.match(jobs.find(({ name }) => name === PORTABLE_JOB).starts, /^\$\{\{ needs\.plan\.outputs\.portable == 'true' && /);
   const plan = workflowJobs(workflow).get('plan');
-  for (const output of ['crates', 'portable', ...Object.keys(JOBS_OF_SYSTEM)]) {
+  for (const output of ['crates', 'portable', 'windows_lint', 'linux_app', ...Object.keys(JOBS_OF_SYSTEM)]) {
     assert.ok(plan.includes(`      ${output}: \${{ steps.impact.outputs.${output} }}`), `the plan job exports ${output}`);
   }
 });

@@ -101,6 +101,14 @@ quota.
   and land again.
 - **`main` is red**: repair `main` first, in a pull request landed with
   `--repairs-main`; every other one waits for that.
+- **A whole run of `main` is red** (Windows, the app on Linux, the browser
+  suite): merges go on, but its repair goes before other work, by the session
+  that merged the cause or else the one that reads it. Two hours after the run
+  ended without a repair on `main`, revert the merge that broke it:
+  `git revert -m 1 <merge>` on a branch of its own, landed like any other. A
+  flaky browser spec is quarantined instead, and a job no runner took is rerun.
+  No release is cut meanwhile. `pnpm main:health` names the run, what merged
+  since the last green one, and the time.
 
 **Parallel slices** land here one by one when each works alone. Slices that need
 each other go into one integration branch, at most four (`/integrate`).

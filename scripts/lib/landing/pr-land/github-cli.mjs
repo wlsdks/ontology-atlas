@@ -114,6 +114,14 @@ const PR_FIELDS = [
   'statusCheckRollup',
 ].join(',');
 
+const RED = new Set(['failure', 'timed_out', 'startup_failure']);
+
+/** When main turned red: the end of the oldest red run since the last green one, `rows` being newest first. */
+function redSince(rows) {
+  const red = untilGreen(rows).filter((row) => RED.has(row.conclusion)).at(-1);
+  return red && (red.updatedAt ?? red.createdAt);
+}
+
 /** `rows` up to and with the first green one; what lies behind it says nothing about main now. */
 function untilGreen(rows) {
   const read = [];
@@ -226,7 +234,7 @@ export function createGithub(slug, run = ghRun, sleep = sleepBlocking) {
         // Other branches' dispatches share the browser page now that it is filtered here, not by GitHub.
         // Several events are filtered here too, and the runs of pull requests crowd a short page.
         '--limit', fullBrowser || events.length > 1 ? '100' : '30',
-        '--json', fullBrowser ? 'conclusion,createdAt,updatedAt,url,databaseId,event,displayTitle,headBranch' : 'conclusion,createdAt,updatedAt,attempt,url,databaseId,event,displayTitle,headSha'], { allowFailure: true });
+        '--json', fullBrowser ? 'conclusion,createdAt,updatedAt,url,databaseId,event,displayTitle,headBranch,headSha' : 'conclusion,createdAt,updatedAt,attempt,url,databaseId,event,displayTitle,headSha'], { allowFailure: true });
       if (typeof out !== 'string') return null;
       let rows;
       try {
@@ -253,7 +261,7 @@ export function createGithub(slug, run = ghRun, sleep = sleepBlocking) {
         const red = withUnrunJobs({ ...newest, conclusion: 'failure' });
         if (!wholeRustRun || red.unrunJobs) return red;
         const lastGreen = rows.find((row) => row.conclusion === 'success')?.headSha ?? null;
-        return { ...red, lastGreen, merges: lastGreen && mergedBetween(lastGreen, red.headSha) };
+        return { ...red, redSince: redSince(rows) ?? newest.updatedAt ?? newest.createdAt, lastGreen, merges: lastGreen && mergedBetween(lastGreen, red.headSha) };
       }
       const finished = rows.filter((row) => ['success', 'failure'].includes(row.conclusion) && Number.isSafeInteger(row.databaseId)
         // Read artifacts only for a run long enough to have run specs, or one that went red.
@@ -266,8 +274,10 @@ export function createGithub(slug, run = ghRun, sleep = sleepBlocking) {
           if (typeof names !== 'string') return null;
           if (fullBrowserRunKind(candidate.conclusion, names.split('\n')) !== 'full') continue;
         }
-        const result = { conclusion: candidate.conclusion, createdAt: candidate.createdAt, url: candidate.url };
+        const result = { conclusion: candidate.conclusion, createdAt: candidate.createdAt, url: candidate.url, ...(candidate.headSha ? { headSha: candidate.headSha } : {}) };
         if (candidate.conclusion !== 'failure') return result;
+        // Only a title tells an older run whole without a read of its artifacts.
+        const older = finished.slice(finished.indexOf(candidate) + 1).filter((row) => row.displayTitle === WHOLE_RUN_TITLE);
         const jobs = run(['api', `repos/${slug}/actions/runs/${candidate.databaseId}/jobs?per_page=100`,
           '--jq', '.jobs[] | select(.conclusion == "failure") | .id'], { allowFailure: true });
         const failingSpecs = new Set();
@@ -278,7 +288,7 @@ export function createGithub(slug, run = ghRun, sleep = sleepBlocking) {
             if (/^tests\/e2e\/[\w./-]+\.spec\.ts$/.test(path)) failingSpecs.add(path);
           }
         }
-        return { ...result, failingSpecs: [...failingSpecs].sort() };
+        return { ...result, redSince: redSince([candidate, ...older]), failingSpecs: [...failingSpecs].sort() };
       }
       // Runs exist but none of the latest ran the whole suite: say so rather than look green.
       const newest = rows.find((row) => row.conclusion && row.conclusion !== 'cancelled');

@@ -11,6 +11,7 @@ import { askForMacAgain } from "./ask-for-mac-again.mjs";
 import { downloadFactsBranch, openDownloadFacts } from "./release-run/download-facts.mjs";
 import { withOwnCheckout } from "./release-run/own-checkout.mjs";
 import { attempt, createRun, gitBin, pnpmBin, refuseRealProgramsUnderTest, sleep } from "./release-run/programs.mjs";
+import { redWholeRuns } from "./main-whole-runs.mjs";
 import { RELEASE_WORKFLOW, dispatchRelease, findReleaseRun, listDispatchedRuns, releaseRunTitle } from "./release-run/release-workflow.mjs";
 import { ghBin } from "./release-status/command-runners.mjs";
 import { drive, isPrepared } from "./release-steps.mjs";
@@ -30,7 +31,7 @@ Git how far the release is, does the next step and goes on until something stops
 Nothing is written down between the steps: run the same command again after any
 failure or interruption. --tag goes on once the tag is pushed.
 
-  1. ask everything cheap that could refuse the release
+  1. ask everything cheap that could refuse the release, a red whole run of main among it
   2. start the pull request's own checks (pr:ci) and prepare the branch's head
      (desktop:release-prepare)
   3. land its pull request (pr:land), when its head is still the prepared commit
@@ -176,6 +177,13 @@ function makeSteps(options) {
       };
       const refusal = refuseLanding(pull) ?? missingChangeRecord(pull, files);
       if (refusal) return { stop: `#${pull.number} ${refusal}` };
+      const whole = redWholeRuns({
+        repo,
+        gh: (args) => attempt(run, ghBin(), args),
+        holds: (sha) => attempt(run, gitBin(), ["merge-base", "--is-ancestor", sha, commit]).ok,
+      });
+      for (const name of whole.unread) io.note(`the ${name} on main could not be read; the preparation asks for one of this release's own files`);
+      if (whole.red.length > 0) return { stop: `${tag} is not prepared: a release is cut only from a main whose whole runs passed, and this one holds a red one.\n${whole.red.join("\n")}\nOnce it is green, go on with:\n  ${again(facts)}` };
       return own(commit, (cwd) => pnpm(["desktop:release-github", "--", `--repo=${repo}`, `--tag=${tag}`], cwd)) ? null : refused("GitHub or the version files are not ready for this release.", facts);
     },
     /** The pull request's own run starts beside the preparation, so the landing finds it finished. */

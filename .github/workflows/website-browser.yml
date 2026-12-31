@@ -1,0 +1,89 @@
+# The website's own browser specs, before a merge that changes the website.
+#
+# The website deploys from main within the hour (`deploy-pages.yml`), so a broken page would reach
+# visitors before the nightly browser run saw it. A pull request that changes what only the website
+# shows therefore runs every website journey spec first (`tests/e2e/website-specs.ts`), side by side
+# with Checks. It is no required context, because most pull requests never start it, but `pnpm pr:land`
+# lands no pull request while a check of its head is red or still going.
+#
+# Files the app and the website share (`messages/`, `src/shared/ui/`, `app/styles/`) do not start it:
+# half of all pull requests change one (84 of 164 changed `messages/`, 2026-12-26 to 31), and a whole
+# browser run on main covers them. No other browser spec runs before a merge (`e2e.yml`).
+name: Website browser specs
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - ".github/workflows/website-browser.yml"
+      - ".github/actions/setup-playwright/**"
+      - "playwright.config.ts"
+      - "vite.config.ts"
+      - "scripts/web/**"
+      - "scripts/vite/**"
+      - "src/app/routes/-site/**"
+      - "src/app/routes/$locale/_site/**"
+      - "src/app/router/Site*"
+      - "src/shared/config/site/**"
+      - "src/shared/lib/public-pages/**"
+      - "src/views/download/**"
+      - "src/views/gateway-doc/**"
+      - "src/views/root-entry/**"
+      - "src/widgets/gateway-chrome/**"
+      - "public/gateway/**"
+      - "public/og/**"
+      - "public/og-image.png"
+      - "tests/e2e/gateway/**"
+      - "tests/e2e/site/**"
+      - "tests/e2e/web-surface-smoke.spec.ts"
+      - "tests/e2e/website-specs.ts"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  website:
+    name: Website specs in a browser
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    # budget: 300s (estimated: the setup and the site's build about 90 s, and 153 test-seconds on four
+    # workers; the cold path adds the bounded browser install, whose 12-minute worst case
+    # ci-bounded-network.contract.test.ts owns)
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Setup Playwright
+        uses: ./.github/actions/setup-playwright
+
+      - name: Build the website
+        run: pnpm build:site
+        env:
+          # `pnpm typecheck` in Checks owns types for this tree (the build script's type check).
+          ATLAS_BUILD_SKIP_TYPECHECK: "1"
+
+      - name: Run the website's specs
+        run: node scripts/ci/run-playwright-ci.mjs --shard=1/1 --project=website
+        env:
+          CI: true
+          PLAYWRIGHT_STATIC: "1"
+          PLAYWRIGHT_SURFACE: site
+
+      - name: Upload failure evidence or retry traces
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: playwright-report-website
+          path: ${{ job.status == 'failure' && 'output/playwright' || 'output/playwright/**/trace.zip' }}
+          if-no-files-found: ignore
+          retention-days: 7

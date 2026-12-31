@@ -88,15 +88,18 @@ the Rust tests of untouched modules run in the one CI run of step 4. Then it pus
 a `### Conflicts` section naming each file that conflicted and the merge commit
 that resolved it, and the lanes that passed. `--notes` adds your summary and
 how each conflict was resolved. Read every file two slices both touched before
-you continue, even without a textual conflict. One `code-reviewer` reads the pull
+you continue, even without a textual conflict. Rendered slices attach their
+local spec runs. One `code-reviewer` reads the pull
 request when the `AGENTS.md` workflow table requires one.
 
 ## 4. Merge it
 
     pnpm pr:land <number>
 
-This is the one CI run. It marks the draft ready, waits, and merges green with
-a merge commit. Red returns: fix it on the integration branch with a new
+This is the one CI run. It marks the draft ready, waits for the checks of that
+head alone, and merges green with a merge commit. Start no whole run on the
+branch: `pr:land` starts `main`'s right after the merge, and a red one is
+repaired or reverted as `/merge` §3 says. Red returns: fix it on the integration branch with a new
 commit, push, and run `pnpm pr:land <number>` again.
 
 ## 5. Clean up

@@ -41,8 +41,7 @@
   returns. While `main` is red only its repair merges (`--repairs-main`).
   `pnpm pr:ci <number>` starts that run early. A release never holds it.
 - Run `pr:land` and any long job in the background and go on, or end the turn:
-  its exit is the signal. Until then do not read its log, `sleep`, or ask
-  GitHub about it; each look re-reads the whole conversation.
+  its exit is the signal. Do not read its log, `sleep` or ask GitHub before.
 - `pnpm pr:land` refuses a `feat:` pull request that adds no
   `docs/records/changes/` record (`pnpm record:new -- --kind=change`), unless
   its body has a `No change record: <why no user can notice it>` line.
@@ -50,8 +49,8 @@
   refuses them.
 - Finished work goes at once: `pr:land` clears the branch it landed and its
   worktree; `pnpm worktrees:clean -- --apply` clears the rest.
-- An integration branch's CI run is Checks; rendered slices attach their local
-  spec runs.
+- An integration branch, too, waits for its own checks alone. A red whole run of
+  `main` is repaired first, or its cause reverted in two hours (`/merge` §3).
 - Title: a conventional prefix. Body: the template's parts; `Test plan` names the
   checks that passed. Attach dark-mode before/after screenshots of visual
   changes to the PR.

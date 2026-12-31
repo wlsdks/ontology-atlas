@@ -6,8 +6,10 @@
  *   node scripts/ci/rust-impact.mjs --base=<rev> --head=<rev>  # what a past change selected
  *   node scripts/ci/rust-impact.mjs --event=repository_dispatch --green='<sha> <sha>' --tree=<sha> --exclude-run=<id>
  *
- * A pull request or main's hourly run tests the portable crates its change selects, on Linux, and starts
- * none of `WHOLE_RUN_JOBS`. The hourly run's change is everything since the last commit of main whose
+ * A pull request or main's hourly run tests the portable crates its change selects, on Linux. A pull
+ * request also lints the selected platform crates on Windows (`windows_lint`) and compiles and lints the
+ * selected crates of the app on Linux (`linux_app`), the code no author's Mac compiles; their tests wait
+ * for a whole run (`WHOLE_RUN_JOBS`). The hourly run's change is everything since the last commit of main whose
  * own run was green (`--green`, newest first). A scheduled run, and one started by hand on main, tests every
  * crate on `SYSTEMS_OF_MAIN`. By hand anywhere, `--systems` names the systems whose jobs start (`windows`, `macos`,
  * `linux`, or `all`); on a branch or a tag the plan refuses without a name.
@@ -46,7 +48,7 @@ import { fileURLToPath } from 'node:url';
 
 import { JOBS_OF_SYSTEM, PORTABLE_JOB, SYSTEMS_OF_MAIN, WHOLE_RUN_JOBS } from '../desktop/whole-rust-run.mjs';
 import { MAIN_EVENT, lastGreenCommit } from './plan-base.mjs';
-import { rustTestCrates } from './rust-test-crates.mjs';
+import { appCrates, rustTestCrates } from './rust-test-crates.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const WORKFLOW = 'windows-beta-check.yml';
@@ -467,13 +469,19 @@ export function systemsByHand({ systems = '', ref = '' }) {
   return named;
 }
 
-/** The workflow outputs for a plan; `portable` names the crates `rust-test-crates.mjs` calls portable. */
-export function planOutputs(plan, portable) {
+/**
+ * The workflow outputs for a plan; `portable` names the crates `rust-test-crates.mjs` calls portable.
+ * `beforeMerge` holds its `platform` and `app` sets on a pull request, and nothing on any other run.
+ */
+export function planOutputs(plan, portable, beforeMerge = {}) {
   const { mode, reason } = plan;
   const systems = plan.systems ?? [];
+  const selects = (crates = []) => crates.some((name) => plan.crates.includes(name));
   return {
     mode, reason, crates: [...plan.crates].sort().join(' '),
-    portable: (!plan.systems || plan.systems.includes('linux')) && portable.some((name) => plan.crates.includes(name)),
+    portable: (!plan.systems || plan.systems.includes('linux')) && selects(portable),
+    windows_lint: selects(beforeMerge.platform),
+    linux_app: selects(beforeMerge.app),
     ...Object.fromEntries(SYSTEMS.map((name) => [name, systems.includes(name)])),
   };
 }
@@ -581,7 +589,9 @@ function main() {
       : execFileSync('cargo', ['metadata', '--no-deps', '--format-version', '1', '--manifest-path', path.join(workspace, 'Cargo.toml')], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }),
   );
   const graph = withSourceReads(workspaceGraph(metadata, ROOT), rustFilesOf(ROOT));
-  let outputs = { ...planOutputs(planFor(options, graph), rustTestCrates(workspace).portable), run: '' };
+  const sets = rustTestCrates(workspace);
+  const beforeMerge = options.event === 'pull_request' ? { platform: sets.platform, app: appCrates(ROOT) } : {};
+  let outputs = { ...planOutputs(planFor(options, graph), sets.portable, beforeMerge), run: '' };
   if (options.tree && outputs.portable && mayReuse(options)) {
     const run = passingRunOfTree(options, outputs);
     if (run) outputs = { ...outputs, mode: 'reused', reason: `run ${run} passed every job this plan would run on this tree`, portable: false, ...Object.fromEntries(SYSTEMS.map((name) => [name, false])), run };
@@ -590,7 +600,7 @@ function main() {
   console.log(lines.join('\n'));
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join('\n')}\n`);
   if (process.env.GITHUB_STEP_SUMMARY) {
-    const left = SYSTEMS.some((name) => String(outputs[name]) === 'true') ? '' : '\nWindows and the app on Linux are checked by the whole run of main, every four hours, and macOS before a release.\n';
+    const left = SYSTEMS.some((name) => String(outputs[name]) === 'true') ? '' : '\nThe Rust tests of Windows and of the app on Linux run in the whole run of main, every four hours, and those of macOS before a release.\n';
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Rust impact: ${outputs.mode}\n\n${outputs.reason}\n\nCrates: ${outputs.crates || '(none)'}\n${left}`);
   }
 }
