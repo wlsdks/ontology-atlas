@@ -88,10 +88,16 @@ afterEach(() => {
 });
 
 const pressed = (name: string) => native.invoke.mock.calls.filter(([command, sent]) => command === name && (sent as { ask: string }).ask === 'press').length;
+/** The counted list goes and that of the plan comes in. */
+const planned = async () => {
+  if (vi.isFakeTimers()) await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+  else await waitFor(() => expect(screen.getByTestId('computer-clean-up')).not.toHaveAttribute('data-state', 'measuring'));
+};
 const open = async () => {
   const monitor = monitorOf({ root: '/shop', worktrees: [MAIN, tree('done'), tree('more'), tree('large'), tree('small')] });
   render(<IntlProvider locale="en" messages={en}><CleanUpTab monitor={monitor} /></IntlProvider>);
   await act(async () => undefined);
+  if (says.disk !== answers.measuring) await planned();
 };
 const row = (id: string) => document.querySelector<HTMLElement>(`[data-worktree="${id}"]`)!;
 const rowThatGoes = (id: string) => screen.getAllByTestId('clean-up-row').find((each) => each.dataset.worktree === id);
@@ -239,6 +245,7 @@ it('names every other repository whose build cache goes, however many worktrees 
   says.plan = planOf();
   render(<IntlProvider locale="en" messages={en}><CleanUpTab monitor={monitorOf({ root: '/many', worktrees: caches.map(({ worktreeId }) => tree(worktreeId)) })} /></IntlProvider>);
   await act(async () => undefined);
+  await planned();
   expect(screen.getByTestId('clean-up-does')).not.toHaveTextContent('measured');
   expect(reads).toEqual([]);
   await act(async () => { fireEvent.click(screen.getByTestId('clean-up-measure')); });

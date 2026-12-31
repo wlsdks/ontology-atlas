@@ -3,11 +3,12 @@ import { useFormatter, useTranslations } from 'use-intl';
 
 import { useDataSourceMode, useLocalVaultState } from '@/entities/vault-session';
 import { OpenVaultCta } from '@/features/docs-vault-local';
-import type { NamedAgent, WorkYear } from '@/shared/contract/agent-harness';
+import type { DaysSoFar, NamedAgent, WorkYear } from '@/shared/contract/agent-harness';
 import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import { withSearch } from '@/shared/lib/navigation/app-address';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { useDelayedVisible } from '@/shared/lib/render-timing/use-presence';
 import { Button, buttonVariants, controlClass, PageHeaderBar } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 
@@ -17,9 +18,10 @@ import { localToday } from '../model/local-today';
 import { missingLinesOf } from '../model/missing-sources';
 import { useWorkYear } from '../model/use-work-year';
 import type { YearShown } from '../model/work-year-reads';
-import { Abilities, StillAbilities } from './Abilities';
+import { Abilities } from './Abilities';
 import { AgentNames } from './AgentNames';
 import { DayGrid } from './DayGrid';
+import { useYearArrival } from './use-year-arrival';
 
 /** As wide as the 53 weeks at their full size: 53 cells of 18 and the 52 gaps of 5 between them. */
 const COLUMN = 'mx-auto w-full max-w-[calc(1214px+2.5rem)] px-5 pt-9 pb-16 md:max-w-[calc(1214px+5rem)] md:px-10';
@@ -39,7 +41,7 @@ export function MyConstellationPage() {
     <main id="main" tabIndex={-1} data-testid="my-constellation-page" className="flex flex-1 flex-col">
       <PageHeaderBar title={t('title')} />
       <div className={COLUMN}>
-        {vaultPath ? <Year key={vaultPath} vaultPath={vaultPath} /> : mode === 'no-folder' ? <Said title={t('states.noFolder')} door={<OpenVaultCta testId="my-constellation-open-vault" />} /> : <StillYear />}
+        {vaultPath ? <Year key={vaultPath} vaultPath={vaultPath} /> : mode === 'no-folder' ? <Said title={t('states.noFolder')} door={<OpenVaultCta testId="my-constellation-open-vault" />} /> : <YearByDays vaultPath="" told={null} soFar={null} tryAgain={null} isOld={false} />}
       </div>
     </main>
   );
@@ -52,7 +54,7 @@ function Headline({ children, ...rest }: { children: ReactNode; id?: string }) {
 
 function Year({ vaultPath }: { vaultPath: string }) {
   const t = useTranslations('myConstellation');
-  const { year, failure, isReading, readAgain } = useWorkYear(vaultPath);
+  const { year, failure, isReading, soFar, readAgain } = useWorkYear(vaultPath);
   const readOn = useReadOn();
   const grid = useMemo(() => year && dayGridOf(year), [year]);
   const box = useRef<HTMLDivElement | null>(null);
@@ -75,10 +77,10 @@ function Year({ vaultPath }: { vaultPath: string }) {
   return (
     <div ref={box}>
       <p role="status" data-testid="my-constellation-status" className="sr-only">{said}</p>
-      {year ? (
-        <ToldYear vaultPath={vaultPath} year={year} grid={grid!} tryAgain={tryAgain} isOld={failure !== null} />
-      ) : !failure || isReading ? (
-        <StillYear />
+      {year && grid!.recorded === 0 ? (
+        <NoDay year={year} title={headlineOf(t, year, grid!)} missing={<Missing year={year} tryAgain={tryAgain} isOld={failure !== null} />} />
+      ) : year || !failure || isReading ? (
+        <YearByDays vaultPath={vaultPath} told={year && { year, grid: grid! }} soFar={soFar} tryAgain={tryAgain} isOld={failure !== null} />
       ) : (
         <Said title={t('states.failed')} body={<p className={cn(QUIET, 'mt-2')}>{t(`states.failure.${reasonOf(failure)}`)}</p>} door={tryAgain} />
       )}
@@ -97,7 +99,7 @@ function useReadOn() {
 const isUncounted = ({ weeks }: WorkYear) => weeks.every(({ commits, sessions }) => commits === null && sessions === null);
 
 const headlineOf = (t: ReturnType<typeof useTranslations<'myConstellation'>>, year: WorkYear, { recorded }: Grid) =>
-  recorded > 0 ? t('days', { count: recorded }) : t(isUncounted(year) ? 'states.noneCounted' : 'states.noRecord');
+  recorded > 0 ? t.markup('days', { count: recorded, n: (figure) => figure }) : t(isUncounted(year) ? 'states.noneCounted' : 'states.noRecord');
 
 function TryAgain({ isReading, onPress }: { isReading: boolean; onPress: () => void }) {
   const t = useTranslations('myConstellation.states');
@@ -116,56 +118,56 @@ function Said({ title, body, door, children }: { title: string; body?: ReactNode
   );
 }
 
-/** The page's shapes stand still where the year will. */
-function StillYear() {
+/** Shorter than this the shapes alone wait; past it they say what for. */
+const SAYS_SO_AFTER_MS = 1_000;
+
+/** A year without a day to draw. */
+function NoDay({ year, title, missing }: { year: WorkYear; title: string; missing: ReactNode }) {
   const t = useTranslations('myConstellation.states');
-  const grid = useMemo(() => dayGridOf({ lastDate: localToday(), days: [] }), []);
-  return (
-    <div data-testid="my-constellation-reading" aria-busy>
-      <Headline>
-        {t('reading')}
-        <span className={cn(QUIET, 'ml-3 font-normal tracking-normal')}>{t('readingBody')}</span>
-      </Headline>
-      <div className="mt-2.5"><DayGrid grid={grid} isStill /></div>
-      <div className="mt-9"><StillAbilities /></div>
-    </div>
+  const work = (variant: 'primary' | 'outline') => <Link {...DESTINATION_ADDRESS.workStatus} className={cn(buttonVariants({ variant, size: 'sm' }))}>{t('openWork')}</Link>;
+  return isUncounted(year) ? (
+    <Said title={title} body={<div className="mt-3">{missing}</div>} door={work('outline')}>
+      <Counted year={year} className="mt-12" />
+    </Said>
+  ) : (
+    <Said title={title} body={<Counted year={year} className="mt-2" />} door={work('primary')}>
+      <div className="mt-12">{missing}</div>
+    </Said>
   );
 }
 
-function ToldYear({ vaultPath, year, grid, tryAgain, isOld }: { vaultPath: string; year: WorkYear; grid: Grid; tryAgain: ReactNode; isOld: boolean }) {
+/** The days stand in one grid from the first moment, so that each lights up where it stays; what needs the whole year comes under them. */
+function YearByDays({ vaultPath, told, soFar, tryAgain, isOld }: { vaultPath: string; told: { year: WorkYear; grid: Grid } | null; soFar: DaysSoFar | null; tryAgain: ReactNode; isOld: boolean }) {
   const t = useTranslations('myConstellation');
-  const abilities = useMemo(() => abilitiesOf(year), [year]);
+  const isLong = useDelayedVisible(told === null, SAYS_SO_AFTER_MS);
+  const gridSoFar = useMemo(() => dayGridOf(soFar ?? { lastDate: localToday(), days: [] }), [soFar]);
+  const grid = told?.grid ?? gridSoFar;
+  const areDaysKnown = told !== null || (soFar?.areAllKnown ?? false);
+  const abilities = useMemo(() => told && abilitiesOf(told.year), [told]);
   const [picked, setPicked] = useState<NamedAgent | null>(null);
+  const isArriving = useYearArrival(vaultPath, told !== null);
+  const part = isArriving ? 'motion-year-part' : undefined;
   const chosen = grid.agents.length > 1 && grid.agents.some(({ agent }) => agent === picked) ? picked : null;
-  const title = headlineOf(t, year, grid);
-  const missing = <Missing year={year} tryAgain={tryAgain} isOld={isOld} />;
-  const work = (variant: 'primary' | 'outline') => <Link {...DESTINATION_ADDRESS.workStatus} className={cn(buttonVariants({ variant, size: 'sm' }))}>{t('states.openWork')}</Link>;
-  if (grid.recorded === 0) {
-    return isUncounted(year) ? (
-      <Said title={title} body={<div className="mt-3">{missing}</div>} door={work('outline')}>
-        <Counted year={year} className="mt-12" />
-      </Said>
-    ) : (
-      <Said title={title} body={<Counted year={year} className="mt-2" />} door={work('primary')}>
-        <div className="mt-12">{missing}</div>
-      </Said>
-    );
-  }
   return (
-    <>
+    <div data-testid={told ? undefined : 'my-constellation-reading'} aria-busy={told === null}>
       <section aria-labelledby="days-with-agents">
         <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-6 gap-y-2">
-          <Headline id="days-with-agents">{title}</Headline>
-          {grid.agents.length > 1 ? <AgentNames agents={grid.agents} chosen={chosen} onChoose={setPicked} /> : null}
+          <Headline id="days-with-agents">
+            {areDaysKnown && grid.recorded > 0 ? t.rich('days', { count: grid.recorded, n: (figure) => <span className={part}>{figure}</span> }) : t('states.heading')}
+            {isLong && !areDaysKnown ? <span className={cn(QUIET, 'motion-year-part ml-3 font-normal tracking-normal')}>{t('states.reading')}</span> : null}
+          </Headline>
+          {areDaysKnown && grid.agents.length > 1 ? <div className={part}><AgentNames agents={grid.agents} chosen={chosen} onChoose={setPicked} /></div> : null}
         </div>
-        <div className="mt-2.5"><DayGrid grid={grid} chosen={chosen} arrivesFor={vaultPath} /></div>
+        <div className="mt-2.5"><DayGrid grid={grid} isRead={told !== null} areDaysKnown={areDaysKnown} chosen={chosen} isArriving={isArriving} /></div>
       </section>
-      <div className="mt-9"><Abilities abilities={abilities} /></div>
-      <div className="mt-12 flex flex-col gap-1">
-        {missing}
-        <Counted year={year} />
-      </div>
-    </>
+      <div className="mt-9"><Abilities abilities={abilities} isArriving={isArriving} /></div>
+      {told ? (
+        <div className={cn('mt-12 flex flex-col gap-1', part)}>
+          <Missing year={told.year} tryAgain={tryAgain} isOld={isOld} />
+          <Counted year={told.year} />
+        </div>
+      ) : null}
+    </div>
   );
 }
 

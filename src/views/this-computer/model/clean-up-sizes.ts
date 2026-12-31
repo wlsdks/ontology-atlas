@@ -28,6 +28,16 @@ export function barScaleOf({ merged, cache, kept, others }: CleanUpRows, laneWid
   return largest > 0 ? Math.max(0, laneWidth - AMOUNT) / largest : 0;
 }
 
+const HALF_LANE_BYTES = 64_000_000_000;
+
+/**
+ * Pixels a byte for a row that is still counted. The largest row is not known yet, so each bar only nears the end of
+ * its lane: it gets longer with every byte, however many come, and no other bar changes with it.
+ */
+export function countingScaleOf({ parts }: Pick<CleanUpRow, 'parts'>, laneWidth: number): number {
+  return Math.max(0, laneWidth - AMOUNT) / (HALF_LANE_BYTES + (parts ? heldOf(parts) : 0));
+}
+
 export type PartName = 'cache' | 'stayingCache' | 'nodeModules' | 'rest';
 
 /** The parts that a row draws, each with its width in px; one alone where the row `goesWhole`. */

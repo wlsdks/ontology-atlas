@@ -15,6 +15,7 @@ use granted_vault::{
 use crate::harness_improve::runtime::past::{Past, PastGap};
 use calendar::Calendar;
 use named_agent::NamedAgent;
+use so_far::DaysSoFar;
 use tally::Tally;
 
 pub(crate) mod calendar;
@@ -22,6 +23,7 @@ mod code_part;
 mod history;
 mod named_agent;
 mod person;
+pub(crate) mod so_far;
 mod standing;
 mod tally;
 #[cfg(test)]
@@ -58,7 +60,7 @@ pub(crate) struct WorkYear {
 }
 
 #[wire(output)]
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct WorkDay {
     date: String,
     /// Commits, merges aside, that name an agent as co-author and whose author, read through the
@@ -73,7 +75,7 @@ pub(crate) struct WorkDay {
 }
 
 #[wire(output)]
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct DayAgent {
     agent: NamedAgent,
     /// Never zero.
@@ -190,23 +192,31 @@ impl From<PastGap> for SessionGap {
 }
 
 /// The year of the code `vault` stands for: its connected folders, or what lies around it. A history
-/// that takes too long is left out, and the sessions are told all the same.
+/// that takes too long is left out, and the sessions are told all the same. `tell` hears the days as
+/// they are met, the newest first.
 pub(crate) fn work_year(
     vault: &GrantedVault,
     past_of: impl Fn(&Path) -> Past,
     calendar: &Calendar,
     budget: &Budget,
+    tell: &dyn Fn(DaysSoFar),
 ) -> Result<WorkYear, Late> {
     let mut tally = Tally::default();
     let histories = budget.share(HISTORY_MOST);
     let mut read = Vec::new();
-    for folder in code_folders(vault) {
+    let folders = code_folders(vault);
+    let last = folders.len().saturating_sub(1);
+    for (index, folder) in folders.into_iter().enumerate() {
         let Some(folder) = folder else {
             tally.miss_commits(CommitGap::CodeUnreached);
             tally.miss_sessions(SessionGap::CodeUnreached);
             continue;
         };
         tally.add_past(past_of(&folder));
+        let days = tally.days_so_far(calendar);
+        let tell_days = |own: &[history::DayCommits], is_log_read: bool| {
+            tell(days.with(own, calendar, is_log_read && index == last));
+        };
         let history = repository_of(&folder).and_then(|root| {
             // Two worktrees of one repository share its history.
             let common = common_dir(&root).unwrap_or_else(|| root.clone());
@@ -215,7 +225,7 @@ pub(crate) fn work_year(
             }
             read.push(common);
             let map = folder_in(&root, vault);
-            history::history(&root, map.as_deref(), calendar, &histories).map(Some)
+            history::history(&root, map.as_deref(), calendar, &histories, &tell_days).map(Some)
         });
         match history {
             Ok(Some(history)) => tally.add_history(history, calendar),

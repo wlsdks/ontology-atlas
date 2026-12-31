@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import type { Acts } from "../../src/shared/lib/atlas-client/call";
 
-import { CACHE_ONLY, MUCH, openCleanUp, OTHERS } from "./computer-clean-up-fixture";
+import { CACHE_ONLY, countedOf, diskOf, KEPT_ONLY, MUCH, openCleanUp, OTHERS } from "./computer-clean-up-fixture";
 import { bridgeCalls, failOnConsoleNoise, sentTo } from "./work-status-bridge";
 
 /** Clean up, a view of This computer: one press removes what is merged, then clears the build cache. */
@@ -102,3 +102,99 @@ test("an arrow never sets the rule that clears by itself, and one picked is kept
   const asked = (await sentTo(page, "build_output_rule_set")) as { ask: string; input?: { amount: string | null } }[];
   expect(asked.filter(({ ask }) => ask === "offer").map(({ input }) => input?.amount)).toEqual(["gb200", null]);
 });
+
+test("each bar grows as its folder is counted, while the names and the rule stand still", async ({ page }) => {
+  await openCleanUp(page, KEPT_ONLY, { isRead: false });
+  const rows = page.getByTestId("clean-up-kept");
+  await expect(rows).toHaveCount(KEPT_ONLY.length);
+  await expect(page.getByTestId("clean-up-bar")).toHaveCount(0);
+  const answer = (next: unknown) => page.evaluate((disk) => (window as unknown as { __workStatusBuildOutput: (next: unknown) => void }).__workStatusBuildOutput(disk), next);
+  const placesOf = () => page.evaluate(() => {
+    const placeOf = (of: Element) => { const { left, top } = of.getBoundingClientRect(); return [Math.round(left), Math.round(top)]; };
+    return [...document.querySelectorAll('[data-testid="clean-up-kept"]')].map((row) => [(row as HTMLElement).dataset.worktree, ...placeOf(row.children[1]!)]);
+  });
+  const before = await placesOf();
+  const longest = () => page.locator('[data-worktree="feat-search"] [data-testid="clean-up-bar"] > span').first().evaluate((bar) => bar.getBoundingClientRect().width);
+
+  await answer(countedOf(KEPT_ONLY, 0.4));
+  await expect(page.locator('[data-worktree="feat-search"] [data-testid="clean-up-bar"]')).toBeVisible();
+  await expect(rows.filter({ hasText: "GB" }), "no amount while a bar still grows").toHaveCount(0);
+  await expect.poll(longest).toBeGreaterThan(20);
+  const first = await longest();
+  await answer(countedOf(KEPT_ONLY, 1));
+  await expect.poll(longest).toBeGreaterThan(first);
+  await expect(page.locator('[data-worktree="feat-search"]')).toContainText("47 GB");
+  expect(await placesOf()).toEqual(before);
+
+  await answer(diskOf(KEPT_ONLY));
+  await expect(page.getByTestId("computer-clean-up")).toHaveAttribute("data-state", "nothing");
+});
+
+test("where the plan moves no row the counted list stays, and only its words change", async ({ page }) => {
+  const alike = KEPT_ONLY.slice(0, 1);
+  await openCleanUp(page, alike, { isRead: false });
+  const row = page.getByTestId("clean-up-kept");
+  await expect(row).toHaveCount(1);
+  await row.evaluate((element) => { (element as HTMLElement & { stood?: boolean }).stood = true; });
+  await page.evaluate((disk) => (window as unknown as { __workStatusBuildOutput: (next: unknown) => void }).__workStatusBuildOutput(disk), diskOf(alike));
+  await expect(page.getByTestId("computer-clean-up")).toHaveAttribute("data-state", "nothing");
+  expect(await row.evaluate((element) => (element as HTMLElement & { stood?: boolean }).stood)).toBe(true);
+});
+
+test("a press on Clean up leaves the list it stands in, also where the plan moved no row", async ({ page }) => {
+  const alike = KEPT_ONLY.slice(0, 1);
+  await openCleanUp(page, alike, { isRead: false, cleanUp: { others: OTHERS } });
+  await page.evaluate((disk) => (window as unknown as { __workStatusBuildOutput: (next: unknown) => void }).__workStatusBuildOutput(disk), diskOf(alike));
+  await page.getByTestId("clean-up-measure").click();
+  const row = page.getByTestId("clean-up-kept");
+  await row.evaluate((element) => { (element as HTMLElement & { stood?: boolean }).stood = true; });
+  await page.getByTestId("clean-up-press").click();
+  await expect(page.getByTestId("computer-clean-up")).toHaveAttribute("data-state", "ended");
+  expect(await row.evaluate((element) => (element as HTMLElement & { stood?: boolean }).stood)).toBe(true);
+});
+
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test(`the plan takes the counted list's place with no row travelling and nothing gone from sight, motion ${reducedMotion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion });
+    await openCleanUp(page, MUCH, { isRead: false });
+    await expect(page.getByTestId("clean-up-kept").first()).toBeVisible();
+    const seen = page.evaluate(() => new Promise<{ moved: string[]; faintest: number; ruleFaintest: number; whyFaintest: number; shortest: number | null }>((resolve) => {
+      const moved = new Set<string>();
+      let [faintest, ruleFaintest, whyFaintest, quietFrames] = [1, 1, 1, 0];
+      let shortest: number | null = null;
+      const seenAt = (part: Element | null | undefined) => {
+        let opacity = part ? 1 : 0;
+        for (let at = part; at; at = at.parentElement) opacity *= Number(getComputedStyle(at).opacity);
+        return opacity;
+      };
+      const tick = () => {
+        for (const row of document.querySelectorAll<HTMLElement>("[data-worktree]")) {
+          const { transform } = getComputedStyle(row);
+          if (transform !== "none" && !new DOMMatrix(transform).isIdentity) moved.add(row.dataset.worktree!);
+        }
+        const going = document.querySelector('[data-testid="clean-up-row"]');
+        const opacity = seenAt((going ?? document.querySelector('[data-testid="clean-up-kept"]'))?.closest("ul"));
+        // Why a row goes stood in the counted list already.
+        const why = [...document.querySelectorAll('[data-worktree="feat-checkout"] span')].find((part) => part.childElementCount === 0 && part.textContent!.startsWith("Merged"));
+        if (going) whyFaintest = Math.min(whyFaintest, seenAt(why));
+        // How far the longest bar had grown as the plan came.
+        if (going === null) shortest = Math.max(...[...document.querySelectorAll('[data-testid="clean-up-bar"] > span')].map((bar) => bar.getBoundingClientRect().width));
+        faintest = Math.min(faintest, opacity);
+        ruleFaintest = Math.min(ruleFaintest, seenAt(document.querySelector('[data-testid="monitor-disk-rule"]')));
+        quietFrames = going && opacity === 1 ? quietFrames + 1 : 0;
+        if (quietFrames > 20) resolve({ moved: [...moved], faintest, ruleFaintest, whyFaintest, shortest });
+        else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }));
+    await page.evaluate((disk) => (window as unknown as { __workStatusBuildOutput: (next: unknown) => void }).__workStatusBuildOutput(disk), diskOf(MUCH));
+    const { moved, faintest, ruleFaintest, whyFaintest, shortest } = await seen;
+    expect(moved).toEqual([]);
+    expect(faintest).toBeGreaterThanOrEqual(0.3);
+    expect(whyFaintest, "a reason that stood went from sight").toBeGreaterThanOrEqual(0.3);
+    expect(ruleFaintest, "the card of the rule went from sight").toBe(1);
+    if (reducedMotion === "reduce") return;
+    const final = await page.getByTestId("clean-up-bar").evaluateAll((bars) => Math.max(...bars.map((bar) => bar.firstElementChild!.getBoundingClientRect().width)));
+    expect(Math.abs(final - shortest!), "the bars were still on their way").toBeLessThan(final * 0.05);
+  });
+}

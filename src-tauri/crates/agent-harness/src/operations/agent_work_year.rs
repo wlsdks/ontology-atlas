@@ -49,6 +49,8 @@ impl Fetches<AgentWorkYear> for Reads {
         let improve = installed();
         let past_of = |folder: &Path| Past::of(improve.as_deref(), folder);
         let calendar = Calendar::at(OffsetDateTime::now_utc(), input.zone.as_slice());
-        Ok(work_year(&vault, past_of, &calendar, budget)?)
+        let under_way = self.years_under_way.begin(&vault);
+        let tell = |days| under_way.tell(days);
+        Ok(work_year(&vault, past_of, &calendar, budget, &tell)?)
     }
 }

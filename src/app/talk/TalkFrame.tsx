@@ -1,7 +1,8 @@
-import { useContext, useEffect, useSyncExternalStore } from 'react';
+import { useContext, useEffect, useState, useSyncExternalStore } from 'react';
 import { useLocale } from 'use-intl';
 
 import type { AppLocale } from '@/i18n/locales';
+import { useMapNavigationPending } from '@/shared/lib/navigation/map-navigation-pending';
 import { ErrorBoundary } from '@/shared/ui/fallbacks/error-boundary';
 import { TalkContext, type AppTalk } from '@/widgets/agent-talk-panel';
 
@@ -19,7 +20,9 @@ export function TalkFrame() {
 
 function OfferedTalk({ folder, screens }: AppTalk) {
   const view = useSyncExternalStore(screens.subscribe, screens.read, nothing);
-  const isOnShow = useSyncExternalStore(screens.subscribe, screens.isOnShow, no);
+  const isOffered = useSyncExternalStore(screens.subscribe, screens.isOnShow, no);
+  const isHeld = useIsHeldForTheMap(isOffered);
+  const isOnShow = isOffered || isHeld;
   const isHere = view !== null && view.offer.folder === folder;
   const isOpen = isHere && isOnShow && view.offer.isPanelOpen;
   const { piece, failure, retry } = useTalkPiece({ hasPlace: isHere && isOnShow, isOpen, locale: useLocale() as AppLocale });
@@ -36,4 +39,12 @@ function OfferedTalk({ folder, screens }: AppTalk) {
     );
   }
   return failure && isOpen ? <TalkNotDrawn error={failure} onRetry={retry} /> : null;
+}
+
+/** Whether the talk that stood beside the last screen still does: the map offers it a place only once its own code is here. */
+function useIsHeldForTheMap(isOffered: boolean): boolean {
+  const press = useMapNavigationPending()?.id ?? null;
+  const [seen, setSeen] = useState({ press, stoodThen: isOffered });
+  if (seen.press !== press) setSeen({ press, stoodThen: isOffered });
+  return press !== null && seen.press === press && seen.stoodThen;
 }

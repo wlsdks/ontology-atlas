@@ -7,6 +7,7 @@ use atlas_contract::{Count, Millis, Moment};
 use super::calendar::Calendar;
 use super::history::{DayCommits, History};
 use super::named_agent::NamedAgent;
+use super::so_far::DaysSoFar;
 use super::{
     CommitGap, CommitWeek, DAYS, DayAgent, ProjectWeek, SessionGap, SessionWeek, WEEKS, WorkDay,
     WorkWeek, WorkYear,
@@ -131,6 +132,18 @@ impl Tally {
         }
     }
 
+    /// What the days hold before the next history.
+    pub(super) fn days_so_far(&self, calendar: &Calendar) -> DaySumsSoFar {
+        let mut days = self.days.clone();
+        for session in self.sessions.values().filter(|session| session.has_main) {
+            let ago = calendar.days_ago(seconds(session.began_at_ms));
+            if let Some(day) = ago.and_then(|ago| days.get_mut(ago)) {
+                day.sessions += 1;
+            }
+        }
+        DaySumsSoFar(days)
+    }
+
     fn add_sessions(&mut self, calendar: &Calendar) {
         for session in std::mem::take(&mut self.sessions).values() {
             self.oldest_session_ms = earlier(self.oldest_session_ms, Some(session.began_at_ms));
@@ -154,20 +167,11 @@ impl Tally {
 
     pub(super) fn told(mut self, calendar: &Calendar) -> WorkYear {
         self.add_sessions(calendar);
-        let days = self.days.iter().enumerate().rev();
-        let days = days
-            .filter(|(_, sums)| sums.commits.all + sums.sessions > 0)
-            .map(|(ago, sums)| WorkDay {
-                date: calendar.date(ago),
-                commits: Count::of(sums.commits.all),
-                agents: agents_of(&sums.commits),
-                sessions: Count::of(sums.sessions),
-            });
         let weeks = (0..WEEKS).rev().map(|week| self.week(week, calendar));
         WorkYear {
             first_date: calendar.date(calendar.day_count() - 1),
             last_date: calendar.date(0),
-            days: days.collect(),
+            days: recorded(&self.days, calendar),
             weeks: weeks.collect(),
             sessions_from_date: self
                 .oldest_session_ms
@@ -210,6 +214,41 @@ impl Tally {
                 }),
         }
     }
+}
+
+/// The days as they stood when a history began to be read.
+pub(super) struct DaySumsSoFar(Vec<DaySums>);
+
+impl DaySumsSoFar {
+    pub(super) fn with(
+        &self,
+        own: &[DayCommits],
+        calendar: &Calendar,
+        are_all_known: bool,
+    ) -> DaysSoFar {
+        let mut days = self.0.clone();
+        for (day, commits) in days.iter_mut().zip(own) {
+            day.commits += commits;
+        }
+        DaysSoFar {
+            last_date: calendar.date(0),
+            days: recorded(&days, calendar),
+            are_all_known,
+        }
+    }
+}
+
+/// The days with a commit or a session, oldest first.
+fn recorded(days: &[DaySums], calendar: &Calendar) -> Vec<WorkDay> {
+    let days = days.iter().enumerate().rev();
+    days.filter(|(_, sums)| sums.commits.all + sums.sessions > 0)
+        .map(|(ago, sums)| WorkDay {
+            date: calendar.date(ago),
+            commits: Count::of(sums.commits.all),
+            agents: agents_of(&sums.commits),
+            sessions: Count::of(sums.sessions),
+        })
+        .collect()
 }
 
 impl SessionSums {

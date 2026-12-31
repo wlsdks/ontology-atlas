@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 import { FolderGit2, RefreshCw } from 'lucide-react';
 
@@ -24,8 +24,22 @@ import type { UnusableFolder } from './work/WorkScreen';
 const subscribe = () => () => {};
 const serverSnapshot = () => false;
 const MAIN_CLASS = 'flex min-h-full flex-col bg-[color:var(--color-canvas)] text-[color:var(--color-text-primary)]';
-/** Loaded when it is first shown, since it brings the terminal with it. */
-const WorkScreen = lazy(() => import('./work/WorkScreen'));
+type WorkScreenPart = typeof import('./work/WorkScreen');
+
+let hereAlready: WorkScreenPart['default'] | null = null;
+/** It brings the terminal with it, so the route loads it apart, before the page takes the last screen's place. */
+export const loadWorkScreen = (): Promise<WorkScreenPart> =>
+  import('./work/WorkScreen').then((part) => {
+    hereAlready = part.default;
+    return part;
+  });
+const WorkScreenToCome = lazy(loadWorkScreen);
+
+/** Drawn at once where it is here: a lazy one shows its fallback for a frame even then. */
+function WorkScreen(props: ComponentProps<WorkScreenPart['default']>) {
+  const [Screen] = useState(() => hereAlready ?? WorkScreenToCome);
+  return <Suspense fallback={<RouteLoadingFallback />}><Screen {...props} /></Suspense>;
+}
 
 /** Work: the tasks and agents of the chosen repository, and what this computer does under them, beside one list. */
 export function WorkStatusPage({ search }: { search: MonitorSearch }) {
@@ -153,7 +167,7 @@ function StartedTasks({ unusable, showsWork, isWhereArrived, onChooseFolder, ...
   const isComputerShown = isGranted && isComputerOpen;
   const monitor = useMonitor({ ...read, snapshot: null, codeFolder: null, isUsable: false, computerRoot: isComputerShown ? read.root : null });
   if (!showsWork) return <>{unusable.withoutTasks}<ComputerPanel monitor={monitor} onChooseFolder={isGranted ? undefined : onChooseFolder} /></>;
-  return <Suspense fallback={<RouteLoadingFallback />}><WorkScreen monitor={monitor} notice={null} onChooseFolder={onChooseFolder} unusable={unusable} isWhereArrived={isWhereArrived} /></Suspense>;
+  return <WorkScreen monitor={monitor} notice={null} onChooseFolder={onChooseFolder} unusable={unusable} isWhereArrived={isWhereArrived} />;
 }
 
 /** How old the board is, said while later reads of it are late or come without the processes. */
@@ -183,8 +197,6 @@ function MonitorScreen({ comparedRoot, ticketsOf, isInGit, readAtMs, isStopped, 
     </div>
   ) : null;
   return (
-    <Suspense fallback={<RouteLoadingFallback />}>
-      <WorkScreen monitor={monitor} notice={notice} conflicts={conflicts} readsLine={sessionListLine(monitor.sessionList, isStopped || monitor.processesUnread === 'stopped')} onChooseFolder={onChooseFolder} isWhereArrived={isWhereArrived} ticketsOf={ticketsOf} isInGit={isInGit} />
-    </Suspense>
+    <WorkScreen monitor={monitor} notice={notice} conflicts={conflicts} readsLine={sessionListLine(monitor.sessionList, isStopped || monitor.processesUnread === 'stopped')} onChooseFolder={onChooseFolder} isWhereArrived={isWhereArrived} ticketsOf={ticketsOf} isInGit={isInGit} />
   );
 }

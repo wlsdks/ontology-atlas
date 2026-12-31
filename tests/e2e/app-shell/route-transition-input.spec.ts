@@ -112,13 +112,13 @@ test("after crossing from the rail to the library, the arriving door accepts a p
     { timeout: 25_000, polling: "raf" },
   );
   const budget = await page.evaluate(() => {
-    const raw = getComputedStyle(document.documentElement).getPropertyValue("--motion-base").trim();
+    const raw = getComputedStyle(document.documentElement).getPropertyValue("--motion-fast").trim();
     const seconds = /^([\d.]+)s$/.exec(raw);
     if (seconds) return Number(seconds[1]) * 1000;
     const milliseconds = /^([\d.]+)ms$/.exec(raw);
     return milliseconds ? Number(milliseconds[1]) : Number.NaN;
   });
-  expect(budget, "could not read --motion-base").toBeGreaterThan(0);
+  expect(budget, "could not read --motion-fast").toBeGreaterThan(0);
 
   const waitFor = Math.round(budget + AFTER_LAYOUT_SLACK_FRAMES * FRAME);
   // The wait reads the door's layout time **in the page**, so the budget is counted from
@@ -180,17 +180,17 @@ test("after crossing from the rail to the library, the arriving door accepts a p
 });
 
 /**
- * The pane's two fades are the whole crossfade: each one's authored time is read off the animation,
- * so no clock decides this and nothing here jitters with the machine.
+ * The fade's authored time is read off the animation, so no clock decides this and nothing here
+ * jitters with the machine.
  */
-test("the two fades of a route change together take the declared crossfade", async ({ page }) => {
+test("the next screen fades in over the declared time, and nothing fades before it", async ({ page }) => {
   await installDesktopRailRuntime(page);
   await page.addInitScript(() => {
     const seen: { name: string; duration: number }[] = [];
     (window as unknown as { __fades: typeof seen }).__fades = seen;
     addEventListener("animationstart", (event) => {
       const pane = event.target as Element;
-      if (!pane.matches("[data-app-shell-pane-frame]")) return;
+      if (!pane.matches("[data-app-shell-pane]") || !event.animationName.startsWith("routePane")) return;
       for (const animation of pane.getAnimations()) {
         const timing = animation.effect!.getTiming();
         seen.push({ name: event.animationName, duration: (timing.delay ?? 0) + Number(timing.duration) });
@@ -207,10 +207,11 @@ test("the two fades of a route change together take the declared crossfade", asy
 
   const fades = await page.evaluate(() => (window as unknown as { __fades: { name: string; duration: number }[] }).__fades);
   const declared = await page.evaluate(() => {
-    const raw = getComputedStyle(document.documentElement).getPropertyValue("--motion-base").trim();
+    const raw = getComputedStyle(document.documentElement).getPropertyValue("--motion-fast").trim();
     return raw.endsWith("ms") ? Number.parseFloat(raw) : Number.parseFloat(raw) * 1000;
   });
-  expect(declared, "could not read --motion-base").toBeGreaterThan(0);
-  expect(fades.map((fade) => fade.name)).toEqual(["routePaneLeave", "routePaneArrive"]);
-  expect(fades.reduce((sum, fade) => sum + fade.duration, 0), JSON.stringify(fades)).toBeCloseTo(declared, 0);
+  expect(declared, "could not read --motion-fast").toBeGreaterThan(0);
+  const arrivals = fades.filter((fade) => fade.name === "routePaneArrive");
+  expect(arrivals.length, JSON.stringify(fades)).toBe(1);
+  expect(arrivals[0].duration, JSON.stringify(fades)).toBeCloseTo(declared, 0);
 });

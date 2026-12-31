@@ -2,23 +2,10 @@ import { useTranslations } from 'use-intl';
 
 import { cn } from '@/shared/lib/cn';
 
-import { ABILITY_IDS, type Ability, type AbilityId } from '../model/abilities';
+import { type Ability, type AbilityId } from '../model/abilities';
 
 const HEAD = 'pb-2 text-label leading-label font-normal text-[color:var(--color-text-tertiary)]';
 const ROW = 'h-11 border-t border-[color:var(--color-divider)]';
-
-/** The rows' places alone, while the year is read. */
-export function StillRows() {
-  return (
-    <div aria-hidden className="pt-6">
-      {ABILITY_IDS.map((id) => (
-        <div key={id} className={cn(ROW, 'flex items-center')}>
-          <span className="h-2 w-2/5 rounded-full bg-[color:var(--color-overlay-2)]" />
-        </div>
-      ))}
-    </div>
-  );
-}
 
 /** An ability a row: what is counted, the first record and the best. */
 export function AbilityRows({ abilities, marked, onMark, figureOf, timesOf }: { abilities: readonly Ability[]; marked: AbilityId | null; onMark: (id: AbilityId | null) => void; figureOf: (id: AbilityId, value: number) => string; timesOf: (ability: Ability) => string }) {

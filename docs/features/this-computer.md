@@ -220,6 +220,13 @@ A row's bar has one ink for each part, the same in every group: white for all th
 that goes whole is white throughout, one tone each for `node_modules` and the rest, and quiet stripes for
 build cache that stays, because it is in use, was built within the hour, or could not be judged.
 
+While the sizes are counted every worktree stands in one list, its bar in one tone and longer, at an even pace, with all that is
+counted. Once all are counted a GB is as wide in every row, and each amount comes beside its bar as that stands. The names and the card of the automatic clear stand
+still meanwhile. The groups, the inks and the press come once both the sizes and the plan are known, and
+nothing that is still counted can be cleared. The plan waits for the bars to stand. Where it moves no row only the
+words change; else the grouped list takes the counted one's place and brightens from 0.3, as a screen does, so that
+no row travels through another. The card of the automatic clear never fades. A later visit draws each bar at the length it had.
+
 A worktree outside the repository goes by the same rule as one inside. One on the base's own line goes
 once unused for a day, and says so under its name with a branch that its
 folder does not name. A task started in Work always stays, and so does every worktree while one task there

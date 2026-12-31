@@ -9,7 +9,7 @@ export type DiskReads = 'space' | 'output' | 'worktrees';
 
 /**
  * The disk and what could be cleared. More than `space` as the screen opens, then `space` alone: each second
- * while it is measuring or clearing. A figure nobody asks after for 15 seconds is given up.
+ * while it is measuring or clearing, and more often while the worktrees are first counted. A figure nobody asks after for 15 seconds is given up.
  */
 export function readBuildOutput(repositoryPath: string, reads: DiskReads): Promise<Reply<BuildOutputRead | null>> {
   if (!isWorkStatusAvailable()) return Promise.resolve(NO_APP);

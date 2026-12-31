@@ -78,6 +78,8 @@ export function ReadingPanes({ name, scrollKey, isAway, head, groups, renderSect
   const isByHand = useRef(false);
   const hasLanded = useRef(false);
   const isRead = ids.length > 0;
+  // What comes after a wait brightens where it stands, the titles before what they name.
+  const [hasWaited] = useState(!isRead);
 
   const sectionOf = useCallback((id: string) => sectionsBox.current?.querySelector<HTMLElement>(`[data-section="${CSS.escape(id)}"]`), []);
   useLayoutEffect(() => {
@@ -160,9 +162,11 @@ export function ReadingPanes({ name, scrollKey, isAway, head, groups, renderSect
     <>
       <Area left="foldWide" right="fold" ref={keptTitles} data-testid="wiki-titles" className={cn('atlas-scroll-quiet overflow-y-auto pb-5 pr-3 pt-5', TWO_AREAS_PART, isAway && FOLDED_AWAY_WIDE, isReading && NOT_BOTH)}>
         <div className="pl-14 pr-2">{head}</div>
-        <nav aria-label={name}>
-          <RowList label={name} onWalk={(row) => row.dataset.id !== undefined && !isOneArea && read(row.dataset.id, false)}>{groups.map(group)}</RowList>
-        </nav>
+        {isRead ? (
+          <nav aria-label={name} className={cn(hasWaited && 'motion-swap-in')}>
+            <RowList label={name} onWalk={(row) => row.dataset.id !== undefined && !isOneArea && read(row.dataset.id, false)}>{groups.map(group)}</RowList>
+          </nav>
+        ) : null}
       </Area>
       <Area
         left="sheet"
@@ -185,16 +189,20 @@ export function ReadingPanes({ name, scrollKey, isAway, head, groups, renderSect
         </button>
         <div className="mx-auto w-full max-w-180 px-10 pb-10 pt-5 @max-fold/page:px-6 @max-fold/page:pt-2">
           {note}
-          {groups.flatMap((one, at) => shownOf(one).map(({ id }, place) => (
-            <section
-              key={id}
-              data-section={id}
-              className={at + place === 0 ? 'scroll-mt-5 @max-fold/page:scroll-mt-13' : 'mt-8 -scroll-mt-1 border-t border-[color:var(--color-divider)] pt-6 @max-fold/page:scroll-mt-10'}
-            >
-              {at > 0 && place === 0 ? <p className={cn('pb-3 text-body leading-body', HEADING)}>{one.heading}</p> : null}
-              {renderSection(id, focus.target(`heading ${id}`))}
-            </section>
-          )))}
+          {isRead ? (
+            <div className={cn(hasWaited && 'motion-swap-in [animation-delay:var(--motion-fast)]')}>
+              {groups.flatMap((one, at) => shownOf(one).map(({ id }, place) => (
+                <section
+                  key={id}
+                  data-section={id}
+                  className={at + place === 0 ? 'scroll-mt-5 @max-fold/page:scroll-mt-13' : 'mt-8 -scroll-mt-1 border-t border-[color:var(--color-divider)] pt-6 @max-fold/page:scroll-mt-10'}
+                >
+                  {at > 0 && place === 0 ? <p className={cn('pb-3 text-body leading-body', HEADING)}>{one.heading}</p> : null}
+                  {renderSection(id, focus.target(`heading ${id}`))}
+                </section>
+              )))}
+            </div>
+          ) : null}
           {foot}
         </div>
       </Area>
