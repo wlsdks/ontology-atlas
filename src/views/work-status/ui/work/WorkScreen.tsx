@@ -49,6 +49,7 @@ import { hiddenProjects } from './list/list-view';
 import { LostLines } from './LostLines';
 import { useResultMarks } from './head/ResultMarks';
 import { SizeOffer } from './head/SizeOffer';
+import { TaskTicket } from './head/TaskTicket';
 import { WaitingMark } from './head/WaitingMark';
 import { NewProjectDialog } from './new-project/NewProjectDialog';
 import { PanelButton } from './panels/PanelButton';
@@ -121,7 +122,7 @@ export interface UnusableFolder {
 }
 
 /** Work: the tasks started here, the chosen one's agent, and what came of it, with a panel on either side that folds. The worktrees open in the task's place, so the list is never left. */
-export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, onChooseFolder, unusable, isWhereArrived }: { monitor: Monitor; notice: ReactNode; /** Worktrees that change the same lines. */ conflicts?: number; /** What is said of the reads of sessions, beside their switches; none where no repository is read. */ readsLine?: SessionListLine; onChooseFolder: () => void; unusable?: UnusableFolder; /** The repository on show is the one to look in for what was pressed in the menu bar. */ isWhereArrived: boolean }) {
+export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, onChooseFolder, unusable, isWhereArrived, ticketsOf = null }: { /** The folder whose tickets the screen Tickets shows. */ ticketsOf?: string | null; monitor: Monitor; notice: ReactNode; /** Worktrees that change the same lines. */ conflicts?: number; /** What is said of the reads of sessions, beside their switches; none where no repository is read. */ readsLine?: SessionListLine; onChooseFolder: () => void; unusable?: UnusableFolder; /** The repository on show is the one to look in for what was pressed in the menu bar. */ isWhereArrived: boolean }) {
   const t = useTranslations('workStatus.startWork');
   const tool = useTranslations('workStatus.tool');
   const placeWords = usePlaceWords();
@@ -658,6 +659,7 @@ export default function WorkScreen({ monitor, notice, conflicts = 0, readsLine, 
           />
         ) : elsewhere ? <h2 title={elsewhere.name} className={cn(NAME_CLASS, 'flex items-center')}><span className="truncate">{elsewhere.name}</span></h2> : isNothingChosen && opensTerminal ? <ProjectTabs key={project} project={project} name={projectNameOf(project)} tabs={projectTabs} isLarge={isProjectLarge} web={web} startables={startables} idPrefix={TABS} /> : null}
         {task ? <span title={task.folder} data-testid="work-branch" className={cn('-ml-1 min-w-0 max-w-80 shrink-9 text-[color:var(--color-text-tertiary)]', GONE_UNDER_ITS_LEAST_WIDTH)}><span className="flex min-w-20 max-w-full items-center gap-1.5"><GitBranch aria-hidden size={13} className="flex-none" /><span className="truncate font-terminal text-code leading-code [font-variant-ligatures:none]">{task.branch}</span></span></span> : null}
+        {task ? <TaskTicket task={task} shown={ticketsOf} /> : null}
         {elsewhere?.agent.tool === 'atlas' ? <span className="flex-none text-body leading-body text-[color:var(--color-text-tertiary)]">{tool('atlas')}</span> : null}
         {task?.rules && !task.rules.refused ? <span data-testid="work-rules" title={task.terminals.some(runsAgent) ? ofRules('whileRuns', { number: task.rules.version }) : undefined} className="flex-none text-body leading-body tabular-nums text-[color:var(--color-text-tertiary)]">{ofRules('rules', { number: task.rules.version })}</span> : null}
         {longest && !place && waitsForPerson(longest.session) ? <WaitingMark name={projects ? `${projects.nameOf(longest.kind === 'task' ? longest.task.repository : placeOf(longest.session))} · ${nameOf(longest)}` : nameOf(longest)} session={longest.session} more={waiting.length - 1} nowMs={nowMs} onPress={() => open(longest)} /> : null}
