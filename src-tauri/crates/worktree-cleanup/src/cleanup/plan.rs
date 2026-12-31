@@ -467,33 +467,11 @@ impl Census {
         }
         // Asked at most once for one verdict: Git looks at every file of the worktree for it.
         let files_now = AskedOnce::new(Box::new(|| FilesNow::read(&item.worktree.as_ref()?.path)));
-        if self.on(Guard::Moved) && self.is_without_work(item) {
-            let is_put_back = self.is_put_back(item);
-            match &item.worktree {
-                None if is_put_back => return Verdict::Keep(KeptReason::PutBack),
-                None => return Verdict::Unlisted,
-                Some(target) if is_put_back => {
-                    return Verdict::Keep(self.without_work(
-                        target,
-                        &files_now,
-                        KeptReason::PutBack,
-                    ));
-                }
-                Some(target) if self.on(Guard::LastUse) && !is_unused(target, &files_now) => {
-                    return Verdict::Keep(self.without_work(
-                        target,
-                        &files_now,
-                        KeptReason::NoWork,
-                    ));
-                }
-                Some(target) if self.on(Guard::OnlyHere) => {
-                    if only_here::has_commits_only_here(self, item, target) {
-                        let reason = KeptReason::CommitsInLogOnly;
-                        return Verdict::Keep(self.without_work(target, &files_now, reason));
-                    }
-                }
-                Some(_) => {}
-            }
+        if self.on(Guard::Moved)
+            && self.is_without_work(item)
+            && let Some(verdict) = self.kept_without_work(item, &files_now)
+        {
+            return verdict;
         }
         let mut ignored = Ignored::default();
         if let (Some(target), Some(entry)) = (&item.worktree, entry) {
@@ -553,6 +531,28 @@ impl Census {
             }
         }
         Verdict::Remove(ignored)
+    }
+
+    /// Why one without work of its own stays, or nothing when only the checks of every other item are left.
+    fn kept_without_work(&self, item: &Item, files_now: &AskedOnce<'_>) -> Option<Verdict> {
+        let is_put_back = self.is_put_back(item);
+        let Some(target) = &item.worktree else {
+            return Some(if is_put_back {
+                Verdict::Keep(KeptReason::PutBack)
+            } else {
+                Verdict::Unlisted
+            });
+        };
+        let reason = if is_put_back {
+            KeptReason::PutBack
+        } else if self.on(Guard::LastUse) && !is_unused(target, files_now) {
+            KeptReason::NoWork
+        } else if self.on(Guard::OnlyHere) && only_here::has_commits_only_here(self, item, target) {
+            KeptReason::CommitsInLogOnly
+        } else {
+            return None;
+        };
+        Some(Verdict::Keep(self.without_work(target, files_now, reason)))
     }
 
     fn is_in_operation(&self, item: &Item) -> bool {
