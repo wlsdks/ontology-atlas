@@ -1,4 +1,4 @@
-import { isSettled, type RecheckEdit, type RecheckReadingOfAgent } from '@/features/library-rounds';
+import { isSettled, isShownWhole, type RecheckEdit, type RecheckReadingOfAgent } from '@/features/library-rounds';
 import type { CitedCode } from '@/shared/contract/document-recheck';
 import type { RecheckRow } from './recheck';
 import { rowKey, type RecheckTriage } from './recheck-triage';
@@ -84,8 +84,11 @@ function agentHeapOf(row: RecheckRow, reading: RecheckReadingOfAgent | null, lea
 /** What an agent found wrong or could not tell of the question; one it called right and that is asked again has nothing to say. */
 export const findingOf = ({ reading }: Question) => (reading && reading.concept.outcome !== 'accurate' ? reading.concept : null);
 
-/** What an agent would write in the question's document; none where it found no words to change. */
-export const editsOf = ({ reading }: Question): readonly RecheckEdit[] => (reading?.concept.outcome === 'outdated' ? reading.concept.edits ?? [] : []);
+/** What an agent would write in the question's document; none where it found no words to change, or where a person could not see all of them. */
+export function editsOf({ reading }: Question): readonly RecheckEdit[] {
+  const edits = reading?.concept.outcome === 'outdated' ? reading.concept.edits ?? [] : [];
+  return edits.every(isShownWhole) ? edits : [];
+}
 
 function heapOf(row: RecheckRow, onlyTidied: boolean, count: CitedCount | null): HeapName {
   if (row.reason !== 'stale') return 'decide';

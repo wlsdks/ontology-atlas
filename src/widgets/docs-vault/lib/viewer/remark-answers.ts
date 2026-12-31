@@ -12,7 +12,7 @@ export interface DocumentAnswerMarks {
   cited?: readonly string[];
   /** Words of the document as they stand in its file, each drawn with what would take their place. */
   edits?: readonly DrawnEdit[];
-  /** Words an agent named, whose paragraph is marked as `cited` ones are. */
+  /** Words an agent copied out, a bullet's mark too, whose paragraph is marked as `cited` ones are. */
   named?: string;
 }
 
@@ -56,7 +56,7 @@ function withoutStamp(nodes: readonly MarkdownNode[], stamp: string): MarkdownNo
  */
 export function remarkAnswers({ question, settled = new Map(), cited = [], edits = [], named }: DocumentAnswerMarks) {
   const line = question ? plain(question.statement) : null;
-  const namedWords = named ? plain(named.replace(/…$/, '')) : null;
+  const namedWords = named ? plain(named.replace(/^\s*(?:[-+*]|\d+[.)])\s+/, '').replace(/…$/, '')) : null;
   let source = '';
   const placed = new Set<DrawnEdit>();
   const drawn = (block: MarkdownNode, isInItem = false): MarkdownNode[] => {

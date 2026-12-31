@@ -31,7 +31,7 @@ use super::runner::{
 use super::turn::{at_once, in_turn};
 use confined_files::StoredRecord;
 use connected_code::code_reader::refusal::path_refusal;
-use git_calls::base_line::named_by_origin;
+use git_calls::base_line::{USUAL_NAMES, named_by_origin};
 use git_calls::running::Doing;
 use shown_changes::changes::{PORCELAIN_STATUS, parse_porcelain};
 use shown_changes::named_commit::is_file_at;
@@ -215,6 +215,9 @@ fn commit_place(repo_root: &Path) -> Result<CommitPlace, String> {
     };
     let (hold, aside) = match (stopped, &head) {
         (Some(detail), _) => (Some(of_git(detail)), None),
+        (None, Some(_)) if remote_default.is_some() && branch.as_deref() == Some(ASIDE_BRANCH) => {
+            (Some(Aside::is_open_in(repo_root)), None)
+        }
         (None, Some(head)) if branch.is_some() && branch == remote_default => {
             match Aside::place(repo_root, head)? {
                 Ok(aside) => (None, Some(aside)),
@@ -240,8 +243,21 @@ fn tip_of(repo_root: &Path, branch: &str) -> Result<Option<String>, String> {
     Ok((out.success && is_commit_name(tip)).then(|| tip.to_string()))
 }
 
+/// `git remote add` and an older `git fetch` leave `origin/HEAD` out; the usual names stand in for it.
 fn remote_default(repo_root: &Path) -> Result<Option<String>, String> {
-    named_by_origin(|args| run_git(repo_root, args).map(|out| out.success.then_some(out.stdout)))
+    let named = named_by_origin(|args| {
+        run_git(repo_root, args).map(|out| out.success.then_some(out.stdout))
+    })?;
+    if named.is_some() {
+        return Ok(named);
+    }
+    for name in USUAL_NAMES {
+        let reference = format!("refs/remotes/origin/{name}");
+        if run_git(repo_root, &["show-ref", "--verify", "--quiet", &reference])?.success {
+            return Ok(Some(name.to_string()));
+        }
+    }
+    Ok(None)
 }
 
 fn git_hold(repo_root: &Path, has_head: bool, detached: bool) -> Result<Option<String>, String> {
@@ -1177,7 +1193,11 @@ fn commit_documents(
         });
     }
     let mut result = RecheckCommit::default();
-    let taken = take_documents(vault, place.aside.as_ref(), documents, &mut result)?;
+    let waiting = match &place.aside {
+        Some(aside) => aside.waiting(turn, &vault.repo_root, expected_head)?,
+        None => HashSet::new(),
+    };
+    let taken = take_documents(vault, &waiting, documents, &mut result)?;
     if taken.is_empty() {
         result.outcome = "nothing";
         return Ok(result);
@@ -1252,22 +1272,25 @@ fn commit_documents(
 }
 
 /// Those a commit may be made of, each with its path from the top; `result` names the others.
+/// `waiting` holds those whose words wait on the side branch.
 fn take_documents(
     vault: &Vault,
-    aside: Option<&Aside>,
+    waiting: &HashSet<String>,
     documents: Vec<RecheckDocument>,
     result: &mut RecheckCommit,
 ) -> Result<Vec<(RecheckDocument, String)>, String> {
     let mut taken = Vec::new();
-    let answers = aside.map_or_default(Aside::answers);
     for document in documents {
         let repo_path = vault.repo_path(&document.path)?;
-        let answer = answers.get(&*aside::as_one_name(&repo_path));
-        if answer.is_some_and(|answer| answer.rewords) {
+        if waiting.contains(&*aside::as_one_name(&repo_path)) {
             result.awaits_merge.push(document.path);
             continue;
         }
-        let unchanged = vault.read(&document.path).as_deref() == Some(document.before.as_str())
+        // A link would be committed as a file of the text it leads to.
+        let is_link = std::fs::symlink_metadata(vault.repo_root.join(&repo_path))
+            .is_ok_and(|found| found.is_symlink());
+        let unchanged = !is_link
+            && vault.read(&document.path).as_deref() == Some(document.before.as_str())
             && vault.clean_at_head(&repo_path)?;
         if unchanged && document.before != document.after {
             taken.push((document, repo_path));

@@ -6,6 +6,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use answer_format::iso_time::parse_iso;
+use hardened_git::RepoPath;
 
 /// What the history and the working tree say of one path.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,8 +18,9 @@ pub struct PathChange {
     /// The names commits gave the file after this path, the last one its name now; the other facts
     /// are then the ones of the file there. Empty for a file no commit moved.
     pub later_names: Vec<String>,
-    /// Of a document whose last check is known as a commit: the files that are not now as they were
-    /// there. A commit made before the check and brought in after it has an earlier date.
+    /// Of a document whose last check is known as a commit: the cited files and folders that are not now
+    /// as they were there, by their names in Git. A commit made before the check and brought in after
+    /// it has an earlier date.
     pub differs_from_check: Option<Arc<HashSet<String>>>,
 }
 
@@ -31,8 +33,11 @@ impl PathChange {
     /// Whether, of this document's code, the file cited as `path` was another one at its last check.
     pub fn was_checked_on_other_code(&self, path: &str, cited: &Self) -> bool {
         let names = std::iter::once(path).chain(cited.later_names.iter().map(String::as_str));
-        let differing = self.differs_from_check.as_ref();
-        differing.is_some_and(|files| names.into_iter().any(|name| files.contains(name)))
+        let Some(differing) = &self.differs_from_check else {
+            return false;
+        };
+        let mut paths = names.filter_map(RepoPath::new);
+        paths.any(|path| differing.contains(path.as_str()))
     }
 }
 

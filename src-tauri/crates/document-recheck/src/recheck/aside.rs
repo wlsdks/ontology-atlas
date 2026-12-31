@@ -9,13 +9,15 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
+use act_door::Turn;
 use git_calls::branch_checkout::checkout_with;
 
-use super::{RecheckHold, remote_default, short_detail};
+use super::{RecheckHold, remote_default, short_detail, tip_of};
 use crate::repo::{read_head, valid_hash};
 use crate::runner::{run_git, run_git_with_input};
 
 pub(super) mod commit;
+mod corrections;
 
 pub const ASIDE_BRANCH: &str = "atlas/recheck";
 const REFERENCE: &str = "refs/heads/atlas/recheck";
@@ -59,13 +61,14 @@ pub(crate) fn answers_here(top: &Path) -> Answers {
         let Some(tip) = Tip::read(top)? else {
             return Ok(Answers::new());
         };
-        if remote_default(top)?.is_none() {
+        let Some(default) = remote_default(top)? else {
             return Ok(Answers::new());
-        }
+        };
         let Some(head) = read_head(top)? else {
             return Ok(Answers::new());
         };
-        let branch = AsideBranch::read(top, &head, tip)?;
+        let default_tip = tip_of(top, &default)?;
+        let branch = AsideBranch::read(top, &head, default_tip.as_deref(), tip)?;
         Ok(branch.map_or_else(Answers::new, |branch| branch.answers()))
     };
     read().unwrap_or_else(|error: String| {
@@ -79,6 +82,13 @@ pub(crate) fn answers_here(top: &Path) -> Answers {
 struct Stored {
     mode: String,
     id: String,
+}
+
+impl Stored {
+    /// Git gives a file one side lacks a mode of zeros.
+    fn is_there(&self) -> bool {
+        self.mode != "000000"
+    }
 }
 
 struct Tip {
@@ -166,6 +176,8 @@ struct Differs {
 
 struct AsideBranch {
     tip: String,
+    /// The commit of the default branch the tip was made over; empty without a run.
+    made_over: String,
     /// Atlas's commits that `HEAD` does not hold, the newest first.
     runs: Vec<Run>,
     /// Whether `HEAD` lacks other commits below them, as after an amend of the default branch: those are
@@ -177,9 +189,15 @@ struct AsideBranch {
 
 impl AsideBranch {
     /// `None` when it is not Atlas's own.
-    fn read(top: &Path, head: &str, tip: Tip) -> Result<Option<Self>, String> {
+    fn read(
+        top: &Path,
+        head: &str,
+        default_tip: Option<&str>,
+        tip: Tip,
+    ) -> Result<Option<Self>, String> {
         let mut branch = Self {
             tip: tip.commit,
+            made_over: String::new(),
             runs: Vec::new(),
             has_others_below: false,
             differing: HashMap::new(),
@@ -203,19 +221,23 @@ impl AsideBranch {
             &below,
         ];
         let commits = succeeded(top, &args)?;
-        // The commit of the default branch the tip was made over.
         let mut made_over: Option<String> = None;
         let mut below_runs = String::new();
+        let mut first_other: Option<&str> = None;
         for commit in commits.split('\0').filter(|commit| !commit.is_empty()) {
             let mut fields = commit.splitn(4, '\u{1f}');
             let mut next = || fields.next().unwrap_or_default();
             let (commit, parents, committed_at, message) = (next(), next(), next(), next());
             let named = named_in(message, commit, committed_at);
             if named.is_empty() {
-                branch.has_others_below = true;
+                first_other = first_other.or(Some(commit));
                 continue;
             }
-            if branch.has_others_below {
+            if let Some(other) = first_other {
+                // The default branch took these in and went on, and `HEAD` is behind it.
+                if default_tip.is_some_and(|tip| is_ancestor(top, other, tip).unwrap_or(false)) {
+                    break;
+                }
                 return Ok(None);
             }
             let mut parents = parents.split(' ').map(str::to_string);
@@ -226,11 +248,12 @@ impl AsideBranch {
                 named,
             });
         }
+        branch.has_others_below = first_other.is_some();
         if branch.runs.is_empty() {
             return Ok(Some(branch));
         }
-        let made_over = made_over.unwrap_or(below_runs);
-        if !branch.names_all_since(top, &made_over)? {
+        branch.made_over = made_over.unwrap_or(below_runs);
+        if !branch.names_all_since_made(top)? {
             return Ok(None);
         }
         branch.forget_lost_commits(top)?;
@@ -238,10 +261,10 @@ impl AsideBranch {
         Ok(Some(branch))
     }
 
-    /// Whether nothing but documents its commits name differs from `made_over`. A person's change could
-    /// stand in a commit of theirs that kept Atlas's words, as after an amend.
-    fn names_all_since(&self, top: &Path, made_over: &str) -> Result<bool, String> {
-        let differing = differing(top, made_over, &self.tip)?;
+    /// Whether nothing but documents its commits name differs from what it was made over. A person's
+    /// change could stand in a commit of theirs that kept Atlas's words, as after an amend.
+    fn names_all_since_made(&self, top: &Path) -> Result<bool, String> {
+        let differing = differing(top, &self.made_over, &self.tip)?;
         let named: HashSet<_> = self.named().map(|named| as_one_name(&named.path)).collect();
         Ok(differing.keys().all(|path| named.contains(path.as_str())))
     }
@@ -304,29 +327,13 @@ fn is_ancestor(top: &Path, older: &str, newer: &str) -> Result<bool, String> {
     run_git(top, &args).map(|out| out.success)
 }
 
-fn succeeded(top: &Path, args: &[&str]) -> Result<String, String> {
+pub(super) fn succeeded(top: &Path, args: &[&str]) -> Result<String, String> {
     let out = run_git(top, args)?;
     if out.success {
         Ok(out.stdout)
     } else {
         Err(short_detail(&out.stderr))
     }
-}
-
-/// The files that are not the same at two commits, a moved one by both its names.
-pub(crate) fn paths_differing(top: &Path, from: &str, to: &str) -> Result<HashSet<String>, String> {
-    let args = [
-        "diff-tree",
-        "-r",
-        "-z",
-        "--name-only",
-        "--no-renames",
-        from,
-        to,
-    ];
-    let names = succeeded(top, &args)?;
-    let names = names.split('\0').filter(|name| !name.is_empty());
-    Ok(names.map(str::to_string).collect())
 }
 
 fn differing(top: &Path, head: &str, tip: &str) -> Result<HashMap<String, Differs>, String> {
@@ -376,6 +383,15 @@ fn name_in_the_way(top: &Path) -> Result<Option<String>, String> {
 pub(super) struct Aside(Option<AsideBranch>);
 
 impl Aside {
+    /// Atlas's branch is checked out there, and a commit would move files under the person.
+    pub(super) fn is_open_in(folder: &Path) -> RecheckHold {
+        let name = folder.file_name().unwrap_or(folder.as_os_str());
+        RecheckHold {
+            reason: "aside",
+            detail: name.to_string_lossy().into_owned(),
+        }
+    }
+
     /// The hold when the branch cannot take a commit.
     pub(super) fn place(top: &Path, head: &str) -> Result<Result<Self, RecheckHold>, String> {
         let hold = |detail| RecheckHold {
@@ -383,8 +399,7 @@ impl Aside {
             detail,
         };
         if let Some(folder) = checkout_with(top, ASIDE_BRANCH, None)? {
-            let name = folder.file_name().unwrap_or(folder.as_os_str());
-            return Ok(Err(hold(name.to_string_lossy().into_owned())));
+            return Ok(Err(Self::is_open_in(&folder)));
         }
         let Some(tip) = Tip::read(top)? else {
             return Ok(match name_in_the_way(top)? {
@@ -392,7 +407,7 @@ impl Aside {
                 None => Ok(Self(None)),
             });
         };
-        Ok(match AsideBranch::read(top, head, tip)? {
+        Ok(match AsideBranch::read(top, head, Some(head), tip)? {
             Some(branch) => Ok(Self(Some(branch))),
             None => Err(hold(ASIDE_BRANCH.to_string())),
         })
@@ -402,5 +417,20 @@ impl Aside {
         self.0
             .as_ref()
             .map_or_else(Answers::new, AsideBranch::answers)
+    }
+
+    /// The documents whose words wait here to be merged, as [`as_one_name`] gives them.
+    pub(super) fn waiting(
+        &self,
+        turn: &Turn,
+        top: &Path,
+        head: &str,
+    ) -> Result<HashSet<String>, String> {
+        let Some(branch) = &self.0 else {
+            return Ok(HashSet::new());
+        };
+        let waiting = branch.corrections(turn, top, head)?.into_iter();
+        let names = waiting.map(|correction| as_one_name(&correction.path).into_owned());
+        Ok(names.collect())
     }
 }

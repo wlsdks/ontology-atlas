@@ -1,13 +1,13 @@
 //! A commit on the side branch, made of Git's objects in a folder of its own: the working tree, the
 //! person's index and `HEAD` are not touched.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::{
     ANSWERED, ASIDE_BRANCH, Answer, Aside, AsideBranch, KEPT, KEPT_REWORDED, REFERENCE, REWORDED,
-    Stored, as_one_name, is_ancestor, succeeded,
+    Stored, Tip, as_one_name, corrections::Corrected, is_ancestor, succeeded,
 };
 use crate::recheck::{
     CommitStop, RecheckDocument, RecheckUndo, Vault, commit_place, short_detail, without_marks,
@@ -35,12 +35,15 @@ struct Changed<'a> {
     change: Change<'a>,
 }
 
-/// An answer that still stands, with the text the branch has of its document.
+/// An answer that still stands, with its text of the document.
 struct Carried {
     path: String,
-    stored: Stored,
+    mode: String,
+    text: Corrected,
     answered_on: String,
     answer: Answer,
+    /// Whether a commit of the branch names it as it is at `HEAD`.
+    is_named: bool,
 }
 
 /// Where the commit stands in the branch, and the files it starts from.
@@ -103,20 +106,11 @@ impl Making<'_> {
         before_landing: impl FnOnce(),
     ) -> Result<RecheckUndo, String> {
         let mut result = RecheckUndo::default();
-        let named_by_run = |branch: &AsideBranch| -> HashMap<String, (String, String)> {
-            let of_run = branch.runs.iter().flat_map(|run| {
-                let named = run.named.iter().map(move |named| (&run.commit, named));
-                named.filter(|(_, named)| named.answer.commit == run_commit)
-            });
-            let by_name = of_run.map(|(holder, named)| {
-                let name = as_one_name(&named.path).into_owned();
-                (name, (holder.clone(), named.answered_on.clone()))
-            });
-            by_name.collect()
-        };
-        let branch = self.aside.0.as_ref();
-        let Some((branch, named)) = branch
-            .map(|branch| (branch, named_by_run(branch)))
+        let Some((branch, named)) = self
+            .aside
+            .0
+            .as_ref()
+            .map(|branch| (branch, named_by_run(branch, run_commit)))
             .filter(|(_, named)| !named.is_empty())
         else {
             result.outcome = "gone";
@@ -128,15 +122,19 @@ impl Making<'_> {
             .collect::<Result<Vec<_>, _>>()?;
         let asked: Vec<&str> = repo_paths.iter().map(String::as_str).collect();
         // A commit that names the run's answers holds its texts, also where the run itself is gone.
-        let holder = named.values().next().map(|(holder, _)| holder.as_str());
-        let at_run = stored_at(self.top(), holder.unwrap_or(run_commit), &asked)?;
+        let mut held = HashMap::new();
+        for (holder, _) in named.values() {
+            if !held.contains_key(holder) {
+                held.insert(holder, stored_at(self.top(), holder, &asked)?);
+            }
+        }
         let mut changed = Vec::new();
         for (path, repo_path) in paths.into_iter().zip(&repo_paths) {
             let name = as_one_name(repo_path);
             let taken_back = || {
-                let (_, answered_on) = named.get(&*name)?;
+                let (holder, answered_on) = named.get(&*name)?;
                 let differs = branch.differing.get(&*name)?;
-                let (_, left) = at_run.get(&*name)?;
+                let (_, left) = held.get(holder)?.get(&*name)?;
                 (differs.at_tip.id == left.id && left.id != *answered_on).then(|| Changed {
                     path: differs.path.clone(),
                     mode: differs.at_head.mode.clone(),
@@ -213,9 +211,13 @@ impl Making<'_> {
         )
         .map_err(refused)?;
         if moved.success {
-            Ok(commit)
-        } else {
+            return Ok(commit);
+        }
+        let now = Tip::read(self.top()).map_err(refused)?;
+        if now.map(|now| now.commit) == tip {
             Err(refused(moved.stderr))
+        } else {
+            Err(CommitStop::HeadMoved)
         }
     }
 
@@ -245,10 +247,10 @@ impl Making<'_> {
         else {
             return Ok(anew);
         };
-        if branch.has_others_below {
+        if branch.has_others_below || self.holds_others(branch)? {
             // Whoever merges this branch would bring back what the person took off the default one.
             return Ok(Base {
-                carried: carried(branch, changed),
+                carried: self.carried(branch, changed)?,
                 names_carried: true,
                 ..anew
             });
@@ -265,32 +267,77 @@ impl Making<'_> {
         }
         Ok(Base {
             parents: vec![branch.tip.clone(), self.head.to_string()],
-            carried: carried(branch, changed),
+            carried: self.carried(branch, changed)?,
             ..anew
         })
     }
+
+    /// Whether commits the default branch lacks came in beside Atlas's own: it had them once.
+    fn holds_others(&self, branch: &AsideBranch) -> Result<bool, String> {
+        let below = format!("^{}", self.head);
+        let count = succeeded(self.top(), &["rev-list", "--count", &branch.tip, &below])?;
+        Ok(count.trim().parse() != Ok(branch.runs.len()))
+    }
+
+    /// The answers of other documents than those `changed`, by path.
+    fn carried(
+        &self,
+        branch: &AsideBranch,
+        changed: &[Changed<'_>],
+    ) -> Result<Vec<Carried>, String> {
+        let mut carried: BTreeMap<String, Carried> = BTreeMap::new();
+        for (name, answer) in branch.answers() {
+            let Some(differs) = branch.differing.get(&name) else {
+                continue;
+            };
+            let standing = Carried {
+                path: differs.path.clone(),
+                mode: differs.at_head.mode.clone(),
+                text: Corrected::AsItIs(differs.at_tip.id.clone()),
+                answered_on: differs.at_head.id.clone(),
+                answer,
+                is_named: true,
+            };
+            carried.insert(name, standing);
+        }
+        for correction in branch.corrections(self.turn, self.top(), self.head)? {
+            let name = as_one_name(&correction.path).into_owned();
+            let waiting = Carried {
+                path: correction.path,
+                mode: correction.at_head.mode,
+                text: correction.text,
+                answered_on: correction.at_head.id,
+                answer: Answer {
+                    rewords: true,
+                    ..correction.answer
+                },
+                is_named: correction.is_named,
+            };
+            carried.insert(name, waiting);
+        }
+        for document in changed {
+            carried.remove(&*as_one_name(&document.path));
+        }
+        Ok(carried.into_values().collect())
+    }
 }
 
-fn carried(branch: &AsideBranch, changed: &[Changed<'_>]) -> Vec<Carried> {
-    let mut answers = branch.answers();
-    for document in changed {
-        answers.remove(&*as_one_name(&document.path));
+/// By [`as_one_name`], the newest commit that names an answer of `run_commit`, and the text of the
+/// default branch it names.
+fn named_by_run(branch: &AsideBranch, run_commit: &str) -> HashMap<String, (String, String)> {
+    let mut by_name = HashMap::new();
+    for run in &branch.runs {
+        let of_run = run
+            .named
+            .iter()
+            .filter(|named| named.answer.commit == run_commit);
+        for named in of_run {
+            by_name
+                .entry(as_one_name(&named.path).into_owned())
+                .or_insert_with(|| (run.commit.clone(), named.answered_on.clone()));
+        }
     }
-    let standing = answers.into_iter().filter_map(|(path, answer)| {
-        let differs = branch.differing.get(&path)?;
-        Some(Carried {
-            path: differs.path.clone(),
-            stored: Stored {
-                mode: differs.at_head.mode.clone(),
-                id: differs.at_tip.id.clone(),
-            },
-            answered_on: differs.at_head.id.clone(),
-            answer,
-        })
-    });
-    let mut standing: Vec<_> = standing.collect();
-    standing.sort_unstable_by(|a, b| a.path.cmp(&b.path));
-    standing
+    by_name
 }
 
 fn with_answered(message: &str, changed: &[Changed<'_>], base: &Base) -> String {
@@ -299,7 +346,8 @@ fn with_answered(message: &str, changed: &[Changed<'_>], base: &Base) -> String 
         let begins = if rewords { REWORDED } else { ANSWERED };
         format!("{begins}{} {}\n", document.answered_on, document.path)
     });
-    let carried = base.carried.iter().filter(|_| base.names_carried);
+    let carried = base.carried.iter();
+    let carried = carried.filter(|carried| base.names_carried || !carried.is_named);
     let kept = carried.map(|carried| {
         let Answer {
             commit,
@@ -375,11 +423,14 @@ impl<'a> Apart<'a> {
     fn tree(&self, base: &Base, changed: &[Changed<'_>]) -> Result<String, String> {
         self.git(&["read-tree", &base.tree_of], "")?;
         let line = |path: &str, mode: &str, id: &str| format!("{mode} {id}\t{path}\0");
-        let mut entries: String = base
-            .carried
-            .iter()
-            .map(|carried| line(&carried.path, &carried.stored.mode, &carried.stored.id))
-            .collect();
+        let mut entries = String::new();
+        for carried in &base.carried {
+            let id = match &carried.text {
+                Corrected::AsItIs(id) => id.clone(),
+                Corrected::Merged(text) => self.git(&["hash-object", "-w", "--stdin"], text)?,
+            };
+            entries += &line(&carried.path, &carried.mode, &id);
+        }
         let mut added = Vec::new();
         for document in changed {
             match document.change {

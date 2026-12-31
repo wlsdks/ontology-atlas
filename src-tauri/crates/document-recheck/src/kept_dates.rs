@@ -19,6 +19,8 @@ use source_scan::{
 };
 use vault_validation::EvidencePair;
 
+use super::evidence::checked_code::KeptChecks;
+
 #[cfg(test)]
 mod tests;
 
@@ -56,6 +58,7 @@ struct KeptRepository {
     verdicts: HashMap<EvidencePair, (FileStamp, bool)>,
     /// By the path a file left, where it went; `None` for one no commit moved.
     moves: HashMap<RepoPath, Option<Arc<MovedFile>>>,
+    checks: KeptChecks,
     bytes: usize,
 }
 
@@ -70,6 +73,7 @@ impl KeptRepository {
             commits: HashMap::new(),
             verdicts: HashMap::new(),
             moves: HashMap::new(),
+            checks: KeptChecks::default(),
             bytes: 0,
         }
     }
@@ -228,6 +232,27 @@ impl KeptDates {
             kept.moves.insert(path, moved);
         }
         Ok(found.into_iter().chain(known).collect())
+    }
+
+    /// Runs `read` over what `history` said of checks so far, and keeps what it adds. A second reader
+    /// meanwhile starts from nothing. `None` where these dates are no longer kept.
+    pub(super) fn with_checks<T>(
+        &self,
+        history: u64,
+        read: impl FnOnce(&CommitId, &mut KeptChecks) -> T,
+    ) -> Option<T> {
+        let (head, mut checks) = {
+            let mut repositories = self.locked();
+            let kept = repositories.iter_mut().find(|kept| kept.id == history)?;
+            let checks = std::mem::take(&mut kept.checks);
+            (kept.state.head().clone(), checks)
+        };
+        let answer = read(&head, &mut checks);
+        let mut repositories = self.locked();
+        if let Some(kept) = repositories.iter_mut().find(|kept| kept.id == history) {
+            kept.checks = checks;
+        }
+        Some(answer)
     }
 
     /// Whether the file of `pair` was found unchanged by reading it under `history`,

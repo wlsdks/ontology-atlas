@@ -1040,6 +1040,13 @@ kind = "scratch"
 
 [[file]]
 place = "scratch"
+path = "atlas-recheck-<name>/{here,before,aside}"
+owner = "document_recheck::recheck::aside::corrections"
+written_by = ["merged"]
+kind = "scratch"
+
+[[file]]
+place = "scratch"
 path = "atlas-recheck-<name>/tree/<path>"
 owner = "document_recheck::recheck::aside::commit"
 written_by = ["Apart::lay_out"]

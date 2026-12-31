@@ -9,6 +9,7 @@ use source_scan::{
 };
 
 pub(super) mod answered_aside;
+pub(super) mod checked_code;
 pub(super) mod folder_history;
 pub(super) mod text;
 

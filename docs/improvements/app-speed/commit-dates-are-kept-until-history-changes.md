@@ -19,7 +19,11 @@ through up to 3,000 commits. Every save asked again, though a save does not chan
 The dates are kept together with the state of the history they were read from: the current commit
 and the few files that can change what Git sees. While that is the same, a date is taken from
 memory, and only a new path makes Git walk. A walk during which the history moved is not kept. In
-the app this is `src-tauri/src/git/kept_dates.rs`.
+the app this is `src-tauri/crates/document-recheck/src/kept_dates.rs`.
+
+Since 2026-12-31 the same is done for the commits at which descriptions were last checked. All of them
+are compared with the current one in one run of Git for up to 32, and the answer is kept until the
+history changes (`src-tauri/crates/document-recheck/src/evidence/checked_code.rs`).
 
 ## What it saved
 
@@ -29,6 +33,10 @@ written down.
 
 A related case: for 12,000 notes in one folder Git compares every file with every asked path and
 passed our limit of five minutes. Asking for the folder by name takes 36 s (2026-12-17).
+
+Comparing 60 commits, spread over the last 6,000 of this repository, took 1.35 to 1.41 s with one run
+each and 0.38 to 0.39 s in two runs (2026-12-31, three tries, Git alone). The first form asked on every
+refresh; the kept one asks once for each new commit.
 
 ## What we compared it with
 

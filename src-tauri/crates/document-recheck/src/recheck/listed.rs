@@ -10,7 +10,7 @@ use hardened_git::RepoPath;
 use vault_document::{DocumentCache, LoadedVault};
 use vault_validation::{Changes, CitedPaths, EvidenceConcept, judge_concept, moved_pairs};
 
-use super::aside::paths_differing;
+use super::aside::succeeded;
 use super::since::{ChangeSince, Checked, commits_since, described};
 use super::{
     CodeRoots, MARKS_MAX, RecheckDocument, Vault, committed_text, is_commit_name, without_marks,
@@ -421,6 +421,22 @@ impl ChangedSince {
                 !root.join(file.as_str()).is_dir() && !only_marked(root, from, to, file.as_str())
             })
     }
+}
+
+/// The files that are not the same at two commits, a moved one by both its names.
+fn paths_differing(top: &Path, from: &str, to: &str) -> Result<HashSet<String>, String> {
+    let args = [
+        "diff-tree",
+        "-r",
+        "-z",
+        "--name-only",
+        "--no-renames",
+        from,
+        to,
+    ];
+    let names = succeeded(top, &args)?;
+    let names = names.split('\0').filter(|name| !name.is_empty());
+    Ok(names.map(str::to_string).collect())
 }
 
 fn only_marked(root: &Path, from: &str, to: &str, file: &str) -> bool {

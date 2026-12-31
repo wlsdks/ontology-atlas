@@ -4,6 +4,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use confined_files::{FileStamp, now_nanoseconds};
 use folder_answers::evidence::{CodeFacts, CodeSource, GitFacts};
@@ -16,10 +17,11 @@ use vault_validation::{CodeBaselines, EvidencePair, PathChange, is_same_code};
 
 use super::super::code_sources::CodeSources;
 use super::super::kept_dates::{DatesUnder, KeptDates, Walk};
-use super::super::recheck::aside::answers_here;
+use super::super::recheck::aside::{answers_here, as_one_name};
 use super::super::repo::{repository_around, text_of, vault_pathspec};
 use super::super::runner::hardened_repository;
-use super::answered_aside::{Answered, changed_since_answers};
+use super::answered_aside::Answered;
+use super::checked_code::{Asked, Dated};
 use super::text::read_text_pairs;
 use super::{EvidencePlaces, MAX_ASKED_PATHS, PathLastChange, WorkingFiles, is_document};
 use atlas_contract::coded_error::coded;
@@ -226,6 +228,12 @@ pub(super) fn uncommitted_documents(
     Some(differing.filter_map(|path| below(path)).collect())
 }
 
+/// A cited path as Git's names are compared with it.
+fn one_name(cited: &str) -> Option<String> {
+    let path = RepoPath::new(cited)?;
+    Some(as_one_name(path.as_str()).into_owned())
+}
+
 impl EvidencePlaces {
     fn history(
         &self,
@@ -290,8 +298,8 @@ impl From<PathLastChange> for PathChange {
 impl FolderHistory {
     /// Dates `documents`, paths under the granted folder `root`, and `cited`: per source, the paths
     /// cited in it. The first source is the repository around `root`. `None` when history moved under
-    /// every attempt. Fails for a folder in no repository and a computer without Git. A document
-    /// answered aside is dated by its answer: the code is judged against that.
+    /// every attempt. Fails for a folder in no repository and a computer without Git. The code around
+    /// a document is judged against its last check, where that is known.
     pub fn read(
         kept: &KeptDates,
         root: &Path,
@@ -307,7 +315,7 @@ impl FolderHistory {
         else {
             return Ok(None);
         };
-        read.date_answered_aside(root)?;
+        read.compare_with_checks(kept, root)?;
         for (source, paths) in cited {
             let Some((code, history)) = connected_history(kept, source, &paths, &read.facts)?
             else {
@@ -329,23 +337,77 @@ impl FolderHistory {
         folder_history_by(kept, root, documents, (around, &[]), &walk_dates)
     }
 
-    fn date_answered_aside(&mut self, root: &Path) -> Result<(), String> {
-        let Some(Some(around)) = self.code.first() else {
+    /// Dates each document answered aside by its answer, and has the code of each document whose last
+    /// check is known as a commit compared with that commit.
+    fn compare_with_checks(&mut self, kept: &KeptDates, root: &Path) -> Result<(), String> {
+        let (Some(Some(around)), Some(code)) = (self.code.first(), self.facts.code.first()) else {
             return Ok(());
         };
-        let answers = answers_here(&around.repo_root);
-        if answers.is_empty() {
-            return Ok(());
-        }
-        let since = changed_since_answers(&around.repo_root, &answers);
+        let (top, history) = (&around.repo_root, around.history);
         let vault = GrantedVault::named_or_code(text_of(root)?)?;
-        let uncommitted = self.facts.uncommitted.as_ref();
-        let answered = Answered::of(&around.repo_root, &vault, answers, uncommitted);
-        for (path, change) in &mut self.facts.documents {
-            if let Some(answer) = answered.of_path(path) {
+        let places = EvidencePlaces::around(top.clone(), &vault);
+        let (Some(folder), Some(history), Some(uncommitted)) = (
+            places.vault.clone(),
+            history,
+            self.facts.uncommitted.as_ref(),
+        ) else {
+            return Ok(());
+        };
+        let answered = Answered::of(top, &vault, answers_here(top), Some(uncommitted));
+        let documents = self.facts.documents.iter();
+        let dated = documents.filter_map(|(name, change)| {
+            let path = places.document(name)?.resolved;
+            let dated_by = CommitId::new(change.last_commit.as_deref()?)?;
+            let is_as_committed = !uncommitted.contains(folder.below(&path)?);
+            let path = as_one_name(path.as_str()).into_owned();
+            is_as_committed.then_some((name, Dated { path, dated_by }))
+        });
+        let dated: HashMap<&String, Dated> = dated.collect();
+        let cited = code.cited.iter().flat_map(|(path, change)| {
+            let now = change.later_names.iter();
+            std::iter::once(path).chain(now)
+        });
+        let cited: HashSet<String> = cited.filter_map(|path| one_name(path)).collect();
+        let compared = kept.with_checks(history, |head, checks| {
+            let asked = Asked {
+                top,
+                head,
+                vault: &folder,
+            };
+            checks.read_marks(asked, dated.values())?;
+            let checked = self.facts.documents.keys().filter_map(|name| {
+                let answer = answered.of_path(name);
+                let commit = match answer {
+                    Some(answer) => CommitId::new(&answer.commit)?,
+                    None => checks.checked_at(&dated.get(name)?.path)?.clone(),
+                };
+                Some((name.clone(), commit, answer.cloned()))
+            });
+            let checked: Vec<_> = checked.collect();
+            let commits = checked.iter().map(|(_, commit, _)| commit.clone());
+            checks.read_since(asked, &commits.collect(), cited)?;
+            let compared = checked.into_iter().map(|(name, commit, answer)| {
+                let since = checks.since(&commit).map(Arc::clone);
+                (name, commit, answer, since)
+            });
+            Ok::<Vec<_>, String>(compared.collect())
+        });
+        let compared = match compared {
+            None => return Ok(()),
+            Some(compared) => compared.inspect_err(|error| {
+                log::warn!("the code since the last checks could not be read: {error}");
+            }),
+        };
+        for (name, commit, answer, since) in compared.unwrap_or_default() {
+            let Some(change) = self.facts.documents.get_mut(&name) else {
+                continue;
+            };
+            if let Some(answer) = &answer {
                 change.last_changed_at = Some(answer.committed_at.clone());
-                change.last_commit = Some(answer.commit.clone());
-                change.differs_from_check = since.get(&answer.commit).cloned();
+            }
+            if answer.is_some() || since.is_some() {
+                change.last_commit = Some(commit.as_str().to_string());
+                change.differs_from_check = since;
             }
         }
         Ok(())

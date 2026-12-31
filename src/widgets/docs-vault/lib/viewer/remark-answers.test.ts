@@ -84,5 +84,6 @@ describe('a proposed correction', () => {
 
   it('marks the paragraph an agent named, whose words may be cut', () => {
     expect(blocks({ named: 'The checkpoint every `write`…' }).data?.hProperties).toHaveProperty('data-cited');
+    expect(blocks({ named: '- The checkpoint every `write`' }).data?.hProperties, 'copied with its bullet').toHaveProperty('data-cited');
   });
 });

@@ -444,8 +444,7 @@ fn a_branch_or_a_main_that_moves_before_the_commit_lands_is_left_as_it_is() {
     let ref_moved = commit_with_shop(&opened, &head, || {
         shop.git(&["update-ref", SIDE, &shop.git(&["rev-parse", "HEAD"])]);
     });
-    assert_eq!(ref_moved.outcome, "refused", "{ref_moved:?}");
-    assert!(ref_moved.detail.unwrap().contains("atlas/recheck"));
+    assert_eq!(ref_moved.outcome, "head-moved", "{ref_moved:?}");
     assert_eq!(shop.tip(), head);
     shop.git(&["update-ref", SIDE, &run]);
     let head_moved = commit_with_shop(&opened, &head, || {
@@ -776,4 +775,252 @@ fn the_same_words_answered_again_date_the_document_anew() {
     let second = answered_later(&shop, 1, "pay");
     assert_ne!(first, second);
     assert_eq!(shop.dated_by(PAY), second);
+}
+
+#[test]
+fn an_accepted_correction_stays_when_main_changes_the_document_elsewhere() {
+    let shop = Shop::new("aside-kept-words");
+    let moved = shop.commit_later(1, "src/pay.ts", "two();\n");
+    let first = shop.press(vec![corrected("pay")]).commit.unwrap();
+    let edited = text("pay").replace("title: pay", "title: Payment");
+    let edited = edited + "\nMore of it.\n";
+    shop.commit_later(3, "docs/capabilities/pay.md", &edited);
+    assert_eq!(shop.reworded(), Vec::<String>::new());
+    let marked = RecheckDocument {
+        path: PAY.into(),
+        after: edited.replacen("\n---\n", "\nevidence_checked: 1\n---\n", 1),
+        before: edited.clone(),
+    };
+    let result = shop.press(vec![marked, answer("refund")]);
+    assert_eq!(result.awaits_merge, [PAY]);
+    let words = shop.on_side(PAY);
+    assert!(
+        words.contains("Really does pay.") && words.contains("title: Payment"),
+        "{words}"
+    );
+    assert_eq!(shop.reworded(), [PAY]);
+    assert_eq!(shop.dated_by(PAY), first);
+    assert!(!shop.is_listed("pay", &moved).0);
+
+    shop.git(&[
+        "mv",
+        "docs/capabilities/pay.md",
+        "docs/capabilities/paid.md",
+    ]);
+    shop.git(&["commit", "-qm", "rename"]);
+    shop.answered(&["ship"]);
+    let paid = "capabilities/paid.md";
+    assert_eq!(shop.reworded(), [paid]);
+    assert!(shop.on_side(paid).contains("Really does pay."));
+    assert_eq!(shop.undo(&first, &[paid]).undone, [paid]);
+    assert_eq!(shop.on_side(paid), edited);
+}
+
+#[test]
+fn a_correction_over_several_lines_is_carried_too() {
+    let shop = Shop::new("aside-several-lines");
+    let long = text("pay") + "\nOne.\n\nTwo.\n\nThree.\n";
+    shop.commit_later(0, "docs/capabilities/pay.md", &long);
+    let after = long.replace("Does pay.", "Really does\npay.");
+    shop.press(vec![RecheckDocument {
+        path: PAY.into(),
+        after: after.replacen("\n---\n", "\nevidence_checked: 1\n---\n", 1),
+        before: long.clone(),
+    }]);
+    shop.commit_later(1, "docs/capabilities/pay.md", &long.replace("Three", "3"));
+    shop.answered(&["refund"]);
+    let expected =
+        after
+            .replace("Three", "3")
+            .replacen("\n---\n", "\nevidence_checked: 1\n---\n", 1);
+    assert_eq!(shop.on_side(PAY), expected);
+}
+
+#[test]
+fn where_main_changed_the_same_words_its_own_stand() {
+    let shop = Shop::new("aside-same-words");
+    shop.press(vec![corrected("pay")]);
+    let own = text("pay").replace("Does", "Never does");
+    shop.commit_later(1, "docs/capabilities/pay.md", &own);
+    shop.answered(&["refund"]);
+    assert_eq!(shop.on_side(PAY), own);
+    assert_eq!(shop.reworded(), Vec::<String>::new());
+}
+
+#[test]
+fn code_taken_off_main_does_not_come_back_by_the_branch() {
+    let shop = Shop::new("aside-second-parent");
+    shop.answered(&["ship"]);
+    let taken_back = shop.commit_later(1, "src/pay.ts", "plan();\n");
+    answered_later(&shop, 2, "refund");
+    shop.git(&["reset", "-q", "--hard", "HEAD~1"]);
+    shop.answered(&["pay"]);
+    let changed = shop.git(&["diff", "--name-only", "HEAD", SIDE]);
+    assert!(!changed.contains("src/"), "{changed}");
+    let holding = shop.git(&["branch", "--contains", &taken_back]);
+    assert_eq!(holding, "", "no branch holds it any more");
+    assert_eq!(shop.count(), 3);
+}
+
+/// The answer to `pay` as the app gives it: its mark names the commit the code was read at.
+fn marked_later(shop: &Shop, hours: u64) {
+    let now = std::time::UNIX_EPOCH.elapsed().unwrap().as_secs();
+    let _git = shop.scratch.with_git(&format!(
+        "export GIT_COMMITTER_DATE='@{} +0000'",
+        now + hours * 3600
+    ));
+    let mut document = answer("pay");
+    document.after = document.after.replace(&"1".repeat(40), &shop.head());
+    assert_eq!(shop.press(vec![document]).outcome, "committed");
+}
+
+#[test]
+fn a_question_comes_back_however_the_answer_came_to_main() {
+    for how in ["squash", "rebase", "merge", "pulled"] {
+        let shop = Shop::new(&format!("aside-landed-{how}"));
+        let moved = if how == "pulled" {
+            shop.git(&["checkout", "-q", "-b", "feature"]);
+            let moved = shop.commit_later(1, "src/pay.ts", "two();\n");
+            shop.git(&["checkout", "-q", "main"]);
+            marked_later(&shop, 2);
+            shop.git(&["merge", "-q", "--no-ff", "-m", "feature", "feature"]);
+            moved
+        } else {
+            marked_later(&shop, 1);
+            shop.commit_later(2, "src/pay.ts", "two();\n")
+        };
+        assert!(shop.is_listed("pay", &moved).0, "{how}");
+        let later = std::time::UNIX_EPOCH.elapsed().unwrap().as_secs() + 5 * 3600;
+        let _git = shop
+            .scratch
+            .with_git(&format!("export GIT_COMMITTER_DATE='@{later} +0000'"));
+        match how {
+            "squash" => {
+                shop.git(&["merge", "-q", "--squash", SIDE]);
+                shop.git(&["commit", "-qm", "squashed"]);
+            }
+            "rebase" => {
+                shop.git(&["cherry-pick", SIDE]);
+            }
+            _ => {
+                shop.git(&["merge", "-q", "--no-ff", "-m", "marks", SIDE]);
+            }
+        }
+        assert_eq!(shop.is_listed("pay", &moved), (true, 1), "{how}");
+        shop.git(&["branch", "-D", ASIDE_BRANCH]);
+        assert_eq!(
+            shop.is_listed("pay", &moved),
+            (true, 1),
+            "{how}, without the branch"
+        );
+        assert!(!shop.is_listed("ship", &moved).0);
+    }
+}
+
+#[test]
+fn words_a_person_put_into_an_answer_are_not_marked_over() {
+    let shop = Shop::new("aside-own-words");
+    shop.answered(&["pay"]);
+    shop.git(&["checkout", "-q", ASIDE_BRANCH]);
+    let held = shop.press(vec![answer("refund")]).hold.unwrap();
+    assert_eq!((held.reason, held.detail.as_str()), ("aside", "work"));
+    let own = answer("pay").after.replace("Does pay.", "Pays by card.");
+    fs::write(shop.scratch.work.join("docs").join(PAY), &own).unwrap();
+    shop.git(&["commit", "-qa", "--amend", "--no-edit"]);
+    shop.git(&["checkout", "-q", "main"]);
+    let result = shop.press(vec![answer("pay")]);
+    assert_eq!((result.outcome, result.awaits_merge.len()), ("nothing", 1));
+    assert_eq!(shop.on_side(PAY), own);
+}
+
+#[test]
+fn a_branch_main_ran_ahead_of_counts_from_older_work_too() {
+    let shop = Shop::new("aside-ran-ahead");
+    shop.git(&["branch", "feature"]);
+    shop.answered(&["ship"]);
+    shop.git(&["merge", "-q", "--ff-only", SIDE]);
+    shop.commit_later(1, "src/other.ts", "x\n");
+    let run = shop.answered(&["pay"]);
+    shop.git(&["checkout", "-q", "feature"]);
+    assert_eq!(shop.dated_by(PAY), run);
+}
+
+#[test]
+fn a_default_branch_origin_does_not_name_takes_no_commit_either() {
+    let shop = Shop::new("aside-unnamed-default");
+    shop.git(&["remote", "set-head", "origin", "-d"]);
+    let before = shop.head();
+    assert_eq!(shop.press(vec![answer("pay")]).aside, Some(ASIDE_BRANCH));
+    assert_eq!(shop.head(), before);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_document_that_is_a_link_is_left() {
+    let shop = Shop::new("aside-link");
+    let link = "capabilities/link.md";
+    std::os::unix::fs::symlink("pay.md", shop.scratch.work.join("docs").join(link)).unwrap();
+    shop.git(&["add", "."]);
+    shop.git(&["commit", "-qm", "link"]);
+    for branch in ["main", "work"] {
+        shop.git(&["checkout", "-q", "-B", branch]);
+        let document = RecheckDocument {
+            path: link.into(),
+            ..answer("pay")
+        };
+        let result = shop.press(vec![document]);
+        assert_eq!(result.changed_meanwhile, [link], "{branch}: {result:?}");
+    }
+}
+
+#[test]
+fn a_file_cited_from_the_folder_it_stands_in_is_compared_by_commit_too() {
+    let shop = Shop::new("aside-dotted");
+    let dotted = text("pay").replace("path: src", "path: ./src");
+    shop.commit_later(0, "docs/capabilities/pay.md", &dotted);
+    shop.git(&["checkout", "-q", "-b", "elsewhere"]);
+    let older = shop.commit_later(1, "src/pay.ts", "two();\n");
+    shop.git(&["checkout", "-q", "main"]);
+    {
+        let now = std::time::UNIX_EPOCH.elapsed().unwrap().as_secs();
+        let date = format!("export GIT_COMMITTER_DATE='@{} +0000'", now + 2 * 3600);
+        let _git = shop.scratch.with_git(&date);
+        let after = answer("pay").after.replace("path: src", "path: ./src");
+        let before = dotted;
+        let path = PAY.into();
+        shop.press(vec![RecheckDocument {
+            path,
+            before,
+            after,
+        }]);
+    }
+    shop.git(&["merge", "-q", "--ff-only", "elsewhere"]);
+    let row = ListedRow {
+        document: PAY.into(),
+        source: None,
+        path: "./src/pay.ts".into(),
+        commit: Some(older),
+    };
+    let standing = listed::standing(&shop.kept, &shop.vault, vec![row]);
+    assert!(standing.unwrap().unwrap().parts[0].is_listed);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_refresh_with_many_answers_compares_them_in_one_run_and_the_next_in_none() {
+    let shop = Shop::new("aside-one-run");
+    for name in ["pay", "refund", "ship"] {
+        shop.answered(&[name]);
+    }
+    let log = shop.scratch.work.join("../asked");
+    let _git = shop
+        .scratch
+        .with_git(&format!("echo \"$*\" >> '{}'", log.display()));
+    let compared = || {
+        fs::write(&log, "").unwrap();
+        shop.is_listed("pay", &shop.head());
+        let asked = fs::read_to_string(&log).unwrap();
+        asked.matches("diff-tree --stdin").count()
+    };
+    assert_eq!((compared(), compared()), (1, 0));
 }

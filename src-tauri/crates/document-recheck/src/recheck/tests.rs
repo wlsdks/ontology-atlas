@@ -94,19 +94,19 @@ fn journal_is_empty(vault: &Vault) -> bool {
 }
 
 #[test]
-fn a_repository_without_a_known_remote_default_is_not_held() {
+fn main_on_the_remote_stands_in_for_a_default_nobody_recorded() {
     let (scratch, vault) = vault_in_repository("recheck-no-remote");
     let state = git_recheck_state(vault.clone()).unwrap();
     assert!(state.repository);
-    assert_eq!(state.hold, None);
+    assert_eq!((state.hold, state.remote_default), (None, None));
     scratch.add_origin();
     scratch.git(&["push", "-q", "origin", "main"]);
     let state = git_recheck_state(vault).unwrap();
     assert_eq!(
-        state.remote_default, None,
-        "a clone that never recorded origin/HEAD"
+        (state.hold, state.remote_default.as_deref()),
+        (None, Some("main"))
     );
-    assert_eq!(state.hold, None);
+    assert!(state.aside.is_some());
 }
 
 #[test]

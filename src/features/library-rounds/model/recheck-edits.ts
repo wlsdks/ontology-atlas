@@ -60,6 +60,9 @@ function standsInProse(text: string, passage: string): boolean {
 /** Whether a person sees every character of the new words. */
 const hidesNothing = (words: string) => spelledOutInProse(words) === words;
 
+/** Whether both sides of an edit are sentences a person sees whole: what is read back from the folder is no more trusted than an answer. */
+export const isShownWhole = ({ passage, replacement }: ProposedEdit): boolean => isSentence(passage) && isSentence(replacement) && hidesNothing(replacement);
+
 /** Those of an answer's `edits` a person could accept in `text`, in their order. */
 export function acceptableEdits(text: string, answered: unknown): ProposedEdit[] {
   if (!Array.isArray(answered)) return [];
@@ -68,7 +71,7 @@ export function acceptableEdits(text: string, answered: unknown): ProposedEdit[]
     const [passage, replacement] = [each?.passage, each?.replacement];
     if (kept.length === EDITS_MAX || !isSentence(passage) || !isSentence(replacement)) continue;
     const edit = { passage: wordsOf(passage), replacement: wordsOf(replacement) };
-    if (edit.passage === edit.replacement || !hidesNothing(edit.replacement) || withEdits(text, [...kept, edit]) === null || !standsInProse(text, edit.passage)) continue;
+    if (edit.passage === edit.replacement || !isShownWhole(edit) || withEdits(text, [...kept, edit]) === null || !standsInProse(text, edit.passage)) continue;
     kept.push(edit);
   }
   return kept;

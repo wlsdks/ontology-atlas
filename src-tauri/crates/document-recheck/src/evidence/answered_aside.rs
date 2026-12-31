@@ -3,13 +3,12 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::sync::Arc;
 
 use hardened_git::RepoPath;
 
 use super::EvidencePlaces;
 use super::folder_history::uncommitted_documents;
-use crate::recheck::aside::{Answer, Answers, as_one_name, paths_differing};
+use crate::recheck::aside::{Answer, Answers, as_one_name};
 use granted_vault::GrantedVault;
 
 /// By path under the vault.
@@ -49,27 +48,6 @@ impl Answered {
         paths.sort_unstable();
         paths
     }
-}
-
-/// By the commit of an answer, the files that are not at `HEAD` as they were when it was given; the
-/// documents answered beside it aside, which its commit marked. One run of Git each commit; one Git
-/// cannot compare is not here.
-pub(super) fn changed_since_answers(
-    top: &Path,
-    answers: &Answers,
-) -> HashMap<String, Arc<HashSet<String>>> {
-    let commits: HashSet<&str> = answers
-        .values()
-        .map(|answer| answer.commit.as_str())
-        .collect();
-    let since = commits.into_iter().filter_map(|commit| {
-        let mut differing = paths_differing(top, commit, "HEAD")
-            .inspect_err(|error| log::warn!("the code since {commit} could not be read: {error}"))
-            .ok()?;
-        differing.retain(|path| !answers.contains_key(&*as_one_name(path)));
-        Some((commit.to_string(), Arc::new(differing)))
-    });
-    since.collect()
 }
 
 /// Those of `answers` that stand for `vault`; Git is asked only when there are any.

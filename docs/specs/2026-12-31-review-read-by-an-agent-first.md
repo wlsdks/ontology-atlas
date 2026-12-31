@@ -14,8 +14,8 @@ the words that would replace them, and the ones it could not tell.
 
 ## The person and the moment
 
-Somebody opens Review a week after agents changed the code. It asks 53 questions, one a page. Most need no change: the code moved and the
-description still holds. They answer three and close it, and the map goes stale. This repository's own map held 53 such questions on 2026-12-30.
+Somebody opens Review a week after agents changed the code. It asks 53 questions, one a page, and does not say which of them
+matter. They answer three and close it, and the map goes stale. This repository's own map held 53 such questions on 2026-12-30.
 
 ## What the owner chose
 
@@ -61,17 +61,23 @@ the objects of the repository, with no checkout, no index and no hook. The files
 
 - Each commit there names every document it answered and the text of it at `HEAD`. An answer stands exactly as long as `HEAD` has that text,
   on every branch that has it.
-- **What an answer covers** is told by its commit, not by its date: a file it cites that is not at `HEAD` as it was in that commit asks again, also where
-  the commit that changed it was made before the answer and merged after it.
-- **A document with a correction that waits there** is not marked over. When its code changes again the question returns, says that a correction waits for
-  its merge, and takes an answer once that is in.
-- The branch is not written to where a commit on it is not Atlas's or a worktree has it open. The page says which, and what to do.
+- **What an answer covers** is told by a commit, not by its date: the answer's own while it waits there, and once it is on the checked-out branch the
+  commit its `evidence_checked:` line names, for a document nobody edited since. A cited file that is not at `HEAD` as it was in that commit asks again,
+  also after a squash, a rebase or a merge, whose commit is younger than code nobody read. The vault's own Markdown does not count here.
+- **A document with a correction that waits there** is not marked over, nor one whose words a person changed there. When its code changes again the
+  question returns, says that a correction waits for its merge, and takes an answer once that is in.
+- **When the default branch changes a document whose correction waits,** the next commit there brings the correction to the new text, and to the new name
+  of a moved document. Where both changed the same sentence, the default branch's stands and the correction is dropped.
+- **Commits taken off the default branch,** by a reset or an amend, do not stay in the branch: its next commit starts from the default branch again and
+  names the answers it keeps.
+- The default branch is the one `origin/HEAD` names, else `main` or `master` on `origin`.
+- The branch is not written to where a commit on it is not Atlas's or a checkout has it open, the person's own too. The page says which, and what to do.
 - At the foot of the list stands how many documents were answered there, and **Draft a merge request**: a request drafted in the map's conversation, which the
   person reads and sends. It says to follow the repository's own way, and to open a pull request where that is the way.
 
 ## What it was measured on
 
-A trial of 40 past changes, before the second agent existed, with the marks fixed first:
+A trial of 20 replayed past changes and 20 questions open that day, before the second agent existed, with the marks fixed first:
 
 | Mark | Opus | Sonnet |
 |---|---|---|
@@ -83,19 +89,28 @@ A trial of 40 past changes, before the second agent existed, with the marks fixe
 The false statements mostly said more than the code does ("always", "every"). That is why the second agent exists. Its effect is measured on
 questions not used here, by the same marks, before anybody calls the 5 % met.
 
-The second trial, with both agents (Opus) and 38 concepts not used before, judged blind by a third reading:
+The second trial, with both agents (Opus) and 38 questions, 7 of them on concepts of the first trial with another change, judged blind by a third
+reading ([`the post`](../experiments/2026-12-31-a-second-agent-held-back-every-false-correction.md)):
 
 | | |
 |---|---|
 | Read as outdated, accurate | 28, 10 |
-| Corrections offered with the button | 27, of which 27 right |
-| Corrections withheld | 10, of which 4 false and 6 right |
+| Corrections the second agent passed | 27, of which 27 right |
+| Corrections it doubted | 10, of which 4 false and 6 right |
+| Offered with the button, one doubt withholding a whole document | 22, all right; withheld 15, of which 11 right |
 | Called accurate, though the judge found a sentence outdated | 3 of 10 |
-| Cost of the reading | $13.69, 36 cents a concept |
+| Cost of both agents | $13.69, 36 cents a concept, $6.58 of it the second agent |
 
-So 6 of the 33 right corrections were withheld (18 %): a person reads them grey, with the doubt over them. 27 of 27 is few: a true rate of up to
+So the page withholds 11 of the 33 right corrections (33 %, over the trial's mark of 25 %): a person reads them grey, with the doubt over them, and
+may take the words over by hand. Offering the undoubted ones of such a document alone would leave its question open; it waits for use to show the need. 27 of 27 is few: a true rate of up to
 about 10 % false would still show none that often, one time in twenty. The accurate ones stay the weaker half, which is why their heap claims only
 that this change made nothing wrong, and why each can be opened.
+
+## Known limits
+
+- By dates alone, as before: the code of a connected folder in another repository, what an agent hears from the MCP server, and a check whose commit this
+  computer does not have, as after another person's rebase.
+- An answer below the newest 4,096 commits of the branch counts as none.
 
 ## Left out
 
@@ -112,3 +127,6 @@ that this change made nothing wrong, and why each can be opened.
 - 2026-12-31: first version, with the build.
 - 2026-12-31: after four reviews and the second trial: answers are compared by commit, a waiting correction is not marked over, no Undo after the merge,
   one doubt withholds the button of the whole document, and a recheck allowed earlier asks again.
+- 2026-12-31: after an independent review of the code: a check is compared by its commit also once it is merged; a waiting correction follows its document
+  through edits and a rename; commits taken off the default branch leave the branch; `main` or `master` stands in where `origin/HEAD` is not recorded;
+  a correction read back from the folder is held to the same rules as a new one.
