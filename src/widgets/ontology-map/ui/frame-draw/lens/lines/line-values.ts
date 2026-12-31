@@ -23,7 +23,7 @@ export const RISE_SHARE = 0.08;
 export const CLOSE_ENDS_PX = 140;
 export const LIT_DISC_CLEAR_PX = 6;
 /** What a stub keeps from every disc and dot while an angle allows it, the wider first, so it never seems to end at one. */
-export const STUB_CLEAR_TRIES_PX: readonly number[] = [6, 3];
+export const STUB_CLEAR_TRIES_PX: readonly number[] = [6, 3, 0];
 export const ENDS_APART_PX = 14;
 export const SHORT_LINE_PX = 96;
 

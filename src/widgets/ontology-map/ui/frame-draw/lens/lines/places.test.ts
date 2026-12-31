@@ -136,15 +136,29 @@ describe("a stub to a folder", () => {
     expect(placeStub(A, 1, { ...held, degrees: 90 }, everywhere, NOTHING, true)!.place).toMatchObject({ degrees: 90 });
   });
 
-  it("puts no number on a domain it does not lead to, and lets go of a place a domain came under", () => {
-    const domain = disc("domain:order", A.x + 48, A.y - 48, 22);
+  it("puts no number or dash on a concept it does not lead to, and lets go of a place one came under", () => {
+    const concept = disc("concept", A.x + 48, A.y - 48, 22);
     const elsewhere = [-135, 45, 135, -90, 90, 180, 0].flatMap((degrees) => [22, 40].map((length) => name(`${degrees}@${length}`, stubAt(A, degrees, length, 1, HALF).row[0]!, true)));
-    const crowded = (domains: string[]) => sceneOf([A], { dim: [domain], names: elsewhere, domains });
     const held = { at: "angle", degrees: -45, length: 40 } as const;
-    expect(placeStub(A, 1, held, crowded([]), NOTHING)!.place).toEqual(held);
-    expect(placeStub(A, 1, held, crowded([domain.id]), NOTHING)?.place).not.toEqual(held);
-    const everywhere = sceneOf([A], { dim: [{ ...domain, x: A.x, y: A.y, r: 90 }], domains: [domain.id] });
-    expect(placeStub(A, 1, null, everywhere, NOTHING)).toBeNull();
+    const crowded = (more: { domains?: string[]; concepts?: string[] }) => sceneOf([A], { dim: [concept], names: elsewhere, ...more });
+    expect(placeStub(A, 1, held, crowded({}), NOTHING)!.place).toEqual(held);
+    expect(placeStub(A, 1, held, crowded({ domains: [concept.id] }), NOTHING)).toBeNull();
+    expect(placeStub(A, 1, held, crowded({ concepts: [concept.id] }), NOTHING)).toBeNull();
+    const { from, to } = stubAt(A, -45, 40, 1, HALF);
+    const underDash = { ...concept, x: (from.x + to.x) / 2, y: (from.y + to.y) / 2, r: 3 };
+    expect(placeStub(A, 1, held, sceneOf([A], { dim: [underDash] }), NOTHING)!.place).toEqual(held);
+    expect(placeStub(A, 1, held, sceneOf([A], { dim: [underDash], concepts: [concept.id] }), NOTHING)!.place).not.toEqual(held);
+  });
+
+  it("touches a dot only once no angle at either length is free of every dot", () => {
+    // A dot stands under every number but the last one tried, which passes a dot at one px and lies on a dim name.
+    const rows = [-45, -135, 45, 135, -90, 90, 180, 0].flatMap((degrees) => [22, 40].map((length) => ({ degrees, length, box: stubAt(A, degrees, length, 1, HALF).row[0]! })));
+    const last = rows.at(-1)!;
+    const under = rows.slice(0, -1).map(({ degrees, length, box }) => disc(`${degrees}@${length}`, centre(box).x, centre(box).y + 4, 1));
+    const beside = disc("beside", centre(last.box).x, last.box.maxY + 2, 1);
+    const names = [name("c", last.box, false)];
+    expect(placed({ dim: [...under, beside], names })).toEqual({ at: "angle", degrees: 0, length: 40 });
+    expect(placed({ dim: [...under, { ...beside, y: last.box.maxY }], names })).toEqual({ at: "angle", degrees: -45, length: 22 });
   });
 
   it("ends clear of an arrowhead, its dashes too", () => {
