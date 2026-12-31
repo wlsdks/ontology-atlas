@@ -13,6 +13,8 @@ export const HEAD_PX = 9;
 /** Kept clear for a line's arrowhead whatever its state: as large as when chosen, and moved back as far as a pointed disc grows. */
 export const HEAD_KEPT_LONG_PX = 14;
 export const HEAD_KEPT_HALF_PX = 5.5;
+/** Round the point where two lines cross, half the side of what a dim name may not cover: under it the two would seem to swap ends. */
+export const CROSSING_KEPT_HALF_PX = 4;
 /** The piece of a line at its start that no name of an end may cover. */
 export const START_KEPT_PX = 12;
 

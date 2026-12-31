@@ -4,6 +4,8 @@ import { coveredHeads, crowdedStubs, linesWithoutNumber, moved } from "../../../
 import { framing, judgedDogfood, LinesOnFlat, storefront, type Seen } from "../../../../../../../tests/helpers/map-motion/lens-lines-on-flat";
 import { FLAT_LINE_BITS } from "../../../../flat-graph/attention";
 import { clearDialFrame, dialFrameSummary } from "../../../../dial/frame/frame";
+import { crossingsOf } from "./line-scene";
+import { arcCrossesBox } from "../../../../flat-graph/names/lit-lines";
 import type { MapLensLine } from "./line-set";
 
 vi.mock("../../../../flat-graph/tokens", async (actual) => ({ ...(await actual<object>()), readFlatGraphTokens: () => TOKENS }));
@@ -122,6 +124,18 @@ it("takes no place anew when the legend under the map widens with what is pointe
   map.chrome = [{ minX, maxX: maxX - 40, minY: maxY + 4, maxY: maxY + 20 }];
   map.run(400);
   expect(map.wakes).toBe(wakes);
+});
+
+it("takes the dim name off a crossing, and leaves one that only a single line runs under", () => {
+  const hidden = "capability:ontology-map";
+  const lines = [line(1, "agent-work-visibility", "saved-constellations"), line(2, "vault-folder-session", "construction-guidance")];
+  const ends = new Set(lines.flatMap(({ from, to }) => [from, to!]));
+  const both = new LinesOnFlat(dogfood, lines).run();
+  expect(crossingsOf(both.plan.curves[0]!.path, both.plan.curves[1]!.path)).toHaveLength(1);
+  expect(both.names.map(({ id }) => id)).not.toContain(hidden);
+  const overLine = both.names.filter(({ id, box }) => id.startsWith("capability:") && !ends.has(id) && both.plan.curves.some(({ path }) => arcCrossesBox(path, box)));
+  expect(overLine).not.toEqual([]);
+  for (const alone of lines) expect(new LinesOnFlat(dogfood, [alone], framing(dogfood, lines)).run().names.map(({ id }) => id)).toContain(hidden);
 });
 
 it("draws no relation of a pointed concept beside the lens's lines, and a selection's as ever", () => {

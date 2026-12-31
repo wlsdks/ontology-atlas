@@ -5,9 +5,9 @@ import { overlaps, type LensDisc } from "../rank-tag";
 import { arrangeLines, namesSeated } from "./arrange-lines";
 import { bowInto } from "./bow";
 import { lineState, stepLook, strongestLook, type DrawnLook } from "./line-look";
-import { boxAt, grown, headBox, headOf, pointsOn, type LineScene, type Placed } from "./line-scene";
+import { boxAt, crossingsOf, grown, headBox, headOf, pointsOn, type LineScene, type Placed } from "./line-scene";
 import { lineKey, standOn, type HeldLine, type LensLineSet, type MapLensLine } from "./line-set";
-import { DISC_GAP_PX, NUMBER_PRESS_PX, ROW_GAP_PX, SHORT_LINE_PX } from "./line-values";
+import { CROSSING_KEPT_HALF_PX, DISC_GAP_PX, NUMBER_PRESS_PX, ROW_GAP_PX, SHORT_LINE_PX } from "./line-values";
 import type { EndName, NameSides } from "./name-seats";
 import { numberBesideDisc, numberOnDisc, numberOnLine, visiblePart } from "./number-place";
 import { placeStub, type Stub } from "./stub-place";
@@ -132,7 +132,7 @@ export function planLines(given: LinePlanInput): LensLinePlan {
   const { curves, stubs, numbers } = plan;
   const paintOrder = (a: DrawnCurve | DrawnNumber, b: DrawnCurve | DrawnNumber) =>
     Number(a.key === set.chosen) - Number(b.key === set.chosen) || (b.line.number ?? Infinity) - (a.line.number ?? Infinity) || 0;
-  return { set, curves: curves.sort(paintOrder), stubs, numbers: numbers.sort(paintOrder), yieldBoxes: yieldBoxesOf(plan) };
+  return { set, curves: curves.sort(paintOrder), stubs, numbers: numbers.sort(paintOrder), yieldBoxes: yieldBoxesOf(plan, set) };
 }
 
 /** What the lines of this map stand on, waiting or drawn: their names are placed before the lines take their places round them. */
@@ -311,8 +311,12 @@ function pressByDisc(box: Box, disc: LensDisc): Box {
   return overlaps(wide, boxAt(disc, disc.r)) ? box : wide;
 }
 
-function yieldBoxesOf({ curves, stubs, numbers }: Pick<LensLinePlan, "curves" | "stubs" | "numbers">): Box[] {
+function yieldBoxesOf({ curves, stubs, numbers }: Pick<LensLinePlan, "curves" | "stubs" | "numbers">, { held }: LensLineSet): Box[] {
   const boxes = numbers.map(({ box }) => box);
+  const stills = curves.map(({ key }) => held.get(key)!.still);
+  stills.forEach((one, k) => {
+    for (const other of stills.slice(k + 1)) for (const point of crossingsOf(one, other)) boxes.push(boxAt(point, CROSSING_KEPT_HALF_PX));
+  });
   for (const { path } of curves) {
     boxes.push(grown(headOf(path), HEAD_YIELD_PX));
     const points = pointsOn(path, LINE_YIELD_PIECES);

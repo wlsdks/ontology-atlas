@@ -83,12 +83,27 @@ export function gapToCurve(path: ArcPath, p: Point, within = Infinity): number {
 const turn = (a: Point, b: Point, c: Point): number => Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
 const segmentsCross = (a: Point, b: Point, c: Point, d: Point): boolean => turn(a, b, c) !== turn(a, b, d) && turn(c, d, a) !== turn(c, d, b);
 
-export function curvesCross(one: ArcPath, other: ArcPath): boolean {
+export const curvesCross = (one: ArcPath, other: ArcPath): boolean => crossingsOf(one, other, 1).length > 0;
+
+/** Where two curves cross, up to `most` points. O(LINE_SAMPLES²). */
+export function crossingsOf(one: ArcPath, other: ArcPath, most = Infinity): Point[] {
+  if (!overlaps(hullOf(one), hullOf(other))) return [];
   const p = pointsOn(one);
   const q = pointsOn(other);
-  for (let i = 1; i < p.length; i += 1) for (let j = 1; j < q.length; j += 1) if (segmentsCross(p[i - 1]!, p[i]!, q[j - 1]!, q[j]!)) return true;
-  return false;
+  const found: Point[] = [];
+  for (let i = 1; i < p.length; i += 1) for (let j = 1; j < q.length; j += 1) {
+    const [a, b, c, d] = [p[i - 1]!, p[i]!, q[j - 1]!, q[j]!];
+    if (!segmentsCross(a, b, c, d)) continue;
+    const [abX, abY, cdX, cdY] = [b.x - a.x, b.y - a.y, d.x - c.x, d.y - c.y];
+    const t = ((c.x - a.x) * cdY - (c.y - a.y) * cdX) / (abX * cdY - abY * cdX || 1);
+    found.push({ x: a.x + abX * t, y: a.y + abY * t });
+    if (found.length >= most) return found;
+  }
+  return found;
 }
+
+const hullOf = ({ a, b, c }: ArcPath): Box =>
+  ({ minX: Math.min(a.x, b.x, c.x), maxX: Math.max(a.x, b.x, c.x), minY: Math.min(a.y, b.y, c.y), maxY: Math.max(a.y, b.y, c.y) });
 
 /** What a number may give up to find a place; it never gives up the free map, an arrowhead, a lit name or disc, or another number. */
 export interface Concession {
