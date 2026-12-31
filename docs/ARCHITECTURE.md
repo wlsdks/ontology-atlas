@@ -405,7 +405,7 @@ exFAT, where macOS reports the modified time as the change time, network and
 unknown file systems, and any volume mounted inside the vault) the file is
 compared by SHA-256 on each update and each search hit,
 which on a 10,000-file exFAT image took a reopen from 23 ms to 575 ms. A
-derived index holds only what can be recomputed from vault files: no user state,
+derived index holds only what can be recomputed from the vault files and their Git history: no user state,
 edits, approvals or drafts. It lives in the OS cache directory, never in the
 vault or Git, is private to the user account, and never leaves the computer;
 with it off the app still opens and edits every vault. The crate never
@@ -447,6 +447,13 @@ off and the folder sweep remove the file with the index. Searching is one rule s
 alphabetic scripts stay whole and lowercased, and Hangul, kana and CJK runs
 become overlapping pairs, so a Korean term is found inside a word that carries
 a particle. The palette reads only the hit files to show their matching lines.
+
+What the app read of the Git history behind the folder is one entry of `search.sqlite`'s `meta`
+(`vault-index::kept_history`): the repository's folder, the paths of the folder's own notes and of the code
+they cite, the ids of the contents a note had, commit ids and commit times, never an author or a message,
+with the state of the history they were read at. The next run of the app takes it up and asks Git only about the
+commits since (`document-recheck/src/kept_dates.rs`). An entry, and not a file, so that whatever ends
+an index ends it too, in an older build as well.
 
 Search by meaning keeps a third file beside them, `vectors.sqlite`
 (`vault-index::vectors`): each Markdown file is split into passages and each

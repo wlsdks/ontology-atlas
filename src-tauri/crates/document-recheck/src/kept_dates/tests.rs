@@ -21,15 +21,14 @@ fn many(prefix: &str, count: usize) -> Vec<WantedPath> {
         .collect()
 }
 
-#[expect(
-    clippy::unnecessary_wraps,
-    reason = "its signature matches the functions it stands beside, which can fail"
-)]
-fn dated_by(number: usize) -> Option<DatingCommit> {
-    Some(DatingCommit {
-        commit: commit_id(number),
-        committed_at: "2026-12-01T00:00:00Z".to_string(),
-    })
+fn dated_by(number: usize) -> PathDate {
+    PathDate {
+        date: Some(DatingCommit {
+            commit: commit_id(number),
+            committed_at: "2026-12-01T00:00:00Z".to_string(),
+        }),
+        past: Vec::new(),
+    }
 }
 
 #[expect(
@@ -40,7 +39,7 @@ fn one_commit_dates_all(
     _: &Repository,
     _: &CommitId,
     wanted: &[WantedPath],
-) -> Result<Vec<Option<DatingCommit>>, GitReadError> {
+) -> Result<Vec<PathDate>, GitReadError> {
     Ok(wanted.iter().map(|_| dated_by(1)).collect())
 }
 

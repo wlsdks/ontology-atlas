@@ -31,9 +31,31 @@ fn whole_file(path: &Path) -> Result<Vec<u8>, GitReadError> {
 }
 
 impl HistoryState {
+    /// A state read before and written down: its commit and [`Self::rewritten_parents`].
+    pub fn new(head: CommitId, shallow: Vec<u8>, grafts: Vec<u8>, replaced: String) -> Self {
+        Self {
+            head,
+            shallow,
+            grafts,
+            replaced,
+        }
+    }
+
+    /// What decides beside the commits themselves what a commit's parents are: the cuts of a shallow
+    /// clone, the grafts and the replacement refs.
+    pub fn rewritten_parents(&self) -> (&[u8], &[u8], &str) {
+        (&self.shallow, &self.grafts, &self.replaced)
+    }
+
     /// The commit `HEAD` named, where a walk whose answer is kept under this state starts.
     pub fn head(&self) -> &CommitId {
         &self.head
+    }
+
+    /// Whether the two differ in the commit `HEAD` named and in nothing else, so that a commit both
+    /// can read has the same parents in both.
+    pub fn differs_by_head_alone(&self, other: &Self) -> bool {
+        self.head != other.head && self.rewritten_parents() == other.rewritten_parents()
     }
 }
 
