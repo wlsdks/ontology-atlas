@@ -11,7 +11,7 @@ publish = false
 kind = "foundation"
 domain = "hosted-sessions"
 # It writes no repository: Git is only asked.
-stands_on = ["confined-files", "hardened-git", "masked-words", "uuid"]
+stands_on = ["confined-files", "hardened-git", "main-line", "masked-words", "uuid"]
 
 [lib]
 doctest = false

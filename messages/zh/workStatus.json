@@ -249,8 +249,9 @@
     "freed": "释放了约 {size} 的磁盘空间",
     "kept": {
       "heading": "保留 {count} 个",
-      "notInBase": "尚未进入 {base}",
-      "inOther": "已进入 {branch},但该分支尚未进入 {base}",
+      "notSeenInBase": "未在 {base} 中找到",
+      "asOtherCommits": "已作为其他提交进入 {base},因此保留",
+      "inOther": "已进入 {branch},但未在 {base} 中找到",
       "commitsInLogOnly": "此工作树的 Git 记录中有任何分支或标签都没有的提交。需要时请用 git branch 建立分支，不需要时请在终端运行 git worktree remove 删除。",
       "uncommitted": "有未提交的更改",
       "agent": "有智能体在其中打开",

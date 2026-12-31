@@ -14,6 +14,7 @@ use agents_at_work::git_read::read_first_line;
 use agents_at_work::lock::{LockState, judge_lock, parse_lock_reason, process_start};
 use agents_at_work::worktrees_listed::{PorcelainEntry, is_plain_ref_name, parse_porcelain};
 use git_calls::hidden_edits::edits_hidden_from_status;
+use git_calls::in_base::{InMain, lone_work_in_base};
 use git_calls::runner::{LocalReadFailure, lone_local_git_read};
 use git_calls::worktree_places::{admin_ids_by_worktree, resolve_as_far_as_it_exists as normalize};
 use hardened_git::{
@@ -446,10 +447,10 @@ impl Census {
         )
         .and_then(|count| count.trim().parse::<u32>().ok());
         let Some(ahead) = ahead else {
-            return Verdict::Keep(KeptReason::NotInBase);
+            return Verdict::Keep(KeptReason::NotSeenInBase);
         };
         if ahead > 0 && self.on(Guard::InBase) {
-            return Verdict::Keep(self.not_in_base(item));
+            return Verdict::Keep(self.why_history_is_not_in_base(item));
         }
         if self.on(Guard::Moved) && self.is_without_work(item) {
             let is_put_back = self.is_put_back(item);
@@ -589,8 +590,12 @@ impl Census {
         })
     }
 
-    /// The branch whose history holds this one, when another local branch does.
-    fn not_in_base(&self, item: &Item) -> KeptReason {
+    /// The base has not its commits, so it stays whatever this says.
+    fn why_history_is_not_in_base(&self, item: &Item) -> KeptReason {
+        let in_base = lone_work_in_base(&self.main, &self.common_dir, &self.base_sha, &item.sha);
+        if matches!(in_base, InMain::Merged(_) | InMain::AsOtherCommits(_)) {
+            return KeptReason::InBaseAsOtherCommits;
+        }
         let holding = read(
             &self.main,
             &[
@@ -607,7 +612,7 @@ impl Census {
             .lines()
             .filter_map(|line| line.strip_prefix("refs/heads/"))
             .find(|name| Some(*name) != item.branch.as_deref() && *name != self.base_branch)
-            .map_or(KeptReason::NotInBase, |branch| KeptReason::InOther {
+            .map_or(KeptReason::NotSeenInBase, |branch| KeptReason::InOther {
                 branch: branch.to_string(),
             })
     }

@@ -13,8 +13,8 @@ use atlas_contract::Moment;
 use hardened_git::ending_by;
 use task_changes::Kept;
 use work_tickets::{
-    Addition, GitFacts, GitNow, GitSays, NEWEST, Removed, Ticket, TicketNumber, TicketStore,
-    WorkPlace,
+    Addition, GitFacts, GitNow, GitSays, Landing, NEWEST, Removed, Ticket, TicketNumber,
+    TicketStore, WorkPlace,
 };
 
 use super::agents::{AgentsSeen, AtWork, TalkNow};
@@ -81,6 +81,13 @@ struct Seen {
     looked: HashMap<TicketNumber, Looked>,
 }
 
+impl Seen {
+    fn landing_unknown(&self) -> HashSet<TicketNumber> {
+        let unknown = self.looked.iter().filter(|(_, it)| it.is_landing_unknown);
+        unknown.map(|(number, _)| *number).collect()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Here {
     branch: Option<String>,
@@ -97,6 +104,8 @@ struct Looked {
     tip: Option<String>,
     main_tips: Vec<String>,
     commit: Option<String>,
+    /// Git could not tell whether main has that commit's work.
+    is_landing_unknown: bool,
 }
 
 /// A poisoned lock holds what the reader that panicked had finished.
@@ -117,6 +126,7 @@ pub(super) struct Present {
     pub(super) is_still_reading: bool,
     says: Says,
     committed_at: CommittedAt,
+    landing_unknown: HashSet<TicketNumber>,
 }
 
 /// Where one ticket stands.
@@ -206,7 +216,14 @@ impl Present {
         if self.git.is_none() {
             at_work.now = AgentNow::NotKnown;
         }
-        let state = work_tickets::state(ticket, says, at_work.now.into());
+        let mut state = work_tickets::state(ticket, says, at_work.now.into());
+        // Its agent is done, so all that is left to say is whether it waits for its merge.
+        if state == work_tickets::TicketState::AtRest
+            && ticket.closed.is_some()
+            && self.landing_unknown.contains(&ticket.number)
+        {
+            state = work_tickets::TicketState::NotKnown;
+        }
         let commit = ticket.commit.as_ref();
         let committed_at = commit.and_then(|commit| *self.committed_at.get(commit)?);
         // What an agent does there after its report is no work on this ticket.
@@ -276,16 +293,21 @@ impl Repository {
             (marks, stamp, held.all(), is_still_reading)
         };
         let git = self.git_at(store, git_mark);
+        let (agents, landing_unknown) = {
+            let seen = locked(&self.seen);
+            (Arc::clone(&seen.agents), seen.landing_unknown())
+        };
         let mut present = Present {
             numbers: marks.numbers,
             read,
             git,
-            agents: Arc::clone(&locked(&self.seen).agents),
+            agents,
             stamp,
             of_files,
             is_still_reading,
             says: Says::default(),
             committed_at: CommittedAt::default(),
+            landing_unknown,
         };
         if let Some(git) = &present.git {
             let tickets = present.tickets();
@@ -480,7 +502,7 @@ impl Looking {
         let now_ms = now_ms();
         let mut tickets: Vec<&Ticket> = present.tickets();
         tickets.retain(|ticket| ticket.is_taken());
-        let mut looked = std::mem::take(&mut locked(&self.0.seen).looked);
+        let mut looked = locked(&self.0.seen).looked.clone();
         looked.retain(|number, _| tickets.iter().any(|ticket| ticket.number == *number));
         // Those never come to are first.
         tickets.sort_by_key(|ticket| looked.contains_key(&ticket.number));
@@ -524,7 +546,15 @@ impl Looking {
                 between.push((base, commit));
             }
         }
-        locked(&self.0.seen).looked = looked;
+        let is_told_otherwise = {
+            let mut seen = locked(&self.0.seen);
+            let before = seen.landing_unknown();
+            seen.looked = looked;
+            before != seen.landing_unknown()
+        };
+        if is_told_otherwise {
+            self.answered();
+        }
         locked(&self.0.committed).retain(|one, _| between.contains(one));
         for (base, commit) in between {
             let is_known = locked(&self.0.committed).contains_key(&(base.clone(), commit.clone()));
@@ -613,15 +643,19 @@ fn work_of(
     let is_new = before.commit.as_ref() != Some(&commit);
     let is_there = matches!(says, GitSays::Known { is_there: true, .. });
     let is_looked_for = is_there || ticket.last_word().epoch_ms() >= now_ms - LOOKED_FOR;
+    let mut is_landing_unknown = before.is_landing_unknown && !is_new;
     if is_looked_for && (is_new || before.main_tips != now.main_tips()) {
-        // Another commit was not looked for in the tips of before.
-        let seen = if is_new {
+        // The tips of before say nothing of another commit, nor where Git could not tell.
+        let seen = if is_new || is_landing_unknown {
             &[][..]
         } else {
             &before.main_tips[..]
         };
         match now.landed(&known, seen) {
-            Ok(landed) => facts.landed = landed,
+            Ok(landing) => {
+                is_landing_unknown = landing == Landing::NotKnown;
+                facts.landed = landing.known();
+            }
             // Asked again.
             Err(_) => return (facts, before),
         }
@@ -637,6 +671,7 @@ fn work_of(
         tip,
         main_tips: now.main_tips().to_vec(),
         commit: Some(commit),
+        is_landing_unknown,
     };
     (facts, looked)
 }

@@ -2,11 +2,13 @@
 //! asked, and nothing it says is written here.
 
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use atlas_contract::Moment;
 use hardened_git::{CommitId, GitRunError, HeadMove, head_moves};
-use main_line::{HEADS, MainLine, ORIGIN, USUAL_NAMES, named_by_origin};
+use main_line::{
+    HEADS, InMain, MainLine, ORIGIN, OfMain, Question, USUAL_NAMES, in_main, named_by_origin,
+};
 
 use crate::additions::{GitFacts, WorkPlace};
 use crate::kept_text::at_seconds;
@@ -14,30 +16,18 @@ use crate::place::{Asking, worktrees};
 use crate::state::GitSays;
 use crate::store::TicketStore;
 use crate::ticket::{Landed, Ticket};
-use crate::trial::Trial;
-
-/// The commits of main one ticket is held against, the newest: 58 ms each in a repository of 14,000 files.
-const LANDINGS_LOOKED_AT: usize = 64;
-/// More names than this do not go on a command line, and main is looked through whole.
-const MOST_NAMES: usize = 400;
 
 pub struct GitNow {
     git: Asking,
     folder: std::path::PathBuf,
     /// The full names main has: here, and as last fetched.
     main_line: Vec<String>,
+    /// Where the repository keeps its objects.
+    objects: PathBuf,
     main_tips: Vec<String>,
     /// Each with its newest commit.
     branches: HashMap<String, String>,
     worktrees: Vec<WorkPlace>,
-}
-
-/// One commit of main.
-struct OfMain {
-    commit: String,
-    tree: String,
-    at: i64,
-    first_parent: Option<String>,
 }
 
 impl GitNow {
@@ -69,6 +59,7 @@ impl GitNow {
         Ok(Self {
             branches: branches.collect(),
             worktrees: worktrees(git, &folder, store.shared())?,
+            objects: store.shared().join("objects"),
             git,
             main_line: main_line.as_ref().map_or_default(MainLine::names),
             main_tips,
@@ -132,10 +123,7 @@ impl GitNow {
         let Some(commit) = made.or_else(|| ticket.commit.clone()) else {
             return Ok(None);
         };
-        let landed = match self.merged_as(&commit)? {
-            None => self.squashed_as(&commit, None)?,
-            merged => merged,
-        };
+        let landed = self.landing_of(&commit, &[])?.known();
         Ok(landed.map(|landed| GitFacts {
             base: None,
             commit: Some(commit),
@@ -359,117 +347,51 @@ impl GitNow {
 
     /// The commit of main that has the work of `ticket`, by its recorded `commit`: the merge that brought it,
     /// or a commit of main that has all its changes, as a squash and a rebase on the server leave one.
-    /// The second is found only while main has not moved on from it, so it is to be written down when seen.
+    /// The second is looked for among main's newest commits alone, so it is to be written down when seen.
     /// `seen` are the tips of main that were looked through before.
-    pub fn landed(&self, ticket: &Ticket, seen: &[String]) -> Result<Option<Landed>, GitRunError> {
+    pub fn landed(&self, ticket: &Ticket, seen: &[String]) -> Result<Landing, GitRunError> {
         let Some(commit) = ticket.commit.as_deref() else {
-            return Ok(None);
+            return Ok(Landing::NotSeen);
         };
-        match self.merged_as(commit)? {
-            None => self.squashed_as(commit, Some(seen)),
-            merged => Ok(merged),
-        }
+        self.landing_of(commit, seen)
     }
 
-    fn of_main(&self, args: &[&str]) -> Result<Vec<OfMain>, GitRunError> {
-        let mut asks = vec!["log", "--first-parent", "--format=%H %T %ct %P"];
-        asks.extend(args);
-        let rows = self.lines(&asks, None)?;
-        let rows = rows.iter().filter_map(|row| {
-            let mut fields = row.split(' ');
-            Some(OfMain {
-                commit: fields.next()?.to_string(),
-                tree: fields.next()?.to_string(),
-                at: fields.next()?.parse().ok()?,
-                first_parent: fields.next().map(str::to_string),
-            })
-        });
-        Ok(rows.collect())
-    }
-
-    fn merged_as(&self, commit: &str) -> Result<Option<Landed>, GitRunError> {
-        for tip in &self.main_tips {
-            if !self.is_ancestor(commit, tip)? {
-                continue;
-            }
-            let range = format!("{commit}..{tip}");
-            let having = self.lines(&["rev-list", "--ancestry-path", &range], None)?;
-            let having: HashSet<&str> = having.iter().map(String::as_str).collect();
-            let of_main = self.of_main(&[&range, "--"])?;
-            let oldest = of_main
-                .iter()
-                .rfind(|it| having.contains(it.commit.as_str()));
-            let is_brought = |it: &&OfMain| it.first_parent.as_deref() != Some(commit);
-            return Ok(match oldest.filter(is_brought) {
-                Some(merge) => Some(landed_as(merge)),
-                // It was made on main, or main was moved up to it.
-                None => self
-                    .of_main(&["--max-count=1", commit, "--"])?
-                    .first()
-                    .map(landed_as),
-            });
-        }
-        Ok(None)
-    }
-
-    /// The oldest commit of main that merging `commit` into would leave as it is.
-    fn squashed_as(
-        &self,
-        commit: &str,
-        seen: Option<&[String]>,
-    ) -> Result<Option<Landed>, GitRunError> {
-        let mut trial = None;
-        for tip in &self.main_tips {
-            let Some(fork) = self.lines(&["merge-base", tip, commit], None)?.pop() else {
-                continue;
-            };
-            let args = [
-                "diff",
-                "--name-only",
-                "-z",
-                "--no-renames",
-                &fork,
-                commit,
-                "--",
-            ];
-            let changed = self
-                .git
-                .asked(&self.folder, &args, None)?
-                .unwrap_or_default();
-            let changed: Vec<String> = changed.split_terminator('\0').map(str::to_string).collect();
-            if changed.is_empty() {
-                continue;
-            }
-            let most = format!("--max-count={LANDINGS_LOOKED_AT}");
-            let mut args = vec![most.as_str(), tip.as_str(), "--not", commit];
-            args.extend(seen.unwrap_or_default().iter().map(String::as_str));
-            args.push("--");
-            if changed.len() <= MOST_NAMES {
-                args.extend(changed.iter().map(String::as_str));
-            }
-            for candidate in self.of_main(&args)?.iter().rev() {
-                if trial.is_none() {
-                    trial = Trial::new(self.git, &self.folder)?;
+    fn landing_of(&self, commit: &str, seen: &[String]) -> Result<Landing, GitRunError> {
+        let ask = |question: &Question<'_>| self.git.about_main(&self.folder, question);
+        Ok(
+            match in_main(&ask, &self.objects, &self.main_tips, seen, commit)? {
+                InMain::Merged(of_main) | InMain::AsOtherCommits(of_main) => {
+                    Landing::InMain(landed_as(&of_main))
                 }
-                let Some(trial) = &trial else {
-                    return Ok(None);
-                };
-                let merge = ["merge-tree", "--write-tree", &candidate.commit, commit];
-                // A Git before 2.38 refuses, and a conflict is no landing.
-                let merged = self.git.tried(&self.folder, &merge, trial)?;
-                if merged.is_some_and(|it| it.lines().next() == Some(&candidate.tree)) {
-                    return Ok(Some(landed_as(candidate)));
-                }
-            }
+                InMain::NotSeen | InMain::NothingOfItsOwn => Landing::NotSeen,
+                InMain::NotKnown => Landing::NotKnown,
+            },
+        )
+    }
+}
+
+/// Where the work of a ticket is in main.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Landing {
+    InMain(Landed),
+    NotSeen,
+    /// Git could not tell: it is too old, or the two histories do not meet here.
+    NotKnown,
+}
+
+impl Landing {
+    pub fn known(self) -> Option<Landed> {
+        match self {
+            Self::InMain(landed) => Some(landed),
+            Self::NotSeen | Self::NotKnown => None,
         }
-        Ok(None)
     }
 }
 
 fn landed_as(of_main: &OfMain) -> Landed {
     Landed {
         commit: of_main.commit.clone(),
-        at: Some(at_seconds(of_main.at)),
+        at: Some(at_seconds(of_main.at_seconds)),
     }
 }
 

@@ -1,4 +1,10 @@
-//! Which branch of a repository is main. It runs no Git: a caller hands it what Git said.
+//! Which branch of a repository is main, and whether it has the work of a commit. It runs no Git: a caller
+//! hands it what Git said.
+
+mod in_main;
+mod trial;
+
+pub use in_main::{InMain, OfMain, Question, as_other_commits, in_main};
 
 pub const HEADS: &str = "refs/heads/";
 pub const ORIGIN: &str = "refs/remotes/origin/";
