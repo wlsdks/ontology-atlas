@@ -397,9 +397,13 @@
     padding-top: 20px;
   }
 
+  /* Higher only where a phone's larger letters need more lines. */
   .headline {
-    height: 72px;
+    height: auto;
+    min-height: 72px;
     margin-left: 0;
+    text-wrap: balance;
+    white-space: normal;
     font-size: calc(min(358px, 100vw - 32px) / 13.9);
     line-height: 36px;
     letter-spacing: -.024em;
@@ -408,7 +412,7 @@
   .now {
     gap: 8px;
     align-items: flex-start;
-    height: 52px;
+    min-height: 52px;
     margin-top: 10px;
     font-size: 17px;
     line-height: 26px;

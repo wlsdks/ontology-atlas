@@ -13,7 +13,7 @@
     position: relative;
     display: block;
     /* One screen, and most of another for each of the six turns. */
-    height: 540svh;
+    height: 540dvh;
     margin-top: 48px;
     word-break: keep-all;
   }
@@ -26,9 +26,11 @@
     position: sticky;
     top: 0;
     display: grid;
-    height: 100svh;
+    /* The words' row is as high for every subject, whatever letters the phone is set to, so the cards lie on each other. */
+    grid-template: minmax(140px, auto) minmax(0, 1fr) / minmax(0, 1fr);
+    height: 100dvh;
     /* A high screen has more air above the words, not all of it under them. */
-    padding: calc(clamp(64px, 11svh, 74px) + max(0px, (100svh - 700px) * .36)) 0 var(--button-room);
+    padding: calc(clamp(64px, 11dvh, 74px) + max(0px, (100dvh - 700px) * .36)) 0 var(--button-room);
     overflow: clip;
     isolation: isolate;
   }
@@ -43,9 +45,9 @@
 
   .stop {
     display: grid;
-    grid-area: 1 / 1;
-    /* As high for every subject, so the cards lie on each other. */
+    grid-area: 1 / 1 / 3 / 2;
     grid-template: 140px minmax(0, 1fr) / minmax(0, 1fr);
+    grid-template-rows: subgrid;
   }
 
   /* The pile goes in front of the screen it goes into. */
@@ -111,7 +113,7 @@
     max-width: none;
     height: auto;
     margin-top: calc(var(--card-width) * var(--from) / -358);
-    clip-path: rect(auto auto calc(var(--card-width) * var(--to) / 358) auto);
+    clip-path: inset(0 0 calc(100% - var(--card-width) * var(--to) / 358) 0);
   }
 
   /* The scenes' amber light, on what the sentence speaks of. */
@@ -149,6 +151,7 @@
   .pinned {
     position: relative;
     display: grid;
+    grid-template: none;
     gap: 64px;
     height: auto;
     padding: 24px 0;

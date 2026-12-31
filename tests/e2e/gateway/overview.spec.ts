@@ -167,11 +167,45 @@ test.describe("on a phone", () => {
     }).toPass({ timeout: 5_000 });
   });
 
+  test("lays the six subjects down one by one as the page moves, then opens them in detail below", async ({ page }) => {
+    await open(page, "/en/overview/", { width: 375, height: 553 });
+    await expect(page.getByTestId("overview-dock-send"), "the button lies over the window that is played").toBeHidden();
+    const deck = page.getByTestId("overview-phone-deck");
+    const toTurn = (turn: number) =>
+      deck.evaluate((section, share) => {
+        let host = section.parentElement!;
+        while (!/auto|scroll/.test(getComputedStyle(host).overflowY)) host = host.parentElement!;
+        host.scrollTop += section.getBoundingClientRect().top + share * (section.clientHeight - host.clientHeight);
+      }, turn / CHAPTERS.length);
+    const seen = () =>
+      deck.locator('[data-part="words"]').evaluateAll((all) =>
+        all.flatMap((words) => (words.checkVisibility({ visibilityProperty: true }) && Number(getComputedStyle(words).opacity) > 0.9 ? [words.parentElement!.dataset.stop] : [])),
+      );
+    const stops = [...CHAPTERS.map(({ id }) => id as string), "computer"];
+    for (const [turn, stop] of stops.entries()) {
+      await toTurn(turn);
+      await expect.poll(seen, `the words at turn ${turn}`).toEqual([stop]);
+      const shown = deck.locator(`[data-stop="${stop}"]`);
+      const picture = (await (stop === "computer" ? shown.locator("img").first() : shown.locator('[data-part="card"]')).boundingBox())!;
+      const words = (await shown.locator('[data-part="words"] p').boundingBox())!;
+      const dock = (await page.getByTestId("overview-dock-send").boundingBox())!;
+      expect.soft(words.y + words.height, `${stop}: its words on its picture`).toBeLessThanOrEqual(picture.y);
+      expect.soft(picture.y + picture.height, `${stop}: its picture under the button`).toBeLessThanOrEqual(dock.y);
+    }
+    const report = page.locator("#report");
+    await expect(report.getByTestId("chapter-stage")).toBeHidden();
+    await report.getByRole("button", { name: en.chapters.report.head1 }).click();
+    await expect(report.getByTestId("chapter-stage")).toBeVisible();
+    await page.goto("about:blank");
+    await page.goto("/en/overview/#merge", { waitUntil: "load" });
+    await expect(page.locator("#merge").getByTestId("chapter-stage"), "an address that points into a fold opens it").toBeVisible();
+  });
+
   for (const locale of ["en", "ko", "ja", "zh"]) {
     test(`${locale}: scrolls down only`, async ({ page }) => {
       await open(page, `/${locale}/overview/`, PHONE);
       const beside = await page.evaluate(() =>
-        [...document.querySelectorAll<HTMLElement>("main *")].filter((part) => part.checkVisibility() && part.getBoundingClientRect().right > innerWidth + 1).map((part) => part.outerHTML.slice(0, 120)),
+        [...document.querySelectorAll<HTMLElement>("main *")].filter((part) => part.checkVisibility({ opacityProperty: true }) && part.getBoundingClientRect().right > innerWidth + 1).map((part) => part.outerHTML.slice(0, 120)),
       );
       expect(beside).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.width);

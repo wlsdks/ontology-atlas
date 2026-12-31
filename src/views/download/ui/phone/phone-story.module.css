@@ -12,7 +12,7 @@
 
     position: relative;
     display: block;
-    height: 500svh;
+    height: 500dvh;
     /* Drawn up under the site's bar. */
     margin-top: calc(-3.5rem - 1px);
     word-break: keep-all;
@@ -28,7 +28,7 @@
     top: 0;
     display: grid;
     grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
-    height: 100svh;
+    height: 100dvh;
     padding: 74px 0 var(--button-room);
     overflow: clip;
     isolation: isolate;

@@ -203,7 +203,7 @@
       "text": "That is where your code is.",
       "send": "Send yourself the link."
     },
-    "send": "Send to my computer",
+    "send": "Share link",
     "sent": "Link copied",
     "notSent": "Open this address on your computer: {address}"
   }
