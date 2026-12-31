@@ -399,3 +399,8 @@ leftovers, its second gave them to the next agent. After trial 1 it advised agai
   at its next `update_ticket`, or at the rename or the merge itself; one whose concept was renamed earlier is not repaired.
   A rename looks at the 1,000 newest tickets alone and its answer waits at most 250 ms for them: with 30,000 of them, 1,000 on the
   same concept, the app's rename once waited 8 s. An older one without a uid keeps the old name.
+- 2026-12-31: a concept leads to its tickets. The map's panel, the filtered list and the Wiki each had, or would have had, their own
+  answer to "is this ticket about it", so one rule in Rust now gives all three theirs (`about_a_part.rs`). The Wiki's own rule looked
+  only at the tickets the list holds, and so missed those merged more than a week before. A top folder such as `src/` names half the
+  repository and counts for nothing inside it. The places of each ticket that was read are kept in memory, at most 32 MB: with
+  30,000 finished tickets the first question takes 1.5 s, as a word search does each time, and the next ones 0.06 s.

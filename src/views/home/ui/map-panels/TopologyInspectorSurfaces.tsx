@@ -40,6 +40,7 @@ import { CodeReader } from "@/widgets/code-reader";
 import { useWaitingQuestions } from "../../model/inspector/use-waiting-questions";
 import { useConceptCodeLink } from "../../model/inspector/use-concept-code-link";
 import { useConceptCodeReader } from "../../model/inspector/use-concept-code-reader";
+import { useConceptWaysOut } from "../../model/inspector/use-concept-ways-out";
 import { READER_GAP_PX, useCodeReaderPlacement } from "../../model/inspector/use-code-reader-placement";
 import type { CodeReaderRoom } from "../../model/inspector/use-code-reader-room";
 
@@ -231,6 +232,7 @@ export function TopologyInspectorSurfaces({
   const heldCodeConcept = useHeldValue(chosenCodeConcept, chosenCodeConcept && `${chosenCodeConcept.slug}\0${chosenCodeConcept.mtime}`);
   const codeConcept = panelShown && !selectedOntologyNode ? heldCodeConcept : chosenCodeConcept;
   const conceptCode = useConceptCodeReader({ concept: codeConcept, vaultPath: gitVaultPath });
+  const waysOut = useConceptWaysOut(panelShown ? panelDatasheetModel : null, gitVaultPath !== null);
   const readerOpen = conceptCode.readerOpen && chosenCodeConcept !== null;
   // The same nodes as the map's walk, so this reads its answer instead of walking Git again.
   const mapEvidence = useMapEvidenceStates({ nodes: ontologyInsight?.nodes, enabled: true });
@@ -579,6 +581,7 @@ export function TopologyInspectorSurfaces({
                 onToggle: conceptCode.toggle,
                 changedEvidence: changedEvidence ? { path: changedEvidence.path, gone: changedEvidence.gone } : null,
               } : undefined}
+              waysOut={waysOut}
               codeLink={panelShown && !selectedOntologyNode ? heldCodeLink : cardCodeLink}
             />
             </div>

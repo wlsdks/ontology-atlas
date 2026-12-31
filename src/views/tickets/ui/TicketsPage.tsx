@@ -15,6 +15,7 @@ import { FOLDED_AWAY_WIDE, useFoldedList } from '@/shared/lib/navigation/use-fol
 import { usePageFolds } from '@/shared/lib/navigation/use-page-folds';
 import { useReplaceSearch } from '@/shared/lib/navigation/use-replace-search';
 import { useVisibleClock } from '@/shared/lib/render-timing/use-visible-clock';
+import { useTicketsOfConcept } from '@/shared/lib/tickets/use-tickets-of-concept';
 import { useOpenTicket, useTickets } from '@/shared/lib/tickets/use-tickets';
 import { useWorkWithoutTicket } from '@/shared/lib/tickets/use-work-without-ticket';
 import { pickTauriSourceDirectory } from '@/shared/lib/vault-folder/native-vault/tauri-project-source';
@@ -104,14 +105,24 @@ function Tickets({ root, opensGit, list, isStale, map, search }: { root: string;
   const asks = useTaskAsks(list.rows.some((read) => rowOf(read)?.state === 'waits-for-you'));
 
   const [last, setLast] = useArrivalMemory<TicketsSearch>(`tickets:open:${root}`, {});
-  const asked = search.view || search.ticket ? search : last;
+  const { place } = search;
+  const ofPlace = useTicketsOfConcept(root, place ?? null, map, list.stamp);
+  const placeGroups = useMemo(() => (ofPlace.rows ? ticketGroups(ofPlace.rows, nowMs) : null), [ofPlace.rows, nowMs]);
+  const asked = search.view || search.ticket || place !== undefined ? search : last;
   const { view, about } = asked;
   /** The branch a new ticket is written for, which has its own half-written words. */
   const branchOfNew = view === 'new' ? about : undefined;
   const [draft, setDraft] = useArrivalMemory<string>(`tickets:new:${root}${branchOfNew ? `:${branchOfNew}` : ''}`, '', (value) => value.trim() !== '');
   // Without one in the address the ticket already open stays, however the list moves around it.
-  const isListed = list.rows.some((read) => numberOfRead(read) === asked.ticket);
-  const opened = view ? null : (search.ticket ?? (isListed ? asked.ticket! : firstTicketOf(groups)));
+  const isListed = list.rows.some((read) => numberOfRead(read) === last.ticket);
+  const standing = isListed ? last.ticket! : firstTicketOf(groups);
+  // The first of a concept's tickets is opened once, and stays while the list moves around it.
+  const [firstOf, setFirstOf] = useState<{ place: string; ticket: string } | null>(null);
+  const firstOfPlace = placeGroups && firstTicketOf(placeGroups);
+  if (place !== undefined && firstOfPlace && firstOf?.place !== place) setFirstOf({ place, ticket: firstOfPlace });
+  const isPlaceRead = placeGroups === null ? ofPlace.hasFailed : placeGroups.length > 0 || !ofPlace.isStillReading;
+  const inPlace = firstOf?.place === place && firstOf ? firstOf.ticket : (firstOfPlace ?? (isPlaceRead ? standing : null));
+  const opened = view ? null : (search.ticket ?? (place === undefined ? standing : inPlace));
   // Behind a page that is no ticket the ticket that was open waits.
   const kept = opened ?? last.ticket;
   useEffect(() => {
@@ -130,6 +141,8 @@ function Tickets({ root, opensGit, list, isStale, map, search }: { root: string;
     focus.focus(() => document.querySelector<HTMLElement>(to.ticket ? `[data-testid="ticket-row-${to.ticket}"]` : '[data-testid="tickets-new"]'));
   };
 
+  const closePlace = () => void replaceSearch((previous) => ({ ...previous, place: undefined, ticket: opened ?? previous.ticket }));
+
   useShownRepository(root);
   /** For what a press comes to: it may outlive this screen. Elsewhere the ticket is only what the way back opens, and another repository's tickets stay as they are. */
   const landIfShown = (ticket: string | undefined) => {
@@ -144,17 +157,18 @@ function Tickets({ root, opensGit, list, isStale, map, search }: { root: string;
     view === 'new' ? <NewTicket key={branchOfNew} root={root} of={branchOfNew === undefined ? undefined : branchIn(list, branchOfNew)} onOpen={(ticket) => open({ ticket })} draft={draft} onDraft={setDraft} onCancel={() => (branchOfNew ? open({ view: 'without-ticket' }) : openAndLand({ ticket: kept }))} words={words} onMade={(number) => { setDraft(''); landIfShown(number); }} />
     : view === 'without-ticket' ? <WithoutTicketPane root={root} map={map} words={words} onWrite={(branch) => open({ view: 'new', about: branch })} />
     : view === 'left-again' ? <LeftAgain keeps={list.keeps} about={about} root={root} onChoose={(label) => open({ view: 'left-again', about: label })} onOpen={(ticket) => open({ ticket })} onMade={landIfShown} />
-    : opened === null ? null
-    : <OpenedPane key={opened} root={root} opensGit={opensGit} number={opened} map={map} list={list} asks={asks} words={words} onSeeAll={(label) => open({ view: 'left-again', about: label })} onOpen={(ticket) => open({ ticket })} onAgain={(asked) => { setDraft(asked); open({ view: 'new' }); }} onRemoved={() => landIfShown(firstTicketOf(groups, opened) ?? undefined)} onPutBack={landIfShown} />;
-  const row = rowOf(list.rows.find((read) => numberOfRead(read) === opened));
+    : opened === null ? (place === undefined || isPlaceRead ? null : <div className="relative h-[60dvh]"><WaitStage mark="reading" delayed data-testid="tickets-place-reading" title={t('reading')} /></div>)
+    : <OpenedPane key={opened} root={root} opensGit={opensGit} number={opened} map={map} list={list} asks={asks} words={words} onSeeAll={(label) => open({ view: 'left-again', about: label })} onOpen={(ticket) => open({ ticket })} onAgain={(asked) => { setDraft(asked); open({ view: 'new' }); }} onRemoved={() => landIfShown(firstTicketOf(placeGroups?.length ? placeGroups : groups, opened) ?? undefined)} onPutBack={landIfShown} />;
+  const row = rowOf([...list.rows, ...(ofPlace.rows ?? [])].find((read) => numberOfRead(read) === opened));
   const [first] = groups;
   const openCount = first?.kind === 'open' ? first.tickets.length : 0;
   return (
     <TwoPanes
-      hasPage={page !== null}
+      // Where no ticket is about the concept, a narrow page says so instead of the ticket that stays open.
+      hasPage={page !== null && !(place !== undefined && isPlaceRead && placeGroups?.length === 0 && !view)}
       openCount={openCount}
       head={view === 'new' ? <PageName name={t('new')} /> : opened ? <PageName name={opened} row={row} words={words} /> : null}
-      side={<TicketsSide root={root} map={map} list={list} groups={groups} opened={opened} view={view} isStale={isStale} nowMs={nowMs} questionOf={(read) => questionTextOf(rowOf(read), asks)} words={words} onOpen={open} />}
+      side={<TicketsSide root={root} map={map} list={list} groups={groups} opened={opened} view={view} isStale={isStale} nowMs={nowMs} questionOf={(read) => questionTextOf(rowOf(read), asks)} words={words} onOpen={open} place={place === undefined ? null : { concept: place, search: ofPlace, groups: placeGroups, onClose: closePlace }} />}
     >
       {page}
     </TwoPanes>

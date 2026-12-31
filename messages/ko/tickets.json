@@ -364,5 +364,10 @@
       "testNotKnownRunsAgain": "마지막 테스트의 결과는 확인하지 못했고, 지금 다시 돌리고 있어요",
       "edited": "{files, plural, =0 {{minutes}분 동안 바뀐 파일이 없어요} other {{minutes}분 동안 파일 #개가 바뀌었어요}}"
     }
+  },
+  "place": {
+    "all": "모든 티켓 보기",
+    "none": "이 개념을 다룬 티켓이 없어요.",
+    "map": "지도에서 보기"
   }
 }

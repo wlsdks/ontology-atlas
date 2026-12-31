@@ -364,5 +364,10 @@
       "testNotKnownRunsAgain": "The outcome of the last test run is not known, and the tests are running again",
       "edited": "{files, plural, =0 {No file changed} one {# file changed} other {# files changed}} in {minutes, plural, one {# minute} other {# minutes}}"
     }
+  },
+  "place": {
+    "all": "Show all tickets",
+    "none": "No ticket is about this concept.",
+    "map": "Show on the map"
   }
 }

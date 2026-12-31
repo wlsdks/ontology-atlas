@@ -26,6 +26,10 @@ vi.mock('@tauri-apps/api/core', async (original) => ({ ...(await original<object
 const repository = vi.hoisted(() => ({ root: '/shop', isShownInGit: true }));
 vi.mock('@/features/harness-report', async (original) => ({ ...(await original<object>()), useCodeRepository: () => ({ root: repository.root, isShownInGit: repository.isShownInGit, goneProject: null, attempt: 0, readAgain: () => undefined }) }));
 
+/** The map the window holds; none where a test does not ask by it. */
+const held = vi.hoisted(() => ({ map: null as { openId: number; revision: number; look: number } | null }));
+vi.mock('@/entities/vault-session', async (original) => ({ ...(await original<object>()), useAskedMap: () => held.map }));
+
 const LANGUAGES = { en, ja, ko, zh };
 const RULE: Extract<TicketsRuleOutput, { kind: 'read' }> = { kind: 'read', files: ['AGENTS.md'], havingIt: [], linesThere: null, isNew: false, text: 'Write a ticket first.', seen: 'x' };
 const closed = { kind: 'closed', closedAt: '2026-12-28T05:52:00.000Z', left: 0 } as const;
@@ -35,7 +39,7 @@ let stamp = 0;
 const asked = { settled: [] as string[], opened: [] as string[], written: [] as unknown[] };
 
 /** One repository's tickets as Rust keeps them: a removed one is gone from the list until it is put back. */
-function shop(rows: TicketRow[], { rule = RULE, unread = null, opened = {}, groups = [], older = [], settles = true, written = Promise.resolve(), withoutTicket = [] }: { withoutTicket?: BranchWithoutTicket[]; rule?: TicketsRuleOutput; unread?: TicketsUnread | null; opened?: Partial<OpenedTicket>; groups?: LeftGroup[]; /** Finished ones the list leaves out. */ older?: TicketRow[]; settles?: boolean; /** Until this, a ticket is still being written. */ written?: Promise<void> } = {}) {
+function shop(rows: TicketRow[], { rule = RULE, unread = null, opened = {}, groups = [], older = [], settles = true, about = {}, written = Promise.resolve(), withoutTicket = [] }: { withoutTicket?: BranchWithoutTicket[]; rule?: TicketsRuleOutput; unread?: TicketsUnread | null; opened?: Partial<OpenedTicket>; groups?: LeftGroup[]; /** Finished ones the list leaves out. */ older?: TicketRow[]; settles?: boolean; /** The numbers Rust finds about a concept, by its slug. */ about?: Record<string, string[]>; /** Until this, a ticket is still being written. */ written?: Promise<void> } = {}) {
   stamp += 1;
   const removed = new Set<string>();
   const listed = () => rows.filter(({ number }) => !removed.has(number));
@@ -46,6 +50,10 @@ function shop(rows: TicketRow[], { rule = RULE, unread = null, opened = {}, grou
       asked.opened.push(number);
       const row = [...listed(), ...older].find((each) => each.number === number);
       return row ? { kind: 'open', ticket: openedOf({ row, asked: row.title, ...opened }) } : { kind: 'gone' };
+    },
+    tickets_search: ({ part }) => {
+      const numbers = part?.kind === 'concept' ? (about[part.slug] ?? []) : [];
+      return { kind: 'read', rows: [...listed(), ...older].filter(({ number }) => numbers.includes(number)).map((row) => ({ kind: 'ticket', row })), hasMore: false, isStillReading: false };
     },
     tickets_rule: () => rule,
     work_without_ticket: () => ({ kind: 'read', map: 'not-asked', work: withoutTicket.map((of) => ({ of, places: [] })) }),
@@ -360,5 +368,51 @@ describe('the first screen', () => {
     const line = screen.queryByTestId('tickets-needs-atlas');
     expect(line !== null).toBe(asks);
     if (line) expect(within(line).getByRole('link', { name: '연결하기' }).getAttribute('href')).toBe('/ko/agents/?tab=mcp');
+  });
+});
+
+describe('the tickets about one concept', () => {
+  const old = rowOf('T-1', { state: 'merged', agentNow: 'nobody-seen', landedAt: '2026-12-01T05:00:00.000Z' });
+  const rows = [rowOf('T-5'), rowOf('T-4'), rowOf('T-3')];
+  const mapped = { manifest: { docs: [{ slug: 'capabilities/pay', title: 'Pay', frontmatter: {} }] } } as unknown as FixedVault;
+  beforeEach(() => { held.map = { openId: 1, revision: 1, look: 0 }; });
+  afterEach(() => { held.map = null; });
+  const numbers = () => [...screen.getByTestId('tickets-rows').querySelectorAll('[data-testid^="ticket-row-"]')].map((row) => row.getAttribute('data-testid')!.slice('ticket-row-'.length));
+  const openedNumber = () => screen.queryByTestId('ticket-open')?.dataset.ticket;
+
+  it('stand alone in the list, finished ones too, with the first one open, and the cross brings the rest back beside the same ticket', async () => {
+    shop(rows, { older: [old], about: { 'capabilities/pay': ['T-4', 'T-1'] } });
+    const { router } = await show('/en/tickets/?place=capabilities/pay', mapped);
+    await waitFor(() => expect(numbers()).toEqual(['T-4', 'T-1']));
+    expect(openedNumber()).toBe('T-4');
+    expect(asked.opened, 'no other ticket was opened on the way').not.toContain('T-5');
+    expect(screen.getByTestId('tickets-place-map')).toHaveTextContent('Pay');
+    expect(screen.getByTestId('tickets-place-map').getAttribute('href')).toContain('p=capabilities');
+    fireEvent.click(screen.getByTestId('ticket-row-T-1'));
+    await waitFor(() => expect(openedNumber()).toBe('T-1'));
+    expect(router.state.location.search).toMatchObject({ place: 'capabilities/pay', ticket: 'T-1' });
+    fireEvent.click(screen.getByTestId('ticket-row-T-4'));
+    await waitFor(() => expect(openedNumber()).toBe('T-4'));
+    fireEvent.click(screen.getByTestId('tickets-place-all'));
+    await waitFor(() => expect(numbers()).toEqual(['T-5', 'T-4', 'T-3']));
+    expect(openedNumber()).toBe('T-4');
+    expect(router.state.location.search).toEqual({ ticket: 'T-4' });
+    await waitFor(() => expect(screen.getByTestId('tickets-find')).toHaveFocus());
+  });
+
+  it('are none: the list says so, and a ticket stays open that no row marks', async () => {
+    shop(rows);
+    await show('/en/tickets/?place=capabilities/pay', mapped);
+    expect(await screen.findByText(en.tickets.place.none)).toBeTruthy();
+    expect(openedNumber()).toBe('T-5');
+    expect(numbers()).toEqual([]);
+  });
+
+  it('are named without a way to the map where the map does not have the concept', async () => {
+    shop(rows, { about: { 'capabilities/gone': ['T-3'] } });
+    await show('/en/tickets/?place=capabilities/gone', mapped);
+    await waitFor(() => expect(openedNumber()).toBe('T-3'));
+    expect(screen.getByTestId('tickets-place')).toHaveTextContent('gone');
+    expect(screen.queryByTestId('tickets-place-map')).toBeNull();
   });
 });

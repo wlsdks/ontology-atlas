@@ -24,5 +24,11 @@
     "answer": "回答",
     "kept": "需要决定的文档",
     "decide": "打开"
+  },
+  "links": {
+    "why": "为什么是这样",
+    "tickets": "{count, number} 张工单",
+    "ticketsNoCount": "工单",
+    "ticketsWhich": "在范围里写了这个概念或其代码的工单"
   }
 }
