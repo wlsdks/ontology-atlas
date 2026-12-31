@@ -505,6 +505,22 @@ impl TicketStore {
         Ok(numbers)
     }
 
+    /// The highest number ever given, as it was written down; `None` where it was not.
+    fn last_given(&self) -> Result<Option<u32>, StoredError> {
+        let last = self.tickets.join(LAST);
+        let given = read_stored_within(&last, "format", 0, 64, |bytes| {
+            let text = std::str::from_utf8(bytes).map_err(JsonError::custom)?;
+            text.trim().parse::<u32>().map_err(JsonError::custom)
+        })?;
+        Ok(given.own().map(|given| *given))
+    }
+
+    /// Whether `number` lies past every number given so far, so that no ticket ever had it. `false` where
+    /// that is not known.
+    pub fn never_gave(&self, number: TicketNumber) -> bool {
+        matches!(self.last_given(), Ok(Some(last)) if number.get() > last)
+    }
+
     /// The `most` tickets of the highest numbers, the highest first.
     pub fn newest(&self, most: usize) -> io::Result<Vec<(TicketNumber, Found)>> {
         let numbers = self.numbers()?.into_iter().take(most);
@@ -591,11 +607,7 @@ struct Turn<'a> {
 impl Turn<'_> {
     fn next_number(&self) -> Result<TicketNumber, NotWritten> {
         let last = self.store.tickets.join(LAST);
-        let given = read_stored_within(&last, "format", 0, 64, |bytes| {
-            let text = std::str::from_utf8(bytes).map_err(JsonError::custom)?;
-            text.trim().parse::<u32>().map_err(JsonError::custom)
-        })?;
-        let given = given.own().map_or(0, |given| *given);
+        let given = self.store.last_given()?.unwrap_or(0);
         let highest = self.store.numbers()?.first().map_or(0, |it| it.get());
         let next = given.max(highest).checked_add(1);
         let next = next.and_then(TicketNumber::new).ok_or(NotWritten::Full)?;

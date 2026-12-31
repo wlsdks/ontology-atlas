@@ -97,10 +97,19 @@
   },
   "from": {
     "left": "{ticket}에서 남은 일",
-    "leftBySeveral": "티켓 {count}장에서 남은 일",
-    "wrote": "{ticket}에서 이렇게 적었어요",
-    "wroteBySeveral": "티켓 {count}장에서 이렇게 적었어요",
-    "gone": "이제 읽을 수 없는 줄이에요"
+    "leftBySeveral": "티켓 {count}장에서 남은 일"
+  },
+  "line": {
+    "title": "이어진 티켓",
+    "this": "지금 보는 티켓",
+    "left": "남긴 일: “<text></text>”",
+    "took": "이어받은 일: “<text></text>”",
+    "tookFrom": "{ticket}에서 이어받은 일: “<text></text>”",
+    "before": "앞선 티켓 {count}장 더 보기",
+    "after": "다음 티켓 {count}장 더 보기",
+    "deleted": "지워진 티켓이에요",
+    "unread": "읽을 수 없는 티켓이에요",
+    "goesOn": "여기에 없는 이어진 티켓이 더 있을 수도 있어요."
   },
   "seeChanges": "변경 내용 보기",
   "openInWork": "작업에서 열기",

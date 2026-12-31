@@ -1,7 +1,8 @@
 import { useMatch, useRouter } from '@tanstack/react-router';
 import { useCallback } from 'react';
 
-const withoutTrailingSlash = (pathname: string) => pathname.replace(/\/+$/, '');
+/** A path as two of them are compared: a screen's match may leave its last slash out. */
+export const withoutTrailingSlash = (pathname: string) => pathname.replace(/\/+$/, '');
 
 export interface ReplaceSearchOptions {
   /** The hash to write instead of keeping the current one. */

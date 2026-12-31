@@ -9,6 +9,9 @@ export const readTickets = (repositoryPath: string, map: AskedMap | null) => cal
 /** One ticket with everything written in it and the files its work changed. */
 export const readTicket = (repositoryPath: string, number: string, map: AskedMap | null) => call('ticket_open', { repositoryPath, number, map });
 
+/** The tickets one ticket is linked with, by the lines one left and another took up. */
+export const readTicketLinks = (repositoryPath: string, number: string) => call('ticket_links', { repositoryPath, number });
+
 /** Costs no read of a ticket. A ticket edited by hand in place may not move it. */
 export const readTicketsStamp = (repositoryPath: string) => call('tickets_stamp', { repositoryPath });
 

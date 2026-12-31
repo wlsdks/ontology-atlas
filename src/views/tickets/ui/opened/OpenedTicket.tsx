@@ -75,7 +75,7 @@ export function OpenedTicket({ opensGit, list, question, onSeeAll, onOpen, onAga
             {row.state === 'gone' ? <Gone {...alone} onAgain={onAgain} /> : <TicketPaper ticket={ticket} isTearing={isTearing} words={words} />}
             {told === 'told' ? <ChecksSinceEdit files={files} steps={steps} /> : null}
             <WhatIsLeft ticket={ticket} list={list} root={root} onSeeAll={onSeeAll} onOpen={onOpen} />
-            <BelowTicket ticket={ticket} words={words} onOpen={onOpen} />
+            <BelowTicket ticket={ticket} root={root} words={words} />
           </>
         }
         activity={told === 'not-told' ? null : <ActivityStrip steps={steps} files={files} isRead={told === 'told'} />}

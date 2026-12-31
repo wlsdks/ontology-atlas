@@ -299,10 +299,16 @@ impl Ticket {
         self.left_out.iter().chain(&self.not_checked)
     }
 
+    /// The last word on `line`; `None` where nothing was ever said of it.
+    pub fn last_word_on(&self, line: LineId) -> Option<SettledAs> {
+        let last = self.settled.iter().rfind(|one| one.line == line)?;
+        Some(last.how)
+    }
+
     /// What settled `line`, by the last word on it.
     pub fn settled_as(&self, line: LineId) -> Option<SettledAs> {
-        let last = self.settled.iter().rfind(|one| one.line == line)?;
-        (last.how != SettledAs::OpenAgain).then_some(last.how)
+        self.last_word_on(line)
+            .filter(|how| *how != SettledAs::OpenAgain)
     }
 
     /// The lines that were left and that nothing settled.
