@@ -852,6 +852,12 @@ fn belongings_on_the_map<R: tauri::Runtime>(
     })
 }
 
+fn forget_ticket_ties<R: tauri::Runtime>(app: &tauri::AppHandle<R>, root: &std::path::Path) {
+    if let Ok(cache) = app.path().app_cache_dir() {
+        compositions::tickets::forget(&cache, root);
+    }
+}
+
 /// What the tickets ask of the rest of the app.
 fn what_tickets_ask_of<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
@@ -1233,7 +1239,7 @@ pub fn run() {
         .manage(vault::launch::KeptOfFolders {
             forget_improve_history: harness_improve::runtime::forget,
             forget_workaround_weeks: workarounds::count::forget,
-            forget_ticket_ties: compositions::tickets::forget,
+            forget_ticket_ties,
             delete_search_index: vault_search::launch::delete_index,
             clear_kept_indexes,
             chosen_projects,
@@ -2272,9 +2278,9 @@ mod startup_tests {
              tell_held:open_vault::folder_changed,}))",
             "vault::launch::KeptOfFolders{forget_improve_history:harness_improve::runtime::forget,\
              forget_workaround_weeks:workarounds::count::forget,\
-             forget_ticket_ties:compositions::tickets::forget,\
-             delete_search_index:vault_search::launch::delete_index,\
+             forget_ticket_ties,delete_search_index:vault_search::launch::delete_index,\
              clear_kept_indexes,chosen_projects,})",
+            "ifletOk(cache)=app.path().app_cache_dir(){compositions::tickets::forget(&cache,root);}",
             "letOk(cache)=app.path().app_cache_dir(){app.manage(PageIndexes::inside(&cache));}",
             "workarounds::fix_worktree::FixConversations::<tauri::Wry>{\
              end_all:|app,fix_id|{\
