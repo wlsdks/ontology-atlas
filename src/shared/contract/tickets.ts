@@ -580,7 +580,11 @@ text: string,
 /**
  * How many rows the page has already.
  */
-skip: number, };
+skip: number,
+/**
+ * The open folder that says what a concept is called now; without one it is as the ticket wrote it.
+ */
+map?: AskedMap | null, };
 
 export type TicketsSearchOutput = { "kind": "read",
 /**

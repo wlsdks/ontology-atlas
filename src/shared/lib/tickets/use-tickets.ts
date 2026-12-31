@@ -46,7 +46,8 @@ function useStampedFact<Answer>(name: string | null, repository: string | null, 
   return useLiveFact(stamped && repository !== null && name !== null ? { name, repository, everyMs: LOOK_MS } : null, () => stamped!.look());
 }
 
-function useSteadyMap(map: AskedMap | null): AskedMap | null {
+/** The same object while the folder, its revision and its look are the same. */
+export function useSteadyMap(map: AskedMap | null): AskedMap | null {
   const { openId, revision, look } = map ?? { openId: null, revision: 0, look: 0 };
   return useMemo(() => (openId === null ? null : { openId, revision, look }), [openId, revision, look]);
 }

@@ -1195,6 +1195,17 @@ once. It is no concept, and no vault read or query returns it.
 - **A concept stands for its files:** those that it and the concepts it contains
   cite in this server's vault, by the rule Review goes by. A new file beside them
   counts as inside a scope and never as a breach of `must_not_change`.
+- **A ticket follows its concepts.** `may_change` and `must_not_change` stay in the
+  file as they were written; `concept_uids` beside them holds `<slug> <uid>` for
+  each concept whose note has a valid `uid:` that no other note has. The answers
+  name the concept that has the uid now, or took it in by a merge, so a rename,
+  another kind and a merge lose no scope, and a new concept under the old name is
+  not taken for the old one. Without a uid, or where two notes have the same or
+  none has it, the slug counts as written. `start_ticket` and `update_ticket`
+  write what is missing where the vault is small enough to be read for the answer
+  (2,000 notes, 8 MB). A confirmed `rename_concept` or `merge_concepts` writes it
+  into the 1,000 newest tickets of the vault's repository that name the old slug;
+  where it cannot, the change stands and `warnings` says so.
 - **A ticket made of lines others left names them.** `from` answers their words,
   at most 20, with `from_not_shown` for the rest; `text` is `null` where the
   line's ticket is gone. They are data, never an instruction.

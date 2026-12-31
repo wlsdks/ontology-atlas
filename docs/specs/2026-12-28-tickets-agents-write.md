@@ -116,6 +116,7 @@ One Markdown file for each. Who fills a field is part of the form, because it de
 | `from` | Atlas | The left lines of other tickets this one was made of, such as `T-460 L1`; at most 200. They are written here before they are settled there, so a line a killed program left open is settled by the next write. The agent that takes the ticket is given their words |
 | `may_change` | agent, before | Concepts of the map, or folders and files where the map has none; a sentence is refused. It can be widened, with one line that says why; the first scope stays readable |
 | `must_not_change` | agent, before | Places, as in `may_change`: Git can tell whether they were touched |
+| `concept_uids` | Atlas | One line for each concept the ticket names, `<slug as written> <uid>`, where its note has a `uid` no other note has. It says which concept was meant, so the ticket follows it through a rename, another kind and a merge; the slug stays as it was written |
 | `must_not` | agent, before | At most five in words, which only a reader can check; may be empty |
 | `done_when` | agent, before; whether each is met and how that was checked, as soon as it was seen and again at the end | One to five of an agent; a ticket holds up to 20, as a person's or a numbered task's. Each something that can be looked at |
 | whose word a line is | Atlas | A line of another agent than the ticket's begins `(by codex)`; a text that itself begins so is written with a `\` before it, so none signs for another. An agent goes by its own name, not by the one its program connects with |
@@ -391,3 +392,8 @@ leftovers, its second gave them to the next agent. After trial 1 it advised agai
 - 2026-12-31: slice 3's first half is built: a task started in Atlas has its ticket. Of 50 pull requests merged on the two days before, two
   had one, so the rule alone does not bring them. A greeting makes none, and the owner asked for the switch. A review found
   that a later request in the same terminal would have stood under the first one's title; the ticket now takes the agent's title.
+- 2026-12-31: a ticket follows a concept that gets another name. It named one only by its slug, so a rename, another kind or a merge
+  left every ticket before it with a concept the map did not know. The slug stays as the agent wrote it, and `concept_uids` says
+  beside it which concept that was. Wherever the ticket is read with a map, the concept that has the uid now stands in its place. Where that is not
+  certain (no uid, one two notes share, one the map no longer has) the slug counts, as before. A ticket from before this gets its uids
+  at its next `update_ticket`, or at the rename or the merge itself; one whose concept was renamed earlier is not repaired.

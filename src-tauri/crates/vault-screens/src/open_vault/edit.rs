@@ -38,6 +38,7 @@ use granted_vault::{
     EditOf, GrantedVault, SaveOver, changed_on_disk, normalize_relative_path,
     remove_vault_entry_checked, write_moved_vault_text_file, write_vault_text_file_checked,
 };
+use work_tickets::{ConceptUid, TicketStore};
 
 /// A note as the save read it.
 struct ReadNote {
@@ -681,11 +682,30 @@ async fn save_rename(
         .await;
     }
     reply.written.insert(0, new_slug);
+    keep_in_tickets(&root_path, &old_slug, &planned.moved).await;
     let moved: Vec<String> = std::iter::once(old_slug)
         .chain(reply.written.iter().cloned())
         .collect();
     tell_held(folders, &root_path, &moved).await;
     Ok(reply)
+}
+
+/// Has the older tickets of the repository that name `old_slug` follow the note, by the uid it has now. A
+/// ticket that could not be written stops no rename.
+async fn keep_in_tickets(root_path: &str, old_slug: &str, moved: &PlannedSave) {
+    let fields = fields_of(&moved.after);
+    let uid = fields.text("uid");
+    let Some(was) = uid.and_then(|uid| ConceptUid::of(old_slug, uid)) else {
+        return;
+    };
+    let root_path = root_path.to_string();
+    let kept = run_blocking(move || {
+        let vault = open_vault(&root_path)?;
+        TicketStore::keep_uids_in_tickets_of(vault.path(), &[was]).map_err(|why| why.to_string())
+    });
+    if let Err(why) = kept.await {
+        log::warn!("older tickets may not follow a renamed concept: {why}");
+    }
 }
 
 /// Tells the windows that hold the folder the notes a save wrote or removed, so each sends their

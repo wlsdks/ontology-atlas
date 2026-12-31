@@ -11,6 +11,7 @@ use vault_edit::{
 
 use super::answer_fields::{Fields, output};
 use super::concept_effect::effect;
+use super::concept_in_tickets::{keep_in_tickets, uids_of};
 use super::object_checks::one_of;
 use super::patch_document::{edit_refusal, entry_refusal, source_refusal};
 use super::referrer_rewrites::{backlink_updates, entered, rewrite_entries, warnings};
@@ -250,7 +251,7 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
     let uid = source.document.frontmatter().text("uid").map(Setting::text);
     let updates = backlink_updates(&plan);
     let total = plan.updates.len();
-    let notes = warnings(&plan, None, &disk_old);
+    let mut notes = warnings(&plan, None, &disk_old);
     let state = PreviewState::of(!confirm, true, Vec::new());
     let head = |dry: bool| Fields::new().with_bool("ok", !dry).with_bool("dryRun", dry);
     let body_fields = |fields: Fields| {
@@ -316,6 +317,8 @@ pub fn call(permit: &Permit<'_>, arguments: &Arguments) -> Result<WriteDone, Too
         entries,
         confined_files::Reservations::Refuse(&|path, text| vault_edit::reservation_in(path, text)),
     )?;
+    let named = uids_of(&view, &disk_old, source.document.frontmatter());
+    notes.extend(keep_in_tickets(permit, &named));
     let after = post_write_maintenance(permit.context(), std::slice::from_ref(&new_slug));
     let mut answer = head(false);
     if let Setting::Map(preview) =
@@ -624,37 +627,41 @@ fn change_kind(permit: &Permit<'_>, call: &KindChange) -> Result<WriteDone, Tool
     notes.extend(next_domain.warning(new_kind));
     let dry_run = !call.confirm;
     let uid = fields.text("uid").map(Setting::text);
-    let build =
-        |ok: bool, dry: bool, changed: bool, left: Option<Setting>, extra: Option<Setting>| {
-            let mut answer = Fields::new()
-                .with_bool("ok", ok)
-                .with_bool("dryRun", dry)
-                .with_bool("changed", changed);
-            if let Setting::Map(preview) =
-                preview_fields(&PreviewState::of(dry, true, Vec::new())).into_setting()
-            {
-                for (key, value) in preview {
-                    answer = answer.with(&key, value);
-                }
+    let build = |ok: bool,
+                 dry: bool,
+                 changed: bool,
+                 notes: Vec<String>,
+                 left: Option<Setting>,
+                 extra: Option<Setting>| {
+        let mut answer = Fields::new()
+            .with_bool("ok", ok)
+            .with_bool("dryRun", dry)
+            .with_bool("changed", changed);
+        if let Setting::Map(preview) =
+            preview_fields(&PreviewState::of(dry, true, Vec::new())).into_setting()
+        {
+            for (key, value) in preview {
+                answer = answer.with(&key, value);
             }
-            answer
-                .with_some("uid", uid.clone())
-                .with_text("oldSlug", &canonical_old)
-                .with_text("newSlug", &canonical_new)
-                .with_some("oldKind", old_kind.as_deref().map(Setting::text))
-                .with_text("newKind", new_kind)
-                .with_text("sourcePath", &path_text(&source_path))
-                .with_text("targetPath", &path_text(&target_path))
-                .with_text("bodyAction", next_body.action())
-                .with("backlinkUpdates", backlink_updates(&plan))
-                .with_texts_if_any("warnings", notes.clone())
-                .with_some("targetRevision", left)
-                .with_some("notice", joined([call.guard.notice()]))
-                .with_some("postWriteMaintenance", extra)
-        };
+        }
+        answer
+            .with_some("uid", uid.clone())
+            .with_text("oldSlug", &canonical_old)
+            .with_text("newSlug", &canonical_new)
+            .with_some("oldKind", old_kind.as_deref().map(Setting::text))
+            .with_text("newKind", new_kind)
+            .with_text("sourcePath", &path_text(&source_path))
+            .with_text("targetPath", &path_text(&target_path))
+            .with_text("bodyAction", next_body.action())
+            .with("backlinkUpdates", backlink_updates(&plan))
+            .with_texts_if_any("warnings", notes)
+            .with_some("targetRevision", left)
+            .with_some("notice", joined([call.guard.notice()]))
+            .with_some("postWriteMaintenance", extra)
+    };
     if dry_run {
         return Ok(WriteDone {
-            output: output(build(false, true, false, None, None))?,
+            output: output(build(false, true, false, notes, None, None))?,
             record: WriteRecord::Nothing,
         });
     }
@@ -691,10 +698,14 @@ fn change_kind(permit: &Permit<'_>, call: &KindChange) -> Result<WriteDone, Tool
         entries,
         confined_files::Reservations::Refuse(&|path, text| vault_edit::reservation_in(path, text)),
     )?;
+    if canonical_new != canonical_old {
+        let named = uids_of(&view, &canonical_old, source.document.frontmatter());
+        notes.extend(keep_in_tickets(permit, &named));
+    }
     let after = post_write_maintenance(permit.context(), std::slice::from_ref(&canonical_new));
     let share = landed.share();
     Ok(landed.done(
-        build(true, false, true, left, Some(after)),
+        build(true, false, true, notes, left, Some(after)),
         WriteRecord::Wrote {
             activity: ActivityContent {
                 target: canonical_new.clone(),

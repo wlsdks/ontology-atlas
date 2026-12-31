@@ -15,7 +15,8 @@ use serde::de::Error as _;
 use serde_json::Error as JsonError;
 use uuid::Uuid;
 
-use crate::additions::{Addition, GitFacts, WorkPlace};
+use crate::additions::{Addition, GitFacts, Named, WorkPlace};
+use crate::follow::ConceptUid;
 use crate::form::{self, Found, MOST_POINTS, NewTicket, Plan, Taker, Unfit};
 use crate::git_now::GitNow;
 use crate::kept_text::now;
@@ -431,9 +432,11 @@ impl TicketStore {
         };
         let turn = self.turn()?;
         let ticket = turn.change(number, |page, ticket| {
-            // A person may settle a line of any.
-            let settles = |one: &Addition| matches!(one, Addition::Settle { .. });
-            if !ticket.is_taken() && !more.iter().all(settles) {
+            // A person may settle a line of any, and a uid is no agent's word.
+            let is_for_any = |one: &Addition| {
+                matches!(one, Addition::Settle { .. } | Addition::ConceptUids { .. })
+            };
+            if !ticket.is_taken() && !more.iter().all(is_for_any) {
                 return Err(NotWritten::NotTaken);
             }
             let by = signature(ticket);
@@ -452,6 +455,31 @@ impl TicketStore {
         })?;
         let _still_open = turn.settle_from(&ticket);
         Ok(ticket)
+    }
+
+    /// Writes each of `uids` into the newest tickets that name its slug and have no uid for it. One that
+    /// cannot be written keeps none of the others back; the answer is the first refusal.
+    pub(crate) fn keep_uids(&self, uids: &[ConceptUid]) -> Result<(), NotWritten> {
+        let lacks_one = |ticket: &Ticket| uids.iter().any(|one| ticket.lacks_uid_of(one.slug()));
+        let newest = self.newest(NEWEST)?.into_iter();
+        let lacking = newest.filter_map(|(number, found)| {
+            matches!(found, Found::Ticket(ticket) if lacks_one(&ticket)).then_some(number)
+        });
+        let more = [Addition::ConceptUids {
+            uids: uids.to_vec(),
+            named: Named::Before,
+        }];
+        let mut refused = None;
+        for number in lacking {
+            // A turn for each, so that an agent with a ticket to write comes in between.
+            match self.add(number, &more) {
+                Ok(_) | Err(NotWritten::NoSuchTicket) => {}
+                // Each of the others would wait as long.
+                Err(NotWritten::Busy) => return Err(NotWritten::Busy),
+                Err(why) => refused = refused.or(Some(why)),
+            }
+        }
+        refused.map_or(Ok(()), Err)
     }
 
     pub fn read(&self, number: TicketNumber) -> Result<Found, NotWritten> {

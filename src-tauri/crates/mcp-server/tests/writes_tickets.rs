@@ -891,3 +891,263 @@ fn an_agent_that_closes_again_to_widen_leaves_each_line_once() {
     assert_eq!(new.len(), 2, "the heading and its line: {new:?}");
     assert_eq!(after.matches("- L").count(), 2, "{after}");
 }
+
+const MENU_BAR: &str = "01890f3e-7b5d-4c0a-8f14-123456789abc";
+const SOUND: &str = "11890f3e-7b5d-4c0a-8f14-123456789abc";
+
+/// [`with_a_map`] in the worktree `heat`, where the two capabilities have uids.
+fn with_uids(shop: &Shop) {
+    with_a_map(shop, "heat");
+    for (slug, uid) in [("menu-bar", MENU_BAR), ("sound", SOUND)] {
+        let note = shop.at("heat").join(format!("capabilities/{slug}.md"));
+        let text = std::fs::read_to_string(&note).expect("the note");
+        let text = text.replacen("---\n", &format!("---\nuid: {uid}\n"), 1);
+        std::fs::write(note, text).expect("the note");
+    }
+    shop.git("heat", &["commit", "-qam", "uids"]);
+}
+
+/// A ticket as an Atlas before the uids wrote it.
+fn older_ticket(shop: &Shop, may_change: &[&str]) {
+    let folder = shop.at("menu-bar");
+    let store = TicketStore::of(&folder).expect("a store");
+    let places = may_change.iter();
+    let places = places.map(|place| work_tickets::Scope::of(place).expect("a place"));
+    let new = NewTicket {
+        written_by: WrittenBy::Agent,
+        asked: "an older one".into(),
+        asked_is: AskedIs::MySummary,
+        title: None,
+        plan: Plan {
+            may_change: places.collect(),
+            ..Plan::default()
+        },
+        taker: Some(Taker {
+            began: None,
+            agent: None,
+            place: store.place_of(&folder).expect("a worktree"),
+        }),
+    };
+    store.begin(&new).expect("written");
+}
+
+fn rename(old: &str, new: &str) -> Value {
+    json!({ "oldSlug": old, "newSlug": new, "confirm": true })
+}
+
+/// The files of the code in a list of the answer: a rename changes notes of the map too.
+fn code_in<'a>(answer: &'a Value, list: &str) -> Vec<&'a str> {
+    let files = answer[list].as_array().expect("files").iter();
+    let files = files.map(|file| file.as_str().expect("a file"));
+    files.filter(|file| file.starts_with("src/")).collect()
+}
+
+/// Merges two notes, by the revision of the one that goes.
+#[track_caller]
+fn merged(agent: &mut Agent, from: &str, into: &str) -> Value {
+    let mut asked = json!({ "fromSlug": from, "intoSlug": into });
+    let seen = agent.gets("merge_concepts", &asked);
+    asked["confirm"] = json!(true);
+    asked["expected_revision"] = seen["fromRevision"].clone();
+    agent.gets("merge_concepts", &asked)
+}
+
+#[test]
+fn a_ticket_follows_its_concept_through_a_rename_another_kind_and_a_merge() {
+    let shop = Shop::new();
+    with_uids(&shop);
+    let mut agent = shop.agent_in("heat");
+    let arguments = with(heat(), "may_change", json!(["capabilities/menu-bar"]));
+    let arguments = with(arguments, "must_not_change", json!(["capabilities/sound"]));
+    agent.gets("start_ticket", &arguments);
+    let uids = format!(
+        "concept_uids:\n  - capabilities/menu-bar {MENU_BAR}\n  - capabilities/sound {SOUND}\n"
+    );
+    assert!(shop.ticket(1).contains(&uids), "{}", shop.ticket(1));
+    for file in ["src/menu-bar/panel.ts", "src/sound/play.ts"] {
+        shop.write("heat", file);
+    }
+
+    let take = json!({ "take": "T-1" });
+    let holds = |agent: &mut Agent, may: &str, must_not: &str, outside: &[&str]| {
+        let read = agent.gets("start_ticket", &take);
+        assert_eq!(read["may_change"], json!([may]));
+        assert_eq!(read["must_not_change"], json!([must_not]));
+        let answer = agent.gets("update_ticket", &found("T-1"));
+        assert_eq!(answer["concepts_not_known"], json!([]), "{may}");
+        assert_eq!(code_in(&answer, "outside_scope"), outside);
+        assert_eq!(
+            code_in(&answer, "in_must_not_change"),
+            ["src/sound/play.ts"]
+        );
+    };
+    let sound = ["src/sound/play.ts"];
+    let words = |text: &str| text.split("## Found").next().map(str::to_string);
+    let written = words(&shop.ticket(1));
+
+    let renamed = agent.gets(
+        "rename_concept",
+        &rename("capabilities/menu-bar", "capabilities/top-bar"),
+    );
+    assert_eq!(renamed["warnings"], Value::Null, "{renamed}");
+    holds(
+        &mut agent,
+        "capabilities/top-bar",
+        "capabilities/sound",
+        &sound,
+    );
+    let kind = json!({
+        "oldSlug": "capabilities/sound", "newSlug": "elements/sound", "newKind": "element",
+        "domain": "domains/desk", "confirm": true,
+    });
+    agent.gets("rename_concept", &kind);
+    holds(&mut agent, "capabilities/top-bar", "elements/sound", &sound);
+    // Another agent is told of the same place by the name both have now.
+    let vault = shop.at("heat");
+    let vault = [("OATLAS_VAULT", vault.to_str().expect("text"))];
+    let mut other = Agent::start(&shop.at("menu-bar"), &vault);
+    let same = with(heat(), "may_change", json!(["capabilities/top-bar"]));
+    let told = other.gets("start_ticket", &same);
+    assert_eq!(told["may_change_the_same"][0]["ticket"], "T-1");
+    assert_eq!(
+        told["may_change_the_same"][0]["same"],
+        json!(["capabilities/top-bar"])
+    );
+
+    merged(&mut agent, "capabilities/top-bar", "elements/sound");
+    holds(
+        &mut agent,
+        "elements/sound",
+        "elements/sound",
+        &["src/menu-bar/panel.ts"],
+    );
+    assert_eq!(words(&shop.ticket(1)), written, "its words stay");
+}
+
+#[test]
+fn a_new_concept_under_the_old_name_is_not_taken_for_the_one_a_ticket_meant() {
+    let shop = Shop::new();
+    with_uids(&shop);
+    let mut agent = shop.agent_in("heat");
+    let name = "capabilities/menu-bar";
+    agent.gets("start_ticket", &with(heat(), "may_change", json!([name])));
+    agent.gets("rename_concept", &rename(name, "capabilities/top-bar"));
+    agent.gets("rename_concept", &rename("capabilities/sound", name));
+    shop.write("heat", "src/menu-bar/panel.ts");
+    shop.write("heat", "src/sound/play.ts");
+    let answer = agent.gets("update_ticket", &found("T-1"));
+    assert_eq!(code_in(&answer, "outside_scope"), ["src/sound/play.ts"]);
+    // Named again by the same ticket, it is the one that has the name now.
+    let widen = json!({ "may_change": [name], "why": "the sound too" });
+    let answer = agent.gets("update_ticket", &json!({ "ticket": "T-1", "widen": widen }));
+    assert!(code_in(&answer, "outside_scope").is_empty(), "{answer}");
+    let read = agent.gets("start_ticket", &json!({ "take": "T-1" }));
+    assert_eq!(read["may_change"], json!(["capabilities/top-bar", name]));
+}
+
+#[test]
+fn an_older_ticket_follows_a_rename_and_a_merge_of_today_and_a_preview_writes_nothing() {
+    let shop = Shop::new();
+    with_uids(&shop);
+    older_ticket(&shop, &["capabilities/menu-bar"]);
+    let before = shop.ticket(1);
+    let mut agent = shop.agent_in("heat");
+    let preview = json!({ "oldSlug": "capabilities/menu-bar", "newSlug": "capabilities/top-bar" });
+    agent.gets("rename_concept", &preview);
+    let preview = json!({ "fromSlug": "capabilities/menu-bar", "intoSlug": "capabilities/sound" });
+    agent.gets("merge_concepts", &preview);
+    let take = json!({ "take": "T-1" });
+    agent.gets("start_ticket", &take);
+    assert_eq!(shop.ticket(1), before, "nothing was asked to be written");
+
+    merged(&mut agent, "capabilities/menu-bar", "capabilities/sound");
+    let read = agent.gets("start_ticket", &take);
+    assert_eq!(read["may_change"], json!(["capabilities/sound"]));
+    assert_eq!(read["concepts_not_known"], json!([]));
+    let line = format!("concept_uids:\n  - capabilities/menu-bar {MENU_BAR}\n");
+    assert_eq!(shop.ticket(1).replace(&line, ""), before);
+}
+
+#[test]
+fn a_ticket_gets_the_uids_it_lacks_with_the_next_word_of_its_agent() {
+    let shop = Shop::new();
+    with_uids(&shop);
+    older_ticket(&shop, &["capabilities/sound"]);
+    let mut agent = shop.agent_in("heat");
+    agent.gets("update_ticket", &found("T-1"));
+    let line = format!("concept_uids:\n  - capabilities/sound {SOUND}\n");
+    assert!(shop.ticket(1).contains(&line), "{}", shop.ticket(1));
+}
+
+#[test]
+fn a_ticket_without_a_uid_whose_concept_was_renamed_by_hand_stays_as_it_was() {
+    let shop = Shop::new();
+    with_a_map(&shop, "heat");
+    let mut agent = shop.agent_in("heat");
+    let name = "capabilities/menu-bar";
+    agent.gets("start_ticket", &with(heat(), "may_change", json!([name])));
+    assert!(
+        !shop.ticket(1).contains("concept_uids"),
+        "the note has none"
+    );
+    agent.gets("rename_concept", &rename(name, "capabilities/top-bar"));
+    let answer = agent.gets("update_ticket", &found("T-1"));
+    assert_eq!(answer["concepts_not_known"], json!([name]));
+}
+
+#[test]
+fn a_rename_stands_where_an_older_ticket_cannot_be_written_and_says_so() {
+    let shop = Shop::new();
+    with_uids(&shop);
+    older_ticket(&shop, &["capabilities/menu-bar"]);
+    let mut agent = shop.agent_in("heat");
+    let held = confined_files::lock_in_turn(&shop.tickets().join(".lock"), WAIT).expect("held");
+    let new = "capabilities/top-bar";
+    let renamed = agent.gets("rename_concept", &rename("capabilities/menu-bar", new));
+    drop(held);
+    assert_eq!(renamed["moved"], true);
+    assert_eq!(
+        renamed["warnings"],
+        json!([
+            "The map was changed, but older tickets that name \"capabilities/menu-bar\" may not follow it: another program is writing a ticket."
+        ])
+    );
+    assert!(shop.at("heat").join(format!("{new}.md")).exists());
+}
+
+#[test]
+fn a_rename_leaves_an_older_ticket_as_it_is_where_it_may_mean_another_concept() {
+    let shop = Shop::new();
+    with_uids(&shop);
+    let like = [
+        "capabilities/menu-bar-2",
+        "capabilities/menu",
+        "elements/menu-bar",
+        "sound",
+    ];
+    older_ticket(&shop, &like);
+    let before = shop.ticket(1);
+    let mut agent = shop.agent_in("heat");
+    agent.gets(
+        "rename_concept",
+        &rename("capabilities/menu-bar", "capabilities/top-bar"),
+    );
+    assert_eq!(
+        shop.ticket(1),
+        before,
+        "names like the one that was renamed"
+    );
+
+    let shop = Shop::new();
+    with_uids(&shop);
+    older_ticket(&shop, &["capabilities/menu-bar"]);
+    let before = shop.ticket(1);
+    let note = shop.at("heat").join("capabilities/menu-bar.md");
+    std::fs::copy(&note, note.with_file_name("menu-bar-copy.md")).expect("a copy");
+    let mut agent = shop.agent_in("heat");
+    agent.gets(
+        "rename_concept",
+        &rename("capabilities/menu-bar", "capabilities/top-bar"),
+    );
+    assert_eq!(shop.ticket(1), before, "the copy has the same uid");
+}

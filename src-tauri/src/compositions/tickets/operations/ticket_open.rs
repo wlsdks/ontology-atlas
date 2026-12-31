@@ -405,8 +405,15 @@ impl Fetches<TicketOpen> for Reads {
         Ok(match told {
             Err(why) => TicketOpenOutput::Unread { why },
             Ok(Err(told)) => told,
-            Ok(Ok((ticket, draft, markdown, path))) => {
-                let opened = draft.told(self, input.map.as_ref(), &ticket, markdown, path);
+            Ok(Ok((mut ticket, mut draft, markdown, path))) => {
+                let map = input.map.as_ref();
+                let others = draft.others.iter().map(|(other, _)| other);
+                let names = self.names_for(map, std::iter::once(&ticket).chain(others));
+                let others = draft.others.iter_mut().map(|(other, _)| other);
+                for ticket in std::iter::once(&mut ticket).chain(others) {
+                    names.follow(ticket);
+                }
+                let opened = draft.told(self, map, &ticket, markdown, path);
                 TicketOpenOutput::Open {
                     ticket: Box::new(opened),
                 }

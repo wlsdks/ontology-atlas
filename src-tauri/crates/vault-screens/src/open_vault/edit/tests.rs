@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use tauri::async_runtime::block_on;
+use work_tickets::{AskedIs, Found, NewTicket, Plan, Scope, WrittenBy};
 
 use super::protocol::{DisplayName, KeyUpdate, KeyValue, NewNodeRequest};
 use super::*;
@@ -497,6 +498,45 @@ fn a_rename_moves_the_note_and_its_referrers_and_reports_one_it_cannot_change() 
 }
 
 #[cfg(unix)]
+#[test]
+fn a_rename_tells_an_older_ticket_which_concept_it_meant() {
+    let note = format!("---\nuid: {UID_A}\nkind: element\ntitle: search\n---\n");
+    let folder = Folder::with(&[("elements/search.md", &note)]);
+    let git = std::process::Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(&folder.root)
+        .status();
+    assert!(git.expect("Git runs").success());
+    let store = TicketStore::of(&folder.root).expect("a store");
+    let new = NewTicket {
+        written_by: WrittenBy::Person,
+        asked: "find it faster".into(),
+        asked_is: AskedIs::TheirWords,
+        title: None,
+        plan: Plan {
+            may_change: vec![Scope::of("elements/search").expect("a place")],
+            ..Plan::default()
+        },
+        taker: None,
+    };
+    let number = store.begin(&new).expect("written").ticket().number;
+    block_on(save_rename(
+        &HeldFolders::default(),
+        folder.path(),
+        "elements/search".into(),
+        "elements/lookup".into(),
+        Vec::new(),
+        folder.seen("elements/search"),
+        None,
+    ))
+    .expect("renames");
+    let Found::Ticket(ticket) = store.read(number).expect("there") else {
+        panic!("no ticket");
+    };
+    let was = ConceptUid::of("elements/search", UID_A).expect("a uid");
+    assert_eq!(ticket.concept_uids, [was]);
+}
+
 #[test]
 fn a_renamed_note_keeps_who_may_read_it() {
     use std::os::unix::fs::PermissionsExt;

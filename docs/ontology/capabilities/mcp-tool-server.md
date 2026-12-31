@@ -23,7 +23,7 @@ Serves canonical read and write tools over JSON-RPC and reports the discovery in
 - Tool annotations that state what each tool does: every read is `readOnlyHint` and `idempotentHint`, and a write that can replace or remove existing text or a binding is `destructiveHint`.
 - Six retired names hidden from `tools/list` (`get_concept`, `add_concept`, `add_relation`, `find_path`, `find_neighbors`, `list_kinds`) still run their replacement and add a text block naming it; every other retired name runs nothing and answers `tool_retired`, naming the call that replaces it or the agent's own command.
 - The first-build survey, build-depth findings, paged whole-folder checks and build-write answers described under the constraints below.
-- `start_ticket` and `update_ticket` keep what an agent was asked, may change and left undone in a ticket in the shared Git folder, outside the vault. They change no project file and ask nobody; read-only mode hides them.
+- `start_ticket` and `update_ticket` keep what an agent was asked, may change and left undone in a ticket in the shared Git folder, outside the vault. They change no project file and ask nobody; read-only mode hides them. A ticket keeps the uid of each concept it names, so it follows one that is renamed or merged; `rename_concept` and `merge_concepts` write that uid into older tickets.
 - Write-result warnings naming containment entries that reclassification or merging could not move.
 - Graph query replies that list nodes and edges name each node once in `nodesBySlug` and stay within 48 KiB; a reply cut to fit says so in `narrowedToFit` with the narrower `nextCall`.
 
