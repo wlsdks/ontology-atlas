@@ -12,6 +12,7 @@ import { keepsRoute } from "./nav-destination";
 import { screenPathOf, type AppAddress } from "./app-address";
 import { hasUnsavedText } from "./unsaved-text";
 import { deadline, holdFor } from "@/shared/lib/scheduling/delays";
+import { animationFrames } from "@/shared/lib/scheduling/frame-loop";
 
 /**
  * How long the pane may take no press waiting for the next route; a screen's first visit takes about
@@ -88,7 +89,10 @@ function end(): void {
   announce();
 }
 
-/** Ends with its fade, or at the bound: a starved or stopped animation ends nothing. */
+/**
+ * Ends with its fade, or at the bound: a starved or stopped animation ends nothing. The bound counts from
+ * the first frame, where the fade begins: counted from the commit, a screen slow to draw was cut in.
+ */
 function arrive(crossfade: Crossfade, from?: number): void {
   enter(crossfade, "arriving", from);
   const settle = () => {
@@ -98,10 +102,16 @@ function arrive(crossfade: Crossfade, from?: number): void {
     // What ran before this one may end in the frame that starts it.
     if (event.target === crossfade.pane && event.animationName === ARRIVE_KEYFRAMES) settle();
   };
-  const timer = holdFor(settle, readCrossfadeBudgetMs());
+  // A window that draws no frame ends it too.
+  let endWaiting = deadline(settle, ROUTE_CROSSFADE_COMMIT_TIMEOUT_MS);
+  const firstFrame = animationFrames.request(() => {
+    endWaiting();
+    endWaiting = holdFor(settle, readCrossfadeBudgetMs());
+  });
   crossfade.pane.addEventListener("animationend", onEnd);
   crossfade.stopWaiting = () => {
-    timer();
+    animationFrames.cancel(firstFrame);
+    endWaiting();
     crossfade.pane.removeEventListener("animationend", onEnd);
   };
 }

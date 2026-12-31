@@ -342,15 +342,20 @@ test("scrolled out of view in a year that is cut, he is in the corner until he i
   await expect(cornerMoru(page)).toHaveCount(0);
 });
 
-for (const next of ["git", "workStatus"] as const) {
-  test(`entering from Git and leaving to ${next}, no frame shows two of him at full strength`, async ({ page }) => {
+for (const { next, stallMs } of [{ next: "git", stallMs: 0 }, { next: "workStatus", stallMs: 0 }, { next: "git", stallMs: 300 }] as const) {
+  test(`entering from Git and leaving to ${next}${stallMs ? ", each drawn late" : ""}, no frame shows two of him at full strength`, async ({ page }) => {
     await withMotion(page);
     await openMyConstellation(page, () => WORK_YEARS.full);
     await expect(door(page)).toHaveCount(1);
     await page.getByTestId("app-nav-rail-item-git").click();
     await expect(cornerMoru(page)).toBeVisible();
     await expect(page.locator("html[data-route-crossfade]")).toHaveCount(0);
-    await page.evaluate(() => {
+    await page.evaluate((stall) => {
+      // The next screen is on and its first frame waits, as on a busy computer.
+      new MutationObserver(() => {
+        if (document.documentElement.getAttribute("data-route-crossfade") !== "arriving") return;
+        for (const until = performance.now() + stall; performance.now() < until; );
+      }).observe(document.documentElement, { attributeFilter: ["data-route-crossfade"] });
       const strength = (selector: string) => {
         let shown = 1;
         let part: Element | null = document.querySelector(selector);
@@ -361,11 +366,11 @@ for (const next of ["git", "workStatus"] as const) {
       const seen: [number, number, number][] = [];
       Object.assign(window, { seenOfHim: seen });
       const look = () => {
-        seen.push([Math.max(strength('[data-testid="moru-figure"]'), strength('[data-testid="moru-fades-out"]')), strength('[data-testid="moru-on-ledge"]'), performance.now()]);
+        seen.push([Math.max(strength('[data-testid="moru-figure"]'), strength('[data-testid="moru-fades-out"]')), strength('[data-testid="moru-on-ledge"]'), Number(document.timeline.currentTime)]);
         requestAnimationFrame(look);
       };
       look();
-    });
+    }, stallMs);
     await page.getByTestId("app-nav-rail-item-myConstellation").click();
     await expect(page.getByTestId("day-grid")).toBeVisible();
     await expect(page.locator("html[data-route-crossfade]")).toHaveCount(0);
@@ -376,7 +381,7 @@ for (const next of ["git", "workStatus"] as const) {
     await framesPass(page, 12);
     const seen = await page.evaluate(() => (window as unknown as { seenOfHim: [number, number, number][] }).seenOfHim);
     expect(seen.filter(([corner, ledge]) => corner + ledge > 1.35)).toEqual([]);
-    // He comes in with the page, in its short fade: a frame drawn late holds most of it, so only frames that follow at once can jump.
+    // He comes in with the page, in its short fade: a frame drawn late holds most of it, so only frames that follow at once on the clock of the animations can jump.
     const jumps = seen.slice(1).filter(([corner, , atMs], at) => atMs - seen[at]![2] < 25 && Math.abs(corner - seen[at]![0]) > 0.7);
     expect(jumps).toEqual([]);
   });
