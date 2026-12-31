@@ -29,7 +29,8 @@ export function StillAbilities() {
   );
 }
 
-export function Abilities({ abilities }: { abilities: readonly Ability[] }) {
+export function Abilities({ abilities, isArriving = false }: { abilities: readonly Ability[]; isArriving?: boolean }) {
+  const part = isArriving ? 'motion-year-part' : undefined;
   const t = useTranslations('myConstellation');
   const format = useFormatter();
   const [marked, setMarked] = useState<AbilityId | null>(null);
@@ -44,13 +45,13 @@ export function Abilities({ abilities }: { abilities: readonly Ability[] }) {
     <section aria-labelledby="my-abilities" data-testid="abilities">
       <h2 id="my-abilities" className={HEADING}>{t('abilities.heading')}</h2>
       {abilities.length === 0 ? (
-        <p data-testid="abilities-not-yet" className={QUIET}>{t('abilities.notYet')}</p>
+        <p data-testid="abilities-not-yet" className={cn(QUIET, part)}>{t('abilities.notYet')}</p>
       ) : (
         <>
-          {hasShape ? <p className={QUIET}>{t('abilities.shapeSays')}</p> : null}
+          {hasShape ? <p className={cn(QUIET, part)}>{t('abilities.shapeSays')}</p> : null}
           <div className={HALVES}>
-            {hasShape ? <AbilityShape {...shared} /> : null}
-            <AbilityRows {...shared} figureOf={figureOf} />
+            {hasShape ? <AbilityShape {...shared} isArriving={isArriving} /> : null}
+            <div className={part}><AbilityRows {...shared} figureOf={figureOf} /></div>
           </div>
         </>
       )}

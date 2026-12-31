@@ -1,7 +1,7 @@
 {
   "title": "내 별자리",
   "lede": "에이전트와 함께한 날과 내 능력을 나만 봐요.",
-  "days": "에이전트와 함께한 날 {count}일",
+  "days": "에이전트와 함께한 날 <n>{count}일</n>",
   "gridLabel": "지난 한 해 에이전트와 함께한 날",
   "cell": {
     "commits": "커밋 {shown}개",
@@ -59,8 +59,8 @@
     "longRunsMinutes": "{value}분"
   },
   "states": {
+    "heading": "에이전트와 함께한 날",
     "reading": "지난 한 해를 읽고 있어요",
-    "readingBody": "몇 초 걸릴 수 있어요.",
     "noRecord": "아직 에이전트와 함께한 기록이 없어요",
     "noneCounted": "아직 셀 수 있는 날이 없어요",
     "openWork": "작업 열기",

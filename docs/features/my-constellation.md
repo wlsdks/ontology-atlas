@@ -30,9 +30,12 @@ nothing, and shows no name, address or commit subject.
 - **Moru on the ledge.** He stands over today, never on a day. He goes to the week of the day a person points at or
   reaches by key, a new week turning him from where he is, and a second after they leave he walks home. The words stand on
   the side he does not come from, or on the other where there is no room; where neither side holds them, as
-  beside an open conversation, they wrap, shorten the date and leave the marks to name the agents. The first time a folder's year comes in after
-  Atlas started he slides through it and the weeks light up behind him, within 1.2 seconds; a key, a press or the wheel
-  ends it. While the year is read he reads at its start. Resting he moves as the standing Moru does, unless Rest
+  beside an open conversation, they wrap, shorten the date and leave the marks to name the agents. While the year is read he
+  reads at today, over the grid and the ground of the abilities; the title says what the page counts, and only a read
+  longer than a second says that it reads. The first time a folder's year comes in after Atlas started its days light up
+  from today back, its figures fade in and the shape of the abilities grows out to its corners, within 0.6 seconds and
+  without moving anything (`app/styles/motion-year.css`); a key, a press or the wheel ends it, and reduced motion fades
+  it in at once. Resting he moves as the standing Moru does, unless Rest
   movements are off. He stops while the window is hidden or the year is off screen; with reduced motion he stands at the week at once.
   Code: `src/features/moru/ledge/`.
 - **The door to the conversation.** There is one Moru: while he stands on the ledge the one at the end of the title bar

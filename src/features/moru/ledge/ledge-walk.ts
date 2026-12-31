@@ -3,7 +3,7 @@ import { MOTION_EASE } from '@/shared/motion/tokens';
 import { createCellPlayer } from '../lib/cell-player';
 import { HELD_CELL, type CellRun, type FigureCell } from '../model/figure-clips';
 import { REST_RUN, type RestMove } from '../model/rest-life';
-import { LEDGE_SLIDE_MS, SLIDE_CURVE, SLIDE_LANDING, SLIDE_RUN, walkMs } from './ledge-pace';
+import { walkMs } from './ledge-pace';
 
 const RESTING = HELD_CELL.resting;
 const READING: FigureCell = { clip: 'monitor-read', cell: 9 };
@@ -29,7 +29,6 @@ export interface LedgeWalk {
   read(x: number, isStill: boolean): void;
   /** From where he is drawn now, whatever he was doing. */
   walkTo(x: number): void;
-  slide(from: number, to: number, onEnd: () => void): void;
   /** Ends a way he is on; one who already stands goes on with what he does. */
   settle(x: number): void;
   rest(move: RestMove): void;
@@ -43,7 +42,7 @@ export interface LedgeWalk {
 export function createLedgeWalk({ mover, figure, strip }: Record<'mover' | 'figure' | 'strip', HTMLElement>): LedgeWalk {
   const player = createCellPlayer(strip, 64);
   let x = 0;
-  let way: { heading: Heading | null; moving: Animation } | null = null;
+  let way: { heading: Heading; moving: Animation } | null = null;
 
   const face = (heading: Heading | null) => {
     figure.style.transform = heading === 'right' ? 'scaleX(-1)' : '';
@@ -60,9 +59,9 @@ export function createLedgeWalk({ mover, figure, strip }: Record<'mover' | 'figu
     x = Math.round(next);
     mover.style.transform = at(x);
   };
-  const travel = (from: number, to: number, { heading, duration, easing, onEnd }: { heading: Heading | null; duration: number; easing: string; onEnd: () => void }) => {
+  const travel = (from: number, to: number, { heading, onEnd }: { heading: Heading; onEnd: () => void }) => {
     placeAt(to);
-    const moving = mover.animate([{ transform: at(from) }, { transform: at(x) }], { duration, easing });
+    const moving = mover.animate([{ transform: at(from) }, { transform: at(x) }], { duration: walkMs(x - from), easing: WALK_CURVE });
     way = { heading, moving };
     moving.onfinish = () => {
       way = null;
@@ -94,8 +93,6 @@ export function createLedgeWalk({ mover, figure, strip }: Record<'mover' | 'figu
       const goesOn = way?.heading === heading && player.isPlaying;
       travel(from, goal, {
         heading,
-        duration: walkMs(goal - from),
-        easing: WALK_CURVE,
         onEnd: () => {
           face(null);
           player.play(heading === 'left' ? [TURN_BACK] : [], RESTING);
@@ -105,23 +102,6 @@ export function createLedgeWalk({ mover, figure, strip }: Record<'mover' | 'figu
       face(heading);
       const strokes = Array.from({ length: STROKE_ROUNDS }, () => STROKES);
       player.play(heading === 'left' ? [TURN_LEFT, ...strokes] : strokes, { clip: 'galumph-left', cell: STROKES.from });
-    },
-    slide(from, to, onEnd) {
-      if (cannotMove()) {
-        stand(to);
-        return onEnd();
-      }
-      face(null);
-      player.play([SLIDE_RUN], { clip: 'glide', cell: SLIDE_RUN.to });
-      travel(from, to, {
-        heading: null,
-        duration: LEDGE_SLIDE_MS,
-        easing: SLIDE_CURVE,
-        onEnd: () => {
-          player.play([SLIDE_LANDING], RESTING);
-          onEnd();
-        },
-      });
     },
     settle(next) {
       if (way || Math.round(next) !== x) stand(next);

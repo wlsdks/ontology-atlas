@@ -11,16 +11,14 @@ import { useRestLife } from '../ui/use-rest-life';
 import { LEDGE_CELL, LEDGE_SIZE } from './ledge-place';
 import { createLedgeWalk, type LedgeWalk } from './ledge-walk';
 
-const SHEETS = (['blink', 'galumph-left', 'glide', 'monitor-read', 'nod-off'] as const).map((clip) => cellSheetUrl(clip, LEDGE_SIZE));
+const SHEETS = (['blink', 'galumph-left', 'monitor-read', 'nod-off'] as const).map((clip) => cellSheetUrl(clip, LEDGE_SIZE));
 
 interface MoruOnLedgeProps {
-  act: 'reads' | 'slides' | 'walks';
+  act: 'reads' | 'walks';
   /** Names the place he goes to; he sets out when it changes. `home` is where he rests. */
   goal: string;
   /** Where that is from the left of his parent, whose top edge is the ledge. */
   goalX: () => number;
-  slideFromX: () => number;
-  onSlid: () => void;
   /** What scrolls the ledge. */
   scroller: RefObject<HTMLElement | null>;
 }
@@ -30,7 +28,7 @@ interface MoruOnLedgeProps {
  * seen there he is the door to the talk, in place of the Moru in the corner; while he sits in the talk's
  * open panel he is not drawn here.
  */
-export function MoruOnLedge({ act, goal, goalX, slideFromX, onSlid, scroller }: MoruOnLedgeProps) {
+export function MoruOnLedge({ act, goal, goalX, scroller }: MoruOnLedgeProps) {
   const mover = useRef<HTMLSpanElement>(null);
   const figure = useRef<HTMLSpanElement>(null);
   const strip = useRef<HTMLSpanElement>(null);
@@ -54,11 +52,7 @@ export function MoruOnLedge({ act, goal, goalX, slideFromX, onSlid, scroller }: 
     const before = stoodFor.current;
     stoodFor.current = { act, goal };
     if (act === 'reads') return moru.read(goalX(), isStill);
-    if (isStill || !isSeen.current) {
-      moru.stand(goalX());
-      if (act === 'slides') onSlid();
-    } else if (act === 'slides') moru.slide(slideFromX(), goalX(), onSlid);
-    else if (before === null || isSeated) moru.stand(goalX());
+    if (isStill || !isSeen.current || before === null || isSeated) moru.stand(goalX());
     else if (before.goal === goal) moru.settle(goalX());
     else moru.walkTo(goalX());
   });
@@ -66,7 +60,6 @@ export function MoruOnLedge({ act, goal, goalX, slideFromX, onSlid, scroller }: 
 
   const settle = useEffectEvent(() => {
     if (act !== 'reads') walk.current?.settle(goalX());
-    if (act === 'slides') onSlid();
   });
   const follow = useEffectEvent(() => {
     if (act === 'reads') walk.current?.read(goalX(), isStill);

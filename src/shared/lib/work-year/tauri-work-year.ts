@@ -5,7 +5,7 @@ const MINUTE_MS = 60_000;
 
 /**
  * A year of one person's work with agents in the open project, by the days of this computer's clock.
- * It reads the whole year's history, about 4 s for 26,000 commits: ask once a visit.
+ * It reads the whole year's history, about a third of a second for 27,000 commits: ask once a visit.
  */
 export function readWorkYear(vaultPath: string) {
   const zone = zoneOffsets(Date.now()).map(({ fromMs, minutes }) => ({ fromMinute: Math.floor(fromMs / MINUTE_MS), minutesEast: minutes }));

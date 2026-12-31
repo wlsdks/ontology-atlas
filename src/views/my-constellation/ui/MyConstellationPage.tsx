@@ -8,6 +8,7 @@ import { DESTINATION_ADDRESS } from '@/shared/config/destinations';
 import { cn } from '@/shared/lib/cn';
 import { withSearch } from '@/shared/lib/navigation/app-address';
 import { getTauriVaultRootPath } from '@/shared/lib/vault-folder/native-vault/tauri-vault-runtime';
+import { useDelayedVisible } from '@/shared/lib/render-timing/use-presence';
 import { Button, buttonVariants, controlClass, PageHeaderBar } from '@/shared/ui';
 import { Link } from '@/shared/ui/routing/link';
 
@@ -20,6 +21,7 @@ import type { YearShown } from '../model/work-year-reads';
 import { Abilities, StillAbilities } from './Abilities';
 import { AgentNames } from './AgentNames';
 import { DayGrid } from './DayGrid';
+import { useYearArrival } from './use-year-arrival';
 
 /** As wide as the 53 weeks at their full size: 53 cells of 18 and the 52 gaps of 5 between them. */
 const COLUMN = 'mx-auto w-full max-w-[calc(1214px+2.5rem)] px-5 pt-9 pb-16 md:max-w-[calc(1214px+5rem)] md:px-10';
@@ -97,7 +99,7 @@ function useReadOn() {
 const isUncounted = ({ weeks }: WorkYear) => weeks.every(({ commits, sessions }) => commits === null && sessions === null);
 
 const headlineOf = (t: ReturnType<typeof useTranslations<'myConstellation'>>, year: WorkYear, { recorded }: Grid) =>
-  recorded > 0 ? t('days', { count: recorded }) : t(isUncounted(year) ? 'states.noneCounted' : 'states.noRecord');
+  recorded > 0 ? t.markup('days', { count: recorded, n: (figure) => figure }) : t(isUncounted(year) ? 'states.noneCounted' : 'states.noRecord');
 
 function TryAgain({ isReading, onPress }: { isReading: boolean; onPress: () => void }) {
   const t = useTranslations('myConstellation.states');
@@ -116,15 +118,19 @@ function Said({ title, body, door, children }: { title: string; body?: ReactNode
   );
 }
 
-/** The page's shapes stand still where the year will. */
+/** Shorter than this the shapes alone wait; past it they say what for. */
+const SAYS_SO_AFTER_MS = 1_000;
+
+/** The page's shapes stand still where the year will, under the words that are true before it is read. */
 function StillYear() {
   const t = useTranslations('myConstellation.states');
+  const isLong = useDelayedVisible(true, SAYS_SO_AFTER_MS);
   const grid = useMemo(() => dayGridOf({ lastDate: localToday(), days: [] }), []);
   return (
     <div data-testid="my-constellation-reading" aria-busy>
       <Headline>
-        {t('reading')}
-        <span className={cn(QUIET, 'ml-3 font-normal tracking-normal')}>{t('readingBody')}</span>
+        {t('heading')}
+        {isLong ? <span className={cn(QUIET, 'motion-year-part ml-3 font-normal tracking-normal')}>{t('reading')}</span> : null}
       </Headline>
       <div className="mt-2.5"><DayGrid grid={grid} isStill /></div>
       <div className="mt-9"><StillAbilities /></div>
@@ -136,6 +142,8 @@ function ToldYear({ vaultPath, year, grid, tryAgain, isOld }: { vaultPath: strin
   const t = useTranslations('myConstellation');
   const abilities = useMemo(() => abilitiesOf(year), [year]);
   const [picked, setPicked] = useState<NamedAgent | null>(null);
+  const isArriving = useYearArrival(vaultPath);
+  const part = isArriving ? 'motion-year-part' : undefined;
   const chosen = grid.agents.length > 1 && grid.agents.some(({ agent }) => agent === picked) ? picked : null;
   const title = headlineOf(t, year, grid);
   const missing = <Missing year={year} tryAgain={tryAgain} isOld={isOld} />;
@@ -155,13 +163,13 @@ function ToldYear({ vaultPath, year, grid, tryAgain, isOld }: { vaultPath: strin
     <>
       <section aria-labelledby="days-with-agents">
         <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-6 gap-y-2">
-          <Headline id="days-with-agents">{title}</Headline>
-          {grid.agents.length > 1 ? <AgentNames agents={grid.agents} chosen={chosen} onChoose={setPicked} /> : null}
+          <Headline id="days-with-agents">{t.rich('days', { count: grid.recorded, n: (figure) => <span className={part}>{figure}</span> })}</Headline>
+          {grid.agents.length > 1 ? <div className={part}><AgentNames agents={grid.agents} chosen={chosen} onChoose={setPicked} /></div> : null}
         </div>
-        <div className="mt-2.5"><DayGrid grid={grid} chosen={chosen} arrivesFor={vaultPath} /></div>
+        <div className="mt-2.5"><DayGrid grid={grid} chosen={chosen} isArriving={isArriving} /></div>
       </section>
-      <div className="mt-9"><Abilities abilities={abilities} /></div>
-      <div className="mt-12 flex flex-col gap-1">
+      <div className="mt-9"><Abilities abilities={abilities} isArriving={isArriving} /></div>
+      <div className={cn('mt-12 flex flex-col gap-1', part)}>
         {missing}
         <Counted year={year} />
       </div>

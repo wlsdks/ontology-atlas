@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent } from 'react';
 import { useFormatter, useTranslations } from 'use-intl';
 
 import { MoruOnLedge } from '@/features/moru';
@@ -9,7 +9,6 @@ import { dayAfterKey, WEEKDAYS, type DayGrid as Grid, type DayStep } from '../mo
 import { roomForWords, sideFor, standingX, wordsLeft, type View, type WordsSide } from '../model/ledge';
 import { usePointedDay } from '../model/use-pointed-day';
 import { DayWords, useWordsOfDay } from './DayWords';
-import { useYearArrival } from './use-year-arrival';
 
 const STEP_GROUND: Record<DayStep, string> = {
   0: 'bg-[color:var(--color-growth-rest)]',
@@ -70,9 +69,9 @@ const middleOf = (cell: HTMLElement) => cell.offsetLeft + cell.offsetWidth / 2;
 /**
  * A year by days, a column a week from Monday down, and Moru on the ledge over it: at today, or at the
  * week of the day a person points at, with that day's words beside him. `isStill`: the shape alone, while
- * the year is read. `arrivesFor` is the folder whose year comes in with him, once a session.
+ * he reads the year. `isArriving`: its days light up from him back (`app/styles/motion-year.css`).
  */
-export function DayGrid({ grid, isStill = false, chosen = null, arrivesFor = null }: { grid: Grid; isStill?: boolean; chosen?: NamedAgent | null; arrivesFor?: string | null }) {
+export function DayGrid({ grid, isStill = false, chosen = null, isArriving = false }: { grid: Grid; isStill?: boolean; chosen?: NamedAgent | null; isArriving?: boolean }) {
   const t = useTranslations('myConstellation');
   const format = useFormatter();
   const wordsOf = useWordsOfDay();
@@ -95,14 +94,11 @@ export function DayGrid({ grid, isStill = false, chosen = null, arrivesFor = nul
     return { left, right: left + (scroller.current?.clientWidth ?? 0) };
   };
   const yearWidth = () => cells.current?.offsetWidth ?? 0;
-  const startX = () => standingX(0, yearWidth(), viewNow());
   const homeX = () => standingX(yearWidth(), yearWidth(), { left: 0, right: Infinity });
   const goalX = () => {
-    if (isStill) return startX();
     const cell = visitedWeek === null ? null : cells.current?.querySelector<HTMLElement>(`[data-day="${visitedWeek * WEEKDAYS}"]`);
     return cell ? standingX(middleOf(cell), yearWidth(), viewNow()) : homeX();
   };
-  const arrival = useYearArrival({ vaultPath: isStill ? null : arrivesFor, grid: cells, fromX: startX, toX: homeX, middleOf });
 
   const stood = useRef<{ x: number; side: WordsSide }>({ x: Infinity, side: 'left' });
   useLayoutEffect(() => {
@@ -161,7 +157,7 @@ export function DayGrid({ grid, isStill = false, chosen = null, arrivesFor = nul
             aria-label={isStill ? undefined : t('gridLabel')}
             aria-readonly={isStill ? undefined : true}
             data-testid="day-grid"
-            data-arriving={arrival.isArriving || undefined}
+            data-arriving={isArriving || undefined}
             className={cn(COLUMNS, 'grid-rows-[repeat(7,var(--growth-day))] gap-y-[5px]')}
             onKeyDown={onKeyDown}
             onFocus={onFocus}
@@ -189,10 +185,11 @@ export function DayGrid({ grid, isStill = false, chosen = null, arrivesFor = nul
                       data-step={day.step}
                       data-shown={day === shownDay || undefined}
                       tabIndex={index === tabStop ? 0 : -1}
-                      style={placeOf(index)}
+                      style={isArriving ? ({ ...placeOf(index), '--year-back': 1 - index / today } as CSSProperties) : placeOf(index)}
                       className={cn(
                         'rounded-micro outline-[1.5px] outline-offset-2 outline-transparent transition-[outline-color,opacity] duration-[var(--motion-fast)] data-shown:outline-[color:var(--color-text-primary)] focus-visible:outline-2 focus-visible:outline-[color:var(--color-indigo-accent)]',
                         STEP_GROUND[day.step],
+                        isArriving && day.step > 0 && 'motion-year-day',
                         chosen !== null && day.step > 0 && !day.agents.some(({ agent }) => agent === chosen) && 'opacity-28',
                       )}
                     />
@@ -203,11 +200,9 @@ export function DayGrid({ grid, isStill = false, chosen = null, arrivesFor = nul
           </div>
           {shownDay ? <DayWords ref={wordsBox} words={wordsOf(shownDay)} /> : null}
           <MoruOnLedge
-            act={isStill ? 'reads' : arrival.isArriving && visitedWeek === null ? 'slides' : 'walks'}
+            act={isStill ? 'reads' : 'walks'}
             goal={visitedWeek === null ? 'home' : `week ${visitedWeek}`}
             goalX={goalX}
-            slideFromX={startX}
-            onSlid={arrival.settle}
             scroller={scroller}
           />
         </div>

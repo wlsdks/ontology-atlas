@@ -1,7 +1,7 @@
 {
   "title": "我的星座",
   "lede": "与智能体共度的日子和自己的能力，只有自己能看到。",
-  "days": "与智能体共度的 {count} 天",
+  "days": "与智能体共度的 <n>{count} 天</n>",
   "gridLabel": "过去一年与智能体共度的日子",
   "cell": {
     "commits": "{shown} 个提交",
@@ -59,8 +59,8 @@
     "longRunsMinutes": "{value} 分钟"
   },
   "states": {
+    "heading": "与智能体共度的天数",
     "reading": "正在读取过去一年",
-    "readingBody": "可能需要几秒钟。",
     "noRecord": "还没有与智能体共度的记录",
     "noneCounted": "还没有可以统计的日子",
     "openWork": "打开工作",

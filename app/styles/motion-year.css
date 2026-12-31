@@ -1,0 +1,47 @@
+@layer base {
+  /*
+   * The year on My constellation as it comes in (`use-year-arrival.ts`), over the shapes that held its place:
+   * the days light up from today back (`--year-back`, 0 today to 1 the oldest), what stands in words fades in
+   * and the shape of the abilities grows out to its corners.
+   */
+  @keyframes yearDayIn {
+    from {
+      background-color: var(--color-growth-rest);
+    }
+  }
+
+  @keyframes yearShapeIn {
+    from {
+      transform: scale(0.42);
+    }
+  }
+
+  .motion-year-day {
+    animation: yearDayIn var(--motion-settle) var(--motion-ease) backwards;
+    animation-delay: calc(var(--year-back, 0) * var(--motion-slow));
+  }
+
+  .motion-year-part {
+    animation: panelCrossfadeIn var(--motion-base) var(--motion-ease) backwards;
+  }
+
+  .motion-year-shape {
+    animation: yearShapeIn var(--motion-slow) var(--motion-ease) backwards;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .motion-year-day {
+      animation-duration: var(--motion-fast) !important;
+      animation-delay: 0ms !important;
+    }
+
+    .motion-year-part {
+      animation-duration: var(--motion-fast) !important;
+    }
+
+    .motion-year-shape {
+      animation-name: panelCrossfadeIn !important;
+      animation-duration: var(--motion-fast) !important;
+    }
+  }
+}

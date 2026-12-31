@@ -82,14 +82,25 @@ test("Moru goes to the week of a day a person points at, his words name its agen
   await expect.poll(() => farFrom(page, today)).toBeLessThan(20);
 });
 
-test("the weeks light up behind him once, and any key ends it", async ({ page }) => {
+test("the days light up from today back once, nothing moves for them, and any key ends it", async ({ page }) => {
   await withMotion(page);
-  await openMyConstellation(page, () => WORK_YEARS.full);
+  let answer = (_: WorkYear) => {};
+  await openMyConstellation(page, () => new Promise<WorkYear>((resolve) => (answer = resolve)));
   const grid = page.getByTestId("day-grid");
+  await expect(page.getByTestId("my-constellation-reading").getByRole("heading").first()).toHaveText(/^Days with agents/);
+  const today = page.locator(`[data-date="${TODAY}"]`);
+  const heading = page.getByRole("heading", { name: "My abilities" });
+  const places = async () => [await grid.boundingBox(), await heading.boundingBox(), await moru(page).boundingBox()];
+  const before = await places();
+  answer(WORK_YEARS.full);
   await expect(grid).toHaveAttribute("data-arriving", "true");
+  expect(await places()).toEqual(before);
+  const delays = await grid.locator(".motion-year-day").evaluateAll((days) => days.map((day) => [Number((day as HTMLElement).dataset.day), day.getAnimations()[0]?.effect?.getTiming().delay ?? 0]));
+  expect(delays.length).toBeGreaterThan(5);
+  expect([...delays].sort((a, b) => b[0]! - a[0]!).map(([, delay]) => delay)).toEqual(delays.map(([, delay]) => delay).sort((a, b) => a! - b!));
   await page.keyboard.press("Shift");
   await expect(grid).not.toHaveAttribute("data-arriving", "true");
-  expect(await farFrom(page, page.locator(`[data-date="${TODAY}"]`))).toBeLessThan(20);
+  expect(await farFrom(page, today)).toBeLessThan(20);
   await page.getByTestId("app-nav-rail-item-git").click();
   await page.getByTestId("app-nav-rail-item-myConstellation").click();
   await expect(grid).toBeVisible();
@@ -349,8 +360,8 @@ for (const next of ["git", "workStatus"] as const) {
     await framesPass(page, 12);
     const seen = await page.evaluate(() => (window as unknown as { seenOfHim: [number, number, number][] }).seenOfHim);
     expect(seen.filter(([corner, ledge]) => corner + ledge > 1.35)).toEqual([]);
-    // A frame a slow computer draws late may hold the whole fade, so only frames that follow at once can jump.
-    const jumps = seen.slice(1).filter(([corner, , atMs], at) => atMs - seen[at]![2] < 50 && Math.abs(corner - seen[at]![0]) > 0.7);
+    // He comes in with the page, in its short fade: a frame drawn late holds most of it, so only frames that follow at once can jump.
+    const jumps = seen.slice(1).filter(([corner, , atMs], at) => atMs - seen[at]![2] < 25 && Math.abs(corner - seen[at]![0]) > 0.7);
     expect(jumps).toEqual([]);
   });
 }
