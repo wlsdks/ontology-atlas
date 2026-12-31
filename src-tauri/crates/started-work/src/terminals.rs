@@ -57,10 +57,6 @@ pub(crate) fn all(host: &Terminals) -> Option<Vec<TaskTerminal>> {
     Some(host.list().ok()?.into_iter().map(shown).collect())
 }
 
-pub(crate) fn is_full(terminals: &[TaskTerminal]) -> bool {
-    terminals.iter().filter(|one| one.is_running).count() >= MOST_TERMINALS
-}
-
 fn shown(listed: Listed) -> TaskTerminal {
     TaskTerminal {
         id: listed.id,

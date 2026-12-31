@@ -272,6 +272,13 @@ on the right, under
   no work, as after a greeting, and a report whose four headings all say None is shown as the answer above it.
   In the conversation the message shows the person's own words; one folded line under them, *Atlas
   asked for a report*, opens to what Atlas put behind them.
+- **Write a ticket at the start.** A switch in Settings › New task, on at first, has a start write a ticket
+  with the person's own words before the agent opens. A branch with an open ticket goes on with that one; a greeting, or
+  no words, makes none. The agent adds what it may change and when it is done. Without it the task starts all the same.
+  The branch in the title bar opens it in Git, where Git shows the repository Work reads: the open folder's. For a code folder
+  of another repository, one chosen here, or a task whose worktree is not listed, it is words alone.
+  Beside the branch an opened task shows its ticket's number, which leads to it in Tickets, where
+  the task belongs to the repository Tickets shows.
 - **What is left to do.** On top stands the same card as beside an agent in another terminal, for the task's own worktree, in the open project: while it rests, by the same mark as its row, the
   next step and a sentence to copy. While the agent works, and with nothing left, there is no card.
 - **Changed files.** Above the terminals stand the files the task changed since
@@ -685,7 +692,7 @@ the card says that and names the branch. At rest its heading is what to do next 
 whether to merge), and a sentence to give the agent stands under it to copy; Atlas sends nothing. After a push or a merge the card says that it checks how far the
 commits got, until Git has answered again, which takes up to a minute where many worktrees are read. Beside an agent
 that is silent in its turn, or while another one still works in the same worktree, no next step is said either; nor where Git did not
-answer. A branch whose files all read the same in the main branch, as after a squash merge, has nothing left, until the main branch changes one of them; one that only deleted a file the main branch renamed is taken for merged too. A session's own worktree with nothing left is one line. Commits that another local branch holds too are not told apart yet.
+answer. A branch whose changes a commit of the main branch has as other commits, as after a squash merge, has nothing left, also once the main branch changed the same files again. That commit is looked for among the newest 64 of the main branch that touched the branch's files, so a branch that is not found there is said to be not found, never missing. Only a commit from after the two parted counts, and work the main branch took back later still counts as merged. A session's own worktree with nothing left is one line. Commits that another local branch holds too are not told apart yet.
 Under the cards stand the changed files of one worktree, those not committed or else those of its commits, folded by the folder at
 the top with how many each has; up to five stand open. Of several worktrees it is one with files not committed, else the
 first whose files were all read by name (60 at most for commits). The map concepts that cite them are a folded line. The commits are listed once a request to push asks to see them.

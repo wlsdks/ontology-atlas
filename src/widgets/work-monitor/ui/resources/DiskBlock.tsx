@@ -26,7 +26,7 @@ export const FREE_INK: Record<DiskFigures['tone'], string> = {
 function useMergedCount({ worktrees, activity, sessions }: Pick<Monitor, 'worktrees' | 'activity' | 'sessions'>): number {
   return useMemo(() => {
     if (!isCleanupAvailable() || worktrees.length < 2) return 0;
-    return worktreeGroupsOf(worktrees, activity, sessions).find(({ key }) => key === 'merged')?.lines.length ?? 0;
+    return worktreeGroupsOf(worktrees, activity, sessions).find(({ key }) => key === 'merged')?.lines.filter(({ worktree }) => worktree.standing === 'merged').length ?? 0;
   }, [worktrees, activity, sessions]);
 }
 

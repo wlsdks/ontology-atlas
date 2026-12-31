@@ -300,6 +300,7 @@
   "notRead": {
     "sessions": "지금은 Claude Code 세션을 읽지 못했어요. 이유는 <link>{place}</link>에서 볼 수 있어요.",
     "sessionsRefused": "지금은 어떤 프로그램이 실행 중인지 읽지 못해서 Claude Code 세션도 읽지 못했어요. <link>{place} 열기</link>",
+    "sessionsNotGranted": "Atlas가 아직 코드 폴더를 볼 수 없어서, 거기서 기다리는 에이전트가 있는지 알 수 없어요. 한 번 더 골라서 허락해 주세요. <choose>{press}</choose>",
     "vault": "지금은 문서의 질문을 읽지 못했어요. 이유는 <link>{place}</link>에서 볼 수 있어요."
   },
   "notReadPlace": {

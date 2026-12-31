@@ -3,9 +3,11 @@ import { useTranslations } from 'use-intl';
 
 import type { OpenedTicket } from '@/shared/contract/tickets';
 import { shellWord } from '@/shared/lib/shell-word';
+import { ticketToStart } from '@/shared/lib/started-work/ticket-to-start';
 import { removeTicket } from '@/shared/lib/tickets/ticket-acts';
-import { Button } from '@/shared/ui';
+import { Button, buttonVariants } from '@/shared/ui';
 import { LoneStub } from '@/shared/ui/paper-ticket/paper-ticket';
+import { Link } from '@/shared/ui/routing/link';
 import { useToast } from '@/shared/ui/toast/toast';
 
 import { CopyLine } from '../CopyLine';
@@ -50,7 +52,7 @@ function useRemoving({ ticket: { row }, root, onRemoved, onPutBack }: AloneProps
 
 /** A ticket that is written and waits for an agent. */
 export function NotTaken(props: AloneProps) {
-  const { ticket, words } = props;
+  const { ticket, root, words } = props;
   const t = useTranslations('tickets');
   const { isRemoving, remove } = useRemoving(props);
   const { row } = ticket;
@@ -70,8 +72,9 @@ export function NotTaken(props: AloneProps) {
       >
         <div className={`${VACANT} w-full`}>
           <h3 className={VACANT_TITLE}>{t('notTaken.title')}</h3>
-          <p className={SAYS}>{t('notTaken.say')}</p>
-          <CopyLine text={t('notTaken.words', { ticket: row.number })} isLead className="mt-4 max-w-[35rem]" />
+          <Link to="/$locale/work-status/" search={{ task: 'new' }} data-testid="ticket-start" onClick={() => ticketToStart.press({ number: row.number, title: row.title, repository: root })} className={buttonVariants({ variant: 'primary', size: 'sm', className: 'mt-4' })}>{t('notTaken.start')}</Link>
+          <p className="mt-5 max-w-[38.75rem] text-body leading-body text-[color:var(--color-text-tertiary)]">{t('notTaken.say')}</p>
+          <CopyLine text={t('notTaken.words', { ticket: row.number })} className="mt-2 max-w-[35rem]" />
         </div>
       </LoneStub>
     </>

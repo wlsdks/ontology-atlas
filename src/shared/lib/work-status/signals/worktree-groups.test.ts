@@ -27,6 +27,15 @@ describe('worktreeGroupsOf', () => {
     )).toEqual({ unfinished: ['late:files', 'commits:commits'], unchanged: ['main:nothing', 'fresh:nothing'], merged: ['done:nothing'] });
   });
 
+  it('calls a squashed branch merged, whose commits the base has not, until it holds an edit', () => {
+    const squashed = { standing: 'ahead', ahead: 2 } as const;
+    const inBase = (uncommitted: number, isIn: boolean | null) => ({ uncommitted, inBase: isIn }) as WorktreeActivity;
+    expect(shape(
+      [tree('squashed', squashed), tree('edited', squashed), tree('not-found', squashed), tree('not-told', squashed)],
+      { squashed: inBase(0, true), edited: inBase(1, true), 'not-found': inBase(0, false), 'not-told': inBase(0, null) },
+    )).toEqual({ unfinished: ['edited:files', 'not-found:commits', 'not-told:commits'], merged: ['squashed:nothing'] });
+  });
+
   it('never calls a worktree unchanged when Git did not answer', () => {
     expect(shape([tree('failed'), tree('lost', { standing: 'unknown', ahead: null })], { failed: files(null), lost: files(0) })).toEqual({ unfinished: ['failed:unread', 'lost:unread'] });
     expect(shape([tree('soon'), tree('gone', { missing: true })], {})).toEqual({ unchanged: ['soon:reading', 'gone:missing'] });

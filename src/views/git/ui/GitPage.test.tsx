@@ -14,6 +14,7 @@ import { branchLike, forkLike, refsWith } from "@/tests/helpers/repository-refs"
 
 import { gitSearch } from "@/shared/lib/navigation/screen-searches";
 import { lookAtGitAgain } from "@/shared/lib/open-vault/git-look";
+import { pressedSession } from "@/shared/lib/navigation/session-arrival";
 import { refreshChangedFileCount } from "@/widgets/git-repository";
 import { GitPage } from "./GitPage";
 
@@ -175,7 +176,11 @@ describe("the bar over every place", () => {
     const seen = (sessions: unknown[]) => ({ work_status_set_agent_sessions_read: null, git_agents_here: { readSerial: 1, openWorktreeId: "main", sessions } });
     answerWith(seen([inFix, { state: "open", worktreeId: "main" }]));
     const first = await openPage();
-    expect(await screen.findByTestId("git-agent-here")).toHaveAttribute("data-agent-here", "open");
+    const mark = await screen.findByTestId("git-agent-here");
+    expect(mark).toHaveAttribute("data-agent-here", "open");
+    fireEvent.click(mark);
+    expect(pressedSession.read(), "Work is told which worktree").toMatchObject({ worktree: "main" });
+    pressedSession.write(null);
     first.unmount();
 
     answerWith(seen([inFix]));
@@ -1017,6 +1022,13 @@ describe("the places of the sidebar", () => {
     await waitFor(() => expect(screen.getByTestId("git-place-facts")).toHaveTextContent("main에 없는 커밋 19개"));
     await waitFor(() => expect(called("git_repository_history")).toContainEqual(expect.objectContaining({ from: "a".repeat(40) })));
     expect(beyondReads()).toEqual([]);
+  });
+
+  it("tells that the repository does not hold the commit an address names, and drops the name", async () => {
+    answerWith({ ...NOTHING, git_repository_commit: null });
+    const { router } = await arrive(`/ko/git/?tab=history&commit=${"9".repeat(40)}`);
+    expect(await screen.findByTestId("git-answer")).toHaveTextContent("이 저장소에 없는 커밋이에요: 99999999");
+    expect(addressOf(router)).toBe("/ko/git/?tab=history");
   });
 
   it("falls back where the address names a branch that is gone", async () => {

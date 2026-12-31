@@ -6,7 +6,7 @@ const BYTES_PER_GB = 1_000_000_000;
 export const wholeGb = (bytes: number): number => Math.floor(bytes / BYTES_PER_GB);
 
 /** Why a worktree stays, in the short words of this page. */
-export type StayWord = 'main' | 'notInBase' | 'uncommitted' | 'agent' | 'terminal' | 'program' | 'inUse' | 'justUsed' | 'untold'
+export type StayWord = 'main' | 'notSeenInBase' | 'asOtherCommits' | 'uncommitted' | 'agent' | 'terminal' | 'program' | 'inUse' | 'justUsed' | 'untold'
   | 'commitsInLogOnly' | 'files' | 'secret' | 'terminalOnly' | 'originAhead' | 'putBack' | 'noWork' | 'task' | 'tasksUnknown' | 'inProgress' | 'holdsWorktree' | 'liveLock' | 'base' | 'needsLook';
 
 export type StayLine =
@@ -113,7 +113,7 @@ function saidOf(plan: CleanupPlan | null) {
 }
 
 const WORDS: Partial<Record<KeptReason['kind'], StayWord>> = {
-  main: 'main', 'not-in-base': 'notInBase', 'in-other': 'notInBase', 'commits-in-log-only': 'commitsInLogOnly', uncommitted: 'uncommitted', agent: 'agent', terminal: 'terminal', program: 'program',
+  main: 'main', 'not-seen-in-base': 'notSeenInBase', 'in-base-as-other-commits': 'asOtherCommits', 'in-other': 'notSeenInBase', 'commits-in-log-only': 'commitsInLogOnly', uncommitted: 'uncommitted', agent: 'agent', terminal: 'terminal', program: 'program',
   files: 'files', secret: 'secret', filtered: 'terminalOnly', settings: 'terminalOnly', submodule: 'terminalOnly', 'git-stopped': 'terminalOnly',
   'origin-ahead': 'originAhead', 'put-back': 'putBack', 'no-work': 'noWork', task: 'task', 'tasks-unknown': 'tasksUnknown', 'in-progress': 'inProgress', 'holds-worktree': 'holdsWorktree', 'live-lock': 'liveLock', base: 'base',
 };

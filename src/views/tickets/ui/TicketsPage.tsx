@@ -32,7 +32,7 @@ import { isShownRepository, useShownRepository } from '../model/shown-repository
 import type { TicketsRead } from '../model/use-is-there';
 import { FirstScreen } from './beside/FirstScreen';
 import { LeftAgain } from './beside/LeftAgain';
-import { NewTicket } from './beside/NewTicket';
+import { NewTicket, type BranchOfNew } from './beside/NewTicket';
 import { WithoutTicket } from './beside/WithoutTicket';
 import { TicketsSide } from './list/TicketsSide';
 import { BelowTicket } from './opened/BelowTicket';
@@ -63,7 +63,7 @@ export function TicketsPage({ search }: { search: TicketsSearch }) {
   if (list === undefined) {
     return <Stage>{hasFailed ? <Unread body={t('unread.unreadable')} why="unreadable" repository={repository} /> : <WaitStage mark="reading" delayed data-testid="tickets-reading" className={PAGE_WAIT_LIFT} title={t('reading')} />}</Stage>;
   }
-  return <Tickets key={repository.root} root={repository.root!} list={list} isStale={hasFailed} map={map} search={search} />;
+  return <Tickets key={repository.root} root={repository.root!} opensGit={repository.isShownInGit} list={list} isStale={hasFailed} map={map} search={search} />;
 }
 
 const Frame = ({ children }: { children: ReactNode }) => (
@@ -96,7 +96,7 @@ function Unread({ body, why, repository }: { body: string; why: TicketsUnread | 
 
 const rowOf = (read: RowRead | undefined): TicketRow | null => (read?.kind === 'ticket' ? read.row : null);
 
-function Tickets({ root, list, isStale, map, search }: { root: string; list: TicketsRead; isStale: boolean; map: MapAsked; search: TicketsSearch }) {
+function Tickets({ root, opensGit, list, isStale, map, search }: { root: string; opensGit: boolean; list: TicketsRead; isStale: boolean; map: MapAsked; search: TicketsSearch }) {
   const t = useTranslations('tickets');
   const nowMs = useVisibleClock(AGE_TICK_MS);
   const words = useTicketWords(nowMs);
@@ -104,9 +104,11 @@ function Tickets({ root, list, isStale, map, search }: { root: string; list: Tic
   const asks = useTaskAsks(list.rows.some((read) => rowOf(read)?.state === 'waits-for-you'));
 
   const [last, setLast] = useArrivalMemory<TicketsSearch>(`tickets:open:${root}`, {});
-  const [draft, setDraft] = useArrivalMemory<string>(`tickets:new:${root}`, '', (value) => value.trim() !== '');
   const asked = search.view || search.ticket ? search : last;
   const { view, about } = asked;
+  /** The branch a new ticket is written for, which has its own half-written words. */
+  const branchOfNew = view === 'new' ? about : undefined;
+  const [draft, setDraft] = useArrivalMemory<string>(`tickets:new:${root}${branchOfNew ? `:${branchOfNew}` : ''}`, '', (value) => value.trim() !== '');
   // Without one in the address the ticket already open stays, however the list moves around it.
   const isListed = list.rows.some((read) => numberOfRead(read) === asked.ticket);
   const opened = view ? null : (search.ticket ?? (isListed ? asked.ticket! : firstTicketOf(groups)));
@@ -139,11 +141,11 @@ function Tickets({ root, list, isStale, map, search }: { root: string; list: Tic
     return <Stage isWide><FirstScreen root={root} withoutTicket={list.withoutTicket.length} onWrite={() => open({ view: 'new' })} onWithoutTicket={() => open({ view: 'without-ticket' })} /></Stage>;
   }
   const page =
-    view === 'new' ? <NewTicket root={root} draft={draft} onDraft={setDraft} onCancel={() => openAndLand({ ticket: kept })} words={words} onMade={(number) => { setDraft(''); landIfShown(number); }} />
-    : view === 'without-ticket' ? <WithoutTicketPane root={root} map={map} words={words} />
+    view === 'new' ? <NewTicket key={branchOfNew} root={root} of={branchOfNew === undefined ? undefined : branchIn(list, branchOfNew)} onOpen={(ticket) => open({ ticket })} draft={draft} onDraft={setDraft} onCancel={() => (branchOfNew ? open({ view: 'without-ticket' }) : openAndLand({ ticket: kept }))} words={words} onMade={(number) => { setDraft(''); landIfShown(number); }} />
+    : view === 'without-ticket' ? <WithoutTicketPane root={root} map={map} words={words} onWrite={(branch) => open({ view: 'new', about: branch })} />
     : view === 'left-again' ? <LeftAgain keeps={list.keeps} about={about} root={root} onChoose={(label) => open({ view: 'left-again', about: label })} onOpen={(ticket) => open({ ticket })} onMade={landIfShown} />
     : opened === null ? null
-    : <OpenedPane key={opened} root={root} number={opened} map={map} list={list} asks={asks} words={words} onSeeAll={(label) => open({ view: 'left-again', about: label })} onOpen={(ticket) => open({ ticket })} onAgain={(asked) => { setDraft(asked); open({ view: 'new' }); }} onRemoved={() => landIfShown(firstTicketOf(groups, opened) ?? undefined)} onPutBack={landIfShown} />;
+    : <OpenedPane key={opened} root={root} opensGit={opensGit} number={opened} map={map} list={list} asks={asks} words={words} onSeeAll={(label) => open({ view: 'left-again', about: label })} onOpen={(ticket) => open({ ticket })} onAgain={(asked) => { setDraft(asked); open({ view: 'new' }); }} onRemoved={() => landIfShown(firstTicketOf(groups, opened) ?? undefined)} onPutBack={landIfShown} />;
   const row = rowOf(list.rows.find((read) => numberOfRead(read) === opened));
   const [first] = groups;
   const openCount = first?.kind === 'open' ? first.tickets.length : 0;
@@ -157,6 +159,13 @@ function Tickets({ root, list, isStale, map, search }: { root: string; list: Tic
       {page}
     </TwoPanes>
   );
+}
+
+function branchIn(list: TicketsRead, name: string): BranchOfNew {
+  const without = list.withoutTicket.find(({ branch }) => branch === name);
+  if (without) return { name, is: 'without', folder: without.folder };
+  const ticket = list.rows.map(rowOf).find((row) => row?.branch === name);
+  return ticket ? { name, is: 'has', ticket: ticket.number } : { name, is: 'gone' };
 }
 
 /** The page's name; of a ticket also who took it, on which branch, and when. */
@@ -215,12 +224,13 @@ function TwoPanes({ hasPage, openCount, head, side, children }: { hasPage: boole
 /** Nothing is said of a question that is not known. */
 const questionTextOf = (row: TicketRow | null, asks: readonly TaskAsk[]): string | null => (row?.state === 'waits-for-you' ? (questionOf(asks, row.task)?.text ?? null) : null);
 
-function WithoutTicketPane({ root, map, words }: { root: string; map: MapAsked; words: TicketWords }) {
-  return <WithoutTicket work={useWorkWithoutTicket(root, map)} words={words} />;
+function WithoutTicketPane({ root, map, words, onWrite }: { root: string; map: MapAsked; words: TicketWords; onWrite: (branch: string) => void }) {
+  return <WithoutTicket work={useWorkWithoutTicket(root, map)} words={words} onWrite={onWrite} />;
 }
 
 interface OpenedPaneProps {
   root: string;
+  opensGit: boolean;
   number: string;
   map: MapAsked;
   list: TicketsRead;
@@ -233,7 +243,7 @@ interface OpenedPaneProps {
   onPutBack: (number: string) => void;
 }
 
-function OpenedPane({ root, number, map, list, asks, words, onSeeAll, onOpen, onAgain, onRemoved, onPutBack }: OpenedPaneProps) {
+function OpenedPane({ root, opensGit, number, map, list, asks, words, onSeeAll, onOpen, onAgain, onRemoved, onPutBack }: OpenedPaneProps) {
   const t = useTranslations('tickets');
   const [attempt, setAttempt] = useState(0);
   const listed = rowOf(list.rows.find((read) => numberOfRead(read) === number));
@@ -254,7 +264,7 @@ function OpenedPane({ root, number, map, list, asks, words, onSeeAll, onOpen, on
   return (
     <div data-testid="ticket-open" data-ticket={number} data-state={state}>
       {state === 'not-taken' ? <><NotTaken {...alone} /><BelowTicket ticket={ticket} words={words} onOpen={onOpen} /></>
-      : <OpenedTicket {...alone} list={list} question={state === 'waits-for-you' ? questionOf(asks, task) : null} onSeeAll={onSeeAll} onOpen={onOpen} onAgain={onAgain} />}
+      : <OpenedTicket {...alone} opensGit={opensGit} list={list} question={state === 'waits-for-you' ? questionOf(asks, task) : null} onSeeAll={onSeeAll} onOpen={onOpen} onAgain={onAgain} />}
     </div>
   );
 }

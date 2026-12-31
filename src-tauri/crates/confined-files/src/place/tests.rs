@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::Path;
 
-use super::Place;
+use super::{Place, is_one_repository};
 
 fn is_one(one: &Path, other: &Path) -> bool {
     let is_one = Place::of(one).is_same(&Place::of(other));
@@ -103,4 +103,39 @@ fn every_worktree_of_a_repository_is_its_place() {
         );
     }
     assert!(!of.is_same(&Place::of_repository(&other)));
+
+    for same in [&main, &linked, &main.join("src"), &main.join("empty")] {
+        assert!(is_one_repository(&main, same), "{}", same.display());
+        assert!(is_one_repository(same, &linked), "{}", same.display());
+    }
+    let outside = folder.path().join("outside");
+    fs::create_dir(&outside).unwrap();
+    for not in [&other, &outside, &linked.join("gone")] {
+        assert!(!is_one_repository(&main, not), "{}", not.display());
+        assert!(!is_one_repository(not, &main), "{}", not.display());
+    }
+    assert!(
+        !is_one_repository(&outside, &outside),
+        "no repository holds it"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_folder_that_cannot_be_read_is_not_said_to_be_of_the_same_repository() {
+    use std::os::unix::fs::PermissionsExt;
+    let folder = tempfile::tempdir().unwrap();
+    let main = folder.path().join("main");
+    let git = main.join(".git");
+    for made in ["objects", "refs"] {
+        fs::create_dir_all(git.join(made)).unwrap();
+    }
+    fs::write(git.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+    assert!(is_one_repository(&main, &main));
+    let allow = |mode| fs::set_permissions(&git, fs::Permissions::from_mode(mode)).unwrap();
+    allow(0o000);
+    let is_unreadable = fs::read_dir(&git).is_err();
+    let answer = is_one_repository(&main, &main);
+    allow(0o755);
+    assert!(!is_unreadable || !answer);
 }

@@ -11,7 +11,7 @@ publish = false
 kind = "foundation"
 domain = "hosted-sessions"
 # It writes no repository: Git is only asked.
-stands_on = ["confined-files", "hardened-git", "masked-words", "uuid"]
+stands_on = ["confined-files", "hardened-git", "main-line", "masked-words", "uuid"]
 
 [lib]
 doctest = false
@@ -23,6 +23,8 @@ confined-files = { path = "../confined-files" }
 hardened-git = { path = "../hardened-git" }
 # The text of a moment.
 iso-time = { path = "../iso-time" }
+# Which branch is main.
+main-line = { path = "../main-line" }
 # No secret of a person's or an agent's words reaches the disk.
 masked-words = { path = "../masked-words" }
 # No token goes into the name of a place.

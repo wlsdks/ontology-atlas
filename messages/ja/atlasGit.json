@@ -26,6 +26,7 @@
   "sessionNodesRemoved": "概念を{count}件削除",
   "sessionEdgesAdded": "つながりを{count}件追加",
   "sessionEdgesRemoved": "つながりを{count}件削除",
+  "commitNotHere": "このリポジトリにないコミットです：{hash}",
   "copied": "コピーしました",
   "scopeNotice": "この画面は、フォルダが属するリポジトリ全体を扱います。",
   "initWhatHappens": "作成すると、このフォルダの中に「.git」フォルダが1つ作られます。ファイルはそのままで、コミットはプッシュするまでこのコンピュータにだけ残ります。",

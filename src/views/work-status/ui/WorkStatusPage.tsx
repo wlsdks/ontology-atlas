@@ -34,10 +34,10 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
   const connect = useTranslations('codeFolder');
   const native = useSyncExternalStore(subscribe, isWorkStatusAvailable, serverSnapshot);
   const { root, isRootKnown: rootKnown, vaultRoot, bound, chosen, setChosen, readAttempt, readAgain, choose } = useWorkRepository(native);
-  // A session pressed in the menu bar names its repository, which may not be the one connected here; Git names a folder of it.
+  // A session pressed in the menu bar names its repository, which may not be the one connected here; another screen's worktree names a folder of it.
   const arriving = useArrivingSession();
   const { root: boundRoot, goneProject, settled: isBoundKnown } = bound;
-  const isReadUnasked = arriving !== null && (boundRoot === null ? arriving.isOfOpenFolder && goneProject === null : boundRoot === arriving.repository || ('worktree' in arriving && standsIn(arriving.repository, boundRoot)));
+  const isReadUnasked = arriving !== null && (boundRoot === null ? arriving.isOfOpenFolder && goneProject === null : boundRoot === arriving.repository || (('worktree' in arriving || 'worktreePath' in arriving) && standsIn(arriving.repository, boundRoot)));
   useEffect(() => {
     if (arriving !== null && isBoundKnown) setChosen(isReadUnasked ? null : arriving.repository);
   }, [arriving, isBoundKnown, isReadUnasked, setChosen]);
@@ -134,6 +134,8 @@ export function WorkStatusPage({ search }: { search: MonitorSearch }) {
       codeFolder={bound.root}
       search={search}
       comparedRoot={readyRoot === bound.root ? readyRoot : null}
+      ticketsOf={isBoundKnown && goneProject === null ? boundRoot ?? vaultRoot : null}
+      isInGit={chosen === null && (boundRoot === null ? vaultRoot !== null : bound.isOfOpenRepository)}
       readAtMs={readAtMs}
       heldSinceMs={failure === 'late' || failure === 'stopped' ? readAtMs : null}
       isStopped={failure === 'stopped'}
@@ -162,7 +164,7 @@ function BoardAge({ sinceMs, nowMs }: { sinceMs: number; nowMs: number }) {
 }
 
 /** One repository: its tasks and sessions in the list, and what was chosen of them, or this computer, beside it. */
-function MonitorScreen({ comparedRoot, readAtMs, isStopped, isWhereArrived, onChooseFolder, ...read }: MonitorRead & { isWhereArrived: boolean; comparedRoot: string | null; readAtMs: number; isStopped: boolean; onChooseFolder: () => void }) {
+function MonitorScreen({ comparedRoot, ticketsOf, isInGit, readAtMs, isStopped, isWhereArrived, onChooseFolder, ...read }: MonitorRead & { isWhereArrived: boolean; ticketsOf: string | null; isInGit: boolean; comparedRoot: string | null; readAtMs: number; isStopped: boolean; onChooseFolder: () => void }) {
   const t = useTranslations('workStatus');
   const { heldSinceMs = null } = read;
   const monitor = useMonitor({ ...read, isWhereArrived, search: useKeptSession(read.search, read.root) });
@@ -182,7 +184,7 @@ function MonitorScreen({ comparedRoot, readAtMs, isStopped, isWhereArrived, onCh
   ) : null;
   return (
     <Suspense fallback={<RouteLoadingFallback />}>
-      <WorkScreen monitor={monitor} notice={notice} conflicts={conflicts} readsLine={sessionListLine(monitor.sessionList, isStopped || monitor.processesUnread === 'stopped')} onChooseFolder={onChooseFolder} isWhereArrived={isWhereArrived} />
+      <WorkScreen monitor={monitor} notice={notice} conflicts={conflicts} readsLine={sessionListLine(monitor.sessionList, isStopped || monitor.processesUnread === 'stopped')} onChooseFolder={onChooseFolder} isWhereArrived={isWhereArrived} ticketsOf={ticketsOf} isInGit={isInGit} />
     </Suspense>
   );
 }

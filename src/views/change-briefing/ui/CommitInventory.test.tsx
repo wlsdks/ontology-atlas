@@ -12,7 +12,7 @@ const data: ChangeBriefing = { status: 'measured', sourceRoot: '/source', head: 
 ] };
 
 const draw = (opened: BriefingCommit | null = null, over: Partial<ComponentProps<typeof CommitInventory>> = {}) => (
-  <CommitInventory data={data} opened={opened} onOpen={vi.fn()} onBack={vi.fn()} onFiles={vi.fn()} onExplain={vi.fn()} backLabel="back" {...over} />
+  <CommitInventory data={data} opened={opened} onOpen={vi.fn()} onBack={vi.fn()} onFiles={vi.fn()} onExplain={vi.fn()} opensGit={false} backLabel="back" {...over} />
 );
 
 it('draws the opened commit alone, and hands every press to the page', () => {

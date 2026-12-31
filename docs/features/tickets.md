@@ -91,13 +91,16 @@ ticket to ticket, past one that does not have it.
   leads to all of them. *Why it was done this way* has what the agent decided and
   found, and first what it did, where it wrote that down (*What and why*). *What
   T-460 wrote* has the lines of other tickets this one was made of.
+- **A task started in Atlas has its ticket from the press**, with the person's own words as what was asked. It
+  says where it may change and when it is done once its agent calls `start_ticket`. Settings › New task turns this off.
 - **What waits** stands over the tabs: the question of a task started in Atlas,
   answered in place by a press or in words. A question with several parts, or one
   Atlas does not know, is answered in Work.
 - **Record** tells all that happened on one line of time, the newest first: when it was written, who
   began it on which branch, each time its scope grew and why, a branch it moved to,
-  what was found, each look at a condition and what it showed, its commits, each of which opens in Git, how it was closed and
-  its merge.
+  what was found, each look at a condition and what it showed, its commits, how it was closed and
+  its merge. A commit opens in Git, which shows the repository around the open folder; where the
+  connected code folder is of another repository, or that cannot be told, it is words alone.
 - **While its agent works it moves by itself.** Its files are read every 3 seconds
   instead of 10, and a place whose file changed in the last 30 seconds is lit. Steps are read as Work
   reads them, under Work's two switches (session list, steps); with either off, or for an agent whose
@@ -105,9 +108,12 @@ ticket to ticket, past one that does not have it.
 - A line another agent than the ticket's own wrote names it quietly at its end,
   *by Codex*. The ticket's own agent is not named on a line.
 - The one press at the top right opens the task in Work while it waits or works,
-  and the changes in Git once it is merged.
+  and the changes in Git once it is merged, where Git shows its repository.
 
-A ticket nobody took has the words to say to an agent, with Copy. One whose branch
+A ticket nobody took has **Start in Work**: it opens a new task with the ticket's
+title and number in its sentence, and a press on Start there gives the ticket to that
+task instead of writing a second one, as long as the task is of the ticket's own
+repository. A half-written sentence it replaces can be put back, with its project. Below stand the words to say to an agent that works already, with Copy. One whose branch
 is gone says so, and shows the command that brings back its last commit. One that cannot be
 read shows its text as it is and the way to its file. Deleting a ticket offers
 Undo, which opens it again.
@@ -117,7 +123,9 @@ Undo, which opens it again.
 - **New ticket**: one sentence, at most 300 characters. What is half written
   stays while the person is on another screen, until Atlas quits.
 - **Work without a ticket**: branches with commits that no ticket names, and what
-  to say to their agents.
+  to say to their agents. **Write a ticket** on one takes a sentence of the person and
+  ties the ticket to that branch, which counts from where it left main, so the
+  commits made before are in it; its agent adds the rest as it calls `start_ticket`.
 - **Left again and again**: what three tickets or more left in the last 30 days,
   under one name each, and one ticket that settles all of it.
 - **The first screen**, while there is no ticket: the rule that asks agents for

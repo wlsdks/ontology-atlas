@@ -9,7 +9,8 @@ const SHORT_SHA = 7;
 const PATHS_SHOWN = 3;
 /** The words of each reason, under `kept`. */
 const KEPT_WORDS = {
-  'not-in-base': 'notInBase',
+  'not-seen-in-base': 'notSeenInBase',
+  'in-base-as-other-commits': 'asOtherCommits',
   'in-other': 'inOther',
   'commits-in-log-only': 'commitsInLogOnly',
   uncommitted: 'uncommitted',
@@ -56,8 +57,10 @@ export function useReasonText(plan: CleanupPlan | null) {
     switch (reason.kind) {
       case 'in-other':
         return t('kept.inOther', { branch: reason.branch, base: comparedWith });
-      case 'not-in-base':
-        return t('kept.notInBase', { base: comparedWith });
+      case 'not-seen-in-base':
+        return t('kept.notSeenInBase', { base: comparedWith });
+      case 'in-base-as-other-commits':
+        return t('kept.asOtherCommits', { base: comparedWith });
       case 'files':
       case 'secret':
       case 'filtered':

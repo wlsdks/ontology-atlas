@@ -555,7 +555,7 @@ function HarnessPageInner({ search }: { search: HarnessSearch }) {
           {door ? (
             doorBody
           ) : view === 'conflicts' ? (
-            <HarnessConflictsView key={improveRoot} repoRoot={improveRoot} conflicts={conflicts} />
+            <HarnessConflictsView key={improveRoot} repoRoot={improveRoot} openFolder={vaultRoot} conflicts={conflicts} />
           ) : view === 'versions' ? (
             rules && rulesRoot !== null ? <RuleVersionsView key={rulesRoot} project={rulesRoot} rules={rules} /> : null
           ) : view === 'experiments' ? (

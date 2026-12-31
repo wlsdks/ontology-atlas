@@ -36,6 +36,8 @@ const DRAWN_WITHIN: Duration = Duration::from_millis(500);
 /// The words of Atlas that were left in the line are looked for so long after a key, as one that entered
 /// them is told by the agent first.
 const TOLD_WITHIN: Duration = Duration::from_millis(1500);
+/// The words that Atlas entered are drawn away by then. A program that is busy with them does so late.
+const ENTERED_GOES_WITHIN: Duration = Duration::from_secs(2);
 /// A second Escape waits so long for the first: two at once open another menu.
 const STOPS_WITHIN: Duration = Duration::from_secs(3);
 /// The menu of a question that was answered from here is drawn away by then. A panel ends the agent of a turn
@@ -79,6 +81,8 @@ pub(super) struct Typing {
     ask_comes: bool,
     given: Given,
     is_sending: bool,
+    /// When Atlas entered the last message, and how many keys the person had pressed by then.
+    entered: Option<(Instant, u64)>,
     stopped_at: Option<Instant>,
     /// When Atlas answered the last question. A key of the person's may open a menu of its own.
     answered_at: Option<Instant>,
@@ -87,6 +91,12 @@ pub(super) struct Typing {
 impl Typing {
     pub(super) fn is_answered_from_here(&mut self) {
         self.answered_at = Some(Instant::now());
+    }
+
+    /// Whether what stands in the line may be the message Atlas entered, not yet drawn away.
+    fn may_show_what_was_entered(&self) -> bool {
+        self.entered
+            .is_some_and(|(at, keys)| keys == self.keys && at.elapsed() < ENTERED_GOES_WITHIN)
     }
 
     pub(super) fn is_heard_no_more(&mut self) {
@@ -563,7 +573,8 @@ impl HookDoor {
     }
 
     /// A program may go on drawing, as beside a turn that runs, so what is not found is looked for again for
-    /// a while. So is a line in a low terminal, where the sign of one that is cut off looks like that of a menu.
+    /// a while. So is a line in a low terminal, where the sign of one that is cut off looks like that of a menu,
+    /// and one that still shows the message before.
     fn type_once_read(
         &self,
         taller: &mut Taller<'_>,
@@ -573,12 +584,16 @@ impl HookDoor {
         mut is_right: impl FnMut(&Drawn) -> Result<(), NotTyped>,
     ) -> Result<MutexGuard<'_, Door>, NotTyped> {
         let hand = taller.hand;
-        let until = Instant::now() + DRAWN_WITHIN;
+        let mut until = Instant::now() + DRAWN_WITHIN;
         loop {
             let door = locked(&self.door);
             may_type(&door)?;
             let typed = hand.type_where(drawn, typed, &mut is_right);
             let is_unseen = match typed {
+                Err(NotTyped::HalfTyped) if door.typing.may_show_what_was_entered() => {
+                    until = Instant::now() + DRAWN_WITHIN;
+                    true
+                }
                 Err(NotTyped::LineNotFound) => true,
                 Err(NotTyped::MenuStands) => taller.is_low(),
                 _ => false,
@@ -626,6 +641,7 @@ impl HookDoor {
             });
             if entered.is_ok() {
                 door.touch();
+                door.typing.entered = Some((Instant::now(), keys));
                 let became = if message.is_a_command() {
                     Sending::CommandEntered
                 } else {

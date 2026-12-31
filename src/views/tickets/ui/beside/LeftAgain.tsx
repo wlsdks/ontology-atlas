@@ -77,7 +77,7 @@ function Ends({ group: { about, lines, tickets }, root, onOpen, onMade }: { grou
   const press = async (act: 'make' | 'settle') => {
     setDoing(act);
     if (act === 'make') {
-      const made = await writeTicket(root, asked.trim(), at);
+      const made = await writeTicket(root, asked.trim(), { from: at });
       if (made?.notSettled.length !== 0) sayStanding(made && made.notSettled.length);
       if (made) onMade(made.number);
     } else {

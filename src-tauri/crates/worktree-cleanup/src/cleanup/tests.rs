@@ -392,7 +392,10 @@ fn expected_rule_three() -> BTreeMap<String, Option<KeptReason>> {
         ("branch:feat/nested-git", Some(secret("inner/.git"))),
         ("branch:feat/outside", None),
         ("branch:feat/origin-ahead", Some(KeptReason::OriginAhead)),
-        ("branch:feat/squashed", Some(KeptReason::NotInBase)),
+        (
+            "branch:feat/squashed",
+            Some(KeptReason::InBaseAsOtherCommits),
+        ),
         ("branch:feat/dirty", Some(KeptReason::Uncommitted)),
         ("listed:0", Some(KeptReason::Main)),
     ]
@@ -560,7 +563,7 @@ fn a_merge_on_origin_counts_only_after_a_fetch_and_a_failed_fetch_keeps_it() {
     assert!(offline.fetch.at.is_some(), "the last fetch time is named");
     assert_eq!(
         verdicts(&offline).get("branch:feat/x"),
-        Some(&Some(KeptReason::NotInBase))
+        Some(&Some(KeptReason::NotSeenInBase))
     );
 
     let unasked = plan_without_fetch(&repo.main, live_holders(), Some(Vec::new())).unwrap();
@@ -578,6 +581,19 @@ fn a_merge_on_origin_counts_only_after_a_fetch_and_a_failed_fetch_keeps_it() {
     .unwrap();
     assert_eq!(online.fetch.state, FetchState::Fetched);
     assert_eq!(verdicts(&online).get("branch:feat/x"), Some(&None));
+}
+
+/// Git cannot compare two histories that do not meet, as an old Git cannot try the merges.
+#[test]
+fn a_branch_git_cannot_tell_of_stays_and_is_not_called_merged() {
+    let repo = Repo::new("alone");
+    let alone = repo.git(&["commit-tree", "HEAD^{tree}", "-m", "alone"]);
+    repo.git(&["branch", "feat/alone", alone.trim()]);
+    let plan = plan::plan(&repo.main, &census(&repo), fetched());
+    assert_eq!(
+        verdicts(&plan).get("branch:feat/alone"),
+        Some(&Some(KeptReason::NotSeenInBase))
+    );
 }
 
 /// The one way a stale origin offers more: nobody can tell without asking that a branch moved there.
@@ -672,11 +688,11 @@ fn the_owners_census_keeps_every_idle_worktree_and_names_the_integration_branch(
     }
     assert_eq!(
         found.get("branch:integration/lens"),
-        Some(&Some(KeptReason::NotInBase))
+        Some(&Some(KeptReason::NotSeenInBase))
     );
     assert_eq!(
         found.get("branch:docs/lens-posts"),
-        Some(&Some(KeptReason::NotInBase))
+        Some(&Some(KeptReason::NotSeenInBase))
     );
     assert!(
         !found.contains_key("branch:wlsdks/main")

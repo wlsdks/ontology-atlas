@@ -581,7 +581,7 @@ atMs: number, };
 /**
  * Why an item stays. Each maps to one `workStatus.cleanup.kept.*` key.
  */
-export type KeptReason = { "kind": "not-in-base" } | { "kind": "in-other", branch: string, } | { "kind": "commits-in-log-only" } | { "kind": "uncommitted" } | { "kind": "agent" } | { "kind": "terminal" } | { "kind": "program" } | { "kind": "live-lock" } | { "kind": "files", paths: Array<string>, more: number, } | { "kind": "secret", paths: Array<string>, more: number, } | { "kind": "holds-worktree", paths: Array<string>, more: number, } | { "kind": "in-progress" } | { "kind": "submodule" } | { "kind": "unchecked" } | { "kind": "filtered", paths: Array<string>, more: number, } | { "kind": "settings" } | { "kind": "origin-ahead" } | { "kind": "task" } | { "kind": "tasks-unknown" } | { "kind": "changed" } | { "kind": "git-stopped" } | { "kind": "main" } | { "kind": "base" } | { "kind": "no-work" } | { "kind": "put-back" } | { "kind": "folder-gone" } | { "kind": "unmatched" };
+export type KeptReason = { "kind": "not-seen-in-base" } | { "kind": "in-base-as-other-commits" } | { "kind": "in-other", branch: string, } | { "kind": "commits-in-log-only" } | { "kind": "uncommitted" } | { "kind": "agent" } | { "kind": "terminal" } | { "kind": "program" } | { "kind": "live-lock" } | { "kind": "files", paths: Array<string>, more: number, } | { "kind": "secret", paths: Array<string>, more: number, } | { "kind": "holds-worktree", paths: Array<string>, more: number, } | { "kind": "in-progress" } | { "kind": "submodule" } | { "kind": "unchecked" } | { "kind": "filtered", paths: Array<string>, more: number, } | { "kind": "settings" } | { "kind": "origin-ahead" } | { "kind": "task" } | { "kind": "tasks-unknown" } | { "kind": "changed" } | { "kind": "git-stopped" } | { "kind": "main" } | { "kind": "base" } | { "kind": "no-work" } | { "kind": "put-back" } | { "kind": "folder-gone" } | { "kind": "unmatched" };
 
 export type LastBuildOutputClear = { endedAt: Moment, ending: ClearEnding,
 /**
@@ -1274,8 +1274,9 @@ committedFiles: Array<string>,
  */
 committedCount: number | null,
 /**
- * Every path the branch changed reads the same in the base, as after a squash merge; a path the
- * base changed since then hides it. None when unread.
+ * The base has the branch's work as other commits, as after a squash merge, also where it changed the
+ * same files since. False where none of its newest commits that were looked at has it. None when
+ * unread, or where Git cannot tell.
  */
 inBase: boolean | null,
 /**

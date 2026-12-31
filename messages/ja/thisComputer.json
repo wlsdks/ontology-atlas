@@ -154,7 +154,8 @@
     "fetchFailed": "originに接続できませんでした",
     "why": {
       "main": "メインのチェックアウト",
-      "notInBase": "まだ{base}にありません",
+      "notSeenInBase": "{base}に見つかりません",
+      "asOtherCommits": "{base}に別のコミットとしてあります",
       "commitsInLogOnly": "ブランチにないコミットあり",
       "uncommitted": "コミットしていない変更",
       "agent": "エージェントが開いています",

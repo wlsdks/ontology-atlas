@@ -571,3 +571,31 @@ fn a_note_that_cannot_be_read_leaves_what_the_receipt_says_open_and_stores_none(
     vault.write_state(states.files["verified"].as_deref());
     assert_eq!(read()["view"]["topGap"]["id"], "ontology_changed");
 }
+
+#[test]
+fn a_connected_folder_says_whether_the_open_folders_repository_holds_it() {
+    let (states, vault, _) = states();
+    let own = vault.root.path();
+    let elsewhere = tempfile::tempdir().unwrap();
+    for top in [own, elsewhere.path()] {
+        for made in ["objects", "refs"] {
+            std::fs::create_dir_all(top.join(".git").join(made)).unwrap();
+        }
+        std::fs::write(top.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
+    }
+    std::fs::create_dir(own.join("code")).unwrap();
+    let stored = states.files["no-receipt"].as_deref().unwrap();
+    for (folder, is_same) in [
+        (own.join("code"), true),
+        (elsewhere.path().to_path_buf(), false),
+        (own.join("not-there"), false),
+    ] {
+        let named = json!(folder.to_string_lossy()).to_string();
+        vault.write_state(Some(&stored.replace("\"/work/shop\"", &named)));
+        let read = json!(read_project_source_bindings(own, |_| false));
+        assert_eq!(
+            read["bindings"][0]["isOfOpenRepository"], is_same,
+            "{named}"
+        );
+    }
+}

@@ -151,6 +151,7 @@ impl Performs<EndedSessionGoOn> for Reads {
                 ran_in: seen.worktree.top.clone(),
             }),
             report: ReportAsked::No,
+            ticket: None,
             account: seen.account,
             size: wanted.size,
         };

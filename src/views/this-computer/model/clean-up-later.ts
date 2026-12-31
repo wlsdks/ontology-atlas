@@ -21,7 +21,7 @@ function laterOf(row: CleanUpRow): LaterRow | null {
   const { word } = row.line;
   const cache = OF_CACHE[word];
   if (cache) return { row, when: cache, bytes: row.parts?.stayingCacheBytes ?? null };
-  const when = word === 'notInBase' ? 'base' : row.isMerged ? OF_MERGED[word] : undefined;
+  const when = word === 'notSeenInBase' ? 'base' : row.isMerged ? OF_MERGED[word] : undefined;
   return when ? { row, when, bytes: row.bytes ?? null } : null;
 }
 
