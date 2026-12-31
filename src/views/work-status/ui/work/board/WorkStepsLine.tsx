@@ -30,14 +30,15 @@ const Mark = ({ stands, tone }: { stands: StepStands; tone: StepTone }) => (
   </svg>
 );
 
-/** How far a work has come: begun, changed, pushed, merged. */
-export function WorkStepsLine({ steps, tone, notes }: { steps: Record<WorkStep, StepStands>; tone: StepTone; notes: Partial<Record<WorkStep, ReactNode>> }) {
+/** How far a work has come: begun, changed, pushed where it can be, merged. */
+export function WorkStepsLine({ steps, tone, notes }: { steps: Partial<Record<WorkStep, StepStands>>; tone: StepTone; notes: Partial<Record<WorkStep, ReactNode>> }) {
   const t = useTranslations('workStatus.board');
+  const shown = WORK_STEPS.filter((step) => steps[step] !== undefined);
   return (
     <ol data-testid="board-steps" className="flex">
-      {WORK_STEPS.map((step, place) => {
-        const stands = steps[step];
-        const next = WORK_STEPS[place + 1];
+      {shown.map((step, place) => {
+        const stands = steps[step]!;
+        const next = shown[place + 1];
         return (
           <li key={step} data-step={step} data-stands={stands} aria-current={stands === 'now' ? 'step' : undefined} className={next ? 'min-w-0 flex-1' : 'w-20 flex-none'}>
             <span className="flex items-center gap-2.5 pr-2.5">

@@ -38,6 +38,8 @@ pub struct WorkStatusSnapshot {
     repository: String,
     /// The remote host without user information, when `origin` names one.
     host: Option<String>,
+    /// Whether any remote is set, so that work can be pushed; `None` where that was not read.
+    has_remote: Option<bool>,
     /// The branch merged rows are measured against.
     base_branch: Option<String>,
     /// Whether each worktree's `agentProcesses` is a read or this system has no way to read them,
@@ -58,6 +60,7 @@ impl WorkStatusSnapshot {
             root: String::new(),
             repository: String::new(),
             host: None,
+            has_remote: None,
             base_branch: None,
             agent_processes_read: agent_processes::source_reading(),
             load_read: load::source_reading(),
@@ -98,6 +101,7 @@ impl Fetches<WorkStatusRead> for Running {
                 root: read.root.to_string_lossy().into_owned(),
                 repository: read.repository,
                 host: read.host,
+                has_remote: read.has_remote,
                 base_branch: read.base_branch,
                 agent_processes_read: processes_read,
                 load_read: load::source_reading(),

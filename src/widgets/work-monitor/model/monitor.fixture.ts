@@ -68,6 +68,7 @@ export function monitorOf(overrides: Partial<Monitor> = {}): Monitor {
     reading: false,
     root: '/sample/repo',
     baseBranch: 'main',
+    hasRemote: true,
     map: 'none',
     platform: 'macos',
     processesUnread: null,

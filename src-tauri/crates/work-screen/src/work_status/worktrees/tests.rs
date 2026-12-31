@@ -503,6 +503,22 @@ fn a_record_outside_the_chosen_folder_needs_its_worktree_to_point_back() {
 }
 
 #[test]
+fn a_repository_says_whether_it_has_a_remote_whatever_its_name() {
+    let read = |repo: &Repo| read_within(repo, Duration::from_secs(20));
+    let alone = Repo::new("no-remote");
+    assert_eq!(read(&alone).has_remote, Some(false));
+    let other = Repo::new("other-remote");
+    other.git(&other.main, &["remote", "add", "backup", "/srv/backup.git"]);
+    assert_eq!(read(&other).has_remote, Some(true));
+    assert_eq!(read(&other).host, None);
+    let url = "https://github.com/owner/name.git";
+    other.git(&other.main, &["remote", "add", "origin", url]);
+    let named = read(&other);
+    assert_eq!(named.host.as_deref(), Some("github.com"));
+    assert_eq!(named.repository, "owner/name");
+}
+
+#[test]
 fn a_missing_folder_keeps_its_row() {
     let repo = Repo::new("missing");
     let gone = repo.worktree("feat/gone");

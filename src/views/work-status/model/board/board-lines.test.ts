@@ -25,7 +25,7 @@ const step = (startedAgoMs: number, endedAgoMs: number | null) =>
   ({ tool: 'Edit', line: { words: ['a.ts'], kind: null, full: null, description: null, scriptLines: null }, startedAtMs: NOW - startedAgoMs, endedAtMs: endedAgoMs === null ? null : NOW - endedAgoMs, failed: false });
 
 const boardWith = (read: { agents?: BoardAgent[]; worktrees?: WorktreeRow[]; activity?: Record<string, WorktreeActivity> }) =>
-  boardOf({ agents: read.agents ?? [], worktrees: read.worktrees ?? [], activity: new Map(Object.entries(read.activity ?? {})), pulse: null, nowMs: NOW });
+  boardOf({ agents: read.agents ?? [], worktrees: read.worktrees ?? [], activity: new Map(Object.entries(read.activity ?? {})), pulse: null, hasRemote: true, nowMs: NOW });
 const shape = (read: Parameters<typeof boardWith>[0]) => Object.fromEntries(boardWith(read).map(({ key, lines }) => [key, lines.map(({ name, now }) => `${name}: ${now.is}`)]));
 
 describe('boardOf', () => {
